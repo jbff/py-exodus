@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.audio import LW_SONGS
+from py_exodus.audio import LW_SONGS, cue
 from py_exodus.entities.party import PartyDeathException
 from py_exodus.screens.base import BaseScreen
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
@@ -162,6 +162,7 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
         and is_machine_region(x, y)
     ):
         screen.text_log.add_message("What?")
+        cue("Error1")  # no slot here: NotHere, UltimaMisc.c:2309-2311
         return
 
     def _on_member(m_str: str) -> None:
@@ -178,6 +179,7 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
             card = CARD_LETTER_TO_NAME.get(letter.strip().lower())
             if card is None:
                 screen.text_log.add_message("What?")
+                cue("Error1")  # What2, UltimaMisc.c:2324-2325
                 return
             final_scr = FinalScreen(
                 party=screen.party,
@@ -330,6 +332,7 @@ class FinalScreen(BaseScreen):
         card_idx = CARD_NAME_TO_INDEX.get(name)
         if card_idx is None:
             self._log("What?")
+            cue("Error1")  # What2, UltimaMisc.c:2324-2325
             return False
 
         member = self._resolve_member(card_idx, member_idx)

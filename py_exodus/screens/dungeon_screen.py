@@ -249,12 +249,14 @@ class DungeonScreen(BaseScreen):
             # Ladders consume a turn (GBC ult3.c:1388-1429; LairWare dKlimb
             # ends in dungeonmech too, UltimaDngn.c:144, 183).
             evt = self.state.klimb_up()
-            self._process_event(evt)
+            # No ladder up: InvalCmd's ErrorTone (UltimaDngn.c:427, 489).
+            self._process_event(evt, blocked_sound="Error1")
         elif event.key == pygame.K_d:
             # Ladders consume a turn (GBC ult3.c:1388-1429; LairWare dDescend
             # ends in dungeonmech too, UltimaDngn.c:137, 183).
             evt = self.state.klimb_down()
-            self._process_event(evt)
+            # No ladder down: InvalCmd's ErrorTone (UltimaDngn.c:413-417, 489).
+            self._process_event(evt, blocked_sound="Error1")
         elif event.key == pygame.K_i:
             self._use_torch()
         elif event.key == pygame.K_h:
@@ -396,6 +398,7 @@ class DungeonScreen(BaseScreen):
             member = self.party.get_member(n - 1)
             if member is None or member.is_disabled():
                 self.text_log.add_message("Can't")
+                self.error_tone()  # UltimaDngn.c:239
             else:
                 try:
                     evt = self.state.drink_fountain(n - 1)
@@ -466,6 +469,10 @@ class DungeonScreen(BaseScreen):
             return
         if c in ("BRIBE", "STEAL", "DIG"):
             self.text_log.add_message(special_commands.NO_EFFECT)
+            if c != "STEAL":
+                # LairWare: no one to bribe, no digging below (NotHere,
+                # UltimaMisc.c:2459, 2431); STEAL is no Other word.
+                self.error_tone()
         elif c == "PRAY":
             self.text_log.add_message(
                 special_commands.do_pray(
@@ -498,6 +505,8 @@ class DungeonScreen(BaseScreen):
                 idx = -1
             if 0 <= idx < len(self.party.members):
                 self.party.pool_gold(idx)
+            else:
+                self.error_tone()  # No such player, UltimaMain.c:1985
             self._consume_turn()
 
         self.text_log.prompt(
@@ -597,7 +606,7 @@ class DungeonScreen(BaseScreen):
             self._process_event(evt)
         self.check_party_death()
 
-    def _process_event(self, evt: DungeonEvent) -> None:
+    def _process_event(self, evt: DungeonEvent, blocked_sound: str = "Bump") -> None:
         # Task 2 death flow: pit traps, fountains, and marks apply
         # damage before the event surfaces — a wiped party routes here
         # (Java GameScreen.java:433-446 partyDeath → start screen).
@@ -612,7 +621,7 @@ class DungeonScreen(BaseScreen):
         # (UltimaDngn.c:353-354, UltimaMain.c:3280). The trap, gremlins,
         # fountains, marks and chests sound from the dungeon state (cue).
         if self.audio is not None and evt.type == DungeonEventType.BLOCKED:
-            self.audio.play_sfx("Bump")
+            self.audio.play_sfx(blocked_sound)
 
         if evt.type == DungeonEventType.EXIT_DUNGEON:
             # evt.message was already logged at line 329 when non-empty.
@@ -640,10 +649,12 @@ class DungeonScreen(BaseScreen):
             member = self.party.get_member(idx)
             if member is None:
                 self.text_log.add_message("Invalid member #!")
+                self.error_tone()  # No such player, UltimaMain.c:1598
             elif member.is_disabled():
                 # LairWare GetChest (UltimaMain.c:1601-1604): CheckAlive
                 # comes before the tile is looked at.
                 self.text_log.add_message("Incapacitated!")
+                self.error_tone()  # Incap, UltimaSpellCombat.c:178
             else:
                 self._finish_dungeon_chest(member)
             self.check_party_death()
@@ -664,6 +675,7 @@ class DungeonScreen(BaseScreen):
         x, y, z = self.state.x, self.state.y, self.state.z
         if self.dungeon_map.get_tile(x, y, z) != DungeonTile.CHEST:
             self.text_log.add_message("Not Here!")
+            self.error_tone()  # NotHere, UltimaMain.c:1621
             return
 
         self.dungeon_map.set_tile(x, y, z, DungeonTile.NOTHING)

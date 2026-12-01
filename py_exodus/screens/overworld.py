@@ -130,6 +130,11 @@ MAX_WANDERERS = 32
 
 _DIRECTION_VALUES = (Direction.WEST, Direction.NORTH, Direction.EAST, Direction.SOUTH)
 
+#: Letters with no branch here that LairWare refuses with a beep off the
+#: dungeon: Descend and Klimb are What2 (UltimaMain.c:1391, 2015), Ignite
+#: NotHere (1959).
+_BEEP_LETTERS = frozenset({pygame.K_d, pygame.K_i, pygame.K_k})
+
 
 def get_relative_direction_mask(
     width: int, height: int, to_x: int, to_y: int, from_x: int, from_y: int
@@ -704,6 +709,7 @@ class OverworldScreen(BaseScreen):
                 self._prompt_fire_cannons()
             else:
                 self.text_log.add_message("Fire <-WHAT?")
+                self.error_tone()  # What2, UltimaMain.c:1527
                 self._consume_pass_turn()
         elif event.key == pygame.K_g:
             self._get_chest()
@@ -753,6 +759,8 @@ class OverworldScreen(BaseScreen):
             # Java GameScreen.keyUp tail (GameScreen.java:628): every key that
             # has no explicit early return — including the unhandled D, I and
             # K — falls through to finishTurn(v.x, v.y) with no message.
+            if event.key in _BEEP_LETTERS:
+                self.error_tone()
             self._consume_pass_turn()
         self._settle_letter_turn()
 
@@ -866,12 +874,14 @@ class OverworldScreen(BaseScreen):
             if member is None:
                 # Non-digits fall through silently (Java), but the keydown
                 # still consumes the turn at the party's tile (SIP:459).
+                self.error_tone()  # No such player, UltimaMain.c:1598
                 self._finish_turn(None)  # no standing effect (LW ValidDir)
                 return
             # LairWare GetChest (UltimaMain.c:1600-1603): the opener must be
             # alive (CheckAlive: good or poisoned), else "Incapacitated!".
             if member.is_disabled():
                 self.text_log.add_message("Incapacitated!")
+                self.error_tone()  # Incap, UltimaSpellCombat.c:178
                 self._finish_turn(None)
                 return
 
@@ -884,6 +894,7 @@ class OverworldScreen(BaseScreen):
                 tile = self.game_map.get_tile(px, py) if self.game_map else None
                 if tile is None or getattr(tile, "rule", "") != "chest":
                     self.text_log.add_message("Not Here!")
+                    self.error_tone()  # NotHere, UltimaMain.c:1612
                     self._finish_turn(None)  # no standing effect (LW ValidDir)
                     return
                 self.game_map.set_tile(px, py, TileDef(index=3, name="floor"))
@@ -920,6 +931,7 @@ class OverworldScreen(BaseScreen):
     def _pool_to_member(self, who_str: str) -> None:
         member = self._parse_member(who_str)
         if member is None:
+            self.error_tone()  # No such player, UltimaMain.c:1985
             return  # non-digits fall through silently (Java)
         self.party.pool_gold(self.party.members.index(member))
 
@@ -954,6 +966,7 @@ class OverworldScreen(BaseScreen):
         # Java GameScreen.java:584-596 — X is silent on foot (it only resets
         # the transport and sets the avatar anim); the keyUp tail still ticks.
         if self.party.transport == Transport.FOOT:
+            self.error_tone()  # X-it <-WHAT?, UltimaMain.c:2525
             return
 
         old_t = self.party.transport
@@ -963,6 +976,7 @@ class OverworldScreen(BaseScreen):
         tile = self.game_map.get_tile(self.party.x, self.party.y) if self.game_map else None
         if tile is None or getattr(tile, "index", 99) > 1:
             self.text_log.add_message("Not Here!")
+            self.error_tone()  # UltimaMain.c:2532
             return
 
         self.party.transport = Transport.FOOT
@@ -999,6 +1013,7 @@ class OverworldScreen(BaseScreen):
         """
         if self.party.transport != Transport.FOOT:
             self.text_log.add_message("Board: Can't!")
+            self.error_tone()  # What2, UltimaMain.c:1366
             return
 
         px, py = self.party.x, self.party.y
@@ -1043,6 +1058,7 @@ class OverworldScreen(BaseScreen):
                 return
 
         self.text_log.add_message("Board What?")
+        self.error_tone()  # What2, UltimaMain.c:1381
 
     def _parse_member(self, who_str: str):
         """Resolve a 1-4 member prompt answer to a PartyMember (or None)."""
@@ -1204,6 +1220,8 @@ class OverworldScreen(BaseScreen):
 
         if npc is None or getattr(npc, "conversation", None) is None:
             self.text_log.add_message("Funny, no response! ")
+            if npc is None:
+                self.error_tone()  # Transact's NotHere, UltimaMain.c:2314
             return
 
         self.text_log.add_message(getattr(npc, "conversation"))
@@ -1216,6 +1234,7 @@ class OverworldScreen(BaseScreen):
             member = self._parse_member(m_str)
             if member is None:
                 self.text_log.add_message("Nobody selected!")
+                self.error_tone()  # No such player, UltimaMain.c:2420
                 return
             self.text_log.prompt(
                 "Direction? (N,S,E,W):",
@@ -1234,9 +1253,11 @@ class OverworldScreen(BaseScreen):
             # LairWare Unlock (UltimaMain.c:2400-2408): doors open only east
             # or west (``(ys != ypos) && (xs == xpos)`` is NotHere).
             self.text_log.add_message("Not Here!")
+            self.error_tone()  # NotHere, UltimaMain.c:2408
             return
         if self.game_map is None:
             self.text_log.add_message("Can't!")
+            self.error_tone()  # NotHere, UltimaMain.c:2412
             return
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): unlocking consumes one key (GBC menucmd2.c:1595-1650)
         # — the acting member is the member 1-4 the U flow already prompts for,
@@ -1254,6 +1275,7 @@ class OverworldScreen(BaseScreen):
                 self.text_log.add_message("You need a key!")
             else:
                 self.text_log.add_message("Can't!")
+                self.error_tone()  # not a door: NotHere, UltimaMain.c:2412
 
     def _toggle_volume(self) -> None:
         """Toggle game music and sound effects on/off."""
@@ -1309,6 +1331,7 @@ class OverworldScreen(BaseScreen):
             return
         if member.is_disabled():
             self.text_log.add_message("Incapacitated!")  # OtherCommand CheckAlive
+            self.error_tone()  # UltimaMisc.c:2279
             return
         if getattr(member, "marks", [0, 0, 0, 0])[2] <= 0:  # Mark of Snake
             self.text_log.add_message("No effect.")
@@ -1360,6 +1383,7 @@ class OverworldScreen(BaseScreen):
                 )
             else:
                 self.text_log.add_message("You attack the empty air!")
+                self.error_tone()  # NotHere, UltimaMain.c:1336
 
         self.text_log.prompt("Attack Direction? (N,S,E,W):", callback=_on_dir, single_char=True)
 
@@ -1656,6 +1680,7 @@ class OverworldScreen(BaseScreen):
             return
         if member.is_disabled():  # LairWare CheckAlive: Good or Poisoned only
             self.text_log.add_message(shrine.MSG_INCAP)
+            self.error_tone()  # Incap, UltimaMain.c:1478
             return
         self.shrine_member = idx
         self.text_log.add_message(shrine.welcome(shrine.shrine_stat(self.party.x)))
@@ -1699,6 +1724,8 @@ class OverworldScreen(BaseScreen):
         if not portal_entry.enter_portal(self, self.party.x, self.party.y):
             # Java GameScreen.java:538-556 — no portal on the tile: E falls
             # through SILENTLY to the keyUp tail, which consumes the turn.
+            # LairWare's Enter <-WHAT? beeps (What2, UltimaMain.c:1418, 1464).
+            self.error_tone()
             self._consume_pass_turn()
 
     _toggle_board_transport = _board_transport
@@ -2597,6 +2624,7 @@ class OverworldScreen(BaseScreen):
                 self.text_log.add_message("Save failed!")
         else:
             self.text_log.add_message("Cannot save here!")
+            self.error_tone()  # Only on surface!, UltimaMain.c:2170
         self._consume_pass_turn()
 
     def update(self, dt: float) -> None:

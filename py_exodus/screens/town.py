@@ -71,6 +71,12 @@ def town_combat_map_id(creature: Any, party_pos: tuple[int, int], game_map: Any)
 #: Maps entered from a Sosaria castle tile (0x0E): LW prints "Enter castle!".
 CASTLE_MAP_IDS = frozenset({"1", "2"})
 
+#: Letters with no branch here that LairWare refuses with a beep in a town:
+#: Descend and Klimb are What2 (UltimaMain.c:1391, 2015), Ignite NotHere
+#: (1959), and Fire What2 off a ship (1527).
+_BEEP_LETTERS = frozenset({pygame.K_d, pygame.K_i, pygame.K_k})
+_FIRE_LETTER = pygame.K_f
+
 
 class TownScreen(BaseScreen):
     """Town and castle navigation screen supporting NPC dialogues and vendor shopping."""
@@ -184,6 +190,7 @@ class TownScreen(BaseScreen):
         """Board a transport object on the tile (Java GameScreen.java:945-979)."""
         if self.party.transport != Transport.FOOT:
             self.text_log.add_message("Board: Can't!")
+            self.error_tone()  # What2, UltimaMain.c:1366
             return
 
         # Frigate object on the party's exact tile
@@ -217,6 +224,7 @@ class TownScreen(BaseScreen):
                 return
 
         self.text_log.add_message("Board What?")
+        self.error_tone()  # What2, UltimaMain.c:1381
 
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
@@ -326,6 +334,7 @@ class TownScreen(BaseScreen):
             # GameScreen map; only SOSARIA (id 0) accepts it, so towns always
             # refuse. The key has no early return and consumes a turn.
             self.text_log.add_message("Cannot save here!")
+            self.error_tone()  # Only on surface!, UltimaMain.c:2170
             self._consume_pass_turn()
         elif event.key == pygame.K_r:
             self._prompt_ready_weapon()
@@ -362,6 +371,10 @@ class TownScreen(BaseScreen):
             # Java GameScreen.keyUp tail (GameScreen.java:628): keys without an
             # explicit early return — including unhandled D, I and K — fall
             # through to finishTurn with no message.
+            if event.key in _BEEP_LETTERS or (
+                event.key == _FIRE_LETTER and self.party.transport != Transport.SHIP
+            ):
+                self.error_tone()
             self._consume_pass_turn()
         self._settle_letter_turn()
 
@@ -396,6 +409,7 @@ class TownScreen(BaseScreen):
             npc = self._find_npc_at(self.avatar_x + d.dx, self.avatar_y + d.dy)
             if npc is None:
                 self.text_log.add_message("Not Here!")
+                self.error_tone()  # NotHere, UltimaMain.c:1336
                 self._consume_pass_turn()
                 return
             self._start_exodus_combat(npc)
@@ -739,6 +753,7 @@ class TownScreen(BaseScreen):
             # LairWare Transact (UltimaMain.c:2302-2305): a living member only.
             if speaker.is_disabled():
                 self.text_log.add_message("Incapacitated!")
+                self.error_tone()  # Incap, UltimaMain.c:2303
                 return
 
             def _on_dir(d_str: str) -> None:
@@ -774,6 +789,7 @@ class TownScreen(BaseScreen):
 
         if npc is None:
             self.text_log.add_message("Funny, no response!")
+            self.error_tone()  # Transact's NotHere, UltimaMain.c:2314-2322
             return
 
         tile_name = str(getattr(npc, "tile_name", getattr(npc, "tile", ""))).lower()
@@ -988,6 +1004,7 @@ class TownScreen(BaseScreen):
             member = self._parse_member(m_str)
             if member is None:
                 self.text_log.add_message("Nobody selected!")
+                self.error_tone()  # No such player, UltimaMain.c:2420
                 return
             self.text_log.prompt(
                 "Direction? (N,S,E,W):",
@@ -1006,9 +1023,11 @@ class TownScreen(BaseScreen):
             # LairWare Unlock (UltimaMain.c:2400-2408): doors open only east
             # or west (``(ys != ypos) && (xs == xpos)`` is NotHere).
             self.text_log.add_message("Not Here!")
+            self.error_tone()  # NotHere, UltimaMain.c:2408
             return
         if self.game_map is None:
             self.text_log.add_message("Can't!")
+            self.error_tone()  # NotHere, UltimaMain.c:2412
             return
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): unlocking consumes one key (GBC menucmd2.c:1595-1650)
         # — the acting member is the member 1-4 the U flow already prompts for,
@@ -1025,6 +1044,7 @@ class TownScreen(BaseScreen):
                 self.text_log.add_message("You need a key!")
             else:
                 self.text_log.add_message("Can't!")
+                self.error_tone()  # not a door: NotHere, UltimaMain.c:2412
 
     def _parse_member(self, who_str: str):
         """Resolve a 1-4 member prompt answer to a PartyMember (or None)."""
@@ -1058,12 +1078,14 @@ class TownScreen(BaseScreen):
             if member is None:
                 # Non-digits fall through silently (Java), but the keydown
                 # still consumes the turn at the party's tile (SIP:459).
+                self.error_tone()  # No such player, UltimaMain.c:1598
                 self._finish_turn(None)  # no standing effect (LW ValidDir)
                 return
             # LairWare GetChest (UltimaMain.c:1600-1603): the opener must be
             # alive (CheckAlive: good or poisoned), else "Incapacitated!".
             if member.is_disabled():
                 self.text_log.add_message("Incapacitated!")
+                self.error_tone()  # Incap, UltimaSpellCombat.c:178
                 self._finish_turn(None)
                 return
 
@@ -1076,6 +1098,7 @@ class TownScreen(BaseScreen):
                 tile = self.game_map.get_tile(px, py) if self.game_map else None
                 if tile is None or getattr(tile, "rule", "") != "chest":
                     self.text_log.add_message("Not Here!")
+                    self.error_tone()  # NotHere, UltimaMain.c:1612
                     self._finish_turn(None)  # no standing effect (LW ValidDir)
                     return
                 self.game_map.set_tile(px, py, TileDef(index=3, name="floor"))
@@ -1165,6 +1188,7 @@ class TownScreen(BaseScreen):
     def _pool_to_member(self, who_str: str) -> None:
         member = self._parse_member(who_str)
         if member is None:
+            self.error_tone()  # No such player, UltimaMain.c:1985
             return  # non-digits fall through silently (Java)
         self.party.pool_gold(self.party.members.index(member))
 
@@ -1190,6 +1214,8 @@ class TownScreen(BaseScreen):
         if not portal_entry.enter_portal(self, self.avatar_x, self.avatar_y):
             # Java GameScreen.java:538-556 — no portal on the tile: E falls
             # through SILENTLY to the keyUp tail, which consumes the turn.
+            # LairWare's Enter in a town is What(): Error2 (UltimaMain.c:1405).
+            self.what_tone()
             self._consume_pass_turn()
 
     def _exit_transport(self) -> None:
@@ -1199,6 +1225,7 @@ class TownScreen(BaseScreen):
         # Java GameScreen.java:584-596 — X is silent on foot (it only resets
         # the transport and sets the avatar anim); the keyUp tail still ticks.
         if self.party.transport == Transport.FOOT:
+            self.error_tone()  # X-it <-WHAT?, UltimaMain.c:2525
             return
 
         old_t = self.party.transport
@@ -1206,6 +1233,7 @@ class TownScreen(BaseScreen):
         tile = self.game_map.get_tile(self.avatar_x, self.avatar_y) if self.game_map else None
         if tile is None or getattr(tile, "index", 99) > 1:
             self.text_log.add_message("Not Here!")
+            self.error_tone()  # UltimaMain.c:2532
             return
         self.party.transport = Transport.FOOT
         # A transport left in a town stays with the town (which reloads),
@@ -1330,6 +1358,7 @@ class TownScreen(BaseScreen):
             return
         if member.is_disabled():
             self.text_log.add_message("Incapacitated!")  # OtherCommand CheckAlive
+            self.error_tone()  # UltimaMisc.c:2279
             return
         if getattr(member, "marks", [0, 0, 0, 0])[2] <= 0:  # Mark of Snake
             self.text_log.add_message("No effect.")

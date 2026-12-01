@@ -305,6 +305,7 @@ class FoodVendorDialog(BaseVendorDialog):
                 # LairWare UltimaMisc.c:1668-1673: past 9999 food -> message
                 # 260 "Not enough room!" and the question again (goto shop1).
                 self.display("Not enough room!")
+                cue("Error1")  # UltimaMisc.c:1672
             elif not self._check_can_pay_food():
                 self.state = ConvState.FAREWELL
             else:
@@ -317,6 +318,7 @@ class FoodVendorDialog(BaseVendorDialog):
             self.display(
                 f"You can only afford {player.gold // self.food_item.price} rations."
             )
+            cue("Error1")  # can't pay, UltimaMisc.c:1680
             return False
         return True
 
@@ -391,6 +393,7 @@ class TavernVendorDialog(BaseVendorDialog):
         elif self.state == ConvState.DECLINE_BUY:
             # Java TavernService.java:88-91
             self.display("Won't pay, eh. Ya scum, be gone fore ey call the guards!")
+            cue("Error1")  # under 7 gold, UltimaMisc.c:1618
             self.state = ConvState.FAREWELL
         elif self.state == ConvState.FAREWELL:
             self.display("See ya mate!")
@@ -458,6 +461,7 @@ class TavernVendorDialog(BaseVendorDialog):
         player = self._player()
         if self.ale.price + self.tip > player.gold:
             self.display("It seems that you have not the gold. Good Day!")
+            cue("Error1")  # can't pay, UltimaMisc.c:1626
             return False
         return True
 
@@ -550,6 +554,7 @@ class OracleVendorDialog(BaseVendorDialog):
             return False
         if amt > self._player().gold:
             self.display("It seems thou hast not gold enough to pay!")
+            cue("Error1")  # the oracle, UltimaMisc.c:2077
             return False
         return True
 
@@ -640,6 +645,7 @@ class HorseVendorDialog(BaseVendorDialog):
             return False
         if self._price(item) > self._player().gold:
             self.display("It seems thou hast not gold enough to pay!")
+            cue("Error1")  # the horses, UltimaMisc.c:2145
             return False
         return True
 
@@ -719,6 +725,7 @@ class BuySellVendorDialog(BaseVendorDialog):
         one counted) at 99 takes no more: message 260 "Not enough room!" and
         the item question again, nothing charged."""
         self.display("Not enough room!")
+        cue("Error1")  # UltimaMisc.c:1838, 1941
         self.state = ConvState.WAIT_BUY_INPUT
 
     def _sell_catalog(self) -> list[VendorItemDef]:
@@ -805,6 +812,7 @@ class BuySellVendorDialog(BaseVendorDialog):
             if player.gold + amount > 9999:
                 # LW AddGold(rosNum, amount, FALSE) -> message 214, `return`
                 self.display("More gold than thou can carry! Sale cancelled.")
+                cue("Error1")  # UltimaMisc.c:1884, 1980
                 return False
             bucket = self._count_bucket()
             key = self._unit_key(self.current_selected_item)
@@ -1051,6 +1059,7 @@ class GuildVendorDialog(BaseVendorDialog):
                 # -> message 260 "Not enough room!" and the list again (goto
                 # shop5a), before any gold is asked for.
                 self.display("Not enough room!")
+                cue("Error1")  # UltimaMisc.c:2038
             elif item is not None and self.check_can_pay(item):
                 self.current_selected_item = item
                 self.state = ConvState.WAIT_BUY_ONE
@@ -1218,6 +1227,7 @@ class HealerVendorDialog(BaseVendorDialog):
                 "I see by thy purse that thou hast not enough gold."
                 " I cannot aid thee."
             )
+            cue("Error1")  # Clerical, UltimaMisc.c:2203
             return False
         return True
 

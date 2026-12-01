@@ -104,6 +104,8 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     gold = random.randrange(101)  # RandNum(0, 100)
     if gold < 30:
         gold += 30
+    if member.gold + gold > 9999:
+        cue("Error1")  # AddGold overflowing, UltimaMain.c:1695-1698
     member.gold = max(0, min(9999, member.gold + gold))
     lines.append(f"The Chest Holds: {gold} Gold")
     lines.gold = gold

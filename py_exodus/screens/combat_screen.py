@@ -320,6 +320,11 @@ class CombatScreen(BaseScreen):
             self._prompt_ready_weapon()
         elif event.key == pygame.K_w:  # Wear armor
             self._prompt_wear_armor()
+        elif pygame.K_a <= event.key <= pygame.K_z and event.key != pygame.K_v:
+            # Any other letter: LairWare's "NOT USABLE CMD!" and Error2
+            # (UltimaSpellCombat.c:1070-1072); the member keeps the turn.
+            # (V is LairWare's Volume, which the port's combat lacks.)
+            self.what_tone()
 
     def _negate_time(self) -> None:
         """Java CombatScreen.negateTime (CombatScreen.java:331-332, 503-514):
@@ -551,6 +556,8 @@ class CombatScreen(BaseScreen):
                     self._execute_action(Action.pass_turn())
                 else:
                     self.text_log.add_message("Failed!")
+                    # Not owned / not allowed (UltimaMain.c:2216-2233).
+                    self.error_tone()
             # Beyond the enum list is a non-A..P key: Java's keyUp only
             # handles A..P (CombatScreen.java:967) and falls through
             # silently, so no message here.
@@ -590,6 +597,8 @@ class CombatScreen(BaseScreen):
                     self._execute_action(Action.pass_turn())
                 else:
                     self.text_log.add_message("Failed!")
+                    # Not owned / not allowed (UltimaMain.c:2482-2499).
+                    self.error_tone()
             # Beyond the enum list is a non-A..H-equivalent key: Java's keyUp
             # only handles A..P (CombatScreen.java:967) and falls through
             # silently, so no message here.

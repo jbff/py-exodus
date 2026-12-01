@@ -92,8 +92,10 @@ def do_bribe(
             None,
         )
     if npc is None and creature is None:
+        cue("Error1")
         return NOT_HERE  # MonsterHere > 127: NotHere (UltimaMisc.c:2457-2461)
     if getattr(member, "gold", 0) < 100:
+        cue("Error1")
         return CANNOT_PAY  # UltimaMisc.c:2462-2467
     member.gold -= 100  # paid before the guard test (UltimaMisc.c:2468-2474)
     if npc is not None:
@@ -161,6 +163,7 @@ def do_dig(party: Party, member: PartyMember, x: int, y: int, game_map) -> str:
     != 0`` -> NotHere). At (33, 3) the Exotic weapon count is SET to 1, at
     (19, 44) the Exotic armour's; anywhere else NotHere."""
     if not _is_sosaria_surface(game_map):
+        cue("Error1")  # NotHere, UltimaMisc.c:2431
         return NOT_HERE
     if (x, y) == (33, 3):
         _set_one(member.weapons, WeaponType.EXOTIC, getattr(member, "weapon", None))
@@ -168,6 +171,7 @@ def do_dig(party: Party, member: PartyMember, x: int, y: int, game_map) -> str:
     if (x, y) == (19, 44):
         _set_one(member.armors, ArmorType.EXOTIC, getattr(member, "armor", None))
         return EXOTICS
+    cue("Error1")  # NotHere, UltimaMisc.c:2442
     return NOT_HERE
 
 
@@ -228,6 +232,7 @@ def bribe_flow(text_log: TextLog, party: Party, x: int, y: int, game_map, creatu
             return
         if member.is_disabled():
             text_log.add_message(INCAPACITATED)
+            cue("Error1")  # OtherCommand's CheckAlive, UltimaMisc.c:2279
             return
 
         def on_dir(d: str) -> None:
@@ -260,6 +265,7 @@ def steal_flow(text_log: TextLog, party: Party, x: int, y: int, game_map) -> Non
             return
         if member.is_disabled():
             text_log.add_message(INCAPACITATED)  # CheckAlive, UltimaMisc.c:2276
+            cue("Error1")  # Steal's Incap, UltimaMain.c:2255
             return
 
         def on_dir(d: str) -> None:
@@ -288,6 +294,7 @@ def dig_flow(text_log: TextLog, party: Party, x: int, y: int, game_map) -> None:
             return
         if member.is_disabled():
             text_log.add_message(INCAPACITATED)  # CheckAlive, UltimaMisc.c:2276
+            cue("Error1")  # UltimaMisc.c:2279
             return
         message = do_dig(party, member, x, y, game_map)
         if message:
@@ -309,9 +316,12 @@ def search_flow(text_log: TextLog, party: Party, x: int, y: int, game_map) -> No
             return
         if member.is_disabled():
             text_log.add_message(INCAPACITATED)  # CheckAlive, UltimaMisc.c:2276
+            cue("Error1")  # UltimaMisc.c:2279
             return
         map_name = str(getattr(game_map, "name", "") or "")
         message = do_search(member, x, y, getattr(game_map, "id", map_name), map_name)
+        if message == NO_EFFECT:
+            cue("Error1")  # no card site: NotHere, UltimaMisc.c:2446-2448
         if message:
             text_log.add_message(message)
 

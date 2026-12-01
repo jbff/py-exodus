@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import random
 from typing import TYPE_CHECKING, Any, Callable
 
-from py_exodus.audio import spell_cast_sounds
+from py_exodus.audio import cue, spell_cast_sounds
 from py_exodus import debug
 from py_exodus.aura import AuraType
 from py_exodus.combat.resolver import creature_wound_message, trace_projectile_path
@@ -1334,6 +1334,7 @@ def prompt_cast_party(
 
         if caster_m.is_dead():
             text_log.add_message(f"{caster_m.name} cannot cast while deceased!")
+            cue("Error1")  # Cast's Incap, UltimaSpellCombat.c:52-54
             return
 
         char = getattr(caster_m, "character", caster_m)

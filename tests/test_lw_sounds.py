@@ -386,3 +386,161 @@ def test_the_wrong_card_is_a_hit():
     text = Path("py_exodus/screens/final.py").read_text(encoding="utf-8")
     assert '"AncientSpirits"' not in text
     assert 'play_sfx("Hit")  # the wrong card, UltimaMisc.c:2335' in text
+
+
+# --- LairWare's error beeps ---------------------------------------------------
+# ErrorTone plays Error1 (UltimaSound.m:59-61); What2 and NotHere call it
+# (UltimaMain.c:2776-2784); What() and the combat's unusable letter play
+# Error2 (UltimaMain.c:2773, UltimaSpellCombat.c:1072).
+
+
+def _press(screen, key, uni=""):
+    screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key, unicode=uni))
+
+
+def test_board_what_and_fire_on_foot_beep(overworld):
+    """Board with nothing here and Fire off a ship: What2's ErrorTone
+    (UltimaMain.c:1381, 1527)."""
+    scr, rec = overworld(49, 35)
+    _press(scr, pygame.K_b, "b")
+    assert rec.played == ["Error1"]
+    rec.played.clear()
+    _press(scr, pygame.K_f, "f")
+    assert rec.played == ["Error1"]
+
+
+def test_descend_klimb_and_ignite_beep_on_the_surface(overworld):
+    """D and K are What2, I NotHere off the dungeon (UltimaMain.c:1391,
+    2015, 1959); the port prints nothing, the beep stays."""
+    scr, rec = overworld(49, 35)
+    for key, uni in ((pygame.K_d, "d"), (pygame.K_k, "k"), (pygame.K_i, "i")):
+        _press(scr, key, uni)
+    assert rec.played == ["Error1"] * 3
+
+
+def test_enter_in_a_town_is_what(pygame_setup, asset_mgr):
+    """Enter inside a town is What(): Error2 (UltimaMain.c:1403-1406)."""
+    from py_exodus.screens.town import TownScreen
+
+    rec = Recorder()
+    scr = TownScreen(party=_party(), map_id=3, asset_mgr=asset_mgr, audio=rec,
+                     start_x=32, start_y=32)
+    scr.avatar_x, scr.avatar_y = 32, 32
+    _press(scr, pygame.K_e, "e")
+    assert rec.played == ["Error2"]
+
+
+def test_no_ladder_is_invalcmd_not_a_bump(pygame_setup):
+    """dKlimb off a ladder is InvalCmd: ErrorTone (UltimaDngn.c:427, 489),
+    where a wall is NoGo's Bump."""
+    from py_exodus.screens.dungeon_screen import DungeonScreen
+
+    dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
+    rec = Recorder()
+    scr = DungeonScreen(party=_party(), dungeon_map=dmap, audio=rec, start_x=5,
+                        start_y=5, start_z=0, start_dir=Direction.NORTH)
+    scr.state.random_encounters_enabled = False
+    _press(scr, pygame.K_k, "k")
+    assert rec.played == ["Error1"]
+
+
+def test_an_unusable_combat_letter_is_error2(pygame_setup, asset_mgr):
+    """A letter combat has no use for: "NOT USABLE CMD!" and Error2
+    (UltimaSpellCombat.c:1070-1072)."""
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.loader import MapLoader
+
+    rec = Recorder()
+    c_map = MapLoader(asset_mgr).load_conflict_map("cnflct_g.json")
+    scr = CombatScreen(party=_party(), combat_map=c_map, creature_tile="orc",
+                       asset_mgr=asset_mgr, audio=rec, monster_count=1)
+    scr.on_enter()
+    rec.played.clear()
+    _press(scr, pygame.K_b, "b")
+    assert rec.played == ["Error2"]
+
+
+def test_hand_more_than_the_giver_has(cues):
+    """HandEquip "Not enough!" (UltimaMain.c:1799-1802)."""
+    from py_exodus.screens.member_prompts import prompt_hand
+    from py_exodus.ui.text_log import TextLog
+
+    log = TextLog()
+    party = _party(_member("A", food=10), _member("B", food=10))
+    prompt_hand(log, party)
+    for answer in ("1", "2", "F", "50"):
+        log.submit_input(answer)
+    assert "Not enough!" in log.history[-1]
+    assert cues.played == ["Error1"]
+
+
+def test_readying_a_weapon_not_owned(cues, asset_mgr):
+    """ReadyWeapon "Not owned!" (UltimaMain.c:2231-2233)."""
+    from py_exodus.screens.member_prompts import prompt_ready_weapon
+    from py_exodus.ui.text_log import TextLog
+
+    log = TextLog()
+    prompt_ready_weapon(log, _party(), asset_mgr)
+    log.submit_input("1")
+    log.submit_input("P")
+    assert "Failed!" in log.history[-1]
+    assert cues.played == ["Error1"]
+
+
+def test_ztats_of_an_empty_slot(cues):
+    """DoStats on an empty slot (UltimaMacIF.c:1372-1374)."""
+    from types import SimpleNamespace
+
+    from py_exodus.screens.member_prompts import prompt_ztats
+    from py_exodus.ui.text_log import TextLog
+
+    log = TextLog()
+    prompt_ztats(log, SimpleNamespace(inspect_index=None), _party())
+    log.submit_input("3")
+    assert cues.played == ["Error1"]
+
+
+def test_the_oracle_without_the_gold(cues):
+    """Shop 6 "WHAT? CAN'T PAY!" (UltimaMisc.c:2073-2077)."""
+    from types import SimpleNamespace
+
+    from py_exodus.screens.vendor_dialog import OracleVendorDialog
+    from py_exodus.ui.text_log import TextLog
+
+    member = _member(gold=100)
+    dialog = OracleVendorDialog(SimpleNamespace(vendor_type="oracle"), member, TextLog())
+    assert dialog._check_can_pay(500) is False
+    assert cues.played == ["Error1"]
+
+
+def test_digging_in_the_wrong_place(cues):
+    """Dig off Sosaria is NotHere (UltimaMisc.c:2430-2431)."""
+    from py_exodus import special_commands
+
+    party = _party()
+    assert special_commands.do_dig(party, party.members[0], 0, 0, None) == special_commands.NOT_HERE
+    assert cues.played == ["Error1"]
+
+
+def test_insert_away_from_the_machine(cues):
+    """INSERT where no slot is: NotHere (UltimaMisc.c:2309-2311)."""
+    from types import SimpleNamespace
+
+    from py_exodus.screens.final import prompt_insert_card
+    from py_exodus.ui.text_log import TextLog
+
+    screen = SimpleNamespace(map_id=0, game_map=None, text_log=TextLog())
+    prompt_insert_card(screen, 1, 1)
+    assert cues.played == ["Error1"]
+
+
+def test_chest_gold_overflowing(cues, monkeypatch):
+    """GetChestBooty past 9999 gold: "(overflowing!)" and ErrorTone
+    (UltimaMain.c:1695-1698), after the Creak."""
+    from py_exodus.world import chests
+
+    monkeypatch.setattr(chests.random, "randrange", lambda n: 100 if n == 101 else 255)
+    member = _member(gold=9990)
+    chests.chest_booty(member)
+    assert member.gold == 9999
+    assert cues.played == ["Creak", "Error1"]
