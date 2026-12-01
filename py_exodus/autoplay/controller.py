@@ -47,6 +47,7 @@ from py_exodus.autoplay.planner import (
     big_wound_patient,
     HEALER_HEAL_PRICE,
     paid_heal_affordable,
+    pre_exodus_heal_patient,
     TOWN_REST_BELOW_PCT,
     prefer_ranged_weapons,
     raid_gold_target,
@@ -1602,6 +1603,8 @@ class AutoPlayController:
                 # No way to the healer this visit: rest as before, and no
                 # more paid Heals for this wound (no walking in and out).
                 self._paid_heal_off = True
+                if goal == Goal.CONQUER_EXODUS:
+                    self._pre_exodus_heal_done = obj_serial(party)
                 self._paid_heal_idx = None
                 if self._town_heal_due(screen, party) and self._can_rest_indoors(party, goal):
                     return self._emit_key(state_machine, pygame.K_SPACE)
@@ -2649,6 +2652,10 @@ class AutoPlayController:
                 return on_arrive()
             if key is not None:
                 return key
+            if goal == Goal.CONQUER_EXODUS:
+                # No way to a healer: the round before Castle Fire is over.
+                self._pre_exodus_heal_done = obj_serial(party)
+                self._paid_heal_idx = None
 
         if cur_map_id == _MAP_SOSARIA and needs_heal(party):
             rest_key = self._evade_or_rest(state_machine, screen, gmap, party, px, py, goal, living, cur_map_id)
@@ -2788,6 +2795,66 @@ class AutoPlayController:
     _paid_heal_visit: tuple[int, int] | None = None
     _paid_heal_talks = 0
     _paid_heal_off = False
+    # The party (obj_serial) whose one pre-Castle Fire Heal round is over.
+    _pre_exodus_heal_done: int | None = None
+
+    def _pre_exodus_patient(self, screen, party, px: int, py: int) -> int | None:
+        """Under CONQUER_EXODUS: the member a Heal is bought for before
+        sailing for Castle Fire (planner.pre_exodus_heal_patient: all the
+        gold, most hurt first), or None.
+
+        One round per party: it ends for good the first time there is no
+        patient (healed, under 200 gold, food short), the healer can't be
+        reached, or a talk with him buys nothing, so a member hurt again
+        on the way is the castle gate's Sanctu/rest top-off, never a walk
+        back for this round (the ordinary paid-Heal rule, with its 500
+        reserve and short walk, still stands after it). Only on Sosaria's surface short of the castle's enclosure, or
+        in a healer town; dungeons, other towns and Castle Fire are left
+        alone (and inside Castle Fire the round is over).
+
+        Any healer town on the way may be used, not only one within
+        ``_PAID_HEAL_WALK``: this is a single stop before the last voyage,
+        not a side trip repeated through the game, and the gold buys
+        nothing else. The trip planner takes the nearest one it can reach.
+        Dawn is left out: it can close before the party gets there."""
+        serial = obj_serial(party)
+        if self._pre_exodus_heal_done == serial:
+            return None
+        name = type(screen).__name__
+        gmap = getattr(screen, "game_map", None)
+        if gmap is None:
+            return None
+        if name == "TownScreen":
+            map_id = getattr(gmap, "id", getattr(screen, "map_id", party.map_id))
+            if map_id == 2:
+                self._pre_exodus_heal_done = serial
+                return None
+            if map_id not in _HEALER_TOWNS or map_id == 11:
+                return None
+            patient = pre_exodus_heal_patient(party)
+            if patient is None:
+                self._pre_exodus_heal_done = serial
+                return None
+            visit = (obj_serial(screen), patient)
+            if self._paid_heal_visit != visit:
+                self._paid_heal_visit, self._paid_heal_talks = visit, 0
+            if self._paid_heal_talks >= _PAID_HEAL_TALKS_PER_VISIT:
+                self._pre_exodus_heal_done = serial
+                return None
+            return patient
+        if name != "OverworldScreen" or self._screen_map_id(screen, party) != _MAP_SOSARIA:
+            return None
+        if 7 <= px <= 13 and 51 <= py <= 56:  # past the serpent
+            self._pre_exodus_heal_done = serial
+            return None
+        patient = pre_exodus_heal_patient(party)
+        if patient is None:
+            self._pre_exodus_heal_done = serial
+            return None
+        self._paid_heal_portals = frozenset(
+            (i[0], i[1]) for mid, i in sorted(_HEALER_TOWNS.items()) if mid != 11
+        )
+        return patient
 
     def _paid_heal_patient(self, screen, party, goal: Goal, px: int, py: int) -> int | None:
         """The member a town Healer's Heal is bought for this step, or None.
@@ -2801,6 +2868,13 @@ class AutoPlayController:
         alone. A visit that could not buy it ends paid Heals until no
         member has a big wound, so the party never walks in and out."""
         self._paid_heal_portals = frozenset()
+        if goal == Goal.CONQUER_EXODUS:
+            # The round before Castle Fire first; once it is over the rule
+            # below stands as under any goal (a Card holder raised at a
+            # healer is still Healed there for its big wound).
+            patient = self._pre_exodus_patient(screen, party, px, py)
+            if patient is not None:
+                return patient
         patient = big_wound_patient(party)
         if patient is None:
             self._paid_heal_off = False

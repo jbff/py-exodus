@@ -487,6 +487,24 @@ def paid_heal_affordable(party: Party) -> bool:
     return party.gold - HEALER_HEAL_PRICE >= 500
 
 
+def pre_exodus_heal_patient(party: Party) -> int | None:
+    """Setting out for Castle Fire (user ruling 2026-12-01): 1-based index
+    of the able member missing the most HP (any loss at all; ties to the
+    lower index), while the party holds a Heal's price; else None. No
+    resurrection reserve: every member holds all four Cards, so one
+    survivor can win, and gold has no other use left. Food comes first:
+    none while a living member is under EXODUS_ENTRY_FOOD (with 700+ gold
+    the BUY_FOOD goal comes before this; under it the gold stays for the
+    food runs on the way)."""
+    if party.gold < HEALER_HEAL_PRICE:
+        return None
+    able = [(i + 1, m) for i, m in enumerate(party.members) if not m.is_disabled()]
+    if any(m.food < EXODUS_ENTRY_FOOD for _, m in able):
+        return None
+    wounds = [(m.max_hp - m.hp, -i, i) for i, m in able if m.hp < m.max_hp]
+    return max(wounds)[2] if wounds else None
+
+
 def wants_torches(party: Party, target: int) -> bool:
     """Short of ``target`` torches before a dungeon trip and able to pay.
     Under 4 the old run rule stands (80 gold with none, else 150); above

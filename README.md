@@ -128,7 +128,7 @@ One addition: when a member is 2 or more levels behind the party's best, the oth
 6. sails through the whirlpool to Ambrosia for the Cards and shrine stats (every living member takes each Card, so one death doesn't lose them);
 7. passes the Great Earth Serpent and wins in Castle Fire.
 
-Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away.
+Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away. Before it sails for Castle Fire, with food bought for the trip, it spends the last of its gold on Healer's Heals, most hurt member first.
 
 It only knows what a seasoned player would know, such as the dungeon layouts and where the treasure is. When the four Cards are in, it switches itself off and leaves the ending to you.
 
@@ -155,7 +155,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,544 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,567 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
