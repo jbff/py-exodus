@@ -75,6 +75,7 @@ from py_exodus.autoplay.trip import (
     Leg,
     Transition,
     TripPlan,
+    obj_serial,
     plan_trip,
     terrain_for,
 )
@@ -1550,8 +1551,8 @@ class AutoPlayController:
             and goal not in (Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON)
             and optional_purchase_ok(party, SPARE_BOW_PRICE)
         ):
-            if self._bow_visit != id(screen):
-                self._bow_visit, self._bow_talks = id(screen), 0
+            if self._bow_visit != obj_serial(screen):
+                self._bow_visit, self._bow_talks = obj_serial(screen), 0
             upgrade = spare_bow_purchase(party)
             if upgrade is not None and self._bow_talks < _BOW_TALKS_PER_VISIT:
                 key = self._buy_upgrade(state_machine, gmap, party, map_id, px, py, npc_tiles, upgrade)
@@ -1767,8 +1768,8 @@ class AutoPlayController:
         anyone out of food): leaving comes first."""
         if map_id not in _SHOP_TOWNS:
             return None
-        if self._sell_visit != id(screen):
-            self._sell_visit, self._sell_talks = id(screen), 0
+        if self._sell_visit != obj_serial(screen):
+            self._sell_visit, self._sell_talks = obj_serial(screen), 0
         if self._sell_talks >= _SELL_TALKS_PER_VISIT:
             return None
         living = [m for m in party.members if not m.is_dead()]
@@ -2704,7 +2705,7 @@ class AutoPlayController:
         level-up alone kept the party passing or casting beside him for up
         to ~550 turns a visit (trace_20261125-184644). Poison still counts
         (``needs_heal``'s poison clause)."""
-        visit = id(screen)
+        visit = obj_serial(screen)
         if needs_heal(party, TOWN_REST_BELOW_PCT):
             self._town_heal_visit = visit
             return True
@@ -3767,7 +3768,7 @@ class AutoPlayController:
     def _foot_reachable(self, gmap, party, pos, barred=frozenset()) -> frozenset[tuple[int, int]]:
         """Land tiles reachable on foot from ``pos`` without entering a
         ``barred`` tile (cached per map/turn)."""
-        key = (id(gmap), pos, self._ow_turn, frozenset(barred))
+        key = (obj_serial(gmap), pos, self._ow_turn, frozenset(barred))
         if self._reach_cache is not None and self._reach_cache[0] == key:
             return self._reach_cache[1]
         terr = terrain_for(gmap, party, getattr(gmap, "id", 0))

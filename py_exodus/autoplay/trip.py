@@ -32,6 +32,7 @@ Search space: Dijkstra over ``(x, y, mode)`` with ``mode`` in {FOOT, SHIP}.
 from __future__ import annotations
 
 import heapq
+import itertools
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -194,6 +195,21 @@ class _Terrain:
                 yield n
 
 
+_SERIALS = itertools.count(1)
+
+
+def obj_serial(obj) -> int:
+    """A number for ``obj`` that is never reused, unlike ``id()``: CPython
+    hands a freed object's address to the next one, so an ``id()`` key let a
+    re-entered town (a new screen and map) pass for the last visit, and a
+    second batch seed in the same process inherit the first's terrain cache."""
+    serial = getattr(obj, "_autoplay_serial", None)
+    if serial is None:
+        serial = next(_SERIALS)
+        obj._autoplay_serial = serial
+    return serial
+
+
 _TERRAIN_CACHE: dict[tuple, _Terrain] = {}
 
 
@@ -201,7 +217,7 @@ def terrain_for(gmap: GameMap, party: Party, map_id: int) -> _Terrain:
     has_key = any(not m.is_dead() and m.keys > 0 for m in party.members)
     key = (
         map_id,
-        id(gmap),
+        obj_serial(gmap),
         getattr(gmap, "revision", 0),
         has_key,
         any(not m.is_dead() and m.marks[1] > 0 for m in party.members),

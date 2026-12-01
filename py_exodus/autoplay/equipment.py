@@ -526,7 +526,9 @@ def excess_gear(
         ("weapon", weapon_stock, lambda m: m.weapons, wants_weapon),
         ("armor", armor_stock, lambda m: m.armors, wants_armor),
     ):
-        for item in stock:
+        # Sorted: a set of str enums iterates in string-hash order, which
+        # changes from one Python process to the next.
+        for item in sorted(stock, key=lambda it: it.value):
             if item in (WeaponType.NONE, ArmorType.NONE):
                 continue
             holders = [(idx, m, bucket_of(m).get(item, 0)) for idx, m in living]

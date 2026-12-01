@@ -137,6 +137,7 @@ It only knows what a seasoned player would know, such as the dungeon layouts and
 uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir traces/batch
 ```
 
+- **Reproducible:** a seed replays the same game every time, in any batch. Live play runs on the clock, so it doesn't replay.
 - **Output:** each seed prints `WON@<steps>`, `WIPED@<steps>` or `STEP_CAP@<steps>`, and writes a trace.
 - **Trace rows:** each row records the position, the game turn, the goal, the party's state, the key pressed, and `why`, which names the autoplay code that chose that key. A loop or stall in a trace therefore points at the code that caused it.
 - **Utilities:**
@@ -150,7 +151,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,485 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,488 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
@@ -184,7 +185,6 @@ These are small things noted in development and left for now. Some of them may a
 - **A stuck pirate:** a pirate pinned somewhere the party can't reach may still keep a capture hunt waiting on the coast.
 - **The Cleric falls behind in level:** in most combat losses the Cleric is the lowest-level member and dies first. Changing this would mean changing autoplay tactics.
 - **Odd parties:** without a Cleric, Thief or Wizard, some routines use rough fallbacks.
-- **Batch seeds** don't always replay exactly the same game. One replay went a different way at a sell choice.
 - **Small autoplay edge cases:**
   - joining gold just before a bribe costs a turn;
   - the "not enough room" check reads 25 lines of message history;
