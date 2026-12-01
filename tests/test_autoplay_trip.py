@@ -1296,6 +1296,34 @@ def test_dungeon_route_goes_around_gremlins():
     assert entered[-1] == (6, 3, 0) and set(entered) & gremlins == gremlins
 
 
+
+def test_dungeon_route_steps_around_strange_winds():
+    """A strange wind puts the light out and the next move lights another
+    torch (LairWare UltimaDngn.c:280-283; user 2026-12-01). With a short
+    way around, the party takes it; with none, it still crosses."""
+    from py_exodus.world.map import DungeonMap, DungeonTile
+
+    dmap = DungeonMap(id=99, name="TestDungeon", width=8, height=8, levels=8)
+    dmap.tiles = [
+        [
+            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.FLOOR for x in range(8)]
+            for y in range(8)
+        ]
+        for _z in range(8)
+    ]
+    wind = (3, 3, 0)
+    dmap.set_tile(*wind, DungeonTile.WIND_TRAP)
+    start, goal = (1, 3, 0), {(6, 3, 0)}
+    # Open room: a row over, never on the wind.
+    entered = _walk_dungeon(dmap, start, Direction.EAST, goal, None)
+    assert entered[-1] == (6, 3, 0) and wind not in entered
+    # A corridor with no way around: through the wind, never stuck.
+    for y in range(1, 7):
+        if y != 3:
+            dmap.set_tile(3, y, 0, DungeonTile.WALL)
+    entered = _walk_dungeon(dmap, start, Direction.EAST, goal, None)
+    assert entered[-1] == (6, 3, 0) and wind in entered
+
 def _room_dungeon(party, x=2, y=2):
     from py_exodus.screens.dungeon_screen import DungeonScreen
     from py_exodus.world.map import DungeonMap, DungeonTile

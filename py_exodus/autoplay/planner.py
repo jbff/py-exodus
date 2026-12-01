@@ -114,6 +114,15 @@ DEATH_GULCH_GOLD_CAP = 9000
 DEATH_GULCH_GOLD_PER_KEY = 850
 # Towns with a guild (controller._GUILD_TOWNS): Grey, Devil Guard, Dawn, Fawn.
 GUILD_TOWN_IDS = frozenset({6, 7, 11, 12})
+# Torches carried into a dungeon trip (user 2026-12-01: a lit dungeon is
+# far better to watch). A torch lights 255 dungeon turns and every entry
+# and every strange wind puts the light out (LairWare UltimaDngn.c:91,
+# 192-193, 280-283). Batch 672848a (57 runs, simulated burn): the Fire and
+# Snake dungeons took 14-15 torches a visit, p95 24 and 22, max 29; Dardin
+# (the Kings mark) p95 3, max 4. The guild sells 5 for 30 gold.
+TORCHES_DEEP_TRIP = 30
+TORCHES_KINGS_TRIP = 8
+TORCH_PACK_PRICE = 30
 # Card trips budget the same 8 (user live trace 2026-11-22): the Moons card
 # alone sits behind (45,17), (50,6) and (11,6), and the exit rule fires on
 # the last key, so the old needed+2 budget (4 keys) turned back five tiles
@@ -439,6 +448,19 @@ def optional_purchase_ok(party: Party, price: int) -> bool:
         if party.gold >= target > after:
             return False
     return True
+
+
+def wants_torches(party: Party, target: int) -> bool:
+    """Short of ``target`` torches before a dungeon trip and able to pay.
+    Under 4 the old run rule stands (80 gold with none, else 150); above
+    it a top-up is an optional purchase (``optional_purchase_ok``: the
+    resurrection reserve and the trip being saved for come first)."""
+    torches = sum(m.torches for m in party.members if not m.is_dead())
+    if torches >= target:
+        return False
+    if torches < 4:
+        return party.gold >= (80 if torches == 0 else 150)
+    return optional_purchase_ok(party, TORCH_PACK_PRICE)
 
 
 def needs_shrine_stats(party: Party) -> bool:
@@ -972,8 +994,7 @@ def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
         if cur_map_id not in (13, 15, 16, 17, 18, 19, 20):
             # No gems: peering a gem on every dungeon level was a conceit,
             # removed (user 2026-11-23); navigation never needed it.
-            torches = sum(m.torches for m in living)
-            if torches < 4 and party.gold >= (80 if torches == 0 else 150):
+            if wants_torches(party, TORCHES_KINGS_TRIP):
                 return Goal.BUY_TORCHES
         return Goal.GET_MARK_KINGS
 
@@ -991,8 +1012,7 @@ def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
 
     if not has_remaining_marks:
         if cur_map_id not in (13, 15, 16, 17, 18, 19, 20):
-            torches = sum(m.torches for m in living)
-            if torches < 4 and party.gold >= (80 if torches == 0 else 150):
+            if wants_torches(party, TORCHES_DEEP_TRIP):
                 return Goal.BUY_TORCHES
             # A member with no food turns a dungeon round at the door (it
             # leaves the moment anyone's food is 0), so too broke to buy

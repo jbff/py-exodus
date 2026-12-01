@@ -1781,7 +1781,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
         weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC, transport=Transport.FOOT,
     )
     p_rem.members[0].gems = 8
-    p_rem.members[0].torches = 4
+    p_rem.members[0].torches = 30  # a deep trip's stock (planner.TORCHES_DEEP_TRIP)
     p_rem.x, p_rem.y = 60, 46  # shore water tile east of Snake Island (58, 44)
     p_rem.dynamic_objects.append({"tile": "frigate", "x": 60, "y": 46})
     ow_rem = OverworldScreen(party=p_rem, asset_mgr=am, random_encounters=False)
@@ -2241,9 +2241,55 @@ def test_planner_never_buys_gems():
         weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
     )  # gold under an Ambrosia trip's (item 7)
     for m in p.members:
-        m.gems, m.torches = 0, 4
+        m.gems, m.torches = 0, 8  # a deep trip's stock (TORCHES_DEEP_TRIP)
     assert evaluate_goal(p, 0) == Goal.GET_REMAINING_MARKS
 
+
+
+def test_planner_stocks_torches_before_a_dungeon_trip():
+    """User 2026-12-01: a deep mark trip (Fire, Snake) starts with
+    TORCHES_DEEP_TRIP torches, the Kings trip with TORCHES_KINGS_TRIP, while
+    the gold allows; the resurrection reserve comes first, and under 4 the
+    old run rule stands."""
+    from py_exodus.autoplay.planner import TORCHES_DEEP_TRIP, TORCHES_KINGS_TRIP
+
+    def deep(torches, gold=None):
+        p = _make_party(
+            level=9, exp=2000, gold=300, food=500, marks=[1, 0, 0, 0],
+            weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
+        )
+        for m in p.members:
+            m.torches = 0
+        p.members[1].torches = torches
+        if gold is not None:
+            p.gold = gold
+        return p
+
+    # Short of the stock and able to pay: top up first.
+    assert evaluate_goal(deep(TORCHES_DEEP_TRIP - 1), 0) == Goal.BUY_TORCHES
+    assert evaluate_goal(deep(4), 0) == Goal.BUY_TORCHES
+    # At the stock: off to the marks.
+    assert evaluate_goal(deep(TORCHES_DEEP_TRIP), 0) == Goal.GET_REMAINING_MARKS
+    # A top-up never digs into the 500 gold resurrection reserve.
+    assert evaluate_goal(deep(10, gold=520), 0) == Goal.GET_REMAINING_MARKS
+    # Nearly out, the old rule: 80 gold with none, else 150.
+    assert evaluate_goal(deep(0, gold=100), 0) == Goal.BUY_TORCHES
+    assert evaluate_goal(deep(2, gold=100), 0) == Goal.GET_REMAINING_MARKS
+    # Never out of a dungeon for it.
+    assert evaluate_goal(deep(5), 17) != Goal.BUY_TORCHES
+
+    def kings(torches):
+        p = _make_party(
+            level=5, exp=500, gold=300, food=500, marks=[0, 0, 0, 0],
+            weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
+        )
+        for m in p.members:
+            m.torches = 0
+        p.members[1].torches = torches
+        return p
+
+    assert evaluate_goal(kings(TORCHES_KINGS_TRIP - 1), 0) == Goal.BUY_TORCHES
+    assert evaluate_goal(kings(TORCHES_KINGS_TRIP), 0) == Goal.GET_MARK_KINGS
 
 def test_autoplay_switches_off_once_the_game_is_won():
     """After the win autoplay has no goal: it turns itself off and leaves the

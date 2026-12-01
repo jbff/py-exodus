@@ -43,7 +43,7 @@ def _party(level: int = 9, marks=(1, 0, 0, 0)):
         m.armors[ArmorType.EXOTIC] = 1
         m.armor = ArmorType.EXOTIC
         m.food = 500
-        m.torches = 5
+        m.torches = 8  # a deep trip's stock (planner.TORCHES_DEEP_TRIP)
     party.map_id = FIRE
     return party
 

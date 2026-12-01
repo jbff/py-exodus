@@ -25,6 +25,11 @@ _LADDER_UP_TILES = frozenset({DungeonTile.LADDER_UP, DungeonTile.LADDER_UP_DOWN}
 # No turning on a door or secret door (LairWare Right/Left, UltimaDngn.c:386,
 # 400): there the route may only step on, or back out with DOWN.
 _DOORWAY_TILES = frozenset({DungeonTile.DOOR, DungeonTile.SECRET_DOOR, DungeonTile.LOCKED_DOOR})
+# Stepping onto a strange wind puts the light out (LairWare UltimaDngn.c:
+# 280-283), and the next move off it lights another torch: a route takes
+# a detour up to this many turns long to stay clear of one (user
+# 2026-12-01). Charged once per stretch of wind, never a wall.
+WIND_STEP_COST = 8
 
 
 def locked_door_passable(game_map, x: int, y: int, transport: Transport, party=None) -> bool:
@@ -318,11 +323,12 @@ def find_dungeon_step(
     """Return the pygame.K_* key for the next step toward the nearest 3D dungeon goal.
 
     With ``penalty_tiles`` (gremlins, say), the route crosses as few of
-    them as it can, then is the shortest; without, plain BFS."""
+    them as it can, then is the shortest; on a map with strange winds,
+    stepping onto one costs ``WIND_STEP_COST`` more turns; else plain BFS."""
     if not goals or (x, y, z) in goals:
         return None
-    if penalty_tiles:
-        return _find_dungeon_step_weighted(dmap, x, y, z, facing, goals, penalty_tiles)
+    if penalty_tiles or _has_winds(dmap):
+        return _find_dungeon_step_weighted(dmap, x, y, z, facing, goals, penalty_tiles or set())
 
     start_state = (x, y, z, facing)
     queue: deque[tuple[int, int, int, Direction, int | None]] = deque(
@@ -365,6 +371,10 @@ def find_dungeon_step(
     return None
 
 
+def _has_winds(dmap: DungeonMap) -> bool:
+    return any(DungeonTile.WIND_TRAP in row for level in (dmap.tiles or ()) for row in level)
+
+
 def _find_dungeon_step_weighted(
     dmap: DungeonMap,
     x: int,
@@ -375,7 +385,8 @@ def _find_dungeon_step_weighted(
     penalty_tiles: set[tuple[int, int, int]],
 ) -> int | None:
     """Dijkstra twin of ``find_dungeon_step``: entering a penalty tile costs
-    far more than any number of plain moves."""
+    far more than any number of plain moves, and stepping onto a strange
+    wind from off one ``WIND_STEP_COST`` more."""
 
     big = 10_000
     start = (x, y, z, facing)
@@ -402,6 +413,12 @@ def _find_dungeon_step_weighted(
         for nx, ny, nz, nfacing, key in candidates:
             moved = (nx, ny, nz) != (cx, cy, cz)
             ncost = cost + 1 + (big if moved and (nx, ny, nz) in penalty_tiles else 0)
+            if (
+                moved
+                and cur_tile != DungeonTile.WIND_TRAP
+                and dmap.get_tile(nx, ny, nz) == DungeonTile.WIND_TRAP
+            ):
+                ncost += WIND_STEP_COST
             state = (nx, ny, nz, nfacing)
             if ncost < best.get(state, ncost + 1):
                 best[state] = ncost

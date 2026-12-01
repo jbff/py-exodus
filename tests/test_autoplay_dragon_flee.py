@@ -56,7 +56,7 @@ def _seed57_state(dragon=DRAGON_AT, pos=PARTY_AT, hp=HP):
         m.food = 167
         m.weapon, m.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
         m.marks = [1, 0, 0, 0]
-        m.torches = 2
+        m.torches = 8  # a deep trip's stock (planner.TORCHES_DEEP_TRIP)
     sm = StateMachine(asset_mgr=am, audio=None)
     ow = OverworldScreen(party=party, asset_mgr=am)
     sm.set_screen(ow)
