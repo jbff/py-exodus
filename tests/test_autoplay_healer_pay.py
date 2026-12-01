@@ -12,6 +12,7 @@ from py_exodus.autoplay.planner import (
     HEALER_HEAL_PRICE,
     big_wound_patient,
     paid_heal_affordable,
+    saving_target,
 )
 from py_exodus.constants import ArmorType, Profession, Race, Sex, Transport, WeaponType
 from py_exodus.entities.character import Character
@@ -99,10 +100,9 @@ def test_small_wound_buys_nothing(am):
     assert party.gold == gold
 
 
-@pytest.mark.parametrize("gold_each", [150, 500])
+@pytest.mark.parametrize("gold_each", [150, 170])
 def test_gold_at_reserve_buys_nothing(am, gold_each):
-    """600 gold leaves under the 500 resurrection reserve; 2,000 is under
-    the Ambrosia trip the party is saving for."""
+    """600 or 680 gold would leave under the 500 resurrection reserve."""
     party = _party(gold_each=gold_each, missing=300)
     assert not paid_heal_affordable(party)
     gold = party.gold
@@ -113,6 +113,20 @@ def test_gold_at_reserve_buys_nothing(am, gold_each):
     for _ in range(30):
         ctrl.step(sm)
     assert party.gold == gold
+
+
+def test_gold_saved_for_a_trip_still_pays_for_a_heal():
+    """2,000 gold is under the Ambrosia trip the party is saving for, but a
+    Heal may spend saved gold down to the 500 reserve."""
+    party = _party(gold_each=500, missing=300)
+    assert saving_target(party) > party.gold
+    assert paid_heal_affordable(party)
+    party.members[0].gold = party.members[1].gold = 0
+    party.members[2].gold = 0
+    party.members[3].gold = 700
+    assert paid_heal_affordable(party)
+    party.members[3].gold = 699
+    assert not paid_heal_affordable(party)
 
 
 def _overworld(am, party):

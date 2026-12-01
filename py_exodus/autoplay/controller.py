@@ -2761,7 +2761,7 @@ class AutoPlayController:
 
         All must hold: a living member misses ``PAID_HEAL_MIN_LOSS``+ HP and
         the party is hurt enough to heal anyway (``needs_heal``); no errand
-        comes first; the gold is spare (``paid_heal_affordable``); and the
+        comes first; 500 gold stays after paying (``paid_heal_affordable``); and the
         healer is at hand: inside a healer town, or on foot on Sosaria
         within ``_PAID_HEAL_WALK`` steps of one's gate (kept in
         ``_paid_heal_portals``). Dungeons and every other place are left

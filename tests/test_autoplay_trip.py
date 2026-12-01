@@ -559,6 +559,8 @@ def test_town_rest_matches_the_flee_decision(pygame_setup, asset_mgr):
 
     party = _make_party(level=5)
     _hurt(party, 0.6)
+    for m in party.members:  # too little gold for a paid Heal: rest instead
+        m.gold = 150
     ctrl = AutoPlayController(enabled=True)
     goal = evaluate_goal(party, 4)
     assert ctrl._can_rest_indoors(party, goal)

@@ -477,15 +477,12 @@ def big_wound_patient(party: Party) -> int | None:
 
 
 def paid_heal_affordable(party: Party) -> bool:
-    """A Heal paid only from spare gold: ``optional_purchase_ok`` (the
-    resurrection reserve, which also covers Death Gulch's 400-gold bribes)
-    and, stricter than a one-off purchase since a Heal repeats, never from
-    gold the plan is saving for (``saving_target``: shrine gold, food and
-    keys still to buy)."""
-    return (
-        optional_purchase_ok(party, HEALER_HEAL_PRICE)
-        and party.gold - HEALER_HEAL_PRICE >= saving_target(party)
-    )
+    """A Heal leaves at least the 500 gold resurrection reserve, which also
+    covers Death Gulch's 400-gold bribes. Unlike ``optional_purchase_ok`` it
+    may spend gold saved for the next Ambrosia or return trip (user ruling
+    2026-12-01): the strict rule let almost no Heal through, since a party
+    badly hurt near a healer is nearly always saving for a trip."""
+    return party.gold - HEALER_HEAL_PRICE >= 500
 
 
 def wants_torches(party: Party, target: int) -> bool:

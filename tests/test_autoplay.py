@@ -1695,7 +1695,9 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     sm = StateMachine(asset_mgr=am, audio=None)
 
     # 1. Rest-guard stack: taking damage on a tile aborts K_SPACE rest and avoids oscillating back
-    p = _make_party(level=5, exp=500, gold=500, food=500, marks=[1, 0, 0, 0])
+    # 150 gold each: 600 is too little for a paid Heal (500 must stay), so
+    # the 400 HP wound still sends the party to rest.
+    p = _make_party(level=5, exp=500, gold=150, food=500, marks=[1, 0, 0, 0])
     p.members[0].hp = 50
     p.members[0].max_hp = 450
     p.members[2].mp = 0
