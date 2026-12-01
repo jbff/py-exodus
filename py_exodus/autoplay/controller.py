@@ -291,6 +291,20 @@ _SHOP_TOWNS: dict[int, tuple[int, int, tuple[int, int], tuple[int, int]]] = {
     11: (37, 53, (27, 19), (19, 20)),  # Dawn
 }
 
+# Towns where spare gear is sold on the way out: the shop towns, and Death
+# Gulch on a visit the party makes anyway (user 2026-12-01: "sell spare gear
+# at Death Gulch (walk the merchant row safely)"). Its weapon and armour
+# merchants (16, 9) and (16, 54) are hostile (0xC0) and walk the floor row
+# behind their counters; the stands two rows out, across the sign row, are
+# outside their reach, and LairWare Transact (UltimaMain.c:2289-2329) shops
+# across a sign with any merchant, shop by the party's row (y & 7: 11 is 3,
+# weapons; 52 is 4, armour). The walk there never bribes, unlocks or passes
+# anyone (_sell_spare_gear).
+_SELL_TOWNS: dict[int, tuple[int, int, tuple[int, int], tuple[int, int]]] = {
+    **_SHOP_TOWNS,
+    10: (56, 31, (16, 11), (16, 52)),  # Death Gulch
+}
+
 # Sell talks per town visit at most: a refused sale can't loop the party.
 _SELL_TALKS_PER_VISIT = 12
 # Spare-Bow talks per town visit at most (item B), for the same reason.
@@ -1250,7 +1264,7 @@ class AutoPlayController:
             not m.is_dead() and m.profession in (Profession.CLERIC, Profession.DRUID) and m.max_mp >= 35
             for m in party.members
         )
-        if (
+        dg_raid = (
             map_id == 10
             and (
                 goal in (Goal.GRIND_AND_LEVEL, Goal.BUY_KEYS)
@@ -1265,7 +1279,8 @@ class AutoPlayController:
             # while a chest can be opened safely (APPAR UNEM or dex 74+);
             # otherwise wait in town for the caster's MP (below).
             and (self._chest_opener(party) is not None or self._mana_caster(party) is not None)
-        ):
+        )
+        if dg_raid:
             opener = self._chest_opener(party)
             dg_chests = {
                 (x, y)
@@ -1585,9 +1600,13 @@ class AutoPlayController:
         # On the way out of a shop town: sell spare weapons and armour first.
         # Checked when leaving, not entering: buying during the visit is what
         # leaves gear spare (user 2026-11-23).
-        key = self._sell_spare_gear(state_machine, screen, gmap, party, map_id, px, py, npc_tiles)
-        if key is not None:
-            return key
+        # Death Gulch: only once the raid is over (a raid turn with no step
+        # from here falls through, and the sale's walk and the raid's then
+        # took turns), and never on the stranded party's food run.
+        if not (map_id == _MAP_DEATH_GULCH and (dg_raid or goal == Goal.BUY_FOOD)):
+            key = self._sell_spare_gear(state_machine, screen, gmap, party, map_id, px, py, npc_tiles)
+            if key is not None:
+                return key
 
         # Item B (user ruling 2026-11-25): the spare plain Bow, on the way out
         # of any town with a weapon shop the party came to anyway (never a
@@ -1812,7 +1831,7 @@ class AutoPlayController:
         armour shops the party is in anyway: never a trip to sell (user
         2026-11-23). Skipped in an emergency (a poisoned member near death,
         anyone out of food): leaving comes first."""
-        if map_id not in _SHOP_TOWNS:
+        if map_id not in _SELL_TOWNS:
             return None
         if self._sell_visit != obj_serial(screen):
             self._sell_visit, self._sell_talks = obj_serial(screen), 0
@@ -1840,7 +1859,7 @@ class AutoPlayController:
             party, set(stock["weapon"]), set(stock["armor"]),
             prefer_ranged=prefer_ranged_weapons(party),
         )
-        _, _, wep_xy, arm_xy = _SHOP_TOWNS[map_id]
+        _, _, wep_xy, arm_xy = _SELL_TOWNS[map_id]
         for sale in sorted(sales, key=lambda s: s.kind != "weapon"):  # weapons first
             item = stock[sale.kind][sale.item]
             owner = party.members[sale.member_idx - 1]
@@ -1862,6 +1881,11 @@ class AutoPlayController:
             )
             if d is not None:
                 return self._emit_key(state_machine, _DIR_TO_KEY[d])
+            if map_id == _MAP_DEATH_GULCH:
+                # No open way past its people and locked doors: no sale this
+                # visit (no bribe, key or fight for it, and no walking back
+                # and forth as the way opens and closes).
+                self._sell_talks = _SELL_TALKS_PER_VISIT
             return None
         return None
 
