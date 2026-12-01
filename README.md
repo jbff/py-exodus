@@ -126,6 +126,8 @@ Saving follows LairWare's classic AutoSave, with one save slot. Saves live in yo
 6. sails through the whirlpool to Ambrosia for the Cards and shrine stats;
 7. passes the Great Earth Serpent and wins in Castle Exodus.
 
+Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP or more) it pays a town Healer instead, but only from gold it isn't saving and only when a healer is a short walk away.
+
 It only knows what a seasoned player would know, such as the dungeon layouts and where the treasure is. When the four Cards are in, it switches itself off and leaves the ending to you.
 
 - **Tested party:** autoplay is tuned and tested with one party: a Thief, a Fighter, a Cleric and a Wizard. `scripts/reset_new_game.py` writes this party to the roster. Autoplay is meant to run without crashing or looping with any party, but other parties are untested.
@@ -151,7 +153,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,503 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,509 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

@@ -432,6 +432,16 @@ def gold_has_a_use(party: Party) -> bool:
     return not has_all_cards or return_trip_cost(party) > 0
 
 
+def saving_target(party: Party) -> int:
+    """Gold the plan is saving for: the first Ambrosia trip, or a return
+    trip for stats (all cards owned); 0 when gold has no use."""
+    if not gold_has_a_use(party):
+        return 0
+    living = [m for m in party.members if not m.is_dead()]
+    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    return return_trip_gold(party) if has_all_cards else ambrosia_trip_gold(party)
+
+
 def optional_purchase_ok(party: Party, price: int) -> bool:
     """An optional purchase (the spare Bow, item B) leaves the 500 gold
     resurrection reserve, and never takes the party from over the target it
@@ -441,13 +451,41 @@ def optional_purchase_ok(party: Party, price: int) -> bool:
     after = party.gold - price
     if after < 500:
         return False
-    if gold_has_a_use(party):
-        living = [m for m in party.members if not m.is_dead()]
-        has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
-        target = return_trip_gold(party) if has_all_cards else ambrosia_trip_gold(party)
-        if party.gold >= target > after:
-            return False
+    target = saving_target(party)
+    if target and party.gold >= target > after:
+        return False
     return True
+
+
+# A town Healer's Heal: HP to max for 200 gold (LairWare UltimaMisc.c:
+# 1726-1777, choice b, FULLHEAL). Paid only for a member missing at least
+# PAID_HEAL_MIN_LOSS HP: Sanctu heals 10-30 for 10 MP, so 200 HP is ~10
+# casts and ~100 turns of MP regen; smaller wounds keep the spells and rest.
+HEALER_HEAL_PRICE = 200
+PAID_HEAL_MIN_LOSS = 200
+
+
+def big_wound_patient(party: Party) -> int | None:
+    """1-based index of the living member missing the most HP, when that
+    is at least ``PAID_HEAL_MIN_LOSS``; else None."""
+    wounds = [
+        (m.max_hp - m.hp, -i, i + 1)
+        for i, m in enumerate(party.members)
+        if not m.is_dead() and m.max_hp - m.hp >= PAID_HEAL_MIN_LOSS
+    ]
+    return max(wounds)[2] if wounds else None
+
+
+def paid_heal_affordable(party: Party) -> bool:
+    """A Heal paid only from spare gold: ``optional_purchase_ok`` (the
+    resurrection reserve, which also covers Death Gulch's 400-gold bribes)
+    and, stricter than a one-off purchase since a Heal repeats, never from
+    gold the plan is saving for (``saving_target``: shrine gold, food and
+    keys still to buy)."""
+    return (
+        optional_purchase_ok(party, HEALER_HEAL_PRICE)
+        and party.gold - HEALER_HEAL_PRICE >= saving_target(party)
+    )
 
 
 def wants_torches(party: Party, target: int) -> bool:

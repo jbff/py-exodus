@@ -44,6 +44,9 @@ from py_exodus.autoplay.planner import (
     optional_purchase_ok,
     next_shrine_goal,
     needs_heal,
+    big_wound_patient,
+    HEALER_HEAL_PRICE,
+    paid_heal_affordable,
     TOWN_REST_BELOW_PCT,
     prefer_ranged_weapons,
     raid_gold_target,
@@ -340,6 +343,19 @@ _HEALER_TOWNS: dict[int, tuple[int, int, tuple[int, int]]] = {
     5: (6, 13, (50, 50)),    # Moon
     11: (37, 53, (21, 42)),  # Dawn
 }
+
+# A paid Heal (planner.paid_heal_affordable) only from a healer this close:
+# path steps on foot from a Sosaria tile to a healer town's gate. 200 HP of
+# Sanctu is ~10 casts and ~100 turns of MP regen; ten steps there and ten
+# back is ~20 turns, and that short a walk stays a side trip, never a detour.
+_PAID_HEAL_WALK = 10
+# Talks with the healer per visit and patient before the paid Heal gives
+# up (a talk that buys it ends the wound, so two allow one interrupted try).
+_PAID_HEAL_TALKS_PER_VISIT = 2
+# Goals whose errand comes before a paid Heal.
+_PAID_HEAL_SKIP_GOALS = (
+    Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON, Goal.BUY_KEYS, Goal.BUY_TORCHES,
+)
 
 # Broad Sosaria mainland patrol route for grinding & exploration
 _SOSARIA_PATROL: tuple[tuple[int, int], ...] = (
@@ -1095,8 +1111,10 @@ class AutoPlayController:
         # Heal detour if hurt (skip during BUY_FOOD/starvation, and skip/save MP during CURE_POISON unless <= 25 HP).
         # In a town or castle it is the town rest's decision (70% to start).
         in_town = type(screen).__name__ == "TownScreen"
+        self._paid_heal_idx = self._paid_heal_patient(screen, party, goal, px, py)
         if (
-            (self._town_heal_due(screen, party) if in_town else needs_heal(party))
+            self._paid_heal_idx is None
+            and (self._town_heal_due(screen, party) if in_town else needs_heal(party))
             and goal != Goal.BUY_FOOD
             and party.food > 0
             and (
@@ -1171,6 +1189,7 @@ class AutoPlayController:
             map_id not in _UNSAFE_REST_TOWN_MAPS
             and (px, py) not in full_danger
             and not british_levels
+            and self._paid_heal_idx is None
             and self._town_heal_due(screen, party)
             and self._can_rest_indoors(party, goal)
         ):
@@ -1498,7 +1517,8 @@ class AutoPlayController:
                 else:
                     self._food_shop_target = None
 
-        if map_id in _HEALER_TOWNS and goal in (Goal.RESURRECT_DEAD, Goal.CURE_POISON):
+        paid_heal = self._paid_heal_idx is not None and goal not in (Goal.RESURRECT_DEAD, Goal.CURE_POISON)
+        if map_id in _HEALER_TOWNS and (goal in (Goal.RESURRECT_DEAD, Goal.CURE_POISON) or paid_heal):
             _, _, healer_stand = _HEALER_TOWNS[map_id]
             healer_xy = self._shop_spot(gmap, (px, py), healer_stand)
             if healer_xy != healer_stand and find_2d_step(
@@ -1512,7 +1532,10 @@ class AutoPlayController:
                 if (px, py) == healer_stand:
                     return self._emit_key(state_machine, pygame.K_SPACE)
             living = _able(party)
-            if goal == Goal.RESURRECT_DEAD:
+            if paid_heal:
+                # A Heal (choice b) for the member with the big wound.
+                patient = (self._paid_heal_idx, None, HEALER_HEAL_PRICE, "b")
+            elif goal == Goal.RESURRECT_DEAD:
                 patient = next(
                     (
                         (i + 1, m, (900 if m.status == Status.ASH else 500), ("d" if m.status == Status.ASH else "c"))
@@ -1541,6 +1564,9 @@ class AutoPlayController:
                     self._shop_item_letter = letter
                     self._heal_patient_idx = patient_idx
                     self._talk_dir_key = self._direction_to_npc(gmap, px, py)
+                    if paid_heal:
+                        self._paid_heal_talks += 1
+                        return self._emit_key(state_machine, pygame.K_t)  # the paid Heal's talk
                     return self._emit_key(state_machine, pygame.K_t)
                 d = find_2d_step(
                     gmap, (px, py), healer_xy, Transport.FOOT, party=party,
@@ -1548,6 +1574,13 @@ class AutoPlayController:
                 )
                 if d is not None:
                     return self._emit_key(state_machine, _DIR_TO_KEY[d])
+            if paid_heal:
+                # No way to the healer this visit: rest as before, and no
+                # more paid Heals for this wound (no walking in and out).
+                self._paid_heal_off = True
+                self._paid_heal_idx = None
+                if self._town_heal_due(screen, party) and self._can_rest_indoors(party, goal):
+                    return self._emit_key(state_machine, pygame.K_SPACE)
 
         # On the way out of a shop town: sell spare weapons and armour first.
         # Checked when leaving, not entering: buying during the visit is what
@@ -2576,6 +2609,14 @@ class AutoPlayController:
             if flee_key is not None:
                 return flee_key
 
+        if self._paid_heal_idx is not None and self._paid_heal_portals:
+            dest, on_arrive = self._portal_dest(state_machine, screen, self._paid_heal_portals, "paid_heal")
+            key = self._trip_drive(state_machine, screen, gmap, party, px, py, cur_map_id, dest)
+            if key is _ARRIVED:
+                return on_arrive()
+            if key is not None:
+                return key
+
         if cur_map_id == _MAP_SOSARIA and needs_heal(party):
             rest_key = self._evade_or_rest(state_machine, screen, gmap, party, px, py, goal, living, cur_map_id)
             if rest_key is _REST_INDOORS:
@@ -2708,6 +2749,77 @@ class AutoPlayController:
         return None
 
     _town_heal_visit: int | None = None
+
+    _paid_heal_idx: int | None = None
+    _paid_heal_portals: frozenset[tuple[int, int]] = frozenset()
+    _paid_heal_visit: tuple[int, int] | None = None
+    _paid_heal_talks = 0
+    _paid_heal_off = False
+
+    def _paid_heal_patient(self, screen, party, goal: Goal, px: int, py: int) -> int | None:
+        """The member a town Healer's Heal is bought for this step, or None.
+
+        All must hold: a living member misses ``PAID_HEAL_MIN_LOSS``+ HP and
+        the party is hurt enough to heal anyway (``needs_heal``); no errand
+        comes first; the gold is spare (``paid_heal_affordable``); and the
+        healer is at hand: inside a healer town, or on foot on Sosaria
+        within ``_PAID_HEAL_WALK`` steps of one's gate (kept in
+        ``_paid_heal_portals``). Dungeons and every other place are left
+        alone. A visit that could not buy it ends paid Heals until no
+        member has a big wound, so the party never walks in and out."""
+        self._paid_heal_portals = frozenset()
+        patient = big_wound_patient(party)
+        if patient is None:
+            self._paid_heal_off = False
+            return None
+        if (
+            self._paid_heal_off
+            or goal in _PAID_HEAL_SKIP_GOALS
+            or not needs_heal(party)
+            or not paid_heal_affordable(party)
+        ):
+            return None
+        name = type(screen).__name__
+        gmap = getattr(screen, "game_map", None)
+        if gmap is None:
+            return None
+        if name == "TownScreen":
+            map_id = getattr(gmap, "id", getattr(screen, "map_id", party.map_id))
+            if map_id not in _HEALER_TOWNS:
+                return None
+            # Counted per patient: each member's Heal is a talk of its own.
+            visit = (obj_serial(screen), patient)
+            if self._paid_heal_visit != visit:
+                self._paid_heal_visit, self._paid_heal_talks = visit, 0
+            if self._paid_heal_talks >= _PAID_HEAL_TALKS_PER_VISIT:
+                self._paid_heal_off = True
+                return None
+            return patient
+        if (
+            name != "OverworldScreen"
+            or self._screen_map_id(screen, party) != _MAP_SOSARIA
+            or party.transport == Transport.SHIP
+        ):
+            return None
+        dawn = self._dawn_open(screen)
+        portals = {
+            (i[0], i[1]) for mid, i in sorted(_HEALER_TOWNS.items()) if mid != 11 or dawn
+        }
+        if (px, py) in portals:
+            self._paid_heal_portals = frozenset({(px, py)})
+            return patient
+        near = set()
+        for portal in sorted(portals):
+            # A path is never shorter than the Manhattan distance.
+            if manhattan(gmap.width, gmap.height, (px, py), portal) > _PAID_HEAL_WALK:
+                continue
+            _, cost = find_2d_step_and_cost(gmap, (px, py), portal, Transport.FOOT, party=party)
+            if cost is not None and cost <= _PAID_HEAL_WALK:
+                near.add(portal)
+        if not near:
+            return None
+        self._paid_heal_portals = frozenset(near)
+        return patient
 
     def _town_heal_due(self, screen, party) -> bool:
         """Rest or heal in a town or castle (user ruling 2026-11-25): start
