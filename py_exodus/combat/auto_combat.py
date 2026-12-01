@@ -435,6 +435,112 @@ def _spare_bow_switch(
     return None
 
 
+# A lagging member's kills (batch 5947227, 2026-12-01): experience goes to
+# whoever lands the killing blow, and the Cleric, acting after the Thief and
+# Fighter, ended up 5 levels behind the top when it reached 10 and 11 behind
+# at 20. A member this many levels under the party's best may take a kill.
+# Two, not three: the Cleric is already 2-3 behind when the top reaches 5,
+# and at 3 the rule never woke in the early game (4-seed probe, Cleric's
+# share of kill experience to step 30,000: 12.4% before, 13.1% at 3, 15.7%
+# at 2). Level-ups come in batches at Lord British, so 1 is just timing.
+LAG_LEVELS = 2
+
+
+def _lagging_member_idx(arena: CombatArena) -> int | None:
+    """The living, placed member with the lowest level (first slot on a
+    tie) when it is LAG_LEVELS or more under the best living level."""
+    members = arena.party.members
+    living = [
+        i for i, m in enumerate(members)
+        if not _is_member_dead(m) and i in arena.player_positions
+    ]
+    if len(living) < 2:
+        return None
+    low = min(living, key=lambda i: (getattr(members[i], "level", 1), i))
+    top = max(getattr(members[i], "level", 1) for i in living)
+    if top - getattr(members[low], "level", 1) < LAG_LEVELS:
+        return None
+    return low
+
+
+def _adjacent_monsters(
+    px: int, py: int, monsters: list[CombatMonster]
+) -> list[tuple[Direction, CombatMonster]]:
+    """The monsters on the cardinal squares of ``(px, py)``, N, S, E, W."""
+    out = []
+    for d in _CARDINAL_DIRS:
+        for m in monsters:
+            if (m.x, m.y) == (px + d.dx, py + d.dy):
+                out.append((d, m))
+                break
+    return out
+
+
+def _reserved_kills(
+    arena: CombatArena, lag_idx: int, monsters: list[CombatMonster], negated: bool
+) -> tuple[list[CombatMonster], list[CombatMonster]]:
+    """The monsters left to the lagging member this round: those next to
+    it, and of them those within its best blow. None while anyone needs a
+    heal (the healer heals first), while it is nearly dead, when it would
+    not swing a hand weapon (Mittar, a bow or sling), or in Castle Exodus,
+    where only an Exotic strikes (B-21)."""
+    from py_exodus.combat.resolver import player_damage_range
+
+    lag = arena.party.members[lag_idx]
+    is_exodus = getattr(arena, "_is_exodus_map", None)
+    if (
+        (callable(is_exodus) and is_exodus())
+        or getattr(lag, "hp", 0) < NEARLY_DEAD_HP
+        or _find_lowest_hp_heal_target(arena.party) is not None
+        or getattr(lag, "weapon", WeaponType.NONE) in _RANGED_WEAPON_TYPES
+        or (not negated and _can_cast_spell(lag, Spell.MITTAR))
+    ):
+        return [], []
+    _low, high = player_damage_range(lag)
+    lx, ly = arena.player_positions[lag_idx]
+    near = [m for _d, m in _adjacent_monsters(lx, ly, monsters)]
+    return near, [m for m in near if m.hp <= high]
+
+
+def _melee_choice(
+    arena: CombatArena,
+    member_idx: int,
+    px: int,
+    py: int,
+    visible_monsters: list[CombatMonster],
+    negated: bool,
+) -> Action | None:
+    """The hand-weapon swing at a monster next to the member (N, S, E, W
+    first), or ``None`` when none is next to it.
+
+    With a lagging member (``_lagging_member_idx``), two narrow changes, so a
+    balanced party plays exactly as before:
+
+    * the lagging member swings at its weakest neighbour, the likeliest kill;
+    * a member who acts before it this round strikes a neighbour that is
+      not next to the lagging member when it has one, else one the lagging
+      member's blow cannot kill; with only such kills next to it, it waits.
+      Nothing is left to the lagging member while anyone needs a heal (so
+      the waiting member is above the heal line itself).
+    """
+    adjacent = _adjacent_monsters(px, py, visible_monsters)
+    if not adjacent:
+        return None
+    lag_idx = _lagging_member_idx(arena)
+    if lag_idx is None:
+        return Action.attack(adjacent[0][0])
+    if lag_idx == member_idx:
+        return Action.attack(min(adjacent, key=lambda dm: dm[1].hp)[0])
+    if member_idx > lag_idx:
+        return Action.attack(adjacent[0][0])
+    near, killable = _reserved_kills(arena, lag_idx, visible_monsters, negated)
+    for spare in (near, killable):
+        free = [(d, m) for d, m in adjacent if not any(m is r for r in spare)]
+        if free:
+            return Action.attack(free[0][0])
+    return Action.pass_turn()
+
+
 def _find_ranged_attack_dir(
     arena: CombatArena,
     px: int,
@@ -526,9 +632,9 @@ def choose_auto_combat_action(
             return Action.attack(shot_dir)
     else:
         # Adjacent cardinal melee attack
-        for d in _CARDINAL_DIRS:
-            if (px + d.dx, py + d.dy) in visible_positions:
-                return Action.attack(d)
+        melee = _melee_choice(arena, member_idx, px, py, visible_monsters, negated)
+        if melee is not None:
+            return melee
 
     weapon_range, attack_through = _get_weapon_info(member, effective_asset_mgr)
 
