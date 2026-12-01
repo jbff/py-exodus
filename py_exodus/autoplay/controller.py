@@ -1593,6 +1593,14 @@ class AutoPlayController:
                         self._paid_heal_talks += 1
                         return self._emit_key(state_machine, pygame.K_t)  # the paid Heal's talk
                     return self._emit_key(state_machine, pygame.K_t)
+                if paid_heal and goal == Goal.CONQUER_EXODUS:
+                    # The one Heal round before Castle Fire waits out people
+                    # in the way (bounded by _TOWN_WAIT_LIMIT): smoke seed 1
+                    # walking from Lord British met one in the lane, and
+                    # the round ended with 1,190 gold unspent.
+                    key = self._town_step_patient(state_machine, gmap, party, px, py, healer_xy, npc_tiles)
+                    if key is not None:
+                        return key
                 d = find_2d_step(
                     gmap, (px, py), healer_xy, Transport.FOOT, party=party,
                     avoid_tiles=npc_tiles, prefer_paths=True,
