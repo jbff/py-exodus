@@ -517,11 +517,11 @@ class _SfxRecorder:
         return True
 
 
-def test_exodus_attack_refusal_is_silent(asset_mgr, conflict_map, pygame_setup):
+def test_exodus_attack_refusal_still_swishes(asset_mgr, conflict_map, pygame_setup):
     """Java SecondaryInputProcessor.java:345-347 refuses a non-exotic
-    weapon attack on EXODUS. LairWare has no sound for it, so it is silent;
-    a normal (non-EXODUS) attack plays the member's Swish
-    (UltimaSpellCombat.c:1293-1300)."""
+    weapon attack on EXODUS. LairWare plays the member's Swish before that
+    check (UltimaSpellCombat.c:1293-1300, the check at 1328-1331), so the
+    refused swing swishes but never Hits."""
     from py_exodus.screens.combat_screen import CombatScreen
 
     party = Party()
@@ -537,7 +537,7 @@ def test_exodus_attack_refusal_is_silent(asset_mgr, conflict_map, pygame_setup):
     )
     recorder.played.clear()  # CombatStart, played on entry
     combat._execute_action(Action.attack(Direction.NORTH))
-    assert recorder.played == []
+    assert recorder.played == ["Swish1"]
 
     # Control: the same attack off-EXODUS swings.
     recorder.played.clear()

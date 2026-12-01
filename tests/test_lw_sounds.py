@@ -243,13 +243,14 @@ def overworld(pygame_setup, asset_mgr):
 
 def test_lava_step_is_step_attack_and_a_hit_per_member_burned(overworld, cues):
     """ValidDir (UltimaMain.c:3196-3216): Attack on the lava, a Hit for each
-    member it burns (the Mark of Fire spares), then the Step."""
+    member it burns (the Mark of Fire spares), and no Step (Step only plays
+    for tiles below 48; lava is 132)."""
     marked = _member("Marked")
     marked.marks[1] = 1
     scr, rec = overworld(49, 35, _party(_member("Bare"), marked))  # lava at (50, 35)
     scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT, unicode=""))
     assert (scr.party.x, scr.party.y) == (50, 35)
-    assert rec.played == ["Step"]
+    assert rec.played == []
     assert cues.played == ["Attack", "Hit"]
 
 
@@ -258,7 +259,8 @@ def test_a_horse_walks_and_a_ship_sails_silently(overworld):
     branch plays nothing."""
     scr, rec = overworld(49, 35)
     scr.party.transport = Transport.HORSE
-    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LEFT, unicode=""))
+    # South onto grass (49, 36); west is lava, which plays its burn instead.
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
     assert rec.played[:1] == ["HorseWalk"]
 
 

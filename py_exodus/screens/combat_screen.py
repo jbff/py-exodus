@@ -693,12 +693,13 @@ class CombatScreen(BaseScreen):
             return
 
         if action.type == ActionType.ATTACK:
-            if self.audio is not None and not res.attack_refused:
+            if self.audio is not None:
                 # CombatAttack (UltimaSpellCombat.c:1293-1300): each member
                 # swings with its own Swish, and a blow that lands is a Hit
-                # (1344). The refused attack on the EXODUS map is silent.
+                # (1344). A swing refused on the EXODUS map still swishes:
+                # the Swish comes before that check (1328-1331).
                 self.audio.play_sfx(f"Swish{min(p_idx, 3) + 1}")
-                if res.attack_res is not None and res.attack_res.hit:
+                if not res.attack_refused and res.attack_res is not None and res.attack_res.hit:
                     self.audio.play_sfx("Hit")
 
             if res.attack_res:

@@ -1406,8 +1406,12 @@ class OverworldScreen(BaseScreen):
             self.party.x = nx
             self.party.y = ny
             # ValidDir (UltimaMain.c:3212-3216): a step on land; the ship
-            # sails silently.
-            if self.audio is not None and self.party.transport != Transport.SHIP:
+            # sails silently, and lava plays its burn instead (3194-3207).
+            if (
+                self.audio is not None
+                and self.party.transport != Transport.SHIP
+                and not tile_effects.burns_on_entry(self.game_map.get_tile(nx, ny))
+            ):
                 self.audio.play_sfx(
                     "HorseWalk" if self.party.transport == Transport.HORSE else "Step"
                 )

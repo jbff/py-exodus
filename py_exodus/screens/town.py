@@ -453,8 +453,8 @@ class TownScreen(BaseScreen):
             # caller is CombatScreen.java:937) — no speed roll on town moves.
             self.avatar_x = nx
             self.avatar_y = ny
-            if self.audio is not None:
-                self.audio.play_sfx("Step")  # ValidDir, UltimaMain.c:3216
+            if self.audio is not None and not tile_effects.burns_on_entry(self.game_map.get_tile(nx, ny)):
+                self.audio.play_sfx("Step")  # ValidDir, UltimaMain.c:3216 (lava: its burn, no Step)
             # LairWare ValidDir (UltimaMain.c:3194-3207) burns on the step
             # ONTO lava, so the effect is the entered tile's, on a move only.
             self._finish_turn(self.game_map.get_tile(nx, ny))

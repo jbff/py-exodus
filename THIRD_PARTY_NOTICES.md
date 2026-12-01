@@ -36,7 +36,7 @@ publishes no license. The following still derive from it and are being
 replaced over time with LairWare-derived equivalents:
 
 - XML game data (`assets/xml/`: maps, vendors, creatures, weapons, armors,
-  sound, tileset)
+  tileset)
 - maps and roster (`assets/maps/`, `assets/data/`) and parts of the code's
   structure.
 
