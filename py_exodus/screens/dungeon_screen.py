@@ -319,7 +319,7 @@ class DungeonScreen(BaseScreen):
             # only on the Sosaria overland).
             self.text_log.add_message("NOT A DNG CMD!")
             if self.audio is not None:
-                self.audio.play_sfx("blocked")
+                self.audio.play_sfx("Error1")  # ErrorTone, UltimaDngn.c:494
             self._consume_turn()
         else:
             # Java DungeonScreen.java:1045-1049 + 1049-1050 — any other key
@@ -607,27 +607,12 @@ class DungeonScreen(BaseScreen):
         if evt.message:
             self.text_log.add_message(evt.message)
 
-        if self.audio is not None:
-            if evt.type == DungeonEventType.BLOCKED:
-                self.audio.play_sfx("blocked")
-            elif evt.type in (DungeonEventType.MOVED, DungeonEventType.TURNED):
-                self.audio.play_sfx("walk_normal")
-            elif evt.type in (DungeonEventType.LADDER_UP, DungeonEventType.LADDER_DOWN):
-                self.audio.play_sfx("trigger")
-            elif evt.type == DungeonEventType.MARK:
-                self.audio.play_sfx("lightning") or self.audio.play_sfx("magic")
-            elif evt.type == DungeonEventType.FOUNTAIN:
-                self.audio.play_sfx("magic")
-            elif evt.type == DungeonEventType.CHEST:
-                self.audio.play_sfx("trigger")
-            # Java checkTileAffects' own Sounds.play calls, keyed by the same
-            # event types (DungeonScreen.java:1080-1097): WIND, BOOM, GIGGLE.
-            elif evt.type == DungeonEventType.WIND_TRAP:
-                self.audio.play_sfx("tornado")
-            elif evt.type == DungeonEventType.PIT_TRAP:
-                self.audio.play_sfx("boom")
-            elif evt.type == DungeonEventType.GREMLINS:
-                self.audio.play_sfx("giggle")
+        # LairWare's dungeon is quiet underfoot: steps, turns, ladders and
+        # the strange wind make no sound; a wall is NoGo's Bump
+        # (UltimaDngn.c:353-354, UltimaMain.c:3280). The trap, gremlins,
+        # fountains, marks and chests sound from the dungeon state (cue).
+        if self.audio is not None and evt.type == DungeonEventType.BLOCKED:
+            self.audio.play_sfx("Bump")
 
         if evt.type == DungeonEventType.EXIT_DUNGEON:
             # evt.message was already logged at line 329 when non-empty.
@@ -741,6 +726,8 @@ class DungeonScreen(BaseScreen):
         def _spent(_member) -> None:
             # User rule 2026-11-25 (P-18): light never shortens.
             self.state.torchtime = max(self.state.torchtime, 255)
+            if self.audio is not None:
+                self.audio.play_sfx("TorchIgnite")  # UltimaMain.c:1972
 
         prompt_whose_item(
             self.text_log, self.party, "IGNITE> Whose torch? (1-4):", "torches",

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 import random
 from typing import TYPE_CHECKING, Any, Callable
 
+from py_exodus.audio import spell_cast_sounds
 from py_exodus import debug
 from py_exodus.aura import AuraType
 from py_exodus.combat.resolver import creature_wound_message, trace_projectile_path
@@ -1428,8 +1429,9 @@ def prompt_cast_party(
                     )
                     if res.message:
                         text_log.add_message(res.message)
-                    if res.success and audio is not None:
-                        audio.play_sfx("magic")
+                    if audio is not None:
+                        for name in spell_cast_sounds(res, found_spell):
+                            audio.play_sfx(name)
                     if res.success and res.open_gem_view and view_callback is not None:
                         view_callback()
                     if res.success and getattr(res, "exit_dungeon", False) and exit_callback is not None:

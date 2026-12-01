@@ -8,6 +8,7 @@ import pygame
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 
 from py_exodus import debug
+from py_exodus.audio import spell_cast_sounds
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.combat.auto_combat import choose_auto_combat_action
 from py_exodus.combat.magic import (
@@ -85,6 +86,7 @@ class CombatScreen(BaseScreen):
         self.creature_tile = creature_tile
         self.asset_mgr = asset_mgr
         self.audio = audio
+        self._combat_start_played = False
 
         self.arena = CombatArena(
             party=party,
@@ -174,6 +176,10 @@ class CombatScreen(BaseScreen):
         self._reset_idle()
         if self.audio is not None:
             self.audio.play_music("combat")
+            if not self._combat_start_played:
+                # The board drawn, the fight begins (UltimaSpellCombat.c:915).
+                self._combat_start_played = True
+                self.audio.play_sfx("CombatStart")
 
     def on_exit(self) -> None:
         super().on_exit()
@@ -677,24 +683,23 @@ class CombatScreen(BaseScreen):
                     "timer": 0.35,
                 }
 
-            # Phase 1: cast flash + magic SFX; bolt & logs wait until flash ends.
+            # Phase 1: cast flash + the spell's sound; bolt & logs wait until
+            # the flash ends.
             self.flash_timer = 0.15
             self._anim_stage = "cast_flash"
             if self.audio is not None:
-                self.audio.play_sfx("magic")
+                for name in spell_cast_sounds(res.spell_res, resolved_spell):
+                    self.audio.play_sfx(name)
             return
 
         if action.type == ActionType.ATTACK:
-            if self.audio is not None:
-                # Java SecondaryInputProcessor.java:345-347: the refusal of a
-                # non-exotic attack on the EXODUS map plays
-                # Sound.NEGATIVE_EFFECT, never PC_ATTACK; a real attack (the
-                # non-refused path, SecondaryInputProcessor.java:349) is what
-                # plays PC_ATTACK.
-                if res.attack_refused:
-                    self.audio.play_sfx("negative_effect")
-                else:
-                    self.audio.play_sfx("pc_attack")
+            if self.audio is not None and not res.attack_refused:
+                # CombatAttack (UltimaSpellCombat.c:1293-1300): each member
+                # swings with its own Swish, and a blow that lands is a Hit
+                # (1344). The refused attack on the EXODUS map is silent.
+                self.audio.play_sfx(f"Swish{min(p_idx, 3) + 1}")
+                if res.attack_res is not None and res.attack_res.hit:
+                    self.audio.play_sfx("Hit")
 
             if res.attack_res:
                 ares = res.attack_res
@@ -726,7 +731,9 @@ class CombatScreen(BaseScreen):
                 return
 
         if self.audio is not None and action.type == ActionType.MOVE:
-            self.audio.play_sfx("walk_normal")
+            # ValidMove's Step, or HandleMove's Bump on a refused move
+            # (UltimaSpellCombat.c:645, 845).
+            self.audio.play_sfx("Step" if res.success else "Bump")
 
         self._complete_pending_action()
 

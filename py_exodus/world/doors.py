@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from py_exodus.assets import TileDef
+from py_exodus.audio import cue
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import PartyMember
@@ -38,4 +39,5 @@ def unlock_door(
         west = TileDef(index=1, name="grass", rule="grass")
     game_map.set_tile(x, y, west)
     member.keys -= 1
+    cue("Creak")  # UltimaMain.c:2427
     return True

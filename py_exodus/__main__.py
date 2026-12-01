@@ -10,7 +10,7 @@ import pygame
 
 from py_exodus import debug
 from py_exodus.assets import AssetManager
-from py_exodus.audio import AudioManager
+from py_exodus.audio import AudioManager, set_cue_sink
 from py_exodus.autoplay import AutoPlayController
 from py_exodus.constants import (
     BASE_HEIGHT,
@@ -81,6 +81,7 @@ class GameApp:
 
         sound_path = self.asset_mgr.assets_dir / "sound"
         self.audio = AudioManager(sound_dir=sound_path, enabled=sound_enabled)
+        set_cue_sink(self.audio)  # LairWare's sounds from the game logic
 
         # State machine
         self.state_machine = StateMachine(

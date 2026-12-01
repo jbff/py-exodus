@@ -517,10 +517,11 @@ class _SfxRecorder:
         return True
 
 
-def test_exodus_attack_refusal_plays_java_sfx(asset_mgr, conflict_map, pygame_setup):
-    """Java SecondaryInputProcessor.java:345-347 — on EXODUS a non-exotic
-    weapon attack is refused with Sound.NEGATIVE_EFFECT, not PC_ATTACK; a
-    normal (non-EXODUS) attack still plays PC_ATTACK."""
+def test_exodus_attack_refusal_is_silent(asset_mgr, conflict_map, pygame_setup):
+    """Java SecondaryInputProcessor.java:345-347 refuses a non-exotic
+    weapon attack on EXODUS. LairWare has no sound for it, so it is silent;
+    a normal (non-EXODUS) attack plays the member's Swish
+    (UltimaSpellCombat.c:1293-1300)."""
     from py_exodus.screens.combat_screen import CombatScreen
 
     party = Party()
@@ -534,10 +535,11 @@ def test_exodus_attack_refusal_plays_java_sfx(asset_mgr, conflict_map, pygame_se
         asset_mgr=asset_mgr, monster_count=1, context_map_id=2,
         audio=recorder,
     )
+    recorder.played.clear()  # CombatStart, played on entry
     combat._execute_action(Action.attack(Direction.NORTH))
-    assert recorder.played == ["negative_effect"]
+    assert recorder.played == []
 
-    # Control: the same attack off-EXODUS still plays PC_ATTACK.
+    # Control: the same attack off-EXODUS swings.
     recorder.played.clear()
     normal_party = Party()
     normal_hero = Character("Hero", "M", hp=100, max_hp=100, weapon=WeaponType.SWORD)
@@ -549,7 +551,7 @@ def test_exodus_attack_refusal_plays_java_sfx(asset_mgr, conflict_map, pygame_se
         audio=recorder,
     )
     normal_combat._execute_action(Action.attack(Direction.NORTH))
-    assert recorder.played == ["pc_attack"]
+    assert recorder.played[:1] == ["Swish1"]
 
 
 def test_exodus_monster_melee_auto_hits_non_exotic_defender(asset_mgr, conflict_map, monkeypatch):

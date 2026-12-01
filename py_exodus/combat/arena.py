@@ -6,6 +6,7 @@ from enum import Enum
 import random
 from typing import TYPE_CHECKING, Any
 
+from py_exodus.audio import cue
 from py_exodus.aura import AuraType
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
@@ -975,6 +976,8 @@ class CombatArena:
             monster, list(self.party.members), context_map_id=self.context_map_id
         )
         if poke_res is not None:
+            cue("MonsterSpell")  # monmagic, UltimaSpellCombat.c:1150
+            self._cue_afternext(poke_res)
             poke_member = (
                 self._member_at(*poke_res.target_pos)
                 if poke_res.target_pos is not None
@@ -1081,6 +1084,7 @@ class CombatArena:
             is_ranged=False,
             context_map_id=self.context_map_id,
         )
+        self._cue_afternext(attack_res)
         return MonsterTurnResult(
             monster_name=monster.name,
             action_type="attack",
@@ -1100,6 +1104,7 @@ class CombatArena:
         steps along the heading to the board edge, over everything; the
         first member on its line takes the damage roll with no armour check
         (``goto c8777``, 1218-1226)."""
+        cue("Shoot")  # monshoot, UltimaSpellCombat.c:1166
         hx, hy = heading
         x, y = monster.x, monster.y
         path: list[tuple[int, int]] = []
@@ -1117,6 +1122,7 @@ class CombatArena:
             )
 
             damage = lw_monster_damage(monster, member, self.context_map_id)
+            cue("Hit")  # UltimaSpellCombat.c:1232
             _deal_monster_damage_to_member(member, damage)
             attack_res = AttackResolution(
                 hit=True,
@@ -1145,6 +1151,17 @@ class CombatArena:
             to_pos=path[-1] if path else from_pos,
             message="",
         )
+
+    @staticmethod
+    def _cue_afternext(attack_res) -> None:
+        """LairWare afternext's sounds (UltimaSpellCombat.c:1196-1232):
+        Ouch for a poisoning or a theft (Poison/Pilfer, 1444, 1459), the
+        Attack, and a Hit when it lands."""
+        if attack_res.poisoned or attack_res.stolen_item or attack_res.stolen_food or attack_res.stolen_gold:
+            cue("Ouch")
+        cue("Attack")
+        if attack_res.hit:
+            cue("Hit")
 
     # --- Monster-hit affordance (playtest-1 fix batch, item 4) -------------
     def _monster_hit_affordance_lines(self, monster_name: str, member, attack_res) -> list[str]:

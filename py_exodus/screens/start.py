@@ -77,7 +77,7 @@ class StartScreen(BaseScreen):
     def on_enter(self) -> None:
         super().on_enter()
         # The main menu is quiet. It used to loop the intro's dissolve noise
-        # (title_fade) forever, which also kept the View's songs from
+        # forever, which also kept the View's songs from
         # starting (user 2026-11-23).
         if self.audio is not None:
             self.audio.stop_music()
@@ -88,15 +88,9 @@ class StartScreen(BaseScreen):
 
         if event.key in (pygame.K_UP, pygame.K_w):
             self.selected_idx = (self.selected_idx - 1) % len(self.options)
-            if self.audio is not None:
-                self.audio.play_sfx("walk_normal")
         elif event.key in (pygame.K_DOWN, pygame.K_s):
             self.selected_idx = (self.selected_idx + 1) % len(self.options)
-            if self.audio is not None:
-                self.audio.play_sfx("walk_normal")
         elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
-            if self.audio is not None:
-                self.audio.play_sfx("trigger")
             self.options[self.selected_idx][1]()
         elif event.key in (pygame.K_1, pygame.K_j):
             self.selected_idx = 0

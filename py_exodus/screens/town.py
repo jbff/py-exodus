@@ -199,8 +199,6 @@ class TownScreen(BaseScreen):
                 objs.pop(idx)
                 self.party.transport = Transport.SHIP
                 self.party.last_ship = obj
-                if self.audio is not None:
-                    self.audio.play_sfx("trigger")
                 self.text_log.add_message("Board Frigate!")
                 return
 
@@ -214,7 +212,7 @@ class TownScreen(BaseScreen):
                 self.creatures.remove(creature)
                 self.party.transport = Transport.HORSE
                 if self.audio is not None:
-                    self.audio.play_sfx("trigger")
+                    self.audio.play_sfx("MountHorse")  # UltimaMain.c:1373
                 self.text_log.add_message("Mount Horse!")
                 return
 
@@ -456,7 +454,7 @@ class TownScreen(BaseScreen):
             self.avatar_x = nx
             self.avatar_y = ny
             if self.audio is not None:
-                self.audio.play_sfx("walk_normal")
+                self.audio.play_sfx("Step")  # ValidDir, UltimaMain.c:3216
             # LairWare ValidDir (UltimaMain.c:3194-3207) burns on the step
             # ONTO lava, so the effect is the entered tile's, on a move only.
             self._finish_turn(self.game_map.get_tile(nx, ny))
@@ -480,7 +478,7 @@ class TownScreen(BaseScreen):
             if self.check_party_death():
                 return
             if self.audio is not None:
-                self.audio.play_sfx("blocked")
+                self.audio.play_sfx("Bump")  # NoGo, UltimaMain.c:3280
             # A refused step still takes the turn: LairWare's NoGo, then the
             # main loop's Routine6E35 (UltimaMain.c:1057-1091, 1203-1215).
             self._finish_turn(None)
@@ -592,7 +590,7 @@ class TownScreen(BaseScreen):
             break
         self.avatar_x, self.avatar_y = x, y
         if self.audio is not None:
-            self.audio.play_sfx("moongate_flash")
+            self.audio.play_sfx("Moongate")  # UltimaMisc.c:1590
 
     def _exodus_castle_ball(self) -> None:
         """LairWare Routine6E35 (UltimaMisc.c:1379-1398) with ExodusCastle
@@ -610,13 +608,18 @@ class TownScreen(BaseScreen):
         xs = random.randint(0, 11)
         ys = random.randint(0, 11)
         if (xs, ys) != (5, 5):
+            # UltimaMisc.c:1391-1396: a ball that lands on floor is seen
+            # and heard, harmless.
+            under = self.game_map.get_tile(self.avatar_x + xs - 5, self.avatar_y + ys - 5)
+            if self.audio is not None and str(getattr(under, "name", "")).lower() == "floor":
+                self.audio.play_sfx("Hit")
             return
         self.text_log.add_message("A fireball strikes the party!")
         for m in list(self.party.members):
             if m.is_disabled():  # BombTrap: CheckAlive members only
                 continue
             if self.audio is not None:
-                self.audio.play_sfx("Hit.wav")
+                self.audio.play_sfx("Hit")  # BombTrap, UltimaMain.c:1734
             m.apply_damage((random.randint(0, 255) & 0x77) + 8)
 
     # LW ValidMonsterDir (UltimaMisc.c:263-272): land people walk only on
@@ -840,7 +843,7 @@ class TownScreen(BaseScreen):
         if reason is None and target.character.meet_lord_british():
             self.text_log.add_message("Lord British says:\n'Thou hast been advanced!'")
             if self.audio is not None:
-                self.audio.play_sfx("magic")
+                self.audio.play_sfx("LBLevelRise")  # Transact, UltimaMain.c:2392
         else:
             # LairWare Transact (UltimaMain.c:2357-2380): messages 91, 263, 92, 93.
             text = _LB_REFUSALS.get(reason or "experience")
@@ -925,6 +928,8 @@ class TownScreen(BaseScreen):
                     self.text_log.add_message("Thou dost mount a fine steed! (Transport is now Horse)")
                 elif h_type or "heal" in name_l or "cure" in name_l or "resurrect" in name_l:
                     if active is not None:
+                        if self.audio is not None:
+                            self.audio.play_sfx("Heal")  # SpellNoize, UltimaMisc.c:2217
                         if "cure" in h_type or "cure" in name_l:
                             active.character.status = Status.GOOD
                             self.text_log.add_message(f"{active.name} has been cured of poison!")
@@ -938,8 +943,6 @@ class TownScreen(BaseScreen):
                             self.text_log.add_message(f"{active.name} has been fully healed!")
                 else:
                     self.text_log.add_message(f"Bought {item.name}!")
-                if self.audio is not None:
-                    self.audio.play_sfx("trigger")
 
             self._play_town_music()
 
@@ -1347,7 +1350,7 @@ class TownScreen(BaseScreen):
             self.text_log.add_message("No effect.")
             return
         if self.audio is not None:
-            self.audio.play_sfx("rocks")
+            self.audio.play_sfx("Invocation")  # Yell, UltimaMain.c:2587
         self.avatar_y = oy
 
     def update(self, dt: float) -> None:

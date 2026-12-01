@@ -53,7 +53,7 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
         dx = random.randint(48, 53)
         dy = random.randint(0, 8)
     if screen.audio is not None:
-        screen.audio.play_sfx("wave") or screen.audio.play_sfx("whirlpool")
+        screen.audio.play_sfx("Sink")  # GoWhirlPool, UltimaMain.c:3028
     screen.map_id = 0
     screen._load_world_map()
     screen.party.x, screen.party.y = dx, dy

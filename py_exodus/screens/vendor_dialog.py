@@ -25,6 +25,8 @@ import enum
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from py_exodus.audio import cue
+
 if TYPE_CHECKING:
     from py_exodus.entities.defs import VendorDef, VendorItemDef
     from py_exodus.entities.party import PartyMember
@@ -1142,6 +1144,7 @@ class HealerVendorDialog(BaseVendorDialog):
             if pm is None:
                 return True  # Java `break`: nothing displayed, state unchanged
             if pm.heal(self.current_selected_item.heal_type):
+                cue("Heal")  # SpellNoize, UltimaMisc.c:2217
                 self._player().adjust_gold(-self.current_selected_item.price)
                 self.display("There you are. Please be more careful next time.")
             else:

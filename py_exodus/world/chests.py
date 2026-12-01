@@ -10,6 +10,7 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING, Any
 
+from py_exodus.audio import cue
 from py_exodus import special_commands
 from py_exodus.constants import Status
 from py_exodus.entities.party import PartyDeathException
@@ -99,6 +100,7 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     """
     if lines is None:
         lines = ChestOpenResult()
+    cue("Creak")  # GetChestBooty, UltimaMain.c:1684
     gold = random.randrange(101)  # RandNum(0, 100)
     if gold < 30:
         gold += 30
@@ -182,12 +184,14 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         return [], False
 
     if not steal_disarm_fails(member):  # LW StealDisarmFail (UltimaMain.c:1630)
+        cue("Ouch")  # UltimaMain.c:1633
         return ["Evaded!"], False
 
     which_trap = (random.randrange(256) & random.randrange(256)) & 0x03
     if which_trap == 1:  # POISON
         if member.status != Status.POISONED:
             member.status = Status.POISONED
+        cue("Hit")  # UltimaMain.c:1650
         return ["Poison Trap!"], False
 
     if which_trap == 2:  # BOMB (LW BombTrap, UltimaMain.c:1728-1740)
@@ -201,6 +205,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         for m in party.members:
             if m.is_dead():
                 continue
+            cue("Hit")  # BombTrap, UltimaMain.c:1734
             m.apply_damage((random.randrange(256) & 0x77) + level_term)
         return ["Bomb Trap!"], True
 
@@ -211,10 +216,12 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         # LW poisons CheckAlive members only (UltimaMain.c:1672-1679): the
         # dead and the ashes are untouched.
         for m in party.members:
-            if not m.is_disabled() and m.status != Status.POISONED:
+            if not m.is_disabled():
+                cue("Hit")  # UltimaMain.c:1675
                 m.status = Status.POISONED
         return ["Gas Trap!"], False
 
+    cue("Hit")  # UltimaMain.c:1637
     _apply_fire_lava(member)  # FIRE (Acid Trap): the opening member only
     return ["Acid Trap!"], False
 

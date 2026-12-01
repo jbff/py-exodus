@@ -257,7 +257,7 @@ class RosterScreen(BaseScreen):
             return False
         self.text_log.add_message("Party in use! Disperse it first with [X].")
         if self.audio is not None:
-            self.audio.play_sfx("negative")
+            self.audio.play_sfx("Error1")  # LairWare's ErrorTone
         return True
 
     def _disperse_party(self) -> None:
@@ -294,8 +294,6 @@ class RosterScreen(BaseScreen):
             party_save_path().unlink(missing_ok=True)
         except Exception:
             pass
-        if self.audio is not None:
-            self.audio.play_sfx("trigger")
         self.text_log.add_message("Party dispersed!")
 
     def _add_selected_to_party(self) -> None:
@@ -319,8 +317,6 @@ class RosterScreen(BaseScreen):
             return
 
         self.party.add_member(char)
-        if self.audio is not None:
-            self.audio.play_sfx("trigger")
         self.text_log.add_message(f"Added {char.name} to party! ({len(self.party.members)}/4)")
 
     def _remove_from_party(self) -> None:
@@ -353,7 +349,7 @@ class RosterScreen(BaseScreen):
         if existing_slot is None and len(self.roster) >= ROSTER_SLOTS:
             self.text_log.add_message("No room in the roster for that adventurer!")
             if self.audio is not None:
-                self.audio.play_sfx("negative")
+                self.audio.play_sfx("Error1")  # LairWare's ErrorTone
             return
 
         self.party.members.pop(target_idx)
@@ -364,8 +360,6 @@ class RosterScreen(BaseScreen):
             self.roster.append(member)
             self.selected_roster_idx = len(self.roster) - 1
 
-        if self.audio is not None:
-            self.audio.play_sfx("trigger")
         self.text_log.add_message(
             f"Removed {member.name} from party. ({len(self.party.members)}/4)"
         )
@@ -400,8 +394,6 @@ class RosterScreen(BaseScreen):
             self.text_log.add_message("Party and roster saved.")
         except Exception:
             self.text_log.add_message("Save failed!")
-        if self.audio is not None:
-            self.audio.play_sfx("trigger")
         # Java's Save button returns to returnScreen either way.
         self.exit_screen()
 
@@ -668,7 +660,7 @@ class RosterScreen(BaseScreen):
         new = stats[i] + delta
         if new < CREATION_MIN_STAT or new > self.stat_limit(i) or (delta > 0 and self.points_left() <= 0):
             if self.audio is not None:
-                self.audio.play_sfx("negative")
+                self.audio.play_sfx("Error1")  # LairWare's ErrorTone
             return
         stats[i] = new
         self._create_note = ""

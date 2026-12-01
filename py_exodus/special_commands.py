@@ -14,6 +14,7 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING
 
+from py_exodus.audio import cue
 from py_exodus.assets import MAP_NAME_TO_ID, TileDef
 from py_exodus.constants import (
     ArmorType,
@@ -144,6 +145,8 @@ def do_steal(
             for npc in game_map.npcs:
                 if str(getattr(npc, "tile_name", "")).lower() == "guard":
                     npc.movement = "ATTACK_AVATAR"
+        cue("Ouch")  # UltimaMain.c:2272-2273
+        cue("Alarm")
         return [WATCH_OUT]
 
     floor = TileDef(index=8, name="floor", rule="floors")

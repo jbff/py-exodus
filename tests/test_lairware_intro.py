@@ -141,7 +141,7 @@ def test_main_menu_plays_no_crackle(am):
     audio = FakeAudio()
     sm = StateMachine(asset_mgr=am, audio=audio)
     assert isinstance(sm.current_screen, StartScreen)
-    assert ("music", "title_fade") not in audio.log
+    assert ("music", "dissolve") not in audio.log
     assert not audio.music_busy()
 
 
@@ -154,14 +154,14 @@ def test_the_crackle_plays_only_while_each_logo_dissolves_in(am):
     assert audio.log == []  # nothing before the first dissolve
     scr.render(pygame.Surface((960, 600)))
     _run(scr, 2.0)  # 80-tick wait, then into the pyExodus dissolve
-    assert audio.current == "title_fade"
+    assert audio.current == "dissolve"
     _run(scr, 3.0)  # pyExodus complete (43 passes x 5 ticks), 60-tick wait
     assert audio.current is None
     _run(scr, 1.5)  # into the Ultima III dissolve
-    assert audio.current == "title_fade"
+    assert audio.current == "dissolve"
     _run(scr, 3.0)
     assert audio.current is None
-    assert [e for e in audio.log if e[0] == "music"] == [("music", "title_fade")] * 2
+    assert [e for e in audio.log if e[0] == "music"] == [("music", "dissolve")] * 2
 
 
 def test_the_view_is_a_jukebox(am):

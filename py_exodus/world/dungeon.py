@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, ClassVar
 import pygame
 
 from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID
+from py_exodus.audio import cue
 from py_exodus.aura import AuraType
 from py_exodus.constants import Direction, Status, TileEffect
 from py_exodus.entities.defs import CreatureDef
@@ -1054,6 +1055,7 @@ class DungeonState:
         # (zp[0x13] is never written, so (0 + 1) * 8).
         if target_tile == DungeonTile.PIT_TRAP:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
+            cue("Step")  # UltimaDngn.c:288
             try:
                 if self.party is not None and self.party.members:
                     from py_exodus.world.chests import disarm_factor
@@ -1063,6 +1065,7 @@ class DungeonState:
                         for member in list(self.party.members):
                             if member.is_disabled():
                                 continue
+                            cue("Hit")  # BombTrap, UltimaMain.c:1734
                             member.apply_damage(
                                 (self.rng.randint(0, 255) & 0x77) + 8
                             )
@@ -1098,6 +1101,8 @@ class DungeonState:
                 victim = self.party.members[
                     self.rng.randint(0, len(self.party.members) - 1)
                 ]
+                if not victim.is_disabled():
+                    cue("Ouch")  # UltimaDngn.c:330
                 if not victim.is_disabled() and victim.food >= 100:
                     victim.food -= 100
             # LW: no fight roll on the gremlins' pass (UltimaDngn.c:319-333).
@@ -1458,6 +1463,8 @@ class DungeonState:
                 tile=tile,
             )
 
+        if tile in (DungeonTile.FOUNTAIN_ACID, DungeonTile.FOUNTAIN_POISON) and member:
+            cue("Hit")  # the damage and poison fountains, UltimaDngn.c:248, 265
         if tile == DungeonTile.FOUNTAIN_ACID:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): acid is a flat
             # 25 damage through the apply_damage chokepoint and kills a
@@ -1578,6 +1585,7 @@ class DungeonState:
             )
         if member:
             member.marks[mark_idx] = 1
+            cue("Hit")  # UltimaDngn.c:313
             member.apply_damage(damage)
 
         return DungeonEvent(

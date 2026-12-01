@@ -370,7 +370,7 @@ class IntroScreen(BaseScreen):
             return
         self.audio.stop_music()
         if on:
-            self.audio.play_music("title_fade", loops=0)
+            self.audio.play_music("dissolve", loops=0)
 
     def _intro(self) -> Iterator[float]:
         self.canvas.fill((0, 0, 0))

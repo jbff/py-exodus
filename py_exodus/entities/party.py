@@ -8,10 +8,12 @@ from py_exodus.constants import (
     MAX_PARTY_MEMBERS,
     Direction,
     Profession,
+    Sex,
     Status,
     Transport,
 )
 from py_exodus import debug
+from py_exodus.audio import cue
 from py_exodus.aura import Aura
 from py_exodus.entities.character import Character
 
@@ -110,6 +112,10 @@ class PartyMember:
         if new_hp < 1:
             self.status = Status.DEAD
             new_hp = 0
+            # HPSubtract (UltimaMain.c:3265-3270): the death cry, when
+            # the blow took the last hit points.
+            if self.hp > 0:
+                cue("DeathFemale" if self.sex == Sex.FEMALE else "DeathMale")
         self.hp = new_hp
 
         # LairWare HPSubtract (UltimaMain.c:3254-3266): a death saves the
@@ -766,6 +772,7 @@ class Party:
                 else:
                     # EatFood underflow past 0: STARVING!, HPSubtract 5.
                     m.submorsels = 0
+                    cue("Hit")  # UltimaMisc.c:1482
                     m.apply_damage(5, False)
             if m.status == Status.POISONED:
                 m.apply_damage(1, False)  # POISON!

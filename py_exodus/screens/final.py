@@ -364,7 +364,7 @@ class FinalScreen(BaseScreen):
             return True
 
         if self.audio is not None:
-            self.audio.play_sfx("AncientSpirits")
+            self.audio.play_sfx("Hit")  # the wrong card, UltimaMisc.c:2335
         self._log(f"The machine screams! Spirits strike {member.name}!")
         member.apply_damage(char.hp + 1, False)
         return False

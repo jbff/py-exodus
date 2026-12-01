@@ -280,7 +280,7 @@ def test_audio_manager_tracks(pygame_setup, mock_mixer):
     assert am.resolve_sound_file("wander") is not None
     assert am.resolve_sound_file("combat") is not None
     assert am.resolve_sound_file("dungeon") is not None
-    assert am.resolve_sound_file("walk_normal") is not None
+    assert am.resolve_sound_file("Step") is not None
 
     # Play music
     played = am.play_music("wander")
@@ -298,7 +298,7 @@ def test_audio_manager_sfx(pygame_setup, mock_mixer):
     mock_sound = MagicMock()
     mock_mixer.Sound.return_value = mock_sound
 
-    res = am.play_sfx("walk_normal")
+    res = am.play_sfx("Step")
     assert res
     mock_sound.play.assert_called_once()
 

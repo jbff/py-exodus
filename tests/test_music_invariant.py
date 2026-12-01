@@ -132,7 +132,7 @@ def test_sfx_still_play_over_music(pygame_setup, mock_mixer):
 
     sound = MagicMock()
     mock_mixer.Sound.return_value = sound
-    assert am.play_sfx("walk_normal") is True
+    assert am.play_sfx("Step") is True
     sound.play.assert_called_once()
 
     # Music stream is untouched by the SFX call
@@ -204,7 +204,8 @@ def test_victory_fanfare_routes_through_music_stream(
     assert stop_index and max(stop_index) < max(play_index), (
         "fanfare must stop the combat theme before starting"
     )
-    assert mock_mixer.Sound.call_count == 0, (
+    assert not [c for c in mock_mixer.Sound.call_args_list
+                if str(c.args[0]).endswith(".ogg")], (
         "no track may fire through a mixer.Sound channel"
     )
 

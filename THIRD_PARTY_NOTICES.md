@@ -7,16 +7,18 @@ from the material below, which keeps its own terms.
 
 *Ultima III: Exodus* (1983), its design, story, names and original content
 are copyright Richard Garriott / Origin Systems and their successors
-(Electronic Arts). py-exodus is an unofficial, non-commercial fan port for
+(Electronic Arts). The soundtrack (`assets/sound/*.ogg`) is the original
+game's music, transcoded. py-exodus is an unofficial, non-commercial fan port for
 preservation and study, and is not affiliated with or endorsed by them.
 
 ## LairWare Ultima III port (MIT)
 
 Rules are ported from, and the tile sheets in
-`assets/graphics/lairware/` (with the intro's "by"), the sounds
-`assets/sound/Shoot.wav`, `Hit.wav` and `Immolate.wav`, and the
-intro and View data in `assets/data/lairware_intro.json` (extracted by
-`scripts/extract_lairware_rsrc.py`) are copied from, LairWare's Mac port of Ultima III (`refs/ultima3`).
+`assets/graphics/lairware/` (with the intro's "by"), the sound effects
+`assets/sound/*.wav`, and the intro and View data in
+`assets/data/lairware_intro.json` are copied from (the intro data, and
+`Dissolve.wav` from its `snd ` resource, extracted by
+`scripts/extract_lairware_rsrc.py`), LairWare's Mac port of Ultima III (`refs/ultima3`).
 
 Copyright (c) 2025 Leon McNeill, MIT License; the full text is in
 `assets/graphics/lairware/LICENSE-LairWare.txt`.
@@ -33,7 +35,6 @@ py-exodus began as a port of Paul Antinori's LibGDX Java implementation,
 publishes no license. The following still derive from it and are being
 replaced over time with LairWare-derived equivalents:
 
-- sound effects and music (`assets/sound/`)
 - XML game data (`assets/xml/`: maps, vendors, creatures, weapons, armors,
   sound, tileset)
 - maps and roster (`assets/maps/`, `assets/data/`) and parts of the code's

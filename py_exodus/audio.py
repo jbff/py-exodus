@@ -30,8 +30,9 @@ MUSIC_TRACKS: dict[str, str] = {
     "wander": "Wander.ogg",
     "outside": "Wander.ogg",
     "sosaria": "Wander.ogg",
-    "title_fade": "title_fade.ogg",
-    "splash": "title_fade.ogg",
+    # The intro's dissolve noise: LairWare's 'snd ' 400 as
+    # FadeOnExodusUltima plays it (UltimaGraphics.c:1006-1030).
+    "dissolve": "Dissolve.wav",
 }
 
 #: LairWare's song numbers (gSongCurrent / gSongNext; MusicUpdate plays
@@ -302,3 +303,75 @@ class AudioManager:
     def get_sfx_volume(self) -> float:
         """Return current SFX volume."""
         return self.sfx_volume
+
+
+# --- LairWare's sound effects -------------------------------------------
+#
+# Every sound effect is one of LairWare's (assets/sound/<Name>.wav, the
+# names its PlaySoundFile calls use), played where LairWare plays it. The
+# screens play theirs through their own ``audio``; game logic below them
+# (damage, chests, traps, combat turns) sends its cues through ``cue``,
+# which plays on the sink the game registers (its AudioManager) and does
+# nothing when none is set (tests, headless tools).
+
+_cue_sink: Any = None
+
+
+def set_cue_sink(sink: Any) -> Any:
+    """Register the object (anything with ``play_sfx``) that ``cue`` plays
+    on, or None for silence. Returns the previous sink."""
+    global _cue_sink
+    previous, _cue_sink = _cue_sink, sink
+    return previous
+
+
+def cue(name: str) -> None:
+    """Play LairWare sound ``name`` from game logic (see above)."""
+    sink = _cue_sink
+    if sink is None:
+        return
+    try:
+        sink.play_sfx(name)
+    except Exception:
+        pass
+
+
+#: LairWare Flashriek (UltimaSpellCombat.c:543-574): the sound of each
+#: spell, by spell number (Wizard A-P 0-15, Cleric A-P 16-31).
+_FLASHRIEK = ("BigDeath", "Immolate", "TorchIgnite", "Downwards", "Upwards",
+              "Invocation", "Heal", "MiscSpell")
+_SPELL_SOUND = (0, 1, 2, 3, 4, 1, 5, 1, 2, 7, 0, 1, 7, 0, 0, 0,
+                0, 7, 6, 2, 4, 3, 5, 6, 5, 2, 6, 7, 1, 6, 0, 6)
+
+
+def spell_sound(spell: Any) -> str | None:
+    """Flashriek's sound for ``spell`` (a constants.Spell), else None."""
+    from py_exodus.constants import Spell
+
+    try:
+        n = list(Spell).index(spell)
+    except ValueError:
+        return None
+    return _FLASHRIEK[_SPELL_SOUND[n]]
+
+
+def spell_cast_sounds(res: Any, spell: Any = None) -> list[str]:
+    """LairWare's sounds for a cast's ``SpellResult``: Flashriek's sound on
+    a spell that works (Altair has none, UltimaSpellCombat.c:212) and a Hit
+    when it strikes (Projectile/BigDeath, 471-490); Failed's FailedSpell
+    (540) when it fails in its effect; nothing for a refusal before it ran
+    (not enough MP is silent, ProcessMagic 96-99). ``spell`` stands in
+    when the result does not name its spell."""
+    from py_exodus.constants import Spell
+
+    if res is None or not getattr(res, "executed", True):
+        return []
+    if not getattr(res, "success", False):
+        return ["FailedSpell"]
+    spell = getattr(res, "spell", None) or spell
+    if spell == Spell.ALTAIR:
+        return []
+    out = [s for s in (spell_sound(spell),) if s]
+    if getattr(res, "hit", False):
+        out.append("Hit")
+    return out

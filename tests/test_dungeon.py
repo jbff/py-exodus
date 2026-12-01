@@ -1008,19 +1008,21 @@ class _AudioSpy:
 @pytest.mark.parametrize(
     "tile, expected_sfx",
     [
-        (DungeonTile.WIND_TRAP, "tornado"),  # Java Sounds.play(Sound.WIND)
-        (DungeonTile.PIT_TRAP, "boom"),  # Sound.BOOM
-        (DungeonTile.GREMLINS, "giggle"),  # Sound.GIGGLE
+        (DungeonTile.WIND_TRAP, []),  # UltimaDngn.c:281-284: silent
+        (DungeonTile.PIT_TRAP, ["Step"]),  # UltimaDngn.c:288 (then BombTrap's Hits)
+        (DungeonTile.GREMLINS, ["Ouch"]),  # UltimaDngn.c:330
     ],
 )
 def test_walkover_trap_sounds_play(empty_dmap, test_party, tile, expected_sfx):
-    """Java checkTileAffects (DungeonScreen.java:1080-1097) plays WIND / BOOM
-    / GIGGLE as the trap fires; the port played the walk-over specials
-    silently — the user heard and saw nothing on stepping onto the tile."""
+    """LairWare dungeonmech's sounds as the special fires: the strange wind
+    is silent, the trap steps, the gremlins hurt; the step itself is quiet."""
+    from py_exodus.audio import set_cue_sink
+
     pygame.init()
     dmap = empty_dmap
     dmap.set_tile(5, 4, 0, tile)
     audio = _AudioSpy()
+    previous = set_cue_sink(audio)
     screen = DungeonScreen(
         party=test_party,
         dungeon_map=dmap,
@@ -1030,8 +1032,13 @@ def test_walkover_trap_sounds_play(empty_dmap, test_party, tile, expected_sfx):
         start_z=0,
         start_dir=Direction.NORTH,
     )
-    screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
-    assert expected_sfx in audio.played
+    try:
+        screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
+    finally:
+        set_cue_sink(previous)
+    # A sprung trap's BombTrap Hits (and any death cry) follow the Step.
+    aftermath = ("Hit", "DeathMale", "DeathFemale")
+    assert [s for s in audio.played if s not in aftermath] == expected_sfx
 
 
 def test_door_rendering_and_traversal(empty_dmap):
