@@ -857,9 +857,9 @@ class TownScreen(BaseScreen):
 
         reason = target.character.lord_british_refusal()
         if reason is None and target.character.meet_lord_british():
+            # Silent (user 2026-12-01): LairWare's LBLevelRise (Transact,
+            # UltimaMain.c:2392) is a bell, not the original game's sound.
             self.text_log.add_message("Lord British says:\n'Thou hast been advanced!'")
-            if self.audio is not None:
-                self.audio.play_sfx("LBLevelRise")  # Transact, UltimaMain.c:2392
         else:
             # LairWare Transact (UltimaMain.c:2357-2380): messages 91, 263, 92, 93.
             text = _LB_REFUSALS.get(reason or "experience")

@@ -118,6 +118,18 @@ def test_the_java_ports_sounds_are_gone():
     assert not (_source_names() & set(JAVA_SOUNDS))
 
 
+# LairWare-only sounds the user ruled out as not the original game's.
+NOT_ORIGINAL = ("Shrine", "LBLevelRise")
+
+
+def test_lairware_only_sounds_are_gone():
+    """User 2026-12-01: the level-up bell (LBLevelRise) is not original,
+    like the shrine chant before it; neither file ships nor plays."""
+    left = sorted(p.name for p in SOUND_DIR.iterdir() if p.stem in NOT_ORIGINAL)
+    assert left == []
+    assert not (_source_names() & set(NOT_ORIGINAL))
+
+
 # --- The dungeon ------------------------------------------------------------
 
 
