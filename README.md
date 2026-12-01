@@ -13,7 +13,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 ## Features
 
-- **The complete game:** Sosaria and Ambrosia, the towns and castles, the dungeons, the moongates, ships and the whirlpool, the Marks, the Exotics, the Cards, and the Castle of Fire.
+- **The complete game:** Sosaria and Ambrosia, the towns and castles, the dungeons, the moongates, ships and the whirlpool, the Marks, the Exotics, the Cards, and Castle Fire.
 - **LairWare's rules.** The game logic follows LairWare's Mac port: monster movement and attacks, combat maths, spells, shops, wind, time and food, dungeon fixtures, autosaves and more. Where the Java port or the classic releases disagree with it, LairWare wins, apart from a few deliberate changes (listed below).
 - **Classic graphics:** LairWare's tile sheets, with the PC EGA set by default. The LairWare, Apple II, C64, MCGA and Ultima V sets are also available. Tiles animate as they do in LairWare.
 - **Its own look:** its own title art and intro, a party panel with cards for each member, a Ztats window over the map with one member's full sheet, a quest tracker, and a party and roster screen with a step-by-step character creator. The look and UI are deliberately not LairWare's.
@@ -126,7 +126,7 @@ One addition: when a member is 2 or more levels behind the party's best, the oth
 4. captures a frigate and digs up the Exotics;
 5. clears the dungeons for the Marks, carrying enough torches to keep them lit and stepping around strange winds;
 6. sails through the whirlpool to Ambrosia for the Cards and shrine stats (every living member takes each Card, so one death doesn't lose them);
-7. passes the Great Earth Serpent and wins in the Castle of Fire.
+7. passes the Great Earth Serpent and wins in Castle Fire.
 
 Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away.
 

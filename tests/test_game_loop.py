@@ -1895,13 +1895,13 @@ def test_combat_screen_zero_mp_casting(pygame_setup, asset_mgr, sample_party):
     assert not any("not enough mp" in msg.lower() for msg in combat.text_log.history)
 
 
-def test_map_two_is_labelled_castle_of_fire():
-    """User ruling 2026-11-26: map 2 (EXODUS) is "Castle of Fire" wherever
+def test_map_two_is_labelled_castle_fire():
+    """User ruling 2026-11-26: map 2 (EXODUS) is "Castle Fire" (renamed from "Castle of Fire" 2026-12-01) wherever
     its label shows (LW's resources say "Exodus Castle"; Java said "Castle
     of Death")."""
     from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID
 
-    assert MAP_ID_TO_LABEL[MAP_NAME_TO_ID["EXODUS"]] == "Castle of Fire"
+    assert MAP_ID_TO_LABEL[MAP_NAME_TO_ID["EXODUS"]] == "Castle Fire"
     assert "Castle of Death" not in MAP_ID_TO_LABEL.values()
 
 
