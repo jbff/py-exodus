@@ -175,7 +175,8 @@ class Character(metaclass=CharacterMeta):
         self.food = food
         self.gold = gold
         # Java SaveGame.CharacterRecord.submorsels (SaveGame.java:191):
-        # fractional-food accumulator, 400 submorsels per unit of food.
+        # fractional-food accumulator (Java's 400; LairWare's ration is 396
+        # here, party.SUBMORSELS_PER_FOOD, ledger T-14).
         self.submorsels = submorsels
         self.portrait_index = portrait_index
         # LairWare names a record by its roster slot, Player[1..20]

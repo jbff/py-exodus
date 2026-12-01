@@ -961,9 +961,9 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     dynamic objects (up to 24: disembarked frigates, dropped chests, horses)
     and the wandering/sea creatures: positions + tile ids. User ruling
     (2026-11-10 amendment): whirlpools are NOT excluded — the first 8
-    creatures save in list order regardless of kind, so the two re-seeded
-    whirlpool fixtures ride in the block (Java's skip-without-freeing-slot
-    quirk is a documented deviation now)."""
+    creatures save in list order regardless of kind, so whirlpools ride in
+    the block (Java's skip-without-freeing-slot quirk is a documented
+    deviation now)."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -972,9 +972,8 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     party.add_member(_roster_char("Ariel"))
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
 
-    # The screen re-seeds its two whirlpool fixtures on Sosaria; after an
-    # engulf round trip (teleport → map reload) the two fixtures stand among
-    # the creatures when Q is pressed.
+    # Sosaria has LairWare's one whirlpool; two stand among the creatures
+    # here (as in a Java-era save) to show that every one is saved.
     ow.creatures.clear()
     for wx, wy in ((50, 13), (17, 48)):
         ow.creatures.append({
@@ -1168,10 +1167,10 @@ def test_journey_onward_empty_saved_monsters_still_spawns_wanderers(
     assert len(ow.creatures) > 2
 
 
-def test_journey_onward_legacy_save_still_reseeds_whirlpools(pygame_setup, asset_mgr, monkeypatch, tmp_path):
+def test_journey_onward_legacy_save_still_reseeds_the_whirlpool(pygame_setup, asset_mgr, monkeypatch, tmp_path):
     """A legacy save with NO `overworld` block (pre-amendment party.json)
-    keeps the Task 9 fallback: the two whirlpool fixtures re-seed free
-    (Java GameScreen.java:111-121 adds them on every map prepare)."""
+    keeps the Task 9 fallback: LairWare's one whirlpool re-seeds at its
+    start (UltimaMisc.c:913-917)."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -1195,7 +1194,7 @@ def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr,
     """R1 rider: a hand-edited save whose `overworld` block is not a dict
     (e.g. []) is treated as ABSENT — Journey Onward still loads (Java
     degrades to the roster screen on an unreadable record rather than
-    crashing) and the whirlpool fixtures re-seed free."""
+    crashing) and LairWare's one whirlpool re-seeds."""
     import json
 
     monkeypatch.chdir(tmp_path)

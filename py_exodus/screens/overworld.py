@@ -1551,9 +1551,8 @@ class OverworldScreen(BaseScreen):
         The engulf sequence stays Java's whirlpool branch
         (``objects/BaseMap.java:540-553``): four log lines, transport set to
         FOOT (ship and crew lost), and the party ferried to Ambrosia (32, 54).
-        The two Sosaria whirlpools live at (50, 13) and (17, 48)
-        (``GameScreen.java:111-121``); LairWare has one, see
-        ``_lw_start_whirlpool``. Stopped time does not hold it off.
+        Sosaria has LairWare's one whirlpool (``_lw_start_whirlpool``; Java
+        placed two). Stopped time does not hold it off.
         """
         if self.game_map is None:
             return
@@ -1566,9 +1565,7 @@ class OverworldScreen(BaseScreen):
                 continue
             wx, wy = c.get("x", -99), c.get("y", -99)
             if not (0 <= wx < self.game_map.width and 0 <= wy < self.game_map.height):
-                # Whirlpools only exist where they were placed on Sosaria
-                # (GameScreen.java:111-121); never engulf from an off-map
-                # fixture position.
+                # Never engulf from an off-map position.
                 continue
             if wx != self.party.x or wy != self.party.y:
                 # Same-tile contact only: no wrap-aware distance ring.

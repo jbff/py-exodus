@@ -205,14 +205,10 @@ These are small things noted in development and left for now. Some of them may a
 - **The roster:** a free roster slot can collide with a party member's slot, which is rare. Disperse hides save errors.
 
 **Housekeeping**
-- **The parity ledger's close-out:** a few rows still need their final status, and some cites need correcting.
+- **The parity ledger's cites:** some still need correcting.
 - **Untested cases:**
   - a member holding a Card dies inside Castle Exodus;
   - fights on horseback in ship-battle code.
-- **Stale comments and tests:**
-  - old two-whirlpool notes;
-  - a camouflage test that asserts nothing;
-  - outdated test names and cites.
 - **The `.venv` torch and triton packages** were removed by a `uv sync`. Only the `neural-net` branch needs them; reinstall them there.
 
 ---

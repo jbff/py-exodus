@@ -910,9 +910,12 @@ def test_camouflage_creature_spawns_hidden(asset_mgr):
     assert camo.visible is False
 
 
-def test_camouflage_reveals_when_within_5_then_acts(asset_mgr, conflict_map, monkeypatch):
-    """Java CombatScreen.java:867-870 — dist < 5 reveals; the visible creature
-    then goes on to take its chosen action in the SAME turn."""
+def test_camouflage_no_longer_acts_in_a_fight(asset_mgr, conflict_map, monkeypatch):
+    """LairWare's combat loop (UltimaSpellCombat.c:1105-1250) knows no
+    camouflage, and no creature in creatures.xml has it (ledger batch B
+    notes): Java's reveal within 5 (CombatScreen.java:867-870) is gone. A
+    hidden monster next to a member attacks like any other and stays
+    hidden."""
     monkeypatch.setattr(resolver_mod, "roll_hit", lambda *a, **k: False)
     monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 99)
     party = build_party(hp=1000)
@@ -920,12 +923,13 @@ def test_camouflage_reveals_when_within_5_then_acts(asset_mgr, conflict_map, mon
     arena.monsters[0].definition = CreatureDef(
         id=5, name="Shade", tile="orc", basehp=48, camouflage=True
     )
+    arena.monsters[0].visible = False
     arena.player_positions[0] = (5, 5)
     arena.monsters[0].x, arena.monsters[0].y = 5, 4  # movement distance 1
 
     res = arena._execute_single_monster_ai(arena.monsters[0])
 
-    assert arena.monsters[0].visible is True
+    assert arena.monsters[0].visible is False
     assert res is not None and res.action_type == "attack"
 
 

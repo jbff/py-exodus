@@ -65,16 +65,17 @@ def needs_cure(party: Party) -> bool:
 
 
 # Ambrosia budget (user rule 2026-11-21: never go there about to starve;
-# abort for food in time). Surface eating is 1 food per member every 10
-# moves (Party.consume_food, decr_interval 40 vs 400 submorsels); a visit
-# runs ~1500-2500 moves, and finding a pirate and sailing out ~500-800.
+# abort for food in time). Surface eating is 1 food per member every 9.9
+# moves (Party.age_chars eats 40 of a 396-submorsel ration each Sosaria
+# turn, LairWare EatFood; ledger T-14); a visit runs ~1500-2500 moves, and
+# finding a pirate and sailing out ~500-800.
 AMBROSIA_ENTRY_FOOD = 200
 # Once every living member holds this much, the Ambrosia trips need no more
 # food: the gates stop counting it and the party sails (review 2026-11-25:
 # meals on the way out raised the food part of the gate over the gold, and
 # the trip fell back to grinding after every purchase). The 50 rations
 # under the entry food are the sail to the whirlpool and the first steps
-# ashore (a ration per member every 8 moves, ledger T-03: 400 moves).
+# ashore (a ration per member every 9.9 moves, ledger T-14: ~500 moves).
 AMBROSIA_FOOD_FLOOR = 150
 AMBROSIA_SHRINE_BUDGET = 4500
 AMBROSIA_ABORT_FOOD = 80

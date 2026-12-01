@@ -13,8 +13,8 @@ Java truth:
   TRIGGER is a USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ships only, on
   same-tile contact (GBC ult3.c:2418; LW UltimaMain.c:2959-3003) — it
   supersedes Java's distance <= 1 radius scan.
-- ``exodus/GameScreen.java:111-121`` (the two Sosaria whirlpools at (50,13)
-  and (17,48)); ``exodus/HandDialog.java:114-146`` (hand dialog moves any
+- ``exodus/GameScreen.java:111-121`` (Java's two Sosaria whirlpools; the
+  port has LairWare's one); ``exodus/HandDialog.java:114-146`` (hand dialog moves any
   unequipped weapon OR armor — there is no gold transfer).
 """
 from __future__ import annotations
