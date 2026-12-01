@@ -1208,14 +1208,21 @@ class AutoPlayController:
             and self._can_rest_indoors(party, goal)
         ):
             return self._emit_key(state_machine, pygame.K_SPACE)
-        if map_id == 2:  # EXODUS (Castle of Death)
-            status = getattr(party, "exodus_cards_status", 0)
+        # EXODUS (Castle of Death): the Cards, while a living member holds
+        # every one still to insert. The dead insert nothing (LairWare
+        # CheckAlive), so with the only holder dead the town logic below
+        # takes the party out to a healer (RESURRECT_DEAD) and back.
+        status = getattr(party, "exodus_cards_status", 0)
+        if map_id == 2 and all(
+            any(not m.is_disabled() and m.cards[card_idx] > 0 for m in party.members)
+            for _tx, _ty, bit, _letter, card_idx in _EXODUS_PANELS
+            if not (status & bit)
+        ):
             for tx, ty, bit, letter, card_idx in _EXODUS_PANELS:
                 if not (status & bit):
                     if (px, py) == (tx, ty):
                         m_idx = next(
-                            (i + 1 for i, m in enumerate(party.members) if not m.is_dead() and m.cards[card_idx] > 0),
-                            1,
+                            i for i, m in _able(party) if m.cards[card_idx] > 0
                         )
                         self._queue_text("INSERT", enter=True)
                         self._queue_text(f"{m_idx}{letter}", enter=False)

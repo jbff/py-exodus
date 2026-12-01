@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from py_exodus.aura import AuraType
 from py_exodus.combat.arena import Action
 from py_exodus.combat.resolver import trace_projectile_path
-from py_exodus.constants import Direction, Spell, TileAttrib, WeaponType
+from py_exodus.constants import Direction, Spell, Status, TileAttrib, WeaponType
 
 if TYPE_CHECKING:
     from py_exodus.combat.arena import CombatArena, CombatMonster
@@ -204,8 +204,14 @@ SANCTU_BELOW_HP = 75
 
 def _find_lowest_hp_heal_target(party: Any) -> Any | None:
     """LairWare (UltimaAutocombat.c:132-141, A-06/A-12): the living member
-    with the lowest HP, first slot on a tie, if that HP is under 75."""
-    living = [m for m in getattr(party, "members", ()) if not _is_member_dead(m)]
+    with the lowest HP, first slot on a tie, if that HP is under 75.
+    Living is CheckAlive (UltimaMain.c:2895-2903, 'G' or 'P'): a member in
+    ashes is passed over, or the Cleric's Sanctu on it is refused every
+    turn and the battle never moves on."""
+    living = [
+        m for m in getattr(party, "members", ())
+        if not _is_member_dead(m) and getattr(m, "status", None) != Status.ASH
+    ]
     if not living:
         return None
     lowest = min(living, key=lambda m: m.hp)

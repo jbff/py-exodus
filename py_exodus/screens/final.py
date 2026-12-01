@@ -19,6 +19,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.audio import LW_SONGS, cue
 from py_exodus.entities.party import PartyDeathException
 from py_exodus.screens.base import BaseScreen
+from py_exodus.special_commands import INCAPACITATED
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.pixel_font import BLOCK, LOGO, SERIF, TINY, render_banner
 from py_exodus.ui.roster_view import sprite as class_sprite
@@ -173,6 +174,12 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
         member = screen.party.get_member(idx)
         if member is None:
             screen.text_log.add_message("Invalid member #!")
+            return
+        if member.is_disabled():
+            # LairWare OtherCommand's CheckAlive (UltimaMisc.c:2276-2280):
+            # the dead and ashes insert nothing; "Incapacitated!".
+            screen.text_log.add_message(INCAPACITATED)
+            cue("Error1")
             return
 
         def _on_card(letter: str) -> None:

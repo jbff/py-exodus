@@ -155,7 +155,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,529 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,534 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
@@ -210,9 +210,6 @@ These are small things noted in development and left for now. Some of them may a
 
 **Housekeeping**
 - **The parity ledger's cites:** some still need correcting.
-- **Untested cases:**
-  - a member holding a Card dies inside Castle Exodus;
-  - fights on horseback in ship-battle code.
 - **The `.venv` torch and triton packages** were removed by a `uv sync`. Only the `neural-net` branch needs them; reinstall them there.
 
 ---
