@@ -3102,6 +3102,9 @@ class AutoPlayController:
             return self._ambrosia_destination(sm, party, px, py, living)
 
         if goal == Goal.EXIT_AMBROSIA:
+            here = self._card_search_here(sm, party, px, py)
+            if here is not None:
+                return here
             return (
                 Destination(frozenset({_AMBROSIA_EXIT}), Transport.SHIP, "exit_ambrosia"),
                 lambda: self._emit_key(sm, pygame.K_SPACE),
@@ -3225,23 +3228,20 @@ class AutoPlayController:
         can_pay = party.gold >= SHRINE_RESERVE + 100
         if goal is not None and can_pay and goal[1] == "wisdom" and alcort_wisdom_gap(party):
             return self._shrine_dest(sm, party, goal)
+        here = self._card_search_here(sm, party, px, py)
+        if here is not None:
+            return here
         uncollected = [
             (tx, ty, card_idx)
             for tx, ty, card_idx in _AMBROSIA_CARD_SITES
             if not any(m.cards[card_idx] > 0 for m in living)
         ]
-        living_idx = next((i + 1 for i, m in enumerate(party.members) if not m.is_dead()), 1)
         if uncollected:
-            def _search() -> int:
-                # LairWare's card search is the Other word SEARCH
-                # (UltimaMisc.c:2445-2453); S is Steal (ledger C-23).
-                self._queue_text("SEARCH", enter=True)
-                self._queue_text(str(living_idx), enter=False)
-                return self._emit_key(sm, pygame.K_o)
-
+            # On arrival _card_search_here (above) does the searching; a
+            # site reached with no able member to search it waits.
             return (
                 Destination(frozenset((tx, ty) for tx, ty, _ in uncollected), Transport.FOOT, "cards"),
-                _search,
+                lambda: self._emit_key(sm, pygame.K_SPACE),
             )
 
         if goal is None or not can_pay:
@@ -3250,6 +3250,29 @@ class AutoPlayController:
                 lambda: self._emit_key(sm, pygame.K_SPACE),
             )
         return self._shrine_dest(sm, party, goal)
+
+    def _card_search_here(self, sm, party, px, py):
+        """At an Ambrosia card site, the first able member still without
+        its Card searches. LairWare's card search is the Other word SEARCH
+        (UltimaMisc.c:2445-2453; S is Steal, ledger C-23) and credits only
+        the searcher (``Player[rosNum][14] |= bits[xpos & 3]``), so each
+        member searches in turn. Every living member takes every Card
+        while the party is there anyway (user 2026-12-01: insurance against
+        the one holder dying, in Castle Exodus say); it adds no trip and no
+        site to one. None when there is nothing to search here."""
+        card_idx = next((c for tx, ty, c in _AMBROSIA_CARD_SITES if (tx, ty) == (px, py)), None)
+        if card_idx is None:
+            return None
+        who = next((i for i, m in _able(party) if m.cards[card_idx] <= 0), None)
+        if who is None:
+            return None
+
+        def _search() -> int:
+            self._queue_text("SEARCH", enter=True)
+            self._queue_text(str(who), enter=False)
+            return self._emit_key(sm, pygame.K_o)
+
+        return Destination(frozenset({(px, py)}), Transport.FOOT, "cards"), _search
 
     _SHRINE_SITES = {
         "wisdom": (55, 27),

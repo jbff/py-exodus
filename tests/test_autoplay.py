@@ -475,6 +475,35 @@ def test_autoplay_takes_an_ambrosia_card_with_other_search(pygame_setup, asset_m
     assert any(m.cards[0] for m in party.members)
 
 
+@pytest.mark.parametrize("goal", [Goal.AMBROSIA_CARDS_SHRINES, Goal.EXIT_AMBROSIA])
+def test_every_living_member_takes_the_card_at_a_site(pygame_setup, asset_mgr, monkeypatch, goal):
+    """User ruling 2026-12-01: each living member takes each Card while
+    the party stands at its site (insurance against the one holder dying).
+    LairWare Search credits only the searcher (UltimaMisc.c:2445-2453,
+    Player[rosNum][14]), so each searches in turn; the dead do not, and
+    the party leaves (EXIT_AMBROSIA) only after the others have searched."""
+    import py_exodus.autoplay.controller as controller_mod
+
+    party = _make_party(level=5, exp=500, marks=[1, 0, 0, 0], map_id=13, x=55, y=27)
+    party.members[0].keys = 2
+    party.members[0].cards[0] = 1  # the first holder already has it
+    party.members[2].status = Status.DEAD
+    party.members[2].hp = 0
+    monkeypatch.setattr(controller_mod, "evaluate_goal", lambda *_a, **_k: goal)
+    sm = StateMachine(asset_mgr=asset_mgr)
+    ow = OverworldScreen(party=party, map_id=13, asset_mgr=asset_mgr, start_x=55, start_y=27)
+    ow.creatures = []
+    party.x, party.y = 55, 27
+    sm.push_screen(ow)
+    ctrl = AutoPlayController(enabled=True, step_interval=0.01)
+    for _ in range(40):
+        ctrl.step(sm)
+        if all(m.cards[0] for m in party.members if not m.is_dead()):
+            break
+    assert [m.cards[0] for m in party.members] == [1, 1, 0, 1]
+    assert (party.x, party.y) == (55, 27)  # searched in place, no walking
+
+
 def test_autoplay_controller_exodus_insert_to_final_screen(pygame_setup, asset_mgr):
     party = _make_party(
         level=6,
