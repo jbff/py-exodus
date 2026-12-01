@@ -74,7 +74,8 @@ def test_a_dead_member_cannot_insert_a_card(pygame_setup):
     assert party.exodus_cards_status == 0
 
 
-def test_the_only_card_holder_dead_in_castle_exodus_goes_out_and_back():
+@pytest.mark.parametrize("fallen", [Status.DEAD, Status.ASH])
+def test_the_only_card_holder_dead_in_castle_exodus_goes_out_and_back(fallen):
     """Only the Cleric holds the Cards and dies in the castle (no one left
     to raise it by spell): autoplay never tries to insert with the dead,
     walks out, has it raised at a healer, and comes back to win."""
@@ -92,7 +93,9 @@ def test_the_only_card_holder_dead_in_castle_exodus_goes_out_and_back():
     assert _screen(sm) == ("TownScreen", 2)
     sm.current_screen.game_map.npcs = []
     holder = party.members[CLERIC]
-    holder.status, holder.hp = Status.DEAD, 0
+    holder.status, holder.hp = fallen, 0
+    if fallen == Status.ASH:  # Recall costs 900 (a failed Surmandum)
+        party.members[0].gold = max(party.members[0].gold, 900)
     assert evaluate_goal(party, 2) == Goal.RESURRECT_DEAD
 
     raised_in: list[object] = []
@@ -101,12 +104,12 @@ def test_the_only_card_holder_dead_in_castle_exodus_goes_out_and_back():
     def stop() -> bool:
         nonlocal left
         name, map_id = _screen(sm)
-        if name == "OverworldScreen" and holder.is_dead():
+        if name == "OverworldScreen" and holder.is_disabled():
             left = True
-        if not holder.is_dead() and not raised_in:
+        if not holder.is_disabled() and not raised_in:
             raised_in.append(map_id)
         # The dead never get the INSERT prompt's card question.
-        if holder.is_dead():
+        if holder.is_disabled():
             assert party.exodus_cards_status == 0
         return party.exodus_cards_status == 0xF
 

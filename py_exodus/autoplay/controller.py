@@ -1143,7 +1143,7 @@ class AutoPlayController:
                 (
                     (i + 1, m.profession)
                     for i, m in enumerate(party.members)
-                    if not m.is_dead()
+                    if not m.is_disabled()
                     and m.profession in (Profession.CLERIC, Profession.PALADIN, Profession.DRUID)
                     and m.mp >= 10
                     and not (
@@ -1155,8 +1155,10 @@ class AutoPlayController:
                 None,
             )
             if caster is not None:
+                # Able members only (LairWare CheckAlive): a Sanctu on one in
+                # ashes is refused, and it has the lowest HP, so every turn.
                 hurt_candidates = [
-                    (i + 1, m) for i, m in enumerate(party.members) if not m.is_dead() and m.hp < m.max_hp
+                    (i + 1, m) for i, m in enumerate(party.members) if not m.is_disabled() and m.hp < m.max_hp
                 ]
                 hurt_idx = (
                     min(hurt_candidates, key=lambda im: im[1].hp / max(1, im[1].max_hp))[0]
@@ -4862,8 +4864,11 @@ class AutoPlayController:
     def _find_caster(
         party, professions: tuple[Profession, ...], min_mp: int
     ) -> tuple[int, Profession] | None:
+        # Able members only: one in ashes can't cast (LairWare CheckAlive,
+        # UltimaMain.c:2895-2903), and picking it repeats a refused cast
+        # forever (the only Cleric in ashes in Castle Exodus).
         for i, m in enumerate(party.members):
-            if not m.is_dead() and m.profession in professions and m.mp >= min_mp:
+            if not m.is_disabled() and m.profession in professions and m.mp >= min_mp:
                 return (i + 1, m.profession)
         return None
 

@@ -902,6 +902,21 @@ def _ambrosia_trip_goal(party: Party, living: list) -> Goal | None:
     return Goal.SAIL_WHIRLPOOL
 
 
+def _ash_holds_a_lone_card(party: Party) -> bool:
+    """A member in ashes holds a Card no able member holds. The dead and the
+    ashen insert nothing (LairWare CheckAlive, UltimaMisc.c:2276-2280), so
+    Castle Exodus can't be finished until a healer recalls it (900 gold).
+    Other ashen members are left alone, as before: is_dead() is DEAD only."""
+    return any(
+        m.status == Status.ASH
+        and any(
+            m.cards[i] > 0 and not any(o.cards[i] > 0 and not o.is_disabled() for o in party.members)
+            for i in range(4)
+        )
+        for m in party.members
+    )
+
+
 def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
     """Inspect live Party state and return the active progression milestone."""
     if getattr(party, "exodus_defeated", 0) > 0 or getattr(party, "exodus_cards_status", 0) == 0xF:
@@ -950,14 +965,14 @@ def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
     if (
         cur_map_id not in (13, 15, 16, 17, 18, 19, 20)
         and not (at_exotic_island and not living_has_exotics and party.food >= 100)
-        and any(m.is_dead() for m in party.members)
+        and (any(m.is_dead() for m in party.members) or _ash_holds_a_lone_card(party))
     ):
         if any(m.status == Status.POISONED and m.hp <= 25 for m in living) and party.gold >= 100:
             return Goal.CURE_POISON
         needed_cost = min(
             (900 if m.status == Status.ASH else 500)
             for m in party.members
-            if m.is_dead()
+            if m.is_dead() or m.status == Status.ASH
         )
         if party.gold >= needed_cost:
             return Goal.RESURRECT_DEAD
