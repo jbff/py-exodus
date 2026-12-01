@@ -120,6 +120,21 @@ def test_the_only_card_holder_dead_in_castle_exodus_goes_out_and_back(fallen):
     assert party.exodus_defeated == 1
 
 
+def test_a_member_in_ashes_is_recalled_like_the_dead_are_raised():
+    """User 2026-12-01: anyone in ashes, at any point in the game, goes to a
+    healer for Recall (900 gold), just as the dead go for Resurrection.
+    is_dead() is DEAD only, so ashes never sent the party anywhere."""
+    from py_exodus.autoplay.planner import resurrection_cost
+
+    party = _make_party(level=10, marks=[1, 0, 0, 0], gold=300, food=800, x=44, y=20)
+    party.members[1].status, party.members[1].hp = Status.ASH, 0
+    assert resurrection_cost(party) == 900
+    assert evaluate_goal(party, 0) == Goal.RESURRECT_DEAD
+    for m in party.members:
+        m.gold = 100  # 400: short of a Recall
+    assert evaluate_goal(party, 0) != Goal.RESURRECT_DEAD
+
+
 def test_auto_combat_never_heals_a_member_in_ashes():
     """LairWare AutoCombat's Sanctu (UltimaAutocombat.c:130-149) picks the
     lowest HP among CheckAlive members. A member in ashes (HP 0, a failed

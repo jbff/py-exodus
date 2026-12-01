@@ -194,8 +194,10 @@ RESURRECT_FOOD_FLOOR = 40
 
 def resurrection_cost(party: Party) -> int | None:
     """Gold for the cheapest dead member (500, or 900 for ashes); None if
-    nobody is dead."""
-    costs = [900 if m.status == Status.ASH else 500 for m in party.members if m.is_dead()]
+    nobody is dead or in ashes. is_dead() is DEAD only, so ashes were never
+    counted and an ashen member was never recalled (user 2026-12-01: Recall
+    them just as the dead are Resurrected)."""
+    costs = [900 if m.status == Status.ASH else 500 for m in party.members if m.is_disabled()]
     return min(costs) if costs else None
 
 
@@ -206,7 +208,7 @@ def saving_to_resurrect(party: Party) -> bool:
     drop a party that can just afford the healer back under the price."""
     if resurrection_cost(party) is None:
         return False
-    return all(m.food >= RESURRECT_FOOD_FLOOR for m in party.members if not m.is_dead())
+    return all(m.food >= RESURRECT_FOOD_FLOOR for m in party.members if not m.is_disabled())
 
 
 # HP a poisoned member keeps in hand while the caster's MP comes back.
@@ -902,21 +904,6 @@ def _ambrosia_trip_goal(party: Party, living: list) -> Goal | None:
     return Goal.SAIL_WHIRLPOOL
 
 
-def _ash_holds_a_lone_card(party: Party) -> bool:
-    """A member in ashes holds a Card no able member holds. The dead and the
-    ashen insert nothing (LairWare CheckAlive, UltimaMisc.c:2276-2280), so
-    Castle Exodus can't be finished until a healer recalls it (900 gold).
-    Other ashen members are left alone, as before: is_dead() is DEAD only."""
-    return any(
-        m.status == Status.ASH
-        and any(
-            m.cards[i] > 0 and not any(o.cards[i] > 0 and not o.is_disabled() for o in party.members)
-            for i in range(4)
-        )
-        for m in party.members
-    )
-
-
 def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
     """Inspect live Party state and return the active progression milestone."""
     if getattr(party, "exodus_defeated", 0) > 0 or getattr(party, "exodus_cards_status", 0) == 0xF:
@@ -965,14 +952,14 @@ def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
     if (
         cur_map_id not in (13, 15, 16, 17, 18, 19, 20)
         and not (at_exotic_island and not living_has_exotics and party.food >= 100)
-        and (any(m.is_dead() for m in party.members) or _ash_holds_a_lone_card(party))
+        and any(m.is_disabled() for m in party.members)
     ):
         if any(m.status == Status.POISONED and m.hp <= 25 for m in living) and party.gold >= 100:
             return Goal.CURE_POISON
         needed_cost = min(
             (900 if m.status == Status.ASH else 500)
             for m in party.members
-            if m.is_dead() or m.status == Status.ASH
+            if m.is_disabled()
         )
         if party.gold >= needed_cost:
             return Goal.RESURRECT_DEAD
