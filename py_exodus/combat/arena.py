@@ -6,6 +6,7 @@ from enum import Enum
 import random
 from typing import TYPE_CHECKING, Any
 
+from py_exodus import audio as _audio
 from py_exodus.audio import cue
 from py_exodus.aura import AuraType
 from py_exodus.assets import MAP_NAME_TO_ID
@@ -976,7 +977,10 @@ class CombatArena:
             monster, list(self.party.members), context_map_id=self.context_map_id
         )
         if poke_res is not None:
-            cue("MonsterSpell")  # monmagic, UltimaSpellCombat.c:1150
+            # monmagic (UltimaSpellCombat.c:1150): the one casting sound,
+            # magic (LairWare's MonsterSpell dropped, user ruling 2026-12-01).
+            if _audio.SPELL_CAST_SOUND is not None:
+                cue(_audio.SPELL_CAST_SOUND)
             self._cue_afternext(poke_res)
             poke_member = (
                 self._member_at(*poke_res.target_pos)
@@ -1104,7 +1108,7 @@ class CombatArena:
         steps along the heading to the board edge, over everything; the
         first member on its line takes the damage roll with no armour check
         (``goto c8777``, 1218-1226)."""
-        cue("Shoot")  # monshoot, UltimaSpellCombat.c:1166
+        # monshoot's Shoot (UltimaSpellCombat.c:1166) dropped (user ruling 2026-12-01).
         hx, hy = heading
         x, y = monster.x, monster.y
         path: list[tuple[int, int]] = []

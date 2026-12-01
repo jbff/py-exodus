@@ -8,7 +8,6 @@ from py_exodus.constants import (
     MAX_PARTY_MEMBERS,
     Direction,
     Profession,
-    Sex,
     Status,
     Transport,
 )
@@ -112,10 +111,8 @@ class PartyMember:
         if new_hp < 1:
             self.status = Status.DEAD
             new_hp = 0
-            # HPSubtract (UltimaMain.c:3265-3270): the death cry, when
-            # the blow took the last hit points.
-            if self.hp > 0:
-                cue("DeathFemale" if self.sex == Sex.FEMALE else "DeathMale")
+            # HPSubtract's death cries (UltimaMain.c:3265-3270) dropped
+            # (user ruling 2026-12-01).
         self.hp = new_hp
 
         # LairWare HPSubtract (UltimaMain.c:3254-3266): a death saves the

@@ -218,8 +218,7 @@ class TownScreen(BaseScreen):
             ):
                 self.creatures.remove(creature)
                 self.party.transport = Transport.HORSE
-                if self.audio is not None:
-                    self.audio.play_sfx("MountHorse")  # UltimaMain.c:1373
+                # UltimaMain.c:1373's MountHorse dropped (user ruling 2026-12-01).
                 self.text_log.add_message("Mount Horse!")
                 return
 
@@ -467,8 +466,7 @@ class TownScreen(BaseScreen):
             # caller is CombatScreen.java:937) — no speed roll on town moves.
             self.avatar_x = nx
             self.avatar_y = ny
-            if self.audio is not None and not tile_effects.burns_on_entry(self.game_map.get_tile(nx, ny)):
-                self.audio.play_sfx("Step")  # ValidDir, UltimaMain.c:3216 (lava: its burn, no Step)
+            # ValidDir's Step (UltimaMain.c:3216) dropped (user ruling 2026-12-01).
             # LairWare ValidDir (UltimaMain.c:3194-3207) burns on the step
             # ONTO lava, so the effect is the entered tile's, on a move only.
             self._finish_turn(self.game_map.get_tile(nx, ny))
@@ -492,7 +490,7 @@ class TownScreen(BaseScreen):
             if self.check_party_death():
                 return
             if self.audio is not None:
-                self.audio.play_sfx("Bump")  # NoGo, UltimaMain.c:3280
+                self.audio.play_sfx("Error1")  # NoGo, UltimaMain.c:3280 (Bump, user ruling 2026-12-01)
             # A refused step still takes the turn: LairWare's NoGo, then the
             # main loop's Routine6E35 (UltimaMain.c:1057-1091, 1203-1215).
             self._finish_turn(None)
@@ -603,8 +601,7 @@ class TownScreen(BaseScreen):
                 continue
             break
         self.avatar_x, self.avatar_y = x, y
-        if self.audio is not None:
-            self.audio.play_sfx("Moongate")  # UltimaMisc.c:1590
+        # UltimaMisc.c:1590's Moongate dropped (user ruling 2026-12-01).
 
     def _exodus_castle_ball(self) -> None:
         """LairWare Routine6E35 (UltimaMisc.c:1379-1398) with ExodusCastle
@@ -944,8 +941,7 @@ class TownScreen(BaseScreen):
                     self.text_log.add_message("Thou dost mount a fine steed! (Transport is now Horse)")
                 elif h_type or "heal" in name_l or "cure" in name_l or "resurrect" in name_l:
                     if active is not None:
-                        if self.audio is not None:
-                            self.audio.play_sfx("Heal")  # SpellNoize, UltimaMisc.c:2217
+                        # SpellNoize's Heal dropped (user ruling 2026-12-01).
                         if "cure" in h_type or "cure" in name_l:
                             active.character.status = Status.GOOD
                             self.text_log.add_message(f"{active.name} has been cured of poison!")
@@ -1214,7 +1210,7 @@ class TownScreen(BaseScreen):
         if not portal_entry.enter_portal(self, self.avatar_x, self.avatar_y):
             # Java GameScreen.java:538-556 — no portal on the tile: E falls
             # through SILENTLY to the keyUp tail, which consumes the turn.
-            # LairWare's Enter in a town is What(): Error2 (UltimaMain.c:1405).
+            # LairWare's Enter in a town is What() (UltimaMain.c:1405), silent (user ruling 2026-12-01).
             self.what_tone()
             self._consume_pass_turn()
 
@@ -1378,8 +1374,7 @@ class TownScreen(BaseScreen):
         if oy == y:
             self.text_log.add_message("No effect.")
             return
-        if self.audio is not None:
-            self.audio.play_sfx("Invocation")  # Yell, UltimaMain.c:2587
+        # Yell's Invocation dropped (user ruling 2026-12-01).
         self.avatar_y = oy
 
     def update(self, dt: float) -> None:

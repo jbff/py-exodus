@@ -1055,7 +1055,7 @@ class DungeonState:
         # (zp[0x13] is never written, so (0 + 1) * 8).
         if target_tile == DungeonTile.PIT_TRAP:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
-            cue("Step")  # UltimaDngn.c:288
+            # UltimaDngn.c:288's Step dropped (user ruling 2026-12-01).
             try:
                 if self.party is not None and self.party.members:
                     from py_exodus.world.chests import disarm_factor

@@ -1037,8 +1037,7 @@ class OverworldScreen(BaseScreen):
                 if str(obj.get("tile", "")).lower() == "horse":
                     self.party.dynamic_objects.remove(obj)
                     self.party.transport = Transport.HORSE
-                    if self.audio is not None:
-                        self.audio.play_sfx("MountHorse")  # UltimaMain.c:1373
+                    # UltimaMain.c:1373's MountHorse dropped (user ruling 2026-12-01).
                     self.text_log.add_message("Mount Horse!")
                     return
 
@@ -1052,8 +1051,7 @@ class OverworldScreen(BaseScreen):
             ):
                 self.creatures.remove(c)
                 self.party.transport = Transport.HORSE
-                if self.audio is not None:
-                    self.audio.play_sfx("MountHorse")  # UltimaMain.c:1373
+                # UltimaMain.c:1373's MountHorse dropped (user ruling 2026-12-01).
                 self.text_log.add_message("Mount Horse!")
                 return
 
@@ -1351,8 +1349,7 @@ class OverworldScreen(BaseScreen):
         if oy == y:
             self.text_log.add_message("No effect.")
             return
-        if self.audio is not None:
-            self.audio.play_sfx("Invocation")  # Yell, UltimaMain.c:2587
+        # Yell's Invocation dropped (user ruling 2026-12-01).
         self.party.y = oy
 
     def _prompt_attack_overworld(self) -> None:
@@ -1429,16 +1426,8 @@ class OverworldScreen(BaseScreen):
             # speed roll on the 2D move paths.
             self.party.x = nx
             self.party.y = ny
-            # ValidDir (UltimaMain.c:3212-3216): a step on land; the ship
-            # sails silently, and lava plays its burn instead (3194-3207).
-            if (
-                self.audio is not None
-                and self.party.transport != Transport.SHIP
-                and not tile_effects.burns_on_entry(self.game_map.get_tile(nx, ny))
-            ):
-                self.audio.play_sfx(
-                    "HorseWalk" if self.party.transport == Transport.HORSE else "Step"
-                )
+            # ValidDir's Step and HorseWalk (UltimaMain.c:3212-3216)
+            # dropped (user ruling 2026-12-01): every move is silent but lava's burn.
 
             # LairWare ValidDir (UltimaMain.c:3194-3207) burns the party as it
             # steps ONTO lava; standing or passing there does nothing. So the
@@ -1457,7 +1446,7 @@ class OverworldScreen(BaseScreen):
             # refusal shape).
             self._apply_force_field_block(nx, ny)
             if self.audio is not None:
-                self.audio.play_sfx("Bump")  # NoGo, UltimaMain.c:3280
+                self.audio.play_sfx("Error1")  # NoGo, UltimaMain.c:3280 (Bump, user ruling 2026-12-01)
             if not self.party.is_party_dead():
                 self._refused_step_turn()
 
@@ -1571,8 +1560,7 @@ class OverworldScreen(BaseScreen):
                 # Same-tile contact only: no wrap-aware distance ring.
                 continue
             if self.party.transport == Transport.SHIP:
-                if self.audio is not None:
-                    self.audio.play_sfx("Sink")  # GoWhirlPool, UltimaMain.c:3028
+                # GoWhirlPool's Sink dropped (user ruling 2026-12-01).
                 for line in self.ENGULF_LINES:
                     self.text_log.add_message(line)
                 # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
@@ -1612,8 +1600,7 @@ class OverworldScreen(BaseScreen):
         and terrain don't stop it."""
         from py_exodus.world.monster_variants import plural_name
 
-        if self.audio is not None:
-            self.audio.play_sfx("Shoot")  # UltimaMain.c:1531
+        # UltimaMain.c:1531's Shoot dropped (user ruling 2026-12-01).
         if self.game_map is None:
             return
         cx, cy = self.party.x, self.party.y
@@ -1768,8 +1755,7 @@ class OverworldScreen(BaseScreen):
             self.party.x = dest_gate.x
             self.party.y = dest_gate.y
             self.text_log.add_message("Stepped through mystical moongate!")
-            if self.audio is not None:
-                self.audio.play_sfx("Moongate")  # HandleMoonStep, UltimaMisc.c:1590
+            # HandleMoonStep's Moongate dropped (user ruling 2026-12-01).
 
     def _spawn_wandering_creature(self) -> None:
         """One call of the original ``SpawnMonster`` (once per turn).
@@ -2215,8 +2201,7 @@ class OverworldScreen(BaseScreen):
                     for o in objs:
                         self.party.dynamic_objects.remove(o)
                     c["x"], c["y"] = nx, ny
-                    if self.audio is not None:
-                        self.audio.play_sfx("Sink")  # WhirlPool, UltimaMain.c:2993
+                    # WhirlPool's Sink dropped (user ruling 2026-12-01).
                     self.text_log.add_message("A ship was destroyed!")
                     continue
             c["dir"] = list(self.WHIRL_HEADINGS[random.randint(0, 7)])
@@ -2307,8 +2292,7 @@ class OverworldScreen(BaseScreen):
         if abs(rx) > 5 or abs(ry) > 5:  # off the 11x11 screen
             return
         dx, dy = (rx > 0) - (rx < 0), (ry > 0) - (ry < 0)
-        if self.audio is not None:
-            self.audio.play_sfx("Shoot")  # MoveMonsters, UltimaMisc.c:1256
+        # MoveMonsters' Shoot dropped (user ruling 2026-12-01).
         w, h = self.game_map.width, self.game_map.height
         # LairWare traces the shot over the screen DrawMap just drew, where
         # every tile hidden from the party is void (0x48, UltimaGraphics.c:

@@ -259,7 +259,6 @@ class IntroScreen(BaseScreen):
 
     def _start_view(self) -> None:
         self.in_view = True
-        self._crackle(False)  # a key during a dissolve cuts its noise
         self._script = None
         self.canvas = None
         self.wait = 0.0
@@ -349,7 +348,6 @@ class IntroScreen(BaseScreen):
         import numpy as np
 
         img = pygame.surfarray.array3d(self._scaled(name, rect.size))
-        self._crackle(True)
         rng = np.random.default_rng()
         w, h = rect.size
         cw = (w + chunk - 1) // chunk
@@ -362,15 +360,6 @@ class IntroScreen(BaseScreen):
             yield ticks
             p += 1536
         self._draw(name, rect)
-        self._crackle(False)
-
-    def _crackle(self, on: bool) -> None:
-        """FadeOnExodusUltima's noise runs only while a picture dissolves in."""
-        if self.audio is None:
-            return
-        self.audio.stop_music()
-        if on:
-            self.audio.play_music("dissolve", loops=0)
 
     def _intro(self) -> Iterator[float]:
         self.canvas.fill((0, 0, 0))
@@ -395,8 +384,7 @@ class IntroScreen(BaseScreen):
         for shape, x in fight_frames():
             self._fighters(shape, x)
             yield 8
-        if self.audio is not None:
-            self.audio.play_sfx("Immolate.wav")
+        # The breath's Immolate dropped (user ruling 2026-12-01).
         self._fighters(4, 4)
         yield 30
         self._fighters(5, 22)

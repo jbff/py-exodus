@@ -148,7 +148,7 @@ def do_steal(
                 if str(getattr(npc, "tile_name", "")).lower() == "guard":
                     npc.movement = "ATTACK_AVATAR"
         cue("Ouch")  # UltimaMain.c:2272-2273
-        cue("Alarm")
+        # No Alarm: LairWare's own sound (user ruling 2026-12-01).
         return [WATCH_OUT]
 
     floor = TileDef(index=8, name="floor", rule="floors")

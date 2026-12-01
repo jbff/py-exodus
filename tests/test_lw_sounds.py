@@ -1,7 +1,10 @@
 """LairWare's sound effects, played where LairWare plays them.
 
 Every sound effect is one of LairWare's (refs/ultima3/Resources/Sounds,
-copied to assets/sound under the same names); the Java port's are gone.
+copied to assets/sound under the same names); the Java port's are gone, and
+so are LairWare's own inventions (user ruling 2026-12-01): only Error1,
+ForceField, CombatStart, Attack, Hit, Ouch and Swish (LairWare's Swish3)
+remain, and every spell cast plays the Java port's magic.ogg.
 Each test pins the sound of one event to LairWare's PlaySoundFile call
 (File.c:line in the docstring). Game logic below the screens sends its
 sounds through ``audio.cue``; the ``cues`` fixture records them.
@@ -26,9 +29,10 @@ from py_exodus.world.map import DungeonMap, DungeonTile
 
 SOUND_DIR = Path("assets/sound")
 
-#: The Java port's (gdx-exodus) sound files, all replaced.
+#: The Java port's (gdx-exodus) sound files, all replaced but magic.ogg,
+#: the casting sound (user ruling 2026-12-01).
 JAVA_SOUNDS = (
-    "blocked", "boom", "cannon", "enemy_magic_proj", "giggle", "magic",
+    "blocked", "boom", "cannon", "enemy_magic_proj", "giggle",
     "moongate_flash", "pc_attack", "title_fade", "tornado", "trigger",
     "walk_normal", "AncientSpirits", "DivineMed",
 )
@@ -74,7 +78,8 @@ def _party(*members: Character) -> Party:
 
 
 def _source_names() -> set[str]:
-    """Every sound name the code plays by literal (f"Swish{n}" as Swish1-4)."""
+    """Every sound name the code plays by literal (an f-string's stem as
+    <stem>1-4)."""
     names: set[str] = set()
     for path in Path("py_exodus").rglob("*.py"):
         if "__pycache__" in path.parts:
@@ -90,7 +95,8 @@ def _source_names() -> set[str]:
                 names.update(f"{stem}{n}" for n in range(1, 5))
             else:
                 names.add(name)
-    names.update(audio_mod._FLASHRIEK)
+    if audio_mod.SPELL_CAST_SOUND is not None:
+        names.add(audio_mod.SPELL_CAST_SOUND)
     names.update(re.findall(r'"([A-Z][A-Za-z0-9]+)"', inspect.getsource(spell_cast_sounds)))
     return names
 
@@ -119,15 +125,35 @@ def test_the_java_ports_sounds_are_gone():
 
 
 # LairWare-only sounds the user ruled out as not the original game's.
-NOT_ORIGINAL = ("Shrine", "LBLevelRise")
+NOT_ORIGINAL = (
+    "Shrine", "LBLevelRise",
+    # User ruling 2026-12-01: LairWare's own embellishments.
+    "Step", "HorseWalk", "Bump", "MountHorse", "Moongate", "Sink", "Creak",
+    "Alarm", "TorchIgnite", "Dissolve", "Shoot", "DeathMale", "DeathFemale",
+    "MonsterSpell", "BigDeath", "Immolate", "Downwards", "Upwards",
+    "Invocation", "Heal", "MiscSpell", "FailedSpell", "Error2",
+    "Swish1", "Swish2", "Swish3", "Swish4",
+)
+
+#: What is left: user ruling 2026-12-01.
+KEPT = ("Error1", "ForceField", "CombatStart", "Attack", "Hit", "Ouch", "Swish")
 
 
 def test_lairware_only_sounds_are_gone():
-    """User 2026-12-01: the level-up bell (LBLevelRise) is not original,
-    like the shrine chant before it; neither file ships nor plays."""
+    """User 2026-12-01: the level-up bell (LBLevelRise), the shrine chant
+    and LairWare's other inventions are not original; none ships or plays."""
     left = sorted(p.name for p in SOUND_DIR.iterdir() if p.stem in NOT_ORIGINAL)
     assert left == []
     assert not (_source_names() & set(NOT_ORIGINAL))
+
+
+def test_only_the_kept_sound_effects_ship():
+    wavs = sorted(p.stem for p in SOUND_DIR.glob("*.wav"))
+    assert wavs == sorted(KEPT)
+    oggs = {p.stem for p in SOUND_DIR.glob("*.ogg")}
+    assert oggs - {Path(v).stem for v in MUSIC_TRACKS.values()} == {"magic"}
+    allowed = set(KEPT) | {"magic"} | {Path(v).stem for v in MUSIC_TRACKS.values()} | set(MUSIC_TRACKS)
+    assert _source_names() <= allowed
 
 
 # --- The dungeon ------------------------------------------------------------
@@ -164,15 +190,15 @@ def test_the_strange_wind_is_silent(cues):
     assert cues.played == []
 
 
-def test_the_trap_steps_then_bombtrap_hits_each_member(cues):
-    """UltimaDngn.c:288 Step, then BombTrap's Hit per living member
-    (UltimaMain.c:1734); was the Java port's boom."""
+def test_the_trap_is_bombtraps_hit_on_each_member(cues):
+    """BombTrap's Hit per living member (UltimaMain.c:1734); was the Java
+    port's boom. UltimaDngn.c:288's Step is dropped (user 2026-12-01)."""
     rng = random.Random()
     rng.randint = lambda a, b: b  # the disarm roll fails; full damage
     party = _party(_member("A", hp=300), _member("B", hp=300))
     state = _dungeon(DungeonTile.PIT_TRAP, party, rng)
     state.move_forward()
-    assert cues.played == ["Step", "Hit", "Hit"]
+    assert cues.played == ["Hit", "Hit"]
 
 
 def test_the_damage_fountain_and_the_mark_hit(cues):
@@ -187,9 +213,9 @@ def test_the_damage_fountain_and_the_mark_hit(cues):
     assert cues.played == ["Hit"]
 
 
-def test_walking_the_dungeon_is_quiet_and_a_wall_bumps(pygame_setup):
-    """LairWare Forward/Left/Right make no sound; a wall is NoGo's Bump
-    (UltimaDngn.c:353-354, UltimaMain.c:3280)."""
+def test_walking_the_dungeon_is_quiet_and_a_wall_beeps(pygame_setup):
+    """LairWare Forward/Left/Right make no sound; a wall (NoGo's Bump,
+    UltimaDngn.c:353-354, UltimaMain.c:3280) is Error1 (user 2026-12-01)."""
     from py_exodus.screens.dungeon_screen import DungeonScreen
 
     dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
@@ -201,22 +227,22 @@ def test_walking_the_dungeon_is_quiet_and_a_wall_bumps(pygame_setup):
     assert rec.played == []
     scr.state.y = 1
     scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
-    assert rec.played == ["Bump"]
+    assert rec.played == ["Error1"]
 
 
 # --- Chests -------------------------------------------------------------------
 
 
-def test_chest_trap_evaded_is_ouch_and_the_booty_creaks(cues, monkeypatch):
-    """GetChest: an evaded trap is Ouch (UltimaMain.c:1633), the booty
-    Creak (1684)."""
+def test_chest_trap_evaded_is_ouch_and_the_booty_silent(cues, monkeypatch):
+    """GetChest: an evaded trap is Ouch (UltimaMain.c:1633); the booty's
+    Creak (1684) is dropped (user 2026-12-01)."""
     from py_exodus.world import chests
 
     rolls = iter([0, 0])  # a trap; the disarm roll succeeds
     monkeypatch.setattr(chests.random, "randrange", lambda n: next(rolls, 0))
     party = _party()
     chests.open_chest(party, party.members[0])
-    assert cues.played == ["Ouch", "Creak"]
+    assert cues.played == ["Ouch"]
 
 
 def test_bomb_trap_hits_each_living_member(cues, monkeypatch):
@@ -266,14 +292,23 @@ def test_lava_step_is_step_attack_and_a_hit_per_member_burned(overworld, cues):
     assert cues.played == ["Attack", "Hit"]
 
 
-def test_a_horse_walks_and_a_ship_sails_silently(overworld):
-    """ValidDir (UltimaMain.c:3212-3216): HorseWalk on horseback; the ship
-    branch plays nothing."""
+def test_walking_is_silent_and_a_bump_beeps(overworld, monkeypatch):
+    """ValidDir's Step and HorseWalk (UltimaMain.c:3212-3216) are dropped;
+    a blocked step (NoGo's Bump, 3280) is Error1 (user 2026-12-01)."""
+    for transport in (Transport.FOOT, Transport.HORSE):
+        scr, rec = overworld(49, 35)
+        scr.party.transport = transport
+        # South onto grass (49, 36); west is lava, which plays its burn instead.
+        scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
+        assert (scr.party.x, scr.party.y) == (49, 36)
+        assert rec.played == []
+    import py_exodus.screens.overworld as ow
+
     scr, rec = overworld(49, 35)
-    scr.party.transport = Transport.HORSE
-    # South onto grass (49, 36); west is lava, which plays its burn instead.
+    monkeypatch.setattr(ow, "can_move_to", lambda *a, **k: False)
     scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
-    assert rec.played[:1] == ["HorseWalk"]
+    assert (scr.party.x, scr.party.y) == (49, 35)
+    assert rec.played[:1] == ["Error1"]
 
 
 def test_the_force_field_strikes_with_its_sound(asset_mgr, cues):
@@ -287,18 +322,19 @@ def test_the_force_field_strikes_with_its_sound(asset_mgr, cues):
     assert cues.played == ["ForceField", "Hit"]
 
 
-def test_death_cries(cues):
-    """HPSubtract (UltimaMain.c:3265-3270): DeathFemale for a woman,
-    DeathMale otherwise, once, as the last hit points go."""
+def test_a_death_is_silent(cues):
+    """HPSubtract's death cries (UltimaMain.c:3265-3270) are dropped (user
+    2026-12-01)."""
     party = _party(_member("Ann", "F", hp=10), _member("Bob", "M", hp=10), _member("Cy", "O", hp=10))
     for m in party.members:
         m.apply_damage(20, True)
         m.apply_damage(20, True)
-    assert cues.played == ["DeathFemale", "DeathMale", "DeathMale"]
+    assert cues.played == []
 
 
-def test_a_failed_theft_raises_the_alarm(cues):
-    """Steal (UltimaMain.c:2272-2273): Ouch and Alarm as the guards turn."""
+def test_a_failed_theft_is_ouch(cues):
+    """Steal (UltimaMain.c:2272-2273): Ouch as the guards turn; the Alarm is
+    dropped (user 2026-12-01)."""
     from py_exodus import special_commands
 
     rng = random.Random()
@@ -306,11 +342,12 @@ def test_a_failed_theft_raises_the_alarm(cues):
     rng.randrange = lambda n: next(rolls)
     party = _party()
     special_commands.do_steal(party, party.members[0], 5, 5, Direction.NORTH, None, rng=rng)
-    assert cues.played == ["Ouch", "Alarm"]
+    assert cues.played == ["Ouch"]
 
 
-def test_unlock_creaks(asset_mgr, cues):
-    """Unlock (UltimaMain.c:2427): the door Creaks open."""
+def test_unlock_is_silent(asset_mgr, cues):
+    """Unlock (UltimaMain.c:2427): the door's Creak is dropped (user
+    2026-12-01)."""
     from py_exodus.assets import TileDef
     from py_exodus.world import doors
 
@@ -328,34 +365,95 @@ def test_unlock_creaks(asset_mgr, cues):
 
     member = _party(_member(keys=1)).members[0]
     assert doors.unlock_door(_Map(), 1, 1, member)
-    assert cues.played == ["Creak"]
+    assert cues.played == []
 
 
 # --- Combat and spells ---------------------------------------------------------------
 
 
-def test_spell_sounds_follow_flashriek():
-    """Flashriek (UltimaSpellCombat.c:544): SpellSound[spellnum]."""
-    assert spell_sound(Spell.REPOND) == "BigDeath"
-    assert spell_sound(Spell.FULGAR) == "Immolate"
-    assert spell_sound(Spell.LORUM) == "TorchIgnite"
-    assert spell_sound(Spell.DOR_ACRON) == "Downwards"
-    assert spell_sound(Spell.SUR_ACRON) == "Upwards"
-    assert spell_sound(Spell.DAG_ACRON) == "Invocation"
-    assert spell_sound(Spell.SANCTU) == "Heal"
-    assert spell_sound(Spell.APPAR_UNEM) == "MiscSpell"
-    assert spell_sound(Spell.ANJU_SERMANI) == "Heal"
+def test_every_spell_casts_with_magic():
+    """User 2026-12-01: Flashriek's sounds are LairWare's own; every spell
+    casts with the Java port's magic.ogg, through the one SPELL_CAST_SOUND."""
+    assert audio_mod.SPELL_CAST_SOUND == "magic"
+    assert all(spell_sound(sp) == "magic" for sp in Spell)
+    assert AudioManager(enabled=False).resolve_sound_file("magic") == SOUND_DIR / "magic.ogg"
 
 
 def test_a_cast_works_fails_or_is_refused():
-    """A working spell is Flashriek's sound (and a Hit on a strike); a
-    failure is FailedSpell (UltimaSpellCombat.c:540); a refusal before it
-    ran is silent; Altair has no sound (212)."""
-    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.MITTAR, hit=True)) == ["Immolate", "Hit"]
-    assert spell_cast_sounds(SpellResult(success=False, spell=Spell.MITTAR)) == ["FailedSpell"]
+    """Every cast that ran is magic, then Ouch on a failure (for
+    FailedSpell, UltimaSpellCombat.c:540; user 2026-12-01) or a Hit per
+    target struck, else nothing more; a refusal before it ran is silent."""
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.MITTAR, hit=True)) == ["magic", "Hit"]
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.MITTAR)) == ["magic"]
+    assert spell_cast_sounds(SpellResult(success=False, spell=Spell.MITTAR)) == ["magic", "Ouch"]
     assert spell_cast_sounds(SpellResult(success=False, spell=Spell.MITTAR, executed=False)) == []
-    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.ALTAIR)) == []
-    assert spell_cast_sounds(SpellResult(success=True), Spell.SANCTU) == ["Heal"]
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.ALTAIR)) == ["magic"]
+    assert spell_cast_sounds(SpellResult(success=True), Spell.SANCTU) == ["magic"]
+
+
+def test_an_area_spell_hits_once_per_monster_struck():
+    """BigDeath (UltimaSpellCombat.c:475-495): a Hit for each monster
+    struck; Necorp strikes none."""
+    res = SpellResult(success=True, spell=Spell.NOXUM, targets_affected=3)
+    assert spell_cast_sounds(res) == ["magic", "Hit", "Hit", "Hit"]
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.NOXUM)) == ["magic"]
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.NECORP, targets_affected=3)) == ["magic"]
+
+
+def test_the_casting_sound_plugs_in_in_one_place(monkeypatch):
+    """SPELL_CAST_SOUND is the one place the casting sound is set."""
+    monkeypatch.setattr(audio_mod, "SPELL_CAST_SOUND", None)
+    assert all(spell_sound(sp) is None for sp in Spell)
+    assert spell_cast_sounds(SpellResult(success=False, spell=Spell.MITTAR)) == ["Ouch"]
+
+
+def test_a_monster_cast_is_magic(cues, monkeypatch, pygame_setup, asset_mgr):
+    """monmagic (UltimaSpellCombat.c:1150): the casting sound, then the
+    blow's Attack (and a Hit when it lands)."""
+    from py_exodus.combat import arena as arena_mod
+    from py_exodus.combat.resolver import AttackResolution
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.loader import MapLoader
+
+    c_map = MapLoader(asset_mgr).load_conflict_map("cnflct_g.json")
+    scr = CombatScreen(party=_party(), combat_map=c_map, creature_tile="orc",
+                       asset_mgr=asset_mgr, audio=Recorder(), monster_count=1)
+    arena = scr.arena
+    monster = arena.monsters[0]
+    monkeypatch.setattr(arena, "_figure_new_mon_position", lambda m: (0, False, None, (0, 0)))
+    monkeypatch.setattr(arena_mod, "try_monster_magic_poke",
+                        lambda *a, **k: AttackResolution(hit=False))
+    cues.played.clear()
+    arena._execute_single_monster_ai(monster)
+    assert cues.played[:2] == ["magic", "Attack"]
+
+
+def test_a_combat_cast_plays_magic_then_its_hits_in_sequence(pygame_setup, asset_mgr, monkeypatch):
+    """The cast flash plays magic; the Hits follow one by one after it."""
+    from types import SimpleNamespace
+
+    from py_exodus.combat.arena import Action
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.loader import MapLoader
+
+    rec = Recorder()
+    c_map = MapLoader(asset_mgr).load_conflict_map("cnflct_g.json")
+    scr = CombatScreen(party=_party(), combat_map=c_map, creature_tile="orc",
+                       asset_mgr=asset_mgr, audio=rec, monster_count=1)
+    scr.on_enter()
+    rec.played.clear()
+    spell_res = SpellResult(success=True, spell=Spell.NOXUM, targets_affected=2)
+    monkeypatch.setattr(scr.arena, "execute_player_action",
+                        lambda idx, action: SimpleNamespace(
+                            success=True, spell_res=spell_res, attack_res=None,
+                            attack_refused=False, dying=[]))
+    monkeypatch.setattr(scr, "_complete_pending_action", lambda: setattr(scr, "_anim_stage", None))
+    scr._execute_action(Action.cast(Spell.NOXUM))
+    assert rec.played == ["magic"]
+    scr.update(0.16)
+    assert rec.played == ["magic", "Hit"]
+    scr.update(0.21)
+    assert rec.played == ["magic", "Hit", "Hit"]
 
 
 def test_a_monster_blow_is_attack_then_hit(cues, monkeypatch):
@@ -369,9 +467,11 @@ def test_a_monster_blow_is_attack_then_hit(cues, monkeypatch):
     assert cues.played == ["Attack", "Hit", "Ouch", "Attack"]
 
 
-def test_combat_starts_once_and_steps(pygame_setup, asset_mgr):
+def test_combat_starts_once_a_move_is_silent_and_a_bump_beeps(pygame_setup, asset_mgr, monkeypatch):
     """CombatStart as the fight opens (UltimaSpellCombat.c:915), once even
-    when the screen is re-entered; a member's move is a Step (645)."""
+    when the screen is re-entered; a member's move is silent (its Step, 645,
+    dropped) and a refused move is Error1 (HandleMove's Bump, 845; user
+    2026-12-01). A swing is the one Swish for every member."""
     from py_exodus.combat.arena import Action
     from py_exodus.screens.combat_screen import CombatScreen
     from py_exodus.world.loader import MapLoader
@@ -389,7 +489,17 @@ def test_combat_starts_once_and_steps(pygame_setup, asset_mgr):
                 if scr.arena.combat_map.get_tile(pos[0] + d.dx, pos[1] + d.dy) is not None
                 and not any((m.x, m.y) == (pos[0] + d.dx, pos[1] + d.dy) for m in scr.arena.monsters))
     scr._execute_action(Action.move(free))
-    assert rec.played[:1] == ["Step"]
+    assert rec.played == []
+    real = scr.arena.execute_player_action
+
+    def refused(idx, action):
+        res = real(idx, action)
+        res.success = False
+        return res
+
+    monkeypatch.setattr(scr.arena, "execute_player_action", refused)
+    scr._execute_action(Action.move(free))
+    assert rec.played == ["Error1"]
 
 
 def test_the_wrong_card_is_a_hit():
@@ -403,7 +513,8 @@ def test_the_wrong_card_is_a_hit():
 # --- LairWare's error beeps ---------------------------------------------------
 # ErrorTone plays Error1 (UltimaSound.m:59-61); What2 and NotHere call it
 # (UltimaMain.c:2776-2784); What() and the combat's unusable letter play
-# Error2 (UltimaMain.c:2773, UltimaSpellCombat.c:1072).
+# Error2 (UltimaMain.c:2773, UltimaSpellCombat.c:1072), which is silent now
+# (user ruling 2026-12-01).
 
 
 def _press(screen, key, uni=""):
@@ -431,7 +542,8 @@ def test_descend_klimb_and_ignite_beep_on_the_surface(overworld):
 
 
 def test_enter_in_a_town_is_what(pygame_setup, asset_mgr):
-    """Enter inside a town is What(): Error2 (UltimaMain.c:1403-1406)."""
+    """Enter inside a town is What() (UltimaMain.c:1403-1406): silent, its
+    Error2 dropped (user 2026-12-01)."""
     from py_exodus.screens.town import TownScreen
 
     rec = Recorder()
@@ -439,12 +551,11 @@ def test_enter_in_a_town_is_what(pygame_setup, asset_mgr):
                      start_x=32, start_y=32)
     scr.avatar_x, scr.avatar_y = 32, 32
     _press(scr, pygame.K_e, "e")
-    assert rec.played == ["Error2"]
+    assert rec.played == []
 
 
-def test_no_ladder_is_invalcmd_not_a_bump(pygame_setup):
-    """dKlimb off a ladder is InvalCmd: ErrorTone (UltimaDngn.c:427, 489),
-    where a wall is NoGo's Bump."""
+def test_no_ladder_is_invalcmd(pygame_setup):
+    """dKlimb off a ladder is InvalCmd: ErrorTone (UltimaDngn.c:427, 489)."""
     from py_exodus.screens.dungeon_screen import DungeonScreen
 
     dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
@@ -456,9 +567,9 @@ def test_no_ladder_is_invalcmd_not_a_bump(pygame_setup):
     assert rec.played == ["Error1"]
 
 
-def test_an_unusable_combat_letter_is_error2(pygame_setup, asset_mgr):
-    """A letter combat has no use for: "NOT USABLE CMD!" and Error2
-    (UltimaSpellCombat.c:1070-1072)."""
+def test_an_unusable_combat_letter_is_silent(pygame_setup, asset_mgr):
+    """A letter combat has no use for: "NOT USABLE CMD!" (UltimaSpellCombat.c:
+    1070-1072); its Error2 is dropped (user 2026-12-01)."""
     from py_exodus.screens.combat_screen import CombatScreen
     from py_exodus.world.loader import MapLoader
 
@@ -469,7 +580,7 @@ def test_an_unusable_combat_letter_is_error2(pygame_setup, asset_mgr):
     scr.on_enter()
     rec.played.clear()
     _press(scr, pygame.K_b, "b")
-    assert rec.played == ["Error2"]
+    assert rec.played == []
 
 
 def test_hand_more_than_the_giver_has(cues):
@@ -548,11 +659,11 @@ def test_insert_away_from_the_machine(cues):
 
 def test_chest_gold_overflowing(cues, monkeypatch):
     """GetChestBooty past 9999 gold: "(overflowing!)" and ErrorTone
-    (UltimaMain.c:1695-1698), after the Creak."""
+    (UltimaMain.c:1695-1698)."""
     from py_exodus.world import chests
 
     monkeypatch.setattr(chests.random, "randrange", lambda n: 100 if n == 101 else 255)
     member = _member(gold=9990)
     chests.chest_booty(member)
     assert member.gold == 9999
-    assert cues.played == ["Creak", "Error1"]
+    assert cues.played == ["Error1"]

@@ -15,10 +15,11 @@ preservation and study, and is not affiliated with or endorsed by them.
 
 Rules are ported from, and the tile sheets in
 `assets/graphics/lairware/` (with the intro's "by"), the sound effects
-`assets/sound/*.wav`, and the intro and View data in
-`assets/data/lairware_intro.json` are copied from (the intro data, and
-`Dissolve.wav` from its `snd ` resource, extracted by
-`scripts/extract_lairware_rsrc.py`), LairWare's Mac port of Ultima III (`refs/ultima3`).
+`assets/sound/*.wav` (`Error1`, `ForceField`, `CombatStart`, `Attack`,
+`Hit`, `Ouch`, and `Swish.wav`, LairWare's `Swish3`), and the intro and
+View data in `assets/data/lairware_intro.json` are copied from (the intro
+data extracted by `scripts/extract_lairware_rsrc.py`), LairWare's Mac port
+of Ultima III (`refs/ultima3`).
 
 Copyright (c) 2025 Leon McNeill, MIT License; the full text is in
 `assets/graphics/lairware/LICENSE-LairWare.txt`.
@@ -39,5 +40,7 @@ replaced over time with LairWare-derived equivalents:
   tileset)
 - maps and roster (`assets/maps/`, `assets/data/`) and parts of the code's
   structure.
+- the spell casting sound, `assets/sound/magic.ogg` (kept by choice, not
+  pending replacement).
 
 Rights to that material remain with its author.

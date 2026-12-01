@@ -8,6 +8,7 @@ import pygame
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 
 from py_exodus import debug
+from py_exodus import audio as audio_mod
 from py_exodus.audio import spell_cast_sounds
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.combat.auto_combat import choose_auto_combat_action
@@ -126,6 +127,11 @@ class CombatScreen(BaseScreen):
         self.dying_monsters: list[dict[str, Any]] = []
         self._anim_stage: str | None = None
         self._pending_fx: dict[str, Any] | None = None
+        # A cast's outcome sounds (Ouch, or a Hit per target struck), played
+        # one after another once the cast flash ends: _sfx_wait is the time
+        # to the next one.
+        self._sfx_queue: list[str] = []
+        self._sfx_wait: float = 0.0
         self._pending_dying: list[dict[str, Any]] = []
         self._pending_action: Action | None = None
         self._pending_res: Any = None
@@ -321,7 +327,7 @@ class CombatScreen(BaseScreen):
         elif event.key == pygame.K_w:  # Wear armor
             self._prompt_wear_armor()
         elif pygame.K_a <= event.key <= pygame.K_z and event.key != pygame.K_v:
-            # Any other letter: LairWare's "NOT USABLE CMD!" and Error2
+            # Any other letter: LairWare's "NOT USABLE CMD!" (its Error2 silent, user ruling 2026-12-01)
             # (UltimaSpellCombat.c:1070-1072); the member keeps the turn.
             # (V is LairWare's Volume, which the port's combat lacks.)
             self.what_tone()
@@ -692,22 +698,33 @@ class CombatScreen(BaseScreen):
                     "timer": 0.35,
                 }
 
-            # Phase 1: cast flash + the spell's sound; bolt & logs wait until
-            # the flash ends.
+            # Phase 1: cast flash + the casting sound; bolt & logs wait until
+            # the flash ends. The outcome (Ouch, or a Hit per target struck)
+            # follows in sequence, the first as a bolt's hit tile shows
+            # (half way through its fx), then one every SFX_GAP.
             self.flash_timer = 0.15
             self._anim_stage = "cast_flash"
             if self.audio is not None:
-                for name in spell_cast_sounds(res.spell_res, resolved_spell):
-                    self.audio.play_sfx(name)
+                while self._sfx_queue:  # a previous cast's, not yet played
+                    self._play_queued_sfx(float("inf"))
+                sounds = spell_cast_sounds(res.spell_res, resolved_spell)
+                if sounds and sounds[0] == audio_mod.SPELL_CAST_SOUND:
+                    self.audio.play_sfx(sounds.pop(0))
+                self._sfx_queue = sounds
+                self._sfx_wait = self.flash_timer + (
+                    self._pending_fx["duration"] / 2
+                    if self._pending_fx is not None and self._pending_fx.get("hit_tile")
+                    else 0.0
+                )
             return
 
         if action.type == ActionType.ATTACK:
             if self.audio is not None:
-                # CombatAttack (UltimaSpellCombat.c:1293-1300): each member
-                # swings with its own Swish, and a blow that lands is a Hit
-                # (1344). A swing refused on the EXODUS map still swishes:
-                # the Swish comes before that check (1328-1331).
-                self.audio.play_sfx(f"Swish{min(p_idx, 3) + 1}")
+                # CombatAttack (UltimaSpellCombat.c:1293-1300): a swing is a
+                # Swish (one for every member, user ruling 2026-12-01), and a blow that
+                # lands is a Hit (1344). A swing refused on the EXODUS map
+                # still swishes: the Swish comes before that check (1328-1331).
+                self.audio.play_sfx("Swish")
                 if not res.attack_refused and res.attack_res is not None and res.attack_res.hit:
                     self.audio.play_sfx("Hit")
 
@@ -740,10 +757,10 @@ class CombatScreen(BaseScreen):
                 self._anim_stage = "projectile"
                 return
 
-        if self.audio is not None and action.type == ActionType.MOVE:
-            # ValidMove's Step, or HandleMove's Bump on a refused move
-            # (UltimaSpellCombat.c:645, 845).
-            self.audio.play_sfx("Step" if res.success else "Bump")
+        if self.audio is not None and action.type == ActionType.MOVE and not res.success:
+            # A refused move beeps Error1 (HandleMove's Bump, UltimaSpellCombat.c:845;
+            # ValidMove's Step dropped, user ruling 2026-12-01).
+            self.audio.play_sfx("Error1")
 
         self._complete_pending_action()
 
@@ -804,8 +821,23 @@ class CombatScreen(BaseScreen):
         if not self.arena.is_finished:
             self._log_turn_marker()
 
+    #: Seconds between a cast's queued outcome sounds.
+    SFX_GAP = 0.2
+
+    def _play_queued_sfx(self, dt: float) -> None:
+        if not self._sfx_queue:
+            return
+        self._sfx_wait -= dt
+        while self._sfx_queue and self._sfx_wait <= 0:
+            name = self._sfx_queue.pop(0)
+            if self.audio is not None:
+                self.audio.play_sfx(name)
+            self._sfx_wait += self.SFX_GAP
+
     def flush_animations(self) -> None:
         """Synchronously complete any pending animation stage and clear active FX."""
+        while self._sfx_queue:
+            self._play_queued_sfx(float("inf"))
         self.flash_timer = 0.0
         self.combat_fx.clear()
         self.dying_monsters.clear()
@@ -854,6 +886,7 @@ class CombatScreen(BaseScreen):
         if self.auto_combat and self.auto_combat_interval < 0.12:
             fx_dt = dt * (0.12 / max(0.01, self.auto_combat_interval))
         self.flash_timer = max(0.0, self.flash_timer - fx_dt)
+        self._play_queued_sfx(fx_dt)
         for fx in list(self.combat_fx):
             fx["timer"] -= fx_dt
             if fx["timer"] <= 0:

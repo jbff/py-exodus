@@ -4,8 +4,6 @@ Run once: python3 scripts/extract_lairware_rsrc.py
 Writes assets/data/lairware_intro.json with:
   DEMO  the View's 512-step script: 512 "where" bytes then 512 "what" bytes
   SGNT  the "by Lord British" signature stroke data
-and assets/sound/Dissolve.wav, the intro's dissolve noise (see
-write_dissolve_wav).
 The .rsrc is a data-fork Mac resource file (Inside Macintosh: More Toolbox
 Essentials, Resource Manager file format).
 """
@@ -18,7 +16,6 @@ from pathlib import Path
 
 SRC = Path("refs/ultima3/Resources/English.lproj/MainResources.rsrc")
 OUT = Path("assets/data/lairware_intro.json")
-DISSOLVE = Path("assets/sound/Dissolve.wav")
 BASERES = 400
 
 
@@ -39,30 +36,6 @@ def read_resources(data: bytes) -> dict[tuple[str, int], bytes]:
     return out
 
 
-def write_dissolve_wav(snd: bytes, out: Path = DISSOLVE) -> None:
-    """The intro's dissolve noise. FadeOnExodusUltima
-    (UltimaGraphics.c:1006-1030) loads 'snd ' BASERES, an 8-bit sampled
-    sound, and plays it once per dissolve pass: 43 passes (pass -32767
-    step 1536 to 32768), one every 5 ticks. Written as those 43 bursts at
-    the sample's own rate, each in its 5-tick slot, the sample unchanged.
-    """
-    import wave
-
-    hdr = 0x14  # bufferCmd's offset to the sound header (format 1)
-    length, rate_fixed = struct.unpack(">II", snd[hdr + 4 : hdr + 12])
-    rate = rate_fixed >> 16  # 11127 Hz (Fixed 16.16)
-    sample = snd[hdr + 22 : hdr + 22 + length]
-    slot = round(rate * 5 / 60)
-    burst = sample[:slot] + bytes([0x80]) * max(0, slot - len(sample))
-    passes = len(range(-32767, 32768, 1536))
-    with wave.open(str(out), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(1)  # 8-bit, unsigned as the Mac's
-        w.setframerate(rate)
-        w.writeframes(burst * passes)
-    print("wrote", out, passes, "bursts at", rate, "Hz")
-
-
 def main() -> int:
     res = read_resources(SRC.read_bytes())
     want = {}
@@ -76,7 +49,6 @@ def main() -> int:
         print(kind, rid, len(want[kind]), "bytes")
     OUT.write_text(json.dumps(want, separators=(",", ":")) + "\n")
     print("wrote", OUT)
-    write_dissolve_wav(res[("snd ", BASERES)])
     return 0
 
 

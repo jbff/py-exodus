@@ -519,7 +519,7 @@ class _SfxRecorder:
 
 def test_exodus_attack_refusal_still_swishes(asset_mgr, conflict_map, pygame_setup):
     """Java SecondaryInputProcessor.java:345-347 refuses a non-exotic
-    weapon attack on EXODUS. LairWare plays the member's Swish before that
+    weapon attack on EXODUS. LairWare plays the Swish before that
     check (UltimaSpellCombat.c:1293-1300, the check at 1328-1331), so the
     refused swing swishes but never Hits."""
     from py_exodus.screens.combat_screen import CombatScreen
@@ -537,7 +537,7 @@ def test_exodus_attack_refusal_still_swishes(asset_mgr, conflict_map, pygame_set
     )
     recorder.played.clear()  # CombatStart, played on entry
     combat._execute_action(Action.attack(Direction.NORTH))
-    assert recorder.played == ["Swish1"]
+    assert recorder.played == ["Swish"]
 
     # Control: the same attack off-EXODUS swings.
     recorder.played.clear()
@@ -551,7 +551,7 @@ def test_exodus_attack_refusal_still_swishes(asset_mgr, conflict_map, pygame_set
         audio=recorder,
     )
     normal_combat._execute_action(Action.attack(Direction.NORTH))
-    assert recorder.played[:1] == ["Swish1"]
+    assert recorder.played[:1] == ["Swish"]
 
 
 def test_exodus_monster_melee_auto_hits_non_exotic_defender(asset_mgr, conflict_map, monkeypatch):

@@ -141,27 +141,23 @@ def test_main_menu_plays_no_crackle(am):
     audio = FakeAudio()
     sm = StateMachine(asset_mgr=am, audio=audio)
     assert isinstance(sm.current_screen, StartScreen)
-    assert ("music", "dissolve") not in audio.log
     assert not audio.music_busy()
 
 
-def test_the_crackle_plays_only_while_each_logo_dissolves_in(am):
-    """LW FadeOnExodusUltima: the noise runs for each dissolve (pyExodus,
-    then Ultima III) and stops when the picture is complete."""
+def test_the_intro_is_silent(am):
+    """User ruling 2026-12-01: LairWare's dissolve crackle (Dissolve) and the
+    dragon's breath (Immolate) are its own, so the intro plays no sound at
+    all until the View's songs."""
     audio = FakeAudio()
     scr = IntroScreen(asset_mgr=am, audio=audio)
     scr.on_enter()
-    assert audio.log == []  # nothing before the first dissolve
     scr.render(pygame.Surface((960, 600)))
-    _run(scr, 2.0)  # 80-tick wait, then into the pyExodus dissolve
-    assert audio.current == "dissolve"
-    _run(scr, 3.0)  # pyExodus complete (43 passes x 5 ticks), 60-tick wait
-    assert audio.current is None
-    _run(scr, 1.5)  # into the Ultima III dissolve
-    assert audio.current == "dissolve"
-    _run(scr, 3.0)
-    assert audio.current is None
-    assert [e for e in audio.log if e[0] == "music"] == [("music", "dissolve")] * 2
+    _run(scr, 40.0)  # both dissolves, the signature, the duel, the breath
+    assert not scr.in_view
+    assert audio.log == []
+    from py_exodus.audio import MUSIC_TRACKS
+
+    assert "dissolve" not in MUSIC_TRACKS
 
 
 def test_the_view_is_a_jukebox(am):

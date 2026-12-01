@@ -250,13 +250,13 @@ class DungeonScreen(BaseScreen):
             # ends in dungeonmech too, UltimaDngn.c:144, 183).
             evt = self.state.klimb_up()
             # No ladder up: InvalCmd's ErrorTone (UltimaDngn.c:427, 489).
-            self._process_event(evt, blocked_sound="Error1")
+            self._process_event(evt)
         elif event.key == pygame.K_d:
             # Ladders consume a turn (GBC ult3.c:1388-1429; LairWare dDescend
             # ends in dungeonmech too, UltimaDngn.c:137, 183).
             evt = self.state.klimb_down()
             # No ladder down: InvalCmd's ErrorTone (UltimaDngn.c:413-417, 489).
-            self._process_event(evt, blocked_sound="Error1")
+            self._process_event(evt)
         elif event.key == pygame.K_i:
             self._use_torch()
         elif event.key == pygame.K_h:
@@ -606,7 +606,7 @@ class DungeonScreen(BaseScreen):
             self._process_event(evt)
         self.check_party_death()
 
-    def _process_event(self, evt: DungeonEvent, blocked_sound: str = "Bump") -> None:
+    def _process_event(self, evt: DungeonEvent) -> None:
         # Task 2 death flow: pit traps, fountains, and marks apply
         # damage before the event surfaces — a wiped party routes here
         # (Java GameScreen.java:433-446 partyDeath → start screen).
@@ -617,11 +617,12 @@ class DungeonScreen(BaseScreen):
             self.text_log.add_message(evt.message)
 
         # LairWare's dungeon is quiet underfoot: steps, turns, ladders and
-        # the strange wind make no sound; a wall is NoGo's Bump
-        # (UltimaDngn.c:353-354, UltimaMain.c:3280). The trap, gremlins,
+        # the strange wind make no sound; a wall (NoGo's Bump,
+        # UltimaDngn.c:353-354, UltimaMain.c:3280) and a missing ladder
+        # (InvalCmd's ErrorTone) beep Error1 (user ruling 2026-12-01). The trap, gremlins,
         # fountains, marks and chests sound from the dungeon state (cue).
         if self.audio is not None and evt.type == DungeonEventType.BLOCKED:
-            self.audio.play_sfx(blocked_sound)
+            self.audio.play_sfx("Error1")
 
         if evt.type == DungeonEventType.EXIT_DUNGEON:
             # evt.message was already logged at line 329 when non-empty.
@@ -738,8 +739,7 @@ class DungeonScreen(BaseScreen):
         def _spent(_member) -> None:
             # User rule 2026-11-25 (P-18): light never shortens.
             self.state.torchtime = max(self.state.torchtime, 255)
-            if self.audio is not None:
-                self.audio.play_sfx("TorchIgnite")  # UltimaMain.c:1972
+            # UltimaMain.c:1972's TorchIgnite dropped (user ruling 2026-12-01).
 
         prompt_whose_item(
             self.text_log, self.party, "IGNITE> Whose torch? (1-4):", "torches",

@@ -1009,13 +1009,13 @@ class _AudioSpy:
     "tile, expected_sfx",
     [
         (DungeonTile.WIND_TRAP, []),  # UltimaDngn.c:281-284: silent
-        (DungeonTile.PIT_TRAP, ["Step"]),  # UltimaDngn.c:288 (then BombTrap's Hits)
+        (DungeonTile.PIT_TRAP, []),  # its Step dropped (user ruling 2026-12-01); BombTrap's Hits
         (DungeonTile.GREMLINS, ["Ouch"]),  # UltimaDngn.c:330
     ],
 )
 def test_walkover_trap_sounds_play(empty_dmap, test_party, tile, expected_sfx):
     """LairWare dungeonmech's sounds as the special fires: the strange wind
-    is silent, the trap steps, the gremlins hurt; the step itself is quiet."""
+    is silent, the trap only Hits, the gremlins hurt; the step itself is quiet."""
     from py_exodus.audio import set_cue_sink
 
     pygame.init()
@@ -1036,8 +1036,8 @@ def test_walkover_trap_sounds_play(empty_dmap, test_party, tile, expected_sfx):
         screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
     finally:
         set_cue_sink(previous)
-    # A sprung trap's BombTrap Hits (and any death cry) follow the Step.
-    aftermath = ("Hit", "DeathMale", "DeathFemale")
+    # A sprung trap's BombTrap Hits are the aftermath.
+    aftermath = ("Hit",)
     assert [s for s in audio.played if s not in aftermath] == expected_sfx
 
 

@@ -30,9 +30,6 @@ MUSIC_TRACKS: dict[str, str] = {
     "wander": "Wander.ogg",
     "outside": "Wander.ogg",
     "sosaria": "Wander.ogg",
-    # The intro's dissolve noise: LairWare's 'snd ' 400 as
-    # FadeOnExodusUltima plays it (UltimaGraphics.c:1006-1030).
-    "dissolve": "Dissolve.wav",
 }
 
 #: LairWare's song numbers (gSongCurrent / gSongNext; MusicUpdate plays
@@ -308,7 +305,9 @@ class AudioManager:
 # --- LairWare's sound effects -------------------------------------------
 #
 # Every sound effect is one of LairWare's (assets/sound/<Name>.wav, the
-# names its PlaySoundFile calls use), played where LairWare plays it. The
+# names its PlaySoundFile calls use), played where LairWare plays it; the
+# user ruled (2026-12-01) that most of LairWare's are its own inventions,
+# so only a small set is kept and the rest of those events are silent. The
 # screens play theirs through their own ``audio``; game logic below them
 # (damage, chests, traps, combat turns) sends its cues through ``cue``,
 # which plays on the sink the game registers (its AudioManager) and does
@@ -336,42 +335,42 @@ def cue(name: str) -> None:
         pass
 
 
-#: LairWare Flashriek (UltimaSpellCombat.c:543-574): the sound of each
-#: spell, by spell number (Wizard A-P 0-15, Cleric A-P 16-31).
-_FLASHRIEK = ("BigDeath", "Immolate", "TorchIgnite", "Downwards", "Upwards",
-              "Invocation", "Heal", "MiscSpell")
-_SPELL_SOUND = (0, 1, 2, 3, 4, 1, 5, 1, 2, 7, 0, 1, 7, 0, 0, 0,
-                0, 7, 6, 2, 4, 3, 5, 6, 5, 2, 6, 7, 1, 6, 0, 6)
+#: The one sound every spell cast plays, party or monster, before its
+#: outcome: the Java port's magic.ogg (user ruling 2026-12-01; LairWare's
+#: Flashriek and MonsterSpell sounds are its own inventions). None would
+#: make every cast silent.
+SPELL_CAST_SOUND: str | None = "magic"
+
+#: LairWare BigDeath's spells (UltimaSpellCombat.c:475-495) and Repond and
+#: Pontori's kill roll: each monster struck is ``targets_affected``.
+_AREA_STRIKE_SPELLS = ("NOXUM", "DAG_MENTAR", "ZXKUQYB", "UNSPEAKABLE", "REPOND", "PONTORI")
 
 
 def spell_sound(spell: Any) -> str | None:
-    """Flashriek's sound for ``spell`` (a constants.Spell), else None."""
+    """The casting sound for ``spell`` (a constants.Spell), else None."""
     from py_exodus.constants import Spell
 
-    try:
-        n = list(Spell).index(spell)
-    except ValueError:
+    if not isinstance(spell, Spell):
         return None
-    return _FLASHRIEK[_SPELL_SOUND[n]]
+    return SPELL_CAST_SOUND
 
 
 def spell_cast_sounds(res: Any, spell: Any = None) -> list[str]:
-    """LairWare's sounds for a cast's ``SpellResult``: Flashriek's sound on
-    a spell that works (Altair has none, UltimaSpellCombat.c:212) and a Hit
-    when it strikes (Projectile/BigDeath, 471-490); Failed's FailedSpell
-    (540) when it fails in its effect; nothing for a refusal before it ran
-    (not enough MP is silent, ProcessMagic 96-99). ``spell`` stands in
-    when the result does not name its spell."""
-    from py_exodus.constants import Spell
-
+    """The sounds for a cast's ``SpellResult``, in order: the casting sound
+    on every cast that ran, then Ouch when it fails in its effect (user
+    ruling 2026-12-01, for LairWare's FailedSpell) or one Hit per target
+    struck (a bolt that lands; each monster an area spell strikes), else
+    nothing more. A refusal before it ran is silent (not enough MP,
+    ProcessMagic 96-99). ``spell`` stands in when the result does not name
+    its spell."""
     if res is None or not getattr(res, "executed", True):
         return []
-    if not getattr(res, "success", False):
-        return ["FailedSpell"]
     spell = getattr(res, "spell", None) or spell
-    if spell == Spell.ALTAIR:
-        return []
     out = [s for s in (spell_sound(spell),) if s]
+    if not getattr(res, "success", False):
+        return [*out, "Ouch"]
     if getattr(res, "hit", False):
         out.append("Hit")
+    elif getattr(spell, "name", None) in _AREA_STRIKE_SPELLS:
+        out.extend(["Hit"] * max(0, int(getattr(res, "targets_affected", 0) or 0)))
     return out

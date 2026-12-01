@@ -100,7 +100,7 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     """
     if lines is None:
         lines = ChestOpenResult()
-    cue("Creak")  # GetChestBooty, UltimaMain.c:1684
+    # GetChestBooty's Creak dropped (user ruling 2026-12-01).
     gold = random.randrange(101)  # RandNum(0, 100)
     if gold < 30:
         gold += 30

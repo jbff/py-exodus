@@ -53,10 +53,8 @@ class BaseScreen(ABC):
             audio.play_sfx("Error1")
 
     def what_tone(self) -> None:
-        """LairWare's What() (UltimaMain.c:2771-2774): Error2."""
-        audio = getattr(self, "audio", None)
-        if audio is not None:
-            audio.play_sfx("Error2")
+        """LairWare's What() (UltimaMain.c:2771-2774). Silent: its Error2
+        is LairWare's own (user ruling 2026-12-01). Kept so the call sites stay."""
 
     def check_party_death(self) -> bool:
         """Route a fully-dead party to the StartScreen game over.
