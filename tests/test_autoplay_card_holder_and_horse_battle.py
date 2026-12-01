@@ -120,6 +120,36 @@ def test_the_only_card_holder_dead_in_castle_exodus_goes_out_and_back(fallen):
     assert party.exodus_defeated == 1
 
 
+@pytest.mark.parametrize("fallen", [Status.DEAD, Status.ASH])
+def test_a_death_in_castle_exodus_never_sends_the_party_out(fallen):
+    """User 2026-12-01: never leave Castle Exodus to Resurrect or Recall.
+    With every member holding all four Cards, two members fall inside
+    (the goal turns to RESURRECT_DEAD) and the rest still insert the Cards
+    and win without ever stepping back out."""
+    party = _ready_party(food=400)
+    assert all(all(c > 0 for c in m.cards) for m in party.members)
+    party.x, party.y = 10, 56
+    party.transport = Transport.SHIP
+    party.dynamic_objects = [{"tile": "frigate", "x": POND_FRIGATE[0], "y": POND_FRIGATE[1]}]
+    sm, ow = _world(party, 2)
+    ow.creatures = []
+    ctrl = AutoPlayController(enabled=True)
+    _run(sm, party, ctrl, 400, lambda: _screen(sm) == ("TownScreen", 2))
+    assert _screen(sm) == ("TownScreen", 2)
+    sm.current_screen.game_map.npcs = []
+    for i in (0, CLERIC):
+        party.members[i].status, party.members[i].hp = fallen, 0
+    assert evaluate_goal(party, 2) == Goal.RESURRECT_DEAD
+
+    def stop() -> bool:
+        assert _screen(sm)[0] != "OverworldScreen", "walked out of Castle Exodus"
+        return party.exodus_cards_status == 0xF
+
+    _run(sm, party, ctrl, 6000, stop)
+    assert party.exodus_cards_status == 0xF
+    assert all(party.members[i].status == fallen for i in (0, CLERIC))
+
+
 def test_a_member_in_ashes_is_recalled_like_the_dead_are_raised():
     """User 2026-12-01: anyone in ashes, at any point in the game, goes to a
     healer for Recall (900 gold), just as the dead go for Resurrection.
