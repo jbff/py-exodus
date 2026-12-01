@@ -49,3 +49,4 @@ def test_excess_gear_order_ignores_set_order():
     one = excess_gear(party, weapons, armour)
     two = excess_gear(party, weapons[::-1], armour[::-1])
     assert one == two and one
+

@@ -404,6 +404,9 @@ class AutoPlayController:
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
         self._timer: float = 0.0
         self._key_queue: deque[int] = deque()
+        # The screen the queued keys were typed for (``_queue_text``).
+        self._queue_screen: str | None = None
+        self._screen_name: str | None = None
         self._patrol_idx: int = 0
         self._shop_member_idx: int = 1
         self._shop_item_letter: str = "b"
@@ -534,6 +537,7 @@ class AutoPlayController:
         """Queue ``text`` as key presses. With ``keep_case`` an uppercase
         letter is queued as the character itself and sent shifted, so a
         typed name keeps its capitals."""
+        self._queue_screen = self._screen_name
         for ch in text:
             k = _char_to_key(ch)
             if k is not None:
@@ -559,6 +563,7 @@ class AutoPlayController:
             return None
 
         screen_name = type(screen).__name__
+        self._screen_name = screen_name
         # The Book or a quick-reference card is up over the game (the player
         # opened it): nothing is typed into it, and the queued keys wait for
         # the game screen to come back.
@@ -592,6 +597,14 @@ class AutoPlayController:
             self.enabled = False
             state_machine.autoplay_enabled = False
             return None
+
+        # A fight that starts while keys are queued for the screen before it
+        # (a light spell's "member, spell" after its C) must not get them:
+        # they opened the Cleric's spell menu, which Auto-Combat never
+        # answers, and the fight waited forever (baseline 672848a: 24 of 92
+        # seeds stalled at "Cleric Spell? (A-P):").
+        if self._key_queue and screen_name == "CombatScreen" and self._queue_screen != "CombatScreen":
+            self._key_queue.clear()
 
         if self._key_queue:
             return self._emit_key(state_machine, self._key_queue.popleft())
