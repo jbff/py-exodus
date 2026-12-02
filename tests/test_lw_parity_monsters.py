@@ -628,7 +628,6 @@ def test_moveshoot_stops_at_the_first_hidden_tile(overworld, monkeypatch):
     # A forest tile beside the party hides (22, 20) and (23, 20) behind it:
     # the shot stops on its first step and nothing lands.
     ow.game_map.set_tile(21, 20, forest)
-    shots = len(ow.cannon_fx)
     fire([0, 0])
     assert hero.hp == hp - 8
-    assert not any(fx["hit"] for fx in ow.cannon_fx[shots:])
+    assert not any(step.kind == "burst" for step in ow.last_cannon_fx)

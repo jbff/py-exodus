@@ -37,6 +37,10 @@ def ow(monkeypatch):
     return o
 
 
+def _kinds(steps):
+    return [s.kind for s in steps]
+
+
 def _rolls(monkeypatch, *values):
     seq = list(values)
     monkeypatch.setattr(overworld_module.random, "randint", lambda a, b: seq.pop(0))
@@ -48,8 +52,9 @@ def test_fires_in_any_direction_and_destroys_on_a_high_roll(ow, monkeypatch, d):
     _rolls(monkeypatch, 200)
     ow._fire_cannons(d)
     assert ow.creatures == []
+    ow.flush_cannon_fx()
     assert "DESTROYED!" in ow.text_log.history
-    assert ow.cannon_fx[0]["hit"] is True
+    assert _kinds(ow.last_cannon_fx)[-2:] == ["burst", "log"]
 
 
 def test_a_low_roll_misses_silently_and_stops_the_shot(ow, monkeypatch):
@@ -58,6 +63,7 @@ def test_a_low_roll_misses_silently_and_stops_the_shot(ow, monkeypatch):
     ow.creatures = [orc, behind]
     _rolls(monkeypatch, 10)
     ow._fire_cannons(Direction.EAST)
+    ow.flush_cannon_fx()
     assert ow.creatures == [orc, behind]
     assert not any("destroyed" in m for m in ow.text_log.history)
 
@@ -71,6 +77,7 @@ def test_a_pirate_shrugs_off_half_the_hits(ow, monkeypatch):
     assert len(ow.creatures) == 1
     _rolls(monkeypatch, 200, 200)
     ow._fire_cannons(Direction.EAST)
+    ow.flush_cannon_fx()
     assert ow.creatures == [] and ow.text_log.history[-2:] == ["PIRATES", "DESTROYED!"]
     ow.creatures = [{"tile_name": "balron", "x": 21, "y": 20}]
     _rolls(monkeypatch, 200)
@@ -83,7 +90,7 @@ def test_range_is_three_tiles(ow, monkeypatch):
     _rolls(monkeypatch, 200)
     ow._fire_cannons(Direction.EAST)
     assert len(ow.creatures) == 1
-    assert ow.cannon_fx[0]["path"] == [(21, 20), (22, 20), (23, 20)]
+    assert ow.last_cannon_fx[-1].path == [(21, 20), (22, 20), (23, 20)]
 
 
 def test_the_shot_wraps_round_the_map_edge(ow, monkeypatch):
@@ -91,6 +98,7 @@ def test_the_shot_wraps_round_the_map_edge(ow, monkeypatch):
     ow.creatures = [{"tile_name": "squid", "x": 63, "y": 20}]
     _rolls(monkeypatch, 200)
     ow._fire_cannons(Direction.WEST)
+    ow.flush_cannon_fx()
     assert ow.creatures == [] and ow.text_log.history[-2:] == ["MAN-O-WARS", "DESTROYED!"]
 
 
@@ -107,6 +115,7 @@ def test_a_variant_is_named_in_the_plural(ow, monkeypatch):
     ow.creatures = [{"tile_name": "thief", "variant": 2, "x": 21, "y": 20}]
     _rolls(monkeypatch, 200)
     ow._fire_cannons(Direction.EAST)
+    ow.flush_cannon_fx()
     assert "DESTROYED!" in ow.text_log.history
 
 
@@ -118,10 +127,11 @@ def test_fire_on_foot_is_what(ow):
 
 def test_cannon_fx_flies_and_clears(ow):
     ow._fire_cannons(Direction.NORTH)
-    fx = ow.cannon_fx[0]
-    assert fx["path"] == [(20, 19), (20, 18), (20, 17)] and fx["hit"] is False
+    step = ow.last_cannon_fx[-1]
+    assert step.kind == "missile" and step.path == [(20, 19), (20, 18), (20, 17)]
+    assert ow.cannon_fx_playing
     ow.update(0.40)
-    assert ow.cannon_fx == []
+    assert not ow.cannon_fx_playing
 
 
 def test_a_ship_sails_straight_off_without_turning(ow):
@@ -150,7 +160,8 @@ def test_pirates_fire_along_rows_columns_and_diagonals(ow, monkeypatch, dx, dy):
     _rolls(monkeypatch, 100, 0)  # fires (<= 127); damage roll 0 & 0x77
     ow._lw_monster_shoot({"tile_name": "pirate", "x": 20 + dx, "y": 20 + dy})
     assert [m.hp for m in ow.party.members] == [h - 8 for h in hp]
-    assert ow.cannon_fx[-1]["hit"] is True and ow.cannon_fx[-1]["path"][-1] == (20, 20)
+    missile, burst = ow.last_cannon_fx[-2:]
+    assert missile.path[-1] == (20, 20) and (burst.kind, burst.pos) == ("burst", (20, 20))
 
 
 def test_the_bomb_is_rand_and_0x77_plus_8_on_every_living_member(ow, monkeypatch):
@@ -166,7 +177,7 @@ def test_half_the_time_they_hold_fire(ow, monkeypatch):
     _open_water(ow)
     _rolls(monkeypatch, 128)
     ow._lw_monster_shoot({"tile_name": "pirate", "x": 22, "y": 20})
-    assert ow.cannon_fx == [] and ow.party.members[0].hp == 100
+    assert not ow.cannon_fx_playing and ow.party.members[0].hp == 100
 
 
 def test_off_line_shots_miss_and_range_is_three(ow, monkeypatch):
@@ -176,7 +187,7 @@ def test_off_line_shots_miss_and_range_is_three(ow, monkeypatch):
     _rolls(monkeypatch, 0)
     ow._lw_monster_shoot({"tile_name": "pirate", "x": 24, "y": 20})  # 4 away
     assert ow.party.members[0].hp == 100
-    assert all(not fx["hit"] for fx in ow.cannon_fx)
+    assert "burst" not in _kinds(ow._cannon_timeline.steps)
 
 
 def test_mountains_stop_the_shot(ow, monkeypatch):
