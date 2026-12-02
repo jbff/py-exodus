@@ -133,7 +133,9 @@ class TownScreen(BaseScreen):
             WorldRenderer(asset_mgr) if asset_mgr is not None else None
         )
         self.stats_panel = StatsPanel(asset_mgr=self.asset_mgr)
-        self.text_log = TextLog(max_lines=5, wrap_width=64)
+        self.text_log = TextLog(
+            max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None)
+        )
 
         # Town-local creature objects (e.g. horses spawned by the horse
         # vendor); Java keeps map creatures on the map object, not the save.

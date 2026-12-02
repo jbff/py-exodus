@@ -27,7 +27,9 @@ routine (EXOD `$84D5`, `sfx_wav/26_intro_84D5_dissolve_1.wav` and
 `--dungeon c64`) is the c64-u3 research project's Python port of the C64
 release's dungeon renderer (DDRW): its drawing routines rewritten in
 Python, with the original's perspective tables carried as numbers; the
-program itself is not shipped. py-exodus is an unofficial, non-commercial fan port for
+program itself is not shipped. The C64 font (`assets/data/c64_font.json`,
+`--font c64`) is the C64 release's 8x8 character set, written out as text
+rows by `scripts/extract_c64_font.py` (py-exodus's own code, MIT). py-exodus is an unofficial, non-commercial fan port for
 preservation and study, and is not affiliated with or endorsed by them.
 
 ## LairWare Ultima III port (MIT)

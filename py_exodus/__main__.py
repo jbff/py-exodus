@@ -47,6 +47,7 @@ class GameApp:
         music: str | None = None,
         dungeon: str | None = None,
         vignettes: str | None = None,
+        font: str | None = None,
         stop_before_exodus: bool = False,
         **kwargs: Any,
     ) -> None:
@@ -82,9 +83,10 @@ class GameApp:
 
         # --dungeon: the dungeon screen's view (Stone or the C64 wireframe);
         # --vignettes: the event pictures (ours or the C64's tile scenes).
+        # --font: the message panel's font (ours or the C64's).
         self.asset_mgr = AssetManager(
             assets_dir=self.assets_dir, tileset=tiles, dungeon_view=dungeon,
-            vignettes=vignettes,
+            vignettes=vignettes, font=font,
         )
         try:
             self.asset_mgr.load_tiles()
@@ -300,6 +302,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="The fountain, rod, Time Lord and shrine pictures: ours (the "
         "default) or the C64 original's tile scenes (c64) ('--vignettes list' "
         "shows the names).",
+        "--font",
+        metavar="NAME",
+        default=None,
+        help="The message panel's font: ours (barlow, the default) or the C64 "
+        "original's 8x8 font (c64) ('--font list' shows the names).",
     )
     parser.add_argument(
         "--stop-before-exodus",
@@ -350,6 +357,14 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"Unknown vignettes: {args.vignettes}")
             print("Vignettes: " + vignettes_listing())
             sys.exit(0 if args.vignettes.lower() == "list" else 2)
+    if args.font is not None:
+        from py_exodus.assets import UI_FONTS, font_listing
+
+        if args.font.lower() == "list" or args.font.lower() not in UI_FONTS:
+            if args.font.lower() != "list":
+                print(f"Unknown font: {args.font}")
+            print("Fonts: " + font_listing())
+            sys.exit(0 if args.font.lower() == "list" else 2)
     from py_exodus.paths import migrate_legacy_saves
 
     for copied in migrate_legacy_saves():
@@ -359,6 +374,7 @@ def main(argv: list[str] | None = None) -> None:
         music=args.music.lower() if args.music else None,
         dungeon=args.dungeon.lower() if args.dungeon else None,
         vignettes=args.vignettes.lower() if args.vignettes else None,
+        font=args.font.lower() if args.font else None,
         stop_before_exodus=args.stop_before_exodus,
     )
     try:

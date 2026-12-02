@@ -379,6 +379,21 @@ def vignettes_listing() -> str:
     """The '--vignettes list' line: the default first, marked [default]."""
     rest = [name for name in VIGNETTE_SETS if name != DEFAULT_VIGNETTES]
     return ", ".join([f"{DEFAULT_VIGNETTES} [default]", *rest])
+# The message panel's font, chosen with --font. Only the panel under the map
+# (messages, prompts, talk and shop dialogue) changes: the party panel,
+# Ztats, menus and title keep py-exodus's fonts, whose fixed sizes and
+# columns a monospaced 8x8 face would overflow.
+UI_FONTS: dict[str, str] = {
+    "barlow": "py-exodus's own fonts (Barlow Semi Condensed)",
+    "c64": "the C64 original's 8x8 font in the message panel",
+}
+DEFAULT_UI_FONT = "barlow"
+
+
+def font_listing() -> str:
+    """The '--font list' line: the default font first, marked [default]."""
+    rest = [name for name in UI_FONTS if name != DEFAULT_UI_FONT]
+    return ", ".join([f"{DEFAULT_UI_FONT} [default]", *rest])
 # LairWare tile indexes that animate, and how (UltimaMain.c FullUpdate):
 # AnimateTiles (UltimaMain.c:3384-3407): temp 0x44/0x46 swap the serpent and
 # Man-O-War (13, 14; the pirate, 15, is never reached), and temp 62 is
@@ -443,8 +458,12 @@ class AssetManager:
         tileset: str | None = None,
         dungeon_view: str | None = None,
         vignettes: str | None = None,
+        font: str | None = None,
     ) -> None:
         self.assets_dir: Path = self._resolve_assets_dir(assets_dir)
+        # --font NAME: a UI_FONTS key (the message panel's font).
+        ui_font = (font or DEFAULT_UI_FONT).lower()
+        self.ui_font: str = ui_font if ui_font in UI_FONTS else DEFAULT_UI_FONT
         # --tiles NAME: a LAIRWARE_TILESETS key, or None for the default art.
         self.tileset: str | None = tileset
         # --dungeon NAME: a DUNGEON_VIEWS key (the dungeon screen's look).
