@@ -19,7 +19,11 @@ rendered from are not shipped. The sound effects (`assets/sound/u3_*.wav`) are
 py-exodus's regenerations of the original game's speaker sounds: their
 designs are Origin Systems', and `scripts/gen_original_sfx.py` (py-exodus's
 own code, MIT) rebuilds each from its algorithm; nothing of the original is
-copied. The C64 wireframe dungeon view (`py_exodus/ui/dungeon_c64.py`,
+copied. The exceptions are the title's two dissolve sounds
+(`assets/sound/u3_intro_dissolve1.wav` and `u3_intro_dissolve2.wav`): the
+c64-u3 research project's cycle-exact renders of the C64 release's dissolve
+routine (EXOD `$84D5`, `sfx_wav/26_intro_84D5_dissolve_1.wav` and
+`27_intro_84D5_dissolve_2.wav`); only the rendered audio is shipped. The C64 wireframe dungeon view (`py_exodus/ui/dungeon_c64.py`,
 `--dungeon c64`) is the c64-u3 research project's Python port of the C64
 release's dungeon renderer (DDRW): its drawing routines rewritten in
 Python, with the original's perspective tables carried as numbers; the

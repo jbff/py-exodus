@@ -14,8 +14,9 @@ mono, through C64-style output filtering (an AC-coupling high-pass near
 
 The algorithms and their cycle counts are read off the game's machine code
 (the sound dispatcher's routines $FF..$F6, the parameterised warble $FD,
-the spell sparkle, the whirlpool siren and the title's static and
-dissolve). Nothing of the original is loaded or emulated here: the delay
+the spell sparkle, the whirlpool siren and the title's static). The
+title's dissolves are not built here: they ship as the c64-u3 research
+project's cycle-exact renders (audio.RECORDED_SOUNDS). Nothing of the original is loaded or emulated here: the delay
 loops are written out as cycle sums. Noise comes from a seeded PRNG
 (the original reads the video raster), so the exact noise differs but
 every run of this script writes the same files.
@@ -376,21 +377,6 @@ def sfx_intro_static(sp: Speaker) -> None:
         sp.wait(6 + 3)
 
 
-def sfx_intro_dissolve(sp: Speaker) -> None:
-    """The title's dissolve ($844A): one flip for each picture byte that
-    lands this pass. Each byte costs about 75 cycles to skip or 115 to
-    land, so one ~80 ms pass of the reveal is a crackle of a few hundred
-    clicks."""
-    n_bytes = 750
-    land = 0.45  # the share of bytes that hold ink and land this pass
-    for _ in range(n_bytes):
-        if sp.rng.random() < land:
-            sp.wait(79)
-            sp.toggle()
-        else:
-            sp.wait(75)
-
-
 def sfx_intro_sweep(sp: Speaker, start: int = 0x40) -> None:
     """$8596, defined in the title code but never called: (255 - p) / 4
     flips with gaps of (noise & 7) + p passes."""
@@ -470,7 +456,6 @@ def catalogue() -> list[Sound]:
         Sound("u3_heal", "$FD($C0,$80): a temple heals, cures or raises", _warble(0xC0, 0x80)),
         Sound("u3_siren", "$75E0: a whirlpool takes the ship, A SHIP WAS DESTROYED", sfx_siren),
         Sound("u3_intro_static", "EXOD $8575: the title's static", sfx_intro_static),
-        Sound("u3_intro_dissolve", "EXOD $84D5: one pass of the title's dissolve", sfx_intro_dissolve),
         Sound("u3_intro_sweep", "EXOD $8596: a noisy sweep, never called", sfx_intro_sweep, shipped=False),
         Sound("u3_warble_f9", "$F9 = $FD($E0,$06), never called", _warble(0xE0, 6), shipped=False),
     ]

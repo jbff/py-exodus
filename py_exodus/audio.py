@@ -612,7 +612,7 @@ class AudioManager:
         - The sounds asked for in one frame are one event (a cast then a hit
           per target; a cannon then its hit; lava then each burn, then the
           step): they play in order, one after another.
-        - A footstep or a title click starting an event plays only if
+        - A footstep starting an event plays only if
           nothing plays or waits; otherwise it is skipped.
         - A long warble (``PAUSES_MUSIC``) starting an event cuts off what
           plays, drops what waits, and plays now.
@@ -747,7 +747,8 @@ class AudioManager:
 # Every sound effect is the original game's: its 1-bit speaker sounds,
 # regenerated from their algorithms by scripts/gen_original_sfx.py into
 # assets/sound/u3_*.wav, played at the original's triggers (user ruling
-# 2026-12-01). Each constant names the original routine. The screens play
+# 2026-12-01). The title's two dissolves (RECORDED_SOUNDS) are instead the
+# c64-u3 research project's cycle-exact renders of the C64 routine. Each constant names the original routine. The screens play
 # theirs through their own ``audio``; game logic below them (damage,
 # chests, traps, combat turns) sends its cues through ``cue``, which plays
 # on the sink the game registers (its AudioManager) and does nothing when
@@ -773,7 +774,14 @@ MONSTER_SPELL = "u3_monster_spell"  # $FD($40,$40): a monster casts
 HEAL = "u3_heal"  # $FD($C0,$80): a temple's healing (LairWare: "was Whine(0xC0,0x80)")
 SIREN = "u3_siren"  # $75E0: a whirlpool takes a ship
 INTRO_STATIC = "u3_intro_static"  # the title's static burst
-INTRO_DISSOLVE = "u3_intro_dissolve"  # one pass of the title's dissolve
+INTRO_DISSOLVE_1 = "u3_intro_dissolve1"  # EXOD $84D5: the first logo's whole dissolve
+INTRO_DISSOLVE_2 = "u3_intro_dissolve2"  # EXOD $84D5: the second logo's whole dissolve
+
+#: Sounds not built by scripts/gen_original_sfx.py: the C64 title's
+#: dissolves, a click per byte drawn over thousands of bytes, rendered
+#: cycle-exactly from the C64 routine by the c64-u3 research project
+#: (sfx_wav/26_intro_84D5_dissolve_1.wav and 27_..._dissolve_2.wav).
+RECORDED_SOUNDS: frozenset[str] = frozenset({INTRO_DISSOLVE_1, INTRO_DISSOLVE_2})
 
 _SPELL_LETTERS = "ABCDEFGHIJKLMNOP"
 
@@ -798,7 +806,7 @@ def spell_sound(spell: Any) -> str | None:
 SOUND_EFFECTS: tuple[str, ...] = (
     ERROR, WHAT, FORCE_FIELD, CANNON, FAIL, SWOOSH, HIT, STEP, WALK, RIDE,
     SHRINE, COMBAT_START, VICTORY, LEVEL_UP, EVOCARE, MOONGATE, MONSTER_SPELL, HEAL,
-    SIREN, INTRO_STATIC, INTRO_DISSOLVE,
+    SIREN, INTRO_STATIC, INTRO_DISSOLVE_1, INTRO_DISSOLVE_2,
     *(attack_sound(n) for n in range(4)),
     *(f"u3_spell_{c.lower()}" for c in _SPELL_LETTERS),
 )
@@ -813,7 +821,7 @@ PAUSES_MUSIC: frozenset[str] = frozenset({
 
 #: Sounds that start an event only when no other sound plays or waits:
 #: never queued, so steps quicker than their ticks never fall behind.
-PLAY_IF_IDLE: frozenset[str] = frozenset({STEP, WALK, RIDE, INTRO_DISSOLVE})
+PLAY_IF_IDLE: frozenset[str] = frozenset({STEP, WALK, RIDE})
 
 _cue_sink: Any = None
 
