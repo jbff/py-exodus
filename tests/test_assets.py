@@ -155,17 +155,13 @@ def test_entity_colorkey_and_aliases():
     assert avatar_surf is not None
     assert fighter_surf is not None
 
-    # Colorkey transparency check on entity sprites
-    ranger_surf = am.get_tile_surface("ranger")
-    orc_surf = am.get_tile_surface("orc")
-    assert ranger_surf.get_colorkey() is not None
-    assert ranger_surf.get_colorkey()[:3] == (0, 0, 0)
-    assert orc_surf.get_colorkey() is not None
-    assert orc_surf.get_colorkey()[:3] == (0, 0, 0)
-
-    # Terrain tiles (e.g. grass) should have no colorkey transparency
-    grass_surf = am.get_tile_surface("grass")
-    assert grass_surf.get_colorkey() is None
+    # Every set draws sprites solid (user 2026-12-02): no colorkey on map
+    # sprites or terrain; the see-through copy is overlay_sprite().
+    assert am.get_tile_surface("ranger").get_colorkey() is None
+    assert am.get_tile_surface("grass").get_colorkey() is None
+    orc_overlay = am.overlay_sprite("orc")
+    assert orc_overlay.get_colorkey() is not None
+    assert orc_overlay.get_colorkey()[:3] == (0, 0, 0)
 
 
 def test_every_placeable_tile_has_art():
