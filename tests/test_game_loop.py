@@ -1875,14 +1875,16 @@ def test_combat_screen_zero_mp_casting(pygame_setup, asset_mgr, sample_party):
     assert not any("not enough mp" in msg.lower() for msg in combat.text_log.history)
 
 
-def test_map_two_is_labelled_castle_fire():
-    """User ruling 2026-11-26: map 2 (EXODUS) is "Castle Fire" (renamed from "Castle of Fire" 2026-12-01) wherever
-    its label shows (LW's resources say "Exodus Castle"; Java said "Castle
-    of Death")."""
+def test_map_two_is_labelled_castle_of_death():
+    """User ruling 2026-12-02: map 2 (EXODUS) is "Castle of Death", its name
+    on the 1983 cloth map; the wall letters inside spell DEATH twice. (It was
+    "Castle of Fire" 2026-11-26 and "Castle Fire" 2026-12-01: the C64's "SEEK
+    THE JESTER IN CASTLE FIRE!" means the jester standing in the fire in
+    Castle British. LW's resources say "Exodus Castle".)"""
     from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID
 
-    assert MAP_ID_TO_LABEL[MAP_NAME_TO_ID["EXODUS"]] == "Castle Fire"
-    assert "Castle of Death" not in MAP_ID_TO_LABEL.values()
+    assert MAP_ID_TO_LABEL[MAP_NAME_TO_ID["EXODUS"]] == "Castle of Death"
+    assert "Castle Fire" not in MAP_ID_TO_LABEL.values()
 
 
 def test_overworld_entry_uses_java_map_label(pygame_setup, asset_mgr, sample_party):

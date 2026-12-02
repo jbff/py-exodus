@@ -122,7 +122,7 @@ def test_the_only_card_holder_dead_in_castle_exodus_goes_out_and_back(fallen):
 
 @pytest.mark.parametrize("fallen", [Status.DEAD, Status.ASH])
 def test_a_death_in_castle_fire_never_sends_the_party_out(fallen):
-    """User 2026-12-01: never leave Castle Fire to Resurrect or Recall.
+    """User 2026-12-01: never leave the Castle of Death to Resurrect or Recall.
     With every member holding all four Cards, two members fall inside
     (the goal turns to RESURRECT_DEAD) and the rest still insert the Cards
     and win without ever stepping back out."""
@@ -142,7 +142,7 @@ def test_a_death_in_castle_fire_never_sends_the_party_out(fallen):
     assert evaluate_goal(party, 2) == Goal.RESURRECT_DEAD
 
     def stop() -> bool:
-        assert _screen(sm)[0] != "OverworldScreen", "walked out of Castle Fire"
+        assert _screen(sm)[0] != "OverworldScreen", "walked out of the Castle of Death"
         return party.exodus_cards_status == 0xF
 
     _run(sm, party, ctrl, 6000, stop)

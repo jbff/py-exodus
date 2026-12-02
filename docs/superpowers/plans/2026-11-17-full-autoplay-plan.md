@@ -61,7 +61,7 @@ Based on the Ultima III: Exodus walkthrough (UltimaCodex / StrategyWiki) mapped 
    - Navigate to `(19, 44)` on Sosaria -> `O -> DIG` for all 4 members -> `W`ear `EXOTIC` armor.
 
 ### Phase 5 — Castle of Death (`EXODUS`) & Ending
-1. **Reach `(10, 53)`**: Sail/walk to Castle of Death (`map_id=2`), `Y`ell `EVOCARE` if blocked by snake barrier, `E`nter `EXODUS`.
+1. **Reach `(10, 53)`**: Sail/walk to the Castle of Death (`map_id=2`), `Y`ell `EVOCARE` if blocked by snake barrier, `E`nter `EXODUS`.
 2. **Navigate `exodus.json` to Machine Region**:
    - BFS through `exodus.json` from `(32, 62)` to `(30..33, 12)` (Auto-Combat clears invisible/guard encounters with `EXOTIC` gear + `ZXKUQYB`/`UNSPEAKABLE`).
 3. **Insert 4 Cards & Win**:

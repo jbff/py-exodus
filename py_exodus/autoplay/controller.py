@@ -435,7 +435,7 @@ def _char_to_key(ch: str) -> int | None:
     return None
 
 
-#: Castle Fire's gate on Sosaria (the "exodus" portal).
+#: Castle of Death's gate on Sosaria (the "exodus" portal).
 _EXODUS_GATE = (10, 53)
 
 #: The screens one-goal mode may stop on.
@@ -482,7 +482,7 @@ class AutoPlayController:
         self.tracer = tracer
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
         self._timer: float = 0.0
-        # --stop-before-exodus: hand the party over at Castle Fire's gate,
+        # --stop-before-exodus: hand the party over at the Castle of Death's gate,
         # once (F9 after that goes on in).
         self.stop_before_exodus = False
         self._stopped_before_exodus = False
@@ -596,7 +596,7 @@ class AutoPlayController:
     def _one_goal_reached(self, state_machine) -> bool:
         """One-goal mode: at a safe point (a map screen, no prompt, no queued
         keys, no shot playing) the panel's goal is no longer the one F8
-        recorded. Castle Fire's gate is --stop-before-exodus's to stop at."""
+        recorded. Castle of Death's gate is --stop-before-exodus's to stop at."""
         screen = state_machine.current_screen
         if not self.one_goal_mode or self._key_queue or not _safe_stop(screen):
             return False
@@ -1746,7 +1746,7 @@ class AutoPlayController:
                         return self._emit_key(state_machine, pygame.K_t)  # the paid Heal's talk
                     return self._emit_key(state_machine, pygame.K_t)
                 if paid_heal and goal == Goal.CONQUER_EXODUS:
-                    # The one Heal round before Castle Fire waits out people
+                    # The one Heal round before the Castle of Death waits out people
                     # in the way (bounded by _TOWN_WAIT_LIMIT): smoke seed 1
                     # walking from Lord British met one in the lane, and
                     # the round ended with 1,190 gold unspent.
@@ -2818,7 +2818,7 @@ class AutoPlayController:
             if key is not None:
                 return key
             if goal == Goal.CONQUER_EXODUS:
-                # No way to a healer: the round before Castle Fire is over.
+                # No way to a healer: the round before the Castle of Death is over.
                 self._pre_exodus_heal_done = obj_serial(party)
                 self._paid_heal_idx = None
 
@@ -2960,12 +2960,12 @@ class AutoPlayController:
     _paid_heal_visit: tuple[int, int] | None = None
     _paid_heal_talks = 0
     _paid_heal_off = False
-    # The party (obj_serial) whose one pre-Castle Fire Heal round is over.
+    # The party (obj_serial) whose one Heal round before the Castle of Death is over.
     _pre_exodus_heal_done: int | None = None
 
     def _pre_exodus_patient(self, screen, party, px: int, py: int) -> int | None:
         """Under CONQUER_EXODUS: the member a Heal is bought for before
-        sailing for Castle Fire (planner.pre_exodus_heal_patient: all the
+        sailing for the Castle of Death (planner.pre_exodus_heal_patient: all the
         gold, most hurt first), or None.
 
         One round per party: it ends for good the first time there is no
@@ -2974,8 +2974,8 @@ class AutoPlayController:
         on the way is the castle gate's Sanctu/rest top-off, never a walk
         back for this round (the ordinary paid-Heal rule, with its 500
         reserve and short walk, still stands after it). Only on Sosaria's surface short of the castle's enclosure, or
-        in a healer town; dungeons, other towns and Castle Fire are left
-        alone (and inside Castle Fire the round is over).
+        in a healer town; dungeons, other towns and Castle of Death are left
+        alone (and inside the Castle of Death the round is over).
 
         Any healer town on the way may be used, not only one within
         ``_PAID_HEAL_WALK``: this is a single stop before the last voyage,
@@ -3034,7 +3034,7 @@ class AutoPlayController:
         member has a big wound, so the party never walks in and out."""
         self._paid_heal_portals = frozenset()
         if goal == Goal.CONQUER_EXODUS:
-            # The round before Castle Fire first; once it is over the rule
+            # The round before the Castle of Death first; once it is over the rule
             # below stands as under any goal (a Card holder raised at a
             # healer is still Healed there for its big wound).
             patient = self._pre_exodus_patient(screen, party, px, py)
@@ -3276,7 +3276,7 @@ class AutoPlayController:
         state_machine.autoplay_enabled = False
         log = getattr(screen, "text_log", None)
         if log is not None:
-            log.add_message("Autoplay stops at Castle Fire.")
+            log.add_message("Autoplay stops at the Castle of Death.")
             log.add_message("Enter when ready (F9 resumes).")
         return None
 

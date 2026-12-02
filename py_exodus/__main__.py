@@ -282,7 +282,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--stop-before-exodus",
         action="store_true",
-        help="Autoplay stops at Castle Fire's gate, so you play the final "
+        help="Autoplay stops at the Castle of Death's gate, so you play the final "
         "fight and see the ending yourself (F9 resumes it).",
     )
     return parser.parse_args(argv)

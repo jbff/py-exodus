@@ -390,7 +390,7 @@ def test_sosaria_and_ambrosia(map_id, song):
 
 @pytest.mark.parametrize("map_id, song", [
     (1, sfx.SONG_CASTLES),  # Castle British: $03 (was the Fanfare)
-    (2, sfx.SONG_CASTLE_FIRE),  # Castle Fire, Exodus's: $07
+    (2, sfx.SONG_CASTLE_OF_DEATH),  # Castle of Death, Exodus's: $07
     (3, sfx.SONG_TOWNS), (7, sfx.SONG_TOWNS), (10, sfx.SONG_TOWNS),  # Devil Guard, Death Gulch
     (11, sfx.SONG_TOWNS),
 ])

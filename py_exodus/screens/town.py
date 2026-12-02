@@ -173,13 +173,13 @@ class TownScreen(BaseScreen):
     def place_song(self) -> int | None:
         """The original's songs on entering (C64 $5963-$5978, LairWare
         UltimaMain.c:1506-1519): a castle's ($03, Castle British), Exodus's
-        castle's ($07, Castle Fire), else a town's ($02; Devil Guard and
+        castle's ($07, Castle of Death), else a town's ($02; Devil Guard and
         Death Gulch are towns)."""
         m_id = str(self.map_id).lower()
         if m_id in ("1", "british", "castle"):
             return sfx.SONG_CASTLES
         if m_id in ("2", "exodus"):
-            return sfx.SONG_CASTLE_FIRE
+            return sfx.SONG_CASTLE_OF_DEATH
         return sfx.SONG_TOWNS
 
     def _play_town_music(self) -> None:

@@ -102,7 +102,7 @@ SONGS: dict[int, str] = {
     0x04: "dungeons",
     0x05: "combat",
     0x06: "shops",
-    0x07: "Castle Fire (Exodus's castle)",
+    0x07: "Castle of Death (Exodus's castle)",
     0x08: "Lord British",
     0x0A: "shrines, the Time Lord, fountains, the rod, a peer at a gem, the end",
     0x0B: "Ambrosia",

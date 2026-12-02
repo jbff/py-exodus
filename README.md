@@ -6,7 +6,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 - **[pantinor/gdx-exodus](https://github.com/pantinor/gdx-exodus):** py-exodus began as a port of Paul Antinori's LibGDX version in Java. It supplied the XML definitions, and the maps and rosters (now JSON).
 - **LairWare's Mac port of Ultima III (MIT):** the rules authority. The game logic has since been brought in line with it, and it supplies the tile sheets and the intro data.
-- **Music:** two soundtracks. The default is the original game's music as MIDI, transcoded. `--music sid` plays the C64 original's own SID music, composed by Kenneth W. Arnold (1983), rendered from the game's music driver with sidplayfp and cut to exact loops by `scripts/render_sid_music.py`. Either way the music plays where the original plays it: Sosaria, towns, castles, Castle Fire, Ambrosia, dungeons and fights each have their song; a merchant's GOOD DAY! starts the shop song and Lord British his own, once; shrines, the Time Lord, fountains, the rod, a peer at a gem and the end share the vision song; a victory falls silent for its fanfare of warbles, and the fight closes by itself when they end, as in the original (under autoplay it closes after one step: no sound ever holds autoplay up).
+- **Music:** two soundtracks. The default is the original game's music as MIDI, transcoded. `--music sid` plays the C64 original's own SID music, composed by Kenneth W. Arnold (1983), rendered from the game's music driver with sidplayfp and cut to exact loops by `scripts/render_sid_music.py`. Either way the music plays where the original plays it: Sosaria, towns, castles, Castle of Death, Ambrosia, dungeons and fights each have their song; a merchant's GOOD DAY! starts the shop song and Lord British his own, once; shrines, the Time Lord, fountains, the rod, a peer at a gem and the end share the vision song; a victory falls silent for its fanfare of warbles, and the fight closes by itself when they end, as in the original (under autoplay it closes after one step: no sound ever holds autoplay up).
 - **Sound effects:** the original game's own speaker sounds at the original's moments (the error buzz, footsteps, each spell's sparkle and warble, the combat fanfares, the moongates, the whirlpool's siren and the rest), regenerated from their algorithms by `scripts/gen_original_sfx.py`. One plays at a time, and never late; the music pauses while a long warble plays and then picks up where it left off.
 - **Honourable mentions:** the Game Boy Color port and the NES version were consulted early on, for the moongates and ship combat. Little of it remains: those rules now follow LairWare.
 
@@ -14,7 +14,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 ## Features
 
-- **The complete game:** Sosaria and Ambrosia, the towns and castles, the dungeons, the moongates, ships and the whirlpool, the Marks, the Exotics, the Cards, and Castle Fire.
+- **The complete game:** Sosaria and Ambrosia, the towns and castles, the dungeons, the moongates, ships and the whirlpool, the Marks, the Exotics, the Cards, and Castle of Death.
 - **LairWare's rules.** The game logic follows LairWare's Mac port: monster movement and attacks, combat maths, spells, shops, wind, time and food, dungeon fixtures, autosaves and more. Where the Java port or the classic releases disagree with it, LairWare wins, apart from a few deliberate changes (listed below).
 - **The original's words:** the messages, prompts, town talk and dungeon writings are the C64 original's text: `Cast by whom?-`, `HEAL WHOM?-`, `NOT HERE!`, `GOLD+`, `PLR-1-HIT!`, `MISTY WRITING:` and the rest. Combat says only what the original says (hit, missed, killed and the experience), with no wound levels. The few slips in the original's data are corrected (`PEACE BE WITH YOU.` in Yew, Fawn for "Faun"); the ledger, [`docs/analysis/c64-text-ledger.md`](docs/analysis/c64-text-ledger.md), lists every change.
 - **Classic graphics:** LairWare's tile sheets, with the PC EGA set by default (its bare white "fire" dot is drawn as a red ball). The LairWare, Apple II, C64, MCGA and Ultima V sets are also available. Tiles animate as they do in LairWare.
@@ -94,7 +94,7 @@ python3 -m py_exodus
 | Flag | Effect |
 |---|---|
 | `--autoplay` | Start in Full Autoplay. `F9` still toggles it, and `F8` plays one goal. |
-| `--stop-before-exodus` | Autoplay stops at Castle Fire's gate, healed and full of MP, so you play the final fight and see the ending yourself. `F9` resumes it. |
+| `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, healed and full of MP, so you play the final fight and see the ending yourself. `F9` resumes it. |
 | `--trace` | Record the run to `traces/trace_<time>.jsonl.gz`. It is flushed every few seconds, and a frozen game writes its stack to `traces/hang_<time>.txt`. |
 | `--tiles NAME` | Tile set: `ega` (default), `lairware`, `apple2`, `c64`, `mcga` or `ultima5`. `--tiles list` prints them. |
 | `--music NAME` | Soundtrack: `midi` (default) or `sid`, the C64's SID music. `--music list` prints them. |
@@ -110,7 +110,7 @@ python3 -m py_exodus
 - **`F4`:** quick-reference cards of the Wizard and Cleric spells, with cost, where they work and what they do. `Tab` switches between the two; `F3` shows the commands.
 - **`TAB`** (or `F2`): Auto-Combat on or off, in a battle or outside one (it then applies to the next battle).
 - **`F9`:** Full Autoplay on or off. `[` slows it down and `]` speeds it up.
-- **`F8`:** autoplay until the next main goal (the panel's *Goal*). When the goal changes it stops by itself at the first safe moment (back on the map, never in a fight or at a prompt) with `Autoplay stops. Next: <goal>.` `F8` again turns it off; `F9` carries on as Full Autoplay. With `--stop-before-exodus`, Castle Fire's gate stop wins. Traced runs (`--trace`) start tracing on `F8` as on `F9`.
+- **`F8`:** autoplay until the next main goal (the panel's *Goal*). When the goal changes it stops by itself at the first safe moment (back on the map, never in a fight or at a prompt) with `Autoplay stops. Next: <goal>.` `F8` again turns it off; `F9` carries on as Full Autoplay. With `--stop-before-exodus`, the stop at the Castle of Death's gate wins. Traced runs (`--trace`) start tracing on `F8` as on `F9`.
 - **`F10`:** the debug menu, with `--debug` only. Its cheats include a free Peer: `P` shows the map anywhere, for no gem.
 
 Saving follows LairWare's classic AutoSave, with one save slot. Saves live in your user data folder: `%APPDATA%\py-exodus` on Windows, `~/Library/Application Support/py-exodus` on macOS, `~/.local/share/py-exodus` on Linux (set `PY_EXODUS_SAVE_DIR` to use another). A source checkout's old `saves/` folder is copied there the first time you play. The game saves when you enter or leave a town, castle or dungeon, on the whirlpool trip, and when a member dies. `Q` also saves, on Sosaria only. Nothing is saved while autoplay is on, or after the ending.
@@ -132,9 +132,9 @@ One addition: when a member is 2 or more levels behind the party's best, the oth
 4. captures a frigate and digs up the Exotics;
 5. clears the dungeons for the Marks, carrying enough torches to keep them lit and stepping around strange winds;
 6. sails through the whirlpool to Ambrosia for the Cards and shrine stats (every living member takes each Card, so one death doesn't lose them). Once it holds the Cards and every Mark, it saves up to 20,000 gold from Death Gulch raids for each return trip, so there are fewer, bigger trips. It hands gold between members so no purse passes the 9,999 cap, and joins it on whoever makes the offering;
-7. passes the Great Earth Serpent and wins in Castle Fire.
+7. passes the Great Earth Serpent and wins in the Castle of Death.
 
-Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away. Before it sails for Castle Fire, with food bought for the trip, it spends the last of its gold on Healer's Heals, most hurt member first.
+Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away. Before it sails for the Castle of Death, with food bought for the trip, it spends the last of its gold on Healer's Heals, most hurt member first.
 
 It only knows what a seasoned player would know, such as the dungeon layouts and where the treasure is. When the four Cards are in, it switches itself off and leaves the ending to you.
 

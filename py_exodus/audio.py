@@ -69,7 +69,7 @@ SONG_CASTLES = 3  # Castle British ($5976)
 SONG_DUNGEON = 4  # a dungeon ($8B29, $8FDD, $9190)
 SONG_COMBAT = 5  # a fight, after its opening warble ($7F6B)
 SONG_SHOP = 6  # a merchant's GOOD DAY! ($6703); then the place's song ($670A)
-SONG_CASTLE_FIRE = 7  # Exodus's castle ($596F)
+SONG_CASTLE_OF_DEATH = 7  # Exodus's castle ($596F)
 SONG_LORD_BRITISH = 8  # WELCOME MY CHILD, once ($6742); then the castle's
 #: Shrines ($59D4), the Time Lord ($8E9E), fountains ($8F9A), the rod
 #: ($913E), a peer at a gem ($643A, $8DC1) and the end ($62AE).

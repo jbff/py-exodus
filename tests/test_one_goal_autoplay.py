@@ -2,7 +2,7 @@
 so a player can skip a boring stretch. It stops at the first safe point
 after the panel's goal changes, never mid-fight or at a prompt; F8 again
 turns it off, F9 carries on as Full Autoplay; --stop-before-exodus wins
-at Castle Fire's gate."""
+at the Castle of Death's gate."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -204,7 +204,7 @@ def test_the_exodus_rule_wins_at_castle_fires_gate(goals):
     ctrl.step = step
     _tick(ctrl, sm, 3)
     assert len(calls) == 2 and not ctrl.enabled and not ctrl.one_goal_mode
-    assert any("Castle Fire" in ln for ln in gate.text_log.lines)
+    assert any("Castle of Death" in ln for ln in gate.text_log.lines)
     assert not any(ln.startswith(STOP) for ln in gate.text_log.lines)
 
 

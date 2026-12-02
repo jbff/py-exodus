@@ -1,5 +1,5 @@
 """--stop-before-exodus (user 2026-12-02): autoplay hands the party over at
-Castle Fire's gate, once, so the player sees the final fight and ending."""
+Castle of Death's gate, once, so the player sees the final fight and ending."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -41,7 +41,7 @@ def test_stops_at_the_gate_once():
     assert enter() is None
     assert not ctrl.enabled and sm.autoplay_enabled is False
     assert emitted == []
-    assert any("Castle Fire" in ln for ln in screen.text_log.lines)
+    assert any("Castle of Death" in ln for ln in screen.text_log.lines)
     ctrl.enabled = True  # F9
     assert enter() == pygame.K_e
     assert emitted == [pygame.K_e]

@@ -153,7 +153,7 @@ The generic shop in `screens/town.py` (for vendor classes the dialogs don't cove
 ## Not changed in this pass
 
 - **Shops** (`screens/vendor_dialog.py`, the C64's SHP0-SHP7): the shops still run the Java dialogs' flow and words. Their C64 text belongs to a different flow (`list (Y/N)?-`, `Buy or Sell?-`, `Your interest?-`, `AMOUNT-`), and autoplay's shop answers key on the Java prompts (`wouldst you sell`, `like to sell`, `deal`, `take it`, `wat'l it be`, `how many rations`, `food er ale`) in `autoplay/controller.py`, which other work is changing now. A follow-up should port the shop flows and their prompts together.
-- The fireball line in Castle Fire (`A fireball strikes the party!`), the Dawn line (`The mythical city of Dawn only appears during a double new moon!`) and the dungeon `Pass` for an unknown key: no C64 line was checked for them yet.
+- The fireball line in the Castle of Death (`A fireball strikes the party!`), the Dawn line (`The mythical city of Dawn only appears during a double new moon!`) and the dungeon `Pass` for an unknown key: no C64 line was checked for them yet.
 - The Ztats window, the party panel, the roster and the creator are our own screens and keep their own words.
 
 ## The message panel

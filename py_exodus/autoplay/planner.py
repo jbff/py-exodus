@@ -550,7 +550,7 @@ def paid_heal_affordable(party: Party) -> bool:
 
 
 def pre_exodus_heal_patient(party: Party) -> int | None:
-    """Setting out for Castle Fire (user ruling 2026-12-01): 1-based index
+    """Setting out for the Castle of Death (user ruling 2026-12-01): 1-based index
     of the able member missing the most HP (any loss at all; ties to the
     lower index), while the party holds a Heal's price; else None. No
     resurrection reserve: every member holds all four Cards, so one

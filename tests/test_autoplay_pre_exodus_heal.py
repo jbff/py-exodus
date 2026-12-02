@@ -1,4 +1,4 @@
-"""Before sailing for Castle Fire (Goal.CONQUER_EXODUS) Full Autoplay spends
+"""Before sailing for the Castle of Death (Goal.CONQUER_EXODUS) Full Autoplay spends
 the last of its gold on town Healer's Heals (200 gold, HP to max; LairWare
 UltimaMisc.c:1726-1777, choice b), most hurt first, with no resurrection
 reserve (user ruling 2026-12-01). Food is bought first; one round only."""
@@ -107,7 +107,7 @@ def test_gold_for_two_heals_heals_the_two_most_hurt(am):
 
 def test_any_wound_counts_and_no_reserve_is_kept(am):
     """Under the old paid-Heal rule a 100 HP wound and 300 gold buy
-    nothing (200+ HP loss and a 500 reserve); before Castle Fire they do."""
+    nothing (200+ HP loss and a 500 reserve); before the Castle of Death they do."""
     party = _ready_party(gold=300, missing=(0, 0, 100, 0))
     sm, ts = _in_yew(am, party)
     ctrl = AutoPlayController(enabled=True)
@@ -152,7 +152,7 @@ def test_under_a_heals_price_buys_nothing(am):
 @pytest.mark.parametrize("goal", [g for g in Goal if g != Goal.CONQUER_EXODUS])
 def test_other_goals_keep_the_old_rule(am, goal):
     """A 100 HP wound with 300 gold: the old rule buys nothing under any
-    other goal, and the pre-Castle Fire round is never touched."""
+    other goal, and the round before the Castle of Death is never touched."""
     party = _ready_party(gold=300, missing=(0, 0, 100, 0))
     sm, ts = _in_yew(am, party)
     ctrl = AutoPlayController(enabled=True)
