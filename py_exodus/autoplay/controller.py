@@ -168,6 +168,9 @@ _WHIRL_HOLD_COOLDOWN = 200
 # _WHIRL_REBOARD_COOLDOWN turns, so land-reboard can't loop.
 _WHIRL_REBOARD_STEPS = 3
 _WHIRL_REBOARD_COOLDOWN = 200
+# The whirlpool's pace in autoplay turns per move (above), for "could it
+# reach the parked ship while the party waits here" (_ship_whirl_exposed).
+_WHIRL_TURNS_PER_MOVE = 4
 
 # A dragon on Sosaria follows the party on foot (batch 67c0de5 b6 seed 57):
 # LairWare MoveMonsters steps it toward the party every turn the party
@@ -195,9 +198,11 @@ _REFUGE_COOLDOWN = 200
 # following, and at a 50% breath rate four turns without a hit is 1 in 16,
 # so "HP lower" is a reliable second test.
 _ESCAPE_CAP_TURNS = 4
-# Map ids never taken as a refuge: Exodus and Death Gulch are hostile (user
-# ruling: no town fights), Dawn is rarely there.
-_NO_REFUGE_MAPS = (2, 10, 11)
+# Map ids never taken as a refuge: Exodus is hostile (user ruling: no town
+# fights), Dawn is rarely there. Death Gulch is one (user 2026-12-02): the
+# party steps just inside, clear of its people, and heals with the
+# Cleric's spells there (_dg_rest_spot); it has no healer.
+_NO_REFUGE_MAPS = (2, 11)
 
 
 def _cheb(w: int, h: int, a: tuple[int, int], b: tuple[int, int]) -> int:
@@ -362,6 +367,14 @@ _DEATH_GULCH_PORTAL = (56, 31)
 # a key each, and two guards to bribe, 100 gold each (_death_gulch_way).
 _DG_FOOD_KEYS = 2
 _DG_FOOD_BRIBES = 200
+# The tile Death Gulch's gate puts the party on, and how far from it the
+# refuge's rest spot reaches (_dg_rest_spot): the way in, short of the
+# daemon standing at (4, 32) and the first door (12, 32).
+# Rations a member on the stranded party's food run at Death Gulch, gold
+# allowing: ~20,000 surface moves (a ration every ~10).
+_DG_STRANDED_FOOD = 2000
+_DG_ENTRY = (1, 32)
+_DG_REST_RADIUS = 2
 
 # Towns with Healers reachable on foot: map_id -> (portal_x, portal_y, healer_stand_xy)
 _HEALER_TOWNS: dict[int, tuple[int, int, tuple[int, int]]] = {
@@ -1248,7 +1261,7 @@ class AutoPlayController:
         # UltimaMain.c:2373-2380), so level first, rest after.
         british_levels = map_id == 1 and any(self._can_level_at_british(m) for m in party.members)
         if (
-            map_id not in _UNSAFE_REST_TOWN_MAPS
+            (map_id not in _UNSAFE_REST_TOWN_MAPS or self._dg_rest_spot(map_id, px, py))
             and (px, py) not in full_danger
             and not british_levels
             and self._paid_heal_idx is None
@@ -1530,7 +1543,16 @@ class AutoPlayController:
                     # budgets food up to the entry food only, so filling to
                     # 400 dropped the party ~760 under it, back to grinding,
                     # and the next food run did it again (review 2026-11-25).
-                    if (trip_gold and total_gold >= trip_gold) or ambrosia_trip_due(party):
+                    if map_id == _MAP_DEATH_GULCH:
+                        # The stranded party's run (_FOOD_TOWNS): its way
+                        # off is a pirate that may be thousands of turns
+                        # away, and every run costs two keys it can't
+                        # replace there. Stock up, keeping the raid floor
+                        # (base-70e134b seed 7: 150-400 a run, ten runs,
+                        # out of keys with 21,548 gold, starved).
+                        per = (total_gold - DEATH_GULCH_BRIBE_GOLD) // max(1, len(living))
+                        self._food_shop_target = max(150, min(_DG_STRANDED_FOOD, per))
+                    elif (trip_gold and total_gold >= trip_gold) or ambrosia_trip_due(party):
                         # Stocking for a return trip: only the entry food
                         # the trip's gold target counts. Filling to 400
                         # dropped a party under the target and back to
@@ -1698,6 +1720,17 @@ class AutoPlayController:
 
         # Default in town: walk to nearest exit border (e.g. Britain's east gate)
         return self._walk_out_of_town(state_machine, gmap, party, px, py, npc_tiles)
+
+    @staticmethod
+    def _dg_rest_spot(map_id, px: int, py: int) -> bool:
+        """Death Gulch's way in, within _DG_REST_RADIUS of the tile the gate
+        puts the party on: the refuge's rest spot (user 2026-12-02). The
+        town rest there heals with the Cleric's spells and passes turns for
+        MP while its people keep off (the danger tiles still rule)."""
+        return (
+            map_id == _MAP_DEATH_GULCH
+            and abs(px - _DG_ENTRY[0]) + abs(py - _DG_ENTRY[1]) <= _DG_REST_RADIUS
+        )
 
     # A hostile person penned in a room this small (a shop's merchant, the
     # Castle British cell) is kept off by its whole pen; one that roams
@@ -3048,6 +3081,18 @@ class AutoPlayController:
             and creature_name(c) not in SEA_MONSTERS and creature_name(c) != "whirlpool"
             and manhattan(w, h, (px, py), (c["x"], c["y"])) <= _CHASE_RADIUS
         ]
+        if chasers:
+            # Only monsters on the party's own land chase it: an orc across
+            # the channel can't (statplan-2b214d9 seed 20: one 8 tiles off
+            # on the mainland sent a hurt party on Death Gulch's strip on
+            # its flee trip, one step out of range ended it, and the goal's
+            # trip stepped back: ~1,000 steps of ping-pong, starved).
+            reach = self._foot_reachable(gmap, party, (px, py))
+            chasers = [
+                (cx, cy, kind) for cx, cy, kind in chasers
+                if (cx, cy) in reach
+                or any(((cx + dx) % w, (cy + dy) % h) in reach for dx, dy in _NEIGHBOURS4)
+            ]
         if not chasers or not living:
             return None
         hp = sum(m.hp for m in living)
@@ -3072,6 +3117,10 @@ class AutoPlayController:
         plan = self._trip
         if plan is None or not plan.path:
             return None
+        if any(leg.action == "CAPTURE" for leg in plan.legs):
+            # A pirate to wait for is no outrunning anyone.
+            self._trip = None
+            return None
         portal = (plan.path[-1][0], plan.path[-1][1])
         # Rest there only if the party will still want to once inside: the
         # goal can differ by map (batch 1c7525f seed 38: near the Exotic dig
@@ -3095,7 +3144,20 @@ class AutoPlayController:
         return key
 
     def _rest_destination(self, state_machine, screen, gmap):
-        """The towns and castles of this map that are safe to rest in."""
+        """The towns and castles of this map that are safe to rest in.
+
+        On Death Gulch's strip on foot, Death Gulch (user 2026-12-02: a
+        refuge, rested in just inside, _dg_rest_spot): any other town is a
+        voyage, or a wait for a pirate when the ship is gone (batch
+        statplan-2b214d9 seed 20: a hurt party paced the strip on that
+        capture trip and back, and starved)."""
+        party = getattr(screen, "party", None)
+        if (
+            party is not None
+            and getattr(gmap, "id", 0) == _MAP_SOSARIA
+            and self._on_death_gulch_strip(gmap, party, (party.x, party.y))
+        ):
+            return self._portal_dest(state_machine, screen, {_DEATH_GULCH_PORTAL}, "rest")
         portals = {
             (p.x, p.y)
             for p in getattr(gmap, "portals", ())
@@ -3146,7 +3208,10 @@ class AutoPlayController:
                 # raids is MP; entering with 1-8 MP was common). Re-entry
                 # costs bribes and keys, so this is the free refill point.
                 caster = self._mana_caster(party)
-                if caster is not None and caster.mp < caster.max_mp:
+                if (
+                    caster is not None and caster.mp < caster.max_mp
+                    and not self._skip_gate_mana_wait(screen, party, caster.max_mp - caster.mp)
+                ):
                     return self._emit_key(state_machine, pygame.K_SPACE)
             if label == "exodus":
                 key = self._ready_for_exodus(state_machine, party)
@@ -3157,6 +3222,46 @@ class AutoPlayController:
             return self._emit_key(state_machine, pygame.K_e)
 
         return Destination(frozenset(portals), Transport.FOOT, label), _enter
+
+    def _skip_gate_mana_wait(self, screen, party, turns: int) -> bool:
+        """Go into Death Gulch now rather than pass ``turns`` turns at its
+        gate for the caster's MP (it comes back inside too, more slowly).
+
+        - The whirlpool could reach the ship the party left in that time
+          (``_ship_whirl_exposed``). Batch base-70e134b seed 7: ship at
+          (54, 34), the whirlpool sank it at step 42,724 while the party
+          stood on the gate for MP between raids; the strip has no other
+          way off (no pirate ever came), and the party starved with 21,548
+          gold.
+        - The party needs healing, or a monster is within _SHOOT_VIEW: the
+          gate is no place to wait, Death Gulch is (seed 75 of that batch:
+          a dragon across the channel, three tiles off, breathed on the
+          party waiting there; the Cleric's heals spent the MP it waited
+          for, ~3,700 steps until the food ran out)."""
+        gmap = getattr(screen, "game_map", None)
+        if gmap is None:
+            return False
+        if needs_heal(party):
+            return True
+        w, h = gmap.width, gmap.height
+        pos = (party.x, party.y)
+        for c in getattr(screen, "creatures", ()) or ():
+            if "x" not in c or "y" not in c or creature_name(c) == "whirlpool":
+                continue
+            if _cheb(w, h, pos, (c["x"], c["y"])) <= _SHOOT_VIEW:
+                return True
+        return self._ship_whirl_exposed(screen, gmap, party, turns)
+
+    def _ship_whirl_exposed(self, screen, gmap, party, turns: int) -> bool:
+        """The whirlpool could move onto the frigate the party left (its
+        last X) within ``turns`` overworld turns: it moves about once every
+        _WHIRL_TURNS_PER_MOVE turns, one tile in any of eight directions."""
+        lt = self._last_transition
+        if lt is None or lt.kind != "X" or lt.pos not in self._frigate_costs(party, screen):
+            return False
+        reach = 1 + max(0, turns) // _WHIRL_TURNS_PER_MOVE
+        w, h = gmap.width, gmap.height
+        return any(_cheb(w, h, lt.pos, t) <= reach for t in self._whirl_tiles(screen))
 
     def _stop_before_exodus(self, state_machine, screen) -> None:
         """--stop-before-exodus: at the gate, healed and full of MP, turn
