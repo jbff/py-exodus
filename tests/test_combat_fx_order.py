@@ -307,3 +307,72 @@ def test_autoplay_blows_take_at_most_one_step(pygame_setup, asset_mgr, monkeypat
     frames = run(scr, trace)
     assert frames <= 2 * bound  # the swing's timeline, then the monsters'
     assert scr.last_monster_fx, "the monsters' round was shown"
+
+
+# --- A key during a playback only skips it ---------------------------------------
+
+
+def _key(scr, key):
+    import pygame
+
+    uni = " " if key == pygame.K_SPACE else ""
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0, unicode=uni))
+
+
+def test_a_key_that_skips_the_monsters_playback_does_not_also_pass(pygame_setup, asset_mgr, monkeypatch):
+    import pygame
+
+    monkeypatch.setattr(arena_mod, "resolve_monster_attack",
+                        lambda **k: AttackResolution(hit=True, damage=1))
+    scr, trace = _screen(asset_mgr, [_fighter("A"), _fighter("B")])
+    scr.arena.monsters[0].x, scr.arena.monsters[0].y = 5, 4
+    _monster_round(scr)
+    assert scr._anim_stage == "monsters"
+    acted = []
+    monkeypatch.setattr(scr, "_execute_action", lambda action: acted.append(action))
+    idx = scr.arena.active_party_member_idx
+    _key(scr, pygame.K_SPACE)
+    assert scr._anim_stage is None  # skipped
+    assert acted == [] and scr.arena.active_party_member_idx == idx
+    _key(scr, pygame.K_SPACE)  # the next key is a command again
+    assert len(acted) == 1
+
+
+def test_a_key_during_the_killing_blow_of_a_wipe_does_not_end_the_game(pygame_setup, asset_mgr, monkeypatch):
+    import pygame
+
+    from py_exodus.combat.resolver import _deal_monster_damage_to_member
+
+    def killing_blow(**k):
+        _deal_monster_damage_to_member(k["target_player"], 9999)
+        return AttackResolution(hit=True, damage=9999, killed=True)
+
+    monkeypatch.setattr(arena_mod, "resolve_monster_attack", killing_blow)
+    scr, trace = _screen(asset_mgr, [_fighter("A")])
+    scr.arena.monsters[0].x, scr.arena.monsters[0].y = 5, 4
+    _monster_round(scr)
+    assert scr.arena.is_finished and scr._anim_stage == "monsters"
+    exits = []
+    monkeypatch.setattr(scr, "_handle_defeat_exit", lambda: exits.append(1))
+    _key(scr, pygame.K_RETURN)
+    assert exits == []  # the key only skipped the playback
+    assert "Press Enter to continue." in scr.text_log.history
+    _key(scr, pygame.K_RETURN)
+    assert exits == [1]
+
+
+def test_manual_auto_combat_after_autoplay_runs_in_game_time(pygame_setup, asset_mgr, no_monster_turns):
+    """Autoplay leaves its step in auto_combat_interval; with autoplay off,
+    Tab auto-combat goes back to its own pace and a blow's bursts keep time
+    with their sounds."""
+    from py_exodus.screens.combat_screen import AUTO_COMBAT_INTERVAL
+
+    scr, trace = _screen(asset_mgr, [_fighter("A"), _fighter("B")])
+    scr.manager = SimpleNamespace(autoplay_enabled=False, autoplay_step_interval=0.08,
+                                  auto_combat_enabled=True)
+    scr.auto_combat = True
+    scr.auto_combat_interval = 0.08  # left by autoplay
+    scr._execute_action(Action.attack(Direction.NORTH))
+    scr.update(0.01)
+    assert scr.auto_combat_interval == AUTO_COMBAT_INTERVAL
+    assert scr._timeline.index == 0 and scr._timeline.elapsed == pytest.approx(0.01)

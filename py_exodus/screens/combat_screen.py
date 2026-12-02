@@ -68,6 +68,10 @@ if TYPE_CHECKING:
     from py_exodus.world.map import ConflictMap
 
 
+#: Tab auto-combat's pace: seconds between its actions (autoplay sets its
+#: own step instead while it runs).
+AUTO_COMBAT_INTERVAL = 0.12
+
 # UltimaSpellCombat.c:938-955: ``count = 0x2F`` counted down once per key
 # poll; the 47th pass of keyloop presses Space after 46 polls.
 COMBAT_PASS_POLLS = 0x2F - 1
@@ -160,7 +164,7 @@ class CombatScreen(BaseScreen):
         self._pending_action: Action | None = None
         self._pending_res: Any = None
         self.auto_combat: bool = False
-        self.auto_combat_interval: float = 0.12
+        self.auto_combat_interval: float = AUTO_COMBAT_INTERVAL
         self._auto_combat_timer: float = 0.0
         # The member command wait's idle count (UltimaSpellCombat.c:938-970),
         # in game time: polls waited, and whose wait it is.
@@ -248,7 +252,11 @@ class CombatScreen(BaseScreen):
             return
 
         if self._anim_stage is not None:
+            # The key that skips a blow's playback is swallowed: it never
+            # also acts (a Space would pass the next member's turn) or
+            # dismisses (a wipe's Enter would end the game unseen).
             self.flush_animations()
+            return
 
         # If waiting for prompt input (e.g. Direction or Spell code)
         if self.text_log.is_waiting_for_input:
@@ -826,15 +834,14 @@ class CombatScreen(BaseScreen):
             return
         if self.stats_panel.inspect_index is None:
             realtime.advance_wind(self.party, dt)
-        fx_dt = dt
-        if (
-            self.auto_combat
-            and self.auto_combat_interval < 0.12
-            and not realtime.autoplay_on(self)  # autoplay: _fx_budget
-        ):
-            fx_dt = dt * (0.12 / max(0.01, self.auto_combat_interval))
+        if not realtime.autoplay_on(self):
+            # Autoplay sets its own step here each step; once it is off,
+            # Tab auto-combat goes back to its own pace.
+            self.auto_combat_interval = AUTO_COMBAT_INTERVAL
         if self._timeline is not None:
-            finished, started = self._timeline.advance(fx_dt)
+            # Game time, as the sounds run: autoplay squeezes a timeline
+            # through its budget (_fx_budget), never by running it faster.
+            finished, started = self._timeline.advance(dt)
             self._on_fx_steps(finished, started)
             if self._timeline is not None and self._timeline.done:
                 self._end_fx()
