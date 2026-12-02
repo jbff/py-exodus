@@ -101,9 +101,11 @@ EXODUS_FOOD_RUN_GOLD = 700
 AMBROSIA_RETURN_KEYS = 8
 AMBROSIA_EXIT_KEYS = 1
 # A Death Gulch raid needs keys for its locked doors AND gold to bribe its
-# guards (user 2026-11-22).
-DEATH_GULCH_KEYS = 4
-DEATH_GULCH_BRIBE_GOLD = 400
+# guards (user 2026-11-22). Since the raid bribes only the gold room's
+# guard, a raid spends one key (the inner door, 33,32) and one bribe (100
+# gold): the floor is those plus a spare of each (user 2026-12-02).
+DEATH_GULCH_KEYS = 2
+DEATH_GULCH_BRIBE_GOLD = 200
 # Raids before the cards stop at this much gold; a return trip's raids stop
 # at what it costs, up to RETURN_TRIP_MAX_GOLD (raid_gold_target).
 DEATH_GULCH_GOLD_CAP = 9000
@@ -133,7 +135,7 @@ AMBROSIA_CARD_KEYS = AMBROSIA_RETURN_KEYS
 # buttload when we can ... if we do start to get down < 10 keys again, we
 # can buy another buttload with gold from raids"). One Ambrosia cycle uses
 # ~6 raid keys (a 4,500-6,000 gold trip at ~860 gold a raid key) plus the
-# trip's 8, and the Death Gulch gate wants 4 held after it: 20. Under 10
+# trip's 8, and the Death Gulch gate wants 2 held after it: 20. Under 10
 # the next trip's 8 would leave the gate short, so restock there.
 KEY_BULK_STOCK = 20
 KEY_RESTOCK = 10
@@ -428,7 +430,7 @@ def raid_gold_target(party: Party, cap: int) -> int:
 
 
 def death_gulch_key_stock(party: Party) -> int:
-    """Keys to hold when leaving a guild for Death Gulch: the 4 the gate
+    """Keys to hold when leaving a guild for Death Gulch: the 2 the gate
     asks for plus one per ``DEATH_GULCH_GOLD_PER_KEY`` gold still to raid,
     capped by what the party can buy above the guards' bribe gold."""
     living = [m for m in party.members if not m.is_dead()]

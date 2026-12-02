@@ -1123,13 +1123,17 @@ def test_one_laggard_does_not_hold_the_party_from_the_mark_of_kings(pygame_setup
 
 def test_a_finished_party_short_of_stat_gold_buys_keys_and_raids(pygame_setup):
     """User live trace 2026-11-22 (trace_20261122-151023): all cards and
-    marks, level 25+, 3 keys. Death Gulch needs 4, so it never raided again;
+    marks, level 25+, 3 keys. Death Gulch needed 4, so it never raided again;
     the return trip needed more gold and the castle waits for the stat plan,
     so 5,549 gold went on food until the party was broke. A raid needs
-    keys and the guards' bribe gold."""
+    keys and the guards' bribe gold (the floor: DEATH_GULCH_KEYS and
+    DEATH_GULCH_BRIBE_GOLD, lowered to 2 and 200 on 2026-12-02)."""
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.controller import AutoPlayController
-    from py_exodus.autoplay.planner import return_trip_cost, return_trip_gold
+    from py_exodus.autoplay.planner import (
+        DEATH_GULCH_BRIBE_GOLD, DEATH_GULCH_KEYS, KEY_BULK_RESERVE, KEY_BULK_STOCK,
+        return_trip_cost, return_trip_gold,
+    )
 
     party = batch.build_party()
     for m in party.members:
@@ -1137,26 +1141,29 @@ def test_a_finished_party_short_of_stat_gold_buys_keys_and_raids(pygame_setup):
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
         m.weapon, m.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
     assert return_trip_cost(party) > 0
-    party.members[0].keys = 3
+    party.members[0].keys = DEATH_GULCH_KEYS - 1
     party.members[0].gold = 2000
     assert party.gold < return_trip_gold(party)
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
-    party.members[0].keys = 4
+    party.members[0].keys = DEATH_GULCH_KEYS
     # Under KEY_RESTOCK with the gold for the whole bulk: a bulk key run.
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
-    party.members[0].gold = 1199  # short of 16 keys over the 400 bribe gold
+    bulk = KEY_BULK_RESERVE + 50 * (KEY_BULK_STOCK - DEATH_GULCH_KEYS)
+    party.members[0].gold = bulk - 1  # short of the bulk over the reserve
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
     living = list(party.members)
     ctrl = AutoPlayController(enabled=True)
     assert ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
-    # A raid needs gold too: 400 for the guards' bribes (user 2026-11-22).
-    party.members[0].gold = 399
+    # A raid needs gold too: the guards' bribe gold (user 2026-11-22).
+    party.members[0].gold = DEATH_GULCH_BRIBE_GOLD - 1
     assert not ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
+    party.members[0].gold = DEATH_GULCH_BRIBE_GOLD
+    assert ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
     # Keys are bought only while the bribe gold survives the purchase.
-    party.members[0].keys = 3
-    party.members[0].gold = 449
+    party.members[0].keys = DEATH_GULCH_KEYS - 1
+    party.members[0].gold = DEATH_GULCH_BRIBE_GOLD + 49
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
-    party.members[0].gold = 450
+    party.members[0].gold = DEATH_GULCH_BRIBE_GOLD + 50
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
 
 
@@ -1942,13 +1949,14 @@ def test_shop_spot_stays_on_its_own_counter(pygame_setup, asset_mgr, monkeypatch
 def test_death_gulch_key_run_stocks_up_for_many_raids(pygame_setup):
     """User 2026-11-23: raiding Death Gulch, autoplay walked back to the
     guild for keys over and over, buying only the 4 of one raid. On the
-    overworld it still sets out at 4; once at a guild it buys keys for every
-    raid still to come (one per ~850 gold short of the raid target, plus the
-    gate's 4), as far as it can above the guards' 400 bribe gold."""
+    overworld it still sets out at the gate's floor (DEATH_GULCH_KEYS); once
+    at a guild it buys keys for every raid still to come (one per ~850 gold
+    short of the raid target, plus the gate's floor), as far as it can above
+    the guards' bribe gold."""
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.planner import (
-        DEATH_GULCH_GOLD_CAP, KEY_BULK_STOCK, death_gulch_key_stock, raid_gold_target,
-        return_trip_gold,
+        DEATH_GULCH_BRIBE_GOLD, DEATH_GULCH_GOLD_CAP, DEATH_GULCH_KEYS, KEY_BULK_STOCK,
+        death_gulch_key_stock, raid_gold_target, return_trip_gold,
     )
 
     party = batch.build_party()
@@ -1961,7 +1969,7 @@ def test_death_gulch_key_run_stocks_up_for_many_raids(pygame_setup):
     assert party.gold < return_trip_gold(party)
     short = raid_gold_target(party, DEATH_GULCH_GOLD_CAP) - party.gold
     stock = death_gulch_key_stock(party)
-    assert stock == 4 + -(-short // 850) and stock > 8
+    assert stock == DEATH_GULCH_KEYS + -(-short // 850) and stock > 8
     # 2,000 gold: the bulk restock (planner.KEY_BULK_STOCK) is affordable
     # from 1,200 at 4 keys; under it there is no trip for more.
     party.members[0].gold = 1199
@@ -1972,16 +1980,17 @@ def test_death_gulch_key_run_stocks_up_for_many_raids(pygame_setup):
     assert evaluate_goal(party, 6) == Goal.BUY_KEYS  # on to the stock
     party.members[0].keys = max(stock, KEY_BULK_STOCK)
     assert evaluate_goal(party, 6) == Goal.GRIND_AND_LEVEL
-    # Poorer: as many as the gold allows, keeping the 400 bribe gold.
-    party.members[0].keys = 4
-    party.members[0].gold = 600
-    assert death_gulch_key_stock(party) == 8
-    party.members[0].keys, party.members[0].gold = 8, 400  # after the 4 bought
+    # Poorer: as many as the gold allows, keeping the bribe gold.
+    bribe = DEATH_GULCH_BRIBE_GOLD
+    party.members[0].keys = DEATH_GULCH_KEYS
+    party.members[0].gold = bribe + 400
+    assert death_gulch_key_stock(party) == DEATH_GULCH_KEYS + 8
+    party.members[0].keys, party.members[0].gold = DEATH_GULCH_KEYS + 8, bribe  # after the 8 bought
     assert evaluate_goal(party, 6) == Goal.GRIND_AND_LEVEL
     party.members[0].keys = 5
-    party.members[0].gold = 449
+    party.members[0].gold = bribe + 49
     assert evaluate_goal(party, 6) == Goal.GRIND_AND_LEVEL
-    party.members[0].gold = 450
+    party.members[0].gold = bribe + 50
     assert evaluate_goal(party, 6) == Goal.BUY_KEYS
 
 
@@ -2038,9 +2047,11 @@ def test_a_levelling_party_buys_death_gulch_keys(pygame_setup):
     and 3 keys, the party ground on the mainland from step 38,000 to 82,000
     without a raid: the planner's "level below 25 -> grind" answered before
     the Death Gulch keys. Levelling, it buys them too."""
-    party = _all_cards_party(level=20, keys=3, gold=1100)
+    from py_exodus.autoplay.planner import DEATH_GULCH_KEYS
+
+    party = _all_cards_party(level=20, keys=DEATH_GULCH_KEYS - 1, gold=1100)
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
-    party.members[0].keys = 4
+    party.members[0].keys = DEATH_GULCH_KEYS
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
     # With the gold for the whole bulk (KEY_BULK_STOCK), restock it too.
     party.members[0].gold = 2000
