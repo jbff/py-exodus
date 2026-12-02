@@ -277,17 +277,17 @@ def test_the_moving_party_leaves_no_trail(am):
             assert played.canvas.get_at((x, y)) == fresh.canvas.get_at((x, y)), (x, y)
 
 
-@pytest.mark.parametrize("value, colour", [(122, (255, 85, 85)), (120, (85, 255, 255))])
-def test_the_views_attack_tiles_are_the_combat_hit_orbs(am, value, colour):
-    """The View's attacks (tiles 60 magic / 61 fire) drew the bare tile: in
-    the EGA sheet 'fire' is a white dot. Combat draws its hit as an orb (a
-    coloured disc with a white core), so the View now does too."""
+@pytest.mark.parametrize("value, name", [(122, "fire"), (120, "magic")])
+def test_the_views_attack_tiles_are_the_sets_burst_tiles(am, value, name):
+    """The View's attacks draw the chosen tile set's own burst tile, as
+    combat does (user 2026-12-02: it drew the fancier hit orb instead)."""
     scr = IntroScreen(asset_mgr=am, view_only=True)
     scr.render(pygame.Surface((960, 600)))
     scr.tiles[0] = value
+    scr.background[0] = value
     scr._draw_demo()
     r = scr._rect(1, 11, 3, 13)
-    k = r.width / 16
-    cx, cy = r.center
-    assert tuple(scr.canvas.get_at((cx, cy)))[:3] == (255, 255, 255)
-    assert tuple(scr.canvas.get_at((cx + round(3 * k), cy)))[:3] == colour
+    want = pygame.transform.scale(am.overlay_sprite(name, scr.anim), r.size)
+    for x in range(0, r.width, 3):
+        for y in range(0, r.height, 3):
+            assert scr.canvas.get_at((r.x + x, r.y + y)) == want.get_at((x, y)), (x, y)
