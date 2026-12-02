@@ -185,8 +185,8 @@ _SHOOT_VIEW = 5
 # Refuge: a town or castle gate at most _REFUGE_STEPS steps away, reached
 # before any monster can engage (LairWare's greedy monster step simulated
 # along the walk). 6 is about the breath a party can afford on the walk:
-# a turn in line costs each member up to (rand & 0x77) + 8, half the time,
-# and a level-6 Cleric (557 of 650 HP in the trace) takes four worst-case
+# a turn in line costs each member up to 77 + 8 (the C64's BCD bomb), half
+# the time, and a level-6 Cleric (557 of 650 HP in the trace) takes four worst-case
 # hits. Farther than that the walk costs what it saves, the simulation of
 # monster steps and spawns grows unreliable, and the path search (4^N)
 # gets dear.
@@ -252,9 +252,10 @@ _PIRATE_HUNT_RANGE = 10
 # costs a sidestep or two, and a pirate may drift back a turn, so 5 lets
 # those through while a pace is caught within a few steps.
 _CAPTURE_STALL_TURNS = 5
-# One LairWare moveshoot hit costs each living member (rand & 0x77) + 8 HP
-# at most (threats.py). The dash walks a lane only if all can take two.
-_BROADSIDE_MAX = 0x77 + 8
+# One moveshoot hit costs each living member chests.c64_bomb_damage on the
+# surface, 77 + 8 HP at most ($5BA9: rand & $77 read as BCD, plus $08;
+# threats.py). The dash walks a lane only if all can take two.
+_BROADSIDE_MAX = 77 + 8
 # A frigate this many foot steps away is walked to through the lanes
 # (_board_dash): Fawn's strip is three tiles from its gate's frigate.
 _BOARD_DASH_STEPS = 3

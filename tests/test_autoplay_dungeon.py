@@ -255,14 +255,15 @@ def test_every_deep_mark_is_on_level_8(am):
         assert all(z == 7 for *_xy, z in found)
 
 
-def test_deep_mark_gate_is_level_9_for_level_8():
-    """24 average Balron hits at z 7 (37 each at 950 max HP: ceiling
-    (240 / 8 + 9) | 1 = 39, / 2 rounded up + 1 + 16) plus the 50 HP flee
-    line is 938: level 9 (950 HP) holds it, level 8 (850) does not."""
+def test_deep_mark_gate_is_level_7_for_level_8():
+    """24 average Balron hits at z 7 (29 each at 750 max HP: rand(ceiling)
+    + 1 with ceiling (240 / 8 + 7) | 1 = 37 averages 19, + 10, the C64's
+    dungeon bonus) plus the 50 HP flee line is 746: level 7 (750 HP) holds
+    it, level 6 (650) does not."""
     from py_exodus.autoplay.planner import deep_mark_min_level, dungeon_avg_hit
 
-    assert dungeon_avg_hit(7, 950) == 37
-    assert deep_mark_min_level(7) == 9
+    assert dungeon_avg_hit(7, 750) == 29
+    assert deep_mark_min_level(7) == 7
     assert all(deep_mark_min_level(z) >= 5 for z in range(8))
 
 
@@ -272,7 +273,7 @@ def test_deep_marks_wait_for_the_weakest_member():
     party = _surface(_party(level=9, marks=(1, 0, 0, 0)))
     assert evaluate_goal(party, 0) == Goal.GET_REMAINING_MARKS
     cleric = party.members[2]
-    cleric.level, cleric.max_hp = 8, 850  # the laggard (the user's wipe: 5/5/3/5)
+    cleric.level, cleric.max_hp = 6, 650  # the laggard (the user's wipe: 5/5/3/5)
     cleric.hp = cleric.max_hp
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
 
@@ -461,14 +462,15 @@ def test_ambrosia_threats_follow_the_route():
 
 
 def test_ambrosia_strength_gate():
-    """8 average hits on Ambrosia (+48 a hit) plus the flee line: a Balron
-    on the route needs 594 max HP at level 6 (ceiling (30 + 6) | 1 = 37:
-    19 + 1 + 48 = 68 a hit), so level 5 (550) waits and 6 (650) goes."""
+    """8 average hits on Ambrosia (+30 a hit, the C64's $30) plus the flee
+    line: a Balron on the route needs 434 max HP at level 4 (ceiling
+    (30 + 4) | 1 = 35, rand(35) + 1 averages 18, + 30 = 48 a hit), so
+    level 3 (350) waits and 4 (450) goes."""
     from py_exodus.autoplay.planner import ambrosia_hp_need, ambrosia_ready
 
-    assert ambrosia_hp_need("balron", 650) == 594
-    assert not ambrosia_ready(_trip_party(level=5))
-    assert ambrosia_ready(_trip_party(level=6))
+    assert ambrosia_hp_need("balron", 450) == 434
+    assert not ambrosia_ready(_trip_party(level=3))
+    assert ambrosia_ready(_trip_party(level=4))
 
 
 def test_ambrosia_before_the_marks_once_the_gold_is_there():
@@ -497,8 +499,8 @@ def test_ambrosia_waits_for_the_weakest_member():
 
     party = _trip_party()
     cleric = party.members[2]
-    cleric.level, cleric.max_hp = 4, 450
-    cleric.hp = 450
+    cleric.level, cleric.max_hp = 3, 350
+    cleric.hp = 350
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
 
 

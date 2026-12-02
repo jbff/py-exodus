@@ -1,7 +1,8 @@
 """Shared treasure-chest pipeline used by the overworld, town, and dungeon screens.
 
-Rules: LairWare GetChest / GetChestBooty / BombTrap (UltimaMain.c:1583-1740)
-with StealDisarmFail (UltimaMisc.c:510-529). The chest-object bookkeeping
+Rules: LairWare GetChest / GetChestBooty (UltimaMain.c:1583-1740); the trap
+order, damage and evade follow the C64 ($5B15-$5C37, $7425; user ruling
+2026-12-02). The chest-object bookkeeping
 (``take_chest_object``) and the 50% trap roll follow Java
 (GameScreen.java:1036-1074, Context.java:248-285), which agree with LW.
 """
@@ -92,8 +93,10 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     """LairWare GetChestBooty (UltimaMain.c:1684-1726), shared by G, the
     disarmed APPAR UNEM path and a successful Steal (GetChest(2, ...)).
 
-    Gold is ``RandNum(0, 100)``, raised by 30 when under 30 (30-100), added
-    with AddGold's 9999 cap. Then ``RandNum(0, 255) > 63`` ends it (75%);
+    Gold is the C64's ``rand(100) | $30`` made BCD by $7037 ($5C43-$5C4A),
+    which the GBC writes as ``make_rnd(0x64) | 0x30``, less 100 when over
+    100 (menucmd.c:1156-1158, dungfun2.c:651-652): 48-63 or 12-27 (user
+    ruling 2026-12-02; LairWare's 30-100). Added with AddGold's 9999 cap. Then ``RandNum(0, 255) > 63`` ends it (75%);
     otherwise a weapon roll ``w = RandNum(0, 255)``: when ``w < 128`` the
     weapon is ``(RandNum(0, 255) & w) & 7`` and a nonzero one is the find
     (Dagger..2-Handed Sword). With no weapon, the armour roll works the same
@@ -103,9 +106,9 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     if lines is None:
         lines = ChestOpenResult()
     # GetChestBooty's Creak dropped (user ruling 2026-12-01).
-    gold = random.randrange(101)  # RandNum(0, 100)
-    if gold < 30:
-        gold += 30
+    gold = (random.randrange(256) % 100) | 0x30  # C64 $46ED, ORA #$30
+    if gold > 100:  # $7037: the hundreds drop out
+        gold -= 100
     if member.gold + gold > 9999:
         cue(sfx.ERROR)  # AddGold overflowing, UltimaMain.c:1695-1698
     member.gold = max(0, min(9999, member.gold + gold))
@@ -139,79 +142,94 @@ def _chest_item_drops(member: PartyMember) -> list[str]:
 
 
 def disarm_factor(member: Any) -> int:
-    """LairWare StealDisarmFail factor (UltimaMisc.c:510-529): dexterity,
-    +128 for a Thief, +64 for a Barbarian, Illusionist, Ranger or Alchemist."""
+    """The trap-evade threshold: :func:`steal_disarm_fails` dodges when a
+    byte roll is under it (C64 $7425, GBC testplayerdex2 menucmd.c:975-996).
+    DEX, plus $80 for a Thief and $40 for a Barbarian, Illusionist, Ranger
+    or Alchemist, each with the 1 the C64's ``ADC`` carries in from the
+    matching ``CMP`` (+129, +65): the same odds as LairWare's ``RandNum(0,
+    255) > factor`` failing (UltimaMisc.c:510-529). The Alchemist's bonus is
+    LairWare's, the NES's and the GBC's, not the C64's (user ruling
+    2026-12-02: kept, ledger C-27)."""
     from py_exodus.constants import Profession
 
     factor = int(getattr(member, "dex", 0) or 0)
     profession = getattr(member, "profession", None)
     if profession == Profession.THIEF:
-        factor += 0x80
+        factor += 0x80 + 1
     elif profession in (Profession.BARBARIAN, Profession.ILLUSIONIST,
                         Profession.RANGER, Profession.ALCHEMIST):
-        factor += 0x40
+        factor += 0x40 + 1
     return factor
 
 
 def steal_disarm_fails(member: Any) -> bool:
-    """LairWare: the trap goes off when RandNum(0, 255) > factor. Replaces
-    Java's dex + 25 >= rand(100) evade (user ruling 2026-11-22: LairWare
-    wins). A 25-DEX Thief dodges 60%, a 25-DEX Fighter 10%."""
-    return random.randrange(256) > disarm_factor(member)
+    """The C64 $7425 check: the trap goes off unless ``rand < factor``
+    (``CMP $53; BCS`` fails). A 25-DEX Thief dodges 154 in 256, a 25-DEX
+    Fighter 25 in 256."""
+    return random.randrange(256) >= disarm_factor(member)
+
+
+def c64_bomb_damage(level: int, rng: Any = None) -> int:
+    """One member's share of the C64 bomb ($5BBF-$5BCF, shared by the chest
+    bomb, the dungeon pit trap, the town fireball and a cannon hit): two
+    decimal-mode subtracts at $7049, ``rand & $77`` (BCD: 0-7, 10-17 ..
+    70-77) and ``($23 + 1) << 3`` with $23 the dungeon level (0 on the
+    surface), whose bytes $08 $10 $18 .. $40 read as BCD are 8, 10, 18,
+    20, 28, 30, 38, 40. LairWare read both as binary (0-119 plus
+    (level + 1) * 8); user ruling 2026-12-02: the C64 wins."""
+    from py_exodus.combat.resolver import from_bcd
+
+    level_byte = ((int(level) + 1) << 3) & 0xFF
+    roll = rng.randint(0, 255) if rng is not None else random.randrange(256)
+    return from_bcd(roll & 0x77) + from_bcd(level_byte)
 
 
 def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
-    """Java Context.getChestTrapHandler: 50% trap with a dexterity evade check.
+    """A chest's trap, the C64's way ($5B15-$5C37).
 
     Returns ``(trap_lines, bomb_sprung)``; ``bomb_sprung`` ends open_chest
     before the booty rolls.
 
-    OUTCOME TABLE — 4-way per LairWare (pending item 21; the trap ODDS and
-    the dex+25 evade above stay the port's Java-parity ladder, while the typing
-    roll follows LW UltimaMain.c:1628 `(RandNum(0, 255) & RandNum(0, 255)) & 0x03`
-    (9/16 Acid, 3/16 Poison, 3/16 Bomb, 1/16 Gas)):
-      0 Acid  — the Java FIRE/LAVA opener damage (LW case 0, UltimaMain.c:1637-1646,
-                damages the opener only)         -> "Acid Trap!"
-      1 Poison— single-member POISONED write (LW case 1, UltimaMain.c:1647-1654)
-      2 Bomb  — LW BombTrap (UltimaMain.c:1662 + 1728-1740): party-wide blast
-                through apply_damage, per living member (rnd255 & 0x77) +
-                (dungeon_level + 1) * 8; 0x77 = 119, dungeon_level 0 = surface
-                (LW reads the emulated zp[0x13]; the C sources never write it,
-                so surface chests sit at 0 and the band is 8-127, 8-119+level*8
-                below). Case 2 then RETURNS (UltimaMain.c:1655-1663): no
-                GetChestBooty gold or item drops, wipe or not.
-                                                  -> "Bomb Trap!"
-      3 Gas   — party-wide POISONED write, no damage (LW case 3, UltimaMain.c:1665-1681)
-    LW message strings (Messages.plist 41-44) read "ACID/POISON/BOMB/GAS TRAP!".
+    Half the chests are trapped. The type comes first, ``(rand & rand) &
+    3`` (9/16 Acid, 3/16 Poison, 3/16 Bomb, 1/16 Gas), and its name is
+    printed; then the evade check ($5C19 -> $7425, :func:`steal_disarm_fails`)
+    prints TRAP EVADED! and goes to the booty, or the trap goes off:
+      0 Acid  — the opener loses ``rand & $37`` read as BCD (0-7, 10-17,
+                20-27, 30-37)                                ($5B5B)
+      1 Poison— the opener is poisoned                         ($5B85)
+      2 Bomb  — every Good or Poisoned member takes
+                :func:`c64_bomb_damage`; no gold or items follow, wipe or
+                not ($5BA0-$5BA6)
+      3 Gas   — every living member is poisoned, no damage     ($5BEC)
     """
     if random.randrange(2) != 0:  # hasTrap = rand.nextInt(2) == 0
         return [], False
 
-    if not steal_disarm_fails(member):  # LW StealDisarmFail (UltimaMain.c:1630)
-        cue(sfx.FAIL)  # UltimaMain.c:1633
-        return ["TRAP EVADED!"], False  # C64 $5C1F
-
     which_trap = (random.randrange(256) & random.randrange(256)) & 0x03
+    name = ("ACID TRAP!", "POISON TRAP!", "BOMB TRAP!", "GAS TRAP!")[which_trap]
+
+    if not steal_disarm_fails(member):  # C64 $5C19 -> $7425
+        cue(sfx.FAIL)  # the $FA chirp, $5C32
+        return [name, "TRAP EVADED!"], False  # C64 $5C1F
+
     if which_trap == 1:  # POISON
         if member.status != Status.POISONED:
             member.status = Status.POISONED
-        cue(sfx.HIT)  # UltimaMain.c:1650
-        return ["POISON TRAP!"], False  # C64 $5B66
+        cue(sfx.HIT)  # $F7, $5B7D
+        return [name], False  # C64 $5B66
 
-    if which_trap == 2:  # BOMB (LW BombTrap, UltimaMain.c:1728-1740)
+    if which_trap == 2:  # BOMB ($5BA9)
         # Party-wide through the apply_damage chokepoint, living members only
-        # (LW checks CheckAlive per member); a wipe raises PartyDeathException
-        # out of open_chest for the calling screen's try/except, mirroring the
-        # Gas branch's shape (no internal catch). Per LW case 2's unconditional
-        # return (UltimaMain.c:1655-1663) open_chest then skips the booty
-        # rolls — gold and item drops never follow a sprung bomb.
-        level_term = (party.dungeon_level + 1) * 8
+        # ($7410); a wipe raises PartyDeathException out of open_chest for
+        # the calling screen's try/except, mirroring the Gas branch's shape
+        # (no internal catch). $5BA6 jumps past the booty: gold and item
+        # drops never follow a sprung bomb.
         for m in party.members:
             if m.is_dead():
                 continue
-            cue(sfx.HIT)  # BombTrap, UltimaMain.c:1734
-            m.apply_damage((random.randrange(256) & 0x77) + level_term)
-        return ["BOMB TRAP!"], True  # C64 $5B91
+            cue(sfx.HIT)  # $F7, $5BB7
+            m.apply_damage(c64_bomb_damage(party.dungeon_level))
+        return [name], True  # C64 $5B91
 
     if which_trap == 3:  # GAS: poisons the whole party, no damage
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): Gas trap poisons every living member (GBC menucmd.c:1077-1147; LW UltimaMain.c:1665-1681 case 3)
@@ -221,22 +239,25 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         # dead and the ashes are untouched.
         for m in party.members:
             if not m.is_disabled():
-                cue(sfx.HIT)  # UltimaMain.c:1675
+                cue(sfx.HIT)  # $F7, $5BFD
                 m.status = Status.POISONED
-        return ["GAS TRAP!"], False  # C64 $5BDE
+        return [name], False  # C64 $5BDE
 
-    cue(sfx.HIT)  # UltimaMain.c:1637
+    cue(sfx.HIT)  # $F7, $5B53
     _apply_fire_lava(member)  # FIRE (Acid Trap): the opening member only
-    return ["ACID TRAP!"], False  # C64 $5B3E
+    return [name], False  # C64 $5B3E
 
 
 def _apply_fire_lava(member: PartyMember) -> None:
-    """LairWare acid trap (UltimaMain.c:1637-1646): HPSubtract of
-    ``RandNum(0, 255) & 0x37`` (0-55) on the opener; no Mark of Fire
-    immunity (that was Java's FIRE/LAVA effect)."""
+    """The C64 acid trap ($5B5B-$5B60): ``rand & $37`` goes straight into
+    the BCD subtract at $7049, so 0-7, 10-17, 20-27 or 30-37 HP (32
+    values, mean 18.5) on the opener; LairWare read it as binary, 0-55.
+    No Mark of Fire immunity (that was Java's FIRE/LAVA effect)."""
+    from py_exodus.combat.resolver import from_bcd
+
     if member.is_dead():
         return
     try:
-        member.apply_damage(random.randrange(256) & 0x37)
+        member.apply_damage(from_bcd(random.randrange(256) & 0x37))
     except PartyDeathException:
         pass

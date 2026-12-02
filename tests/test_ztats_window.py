@@ -63,9 +63,9 @@ def test_hit_chance_matches_roll_hit_odds():
 def test_damage_range_is_the_blow_formula():
     m = member(str=25, weapon=WeaponType.SWORD)
     lo = 25 // 2 + lw_weapon_index(WeaponType.SWORD) * 3 + 4
-    assert player_damage_range(m) == (lo, lo + (25 | 1))
+    assert player_damage_range(m) == (lo, lo + (25 | 1) - 1)
     bare = member(str=10, weapon=WeaponType.NONE)
-    assert player_damage_range(bare) == (5 + 4, 5 + 4 + 11)
+    assert player_damage_range(bare) == (5 + 4, 5 + 4 + 10)
 
 
 def test_mp_parts_agree_with_max_mp_for_every_class():

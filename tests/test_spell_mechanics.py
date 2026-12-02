@@ -207,7 +207,7 @@ def test_appar_unem_dungeon_chest_opens_exactly_once(cleric_party):
         gold_after_first = cleric_party.gold
         m = re.search(r"GOLD\+(\d+)", res.message)
         assert m is not None
-        assert 30 <= int(m.group(1)) <= 100
+        assert int(m.group(1)) in set(range(12, 28)) | set(range(48, 64))  # C64 $5C43
 
         res2 = cast_spell(
             spell=Spell.APPAR_UNEM,

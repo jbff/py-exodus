@@ -44,10 +44,11 @@ EXOTICS = "EXOTICS!"  # C64 $633C
 CARD_MESSAGE = "A CARD, WITH STRANGE MARKS!"  # C64 $62DB
 VISION = "YELL 'EVOCARE'"  # C64 $63C6
 
-# LairWare StealDisarmFail (UltimaMisc.c:510-529): +0x80 Thief; +0x40
-# Barbarian, Illusionist, Ranger and the Alchemist (521-523: "Apple II version
-# does not"). User ruling 2026-11-25 (ledger C-27), by the Book of Lore
-# (Alchemist "Half Int., some S&D"): the Alchemist gets it for stealing too.
+# The steal roll is the C64's (user ruling 2026-12-02): $6606 -> $7425, a
+# byte under DEX + $80 + carry (Thief) or + $40 + carry (Barbarian,
+# Illusionist, Ranger and the Alchemist). The Alchemist's bonus is not the
+# C64's: the Book of Lore gives it "some S&D" (ledger C-27), as LairWare
+# (UltimaMisc.c:521-523) and the GBC (menucmd2.c:1490-1500) do.
 _STEAL_PLUS_64: tuple[Profession, ...] = (
     Profession.BARBARIAN,
     Profession.ILLUSIONIST,
@@ -119,9 +120,10 @@ def do_steal(
     game_map: GameMap | None,
     rng=None,
 ) -> list[str]:
-    """LairWare Steal (UltimaMain.c:2248-2287).
+    """LairWare Steal (UltimaMain.c:2248-2287), with the C64's roll.
 
-    StealDisarmFail first (``RandNum(0, 255) > factor`` fails). A good roll
+    The roll first: a byte under the factor (:func:`_steal_factor`, C64
+    $6606 -> $7425) succeeds. A good roll
     still needs a counter tile (0x94-0xE4) next to the thief and a chest
     (0x24) three tiles out; it then becomes floor and GetChestBooty pays.
     Any failure: three times in four "Failed!", else every guard turns
@@ -130,9 +132,8 @@ def do_steal(
     from py_exodus.world import chests
 
     roll = (rng or random).randrange
-    skill = getattr(member, "dex", 0) + _steal_skill_bonus(member)
     chest = None
-    if roll(256) <= skill and game_map is not None and direction is not None:
+    if roll(256) < _steal_factor(member) and game_map is not None and direction is not None:
         counter = game_map.get_tile(x + direction.dx, y + direction.dy)
         target = (x + 3 * direction.dx, y + 3 * direction.dy)
         far = game_map.get_tile(*target)
@@ -423,14 +424,17 @@ def _matches_map(map_id, map_name: str, name: str) -> bool:
         return str(map_id).strip().upper() == name
 
 
-def _steal_skill_bonus(member) -> int:
-    """StealDisarmFail's class bonus (UltimaMisc.c:513-523): +0x80 Thief,
-    +0x40 Barbarian/Illusionist/Ranger/Alchemist (ledger C-27)."""
+def _steal_factor(member) -> int:
+    """The C64's steal threshold ($7425): DEX, + $80 for a Thief or + $40
+    for a Barbarian, Illusionist, Ranger or Alchemist (C-27), each with the
+    1 the ``ADC`` carries in from the matching ``CMP``. A byte under it
+    steals."""
+    factor = int(getattr(member, "dex", 0) or 0)
     if getattr(member, "profession", None) == Profession.THIEF:
-        return 0x80
+        return factor + 0x80 + 1
     if getattr(member, "profession", None) in _STEAL_PLUS_64:
-        return 0x40
-    return 0
+        return factor + 0x40 + 1
+    return factor
 
 
 def add_item(stacks: dict, kind, equipped=None) -> None:

@@ -221,14 +221,14 @@ class TestSteal:
     def test_success_chest_becomes_floor(self, monkeypatch):
         from py_exodus.world import chests
 
-        monkeypatch.setattr(chests, "random", SeqRandom(10, 200))  # gold 10 + 30, gate shut
+        monkeypatch.setattr(chests, "random", SeqRandom(10, 200))  # gold 10 | $30 = 58, gate shut
         member = make_member(dex=50, gold=0)
         game_map = self._shop()
         lines = special_commands.do_steal(
-            make_party(member), member, 10, 10, Direction.EAST, game_map, rng=SeqRandom(50)
-        )
-        assert lines == ["GOLD+40"]
-        assert member.gold == 40
+            make_party(member), member, 10, 10, Direction.EAST, game_map, rng=SeqRandom(49)
+        )  # 49 < DEX 50 steals (C64 $7425)
+        assert lines == ["GOLD+58"]
+        assert member.gold == 58
         assert game_map.get_tile(13, 10).name == "floor"
 
     def test_failure_warns_fourth_of_the_time(self):
@@ -251,21 +251,21 @@ class TestSteal:
         from py_exodus.world import chests
 
         monkeypatch.setattr(chests, "random", SeqRandom(10, 200))
-        thief = make_member(prof=Profession.THIEF, dex=10)  # factor 138
+        thief = make_member(prof=Profession.THIEF, dex=10)  # factor 139: 138 steals
         lines = special_commands.do_steal(
             make_party(thief), thief, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(138)
         )
-        assert lines == ["GOLD+40"]
+        assert lines == ["GOLD+58"]
 
     def test_illusionist_in_the_plus_64_set(self, monkeypatch):
         from py_exodus.world import chests
 
         monkeypatch.setattr(chests, "random", SeqRandom(10, 200))
-        ill = make_member(prof=Profession.ILLUSIONIST, dex=10)  # factor 74
+        ill = make_member(prof=Profession.ILLUSIONIST, dex=10)  # factor 75: 74 steals
         lines = special_commands.do_steal(
             make_party(ill), ill, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74)
         )
-        assert lines == ["GOLD+40"]
+        assert lines == ["GOLD+58"]
 
     def test_druid_gets_neither_bonus(self):
         druid = make_member(prof=Profession.DRUID, dex=10)  # factor 10
@@ -275,16 +275,30 @@ class TestSteal:
         assert lines == ["FAILED!"]
 
     def test_alchemist_in_the_plus_64_set(self, monkeypatch):
-        # LairWare StealDisarmFail (UltimaMisc.c:521-523) and the Book of
-        # Lore ("some S&D"): user ruling 2026-11-25, ledger C-27.
+        # The Book of Lore's "some S&D" (ledger C-27; LairWare and the GBC
+        # agree): the Alchemist's steal factor is DEX + 65, the C64's strict
+        # roll under it. 74 steals, 75 does not.
         from py_exodus.world import chests
 
         monkeypatch.setattr(chests, "random", SeqRandom(10, 200))
-        alch = make_member(prof=Profession.ALCHEMIST, dex=10)  # factor 74
+        alch = make_member(prof=Profession.ALCHEMIST, dex=10)  # factor 75
         lines = special_commands.do_steal(
             make_party(alch), alch, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74)
         )
-        assert lines == ["GOLD+40"]
+        assert lines == ["GOLD+58"]
+        lines = special_commands.do_steal(
+            make_party(alch), alch, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(75, 1)
+        )
+        assert lines == [special_commands.STEAL_FAILED]
+
+    def test_a_roll_of_dex_fails(self, monkeypatch):
+        # C64 $7459: CMP $53; BCS fails, so a byte equal to DEX fails.
+        fighter = make_member(prof=Profession.FIGHTER, dex=10)
+        lines = special_commands.do_steal(
+            make_party(fighter), fighter, 10, 10, Direction.EAST, self._shop(),
+            rng=SeqRandom(10, 1),
+        )
+        assert lines == [special_commands.STEAL_FAILED]
 
 
 class TestDig:

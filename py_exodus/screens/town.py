@@ -11,6 +11,7 @@ from py_exodus import debug
 from py_exodus.aura import AuraType
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
+    TILE_SIZE,
     Direction,
     Status,
     TileEffect,
@@ -117,6 +118,10 @@ class TownScreen(BaseScreen):
         self.avatar_y = start_y if start_y is not None else 60
         self.anim_frame = 0
         self.anim_timer = 0.0
+        # The Castle of Death's ball on its view tile (dx, dy from the
+        # party) while it shows (_exodus_castle_ball).
+        self.ball_flash: tuple[int, int] | None = None
+        self._ball_flash_left = 0.0
         # Peer Gem (P) view state (Java PeerGemInputAdapter, see gem_view).
         self.gem_view_active = False
         # The main loop's idle count (UltimaMain.c:1040-1056), in 5/60 s
@@ -638,35 +643,73 @@ class TownScreen(BaseScreen):
         if self.audio is not None:
             self.audio.play_sfx(sfx.MOONGATE)
 
+    #: How long the Castle of Death's ball shows on its tile (the C64
+    #: draws it, plays $F7 and redraws, $6E05-$6E11).
+    BALL_SHOW_SECONDS = 0.25
+
     def _exodus_castle_ball(self) -> None:
-        """LairWare Routine6E35 (UltimaMisc.c:1379-1398) with ExodusCastle
-        (UltimaSpellCombat.c:672-684): every turn in Castle Exodus, until
-        Exodus falls, time stop is cancelled and a ball lands on a random tile
-        of the 12x12 view (RandNum(0, 11) twice); on the party's own (5,5) it
-        is BombTrap (UltimaMain.c:1728-1740): each living member loses
-        (RandNum(0, 255) & 0x77) + 8 (zp[0x13] is never set, so +8).
-        LW's "until Exodus falls" is not read: the game ends when Exodus
-        falls (user ruling 2026-11-25)."""
+        """The C64's Castle of Death ball ($6DDA-$6E27, user ruling
+        2026-12-02), every turn in the castle: time stop is cancelled
+        ($6DE2, ``$4B = 0``), then a ball lands on a random tile of the
+        11x11 view, the party at (5,5): ``rand(11)`` for x and y ($6DE6,
+        byte % 11; LairWare's RandNum(0, 11) reached a 12th row).
+          * Not the party's tile: only a floor tile ($10) shows the ball
+            ($7A) and sounds $F7; anything else, nothing ($6DFE-$6E14).
+          * The party's tile (1 in 121): the ball shows on the party and
+            the bomb follows ($6E17-$6E21 -> $5BA9, chests.c64_bomb_damage,
+            an $F7 per living member). No message (the C64 prints none).
+        The game ends when Exodus falls (user ruling 2026-11-25), so the
+        castle check is the map alone."""
         if self.map_id != 2:
             return
         if self.party.aura.get_type() == AuraType.QUICKNESS:
-            self.party.aura.set(AuraType.NONE, 0)  # gTimeNegate = 0
-        xs = random.randint(0, 11)
-        ys = random.randint(0, 11)
+            self.party.aura.set(AuraType.NONE, 0)  # $4B = 0
+        xs = random.randint(0, 255) % 11
+        ys = random.randint(0, 255) % 11
         if (xs, ys) != (5, 5):
-            # UltimaMisc.c:1391-1396: a ball that lands on floor is seen
-            # and heard, harmless.
             under = self.game_map.get_tile(self.avatar_x + xs - 5, self.avatar_y + ys - 5)
-            if self.audio is not None and str(getattr(under, "name", "")).lower() == "floor":
-                self.audio.play_sfx(sfx.HIT)
+            if str(getattr(under, "name", "")).lower() == "floor":
+                self._show_ball(xs - 5, ys - 5)
+                if self.audio is not None:
+                    self.audio.play_sfx(sfx.HIT)  # $F7, $6E0C
             return
-        self.text_log.add_message("A fireball strikes the party!")
+        self._show_ball(0, 0)
+        from py_exodus.world.chests import c64_bomb_damage
+
         for m in list(self.party.members):
-            if m.is_disabled():  # BombTrap: CheckAlive members only
+            if m.is_disabled():  # $7410: Good or Poisoned members only
                 continue
             if self.audio is not None:
-                self.audio.play_sfx(sfx.HIT)  # BombTrap, UltimaMain.c:1734
-            m.apply_damage((random.randint(0, 255) & 0x77) + 8)
+                self.audio.play_sfx(sfx.HIT)  # $F7, $5BB7
+            m.apply_damage(c64_bomb_damage(0, random))  # C64 $6E21 -> $5BA9
+
+    def _show_ball(self, dx: int, dy: int) -> None:
+        """Show the ball on the view tile (dx, dy) from the party."""
+        self.ball_flash = (dx, dy)
+        self._ball_flash_left = self.BALL_SHOW_SECONDS
+
+    def _render_ball(self, surface: pygame.Surface) -> None:
+        """The ball ($7A) over its view tile while it shows."""
+        if self.ball_flash is None:
+            return
+        from py_exodus.combat import fx
+        from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
+
+        dx, dy = self.ball_flash
+        left, top = (5 + dx) * TILE_SIZE, (5 + dy) * TILE_SIZE
+        if self.asset_mgr is not None:
+            try:
+                img = self.asset_mgr.get_tile_surface(fx.FIRE_TILE)
+                if img is not None:
+                    surface.blit(img, (left, top))
+                    return
+            except Exception:
+                pass
+        draw_hit_orb(
+            surface,
+            (left + TILE_SIZE // 2, top + TILE_SIZE // 2),
+            HIT_ORB_COLOURS["fire"],
+        )
 
     # LW ValidMonsterDir (UltimaMisc.c:263-272): land people walk only on
     # grass/brush/forest/floor (tile values 4/8/12/32); sea people (pirate,
@@ -1431,6 +1474,10 @@ class TownScreen(BaseScreen):
         if not self.gem_view_active and self.stats_panel.inspect_index is None:
             realtime.advance_wind(self.party, dt)
         self._main_loop_polls(dt)
+        if self.ball_flash is not None:
+            self._ball_flash_left -= dt
+            if self._ball_flash_left <= 0:
+                self.ball_flash = None
         self.anim_timer += dt
         if self.anim_timer >= 0.2:
             self.anim_timer = 0.0
@@ -1490,6 +1537,7 @@ class TownScreen(BaseScreen):
                     avatar_y=self.avatar_y,
                     avatar_override="ranger",
                 )
+            self._render_ball(temp_v)
             scaled_v = pygame.transform.scale(temp_v, (v_size, v_size))
             surface.blit(scaled_v, (0, 0))
 
@@ -1519,6 +1567,7 @@ class TownScreen(BaseScreen):
                     avatar_y=self.avatar_y,
                     avatar_override="ranger",
                 )
+            self._render_ball(surface)
 
             self._render_stats_panel(
                 surface,

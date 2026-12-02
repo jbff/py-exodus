@@ -291,8 +291,8 @@ def member_needs_shrine_stat(member, stat_attr: str, cap_attr: str) -> bool:
 #  * Hit roll is rand(0..255) + bonus > 128 (monster defence is always 128),
 #    and the bonus is 255 once DEX >= 40 (combat/resolver.py): DEX 15 hits
 #    55%, DEX 40 always hits. DEX above 40 only helps dodge chest traps.
-#  * Damage is 4..(weapon dmax + 1.5 * STR) (exotic dmax 49): about +0.75
-#    average damage per STR point, half the value of DEX up to 40.
+#  * Damage is rand(STR | 1) + STR / 2 + 3 * weapon + 4
+#    (combat/resolver.py): about +1 average damage per STR point.
 #  * Cleric MP = WIS, Wizard MP = INT; auto-combat casts SANCTU_MANI (50),
 #    NOXUM (50), ZXKUQYB (70) and UNSPEAKABLE (75).
 # Each step: (professions, stat, cap attr, target). A target above the
@@ -690,9 +690,10 @@ MARK_LEVEL = {0: 1, 1: 7, 2: 7, 3: 7}
 # dungeon's level 8 (z 7). LairWare dungeonmech (UltimaDngn.c:196-209):
 # a fight's monster is ``min(RandNum(0, z + 2), 6)`` into Orc, Skeleton,
 # Giant, Daemon, Pincher, Dragon, Balron, so from z 4 on a Balron can come
-# and at z 7 four rolls in ten are one. A hit does ``RandNum(0,
-# (monhpstart / 8 + max HP / 100) | 1) + 1`` plus 16 in a dungeon
-# (UltimaSpellCombat.c:1221-1226, combat/resolver.py).
+# and at z 7 four rolls in ten are one. A hit does ``rand((monhpstart / 8 +
+# max HP byte) | 1) + 1`` plus 10 in a dungeon
+# (UltimaSpellCombat.c:1221-1226; the C64's BCD location bonus, $85B0,
+# combat/resolver.py).
 _DUNGEON_MONSTERS = ("orc", "skeleton", "giant", "daemon", "pincher", "dragon", "balron")
 # The gate: a front member takes about 8 hits in a worst fight (eight
 # monsters, ~6 rounds, a third of the swings landing on exotic armour, two
@@ -707,16 +708,19 @@ DEEP_GATE_MIN_LEVEL = 5
 
 def dungeon_hit_ceiling(z: int, max_hp: int) -> int:
     """The random part's ceiling of the hardest monster's hit at level z."""
-    from py_exodus.combat.resolver import LW_MONHPSTART, LW_TILE_INDEX
+    from py_exodus.combat.resolver import LW_MONHPSTART, LW_TILE_INDEX, max_hp_byte
 
     hardest = _DUNGEON_MONSTERS[min(z + 2, 6)]
-    return (LW_MONHPSTART[LW_TILE_INDEX[hardest] & 0x0F] // 8 + max_hp // 100) | 1
+    return (LW_MONHPSTART[LW_TILE_INDEX[hardest] & 0x0F] // 8 + max_hp_byte(max_hp)) | 1
 
 
 def dungeon_avg_hit(z: int, max_hp: int) -> int:
     """Average hit of the hardest monster at level z on a member with
-    ``max_hp`` (rounded up): ceiling / 2 + 1 + 16."""
-    return -(-dungeon_hit_ceiling(z, max_hp) // 2) + 1 + 16
+    ``max_hp``: rand(ceiling) + 1 averages (ceiling + 1) / 2 (the ceiling
+    is odd), plus the dungeon bonus (10)."""
+    from py_exodus.combat.resolver import DUNGEON_HIT_BONUS
+
+    return (dungeon_hit_ceiling(z, max_hp) + 1) // 2 + DUNGEON_HIT_BONUS
 
 
 def deep_mark_min_level(z: int) -> int:
@@ -877,8 +881,8 @@ AMBROSIA_REACH = 8
 # 8 average hits of the hardest monster met, plus the 50 HP flee line.
 AMBROSIA_HITS = 8
 # Ambrosia's location bonus on every monster hit (resolver.
-# monster_damage_bonus: Party[3] 255 -> +48).
-AMBROSIA_HIT_BONUS = 48
+# monster_damage_bonus: Party[3] 255 -> $30, BCD 30).
+AMBROSIA_HIT_BONUS = 30
 
 
 def _segment_distance(p, a, b) -> int:
@@ -932,12 +936,12 @@ def ambrosia_threats(route: list[tuple[int, int]]) -> list[str]:
 
 def ambrosia_hp_need(kind: str, max_hp: int) -> int:
     """Max HP a member needs against ``kind`` on Ambrosia: AMBROSIA_HITS
-    average hits (RandNum(0, (monhpstart / 8 + max HP / 100) | 1) + 1 + 48)
-    plus the flee line."""
-    from py_exodus.combat.resolver import LW_MONHPSTART, LW_TILE_INDEX
+    average hits (rand((monhpstart / 8 + max HP byte) | 1) + 1 + 30) plus
+    the flee line."""
+    from py_exodus.combat.resolver import LW_MONHPSTART, LW_TILE_INDEX, max_hp_byte
 
-    ceiling = (LW_MONHPSTART[LW_TILE_INDEX[kind] & 0x0F] // 8 + max_hp // 100) | 1
-    avg = -(-ceiling // 2) + 1 + AMBROSIA_HIT_BONUS
+    ceiling = (LW_MONHPSTART[LW_TILE_INDEX[kind] & 0x0F] // 8 + max_hp_byte(max_hp)) | 1
+    avg = (ceiling + 1) // 2 + AMBROSIA_HIT_BONUS
     return AMBROSIA_HITS * avg + DEEP_GATE_FLOOR
 
 

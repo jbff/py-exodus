@@ -735,8 +735,8 @@ def test_dungeon_field_fire_applies_lava():
 
 def test_dungeon_pit_trap_evaded_by_the_first_members_roll():
     """LairWare trap (UltimaDngn.c:285-294, ledger D-13): the first member's
-    StealDisarmFail decides; a roll at or under its DEX passes for everyone,
-    on every level, and the tile still clears."""
+    evade decides (C64 $8F62 -> $7425); a roll under its DEX passes for
+    everyone, on every level, and the tile still clears."""
     for z in range(8):
         dmap = make_dmap()
         dmap.set_tile(5, 4, z, DungeonTile.PIT_TRAP)
@@ -746,7 +746,7 @@ def test_dungeon_pit_trap_evaded_by_the_first_members_roll():
             m.dex = 0
         state = DungeonState(
             dmap, start_x=5, start_y=5, start_z=z, start_dir=Direction.NORTH,
-            party=party, rng=FixedRollRng(99, 99), random_encounters=False,
+            party=party, rng=FixedRollRng(99, 98), random_encounters=False,
         )
         evt = state.move_forward()
         assert evt.type == DungeonEventType.PIT_TRAP
@@ -756,9 +756,10 @@ def test_dungeon_pit_trap_evaded_by_the_first_members_roll():
 
 
 def test_dungeon_pit_trap_bombtrap_damage_bounded():
-    """BombTrap (UltimaMain.c:1728-1740): each living member takes
-    (RandNum(0, 255) & 0x77) + 8, 8 to 127, on any level."""
-    for z in (0, 3):
+    """The C64's bomb ($5BA9, user ruling 2026-12-02): each living member
+    takes rand & $77 read as BCD (0-77) plus the level term, 8 on level 1
+    and 20 ($20) on level 4."""
+    for z, term in ((0, 8), (3, 20)):
         damage_seen = set()
         for seed in range(40):
             dmap = make_dmap()
@@ -774,7 +775,7 @@ def test_dungeon_pit_trap_bombtrap_damage_bounded():
             assert evt.type == DungeonEventType.PIT_TRAP
             assert dmap.get_tile(5, 4, z) is DungeonTile.NOTHING
             for m in party.members:
-                assert m.hp == 200 or 200 - 127 <= m.hp <= 200 - 8
+                assert m.hp == 200 or 200 - 77 - term <= m.hp <= 200 - term
                 if m.hp < 200:
                     damage_seen.add(200 - m.hp)
         assert damage_seen

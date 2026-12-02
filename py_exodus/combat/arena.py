@@ -23,6 +23,7 @@ from py_exodus.combat.resolver import (
     resolve_monster_attack,
     resolve_player_attack,
     trace_projectile_path,
+    c64_rand_below,
     lw_monhpstart,
     try_monster_magic_poke,
 )
@@ -152,6 +153,17 @@ class MonsterTurnResult:
     path: list[tuple[int, int]] = field(default_factory=list)
 
 
+def _castle_of_death_miss(target_monster: Any) -> AttackResolution:
+    """A non-Exotic blow in the Castle of Death: C64 $8241 jumps to the
+    MISSED! at $822D before the to-hit roll."""
+    return AttackResolution(
+        hit=False,
+        result=AttackResult.MISS,
+        target_pos=(target_monster.x, target_monster.y),
+        message="MISSED!",  # C64 $822D
+    )
+
+
 class CombatMonster:
     """Active monster instance placed within the tactical combat arena."""
 
@@ -161,19 +173,19 @@ class CombatMonster:
         self.tile = definition.tile
         self.variant = 0  # LairWare VARMON: 0 plain, 1/2 named variant
         self.basehp = definition.basehp if definition.basehp > 0 else 48
-        # LairWare Combat (UltimaSpellCombat.c:867, 901-905): per-battle HP
-        # is RandNum(0, monhpstart[(gMonType / 2) & 0x0F]) | 0x0F, the type's
-        # monhpstart cap (orc 48 .. balron 240) in place of creatures.xml
-        # basehp (user ruling 2026-11-25, ledger B-10). A fixed hp set
-        # explicitly on the CreatureDef (hp != basehp) is still honored.
+        # Per-battle HP, the C64's way ($7F2D-$7F3B): rand(monhpstart[
+        # ($4E >> 1) & 0x0F]) | 0x0F, the roll 0..cap-1, so a $20 type tops
+        # out at 31 and an orc ($30) at 47 (LairWare's RandNum(0, cap)
+        # reaches 47 and 63; user ruling 2026-12-02), in place of
+        # creatures.xml basehp (ledger B-10). A fixed hp set explicitly on
+        # the CreatureDef (hp != basehp) is still honored.
         if definition.hp > 0 and definition.hp != self.basehp:
             self.hp = definition.hp
         else:
-            # randint(0, cap) rolls 0..cap inclusive, LW RandNum. randint
-            # (not randrange) on purpose: the module-level randrange is the
-            # attribute RNG-scripted tests stub, and spawn HP must not
-            # consume their sequences.
-            self.hp = random.randint(0, lw_monhpstart(self)) | 0x0F
+            # c64_rand_below draws with randint, not randrange: the
+            # module-level randrange is the attribute RNG-scripted tests
+            # stub, and spawn HP must not consume their sequences.
+            self.hp = c64_rand_below(lw_monhpstart(self)) | 0x0F
         self.max_hp = self.hp
         self.exp = definition.exp
         self.x = x
@@ -627,18 +639,15 @@ class CombatArena:
     ) -> ActionResult:
         direction = action.direction or Direction.NORTH
 
-        # Java SecondaryInputProcessor.java:342-352: on Maps.EXODUS every
-        # weapon other than EXOTIC is refused — a NEGATIVE_EFFECT cue, no
-        # message, and the turn passes through finishPlayerTurn.
+        # The Castle of Death (C64 $8241-$8251, LairWare CombatAttack): a
+        # weapon other than Exotic swings, finds its target as usual and
+        # then MISSES, with no to-hit roll (user ruling 2026-12-02; the
+        # port used to refuse the swing silently, as Java does).
+        blunted = False
         if self._is_exodus_map():
             weapon_val = getattr(member, "weapon", WeaponType.NONE)
             weapon_val = weapon_val.value if isinstance(weapon_val, WeaponType) else str(weapon_val)
-            if weapon_val != WeaponType.EXOTIC.value:
-                # Flag the refusal so the screen plays Java's cue
-                # (Sound.NEGATIVE_EFFECT — SecondaryInputProcessor.java:346)
-                # instead of PC_ATTACK.
-                return ActionResult(success=False, action=action, message="",
-                                    attack_refused=True)
+            blunted = weapon_val != WeaponType.EXOTIC.value
 
         weapon_def = None
         if self.asset_mgr is not None and hasattr(member, "weapon"):
@@ -676,15 +685,18 @@ class CombatArena:
                     break
                 dist += 1
 
-            # Message parity (item 3): Java's `attackAt` logs NOTHING when the
-            # shot's path carries no creature (Utils.java:841-845 returns NONE
-            # silently) — the miss line is reserved for a rolled miss on a
-            # reached target.
-            message = ""
+            # A shot whose path carries no creature prints MISSED!, as the
+            # C64 does ($81EB -> $822D; user ruling 2026-12-02, replacing
+            # Java's silence).
+            message = "MISSED!"  # C64 $822D
             attack_res = AttackResolution(
                 hit=False, result=AttackResult.MISS, projectile_path=path
             )
-            if target_monster is not None:
+            if target_monster is not None and blunted:
+                attack_res = _castle_of_death_miss(target_monster)
+                attack_res.projectile_path = path
+                message = attack_res.message
+            elif target_monster is not None:
                 attack_res = resolve_player_attack(
                     character=member.player,
                     weapon_def=weapon_def,
@@ -721,15 +733,17 @@ class CombatArena:
                     target_monster = m
                     break
 
-            # Message parity (item 3): with no creature on the melee tile
-            # Java's `attackAt` also returns NONE silently (Utils.java:837-839
-            # — no creature found, no log); the invented "swings into empty
-            # space" line is gone.
-            message = ""
+            # A swing at empty air prints MISSED!, as the C64 does ($820C
+            # -> $822D; user ruling 2026-12-02, replacing Java's silence).
+            # The C64 plays no sound past the attack warble.
+            message = "MISSED!"  # C64 $822D
             attack_res = AttackResolution(
                 hit=False, result=AttackResult.MISS, target_pos=(tx, ty)
             )
-            if target_monster is not None:
+            if target_monster is not None and blunted:
+                attack_res = _castle_of_death_miss(target_monster)
+                message = attack_res.message
+            elif target_monster is not None:
                 attack_res = resolve_player_attack(
                     character=member.player,
                     weapon_def=weapon_def,

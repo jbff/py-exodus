@@ -310,7 +310,7 @@ def test_dungeon_chest_delegates_to_pipeline(open_dmap, test_party, monkeypatch)
 
     def fake_randrange(n, **kwargs):
         calls.append(n)
-        return 1  # no trap; LW gold 1 + 30 = 31; gate open, weapon (1 & 1) & 7 = Dagger
+        return 1  # no trap; gold 1 | $30 = 49; gate open, weapon (1 & 1) & 7 = Dagger
 
     monkeypatch.setattr(chests, "random", type("M", (), {"randrange": staticmethod(fake_randrange)}))
 
@@ -326,8 +326,8 @@ def test_dungeon_chest_delegates_to_pipeline(open_dmap, test_party, monkeypatch)
     )
     ev = state.open_chest(member_index=0, disarm=True)
     assert ev.type == DungeonEventType.CHEST
-    assert ev.gold == 31
-    assert test_party.members[0].gold == 231
+    assert ev.gold == 49
+    assert test_party.members[0].gold == 249
     assert open_dmap.get_tile(5, 5, 0) == DungeonTile.NOTHING
 
 
@@ -337,7 +337,7 @@ def test_dungeon_chest_trapped_without_disarm(open_dmap, test_party, monkeypatch
     # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): Gas trap poisons every
     # living member (GBC menucmd.c:1077-1147; LW UltimaMain.c:1718-1734 case
     # 3) — no damage rolls, both living members end POISONED at full HP.
-    seq = [0, 99, 3, 3]
+    seq = [0, 3, 3, 99]  # trap, Gas, the evade fails (C64 $5B23 -> $5C19)
 
     def fake_randrange(n, **kwargs):
         return seq.pop(0) if seq else 0
@@ -380,8 +380,8 @@ def test_dungeon_chest_disarm_skips_trap(open_dmap, test_party, monkeypatch):
     ev = state.open_chest(member_index=0, disarm=True)
     assert ev.type == DungeonEventType.CHEST
     assert m0.hp == m0.max_hp  # untouched: the trap roll was skipped
-    assert ev.gold == 30  # LW RandNum(0, 100) = 0 -> +30
-    assert m0.gold == 150 + 30  # Character default purse + chest gold
+    assert ev.gold == 48  # rand(100) = 0 | $30 = 48
+    assert m0.gold == 150 + 48  # Character default purse + chest gold
 
 
 # --- Combat exit: endCombat port (DungeonScreen.java:740-769) ---

@@ -4,7 +4,8 @@ Firing lane (LairWare moveshoot, ``OverworldScreen._lw_monster_shoot``):
 after its move, half the time a pirate or dragon fires toward the party,
 each axis stepping toward it on its own, up to 3 tiles. The shot only hits
 when the party is in its row, column or exact diagonal within 3 tiles; a hit
-costs every living member (rand & 0x77) + 8 HP. A monster that steps onto
+costs every living member the C64 bomb, (rand & $77) read as BCD plus 8
+(8-85 HP; chests.c64_bomb_damage). A monster that steps onto
 the party fights instead (the way a ship is captured).
 
 Rule (applies on foot and at sea, before every move or wait): never end a

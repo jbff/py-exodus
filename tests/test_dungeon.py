@@ -652,10 +652,11 @@ class _ScriptRng:
 
 
 def test_pit_trap(empty_dmap, test_party):
-    """LairWare trap (UltimaDngn.c:285-294) and BombTrap (UltimaMain.c:
-    1728-1740), ledger D-13: the first member's StealDisarmFail fails (255 >
-    DEX + bonus) and each living member takes (RandNum(0, 255) & 0x77) + 8.
-    No level change; the tile clears to NOTHING."""
+    """LairWare trap (UltimaDngn.c:285-294), ledger D-13, with the C64's
+    evade and bomb ($8F62 -> $7425, $5BA9): the first member's roll 255 is
+    not under DEX + bonus, and each living member takes rand & $77 read as
+    BCD plus the level term ($08 on level 1). No level change; the tile
+    clears to NOTHING."""
     empty_dmap.set_tile(5, 4, 0, DungeonTile.PIT_TRAP)
     state = DungeonState(
         empty_dmap, start_x=5, start_y=5, start_z=0, start_dir=Direction.NORTH,
@@ -668,8 +669,8 @@ def test_pit_trap(empty_dmap, test_party):
     assert ev.message == "ARGH!! A TRAP!!"
     assert state.z == 0  # no level change
     assert test_party.dungeon_level == 0
-    assert test_party.members[0].hp == test_party.members[0].max_hp - (0x10 + 8)
-    assert test_party.members[1].hp == test_party.members[1].max_hp - (0x01 + 8)
+    assert test_party.members[0].hp == test_party.members[0].max_hp - (10 + 8)
+    assert test_party.members[1].hp == test_party.members[1].max_hp - (1 + 8)
     # Trap tile consumed/replaced with NOTHING
     assert empty_dmap.get_tile(5, 4, 0) == DungeonTile.NOTHING
 
@@ -940,7 +941,7 @@ def test_open_chest(empty_dmap, test_party):
     assert ev.type == DungeonEventType.CHEST
     # LW GetChestBooty: RandNum(0, 100), raised by 30 under 30, to the opener.
     assert ev.gold == test_party.members[0].gold - gold_before
-    assert 30 <= ev.gold <= 100
+    assert ev.gold in set(range(12, 28)) | set(range(48, 64))  # rand(100) | $30
     # Chest replaced with NOTHING
     assert empty_dmap.get_tile(5, 5, 0) == DungeonTile.NOTHING
 
