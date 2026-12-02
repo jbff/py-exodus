@@ -602,3 +602,17 @@ def test_necorp_hit_monster_melee_damage_is_untouched(monkeypatch):
     res = resolve_monster_attack(monster=monster, target_player=member)
     assert res.damage == 11
     assert member.hp == 999 - 11
+
+
+def test_ship_battle_cannonfire_numbers_the_lone_target_by_party_slot(monkeypatch):
+    """Review 2026-12-02: PLR-n is the party slot. Without the roster, the
+    lone target is numbered by ``target_slot``, not as PLR-1."""
+    monkeypatch.setattr(resolver_mod.random, "randrange", lambda n: 5)
+    victim = _placed_member(5, 5, hp=100)
+    res = resolve_monster_ranged_attack(
+        monster=CombatMonster(ORC, 0, 0),
+        target_player=victim,
+        ship_battle=True,
+        target_slot=2,
+    )
+    assert res.message == "PLR-3-HIT!"

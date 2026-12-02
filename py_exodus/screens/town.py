@@ -934,18 +934,18 @@ class TownScreen(BaseScreen):
         def _on_choice(choice: str) -> None:
             c = choice.strip().lower()
             if not c or c == "bye":
-                self.text_log.add_message("Good journey to thee!")
+                self.text_log.add_message("Thank you, come again!")  # C64 SHP5 $9465
                 self._shop_music_ends()
                 return
 
             item = vendor.get_item(c)
             if item is None:
-                self.text_log.add_message("We have no such ware.")
+                self.text_log.add_message("WHAT?")  # C64 $50F5
                 self._shop_music_ends()
                 return
 
             if self.party.gold < item.price:
-                self.text_log.add_message("Thou cannot afford that!")
+                self.text_log.add_message("I'm sorry but you haven't the gold!")  # C64 SHP3 $94B2
             else:
                 self.party.gold -= item.price
                 active = buyer or self.party.active_member
@@ -957,29 +957,29 @@ class TownScreen(BaseScreen):
 
                 if item.weapon_type and active is not None:
                     active.character.weapons[item.weapon_type] = active.character.weapons.get(item.weapon_type, 0) + 1
-                    self.text_log.add_message(f"Bought {item.name}! Added to inventory.")
+                    self.text_log.add_message("Here you are may it serve well!")  # C64 SHP3 $950E
                 elif item.armor_type and active is not None:
                     active.character.armors[item.armor_type] = active.character.armors.get(item.armor_type, 0) + 1
-                    self.text_log.add_message(f"Bought {item.name}! Added to inventory.")
+                    self.text_log.add_message("Here you are may it serve you well!")  # C64 SHP4 $951A
                 elif "torch" in g_type or "torch" in name_l:
                     self.party.torches += qty
-                    self.text_log.add_message(f"Bought {qty} Torches! Added to pack.")
+                    self.text_log.add_message(f"BOUGHT {qty} TORCHES")  # C64 SHP3 $97C3 style
                 elif "gem" in g_type or "gem" in name_l:
                     self.party.gems += qty
-                    self.text_log.add_message(f"Bought {qty} Gems! Added to pack.")
+                    self.text_log.add_message(f"BOUGHT {qty} GEMS")
                 elif "key" in g_type or "key" in name_l:
                     self.party.keys += qty
-                    self.text_log.add_message(f"Bought {qty} Keys! Added to pack.")
+                    self.text_log.add_message(f"BOUGHT {qty} KEYS")
                 elif "powder" in g_type or "powder" in name_l:
                     self.party.powder += qty
-                    self.text_log.add_message(f"Bought {qty} Powder! Added to pack.")
+                    self.text_log.add_message(f"BOUGHT {qty} POWDERS")
                 elif "food" in i_type or "food" in name_l or "ration" in name_l:
                     food_gain = qty * 25 if qty <= 5 else qty
                     self.party.food += food_gain
-                    self.text_log.add_message(f"Bought {food_gain} food rations!")
+                    self.text_log.add_message(f"BOUGHT {food_gain} FOOD")
                 elif "horse" in i_type or "horse" in name_l:
                     self.party.transport = Transport.HORSE
-                    self.text_log.add_message("Thou dost mount a fine steed! (Transport is now Horse)")
+                    self.text_log.add_message("May you ride fast and true!")  # C64 SHP7 $94A2
                 elif h_type or "heal" in name_l or "cure" in name_l or "resurrect" in name_l:
                     if active is not None:
                         # SpellNoize: the original's warble $FD($C0,$80)
@@ -988,17 +988,17 @@ class TownScreen(BaseScreen):
                             self.audio.play_sfx(sfx.HEAL)
                         if "cure" in h_type or "cure" in name_l:
                             active.character.status = Status.GOOD
-                            self.text_log.add_message(f"{active.name} has been cured of poison!")
+                            self.text_log.add_message(f"{active.name.upper()} CURED")
                         elif "resurrect" in h_type or "resurrect" in name_l:
                             # LairWare UltimaMisc.c:1766-1767: only 'D' -> 'G',
                             # HP left as it was (as PartyMember.heal RESURRECT).
                             active.character.status = Status.GOOD
-                            self.text_log.add_message(f"{active.name} has been resurrected!")
+                            self.text_log.add_message(f"{active.name.upper()} RESURRECTED")
                         else:
                             active.character.hp = active.character.max_hp
-                            self.text_log.add_message(f"{active.name} has been fully healed!")
+                            self.text_log.add_message(f"{active.name.upper()} HEALED")
                 else:
-                    self.text_log.add_message(f"Bought {item.name}!")
+                    self.text_log.add_message(f"BOUGHT {item.name.upper()}")
 
             self._shop_music_ends()
 
@@ -1066,7 +1066,7 @@ class TownScreen(BaseScreen):
             self.error_tone()  # NotHere, UltimaMain.c:2408
             return
         if self.game_map is None:
-            self.text_log.add_message("Can't!")
+            self.text_log.add_message("CAN'T!")  # C64 $8FE7
             self.error_tone()  # NotHere, UltimaMain.c:2412
             return
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): unlocking consumes one key (GBC menucmd2.c:1595-1650)
@@ -1083,7 +1083,7 @@ class TownScreen(BaseScreen):
             if getattr(member, "keys", 0) <= 0:
                 self.text_log.add_message("NONE LEFT!")
             else:
-                self.text_log.add_message("Can't!")
+                self.text_log.add_message("CAN'T!")  # C64 $8FE7
                 self.error_tone()  # not a door: NotHere, UltimaMain.c:2412
 
     def _parse_member(self, who_str: str):

@@ -453,8 +453,9 @@ class TextLog:
         # Direction prompt shortcut: arrow keys and keypad auto-commit direction
         is_direction_prompt = any(
             k in self.current_prompt.lower()
-            # The C64 direction prompts: DIRECT-, DIR-, Attack-, Look-, Unlock-.
-            for k in ("dir", "n,s,e,w", "where", "attack-", "look-", "unlock-")
+            # The C64 direction prompts: DIRECT-, DIR-, Attack-, Look-.
+            # ("Unlock- WHOSE KEY-" asks for a member, not a direction.)
+            for k in ("dir", "n,s,e,w", "where", "attack-", "look-")
         )
         if is_direction_prompt:
             if event.key in (pygame.K_UP, pygame.K_KP8):

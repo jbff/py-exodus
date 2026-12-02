@@ -1419,7 +1419,7 @@ class DungeonState:
         if tile not in FOUNTAIN_TILES:
             return DungeonEvent(
                 type=DungeonEventType.BLOCKED,
-                message="No fountain here!",
+                message="NOT HERE!",  # C64 $521E
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1540,7 +1540,7 @@ class DungeonState:
         if tile not in mark_tiles:
             return DungeonEvent(
                 type=DungeonEventType.BLOCKED,
-                message="No Mark here!",
+                message="NOT HERE!",  # C64 $521E
                 x=self.x,
                 y=self.y,
                 z=self.z,

@@ -56,6 +56,7 @@ C64 addresses are in the `ULT3`/`SUBS` binary unless a file is named (`SHNE`, `E
 | `North` ... $803C | `X moves north.` | `North` / `South` / `East` / `West` | arena.py |
 | ` ATTACK / DIR-` $8188 | `Direction? (N,S,E,W):` | `DAGGER ATTACK DIR-` (the readied weapon's name) | combat_screen.py `_prompt_attack` |
 | `NEGATE TIME!` $8110, `NONE LEFT!` | `Stop time with a powder!`, `None!` | `NEGATE TIME!`, `NEGATE TIME!` / `NONE LEFT!` | combat_screen.py |
+| ` READY` $65C0, `NOT ALLOWED!` $65A6 | `Success!` / `Failed!` (Auto-Combat readying a weapon) | `DAGGER READY` / `NOT ALLOWED!` | arena.py |
 | `READY A WEAPON!` $8128, `WEAPON-` | `-- Ready Weapon for X --`, the item rows, `Ready Weapon? (A-P):`, `Success!`/`Failed!` | `READY A WEAPON!`, one line of owned letters (ours), `WEAPON-`, then `DAGGER READY` / `NOT OWNED!` / `NOT ALLOWED!` | combat_screen.py, screens/member_prompts.py |
 | `****VICTORY!****` $835A | `Victory!` | `****VICTORY!****` | combat_screen.py |
 | `----PLAYER-n----` $7F91 | `X's turn.` | kept ours (turn marker, user ruling) | combat_screen.py |
@@ -102,7 +103,8 @@ Autoplay reads none of these lines (it reads only prompts, and the log for `not 
 | `Who will / Transact-` $6676, `DIRECT-` $669C | `TALK> Which party member? (1-4):`, `Direction? (N,S,E,W):` | `Who will Transact-`, `DIRECT-` | overworld.py, town.py |
 | talk lines (TLK files) | `"Is it not lovely"` (quoted, mixed case) | the line as the C64 prints it, no quotes | town.py; assets/maps/*.json |
 | `WELCOME MY CHILD`, `EXPERIENCE MORE!`, `NO MORE!`, `SEEK YE, THE / MARK OF KINGS!`, `THOU ART GREATER` $6744-$67E8 | `Lord British says: 'Welcome my child.. Experience more!'`, `Thou hast been advanced!` | `WELCOME MY CHILD` / the answer | town.py |
-| `Unlock-` `WHOSE KEY-` $680A/$6823 | `UNLOCK> Which party member? (1-4):`, `Unlocked!`, `Can't!` | `Unlock- WHOSE KEY-` then `DIRECT-` (the port keeps member first), silent on success, `NOT HERE!` | overworld.py, town.py |
+| `Unlock-` `WHOSE KEY-` $680A/$6823 | `UNLOCK> Which party member? (1-4):`, `Unlocked!` | `Unlock- WHOSE KEY-` then `DIRECT-` (the port keeps member first; arrows don't answer the member prompt), silent on success, `NOT HERE!` | overworld.py, town.py, ui/text_log.py |
+| `CAN'T!` $8FE7 | `Can't!` (Unlock with no door, a locked door the key won't open) | `CAN'T!` | overworld.py, town.py |
 | `Volume ` `ON!`/`OFF!` $685A-$6878 | `Volume: Sound and Music ENABLED.` / `MUTED.` | `Volume ON!` / `Volume OFF!` | overworld.py, town.py |
 | `Yell, whom?-` $696C, `CMD:-` | `YELL> Which party member? (1-4):`, `Yell what?` | C64 | overworld.py, town.py, dungeon_screen.py |
 | `Ztats for # - ` $69C7 | `Ztats for #-`, `Zstats: X (WIZARD)` | `Ztats for # - `; the window, no line | member_prompts.py |
@@ -118,6 +120,7 @@ Autoplay reads none of these lines (it reads only prompts, and the log for `not 
 | (none) | `The Card of X vanishes into the machine!`, `The machine screams! Spirits strike X!` | dropped (the flicker or the death is the answer) | final.py |
 | `CONGRATULATIONS! / THOU HAST / COMPLEATED / EXODUS: ULTIMA 3 / IN` END $9400 | `CONGRATULATIONS! Thou hast compleated EXODUS: ULTIMA III in` | the C64's, in one line | final.py (the victory page keeps its own) |
 | END epilogue $9496-$958F | already the same | unchanged | final.py |
+| (the victory page) | `CONGRATULATIONS! THOU HAST COMPLEATED EXODUS: ULTIMA III IN` | kept ours: the log line is the C64's `ULTIMA 3`, the page (our own screen) keeps `ULTIMA III` | final.py `PAGE_LINES` |
 
 ## Dungeons and shrines
 
@@ -139,7 +142,13 @@ Autoplay reads none of these lines (it reads only prompts, and the log for `not 
 | `A RED HOT ROD / IN THE WALL, WHO / WILL TOUCH?-` $9148, `IT LEFT A MARK!` $91BD | `... who will touch? (1-4):`, `You touch the Mark of Kings!` | C64 | dungeon_screen.py, world/dungeon.py |
 | misty writings TLKM-TLKS | mixed-case copies | the C64 lines (two spelling fixes above) | assets/maps/m, fire, time, p, perinian, mine, dardin.json |
 | `WHO ENTERS?-` $5992, `OFFERING*100-`, `THEN BE OFF!`, `WELCOME TO THE / SHRINE OF` (SHNE) | `Who enters?-`, `Offering*100-`, `Then be off!`, `Welcome to the Shrine of Wisdom` | C64 | world/shrine.py |
+| `NOT HERE!` $521E | `No fountain here!`, `No Mark here!` | `NOT HERE!` | world/dungeon.py |
+| `NO SUCH PLAYER!` $6529 | `Invalid member #!` (dungeon member prompts) | `NO SUCH PLAYER!` | dungeon_screen.py |
 | kept ours | `LVL: 1  DIR: NORTH` (dungeon HUD) | kept: the C64's `LVL:00` and heading sit in its own frame | dungeon_screen.py |
+
+## The fallback shop
+
+The generic shop in `screens/town.py` (for vendor classes the dialogs don't cover) keeps its flow and prompt (autoplay answers it), but its lines are the C64 shops': `Thank you, come again!` (SHP5), `I'm sorry but you haven't the gold!` (SHP3), `Here you are may it serve well!` / `... you well!` (SHP3/SHP4), `May you ride fast and true!` (SHP7, a horse), `WHAT?` for an unknown ware. Lines with no C64 twin take its style: `BOUGHT 5 TORCHES`, `BOUGHT 25 FOOD`, `SERANA HEALED` / `CURED` / `RESURRECTED`.
 
 ## Not changed in this pass
 

@@ -471,7 +471,11 @@ class CombatArena:
             # own R prompt passes the turn itself, CombatScreen
             # _prompt_ready_weapon); the result lines are Java's.
             ok = member.ready_weapon(act.weapon, self.asset_mgr)
-            res = ActionResult(success=ok, action=act, message="Success!" if ok else "Failed!")
+            from py_exodus.c64_text import weapon_name
+
+            # C64 $65C0 / $65A6: "<NAME> READY" or "NOT ALLOWED!".
+            msg = f"{weapon_name(act.weapon)} READY" if ok else "NOT ALLOWED!"
+            res = ActionResult(success=ok, action=act, message=msg)
         elif act.type == ActionType.PASS:
             # Java CombatScreen.java:292: the SPACE keypress logs "Pass" —
             # no member named, no turn summary.

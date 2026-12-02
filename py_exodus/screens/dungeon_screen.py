@@ -671,7 +671,7 @@ class DungeonScreen(BaseScreen):
                 idx = -1
             member = self.party.get_member(idx)
             if member is None:
-                self.text_log.add_message("Invalid member #!")
+                self.text_log.add_message("NO SUCH PLAYER!")  # C64 $6529
                 self.error_tone()  # No such player, UltimaMain.c:1598
             elif member.is_disabled():
                 # LairWare GetChest (UltimaMain.c:1601-1604): CheckAlive

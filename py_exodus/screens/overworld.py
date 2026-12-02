@@ -1235,7 +1235,7 @@ class OverworldScreen(BaseScreen):
             self.error_tone()  # NotHere, UltimaMain.c:2408
             return
         if self.game_map is None:
-            self.text_log.add_message("Can't!")
+            self.text_log.add_message("CAN'T!")  # C64 $8FE7
             self.error_tone()  # NotHere, UltimaMain.c:2412
             return
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): unlocking consumes one key (GBC menucmd2.c:1595-1650)
@@ -1253,7 +1253,7 @@ class OverworldScreen(BaseScreen):
             if getattr(member, "keys", 0) <= 0:
                 self.text_log.add_message("NONE LEFT!")
             else:
-                self.text_log.add_message("Can't!")
+                self.text_log.add_message("CAN'T!")  # C64 $8FE7
                 self.error_tone()  # not a door: NotHere, UltimaMain.c:2412
 
     def _toggle_volume(self) -> None:

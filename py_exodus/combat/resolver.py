@@ -753,6 +753,7 @@ def resolve_monster_ranged_attack(
     context_map_id: int | None = None,
     ship_battle: bool = False,
     members: list[Any] | None = None,
+    target_slot: int | None = None,
 ) -> AttackResolution:
     """Resolve a monster's ranged bolt vs a party member (Java
     ``CombatScreen.rangedAttackAt``, CombatScreen.java:591-678).
@@ -778,7 +779,13 @@ def resolve_monster_ranged_attack(
     # _deal_monster_damage_to_member (PartyMember.applyDamage) chokepoint.
     # damage totals the individual rolls; killed reports any member lost.
     if ship_battle:
-        roster = members if members is not None else [target_player]
+        # ``members`` is the whole party in slot order (dead members kept
+        # in place), so PLR-n is the slot; without it the lone target is
+        # numbered by ``target_slot`` (0-based), PLR-1 when that is unknown.
+        if members is not None:
+            slots = list(enumerate(members))
+        else:
+            slots = [(target_slot or 0, target_player)]
         total = 0
         killed = False
         # Playtest-1 fix batch, item 4 (user-approved affordance deviating
@@ -788,9 +795,10 @@ def resolve_monster_ranged_attack(
         # already mirrors. Zero-damage blows stay silent (a blow that takes
         # nothing is a miss for the transcript's purpose).
         lines: list[str] = []
-        for n, member in enumerate(roster, start=1):
+        for slot, member in slots:
             if _member_is_dead(member):
                 continue
+            n = slot + 1
             amount = random.randrange(78)
             _deal_monster_damage_to_member(member, amount)
             total += amount
@@ -888,6 +896,7 @@ def resolve_monster_attack(
     context_map_id: int | None = None,
     ship_battle: bool = False,
     members: list[Any] | None = None,
+    target_slot: int | None = None,
 ) -> AttackResolution:
     """Resolve an attack by a monster against a player character."""
     if is_ranged:
@@ -898,6 +907,7 @@ def resolve_monster_attack(
             context_map_id=context_map_id,
             ship_battle=ship_battle,
             members=members,
+            target_slot=target_slot,
         )
     return resolve_monster_melee_attack(
         monster, target_player, armor_def=armor_def, context_map_id=context_map_id

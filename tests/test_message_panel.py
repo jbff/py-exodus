@@ -69,3 +69,23 @@ def test_the_short_window_keeps_three_rows():
     log = TextLog(wrap_width=64)
     log.render(pygame.Surface((960, 600)), rect=pygame.Rect(0, 528, 528, 72))
     assert log.visible_rows == 3
+
+
+@pytest.mark.parametrize("prompt", ["Unlock- WHOSE KEY-", "Cast by whom?-", "Join gold to-"])
+def test_arrow_keys_do_not_answer_member_prompts(prompt):
+    """Review 2026-12-02: "Unlock- WHOSE KEY-" asks for a member, so an
+    arrow must not send NORTH as the answer."""
+    log = TextLog(wrap_width=64)
+    got: list[str] = []
+    log.prompt(prompt, got.append)
+    log.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP, unicode=""))
+    assert got == [] and log.is_waiting_for_input
+
+
+@pytest.mark.parametrize("prompt", ["DIRECT-", "DIR-", "DAGGER ATTACK DIR-", "Attack-", "Look-"])
+def test_arrow_keys_answer_the_c64_direction_prompts(prompt):
+    log = TextLog(wrap_width=64)
+    got: list[str] = []
+    log.prompt(prompt, got.append)
+    log.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP, unicode=""))
+    assert got == ["NORTH"]
