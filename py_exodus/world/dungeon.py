@@ -567,7 +567,7 @@ class DungeonCamera:
         if self.asset_mgr is None:
             return None
         try:
-            tile = self.asset_mgr.get_tile_surface(name)
+            tile = self.asset_mgr.overlay_sprite(name)
         except (KeyError, FileNotFoundError, pygame.error):
             return None
         scale = max(1, px_h) / tile.get_height()

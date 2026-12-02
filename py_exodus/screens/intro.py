@@ -345,7 +345,7 @@ class IntroScreen(BaseScreen):
         if self.asset_mgr is None:
             return None
         try:
-            return self.asset_mgr.get_tile_surface(name, frame)
+            return self.asset_mgr.overlay_sprite(name, frame)
         except KeyError:
             return None
 
@@ -461,7 +461,7 @@ class IntroScreen(BaseScreen):
         if name is None:
             return None
         try:
-            return self.asset_mgr.get_tile_surface(name, self.anim)
+            return self.asset_mgr.overlay_sprite(name, self.anim)
         except KeyError:
             return None
 
