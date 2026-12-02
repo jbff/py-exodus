@@ -23,7 +23,6 @@ import pygame
 from py_exodus import audio as sfx
 from py_exodus.audio import SONG_SILENCE, TITLE_SONGS, play_song
 from py_exodus.screens.base import BaseScreen
-from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.text_log import get_hud_font
 
 #: C64-style title art (assets/graphics/title, user 2026-11-23), 236x67 and
@@ -474,7 +473,6 @@ class IntroScreen(BaseScreen):
             for v in ((bg, value) if bg != value else (value,)):
                 t = self._tile(v)
                 if t is not None:
+                    # An attack is the tile set's own burst tile, as in combat
+                    # (user 2026-12-02: the View matches the chosen set).
                     self.canvas.blit(pygame.transform.scale(t, r.size), r)
-                orb = HIT_ORB_COLOURS.get(self._tile_name(v) or "")
-                if orb is not None:  # an attack: combat's hit orb over the tile
-                    draw_hit_orb(self.canvas, r.center, orb, r.width / 16)
