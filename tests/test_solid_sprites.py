@@ -1,8 +1,8 @@
-"""Solid or overlay sprites, per tile set (user 2026-12-02: follow the set).
+"""Solid sprites (user 2026-12-02: every tile set, EGA included).
 
-The C64 and Apple II originals draw a sprite in place of the tile under it,
-black background and all (LairWare too, in play: CopyBits srcCopy). The
-other sets keep the overlay: black is see-through.
+The C64, Apple II and PC EGA originals draw a sprite in place of the tile
+under it, black background and all (LairWare too, in play: CopyBits
+srcCopy). The table stays per set so one set could go back to overlay.
 """
 from types import SimpleNamespace
 
@@ -23,14 +23,7 @@ from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.ui.renderer import WorldRenderer
 from py_exodus.world.loader import MapLoader
 
-EXPECTED = {
-    "ega": False,
-    "lairware": False,
-    "apple2": True,
-    "c64": True,
-    "mcga": False,
-    "ultima5": False,
-}
+EXPECTED = {name: True for name in LAIRWARE_TILESETS}
 SPRITES = ("ranger", "fighter", "orc", "frigate", "horse", "chest", "whirlpool",
            "moongate", "magic", "fire", "brigand")
 GRASS_SPOT = (42, 20)  # Sosaria: grass all round
@@ -51,7 +44,7 @@ def managers() -> dict[str, AssetManager]:
 def test_every_set_has_a_rule() -> None:
     assert set(SOLID_SPRITES) == set(LAIRWARE_TILESETS)
     assert SOLID_SPRITES == EXPECTED
-    assert sprites_solid(None) is SOLID_SPRITES[DEFAULT_TILESET] is False
+    assert sprites_solid(None) is SOLID_SPRITES[DEFAULT_TILESET] is True
     assert sprites_solid("C64") is True
 
 
@@ -98,25 +91,18 @@ def _party_on_grass(am: AssetManager) -> pygame.Surface:
     return surf
 
 
-def test_c64_party_on_grass_shows_its_black(managers) -> None:
-    am = managers["c64"]
+@pytest.mark.parametrize("name", list(LAIRWARE_TILESETS))
+def test_party_on_grass_shows_its_black(managers, name) -> None:
+    am = managers[name]
     got = _cell(_party_on_grass(am), 5, 5)
     ranger = _pixels(am.get_tile_surface("ranger", 0))
     assert got == ranger
     assert (0, 0, 0) in got
-    grass_only = set(_pixels(am.get_tile_surface("grass"))) - set(ranger)
-    assert grass_only and not grass_only & set(got)
-
-
-def test_ega_party_on_grass_shows_grass_through(managers) -> None:
-    am = managers["ega"]
-    got = _cell(_party_on_grass(am), 5, 5)
-    ranger = _pixels(am.get_tile_surface("ranger", 0))
+    # Where the ranger is black, the grass under it must not show.
     grass = _pixels(am.get_tile_surface("grass"))
     holes = [i for i, px in enumerate(ranger) if px == (0, 0, 0)]
-    assert holes
-    assert all(got[i] == grass[i] for i in holes)
     assert any(grass[i] != (0, 0, 0) for i in holes)
+    assert all(got[i] == (0, 0, 0) for i in holes)
 
 
 def _burst_on_orc(am: AssetManager, tile: str) -> list[tuple[int, int, int]]:
@@ -128,24 +114,10 @@ def _burst_on_orc(am: AssetManager, tile: str) -> list[tuple[int, int, int]]:
     return _cell(surf, 1, 1)
 
 
+@pytest.mark.parametrize("name", list(LAIRWARE_TILESETS))
 @pytest.mark.parametrize("tile", ["fire", "magic"])
-def test_c64_burst_replaces_the_monster(managers, tile) -> None:
-    am = managers["c64"]
+def test_burst_replaces_the_monster(managers, name, tile) -> None:
+    am = managers[name]
     got = _burst_on_orc(am, tile)
     assert got == _pixels(am.get_tile_surface(tile))
     assert (0, 0, 0) in got
-
-
-@pytest.mark.parametrize("tile", ["fire", "magic"])
-def test_ega_burst_shows_the_monster_through(managers, tile) -> None:
-    am = managers["ega"]
-    got = _burst_on_orc(am, tile)
-    burst = _pixels(am.get_tile_surface(tile))
-    under = pygame.Surface((TILE_SIZE, TILE_SIZE))
-    under.blit(am.get_tile_surface("grass"), (0, 0))
-    under.blit(am.get_tile_surface("orc"), (0, 0))
-    under_px = _cell(under, 0, 0)
-    holes = [i for i, px in enumerate(burst) if px == (0, 0, 0)]
-    assert holes
-    assert all(got[i] == under_px[i] for i in holes)
-    assert any(under_px[i] != (0, 0, 0) for i in holes)

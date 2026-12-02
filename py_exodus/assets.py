@@ -327,12 +327,15 @@ DEFAULT_TILESET = "ega"  # user 2026-11-22: closest to the old Java art
 # User 2026-12-02: follow the tile set; the original-platform sets are
 # solid. Change a set's look here and nowhere else.
 SOLID_SPRITES: dict[str, bool] = {
-    "lairware": False,
+    # User 2026-12-02: every set draws solid, as the C64, Apple II and PC
+    # EGA releases (and LairWare in play) did. Overlaying a monster's black
+    # onto water or grass is not original and made sea monsters look off.
+    "lairware": True,
     "apple2": True,
     "c64": True,
-    "ega": False,  # the PC EGA release drew solid too: undecided, overlay for now
-    "mcga": False,
-    "ultima5": False,
+    "ega": True,
+    "mcga": True,
+    "ultima5": True,
 }
 
 
