@@ -404,7 +404,7 @@ def _dungeon_screen(open_dmap, test_party, asset_mgr):
 def test_combat_screen_notifies_return_screen(asset_mgr, open_dmap, test_party):
     """Java CombatScreen.end (CombatScreen.java:579-587): returnScreen.endCombat
     runs once when the battle is acknowledged as over."""
-    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.screens.combat_screen import VICTORY_EXIT_DELAY, CombatScreen
     from py_exodus.world.loader import MapLoader
 
     loader = MapLoader(asset_mgr)
@@ -425,7 +425,8 @@ def test_combat_screen_notifies_return_screen(asset_mgr, open_dmap, test_party):
     )
     scr.arena.is_finished = True
     scr.arena.is_victory = True
-    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    # A won fight closes itself after the warbles, no key.
+    scr.update(VICTORY_EXIT_DELAY + 0.1)
     assert calls == [True]
 
 

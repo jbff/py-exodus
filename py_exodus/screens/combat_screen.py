@@ -57,6 +57,13 @@ if TYPE_CHECKING:
 # poll; the 47th pass of keyloop presses Space after 46 polls.
 COMBAT_PASS_POLLS = 0x2F - 1
 
+# The original's victory (C64 $8352-$8386): ****VICTORY!****'s warbles play
+# and the fight closes by itself, back to wherever the party was. No key
+# (user ruling 2026-12-02; LairWare Victory, UltimaSpellCombat.c:849-862,
+# redraws the map at once). The screen waits out the warbles on a game-time
+# timer, sound on or off: the length of assets/sound/u3_victory.wav.
+VICTORY_EXIT_DELAY = 3.74
+
 
 class CombatScreen(BaseScreen):
     """Interactive screen for 11x11 tactical turn-based combat encounters."""
@@ -122,6 +129,8 @@ class CombatScreen(BaseScreen):
 
         self._pending_action_type: ActionType | None = None
         self.awaiting_exit_ack = False
+        # Seconds left of the victory warbles; None until the fight is won.
+        self._victory_exit_timer: float | None = None
         self._end_combat_notified = False
         self.flash_timer: float = 0.0
         self.combat_fx: list[dict[str, Any]] = []
@@ -244,14 +253,15 @@ class CombatScreen(BaseScreen):
             debug.open_cheat_menu(self.text_log, self.party)
             return
 
-        # If combat is finished, any key acknowledges and exits
+        # A won fight closes by itself after the warbles (update); a key
+        # meanwhile is ignored, as the original's synchronous warble ignores
+        # it. A wipe waits for Enter/Space/Esc (LairWare CheckAllDead's
+        # WaitKeyMouse, UltimaMain.c:2786-2812).
         if self.arena.is_finished:
-            self._notify_end_combat()
-            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_ESCAPE):
-                if self.arena.is_defeat:
+            if self.arena.is_defeat:
+                self._notify_end_combat()
+                if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_ESCAPE):
                     self._handle_defeat_exit()
-                else:
-                    self.exit_screen()
             return
 
         # PageUp/PageDown always scroll the text log back (arrow keys scroll
@@ -788,12 +798,13 @@ class CombatScreen(BaseScreen):
         if self.arena.is_finished:
             if self.arena.is_victory:
                 self.text_log.add_message("Victory!")
-                self.text_log.add_message("Press Enter to continue.")
+                self._victory_exit_timer = VICTORY_EXIT_DELAY
                 if self.audio is not None:
                     # The original's victory: the music stops for
                     # ****VICTORY!****'s warbles ($8352-$8386; LairWare
                     # Victory, UltimaSpellCombat.c:850), then the place's
-                    # song starts again (here when the fight closes). It
+                    # song starts again (here when the fight closes, by
+                    # itself once they end: update). It
                     # plays no fanfare (user ruling 2026-12-01: the
                     # original's music at the original's triggers).
                     self.audio.stop_music()
@@ -857,6 +868,9 @@ class CombatScreen(BaseScreen):
 
         # Ztats (DoStats, gUpdateWhere 9, UltimaMacIF.c:1384-1386) stops
         # FullUpdate, and so DoWind, while it is up.
+        if self.arena.is_victory and self.arena.is_finished and self._anim_stage is None:
+            self._victory_exit(dt)
+            return
         if self.stats_panel.inspect_index is None:
             realtime.advance_wind(self.party, dt)
         fx_dt = dt
@@ -901,6 +915,32 @@ class CombatScreen(BaseScreen):
                     self._execute_action(action)
                 except PartyDeathException:
                     self.check_party_death()
+
+    @property
+    def victory_exit_pending(self) -> bool:
+        """A won fight waiting out its warbles before it closes itself."""
+        return self.arena.is_finished and self.arena.is_victory and not self.is_finished
+
+    def _victory_exit(self, dt: float) -> None:
+        """Count the victory warbles down, then leave as the old Enter did.
+        The C64's warble is synchronous, so nothing else (wind included)
+        runs while it plays; the dying monsters' fx still finish."""
+        if self.is_finished:
+            return
+        for dm in list(self.dying_monsters):
+            dm["timer"] -= dt
+            if dm["timer"] <= 0:
+                self.dying_monsters.remove(dm)
+        if self._victory_exit_timer is None:  # won without the action path
+            self._victory_exit_timer = VICTORY_EXIT_DELAY
+        self._victory_exit_timer -= dt
+        if self._victory_exit_timer > 0:
+            return
+        self._victory_exit_timer = 0.0
+        self.combat_fx.clear()
+        self.dying_monsters.clear()
+        self._notify_end_combat()
+        self.exit_screen()
 
     def _reset_idle(self) -> None:
         self._idle_clock = type(self._idle_clock)()
