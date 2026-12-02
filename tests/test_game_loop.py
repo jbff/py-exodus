@@ -1675,80 +1675,72 @@ def test_ready_weapon_and_wear_armor_a_p_flow_and_inventory(pygame_setup, asset_
 
 
 def test_combat_screen_flash_and_visual_fx(pygame_setup, asset_mgr, sample_party):
-    """Verify combat screen flash on cast, projectile & hit bursts, and R/W prompts."""
+    """A cast inverts the board, then its bolt flies; a swing has its own
+    timeline (combat.fx); R/W prompts still open."""
     from py_exodus.world.loader import MapLoader
     loader = MapLoader(asset_mgr)
     c_map = loader.load_conflict_map(37)
     combat = CombatScreen(party=sample_party, combat_map=c_map, creature_tile="orc", asset_mgr=asset_mgr)
 
-    # Cast spell triggers flash_timer
+    # Cast spell inverts the board first
     active = combat.active_party_member
+    active.profession = Profession.WIZARD
     active.mp = 50
     combat._execute_action(Action.cast(Spell.FULGAR, direction=Direction.NORTH))
-    assert combat.flash_timer > 0.0
+    assert combat.flash_active
 
-    # Update past cast flash -> flash_timer hits 0 and spell projectile spawns
+    # Past the cast flash: the bolt is in the cast's timeline
     combat.update(0.2)
-    assert combat.flash_timer == 0.0
-    assert any(fx["type"] == "spell" for fx in combat.combat_fx)
+    assert not combat.flash_active
+    assert any(step.kind == "missile" for step in combat.last_fx)
 
-    # Weapon attack creates weapon combat FX
+    # Weapon attack: the swing's warble then the burst
     combat._execute_action(Action.attack(Direction.NORTH))
-    assert any(fx["type"] == "weapon" for fx in combat.combat_fx)
+    assert [step.kind for step in combat.last_fx][0] == "sound"
+    assert any(step.kind == "burst" for step in combat.last_fx)
 
     # Ready weapon in combat (K_r)
+    combat.flush_animations()
     combat.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
     assert "WEAPON-" in combat.text_log.current_prompt
 
 
 def test_combat_fx_only_for_real_projectile_spells(pygame_setup, asset_mgr, sample_party):
-    """Tracer FX fires only for real projectile spells (Task 5).
-
-    The synthetic-path fallback (combat_screen.py) must not animate
-    non-projectile casts; a missed real bolt still animates via the same
-    fallback (Java's projectile animation runs on misses too).
-    """
+    """A missile flies only for the five bolt spells: a refused cast and a
+    field spell (REPOND) draw none, even with a direction given."""
     from py_exodus.world.loader import MapLoader
     loader = MapLoader(asset_mgr)
     c_map = loader.load_conflict_map(37)
     combat = CombatScreen(party=sample_party, combat_map=c_map, creature_tile="orc", asset_mgr=asset_mgr)
 
-    def spell_fx_count() -> int:
-        return sum(1 for fx in combat.combat_fx if fx["type"] == "spell" and fx["path"])
+    def missiles() -> int:
+        return sum(1 for step in combat.last_fx if step.kind == "missile" and step.path)
 
-    # Case 1: a real projectile spell (MITTAR) — the tracer path reaches
-    # _render_combat_fx whether the bolt hit (real projectile_path) or
-    # missed (synthetic fallback path); FX also draws without errors.
+    # Case 1: a real projectile spell (MITTAR) flies, hit or miss, and draws.
     active = combat.active_party_member
+    active.profession = Profession.WIZARD
     active.mp = 50
-    before = spell_fx_count()
     combat._execute_action(Action.cast(Spell.MITTAR, direction=Direction.NORTH))
+    assert missiles() == 1
     combat.update(0.20)
-    assert spell_fx_count() > before
-    combat._render_combat_fx(pygame.Surface((100, 100)))
+    combat._render_combat_fx(pygame.Surface((176, 176)))
     combat.flush_animations()
 
-    # Case 2: non-projectile directional cast that REFUSES (APPAR_UNEM with
-    # no mana) — nothing happened, so no tracer path may reach
-    # _render_combat_fx. Each site executes the (idempotent) refusal.
+    # Case 2: a refused cast (APPAR_UNEM with no mana): no missile.
     active = combat.active_party_member
     active.mp = 0
-    before = spell_fx_count()
     res = combat.arena.execute_turn(Action.cast(Spell.APPAR_UNEM, direction=Direction.NORTH))
     combat._execute_action(res.action)  # refused casts are idempotent (mp stays 0)
-    combat.update(0.20)
     assert res.success is False
-    assert spell_fx_count() == before
+    assert missiles() == 0
+    combat.flush_animations()
 
-    # Case 3: successful NON-projectile cast (REPOND, cost 0, no projectile
-    # animation in Java) with a direction supplied — still no tracer.
+    # Case 3: a field spell (REPOND, cost 0) with a direction: no missile.
     active = combat.active_party_member
     active.mp = 50
     if not combat.arena.is_finished:
-        before = spell_fx_count()
         combat._execute_action(Action.cast(Spell.REPOND, direction=Direction.NORTH))
-        combat.update(0.20)
-        assert spell_fx_count() == before
+        assert missiles() == 0
 
 
 def test_zstats_displays_inventory(pygame_setup, asset_mgr, sample_party):
@@ -1828,46 +1820,35 @@ def test_overworld_creature_encounter_cleans_up_creature(pygame_setup, asset_mgr
 
 
 def test_combat_screen_mittar_visual_projectile(pygame_setup, asset_mgr, sample_party):
-    """Verify Mittar spellcast sets up blue projectile FX with travel trajectory and hit burst."""
+    """Mittar: the cast's flash, then the magic ball one square at a time
+    from the caster's side, then the burst or FAILED!; it all draws."""
+    from py_exodus.combat import fx
     from py_exodus.constants import Spell
     from py_exodus.world.loader import MapLoader
     loader = MapLoader(asset_mgr)
     c_map = loader.load_conflict_map("cnflct_a.json")
 
-    # Ensure member 0 has MP and can cast wizard spells
     m = sample_party.members[0]
+    m.profession = Profession.WIZARD
     m.mp = 50
 
     combat = CombatScreen(party=sample_party, combat_map=c_map, creature_tile="orc", asset_mgr=asset_mgr)
-    combat.combat_fx.clear()
+    combat._execute_action(Action.cast(Spell.MITTAR, direction=Direction.NORTH))
 
-    # Execute Mittar spell cast
-    cast_action = Action.cast(Spell.MITTAR, direction=Direction.NORTH)
-    combat._execute_action(cast_action)
-
-    # Check flash timer is set to 0.15s before projectile spawns
-    assert combat.flash_timer == pytest.approx(0.15, rel=1e-2)
-    assert combat.combat_fx == []
-
-    # Advance past cast flash so projectile spawns
-    combat.update(0.20)
-    assert combat.flash_timer == 0.0
-
-    # Check combat_fx has the projectile
-    assert len(combat.combat_fx) == 1
-    fx = combat.combat_fx[0]
-    assert fx["type"] == "spell"
-    assert fx["color"] == (0, 180, 255)  # Bright blue
-    assert fx["start_pos"] is not None
-    assert fx["target_pos"] is not None
-    assert fx["duration"] == 0.35
-
-    # Render into surface to ensure drawing works properly
+    kinds = [step.kind for step in combat.last_fx]
+    assert kinds[:2] == ["flash", "missile"]
+    missile = combat.last_fx[1]
+    assert missile.tile == fx.MAGIC_TILE
+    start = combat.arena.player_positions[0]
+    assert missile.path[0] == (start[0], start[1] - 1)
+    # The flash lasts 0.15 s with no sound, then the ball flies
+    assert combat.flash_active
     surf = pygame.Surface((640, 400))
     combat.render(surf)
-
-    # Update half-way (progress >= 0.5) to test hit burst rendering
-    combat.update(0.20)
+    combat.update(0.16)
+    assert combat._timeline.current is missile
+    combat.render(surf)
+    combat.update(fx.MISSILE_STEP * len(missile.path))
     combat.render(surf)
 
 

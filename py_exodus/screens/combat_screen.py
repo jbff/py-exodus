@@ -9,13 +9,12 @@ from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 
 from py_exodus import debug
 from py_exodus import audio as audio_mod
-from py_exodus.audio import spell_cast_sounds
+from py_exodus.combat import fx
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.combat.auto_combat import choose_auto_combat_action
 from py_exodus.combat.magic import (
     DIRECTIONAL_SPELLS,
     TARGETED_MEMBER_SPELLS,
-    PROJECTILE_SPELLS,
     get_castable_spell_types,
     resolve_spell,
 )
@@ -148,12 +147,16 @@ class CombatScreen(BaseScreen):
         # Seconds left of the victory warbles; None until the fight is won.
         self._victory_exit_timer: float | None = None
         self._end_combat_notified = False
-        self.flash_timer: float = 0.0
-        self.combat_fx: list[dict[str, Any]] = []
+        # The monsters (and members) a blow kills, drawn until its burst
+        # ends.
         self.dying_monsters: list[dict[str, Any]] = []
+        # The blow being shown (combat.fx): "player" while an action's
+        # timeline plays, "monsters" while the monsters' turns do.
         self._anim_stage: str | None = None
-        self._pending_fx: dict[str, Any] | None = None
-        self._pending_dying: list[dict[str, Any]] = []
+        self._timeline: fx.FxTimeline | None = None
+        # The last action's and the last monster round's steps.
+        self.last_fx: list[fx.FxStep] = []
+        self.last_monster_fx: list[fx.FxStep] = []
         self._pending_action: Action | None = None
         self._pending_res: Any = None
         self.auto_combat: bool = False
@@ -538,9 +541,8 @@ class CombatScreen(BaseScreen):
         if self._anim_stage is not None:
             self.flush_animations()
 
-        active_before = self.active_party_member
+        self.last_fx = []
         p_idx = self.arena.active_party_member_idx
-        start_pos = self.arena.player_positions.get(p_idx, (5, 5))
 
         # Snapshot living monsters to keep dying monsters visible during hit
         # animations. Hidden camouflaged monsters are excluded: Java never
@@ -561,143 +563,177 @@ class CombatScreen(BaseScreen):
                 "name": mb["name"],
                 "x": mb["x"],
                 "y": mb["y"],
-                "timer": 0.35,
             }
             for mb in monsters_before
             if mb["obj"] not in current_living_objs
         ]
 
-        self._pending_dying = pending_dying
+        # The monsters this action kills stay drawn until their burst ends
+        # (LairWare DamageMonster takes the tile off after ShowHit).
+        self.dying_monsters = pending_dying
         self._pending_action = action
         self._pending_res = res
-        self._pending_fx = None
 
         if action.type == ActionType.CAST:
-            spell_obj = action.spell
-            s_name = getattr(spell_obj, "name", str(spell_obj)).upper()
-            if "FULGAR" in s_name:
-                color = (255, 60, 60)
-            elif "DECORP" in s_name:
-                color = (200, 60, 255)
-            else:
-                color = (0, 180, 255)
-
-            target_pos = None
-            path = []
-            hit = False
-            if res.spell_res is not None:
-                path = res.spell_res.projectile_path
-                target_pos = res.spell_res.target_pos
-                hit = res.spell_res.hit
-
-            # Java animates a projectile tracer ONLY for the directional bolt
-            # branch (SpellUtil.spellMagicAttack) — the five real projectile
-            # spells. A missed bolt still animates (the synthetic path is what
-            # carries it), but every other cast — refusals and effect-only
-            # spells — draws no tracer.
+            # Flashriek's sparkle and warble under the inverted board, then
+            # the bolt and its burst, a burst per monster a field spell
+            # strikes, or FAILED! (combat.fx). Logs and the monsters wait
+            # for the timeline.
             resolved_spell = resolve_spell(getattr(action, "spell", None))
-            if not path and resolved_spell in PROJECTILE_SPELLS and action.direction:
-                d = action.direction
-                for step in range(1, 6):
-                    step_x = start_pos[0] + d.dx * step
-                    step_y = start_pos[1] + d.dy * step
-                    if 0 <= step_x < COMBAT_WIDTH and 0 <= step_y < COMBAT_HEIGHT:
-                        path.append((step_x, step_y))
-                        target_pos = (step_x, step_y)
-
-            if not target_pos and path:
-                target_pos = path[-1]
-
-            if path or target_pos:
-                self._pending_fx = {
-                    "type": "spell",
-                    "color": color,
-                    "start_pos": start_pos,
-                    "path": path,
-                    "target_pos": target_pos,
-                    "hit_tile": "magic" if hit else None,
-                    "duration": 0.35,
-                    "timer": 0.35,
-                }
-
-            # Phase 1: cast flash + the spell's sounds; bolt & logs wait
-            # until the flash ends. As in the original, the outcome
-            # (FAILED!'s chirp, or a hit per target struck) follows the
-            # cast's sparkle and warble: asked for together, the audio
-            # layer plays them as one event, in order.
-            self.flash_timer = 0.15
-            self._anim_stage = "cast_flash"
-            if self.audio is not None:
-                for name in spell_cast_sounds(res.spell_res, resolved_spell):
-                    self.audio.play_sfx(name)
-            return
-
-        if action.type == ActionType.ATTACK:
-            if self.audio is not None:
-                # The original's ATTACK ($81C2): the warble $FD($E0 + 8 *
-                # slot, 6), pitched by the member's party slot, then $F7 when
-                # the blow lands ($82A9). A swing refused on the EXODUS map
-                # still sounds: the warble comes before any check.
-                self.audio.play_sfx(audio_mod.attack_sound(p_idx))
-                if not res.attack_refused and res.attack_res is not None and res.attack_res.hit:
-                    self.audio.play_sfx(sfx.HIT)
-
-            if res.attack_res:
-                ares = res.attack_res
-                w_def = None
-                if self.asset_mgr and active_before and hasattr(active_before, "weapon"):
-                    w_name = active_before.weapon.value if hasattr(active_before.weapon, "value") else str(active_before.weapon)
-                    w_def = self.asset_mgr.get_weapon(w_name)
-
-                is_magic = w_def is not None and (w_def.magic or getattr(w_def, "hit_tile", "") == "magic")
-                hit_tile = "magic" if is_magic else "fire"
-                color = HIT_ORB_COLOURS[hit_tile]
-
-                target_pos = ares.target_pos
-                if not target_pos and ares.projectile_path:
-                    target_pos = ares.projectile_path[-1]
-
-                path = ares.projectile_path if ares.projectile_path else ([target_pos] if target_pos else [])
-                self.combat_fx.append({
-                    "type": "weapon",
-                    "color": color,
-                    "start_pos": start_pos,
-                    "path": path,
-                    "target_pos": target_pos,
-                    "hit_tile": hit_tile if ares.hit else None,
-                    "duration": 0.35,
-                    "timer": 0.35,
-                })
-                self._anim_stage = "projectile"
+            if self._start_fx(fx.spell_steps(res.spell_res, resolved_spell), "player"):
                 return
 
-        if self.audio is not None and action.type == ActionType.MOVE:
+        elif action.type == ActionType.ATTACK:
+            # CombatAttack (UltimaSpellCombat.c:1276-1352): the slot's warble
+            # $FD($E0 + 8 * slot, 6), the missile of a missile weapon, then
+            # the red ball (0x7A, every weapon) on the target and $F7 when
+            # the blow lands. A swing refused on the EXODUS map still
+            # sounds: the warble comes before any check.
+            steps = fx.attack_steps(p_idx, res.attack_res, bool(res.attack_refused), fx.FIRE_TILE)
+            if self._start_fx(steps, "player"):
+                return
+
+        elif self.audio is not None and action.type == ActionType.MOVE:
             # A step is two footstep ticks ($7C8B); a refused one is
             # INVALID MOVE!'s error buzz ($809E).
             self.audio.play_sfx(sfx.WALK if res.success else sfx.ERROR)
 
         self._complete_pending_action()
 
-    def _complete_pending_action(self) -> None:
-        """Finish an action after its visual phase: flush logs, run monster turns, check end state."""
+    # --- The blow's timeline (combat.fx) -----------------------------------
+    def _fx_budget(self) -> float | None:
+        """Autoplay never waits on a sound (user 2026-12-02): a timeline
+        squeezes into one autoplay step; otherwise it takes its own time."""
+        from py_exodus.world import realtime
+
+        if not realtime.autoplay_on(self):
+            return None
+        step = getattr(self.manager, "autoplay_step_interval", None)
+        return float(step) if step else float(self.auto_combat_interval)
+
+    def _fx_sound_on(self) -> bool:
+        """Whether the steps wait for their sounds (LairWare's synchronous
+        PlaySoundFile): not without sound, and never under autoplay."""
+        from py_exodus.world import realtime
+
+        if self.audio is None or not getattr(self.audio, "enabled", True):
+            return False
+        return not realtime.autoplay_on(self)
+
+    def _sound_length(self, name: str) -> float:
+        length_of = getattr(self.audio, "sfx_length", None)
+        if callable(length_of):
+            try:
+                return float(length_of(name))
+            except Exception:
+                return 0.0
+        return audio_mod.sound_length(name)
+
+    def _start_fx(self, steps: list[fx.FxStep], stage: str) -> bool:
+        """Play ``steps``; the stage ("player" or "monsters") goes on when
+        they end. False (nothing started) for no steps."""
+        if stage == "player":
+            self.last_fx = list(steps)
+        else:
+            self.last_monster_fx = list(steps)
+        if not steps:
+            return False
+        self._timeline = fx.FxTimeline(
+            steps, self._sound_length, sound_on=self._fx_sound_on(), budget=self._fx_budget()
+        )
+        self._anim_stage = stage
+        finished, started = self._timeline.start()
+        self._on_fx_steps(finished, started)
+        if self._timeline is not None and self._timeline.done:
+            self._end_fx()
+        return True
+
+    def _on_fx_steps(self, finished: list[fx.FxStep], started: list[fx.FxStep]) -> None:
+        for step in started:
+            if step.kind == "log" and step.text:
+                self.text_log.add_message(step.text)
+            if step.sound and self.audio is not None:
+                self.audio.play_sfx(step.sound)
+        for step in finished:
+            if step.kind == "burst" and step.pos is not None:
+                # The ball comes off and the damage lands: a monster or
+                # member it killed leaves the board.
+                self.dying_monsters = [
+                    d for d in self.dying_monsters if (d["x"], d["y"]) != tuple(step.pos)
+                ]
+
+    def _end_fx(self) -> None:
+        stage = self._anim_stage
+        self._timeline = None
         self._anim_stage = None
-        if self._pending_dying:
-            self.dying_monsters.extend(self._pending_dying)
-            self._pending_dying = []
+        self.dying_monsters = []
+        if stage == "player":
+            self._complete_pending_action()
+        elif stage == "monsters":
+            self._finish_round()
+
+    def _complete_pending_action(self) -> None:
+        """Finish an action after its visual phase: flush logs, run the
+        monsters' turns (shown in turn) or check the end state."""
+        self._anim_stage = None
+        self._timeline = None
+        self.dying_monsters = []
 
         for msg in self.arena.log_messages:
             self.text_log.add_message(msg)
         self.arena.log_messages.clear()
 
+        self._pending_action = None
+        self._pending_res = None
+
         if self.arena.is_party_round_done and not self.arena.is_finished:
-            self.arena.execute_monster_turns()
+            board_before = {
+                idx: pos for idx, pos in self.arena.player_positions.items()
+                if self.party.get_member(idx) is not None and not self.party.get_member(idx).is_dead()
+            }
+            results = self.arena.execute_monster_turns() or []
+            if self._start_fx(self._monster_round_steps(results, board_before), "monsters"):
+                return
             for msg in self.arena.log_messages:
                 self.text_log.add_message(msg)
             self.arena.log_messages.clear()
+        self._finish_round()
 
-        self._pending_fx = None
-        self._pending_action = None
-        self._pending_res = None
+    def _monster_round_steps(
+        self, results: list[Any], board_before: dict[int, tuple[int, int]]
+    ) -> list[fx.FxStep]:
+        """The monsters' turns as one timeline: each attacker's lines, then
+        its sounds, missile and burst, in turn (combat.fx.monster_steps).
+        Lines the turns left that no attack carries come last. A member a
+        blow kills stays drawn until the burst on them ends."""
+        msgs = list(self.arena.log_messages)
+        steps: list[fx.FxStep] = []
+        for r in results:
+            mine = fx.monster_steps(r)
+            if mine and mine[0].kind == "log":
+                if r.message in msgs:
+                    msgs.remove(r.message)
+                else:
+                    mine = mine[1:]  # its line was not logged
+            steps.extend(mine)
+        if not steps:
+            return []  # nothing to show: the caller logs the lines at once
+        self.arena.log_messages.clear()
+        steps.extend(fx.FxStep("log", text=m) for m in msgs)
+        for idx, pos in board_before.items():
+            member = self.party.get_member(idx)
+            if member is not None and member.is_dead():
+                self.dying_monsters.append({
+                    "tile": getattr(member.profession, "tile", "fighter"),
+                    "name": str(idx + 1), "x": pos[0], "y": pos[1],
+                })
+        return steps
+
+    def _finish_round(self) -> None:
+        """The action and any monster turns shown: check the fight's end
+        and mark whose turn it is."""
+        self._anim_stage = None
+        self._timeline = None
 
         # Check end states. Java logs exactly one line via
         # GameScreen.endCombat (GameScreen.java:421-437): "Victory!" on a win,
@@ -735,15 +771,22 @@ class CombatScreen(BaseScreen):
             self._log_turn_marker()
 
     def flush_animations(self) -> None:
-        """Synchronously complete any pending animation stage and clear active FX."""
-        self.flash_timer = 0.0
-        self.combat_fx.clear()
-        self.dying_monsters.clear()
-        if self._anim_stage == "cast_flash":
-            self._pending_fx = None
-            self._complete_pending_action()
-        elif self._anim_stage == "projectile":
-            self._complete_pending_action()
+        """Synchronously complete any pending animation stage: the steps
+        not yet shown are skipped, their sounds asked for at once (one
+        event, played in order) and their lines logged."""
+        guard = 0
+        while self._timeline is not None and guard < 100:
+            guard += 1
+            rest = self._timeline.skip()
+            self._on_fx_steps(rest, rest)
+            self._end_fx()
+        if self._anim_stage is not None:  # a stage with no timeline left
+            stage, self._anim_stage = self._anim_stage, None
+            if stage == "player":
+                self._complete_pending_action()
+            elif stage == "monsters":
+                self._finish_round()
+        self.dying_monsters = []
 
     def _notify_end_combat(self) -> None:
         """Java CombatScreen.end (CombatScreen.java:579-587): at battle end
@@ -784,27 +827,17 @@ class CombatScreen(BaseScreen):
         if self.stats_panel.inspect_index is None:
             realtime.advance_wind(self.party, dt)
         fx_dt = dt
-        if self.auto_combat and self.auto_combat_interval < 0.12:
+        if (
+            self.auto_combat
+            and self.auto_combat_interval < 0.12
+            and not realtime.autoplay_on(self)  # autoplay: _fx_budget
+        ):
             fx_dt = dt * (0.12 / max(0.01, self.auto_combat_interval))
-        self.flash_timer = max(0.0, self.flash_timer - fx_dt)
-        for fx in list(self.combat_fx):
-            fx["timer"] -= fx_dt
-            if fx["timer"] <= 0:
-                self.combat_fx.remove(fx)
-        for dm in list(self.dying_monsters):
-            dm["timer"] -= fx_dt
-            if dm["timer"] <= 0:
-                self.dying_monsters.remove(dm)
-
-        if self._anim_stage == "cast_flash" and self.flash_timer <= 0:
-            if self._pending_fx is not None:
-                self.combat_fx.append(self._pending_fx)
-                self._pending_fx = None
-                self._anim_stage = "projectile"
-            else:
-                self._complete_pending_action()
-        elif self._anim_stage == "projectile" and not self.combat_fx:
-            self._complete_pending_action()
+        if self._timeline is not None:
+            finished, started = self._timeline.advance(fx_dt)
+            self._on_fx_steps(finished, started)
+            if self._timeline is not None and self._timeline.done:
+                self._end_fx()
 
         self._combat_idle(dt)
 
@@ -837,10 +870,6 @@ class CombatScreen(BaseScreen):
         runs while it plays; the dying monsters' fx still finish."""
         if self.is_finished:
             return
-        for dm in list(self.dying_monsters):
-            dm["timer"] -= dt
-            if dm["timer"] <= 0:
-                self.dying_monsters.remove(dm)
         if self._victory_exit_timer is None:  # won without the action path
             self._victory_exit_timer = VICTORY_EXIT_DELAY
         from py_exodus.world import realtime
@@ -854,7 +883,6 @@ class CombatScreen(BaseScreen):
         if self._victory_exit_timer > 0:
             return
         self._victory_exit_timer = 0.0
-        self.combat_fx.clear()
         self.dying_monsters.clear()
         self._notify_end_combat()
         self.exit_screen()
@@ -956,45 +984,42 @@ class CombatScreen(BaseScreen):
         self._render_ztats(surface, v_size)
 
     def _render_combat_fx(self, surface: pygame.Surface) -> None:
-        """Render active weapon/spell projectile travelling orbs and hit/fire bursts."""
-        for fx in self.combat_fx:
-            color = fx.get("color", (255, 85, 85))
-            duration = fx.get("duration", 0.35)
-            timer = fx.get("timer", 0.35)
-            start_pos = fx.get("start_pos")
-            target_pos = fx.get("target_pos")
-            hit_tile = fx.get("hit_tile")
+        """The step showing: the ball on its square of a missile's flight
+        (Shoot, one square per DrawMapPause), or the burst on its target."""
+        timeline = self._timeline
+        step = timeline.current if timeline is not None else None
+        if step is None:
+            return
+        if step.kind == "missile" and step.path:
+            i = min(len(step.path) - 1, int(timeline.progress() * len(step.path)))
+            self._blit_ball(surface, step.path[i], step.tile)
+        elif step.kind == "burst" and step.pos is not None:
+            self._blit_ball(surface, step.pos, step.tile)
 
-            progress = 1.0 - (timer / duration) if duration > 0 else 1.0
+    def _blit_ball(self, surface: pygame.Surface, pos: tuple[int, int], tile: str) -> None:
+        if self.asset_mgr is not None:
+            try:
+                img = self.asset_mgr.get_tile_surface(tile)
+                if img is not None:
+                    surface.blit(img, (pos[0] * TILE_SIZE, pos[1] * TILE_SIZE))
+                    return
+            except Exception:
+                pass
+        draw_hit_orb(
+            surface,
+            (pos[0] * TILE_SIZE + TILE_SIZE // 2, pos[1] * TILE_SIZE + TILE_SIZE // 2),
+            HIT_ORB_COLOURS.get(tile, HIT_ORB_COLOURS["fire"]),
+        )
 
-            # Draw projectile travelling from start_pos to target_pos
-            if start_pos and target_pos:
-                t_travel = min(1.0, progress / 0.7)
-                curr_x = start_pos[0] + (target_pos[0] - start_pos[0]) * t_travel
-                curr_y = start_pos[1] + (target_pos[1] - start_pos[1]) * t_travel
-                px = int(curr_x * TILE_SIZE + TILE_SIZE // 2)
-                py = int(curr_y * TILE_SIZE + TILE_SIZE // 2)
-
-                draw_hit_orb(surface, (px, py), color)
-            else:
-                path = fx.get("path", [])
-                for pt in path:
-                    px = pt[0] * TILE_SIZE + TILE_SIZE // 2
-                    py = pt[1] * TILE_SIZE + TILE_SIZE // 2
-                    draw_hit_orb(surface, (px, py), color)
-
-            # Hit burst on target once projectile arrives
-            if progress >= 0.5 and target_pos and hit_tile and self.asset_mgr is not None:
-                try:
-                    hit_surf = self.asset_mgr.get_tile_surface(hit_tile)
-                    if hit_surf is not None:
-                        surface.blit(hit_surf, (target_pos[0] * TILE_SIZE, target_pos[1] * TILE_SIZE))
-                except Exception:
-                    pass
+    @property
+    def flash_active(self) -> bool:
+        """The board is inverted: a cast's sound, or a monster's spell."""
+        step = self._timeline.current if self._timeline is not None else None
+        return step is not None and step.kind == "flash"
 
     def _apply_flash_invert(self, surface: pygame.Surface) -> None:
         """Invert viewport colors for classic spellcasting screen flash."""
-        if self.flash_timer > 0:
+        if self.flash_active:
             inv = pygame.Surface(surface.get_size())
             inv.fill((255, 255, 255))
             inv.blit(surface, (0, 0), special_flags=pygame.BLEND_SUB)

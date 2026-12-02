@@ -62,6 +62,10 @@ class SpellResult:
     # location, restorative prevalidation) return executed=False — the
     # refusal happened BEFORE anything ran, so the caster stays active.
     executed: bool = True
+    # The board squares a field spell struck, in order (LairWare BigDeath /
+    # Necorp draw the ball and play $F7 on each, UltimaSpellCombat.c:
+    # 475-521): the combat screen bursts each one (combat.fx).
+    struck: list[tuple[int, int]] = field(default_factory=list)
 
 
 # Spell name and synonym lookup table
@@ -692,6 +696,7 @@ def _apply_spell_effect(
     if spell == Spell.PONTORI:
         killed_count = 0
         kill_lines: list[str] = []
+        struck: list[tuple[int, int]] = []
         if arena is not None:
             # LairWare UltimaSpellCombat.c:253-256: `if (gMonType != 0x32)
             # { Failed(); return; }` before the g56E7 latch - the wrong type
@@ -719,6 +724,7 @@ def _apply_spell_effect(
                     and not m.is_dead
                     and (random.randrange(256) & 0x03) != 0
                 ):
+                    struck.append((m.x, m.y))
                     m.take_damage(m.hp)
                     if m.is_dead:
                         arena.last_monster_death_pos = (m.x, m.y)
@@ -733,12 +739,14 @@ def _apply_spell_effect(
                 message="\n".join(kill_lines),
                 targets_affected=killed_count,
                 spell=spell,
+                struck=struck,
             )
         return SpellResult(success=True, spell=spell)
 
     if spell == Spell.REPOND:
         killed_count = 0
         kill_lines = []
+        struck = []
         if arena is not None:
             # LairWare UltimaSpellCombat.c:191: `(gMonType != 0x30)` fails
             # before the g5521 latch is touched.
@@ -758,6 +766,7 @@ def _apply_spell_effect(
                     and not m.is_dead
                     and (random.randrange(256) & 0x03) != 0
                 ):
+                    struck.append((m.x, m.y))
                     m.take_damage(m.hp)
                     if m.is_dead:
                         arena.last_monster_death_pos = (m.x, m.y)
@@ -771,6 +780,7 @@ def _apply_spell_effect(
                 message="\n".join(kill_lines),
                 targets_affected=killed_count,
                 spell=spell,
+                struck=struck,
             )
         return SpellResult(success=True, spell=spell)
 
@@ -1135,6 +1145,7 @@ def _apply_group_damage(
         total_dmg = 0
         affected_count = 0
         kill_lines: list[str] = []
+        struck: list[tuple[int, int]] = []
         for m in list(arena.monsters):
             if not m.is_dead:
                 if spell == Spell.NECORP:
@@ -1144,6 +1155,7 @@ def _apply_group_damage(
                     # P-19, dropped the GBC monsterpower debuff).
                     m.hp = 5
                     affected_count += 1
+                    struck.append((m.x, m.y))
                     continue
                 # LairWare BigDeath (UltimaSpellCombat.c:482-483): the 75%
                 # roll per monster. ZXKUQYB and the nameless P are
@@ -1157,6 +1169,7 @@ def _apply_group_damage(
                     dmg = caster_char.int * 2
                 else:
                     dmg = 255
+                struck.append((m.x, m.y))  # the ball and $F7 come first (482-488)
                 if (getattr(m, "tile", "") or "").lower() == "lord_british":
                     continue  # DamageMonster spares Lord British (738)
                 if _lw_damage_monster(arena, m, dmg, caster_char):
@@ -1170,6 +1183,7 @@ def _apply_group_damage(
             damage=total_dmg,
             targets_affected=affected_count,
             spell=spell,
+            struck=struck,
         )
 
     return SpellResult(success=True, spell=spell)

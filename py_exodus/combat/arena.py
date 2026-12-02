@@ -1,12 +1,11 @@
 """11x11 Tactical Combat Arena, turn sequencing, monster AI, and victory/defeat management."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 import random
 from typing import TYPE_CHECKING, Any
 
-from py_exodus.audio import cue
 from py_exodus.aura import AuraType
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
@@ -30,7 +29,6 @@ from py_exodus.combat.resolver import (
 from py_exodus.entities.defs import CreatureDef
 from py_exodus.world.tile_effects import apply_effect_rolled
 from py_exodus.entities.party import PartyDeathException
-from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -146,6 +144,12 @@ class MonsterTurnResult:
     to_pos: tuple[int, int]
     attack_res: AttackResolution | None = None
     message: str = ""
+    # What the combat screen shows and sounds (combat.fx.monster_steps):
+    # "melee", "magic" or "shoot" ("" for a step); the member's square the
+    # attack was aimed at; the fire's squares.
+    fx: str = ""
+    target_pos: tuple[int, int] | None = None
+    path: list[tuple[int, int]] = field(default_factory=list)
 
 
 class CombatMonster:
@@ -984,15 +988,15 @@ class CombatArena:
             monster, list(self.party.members), context_map_id=self.context_map_id
         )
         if poke_res is not None:
-            # monmagic (UltimaSpellCombat.c:1150, "was Whine(0x40,0x40)"):
-            # the original's monster-spell warble $FD($40,$40) ($847E).
-            cue(sfx.MONSTER_SPELL)
-            self._cue_afternext(poke_res)
+            # monmagic (UltimaSpellCombat.c:1145-1153): the monster-spell
+            # warble $FD($40,$40) ($847E) under the inverted board, then
+            # afternext; the screen plays them (combat.fx.monster_steps).
             poke_member = (
                 self._member_at(*poke_res.target_pos)
                 if poke_res.target_pos is not None
                 else None
             )
+            poke_pos = self._member_pos(poke_member) or poke_res.target_pos
             return MonsterTurnResult(
                 monster_name=monster.name,
                 action_type="ranged",
@@ -1003,6 +1007,8 @@ class CombatArena:
                     poke_res.message,
                     self._monster_hit_affordance_lines(monster.name, poke_member, poke_res),
                 ),
+                fx="magic",
+                target_pos=poke_pos,
             )
 
         # UltimaSpellCombat.c:1141-1144, 1154-1164 (nextplr/monlb): step to
@@ -1094,7 +1100,6 @@ class CombatArena:
             is_ranged=False,
             context_map_id=self.context_map_id,
         )
-        self._cue_afternext(attack_res)
         return MonsterTurnResult(
             monster_name=monster.name,
             action_type="attack",
@@ -1105,6 +1110,8 @@ class CombatArena:
                 attack_res.message,
                 self._monster_hit_affordance_lines(monster.name, target_member, attack_res),
             ),
+            fx="melee",
+            target_pos=target_pos,
         )
 
     def _monster_shoot(
@@ -1114,8 +1121,8 @@ class CombatArena:
         steps along the heading to the board edge, over everything; the
         first member on its line takes the damage roll with no armour check
         (``goto c8777``, 1218-1226)."""
-        # The breath goes out with the original's falling sweep ($FB, $84BF).
-        cue(sfx.CANNON)
+        # The breath goes out with the original's falling sweep ($FB, $84BF)
+        # and lands with $F7 (1232): the screen plays them (combat.fx).
         hx, hy = heading
         x, y = monster.x, monster.y
         path: list[tuple[int, int]] = []
@@ -1133,7 +1140,6 @@ class CombatArena:
             )
 
             damage = lw_monster_damage(monster, member, self.context_map_id)
-            cue(sfx.HIT)  # UltimaSpellCombat.c:1232
             _deal_monster_damage_to_member(member, damage)
             attack_res = AttackResolution(
                 hit=True,
@@ -1154,6 +1160,9 @@ class CombatArena:
                     attack_res.message,
                     self._monster_hit_affordance_lines(monster.name, member, attack_res),
                 ),
+                fx="shoot",
+                target_pos=(x, y),
+                path=list(path),
             )
         return MonsterTurnResult(
             monster_name=monster.name,
@@ -1161,19 +1170,16 @@ class CombatArena:
             from_pos=from_pos,
             to_pos=path[-1] if path else from_pos,
             message="",
+            fx="shoot",
+            path=list(path),
         )
 
-    @staticmethod
-    def _cue_afternext(attack_res) -> None:
-        """A monster's blow (LairWare afternext, UltimaSpellCombat.c:
-        1196-1232): the original's swoosh ($F8, $8546), $F7 when it lands
-        ($85D7), then -PILFERRED! or -POISONED!'s chirp ($FA, $8691,
-        $86CD)."""
-        cue(sfx.SWOOSH)
-        if attack_res.hit:
-            cue(sfx.HIT)
-        if attack_res.poisoned or attack_res.stolen_item or attack_res.stolen_food or attack_res.stolen_gold:
-            cue(sfx.FAIL)
+    def _member_pos(self, member) -> tuple[int, int] | None:
+        """A member's square on the board, or None."""
+        for p_idx, pos in self._board_positions().items():
+            if self.party.members[p_idx] is member:
+                return pos
+        return None
 
     # --- A monster's blow, the C64 way --------------------------------------
     def _monster_hit_affordance_lines(self, monster_name: str, member, attack_res) -> list[str]:
