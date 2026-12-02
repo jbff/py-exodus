@@ -131,7 +131,7 @@ def test_load_dungeon_map(asset_mgr):
 
     # Level texts loaded from 0x800
     assert len(dmap.level_texts) == 8
-    assert dmap.level_texts[0] == "Perinian depths"
+    assert dmap.level_texts[0] == "PERINIAN DEPTHS"
 
     # Label override from maps.xml (e.g. MARK_KINGS at (15, 11, 0))
     assert dmap.get_tile(15, 11, 0) == DungeonTile.MARK_KINGS
@@ -326,8 +326,8 @@ def test_city_npc_dialogues_and_movement(asset_mgr):
     # NPC 20: "Phantom Fighter: The food stinks!"
     dialogues = [npc.conversation for npc in british.npcs if npc.conversation is not None]
     assert len(dialogues) > 0
-    assert any("Welcome all" in d for d in dialogues)
-    assert any("West 8, South 35" in d for d in dialogues)
+    assert any("WELCOME ALL" in d for d in dialogues)  # C64 TLKA
+    assert any("WEST-8, SOUTH-35" in d for d in dialogues)
 
     # Check movement behaviors (FIXED, WANDER, FOLLOW_AVATAR, ATTACK_AVATAR)
     movements = {npc.movement for npc in british.npcs}

@@ -795,7 +795,7 @@ def test_a_cast_works_fails_or_is_refused():
         success=False, spell=Spell.MITTAR, executed=False,
         message="Thou must indicate a direction to cast the spell!")) == []
     assert spell_cast_sounds(SpellResult(
-        success=False, spell=Spell.DAG_ACRON, executed=False, message="Not Here!")) == [sfx.FAIL]
+        success=False, spell=Spell.DAG_ACRON, executed=False, message="NOT HERE!")) == [sfx.FAIL]
     assert spell_cast_sounds(SpellResult(
         success=False, spell=Spell.ALCORT, executed=False,
         message="Hero is not poisoned.")) == [spell_sound(Spell.ALCORT), sfx.FAIL]
@@ -1009,7 +1009,7 @@ def test_hand_more_than_the_giver_has(cues):
     prompt_hand(log, party)
     for answer in ("1", "2", "F", "50"):
         log.submit_input(answer)
-    assert "Not enough!" in log.history[-1]
+    assert "NOT ENOUGH!" in log.history[-1]
     assert cues.played == [sfx.ERROR]
 
 
@@ -1022,7 +1022,7 @@ def test_readying_a_weapon_not_owned(cues, asset_mgr):
     prompt_ready_weapon(log, _party(), asset_mgr)
     log.submit_input("1")
     log.submit_input("P")
-    assert "Failed!" in log.history[-1]
+    assert "NOT OWNED!" in log.history[-1]
     assert cues.played == [sfx.ERROR]
 
 

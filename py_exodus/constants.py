@@ -5,9 +5,9 @@ from enum import Enum, IntFlag
 
 # --- Screen & Grid Dimensions ---
 SCREEN_WIDTH = 960
-SCREEN_HEIGHT = 600
+SCREEN_HEIGHT = 720
 BASE_WIDTH = 320
-BASE_HEIGHT = 200
+BASE_HEIGHT = 240
 SCALE = 3
 TILE_SIZE = 16
 VIEWPORT_TILES = 11

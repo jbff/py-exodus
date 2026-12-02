@@ -922,7 +922,7 @@ class DungeonState:
         ) or getattr(self.dmap, "name", "Dungeon")
         return DungeonEvent(
             type=DungeonEventType.EXIT_DUNGEON,
-            message=f"Leaving {label}!",
+            message="EXIT TO SOSARIA!",  # C64 $6D79
             x=self.x,
             y=self.y,
             z=self.z,
@@ -973,7 +973,7 @@ class DungeonState:
         if tile in _DOORWAY_TILES:
             evt = DungeonEvent(
                 type=DungeonEventType.BLOCKED,
-                message="Not here!",
+                message="NOT HERE!",
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -984,7 +984,7 @@ class DungeonState:
             self.dir = rotate(self.dir)
             evt = DungeonEvent(
                 type=DungeonEventType.TURNED,
-                message=f"Turned {side}, now facing {self.dir.name}.",
+                message=f"Turn {side}",  # C64 $8C76/$8CA2
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1034,7 +1034,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.BLOCKED,
-                    message="Blocked! You bump into a wall.",
+                    message="INVALID MOVE!",  # C64 $8CCD
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1081,7 +1081,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.PIT_TRAP,
-                    message="Pit!",
+                    message="ARGH!! A TRAP!!",  # C64 $8F45
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1111,7 +1111,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.GREMLINS,
-                    message="Gremlins!",
+                    message="GREMLINS!",  # C64 $910D
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1146,7 +1146,7 @@ class DungeonState:
 
         return DungeonEvent(
             type=DungeonEventType.MOVED,
-            message="Moved forward.",
+            message="Advance",  # C64 $8C01
             x=self.x,
             y=self.y,
             z=self.z,
@@ -1234,8 +1234,9 @@ class DungeonState:
             return DungeonEvent(
                 type=DungeonEventType.MESSAGE,
                 message=(
-                    "You see a vision of the Time Lord. He says... "
-                    "There is only one way. Love, Sol, Moons and Death. All else fails."
+                    # C64 $8EA0, its 16-column breaks reflowed
+                    "YOU SEE A VISION OF THE TIME LORD. HE TELLS YOU THE ONE "
+                    "WAY IS LOVE, SOL, MOONS & DEATH, ALL ELSE FAILS."
                 ),
                 **here,
             )
@@ -1247,7 +1248,7 @@ class DungeonState:
             )
             return DungeonEvent(
                 type=DungeonEventType.MESSAGE,
-                message=f"Misty Writings: {inscription}",
+                message=f"MISTY WRITING:\n{inscription}",  # C64 $8E5E
                 **here,
             )
         if tile == DungeonTile.WIND_TRAP:
@@ -1255,7 +1256,7 @@ class DungeonState:
             self.torchtime = 0
             return DungeonEvent(
                 type=DungeonEventType.WIND_TRAP,
-                message="Strange wind! Your torch goes out!",
+                message="STRANGE WIND!",  # C64 $90C6
                 **here,
             )
         if tile in FOUNTAIN_TILES:
@@ -1315,7 +1316,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.BLOCKED,
-                    message="No ladder up here!",
+                    message="INVALID CMD!",  # C64 $8CE7
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1329,7 +1330,7 @@ class DungeonState:
             # Reached surface level - exit dungeon
             return DungeonEvent(
                 type=DungeonEventType.EXIT_DUNGEON,
-                message="You climb out of the dungeon to the surface!",
+                message="EXIT TO SOSARIA!",  # C64 $6D79
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1343,7 +1344,7 @@ class DungeonState:
         return self._with_combat(
             DungeonEvent(
                 type=DungeonEventType.LADDER_UP,
-                message=f"Climbed up to level {self.z + 1}.",
+                message="Klimb",  # C64 $8D46
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1369,7 +1370,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.BLOCKED,
-                    message="No ladder down here!",
+                    message="INVALID CMD!",
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1387,7 +1388,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.BLOCKED,
-                    message="No ladder down here!",
+                    message="INVALID CMD!",
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1403,7 +1404,7 @@ class DungeonState:
         return self._with_combat(
             DungeonEvent(
                 type=DungeonEventType.LADDER_DOWN,
-                message=f"Climbed down to level {self.z + 1}.",
+                message="Descend",  # C64 $8D1B
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1418,7 +1419,7 @@ class DungeonState:
         if tile not in FOUNTAIN_TILES:
             return DungeonEvent(
                 type=DungeonEventType.BLOCKED,
-                message="No fountain here!",
+                message="NOT HERE!",  # C64 $521E
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1433,7 +1434,7 @@ class DungeonState:
             cue(sfx.ERROR)  # CAN'T!'s error buzz ($FF, $8FF4)
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
-                message="Can't",
+                message="CAN'T!",  # C64 $8FE7
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1446,7 +1447,7 @@ class DungeonState:
                 member.hp = member.max_hp
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
-                message="Ahh-Refreshing!",
+                message="HOW WONDERFUL!",  # C64 $9079 (heal)
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1458,7 +1459,7 @@ class DungeonState:
                 member.status = Status.GOOD
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
-                message="Hmmm--Delicious!",
+                message="AH! THAT'S NICE!",  # C64 $900E (cure)
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1482,7 +1483,7 @@ class DungeonState:
                     member.apply_damage(25)
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
-                message="Bleck--Nasty!",
+                message="ARGH! BLAH! YUK!",  # C64 $9092 (acid)
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1499,7 +1500,7 @@ class DungeonState:
                 member.status = Status.POISONED
                 return DungeonEvent(
                     type=DungeonEventType.FOUNTAIN,
-                    message="Argh-Choke-Gasp!",
+                    message="YUCK! HORRIBLE!",  # C64 $9041 (poison)
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1507,7 +1508,7 @@ class DungeonState:
                 )
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
-                message="Hmm--No Effect!",
+                message="NO EFFECT!",
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1518,7 +1519,7 @@ class DungeonState:
         # Plain fountain
         return DungeonEvent(
             type=DungeonEventType.FOUNTAIN,
-            message="Hmmm--No Effect!",
+            message="NO EFFECT!",
             x=self.x,
             y=self.y,
             z=self.z,
@@ -1539,7 +1540,7 @@ class DungeonState:
         if tile not in mark_tiles:
             return DungeonEvent(
                 type=DungeonEventType.BLOCKED,
-                message="No Mark here!",
+                message="NOT HERE!",  # C64 $521E
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1592,7 +1593,7 @@ class DungeonState:
 
         return DungeonEvent(
             type=DungeonEventType.MARK,
-            message=f"You touch the {name}!",
+            message="IT LEFT A MARK!",  # C64 $91BD
             x=self.x,
             y=self.y,
             z=self.z,
@@ -1615,7 +1616,7 @@ class DungeonState:
         if tile != DungeonTile.CHEST:
             return DungeonEvent(
                 type=DungeonEventType.BLOCKED,
-                message="Not Here!",
+                message="NOT HERE!",
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1628,7 +1629,7 @@ class DungeonState:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
             return DungeonEvent(
                 type=DungeonEventType.CHEST,
-                message="The Chest Holds: 0 Gold",
+                message="GOLD+0",  # C64 $5C3A
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1640,7 +1641,7 @@ class DungeonState:
         if member.is_disabled():
             return DungeonEvent(
                 type=DungeonEventType.BLOCKED,
-                message="Incapacitated!",
+                message="INCAPACITATED!",
                 x=self.x,
                 y=self.y,
                 z=self.z,

@@ -4277,13 +4277,13 @@ class AutoPlayController:
             return self._emit_key(state_machine, _char_to_key(self._hand_item[0]))
         if "which weapon:" in prompt or "which armour:" in prompt:
             return self._emit_key(state_machine, _char_to_key(self._hand_item[1]))
-        if "ready" in prompt and "member" in prompt:
+        if "ready" in prompt and ("member" in prompt or "#" in prompt):  # C64 "Ready for # - "
             return self._emit_key(state_machine, pygame.K_0 + self._ready_member_idx)
-        if "ready" in prompt or "weapon?" in prompt:
+        if "ready" in prompt or "weapon?" in prompt or prompt == "weapon-":
             return self._emit_key(state_machine, _char_to_key(self._ready_item_letter) or pygame.K_b)
-        if "wear" in prompt and "member" in prompt:
+        if "wear" in prompt and ("member" in prompt or "#" in prompt):  # C64 "Wear for # - "
             return self._emit_key(state_machine, pygame.K_0 + self._wear_member_idx)
-        if "wear" in prompt or "armor?" in prompt:
+        if "wear" in prompt or "armor?" in prompt or prompt == "armour-":
             return self._emit_key(state_machine, _char_to_key(self._wear_item_letter) or pygame.K_b)
         if "who is in need" in prompt:
             return self._emit_key(state_machine, pygame.K_0 + self._heal_patient_idx)
@@ -4311,7 +4311,7 @@ class AutoPlayController:
             return self._emit_key(state_machine, _char_to_key(self._shop_item_letter) or pygame.K_c)
         if "talk" in prompt or "which" in prompt or "who" in prompt:
             return self._emit_key(state_machine, pygame.K_0 + self._shop_member_idx)
-        if "direction" in prompt:
+        if "direct" in prompt:  # C64 DIRECT-
             return self._emit_key(state_machine, self._talk_dir_key)
         if "buy" in prompt and "sell" in prompt:
             return self._emit_key(state_machine, pygame.K_b)

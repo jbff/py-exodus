@@ -72,7 +72,7 @@ def test_getchestbooty_gold_30_to_100(monkeypatch):
         monkeypatch.setattr(chests, "random", Script([roll, 255]))
         lines = chests.open_chest(_party(m), m, disarmed=True)
         assert m.gold == want and lines.gold == want
-        assert lines == [f"The Chest Holds: {want} Gold"]
+        assert lines == [f"GOLD+{want}"]
 
 
 def test_getchestbooty_items_behind_one_quarter_gate(monkeypatch):
@@ -93,7 +93,7 @@ def test_getchestbooty_weapon_is_masked_roll(monkeypatch):
     m = _pm()
     monkeypatch.setattr(chests, "random", Script([50, 63, 0x0E, 0x05]))
     lines = chests.open_chest(_party(m), m, disarmed=True)
-    assert lines.item_lines == ["You found a Axe!"]
+    assert lines.item_lines == ["AND A AXE"]
     assert m.weapons[WeaponType.AXE] == 1
 
 
@@ -104,7 +104,7 @@ def test_getchestbooty_armour_after_weapon_zero(monkeypatch):
     m = _pm()
     monkeypatch.setattr(chests, "random", Script([50, 0, 200, 0x7E, 0x03]))
     lines = chests.open_chest(_party(m), m, disarmed=True)
-    assert lines.item_lines == ["You found a Leather!"]
+    assert lines.item_lines == ["AND LEATHER"]
     assert m.armors[ArmorType.LEATHER] == 1
 
 
@@ -131,7 +131,7 @@ def test_getchest_acid_trap_damage_masked_no_mark_of_fire(monkeypatch):
     # trap (0), disarm fails (255), acid (0 & 0), damage roll 0xFF & 0x37 = 55
     monkeypatch.setattr(chests, "random", Script([0, 255, 0, 0, 0xFF, 50, 255]))
     lines = chests.open_chest(_party(m, other), m)
-    assert lines[0] == "Acid Trap!"
+    assert lines[0] == "ACID TRAP!"
     assert m.hp == 300 - 55
     assert other.hp == 300
 
@@ -194,7 +194,7 @@ def test_getchest_opener_must_be_alive(overworld):
     _key(scr, pygame.K_1, "1")
     assert dead.gold == gold
     assert any(o.get("tile") == "chest" for o in scr.party.dynamic_objects)
-    assert "Incapacitated!" in scr.text_log.history[-1]
+    assert "INCAPACITATED!" in scr.text_log.history[-1]
 
 
 def test_getchest_town_opener_must_be_alive(town):
@@ -207,7 +207,7 @@ def test_getchest_town_opener_must_be_alive(town):
     _key(scr, pygame.K_g, "g")
     _key(scr, pygame.K_1, "1")
     assert ash.gold == gold
-    assert "Incapacitated!" in scr.text_log.history[-1]
+    assert "INCAPACITATED!" in scr.text_log.history[-1]
 
 
 # --- OtherCommand: Steal, Bribe, Dig, Pray, Search ----------------------------
@@ -254,7 +254,7 @@ def test_steal_roll_equal_to_factor_succeeds(asset_mgr, monkeypatch):
 def test_steal_fail_one_in_four_turns_guards_hostile(asset_mgr):
     """UltimaMain.c:2259-2269: on a failed roll ``if ((RandNum(0, 255) & 0x03)
     != 0) { "Failed!"; return; }`` else every guard (0x48) gets ctrl 0xC0
-    (attack) and "Watch out!"."""
+    (attack) and "WATCH OUT!"."""
     from py_exodus import special_commands as sc
     from py_exodus.constants import Direction
 
@@ -336,7 +336,7 @@ def test_other_needs_living_member(town):
     _key(scr, pygame.K_o, "o")
     _type(scr, "SEARCH\n")
     _key(scr, pygame.K_1, "1")
-    assert scr.text_log.history[-1] == "Incapacitated!"
+    assert scr.text_log.history[-1] == "INCAPACITATED!"
 
 
 # --- NegateTime / PeerGem: whose item -----------------------------------------
@@ -345,7 +345,7 @@ def test_other_needs_living_member(town):
 @pytest.mark.parametrize("where", ["overworld", "town"])
 def test_negatetime_asks_whose_powder(where, request):
     """UltimaMain.c:2122-2139: ``UPrintMessage(74); chnum = GetChar(); ...
-    if (Player[rosNum][39] < 1) { "None left!"; return; } Player[rosNum][39]--;
+    if (Player[rosNum][39] < 1) { "NONE LEFT!"; return; } Player[rosNum][39]--;
     gTimeNegate = 10;`` -- the chosen member pays (the port took the first
     member holding one)."""
     from py_exodus.aura import AuraType
@@ -370,7 +370,7 @@ def test_negatetime_asks_whose_powder(where, request):
 @pytest.mark.parametrize("where", ["overworld", "town"])
 def test_peergem_asks_whose_gem(where, request):
     """UltimaMain.c:2143-2159: ``UPrintMessage(75); chnum = GetChar(); ...
-    if (Player[rosnum][37] < 1) "None left!" else { [37]--; DrawMiniMap(); }``"""
+    if (Player[rosnum][37] < 1) "NONE LEFT!" else { [37]--; DrawMiniMap(); }``"""
     a, b = _pm("A"), _pm("B")
     a.gems, b.gems = 2, 2
     scr = request.getfixturevalue(where)(party=_party(a, b))
@@ -432,7 +432,7 @@ def test_exit_ship_at_open_sea(overworld):
 
 def test_exit_horse_only_on_grass(overworld, town):
     """UltimaMain.c:2523-2530: a horse is left only on grass (4) -- brush,
-    forest or a town floor answer "Not here!"."""
+    forest or a town floor answer "NOT HERE!"."""
     scr = overworld(40, 40)
     from py_exodus.assets import TileDef
 
@@ -526,7 +526,7 @@ def test_transact_needs_living_member(town):
     scr = town(party=_party(dead, _pm("Live")))
     _key(scr, pygame.K_t, "t")
     _key(scr, pygame.K_1, "1")
-    assert scr.text_log.history[-1] == "Incapacitated!"
+    assert scr.text_log.history[-1] == "INCAPACITATED!"
     assert not scr.text_log.is_waiting_for_input
 
 
@@ -544,7 +544,7 @@ def test_attack_in_town_fights_the_person(town):
     _key(scr, pygame.K_a, "a")
     _key(scr, pygame.K_LEFT)
     assert not scr.is_finished
-    assert scr.text_log.history[-1] == "Not Here!"
+    assert scr.text_log.history[-1] == "NOT HERE!"
     _key(scr, pygame.K_a, "a")
     _key(scr, pygame.K_RIGHT)
     assert scr.is_finished
@@ -594,7 +594,7 @@ def test_yell_takes_the_other_words(town):
     _key(scr, pygame.K_1, "1")
     _type(scr, "BRIBE\n")
     assert scr.text_log.is_waiting_for_input
-    assert "BRIBE" in scr.text_log.current_prompt
+    assert "WHOSE ACTION-" in scr.text_log.current_prompt
 
 
 # --- INSERT ---------------------------------------------------------------------
@@ -745,19 +745,19 @@ def _hand(scr, keys: str) -> None:
 
 def test_hand_food_and_gold(overworld):
     """UltimaMain.c:1790-1846: F/G ask an amount; more than the giver has is
-    "Not enough!", taking the taker past 9999 is "Too much!" (the port
+    "NOT ENOUGH!", taking the taker past 9999 is "TOO MUCH!" (the port
     handed only weapons and armour)."""
     a, b = _pm("A", food=500, gold=300), _pm("B", food=9900, gold=9990)
     scr = overworld(party=_party(a, b))
     _hand(scr, "12F50\n")
     assert (a.food, b.food) == (450, 9950)
     _hand(scr, "12F50\n")
-    assert scr.text_log.history[-1] == "Too much!"
+    assert scr.text_log.history[-1] == "TOO MUCH!"
     assert (a.food, b.food) == (450, 9950)
     _hand(scr, "21G9\n")
     assert (a.gold, b.gold) == (309, 9981)
     _hand(scr, "12G400\n")
-    assert scr.text_log.history[-1] == "Not enough!"
+    assert scr.text_log.history[-1] == "NOT ENOUGH!"
 
 
 def test_hand_gems_keys_powder_torches(overworld):
@@ -768,13 +768,13 @@ def test_hand_gems_keys_powder_torches(overworld):
     _hand(scr, "12EK2\n")
     assert (a.keys, b.keys) == (1, 2)
     _hand(scr, "12ET2\n")
-    assert scr.text_log.history[-1] == "Too much!"
+    assert scr.text_log.history[-1] == "TOO MUCH!"
     assert (a.torches, b.torches) == (5, 98)
 
 
 def test_hand_weapon_and_armour(town):
     """UltimaMain.c:1886-1939: W/A and the item letter; one of each goes
-    over; the readied weapon or worn armour stays ("In use!") unless the
+    over; the readied weapon or worn armour stays ("IN USE!") unless the
     giver has another."""
     a, b = _pm("A"), _pm("B")
     a.weapon = WeaponType.SWORD
@@ -782,12 +782,12 @@ def test_hand_weapon_and_armour(town):
     a.armors[ArmorType.CHAIN] = 1
     scr = town(party=_party(a, b))
     _hand(scr, "12WG")
-    assert scr.text_log.history[-1] == "In use!"
+    assert scr.text_log.history[-1] == "IN USE!"
     assert a.weapon == WeaponType.SWORD and b.weapons.get(WeaponType.SWORD, 0) == 0
     _hand(scr, "12AD")
     assert (a.armors[ArmorType.CHAIN], b.armors[ArmorType.CHAIN]) == (0, 1)
     _hand(scr, "12AD")
-    assert scr.text_log.history[-1] == "None!"
+    assert scr.text_log.history[-1] == "NONE!"
     a.weapons[WeaponType.SWORD] = 1
     _hand(scr, "12WG")
     assert (a.weapons[WeaponType.SWORD], b.weapons[WeaponType.SWORD]) == (0, 1)
@@ -906,8 +906,8 @@ def test_get_variants_move_monsters_once(overworld, keys):
 @pytest.mark.parametrize(
     "level, exp, kings, exodus, reason, text",
     [
-        (3, 299, True, False, "experience", "Experience more!"),
-        (3, 299, True, True, "experience", "Experience more!"),
+        (3, 299, True, False, "experience", "EXPERIENCE MORE!"),
+        (3, 299, True, True, "experience", "EXPERIENCE MORE!"),
         (25, 9999, True, False, "no_more", "No more!"),
         (25, 9999, True, True, "no_more", "No more!"),
         (5, 900, False, False, "mark", "Seek ye, the mark of kings!"),
@@ -915,7 +915,7 @@ def test_get_variants_move_monsters_once(overworld, keys):
 )
 def test_lord_british_refusal_messages(town, level, exp, kings, exodus, reason, text):
     """UltimaMain.c:2357-2380: each refusal has its own message -- 91
-    "Experience more!", 92 "No more!" at 25, 93 "Seek ye, the mark of
+    "EXPERIENCE MORE!", 92 "No more!" at 25, 93 "Seek ye, the mark of
     kings!" past level 4 without the Mark. LW's after-the-fall 263 "Sosaria
     thanks you!" is gone (user ruling 2026-11-25: the game ends when Exodus
     falls); an old won save (``exodus``) gets the same answers."""
@@ -1009,17 +1009,17 @@ def test_lettercommand_s_is_steal_on_the_surface(overworld):
     scr = overworld()
     _key(scr, pygame.K_s, "s")
     assert scr.text_log.is_waiting_for_input
-    assert "STEAL" in scr.text_log.current_prompt
+    assert "Plr to steal-" in scr.text_log.current_prompt
     _key(scr, pygame.K_1, "1")
     assert scr.text_log.is_waiting_for_input
-    assert "Direction" in scr.text_log.current_prompt
+    assert "DIRECT-" in scr.text_log.current_prompt
 
 
 def test_lettercommand_s_is_steal_in_town(town):
     """UltimaMain.c:1186: towns run the same LetterCommand, so S steals."""
     scr = town()
     _key(scr, pygame.K_s, "s")
-    assert "STEAL" in scr.text_log.current_prompt
+    assert "Plr to steal-" in scr.text_log.current_prompt
 
 
 def test_steal_is_not_an_other_word(town):
@@ -1063,7 +1063,7 @@ def test_look_names_the_tile(overworld, asset_mgr):
     assert scr.text_log.is_waiting_for_input
     assert "Look" in scr.text_log.current_prompt
     _key(scr, pygame.K_UP)
-    assert "Forest" in scr.text_log.history[-1]
+    assert "FOREST" in scr.text_log.history[-1]
 
 
 def test_look_names_a_monster_plural_outside_towns(overworld):
@@ -1076,10 +1076,10 @@ def test_look_names_a_monster_plural_outside_towns(overworld):
                      {"tile_name": "orc", "tile": "orc", "x": 39, "y": 40, "variant": 1}]
     _key(scr, pygame.K_l, "l")
     _key(scr, pygame.K_RIGHT)
-    assert "Orcs" in scr.text_log.history[-1]
+    assert "ORCS" in scr.text_log.history[-1]
     _key(scr, pygame.K_l, "l")
     _key(scr, pygame.K_LEFT)
-    assert "Goblins" in scr.text_log.history[-1]
+    assert "GOBLINS" in scr.text_log.history[-1]
 
 
 def test_look_names_a_town_person_singular(town):
@@ -1091,7 +1091,7 @@ def test_look_names_a_town_person_singular(town):
     scr.game_map.npcs = [MapNpc(18, "guard", 33, 32, 33, 32)]
     _key(scr, pygame.K_l, "l")
     _key(scr, pygame.K_RIGHT)
-    assert "Guard" in scr.text_log.history[-1]
+    assert "GUARD" in scr.text_log.history[-1]
     assert "Guards" not in scr.text_log.history[-1]
 
 
@@ -1200,7 +1200,7 @@ def test_enter_shrine_wording(overworld):
     enters?-`` (36) on an Ambrosia shrine."""
     from py_exodus.world import shrine
 
-    assert (shrine.MSG_WHO, shrine.PROMPT_WHO) == ("Enter shrine!", "Who enters?-")
+    assert (shrine.MSG_WHO, shrine.PROMPT_WHO) == ("Enter shrine!", "WHO ENTERS?-")
 
 
 def test_bribe_at_the_whirlpool_is_not_here_and_free(asset_mgr):

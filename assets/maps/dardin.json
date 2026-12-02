@@ -2322,14 +2322,14 @@
     ]
   ],
   "level_texts": [
-    "Dardin's Pit!",
-    "Secret slides!",
-    "Beware traps!",
-    "Ever adventure!",
-    "Gremlins!",
-    "Circle Death!",
-    "Colosal cavern!",
-    "Traps to gold!"
+    "DARDIN'S PIT!",
+    "SECRET SLIDES!",
+    "BEWARE TRAPS!",
+    "EVER ADVENTURE!",
+    "GREMLINS!",
+    "CIRCLE DEATH!",
+    "COLOSSAL CAVERN!",
+    "TRAPS TO GOLD!"
   ],
   "source": "dardin.ult"
 }

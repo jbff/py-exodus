@@ -4,7 +4,7 @@ USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): functional Other command
 (GBC menucmd3.c:1019-1236; menucmd2.c:1440-1540; LW UltimaMisc.c:2262-2503).
 
 GBC truth:
-- ``dobribe`` (menucmd3.c:1019-1103): <100 gold → "Cannot pay."; direction
+- ``dobribe`` (menucmd3.c:1019-1103): <100 gold → "NOT ENOUGH GOLD!"; direction
   target must be the guard tile (0x18) with a monster standing there; removal
   restores the underlying map byte and deducts 100 gold; a guard tile with no
   creature returns silently without deducting; any other tile → "NO EFFECT.".
@@ -148,7 +148,7 @@ class TestBribe:
             member, 10, 10, Direction.EAST, game_map
         )
 
-        assert message == "Cannot pay."  # LW "Not enough gold!" (UltimaMisc.c:2454)
+        assert message == "NOT ENOUGH GOLD!"  # LW "Not enough gold!" (UltimaMisc.c:2454)
         assert member.gold == 99
         assert npc in game_map.npcs  # not touched
 
@@ -227,7 +227,7 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(member), member, 10, 10, Direction.EAST, game_map, rng=SeqRandom(50)
         )
-        assert lines == ["The Chest Holds: 40 Gold"]
+        assert lines == ["GOLD+40"]
         assert member.gold == 40
         assert game_map.get_tile(13, 10).name == "floor"
 
@@ -237,7 +237,7 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(member), member, 10, 10, Direction.EAST, game_map, rng=SeqRandom(255, 0)
         )
-        assert lines == ["Watch out!"]
+        assert lines == ["WATCH OUT!"]
 
     def test_failure_plain(self):
         member = make_member()
@@ -245,7 +245,7 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(member), member, 10, 10, Direction.EAST, game_map, rng=SeqRandom(255, 3)
         )
-        assert lines == ["Failed."]
+        assert lines == ["FAILED!"]
 
     def test_thief_gets_plus_128(self, monkeypatch):
         from py_exodus.world import chests
@@ -255,7 +255,7 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(thief), thief, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(138)
         )
-        assert lines == ["The Chest Holds: 40 Gold"]
+        assert lines == ["GOLD+40"]
 
     def test_illusionist_in_the_plus_64_set(self, monkeypatch):
         from py_exodus.world import chests
@@ -265,14 +265,14 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(ill), ill, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74)
         )
-        assert lines == ["The Chest Holds: 40 Gold"]
+        assert lines == ["GOLD+40"]
 
     def test_druid_gets_neither_bonus(self):
         druid = make_member(prof=Profession.DRUID, dex=10)  # factor 10
         lines = special_commands.do_steal(
             make_party(druid), druid, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74, 1)
         )
-        assert lines == ["Failed."]
+        assert lines == ["FAILED!"]
 
     def test_alchemist_in_the_plus_64_set(self, monkeypatch):
         # LairWare StealDisarmFail (UltimaMisc.c:521-523) and the Book of
@@ -284,7 +284,7 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(alch), alch, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74)
         )
-        assert lines == ["The Chest Holds: 40 Gold"]
+        assert lines == ["GOLD+40"]
 
 
 class TestDig:
@@ -304,7 +304,7 @@ class TestDig:
 
         message = special_commands.do_dig(party, member, 33, 3, world)
 
-        assert message == "Exotics."  # exoticdat (menucmd3.c:1098-1103)
+        assert message == "EXOTICS!"  # exoticdat (menucmd3.c:1098-1103)
         assert member.weapons[WeaponType.EXOTIC] == 1
 
     def test_exotic_weapon_set_to_one(self):
@@ -315,7 +315,7 @@ class TestDig:
 
         message = special_commands.do_dig(party, member, 33, 3, world)
 
-        assert message == "Exotics."
+        assert message == "EXOTICS!"
         assert member.weapons[WeaponType.EXOTIC] == 1  # LW sets the count to 1
 
     def test_exotic_armor_site(self):
@@ -325,7 +325,7 @@ class TestDig:
 
         message = special_commands.do_dig(party, member, 19, 44, world)
 
-        assert message == "Exotics."
+        assert message == "EXOTICS!"
         assert member.armors[ArmorType.EXOTIC] == 1
 
     def test_other_site_no_effect(self):
@@ -342,19 +342,19 @@ class TestPray:
 
     def test_exodus_map_site_is_no_effect(self):
         # LW Pray answers only in Yew (UltimaMisc.c:2466-2481).
-        assert special_commands.do_pray(48, 48, MAP_NAME_TO_ID["EXODUS"]) == "No effect."
+        assert special_commands.do_pray(48, 48, MAP_NAME_TO_ID["EXODUS"]) == "NO EFFECT!"
 
     def test_exodus_other_tile_no_effect(self):
-        assert special_commands.do_pray(10, 10, MAP_NAME_TO_ID["EXODUS"]) == "No effect."
+        assert special_commands.do_pray(10, 10, MAP_NAME_TO_ID["EXODUS"]) == "NO EFFECT!"
 
     def test_yew_site(self):
         assert (
             special_commands.do_pray(48, 48, MAP_NAME_TO_ID["YEW"])
-            == "A vision appears: Yell 'EVOCARE'!"
+            == "YELL 'EVOCARE'"
         )
 
     def test_general_no_effect(self):
-        assert special_commands.do_pray(10, 10, 0) == "No effect."
+        assert special_commands.do_pray(10, 10, 0) == "NO EFFECT!"
 
 
 class TestSearch:
@@ -366,7 +366,7 @@ class TestSearch:
         for x, y, card_index in cases:
             member = make_member()
             message = special_commands.do_search(member, x, y, ambrosia)
-            assert message == "You found a Card with Strange Marks."
+            assert message == "A CARD, WITH STRANGE MARKS!"
             assert member.cards[card_index] == 1
 
     def test_repeat_grant_refused(self):
@@ -384,14 +384,14 @@ class TestSearch:
         member = make_member()
         assert (
             special_commands.do_search(member, 20, 20, MAP_NAME_TO_ID["AMBROSIA"])
-            == "No effect."
+            == "NO EFFECT!"
         )
         assert member.cards == [0, 0, 0, 0]
 
     def test_not_ambrosia(self):
         member = make_member()
-        assert special_commands.do_search(member, 4, 36, 0) == "No effect."
-        assert special_commands.do_search(member, 55, 27, MAP_NAME_TO_ID["DEATH"]) == "No effect."
+        assert special_commands.do_search(member, 4, 36, 0) == "NO EFFECT!"
+        assert special_commands.do_search(member, 55, 27, MAP_NAME_TO_ID["DEATH"]) == "NO EFFECT!"
         assert member.cards == [0, 0, 0, 0]
 
 
@@ -451,7 +451,7 @@ class TestScreenWiring:
         self._answer(town, "KISS")
 
         messages = "\n".join(str(m) for m in town.text_log.history)
-        assert "Nothing happened." in messages
+        assert "NO EFFECT!" in messages
         assert "smiles" not in messages  # the old KISS stub is gone
 
     def test_overworld_score_is_not_a_word(self, ow, sample_party):
@@ -462,7 +462,7 @@ class TestScreenWiring:
 
         joined = " ".join(str(m) for m in ow.text_log.history).replace("\n", " ")
         assert "score of" not in joined
-        assert "Nothing happened." in joined
+        assert "NO EFFECT!" in joined
 
     def test_overworld_dig_exotics(self, ow, sample_party, monkeypatch):
         sample_party.x, sample_party.y = 33, 3
@@ -472,14 +472,14 @@ class TestScreenWiring:
 
         assert sample_party.members[0].weapons[WeaponType.EXOTIC] == 1
         messages = "\n".join(str(m) for m in ow.text_log.history)
-        assert "Exotics." in messages
+        assert "EXOTICS!" in messages
 
     def test_overworld_pray_miss_is_gbc_no_effect(self, ow):
         self._key(ow, pygame.K_o)
         self._answer(ow, "PRAY")
 
         messages = "\n".join(str(m) for m in ow.text_log.history)
-        assert "No effect." in messages
+        assert "NO EFFECT!" in messages
 
     def test_overworld_steal_asks_like_anywhere(self, ow):
         # LW Steal is the S letter (UltimaMain.c:1186) and has no
@@ -488,7 +488,7 @@ class TestScreenWiring:
         self._key(ow, pygame.K_s)
 
         assert ow.text_log.is_waiting_for_input
-        assert "STEAL" in ow.text_log.current_prompt
+        assert "Plr to steal-" in ow.text_log.current_prompt
 
     def test_dungeon_other_refuses_outside_only_commands(self, pygame_setup):
         """Dungeon K_o prompts; BRIBE/STEAL/DIG take the GBC noeffectdat
@@ -507,7 +507,7 @@ class TestScreenWiring:
         self._answer(dungeon, "BRIBE")
         assert not dungeon.text_log.is_waiting_for_input
         messages = "\n".join(str(m) for m in dungeon.text_log.history)
-        assert "No effect." in messages
+        assert "NO EFFECT!" in messages
 
         for cmd in ("STEAL", "DIG"):
             self._key(dungeon, pygame.K_o)
@@ -515,7 +515,7 @@ class TestScreenWiring:
             # no member prompt opens for the refused commands
             assert not dungeon.text_log.is_waiting_for_input
         joined = "\n".join(str(m) for m in dungeon.text_log.history)
-        assert joined.count("No effect.") == 3
+        assert joined.count("NO EFFECT!") == 3
 
         self._key(dungeon, pygame.K_o)
         self._answer(dungeon, "SCORE")

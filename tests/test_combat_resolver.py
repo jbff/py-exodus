@@ -116,7 +116,7 @@ def test_thief_theft_carries_pilfered_message(monkeypatch):
             monster=CombatMonster(THIEF, 0, 0), target_player=member
         )
         if res.stolen_item is not None:
-            assert res.message == "PILFERED!"
+            assert res.message == ""  # the arena prints PLR-n-PILFERED!
             saw_theft = True
         else:
             assert res.message == ""
@@ -220,7 +220,7 @@ def test_poisoner_hit_carries_poisoned_message(monkeypatch):
     res = resolve_monster_attack(monster=monster, target_player=member)
     assert res.poisoned
     assert member.status == Status.POISONED
-    assert res.message == "POISONED!"
+    assert res.message == ""  # the arena prints PLR-n-POISONED!
 
     res = resolve_monster_attack(monster=CombatMonster(ORC, 0, 0), target_player=member)
     assert res.hit and not res.poisoned
@@ -235,7 +235,7 @@ def test_poison_on_a_miss(monkeypatch):
     member = Character("Hero", "M", hp=999, max_hp=999)
     res = resolve_monster_attack(monster=CombatMonster(PINCHER, 0, 0), target_player=member)
     assert not res.hit and res.poisoned and member.hp == 999
-    assert res.message == "POISONED!"
+    assert res.message == ""  # the arena prints PLR-n-POISONED!
 
 
 def test_already_poisoned_hit_stays_silent(monkeypatch):
@@ -428,7 +428,7 @@ def test_magic_wizard_pokes_distant_members(monkeypatch):
             monster=CombatMonster(WIZARD, 0, 0), members=members, context_map_id=None
         )
         assert res is not None
-        assert res.message == "Magic Blast!"
+        assert res.message == ""  # no "Magic Blast!" (C64)
         assert res.hit and res.killed is False
         assert [m.hp for m in members] == [
             999 - 9 if i == hit_index else 999 for i in range(2)
@@ -547,10 +547,10 @@ def test_ship_battle_cannonfire_hits_every_living_member(monkeypatch):
     # cannonfire hit line per member whose blow dealt damage (a blow that
     # rolls 0 stays silent; the dead member is never hit).
     msg_lines = res.message.split("\n")
-    assert msg_lines[0] == "Cannonball barrage!"
-    assert len(msg_lines) == 1 + sum(1 for r in rolls if r > 0)
-    for line in msg_lines[1:]:
-        assert line.startswith("Orc cannonfire hits ") and line.endswith(").")
+    # C64: one PLR-n-HIT! per member the barrage hurt, nothing else.
+    assert len(msg_lines) == sum(1 for r in rolls if r > 0)
+    for line in msg_lines:
+        assert line in ("PLR-1-HIT!", "PLR-3-HIT!")
     assert res.hit and res.result.name == "HIT"
     assert len(rolls) == 2  # one roll per living member, none for the dead one
     assert all(0 <= r < 78 for r in rolls)
@@ -581,11 +581,10 @@ def test_ship_battle_cannonfire_can_kill_and_reports_it(monkeypatch):
         ship_battle=True,
         members=[victim],
     )
-    assert res.message.startswith("Cannonball barrage!")
+
     # Playtest-1 item 4 affordance: the death rides its own line and the
     # killing blow is reported with its number (77 exactly).
-    assert "Hero falls!" in res.message
-    assert "Orc cannonfire hits Hero (-77)." in res.message
+    assert res.message == "PLR-1-HIT!\nKILLED!!!"
     assert res.killed
     assert victim.status == Status.DEAD
     assert victim.hp == 0
@@ -603,3 +602,17 @@ def test_necorp_hit_monster_melee_damage_is_untouched(monkeypatch):
     res = resolve_monster_attack(monster=monster, target_player=member)
     assert res.damage == 11
     assert member.hp == 999 - 11
+
+
+def test_ship_battle_cannonfire_numbers_the_lone_target_by_party_slot(monkeypatch):
+    """Review 2026-12-02: PLR-n is the party slot. Without the roster, the
+    lone target is numbered by ``target_slot``, not as PLR-1."""
+    monkeypatch.setattr(resolver_mod.random, "randrange", lambda n: 5)
+    victim = _placed_member(5, 5, hp=100)
+    res = resolve_monster_ranged_attack(
+        monster=CombatMonster(ORC, 0, 0),
+        target_player=victim,
+        ship_battle=True,
+        target_slot=2,
+    )
+    assert res.message == "PLR-3-HIT!"

@@ -116,10 +116,10 @@ def water_tile(asset_mgr):
 
 
 ENGULF_LINES = (
-    "A huge swirling Whirlpool engulfs you and your ship dragging both to a watery grave!",
-    "As the water enters your lungs you pass into Darkness!",
-    "You awaken on the shores of a forgotten Land.",
-    "Your ship and crew lost to the sea!",
+    "A HUGE SWIRLING --WHIRLPOOL-- ENGULFS YOU AND YOUR SHIP DRAGGING BOTH TO A WATERY GRAVE!",
+    "AS THE WATER ENTERS YOUR LUNGS YOU PASS INTO DARKNESS!",
+    "YOU AWAKEN ON THE SHORES OF A FORGOTTEN LAND. YOUR SHIP AND CREW LOST TO THE SEA!",
+    "YOUR SHIP AND CREW LOST TO THE SEA!",
 )
 
 
@@ -363,7 +363,7 @@ class TestFrigateBoarding:
             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b, unicode="b")
         )
         assert sample_party.transport == Transport.SHIP
-        assert any("Board Frigate!" in m for m in ow_real_move.text_log.history)
+        assert any("Board frigate!" in m for m in ow_real_move.text_log.history)
         assert frig not in sample_party.dynamic_objects
 
     def test_dropped_frigate_persists_through_save_round_trip(self, sample_party):

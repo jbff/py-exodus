@@ -79,7 +79,7 @@ def test_chest_gold_credits_member_not_party_pool(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["The Chest Holds: 41 Gold"]
+    assert lines == ["GOLD+41"]
     assert member.gold == 250 + 41
     assert other.gold == 250
     assert party.gold == 500 + 41
@@ -98,9 +98,9 @@ def test_chest_gold_value_range_30_to_100(monkeypatch):
         lines = open_chest(party, member, dungeon=False)
         delta = member.gold - before
         assert 30 <= delta <= 100
-        gold_line = f"The Chest Holds: {delta} Gold"
+        gold_line = f"GOLD+{delta}"
         assert gold_line in lines
-        assert lines.index(gold_line) == (1 if lines[0] == "Evaded!" else 0)
+        assert lines.index(gold_line) == (1 if lines[0] == "TRAP EVADED!" else 0)
         assert member.gold <= 9999
         assert other.gold == 250  # non-opening members are never credited
 
@@ -144,7 +144,7 @@ def test_acid_trap_damages_opener(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["Acid Trap!", "The Chest Holds: 41 Gold"]
+    assert lines == ["ACID TRAP!", "GOLD+41"]
     assert member.hp == 100 - 21
     assert member.status == Status.GOOD
     assert other.hp == 100  # acid hits only the opening member
@@ -175,7 +175,7 @@ def test_apply_fire_lava_below_zero_kills_without_raising_out_of_open_chest(monk
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["Acid Trap!", "The Chest Holds: 41 Gold"]
+    assert lines == ["ACID TRAP!", "GOLD+41"]
     assert member.hp == 0
     assert member.status == Status.DEAD
     assert member.is_dead()
@@ -191,7 +191,7 @@ def test_acid_trap_ignores_mark_of_fire(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["Acid Trap!", "The Chest Holds: 41 Gold"]
+    assert lines == ["ACID TRAP!", "GOLD+41"]
     assert member.hp == 100 - 21
     assert member.gold == 150 + 41
 
@@ -214,7 +214,7 @@ def test_gas_trap_poisons_whole_party(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["Gas Trap!", "The Chest Holds: 41 Gold"]
+    assert lines == ["GAS TRAP!", "GOLD+41"]
     assert member.status == Status.POISONED
     assert other.status == Status.POISONED
     assert already.status == Status.POISONED
@@ -248,7 +248,7 @@ def test_poison_trap_poisons_opener(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["Poison Trap!", "The Chest Holds: 41 Gold"]
+    assert lines == ["POISON TRAP!", "GOLD+41"]
     assert member.status == Status.POISONED
     assert member.hp == 100
 
@@ -269,10 +269,10 @@ def test_chest_trap_lw_typing_distribution_56_19_19_6(monkeypatch):
             counts[lines[0]] += 1
 
     assert counts == {
-        "Acid Trap!": 9,
-        "Poison Trap!": 3,
-        "Bomb Trap!": 3,
-        "Gas Trap!": 1,
+        "ACID TRAP!": 9,
+        "POISON TRAP!": 3,
+        "BOMB TRAP!": 3,
+        "GAS TRAP!": 1,
     }
 
 
@@ -298,7 +298,7 @@ def test_bomb_trap_damages_whole_party_living_only(monkeypatch):
 
     lines = open_chest(party, member, dungeon=True)
 
-    assert lines == ["Bomb Trap!"]
+    assert lines == ["BOMB TRAP!"]
     assert member.hp == 100 - (51 + 24)
     assert other.hp == 100 - 24
     assert dead.status == Status.DEAD
@@ -323,7 +323,7 @@ def test_bomb_trap_surface_band_8_to_127(monkeypatch):
         m_hp, o_hp = member.hp, other.hp
         m_damage = (i % 200) & 0x77  # the mask folds bit-3 rolls onto others
         lines = open_chest(party, member, dungeon=False)
-        assert lines == ["Bomb Trap!"]  # LW early return: no booty rolls at all
+        assert lines == ["BOMB TRAP!"]  # LW early return: no booty rolls at all
         assert member.hp == m_hp - (m_damage + 8)
         assert other.hp == o_hp - 127
 
@@ -384,7 +384,7 @@ def test_bomb_trap_single_death_does_not_raise(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["Bomb Trap!"]
+    assert lines == ["BOMB TRAP!"]
     assert member.status == Status.DEAD
     assert other.status == Status.GOOD
     assert other.hp == 92
@@ -402,14 +402,14 @@ def test_disarmed_chest_yields_gold_and_no_trap_roll(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False, disarmed=True)
 
-    assert lines == ["The Chest Holds: 41 Gold"]
+    assert lines == ["GOLD+41"]
     assert rng.rolls == []  # script fully consumed: no trap roll ever ran
     assert member.hp == 100
     assert member.status == Status.GOOD
     assert member.gold == 150 + 41
 
 
-# --- Step 1: ChestNotFound ("Not Here!") ---
+# --- Step 1: ChestNotFound ("NOT HERE!") ---
 
 
 def test_take_chest_object_raises_when_no_chest():
@@ -481,7 +481,7 @@ def test_dungeon_get_opens_chest_on_party_tile(monkeypatch):
     assert screen.dungeon_map.get_tile(2, 2, 0) == DungeonTile.NOTHING
     assert member.gold == 150 + 41
     assert party.gold == member.gold + 150  # per-member total: the opener's purse plus the untouched Cleric
-    assert any("The Chest Holds: 41 Gold" in msg for msg in screen.text_log.history)
+    assert any("GOLD+41" in msg for msg in screen.text_log.history)
     # G consumes two turns (Java DungeonScreen.java:1011-1013 routes the G
     # press itself through finishTurn, and the member selection runs the sip
     # keyUp tail finishTurn) — but finishTurn never calls Party.endTurn in
@@ -491,7 +491,7 @@ def test_dungeon_get_opens_chest_on_party_tile(monkeypatch):
 
 
 def test_dungeon_get_chest_not_here_consumes_turn(monkeypatch):
-    """G on a chestless tile completes the prompt, logs 'Not Here!', consumes a turn."""
+    """G on a chestless tile completes the prompt, logs 'NOT HERE!', consumes a turn."""
     member = make_member("Fighter", dexterity=255)
     party = make_party([member])
     screen = make_dungeon_screen(party)
@@ -500,14 +500,14 @@ def test_dungeon_get_chest_not_here_consumes_turn(monkeypatch):
     press_and_answer(screen, ["1"])
 
     assert not screen.text_log.is_waiting_for_input
-    assert any("Not Here!" in msg for msg in screen.text_log.history)
+    assert any("NOT HERE!" in msg for msg in screen.text_log.history)
     # Turn consumed (press + selection Java fall-through) without a moves
     # increment: dungeon finishTurn never calls Party.endTurn.
     assert party.moves == moves_before
 
 
 def test_dungeon_get_checks_only_party_tile(monkeypatch):
-    """Only the party's own tile is checked: an adjacent chest is 'Not Here!'."""
+    """Only the party's own tile is checked: an adjacent chest is 'NOT HERE!'."""
     member = make_member("Fighter", dexterity=255)
     party = make_party([member])
     screen = make_dungeon_screen(party)
@@ -515,7 +515,7 @@ def test_dungeon_get_checks_only_party_tile(monkeypatch):
 
     press_and_answer(screen, ["1"])
 
-    assert any("Not Here!" in msg for msg in screen.text_log.history)
+    assert any("NOT HERE!" in msg for msg in screen.text_log.history)
     assert screen.dungeon_map.get_tile(2, 1, 0) == DungeonTile.CHEST
 
 
@@ -540,8 +540,8 @@ def test_weapon_drop_line_and_stack(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["The Chest Holds: 41 Gold", "You found a Axe!"]
-    assert lines.item_lines == ["You found a Axe!"]
+    assert lines == ["GOLD+41", "AND A AXE"]
+    assert lines.item_lines == ["AND A AXE"]
     assert member.weapons[WeaponType.AXE] == 1
     assert all(c == 0 for c in member.armors.values())
     assert member.gold == 150 + 41
@@ -556,7 +556,7 @@ def test_armor_drop_after_weapon_roll_misses(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["The Chest Holds: 41 Gold", "You found a Chain!"]
+    assert lines == ["GOLD+41", "AND CHAIN"]
     assert member.armors[ArmorType.CHAIN] == 1
     assert all(c == 0 for c in member.weapons.values())
 
@@ -571,7 +571,7 @@ def test_weapon_hit_skips_the_armor_side(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["The Chest Holds: 41 Gold", "You found a Sword!"]
+    assert lines == ["GOLD+41", "AND A SWORD"]
     assert all(c == 0 for c in member.armors.values())
     assert rng.rolls == [0, 0]
 
@@ -585,7 +585,7 @@ def test_zero_weapon_roll_falls_to_armor_side(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["The Chest Holds: 41 Gold", "You found a Cloth!"]
+    assert lines == ["GOLD+41", "AND CLOTH"]
     assert member.armors[ArmorType.CLOTH] == 1
 
 
@@ -598,7 +598,7 @@ def test_closed_gate_grants_nothing(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False)
 
-    assert lines == ["The Chest Holds: 41 Gold"]
+    assert lines == ["GOLD+41"]
 
 
 def test_disarmed_chest_yields_item_drops_too(monkeypatch):
@@ -610,7 +610,7 @@ def test_disarmed_chest_yields_item_drops_too(monkeypatch):
 
     lines = open_chest(party, member, dungeon=False, disarmed=True)
 
-    assert lines == ["The Chest Holds: 41 Gold", "You found a Mace!"]
+    assert lines == ["GOLD+41", "AND A MACE"]
     assert not any("Trap" in line for line in lines)
     assert member.weapons[WeaponType.MACE] == 1
 
@@ -620,8 +620,10 @@ def test_seeded_drop_trials_lairware_shares_and_gold_band(monkeypatch):
     about 7% of the time (1/4 * 1/2 * 37/64) and armour about 4%."""
     monkeypatch.setattr(chests, "random", random.Random(11))
 
-    weapon_names = {w.name.capitalize() for w in list(WeaponType)[1:8]}
-    armor_names = {a.name.capitalize() for a in list(ArmorType)[1:4]}
+    from py_exodus.c64_text import armour_name, weapon_name
+
+    weapon_names = {weapon_name(w) for w in list(WeaponType)[1:8]}
+    armor_names = {armour_name(a) for a in list(ArmorType)[1:4]}
     weapon_drops = armor_drops = 0
     for _ in range(2000):
         member = make_member("Fighter", dexterity=255, gold=100)
@@ -630,10 +632,10 @@ def test_seeded_drop_trials_lairware_shares_and_gold_band(monkeypatch):
         lines = open_chest(party, member, dungeon=False)
         delta = member.gold - before
         assert 30 <= delta <= 100
-        assert f"The Chest Holds: {delta} Gold" in lines
+        assert f"GOLD+{delta}" in lines
         for line in lines:
-            if line.startswith("You found a "):
-                name = line[len("You found a ") : -1]
+            if line.startswith("AND "):
+                name = line[len("AND A "):] if line.startswith("AND A ") else line[len("AND "):]
                 assert name in weapon_names | armor_names
                 if name in weapon_names:
                     weapon_drops += 1

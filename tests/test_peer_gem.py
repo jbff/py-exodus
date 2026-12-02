@@ -92,7 +92,7 @@ def test_peer_gem_uses_chosen_member(ow, sample_party):
     peer(ow, "2")
     assert sample_party.members[0].gems == 3
     assert sample_party.members[1].gems == 4
-    assert any(m == PEER_MESSAGE == "Peer at a Gem!" for m in ow.text_log.history)
+    assert any(m == PEER_MESSAGE == "Peer at gem!" for m in ow.text_log.history)
     assert ow.gem_view_active is True
 
 
@@ -101,7 +101,7 @@ def test_peer_gem_gemless_member_none_left(ow, sample_party):
     sample_party.members[1].gems = 5
     peer(ow, "1")
     assert sample_party.members[1].gems == 5
-    assert any(m == "None left!" for m in ow.text_log.history)
+    assert any(m == "NONE LEFT!" for m in ow.text_log.history)
     assert ow.gem_view_active is False
 
 
@@ -138,13 +138,13 @@ def test_town_peer_gem_chosen_member_and_view(town, sample_party):
     sample_party.members[1].gems = 7
     peer(town, "2")
     assert sample_party.members[1].gems == 6
-    assert any(m == "Peer at a Gem!" for m in town.text_log.history)
+    assert any(m == "Peer at gem!" for m in town.text_log.history)
     assert town.gem_view_active is True
 
 
 def test_town_peer_gem_none_left(town, sample_party):
     peer(town, "1")
-    assert any(m == "None left!" for m in town.text_log.history)
+    assert any(m == "NONE LEFT!" for m in town.text_log.history)
     assert town.gem_view_active is False
 
 
@@ -389,9 +389,9 @@ def test_vieda_cast_on_overworld_opens_peer_gem_view(ow_vieda, cast_party):
     # Start with gems so the test proves they are NOT consumed by the spell.
     cast_party.members[1].gems = 7
     key(ow_vieda, pygame.K_c)
-    assert "Which member?" in ow_vieda.text_log.current_prompt
+    assert "Cast by whom?-" in ow_vieda.text_log.current_prompt
     ow_vieda.text_log.handle_char("2")  # the Cleric
-    assert "Cleric Spell?" in ow_vieda.text_log.current_prompt
+    assert "CLERIC SPELL-" in ow_vieda.text_log.current_prompt
     ow_vieda.text_log.handle_char("L")  # VIEDA — its FIXED cleric code (RULING 2026-11-15)
 
     # The spell's success opened the same gem view the P command opens.
@@ -420,16 +420,16 @@ def test_fal_divi_cast_on_overworld_casts_vieda(asset_mgr, cast_party):
     o._check_moongates = lambda: None  # type: ignore[method-assign]
 
     key(o, pygame.K_c)
-    assert "Which member?" in o.text_log.current_prompt
+    assert "Cast by whom?-" in o.text_log.current_prompt
     o.text_log.handle_char("1")  # the Mage
-    assert "Wizard Spell?" in o.text_log.current_prompt
+    assert "WIZARD SPELL-" in o.text_log.current_prompt
     o.text_log.handle_char("J")  # FAL_DIVI
-    assert "Cleric Spell?" in o.text_log.current_prompt
+    assert "CLERIC SPELL-" in o.text_log.current_prompt
     o.text_log.handle_char("L")  # VIEDA
     assert o.gem_view_active is True
     assert members[0].mp == 0
     member_prompts = sum(
-        1 for line in o.text_log.history if "Which member?" in str(line)
+        1 for line in o.text_log.history if "Cast by whom?-" in str(line)
     )
     assert member_prompts == 1
 
@@ -453,9 +453,9 @@ def test_vieda_cast_in_town_opens_peer_gem_view(asset_mgr):
     town = TownScreen(party=party, map_id=1, asset_mgr=asset_mgr, start_x=10, start_y=10)
 
     key(town, pygame.K_c)
-    assert "Which member?" in town.text_log.current_prompt
+    assert "Cast by whom?-" in town.text_log.current_prompt
     town.text_log.handle_char("2")  # the Cleric
-    assert "Cleric Spell?" in town.text_log.current_prompt
+    assert "CLERIC SPELL-" in town.text_log.current_prompt
     town.text_log.handle_char("L")  # VIEDA — its FIXED cleric code (RULING 2026-11-15)
 
     # The spell's success opened the same gem view the town P command opens,

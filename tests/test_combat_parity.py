@@ -292,7 +292,7 @@ def test_lose_weapon_last_one_message(asset_mgr, conflict_map, monkeypatch):
     res = arena.execute_player_action(0, Action.attack(Direction.NORTH))
     assert res.success
     assert hero.weapon == WeaponType.NONE
-    assert "Last One!" in res.message
+    assert "Last One!" not in res.message  # the C64 says nothing
 
 
 def test_bow_point_blank_hit_does_not_lose_weapon(asset_mgr, conflict_map, monkeypatch):
@@ -987,9 +987,9 @@ def test_hidden_camouflage_monster_is_never_rendered(asset_mgr, conflict_map, py
 #                             "%s Barely Wounded!"   (surviving hit)
 #   Creature.java:390-401     wound tiers vs basehp//4, basehp//2, 3*basehp//4
 #   CombatScreen.java:292     "Pass"
-#   SpellUtil.java:58         "Thou dost not have enough magic points!"
+#   SpellUtil.java:58         "M.P. TOO LOW!"
 #   CombatScreen.java:995-997 ready/wear "Failed!" / "Success!"
-#   GameScreen.java:423/434   "Victory!" / "Battle is lost!"
+#   GameScreen.java:423/434   "****VICTORY!****" / "Battle is lost!"
 #   GameScreen.java:433-446   party wipe: NO string (straight to partyDeath)
 # Java names the creature only — the attacker and the raw damage number are
 # never printed.
@@ -1009,13 +1009,13 @@ def test_wound_string_table_matches_java(monkeypatch):
     # Creature.java:391-393, strict < comparisons: crit<12, heavy<24,
     # light<36.
     for hp, expected in [
-        (48, "Orc Barely Wounded!"),
-        (36, "Orc Barely Wounded!"),
-        (35, "Orc Lightly Wounded!"),
-        (24, "Orc Lightly Wounded!"),
-        (23, "Orc Heavily Wounded!"),
-        (12, "Orc Heavily Wounded!"),
-        (11, "Orc Critical!"),
+        (48, "ORC\nHIT!"),
+        (36, "ORC\nHIT!"),
+        (35, "ORC\nHIT!"),
+        (24, "ORC\nHIT!"),
+        (23, "ORC\nHIT!"),
+        (12, "ORC\nHIT!"),
+        (11, "ORC\nHIT!"),  # the C64 has no wound levels
     ]:
         m.hp = hp
         assert resolver_mod.creature_wound_message(m) == expected
@@ -1035,7 +1035,7 @@ def test_player_attack_kill_string(monkeypatch):
     monkeypatch.setattr(resolver_mod, "calculate_player_damage", lambda *a, **k: 10)
     res = resolve_player_attack(character=hero, weapon_def=None, target_monster=m)
     assert res.killed
-    assert res.message == "Orc Killed! Exp. 7"
+    assert res.message == "ORC\nHIT!\nKILLED! EXP.-7"
 
 
 def test_player_attack_miss_and_range_strings(monkeypatch):
@@ -1050,7 +1050,7 @@ def test_player_attack_miss_and_range_strings(monkeypatch):
     hero.dex = 30
     monkeypatch.setattr(resolver_mod, "roll_hit", lambda *a, **k: False)
     res = resolve_player_attack(character=hero, weapon_def=None, target_monster=m)
-    assert res.message == "Missed!"
+    assert res.message == "MISSED!"
 
     sword = WeaponDef(type="sword", name="Sword", dmin=4, dmax=8, range=1)
     res = resolve_player_attack(
@@ -1079,7 +1079,7 @@ def test_lord_british_hit_cites_wound_tier(monkeypatch):
         character=hero, weapon_def=None, target_monster=lb
     )
     assert res.hit and res.damage == 0 and not res.killed
-    assert res.message == "Lord British Barely Wounded!"
+    assert res.message == "LORD BRITISH\nHIT!"
     assert lb.hp == max_hp
 
 
@@ -1131,14 +1131,14 @@ def test_spell_hit_uses_wound_string(monkeypatch, asset_mgr, conflict_map):
         arena=arena,
     )
     assert res.hit and m.is_dead
-    assert res.message == "Orc Killed! Exp. 7"
+    assert res.message == "ORC\nHIT!\nKILLED! EXP.-7"
 
 
 def test_wipe_logs_no_game_event_string(asset_mgr, conflict_map, monkeypatch):
     """GameScreen.java:433-446: a party wipe branches straight to
     partyDeath() with NO log line (the old `DEFEAT! Thy party has fallen.`
     was invented). py keeps only its `"Press Enter to continue."` dismissal
-    prompt. Java's win line ("Victory!", GameScreen.java:423) is pinned by
+    prompt. Java's win line ("****VICTORY!****", GameScreen.java:423) is pinned by
     test_game_loop; "Battle is lost!" (GameScreen.java:434) belongs to the
     town-return path, not the combat log."""
     from py_exodus.screens.combat_screen import CombatScreen
@@ -1208,10 +1208,10 @@ def test_group_damage_spells_emit_per_kill_lines(asset_mgr, conflict_map, monkey
     res_noxum = cast_spell(Spell.NOXUM, caster=wiz, arena=arena)
     assert res_noxum.success
     lines = res_noxum.message.split("\n")
-    assert "Orc0 Killed! Exp. 7" in lines
-    assert "Orc1 Killed! Exp. 8" in lines
+    assert "KILLED! EXP.-7" in lines
+    assert "KILLED! EXP.-8" in lines
     assert not any("Orc2 Killed!" in line for line in lines)
-    assert any("Noxum blasts 3 monsters" in line for line in lines)
+    assert lines[0] == "NOXUM"  # the spell name, then only the kills (C64)
 
     # 2. ZXKUQYB: 2 monsters killed
     cleric = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC, wisdom=75, mp=99)
@@ -1225,9 +1225,9 @@ def test_group_damage_spells_emit_per_kill_lines(asset_mgr, conflict_map, monkey
         m.exp = 10 + idx
     res_zx = cast_spell(Spell.ZXKUQYB, caster=cleric, arena=arena_z)
     assert res_zx.success
-    assert "Orc0 Killed! Exp. 10" in res_zx.message.split("\n")
-    assert "Orc1 Killed! Exp. 11" in res_zx.message.split("\n")
-    assert "destroys 2" in res_zx.message
+    assert "KILLED! EXP.-10" in res_zx.message.split("\n")
+    assert "KILLED! EXP.-11" in res_zx.message.split("\n")
+    assert res_zx.message.split("\n")[0] == "ZXKUQYB"
 
     # 3. REPOND: the 50% roll passes, kills orcs
     arena_r = CombatArena(
@@ -1238,9 +1238,9 @@ def test_group_damage_spells_emit_per_kill_lines(asset_mgr, conflict_map, monkey
         m.exp = 5 + idx
     res_repond = cast_spell(Spell.REPOND, caster=wiz, arena=arena_r)
     assert res_repond.success
-    assert "Goblin0 Killed! Exp. 5" in res_repond.message.split("\n")
-    assert "Goblin1 Killed! Exp. 6" in res_repond.message.split("\n")
-    assert "Repond destroys 2 goblinoid creatures!" in res_repond.message.split("\n")
+    assert "KILLED! EXP.-5" in res_repond.message.split("\n")
+    assert "KILLED! EXP.-6" in res_repond.message.split("\n")
+    assert res_repond.message.split("\n")[0] == "REPOND"
 
     # 4. PONTORI: the 50% roll passes, kills undead
     arena_p = CombatArena(
@@ -1254,9 +1254,7 @@ def test_group_damage_spells_emit_per_kill_lines(asset_mgr, conflict_map, monkey
         )
     res_pontori = cast_spell(Spell.PONTORI, caster=cleric, arena=arena_p)
     assert res_pontori.success
-    assert "Skeleton0 Killed! Exp. 12" in res_pontori.message.split("\n")
-    assert "Skeleton1 Killed! Exp. 13" in res_pontori.message.split("\n")
-    assert "Holy power turns 2 undead creatures!" in res_pontori.message.split("\n")
+    assert res_pontori.message.split("\n") == ["PONTORI", "KILLED! EXP.-12", "KILLED! EXP.-13"]
 
 
 def test_combat_screen_splits_multiline_spell_kill_lines(asset_mgr, conflict_map, monkeypatch):
@@ -1285,9 +1283,9 @@ def test_combat_screen_splits_multiline_spell_kill_lines(asset_mgr, conflict_map
     monkeypatch.setattr(magic.random, "randrange", lambda *a, **k: 255)  # passes the 50% roll and every 75% kill roll
     combat._execute_action(Action.cast(Spell.REPOND))
     combat.flush_animations()
-    assert "Orc0 Killed! Exp. 7" in combat.text_log.history
-    assert "Orc1 Killed! Exp. 8" in combat.text_log.history
-    assert any("Repond destroys 2 goblinoid" in line for line in combat.text_log.history)
+    assert "KILLED! EXP.-7" in combat.text_log.history
+    assert "KILLED! EXP.-8" in combat.text_log.history
+    assert "REPOND" in combat.text_log.history
 
 
 class TestCombatTiming:

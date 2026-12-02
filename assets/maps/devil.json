@@ -4454,14 +4454,14 @@
     }
   ],
   "conversations": [
-    "`Marks' gained in dungeons!",
-    "Hot metal leaves a `Mark'!",
-    "The King favors a `Mark'!",
-    "A `Mark' helps invoke the Snake",
-    "4 `Marks', 4 uses!",
-    "Seek ye the dungeon of fire!",
-    "Mark thee well!",
-    "\ufffd"
+    "'MARKS' GAINED IN DUNGEONS!",
+    "HOT METAL LEAVES A 'MARK'!",
+    "THE KING FAVORS A 'MARK'!",
+    "A 'MARK' HELPS INVOKE THE SNAKE",
+    "4 'MARKS', 4 USES!",
+    "SEEK YE THE DUNGEON OF FIRE!",
+    "MARK THEE WELL!",
+    ""
   ],
   "source": "devil.ult"
 }

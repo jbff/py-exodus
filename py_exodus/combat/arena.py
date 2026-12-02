@@ -37,6 +37,9 @@ if TYPE_CHECKING:
     from py_exodus.entities.party import Party, PartyMember
     from py_exodus.world.map import ConflictMap
 
+#: C64 $808A: a combat step into anything but open ground.
+INVALID_MOVE = "INVALID MOVE!"
+
 
 #: Java ``Maps.EXODUS``: the Castle of Death. Creature
 #: attacks auto-hit non-EXOTIC defenders there and non-EXOTIC player attacks
@@ -468,7 +471,11 @@ class CombatArena:
             # own R prompt passes the turn itself, CombatScreen
             # _prompt_ready_weapon); the result lines are Java's.
             ok = member.ready_weapon(act.weapon, self.asset_mgr)
-            res = ActionResult(success=ok, action=act, message="Success!" if ok else "Failed!")
+            from py_exodus.c64_text import weapon_name
+
+            # C64 $65C0 / $65A6: "<NAME> READY" or "NOT ALLOWED!".
+            msg = f"{weapon_name(act.weapon)} READY" if ok else "NOT ALLOWED!"
+            res = ActionResult(success=ok, action=act, message=msg)
         elif act.type == ActionType.PASS:
             # Java CombatScreen.java:292: the SPACE keypress logs "Pass" —
             # no member named, no turn summary.
@@ -551,21 +558,21 @@ class CombatArena:
             attribs = getattr(tile, "attribs", TileAttrib.NONE)
             if bool(attribs & TileAttrib.UNWALKABLE):
                 return ActionResult(
-                    success=False, action=action, message=f"{member.name} is blocked by terrain."
+                    success=False, action=action, message=INVALID_MOVE
                 )
 
         # Check if occupied by another player (corpses are off the board)
         for p_idx, pos in self._board_positions().items():
             if p_idx != member_idx and pos == (nx, ny):
                 return ActionResult(
-                    success=False, action=action, message=f"{member.name} is blocked by an ally."
+                    success=False, action=action, message=INVALID_MOVE
                 )
 
         # Check if occupied by a monster
         for m in self.monsters:
             if not m.is_dead and (m.x, m.y) == (nx, ny):
                 return ActionResult(
-                    success=False, action=action, message=f"{member.name} is blocked by {m.name}."
+                    success=False, action=action, message=INVALID_MOVE
                 )
 
         # Move succeeds
@@ -586,7 +593,7 @@ class CombatArena:
         return ActionResult(
             success=True,
             action=action,
-            message=f"{member.name} moves {dir_val.name.lower()}.",
+            message=dir_val.name.capitalize(),  # C64 "North" ($803C-$806E)
         )
 
     def _check_tile_affects(self, member: PartyMember, effect: TileEffect) -> None:
@@ -772,7 +779,7 @@ class CombatArena:
             weapons[wt] = count - 1
             return message
         member.weapon = WeaponType.NONE
-        return f"{message}\nLast One!" if message else "Last One!"
+        return message  # the original says nothing as the last one goes
 
     def _is_exodus_map(self) -> bool:
         """True when the combat runs on the Castle of Death (Maps.EXODUS)."""
@@ -1135,7 +1142,7 @@ class CombatArena:
                 result=AttackResult.HIT,
                 target_pos=(x, y),
                 projectile_path=path,
-                message="Fiery Hit!",
+                message="",
             )
             return MonsterTurnResult(
                 monster_name=monster.name,
@@ -1168,32 +1175,33 @@ class CombatArena:
         if attack_res.poisoned or attack_res.stolen_item or attack_res.stolen_food or attack_res.stolen_gold:
             cue(sfx.FAIL)
 
-    # --- Monster-hit affordance (playtest-1 fix batch, item 4) -------------
+    # --- A monster's blow, the C64 way --------------------------------------
     def _monster_hit_affordance_lines(self, monster_name: str, member, attack_res) -> list[str]:
-        """PLAYABILITY AFFORDANCE — NOT message parity (user-approved
-        deviation, 2026-11-15). Java logs NOTHING on any monster action (the
-        melee branch is sounds-only, CombatScreen.java:720-745), but this
-        port's combat channel is the text log, so a landed hit or a member
-        death marks the transcript once per event, mirroring the task-6
-        turn-marker pattern ("X's turn.", "Pass") — event-driven, never
-        per-frame. Misses stay silent to keep the noise down (the approved
-        scope covers HITS and DEATHS only)."""
+        """The lines a monster's attack prints (C64 $8534-$86BC; LairWare
+        afternext, UltimaSpellCombat.c:1196-1244, and Pilfer/Poison,
+        1440-1458): ``PLR-n-PILFERED!`` or ``PLR-n-POISONED!`` first, then
+        ``PLR-n-MISSED!`` or ``PLR-n-HIT!``, and ``KILLED!!!`` when the blow
+        kills. No damage figures and no wound narration (user 2026-12-02)."""
         if attack_res is None or member is None:
             return []
-        member_name = getattr(member, "name", "member")
+        try:
+            n = self.party.members.index(member) + 1
+        except ValueError:
+            return []
         lines: list[str] = []
-        damage = getattr(attack_res, "damage", 0) or 0
-        if getattr(attack_res, "hit", False) and damage > 0:
-            lines.append(f"{monster_name} hits {member_name} ({-damage}).")
+        if getattr(attack_res, "stolen_item", None):
+            lines.append(f"PLR-{n}-PILFERED!")
+        elif getattr(attack_res, "poisoned", False):
+            lines.append(f"PLR-{n}-POISONED!")
+        lines.append(f"PLR-{n}-HIT!" if getattr(attack_res, "hit", False) else f"PLR-{n}-MISSED!")
         if getattr(attack_res, "killed", False):
-            lines.append(f"{member_name} falls!")
+            lines.append("KILLED!!!")
         return lines
 
     @staticmethod
     def _compose_monster_message(base: str, lines: list[str]) -> str:
-        """Join the mechanic feedback (e.g. "POISONED!", "Fiery Hit!",
-        "Cannonball barrage!") and the hit/death affordance lines into the
-        multi-line message the log pipeline already renders."""
+        """Join any mechanic line the resolver gave and the C64 blow lines
+        into the multi-line message the log pipeline renders."""
         parts = [p for p in ([base, *lines]) if p]
         return "\n".join(parts)
 

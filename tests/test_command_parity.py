@@ -7,7 +7,7 @@ Java truth:
   QUICKNESS 10 — amended 2026-11-14 per GBC battle2.c:722-733).
 - ``exodus/SecondaryInputProcessor.java:152-277`` (T/L/U/S/J/G member and
   direction flows, ``308-311`` single-tile G), ``522-577`` (YellInputAdapter —
-  EVOCARE snake replacement only with marks[2], "No effect." / "What?").
+  EVOCARE snake replacement only with marks[2], "NO EFFECT!" / "What?").
 - ``exodus/objects/BaseMap.java:540-553`` (whirlpool engulf — 4 log lines,
   transport FOOT, party to Ambrosia (32,54)), ``804-831`` (doors). The engulf
   TRIGGER is a USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ships only, on
@@ -124,10 +124,10 @@ def move(screen, direction):
 
 
 ENGULF_LINES = [
-    "A huge swirling Whirlpool engulfs you and your ship dragging both to a watery grave!",
-    "As the water enters your lungs you pass into Darkness!",
-    "You awaken on the shores of a forgotten Land.",
-    "Your ship and crew lost to the sea!",
+    "A HUGE SWIRLING --WHIRLPOOL-- ENGULFS YOU AND YOUR SHIP DRAGGING BOTH TO A WATERY GRAVE!",
+    "AS THE WATER ENTERS YOUR LUNGS YOU PASS INTO DARKNESS!",
+    "YOU AWAKEN ON THE SHORES OF A FORGOTTEN LAND. YOUR SHIP AND CREW LOST TO THE SEA!",
+    "YOUR SHIP AND CREW LOST TO THE SEA!",
 ]
 
 
@@ -255,7 +255,7 @@ class TestJoinGold:
         sample_party.members[2].gold = 5
         key(ow, pygame.K_j)
         assert ow.text_log.is_waiting_for_input
-        assert "JOIN GOLD" in ow.text_log.current_prompt
+        assert "Join gold to-" in ow.text_log.current_prompt
         answer(ow, "2")
         assert sample_party.members[0].gold == 0
         assert sample_party.members[1].gold == 355
@@ -276,7 +276,7 @@ class TestJoinGold:
         gold_before = sample_party.members[0].gold
         key(ow, pygame.K_j)
         answer(ow, "x")
-        assert not any("Invalid member #!" in m for m in ow.text_log.history)
+        assert not any("NO SUCH PLAYER!" in m for m in ow.text_log.history)
         assert not any("Nobody selected!" in m for m in ow.text_log.history)
         assert sample_party.members[0].gold == gold_before
 
@@ -290,7 +290,7 @@ class TestNegateTime:
         sample_party.members[1].powder = 2
         key(ow, pygame.K_n)
         answer(ow, "2")
-        assert any("Stop time with a powder!" in m for m in ow.text_log.history)
+        assert any("Negate time!" in m for m in ow.text_log.history)
         assert sample_party.members[0].powder == 1
         assert sample_party.members[1].powder == 1
         assert sample_party.aura.get_type() == AuraType.QUICKNESS
@@ -300,7 +300,7 @@ class TestNegateTime:
     def test_negate_time_none(self, ow, sample_party):
         key(ow, pygame.K_n)
         answer(ow, "1")
-        assert any(m == "None left!" for m in ow.text_log.history)
+        assert any(m == "NONE LEFT!" for m in ow.text_log.history)
         assert sample_party.aura.get_type() == AuraType.NONE
 
     def test_town_negate_time_consumes_powder(self, town, sample_party):
@@ -309,12 +309,12 @@ class TestNegateTime:
         answer(town, "1")
         assert sample_party.members[0].powder == 0
         assert sample_party.aura.get_type() == AuraType.QUICKNESS
-        assert any("Stop time with a powder!" in m for m in town.text_log.history)
+        assert any("Negate time!" in m for m in town.text_log.history)
 
     def test_town_negate_time_none_when_out_of_powder(self, town, sample_party):
         key(town, pygame.K_n)
         answer(town, "1")
-        assert any(m == "None left!" for m in town.text_log.history)
+        assert any(m == "NONE LEFT!" for m in town.text_log.history)
 
     def test_aura_pass_turn_decrements(self, sample_party):
         aura = sample_party.aura
@@ -357,11 +357,11 @@ class TestUnlock:
         self._place_locked_door(ow.game_map)
         sample_party.members[0].keys = 1
         key(ow, pygame.K_u)
-        assert "UNLOCK" in ow.text_log.current_prompt
+        assert "Unlock-" in ow.text_log.current_prompt
         answer(ow, "1")
-        assert "Direction?" in ow.text_log.current_prompt
+        assert "DIRECT-" in ow.text_log.current_prompt
         press_direction(ow, Direction.EAST)
-        assert any(m == "Unlocked!" for m in ow.text_log.history)
+        assert not any(m == "Unlocked!" for m in ow.text_log.history)  # silent, as the C64
         assert sample_party.members[0].keys == 0
         # USER-DIRECTED (2026-11-21, Ambrosia per LairWare): on the surface
         # an unlocked door becomes the tile WEST of it (UltimaMain.c:2428-
@@ -385,8 +385,8 @@ class TestUnlock:
         answer(ow, "2")
         press_direction(ow, Direction.EAST)
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): unlocking consumes one key (GBC menucmd2.c:1595-1650)
-        # — keyless refusal is "You need a key!", not "Can't!".
-        assert any(m == "You need a key!" for m in ow.text_log.history)
+        # — keyless refusal is "NONE LEFT!", not "Can't!".
+        assert any(m == "NONE LEFT!" for m in ow.text_log.history)
         assert sample_party.members[1].keys == 0
         assert ow.game_map.get_tile(11, 10).rule == "locked_door"
 
@@ -399,7 +399,7 @@ class TestUnlock:
         key(town, pygame.K_u)
         answer(town, "1")
         press_direction(town, Direction.EAST)
-        assert any(m == "Unlocked!" for m in town.text_log.history)
+        assert not any(m == "Unlocked!" for m in town.text_log.history)  # the door opens silently
         assert sample_party.members[0].keys == 1
 
 
@@ -444,7 +444,7 @@ class TestUnlockConsumesKey:
         key(ow, pygame.K_u)
         answer(ow, "2")
         press_direction(ow, Direction.EAST)
-        assert any(m == "You need a key!" for m in ow.text_log.history)
+        assert any(m == "NONE LEFT!" for m in ow.text_log.history)
         assert sample_party.members[1].keys == 0
         assert ow.game_map.get_tile(11, 10).rule == "locked_door"
 
@@ -454,7 +454,7 @@ class TestUnlockConsumesKey:
         key(town, pygame.K_u)
         answer(town, "1")
         press_direction(town, Direction.EAST)
-        assert any(m == "You need a key!" for m in town.text_log.history)
+        assert any(m == "NONE LEFT!" for m in town.text_log.history)
         assert sample_party.members[0].keys == 0
         assert town.game_map.get_tile(11, 10).rule == "locked_door"
 
@@ -462,7 +462,7 @@ class TestUnlockConsumesKey:
 class TestGetChest:
     """(g) G: member digit only — the chest at the party's OWN tile opens
     (fix round 2, final ruling: SIP x/y is a per-event local copy; arrows
-    never reach getChest), "Not Here!" otherwise; the keydown consumes a
+    never reach getChest), "NOT HERE!" otherwise; the keydown consumes a
     turn (SIP finishTurn passes the party's tile)."""
 
     def test_overworld_g_chest_on_party_tile(self, ow, sample_party, monkeypatch):
@@ -470,23 +470,23 @@ class TestGetChest:
         sample_party.dynamic_objects.append({"tile": "chest", "x": 10, "y": 10})
         moves_before = sample_party.moves
         key(ow, pygame.K_g)
-        assert "GET" in ow.text_log.current_prompt
+        assert "PLR TO SEARCH-" in ow.text_log.current_prompt
         answer(ow, "1")
-        assert any("The Chest Holds: " in m for m in ow.text_log.history)
+        assert any("GOLD+" in m for m in ow.text_log.history)
         assert not [o for o in sample_party.dynamic_objects if o.get("tile") == "chest"]
         assert sample_party.moves == moves_before + 1
 
     def test_overworld_g_chestless_is_not_here(self, ow, sample_party):
         key(ow, pygame.K_g)
         answer(ow, "1")
-        assert any(m == "Not Here!" for m in ow.text_log.history)
+        assert any(m == "NOT HERE!" for m in ow.text_log.history)
 
     def test_overworld_g_no_adjacency_scan(self, ow, sample_party):
         """A chest one tile away is NOT scanned for (dungeon-route contract)."""
         sample_party.dynamic_objects.append({"tile": "chest", "x": 11, "y": 10})
         key(ow, pygame.K_g)
         answer(ow, "1")
-        assert any(m == "Not Here!" for m in ow.text_log.history)
+        assert any(m == "NOT HERE!" for m in ow.text_log.history)
         assert {"tile": "chest", "x": 11, "y": 10} in sample_party.dynamic_objects
 
     def test_overworld_g_non_digit_is_silent(self, ow, sample_party):
@@ -495,7 +495,7 @@ class TestGetChest:
         moves_before = sample_party.moves
         key(ow, pygame.K_g)
         answer(ow, "x")
-        assert not any("Invalid member #!" in m for m in ow.text_log.history)
+        assert not any("NO SUCH PLAYER!" in m for m in ow.text_log.history)
         assert not any("Nobody selected!" in m for m in ow.text_log.history)
         assert sample_party.moves == moves_before + 1
 
@@ -505,7 +505,7 @@ class TestGetChest:
         town.game_map.set_tile(10, 10, chest_tile)
         key(town, pygame.K_g)
         answer(town, "1")
-        assert any("The Chest Holds: " in m for m in town.text_log.history)
+        assert any("GOLD+" in m for m in town.text_log.history)
         assert town.game_map.get_tile(10, 10).name != "chest"
 
     def test_town_g_chestless_is_not_here_no_adjacency(self, town):
@@ -514,13 +514,13 @@ class TestGetChest:
         town.game_map.set_tile(9, 10, chest_tile)
         key(town, pygame.K_g)
         answer(town, "1")
-        assert any(m == "Not Here!" for m in town.text_log.history)
+        assert any(m == "NOT HERE!" for m in town.text_log.history)
         assert town.game_map.get_tile(9, 10).name == "chest"
 
     def test_town_g_non_digit_is_silent(self, town):
         key(town, pygame.K_g)
         answer(town, "q")
-        assert not any("Invalid member #!" in m for m in town.text_log.history)
+        assert not any("NO SUCH PLAYER!" in m for m in town.text_log.history)
         assert not any("Nobody selected!" in m for m in town.text_log.history)
         assert not town.is_finished
 
@@ -531,12 +531,11 @@ class TestTalkOverworld:
     def test_overworld_talk_flow(self, ow):
         key(ow, pygame.K_t)
         assert ow.text_log.is_waiting_for_input
-        assert "TALK" in ow.text_log.current_prompt
+        assert "Transact-" in ow.text_log.current_prompt
         answer(ow, "1")
-        assert "Direction?" in ow.text_log.current_prompt
+        assert "DIRECT-" in ow.text_log.current_prompt
         press_direction(ow, Direction.NORTH)
-        assert any("Funny, no response!" in m for m in ow.text_log.history)
-        assert not any("Transact" in m for m in ow.text_log.history)
+        assert ow.text_log.history[-1] == "NOT HERE!"
 
 
 class TestTalkSignsOnly:
@@ -550,7 +549,7 @@ class TestTalkSignsOnly:
         key(town, pygame.K_t)
         answer(town, "1")
         press_direction(town, Direction.NORTH)
-        assert any("Funny, no response!" in m for m in town.text_log.history)
+        assert any("NOT HERE!" in m for m in town.text_log.history)
 
 
 class TestYell:
@@ -560,18 +559,18 @@ class TestYell:
 
     def _yell(self, screen, word, member="1"):
         key(screen, pygame.K_y)
-        assert "YELL" in screen.text_log.current_prompt
+        assert "Yell, whom?-" in screen.text_log.current_prompt
         answer(screen, member)
-        assert "Yell what?" in screen.text_log.current_prompt
+        assert "CMD:-" in screen.text_log.current_prompt
         answer(screen, word)
 
     def test_yell_unknown_word_is_an_other_word(self, ow):
         self._yell(ow, "XYZZY")
-        assert any("Nothing happened." in m for m in ow.text_log.history)
+        assert any("NO EFFECT!" in m for m in ow.text_log.history)
 
     def test_evocare_far_from_snakes_no_effect(self, ow):
         self._yell(ow, "EVOCARE")
-        assert any(m == "No effect." for m in ow.text_log.history)
+        assert any(m == "NO EFFECT!" for m in ow.text_log.history)
 
     def test_evocare_with_mark_of_snake_replaces_tiles(self, ow, sample_party):
         sample_party.members[0].marks = [0, 0, 1, 0]
@@ -579,41 +578,41 @@ class TestYell:
         self._yell(ow, "EVOCARE")
         assert (sample_party.x, sample_party.y) == (10, 59)
         assert ow.game_map.get_tile(10, 57).name.startswith("snake")
-        assert not any(m == "No effect." for m in ow.text_log.history)
+        assert not any(m == "NO EFFECT!" for m in ow.text_log.history)
 
     def test_evocare_without_mark_no_effect(self, ow, sample_party):
         sample_party.x, sample_party.y = 10, 56
         snake_before = ow.game_map.get_tile(10, 57).name
         self._yell(ow, "EVOCARE")
-        assert any(m == "No effect." for m in ow.text_log.history)
+        assert any(m == "NO EFFECT!" for m in ow.text_log.history)
         assert ow.game_map.get_tile(10, 57).name == snake_before
         assert ow.game_map.get_tile(10, 58).name != "water"
 
     def test_yell_empty_enter_keeps_prompt_open_and_accepts_subsequent_word(self, ow):
         key(ow, pygame.K_y)
-        assert "YELL" in ow.text_log.current_prompt
+        assert "Yell, whom?-" in ow.text_log.current_prompt
         answer(ow, "1")
         assert ow.text_log.is_waiting_for_input
-        assert "Yell what?" in ow.text_log.current_prompt
+        assert "CMD:-" in ow.text_log.current_prompt
 
         # Empty ENTER keeps the prompt open (Java SecondaryInputProcessor.java:535-538)
         key(ow, pygame.K_RETURN)
         assert ow.text_log.is_waiting_for_input
-        assert "Yell what?" in ow.text_log.current_prompt
-        assert not any("Nothing happened." in m for m in ow.text_log.history)
+        assert "CMD:-" in ow.text_log.current_prompt
+        assert not any("NO EFFECT!" in m for m in ow.text_log.history)
 
         # Typing a word and pressing ENTER afterwards still submits normally
         for ch in "XYZZY":
             key(ow, ord(ch.lower()), unicode=ch)
         key(ow, pygame.K_RETURN)
         assert not ow.text_log.is_waiting_for_input
-        assert any("Nothing happened." in m for m in ow.text_log.history)
+        assert any("NO EFFECT!" in m for m in ow.text_log.history)
 
     def test_yell_escape_still_cancels_cleanly(self, ow):
         key(ow, pygame.K_y)
         answer(ow, "1")
         assert ow.text_log.is_waiting_for_input
-        assert "Yell what?" in ow.text_log.current_prompt
+        assert "CMD:-" in ow.text_log.current_prompt
 
         key(ow, pygame.K_ESCAPE)
         assert not ow.text_log.is_waiting_for_input

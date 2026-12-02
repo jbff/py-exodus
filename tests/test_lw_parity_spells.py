@@ -205,7 +205,7 @@ def test_spell_repond_latch_set_before_the_roll(asset_mgr, monkeypatch):
     assert arena.repond_latch is False and arena.pontori_latch is False
     _randrange(monkeypatch, [127, 1, 1])
     res = _cast(arena, Spell.REPOND)
-    assert not res.success and res.executed and res.message == "FAILED"
+    assert not res.success and res.executed and res.message.endswith("FAILED!")
     assert arena.repond_latch is True
     assert all(m.hp > 0 for m in arena.monsters)
 
@@ -225,7 +225,7 @@ def test_spell_repond_one_try_per_battle_not_per_caster(asset_mgr, monkeypatch):
     """UltimaSpellCombat.c:191 ``|| (g5521 != 0)) { Failed(); return; }``:
     one latch for the battle (cleared only at combat start, :871), so a
     second caster after a failed try gets nothing, even on a winning roll.
-    The port refuses it at the attempt ("Can't!", P-14's keep)."""
+    The port refuses it at the attempt ("CAN'T!", P-14's keep)."""
     arena = _board(asset_mgr, creature="orc", count=2)
     arena.party.add_member(_caster())
     second = arena.party.members[1]
@@ -234,7 +234,7 @@ def test_spell_repond_one_try_per_battle_not_per_caster(asset_mgr, monkeypatch):
     _randrange(monkeypatch, [255, 1, 1])
     res = cast_spell(Spell.REPOND, second, arena=arena, party=arena.party)
     assert not res.success
-    assert res.message == "Can't!"
+    assert res.message == "CAN'T!"
     assert all(m.hp > 0 for m in arena.monsters)
 
 
@@ -245,10 +245,10 @@ def test_spell_pontori_latch_is_its_own(asset_mgr, monkeypatch):
     arena.repond_latch = True
     _randrange(monkeypatch, [0])
     res = _cast(arena, Spell.PONTORI)
-    assert res.message == "FAILED"
+    assert res.message.endswith("FAILED!")
     assert arena.pontori_latch is True
     res = _cast(arena, Spell.PONTORI)
-    assert res.message == "Can't!"
+    assert res.message == "CAN'T!"
 
 
 def test_combat_start_clears_both_latches(asset_mgr):
@@ -387,7 +387,7 @@ def test_spell_dag_acron_aboard_ship_before_exodus_is_refused(asset_mgr):
     gmap = _sosaria(asset_mgr)
     party = _surface_party(Transport.SHIP)
     res = cast_spell(Spell.DAG_ACRON, party.members[0], world_map=gmap, party=party)
-    assert not res.executed and res.message == "Not Here!"
+    assert not res.executed and res.message == "NOT HERE!"
     assert party.members[0].mp == 99 and (party.x, party.y) == (10, 10)
 
 
@@ -399,7 +399,7 @@ def test_spell_dag_acron_aboard_ship_always_refused(asset_mgr):
     gmap = _sosaria(asset_mgr)
     party = _surface_party(Transport.SHIP, exodus_defeated=1)
     res = cast_spell(Spell.DAG_ACRON, party.members[0], world_map=gmap, party=party)
-    assert not res.executed and res.message == "Not Here!"
+    assert not res.executed and res.message == "NOT HERE!"
     assert party.members[0].mp == 99 and (party.x, party.y) == (10, 10)
 
 
@@ -452,7 +452,7 @@ def test_spell_surmandum_anju_refused_in_combat(letter):
     from py_exodus.spell_menu import letter_resolution, spell_menu_entries
 
     found, refusal = letter_resolution(spell_menu_entries("cleric"), letter, "combat")
-    assert found is None and refusal == "Not Here!"
+    assert found is None and refusal == "NOT HERE!"
     found, refusal = letter_resolution(spell_menu_entries("cleric"), letter, "world")
     assert refusal is None
 
@@ -477,7 +477,7 @@ def test_downlevel_refused_on_the_deepest_level(spell):
     state = DungeonState(dmap, start_x=1, start_y=1, start_z=7)
     caster = _caster(Profession.DRUID)
     res = cast_spell(spell, caster, world_map=state)
-    assert not res.executed and res.message == "Not Here!"
+    assert not res.executed and res.message == "NOT HERE!"
     assert state.z == 7 and caster.mp == 99
 
 
@@ -716,7 +716,7 @@ def test_fal_divi_mp_too_low_for_the_cleric_spell():
     """ProcessMagic (UltimaSpellCombat.c:98-101):
 
         if (magicreq > Player[rosNum][25]) {
-            UPrintMessage(122);          // "M.P. too low!"
+            UPrintMessage(122);          // "M.P. TOO LOW!"
             return;
 
     Fal Divi's own 45 MP are already gone; the cleric spell is not cast and
@@ -726,7 +726,7 @@ def test_fal_divi_mp_too_low_for_the_cleric_spell():
     res = cast_spell(Spell.FAL_DIVI, caster=mage, party=party,
                      cleric_spell=Spell.SANCTU_MANI, target_member=hurt)
     assert not res.success and res.executed
-    assert res.message == "M.P. too low!"
+    assert res.message.endswith("M.P. TOO LOW!")
     assert mage.mp == 90 - 45
     assert hurt.hp == 10
 
@@ -759,9 +759,9 @@ def test_fal_divi_prompt_asks_the_cleric_letter_not_the_member():
     prompt_cast_party(log, party)
     log.handle_char("1")
     log.handle_char("J")
-    assert log.current_prompt == "Cleric Spell? (A-P):"
+    assert log.current_prompt == "CLERIC SPELL-"
     log.handle_char("C")  # SANCTU
-    assert "On who?" in log.current_prompt
+    assert "WHOM?-" in log.current_prompt
     log.handle_char("2")
     assert hurt.hp > 10
     assert mage.mp == 99 - 45 - 10
@@ -780,9 +780,9 @@ def test_fal_divi_combat_prompt_asks_the_cleric_letter(asset_mgr, pygame_setup):
     screen.arena.active_party_member_idx = 0
     screen._prompt_cast()
     screen.text_log.handle_char("J")
-    assert screen.text_log.current_prompt == "Cleric Spell? (A-P):"
+    assert screen.text_log.current_prompt == "CLERIC SPELL-"
     screen.text_log.handle_char("C")  # SANCTU
-    assert "On who?" in screen.text_log.current_prompt
+    assert "WHOM?-" in screen.text_log.current_prompt
     screen.text_log.handle_char("2")
     assert hurt.hp > 10
     assert mage.mp <= 99 - 45 - 10 + 1  # AgeChars may tick +1 MP after the round

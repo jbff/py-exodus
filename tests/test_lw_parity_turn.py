@@ -494,7 +494,7 @@ def test_validtrans_north_wind_stops_sailing_north(overworld):
     ow.party.wind_direction = Direction.NORTH
     _key(ow, pygame.K_UP)
     assert (ow.party.x, ow.party.y) == (50, 13)
-    assert "Headwinds block thy ship!" in ow.text_log.history
+    assert "INVALID MOVE!" in ow.text_log.history
 
     ow.party.wind_direction = Direction.SOUTH
     _key(ow, pygame.K_UP)
@@ -1397,7 +1397,7 @@ def test_main_loop_clamps_a_stalled_frame(pygame_setup):
 # UltimaMain.c:2592-2602 (Stats):
 #
 #     if (mode == 0) {
-#         UPrintMessage(105);            // "Ztats for #-"
+#         UPrintMessage(105);            // "Ztats for # - "
 #         chnum = GetChar();
 #         if (chnum < 1 || chnum > 4) { UPrintWin("\p\n"); return; }
 #     }
@@ -1561,7 +1561,7 @@ def test_combat_idle_pass_never_in_a_prompt_ztats_or_autoplay(pygame_setup, asse
 # --- Fix round (review of 5d31f3f..6a80656): Stats asks first ------------------
 #
 # UltimaMain.c:1057-1059: ``LetterCommand(); Routine6E35();`` -- Stats asks
-# "Ztats for #-" inside LetterCommand; the turn (Routine6E35) comes only
+# "Ztats for # - " inside LetterCommand; the turn (Routine6E35) comes only
 # after the answer, so nothing moves while the question is open.
 
 

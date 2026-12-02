@@ -33,7 +33,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pygame  # noqa: E402
 
-SIZE = (960, 600)
+from py_exodus.constants import SCREEN_HEIGHT, SCREEN_WIDTH  # noqa: E402
+
+SIZE = (SCREEN_WIDTH, SCREEN_HEIGHT)  # the game's window, 960x720
 #: The Book spread shown: the start of "Combat".
 BOOK_CHAPTER = 7
 OUT = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
@@ -175,8 +177,8 @@ def _book(am, chapter: int | None) -> pygame.Surface:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--sosaria-frame", type=int, default=459_000)
-    ap.add_argument("--dungeon-frame", type=int, default=290_400)
+    ap.add_argument("--sosaria-frame", type=int, default=120_000)
+    ap.add_argument("--dungeon-frame", type=int, default=89_000)
     ap.add_argument("--only", help="comma-separated shot names to write (default: all)")
     args = ap.parse_args()
 

@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus import debug
-from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID
 from py_exodus.aura import AuraType
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
@@ -275,9 +274,9 @@ def sky_strip_texts(
     if aura is not None and aura != AuraType.NONE:
         texts.append(aura.name)
     if wind_direction is None:
-        texts.append("Wind CALM")
+        texts.append("CALM WINDS")  # C64 $4CC0
     else:
-        texts.append(f"Wind {wind_direction.name}")
+        texts.append(f"{wind_direction.name} WIND")  # C64 $4CD7-$4D18
     return texts
 
 
@@ -408,33 +407,8 @@ class OverworldScreen(BaseScreen):
         # LairWare shrine (world.shrine): the member at the shrine while its
         # picture is up, and the picture itself (loaded on first use).
         self.shrine_member: int | None = None
-
-
-        raw_id = getattr(self.game_map, "id", None)
-        if raw_id is None:
-            raw_id = self.map_id
-        lookup_id: int | None = None
-        if raw_id is not None:
-            try:
-                lookup_id = int(raw_id)
-            except (TypeError, ValueError):
-                lookup_id = MAP_NAME_TO_ID.get(str(raw_id).upper())
-        label = (
-            MAP_ID_TO_LABEL.get(lookup_id)
-            if lookup_id is not None
-            else None
-        ) or getattr(self.game_map, "name", "Sosaria")
-        self.text_log.add_message(f"Entering {label}!")
-        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the wind can be
-        # becalmed (None) — the entry message names the calm instead of
-        # crashing on a missing direction name.
-        if self.party.wind_direction is None:
-            self.text_log.add_message("The wind is calm.")
-        else:
-            # LairWare names a wind where it blows from ("NORTH WIND").
-            self.text_log.add_message(
-                f"{self.party.wind_direction.name.capitalize()} wind."
-            )
+        # No arrival line: the C64 says nothing on Sosaria, and the wind is
+        # on the sky strip (CALM WINDS / NORTH WIND, C64 $4CC0-$4D18).
 
     @property
     def moon_phase(self) -> int:
@@ -886,9 +860,9 @@ class OverworldScreen(BaseScreen):
                 self._finish_turn(None)  # no standing effect (LW ValidDir)
                 return
             # LairWare GetChest (UltimaMain.c:1600-1603): the opener must be
-            # alive (CheckAlive: good or poisoned), else "Incapacitated!".
+            # alive (CheckAlive: good or poisoned), else "INCAPACITATED!".
             if member.is_disabled():
-                self.text_log.add_message("Incapacitated!")
+                self.text_log.add_message("INCAPACITATED!")
                 self.error_tone()  # Incap, UltimaSpellCombat.c:178
                 self._finish_turn(None)
                 return
@@ -901,7 +875,7 @@ class OverworldScreen(BaseScreen):
                 # with floor (GameScreen.java:1069-1071).
                 tile = self.game_map.get_tile(px, py) if self.game_map else None
                 if tile is None or getattr(tile, "rule", "") != "chest":
-                    self.text_log.add_message("Not Here!")
+                    self.text_log.add_message("NOT HERE!")
                     self.error_tone()  # NotHere, UltimaMain.c:1612
                     self._finish_turn(None)  # no standing effect (LW ValidDir)
                     return
@@ -921,7 +895,8 @@ class OverworldScreen(BaseScreen):
                 return
             self._finish_turn(None)  # no standing effect (LW ValidDir)
 
-        self.text_log.prompt("GET> Which party member? (1-4):", callback=_on_who, single_char=True)
+        self.text_log.add_message("GET CHEST!")  # C64 $5AB4
+        self.text_log.prompt("PLR TO SEARCH-", callback=_on_who, single_char=True)
 
     def _join_gold(self) -> None:
         """JOIN GOLD: prompt a member 1-4 and pool every purse into theirs.
@@ -931,7 +906,7 @@ class OverworldScreen(BaseScreen):
         ``Party.poolGold(index)`` (Party.java:88-97); nothing is logged.
         """
         self.text_log.prompt(
-            "JOIN GOLD> To party member? (1-4):",
+            "Join gold to-",
             callback=self._pool_to_member,
             single_char=True,
         )
@@ -947,10 +922,8 @@ class OverworldScreen(BaseScreen):
         """PEER AT GEM: LairWare PeerGem (UltimaMain.c:2143-2159) asks whose
         gem; that member spends one and the map shows. The turn passes
         either way; closing the view costs none."""
-        from py_exodus.ui.gem_view import PEER_MESSAGE
 
         def _spent(_member) -> None:
-            self.text_log.add_message(PEER_MESSAGE)
             self.gem_view_active = True
             self.peer_song()
 
@@ -961,7 +934,7 @@ class OverworldScreen(BaseScreen):
             return
 
         prompt_whose_item(
-            self.text_log, self.party, "PEER> Whose gem? (1-4):", "gems",
+            self.text_log, self.party, "Peer at gem!\nWHOSE GEM-", "gems",
             _spent, turn_callback=self._consume_pass_turn,
         )
 
@@ -984,14 +957,14 @@ class OverworldScreen(BaseScreen):
         # shoreline is needed to leave a ship.
         tile = self.game_map.get_tile(self.party.x, self.party.y) if self.game_map else None
         if tile is None or getattr(tile, "index", 99) > 1:
-            self.text_log.add_message("Not Here!")
+            self.text_log.add_message("NOT HERE!")
             self.error_tone()  # UltimaMain.c:2532
             return
 
         self.party.transport = Transport.FOOT
         if old_t == Transport.HORSE:
             self.party.dynamic_objects.append({"tile": "horse", "x": self.party.x, "y": self.party.y})
-            self.text_log.add_message("Dismounted horse.")
+            self.text_log.add_message("X-it craft")
         else:
             existing = next(
                 (
@@ -1009,19 +982,19 @@ class OverworldScreen(BaseScreen):
             else:
                 ship = existing
             self.party.last_ship = ship
-            self.text_log.add_message("Disembarked frigate.")
+            self.text_log.add_message("X-it craft")
 
     def _board_transport(self) -> None:
         """Board the frigate or horse exactly on the party's tile (Java ``B``).
 
         Java truth: ``exodus/GameScreen.java:945-979`` ``board(x, y)`` —
-        already mounted: "Board: Can't!"; a frigate object with
+        already mounted: "Board <-WHAT?"; a frigate object with
         ``cx == x && cy == y`` boards (LairWare ships have no hull), then a horse creature on the exact tile
-        mounts, otherwise "Board What?". There is no auto-mounting and no
+        mounts, otherwise "Board <-WHAT?". There is no auto-mounting and no
         Chebyshev-1 adjacency.
         """
         if self.party.transport != Transport.FOOT:
-            self.text_log.add_message("Board: Can't!")
+            self.text_log.add_message("Board <-WHAT?")
             self.error_tone()  # What2, UltimaMain.c:1366
             return
 
@@ -1037,7 +1010,7 @@ class OverworldScreen(BaseScreen):
                 self.party.dynamic_objects.pop(idx)
                 self.party.transport = Transport.SHIP
                 self.party.last_ship = obj
-                self.text_log.add_message("Board Frigate!")
+                self.text_log.add_message("Board frigate!")
                 return
 
         # Horse object on the party's exact tile
@@ -1047,7 +1020,7 @@ class OverworldScreen(BaseScreen):
                     self.party.dynamic_objects.remove(obj)
                     self.party.transport = Transport.HORSE
                     # UltimaMain.c:1373's MountHorse dropped (user ruling 2026-12-01).
-                    self.text_log.add_message("Mount Horse!")
+                    self.text_log.add_message("Mount horse!")
                     return
 
         # Wandering horse creature on the party's exact tile
@@ -1061,10 +1034,10 @@ class OverworldScreen(BaseScreen):
                 self.creatures.remove(c)
                 self.party.transport = Transport.HORSE
                 # UltimaMain.c:1373's MountHorse dropped (user ruling 2026-12-01).
-                self.text_log.add_message("Mount Horse!")
+                self.text_log.add_message("Mount horse!")
                 return
 
-        self.text_log.add_message("Board What?")
+        self.text_log.add_message("Board <-WHAT?")
         self.error_tone()  # What2, UltimaMain.c:1381
 
     def _parse_member(self, who_str: str):
@@ -1117,11 +1090,10 @@ class OverworldScreen(BaseScreen):
         (gTimeNegate = 10)."""
 
         def _spent(_member) -> None:
-            self.text_log.add_message("Stop time with a powder!")
             self.party.aura.set(AuraType.QUICKNESS, 10)
 
         prompt_whose_item(
-            self.text_log, self.party, "NEGATE TIME> Whose powder? (1-4):", "powder",
+            self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
             _spent, turn_callback=self._consume_pass_turn,
         )
 
@@ -1135,7 +1107,7 @@ class OverworldScreen(BaseScreen):
         KISS is NOT in U3 (K is Klimb; the LW menu lacks it too — user ruling
         2026-11-14): it falls through to the generic "Nothing happened.".
         """
-        self.text_log.prompt("Other Command? ", callback=self._run_other)
+        self.text_log.prompt("Other command! CMD:-", callback=self._run_other)
 
     def _run_other(self, cmd: str) -> None:
         """One Other word (LairWare OtherCommand, UltimaMisc.c:2262-2510);
@@ -1172,7 +1144,7 @@ class OverworldScreen(BaseScreen):
         elif c == "INSERT":
             prompt_insert_card(self, self.party.x, self.party.y)
         else:
-            self.text_log.add_message(f"'{c}': Nothing happened.")
+            self.text_log.add_message("NO EFFECT!")
 
     def _prompt_ready_weapon(self) -> None:
         """Equip weapon on selected party member with A-P selection and inventory tracking.
@@ -1193,20 +1165,20 @@ class OverworldScreen(BaseScreen):
         def _on_member(m_str: str) -> None:
             member = self._parse_member(m_str)
             if member is None:
-                self.text_log.add_message("Nobody selected!")
+                self.text_log.add_message("NO SUCH PLAYER!")
                 return
             self.text_log.prompt(
-                "Direction? (N,S,E,W):",
+                "DIRECT-",
                 callback=lambda d_str: self._talk_direction(d_str, member),
                 single_char=True,
             )
 
-        self.text_log.prompt("TALK> Which party member? (1-4):", callback=_on_member, single_char=True)
+        self.text_log.prompt("Who will Transact-", callback=_on_member, single_char=True)
 
     def _talk_direction(self, d_str: str, speaker) -> None:
         d = Direction.from_name_or_key(d_str)
         if d is None:
-            self.text_log.add_message("Invalid direction!")
+            self.text_log.add_message("WHAT?")
             return
 
         x = self.party.x + d.dx
@@ -1226,7 +1198,7 @@ class OverworldScreen(BaseScreen):
                     break
 
         if npc is None or getattr(npc, "conversation", None) is None:
-            self.text_log.add_message("Funny, no response! ")
+            self.text_log.add_message("NOT HERE!")
             if npc is None:
                 self.error_tone()  # Transact's NotHere, UltimaMain.c:2314
             return
@@ -1240,30 +1212,30 @@ class OverworldScreen(BaseScreen):
         def _on_member(m_str: str) -> None:
             member = self._parse_member(m_str)
             if member is None:
-                self.text_log.add_message("Nobody selected!")
+                self.text_log.add_message("NO SUCH PLAYER!")
                 self.error_tone()  # No such player, UltimaMain.c:2420
                 return
             self.text_log.prompt(
-                "Direction? (N,S,E,W):",
+                "DIRECT-",
                 callback=lambda d_str: self._unlock_direction(d_str, member),
                 single_char=True,
             )
 
-        self.text_log.prompt("UNLOCK> Which party member? (1-4):", callback=_on_member, single_char=True)
+        self.text_log.prompt("Unlock- WHOSE KEY-", callback=_on_member, single_char=True)
 
     def _unlock_direction(self, d_str: str, member) -> None:
         d = Direction.from_name_or_key(d_str)
         if d is None:
-            self.text_log.add_message("Invalid direction!")
+            self.text_log.add_message("WHAT?")
             return
         if d in (Direction.NORTH, Direction.SOUTH):
             # LairWare Unlock (UltimaMain.c:2400-2408): doors open only east
             # or west (``(ys != ypos) && (xs == xpos)`` is NotHere).
-            self.text_log.add_message("Not Here!")
+            self.text_log.add_message("NOT HERE!")
             self.error_tone()  # NotHere, UltimaMain.c:2408
             return
         if self.game_map is None:
-            self.text_log.add_message("Can't!")
+            self.text_log.add_message("CAN'T!")  # C64 $8FE7
             self.error_tone()  # NotHere, UltimaMain.c:2412
             return
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): unlocking consumes one key (GBC menucmd2.c:1595-1650)
@@ -1271,17 +1243,17 @@ class OverworldScreen(BaseScreen):
         # and unlock_door itself checks its keys and spends one ONLY on the
         # locked-door conversion (GBC menucmd2.c:1655-1657; anything else is
         # dounlock's else: no conversion, no spend). A keyless
-        # member is refused with "You need a key!" (GBC refusal message).
+        # member is refused with "NONE LEFT!" (GBC refusal message).
         tx, ty = self.party.x + d.dx, self.party.y + d.dy
         if door_module.unlock_door(self.game_map, tx, ty, member=member):
             # The door becomes the tile west of it (doors.unlock_door, LW
             # UltimaMain.c:2428-2433): Ambrosia's water door opens into water.
-            self.text_log.add_message("Unlocked!")
+            pass  # the door opens: no words (LairWare Unlock)
         else:
             if getattr(member, "keys", 0) <= 0:
-                self.text_log.add_message("You need a key!")
+                self.text_log.add_message("NONE LEFT!")
             else:
-                self.text_log.add_message("Can't!")
+                self.text_log.add_message("CAN'T!")  # C64 $8FE7
                 self.error_tone()  # not a door: NotHere, UltimaMain.c:2412
 
     def _toggle_volume(self) -> None:
@@ -1290,12 +1262,12 @@ class OverworldScreen(BaseScreen):
             self.audio.enabled = not self.audio.enabled
             if not self.audio.enabled:
                 self.audio.stop_music()
-                self.text_log.add_message("Volume: Sound and Music MUTED.")
+                self.text_log.add_message("Volume OFF!")
             else:
                 self._play_overworld_music()
-                self.text_log.add_message("Volume: Sound and Music ENABLED.")
+                self.text_log.add_message("Volume ON!")
         else:
-            self.text_log.add_message("Volume: Audio subsystem unavailable.")
+            self.text_log.add_message("Volume OFF only!")
         # Java GameScreen.java:615-622 — V has no early return; consumes a turn.
         self._consume_pass_turn()
 
@@ -1313,17 +1285,17 @@ class OverworldScreen(BaseScreen):
         def _on_member(m_str: str) -> None:
             member = self._parse_member(m_str)
             if member is None:
-                self.text_log.add_message("Nobody selected!")
+                self.text_log.add_message("NO SUCH PLAYER!")
                 return
             # Java SecondaryInputProcessor.java:535-538: empty ENTER keeps the
             # prompt open, while ESC remains available so keyboard players cannot softlock.
             self.text_log.prompt(
-                "Yell what? ",
+                "CMD:-",
                 callback=lambda phrase: self._yell(member, phrase),
                 allow_empty=False,
             )
 
-        self.text_log.prompt("YELL> Which party member? (1-4):", callback=_on_member, single_char=True)
+        self.text_log.prompt("Yell, whom?-", callback=_on_member, single_char=True)
 
     def _yell(self, member, phrase: str) -> None:
         """LairWare Yell (UltimaMain.c:2544-2590): EVOCARE, with the Mark of
@@ -1337,11 +1309,11 @@ class OverworldScreen(BaseScreen):
             self._run_other(word)
             return
         if member.is_disabled():
-            self.text_log.add_message("Incapacitated!")  # OtherCommand CheckAlive
+            self.text_log.add_message("INCAPACITATED!")  # OtherCommand CheckAlive
             self.error_tone()  # UltimaMisc.c:2279
             return
         if getattr(member, "marks", [0, 0, 0, 0])[2] <= 0:  # Mark of Snake
-            self.text_log.add_message("No effect.")
+            self.text_log.add_message("NO EFFECT!")
             return
         gm = self.game_map
         x, y = self.party.x, self.party.y
@@ -1356,7 +1328,7 @@ class OverworldScreen(BaseScreen):
         if _index(x, y + 1) == 58:  # snake1, LW tile value 232
             oy += 3
         if oy == y:
-            self.text_log.add_message("No effect.")
+            self.text_log.add_message("NO EFFECT!")
             return
         if self.audio is not None:  # past the serpent: $FD($C0,$40) ($69BD)
             self.audio.play_sfx(sfx.EVOCARE)
@@ -1367,7 +1339,7 @@ class OverworldScreen(BaseScreen):
         def _on_dir(d_str: str) -> None:
             d = Direction.from_name_or_key(d_str)
             if d is None:
-                self.text_log.add_message("Invalid direction!")
+                self.text_log.add_message("WHAT?")
                 return
             tx = (self.party.x + d.dx) % (self.game_map.width if self.game_map else 64)
             ty = (self.party.y + d.dy) % (self.game_map.height if self.game_map else 64)
@@ -1389,10 +1361,10 @@ class OverworldScreen(BaseScreen):
                     found_creature.get("tile_name", "orc"), found_creature
                 )
             else:
-                self.text_log.add_message("You attack the empty air!")
+                self.text_log.add_message("NOT HERE!")
                 self.error_tone()  # NotHere, UltimaMain.c:1336
 
-        self.text_log.prompt("Attack Direction? (N,S,E,W):", callback=_on_dir, single_char=True)
+        self.text_log.prompt("Attack-", callback=_on_dir, single_char=True)
 
     def _step_sound(self, tile) -> None:
         """A step's sound in the original ($710A-$7130): two footstep ticks
@@ -1422,13 +1394,13 @@ class OverworldScreen(BaseScreen):
         if self.party.transport == Transport.SHIP:
             wind = self.party.wind_direction
             if wind is None:
-                self.text_log.add_message("The ship is becalmed!")
+                self.text_log.add_message("INVALID MOVE!")
                 self._refused_step_turn()
                 return
             # LairWare ValidTrans (UltimaMain.c:3229): a NORTH wind blows
             # from the north and stops sailing north (user ruling Q25).
             if direction == headwind(wind):
-                self.text_log.add_message("Headwinds block thy ship!")
+                self.text_log.add_message("INVALID MOVE!")
                 self._refused_step_turn()
                 return
 
@@ -1553,10 +1525,10 @@ class OverworldScreen(BaseScreen):
         self._check_moongates()
 
     ENGULF_LINES = (
-        "A huge swirling Whirlpool engulfs you and your ship dragging both to a watery grave!",
-        "As the water enters your lungs you pass into Darkness!",
-        "You awaken on the shores of a forgotten Land.",
-        "Your ship and crew lost to the sea!",
+        # C64 $7572, $7652, $76BB, their 16-column breaks reflowed.
+        "A HUGE SWIRLING --WHIRLPOOL-- ENGULFS YOU AND YOUR SHIP DRAGGING BOTH TO A WATERY GRAVE!",
+        "AS THE WATER ENTERS YOUR LUNGS YOU PASS INTO DARKNESS!",
+        "YOU AWAKEN ON THE SHORES OF A FORGOTTEN LAND. YOUR SHIP AND CREW LOST TO THE SEA!",
     )
 
     def _check_whirlpool_engulf(self) -> None:
@@ -1617,11 +1589,11 @@ class OverworldScreen(BaseScreen):
         def _on_dir(d_str: str) -> None:
             d = Direction.from_name_or_key(d_str)
             if d is None:
-                self.text_log.add_message("Invalid firing direction!")
+                self.text_log.add_message("WHAT?")
                 return
             self._fire_cannons(d)
 
-        self.text_log.prompt("Fire Direct-", callback=_on_dir, single_char=True)
+        self.text_log.prompt("Fire DIRECT-", callback=_on_dir, single_char=True)
 
     def _fire_cannons(self, direction: Direction) -> None:
         """LairWare Fire (UltimaMain.c:1523-1580): the shot flies up to three
@@ -1662,7 +1634,7 @@ class OverworldScreen(BaseScreen):
                 break
             self.creatures.remove(target)
             name = plural_name(tile_name, int(target.get("variant", 0) or 0))
-            self.text_log.add_message(f"{name} destroyed!")
+            self.text_log.add_message(f"{str(name).upper()}\nDESTROYED!")  # C64 $5A7F (the name is plural)
             hit = True
             break
 
@@ -1795,7 +1767,6 @@ class OverworldScreen(BaseScreen):
 
             self.party.x = dest_gate.x
             self.party.y = dest_gate.y
-            self.text_log.add_message("Stepped through mystical moongate!")
             # The original's moongate ($6DCD -> $778F): $FD($C0,$20), the
             # party moves by the moon's phase, $FD($C0,$20).
             if self.audio is not None:
@@ -2247,7 +2218,7 @@ class OverworldScreen(BaseScreen):
                     c["x"], c["y"] = nx, ny
                     if self.audio is not None:
                         self.audio.play_sfx(sfx.SIREN)  # the original's siren ($7503)
-                    self.text_log.add_message("A ship was destroyed!")
+                    self.text_log.add_message("A SHIP WAS DESTROYED!")
                     continue
             c["dir"] = list(self.WHIRL_HEADINGS[random.randint(0, 7)])
 
@@ -2617,7 +2588,7 @@ class OverworldScreen(BaseScreen):
 
         Java truth: GameScreen.java:557-563 — Q is the save command on every
         GameScreen map, but only SOSARIA (map id 0) accepts it: "Saved Game."
-        there, "Cannot save here!" anywhere else. Both paths fall through the
+        there, "ONLY ON SURFACE!" anywhere else. Both paths fall through the
         keyUp tail and consume a turn.
 
         Java Context.saveGame (Context.java:138-193) additionally serializes
@@ -2646,11 +2617,13 @@ class OverworldScreen(BaseScreen):
                     party_save_path(),
                     extra={"overworld": {"monsters": self._monster_block(self.creatures)}},
                 )
-                self.text_log.add_message("Saved Game.")
+                # C64 $6445 "Quit & save...", LairWare QuitSave's
+                # move count (UltimaMain.c:2175-2182).
+                self.text_log.add_message(f"Quit & save...\n{self.party.moves} MOVES")
             except Exception:
                 self.text_log.add_message("Save failed!")
         else:
-            self.text_log.add_message("Cannot save here!")
+            self.text_log.add_message("ONLY ON SURFACE!")
             self.error_tone()  # Only on surface!, UltimaMain.c:2170
         self._consume_pass_turn()
 

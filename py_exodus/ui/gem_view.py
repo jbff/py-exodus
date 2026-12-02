@@ -35,7 +35,7 @@ import pygame
 from py_exodus.ui.text_log import EGA_BLACK, EGA_WHITE, EGA_YELLOW
 
 # GameScreen.java:1081 (peer log).
-PEER_MESSAGE = "Peer at a Gem!"
+PEER_MESSAGE = "Peer at gem!"  # C64 $63E1
 
 # LairWare's blended drop shadow: OpColor 24576 (96/255 grey) blended
 # over the pane, once for a full block band and again for a half band.

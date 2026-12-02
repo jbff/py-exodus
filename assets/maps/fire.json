@@ -2322,14 +2322,14 @@
     ]
   ],
   "level_texts": [
-    "Beware the fires of hell!",
-    "Trapped door!",
-    "Twisty maze!",
-    "Windy walk!",
-    "Gremlin city!",
-    "Devils den!",
-    "Go back! Pits!",
-    "Chamber of fire!"
+    "BEWARE, THE FIRES OF HELL!",
+    "TRAPPED DOOR!",
+    "TWISTY MAZE!",
+    "WINDY WALK!",
+    "GREMLIN CITY!",
+    "DEVILS DEN!",
+    "GO BACK! PITS!",
+    "CHAMBER OF FIRE!"
   ],
   "source": "fire.ult"
 }

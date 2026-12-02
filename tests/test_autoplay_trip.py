@@ -2296,14 +2296,14 @@ def test_autoplay_heals_with_sanctu_then_touches(pygame_setup, monkeypatch):
     _, burns = _run_rod(party, ds, sm, ctrl, 60)
     assert all(hp - 50 >= mx // 2 for _n, hp, mx in burns), burns
     assert all(m.marks[1] for m in party.members)
-    assert any("casts Sanctu!" in line for line in ds.text_log.history)
+    assert any("SANCTU" in line for line in ds.text_log.history)
 
 
 def test_autoplay_uses_sanctu_mani_for_a_big_gap(pygame_setup, monkeypatch):
     """A big gap (over Sanctu's 30) with 50 MP: Sanctu Mani (K) first."""
     party, ds, sm, ctrl = _rod_setup(monkeypatch, [400, 400, 400, 100], cleric_mp=60)
     _, burns = _run_rod(party, ds, sm, ctrl, 60)
-    assert any("casts Sanctu Mani!" in line for line in ds.text_log.history)
+    assert any("SANCTU MANI" in line for line in ds.text_log.history)
     assert all(hp - 50 >= mx // 2 for _n, hp, mx in burns), burns
 
 
@@ -2339,7 +2339,7 @@ def test_autoplay_druid_heals_through_wizard_or_cleric(pygame_setup, monkeypatch
         monkeypatch, [400, 400, 400, 240], cleric_mp=40, healer=Profession.DRUID
     )
     _, burns = _run_rod(party, ds, sm, ctrl, 60)
-    assert any("casts Sanctu!" in line for line in ds.text_log.history)
+    assert any("SANCTU" in line for line in ds.text_log.history)
     assert all(hp - 50 >= mx // 2 for _n, hp, mx in burns), burns
     assert all(m.marks[1] for m in party.members)
 
@@ -2349,7 +2349,7 @@ def test_autoplay_paladin_heals_with_sanctu(pygame_setup, monkeypatch):
         monkeypatch, [400, 400, 400, 240], cleric_mp=40, healer=Profession.PALADIN
     )
     _, burns = _run_rod(party, ds, sm, ctrl, 60)
-    assert any("casts Sanctu!" in line for line in ds.text_log.history)
+    assert any("SANCTU" in line for line in ds.text_log.history)
     assert all(hp - 50 >= mx // 2 for _n, hp, mx in burns), burns
     assert all(m.marks[1] for m in party.members)
 

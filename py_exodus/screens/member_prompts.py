@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 from py_exodus.audio import cue
+from py_exodus.c64_text import NO_SUCH_PLAYER, NONE_LEFT, armour_name, weapon_name
 from py_exodus.constants import ArmorType, WeaponType
 from py_exodus import audio as sfx
 
@@ -36,6 +37,76 @@ def _parse_index(raw: str) -> int:
     return idx
 
 
+def _prompt_lines(text_log: TextLog, query: str, **kwargs) -> None:
+    """A C64 prompt that spans lines (``Negate time!`` / ``WHOSE POWD?-``):
+    the first lines print, the last one is the prompt."""
+    *head, last = query.split("\n")
+    for line in head:
+        text_log.add_message(line)
+    text_log.prompt(last, **kwargs)
+
+
+def list_owned_weapons(text_log: TextLog, m) -> None:
+    """Port affordance (kept ours): the member's weapons by letter on one
+    or two lines, so WEAPON- can be answered without the Ztats page."""
+    parts = []
+    for idx, wt in enumerate(WeaponType):
+        cnt = m.weapons.get(wt, 0)
+        if wt == WeaponType.NONE or cnt > 0 or m.weapon == wt:
+            mark = "*" if m.weapon == wt else (f"({cnt})" if wt != WeaponType.NONE else "")
+            parts.append(f"{chr(ord('A') + idx)}-{weapon_name(wt)}{mark}")
+    text_log.add_message("  ".join(parts))
+
+
+def list_owned_armour(text_log: TextLog, m) -> None:
+    """Port affordance (kept ours): the member's armour by letter."""
+    parts = []
+    for idx, at in enumerate(ArmorType):
+        cnt = m.armors.get(at, 0)
+        if at == ArmorType.NONE or cnt > 0 or m.armor == at:
+            mark = "*" if m.armor == at else (f"({cnt})" if at != ArmorType.NONE else "")
+            parts.append(f"{chr(ord('A') + idx)}-{armour_name(at)}{mark}")
+    text_log.add_message("  ".join(parts))
+
+
+def _allowed(m, kind, getter: str, asset_mgr) -> bool:
+    if asset_mgr is None or not hasattr(asset_mgr, getter):
+        return True
+    d = getattr(asset_mgr, getter)(kind.name.lower())
+    return d is None or d.can_use(m.profession)
+
+
+def ready_answer(m, letter: str, asset_mgr) -> tuple[bool, str]:
+    """LairWare ReadyWeapon's answer (UltimaMain.c:2213-2244; C64 $657E,
+    $65A6, $65C0): a key outside A-P or an unowned weapon ``NOT OWNED!``,
+    one the profession cannot use ``NOT ALLOWED!``, else ``DAGGER READY``."""
+    c = (letter or " ")[0].upper()
+    kinds = list(WeaponType)
+    if not ("A" <= c <= "P"):
+        return False, "NOT OWNED!"
+    kind = kinds[ord(c) - ord("A")]
+    if kind != WeaponType.NONE and not _allowed(m, kind, "get_weapon", asset_mgr):
+        return False, "NOT ALLOWED!"
+    if not m.ready_weapon(kinds.index(kind), asset_mgr):
+        return False, "NOT OWNED!"
+    return True, f"{weapon_name(kind)} READY"
+
+
+def wear_answer(m, letter: str, asset_mgr) -> tuple[bool, str]:
+    """LairWare WearArmour's answer (UltimaMain.c:2457-2512; C64 $68FD):
+    as :func:`ready_answer`, letters A-H, ``CHAIN READY``."""
+    c = (letter or " ")[0].upper()
+    kinds = list(ArmorType)
+    if not ("A" <= c <= "H"):
+        return False, "NOT OWNED!"
+    kind = kinds[ord(c) - ord("A")]
+    if kind != ArmorType.NONE and not _allowed(m, kind, "get_armor", asset_mgr):
+        return False, "NOT ALLOWED!"
+    if not m.wear_armor(kinds.index(kind), asset_mgr):
+        return False, "NOT OWNED!"
+    return True, f"{armour_name(kind)} READY"
+
+
 def prompt_ready_weapon(
     text_log: TextLog,
     party: Party,
@@ -55,45 +126,24 @@ def prompt_ready_weapon(
         idx = _parse_index(m_str)
         m = party.get_member(idx)
         if m is None:
-            text_log.add_message("Invalid member #!")
+            text_log.add_message(NO_SUCH_PLAYER)
             cue(sfx.ERROR)  # No such player, UltimaMain.c:2201
             turn_callback()  # Java: the sip keyUp tail consumes the turn
             return
-
-        weapon_types = list(WeaponType)
-        text_log.add_message(f"-- Ready Weapon for {m.name} --")
-        for w_idx, wt in enumerate(weapon_types):
-            letter = chr(ord('A') + w_idx)
-            if wt == WeaponType.NONE:
-                text_log.add_message(f"{letter} - Hands")
-                continue
-            cnt = m.weapons.get(wt, 0)
-            is_equipped = (m.weapon == wt)
-            if cnt > 0 or is_equipped:
-                status_tag = " (readied)" if is_equipped else f" ({cnt})"
-                text_log.add_message(f"{letter} - {wt.name.capitalize()}{status_tag}")
+        list_owned_weapons(text_log, m)
 
         def _on_weap(w_code: str) -> None:
             c = w_code.strip().upper()
             if c:
-                w_idx = ord(c[0]) - ord('A')
-                # Java SecondaryInputProcessor.java:465-483 — for any key in
-                # A..P the adapter logs exactly "Success!" or "Failed!"; other
-                # keys log nothing. The enum covers all of A..P, but a letter
-                # past the list reproduces Java's readyWeapon(…)==false.
-                if 0 <= w_idx < len(weapon_types):
-                    success = m.ready_weapon(w_idx, asset_mgr)
-                    text_log.add_message("Success!" if success else "Failed!")
-                else:
-                    success = False
-                    text_log.add_message("Failed!")
-                if not success:
+                ok, line = ready_answer(m, c, asset_mgr)
+                text_log.add_message(line)
+                if not ok:
                     cue(sfx.ERROR)  # Not owned / not allowed, UltimaMain.c:2216-2233
             turn_callback()  # ReadyWearInputAdapter: finishTurn for every key
 
-        text_log.prompt("Ready Weapon? (A-P): ", callback=_on_weap, single_char=True)
+        text_log.prompt("WEAPON-", callback=_on_weap, single_char=True)  # C64 $6548
 
-    text_log.prompt("Ready Weapon: Which member? (1-4): ", callback=_on_member, single_char=True)
+    text_log.prompt("Ready for # - ", callback=_on_member, single_char=True)  # C64 $6512
 
 
 def prompt_wear_armor(
@@ -115,44 +165,24 @@ def prompt_wear_armor(
         idx = _parse_index(m_str)
         m = party.get_member(idx)
         if m is None:
-            text_log.add_message("Invalid member #!")
+            text_log.add_message(NO_SUCH_PLAYER)
             cue(sfx.ERROR)  # No such player, UltimaMain.c:2467
             turn_callback()  # Java: the sip keyUp tail consumes the turn
             return
-
-        armor_types = list(ArmorType)
-        text_log.add_message(f"-- Wear Armor for {m.name} --")
-        for a_idx, at in enumerate(armor_types):
-            letter = chr(ord('A') + a_idx)
-            if at == ArmorType.NONE:
-                text_log.add_message(f"{letter} - Skin")
-                continue
-            cnt = m.armors.get(at, 0)
-            is_equipped = (m.armor == at)
-            if cnt > 0 or is_equipped:
-                status_tag = " (worn)" if is_equipped else f" ({cnt})"
-                text_log.add_message(f"{letter} - {at.name.capitalize()}{status_tag}")
+        list_owned_armour(text_log, m)
 
         def _on_arm(a_code: str) -> None:
             c = a_code.strip().upper()
             if c:
-                a_idx = ord(c[0]) - ord('A')
-                # Java SecondaryInputProcessor.java:465-483 — the key test is
-                # A..P for both flows, so an armor letter past A..H falls into
-                # wearArmor(…)==false and logs "Failed!" exactly like Java.
-                if 0 <= a_idx < len(armor_types):
-                    success = m.wear_armor(a_idx, asset_mgr)
-                    text_log.add_message("Success!" if success else "Failed!")
-                else:
-                    success = False
-                    text_log.add_message("Failed!")
-                if not success:
+                ok, line = wear_answer(m, c, asset_mgr)
+                text_log.add_message(line)
+                if not ok:
                     cue(sfx.ERROR)  # Not owned / not allowed, UltimaMain.c:2482-2499
             turn_callback()  # ReadyWearInputAdapter: finishTurn for every key
 
-        text_log.prompt("Wear Armor? (A-H): ", callback=_on_arm, single_char=True)
+        text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True)  # C64 $68A5
 
-    text_log.prompt("Wear Armor: Which member? (1-4): ", callback=_on_member, single_char=True)
+    text_log.prompt("Wear for # - ", callback=_on_member, single_char=True)  # C64 $6884
 
 
 def prompt_modify_order(
@@ -161,43 +191,37 @@ def prompt_modify_order(
     turn_callback: Callable[[], None] | None = None,
     exchange_label: str = "exchange #:",
 ) -> None:
-    """Modify Order: exchange member 1-4 with member 1-4.
-
-    Java truth: BaseScreen.java:165-204 NewOrderInputAdapter — M logs
-    "Modify Order:" and an exchange label, a 1-4 digit takes the first
-    exchange slot, a second digit (or any other key) swaps and ends the
-    flow. The adapter calls finishTurn only from GameScreen, so callers on
-    the overworld/town pass a turn callback and dungeon callers do not.
-    GameScreen.java:601 prints the corrected "exchange #:" while
-    DungeonScreen.java:1028 keeps Java's typo "exhange #:" — pass
-    ``exchange_label="exhange #:"`` from the dungeon.
+    """Modify Order, the C64 way (``Modify order!``, ``PLR:-`` twice, then
+    ``EXCHANGED!`` or ``ABORTED!``; LairWare ModifyOrder, UltimaMain.c
+    :2096-2120). ``exchange_label`` is accepted for older callers and
+    unused. Callers on the overworld/town pass a turn callback.
     """
-    text_log.add_message("Modify Order:")
-    text_log.add_message(exchange_label)
+    text_log.add_message("Modify order!")  # C64 $603D
+
+    def _done() -> None:
+        if turn_callback is not None:
+            turn_callback()
 
     def _on_first(p1_str: str) -> None:
         p1 = _parse_index(p1_str)
         if not (0 <= p1 < len(party.members)):
-            text_log.add_message("What?")
-            if turn_callback is not None:
-                turn_callback()  # Java: "What?" still ends the adapter
+            text_log.add_message("ABORTED!")  # C64 $60D8
+            _done()
             return
 
         def _on_second(p2_str: str) -> None:
             p2 = _parse_index(p2_str)
-            if not (0 <= p2 < len(party.members)):
-                text_log.add_message("What?")
-                if turn_callback is not None:
-                    turn_callback()  # Java: "What?" ends the adapter
+            if not (0 <= p2 < len(party.members)) or p2 == p1:
+                text_log.add_message("ABORTED!")
+                _done()
                 return
-
             party.swap_members(p1, p2)
-            if turn_callback is not None:
-                turn_callback()
+            text_log.add_message("EXCHANGED!")  # C64 $60C6
+            _done()
 
-        text_log.prompt("With member #? (1-4): ", callback=_on_second, single_char=True)
+        text_log.prompt("PLR:-", callback=_on_second, single_char=True)  # C64 $6065
 
-    text_log.prompt("Modify Order: Exchange member #? (1-4): ", callback=_on_first, single_char=True)
+    text_log.prompt("PLR:-", callback=_on_first, single_char=True)
 
 
 def prompt_whose_item(
@@ -219,13 +243,13 @@ def prompt_whose_item(
         member = party.get_member(_parse_index(m_str))
         if member is not None:
             if getattr(member, attr, 0) < 1:
-                text_log.add_message("None left!")
+                text_log.add_message(NONE_LEFT)
             else:
                 setattr(member, attr, getattr(member, attr) - 1)
                 on_spent(member)
         turn_callback()
 
-    text_log.prompt(query, callback=_on_member, single_char=True, on_cancel=turn_callback)
+    _prompt_lines(text_log, query, callback=_on_member, single_char=True, on_cancel=turn_callback)
 
 
 _HAND_SUPPLIES = {"G": "gems", "K": "keys", "P": "powder", "T": "torches"}
@@ -235,8 +259,8 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
     """LairWare HandEquip (UltimaMain.c:1744-1944): from, to, then
     F(ood)/G(old) with an amount (the taker capped at 9999), E(quipment)
     G/K/P/T with a count (capped at 99), or one W(eapon) B-P / A(rmour) B-H.
-    No CheckAlive. More than the giver has is "Not enough!", past the cap
-    "Too much!"; the readied weapon or worn armour stays ("In use!") unless
+    No CheckAlive. More than the giver has is "NOT ENOUGH!", past the cap
+    "TOO MUCH!"; the readied weapon or worn armour stays ("IN USE!") unless
     the giver holds another. The turn is taken at the H press."""
     from py_exodus.special_commands import add_item
 
@@ -253,61 +277,61 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
                 value = 0
             # LairWare beeps at both (UltimaMain.c:1799-1807, 1826-1834, 1869-1877).
             if value > getattr(giver, attr):
-                text_log.add_message("Not enough!")
+                text_log.add_message("NOT ENOUGH!")
                 cue(sfx.ERROR)
                 return
             if getattr(taker, attr) + value > cap:
-                text_log.add_message("Too much!")
+                text_log.add_message("TOO MUCH!")
                 cue(sfx.ERROR)
                 return
             setattr(giver, attr, getattr(giver, attr) - value)
             setattr(taker, attr, getattr(taker, attr) + value)
-            text_log.add_message("Done!")
+            text_log.add_message("DONE!")
 
         def _gear(letter: str, order: list, stacks_attr: str, readied_attr: str, top: str) -> None:
             c = letter.strip().upper()
             # LairWare beeps at each refusal (UltimaMain.c:1891-1908, 1922-1938).
             if not c or not ("B" <= c <= top):
-                text_log.add_message("None!")
+                text_log.add_message("NONE!")
                 cue(sfx.ERROR)
                 return
             kind = order[ord(c) - ord("A")]
             stacks = getattr(giver, stacks_attr)
             if int(stacks.get(kind, 0)) < 1:
-                text_log.add_message("In use!" if getattr(giver, readied_attr) == kind else "None!")
+                text_log.add_message("IN USE!" if getattr(giver, readied_attr) == kind else "NONE!")
                 cue(sfx.ERROR)
                 return
             stacks[kind] -= 1
             add_item(getattr(taker, stacks_attr), kind, getattr(taker, readied_attr))
-            text_log.add_message("Done!")
+            text_log.add_message("DONE!")
 
         def _on_what(what: str) -> None:
             c = what.strip().upper()
             if c in ("F", "G"):
                 attr = "food" if c == "F" else "gold"
-                text_log.prompt("Amount-", callback=lambda r: _move(attr, 9999, r))
+                text_log.prompt("AMOUNT-", callback=lambda r: _move(attr, 9999, r))
             elif c == "E":
                 def _on_supply(s: str) -> None:
                     attr = _HAND_SUPPLIES.get(s.strip().upper())
                     if attr is None:
-                        text_log.add_message("None!")
+                        text_log.add_message("NONE!")
                         cue(sfx.ERROR)  # UltimaMain.c:1859-1862
                         return
-                    text_log.prompt("How many-", callback=lambda r: _move(attr, 99, r))
+                    text_log.prompt("HOW MANY-", callback=lambda r: _move(attr, 99, r))
 
                 text_log.prompt("G,K,P,T:", callback=_on_supply, single_char=True)
             elif c == "W":
                 text_log.prompt(
-                    "Which weapon:", single_char=True,
+                    "WHICH WEAPON:", single_char=True,
                     callback=lambda r: _gear(r, list(WeaponType), "weapons", "weapon", "P"),
                 )
             elif c == "A":
                 text_log.prompt(
-                    "Which armour:", single_char=True,
+                    "WHICH ARMOUR:", single_char=True,
                     callback=lambda r: _gear(r, list(ArmorType), "armors", "armor", "H"),
                 )
             else:
-                text_log.add_message("None!")
+                text_log.add_message("NONE!")
                 cue(sfx.ERROR)  # UltimaMain.c:1947-1950
 
         text_log.prompt("F,G,E,W,A:", callback=_on_what, single_char=True)
@@ -315,21 +339,22 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
     def _on_from(f_str: str) -> None:
         p1 = _parse_index(f_str)
         if not (0 <= p1 < len(party.members)):
-            text_log.add_message("No such player!")
+            text_log.add_message(NO_SUCH_PLAYER)
             cue(sfx.ERROR)  # UltimaMain.c:1752-1760
             return
 
         def _on_to(t_str: str) -> None:
             p2 = _parse_index(t_str)
             if not (0 <= p2 < len(party.members)):
-                text_log.add_message("No such player!")
+                text_log.add_message(NO_SUCH_PLAYER)
                 cue(sfx.ERROR)  # UltimaMain.c:1764-1772
                 return
             _members(p1, p2)
 
-        text_log.prompt("HAND> To plr- (1-4):", callback=_on_to, single_char=True)
+        text_log.prompt("TO PLR-", callback=_on_to, single_char=True)  # C64 $5D0A
 
-    text_log.prompt("HAND> From plr- (1-4):", callback=_on_from, single_char=True)
+    text_log.add_message("Hand equipment!")  # C64 $5CD5
+    text_log.prompt("FROM PLR-", callback=_on_from, single_char=True)
 
 
 def show_ztats(text_log: TextLog, stats_panel, party: Party, index: int) -> None:
@@ -341,7 +366,6 @@ def show_ztats(text_log: TextLog, stats_panel, party: Party, index: int) -> None
     if member is None:
         return
     stats_panel.inspect_index = index
-    text_log.add_message(f"Zstats: {member.name} ({member.profession.name})")
 
 
 def prompt_ztats(
@@ -363,4 +387,4 @@ def prompt_ztats(
             show_ztats(text_log, stats_panel, party, n - 1)
         on_done()
 
-    text_log.prompt("Ztats for #-", callback=_on_member, single_char=True, on_cancel=on_done)
+    text_log.prompt("Ztats for # - ", callback=_on_member, single_char=True, on_cancel=on_done)

@@ -60,7 +60,7 @@ def test_dungeon_touch_mark_kings(asset_mgr, party, test_dmap):
 
     assert m1.marks[0] == 1
     assert m1.hp == initial_hp - 50
-    assert any("Mark of Kings" in msg for msg in screen.text_log.history)
+    assert any("IT LEFT A MARK!" in msg for msg in screen.text_log.history)
 
 
 def test_dungeon_drink_fountain_heal(asset_mgr, party, test_dmap):
@@ -82,7 +82,7 @@ def test_dungeon_drink_fountain_heal(asset_mgr, party, test_dmap):
     screen.text_log.handle_char("1")
 
     assert m1.hp == m1.max_hp
-    assert any("Refreshing" in msg or "healed" in msg.lower() for msg in screen.text_log.history)
+    assert any("HOW WONDERFUL!" in msg for msg in screen.text_log.history)
 
 
 def test_dungeon_drink_fountain_acid(asset_mgr, party, test_dmap):
@@ -104,7 +104,7 @@ def test_dungeon_drink_fountain_acid(asset_mgr, party, test_dmap):
     screen.text_log.handle_char("1")
 
     assert m1.hp == initial_hp - 25
-    assert any("Nasty" in msg or "Acid" in msg or "damage" in msg.lower() for msg in screen.text_log.history)
+    assert any("ARGH! BLAH! YUK!" in msg for msg in screen.text_log.history)
 
 
 def test_dungeon_drink_fountain_poison_and_cure(asset_mgr, party, test_dmap):

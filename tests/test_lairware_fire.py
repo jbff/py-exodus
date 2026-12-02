@@ -48,7 +48,7 @@ def test_fires_in_any_direction_and_destroys_on_a_high_roll(ow, monkeypatch, d):
     _rolls(monkeypatch, 200)
     ow._fire_cannons(d)
     assert ow.creatures == []
-    assert "Orcs destroyed!" in ow.text_log.history
+    assert "DESTROYED!" in ow.text_log.history
     assert ow.cannon_fx[0]["hit"] is True
 
 
@@ -71,7 +71,7 @@ def test_a_pirate_shrugs_off_half_the_hits(ow, monkeypatch):
     assert len(ow.creatures) == 1
     _rolls(monkeypatch, 200, 200)
     ow._fire_cannons(Direction.EAST)
-    assert ow.creatures == [] and "Pirates destroyed!" in ow.text_log.history
+    assert ow.creatures == [] and ow.text_log.history[-2:] == ["PIRATES", "DESTROYED!"]
     ow.creatures = [{"tile_name": "balron", "x": 21, "y": 20}]
     _rolls(monkeypatch, 200)
     ow._fire_cannons(Direction.EAST)
@@ -91,7 +91,7 @@ def test_the_shot_wraps_round_the_map_edge(ow, monkeypatch):
     ow.creatures = [{"tile_name": "squid", "x": 63, "y": 20}]
     _rolls(monkeypatch, 200)
     ow._fire_cannons(Direction.WEST)
-    assert ow.creatures == [] and "Man-O-Wars destroyed!" in ow.text_log.history
+    assert ow.creatures == [] and ow.text_log.history[-2:] == ["MAN-O-WARS", "DESTROYED!"]
 
 
 def test_empty_ships_do_not_stop_the_shot(ow, monkeypatch):
@@ -107,7 +107,7 @@ def test_a_variant_is_named_in_the_plural(ow, monkeypatch):
     ow.creatures = [{"tile_name": "thief", "variant": 2, "x": 21, "y": 20}]
     _rolls(monkeypatch, 200)
     ow._fire_cannons(Direction.EAST)
-    assert "Cutpurses destroyed!" in ow.text_log.history
+    assert "DESTROYED!" in ow.text_log.history
 
 
 def test_fire_on_foot_is_what(ow):

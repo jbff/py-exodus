@@ -2322,14 +2322,14 @@
     ]
   ],
   "level_texts": [
-    "Mines of Morinia",
-    "Terror tunnels!",
-    "Long march!",
-    "Misty mines!",
-    "Mines of madness",
-    "G, T, & G!",
-    "Dark prevails!",
-    "Dry hole"
+    "MINES OF MORINIA",
+    "TERROR TUNNELS!",
+    "LONG MARCH!",
+    "MISTY MINES!",
+    "MINES OF MADNESS",
+    "G, T & G!",
+    "DARK PREVAILS!",
+    "DRY HOLE"
   ],
   "source": "mine.ult"
 }

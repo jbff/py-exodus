@@ -89,7 +89,7 @@ def test_town_flags_match_the_town_handler():
     from py_exodus.screens.town import TownScreen
 
     handled = _letters_in(TownScreen.handle_event)
-    refused = {"Q"}  # "Cannot save here!"
+    refused = {"Q"}  # "ONLY ON SURFACE!"
     for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         if "T" in _flags(ch):
             assert ch in handled and ch not in refused, ch
@@ -103,7 +103,7 @@ def test_town_q_refuses(pygame_setup, asset_mgr):
 
     t = TownScreen(party=_party(), map_id=3, asset_mgr=asset_mgr)
     _key(t, pygame.K_q)
-    assert any("Cannot save here!" in m for m in _log(t))
+    assert any("ONLY ON SURFACE!" in m for m in _log(t))
 
 
 def _dungeon(asset_mgr):

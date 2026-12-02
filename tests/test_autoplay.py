@@ -833,7 +833,7 @@ def test_lord_british_levels_all_eligible_members_and_exits(pygame_setup):
     assert party.members[3].level == 2
     # No talk loop once nobody can level: exactly the three advancing talks.
     # (LW's Lord British does not heal, so the party may rest here after.)
-    talks = [m for m in ts.text_log.history if str(m).startswith("TALK>")]
+    talks = [m for m in ts.text_log.history if str(m).startswith("Who will Transact-")]
     assert len(talks) == 3
 
 

@@ -19,7 +19,23 @@ from py_exodus.combat.magic import (
     get_castable_spell_types,
     resolve_spell,
 )
-from py_exodus.spell_menu import letter_resolution, spell_menu_entries, spell_menu_prompt_lines
+from py_exodus.c64_text import weapon_name
+from py_exodus.screens.member_prompts import (
+    list_owned_armour,
+    list_owned_weapons,
+    ready_answer,
+    wear_answer,
+)
+from py_exodus.spell_menu import (
+    COMBAT_CAST,
+    DIRECTION_PROMPT,
+    FAILED,
+    MP_TOO_LOW,
+    NOT_A_MAGE,
+    TARGET_PROMPTS,
+    ask_discipline,
+    ask_letter,
+)
 from py_exodus.constants import (
     COMBAT_HEIGHT,
     COMBAT_WIDTH,
@@ -359,11 +375,11 @@ class CombatScreen(BaseScreen):
         for pm in self.party.members:
             if getattr(pm, "powder", 0) > 0:
                 pm.powder -= 1
-                self.text_log.add_message("Stop time with a powder!")
+                self.text_log.add_message("NEGATE TIME!")  # C64 $8110
                 self.party.aura.set(AuraType.QUICKNESS, 10)
                 break
         else:
-            self.text_log.add_message("None!")
+            self.text_log.add_message("NEGATE TIME!\nNONE LEFT!")  # $8110, $5F74
         # N consumes no combat turn: the turn returns to the same member
         # (affordance marker, see _log_turn_marker).
         self._log_turn_marker()
@@ -377,171 +393,98 @@ class CombatScreen(BaseScreen):
         def _on_dir(d_str: str) -> None:
             d = Direction.from_name_or_key(d_str)
             if d is None:
-                self.text_log.add_message("Invalid direction!")
-                return
+                return  # GetDirection(1): no direction, no attack (UltimaSpellCombat.c:1289-1291)
             self._execute_action(Action.attack(d))
 
-        self.text_log.prompt("Direction? (N,S,E,W):", callback=_on_dir, single_char=True)
+        # C64 $8188: the readied weapon's name, `` ATTACK``, ``DIR-``
+        # (LairWare CombatAttack, UltimaSpellCombat.c:1282-1287).
+        self.text_log.prompt(
+            f"{weapon_name(getattr(active, 'weapon', None))} ATTACK DIR-",
+            callback=_on_dir, single_char=True,
+        )
 
     def _prompt_cast(self) -> None:
-        """Prompt active member for spell casting.
-
-        Java truth (CombatScreen.java:322-330 + SpellInputProcessor.java
-        :31-46): C uses the ACTIVE member (no member prompt), builds the
-        combat spell menu with MapType.combat and SpellInputProcessor prints
-        the rows (``{letter} - {SPELL} ({cost})``) and reads letters from
-        that SAME list. "No spells to cast!" remains the canonical line when
-        the profession gate upstream (``get_castable_spell_types``) opens no
-        menu at all.
-
-        USER-DIRECTED RULING (2026-11-15): fixed spell letters
-        (B=APPAR_UNEM always); availability refused at attempt — supersedes
-        the Java getCastables letter compaction (Constants.java:751-762)
-        adopted 2026-11-14. Each menu is the discipline's FULL FIXED A-P
-        list (name + fixed letter + MP cost); letters never move with mana
-        or context. py splits the menus per RESOLVED discipline (the
-        druid/ranger dual gate upstream), so each menu is one
-        ``spell_menu_entries`` call with the chosen discipline and a letter
-        is classified AT ATTEMPT through ``letter_resolution``: "Not Here!"
-        when the context mask refuses the spell (no cast, no mana, menu
-        disarms, caster stays active), "Not a spell!" for out-of-list keys,
-        and the canonical MP refusal AT LETTER SELECTION from the prompt
-        layer itself for unaffordable (but listed) letters — BEFORE any
-        "Direction?"/"On who?" prompt (F2 AMENDMENT 2026-11-15);
-        ``cast_spell``'s prevalidation stays for direct-API callers and the
-        FULL MP cheat skips the gate.
-        """
+        """C in battle, the C64 way: ``CAST SPELL!`` and the active member
+        casts (no member prompt), then ``SPELL TYPE W/C-`` for a Druid or
+        Ranger and ``WIZARD SPELL-`` / ``CLERIC SPELL-`` for the letter from
+        the spell book. No spell menu is shown (USER RULING 2026-12-02); a
+        key outside A-P asks again. ``NOT HERE!`` (barred in battle) and
+        ``M.P. TOO LOW!`` refuse at the letter with nothing spent, and the
+        turn stays with the member. Then ``DIRECT-`` or ``HEAL WHOM?-`` (and
+        the other restoring prompts) as the spell needs. Fixed letters (USER
+        RULING 2026-11-15: B is always APPAR UNEM)."""
         active = self.active_party_member
         if not active:
             return
 
         char = active.character
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat
-        # harness (GBC cheat.c:414-825) — FULL MP tops the caster up at the
+        # harness (GBC cheat.c:414-825) -- FULL MP tops the caster up at the
         # combat cast prompt open (same hook as the other three screens).
         debug.apply_full_mp(active)
         types = get_castable_spell_types(char.profession)
         if not types:
-            # Java's canonical no-castables line (CombatScreen.java:326 —
-            # the pressed-C branch with an empty getCastables map).
-            self.text_log.add_message("No spells to cast!")
+            self.text_log.add_message(NOT_A_MAGE)
             # Refused cast: the turn returns to the same member (affordance).
             self._log_turn_marker()
             return
+        self.text_log.add_message(COMBAT_CAST)
 
-        def _ask_spell_code(discipline: str) -> None:
-            type_label = "Wizard" if discipline == "wizard" else "Cleric"
-            # USER-DIRECTED RULING (2026-11-15): fixed spell letters
-            # (B=APPAR_UNEM always) — the full fixed A-P list is captured
-            # once and drives BOTH the printed rows and the attempt-time
-            # letter classification (context "combat").
-            entries = spell_menu_entries(discipline)
-            # Rows render through the same message stream the ready-weapon
-            # menu uses (screen menus print in the log, then arm a prompt).
-            for line in spell_menu_prompt_lines(entries):
-                self.text_log.add_message(line)
+        def _refuse(message: str) -> None:
+            # Pre-execution refusal: nothing spent, the turn stays.
+            self.text_log.add_message(message)
 
-            def _on_spell(code: str) -> None:
-                found_spell, refusal = letter_resolution(entries, code, "combat")
-                if refusal is not None:
-                    # Two prompt-layer refusals, both pre-execution (no
-                    # SpellResult produced, no cast, no mana — USER-DIRECTED
-                    # RULING 2026-11-15): "Not a spell!" for a key outside
-                    # the fixed A-P codes (Java SpellInputProcessor.java
-                    # :69-72: any key failing the code guard — digits, ESC,
-                    # a non-listed letter) and "Not Here!" for a fixed code
-                    # whose spell fails canCastLocation(MapType.combat)
-                    # (Constants.java:779-781). Either way the menu
-                    # DISARMS: input returns to the screen multiplexer with
-                    # no row re-print, the player re-presses C to see the
-                    # list again, and the turn stays with the active member.
-                    self.text_log.add_message(refusal)
-                    return
+        def _on_spell(found_spell: Spell) -> None:
+            # The MP refusal comes at the letter, before any direction or
+            # target (F2 AMENDMENT 2026-11-15); the FULL MP cheat skips it.
+            if not debug.CHEATS.full_mp and char.mp < found_spell.cost:
+                self.text_log.add_message(MP_TOO_LOW)
+                if self.audio is not None:
+                    self.audio.play_sfx(sfx.ERROR)  # M.P. TOO LOW! ($5407)
+                return
 
-                # F2 AMENDMENT (USER-DIRECTED, 2026-11-15): the MP refusal
-                # fires AT LETTER SELECTION — immediately after the letter
-                # resolves, BEFORE the "Direction?" / "On who?" prompts —
-                # with the canonical SpellUtil.java:58 string. Previously
-                # the target/direction prompt ran first and the refused
-                # cast_spell call surfaced its prevalidation string only
-                # after that selection; the ruling moves the refusal up one
-                # step. The menu DISARMS on the refusal (same shape as the
-                # other attempt-refusals: no re-print, the player re-presses
-                # C) and the turn stays with the active member — no
-                # _execute_action, no round advance. cast_spell's mana
-                # prevalidation stays for direct-API callers; the FULL MP
-                # cheat (CHEATS.full_mp — "MP NEVER DECREASES",
-                # cheat.c:414-825) skips this gate, as its prompt-open
-                # top-up already does.
-                if not debug.CHEATS.full_mp and char.mp < found_spell.cost:
-                    self.text_log.add_message("Thou dost not have enough magic points!")
-                    if self.audio is not None:
-                        self.audio.play_sfx(sfx.ERROR)  # M.P. TOO LOW! ($5407)
-                    return
-
-                def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
-                    """The target or direction the (cleric) spell needs."""
-                    if prompt_spell in DIRECTIONAL_SPELLS:
-                        def _on_dir(d_str: str) -> None:
-                            d = Direction.from_name_or_key(d_str)
-                            if d is None:
-                                self.text_log.add_message("Invalid direction!")
-                                return
-                            self._execute_action(
-                                Action.cast(found_spell, direction=d, cleric_spell=cleric))
-
-                        self.text_log.prompt("Direction? (N,S,E,W):", callback=_on_dir, single_char=True)
-                    elif prompt_spell in TARGETED_MEMBER_SPELLS:
-                        def _on_target(target_str: str) -> None:
-                            try:
-                                t_idx = int(target_str.strip()) - 1
-                                target_m = self.party.get_member(t_idx)
-                            except ValueError:
-                                target_m = None
-                            if target_m is None:
-                                self.text_log.add_message("Invalid member #!")
-                                return
-                            self._execute_action(
-                                Action.cast(found_spell, target_member=target_m, cleric_spell=cleric))
-
-                        self.text_log.prompt("On who? (1-4):", callback=_on_target, single_char=True)
-                    else:
-                        self._execute_action(Action.cast(found_spell, cleric_spell=cleric))
-
-                if found_spell == Spell.FAL_DIVI:
-                    # LairWare case 9 (UltimaSpellCombat.c:231-235): the same
-                    # caster picks a cleric letter; ProcessMagic charges its
-                    # MP and casts it, and the turn is spent (ledger P-20).
-                    c_entries = spell_menu_entries("cleric")
-                    for line in spell_menu_prompt_lines(c_entries):
-                        self.text_log.add_message(line)
-
-                    def _on_cleric(c_code: str) -> None:
-                        c_spell, c_refusal = letter_resolution(c_entries, c_code, "combat")
-                        if c_refusal is not None:
-                            self.text_log.add_message(c_refusal)
+            def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
+                """The target or direction the (cleric) spell needs."""
+                if prompt_spell in DIRECTIONAL_SPELLS:
+                    def _on_dir(d_str: str) -> None:
+                        d = Direction.from_name_or_key(d_str)
+                        if d is None:
+                            self.text_log.add_message(FAILED)
                             return
-                        _gather(c_spell, c_spell)
+                        self._execute_action(
+                            Action.cast(found_spell, direction=d, cleric_spell=cleric))
 
-                    self.text_log.prompt("Cleric Spell? (A-P):", callback=_on_cleric, single_char=True)
+                    self.text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True)
+                elif prompt_spell in TARGETED_MEMBER_SPELLS:
+                    def _on_target(target_str: str) -> None:
+                        try:
+                            t_idx = int(target_str.strip()) - 1
+                            target_m = self.party.get_member(t_idx)
+                        except ValueError:
+                            target_m = None
+                        if target_m is None:
+                            self.text_log.add_message(FAILED)
+                            return
+                        self._execute_action(
+                            Action.cast(found_spell, target_member=target_m, cleric_spell=cleric))
+
+                    self.text_log.prompt(
+                        TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True)
                 else:
-                    _gather(found_spell)
+                    self._execute_action(Action.cast(found_spell, cleric_spell=cleric))
 
-            self.text_log.prompt(f"{type_label} Spell? (A-P):", callback=_on_spell, single_char=True)
+            if found_spell == Spell.FAL_DIVI:
+                # LairWare case 9 (UltimaSpellCombat.c:231-235): the same
+                # caster picks a cleric letter; ProcessMagic charges its MP
+                # and casts it, and the turn is spent (ledger P-20).
+                ask_letter(self.text_log, "cleric", "combat", lambda c: _gather(c, c), _refuse)
+            else:
+                _gather(found_spell)
 
-        if len(types) > 1:
-            def _on_type(t_str: str) -> None:
-                t = t_str.strip().upper()
-                if t in ("W", "WIZARD"):
-                    _ask_spell_code("wizard")
-                elif t in ("C", "CLERIC"):
-                    _ask_spell_code("cleric")
-                else:
-                    self.text_log.add_message("Invalid choice! Enter W or C.")
-
-            self.text_log.prompt("Spell Type? [W]izard or [C]leric:", callback=_on_type, single_char=True)
-        else:
-            _ask_spell_code(types[0])
+        ask_discipline(
+            self.text_log, types,
+            lambda discipline: ask_letter(self.text_log, discipline, "combat", _on_spell, _refuse),
+        )
 
     def _prompt_ready_weapon(self) -> None:
         """Prompt active member to ready a weapon (A-P)."""
@@ -549,43 +492,23 @@ class CombatScreen(BaseScreen):
         if not active:
             return
 
-        weapon_types = list(WeaponType)
-        self.text_log.add_message(f"-- Ready Weapon for {active.name} --")
-        for w_idx, wt in enumerate(weapon_types):
-            letter = chr(ord('A') + w_idx)
-            if wt == WeaponType.NONE:
-                self.text_log.add_message(f"{letter} - Hands")
-                continue
-            cnt = active.weapons.get(wt, 0)
-            is_equipped = (active.weapon == wt)
-            if cnt > 0 or is_equipped:
-                status_tag = " (readied)" if is_equipped else f" ({cnt})"
-                self.text_log.add_message(f"{letter} - {wt.name.capitalize()}{status_tag}")
+        # C64 $8128 READY A WEAPON!, then $6548 WEAPON- for the active
+        # member (LairWare combat R: ReadyWeapon(chnum, 0)).
+        self.text_log.add_message("READY A WEAPON!")
+        list_owned_weapons(self.text_log, active)
 
         def _on_weap(w_code: str) -> None:
             c = w_code.strip().upper()
             if not c:
                 return
-            w_idx = ord(c[0]) - ord('A')
-            if 0 <= w_idx < len(weapon_types):
-                success = active.ready_weapon(w_idx, self.asset_mgr)
-                # Java's ReadyWearInputAdapter result lines
-                # (CombatScreen.java:995-997): exactly "Success!" /
-                # "Failed!" — no member or item named. An out-of-range
-                # letter is a non-A..P key: Java's keyUp handles A..P only
-                # (CombatScreen.java:967) and falls through silently.
-                if success:
-                    self.text_log.add_message("Success!")
-                    self._execute_action(Action.pass_turn())
-                else:
-                    self.text_log.add_message("Failed!")
-                    # Not owned / not allowed (UltimaMain.c:2216-2233).
-                    self.error_tone()
-            # Beyond the enum list is a non-A..P key: Java's keyUp only
-            # handles A..P (CombatScreen.java:967) and falls through
-            # silently, so no message here.
+            ok, line = ready_answer(active, c, self.asset_mgr)
+            self.text_log.add_message(line)
+            if ok:
+                self._execute_action(Action.pass_turn())
+            else:
+                self.error_tone()  # Not owned / not allowed (UltimaMain.c:2216-2233)
 
-        self.text_log.prompt("Ready Weapon? (A-P): ", callback=_on_weap, single_char=True)
+        self.text_log.prompt("WEAPON-", callback=_on_weap, single_char=True)
 
     def _prompt_wear_armor(self) -> None:
         """Prompt active member to wear armor (A-H)."""
@@ -593,40 +516,22 @@ class CombatScreen(BaseScreen):
         if not active:
             return
 
-        armor_types = list(ArmorType)
-        self.text_log.add_message(f"-- Wear Armor for {active.name} --")
-        for a_idx, at in enumerate(armor_types):
-            letter = chr(ord('A') + a_idx)
-            if at == ArmorType.NONE:
-                self.text_log.add_message(f"{letter} - Skin")
-                continue
-            cnt = active.armors.get(at, 0)
-            is_equipped = (active.armor == at)
-            if cnt > 0 or is_equipped:
-                status_tag = " (worn)" if is_equipped else f" ({cnt})"
-                self.text_log.add_message(f"{letter} - {at.name.capitalize()}{status_tag}")
+        # The C64 has no W in battle (NOT USABLE CMD!); the port keeps it,
+        # in the overworld's words ($68A5 ARMOUR-).
+        list_owned_armour(self.text_log, active)
 
         def _on_arm(a_code: str) -> None:
             c = a_code.strip().upper()
             if not c:
                 return
-            a_idx = ord(c[0]) - ord('A')
-            if 0 <= a_idx < len(armor_types):
-                success = active.wear_armor(a_idx, self.asset_mgr)
-                # Java CombatScreen.java:995-997: "Success!" / "Failed!" are
-                # the only result lines; nothing names the member or item.
-                if success:
-                    self.text_log.add_message("Success!")
-                    self._execute_action(Action.pass_turn())
-                else:
-                    self.text_log.add_message("Failed!")
-                    # Not owned / not allowed (UltimaMain.c:2482-2499).
-                    self.error_tone()
-            # Beyond the enum list is a non-A..H-equivalent key: Java's keyUp
-            # only handles A..P (CombatScreen.java:967) and falls through
-            # silently, so no message here.
+            ok, line = wear_answer(active, c, self.asset_mgr)
+            self.text_log.add_message(line)
+            if ok:
+                self._execute_action(Action.pass_turn())
+            else:
+                self.error_tone()  # Not owned / not allowed (UltimaMain.c:2482-2499)
 
-        self.text_log.prompt("Wear Armor? (A-H): ", callback=_on_arm, single_char=True)
+        self.text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True)
 
     def _execute_action(self, action: Action) -> None:
         """Execute player action in CombatArena and sequence visual FX / monster turns."""
@@ -802,7 +707,7 @@ class CombatScreen(BaseScreen):
         # CombatArena._handle_victory (GameScreen.java:425-431).
         if self.arena.is_finished:
             if self.arena.is_victory:
-                self.text_log.add_message("Victory!")
+                self.text_log.add_message("****VICTORY!****")  # C64 $835A
                 self._victory_exit_timer = VICTORY_EXIT_DELAY
                 if self.audio is not None:
                     # The original's victory: the music stops for

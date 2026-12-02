@@ -4454,14 +4454,14 @@
     }
   ],
   "conversations": [
-    "Insert cards into pannels!",
-    "4 cards, 4 pannels",
-    "Jolly Joe: Ho Ho Ho!",
-    "Baby Bob: Bring me bucks!",
-    "`Cards' are useful!",
-    "`Marks' are useful!",
-    "`Exotics' are useful!",
-    "\ufffd"
+    "<INSERT> CARDS INTO PANELS!",
+    "4 CARDS, 4 PANELS",
+    "JOLLY JOE: HO HO HO!",
+    "BABY BOB: BRING ME BUCKS!",
+    "'CARDS' ARE USEFUL!",
+    "'MARKS' ARE USEFUL!",
+    "'EXOTICS' ARE USEFUL!",
+    ""
   ],
   "source": "montor_e.ult"
 }

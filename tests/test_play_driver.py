@@ -110,14 +110,12 @@ class TestOverworldSmoke:
         assert session.active_member is None  # not a combat screen
 
         session.press_seq("Z")
-        session.press("1")  # Ztats for #- (LairWare Stats, UltimaMain.c:2595)
+        session.press("1")  # Ztats for # - (C64 $69C7)
         assert any(
-            line.startswith("[msg] Zstats:") for line in session.transcript
+            line.startswith("[msg] Ztats for # - ") for line in session.transcript
         ), session.transcript
-        # The heading names the first party member and their profession
-        assert any(
-            session.party.members[0].name in line for line in session.transcript
-        )
+        # The Ztats window opens on the first member (no log line, C64).
+        assert session.screen.stats_panel.inspect_index == 0
 
         # Any key closes the view (DoStats, UltimaMacIF.c:1390-1394).
         session.press("Z")
@@ -138,10 +136,10 @@ class TestOverworldSmoke:
         # the transition.
         session.press("Z")
         assert isinstance(session.screen, OverworldScreen)
-        assert "[prompt] Ztats for #-" in session.transcript, session.transcript
+        assert "[prompt] Ztats for # - " in session.transcript, session.transcript
         session.press("1")
         assert any(
-            line.startswith("[msg] Zstats:") for line in session.transcript
+            line.startswith("[msg] Ztats for # - ") for line in session.transcript
         ), session.transcript
         assert isinstance(session.screen, StartScreen)
         assert session.screen.game_over is True
@@ -167,8 +165,9 @@ class TestCombatSmoke:
 
         session.press("C")
         assert any(
-            line.startswith("[prompt] Wizard Spell? (A-P):") for line in session.transcript
+            line == "[prompt] WIZARD SPELL-" for line in session.transcript
         ), session.transcript
+        assert "[msg] CAST SPELL!" in session.transcript
         assert session.is_waiting_for_input
 
         # A second, control smoke: a non-caster presses C and gets Java's
@@ -178,7 +177,7 @@ class TestCombatSmoke:
         alt = PlaySession(asset_mgr).start(party=fighters)
         alt.enter_combat(creature_tile="orc", context_map_id=2, monster_count=1)
         alt.press("C")
-        assert any("No spells to cast!" in line for line in alt.transcript)
+        assert any("NOT A MAGE!" in line for line in alt.transcript)
         assert not alt.is_waiting_for_input
 
 
@@ -208,24 +207,21 @@ class TestActiveTurnMarker:
         before = session.transcript
         before_round = session.screen.arena.round_count
 
-        # USER-DIRECTED RULING (2026-11-15): fixed spell letters — a key
-        # outside the fixed A-P codes (a digit is never a spell letter)
-        # still takes Java's "Not a spell!" branch.
+        # C64 (2026-12-02): a key that is no spell letter just asks again;
+        # the turn stays put, no member advance, no monster phase.
         session.press("1")
         added = session.transcript[len(before):]
-        assert any("Not a spell!" in line for line in added), added
-        # The refusal returned the turn to the SAME member: one more marker,
-        # no member advance, no monster phase.
-        assert sum("Cora's turn." in line for line in added) == 1, added
+        assert session.is_waiting_for_input
+        assert session.screen.text_log.current_prompt == "CLERIC SPELL-"
+        assert not any("Cora's turn." in line for line in added), added
         assert session.active_member == "Cora"
         assert session.screen.arena.round_count == before_round
-        assert not session.is_waiting_for_input
 
     def test_attempt_location_refusal_returns_the_turn_and_marks_it_again(
         self, asset_mgr
     ):
         """USER-DIRECTED RULING (2026-11-15): pressing a VALID fixed letter
-        whose spell fails canCastLocation -> "Not Here!", NOT executed (no
+        whose spell fails canCastLocation -> "NOT HERE!", NOT executed (no
         cast, no mana) — the menu disarms and the turn returns to the SAME
         member (marker repeat, no member advance, no monster phase). B is
         APPAR_UNEM ALWAYS; the combat context refuses it (mask lacks the
@@ -238,8 +234,7 @@ class TestActiveTurnMarker:
 
         session.press("B")  # APPAR_UNEM, the fixed B — refused in combat
         added = session.transcript[len(before):]
-        assert any("Not Here!" in line for line in added), added
-        assert not any("Not a spell!" in line for line in added), added
+        assert any("NOT HERE!" in line for line in added), added
         assert not any("FAILED" in line for line in added), added
         assert sum("Cora's turn." in line for line in added) == 1, added
         assert session.active_member == "Cora"
@@ -255,15 +250,15 @@ class TestActiveTurnMarker:
         session.enter_combat(creature_tile="orc", context_map_id=2, monster_count=1)
         session.press("A")
         assert any(
-            line.startswith("[prompt] Direction? (N,S,E,W):")
+            line == "[prompt] HANDS ATTACK DIR-"
             for line in session.transcript
         ), session.transcript
         before = session.transcript
         before_round = session.screen.arena.round_count
 
-        session.press("X")  # not a compass answer -> "Invalid direction!"
+        session.press("X")  # not a compass answer: silent (C64)
         added = session.transcript[len(before):]
-        assert any("Invalid direction!" in line for line in added), added
+        assert not any("WHAT?" in line for line in added), added
         # The cancel returned the turn to the SAME member: one more marker,
         # no member advance, no monster phase.
         assert sum("Bruiser's turn." in line for line in added) == 1, added
@@ -323,38 +318,29 @@ class TestCombatCastFlow:
     the letter from the SAME list; the context mask refuses at attempt.
 
     Java truth: CombatScreen.java:322-330 builds the combat menu for the
-    ACTIVE member (no member prompt) — "No spells to cast!" when the
+    ACTIVE member (no member prompt) — "NOT A MAGE!" when the
     profession gate upstream opens no menu; SpellInputProcessor.java:36-39
     prints the rows before the first key is read. The getCastables letter
     compaction (Constants.java:751-762) is superseded."""
 
-    def test_cleric_combat_prints_rows_without_member_prompt(self, asset_mgr):
+    def test_cleric_combat_asks_the_letter_without_rows_or_member(self, asset_mgr):
+        """C64 (user ruling 2026-12-02): no spell menu. Combat prints
+        CAST SPELL! and asks CLERIC SPELL- for the active member."""
         session = PlaySession(asset_mgr).start(party=_cleric_party())
         session.enter_combat(creature_tile="orc", context_map_id=2, monster_count=1)
         assert session.active_member == "Cora"
 
         session.press("C")
-        # The FIXED cleric list (combat context, letters never move):
-        # APPAR_UNEM sits at its permanent B even though combat will refuse
-        # the attempt (USER-DIRECTED RULING 2026-11-15).
-        for row in (
-            "A - PONTORI (0)",
-            "B - APPAR_UNEM (5)",
-            "C - SANCTU (10)",
-            "H - ALCORT (35)",
-            "K - SANCTU_MANI (50)",
-            "P - ANJU_SERMANI (75)",
-        ):
-            assert f"[msg] {row}" in session.transcript, session.transcript
-        # The list is the FULL fixed set: all 16 rows print.
         rows = [
             line
             for line in session.transcript
             if re.match(r"\[msg\] [A-P] - [A-Z_]+ \(\d+\)$", line)
         ]
-        assert len(rows) == 16, session.transcript
-        # Combat never asks which member (Java casts with the active one).
-        assert not any("Which member?" in line for line in session.transcript)
+        assert rows == [], session.transcript
+        assert "[msg] CAST SPELL!" in session.transcript
+        assert "[prompt] CLERIC SPELL-" in session.transcript
+        # Combat never asks which member (the active one casts).
+        assert not any("Cast by whom" in line for line in session.transcript)
         assert session.is_waiting_for_input
 
     def test_per_battle_latch_failed_cast_consumes_the_turn(self, asset_mgr):
@@ -389,17 +375,17 @@ class TestCombatCastFlow:
         # The prompt re-opens for the caster's next-round turn (no member
         # prompt anywhere — combat casts with the active member).
         session.press("C")
-        assert not any("Which member?" in line for line in session.transcript)
+        assert not any("Cast by whom" in line for line in session.transcript)
         assert session.active_member == "Cora"
         assert session.is_waiting_for_input
-        assert any("[msg] A - PONTORI (0)" in line for line in session.transcript)
+        assert session.screen.text_log.current_prompt == "CLERIC SPELL-"
 
     def test_low_mp_cleric_full_list_and_attempt_refusals(self, asset_mgr):
         """USER-DIRECTED RULING (2026-11-15): MP 3 no longer compacts the
         list — the FULL fixed set prints (B - APPAR_UNEM (5) included).
         Refusals happen AT ATTEMPT: an out-of-list key (a digit) logs
         Java's canonical "Not a spell!"; the LISTED-but-context-refused
-        APPAR_UNEM (mask lacks the combat bit) logs "Not Here!"; an
+        APPAR_UNEM (mask lacks the combat bit) logs "NOT HERE!"; an
         unaffordable letter gets the canonical MP string AT LETTER
         SELECTION (F2 amendment 2026-11-15 — before any "On who?"/
         "Direction?" prompt, the prompt layer refuses). Every refusal is
@@ -409,31 +395,21 @@ class TestCombatCastFlow:
         session.enter_combat(creature_tile="orc", context_map_id=2, monster_count=1)
 
         session.press("C")
-        rows = [
-            line
-            for line in session.transcript
-            if re.match(r"\[msg\] [A-P] - [A-Z_]+ \(\d+\)$", line)
-        ]
-        assert len(rows) == 16, session.transcript
-        assert "[msg] B - APPAR_UNEM (5)" in rows  # listed though refused
-        assert "[msg] C - SANCTU (10)" in rows  # listed though unaffordable
+        assert "[prompt] CLERIC SPELL-" in session.transcript
 
-        # (1) a non-code key: "Not a spell!" + disarm, turn retained.
-        before = session.transcript
+        # (1) a non-letter key asks again (C64), turn retained.
         before_round = session.screen.arena.round_count
         session.press("1")
-        added = session.transcript[len(before):]
-        assert any("Not a spell!" in line for line in added), added
-        assert not session.is_waiting_for_input
+        assert session.is_waiting_for_input
+        assert session.screen.text_log.current_prompt == "CLERIC SPELL-"
         assert session.screen.arena.round_count == before_round
 
-        # (2) a fixed letter the combat context refuses: "Not Here!" —
+        # (2) a fixed letter the combat context refuses: "NOT HERE!" —
         # no cast, no mana, disarm, turn retained.
-        session.press("C")
         before = session.transcript
         session.press("B")  # APPAR_UNEM ALWAYS at B
         added = session.transcript[len(before):]
-        assert any("Not Here!" in line for line in added), added
+        assert any("NOT HERE!" in line for line in added), added
         assert not any("FAILED" in line for line in added), added
         assert not session.is_waiting_for_input
         assert session.screen.arena.round_count == before_round
@@ -446,11 +422,7 @@ class TestCombatCastFlow:
         before = session.transcript
         session.press("O")  # ZXKUQYB (70) at MP 3
         added = session.transcript[len(before):]
-        # the string wraps in the narrow log: assert its two halves land.
-        assert any(
-            "Thou dost not have enough" in line for line in added
-        ), added
-        assert any("magic points" in line for line in added), added
+        assert any("M.P. TOO LOW!" in line for line in added), added
         assert not any("FAILED" in line for line in added), added
         assert not session.is_waiting_for_input
         assert session.screen.arena.round_count == before_round
@@ -464,11 +436,8 @@ class TestCombatCastFlow:
         before = session.transcript
         session.press("C")  # SANCTU (10) at MP 3
         added = session.transcript[len(before):]
-        assert any(
-            "Thou dost not have enough" in line for line in added
-        ), added
-        assert any("magic points" in line for line in added), added
-        assert not any("On who?" in line for line in added), added
+        assert any("M.P. TOO LOW!" in line for line in added), added
+        assert not any("WHOM?-" in line for line in added), added
         assert not any("FAILED" in line for line in added), added
         assert not session.is_waiting_for_input
         assert session.screen.arena.round_count == before_round
@@ -492,10 +461,8 @@ class TestCombatCastFlow:
         session.press("W")  # the druid's wizard menu
         session.press("B")  # MITTAR (5), directional, combat mask ok
         added = session.transcript[len(session.transcript) - 20:]
-        assert any(
-            "Thou dost not have enough" in line for line in added
-        ), added
-        assert not any("Direction?" in line for line in added), added
+        assert any("M.P. TOO LOW!" in line for line in added), added
+        assert not any("DIRECT-" in line for line in added), added
         assert not session.is_waiting_for_input
         assert session.screen.arena.round_count == before_round
         assert session.active_member == "Rowan"
@@ -510,14 +477,13 @@ class TestCombatCastFlow:
 
         session.press("C")
         assert any(
-            line == "[prompt] Spell Type? [W]izard or [C]leric:"
+            line == "[prompt] SPELL TYPE W/C-"
             for line in session.transcript
         ), session.transcript
 
         session.press("W")
-        assert any("[msg] A - REPOND (0)" in line for line in session.transcript)
         assert any(
-            line.startswith("[prompt] Wizard Spell? (A-P):")
+            line == "[prompt] WIZARD SPELL-"
             for line in session.transcript
         )
         assert session.is_waiting_for_input
@@ -531,9 +497,8 @@ class TestCombatCastFlow:
         # The other discipline prints ITS list (cleric spells, druid-castable).
         session.press("C")
         session.press("C")
-        assert any("[msg] A - PONTORI (0)" in line for line in session.transcript)
         assert any(
-            line.startswith("[prompt] Cleric Spell? (A-P):")
+            line == "[prompt] CLERIC SPELL-"
             for line in session.transcript
         )
 
@@ -547,14 +512,13 @@ class TestCombatCastFlow:
 
         session.press("C")
         assert any(
-            "[prompt] Cast: Which member? (1-4):" in line for line in session.transcript
+            "[prompt] Cast by whom?-" in line for line in session.transcript
         ), session.transcript
 
         session.press("1")
-        assert any("[msg] B - APPAR_UNEM (5)" in line for line in session.transcript)
-        assert any("[msg] A - PONTORI (0)" in line for line in session.transcript)
+        assert not any(" - APPAR_UNEM" in line for line in session.transcript)
         assert any(
-            line.startswith("[prompt] Cleric Spell? (A-P):") for line in session.transcript
+            line == "[prompt] CLERIC SPELL-" for line in session.transcript
         )
         assert session.is_waiting_for_input
 
@@ -568,7 +532,7 @@ class TestClericCombatCastLoopRegression:
     per-battle Pontori latch clear, a lone cleric holding the turn:
     (1) ``C`` prints the FULL FIXED cleric list — PONTORI at its permanent
     ``A``, APPAR_UNEM at its permanent ``B`` (listed even though combat
-    refuses the attempt); (2) pressing ``B`` in combat logs "Not Here!" —
+    refuses the attempt); (2) pressing ``B`` in combat logs "NOT HERE!" —
     NOT executed, no cast, no mana, the menu disarms and the SAME member's
     turn marker repeats; a non-code key still takes "Not a spell!";
     (3) ``C`` re-arms the prompt, and casting PONTORI (always letter ``A``)
@@ -579,7 +543,7 @@ class TestClericCombatCastLoopRegression:
 
     def test_list_rows_attempt_refusals_then_rearm(self, asset_mgr):
         """Play report (1)+(2)+(4): the FULL FIXED list rows, the B-in-combat
-        "Not Here!" attempt refusal with the marker repeat, the non-code
+        "NOT HERE!" attempt refusal with the marker repeat, the non-code
         "Not a spell!" disarm, and the re-armed re-open."""
         session = PlaySession(asset_mgr).start(party=_cleric_party())
         session.enter_combat(
@@ -592,17 +556,10 @@ class TestClericCombatCastLoopRegression:
         # APPAR_UNEM listed at its permanent ``B`` even though combat will
         # refuse the attempt (USER-DIRECTED RULING 2026-11-15).
         session.press("C")
-        rows = [
-            line
-            for line in session.transcript
-            if re.match(r"\[msg\] [A-P] - [A-Z_]+ \(\d+\)$", line)
-        ]
-        assert len(rows) == 16, session.transcript
-        assert "[msg] A - PONTORI (0)" in rows
-        assert "[msg] B - APPAR_UNEM (5)" in rows
+        assert "[prompt] CLERIC SPELL-" in session.transcript
 
         # (2a) B in combat: a VALID fixed letter whose spell the context
-        # refuses -> "Not Here!" — NOT executed (no cast, no mana, no
+        # refuses -> "NOT HERE!" — NOT executed (no cast, no mana, no
         # "FAILED"), the menu DISARMS, and the turn is untouched: the SAME
         # member keeps it (the marker repeats once), no member advance, no
         # monster phase.
@@ -610,33 +567,23 @@ class TestClericCombatCastLoopRegression:
         before_round = session.screen.arena.round_count
         session.press("B")
         added = session.transcript[len(before):]
-        assert any("Not Here!" in line for line in added), added
-        assert not any("FAILED" in line or "Not a spell!" in line for line in added)
+        assert any("NOT HERE!" in line for line in added), added
+        assert not any("FAILED" in line for line in added)
         assert not session.is_waiting_for_input
         assert sum("Cora's turn." in line for line in added) == 1, added
         assert session.active_member == "Cora"
         assert session.screen.arena.round_count == before_round
 
-        # (2b) a non-code key still takes Java's "Not a spell!" branch
-        # (retained for unknown letters).
+        # (2b) a non-letter key asks again (C64).
         session.press("C")
-        before = session.transcript
         session.press("1")
-        added = session.transcript[len(before):]
-        assert any("Not a spell!" in line for line in added), added
-        assert not session.is_waiting_for_input
+        assert session.is_waiting_for_input
+        assert session.screen.text_log.current_prompt == "CLERIC SPELL-"
         assert session.screen.arena.round_count == before_round
 
         # (4) Combat never asks which member casts: the active member IS
-        # the caster (the world flow's "[prompt] Cast: Which member?" has
-        # no combat twin).
-        assert not any("Which member?" in line for line in session.transcript)
-
-        # (3) closing beat: ``C`` again re-arms the prompt with its rows —
-        # the same fixed list, not a member prompt.
-        session.press("C")
-        assert session.is_waiting_for_input
-        assert any("[msg] A - PONTORI (0)" in line for line in session.transcript)
+        # the caster.
+        assert not any("Cast by whom" in line for line in session.transcript)
 
     def test_per_battle_latch_failed_consumes_turn_no_member_prompt_no_tracer(
         self, asset_mgr, monkeypatch
@@ -685,9 +632,9 @@ class TestClericCombatCastLoopRegression:
         # no spell fx with a path may exist — even on the FAILED cast.
         assert spell_tracers() == [], session.screen.combat_fx
 
-        # (4) No "Cast: Which member?" string ever appears in combat —
+        # (4) No "Cast by whom?-" ever appears in combat —
         # including across the round rollover this cast just drove.
-        assert not any("Which member?" in line for line in session.transcript)
+        assert not any("Cast by whom" in line for line in session.transcript)
 
 
 class TestMonsterHitAffordance:
@@ -736,7 +683,7 @@ class TestMonsterHitAffordance:
         session.press("SPACE")  # pass: round ends, the giant attacks
 
         added = session.transcript[len(before):]
-        assert any("[msg] Giant hits Serana (-34)." in line for line in added), added
+        assert any("[msg] PLR-1-HIT!" in line for line in added), added
 
     def test_member_death_line_after_a_killing_hit(self, asset_mgr, monkeypatch):
         session = self._giant_battle(asset_mgr, monkeypatch, hp=30)  # 34 > 30
@@ -744,8 +691,8 @@ class TestMonsterHitAffordance:
         session.press("SPACE")
 
         text = "\n".join(session.transcript)
-        assert "Giant hits Serana (-34)." in text
-        assert "Serana falls!" in text
+        assert "PLR-1-HIT!" in text
+        assert "KILLED!!!" in text
 
     def test_melee_miss_stays_silent(self, asset_mgr, monkeypatch):
         session = self._giant_battle(asset_mgr, monkeypatch, hit=False)
@@ -754,8 +701,8 @@ class TestMonsterHitAffordance:
         session.press("SPACE")
 
         added = session.transcript[len(before):]
-        assert not any("Giant hits" in line for line in added), added
-        assert not any("falls!" in line for line in added), added
+        assert not any("-HIT!" in line for line in added), added
+        assert not any("KILLED!!!" in line for line in added), added
 
     def test_ranged_bolt_hit_line(self, asset_mgr, monkeypatch):
         """A dragon's fire bolt that lands on a member gains the same hit
@@ -788,8 +735,8 @@ class TestMonsterHitAffordance:
         session.press("SPACE")
 
         added = session.transcript[len(before):]
-        assert any("[msg] Fiery Hit!" in line for line in added), added
-        assert any("Dragon hits Serana (-27)." in line for line in added), added
+        assert not any("Fiery Hit!" in line for line in added), added
+        assert any("[msg] PLR-1-HIT!" in line for line in added), added
 
     def test_ship_serpent_ranged_uses_projectile_not_cannonfire(self, asset_mgr, monkeypatch):
         """Ship battles use single-target LoS projectiles instead of party-wide cannonfire."""

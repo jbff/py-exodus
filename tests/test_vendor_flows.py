@@ -409,13 +409,13 @@ def test_horse_purchase_spawns_and_boards_creature():
     # the spawned mount was boarded: creature removed from the town, not parked
     assert not any(c.get("tile") == "horse" for c in town.creatures)
     assert "Here, a better breed thou shalt not find ever!" in logtext(town)
-    assert "Mount Horse!" in logtext(town)
+    assert "Mount horse!" in logtext(town)
     assert not town.text_log.is_waiting_for_input
 
 
 def test_horse_spawn_keeps_creature_when_boarding_refused():
     """No permanent flag: the horse is a real creature. With transport
-    occupied, board() refuses ("Board: Can't!") and the creature stays."""
+    occupied, board() refuses ("Board <-WHAT?") and the creature stays."""
     vendor = make_horse_vendor(price=100)
     party = make_party((300,))
     party.transport = Transport.SHIP
@@ -426,7 +426,7 @@ def test_horse_spawn_keeps_creature_when_boarding_refused():
     town.text_log.submit_input("y")
     town.text_log.submit_input("y")
 
-    assert any("Board: Can't!" in m for m in town.text_log.history)
+    assert any("Board <-WHAT?" in m for m in town.text_log.history)
     assert party.transport == Transport.SHIP
     assert list(town.creatures) == [{"tile": "horse", "x": 11, "y": 13}]
 

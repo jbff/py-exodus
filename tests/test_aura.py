@@ -178,7 +178,7 @@ def test_combat_negate_time_key_consumes_powder(asset_mgr, conflict_map, pygame_
     assert m2.powder == 2
     assert party.aura.get_type() == AuraType.QUICKNESS
     assert party.aura.get_duration() == 10
-    assert any("Stop time with a powder!" in line for line in screen.text_log.lines)
+    assert any("NEGATE TIME!" in line for line in screen.text_log.lines)
 
     # Everyone out of powder → "None!", aura expired and untouched
     while party.powder > 0:
@@ -187,7 +187,7 @@ def test_combat_negate_time_key_consumes_powder(asset_mgr, conflict_map, pygame_
     screen._negate_time()
     assert party.aura.get_type() == AuraType.PROTECTION
     assert party.aura.get_duration() == 2
-    assert any("None!" in line for line in screen.text_log.lines)
+    assert any("NONE LEFT!" in line for line in screen.text_log.lines)
 
 
 def test_combat_negate_time_none_message(asset_mgr, conflict_map, pygame_setup):
@@ -198,7 +198,7 @@ def test_combat_negate_time_none_message(asset_mgr, conflict_map, pygame_setup):
                           creature_tile="orc", asset_mgr=asset_mgr)
     screen.text_log.add_message("seed")
     screen._negate_time()
-    assert any("None!" in line for line in screen.text_log.lines)
+    assert any("NONE LEFT!" in line for line in screen.text_log.lines)
 
 
 # --- ALTAIR sets QUICKNESS 5; ALTAIR and DAG LORUM consume the caster's turn ---

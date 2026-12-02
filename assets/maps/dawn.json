@@ -4454,14 +4454,14 @@
     }
   ],
   "conversations": [
-    "Welcome to Dawn!",
-    "Dig on isles",
-    "Dig up Exotics",
-    "Dig carefully!",
-    "Jolly Good Day!",
-    "Dawn lasts but a brief moment!",
-    "Ambrosia awaits!",
-    "Seek ye thy fortune!"
+    "WELCOME, TO DAWN!",
+    "<DIG> ON ISLES",
+    "<DIG> UP EXOTICS",
+    "<DIG> CAREFULLY!",
+    "JOLLY GOOD DAY!",
+    "DAWN LASTS BUT A BRIEF MOMENT!",
+    "AMBROSIA AWAITS!",
+    "SEEK YE THY FORTUNE!"
   ],
   "source": "dawn.ult"
 }

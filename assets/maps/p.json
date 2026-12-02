@@ -2322,14 +2322,14 @@
     ]
   ],
   "level_texts": [
-    "Clues to follow!",
-    "Insert cards into Exodus!",
-    "Search the Shrines!",
-    "Death below!",
-    "Don't drink!",
-    "Don't drink!",
-    "Gremlins!",
-    "Windy gold!"
+    "CLUES TO FOLLOW!",
+    "<INSERT> CARDS INTO EXODUS!",
+    "<SEARCH> THE SHRINES!",
+    "DEATH BELOW!",
+    "DON'T DRINK!",
+    "DON'T DRINK!",
+    "GREMLINS!",
+    "WINDY GOLD!"
   ],
   "source": "p.ult"
 }

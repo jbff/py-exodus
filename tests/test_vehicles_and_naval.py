@@ -68,13 +68,13 @@ def test_board_and_exit_frigate(asset_mgr, sample_party):
     overworld.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b, unicode="b"))
     assert sample_party.transport == Transport.SHIP
     assert len([o for o in sample_party.dynamic_objects if o.get("tile") == "frigate"]) == 0
-    assert any("Board Frigate" in m for m in overworld.text_log.history)
+    assert any("Board frigate!" in m for m in overworld.text_log.history)
 
     # Press 'X' to exit transport
     overworld.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, unicode="x"))
     assert sample_party.transport == Transport.FOOT
     assert len([o for o in sample_party.dynamic_objects if o.get("tile") == "frigate"]) == 1
-    assert any("Disembarked" in m for m in overworld.text_log.history)
+    assert any("X-it craft" in m for m in overworld.text_log.history)
 
 
 def test_board_and_exit_horse(asset_mgr, sample_party):

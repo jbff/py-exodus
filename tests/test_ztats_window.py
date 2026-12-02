@@ -222,14 +222,14 @@ def overworld(asset_mgr) -> OverworldScreen:
 @pytest.mark.parametrize("size", [(960, 600), (320, 200)])
 def test_screen_keeps_panel_and_log_while_ztats_is_up(pygame_setup, asset_mgr, size):
     """Ztats changes only the map pane: the party panel stays the party
-    panel (no inspect listing) and the log gets the one Zstats line."""
+    panel (no inspect listing) and the log gets no line (C64)."""
     screen = overworld(asset_mgr)
     before = pygame.Surface(size)
     screen.render(before)
     logged: list[str] = []
     screen.text_log.add_message = logged.append  # keep the log's picture
     show_ztats(screen.text_log, screen.stats_panel, screen.party, 1)
-    assert logged == ["Zstats: CLERIC (CLERIC)"]
+    assert logged == []
     after = pygame.Surface(size)
     screen.render(after)
     pane = 176 * (3 if size[0] >= 640 else 1)

@@ -266,7 +266,7 @@ def test_fountain_drinker_must_be_alive(tile, status):
     assert m.status == status
     assert m.hp == 0
     assert evt.success is False
-    assert evt.message == "Can't"
+    assert evt.message == "CAN'T!"
 
 
 # --- D-19 dungeon chests: CheckAlive -------------------------------------------
@@ -293,7 +293,7 @@ def test_getchest_dungeon_opener_must_be_alive(status, asset_mgr):
     screen.text_log.submit_input("1")
     assert dmap.get_tile(1, 1, 0) == DungeonTile.CHEST
     assert party.members[0].gold == gold
-    assert any("Incapacitated" in line for line in screen.text_log.history)
+    assert any("INCAPACITATED!" in line for line in screen.text_log.history)
 
 
 def test_dungeon_open_chest_opener_must_be_alive():
@@ -379,7 +379,7 @@ def test_ignite_asks_whose_torch(asset_mgr):
 
 def test_ignite_none_left(asset_mgr):
     """UltimaMain.c:1967-1970: `if (Player[rosNum][15] < 1) { UPrintMessage(67);
-    return; }` ("None left!"): nothing lit, even if another member has one."""
+    return; }` ("NONE LEFT!"): nothing lit, even if another member has one."""
     party = _party()
     party.members[0].torches = 3
     party.members[1].torches = 0
@@ -387,7 +387,7 @@ def test_ignite_none_left(asset_mgr):
     _press_i(screen, "2")
     assert screen.state.torchtime == 0
     assert party.members[0].torches == 3
-    assert any("None left" in line for line in screen.text_log.history)
+    assert any("NONE LEFT!" in line for line in screen.text_log.history)
 
 
 def test_ignite_while_lit_lights_a_fresh_torch(asset_mgr):
@@ -747,7 +747,7 @@ def test_dungeonstart_passes_after_six_idle_seconds(pygame_setup, asset_mgr):
     assert passes(screen) == n
 
     screen = DungeonScreen(party=_party(), dungeon_map=_dmap(), asset_mgr=asset_mgr)
-    screen.text_log.prompt("Other Command? ", callback=lambda s: None)
+    screen.text_log.prompt("Other command! CMD:-", callback=lambda s: None)
     for _ in range(20 * 60):
         screen.update(1 / 60)
     assert passes(screen) == 0
@@ -830,7 +830,7 @@ def test_dungeonmech_fountain_dead_drinker_cant_and_asks_again(asset_mgr):
     _press(screen, pygame.K_SPACE, " ")
     _press(screen, pygame.K_1, "1")
     assert dead.hp == 0
-    assert "Can't" in screen.text_log.history
+    assert "CAN'T!" in screen.text_log.history
     assert "drink" in screen.text_log.current_prompt.lower()
 
 
@@ -923,8 +923,8 @@ def test_dungeonmech_strange_wind_every_command(asset_mgr):
 
 
 @pytest.mark.parametrize("tile, words", [
-    (DungeonTile.TIME_LORD, "Time Lord"),
-    (DungeonTile.MISTY_WRITINGS, "Misty Writing"),
+    (DungeonTile.TIME_LORD, "TIME LORD"),
+    (DungeonTile.MISTY_WRITINGS, "MISTY WRITING"),
 ])
 def test_dungeonmech_time_lord_and_writing_speak_every_command(asset_mgr, tile, words):
     """UltimaDngn.c:213-223, 334-338: the Time Lord (case 1) and the writing

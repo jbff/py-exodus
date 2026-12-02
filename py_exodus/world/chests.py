@@ -10,6 +10,7 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING, Any
 
+from py_exodus.c64_text import armour_name, weapon_name
 from py_exodus.audio import cue
 from py_exodus import special_commands
 from py_exodus.constants import Status
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
 
 
 class ChestNotFound(Exception):
-    """Raised when a Get (G) finds no chest where it looked; callers log "Not Here!"."""
+    """Raised when a Get (G) finds no chest where it looked; callers log "NOT HERE!"."""
 
 
 class ChestOpenResult(list):
@@ -43,7 +44,7 @@ def take_chest_object(party: Party, x: int, y: int, game_map: Any = None) -> dic
     """Pop the chest dynamic object exactly at (x, y) and return it.
 
     Java scans current-map Drawables for cx == x && cy == y (GameScreen.getChest:1041-1050)
-    — there is no adjacency scan, and G "Not Here!" when nothing matches.
+    — there is no adjacency scan, and G "NOT HERE!" when nothing matches.
     Raises ChestNotFound when no chest object is there.
     """
     from py_exodus.entities.party import objects_on  # noqa: F811
@@ -53,7 +54,7 @@ def take_chest_object(party: Party, x: int, y: int, game_map: Any = None) -> dic
         if obj.get("tile") == "chest" and obj.get("x", -1) == x and obj.get("y", -1) == y:
             party.dynamic_objects.remove(obj)
             return obj
-    raise ChestNotFound("Not Here!")
+    raise ChestNotFound("NOT HERE!")
 
 
 def open_chest(
@@ -108,7 +109,7 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     if member.gold + gold > 9999:
         cue(sfx.ERROR)  # AddGold overflowing, UltimaMain.c:1695-1698
     member.gold = max(0, min(9999, member.gold + gold))
-    lines.append(f"The Chest Holds: {gold} Gold")
+    lines.append(f"GOLD+{gold}")  # C64 $5C3A
     lines.gold = gold
 
     lines.item_lines = _chest_item_drops(member)
@@ -126,14 +127,14 @@ def _chest_item_drops(member: PartyMember) -> list[str]:
         if wpn != 0:
             weapon = special_commands.WEAPON_ORDER[wpn]
             special_commands.add_item(member.weapons, weapon, getattr(member, "weapon", None))
-            return [f"You found a {weapon.name.capitalize()}!"]
+            return [f"AND A {weapon_name(weapon)}"]  # C64 $5C78
     arm = random.randrange(256)
     if arm < 128:
         arm = (random.randrange(256) & arm) & 0x03
         if arm != 0:
             armor = special_commands.ARMOR_ORDER[arm]
             special_commands.add_item(member.armors, armor, getattr(member, "armor", None))
-            return [f"You found a {armor.name.capitalize()}!"]
+            return [f"AND {armour_name(armor)}"]  # C64 $5CAF
     return []
 
 
@@ -188,14 +189,14 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
 
     if not steal_disarm_fails(member):  # LW StealDisarmFail (UltimaMain.c:1630)
         cue(sfx.FAIL)  # UltimaMain.c:1633
-        return ["Evaded!"], False
+        return ["TRAP EVADED!"], False  # C64 $5C1F
 
     which_trap = (random.randrange(256) & random.randrange(256)) & 0x03
     if which_trap == 1:  # POISON
         if member.status != Status.POISONED:
             member.status = Status.POISONED
         cue(sfx.HIT)  # UltimaMain.c:1650
-        return ["Poison Trap!"], False
+        return ["POISON TRAP!"], False  # C64 $5B66
 
     if which_trap == 2:  # BOMB (LW BombTrap, UltimaMain.c:1728-1740)
         # Party-wide through the apply_damage chokepoint, living members only
@@ -210,7 +211,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
                 continue
             cue(sfx.HIT)  # BombTrap, UltimaMain.c:1734
             m.apply_damage((random.randrange(256) & 0x77) + level_term)
-        return ["Bomb Trap!"], True
+        return ["BOMB TRAP!"], True  # C64 $5B91
 
     if which_trap == 3:  # GAS: poisons the whole party, no damage
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): Gas trap poisons every living member (GBC menucmd.c:1077-1147; LW UltimaMain.c:1665-1681 case 3)
@@ -222,11 +223,11 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
             if not m.is_disabled():
                 cue(sfx.HIT)  # UltimaMain.c:1675
                 m.status = Status.POISONED
-        return ["Gas Trap!"], False
+        return ["GAS TRAP!"], False  # C64 $5BDE
 
     cue(sfx.HIT)  # UltimaMain.c:1637
     _apply_fire_lava(member)  # FIRE (Acid Trap): the opening member only
-    return ["Acid Trap!"], False
+    return ["ACID TRAP!"], False  # C64 $5B3E
 
 
 def _apply_fire_lava(member: PartyMember) -> None:

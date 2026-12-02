@@ -132,7 +132,7 @@ def test_p_spends_one_gem_of_the_chosen_member_only():
     scr.party.members[0].gems = 3
     scr.party.members[1].gems = 2
     press(scr, pygame.K_p)
-    assert "Whose gem?" in scr.text_log.current_prompt
+    assert "GEM-" in scr.text_log.current_prompt
     scr.text_log.handle_char("2")
     assert scr.party.members[0].gems == 3
     assert scr.party.members[1].gems == 1
@@ -145,7 +145,7 @@ def test_p_with_no_gems_says_so_and_spends_nothing():
     turns = turn_meter(scr.party)
     press(scr, pygame.K_p)
     scr.text_log.handle_char("1")  # Hero has none
-    assert "None left!" in scr.text_log.history[-1]
+    assert "NONE LEFT!" in scr.text_log.history[-1]
     assert scr.gem_view_active is False
     assert scr.party.members[1].gems == 4
     assert scr.party.gems == 4
@@ -258,9 +258,9 @@ def test_vieda_in_a_dungeon_shows_the_map_and_charges_its_mp():
     view = frame(scr)
     press(scr, pygame.K_c)
     scr.text_log.handle_char("2")
-    assert "Cleric Spell?" in scr.text_log.current_prompt
+    assert "CLERIC SPELL-" in scr.text_log.current_prompt
     scr.text_log.handle_char("L")
-    assert "Not Here!" not in "\n".join(scr.text_log.history)
+    assert "NOT HERE!" not in "\n".join(scr.text_log.history)
     assert scr.gem_view_active is True
     assert cleric.mp == 60 - Spell.VIEDA.cost
     assert cleric.gems == 2  # a spell, not a gem
@@ -428,10 +428,10 @@ def test_fountain_closeup_is_up_while_the_question_is_asked_and_gone_after():
     asks again (the picture stays); a key outside 1-4 is ImageGoAway and the
     3D view is back, the party still on the fountain."""
     scr, _ahead = _step_onto(DungeonTile.FOUNTAIN_HEAL)
-    assert "who will drink" in scr.text_log.current_prompt
+    assert "WHO WILL DRINK" in scr.text_log.current_prompt
     assert scr._picture == "fountain" and not _is_corridor(scr)
     press_char(scr, "1")
-    assert "who will drink" in scr.text_log.current_prompt  # goto fountain
+    assert "WHO WILL DRINK" in scr.text_log.current_prompt  # goto fountain
     assert scr._picture == "fountain" and not _is_corridor(scr)
     press_char(scr, "X")
     assert not scr.text_log.is_waiting_for_input
@@ -455,7 +455,7 @@ def test_rod_closeup_is_up_for_the_question_and_gone_after_any_answer(answer):
     """UltimaDngn.c:300-309: ImageDisplay(6), the question, then ``mark:
     ImageGoAway()`` whether a member touched it or not."""
     scr, _ahead = _step_onto(DungeonTile.MARK_KINGS)
-    assert "who will touch" in scr.text_log.current_prompt
+    assert "WHO WILL TOUCH" in scr.text_log.current_prompt
     assert scr._picture == "rod" and not _is_corridor(scr)
     press_char(scr, answer)
     assert not scr.text_log.is_waiting_for_input
@@ -467,7 +467,7 @@ def test_time_lord_closeup_stays_with_his_words_until_a_key():
     """UltimaDngn.c:213-222: ImageDisplay(8), message 151, WaitKeyMouse,
     ImageGoAway, DrawDungeon. The key is swallowed."""
     scr, _ahead = _step_onto(DungeonTile.TIME_LORD)
-    assert "Time Lord" in "\n".join(scr.text_log.history)
+    assert "TIME LORD" in "\n".join(scr.text_log.history)
     assert not scr.text_log.is_waiting_for_input
     assert scr._picture == "timelord" and not _is_corridor(scr)
     turns = turn_meter(scr.party)

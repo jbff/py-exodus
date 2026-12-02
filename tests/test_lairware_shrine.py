@@ -1,5 +1,5 @@
 """Ambrosia's shrines, the LairWare way (user 2026-11-22: "no shrine screen,
-follow LairWare"): Enter on the shrine, "Who enters?-", "Offering*100-", all in
+follow LairWare"): Enter on the shrine, "WHO ENTERS?-", "OFFERING*100-", all in
 the message log, the map still in view and no chant (de-LairWared 2026-11-23).
 UltimaMain.c:1461-1484,
 UltimaMisc.c:1000-1097."""
@@ -53,7 +53,7 @@ def test_each_shrine_raises_its_stat_by_the_offering(amb, stat):
     setattr(hero, stat, 20)
     _visit(amb, stat, amount="5")
     assert getattr(hero, stat) == 25 and hero.gold == 1500
-    assert f"Welcome to the Shrine of {stat.capitalize()}" in amb.text_log.history
+    assert f"WELCOME TO THE SHRINE OF {stat.upper()}" in amb.text_log.history
     assert "SHAZAM!" in amb.text_log.history
     assert amb.shrine_member is None  # picture gone
 
@@ -65,7 +65,7 @@ def test_shrine_stat_follows_x_and_3():
 
 def test_zero_is_then_be_off(amb):
     _visit(amb, "strength", amount="0")
-    assert "Then be off!" in amb.text_log.history
+    assert "THEN BE OFF!" in amb.text_log.history
     assert amb.party.members[0].strength == 20
 
 
@@ -85,7 +85,7 @@ def test_the_member_pays_from_their_own_purse(amb):
 def test_dead_member_is_incapacitated(amb):
     amb.party.members[1].status = Status.DEAD
     _visit(amb, "strength", who="2")
-    assert "Incapacitated!" in amb.text_log.history
+    assert "INCAPACITATED!" in amb.text_log.history
     assert not amb.text_log.is_waiting_for_input
 
 

@@ -4454,14 +4454,14 @@
     }
   ],
   "conversations": [
-    "Good stuff, eh?",
-    "Seek the Jester in castle Fire!",
-    "Sentri: Good grog!",
-    "Shamino: Good food!",
-    "Search the Shrines!",
-    "Search for cards!",
-    "None shall pass!",
-    "\ufffd"
+    "GOOD STUFF EH?",
+    "SEEK THE JESTER IN CASTLE FIRE!",
+    "SENTRI: GOOD GROG!",
+    "SHAMINO: GOOD FOOD!",
+    "<SEARCH> THE SHRINES!",
+    "<SEARCH> FOR CARDS!",
+    "NONE SHALL PASS!",
+    ""
   ],
   "source": "montor_w.ult"
 }

@@ -4454,14 +4454,14 @@
     }
   ],
   "conversations": [
-    "Pray for the invocation!",
-    "Pray in the Circle of Light!",
-    "`Invoke' the Silver Snake!",
-    "To pass you need a Mark!",
-    "Fawn is a nice place!",
-    "Welcome to Fawn: City of the sea!",
-    "\ufffd",
-    "voke' the Silver Snake!"
+    "<PRAY> FOR THE INVOCATION!",
+    "<PRAY> IN THE CIRCLE OF LIGHT!",
+    "'INVOKE' THE SILVER SNAKE!",
+    "TO PASS YOU NEED A MARK!",
+    "FAWN IS A NICE PLACE!",
+    "WELCOME TO FAWN, CITY OF THE SEA!",
+    "",
+    ""
   ],
   "source": "fawn.ult"
 }

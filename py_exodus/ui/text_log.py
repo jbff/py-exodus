@@ -163,14 +163,46 @@ class TextLog:
         # Split existing newlines first
         raw_lines = msg.split("\n")
         for raw in raw_lines:
-            if self.wrap_width is not None and len(raw) > self.wrap_width:
-                wrapped = textwrap.wrap(raw, width=self.wrap_width)
-                if not wrapped:
-                    wrapped = [""]
-                for w in wrapped:
+            if self.wrap_width is not None:
+                for w in self._wrap(raw):
                     self._append_line(w)
             else:
                 self._append_line(raw)
+
+    #: The log's text width in pixels at 3x (the 528px pane less its 4px
+    #: margins) and the size it is measured at (the size render picks).
+    WRAP_PX = 520
+    WRAP_FONT_SIZE = 18
+
+    def _wrap(self, raw: str) -> list[str]:
+        """Word-wrap one line to the pane's pixel width. The C64 words are
+        capitals, which run wider than the old 64-character budget allowed
+        for; a font that will not load falls back to that budget, and a
+        log given a narrower budget than the screens' 64 keeps it."""
+        if self.wrap_width < 64:
+            if len(raw) <= self.wrap_width:
+                return [raw]
+            return textwrap.wrap(raw, width=self.wrap_width) or [""]
+        try:
+            font = self._font or get_hud_font(size=self.WRAP_FONT_SIZE)
+            fits = lambda t: font.size(t)[0] <= self.WRAP_PX  # noqa: E731
+        except (pygame.error, Exception):
+            if len(raw) <= self.wrap_width:
+                return [raw]
+            return textwrap.wrap(raw, width=self.wrap_width) or [""]
+        if fits(raw):
+            return [raw]
+        lines: list[str] = []
+        cur = ""
+        for word in raw.split(" "):
+            trial = f"{cur} {word}" if cur else word
+            if cur and not fits(trial):
+                lines.append(cur)
+                cur = word
+            else:
+                cur = trial
+        lines.append(cur)
+        return lines or [""]
 
     def _append_line(self, line: str) -> None:
         """Internal helper to append line to history and visible scrolling lines."""
@@ -420,7 +452,10 @@ class TextLog:
 
         # Direction prompt shortcut: arrow keys and keypad auto-commit direction
         is_direction_prompt = any(
-            k in self.current_prompt.lower() for k in ("dir", "n,s,e,w", "where")
+            k in self.current_prompt.lower()
+            # The C64 direction prompts: DIRECT-, DIR-, Attack-, Look-.
+            # ("Unlock- WHOSE KEY-" asks for a member, not a direction.)
+            for k in ("dir", "n,s,e,w", "where", "attack-", "look-")
         )
         if is_direction_prompt:
             if event.key in (pygame.K_UP, pygame.K_KP8):
@@ -544,6 +579,10 @@ class TextLog:
     # (user 2026-11-22: the old 5-row, size-13 log was too small to read).
     _MIN_FONT_SIZE = 10
     _MIN_ROWS = 3
+    #: Rows of the 960x720 panel (528x192): the longest messages read
+    #: together (the whirlpool's three, a Ready list and its answer, a
+    #: spell's name and kills) fit without scrolling.
+    TALL_ROWS = 8
     _FONT_SIZE_LADDER = (20, 18, 16, 14, 12, 10)
 
     @classmethod
@@ -552,6 +591,12 @@ class TextLog:
         measured with each size's real ``get_linesize()`` against the height
         minus 2px padding on each edge); size 10 when nothing fits three."""
         usable = max(1, height - 4)
+        # The tall 960x720 panel: the largest size that still gives it the
+        # rows the longest messages need (TALL_ROWS), else the 3-row rule.
+        if height >= 150:
+            for size in cls._FONT_SIZE_LADDER:
+                if usable // max(1, get_hud_font(size=size).get_linesize()) >= cls.TALL_ROWS:
+                    return size
         for size in cls._FONT_SIZE_LADDER:
             if usable // max(1, get_hud_font(size=size).get_linesize()) >= cls._MIN_ROWS:
                 return size

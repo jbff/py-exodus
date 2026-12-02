@@ -396,25 +396,25 @@ def test_overworld_screen_movement(pygame_setup, asset_mgr, sample_party):
 
 def test_overworld_screen_transport_toggle(pygame_setup, asset_mgr, sample_party):
     """B is gated by boardable objects (Java GameScreen.java:945-979):
-    nothing on the tile → "Board What?" and no auto-mount; while mounted →
-    "Board: Can't!" and the transport is unchanged. Dismounting is X."""
+    nothing on the tile → "Board <-WHAT?" and no auto-mount; while mounted →
+    "Board <-WHAT?" and the transport is unchanged. Dismounting is X."""
     sample_party.transport = Transport.FOOT
     ow = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
 
     # Board with nothing boardable: no auto-mount
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b))
     assert sample_party.transport == Transport.FOOT
-    assert any(m == "Board What?" for m in ow.text_log.history)
+    assert any(m == "Board <-WHAT?" for m in ow.text_log.history)
 
     # Mount a horse on the party's tile, then dismount with X
     sample_party.dynamic_objects.append({"tile": "horse", "x": sample_party.x, "y": sample_party.y})
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b))
     assert sample_party.transport == Transport.HORSE
 
-    # B while mounted: "Board: Can't!", transport unchanged
+    # B while mounted: "Board <-WHAT?", transport unchanged
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b))
     assert sample_party.transport == Transport.HORSE
-    assert any(m == "Board: Can't!" for m in ow.text_log.history)
+    assert any(m == "Board <-WHAT?" for m in ow.text_log.history)
 
     # Dismount
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x))
@@ -468,7 +468,7 @@ def test_town_screen_talk_lord_british(pygame_setup, asset_mgr, sample_party):
     town = TownScreen(party=sample_party, map_id=1, asset_mgr=asset_mgr, start_x=32, start_y=60)
     # Test Lord British dialogue trigger
     town._interact_lord_british()
-    assert any("Lord British" in msg for msg in town.text_log.history)
+    assert any("WELCOME MY CHILD" in msg for msg in town.text_log.history)
 
 
 def test_town_screen_talk_arrow_keys_to_lord_british(pygame_setup, asset_mgr, sample_party):
@@ -479,17 +479,17 @@ def test_town_screen_talk_arrow_keys_to_lord_british(pygame_setup, asset_mgr, sa
     # Press 'T' for Talk
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, unicode="t"))
     assert town.text_log.is_waiting_for_input
-    assert "Which party member?" in town.text_log.current_prompt
+    assert "-" in town.text_log.current_prompt
 
     # Select party member 1
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1, unicode="1"))
     assert town.text_log.is_waiting_for_input
-    assert "Direction?" in town.text_log.current_prompt
+    assert "DIRECT-" in town.text_log.current_prompt
 
     # Press Arrow UP
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
     assert not town.text_log.is_waiting_for_input
-    assert any("Lord British" in msg for msg in town.text_log.history)
+    assert any("WELCOME MY CHILD" in msg for msg in town.text_log.history)
 
 
 def test_town_screen_party_avatar_rendered_in_castle(pygame_setup, asset_mgr, sample_party):
@@ -673,14 +673,14 @@ def test_combat_screen_attack_key_and_directional_strike(pygame_setup, asset_mgr
     pos_before = (combat.active_party_member.x, combat.active_party_member.y)
     combat.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a))
     assert combat.text_log.is_waiting_for_input
-    assert "Direction?" in combat.text_log.current_prompt
+    assert "DIR-" in combat.text_log.current_prompt
     assert (combat.active_party_member.x, combat.active_party_member.y) == pos_before
 
     # Now press North arrow to attack North
     combat.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
     assert not combat.text_log.is_waiting_for_input
     # Turn was executed as attack
-    assert any("attacks" in msg or "misses" in msg or "hits" in msg or "swings" in msg or "Direction" in msg for msg in combat.text_log.history)
+    assert any("ATTACK DIR-" in msg for msg in combat.text_log.history)
 
 
 def test_combat_screen_render(pygame_setup, asset_mgr, sample_party):
@@ -773,7 +773,7 @@ def test_dungeon_screen_backstep_and_ladders(pygame_setup, asset_mgr, sample_par
 
 def test_dungeon_screen_torch_toggle(pygame_setup, asset_mgr, sample_party):
     """LairWare Ignite (UltimaMain.c:1955-1974): I asks whose torch and
-    lights a fresh one, lit or not; an empty member gets "None left!"."""
+    lights a fresh one, lit or not; an empty member gets "NONE LEFT!"."""
     sample_party.members[0].character.torches = 2
 
     dungeon = DungeonScreen(
@@ -799,7 +799,7 @@ def test_dungeon_screen_torch_toggle(pygame_setup, asset_mgr, sample_party):
     dungeon._use_torch()
     dungeon.text_log.submit_input("1")
     assert dungeon.state.is_torch_on is False
-    assert any("None left!" in msg for msg in dungeon.text_log.history)
+    assert any("NONE LEFT!" in msg for msg in dungeon.text_log.history)
 
 
 def test_dungeon_screen_combat_encounter_trigger(pygame_setup, asset_mgr, sample_party):
@@ -951,7 +951,7 @@ def test_lord_british_does_not_resurrect_dead_members(pygame_setup, asset_mgr, s
     joined = " ".join(town.text_log.history)
     assert "resurrected" not in joined.lower()
     # No advance -> the welcome flow
-    assert "Experience more!" in joined
+    assert "EXPERIENCE MORE!" in joined
 
 
 def test_lord_british_advances_active_member_without_mark_at_level_5(pygame_setup, asset_mgr, sample_party):
@@ -972,7 +972,7 @@ def test_lord_british_advances_active_member_without_mark_at_level_5(pygame_setu
         town._interact_lord_british()
 
     assert sample_party.members[0].level == 5
-    assert any("Thou hast been advanced!" in msg for msg in town.text_log.history)
+    assert any("THOU ART GREATER" in msg for msg in town.text_log.history)
 
 
 def test_town_screen_exit_resets_map_id_from_castle_british(pygame_setup, asset_mgr, sample_party):
@@ -1001,18 +1001,18 @@ def test_transact_talk_flow_with_npc_conversation(pygame_setup, asset_mgr, sampl
     # Press 'T' for Talk
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, unicode="t"))
     assert town.text_log.is_waiting_for_input
-    assert "Which party member?" in town.text_log.current_prompt
+    assert "-" in town.text_log.current_prompt
 
     # Select member 1
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1, unicode="1"))
     assert town.text_log.is_waiting_for_input
-    assert "Direction?" in town.text_log.current_prompt
+    assert "DIRECT-" in town.text_log.current_prompt
 
     # Face North towards Chuckles
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
     assert not town.text_log.is_waiting_for_input
     # Chuckles dialogue must be displayed
-    assert any("Chuckles" in msg or "Welcome all" in msg for msg in town.text_log.history)
+    assert any("CHUCKLES" in msg or "WELCOME ALL" in msg for msg in town.text_log.history)
 
 
 def test_transact_across_counter_to_vendor(pygame_setup, asset_mgr, sample_party):
@@ -1022,11 +1022,11 @@ def test_transact_across_counter_to_vendor(pygame_setup, asset_mgr, sample_party
 
     # Press 'T' for Talk
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t, unicode="t"))
-    assert "Which party member?" in town.text_log.current_prompt
+    assert "-" in town.text_log.current_prompt
 
     # Select member 2
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_2, unicode="2"))
-    assert "Direction?" in town.text_log.current_prompt
+    assert "DIRECT-" in town.text_log.current_prompt
 
     # Face North across sign at (39, 18) to vendor at (39, 17)
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
@@ -1046,7 +1046,7 @@ def test_transact_talk_empty_direction_no_response(pygame_setup, asset_mgr, samp
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1, unicode="1"))
     # Face South (empty doorway/exit)
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN))
-    assert any("Funny, no response!" in msg for msg in town.text_log.history)
+    assert any("NOT HERE!" in msg for msg in town.text_log.history)
 
 
 def test_overworld_commands_cast_ztats_get_chest_pass(pygame_setup, asset_mgr, sample_party):
@@ -1094,7 +1094,7 @@ def test_overworld_commands_cast_ztats_get_chest_pass(pygame_setup, asset_mgr, s
     assert sample_party.gold == 100 + opening_gold_delta
     assert 30 <= opening_gold_delta <= 100  # LW GetChestBooty (UltimaMain.c:1655-1660)
     assert opening_member.gold <= 9999
-    assert any("The Chest Holds: " in msg for msg in overworld.text_log.history)
+    assert any("GOLD+" in msg for msg in overworld.text_log.history)
 
     # 4. Ignite torch (I) — Java: I is NOT handled on the overworld
     #    (GameScreen.keyUp has no Keys.I branch) — it falls through to
@@ -1534,11 +1534,11 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     sample_party.dynamic_objects = [{"tile": "horse", "x": sample_party.x, "y": sample_party.y}]
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b))
     assert sample_party.transport == Transport.HORSE
-    assert any("Mount Horse!" in msg for msg in ow.text_log.history)
+    assert any("Mount horse!" in msg for msg in ow.text_log.history)
 
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x))
     assert sample_party.transport == Transport.FOOT
-    assert any("Dismounted horse." in msg for msg in ow.text_log.history)
+    assert any("X-it craft" in msg for msg in ow.text_log.history)
 
     # O - Other command
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
@@ -1546,14 +1546,14 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     ow.text_log.submit_input("PRAY")
     # GBC dopray's miss branch is noeffectdat (menucmd3.c:1207) — Task 26
     # superseded the old stub's "A calmness and silence of the soul."
-    assert any("No effect." in msg for msg in ow.text_log.history)
+    assert any("NO EFFECT!" in msg for msg in ow.text_log.history)
 
     # Y - Yell — Task 9 parity: member prompt, then word prompt
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_y))
     assert ow.text_log.is_waiting_for_input
     ow.text_log.submit_input("1")
     ow.text_log.submit_input("EVOCARE")
-    assert any("No effect." in msg for msg in ow.text_log.history)
+    assert any("NO EFFECT!" in msg for msg in ow.text_log.history)
 
     # M - Modify order
     m0_name = sample_party.members[0].name
@@ -1571,7 +1571,7 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     assert ow.text_log.is_waiting_for_input
     for a in ("1", "2", "W", "E"):
         ow.text_log.submit_input(a)
-    assert ow.text_log.history[-1] == "Done!"
+    assert ow.text_log.history[-1] == "DONE!"
     assert sample_party.members[1].weapons[WeaponType.AXE] == 1
 
     # L - Look with a direction (LairWare UltimaMain.c:1179, 2063-2094)
@@ -1579,11 +1579,11 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     assert ow.text_log.is_waiting_for_input
     assert "Look" in ow.text_log.current_prompt
     ow.text_log.submit_input("N")
-    assert ow.text_log.history[-1].startswith("Look-> ")
+    assert ow.text_log.history[-1].startswith("->")
 
     # S - Steal: who, then a direction (LairWare UltimaMain.c:1186, 2248-2259)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s))
-    assert "STEAL" in ow.text_log.current_prompt
+    assert "Plr to steal-" in ow.text_log.current_prompt
     ow.text_log.submit_input("1")
     ow.text_log.submit_input("N")
     assert not ow.text_log.is_waiting_for_input
@@ -1598,11 +1598,11 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     # Java GameScreen.java:604-628 — N falls through to finishTurn, whose
     # aura.passTurn ticks once at the press, so 10 becomes 9 immediately.
     assert sample_party.aura.get_duration() == 9
-    assert any("Stop time with a powder!" in msg for msg in ow.text_log.history)
+    assert any("Negate time!" in msg for msg in ow.text_log.history)
 
     # V - Volume
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_v))
-    assert any("Volume:" in msg for msg in ow.text_log.history)
+    assert any(msg.startswith("Volume O") for msg in ow.text_log.history)
 
     # D & K - unhandled on the overworld (Java GameScreen.keyUp has no
     # Keys.D/Keys.K branch): they fall through to finishTurn with no message.
@@ -1614,18 +1614,18 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     # Java SIP:152-238; "Transact:" stub is gone)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t))
     assert ow.text_log.is_waiting_for_input
-    assert "TALK" in ow.text_log.current_prompt
+    assert "Transact-" in ow.text_log.current_prompt
     ow.text_log.submit_input("1")
     ow.text_log.submit_input("N")
-    assert any("Funny, no response!" in msg for msg in ow.text_log.history)
+    assert any("NOT HERE!" in msg for msg in ow.text_log.history)
 
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_u))
     assert ow.text_log.is_waiting_for_input
-    assert "UNLOCK" in ow.text_log.current_prompt
+    assert "Unlock-" in ow.text_log.current_prompt
     ow.text_log.submit_input("1")
     ow.text_log.submit_input("N")
     # LW Unlock (UltimaMain.c:2408-2409): north or south is NotHere.
-    assert ow.text_log.history[-1] == "Not Here!"
+    assert ow.text_log.history[-1] == "NOT HERE!"
 
 
 def test_ready_weapon_and_wear_armor_a_p_flow_and_inventory(pygame_setup, asset_mgr, sample_party):
@@ -1639,18 +1639,18 @@ def test_ready_weapon_and_wear_armor_a_p_flow_and_inventory(pygame_setup, asset_
 
     # Ready Weapon (R)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
-    assert "Which member?" in ow.text_log.current_prompt
+    assert "#" in ow.text_log.current_prompt
     ow.text_log.handle_char("1")
 
     # Options listed and prompt for A-P
-    assert "Ready Weapon?" in ow.text_log.current_prompt
-    assert "A-P" in ow.text_log.current_prompt
+    assert "WEAPON-" in ow.text_log.current_prompt
+    assert "WEAPON-" in ow.text_log.current_prompt
 
     # Select 'B' for Dagger
     ow.text_log.handle_char("B")
     assert m.weapon == WeaponType.DAGGER
     assert m.weapons[WeaponType.DAGGER] == 0
-    assert any("Success!" in msg for msg in ow.text_log.history)
+    assert any(msg == "DAGGER READY" for msg in ow.text_log.history)
 
     # Ready 'A' for Hands (un-equips Dagger back into inventory)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
@@ -1661,18 +1661,17 @@ def test_ready_weapon_and_wear_armor_a_p_flow_and_inventory(pygame_setup, asset_
 
     # Wear Armor (W)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_w))
-    assert "Which member?" in ow.text_log.current_prompt
+    assert "#" in ow.text_log.current_prompt
     ow.text_log.handle_char("1")
 
-    # Options listed and prompt for A-H
-    assert "Wear Armor?" in ow.text_log.current_prompt
-    assert "A-H" in ow.text_log.current_prompt
+    # The owned letters, then the C64 prompt
+    assert ow.text_log.current_prompt == "ARMOUR-"
 
     # Select 'C' for Leather
     ow.text_log.handle_char("C")
     assert m.armor == ArmorType.LEATHER
     assert m.armors[ArmorType.LEATHER] == 0
-    assert any("Success!" in msg for msg in ow.text_log.history)
+    assert any(msg == "LEATHER READY" for msg in ow.text_log.history)
 
 
 def test_combat_screen_flash_and_visual_fx(pygame_setup, asset_mgr, sample_party):
@@ -1699,7 +1698,7 @@ def test_combat_screen_flash_and_visual_fx(pygame_setup, asset_mgr, sample_party
 
     # Ready weapon in combat (K_r)
     combat.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
-    assert "Ready Weapon?" in combat.text_log.current_prompt
+    assert "WEAPON-" in combat.text_log.current_prompt
 
 
 def test_combat_fx_only_for_real_projectile_spells(pygame_setup, asset_mgr, sample_party):
@@ -1887,7 +1886,7 @@ def test_combat_screen_zero_mp_casting(pygame_setup, asset_mgr, sample_party):
     # Press 'C' to Cast
     combat.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c))
     assert combat.text_log.is_waiting_for_input
-    assert "Wizard Spell?" in combat.text_log.current_prompt
+    assert "WIZARD SPELL-" in combat.text_log.current_prompt
 
     # Select Spell A (REPOND, 0 MP)
     combat.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, unicode="A"))
@@ -1910,10 +1909,10 @@ def test_overworld_entry_uses_java_map_label(pygame_setup, asset_mgr, sample_par
     'Entering Ambrosia!'), matching GameScreen.java:334 and TownScreen."""
     sosaria = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     joined_sosaria = " ".join(" ".join(sosaria.text_log.history).split())
-    assert "Entering Sosaria!" in joined_sosaria
+    assert "Entering Sosaria!" not in joined_sosaria
     assert "Entering the realm of" not in joined_sosaria
 
     ambrosia = OverworldScreen(party=sample_party, map_id=13, asset_mgr=asset_mgr)
     joined_ambrosia = " ".join(" ".join(ambrosia.text_log.history).split())
-    assert "Entering Ambrosia!" in joined_ambrosia
+    assert "Entering Ambrosia!" not in joined_ambrosia
     assert "Entering the realm of" not in joined_ambrosia
