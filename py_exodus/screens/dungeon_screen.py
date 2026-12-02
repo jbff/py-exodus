@@ -1,4 +1,4 @@
-"""Dungeon exploration screen: the Stone first-person view, HUD, and combat triggers."""
+"""Dungeon exploration screen: the first-person view (Stone, or the C64 wireframe), HUD, and combat triggers."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
@@ -56,7 +56,8 @@ _NOT_DNG_CMD_KEYS = frozenset(
 
 
 class DungeonScreen(BaseScreen):
-    """First-person dungeon navigation screen (the Stone view)."""
+    """First-person dungeon navigation screen (the Stone view, or the C64
+    wireframe with --dungeon c64: py_exodus/ui/dungeon_c64.py)."""
 
     #: Where spells are cast from here (the Ztats window's spell chips).
     spell_map_type = "dungeon"
