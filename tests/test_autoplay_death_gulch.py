@@ -279,3 +279,90 @@ def test_no_join_gold_with_a_guard_at_hand():
     assert key != pygame.K_j
     pos = (town.avatar_x, town.avatar_y)
     assert _cheb(pos, (31, 32)) >= 2, pos
+
+
+# --- Raid bribes: only a guard that closes off a chest (trace goldbudget-
+# 9a06758). The guards at (40,29),(40,31),(40,33),(40,35) stand around a
+# dead-end strip of floor; every raid bribed 3-4 of them for nothing.
+
+_ALCOVE_GUARDS = {(40, 29), (40, 31), (40, 33), (40, 35)}
+
+
+def _raid_with_guards(p, at):
+    pygame.init()
+    pygame.font.init()
+    for m in p.members:
+        m.gold = 1000
+        m.mp = 50
+    sm, town = _in_death_gulch_with_guards(p)
+    town.avatar_x, town.avatar_y = at
+    ctrl = AutoPlayController(enabled=True)
+    sm.autoplay_enabled = True
+    return sm, town, ctrl
+
+
+def _guard_spots(town):
+    return {(n.x, n.y) for n in town.game_map.npcs if n.tile_name == "guard"}
+
+
+def test_raid_does_not_bribe_the_dead_end_guards():
+    """Next to (40,29) on the way to the gold room: no bribe, walk on."""
+    rng = random.getstate()
+    try:
+        random.seed(1)
+        p = _raid_party()
+        sm, town, ctrl = _raid_with_guards(p, (39, 29))
+        assert _ALCOVE_GUARDS <= _guard_spots(town)
+        for _ in range(12):
+            ctrl.step(sm)
+            sm.update(0.1)
+            assert _ALCOVE_GUARDS <= _guard_spots(town), "bribed a dead-end guard"
+        assert p.gold == 4 * 1000
+        assert town.avatar_y > 30  # on its way south to the gold room
+    finally:
+        random.setstate(rng)
+
+
+def test_raid_bribes_the_guard_closing_the_gold_room():
+    """(33,56) is the gold room's only way in: that guard is bribed."""
+    rng = random.getstate()
+    try:
+        random.seed(1)
+        p = _raid_party()
+        sm, town, ctrl = _raid_with_guards(p, (34, 56))
+        assert (33, 56) in _guard_spots(town)
+        for _ in range(12):
+            if (33, 56) not in _guard_spots(town):
+                break
+            ctrl.step(sm)
+            sm.update(0.1)
+        assert (33, 56) not in _guard_spots(town)
+        assert _ALCOVE_GUARDS <= _guard_spots(town)
+        assert p.gold == 4 * 1000 - 100
+    finally:
+        random.setstate(rng)
+
+
+def test_grocer_route_goes_round_the_front_door():
+    """From the west gate the grocer route takes the south path: no key on
+    the front door (12,32) and no bribe for the guards beside it."""
+    from py_exodus.autoplay.controller import _DIR_TO_KEY
+
+    p = _raid_party()
+    sm, town, ctrl = _raid_with_guards(p, (1, 32))
+    gm = town.game_map
+    gm.npcs = [n for n in gm.npcs if n.tile_name == "guard"]  # no passers-by
+    key_dir = {k: d for d, k in _DIR_TO_KEY.items()}
+    x, y = 1, 32
+    went_south = False
+    for _ in range(80):
+        npc_tiles = {(n.x, n.y) for n in gm.npcs}
+        key = ctrl._death_gulch_way(sm, gm, p, x, y, (51, 32), npc_tiles)
+        assert key in key_dir, (key, (x, y))  # a step: no bribe, no unlock
+        d = key_dir[key]
+        x, y = x + d.dx, y + d.dy
+        went_south |= y >= 39
+        if x >= 14:
+            break
+    assert x >= 14 and went_south
+    assert gm.get_tile(12, 32).name == "locked_door"
