@@ -1798,6 +1798,16 @@ class OverworldScreen(BaseScreen):
             self.audio.play_sfx(sfx.ERROR)
         elif self.audio is not None and msg == shrine.MSG_SHAZAM:
             self.audio.play_sfx(sfx.SHRINE)
+        if msg == shrine.MSG_SHAZAM:
+            # The C64 asks for another offering after SHAZAM! (JMP $94BD,
+            # SHNE $957E; user ruling 2026-12-02 over LairWare's single
+            # offering, UltimaMisc.c:1060-1093). An offering of 0 (THEN BE
+            # OFF!) or too little gold leaves.
+            self.text_log.prompt(
+                shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
+                on_cancel=self._shrine_close,
+            )
+            return
         self._shrine_close()
 
     def _shrine_close(self) -> None:

@@ -41,6 +41,7 @@ Class a row `keep` (and cite the number) where one of these covers it; never "fi
 13. Town fight counts (B-09, user 2026-11-25): 8 guards, as in the original; a merchant, other town person or Lord British comes alone, as in LairWare.
 14. Healer (S-18, user 2026-12-01): the port's gentler order stays; it asks whom before the gold and charges only when the service takes effect, so no gold is lost on a needless or invalid treatment (LairWare takes the gold first).
 15. Auto-Combat's port-only spells (A-04, A-05, A-08, user 2026-12-01): the training opener, the Wizard's area spells below LairWare's thresholds and Fulgar at sea are deliberate and stay.
+16. Shrines (user 2026-12-02, C64 over LairWare): after SHAZAM! the shrine asks for another offering, as the C64 does (SHNE.bin JMP $94BD at $957E); 0 (THEN BE OFF!) or too little gold ends the visit. LairWare takes one offering a visit (UltimaMisc.c:1060-1093).
 
 ## Prior ports (already LairWare; re-verify, do not re-port)
 

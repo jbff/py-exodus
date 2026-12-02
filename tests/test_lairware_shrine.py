@@ -55,7 +55,23 @@ def test_each_shrine_raises_its_stat_by_the_offering(amb, stat):
     assert getattr(hero, stat) == 25 and hero.gold == 1500
     assert f"WELCOME TO THE SHRINE OF {stat.upper()}" in amb.text_log.history
     assert "SHAZAM!" in amb.text_log.history
+    # The C64 asks again (JMP $94BD, SHNE $957E); 0 leaves.
+    assert amb.text_log.current_prompt == shrine.PROMPT_OFFER
+    _key(amb, "3")
+    assert getattr(hero, stat) == 28 and hero.gold == 1200
+    assert amb.text_log.current_prompt == shrine.PROMPT_OFFER
+    _key(amb, "0")
+    assert "THEN BE OFF!" in amb.text_log.history
     assert amb.shrine_member is None  # picture gone
+
+
+def test_too_little_gold_ends_the_visit(amb):
+    hero = amb.party.members[0]
+    hero.strength = 20
+    hero.gold = 300
+    _visit(amb, "strength", amount="9")
+    assert "YOU CAN'T CHEAT THE GODS!" in amb.text_log.history
+    assert amb.shrine_member is None
 
 
 def test_shrine_stat_follows_x_and_3():
