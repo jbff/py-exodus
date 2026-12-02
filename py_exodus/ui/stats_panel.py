@@ -214,6 +214,7 @@ class StatsPanel:
         sky: dict | None = None,
         subgoal: object | None = None,
         goal_map_id: int | str | None = None,
+        one_goal: bool = False,
     ) -> None:
         """Render party status sidebar to surface. ``sky`` (wind, moons,
         aura) adds the sky row where the screen shows one; ``subgoal`` is
@@ -291,6 +292,7 @@ class StatsPanel:
                     surface, party, target_rect, autoplay=autoplay, auto_combat=auto_combat,
                     step_interval=step_interval, location_text=location_text, goal=goal,
                     sky=sky, subgoal=subgoal if autoplay else None,
+                    one_goal=bool(one_goal and autoplay),
                 )
                 # Taller than the fit measured (a long gear name wrapped):
                 # one size down, drawn again.

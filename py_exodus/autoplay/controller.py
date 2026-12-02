@@ -435,6 +435,42 @@ def _char_to_key(ch: str) -> int | None:
     return None
 
 
+#: Castle Fire's gate on Sosaria (the "exodus" portal).
+_EXODUS_GATE = (10, 53)
+
+#: The screens one-goal mode may stop on.
+_MAP_SCREENS = ("OverworldScreen", "TownScreen", "DungeonScreen")
+
+
+def panel_goal(screen) -> str | None:
+    """The main goal the party panel shows for ``screen`` (as
+    screens/base.py and ui/stats_panel.py read it): a fight shows the map
+    it was raised from."""
+    party = getattr(screen, "party", None)
+    if party is None or not getattr(party, "members", None):
+        return None
+    src = screen
+    while not hasattr(src, "map_id") and getattr(src, "return_screen", None) is not None:
+        src = src.return_screen
+    map_id = getattr(src, "map_id", getattr(party, "map_id", 0))
+    goal_map_id = getattr(getattr(src, "game_map", None), "id", None) or map_id
+    return evaluate_goal(party, map_id=goal_map_id).value
+
+
+def _safe_stop(screen) -> bool:
+    """Back on a map screen with nothing pending: no prompt, no shot's
+    playback, no gem view or Ztats window."""
+    if type(screen).__name__ not in _MAP_SCREENS:
+        return False
+    if getattr(getattr(screen, "text_log", None), "is_waiting_for_input", False):
+        return False
+    if getattr(screen, "cannon_fx_playing", False) or getattr(screen, "gem_view_active", False):
+        return False
+    if getattr(screen, "is_finished", False):
+        return False
+    return getattr(getattr(screen, "stats_panel", None), "inspect_index", None) is None
+
+
 class AutoPlayController:
     """Drives the live StateMachine via real pygame.KEYDOWN events."""
 
@@ -450,6 +486,12 @@ class AutoPlayController:
         # once (F9 after that goes on in).
         self.stop_before_exodus = False
         self._stopped_before_exodus = False
+        # F8, one goal: autoplay switches itself off at the first safe
+        # point after the panel's goal is no longer ``one_goal`` (the goal
+        # when F8 was pressed, or at the first map screen after it when
+        # there was none yet, e.g. on the roster).
+        self.one_goal_mode = False
+        self.one_goal: str | None = None
         self._key_queue: deque[int] = deque()
         # The screen the queued keys were typed for (``_queue_text``).
         self._queue_screen: str | None = None
@@ -524,9 +566,60 @@ class AutoPlayController:
     def toggle(self) -> bool:
         """Flip autoplay enabled state and clear any queued keystrokes."""
         self.enabled = not self.enabled
+        self.one_goal_mode, self.one_goal = False, None
         self._key_queue.clear()
         self._timer = 0.0
         return self.enabled
+
+    def full_autoplay_key(self) -> bool:
+        """F9: in one-goal mode, carry on as Full Autoplay (no stop);
+        otherwise toggle."""
+        if self.enabled and self.one_goal_mode:
+            self.one_goal_mode, self.one_goal = False, None
+            return True
+        return self.toggle()
+
+    def one_goal_key(self, state_machine) -> bool:
+        """F8: autoplay just until the next main goal. Off (or in Full
+        Autoplay): one-goal mode on the goal the panel shows now. In
+        one-goal mode: autoplay off."""
+        if self.enabled and self.one_goal_mode:
+            return self.toggle()
+        if not self.enabled:
+            self.toggle()
+        self.one_goal_mode = True
+        self.one_goal = panel_goal(state_machine.current_screen)
+        state_machine.autoplay_enabled = True
+        state_machine.autoplay_one_goal = True
+        return True
+
+    def _one_goal_reached(self, state_machine) -> bool:
+        """One-goal mode: at a safe point (a map screen, no prompt, no queued
+        keys, no shot playing) the panel's goal is no longer the one F8
+        recorded. Castle Fire's gate is --stop-before-exodus's to stop at."""
+        screen = state_machine.current_screen
+        if not self.one_goal_mode or self._key_queue or not _safe_stop(screen):
+            return False
+        if self.one_goal is None:
+            self.one_goal = panel_goal(screen)
+            return False
+        if self.stop_before_exodus and not self._stopped_before_exodus:
+            party = getattr(screen, "party", None)
+            if (
+                type(screen).__name__ == "OverworldScreen"
+                and getattr(screen, "map_id", 0) == 0  # Sosaria, not Ambrosia
+                and party is not None
+                and (party.x, party.y) == _EXODUS_GATE
+            ):
+                return False
+        return panel_goal(screen) != self.one_goal
+
+    def _stop_one_goal(self, state_machine) -> None:
+        self.toggle()
+        state_machine.autoplay_enabled = False
+        log = getattr(state_machine.current_screen, "text_log", None)
+        if log is not None:
+            log.add_message("Autoplay stops: goal done.")
 
     def adjust_speed(self, faster: bool) -> float:
         """Adjust step interval faster or slower, clamped to [0.01, 0.50]."""
@@ -538,8 +631,12 @@ class AutoPlayController:
 
     def update(self, dt: float, state_machine: StateMachine) -> bool:
         """Advance step timer and emit steps when enabled."""
+        if not self.enabled:
+            # Switched off (game won, party dead, the gate).
+            self.one_goal_mode, self.one_goal = False, None
         state_machine.autoplay_enabled = self.enabled
         state_machine.autoplay_step_interval = self.step_interval
+        state_machine.autoplay_one_goal = self.one_goal_mode
         if not self.enabled:
             return False
         if getattr(state_machine.current_screen, "victory_exit_pending", False):
@@ -551,11 +648,15 @@ class AutoPlayController:
         stepped = False
         steps_this_frame = 0
         while self._timer >= self.step_interval and steps_this_frame < 4:
+            if self.one_goal_mode and self._one_goal_reached(state_machine):
+                self._stop_one_goal(state_machine)
+                break
             self._timer -= self.step_interval
             self.step(state_machine)
             stepped = True
             steps_this_frame += 1
             if not self.enabled:  # a step turned autoplay off (--stop-before-exodus)
+                self.one_goal_mode, self.one_goal = False, None
                 break
         if self._timer >= self.step_interval:
             # Cap backlog so slow frames never starve pygame.event.get() (F9 toggle).
@@ -3163,6 +3264,7 @@ class AutoPlayController:
         autoplay off so the player goes in, fights and sees the ending."""
         self._stopped_before_exodus = True
         self.enabled = False
+        self.one_goal_mode, self.one_goal = False, None  # the Exodus rule wins over F8
         self._key_queue.clear()
         self._timer = 0.0
         state_machine.autoplay_enabled = False

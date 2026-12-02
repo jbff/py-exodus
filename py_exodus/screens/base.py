@@ -223,6 +223,7 @@ class BaseScreen(ABC):
             location_text=location_text,
             sky=self._panel_sky(src),
             subgoal=getattr(self.manager, "autoplay_subgoal", None) if autoplay_on else None,
+            one_goal=autoplay_on and bool(getattr(self.manager, "autoplay_one_goal", False)),
             # The goal for the map the party is on, as autoplay reads it
             # (Ambrosia's goal is the Cards, not Sosaria's level-ups).
             goal_map_id=getattr(getattr(src, "game_map", None), "id", None) or map_id,

@@ -30,6 +30,7 @@ class StateMachine:
         self.screen_stack: list[BaseScreen] = []
         self.autoplay_enabled: bool = False
         self.autoplay_step_interval: float | None = None
+        self.autoplay_one_goal: bool = False  # F8: autoplay until the goal changes
         self.auto_combat_enabled: bool = False
         # LairWare classic AutoSave (user ruling 2026-11-25): only the
         # player's own windowed game turns it on (GameApp); headless runs,

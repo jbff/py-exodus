@@ -164,11 +164,18 @@ class GameApp:
                     self.running = False
                     break
                 if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_F9:
-                        self.autoplay.toggle()
+                    if event.key in (pygame.K_F9, pygame.K_F8):
+                        # F9 Full Autoplay (on/off; in one-goal mode it goes
+                        # on as Full Autoplay); F8 autoplay until the next
+                        # main goal (F8 again: off).
+                        if event.key == pygame.K_F9:
+                            self.autoplay.full_autoplay_key()
+                        else:
+                            self.autoplay.one_goal_key(self.state_machine)
                         if self.autoplay.enabled and self.tracer is not None:
                             self.tracer.activate()
                         self.state_machine.autoplay_enabled = self.autoplay.enabled
+                        self.state_machine.autoplay_one_goal = self.autoplay.one_goal_mode
                         continue
                     if (
                         event.key in (pygame.K_TAB, pygame.K_F2)
@@ -251,7 +258,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--autoplay",
         action="store_true",
-        help="Start in Full Autoplay (Watch Mode); F9 toggles at runtime.",
+        help="Start in Full Autoplay (Watch Mode); F9 toggles at runtime "
+        "(F8: autoplay until the next main goal).",
     )
     parser.add_argument(
         "--trace",
