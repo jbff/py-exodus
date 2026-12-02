@@ -663,3 +663,44 @@ class TestCheatsNotInSaveFile:
             setattr(debug.CHEATS, f.name, False)
         SaveSystem.load_game(path)
         assert debug.active_cheats() == []
+
+
+class TestSuppliesNoOtherLoss:
+    """SUPPLIES: food never drops, not even to the surface gremlins or a
+    food-stealing monster (2026-12-02)."""
+
+    def test_surface_gremlins_take_no_food(self, cheat_state: Any) -> None:
+        from py_exodus.constants import TileEffect
+        from py_exodus.world import tile_effects
+
+        hero = make_party().members[0]
+        hero.food = 50
+        tile_effects.apply_effect_to_member(hero, TileEffect.GREMLINS)
+        assert hero.food == 48  # sanity: they eat without the cheat
+        debug.CHEATS.supplies = True
+        tile_effects.apply_effect_to_member(hero, TileEffect.GREMLINS)
+        assert hero.food == 48
+
+    def test_food_thieves_steal_nothing(
+        self, monkeypatch: pytest.MonkeyPatch, cheat_state: Any
+    ) -> None:
+        import random
+
+        from py_exodus.combat import resolver
+        from py_exodus.combat.arena import CombatMonster
+        from py_exodus.entities.defs import CreatureDef
+
+        monkeypatch.setattr(resolver, "lw_monster_hits", lambda *a, **k: True)
+        monkeypatch.setattr(resolver, "lw_monster_damage_roll", lambda *a, **k: 1)
+        monkeypatch.setattr(resolver, "lw_monster_damage", lambda *a, **k: 1)
+        monkeypatch.setattr(random, "randrange", lambda n: 0 if n == 8 else n - 1)
+        muncher = CreatureDef(id=1, name="Muncher", tile="orc", basehp=48, steals="food")
+        for supplies, food_after in ((False, 991), (True, 1000)):
+            debug.CHEATS.supplies = supplies
+            hero = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, hp=999)
+            hero.food = 1000
+            res = resolver.resolve_monster_melee_attack(
+                monster=CombatMonster(muncher, 0, 0), target_player=hero
+            )
+            assert hero.food == food_after
+            assert res.stolen_food == 1000 - food_after

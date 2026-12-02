@@ -788,6 +788,8 @@ def resolve_monster_melee_attack(
             # Java: adjustValue(food, -(rand.nextInt(10)), 9999, 0) — 0..9.
             stolen_food = random.randrange(10)
             food = getattr(target_player, "food", 0)
+            if debug.CHEATS.supplies:  # SUPPLIES: food never drops
+                stolen_food = 0
             setattr(target_player, "food", max(0, food - stolen_food))
         elif getattr(monster, "steals", None) == "gold" and random.randrange(8) == 0:
             # Java: adjustValue(gold, -(rand.nextInt(40)), 9999, 0) — 0..39.

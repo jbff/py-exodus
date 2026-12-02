@@ -170,7 +170,8 @@ def apply_effect_to_member(
 
     if effect == TileEffect.GREMLINS:
         # Java: Utils.adjustValue(food, -2, 999900, 0) — floored at 0.
-        member.food = max(0, member.food - 2)
+        if not debug.CHEATS.supplies:  # SUPPLIES: food never drops
+            member.food = max(0, member.food - 2)
     elif effect in (TileEffect.LAVA, TileEffect.FIRE):
         if member.marks[1] == 0:  # Mark of Fire absorbs the burn
             cue(sfx.HIT)  # UltimaMain.c:3203, each member burned
