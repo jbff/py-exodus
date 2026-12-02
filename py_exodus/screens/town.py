@@ -619,7 +619,10 @@ class TownScreen(BaseScreen):
                 continue
             break
         self.avatar_x, self.avatar_y = x, y
-        # UltimaMisc.c:1590's Moongate dropped (user ruling 2026-12-01).
+        # The original's moongate warbles ($778F; LairWare HandleMoonStep,
+        # UltimaMisc.c:1590, "was 0xF1").
+        if self.audio is not None:
+            self.audio.play_sfx(sfx.MOONGATE)
 
     def _exodus_castle_ball(self) -> None:
         """LairWare Routine6E35 (UltimaMisc.c:1379-1398) with ExodusCastle

@@ -128,11 +128,6 @@ class CombatScreen(BaseScreen):
         self.dying_monsters: list[dict[str, Any]] = []
         self._anim_stage: str | None = None
         self._pending_fx: dict[str, Any] | None = None
-        # A cast's outcome sounds (Ouch, or a Hit per target struck), played
-        # one after another once the cast flash ends: _sfx_wait is the time
-        # to the next one.
-        self._sfx_queue: list[str] = []
-        self._sfx_wait: float = 0.0
         self._pending_dying: list[dict[str, Any]] = []
         self._pending_action: Action | None = None
         self._pending_res: Any = None
@@ -702,25 +697,16 @@ class CombatScreen(BaseScreen):
                     "timer": 0.35,
                 }
 
-            # Phase 1: cast flash + the spell's cast sound; bolt & logs wait
-            # until the flash ends. The outcome (FAILED!'s chirp, or a hit
-            # per target struck) follows in sequence, the first as a bolt's
-            # hit tile shows (half way through its fx), then one every
-            # SFX_GAP; the audio layer plays each after the last ends.
+            # Phase 1: cast flash + the spell's sounds; bolt & logs wait
+            # until the flash ends. As in the original, the outcome
+            # (FAILED!'s chirp, or a hit per target struck) follows the
+            # cast's sparkle and warble: asked for together, the audio
+            # layer plays them as one event, in order.
             self.flash_timer = 0.15
             self._anim_stage = "cast_flash"
             if self.audio is not None:
-                while self._sfx_queue:  # a previous cast's, not yet played
-                    self._play_queued_sfx(float("inf"))
-                sounds = spell_cast_sounds(res.spell_res, resolved_spell)
-                while sounds and (audio_mod.is_cast_sound(sounds[0]) or sounds[0] == sfx.ERROR):
-                    self.audio.play_sfx(sounds.pop(0))  # Fal Divi's two casts
-                self._sfx_queue = sounds
-                self._sfx_wait = self.flash_timer + (
-                    self._pending_fx["duration"] / 2
-                    if self._pending_fx is not None and self._pending_fx.get("hit_tile")
-                    else 0.0
-                )
+                for name in spell_cast_sounds(res.spell_res, resolved_spell):
+                    self.audio.play_sfx(name)
             return
 
         if action.type == ActionType.ATTACK:
@@ -829,23 +815,8 @@ class CombatScreen(BaseScreen):
         if not self.arena.is_finished:
             self._log_turn_marker()
 
-    #: Seconds between a cast's queued outcome sounds.
-    SFX_GAP = 0.2
-
-    def _play_queued_sfx(self, dt: float) -> None:
-        if not self._sfx_queue:
-            return
-        self._sfx_wait -= dt
-        while self._sfx_queue and self._sfx_wait <= 0:
-            name = self._sfx_queue.pop(0)
-            if self.audio is not None:
-                self.audio.play_sfx(name)
-            self._sfx_wait += self.SFX_GAP
-
     def flush_animations(self) -> None:
         """Synchronously complete any pending animation stage and clear active FX."""
-        while self._sfx_queue:
-            self._play_queued_sfx(float("inf"))
         self.flash_timer = 0.0
         self.combat_fx.clear()
         self.dying_monsters.clear()
@@ -894,7 +865,6 @@ class CombatScreen(BaseScreen):
         if self.auto_combat and self.auto_combat_interval < 0.12:
             fx_dt = dt * (0.12 / max(0.01, self.auto_combat_interval))
         self.flash_timer = max(0.0, self.flash_timer - fx_dt)
-        self._play_queued_sfx(fx_dt)
         for fx in list(self.combat_fx):
             fx["timer"] -= fx_dt
             if fx["timer"] <= 0:

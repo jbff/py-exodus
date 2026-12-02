@@ -72,19 +72,40 @@ class AudioManager:
 
         self.music_volume = max(0.0, min(1.0, music_volume))
         self.sfx_volume = max(0.0, min(1.0, sfx_volume))
-        self.enabled = enabled
-
         self.current_track: str | None = None
         self._sfx_cache: dict[str, Any] = {}
         self._mixer_initialized: bool = False
-        # Sound effects play one after another, as on the original's single
-        # speaker (each held the game until it ended): a sound asked for
-        # while another plays waits its turn here (see ``update``).
-        self._sfx_queue: deque[tuple[Any, float]] = deque()
+        # One sound effect at a time, never behind the game (see
+        # _request_sfx): when the one playing ends, its channel, and those
+        # waiting: (name, sound, volume, deadline), deadline None for a
+        # sound that follows the one ahead of it in the same event.
+        self._sfx_queue: deque[tuple[str, Any, float, float | None]] = deque()
         self._sfx_busy_until: float = 0.0
+        self._sfx_channel: Any = None
+        # Frames (update calls): the sounds asked for in one frame are one
+        # event, played in order.
+        self._frame: int = 0
+        self._event_frame: int = -1
+        # While a long warble plays the music is paused, until this time.
+        self._music_paused_until: float | None = None
+        self._enabled = False
+        self.enabled = enabled
 
         if self.enabled:
             self._ensure_mixer()
+
+    @property
+    def enabled(self) -> bool:
+        return self._enabled
+
+    @enabled.setter
+    def enabled(self, value: bool) -> None:
+        """Sound off silences the sound effect playing and drops those
+        waiting (and lets paused music go; the screens stop it)."""
+        value = bool(value)
+        if self._enabled and not value:
+            self.clear_sfx()
+        self._enabled = value
 
     def _ensure_mixer(self) -> bool:
         """Ensure pygame.mixer is initialized safely without failing in headless mode."""
@@ -165,8 +186,10 @@ class AudioManager:
             try:
                 mixer = pygame.mixer
                 music = mixer.music
-                if self.current_track == str(file_path) and music.get_busy():
-                    return True
+                if self.current_track == str(file_path) and (
+                    music.get_busy() or self._music_paused_until is not None
+                ):
+                    return True  # still playing (or paused under a warble)
 
                 # Music invariant: exactly ONE music track at a time. The
                 # single mixer.music stream holds music, so an explicit stop
@@ -177,6 +200,8 @@ class AudioManager:
                 music.set_volume(vol)
                 music.play(loops)
                 self.current_track = str(file_path)
+                if self._music_paused_until is not None:
+                    music.pause()  # a long warble still plays: wait it out
                 return True
             except (NotImplementedError, AttributeError, pygame.error, Exception):
                 pass
@@ -195,6 +220,7 @@ class AudioManager:
 
     def stop_music(self) -> None:
         """Stop active background music."""
+        self._music_paused_until = None  # stopped stays stopped
         if self._mixer_initialized:
             try:
                 pygame.mixer.music.stop()
@@ -209,9 +235,12 @@ class AudioManager:
                 pass
 
     def music_busy(self) -> bool:
-        """True while a music track is still playing."""
+        """True while a music track is still playing (paused under a long
+        warble counts: it resumes)."""
         if not self._mixer_initialized:
             return False
+        if self._music_paused_until is not None and self.current_track is not None:
+            return True
         try:
             return bool(pygame.mixer.music.get_busy())
         except (NotImplementedError, AttributeError, pygame.error, Exception):
@@ -257,8 +286,8 @@ class AudioManager:
         # a music-class track (anything in the MUSIC_TRACKS alias table, e.g.
         # Fanfare reaching the SFX path) must never load a mixer.Sound channel
         # on top of the running stream — it routes through play_music here,
-        # which stops the current track before starting the new one. Sound
-        # effects are unaffected and may overlap music.
+        # which stops the current track before starting the new one. Short
+        # sound effects play over music; the long warbles pause it.
         if sfx_name.strip().lower() in MUSIC_TRACKS:
             return self.play_music(sfx_name)
 
@@ -267,6 +296,7 @@ class AudioManager:
             return False
 
         vol = self.sfx_volume if volume is None else max(0.0, min(1.0, volume))
+        name = Path(sfx_name).stem
 
         if self._ensure_mixer():
             snd = self._sfx_cache.get(sfx_name.lower())
@@ -278,14 +308,7 @@ class AudioManager:
                     snd = None
 
             if snd is not None:
-                now = time.monotonic()
-                if self._sfx_queue or now < self._sfx_busy_until:
-                    if len(self._sfx_queue) >= self.SFX_QUEUE_MAX:
-                        return False  # far behind (a held key): dropped
-                    self._sfx_queue.append((snd, vol))
-                    return True
-                if self._start_sfx(snd, vol, now):
-                    return True
+                return self._request_sfx(name, snd, vol)
 
         if _HAVE_SOUNDDEVICE:
             try:
@@ -297,13 +320,46 @@ class AudioManager:
 
         return False
 
-    #: Sounds that may wait behind the one playing.
-    SFX_QUEUE_MAX = 8
+    #: How long a sound may wait for the one playing before it is too late
+    #: to belong to its moment, and is dropped (seconds).
+    SFX_WINDOW = 0.4
 
-    def _start_sfx(self, snd: Any, vol: float, now: float) -> bool:
+    def _request_sfx(self, name: str, snd: Any, vol: float) -> bool:
+        """One sound effect at a time, never late (user ruling 2026-12-01).
+
+        - Nothing playing: it plays now.
+        - The sounds asked for in one frame are one event (a cast then a hit
+          per target; a cannon then its hit; lava then each burn, then the
+          step): they play in order, one after another.
+        - A footstep or a title click starting an event plays only if
+          nothing plays or waits; otherwise it is skipped.
+        - A long warble (``PAUSES_MUSIC``) starting an event cuts off what
+          plays, drops what waits, and plays now.
+        - Any other event waits for the sound playing, but only SFX_WINDOW
+          seconds: if it cannot start by then it is dropped, the rest of
+          the event with it.
+        Returns False for a sound skipped at once.
+        """
+        now = time.monotonic()
+        busy = now < self._sfx_busy_until or bool(self._sfx_queue)
+        if busy and self._frame == self._event_frame:
+            self._sfx_queue.append((name, snd, vol, None))
+            return True
+        if busy and name in PLAY_IF_IDLE:
+            return False
+        self._event_frame = self._frame
+        if busy and name in PAUSES_MUSIC:
+            self._stop_sfx()
+            busy = False
+        if not busy:
+            return self._start_sfx(name, snd, vol, now)
+        self._sfx_queue.append((name, snd, vol, now + self.SFX_WINDOW))
+        return True
+
+    def _start_sfx(self, name: str, snd: Any, vol: float, now: float) -> bool:
         try:
             snd.set_volume(vol)
-            snd.play()
+            self._sfx_channel = snd.play()
         except (NotImplementedError, AttributeError, pygame.error, Exception):
             return False
         try:
@@ -313,20 +369,72 @@ class AudioManager:
         if not isinstance(length, (int, float)):
             length = 0.0
         self._sfx_busy_until = now + float(length)
+        if name in PAUSES_MUSIC:
+            self._pause_music_until(self._sfx_busy_until)
         return True
 
+    def _pause_music_until(self, until: float) -> None:
+        """No sound effect over music: a long warble pauses the music for
+        as long as it plays; ``update`` resumes it where it left off."""
+        if self._music_paused_until is None:
+            if self.current_track is None:
+                return
+            self.pause_music()
+        self._music_paused_until = until
+
+    def _resume_music(self) -> None:
+        if self._music_paused_until is None:
+            return
+        self._music_paused_until = None
+        self.unpause_music()
+
+    def _stop_sfx(self) -> None:
+        self._sfx_queue.clear()
+        self._sfx_busy_until = 0.0
+        channel, self._sfx_channel = self._sfx_channel, None
+        if channel is not None:
+            try:
+                channel.stop()
+            except Exception:
+                pass
+
+    def clear_sfx(self) -> None:
+        """Silence the sound effect playing, drop those waiting, and let
+        music paused under a warble go on: a new screen (a death, a load, a
+        skipped intro) or sound off keeps nothing over from before."""
+        self._stop_sfx()
+        self._event_frame = -1
+        self._resume_music()
+
     def update(self) -> None:
-        """Start the next waiting sound effect once the last has ended
-        (the game loop calls this every frame)."""
+        """Once a frame (the game loop): resume the music when its warble
+        ends, and start the next waiting sound effect once the last has
+        ended, dropping any too late (with the rest of its event)."""
+        self._frame += 1
+        now = time.monotonic()
+        if self._music_paused_until is not None and now >= self._music_paused_until:
+            self._resume_music()
         if not self._sfx_queue:
             return
         if not self.enabled:
-            self._sfx_queue.clear()
+            self.clear_sfx()
             return
-        now = time.monotonic()
+        if any(e[3] is not None and now > e[3] for e in self._sfx_queue):
+            kept: deque[tuple[str, Any, float, float | None]] = deque()
+            late = False
+            for entry in self._sfx_queue:
+                if entry[3] is not None:
+                    late = now > entry[3]
+                if not late:
+                    kept.append(entry)
+            self._sfx_queue = kept  # too late: dropped, with their events
         while self._sfx_queue and now >= self._sfx_busy_until:
-            snd, vol = self._sfx_queue.popleft()
-            self._start_sfx(snd, vol, now)
+            name, snd, vol, deadline = self._sfx_queue.popleft()
+            if deadline is not None and now > deadline:
+                while self._sfx_queue and self._sfx_queue[0][3] is None:
+                    self._sfx_queue.popleft()  # the rest of a late event
+                continue
+            self._start_sfx(name, snd, vol, now)
 
     def set_sfx_volume(self, volume: float) -> None:
         """Set default sound effect volume between 0.0 and 1.0."""
@@ -368,7 +476,7 @@ COMBAT_START = "u3_combat_start"  # $FD($F0,$10) x2, ($F0,$04), ($F0,$10)
 VICTORY = "u3_victory"  # $FD($80,$10) x3, ($60,$40): VICTORY!
 LEVEL_UP = "u3_level_up"  # $FD($80,$40): THOU ART GREATER
 EVOCARE = "u3_evocare"  # $FD($C0,$40): Yell EVOCARE, past the serpent
-MADE_IT = "u3_made_it"  # $FD($C0,$20) twice: the whirlpool's far shore
+MOONGATE = "u3_moongate"  # $FD($C0,$20), flash, $FD($C0,$20): a moongate; a whirlpool's far shore
 MONSTER_SPELL = "u3_monster_spell"  # $FD($40,$40): a monster casts
 HEAL = "u3_heal"  # $FD($C0,$80): a temple's healing (LairWare: "was Whine(0xC0,0x80)")
 SIREN = "u3_siren"  # $75E0: a whirlpool takes a ship
@@ -397,11 +505,23 @@ def spell_sound(spell: Any) -> str | None:
 #: Every sound effect the game ships (assets/sound/<name>.wav).
 SOUND_EFFECTS: tuple[str, ...] = (
     ERROR, WHAT, FORCE_FIELD, CANNON, FAIL, SWOOSH, HIT, STEP, WALK, RIDE,
-    SHRINE, COMBAT_START, VICTORY, LEVEL_UP, EVOCARE, MADE_IT, MONSTER_SPELL, HEAL,
+    SHRINE, COMBAT_START, VICTORY, LEVEL_UP, EVOCARE, MOONGATE, MONSTER_SPELL, HEAL,
     SIREN, INTRO_STATIC, INTRO_DISSOLVE,
     *(attack_sound(n) for n in range(4)),
     *(f"u3_spell_{c.lower()}" for c in _SPELL_LETTERS),
 )
+
+#: The long warbles: while one plays the music pauses, then resumes where
+#: it left off (user ruling 2026-12-01). Every other sound effect is short
+#: and plays over the music.
+PAUSES_MUSIC: frozenset[str] = frozenset({
+    COMBAT_START, VICTORY, LEVEL_UP, SHRINE, EVOCARE, MOONGATE, HEAL,
+    MONSTER_SPELL, SIREN, *(f"u3_spell_{c.lower()}" for c in _SPELL_LETTERS),
+})
+
+#: Sounds that start an event only when no other sound plays or waits:
+#: never queued, so steps quicker than their ticks never fall behind.
+PLAY_IF_IDLE: frozenset[str] = frozenset({STEP, WALK, RIDE, INTRO_DISSOLVE})
 
 _cue_sink: Any = None
 
@@ -482,8 +602,3 @@ def spell_cast_sounds(res: Any, spell: Any = None) -> list[str]:
     elif getattr(spell, "name", None) in _AREA_STRIKE_SPELLS:
         out.extend([HIT] * max(0, int(getattr(res, "targets_affected", 0) or 0)))
     return out
-
-
-def is_cast_sound(name: str | None) -> bool:
-    """True for a spell's cast sound (the first of ``spell_cast_sounds``)."""
-    return bool(name) and str(name).startswith("u3_spell_")

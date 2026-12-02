@@ -1579,13 +1579,14 @@ class OverworldScreen(BaseScreen):
                 continue
             if self.party.transport == Transport.SHIP:
                 # The original's siren as the whirlpool takes the ship
-                # ($75DA), and its two warbles on the far shore ($7782).
+                # ($75DA); on the far shore $7782 runs into the moongate's
+                # two warbles ($778F).
                 if self.audio is not None:
                     self.audio.play_sfx(sfx.SIREN)
                 for line in self.ENGULF_LINES:
                     self.text_log.add_message(line)
                 if self.audio is not None:
-                    self.audio.play_sfx(sfx.MADE_IT)
+                    self.audio.play_sfx(sfx.MOONGATE)
                 # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
                 # keeps the map with its monsters for the return
                 # (UltimaMain.c:3047-3053; UltimaMisc.c:923-945).
@@ -1781,7 +1782,10 @@ class OverworldScreen(BaseScreen):
             self.party.x = dest_gate.x
             self.party.y = dest_gate.y
             self.text_log.add_message("Stepped through mystical moongate!")
-            # HandleMoonStep's Moongate dropped (user ruling 2026-12-01).
+            # The original's moongate ($6DCD -> $778F): $FD($C0,$20), the
+            # party moves by the moon's phase, $FD($C0,$20).
+            if self.audio is not None:
+                self.audio.play_sfx(sfx.MOONGATE)
 
     def _spawn_wandering_creature(self) -> None:
         """One call of the original ``SpawnMonster`` (once per turn).

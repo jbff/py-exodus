@@ -66,7 +66,15 @@ class StateMachine:
 
         screen.manager = self
         self.screen_stack = [screen]
+        self._clear_sfx()
         screen.on_enter()
+
+    def _clear_sfx(self) -> None:
+        """A new screen starts with no sound effect left over from the
+        last (it enters, and may start its own, after this)."""
+        clear = getattr(self.audio, "clear_sfx", None)
+        if callable(clear):
+            clear()
 
     def push_screen(self, screen: BaseScreen) -> None:
         """Push a screen onto the stack (e.g. CombatScreen or ShrineScreen)."""
@@ -77,6 +85,7 @@ class StateMachine:
 
         screen.manager = self
         self.screen_stack.append(screen)
+        self._clear_sfx()
         screen.on_enter()
 
     def pop_screen(self) -> BaseScreen | None:
@@ -86,6 +95,7 @@ class StateMachine:
             popped.on_exit()
 
             top = self.screen_stack[-1]
+            self._clear_sfx()
             top.on_enter()
             return popped
         return None

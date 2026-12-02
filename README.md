@@ -7,7 +7,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 - **[pantinor/gdx-exodus](https://github.com/pantinor/gdx-exodus):** py-exodus began as a port of Paul Antinori's LibGDX version in Java. It supplied the XML definitions, and the maps and rosters (now JSON).
 - **LairWare's Mac port of Ultima III (MIT):** the rules authority. The game logic has since been brought in line with it, and it supplies the tile sheets and the intro data.
 - **Music:** the soundtrack is the original game's music, transcoded.
-- **Sound effects:** the original game's own speaker sounds at the original's moments (the error buzz, footsteps, each spell's sparkle and warble, the combat fanfares, the whirlpool's siren and the rest), regenerated from their algorithms by `scripts/gen_original_sfx.py`.
+- **Sound effects:** the original game's own speaker sounds at the original's moments (the error buzz, footsteps, each spell's sparkle and warble, the combat fanfares, the moongates, the whirlpool's siren and the rest), regenerated from their algorithms by `scripts/gen_original_sfx.py`. One plays at a time, and never late; the music pauses while a long warble plays and then picks up where it left off.
 - **Honourable mentions:** the Game Boy Color port and the NES version were consulted early on, for the moongates and ship combat. Little of it remains: those rules now follow LairWare.
 
 ---
@@ -156,7 +156,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,599 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,614 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

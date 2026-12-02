@@ -55,11 +55,12 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
         dx = random.randint(48, 53)
         dy = random.randint(0, 8)
     # The original's siren as Ambrosia's whirlpool takes the party, then
-    # YOU MADE IT!'s two warbles on Sosaria's shore ($75DA, $7782).
+    # the moongate's two warbles on Sosaria's shore ($75DA; $7782 runs
+    # into the moongate routine, $778F).
     audio = getattr(screen, "audio", None)
     if audio is not None:
         audio.play_sfx(sfx.SIREN)
-        audio.play_sfx(sfx.MADE_IT)
+        audio.play_sfx(sfx.MOONGATE)
     screen.map_id = 0
     screen._load_world_map()
     screen.party.x, screen.party.y = dx, dy

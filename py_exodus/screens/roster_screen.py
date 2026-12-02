@@ -257,9 +257,7 @@ class RosterScreen(BaseScreen):
         if not self.party_formed:
             return False
         self.text_log.add_message("Party in use! Disperse it first with [X].")
-        if self.audio is not None:
-            self.audio.play_sfx(sfx.WHAT)  # BOOT's one sound: the $FE beep
-        return True
+        return True  # silent: BOOT's one sound is the stat refusal's
 
     def _disperse_party(self) -> None:
         """LairWare DisperseParty (UltimaMain.c:724-745): the party is broken
@@ -349,9 +347,7 @@ class RosterScreen(BaseScreen):
         )
         if existing_slot is None and len(self.roster) >= ROSTER_SLOTS:
             self.text_log.add_message("No room in the roster for that adventurer!")
-            if self.audio is not None:
-                self.audio.play_sfx(sfx.WHAT)  # BOOT's one sound: the $FE beep
-            return
+            return  # silent: BOOT's one sound is the stat refusal's
 
         self.party.members.pop(target_idx)
         if existing_slot is not None:
@@ -661,7 +657,7 @@ class RosterScreen(BaseScreen):
         new = stats[i] + delta
         if new < CREATION_MIN_STAT or new > self.stat_limit(i) or (delta > 0 and self.points_left() <= 0):
             if self.audio is not None:
-                self.audio.play_sfx(sfx.WHAT)  # BOOT's one sound: the $FE beep
+                self.audio.play_sfx(sfx.WHAT)  # BOOT's one sound ($1D78): a stat value refused
             return
         stats[i] = new
         self._create_note = ""

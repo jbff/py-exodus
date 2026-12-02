@@ -259,6 +259,10 @@ class IntroScreen(BaseScreen):
             self._start_view()
 
     def _start_view(self) -> None:
+        # Nothing the skipped intro asked for plays over the View.
+        clear = getattr(self.audio, "clear_sfx", None)
+        if callable(clear):
+            clear()
         self.in_view = True
         self._script = None
         self.canvas = None

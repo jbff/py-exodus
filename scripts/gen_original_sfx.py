@@ -464,7 +464,7 @@ def catalogue() -> list[Sound]:
                    _warble(0x60, 0x40))),
         Sound("u3_level_up", "$FD($80,$40): Lord British: THOU ART GREATER", _warble(0x80, 0x40)),
         Sound("u3_evocare", "$FD($C0,$40): Yell EVOCARE past the serpent", _warble(0xC0, 0x40)),
-        Sound("u3_made_it", "$FD($C0,$20), the screen flashes, $FD($C0,$20): carried ashore by the whirlpool",
+        Sound("u3_moongate", "$FD($C0,$20), the screen flashes, $FD($C0,$20) ($778F): a moongate; a whirlpool's far shore ($7782)",
               _seq(_warble(0xC0, 0x20), _gap(2 * invert_screen() + 40), _warble(0xC0, 0x20))),
         Sound("u3_monster_spell", "$FD($40,$40): a monster casts", _warble(0x40, 0x40)),
         Sound("u3_heal", "$FD($C0,$80): a temple heals, cures or raises", _warble(0xC0, 0x80)),

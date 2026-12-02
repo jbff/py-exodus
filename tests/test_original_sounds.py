@@ -17,12 +17,13 @@ import re
 import sys
 import wave
 from pathlib import Path
+from types import SimpleNamespace
 
 import pygame
 import pytest
 
 from py_exodus import audio as sfx
-from py_exodus.audio import MUSIC_TRACKS, AudioManager, spell_cast_sounds, spell_sound
+from py_exodus.audio import MUSIC_TRACKS, AudioManager, attack_sound, spell_cast_sounds, spell_sound
 from py_exodus.combat.magic import SpellResult
 from py_exodus.constants import Direction, Profession, Race, Spell, Transport
 from py_exodus.entities.character import Character
@@ -177,43 +178,307 @@ def test_the_warble_is_cycle_exact():
     assert gaps == [44, 1167, 44]
 
 
-def test_the_queue_plays_sound_effects_one_after_another(monkeypatch):
-    """The original's sounds held the game: one played after another, never
-    over each other. A second asked for while the first plays waits."""
+# --- One sound at a time, never late; long warbles pause the music -----------
+
+
+class _Channel:
+    def __init__(self, log, name):
+        self.log, self.name = log, name
+
+    def stop(self):
+        self.log.append(("stop", self.name))
+
+
+class _Snd:
+    LENGTHS = {sfx.WALK: 0.05, sfx.RIDE: 0.09, sfx.HIT: 0.14, sfx.FAIL: 0.07,
+               sfx.SWOOSH: 0.16, sfx.CANNON: 0.17, sfx.ERROR: 0.1, sfx.WHAT: 0.09,
+               sfx.STEP: 0.005, sfx.FORCE_FIELD: 0.065, sfx.INTRO_DISSOLVE: 0.068,
+               sfx.INTRO_STATIC: 0.57, **{attack_sound(n): 0.4 for n in range(4)}}
+
+    def __init__(self, log, name):
+        self.log, self.name = log, name
+
+    def set_volume(self, v):
+        pass
+
+    def play(self):
+        self.log.append(("sfx", self.name))
+        return _Channel(self.log, self.name)
+
+    def get_length(self):
+        return self.LENGTHS.get(self.name, 3.0)  # the warbles: seconds long
+
+
+class _Music:
+    def __init__(self, log):
+        self.log = log
+        self.busy = False
+        self.paused = False
+
+    def get_busy(self):
+        return self.busy and not self.paused
+
+    def stop(self):
+        self.log.append(("music", "stop"))
+        self.busy = self.paused = False
+
+    def load(self, path):
+        self.log.append(("music", "load " + Path(path).stem))
+
+    def set_volume(self, v):
+        pass
+
+    def play(self, loops=-1):
+        self.log.append(("music", "play"))
+        self.busy, self.paused = True, False
+
+    def pause(self):
+        self.log.append(("music", "pause"))
+        self.paused = True
+
+    def unpause(self):
+        self.log.append(("music", "unpause"))
+        self.paused = False
+
+
+@pytest.fixture
+def mixer(monkeypatch):
+    """An AudioManager over a fake mixer and clock: ``tick(s)`` advances the
+    clock and runs one frame (``update``); ``log`` records what plays."""
+    log: list[tuple[str, str]] = []
     clock = [100.0]
+    music = _Music(log)
     monkeypatch.setattr(sfx.time, "monotonic", lambda: clock[0])
-
-    class Snd:
-        def __init__(self, name):
-            self.name = name
-
-        def set_volume(self, v):
-            pass
-
-        def play(self):
-            played.append(self.name)
-
-        def get_length(self):
-            return 0.5
-
-    played: list[str] = []
+    monkeypatch.setattr(pygame.mixer, "music", music)
     am = AudioManager(enabled=False)
-    am.enabled = True
     am._ensure_mixer = lambda: True
-    am._sfx_cache = {n: Snd(n) for n in (sfx.HIT, sfx.FAIL, sfx.WALK)}
-    am.play_sfx(sfx.HIT)
-    am.play_sfx(sfx.FAIL)
-    assert played == [sfx.HIT]
-    clock[0] += 0.4
-    am.update()
-    assert played == [sfx.HIT]
-    clock[0] += 0.2
-    am.update()
-    assert played == [sfx.HIT, sfx.FAIL]
-    am.enabled = False  # sound off drops what waits
-    am._sfx_queue.append((Snd(sfx.WALK), 0.5))
-    am.update()
+    am._mixer_initialized = True
+    am.enabled = True
+    am._sfx_cache = {n: _Snd(log, n) for n in sfx.SOUND_EFFECTS}
+
+    def tick(seconds=1 / 60):
+        clock[0] += seconds
+        am.update()
+
+    def played():
+        return [n for kind, n in log if kind == "sfx"]
+
+    return SimpleNamespace(am=am, log=log, tick=tick, played=played, music=music, clock=clock)
+
+
+def test_one_event_plays_in_order_one_after_another(mixer):
+    """A cast and a hit per target, asked for in one frame: one event, in
+    order, each after the last ends."""
+    am, tick = mixer.am, mixer.tick
+    for name in (spell_sound(Spell.NOXUM), sfx.HIT, sfx.HIT):
+        am.play_sfx(name)
+    assert mixer.played() == ["u3_spell_k"]
+    tick(2.0)
+    assert mixer.played() == ["u3_spell_k"]
+    tick(1.05)
+    assert mixer.played() == ["u3_spell_k", sfx.HIT]
+    tick(0.15)
+    assert mixer.played() == ["u3_spell_k", sfx.HIT, sfx.HIT]
+
+
+def test_a_later_event_waits_only_briefly_then_is_dropped(mixer):
+    am, tick = mixer.am, mixer.tick
+    am.play_sfx(sfx.CANNON)  # 0.17 s
+    tick()
+    am.play_sfx(sfx.HIT)  # waits for the cannon: in time
+    tick(0.2)
+    assert mixer.played() == [sfx.CANNON, sfx.HIT]
+    tick(0.5)
+    am.play_sfx(spell_sound(Spell.MITTAR))  # 3 s
+    tick()
+    am.play_sfx(sfx.HIT)  # a new event: too late by the time the warble ends
+    am.play_sfx(sfx.FAIL)  # same frame as that hit: its event, dropped with it
+    tick(1.0)
+    tick(2.5)
+    tick(1.0)
+    assert mixer.played() == [sfx.CANNON, sfx.HIT, spell_sound(Spell.MITTAR)]
     assert not am._sfx_queue
+
+
+def test_footsteps_never_wait(mixer):
+    """Steps quicker than their ticks (autoplay on horseback) skip the
+    ticks rather than queue them."""
+    am, tick = mixer.am, mixer.tick
+    for _ in range(20):
+        am.play_sfx(sfx.RIDE)  # 0.09 s of ticks a step...
+        tick(0.08)  # ...a step every 0.08 s
+    played = mixer.played()
+    assert set(played) == {sfx.RIDE}
+    assert 8 <= len(played) <= 11
+    assert not am._sfx_queue
+    tick(0.2)
+    am.play_sfx(sfx.HIT)
+    assert am.play_sfx(sfx.WALK) is True  # the same event: lava, then the step
+    tick(0.2)
+    tick(0.2)
+    assert mixer.played()[-2:] == [sfx.HIT, sfx.WALK]
+
+
+def test_a_long_warble_cuts_in_rather_than_wait(mixer):
+    """VICTORY! as the last cast still plays: the cast stops, its hits are
+    dropped, the fanfare plays at once."""
+    am, tick = mixer.am, mixer.tick
+    am.play_sfx(spell_sound(Spell.NOXUM))
+    am.play_sfx(sfx.HIT)
+    tick(0.5)
+    am.play_sfx(sfx.VICTORY)
+    assert ("stop", "u3_spell_k") in mixer.log
+    assert mixer.played() == ["u3_spell_k", sfx.VICTORY]
+    tick(3.5)
+    assert mixer.played() == ["u3_spell_k", sfx.VICTORY]
+
+
+def test_autoplay_combat_never_falls_behind(mixer):
+    """A sound every 0.1 s for 30 s: nothing ever waits longer than the
+    window, and the queue never builds up."""
+    am, tick = mixer.am, mixer.tick
+    names = [spell_sound(Spell.MITTAR), sfx.HIT, sfx.SWOOSH, sfx.FAIL, sfx.MONSTER_SPELL,
+             attack_sound(0), sfx.WALK, sfx.CANNON]
+    for i in range(300):
+        am.play_sfx(names[i % len(names)])
+        assert len(am._sfx_queue) <= 5  # what waits is never older than the window
+        tick(0.1)
+    tick(10.0)
+    assert not am._sfx_queue
+
+
+def test_a_long_warble_pauses_the_music_and_it_resumes_where_it_was(mixer):
+    """User ruling 2026-12-01: the music pauses (not restarts) for exactly
+    as long as the warble; the hits after it play over the music."""
+    am, tick, log = mixer.am, mixer.tick, mixer.log
+    am.play_music("combat")
+    am.play_sfx(spell_sound(Spell.NOXUM))  # 3 s
+    am.play_sfx(sfx.HIT)
+    am.play_sfx(sfx.HIT)
+    assert log[-2:] == [("sfx", "u3_spell_k"), ("music", "pause")]
+    assert am.music_busy()  # paused counts as playing: the View waits
+    assert am.play_music("combat") is True  # re-asserting it keeps the pause
+    assert ("music", "load Combat") in log and log.count(("music", "play")) == 1
+    tick(2.9)
+    assert mixer.music.paused
+    tick(0.2)
+    assert not mixer.music.paused
+    assert log[-2:] == [("music", "unpause"), ("sfx", sfx.HIT)]
+    tick(0.15)
+    assert log[-1] == ("sfx", sfx.HIT)
+    assert log.count(("music", "pause")) == 1
+
+
+def test_short_sounds_play_over_the_music(mixer):
+    am, tick = mixer.am, mixer.tick
+    am.play_music("wander")
+    for name in (sfx.WALK, sfx.HIT, sfx.SWOOSH, sfx.FAIL, sfx.ERROR, sfx.WHAT, sfx.FORCE_FIELD,
+                 sfx.CANNON, sfx.STEP, attack_sound(3), sfx.INTRO_DISSOLVE, sfx.INTRO_STATIC):
+        am.play_sfx(name)
+        tick(1.0)
+    assert ("music", "pause") not in mixer.log
+
+
+def test_the_pausing_sounds_are_the_long_warbles():
+    long = {sfx.COMBAT_START, sfx.VICTORY, sfx.LEVEL_UP, sfx.SHRINE, sfx.EVOCARE, sfx.MOONGATE,
+            sfx.HEAL, sfx.MONSTER_SPELL, sfx.SIREN, *(spell_sound(s) for s in Spell)}
+    assert sfx.PAUSES_MUSIC == long
+    gen = _generator()
+    for sound in gen.catalogue():
+        if sound.shipped:
+            _, length = gen.flips_for(sound)
+            assert (sound.name in long) == (length / gen.CLOCK_HZ > 1.0), sound.name
+
+
+def test_a_new_track_under_a_warble_waits_then_plays(mixer):
+    """The fanfare starts as VICTORY! plays: it waits out the warble, then
+    plays; nothing stays paused."""
+    am, tick = mixer.am, mixer.tick
+    am.play_music("combat")
+    am.play_sfx(sfx.VICTORY)
+    am.play_music("fanfare", loops=0)
+    assert mixer.music.paused
+    tick(3.1)
+    assert not mixer.music.paused and mixer.music.busy
+
+
+@pytest.mark.parametrize("how", ["clear", "sound_off", "stop_music"])
+def test_nothing_stays_paused(mixer, how):
+    """A screen change (clear_sfx), sound off, or the music stopped while a
+    warble plays: the warble stops, nothing waits, and the music is never
+    left paused; music stopped stays stopped."""
+    am, tick = mixer.am, mixer.tick
+    am.play_music("towns")
+    am.play_sfx(sfx.HEAL)
+    am.play_sfx(sfx.HIT)
+    assert mixer.music.paused
+    if how == "clear":
+        am.clear_sfx()
+        assert ("stop", sfx.HEAL) in mixer.log
+        assert not mixer.music.paused and mixer.music.busy
+    elif how == "sound_off":
+        am.enabled = False
+        am.stop_music()
+        assert ("stop", sfx.HEAL) in mixer.log
+        assert not am.play_sfx(sfx.HIT)
+    else:
+        am.stop_music()
+    assert not am._sfx_queue or how == "stop_music"
+    tick(10.0)
+    assert am._music_paused_until is None
+    assert mixer.played() == [sfx.HEAL] + ([sfx.HIT] if how == "stop_music" else [])
+    if how != "clear":
+        assert not mixer.music.busy
+        assert ("music", "unpause") not in mixer.log or how == "sound_off"
+
+
+def test_a_new_screen_starts_with_no_sound_left_over(pygame_setup, asset_mgr, mixer):
+    """The state machine clears the sound effects on every screen change,
+    before the new screen's own (COMBAT START) begin."""
+    from py_exodus.screens.base import BaseScreen
+    from py_exodus.state_machine import StateMachine
+
+    class Quiet(BaseScreen):
+        pass
+
+    sm = StateMachine(asset_mgr=asset_mgr, audio=mixer.am)
+    mixer.am.play_sfx(sfx.SIREN)
+    mixer.am.play_sfx(sfx.HIT)
+    sm.set_screen(Quiet())
+    assert ("stop", sfx.SIREN) in mixer.log and not mixer.am._sfx_queue
+    mixer.am.play_sfx(sfx.SHRINE)
+    sm.push_screen(Quiet())
+    assert ("stop", sfx.SHRINE) in mixer.log
+    mixer.am.play_sfx(sfx.EVOCARE)
+    sm.pop_screen()
+    assert ("stop", sfx.EVOCARE) in mixer.log
+    mixer.tick(10.0)
+    assert mixer.played() == [sfx.SIREN, sfx.SHRINE, sfx.EVOCARE]
+
+
+def test_skipping_the_intro_leaves_no_click_for_the_next_screen(pygame_setup, asset_mgr, mixer):
+    from py_exodus.screens.intro import IntroScreen
+    from py_exodus.state_machine import StateMachine
+
+    sm = StateMachine(asset_mgr=asset_mgr, audio=mixer.am)
+    intro = IntroScreen(asset_mgr=asset_mgr, audio=mixer.am)
+    sm.set_screen(intro)
+    sm.render = lambda *a: None
+    surf = pygame.Surface((960, 600))
+    for _ in range(90):
+        intro.render(surf)
+        sm.update(1 / 60)
+        mixer.tick()
+    assert sfx.INTRO_DISSOLVE in mixer.played()
+    mixer.tick(1.0)
+    mixer.am.play_sfx(sfx.INTRO_STATIC)
+    mixer.am.play_sfx(sfx.INTRO_DISSOLVE)  # waiting as the key comes
+    sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, unicode=" "))
+    for _ in range(5):
+        sm.update(1 / 60)
+    assert intro.in_view  # the View: the intro's own next screen
+    assert not mixer.am._sfx_queue
+    assert ("stop", sfx.INTRO_STATIC) in mixer.log
 
 
 # --- The dungeon ------------------------------------------------------------
@@ -457,7 +722,34 @@ def test_the_whirlpool_sirens_and_the_far_shore_warbles(overworld):
     scr.party.transport = Transport.SHIP
     scr.creatures = [{"tile_name": "whirlpool", "x": 49, "y": 35}]
     scr._check_whirlpool_engulf()
-    assert rec.played == [sfx.SIREN, sfx.MADE_IT]
+    assert rec.played == [sfx.SIREN, sfx.MOONGATE]
+
+
+def test_a_moongate_warbles(pygame_setup, asset_mgr, monkeypatch):
+    """Stepping into a moongate: $FD($C0,$20), the party moves by the
+    moon's phase, $FD($C0,$20) ($6DCD -> $778F)."""
+    from py_exodus.screens.overworld import OverworldScreen
+
+    rec = Recorder()
+    scr = OverworldScreen(party=_party(), map_id=0, asset_mgr=asset_mgr, audio=rec,
+                          start_x=10, start_y=10, random_encounters=False)
+    scr.party.x, scr.party.y = 10, 10
+    scr.game_map.moongates = [SimpleNamespace(x=10, y=10, phase=0),
+                              SimpleNamespace(x=20, y=20, phase=1)]
+    monkeypatch.setattr(type(scr), "trammel_phase", property(lambda self: 0))
+    monkeypatch.setattr(type(scr), "felucca_phase", property(lambda self: 1))
+    rec.played.clear()
+    scr._check_moongates()
+    assert (scr.party.x, scr.party.y) == (20, 20)
+    assert rec.played == [sfx.MOONGATE]
+
+
+def test_the_roster_beeps_only_at_a_refused_stat(pygame_setup, asset_mgr):
+    """BOOT's one sound ($1D78): the $FE beep when a stat value is refused
+    in Create a Character; its other refusals are silent."""
+    text = Path("py_exodus/screens/roster_screen.py").read_text(encoding="utf-8")
+    assert text.count("play_sfx(") == 1
+    assert "play_sfx(sfx.WHAT)  # BOOT's one sound ($1D78): a stat value refused" in text
 
 
 def test_the_shrine_warbles_its_blessing(overworld, monkeypatch):
@@ -555,7 +847,7 @@ def test_a_monster_cast_warbles_then_strikes(cues, monkeypatch, pygame_setup, as
 
 
 def test_a_combat_cast_plays_its_sound_then_its_hits_in_sequence(pygame_setup, asset_mgr, monkeypatch):
-    """The cast flash plays the spell's sound; the hits follow one by one."""
+    """The cast flash asks for the spell's sound and its hits together."""
     from types import SimpleNamespace
 
     from py_exodus.combat.arena import Action
@@ -572,10 +864,8 @@ def test_a_combat_cast_plays_its_sound_then_its_hits_in_sequence(pygame_setup, a
     monkeypatch.setattr(scr, "_complete_pending_action", lambda: setattr(scr, "_anim_stage", None))
     scr._execute_action(Action.cast(Spell.NOXUM))
     k = spell_sound(Spell.NOXUM)
-    assert rec.played == [k]
-    scr.update(0.16)
-    assert rec.played == [k, sfx.HIT]
-    scr.update(0.21)
+    assert rec.played == [k, sfx.HIT, sfx.HIT]  # one event: the audio layer sequences it
+    scr.update(0.5)
     assert rec.played == [k, sfx.HIT, sfx.HIT]
 
 
