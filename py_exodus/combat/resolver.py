@@ -88,24 +88,52 @@ def lw_weapon_index(weapon: Any) -> int:
         return 0
 
 
+def c64_rand_below(n: int) -> int:
+    """The C64's ranged roll ($46ED -> $4A54): a random byte reduced by
+    repeated subtraction, i.e. ``byte % n``, so 0..n-1 (the top value is
+    never rolled) with the byte's slight lean toward the low values.
+    ``randint`` on purpose: the module-level ``randrange`` is the attribute
+    RNG-scripted tests stub."""
+    return random.randint(0, 255) % max(1, int(n))
+
+
+def to_bcd(value: int) -> int:
+    """A 0-99 number as the C64 stores it: one decimal digit per nibble."""
+    value = max(0, min(99, int(value)))
+    return (value // 10) << 4 | (value % 10)
+
+
+def from_bcd(byte: int) -> int:
+    """A BCD byte's decimal value, as the C64's decimal-mode subtract at
+    $7049 takes it (each nibble is a digit)."""
+    return (byte >> 4) * 10 + (byte & 0x0F)
+
+
+def player_strength_term(strength: int) -> int:
+    """The strength part of a blow: LairWare's STR / 2
+    (UltimaSpellCombat.c:1348)."""
+    return int(strength) // 2
+
+
 def calculate_player_damage(
     character: Character, weapon_def: WeaponDef | None = None
 ) -> int:
-    """Damage of a party member's landed blow, LairWare CombatAttack
-    (UltimaSpellCombat.c:1347-1350)::
+    """Damage of a party member's landed blow: the C64's roll ($82B2-$82BE,
+    user ruling 2026-12-02) with LairWare's STR / 2::
 
-        damage = RandNum(0, (Player[rosNum][18] | 1));
-        damage += Player[rosNum][18] / 2;
-        damage += Player[rosNum][48] * 3;
-        damage += 4;
+        r = rand(0 .. (STR | 1) - 1)    ; STR BCD->binary ($7027), $46ED
+        damage = r + STR / 2 + weapon * 3 + 4
 
-    STR is byte 18 and the readied weapon's number byte 48 (hands 0 ..
-    exotic 15). Replaces Java ``PartyMember.getDamage``.
+    STR is byte $12 (BCD), the readied weapon byte $30 (hands 0 .. exotic
+    15). The C64 computes ``weapon * 3 + 4`` and then subtracts only $50
+    (the first two terms) from the monster at $82E0, dropping the weapon
+    term; that is an obvious bug, so the weapon term stays as LairWare has
+    it (UltimaSpellCombat.c:1347-1350).
     """
     strength = int(getattr(character, "str", 0) or 0)
     return (
-        random.randint(0, strength | 1)
-        + strength // 2
+        c64_rand_below(strength | 1)
+        + player_strength_term(strength)
         + lw_weapon_index(weapon_def) * 3
         + 4
     )
@@ -115,8 +143,12 @@ def player_damage_range(character: Any) -> tuple[int, int]:
     """Lowest and highest blow :func:`calculate_player_damage` can roll
     with the member's readied weapon."""
     strength = int(getattr(character, "str", 0) or 0)
-    low = strength // 2 + lw_weapon_index(getattr(character, "weapon", None)) * 3 + 4
-    return low, low + (strength | 1)
+    low = (
+        player_strength_term(strength)
+        + lw_weapon_index(getattr(character, "weapon", None)) * 3
+        + 4
+    )
+    return low, low + (strength | 1) - 1
 
 
 def calculate_monster_damage(basehp: int) -> int:
@@ -194,9 +226,9 @@ def _armor_index(target_player: Any) -> int:
 
 
 def lw_monster_hits(target_player: Any, context_map_id: int | None) -> bool:
-    """LairWare monster attack roll (UltimaSpellCombat.c:1207-1216): in Castle
-    Exodus a defender without exotic armor is hit automatically; otherwise
-    RandNum(0, armor + 16) < 8 hits (exotic: 8 in 24)."""
+    """Monster attack roll (C64 $8549-$8574, LairWare UltimaSpellCombat.c:
+    1207-1216): in the Castle of Death a defender without exotic armor is
+    hit automatically; otherwise the armour roll."""
     import py_exodus.assets as assets
 
     if context_map_id == assets.MAP_NAME_TO_ID["EXODUS"] and _armor_index(target_player) != 7:
@@ -205,8 +237,11 @@ def lw_monster_hits(target_player: Any, context_map_id: int | None) -> bool:
 
 
 def lw_armor_roll(target_player: Any) -> bool:
-    """LairWare: RandNum(0, armor + 16) < 8 hits (exotic armor: 8 in 24)."""
-    return random.randint(0, _armor_index(target_player) + 0x10) < 8
+    """The C64's armour roll ($8565-$8574): ``rand(armor + 16) < 8`` hits,
+    the roll 0..armor+15 (no armour 8 in 16, exotic 8 in 23). LairWare's
+    RandNum(0, armor + 16) includes the top, 8 in armor + 17 (user ruling
+    2026-12-02: the C64 wins)."""
+    return c64_rand_below(_armor_index(target_player) + 0x10) < 8
 
 
 def lw_monster_damage(monster: Any, target_player: Any, context_map_id: int | None) -> int:
@@ -217,23 +252,51 @@ def lw_monster_damage(monster: Any, target_player: Any, context_map_id: int | No
 
 
 def lw_monster_damage_roll(monster: Any, target_player: Any) -> int:
-    """The random part of a LairWare hit, before the location bonus."""
+    """The random part of a monster's hit, before the location bonus
+    (user rulings 2026-12-02):
+
+        ceiling = (monhpstart / 8 + max_hp_byte) | 1
+        damage = rand(ceiling) + 1          ; 1..ceiling
+
+    ``max_hp_byte`` is the C64's BCD max-HP high byte (offset $1C, $85A1)
+    read as a binary number, as the GBC rebuilds it (battle3.c:323-325):
+    ``((max HP / 1000) << 4) + (max HP / 100) % 10``, so 1500 max HP adds
+    21 where LairWare's max HP / 100 adds 15. The roll leaves out the top
+    (C64 $46ED, GBC make_rnd; LairWare's RandNum(0, ceiling) includes it).
+    The +1 is LairWare's and the GBC's; the C64's carry makes it +2
+    ($4A63 -> ``ADC #1`` at $85A8), not adopted."""
+    return c64_rand_below(monster_hit_ceiling(monster, target_player)) + 1
+
+
+def max_hp_byte(max_hp: int) -> int:
+    """The C64's BCD max-HP high byte read as binary (GBC battle3.c:323)."""
+    max_hp = max(0, int(max_hp))
+    return ((max_hp // 1000) << 4) + (max_hp // 100) % 10
+
+
+def monster_hit_ceiling(monster: Any, target_player: Any) -> int:
+    """The roll's ceiling of a monster's hit on ``target_player``."""
     max_hp = int(getattr(target_player, "max_hp", 0) or 0)
-    ceiling = ((lw_monhpstart(monster) // 8) + max_hp // 100) | 1
-    return random.randint(0, ceiling) + 1
+    return ((lw_monhpstart(monster) // 8) + max_hp_byte(max_hp)) | 1
+
+
+# The dungeon's location bonus on a monster hit ($8175 = 1 -> $10, BCD 10).
+DUNGEON_HIT_BONUS = 10
 
 
 def monster_damage_bonus(context_map_id: int | None) -> int:
-    """LairWare location bonus on every monster hit: (g835E & 3) * 16
-    (UltimaSpellCombat.c:1226), g835E being Party[3] before the battle:
-    Sosaria 0 -> +0, dungeon 1 -> +16, town 2 -> +32, castle 3 (Castle
-    British, Castle Exodus) -> +48, Ambrosia 255 -> +48. An unknown context
-    (None) counts as a town. Replaces the GBC 0/10/20/30 tiers (LairWare is
-    the authority, user ruling 2026-11-22)."""
+    """The location bonus on every monster hit, the C64's way ($85B0-$85B9):
+    ``($8175 & 3) << 4`` goes straight into the BCD subtract at $7049, so
+    $00/$10/$20/$30 take 0/10/20/30 HP. $8175 is the place before the
+    battle (LairWare's Party[3], g835E): Sosaria 0 -> +0, dungeon 1 ->
+    +10, town 2 -> +20, castle 3 (Castle British, Castle of Death) -> +30,
+    Ambrosia 255 -> +30. An unknown context (None) counts as a town.
+    LairWare read the byte as binary, 16/32/48 (UltimaSpellCombat.c:1226);
+    user ruling 2026-12-02: the C64 wins."""
     if context_map_id is None:
-        return 32
+        return 20
     if context_map_id in _dungeon_map_ids():
-        return 16
+        return DUNGEON_HIT_BONUS
     import py_exodus.assets as assets
 
     if context_map_id == assets.MAP_NAME_TO_ID["SOSARIA"]:
@@ -243,8 +306,8 @@ def monster_damage_bonus(context_map_id: int | None) -> int:
         assets.MAP_NAME_TO_ID["EXODUS"],
         assets.MAP_NAME_TO_ID["AMBROSIA"],
     ):
-        return 48
-    return 32
+        return 30
+    return 20
 
 
 # LairWare monster loop (UltimaSpellCombat.c:1125-1140): the casters that go

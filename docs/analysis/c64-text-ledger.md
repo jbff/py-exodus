@@ -76,7 +76,7 @@ Autoplay reads none of these lines (it reads only prompts, and the log for `not 
 | `Fire` `DIRECT-` $59E0/$59F1 | `Fire Direct-`, `Invalid firing direction!` | `Fire DIRECT-`, `WHAT?` | overworld.py |
 | `S / DESTROYED!` $5A7F | `Pirate destroyed!` | `PIRATES` / `DESTROYED!` | overworld.py |
 | `GET CHEST! / PLR TO SEARCH-` $5AB4 | `GET> Which party member? (1-4):`, `Who gets the chest? (1-4):` | `GET CHEST!` / `PLR TO SEARCH-` | overworld.py, town.py, dungeon_screen.py |
-| `ACID TRAP!` ... `GAS TRAP!`, `TRAP EVADED!` $5B3E-$5C1F | `Acid Trap!`, `Evaded!` | C64 | world/chests.py |
+| `ACID TRAP!` ... `GAS TRAP!`, `TRAP EVADED!` $5B3E-$5C1F | `Acid Trap!`, `Evaded!` | C64; the trap's name first, then `TRAP EVADED!` on a dodge ($5B23 types and prints, then $5C19 checks; was `TRAP EVADED!` alone, 2026-12-02) | world/chests.py |
 | `GOLD+` $5C3A, `AND A ` $5C78, `AND ` $5CAF | `The Chest Holds: N Gold`, `You found a Dagger!` | `GOLD+87`, `AND A DAGGER`, `AND CLOTH` | chests.py, world/dungeon.py |
 | `Hand equipment! / FROM PLR-`, `TO PLR-`, `AMOUNT-`, `NOT ENOUGH!`, `DONE!`, `HOW MANY-`, `WHICH WEAPON:`, `NONE!`, `WHICH ARMOUR:`, `IN USE!` $5CD5-$5EF5 | `HAND> From plr- (1-4):` and mixed case | C64 | member_prompts.py `prompt_hand` |
 | `Ignite a torch / WHOSE TORCH-` $5F37 | `IGNITE> Whose torch? (1-4):` | C64 | dungeon_screen.py |

@@ -743,7 +743,8 @@ def test_entry_and_exit_autosaves_keep_the_roster_in_step(autosaving):
 def test_leaving_a_dungeon_resets_its_level(autosaving, monkeypatch):
     """UltimaMisc.c:1336 (Routine6E6B) ``Party[3] = 0; // back to surface``:
     by the ladder or Sequitu, the party is on the surface again before the
-    exit save, so a surface chest's bomb uses level 0 (8 + roll)."""
+    exit save, so a surface chest's bomb uses level 0 (8 + roll; the C64's
+    $08)."""
     from py_exodus.world import chests
     from py_exodus.world.dungeon import DungeonEvent, DungeonEventType
 
@@ -761,7 +762,7 @@ def test_leaving_a_dungeon_resets_its_level(autosaving, monkeypatch):
         assert ow.party.dungeon_level == 0
         assert _saved()["dungeon_level"] == 0
 
-    rolls = iter([0, 255, 2, 2])
+    rolls = iter([0, 2, 2, 255])  # trap, Bomb, the evade fails
     monkeypatch.setattr(chests.random, "randrange", lambda n: next(rolls, 0))
     hp = ow.party.members[0].hp
     lines, bomb = chests._chest_trap(ow.party, ow.party.members[0])

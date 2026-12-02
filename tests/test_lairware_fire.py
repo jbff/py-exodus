@@ -165,12 +165,13 @@ def test_pirates_fire_along_rows_columns_and_diagonals(ow, monkeypatch, dx, dy):
 
 
 def test_the_bomb_is_rand_and_0x77_plus_8_on_every_living_member(ow, monkeypatch):
+    """The C64's bomb ($79CD -> $5BA9): rand & $77 read as BCD, plus $08."""
     _open_water(ow)
     hero = ow.party.members[0]
     hero.hp = 500
     _rolls(monkeypatch, 0, 255)
     ow._lw_monster_shoot({"tile_name": "dragon", "x": 22, "y": 20})
-    assert hero.hp == 500 - (0x77 + 8)
+    assert hero.hp == 500 - (77 + 8)
 
 
 def test_half_the_time_they_hold_fire(ow, monkeypatch):

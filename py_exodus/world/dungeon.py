@@ -1050,26 +1050,28 @@ class DungeonState:
 
         # LairWare trap (UltimaDngn.c:285-294) and BombTrap (UltimaMain.c:
         # 1728-1740), user ruling 2026-11-25 (ledger D-13): the tile clears;
-        # the FIRST member's StealDisarmFail (RandNum(0, 255) > DEX + class
-        # bonus; dead or not) decides for everyone, and a failure is
-        # BombTrap: each living member takes (RandNum(0, 255) & 0x77) + 8
-        # (zp[0x13] is never written, so (0 + 1) * 8).
+        # the FIRST member's evade (C64 $8F5E-$8F62: $7425 for slot 0, dead
+        # or not) decides for everyone, and a failure is the bomb ($5BA9):
+        # each living member takes chests.c64_bomb_damage at this level
+        # (the C64's $23 is the dungeon level; LairWare's zp[0x13] was never
+        # written, so it had (0 + 1) * 8).
         if target_tile == DungeonTile.PIT_TRAP:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
             cue(sfx.STEP)  # ARGH!! A TRAP!!: one tick ($F6, $8F5B)
             try:
                 if self.party is not None and self.party.members:
-                    from py_exodus.world.chests import disarm_factor
+                    from py_exodus.world.chests import c64_bomb_damage, disarm_factor
 
                     lead = self.party.members[0]
-                    if self.rng.randint(0, 255) > disarm_factor(lead):
+                    # C64 $8F62 -> $7425: dodged when the roll is under
+                    # the threshold; else the bomb at $5BA9 with this
+                    # level's term (user ruling 2026-12-02).
+                    if self.rng.randint(0, 255) >= disarm_factor(lead):
                         for member in list(self.party.members):
                             if member.is_disabled():
                                 continue
                             cue(sfx.HIT)  # BombTrap, UltimaMain.c:1734
-                            member.apply_damage(
-                                (self.rng.randint(0, 255) & 0x77) + 8
-                            )
+                            member.apply_damage(c64_bomb_damage(self.z, self.rng))
             except PartyDeathException:
                 # Java catches PartyDeathException around the move; the
                 # owning DungeonScreen's post-check routes the wipe.

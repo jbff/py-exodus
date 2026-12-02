@@ -333,7 +333,7 @@ def food_hand_off(party: Party) -> tuple[int, int, int] | None:
 
 
 #: A member over this much gold hands the excess on (gold_hand_off): a
-#: chest pays at most 100 (LairWare GetChestBooty, world/chests.py) and a
+#: chest pays at most 63 (chests.chest_booty, the C64's rand(100) | $30) and a
 #: purse stops at 9,999, the excess lost (AddGold).
 GOLD_SPREAD_ABOVE = 9000
 #: The giver keeps this much and the taker ends at most this much. It is

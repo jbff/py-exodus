@@ -64,10 +64,12 @@ def _type(screen, text: str) -> None:
 # --- GetChest / GetChestBooty / AddItem -----------------------------------
 
 
-def test_getchestbooty_gold_30_to_100(monkeypatch):
-    """UltimaMain.c:1686-1689: ``gold = RandNum(0, 100); if (gold < 30) gold
-    += 30;`` -- 0 gives 30, 29 gives 59, 30 stays 30, 100 stays 100."""
-    for roll, want in ((0, 30), (29, 59), (30, 30), (100, 100)):
+def test_getchestbooty_gold_is_the_c64s(monkeypatch):
+    """C64 $5C43-$5C4A, GBC menucmd.c:1156-1158 (user ruling 2026-12-02,
+    replacing LairWare's 30-100): ``gold = rand(100) | 0x30; if (gold >
+    100) gold -= 100`` -- 0 gives 48, 15 gives 63, 64 gives 12, 99 ($63 |
+    $30 = $73) gives 15, and a byte of 140 is 40 (% 100) giving 56."""
+    for roll, want in ((0, 48), (15, 63), (64, 12), (99, 15), (140, 56)):
         m = _pm(gold=0)
         monkeypatch.setattr(chests, "random", Script([roll, 255]))
         lines = chests.open_chest(_party(m), m, disarmed=True)
@@ -124,15 +126,16 @@ def test_additem_caps_at_99(monkeypatch):
 
 def test_getchest_acid_trap_damage_masked_no_mark_of_fire(monkeypatch):
     """UltimaMain.c:1637-1646 case 0: ``HPSubtract(rosNum, RandNum(0, 255) &
-    0x37)`` -- 0-55, and the Mark of Fire gives no immunity."""
+    0x37)``, read as BCD as the C64 does ($5B5B-$5B60, user ruling
+    2026-12-02): $37 takes 37. The Mark of Fire gives no immunity."""
     m = _pm(dexterity=0)
     m.marks[1] = 1
     other = _pm("Other")
-    # trap (0), disarm fails (255), acid (0 & 0), damage roll 0xFF & 0x37 = 55
-    monkeypatch.setattr(chests, "random", Script([0, 255, 0, 0, 0xFF, 50, 255]))
+    # trap (0), acid (0 & 0), evade fails (255), damage roll 0xFF & 0x37 = $37
+    monkeypatch.setattr(chests, "random", Script([0, 0, 0, 255, 0xFF, 50, 255]))
     lines = chests.open_chest(_party(m, other), m)
     assert lines[0] == "ACID TRAP!"
-    assert m.hp == 300 - 55
+    assert m.hp == 300 - 37
     assert other.hp == 300
 
 
@@ -142,7 +145,7 @@ def test_getchest_gas_trap_spares_ashes(monkeypatch):
     m = _pm(dexterity=0)
     ash = _pm("Ash")
     ash.status = Status.ASHES
-    monkeypatch.setattr(chests, "random", Script([0, 255, 3, 3, 50, 255]))
+    monkeypatch.setattr(chests, "random", Script([0, 3, 3, 255, 50, 255]))
     chests.open_chest(_party(m, ash), m)
     assert m.status == Status.POISONED
     assert ash.status == Status.ASHES
@@ -235,7 +238,7 @@ def test_steal_success_needs_counter_then_chest_three_away(asset_mgr):
                         rng=Script([0]))
     assert gm.get_tile(54, 17).name == "floor"
     assert sc.STEAL_FAILED not in lines and sc.WATCH_OUT not in lines
-    assert 30 <= thief.gold <= 100
+    assert thief.gold in set(range(12, 28)) | set(range(48, 64))  # C64 $5C43
 
 
 def test_steal_roll_equal_to_factor_succeeds(asset_mgr, monkeypatch):
@@ -987,7 +990,8 @@ def test_steal_alchemist_gets_the_disarm_bonus(asset_mgr):
 
     User ruling 2026-11-25 (ledger C-27), by the Book of Lore (Alchemist
     "Half Int., some S&D", assets/data/ultima3.txt:160): the Alchemist's
-    steal factor is DEX + 64, as for disarming. A roll of DEX + 64 steals.
+    steal factor is DEX + 64, as for disarming (kept by the user ruling of
+    2026-12-02: LairWare, NES and GBC agree). A roll of DEX + 64 steals.
     """
     from py_exodus import special_commands as sc
     from py_exodus.constants import Direction
@@ -996,7 +1000,7 @@ def test_steal_alchemist_gets_the_disarm_bonus(asset_mgr):
     alch = _pm("Alch", Profession.ALCHEMIST, dexterity=25, gold=0)
     sc.do_steal(_party(alch), alch, 54, 20, Direction.NORTH, gm, rng=Script([25 + 64]))
     assert gm.get_tile(54, 17).name == "floor"
-    assert chests.disarm_factor(alch) == 25 + 64
+    assert chests.disarm_factor(alch) == 25 + 64 + 1
 
 
 # --- C-23 LetterCommand S and L (user ruling 2026-11-25) --------------------

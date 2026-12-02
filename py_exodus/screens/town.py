@@ -661,12 +661,14 @@ class TownScreen(BaseScreen):
                 self.audio.play_sfx(sfx.HIT)
             return
         self.text_log.add_message("A fireball strikes the party!")
+        from py_exodus.world.chests import c64_bomb_damage
+
         for m in list(self.party.members):
             if m.is_disabled():  # BombTrap: CheckAlive members only
                 continue
             if self.audio is not None:
                 self.audio.play_sfx(sfx.HIT)  # BombTrap, UltimaMain.c:1734
-            m.apply_damage((random.randint(0, 255) & 0x77) + 8)
+            m.apply_damage(c64_bomb_damage(0, random))  # C64 $6E21 -> $5BA9
 
     # LW ValidMonsterDir (UltimaMisc.c:263-272): land people walk only on
     # grass/brush/forest/floor (tile values 4/8/12/32); sea people (pirate,

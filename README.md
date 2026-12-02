@@ -169,7 +169,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,818 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,826 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
@@ -183,12 +183,13 @@ The rest of the rules follow LairWare. Every rule decision, with its LairWare so
 4. **Spells:** no spell menu, as in the original: `C`, `Cast by whom?-`, `SPELL TYPE W/C-` for a Druid or Ranger, then `WIZARD SPELL-` or `CLERIC SPELL-` and the spell's letter from the spell book (`F1`, `F4`). The letters are fixed, A–P. `M.P. TOO LOW!` and `NOT HERE!` refuse before any target is asked.
 5. **Druids:** they regain 2 MP per tick, as the Book of Lore says.
 6. **Shrines:** as on the C64, a shrine asks for another offering after `SHAZAM!` until you offer 0 (LairWare takes one offering a visit).
-7. **LairWare bugs not copied:**
+7. **Combat and trap numbers:** combat and trap damage follow the C64 original's numbers where LairWare read its decimal constants as binary, wherever the other versions agree with the C64: the place bonus on a monster's hit (0/10/20/30), acid and bomb traps, chest gold (12-27 or 48-63), the monster hit's level term, the armour roll and the dice that leave out their top value. A trap names itself before `TRAP EVADED!`, and in Castle of Death a non-Exotic weapon swings and misses.
+8. **LairWare bugs not copied:**
    - a dungeon trap is avoided by a *good* DEX roll;
    - a force field needs the Mark of Force on every living member;
    - a cancelled Fal Divi charges nothing more;
    - the red-hot rod doesn't mark the dead.
-8. **Quality of life:**
+9. **Quality of life:**
    - `Q` saves only on Sosaria;
    - `APPAR UNEM` opens the chest underfoot without asking for a direction;
    - saves and rosters are JSON;

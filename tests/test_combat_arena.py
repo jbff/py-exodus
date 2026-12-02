@@ -540,9 +540,10 @@ def test_dying_monster_visible_during_attack_burst(asset_mgr, conflict_map):
 
 
 def test_monster_hp_rolled_per_battle():
-    """Per-battle monster HP is RandNum(0, monhpstart[type]) | 0x0F: the low
-    nibble is forced, so HP always ends in 0x0F (floor 15) and tops out at
-    the orc's 48 | 0x0F = 63, whatever creatures.xml says (basehp 32)."""
+    """Per-battle monster HP is rand(monhpstart[type]) | 0x0F (C64 $7F33,
+    the top value excluded): the low nibble is forced, so HP always ends in
+    0x0F (floor 15) and tops out at the orc's 47 | 0x0F = 47 (LairWare's
+    RandNum(0, 48) reached 63), whatever creatures.xml says (basehp 32)."""
     low_cap_def = CreatureDef(id=30, name="Snapper", tile="orc", basehp=32)
     seen: set[int] = set()
     for i in range(200):
@@ -550,10 +551,10 @@ def test_monster_hp_rolled_per_battle():
         monster = CombatMonster(low_cap_def, 3, 3)
         assert monster.hp >= 15  # |0x0F floor
         assert monster.hp & 0x0F == 0x0F  # low nibble forced
-        assert monster.hp <= 48 | 0x0F  # the orc's monhpstart, not basehp
+        assert monster.hp <= 47  # the orc's monhpstart, not basehp
         assert monster.max_hp == monster.hp
         seen.add(monster.hp)
-    assert 63 in seen
+    assert 47 in seen
     # The distribution varies per instance, not one fixed value.
     assert len(seen) > 1
 

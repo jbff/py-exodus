@@ -162,15 +162,28 @@ def test_get_combat_map_tile_rule_maps():
 # --- (c) exclusive-high dice -------------------------------------------------
 
 
-def test_player_damage_spans_lairware_range():
-    """LairWare CombatAttack (UltimaSpellCombat.c:1347-1350): RandNum(0,
-    STR|1) + STR/2 + weapon*3 + 4, both RandNum ends reachable. STR 0 with a
-    Dagger (weapon 1): 0..1 + 0 + 3 + 4 = 7..8 (replaces Java's exclusive-high
-    getRandomBetween)."""
+def test_player_damage_follows_the_c64_roll(monkeypatch):
+    """C64 $82B2-$82BE (user ruling 2026-12-02): rand(STR | 1), the top
+    value excluded, + STR / 2 + weapon * 3 + 4. STR 0 with a Dagger
+    (weapon 1): 0 + 0 + 3 + 4 = 7 every time."""
     char = Character("Hero", "M", strength=0)
     weapon = type("W", (), {"type": "DAGGER", "dmin": 4, "dmax": 7})()
     rolls = {calculate_player_damage(char, weapon) for _ in range(300)}
-    assert rolls == {7, 8}
+    assert rolls == {7}
+
+
+def test_player_damage_over_every_byte_at_str_99(monkeypatch):
+    """STR 99: STR / 2 = 49. The roll is byte % 99, so 0..98, the low
+    values a byte's 3 in 256."""
+    from collections import Counter
+
+    char = Character("Hero", "M", strength=99)
+    seen = Counter()
+    for byte in range(256):
+        monkeypatch.setattr(resolver_mod.random, "randint", lambda a, b, v=byte: v)
+        seen[calculate_player_damage(char, None)] += 1
+    assert min(seen) == 49 + 4 and max(seen) == 49 + 98 + 4
+    assert seen[49 + 4] == 3 and seen[49 + 98 + 4] == 2
 
 
 def test_monster_damage_may_be_zero():
@@ -231,8 +244,8 @@ def test_combat_poison_tick_removed(asset_mgr, conflict_map):
 def test_monster_melee_damage_follows_lairware_through_chokepoint(asset_mgr, conflict_map):
     """LairWare (UltimaSpellCombat.c:1221-1226, user ruling 2026-11-22): a hit
     does RandNum(0, (monhpstart/8 + max HP/100) | 1) + 1, so never 0, plus the
-    location bonus (Castle Exodus +48). An orc (monhpstart 48) on a 100-HP
-    defender: (6 + 1) | 1 = 7 -> 1..8, then +48."""
+    C64 location bonus (Castle of Death $30, 30 HP). An orc (monhpstart 48)
+    on a 100-HP defender: (6 + 1) | 1 = 7 -> 1..8, then +30."""
     for _ in range(40):
         party = Party()
         hero = Character("Hero", "M", hp=100, max_hp=100)
@@ -244,8 +257,8 @@ def test_monster_melee_damage_follows_lairware_through_chokepoint(asset_mgr, con
 
         res = arena._execute_single_monster_ai(arena.monsters[0])
         assert res is not None and res.action_type == "attack"
-        assert monster_damage_bonus(2) == 48
-        assert 100 - (8 + 48) <= hero.hp <= 100 - (1 + 48)
+        assert monster_damage_bonus(2) == 30
+        assert 100 - (8 + 30) <= hero.hp <= 100 - (1 + 30)
         assert not arena.is_finished
 
 
@@ -462,7 +475,9 @@ def test_defeated_pirate_leaves_frigate_at_creature_tile(asset_mgr, conflict_map
 # --- (i) Castle of Death (EXODUS) rules --------------------------------------
 
 
-def test_exodus_refuses_non_exotic_player_attack(asset_mgr, conflict_map, monkeypatch):
+def test_castle_of_death_non_exotic_swing_misses(asset_mgr, conflict_map, monkeypatch):
+    """C64 $8241-$8251: in the Castle of Death a weapon other than Exotic
+    swings at its target and prints MISSED!, with no to-hit roll."""
     monkeypatch.setattr(resolver_mod, "roll_hit", lambda *a, **k: True)
     party = Party()
     hero = Character("Hero", "M", hp=100, max_hp=100, weapon=WeaponType.SWORD)
@@ -476,9 +491,32 @@ def test_exodus_refuses_non_exotic_player_attack(asset_mgr, conflict_map, monkey
     monster.hp = 100
 
     res = arena.execute_player_action(0, Action.attack(Direction.NORTH))
-    assert res.success is False
+    assert res.success and not res.attack_refused
+    assert res.message == "MISSED!"
+    assert res.attack_res is not None and not res.attack_res.hit
+    assert res.attack_res.target_pos == (5, 4)
     assert monster.hp == 100  # no damage done
     assert arena.is_party_round_done  # the turn passes
+
+
+def test_castle_of_death_ranged_non_exotic_misses_too(asset_mgr, conflict_map, monkeypatch):
+    """A bow's shot flies to its target in the Castle of Death and MISSES."""
+    monkeypatch.setattr(resolver_mod, "roll_hit", lambda *a, **k: True)
+    party = Party()
+    hero = Character("Hero", "M", hp=100, max_hp=100, weapon=WeaponType.BOW)
+    hero.weapons[WeaponType.BOW] = 5
+    party.add_member(hero)
+    arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1,
+                        context_map_id=2)
+    arena.player_positions[0] = (5, 5)
+    monster = arena.monsters[0]
+    monster.x, monster.y = 5, 2
+    monster.hp = 100
+
+    res = arena.execute_player_action(0, Action.attack(Direction.NORTH))
+    assert res.message == "MISSED!"
+    assert res.attack_res.projectile_path
+    assert monster.hp == 100
 
 
 def test_exodus_allows_exotic_player_attack(asset_mgr, conflict_map, monkeypatch):
@@ -518,10 +556,9 @@ class _SfxRecorder:
 
 
 def test_exodus_attack_refusal_still_swishes(asset_mgr, conflict_map, pygame_setup):
-    """Java SecondaryInputProcessor.java:345-347 refuses a non-exotic
-    weapon attack on EXODUS. The original's attack warble ($81C2, the
-    member's slot pitch) comes before any check, so the refused swing
-    sounds but never hits."""
+    """A non-exotic swing in the Castle of Death MISSES ($8241). The
+    original's attack warble ($81C2, the member's slot pitch) comes first,
+    and a miss plays no hit sound."""
     from py_exodus.screens.combat_screen import CombatScreen
 
     party = Party()

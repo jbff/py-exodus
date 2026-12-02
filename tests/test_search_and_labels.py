@@ -69,7 +69,7 @@ def test_town_get_chest_party_tile_only(asset_mgr, party_four, monkeypatch):
 
     # Chest gold is credited to the opening member, not the party pool
     opening_gold_delta = opening_member.gold - member_gold_before
-    assert 30 <= opening_gold_delta <= 100  # LW GetChestBooty
+    assert opening_gold_delta in set(range(12, 28)) | set(range(48, 64))  # C64 $5C43
     assert party_four.gold == party_gold_before + opening_gold_delta  # gold is per member (Task 4)
     assert town.game_map.get_tile(10, 10).name != "chest"
     assert opening_member.gold <= 9999

@@ -197,7 +197,9 @@ def test_combatattack_damage_formula(monkeypatch):
         damage += Player[rosNum][48] * 3;
         damage += 4;
 
-    STR 20 with a Sword (weapon 6): 0..21 + 10 + 18 + 4 = 32..53.
+    with the C64's roll (user ruling 2026-12-02, $82B2-$82BE): byte %
+    (STR | 1), the top excluded. STR 20 with a Sword (weapon 6): 0..20 +
+    10 + 18 + 4 = 32..52.
     """
     from py_exodus.combat.resolver import calculate_player_damage
     from py_exodus.entities.defs import WeaponDef
@@ -207,13 +209,14 @@ def test_combatattack_damage_formula(monkeypatch):
     seen = []
     import py_exodus.combat.resolver as resolver
 
-    monkeypatch.setattr(resolver.random, "randint", lambda a, b: seen.append((a, b)) or b)
-    assert calculate_player_damage(hero, sword) == 53
-    assert seen == [(0, 21)]
-    monkeypatch.setattr(resolver.random, "randint", lambda a, b: a)
+    monkeypatch.setattr(resolver.random, "randint", lambda a, b: seen.append((a, b)) or 20)
+    assert calculate_player_damage(hero, sword) == 52
+    assert seen == [(0, 255)]
+    monkeypatch.setattr(resolver.random, "randint", lambda a, b: 21)  # 21 % 21
     assert calculate_player_damage(hero, sword) == 32
-    # Hands (weapon 0), STR 15: 0..15 + 7 + 0 + 4.
+    # Hands (weapon 0), STR 15: 0..14 + 7 + 0 + 4.
     hero.str = 15
+    monkeypatch.setattr(resolver.random, "randint", lambda a, b: a)
     assert calculate_player_damage(hero, None) == 11
 
 
@@ -796,8 +799,10 @@ def test_combat_monster_hp_rolls_to_monhpstart(asset_mgr, monkeypatch, tile, cap
             health = (gMonType / 2) & 0x0F;
             MonsterHP[mon] = RandNum(0, monhpstart[health]) | 0x0F;
 
-    Each monster's HP is RandNum(0, monhpstart[type]) | 0x0F (a pirate
-    fight's crew are thieves). It replaces creatures.xml basehp as the cap.
+    Each monster's HP is rand(monhpstart[type]) | 0x0F (a pirate fight's
+    crew are thieves), the C64's roll ($7F33: byte % cap, so the cap itself
+    is never rolled; user ruling 2026-12-02). It replaces creatures.xml
+    basehp as the cap.
     """
     import random as _random
 
@@ -805,7 +810,7 @@ def test_combat_monster_hp_rolls_to_monhpstart(asset_mgr, monkeypatch, tile, cap
 
     def fake(a, b):
         rolls.append((a, b))
-        return b
+        return cap - 1
 
     party = _party(Transport.FOOT)
     arena = CombatArena(
@@ -816,8 +821,8 @@ def test_combat_monster_hp_rolls_to_monhpstart(asset_mgr, monkeypatch, tile, cap
 
     monkeypatch.setattr(_random, "randint", fake)
     m = CombatMonster(arena.creature_def, 0, 0)
-    assert rolls == [(0, cap)]
-    assert m.hp == cap | 0x0F
+    assert rolls == [(0, 255)]
+    assert m.hp == (cap - 1) | 0x0F
 
 
 # --- B-12, B-13: Poison and Pilfer at afternext (user ruling 2026-11-25) ----

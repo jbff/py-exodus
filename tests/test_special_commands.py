@@ -221,14 +221,14 @@ class TestSteal:
     def test_success_chest_becomes_floor(self, monkeypatch):
         from py_exodus.world import chests
 
-        monkeypatch.setattr(chests, "random", SeqRandom(10, 200))  # gold 10 + 30, gate shut
+        monkeypatch.setattr(chests, "random", SeqRandom(10, 200))  # gold 10 | $30 = 58, gate shut
         member = make_member(dex=50, gold=0)
         game_map = self._shop()
         lines = special_commands.do_steal(
             make_party(member), member, 10, 10, Direction.EAST, game_map, rng=SeqRandom(50)
         )
-        assert lines == ["GOLD+40"]
-        assert member.gold == 40
+        assert lines == ["GOLD+58"]
+        assert member.gold == 58
         assert game_map.get_tile(13, 10).name == "floor"
 
     def test_failure_warns_fourth_of_the_time(self):
@@ -255,7 +255,7 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(thief), thief, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(138)
         )
-        assert lines == ["GOLD+40"]
+        assert lines == ["GOLD+58"]
 
     def test_illusionist_in_the_plus_64_set(self, monkeypatch):
         from py_exodus.world import chests
@@ -265,7 +265,7 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(ill), ill, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74)
         )
-        assert lines == ["GOLD+40"]
+        assert lines == ["GOLD+58"]
 
     def test_druid_gets_neither_bonus(self):
         druid = make_member(prof=Profession.DRUID, dex=10)  # factor 10
@@ -284,7 +284,7 @@ class TestSteal:
         lines = special_commands.do_steal(
             make_party(alch), alch, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74)
         )
-        assert lines == ["GOLD+40"]
+        assert lines == ["GOLD+58"]
 
 
 class TestDig:

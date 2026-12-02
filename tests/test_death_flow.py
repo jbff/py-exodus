@@ -455,9 +455,9 @@ def test_overworld_chest_acid_trap_wipe_transitions_to_start_screen(sm, asset_mg
     """
 
     class _FakeRandom:
-        # trap hits; the LW disarm draw (first 256) is 255, so it fails;
-        # the two typing draws (256, 256) are 0: trap #0 = acid
-        _rolls256 = [255, 0, 0, 0x37]  # acid hurts RandNum & 0x37 = 55 (LW)
+        # trap hits; the two typing draws (256, 256) are 0: trap #0 = acid;
+        # then the evade draw is 255, so it fails (C64 $5B23 -> $5C19)
+        _rolls256 = [0, 0, 255, 0x37]  # acid; evade fails; $37 hurts 37 (C64)
 
         def randrange(self, n: int) -> int:
             if n == 256 and self._rolls256:
@@ -636,7 +636,7 @@ def test_town_chest_acid_trap_wipe_transitions_to_start_screen(sm, asset_mgr, mo
     """
 
     class _FakeRandom:
-        _rolls256 = [255, 0, 0, 0x37]  # LW disarm draw fails, then acid (55)
+        _rolls256 = [0, 0, 255, 0x37]  # acid, the evade draw fails, then 37
 
         def randrange(self, n: int) -> int:
             if n == 256 and self._rolls256:

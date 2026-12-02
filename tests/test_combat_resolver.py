@@ -171,8 +171,8 @@ def test_pincher_melee_poisons_about_25_percent(monkeypatch):
             poison_rolls.append(value)
         return value
 
+    monster = CombatMonster(PINCHER, 0, 0)  # its HP roll is no poison roll
     monkeypatch.setattr(resolver_mod.random, "randint", spy)
-    monster = CombatMonster(PINCHER, 0, 0)
     poisoned_hits = 0
     for _ in range(200):
         member = Character("Hero", "M", hp=999, max_hp=999)
@@ -336,17 +336,18 @@ def test_guard_takes_damage_across_seeded_rolls():
 
 
 def test_monster_damage_bonus_tiers():
-    """LairWare (g835E & 3) * 16 (UltimaSpellCombat.c:1226, user ruling
-    2026-11-22): Sosaria 0, dungeons 16, towns 32, castles (British, Exodus)
-    48, Ambrosia (Party[3] = 255) 48; an unknown context counts as a town."""
+    """C64 $85B0-$85B9 (user ruling 2026-12-02): ($8175 & 3) << 4 into the
+    BCD subtract: Sosaria 0, dungeons 10, towns 20, castles (British, the
+    Castle of Death) 30, Ambrosia (Party[3] = 255) 30; an unknown context
+    counts as a town. LairWare's binary reading gave 16/32/48."""
     for name in ("PERINIAN", "DARDIN", "MINE", "FIRE", "DOOM", "SNAKE", "TIME"):
-        assert monster_damage_bonus(MAP_NAME_TO_ID[name]) == 16
+        assert monster_damage_bonus(MAP_NAME_TO_ID[name]) == 10
     assert monster_damage_bonus(MAP_NAME_TO_ID["SOSARIA"]) == 0
     for name in ("BRITISH", "EXODUS", "AMBROSIA"):
-        assert monster_damage_bonus(MAP_NAME_TO_ID[name]) == 48
+        assert monster_damage_bonus(MAP_NAME_TO_ID[name]) == 30
     for name in ("LCB", "DAWN", "YEW", "DEATH"):
-        assert monster_damage_bonus(MAP_NAME_TO_ID[name]) == 32
-    assert monster_damage_bonus(None) == 32
+        assert monster_damage_bonus(MAP_NAME_TO_ID[name]) == 20
+    assert monster_damage_bonus(None) == 20
 
 
 def test_melee_damage_applies_terrain_bonus(monkeypatch):
@@ -354,13 +355,13 @@ def test_melee_damage_applies_terrain_bonus(monkeypatch):
     _forced_hit(monkeypatch, damage=1)
     monster = CombatMonster(ORC, 0, 0)
     expected_by_name = {
-        "MINE": 17,  # 1 + 16 dungeon
+        "MINE": 11,  # 1 + 10 dungeon
         "SOSARIA": 1,  # 1 + 0 Sosaria surface
-        "AMBROSIA": 49,  # 1 + 48 Ambrosia
-        "BRITISH": 49,  # 1 + 48 Castle British
-        "EXODUS": 49,  # 1 + 48 Castle Exodus
-        "DAWN": 33,  # 1 + 32 town
-        None: 33,  # unknown context counts as a town
+        "AMBROSIA": 31,  # 1 + 30 Ambrosia
+        "BRITISH": 31,  # 1 + 30 Castle British
+        "EXODUS": 31,  # 1 + 30 Castle of Death
+        "DAWN": 21,  # 1 + 20 town
+        None: 21,  # unknown context counts as a town
     }
     for map_name, want in expected_by_name.items():
         member = Character("Hero", "M", hp=999, max_hp=999)
@@ -616,3 +617,28 @@ def test_ship_battle_cannonfire_numbers_the_lone_target_by_party_slot(monkeypatc
         target_slot=2,
     )
     assert res.message == "PLR-3-HIT!"
+
+
+# --- monster hit roll (user rulings 2026-12-02) -------------------------------
+
+
+def test_max_hp_byte_is_the_bcd_high_byte_read_as_binary():
+    """GBC battle3.c:323-325, C64 offset $1C: ((max HP / 1000) << 4) +
+    (max HP / 100) % 10. Equal to max HP / 100 under 1000, ahead above."""
+    from py_exodus.combat.resolver import max_hp_byte
+
+    assert [max_hp_byte(v) for v in (0, 150, 950, 1000, 1550, 9950)] == [
+        0, 1, 9, 16, 21, 153]
+
+
+def test_monster_hit_roll_is_one_to_ceiling(monkeypatch):
+    """rand(ceiling) + 1, the top left out (C64 $46ED, GBC make_rnd): an orc
+    (48 / 8 = 6) on a 1550-max-HP member, (6 + 21) | 1 = 27, hits 1..27."""
+    from py_exodus.combat.resolver import lw_monster_damage_roll
+
+    member = Character("Hero", "M", hp=1550, max_hp=1550)
+    seen = set()
+    for byte in range(256):
+        monkeypatch.setattr(resolver_mod.random, "randint", lambda a, b, v=byte: v)
+        seen.add(lw_monster_damage_roll(CombatMonster(ORC, 0, 0), member))
+    assert seen == set(range(1, 28))

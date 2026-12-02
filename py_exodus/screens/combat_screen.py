@@ -608,8 +608,8 @@ class CombatScreen(BaseScreen):
             # CombatAttack (UltimaSpellCombat.c:1276-1352): the slot's warble
             # $FD($E0 + 8 * slot, 6), the missile of a missile weapon, then
             # the red ball (0x7A, every weapon) on the target and $F7 when
-            # the blow lands. A swing refused on the EXODUS map still
-            # sounds: the warble comes before any check.
+            # the blow lands. A non-Exotic swing in the Castle of Death
+            # flies and MISSES ($8241).
             steps = fx.attack_steps(p_idx, res.attack_res, bool(res.attack_refused), fx.FIRE_TILE)
             if self._start_fx(steps, "player"):
                 return

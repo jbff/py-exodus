@@ -2470,14 +2470,17 @@ class OverworldScreen(BaseScreen):
 
     def _lw_bomb_party(self) -> list[int]:
         """BombTrap's damage (UltimaMain.c:1728-1742): every living member
-        loses (rand & 0x77) + 8. Returns the members struck, in order; their
+        loses chests.c64_bomb_damage on the surface (C64 $5BA9: the BCD
+        ``rand & $77`` plus 8). Returns the members struck, in order; their
         Hit sounds play in the shot's timeline."""
+        from py_exodus.world.chests import c64_bomb_damage
+
         struck: list[int] = []
         for i, m in enumerate(self.party.members):
             if m.is_disabled():  # CheckAlive
                 continue
             struck.append(i)
-            m.apply_damage((random.randint(0, 255) & 0x77) + 8, True)
+            m.apply_damage(c64_bomb_damage(0, random), True)  # C64 $79CD -> $5BA9
             if m.hp < 1 and not m.is_dead():  # HPSubtract: under 1 is dead
                 m.status = Status.DEAD
         return struck

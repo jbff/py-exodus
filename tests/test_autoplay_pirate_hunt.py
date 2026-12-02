@@ -263,10 +263,10 @@ def test_stalled_capture_dashes_through_a_shadowing_pirates_lane():
 
 
 def test_stalled_capture_too_weak_for_the_lane_goes_elsewhere():
-    """The level-3 Cleric at 200 HP can't take two broadsides: no dash, but
-    no pacing either; the capture drops the pirate for a while and walks
-    on along the coast."""
-    trail, attacked = _shadow_run(cleric_hp=200, steps=30)
+    """The level-3 Cleric at 160 HP can't take two broadsides (2 x 85): no
+    dash, but no pacing either; the capture drops the pirate for a while
+    and walks on along the coast."""
+    trail, attacked = _shadow_run(cleric_hp=160, steps=30)
     assert not attacked, trail
     assert any(abs(x - 45) + abs(y - 35) > 3 for x, y in trail), trail
 

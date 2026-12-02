@@ -629,10 +629,11 @@ def test_trap_first_members_roll_decides_then_bombtrap():
             HPSubtract(Party[7 + chnum], RandNum(0, 255) & 0x77);
             HPSubtract(Party[7 + chnum], (zp[0x13] + 1) * 8);
 
-    The tile clears; the FIRST member's StealDisarmFail (RandNum(0, 255) >
-    DEX + class bonus) decides for everyone, dead or not; a failure is
-    BombTrap: each living member takes (RandNum(0, 255) & 0x77) + 8
-    (zp[0x13] is never written). User ruling 2026-11-25.
+    The tile clears; the FIRST member's evade decides for everyone, dead or
+    not; a failure is BombTrap: each living member takes the C64's bomb
+    ($5BA9, user ruling 2026-12-02): rand & $77 read as BCD plus the level
+    term ($23 + 1) << 3 read as BCD, $18 = 18 on level 3. User ruling
+    2026-11-25.
     """
     party = _trap_party()
     rng = SeqRNG([21, 0xFF] + [0] * 20)  # 21 > DEX 20: fails; A rolls 255
@@ -642,15 +643,15 @@ def test_trap_first_members_roll_decides_then_bombtrap():
     state.move_forward()
     assert dmap.get_tile(4, 3, 2) == DungeonTile.NOTHING
     assert rng.calls[:2] == [(0, 255), (0, 255)]
-    assert party.members[1].hp == 500 - (0xFF & 0x77) - 8
+    assert party.members[1].hp == 500 - 77 - 18
     assert party.members[0].hp == 0 and party.members[2].hp == 0
 
 
 def test_trap_evaded_by_the_first_members_roll():
-    """StealDisarmFail (UltimaMisc.c:525-527): a roll at or under the factor
-    (DEX 20 here) passes, and nobody is hurt."""
+    """The C64's evade ($8F62 -> $7425): a roll under the factor (DEX 20
+    here) passes, and nobody is hurt."""
     party = _trap_party()
-    rng = SeqRNG([20] + [0] * 20)
+    rng = SeqRNG([19] + [0] * 20)
     dmap = _dmap()
     dmap.set_tile(4, 3, 0, DungeonTile.PIT_TRAP)
     state = DungeonState(dmap, start_x=4, start_y=4, start_z=0, party=party, rng=rng)
