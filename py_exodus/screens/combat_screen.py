@@ -224,6 +224,15 @@ class CombatScreen(BaseScreen):
         if self.audio is not None and not self.covered:  # the Book keeps it
             self.audio.stop_music()
 
+    def _toggle_auto_combat(self) -> None:
+        self.auto_combat = not self.auto_combat
+        self._auto_combat_timer = 0.05
+        if self.manager is not None:
+            self.manager.auto_combat_enabled = self.auto_combat
+        self.text_log.add_message(
+            "Auto-combat ON." if self.auto_combat else "Auto-combat OFF."
+        )
+
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
         # (Java LogScrollPane affordance; wheel is never a combat command).
@@ -236,6 +245,16 @@ class CombatScreen(BaseScreen):
         # Any key ends the member's command wait (GetKeyMouse, then the
         # next wait starts at count = 0x2F again; UltimaSpellCombat.c:938).
         self._reset_idle()
+
+        # Tab/F2 switch auto-combat at any moment of a player's fight: during
+        # a blow's playback or at a prompt too (user 2026-12-02: with
+        # auto-combat on, a playback is nearly always running and swallowed
+        # it). Full Autoplay's own Tab keeps the old path below.
+        if event.key in (pygame.K_TAB, pygame.K_F2) and not getattr(
+            self.manager, "autoplay_enabled", False
+        ):
+            self._toggle_auto_combat()
+            return
 
         # LairWare DoStats (UltimaMacIF.c:1385-1395): Ztats is modal; the
         # key that ends it, any key, is swallowed.
@@ -303,13 +322,7 @@ class CombatScreen(BaseScreen):
             return
 
         if event.key in (pygame.K_TAB, pygame.K_F2):
-            self.auto_combat = not self.auto_combat
-            self._auto_combat_timer = 0.05
-            if self.manager is not None:
-                self.manager.auto_combat_enabled = self.auto_combat
-            self.text_log.add_message(
-                "Auto-combat ON." if self.auto_combat else "Auto-combat OFF."
-            )
+            self._toggle_auto_combat()
             return
 
         if self.auto_combat and event.key == pygame.K_ESCAPE:

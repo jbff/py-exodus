@@ -107,7 +107,7 @@ python3 -m py_exodus
 - **`F1`:** the Book of Lore, the spell books and the command reference, from any screen.
 - **`F3`:** a quick-reference card of the letter commands, with where each one works (Sosaria, towns, dungeons, combat). The game is paused while it is open; any key closes it.
 - **`F4`:** quick-reference cards of the Wizard and Cleric spells, with cost, where they work and what they do. `Tab` switches between the two; `F3` shows the commands.
-- **`TAB`** (or `F2`): Auto-Combat on or off during a battle.
+- **`TAB`** (or `F2`): Auto-Combat on or off, in a battle or outside one (it then applies to the next battle).
 - **`F9`:** Full Autoplay on or off. `[` slows it down and `]` speeds it up.
 - **`F10`:** the debug menu, with `--debug` only. Its cheats include a free Peer: `P` shows the map anywhere, for no gem.
 
@@ -167,7 +167,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,791 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,794 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

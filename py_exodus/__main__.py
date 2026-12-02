@@ -27,6 +27,10 @@ from py_exodus.state_machine import StateMachine
 MAX_FRAME_DT = 0.25
 
 
+#: Screens where Tab/F2 set the next fight's auto-combat.
+MAP_SCREENS = ("OverworldScreen", "TownScreen", "DungeonScreen")
+
+
 class GameApp:
     """Main game application running the 60 FPS loop with integer 3x scaling."""
 
@@ -165,6 +169,21 @@ class GameApp:
                         if self.autoplay.enabled and self.tracer is not None:
                             self.tracer.activate()
                         self.state_machine.autoplay_enabled = self.autoplay.enabled
+                        continue
+                    if (
+                        event.key in (pygame.K_TAB, pygame.K_F2)
+                        and not self.autoplay.enabled
+                        and type(self.state_machine.current_screen).__name__ in MAP_SCREENS
+                    ):
+                        # Outside a fight Tab/F2 set the auto-combat the next
+                        # fight starts with (the panel shows it).
+                        sm = self.state_machine
+                        sm.auto_combat_enabled = not sm.auto_combat_enabled
+                        log = getattr(sm.current_screen, "text_log", None)
+                        if log is not None:
+                            log.add_message(
+                                "Auto-combat ON." if sm.auto_combat_enabled else "Auto-combat OFF."
+                            )
                         continue
                     if self.autoplay.enabled and event.key == pygame.K_LEFTBRACKET:
                         self.autoplay.adjust_speed(faster=False)

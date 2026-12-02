@@ -546,7 +546,7 @@ class PartyPanel:
             fl.newline()
             fl.key_hint(f_small, f_body, "F9", "Full Autoplay")
             fl.newline()
-            fl.key_hint(f_small, f_body, "TAB", "Auto-Combat in battle")
+            fl.key_hint(f_small, f_body, "TAB", "Auto-Combat")
         else:
             fl.text(f_body, "Goal", LABEL, tight=True)
             fl.text_clip(f_bold, goal_text or "—", GOLDEN)
