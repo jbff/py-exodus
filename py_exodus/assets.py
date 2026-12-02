@@ -533,6 +533,18 @@ class AssetManager:
             for vname, index in zip(VARIANT_NAMES[base], cells):
                 col, row = (index // 16) * 2, index % 16
                 self.tiles[vname.lower()] = [raw(col, row, True), raw(col + 1, row, True)]
+        # The EGA sheet's 'fire' (attack ball, cannon ball, fire field) is a
+        # bare white dot. User 2026-12-02: draw combat's red orb instead, the
+        # red twin of the sheet's cyan magic ball and the C64's red burst.
+        if name.lower() == "ega" and self.tiles.get("fire"):
+            from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
+
+            dot = self.tiles["fire"][0]
+            orb = pygame.Surface(dot.get_size())
+            orb.fill((0, 0, 0))
+            w, h = orb.get_size()
+            draw_hit_orb(orb, (w // 2, h // 2), HIT_ORB_COLOURS["fire"], w / 16)
+            self.tiles["fire"] = [orb]
 
     def _load_tileset_xml(self, xml_path: Path) -> None:
         """Parse tileset-base.xml and build TileDef mapping."""
