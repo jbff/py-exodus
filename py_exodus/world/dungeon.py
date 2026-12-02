@@ -686,12 +686,19 @@ class DungeonCamera:
     # --- close-ups -----------------------------------------------------------
 
     def _closeup(self, kind: str, tile: DungeonTile) -> pygame.Surface:
-        """The picture for a fountain, a Mark or the Time Lord."""
-        sigil = _MARK_SIGILS.get(tile, "") if kind == "rod" else ""
-        cache_key = f"{kind}:{sigil}"
+        """The picture for a fountain, a Mark or the Time Lord: ours, or
+        the C64 original's tile scene (``--vignettes c64``,
+        py_exodus/ui/vignettes.py), which has no word under the rod."""
+        from py_exodus.ui.vignettes import render_vignette, uses_c64
+
+        c64 = uses_c64(self.asset_mgr)
+        sigil = _MARK_SIGILS.get(tile, "") if kind == "rod" and not c64 else ""
+        cache_key = f"{kind}:{sigil}:{'c64' if c64 else 'ours'}"
         pic = self._closeups.get(cache_key)
         if pic is None:
-            if kind == "fountain":
+            if c64 and self.asset_mgr is not None:
+                pic = render_vignette(self.asset_mgr, kind)
+            elif kind == "fountain":
                 pic = self._fountain_picture()
             elif kind == "timelord":
                 pic = self._time_lord_picture()

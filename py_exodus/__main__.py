@@ -46,6 +46,7 @@ class GameApp:
         tiles: str | None = None,
         music: str | None = None,
         dungeon: str | None = None,
+        vignettes: str | None = None,
         stop_before_exodus: bool = False,
         **kwargs: Any,
     ) -> None:
@@ -79,9 +80,11 @@ class GameApp:
             if alt.exists():
                 self.assets_dir = alt
 
-        # --dungeon: the dungeon screen's view (Stone or the C64 wireframe).
+        # --dungeon: the dungeon screen's view (Stone or the C64 wireframe);
+        # --vignettes: the event pictures (ours or the C64's tile scenes).
         self.asset_mgr = AssetManager(
-            assets_dir=self.assets_dir, tileset=tiles, dungeon_view=dungeon
+            assets_dir=self.assets_dir, tileset=tiles, dungeon_view=dungeon,
+            vignettes=vignettes,
         )
         try:
             self.asset_mgr.load_tiles()
@@ -291,6 +294,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "wireframe (c64) ('--dungeon list' shows the names).",
     )
     parser.add_argument(
+        "--vignettes",
+        metavar="NAME",
+        default=None,
+        help="The fountain, rod, Time Lord and shrine pictures: ours (the "
+        "default) or the C64 original's tile scenes (c64) ('--vignettes list' "
+        "shows the names).",
+    )
+    parser.add_argument(
         "--stop-before-exodus",
         action="store_true",
         help="Autoplay stops at the Castle of Death's gate, so you play the final "
@@ -331,6 +342,14 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"Unknown dungeon view: {args.dungeon}")
             print("Dungeon views: " + dungeon_view_listing())
             sys.exit(0 if args.dungeon.lower() == "list" else 2)
+    if args.vignettes is not None:
+        from py_exodus.assets import VIGNETTE_SETS, vignettes_listing
+
+        if args.vignettes.lower() == "list" or args.vignettes.lower() not in VIGNETTE_SETS:
+            if args.vignettes.lower() != "list":
+                print(f"Unknown vignettes: {args.vignettes}")
+            print("Vignettes: " + vignettes_listing())
+            sys.exit(0 if args.vignettes.lower() == "list" else 2)
     from py_exodus.paths import migrate_legacy_saves
 
     for copied in migrate_legacy_saves():
@@ -339,6 +358,7 @@ def main(argv: list[str] | None = None) -> None:
         autoplay=args.autoplay, trace=args.trace, tiles=args.tiles,
         music=args.music.lower() if args.music else None,
         dungeon=args.dungeon.lower() if args.dungeon else None,
+        vignettes=args.vignettes.lower() if args.vignettes else None,
         stop_before_exodus=args.stop_before_exodus,
     )
     try:

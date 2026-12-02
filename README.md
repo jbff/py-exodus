@@ -99,6 +99,7 @@ python3 -m py_exodus
 | `--tiles NAME` | Tile set: `ega` (default), `lairware`, `apple2`, `c64`, `mcga` or `ultima5`. `--tiles list` prints them. |
 | `--music NAME` | Soundtrack: `midi` (default) or `sid`, the C64's SID music. `--music list` prints them. |
 | `--dungeon NAME` | Dungeon view: `stone` (default) or `c64`, the C64 original's wireframe view. `--dungeon list` prints them. |
+| `--vignettes NAME` | Event pictures: `ours` (default) or `c64`, the C64 original's 11x11 tile scenes for the fountain, the rod, the Time Lord and the shrines, drawn with the chosen tile set. `--vignettes list` prints them. |
 | `--debug` | Enable the debug cheat menu (`F10`). |
 
 ## Controls
@@ -170,7 +171,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,938 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,958 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
@@ -180,7 +181,7 @@ The rest of the rules follow LairWare. Every rule decision, with its LairWare so
 
 1. **The game ends when Exodus falls,** as in the 8-bit originals. LairWare's play after the win is not ported. Each Card flickers its panel as it goes in. The ending is LairWare's: the congratulations, the colour flashes over the map, and the closing words fading in. An "EXODUS VANQUISHED" page with the move count and the party is added between the flashes and the closing words. A key closes the page, and another the closing words.
 2. **No starter party:** the roster starts empty. The Magical Orbs are gone.
-3. **Dungeons:** only the look differs. They are drawn in a first-person "Stone" view: torchlit stone blocks that fade with distance. `--dungeon c64` draws the C64 original's wireframe view instead, a pixel-exact port of its 1983 renderer (DDRW) from the c64-u3 research project. Both have close-up pictures for the fountains, the red-hot rod and the Time Lord, shown while each one's event lasts. The rules are LairWare's: there is no free map, `P` peers at a gem, and Vieda shows the level map.
+3. **Dungeons:** only the look differs. They are drawn in a first-person "Stone" view: torchlit stone blocks that fade with distance. `--dungeon c64` draws the C64 original's wireframe view instead, a pixel-exact port of its 1983 renderer (DDRW) from the c64-u3 research project. Both have close-up pictures for the fountains, the red-hot rod and the Time Lord, shown while each one's event lasts. `--vignettes c64` shows the C64 original's tile scenes in their place (FNTN, BRND, TIME), and its shrine scene (SHRN) over the map while a member is in a shrine. The rules are LairWare's: there is no free map, `P` peers at a gem, and Vieda shows the level map.
 4. **Spells:** no spell menu, as in the original: `C`, `Cast by whom?-`, `SPELL TYPE W/C-` for a Druid or Ranger, then `WIZARD SPELL-` or `CLERIC SPELL-` and the spell's letter from the spell book (`F1`, `F4`). The letters are fixed, A–P. `M.P. TOO LOW!` and `NOT HERE!` refuse before any target is asked.
 5. **Druids:** they regain 2 MP per tick, as the Book of Lore says.
 6. **Shrines:** as on the C64, a shrine asks for another offering after `SHAZAM!` until you offer 0 (LairWare takes one offering a visit).

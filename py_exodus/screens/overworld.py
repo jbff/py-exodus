@@ -2956,7 +2956,24 @@ class OverworldScreen(BaseScreen):
 
         if self.gem_view_active and self.game_map is not None:
             self._render_peer(surface, v_size)
+        if self.shrine_member is not None:
+            self._render_shrine_picture(surface, v_size)
         self._render_ztats(surface, v_size)
+
+    def _render_shrine_picture(self, surface: pygame.Surface, pane: int) -> None:
+        """``--vignettes c64``: the C64 original's shrine scene (SHRN) over
+        the map pane while a member is inside, from WHO ENTERS? to the
+        last offering (shrine_member). Ours has no shrine picture."""
+        from py_exodus.ui.vignettes import render_vignette, uses_c64
+
+        if not uses_c64(self.asset_mgr):
+            return
+        pic = getattr(self, "_shrine_pic", None)
+        if pic is None:
+            pic = self._shrine_pic = render_vignette(self.asset_mgr, "shrine")
+        if pic.get_width() != pane:
+            pic = pygame.transform.scale(pic, (pane, pane))
+        surface.blit(pic, (0, 0))
 
     def _render_peer(self, surface: pygame.Surface, pane: int) -> None:
         """Peer Gem picture over the map pane (LairWare DrawMiniMap, see
