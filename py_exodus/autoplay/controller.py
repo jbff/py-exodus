@@ -33,6 +33,7 @@ from py_exodus.autoplay.nav import (
     reachable_2d,
 )
 from py_exodus.autoplay.planner import (
+    death_gulch_marks_held,
     AMBROSIA_ENTRY_FOOD,
     ambrosia_trip_due,
     DEATH_GULCH_BRIBE_GOLD,
@@ -3087,7 +3088,7 @@ class AutoPlayController:
                 and (m.armor == ArmorType.EXOTIC or m.armors.get(ArmorType.EXOTIC, 0) > 0)
                 for m in party.members
             )
-            and all(m.marks[i] > 0 for m in living for i in (1, 2, 3))
+            and death_gulch_marks_held(party)
             and len(living) == len(party.members)
             # Raid until the Ambrosia trip is paid for and beyond: stopping
             # at 4500 left parties short of 4500 + food + keys, grinding

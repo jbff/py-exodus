@@ -947,22 +947,37 @@ def ambrosia_ready(party: Party) -> bool:
     )
 
 
+def death_gulch_marks_held(party: Party) -> bool:
+    """Every living member holds the Marks of Fire, Snake and Force: Death
+    Gulch raids are open (controller._wants_death_gulch)."""
+    return all(every_living_has_mark(party, i) for i in (1, 2, 3))
+
+
+def trip_gold_target(party: Party) -> int:
+    """Gold an Ambrosia trip sets out with. With all cards and Death Gulch
+    open to raids, a return trip's (return_trip_gold, up to
+    RETURN_TRIP_MAX_GOLD; user 2026-12-01: fewer, bigger trips; at 4,500
+    every return trip left at ~4,500, 5-6 small trips a game). Otherwise,
+    the cards trip and the trips before or between the marks (item 7, user
+    2026-11-25), whose gold comes from slow grinding: ambrosia_trip_gold."""
+    living = [m for m in party.members if not m.is_dead()]
+    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    if has_all_cards and death_gulch_marks_held(party):
+        return return_trip_gold(party)
+    return ambrosia_trip_gold(party)
+
+
 def ambrosia_trip_due(party: Party) -> bool:
     """Item 7's trip is due: Kings held by all, a reason (a card missing or
     a return-trip SHRINE_PLAN step left), everyone alive, the gold
-    (ambrosia_trip_gold) and the strength for the route."""
+    (trip_gold_target) and the strength for the route."""
     living = [m for m in party.members if not m.is_dead()]
     if not living or not all(m.marks[0] > 0 for m in party.members):
         return False
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     if has_all_cards and next_shrine_goal(party, RETURN_TRIP_STEPS) is None:
         return False
-    # With all cards the trip is a return trip for stats, and its gold is the
-    # return trip's (return_trip_gold, up to RETURN_TRIP_MAX_GOLD): gated at
-    # ambrosia_trip_gold it left at 4,500 every time, 5-6 small trips a game
-    # (user 2026-12-01: fewer, bigger trips).
-    trip_gold = return_trip_gold(party) if has_all_cards else ambrosia_trip_gold(party)
-    if len(living) < len(party.members) or party.gold < trip_gold:
+    if len(living) < len(party.members) or party.gold < trip_gold_target(party):
         return False
     return ambrosia_ready(party)
 

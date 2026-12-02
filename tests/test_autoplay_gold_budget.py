@@ -32,11 +32,13 @@ from py_exodus.autoplay.planner import (
     Goal,
     ambrosia_trip_due,
     ambrosia_trip_gold,
+    death_gulch_marks_held,
     evaluate_goal,
     next_shrine_goal,
     raid_gold_target,
     return_trip_cost,
     return_trip_gold,
+    trip_gold_target,
 )
 from py_exodus.constants import ArmorType, Transport, WeaponType
 from py_exodus.state_machine import StateMachine
@@ -132,6 +134,63 @@ def test_a_return_trip_no_longer_sails_at_the_first_trips_4500():
     _spread(party, return_trip_gold(party))
     assert ambrosia_trip_due(party)
     assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
+
+
+def test_trips_between_the_marks_keep_the_4500_gate():
+    """Item 7 (user 2026-11-25): with all cards but a mark still to fetch,
+    Death Gulch is shut to raids (controller._wants_death_gulch), so the
+    gold comes from slow grinding and a trip sets out at 4,500 as before.
+    The big budget applies only once the raids are open."""
+    party = _party()
+    for m in party.members:
+        m.marks = [1, 1, 0, 1]  # the Snake still to fetch
+    assert not death_gulch_marks_held(party)
+    assert trip_gold_target(party) == ambrosia_trip_gold(party) == AMBROSIA_SHRINE_BUDGET
+    _spread(party, AMBROSIA_SHRINE_BUDGET - 1)
+    assert not ambrosia_trip_due(party)
+    assert evaluate_goal(party, 0) != Goal.SAIL_WHIRLPOOL
+    _spread(party, AMBROSIA_SHRINE_BUDGET)
+    assert ambrosia_trip_due(party)
+    assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
+    # Every mark held: the raids are open and the trip waits for its budget.
+    for m in party.members:
+        m.marks = [1, 1, 1, 1]
+    assert death_gulch_marks_held(party)
+    assert trip_gold_target(party) == return_trip_gold(party) > AMBROSIA_SHRINE_BUDGET
+    assert not ambrosia_trip_due(party)
+    assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
+    # A dead member's missing mark doesn't count (the living raid).
+    for m in party.members:
+        m.marks = [1, 1, 0, 1]
+    from py_exodus.constants import Status
+
+    party.members[3].status = Status.DEAD
+    for m in party.members[:3]:
+        m.marks = [1, 1, 1, 1]
+    assert death_gulch_marks_held(party)
+
+
+def test_the_last_mark_turns_trips_to_raids_without_bouncing():
+    """At the last mark the gate jumps from 4,500 to the return trip's
+    budget: a party holding 6,000 then raids on (it doesn't sail with the
+    small purse), and nothing it does takes the mark back, so the goal
+    can't flip back to the 4,500 trip; at the budget it sails."""
+    party = _party()
+    for m in party.members:
+        m.marks = [1, 1, 1, 0]
+    _spread(party, 6000)
+    assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL  # between the marks
+    for m in party.members:
+        m.marks = [1, 1, 1, 1]  # the Force, fetched on the way instead
+    seen = []
+    while party.gold < return_trip_gold(party):
+        goal = evaluate_goal(party, DEATH_GULCH)
+        seen.append(goal)
+        assert goal == Goal.GRIND_AND_LEVEL, seen
+        assert party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP)
+        party.members[len(seen) % 4].gold += 860
+    assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
+    assert len(seen) == -(-(return_trip_gold(party) - 6000) // 860)
 
 
 def test_raiding_and_sailing_never_bounce_at_the_new_line():
