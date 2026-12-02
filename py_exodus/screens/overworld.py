@@ -620,13 +620,17 @@ class OverworldScreen(BaseScreen):
             or not (c.get("x") == self.party.x and c.get("y") == self.party.y)
         ]
 
+    def place_song(self) -> int | None:
+        """Sosaria's song; Ambrosia's ($0B: C64 $76A7, LairWare GoWhirlPool
+        ``gSongNext = 0x0B``)."""
+        if str(self.map_id) in ("13", "ambrosia"):
+            return sfx.SONG_AMBROSIA
+        return sfx.SONG_SOSARIA
+
     def _play_overworld_music(self) -> None:
         if self.audio is None:
             return
-        if str(self.map_id) in ("13", "ambrosia"):
-            self.audio.play_music("dungeon")
-        else:
-            self.audio.play_music("wander")
+        self.play_place_song()
 
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
@@ -852,6 +856,7 @@ class OverworldScreen(BaseScreen):
         input straight to the peer-gem adapter."""
         # The view owns input and the render override draws the gem picture.
         self.gem_view_active = True
+        self.peer_song()
 
     def _get_chest(self) -> None:
         """GET: pick the opening member, then check ONLY the party's own tile
@@ -946,6 +951,7 @@ class OverworldScreen(BaseScreen):
         def _spent(_member) -> None:
             self.text_log.add_message(PEER_MESSAGE)
             self.gem_view_active = True
+            self.peer_song()
 
         # The PEER cheat: the map at once, no question and no gem.
         if debug.CHEATS.free_peer:
@@ -1692,6 +1698,9 @@ class OverworldScreen(BaseScreen):
             self.error_tone()  # Incap, UltimaMain.c:1478
             return
         self.shrine_member = idx
+        # The shrine's song, kept while the member is inside (C64 $59D4,
+        # UltimaMain.c:1481 ``gSongCurrent = gSongNext = 0x0A``).
+        self.play_song(sfx.SONG_SHRINE)
         self.text_log.add_message(shrine.welcome(shrine.shrine_stat(self.party.x)))
         self.text_log.prompt(
             shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
@@ -1719,6 +1728,10 @@ class OverworldScreen(BaseScreen):
         self._shrine_close()
 
     def _shrine_close(self) -> None:
+        if self.shrine_member is not None:
+            # Out of the shrine: its song finishes its pass, then
+            # Ambrosia's (C64 $59D9, UltimaMain.c:1483 ``gSongNext = 0x0B``).
+            self.song_then_place()
         self.shrine_member = None
 
     def _enter_portal(self) -> None:

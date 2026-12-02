@@ -208,15 +208,17 @@ def test_pixel_text_scales_by_whole_pixels(pygame_setup):
 # Beat 1: the flashes
 # ---------------------------------------------------------------------------
 def test_lw_song_table_is_shared():
-    """One table of LairWare's song numbers (audio.LW_SONGS), read by the
-    intro's jukebox (UltimaGraphics.c:918) and the ending (song 10)."""
-    from py_exodus.audio import LW_SONGS, MUSIC_TRACKS
+    """One table of the original's song numbers as the MIDI soundtrack
+    names them (audio.LW_SONGS), read through the song numbers by the
+    intro's jukebox (the C64 title's order) and the ending (song 10)."""
+    from py_exodus.audio import LW_SONGS, MUSIC_TRACKS, TITLE_SONGS
     from py_exodus.screens import intro
 
     assert sorted(LW_SONGS) == [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]  # no Song_9
     assert len(set(LW_SONGS.values())) == 10
     assert all(name in MUSIC_TRACKS for name in LW_SONGS.values())
-    assert intro.VIEW_SONGS == tuple(LW_SONGS[n] for n in (1, 2, 3, 4, 5, 6, 7, 8, 10, 11))
+    assert intro.VIEW_SONGS == TITLE_SONGS
+    assert set(TITLE_SONGS) == set(LW_SONGS)
     assert LW_SONGS[10] == "alive" and LW_SONGS[11] == "fanfare"
     assert LW_SONGS[7] == "exodus" and LW_SONGS[8] == "rule britannia"
 

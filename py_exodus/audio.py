@@ -53,6 +53,80 @@ LW_SONGS: dict[int, str] = {
     11: "fanfare",
 }
 
+# --- The original's songs and where it plays them ----------------------------
+#
+# Ultima III numbers its songs (the C64's $58/$59, LairWare's gSongCurrent /
+# gSongNext; the numbers are the same). A song plays where the original plays
+# it (user ruling 2026-12-01, both soundtracks): the screens ask for a song
+# number, and the soundtrack chosen with --music decides what it sounds like.
+# Like the original, a song is either kept (it loops) or played once and
+# followed by another (``then``).
+
+SONG_SILENCE = 0
+SONG_SOSARIA = 1  # the overworld (C64 $5077, $6DBC, $777E)
+SONG_TOWNS = 2  # a town ($596A)
+SONG_CASTLES = 3  # Castle British ($5976)
+SONG_DUNGEON = 4  # a dungeon ($8B29, $8FDD, $9190)
+SONG_COMBAT = 5  # a fight, after its opening warble ($7F6B)
+SONG_SHOP = 6  # a merchant's GOOD DAY! ($6703); then the place's song ($670A)
+SONG_CASTLE_FIRE = 7  # Exodus's castle ($596F)
+SONG_LORD_BRITISH = 8  # WELCOME MY CHILD, once ($6742); then the castle's
+#: Shrines ($59D4), the Time Lord ($8E9E), fountains ($8F9A), the rod
+#: ($913E), a peer at a gem ($643A, $8DC1) and the end ($62AE).
+SONG_SHRINE = 10
+SONG_AMBROSIA = 11  # Ambrosia ($76A7), and after a shrine ($59D9)
+
+#: The C64 title screen's jukebox (BOOT $1218, in order, repeats and all):
+#: LairWare's View plays 1-8, 10, 11 once each; the C64 is the older.
+TITLE_SONGS: tuple[int, ...] = (1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 10, 10, 11)
+
+#: The soundtracks --music chooses from.
+SOUNDTRACKS: dict[str, str] = {
+    "midi": "the MIDI soundtrack (assets/sound)",
+    "sid": "the C64's SID music, Kenneth W. Arnold's original (assets/music/sid)",
+}
+DEFAULT_SOUNDTRACK = "midi"
+
+
+def soundtrack_listing() -> str:
+    """The '--music list' line: the default first, marked [default]."""
+    rest = [name for name in SOUNDTRACKS if name != DEFAULT_SOUNDTRACK]
+    return ", ".join([f"{DEFAULT_SOUNDTRACK} [default]", *rest])
+
+
+def sid_song_file(song: int) -> str:
+    """The SID rendering of ``song`` (scripts/render_sid_music.py)."""
+    return f"song_{int(song):02x}.ogg"
+
+
+def play_song(audio: Any, song: int, then: int | None = None) -> bool:
+    """Play the original's ``song`` on ``audio`` (None: nothing): kept
+    (looping) when ``then`` is None or the song itself, else once and then
+    ``then`` (0: silence). An audio object without songs plays the MIDI
+    track by name."""
+    if audio is None:
+        return False
+    fn = getattr(audio, "play_song", None)
+    if callable(fn):
+        return bool(fn(song, then))
+    name = LW_SONGS.get(int(song))
+    if name is None:
+        return False
+    once = then is not None and then != song
+    return bool(audio.play_music(name, loops=0 if once else -1))
+
+
+def then_song(audio: Any, song: int) -> None:
+    """The original's ``gSongNext = song`` alone: the song playing finishes
+    its pass, then ``song`` (kept) follows. At once when nothing plays."""
+    if audio is None:
+        return
+    fn = getattr(audio, "then_song", None)
+    if callable(fn):
+        fn(song)
+    else:
+        play_song(audio, song)
+
 
 class AudioManager:
     """Manages background music playback and sound effect caching and playback."""
@@ -63,12 +137,37 @@ class AudioManager:
         music_volume: float = 0.5,
         sfx_volume: float = 0.7,
         enabled: bool = True,
+        soundtrack: str = DEFAULT_SOUNDTRACK,
+        sid_dir: str | Path | None = None,
     ) -> None:
         self.sound_dir = Path(sound_dir)
         if not self.sound_dir.exists():
             alt = Path("assets/sound")
             if alt.exists():
                 self.sound_dir = alt
+        # --music: which soundtrack the original's songs sound like. A song
+        # the SID soundtrack lacks plays from the MIDI one.
+        self.soundtrack = soundtrack.lower() if soundtrack else DEFAULT_SOUNDTRACK
+        if self.soundtrack not in SOUNDTRACKS:
+            self.soundtrack = DEFAULT_SOUNDTRACK
+        self.sid_dir = (
+            Path(sid_dir) if sid_dir is not None
+            else self.sound_dir.parent / "music" / "sid"
+        )
+        # The original's two song variables: the song playing (gSongCurrent)
+        # and the one to play when it ends (gSongNext); None when no song
+        # was asked for (or the music was stopped).
+        self.current_song: int | None = None
+        self.next_song: int | None = None
+        # A kept song told to give way (then_song) does so at the end of
+        # its pass: this many seconds of music in.
+        self._song_switch_at: float | None = None
+        # The music's own clock (seconds played, pauses excluded).
+        self._music_started: float | None = None
+        self._music_paused_since: float | None = None
+        self._music_paused_total: float = 0.0
+        self._lengths: dict[str, float | None] = {}
+        self._once = False  # the current song plays once, then next_song
 
         self.music_volume = max(0.0, min(1.0, music_volume))
         self.sfx_volume = max(0.0, min(1.0, sfx_volume))
@@ -172,7 +271,18 @@ class AudioManager:
         loops: int = -1,
         volume: float | None = None,
     ) -> bool:
-        """Stream and play background music in a loop."""
+        """Stream and play background music in a loop (``loops`` repeats;
+        -1 forever). Outside the song bookkeeping: see ``play_song``."""
+        self.current_song = self.next_song = None
+        self._song_switch_at = None
+        return self._play_track(track_name, loops, volume)
+
+    def _play_track(
+        self,
+        track_name: str,
+        loops: int = -1,
+        volume: float | None = None,
+    ) -> bool:
         if not self.enabled:
             return False
 
@@ -200,8 +310,10 @@ class AudioManager:
                 music.set_volume(vol)
                 music.play(loops)
                 self.current_track = str(file_path)
+                self._start_music_clock()
                 if self._music_paused_until is not None:
                     music.pause()  # a long warble still plays: wait it out
+                    self._music_paused_since = time.monotonic()
                 return True
             except (NotImplementedError, AttributeError, pygame.error, Exception):
                 pass
@@ -218,9 +330,153 @@ class AudioManager:
 
         return False
 
+    # -- the original's songs -------------------------------------------------
+
+    def song_path(self, song: int) -> Path | None:
+        """The file ``song`` plays from in the chosen soundtrack: the SID
+        rendering, or (MIDI, or a SID song missing) the MIDI track. None
+        for a song the soundtrack has no music for."""
+        song = int(song)
+        if self.soundtrack == "sid":
+            sid = self.sid_dir / sid_song_file(song)
+            if sid.is_file():
+                return sid
+        name = LW_SONGS.get(song)
+        if name is None:
+            return None
+        path = self.resolve_sound_file(name)
+        return path if path is not None and path.exists() else None
+
+    def play_song(self, song: int, then: int | None = None) -> bool:
+        """The original's ``gSongCurrent = song; gSongNext = then``: play
+        ``song``, kept (looping) when ``then`` is None or the song itself,
+        else once and then ``then`` (kept; 0 is silence). Asking for the
+        song already kept never restarts it: a once-only ask lets it finish
+        its pass, then ``then`` follows. A song with no music is skipped
+        straight to ``then``."""
+        song = int(song)
+        then = song if then is None else int(then)
+        if not self.enabled:
+            return False
+        if song == SONG_SILENCE:
+            self.stop_music()
+            if then != SONG_SILENCE:
+                return self.play_song(then)
+            self.current_song = SONG_SILENCE
+            return True
+        path = self.song_path(song)
+        if path is None:
+            self.stop_music()
+            if then not in (song, SONG_SILENCE):
+                return self.play_song(then)
+            return False
+        if (self.current_song == song and self.current_track == str(path)
+                and self.music_busy()):
+            if then == song:
+                # Kept now: a pass about to end rolls on.
+                self._song_switch_at = None
+                self.next_song = song if self._once else None
+                return True
+            self.then_song(then)
+            return True
+        once = then != song
+        self._song_switch_at = None
+        self.current_track = None  # a new ask starts the song afresh
+        ok = self._play_track(str(path), loops=0 if once else -1)
+        self.current_song = song
+        self.next_song = then if once else None
+        self._once = once
+        return ok
+
+    def then_song(self, song: int) -> None:
+        """The original's ``gSongNext = song`` alone: the song playing
+        finishes its pass (a kept song, the pass it is in), then ``song``
+        is kept. At once when no song plays."""
+        song = int(song)
+        if not self.enabled:
+            return
+        if self.current_song in (None, SONG_SILENCE) or not self.music_busy():
+            self.play_song(song)
+            return
+        if song == self.current_song:
+            if self._once:
+                self.next_song = song  # it ends, then starts again, kept
+            return
+        self.next_song = song
+        if self._once:
+            return  # update() starts it when this pass ends
+        length = self._track_length(self.current_track)
+        if not length:
+            self.play_song(song)
+            return
+        played = self._music_elapsed()
+        self._song_switch_at = (int(played // length) + 1) * length
+
+    def _track_length(self, track: str | None) -> float | None:
+        """A track's length in seconds (cached; None when unknown)."""
+        if track is None:
+            return None
+        if track not in self._lengths:
+            length = None
+            try:
+                import soundfile
+
+                info = soundfile.info(track)
+                length = float(info.frames) / float(info.samplerate)
+            except Exception:
+                length = None
+            self._lengths[track] = length if length and length > 0 else None
+        return self._lengths[track]
+
+    def _start_music_clock(self) -> None:
+        self._music_started = time.monotonic()
+        self._music_paused_since = None
+        self._music_paused_total = 0.0
+
+    def _music_elapsed(self) -> float:
+        """Seconds of the current track played since it started (pauses
+        under a warble excluded)."""
+        if self._music_started is None:
+            return 0.0
+        now = time.monotonic()
+        paused = self._music_paused_total
+        if self._music_paused_since is not None:
+            paused += now - self._music_paused_since
+        return max(0.0, now - self._music_started - paused)
+
+    def _update_song(self) -> None:
+        """Once a frame: a song played once that has ended, or a kept song
+        at the end of the pass it was told to finish, gives way to the
+        next song."""
+        if self.next_song is None or self.current_song is None:
+            return
+        if self._music_paused_until is not None:
+            return  # under a warble: the music's clock is stopped too
+        if self._song_switch_at is not None:
+            if self._music_elapsed() + 1.0 / 120 >= self._song_switch_at:
+                self.play_song(self.next_song)
+            return
+        if not self._once:
+            return
+        try:
+            busy = bool(pygame.mixer.music.get_busy()) if self._mixer_initialized else False
+        except (NotImplementedError, AttributeError, pygame.error, Exception):
+            busy = False
+        if busy:
+            return
+        nxt = self.next_song
+        if nxt == SONG_SILENCE:
+            self.current_track = None
+            self.current_song, self.next_song = SONG_SILENCE, None
+            return
+        self.play_song(nxt)
+
     def stop_music(self) -> None:
         """Stop active background music."""
         self._music_paused_until = None  # stopped stays stopped
+        self.current_song = self.next_song = None
+        self._song_switch_at = None
+        self._music_started = None
         if self._mixer_initialized:
             try:
                 pygame.mixer.music.stop()
@@ -380,12 +636,16 @@ class AudioManager:
             if self.current_track is None:
                 return
             self.pause_music()
+            self._music_paused_since = time.monotonic()
         self._music_paused_until = until
 
     def _resume_music(self) -> None:
         if self._music_paused_until is None:
             return
         self._music_paused_until = None
+        if self._music_paused_since is not None:
+            self._music_paused_total += time.monotonic() - self._music_paused_since
+            self._music_paused_since = None
         self.unpause_music()
 
     def _stop_sfx(self) -> None:
@@ -414,6 +674,7 @@ class AudioManager:
         now = time.monotonic()
         if self._music_paused_until is not None and now >= self._music_paused_until:
             self._resume_music()
+        self._update_song()
         if not self._sfx_queue:
             return
         if not self.enabled:

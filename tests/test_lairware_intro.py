@@ -178,18 +178,24 @@ def test_the_intro_is_silent_with_sound_off(am):
 
 
 def test_the_view_is_a_jukebox(am):
-    """DemoUpdate: one song after another, in LW's order, each played once
-    (loops=0) and the next started when it ends."""
+    """The C64 title's jukebox (LairWare's DemoUpdate): one song after
+    another, in the C64's order, each played once (loops=0) and the next
+    started when it ends. An audio without songs plays the MIDI tracks by
+    name."""
+    from py_exodus.audio import LW_SONGS, TITLE_SONGS
+
+    assert intro_mod.VIEW_SONGS == TITLE_SONGS
     audio = FakeAudio()
     scr = IntroScreen(asset_mgr=am, audio=audio, view_only=True)
     scr.render(pygame.Surface((960, 600)))
     _run(scr, 1.0)
-    assert audio.current == intro_mod.VIEW_SONGS[0]
+    first, second = (LW_SONGS[n] for n in intro_mod.VIEW_SONGS[:2])
+    assert audio.current == first
     _run(scr, 1.0)
-    assert [e for e in audio.log if e[0] == "music"] == [("music", intro_mod.VIEW_SONGS[0])]
+    assert [e for e in audio.log if e[0] == "music"] == [("music", first)]
     audio.current = None  # the song ends
     _run(scr, 0.5)
-    assert audio.current == intro_mod.VIEW_SONGS[1]
+    assert audio.current == second
 
 
 def test_the_view_animates_tiles_at_the_game_pace(am):

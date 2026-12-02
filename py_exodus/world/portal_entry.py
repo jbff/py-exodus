@@ -63,6 +63,7 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
         audio.play_sfx(sfx.MOONGATE)
     screen.map_id = 0
     screen._load_world_map()
+    _place_song(screen)
     screen.party.x, screen.party.y = dx, dy
     screen.party.whirlpool_return = None
     for c in getattr(screen, "creatures", ()):
@@ -71,6 +72,16 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
     # Classic AutoSave on the way back (UltimaMain.c:3094-3104).
     _autosave(screen)
     return True
+
+
+def _place_song(screen) -> None:
+    """Back on Sosaria: its song (C64 $777E, LairWare GoWhirlPool
+    ``gSongNext = 1``). Music only; nothing without audio."""
+    if getattr(screen, "audio", None) is None:
+        return
+    play = getattr(screen, "play_place_song", None)
+    if callable(play):
+        play()
 
 
 def _autosave(screen) -> None:
@@ -120,6 +131,7 @@ def enter_portal(screen, x: int, y: int) -> bool:
         # at the portal's fixed start (maps.xml startx="1" starty="1").
         screen.map_id = dest_id
         screen._load_world_map()
+        _place_song(screen)
         screen.party.x, screen.party.y = start_x, start_y
         return True
 

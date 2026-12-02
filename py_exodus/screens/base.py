@@ -54,6 +54,38 @@ class BaseScreen(ABC):
         if audio is not None:
             audio.play_sfx(sfx.ERROR)
 
+    # -- the original's songs (audio.SONG_*) ---------------------------------
+
+    def place_song(self) -> int | None:
+        """The song the original keeps on this screen's place (None: no
+        place song)."""
+        return None
+
+    def play_song(self, song: int, then: int | None = None) -> None:
+        """Play the original's ``song`` here: kept, or once and then
+        ``then`` (see audio.play_song). Music only: nothing in the game
+        waits on it, and without audio (batches, tests) it does nothing."""
+        sfx.play_song(getattr(self, "audio", None), song, then)
+
+    def play_place_song(self) -> None:
+        """The place's own song, kept (on entering, back from a fight)."""
+        song = self.place_song()
+        if song is not None:
+            self.play_song(song)
+
+    def song_then_place(self) -> None:
+        """``gSongNext`` = the place's song: what plays now finishes its
+        pass, then the place's song (after a shop, a shrine, the Time
+        Lord)."""
+        song = self.place_song()
+        if song is not None:
+            sfx.then_song(getattr(self, "audio", None), song)
+
+    def peer_song(self) -> None:
+        """A peer at a gem (or Vieda): the vision's song once, then the
+        place's (C64 $643A, $8DC1; LairWare DrawMiniMap, DrawMiniDng)."""
+        self.play_song(sfx.SONG_SHRINE, then=self.place_song())
+
     def what_tone(self) -> None:
         """The original's WHAT? beep ($FE), LairWare's What()
         (UltimaMain.c:2771-2774, "was 0xFE")."""
@@ -85,6 +117,10 @@ class BaseScreen(ABC):
         run_hook = getattr(party, "run_autosave_hook", None)
         if callable(run_hook):
             run_hook()
+        # ...and the music stops (gSongCurrent = gSongNext = 0, 2809).
+        audio = getattr(self, "audio", None)
+        if audio is not None and hasattr(audio, "stop_music"):
+            audio.stop_music()
 
         if getattr(self.manager, "autoplay_enabled", False):
             self.manager.autoplay_enabled = False

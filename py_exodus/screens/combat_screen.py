@@ -177,7 +177,9 @@ class CombatScreen(BaseScreen):
         # any key; the key that opened the card never reached this screen.
         self._reset_idle()
         if self.audio is not None:
-            self.audio.play_music("combat")
+            # The fight's song (C64 $7F6B, UltimaSpellCombat.c:918), paused
+            # under the opening warbles below.
+            self.play_song(sfx.SONG_COMBAT)
             if not self._combat_start_played:
                 # The board drawn, the fight begins: the original's warbles
                 # ($7F59-$7F68).
@@ -787,18 +789,13 @@ class CombatScreen(BaseScreen):
                 self.text_log.add_message("Victory!")
                 self.text_log.add_message("Press Enter to continue.")
                 if self.audio is not None:
-                    # Music-class fanfare goes through play_music so the
-                    # single music stream stops the combat theme before
-                    # starting. User ruling (2026-11-10): a C64-style victory
-                    # sting plays ONCE — pygame loops counts REPEATS, so
-                    # loops=0 is the loop-once idiom. (British's castle keeps
-                    # its looping fanfare via the town map theme path,
-                    # town.py _play_town_music; Java's looping Sound.FANFARE,
-                    # Sound.java:48, exists for that map theme, not this
-                    # sting.)
-                    self.audio.play_music("fanfare", loops=0)
-                    # ****VICTORY!****: the original's warbles ($8371-$8386),
-                    # over the Fanfare (both kept, user ruling 2026-12-01).
+                    # The original's victory: the music stops for
+                    # ****VICTORY!****'s warbles ($8352-$8386; LairWare
+                    # Victory, UltimaSpellCombat.c:850), then the place's
+                    # song starts again (here when the fight closes). It
+                    # plays no fanfare (user ruling 2026-12-01: the
+                    # original's music at the original's triggers).
+                    self.audio.stop_music()
                     self.audio.play_sfx(sfx.VICTORY)
             elif self.arena.is_defeat:
                 # Message parity (item 3): Java writes NO string on a wipe —

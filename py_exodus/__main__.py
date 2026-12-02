@@ -10,7 +10,7 @@ import pygame
 
 from py_exodus import debug
 from py_exodus.assets import AssetManager
-from py_exodus.audio import AudioManager, set_cue_sink
+from py_exodus.audio import DEFAULT_SOUNDTRACK, AudioManager, set_cue_sink
 from py_exodus.autoplay import AutoPlayController
 from py_exodus.constants import (
     BASE_HEIGHT,
@@ -40,6 +40,7 @@ class GameApp:
         seed: int | None = None,
         trace: bool = False,
         tiles: str | None = None,
+        music: str | None = None,
         **kwargs: Any,
     ) -> None:
         self.scale = scale
@@ -80,7 +81,13 @@ class GameApp:
             pass
 
         sound_path = self.asset_mgr.assets_dir / "sound"
-        self.audio = AudioManager(sound_dir=sound_path, enabled=sound_enabled)
+        # --music: the soundtrack the original's songs play from.
+        self.audio = AudioManager(
+            sound_dir=sound_path,
+            enabled=sound_enabled,
+            soundtrack=music or DEFAULT_SOUNDTRACK,
+            sid_dir=self.asset_mgr.assets_dir / "music" / "sid",
+        )
         set_cue_sink(self.audio)  # the sound effects game logic cues
 
         # State machine
@@ -225,6 +232,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Draw with a LairWare tile set ('--tiles list' shows the names).",
     )
+    parser.add_argument(
+        "--music",
+        metavar="NAME",
+        default=None,
+        help="Play the MIDI soundtrack (midi, the default) or the C64's SID "
+        "music (sid) ('--music list' shows the names).",
+    )
     return parser.parse_args(argv)
 
 
@@ -244,11 +258,22 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"Unknown tile set: {args.tiles}")
             print("Tile sets: " + tileset_listing())
             sys.exit(0 if args.tiles.lower() == "list" else 2)
+    if args.music is not None:
+        from py_exodus.audio import SOUNDTRACKS, soundtrack_listing
+
+        if args.music.lower() == "list" or args.music.lower() not in SOUNDTRACKS:
+            if args.music.lower() != "list":
+                print(f"Unknown soundtrack: {args.music}")
+            print("Soundtracks: " + soundtrack_listing())
+            sys.exit(0 if args.music.lower() == "list" else 2)
     from py_exodus.paths import migrate_legacy_saves
 
     for copied in migrate_legacy_saves():
         print(f"Copied your save to {copied}")
-    app = GameApp(autoplay=args.autoplay, trace=args.trace, tiles=args.tiles)
+    app = GameApp(
+        autoplay=args.autoplay, trace=args.trace, tiles=args.tiles,
+        music=args.music.lower() if args.music else None,
+    )
     try:
         app.run()
     except KeyboardInterrupt:

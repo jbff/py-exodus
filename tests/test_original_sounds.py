@@ -123,7 +123,8 @@ def test_every_sound_constant_the_code_plays_ships():
     shipped sound is played somewhere."""
     text = "\n".join(p.read_text(encoding="utf-8") for p in Path("py_exodus").rglob("*.py")
                      if p.name != "audio.py")
-    used = {getattr(sfx, n) for n in re.findall(r"\bsfx\.([A-Z][A-Z_]+)\b", text)}
+    # (sfx.SONG_* are the original's song numbers: music, not sounds.)
+    used = {getattr(sfx, n) for n in re.findall(r"\bsfx\.(?!SONG_)([A-Z][A-Z_]+)\b", text)}
     assert used <= set(sfx.SOUND_EFFECTS)
     used |= {sfx.attack_sound(n) for n in range(4)}  # combat_screen: attack_sound(slot)
     used |= {spell_sound(s) for s in Spell}  # spell_cast_sounds

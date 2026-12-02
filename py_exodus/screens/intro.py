@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Iterator
 import pygame
 
 from py_exodus import audio as sfx
-from py_exodus.audio import LW_SONGS
+from py_exodus.audio import SONG_SILENCE, TITLE_SONGS, play_song
 from py_exodus.screens.base import BaseScreen
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.text_log import get_hud_font
@@ -39,8 +39,10 @@ if TYPE_CHECKING:
 
 TICK = 1 / 60.0
 DEMO_COLS, DEMO_ROWS = 19, 6
-# The View's songs: DemoUpdate's songnum order (UltimaGraphics.c:918).
-VIEW_SONGS = tuple(LW_SONGS[n] for n in (1, 2, 3, 4, 5, 6, 7, 8, 10, 11))
+# The View's songs, each played once in turn: the C64 title screen's
+# jukebox (audio.TITLE_SONGS, BOOT $10EF), which LairWare's DemoUpdate
+# (UltimaGraphics.c:918) plays without the repeats.
+VIEW_SONGS = TITLE_SONGS
 # FightScene's frame order (animorder) and its three passes.
 _ANIM_ORDER = (0, 1, 2, 3, 2)
 
@@ -442,7 +444,7 @@ class IntroScreen(BaseScreen):
         if self.audio is None or not getattr(self.audio, "enabled", False):
             return
         if not self.audio.music_busy():
-            self.audio.play_music(VIEW_SONGS[self.song % len(VIEW_SONGS)], loops=0)
+            play_song(self.audio, VIEW_SONGS[self.song % len(VIEW_SONGS)], then=SONG_SILENCE)
             self.song += 1
 
     def _tile_name(self, value: int) -> str | None:

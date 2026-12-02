@@ -1,6 +1,7 @@
 """Music invariant tests: only ONE music track may play at a time.
 
-Regression coverage for the victory-fanfare overlap bug (2026-11-10):
+Regression coverage for the victory-fanfare overlap bug (2026-11-10; the
+victory has played no fanfare since 2026-12-01, as in the original):
 CombatScreen played the music-class Fanfare.ogg through play_sfx (a
 mixer.Sound on a mixer channel), so it stacked on top of the looping
 mixer.music combat theme — and stacked again on every victory. The
@@ -140,16 +141,16 @@ def test_sfx_still_play_over_music(pygame_setup, mock_mixer):
         assert len(_music_calls(mock_mixer, n)) == counts_before[n]
 
 
-def test_victory_fanfare_routes_through_music_stream(
+def test_victory_stops_the_music_for_its_warbles(
     pygame_setup, mock_mixer, asset_mgr, sample_party
 ):
-    """Combat victory plays the fanfare as the single music track, not an SFX.
-
-    The user's overlap scenario: combat music (mixer.music) is looping while
-    the victory fanfare fired through a mixer.Sound channel. Real flow:
-    CombatScreen.on_enter -> play_music("combat"), then the victory branch
-    in _execute_action.
+    """The original's victory (user ruling 2026-12-01, original music at the
+    original's triggers): the combat song stops and ****VICTORY!****'s
+    warbles play in the silence (C64 $8352-$8386; LairWare Victory,
+    UltimaSpellCombat.c:850); no fanfare starts on the music stream, and
+    nothing music-class goes through a Sound channel.
     """
+    from py_exodus import audio as sfx
     from py_exodus.world.loader import MapLoader
 
     loader = MapLoader(asset_mgr)
@@ -168,10 +169,9 @@ def test_victory_fanfare_routes_through_music_stream(
     )
     sm.push_screen(combat)  # StateMachine.push_screen invokes on_enter
     assert combat.arena is not None
+    assert audio.current_song == sfx.SONG_COMBAT
+    assert audio.current_track is not None and "Combat" in audio.current_track
 
-    # A real combat turn executes in the arena; for this test we only need
-    # the victory branch of _execute_action, so stub the arena turn and
-    # force the finished/victory state the branch reads.
     res_stub = MagicMock()
     res_stub.attack_res = None
     res_stub.spell_res = None
@@ -181,33 +181,17 @@ def test_victory_fanfare_routes_through_music_stream(
 
     combat._execute_action(Action.pass_turn())
 
-    # on_enter played "combat", victory then swapped in "fanfare" on the
-    # single music stream — never a Sound channel.
-    assert audio.current_track is not None and "Fanfare" in audio.current_track
-    play_index = [i for i, c in enumerate(mock_mixer.method_calls)
-                  if c[0] == "music.play"]
-    stop_index = [i for i, c in enumerate(mock_mixer.method_calls)
-                  if c[0] == "music.stop"]
-    assert len(play_index) == 2, (
-        "combat theme + fanfare = exactly two music stream starts"
-    )
-    # Victory sting plays ONCE (user ruling): pygame loops counts REPEATS,
-    # so loop-once is play(loops=0). The on_enter combat theme keeps the
-    # default infinite loop; the sting call must not.
-    sting_call = mock_mixer.method_calls[max(play_index)]
-    assert sting_call.args == (0,), (
-        f"victory sting must be the loop-once idiom play(0), got {sting_call!r}"
-    )
-    assert play_index[0] != max(play_index) and (
-        mock_mixer.method_calls[play_index[0]].args == (-1,)
-    ), "combat theme stays looping (default)"
-    assert stop_index and max(stop_index) < max(play_index), (
-        "fanfare must stop the combat theme before starting"
-    )
+    assert audio.current_track is None and audio.current_song is None
+    play_index = [i for i, c in enumerate(mock_mixer.method_calls) if c[0] == "music.play"]
+    stop_index = [i for i, c in enumerate(mock_mixer.method_calls) if c[0] == "music.stop"]
+    assert len(play_index) == 1, "the combat song only: no fanfare"
+    assert stop_index and max(stop_index) > play_index[0], "the victory stops it"
     assert not [c for c in mock_mixer.Sound.call_args_list
                 if str(c.args[0]).endswith(".ogg")], (
         "no track may fire through a mixer.Sound channel"
     )
+    assert [c for c in mock_mixer.Sound.call_args_list
+            if str(c.args[0]).endswith(f"{sfx.VICTORY}.wav")], "the warbles play"
 
 
 def test_source_scan_no_music_tracks_through_sfx():

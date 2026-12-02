@@ -149,7 +149,11 @@ class DungeonScreen(BaseScreen):
         # starts its idle count afresh (UltimaMain.c:1040).
         self._idle_time = 0.0
         if self.audio is not None:
-            self.audio.play_music("dungeon")
+            self.play_place_song()
+
+    def place_song(self) -> int | None:
+        """A dungeon's song (C64 $8B29, UltimaDngn.c:93)."""
+        return sfx.SONG_DUNGEON
 
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
@@ -172,6 +176,7 @@ class DungeonScreen(BaseScreen):
             elif self._picture == "timelord":
                 self._idle_time = 0.0
                 self._picture = None  # WaitKeyMouse (UltimaDngn.c:218)
+                self.song_then_place()  # gSongNext = 4 (UltimaDngn.c:222)
             return
 
         if event.type != pygame.KEYDOWN:
@@ -200,6 +205,7 @@ class DungeonScreen(BaseScreen):
         # ImageGoAway(); ... DrawDungeon();`` -- the key is swallowed.
         if self._picture == "timelord":
             self._picture = None
+            self.song_then_place()  # gSongNext = 4 (UltimaDngn.c:222)
             return
 
         if self.text_log.is_waiting_for_input:
@@ -373,7 +379,12 @@ class DungeonScreen(BaseScreen):
             return
         if self.manager is not None and self.manager.current_screen is not self:
             return
+        # His song while he speaks; when his words are done it finishes
+        # its pass, then the dungeon's (C64 $8E9E, $8F37; UltimaDngn.c:215,
+        # 222).
+        self.play_song(sfx.SONG_SHRINE)
         if realtime.autoplay_on(self):
+            self.song_then_place()
             return
         self._picture = "timelord"
 
@@ -387,14 +398,19 @@ class DungeonScreen(BaseScreen):
         to the ``ImageGoAway()`` of the key that leaves (233): for as long
         as the question is asked, and no longer."""
         self._picture = "fountain"
+        # The fountain's song while the question is asked (C64 $8F9A,
+        # UltimaDngn.c:225); re-asking keeps it playing.
+        self.play_song(sfx.SONG_SHRINE)
 
         def _on_who(who: str) -> None:
             self._picture = None
             try:
                 n = int(who.strip())
             except ValueError:
+                self.play_place_song()  # leaving: the dungeon's (C64 $8FDD, 232)
                 return
             if not 1 <= n <= 4:
+                self.play_place_song()
                 return
             member = self.party.get_member(n - 1)
             if member is None or member.is_disabled():
@@ -425,9 +441,14 @@ class DungeonScreen(BaseScreen):
         The rod's picture is up from ``ImageDisplay(6, TRUE)`` (300) to the
         ``mark: ImageGoAway()`` every answer ends in (308-309)."""
         self._picture = "rod"
+        # The rod's song while the question is asked (C64 $913E,
+        # UltimaDngn.c:298); every answer ends it for the dungeon's (C64
+        # $9190, UltimaDngn.c:307).
+        self.play_song(sfx.SONG_SHRINE)
 
         def _on_who(who: str) -> None:
             self._picture = None
+            self.play_place_song()
             try:
                 n = int(who.strip())
             except ValueError:
@@ -561,6 +582,7 @@ class DungeonScreen(BaseScreen):
         """Show the level map (dPeer, or Vieda: UltimaSpellCombat.c:322-327,
         ``if (Party[3] == 1) DrawMiniDng(0)``).  It owns the input."""
         self.gem_view_active = True
+        self.peer_song()
         self._gem_view_time = 0.0
 
     def _close_gem_view(self) -> None:
@@ -753,7 +775,7 @@ class DungeonScreen(BaseScreen):
         if self.audio is not None:
             self.audio.enabled = not self.audio.enabled
             if self.audio.enabled:
-                self.audio.play_music("dungeon")
+                self.play_place_song()
             else:
                 self.audio.stop_music()
         self._consume_turn()

@@ -169,16 +169,30 @@ class TownScreen(BaseScreen):
             self.game_map, self.asset_mgr, getattr(self.party, "exodus_cards_status", 0)
         )
 
+    def place_song(self) -> int | None:
+        """The original's songs on entering (C64 $5963-$5978, LairWare
+        UltimaMain.c:1506-1519): a castle's ($03, Castle British), Exodus's
+        castle's ($07, Castle Fire), else a town's ($02; Devil Guard and
+        Death Gulch are towns)."""
+        m_id = str(self.map_id).lower()
+        if m_id in ("1", "british", "castle"):
+            return sfx.SONG_CASTLES
+        if m_id in ("2", "exodus"):
+            return sfx.SONG_CASTLE_FIRE
+        return sfx.SONG_TOWNS
+
     def _play_town_music(self) -> None:
         if self.audio is None:
             return
-        m_id = str(self.map_id).lower()
-        if m_id in ("1", "british", "castle"):
-            self.audio.play_music("fanfare")
-        elif m_id in ("2", "7", "10", "exodus", "devil", "death"):
-            self.audio.play_music("exodus")
-        else:
-            self.audio.play_music("towns")
+        self.play_place_song()
+
+    def _shop_music_ends(self) -> None:
+        """A merchant done with: the shop's song finishes its pass, then
+        the place's (C64 $670A, UltimaMain.c:2329 ``gSongNext =
+        Party[3]``)."""
+        if self.audio is None:
+            return
+        self.song_then_place()
 
     def get_current_map_coords(self) -> tuple[int, int]:
         """Party-standing tile in this town (Java GameScreen.getCurrentMapCoords)."""
@@ -866,6 +880,9 @@ class TownScreen(BaseScreen):
         Experience more!". There is NO resurrection here: Java's resurrect
         loop in ``ConversationDialog.java:133-160`` is commented out.
         """
+        # WELCOME MY CHILD: Lord British's song, once, then the castle's
+        # again (C64 $6742 sets $58 alone; UltimaMain.c:2349).
+        self.play_song(sfx.SONG_LORD_BRITISH, then=self.place_song())
         target = speaker
         if target is None:
             target = self.party.active_member
@@ -888,7 +905,8 @@ class TownScreen(BaseScreen):
     def _start_vendor_shopping(self, vendor: VendorDef, buyer: PartyMember | None = None) -> None:
         """Interactive shopping dialog stream with vendor via TextLog."""
         if self.audio is not None:
-            self.audio.play_music("shopping")
+            # GOOD DAY!: the shop's song (C64 $6703, UltimaMain.c:2325).
+            self.play_song(sfx.SONG_SHOP)
 
         # Per-class vendor dialogs (Java VendorClassSet.getVendorImpl,
         # vendor/VendorClassSet.java:58-94): FOOD, TAVERNINFO, ORACLEINFO and
@@ -900,7 +918,7 @@ class TownScreen(BaseScreen):
             shopper,
             self.text_log,
             screen=self,
-            on_end=self._play_town_music,
+            on_end=self._shop_music_ends,
         ):
             return
 
@@ -917,13 +935,13 @@ class TownScreen(BaseScreen):
             c = choice.strip().lower()
             if not c or c == "bye":
                 self.text_log.add_message("Good journey to thee!")
-                self._play_town_music()
+                self._shop_music_ends()
                 return
 
             item = vendor.get_item(c)
             if item is None:
                 self.text_log.add_message("We have no such ware.")
-                self._play_town_music()
+                self._shop_music_ends()
                 return
 
             if self.party.gold < item.price:
@@ -982,13 +1000,13 @@ class TownScreen(BaseScreen):
                 else:
                     self.text_log.add_message(f"Bought {item.name}!")
 
-            self._play_town_music()
+            self._shop_music_ends()
 
         self.text_log.prompt(
             "What wouldst thou buy? (Choice):",
             callback=_on_choice,
             single_char=True,
-            on_cancel=self._play_town_music,
+            on_cancel=self._shop_music_ends,
         )
 
     def _look(self) -> None:
@@ -1149,6 +1167,7 @@ class TownScreen(BaseScreen):
         def _spent(_member) -> None:
             self.text_log.add_message(PEER_MESSAGE)
             self.gem_view_active = True
+            self.peer_song()
 
         # The PEER cheat: the map at once, no question and no gem.
         if debug.CHEATS.free_peer:
@@ -1186,6 +1205,7 @@ class TownScreen(BaseScreen):
         OverworldScreen._show_vieda_view."""
         # The view owns input; the render override draws the gem picture.
         self.gem_view_active = True
+        self.peer_song()
 
     def _prompt_hand_equipment(self) -> None:
         """LairWare HandEquip (UltimaMain.c:1744-1944): food, gold,

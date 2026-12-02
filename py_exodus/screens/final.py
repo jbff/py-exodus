@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.audio import LW_SONGS, cue
+from py_exodus.audio import SONG_SHRINE, cue, play_song
 from py_exodus.entities.party import PartyDeathException
 from py_exodus.screens.base import BaseScreen
 from py_exodus.special_commands import INCAPACITATED
@@ -384,8 +384,9 @@ class FinalScreen(BaseScreen):
         """After the fourth card's flicker: the song, the congratulations,
         then the flashes (UltimaMisc.c:2361-2392)."""
         # gSongCurrent = gSongNext = 10 (UltimaMisc.c:2362).
+        # (C64 $62AE in the END overlay.)
         if self.audio is not None:
-            self.audio.play_music(LW_SONGS[10])
+            play_song(self.audio, SONG_SHRINE)
         text_log = getattr(self.return_screen, "text_log", None)
         if text_log is not None:
             for line in congratulation_lines(self.party):
