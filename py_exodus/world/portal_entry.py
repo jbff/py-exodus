@@ -113,12 +113,18 @@ def enter_portal(screen, x: int, y: int) -> bool:
     start_y = portal.start_y
     is_overworld = hasattr(screen, "_load_world_map")
 
-    # Dawn is reachable only during a double new moon (GameScreen.java:544-547).
+    # Dawn is reachable only during a double new moon. Otherwise LairWare
+    # answers Enter with "<-WHAT?" and the error tone (UltimaMain.c:1458 ->
+    # What2, :2776-2779; the C64's $520F).
     if dest_id == 11 and hasattr(screen, "trammel_phase"):
         if screen.trammel_phase != 0 or screen.felucca_phase != 0:
-            screen.text_log.add_message(
-                "The mythical city of Dawn only appears during a double new moon!"
-            )
+            from py_exodus import audio as sfx
+            from py_exodus.c64_text import WHAT_ARROW
+
+            screen.text_log.add_message(WHAT_ARROW)
+            audio = getattr(screen, "audio", None)
+            if audio is not None:
+                audio.play_sfx(sfx.ERROR)
             return True
 
     if dest_id == getattr(screen, "map_id", None):

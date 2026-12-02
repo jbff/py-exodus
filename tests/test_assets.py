@@ -30,7 +30,10 @@ def test_tile_frames():
         f = am.get_tile_surface("water", frame=i)
         assert f.get_width() == 16 and f.get_height() == 16
     w0, w1 = am.tiles["water"][0], am.tiles["water"][1]
-    assert w1.get_at((3, 0)) == w0.get_at((3, 1))  # scrolled up a pixel
+    # ScrollShape (UltimaGraphics.c:484-499) scrolls down, the bottom row
+    # wrapping to the top (the C64's $491B too).
+    assert w1.get_at((3, 1)) == w0.get_at((3, 0))
+    assert w1.get_at((3, 0)) == w0.get_at((3, 15))
 
     # Test modulo wrap-around for animation frames
     f_wrapped = am.get_tile_surface("water", frame=16)
@@ -40,6 +43,11 @@ def test_tile_frames():
     assert len(am.tiles["exodus"]) == 4
     assert len(am.tiles["wall"]) == 1
     assert len(am.tiles["fighter"]) == 2
+
+    # AnimateTiles (UltimaMain.c:3384-3407) swaps the whirlpool (temp 62 ->
+    # 24) and never reaches the pirate.
+    assert len(am.tiles["whirlpool"]) == 2
+    assert len(am.tiles["pirate"]) == 1
 
 
 def test_tile_attributes_and_rules():

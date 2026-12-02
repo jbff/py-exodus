@@ -323,7 +323,10 @@ def tileset_listing() -> str:
     rest = [name for name in LAIRWARE_TILESETS if name != DEFAULT_TILESET]
     return ", ".join([f"{DEFAULT_TILESET} [default]", *rest])
 # LairWare tile indexes that animate, and how (UltimaMain.c FullUpdate):
-LW_SWAPPED = {6, 7, 11, 13, 14, 15, *range(16, 31), 63}  # two cells side by side
+# AnimateTiles (UltimaMain.c:3384-3407): temp 0x44/0x46 swap the serpent and
+# Man-O-War (13, 14; the pirate, 15, is never reached), and temp 62 is
+# turned into 24, the whirlpool (12).
+LW_SWAPPED = {6, 7, 11, 12, 13, 14, *range(16, 31), 63}  # two cells side by side
 LW_SCROLL_STEP = {0: 1, 33: 1, 32: 2, 34: 2}  # water, lava: slow; field, moongate: fast
 LW_EXODUS = 31  # four light frames at column 5, rows 0-3 (ExodusLights)
 
@@ -497,11 +500,14 @@ class AssetManager:
             return surf
 
         def scrolled(base: pygame.Surface, step: int) -> list[pygame.Surface]:
+            # ScrollShape (UltimaGraphics.c:484-499): ScrollRect(0, amount)
+            # moves the picture down, the bottom rows wrapping to the top
+            # (the C64's $491B too).
             frames = []
             for off in range(0, TILE_SIZE, step):
                 f = pygame.Surface(size)
-                f.blit(base, (0, -off))
-                f.blit(base, (0, TILE_SIZE - off))
+                f.blit(base, (0, off))
+                f.blit(base, (0, off - TILE_SIZE))
                 frames.append(f)
             return frames
 

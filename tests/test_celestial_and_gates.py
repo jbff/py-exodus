@@ -36,7 +36,7 @@ def test_dawn_portal_conjunction_restriction(asset_mgr, party):
     ow.moon_phase = 10
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, unicode="e"))
     assert not ow.is_finished
-    assert any("Dawn" in msg for msg in ow.text_log.history)
+    assert any("<-WHAT?" in msg for msg in ow.text_log.history)  # LairWare What2 (UltimaMain.c:1458)
 
     # When moons ARE (0, 0), e.g. moon_phase = 0
     ow.moon_phase = 0
