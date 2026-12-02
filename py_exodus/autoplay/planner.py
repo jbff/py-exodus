@@ -128,6 +128,14 @@ TORCH_PACK_PRICE = 30
 # the last key, so the old needed+2 budget (4 keys) turned back five tiles
 # short of (6,6) on four visits running.
 AMBROSIA_CARD_KEYS = AMBROSIA_RETURN_KEYS
+# Keys are bought in bulk while the party is rich (user 2026-12-01: "buy a
+# buttload when we can ... if we do start to get down < 10 keys again, we
+# can buy another buttload with gold from raids"). One Ambrosia cycle uses
+# ~6 raid keys (a 4,500-6,000 gold trip at ~860 gold a raid key) plus the
+# trip's 8, and the Death Gulch gate wants 4 held after it: 20. Under 10
+# the next trip's 8 would leave the gate short, so restock there.
+KEY_BULK_STOCK = 20
+KEY_RESTOCK = 10
 
 
 def alcort_wisdom_gap(party: Party) -> int | None:
@@ -422,6 +430,29 @@ def _death_gulch_keys_goal(party: Party, living: list, cur_map_id: int) -> Goal 
     # Already at the guild: stock up for every raid still to come, one key
     # at a time while the bribe gold survives each purchase.
     if cur_map_id in GUILD_TOWN_IDS and keys < death_gulch_key_stock(party):
+        return Goal.BUY_KEYS
+    return None
+
+
+def _bulk_keys_goal(party: Party, living: list, cur_map_id: int, has_all_cards: bool) -> Goal | None:
+    """BUY_KEYS to buy keys in bulk (KEY_BULK_STOCK), else None.
+
+    At a guild: keep buying up to the bulk stock while the guards' bribe
+    gold survives each purchase, even if that drops the party under an
+    Ambrosia trip's gold (it raids again first; user 2026-12-01).
+    Elsewhere: under KEY_RESTOCK, go to a guild only with the gold for the
+    whole bulk above the bribe gold. A purchase moves gold and the bulk's
+    price together, so a restock, once it fires, holds until the stock is
+    full; and full, it fires again only after 11 keys are used, so raids
+    (one key each) can't bounce it (the ccd5f52 key/raid loop)."""
+    if has_all_cards and return_trip_cost(party) == 0:
+        return None  # keys have no use left
+    keys = sum(m.keys for m in living)
+    if keys >= KEY_BULK_STOCK:
+        return None
+    if cur_map_id in GUILD_TOWN_IDS and party.gold >= DEATH_GULCH_BRIBE_GOLD + 50:
+        return Goal.BUY_KEYS
+    if keys < KEY_RESTOCK and party.gold >= DEATH_GULCH_BRIBE_GOLD + 50 * (KEY_BULK_STOCK - keys):
         return Goal.BUY_KEYS
     return None
 
@@ -1061,6 +1092,9 @@ def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
     # Ambrosia as soon as the gold is there (item 7), not inside a dungeon
     # (a mark trip is seen through) or Castle Exodus.
     if cur_map_id not in (2, 14, 15, 16, 17, 18, 19, 20):
+        keys_goal = _bulk_keys_goal(party, living, cur_map_id, has_all_cards)
+        if keys_goal is not None:
+            return keys_goal
         trip_goal = _ambrosia_trip_goal(party, living)
         if trip_goal is not None:
             return trip_goal

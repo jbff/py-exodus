@@ -435,11 +435,12 @@ def test_ambrosia_monster_table_matches_the_map(am):
 
 
 def _trip_party(level: int = 6, gold: int = 6000):
-    """Kings and exotics, no other mark, no card, fed, 8 keys."""
+    """Kings and exotics, no other mark, no card, fed, the bulk key stock
+    (planner.KEY_BULK_STOCK, 20)."""
     party = _party(level=level, marks=(1, 0, 0, 0))
     party.map_id = 0
     for m in party.members:
-        m.keys = 2
+        m.keys = 5
         m.food = 300
     party.gold = gold
     return party
@@ -481,7 +482,8 @@ def test_ambrosia_before_the_marks_once_the_gold_is_there():
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
     # Keys and food first, as the card trip always did.
     party = _trip_party()
-    party.members[0].keys = 0
+    for m in party.members:
+        m.keys = 1
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
     # Never out of a mark dungeon for it, and never before Kings.
     party = _trip_party()
