@@ -158,7 +158,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 
 - **Reproducible:** a seed replays the same game every time, in any batch. Live play runs on the clock, so it doesn't replay.
 - **Output:** each seed prints `WON@<steps>`, `WIPED@<steps>` or `STEP_CAP@<steps>`, and writes a trace.
-- **Trace rows:** each row records the position, the game turn, the goal, the party's state, the key pressed, the subgoal (`sub`), and `why`, which names the autoplay code that chose that key. A loop or stall in a trace therefore points at the code that caused it.
+- **Trace rows:** each row records the position, the game turn, the goal, the party's state, the key pressed, the subgoal (`sub`), and `why`, which names the autoplay code that chose that key. A loop or stall in a trace therefore points at the code that caused it. Each trip autoplay plans on the map gets a `trip` row of its own: where to, the cost and the legs (or that none was found).
 - **Utilities:**
   - `scripts/autoplay_atlas.py` summarizes traces.
   - `scripts/render_maps.py` renders the JSON maps to PNGs in `maps_rendered/`.
@@ -170,7 +170,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,949 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,952 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

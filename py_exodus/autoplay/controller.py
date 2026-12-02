@@ -3760,10 +3760,10 @@ class AutoPlayController:
         self._trip_frigates = frozenset(frig)
         self._trip_planned_at = self._ow_turn
         self._trip_stuck = 0
-        if self.tracer is not None and hasattr(self.tracer, "note"):
+        if self.tracer is not None:
             self.tracer.note(
                 "trip",
-                None if plan is None else {
+                {"dest": dest.label, "found": False} if plan is None else {
                     "dest": dest.label,
                     "cost": round(plan.cost, 1),
                     "legs": [(leg.mode.name, leg.end, leg.action) for leg in plan.legs],

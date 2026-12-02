@@ -15,6 +15,10 @@ Row types (``"t"`` field):
                     game turn (``moves``)
 * ``combat_start``  creatures, monster count, party snapshot
 * ``combat_end``    gold delta, party snapshot
+* ``trip``          a trip planned on the overworld (``note``): step, game
+                    turn (``moves``), ``dest`` (the destination's label) and
+                    ``cost`` and ``legs`` ([mode, [x, y], action] each), or
+                    ``found: false`` when no trip reaches it
 * ``end``           outcome (``WON@n`` / ``WIPED@n`` / ``STEP_CAP@n`` / ``QUIT@n``
                     / ``CRASHED@n``), final snapshot, traceback on crashes
 
@@ -134,6 +138,7 @@ class RunTracer:
         self._last_sig: tuple | None = None
         self._prev_screen = ""
         self._combat_gold: int | None = None
+        self._moves = 0
         self._flushed_at = 0.0
         if enabled:
             self.activate()
@@ -161,7 +166,7 @@ class RunTracer:
         if self._file is None:
             return
         try:
-            self._file.write(json.dumps(row, separators=(",", ":")) + "\n")
+            self._file.write(json.dumps(row, separators=(",", ":"), default=str) + "\n")
             # Flush every few seconds, so a run killed from outside (a
             # frozen window) keeps its last rows readable.
             now = time.monotonic()
@@ -189,6 +194,7 @@ class RunTracer:
         party = getattr(screen, "party", None)
         if party is None or not getattr(party, "members", None):
             return
+        self._moves = getattr(party, "moves", 0)
         kind = type(screen).__name__
 
         if kind == "CombatScreen" and self._prev_screen != "CombatScreen":
@@ -284,6 +290,16 @@ class RunTracer:
                 for n in (getattr(gm, "npcs", ()) or ())
                 if abs(n.x - x) <= 4 and abs(n.y - y) <= 4
             ]
+        self._emit(row)
+
+    def note(self, kind: str, data: dict[str, Any] | None = None) -> None:
+        """A row of its own for an event the step rows don't show (``trip``:
+        the plan autoplay just made), stamped with the step and the game turn
+        of the last recorded step. Nothing happens while tracing is off."""
+        if not self.enabled or self._file is None:
+            return
+        row: dict[str, Any] = {"t": kind, "step": self.steps, "moves": self._moves}
+        row.update(data or {})
         self._emit(row)
 
     def end(self, outcome: str, party=None, exc: BaseException | None = None) -> None:
