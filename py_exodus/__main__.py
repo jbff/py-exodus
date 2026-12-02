@@ -41,6 +41,7 @@ class GameApp:
         trace: bool = False,
         tiles: str | None = None,
         music: str | None = None,
+        stop_before_exodus: bool = False,
         **kwargs: Any,
     ) -> None:
         self.scale = scale
@@ -102,6 +103,7 @@ class GameApp:
         # so F9-toggled runs are traced from the toggle on).
         self.tracer: RunTracer | None = RunTracer(enabled=autoplay, seed=seed) if trace else None
         self.autoplay = AutoPlayController(enabled=autoplay, tracer=self.tracer)
+        self.autoplay.stop_before_exodus = stop_before_exodus
         self.state_machine.autoplay_enabled = self.autoplay.enabled
         self.state_machine.autoplay_step_interval = self.autoplay.step_interval
         # Classic AutoSave writes the player's save: never when headless.
@@ -239,6 +241,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Play the MIDI soundtrack (midi, the default) or the C64's SID "
         "music (sid) ('--music list' shows the names).",
     )
+    parser.add_argument(
+        "--stop-before-exodus",
+        action="store_true",
+        help="Autoplay stops at Castle Fire's gate, so you play the final "
+        "fight and see the ending yourself (F9 resumes it).",
+    )
     return parser.parse_args(argv)
 
 
@@ -273,6 +281,7 @@ def main(argv: list[str] | None = None) -> None:
     app = GameApp(
         autoplay=args.autoplay, trace=args.trace, tiles=args.tiles,
         music=args.music.lower() if args.music else None,
+        stop_before_exodus=args.stop_before_exodus,
     )
     try:
         app.run()

@@ -444,6 +444,10 @@ class AutoPlayController:
         self.tracer = tracer
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
         self._timer: float = 0.0
+        # --stop-before-exodus: hand the party over at Castle Fire's gate,
+        # once (F9 after that goes on in).
+        self.stop_before_exodus = False
+        self._stopped_before_exodus = False
         self._key_queue: deque[int] = deque()
         # The screen the queued keys were typed for (``_queue_text``).
         self._queue_screen: str | None = None
@@ -549,6 +553,8 @@ class AutoPlayController:
             self.step(state_machine)
             stepped = True
             steps_this_frame += 1
+            if not self.enabled:  # a step turned autoplay off (--stop-before-exodus)
+                break
         if self._timer >= self.step_interval:
             # Cap backlog so slow frames never starve pygame.event.get() (F9 toggle).
             self._timer = 0.0
@@ -3128,9 +3134,25 @@ class AutoPlayController:
                 key = self._ready_for_exodus(state_machine, party)
                 if key is not None:
                     return key
+                if self.stop_before_exodus and not self._stopped_before_exodus:
+                    return self._stop_before_exodus(state_machine, screen)
             return self._emit_key(state_machine, pygame.K_e)
 
         return Destination(frozenset(portals), Transport.FOOT, label), _enter
+
+    def _stop_before_exodus(self, state_machine, screen) -> None:
+        """--stop-before-exodus: at the gate, healed and full of MP, turn
+        autoplay off so the player goes in, fights and sees the ending."""
+        self._stopped_before_exodus = True
+        self.enabled = False
+        self._key_queue.clear()
+        self._timer = 0.0
+        state_machine.autoplay_enabled = False
+        log = getattr(screen, "text_log", None)
+        if log is not None:
+            log.add_message("Autoplay stops at Castle Fire.")
+            log.add_message("Enter when ready (F9 resumes).")
+        return None
 
     def _ready_for_exodus(self, state_machine, party) -> int | None:
         """At Castle Exodus's gate: everyone to full HP (heal spells while a

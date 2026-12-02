@@ -92,6 +92,7 @@ python3 -m py_exodus
 | Flag | Effect |
 |---|---|
 | `--autoplay` | Start in Full Autoplay. `F9` still toggles it. |
+| `--stop-before-exodus` | Autoplay stops at Castle Fire's gate, healed and full of MP, so you play the final fight and see the ending yourself. `F9` resumes it. |
 | `--trace` | Record the run to `traces/trace_<time>.jsonl.gz`, written when the game exits. |
 | `--tiles NAME` | Tile set: `ega` (default), `lairware`, `apple2`, `c64`, `mcga` or `ultima5`. `--tiles list` prints them. |
 | `--music NAME` | Soundtrack: `midi` (default) or `sid`, the C64's SID music. `--music list` prints them. |
@@ -157,7 +158,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,713 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,716 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
