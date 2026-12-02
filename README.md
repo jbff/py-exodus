@@ -21,6 +21,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 - **Its own look:** its own title art and intro, a party panel with cards for each member and an autoplay block, a Ztats window over the map with one member's full sheet, a quest tracker, a message panel under the map tall enough for the longest messages (the window is 960x720), and a party and roster screen with a step-by-step character creator. The look and UI are deliberately not LairWare's.
 - **Auto-Combat (`TAB`):** each living member heals, cures, casts or attacks as LairWare's auto-combat would. You can take back control at any moment.
 - **Full Autoplay (`F9`):** plays the whole game through the real UI, pressing the same keys you would.
+- **One goal (`F8`):** autoplay just until the next main goal, to skip a dull stretch; it then hands the party back.
 
 ## Screenshots
 
@@ -92,7 +93,7 @@ python3 -m py_exodus
 
 | Flag | Effect |
 |---|---|
-| `--autoplay` | Start in Full Autoplay. `F9` still toggles it. |
+| `--autoplay` | Start in Full Autoplay. `F9` still toggles it, and `F8` plays one goal. |
 | `--stop-before-exodus` | Autoplay stops at Castle Fire's gate, healed and full of MP, so you play the final fight and see the ending yourself. `F9` resumes it. |
 | `--trace` | Record the run to `traces/trace_<time>.jsonl.gz`. It is flushed every few seconds, and a frozen game writes its stack to `traces/hang_<time>.txt`. |
 | `--tiles NAME` | Tile set: `ega` (default), `lairware`, `apple2`, `c64`, `mcga` or `ultima5`. `--tiles list` prints them. |
@@ -109,6 +110,7 @@ python3 -m py_exodus
 - **`F4`:** quick-reference cards of the Wizard and Cleric spells, with cost, where they work and what they do. `Tab` switches between the two; `F3` shows the commands.
 - **`TAB`** (or `F2`): Auto-Combat on or off, in a battle or outside one (it then applies to the next battle).
 - **`F9`:** Full Autoplay on or off. `[` slows it down and `]` speeds it up.
+- **`F8`:** autoplay until the next main goal (the panel's *Goal*). When the goal changes it stops by itself at the first safe moment (back on the map, never in a fight or at a prompt) with `Autoplay stops. Next: <goal>.` `F8` again turns it off; `F9` carries on as Full Autoplay. With `--stop-before-exodus`, Castle Fire's gate stop wins. Traced runs (`--trace`) start tracing on `F8` as on `F9`.
 - **`F10`:** the debug menu, with `--debug` only. Its cheats include a free Peer: `P` shows the map anywhere, for no gem.
 
 Saving follows LairWare's classic AutoSave, with one save slot. Saves live in your user data folder: `%APPDATA%\py-exodus` on Windows, `~/Library/Application Support/py-exodus` on macOS, `~/.local/share/py-exodus` on Linux (set `PY_EXODUS_SAVE_DIR` to use another). A source checkout's old `saves/` folder is copied there the first time you play. The game saves when you enter or leave a town, castle or dungeon, on the whirlpool trip, and when a member dies. `Q` also saves, on Sosaria only. Nothing is saved while autoplay is on, or after the ending.
@@ -142,7 +144,7 @@ It only knows what a seasoned player would know, such as the dungeon layouts and
 - **Detail:** a note under it with a short tag, such as *For: The Exotics*, *With: Orcs ×3*, *To: Cure Poison*, *Why: Too Hurt to Fight* or *Gold: 3,585 of 18,640*.
 - **Route:** a trip with several legs as steps, the current one lit, such as `CAPTURE › SAIL › WALK › DIG`.
 
-With autoplay off, the block shows the goal autoplay would take up next and the `F9` and `TAB` keys. The panel's text is sized once for the window, and the autoplay block keeps one size whatever it shows, so nothing moves when autoplay starts, stops or changes subgoal.
+In one-goal mode (`F8`) the first row reads *ON (0.08s) · 1 goal*. With autoplay off, the block shows the goal autoplay would take up next and the `F9`, `F8` and `TAB` keys. The panel's text is sized once for the window, and the autoplay block keeps one size whatever it shows, so nothing moves when autoplay starts, stops or changes subgoal.
 
 - **Tested party:** autoplay is tuned and tested with one party: a Thief, a Fighter, a Cleric and a Wizard. `scripts/reset_new_game.py` writes this party to the roster. Autoplay is meant to run without crashing or looping with any party, but other parties are untested.
 - **Results:** 77 of 100 headless runs won from a fresh game, with no cheats. The 100 seeds ran as ten batches of ten while fixes landed (November 2026). Most of the losses were early-game wipes at levels 1–5.
@@ -167,7 +169,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,795 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,811 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

@@ -288,7 +288,7 @@ def fit(panel: PartyPanel, party, rect) -> tuple[float, int]:
                 scratch, party, area, autoplay=True, auto_combat=True, step_interval=0.08,
                 location_text="Castle of Lord British (63,63)",
                 goal="ambrosia_cards_shrines", sky=_FIT_SKY, subgoal=_FitSample,
-                scale=s, spread=0,
+                scale=s, spread=0, one_goal=True,
             )
             if bottom <= limit:
                 _FIT[key] = (s, min(SPREAD_MAX, (limit - bottom) // gaps))
@@ -333,10 +333,11 @@ class PartyPanel:
 
     def render(self, surface, party, rect, *, autoplay=False, auto_combat=False,
                step_interval=None, location_text=None, goal=None, sky=None,
-               subgoal=None, scale=None, spread=None) -> int:
+               subgoal=None, scale=None, spread=None, one_goal=False) -> int:
         """Draw the panel; returns the y below its last block. ``goal`` is
         the planner's goal (shown as the next goal while autoplay is off),
-        ``subgoal`` autoplay's (autoplay.subgoal.Subgoal). ``scale`` and
+        ``subgoal`` autoplay's (autoplay.subgoal.Subgoal), ``one_goal``
+        F8's mode (autoplay stops when the goal changes). ``scale`` and
         ``spread`` (extra pixels between blocks) default to fit()'s."""
         if scale is None or spread is None:
             fit_scale, fit_spread = fit(self, party, rect)
@@ -367,7 +368,7 @@ class PartyPanel:
         # Autoplay: on or off, the goal, what it does now, the trip's route
         y = self._section(surface, inner, y, None, f_small, lambda fl: self._autoplay(
             fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
-            goal, subgoal), line_h)
+            goal, subgoal, one_goal), line_h)
         return y - self._px(6, 3) - spread
 
     # -- pieces ---------------------------------------------------------
@@ -521,17 +522,20 @@ class PartyPanel:
     AUTOPLAY_ROWS = 5
 
     def _autoplay(self, fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
-                  goal, subgoal):
+                  goal, subgoal, one_goal=False):
         """Five rows, each one line (cut, never wrapped). Autoplay on: ON/OFF,
         the goal, the subgoal (what this step is for), its detail ("For:
         The Exotics", the tag dimmed) and a planned trip's route as chips
-        with the current leg lit. Off: ON/OFF, the goal autoplay would take
-        up next, and the keys."""
+        with the current leg lit; "· 1 goal" after ON in F8's one-goal
+        mode. Off: ON/OFF, the goal autoplay would take up next, and the
+        keys."""
         top = fl.y
         fl.text(f_body, "Autoplay", INK, tight=True)
         if autoplay:
             speed = f" ({step_interval:.2f}s)" if step_interval is not None else ""
-            fl.text(f_bold, f"ON{speed}", ON_GREEN)
+            fl.text(f_bold, f"ON{speed}", ON_GREEN, tight=one_goal)
+            if one_goal:
+                fl.text(f_body, "· 1 goal", GOLDEN)
         else:
             fl.text(f_body, "OFF", OFF)
         on = bool(autoplay or auto_combat)
@@ -545,6 +549,8 @@ class PartyPanel:
                 fl.text_clip(f_body, goal_text, GOAL_DIM)
             fl.newline()
             fl.key_hint(f_small, f_body, "F9", "Full Autoplay")
+            fl.newline()
+            fl.key_hint(f_small, f_body, "F8", "One Goal")
             fl.newline()
             fl.key_hint(f_small, f_body, "TAB", "Auto-Combat")
         else:
