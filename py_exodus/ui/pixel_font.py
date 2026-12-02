@@ -10,10 +10,14 @@ evenly spaced at any integer scale.
   :func:`render_banner` in the colours of the pyExodus title art.
 - ``SERIF``: a 7x12 slab-serif face with both cases (the epilogue). Every
   glyph is 7 wide, so LairWare's 20-column lines keep their justified edges.
+- :func:`c64_font`: the C64 original's 8x8 font, in capitals, loaded from
+  ``assets/data/c64_font.json`` (the message panel with ``--font c64``).
 """
 from __future__ import annotations
 
+import json
 from functools import lru_cache
+from pathlib import Path
 
 import pygame
 
@@ -354,3 +358,53 @@ z .###### .#..##. ...##.. ..##... .##..#. ######.
 SERIF = PixelFont(
     "serif", 12, {**_face(12, 0, _SERIF_TALL), **_face(12, 3, _SERIF_SMALL)}
 )
+
+
+# --- The C64 original's 8x8 font (--font c64) -----------------------------------
+
+#: The C64 release's character set, extracted to text by
+#: scripts/extract_c64_font.py: 96 glyphs of 8x8, indexed by C64 code.
+C64_FONT_FILE = ("data", "c64_font.json")
+C64_GLYPHS = 96
+#: Glyphs the C64 set has beyond its ASCII run: its solid block ($40, drawn
+#: for '@'; here the prompt cursor) and its up and down arrows ($5D, $5C).
+_C64_SYMBOLS = {"█": 0x40, "▲": 0x5D, "↑": 0x5D, "↓": 0x5C}
+#: Characters the port prints that the C64 set lacks, drawn as a near one.
+#: '[' ']' '\\' '^' '_' are the C64's own symbols at those codes, so they
+#: are drawn as the brackets and marks the port means.
+_C64_STANDINS = {
+    "[": "(", "]": ")", "\\": "/", "^": "▲", "_": "█",
+    "—": "-", "–": "-", "·": ".", "…": ".",
+    "→": ">", "›": ">", "×": "X",
+}
+
+
+def c64_glyph_rows(path: str | Path | None = None) -> list[list[str]]:
+    """The 96 glyphs of ``assets/data/c64_font.json``, by C64 code."""
+    if path is None:
+        from py_exodus.assets import AssetManager
+
+        path = AssetManager._resolve_assets_dir().joinpath(*C64_FONT_FILE)
+    return json.loads(Path(path).read_text())["glyphs"]
+
+
+@lru_cache(maxsize=1)
+def c64_font() -> PixelFont:
+    """The C64 original's font as a PixelFont: ASCII ' '-'?' and 'A'-'Z' at
+    their own codes. Text is drawn in capitals, as the C64 game prints it:
+    its codes 1-26 (where the game's AND #$1F puts 'a'-'z') hold small
+    capitals, an 'i' like ';' and an 'n' like a Cyrillic 'н', which read
+    badly in the port's mixed-case lines, so they are kept in the data but
+    not drawn."""
+    rows = c64_glyph_rows()
+    glyphs: dict[str, tuple[str, ...]] = {}
+    for code in range(0x20, 0x40):
+        glyphs[chr(code)] = tuple(rows[code])
+    for code in range(0x41, 0x5B):
+        glyphs[chr(code)] = tuple(rows[code])
+    for ch, code in _C64_SYMBOLS.items():
+        glyphs[ch] = tuple(rows[code])
+    for ch, like in _C64_STANDINS.items():
+        glyphs[ch] = glyphs[like]
+    # Every glyph is 8 wide with its own gap, as on the C64's 40 columns.
+    return PixelFont("c64", 8, glyphs, spacing=0, space_width=8, upper_only=True, fallback="?")

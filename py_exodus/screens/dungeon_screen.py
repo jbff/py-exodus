@@ -114,7 +114,9 @@ class DungeonScreen(BaseScreen):
         )
         self.camera = DungeonCamera(viewport_size=176, asset_mgr=self.asset_mgr)
         self.stats_panel = StatsPanel(asset_mgr=self.asset_mgr)
-        self.text_log = TextLog(max_lines=5, wrap_width=64)
+        self.text_log = TextLog(
+            max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None)
+        )
         # DungeonStart's idle wait (UltimaDngn.c:110-121), in game seconds.
         self._idle_time = 0.0
         # The level map (LairWare DrawMiniDng): up after a Peer (P) or a

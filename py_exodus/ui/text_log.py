@@ -29,6 +29,13 @@ measured font metrics — the largest size that does not reduce the row
 budget of the readable floor (size 10 / linesize 12). At the real scale-3
 log strip (528x72 native) this is 5 readable rows where the old ladder
 showed 3.
+
+C64 FACE (``--font c64``, ``face="c64"``): the log is drawn in the C64
+original's 8x8 font (py_exodus/ui/pixel_font.py ``c64_font``), wrapped at
+``C64_COLS`` characters and drawn in capitals, as the C64 prints, at the
+largest whole-pixel scale that fits those columns in the panel (2 at
+960x720), with one font pixel between rows. A prompt longer than a row
+wraps onto the rows above its last.
 """
 from __future__ import annotations
 
@@ -128,10 +135,13 @@ class TextLog:
         max_lines: int = 5,
         wrap_width: int | None = None,
         font: pygame.font.Font | None = None,
+        face: str | None = None,
     ) -> None:
         self.max_lines = max_lines
         self.wrap_width = wrap_width
         self._font = font
+        #: "c64": drawn in the C64 original's 8x8 font (--font c64).
+        self.face = face
 
         self.lines: list[str] = []
         self.history: list[str] = []
@@ -153,6 +163,8 @@ class TextLog:
         self.visible_rows: int = 1
         # Font size chosen by the last render() (readable floor is 10).
         self.font_size: int = 13
+        # Rows the waiting prompt takes (the c64 face wraps a long one).
+        self.prompt_rows: int = 1
 
     def add_message(self, msg: str) -> None:
         """Add a message to the scrolling log, wrapping text if wrap_width is set."""
@@ -173,6 +185,14 @@ class TextLog:
     #: margins) and the size it is measured at (the size render picks).
     WRAP_PX = 520
     WRAP_FONT_SIZE = 18
+    #: The c64 face's columns: 32 eight-pixel characters at scale 2 fill the
+    #: 960x720 panel's 520px.
+    C64_COLS = 32
+
+    @property
+    def c64(self) -> bool:
+        """Whether the log is drawn in the C64 original's font."""
+        return self.face == "c64"
 
     def _wrap(self, raw: str) -> list[str]:
         """Word-wrap one line to the pane's pixel width. The C64 words are
@@ -183,6 +203,8 @@ class TextLog:
             if len(raw) <= self.wrap_width:
                 return [raw]
             return textwrap.wrap(raw, width=self.wrap_width) or [""]
+        if self.c64:
+            return self._wrap_c64(raw)
         try:
             font = self._font or get_hud_font(size=self.WRAP_FONT_SIZE)
             fits = lambda t: font.size(t)[0] <= self.WRAP_PX  # noqa: E731
@@ -190,6 +212,17 @@ class TextLog:
             if len(raw) <= self.wrap_width:
                 return [raw]
             return textwrap.wrap(raw, width=self.wrap_width) or [""]
+        return self._wrap_words(raw, fits)
+
+    def _wrap_c64(self, raw: str) -> list[str]:
+        """Word-wrap to ``C64_COLS`` characters; a longer word is cut."""
+        cols = self.C64_COLS
+        lines = self._wrap_words(raw, lambda t: len(t) <= cols)
+        return [ln[i:i + cols] for ln in lines for i in range(0, max(1, len(ln)), cols)]
+
+    @staticmethod
+    def _wrap_words(raw: str, fits: Callable[[str], bool]) -> list[str]:
+        """Greedy word wrap of ``raw`` (split on single spaces)."""
         if fits(raw):
             return [raw]
         lines: list[str] = []
@@ -222,8 +255,11 @@ class TextLog:
         self.scroll_offset = 0
 
     def _history_rows(self) -> int:
-        """History rows the viewport shows: one is the prompt row while waiting."""
-        return max(1, self.visible_rows - 1) if self.is_waiting_for_input else max(1, self.visible_rows)
+        """History rows the viewport shows: the prompt's rows (one, or more
+        when the c64 face wraps a long prompt) are not history."""
+        if not self.is_waiting_for_input:
+            return max(1, self.visible_rows)
+        return max(1, self.visible_rows - self.prompt_rows)
 
     def _window_offset(self, rows: int) -> int:
         """Effective offset for a window of `rows` history lines."""
@@ -538,6 +574,10 @@ class TextLog:
         if draw_border:
             pygame.draw.rect(surface, EGA_DARK_GRAY, target_rect, width=1)
 
+        if self.c64 and font is None and self._font is None:
+            self._render_c64(surface, target_rect, text_color, prompt_color, cursor_visible)
+            return
+
         f = font or self._font
         if f is None:
             self.font_size = self._pick_font_size(target_rect.height)
@@ -574,6 +614,48 @@ class TextLog:
                 ind_surf,
                 (target_rect.right - ind_surf.get_width() - 3, target_rect.y + 2),
             )
+
+    @classmethod
+    def c64_scale(cls, width: int) -> int:
+        """The c64 face's whole-pixel scale: the largest that fits
+        ``C64_COLS`` characters in ``width`` less the 4px margins."""
+        return max(1, (width - 8) // (cls.C64_COLS * 8))
+
+    def _render_c64(
+        self,
+        surface: pygame.Surface,
+        target_rect: pygame.Rect,
+        text_color: tuple[int, int, int],
+        prompt_color: tuple[int, int, int],
+        cursor_visible: bool,
+    ) -> None:
+        """The log in the C64 original's 8x8 font (module docstring)."""
+        from py_exodus.ui.pixel_font import c64_font
+
+        face = c64_font()
+        scale = self.c64_scale(target_rect.width)
+        line_height = 9 * scale  # 8 rows and one blank font pixel
+        self.visible_rows = max(1, (target_rect.height - 4) // line_height)
+        prompt: list[str] = []
+        if self.is_waiting_for_input:
+            # The C64's block cursor; wrapped with it always there, so the
+            # prompt never changes rows as it blinks.
+            prompt = self._wrap_c64(f"{self.current_prompt} {self.input_buffer}\u2588")
+            if not cursor_visible:
+                prompt[-1] = prompt[-1][:-1]
+            # The prompt keeps at least one history row above it.
+            prompt = prompt[-max(1, self.visible_rows - 1):]
+        self.prompt_rows = max(1, len(prompt))
+        rows_hist = self._history_rows()
+        lines = [(line, text_color) for line in self.visible_line_texts(rows_hist)]
+        lines += [(line, prompt_color) for line in prompt]
+        x, y = target_rect.x + 4, target_rect.y + 2
+        for idx, (text, col) in enumerate(lines):
+            surface.blit(face.render(text, col, scale), (x, y + idx * line_height))
+        indicator = self.scroll_indicator_text()
+        if indicator:
+            ind = face.render(indicator, EGA_YELLOW, scale)
+            surface.blit(ind, (target_rect.right - ind.get_width() - 3, target_rect.y + 2))
 
     # The log shows at least three rows, in the largest size that fits them
     # (user 2026-11-22: the old 5-row, size-13 log was too small to read).
