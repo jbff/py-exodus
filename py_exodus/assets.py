@@ -363,6 +363,22 @@ def dungeon_view_listing() -> str:
     """The '--dungeon list' line: the default view first, marked [default]."""
     rest = [name for name in DUNGEON_VIEWS if name != DEFAULT_DUNGEON_VIEW]
     return ", ".join([f"{DEFAULT_DUNGEON_VIEW} [default]", *rest])
+
+
+# The event pictures (fountain, rod, Time Lord, shrine), chosen with
+# --vignettes. Only the picture differs: where and when it shows, its
+# sounds and the rules are the same (py_exodus/ui/vignettes.py).
+VIGNETTE_SETS: dict[str, str] = {
+    "ours": "the port's drawn close-ups (no shrine picture)",
+    "c64": "the C64 original's 11x11 tile scenes, drawn with the tile set",
+}
+DEFAULT_VIGNETTES = "ours"
+
+
+def vignettes_listing() -> str:
+    """The '--vignettes list' line: the default first, marked [default]."""
+    rest = [name for name in VIGNETTE_SETS if name != DEFAULT_VIGNETTES]
+    return ", ".join([f"{DEFAULT_VIGNETTES} [default]", *rest])
 # LairWare tile indexes that animate, and how (UltimaMain.c FullUpdate):
 # AnimateTiles (UltimaMain.c:3384-3407): temp 0x44/0x46 swap the serpent and
 # Man-O-War (13, 14; the pirate, 15, is never reached), and temp 62 is
@@ -426,6 +442,7 @@ class AssetManager:
         assets_dir: str | Path | None = None,
         tileset: str | None = None,
         dungeon_view: str | None = None,
+        vignettes: str | None = None,
     ) -> None:
         self.assets_dir: Path = self._resolve_assets_dir(assets_dir)
         # --tiles NAME: a LAIRWARE_TILESETS key, or None for the default art.
@@ -433,6 +450,9 @@ class AssetManager:
         # --dungeon NAME: a DUNGEON_VIEWS key (the dungeon screen's look).
         view = (dungeon_view or DEFAULT_DUNGEON_VIEW).lower()
         self.dungeon_view: str = view if view in DUNGEON_VIEWS else DEFAULT_DUNGEON_VIEW
+        # --vignettes NAME: a VIGNETTE_SETS key (the event pictures).
+        pics = (vignettes or DEFAULT_VIGNETTES).lower()
+        self.vignettes: str = pics if pics in VIGNETTE_SETS else DEFAULT_VIGNETTES
         self.tiles: dict[str, list[pygame.Surface]] = {}
         # Keyed copies of solid sprites, for views outside the map
         # (overlay_sprite).
