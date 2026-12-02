@@ -17,6 +17,7 @@ from py_exodus.autoplay.equipment import (
     SPARE_BOW_PRICE,
     spare_bow_purchase,
     food_hand_off,
+    gold_hand_off,
     hand_offer,
     best_owned_armor,
     best_owned_weapon,
@@ -32,6 +33,7 @@ from py_exodus.autoplay.nav import (
     reachable_2d,
 )
 from py_exodus.autoplay.planner import (
+    death_gulch_marks_held,
     AMBROSIA_ENTRY_FOOD,
     ambrosia_trip_due,
     DEATH_GULCH_BRIBE_GOLD,
@@ -805,7 +807,7 @@ class AutoPlayController:
         # A member out of food is fed from the others before anything else
         # (seed 3: the Fighter at 0 while two others had 100 in the Fires
         # of Hell; it starved to death and kept dying after each raising).
-        feed_key = self._maybe_feed(state_machine, party)
+        feed_key = self._maybe_feed(state_machine, party) or self._maybe_spread_gold(state_machine, party)
         if feed_key is not None:
             return feed_key
 
@@ -1109,7 +1111,7 @@ class AutoPlayController:
 
         # A member out of food is fed from the others first (seed 3), the
         # dead included, so a raised member does not starve again at once.
-        feed_key = self._maybe_feed(state_machine, party)
+        feed_key = self._maybe_feed(state_machine, party) or self._maybe_spread_gold(state_machine, party)
         if feed_key is not None:
             return feed_key
 
@@ -3086,7 +3088,7 @@ class AutoPlayController:
                 and (m.armor == ArmorType.EXOTIC or m.armors.get(ArmorType.EXOTIC, 0) > 0)
                 for m in party.members
             )
-            and all(m.marks[i] > 0 for m in living for i in (1, 2, 3))
+            and death_gulch_marks_held(party)
             and len(living) == len(party.members)
             # Raid until the Ambrosia trip is paid for and beyond: stopping
             # at 4500 left parties short of 4500 + food + keys, grinding
@@ -3396,7 +3398,15 @@ class AutoPlayController:
         sx, sy = self._SHRINE_SITES[goal[1]]
 
         def _shrine() -> int:
-            if party.members[m_idx - 1].gold < 100 and party.gold >= 100:
+            # Gold is spread over the members (gold_hand_off), so pool it
+            # on the member (J) whenever their purse is short of a full
+            # offering (9 points) that the step and the party can pay. J
+            # fills them to the cap or empties every other purse, so it
+            # never repeats.
+            member = party.members[m_idx - 1]
+            gap = goal[3] - getattr(member, goal[1], 0)
+            want = 100 * min(9, max(1, gap), max(1, (party.gold - SHRINE_RESERVE) // 100))
+            if member.gold < want and party.gold > member.gold and member.gold < 9999:
                 self._join_gold_member_idx = m_idx
                 return self._emit_key(sm, pygame.K_j)
             return self._emit_key(sm, pygame.K_e)
@@ -4179,6 +4189,19 @@ class AutoPlayController:
             return None
         giver, taker, amount = feed
         self._queue_text(f"{giver}{taker}f{amount}", enter=True)
+        return self._emit_key(state_machine, pygame.K_h)
+
+    def _maybe_spread_gold(self, state_machine: StateMachine, party) -> int | None:
+        """``H`` gold from a member near the 9,999 cap to the poorest
+        (equipment.gold_hand_off; LairWare HandEquip 'G',
+        UltimaMain.c:1818-1840): from, to, G, the amount and Return. Return
+        trips raid past what one purse holds, and a chest's gold over the
+        cap is lost."""
+        spread = gold_hand_off(party)
+        if spread is None:
+            return None
+        giver, taker, amount = spread
+        self._queue_text(f"{giver}{taker}g{amount}", enter=True)
         return self._emit_key(state_machine, pygame.K_h)
 
     def _maybe_manage_gear(

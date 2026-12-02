@@ -123,11 +123,11 @@ One addition: when a member is 2 or more levels behind the party's best, the oth
 
 **Full Autoplay** runs a goal planner. It works through these steps:
 1. outfits the party;
-2. earns gold by raiding Death Gulch;
+2. earns gold by raiding Death Gulch, buying keys in bulk (up to 20) while it is rich;
 3. levels the party, including Lord British's level-ups;
 4. captures a frigate and digs up the Exotics;
 5. clears the dungeons for the Marks, carrying enough torches to keep them lit and stepping around strange winds;
-6. sails through the whirlpool to Ambrosia for the Cards and shrine stats (every living member takes each Card, so one death doesn't lose them);
+6. sails through the whirlpool to Ambrosia for the Cards and shrine stats (every living member takes each Card, so one death doesn't lose them). Once it holds the Cards and every Mark, it saves up to 20,000 gold from Death Gulch raids for each return trip, so there are fewer, bigger trips. It hands gold between members so no purse passes the 9,999 cap, and joins it on whoever makes the offering;
 7. passes the Great Earth Serpent and wins in Castle Fire.
 
 Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away. Before it sails for Castle Fire, with food bought for the trip, it spends the last of its gold on Healer's Heals, most hurt member first.
@@ -157,7 +157,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,681 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,704 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

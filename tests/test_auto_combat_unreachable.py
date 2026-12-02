@@ -19,7 +19,7 @@ from py_exodus.combat.auto_combat import choose_auto_combat_action
 from py_exodus.constants import Spell, Transport
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from tests.test_autoplay_trip import _all_cards_party
+from tests.test_autoplay_trip import _all_cards_party, _spread_gold
 
 THIEF, FIGHTER, CLERIC, WIZARD = range(4)
 
@@ -294,13 +294,13 @@ def test_the_spare_bow_never_takes_a_trip_gold_back_under(pygame_setup, am):
     party = _all_cards_party(gold=2000)
     target = return_trip_gold(party)
     assert target > 0
-    party.members[0].gold = target + 100
+    _spread_gold(party, target + 100)
     assert not optional_purchase_ok(party, 350)
     _in_britain(am, party, 300)
     assert all(m.weapons.get(WeaponType.BOW, 0) == 0 for m in party.members)
-    party.members[0].gold = target + 350
+    _spread_gold(party, target + 350)
     assert optional_purchase_ok(party, 350)
-    party.members[0].gold = 800
+    _spread_gold(party, 800)
     assert not optional_purchase_ok(party, 350)
 
 

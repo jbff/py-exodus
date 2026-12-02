@@ -311,7 +311,7 @@ def test_evaluate_goal_progression():
 
     # Has all Marks, Exotics, keys, and >=1500g on ship -> SAIL_WHIRLPOOL
     marked_ship = _make_party(level=5, exp=500, marks=[1, 1, 1, 1], transport=Transport.SHIP, gold=1500)
-    marked_ship.members[0].keys = 8  # the card-trip key budget (AMBROSIA_CARD_KEYS)
+    marked_ship.members[0].keys = 20  # the bulk key stock (KEY_BULK_STOCK), past the trip's 8
     for m in marked_ship.members:
         # Equipped: owned-but-unequipped gear is an OUTFIT step on ship too now
         # (goals no longer depend on the transport).
@@ -867,16 +867,17 @@ def test_buy_keys_before_ambrosia_and_unlock_locked_door(pygame_setup):
     )
     assert evaluate_goal(party) == Goal.BUY_KEYS
 
-    # In Fawn (map 12) at the Guild stand (32, 13), buys Keys up to the card-trip budget (8)
+    # In Fawn (map 12) at the Guild stand (32, 13), buys Keys up to the bulk
+    # stock (planner.KEY_BULK_STOCK, 20), past the card-trip budget (8)
     sm = StateMachine(asset_mgr=am, audio=None)
     ts = TownScreen(party=party, asset_mgr=am, map_id=12, start_x=32, start_y=13)
     sm.set_screen(ts)
     ctrl = AutoPlayController(enabled=True)
-    for _ in range(240):
+    for _ in range(600):
         ctrl.step(sm)
-        if sum(m.keys for m in party.members) >= 8:
+        if sum(m.keys for m in party.members) >= 20:
             break
-    assert sum(m.keys for m in party.members) >= 8
+    assert sum(m.keys for m in party.members) >= 20
     # Formerly CAPTURE_SHIP on foot; goals no longer depend on the transport.
     for _m in party.members:  # Ambrosia entry budget (user rule 2026-11-21)
         _m.food = max(_m.food, 300)
@@ -1444,7 +1445,7 @@ def test_autoplay_stops_on_game_over_and_evades_sea_monsters_early(pygame_setup)
 
     # Sailing ship fires cannons (K_f) at aligned broadsides serpent and steers around non-aligned serpents
     p_ship = _make_party(level=5, exp=500, gold=1500, food=500, marks=[1, 1, 1, 1], transport=Transport.SHIP)
-    p_ship.members[0].keys = 8
+    p_ship.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
     for m in p_ship.members:
         m.weapon = WeaponType.EXOTIC
         m.weapons[WeaponType.EXOTIC] = 1
@@ -1560,7 +1561,7 @@ def test_autoplay_stops_on_game_over_and_evades_sea_monsters_early(pygame_setup)
 
     # A party that needs a ship (formerly CAPTURE_SHIP) loots dropped chests instead of ignoring them
     p_cap2 = _make_party(level=5, exp=500, gold=1500, food=500, marks=[1, 1, 1, 1], weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC, transport=Transport.FOOT)
-    p_cap2.members[0].keys = 8
+    p_cap2.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
     p_cap2.x, p_cap2.y = 44, 15
     p_cap2.dynamic_objects.append({"tile": "chest", "x": 44, "y": 16})
     ow_c2 = OverworldScreen(party=p_cap2, asset_mgr=am, random_encounters=False)
@@ -1654,7 +1655,7 @@ def test_autoplay_stops_on_game_over_and_evades_sea_monsters_early(pygame_setup)
 
     # A party that needs a ship ignores unreachable open-ocean frigates: the trip captures one at the coast
     p_cap = _make_party(level=5, exp=500, gold=1500, food=500, marks=[1, 1, 1, 1], weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC)
-    p_cap.members[0].keys = 8
+    p_cap.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
     p_cap.x, p_cap.y = 45, 12
     # (Formerly (55, 12), which is a mountain tile next to walkable land, so reachable on foot
     # under the engine's hasShipObjectAt rule.) (49, 11) is water on all four sides.
@@ -1813,6 +1814,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     )
     p_rem.members[0].gems = 8
     p_rem.members[0].torches = 30  # a deep trip's stock (planner.TORCHES_DEEP_TRIP)
+    p_rem.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
     p_rem.x, p_rem.y = 60, 46  # shore water tile east of Snake Island (58, 44)
     p_rem.dynamic_objects.append({"tile": "frigate", "x": 60, "y": 46})
     ow_rem = OverworldScreen(party=p_rem, asset_mgr=am, random_encounters=False)
@@ -1921,7 +1923,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
         level=10, exp=1000, gold=500, food=500, marks=[1, 1, 1, 1],
         weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
     )
-    p_dg.members[0].keys = 8
+    p_dg.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
     # The raid opens chests only safely (APPAR UNEM / dex 74+; user report
     # 2026-11-21), so give the Cleric the 5 MP for the cast.
     for _m in p_dg.members:
@@ -1947,7 +1949,10 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     p_shr.x, p_shr.y = 55, 27  # Wisdom Shrine (Cleric prioritized first)
     sm.set_screen(ow_shr)
     ctrl._key_queue.clear()
-    assert ctrl.step(sm) == pygame.K_e  # enters the shrine (LairWare prompts)
+    # The Cleric's 500 is short of a full offering (900): J pools the
+    # party's gold on it first, then it enters the shrine (LairWare prompts).
+    assert ctrl.step(sm) == pygame.K_j
+    assert pygame.K_e in [ctrl.step(sm) for _ in range(3)]
 
     # Death Gulch sailing from mainland coast (46, 18) must not Board/Xit loop under Wind CALM
     p_sail = _make_party(
@@ -2254,7 +2259,7 @@ def test_no_castle_until_the_stat_plan_is_bought():
     _max_shrine_stats(party)
     fighter = next(m for m in party.members if m.profession == Profession.FIGHTER)
     fighter.strength = 39
-    party.members[0].keys = 4  # the Death Gulch raid's keys (else BUY_KEYS)
+    party.members[0].keys = 20  # the bulk key stock (else BUY_KEYS)
     assert evaluate_goal(party, map_id=0) == Goal.GRIND_AND_LEVEL
     fighter.strength = 99
     _max_shrine_stats(party)

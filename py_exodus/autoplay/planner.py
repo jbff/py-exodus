@@ -104,7 +104,8 @@ AMBROSIA_EXIT_KEYS = 1
 # guards (user 2026-11-22).
 DEATH_GULCH_KEYS = 4
 DEATH_GULCH_BRIBE_GOLD = 400
-# Raids stop at this much gold (or what the return trips still cost).
+# Raids before the cards stop at this much gold; a return trip's raids stop
+# at what it costs, up to RETURN_TRIP_MAX_GOLD (raid_gold_target).
 DEATH_GULCH_GOLD_CAP = 9000
 # A key run stocks up for every raid still to come instead of walking back
 # to the guild after each (user 2026-11-23: fewer Grey runs, less time,
@@ -128,6 +129,17 @@ TORCH_PACK_PRICE = 30
 # the last key, so the old needed+2 budget (4 keys) turned back five tiles
 # short of (6,6) on four visits running.
 AMBROSIA_CARD_KEYS = AMBROSIA_RETURN_KEYS
+# Keys are bought in bulk while the party is rich (user 2026-12-01: "buy a
+# buttload when we can ... if we do start to get down < 10 keys again, we
+# can buy another buttload with gold from raids"). One Ambrosia cycle uses
+# ~6 raid keys (a 4,500-6,000 gold trip at ~860 gold a raid key) plus the
+# trip's 8, and the Death Gulch gate wants 4 held after it: 20. Under 10
+# the next trip's 8 would leave the gate short, so restock there.
+KEY_BULK_STOCK = 20
+KEY_RESTOCK = 10
+# Gold a bulk buy never spends: the guards' bribe gold and the 500
+# resurrection reserve every optional purchase keeps (optional_purchase_ok).
+KEY_BULK_RESERVE = max(DEATH_GULCH_BRIBE_GOLD, 500)
 
 
 def alcort_wisdom_gap(party: Party) -> int | None:
@@ -318,7 +330,15 @@ RETURN_TRIP_STEPS = 1 + next(
     i for i, (profs, stat, _c, t) in enumerate(SHRINE_PLAN)
     if profs == _MAGES and stat == "intelligence" and t == 99
 )
-RETURN_TRIP_MAX_GOLD = 9000  # one trip's budget cap (the Death Gulch raid cap)
+# One return trip's budget cap, and so the cap of the raids that pay for it
+# (raid_gold_target). User 2026-12-01: fewer, bigger stat trips, the gold
+# spread over the members (H, equipment.gold_hand_off) and pooled again at
+# the shrines (J). Until then every return trip left at ~4,500-6,200 gold
+# (item 7's trip fired at AMBROSIA_SHRINE_BUDGET first): 5-6 trips a game
+# for a plan of ~34,000 gold (bulkkeys2-smoke seeds 1, 20). 20,000 is about
+# two trips of it, and stays well under what four purses spread to
+# GOLD_SPREAD_KEEP hold (4 x 8,300), so no chest gold meets the 9,999 cap.
+RETURN_TRIP_MAX_GOLD = 20000
 
 
 def next_shrine_goal(party: Party, steps: int | None = None) -> tuple[int, str, str, int] | None:
@@ -397,7 +417,9 @@ def raid_gold_target(party: Party, cap: int) -> int:
     living = [m for m in party.members if not m.is_dead()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     trip = return_trip_gold(party) if has_all_cards else 0
-    return min(trip + RAID_TRIP_MARGIN, cap) if trip else cap
+    # A return trip's raids stop at RETURN_TRIP_MAX_GOLD (the trip is at
+    # most that less 500); ``cap`` is for the raids before the cards.
+    return min(trip + RAID_TRIP_MARGIN, RETURN_TRIP_MAX_GOLD) if trip else cap
 
 
 def death_gulch_key_stock(party: Party) -> int:
@@ -422,6 +444,41 @@ def _death_gulch_keys_goal(party: Party, living: list, cur_map_id: int) -> Goal 
     # Already at the guild: stock up for every raid still to come, one key
     # at a time while the bribe gold survives each purchase.
     if cur_map_id in GUILD_TOWN_IDS and keys < death_gulch_key_stock(party):
+        return Goal.BUY_KEYS
+    return None
+
+
+def _bulk_keys_goal(party: Party, living: list, cur_map_id: int, has_all_cards: bool) -> Goal | None:
+    """BUY_KEYS to buy keys in bulk (KEY_BULK_STOCK), else None.
+
+    At a guild: keep buying up to the bulk stock while KEY_BULK_RESERVE
+    survives each purchase, even if that drops the party under an Ambrosia
+    trip's gold (it raids again first; user 2026-12-01).
+    Elsewhere: under KEY_RESTOCK, go to a guild only with the gold for the
+    whole bulk above KEY_BULK_RESERVE. A purchase moves gold and the bulk's
+    price together, so a restock, once it fires, holds until the stock is
+    full; and full, it fires again only after 11 keys are used, so raids
+    (one key each) can't bounce it (the ccd5f52 key/raid loop). Leaving a
+    guild short of the stock means under KEY_BULK_RESERVE + 50, which is
+    under the restock's price too, so it can't send the party straight back.
+
+    A deep trip's torches come first (review of 7d26b66, smoke seed 85,
+    steps 37,910-39,946: the bulk spent Fawn's torch gold, the party left
+    without torches, and the next torch run went to Grey): while they are
+    wanted the planner's BUY_TORCHES decides, and the keys follow at the
+    same guild with what is left."""
+    if has_all_cards and return_trip_cost(party) == 0:
+        return None  # keys have no use left
+    keys = sum(m.keys for m in living)
+    if keys >= KEY_BULK_STOCK:
+        return None
+    if not all(every_living_has_mark(party, i) for i in (1, 2, 3)) and wants_torches(
+        party, TORCHES_DEEP_TRIP
+    ):
+        return None
+    if cur_map_id in GUILD_TOWN_IDS and party.gold >= KEY_BULK_RESERVE + 50:
+        return Goal.BUY_KEYS
+    if keys < KEY_RESTOCK and party.gold >= KEY_BULK_RESERVE + 50 * (KEY_BULK_STOCK - keys):
         return Goal.BUY_KEYS
     return None
 
@@ -890,17 +947,37 @@ def ambrosia_ready(party: Party) -> bool:
     )
 
 
+def death_gulch_marks_held(party: Party) -> bool:
+    """Every living member holds the Marks of Fire, Snake and Force: Death
+    Gulch raids are open (controller._wants_death_gulch)."""
+    return all(every_living_has_mark(party, i) for i in (1, 2, 3))
+
+
+def trip_gold_target(party: Party) -> int:
+    """Gold an Ambrosia trip sets out with. With all cards and Death Gulch
+    open to raids, a return trip's (return_trip_gold, up to
+    RETURN_TRIP_MAX_GOLD; user 2026-12-01: fewer, bigger trips; at 4,500
+    every return trip left at ~4,500, 5-6 small trips a game). Otherwise,
+    the cards trip and the trips before or between the marks (item 7, user
+    2026-11-25), whose gold comes from slow grinding: ambrosia_trip_gold."""
+    living = [m for m in party.members if not m.is_dead()]
+    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    if has_all_cards and death_gulch_marks_held(party):
+        return return_trip_gold(party)
+    return ambrosia_trip_gold(party)
+
+
 def ambrosia_trip_due(party: Party) -> bool:
     """Item 7's trip is due: Kings held by all, a reason (a card missing or
     a return-trip SHRINE_PLAN step left), everyone alive, the gold
-    (ambrosia_trip_gold) and the strength for the route."""
+    (trip_gold_target) and the strength for the route."""
     living = [m for m in party.members if not m.is_dead()]
     if not living or not all(m.marks[0] > 0 for m in party.members):
         return False
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     if has_all_cards and next_shrine_goal(party, RETURN_TRIP_STEPS) is None:
         return False
-    if len(living) < len(party.members) or party.gold < ambrosia_trip_gold(party):
+    if len(living) < len(party.members) or party.gold < trip_gold_target(party):
         return False
     return ambrosia_ready(party)
 
@@ -1061,6 +1138,9 @@ def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
     # Ambrosia as soon as the gold is there (item 7), not inside a dungeon
     # (a mark trip is seen through) or Castle Exodus.
     if cur_map_id not in (2, 14, 15, 16, 17, 18, 19, 20):
+        keys_goal = _bulk_keys_goal(party, living, cur_map_id, has_all_cards)
+        if keys_goal is not None:
+            return keys_goal
         trip_goal = _ambrosia_trip_goal(party, living)
         if trip_goal is not None:
             return trip_goal
