@@ -71,21 +71,21 @@ CARDS = (("Love", 3), ("Sol", 1), ("Moons", 2), ("Death", 0))
 MARK_ON, CARD_ON, EXOTIC_ON = (224, 176, 64), (127, 200, 255), (200, 139, 255)
 
 GOAL_LABELS = {
-    "setup_party": "Form the party",
-    "buy_food": "Buy food",
-    "resurrect_dead": "Raise the dead",
-    "cure_poison": "Cure poison",
+    "setup_party": "Form the Party",
+    "buy_food": "Buy Food",
+    "resurrect_dead": "Raise the Dead",
+    "cure_poison": "Cure Poison",
     "outfit_britain": "Outfit in Britain",
-    "grind_and_level": "Level up",
-    "buy_gems": "Buy gems",
-    "buy_torches": "Buy torches",
+    "grind_and_level": "Level Up",
+    "buy_gems": "Buy Gems",
+    "buy_torches": "Buy Torches",
     "get_mark_kings": "Mark of Kings",
-    "buy_keys": "Buy keys",
-    "sail_whirlpool": "Sail the whirlpool",
-    "ambrosia_cards_shrines": "Ambrosia: cards, shrines",
+    "buy_keys": "Buy Keys",
+    "sail_whirlpool": "Sail the Whirlpool",
+    "ambrosia_cards_shrines": "Ambrosia: Cards, Shrines",
     "exit_ambrosia": "Leave Ambrosia",
-    "get_remaining_marks": "The other Marks",
-    "dig_exotics": "Dig the exotics",
+    "get_remaining_marks": "The Other Marks",
+    "dig_exotics": "Dig the Exotics",
     "conquer_exodus": "Conquer Exodus",
     "done": "Done",
 }
@@ -106,6 +106,11 @@ def sky_wind_text(sky: dict) -> str | None:
         return None
     wind = sky.get("wind")
     return "Wind CALM" if wind is None else f"Wind {wind.name}"
+
+
+def _text_w(font, text) -> int:
+    size = getattr(font, "size", None)
+    return size(text)[0] if size else font.render(text, True, INK).get_width()
 
 
 class _Flow:
@@ -149,13 +154,6 @@ class _Flow:
             pygame.draw.rect(self.s, (68, 68, 68), r, width=1, border_radius=r.height // 2)
         self.s.blit(img, (x + 6, r.y + (r.height - img.get_height()) // 2))
 
-    def text_if_fits(self, font, text, color):
-        """Text on this line only if it fits there (no wrap)."""
-        img = font.render(text, True, color)
-        if self.x + img.get_width() > self.right:
-            return 0
-        return self.text(font, text, color)
-
     def step_chip(self, font, text, state):
         """A route step: "done" (faint), "now" (lit) or "next" (outlined)."""
         lit = state == "now"
@@ -189,8 +187,25 @@ class _Flow:
         if phase is not None:  # None: the space only (fit measures)
             draw_moon_glyph(self.s, x + size // 2, y + self.line_h // 2, radius, phase)
 
+    def text_clip(self, font, text, color, tight=False):
+        """Text cut to what is left of this line, ending "…" where cut
+        (never wraps)."""
+        room = self.right - self.x
+        if _text_w(font, text) > room:
+            while text and _text_w(font, text.rstrip() + "…") > room:
+                text = text[:-1]
+            text = text.rstrip() + "…"
+        img = font.render(text, True, color)
+        self.s.blit(img, (self.x, self.y + (self.line_h - img.get_height()) // 2))
+        self.x += img.get_width() + (self.gap - self.gap // 2 if tight else self.gap)
+        return img.get_width()
+
     def newline(self):
         self.x, self.y = self.x0, self.y + self.line_h
+
+    def end_at(self, y):
+        """Close the flow at ``y`` (a block of fixed height)."""
+        self.x, self.y = self.x0, max(y, self.bottom())
 
     def bottom(self):
         return self.y + self.line_h if self.x > self.x0 else self.y
@@ -211,7 +226,7 @@ class _FitSample:
     """The tallest autoplay block (fit makes room for it)."""
 
     label = "MOONGATE TO MONTOR WEST"
-    detail = "for the Marks of Fire and Force"
+    detail = "For: The Marks of Fire and Force"
     route = ("CAPTURE", "SAIL", "GATE", "WALK", "MARKS")
     leg = 1
 
@@ -501,12 +516,18 @@ class PartyPanel:
             if aura is not None and getattr(aura, "name", "NONE") != "NONE":
                 fl.chip(f_body, aura.name.title(), GOLDEN)
 
+    # The autoplay block's rows, on or off, used or not: its box keeps one
+    # size, so nothing below it moves as the subgoal changes.
+    AUTOPLAY_ROWS = 5
+
     def _autoplay(self, fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
                   goal, subgoal):
-        """Autoplay and Autocombat ON/OFF. Autoplay on: the goal, the subgoal
-        (what this step is for) and a planned trip's route as chips with the
-        current leg lit (else the subgoal's detail). Off: the goal autoplay
-        would take up next, and the keys."""
+        """Five rows, each one line (cut, never wrapped). Autoplay on: ON/OFF,
+        the goal, the subgoal (what this step is for), its detail ("For:
+        The Exotics", the tag dimmed) and a planned trip's route as chips
+        with the current leg lit. Off: ON/OFF, the goal autoplay would take
+        up next, and the keys."""
+        top = fl.y
         fl.text(f_body, "Autoplay", INK, tight=True)
         if autoplay:
             speed = f" ({step_interval:.2f}s)" if step_interval is not None else ""
@@ -521,28 +542,49 @@ class PartyPanel:
         if not autoplay:
             if goal_text:
                 fl.text(f_body, "Next goal", LABEL, tight=True)
-                fl.text(f_body, goal_text, GOAL_DIM)
-                fl.newline()
+                fl.text_clip(f_body, goal_text, GOAL_DIM)
+            fl.newline()
             fl.key_hint(f_small, f_body, "F9", "Full Autoplay")
+            fl.newline()
             fl.key_hint(f_small, f_body, "TAB", "Auto-Combat in battle")
-            return
-        fl.text(f_body, "Goal", LABEL, tight=True)
-        fl.text(f_bold, goal_text or "—", GOLDEN)
-        fl.newline()
-        fl.text(f_body, "Now", LABEL, tight=True)
-        label = getattr(subgoal, "label", None)
-        fl.text(f_bold, label or "—", WHITE if label else FAINT)
-        route = tuple(getattr(subgoal, "route", ()) or ())
-        detail = getattr(subgoal, "detail", None)
-        if route and detail:
-            fl.text_if_fits(f_body, detail, DIM)  # beside the subgoal, never wrapped
-        if route:
+        else:
+            fl.text(f_body, "Goal", LABEL, tight=True)
+            fl.text_clip(f_bold, goal_text or "—", GOLDEN)
             fl.newline()
-            leg = getattr(subgoal, "leg", -1)
-            for i, step in enumerate(route):
-                if i:
-                    fl.text(f_body, "›", FAINT, tight=True)
-                fl.step_chip(f_small, step, "done" if i < leg else "now" if i == leg else "next")
-        elif detail:
+            fl.text(f_body, "Now", LABEL, tight=True)
+            label = getattr(subgoal, "label", None)
+            fl.text_clip(f_bold, label or "—", WHITE if label else FAINT)
             fl.newline()
-            fl.text(f_body, detail, DIM)
+            detail = getattr(subgoal, "detail", None)
+            if detail:
+                tag, sep, value = detail.partition(": ")
+                if sep:
+                    fl.text(f_body, tag, LABEL, tight=True)
+                    fl.text_clip(f_body, value, DIM)
+                else:
+                    fl.text_clip(f_body, detail, DIM)
+            fl.newline()
+            route = tuple(getattr(subgoal, "route", ()) or ())
+            if route:
+                self._route(fl, f_body, f_small, route, getattr(subgoal, "leg", -1))
+        fl.end_at(top + self.AUTOPLAY_ROWS * fl.line_h)
+
+    @staticmethod
+    def _route(fl, f_body, f_small, route, leg):
+        """The route's steps on one line; where they don't fit, the done
+        steps give way to a leading "…" (the current leg stays in view)."""
+        half = fl.gap - fl.gap // 2
+        sep_w = _text_w(f_body, "›") + half
+        widths = [_text_w(f_small, step) + 12 + fl.gap for step in route]
+        first = 0
+        while first < max(leg, 0) and (
+            (sep_w if first else 0) + sum(widths[first:]) + sep_w * (len(route) - first - 1)
+            > fl.right - fl.x0
+        ):
+            first += 1
+        if first:
+            fl.text(f_body, "…", FAINT, tight=True)
+        for i in range(first, len(route)):
+            if i > first or first:
+                fl.text(f_body, "›", FAINT, tight=True)
+            fl.step_chip(f_small, route[i], "done" if i < leg else "now" if i == leg else "next")

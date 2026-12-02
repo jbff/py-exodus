@@ -32,12 +32,15 @@ from py_exodus.autoplay.planner import (
 )
 from py_exodus.constants import Status, Transport
 from py_exodus.world.map import DungeonTile
+from py_exodus.world.monster_variants import BASE_PLURALS, VARIANT_NAMES, VARIANT_PLURALS
 
 
 @dataclass(frozen=True)
 class Subgoal:
     """``label``: what the step is for, short C64-style capitals.
-    ``detail``: an optional second line (who, where, how much).
+    ``detail``: an optional second line, "Tag: Value" (the panel dims the
+    tag): For / To / Why / With / At / In / On / Via / From / Gold ...,
+    with the value in Title Case.
     ``route``: a planned trip's steps, e.g. ("CAPTURE", "SAIL", "WALK",
     "DIG"), with ``leg`` the index of the current one (or -1)."""
 
@@ -48,6 +51,14 @@ class Subgoal:
 
     def trace_text(self) -> str:
         return f"{self.label} ({self.detail})" if self.detail else self.label
+
+    def detail_parts(self) -> tuple[str | None, str | None]:
+        """("For", "The Exotics") from "For: The Exotics"; (None, text)
+        for a detail without a tag."""
+        if not self.detail:
+            return None, None
+        tag, sep, value = self.detail.partition(": ")
+        return (tag, value) if sep else (None, self.detail)
 
 
 @dataclass
@@ -72,6 +83,7 @@ _PLACE = {
 }
 
 _MARK_NAMES = ("KINGS", "FIRE", "SNAKE", "FORCE")
+_MARK_WORDS = ("Kings", "Fire", "the Snake", "Force")  # "the Mark of ..."
 _MARK_TILES = {
     DungeonTile.MARK_KINGS: 0,
     DungeonTile.MARK_FIRE: 1,
@@ -83,25 +95,25 @@ _FOUNTAINS = (DungeonTile.FOUNTAIN_HEAL, DungeonTile.FOUNTAIN_CURE)
 # Trip destinations by Destination.label prefix: (place for "WALK TO",
 # route's last step, detail).
 _DEST = {
-    "rest": (None, "REST", "to rest and heal"),
-    "paid_heal": (None, "HEALER", "for a Healer's Heal"),
-    "food": (None, "FOOD", "to buy food"),
-    "healer": (None, "HEALER", "for the Healer"),
-    "guild": (None, "GUILD", "for keys and torches"),
-    "shop": (None, "SHOP", "for weapons and armour"),
-    "lord_british": (None, "LEVEL UP", "for level-ups"),
-    "death_gulch": (None, "RAID", "to raid its chests"),
-    "dungeon_kings": (None, "MARK", "for the Mark of Kings"),
-    "dungeon_snake": (None, "MARK", "for the Mark of the Snake"),
-    "dungeon_fire_force": (None, "MARKS", "for the Marks of Fire and Force"),
-    "exodus": (None, "EXODUS", "for the final battle"),
-    "dig": ("DIG SITE", "DIG", "for the Exotics"),
-    "whirlpool": ("WHIRLPOOL", "WHIRLPOOL", "to Ambrosia"),
-    "exit_ambrosia": ("THE WAY OUT", "EXIT", "back to Sosaria"),
-    "cards": ("A CARD", "SEARCH", "for the Cards"),
-    "shrine": ("A SHRINE", "SHRINE", "for stat offerings"),
-    "snake": ("THE SERPENT", "EVOCARE", "past the Serpent"),
-    "mainland": ("THE MAINLAND", "HUNT", "to hunt monsters"),
+    "rest": (None, "REST", "To: Rest and Heal"),
+    "paid_heal": (None, "HEALER", "For: A Healer's Heal"),
+    "food": (None, "FOOD", "To: Buy Food"),
+    "healer": (None, "HEALER", "For: The Healer"),
+    "guild": (None, "GUILD", "For: Keys and Torches"),
+    "shop": (None, "SHOP", "For: Weapons and Armour"),
+    "lord_british": (None, "LEVEL UP", "For: Level-Ups"),
+    "death_gulch": (None, "RAID", "To: Raid Its Chests"),
+    "dungeon_kings": (None, "MARK", "For: The Mark of Kings"),
+    "dungeon_snake": (None, "MARK", "For: The Mark of the Snake"),
+    "dungeon_fire_force": (None, "MARKS", "For: The Marks of Fire and Force"),
+    "exodus": (None, "EXODUS", "For: The Final Battle"),
+    "dig": ("DIG SITE", "DIG", "For: The Exotics"),
+    "whirlpool": ("WHIRLPOOL", "WHIRLPOOL", "To: Ambrosia"),
+    "exit_ambrosia": ("THE WAY OUT", "EXIT", "To: Sosaria"),
+    "cards": ("A CARD", "SEARCH", "For: The Cards"),
+    "shrine": ("A SHRINE", "SHRINE", "For: Stat Offerings"),
+    "snake": ("THE SERPENT", "EVOCARE", "To: Get Past the Serpent"),
+    "mainland": ("THE MAINLAND", "HUNT", "To: Hunt Monsters"),
     "whirl_reboard": ("THE SHIP", "BOARD", None),
     "chest": ("A CHEST", "CHEST", None),
 }
@@ -123,6 +135,24 @@ def place_name(map_id) -> str:
     except (TypeError, ValueError):
         return str(map_id).upper()
     return _PLACE.get(mid) or (MAP_ID_TO_LABEL.get(mid) or f"MAP {mid}").upper()
+
+
+# Plural monster names (LairWare's TilesPlural), by singular name.
+_PLURALS = {
+    **{n: p for names, plurals in zip(VARIANT_NAMES.values(), VARIANT_PLURALS.values())
+       for n, p in zip(names, plurals)},
+    **{k.capitalize(): v for k, v in BASE_PLURALS.items()},
+    "Man-O-War": "Man-O-Wars",
+}
+
+
+def plural(name: str) -> str:
+    """"Orcs", "Thieves", "Snatches": a monster name for a group."""
+    if name in _PLURALS:
+        return _PLURALS[name]
+    if name.endswith(("s", "x", "ch", "sh")):
+        return name + "es"
+    return name + "s"
 
 
 def _words(place: str) -> str:
@@ -274,9 +304,9 @@ class SubgoalTracker:
         if label_key == "chest":
             label, detail = "GRAB CHEST", None
         elif label_key == "whirl_reboard":
-            label, detail = "REBOARD SHIP", "before the whirlpool sinks it"
+            label, detail = "REBOARD SHIP", "Before: The Whirlpool Sinks It"
         if purpose == "flee":
-            label, detail = f"FLEEING TO {place}", "too hurt to fight"
+            label, detail = f"FLEEING TO {place}", "Why: Too Hurt to Fight"
         return Subgoal(label, detail, route, leg_i)
 
     # -- the step ---------------------------------------------------------
@@ -321,7 +351,9 @@ class SubgoalTracker:
             names[n] = names.get(n, 0) + 1
         top, count = max(names.items(), key=lambda kv: kv[1])
         rest = len(mons) - count
-        detail = f"{top.title()} ×{count}" + (f" and {rest} more" if rest else "")
+        top = top.title()
+        detail = "With: " + (f"{plural(top)} ×{count}" if count > 1 else top) + (
+            f" and {rest} More" if rest else "")
         return Subgoal("IN COMBAT", detail)
 
     # -- overworld --------------------------------------------------------
@@ -334,17 +366,17 @@ class SubgoalTracker:
         if "_step_2d" == inner and key == pygame.K_c:
             return Subgoal(_party_casts(party))
         if "_whirl_reboard" in chain:
-            return Subgoal("REBOARD SHIP", "before the whirlpool sinks it")
+            return Subgoal("REBOARD SHIP", "Before: The Whirlpool Sinks It")
         if "_ready_for_exodus" in chain:
-            return Subgoal("READYING FOR EXODUS", "healed and full of MP")
+            return Subgoal("READYING FOR EXODUS", "Until: Healed and Full of MP")
         if "_flee_plan" in chain:
             return self.trip(ctrl, gmap, "flee") or Subgoal("FLEEING TO TOWN")
         if "_threat_escape" in chain:
             return self._threat(ctrl, screen, party, gmap, key, chain)
         if "_dig" in chain:
-            return Subgoal("DIGGING", "for the Exotics")
+            return Subgoal("DIGGING", "For: The Exotics")
         if "_evocare" in chain:
-            return Subgoal("CASTING EVOCARE", "past the Great Earth Serpent")
+            return Subgoal("CASTING EVOCARE", "To: Get Past the Great Earth Serpent")
         if "_search" in chain:
             return Subgoal("SEARCHING FOR A CARD")
         if "_shrine" in chain:
@@ -360,20 +392,20 @@ class SubgoalTracker:
             name = place_name(here) if here is not None else "TOWN"
             if key == pygame.K_SPACE:
                 if here == 11:
-                    return Subgoal("WAITING FOR DAWN", "it opens at the double new moon")
-                return Subgoal("WAITING FOR MP", f"outside {_words(name)}")
+                    return Subgoal("WAITING FOR DAWN", "When: The Double New Moon")
+                return Subgoal("WAITING FOR MP", f"Outside: {_words(name)}")
             return Subgoal(f"ENTERING {name}")
         if "<lambda>" in chain and getattr(ctrl, "_trip", None) is not None:
             label = ctrl._trip.dest.label
             if label.startswith("whirlpool"):
-                return Subgoal("INTO THE WHIRLPOOL", "to Ambrosia")
+                return Subgoal("INTO THE WHIRLPOOL", "To: Ambrosia")
             if label == "exit_ambrosia":
-                return Subgoal("LEAVING AMBROSIA", "back to Sosaria")
+                return Subgoal("LEAVING AMBROSIA", "To: Sosaria")
         if "_trip_drive" in chain:
             sub = self.trip(ctrl, gmap)
             if sub is not None:
                 if "_whirl_landing_wait" in chain:
-                    return Subgoal("WAITING TO LAND", "the whirlpool is near the landing",
+                    return Subgoal("WAITING TO LAND", "Why: The Whirlpool Is Near the Landing",
                                    sub.route, sub.leg)
                 return sub
         if "_evade_or_rest" in chain:
@@ -384,36 +416,36 @@ class SubgoalTracker:
             if key == pygame.K_SPACE:
                 return Subgoal("WAITING")
             if getattr(ctrl, "_grind_quiet", 1) == 0:
-                return Subgoal("HUNTING MONSTERS", "for experience and gold")
-            return Subgoal("PATROLLING", "looking for monsters")
+                return Subgoal("HUNTING MONSTERS", "For: Experience and Gold")
+            return Subgoal("PATROLLING", "For: Monsters")
         if inner == "_move_toward" and "_step_overworld" in chain:
             if before.pos is not None and abs(before.pos[0] - 37) + abs(before.pos[1] - 53) <= 3:
-                return Subgoal("VISITING DAWN", "for an upgrade")
+                return Subgoal("VISITING DAWN", "For: An Upgrade")
             return Subgoal("GRAB CHEST")
         if inner == "_step_overworld":
             if key == pygame.K_f:
                 return Subgoal("FIRING CANNONS")
             if key == pygame.K_e:
-                return Subgoal("ENTERING DAWN", "for an upgrade")
+                return Subgoal("ENTERING DAWN", "For: An Upgrade")
             if key in _MOVE_KEYS:
-                return Subgoal("HUNTING FOR GOLD", "broke and hungry")
+                return Subgoal("HUNTING FOR GOLD", "Why: Broke and Hungry")
         if queued.startswith("DIG"):
-            return Subgoal("DIGGING", "for the Exotics")
+            return Subgoal("DIGGING", "For: The Exotics")
         return None
 
     def _threat(self, ctrl, screen, party, gmap, key, chain) -> Subgoal:
         if "_board_dash" in chain:
-            return Subgoal("BOARD SHIP", "through the firing lanes")
+            return Subgoal("BOARD SHIP", "Via: The Firing Lanes")
         if "_capture_dash" in chain:
             sub = self.trip(ctrl, gmap)
-            return Subgoal("CAPTURE FRIGATE", "dashing to the pirate",
+            return Subgoal("CAPTURE FRIGATE", "To: The Pirate",
                            sub.route if sub else (), sub.leg if sub else -1)
         if "_outrun_or_engage" in chain:
             if "_attack" in chain:
                 return Subgoal("FIGHTING DRAGON")
             if key == pygame.K_e:
-                return Subgoal("TAKING REFUGE", "from a dragon")
-            return Subgoal("ESCAPING DRAGON", "to a town gate")
+                return Subgoal("TAKING REFUGE", "From: A Dragon")
+            return Subgoal("ESCAPING DRAGON", "To: A Town Gate")
         if "_open_chest" in chain:
             return Subgoal("OPENING CHEST")
         if "_attack" in chain:
@@ -432,7 +464,7 @@ class SubgoalTracker:
             and ctrl._strong_vs_pirates(party)
         ):
             return Subgoal("HUNTING PIRATES")
-        return Subgoal("DODGING FIRE", "out of the firing lanes")
+        return Subgoal("DODGING FIRE", "From: The Firing Lanes")
 
     # -- towns ------------------------------------------------------------
 
@@ -446,52 +478,52 @@ class SubgoalTracker:
         if inner == "_step_2d" and key == pygame.K_c:
             return Subgoal(_party_casts(party))
         if "_flee_town" in chain:
-            return Subgoal("FLEEING THE GUARDS", f"out of {_words(name)}")
+            return Subgoal("FLEEING THE GUARDS", f"Out of: {_words(name)}")
         if key == pygame.K_o and queued.startswith("BRIBE"):
-            return Subgoal("BRIBING GUARD", "100 gold")
+            return Subgoal("BRIBING GUARD", "Cost: 100 Gold")
         if key == pygame.K_o and queued.startswith("INSERT"):
             return Subgoal("INSERTING CARDS")
         if map_id == 2:
-            return Subgoal("TO THE PANELS", "the four Cards")
+            return Subgoal("TO THE PANELS", "With: The Four Cards")
         if "_sell_spare_gear" in chain:
-            return Subgoal("SELLING GEAR", "spare weapons and armour")
+            return Subgoal("SELLING GEAR", "What: Spare Weapons and Armour")
         if "_buy_upgrade" in chain:
             return Subgoal("BUYING GEAR")
         if "_walk_out_of_town" in chain:
             return Subgoal(f"LEAVING {name}")
         if "_death_gulch_way" in chain:
-            return Subgoal("BUYING FOOD", "past the locked doors")
+            return Subgoal("BUYING FOOD", "Via: The Locked Doors")
         if map_id == 10 and goal in (Goal.GRIND_AND_LEVEL, Goal.BUY_KEYS, Goal.CURE_POISON):
             target = raid_gold_target(party, DEATH_GULCH_GOLD_CAP)
-            purse = f"gold {party.gold:,} of {target:,}"
+            purse = f"Gold: {party.gold:,} of {target:,}"
             if key == pygame.K_SPACE and getattr(ctrl, "_mana_waiting", False):
-                return Subgoal("WAITING FOR MP", "to open chests by spell")
+                return Subgoal("WAITING FOR MP", "To: Open Chests by Spell")
             if "_open_chest" in chain:
                 return Subgoal("RAIDING CHESTS", purse)
             if inner == "_step_or_unlock" and chain[1:2] == ("_step_town",):
-                return Subgoal("BRIBING GUARD", "one blocks the way")
+                return Subgoal("BRIBING GUARD", "Why: One Blocks the Way")
             if "_town_step_patient" in chain or key == pygame.K_j:
                 return Subgoal("RAIDING CHESTS", purse)
         if "_open_chest" in chain:
             return Subgoal("OPENING CHEST")
         if key == pygame.K_SPACE:
             if ctrl._town_heal_due(screen, party):
-                return Subgoal("RESTING", f"in {_words(name)}")
+                return Subgoal("RESTING", f"In: {_words(name)}")
             return Subgoal("WAITING")
         if map_id == 1 and any(ctrl._can_level_at_british(m) for m in party.members):
-            return Subgoal("SEEING LORD BRITISH", "level-ups")
+            return Subgoal("SEEING LORD BRITISH", "For: Level-Ups")
         if goal == Goal.BUY_KEYS:
             return Subgoal("BUYING KEYS")
         if goal == Goal.BUY_TORCHES:
             return Subgoal("BUYING TORCHES")
         if goal == Goal.RESURRECT_DEAD:
-            return Subgoal("RAISING THE DEAD", "at the Healer")
+            return Subgoal("RAISING THE DEAD", "At: The Healer")
         if goal == Goal.CURE_POISON:
-            return Subgoal("CURING POISON", "at the Healer")
+            return Subgoal("CURING POISON", "At: The Healer")
         if getattr(ctrl, "_paid_heal_idx", None) is not None:
-            return Subgoal("PAYING THE HEALER", "a Heal")
+            return Subgoal("PAYING THE HEALER", "For: A Heal")
         if getattr(ctrl, "_food_shop_target", None) is not None:
-            return Subgoal("BUYING FOOD", f"up to {ctrl._food_shop_target} each")
+            return Subgoal("BUYING FOOD", f"Target: {ctrl._food_shop_target} Each")
         return Subgoal(f"IN {name}")
 
     # -- dungeons ---------------------------------------------------------
@@ -503,9 +535,9 @@ class SubgoalTracker:
         if "touch" in prompt:
             return Subgoal("TOUCHING THE MARK")
         if "drink" in prompt:
-            return Subgoal("DRINKING", "at a fountain")
+            return Subgoal("DRINKING", "At: A Fountain")
         if "_ladder_wait" in chain:
-            return Subgoal("WAITING FOR MP", "on the ladder, for the healer")
+            return Subgoal("WAITING FOR MP", "On: The Ladder, for the Healer")
         if "_open_chest" in chain:
             return Subgoal("OPENING CHEST")
         inner = chain[0]
@@ -520,9 +552,9 @@ class SubgoalTracker:
                 return Subgoal("LEAVING DUNGEON")
             if key == pygame.K_SPACE:
                 if before.tile in _MARK_TILES:
-                    return Subgoal("AT THE MARK", f"of {_MARK_NAMES[_MARK_TILES[before.tile]].title()}")
+                    return Subgoal("AT THE MARK", f"Mark: {_MARK_NAMES[_MARK_TILES[before.tile]].title()}")
                 if before.tile in _FOUNTAINS:
-                    return Subgoal("DRINKING", "at a fountain")
+                    return Subgoal("DRINKING", "At: A Fountain")
                 return Subgoal("WAITING")
             if key == pygame.K_r:
                 return None
@@ -530,16 +562,16 @@ class SubgoalTracker:
         dmap = getattr(st, "dmap", None) or getattr(screen, "dungeon_map", None)
         starving = any(not m.is_dead() and m.food <= 0 for m in party.members)
         if starving:
-            return Subgoal("LEAVING DUNGEON", "out of food")
+            return Subgoal("LEAVING DUNGEON", "Why: Out of Food")
         if getattr(ctrl, "_gave_up_state", None) is st:
-            return Subgoal("LEAVING DUNGEON", "the MP wait ran too long")
+            return Subgoal("LEAVING DUNGEON", "Why: The MP Wait Ran Too Long")
         if getattr(ctrl, "_retreating", False):
-            return Subgoal("TURNING BACK", "too hurt to go deeper")
+            return Subgoal("TURNING BACK", "Why: Too Hurt to Go Deeper")
         if dmap is not None:
             fountains = ctrl._fountain_goals(party, dmap, st.z, (st.x, st.y))
             if fountains:
                 heal = any(dmap.get_tile(x, y, z) == DungeonTile.FOUNTAIN_HEAL for x, y, z in fountains)
-                return Subgoal("TO A FOUNTAIN", "to heal" if heal else "to cure poison")
+                return Subgoal("TO A FOUNTAIN", "To: Heal" if heal else "To: Cure Poison")
         goal = evaluate_goal(party, map_id=before.map_id)
         wanted = (
             (0,) if goal == Goal.GET_MARK_KINGS
@@ -558,9 +590,9 @@ class SubgoalTracker:
         if not marks:
             return Subgoal("LEAVING DUNGEON")
         mz, mi = marks[0]
-        what = f"for the Mark of {_MARK_NAMES[mi].title()}"
+        what = f"For: The Mark of {_MARK_WORDS[mi]}"
         if mz > st.z:
             return Subgoal(f"DESCENDING TO LEVEL {mz + 1}", what)
         if mz < st.z:
             return Subgoal(f"CLIMBING TO LEVEL {mz + 1}", what)
-        return Subgoal(f"TO THE MARK OF {_MARK_NAMES[mi]}", f"on level {mz + 1}")
+        return Subgoal(f"TO THE MARK OF {_MARK_NAMES[mi]}", f"On: Level {mz + 1}")
