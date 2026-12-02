@@ -118,16 +118,20 @@ def test_dead_cleric_party_takes_dropped_chests_with_the_thief():
 
 def test_guild_see_more_is_declined():
     """Live trace 2026-11-22: after one key the guild asked "See more?" /
-    "Buy? (y or n)"; autoplay said y until the buyer was broke (44 keys)."""
+    "Buy? (y or n)"; autoplay said y until the buyer was broke (44 keys).
+    The shop's question is read from its prompt tag, not its words."""
     from types import SimpleNamespace
 
     pygame.init()
-    log = SimpleNamespace(current_prompt="Buy? (y or n)", lines=["Shamino says: See more?"])
+    log = SimpleNamespace(current_prompt="Anything else? (y or n)", prompt_tag="shop:more", lines=[])
     screen = SimpleNamespace(text_log=log)
     sm = StateMachine(asset_mgr=None, audio=None)
     ctrl = AutoPlayController(enabled=True)
     assert ctrl._handle_town_prompt(sm, screen) == pygame.K_n
-    log.lines = ["Avast ye mate!"]  # the opening offer is still accepted
+    log.prompt_tag = "shop:confirm"  # the opening offer is still accepted
+    assert ctrl._handle_town_prompt(sm, screen) == pygame.K_y
+    # The words do not matter: the same tag under any prompt gets the same key.
+    log.current_prompt = "Who will Transact-"
     assert ctrl._handle_town_prompt(sm, screen) == pygame.K_y
 
 

@@ -145,7 +145,8 @@ def test_shop_weapon_buy_refused_at_99(assets):
     town.text_log.submit_input("b")
     assert "Not enough room!" in _log(town)
     assert m.gold == 5000 and m.weapons[WeaponType.DAGGER] == 98
-    assert "Your Interest?" in town.text_log.current_prompt
+    assert "Your interest?-" in town.text_log.current_prompt
+    assert town.text_log.prompt_tag == "shop:full"  # autoplay walks away
 
 
 def test_shop_weapon_buy_up_to_99(assets):
@@ -232,7 +233,8 @@ def test_grocer_not_enough_room_past_9999(assets):
     town.text_log.submit_input("100")
     assert "Not enough room!" in _log(town)
     assert m.food == 9900 and m.gold == 500
-    assert "how many" in town.text_log.current_prompt.lower()
+    assert town.text_log.current_prompt == "How many?-"
+    assert town.text_log.prompt_tag == "shop:full"
     town.text_log.submit_input("99")
     assert m.food == 9999 and m.gold == 401
 
@@ -248,10 +250,11 @@ def _pub(assets, gold: int = 500):
 
 
 def test_pub_drink_costs_seven(assets):
-    """UltimaMisc.c:1609-1619 (message 186 "It cost 7 g.p."): ``if (input <
-    7)`` -> "LEAVE MY SHOP! YOU SCUM!!" and the visit ends, nothing paid."""
+    """UltimaMisc.c:1609-1619 (message 186 "It cost 7 g.p."; C64 SHP0
+    $941E "IT COST 7g"): ``if (input < 7)`` -> "LEAVE MY SHOP! YOU SCUM!!"
+    and the visit ends, nothing paid."""
     m, town = _pub(assets)
-    assert "7gp" in _log(town)
+    assert "IT COST 7g YOU PAY?-" in _log(town)
     town.text_log.submit_input("6")
     assert m.gold == 500
     assert not town.text_log.is_waiting_for_input
@@ -269,7 +272,7 @@ def test_pub_drink_costs_seven(assets):
         (50, "None return or so I'm told"),
         (60, "Shrines of knowledge"),
         (70, "Fountains fair & fountains foul"),
-        (80, "EXODUS: Ultima III, which is next?"),
+        (80, "EXODUS: Ultima III which is next?"),
         (99, "Seek ye out the Lord of Time"),
     ],
 )
@@ -304,7 +307,7 @@ def test_oracle_offering_is_one_digit(assets):
     assert town.text_log.single_char
     town.text_log.submit_input("15")
     assert m.gold == 4900
-    assert "marks and playing cards" in _log(town)
+    assert "you'll learn of marks & playing cards & hidden holy shrines." in _log(town)
 
 
 # --- Healer ------------------------------------------------------------------------

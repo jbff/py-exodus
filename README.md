@@ -16,7 +16,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 - **The complete game:** Sosaria and Ambrosia, the towns and castles, the dungeons, the moongates, ships and the whirlpool, the Marks, the Exotics, the Cards, and Castle of Death.
 - **LairWare's rules.** The game logic follows LairWare's Mac port: monster movement and attacks, combat maths, spells, shops, wind, time and food, dungeon fixtures, autosaves and more. Where the Java port or the classic releases disagree with it, LairWare wins, apart from a few deliberate changes (listed below).
-- **The original's words:** the messages, prompts, town talk and dungeon writings are the C64 original's text: `Cast by whom?-`, `HEAL WHOM?-`, `NOT HERE!`, `GOLD+`, `PLR-1-HIT!`, `MISTY WRITING:` and the rest. Combat says only what the original says (hit, missed, killed and the experience), with no wound levels. The few slips in the original's data are corrected (`PEACE BE WITH YOU.` in Yew, Fawn for "Faun"); the ledger, [`docs/analysis/c64-text-ledger.md`](docs/analysis/c64-text-ledger.md), lists every change.
+- **The original's words:** the messages, prompts, town talk, shopkeepers and dungeon writings are the C64 original's text: `Cast by whom?-`, `HEAL WHOM?-`, `NOT HERE!`, `GOLD+`, `PLR-1-HIT!`, `MISTY WRITING:`, `Buy or Sell?-`, `RATIONS: 1g EACH,` and the rest. Combat says only what the original says (hit, missed, killed and the experience), with no wound levels. The few slips in the original's data are corrected (`PEACE BE WITH YOU.` in Yew, Fawn for "Faun"); the ledger, [`docs/analysis/c64-text-ledger.md`](docs/analysis/c64-text-ledger.md), lists every change.
 - **Classic graphics:** LairWare's tile sheets, with the PC EGA set by default (its bare white "fire" dot is drawn as a red ball). The LairWare, Apple II, C64, MCGA and Ultima V sets are also available. Every set draws the party, monsters, ships, chests and combat bursts solid, replacing the tile under them as the originals did. Tiles animate as they do in LairWare.
 - **Its own look:** its own title art and intro, a party panel with cards for each member (every field in a fixed column, so the four cards line up) and an autoplay block, a Ztats window over the map with one member's full sheet, a quest tracker, a message panel under the map tall enough for the longest messages (the window is 960x720), and a party and roster screen with a step-by-step character creator. The look and UI are deliberately not LairWare's.
 - **Auto-Combat (`TAB`):** each living member heals, cures, casts or attacks as LairWare's auto-combat would. You can take back control at any moment.
@@ -170,7 +170,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,938 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,949 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
