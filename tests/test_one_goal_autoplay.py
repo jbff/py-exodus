@@ -18,7 +18,12 @@ from py_exodus.autoplay.subgoal import Subgoal
 from tests.test_combat_autoexit import _fight
 from tests.test_game_loop import sample_party  # noqa: F401  (fixture)
 
-STOP = "Autoplay stops: goal done."
+STOP = "Autoplay stops."
+
+
+def _stopped(lines) -> bool:
+    """One line: the stop, naming the next goal when there is one."""
+    return len(lines) == 1 and lines[0].startswith(STOP)
 
 
 class _Log:
@@ -90,9 +95,9 @@ def test_the_goal_changing_stops_autoplay(goals):
     assert ctrl.steps == 3  # no step after the goal is done
     assert not ctrl.enabled and not ctrl.one_goal_mode
     assert sm.autoplay_enabled is False
-    assert sm.current_screen.text_log.lines == [STOP]
+    assert _stopped(sm.current_screen.text_log.lines)
     _tick(ctrl, sm)
-    assert sm.autoplay_one_goal is False and sm.current_screen.text_log.lines == [STOP]
+    assert sm.autoplay_one_goal is False and _stopped(sm.current_screen.text_log.lines)
 
 
 def test_no_stop_mid_fight_or_at_a_prompt(goals):
@@ -119,7 +124,8 @@ def test_no_stop_mid_fight_or_at_a_prompt(goals):
     ctrl._key_queue.clear()
     _tick(ctrl, sm)  # the first safe point
     assert not ctrl.enabled and ctrl.steps == 8
-    assert ow.text_log.lines == [STOP]
+    assert _stopped(ow.text_log.lines)
+    assert ow.text_log.lines[0] == "Autoplay stops. Next: Buy Food."  # names what comes next
 
 
 def test_f8_again_turns_autoplay_off(goals):
@@ -199,7 +205,7 @@ def test_the_exodus_rule_wins_at_castle_fires_gate(goals):
     _tick(ctrl, sm, 3)
     assert len(calls) == 2 and not ctrl.enabled and not ctrl.one_goal_mode
     assert any("Castle Fire" in ln for ln in gate.text_log.lines)
-    assert STOP not in gate.text_log.lines
+    assert not any(ln.startswith(STOP) for ln in gate.text_log.lines)
 
 
 def test_without_the_flag_the_gate_is_a_safe_point(goals):
@@ -209,7 +215,7 @@ def test_without_the_flag_the_gate_is_a_safe_point(goals):
     ctrl.one_goal_key(sm)
     goals["goal"] = "conquer_exodus"
     _tick(ctrl, sm)
-    assert not ctrl.enabled and gate.text_log.lines == [STOP]
+    assert not ctrl.enabled and _stopped(gate.text_log.lines)
 
 
 def test_one_goal_off_the_exodus_gate_still_stops_with_the_flag(goals):
@@ -218,7 +224,7 @@ def test_one_goal_off_the_exodus_gate_still_stops_with_the_flag(goals):
     ctrl.one_goal_key(sm)
     goals["goal"] = "conquer_exodus"
     _tick(ctrl, sm)
-    assert not ctrl.enabled and sm.current_screen.text_log.lines == [STOP]
+    assert not ctrl.enabled and _stopped(sm.current_screen.text_log.lines)
 
 
 # -- the real screens --------------------------------------------------------

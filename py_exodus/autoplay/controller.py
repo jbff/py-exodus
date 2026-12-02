@@ -619,7 +619,13 @@ class AutoPlayController:
         state_machine.autoplay_enabled = False
         log = getattr(state_machine.current_screen, "text_log", None)
         if log is not None:
-            log.add_message("Autoplay stops: goal done.")
+            # "Goal done" would overstate it: leaving a map can change the
+            # panel's goal too. Name what comes next instead.
+            from py_exodus.ui.party_panel import GOAL_LABELS
+
+            nxt = panel_goal(state_machine.current_screen)
+            label = GOAL_LABELS.get(nxt, nxt) if nxt and nxt != "done" else None
+            log.add_message(f"Autoplay stops. Next: {label}." if label else "Autoplay stops.")
 
     def adjust_speed(self, faster: bool) -> float:
         """Adjust step interval faster or slower, clamped to [0.01, 0.50]."""
