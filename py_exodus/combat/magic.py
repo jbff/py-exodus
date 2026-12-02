@@ -12,9 +12,8 @@ from typing import TYPE_CHECKING, Any, Callable
 from py_exodus.audio import cue, spell_cast_sounds
 from py_exodus import debug
 from py_exodus.aura import AuraType
-from py_exodus.combat.resolver import creature_wound_message, trace_projectile_path
+from py_exodus.combat.resolver import creature_wound_message, kill_line, trace_projectile_path
 from py_exodus.entities.character import EXP_CAP
-from py_exodus.spell_menu import letter_resolution, spell_menu_entries, spell_menu_prompt_lines
 from py_exodus.constants import (
     Direction,
     MapType,
@@ -306,7 +305,7 @@ def cast_spell(
     if caster_char.is_dead() or caster_char.is_disabled() or caster_char.status in (Status.DEAD, Status.ASH, Status.ASHES):
         return SpellResult(
             success=False,
-            message=f"{caster_char.name} cannot cast spells while incapacitated.",
+            message="INCAPACITATED!",
             spell=resolved_spell,
             executed=False,
         )
@@ -323,7 +322,7 @@ def cast_spell(
         prof_name = profession.value.capitalize() if isinstance(profession, Profession) else str(profession)
         return SpellResult(
             success=False,
-            message=f"{prof_name} cannot cast {resolved_spell.name}.",
+            message="NOT A MAGE!",
             spell=resolved_spell,
             executed=False,
         )
@@ -353,7 +352,7 @@ def cast_spell(
         # stays active (direct-API callers; prompt flows never hit it).
         return SpellResult(
             success=False,
-            message="Thou dost not have enough magic points!",
+            message="M.P. TOO LOW!",
             spell=resolved_spell,
             executed=False,
         )
@@ -373,7 +372,7 @@ def cast_spell(
     ):
         return SpellResult(
             success=False,
-            message="Can't!",
+            message="CAN'T!",
             spell=resolved_spell,
             executed=False,
         )
@@ -395,7 +394,7 @@ def cast_spell(
         if not resolved_spell.can_cast_location(MapType.COMBAT):
             return SpellResult(
                 success=False,
-                message=f"{resolved_spell.name} cannot be cast in combat!",
+                message="NOT HERE!",
                 spell=resolved_spell,
                 executed=False,
             )
@@ -411,7 +410,7 @@ def cast_spell(
         if m_type and not resolved_spell.can_cast_location(m_type):
             return SpellResult(
                 success=False,
-                message=f"{resolved_spell.name} cannot be cast here!",
+                message="NOT HERE!",
                 spell=resolved_spell,
                 executed=False,
             )
@@ -424,7 +423,7 @@ def cast_spell(
         resolved_spell == Spell.DAG_ACRON
         and getattr(active_party, "transport", None) == Transport.SHIP
     ):
-        return SpellResult(success=False, message="Not Here!", spell=resolved_spell, executed=False)
+        return SpellResult(success=False, message="NOT HERE!", spell=resolved_spell, executed=False)
 
     # LairWare DownLevel (UltimaSpellCombat.c:594-597): `if (dungeonLevel >
     # 6) { Failed(); return; }` - no going below the eighth level; refused at
@@ -432,7 +431,7 @@ def cast_spell(
     if resolved_spell in (Spell.DOR_ACRON, Spell.REC_DU) and world_map is not None:
         dmap = getattr(world_map, "dmap", None)
         if dmap is not None and getattr(world_map, "z", 0) >= getattr(dmap, "levels", 8) - 1:
-            return SpellResult(success=False, message="Not Here!", spell=resolved_spell, executed=False)
+            return SpellResult(success=False, message="NOT HERE!", spell=resolved_spell, executed=False)
 
     # 9. Pre-validate targeted restorative spells before consuming MP
     # REFUSED (Task 4) on each branch: the gate fires BEFORE the effect and
@@ -500,13 +499,13 @@ def cast_spell(
     caster_char.mp = max(0, caster_char.mp - mp_cost)
 
     if resolved_spell == Spell.FAL_DIVI:
-        return _fal_divi(
+        return _named(resolved_spell, _fal_divi(
             cleric_spell, caster, caster_char, target_dir, arena, world_map,
             target_member, active_party, position, occupied,
-        )
+        ))
 
     # 11. Execute spell effect
-    return _apply_spell_effect(
+    return _named(resolved_spell, _apply_spell_effect(
         spell=resolved_spell,
         caster_char=caster_char,
         target_char=target_char,
@@ -517,7 +516,16 @@ def cast_spell(
         world_map=world_map,
         position=position,
         occupied=occupied,
-    )
+    ))
+
+
+def _named(spell: Spell, res: SpellResult) -> SpellResult:
+    """An executed cast's lines: the spell's name, then what it did (LairWare
+    ProcessMagic, UltimaSpellCombat.c:104-116: PrintSpell after the MP)."""
+    from py_exodus.spell_menu import spell_name
+
+    res.message = "\n".join(p for p in (spell_name(spell), res.message) if p)
+    return res
 
 
 def _fal_divi(
@@ -545,7 +553,7 @@ def _fal_divi(
     if cleric_spell is None or getattr(cleric_spell, "spell_type", "") != "cleric":
         return SpellResult(success=False, message="Cancelled.", spell=Spell.FAL_DIVI)
     if cleric_spell.cost > caster_char.mp:
-        return SpellResult(success=False, message="M.P. too low!", spell=Spell.FAL_DIVI)
+        return SpellResult(success=False, message="M.P. TOO LOW!", spell=Spell.FAL_DIVI)
     res = cast_spell(
         spell=cleric_spell,
         caster=caster,
@@ -616,7 +624,7 @@ def _apply_spell_effect(
         target_char.hp += amount
         return SpellResult(
             success=True,
-            message=f"{caster_char.name} casts Sanctu! {target_char.name} heals {amount} HP.",
+            message="",
             healed=amount,
             spell=spell,
         )
@@ -625,7 +633,7 @@ def _apply_spell_effect(
         target_char.status = Status.GOOD
         return SpellResult(
             success=True,
-            message=f"{caster_char.name} casts Alcort! {target_char.name} is cured of poison.",
+            message="",
             spell=spell,
         )
 
@@ -638,7 +646,7 @@ def _apply_spell_effect(
         target_char.hp += amount
         return SpellResult(
             success=True,
-            message=f"{caster_char.name} casts Sanctu Mani! {target_char.name} heals {amount} HP.",
+            message="",
             healed=amount,
             spell=spell,
         )
@@ -655,7 +663,7 @@ def _apply_spell_effect(
             target_char.status = Status.GOOD
             return SpellResult(
                 success=True,
-                message=f"{caster_char.name} casts Surmandum! {target_char.name} is resurrected!",
+                message="",
                 healed=0,
                 spell=spell,
             )
@@ -664,7 +672,7 @@ def _apply_spell_effect(
         # (mana spent, target changed) — consumes despite success=False.
         return SpellResult(
             success=False,
-            message=f"The spell fails! {target_char.name} crumbles to ashes!",
+            message="FAILED!",
             spell=spell,
         )
 
@@ -676,7 +684,7 @@ def _apply_spell_effect(
         caster_char.wis = max(0, caster_char.wis - 5)
         return SpellResult(
             success=True,
-            message=f"{caster_char.name} casts Anju Sermani! {target_char.name} recalled from ashes. {caster_char.name} lost 5 wisdom.",
+            message="",
             healed=0,
             spell=spell,
         )
@@ -689,11 +697,11 @@ def _apply_spell_effect(
             # { Failed(); return; }` before the g56E7 latch - the wrong type
             # fails (the turn is spent) and leaves the latch alone.
             if not _repond_pontori_targets(spell, arena):
-                return SpellResult(success=False, message="FAILED", spell=spell, executed=True)
+                return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
             # LairWare UltimaSpellCombat.c:262-266: the latch is set, then
             # the 50% roll; a miss is Failed() (the turn is spent).
             if _free_spell_roll_fails(spell, arena):
-                return SpellResult(success=False, message="FAILED", spell=spell, executed=True)
+                return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the Java
             # 50/65/80/100% turn ladder is deleted — the kill is level-
             # independent; each eligible undead dies on its own 75% roll
@@ -720,14 +728,13 @@ def _apply_spell_effect(
                         )
                         killed_count += 1
                         kill_lines.append(_kill_line(m))
-            summary = f"Holy power turns {killed_count} undead creatures!"
             return SpellResult(
                 success=True,
-                message="\n".join([*kill_lines, summary]),
+                message="\n".join(kill_lines),
                 targets_affected=killed_count,
                 spell=spell,
             )
-        return SpellResult(success=True, message="Holy power dispels evil.", spell=spell)
+        return SpellResult(success=True, spell=spell)
 
     if spell == Spell.REPOND:
         killed_count = 0
@@ -736,10 +743,10 @@ def _apply_spell_effect(
             # LairWare UltimaSpellCombat.c:191: `(gMonType != 0x30)` fails
             # before the g5521 latch is touched.
             if not _repond_pontori_targets(spell, arena):
-                return SpellResult(success=False, message="FAILED", spell=spell, executed=True)
+                return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
             # LairWare UltimaSpellCombat.c:195-199: latch, then the 50% roll.
             if _free_spell_roll_fails(spell, arena):
-                return SpellResult(success=False, message="FAILED", spell=spell, executed=True)
+                return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the
             # 75%-per-monster kill roll (LW BigDeath), level-independent, but
             # only the single tile "orc" is eligible (the port's goblinoid set
@@ -759,14 +766,13 @@ def _apply_spell_effect(
                         )
                         killed_count += 1
                         kill_lines.append(_kill_line(m))
-            summary = f"Repond destroys {killed_count} goblinoid creatures!"
             return SpellResult(
                 success=True,
-                message="\n".join([*kill_lines, summary]),
+                message="\n".join(kill_lines),
                 targets_affected=killed_count,
                 spell=spell,
             )
-        return SpellResult(success=True, message="Repond resonates across the area.", spell=spell)
+        return SpellResult(success=True, spell=spell)
 
     # Directional projectile attacks (MITTAR, FULGAR, MENTAR, DECORP, EXCUUN).
     # APPAR_UNEM shares the direction *prompt* but is a chest spell, not a bolt.
@@ -788,7 +794,6 @@ def _apply_spell_effect(
             aura.set(AuraType.QUICKNESS, 20)
         return SpellResult(
             success=True,
-            message="Altair stops time!",
             spell=spell,
         )
 
@@ -843,7 +848,6 @@ def _apply_spell_effect(
             world_map.torchtime = max(10, world_map.torchtime)
             return SpellResult(
                 success=True,
-                message=f"{spell.name.capitalize()} illuminates the darkness.",
                 spell=spell,
             )
         # Java-parity boolean model fallback (DungeonScreen.isTorchOn).
@@ -851,7 +855,6 @@ def _apply_spell_effect(
             world_map.light_spell = True
         return SpellResult(
             success=True,
-            message=f"{spell.name.capitalize()} illuminates the darkness.",
             spell=spell,
         )
 
@@ -873,7 +876,6 @@ def _apply_spell_effect(
             world_map.light_spell = True
         return SpellResult(
             success=True,
-            message="Dag Lorum illuminates the darkness.",
             spell=spell,
         )
 
@@ -928,7 +930,7 @@ def _apply_spell_effect(
                     # returns without opening; the chest tile is untouched.
                     # EXECUTED (Task 4): the fizzle rolled inside the effect
                     # branch — not a pre-execution refusal.
-                    return SpellResult(success=False, message="FAILED", spell=spell)
+                    return SpellResult(success=False, message="FAILED!", spell=spell)
                 world_map.dmap.set_tile(dx, dy, world_map.z, DungeonTile.NOTHING)
                 lines.extend(open_chest(party, member, dungeon=True, disarmed=True))
                 opened = True
@@ -946,7 +948,7 @@ def _apply_spell_effect(
                 )
                 if chest_object_present and _appar_unem_fizzle():
                     # EXECUTED (Task 4): effect-branch fizzle (see above).
-                    return SpellResult(success=False, message="FAILED", spell=spell)
+                    return SpellResult(success=False, message="FAILED!", spell=spell)
                 try:
                     take_chest_object(party, px, py, world_map)
                     lines.extend(open_chest(party, member, dungeon=False, disarmed=True))
@@ -964,7 +966,7 @@ def _apply_spell_effect(
                 ):
                     if _appar_unem_fizzle():
                         # EXECUTED (Task 4): effect-branch fizzle (see above).
-                        return SpellResult(success=False, message="FAILED", spell=spell)
+                        return SpellResult(success=False, message="FAILED!", spell=spell)
                     from py_exodus.assets import TileDef
 
                     world_map.set_tile(px, py, TileDef(index=3, name="floor"))
@@ -977,18 +979,17 @@ def _apply_spell_effect(
         # ("Not Here!") — in the world flow there is no turn to consume; in
         # combat it is unpromptable post-Task-3 and direct-API arena callers
         # now record the attempt as executed.
-        return SpellResult(success=False, message="Not Here!", spell=spell)
+        return SpellResult(success=False, message="NOT HERE!", spell=spell)
 
     # Overhead View / Peer (VIEDA)
     if spell == Spell.VIEDA:
         return SpellResult(
             success=True,
-            message="Vieda reveals an overhead vision of the surroundings.",
             spell=spell,
             open_gem_view=True,
         )
 
-    return SpellResult(success=True, message=f"{spell.name} cast successfully.", spell=spell)
+    return SpellResult(success=True, spell=spell)
 
 
 def _lw_projectile_damage(spell: Spell, caster_char: Character) -> int:
@@ -1088,11 +1089,11 @@ def _apply_projectile_attack(
                 projectile_path=path,
                 hit=True,
             )
-        # Message parity (item 3): Java's ``castAt`` returns NONE silently
-        # with no creature on the ray (Utils.java:813-820) — no text.
+        # No creature on the ray: LairWare Projectile's Failed()
+        # (UltimaSpellCombat.c:466-468), the C64's FAILED!.
         return SpellResult(
             success=True,
-            message="",
+            message="FAILED!",
             damage=0,
             targets_affected=0,
             spell=spell,
@@ -1111,9 +1112,9 @@ def _apply_projectile_attack(
 
 
 def _kill_line(monster: Any) -> str:
-    """Format the canonical per-creature kill line (Utils.java:628)."""
-    name = getattr(monster, "name", "Creature")
-    return f"{name} Killed! Exp. {getattr(monster, 'exp', 0)}"
+    """A kill's line, C64 $82F6 (LairWare DamageMonster prints it alone,
+    no name, UltimaSpellCombat.c:739-747)."""
+    return kill_line(monster)
 
 
 def _apply_group_damage(
@@ -1163,30 +1164,15 @@ def _apply_group_damage(
                 total_dmg += dmg
                 affected_count += 1
 
-        if spell == Spell.NECORP:
-            # No damage was dealt — NECORP only clamps hp to 5 and weakens.
-            summary = f"Necorp weakens {affected_count} monsters to 5 hp!"
-        elif spell in (Spell.ZXKUQYB, Spell.UNSPEAKABLE):
-            # Ruling above: only kills count — survivors were untouched.
-            summary = f"{spell.name.capitalize()} destroys {affected_count} monsters!"
-        else:
-            summary = (
-                f"{spell.name.capitalize()} blasts {affected_count} monsters "
-                f"for {total_dmg} total damage!"
-            )
         return SpellResult(
             success=True,
-            message="\n".join([*kill_lines, summary]),
+            message="\n".join(kill_lines),
             damage=total_dmg,
             targets_affected=affected_count,
             spell=spell,
         )
 
-    return SpellResult(
-        success=True,
-        message=f"{spell.name.capitalize()} sweeps across the battlefield.",
-        spell=spell,
-    )
+    return SpellResult(success=True, spell=spell)
 
 
 def _apply_spell_blink(
@@ -1213,12 +1199,12 @@ def _apply_spell_blink(
     if party is None or world_map is None or getattr(world_map, "map_type", None) not in (
         MapType.WORLD, MapType.WORLD.value,
     ):
-        return SpellResult(success=False, message="FAILED", spell=Spell.DAG_ACRON)
+        return SpellResult(success=False, message="FAILED!", spell=Spell.DAG_ACRON)
     wanted = "grass"
     size_x = getattr(world_map, "width", 64)
     size_y = getattr(world_map, "height", 64)
     if not any(getattr(t, "name", "") == wanted for t in getattr(world_map, "tiles", ())):
-        return SpellResult(success=False, message="FAILED", spell=Spell.DAG_ACRON)
+        return SpellResult(success=False, message="FAILED!", spell=Spell.DAG_ACRON)
     while True:
         x = random.randint(0, size_x - 1)
         y = random.randint(0, size_y - 1)
@@ -1269,51 +1255,38 @@ def prompt_cast_party(
     position: tuple[int, int] | None = None,
     occupied: Callable[[int, int], bool] | None = None,
 ) -> None:
-    """Standard party spellcasting prompt flow (overworld, town, dungeon).
+    """The C64 cast flow off the battlefield (overworld, town, dungeon):
 
-    1. Cast: Which member? (1-4)
-    2. If profession has multiple disciplines (Druid, Ranger): Spell Type? [W]izard or [C]leric
-    3. [Wizard/Cleric] Spell? (A-P) — the FULL FIXED list prints first and the
-       letter lookup resolves through the SAME captured entries
-       (Java SecondaryInputProcessor.java:283/443 + SpellInputProcessor
-       .java:36-39); the menu's context is the caller's map type
-       (``world``/``city``/``dungeon``/``shrine``, defaulting to ``world``).
-    4. Directional spells prompt "Direction?" (Java SpellInputProcessor.java
-       :52-59; the direction value is ignored where the spell needs none).
-       APPAR_UNEM is exempt — USER RULING 2026-11-11: no direction prompt.
-    5. If targeted restorative spell: On who? (1-4)
-    6. Execute via cast_spell(...); VIEDA invokes ``view_callback`` and a
-       dungeon-exiting spell invokes ``exit_callback``. FAL_DIVI asks the
-       same caster for a cleric letter (and that spell's target or
-       direction) before it casts (LairWare case 9, ledger P-20).
+    1. ``Cast by whom?-`` a member 1-4; one in ashes or dead:
+       ``INCAPACITATED!``; one with no spell book: ``NOT A MAGE!``.
+    2. ``SPELL TYPE W/C-`` for a Druid or Ranger.
+    3. ``WIZARD SPELL-`` / ``CLERIC SPELL-``: the letter from the spell book.
+       No menu is shown (USER RULING 2026-12-02); a key outside A-P asks
+       again. A spell barred here: ``NOT HERE!``; too dear: ``M.P. TOO
+       LOW!`` (both before anything is spent).
+    4. ``DIRECT-`` for a missile, ``HEAL WHOM?-`` / ``CURE WHOM?-`` /
+       ``RESURRECT WHOM?-`` / ``RECALL WHOM?-`` for a restoring spell.
+    5. cast_spell(...); VIEDA calls ``view_callback``, a spell that leaves
+       the dungeon ``exit_callback``. FAL DIVI asks the same caster for a
+       cleric letter (and its target or direction) first (LairWare case 9,
+       ledger P-20).
 
-    USER-DIRECTED RULING (2026-11-15): fixed spell letters (B=APPAR_UNEM
-    always); availability refused at attempt — supersedes the Java
-    getCastables letter compaction (Constants.java:751-762) adopted
-    2026-11-14. Every prompt lists the discipline's FULL fixed A-P set
-    (name + fixed letter + MP cost); letters NEVER move with mana or
-    context. Refusals happen AT ATTEMPT:
-
-    - a listed letter whose spell fails the context mask is refused by the
-      prompt layer with "Not Here!" (letter_resolution) — NOT executed, no
-      cast, no mana, and the menu disarms (no SpellResult produced here);
-    - an unaffordable listed letter is refused AT LETTER SELECTION by the
-      prompt layer (F2 AMENDMENT 2026-11-15: check lands right after the
-      letter resolves, BEFORE any "Direction?"/"On who?" prompt) with the
-      canonical "Thou dost not have enough magic points!" — the menu
-      disarms. The mana prevalidation inside ``cast_spell`` stays for
-      direct-API callers; the FULL MP cheat's prompt-open top-up
-      (``debug.apply_full_mp``) — like the prompt-layer check itself —
-      respects ``debug.CHEATS.full_mp`` and skips that gate;
-    - a key outside the fixed A-P codes logs Java's canonical "Not a
-      spell!" and DISARMS the menu (SpellInputProcessor.java:69-72 — py's
-      Escape cancel stays silent, the harness-wide prompt convention, where
-      Java's ESC would take the same out-of-range branch).
+    Fixed letters (USER RULING 2026-11-15: B is always APPAR UNEM).
     """
-    # Java builds the map with ``bm.getType()`` (SecondaryInputProcessor.java
-    # :283; the dungeon screen passes MapType.dungeon, :443) — derive the
-    # spell-menu context from the caller's map. A DungeonState wrapper is
-    # unwrapped through ``dmap`` exactly as the cast_spell location gate does.
+    from py_exodus.spell_menu import (
+        CAST_BY_PROMPT,
+        DIRECTION_PROMPT,
+        FAILED,
+        INCAPACITATED,
+        MP_TOO_LOW,
+        NOT_A_MAGE,
+        TARGET_PROMPTS,
+        ask_discipline,
+        ask_letter,
+    )
+
+    # The cast's place is the caller's map type (a DungeonState wrapper is
+    # unwrapped through ``dmap``, as cast_spell's location gate does).
     map_type = getattr(world_map, "map_type", None)
     if map_type is None and hasattr(world_map, "dmap"):
         map_type = getattr(world_map.dmap, "map_type", None)
@@ -1330,170 +1303,98 @@ def prompt_cast_party(
             caster_m = None
 
         if caster_m is None:
-            text_log.add_message("Invalid member #!")
-            return
+            return  # LairWare Cast: no such member ends the command quietly
 
         if caster_m.is_dead():
-            text_log.add_message(f"{caster_m.name} cannot cast while deceased!")
+            text_log.add_message(INCAPACITATED)
             cue(sfx.ERROR)  # Cast's Incap, UltimaSpellCombat.c:52-54
             return
 
         char = getattr(caster_m, "character", caster_m)
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat
-        # harness (GBC cheat.c:414-825) — FULL MP: the caster's mana tops up
-        # to max as the spell selection opens (the shared hook: this one
-        # call covers the overworld, town and dungeon cast prompts).
+        # harness (GBC cheat.c:414-825) -- FULL MP tops the caster up as the
+        # spell is chosen (this one call covers overworld, town, dungeon).
         debug.apply_full_mp(caster_m)
         types = get_castable_spell_types(char.profession)
         if not types:
-            # Java's canonical no-castables line: the same empty-castables
-            # branch prints "No spells to cast!" in the overworld C-key flow
-            # too (SecondaryInputProcessor.java:285,445).
-            text_log.add_message("No spells to cast!")
+            text_log.add_message(NOT_A_MAGE)
             return
 
-        def _ask_fal_divi_letter(gather: Callable[..., None]) -> None:
-            """Fal Divi's ClericChoose: the cleric list, the same caster. A
-            letter refused by the prompt layer ("Not Here!", "Not a spell!")
-            ends the cast before anything is spent; MP is ProcessMagic's."""
-            c_entries = spell_menu_entries("cleric")
-            for line in spell_menu_prompt_lines(c_entries):
-                text_log.add_message(line)
+        def _refuse(message: str) -> None:
+            text_log.add_message(message)
 
-            def _on_cleric(c_code: str) -> None:
-                c_spell, c_refusal = letter_resolution(c_entries, c_code, context)
-                if c_refusal is not None:
-                    text_log.add_message(c_refusal)
-                    return
-                gather(c_spell, c_spell)
+        def _on_spell(found_spell: Spell) -> None:
+            # The MP refusal comes at the letter, before any target or
+            # direction (F2 AMENDMENT 2026-11-15); the FULL MP cheat skips it.
+            if not debug.CHEATS.full_mp and char.mp < found_spell.cost:
+                text_log.add_message(MP_TOO_LOW)
+                cue(sfx.ERROR)  # M.P. TOO LOW!'s error buzz ($5407)
+                return
 
-            text_log.prompt("Cleric Spell? (A-P):", callback=_on_cleric, single_char=True)
+            def _dispatch(
+                target: Any | None = None,
+                direction: Direction | None = None,
+                cleric: Spell | None = None,
+            ) -> None:
+                res = cast_spell(
+                    spell=found_spell,
+                    caster=caster_m,
+                    party=party,
+                    world_map=world_map,
+                    target_member=target,
+                    target_dir=direction,
+                    position=position,
+                    occupied=occupied,
+                    cleric_spell=cleric,
+                )
+                if res.message:
+                    text_log.add_message(res.message)
+                if audio is not None:
+                    for name in spell_cast_sounds(res, found_spell):
+                        audio.play_sfx(name)
+                if res.success and res.open_gem_view and view_callback is not None:
+                    view_callback()
+                if res.success and getattr(res, "exit_dungeon", False) and exit_callback is not None:
+                    exit_callback()
 
-        def _ask_spell_code(discipline: str) -> None:
-            type_label = "Wizard" if discipline == "wizard" else "Cleric"
-            # USER-DIRECTED RULING (2026-11-15): fixed spell letters
-            # (B=APPAR_UNEM always) — the full fixed A-P list is captured
-            # once and drives BOTH the printed rows and the attempt-time
-            # letter classification; py's seam: one FIXED list per RESOLVED
-            # discipline (a druid's two menus are two calls, each showing
-            # its own fixed letters).
-            entries = spell_menu_entries(discipline)
-            for line in spell_menu_prompt_lines(entries):
-                text_log.add_message(line)
+            def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
+                """The target or direction the (cleric) spell needs."""
+                if prompt_spell in TARGETED_MEMBER_SPELLS:
+                    def _on_target(target_str: str) -> None:
+                        try:
+                            t_idx = int(target_str.strip()) - 1
+                            target_m = party.get_member(t_idx)
+                        except ValueError:
+                            target_m = None
+                        if target_m is None:
+                            text_log.add_message(FAILED)
+                            return
+                        _dispatch(target_m, cleric=cleric)
 
-            def _on_spell(code: str) -> None:
-                found_spell, refusal = letter_resolution(entries, code, context)
-                if refusal is not None:
-                    # Two prompt-layer refusals, both pre-execution (no
-                    # SpellResult produced, no cast, no mana — USER-DIRECTED
-                    # RULING 2026-11-15): "Not a spell!" for a key outside
-                    # the fixed A-P codes and "Not Here!" for a fixed code
-                    # whose spell fails canCastLocation(context)
-                    # (Constants.java:779-781) — either way the menu
-                    # DISARMS: input returns to the screen multiplexer with
-                    # no row re-print, and the player re-presses C to see
-                    # the list again (SpellInputProcessor.java:69-72).
-                    text_log.add_message(refusal)
-                    return
+                    text_log.prompt(TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True)
+                elif prompt_spell in PROJECTILE_SPELLS:
+                    def _on_dir(d_str: str) -> None:
+                        d = Direction.from_name_or_key(d_str)
+                        if d is None:
+                            text_log.add_message(FAILED)
+                            return
+                        _dispatch(direction=d, cleric=cleric)
 
-                # F2 AMENDMENT (USER-DIRECTED, 2026-11-15): the MP refusal
-                # fires AT LETTER SELECTION — immediately after the letter
-                # resolves, BEFORE the "Direction?" / "On who?" prompts —
-                # with canonical SpellUtil.java:58 string. Previously the
-                # target/direction prompt ran first and cast_spell's
-                # prevalidation refused only after that selection; the
-                # ruling moves the refusal up one step. The menu DISARMS on
-                # the refusal (same shape as "Not Here!"/"Not a spell!": no
-                # re-print, the player re-presses C). cast_spell's mana
-                # prevalidation stays for direct-API callers; the FULL MP
-                # cheat (CHEATS.full_mp — "MP NEVER DECREASES",
-                # cheat.c:414-825) skips this gate, as its prompt-open
-                # top-up already does.
-                if not debug.CHEATS.full_mp and char.mp < found_spell.cost:
-                    text_log.add_message("Thou dost not have enough magic points!")
-                    cue(sfx.ERROR)  # M.P. TOO LOW!'s error buzz ($5407)
-                    return
-
-                def _dispatch(
-                    target: Any | None = None,
-                    direction: Direction | None = None,
-                    cleric: Spell | None = None,
-                ) -> None:
-                    res = cast_spell(
-                        spell=found_spell,
-                        caster=caster_m,
-                        party=party,
-                        world_map=world_map,
-                        target_member=target,
-                        target_dir=direction,
-                        position=position,
-                        occupied=occupied,
-                        cleric_spell=cleric,
-                    )
-                    if res.message:
-                        text_log.add_message(res.message)
-                    if audio is not None:
-                        for name in spell_cast_sounds(res, found_spell):
-                            audio.play_sfx(name)
-                    if res.success and res.open_gem_view and view_callback is not None:
-                        view_callback()
-                    if res.success and getattr(res, "exit_dungeon", False) and exit_callback is not None:
-                        exit_callback()
-
-                def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
-                    """The target or direction the (cleric) spell needs."""
-                    if prompt_spell in TARGETED_MEMBER_SPELLS:
-                        def _on_target(target_str: str) -> None:
-                            try:
-                                t_idx = int(target_str.strip()) - 1
-                                target_m = party.get_member(t_idx)
-                            except ValueError:
-                                target_m = None
-                            if target_m is None:
-                                text_log.add_message("Invalid member #!")
-                                return
-                            _dispatch(target_m, cleric=cleric)
-
-                        text_log.prompt("On who? (1-4):", callback=_on_target, single_char=True)
-                    elif prompt_spell in PROJECTILE_SPELLS:
-                        text_log.add_message("Direction?")
-
-                        def _on_dir(d_str: str) -> None:
-                            d = Direction.from_name_or_key(d_str)
-                            if d is None:
-                                text_log.add_message("Invalid direction!")
-                                return
-                            _dispatch(direction=d, cleric=cleric)
-
-                        text_log.prompt("Direction? (N,S,E,W):", callback=_on_dir, single_char=True)
-                    else:
-                        _dispatch(None, cleric=cleric)
-
-                if found_spell == Spell.FAL_DIVI:
-                    # LairWare case 9 (UltimaSpellCombat.c:231-235): the
-                    # same caster picks a cleric letter (ClericChoose) and
-                    # ProcessMagic casts it (ledger P-20).
-                    _ask_fal_divi_letter(_gather)
+                    text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True)
                 else:
-                    _gather(found_spell)
+                    _dispatch(None, cleric=cleric)
 
-            text_log.prompt(f"{type_label} Spell? (A-P):", callback=_on_spell, single_char=True)
+            if found_spell == Spell.FAL_DIVI:
+                # LairWare case 9 (UltimaSpellCombat.c:231-235): the same
+                # caster picks a cleric letter (ClericChoose) and
+                # ProcessMagic casts it (ledger P-20).
+                ask_letter(text_log, "cleric", context, lambda c: _gather(c, c), _refuse)
+            else:
+                _gather(found_spell)
 
-        if len(types) > 1:
-            def _on_type(t_str: str) -> None:
-                t = t_str.strip().upper()
-                if t in ("W", "WIZARD"):
-                    _ask_spell_code("wizard")
-                elif t in ("C", "CLERIC"):
-                    _ask_spell_code("cleric")
-                else:
-                    text_log.add_message("Invalid choice! Enter W or C.")
+        ask_discipline(
+            text_log, types,
+            lambda discipline: ask_letter(text_log, discipline, context, _on_spell, _refuse),
+        )
 
-            text_log.prompt("Spell Type? [W]izard or [C]leric:", callback=_on_type, single_char=True)
-        else:
-            _ask_spell_code(types[0])
-
-    def _open_cast_prompt() -> None:
-        text_log.prompt("Cast: Which member? (1-4):", callback=_on_member, single_char=True)
-
-    _open_cast_prompt()
+    text_log.prompt(CAST_BY_PROMPT, callback=_on_member, single_char=True)

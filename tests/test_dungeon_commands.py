@@ -108,10 +108,10 @@ def test_dungeon_r_ready_weapon(pygame_setup):
     assert ticks() == 98
     assert scr.text_log.is_waiting_for_input
     scr.text_log.submit_input("1")
-    assert any("Ready Weapon for" in m for m in scr.text_log.history)
+    assert any("Ready for #" in m for m in scr.text_log.history)
     scr.text_log.submit_input("B")  # B = DAGGER (2nd WeaponType entry)
     assert party.members[0].weapon == WeaponType.DAGGER
-    assert any("Success!" in m for m in scr.text_log.history)  # SIP:479-483
+    assert any(m == "DAGGER READY" for m in scr.text_log.history)  # C64 $65C0
     # No second tick after the letter (batch D fix round 1).
     assert ticks() == 98
 
@@ -124,17 +124,17 @@ def test_dungeon_w_wear_armor(pygame_setup):
 
     press(scr, pygame.K_w)
     scr.text_log.submit_input("2")
-    assert any("Wear Armor for" in m for m in scr.text_log.history)
+    assert any("Wear for #" in m for m in scr.text_log.history)
     scr.text_log.submit_input("C")  # C = LEATHER (3rd ArmorType entry)
     assert party.members[1].armor == ArmorType.LEATHER
-    assert any("Success!" in m for m in scr.text_log.history)
+    assert any(m == "LEATHER READY" for m in scr.text_log.history)
 
-    # Java SIP:455-483 — a failed wear logs exactly "Failed!"
+    # C64 $68E0: a wear of armour not owned logs "NOT OWNED!"
     scr = make_screen(party)
     press(scr, pygame.K_w)
     scr.text_log.submit_input("2")
     scr.text_log.submit_input("D")  # D = CHAIN, not owned
-    assert any(m == "Failed!" for m in scr.text_log.history)
+    assert any(m == "NOT OWNED!" for m in scr.text_log.history)
 
 
 def test_dungeon_m_modify_order(pygame_setup):
@@ -143,7 +143,7 @@ def test_dungeon_m_modify_order(pygame_setup):
     moves_before = party.moves
 
     press(scr, pygame.K_m)
-    assert any("exhange #:" in m for m in scr.text_log.history)  # Java DungeonScreen.java:1028 typo
+    assert any("Modify order!" in m for m in scr.text_log.history)  # Java DungeonScreen.java:1028 typo
     assert scr.text_log.is_waiting_for_input
     scr.text_log.submit_input("1")
     scr.text_log.submit_input("2")
@@ -174,7 +174,7 @@ def test_dungeon_p_is_peer_and_takes_the_turn(pygame_setup):
     ticks = turn_meter(scr.party)
 
     press(scr, pygame.K_p)
-    assert "Whose gem?" in scr.text_log.current_prompt
+    assert "GEM-" in scr.text_log.current_prompt
     assert ticks() == 99
     scr.text_log.handle_char("X")
     assert not scr.text_log.is_waiting_for_input
@@ -285,7 +285,7 @@ def test_dungeon_torch_toggle_consumption(pygame_setup):
     press(scr, pygame.K_i)
     scr.text_log.submit_input("1")
     assert scr.state.is_torch_on is False
-    assert any("None left!" in m for m in scr.text_log.history)
+    assert any("NONE LEFT!" in m for m in scr.text_log.history)
 
 
 def test_dungeon_torch_spell_and_key_share_one_boolean(pygame_setup):
@@ -379,7 +379,7 @@ def test_dungeon_ladders_consume_turns(pygame_setup):
 
     press(scr, pygame.K_d)
     assert scr.state.z == 1
-    assert any("Climbed down" in m for m in scr.text_log.history)
+    assert any(m == "Descend" for m in scr.text_log.history)
     assert ticks() == 98
 
     scr.dungeon_map.set_tile(scr.state.x, scr.state.y, scr.state.z, DungeonTile.LADDER_UP)
@@ -430,7 +430,7 @@ def test_town_r_w_m_use_shared_member_flow(pygame_setup, asset_mgr):
     town.text_log.submit_input("1")
     town.text_log.submit_input("B")  # B = DAGGER
     assert party.members[0].weapon == WeaponType.DAGGER
-    assert any(m == "Success!" for m in town.text_log.history)
+    assert any(m.endswith(" READY") for m in town.text_log.history)
     # The R press itself returns false on GameScreen; the finishTurn fires
     # once at the ReadyWear letter.
     assert party.moves == moves + 1
@@ -442,7 +442,7 @@ def test_town_r_w_m_use_shared_member_flow(pygame_setup, asset_mgr):
     assert party.moves == moves + 2
 
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m))
-    assert any("exchange #:" in m for m in town.text_log.history)  # GameScreen-corrected spelling
+    assert any("Modify order!" in m for m in town.text_log.history)  # C64 $603D
     town.text_log.submit_input("1")
     town.text_log.submit_input("2")
     assert party.members[0].name == "Mage"
@@ -463,12 +463,12 @@ def test_overworld_save_allowed_only_on_sosaria(pygame_setup, asset_mgr, monkeyp
 
     sosaria = OverworldScreen(party=make_party(), map_id=0, asset_mgr=asset_mgr)
     sosaria.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_q))
-    assert any("Saved Game." in m for m in sosaria.text_log.history)
+    assert any("Quit & save..." in m for m in sosaria.text_log.history)
     assert calls  # save happened
 
     ambrosia = OverworldScreen(party=make_party(), map_id=13, asset_mgr=asset_mgr)
     ambrosia.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_q))
-    assert any("Cannot save here!" in m for m in ambrosia.text_log.history)
+    assert any("ONLY ON SURFACE!" in m for m in ambrosia.text_log.history)
     assert len(calls) == 1  # no save outside Sosaria
 
 
@@ -477,7 +477,7 @@ def test_town_save_always_refused(pygame_setup, asset_mgr):
 
     town = TownScreen(party=make_party(), map_id=1, asset_mgr=asset_mgr)
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_q))
-    assert any("Cannot save here!" in m for m in town.text_log.history)
+    assert any("ONLY ON SURFACE!" in m for m in town.text_log.history)
 
 
 def test_overworld_b_x_e_f_fall_through_ticks(pygame_setup, asset_mgr):
@@ -502,15 +502,15 @@ def test_overworld_b_x_e_f_fall_through_ticks(pygame_setup, asset_mgr):
     assert not any("Already on foot" in m for m in ow.text_log.history)
     assert party.moves == moves + 2
 
-    # B with nothing to board: "Board What?" + tail turn (GameScreen.java:578-580)
+    # B with nothing to board: "Board <-WHAT?" + tail turn (GameScreen.java:578-580)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b))
-    assert any(m == "Board What?" for m in ow.text_log.history)
+    assert any(m == "Board <-WHAT?" for m in ow.text_log.history)
     assert party.moves == moves + 3
 
-    # B already mounted: "Board: Can't!" + tail turn
+    # B already mounted: "Board <-WHAT?" + tail turn
     party.transport = Transport.HORSE
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b))
-    assert any("Board: Can't!" in m for m in ow.text_log.history)
+    assert any("Board <-WHAT?" in m for m in ow.text_log.history)
     assert party.moves == moves + 4
     party.transport = Transport.FOOT
 

@@ -61,7 +61,7 @@ def test_delay_matches_the_victory_wav():
 def test_victory_exits_without_a_key(pygame_setup, asset_mgr, sample_party):
     sm, ow, combat = _fight(asset_mgr, sample_party)
     _win(combat)
-    assert any("Victory!" in ln for ln in combat.text_log.lines)
+    assert any("****VICTORY!****" in ln for ln in combat.text_log.lines)
     assert not any("Press Enter" in ln for ln in combat.text_log.lines)
     assert combat.victory_exit_pending
     _run(sm, VICTORY_EXIT_DELAY - 0.2)

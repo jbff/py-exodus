@@ -111,7 +111,7 @@ def test_text_log_single_char_and_arrow_keys():
 
     # Multi-char prompt waits for enter
     multi_received: list[str] = []
-    log.prompt("Other Command? ", lambda val: multi_received.append(val))
+    log.prompt("Other command! CMD:-", lambda val: multi_received.append(val))
     assert log.single_char is False
     log.handle_char("X")
     assert log.is_waiting_for_input
@@ -223,7 +223,7 @@ def test_prompt_answer_snaps_view_to_bottom():
 def test_any_consumed_prompt_key_snaps_view_to_bottom():
     log = _flooded_log(10)
     log.visible_rows = 3
-    log.prompt("Other Command? ")
+    log.prompt("Other command! CMD:-")
     log.scroll_up(3)
 
     log.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, unicode="x"))

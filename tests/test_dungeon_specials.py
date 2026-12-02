@@ -12,7 +12,7 @@ Java truth:
   creature-walkable tile (10 tries) and ``CreatureSet.getRandomDungeonInstance``
   (level > 0, level <= currentLevel + 1, no sail/swim/good/wontattack).
 - ``exodus/DungeonScreen.java:1054-1103`` — the dungeon block set is WALL plus
-  FIELD_ENERGY; doors pass and GREMLINS logs "Gremlins!" and applies
+  FIELD_ENERGY; doors pass and GREMLINS logs "GREMLINS!" and applies
   ``Party.applyEffect(GREMLINS)`` (Party.java:279-283 + 347-352: food -2 per
   non-DEAD member, no party-level die). Tasks 5-7 carry the port's GBC-rule
   deviations on top of this Java truth (see the deviation comments below).
@@ -288,7 +288,7 @@ def test_normal_move_no_direct_ambush_roll(open_dmap, test_party):
 
 
 def test_open_chest_fallback_message_matches_java(open_dmap, test_party):
-    """Java DungeonScreen.getChest's fallback line is "Not Here!"
+    """Java DungeonScreen.getChest's fallback line is "NOT HERE!"
     (DungeonScreen.java:1247) — not an invented "No chest here!"."""
     state = DungeonState(
         open_dmap,
@@ -299,7 +299,7 @@ def test_open_chest_fallback_message_matches_java(open_dmap, test_party):
     )
     open_dmap.set_tile(5, 5, 0, DungeonTile.FLOOR)
     evt = state.open_chest()
-    assert evt.message == "Not Here!"
+    assert evt.message == "NOT HERE!"
     assert not evt.success
 
 

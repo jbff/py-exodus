@@ -2,7 +2,7 @@
 no hull (the Java hull, sinking and repair rules are gone, 2026-11-22).
 
 Java truth: ``exodus/GameScreen.java:945-979`` (board — exact-tile boarding,
-"Board What?" / "Board: Can't!").
+"Board <-WHAT?" / "Board <-WHAT?").
 """
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ class TestBoardingGate:
         sample_party.dynamic_objects.append({"tile": "frigate", "x": 10, "y": 10})
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.SHIP
-        assert any("Board Frigate!" in m for m in overworld.text_log.history)
+        assert any("Board frigate!" in m for m in overworld.text_log.history)
         assert not [o for o in sample_party.dynamic_objects if o.get("tile") == "frigate"]
 
     def test_board_adjacent_frigate_is_board_what(self, overworld, sample_party):
@@ -67,32 +67,32 @@ class TestBoardingGate:
         sample_party.dynamic_objects.append({"tile": "frigate", "x": 10, "y": 11})
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.FOOT
-        assert any(m == "Board What?" for m in overworld.text_log.history)
+        assert any(m == "Board <-WHAT?" for m in overworld.text_log.history)
         assert len([o for o in sample_party.dynamic_objects if o.get("tile") == "frigate"]) == 1
 
     def test_board_nothing_is_board_what_no_auto_mount(self, overworld, sample_party):
-        """B with nothing boardable: "Board What?", never auto-mount a horse."""
+        """B with nothing boardable: "Board <-WHAT?", never auto-mount a horse."""
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.FOOT
-        assert any(m == "Board What?" for m in overworld.text_log.history)
+        assert any(m == "Board <-WHAT?" for m in overworld.text_log.history)
 
     def test_board_while_on_ship_says_can_t(self, overworld, sample_party):
         sample_party.transport = Transport.SHIP
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.SHIP
-        assert any(m == "Board: Can't!" for m in overworld.text_log.history)
+        assert any(m == "Board <-WHAT?" for m in overworld.text_log.history)
 
     def test_board_while_on_horse_says_can_t(self, overworld, sample_party):
         sample_party.transport = Transport.HORSE
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.HORSE
-        assert any(m == "Board: Can't!" for m in overworld.text_log.history)
+        assert any(m == "Board <-WHAT?" for m in overworld.text_log.history)
 
     def test_mount_horse_on_party_tile(self, overworld, sample_party):
         sample_party.dynamic_objects.append({"tile": "horse", "x": 10, "y": 10})
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.HORSE
-        assert any("Mount Horse!" in m for m in overworld.text_log.history)
+        assert any("Mount horse!" in m for m in overworld.text_log.history)
 
     def test_mount_wandering_horse_exact_tile(self, overworld, sample_party):
         overworld.creatures = [{"tile_name": "horse", "x": 10, "y": 10, "hp": 100}]
@@ -104,7 +104,7 @@ class TestBoardingGate:
         overworld.creatures = [{"tile_name": "horse", "x": 11, "y": 10, "hp": 100}]
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.FOOT
-        assert any(m == "Board What?" for m in overworld.text_log.history)
+        assert any(m == "Board <-WHAT?" for m in overworld.text_log.history)
 
     def test_frigate_wins_over_horse_on_same_tile(self, overworld, sample_party):
         """Java board() checks the frigate object list before the horse."""
@@ -126,7 +126,7 @@ class TestExactFrigateNameMatch:
         sample_party.dynamic_objects.append(obj)
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.FOOT
-        assert any(m == "Board What?" for m in overworld.text_log.history)
+        assert any(m == "Board <-WHAT?" for m in overworld.text_log.history)
         assert obj in sample_party.dynamic_objects
 
 
@@ -140,7 +140,7 @@ class TestExactFrigateNameMatch:
         sample_party.dynamic_objects.append(obj)
         town.board(10, 10)
         assert sample_party.transport == Transport.FOOT
-        assert any(m == "Board What?" for m in town.text_log.history)
+        assert any(m == "Board <-WHAT?" for m in town.text_log.history)
         assert obj in sample_party.dynamic_objects
 
 
@@ -183,7 +183,7 @@ class TestWindRules:
         key(overworld, pygame.K_RIGHT)
         assert (sample_party.x, sample_party.y) == (10, 10)
         assert any(
-            m == "The ship is becalmed!" for m in overworld.text_log.history
+            m == "INVALID MOVE!" for m in overworld.text_log.history
         )
 
     def test_headwind_blocks_sailing(self, overworld, sample_party):
@@ -193,7 +193,7 @@ class TestWindRules:
         key(overworld, pygame.K_DOWN)
         assert (sample_party.x, sample_party.y) == (10, 10)
         assert any(
-            m == "Headwinds block thy ship!"
+            m == "INVALID MOVE!"
             for m in overworld.text_log.history
         )
         # The old slow-down message is gone, not just amended.
@@ -235,11 +235,11 @@ class TestWindRules:
             start_y=10,
             random_encounters=False,
         )
-        # Screen-entry message names the calm instead of crashing on .name.
-        assert any("The wind is calm." in m for m in o.text_log.history)
+        # No screen-entry wind line (the C64 shows it only on the strip).
+        assert not any("wind" in m.lower() for m in o.text_log.history)
         # Sky strip renders the calm wind (no arrow).
         strip = o.sky_strip_texts()
-        assert any(t == "Wind CALM" for t in strip)
+        assert any(t == "CALM WINDS" for t in strip)
         # Full render path must not crash on the None wind.
         o.render(pygame.Surface((320, 200)))
 

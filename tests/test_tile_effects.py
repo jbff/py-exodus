@@ -18,7 +18,7 @@ Java truth:
   pass only when some member carries the Mark of Force (``marks[3]``).
 - ``exodus/DungeonScreen.java:1040-1103`` — dungeons block only WALL +
   FIELD_ENERGY, apply POISONFIELD/LAVA on FIELD_POISON/FIELD_FIRE, and pit
-  traps log "Pit!", apply the LAVA effect, and clear the tile with no level
+  traps log "ARGH!! A TRAP!!", apply the LAVA effect, and clear the tile with no level
   change (no invented z+1, no flat 25). Tasks 5-7 carry the port's GBC-rule
   deviations on top of this Java truth — notably the pit (Task 7): see the
   deviation comments in the pit tests below; ``tile_effects`` keeps the Java
@@ -750,7 +750,7 @@ def test_dungeon_pit_trap_evaded_by_the_first_members_roll():
         )
         evt = state.move_forward()
         assert evt.type == DungeonEventType.PIT_TRAP
-        assert evt.message == "Pit!"
+        assert evt.message == "ARGH!! A TRAP!!"
         assert all(m.hp == 100 for m in party.members)
         assert dmap.get_tile(5, 4, z) is DungeonTile.NOTHING
 

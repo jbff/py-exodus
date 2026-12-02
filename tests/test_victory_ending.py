@@ -133,10 +133,12 @@ def _to_epilogue(scr: FinalScreen) -> None:
 # ---------------------------------------------------------------------------
 def test_the_words_are_lairwares():
     # Messages.plist 255 and 242 (UltimaMisc.c:2367, 2379)
-    assert final.LW_CONGRATULATIONS == "CONGRATULATIONS! Thou hast compleated EXODUS: ULTIMA III in"
+    # The C64's words (END $9400, user ruling 2026-12-02), not Messages 255.
+    assert final.LW_CONGRATULATIONS == "CONGRATULATIONS! THOU HAST COMPLEATED EXODUS: ULTIMA 3 IN"
     assert final.LW_MOVES == " MOVES"
     assert final.LW_REPORT == "REPORT THY FEAT!"
-    assert " ".join(final.PAGE_LINES) == final.LW_CONGRATULATIONS.upper()
+    # The victory page (ours) keeps LairWare's "ULTIMA III".
+    assert " ".join(final.PAGE_LINES) == "CONGRATULATIONS! THOU HAST COMPLEATED EXODUS: ULTIMA III IN"
     # WinText, UltimaText.c:736-745
     assert final.EPILOGUE_LINES == (
         "   And so it came to",
@@ -161,7 +163,7 @@ def test_the_words_match_the_lairware_sources_when_present():
 
     with open(root / "Resources/English.lproj/Strings/Messages.plist", "rb") as fh:
         messages = plistlib.load(fh)
-    assert messages[254].rstrip() == final.LW_CONGRATULATIONS
+    assert messages[254].rstrip().upper().replace("ULTIMA III", "ULTIMA 3") == final.LW_CONGRATULATIONS
     assert messages[241] == final.LW_MOVES + "\n" + final.LW_REPORT
     source = (root / "Sources/UltimaText.c").read_text(errors="replace")
     for line in final.EPILOGUE_LINES:
@@ -282,7 +284,7 @@ def test_the_fourth_card_flickers_then_song_ten_and_the_congratulations(pygame_s
     assert audio.music[-1] == "alive"  # song 10, UltimaMisc.c:2362
     log = " ".join(town.text_log.history)
     assert (
-        log.index("CONGRATULATIONS! Thou hast compleated EXODUS: ULTIMA III in")
+        log.index("CONGRATULATIONS! THOU HAST COMPLEATED EXODUS: ULTIMA 3 IN")
         < log.index("1234 MOVES")
         < log.index("REPORT THY FEAT!")
     )

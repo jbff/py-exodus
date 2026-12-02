@@ -203,7 +203,7 @@ def test_insert_none_owned():
     res = scr.insert_card("love", member_idx=0, pos=(30, 12))
 
     assert res is False
-    assert scr.last_message == "None owned!"
+    assert scr.last_message == "NONE LEFT!"
     assert party.exodus_cards_status == 0
     assert party.members[0].status == Status.GOOD
 
@@ -212,7 +212,7 @@ def test_unknown_card_asks_what():
     party = card_party()
     scr = FinalScreen(party=party)
     assert scr.insert_card("banana", member_idx=0, pos=(30, 12)) is False
-    assert scr.last_message == "What?"
+    assert scr.last_message == "<-WHAT?"
 
 
 # --- Region gate (SPP.java:614-619) ---
@@ -237,7 +237,7 @@ def test_overworld_insert_rejects_off_machine(pygame_setup, asset_mgr):
     type_prompt(ow.text_log, "INSERT")
 
     assert ow.text_log.is_waiting_for_input is False
-    assert any(m == "What?" for m in ow.text_log.history)
+    assert any(m == "NOT HERE!" for m in ow.text_log.history)
     assert party.exodus_cards_status == 0
 
 
@@ -248,7 +248,7 @@ def test_overworld_insert_rejects_other_map(pygame_setup, asset_mgr):
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(ow.text_log, "INSERT")
 
-    assert any(m == "What?" for m in ow.text_log.history)
+    assert any(m == "NOT HERE!" for m in ow.text_log.history)
     assert ow.text_log.is_waiting_for_input is False
 
 
@@ -259,17 +259,16 @@ def test_overworld_insert_flow_correct_panel(pygame_setup, asset_mgr):
 
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(ow.text_log, "INSERT")
-    assert "Which party member?" in ow.text_log.current_prompt
+    assert "-" in ow.text_log.current_prompt
     single_char(ow.text_log, "1")
-    assert "D, S, L, M:" in ow.text_log.current_prompt
+    assert "D, S, L, M-" in ow.text_log.current_prompt
     single_char(ow.text_log, "L")
 
     assert party.exodus_cards_status == 0x1
     assert party.members[0].cards[3] == 1  # kept (LairWare)
     assert ow.game_map.get_tile(30, 11).name == "floor"
-    assert any(
-        "Card of Love" in m for m in ow.text_log.history
-    )
+    # The C64 prints nothing when a card goes in.
+    assert not any("vanishes" in m for m in ow.text_log.history)
 
 
 def test_overworld_all_four_cards_reach_final_screen(pygame_setup, asset_mgr):
@@ -347,7 +346,7 @@ def test_town_insert_rejects_other_town(pygame_setup, asset_mgr):
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(town.text_log, "INSERT")
 
-    assert any(m == "What?" for m in town.text_log.history)
+    assert any(m == "NOT HERE!" for m in town.text_log.history)
     assert party.exodus_cards_status == 0
 
 

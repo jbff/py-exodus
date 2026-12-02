@@ -311,9 +311,9 @@ def try_monster_magic_poke(
     res = resolve_monster_melee_attack(
         monster, victim, context_map_id=context_map_id
     )
-    # "Magic Blast!" stays as the branch's player feedback (item-3 ruling);
-    # a POISONED! from afternext takes its place.
-    return _dc_replace(res, hit=True, message=res.message or "Magic Blast!")
+    # No "Magic Blast!": the original prints only PLR-n-HIT! (the arena's
+    # line), user ruling 2026-12-02.
+    return _dc_replace(res, hit=True, message=res.message)
 
 
 def get_relative_direction_mask(width: int, height: int, to_x: int, to_y: int, from_x: int, from_y: int) -> int:
@@ -477,36 +477,21 @@ def _deal_monster_damage_to_member(target_player: Any, damage: int) -> bool:
 
 
 def creature_wound_message(creature: Any) -> str:
-    """Java's single canonical per-hit creature status line.
+    """The lines a landed player blow prints, the C64 way (ULT3 $8293,
+    $82F6; LairWare CombatAttack, UltimaSpellCombat.c:1338-1339, and
+    DamageMonster, 739-747): the creature's name, ``HIT!``, and on a kill
+    ``KILLED! EXP.-n``. No wound levels (user 2026-12-02: the original only
+    says hit or miss)."""
+    name = str(getattr(creature, "name", "") or "").upper()
+    lines = [name, "HIT!"] if name else ["HIT!"]
+    if getattr(creature, "hp", 0) <= 0:
+        lines.append(kill_line(creature))
+    return "\n".join(lines)
 
-    ``Utils.damageCreature`` (Utils.java:617-653) runs after every
-    player-caused damage application: on a kill it prints
-    ``"%s Killed! Exp. %d"`` (Utils.java:628, the byplayer branch), otherwise
-    the wound tier of ``Creature.getDamageStatus`` (Creature.java:390-401)
-    formatted by ``Utils.java:634-650``. Java names the creature, never the
-    attacker, and prints nothing about the raw damage number.
 
-    Tier thresholds are integer divisions of the creature's ``basehp``
-    (Creature.java:391-393): critical < basehp/4, heavily < basehp/2, lightly
-    < crit+heavy; everything above is "Barely Wounded!".
-    """
-    name = getattr(creature, "name", "Creature")
-    hp = getattr(creature, "hp", 0)
-    if hp <= 0:
-        return f"{name} Killed! Exp. {getattr(creature, 'exp', 0)}"  # Utils.java:628
-    basehp = getattr(creature, "basehp", 48) or 48
-    crit_threshold = basehp // 4
-    heavy_threshold = basehp // 2
-    light_threshold = crit_threshold + heavy_threshold
-    if hp < crit_threshold:
-        status = "Critical!"  # Utils.java:638
-    elif hp < heavy_threshold:
-        status = "Heavily Wounded!"  # Utils.java:642
-    elif hp < light_threshold:
-        status = "Lightly Wounded!"  # Utils.java:646
-    else:
-        status = "Barely Wounded!"  # Utils.java:650
-    return f"{name} {status}"  # "{name} {status}" per Utils.java:634-650
+def kill_line(creature: Any) -> str:
+    """C64 $82F6 ``KILLED! EXP.-`` and the experience the kill paid."""
+    return f"KILLED! EXP.-{getattr(creature, 'exp', 0)}"
 
 
 def resolve_player_attack(
@@ -542,7 +527,7 @@ def resolve_player_attack(
             killed=False,
             result=AttackResult.MISS,
             target_pos=(target_monster.x, target_monster.y),
-            message="Missed!",
+            message="MISSED!",  # C64 $822D
         )
 
     # LairWare DamageMonster (UltimaSpellCombat.c:734-738): `if (gMonType !=
@@ -703,7 +688,7 @@ def resolve_monster_melee_attack(
     import py_exodus.assets as assets
 
     poisoned, stolen_item = lw_afternext_specials(monster, target_player)
-    special_msg = "PILFERED!" if stolen_item else ("POISONED!" if poisoned else "")
+    special_msg = ""  # the arena prints PLR-n-PILFERED! / -POISONED!
 
     # LairWare hit roll (user ruling 2026-11-22: LairWare monster attacks).
     is_hit = lw_monster_hits(target_player, context_map_id)
@@ -746,7 +731,7 @@ def resolve_monster_melee_attack(
 
     # LairWare prints the member and PILFERED! (MoreMessages 148) or
     # POISONED! (149); no monster both poisons and pilfers.
-    msg = "PILFERED!" if stolen_item else ("POISONED!" if poisoned else "")
+    msg = ""  # the arena prints PLR-n-PILFERED! / -POISONED! and the hit
     return AttackResolution(
         hit=True,
         damage=damage,
@@ -802,9 +787,8 @@ def resolve_monster_ranged_attack(
         # lines are assembled here and ride the message pipeline the arena
         # already mirrors. Zero-damage blows stay silent (a blow that takes
         # nothing is a miss for the transcript's purpose).
-        monster_name = getattr(monster, "name", "Monster") or "Monster"
-        lines = ["Cannonball barrage!"]
-        for member in roster:
+        lines: list[str] = []
+        for n, member in enumerate(roster, start=1):
             if _member_is_dead(member):
                 continue
             amount = random.randrange(78)
@@ -813,12 +797,9 @@ def resolve_monster_ranged_attack(
             died = getattr(member, "status", None) == Status.DEAD
             killed = killed or died
             if amount > 0:
-                member_name = getattr(member, "name", "member")
-                lines.append(
-                    f"{monster_name} cannonfire hits {member_name} ({-amount})."
-                )
+                lines.append(f"PLR-{n}-HIT!")  # C64 $8534/$8586
                 if died:
-                    lines.append(f"{member_name} falls!")
+                    lines.append("KILLED!!!")  # C64 $85F4
         return AttackResolution(
             hit=True,
             damage=total,
@@ -869,16 +850,16 @@ def resolve_monster_ranged_attack(
     # LairWare deals one damage roll per landed bolt; Java's extra roll for
     # fire/energy (hit or miss) is gone (user ruling 2026-11-22).
     if effect == "energy" and hit:
-        message_parts.append("Electrified!")
+        pass  # the arena prints PLR-n-HIT!
     elif effect == "fire" and hit:
-        message_parts.append("Fiery Hit!")
+        pass  # the arena prints PLR-n-HIT!
     elif effect == "poison":
         # CombatScreen.java:661-667 — 1-in-2 to poison a non-poisoned member.
         if random.randrange(2) == 0 and getattr(target_player, "status", None) != Status.POISONED:
             if not getattr(target_player, "is_dead", lambda: False)():
                 target_player.status = Status.POISONED
                 poisoned = True
-                message_parts.append("Poisoned!")
+                pass  # the arena prints PLR-n-POISONED!
 
     # CombatScreen.java:673-675 — the hit's own dealDamage.
     if hit:

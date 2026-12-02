@@ -98,7 +98,7 @@ def test_final_screen_wrong_sequence():
     assert c.status == Status.DEAD
     assert c.hp == 0
     assert c.cards[0] == 1  # card survives the wrong insert
-    assert scr.last_message != ""
+    assert scr.last_message == ""  # the C64 says nothing; the death is the answer
 
 
 def test_final_screen_ending_starts_with_the_flashes():

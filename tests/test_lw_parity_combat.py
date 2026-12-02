@@ -598,7 +598,7 @@ def test_combat_fresh_visit_resets_hostile_guards():
 
 def test_steal_alert_uses_the_same_hostile_state():
     """UltimaMain.c:2261-2271 (Steal): on a failure, `(RandNum(0, 255) &
-    0x03) != 0` prints "Failed." (3 in 4); otherwise every guard (0x48, not
+    0x03) != 0` prints "FAILED!" (3 in 4); otherwise every guard (0x48, not
     Lord British) gets HPMON 0xC0, the state Combat sets, and they hunt
     the party like any 0xC0 person (C-05)."""
     from py_exodus.constants import Direction

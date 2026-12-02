@@ -60,7 +60,7 @@ def test_mp_validation():
     c.mp = 2  # Mittar costs 5
     res = cast_spell(Spell.MITTAR, caster=c, target_dir=Direction.NORTH)
     assert not res.success
-    assert "magic points" in res.message.lower() or "mp" in res.message.lower()
+    assert res.message.endswith("M.P. TOO LOW!")
     assert c.mp == 2
 
 
@@ -70,7 +70,7 @@ def test_profession_validation():
     f.mp = 50
     res = cast_spell(Spell.SANCTU, caster=f)
     assert not res.success
-    assert "cannot cast" in res.message.lower()
+    assert "not a mage!" in res.message.lower() or "incapacitated!" in res.message.lower()
 
 
 def test_cleric_cure_poison():
@@ -295,7 +295,7 @@ def test_pontori_kills_nothing_on_a_missed_roll(asset_mgr, conflict_map, monkeyp
     monkeypatch.setattr(magic.random, "randrange", lambda n: 127)
     res = cast_spell(Spell.PONTORI, caster=cleric, arena=arena)
     assert not res.success
-    assert res.message == "FAILED"
+    assert res.message.endswith("FAILED!")
     assert res.executed is True
     assert all(not m.is_dead for m in arena.monsters)
     assert cleric.exp == 0
@@ -313,7 +313,7 @@ def test_repond_kills_nothing_on_a_missed_roll(asset_mgr, conflict_map, monkeypa
     monkeypatch.setattr(magic.random, "randrange", lambda n: 127)
     res = cast_spell(Spell.REPOND, caster=wiz, arena=arena)
     assert not res.success
-    assert res.message == "FAILED"
+    assert res.message.endswith("FAILED!")
     assert res.executed is True
     assert all(not m.is_dead for m in arena.monsters)
     assert wiz.exp == 0
@@ -329,7 +329,7 @@ def test_spell_result_executed_classification(asset_mgr, conflict_map, monkeypat
     poor = Character("Broke", "M", Race.FUZZY, Profession.WIZARD, intelligence=50, mp=0)
     res = cast_spell(Spell.MITTAR, caster=poor, target_dir=Direction.NORTH)
     assert not res.success
-    assert res.message == "Thou dost not have enough magic points!"
+    assert res.message.endswith("M.P. TOO LOW!")
     assert res.executed is False
     assert poor.mp == 0  # mana never moved
 
@@ -548,7 +548,7 @@ def test_teleport_spell_in_combat(asset_mgr, conflict_map):
 
     res = cast_spell(Spell.DAG_ACRON, caster=party.members[0], arena=arena)
     assert not res.success
-    assert "cannot be cast in combat" in res.message
+    assert res.message == "NOT HERE!"
     assert arena.player_positions[0] == start_pos
 
 
@@ -587,7 +587,8 @@ def test_directional_spell_miss_in_combat(asset_mgr, conflict_map):
     assert res.damage == 0
     # Java castAt: no creature on the ray → NONE silently (Utils.java:813-820);
     # the old "{spell} fired east into empty space." line was invented.
-    assert res.message == ""
+    # C64: the spell's name, then FAILED! when the bolt finds nothing.
+    assert res.message == "MITTAR\nFAILED!"
 
 
 def test_incapacitated_caster_cannot_cast():
@@ -595,7 +596,7 @@ def test_incapacitated_caster_cannot_cast():
     dead_wiz = Character("DeadWiz", "M", Race.FUZZY, Profession.WIZARD, status=Status.DEAD, mp=50)
     res = cast_spell(Spell.FULGAR, caster=dead_wiz, target_dir=Direction.NORTH)
     assert not res.success
-    assert "cannot cast" in res.message.lower()
+    assert "not a mage!" in res.message.lower() or "incapacitated!" in res.message.lower()
 
 
 def test_targeted_spells_validation_failures():
@@ -713,7 +714,7 @@ def test_spell_letter_code_resolution_by_discipline(asset_mgr, conflict_map, mon
     res = cast_spell("A", caster=party.members[0], arena=arena)
     assert res.success
     assert res.spell == Spell.PONTORI
-    assert "undead" in res.message.lower()
+    assert res.message.split("\n")[0] == "PONTORI"
 
 
 def test_prompt_cast_party_flow():
@@ -733,20 +734,20 @@ def test_prompt_cast_party_flow():
 
     # Flow 1: Cleric casts Sanctu (C) on Fighter (2)
     prompt_cast_party(log, party)
-    assert "Which member?" in log.current_prompt
+    assert "Cast by whom?-" in log.current_prompt
     assert log.single_char is True
 
     # User inputs '1' for Cleric
     log.handle_char("1")
     # Prompt advances to Cleric spell code immediately (no Enter needed)
-    assert "Cleric Spell?" in log.current_prompt
+    assert "CLERIC SPELL-" in log.current_prompt
 
     # User inputs 'C' for Sanctu — USER-DIRECTED RULING (2026-11-15): fixed
     # spell letters (B=APPAR_UNEM always; C=SANCTU always), supersedes the
     # getCastables compaction adopted 2026-11-14.
     log.handle_char("C")
     # Prompt advances to target member immediately
-    assert "On who?" in log.current_prompt
+    assert "WHOM?-" in log.current_prompt
 
     # User inputs '2' for Fighter
     log.handle_char("2")
@@ -758,12 +759,11 @@ def test_prompt_cast_party_flow():
     prompt_cast_party(log, party)
     # Member '3' (Druid)
     log.handle_char("3")
-    assert "Spell Type?" in log.current_prompt
-    assert "[W]izard or [C]leric" in log.current_prompt
+    assert log.current_prompt == "SPELL TYPE W/C-"
 
     # Choose 'C' for Cleric
     log.handle_char("C")
-    assert "Cleric Spell?" in log.current_prompt
+    assert "CLERIC SPELL-" in log.current_prompt
 
 
 # --- Task 25 (D4): VIEDA peer view and FAL_DIVI cleric re-dispatch ---
@@ -793,7 +793,7 @@ def test_vieda_result_requests_gem_view_also_through_fal_divi():
 def test_fal_divi_asks_the_cleric_letter_of_the_same_caster():
     """FAL_DIVI goes straight to ClericChoose for the same caster (LairWare
     case 9, ledger P-20): no second member prompt. A cleric spell the caster
-    cannot pay for after Fal Divi's 45 is ProcessMagic's "M.P. too low!"
+    cannot pay for after Fal Divi's 45 is ProcessMagic's "M.P. TOO LOW!"
     (UltimaSpellCombat.c:98-101), with Fal Divi's MP spent."""
     from py_exodus.combat.magic import prompt_cast_party
     from py_exodus.ui.text_log import TextLog
@@ -814,17 +814,17 @@ def test_fal_divi_asks_the_cleric_letter_of_the_same_caster():
 
     prompt_cast_party(log, party)
     log.handle_char("1")  # member 1: the Mage
-    assert "Wizard Spell?" in log.current_prompt
+    assert "WIZARD SPELL-" in log.current_prompt
     log.handle_char("J")  # FAL_DIVI, its fixed wizard letter
-    assert log.current_prompt == "Cleric Spell? (A-P):"
+    assert log.current_prompt == "CLERIC SPELL-"
     log.handle_char("L")  # VIEDA: 55 MP, but only 45 left
     assert not log.is_waiting_for_input
-    assert "M.P. too low!" in "\n".join(str(line) for line in log.history)
+    assert "M.P. TOO LOW!" in "\n".join(str(line) for line in log.history)
     assert mage.mp == 90 - 45
     assert prompts == [
-        "Cast: Which member? (1-4):",
-        "Wizard Spell? (A-P):",
-        "Cleric Spell? (A-P):",
+        "Cast by whom?-",
+        "WIZARD SPELL-",
+        "CLERIC SPELL-",
     ]
 
 
@@ -883,14 +883,14 @@ def test_appar_unem_disarms_and_gets_chest():
         # Cast APPAR_UNEM (direction prompted then ignored by Java)
         res = cast_spell(Spell.APPAR_UNEM, caster=cleric, party=party, target_dir=Direction.SOUTH)
         assert res.success is True
-        assert "The Chest Holds" in res.message
+        assert "GOLD+" in res.message
         assert party.gold > 100
         assert len(party.dynamic_objects) == 0
 
-        # Cast again when no chest is nearby ("Not Here!" consumes no roll)
+        # Cast again when no chest is nearby ("NOT HERE!" consumes no roll)
         res2 = cast_spell(Spell.APPAR_UNEM, caster=cleric, party=party, target_dir=Direction.NORTH)
         assert res2.success is False
-        assert "Not Here!" in res2.message
+        assert "NOT HERE!" in res2.message
 
 
 def test_appar_unem_gbc_25pct_failure_seeded():
@@ -898,7 +898,7 @@ def test_appar_unem_gbc_25pct_failure_seeded():
     APPAR_UNEM fails outright ~25% of the time (GBC menucmd.c:1311-1313,
     `(make_rnd(0))&0x03)==0`; LW UltimaSpellCombat.c:268-273 corroborates
     `RandNum(0,255)&0x03`). GBC checks the chest first (menucmd.c:1054-1063),
-    so the "Not Here!" path consumes no roll; the tile clear runs after the
+    so the "NOT HERE!" path consumes no roll; the tile clear runs after the
     roll passes (menucmd.c:1219-1233), so a failed cast leaves the chest in
     place. Mana is spent on every cast either way (GBC deducts before
     dogetchest, menucmd.c:1309)."""
@@ -921,7 +921,7 @@ def test_appar_unem_gbc_25pct_failure_seeded():
             )
 
             if res.success:
-                assert "The Chest Holds" in res.message
+                assert "GOLD+" in res.message
                 assert len(party.dynamic_objects) == 0
                 assert party.gold > gold_before
             else:
@@ -970,7 +970,7 @@ def test_appar_unem_prompt_flow_never_asks_direction():
     assert not log.is_waiting_for_input
     all_log = "\n".join(str(line) for line in log.history)
     assert "Direction?" not in all_log
-    assert "The Chest Holds" in all_log
+    assert "GOLD+" in all_log
     assert party.gold > 100
     assert len(party.dynamic_objects) == 0
 
@@ -1078,7 +1078,7 @@ def test_zxkuqyb_kill_roll_per_monster(asset_mgr, conflict_map, monkeypatch):
     assert arena.last_monster_death_pos is not None
     assert not arena.monsters[1].is_dead
     assert arena.monsters[1].hp == 20  # failed roll → zero damage dealt
-    assert "destroys 1" in res.message
+    assert "KILLED! EXP.-" in res.message
 
 
 def test_zxkuqyb_seeded_trials_kill_share(asset_mgr, conflict_map, monkeypatch):
@@ -1314,7 +1314,7 @@ def test_surmandum_failure_ashes_no_resurrect(monkeypatch):
     target = Character("Target", "M", Race.HUMAN, Profession.FIGHTER, hp=0, status=Status.DEAD)
     res = cast_spell(Spell.SURMANDUM, caster=caster, target_member=target)
     assert not res.success
-    assert "ashes" in res.message.lower()
+    assert res.message.endswith("FAILED!")
     assert target.status == Status.ASHES
     assert target.hp == 0
     assert target.is_disabled()

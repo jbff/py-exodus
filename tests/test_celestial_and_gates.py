@@ -64,7 +64,7 @@ def test_moongate_entry_teleports_to_fast_moon_site(asset_mgr, party):
 
     assert party.x == 57
     assert party.y == 46
-    assert any("moongate" in msg.lower() for msg in ow.text_log.history)
+    assert not any("moongate" in msg.lower() for msg in ow.text_log.history)  # the C64 says nothing
 
 
 def test_moongate_no_gate_at_other_sites(asset_mgr, party):
@@ -273,13 +273,13 @@ class TestSkyStrip:
         from py_exodus.screens.overworld import sky_strip_texts
 
         texts = sky_strip_texts(Direction.NORTH, 3, 0)
-        assert "Wind NORTH" in texts
+        assert "NORTH WIND" in texts
         assert not any(t.startswith("T:") for t in texts)
 
         # User ruling 2026-11-22: the direction in words, no arrow glyph.
-        assert "Wind SOUTH" in sky_strip_texts(Direction.SOUTH, 0, 7)
-        assert "Wind EAST" in sky_strip_texts(Direction.EAST, 1, 1)
-        assert "Wind WEST" in sky_strip_texts(Direction.WEST, 7, 4)
+        assert "SOUTH WIND" in sky_strip_texts(Direction.SOUTH, 0, 7)
+        assert "EAST WIND" in sky_strip_texts(Direction.EAST, 1, 1)
+        assert "WEST WIND" in sky_strip_texts(Direction.WEST, 7, 4)
 
         # Aura label appears only when an aura is active.
         assert "QUICKNESS" in sky_strip_texts(Direction.NORTH, 0, 0, aura=AuraType.QUICKNESS)
@@ -290,7 +290,7 @@ class TestSkyStrip:
     def test_strip_reads_live_state_not_copies(self, asset_mgr, party, monkeypatch):
         ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, start_x=45, start_y=19)
         texts = ow.sky_strip_texts()
-        assert any("Wind NORTH" in t for t in texts)
+        assert any("NORTH WIND" in t for t in texts)
         assert not any(t.startswith("T:") for t in texts)
 
         # Same source the moongate code reads: bump the phase counters.
@@ -299,7 +299,7 @@ class TestSkyStrip:
 
         # Wind comes from the party record the sailing code tracks.
         party.wind_direction = Direction.SOUTH
-        assert any("Wind SOUTH" in t for t in ow.sky_strip_texts())
+        assert any("SOUTH WIND" in t for t in ow.sky_strip_texts())
 
         # Phase advances on consumed turns, not wall-clock: four consumed
         # turns move the fast moon one step (GBC funcs5.c:1272-1279).

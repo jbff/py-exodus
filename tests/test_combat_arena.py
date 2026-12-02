@@ -502,7 +502,7 @@ def test_casting_with_zero_mp_for_zero_cost_spells(asset_mgr, conflict_map, monk
     # Wizard Spell B (MITTAR) costs 5 MP and should fail with 0 MP
     res_b = arena.execute_player_action(0, Action.cast(Spell.MITTAR, direction=Direction.NORTH))
     assert not res_b.success
-    assert "not enough" in res_b.message.lower() or "magic points" in res_b.message.lower()
+    assert res_b.message == "M.P. TOO LOW!"
 
 
 def test_dying_monster_visible_during_attack_burst(asset_mgr, conflict_map):
@@ -646,7 +646,7 @@ def test_wizard_with_distant_party_magic_blasts(asset_mgr, conflict_map, monkeyp
     assert res.action_type == "ranged"
     # Playtest-1 item 4 affordance: the blast's hit line rides under the
     # "Magic Blast!" feedback (the roll itself went through the melee roll).
-    assert res.message == "Magic Blast!\nWizard hits Hero (-7)."
+    assert res.message == "PLR-1-HIT!"
     assert hero.hp == 999 - 7  # single-target roll through the melee chokepoint
 
 
@@ -699,7 +699,7 @@ def _two_caster_arena(asset_mgr, conflict_map):
 
 def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     """Pending item 11 — every SpellUtil.spellCast failure gate
-    (SpellUtil.java:24-76: bad target/direction, out of mana, "Can't!" used
+    (SpellUtil.java:24-76: bad target/direction, out of mana, "CAN'T!" used
     free spell, NEGATE aura) returns false before any finishPlayerTurn call,
     and SpellInputProcessor (SpellInputProcessor.java:63/84/116) ignores the
     result — so the caster REMAINS ACTIVE and the monster phase waits."""
@@ -725,20 +725,20 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     arena.party.members[0].mp = 0
     res = arena.execute_turn(Action.cast(Spell.MITTAR, direction=Direction.NORTH))
     assert not res.success
-    assert res.message == "Thou dost not have enough magic points!"
+    assert res.message.endswith("M.P. TOO LOW!")
     assert res.spell_res.executed is False
     assert res.consume_turn is False
     assert arena.active_party_member_idx == 0
     assert not arena.is_party_round_done
     arena.party.members[0].mp = 50
 
-    # "Can't!" spent-latch gate (LW g56E7, A-02; refused at the attempt,
+    # "CAN'T!" spent-latch gate (LW g56E7, A-02; refused at the attempt,
     # P-14) — pre-execution refusal: executed=False
     arena.active_party_member_idx = 1
     arena.pontori_latch = True
     res = arena.execute_turn(Action.cast(Spell.PONTORI))
     assert not res.success
-    assert res.message == "Can't!"
+    assert res.message == "CAN'T!"
     assert res.spell_res.executed is False
     assert res.consume_turn is False
     assert arena.active_party_member_idx == 1
@@ -775,7 +775,7 @@ def test_per_battle_latch_failed_cast_consumes_the_turn(asset_mgr, conflict_map,
 
     res = arena.execute_turn(Action.cast(Spell.PONTORI))
     assert not res.success
-    assert res.message == "FAILED"
+    assert res.message.endswith("FAILED!")
     assert res.spell_res.executed is True
     assert res.consume_turn is True
     # The consumed turn finished the round: the monster phase ran and the

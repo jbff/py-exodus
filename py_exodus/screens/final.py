@@ -36,7 +36,7 @@ TICK = 1 / 60.0  # a LairWare tick
 
 # The congratulations (UltimaMisc.c:2363-2379): Messages 255 (the modern
 # appearance's wording), the move count, then Message 242.
-LW_CONGRATULATIONS = "CONGRATULATIONS! Thou hast compleated EXODUS: ULTIMA III in"
+LW_CONGRATULATIONS = "CONGRATULATIONS! THOU HAST COMPLEATED EXODUS: ULTIMA 3 IN"  # C64 END $9400
 LW_MOVES = " MOVES"
 LW_REPORT = "REPORT THY FEAT!"
 #: The same words set out on the victory page, in capitals.
@@ -163,7 +163,7 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
         is_exodus_map(getattr(screen, "map_id", None), getattr(screen, "game_map", None))
         and is_machine_region(x, y)
     ):
-        screen.text_log.add_message("What?")
+        screen.text_log.add_message("NOT HERE!")
         cue(sfx.ERROR)  # no slot here: NotHere, UltimaMisc.c:2309-2311
         return
 
@@ -174,7 +174,7 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
             idx = -1
         member = screen.party.get_member(idx)
         if member is None:
-            screen.text_log.add_message("Invalid member #!")
+            screen.text_log.add_message("NO SUCH PLAYER!")
             return
         if member.is_disabled():
             # LairWare OtherCommand's CheckAlive (UltimaMisc.c:2276-2280):
@@ -186,7 +186,7 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
         def _on_card(letter: str) -> None:
             card = CARD_LETTER_TO_NAME.get(letter.strip().lower())
             if card is None:
-                screen.text_log.add_message("What?")
+                screen.text_log.add_message("<-WHAT?")
                 cue(sfx.ERROR)  # What2, UltimaMisc.c:2324-2325
                 return
             final_scr = FinalScreen(
@@ -216,10 +216,10 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
                 screen.next_screen = final_scr
                 screen.is_finished = True
 
-        screen.text_log.prompt("D, S, L, M: ", callback=_on_card, single_char=True)
+        screen.text_log.prompt("D, S, L, M-", callback=_on_card, single_char=True)
 
     screen.text_log.prompt(
-        "Which party member? (1-4): ", callback=_on_member, single_char=True
+        "WHOSE ACTION-", callback=_on_member, single_char=True
     )
 
 
@@ -339,13 +339,13 @@ class FinalScreen(BaseScreen):
         name = self._normalize_card(str(card_name))
         card_idx = CARD_NAME_TO_INDEX.get(name)
         if card_idx is None:
-            self._log("What?")
+            self._log("<-WHAT?")  # What2, C64 $520F
             cue(sfx.ERROR)  # What2, UltimaMisc.c:2324-2325
             return False
 
         member = self._resolve_member(card_idx, member_idx)
         if member is None:
-            self._log("None owned!")
+            self._log("NONE LEFT!")  # LairWare message 67, C64 $5F74
             return False
 
         char = getattr(member, "player", member)
@@ -360,7 +360,7 @@ class FinalScreen(BaseScreen):
             # LairWare INSERT (UltimaMisc.c:2328-2343) tests the card bit and
             # never clears it: the member keeps the card, right panel or not.
             self.party.exodus_cards_status = self.card_status | mask
-            self._log(f"The Card of {name.capitalize()} vanishes into the machine!")
+            # No words: the card's flicker (the C64 prints nothing here).
             if all_cards_inserted(self.party.exodus_cards_status):
                 self.victory = True
                 # LW truth: landing the final card sets the beat-Exodus flag
@@ -376,7 +376,7 @@ class FinalScreen(BaseScreen):
 
         if self.audio is not None:
             self.audio.play_sfx(sfx.HIT)  # the wrong card, UltimaMisc.c:2335
-        self._log(f"The machine screams! Spirits strike {member.name}!")
+        # No words: the member's death is the answer (UltimaMisc.c:2333-2341).
         member.apply_damage(char.hp + 1, False)
         return False
 

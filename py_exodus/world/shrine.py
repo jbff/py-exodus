@@ -9,10 +9,10 @@ _RACE_CAP = {"strength": "max_str", "dexterity": "max_dex",
              "intelligence": "max_int", "wisdom": "max_wis"}
 
 MSG_WHO = "Enter shrine!"
-PROMPT_WHO = "Who enters?-"
-PROMPT_OFFER = "Offering*100-"
-MSG_INCAP = "Incapacitated!"
-MSG_BEGONE = "Then be off!"
+PROMPT_WHO = "WHO ENTERS?-"  # C64 $5992
+PROMPT_OFFER = "OFFERING*100-"  # C64 SHNE $94BF
+MSG_INCAP = "INCAPACITATED!"
+MSG_BEGONE = "THEN BE OFF!"  # C64 SHNE $94FB
 MSG_CHEAT = "YOU CAN'T CHEAT THE GODS!"
 MSG_SHAZAM = "SHAZAM!"
 
@@ -23,7 +23,7 @@ def shrine_stat(x: int) -> str:
 
 
 def welcome(stat: str) -> str:
-    return f"Welcome to the Shrine of {stat.capitalize()}"
+    return f"WELCOME TO THE SHRINE OF {stat.upper()}"  # C64 SHNE $940F
 
 
 def offer(party, member, stat: str, amount: int) -> str:

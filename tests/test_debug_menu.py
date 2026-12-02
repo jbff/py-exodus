@@ -353,7 +353,7 @@ class TestNoClass:
         # Item 3: the empty-castables refusal uses Java's canonical line
         # (SecondaryInputProcessor.java:285/445; CombatScreen.java:326) —
         # the old "{name} ({prof}) cannot cast spells!" was invented.
-        assert "No spells to cast!" in blob
+        assert "NOT A MAGE!" in blob
 
 
 class TestCheatMenuViaF10:

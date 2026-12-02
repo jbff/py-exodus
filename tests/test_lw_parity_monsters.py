@@ -320,7 +320,7 @@ def test_whirlpool_drifts_on_its_heading(overworld, monkeypatch):
     ow._move_whirlpool()
     assert (wp["x"], wp["y"]) == (48, 18)
     assert ow.party.dynamic_objects == []
-    assert any("ship was destroyed" in str(m) for m in ow.text_log.lines)
+    assert any("SHIP WAS" in str(m) for m in ow.text_log.lines)
 
 
 # --- M-14: the whirlpool is not part of FinishAll ---------------------------------

@@ -146,7 +146,7 @@ def test_food_buyer_is_never_an_incapacitated_member(am):
     """Seed 3, step 92,735: at Britain's grocer with the Fighter in ashes
     and 0 food. The cheapest-fed member was picked to buy, but LairWare
     Transact talks only through a living member (UltimaMain.c:2302-2305,
-    "Incapacitated!"): Talk, the Fighter, refused, ~44,000 steps, starved."""
+    "INCAPACITATED!"): Talk, the Fighter, refused, ~44,000 steps, starved."""
     from py_exodus.screens.town import TownScreen
 
     random.seed(3)
@@ -329,7 +329,7 @@ def test_strip_food_run_without_two_keys_never_loops_through_the_gate(am, keys):
 def test_hunted_party_never_bribes_through_a_member_in_ashes(am):
     """Review of 0bf9623 (Important 1): _flee_town picked its briber among
     the not-dead, so a member in ashes holding the most gold was asked to
-    Bribe (Other's CheckAlive refuses: "Incapacitated!") with the guard
+    Bribe (Other's CheckAlive refuses: "INCAPACITATED!") with the guard
     beside the party. An able member with 100 gold bribes instead."""
     from types import SimpleNamespace
 

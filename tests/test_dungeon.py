@@ -665,7 +665,7 @@ def test_pit_trap(empty_dmap, test_party):
     ev = state.move_forward()
 
     assert ev.type == DungeonEventType.PIT_TRAP
-    assert ev.message == "Pit!"
+    assert ev.message == "ARGH!! A TRAP!!"
     assert state.z == 0  # no level change
     assert test_party.dungeon_level == 0
     assert test_party.members[0].hp == test_party.members[0].max_hp - (0x10 + 8)
@@ -702,7 +702,7 @@ def test_gremlins_trap(empty_dmap, test_party):
     ev = state.move_forward()
 
     assert ev.type == DungeonEventType.GREMLINS
-    assert ev.message == "Gremlins!"
+    assert ev.message == "GREMLINS!"
     assert [m.food for m in test_party.members] == [90, 10]
     assert empty_dmap.get_tile(5, 4, 0) == DungeonTile.NOTHING
 
@@ -856,7 +856,7 @@ def test_generic_mark_typed_by_tile_x(empty_dmap, test_party):
     m.hp = m.max_hp
     ev_snake = state.touch_mark(member_index=0)
     assert ev_snake.type == DungeonEventType.MARK
-    assert "Mark of the Snake" in ev_snake.message
+    assert "IT LEFT A MARK!" in ev_snake.message
     assert m.marks[2] == 1
 
     state.x = 15
@@ -864,7 +864,7 @@ def test_generic_mark_typed_by_tile_x(empty_dmap, test_party):
     m.hp = m.max_hp
     ev_kings = state.touch_mark(member_index=0)
     assert ev_kings.type == DungeonEventType.MARK
-    assert "Mark of Kings" in ev_kings.message
+    assert "IT LEFT A MARK!" in ev_kings.message
     assert m.marks[0] == 1
 
 
@@ -880,7 +880,7 @@ def test_generic_mark_x0_is_force_on_every_level(empty_dmap, test_party):
         m.marks = [0, 0, 0, 0]
         ev = state.touch_mark(member_index=0)
         assert ev.type == DungeonEventType.MARK
-        assert "Mark of Force" in ev.message, f"level {z}: {ev.message}"
+        assert ev.message == "IT LEFT A MARK!", f"level {z}: {ev.message}"
         assert m.marks[3] == 1, f"level {z}: marks={m.marks}"
 
 
@@ -938,9 +938,9 @@ def test_open_chest(empty_dmap, test_party):
     gold_before = test_party.members[0].gold
     ev = state.open_chest(member_index=0, disarm=True)
     assert ev.type == DungeonEventType.CHEST
-    # Java Party.getChestGold: rand(50) + rand(8) + 10 credited to the opener.
+    # LW GetChestBooty: RandNum(0, 100), raised by 30 under 30, to the opener.
     assert ev.gold == test_party.members[0].gold - gold_before
-    assert 10 <= ev.gold <= 66
+    assert 30 <= ev.gold <= 100
     # Chest replaced with NOTHING
     assert empty_dmap.get_tile(5, 5, 0) == DungeonTile.NOTHING
 
@@ -988,12 +988,12 @@ def test_misty_writings_and_time_lord(empty_dmap):
     state.move_forward()
     ev_writings = state.take_fixture()
     assert ev_writings.type == DungeonEventType.MESSAGE
-    assert "Misty Writings" in ev_writings.message
+    assert "MISTY WRITING:" in ev_writings.message
 
     state.move_forward()
     ev_tl = state.take_fixture()
     assert ev_tl.type == DungeonEventType.MESSAGE
-    assert "Time Lord" in ev_tl.message
+    assert "TIME LORD" in ev_tl.message
 
 
 class _AudioSpy:
@@ -1439,8 +1439,8 @@ def test_dungeon_climb_out_logs_exit_message_once(pygame_setup, asset_mgr, test_
 
     assert screen.is_finished is True
     joined = " ".join(" ".join(screen.text_log.history).split())
-    assert joined.count("You climb out of the dungeon to the surface!") == 1
-    assert screen.text_log.history.count("You climb out of the dungeon to the surface!") == 1
+    assert joined.count("EXIT TO SOSARIA!") == 1
+    assert screen.text_log.history.count("EXIT TO SOSARIA!") == 1
 
 
 def test_spell_exit_uses_java_map_label(asset_mgr, test_party):
@@ -1451,13 +1451,12 @@ def test_spell_exit_uses_java_map_label(asset_mgr, test_party):
     dardin_map = MapLoader(asset_mgr).load_map(15)
     state = DungeonState(dmap=dardin_map, party=test_party)
     ev = state.spell_exit()
-    assert ev.message == "Leaving Dardin's Pit!"
-    assert "Leaving DARDIN" not in ev.message
+    assert ev.message == "EXIT TO SOSARIA!"  # C64 $6D79
 
     custom_map = DungeonMap(id=99, name="Custom", width=16, height=16, levels=1)
     custom_state = DungeonState(dmap=custom_map, party=test_party)
     custom_ev = custom_state.spell_exit()
-    assert custom_ev.message == "Leaving Custom!"
+    assert custom_ev.message == "EXIT TO SOSARIA!"
 
 
 @pytest.mark.parametrize("tile", sorted(

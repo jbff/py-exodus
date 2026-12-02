@@ -1,4 +1,8 @@
-"""Tests for the FIXED spell-letter cast menu.
+"""Tests for the fixed spell letters and the C64 cast flow.
+
+USER RULING (2026-12-02): no spell menu; the C64 prompts (Cast by whom?-,
+SPELL TYPE W/C-, CLERIC SPELL- / WIZARD SPELL-, M.P. TOO LOW!, HEAL WHOM?-).
+Older notes below:
 
 USER-DIRECTED RULING (2026-11-15): fixed spell letters (B=APPAR_UNEM always);
 availability refused at attempt — supersedes the Java getCastables letter
@@ -10,7 +14,7 @@ Availability is refused AT ATTEMPT via :func:`letter_resolution`:
 
 - a letter whose spell fails ``canCastLocation(context)`` (Constants.java
   :779-781 — the masks live on, but they classify refusals now instead of
-  filtering) -> "Not Here!", NOT executed (no cast, no mana), the menu
+  filtering) -> "NOT HERE!", NOT executed (no cast, no mana), the menu
   disarms and the caster stays active;
 - an unaffordable letter is offered too; the prompt layer refuses AT LETTER
   SELECTION (F2 amendment 2026-11-15) with the canonical MP string — BEFORE
@@ -39,7 +43,6 @@ from py_exodus.entities.character import Character
 from py_exodus.spell_menu import (
     letter_resolution,
     spell_menu_entries,
-    spell_menu_prompt_lines,
 )
 
 #: Java MapType.val values (Constants.java:248-257) for independent recompute.
@@ -177,13 +180,13 @@ def test_full_mp_cheat_never_reshapes_the_list():
 @pytest.mark.parametrize("context", ["world", "combat", "city", "dungeon", "shrine"])
 def test_letter_resolution_refuses_bad_context_spells(context):
     """USER-DIRECTED RULING (2026-11-15): the context mask refuses AT ATTEMPT
-    — "Not Here!" for a letter whose spell fails canCastLocation, the spell
+    — "NOT HERE!" for a letter whose spell fails canCastLocation, the spell
     itself when it passes. Expectation recomputed from the live masks."""
     mask = _MAP_MASKS[context]
     for code, spell in spell_menu_entries("cleric"):
         spell_out, refusal = letter_resolution(spell_menu_entries("cleric"), code, context)
         if not (mask & spell.location_mask):
-            assert refusal == "Not Here!" and spell_out is None
+            assert refusal == "NOT HERE!" and spell_out is None
         else:
             assert refusal is None and spell_out is spell
 
@@ -193,13 +196,13 @@ def test_letter_resolution_headline_cases():
     entries = spell_menu_entries("cleric")
     # APPAR_UNEM (mask 0x0D, no combat bit — Constants.java:710) in combat
     out, refusal = letter_resolution(entries, "B", "combat")
-    assert out is None and refusal == "Not Here!"
+    assert out is None and refusal == "NOT HERE!"
     # ...but attemptable in world
     out, refusal = letter_resolution(entries, "B", "world")
     assert out is Spell.APPAR_UNEM and refusal is None
     # PONTORI is combat-only (mask 0x02) — refused in the world flow
     out, refusal = letter_resolution(entries, "A", "world")
-    assert out is None and refusal == "Not Here!"
+    assert out is None and refusal == "NOT HERE!"
 
 
 def test_letter_resolution_unknown_context_raises():
@@ -215,7 +218,7 @@ def test_letter_resolution_unknown_letter_is_not_a_spell():
     entries = spell_menu_entries("cleric")
     for key in ("1", "Z", "Q", "5", "aB"):
         out, refusal = letter_resolution(entries, key, "world")
-        assert out is None and refusal == "Not a spell!", key
+        assert out is None and refusal == "", key  # asked again
     # case-insensitive code keys still resolve (prompt normalizes to upper)
     out, refusal = letter_resolution(entries, "c", "world")
     assert out is Spell.SANCTU and refusal is None
@@ -223,45 +226,12 @@ def test_letter_resolution_unknown_letter_is_not_a_spell():
 
 def test_wizard_letters_refuse_their_own_contexts():
     """Wizard fixed codes: DAG_ACRON=G is world-only (mask 0x01,
-    Constants.java:699) — "Not Here!" in combat; REPOND=A is combat-only."""
+    Constants.java:699) — "NOT HERE!" in combat; REPOND=A is combat-only."""
     entries = spell_menu_entries("wizard")
     out, refusal = letter_resolution(entries, "G", "combat")
-    assert out is None and refusal == "Not Here!"
+    assert out is None and refusal == "NOT HERE!"
     out, refusal = letter_resolution(entries, "A", "world")
-    assert out is None and refusal == "Not Here!"
-
-
-def test_prompt_lines_format():
-    """Rows match Java SpellInputProcessor.java:36-39 exactly:
-    ``"{letter} - {SPELL_NAME} ({cost})"``, cost always printed, 0 included."""
-    lines = spell_menu_prompt_lines(spell_menu_entries("cleric"))
-    assert lines[0] == "A - PONTORI (0)"
-    assert lines[1] == "B - APPAR_UNEM (5)"
-    for line in lines:
-        head, cost = line.rsplit(" (", 1)
-        letter, name = head.split(" - ")
-        assert "A" <= letter <= "P"
-        assert cost.endswith(")")
-        int(cost[:-1])
-        assert name == name.upper()
-    assert len(lines) == 16
-
-
-def test_prompt_lines_explicit_rows():
-    """Pin the exact rendered rows for a known trio (format lock)."""
-    lines = spell_menu_prompt_lines(
-        [("A", Spell.PONTORI), ("B", Spell.APPAR_UNEM), ("C", Spell.SANCTU)]
-    )
-    assert lines == ["A - PONTORI (0)", "B - APPAR_UNEM (5)", "C - SANCTU (10)"]
-
-
-def test_prompt_lines_are_the_fixed_entries_unchanged_by_mana():
-    """The prompt rows print the FIXED list — identical for any caster state
-    (the MP cost is DISPLAYED, never used to filter)."""
-    lines = spell_menu_prompt_lines(spell_menu_entries("wizard"))
-    assert lines[0] == "A - REPOND (0)"
-    assert lines[9] == "J - FAL_DIVI (45)"
-    assert lines[-1] == "P - UNSPEAKABLE (75)"
+    assert out is None and refusal == "NOT HERE!"
 
 
 def test_map_type_masks_match_java():
@@ -276,28 +246,6 @@ def test_map_type_masks_match_java():
 # --- Task 3: the shared prompt flow consumes the fixed mapping ---------------
 # (combat/magic.py prompt_cast_party — the overworld/town/dungeon flow; the
 # combat screen flow is pinned by the play-driver sequence tests.)
-
-_SPELL_ROW = re.compile(r"^[A-Z] - [A-Z_]+ \(\d+\)$")
-
-_CLERIC_FIXED_ROWS = [
-    "A - PONTORI (0)",
-    "B - APPAR_UNEM (5)",
-    "C - SANCTU (10)",
-    "D - LUMINAE (15)",
-    "E - REC_SU (20)",
-    "F - REC_DU (25)",
-    "G - LIB_REC (30)",
-    "H - ALCORT (35)",
-    "I - SEQUITU (40)",
-    "J - SOMINAE (45)",
-    "K - SANCTU_MANI (50)",
-    "L - VIEDA (55)",
-    "M - EXCUUN (60)",
-    "N - SURMANDUM (65)",
-    "O - ZXKUQYB (70)",
-    "P - ANJU_SERMANI (75)",
-]
-
 
 def _flow_party(mp: int):
     from py_exodus.entities.party import Party
@@ -318,191 +266,131 @@ def _prompt_world_cleric(mp: int = 99):
     return log
 
 
-def test_dungeon_flow_lists_the_full_fixed_set():
-    """The dungeon screen passes its DungeonState (SecondaryInputProcessor
-    .java:443 passes MapType.dungeon in Java): rows are the FIXED cleric
-    A-P list — dungeon-mask spells (APPAR_UNEM city|world|dungeon, REC_SU/
-    REC_DU/SEQUITU dungeon-only) sit at their permanent letters; the
-    letter_assignment never differed by context (RULING 2026-11-15)."""
+# --- the C64 cast flow: no menu (USER RULING 2026-12-02) --------------------
+
+
+def _blob(log):
+    return "\n".join(str(line) for line in log.history)
+
+
+def test_world_flow_asks_cast_by_whom_then_the_letter_with_no_menu():
+    """C, ``Cast by whom?-``, the member, then ``CLERIC SPELL-``: no rows
+    are printed (C64 $52F8-$5380)."""
+    from py_exodus.combat.magic import prompt_cast_party
+    from py_exodus.ui.text_log import TextLog
+
+    log = TextLog()
+    prompt_cast_party(log, _flow_party(99))
+    assert log.current_prompt == "Cast by whom?-"
+    log.handle_char("1")
+    assert log.current_prompt == "CLERIC SPELL-"
+    assert not any(re.match(r"^[A-P] - ", str(line)) for line in log.history)
+
+
+def test_dungeon_flow_is_the_same_prompt():
     from types import SimpleNamespace
 
     from py_exodus.combat.magic import prompt_cast_party
+    from py_exodus.ui.text_log import TextLog
+
+    dungeon_state = SimpleNamespace(dmap=SimpleNamespace(map_type=MapType.DUNGEON))
+    log = TextLog()
+    prompt_cast_party(log, _flow_party(40), world_map=dungeon_state)
+    log.handle_char("1")
+    assert log.current_prompt == "CLERIC SPELL-"
+
+
+def test_druid_is_asked_the_spell_type_first():
+    from py_exodus.combat.magic import prompt_cast_party
     from py_exodus.entities.party import Party
     from py_exodus.ui.text_log import TextLog
 
-    dungeon_state = SimpleNamespace(
-        dmap=SimpleNamespace(map_type=MapType.DUNGEON)
-    )
     party = Party()
-    party.add_member(_cleric(40))
+    druid = Character("Dru", "M", Race.HUMAN, Profession.DRUID)
+    druid.mp = 99
+    party.add_member(druid)
     log = TextLog()
-    prompt_cast_party(log, party, world_map=dungeon_state)
-    log.handle_char("1")  # the cleric
-    rows = [str(line) for line in log.history if _SPELL_ROW.match(str(line))]
-    assert rows == _CLERIC_FIXED_ROWS
+    prompt_cast_party(log, party)
+    log.handle_char("1")
+    assert log.current_prompt == "SPELL TYPE W/C-"
+    log.handle_char("X")  # any other key asks again
+    assert log.current_prompt == "SPELL TYPE W/C-"
+    log.handle_char("W")
+    assert log.current_prompt == "WIZARD SPELL-"
 
 
-def test_world_flow_prints_rows_after_member_selection():
-    """The full FIXED list prints as the spell prompt opens (Java
-    SpellInputProcessor.java:36-39 via SecondaryInputProcessor.java:283) —
-    the same 16 rows the dungeon flow prints; the context only decides which
-    letters refuse AT ATTEMPT."""
-    log = _prompt_world_cleric()
-    assert log.current_prompt == "Cleric Spell? (A-P):"
-    rows = [str(line) for line in log.history if _SPELL_ROW.match(str(line))]
-    assert rows == _CLERIC_FIXED_ROWS
+def test_non_caster_is_not_a_mage():
+    from py_exodus.combat.magic import prompt_cast_party
+    from py_exodus.entities.party import Party
+    from py_exodus.ui.text_log import TextLog
+
+    party = Party()
+    party.add_member(Character("Ftr", "M", Race.HUMAN, Profession.FIGHTER))
+    log = TextLog()
+    prompt_cast_party(log, party)
+    log.handle_char("1")
+    assert "NOT A MAGE!" in _blob(log)
+    assert not log.is_waiting_for_input
+
+
+def test_location_refusal_is_not_here_without_executing():
+    """PONTORI (combat-only) in the world: NOT HERE!, no cast, no MP."""
+    log = _prompt_world_cleric(mp=99)
+    log.handle_char("A")
+    assert not log.is_waiting_for_input
+    assert "NOT HERE!" in _blob(log)
+    assert "PONTORI" not in _blob(log)
+
+
+def test_unaffordable_letter_is_mp_too_low_before_the_target():
+    log = _prompt_world_cleric(mp=3)
+    log.handle_char("C")  # SANCTU (10)
+    blob = _blob(log)
+    assert "M.P. TOO LOW!" in blob
+    assert "HEAL WHOM?-" not in blob
+    assert not log.is_waiting_for_input
+
+
+def test_unknown_key_asks_the_letter_again():
+    log = _prompt_world_cleric(mp=15)
+    log.handle_char("1")
+    assert log.current_prompt == "CLERIC SPELL-"
     assert log.is_waiting_for_input
 
 
-def test_location_refusal_not_here_disarms_without_executing():
-    """USER-DIRECTED RULING (2026-11-15): pressing a valid letter whose spell
-    fails canCastLocation -> "Not Here!", NOT executed (no cast, no mana),
-    the menu DISARMS (same shape as "Not a spell!") and the caster stays
-    active. PONTORI (combat-only mask) refuses in the world flow."""
-    log = _prompt_world_cleric(mp=99)
-    log.handle_char("A")  # PONTORI — combat-only (Constants.java:709)
-    assert not log.is_waiting_for_input
-    assert log.current_prompt == ""
-    blob = "\n".join(str(line) for line in log.history)
-    assert "Not Here!" in blob
-    assert "Undead" not in blob  # nothing executed
-    assert "Not a spell!" not in blob
-    # (the screen-level C command re-opens this flow; play-driver tests pin
-    #  that re-arm plus the retained turn marker.)
-
-
-def test_unaffordable_letter_is_offered_and_refused_at_attempt():
-    """USER-DIRECTED RULING (2026-11-15): the menu NO LONGER requires
-    affordance — an unaffordable letter is listed (B - MITTAR (5) at MP 3)
-    and refusing it produces the canonical prevalidation string from
-    cast_spell ("Thou dost not have enough magic points!"), also not
-    executed. The MP gate lives back in cast_spell's prevalidation."""
-    from py_exodus.combat.magic import prompt_cast_party
-    from py_exodus.entities.party import Party
-    from py_exodus.ui.text_log import TextLog
-
-    party = Party()
-    party.add_member(_wizard(3))
-    log = TextLog()
-    prompt_cast_party(log, party)
-    log.handle_char("1")
-    rows = [str(line) for line in log.history if _SPELL_ROW.match(str(line))]
-    assert rows[1] == "B - MITTAR (5)"  # unaffordable yet listed
-    assert len(rows) == 16
-
-    log.handle_char("M")  # ALTAIR (60) at MP 3 — fixed code, 0xFF location
-    blob = "\n".join(str(line) for line in log.history)
-    assert "Thou dost not have enough magic points!" in blob
-    assert not log.is_waiting_for_input
-
-    # the affordable + here-castable letter still dispatches normally:
-    # a fresh MP-45 mage's I (DAG LORUM, 40, 0xFF) — not directional/targeted
-    party2 = Party()
-    party2.add_member(_wizard(45))
-    log2 = TextLog()
-    prompt_cast_party(log2, party2)
-    log2.handle_char("1")
-    log2.handle_char("I")  # DAG LORUM (40), fixed I
-    assert not log2.is_waiting_for_input
-    assert "magic points" not in "\n".join(str(line) for line in log2.history)
-
-
-def test_unaffordable_targeted_letter_refuses_before_target_prompt():
-    """F2 AMENDMENT (2026-11-15, binding): the MP refusal fires AT LETTER
-    SELECTION — BEFORE the target/direction prompts. An unaffordable
-    TARGETED letter (SANCTU, C, 10 at MP 3) gets the canonical string on
-    the letter press itself and NO "On who?" prompt; the menu DISARMS (same
-    shape as the other attempt-refusals). cast_spell's prevalidation stays
-    for direct-API callers; the prompt layer refuses before prompting
-    further."""
-    log = _prompt_world_cleric(mp=3)
-    log.handle_char("C")  # SANCTU (10), the targeted restorative
-    blob = "\n".join(str(line) for line in log.history)
-    assert "On who?" not in blob
-    assert "Thou dost not have enough magic points!" in blob
-    assert "full health" not in blob  # never reached the effect
-    assert not log.is_waiting_for_input
-    assert log.current_prompt == ""
-
-
-def test_unaffordable_directional_spell_location_refusal_precedes_in_world():
-    """F2 AMENDMENT (2026-11-15, binding): the prompt-layer order is
-    letter_resolution first, then the MP check — a world-flow press of an
-    unaffordable DIRECTIONAL spell (wizard B = MITTAR, 5 at MP 3) is
-    combat-only (mask 0x02), so the context refusal "Not Here!" fires
-    before any MP question; no "Direction?" prompt opens either way. The
-    directional MP-ordering itself is the combat screen's (play-driver
-    tests)."""
-    from py_exodus.combat.magic import prompt_cast_party
-    from py_exodus.entities.party import Party
-    from py_exodus.ui.text_log import TextLog
-
-    party = Party()
-    party.add_member(_wizard(3))
-    log = TextLog()
-    prompt_cast_party(log, party)
-    log.handle_char("1")
-    log.handle_char("B")  # MITTAR (5), directional, combat-only mask
-    blob = "\n".join(str(line) for line in log.history)
-    assert "Not Here!" in blob
-    assert "Direction?" not in blob
-    assert "magic points" not in blob
-    assert not log.is_waiting_for_input
-
-
 def test_full_mp_cheat_skips_the_prompt_layer_mp_check():
-    """F2 AMENDMENT (2026-11-15): the prompt-layer MP check respects
-    debug.CHEATS.full_mp — with the cheat ON, even a caster whose mana
-    never tops up (apply_full_mp stubbed to a no-op here so the skip alone
-    is what's pinned) walks through SANCTU's press to the "On who?" prompt
-    instead of an immediate refusal."""
-    import pytest as _pytest
-
-    monkeypatch = _pytest.MonkeyPatch()
+    monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr(debug, "apply_full_mp", lambda member: None)
     try:
         with _cheats(full_mp=True):
             log = _prompt_world_cleric(mp=0)
-            log.handle_char("C")  # SANCTU (10) at MP 0, FULL MP on
+            log.handle_char("C")
     finally:
         monkeypatch.undo()
-    blob = "\n".join(str(line) for line in log.history)
-    assert "On who?" in log.current_prompt  # walked to the target prompt
-    assert "magic points" not in blob
-    assert log.is_waiting_for_input
+    assert log.current_prompt == "HEAL WHOM?-"
+    assert "M.P. TOO LOW!" not in _blob(log)
 
 
-def test_out_of_list_letter_logs_not_a_spell_and_disarms():
-    """A key outside the FIXED list logs Java's canonical "Not a spell!" and
-    DISARMS the menu — the prompt closes with no row re-print and the
-    player re-presses C to see the list again (Java
-    SpellInputProcessor.java:69-72: any key failing the A-P code guard —
-    digits, non-code letters — takes this same branch)."""
-    log = _prompt_world_cleric(mp=15)
-    assert log.current_prompt == "Cleric Spell? (A-P):"
-    log.handle_char("1")  # a digit is never a spell letter
+def test_letter_casts_the_fixed_spell_and_prints_its_name():
+    """C is SANCTU: ``HEAL WHOM?-``, the member, then the spell's name
+    (LairWare ProcessMagic's PrintSpell)."""
+    from py_exodus.combat.magic import prompt_cast_party
+    from py_exodus.entities.party import Party
+    from py_exodus.ui.text_log import TextLog
+
+    party = Party()
+    cleric = _cleric(15)
+    party.add_member(cleric)
+    party.members[0].character.hp = 1
+    log = TextLog()
+    prompt_cast_party(log, party)
+    log.handle_char("1")
+    log.handle_char("C")
+    assert log.current_prompt == "HEAL WHOM?-"
+    log.handle_char("1")
     assert not log.is_waiting_for_input
-    assert log.current_prompt == ""
-    blob = "\n".join(str(line) for line in log.history)
-    assert "Not a spell!" in blob
-    assert "Unknown spell!" not in blob
-
-
-def test_mapped_letter_dispatches_the_fixed_spell():
-    """Selecting a fixed code casts exactly that spell: C is SANCTU (10)
-    ALWAYS — in the world list, the combat list, every list."""
-    log = _prompt_world_cleric(mp=15)
-    log.handle_char("C")  # SANCTU, the fixed C
-    assert log.current_prompt == "On who? (1-4):"  # targeted restorative
-    log.handle_char("1")  # target the cleric themselves
-    assert not log.is_waiting_for_input
-    blob = "\n".join(str(line) for line in log.history)
-    assert "Unknown spell!" not in blob
-    assert "cannot cast" not in blob
-    assert "magic points" not in blob  # affordable
-    # the heal ran: SANCTU executed, not a refusal
-    assert "Not Here!" not in blob
-    assert "full health" in blob or "heals" in blob.lower()
+    assert "SANCTU" in _blob(log)
+    assert party.members[0].character.hp > 1
 
 
 # --- Task 7: context-availability audit — the ruling re-read -----------------
@@ -603,7 +491,7 @@ def test_context_matrix_attempt_classification(context, discipline):
         if mask & spell.location_mask:
             assert refusal is None and out is spell
         else:
-            assert refusal == "Not Here!" and out is None
+            assert refusal == "NOT HERE!" and out is None
 
 
 # GBC truth for the battle menus: refs/ult3src/sdk/gbz80-gb/2-1-5/examples/
@@ -626,9 +514,9 @@ def test_gbc_cleric_battle_delta_surmandum_anju_refused_in_combat():
     LairWare fails them in combat (UltimaSpellCombat.c:330-335, 356-361;
     the GBC battle menu, battle.c:127, leaves them out too)."""
     out, refusal = letter_resolution(spell_menu_entries("cleric"), "N", "combat")
-    assert out is None and refusal == "Not Here!"
+    assert out is None and refusal == "NOT HERE!"
     out, refusal = letter_resolution(spell_menu_entries("cleric"), "P", "combat")
-    assert out is None and refusal == "Not Here!"
+    assert out is None and refusal == "NOT HERE!"
 
 
 def test_gbc_wizard_battle_delta_dag_lorum_casts_anywhere():
@@ -643,7 +531,7 @@ def test_gbc_wizard_battle_delta_dag_lorum_casts_anywhere():
     out, refusal = letter_resolution(spell_menu_entries("wizard"), "I", "combat")
     assert out is Spell.DAG_LORUM and refusal is None
     out, refusal = letter_resolution(spell_menu_entries("wizard"), "G", "combat")
-    assert out is None and refusal == "Not Here!"
+    assert out is None and refusal == "NOT HERE!"
 
 
 def test_fal_divi_cleric_reentry_fixed_letters_unchanged():
@@ -657,4 +545,4 @@ def test_fal_divi_cleric_reentry_fixed_letters_unchanged():
     assert wiz["J"] is Spell.FAL_DIVI
     assert cle["J"] is Spell.SOMINAE
     out, refusal = letter_resolution(spell_menu_entries("cleric"), "J", "combat")
-    assert out is None and refusal == "Not Here!"
+    assert out is None and refusal == "NOT HERE!"

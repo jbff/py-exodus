@@ -278,7 +278,7 @@ class TestLordBritish:
         assert dead.status == Status.DEAD
         assert dead.hp == 0
         assert not any("resurrect" in h.lower() for h in town.text_log.history)
-        assert any("Experience more!" in h for h in town.text_log.history)
+        assert any("EXPERIENCE MORE!" in h for h in town.text_log.history)
 
     def test_lord_british_advances_only_talking_member(self, pygame_setup):
         speaker = Character(name="Talker", profession=Profession.FIGHTER, exp=150, level=1)
@@ -290,7 +290,7 @@ class TestLordBritish:
 
         assert speaker.level == 2
         assert other.level == 1
-        assert any("advanced" in h.lower() for h in town.text_log.history)
+        assert any("thou art greater" in h.lower() for h in town.text_log.history)
 
     def test_level_gain_leaves_stats_untouched(self):
         """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): no random stat

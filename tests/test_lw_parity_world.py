@@ -405,11 +405,11 @@ def test_after_exodus_the_wind_still_stops_a_ship(overworld):
     ow.party.wind_direction = None
     _key(ow, pygame.K_UP)
     assert (ow.party.x, ow.party.y) == (50, 13)
-    assert "The ship is becalmed!" in ow.text_log.history
+    assert "INVALID MOVE!" in ow.text_log.history
     ow.party.wind_direction = Direction.NORTH
     _key(ow, pygame.K_UP)
     assert (ow.party.x, ow.party.y) == (50, 13)
-    assert "Headwinds block thy ship!" in ow.text_log.history
+    assert "INVALID MOVE!" in ow.text_log.history
 
 
 # --- W-12 / R-18 / W-20: classic AutoSave (user ruling 2026-11-25) ------------------

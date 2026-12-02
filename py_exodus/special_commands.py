@@ -30,19 +30,19 @@ if TYPE_CHECKING:
     from py_exodus.entities.party import Party, PartyMember
     from py_exodus.world.map import GameMap
 
-# --- GBC message set (port phrasing; 0x82 sentence mark → period) ---
-NO_EFFECT = "No effect."  # noeffectdat (menucmd3.c:868-870)
-CANNOT_PAY = "Cannot pay."  # cantpay (menucmd3.c:1015-1017)
-CANCELLED = "Cancelled."  # canceldat3 (menucmd3.c:170-172)
-INVALID_MEMBER = "Invalid member #!"
-INVALID_DIRECTION = "Invalid direction!"
-NOT_HERE = "Not Here!"  # LW NotHere (UltimaMain.c:2781-2784)
-INCAPACITATED = "Incapacitated!"  # LW message 126
-WATCH_OUT = "Watch out!"  # watchoutdat (menucmd2.c:1487-1489)
-STEAL_FAILED = "Failed."  # faileddat (menucmd2.c:1491-1493)
-EXOTICS = "Exotics."  # exoticdat (menucmd3.c:1105-1117)
-CARD_MESSAGE = "You found a Card with Strange Marks."  # card1..3 (menucmd3.c:1142-1152)
-VISION = "A vision appears: Yell 'EVOCARE'!"  # yellevo (menucmd3.c:1011-1013)
+# --- the C64 words (USER RULING 2026-12-02: C64 text is the authority) ---
+NO_EFFECT = "NO EFFECT!"  # C64 $61DA
+CANNOT_PAY = "NOT ENOUGH GOLD!"  # C64 $636A (LairWare Bribe, message 245)
+CANCELLED = "Cancelled."  # LairWare message 120 (no C64 line; kept)
+INVALID_MEMBER = "NO SUCH PLAYER!"  # C64 $6529
+INVALID_DIRECTION = "WHAT?"  # C64 $50F5
+NOT_HERE = "NOT HERE!"  # C64 $521E
+INCAPACITATED = "INCAPACITATED!"  # C64 $5312
+WATCH_OUT = "WATCH OUT!"  # C64 $6632
+STEAL_FAILED = "FAILED!"  # C64 $6612
+EXOTICS = "EXOTICS!"  # C64 $633C
+CARD_MESSAGE = "A CARD, WITH STRANGE MARKS!"  # C64 $62DB
+VISION = "YELL 'EVOCARE'"  # C64 $63C6
 
 # LairWare StealDisarmFail (UltimaMisc.c:510-529): +0x80 Thief; +0x40
 # Barbarian, Illusionist, Ranger and the Alchemist (521-523: "Apple II version
@@ -245,7 +245,7 @@ def bribe_flow(text_log: TextLog, party: Party, x: int, y: int, game_map, creatu
             if message:
                 text_log.add_message(message)
 
-        text_log.prompt("BRIBE> Direction? (N,S,E,W):", callback=on_dir, single_char=True)
+        text_log.prompt("DIR-", callback=on_dir, single_char=True)  # C64 $634C
 
     _prompt_member(text_log, "BRIBE", on_member)
 
@@ -277,7 +277,7 @@ def steal_flow(text_log: TextLog, party: Party, x: int, y: int, game_map) -> Non
             for line in do_steal(party, member, x, y, direction, game_map):
                 text_log.add_message(line)
 
-        text_log.prompt("STEAL> Direction? (N,S,E,W):", callback=on_dir, single_char=True)
+        text_log.prompt("DIRECT-", callback=on_dir, single_char=True)  # C64 $65F8
 
     _prompt_member(text_log, "STEAL", on_member)
 
@@ -342,23 +342,24 @@ def look_flow(text_log: TextLog, name_at) -> None:
         if direction is None:
             text_log.add_message(CANCELLED if not d.strip() else INVALID_DIRECTION)
             return
-        text_log.add_message(f"Look-> {name_at(direction)}")
+        text_log.add_message(f"->{name_at(direction)}")  # C64 $6024
 
-    text_log.prompt("Look-Direction? (N,S,E,W):", callback=on_dir, single_char=True)
+    text_log.prompt("Look-", callback=on_dir, single_char=True)  # C64 $6018
 
 
 # LairWare Tiles.plist (refs/ultima3/Resources/English.lproj/Strings): the
 # names PrintTile(tile / 4, false) prints, by the port's tile index (the
 # same 0-63 order).
+# The C64 table ($8797) has the same names in capitals, which it prints.
 LW_TILE_NAMES: tuple[str, ...] = (
-    "Water", "Grass", "Brush", "Forest", "Mountains", "Dungeon", "Towne",
-    "Castle", "Floor", "Chest", "Horse", "Frigate", "Whirlpool", "Serpent",
-    "Man-O-War", "Pirate", "Merchant", "Jester", "Guard", "Lord British",
-    "Fighter", "Cleric", "Wizard", "Thief", "Orc", "Skeleton", "Giant",
-    "Daemon", "Pincher", "Dragon", "Balron", "Exodus", "Force Field", "Lava",
-    "Moon Gate", "Wall", "Void", "Wall", "A", "B", "C", "D", "E", "F", "G",
-    "H", "I", "U", "Y", "L", "M", "N", "O", "P", "W", "R", "S", "T", "Snake",
-    "Snake", "Magic", "Fire", "Shrine", "Ranger",
+    "WATER", "GRASS", "BRUSH", "FOREST", "MOUNTAINS", "DUNGEON", "TOWNE",
+    "CASTLE", "FLOOR", "CHEST", "HORSE", "FRIGATE", "WHIRLPOOL", "SERPENT",
+    "MAN-O-WAR", "PIRATE", "MERCHANT", "JESTER", "GUARD", "LORD BRITISH",
+    "FIGHTER", "CLERIC", "WIZARD", "THIEF", "ORC", "SKELETON", "GIANT",
+    "DAEMON", "PINCHER", "DRAGON", "BALRON", "EXODUS", "FORCE FIELD", "LAVA",
+    "MOON GATE", "WALL", "VOID", "WALL", "A", "B", "C", "D", "E", "F", "G",
+    "H", "I", "U", "Y", "L", "M", "N", "O", "P", "W", "R", "S", "T", "SNAKE",
+    "SNAKE", "MAGIC", "FIRE", "SHRINE", "RANGER",
 )
 
 
@@ -373,8 +374,8 @@ def look_tile_name(tile) -> str:
         return LW_TILE_NAMES[index]
     name = str(getattr(tile, "name", "") or "")
     if name == "locked_door":
-        return "Door"
-    return name.replace("_", " ").title() or LW_TILE_NAMES[36]
+        return "DOOR"
+    return name.replace("_", " ").upper() or LW_TILE_NAMES[36]
 
 
 def look_monster_name(tile_name: str, variant: int = 0, plural: bool = False, asset_mgr=None) -> str:
@@ -383,22 +384,24 @@ def look_monster_name(tile_name: str, variant: int = 0, plural: bool = False, as
     from py_exodus.world.monster_variants import plural_name, variant_name
 
     if plural:
-        return plural_name(tile_name, variant)
+        return plural_name(tile_name, variant).upper()
     named = variant_name(tile_name, variant)
     if named:
-        return named
+        return named.upper()
     tile = asset_mgr.get_tile_by_name(tile_name) if asset_mgr is not None else None
     if tile is not None:
         return look_tile_name(tile)
-    return str(tile_name).replace("_", " ").title()
+    return str(tile_name).replace("_", " ").upper()
 
 
 # --- internal helpers ---
 
 
 def _prompt_member(text_log: TextLog, label: str, callback) -> None:
-    """The standard "Which party member? (1-4):" member-selection prompt."""
-    text_log.prompt(f"{label}> Which party member? (1-4):", callback=callback, single_char=True)
+    """The member question: Steal's ``Plr to steal-`` (C64 $65D7), the
+    Other command's ``WHOSE ACTION-`` (C64 $612E)."""
+    query = "Plr to steal-" if label == "STEAL" else "WHOSE ACTION-"
+    text_log.prompt(query, callback=callback, single_char=True)
 
 
 def _is_sosaria_surface(game_map) -> bool:

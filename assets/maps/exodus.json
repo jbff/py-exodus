@@ -4454,14 +4454,14 @@
     }
   ],
   "conversations": [
-    "All may enter, None shall leave",
-    "Choose well your way!",
-    "Save me Please!!!",
-    "Death is here!",
-    "Leave quickly!",
-    "All may enter, None shall leave",
+    "ALL MAY ENTER, NONE SHALL LEAVE",
+    "CHOOSE WELL, YOUR WAY!",
+    "SAVE ME, PLEASE!!!",
+    "DEATH IS HERE!",
+    "LEAVE, QUICKLY!",
+    "ALL MAY ENTER, NONE SHALL LEAVE",
     "",
-    "hall leave"
+    ""
   ],
   "source": "exodus.ult"
 }

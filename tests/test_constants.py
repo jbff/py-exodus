@@ -32,9 +32,9 @@ def test_constants_basic():
 
 def test_screen_dimensions():
     assert SCREEN_WIDTH == 960
-    assert SCREEN_HEIGHT == 600
+    assert SCREEN_HEIGHT == 720  # the tall message panel (2026-12-02)
     assert BASE_WIDTH == 320
-    assert BASE_HEIGHT == 200
+    assert BASE_HEIGHT == 240
     assert TILE_SIZE == 16
     assert VIEWPORT_TILES == 11
 

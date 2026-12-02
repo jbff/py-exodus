@@ -482,7 +482,7 @@ def test_overworld_chest_acid_trap_wipe_transitions_to_start_screen(sm, asset_mg
     ow.text_log.handle_char("1")
     ow.text_log.handle_enter()
 
-    assert any("Acid Trap!" in line for line in ow.text_log.history)
+    assert any("ACID TRAP!" in line for line in ow.text_log.history)
     assert party.is_party_dead()
     assert isinstance(sm.current_screen, StartScreen)
     assert sm.current_screen.game_over is True

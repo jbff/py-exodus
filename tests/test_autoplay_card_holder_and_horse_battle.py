@@ -58,7 +58,7 @@ def _screen(sm) -> tuple[str, object]:
 
 
 def test_a_dead_member_cannot_insert_a_card(pygame_setup):
-    """INSERT by a dead member: "Incapacitated!", no card goes in."""
+    """INSERT by a dead member: "INCAPACITATED!", no card goes in."""
     party = _ready_party(food=400)
     party.members[0].status = Status.DEAD
     party.members[0].hp = 0
@@ -70,7 +70,7 @@ def test_a_dead_member_cannot_insert_a_card(pygame_setup):
     sm.push_screen(town)
     prompt_insert_card(town, 30, 12)
     town.text_log.submit_input("1")
-    assert town.text_log.history[-1] == "Incapacitated!"
+    assert town.text_log.history[-1] == "INCAPACITATED!"
     assert party.exodus_cards_status == 0
 
 

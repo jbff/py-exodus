@@ -2322,14 +2322,14 @@
     ]
   ],
   "level_texts": [
-    "Time awaits!",
-    "Gremlin gold!",
-    "Golden center!",
-    "Stair to heaven!",
-    "Time runs short!",
-    "Long march!",
-    "Trap!",
-    "Very near now!"
+    "TIME AWAITS!",
+    "GREMLIN GOLD!",
+    "GOLDEN CENTER!",
+    "STAIR TO HEAVEN!",
+    "TIME RUNS SHORT!",
+    "LONG MARCH!",
+    "TRAP!",
+    "VERY NEAR NOW!"
   ],
   "source": "time.ult"
 }

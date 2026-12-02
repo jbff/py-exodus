@@ -239,6 +239,11 @@ def render_roster(surface: pygame.Surface, scr: Any, names: tuple[dict, dict] = 
         return _render_roster_small(surface, scr)
     if (w, h) == (960, 600):
         return _render_roster_full(surface, scr, names)
+    if w == 960 and h > 600:
+        # The 960x720 window (taller message panel, 2026-12-02): the page
+        # is drawn at its own size and centred, not stretched.
+        surface.fill((0, 0, 0))
+        return _render_roster_full(surface.subsurface((0, (h - 600) // 2, 960, 600)), scr, names)
     big = pygame.Surface((960, 600))
     cv = _render_roster_full(big, scr, names)
     surface.blit(pygame.transform.smoothscale(big, (w, h)), (0, 0))
@@ -498,6 +503,9 @@ def render_creation(surface: pygame.Surface, scr: Any, names: tuple[dict, dict] 
         return _render_creation_small(surface, scr, view)
     if (w, h) == (960, 600):
         return _render_creation_full(surface, scr, view, names)
+    if w == 960 and h > 600:
+        surface.fill((0, 0, 0))
+        return _render_creation_full(surface.subsurface((0, (h - 600) // 2, 960, 600)), scr, view, names)
     big = pygame.Surface((960, 600))
     cv = _render_creation_full(big, scr, view, names)
     surface.blit(pygame.transform.smoothscale(big, (w, h)), (0, 0))

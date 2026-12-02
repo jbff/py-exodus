@@ -59,7 +59,7 @@ def test_appar_unem_no_direction_proceeds_to_chest_logic(cleric_party):
         party=cleric_party,
     )
     assert not res.success
-    assert "Not Here!" in res.message
+    assert "NOT HERE!" in res.message
     # Java deducts mana before the getChest effect, so an empty-handed cast
     # still spends it (SpellUtil.java:57 precedes the effect dispatch).
     assert cleric_party.members[0].mp == 45
@@ -84,7 +84,7 @@ def test_appar_unem_overworld_dynamic_chest(cleric_party):
         assert res.success
         assert len(cleric_party.dynamic_objects) == 0
         assert cleric_party.gold > initial_gold  # rand(50)+rand(8)+10 credited
-        assert "The Chest Holds" in res.message
+        assert "GOLD+" in res.message
         # disarmed=True — no trap ever fires
         assert cleric_party.members[0].hp == initial_hp
 
@@ -125,9 +125,9 @@ def test_appar_unem_world_no_chest_nearby(cleric_party):
         party=cleric_party,
     )
     assert res.success is False
-    assert "Not Here!" in res.message
+    assert "NOT HERE!" in res.message
     # The attempted cast still burns the spell's mana once validated — but no
-    # chest means Java logs "Not Here!" after getChest is reached post-deduct.
+    # chest means Java logs "NOT HERE!" after getChest is reached post-deduct.
     assert cleric_party.gold == 100
 
 
@@ -179,7 +179,7 @@ def test_appar_unem_dungeon_never_opens_the_overworld_chest(cleric_party):
     )
 
     assert not res.success
-    assert "Not Here!" in res.message
+    assert "NOT HERE!" in res.message
     assert cleric_party.gold == before_gold
     # The overworld chest object survives the dungeon cast untouched.
     assert len(cleric_party.dynamic_objects) == 1
@@ -187,7 +187,7 @@ def test_appar_unem_dungeon_never_opens_the_overworld_chest(cleric_party):
 
 def test_appar_unem_dungeon_chest_opens_exactly_once(cleric_party):
     """Chest cleared exactly once and gold credited exactly once; the second
-    cast on the same (now cleared) tile says "Not Here!" (DungeonScreen.getChest
+    cast on the same (now cleared) tile says "NOT HERE!" (DungeonScreen.getChest
     removes the model and sets the tile to NOTHING before any later cast)."""
     dmap = DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8)
     dmap.tiles = [
@@ -205,7 +205,7 @@ def test_appar_unem_dungeon_chest_opens_exactly_once(cleric_party):
         )
         assert res.success
         gold_after_first = cleric_party.gold
-        m = re.search(r"Chest Holds: (\d+) Gold", res.message)
+        m = re.search(r"GOLD\+(\d+)", res.message)
         assert m is not None
         assert 30 <= int(m.group(1)) <= 100
 
@@ -216,7 +216,7 @@ def test_appar_unem_dungeon_chest_opens_exactly_once(cleric_party):
             world_map=state,
         )
         assert not res2.success
-        assert "Not Here!" in res2.message
+        assert "NOT HERE!" in res2.message
         assert cleric_party.gold == gold_after_first
 
 
@@ -238,7 +238,7 @@ def test_appar_unem_dungeon_opens_nothing_at_a_neighbouring_chest(cleric_party):
         world_map=state,
     )
     assert not res.success
-    assert "Not Here!" in res.message
+    assert "NOT HERE!" in res.message
     assert cleric_party.gold == before_gold
     assert dmap.get_tile(2, 1, 0) == DungeonTile.CHEST
 
@@ -248,7 +248,7 @@ def test_appar_unem_dungeon_opens_nothing_at_a_neighbouring_chest(cleric_party):
 def test_free_combat_spell_limits(asset_mgr, cleric_party, monkeypatch):
     """PONTORI and REPOND get one try per battle, whoever casts it: the
     g56E7 latch (UltimaSpellCombat.c:257-262), cleared at each combat start
-    (:871). A second caster, or the same one, is refused ("Can't!")."""
+    (:871). A second caster, or the same one, is refused ("CAN'T!")."""
     import random as _random
 
     # 128 passes the 50% roll; 128 & 3 == 0 then spares every skeleton, so
@@ -274,7 +274,7 @@ def test_free_combat_spell_limits(asset_mgr, cleric_party, monkeypatch):
     for caster in (caster1, caster2):
         res = cast_spell(spell=Spell.PONTORI, caster=caster, arena=arena, party=cleric_party)
         assert not res.success
-        assert "Can't!" in res.message
+        assert "CAN'T!" in res.message
 
     arena2 = CombatArena(
         party=cleric_party,
@@ -347,7 +347,7 @@ def test_dor_acron_refused_on_bottom_level(cleric_party):
         party=cleric_party,
         world_map=state,
     )
-    assert not res.success and res.message == "Not Here!"
+    assert not res.success and res.message == "NOT HERE!"
     assert state.z == 7
     assert (state.x, state.y) == (8, 8)
 
@@ -380,8 +380,7 @@ def test_sequitu_exits_with_label_log(cleric_party):
     )
     assert res.success
     assert res.exit_dungeon is True
-    assert "Leaving" in res.message
-    assert "Doom" in res.message
+    assert res.message == "SEQUITU\nEXIT TO SOSARIA!"
 
 
 # --- Light spells write the torch counter -------------------------------

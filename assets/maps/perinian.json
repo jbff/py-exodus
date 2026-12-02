@@ -2322,14 +2322,14 @@
     ]
   ],
   "level_texts": [
-    "Perinian depths",
-    "Go back!",
-    "Not here!",
-    "Quarter each!",
-    "Death awaits!",
-    "Map well!",
-    "Gremlins!",
-    "Go back!"
+    "PERINIAN DEPTHS",
+    "GO BACK!",
+    "NOT HERE!",
+    "QUARTER EACH!",
+    "DEATH AWAITS!",
+    "MAP WELL!",
+    "GREMLINS!",
+    "GO BACK!"
   ],
   "source": "perinian.ult"
 }

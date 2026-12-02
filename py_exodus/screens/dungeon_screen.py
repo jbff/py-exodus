@@ -414,7 +414,7 @@ class DungeonScreen(BaseScreen):
                 return
             member = self.party.get_member(n - 1)
             if member is None or member.is_disabled():
-                self.text_log.add_message("Can't")
+                self.text_log.add_message("CAN'T!")
                 self.error_tone()  # UltimaDngn.c:239
             else:
                 try:
@@ -428,7 +428,7 @@ class DungeonScreen(BaseScreen):
             self._ask_fountain()  # goto fountain
 
         self.text_log.prompt(
-            "A fountain, who will drink? (1-4):", callback=_on_who, single_char=True
+            "A FOUNTAIN, WHO WILL DRINK? -", callback=_on_who, single_char=True
         )
 
     def _ask_rod(self) -> None:
@@ -470,7 +470,7 @@ class DungeonScreen(BaseScreen):
             self.check_party_death()
 
         self.text_log.prompt(
-            "A red hot rod in the wall, who will touch? (1-4):",
+            "A RED HOT ROD IN THE WALL, WHO WILL TOUCH?-",
             callback=_on_who, single_char=True,
         )
 
@@ -482,7 +482,7 @@ class DungeonScreen(BaseScreen):
         noeffectdat message; pray/search/score delegate to the shared
         py_exodus.special_commands flows.
         """
-        self.text_log.prompt("Other Command? ", callback=self._run_other)
+        self.text_log.prompt("Other command! CMD:-", callback=self._run_other)
 
     def _run_other(self, cmd: str) -> None:
         """One Other word in the dungeon (O, or a yelled word)."""
@@ -513,7 +513,7 @@ class DungeonScreen(BaseScreen):
                 self.dungeon_map,
             )
         else:
-            self.text_log.add_message(f"'{c}': Nothing happened.")
+            self.text_log.add_message("NO EFFECT!")
 
     def _join_gold(self) -> None:
         """LairWare JoinGold (UltimaDngn.c:143; UltimaMain.c:1976-2006):
@@ -532,7 +532,7 @@ class DungeonScreen(BaseScreen):
             self._consume_turn()
 
         self.text_log.prompt(
-            "JOIN GOLD> To party member? (1-4):", callback=_on_member,
+            "Join gold to-", callback=_on_member,
             single_char=True, on_cancel=self._consume_turn,
         )
 
@@ -543,11 +543,10 @@ class DungeonScreen(BaseScreen):
         from py_exodus.aura import AuraType
 
         def _spent(_member) -> None:
-            self.text_log.add_message("Stop time with a powder!")
             self.party.aura.set(AuraType.QUICKNESS, 10)
 
         prompt_whose_item(
-            self.text_log, self.party, "NEGATE TIME> Whose powder? (1-4):", "powder",
+            self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
             _spent, turn_callback=self._consume_turn,
         )
 
@@ -574,7 +573,7 @@ class DungeonScreen(BaseScreen):
             _spent(None)
             return
         prompt_whose_item(
-            self.text_log, self.party, "PEER> Whose gem? (1-4):", "gems",
+            self.text_log, self.party, "Peer at a gem!\nWHO'S GEM-", "gems",
             _spent, turn_callback=_turn,
         )
 
@@ -602,21 +601,21 @@ class DungeonScreen(BaseScreen):
             except ValueError:
                 idx = -1
             if not 0 <= idx < len(self.party.members):
-                self.text_log.add_message("Nobody selected!")
+                self.text_log.add_message("NO SUCH PLAYER!")
                 self._consume_turn()
                 return
 
             def _on_word(word: str) -> None:
                 if word.strip().upper() == "EVOCARE":
-                    self.text_log.add_message("No effect.")
+                    self.text_log.add_message("NO EFFECT!")
                 else:
                     self._run_other(word)
                 self._consume_turn()
 
-            self.text_log.prompt("Yell what? ", callback=_on_word, on_cancel=self._consume_turn)
+            self.text_log.prompt("CMD:-", callback=_on_word, on_cancel=self._consume_turn)
 
         self.text_log.prompt(
-            "YELL> Which party member? (1-4):", callback=_on_member,
+            "Yell, whom?-", callback=_on_member,
             single_char=True, on_cancel=self._consume_turn,
         )
 
@@ -650,7 +649,7 @@ class DungeonScreen(BaseScreen):
         if evt.type == DungeonEventType.EXIT_DUNGEON:
             # evt.message was already logged at line 329 when non-empty.
             if not evt.message:
-                self.text_log.add_message("Leaving dungeon...")
+                self.text_log.add_message("EXIT TO SOSARIA!")
             self.exit_screen()
         elif evt.type == DungeonEventType.COMBAT:
             c_name = "skeleton"
@@ -677,7 +676,7 @@ class DungeonScreen(BaseScreen):
             elif member.is_disabled():
                 # LairWare GetChest (UltimaMain.c:1601-1604): CheckAlive
                 # comes before the tile is looked at.
-                self.text_log.add_message("Incapacitated!")
+                self.text_log.add_message("INCAPACITATED!")
                 self.error_tone()  # Incap, UltimaSpellCombat.c:178
             else:
                 self._finish_dungeon_chest(member)
@@ -687,7 +686,7 @@ class DungeonScreen(BaseScreen):
             self._consume_turn()
 
         self.text_log.prompt(
-            "Who gets the chest? (1-4): ", callback=_on_who, single_char=True,
+            "PLR TO SEARCH-", callback=_on_who, single_char=True,
             on_cancel=self._consume_turn,
         )
 
@@ -698,7 +697,7 @@ class DungeonScreen(BaseScreen):
 
         x, y, z = self.state.x, self.state.y, self.state.z
         if self.dungeon_map.get_tile(x, y, z) != DungeonTile.CHEST:
-            self.text_log.add_message("Not Here!")
+            self.text_log.add_message("NOT HERE!")
             self.error_tone()  # NotHere, UltimaMain.c:1621
             return
 
@@ -765,7 +764,7 @@ class DungeonScreen(BaseScreen):
             # UltimaMain.c:1972's TorchIgnite dropped (user ruling 2026-12-01).
 
         prompt_whose_item(
-            self.text_log, self.party, "IGNITE> Whose torch? (1-4):", "torches",
+            self.text_log, self.party, "Ignite a torch\nWHOSE TORCH-", "torches",
             _spent, turn_callback=self._consume_turn,
         )
 
