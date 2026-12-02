@@ -76,6 +76,8 @@ from py_exodus.autoplay.threats import (
     ship_escape,
     wrap_delta,
 )
+from py_exodus.autoplay.subgoal import Subgoal, SubgoalTracker, frame_chain
+from py_exodus.autoplay.subgoal import snapshot as subgoal_snapshot
 from py_exodus.autoplay.trip import (
     Destination,
     Leg,
@@ -578,6 +580,7 @@ class AutoPlayController:
                 why.append(f"{name}:{f.f_lineno}")
             f = f.f_back
         self._last_why = "<".join(why) or None
+        self._last_chain = frame_chain(sys._getframe(1), __file__)
         if guarded:
             key = self._lane_guard(state_machine, key)
         event = pygame.event.Event(
@@ -601,12 +604,27 @@ class AutoPlayController:
         if enter:
             self._key_queue.append(pygame.K_RETURN)
 
+    # The panel's "what now" line (autoplay/subgoal.py): named once per
+    # step from the code that chose the key; it only reads.
+    subgoal: Subgoal | None = None
+    _subgoals: SubgoalTracker | None = None
+    _last_chain: tuple[str, ...] = ()
+
     def step(self, state_machine: StateMachine) -> int | None:
         """Emit one logical input step for the active screen (traced when a tracer is set)."""
         self._last_why = None
+        self._last_chain = ()
+        before = subgoal_snapshot(state_machine)
         key = self._step(state_machine)
+        if self._subgoals is None:
+            self._subgoals = SubgoalTracker()
+        self.subgoal = self._subgoals.update(self, state_machine, before, key, self._last_chain)
+        state_machine.autoplay_subgoal = self.subgoal
         if self.tracer is not None:
-            self.tracer.record_step(state_machine, key, why=self._last_why)
+            self.tracer.record_step(
+                state_machine, key, why=self._last_why,
+                sub=self.subgoal.trace_text() if self.subgoal is not None else None,
+            )
         return key
 
     def _step(self, state_machine: StateMachine) -> int | None:

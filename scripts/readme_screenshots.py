@@ -86,7 +86,9 @@ def _play(am, seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
         frame += 1
         screen = sm.current_screen
         name = type(screen).__name__
-        if name in wants and name not in got and frame >= wants[name]:
+        # A dungeon is shown lit (its first frame is the dark entry).
+        lit = name != "DungeonScreen" or getattr(screen.state, "is_torch_on", True)
+        if name in wants and name not in got and frame >= wants[name] and lit:
             sm.autoplay_enabled = False  # the panel as a player sees it
             got[name] = _shot(sm.render)
             if name == "OverworldScreen":

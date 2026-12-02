@@ -7,6 +7,8 @@ and location / turn / autoplay (with its goal) / autocombat.
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pygame
 
 from py_exodus.constants import ArmorType, Status, WeaponType
@@ -31,6 +33,9 @@ BAR_BG = (58, 58, 58)
 CYAN = (95, 224, 255)
 ON_GREEN = (125, 255, 125)
 OFF = (119, 119, 119)
+GOAL_DIM = (176, 150, 80)
+ROUTE_NOW = (95, 224, 255)
+ROUTE_TEXT = (190, 190, 190)
 
 # Member card colours (option A, user 2026-11-26): labels go quiet and the
 # values carry the colour, so a detail stands out at a glance.
@@ -144,18 +149,152 @@ class _Flow:
             pygame.draw.rect(self.s, (68, 68, 68), r, width=1, border_radius=r.height // 2)
         self.s.blit(img, (x + 6, r.y + (r.height - img.get_height()) // 2))
 
+    def text_if_fits(self, font, text, color):
+        """Text on this line only if it fits there (no wrap)."""
+        img = font.render(text, True, color)
+        if self.x + img.get_width() > self.right:
+            return 0
+        return self.text(font, text, color)
+
+    def step_chip(self, font, text, state):
+        """A route step: "done" (faint), "now" (lit) or "next" (outlined)."""
+        lit = state == "now"
+        ink = (0, 0, 0) if lit else FAINT if state == "done" else ROUTE_TEXT
+        img = font.render(text, True, ink)
+        w = img.get_width() + 12
+        x, y = self._place(w)
+        r = pygame.Rect(x, y + 1, w, self.line_h - 2)
+        if lit:
+            pygame.draw.rect(self.s, ROUTE_NOW, r, border_radius=r.height // 2)
+        elif state == "next":
+            pygame.draw.rect(self.s, (68, 68, 68), r, width=1, border_radius=r.height // 2)
+        self.s.blit(img, (x + 6, r.y + (r.height - img.get_height()) // 2))
+
+    def key_hint(self, f_key, f_text, key, text):
+        """A key cap and what it does."""
+        img = f_key.render(key, True, HEADER)
+        w = img.get_width() + 10
+        x, y = self._place(w)
+        r = pygame.Rect(x, y + 2, w, self.line_h - 4)
+        pygame.draw.rect(self.s, (68, 68, 68), r, width=1, border_radius=3)
+        self.s.blit(img, (x + 5, r.y + (r.height - img.get_height()) // 2))
+        self.x -= self.gap // 2
+        self.text(f_text, text, FAINT)
+
     def moon(self, phase, radius):
         from py_exodus.screens.overworld import draw_moon_glyph
 
         size = 2 * radius + 3
         x, y = self._place(size)
-        draw_moon_glyph(self.s, x + size // 2, y + self.line_h // 2, radius, phase)
+        if phase is not None:  # None: the space only (fit measures)
+            draw_moon_glyph(self.s, x + size // 2, y + self.line_h // 2, radius, phase)
 
     def newline(self):
         self.x, self.y = self.x0, self.y + self.line_h
 
     def bottom(self):
         return self.y + self.line_h if self.x > self.x0 else self.y
+
+
+# Font scales tried to fill the panel's height, largest first. Sizes keep the
+# 432-px design's proportions at any width, then grow into the height the
+# panel has (960x720) or shrink where it is short (narrow windows hit the
+# 10-px font floor). What a scale step leaves over is shared out between the
+# blocks, up to SPREAD_MAX pixels a gap, so the panel ends one pad above
+# its bottom edge instead of over a strip of empty black.
+FIT_SCALES = (1.16, 1.12, 1.08, 1.04, 1.0, 0.96, 0.92, 0.88, 0.84, 0.8, 0.76, 0.72)
+SPREAD_MAX = 12
+_FIT: dict[tuple, tuple[float, int]] = {}
+
+
+class _FitSample:
+    """The tallest autoplay block (fit makes room for it)."""
+
+    label = "MOONGATE TO MONTOR WEST"
+    detail = "for the Marks of Fire and Force"
+    route = ("CAPTURE", "SAIL", "GATE", "WALK", "MARKS")
+    leg = 1
+
+
+# The widest sky row: room for both moons (not drawn), the longest wind
+# and an aura chip.
+_FIT_SKY = {"trammel": None, "felucca": None, "wind": SimpleNamespace(name="NORTHWEST"),
+            "aura": SimpleNamespace(name="PROTECTION")}
+
+
+def _fit_key(party, rect) -> tuple:
+    return (rect.width, rect.height, len(party.members))
+
+
+def _widest(party):
+    """A copy of ``party`` with every number at its widest (level 25 HP,
+    9,999 food, gold and experience) and the longest gear names, so the
+    layout fit once holds for the whole game."""
+    import copy
+
+    sample = SimpleNamespace(
+        members=[copy.deepcopy(getattr(m, "character", m)) for m in party.members],
+        active_member_index=0, torch_duration=1000,
+    )
+    for m in sample.members:
+        m.level, m.hp, m.max_hp = 25, 2550, 2550
+        if m.max_mp > 0:
+            m.mp = m.max_mp = 99
+        m.food = m.gold = m.exp = 9999
+        m.str = m.dex = m.int = m.wis = 99
+        m.weapon, m.armor = WeaponType.SWORD_2H, ArmorType.PLATE_P2
+    sample.food = sample.gold = 39996
+    sample.moves = 999_999
+    return sample
+
+
+def _pad(rect) -> int:
+    return max(4, rect.width // 72)
+
+
+def fit(panel: PartyPanel, party, rect) -> tuple[float, int]:
+    """(font scale, extra gap) for ``rect``: the largest FIT_SCALES entry at
+    which the panel, with the tallest autoplay block, ends a pad above the
+    bottom, and the height left over shared between its blocks. Cached per
+    panel size and member count, so the layout never moves with autoplay's
+    text or on/off."""
+    if panel.font is not None:
+        return 1.0, 0
+    key = _fit_key(party, rect)
+    if key not in _FIT:
+        party = _widest(party)
+        scratch = pygame.Surface(rect.size)
+        area = scratch.get_rect()
+        limit = area.bottom - _pad(area)
+        _FIT[key] = (FIT_SCALES[-1], 0)
+        gaps = len(party.members) + 3
+        for s in FIT_SCALES:
+            bottom = panel.render(
+                scratch, party, area, autoplay=True, auto_combat=True, step_interval=0.08,
+                location_text="Castle of Lord British (63,63)",
+                goal="ambrosia_cards_shrines", sky=_FIT_SKY, subgoal=_FitSample,
+                scale=s, spread=0,
+            )
+            if bottom <= limit:
+                _FIT[key] = (s, min(SPREAD_MAX, (limit - bottom) // gaps))
+                break
+    return _FIT[key]
+
+
+def shrink_fit(party, rect) -> bool:
+    """After an overflow (content taller than the fit measured, e.g. a long
+    gear name wrapping): drop the spread, then one size down. False at the
+    smallest."""
+    key = _fit_key(party, rect)
+    cur, spread = _FIT.get(key, (1.0, 0))
+    if spread:
+        _FIT[key] = (cur, 0)
+        return True
+    smaller = [s for s in FIT_SCALES if s < cur]
+    if not smaller:
+        return False
+    _FIT[key] = (smaller[0], 0)
+    return True
 
 
 class PartyPanel:
@@ -165,10 +304,10 @@ class PartyPanel:
         self.weapon_names, self.armor_names = names
         self.font = font  # one font for everything (tests)
 
-    def fonts(self, width: int):
+    def fonts(self, width: int, scale: float = 1.0):
         if self.font is not None:
             return (self.font,) * 4
-        k = width / 432.0
+        k = width / 432.0 * scale
         size = lambda px: max(10, int(round(px * k)))  # noqa: E731
         return (
             get_hud_font(size(19), BOLD_FONT),  # name
@@ -178,30 +317,55 @@ class PartyPanel:
         )
 
     def render(self, surface, party, rect, *, autoplay=False, auto_combat=False,
-               step_interval=None, location_text=None, goal=None, sky=None) -> int:
-        f_name, f_body, f_small, f_bold = self.fonts(rect.width)
-        pad = max(4, rect.width // 72)
-        line_h = f_body.get_linesize() + 5
+               step_interval=None, location_text=None, goal=None, sky=None,
+               subgoal=None, scale=None, spread=None) -> int:
+        """Draw the panel; returns the y below its last block. ``goal`` is
+        the planner's goal (shown as the next goal while autoplay is off),
+        ``subgoal`` autoplay's (autoplay.subgoal.Subgoal). ``scale`` and
+        ``spread`` (extra pixels between blocks) default to fit()'s."""
+        if scale is None or spread is None:
+            fit_scale, fit_spread = fit(self, party, rect)
+            scale = fit_scale if scale is None else scale
+            spread = fit_spread if spread is None else spread
+        self._spread = spread
+        f_name, f_body, f_small, f_bold = self.fonts(rect.width, scale)
+        # Bars and gaps scale with the fonts (k is 1 at the 432-px design).
+        self._k = 1.0 if self.font is not None else rect.width / 432.0 * scale
+        pad = _pad(rect)
+        line_h = f_body.get_linesize() + self._px(5, 2)
         y = rect.y + pad
         inner = pygame.Rect(rect.x + pad, 0, rect.width - 2 * pad, 0)
 
         for i, m in enumerate(party.members):
             y = self._member(surface, m, i == party.active_member_index, inner, y,
-                             f_name, f_body, f_small, line_h) + 6
+                             f_name, f_body, f_small, line_h) + self._px(6, 3) + spread
 
         # Party supplies
         y = self._section(surface, inner, y, "PARTY", f_small, lambda fl: self._supplies(
             fl, party, f_body, f_bold), line_h)
         # Quest
         y = self._section(surface, inner, y, "QUEST", f_small, lambda fl: self._quest(
-            fl, party, f_body, f_small), line_h + 2)
-        # Where / turn / autoplay
+            fl, party, f_body, f_small), line_h + self._px(2, 1))
+        # Where / turn / sky
         y = self._section(surface, inner, y, None, f_small, lambda fl: self._status(
-            fl, party, f_body, f_bold, autoplay, auto_combat, step_interval,
-            location_text, goal, sky), line_h)
-        return y
+            fl, party, f_body, f_bold, location_text, sky), line_h)
+        # Autoplay: on or off, the goal, what it does now, the trip's route
+        y = self._section(surface, inner, y, None, f_small, lambda fl: self._autoplay(
+            fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
+            goal, subgoal), line_h)
+        return y - self._px(6, 3) - spread
 
     # -- pieces ---------------------------------------------------------
+
+    _k = 1.0
+    _spread = 0
+
+    def _px(self, design: int, least: int, grow: bool = True) -> int:
+        """A design-size length (at the 432-px panel) scaled to this one;
+        with ``grow`` False never past the design size (the HP/MP bars, so
+        larger text keeps its line)."""
+        k = self._k if grow else min(1.0, self._k)
+        return max(least, int(round(design * k)))
 
     def _member(self, s, m, active, inner, y, f_name, f_body, f_small, line_h):
         look = STATUS_LOOK.get(m.status)
@@ -210,7 +374,7 @@ class PartyPanel:
         x = inner.x + 4 + 7
         w = inner.width - 4 - 14
         top = y
-        y += 5
+        y += self._px(5, 3)
         # line 1: name (+ tag) ... who
         name_img = f_name.render(m.name.upper(), True, GOLDEN if active else WHITE)
         s.blit(name_img, (x, y))
@@ -230,15 +394,15 @@ class PartyPanel:
             wx += img.get_width()
         y += name_img.get_height()
         # line 2: HP, MP, food, gold
-        fl = _Flow(s, x, y, w, line_h, 9)
+        fl = _Flow(s, x, y, w, line_h, self._px(9, 4))
         frac = m.hp / m.max_hp if m.max_hp else 0
         bar_col, hp_col = health_colours(frac)
         fl.text(f_body, "HP", LABEL, tight=True)
-        fl.bar(frac, bar_col)
+        fl.bar(frac, bar_col, self._px(50, 24, grow=False), self._px(9, 6, grow=False))
         fl.text(f_body, f"{_fmt(m.hp)}/{_fmt(m.max_hp)}", hp_col)
         if m.max_mp > 0:
             fl.text(f_body, "MP", LABEL, tight=True)
-            fl.bar(m.mp / m.max_mp, MP_BLUE)
+            fl.bar(m.mp / m.max_mp, MP_BLUE, self._px(50, 24, grow=False), self._px(9, 6, grow=False))
             fl.text(f_body, f"{m.mp}/{m.max_mp}", MP_TEXT)
         else:
             fl.text(f_body, "MP —", NO_MP)
@@ -254,7 +418,7 @@ class PartyPanel:
         fl.text(f_body, "XP", LABEL, tight=True)
         fl.text(f_body, _fmt(m.exp), XP_TEXT)
         fl.text(f_body, self._gear(m), GEAR)
-        y = fl.bottom() + 4
+        y = fl.bottom() + self._px(4, 2)
         box = pygame.Rect(inner.x, top, inner.width, y - top)
         pygame.draw.rect(s, frame, box, width=1, border_radius=2)
         pygame.draw.rect(s, edge, (inner.x, top, 4, box.height),
@@ -270,16 +434,16 @@ class PartyPanel:
     def _section(self, s, inner, y, title, f_small, body, line_h):
         top = y
         x, w = inner.x + 7, inner.width - 14
-        y += 5
+        y += self._px(5, 3)
         if title:
             img = f_small.render(title, True, HEADER)
             s.blit(img, (x, y))
             y += img.get_height()
-        fl = _Flow(s, x, y, w, line_h, 12)
+        fl = _Flow(s, x, y, w, line_h, self._px(12, 5))
         body(fl)
-        y = fl.bottom() + 5
+        y = fl.bottom() + self._px(5, 3)
         pygame.draw.rect(s, SECTION, (inner.x, top, inner.width, y - top), width=1, border_radius=2)
-        return y + 6
+        return y + self._px(6, 3) + self._spread
 
     @staticmethod
     def _kv(fl, f_body, f_bold, label, value):
@@ -317,13 +481,12 @@ class PartyPanel:
         fl.chip(f_body, "Weapons", EXOTIC_ON if n and ew >= n else None)
         fl.chip(f_body, "Armor", EXOTIC_ON if n and ea >= n else None)
 
-    def _status(self, fl, party, f_body, f_bold, autoplay, auto_combat, step_interval,
-                location_text, goal, sky=None):
+    def _status(self, fl, party, f_body, f_bold, location_text, sky=None):
         if location_text:
             fl.text(f_body, location_text, CYAN)
         self._kv(fl, f_body, f_bold, "Turn", _fmt(party.moves))
-        fl.newline()
         if sky is not None:
+            fl.newline()
             # Moons first (Trammel, Felucca) so they never move with the
             # wind's length, then the wind where it is shown.
             fl.text(f_body, "Moons", INK)
@@ -337,15 +500,49 @@ class PartyPanel:
             aura = sky.get("aura")
             if aura is not None and getattr(aura, "name", "NONE") != "NONE":
                 fl.chip(f_body, aura.name.title(), GOLDEN)
-            fl.newline()
+
+    def _autoplay(self, fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
+                  goal, subgoal):
+        """Autoplay and Autocombat ON/OFF. Autoplay on: the goal, the subgoal
+        (what this step is for) and a planned trip's route as chips with the
+        current leg lit (else the subgoal's detail). Off: the goal autoplay
+        would take up next, and the keys."""
         fl.text(f_body, "Autoplay", INK, tight=True)
         if autoplay:
             speed = f" ({step_interval:.2f}s)" if step_interval is not None else ""
             fl.text(f_bold, f"ON{speed}", ON_GREEN)
-            if goal:
-                fl.text(f_body, GOAL_LABELS.get(goal, goal), GOLDEN)
         else:
             fl.text(f_body, "OFF", OFF)
         on = bool(autoplay or auto_combat)
         fl.text(f_body, "Autocombat", INK, tight=True)
         fl.text(f_bold if on else f_body, "ON" if on else "OFF", ON_GREEN if on else OFF)
+        fl.newline()
+        goal_text = GOAL_LABELS.get(goal, goal) if goal and goal != "done" else None
+        if not autoplay:
+            if goal_text:
+                fl.text(f_body, "Next goal", LABEL, tight=True)
+                fl.text(f_body, goal_text, GOAL_DIM)
+                fl.newline()
+            fl.key_hint(f_small, f_body, "F9", "Full Autoplay")
+            fl.key_hint(f_small, f_body, "TAB", "Auto-Combat in battle")
+            return
+        fl.text(f_body, "Goal", LABEL, tight=True)
+        fl.text(f_bold, goal_text or "—", GOLDEN)
+        fl.newline()
+        fl.text(f_body, "Now", LABEL, tight=True)
+        label = getattr(subgoal, "label", None)
+        fl.text(f_bold, label or "—", WHITE if label else FAINT)
+        route = tuple(getattr(subgoal, "route", ()) or ())
+        detail = getattr(subgoal, "detail", None)
+        if route and detail:
+            fl.text_if_fits(f_body, detail, DIM)  # beside the subgoal, never wrapped
+        if route:
+            fl.newline()
+            leg = getattr(subgoal, "leg", -1)
+            for i, step in enumerate(route):
+                if i:
+                    fl.text(f_body, "›", FAINT, tight=True)
+                fl.step_chip(f_small, step, "done" if i < leg else "now" if i == leg else "next")
+        elif detail:
+            fl.newline()
+            fl.text(f_body, detail, DIM)

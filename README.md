@@ -18,7 +18,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 - **LairWare's rules.** The game logic follows LairWare's Mac port: monster movement and attacks, combat maths, spells, shops, wind, time and food, dungeon fixtures, autosaves and more. Where the Java port or the classic releases disagree with it, LairWare wins, apart from a few deliberate changes (listed below).
 - **The original's words:** the messages, prompts, town talk and dungeon writings are the C64 original's text: `Cast by whom?-`, `HEAL WHOM?-`, `NOT HERE!`, `GOLD+`, `PLR-1-HIT!`, `MISTY WRITING:` and the rest. Combat says only what the original says (hit, missed, killed and the experience), with no wound levels. The few slips in the original's data are corrected (`PEACE BE WITH YOU.` in Yew, Fawn for "Faun"); the ledger, [`docs/analysis/c64-text-ledger.md`](docs/analysis/c64-text-ledger.md), lists every change.
 - **Classic graphics:** LairWare's tile sheets, with the PC EGA set by default. The LairWare, Apple II, C64, MCGA and Ultima V sets are also available. Tiles animate as they do in LairWare.
-- **Its own look:** its own title art and intro, a party panel with cards for each member, a Ztats window over the map with one member's full sheet, a quest tracker, a message panel under the map tall enough for the longest messages (the window is 960x720), and a party and roster screen with a step-by-step character creator. The look and UI are deliberately not LairWare's.
+- **Its own look:** its own title art and intro, a party panel with cards for each member and an autoplay block, a Ztats window over the map with one member's full sheet, a quest tracker, a message panel under the map tall enough for the longest messages (the window is 960x720), and a party and roster screen with a step-by-step character creator. The look and UI are deliberately not LairWare's.
 - **Auto-Combat (`TAB`):** each living member heals, cures, casts or attacks as LairWare's auto-combat would. You can take back control at any moment.
 - **Full Autoplay (`F9`):** plays the whole game through the real UI, pressing the same keys you would.
 
@@ -30,7 +30,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | Sosaria | A dungeon |
 |---|---|
-| ![Sosaria: the party by the coast with a ship, beside the party panel with member cards, quest marks and the moons and wind](docs/screenshots/sosaria.png) | ![The Dungeon of the Snake in the Stone view: a torchlit corridor with a chest, beside the party panel](docs/screenshots/dungeon.png) |
+| ![Sosaria: the party in the lava at the Dungeon of Fire, beside the party panel with member cards, the quest, the moons and wind, and the autoplay block](docs/screenshots/sosaria.png) | ![The Dungeon of Fire on its first level: a torchlit corridor with a ladder, beside the party panel](docs/screenshots/dungeon.png) |
 
 ### The interface
 
@@ -136,6 +136,13 @@ Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP o
 
 It only knows what a seasoned player would know, such as the dungeon layouts and where the treasure is. When the four Cards are in, it switches itself off and leaves the ending to you.
 
+**The panel** shows what autoplay is doing, at the bottom of the party panel:
+- **Goal:** the planner's step, such as *Dig the exotics*.
+- **Now:** what this move is for, such as `CAPTURE FRIGATE`, `SAIL TO WHIRLPOOL`, `MOONGATE TO DAWN`, `RESTING`, `FLEEING TO YEW`, `RAIDING CHESTS`, `DESCENDING TO LEVEL 7` or `IN COMBAT`, with a short note (where, for what, the foes).
+- **Route:** a trip with several legs as steps, the current one lit, such as `CAPTURE › SAIL › WALK › DIG`.
+
+With autoplay off, the block shows the goal autoplay would take up next and the `F9` and `TAB` keys. The panel's text is sized once for the window, so nothing moves when autoplay starts or stops.
+
 - **Tested party:** autoplay is tuned and tested with one party: a Thief, a Fighter, a Cleric and a Wizard. `scripts/reset_new_game.py` writes this party to the roster. Autoplay is meant to run without crashing or looping with any party, but other parties are untested.
 - **Results:** 77 of 100 headless runs won from a fresh game, with no cheats. The 100 seeds ran as ten batches of ten while fixes landed (November 2026). Most of the losses were early-game wipes at levels 1–5.
 
@@ -147,7 +154,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 
 - **Reproducible:** a seed replays the same game every time, in any batch. Live play runs on the clock, so it doesn't replay.
 - **Output:** each seed prints `WON@<steps>`, `WIPED@<steps>` or `STEP_CAP@<steps>`, and writes a trace.
-- **Trace rows:** each row records the position, the game turn, the goal, the party's state, the key pressed, and `why`, which names the autoplay code that chose that key. A loop or stall in a trace therefore points at the code that caused it.
+- **Trace rows:** each row records the position, the game turn, the goal, the party's state, the key pressed, the subgoal (`sub`), and `why`, which names the autoplay code that chose that key. A loop or stall in a trace therefore points at the code that caused it.
 - **Utilities:**
   - `scripts/autoplay_atlas.py` summarizes traces.
   - `scripts/render_maps.py` renders the JSON maps to PNGs in `maps_rendered/`.
@@ -159,7 +166,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,756 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,780 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
