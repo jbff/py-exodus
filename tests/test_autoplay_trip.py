@@ -293,7 +293,8 @@ def _emit_sites(key_attr: str) -> list[str]:
 
 
 def test_only_the_trip_follower_boards():
-    sites = [s for s in _emit_sites("K_b") if s != "_handle_town_prompt"]
+    # A shop's "Buy or Sell?" and its item letter are answers, not boarding.
+    sites = [s for s in _emit_sites("K_b") if s not in ("_handle_town_prompt", "_answer_shop")]
     assert sites == ["_trip_drive"]
 
 

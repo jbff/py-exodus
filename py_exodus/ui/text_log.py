@@ -138,6 +138,10 @@ class TextLog:
 
         self.is_waiting_for_input: bool = False
         self.current_prompt: str = ""
+        # What the waiting prompt asks, for code that answers it (autoplay):
+        # a shop question is tagged ("shop:item", "shop:confirm", ...) so the
+        # answer never depends on the shop's wording.
+        self.prompt_tag: str | None = None
         self.input_buffer: str = ""
         self.single_char: bool = False
         self._allow_empty: bool = True
@@ -297,10 +301,12 @@ class TextLog:
         single_char: bool | None = None,
         on_cancel: Callable[[], None] | None = None,
         allow_empty: bool = True,
+        tag: str | None = None,
     ) -> None:
         """Initiate an interactive prompt stream query (e.g. 'Direction?', 'Buy what?')."""
         self.is_waiting_for_input = True
         self.current_prompt = query
+        self.prompt_tag = tag
         self.input_buffer = ""
         self._allow_empty = allow_empty
         self._callback = callback
@@ -385,6 +391,7 @@ class TextLog:
         # Reset prompt state first so subsequent prompts inside callback are preserved
         self.is_waiting_for_input = False
         self.current_prompt = ""
+        self.prompt_tag = None
         self.input_buffer = ""
         self.single_char = False
         self._allow_empty = True
@@ -411,6 +418,7 @@ class TextLog:
         cancel_cb = self._on_cancel
         self.is_waiting_for_input = False
         self.current_prompt = ""
+        self.prompt_tag = None
         self.input_buffer = ""
         self.single_char = False
         self._allow_empty = True

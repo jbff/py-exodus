@@ -160,15 +160,13 @@ def test_food_item_purchasable_by_type_not_choice(asset_mgr):
 
     town.text_log.submit_input("y")
     assert town.text_log.is_waiting_for_input
-    # "We have the best adventure rations, 1gp each."
-    assert "best adventure rations" in logtext(town)
-    assert "How many rations would you like?" in logtext(town)
+    # C64 SHP1 $9415 "RATIONS: 1g EACH, How many?-"
+    assert "RATIONS: 1g EACH, How many?-" in logtext(town)
 
     town.text_log.submit_input("50")
     assert member.food == food_before + 50
     assert member.gold == 100 - 50
-    assert "Thank you." in logtext(town)
-    assert "Anything else?" in logtext(town)
+    assert "anything else?" in logtext(town)  # C64 SHP1 $9460
 
 
 def test_food_multipack_packs_of_25():
@@ -187,8 +185,8 @@ def test_food_multipack_packs_of_25():
 
 
 def test_food_only_afford_n_packs():
-    """FoodVendor.java:101-112 — count exceeding funds prints
-    "You can only afford N packs." (gold // price) and sells nothing."""
+    """FoodVendor.java:101-112 — count exceeding funds sells nothing; the
+    C64 grocer's line is "OUT! YOU SCUM!" (SHP1 $9440)."""
     vendor = make_food_vendor(price=20, quant=25)
     party = make_party((50,))
     member = party.members[0]
@@ -199,12 +197,11 @@ def test_food_only_afford_n_packs():
     town.text_log.submit_input("y")
     town.text_log.submit_input("3")
 
-    # 50 // 20 == 2
-    assert any("You can only afford 2 rations." in m for m in town.text_log.history)
+    assert any("OUT! YOU SCUM!" in m for m in town.text_log.history)
     assert member.food == before
     assert member.gold == 50
     # then farewell
-    assert any("Goodbye. Come again!" in m for m in town.text_log.history)
+    assert any("thanks, come again!" in m for m in town.text_log.history)
     assert not town.text_log.is_waiting_for_input
 
 
@@ -221,16 +218,16 @@ def test_food_loop_until_bye_then_decline():
     # "Anything else?" -> y loops back to the packs prompt
     town.text_log.submit_input("y")
     assert town.text_log.is_waiting_for_input
-    assert "How many rations" in logtext(town)
+    assert logtext(town).endswith("How many?-")
     # decline: 0 packs sends the player off (FoodVendor.java:89 FAREWELL)
     town.text_log.submit_input("0")
     assert not town.text_log.is_waiting_for_input
     assert member.food == before + 25
-    assert "Goodbye. Come again!" in logtext(town)
+    assert "thanks, come again!" in logtext(town)
 
 
 def test_food_unaffordable_single_pack_bids_farewell():
-    """gold < price at the count prompt: 'You can only afford 0 rations.'"""
+    """gold < price at the count prompt: the C64's 'OUT! YOU SCUM!'"""
     vendor = make_food_vendor(price=20, quant=25)
     party = make_party((10,))
     member = party.members[0]
@@ -238,7 +235,7 @@ def test_food_unaffordable_single_pack_bids_farewell():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("y")
     town.text_log.submit_input("1")
-    assert "You can only afford 0 rations." in logtext(town)
+    assert "OUT! YOU SCUM!" in logtext(town)
     assert not town.text_log.is_waiting_for_input
 
 
@@ -276,12 +273,14 @@ def test_tavern_ale_exact_price_no_tip():
     town.text_log.submit_input("2")
 
     assert member.gold == 98
-    assert any("Here ye arr." in m for m in town.text_log.history)
+    # The C64 pours and asks "another?" (SHP0 $9714); no "Here ye arr."
+    assert "Here ye arr." not in logtext(town)
+    assert logtext(town).endswith("another? (f, a or n)")
 
 
 def test_tavern_ale_no_gold_string():
     """TavernService.java:199-210: paying more than the member's purse prints
-    "It seems that you have not the gold. Good Day!" and buys nothing."""
+    the C64's "WHAT? CAN'T PAY!" (SHP0 $9492) and buys nothing."""
     vendor = make_tavern_vendor()
     party = make_party((10,))
     member = party.members[0]
@@ -292,7 +291,7 @@ def test_tavern_ale_no_gold_string():
     town.text_log.submit_input("20")
 
     assert member.gold == 10
-    assert "It seems that you have not the gold. Good Day!" in logtext(town)
+    assert "WHAT? CAN'T PAY!" in logtext(town)
     assert not town.text_log.is_waiting_for_input
 
 
@@ -313,8 +312,8 @@ def test_tavern_rumor_delivery_and_member_purse():
 
 def test_tavern_lowball_refusal():
     """TavernService.java:155-158 branch order: youPay < ale price takes the
-    DECLINE_BUY scum line before the youPay == 1 silent-farewell edge can,
-    then the farewell closes the visit."""
+    DECLINE_BUY scum line (C64 SHP0 $9466) before the youPay == 1
+    silent-farewell edge can; the visit ends with no farewell."""
     vendor = make_tavern_vendor()
     party = make_party((100,))
     member = party.members[0]
@@ -324,8 +323,8 @@ def test_tavern_lowball_refusal():
     town.text_log.submit_input("a")
     town.text_log.submit_input("1")
 
-    assert "Won't pay, eh. Ya scum, be gone fore ey call the guards!" in logtext(town)
-    assert "See ya mate!" in logtext(town)
+    assert "LEAVE MY SHOP! YOU SCUM!!" in logtext(town)
+    assert "'been a pleasure!!" not in logtext(town)
     assert not town.text_log.is_waiting_for_input
     assert member.gold == 100
 
@@ -334,21 +333,19 @@ def test_tavern_lowball_refusal():
 
 
 def test_oracle_offering_zero_prints_rhyme():
-    """OracleService.java:99-104 — offering 0 -> the sage rhyme, then
-    "More offering?" keeps the conversation open."""
+    """OracleService.java:99-104 — offering 0 -> the sage rhyme's opening
+    (C64 SHP6 $9477), then "More?" keeps the conversation open."""
     vendor = make_oracle_vendor()
     party = make_party((100,))
     member = party.members[0]
     town = TownScreen(party=party, map_id=1)
 
     town._start_vendor_shopping(vendor, buyer=member)
-    assert "Prophet of Life!" in logtext(town)
+    assert "RADRION PROPHET OF LIFE" in logtext(town)
     town.text_log.submit_input("0")
 
-    assert (
-        "And so the sage said unto thee, if thou can solve my rhyme.." in logtext(town)
-    )
-    assert "More offering?" in logtext(town)
+    assert "And so the sage said unto thee 'If thou can solve my rhyme," in logtext(town)
+    assert "More?" in logtext(town)
     assert member.gold == 100
     # loop stays open until the player declines
     assert town.text_log.is_waiting_for_input
@@ -367,7 +364,7 @@ def test_oracle_purchase_charges_and_ends_conversation():
 
     assert member.gold == 300
     assert "marks there are but four" in logtext(town)
-    assert "More offering?" in logtext(town)
+    assert "More?" in logtext(town)
     assert not town.text_log.is_waiting_for_input
 
 
@@ -381,8 +378,8 @@ def test_oracle_insufficient_offering():
     town.text_log.submit_input("1")
 
     assert member.gold == 50
-    assert "It seems thou hast not gold enough to pay!" in logtext(town)
-    assert "More offering?" in logtext(town)
+    assert "BE OFF!" in logtext(town)  # C64 SHP6 $945F
+    assert "More?" in logtext(town)
 
 
 # --- Horse (HorseService.java) -------------------------------------------
@@ -401,14 +398,14 @@ def test_horse_purchase_spawns_and_boards_creature():
     town._start_vendor_shopping(vendor, buyer=member)
     assert "Can I interest thee in horses?" in logtext(town)
     town.text_log.submit_input("y")
-    assert "1-Horses cost 100g.p. Thou can have the best. Wilt thou buy?" in logtext(town)
+    assert "1-Horses cost, 100gp. will you buy?" in logtext(town)  # C64 SHP7
     town.text_log.submit_input("y")
 
     assert member.gold == 200
     assert party.transport == Transport.HORSE
     # the spawned mount was boarded: creature removed from the town, not parked
     assert not any(c.get("tile") == "horse" for c in town.creatures)
-    assert "Here, a better breed thou shalt not find ever!" in logtext(town)
+    assert "May you ride fast and true!" in logtext(town)
     assert "Mount horse!" in logtext(town)
     assert not town.text_log.is_waiting_for_input
 
@@ -443,8 +440,8 @@ def test_horse_cannot_afford():
 
     assert member.gold == 50
     assert party.transport == Transport.FOOT
-    assert "It seems thou hast not gold enough to pay!" in logtext(town)
-    assert "Fare thee well!" in logtext(town)
+    assert "I'm sorry but you haven't the gold!" in logtext(town)  # C64 SHP7 $9471
+    assert "Ah, too bad." not in logtext(town)
     assert not town.text_log.is_waiting_for_input
 
 
@@ -457,7 +454,7 @@ def test_horse_decline_string():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("n")
 
-    assert "A shame, thou looks like thou could use a good horse!" in logtext(town)
+    assert "Ah, too bad." in logtext(town)  # C64 SHP7 $9457
     assert not town.text_log.is_waiting_for_input
 
 
@@ -576,8 +573,9 @@ def test_dispatch_weapon_armor_guilditem_healer_now_ported():
 
 
 def test_weapon_welcome_and_full_catalog_no_truncation():
-    """WeaponVendor.java:24-31: welcome + every stock item listed; Windsor
-    Weaponry has 14 items (b..o) — the old items[:6] truncation is gone."""
+    """WeaponVendor.java:24-31: welcome + every stock item listed, in the
+    C64's words (SHP3 $9410, $95C2-$96E9); Windsor Weaponry has 14 items
+    (b..o) — the old items[:6] truncation is gone."""
     vendor = make_weapon_vendor()
     assert len(vendor.items) == 14
     party = make_party((10000,))
@@ -586,13 +584,13 @@ def test_weapon_welcome_and_full_catalog_no_truncation():
 
     town._start_vendor_shopping(vendor, buyer=member)
     log = logtext(town)
-    assert "Art thou here to Buy or Sell?" in log
+    assert "Welcome to the WEAPONS SHOP! Buy or Sell?-" in log
     town.text_log.submit_input("b")
     log = logtext(town)
-    assert "Very Good! We Have:" in log
-    assert "B - Dagger for 5gp." in log
-    assert "O - Sword +4 for 4550gp." in log  # 14th item, was truncated before
-    assert "Your Interest?" in log
+    assert "AVAILABLE: B:DAGGERS-5g C:MACES-30g" in log
+    assert "K:+2 SWDS-800g" in log
+    assert "O:+4 SWDS-4550g" in log  # 14th item, was truncated before
+    assert "Your interest?-" in log
 
 
 def test_weapon_buy_multiple_via_member_purse():
@@ -608,12 +606,12 @@ def test_weapon_buy_multiple_via_member_purse():
     town.text_log.submit_input("b")  # Dagger, 5gp
     assert "How many would I like? 5" not in logtext(town)
     assert "a bargain at only 5gp" in logtext(town)  # description %d filled
-    assert "How many would you like?" in logtext(town)
+    assert logtext(town).endswith("AMOUNT-")  # C64 SHP3 $9795
     town.text_log.submit_input("3")
 
     assert member.weapons[WeaponType.DAGGER] == 3
     assert member.gold == 1000 - 15
-    assert "Winston says: A fine choice!" in logtext(town)
+    assert "Here you are may it serve well!" in logtext(town)  # C64 SHP3 $950E
     assert town.text_log.current_prompt == "Anything else? (y or n)"
 
 
@@ -636,8 +634,8 @@ def test_weapon_buy_one_take_it_prompt():
 
 
 def test_weapon_cannot_pay_single():
-    """BaseVendor.checkCanPay: gold < price -> description + "You have not
-    the funds for even one!" and back to the buy/sell question."""
+    """BaseVendor.checkCanPay: gold < price -> the C64's "I'm sorry but you
+    haven't the gold!" (SHP3 $94B2) and back to the buy/sell question."""
     vendor = make_weapon_vendor()
     party = make_party((4,))
     member = party.members[0]
@@ -646,7 +644,7 @@ def test_weapon_cannot_pay_single():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("b")
     town.text_log.submit_input("b")
-    assert "You have not the funds for even one!" in logtext(town)
+    assert "I'm sorry but you haven't the gold!" in logtext(town)
     assert member.gold == 4
     assert member.weapons[WeaponType.DAGGER] == 0
     # back at the welcome/buy-or-sell prompt
@@ -668,20 +666,20 @@ def test_weapon_sell_full_price_and_purse_credit():
     town.text_log.submit_input("s")
     log = logtext(town)
     assert "Excellent!" in log
-    # full class catalog filtered to owned items only
-    assert "K - Sword +2 for 800gp. (2)" in log
-    assert "N - Bow +4 for 6550gp. (1)" in log
-    assert "Which wouldst you sell?" in log
+    # full class catalog filtered to owned items only, as C64 list rows
+    assert "K:+2 SWDS-800g (2)" in log
+    assert "N:+4 BOWS-6550g (1)" in log
+    assert "for sale?-" in log  # C64 SHP3 $953A
 
     town.text_log.submit_input("k")
     assert "I will give you 800gp each." in logtext(town)
-    assert "How many would thee like to sell?" in logtext(town)
+    assert logtext(town).endswith("AMOUNT-")
     town.text_log.submit_input("2")
 
     assert member.weapons[WeaponType.SWORD_P2] == 0
     assert member.weapons[WeaponType.BOW_P4] == 1
     assert member.gold == 50 + 1600
-    assert "Fine! Anything else?" in logtext(town)
+    assert "Thank you! Anything else?" in logtext(town)  # C64 SHP3 $95AE
 
 
 def test_weapon_sell_single_deal_string():
@@ -754,13 +752,13 @@ def test_weapon_invalid_key_rewelcomes_and_reprompts():
     town = TownScreen(party=party, map_id=1)
 
     town._start_vendor_shopping(vendor, buyer=member)
-    assert logtext(town).count("Art thou here to Buy or Sell?") == 1
+    assert logtext(town).count("Welcome to the WEAPONS SHOP!") == 1
 
     town.text_log.handle_char("x")  # single-char prompt: flushes immediately
 
     assert town.text_log.is_waiting_for_input, "dialog must stay open"
-    assert town.text_log.current_prompt == "Art thou here to Buy or Sell? (b or s)"
-    assert logtext(town).count("Art thou here to Buy or Sell?") == 2, (
+    assert town.text_log.current_prompt == "Buy or Sell?- (b or s)"
+    assert logtext(town).count("Welcome to the WEAPONS SHOP!") == 2, (
         "Java re-prints the welcome message on an unrecognized answer"
     )
     assert member.gold == 0  # nothing happened
@@ -802,9 +800,9 @@ def test_weapon_distinct_yn_prompts_per_state():
     assert town.text_log.current_prompt == "Anything else? (y or n)"
 
     town.text_log.submit_input("y")  # non-y would FAREWELL (Java BUY_ITEM:63-66)
-    assert town.text_log.current_prompt == "Art thou here to Buy or Sell? (b or s)"
+    assert town.text_log.current_prompt == "Buy or Sell?- (b or s)"
     town.text_log.submit_input("s")  # -> WAIT_SELL_INPUT
-    assert town.text_log.current_prompt == "Which wouldst you sell?"
+    assert town.text_log.current_prompt == "for sale?-"
     town.text_log.submit_input("b")  # one dagger owned -> WAIT_SELL_ONE
     assert town.text_log.current_prompt == "Deal? (y or n)"
     town.text_log.submit_input("y")  # sell -> SELL_ITEM "Fine! Anything else?"
@@ -844,8 +842,8 @@ def test_weapon_sell_unknown_choice_swine():
 
 
 def test_weapon_multi_count_cannot_pay():
-    """checkCanPay(item, count) failure: "I fear you have not the funds,
-    perhaps something else." — nothing bought."""
+    """checkCanPay(item, count) failure: the C64's "I'm sorry but you
+    haven't the gold!" — nothing bought."""
     vendor = make_weapon_vendor()
     party = make_party((100,))
     member = party.members[0]
@@ -856,7 +854,7 @@ def test_weapon_multi_count_cannot_pay():
     town.text_log.submit_input("b")
     town.text_log.submit_input("b")
     town.text_log.submit_input("21")  # 21 * 5 = 105gp > 100
-    assert "I fear you have not the funds, perhaps something else." in logtext(town)
+    assert "I'm sorry but you haven't the gold!" in logtext(town)
     assert member.weapons[WeaponType.DAGGER] == 0
     assert member.gold == 100
 
@@ -894,14 +892,14 @@ def test_armor_sell_flow():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("s")
     # only owned armor appears (5th+ items unowned -> skipped)
-    assert "C - Leather for 195gp. (3)" in logtext(town)
-    assert "D - Chain Mail" not in logtext(town)
+    assert "C:LEATHER-195gp (3)" in logtext(town)  # C64 SHP4 $95F1's form
+    assert "D:CHAIN" not in logtext(town)
     town.text_log.submit_input("c")
     assert "I will give you 195gp each." in logtext(town)
     town.text_log.submit_input("2")
     assert member.armors[ArmorType.LEATHER] == 1
     assert member.gold == 390
-    assert "Fine! Anything else?" in logtext(town)
+    assert "Thank you! Anything else?" in logtext(town)
 
 
 def _grey_weaponry():
@@ -924,8 +922,8 @@ def test_sell_only_what_this_shop_stocks():
     assert len(grey.items) == 7
     town._start_vendor_shopping(grey, buyer=member)
     town.text_log.submit_input("s")
-    assert "Sword for 200gp. (1)" in logtext(town)
-    assert "Axe +2" not in logtext(town)
+    assert "G:SWORDS-200g (1)" in logtext(town)
+    assert "+2 AXE" not in logtext(town)
     town.text_log.submit_input("i")  # the +2 Axe's letter at Dawn
     assert "You don't own one of those!" in logtext(town)
     assert member.weapons[WeaponType.AXE_P2] == 1 and member.gold == 0
@@ -970,7 +968,7 @@ def test_sell_the_readied_weapon_leaves_hands():
     town = TownScreen(party=party, map_id=1)
     town._start_vendor_shopping(make_weapon_vendor(), buyer=member)
     town.text_log.submit_input("s")
-    assert "Sword for 200gp. (1)" in logtext(town)
+    assert "G:SWORDS-200g (1)" in logtext(town)
     town.text_log.submit_input("g")
     town.text_log.submit_input("y")
     assert member.weapon == WeaponType.NONE
@@ -986,7 +984,7 @@ def test_sell_spares_before_the_readied_one():
     town = TownScreen(party=party, map_id=1)
     town._start_vendor_shopping(make_armor_vendor(), buyer=member)
     town.text_log.submit_input("s")
-    assert "Chain" in logtext(town) and "(2)" in logtext(town)
+    assert "D:CHAIN-575gp (2)" in logtext(town)
     town.text_log.submit_input("d")
     town.text_log.submit_input("1")
     assert member.armor == ArmorType.CHAIN
@@ -1007,15 +1005,13 @@ def test_guild_buy_torch_credits_member_not_party_pool():
 
     town._start_vendor_shopping(vendor, buyer=member)
     log = logtext(town)
-    assert "Avast ye mate!" in log
-    assert "Shure ye wishes to buy from ol' Freddy?" in log
-    assert "Welcome to The Guild.\nLike to see my goods?" in log or \
-        ("Welcome to The Guild." in log and "Like to see my goods?" in log)
+    assert "THE GUILD" in log  # C64 SHP5 $9400
+    assert "Like to see my goods?" in log
 
     town.text_log.submit_input("y")
-    assert "Freddy says: Good Mate! Ya see I gots:" in logtext(town)
-    assert "A - Torches (5) for 30gp" in logtext(town)
-    assert "Wat'l it be?" in logtext(town)
+    assert "WE HAVE: A:Torches-5/30g" in logtext(town)
+    assert "C:Keys-50g" in logtext(town)
+    assert "YOUR NEED:" in logtext(town)
 
     town.text_log.submit_input("a")
     assert "Will ya buy?" in logtext(town)
@@ -1024,11 +1020,11 @@ def test_guild_buy_torch_credits_member_not_party_pool():
     assert member.torches == 5
     assert member.gold == 70
     assert party.torches == 5  # derived from the member — no separate pool
-    assert "Freddy says: See more?" in logtext(town)
+    assert "Anything else?" in logtext(town)  # C64 SHP5 $9512
     assert town.text_log.is_waiting_for_input
 
     town.text_log.submit_input("n")
-    assert "See ya matie!" in logtext(town)
+    assert "Thank you, come again!" in logtext(town)  # C64 SHP5 $9465
     assert not town.text_log.is_waiting_for_input
 
 
@@ -1047,8 +1043,9 @@ def test_guild_gems_keys_powder_credit_member():
 
 
 def test_guild_cant_pay_buzz_off():
-    """GuildVendor.checkCanPay override: price > gold -> "What? Can't pay!
-    Buzz off swine!" and the visit ends (setResponse -> FAREWELL)."""
+    """GuildVendor.checkCanPay override: price > gold -> the C64's "I'm
+    sorry, but you have not the funds!" (SHP5 $94E0) and the visit ends
+    with no farewell (LairWare GuildPay returns)."""
     vendor = make_guild_vendor()
     party = make_party((20,))
     member = party.members[0]
@@ -1057,8 +1054,8 @@ def test_guild_cant_pay_buzz_off():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("y")
     town.text_log.submit_input("a")
-    assert "What? Can't pay! Buzz off swine!" in logtext(town)
-    assert "See ya matie!" in logtext(town)
+    assert "I'm sorry, but you have not the funds!" in logtext(town)
+    assert "come again" not in logtext(town)
     assert not town.text_log.is_waiting_for_input
     assert member.torches == 0
     assert member.gold == 20
@@ -1075,8 +1072,8 @@ def test_guild_unknown_item_farewell():
     town.text_log.submit_input("z")
     # Java short-circuits (item != null && checkCanPay): no "cannot help"
     # line on an unknown choice — straight to the farewell.
-    assert "I cannot help thee with that." not in logtext(town)
-    assert "See ya matie!" in logtext(town)
+    assert "WHAT?" not in logtext(town)
+    assert "Thank you, come again!" in logtext(town)
     assert not town.text_log.is_waiting_for_input
 
 
@@ -1129,15 +1126,12 @@ def test_healer_welcome_and_service_catalog():
 
     town._start_vendor_shopping(vendor, buyer=member)
     log = logtext(town)
-    assert "Welcome unto The Royal Healer" in log
-    assert "Pendragon says: Peace and Joy be with you friend." in log
+    assert "CLERICAL HEALING" in log  # C64 SHP2 $9400
     assert "Are you in need of help?" in log
     town.text_log.submit_input("y")
     log = logtext(town)
-    assert "We can perform:" in log
-    assert "A - Curing for 100gp." in log
-    assert "D - Recalling for 900gp." in log
-    assert "Your Need?" in log
+    assert "SACRAMENTS: A-Curing, B-Healing, C-Resurrection, D-Recallings." in log
+    assert "Your needs:" in log
 
 
 def test_healer_cure_poisoned_member():
@@ -1150,10 +1144,9 @@ def test_healer_cure_poisoned_member():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("y")
     town.text_log.submit_input("a")
-    assert "Who is in need?" in logtext(town)
+    assert logtext(town).endswith("Cure whom?-")  # C64 SHP2 $94EE
     town.text_log.submit_input("1")
-    assert "A curing will cost thee 100 gp." in logtext(town)
-    assert "Wilt thou pay?" in logtext(town)
+    assert "A curing will cost 100 g.p. Wilt thou pay?" in logtext(town)  # $94B7
     town.text_log.submit_input("y")
 
     assert member.status == Status.GOOD
@@ -1285,8 +1278,8 @@ def test_healer_resurrect_rejected_when_not_dead():
 
 
 def test_healer_insufficient_funds_string():
-    """HealerService.checkCanPay override: "I see by thy purse that thou
-    hast not enough gold. I cannot aid thee." then back to the need prompt."""
+    """HealerService.checkCanPay override: the C64's "I'm sorry but thou
+    hast not gold enough." (SHP2 $967F), then back to the need prompt."""
     vendor = make_healer_vendor()
     party = make_party((50,))
     member = party.members[0]
@@ -1296,8 +1289,7 @@ def test_healer_insufficient_funds_string():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("y")
     town.text_log.submit_input("b")  # Healing, 200gp > 50
-    assert "I see by thy purse that thou hast not enough gold." \
-        " I cannot aid thee." in logtext(town)
+    assert "I'm sorry but thou hast not gold enough." in logtext(town)
     assert member.status == Status.POISONED
     assert member.gold == 50
     # back at "Are you in need of help?" — the visit loop stays open
@@ -1322,8 +1314,7 @@ def test_healer_blood_donation():
     assert member.hp == 400
     assert "Thou art a great help. We are in dire need!" in logtext(town)
     town.text_log.submit_input("n")
-    assert "Pendragon says: May thy life be guarded by the powers of good." \
-        in logtext(town)
+    assert "Fare thee well, my children." in logtext(town)  # C64 SHP2 $947C
     assert not town.text_log.is_waiting_for_input
 
 
@@ -1340,8 +1331,7 @@ def test_healer_low_health_decline_exits_farewell():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("n")
     assert "Art thou willing to give 100 pts of thy blood" not in logtext(town)
-    assert "Pendragon says: May thy life be guarded by the powers of good." \
-        in logtext(town)
+    assert "Fare thee well, my children." in logtext(town)  # C64 SHP2 $947C
     assert not town.text_log.is_waiting_for_input
 
 
@@ -1361,8 +1351,7 @@ def test_healer_no_blood_offer_after_donating_low():
     assert member.hp == 300
     town.text_log.submit_input("n")
     assert logtext(town).count("Art thou willing to give 100 pts of thy blood") == 1
-    assert "Pendragon says: May thy life be guarded by the powers of good." \
-        in logtext(town)
+    assert "Fare thee well, my children." in logtext(town)  # C64 SHP2 $947C
     assert not town.text_log.is_waiting_for_input
 
 
@@ -1380,8 +1369,7 @@ def test_healer_decline_blood_offer_exits_farewell():
         in logtext(town)
     town.text_log.submit_input("n")
     assert member.hp == 500
-    assert "Pendragon says: May thy life be guarded by the powers of good." \
-        in logtext(town)
+    assert "Fare thee well, my children." in logtext(town)  # C64 SHP2 $947C
     assert not town.text_log.is_waiting_for_input
 
 
@@ -1406,14 +1394,13 @@ def test_healer_anything_else_prompt_and_low_hp_exit():
     assert town.text_log.single_char is True
 
     town.text_log.handle_char("n")
-    assert "Pendragon says: May thy life be guarded by the powers of good." \
-        in logtext(town)
+    assert "Fare thee well, my children." in logtext(town)  # C64 SHP2 $947C
     assert not town.text_log.is_waiting_for_input
 
 
 def test_healer_who_service_single_char_member_prompt(pygame_setup):
-    """WAIT_WHO_SERVICE ('Who is in need? (member number)') commits on a single
-    digit key without pressing ENTER."""
+    """WAIT_WHO_SERVICE (the C64's 'Cure whom?-') commits on a single digit
+    key without pressing ENTER."""
     import pygame
 
     vendor = make_healer_vendor()
@@ -1424,12 +1411,11 @@ def test_healer_who_service_single_char_member_prompt(pygame_setup):
     town._start_vendor_shopping(vendor, buyer=party.members[0])
     town.text_log.handle_char("y")
     town.text_log.handle_char("a")
-    assert town.text_log.current_prompt == "Who is in need? (member number)"
+    assert town.text_log.current_prompt == "Cure whom?-"
     assert town.text_log.single_char is True
 
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1, unicode="1"))
-    assert "A curing will cost thee 100 gp." in logtext(town)
-    assert "Wilt thou pay?" in logtext(town)
+    assert "A curing will cost 100 g.p." in logtext(town)
     assert town.text_log.current_prompt == "Wilt thou pay? (y or n)"
 
 
@@ -1446,7 +1432,7 @@ def test_healer_check_can_pay_none_keeps_state():
 
     assert dialog.check_can_pay(None) is False
     assert dialog.state == ConvState.WAIT_WHICH_SERVICE
-    assert "I cannot help thee with that." in logtext(town)
+    assert "WHAT?" in logtext(town)
 
 
 def test_ported_vendor_escape_clears_prompt_and_restores_music(pygame_setup):
@@ -1563,9 +1549,11 @@ def test_generic_menu_lists_full_catalog():
     vendor = VendorDef(id="X", name="Odd Shop", owner="Zed", vendor_type="MYSTERY", items=items)
     town._start_vendor_shopping(vendor, buyer=pm)
     log = logtext(town)
-    assert "a) W0 - 1gp" in log
-    assert "h) W7 - 8gp" in log
-    assert "i) W8 - 9gp" in log
+    assert "AVAILABLE: A:W0-1g" in log
+    assert "H:W7-8g" in log
+    assert "I:W8-9g" in log
+    assert log.endswith("Your interest?-")
+    assert town.text_log.prompt_tag == "shop:item"
 
 
 # --- Each question asked once (user 2026-11-23) ------------------------------
@@ -1613,3 +1601,41 @@ def test_no_shop_question_is_asked_twice(vendor_fn, inputs, gold, setup):
     for before, after in zip(hist, hist[1:]):
         if before.endswith("?"):
             assert not after.startswith(before.split(": ")[-1]), (before, after)
+
+
+@pytest.mark.parametrize(
+    "vendor_fn, inputs, gold, setup, tags",
+    [
+        (make_weapon_vendor, ["b", "b", "2", "y", "s"], 1000, None,
+         ["buy_sell", "item", "count", "more", "buy_sell", "sell_item"]),
+        (make_weapon_vendor, ["s", "b", "2"], 0,
+         lambda m: m.weapons.__setitem__(WeaponType.DAGGER, 3),
+         ["buy_sell", "sell_item", "sell_count", "more"]),
+        (make_weapon_vendor, ["b", "c"], 40, None, ["buy_sell", "item", "confirm"]),
+        (make_food_vendor, ["y", "1"], 1000, None, ["confirm", "rations", "more"]),
+        (make_food_vendor, ["y", "9999"], 100000, None, ["confirm", "rations", "full"]),
+        (make_tavern_vendor, ["a"], 1000, None, ["pub", "pay"]),
+        (make_horse_vendor, ["y"], 1000, None, ["confirm", "confirm"]),
+        (make_oracle_vendor, ["0"], 1000, None, ["offer", "more"]),
+        (make_guild_vendor, ["y", "b", "y"], 1000, None, ["confirm", "item", "confirm", "more"]),
+        (make_healer_vendor, ["y", "b", "1"], 1000, None, ["confirm", "item", "who", "confirm"]),
+        (make_healer_vendor, ["n"], 1000, lambda m: setattr(m, "hp", 500), ["confirm", "more"]),
+    ],
+)
+def test_every_shop_question_carries_its_tag(vendor_fn, inputs, gold, setup, tags):
+    """Autoplay answers a shop by what it asks, not by its words (the C64
+    text, user ruling 2026-12-02): every question is a prompt tagged
+    ``shop:<what>``, and the tag is gone once the visit ends."""
+    party = make_party((gold,))
+    member = party.members[0]
+    if setup:
+        setup(member)
+    town = TownScreen(party=party, map_id=1)
+    town._start_vendor_shopping(vendor_fn(), buyer=member)
+    seen = [town.text_log.prompt_tag]
+    for value in inputs:
+        town.text_log.submit_input(value)
+        seen.append(town.text_log.prompt_tag if town.text_log.is_waiting_for_input else None)
+    assert seen == [f"shop:{t}" for t in tags] + [None] * (len(seen) - len(tags))
+    town.text_log.handle_escape()
+    assert town.text_log.prompt_tag is None

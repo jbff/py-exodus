@@ -541,7 +541,7 @@ def test_town_screen_vendor_shopping(pygame_setup, asset_mgr, sample_party):
     # Task 8: WEAPON vendors run the WeaponVendor state machine (Java
     # WeaponVendor.java), not the generic menu. Wrapped log lines rejoin.
     # The question is asked once, as the prompt (user 2026-11-23).
-    assert town.text_log.current_prompt == "Art thou here to Buy or Sell? (b or s)"
+    assert town.text_log.current_prompt == "Buy or Sell?- (b or s)"
 
     # Buy Dagger (choice 'a') from the catalog ("b" = Buy); single-char
     # prompts auto-commit on handle_char.
@@ -554,7 +554,7 @@ def test_town_screen_vendor_shopping(pygame_setup, asset_mgr, sample_party):
     assert sample_party.gold == 45
     assert buyer.weapons.get(WeaponType.DAGGER, 0) == 1
     log = " ".join(" ".join(town.text_log.history).split())
-    assert "A fine choice!" in log
+    assert "Here you are may it serve well!" in log
 
 
 def test_town_screen_all_vendor_types_shopping(pygame_setup, asset_mgr, sample_party):
@@ -1031,7 +1031,7 @@ def test_transact_across_counter_to_vendor(pygame_setup, asset_mgr, sample_party
     # Face North across sign at (39, 18) to vendor at (39, 17)
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
     # Shopping menu for Osbert's Weaponry should now be active
-    assert any("Osbert" in msg or "Weaponry" in msg for msg in town.text_log.history)
+    assert any("WEAPONS SHOP" in msg for msg in town.text_log.history)
     assert town.text_log.is_waiting_for_input
     assert "buy" in town.text_log.current_prompt.lower()
 

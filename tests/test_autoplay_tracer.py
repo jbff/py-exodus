@@ -119,3 +119,37 @@ def test_state_and_still_rows_carry_the_game_turn(tmp_path):
         assert all(isinstance(r.get("moves"), int) for r in sel), kind
     moves = [r["moves"] for r in rows if r["t"] in ("s", "r")]
     assert moves == sorted(moves) and moves[-1] > moves[0]
+
+
+def test_note_is_inert_while_tracing_is_off(tmp_path):
+    """The controller notes every trip it plans; with tracing off nothing
+    is written and nothing is opened."""
+    t = RunTracer(enabled=False, seed=1, out_dir=tmp_path)
+    t.note("trip", {"dest": "town", "cost": 3.0, "legs": []})
+    assert t.path is None and not list(tmp_path.iterdir())
+
+
+def test_note_writes_its_own_row(tmp_path):
+    out = tmp_path / "t.jsonl.gz"
+    t = RunTracer(enabled=True, seed=1, out_path=out)
+    t.note("trip", {"dest": "shrine", "cost": 12.5, "legs": [("FOOT", (4, 7), "ARRIVE")]})
+    t.note("trip", {"dest": "exodus", "found": False})
+    t.end("QUIT")
+    rows = _atlas().read_rows(out)
+    assert [r for r in rows if r["t"] == "trip"] == [
+        {"t": "trip", "step": 0, "moves": 0, "dest": "shrine", "cost": 12.5,
+         "legs": [["FOOT", [4, 7], "ARRIVE"]]},
+        {"t": "trip", "step": 0, "moves": 0, "dest": "exodus", "found": False},
+    ]
+    assert rows[-1]["t"] == "end"
+
+
+def test_batch_trace_records_the_trips_autoplay_plans(tmp_path):
+    """The batch tracer (and --trace, which hands the controller the same
+    RunTracer) gets a ``trip`` row for each trip autoplay plans."""
+    batch.run_seed(1, tmp_path, max_steps=400)
+    rows = _atlas().read_rows(tmp_path / "trace_1.jsonl.gz")
+    trips = [r for r in rows if r["t"] == "trip"]
+    assert trips, "no trip rows"
+    assert all({"dest", "step", "moves"} <= set(r) for r in trips)
+    assert any("legs" in r for r in trips)

@@ -972,9 +972,11 @@ class TownScreen(BaseScreen):
 
         # Show catalog — full list (Task 8: the items[:6] truncation is gone;
         # e.g. Dawn's Windsor Weaponry sells 14 weapons, vendor.xml b..o).
+        # In the C64 list's form (SHP3 $95C2 "AVAILABLE:", "B:DAGGERS-5g").
         if vendor.items:
+            self.text_log.add_message("AVAILABLE:")
             for item in vendor.items:
-                self.text_log.add_message(f"{item.choice}) {item.name} - {item.price}gp")
+                self.text_log.add_message(f"{item.choice.upper()}:{item.name.upper()}-{item.price}g")
 
         def _on_choice(choice: str) -> None:
             c = choice.strip().lower()
@@ -1048,10 +1050,11 @@ class TownScreen(BaseScreen):
             self._shop_music_ends()
 
         self.text_log.prompt(
-            "What wouldst thou buy? (Choice):",
+            "Your interest?-",  # C64 SHP3 $9474
             callback=_on_choice,
             single_char=True,
             on_cancel=self._shop_music_ends,
+            tag="shop:item",
         )
 
     def _look(self) -> None:

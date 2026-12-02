@@ -3760,10 +3760,10 @@ class AutoPlayController:
         self._trip_frigates = frozenset(frig)
         self._trip_planned_at = self._ow_turn
         self._trip_stuck = 0
-        if self.tracer is not None and hasattr(self.tracer, "note"):
+        if self.tracer is not None:
             self.tracer.note(
                 "trip",
-                None if plan is None else {
+                {"dest": dest.label, "found": False} if plan is None else {
                     "dest": dest.label,
                     "cost": round(plan.cost, 1),
                     "legs": [(leg.mode.name, leg.end, leg.action) for leg in plan.legs],
@@ -4544,6 +4544,9 @@ class AutoPlayController:
         return None
 
     def _handle_town_prompt(self, state_machine: StateMachine, screen) -> int | None:
+        tag = getattr(screen.text_log, "prompt_tag", None) or ""
+        if tag.startswith("shop:"):
+            return self._answer_shop(state_machine, tag[5:])
         prompt = (getattr(screen.text_log, "current_prompt", "") or "").lower()
         if "join gold" in prompt:
             return self._emit_key(state_machine, pygame.K_0 + self._join_gold_member_idx)
@@ -4563,61 +4566,54 @@ class AutoPlayController:
             return self._emit_key(state_machine, pygame.K_0 + self._wear_member_idx)
         if "wear" in prompt or "armor?" in prompt or prompt == "armour-":
             return self._emit_key(state_machine, _char_to_key(self._wear_item_letter) or pygame.K_b)
-        if "who is in need" in prompt:
-            return self._emit_key(state_machine, pygame.K_0 + self._heal_patient_idx)
+        if "talk" in prompt or "which" in prompt or "who" in prompt:
+            return self._emit_key(state_machine, pygame.K_0 + self._shop_member_idx)
+        if "direct" in prompt:  # C64 DIRECT-
+            return self._emit_key(state_machine, self._talk_dir_key)
+        if "how many" in prompt:  # Hand's HOW MANY-
+            self._queue_text("1", enter=True)
+            return self._emit_key(state_machine, self._key_queue.popleft())
+        return self._emit_key(state_machine, pygame.K_ESCAPE)
+
+    def _answer_shop(self, state_machine: StateMachine, tag: str) -> int | None:
+        """Answer a shop's question by what it asks (the dialog's prompt tag,
+        screens/vendor_dialog.py), never by its words."""
         if self._sell_plan is not None:
             _idx, letter, count = self._sell_plan
-            if "buy" in prompt and "sell" in prompt:
+            if tag == "buy_sell":
                 if self._sell_asked:  # back at the question: refused, leave
                     self._sell_plan = None
                     return self._emit_key(state_machine, pygame.K_ESCAPE)
                 self._sell_asked = True
                 return self._emit_key(state_machine, pygame.K_s)
-            if "wouldst you sell" in prompt:
+            if tag == "sell_item":
                 return self._emit_key(state_machine, _char_to_key(letter) or pygame.K_ESCAPE)
-            if "like to sell" in prompt:
+            if tag == "sell_count":
                 self._queue_text(str(count), enter=True)
                 return self._emit_key(state_machine, self._key_queue.popleft())
-        # A stack at 99 (LairWare message 260) re-asks the item question:
-        # walk away rather than pick the same item forever.
-        recent = " ".join(str(x) for x in list(getattr(screen.text_log, "history", None) or ())[-25:]).lower()
-        if "not enough room" in recent and (
-            "your interest" in prompt or "wat'l it be" in prompt or "how many rations" in prompt
-        ):
-            return self._emit_key(state_machine, pygame.K_ESCAPE)
-        if "your need" in prompt or "wat'l it be" in prompt:
-            return self._emit_key(state_machine, _char_to_key(self._shop_item_letter) or pygame.K_c)
-        if "talk" in prompt or "which" in prompt or "who" in prompt:
-            return self._emit_key(state_machine, pygame.K_0 + self._shop_member_idx)
-        if "direct" in prompt:  # C64 DIRECT-
-            return self._emit_key(state_machine, self._talk_dir_key)
-        if "buy" in prompt and "sell" in prompt:
+        if tag == "buy_sell":
             return self._emit_key(state_machine, pygame.K_b)
-        lines = getattr(screen.text_log, "lines", None) or ()
-        last_msg = str(lines[-1]).lower() if lines else ""
-        # The guild's "See more?" after a sale (GuildVendor ANYTHING_ELSE):
-        # answering y bought again until the buyer's gold ran out (live
-        # trace 2026-11-22: 44 keys for 2,200 gold at Grey). One per talk;
-        # the goal brings the party back if it still needs more.
-        if (
-            "anything else" in prompt or "anything else" in last_msg or "see more" in last_msg
-            or "see more" in prompt or "give blood" in prompt or "more help" in prompt
-        ):
+        if tag == "item":
+            return self._emit_key(state_machine, _char_to_key(self._shop_item_letter) or pygame.K_b)
+        if tag == "who":
+            return self._emit_key(state_machine, pygame.K_0 + self._heal_patient_idx)
+        # The guild's "Anything else?" after a sale: answering y bought again
+        # until the buyer's gold ran out (live trace 2026-11-22: 44 keys for
+        # 2,200 gold at Grey). One per talk; the goal brings the party back
+        # if it still needs more.
+        if tag == "more":
             return self._emit_key(state_machine, pygame.K_n)
-        if "(y or n)" in prompt or "take it" in prompt or "deal" in prompt:
+        if tag == "confirm":
             return self._emit_key(state_machine, pygame.K_y)
-        if "how many rations" in prompt:
+        if tag == "rations":
             self._queue_text(str(self._food_packs), enter=True)
             return self._emit_key(state_machine, self._key_queue.popleft())
-        if "how many" in prompt:
+        if tag == "count":
             self._queue_text("1", enter=True)
             return self._emit_key(state_machine, self._key_queue.popleft())
-        # The tavern asks "What'll it be, Food er Ale?" as its prompt; it was
-        # always walked away from, not answered with an item letter.
-        if "food er ale" in prompt or "somethin' else" in prompt:
-            return self._emit_key(state_machine, pygame.K_ESCAPE)
-        if "buy" in prompt or "what" in prompt or "wat'l" in prompt or "choice" in prompt or "(a-" in prompt:
-            return self._emit_key(state_machine, _char_to_key(self._shop_item_letter) or pygame.K_b)
+        # "full": a stack at 99 (LairWare message 260) re-asks the item
+        # question; walk away rather than pick the same item forever. The
+        # pub, the oracle's offering, an unsold ware: walk away too.
         return self._emit_key(state_machine, pygame.K_ESCAPE)
 
     def _last_steps_into_town(self, gmap, party, pos, target) -> set[tuple[int, int]]:
