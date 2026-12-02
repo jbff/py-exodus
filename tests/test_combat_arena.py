@@ -506,7 +506,8 @@ def test_casting_with_zero_mp_for_zero_cost_spells(asset_mgr, conflict_map, monk
 
 
 def test_dying_monster_visible_during_attack_burst(asset_mgr, conflict_map):
-    """Verify dead monster remains in dying_monsters during hit animation and then disappears."""
+    """A monster the blow kills stays drawn under the burst, and leaves the
+    board when the burst ends (LairWare DamageMonster after ShowHit)."""
     import pygame
     party = Party()
     hero = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, strength=50, dexterity=99)
@@ -520,25 +521,18 @@ def test_dying_monster_visible_during_attack_burst(asset_mgr, conflict_map):
     monster.y = 4
     monster.hp = 1
 
-    combat.combat_fx.clear()
-    combat.dying_monsters.clear()
-
-    # Melee attack kills the monster; advance past attack projectile so dying flash starts
     combat._execute_action(Action.attack(Direction.NORTH))
-    combat.update(0.40)
+    assert monster.is_dead  # DEX 99 never misses (roll_hit)
 
-    # Monster is dead in arena, but registered in dying_monsters for the hit animation
-    assert len(combat.dying_monsters) == 1
-    assert combat.dying_monsters[0]["x"] == 5
-    assert combat.dying_monsters[0]["y"] == 4
-
-    # Render while dying
+    # Dead in the arena, still drawn while the burst shows
+    assert combat._timeline.current.kind == "burst"
+    assert [(d["x"], d["y"]) for d in combat.dying_monsters] == [(5, 4)]
     surf = pygame.Surface((640, 400))
     combat.render(surf)
 
-    # After timer expires (0.35s+), dying monster is cleared
+    # The burst over (14 ticks with no sound), the monster is gone
     combat.update(0.40)
-    assert len(combat.dying_monsters) == 0
+    assert combat.dying_monsters == []
 
 
 # --- Rolled per-battle HP: LairWare Combat (UltimaSpellCombat.c:867, 901-905)

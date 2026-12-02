@@ -830,10 +830,11 @@ def _combat(asset_mgr, rec=None, party=None):
                         asset_mgr=asset_mgr, audio=rec or Recorder(), monster_count=1)
 
 
-def test_a_monster_cast_warbles_then_strikes(cues, monkeypatch, pygame_setup, asset_mgr):
-    """A caster's spell: $FD($40,$40) ($847E), then its blow: the swoosh
-    ($F8)."""
+def test_a_monster_cast_warbles_then_strikes(monkeypatch, pygame_setup, asset_mgr):
+    """A caster's spell: $FD($40,$40) ($847E) under the inverted board,
+    then its blow: the swoosh ($F8) (combat.fx.monster_steps)."""
     from py_exodus.combat import arena as arena_mod
+    from py_exodus.combat import fx
     from py_exodus.combat.resolver import AttackResolution
 
     scr = _combat(asset_mgr)
@@ -842,22 +843,22 @@ def test_a_monster_cast_warbles_then_strikes(cues, monkeypatch, pygame_setup, as
     monkeypatch.setattr(arena, "_figure_new_mon_position", lambda m: (0, False, None, (0, 0)))
     monkeypatch.setattr(arena_mod, "try_monster_magic_poke",
                         lambda *a, **k: AttackResolution(hit=False))
-    cues.played.clear()
-    arena._execute_single_monster_ai(monster)
-    assert cues.played[:2] == [sfx.MONSTER_SPELL, sfx.SWOOSH]
+    steps = fx.monster_steps(arena._execute_single_monster_ai(monster))
+    assert [s.sound for s in steps if s.sound][:2] == [sfx.MONSTER_SPELL, sfx.SWOOSH]
+    assert next(s for s in steps if s.kind != "log").kind == "flash"
 
 
 def test_a_combat_cast_plays_its_sound_then_its_hits_in_sequence(pygame_setup, asset_mgr, monkeypatch):
-    """The cast flash asks for the spell's sound and its hits together."""
-    from types import SimpleNamespace
-
+    """The cast's sound first; each monster struck then has its burst and
+    $F7 in turn, after the cast sound has ended (LairWare BigDeath)."""
     from py_exodus.combat.arena import Action
 
     rec = Recorder()
     scr = _combat(asset_mgr, rec)
     scr.on_enter()
     rec.played.clear()
-    spell_res = SpellResult(success=True, spell=Spell.NOXUM, targets_affected=2)
+    spell_res = SpellResult(success=True, spell=Spell.NOXUM, targets_affected=2,
+                            struck=[(5, 3), (6, 3)])
     monkeypatch.setattr(scr.arena, "execute_player_action",
                         lambda idx, action: SimpleNamespace(
                             success=True, spell_res=spell_res, attack_res=None,
@@ -865,21 +866,29 @@ def test_a_combat_cast_plays_its_sound_then_its_hits_in_sequence(pygame_setup, a
     monkeypatch.setattr(scr, "_complete_pending_action", lambda: setattr(scr, "_anim_stage", None))
     scr._execute_action(Action.cast(Spell.NOXUM))
     k = spell_sound(Spell.NOXUM)
-    assert rec.played == [k, sfx.HIT, sfx.HIT]  # one event: the audio layer sequences it
-    scr.update(0.5)
+    assert rec.played == [k]
+    scr.update(sfx.sound_length(k) + 0.01)
+    assert rec.played == [k, sfx.HIT]
+    scr.update(1.0)
     assert rec.played == [k, sfx.HIT, sfx.HIT]
 
 
-def test_a_monster_blow_swooshes_hits_then_pilfers(cues):
-    """$8546 the swoosh, $85D7 $F7 when it lands, then -POISONED! or
-    -PILFERRED!'s $FA ($86CD, $8691)."""
-    from py_exodus.combat.arena import CombatArena
+def test_a_monster_blow_swooshes_hits_then_pilfers():
+    """LairWare afternext (UltimaSpellCombat.c:1196-1232): Poison or Pilfer
+    first, -POISONED! or -PILFERRED!'s $FA, then the swoosh ($F8), then
+    $F7 with the burst when the blow lands."""
+    from py_exodus.combat import fx
+    from py_exodus.combat.arena import MonsterTurnResult
     from py_exodus.combat.resolver import AttackResolution
 
-    CombatArena._cue_afternext(AttackResolution(hit=True))
-    CombatArena._cue_afternext(AttackResolution(hit=True, poisoned=True))
-    CombatArena._cue_afternext(AttackResolution(hit=False))
-    assert cues.played == [sfx.SWOOSH, sfx.HIT, sfx.SWOOSH, sfx.HIT, sfx.FAIL, sfx.SWOOSH]
+    def sounds(ares):
+        r = MonsterTurnResult("Orc", "attack", (5, 3), (5, 4), attack_res=ares,
+                              fx="melee", target_pos=(5, 4))
+        return [s.sound for s in fx.monster_steps(r) if s.sound]
+
+    assert sounds(AttackResolution(hit=True)) == [sfx.SWOOSH, sfx.HIT]
+    assert sounds(AttackResolution(hit=True, poisoned=True)) == [sfx.FAIL, sfx.SWOOSH, sfx.HIT]
+    assert sounds(AttackResolution(hit=False)) == [sfx.SWOOSH]
 
 
 def test_a_member_attacks_with_their_slots_warble(pygame_setup, asset_mgr, monkeypatch):
@@ -898,7 +907,10 @@ def test_a_member_attacks_with_their_slots_warble(pygame_setup, asset_mgr, monke
                             success=True, spell_res=None, attack_refused=False, dying=[],
                             attack_res=AttackResolution(hit=True, target_pos=(5, 4))))
     scr.arena.active_party_member_idx = 1
+    monkeypatch.setattr(scr, "_complete_pending_action", lambda: setattr(scr, "_anim_stage", None))
     scr._execute_action(Action.attack(Direction.NORTH))
+    assert rec.played == ["u3_attack2"]  # $F7 waits for the warble and the burst
+    scr.update(sfx.sound_length("u3_attack2") + 0.01)
     assert rec.played == ["u3_attack2", sfx.HIT]
 
 
@@ -919,7 +931,8 @@ def test_combat_opens_once_a_move_walks_and_a_bump_buzzes(pygame_setup, asset_mg
                 if scr.arena.combat_map.get_tile(pos[0] + d.dx, pos[1] + d.dy) is not None
                 and not any((m.x, m.y) == (pos[0] + d.dx, pos[1] + d.dy) for m in scr.arena.monsters))
     scr._execute_action(Action.move(free))
-    assert rec.played == [sfx.WALK]
+    assert rec.played[0] == sfx.WALK  # then the monsters' turns, if any
+    scr.flush_animations()
     rec.played.clear()
     real = scr.arena.execute_player_action
 
@@ -930,7 +943,7 @@ def test_combat_opens_once_a_move_walks_and_a_bump_buzzes(pygame_setup, asset_mg
 
     monkeypatch.setattr(scr.arena, "execute_player_action", refused)
     scr._execute_action(Action.move(free))
-    assert rec.played == [sfx.ERROR]
+    assert rec.played[0] == sfx.ERROR
 
 
 def test_the_wrong_card_is_a_hit():

@@ -608,13 +608,9 @@ class TestClericCombatCastLoopRegression:
         )
         before_round = arena.round_count
 
-        # Mirror Task 5's FX hook: a tracer is a spell fx carrying a path.
+        # A tracer is a missile step in the cast's timeline (combat.fx).
         def spell_tracers() -> list:
-            return [
-                fx
-                for fx in session.screen.combat_fx
-                if fx["type"] == "spell" and fx["path"]
-            ]
+            return [step for step in session.screen.last_fx if step.kind == "missile"]
 
         session.press_seq("C A")  # PONTORI (0), the per-battle latch spell
         assert any("[msg] FAILED" in line for line in session.transcript), (
@@ -630,7 +626,7 @@ class TestClericCombatCastLoopRegression:
 
         # (5) No fabricated tracer: PONTORI is not a projectile spell, so
         # no spell fx with a path may exist — even on the FAILED cast.
-        assert spell_tracers() == [], session.screen.combat_fx
+        assert spell_tracers() == [], session.screen.last_fx
 
         # (4) No "Cast by whom?-" ever appears in combat —
         # including across the round rollover this cast just drove.

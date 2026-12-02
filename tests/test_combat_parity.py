@@ -1289,7 +1289,8 @@ def test_combat_screen_splits_multiline_spell_kill_lines(asset_mgr, conflict_map
 
 
 class TestCombatTiming:
-    """Tests for sequenced cast flash -> projectile -> log/monster-turn timing."""
+    """The blow's timeline (combat.fx): cast flash, then bolt, then the
+    log lines and the monsters' turns."""
 
     def test_cast_flash_precedes_bolt_and_no_effect_log(self, asset_mgr, conflict_map):
         from py_exodus.constants import Profession, Race, Spell
@@ -1312,20 +1313,20 @@ class TestCombatTiming:
 
         combat._execute_action(Action.cast(Spell.MITTAR, direction=Direction.NORTH))
 
-        # t=0: flash is active, bolt has NOT spawned yet, no result/No effect logged yet
-        assert combat.flash_timer > 0
-        assert combat.combat_fx == []
+        # t=0: the board is inverted under the cast, no bolt yet, nothing logged
+        assert combat.flash_active
+        assert combat._timeline.current.kind == "flash"
         assert combat.text_log.history[history_before:] == []
 
-        # Advance past cast flash (0.15-0.18s) -> bolt spawns, still no result logged
+        # Past the flash (0.15 s with no sound): the bolt flies, still no result
         combat.update(0.20)
-        assert combat.flash_timer == 0
-        assert len(combat.combat_fx) == 1
+        assert not combat.flash_active
+        assert combat._timeline.current.kind == "missile"
         assert combat.text_log.history[history_before:] == []
 
-        # Advance past projectile (0.35s) -> bolt finishes, turn/result logged
-        combat.update(0.40)
-        assert combat.combat_fx == []
+        # Past the bolt (8 squares x 4 ticks): the turn and result are logged
+        combat.update(1.0)
+        assert combat._timeline is None
         new_lines = combat.text_log.history[history_before:]
         assert len(new_lines) > 0
         assert "Wiz's turn." in new_lines
@@ -1360,20 +1361,19 @@ class TestCombatTiming:
 
         combat._execute_action(Action.attack(Direction.NORTH))
 
-        # t=0: bolt is active and monster has NOT moved yet
-        assert len(combat.combat_fx) == 1
+        # t=0: the arrow is in flight and the monster has NOT moved yet
+        assert combat._timeline.current.kind == "missile"
         assert (m.x, m.y) == orig_pos
 
-        # Midway through projectile (0.10s): bolt still active, monster STILL at original tile
+        # Midway (0.10 s): still the player's blow, monster STILL at its tile
         combat.update(0.10)
-        assert len(combat.combat_fx) == 1
+        assert combat._anim_stage == "player"
         assert (m.x, m.y) == orig_pos
 
-        # Advance past projectile (0.40s): bolt finished AND monster has moved
-        combat.update(0.40)
-        assert combat.combat_fx == []
+        # Past the flight and the burst: the monsters' turn has run
+        combat.update(0.50)
+        assert combat._anim_stage != "player"
         assert (m.x, m.y) != orig_pos
-
 
 
 def test_floor_and_grass_monsters_fight_on_their_own_arena_wherever_the_party_stands():

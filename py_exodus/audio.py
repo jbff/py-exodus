@@ -732,6 +732,11 @@ class AudioManager:
         """Return current SFX volume."""
         return self.sfx_volume
 
+    def sfx_length(self, name: str) -> float:
+        """Seconds sound effect ``name`` plays (0.0 when it has no file)."""
+        length = sound_length(name, self.sound_dir)
+        return length if length > 0 else sound_length(name)
+
 
 # --- Ultima III's sound effects ---------------------------------------------
 #
@@ -855,6 +860,37 @@ def _refusal_sounds(res: Any, spell: Any) -> list[str]:
     return [FAIL]
 
 
+def _is_bolt(spell: Any) -> bool:
+    from py_exodus.combat.magic import PROJECTILE_SPELLS
+
+    return spell in PROJECTILE_SPELLS
+
+
+_SOUND_DIR = Path(__file__).resolve().parent.parent / "assets" / "sound"
+_sound_lengths: dict[str, float] = {}
+
+
+def sound_length(name: str, sound_dir: Path | None = None) -> float:
+    """Seconds sound effect ``name`` (assets/sound/<name>.wav) plays, read
+    from its header; 0.0 when there is no such file. Combat waits this long
+    where the original's sound was synchronous (combat.fx)."""
+    folder = Path(sound_dir) if sound_dir is not None else _SOUND_DIR
+    key = f"{folder}/{name}"
+    if key not in _sound_lengths:
+        import wave
+
+        length = 0.0
+        path = folder / (name if name.endswith(".wav") else f"{name}.wav")
+        try:
+            with wave.open(str(path), "rb") as w:
+                rate = w.getframerate()
+                length = w.getnframes() / rate if rate else 0.0
+        except (OSError, EOFError, wave.Error):
+            length = 0.0
+        _sound_lengths[key] = length
+    return _sound_lengths[key]
+
+
 def spell_cast_sounds(res: Any, spell: Any = None) -> list[str]:
     """The sounds for a cast's ``SpellResult``, in order: the spell's cast
     sound on every cast that ran, then FAILED!'s chirp when it fails, or a
@@ -882,6 +918,8 @@ def spell_cast_sounds(res: Any, spell: Any = None) -> list[str]:
         return [*out, FAIL]
     if getattr(res, "hit", False):
         out.append(HIT)
+    elif "failed" in str(getattr(res, "message", "") or "").lower() and _is_bolt(spell):
+        out.append(FAIL)  # a bolt that strikes nothing: Projectile's Failed()
     elif getattr(spell, "name", None) in _AREA_STRIKE_SPELLS:
         out.extend([HIT] * max(0, int(getattr(res, "targets_affected", 0) or 0)))
     return out
