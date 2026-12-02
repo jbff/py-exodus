@@ -111,3 +111,48 @@ def test_autoplay_emits_no_steps_during_the_warbles(pygame_setup, asset_mgr, sam
         sm.update(DT)
     assert sm.current_screen is ow
     assert keys == [], "the victory exit costs no autoplay step"
+
+
+def _ashes_and_three_dead(party):
+    from py_exodus.constants import Status
+
+    party.kill_all()
+    party.members[0].status = Status.ASHES
+
+
+def test_ashes_and_three_dead_end_as_a_defeat(pygame_setup, asset_mgr, sample_party):
+    """LairWare CheckAlive (UltimaMain.c:2895-2903): only Good or Poisoned
+    is alive, so a member in ashes is out for CheckAllDead's wipe."""
+    sm, ow, combat = _fight(asset_mgr, sample_party)
+    _ashes_and_three_dead(combat.party)
+    combat.arena._evaluate_party_status()
+    assert combat.arena.is_finished
+    assert combat.arena.is_defeat and not combat.arena.is_victory
+
+
+def test_a_finish_that_is_no_victory_takes_a_key(pygame_setup, asset_mgr, sample_party):
+    """Belt and braces: a finish flagged neither victory nor defeat (the old
+    ashes softlock) still leaves on a key, to the game over when all are out."""
+    from py_exodus.screens.start import StartScreen
+
+    sm, ow, combat = _fight(asset_mgr, sample_party)
+    _ashes_and_three_dead(combat.party)
+    combat.arena.is_finished = True
+    combat.arena.is_victory = False
+    combat.arena.is_defeat = False
+    _run(sm, VICTORY_EXIT_DELAY * 2)
+    assert sm.current_screen is combat
+    sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    assert isinstance(sm.current_screen, StartScreen)
+
+
+def test_autoplay_presses_enter_on_a_finish_that_is_no_victory(pygame_setup, asset_mgr, sample_party):
+    """Autoplay keys off is_victory: any other finish gets Enter. (A wholly
+    dead party switches autoplay off before _step_combat, as before.)"""
+    sm, ow, combat = _fight(asset_mgr, sample_party)
+    combat.arena.is_finished = True
+    combat.arena.is_victory = False
+    combat.arena.is_defeat = False
+    ctrl = AutoPlayController(enabled=True, step_interval=0.08)
+    assert ctrl.step(sm) == pygame.K_RETURN
+    assert sm.current_screen is ow

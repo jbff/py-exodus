@@ -734,7 +734,7 @@ class AutoPlayController:
                 screen._auto_combat_timer = self.step_interval
         if screen.arena.is_finished:
             self._key_queue.clear()
-            if not screen.arena.is_defeat:
+            if screen.arena.is_victory:
                 return None  # a victory closes by itself (update waits)
             return self._emit_key(state_machine, pygame.K_RETURN)
         if not screen.auto_combat:

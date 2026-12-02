@@ -257,11 +257,16 @@ class CombatScreen(BaseScreen):
         # meanwhile is ignored, as the original's synchronous warble ignores
         # it. A wipe waits for Enter/Space/Esc (LairWare CheckAllDead's
         # WaitKeyMouse, UltimaMain.c:2786-2812).
+        # Any other finish (never expected) takes a key too, so it can never
+        # hold the screen.
         if self.arena.is_finished:
-            if self.arena.is_defeat:
+            if not self.arena.is_victory:
                 self._notify_end_combat()
                 if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_ESCAPE):
-                    self._handle_defeat_exit()
+                    if self.arena.is_defeat or self.party.is_party_dead():
+                        self._handle_defeat_exit()
+                    else:
+                        self.exit_screen()
             return
 
         # PageUp/PageDown always scroll the text log back (arrow keys scroll
