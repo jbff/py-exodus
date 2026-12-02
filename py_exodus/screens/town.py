@@ -848,7 +848,9 @@ class TownScreen(BaseScreen):
         if conv:
             self.text_log.add_message(str(conv))
         else:
-            self.text_log.add_message("NOT HERE!")
+            # No talk line (ctrl & 0x0F == 0): the C64's GOOD DAY! ($672D),
+            # LairWare's message 89 (Transact, UltimaMain.c:2333-2344).
+            self.text_log.add_message("GOOD DAY!")
 
     def _find_npc_at(self, x: int, y: int) -> MapNpc | None:
         if self.game_map is None:
