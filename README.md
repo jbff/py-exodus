@@ -137,11 +137,12 @@ Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP o
 It only knows what a seasoned player would know, such as the dungeon layouts and where the treasure is. When the four Cards are in, it switches itself off and leaves the ending to you.
 
 **The panel** shows what autoplay is doing, at the bottom of the party panel:
-- **Goal:** the planner's step, such as *Dig the exotics*.
-- **Now:** what this move is for, such as `CAPTURE FRIGATE`, `SAIL TO WHIRLPOOL`, `MOONGATE TO DAWN`, `RESTING`, `FLEEING TO YEW`, `RAIDING CHESTS`, `DESCENDING TO LEVEL 7` or `IN COMBAT`, with a short note (where, for what, the foes).
+- **Goal:** the planner's step, such as *Dig the Exotics*.
+- **Now:** what this move is for, such as `CAPTURE FRIGATE`, `SAIL TO WHIRLPOOL`, `MOONGATE TO DAWN`, `RESTING`, `FLEEING TO YEW`, `RAIDING CHESTS`, `DESCENDING TO LEVEL 7` or `IN COMBAT`.
+- **Detail:** a note under it with a short tag, such as *For: The Exotics*, *With: Orcs ×3*, *To: Cure Poison*, *Why: Too Hurt to Fight* or *Gold: 3,585 of 18,640*.
 - **Route:** a trip with several legs as steps, the current one lit, such as `CAPTURE › SAIL › WALK › DIG`.
 
-With autoplay off, the block shows the goal autoplay would take up next and the `F9` and `TAB` keys. The panel's text is sized once for the window, so nothing moves when autoplay starts or stops.
+With autoplay off, the block shows the goal autoplay would take up next and the `F9` and `TAB` keys. The panel's text is sized once for the window, and the autoplay block keeps one size whatever it shows, so nothing moves when autoplay starts, stops or changes subgoal.
 
 - **Tested party:** autoplay is tuned and tested with one party: a Thief, a Fighter, a Cleric and a Wizard. `scripts/reset_new_game.py` writes this party to the roster. Autoplay is meant to run without crashing or looping with any party, but other parties are untested.
 - **Results:** 77 of 100 headless runs won from a fresh game, with no cheats. The 100 seeds ran as ten batches of ten while fixes landed (November 2026). Most of the losses were early-game wipes at levels 1–5.
@@ -166,7 +167,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **2,780 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **2,784 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
