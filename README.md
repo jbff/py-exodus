@@ -135,7 +135,7 @@ One addition: when a member is 2 or more levels behind the party's best, the oth
 6. sails through the whirlpool to Ambrosia for the Cards and shrine stats (every living member takes each Card, so one death doesn't lose them). Once it holds the Cards and every Mark, it saves up to 20,000 gold from Death Gulch raids for each return trip, so there are fewer, bigger trips. It hands gold between members so no purse passes the 9,999 cap, and joins it on whoever makes the offering;
 7. passes the Great Earth Serpent and wins in the Castle of Death.
 
-Between fights it heals with Sanctu and rests in towns. For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away. Before it sails for the Castle of Death, with food bought for the trip, it spends the last of its gold on Healer's Heals, most hurt member first.
+Between fights it heals with Sanctu and rests in towns (at Death Gulch, just inside the gate). For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away. Before it sails for the Castle of Death, with food bought for the trip, it spends the last of its gold on Healer's Heals, most hurt member first.
 
 It only knows what a seasoned player would know, such as the dungeon layouts and where the treasure is. When the four Cards are in, it switches itself off and leaves the ending to you.
 
@@ -201,7 +201,7 @@ The rest of the rules follow LairWare. Every rule decision, with its LairWare so
 These are small things noted in development and left for now. Some of them may already be moot.
 
 **Autoplay**
-- **The Death Gulch strip:** a party stranded there with no ship and fewer than 2 keys can only wait for a pirate to capture. It can starve waiting.
+- **The Death Gulch strip:** autoplay stops waiting at Death Gulch's gate for MP and goes in when the whirlpool comes near the parked ship, but a ship can still be lost there. A party stranded on the strip with no ship can only wait for a pirate to capture. It stocks up on food at Death Gulch's grocer (2 keys a trip), but if no pirate comes it can still starve.
 - **A stuck pirate:** a pirate pinned somewhere the party can't reach may still keep a capture hunt waiting on the coast.
 - **The Cleric falls behind in level:** in most combat losses the Cleric is the lowest-level member and dies first. Changing this would mean changing autoplay tactics.
 - **Odd parties:** without a Cleric, Thief or Wizard, some routines use rough fallbacks.
