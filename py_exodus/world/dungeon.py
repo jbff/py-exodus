@@ -20,6 +20,7 @@ from py_exodus.entities.party import PartyDeathException
 from py_exodus.world import tile_effects
 from py_exodus.world.map import DungeonMap, DungeonTile
 from py_exodus import audio as sfx
+from py_exodus import debug
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -849,6 +850,9 @@ class DungeonState:
         """
         if self.party is None:
             return False
+        if debug.CHEATS.supplies:  # the SUPPLIES cheat: a torch for free
+            self.torchtime = max(self.torchtime, 255)
+            return True
         for pm in self.party.members:
             if pm.torches > 0:
                 pm.torches -= 1
@@ -1178,7 +1182,11 @@ class DungeonState:
                 ]
                 if not victim.is_disabled():
                     cue(sfx.FAIL)  # UltimaDngn.c:330
-                if not victim.is_disabled() and victim.food >= 100:
+                if (
+                    not victim.is_disabled()
+                    and victim.food >= 100
+                    and not debug.CHEATS.supplies
+                ):
                     victim.food -= 100
             # LW: no fight roll on the gremlins' pass (UltimaDngn.c:319-333).
             combat_evt = self._tick_turn(roll_encounter=False)
@@ -1349,6 +1357,8 @@ class DungeonState:
         fight starts. A tile holding anything never rolls. LW has no
         wandering dungeon monsters (Java's were replaced)."""
         if not self.random_encounters_enabled:
+            return None
+        if debug.CHEATS.nofight:  # NOFIGHT: monsters never attack
             return None
         if self.current_tile != DungeonTile.NOTHING:
             return None
@@ -1570,7 +1580,7 @@ class DungeonState:
             # fountain inflicts POISONED only — no damage at all
             # (GBC dungfunc.c:1277-1310 sets status 0->1 and never touches
             # HP).
-            if member and member.status == Status.GOOD:
+            if member and member.status == Status.GOOD and not debug.blocks_poison():
                 member.status = Status.POISONED
                 return DungeonEvent(
                     type=DungeonEventType.FOUNTAIN,

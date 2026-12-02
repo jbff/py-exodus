@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
+from py_exodus import debug
 from py_exodus.audio import cue
 from py_exodus.c64_text import NO_SUCH_PLAYER, NONE_LEFT, armour_name, weapon_name
 from py_exodus.constants import ArmorType, WeaponType
@@ -242,7 +243,9 @@ def prompt_whose_item(
     def _on_member(m_str: str) -> None:
         member = party.get_member(_parse_index(m_str))
         if member is not None:
-            if getattr(member, attr, 0) < 1:
+            if debug.CHEATS.supplies:  # the SUPPLIES cheat: never runs out
+                on_spent(member)
+            elif getattr(member, attr, 0) < 1:
                 text_log.add_message(NONE_LEFT)
             else:
                 setattr(member, attr, getattr(member, attr) - 1)

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from py_exodus.c64_text import armour_name, weapon_name
 from py_exodus.audio import cue
-from py_exodus import special_commands
+from py_exodus import debug, special_commands
 from py_exodus.constants import Status
 from py_exodus.entities.party import PartyDeathException
 from py_exodus import audio as sfx
@@ -213,7 +213,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         return [name, "TRAP EVADED!"], False  # C64 $5C1F
 
     if which_trap == 1:  # POISON
-        if member.status != Status.POISONED:
+        if member.status != Status.POISONED and not debug.blocks_poison():
             member.status = Status.POISONED
         cue(sfx.HIT)  # $F7, $5B7D
         return [name], False  # C64 $5B66
@@ -240,7 +240,8 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         for m in party.members:
             if not m.is_disabled():
                 cue(sfx.HIT)  # $F7, $5BFD
-                m.status = Status.POISONED
+                if not debug.blocks_poison():
+                    m.status = Status.POISONED
         return [name], False  # C64 $5BDE
 
     cue(sfx.HIT)  # $F7, $5B53

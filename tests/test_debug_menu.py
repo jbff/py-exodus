@@ -1,14 +1,8 @@
-"""Task 28 (D1): GBC debug/cheat harness tests (GBC cheat.c:414-825).
+"""The --debug F10 cheat menu (grew out of GBC cheat.c:414-825 docheat).
 
-GBC truth:
-- ``cheat.c:439-479`` ``domaxall`` — gold 9999, keys/gems/powders/torches 99,
-  currHP/maxHP 9999, markcard 0xFF, magic/dex/str/wis/intel 99, food 9999,
-  exp 9999, level 99, armors memset 9, weapons memset 9, and the party
-  special-item bits (``party_specials = 0x0F/0x0FFF``).
-- ``cheat.c:768-825`` ``docheat`` — an 8-item menu (MUSIC picker omitted in
-  the py port; the other 7 map onto the 6 toggles + MAX ALL).
-- ``cheatdescdat`` (``cheat.c:77-102``) supplies the GBC description strings
-  the menu prints for each item.
+Since 2026-12-02: NOFIGHT (surface and dungeon), NOHURT (also no poison),
+FULL MP, SUPPLIES (keys, gems, torches, powder, food) and the one-shot
+HEAL ALL. The menu asks again after each answer until Esc.
 
 The cheat state is runtime-only: nothing may reach a ``to_dict()``/save path
 (tested below). The ``--debug`` flag parse is factored into
@@ -26,12 +20,12 @@ import pytest
 from py_exodus import debug
 from py_exodus.__main__ import parse_args
 from py_exodus.assets import AssetManager
-from py_exodus.combat.magic import get_castable_spell_types, prompt_cast_party
-from py_exodus.constants import Direction, Profession, Race, Transport
+from py_exodus.combat.magic import prompt_cast_party
+from py_exodus.constants import Profession, Race, Transport
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party, PartyMember
 from py_exodus.screens.overworld import OverworldScreen
-from py_exodus.ui.renderer import WorldRenderer, can_move_to
+from py_exodus.ui.renderer import can_move_to
 from py_exodus.ui.text_log import TextLog
 from py_exodus.world.map import GameMap
 
@@ -104,35 +98,28 @@ class TestDebugFlagParse:
 
 
 class TestCheatMenu:
-    def test_menu_lists_all_eight_items(self, text_log: TextLog, cheat_state: Any) -> None:
+    def test_menu_lists_the_five_items(self, text_log: TextLog, cheat_state: Any) -> None:
+        debug.DEBUG_MODE = True
+        debug.open_cheat_menu(text_log)
+        assert text_log.history[-5:] == [
+            "1. NOFIGHT - MONSTERS NEVER ATTACK [OFF]",
+            "2. NOHURT - HP NEVER DROPS, NO POISON [OFF]",
+            "3. FULL MP - MP NEVER DROPS [OFF]",
+            "4. SUPPLIES - KEYS GEMS TORCHES POWDER FOOD [OFF]",
+            "5. HEAL ALL - REVIVE, CURE, FILL HP AND MP",
+        ]
+        assert text_log.current_prompt == "Cheat? (1-5, Esc=done):"
+
+    def test_removed_cheats_are_gone(self, text_log: TextLog, cheat_state: Any) -> None:
+        """2026-12-02: XRAY, NOBLOCK, NOCLASS, PEER and MAXALL were removed."""
         debug.DEBUG_MODE = True
         debug.open_cheat_menu(text_log)
         blob = "\n".join(text_log.history)
-        for label in (
-            "XRAY",
-            "NOFIGHT",
-            "NOHURT",
-            "NOBLOCK",
-            "FULL MP",
-            "NOCLASS",
-            "PEER",
-            "MAXALL",
-        ):
-            assert label in blob
-        # GBC description strings (cheat.c:77-102 cheatdescdat).
-        for desc in (
-            "SEE THROUGH ANY TILE",
-            "AUTO WIN EVERY BATTLE",
-            "HP NEVER DECREASES",
-            "WALK THROUGH ANY TILE",
-            "MP NEVER DECREASES",
-            "ANY CHAR CAN CAST ANY SPELL",
-            "P SHOWS THE MAP ANYWHERE, NO GEM",
-            "MAX OUT EVERYTHING FOR EVERYONE",
-        ):
-            assert desc in blob
-        # MUSIC jukebox is omitted (no track-picker widget; D5 deferral).
-        assert "MUSIC" not in blob
+        for label in ("XRAY", "NOBLOCK", "NOCLASS", "PEER", "MAX", "MUSIC", "AUTO WIN"):
+            assert label not in blob
+        names = {f.name for f in dataclasses.fields(debug.CHEATS)}
+        assert names == {"nofight", "nohurt", "full_mp", "supplies"}
+        assert not hasattr(debug, "max_all")
 
     def test_menu_opens_only_in_debug_mode(self, text_log: TextLog, cheat_state: Any) -> None:
         debug.DEBUG_MODE = False
@@ -142,83 +129,58 @@ class TestCheatMenu:
         debug.open_cheat_menu(text_log)
         assert text_log.is_waiting_for_input
 
-    def test_submenu_digit_toggles_then_resets(self, text_log: TextLog, cheat_state: Any) -> None:
-        """Two menu opens: FULL MP on, then off."""
+    def test_digit_toggles_then_resets(self, text_log: TextLog, cheat_state: Any) -> None:
+        """One menu visit: FULL MP on, then off, echoed each time."""
         assert debug.CHEATS.full_mp is False
         debug.DEBUG_MODE = True
         debug.open_cheat_menu(text_log)
-        text_log.submit_input("5")
-        assert not text_log.is_waiting_for_input
+        text_log.submit_input("3")
         assert debug.CHEATS.full_mp is True
-        debug.open_cheat_menu(text_log)
-        text_log.submit_input("5")
+        assert text_log.history[-1] == "FULL MP ON"
+        assert text_log.is_waiting_for_input  # asks again
+        text_log.submit_input("3")
         assert debug.CHEATS.full_mp is False
+        assert text_log.history[-1] == "FULL MP OFF"
 
-    def test_index_seven_toggles_the_peer_cheat(self, text_log: TextLog, cheat_state: Any) -> None:
-        """The port's own cheat (user request 2026-11-26) sits after the six
-        GBC toggles; MAXALL moves to 8."""
-        party = make_party()
+    def test_several_cheats_in_one_visit_until_esc(
+        self, text_log: TextLog, cheat_state: Any
+    ) -> None:
         debug.DEBUG_MODE = True
-        debug.open_cheat_menu(text_log, party)
-        assert "1-7, 8/M=Max all" in text_log.current_prompt
-        text_log.submit_input("7")
-        assert debug.CHEATS.free_peer is True
-        assert party.members[0].character.gold != 9999
-        debug.open_cheat_menu(text_log, party)
-        text_log.submit_input("7")
-        assert debug.CHEATS.free_peer is False
-
-    def test_max_all_choice_and_index_eight(self, text_log: TextLog, cheat_state: Any) -> None:
-        party = make_party()
-        debug.DEBUG_MODE = True
-        debug.open_cheat_menu(text_log, party)
-        text_log.submit_input("8")
-        assert party.members[0].character.gold == 9999
-        debug.open_cheat_menu(text_log, party)
-        text_log.submit_input("M")
-        assert party.members[1].character.gold == 9999
+        debug.open_cheat_menu(text_log)
+        listed = len(text_log.history)
+        for key in ("1", "2", "4"):
+            text_log.submit_input(key)
+            assert text_log.is_waiting_for_input
+        assert debug.active_cheats() == ["NOFIGHT", "NOHURT", "SUPPLIES"]
+        echoes = [line for line in text_log.history[listed:] if not line.startswith("Cheat?")]
+        assert echoes == ["NOFIGHT ON", "NOHURT ON", "SUPPLIES ON"]
+        # The list printed once, not once per answer.
+        assert sum("1. NOFIGHT" in line for line in text_log.history) == 1
+        text_log.handle_escape()
+        assert not text_log.is_waiting_for_input
+        assert debug.CHEATS.supplies is True
 
     def test_escape_cancels_without_change(self, text_log: TextLog, cheat_state: Any) -> None:
+        debug.DEBUG_MODE = True
+        saved = dataclasses.replace(debug.CHEATS)
         debug.open_cheat_menu(text_log)
         text_log.handle_escape()
         assert not text_log.is_waiting_for_input
-        assert debug.CHEATS.xray is False
+        assert debug.CHEATS == saved
 
-    def test_invalid_entry_is_a_no_op(self, text_log: TextLog, cheat_state: Any) -> None:
-        debug.open_cheat_menu(text_log)
-        text_log.submit_input("9")
-        assert not text_log.is_waiting_for_input
-        assert debug.CHEATS.xray is False
-
-
-class TestXray:
-    def test_xray_reveals_tiles_behind_walls(
-        self, asset_mgr: AssetManager, cheat_state: Any
+    def test_invalid_entry_changes_nothing_and_asks_again(
+        self, text_log: TextLog, cheat_state: Any
     ) -> None:
-        forest = asset_mgr.get_tile_by_name("forest")
-        wall = asset_mgr.get_tile_by_name("wall")
-        m = GameMap(
-            id=99,
-            name="Test",
-            width=11,
-            height=11,
-            border_behavior="fixed",
-            no_line_of_sight=False,
-            tiles=[forest] * 121,
-        )
-        m.set_tile(6, 5, wall)
-        surf = pygame.Surface((176, 176))
-        renderer = WorldRenderer(asset_mgr)
-
-        # Behind-wall tile (8, 5) (viewport col 3, row 5) is shadowed off.
-        renderer.render_viewport(surf, m, 5, 5, anim_frame=0)
-        px, py = 3 * 16 + 8, 5 * 16 + 8
-        assert surf.get_at((px, py)) == pygame.Color(0, 0, 0)
-
-        debug.CHEATS.xray = True
-        surf2 = pygame.Surface((176, 176))
-        renderer.render_viewport(surf2, m, 5, 5, anim_frame=0)
-        assert surf2.get_at((px, py)) != pygame.Color(0, 0, 0)
+        debug.DEBUG_MODE = True
+        party = make_party()
+        party.members[0].hp = 1
+        saved = dataclasses.replace(debug.CHEATS)
+        debug.open_cheat_menu(text_log, party)
+        for key in ("0", "6", "M", "X"):
+            text_log.submit_input(key)
+            assert text_log.is_waiting_for_input
+        assert debug.CHEATS == saved
+        assert party.members[0].hp == 1
 
 
 class TestNohurt:
@@ -242,8 +204,11 @@ class TestNohurt:
         assert pm.is_dead() is True
 
 
-class TestNoblock:
-    def test_walk_through_mountain(self, asset_mgr: AssetManager, cheat_state: Any) -> None:
+class TestNoblockRemoved:
+    def test_mountain_blocks_with_every_cheat_on(
+        self, asset_mgr: AssetManager, cheat_state: Any
+    ) -> None:
+        """NOBLOCK is gone (2026-12-02): no cheat opens up terrain."""
         grass = asset_mgr.get_tile_by_name("grass")
         mountain = asset_mgr.get_tile_by_name("mountain")
         m = GameMap(
@@ -256,9 +221,9 @@ class TestNoblock:
             tiles=[grass] * 121,
         )
         m.set_tile(3, 3, mountain)
+        for f in dataclasses.fields(debug.CHEATS):
+            setattr(debug.CHEATS, f.name, True)
         assert can_move_to(m, 3, 3) is False
-        debug.CHEATS.noblock = True
-        assert can_move_to(m, 3, 3) is True
 
 
 class TestNofight:
@@ -320,42 +285,6 @@ class TestFullMp:
         assert mage.character.mp == 5
 
 
-class TestNoClass:
-    def test_both_disciplines_for_every_profession(self, cheat_state: Any) -> None:
-        assert get_castable_spell_types(Profession.FIGHTER) == []
-        debug.CHEATS.no_class = True
-        assert get_castable_spell_types(Profession.FIGHTER) == ["wizard", "cleric"]
-        assert get_castable_spell_types(Profession.WIZARD) == ["wizard", "cleric"]
-
-    def test_any_char_can_cast_any_spell(self, text_log: TextLog, cheat_state: Any) -> None:
-        """A fighter walks the whole cast prompt and lands a wizard spell."""
-        party = make_party()
-        hero = party.members[0]
-        hero.character.mp = 50
-        debug.CHEATS.no_class = True
-        prompt_cast_party(text_log, party)
-        text_log.submit_input("1")  # member
-        text_log.submit_input("W")  # Spell Type?
-        # DAG LORUM = I — its FIXED wizard code (USER-DIRECTED RULING
-        # 2026-11-15: spell letters are fixed, never the dynamic walk).
-        text_log.submit_input("I")
-        blob = "\n".join(text_log.history)
-        assert "cannot cast" not in blob
-        assert hero.character.mp == 10  # 50 - 40
-
-    def test_without_gate_fighter_is_refused(self, text_log: TextLog, cheat_state: Any) -> None:
-        party = make_party()
-        hero = party.members[0]
-        hero.character.mp = 50
-        prompt_cast_party(text_log, party)
-        text_log.submit_input("1")
-        blob = "\n".join(text_log.history)
-        # Item 3: the empty-castables refusal uses Java's canonical line
-        # (SecondaryInputProcessor.java:285/445; CombatScreen.java:326) —
-        # the old "{name} ({prof}) cannot cast spells!" was invented.
-        assert "NOT A MAGE!" in blob
-
-
 class TestCheatMenuViaF10:
     def test_f10_opens_menu_in_debug_mode(
         self, asset_mgr: AssetManager, cheat_state: Any
@@ -390,65 +319,15 @@ class TestCheatMenuViaF10:
         assert debug.CHEATS == saved
 
 
-class TestMaxAll:
-    def test_max_all_matches_gbc_domaxall(self, cheat_state: Any) -> None:
-        party = make_party()
-        for pm in party.members:
-            char = pm.character
-            char.marks = [0, 0, 0, 0]
-            char.cards = [0, 0, 0, 0]
-
-        debug.max_all(party)
-
-        assert party.exodus_cards_status == 0xF  # party_specials = 0x0F
-        for pm in party.members:
-            char = pm.character
-            assert char.gold == 9999
-            assert char.keys == 99
-            assert char.gems == 99
-            assert char.torches == 99
-            assert char.powder == 99
-            assert char.hp == 9999
-            assert char.max_hp == 9999
-            assert char.str == 99
-            assert char.dex == 99
-            assert char.int == 99
-            assert char.wis == 99
-            assert char.food == 9999
-            assert char.exp == 9999
-            assert char.level == 99
-            assert list(char.marks) == [1, 1, 1, 1]
-            assert list(char.cards) == [1, 1, 1, 1]
-            for stack in char.weapons.values():
-                assert stack == 9
-            for stack in char.armors.values():
-                assert stack == 9
-            # No mp field is touched: GBC's domaxall (cheat.c:441-479)
-            # writes no mp; the mage keeps its pre-cheat mp/max_mp values.
-            if char.name == "Mage":
-                assert char.max_mp == 30
-                assert char.mp == 5
-
-    def test_max_all_reported_to_text_log(self, text_log: TextLog, cheat_state: Any) -> None:
-        party = make_party()
-        msg = debug.max_all(party)
-        assert msg
-        text_log.add_message(msg)
-
-
 class TestCheatNeverSaved:
     """RUNTIME-ONLY: no cheat key may reach any to_dict()/save path."""
 
     CHEAT_TOKENS = (
-        "xray",
         "nofight",
         "nohurt",
-        "noblock",
         "full_mp",
-        "no_class",
-        "free_peer",
-        "noclass",
         "fullmp",
+        "supplies",
         "cheat",
         "DEBUG_MODE",
     )
@@ -459,13 +338,369 @@ class TestCheatNeverSaved:
         for token in self.CHEAT_TOKENS:
             assert token not in plain
 
-    def test_max_all_does_not_change_save_schema(self, cheat_state: Any) -> None:
+# --- 2026-12-02 F10 cleanup ---------------------------------------------------
+
+
+def _grass_map(asset_mgr: AssetManager) -> GameMap:
+    grass = asset_mgr.get_tile_by_name("grass")
+    return GameMap(
+        id=99,
+        name="Test",
+        width=11,
+        height=11,
+        border_behavior="fixed",
+        no_line_of_sight=False,
+        tiles=[grass] * 121,
+    )
+
+
+def _dungeon_map():
+    from py_exodus.world.map import DungeonMap, DungeonTile
+
+    dmap = DungeonMap(id=98, name="Test", width=16, height=16, levels=8)
+    dmap.tiles = [[[DungeonTile.NOTHING] * 16 for _y in range(16)] for _z in range(8)]
+    return dmap
+
+
+class TestSupplies:
+    """SUPPLIES: keys, gems, torches, powder and food never run out; only the
+    spend sites check it, so the counts never change either way."""
+
+    def test_key_opens_a_door_and_is_kept(
+        self, asset_mgr: AssetManager, cheat_state: Any
+    ) -> None:
+        from py_exodus.world.doors import unlock_door
+
+        hero = make_party().members[0]
+        for keys in (3, 0):
+            m = _grass_map(asset_mgr)
+            m.set_tile(5, 5, asset_mgr.get_tile_by_name("locked_door"))
+            hero.keys = keys
+            assert unlock_door(m, 5, 5, hero) is (keys > 0)
+            debug.CHEATS.supplies = True
+            m.set_tile(5, 5, asset_mgr.get_tile_by_name("locked_door"))
+            hero.keys = keys
+            assert unlock_door(m, 5, 5, hero) is True
+            assert hero.keys == keys
+            debug.CHEATS.supplies = False
+
+    @pytest.mark.parametrize("attr", ["gems", "powder", "torches"])
+    def test_whose_item_prompt_spends_nothing(
+        self, text_log: TextLog, cheat_state: Any, attr: str
+    ) -> None:
+        from py_exodus.screens.member_prompts import prompt_whose_item
+
         party = make_party()
-        before = set(party.to_dict().keys())
-        char_before = set(party.members[0].to_dict().keys())
-        debug.max_all(party)
-        assert set(party.to_dict().keys()) == before
-        assert set(party.members[0].to_dict().keys()) == char_before
-        blob = json.dumps(party.to_dict()).lower()
-        for token in self.CHEAT_TOKENS:
-            assert token not in blob
+        hero = party.members[0]
+        setattr(hero, attr, 0)
+        spent: list[Any] = []
+        debug.CHEATS.supplies = True
+        prompt_whose_item(text_log, party, "WHOSE?", attr, spent.append)
+        text_log.submit_input("1")
+        assert spent == [hero]
+        assert getattr(hero, attr) == 0
+        setattr(hero, attr, 2)
+        prompt_whose_item(text_log, party, "WHOSE?", attr, spent.append)
+        text_log.submit_input("1")
+        assert getattr(hero, attr) == 2
+
+    def test_dungeon_torch_is_free(self, cheat_state: Any) -> None:
+        from py_exodus.world.dungeon import DungeonState
+
+        party = make_party()
+        for pm in party.members:
+            pm.torches = 0
+        state = DungeonState(_dungeon_map(), start_x=4, start_y=4, start_z=0, party=party)
+        assert state.ignite() is False
+        debug.CHEATS.supplies = True
+        assert state.ignite() is True
+        assert state.torchtime == 255
+        party.members[1].torches = 4
+        state.torchtime = 0
+        assert state.ignite() is True
+        assert party.members[1].torches == 4
+
+    def test_combat_powder_is_free(
+        self, asset_mgr: AssetManager, pygame_setup: Any, cheat_state: Any
+    ) -> None:
+        from py_exodus.aura import AuraType
+        from py_exodus.screens.combat_screen import CombatScreen
+        from py_exodus.world.loader import MapLoader
+
+        party = make_party()
+        for pm in party.members:
+            pm.powder = 0
+        screen = CombatScreen(
+            party=party,
+            combat_map=MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+            creature_tile="orc",
+            asset_mgr=asset_mgr,
+        )
+        debug.CHEATS.supplies = True
+        screen._negate_time()
+        assert party.aura.get_type() == AuraType.QUICKNESS
+        assert [pm.powder for pm in party.members] == [0, 0]
+
+    def test_food_is_never_eaten_and_nobody_starves(self, cheat_state: Any) -> None:
+        party = make_party()
+        for pm in party.members:
+            pm.food = 0
+            pm.submorsels = 0
+        debug.CHEATS.supplies = True
+        for _ in range(40):
+            party.age_chars(sosaria=True)
+        assert [pm.food for pm in party.members] == [0, 0]
+        assert [pm.hp for pm in party.members] == [100, 70]
+        party.members[0].food = 50
+        for _ in range(40):
+            party.age_chars(sosaria=True)
+        assert party.members[0].food == 50
+
+    def test_gremlins_take_no_food(self, cheat_state: Any) -> None:
+        import random
+
+        from py_exodus.world.dungeon import DungeonState
+        from py_exodus.world.map import DungeonTile
+
+        dmap = _dungeon_map()
+        dmap.set_tile(4, 3, 0, DungeonTile.GREMLINS)
+        party = make_party()
+        for pm in party.members:
+            pm.food = 150
+        debug.CHEATS.supplies = True
+        state = DungeonState(dmap, start_x=4, start_y=4, start_z=0, party=party,
+                             rng=random.Random(1))
+        state.move_forward()
+        assert dmap.get_tile(4, 3, 0) == DungeonTile.NOTHING  # the gremlins came
+        assert [pm.food for pm in party.members] == [150, 150]
+
+    def test_counts_still_go_down_when_sold(self, cheat_state: Any) -> None:
+        """The setters are untouched: selling (or handing over) still takes
+        the goods away, so SUPPLIES cannot mint gold."""
+        hero = make_party().members[0]
+        hero.gems = 5
+        debug.CHEATS.supplies = True
+        hero.gems -= 5
+        assert hero.gems == 0
+
+
+class TestNohurtPoison:
+    def test_turning_nohurt_on_cures_poison(self, text_log: TextLog, cheat_state: Any) -> None:
+        from py_exodus.constants import Status
+
+        party = make_party()
+        party.members[1].status = Status.POISONED
+        debug.DEBUG_MODE = True
+        debug.open_cheat_menu(text_log, party)
+        text_log.submit_input("2")
+        assert debug.CHEATS.nohurt is True
+        assert party.members[1].status == Status.GOOD
+        text_log.submit_input("2")  # off again: nobody is re-poisoned
+        assert debug.CHEATS.nohurt is False
+        assert party.members[1].status == Status.GOOD
+
+    def test_combat_and_tile_poison(
+        self, monkeypatch: pytest.MonkeyPatch, cheat_state: Any
+    ) -> None:
+        import random
+
+        from py_exodus.combat import resolver
+        from py_exodus.constants import Status, TileEffect
+        from py_exodus.world import tile_effects
+
+        monkeypatch.setattr(random, "randint", lambda a, b: a)
+
+        # Sanity: each source poisons without the cheat.
+        m = make_party().members[0]
+        assert resolver.lw_poison(m) is True and m.status == Status.POISONED
+        m = make_party().members[0]
+        tile_effects.apply_effect_to_member(m, TileEffect.POISON)
+        assert m.status == Status.POISONED
+
+        debug.CHEATS.nohurt = True
+        m = make_party().members[0]
+        assert resolver.lw_poison(m) is False
+        tile_effects.apply_effect_to_member(m, TileEffect.POISON)
+        tile_effects.apply_effect_to_member(m, TileEffect.POISONFIELD)
+        assert m.status == Status.GOOD
+
+    @pytest.mark.parametrize("trap", [1, 3])  # POISON TRAP!, GAS TRAP!
+    def test_chest_traps(
+        self, monkeypatch: pytest.MonkeyPatch, cheat_state: Any, trap: int
+    ) -> None:
+        import random
+
+        from py_exodus.constants import Status
+        from py_exodus.world import chests
+
+        monkeypatch.setattr(chests, "steal_disarm_fails", lambda member: True)
+        monkeypatch.setattr(random, "randrange", lambda n: 0 if n == 2 else trap)
+        party = make_party()
+        lines, _ = chests._chest_trap(party, party.members[0])
+        assert lines == [("ACID TRAP!", "POISON TRAP!", "BOMB TRAP!", "GAS TRAP!")[trap]]
+        assert party.members[0].status == Status.POISONED  # sanity
+        debug.CHEATS.nohurt = True
+        party = make_party()
+        chests._chest_trap(party, party.members[0])
+        assert all(pm.status == Status.GOOD for pm in party.members)
+
+    def test_poison_fountain(self, cheat_state: Any) -> None:
+        from py_exodus.constants import Status
+        from py_exodus.world.dungeon import DungeonState
+        from py_exodus.world.map import DungeonTile
+
+        for nohurt, expected in ((False, Status.POISONED), (True, Status.GOOD)):
+            debug.CHEATS.nohurt = nohurt
+            dmap = _dungeon_map()
+            dmap.set_tile(4, 4, 0, DungeonTile.FOUNTAIN_POISON)
+            party = make_party()
+            state = DungeonState(dmap, start_x=4, start_y=4, start_z=0, party=party)
+            state.drink_fountain(0)
+            assert party.members[0].status == expected
+
+    def test_poison_bolt(self, monkeypatch: pytest.MonkeyPatch, cheat_state: Any) -> None:
+        import random
+
+        from py_exodus.combat import resolver
+        from py_exodus.constants import Status
+        from py_exodus.entities.defs import CreatureDef
+
+        monkeypatch.setattr(resolver, "lw_monster_hits", lambda *a, **k: True)
+        monkeypatch.setattr(resolver, "roll_hit", lambda *a, **k: True)
+        monkeypatch.setattr(resolver, "lw_monster_damage", lambda *a, **k: 1)
+        monkeypatch.setattr(random, "randrange", lambda *a: 0)
+        snake = CreatureDef(id=40, name="Snake", tile="snake1", basehp=48,
+                            ranged=True, ranged_hit_tile="poison")
+        for nohurt, expected in ((False, Status.POISONED), (True, Status.GOOD)):
+            debug.CHEATS.nohurt = nohurt
+            target = make_party().members[0]
+            resolver.resolve_monster_ranged_attack(snake, target)
+            assert target.status == expected
+
+
+class TestNofightDungeon:
+    def test_no_dungeon_encounters(self, cheat_state: Any) -> None:
+        import random
+
+        from py_exodus.world.dungeon import DungeonEventType, DungeonState
+        from py_exodus.world.map import DungeonTile
+
+        class AlwaysFight(random.Random):
+            def randint(self, a, b):  # the encounter roll always passes
+                return b
+
+        dmap = _dungeon_map()
+        state = DungeonState(dmap, start_x=4, start_y=4, start_z=3, party=make_party(),
+                             rng=AlwaysFight(0))
+        evt = state._tick_turn()
+        assert evt is not None and evt.type == DungeonEventType.COMBAT
+        dmap.set_tile(4, 4, 3, DungeonTile.NOTHING)  # the roll's chest
+        debug.CHEATS.nofight = True
+        for _ in range(20):
+            assert state._tick_turn() is None
+        assert dmap.get_tile(4, 4, 3) == DungeonTile.NOTHING  # and no chest
+
+
+class TestHealAll:
+    def test_heal_all_revives_cures_and_fills(self, text_log: TextLog, cheat_state: Any) -> None:
+        from py_exodus.constants import Status
+
+        party = make_party()
+        party.add_member(Character("Ash", "M", Race.HUMAN, Profession.CLERIC, hp=50))
+        hero, mage, ash = party.members
+        hero.status, hero.hp = Status.DEAD, 0
+        mage.status, mage.hp, mage.mp = Status.POISONED, 3, 1
+        ash.status, ash.hp = Status.ASHES, 0
+
+        def frozen():
+            return [
+                (pm.max_hp, pm.max_mp, pm.str, pm.dex, pm.int, pm.wis, pm.level,
+                 pm.exp, pm.gold, pm.food, pm.keys, dict(pm.weapons), dict(pm.armors))
+                for pm in party.members
+            ]
+
+        before = frozen()
+        debug.DEBUG_MODE = True
+        debug.open_cheat_menu(text_log, party)
+        text_log.submit_input("5")
+        assert text_log.history[-1] == "HEAL ALL: everyone revived, cured and healed."
+        assert text_log.is_waiting_for_input
+        for pm in party.members:
+            assert pm.status == Status.GOOD
+            assert pm.hp == pm.max_hp
+            assert pm.mp == pm.max_mp
+        assert mage.mp == 30
+        assert frozen() == before
+
+
+class TestBatchRefusesCheats:
+    def test_run_seed_refuses_with_any_cheat_on(self, tmp_path: Any, cheat_state: Any) -> None:
+        from py_exodus.autoplay.batch import run_seed
+
+        for f in dataclasses.fields(debug.CHEATS):
+            setattr(debug.CHEATS, f.name, False)
+        debug.assert_no_cheats()  # clean: no error
+        debug.CHEATS.supplies = True
+        with pytest.raises(RuntimeError, match="SUPPLIES"):
+            run_seed(0, tmp_path, max_steps=1)
+        assert not list(tmp_path.iterdir())  # no trace was written
+
+
+class TestCheatsNotInSaveFile:
+    def test_save_then_load_neither_stores_nor_restores_cheats(
+        self, tmp_path: Any, cheat_state: Any
+    ) -> None:
+        from py_exodus.save_system import SaveSystem
+
+        for f in dataclasses.fields(debug.CHEATS):
+            setattr(debug.CHEATS, f.name, True)
+        path = tmp_path / "party.json"
+        SaveSystem.save_game(make_party(), path)
+        text = path.read_text().lower()
+        for token in TestCheatNeverSaved.CHEAT_TOKENS:
+            assert token.lower() not in text
+        for f in dataclasses.fields(debug.CHEATS):
+            setattr(debug.CHEATS, f.name, False)
+        SaveSystem.load_game(path)
+        assert debug.active_cheats() == []
+
+
+class TestSuppliesNoOtherLoss:
+    """SUPPLIES: food never drops, not even to the surface gremlins or a
+    food-stealing monster (2026-12-02)."""
+
+    def test_surface_gremlins_take_no_food(self, cheat_state: Any) -> None:
+        from py_exodus.constants import TileEffect
+        from py_exodus.world import tile_effects
+
+        hero = make_party().members[0]
+        hero.food = 50
+        tile_effects.apply_effect_to_member(hero, TileEffect.GREMLINS)
+        assert hero.food == 48  # sanity: they eat without the cheat
+        debug.CHEATS.supplies = True
+        tile_effects.apply_effect_to_member(hero, TileEffect.GREMLINS)
+        assert hero.food == 48
+
+    def test_food_thieves_steal_nothing(
+        self, monkeypatch: pytest.MonkeyPatch, cheat_state: Any
+    ) -> None:
+        import random
+
+        from py_exodus.combat import resolver
+        from py_exodus.combat.arena import CombatMonster
+        from py_exodus.entities.defs import CreatureDef
+
+        monkeypatch.setattr(resolver, "lw_monster_hits", lambda *a, **k: True)
+        monkeypatch.setattr(resolver, "lw_monster_damage_roll", lambda *a, **k: 1)
+        monkeypatch.setattr(resolver, "lw_monster_damage", lambda *a, **k: 1)
+        monkeypatch.setattr(random, "randrange", lambda n: 0 if n == 8 else n - 1)
+        muncher = CreatureDef(id=1, name="Muncher", tile="orc", basehp=48, steals="food")
+        for supplies, food_after in ((False, 991), (True, 1000)):
+            debug.CHEATS.supplies = supplies
+            hero = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, hp=999)
+            hero.food = 1000
+            res = resolver.resolve_monster_melee_attack(
+                monster=CombatMonster(muncher, 0, 0), target_player=hero
+            )
+            assert hero.food == food_after
+            assert res.stolen_food == 1000 - food_after

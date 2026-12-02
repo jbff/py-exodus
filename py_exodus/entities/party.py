@@ -761,7 +761,9 @@ class Party:
             if m.is_disabled():
                 continue
             m.submorsels -= 40
-            if m.submorsels < 0:
+            if m.submorsels < 0 and debug.CHEATS.supplies:
+                m.submorsels += SUBMORSELS_PER_FOOD  # SUPPLIES: a free meal
+            elif m.submorsels < 0:
                 if m.food > 0:
                     # EatFood carries the residual (UltimaMisc.c:1472-1474,
                     # `Player[34] -= 157`): 99 points a ration, 9.9 ticks.

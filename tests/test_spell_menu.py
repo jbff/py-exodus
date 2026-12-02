@@ -146,20 +146,6 @@ def test_barbarian_menu_never_opens_but_entries_are_fixed_data():
     assert len(spell_menu_entries("cleric")) == 16
 
 
-def test_no_class_cheat_widens_the_upstream_gate_only():
-    """NOCLASS (cheat.c:414-825) bypasses the profession MENU gate, yet the
-    letters stay fixed — the cheat moves which menus open, never the A-P."""
-    b = Character("Barb", "M", Race.HUMAN, Profession.BARBARIAN)
-    b.mp = 99
-    from py_exodus.combat.magic import get_castable_spell_types
-
-    assert get_castable_spell_types(b.profession) == []
-    with _cheats(no_class=True):
-        assert get_castable_spell_types(b.profession) == ["wizard", "cleric"]
-    # same fixed rows for the widened menus
-    assert spell_menu_entries("cleric")[1] == ("B", Spell.APPAR_UNEM)
-
-
 def test_full_mp_cheat_never_reshapes_the_list():
     """FULL MP skips the MP refusal downstream (apply_full_mp tops the caster
     up at prompt open; cast_spell keeps its canonical prevalidation string for

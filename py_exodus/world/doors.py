@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from py_exodus import debug
 from py_exodus.assets import TileDef
 
 if TYPE_CHECKING:
@@ -24,7 +25,8 @@ def unlock_door(
     is "None left!"); the key is spent and the door becomes the tile west of
     it. With no member (no key) nothing opens. The screens check the
     east/west direction (2405-2408) and say why a refusal happened."""
-    if member is None or getattr(member, "keys", 0) <= 0:
+    # The SUPPLIES cheat: the key is never used up (nor needed).
+    if member is None or (getattr(member, "keys", 0) <= 0 and not debug.CHEATS.supplies):
         return False
     tile = game_map.get_tile(x, y)
     if tile is None or getattr(tile, "rule", "") != "locked_door":
@@ -37,6 +39,7 @@ def unlock_door(
     if west is None or not 0 <= getattr(west, "index", 99) <= 8:
         west = TileDef(index=1, name="grass", rule="grass")
     game_map.set_tile(x, y, west)
-    member.keys -= 1
+    if not debug.CHEATS.supplies:
+        member.keys -= 1
     # The door opens silently (LairWare's Creak dropped, user ruling 2026-12-01).
     return True

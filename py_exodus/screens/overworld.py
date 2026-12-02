@@ -947,12 +947,6 @@ class OverworldScreen(BaseScreen):
             self.gem_view_active = True
             self.peer_song()
 
-        # The PEER cheat: the map at once, no question and no gem.
-        if debug.CHEATS.free_peer:
-            _spent(None)
-            self._consume_pass_turn()
-            return
-
         prompt_whose_item(
             self.text_log, self.party, "Peer at gem!\nWHOSE GEM-", "gems",
             _spent, turn_callback=self._consume_pass_turn,
