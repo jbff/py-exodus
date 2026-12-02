@@ -126,6 +126,14 @@ _GATE_ROAM_RADIUS = 5
 _GATE_LEG_MAX_TURNS = 2 * 96
 _CHASE_RADIUS = 8  # land monsters this close count as chasing
 _SHIP_CHEST_CLEAR = 6  # no sea monster this close to go ashore for a chest
+# A dropped chest the walk gets no closer to in this many moves is given up
+# for _CHEST_SHUN_MOVES, then pursued again (chests never expire). A real
+# walk shortens the route every move; the pirate-lane ping-pong held one
+# for 400-2,400 steps (batch 53305dc seeds 85, 40, 89). A gap of more than
+# _CHEST_GAP_MOVES between chest moves starts the count afresh.
+_CHEST_STALL_MOVES = 24
+_CHEST_SHUN_MOVES = 200
+_CHEST_GAP_MOVES = 8
 # Turns on one tile, whatever the replans, before the trip bars the next
 # tile of its path: two replan periods (_TRIP_STUCK_TURNS), past any headwind
 # wait or creature in the way that the first replan already covers.
@@ -477,6 +485,10 @@ class AutoPlayController:
         self._cure_latch = None  # the dungeon state whose poison went dire
         self._cure_mode = False
         self._trip_last_pos: tuple[int, int] | None = None
+        # Dropped-chest stall tracking (_chest_stalled): [(map, chest), best
+        # walk, move it was reached, move last seen], and given-up chests.
+        self._chest_track: list | None = None
+        self._chest_shun: dict[tuple[int, tuple[int, int]], int] = {}
         self._patrol_target: tuple[int, int] | None = None
         # [(gate src, dst), turns near it]: the bound on a moongate leg.
         self._gate_wait: list | None = None
@@ -2504,6 +2516,7 @@ class AutoPlayController:
             # then won't fetch, boards, and lands again.
             lanes = self._threats.hard_avoid() if self._threats is not None else set()
             ashore -= lanes | set(self._active_blocks())
+            ashore = {c for c in ashore if not self._chest_shunned(cur_map_id, c, party.moves)}
             if ashore:
                 key = self._trip_drive(
                     state_machine, screen, gmap, party, px, py, cur_map_id,
@@ -2586,6 +2599,7 @@ class AutoPlayController:
                         else abs(pos[0] - px) + abs(pos[1] - py) <= max_chest_dist
                         and (_walk(pos) or 10_000) <= max_chest_dist
                     )
+                    and not self._chest_shunned(cur_map_id, pos, party.moves)
                 }
                 if reachable_chests:
                     # Head for ONE chest until it's taken or out of reach:
@@ -2598,8 +2612,11 @@ class AutoPlayController:
                         costs = {c: _walk(c) for c in reachable_chests}
                         target = min(reachable_chests, key=lambda c: (costs[c] is None, costs[c] or 0, c))
                         self._chest_target = target
-                    self._overworld_avoid = avoid
-                    return self._move_toward(state_machine, gmap, party, (px, py), {target})
+                    # No closer in _CHEST_STALL_MOVES (a lane escape undoing
+                    # each step): leave it for now, the turn falls through.
+                    if not self._chest_stalled(cur_map_id, target, _walk(target), party.moves):
+                        self._overworld_avoid = avoid
+                        return self._move_toward(state_machine, gmap, party, (px, py), {target})
 
         gear_key = self._maybe_manage_gear(
             state_machine, party, prefer_ranged=prefer_ranged_weapons(party)
@@ -4295,6 +4312,30 @@ class AutoPlayController:
         return lanes
 
     _chest_target: tuple[int, int] | None = None
+
+    def _chest_shunned(self, map_id, pos, now) -> bool:
+        """A chest given up by _chest_stalled less than _CHEST_SHUN_MOVES ago."""
+        since = self._chest_shun.get((map_id, pos))
+        return since is not None and 0 <= now - since < _CHEST_SHUN_MOVES
+
+    def _chest_stalled(self, map_id, target, dist, now) -> bool:
+        """Track the shortest walk to the chest being fetched; True (and the
+        chest given up for _CHEST_SHUN_MOVES) once _CHEST_STALL_MOVES pass
+        without it getting shorter."""
+        key = (map_id, target)
+        dist = 10_000 if dist is None else dist
+        tr = self._chest_track
+        if tr is None or tr[0] != key or not 0 <= now - tr[3] <= _CHEST_GAP_MOVES or dist < tr[1]:
+            self._chest_track = [key, dist, now, now]
+            return False
+        tr[3] = now
+        if now - tr[2] < _CHEST_STALL_MOVES:
+            return False
+        self._chest_shun[key] = now
+        self._chest_track = None
+        self._chest_target = None
+        return True
+
     # Stalled-capture tracking (_capture_stalled / _capture_dash).
     _cap_best: int | None = None
     _cap_stall = 0
