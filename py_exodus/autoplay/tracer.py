@@ -108,6 +108,10 @@ def _screen_map(screen, party) -> Any:
     return mid if mid is not None else getattr(party, "map_id", 0)
 
 
+#: Seconds between trace flushes.
+FLUSH_EVERY = 5.0
+
+
 class RunTracer:
     """Writes one gzipped JSONL per run; inert until activated."""
 
@@ -130,6 +134,7 @@ class RunTracer:
         self._last_sig: tuple | None = None
         self._prev_screen = ""
         self._combat_gold: int | None = None
+        self._flushed_at = 0.0
         if enabled:
             self.activate()
 
@@ -157,6 +162,12 @@ class RunTracer:
             return
         try:
             self._file.write(json.dumps(row, separators=(",", ":")) + "\n")
+            # Flush every few seconds, so a run killed from outside (a
+            # frozen window) keeps its last rows readable.
+            now = time.monotonic()
+            if now - self._flushed_at >= FLUSH_EVERY:
+                self._file.flush()
+                self._flushed_at = now
         except Exception:
             pass
 

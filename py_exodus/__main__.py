@@ -109,6 +109,7 @@ class GameApp:
         # Classic AutoSave writes the player's save: never when headless.
         self.state_machine.autosave_enabled = not self.headless
         self.clock = pygame.time.Clock()
+        self._hangwatch: Any = None
 
         # LairWare MainLoop: Intro(), then the View, then the main menu.
         # Never in headless or autoplay runs.
@@ -132,6 +133,9 @@ class GameApp:
         self._end_trace("QUIT")
 
     def _end_trace(self, default: str, exc: BaseException | None = None) -> None:
+        if self._hangwatch is not None:
+            self._hangwatch.close()
+            self._hangwatch = None
         if self.tracer is None or self.tracer.path is None:
             return
         party = getattr(self.state_machine.current_screen, "party", None)
@@ -184,6 +188,13 @@ class GameApp:
 
             if not self.headless:
                 pygame.display.flip()
+
+            if self.tracer is not None and self.tracer.enabled and self.tracer.path is not None:
+                if self._hangwatch is None:
+                    from py_exodus.hangwatch import HangWatch
+
+                    self._hangwatch = HangWatch(self.tracer.path.parent)
+                self._hangwatch.beat()
 
             frame += 1
             if max_frames is not None and frame >= max_frames:
