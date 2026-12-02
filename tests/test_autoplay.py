@@ -927,6 +927,9 @@ def test_stats_panel_party_hud_layout(pygame_setup, monkeypatch):
         def get_linesize(self):
             return 12
 
+        def size(self, text):  # measuring is not drawing
+            return (max(1, len(text) * 6), 12)
+
         def render(self, text, antialias, color):
             captured.append(text)
             return pygame.Surface((max(1, len(text) * 6), 12))
@@ -1221,6 +1224,9 @@ def test_stats_panel_autoplay_autocombat_and_turn_count(pygame_setup):
     class _FakeFont:
         def get_linesize(self):
             return 12
+
+        def size(self, text):  # measuring is not drawing
+            return (max(1, len(text) * 6), 12)
 
         def render(self, text, antialias, color):
             captured.append((text, tuple(color)))

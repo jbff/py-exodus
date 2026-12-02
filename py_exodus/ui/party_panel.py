@@ -2,7 +2,7 @@
 
 Framed member cards on top (name, race/class/sex/level in words, HP/MP bars,
 food, gold, stats, experience, readied weapon and worn armor, a status edge
-and tag), then the party's supplies, the quest chips (marks, cards, exotics)
+and tag; every field in a fixed column, so the cards line up), then the party's supplies, the quest chips (marks, cards, exotics)
 and location / turn / autoplay (with its goal) / autocombat.
 """
 from __future__ import annotations
@@ -41,6 +41,7 @@ ROUTE_TEXT = (190, 190, 190)
 # values carry the colour, so a detail stands out at a glance.
 LABEL = (140, 140, 140)
 NO_MP = (90, 90, 90)
+NO_BAR = (34, 34, 34)  # the empty MP bar of a class without magic
 MP_TEXT = (120, 220, 255)
 FOOD_TEXT = (230, 190, 120)
 FOOD_LOW = (255, 110, 90)
@@ -135,10 +136,10 @@ class _Flow:
             self.x -= self.gap // 2
         return img.get_width()
 
-    def bar(self, frac, color, w=50, h=9):
+    def bar(self, frac, color, w=50, h=9, bg=BAR_BG):
         x, y = self._place(w)
         top = y + (self.line_h - h) // 2
-        pygame.draw.rect(self.s, BAR_BG, (x, top, w, h), border_radius=2)
+        pygame.draw.rect(self.s, bg, (x, top, w, h), border_radius=2)
         fill = int(round(w * max(0.0, min(1.0, frac))))
         if fill:
             pygame.draw.rect(self.s, color, (x, top, fill, h), border_radius=2)
@@ -242,8 +243,8 @@ def _fit_key(party, rect) -> tuple:
 
 
 def _widest(party):
-    """A copy of ``party`` with every number at its widest (level 25 HP,
-    9,999 food, gold and experience) and the longest gear names, so the
+    """A copy of ``party`` with every number at its widest (9,999 HP,
+    food, gold and experience, stats 99) and the longest gear names, so the
     layout fit once holds for the whole game."""
     import copy
 
@@ -252,7 +253,7 @@ def _widest(party):
         active_member_index=0, torch_duration=1000,
     )
     for m in sample.members:
-        m.level, m.hp, m.max_hp = 25, 2550, 2550
+        m.level, m.hp, m.max_hp = 25, 9999, 9999
         if m.max_mp > 0:
             m.mp = m.max_mp = 99
         m.food = m.gold = m.exp = 9999
@@ -270,9 +271,9 @@ def _pad(rect) -> int:
 def fit(panel: PartyPanel, party, rect) -> tuple[float, int]:
     """(font scale, extra gap) for ``rect``: the largest FIT_SCALES entry at
     which the panel, with the tallest autoplay block, ends a pad above the
-    bottom, and the height left over shared between its blocks. Cached per
-    panel size and member count, so the layout never moves with autoplay's
-    text or on/off."""
+    bottom and the member cards' columns fit their width, and the height
+    left over shared between its blocks. Cached per panel size and member
+    count, so the layout never moves with autoplay's text or on/off."""
     if panel.font is not None:
         return 1.0, 0
     key = _fit_key(party, rect)
@@ -284,13 +285,14 @@ def fit(panel: PartyPanel, party, rect) -> tuple[float, int]:
         _FIT[key] = (FIT_SCALES[-1], 0)
         gaps = len(party.members) + 3
         for s in FIT_SCALES:
+            panel._too_wide = False
             bottom = panel.render(
                 scratch, party, area, autoplay=True, auto_combat=True, step_interval=0.08,
                 location_text="Castle of Lord British (63,63)",
                 goal="ambrosia_cards_shrines", sky=_FIT_SKY, subgoal=_FitSample,
                 scale=s, spread=0, one_goal=True,
             )
-            if bottom <= limit:
+            if bottom <= limit and not panel._too_wide:
                 _FIT[key] = (s, min(SPREAD_MAX, (limit - bottom) // gaps))
                 break
     return _FIT[key]
@@ -375,6 +377,7 @@ class PartyPanel:
 
     _k = 1.0
     _spread = 0
+    _too_wide = False  # set by a render whose card columns overran the card
 
     def _px(self, design: int, least: int, grow: bool = True) -> int:
         """A design-size length (at the 432-px panel) scaled to this one;
@@ -382,6 +385,61 @@ class PartyPanel:
         larger text keeps its line)."""
         k = self._k if grow else min(1.0, self._k)
         return max(least, int(round(design * k)))
+
+    def _card_columns(self, f_body, w, gap):
+        """Where each field of a member card starts, measured on the widest
+        late-game values (HP 9,999/9,999, MP 99/99, food and gold 9,999,
+        stats 99, XP 9,999), so the fields line up across the cards whatever
+        each member holds. Row 2's columns are spread out to fill the card
+        (gold ends at its right edge); row 3's sit a gap apart, the gear
+        after them. Offsets are from the card's text x."""
+        tw = lambda t: _text_w(f_body, t)  # noqa: E731
+        lg = gap - gap // 2  # a label's gap to its value (the flow's tight)
+        bar_w, bar_h = self._px(50, 24, grow=False), self._px(9, 6, grow=False)
+        num, slash, two = tw("9,999"), tw("/"), tw("99")
+        hp = tw("HP") + lg + bar_w + gap + num + slash + num
+        mp = tw("MP") + lg + bar_w + gap + two + slash + two
+        food = tw("Food") + lg + num
+        gold = tw("Gold") + lg + num
+        slack = w - hp - mp - food - gold
+        if slack < 3 * gap:  # the columns would touch: fit() takes a smaller size
+            self._too_wide = True
+        sep = max(2, slack // 3)
+        row2 = {"HP": 0, "MP": hp + sep, "Food": hp + mp + 2 * sep, "Gold": w - gold}
+        stat_lg = lg + self._px(2, 1)  # a stat letter's gap to its value
+        row3, x = {}, 0
+        for label, width in (("S", two), ("D", two), ("I", two), ("W", two), ("XP", num)):
+            row3[label] = x
+            x += tw(label) + stat_lg + width + gap
+        row3["gear"] = x + gap // 2
+        return SimpleNamespace(row2=row2, row3=row3, lg=lg, stat_lg=stat_lg, gap=gap, bar_w=bar_w, bar_h=bar_h,
+                               num=num, two=two, slash=slash)
+
+    @staticmethod
+    def _right(fl, font, text, color, right):
+        """``text`` ending at ``right`` (a right-aligned number)."""
+        fl.x = right - _text_w(font, text)
+        fl.text(font, text, color)
+
+    def _meter(self, fl, f_body, c, x, label, value, top, width, bar_col, text_col):
+        """A label, a bar and value/top with the slash at a fixed x (the
+        values line up on it); ``top`` 0 is a class without the meter: the
+        label, an empty bar and a dash, dimmed, in the same width."""
+        fl.x = x
+        fl.text(f_body, label, LABEL if top else NO_MP, tight=True)
+        fl.x = x + _text_w(f_body, label) + c.lg
+        if top:
+            fl.bar(value / top, bar_col, c.bar_w, c.bar_h)
+        else:
+            fl.bar(0.0, bar_col, c.bar_w, c.bar_h, bg=NO_BAR)
+        slash_x = fl.x - fl.gap + c.gap + width
+        if top:
+            fl.x = slash_x - _text_w(f_body, _fmt(value))
+            fl.text(f_body, f"{_fmt(value)}/{_fmt(top)}", text_col)
+        else:
+            dash = "—"
+            fl.x = slash_x + (c.slash - _text_w(f_body, dash)) // 2
+            fl.text(f_body, dash, NO_MP)
 
     def _member(self, s, m, active, inner, y, f_name, f_body, f_small, line_h):
         look = STATUS_LOOK.get(m.status)
@@ -391,7 +449,7 @@ class PartyPanel:
         w = inner.width - 4 - 14
         top = y
         y += self._px(5, 3)
-        # line 1: name (+ tag) ... who
+        # line 1: name (+ tag) ... who, then the level in its own column
         name_img = f_name.render(m.name.upper(), True, GOLDEN if active else WHITE)
         s.blit(name_img, (x, y))
         nx = x + name_img.get_width() + 6
@@ -402,38 +460,45 @@ class PartyPanel:
             pygame.draw.rect(s, look[2], tr, border_radius=2)
             s.blit(tag, (nx + 4, tr.y))
         sex = getattr(getattr(m, "sex", None), "value", getattr(m, "sex", ""))
-        who_imgs = [f_body.render(f"{_title(m.race)} {_title(m.profession)} · {sex} · ", True, WHO),
-                     f_body.render(f"Lv {m.level}", True, WHITE)]
-        wx = x + w - sum(i.get_width() for i in who_imgs)
-        for img in who_imgs:
-            s.blit(img, (wx, y + name_img.get_height() - img.get_height()))
-            wx += img.get_width()
-        y += name_img.get_height()
-        # line 2: HP, MP, food, gold
-        fl = _Flow(s, x, y, w, line_h, self._px(9, 4))
+        base = y + name_img.get_height()
+        lv_x = x + w - _text_w(f_body, "25") - _text_w(f_body, " ") - _text_w(f_body, "Lv")
+        who = f_body.render(f"{_title(m.race)} {_title(m.profession)} · {sex} · ", True, WHO)
+        s.blit(who, (lv_x - who.get_width(), base - who.get_height()))
+        lv_img = f_body.render("Lv", True, LABEL)
+        s.blit(lv_img, (lv_x, base - lv_img.get_height()))
+        lv_num = f_body.render(str(m.level), True, WHITE)  # right-aligned in "25"
+        s.blit(lv_num, (x + w - lv_num.get_width(), base - lv_num.get_height()))
+        y = base
+        # line 2: HP, MP, food, gold, each in its column
+        gap = self._px(9, 4)
+        c = self._card_columns(f_body, w, gap)
+        fl = _Flow(s, x, y, w, line_h, gap)
         frac = m.hp / m.max_hp if m.max_hp else 0
         bar_col, hp_col = health_colours(frac)
-        fl.text(f_body, "HP", LABEL, tight=True)
-        fl.bar(frac, bar_col, self._px(50, 24, grow=False), self._px(9, 6, grow=False))
-        fl.text(f_body, f"{_fmt(m.hp)}/{_fmt(m.max_hp)}", hp_col)
-        if m.max_mp > 0:
-            fl.text(f_body, "MP", LABEL, tight=True)
-            fl.bar(m.mp / m.max_mp, MP_BLUE, self._px(50, 24, grow=False), self._px(9, 6, grow=False))
-            fl.text(f_body, f"{m.mp}/{m.max_mp}", MP_TEXT)
-        else:
-            fl.text(f_body, "MP —", NO_MP)
-        fl.text(f_body, "Food", LABEL, tight=True)
-        fl.text(f_body, _fmt(m.food), FOOD_LOW if m.food < FOOD_LOW_BELOW else FOOD_TEXT)
-        fl.text(f_body, "Gold", LABEL, tight=True)
-        fl.text(f_body, _fmt(m.gold), GOLD_TEXT)
+        self._meter(fl, f_body, c, x, "HP", m.hp, m.max_hp, c.num, bar_col, hp_col)
+        self._meter(fl, f_body, c, x + c.row2["MP"], "MP", m.mp, m.max_mp if m.max_mp > 0 else 0,
+                    c.two, MP_BLUE, MP_TEXT)
+        for label, value, col in (
+            ("Food", m.food, FOOD_LOW if m.food < FOOD_LOW_BELOW else FOOD_TEXT),
+            ("Gold", m.gold, GOLD_TEXT),
+        ):
+            fl.x = x + c.row2[label]
+            fl.text(f_body, label, LABEL, tight=True)
+            self._right(fl, f_body, _fmt(value), col,
+                        x + c.row2[label] + _text_w(f_body, label) + c.lg + c.num)
         fl.newline()
         # line 3: stats, experience, gear
-        for letter, value in (("S", m.str), ("D", m.dex), ("I", m.int), ("W", m.wis)):
-            fl.text(f_body, letter, STAT_LETTER[letter], tight=True)
-            fl.text(f_body, str(value), WHITE)
-        fl.text(f_body, "XP", LABEL, tight=True)
-        fl.text(f_body, _fmt(m.exp), XP_TEXT)
-        fl.text(f_body, self._gear(m), GEAR)
+        for letter, value, width in (("S", m.str, c.two), ("D", m.dex, c.two), ("I", m.int, c.two),
+                                     ("W", m.wis, c.two), ("XP", m.exp, c.num)):
+            fl.x = x + c.row3[letter]
+            fl.text(f_body, letter, STAT_LETTER.get(letter, LABEL), tight=True)
+            self._right(fl, f_body, _fmt(value), WHITE if letter != "XP" else XP_TEXT,
+                        x + c.row3[letter] + _text_w(f_body, letter) + c.stat_lg + width)
+        gear = self._gear(m)
+        fl.x = x + c.row3["gear"]
+        if fl.x + _text_w(f_body, gear) > fl.right:
+            fl.newline()  # too long beside the stats: a line of its own
+        fl.text_clip(f_body, gear, GEAR)
         y = fl.bottom() + self._px(4, 2)
         box = pygame.Rect(inner.x, top, inner.width, y - top)
         pygame.draw.rect(s, frame, box, width=1, border_radius=2)

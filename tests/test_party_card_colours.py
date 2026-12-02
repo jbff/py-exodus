@@ -1,5 +1,6 @@
 """Party cards carry colour in their values (option A, user 2026-11-26)."""
 import pygame
+import pytest
 
 from py_exodus.constants import Profession, Race, Sex
 from py_exodus.entities.character import Character
@@ -36,10 +37,131 @@ def test_values_are_coloured_and_labels_quiet(pygame_setup, monkeypatch):
     assert drawn["HP"] == pp.LABEL and drawn["Food"] == pp.LABEL
     assert drawn["150/150"] == pp.health_colours(1.0)[1]
     assert drawn["S"] == pp.STAT_LETTER["S"] and drawn["W"] == pp.STAT_LETTER["W"]
-    assert drawn["MP —"] == pp.NO_MP
+    # No magic: the MP column keeps its place, label and dash dimmed.
+    assert drawn["MP"] == pp.NO_MP and drawn["—"] == pp.NO_MP
 
 
 def test_low_food_turns_red_and_low_hp_turns_red(pygame_setup, monkeypatch):
     drawn = _drawn(monkeypatch, food=64, hp=30)
     assert drawn["64"] == pp.FOOD_LOW
     assert drawn["30/150"] == pp.health_colours(0.2)[1]
+
+
+# -- fields line up across the cards (fixed columns) -------------------------
+
+def _positions(monkeypatch, party, width=432, height=720):
+    """Each member card's drawn texts as (text, left x, right x), in order."""
+    cards: list[list[tuple[str, int, int]]] = []
+    real_text, real_member = pp._Flow.text, pp.PartyPanel._member
+
+    def spy_text(self, font, text, color, tight=False):
+        x = self.x
+        w = real_text(self, font, text, color, tight)
+        if cards and cards[-1] is not None:
+            cards[-1].append((text, x, x + w))
+        return w
+
+    def spy_member(self, *a, **k):
+        cards.append([])
+        try:
+            return real_member(self, *a, **k)
+        finally:
+            cards.append(None)
+
+    monkeypatch.setattr(pp._Flow, "text", spy_text)
+    monkeypatch.setattr(pp.PartyPanel, "_member", spy_member)
+    pp.PartyPanel().render(pygame.Surface((width, height)), party,
+                           pygame.Rect(0, 0, width, height))
+    # fit() lays the panel out first on its own sample: the last four are ours.
+    return [c for c in cards if c is not None][-4:]
+
+
+def _mixed_party(late=False):
+    """Fighter (no MP), Cleric, Wizard and Ranger; ``late`` gives every
+    other member the widest values."""
+    from py_exodus.autoplay import batch
+
+    party = batch.build_party()  # Thief, Fighter, Cleric, Wizard
+    party.members.pop(0)
+    party.add_member(Character("LIRA", Sex.FEMALE, Race.ELF, Profession.RANGER, food=7, gold=12))
+    for m in party.members[1::2] if late else ():
+        m.hp = m.max_hp = 9999
+        m.food = m.gold = m.exp = 9999
+        m.str = m.dex = m.int = m.wis = 99
+        if m.max_mp:
+            m.mp = m.max_mp = 99
+    return party
+
+
+def _starts(card, label):
+    return next(x for text, x, _ in card if text == label)
+
+
+def _ends_after(card, label):
+    """The right edge of the value drawn just after ``label``."""
+    i = next(i for i, (text, _, _) in enumerate(card) if text == label)
+    return card[i + 1][2]
+
+
+@pytest.mark.parametrize("width,height", [(288, 480), (432, 720), (576, 960)])
+@pytest.mark.parametrize("late", [False, True])
+def test_card_fields_start_at_the_same_x_on_every_card(pygame_setup, monkeypatch,
+                                                       width, height, late):
+    """With and without MP, small numbers or the late game's widest, each
+    field's label starts at one x on all four cards and its number ends at
+    one x (right-aligned in its column)."""
+    party = _mixed_party(late)
+    cards = _positions(monkeypatch, party, width, height)
+    assert len(cards) == 4
+    for label in ("HP", "MP", "Food", "Gold", "S", "D", "I", "W", "XP"):
+        assert len({_starts(c, label) for c in cards}) == 1, label
+    for label in ("Food", "Gold", "S", "D", "I", "W", "XP"):
+        assert len({_ends_after(c, label) for c in cards}) == 1, label
+    # Left to right and never overlapping.
+    for c in cards:
+        xs = [_starts(c, label) for label in ("HP", "MP", "Food", "Gold")]
+        assert xs == sorted(xs) and _ends_after(c, "Food") < _starts(c, "Gold")
+        xs = [_starts(c, label) for label in ("S", "D", "I", "W", "XP")]
+        assert xs == sorted(xs)
+
+
+def test_hp_and_mp_values_line_up_on_the_slash(pygame_setup, monkeypatch):
+    """"150/150" and "9,999/9,999" put their slash at one x; a class
+    without MP shows its dash there."""
+
+    class _Mono:  # every glyph 6 px, so a slash's x is easy to find
+        def get_linesize(self):
+            return 12
+
+        def size(self, text):
+            return (max(1, len(text) * 6), 12)
+
+        def render(self, text, antialias, color):
+            return pygame.Surface(self.size(text))
+
+    cards: list[list[tuple[str, int]]] = []
+    real_text, real_member = pp._Flow.text, pp.PartyPanel._member
+
+    def spy_text(self, font, text, color, tight=False):
+        if cards:
+            cards[-1].append((text, self.x))
+        return real_text(self, font, text, color, tight)
+
+    def spy_member(self, *a, **k):
+        cards.append([])
+        return real_member(self, *a, **k)
+
+    monkeypatch.setattr(pp._Flow, "text", spy_text)
+    monkeypatch.setattr(pp.PartyPanel, "_member", spy_member)
+    party = _mixed_party(late=True)
+    pp.PartyPanel(font=_Mono()).render(pygame.Surface((432, 900)), party,
+                                       pygame.Rect(0, 0, 432, 900))
+    hp_slash, mp_slash = set(), set()
+    for card in cards[:4]:
+        values = [(t, x) for t, x in card if "/" in t]  # HP, then MP if any
+        hp_slash.add(values[0][1] + 6 * values[0][0].index("/"))
+        if len(values) > 1:
+            mp_slash.add(values[1][1] + 6 * values[1][0].index("/"))
+        else:  # the dash sits on the slash
+            mp_slash.add(next(x for t, x in card if t == "—"))
+    assert len(hp_slash) == 1 and len(mp_slash) == 1
