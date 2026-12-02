@@ -193,13 +193,33 @@ class FxTimeline:
         budget: float | None = None,
     ) -> None:
         self.steps = list(steps)
-        self.durations = [self._duration(s, sound_length, sound_on) for s in self.steps]
-        total = sum(self.durations)
-        if budget is not None and total > budget:
-            scale = max(0.0, budget) / total if total > 0 else 0.0
-            self.durations = [d * scale for d in self.durations]
+        self._sound_length = sound_length
+        self._sound_on = sound_on
+        self._budget = budget
+        self._raw = [self._duration(s, sound_length, sound_on) for s in self.steps]
+        self._fit()
         self.index = -1
         self.elapsed = 0.0
+
+    def _fit(self) -> None:
+        total = sum(self._raw)
+        budget = self._budget
+        if budget is not None and total > budget:
+            scale = max(0.0, budget) / total if total > 0 else 0.0
+            self.durations = [d * scale for d in self._raw]
+        else:
+            self.durations = list(self._raw)
+
+    def extend(self, steps: list[FxStep]) -> None:
+        """Play ``steps`` after those already queued (another shot in the
+        same turn); the budget, if any, still holds for the whole. Only a
+        timeline still playing is extended (a finished one would never
+        start the new steps)."""
+        if not steps or self.done:
+            return
+        self.steps.extend(steps)
+        self._raw.extend(self._duration(s, self._sound_length, self._sound_on) for s in steps)
+        self._fit()
 
     @staticmethod
     def _duration(step: FxStep, sound_length: Callable[[str], float], sound_on: bool) -> float:

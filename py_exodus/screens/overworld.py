@@ -403,7 +403,14 @@ class OverworldScreen(BaseScreen):
         self.stats_panel = StatsPanel(asset_mgr=self.asset_mgr)
         self.text_log = TextLog(max_lines=5, wrap_width=64)
 
-        self.cannon_fx: list[dict[str, Any]] = []
+        # Cannon fire in LairWare's order (Fire, UltimaMain.c:1523-1580;
+        # moveshoot, UltimaMisc.c:1245-1278), played in game time as
+        # combat.fx timelines: the steps of the latest shot (tests), the
+        # timeline playing, and the monsters a shot destroyed, still drawn
+        # until their burst is over.
+        self.last_cannon_fx: list[Any] = []
+        self._cannon_timeline: Any = None
+        self._cannon_ghosts: list[dict[str, Any]] = []
         # LairWare shrine (world.shrine): the member at the shrine while its
         # picture is up, and the picture itself (loaded on first use).
         self.shrine_member: int | None = None
@@ -578,6 +585,9 @@ class OverworldScreen(BaseScreen):
 
     def on_enter(self) -> None:
         super().on_enter()
+        # A shot still playing when a screen went over this one (a fight
+        # the same turn) ends with its lines logged, silently.
+        self.flush_cannon_fx(sound=False)
         # Classic AutoSave at each death and at a wipe, wherever the party
         # is (towns, dungeons and fights sit above this screen).
         self.party.autosave_hook = self.autosave
@@ -621,6 +631,14 @@ class OverworldScreen(BaseScreen):
         # Any key ends the main loop's wait (UltimaMain.c:1045-1047); the
         # next wait counts its 60 idle polls afresh.
         self._idle_polls = 0
+
+        # A key during a cannon shot's playback skips it, and is swallowed
+        # (as combat's skip): it never also moves the ship or fires again.
+        # Autoplay never waits on a playback: its key ends it and acts.
+        if self.cannon_fx_playing:
+            self.flush_cannon_fx()
+            if not realtime.autoplay_on(self):
+                return
 
         # Java PeerGemInputAdapter.keyUp (GameScreen.java:1146-1152): while
         # the gem view is up it owns ALL input; any key closes it and
@@ -1605,11 +1623,13 @@ class OverworldScreen(BaseScreen):
 
         if self.game_map is None:
             return
-        if self.audio is not None:
-            self.audio.play_sfx(sfx.CANNON)  # the broadside ($FB, $5A02)
+        from py_exodus.combat import fx
+
         cx, cy = self.party.x, self.party.y
         path: list[tuple[int, int]] = []
-        hit = False
+        # PlaySoundFile("Shoot", TRUE): the broadside ($FB, $5A02), played
+        # async as the ball leaves.
+        steps = fx.sound_step(sfx.CANNON, wait=False)
         for step in range(1, 4):
             tx = (cx + direction.dx * step) % self.game_map.width
             ty = (cy + direction.dy * step) % self.game_map.height
@@ -1625,30 +1645,110 @@ class OverworldScreen(BaseScreen):
             )
             if target is None:
                 continue
-            if self.audio is not None:
-                self.audio.play_sfx(sfx.HIT)  # the ball reaches it, UltimaMain.c:1563
+            # The ball flies over the empty tiles, one DrawMapPause each
+            # (fireloop), then firehit draws it on the monster and the Hit
+            # sound plays, synchronously, always: before the rolls.
+            if path[:-1]:
+                steps.append(fx.FxStep("missile", path=path[:-1], tile=fx.FIRE_TILE))
+            steps.append(fx.FxStep("burst", pos=(tx, ty), tile=fx.FIRE_TILE, sound=sfx.HIT))
             tile_name = str(target.get("tile_name") or target.get("tile") or "").lower()
-            if tile_name == "pirate" and random.randint(0, 255) < 128:
-                break
-            if random.randint(0, 255) < 128:
-                break
+            if (tile_name == "pirate" and random.randint(0, 255) < 128) or random.randint(0, 255) < 128:
+                break  # shrugged off: the ball comes off, the monster stays
+            # ShowHit's burst (0x7A) on it, then "<names> DESTROYED!" and
+            # the monster leaves the map. The game state changes now; the
+            # monster stays drawn until its burst is over.
             self.creatures.remove(target)
+            self._cannon_ghosts.append(dict(target))
             name = plural_name(tile_name, int(target.get("variant", 0) or 0))
-            self.text_log.add_message(f"{str(name).upper()}\nDESTROYED!")  # C64 $5A7F (the name is plural)
-            hit = True
+            steps.append(fx.FxStep("burst", pos=(tx, ty), tile=fx.FIRE_TILE))
+            # C64 $5A7F (the name is plural)
+            steps.append(fx.FxStep("log", text=f"{str(name).upper()}\nDESTROYED!", pos=(tx, ty)))
             break
+        else:
+            # Nothing in range: three tiles of flight, and the shot is gone.
+            steps.append(fx.FxStep("missile", path=list(path), tile=fx.FIRE_TILE))
+        self._play_cannon_fx(steps)
 
-        if path:
-            self.cannon_fx.append(
-                {
-                    "start_pos": (cx, cy),
-                    "path": path,
-                    "target_pos": path[-1],
-                    "hit": hit,
-                    "duration": 0.35,
-                    "timer": 0.35,
-                }
-            )
+    # --- A shot's playback (combat.fx timelines) ---------------------------
+    @property
+    def cannon_fx_playing(self) -> bool:
+        return self._cannon_timeline is not None
+
+    def _cannon_budget(self) -> float | None:
+        """Autoplay never waits on a shot: it squeezes into one autoplay
+        step (as combat's _fx_budget); otherwise it takes its own time."""
+        if not realtime.autoplay_on(self):
+            return None
+        step = getattr(self.manager, "autoplay_step_interval", None)
+        return float(step) if step else 0.0
+
+    def _cannon_sound_on(self) -> bool:
+        """Whether the steps wait for their sounds (LairWare's synchronous
+        PlaySoundFile): not without sound, and never under autoplay."""
+        if self.audio is None or not getattr(self.audio, "enabled", True):
+            return False
+        return not realtime.autoplay_on(self)
+
+    def _cannon_sound_length(self, name: str) -> float:
+        length_of = getattr(self.audio, "sfx_length", None)
+        if callable(length_of):
+            try:
+                return float(length_of(name))
+            except Exception:
+                return 0.0
+        return sfx.sound_length(name)
+
+    def _play_cannon_fx(self, steps: list[Any]) -> None:
+        """Play a shot's steps; a second shot in the same turn (a pirate
+        firing back) plays after the first, as LairWare's synchronous shots
+        do."""
+        from py_exodus.combat import fx
+
+        self.last_cannon_fx = list(steps)
+        if not steps:
+            return
+        timeline = self._cannon_timeline
+        if timeline is not None and not timeline.done:
+            timeline.extend(steps)
+            return
+        self._cannon_timeline = fx.FxTimeline(
+            steps,
+            self._cannon_sound_length,
+            sound_on=self._cannon_sound_on(),
+            budget=self._cannon_budget(),
+        )
+        self._cannon_map = self.map_id
+        finished, started = self._cannon_timeline.start()
+        self._on_cannon_steps(finished, started)
+        if self._cannon_timeline is not None and self._cannon_timeline.done:
+            self._end_cannon_fx()
+
+    def _on_cannon_steps(self, finished: list[Any], started: list[Any], sound: bool = True) -> None:
+        for step in started:
+            if step.kind == "log":
+                if step.text:
+                    self.text_log.add_message(step.text)
+                if step.pos is not None:  # the monster destroyed leaves the map
+                    self._cannon_ghosts = [
+                        g for g in self._cannon_ghosts
+                        if (g.get("x"), g.get("y")) != tuple(step.pos)
+                    ]
+            if sound and step.sound and self.audio is not None:
+                self.audio.play_sfx(step.sound)
+
+    def _end_cannon_fx(self) -> None:
+        self._cannon_timeline = None
+        self._cannon_ghosts = []
+
+    def flush_cannon_fx(self, sound: bool = True) -> None:
+        """End a shot's playback at once: the steps not yet shown are
+        skipped, their sounds asked for together (one event, played in
+        order; none with ``sound`` False) and their lines logged."""
+        timeline = self._cannon_timeline
+        if timeline is not None:
+            rest = timeline.skip()
+            self._on_cannon_steps(rest, rest, sound=sound)
+        self._end_cannon_fx()
 
     def begin_shrine(self) -> None:
         """LairWare Enter on an Ambrosia shrine: "Who enters?-" (1-4)."""
@@ -2308,8 +2408,11 @@ class OverworldScreen(BaseScreen):
         if abs(rx) > 5 or abs(ry) > 5:  # off the 11x11 screen
             return
         dx, dy = (rx > 0) - (rx < 0), (ry > 0) - (ry < 0)
-        if self.audio is not None:
-            self.audio.play_sfx(sfx.CANNON)  # a pirate's broadside ($FB, $7987)
+        from py_exodus.combat import fx
+
+        # PlaySoundFile("Shoot", TRUE): a pirate's broadside ($FB, $7987),
+        # async, then the ball (0x7A) one tile per DrawMapPause.
+        steps = fx.sound_step(sfx.CANNON, wait=False)
         w, h = self.game_map.width, self.game_map.height
         # LairWare traces the shot over the screen DrawMap just drew, where
         # every tile hidden from the party is void (0x48, UltimaGraphics.c:
@@ -2325,7 +2428,8 @@ class OverworldScreen(BaseScreen):
         )
         x, y = c["x"], c["y"]
         path: list[tuple[int, int]] = []
-        hit = False
+        struck: list[int] = []
+        reached = False
         for _ in range(3):
             x, y = x + dx, y + dy
             if abs(self.party.x - x) > 5 or abs(self.party.y - y) > 5:
@@ -2337,24 +2441,36 @@ class OverworldScreen(BaseScreen):
                 break
             path.append((x % w, y % h))
             if (x, y) == (self.party.x, self.party.y):
-                hit = True
-                self._lw_bomb_party()
+                reached = True
+                struck = self._lw_bomb_party()
                 break
         if path:
-            self.cannon_fx.append({"start_pos": (c["x"], c["y"]), "path": path,
-                                   "target_pos": path[-1], "hit": hit,
-                                   "duration": 0.35, "timer": 0.35})
+            steps.append(fx.FxStep("missile", path=list(path), tile=fx.FIRE_TILE))
+        # BombTrap at the party (UltimaMain.c:1728-1742): each living member
+        # in turn takes the Hit sound, synchronously (their row inverted in
+        # LairWare; here the burst on the ship).
+        party_pos = (self.party.x, self.party.y)
+        for _ in struck:
+            steps.append(fx.FxStep("burst", pos=party_pos, tile=fx.FIRE_TILE, sound=sfx.HIT))
+        self._play_cannon_fx(steps)
+        if reached:
+            if self.party.is_party_dead():
+                self.flush_cannon_fx()  # the shot plays out at once, before the end
+            self.check_party_death()
 
-    def _lw_bomb_party(self) -> None:
-        for m in self.party.members:
+    def _lw_bomb_party(self) -> list[int]:
+        """BombTrap's damage (UltimaMain.c:1728-1742): every living member
+        loses (rand & 0x77) + 8. Returns the members struck, in order; their
+        Hit sounds play in the shot's timeline."""
+        struck: list[int] = []
+        for i, m in enumerate(self.party.members):
             if m.is_disabled():  # CheckAlive
                 continue
-            if self.audio is not None:
-                self.audio.play_sfx(sfx.HIT)  # BombTrap, UltimaMain.c:1734
+            struck.append(i)
             m.apply_damage((random.randint(0, 255) & 0x77) + 8, True)
             if m.hp < 1 and not m.is_dead():  # HPSubtract: under 1 is dead
                 m.status = Status.DEAD
-        self.check_party_death()
+        return struck
 
     def _trigger_combat(self, creature_name: str, creature: dict[str, Any] | None = None) -> None:
         """Initiate tactical combat screen with creature.
@@ -2366,6 +2482,9 @@ class OverworldScreen(BaseScreen):
         """
         if self.asset_mgr is None:
             return
+        # The turn's shots end before the fight: their lines go to the log
+        # first; the fight's own warble would cut their sounds off.
+        self.flush_cannon_fx(sound=False)
 
         c_tile = creature_name.lower()
         # Ambrosia's horses and jester fight as themselves: AttackCode takes
@@ -2652,13 +2771,15 @@ class OverworldScreen(BaseScreen):
 
         self._main_loop_polls(dt)
 
-        if self.cannon_fx:
-            remaining_fx: list[dict[str, Any]] = []
-            for fx in self.cannon_fx:
-                fx["timer"] -= dt
-                if fx["timer"] > 0:
-                    remaining_fx.append(fx)
-            self.cannon_fx = remaining_fx
+        if self._cannon_timeline is not None and getattr(self, "_cannon_map", self.map_id) != self.map_id:
+            self.flush_cannon_fx(sound=False)  # the map changed under it
+        if self._cannon_timeline is not None:
+            # Game time, as the sounds run; autoplay squeezes a shot into
+            # its step through the budget (_cannon_budget).
+            finished, started = self._cannon_timeline.advance(dt)
+            self._on_cannon_steps(finished, started)
+            if self._cannon_timeline is not None and self._cannon_timeline.done:
+                self._end_cannon_fx()
 
     def _main_loop_polls(self, dt: float) -> None:
         """LairWare main loop (UltimaMain.c:1040-1056)::
@@ -2709,58 +2830,50 @@ class OverworldScreen(BaseScreen):
             and not self.text_log.is_waiting_for_input
             and not self.is_finished
             and self.party.is_anyone_alive()
+            # LairWare's shot is synchronous: the wait starts once it ends
+            # (autoplay's own pace is never held: realtime.autoplay_on).
+            and not (self.cannon_fx_playing and not realtime.autoplay_on(self))
         )
 
     def _render_cannon_fx(self, surface: pygame.Surface) -> None:
-        """Render active cannonball projectiles and hit/splash effects."""
-        if not self.cannon_fx or self.game_map is None:
+        """The step of a shot showing: the ball on its tile of the flight
+        (one tile per DrawMapPause), or on the monster or ship it reached,
+        or the burst on a monster destroyed."""
+        timeline = self._cannon_timeline
+        step = timeline.current if timeline is not None else None
+        if step is None or self.game_map is None:
             return
+        if step.kind == "missile" and step.path:
+            i = min(len(step.path) - 1, int(timeline.progress() * len(step.path)))
+            self._blit_cannon_ball(surface, step.path[i], step.tile)
+        elif step.kind == "burst" and step.pos is not None:
+            self._blit_cannon_ball(surface, step.pos, step.tile)
+
+    def _blit_cannon_ball(self, surface: pygame.Surface, pos: tuple[int, int], tile: str) -> None:
+        from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
+
         half = 5
-        wrap = self.game_map.border_behavior == "wrap"
-        map_w, map_h = self.game_map.width, self.game_map.height
-
-        def _to_px(wx: int, wy: int) -> tuple[int, int]:
-            dx = wx - self.party.x
-            dy = wy - self.party.y
-            if wrap:
-                if dx > map_w // 2:
-                    dx -= map_w
-                elif dx < -(map_w // 2):
-                    dx += map_w
-                if dy > map_h // 2:
-                    dy -= map_h
-                elif dy < -(map_h // 2):
-                    dy += map_h
-            return (
-                (half + dx) * TILE_SIZE + TILE_SIZE // 2,
-                (half + dy) * TILE_SIZE + TILE_SIZE // 2,
-            )
-
-        for fx in self.cannon_fx:
-            duration = fx.get("duration", 0.35)
-            timer = fx.get("timer", 0.0)
-            progress = max(0.0, min(1.0, 1.0 - (timer / duration))) if duration > 0 else 1.0
-            t_travel = min(1.0, progress / 0.7)
-            sx, sy = _to_px(*fx["start_pos"])
-            tx, ty = _to_px(*fx["target_pos"])
-            cur_x = int(round(sx + (tx - sx) * t_travel))
-            cur_y = int(round(sy + (ty - sy) * t_travel))
-
-            if progress < 0.75:
-                pygame.draw.circle(surface, (255, 96, 32), (cur_x, cur_y), 3)
-                pygame.draw.circle(surface, (255, 255, 255), (cur_x, cur_y), 1)
-
-            if progress >= 0.6:
-                if fx.get("hit"):
-                    if self.asset_mgr is not None:
-                        fire_surf = self.asset_mgr.get_tile_surface("fire")
-                        surface.blit(fire_surf, (tx - TILE_SIZE // 2, ty - TILE_SIZE // 2))
-                    else:
-                        pygame.draw.circle(surface, (255, 80, 20), (tx, ty), 6)
-                        pygame.draw.circle(surface, (255, 220, 60), (tx, ty), 3)
-                else:
-                    pygame.draw.circle(surface, (120, 220, 255), (tx, ty), 5, 1)
-                    pygame.draw.circle(surface, (255, 255, 255), (tx, ty), 3, 1)
+        dx, dy = pos[0] - self.party.x, pos[1] - self.party.y
+        if self.game_map.border_behavior == "wrap":
+            map_w, map_h = self.game_map.width, self.game_map.height
+            dx = (dx + map_w // 2) % map_w - map_w // 2
+            dy = (dy + map_h // 2) % map_h - map_h // 2
+        if abs(dx) > half or abs(dy) > half:
+            return
+        left, top = (half + dx) * TILE_SIZE, (half + dy) * TILE_SIZE
+        if self.asset_mgr is not None:
+            try:
+                img = self.asset_mgr.get_tile_surface(tile)
+                if img is not None:
+                    surface.blit(img, (left, top))
+                    return
+            except Exception:
+                pass
+        draw_hit_orb(
+            surface,
+            (left + TILE_SIZE // 2, top + TILE_SIZE // 2),
+            HIT_ORB_COLOURS.get(tile, HIT_ORB_COLOURS["fire"]),
+        )
 
     def render(self, surface: pygame.Surface) -> None:
         surface.fill(EGA_BLACK)
@@ -2780,7 +2893,7 @@ class OverworldScreen(BaseScreen):
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
-                    monsters=self.creatures,
+                    monsters=self.creatures + self._cannon_ghosts,
                     # moongate model per refs (GBC funcs5.c:1134-1152; LW
                     # UltimaMisc.c:1511-1560; NES Bank0F MoonGateTbl:734-771):
                     # the kwarg is the SLOW phase — only site[trammel] renders.
@@ -2812,7 +2925,7 @@ class OverworldScreen(BaseScreen):
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
-                    monsters=self.creatures,
+                    monsters=self.creatures + self._cannon_ghosts,
                     # Same SLOW-phase gate visibility contract as above.
                     moon_phase=self.trammel_phase,
                 )
