@@ -1,0 +1,88 @@
+{
+  "source": "Ultima III: Exodus (C64, 1983), music by Kenneth W. Arnold",
+  "renderer": "sidplayfp reSIDfp, MOS 6581, NTSC; scripts/render_sid_music.py",
+  "sample_rate": 44100,
+  "samples_per_tick": 735.3302,
+  "songs": {
+    "01": {
+      "name": "Sosaria (the overworld)",
+      "ticks": 7921,
+      "samples": 5824551,
+      "seconds": 132.076,
+      "loops": true,
+      "lufs": -17.0
+    },
+    "02": {
+      "name": "towns",
+      "ticks": 3841,
+      "samples": 2824403,
+      "seconds": 64.045,
+      "loops": true,
+      "lufs": -18.5
+    },
+    "03": {
+      "name": "castles",
+      "ticks": 2593,
+      "samples": 1906711,
+      "seconds": 43.236,
+      "loops": true,
+      "lufs": -16.7
+    },
+    "04": {
+      "name": "dungeons",
+      "ticks": 1283,
+      "samples": 943429,
+      "seconds": 21.393,
+      "loops": true,
+      "lufs": -16.3
+    },
+    "05": {
+      "name": "combat",
+      "ticks": 2881,
+      "samples": 2118486,
+      "seconds": 48.038,
+      "loops": true,
+      "lufs": -16.9
+    },
+    "06": {
+      "name": "shops",
+      "ticks": 961,
+      "samples": 706652,
+      "seconds": 16.024,
+      "loops": true,
+      "lufs": -17.7
+    },
+    "07": {
+      "name": "Castle Fire (Exodus's castle)",
+      "ticks": 4491,
+      "samples": 3302369,
+      "seconds": 74.884,
+      "loops": true,
+      "lufs": -18.1
+    },
+    "08": {
+      "name": "Lord British",
+      "ticks": 961,
+      "samples": 718825,
+      "seconds": 16.3,
+      "loops": false,
+      "lufs": -17.4
+    },
+    "0a": {
+      "name": "shrines, the Time Lord, fountains, the rod, a peer at a gem, the end",
+      "ticks": 961,
+      "samples": 706652,
+      "seconds": 16.024,
+      "loops": true,
+      "lufs": -16.8
+    },
+    "0b": {
+      "name": "Ambrosia",
+      "ticks": 1153,
+      "samples": 847836,
+      "seconds": 19.225,
+      "loops": true,
+      "lufs": -18.4
+    }
+  }
+}

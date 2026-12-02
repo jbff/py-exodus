@@ -7,8 +7,15 @@ from the material below, which keeps its own terms.
 
 *Ultima III: Exodus* (1983), its design, story, names and original content
 are copyright Richard Garriott / Origin Systems and their successors
-(Electronic Arts). The soundtrack (`assets/sound/*.ogg`) is the original
-game's music, transcoded. The sound effects (`assets/sound/u3_*.wav`) are
+(Electronic Arts). The MIDI soundtrack (`assets/sound/*.ogg`) is the
+original game's music, transcoded. The SID soundtrack
+(`assets/music/sid/*.ogg`) is the C64 release's music, composed by Kenneth
+W. Arnold (copyright 1983 Origin Systems): recordings of the game's own
+music driver and scores played by sidplayfp (libsidplayfp's reSIDfp
+emulation of the MOS 6581 SID, GPL; only its audio output is shipped),
+cut to loops and normalised by `scripts/render_sid_music.py`
+(py-exodus's own code, MIT). The game's program and the `.sid` file it is
+rendered from are not shipped. The sound effects (`assets/sound/u3_*.wav`) are
 py-exodus's regenerations of the original game's speaker sounds: their
 designs are Origin Systems', and `scripts/gen_original_sfx.py` (py-exodus's
 own code, MIT) rebuilds each from its algorithm; nothing of the original is
