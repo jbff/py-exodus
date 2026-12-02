@@ -145,26 +145,50 @@ def test_main_menu_plays_no_crackle(am):
 
 
 def test_the_intro_plays_the_originals_title_sounds(am):
-    """User ruling 2026-12-01: the original's title sounds. Each pass of
-    each dissolve is the original's crackle of clicks ($84D5), and its
-    static burst ($8575) falls between the two pictures; nothing else
-    sounds (the dragon's breath has none) and no music plays before the
-    View."""
+    """User ruling 2026-12-01: the original's title sounds. Each dissolve
+    plays the C64's dissolve sound once, from its first pass (not a click
+    per pass, which the one-sound-at-a-time rule thinned to a stutter),
+    and the static burst ($8575) falls between the two pictures as the
+    first ends; nothing else sounds (the dragon's breath has none) and no
+    music plays before the View."""
     from py_exodus import audio as sfx
 
     audio = FakeAudio()
     scr = IntroScreen(asset_mgr=am, audio=audio)
     scr.on_enter()
     scr.render(pygame.Surface((960, 600)))
-    _run(scr, 40.0)  # both dissolves, the signature, the duel, the breath
+    frames: dict[str, int] = {}
+    for frame in range(40 * 60):  # both dissolves, the signature, the duel, the breath
+        scr.update(1 / 60)
+        for _, name in audio.log:
+            frames.setdefault(name, frame)
     assert not scr.in_view
     names = [name for kind, name in audio.log]
     assert {kind for kind, _ in audio.log} == {"sfx"}
-    static = names.index(sfx.INTRO_STATIC)
-    assert names.count(sfx.INTRO_STATIC) == 1
-    passes = len(range(-32767, 32768, 1536))
-    assert names[:static] == [sfx.INTRO_DISSOLVE] * passes
-    assert names[static + 1:] == [sfx.INTRO_DISSOLVE] * passes
+    assert names == [sfx.INTRO_DISSOLVE_1, sfx.INTRO_STATIC, sfx.INTRO_DISSOLVE_2]
+    # The static comes as the first picture (and its sound) is done.
+    first = (frames[sfx.INTRO_STATIC] - frames[sfx.INTRO_DISSOLVE_1]) / 60
+    assert abs(first - sfx.sound_length(sfx.INTRO_DISSOLVE_1)) < 2 / 60
+
+
+@pytest.mark.parametrize("art, sound, seconds", [
+    (intro_mod.TITLE_ART, "u3_intro_dissolve1", 6.620),
+    (intro_mod.ULTIMA_ART, "u3_intro_dissolve2", 5.630),
+])
+def test_each_dissolve_lasts_as_long_as_its_sound(am, art, sound, seconds):
+    """The C64's dissolves run 6.620 s and 5.630 s (c64-u3 SFX_CATALOG,
+    EXOD $84D5); the passes are paced to fit, so picture and sound end
+    together."""
+    from py_exodus import audio as sfx
+
+    assert sfx.sound_length(sound) == pytest.approx(seconds, abs=0.001)
+    audio = FakeAudio()
+    scr = IntroScreen(asset_mgr=am, audio=audio)
+    scr.render(pygame.Surface((960, 600)))
+    waits = list(scr._dissolve(art, scr._rect(5, 1, 30, 9), 8))
+    assert len(waits) == IntroScreen.DISSOLVE_PASSES
+    assert sum(waits) * intro_mod.TICK == pytest.approx(seconds, abs=0.001)
+    assert audio.log == [("sfx", sound)]
 
 
 def test_the_intro_is_silent_with_sound_off(am):

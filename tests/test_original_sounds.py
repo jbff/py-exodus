@@ -99,8 +99,11 @@ def _generator():
 
 
 def test_the_sound_effects_are_the_generators_and_nothing_else():
-    """assets/sound holds the music and the generator's WAVs, no other."""
-    shipped = {s.name for s in _generator().catalogue() if s.shipped}
+    """assets/sound holds the music, the generator's WAVs and the C64's
+    recorded title dissolves, no other."""
+    generated = {s.name for s in _generator().catalogue() if s.shipped}
+    assert not generated & sfx.RECORDED_SOUNDS
+    shipped = generated | sfx.RECORDED_SOUNDS
     assert shipped == set(sfx.SOUND_EFFECTS)
     wavs = {p.stem for p in SOUND_DIR.glob("*.wav")}
     assert wavs == shipped
@@ -124,7 +127,7 @@ def test_every_sound_constant_the_code_plays_ships():
     text = "\n".join(p.read_text(encoding="utf-8") for p in Path("py_exodus").rglob("*.py")
                      if p.name != "audio.py")
     # (sfx.SONG_* are the original's song numbers: music, not sounds.)
-    used = {getattr(sfx, n) for n in re.findall(r"\bsfx\.(?!SONG_)([A-Z][A-Z_]+)\b", text)}
+    used = {getattr(sfx, n) for n in re.findall(r"\bsfx\.(?!SONG_)([A-Z][A-Z0-9_]+)\b", text)}
     assert used <= set(sfx.SOUND_EFFECTS)
     used |= {sfx.attack_sound(n) for n in range(4)}  # combat_screen: attack_sound(slot)
     used |= {spell_sound(s) for s in Spell}  # spell_cast_sounds
@@ -144,6 +147,17 @@ def test_the_committed_wavs_regenerate_exactly():
             assert (w.getframerate(), w.getsampwidth(), w.getnchannels()) == (44100, 2, 1)
     first = gen.flips_for(gen.catalogue()[6])  # the hit: noise
     assert gen.flips_for(gen.catalogue()[6]) == first
+
+
+@pytest.mark.parametrize("name, seconds", [("u3_intro_dissolve1", 6.620), ("u3_intro_dissolve2", 5.630)])
+def test_the_recorded_dissolves_are_the_c64s(name, seconds):
+    """The c64-u3 renders of EXOD $84D5, one per logo: the same format as
+    the generator's, and the C64 routine's length (+25 ms pad)."""
+    assert name in sfx.RECORDED_SOUNDS
+    with wave.open(str(SOUND_DIR / f"{name}.wav")) as w:
+        assert (w.getframerate(), w.getsampwidth(), w.getnchannels()) == (44100, 2, 1)
+        assert w.getnframes() / w.getframerate() == pytest.approx(seconds, abs=0.001)
+    assert name not in sfx.PLAY_IF_IDLE  # one sound for the whole dissolve, never skipped
 
 
 @pytest.mark.parametrize("name, flips, ms", [
@@ -193,7 +207,8 @@ class _Channel:
 class _Snd:
     LENGTHS = {sfx.WALK: 0.05, sfx.RIDE: 0.09, sfx.HIT: 0.14, sfx.FAIL: 0.07,
                sfx.SWOOSH: 0.16, sfx.CANNON: 0.17, sfx.ERROR: 0.1, sfx.WHAT: 0.09,
-               sfx.STEP: 0.005, sfx.FORCE_FIELD: 0.065, sfx.INTRO_DISSOLVE: 0.068,
+               sfx.STEP: 0.005, sfx.FORCE_FIELD: 0.065,
+               sfx.INTRO_DISSOLVE_1: 6.62, sfx.INTRO_DISSOLVE_2: 5.63,
                sfx.INTRO_STATIC: 0.57, **{attack_sound(n): 0.4 for n in range(4)}}
 
     def __init__(self, log, name):
@@ -374,7 +389,7 @@ def test_short_sounds_play_over_the_music(mixer):
     am, tick = mixer.am, mixer.tick
     am.play_music("wander")
     for name in (sfx.WALK, sfx.HIT, sfx.SWOOSH, sfx.FAIL, sfx.ERROR, sfx.WHAT, sfx.FORCE_FIELD,
-                 sfx.CANNON, sfx.STEP, attack_sound(3), sfx.INTRO_DISSOLVE, sfx.INTRO_STATIC):
+                 sfx.CANNON, sfx.STEP, attack_sound(3), sfx.INTRO_STATIC):
         am.play_sfx(name)
         tick(1.0)
     assert ("music", "pause") not in mixer.log
@@ -457,7 +472,9 @@ def test_a_new_screen_starts_with_no_sound_left_over(pygame_setup, asset_mgr, mi
     assert mixer.played() == [sfx.SIREN, sfx.SHRINE, sfx.EVOCARE]
 
 
-def test_skipping_the_intro_leaves_no_click_for_the_next_screen(pygame_setup, asset_mgr, mixer):
+def test_skipping_the_intro_stops_its_dissolve(pygame_setup, asset_mgr, mixer):
+    """The first dissolve's sound plays once, as one sound; a key that
+    skips to the View cuts it off and leaves nothing waiting."""
     from py_exodus.screens.intro import IntroScreen
     from py_exodus.state_machine import StateMachine
 
@@ -466,20 +483,22 @@ def test_skipping_the_intro_leaves_no_click_for_the_next_screen(pygame_setup, as
     sm.set_screen(intro)
     sm.render = lambda *a: None
     surf = pygame.Surface((960, 600))
-    for _ in range(90):
+    for _ in range(240):  # into the first dissolve
         intro.render(surf)
         sm.update(1 / 60)
         mixer.tick()
-    assert sfx.INTRO_DISSOLVE in mixer.played()
-    mixer.tick(1.0)
-    mixer.am.play_sfx(sfx.INTRO_STATIC)
-    mixer.am.play_sfx(sfx.INTRO_DISSOLVE)  # waiting as the key comes
+    assert mixer.played() == [sfx.INTRO_DISSOLVE_1]
+    assert mixer.am.sfx_busy()
+    mixer.am.play_sfx(sfx.INTRO_STATIC)  # waiting as the key comes
     sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, unicode=" "))
     for _ in range(5):
         sm.update(1 / 60)
     assert intro.in_view  # the View: the intro's own next screen
     assert not mixer.am._sfx_queue
-    assert ("stop", sfx.INTRO_STATIC) in mixer.log
+    assert ("stop", sfx.INTRO_DISSOLVE_1) in mixer.log
+    assert not mixer.am.sfx_busy()
+    mixer.tick(10.0)
+    assert mixer.played() == [sfx.INTRO_DISSOLVE_1]
 
 
 # --- The dungeon ------------------------------------------------------------

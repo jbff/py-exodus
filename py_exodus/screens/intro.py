@@ -348,18 +348,32 @@ class IntroScreen(BaseScreen):
         except KeyError:
             return None
 
-    def _dissolve(self, name: str, rect: pygame.Rect, ticks: int, chunk: int) -> Iterator[float]:
+    #: Each dissolve's sound and its length in seconds, should its WAV be
+    #: missing: the C64's routine, a click per byte drawn ($84D5), 6.620 s
+    #: for the first logo and 5.630 s for the second (c64-u3 SFX_CATALOG).
+    DISSOLVE_SOUNDS = {TITLE_ART: (sfx.INTRO_DISSOLVE_1, 6.620), ULTIMA_ART: (sfx.INTRO_DISSOLVE_2, 5.630)}
+    #: The passes of a dissolve: its chance rises 1536 a pass.
+    DISSOLVE_PASSES = len(range(-32767, 32768, 1536))
+
+    def _dissolve(self, name: str, rect: pygame.Rect, chunk: int) -> Iterator[float]:
         """FadeOnExodusUltima: each pass copies each chunk of the picture
-        with chance (pass + 32767) / 65535, pass rising by 1536."""
+        with chance (pass + 32767) / 65535, pass rising by 1536.
+
+        The C64's dissolve sound plays once from the first pass, and the
+        passes are paced to its length, so the picture and the sound end
+        together."""
         import numpy as np
 
+        sound, fallback = self.DISSOLVE_SOUNDS[name]
+        seconds = sfx.sound_length(sound) or fallback
+        ticks = seconds / TICK / self.DISSOLVE_PASSES
         img = pygame.surfarray.array3d(self._scaled(name, rect.size))
         rng = np.random.default_rng()
         w, h = rect.size
         cw = (w + chunk - 1) // chunk
+        self._sfx(sound)
         p = -32767
         while p < 32768:
-            self._sfx(sfx.INTRO_DISSOLVE)  # the original's click per byte drawn ($84D5)
             keep = rng.integers(-32767, 32768, size=(cw, h)) < p
             mask = np.repeat(keep, chunk, axis=0)[:w]
             frame = np.where(mask[..., None], img, 0).astype(np.uint8)
@@ -378,11 +392,11 @@ class IntroScreen(BaseScreen):
         self._draw(STALACTITES_ART, self._rect(1, 19, 39, 21.125))
         self._fighters(2, -25)
         yield 80
-        yield from self._dissolve(TITLE_ART, self._rect(5.25, 1.25, 34.75, 9.625), 5, 8)
+        yield from self._dissolve(TITLE_ART, self._rect(5.25, 1.25, 34.75, 9.625), 8)
         # The original's static burst ($8575) between its title's dissolves.
         self._sfx(sfx.INTRO_STATIC)
         yield 60
-        yield from self._dissolve(ULTIMA_ART, self._rect(7.25, 9.9375, 32.75, 15.5625), 4, 4)
+        yield from self._dissolve(ULTIMA_ART, self._rect(7.25, 9.9375, 32.75, 15.5625), 4)
         yield 120
         self._draw("intro/by.png", self._rect(11.25, 15.75, 12.875, 17.1875))
         yield 10
