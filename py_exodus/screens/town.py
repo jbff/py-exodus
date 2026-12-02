@@ -13,6 +13,7 @@ from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     Direction,
     Status,
+    TileEffect,
     Transport,
 )
 from py_exodus.entities.party import PartyDeathException
@@ -42,6 +43,7 @@ from py_exodus.world import doors as door_module
 from py_exodus.world import portal_entry
 from py_exodus.world import realtime
 from py_exodus.world import tile_effects
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -466,10 +468,18 @@ class TownScreen(BaseScreen):
             # caller is CombatScreen.java:937) — no speed roll on town moves.
             self.avatar_x = nx
             self.avatar_y = ny
-            # ValidDir's Step (UltimaMain.c:3216) dropped (user ruling 2026-12-01).
+            # The step's two footstep ticks ($710A), the force field's buzz
+            # first when the marked party walks through one ($7143); onto
+            # lava they follow its burn, as in the original.
+            entered = self.game_map.get_tile(nx, ny)
+            lava = getattr(entered, "effect", None) in (TileEffect.LAVA, TileEffect.FIRE)
+            if not lava:
+                self._step_sound(entered)
             # LairWare ValidDir (UltimaMain.c:3194-3207) burns on the step
             # ONTO lava, so the effect is the entered tile's, on a move only.
-            self._finish_turn(self.game_map.get_tile(nx, ny))
+            self._finish_turn(entered)
+            if lava:
+                self._step_sound(entered)
             if (nx == 0 or ny == 0) and not self.party.is_party_dead():
                 self._exit_town()  # Routine6E35, UltimaMisc.c:1365-1369
         else:
@@ -490,10 +500,18 @@ class TownScreen(BaseScreen):
             if self.check_party_death():
                 return
             if self.audio is not None:
-                self.audio.play_sfx("Error1")  # NoGo, UltimaMain.c:3280 (Bump, user ruling 2026-12-01)
+                self.audio.play_sfx(sfx.ERROR)  # INVALID MOVE! ($5209)
             # A refused step still takes the turn: LairWare's NoGo, then the
             # main loop's Routine6E35 (UltimaMain.c:1057-1091, 1203-1215).
             self._finish_turn(None)
+
+    def _step_sound(self, tile) -> None:
+        """Two footstep ticks ($F6 twice), the force field's buzz first."""
+        if self.audio is None:
+            return
+        if getattr(tile, "rule", "") == "energy":
+            self.audio.play_sfx(sfx.FORCE_FIELD)
+        self.audio.play_sfx(sfx.WALK)
 
     def _start_exodus_combat(self, npc: Any) -> None:
         """Battle a hostile ATTACK_AVATAR person (any town; LW AttackCode)."""
@@ -623,14 +641,14 @@ class TownScreen(BaseScreen):
             # and heard, harmless.
             under = self.game_map.get_tile(self.avatar_x + xs - 5, self.avatar_y + ys - 5)
             if self.audio is not None and str(getattr(under, "name", "")).lower() == "floor":
-                self.audio.play_sfx("Hit")
+                self.audio.play_sfx(sfx.HIT)
             return
         self.text_log.add_message("A fireball strikes the party!")
         for m in list(self.party.members):
             if m.is_disabled():  # BombTrap: CheckAlive members only
                 continue
             if self.audio is not None:
-                self.audio.play_sfx("Hit")  # BombTrap, UltimaMain.c:1734
+                self.audio.play_sfx(sfx.HIT)  # BombTrap, UltimaMain.c:1734
             m.apply_damage((random.randint(0, 255) & 0x77) + 8)
 
     # LW ValidMonsterDir (UltimaMisc.c:263-272): land people walk only on
@@ -854,9 +872,11 @@ class TownScreen(BaseScreen):
 
         reason = target.character.lord_british_refusal()
         if reason is None and target.character.meet_lord_british():
-            # Silent (user 2026-12-01): LairWare's LBLevelRise (Transact,
-            # UltimaMain.c:2392) is a bell, not the original game's sound.
+            # THOU ART GREATER: the original's warble $FD($80,$40) ($67DF;
+            # LairWare's LBLevelRise, Transact, UltimaMain.c:2392).
             self.text_log.add_message("Lord British says:\n'Thou hast been advanced!'")
+            if self.audio is not None:
+                self.audio.play_sfx(sfx.LEVEL_UP)
         else:
             # LairWare Transact (UltimaMain.c:2357-2380): messages 91, 263, 92, 93.
             text = _LB_REFUSALS.get(reason or "experience")
@@ -941,7 +961,10 @@ class TownScreen(BaseScreen):
                     self.text_log.add_message("Thou dost mount a fine steed! (Transport is now Horse)")
                 elif h_type or "heal" in name_l or "cure" in name_l or "resurrect" in name_l:
                     if active is not None:
-                        # SpellNoize's Heal dropped (user ruling 2026-12-01).
+                        # SpellNoize: the original's warble $FD($C0,$80)
+                        # (LairWare UltimaMisc.c:2217, "was Whine(0xC0,0x80)").
+                        if self.audio is not None:
+                            self.audio.play_sfx(sfx.HEAL)
                         if "cure" in h_type or "cure" in name_l:
                             active.character.status = Status.GOOD
                             self.text_log.add_message(f"{active.name} has been cured of poison!")
@@ -1210,7 +1233,7 @@ class TownScreen(BaseScreen):
         if not portal_entry.enter_portal(self, self.avatar_x, self.avatar_y):
             # Java GameScreen.java:538-556 — no portal on the tile: E falls
             # through SILENTLY to the keyUp tail, which consumes the turn.
-            # LairWare's Enter in a town is What() (UltimaMain.c:1405), silent (user ruling 2026-12-01).
+            # Enter in a town is What() (UltimaMain.c:1405): the WHAT? beep ($FE).
             self.what_tone()
             self._consume_pass_turn()
 
@@ -1374,7 +1397,8 @@ class TownScreen(BaseScreen):
         if oy == y:
             self.text_log.add_message("No effect.")
             return
-        # Yell's Invocation dropped (user ruling 2026-12-01).
+        if self.audio is not None:  # past the serpent: $FD($C0,$40) ($69BD)
+            self.audio.play_sfx(sfx.EVOCARE)
         self.avatar_y = oy
 
     def update(self, dt: float) -> None:

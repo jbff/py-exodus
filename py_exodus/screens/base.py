@@ -5,6 +5,7 @@ from abc import ABC
 from typing import Any
 
 import pygame
+from py_exodus import audio as sfx
 
 
 class BaseScreen(ABC):
@@ -46,15 +47,19 @@ class BaseScreen(ABC):
         self.next_screen = self.return_screen
 
     def error_tone(self) -> None:
-        """LairWare's ErrorTone (UltimaSound.m:59-61), the beep at a refusal:
-        Error1. What2 and NotHere play it too (UltimaMain.c:2776-2784)."""
+        """The original's error buzz ($FF) at a refusal: INVALID MOVE!,
+        <-WHAT?, NOT HERE! (LairWare's ErrorTone, What2 and NotHere,
+        UltimaMain.c:2776-2784)."""
         audio = getattr(self, "audio", None)
         if audio is not None:
-            audio.play_sfx("Error1")
+            audio.play_sfx(sfx.ERROR)
 
     def what_tone(self) -> None:
-        """LairWare's What() (UltimaMain.c:2771-2774). Silent: its Error2
-        is LairWare's own (user ruling 2026-12-01). Kept so the call sites stay."""
+        """The original's WHAT? beep ($FE), LairWare's What()
+        (UltimaMain.c:2771-2774, "was 0xFE")."""
+        audio = getattr(self, "audio", None)
+        if audio is not None:
+            audio.play_sfx(sfx.WHAT)
 
     def check_party_death(self) -> bool:
         """Route a fully-dead party to the StartScreen game over.

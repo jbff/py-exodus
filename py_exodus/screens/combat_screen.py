@@ -44,6 +44,7 @@ from py_exodus.ui.text_log import (
     TextLog,
     get_hud_font,
 )
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -183,9 +184,10 @@ class CombatScreen(BaseScreen):
         if self.audio is not None:
             self.audio.play_music("combat")
             if not self._combat_start_played:
-                # The board drawn, the fight begins (UltimaSpellCombat.c:915).
+                # The board drawn, the fight begins: the original's warbles
+                # ($7F59-$7F68).
                 self._combat_start_played = True
-                self.audio.play_sfx("CombatStart")
+                self.audio.play_sfx(sfx.COMBAT_START)
 
     def on_exit(self) -> None:
         super().on_exit()
@@ -327,7 +329,7 @@ class CombatScreen(BaseScreen):
         elif event.key == pygame.K_w:  # Wear armor
             self._prompt_wear_armor()
         elif pygame.K_a <= event.key <= pygame.K_z and event.key != pygame.K_v:
-            # Any other letter: LairWare's "NOT USABLE CMD!" (its Error2 silent, user ruling 2026-12-01)
+            # Any other letter: "NOT USABLE CMD!" and the WHAT? beep ($FE)
             # (UltimaSpellCombat.c:1070-1072); the member keeps the turn.
             # (V is LairWare's Volume, which the port's combat lacks.)
             self.what_tone()
@@ -460,6 +462,8 @@ class CombatScreen(BaseScreen):
                 # top-up already does.
                 if not debug.CHEATS.full_mp and char.mp < found_spell.cost:
                     self.text_log.add_message("Thou dost not have enough magic points!")
+                    if self.audio is not None:
+                        self.audio.play_sfx(sfx.ERROR)  # M.P. TOO LOW! ($5407)
                     return
 
                 def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
@@ -698,18 +702,19 @@ class CombatScreen(BaseScreen):
                     "timer": 0.35,
                 }
 
-            # Phase 1: cast flash + the casting sound; bolt & logs wait until
-            # the flash ends. The outcome (Ouch, or a Hit per target struck)
-            # follows in sequence, the first as a bolt's hit tile shows
-            # (half way through its fx), then one every SFX_GAP.
+            # Phase 1: cast flash + the spell's cast sound; bolt & logs wait
+            # until the flash ends. The outcome (FAILED!'s chirp, or a hit
+            # per target struck) follows in sequence, the first as a bolt's
+            # hit tile shows (half way through its fx), then one every
+            # SFX_GAP; the audio layer plays each after the last ends.
             self.flash_timer = 0.15
             self._anim_stage = "cast_flash"
             if self.audio is not None:
                 while self._sfx_queue:  # a previous cast's, not yet played
                     self._play_queued_sfx(float("inf"))
                 sounds = spell_cast_sounds(res.spell_res, resolved_spell)
-                if sounds and sounds[0] == audio_mod.SPELL_CAST_SOUND:
-                    self.audio.play_sfx(sounds.pop(0))
+                while sounds and (audio_mod.is_cast_sound(sounds[0]) or sounds[0] == sfx.ERROR):
+                    self.audio.play_sfx(sounds.pop(0))  # Fal Divi's two casts
                 self._sfx_queue = sounds
                 self._sfx_wait = self.flash_timer + (
                     self._pending_fx["duration"] / 2
@@ -720,13 +725,13 @@ class CombatScreen(BaseScreen):
 
         if action.type == ActionType.ATTACK:
             if self.audio is not None:
-                # CombatAttack (UltimaSpellCombat.c:1293-1300): a swing is a
-                # Swish (one for every member, user ruling 2026-12-01), and a blow that
-                # lands is a Hit (1344). A swing refused on the EXODUS map
-                # still swishes: the Swish comes before that check (1328-1331).
-                self.audio.play_sfx("Swish")
+                # The original's ATTACK ($81C2): the warble $FD($E0 + 8 *
+                # slot, 6), pitched by the member's party slot, then $F7 when
+                # the blow lands ($82A9). A swing refused on the EXODUS map
+                # still sounds: the warble comes before any check.
+                self.audio.play_sfx(audio_mod.attack_sound(p_idx))
                 if not res.attack_refused and res.attack_res is not None and res.attack_res.hit:
-                    self.audio.play_sfx("Hit")
+                    self.audio.play_sfx(sfx.HIT)
 
             if res.attack_res:
                 ares = res.attack_res
@@ -757,10 +762,10 @@ class CombatScreen(BaseScreen):
                 self._anim_stage = "projectile"
                 return
 
-        if self.audio is not None and action.type == ActionType.MOVE and not res.success:
-            # A refused move beeps Error1 (HandleMove's Bump, UltimaSpellCombat.c:845;
-            # ValidMove's Step dropped, user ruling 2026-12-01).
-            self.audio.play_sfx("Error1")
+        if self.audio is not None and action.type == ActionType.MOVE:
+            # A step is two footstep ticks ($7C8B); a refused one is
+            # INVALID MOVE!'s error buzz ($809E).
+            self.audio.play_sfx(sfx.WALK if res.success else sfx.ERROR)
 
         self._complete_pending_action()
 
@@ -806,6 +811,9 @@ class CombatScreen(BaseScreen):
                     # Sound.java:48, exists for that map theme, not this
                     # sting.)
                     self.audio.play_music("fanfare", loops=0)
+                    # ****VICTORY!****: the original's warbles ($8371-$8386),
+                    # over the Fanfare (both kept, user ruling 2026-12-01).
+                    self.audio.play_sfx(sfx.VICTORY)
             elif self.arena.is_defeat:
                 # Message parity (item 3): Java writes NO string on a wipe —
                 # endCombat branches straight to partyDeath()

@@ -132,7 +132,7 @@ def test_sfx_still_play_over_music(pygame_setup, mock_mixer):
 
     sound = MagicMock()
     mock_mixer.Sound.return_value = sound
-    assert am.play_sfx("Hit") is True
+    assert am.play_sfx("u3_hit") is True
     sound.play.assert_called_once()
 
     # Music stream is untouched by the SFX call

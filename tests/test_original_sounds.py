@@ -1,0 +1,789 @@
+"""The original Ultima III's sound effects, played at the original's triggers.
+
+User ruling 2026-12-01: every sound effect is the original game's 1-bit
+speaker sound, regenerated from its algorithm by
+scripts/gen_original_sfx.py (committed with its output,
+assets/sound/u3_*.wav), and played where the original plays it; the Java
+port's and LairWare's sound effects are gone. Each test pins one event to
+the original's routine (its ID and call site in the docstring). Game logic
+below the screens sends its sounds through ``audio.cue``; the ``cues``
+fixture records them.
+"""
+from __future__ import annotations
+
+import importlib.util
+import random
+import re
+import sys
+import wave
+from pathlib import Path
+
+import pygame
+import pytest
+
+from py_exodus import audio as sfx
+from py_exodus.audio import MUSIC_TRACKS, AudioManager, spell_cast_sounds, spell_sound
+from py_exodus.combat.magic import SpellResult
+from py_exodus.constants import Direction, Profession, Race, Spell, Transport
+from py_exodus.entities.character import Character
+from py_exodus.entities.party import Party
+from py_exodus.world.map import DungeonMap, DungeonTile
+
+SOUND_DIR = Path("assets/sound")
+GENERATOR = Path("scripts/gen_original_sfx.py")
+
+#: Sound effects the port used to ship: the Java port's (gdx-exodus) and
+#: LairWare's, all replaced by the original's.
+OLD_SOUNDS = (
+    "blocked", "boom", "cannon", "enemy_magic_proj", "giggle",
+    "moongate_flash", "pc_attack", "title_fade", "tornado", "trigger",
+    "walk_normal", "AncientSpirits", "DivineMed", "magic",
+    "Error1", "Error2", "ForceField", "CombatStart", "Attack", "Hit", "Ouch",
+    "Swish", "Swish1", "Swish2", "Swish3", "Swish4", "Shrine", "LBLevelRise",
+    "Step", "HorseWalk", "Bump", "MountHorse", "Moongate", "Sink", "Creak",
+    "Alarm", "TorchIgnite", "Dissolve", "Shoot", "DeathMale", "DeathFemale",
+    "MonsterSpell", "BigDeath", "Immolate", "Downwards", "Upwards",
+    "Invocation", "Heal", "MiscSpell", "FailedSpell", "CombatVictory",
+)
+
+
+class Recorder:
+    def __init__(self) -> None:
+        self.played: list[str] = []
+
+    def play_sfx(self, name, volume=None):
+        self.played.append(name)
+        return True
+
+    def play_music(self, name, loops=-1, volume=None):
+        return True
+
+    def stop_music(self):
+        pass
+
+    def music_busy(self):
+        return False
+
+
+@pytest.fixture
+def cues():
+    rec = Recorder()
+    previous = sfx.set_cue_sink(rec)
+    yield rec
+    sfx.set_cue_sink(previous)
+
+
+def _member(name="Hero", sex="M", hp=200, **kw) -> Character:
+    return Character(name, sex, Race.HUMAN, Profession.FIGHTER, hp=hp, max_hp=300, **kw)
+
+
+def _party(*members: Character) -> Party:
+    party = Party()
+    for m in members or (_member(),):
+        party.add_member(m)
+    return party
+
+
+def _generator():
+    if "gen_original_sfx" in sys.modules:
+        return sys.modules["gen_original_sfx"]
+    spec = importlib.util.spec_from_file_location("gen_original_sfx", GENERATOR)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["gen_original_sfx"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# --- The sound files and their generator --------------------------------------
+
+
+def test_the_sound_effects_are_the_generators_and_nothing_else():
+    """assets/sound holds the music and the generator's WAVs, no other."""
+    shipped = {s.name for s in _generator().catalogue() if s.shipped}
+    assert shipped == set(sfx.SOUND_EFFECTS)
+    wavs = {p.stem for p in SOUND_DIR.glob("*.wav")}
+    assert wavs == shipped
+    oggs = {p.stem for p in SOUND_DIR.glob("*.ogg")}
+    assert oggs == {Path(v).stem for v in MUSIC_TRACKS.values()}
+    am = AudioManager(enabled=False)
+    assert all(am.resolve_sound_file(n) == SOUND_DIR / f"{n}.wav" for n in sfx.SOUND_EFFECTS)
+
+
+def test_the_old_sound_effects_are_gone():
+    left = sorted(p.name for p in SOUND_DIR.iterdir() if p.stem in OLD_SOUNDS)
+    assert left == []
+    text = "\n".join(p.read_text(encoding="utf-8") for p in Path("py_exodus").rglob("*.py"))
+    calls = re.findall(r"""(?:play_sfx|cue)\(\s*["']([^"']+)["']""", text)
+    assert calls == []  # every sound goes by its audio constant
+
+
+def test_every_sound_constant_the_code_plays_ships():
+    """Each ``sfx.NAME`` the code plays is a shipped sound, and every
+    shipped sound is played somewhere."""
+    text = "\n".join(p.read_text(encoding="utf-8") for p in Path("py_exodus").rglob("*.py")
+                     if p.name != "audio.py")
+    used = {getattr(sfx, n) for n in re.findall(r"\bsfx\.([A-Z][A-Z_]+)\b", text)}
+    assert used <= set(sfx.SOUND_EFFECTS)
+    used |= {sfx.attack_sound(n) for n in range(4)}  # combat_screen: attack_sound(slot)
+    used |= {spell_sound(s) for s in Spell}  # spell_cast_sounds
+    assert used == set(sfx.SOUND_EFFECTS)
+
+
+def test_the_committed_wavs_regenerate_exactly():
+    """The generator is deterministic (seeded noise) and its output is what
+    is committed: 44.1 kHz 16-bit mono, byte for byte."""
+    gen = _generator()
+    for sound in gen.catalogue():
+        if not sound.shipped:
+            continue
+        data = gen.build(sound)
+        assert data == (SOUND_DIR / f"{sound.name}.wav").read_bytes(), sound.name
+        with wave.open(str(SOUND_DIR / f"{sound.name}.wav")) as w:
+            assert (w.getframerate(), w.getsampwidth(), w.getnchannels()) == (44100, 2, 1)
+    first = gen.flips_for(gen.catalogue()[6])  # the hit: noise
+    assert gen.flips_for(gen.catalogue()[6]) == first
+
+
+@pytest.mark.parametrize("name, flips, ms", [
+    ("u3_error", 16, 101), ("u3_what", 48, 86), ("u3_forcefield", 128, 65),
+    ("u3_cannon", 251, 172), ("u3_fail", 160, 70), ("u3_swoosh", 161, 160),
+    ("u3_hit", 255, 136), ("u3_step", 8, 5), ("u3_walk", 16, 53), ("u3_ride", 24, 92),
+    ("u3_attack1", 636, 378), ("u3_attack4", 636, 415), ("u3_level_up", 6784, 2426),
+    ("u3_monster_spell", 6784, 1365), ("u3_victory", 11872, 3718),
+    ("u3_combat_start", 5512, 3485), ("u3_siren", 2560, 3939),
+    ("u3_spell_a", 5408, None), ("u3_spell_p", 6608, None), ("u3_intro_static", 1280, None),
+])
+def test_each_sound_has_the_originals_flips_and_length(name, flips, ms):
+    """The flip counts are the original routines' (e.g. $FF: 16, $FD(X,Y):
+    106 * Y, the siren 128 x 20); the deterministic ones last exactly as
+    long as the original's cycle counts make them (checked against
+    renders of the original code: 0 cycles apart, flip for flip)."""
+    gen = _generator()
+    sound = next(s for s in gen.catalogue() if s.name == name)
+    got, length = gen.flips_for(sound)
+    assert len(got) == flips
+    if ms is not None:
+        assert round(length / gen.CLOCK_HZ * 1000) == pytest.approx(ms, abs=1)
+
+
+def test_the_warble_is_cycle_exact():
+    """$FD($E0,$06), flip by flip: the first gaps of the duty sweep (d1 =
+    $E0 passes high, d2 = 1 low), in CPU cycles; these matched a render of
+    the original routine with 0 cycles' difference over every flip."""
+    gen = _generator()
+    sp = gen.Speaker(random.Random(0))
+    gen.sfx_warble(sp, 0xE0, 6)
+    gaps = [b - a for a, b in zip(sp.flips, sp.flips[1:4])]
+    assert gaps == [44, 1167, 44]
+
+
+def test_the_queue_plays_sound_effects_one_after_another(monkeypatch):
+    """The original's sounds held the game: one played after another, never
+    over each other. A second asked for while the first plays waits."""
+    clock = [100.0]
+    monkeypatch.setattr(sfx.time, "monotonic", lambda: clock[0])
+
+    class Snd:
+        def __init__(self, name):
+            self.name = name
+
+        def set_volume(self, v):
+            pass
+
+        def play(self):
+            played.append(self.name)
+
+        def get_length(self):
+            return 0.5
+
+    played: list[str] = []
+    am = AudioManager(enabled=False)
+    am.enabled = True
+    am._ensure_mixer = lambda: True
+    am._sfx_cache = {n: Snd(n) for n in (sfx.HIT, sfx.FAIL, sfx.WALK)}
+    am.play_sfx(sfx.HIT)
+    am.play_sfx(sfx.FAIL)
+    assert played == [sfx.HIT]
+    clock[0] += 0.4
+    am.update()
+    assert played == [sfx.HIT]
+    clock[0] += 0.2
+    am.update()
+    assert played == [sfx.HIT, sfx.FAIL]
+    am.enabled = False  # sound off drops what waits
+    am._sfx_queue.append((Snd(sfx.WALK), 0.5))
+    am.update()
+    assert not am._sfx_queue
+
+
+# --- The dungeon ------------------------------------------------------------
+
+
+def _dungeon(tile, party, rng=None):
+    from py_exodus.world.dungeon import DungeonState
+
+    dmap = DungeonMap(id=99, name="T", width=16, height=16, levels=8)
+    dmap.tiles = [
+        [[DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.FLOOR
+          for x in range(16)] for y in range(16)]
+        for _ in range(8)
+    ]
+    dmap.level_texts = [""] * 8
+    dmap.set_tile(5, 4, 0, tile)
+    return DungeonState(dmap, 5, 5, 0, Direction.NORTH, party=party,
+                        rng=rng or random.Random(1), random_encounters=False)
+
+
+def test_gremlins_chirp(cues):
+    """GREMLINS!: $FA ($910A)."""
+    state = _dungeon(DungeonTile.GREMLINS, _party(_member(food=150)))
+    state.move_forward()
+    assert cues.played == [sfx.FAIL]
+
+
+def test_the_strange_wind_is_silent(cues):
+    """STRANGE WIND!: no sound in the original."""
+    state = _dungeon(DungeonTile.WIND_TRAP, _party())
+    state.move_forward()
+    assert cues.played == []
+
+
+def test_the_trap_ticks_then_hits_each_member(cues):
+    """ARGH!! A TRAP!!: one $F6 tick ($8F5B), then the bomb trap's $F7 for
+    each living member ($5BB9)."""
+    rng = random.Random()
+    rng.randint = lambda a, b: b  # the disarm roll fails; full damage
+    party = _party(_member("A", hp=300), _member("B", hp=300))
+    state = _dungeon(DungeonTile.PIT_TRAP, party, rng)
+    state.move_forward()
+    assert cues.played == [sfx.STEP, sfx.HIT, sfx.HIT]
+
+
+def test_the_damage_fountain_and_the_mark_hit(cues):
+    """YUCK! HORRIBLE! ($905A) and IT LEFT A MARK! ($91B2): $F7."""
+    state = _dungeon(DungeonTile.FOUNTAIN_ACID, _party(_member(hp=300)))
+    state.x, state.y = 5, 4
+    state.drink_fountain(0)
+    assert cues.played == [sfx.HIT]
+    cues.played.clear()
+    state.dmap.set_tile(5, 4, 0, DungeonTile.MARK_KINGS)
+    state.touch_mark(0)
+    assert cues.played == [sfx.HIT]
+
+
+def test_a_dead_member_at_the_fountain_buzzes(cues):
+    """CAN'T!: $FF ($8FF4)."""
+    from py_exodus.constants import Status
+
+    dead = _member(hp=300)
+    dead.status = Status.DEAD
+    state = _dungeon(DungeonTile.FOUNTAIN_ACID, _party(dead, _member("B")))
+    state.x, state.y = 5, 4
+    state.drink_fountain(0)
+    assert cues.played == [sfx.ERROR]
+
+
+def test_walking_the_dungeon_is_quiet_and_a_wall_buzzes(pygame_setup):
+    """The original's dungeon steps are silent; a wall is INVALID MOVE!'s
+    $FF ($8CE1)."""
+    from py_exodus.screens.dungeon_screen import DungeonScreen
+
+    dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
+    rec = Recorder()
+    scr = DungeonScreen(party=_party(), dungeon_map=dmap, audio=rec, start_x=5,
+                        start_y=5, start_z=0, start_dir=Direction.NORTH)
+    scr.state.random_encounters_enabled = False
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
+    assert rec.played == []
+    scr.state.y = 1
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP))
+    assert rec.played == [sfx.ERROR]
+
+
+# --- Chests -------------------------------------------------------------------
+
+
+def test_chest_trap_evaded_chirps_and_the_booty_is_silent(cues, monkeypatch):
+    """TRAP EVADED!: $FA ($5C34)."""
+    from py_exodus.world import chests
+
+    rolls = iter([0, 0])  # a trap; the disarm roll succeeds
+    monkeypatch.setattr(chests.random, "randrange", lambda n: next(rolls, 0))
+    party = _party()
+    chests.open_chest(party, party.members[0])
+    assert cues.played == [sfx.FAIL]
+
+
+def test_bomb_trap_hits_each_living_member(cues, monkeypatch):
+    """BOMB TRAP!: $F7 per living member ($5BB9)."""
+    from py_exodus.world import chests
+
+    monkeypatch.setattr(chests, "steal_disarm_fails", lambda m: True)
+    rolls = iter([0, 2, 2])  # a trap; the type roll: 2 & 2 & 3 = bomb
+    monkeypatch.setattr(chests.random, "randrange", lambda n: next(rolls, 0))
+    party = _party(_member("A"), _member("B"))
+    chests.open_chest(party, party.members[0])
+    assert cues.played == [sfx.HIT, sfx.HIT]
+
+
+# --- The surface ------------------------------------------------------------------
+
+
+@pytest.fixture
+def overworld(pygame_setup, asset_mgr):
+    from py_exodus.screens.overworld import OverworldScreen
+
+    def make(x, y, party=None):
+        rec = Recorder()
+        scr = OverworldScreen(party=party or _party(), map_id=0, asset_mgr=asset_mgr,
+                              audio=rec, start_x=x, start_y=y, random_encounters=False)
+        scr.party.x, scr.party.y = x, y
+        scr.creatures = []
+        scr._check_moongates = lambda: None
+        for m in scr.party.members:
+            m.submorsels = 400
+        return scr, rec
+
+    return make
+
+
+def test_lava_swooshes_burns_then_walks(overworld, cues):
+    """The step onto lava: $F8 ($717B), $F7 for each member it burns (the
+    Mark of Fire spares, $71A4), then the step's two ticks ($710A)."""
+    marked = _member("Marked")
+    marked.marks[1] = 1
+    scr, rec = overworld(49, 35, _party(_member("Bare"), marked))  # lava at (50, 35)
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT, unicode=""))
+    assert (scr.party.x, scr.party.y) == (50, 35)
+    assert cues.played == [sfx.SWOOSH, sfx.HIT]
+    assert rec.played == [sfx.WALK]
+
+
+def test_a_step_ticks_twice_on_foot_and_thrice_on_horseback(overworld, monkeypatch):
+    """$710A-$7130: two $F6 ticks a step, three on a horse; a ship sails
+    silently; a blocked step is INVALID MOVE!'s $FF ($5209)."""
+    for transport, sound in ((Transport.FOOT, [sfx.WALK]), (Transport.HORSE, [sfx.RIDE])):
+        scr, rec = overworld(49, 35)
+        scr.party.transport = transport
+        # South onto grass (49, 36); east is lava.
+        scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
+        assert (scr.party.x, scr.party.y) == (49, 36)
+        assert rec.played == sound
+    import py_exodus.screens.overworld as ow
+
+    scr, rec = overworld(49, 35)
+    monkeypatch.setattr(ow, "can_move_to", lambda *a, **k: False)
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
+    assert (scr.party.x, scr.party.y) == (49, 35)
+    assert rec.played[:1] == [sfx.ERROR]
+
+
+def test_the_force_field_buzzes_and_strikes(asset_mgr, cues):
+    """$FC ($7143), then $F7 for the member struck ($716D)."""
+    from py_exodus.world import tile_effects
+
+    party = _party(_member(hp=300))
+    energy = asset_mgr.get_tile_by_name("energy_field")
+    assert tile_effects.apply_force_field_strike(party, energy)
+    assert cues.played == [sfx.FORCE_FIELD, sfx.HIT]
+
+
+def test_a_death_is_silent(cues):
+    """The original has no death cry."""
+    party = _party(_member("Ann", "F", hp=10), _member("Bob", "M", hp=10), _member("Cy", "O", hp=10))
+    for m in party.members:
+        m.apply_damage(20, True)
+        m.apply_damage(20, True)
+    assert cues.played == []
+
+
+def test_starving_hits(cues):
+    """STARVING!: $F7 ($749F)."""
+    party = _party(_member(food=0, hp=300))
+    party.members[0].submorsels = 0
+    party.members[0].food = 0
+    party.age_chars()
+    assert cues.played == [sfx.HIT]
+
+
+def test_a_failed_theft_chirps(cues):
+    """WATCH OUT!: $FA ($6643)."""
+    from py_exodus import special_commands
+
+    rng = random.Random()
+    rolls = iter([255, 0])  # StealDisarmFail fails; then the guards (& 3 == 0)
+    rng.randrange = lambda n: next(rolls)
+    party = _party()
+    special_commands.do_steal(party, party.members[0], 5, 5, Direction.NORTH, None, rng=rng)
+    assert cues.played == [sfx.FAIL]
+
+
+def test_unlock_is_silent(asset_mgr, cues):
+    """Unlock: no sound in the original."""
+    from py_exodus.assets import TileDef
+    from py_exodus.world import doors
+
+    class _Map:
+        width = height = 4
+
+        def __init__(self):
+            self.t = {(1, 1): TileDef(index=46, name="locked_door", rule="locked_door")}
+
+        def get_tile(self, x, y):
+            return self.t.get((x, y), TileDef(index=8, name="floor", rule="floors"))
+
+        def set_tile(self, x, y, t):
+            self.t[(x, y)] = t
+
+    member = _party(_member(keys=1)).members[0]
+    assert doors.unlock_door(_Map(), 1, 1, member)
+    assert cues.played == []
+
+
+def test_the_broadside_fires_with_the_falling_sweep(overworld):
+    """Fire: $FB ($5A02) as the ball leaves."""
+    scr, rec = overworld(49, 35)
+    scr._fire_cannons(Direction.NORTH)
+    assert rec.played[:1] == [sfx.CANNON]
+
+
+def test_the_whirlpool_sirens_and_the_far_shore_warbles(overworld):
+    """A whirlpool takes the ship: the siren ($75DA), then YOU MADE IT!'s
+    two warbles on the far shore ($7782)."""
+    scr, rec = overworld(49, 35)
+    scr._load_world_map = lambda: None
+    scr._play_overworld_music = lambda: None
+    scr.autosave = lambda: None
+    scr.party.transport = Transport.SHIP
+    scr.creatures = [{"tile_name": "whirlpool", "x": 49, "y": 35}]
+    scr._check_whirlpool_engulf()
+    assert rec.played == [sfx.SIREN, sfx.MADE_IT]
+
+
+def test_the_shrine_warbles_its_blessing(overworld, monkeypatch):
+    """SHAZAM!: the shrine's $FD($D8,$30) (SHNE $9612); too little gold is
+    YOU CAN'T CHEAT THE GODS!'s $FF (SHNE $953C)."""
+    from py_exodus.world import shrine
+
+    scr, rec = overworld(49, 35)
+    scr.shrine_member = 0
+    for msg, sound in ((shrine.MSG_SHAZAM, [sfx.SHRINE]), (shrine.MSG_CHEAT, [sfx.ERROR]),
+                       (shrine.MSG_BEGONE, [])):
+        rec.played.clear()
+        monkeypatch.setattr(shrine, "offer", lambda *a, _m=msg, **k: _m)
+        scr._shrine_offer("1")
+        assert rec.played == sound
+
+
+# --- Combat and spells ---------------------------------------------------------------
+
+
+def test_each_spell_has_its_letters_sound():
+    """$5806: the sparkle's length and the warble's pitch follow the
+    letter, A-P, the same in both books."""
+    assert spell_sound(Spell.REPOND) == spell_sound(Spell.PONTORI) == "u3_spell_a"
+    assert spell_sound(Spell.UNSPEAKABLE) == "u3_spell_p"
+    assert {spell_sound(s) for s in Spell} == {f"u3_spell_{c}" for c in "abcdefghijklmnop"}
+    assert spell_sound("MITTAR") is None
+
+
+def test_a_cast_works_fails_or_is_refused():
+    """A cast that ran is its letter's sound, then FAILED!'s $FA ($57FD) or
+    an $F7 per target struck; M.P. TOO LOW! is $FF ($5407); a cast in
+    the wrong place is FAILED! alone; a cancelled direction is silent."""
+    b = spell_sound(Spell.MITTAR)
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.MITTAR, hit=True)) == [b, sfx.HIT]
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.MITTAR)) == [b]
+    assert spell_cast_sounds(SpellResult(success=False, spell=Spell.MITTAR)) == [b, sfx.FAIL]
+    assert spell_cast_sounds(SpellResult(
+        success=False, spell=Spell.MITTAR, executed=False,
+        message="Thou dost not have enough magic points!")) == [sfx.ERROR]
+    assert spell_cast_sounds(SpellResult(
+        success=False, spell=Spell.MITTAR, executed=False,
+        message="Thou must indicate a direction to cast the spell!")) == []
+    assert spell_cast_sounds(SpellResult(
+        success=False, spell=Spell.DAG_ACRON, executed=False, message="Not Here!")) == [sfx.FAIL]
+    assert spell_cast_sounds(SpellResult(
+        success=False, spell=Spell.ALCORT, executed=False,
+        message="Hero is not poisoned.")) == [spell_sound(Spell.ALCORT), sfx.FAIL]
+    assert spell_cast_sounds(SpellResult(success=True), Spell.SANCTU) == [spell_sound(Spell.SANCTU)]
+
+
+def test_fal_divi_sounds_its_own_cast_then_the_cleric_spells():
+    """Fal Divi ($5576): its own sparkle and warble, then the cleric
+    spell's cast."""
+    res = SpellResult(success=True, spell=Spell.SANCTU)
+    assert spell_cast_sounds(res, Spell.FAL_DIVI) == [spell_sound(Spell.FAL_DIVI), spell_sound(Spell.SANCTU)]
+    low = SpellResult(success=False, spell=Spell.FAL_DIVI, message="M.P. too low!")
+    assert spell_cast_sounds(low, Spell.FAL_DIVI) == [spell_sound(Spell.FAL_DIVI), sfx.ERROR]
+
+
+def test_an_area_spell_hits_once_per_monster_struck():
+    """$55BB / $5627: an $F7 for each monster struck, in turn."""
+    k = spell_sound(Spell.NOXUM)
+    res = SpellResult(success=True, spell=Spell.NOXUM, targets_affected=3)
+    assert spell_cast_sounds(res) == [k, sfx.HIT, sfx.HIT, sfx.HIT]
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.NOXUM)) == [k]
+    assert spell_cast_sounds(SpellResult(success=True, spell=Spell.NECORP, targets_affected=3)) == [
+        spell_sound(Spell.NECORP)]
+
+
+def _combat(asset_mgr, rec=None, party=None):
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.loader import MapLoader
+
+    c_map = MapLoader(asset_mgr).load_conflict_map("cnflct_g.json")
+    return CombatScreen(party=party or _party(), combat_map=c_map, creature_tile="orc",
+                        asset_mgr=asset_mgr, audio=rec or Recorder(), monster_count=1)
+
+
+def test_a_monster_cast_warbles_then_strikes(cues, monkeypatch, pygame_setup, asset_mgr):
+    """A caster's spell: $FD($40,$40) ($847E), then its blow: the swoosh
+    ($F8)."""
+    from py_exodus.combat import arena as arena_mod
+    from py_exodus.combat.resolver import AttackResolution
+
+    scr = _combat(asset_mgr)
+    arena = scr.arena
+    monster = arena.monsters[0]
+    monkeypatch.setattr(arena, "_figure_new_mon_position", lambda m: (0, False, None, (0, 0)))
+    monkeypatch.setattr(arena_mod, "try_monster_magic_poke",
+                        lambda *a, **k: AttackResolution(hit=False))
+    cues.played.clear()
+    arena._execute_single_monster_ai(monster)
+    assert cues.played[:2] == [sfx.MONSTER_SPELL, sfx.SWOOSH]
+
+
+def test_a_combat_cast_plays_its_sound_then_its_hits_in_sequence(pygame_setup, asset_mgr, monkeypatch):
+    """The cast flash plays the spell's sound; the hits follow one by one."""
+    from types import SimpleNamespace
+
+    from py_exodus.combat.arena import Action
+
+    rec = Recorder()
+    scr = _combat(asset_mgr, rec)
+    scr.on_enter()
+    rec.played.clear()
+    spell_res = SpellResult(success=True, spell=Spell.NOXUM, targets_affected=2)
+    monkeypatch.setattr(scr.arena, "execute_player_action",
+                        lambda idx, action: SimpleNamespace(
+                            success=True, spell_res=spell_res, attack_res=None,
+                            attack_refused=False, dying=[]))
+    monkeypatch.setattr(scr, "_complete_pending_action", lambda: setattr(scr, "_anim_stage", None))
+    scr._execute_action(Action.cast(Spell.NOXUM))
+    k = spell_sound(Spell.NOXUM)
+    assert rec.played == [k]
+    scr.update(0.16)
+    assert rec.played == [k, sfx.HIT]
+    scr.update(0.21)
+    assert rec.played == [k, sfx.HIT, sfx.HIT]
+
+
+def test_a_monster_blow_swooshes_hits_then_pilfers(cues):
+    """$8546 the swoosh, $85D7 $F7 when it lands, then -POISONED! or
+    -PILFERRED!'s $FA ($86CD, $8691)."""
+    from py_exodus.combat.arena import CombatArena
+    from py_exodus.combat.resolver import AttackResolution
+
+    CombatArena._cue_afternext(AttackResolution(hit=True))
+    CombatArena._cue_afternext(AttackResolution(hit=True, poisoned=True))
+    CombatArena._cue_afternext(AttackResolution(hit=False))
+    assert cues.played == [sfx.SWOOSH, sfx.HIT, sfx.SWOOSH, sfx.HIT, sfx.FAIL, sfx.SWOOSH]
+
+
+def test_a_member_attacks_with_their_slots_warble(pygame_setup, asset_mgr, monkeypatch):
+    """ATTACK: $FD($E0 + 8 * slot, $06) ($81C2), then $F7 on a hit ($82A9)."""
+    from types import SimpleNamespace
+
+    from py_exodus.combat.arena import Action
+    from py_exodus.combat.resolver import AttackResolution
+
+    rec = Recorder()
+    scr = _combat(asset_mgr, rec, _party(_member("A"), _member("B")))
+    scr.on_enter()
+    rec.played.clear()
+    monkeypatch.setattr(scr.arena, "execute_player_action",
+                        lambda idx, action: SimpleNamespace(
+                            success=True, spell_res=None, attack_refused=False, dying=[],
+                            attack_res=AttackResolution(hit=True, target_pos=(5, 4))))
+    scr.arena.active_party_member_idx = 1
+    scr._execute_action(Action.attack(Direction.NORTH))
+    assert rec.played == ["u3_attack2", sfx.HIT]
+
+
+def test_combat_opens_once_a_move_walks_and_a_bump_buzzes(pygame_setup, asset_mgr, monkeypatch):
+    """The fight opens with the original's warbles ($7F59), once even when
+    the screen is re-entered; a move is two ticks ($7C8B) and a refused
+    one INVALID MOVE!'s $FF ($809E)."""
+    from py_exodus.combat.arena import Action
+
+    rec = Recorder()
+    scr = _combat(asset_mgr, rec)
+    scr.on_enter()
+    scr.on_enter()
+    assert rec.played == [sfx.COMBAT_START]
+    rec.played.clear()
+    pos = scr.arena.player_positions[0]
+    free = next(d for d in (Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST)
+                if scr.arena.combat_map.get_tile(pos[0] + d.dx, pos[1] + d.dy) is not None
+                and not any((m.x, m.y) == (pos[0] + d.dx, pos[1] + d.dy) for m in scr.arena.monsters))
+    scr._execute_action(Action.move(free))
+    assert rec.played == [sfx.WALK]
+    rec.played.clear()
+    real = scr.arena.execute_player_action
+
+    def refused(idx, action):
+        res = real(idx, action)
+        res.success = False
+        return res
+
+    monkeypatch.setattr(scr.arena, "execute_player_action", refused)
+    scr._execute_action(Action.move(free))
+    assert rec.played == [sfx.ERROR]
+
+
+def test_the_wrong_card_is_a_hit():
+    """INSERT the wrong card: $F7 ($6252)."""
+    text = Path("py_exodus/screens/final.py").read_text(encoding="utf-8")
+    assert 'play_sfx(sfx.HIT)  # the wrong card, UltimaMisc.c:2335' in text
+
+
+# --- The error buzz ($FF) and the WHAT? beep ($FE) -------------------------------
+
+
+def _press(screen, key, uni=""):
+    screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key, unicode=uni))
+
+
+def test_board_what_and_fire_on_foot_buzz(overworld):
+    """<-WHAT? (What2): $FF ($520F -> $5207)."""
+    scr, rec = overworld(49, 35)
+    _press(scr, pygame.K_b, "b")
+    assert rec.played == [sfx.ERROR]
+    rec.played.clear()
+    _press(scr, pygame.K_f, "f")
+    assert rec.played == [sfx.ERROR]
+
+
+def test_descend_klimb_and_ignite_buzz_on_the_surface(overworld):
+    """<-WHAT? and NOT HERE!: $FF ($5207)."""
+    scr, rec = overworld(49, 35)
+    for key, uni in ((pygame.K_d, "d"), (pygame.K_k, "k"), (pygame.K_i, "i")):
+        _press(scr, key, uni)
+    assert rec.played == [sfx.ERROR] * 3
+
+
+def test_enter_in_a_town_is_what(pygame_setup, asset_mgr):
+    """Enter in a town: WHAT? and its $FE beep ($5889 -> $50F5)."""
+    from py_exodus.screens.town import TownScreen
+
+    rec = Recorder()
+    scr = TownScreen(party=_party(), map_id=3, asset_mgr=asset_mgr, audio=rec,
+                     start_x=32, start_y=32)
+    scr.avatar_x, scr.avatar_y = 32, 32
+    _press(scr, pygame.K_e, "e")
+    assert rec.played == [sfx.WHAT]
+
+
+def test_no_ladder_is_invalid_cmd(pygame_setup):
+    """INVALID CMD!: $FF ($8CFA)."""
+    from py_exodus.screens.dungeon_screen import DungeonScreen
+
+    dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
+    rec = Recorder()
+    scr = DungeonScreen(party=_party(), dungeon_map=dmap, audio=rec, start_x=5,
+                        start_y=5, start_z=0, start_dir=Direction.NORTH)
+    scr.state.random_encounters_enabled = False
+    _press(scr, pygame.K_k, "k")
+    assert rec.played == [sfx.ERROR]
+
+
+def test_an_unusable_combat_letter_beeps_what(pygame_setup, asset_mgr):
+    """NOT USABLE CMD!: the $FE beep ($816E)."""
+    rec = Recorder()
+    scr = _combat(asset_mgr, rec)
+    scr.on_enter()
+    rec.played.clear()
+    _press(scr, pygame.K_b, "b")
+    assert rec.played == [sfx.WHAT]
+
+
+def test_hand_more_than_the_giver_has(cues):
+    """Hand: NOT ENOUGH!'s $FF ($5D95)."""
+    from py_exodus.screens.member_prompts import prompt_hand
+    from py_exodus.ui.text_log import TextLog
+
+    log = TextLog()
+    party = _party(_member("A", food=10), _member("B", food=10))
+    prompt_hand(log, party)
+    for answer in ("1", "2", "F", "50"):
+        log.submit_input(answer)
+    assert "Not enough!" in log.history[-1]
+    assert cues.played == [sfx.ERROR]
+
+
+def test_readying_a_weapon_not_owned(cues, asset_mgr):
+    """NOT OWNED!: $FF ($65B5 -> $5207)."""
+    from py_exodus.screens.member_prompts import prompt_ready_weapon
+    from py_exodus.ui.text_log import TextLog
+
+    log = TextLog()
+    prompt_ready_weapon(log, _party(), asset_mgr)
+    log.submit_input("1")
+    log.submit_input("P")
+    assert "Failed!" in log.history[-1]
+    assert cues.played == [sfx.ERROR]
+
+
+def test_ztats_of_an_empty_slot(cues):
+    from types import SimpleNamespace
+
+    from py_exodus.screens.member_prompts import prompt_ztats
+    from py_exodus.ui.text_log import TextLog
+
+    log = TextLog()
+    prompt_ztats(log, SimpleNamespace(inspect_index=None), _party())
+    log.submit_input("3")
+    assert cues.played == [sfx.ERROR]
+
+
+def test_the_oracle_without_the_gold(cues):
+    from types import SimpleNamespace
+
+    from py_exodus.screens.vendor_dialog import OracleVendorDialog
+    from py_exodus.ui.text_log import TextLog
+
+    member = _member(gold=100)
+    dialog = OracleVendorDialog(SimpleNamespace(vendor_type="oracle"), member, TextLog())
+    assert dialog._check_can_pay(500) is False
+    assert cues.played == [sfx.ERROR]
+
+
+def test_digging_in_the_wrong_place(cues):
+    """NOT HERE!: $FF ($521E -> $5207)."""
+    from py_exodus import special_commands
+
+    party = _party()
+    assert special_commands.do_dig(party, party.members[0], 0, 0, None) == special_commands.NOT_HERE
+    assert cues.played == [sfx.ERROR]
+
+
+def test_insert_away_from_the_machine(cues):
+    from types import SimpleNamespace
+
+    from py_exodus.screens.final import prompt_insert_card
+    from py_exodus.ui.text_log import TextLog
+
+    screen = SimpleNamespace(map_id=0, game_map=None, text_log=TextLog())
+    prompt_insert_card(screen, 1, 1)
+    assert cues.played == [sfx.ERROR]
+
+
+def test_chest_gold_overflowing(cues, monkeypatch):
+    from py_exodus.world import chests
+
+    monkeypatch.setattr(chests.random, "randrange", lambda n: 100 if n == 101 else 255)
+    member = _member(gold=9990)
+    chests.chest_booty(member)
+    assert member.gold == 9999
+    assert cues.played == [sfx.ERROR]

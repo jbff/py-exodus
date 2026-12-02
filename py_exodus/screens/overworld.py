@@ -18,6 +18,7 @@ from py_exodus.constants import (
     MapType,
     Status,
     TileAttrib,
+    TileEffect,
     Transport,
 )
 from py_exodus.entities.party import PartyDeathException, headwind, objects_on
@@ -53,6 +54,7 @@ from py_exodus.world import doors as door_module
 from py_exodus.world import portal_entry
 from py_exodus.world import tile_effects
 from py_exodus.world import realtime
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -1349,7 +1351,8 @@ class OverworldScreen(BaseScreen):
         if oy == y:
             self.text_log.add_message("No effect.")
             return
-        # Yell's Invocation dropped (user ruling 2026-12-01).
+        if self.audio is not None:  # past the serpent: $FD($C0,$40) ($69BD)
+            self.audio.play_sfx(sfx.EVOCARE)
         self.party.y = oy
 
     def _prompt_attack_overworld(self) -> None:
@@ -1383,6 +1386,17 @@ class OverworldScreen(BaseScreen):
                 self.error_tone()  # NotHere, UltimaMain.c:1336
 
         self.text_log.prompt("Attack Direction? (N,S,E,W):", callback=_on_dir, single_char=True)
+
+    def _step_sound(self, tile) -> None:
+        """A step's sound in the original ($710A-$7130): two footstep ticks
+        on foot, three on horseback, the force field's buzz first ($FC,
+        $7143) when the marked party walks through one; a ship sails
+        silently."""
+        if self.audio is None or self.party.transport == Transport.SHIP:
+            return
+        if getattr(tile, "rule", "") == "energy":
+            self.audio.play_sfx(sfx.FORCE_FIELD)
+        self.audio.play_sfx(sfx.RIDE if self.party.transport == Transport.HORSE else sfx.WALK)
 
     def _move_avatar(self, direction: Direction) -> None:
         if self.game_map is None:
@@ -1426,14 +1440,18 @@ class OverworldScreen(BaseScreen):
             # speed roll on the 2D move paths.
             self.party.x = nx
             self.party.y = ny
-            # ValidDir's Step and HorseWalk (UltimaMain.c:3212-3216)
-            # dropped (user ruling 2026-12-01): every move is silent but lava's burn.
+            entered = self.game_map.get_tile(nx, ny)
+            lava = getattr(entered, "effect", None) in (TileEffect.LAVA, TileEffect.FIRE)
+            if not lava:
+                self._step_sound(entered)
 
             # LairWare ValidDir (UltimaMain.c:3194-3207) burns the party as it
             # steps ONTO lava; standing or passing there does nothing. So the
             # tile effect is the entered tile's, on a move only.
             # (_finish_turn ends with the moongate check, LW Routine6E35.)
-            self._finish_turn(self.game_map.get_tile(nx, ny))
+            self._finish_turn(entered)
+            if lava:
+                self._step_sound(entered)  # after the burn, as the original
 
             # Check random encounters
             if self.random_encounters_enabled:
@@ -1446,7 +1464,7 @@ class OverworldScreen(BaseScreen):
             # refusal shape).
             self._apply_force_field_block(nx, ny)
             if self.audio is not None:
-                self.audio.play_sfx("Error1")  # NoGo, UltimaMain.c:3280 (Bump, user ruling 2026-12-01)
+                self.audio.play_sfx(sfx.ERROR)  # INVALID MOVE! ($5209)
             if not self.party.is_party_dead():
                 self._refused_step_turn()
 
@@ -1560,9 +1578,14 @@ class OverworldScreen(BaseScreen):
                 # Same-tile contact only: no wrap-aware distance ring.
                 continue
             if self.party.transport == Transport.SHIP:
-                # GoWhirlPool's Sink dropped (user ruling 2026-12-01).
+                # The original's siren as the whirlpool takes the ship
+                # ($75DA), and its two warbles on the far shore ($7782).
+                if self.audio is not None:
+                    self.audio.play_sfx(sfx.SIREN)
                 for line in self.ENGULF_LINES:
                     self.text_log.add_message(line)
+                if self.audio is not None:
+                    self.audio.play_sfx(sfx.MADE_IT)
                 # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
                 # keeps the map with its monsters for the return
                 # (UltimaMain.c:3047-3053; UltimaMisc.c:923-945).
@@ -1600,9 +1623,10 @@ class OverworldScreen(BaseScreen):
         and terrain don't stop it."""
         from py_exodus.world.monster_variants import plural_name
 
-        # UltimaMain.c:1531's Shoot dropped (user ruling 2026-12-01).
         if self.game_map is None:
             return
+        if self.audio is not None:
+            self.audio.play_sfx(sfx.CANNON)  # the broadside ($FB, $5A02)
         cx, cy = self.party.x, self.party.y
         path: list[tuple[int, int]] = []
         hit = False
@@ -1622,7 +1646,7 @@ class OverworldScreen(BaseScreen):
             if target is None:
                 continue
             if self.audio is not None:
-                self.audio.play_sfx("Hit")  # the ball reaches it, UltimaMain.c:1563
+                self.audio.play_sfx(sfx.HIT)  # the ball reaches it, UltimaMain.c:1563
             tile_name = str(target.get("tile_name") or target.get("tile") or "").lower()
             if tile_name == "pirate" and random.randint(0, 255) < 128:
                 break
@@ -1660,7 +1684,7 @@ class OverworldScreen(BaseScreen):
         member = self.party.get_member(idx) if 0 <= idx < len(self.party.members) else None
         if member is None:
             if self.audio is not None:
-                self.audio.play_sfx("Error1")  # ErrorTone, UltimaMain.c:1474
+                self.audio.play_sfx(sfx.ERROR)  # ErrorTone, UltimaMain.c:1474
             return
         if member.is_disabled():  # LairWare CheckAlive: Good or Poisoned only
             self.text_log.add_message(shrine.MSG_INCAP)
@@ -1685,10 +1709,12 @@ class OverworldScreen(BaseScreen):
         member = self.party.get_member(self.shrine_member or 0)
         msg = shrine.offer(self.party, member, shrine.shrine_stat(self.party.x), int(ch))
         self.text_log.add_message(msg)
-        # No chant on a blessing (LairWare's Shrine sound; de-LairWared,
-        # user 2026-11-23); too little gold is Error1 (UltimaMisc.c:1074).
+        # SHAZAM! is the shrine's warble ($FD($D8,$30), SHNE $9612); too
+        # little gold is YOU CAN'T CHEAT THE GODS!'s error buzz (SHNE $953C).
         if self.audio is not None and msg == shrine.MSG_CHEAT:
-            self.audio.play_sfx("Error1")
+            self.audio.play_sfx(sfx.ERROR)
+        elif self.audio is not None and msg == shrine.MSG_SHAZAM:
+            self.audio.play_sfx(sfx.SHRINE)
         self._shrine_close()
 
     def _shrine_close(self) -> None:
@@ -2201,7 +2227,8 @@ class OverworldScreen(BaseScreen):
                     for o in objs:
                         self.party.dynamic_objects.remove(o)
                     c["x"], c["y"] = nx, ny
-                    # WhirlPool's Sink dropped (user ruling 2026-12-01).
+                    if self.audio is not None:
+                        self.audio.play_sfx(sfx.SIREN)  # the original's siren ($7503)
                     self.text_log.add_message("A ship was destroyed!")
                     continue
             c["dir"] = list(self.WHIRL_HEADINGS[random.randint(0, 7)])
@@ -2292,7 +2319,8 @@ class OverworldScreen(BaseScreen):
         if abs(rx) > 5 or abs(ry) > 5:  # off the 11x11 screen
             return
         dx, dy = (rx > 0) - (rx < 0), (ry > 0) - (ry < 0)
-        # MoveMonsters' Shoot dropped (user ruling 2026-12-01).
+        if self.audio is not None:
+            self.audio.play_sfx(sfx.CANNON)  # a pirate's broadside ($FB, $7987)
         w, h = self.game_map.width, self.game_map.height
         # LairWare traces the shot over the screen DrawMap just drew, where
         # every tile hidden from the party is void (0x48, UltimaGraphics.c:
@@ -2333,7 +2361,7 @@ class OverworldScreen(BaseScreen):
             if m.is_disabled():  # CheckAlive
                 continue
             if self.audio is not None:
-                self.audio.play_sfx("Hit")  # BombTrap, UltimaMain.c:1734
+                self.audio.play_sfx(sfx.HIT)  # BombTrap, UltimaMain.c:1734
             m.apply_damage((random.randint(0, 255) & 0x77) + 8, True)
             if m.hp < 1 and not m.is_dead():  # HPSubtract: under 1 is dead
                 m.status = Status.DEAD

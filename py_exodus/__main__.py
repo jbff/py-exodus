@@ -81,7 +81,7 @@ class GameApp:
 
         sound_path = self.asset_mgr.assets_dir / "sound"
         self.audio = AudioManager(sound_dir=sound_path, enabled=sound_enabled)
-        set_cue_sink(self.audio)  # LairWare's sounds from the game logic
+        set_cue_sink(self.audio)  # the sound effects game logic cues
 
         # State machine
         self.state_machine = StateMachine(
@@ -167,6 +167,7 @@ class GameApp:
             # 2. Logic Update
             self.autoplay.update(dt, self.state_machine)
             self.state_machine.update(dt)
+            self.audio.update()  # the next queued sound effect
 
             # 3. Render directly onto display surface (or internal_surface if headless)
             render_surface = self.display_surface if not self.headless else self.internal_surface

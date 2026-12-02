@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Callable
 
 from py_exodus.audio import cue
 from py_exodus.constants import ArmorType, WeaponType
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import Party
@@ -55,7 +56,7 @@ def prompt_ready_weapon(
         m = party.get_member(idx)
         if m is None:
             text_log.add_message("Invalid member #!")
-            cue("Error1")  # No such player, UltimaMain.c:2201
+            cue(sfx.ERROR)  # No such player, UltimaMain.c:2201
             turn_callback()  # Java: the sip keyUp tail consumes the turn
             return
 
@@ -87,7 +88,7 @@ def prompt_ready_weapon(
                     success = False
                     text_log.add_message("Failed!")
                 if not success:
-                    cue("Error1")  # Not owned / not allowed, UltimaMain.c:2216-2233
+                    cue(sfx.ERROR)  # Not owned / not allowed, UltimaMain.c:2216-2233
             turn_callback()  # ReadyWearInputAdapter: finishTurn for every key
 
         text_log.prompt("Ready Weapon? (A-P): ", callback=_on_weap, single_char=True)
@@ -115,7 +116,7 @@ def prompt_wear_armor(
         m = party.get_member(idx)
         if m is None:
             text_log.add_message("Invalid member #!")
-            cue("Error1")  # No such player, UltimaMain.c:2467
+            cue(sfx.ERROR)  # No such player, UltimaMain.c:2467
             turn_callback()  # Java: the sip keyUp tail consumes the turn
             return
 
@@ -146,7 +147,7 @@ def prompt_wear_armor(
                     success = False
                     text_log.add_message("Failed!")
                 if not success:
-                    cue("Error1")  # Not owned / not allowed, UltimaMain.c:2482-2499
+                    cue(sfx.ERROR)  # Not owned / not allowed, UltimaMain.c:2482-2499
             turn_callback()  # ReadyWearInputAdapter: finishTurn for every key
 
         text_log.prompt("Wear Armor? (A-H): ", callback=_on_arm, single_char=True)
@@ -241,7 +242,7 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
 
     def _members(p1: int, p2: int) -> None:
         if p1 == p2:
-            cue("Error1")  # ErrorTone only (UltimaMain.c:1775-1778)
+            cue(sfx.ERROR)  # ErrorTone only (UltimaMain.c:1775-1778)
             return
         giver, taker = party.members[p1], party.members[p2]
 
@@ -253,11 +254,11 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
             # LairWare beeps at both (UltimaMain.c:1799-1807, 1826-1834, 1869-1877).
             if value > getattr(giver, attr):
                 text_log.add_message("Not enough!")
-                cue("Error1")
+                cue(sfx.ERROR)
                 return
             if getattr(taker, attr) + value > cap:
                 text_log.add_message("Too much!")
-                cue("Error1")
+                cue(sfx.ERROR)
                 return
             setattr(giver, attr, getattr(giver, attr) - value)
             setattr(taker, attr, getattr(taker, attr) + value)
@@ -268,13 +269,13 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
             # LairWare beeps at each refusal (UltimaMain.c:1891-1908, 1922-1938).
             if not c or not ("B" <= c <= top):
                 text_log.add_message("None!")
-                cue("Error1")
+                cue(sfx.ERROR)
                 return
             kind = order[ord(c) - ord("A")]
             stacks = getattr(giver, stacks_attr)
             if int(stacks.get(kind, 0)) < 1:
                 text_log.add_message("In use!" if getattr(giver, readied_attr) == kind else "None!")
-                cue("Error1")
+                cue(sfx.ERROR)
                 return
             stacks[kind] -= 1
             add_item(getattr(taker, stacks_attr), kind, getattr(taker, readied_attr))
@@ -290,7 +291,7 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
                     attr = _HAND_SUPPLIES.get(s.strip().upper())
                     if attr is None:
                         text_log.add_message("None!")
-                        cue("Error1")  # UltimaMain.c:1859-1862
+                        cue(sfx.ERROR)  # UltimaMain.c:1859-1862
                         return
                     text_log.prompt("How many-", callback=lambda r: _move(attr, 99, r))
 
@@ -307,7 +308,7 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
                 )
             else:
                 text_log.add_message("None!")
-                cue("Error1")  # UltimaMain.c:1947-1950
+                cue(sfx.ERROR)  # UltimaMain.c:1947-1950
 
         text_log.prompt("F,G,E,W,A:", callback=_on_what, single_char=True)
 
@@ -315,14 +316,14 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
         p1 = _parse_index(f_str)
         if not (0 <= p1 < len(party.members)):
             text_log.add_message("No such player!")
-            cue("Error1")  # UltimaMain.c:1752-1760
+            cue(sfx.ERROR)  # UltimaMain.c:1752-1760
             return
 
         def _on_to(t_str: str) -> None:
             p2 = _parse_index(t_str)
             if not (0 <= p2 < len(party.members)):
                 text_log.add_message("No such player!")
-                cue("Error1")  # UltimaMain.c:1764-1772
+                cue(sfx.ERROR)  # UltimaMain.c:1764-1772
                 return
             _members(p1, p2)
 
@@ -358,7 +359,7 @@ def prompt_ztats(
             n = 0
         if 1 <= n <= 4:
             if party.get_member(n - 1) is None:
-                cue("Error1")  # DoStats on an empty slot, UltimaMacIF.c:1372-1374
+                cue(sfx.ERROR)  # DoStats on an empty slot, UltimaMacIF.c:1372-1374
             show_ztats(text_log, stats_panel, party, n - 1)
         on_done()
 

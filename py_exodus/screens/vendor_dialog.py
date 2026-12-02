@@ -26,6 +26,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from py_exodus.audio import cue
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.entities.defs import VendorDef, VendorItemDef
@@ -305,7 +306,7 @@ class FoodVendorDialog(BaseVendorDialog):
                 # LairWare UltimaMisc.c:1668-1673: past 9999 food -> message
                 # 260 "Not enough room!" and the question again (goto shop1).
                 self.display("Not enough room!")
-                cue("Error1")  # UltimaMisc.c:1672
+                cue(sfx.ERROR)  # UltimaMisc.c:1672
             elif not self._check_can_pay_food():
                 self.state = ConvState.FAREWELL
             else:
@@ -318,7 +319,7 @@ class FoodVendorDialog(BaseVendorDialog):
             self.display(
                 f"You can only afford {player.gold // self.food_item.price} rations."
             )
-            cue("Error1")  # can't pay, UltimaMisc.c:1680
+            cue(sfx.ERROR)  # can't pay, UltimaMisc.c:1680
             return False
         return True
 
@@ -393,7 +394,7 @@ class TavernVendorDialog(BaseVendorDialog):
         elif self.state == ConvState.DECLINE_BUY:
             # Java TavernService.java:88-91
             self.display("Won't pay, eh. Ya scum, be gone fore ey call the guards!")
-            cue("Error1")  # under 7 gold, UltimaMisc.c:1618
+            cue(sfx.ERROR)  # under 7 gold, UltimaMisc.c:1618
             self.state = ConvState.FAREWELL
         elif self.state == ConvState.FAREWELL:
             self.display("See ya mate!")
@@ -461,7 +462,7 @@ class TavernVendorDialog(BaseVendorDialog):
         player = self._player()
         if self.ale.price + self.tip > player.gold:
             self.display("It seems that you have not the gold. Good Day!")
-            cue("Error1")  # can't pay, UltimaMisc.c:1626
+            cue(sfx.ERROR)  # can't pay, UltimaMisc.c:1626
             return False
         return True
 
@@ -554,7 +555,7 @@ class OracleVendorDialog(BaseVendorDialog):
             return False
         if amt > self._player().gold:
             self.display("It seems thou hast not gold enough to pay!")
-            cue("Error1")  # the oracle, UltimaMisc.c:2077
+            cue(sfx.ERROR)  # the oracle, UltimaMisc.c:2077
             return False
         return True
 
@@ -645,7 +646,7 @@ class HorseVendorDialog(BaseVendorDialog):
             return False
         if self._price(item) > self._player().gold:
             self.display("It seems thou hast not gold enough to pay!")
-            cue("Error1")  # the horses, UltimaMisc.c:2145
+            cue(sfx.ERROR)  # the horses, UltimaMisc.c:2145
             return False
         return True
 
@@ -725,7 +726,7 @@ class BuySellVendorDialog(BaseVendorDialog):
         one counted) at 99 takes no more: message 260 "Not enough room!" and
         the item question again, nothing charged."""
         self.display("Not enough room!")
-        cue("Error1")  # UltimaMisc.c:1838, 1941
+        cue(sfx.ERROR)  # UltimaMisc.c:1838, 1941
         self.state = ConvState.WAIT_BUY_INPUT
 
     def _sell_catalog(self) -> list[VendorItemDef]:
@@ -812,7 +813,7 @@ class BuySellVendorDialog(BaseVendorDialog):
             if player.gold + amount > 9999:
                 # LW AddGold(rosNum, amount, FALSE) -> message 214, `return`
                 self.display("More gold than thou can carry! Sale cancelled.")
-                cue("Error1")  # UltimaMisc.c:1884, 1980
+                cue(sfx.ERROR)  # UltimaMisc.c:1884, 1980
                 return False
             bucket = self._count_bucket()
             key = self._unit_key(self.current_selected_item)
@@ -1059,7 +1060,7 @@ class GuildVendorDialog(BaseVendorDialog):
                 # -> message 260 "Not enough room!" and the list again (goto
                 # shop5a), before any gold is asked for.
                 self.display("Not enough room!")
-                cue("Error1")  # UltimaMisc.c:2038
+                cue(sfx.ERROR)  # UltimaMisc.c:2038
             elif item is not None and self.check_can_pay(item):
                 self.current_selected_item = item
                 self.state = ConvState.WAIT_BUY_ONE
@@ -1153,7 +1154,9 @@ class HealerVendorDialog(BaseVendorDialog):
             if pm is None:
                 return True  # Java `break`: nothing displayed, state unchanged
             if pm.heal(self.current_selected_item.heal_type):
-                # SpellNoize's Heal dropped (user ruling 2026-12-01).
+                # SpellNoize: the original's warble $FD($C0,$80) (LairWare
+                # UltimaMisc.c:2217, "was Whine(0xC0,0x80)").
+                cue(sfx.HEAL)
                 self._player().adjust_gold(-self.current_selected_item.price)
                 self.display("There you are. Please be more careful next time.")
             else:
@@ -1227,7 +1230,7 @@ class HealerVendorDialog(BaseVendorDialog):
                 "I see by thy purse that thou hast not enough gold."
                 " I cannot aid thee."
             )
-            cue("Error1")  # Clerical, UltimaMisc.c:2203
+            cue(sfx.ERROR)  # Clerical, UltimaMisc.c:2203
             return False
         return True
 

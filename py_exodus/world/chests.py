@@ -14,6 +14,7 @@ from py_exodus.audio import cue
 from py_exodus import special_commands
 from py_exodus.constants import Status
 from py_exodus.entities.party import PartyDeathException
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import Party, PartyMember
@@ -105,7 +106,7 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     if gold < 30:
         gold += 30
     if member.gold + gold > 9999:
-        cue("Error1")  # AddGold overflowing, UltimaMain.c:1695-1698
+        cue(sfx.ERROR)  # AddGold overflowing, UltimaMain.c:1695-1698
     member.gold = max(0, min(9999, member.gold + gold))
     lines.append(f"The Chest Holds: {gold} Gold")
     lines.gold = gold
@@ -186,14 +187,14 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         return [], False
 
     if not steal_disarm_fails(member):  # LW StealDisarmFail (UltimaMain.c:1630)
-        cue("Ouch")  # UltimaMain.c:1633
+        cue(sfx.FAIL)  # UltimaMain.c:1633
         return ["Evaded!"], False
 
     which_trap = (random.randrange(256) & random.randrange(256)) & 0x03
     if which_trap == 1:  # POISON
         if member.status != Status.POISONED:
             member.status = Status.POISONED
-        cue("Hit")  # UltimaMain.c:1650
+        cue(sfx.HIT)  # UltimaMain.c:1650
         return ["Poison Trap!"], False
 
     if which_trap == 2:  # BOMB (LW BombTrap, UltimaMain.c:1728-1740)
@@ -207,7 +208,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         for m in party.members:
             if m.is_dead():
                 continue
-            cue("Hit")  # BombTrap, UltimaMain.c:1734
+            cue(sfx.HIT)  # BombTrap, UltimaMain.c:1734
             m.apply_damage((random.randrange(256) & 0x77) + level_term)
         return ["Bomb Trap!"], True
 
@@ -219,11 +220,11 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         # dead and the ashes are untouched.
         for m in party.members:
             if not m.is_disabled():
-                cue("Hit")  # UltimaMain.c:1675
+                cue(sfx.HIT)  # UltimaMain.c:1675
                 m.status = Status.POISONED
         return ["Gas Trap!"], False
 
-    cue("Hit")  # UltimaMain.c:1637
+    cue(sfx.HIT)  # UltimaMain.c:1637
     _apply_fire_lava(member)  # FIRE (Acid Trap): the opening member only
     return ["Acid Trap!"], False
 

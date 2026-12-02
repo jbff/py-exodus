@@ -40,6 +40,7 @@ from py_exodus.world.dungeon import (
     DungeonEventType,
     DungeonState,
 )
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -321,7 +322,7 @@ class DungeonScreen(BaseScreen):
             # only on the Sosaria overland).
             self.text_log.add_message("NOT A DNG CMD!")
             if self.audio is not None:
-                self.audio.play_sfx("Error1")  # ErrorTone, UltimaDngn.c:494
+                self.audio.play_sfx(sfx.ERROR)  # ErrorTone, UltimaDngn.c:494
             self._consume_turn()
         else:
             # Java DungeonScreen.java:1045-1049 + 1049-1050 — any other key
@@ -616,13 +617,13 @@ class DungeonScreen(BaseScreen):
         if evt.message:
             self.text_log.add_message(evt.message)
 
-        # LairWare's dungeon is quiet underfoot: steps, turns, ladders and
+        # The dungeon is quiet underfoot, as in the original: steps, turns, ladders and
         # the strange wind make no sound; a wall (NoGo's Bump,
         # UltimaDngn.c:353-354, UltimaMain.c:3280) and a missing ladder
-        # (InvalCmd's ErrorTone) beep Error1 (user ruling 2026-12-01). The trap, gremlins,
+        # (InvalCmd's ErrorTone) are the original's error buzz ($FF). The trap, gremlins,
         # fountains, marks and chests sound from the dungeon state (cue).
         if self.audio is not None and evt.type == DungeonEventType.BLOCKED:
-            self.audio.play_sfx("Error1")
+            self.audio.play_sfx(sfx.ERROR)
 
         if evt.type == DungeonEventType.EXIT_DUNGEON:
             # evt.message was already logged at line 329 when non-empty.

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Iterator
 
 import pygame
 
+from py_exodus import audio as sfx
 from py_exodus.audio import LW_SONGS
 from py_exodus.screens.base import BaseScreen
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
@@ -353,6 +354,7 @@ class IntroScreen(BaseScreen):
         cw = (w + chunk - 1) // chunk
         p = -32767
         while p < 32768:
+            self._sfx(sfx.INTRO_DISSOLVE)  # the original's click per byte drawn ($84D5)
             keep = rng.integers(-32767, 32768, size=(cw, h)) < p
             mask = np.repeat(keep, chunk, axis=0)[:w]
             frame = np.where(mask[..., None], img, 0).astype(np.uint8)
@@ -361,12 +363,19 @@ class IntroScreen(BaseScreen):
             p += 1536
         self._draw(name, rect)
 
+    def _sfx(self, name: str) -> None:
+        """One of the title's original sounds (silent with sound off)."""
+        if self.audio is not None and getattr(self.audio, "enabled", False):
+            self.audio.play_sfx(name)
+
     def _intro(self) -> Iterator[float]:
         self.canvas.fill((0, 0, 0))
         self._draw(STALACTITES_ART, self._rect(1, 19, 39, 21.125))
         self._fighters(2, -25)
         yield 80
         yield from self._dissolve(TITLE_ART, self._rect(5.25, 1.25, 34.75, 9.625), 5, 8)
+        # The original's static burst ($8575) between its title's dissolves.
+        self._sfx(sfx.INTRO_STATIC)
         yield 60
         yield from self._dissolve(ULTIMA_ART, self._rect(7.25, 9.9375, 32.75, 15.5625), 4, 4)
         yield 120

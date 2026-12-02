@@ -23,6 +23,7 @@ from py_exodus.constants import (
     Status,
     Transport,
 )
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.combat.arena import CombatArena, CombatMonster
@@ -1334,7 +1335,7 @@ def prompt_cast_party(
 
         if caster_m.is_dead():
             text_log.add_message(f"{caster_m.name} cannot cast while deceased!")
-            cue("Error1")  # Cast's Incap, UltimaSpellCombat.c:52-54
+            cue(sfx.ERROR)  # Cast's Incap, UltimaSpellCombat.c:52-54
             return
 
         char = getattr(caster_m, "character", caster_m)
@@ -1410,6 +1411,7 @@ def prompt_cast_party(
                 # top-up already does.
                 if not debug.CHEATS.full_mp and char.mp < found_spell.cost:
                     text_log.add_message("Thou dost not have enough magic points!")
+                    cue(sfx.ERROR)  # M.P. TOO LOW!'s error buzz ($5407)
                     return
 
                 def _dispatch(

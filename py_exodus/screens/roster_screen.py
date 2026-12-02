@@ -18,6 +18,7 @@ from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.screens.base import BaseScreen
 from py_exodus.ui.text_log import TextLog
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -257,7 +258,7 @@ class RosterScreen(BaseScreen):
             return False
         self.text_log.add_message("Party in use! Disperse it first with [X].")
         if self.audio is not None:
-            self.audio.play_sfx("Error1")  # LairWare's ErrorTone
+            self.audio.play_sfx(sfx.WHAT)  # BOOT's one sound: the $FE beep
         return True
 
     def _disperse_party(self) -> None:
@@ -349,7 +350,7 @@ class RosterScreen(BaseScreen):
         if existing_slot is None and len(self.roster) >= ROSTER_SLOTS:
             self.text_log.add_message("No room in the roster for that adventurer!")
             if self.audio is not None:
-                self.audio.play_sfx("Error1")  # LairWare's ErrorTone
+                self.audio.play_sfx(sfx.WHAT)  # BOOT's one sound: the $FE beep
             return
 
         self.party.members.pop(target_idx)
@@ -660,7 +661,7 @@ class RosterScreen(BaseScreen):
         new = stats[i] + delta
         if new < CREATION_MIN_STAT or new > self.stat_limit(i) or (delta > 0 and self.points_left() <= 0):
             if self.audio is not None:
-                self.audio.play_sfx("Error1")  # LairWare's ErrorTone
+                self.audio.play_sfx(sfx.WHAT)  # BOOT's one sound: the $FE beep
             return
         stats[i] = new
         self._create_note = ""

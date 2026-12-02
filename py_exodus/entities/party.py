@@ -15,6 +15,7 @@ from py_exodus import debug
 from py_exodus.audio import cue
 from py_exodus.aura import Aura
 from py_exodus.entities.character import Character
+from py_exodus import audio as sfx
 
 
 # LairWare EatFood (UltimaMisc.c:1468-1474): a borrow does `Player[34] -=
@@ -769,7 +770,7 @@ class Party:
                 else:
                     # EatFood underflow past 0: STARVING!, HPSubtract 5.
                     m.submorsels = 0
-                    cue("Hit")  # UltimaMisc.c:1482
+                    cue(sfx.HIT)  # UltimaMisc.c:1482
                     m.apply_damage(5, False)
             if m.status == Status.POISONED:
                 m.apply_damage(1, False)  # POISON!

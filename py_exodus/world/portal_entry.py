@@ -13,6 +13,8 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING
 
+from py_exodus import audio as sfx
+
 if TYPE_CHECKING:
     from py_exodus.world.map import GameMap
 
@@ -52,7 +54,12 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
     else:
         dx = random.randint(48, 53)
         dy = random.randint(0, 8)
-    # GoWhirlPool's Sink dropped (user ruling 2026-12-01).
+    # The original's siren as Ambrosia's whirlpool takes the party, then
+    # YOU MADE IT!'s two warbles on Sosaria's shore ($75DA, $7782).
+    audio = getattr(screen, "audio", None)
+    if audio is not None:
+        audio.play_sfx(sfx.SIREN)
+        audio.play_sfx(sfx.MADE_IT)
     screen.map_id = 0
     screen._load_world_map()
     screen.party.x, screen.party.y = dx, dy

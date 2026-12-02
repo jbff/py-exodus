@@ -1,6 +1,8 @@
 """Audio manager for background music streaming and sound effects playback."""
 from __future__ import annotations
 
+import time
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -75,6 +77,11 @@ class AudioManager:
         self.current_track: str | None = None
         self._sfx_cache: dict[str, Any] = {}
         self._mixer_initialized: bool = False
+        # Sound effects play one after another, as on the original's single
+        # speaker (each held the game until it ended): a sound asked for
+        # while another plays waits its turn here (see ``update``).
+        self._sfx_queue: deque[tuple[Any, float]] = deque()
+        self._sfx_busy_until: float = 0.0
 
         if self.enabled:
             self._ensure_mixer()
@@ -271,12 +278,14 @@ class AudioManager:
                     snd = None
 
             if snd is not None:
-                try:
-                    snd.set_volume(vol)
-                    snd.play()
+                now = time.monotonic()
+                if self._sfx_queue or now < self._sfx_busy_until:
+                    if len(self._sfx_queue) >= self.SFX_QUEUE_MAX:
+                        return False  # far behind (a held key): dropped
+                    self._sfx_queue.append((snd, vol))
                     return True
-                except (NotImplementedError, AttributeError, pygame.error, Exception):
-                    pass
+                if self._start_sfx(snd, vol, now):
+                    return True
 
         if _HAVE_SOUNDDEVICE:
             try:
@@ -287,6 +296,37 @@ class AudioManager:
                 pass
 
         return False
+
+    #: Sounds that may wait behind the one playing.
+    SFX_QUEUE_MAX = 8
+
+    def _start_sfx(self, snd: Any, vol: float, now: float) -> bool:
+        try:
+            snd.set_volume(vol)
+            snd.play()
+        except (NotImplementedError, AttributeError, pygame.error, Exception):
+            return False
+        try:
+            length = snd.get_length()
+        except Exception:
+            length = 0.0
+        if not isinstance(length, (int, float)):
+            length = 0.0
+        self._sfx_busy_until = now + float(length)
+        return True
+
+    def update(self) -> None:
+        """Start the next waiting sound effect once the last has ended
+        (the game loop calls this every frame)."""
+        if not self._sfx_queue:
+            return
+        if not self.enabled:
+            self._sfx_queue.clear()
+            return
+        now = time.monotonic()
+        while self._sfx_queue and now >= self._sfx_busy_until:
+            snd, vol = self._sfx_queue.popleft()
+            self._start_sfx(snd, vol, now)
 
     def set_sfx_volume(self, volume: float) -> None:
         """Set default sound effect volume between 0.0 and 1.0."""
@@ -302,16 +342,66 @@ class AudioManager:
         return self.sfx_volume
 
 
-# --- LairWare's sound effects -------------------------------------------
+# --- Ultima III's sound effects ---------------------------------------------
 #
-# Every sound effect is one of LairWare's (assets/sound/<Name>.wav, the
-# names its PlaySoundFile calls use), played where LairWare plays it; the
-# user ruled (2026-12-01) that most of LairWare's are its own inventions,
-# so only a small set is kept and the rest of those events are silent. The
-# screens play theirs through their own ``audio``; game logic below them
-# (damage, chests, traps, combat turns) sends its cues through ``cue``,
-# which plays on the sink the game registers (its AudioManager) and does
-# nothing when none is set (tests, headless tools).
+# Every sound effect is the original game's: its 1-bit speaker sounds,
+# regenerated from their algorithms by scripts/gen_original_sfx.py into
+# assets/sound/u3_*.wav, played at the original's triggers (user ruling
+# 2026-12-01). Each constant names the original routine. The screens play
+# theirs through their own ``audio``; game logic below them (damage,
+# chests, traps, combat turns) sends its cues through ``cue``, which plays
+# on the sink the game registers (its AudioManager) and does nothing when
+# none is set (tests, headless tools).
+
+ERROR = "u3_error"  # $FF: INVALID MOVE!, NOT HERE!, NOT ENOUGH!, M.P. TOO LOW!
+WHAT = "u3_what"  # $FE: WHAT?, a command combat has no use for
+FORCE_FIELD = "u3_forcefield"  # $FC: a step into a force field
+CANNON = "u3_cannon"  # $FB: a cannon, a monster's ranged or breath attack
+FAIL = "u3_fail"  # $FA: FAILED!, TRAP EVADED!, PILFERED!, POISONED!, GREMLINS!
+SWOOSH = "u3_swoosh"  # $F8: a monster's blow, a step onto lava
+HIT = "u3_hit"  # $F7: a hit, a trap, starving, a damaging fountain, the cards
+STEP = "u3_step"  # $F6: one tick (ARGH!! A TRAP!!)
+WALK = "u3_walk"  # $F6 twice: a step on foot, a combat move
+RIDE = "u3_ride"  # $F6 three times: a step on horseback
+SHRINE = "u3_shrine"  # the shrine's $FD($D8,$30): SHAZAM!
+COMBAT_START = "u3_combat_start"  # $FD($F0,$10) x2, ($F0,$04), ($F0,$10)
+VICTORY = "u3_victory"  # $FD($80,$10) x3, ($60,$40): VICTORY!
+LEVEL_UP = "u3_level_up"  # $FD($80,$40): THOU ART GREATER
+EVOCARE = "u3_evocare"  # $FD($C0,$40): Yell EVOCARE, past the serpent
+MADE_IT = "u3_made_it"  # $FD($C0,$20) twice: the whirlpool's far shore
+MONSTER_SPELL = "u3_monster_spell"  # $FD($40,$40): a monster casts
+HEAL = "u3_heal"  # $FD($C0,$80): a temple's healing (LairWare: "was Whine(0xC0,0x80)")
+SIREN = "u3_siren"  # $75E0: a whirlpool takes a ship
+INTRO_STATIC = "u3_intro_static"  # the title's static burst
+INTRO_DISSOLVE = "u3_intro_dissolve"  # one pass of the title's dissolve
+
+_SPELL_LETTERS = "ABCDEFGHIJKLMNOP"
+
+
+def attack_sound(slot: int) -> str:
+    """A party member's swing, $FD($E0 + 8 * slot, $06): pitched by party
+    slot (0-3)."""
+    return f"u3_attack{int(slot) % 4 + 1}"
+
+
+def spell_sound(spell: Any) -> str | None:
+    """A spell's cast ($5806): its sparkle then its warble, both set by the
+    spell's letter (A-P, the same in both books). None for a non-spell."""
+    from py_exodus.constants import Spell
+
+    if not isinstance(spell, Spell):
+        return None
+    return f"u3_spell_{spell.value[0].lower()}"
+
+
+#: Every sound effect the game ships (assets/sound/<name>.wav).
+SOUND_EFFECTS: tuple[str, ...] = (
+    ERROR, WHAT, FORCE_FIELD, CANNON, FAIL, SWOOSH, HIT, STEP, WALK, RIDE,
+    SHRINE, COMBAT_START, VICTORY, LEVEL_UP, EVOCARE, MADE_IT, MONSTER_SPELL, HEAL,
+    SIREN, INTRO_STATIC, INTRO_DISSOLVE,
+    *(attack_sound(n) for n in range(4)),
+    *(f"u3_spell_{c.lower()}" for c in _SPELL_LETTERS),
+)
 
 _cue_sink: Any = None
 
@@ -325,7 +415,7 @@ def set_cue_sink(sink: Any) -> Any:
 
 
 def cue(name: str) -> None:
-    """Play LairWare sound ``name`` from game logic (see above)."""
+    """Play sound effect ``name`` from game logic (see above)."""
     sink = _cue_sink
     if sink is None:
         return
@@ -335,42 +425,65 @@ def cue(name: str) -> None:
         pass
 
 
-#: The one sound every spell cast plays, party or monster, before its
-#: outcome: the Java port's magic.ogg (user ruling 2026-12-01; LairWare's
-#: Flashriek and MonsterSpell sounds are its own inventions). None would
-#: make every cast silent.
-SPELL_CAST_SOUND: str | None = "magic"
-
-#: LairWare BigDeath's spells (UltimaSpellCombat.c:475-495) and Repond and
-#: Pontori's kill roll: each monster struck is ``targets_affected``.
+#: Spells that strike monster after monster: each one struck is a hit, in
+#: turn (the original's area spells play $F7 per target).
 _AREA_STRIKE_SPELLS = ("NOXUM", "DAG_MENTAR", "ZXKUQYB", "UNSPEAKABLE", "REPOND", "PONTORI")
+#: Spells that check their target after the sparkle: a target they cannot
+#: help is the cast and then FAILED! (the original's Cure, Resurrect,
+#: Recall).
+_TARGET_CHECKED = ("SANCTU", "ALCORT", "SANCTU_MANI", "SURMANDUM", "ANJU_SERMANI")
 
 
-def spell_sound(spell: Any) -> str | None:
-    """The casting sound for ``spell`` (a constants.Spell), else None."""
-    from py_exodus.constants import Spell
-
-    if not isinstance(spell, Spell):
-        return None
-    return SPELL_CAST_SOUND
+def _refusal_sounds(res: Any, spell: Any) -> list[str]:
+    """A cast refused before it ran: M.P. TOO LOW! is the error buzz ($FF,
+    as are a caster who cannot cast and a class without the spell); a
+    cancelled prompt or a missing direction is silent; a target the spell
+    cannot help is the cast then FAILED!; any other refusal (the wrong
+    place, the battle's one Repond, negated) is FAILED! ($FA)."""
+    message = str(getattr(res, "message", "") or "").lower()
+    if "magic points" in message or "m.p." in message:
+        return [ERROR]
+    if "direction" in message or "cancel" in message or "unknown spell" in message:
+        return []
+    if "incapacitated" in message or " cannot cast " in f" {message}":
+        return [ERROR]
+    if getattr(spell, "name", None) in _TARGET_CHECKED:
+        return [s for s in (spell_sound(spell),) if s] + [FAIL]
+    return [FAIL]
 
 
 def spell_cast_sounds(res: Any, spell: Any = None) -> list[str]:
-    """The sounds for a cast's ``SpellResult``, in order: the casting sound
-    on every cast that ran, then Ouch when it fails in its effect (user
-    ruling 2026-12-01, for LairWare's FailedSpell) or one Hit per target
-    struck (a bolt that lands; each monster an area spell strikes), else
-    nothing more. A refusal before it ran is silent (not enough MP,
-    ProcessMagic 96-99). ``spell`` stands in when the result does not name
-    its spell."""
-    if res is None or not getattr(res, "executed", True):
+    """The sounds for a cast's ``SpellResult``, in order: the spell's cast
+    sound on every cast that ran, then FAILED!'s chirp when it fails, or a
+    hit per target struck (a bolt that lands; each monster an area spell
+    strikes), else nothing more (refusals: ``_refusal_sounds``). ``spell``
+    stands in when the result does not name its spell; for Fal Divi
+    (``spell``) its own cast sounds before the cleric spell it casts."""
+    if res is None:
         return []
-    spell = getattr(res, "spell", None) or spell
+    from py_exodus.constants import Spell
+
+    named = getattr(res, "spell", None)
+    if spell == Spell.FAL_DIVI and named not in (None, Spell.FAL_DIVI):
+        return [spell_sound(Spell.FAL_DIVI), *spell_cast_sounds(res, named)]
+    spell = named or spell
+    if not getattr(res, "executed", True):
+        return _refusal_sounds(res, spell)
     out = [s for s in (spell_sound(spell),) if s]
     if not getattr(res, "success", False):
-        return [*out, "Ouch"]
+        message = str(getattr(res, "message", "") or "").lower()
+        if spell == Spell.FAL_DIVI and "m.p." in message:
+            return [*out, ERROR]  # the cleric spell's M.P. TOO LOW!
+        if spell == Spell.FAL_DIVI and "cancel" in message:
+            return out
+        return [*out, FAIL]
     if getattr(res, "hit", False):
-        out.append("Hit")
+        out.append(HIT)
     elif getattr(spell, "name", None) in _AREA_STRIKE_SPELLS:
-        out.extend(["Hit"] * max(0, int(getattr(res, "targets_affected", 0) or 0)))
+        out.extend([HIT] * max(0, int(getattr(res, "targets_affected", 0) or 0)))
     return out
+
+
+def is_cast_sound(name: str | None) -> bool:
+    """True for a spell's cast sound (the first of ``spell_cast_sounds``)."""
+    return bool(name) and str(name).startswith("u3_spell_")

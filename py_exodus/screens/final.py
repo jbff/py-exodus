@@ -24,6 +24,7 @@ from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.pixel_font import BLOCK, LOGO, SERIF, TINY, render_banner
 from py_exodus.ui.roster_view import sprite as class_sprite
 from py_exodus.ui.text_log import EGA_BLACK
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -163,7 +164,7 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
         and is_machine_region(x, y)
     ):
         screen.text_log.add_message("What?")
-        cue("Error1")  # no slot here: NotHere, UltimaMisc.c:2309-2311
+        cue(sfx.ERROR)  # no slot here: NotHere, UltimaMisc.c:2309-2311
         return
 
     def _on_member(m_str: str) -> None:
@@ -179,14 +180,14 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
             # LairWare OtherCommand's CheckAlive (UltimaMisc.c:2276-2280):
             # the dead and ashes insert nothing; "Incapacitated!".
             screen.text_log.add_message(INCAPACITATED)
-            cue("Error1")
+            cue(sfx.ERROR)
             return
 
         def _on_card(letter: str) -> None:
             card = CARD_LETTER_TO_NAME.get(letter.strip().lower())
             if card is None:
                 screen.text_log.add_message("What?")
-                cue("Error1")  # What2, UltimaMisc.c:2324-2325
+                cue(sfx.ERROR)  # What2, UltimaMisc.c:2324-2325
                 return
             final_scr = FinalScreen(
                 party=screen.party,
@@ -339,7 +340,7 @@ class FinalScreen(BaseScreen):
         card_idx = CARD_NAME_TO_INDEX.get(name)
         if card_idx is None:
             self._log("What?")
-            cue("Error1")  # What2, UltimaMisc.c:2324-2325
+            cue(sfx.ERROR)  # What2, UltimaMisc.c:2324-2325
             return False
 
         member = self._resolve_member(card_idx, member_idx)
@@ -374,7 +375,7 @@ class FinalScreen(BaseScreen):
             return True
 
         if self.audio is not None:
-            self.audio.play_sfx("Hit")  # the wrong card, UltimaMisc.c:2335
+            self.audio.play_sfx(sfx.HIT)  # the wrong card, UltimaMisc.c:2335
         self._log(f"The machine screams! Spirits strike {member.name}!")
         member.apply_damage(char.hp + 1, False)
         return False
@@ -404,7 +405,7 @@ class FinalScreen(BaseScreen):
             (self.rng.randrange(256), self.rng.randrange(256), self.rng.randrange(256))
         )
         if self.audio is not None:
-            self.audio.play_sfx("Hit")
+            self.audio.play_sfx(sfx.HIT)
 
     def handle_event(self, event: pygame.event.Event) -> None:
         """The ending's two key waits; every other key is swallowed."""
@@ -434,7 +435,7 @@ class FinalScreen(BaseScreen):
             while self.card_hits < total and self._clock + eps >= self.card_hits * step:
                 self.card_hits += 1
                 if self.audio is not None:
-                    self.audio.play_sfx("Hit")
+                    self.audio.play_sfx(sfx.HIT)
             if self._clock + eps >= total * step:
                 if self.victory:
                     self._begin_ending()

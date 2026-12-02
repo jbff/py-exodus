@@ -242,7 +242,7 @@ def test_each_card_flickers_its_panel_with_ten_hits(pygame_setup, asset_mgr):
         sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F1))
         sm.update(FRAME)
         frames += 1
-        hits.append(audio.sfx.count("Hit"))
+        hits.append(audio.sfx.count("u3_hit"))
         if sm.current_screen is scr:
             scr.render(surface)
             looks.add(pygame.image.tobytes(surface.subsurface(panel), "RGB"))
@@ -276,7 +276,7 @@ def test_the_fourth_card_flickers_then_song_ten_and_the_congratulations(pygame_s
         if scr.phase != "card":
             break
         sm.update(FRAME)
-    assert scr.phase == "flash" and audio.sfx.count("Hit") == 10
+    assert scr.phase == "flash" and audio.sfx.count("u3_hit") == 10
     assert audio.music[-1] == "alive"  # song 10, UltimaMisc.c:2362
     log = " ".join(town.text_log.history)
     assert (
@@ -352,7 +352,7 @@ def test_an_odd_character_in_a_name_draws_as_a_question_mark(pygame_setup):
 def test_twenty_one_flashes_ten_ticks_apart_with_a_hit_each(pygame_setup):
     audio = _Audio()
     scr = _won(audio=audio)  # the card's own ten hits are done and cleared
-    assert audio.sfx.count("Hit") == 0 and scr.flash_colours == []
+    assert audio.sfx.count("u3_hit") == 0 and scr.flash_colours == []
     seen = []
     for _ in range(400):
         if scr.phase != "flash":
@@ -362,13 +362,13 @@ def test_twenty_one_flashes_ten_ticks_apart_with_a_hit_each(pygame_setup):
     # for (input = 0; input <= 20; input++) ... ThreadSleepTicks(10)
     assert final.FLASH_COUNT == 21 and final.FLASH_TICKS == 10
     assert len(scr.flash_colours) == 21
-    assert audio.sfx.count("Hit") == 21
+    assert audio.sfx.count("u3_hit") == 21
     assert seen[0] == 1  # the first flash is at once
     assert seen[7] == 1 and seen[11] == 2
     assert abs(len(seen) - 210) <= 1  # 21 flashes of 10 ticks, then the page
     assert scr.phase == "page"
     scr.update(5.0)
-    assert len(scr.flash_colours) == 21 and audio.sfx.count("Hit") == 21
+    assert len(scr.flash_colours) == 21 and audio.sfx.count("u3_hit") == 21
 
 
 def test_the_flash_colours_are_random(pygame_setup):

@@ -19,6 +19,7 @@ from py_exodus.entities.defs import CreatureDef
 from py_exodus.entities.party import PartyDeathException
 from py_exodus.world import tile_effects
 from py_exodus.world.map import DungeonMap, DungeonTile
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -1055,7 +1056,7 @@ class DungeonState:
         # (zp[0x13] is never written, so (0 + 1) * 8).
         if target_tile == DungeonTile.PIT_TRAP:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
-            # UltimaDngn.c:288's Step dropped (user ruling 2026-12-01).
+            cue(sfx.STEP)  # ARGH!! A TRAP!!: one tick ($F6, $8F5B)
             try:
                 if self.party is not None and self.party.members:
                     from py_exodus.world.chests import disarm_factor
@@ -1065,7 +1066,7 @@ class DungeonState:
                         for member in list(self.party.members):
                             if member.is_disabled():
                                 continue
-                            cue("Hit")  # BombTrap, UltimaMain.c:1734
+                            cue(sfx.HIT)  # BombTrap, UltimaMain.c:1734
                             member.apply_damage(
                                 (self.rng.randint(0, 255) & 0x77) + 8
                             )
@@ -1102,7 +1103,7 @@ class DungeonState:
                     self.rng.randint(0, len(self.party.members) - 1)
                 ]
                 if not victim.is_disabled():
-                    cue("Ouch")  # UltimaDngn.c:330
+                    cue(sfx.FAIL)  # UltimaDngn.c:330
                 if not victim.is_disabled() and victim.food >= 100:
                     victim.food -= 100
             # LW: no fight roll on the gremlins' pass (UltimaDngn.c:319-333).
@@ -1429,6 +1430,7 @@ class DungeonState:
         # LairWare fountain (UltimaDngn.c:237-241): CheckAlive, else "Can't"
         # (message 153) -- the dead and ashes cannot drink.
         if member is not None and member.is_disabled():
+            cue(sfx.ERROR)  # CAN'T!'s error buzz ($FF, $8FF4)
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
                 message="Can't",
@@ -1464,7 +1466,7 @@ class DungeonState:
             )
 
         if tile in (DungeonTile.FOUNTAIN_ACID, DungeonTile.FOUNTAIN_POISON) and member:
-            cue("Hit")  # the damage and poison fountains, UltimaDngn.c:248, 265
+            cue(sfx.HIT)  # the damage and poison fountains, UltimaDngn.c:248, 265
         if tile == DungeonTile.FOUNTAIN_ACID:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): acid is a flat
             # 25 damage through the apply_damage chokepoint and kills a
@@ -1585,7 +1587,7 @@ class DungeonState:
             )
         if member:
             member.marks[mark_idx] = 1
-            cue("Hit")  # UltimaDngn.c:313
+            cue(sfx.HIT)  # UltimaDngn.c:313
             member.apply_damage(damage)
 
         return DungeonEvent(

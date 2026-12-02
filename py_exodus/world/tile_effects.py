@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING
 
 from py_exodus.audio import cue
 from py_exodus.constants import Status, TileEffect, TileSpeed
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import TileDef
@@ -142,8 +143,8 @@ def apply_force_field_strike(party: Party | None, tile, message_logger=None) -> 
         return False
     if message_logger is not None:
         message_logger("FORCE FIELD!")
-    cue("ForceField")  # UltimaMain.c:3180
-    cue("Hit")  # UltimaMain.c:3185, the member struck
+    cue(sfx.FORCE_FIELD)  # UltimaMain.c:3180
+    cue(sfx.HIT)  # UltimaMain.c:3185, the member struck
     unmarked[0].apply_damage(99, False)
     return True
 
@@ -171,7 +172,7 @@ def apply_effect_to_member(
         member.food = max(0, member.food - 2)
     elif effect in (TileEffect.LAVA, TileEffect.FIRE):
         if member.marks[1] == 0:  # Mark of Fire absorbs the burn
-            cue("Hit")  # UltimaMain.c:3203, each member burned
+            cue(sfx.HIT)  # UltimaMain.c:3203, each member burned
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): flat 50
             # (GBC funcs5.c:1287-1310; LW corroborates flat 50), superseding
             # Java's 16 + rand(32) roll.
@@ -255,5 +256,5 @@ def apply_rule_effect(
     if effect == TileEffect.NONE:
         return []
     if effect in (TileEffect.LAVA, TileEffect.FIRE):
-        cue("Attack")  # the step onto lava, UltimaMain.c:3196
+        cue(sfx.SWOOSH)  # the step onto lava: the original's $F8 ($717B)
     return apply_effect(party, effect, rng)

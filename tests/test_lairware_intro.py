@@ -144,20 +144,37 @@ def test_main_menu_plays_no_crackle(am):
     assert not audio.music_busy()
 
 
-def test_the_intro_is_silent(am):
-    """User ruling 2026-12-01: LairWare's dissolve crackle (Dissolve) and the
-    dragon's breath (Immolate) are its own, so the intro plays no sound at
-    all until the View's songs."""
+def test_the_intro_plays_the_originals_title_sounds(am):
+    """User ruling 2026-12-01: the original's title sounds. Each pass of
+    each dissolve is the original's crackle of clicks ($84D5), and its
+    static burst ($8575) falls between the two pictures; nothing else
+    sounds (the dragon's breath has none) and no music plays before the
+    View."""
+    from py_exodus import audio as sfx
+
     audio = FakeAudio()
     scr = IntroScreen(asset_mgr=am, audio=audio)
     scr.on_enter()
     scr.render(pygame.Surface((960, 600)))
     _run(scr, 40.0)  # both dissolves, the signature, the duel, the breath
     assert not scr.in_view
-    assert audio.log == []
-    from py_exodus.audio import MUSIC_TRACKS
+    names = [name for kind, name in audio.log]
+    assert {kind for kind, _ in audio.log} == {"sfx"}
+    static = names.index(sfx.INTRO_STATIC)
+    assert names.count(sfx.INTRO_STATIC) == 1
+    passes = len(range(-32767, 32768, 1536))
+    assert names[:static] == [sfx.INTRO_DISSOLVE] * passes
+    assert names[static + 1:] == [sfx.INTRO_DISSOLVE] * passes
 
-    assert "dissolve" not in MUSIC_TRACKS
+
+def test_the_intro_is_silent_with_sound_off(am):
+    audio = FakeAudio()
+    audio.enabled = False
+    scr = IntroScreen(asset_mgr=am, audio=audio)
+    scr.on_enter()
+    scr.render(pygame.Surface((960, 600)))
+    _run(scr, 40.0)
+    assert audio.log == []
 
 
 def test_the_view_is_a_jukebox(am):

@@ -6,7 +6,6 @@ from enum import Enum
 import random
 from typing import TYPE_CHECKING, Any
 
-from py_exodus import audio as _audio
 from py_exodus.audio import cue
 from py_exodus.aura import AuraType
 from py_exodus.assets import MAP_NAME_TO_ID
@@ -31,6 +30,7 @@ from py_exodus.combat.resolver import (
 from py_exodus.entities.defs import CreatureDef
 from py_exodus.world.tile_effects import apply_effect_rolled
 from py_exodus.entities.party import PartyDeathException
+from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
@@ -977,10 +977,9 @@ class CombatArena:
             monster, list(self.party.members), context_map_id=self.context_map_id
         )
         if poke_res is not None:
-            # monmagic (UltimaSpellCombat.c:1150): the one casting sound,
-            # magic (LairWare's MonsterSpell dropped, user ruling 2026-12-01).
-            if _audio.SPELL_CAST_SOUND is not None:
-                cue(_audio.SPELL_CAST_SOUND)
+            # monmagic (UltimaSpellCombat.c:1150, "was Whine(0x40,0x40)"):
+            # the original's monster-spell warble $FD($40,$40) ($847E).
+            cue(sfx.MONSTER_SPELL)
             self._cue_afternext(poke_res)
             poke_member = (
                 self._member_at(*poke_res.target_pos)
@@ -1108,7 +1107,8 @@ class CombatArena:
         steps along the heading to the board edge, over everything; the
         first member on its line takes the damage roll with no armour check
         (``goto c8777``, 1218-1226)."""
-        # monshoot's Shoot (UltimaSpellCombat.c:1166) dropped (user ruling 2026-12-01).
+        # The breath goes out with the original's falling sweep ($FB, $84BF).
+        cue(sfx.CANNON)
         hx, hy = heading
         x, y = monster.x, monster.y
         path: list[tuple[int, int]] = []
@@ -1126,7 +1126,7 @@ class CombatArena:
             )
 
             damage = lw_monster_damage(monster, member, self.context_map_id)
-            cue("Hit")  # UltimaSpellCombat.c:1232
+            cue(sfx.HIT)  # UltimaSpellCombat.c:1232
             _deal_monster_damage_to_member(member, damage)
             attack_res = AttackResolution(
                 hit=True,
@@ -1158,14 +1158,15 @@ class CombatArena:
 
     @staticmethod
     def _cue_afternext(attack_res) -> None:
-        """LairWare afternext's sounds (UltimaSpellCombat.c:1196-1232):
-        Ouch for a poisoning or a theft (Poison/Pilfer, 1444, 1459), the
-        Attack, and a Hit when it lands."""
-        if attack_res.poisoned or attack_res.stolen_item or attack_res.stolen_food or attack_res.stolen_gold:
-            cue("Ouch")
-        cue("Attack")
+        """A monster's blow (LairWare afternext, UltimaSpellCombat.c:
+        1196-1232): the original's swoosh ($F8, $8546), $F7 when it lands
+        ($85D7), then -PILFERRED! or -POISONED!'s chirp ($FA, $8691,
+        $86CD)."""
+        cue(sfx.SWOOSH)
         if attack_res.hit:
-            cue("Hit")
+            cue(sfx.HIT)
+        if attack_res.poisoned or attack_res.stolen_item or attack_res.stolen_food or attack_res.stolen_gold:
+            cue(sfx.FAIL)
 
     # --- Monster-hit affordance (playtest-1 fix batch, item 4) -------------
     def _monster_hit_affordance_lines(self, monster_name: str, member, attack_res) -> list[str]:
