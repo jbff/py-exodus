@@ -11,6 +11,7 @@ trigger test names the C64 call site and the LairWare line.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -130,7 +131,8 @@ def test_the_sid_tracks_sit_at_the_midi_tracks_loudness():
 
 def test_the_render_script_builds_its_psid_and_finds_the_loops(tmp_path):
     """The script's 6502 runs the driver: the songs' lengths come from the
-    driver itself. (Needs the user's .sid; skipped without it.)"""
+    driver itself. (Needs the user's .sid, named by U3_MUSI_SID; skipped
+    without it.)"""
     import importlib.util
     import sys
 
@@ -142,9 +144,10 @@ def test_the_render_script_builds_its_psid_and_finds_the_loops(tmp_path):
     assert set(mod.SONGS) == set(SONGS) and mod.ONE_SHOT == {8}
     psid = mod.psid(0x1000, 0x1000, 0x1003, 1, b"\x60\x60\x60\x60")
     assert psid[:4] == b"PSID" and len(psid) == 0x7C + 2 + 4
-    if not mod.DEFAULT_SID.exists():
-        pytest.skip("no ultima3_musi.sid here")
-    driver = mod.read_driver(mod.DEFAULT_SID)
+    sid = os.environ.get(mod.SID_ENV)
+    if not sid or not Path(sid).is_file():
+        pytest.skip(f"no MUSI .sid ({mod.SID_ENV} unset)")
+    driver = mod.read_driver(Path(sid))
     manifest = json.loads((SID_DIR / "loops.json").read_text())
     for song in (4, 6):
         n, periodic_from = mod.song_length(driver, song)
@@ -568,3 +571,215 @@ def test_without_audio_nothing_happens():
     scr.peer_song()
     scr.play_place_song()
     scr.song_then_place()
+
+
+# --- review follow-ups ------------------------------------------------------------
+#
+# The Book (F1) and the quick-reference cards (F3/F4) pause the screen under
+# them and leave its music alone; a warble's hold survives stop_music; the
+# sounddevice fallback knows when a track ends.
+
+
+@pytest.fixture(scope="module")
+def assets():
+    from py_exodus.assets import AssetManager
+
+    am = AssetManager(assets_dir="assets")
+    am.load_tiles()
+    am.load_xml_definitions()
+    return am
+
+
+@pytest.fixture
+def game(mixer, assets):
+    """A StateMachine over the fake mixer's AudioManager (each soundtrack)."""
+    from py_exodus.autoplay.batch import build_party
+    from py_exodus.state_machine import StateMachine
+
+    sm = StateMachine(asset_mgr=assets, audio=mixer.am)
+    party = build_party()
+    return SimpleNamespace(sm=sm, am=mixer.am, mixer=mixer, party=party, assets=assets)
+
+
+def _overlay_round_trip(game, key):
+    """Open the Book (F1) or a card (F3/F4) and close it again."""
+    from py_exodus.screens.book import BookScreen
+    from py_exodus.screens.quickref import QuickRefScreen
+
+    under = game.sm.current_screen
+    game.sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key, unicode="", mod=0))
+    assert isinstance(game.sm.current_screen, (BookScreen, QuickRefScreen))
+    game.mixer.tick()
+    game.sm.pop_screen()
+    assert game.sm.current_screen is under
+    game.mixer.tick()
+
+
+def _town(game, map_id):
+    from py_exodus.screens.town import TownScreen
+
+    town = TownScreen(party=game.party, map_id=map_id, asset_mgr=game.assets, audio=game.am)
+    game.sm.push_screen(town)
+    return town
+
+
+@pytest.mark.parametrize("key", [pygame.K_F1, pygame.K_F3, pygame.K_F4])
+def test_an_overlay_keeps_lord_british_s_song(game, key):
+    town = _town(game, 1)
+    assert game.am.current_song == sfx.SONG_CASTLES
+    town.play_song(sfx.SONG_LORD_BRITISH, then=town.place_song())
+    loads = list(game.mixer.loaded())
+    _overlay_round_trip(game, key)
+    assert game.am.current_song == sfx.SONG_LORD_BRITISH
+    assert game.am.next_song == sfx.SONG_CASTLES
+    assert game.mixer.loaded() == loads  # nothing restarted or replaced
+
+
+def test_an_overlay_keeps_the_shop_s_song(game):
+    town = _town(game, 4)
+    town.play_song(sfx.SONG_SHOP)
+    _overlay_round_trip(game, pygame.K_F1)
+    assert game.am.current_song == sfx.SONG_SHOP
+
+
+def test_an_overlay_keeps_a_shrine_s_song(game):
+    from py_exodus.screens.overworld import OverworldScreen
+
+    ow = OverworldScreen(party=game.party, map_id=13, asset_mgr=game.assets, audio=game.am)
+    game.sm.push_screen(ow)
+    assert game.am.current_song == sfx.SONG_AMBROSIA
+    ow.play_song(sfx.SONG_SHRINE)  # Who enters? answered
+    _overlay_round_trip(game, pygame.K_F1)
+    assert game.am.current_song == sfx.SONG_SHRINE
+
+
+def test_an_overlay_keeps_a_peer_s_song(game):
+    from py_exodus.screens.overworld import OverworldScreen
+
+    ow = OverworldScreen(party=game.party, map_id=0, asset_mgr=game.assets, audio=game.am)
+    game.sm.push_screen(ow)
+    ow.peer_song()
+    _overlay_round_trip(game, pygame.K_F3)
+    assert (game.am.current_song, game.am.next_song) == (sfx.SONG_SHRINE, sfx.SONG_SOSARIA)
+
+
+def test_an_overlay_keeps_a_dungeon_fixture_s_song(game):
+    from py_exodus.screens.dungeon_screen import DungeonScreen
+    from py_exodus.world.loader import load_map
+
+    ds = DungeonScreen(party=game.party, dungeon_map=load_map(15, game.assets),
+                       asset_mgr=game.assets, map_id=15, audio=game.am)
+    game.sm.push_screen(ds)
+    assert game.am.current_song == sfx.SONG_DUNGEON
+    for start in (lambda: ds.play_song(sfx.SONG_SHRINE),  # fountain, rod, Time Lord
+                  ds.peer_song):
+        start()
+        before = (game.am.current_song, game.am.next_song)
+        _overlay_round_trip(game, pygame.K_F1)
+        assert (game.am.current_song, game.am.next_song) == before
+
+
+def test_an_overlay_over_a_fight_keeps_its_music_or_its_silence(game):
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.loader import MapLoader
+
+    town = _town(game, 4)
+    cmap = MapLoader(game.assets).load_conflict_map("cnflct_g.json")
+    fight = CombatScreen(party=game.party, combat_map=cmap, creature_tile="orc",
+                         asset_mgr=game.assets, audio=game.am, monster_count=1)
+    game.sm.push_screen(fight)
+    assert game.am.current_song == sfx.SONG_COMBAT
+    _overlay_round_trip(game, pygame.K_F1)  # the Book does not stop the fight's song
+    assert game.am.current_song == sfx.SONG_COMBAT and game.am.music_busy()
+    game.am.stop_music()  # the victory
+    _overlay_round_trip(game, pygame.K_F4)
+    assert game.am.current_song is None  # still silent
+    game.sm.pop_screen()  # the fight closes: the place's song again
+    assert game.sm.current_screen is town and game.am.current_song == sfx.SONG_TOWNS
+
+
+def test_the_state_machine_marks_overlay_trips_only():
+    from py_exodus.screens.base import BaseScreen
+    from py_exodus.screens.book import BookScreen
+    from py_exodus.screens.quickref import QuickRefScreen
+    from py_exodus.state_machine import StateMachine
+
+    seen = []
+
+    class Game(BaseScreen):
+        def on_enter(self):
+            super().on_enter()
+            seen.append(("enter", self.overlay_return))
+
+        def on_exit(self):
+            super().on_exit()
+            seen.append(("exit", self.covered))
+
+    assert BookScreen.is_overlay and QuickRefScreen.is_overlay and not BaseScreen.is_overlay
+    sm = StateMachine()
+    g = Game()
+    sm.push_screen(g)
+    sm.push_screen(QuickRefScreen(card="commands"))
+    sm.pop_screen()
+    sm.push_screen(Game())
+    sm.pop_screen()
+    assert seen[1:] == [("exit", True), ("enter", True),  # the card
+                        ("exit", False), ("enter", False),  # another screen over it
+                        ("exit", False), ("enter", False)]  # and back
+    assert not g.covered and not g.overlay_return
+
+
+def test_a_song_started_under_a_warble_waits_for_it(mixer):
+    """VICTORY! plays in silence; a song asked for before it ends (a fight
+    closed by autoplay) starts paused and plays once the warble is done."""
+    am, tick = mixer.am, mixer.tick
+    am.play_song(sfx.SONG_COMBAT)
+    am.stop_music()  # the victory
+    am.play_sfx(sfx.VICTORY)  # 3 s here
+    tick(1.0)
+    am.play_song(sfx.SONG_TOWNS)
+    assert mixer.music.paused and am.music_busy()
+    tick(1.0)
+    assert mixer.music.paused
+    tick(1.1)
+    assert not mixer.music.paused and am.current_song == sfx.SONG_TOWNS
+
+
+def test_stop_music_keeps_a_warble_s_hold(mixer):
+    am, tick = mixer.am, mixer.tick
+    am.play_song(sfx.SONG_TOWNS)
+    am.play_sfx(sfx.HEAL)  # pauses the town's song
+    am.stop_music()
+    assert am._music_paused_until is not None  # the warble still holds
+    am.play_song(sfx.SONG_SOSARIA)
+    assert mixer.music.paused
+    tick(3.1)
+    assert not mixer.music.paused and am._music_paused_until is None
+
+
+def test_the_sounddevice_fallback_knows_when_a_song_ends(monkeypatch):
+    """No mixer, only sounddevice: a song once lasts its file's length, so
+    Lord British's song and the View's jukebox do not skip a song a frame."""
+    clock = [100.0]
+    played = []
+    monkeypatch.setattr(sfx.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(sfx, "_HAVE_SOUNDDEVICE", True)
+    monkeypatch.setattr(sfx, "sd", SimpleNamespace(
+        stop=lambda: None, play=lambda data, fs, loop=False: played.append(loop)), raising=False)
+    monkeypatch.setattr(sfx, "sf", SimpleNamespace(
+        read=lambda path: (__import__("numpy").zeros(44_100 * 16), 44_100)), raising=False)
+    am = AudioManager(enabled=False)
+    am._ensure_mixer = lambda: False
+    am._enabled = True
+    assert not am._mixer_initialized
+    am.play_song(sfx.SONG_LORD_BRITISH, then=sfx.SONG_CASTLES)
+    assert am.music_busy() and played == [False]
+    for _ in range(60):
+        clock[0] += 0.25
+        am.update()
+    assert am.current_song == sfx.SONG_LORD_BRITISH  # 15 s of its 16
+    clock[0] += 1.1
+    am.update()
+    assert am.current_song == sfx.SONG_CASTLES and played == [False, True]
+    am.stop_music()
+    assert not am.music_busy()

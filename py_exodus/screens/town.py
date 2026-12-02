@@ -161,7 +161,8 @@ class TownScreen(BaseScreen):
         # Back from another screen (the Book, a fight): the command wait
         # starts its idle count afresh (UltimaMain.c:1040).
         self._idle_polls = 0
-        self._play_town_music()
+        if not self.overlay_return:  # the Book leaves the music as it was
+            self._play_town_music()
         # Back from a fight inside the castle: redraw the panels this visit
         # cleared (GameScreen.java:299-311). The status holds this visit
         # only (C-29), so a fresh entry finds every panel in place.

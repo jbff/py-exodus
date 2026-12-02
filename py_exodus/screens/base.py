@@ -18,6 +18,15 @@ class BaseScreen(ABC):
     allows_book: bool = True
     #: MapType value spells are cast under on this screen (None: no casting).
     spell_map_type: str | None = None
+    #: An overlay (the Book, a quick-reference card) pauses the screen under
+    #: it and leaves its music alone: the screen keeps what plays (Lord
+    #: British's song, a shrine's, a shop's) when the overlay closes.
+    is_overlay: bool = False
+    #: Set by the StateMachine while an overlay opens over this screen
+    #: (``covered``: in on_exit) or closes back to it (``overlay_return``:
+    #: in on_enter), so the screen leaves its music as it is.
+    covered: bool = False
+    overlay_return: bool = False
 
     def __init__(
         self,

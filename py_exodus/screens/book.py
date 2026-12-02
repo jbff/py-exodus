@@ -480,6 +480,8 @@ class BookScreen(BaseScreen):
     chapters at its headings, and closes with the two spell chapters.
     """
 
+    is_overlay = True
+
     def __init__(
         self,
         return_screen: BaseScreen | None = None,

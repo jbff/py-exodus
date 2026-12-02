@@ -10,9 +10,8 @@ loads song $59 and starts it from its first note ($9CAC). There is no jump
 command, so a song the game keeps ($58 = $59) loops by restarting, and a
 song it plays once ($58 only, as for Lord British) is followed by $59.
 
-This script takes a PSID file of that driver (``ultima3_musi.sid``, made
-from your own copy of the game; it is never shipped) and, for each of the
-original's songs:
+This script takes a PSID file of that driver, made from your own copy of
+the game (it is never shipped), and, for each of the original's songs:
 
 1. Finds the song's exact length N, in driver ticks: a small 6502 emulator
    runs the driver's init and play routines and records the tick on which
@@ -55,8 +54,18 @@ timer.
 The music is Origin Systems' / Kenneth W. Arnold's; this script is
 py-exodus's own code (MIT).
 
+Making the .sid: on the C64 disk, the music is the ``MUSI`` file, stored
+compressed. Unpack it (run the game in an emulator and save memory
+$9A00-$AFFF once the music has loaded, or decompress the file) and wrap
+that image in a PSID v2 file whose data covers $9A00 (load address $9A00
+or below; any init and play addresses: only the bytes from $9A00 on are
+read, and the script checks that they begin with the driver's
+``LDA $0314; STA $032E``). SID ripping tools that write PSID files do
+this. The script brings its own init and play routines.
+
 Usage:
-    python scripts/render_sid_music.py [path/to/ultima3_musi.sid]
+    python scripts/render_sid_music.py path/to/your_musi.sid
+    U3_MUSI_SID=path/to/your_musi.sid python scripts/render_sid_music.py
     python scripts/render_sid_music.py --out DIR --quality 3
     python scripts/render_sid_music.py --lengths-only   # emulate, no render
 
@@ -68,6 +77,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -79,7 +89,8 @@ import numpy as np
 import soundfile as sf
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SID = Path("/sto/prj/c64-u3/music_sid/ultima3_musi.sid")
+#: The environment variable that may name the .sid instead of the argument.
+SID_ENV = "U3_MUSI_SID"
 DEFAULT_OUT = ROOT / "assets" / "music" / "sid"
 MIDI_DIR = ROOT / "assets" / "sound"
 
@@ -686,13 +697,19 @@ def encode(x: np.ndarray, path: Path, quality: float, tmp: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("sid", nargs="?", type=Path, default=DEFAULT_SID,
-                    help=f"the MUSI PSID file (default {DEFAULT_SID})")
+    ap.add_argument("sid", nargs="?", type=Path, default=None,
+                    help=f"the MUSI PSID file made from your copy of the game "
+                    f"(or set {SID_ENV})")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--quality", type=float, default=3.0, help="Vorbis -q (default 3)")
     ap.add_argument("--lengths-only", action="store_true",
                     help="print each song's length and stop")
     args = ap.parse_args(argv)
+    if args.sid is None:
+        env = os.environ.get(SID_ENV)
+        if not env:
+            ap.error(f"give the MUSI .sid file (or set {SID_ENV})")
+        args.sid = Path(env)
 
     driver = read_driver(args.sid)
     lengths: dict[int, int] = {}

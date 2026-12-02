@@ -610,7 +610,8 @@ class OverworldScreen(BaseScreen):
         # Back from another screen (the Book, a fight): the command wait
         # starts its idle count afresh (UltimaMain.c:1040).
         self._idle_polls = 0
-        self._play_overworld_music()
+        if not self.overlay_return:  # the Book leaves the music as it was
+            self._play_overworld_music()
         # Purge any creature at the party's tile to prevent combat re-trigger
         # loops. Never the whirlpool: LairWare keeps it outside Monsters[]
         # (WhirlX/WhirlY), where nothing removes it.

@@ -176,9 +176,10 @@ class CombatScreen(BaseScreen):
         # wait starts its count afresh (UltimaSpellCombat.c:938), as after
         # any key; the key that opened the card never reached this screen.
         self._reset_idle()
-        if self.audio is not None:
+        if self.audio is not None and not self.overlay_return:
             # The fight's song (C64 $7F6B, UltimaSpellCombat.c:918), paused
-            # under the opening warbles below.
+            # under the opening warbles below. (Back from the Book: as it
+            # was, silent after a victory.)
             self.play_song(sfx.SONG_COMBAT)
             if not self._combat_start_played:
                 # The board drawn, the fight begins: the original's warbles
@@ -188,7 +189,7 @@ class CombatScreen(BaseScreen):
 
     def on_exit(self) -> None:
         super().on_exit()
-        if self.audio is not None:
+        if self.audio is not None and not self.covered:  # the Book keeps it
             self.audio.stop_music()
 
     def handle_event(self, event: pygame.event.Event) -> None:

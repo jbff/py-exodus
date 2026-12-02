@@ -79,7 +79,12 @@ class StateMachine:
     def push_screen(self, screen: BaseScreen) -> None:
         """Push a screen onto the stack (e.g. CombatScreen or ShrineScreen)."""
         if self.current_screen is not None:
-            self.current_screen.on_exit()
+            under = self.current_screen
+            under.covered = bool(getattr(screen, "is_overlay", False))
+            try:
+                under.on_exit()
+            finally:
+                under.covered = False
             if screen.return_screen is None:
                 screen.return_screen = self.current_screen
 
@@ -96,7 +101,14 @@ class StateMachine:
 
             top = self.screen_stack[-1]
             self._clear_sfx()
-            top.on_enter()
+            # Back from the Book or a card: the screen's music goes on as
+            # it was (a once-only song keeps its next, a fixture's song its
+            # place); back from anything else, the screen sets its own.
+            top.overlay_return = bool(getattr(popped, "is_overlay", False))
+            try:
+                top.on_enter()
+            finally:
+                top.overlay_return = False
             return popped
         return None
 

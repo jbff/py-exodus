@@ -148,8 +148,8 @@ class DungeonScreen(BaseScreen):
         # Back from another screen (the Book, a fight): the command wait
         # starts its idle count afresh (UltimaMain.c:1040).
         self._idle_time = 0.0
-        if self.audio is not None:
-            self.play_place_song()
+        if self.audio is not None and not self.overlay_return:
+            self.play_place_song()  # (the Book leaves the music as it was)
 
     def place_song(self) -> int | None:
         """A dungeon's song (C64 $8B29, UltimaDngn.c:93)."""

@@ -168,6 +168,9 @@ class AudioManager:
         self._music_paused_total: float = 0.0
         self._lengths: dict[str, float | None] = {}
         self._once = False  # the current song plays once, then next_song
+        # The sounddevice fallback (no mixer): when the track playing ends
+        # (inf: looping; None: nothing plays).
+        self._fallback_until: float | None = None
 
         self.music_volume = max(0.0, min(1.0, music_volume))
         self.sfx_volume = max(0.0, min(1.0, sfx_volume))
@@ -324,11 +327,28 @@ class AudioManager:
                 sd.stop()
                 sd.play(data * vol, fs, loop=(loops != 0))
                 self.current_track = str(file_path)
+                # No mixer to ask whether it still plays: the file's length
+                # says (a song once, the View's jukebox).
+                length = len(data) / float(fs)
+                self._lengths[str(file_path)] = length
+                self._start_music_clock()
+                self._fallback_until = (
+                    time.monotonic() + length if loops == 0 else float("inf")
+                )
                 return True
             except Exception:
                 pass
 
         return False
+
+    def _stream_busy(self) -> bool:
+        """Whether the music stream still plays (paused counts as not)."""
+        if self._mixer_initialized:
+            try:
+                return bool(pygame.mixer.music.get_busy())
+            except (NotImplementedError, AttributeError, pygame.error, Exception):
+                return False
+        return self._fallback_until is not None and time.monotonic() < self._fallback_until
 
     # -- the original's songs -------------------------------------------------
 
@@ -458,11 +478,7 @@ class AudioManager:
             return
         if not self._once:
             return
-        try:
-            busy = bool(pygame.mixer.music.get_busy()) if self._mixer_initialized else False
-        except (NotImplementedError, AttributeError, pygame.error, Exception):
-            busy = False
-        if busy:
+        if self._stream_busy():
             return
         nxt = self.next_song
         if nxt == SONG_SILENCE:
@@ -472,8 +488,13 @@ class AudioManager:
         self.play_song(nxt)
 
     def stop_music(self) -> None:
-        """Stop active background music."""
-        self._music_paused_until = None  # stopped stays stopped
+        """Stop active background music. Stopped stays stopped; a warble
+        that still plays keeps its hold, so music started under it waits
+        for it to end."""
+        if self._music_paused_until is not None and time.monotonic() >= self._music_paused_until:
+            self._music_paused_until = None
+        self._music_paused_since = None
+        self._fallback_until = None
         self.current_song = self.next_song = None
         self._song_switch_at = None
         self._music_started = None
@@ -494,7 +515,7 @@ class AudioManager:
         """True while a music track is still playing (paused under a long
         warble counts: it resumes)."""
         if not self._mixer_initialized:
-            return False
+            return self._stream_busy()  # the sounddevice fallback, or none
         if self._music_paused_until is not None and self.current_track is not None:
             return True
         try:
@@ -632,11 +653,11 @@ class AudioManager:
     def _pause_music_until(self, until: float) -> None:
         """No sound effect over music: a long warble pauses the music for
         as long as it plays; ``update`` resumes it where it left off."""
-        if self._music_paused_until is None:
-            if self.current_track is None:
-                return
+        if self._music_paused_until is None and self.current_track is not None:
             self.pause_music()
             self._music_paused_since = time.monotonic()
+        # Held even with no music playing: a song started under the warble
+        # (a fight closed during VICTORY!) waits for it (_play_track).
         self._music_paused_until = until
 
     def _resume_music(self) -> None:
@@ -646,7 +667,8 @@ class AudioManager:
         if self._music_paused_since is not None:
             self._music_paused_total += time.monotonic() - self._music_paused_since
             self._music_paused_since = None
-        self.unpause_music()
+        if self.current_track is not None:  # music stopped stays stopped
+            self.unpause_music()
 
     def _stop_sfx(self) -> None:
         self._sfx_queue.clear()

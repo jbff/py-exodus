@@ -221,6 +221,8 @@ def spell_row_overflows(scale: int) -> list[str]:
 class QuickRefScreen(BaseScreen):
     """The commands card or one of the two spell cards, over the game."""
 
+    is_overlay = True
+
     def __init__(
         self,
         card: str = "commands",
