@@ -302,6 +302,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="The fountain, rod, Time Lord and shrine pictures: ours (the "
         "default) or the C64 original's tile scenes (c64) ('--vignettes list' "
         "shows the names).",
+    )
+    parser.add_argument(
         "--font",
         metavar="NAME",
         default=None,
@@ -309,12 +311,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "original's 8x8 font (c64) ('--font list' shows the names).",
     )
     parser.add_argument(
+        "--c64",
+        action="store_true",
+        help="The C64 original's look and sound in one flag: short for --tiles "
+        "c64 --music sid --dungeon c64 --vignettes c64 --font c64 (any of those "
+        "given as well wins).",
+    )
+    parser.add_argument(
         "--stop-before-exodus",
         action="store_true",
         help="Autoplay stops at the Castle of Death's gate, so you play the final "
         "fight and see the ending yourself (F9 resumes it).",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.c64:
+        # User 2026-12-02: --c64 is short for the five C64 options; one given
+        # by name as well keeps its own value.
+        for name in ("tiles", "music", "dungeon", "vignettes", "font"):
+            if getattr(args, name) is None:
+                setattr(args, name, "sid" if name == "music" else "c64")
+    return args
 
 
 def main(argv: list[str] | None = None) -> None:

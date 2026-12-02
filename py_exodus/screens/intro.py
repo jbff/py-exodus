@@ -393,8 +393,6 @@ class IntroScreen(BaseScreen):
         self._fighters(2, -25)
         yield 80
         yield from self._dissolve(TITLE_ART, self._rect(5.25, 1.25, 34.75, 9.625), 8)
-        # The original's static burst ($8575) between its title's dissolves.
-        self._sfx(sfx.INTRO_STATIC)
         yield 60
         yield from self._dissolve(ULTIMA_ART, self._rect(7.25, 9.9375, 32.75, 15.5625), 4)
         yield 120
@@ -412,8 +410,11 @@ class IntroScreen(BaseScreen):
         for shape, x in fight_frames():
             self._fighters(shape, x)
             yield 8
-        # The breath's Immolate dropped (user ruling 2026-12-01).
+        # The breath's Immolate dropped (user ruling 2026-12-01). The static
+        # burst ($8575) is the dragon zapping the party, not a sound between
+        # the title's dissolves (user 2026-12-02).
         self._fighters(4, 4)
+        self._sfx(sfx.INTRO_STATIC)
         yield 30
         self._fighters(5, 22)
         font = get_hud_font(size=max(10, round(self._blk() * 0.9)), font_name="BarlowSemiCondensed-SemiBold.ttf")

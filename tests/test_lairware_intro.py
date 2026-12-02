@@ -148,9 +148,9 @@ def test_the_intro_plays_the_originals_title_sounds(am):
     """User ruling 2026-12-01: the original's title sounds. Each dissolve
     plays the C64's dissolve sound once, from its first pass (not a click
     per pass, which the one-sound-at-a-time rule thinned to a stutter),
-    and the static burst ($8575) falls between the two pictures as the
-    first ends; nothing else sounds (the dragon's breath has none) and no
-    music plays before the View."""
+    and the static burst ($8575) is the dragon zapping the party at the end
+    of the duel (user 2026-12-02), not a sound between the two pictures;
+    nothing else sounds and no music plays before the View."""
     from py_exodus import audio as sfx
 
     audio = FakeAudio()
@@ -165,10 +165,10 @@ def test_the_intro_plays_the_originals_title_sounds(am):
     assert not scr.in_view
     names = [name for kind, name in audio.log]
     assert {kind for kind, _ in audio.log} == {"sfx"}
-    assert names == [sfx.INTRO_DISSOLVE_1, sfx.INTRO_STATIC, sfx.INTRO_DISSOLVE_2]
-    # The static comes as the first picture (and its sound) is done.
-    first = (frames[sfx.INTRO_STATIC] - frames[sfx.INTRO_DISSOLVE_1]) / 60
-    assert abs(first - sfx.sound_length(sfx.INTRO_DISSOLVE_1)) < 2 / 60
+    assert names == [sfx.INTRO_DISSOLVE_1, sfx.INTRO_DISSOLVE_2, sfx.INTRO_STATIC]
+    # The static comes with the breath, after the second picture is done.
+    gap = (frames[sfx.INTRO_STATIC] - frames[sfx.INTRO_DISSOLVE_2]) / 60
+    assert gap > sfx.sound_length(sfx.INTRO_DISSOLVE_2)
 
 
 @pytest.mark.parametrize("art, sound, seconds", [

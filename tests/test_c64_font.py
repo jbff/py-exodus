@@ -201,3 +201,16 @@ def test_a_long_word_is_cut_at_the_columns():
     log = TextLog(wrap_width=64, face="c64")
     log.add_message("X" * 40)
     assert log.history == ["X" * 32, "X" * 8]
+
+
+def test_c64_flag_sets_every_c64_option():
+    """--c64 is short for the five C64 options (user 2026-12-02); one given
+    by name as well keeps its own value."""
+    from py_exodus.__main__ import parse_args
+
+    a = parse_args(["--c64"])
+    assert (a.tiles, a.music, a.dungeon, a.vignettes, a.font) == ("c64", "sid", "c64", "c64", "c64")
+    a = parse_args(["--c64", "--tiles", "ega", "--music", "midi"])
+    assert (a.tiles, a.music, a.dungeon) == ("ega", "midi", "c64")
+    a = parse_args([])
+    assert (a.tiles, a.music, a.dungeon, a.vignettes, a.font) == (None,) * 5
