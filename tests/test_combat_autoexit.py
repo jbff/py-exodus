@@ -113,6 +113,22 @@ def test_autoplay_emits_no_steps_during_the_warbles(pygame_setup, asset_mgr, sam
     assert keys == [], "the victory exit costs no autoplay step"
 
 
+def test_autoplay_never_waits_out_the_warble(pygame_setup, asset_mgr, sample_party):
+    """User 2026-12-02: a sound must never hold autoplay up. Under autoplay
+    the won fight closes within one autoplay step, at any speed."""
+    for interval in (0.01, 0.08, 0.5):
+        sm, ow, combat = _fight(asset_mgr, sample_party)
+        ctrl = AutoPlayController(enabled=True, step_interval=interval)
+        _win(combat)
+        frames = 0
+        while sm.current_screen is combat and frames < 600:
+            ctrl.update(DT, sm)
+            sm.update(DT)
+            frames += 1
+        assert sm.current_screen is ow
+        assert frames * DT <= interval + 2 * DT, (interval, frames)
+
+
 def _ashes_and_three_dead(party):
     from py_exodus.constants import Status
 

@@ -938,6 +938,13 @@ class CombatScreen(BaseScreen):
                 self.dying_monsters.remove(dm)
         if self._victory_exit_timer is None:  # won without the action path
             self._victory_exit_timer = VICTORY_EXIT_DELAY
+        from py_exodus.world import realtime
+
+        if realtime.autoplay_on(self):
+            # Autoplay never waits on a sound (user 2026-12-02): the fight
+            # closes after one autoplay step, the warble plays on or is cut.
+            step = getattr(self.manager, "autoplay_step_interval", None) or 0.0
+            self._victory_exit_timer = min(self._victory_exit_timer, step)
         self._victory_exit_timer -= dt
         if self._victory_exit_timer > 0:
             return
