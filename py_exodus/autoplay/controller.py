@@ -168,9 +168,13 @@ _WHIRL_HOLD_COOLDOWN = 200
 # _WHIRL_REBOARD_COOLDOWN turns, so land-reboard can't loop.
 _WHIRL_REBOARD_STEPS = 3
 _WHIRL_REBOARD_COOLDOWN = 200
-# The whirlpool's pace in autoplay turns per move (above), for "could it
-# reach the parked ship while the party waits here" (_ship_whirl_exposed).
-_WHIRL_TURNS_PER_MOVE = 4
+# The party waiting at Death Gulch's gate goes in once the whirlpool is
+# this close to its parked ship (Chebyshev): two moves from sinking it,
+# about 8 turns, and the wait is re-read every turn (_ship_whirl_exposed).
+_WHIRL_GATE_CLEAR = 3
+# Monsters whose shots reach the gate across the channel (LairWare
+# moveshoot): the gate's MP wait ends when one is in view.
+_GATE_SHOOTERS = frozenset({"dragon", "pirate"})
 
 # A dragon on Sosaria follows the party on foot (batch 67c0de5 b6 seed 57):
 # LairWare MoveMonsters steps it toward the party every turn the party
@@ -3249,7 +3253,7 @@ class AutoPlayController:
                 caster = self._mana_caster(party)
                 if (
                     caster is not None and caster.mp < caster.max_mp
-                    and not self._skip_gate_mana_wait(screen, party, caster.max_mp - caster.mp)
+                    and not self._skip_gate_mana_wait(screen, party)
                 ):
                     return self._emit_key(state_machine, pygame.K_SPACE)
             if label == "exodus":
@@ -3262,49 +3266,48 @@ class AutoPlayController:
 
         return Destination(frozenset(portals), Transport.FOOT, label), _enter
 
-    def _skip_gate_mana_wait(self, screen, party, turns: int) -> bool:
-        """Go into Death Gulch now rather than pass ``turns`` turns at its
-        gate for the caster's MP (it comes back inside too, more slowly).
+    def _skip_gate_mana_wait(self, screen, party) -> bool:
+        """Go into Death Gulch now rather than pass this turn at its gate for
+        the caster's MP (it comes back inside too, four times slower: the
+        gate stays the refill point while nothing below holds).
 
-        - The whirlpool could reach the ship the party left in that time
-          (``_ship_whirl_exposed``). Batch base-70e134b seed 7: ship at
-          (54, 34), the whirlpool sank it at step 42,724 while the party
-          stood on the gate for MP between raids; the strip has no other
-          way off (no pirate ever came), and the party starved with 21,548
-          gold.
-        - The party is under the town rest's line (TOWN_REST_BELOW_PCT),
-          or a monster is within _SHOOT_VIEW: the
-          gate is no place to wait, Death Gulch is (seed 75 of that batch:
-          a dragon across the channel, three tiles off, breathed on the
-          party waiting there; the Cleric's heals spent the MP it waited
-          for, ~3,700 steps until the food ran out)."""
+        - The whirlpool is within _WHIRL_GATE_CLEAR of the ship the party
+          left (``_ship_whirl_exposed``; re-read every turn of the wait).
+          Batch base-70e134b seed 7: ship at (54, 34), the whirlpool sank
+          it at step 42,724 while the party stood on the gate for MP
+          between raids; the strip has no other way off (no pirate ever
+          came), and the party starved with 21,548 gold.
+        - The party is under the town rest's line (TOWN_REST_BELOW_PCT):
+          the rest just inside heals it (_dg_rest_spot).
+        - A dragon or pirate is within _SHOOT_VIEW: their shots cross the
+          channel (seed 75 of that batch: a dragon three tiles off breathed
+          on the party waiting there; the Cleric's heals spent the MP it
+          waited for, ~3,700 steps until the food ran out). Other monsters
+          across the water can't touch the party, and one on the strip is
+          met as anywhere (going in for every orc in view made the raids
+          ~14% longer, batch dgstrip-a12540f)."""
         gmap = getattr(screen, "game_map", None)
         if gmap is None:
             return False
         if needs_heal(party, TOWN_REST_BELOW_PCT):
-            # The town rest's own line: the rest just inside then heals
-            # (_dg_rest_spot). Above it the rest never starts, and a party
-            # sent in hurt would raid without healing.
             return True
         w, h = gmap.width, gmap.height
         pos = (party.x, party.y)
         for c in getattr(screen, "creatures", ()) or ():
-            if "x" not in c or "y" not in c or creature_name(c) == "whirlpool":
+            if "x" not in c or "y" not in c or creature_name(c) not in _GATE_SHOOTERS:
                 continue
             if _cheb(w, h, pos, (c["x"], c["y"])) <= _SHOOT_VIEW:
                 return True
-        return self._ship_whirl_exposed(screen, gmap, party, turns)
+        return self._ship_whirl_exposed(screen, gmap, party)
 
-    def _ship_whirl_exposed(self, screen, gmap, party, turns: int) -> bool:
-        """The whirlpool could move onto the frigate the party left (its
-        last X) within ``turns`` overworld turns: it moves about once every
-        _WHIRL_TURNS_PER_MOVE turns, one tile in any of eight directions."""
+    def _ship_whirl_exposed(self, screen, gmap, party) -> bool:
+        """The whirlpool is within _WHIRL_GATE_CLEAR (Chebyshev) of the
+        frigate the party left (its last X): a move or two from sinking it."""
         lt = self._last_transition
         if lt is None or lt.kind != "X" or lt.pos not in self._frigate_costs(party, screen):
             return False
-        reach = 1 + max(0, turns) // _WHIRL_TURNS_PER_MOVE
         w, h = gmap.width, gmap.height
-        return any(_cheb(w, h, lt.pos, t) <= reach for t in self._whirl_tiles(screen))
+        return any(_cheb(w, h, lt.pos, t) <= _WHIRL_GATE_CLEAR for t in self._whirl_tiles(screen))
 
     def _stop_before_exodus(self, state_machine, screen) -> None:
         """--stop-before-exodus: at the gate, healed and full of MP, turn

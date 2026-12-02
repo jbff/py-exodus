@@ -104,22 +104,32 @@ def test_gate_waits_for_mana_when_nothing_threatens():
     assert _gate_key(sm, ow, ctrl) == pygame.K_SPACE
 
 
-def test_gate_goes_in_when_the_whirlpool_could_reach_the_ship():
-    """Seed 7: the whirlpool at (54, 33), next to the ship at (54, 34)."""
+def test_gate_goes_in_when_the_whirlpool_nears_the_ship():
+    """Seed 7: the whirlpool came to (54, 33), next to the ship at (54, 34)."""
+    p = _party()
+    _cleric(p).mp = 10
+    sm, ow, ctrl = _on_strip(p, creatures=[_whirl(54, 31)])
+    _park_ship(p, ctrl)
+    assert _gate_key(sm, ow, ctrl) == pygame.K_e
+
+
+def test_gate_waits_while_the_whirlpool_is_far_from_the_ship():
+    """The wait is re-read every turn: a whirlpool nine tiles off is no
+    reason to give up the gate's fast refill yet (batch dgstrip-a12540f:
+    going in early made the raids longer)."""
     p = _party()
     _cleric(p).mp = 10
     sm, ow, ctrl = _on_strip(p, creatures=[_whirl(54, 25)])
     _park_ship(p, ctrl)
-    # Nine tiles off; the wait for ~60 MP is ~15 whirlpool moves.
-    assert _gate_key(sm, ow, ctrl) == pygame.K_e
+    assert _gate_key(sm, ow, ctrl) == pygame.K_SPACE
 
 
-def test_gate_waits_when_the_whirlpool_cannot_reach_the_ship_in_time():
+def test_gate_waits_with_land_monsters_across_the_channel():
+    """Orcs and their kind on the mainland can't reach the gate; going in
+    for each one in view made the raids ~14% longer (dgstrip-a12540f)."""
     p = _party()
-    c = _cleric(p)
-    c.mp = c.max_mp - 4  # one whirlpool move at most
-    sm, ow, ctrl = _on_strip(p, creatures=[_whirl(54, 25)])
-    _park_ship(p, ctrl)
+    _cleric(p).mp = 10
+    sm, ow, ctrl = _on_strip(p, creatures=[_monster("orc", 53, 31), _monster("skeleton", 52, 30)])
     assert _gate_key(sm, ow, ctrl) == pygame.K_SPACE
 
 
