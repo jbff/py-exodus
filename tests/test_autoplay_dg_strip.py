@@ -209,3 +209,82 @@ def test_stranded_food_run_stocks_up():
     town.game_map.npcs = [n for n in town.game_map.npcs if n.tile_name != "guard"]
     ctrl._step_town(sm, town, p, town.avatar_x, town.avatar_y, Goal.BUY_FOOD)
     assert ctrl._food_shop_target == 2000
+
+
+# --- review of 674e932 ----------------------------------------------------
+
+
+def _run_visit(sm, ctrl, p, limit=6000):
+    """Autoplay from Death Gulch's way in until the party is back outside."""
+    import random
+
+    state = random.getstate()
+    random.seed(3)
+    try:
+        for _ in range(limit):
+            ctrl.update(batch.FRAME_DT, sm)
+            sm.update(batch.FRAME_DT)
+            if type(sm.current_screen).__name__ == "OverworldScreen":
+                return True
+    finally:
+        random.setstate(state)
+    return False
+
+
+def test_a_visit_below_the_raid_floor_never_raids():
+    """A refuge or rest visit comes in without the raid trip's check of the
+    floor (4 keys AND 400 gold, user 2026-11-22): it must not raid."""
+    p = _party()
+    for i, m in enumerate(p.members):
+        m.keys = 1 if i == 0 else 0
+        m.gold = 300 if i == 0 else 0
+    sm, town, ctrl = _in_death_gulch(p)
+    assert _run_visit(sm, ctrl, p)
+    assert sum(m.keys for m in p.members) == 1 and p.gold == 300
+
+
+def test_raid_floor_is_read_when_the_visit_begins():
+    p = _party()
+    for i, m in enumerate(p.members):
+        m.keys = 4 if i == 0 else 0
+        m.gold = 400 if i == 0 else 0
+    sm, town, ctrl = _in_death_gulch(p)
+    assert ctrl._dg_raid_floor_met(town, p)
+    p.members[0].keys = 1  # spent on a door mid-raid: the raid goes on
+    assert ctrl._dg_raid_floor_met(town, p)
+
+
+def test_stranded_food_run_buys_to_its_target():
+    """BUY_FOOD ends at 75 a member, after one talk each; the run goes on
+    to its target that visit (two keys a run)."""
+    p = _party()
+    for i, m in enumerate(p.members):
+        m.food = 60
+        m.keys = 2 if i == 0 else 0
+        m.gold = 4000 if i == 0 else 0
+    sm, town, ctrl = _in_death_gulch(p)
+    assert _run_visit(sm, ctrl, p)
+    assert all(m.food >= 900 for m in p.members)  # (4000 - 400) / 4
+    assert p.gold >= 400
+
+
+def test_gate_waits_for_mana_above_the_town_rest_line():
+    """75%: under needs_heal's 85% but above the town rest's 70%, so the
+    rest just inside would never start: wait at the gate as before."""
+    p = _party()
+    _cleric(p).mp = 5
+    for m in p.members:
+        m.hp = m.max_hp * 3 // 4
+    sm, ow, ctrl = _on_strip(p)
+    assert _gate_key(sm, ow, ctrl) == pygame.K_SPACE
+
+
+def test_hurt_party_still_flees_a_dragon_across_the_channel():
+    """Its breath crosses water (LairWare moveshoot)."""
+    p = _party()
+    for m in p.members:
+        m.hp = m.max_hp // 3
+    sm, ow, ctrl = _on_strip(p, pos=(56, 33), creatures=[_monster("dragon", 53, 31)])
+    living = [m for m in p.members if not m.is_dead()]
+    key = ctrl._flee_plan(sm, ow, ow.game_map, p, 56, 33, living, 0)
+    assert key is not None and ctrl._fleeing

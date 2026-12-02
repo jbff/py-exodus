@@ -1249,6 +1249,8 @@ class AutoPlayController:
         # at hand or walk out.
         pen_danger, roam_danger = self._town_danger_parts(gmap, map_id)
         full_danger = pen_danger | roam_danger
+        # Read on the visit's first step, before anything is spent.
+        dg_floor = map_id == _MAP_DEATH_GULCH and self._dg_raid_floor_met(screen, party)
         if self._town_alarm(gmap, map_id):
             self._town_danger_tiles = full_danger
             return self._flee_town(state_machine, gmap, party, px, py, full_danger)
@@ -1347,6 +1349,7 @@ class AutoPlayController:
             # while a chest can be opened safely (APPAR UNEM or dex 74+);
             # otherwise wait in town for the caster's MP (below).
             and (self._chest_opener(party) is not None or self._mana_caster(party) is not None)
+            and dg_floor
         )
         if dg_raid:
             opener = self._chest_opener(party)
@@ -1524,12 +1527,25 @@ class AutoPlayController:
                 if key is not None:
                     return key
 
+        if getattr(self, "_dg_food_visit", None) not in (None, obj_serial(screen)):
+            # The stranded run's stock-up target ends with its visit.
+            self._food_shop_target = None
+            self._dg_food_visit = None
         if (
             map_id in _FOOD_TOWNS
             and goal not in (Goal.CURE_POISON, Goal.RESURRECT_DEAD)
             # Death Gulch's grocer is the stranded party's food run only:
             # a target left from an earlier run must not take a raid there.
-            and (map_id != _MAP_DEATH_GULCH or goal == Goal.BUY_FOOD)
+            # The run goes on to its target this visit after the goal has
+            # moved on (BUY_FOOD ends at 75 a member, after one talk each).
+            and (
+                map_id != _MAP_DEATH_GULCH
+                or goal == Goal.BUY_FOOD
+                or (
+                    getattr(self, "_food_shop_target", None) is not None
+                    and getattr(self, "_dg_food_visit", None) == obj_serial(screen)
+                )
+            )
         ):
             _, _, food_xy = _FOOD_TOWNS[map_id]
             food_xy = self._shop_spot(gmap, (px, py), food_xy)
@@ -1552,6 +1568,7 @@ class AutoPlayController:
                         # out of keys with 21,548 gold, starved).
                         per = (total_gold - DEATH_GULCH_BRIBE_GOLD) // max(1, len(living))
                         self._food_shop_target = max(150, min(_DG_STRANDED_FOOD, per))
+                        self._dg_food_visit = obj_serial(screen)
                     elif (trip_gold and total_gold >= trip_gold) or ambrosia_trip_due(party):
                         # Stocking for a return trip: only the entry food
                         # the trip's gold target counts. Filling to 400
@@ -1720,6 +1737,25 @@ class AutoPlayController:
 
         # Default in town: walk to nearest exit border (e.g. Britain's east gate)
         return self._walk_out_of_town(state_machine, gmap, party, px, py, npc_tiles)
+
+    def _dg_raid_floor_met(self, screen, party) -> bool:
+        """The raid floor (user 2026-11-22: DEATH_GULCH_KEYS keys AND
+        DEATH_GULCH_BRIBE_GOLD gold), as the party stood when this visit to
+        Death Gulch began. The raid trip checks it before it goes in
+        (_wants_death_gulch); a refuge or rest visit comes in without that
+        check and must not raid below it. Latched per visit: a raid spends
+        keys and bribes as it goes and must not stop halfway."""
+        visit = obj_serial(screen)
+        latch = getattr(self, "_dg_floor_visit", None)
+        if latch is None or latch[0] != visit:
+            living = [m for m in party.members if not m.is_dead()]
+            met = (
+                sum(m.keys for m in living) >= DEATH_GULCH_KEYS
+                and party.gold >= DEATH_GULCH_BRIBE_GOLD
+            )
+            latch = (visit, met)
+            self._dg_floor_visit = latch
+        return latch[1]
 
     @staticmethod
     def _dg_rest_spot(map_id, px: int, py: int) -> bool:
@@ -3086,11 +3122,14 @@ class AutoPlayController:
             # the channel can't (statplan-2b214d9 seed 20: one 8 tiles off
             # on the mainland sent a hurt party on Death Gulch's strip on
             # its flee trip, one step out of range ended it, and the goal's
-            # trip stepped back: ~1,000 steps of ping-pong, starved).
+            # trip stepped back: ~1,000 steps of ping-pong, starved). A
+            # dragon still counts: its breath crosses water (LairWare
+            # moveshoot; pirates are sea monsters, left out above).
             reach = self._foot_reachable(gmap, party, (px, py))
             chasers = [
                 (cx, cy, kind) for cx, cy, kind in chasers
-                if (cx, cy) in reach
+                if kind == "dragon"
+                or (cx, cy) in reach
                 or any(((cx + dx) % w, (cy + dy) % h) in reach for dx, dy in _NEIGHBOURS4)
             ]
         if not chasers or not living:
@@ -3233,7 +3272,8 @@ class AutoPlayController:
           stood on the gate for MP between raids; the strip has no other
           way off (no pirate ever came), and the party starved with 21,548
           gold.
-        - The party needs healing, or a monster is within _SHOOT_VIEW: the
+        - The party is under the town rest's line (TOWN_REST_BELOW_PCT),
+          or a monster is within _SHOOT_VIEW: the
           gate is no place to wait, Death Gulch is (seed 75 of that batch:
           a dragon across the channel, three tiles off, breathed on the
           party waiting there; the Cleric's heals spent the MP it waited
@@ -3241,7 +3281,10 @@ class AutoPlayController:
         gmap = getattr(screen, "game_map", None)
         if gmap is None:
             return False
-        if needs_heal(party):
+        if needs_heal(party, TOWN_REST_BELOW_PCT):
+            # The town rest's own line: the rest just inside then heals
+            # (_dg_rest_spot). Above it the rest never starts, and a party
+            # sent in hurt would raid without healing.
             return True
         w, h = gmap.width, gmap.height
         pos = (party.x, party.y)
