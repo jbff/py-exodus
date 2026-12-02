@@ -9,7 +9,8 @@ Row types (``"t"`` field):
 * ``start``         seed, wall-clock stamp
 * ``s``             state row, written whenever position / transport / screen /
                     goal changes: step, game turn (``moves``), map, x, y, goal,
-                    key, party snapshot, nearby creatures
+                    key, autoplay's subgoal (``sub``), party snapshot, nearby
+                    creatures
 * ``r``             standing still: key, why, the repeat count ``n`` and the
                     game turn (``moves``)
 * ``combat_start``  creatures, monster count, party snapshot
@@ -160,7 +161,12 @@ class RunTracer:
             pass
 
     def record_step(
-        self, state_machine: StateMachine, key: int | None, goal: Any = None, why: str | None = None
+        self,
+        state_machine: StateMachine,
+        key: int | None,
+        goal: Any = None,
+        why: str | None = None,
+        sub: str | None = None,
     ) -> None:
         """Call once per autoplay step, after the step's key was emitted."""
         if not self.enabled or self._file is None:
@@ -256,6 +262,8 @@ class RunTracer:
             row["z"] = z
         if why:
             row["why"] = why
+        if sub:
+            row["sub"] = sub
         if kind == "OverworldScreen":
             row["near"] = nearby_creatures(screen, party)
         elif kind == "TownScreen":

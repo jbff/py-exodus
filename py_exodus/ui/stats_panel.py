@@ -212,9 +212,12 @@ class StatsPanel:
         step_interval: float | None = None,
         location_text: str | None = None,
         sky: dict | None = None,
+        subgoal: object | None = None,
+        goal_map_id: int | str | None = None,
     ) -> None:
         """Render party status sidebar to surface. ``sky`` (wind, moons,
-        aura) adds the sky row where the screen shows one."""
+        aura) adds the sky row where the screen shows one; ``subgoal`` is
+        autoplay's (autoplay.subgoal.Subgoal), shown while it is on."""
         w, h = surface.get_width(), surface.get_height()
 
         # Compute sidebar target rect (right portion of screen)
@@ -276,18 +279,28 @@ class StatsPanel:
             member_inspect_index is not None and 0 <= member_inspect_index < len(party.members)
         )
         if is_large and member_inspect_index is None:
-            from py_exodus.ui.party_panel import PartyPanel
+            from py_exodus.autoplay.planner import evaluate_goal
+            from py_exodus.ui.party_panel import PartyPanel, shrink_fit
 
-            goal = None
-            if autoplay:
-                from py_exodus.autoplay.planner import evaluate_goal
-
-                goal = evaluate_goal(party).value
-            curr_y = PartyPanel(_equipment_display_names(self.asset_mgr), self.font).render(
-                surface, party, target_rect, autoplay=autoplay, auto_combat=auto_combat,
-                step_interval=step_interval, location_text=location_text, goal=goal,
-                sky=sky,
-            )
+            # The goal shows either way: autoplay's, or the one it would
+            # take up next while it is off.
+            goal = evaluate_goal(party, map_id=goal_map_id).value if party.members else None
+            panel = PartyPanel(_equipment_display_names(self.asset_mgr), self.font)
+            while True:
+                curr_y = panel.render(
+                    surface, party, target_rect, autoplay=autoplay, auto_combat=auto_combat,
+                    step_interval=step_interval, location_text=location_text, goal=goal,
+                    sky=sky, subgoal=subgoal if autoplay else None,
+                )
+                # Taller than the fit measured (a long gear name wrapped):
+                # one size down, drawn again.
+                if curr_y <= target_rect.bottom or self.font is not None or not shrink_fit(
+                    party, target_rect
+                ):
+                    break
+                surface.fill(EGA_BLACK, target_rect)
+                if draw_border:
+                    pygame.draw.rect(surface, EGA_DARK_GRAY, target_rect, width=1)
             self._render_debug(surface, f_text, x_left, curr_y, target_rect, is_large)
             return
         if not member_inspect_active:

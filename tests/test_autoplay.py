@@ -1261,7 +1261,8 @@ def test_stats_panel_autoplay_autocombat_and_turn_count(pygame_setup):
     ow._render_stats_panel(surf, pygame.Rect(0, 0, 300, 500))
     texts = [t for t, _ in captured]
     assert after("Autoplay") == "ON (0.05s)"
-    assert texts[texts.index("ON (0.05s)") + 1] != "Autocombat"  # the goal sits between
+    # The goal has its own row under Autoplay / Autocombat (2026-12-02).
+    assert after("Autocombat") == "ON" and after("Goal") != "—"
     assert after("Turn") == "42" and after("Gold") == "77" and "Torches" in texts
     assert ("Kings", (0, 0, 0)) in captured  # a lit chip: black on gold
     assert dict(captured)["Fire"] != (0, 0, 0)  # unlit
