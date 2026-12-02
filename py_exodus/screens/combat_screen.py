@@ -402,8 +402,9 @@ class CombatScreen(BaseScreen):
         from py_exodus.aura import AuraType
 
         for pm in self.party.members:
-            if getattr(pm, "powder", 0) > 0:
-                pm.powder -= 1
+            if debug.CHEATS.supplies or getattr(pm, "powder", 0) > 0:
+                if not debug.CHEATS.supplies:  # SUPPLIES: powder never runs out
+                    pm.powder -= 1
                 self.text_log.add_message("NEGATE TIME!")  # C64 $8110
                 self.party.aura.set(AuraType.QUICKNESS, 10)
                 break

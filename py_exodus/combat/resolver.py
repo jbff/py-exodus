@@ -6,6 +6,7 @@ from enum import Enum
 import random
 from typing import TYPE_CHECKING, Any
 
+from py_exodus import debug
 from py_exodus.constants import Direction, Status, TileAttrib
 from py_exodus.entities.character import EXP_CAP
 
@@ -686,6 +687,8 @@ def lw_poison(target_player: Any) -> bool:
         return False
     if getattr(target_player, "status", None) != Status.GOOD:
         return False
+    if debug.blocks_poison():
+        return False
     target_player.status = Status.POISONED
     return True
 
@@ -927,7 +930,7 @@ def resolve_monster_ranged_attack(
     elif effect == "poison":
         # CombatScreen.java:661-667 — 1-in-2 to poison a non-poisoned member.
         if random.randrange(2) == 0 and getattr(target_player, "status", None) != Status.POISONED:
-            if not getattr(target_player, "is_dead", lambda: False)():
+            if not getattr(target_player, "is_dead", lambda: False)() and not debug.blocks_poison():
                 target_player.status = Status.POISONED
                 poisoned = True
                 pass  # the arena prints PLR-n-POISONED!

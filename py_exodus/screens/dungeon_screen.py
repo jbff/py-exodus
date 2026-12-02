@@ -559,10 +559,7 @@ class DungeonScreen(BaseScreen):
         left!" (67) and keeps everything; otherwise that member spends one
         and DrawMiniDng(0) shows the level.  Like every dungeon command it
         ends in dungeonmech (UltimaDngn.c:149, 161, 183), so the turn passes
-        in all three cases, after the map when there is one.
-
-        The PEER cheat (debug.CHEATS.free_peer) shows the map at once: no
-        question, no gem."""
+        in all three cases, after the map when there is one."""
 
         def _spent(_member) -> None:
             self._gem_turn_pending = True
@@ -572,9 +569,6 @@ class DungeonScreen(BaseScreen):
             if not self._gem_turn_pending:
                 self._consume_turn()
 
-        if debug.CHEATS.free_peer:
-            _spent(None)
-            return
         prompt_whose_item(
             self.text_log, self.party, "Peer at a gem!\nWHO'S GEM-", "gems",
             _spent, turn_callback=_turn,
@@ -855,8 +849,8 @@ class DungeonScreen(BaseScreen):
         scale = 3 if w >= 640 else 1
         v_size = 176 * scale
 
-        # The light rule: a lit torch (or the XRAY cheat), else pitch black.
-        torch_lit = self.state.is_torch_on or debug.CHEATS.xray
+        # The light rule: a lit torch, else pitch black.
+        torch_lit = self.state.is_torch_on
 
         # The view is drawn at the original's 176x176 and enlarged.
         view = pygame.Surface((176, 176))

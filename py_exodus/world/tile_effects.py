@@ -32,6 +32,7 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING
 
+from py_exodus import debug
 from py_exodus.audio import cue
 from py_exodus.constants import Status, TileEffect, TileSpeed
 from py_exodus import audio as sfx
@@ -178,7 +179,7 @@ def apply_effect_to_member(
             # Java's 16 + rand(32) roll.
             member.apply_damage(50, False)
     elif effect in (TileEffect.POISON, TileEffect.POISONFIELD):
-        if member.status != Status.POISONED:
+        if member.status != Status.POISONED and not debug.blocks_poison():
             member.status = Status.POISONED
     # NONE and ELECTRICITY fall through with no effect (Java).
 

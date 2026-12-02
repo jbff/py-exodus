@@ -102,7 +102,7 @@ python3 -m py_exodus
 | `--vignettes NAME` | Event pictures: `ours` (default) or `c64`, the C64 original's 11x11 tile scenes for the fountain, the rod, the Time Lord and the shrines, drawn with the chosen tile set. `--vignettes list` prints them. |
 | `--font NAME` | Message panel font: `barlow` (default, py-exodus's own) or `c64`, the C64 original's 8x8 font. `--font list` prints them. |
 | `--c64` | The C64 original's look and sound in one flag: short for `--tiles c64 --music sid --dungeon c64 --vignettes c64 --font c64`. Any of those also given by name keeps its own value. |
-| `--debug` | Enable the debug cheat menu (`F10`). |
+| `--debug` | Enable the cheat menu (`F10`): NOFIGHT, NOHURT, FULL MP, SUPPLIES and HEAL ALL. |
 
 ## Controls
 
@@ -115,7 +115,7 @@ python3 -m py_exodus
 - **`TAB`** (or `F2`): Auto-Combat on or off, in a battle or outside one (it then applies to the next battle).
 - **`F9`:** Full Autoplay on or off. `[` slows it down and `]` speeds it up.
 - **`F8`:** autoplay until the next main goal (the panel's *Goal*). When the goal changes it stops by itself at the first safe moment (back on the map, never in a fight or at a prompt) with `Autoplay stops. Next: <goal>.` `F8` again turns it off; `F9` carries on as Full Autoplay. With `--stop-before-exodus`, the stop at the Castle of Death's gate wins. Traced runs (`--trace`) start tracing on `F8` as on `F9`.
-- **`F10`:** the debug menu, with `--debug` only. Its cheats include a free Peer: `P` shows the map anywhere, for no gem.
+- **`F10`:** the cheat menu, with `--debug` only. Pick by number, as many as you like; `Esc` closes it. NOFIGHT: monsters never attack, on the surface or in dungeons. NOHURT: HP never drops and nothing poisons you (turning it on cures poison). FULL MP: MP never drops. SUPPLIES: keys, gems, torches, powder and food never run out. HEAL ALL: revives, cures and fills HP and MP for everyone, once. Cheats are never saved, and autoplay batches refuse to run with any on.
 
 Saving follows LairWare's classic AutoSave, with one save slot. Saves live in your user data folder: `%APPDATA%\py-exodus` on Windows, `~/Library/Application Support/py-exodus` on macOS, `~/.local/share/py-exodus` on Linux (set `PY_EXODUS_SAVE_DIR` to use another). A source checkout's old `saves/` folder is copied there the first time you play. The game saves when you enter or leave a town, castle or dungeon, on the whirlpool trip, and when a member dies. `Q` also saves, on Sosaria only. Nothing is saved while autoplay is on, or after the ending.
 
@@ -173,7 +173,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **3,001 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **3,010 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

@@ -107,6 +107,12 @@ def run_seed(
     step_interval: float = 0.08,
 ) -> dict[str, Any]:
     """Play one seed to WON / WIPED / STEP_CAP and write its trace."""
+    from py_exodus import debug
+
+    # A batch always plays clean: refuse (outside the CRASHED catch) when
+    # any F10 cheat is on.
+    debug.assert_no_cheats()
+
     import pygame
 
     pygame.init()

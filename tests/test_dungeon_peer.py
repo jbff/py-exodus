@@ -11,7 +11,6 @@ overhead plan any more. The level map costs a gem or a spell.
 - Vieda in a dungeon shows the same map (UltimaSpellCombat.c:322-327).
 - DrawMiniDng (UltimaGraphics.c:1526-1586) maps byte values to pieces; a
   secret door (0xA0, piece 1) is not a wall (0x80, piece 2).
-- The PEER cheat (debug menu) makes P show the map anywhere, for no gem.
 """
 from __future__ import annotations
 
@@ -22,12 +21,10 @@ import pygame
 import pytest
 
 from py_exodus import debug
-from py_exodus.assets import AssetManager
 from py_exodus.constants import Direction, MapType, Profession, Race, Spell
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.screens.dungeon_screen import DungeonScreen
-from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.ui import gem_view
 from py_exodus.world.map import DungeonMap, DungeonTile
 
@@ -285,9 +282,8 @@ def test_vieda_chip_is_lit_in_a_dungeon():
 
 
 def test_no_overlay_and_p_no_longer_toggles_one(cheat_state):
-    """Nothing but the gem, the spell or the PEER cheat puts a map up: the
-    view pane is the same picture whatever P is pressed, and XRAY (which
-    lights the view) draws no plan over it either."""
+    """Nothing but the gem or the spell puts a map up: the view pane is the
+    same picture whatever P is pressed."""
     scr = make_screen()
     assert not hasattr(scr, "show_minimap")
     assert not hasattr(scr, "_render_minimap")
@@ -298,38 +294,6 @@ def test_no_overlay_and_p_no_longer_toggles_one(cheat_state):
         scr.text_log.handle_char("X")
         assert scr.gem_view_active is False
         assert same(before, frame(scr), PANE)
-    debug.CHEATS.xray = True
-    assert same(before, frame(scr), PANE)
-
-
-def test_peer_cheat_shows_the_map_without_a_gem(cheat_state):
-    scr = make_screen()
-    debug.CHEATS.free_peer = True
-    assert scr.party.gems == 0
-    press(scr, pygame.K_p)
-    assert scr.gem_view_active is True
-    assert not scr.text_log.is_waiting_for_input
-    assert scr.party.gems == 0
-    press(scr, pygame.K_SPACE)
-    assert scr.gem_view_active is False
-
-
-def test_peer_cheat_works_on_the_surface_too(cheat_state):
-    am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_tiles()
-    am.load_xml_definitions()
-    party = make_party()
-    party.x, party.y = 10, 10
-    ow = OverworldScreen(party=party, map_id=0, asset_mgr=am, random_encounters=False)
-    ow._check_moongates = lambda: None  # type: ignore[method-assign]
-    press(ow, pygame.K_p)
-    assert ow.gem_view_active is False and ow.text_log.is_waiting_for_input
-    ow.text_log.handle_char("X")
-    debug.CHEATS.free_peer = True
-    press(ow, pygame.K_p)
-    assert ow.gem_view_active is True
-    assert not ow.text_log.is_waiting_for_input
-    assert party.gems == 0
 
 
 # --- DrawMiniDng's pieces ----------------------------------------------------
@@ -386,12 +350,12 @@ def test_both_sizes_render_the_view(size, pane):
     assert view.get_at((pane // 20, pane // 2 + pane // 10)) == view.get_at((pane - 1 - pane // 20, pane // 2 + pane // 10))
 
 
-def test_no_torch_is_black_and_xray_lights_it(cheat_state):
+def test_no_torch_is_black_and_a_torch_lights_it(cheat_state):
     scr = make_screen(lit=False)
     surf = frame(scr)
     # below the LVL/DIR line the whole pane is black
     assert not any(surf.get_at((x, y))[:3] != (0, 0, 0) for x in range(0, 528, 8) for y in range(40, 528, 8))
-    debug.CHEATS.xray = True
+    scr.state.is_torch_on = True
     lit = frame(scr)
     assert any(lit.get_at((x, y))[:3] != (0, 0, 0) for x in range(0, 528, 8) for y in range(40, 528, 8))
 

@@ -198,11 +198,6 @@ TARGETED_MEMBER_SPELLS = {
 
 def get_castable_spell_types(profession: Profession | str) -> list[str]:
     """Return list of spell disciplines ('wizard', 'cleric') this profession can cast."""
-    # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat harness
-    # (GBC cheat.c:414-825) — NOCLASS: ANY CHAR CAN CAST ANY SPELL; the
-    # discipline filter hands out both spell lists to every profession.
-    if debug.CHEATS.no_class:
-        return ["wizard", "cleric"]
     if isinstance(profession, str):
         try:
             profession = Profession(profession.lower())
@@ -316,13 +311,7 @@ def cast_spell(
 
     # 4. Check profession permission — REFUSED (Task 4)
     profession = caster_char.profession
-    # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat harness
-    # (GBC cheat.c:414-825) — NOCLASS also opens the per-spell gate.
-    if (
-        not resolved_spell.can_cast(profession)
-        and not debug.CHEATS.no_class
-        and not _via_fal_divi
-    ):
+    if not resolved_spell.can_cast(profession) and not _via_fal_divi:
         prof_name = profession.value.capitalize() if isinstance(profession, Profession) else str(profession)
         return SpellResult(
             success=False,
