@@ -115,6 +115,9 @@ class CombatScreen(BaseScreen):
         self.asset_mgr = asset_mgr
         self.audio = audio
         self._combat_start_played = False
+        # Tab auto-combat waits for the opening warbles to finish when the
+        # player is watching (user 2026-12-02); Full Autoplay does not.
+        self._await_start_sfx = False
 
         self.arena = CombatArena(
             party=party,
@@ -217,7 +220,7 @@ class CombatScreen(BaseScreen):
                 # The board drawn, the fight begins: the original's warbles
                 # ($7F59-$7F68).
                 self._combat_start_played = True
-                self.audio.play_sfx(sfx.COMBAT_START)
+                self._await_start_sfx = bool(self.audio.play_sfx(sfx.COMBAT_START))
 
     def on_exit(self) -> None:
         super().on_exit()
@@ -861,8 +864,15 @@ class CombatScreen(BaseScreen):
 
         self._combat_idle(dt)
 
+        if self._await_start_sfx and (
+            realtime.autoplay_on(self)
+            or self.audio is None
+            or not getattr(self.audio, "sfx_busy", lambda: False)()
+        ):
+            self._await_start_sfx = False
         if (
             self.auto_combat
+            and not self._await_start_sfx
             and self._anim_stage is None
             and not self.arena.is_finished
             and not self.text_log.is_waiting_for_input

@@ -601,6 +601,10 @@ class AudioManager:
     #: to belong to its moment, and is dropped (seconds).
     SFX_WINDOW = 0.4
 
+    def sfx_busy(self) -> bool:
+        """True while a sound effect plays or waits its turn."""
+        return time.monotonic() < self._sfx_busy_until or bool(self._sfx_queue)
+
     def _request_sfx(self, name: str, snd: Any, vol: float) -> bool:
         """One sound effect at a time, never late (user ruling 2026-12-01).
 
