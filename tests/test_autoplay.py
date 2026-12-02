@@ -420,7 +420,12 @@ def test_autoplay_controller_combat_screen(pygame_setup, asset_mgr):
     # Simulate combat finishing
     combat.arena.is_finished = True
     combat.arena.is_defeat = False
-    ctrl.step(sm)
+    combat.arena.is_victory = True
+    # A victory closes itself after the warbles: no key from autoplay.
+    assert ctrl.step(sm) is None
+    for _ in range(300):
+        ctrl.update(1 / 60, sm)
+        sm.update(1 / 60)
     assert sm.current_screen is not combat
 
 

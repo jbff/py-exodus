@@ -536,6 +536,11 @@ class AutoPlayController:
         state_machine.autoplay_step_interval = self.step_interval
         if not self.enabled:
             return False
+        if getattr(state_machine.current_screen, "victory_exit_pending", False):
+            # A won fight closes itself after its warbles (CombatScreen
+            # VICTORY_EXIT_DELAY): no key and no step while it plays.
+            self._timer = 0.0
+            return False
         self._timer += dt
         stepped = False
         steps_this_frame = 0
@@ -729,6 +734,8 @@ class AutoPlayController:
                 screen._auto_combat_timer = self.step_interval
         if screen.arena.is_finished:
             self._key_queue.clear()
+            if screen.arena.is_victory:
+                return None  # a victory closes by itself (update waits)
             return self._emit_key(state_machine, pygame.K_RETURN)
         if not screen.auto_combat:
             return self._emit_key(state_machine, pygame.K_TAB)

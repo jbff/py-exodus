@@ -1220,9 +1220,13 @@ class CombatArena:
         # (hasBlockingCombatPlayerAt skips fled members).
         living_on_board = [
             i for i, pos in self.player_positions.items()
-            if not self.party.members[i].is_dead() and not self.party.members[i].fled
+            if not self.party.members[i].is_disabled() and not self.party.members[i].fled
         ]
-        any_alive = any(not m.is_dead() for m in self.party.members)
+        # LairWare CheckAllDead (UltimaMain.c:2786-2799) asks CheckAlive
+        # (UltimaMain.c:2895-2903): only Good or Poisoned is alive, so ashes
+        # are out too (party.is_anyone_alive's rule). Counting ashes alive
+        # ended a wipe as neither victory nor defeat.
+        any_alive = self.party.is_anyone_alive()
 
         if not living_on_board:
             self.is_finished = True
