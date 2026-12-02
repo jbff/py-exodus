@@ -45,6 +45,7 @@ class GameApp:
         trace: bool = False,
         tiles: str | None = None,
         music: str | None = None,
+        dungeon: str | None = None,
         stop_before_exodus: bool = False,
         **kwargs: Any,
     ) -> None:
@@ -78,7 +79,10 @@ class GameApp:
             if alt.exists():
                 self.assets_dir = alt
 
-        self.asset_mgr = AssetManager(assets_dir=self.assets_dir, tileset=tiles)
+        # --dungeon: the dungeon screen's view (Stone or the C64 wireframe).
+        self.asset_mgr = AssetManager(
+            assets_dir=self.assets_dir, tileset=tiles, dungeon_view=dungeon
+        )
         try:
             self.asset_mgr.load_tiles()
             self.asset_mgr.load_xml_definitions()
@@ -280,6 +284,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "music (sid) ('--music list' shows the names).",
     )
     parser.add_argument(
+        "--dungeon",
+        metavar="NAME",
+        default=None,
+        help="The dungeon view: stone (the default) or the C64 original's "
+        "wireframe (c64) ('--dungeon list' shows the names).",
+    )
+    parser.add_argument(
         "--stop-before-exodus",
         action="store_true",
         help="Autoplay stops at the Castle of Death's gate, so you play the final "
@@ -312,6 +323,14 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"Unknown soundtrack: {args.music}")
             print("Soundtracks: " + soundtrack_listing())
             sys.exit(0 if args.music.lower() == "list" else 2)
+    if args.dungeon is not None:
+        from py_exodus.assets import DUNGEON_VIEWS, dungeon_view_listing
+
+        if args.dungeon.lower() == "list" or args.dungeon.lower() not in DUNGEON_VIEWS:
+            if args.dungeon.lower() != "list":
+                print(f"Unknown dungeon view: {args.dungeon}")
+            print("Dungeon views: " + dungeon_view_listing())
+            sys.exit(0 if args.dungeon.lower() == "list" else 2)
     from py_exodus.paths import migrate_legacy_saves
 
     for copied in migrate_legacy_saves():
@@ -319,6 +338,7 @@ def main(argv: list[str] | None = None) -> None:
     app = GameApp(
         autoplay=args.autoplay, trace=args.trace, tiles=args.tiles,
         music=args.music.lower() if args.music else None,
+        dungeon=args.dungeon.lower() if args.dungeon else None,
         stop_before_exodus=args.stop_before_exodus,
     )
     try:

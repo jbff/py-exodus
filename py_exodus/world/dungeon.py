@@ -134,6 +134,41 @@ _DOOR_FACES = frozenset({DungeonTile.DOOR, DungeonTile.LOCKED_DOOR})
 _LADDER_TILES = frozenset({
     DungeonTile.LADDER_UP, DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN,
 })
+#: The original's dungeon byte for each tile the C64 wireframe view draws
+#: (``--dungeon c64``, py_exodus/ui/dungeon_c64.py): $80 wall, $A0 secret
+#: door, $C0 door, $10/$20/$30 ladders, $40 chest. A locked door is a door;
+#: every other tile (fountains, marks, traps, the Time Lord, writing) draws
+#: as open floor there, as on the C64.
+_C64_CELL_BYTES: dict[DungeonTile, int] = {
+    DungeonTile.WALL: 0x80,
+    DungeonTile.SECRET_DOOR: 0xA0,
+    DungeonTile.DOOR: 0xC0,
+    DungeonTile.LOCKED_DOOR: 0xC0,
+    DungeonTile.LADDER_UP: 0x10,
+    DungeonTile.LADDER_DOWN: 0x20,
+    DungeonTile.LADDER_UP_DOWN: 0x30,
+    DungeonTile.CHEST: 0x40,
+}
+
+#: The C64 renderer's facing numbers (DDRW.bin's $24): 0 north, 1 east,
+#: 2 south, 3 west; north is y - 1 there and here.
+_C64_FACING: dict[Direction, int] = {
+    Direction.NORTH: 0,
+    Direction.EAST: 1,
+    Direction.SOUTH: 2,
+    Direction.WEST: 3,
+}
+
+
+def c64_level_bytes(dmap: DungeonMap, z: int) -> bytes:
+    """Level ``z`` as the C64 wireframe view's 256-byte grid (y * 16 + x)."""
+    return bytes(
+        _C64_CELL_BYTES.get(dmap.get_tile(x, y, z), 0x00)
+        for y in range(16)
+        for x in range(16)
+    )
+
+
 #: The word under the rod in the close-up.  A plain MARK has none.
 _MARK_SIGILS = {
     DungeonTile.MARK_KINGS: "KINGS",
@@ -224,11 +259,16 @@ class DungeonCamera:
         self,
         viewport_size: int = SIZE,
         asset_mgr: AssetManager | None = None,
+        view: str | None = None,
     ) -> None:
         self.viewport_size = viewport_size
         #: Source of the chest, Time Lord and monster sprites.  Without one
         #: (bare tests) simple drawn figures stand in.
         self.asset_mgr = asset_mgr
+        #: The look of the lit corridor (``--dungeon``): "stone", or "c64"
+        #: for the C64 original's wireframe (py_exodus/ui/dungeon_c64.py).
+        #: Close-ups and the dark are the same in both.
+        self.view: str = view or getattr(asset_mgr, "dungeon_view", None) or "stone"
         self._view: pygame.Surface | None = None
         self._scene_key: tuple | None = None
         self._background: pygame.Surface | None = None
@@ -340,6 +380,11 @@ class DungeonCamera:
             surface.blit(view, (0, 0))
             return
 
+        if self.view == "c64":
+            self._render_c64(view, active_map, x, y, z, dir)
+            surface.blit(view, (0, 0))
+            return
+
         fwd, _left, right = get_relative_offsets(dir)
         lats = range(-self.MAX_LATERAL, self.MAX_LATERAL + 1)
         grid = {
@@ -358,6 +403,26 @@ class DungeonCamera:
             self._draw_scene(view, grid, monsters)
             self._scene_key = key
         surface.blit(view, (0, 0))
+
+    def _render_c64(
+        self,
+        view: pygame.Surface,
+        dmap: DungeonMap,
+        x: int,
+        y: int,
+        z: int,
+        dir: Direction,
+    ) -> None:
+        """The lit corridor as the C64 drew it (DDRW.bin), from the party's
+        tile and facing; redrawn only when the level, spot or facing change."""
+        from py_exodus.ui.dungeon_c64 import render_classic_dungeon_surface
+
+        grid = c64_level_bytes(dmap, z)
+        facing = _C64_FACING[dir]
+        key = ("c64", grid, x % 16, y % 16, facing)
+        if key != self._scene_key:
+            render_classic_dungeon_surface(grid, x % 16, y % 16, facing, lit=True, target=view)
+            self._scene_key = key
 
     def _monsters_in_view(
         self,

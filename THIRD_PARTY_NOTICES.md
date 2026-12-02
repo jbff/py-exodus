@@ -19,7 +19,11 @@ rendered from are not shipped. The sound effects (`assets/sound/u3_*.wav`) are
 py-exodus's regenerations of the original game's speaker sounds: their
 designs are Origin Systems', and `scripts/gen_original_sfx.py` (py-exodus's
 own code, MIT) rebuilds each from its algorithm; nothing of the original is
-copied. py-exodus is an unofficial, non-commercial fan port for
+copied. The C64 wireframe dungeon view (`py_exodus/ui/dungeon_c64.py`,
+`--dungeon c64`) is the c64-u3 research project's Python port of the C64
+release's dungeon renderer (DDRW): its drawing routines rewritten in
+Python, with the original's perspective tables carried as numbers; the
+program itself is not shipped. py-exodus is an unofficial, non-commercial fan port for
 preservation and study, and is not affiliated with or endorsed by them.
 
 ## LairWare Ultima III port (MIT)
