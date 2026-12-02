@@ -143,7 +143,7 @@ def _sprite(asset_mgr: Any, member: Any) -> pygame.Surface | None:
     if asset_mgr is None:
         return None
     try:
-        return asset_mgr.get_tile_surface(member.profession.tile)
+        return asset_mgr.overlay_sprite(member.profession.tile)
     except Exception:  # noqa: BLE001 - a missing tile just leaves the space
         return None
 

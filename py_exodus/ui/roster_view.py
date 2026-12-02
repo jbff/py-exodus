@@ -216,7 +216,7 @@ def sprite(asset_mgr: Any, prof: Any, size: int) -> pygame.Surface | None:
     key = (id(asset_mgr), getattr(prof, "tile", ""), size)
     if key not in _SPRITES:
         try:
-            img = asset_mgr.get_tile_surface(prof.tile)
+            img = asset_mgr.overlay_sprite(prof.tile)
             _SPRITES[key] = pygame.transform.scale(img, (size, size))
         except Exception:  # noqa: BLE001 - a missing tile leaves the space
             _SPRITES[key] = None

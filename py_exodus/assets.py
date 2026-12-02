@@ -318,6 +318,32 @@ LAIRWARE_TILESETS: dict[str, str] = {
 DEFAULT_TILESET = "ega"  # user 2026-11-22: closest to the old Java art
 
 
+# How each tile set draws its sprites (ENTITY_TILES: the party, people,
+# monsters, ships, horses, chests, the whirlpool and moongate, missiles and
+# hit bursts) on the map and combat views. True is SOLID: the sprite
+# replaces the tile under it, black background and all, as the C64 and
+# Apple II originals did (LairWare too, in play: CopyBits srcCopy). False
+# is OVERLAY: black is see-through and the terrain shows around the figure.
+# User 2026-12-02: follow the tile set; the original-platform sets are
+# solid. Change a set's look here and nowhere else.
+SOLID_SPRITES: dict[str, bool] = {
+    # User 2026-12-02: every set draws solid, as the C64, Apple II and PC
+    # EGA releases (and LairWare in play) did. Overlaying a monster's black
+    # onto water or grass is not original and made sea monsters look off.
+    "lairware": True,
+    "apple2": True,
+    "c64": True,
+    "ega": True,
+    "mcga": True,
+    "ultima5": True,
+}
+
+
+def sprites_solid(tileset: str | None) -> bool:
+    """True when ``tileset`` (None: the default) draws its sprites solid."""
+    return SOLID_SPRITES.get((tileset or DEFAULT_TILESET).lower(), False)
+
+
 def tileset_listing() -> str:
     """The '--tiles list' line: the default set first, marked [default]."""
     rest = [name for name in LAIRWARE_TILESETS if name != DEFAULT_TILESET]
@@ -408,6 +434,12 @@ class AssetManager:
         view = (dungeon_view or DEFAULT_DUNGEON_VIEW).lower()
         self.dungeon_view: str = view if view in DUNGEON_VIEWS else DEFAULT_DUNGEON_VIEW
         self.tiles: dict[str, list[pygame.Surface]] = {}
+        # Keyed copies of solid sprites, for views outside the map
+        # (overlay_sprite).
+        self._overlay: dict[tuple[str, int], pygame.Surface] = {}
+        # Lower-case names of the sprites (ENTITY_TILES, the variants and
+        # the aliases of either).
+        self._sprite_names: set[str] = set(ENTITY_TILES) | {"troll", "avatar", "player"}
         self.tile_defs: dict[int, TileDef] = {}
         self.tile_defs_by_name: dict[str, TileDef] = {}
 
@@ -513,12 +545,15 @@ class AssetManager:
         sheet = load_image_surface(self.resolve_path("graphics", "lairware", filename))
         cell_w, cell_h = sheet.get_width() // 12, sheet.get_height() // 16
         size = (TILE_SIZE, TILE_SIZE)
+        # A solid set's sprites keep their black: they replace the tile
+        # under them (SOLID_SPRITES).
+        solid = sprites_solid(name)
 
         def raw(col: int, row: int, entity: bool) -> pygame.Surface:
             surf = sheet.subsurface(pygame.Rect(col * cell_w, row * cell_h, cell_w, cell_h)).copy()
             if surf.get_size() != size:
                 surf = pygame.transform.scale(surf, size)
-            if entity:
+            if entity and not solid:
                 surf.set_colorkey((0, 0, 0))
             return surf
 
@@ -531,10 +566,13 @@ class AssetManager:
                 f = pygame.Surface(size)
                 f.blit(base, (0, off))
                 f.blit(base, (0, off - TILE_SIZE))
+                if base.get_colorkey() is not None:  # an overlay moongate
+                    f.set_colorkey((0, 0, 0))
                 frames.append(f)
             return frames
 
         self.tiles.clear()
+        self._overlay.clear()
         for index, tdef in self.tile_defs.items():
             if not 0 <= index < 64:
                 continue
@@ -562,6 +600,7 @@ class AssetManager:
             for vname, index in zip(VARIANT_NAMES[base], cells):
                 col, row = (index // 16) * 2, index % 16
                 self.tiles[vname.lower()] = [raw(col, row, True), raw(col + 1, row, True)]
+                self._sprite_names.add(vname.lower())
         # The EGA sheet's 'fire' (attack ball, cannon ball, fire field) is a
         # bare white dot. User 2026-12-02: draw combat's red orb instead, the
         # red twin of the sheet's cyan magic ball and the C64's red burst.
@@ -573,6 +612,8 @@ class AssetManager:
             orb.fill((0, 0, 0))
             w, h = orb.get_size()
             draw_hit_orb(orb, (w // 2, h // 2), HIT_ORB_COLOURS["fire"], w / 16)
+            if not solid:
+                orb.set_colorkey((0, 0, 0))
             self.tiles["fire"] = [orb]
 
     def _load_tileset_xml(self, xml_path: Path) -> None:
@@ -634,6 +675,27 @@ class AssetManager:
 
         # Modulo wrap-around so animations can simply pass incrementing tick counts
         return frames[frame % len(frames)]
+
+    @property
+    def solid_sprites(self) -> bool:
+        """This tile set draws its sprites solid (SOLID_SPRITES)."""
+        return sprites_solid(self.tileset)
+
+    def overlay_sprite(self, name: str, frame: int = 0) -> pygame.Surface:
+        """A sprite with black see-through, whatever the set's rule: for a
+        figure drawn off the map and combat views (the roster and Ztats
+        portraits, the dungeon's 3D view, the title demo). Terrain comes
+        back as it is."""
+        surf = self.get_tile_surface(name, frame)
+        if surf.get_colorkey() is not None or name.lower() not in self._sprite_names:
+            return surf
+        key = (name, frame % len(self.tiles.get(name) or [surf]))
+        hit = self._overlay.get(key)
+        if hit is None:
+            hit = surf.copy()
+            hit.set_colorkey((0, 0, 0))
+            self._overlay[key] = hit
+        return hit
 
     def get_tile_by_index(self, index: int) -> TileDef:
         """Get TileDef by numeric index."""
