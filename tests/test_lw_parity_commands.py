@@ -981,27 +981,25 @@ def test_town_attack_takes_no_turn_under_the_fight(pygame_setup, asset_mgr):
     assert party.moves == before
 
 
-def test_steal_alchemist_gets_no_bonus_but_disarms_with_one(asset_mgr):
+def test_steal_alchemist_gets_the_disarm_bonus(asset_mgr):
     """UltimaMisc.c:521-523 (StealDisarmFail):
 
         // Alchemists now get steal&disarm bonus also. Apple II version does not.
         if (classType == careerTable[9])
             factor += 0x40;
 
-    User ruling 2026-12-02: stealing follows the C64's $7425, which has
-    no Alchemist bonus (LairWare and the GBC give one, the NES has no
-    Steal), so a roll of DEX + 64 fails; trap evasion keeps the bonus
-    (LairWare, NES and GBC agree).
+    The Book of Lore gives the Alchemist "some S&D" (ledger C-27): the
+    bonus holds for stealing and for trap evasion. The roll is the C64's
+    strict test (user ruling 2026-12-02): a byte under DEX + 65, so DEX +
+    64 steals.
     """
     from py_exodus import special_commands as sc
     from py_exodus.constants import Direction
 
     gm = _lcb(asset_mgr)
     alch = _pm("Alch", Profession.ALCHEMIST, dexterity=25, gold=0)
-    lines = sc.do_steal(_party(alch), alch, 54, 20, Direction.NORTH, gm,
-                        rng=Script([25 + 64, 1]))
-    assert lines == [sc.STEAL_FAILED]
-    assert gm.get_tile(54, 17).name != "floor"
+    sc.do_steal(_party(alch), alch, 54, 20, Direction.NORTH, gm, rng=Script([25 + 64]))
+    assert gm.get_tile(54, 17).name == "floor"
     assert chests.disarm_factor(alch) == 25 + 64 + 1
 
 

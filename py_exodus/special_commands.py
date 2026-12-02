@@ -44,16 +44,16 @@ EXOTICS = "EXOTICS!"  # C64 $633C
 CARD_MESSAGE = "A CARD, WITH STRANGE MARKS!"  # C64 $62DB
 VISION = "YELL 'EVOCARE'"  # C64 $63C6
 
-# The steal roll is the C64's (user ruling 2026-12-02: the C64 unless
-# LairWare, the NES and the GBC all agree; the NES has no Steal): $6606 ->
-# $7425, a byte under DEX + $80 + carry (Thief) or + $40 + carry
-# (Barbarian, Illusionist, Ranger). No Alchemist bonus, which LairWare
-# (UltimaMisc.c:521-523) and the GBC (menucmd2.c:1490-1500) give; this
-# replaces the 2026-11-25 ruling C-27 for stealing.
+# The steal roll is the C64's (user ruling 2026-12-02): $6606 -> $7425, a
+# byte under DEX + $80 + carry (Thief) or + $40 + carry (Barbarian,
+# Illusionist, Ranger and the Alchemist). The Alchemist's bonus is not the
+# C64's: the Book of Lore gives it "some S&D" (ledger C-27), as LairWare
+# (UltimaMisc.c:521-523) and the GBC (menucmd2.c:1490-1500) do.
 _STEAL_PLUS_64: tuple[Profession, ...] = (
     Profession.BARBARIAN,
     Profession.ILLUSIONIST,
     Profession.RANGER,
+    Profession.ALCHEMIST,
 )
 
 # GBC weapon/armor lists index their stacks 1..7 / 1..3; py list(...) order
@@ -426,8 +426,9 @@ def _matches_map(map_id, map_name: str, name: str) -> bool:
 
 def _steal_factor(member) -> int:
     """The C64's steal threshold ($7425): DEX, + $80 for a Thief or + $40
-    for a Barbarian, Illusionist or Ranger, each with the 1 the ``ADC``
-    carries in from the matching ``CMP``. A byte under it steals."""
+    for a Barbarian, Illusionist, Ranger or Alchemist (C-27), each with the
+    1 the ``ADC`` carries in from the matching ``CMP``. A byte under it
+    steals."""
     factor = int(getattr(member, "dex", 0) or 0)
     if getattr(member, "profession", None) == Profession.THIEF:
         return factor + 0x80 + 1

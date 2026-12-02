@@ -274,12 +274,20 @@ class TestSteal:
         )
         assert lines == ["FAILED!"]
 
-    def test_alchemist_gets_no_steal_bonus(self, monkeypatch):
-        # The C64's $7425 (user ruling 2026-12-02): no Alchemist bonus for
-        # stealing (LairWare and the GBC give one; the NES has no Steal).
-        alch = make_member(prof=Profession.ALCHEMIST, dex=10)  # factor 10
+    def test_alchemist_in_the_plus_64_set(self, monkeypatch):
+        # The Book of Lore's "some S&D" (ledger C-27; LairWare and the GBC
+        # agree): the Alchemist's steal factor is DEX + 65, the C64's strict
+        # roll under it. 74 steals, 75 does not.
+        from py_exodus.world import chests
+
+        monkeypatch.setattr(chests, "random", SeqRandom(10, 200))
+        alch = make_member(prof=Profession.ALCHEMIST, dex=10)  # factor 75
         lines = special_commands.do_steal(
-            make_party(alch), alch, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74, 1)
+            make_party(alch), alch, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(74)
+        )
+        assert lines == ["GOLD+58"]
+        lines = special_commands.do_steal(
+            make_party(alch), alch, 10, 10, Direction.EAST, self._shop(), rng=SeqRandom(75, 1)
         )
         assert lines == [special_commands.STEAL_FAILED]
 
