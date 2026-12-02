@@ -685,11 +685,10 @@ class CombatArena:
                     break
                 dist += 1
 
-            # Message parity (item 3): Java's `attackAt` logs NOTHING when the
-            # shot's path carries no creature (Utils.java:841-845 returns NONE
-            # silently) — the miss line is reserved for a rolled miss on a
-            # reached target.
-            message = ""
+            # A shot whose path carries no creature prints MISSED!, as the
+            # C64 does ($81EB -> $822D; user ruling 2026-12-02, replacing
+            # Java's silence).
+            message = "MISSED!"  # C64 $822D
             attack_res = AttackResolution(
                 hit=False, result=AttackResult.MISS, projectile_path=path
             )
@@ -734,11 +733,10 @@ class CombatArena:
                     target_monster = m
                     break
 
-            # Message parity (item 3): with no creature on the melee tile
-            # Java's `attackAt` also returns NONE silently (Utils.java:837-839
-            # — no creature found, no log); the invented "swings into empty
-            # space" line is gone.
-            message = ""
+            # A swing at empty air prints MISSED!, as the C64 does ($820C
+            # -> $822D; user ruling 2026-12-02, replacing Java's silence).
+            # The C64 plays no sound past the attack warble.
+            message = "MISSED!"  # C64 $822D
             attack_res = AttackResolution(
                 hit=False, result=AttackResult.MISS, target_pos=(tx, ty)
             )

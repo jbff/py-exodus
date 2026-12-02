@@ -359,8 +359,10 @@ def test_routine6e35_castle_exodus_bomb(town, monkeypatch):
         HPSubtract(Party[7 + chnum], (zp[0x13] + 1) * 8);
 
     Each turn in Castle Exodus (until Exodus falls) a ball lands on one of
-    the 12x12 view tiles; on the party's (5,5) every living member loses
-    (RandNum(0,255) & 0x77) + 8. Time stop is cancelled there each turn.
+    the 11x11 view tiles: the C64's rand(11) ($6DE6, byte % 11; GBC
+    battle3.c:1296-1297), not LairWare's RandNum(0, 11) (user ruling
+    2026-12-02). On the party's (5,5) every living member takes the C64
+    bomb, BCD (rand & $77) + 8. Time stop is cancelled there each turn.
     """
     from py_exodus.screens import town as town_module
 
@@ -370,8 +372,8 @@ def test_routine6e35_castle_exodus_bomb(town, monkeypatch):
     tw.party.aura.set(AuraType.QUICKNESS, 10)
     hp = [m.hp for m in tw.party.members]
     _key(tw, pygame.K_SPACE)
-    assert (0, 11) in rolls.bounds
-    assert (0, 255) in rolls.bounds
+    assert (0, 11) not in rolls.bounds
+    assert rolls.bounds[:2] == [(0, 255), (0, 255)]  # x, y: byte % 11
     assert [m.hp for m in tw.party.members] == [h - ((5 & 0x77) + 8) for h in hp]
     assert tw.party.aura.get_type() != AuraType.QUICKNESS
 
@@ -387,6 +389,43 @@ def test_routine6e35_castle_exodus_bomb(town, monkeypatch):
     lb = town(1, 32, 60, party=tw.party)
     _key(lb, pygame.K_SPACE)
     assert [m.hp for m in tw.party.members] == hp
+
+
+def test_castle_exodus_ball_lands_in_the_11x11_view(town, monkeypatch):
+    """The coordinates are byte % 11 (0-10, the party's (5,5) one tile in
+    121): a byte of 16 lands on (5,5), and its bomb roll $10 takes 10 + 8."""
+    from py_exodus.screens import town as town_module
+
+    monkeypatch.setattr(town_module.random, "randint", _Rolls(16))
+    tw = town(2, 32, 60)
+    hp = [m.hp for m in tw.party.members]
+    _key(tw, pygame.K_SPACE)
+    assert [m.hp for m in tw.party.members] == [h - (10 + 8) for h in hp]
+    # The ball shows on the party ($6E17-$6E1E), and no line is printed.
+    assert tw.ball_flash == (0, 0)
+    assert not any("fireball" in line.lower() for line in tw.text_log.history)
+
+
+def test_castle_exodus_ball_shows_only_on_floor(town, monkeypatch):
+    """$6DFE-$6E14: off the party, a ball shows (and sounds $F7) only on a
+    floor tile; on anything else nothing happens."""
+    from types import SimpleNamespace
+
+    from py_exodus.screens import town as town_module
+
+    monkeypatch.setattr(town_module.random, "randint", _Rolls(4))  # (4, 4)
+    tw = town(2, 32, 60)
+    played = []
+    tw.audio = SimpleNamespace(play_sfx=lambda name, *a, **k: played.append(name))
+    monkeypatch.setattr(tw.game_map, "get_tile", lambda x, y: SimpleNamespace(name="floor"))
+    tw._exodus_castle_ball()
+    assert tw.ball_flash == (-1, -1) and played == [town_module.sfx.HIT]
+    tw.update(1.0)
+    assert tw.ball_flash is None
+    played.clear()
+    monkeypatch.setattr(tw.game_map, "get_tile", lambda x, y: SimpleNamespace(name="brick"))
+    tw._exodus_castle_ball()
+    assert tw.ball_flash is None and played == []
 
 
 def test_castle_exodus_bomb_for_an_old_won_save(town, monkeypatch):

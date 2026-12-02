@@ -45,7 +45,7 @@ C64 addresses are in the `ULT3`/`SUBS` binary unless a file is named (`SHNE`, `E
 |-----|-----|-----|-------|
 | `HIT!` $8293 after the monster's name | `Orc Barely Wounded!` / `Lightly` / `Heavily` / `Critically` | `ORC` / `HIT!` | combat/resolver.py `creature_wound_message` |
 | `KILLED! EXP.-` $82F6 | `Orc Killed! Exp. 7` | `KILLED! EXP.-7` (after `ORC` / `HIT!`; alone for spell kills) | resolver.py `kill_line`, magic.py `_kill_line` |
-| `MISSED!` $822D | `Missed!` | `MISSED!` | resolver.py |
+| `MISSED!` $822D | `Missed!` (a swing or shot at nothing was silent) | `MISSED!`, also for a swing or shot at nothing ($820C/$81EB, 2026-12-02) | resolver.py, combat/arena.py |
 | `PLR-` `-HIT!` / `-MISSED!` $8534-$8586 | `Giant hits Serana (-34).` (misses were silent) | `PLR-2-HIT!` / `PLR-2-MISSED!` | combat/arena.py `_monster_hit_affordance_lines` |
 | `KILLED!!!` $85F4 | `Serana falls!` | `KILLED!!!` | arena.py, resolver.py (cannon) |
 | `-PILFERRED!` $867F, `-POISONED!` $86BC | `PILFERED!`, `POISONED!`, `Poisoned!`, `Electrified!`, `Fiery Hit!` | `PLR-n-PILFERED!`, `PLR-n-POISONED!` before the hit line; the rest dropped | arena.py, resolver.py |
@@ -153,7 +153,7 @@ The generic shop in `screens/town.py` (for vendor classes the dialogs don't cove
 ## Not changed in this pass
 
 - **Shops** (`screens/vendor_dialog.py`, the C64's SHP0-SHP7): the shops still run the Java dialogs' flow and words. Their C64 text belongs to a different flow (`list (Y/N)?-`, `Buy or Sell?-`, `Your interest?-`, `AMOUNT-`), and autoplay's shop answers key on the Java prompts (`wouldst you sell`, `like to sell`, `deal`, `take it`, `wat'l it be`, `how many rations`, `food er ale`) in `autoplay/controller.py`, which other work is changing now. A follow-up should port the shop flows and their prompts together.
-- The fireball line in the Castle of Death (`A fireball strikes the party!`), the Dawn line (`The mythical city of Dawn only appears during a double new moon!`) and the dungeon `Pass` for an unknown key: no C64 line was checked for them yet.
+- The Castle of Death fireball prints nothing, as on the C64 ($6E17-$6E27; the port's `A fireball strikes the party!` was dropped 2026-12-02). The Dawn line (`The mythical city of Dawn only appears during a double new moon!`) and the dungeon `Pass` for an unknown key: no C64 line was checked for them yet.
 - The Ztats window, the party panel, the roster and the creator are our own screens and keep their own words.
 
 ## The message panel

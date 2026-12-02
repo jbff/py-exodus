@@ -1128,9 +1128,10 @@ def test_arena_pass_string(asset_mgr, conflict_map):
     assert res.message == "Pass"
 
 
-def test_swing_at_nothing_is_silent(asset_mgr, conflict_map):
-    """A traced shot / melee step with no creature on its tile logs nothing
-    (Utils.java:837-845: attackAt returns NONE without a hud.add)."""
+def test_swing_at_nothing_misses(asset_mgr, conflict_map):
+    """A melee swing with no creature on its tile prints MISSED!, as the
+    C64 does ($820C -> $822D; user ruling 2026-12-02, replacing Java's
+    silence)."""
     party = build_party(1)
     arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
     member = party.members[0]
@@ -1140,9 +1141,24 @@ def test_swing_at_nothing_is_silent(asset_mgr, conflict_map):
         m.x, m.y = (10, 10)
     res = arena.execute_turn(Action.attack(Direction.EAST))
     # EAST from (5,7) targets (6,7); it may hold a wall/other tile — as long
-    # as no monster was reached, Java logs nothing.
+    # as no monster was reached, the swing misses.
     assert not any(m.x == 6 and m.y == 7 for m in arena.monsters)
-    assert res.message == ""
+    assert res.message == "MISSED!"
+    assert res.attack_res is not None and not res.attack_res.hit
+
+
+def test_shot_at_nothing_misses(asset_mgr, conflict_map):
+    """A bow's shot whose path meets no creature prints MISSED! ($81EB)."""
+    party = build_party(1)
+    member = party.members[0]
+    member.weapon = WeaponType.BOW
+    member.weapons[WeaponType.BOW] = 5
+    arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
+    arena.player_positions[0] = (5, 7)
+    for m in arena.monsters:
+        m.x, m.y = (10, 10)
+    res = arena.execute_turn(Action.attack(Direction.NORTH))
+    assert res.message == "MISSED!"
 
 
 def test_spell_hit_uses_wound_string(monkeypatch, asset_mgr, conflict_map):
