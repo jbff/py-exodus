@@ -316,13 +316,18 @@ SHRINE_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
     (_EVERYONE, "dexterity", "max_dex", 40),
     (_MAGES, "intelligence", "max_int", 50),        # NOXUM (multi-fireball)
     (_MAGES, "intelligence", "max_int", 75),        # UNSPEAKABLE (multi-death bolt)
-    (_MELEE_FIRST, "strength", "max_str", 99),      # damage
-    (_DEX_SECOND, "strength", "max_str", 99),
+    # Same points as STR to the cap, split nearer LairWare's swings-to-kill
+    # sweet spot (S66/D74; hit = 0.5 + 0.5*(DEX+1)/100): Fighter 75 points
+    # (STR 66, DEX 74), Thief 60 (STR 55, DEX 60). Experiment 2026-12-02.
+    (_MELEE_FIRST, "strength", "max_str", 66),      # damage
+    (_DEX_SECOND, "strength", "max_str", 55),
+    (_MELEE_FIRST, "dexterity", "max_dex", 74),     # hit chance
+    (_DEX_SECOND, "dexterity", "max_dex", 60),
     (_MAGES, "intelligence", "max_int", 99),
     # ---- return trips stop here: DEX 40 all, maxed caster MP (user ruling
     # 2026-11-22); the steps below are bought only with leftover gold.
     (_EVERYONE, "strength", "max_str", 99),
-    (_DEX_SECOND, "dexterity", "max_dex", 74),      # chest traps: nicety only
+    (_DEX_SECOND, "dexterity", "max_dex", 74),
 )
 SHRINE_RESERVE = 150  # gold kept back on every donation
 # Steps worth a dedicated return trip to Ambrosia (through Wizard INT 99).
