@@ -16,11 +16,15 @@ from py_exodus.autoplay.planner import (
     AMBROSIA_RETURN_KEYS,
     DEATH_GULCH_BRIBE_GOLD,
     DEATH_GULCH_KEYS,
+    KEY_BULK_RESERVE,
     KEY_BULK_STOCK,
     KEY_RESTOCK,
+    TORCH_PACK_PRICE,
+    TORCHES_DEEP_TRIP,
     Goal,
     evaluate_goal,
     return_trip_cost,
+    wants_torches,
 )
 from py_exodus.constants import ArmorType, WeaponType
 
@@ -79,16 +83,71 @@ def test_a_rich_party_at_the_guild_buys_the_bulk_stock():
     assert evaluate_goal(party, GREY) != Goal.BUY_KEYS
 
 
-def test_a_poor_party_at_the_guild_keeps_the_bribe_gold():
+def test_a_bulk_buy_keeps_the_resurrection_reserve():
+    """Review of 7d26b66: the bulk left 400-449 gold, under the 500
+    resurrection reserve every optional purchase keeps."""
+    assert KEY_BULK_RESERVE == 500 >= DEATH_GULCH_BRIBE_GOLD
+    for gold in range(450, 1300, 10):
+        party = _party(keys=8, gold=gold, cards=(1, 1, 0, 1))
+        bought = _shop(party)
+        assert party.gold >= min(gold, KEY_BULK_RESERVE), gold
+        assert bought == min(KEY_BULK_STOCK - 8, max(0, gold - KEY_BULK_RESERVE) // 50), gold
+    # With every card, the Death Gulch stock rule (older, sized to the raids
+    # still to come) may still buy down to the bribe gold: unchanged.
     party = _party(keys=4, gold=700)
-    assert _shop(party) == 6
-    assert party.gold == DEATH_GULCH_BRIBE_GOLD and _keys(party) == 10
-    party = _party(keys=4, gold=449)
-    assert _shop(party) == 0
+    _shop(party)
+    assert party.gold >= DEATH_GULCH_BRIBE_GOLD
+
+
+def _torch_party(gold: int, torches: int = 10):
+    """A deep mark still to fetch, a Card missing, short of the deep trip's
+    torches."""
+    party = _party(keys=8, gold=gold, cards=(1, 1, 0, 1))
+    for m in party.members:
+        m.marks = [1, 1, 0, 1]
+    party.members[0].torches = torches
+    return party
+
+
+def _buy_torches(party, map_id=GREY) -> int:
+    packs = 0
+    while evaluate_goal(party, map_id) == Goal.BUY_TORCHES:
+        assert packs < 50
+        party.members[0].gold -= TORCH_PACK_PRICE
+        party.members[0].torches += 5
+        packs += 1
+    return packs
+
+
+@pytest.mark.parametrize("gold", [460, 500, 553, 574, 600])
+def test_torches_come_before_the_bulk_at_a_guild(gold):
+    """Review of 7d26b66, smoke seed 85 steps 37,910-39,946: at Fawn on
+    BUY_TORCHES with 15 keys and 574 gold, the bulk bought 3 keys to 424
+    and the party left without torches, then sailed to Grey for them."""
+    party = _torch_party(gold)
+    assert wants_torches(party, TORCHES_DEEP_TRIP) == (gold - TORCH_PACK_PRICE >= 500)
+    if gold - TORCH_PACK_PRICE >= 500:
+        assert evaluate_goal(party, GREY) == Goal.BUY_TORCHES
+        assert evaluate_goal(party, 0) == Goal.BUY_TORCHES
+    _buy_torches(party)
+    _shop(party)
+    assert party.gold >= min(gold, 500)
+    # Leaving the guild: no errand sends it straight back.
+    assert evaluate_goal(party, 0) not in (Goal.BUY_KEYS, Goal.BUY_TORCHES)
+
+
+def test_a_rich_party_buys_torches_then_the_bulk_in_one_visit():
+    party = _torch_party(3000)
+    assert evaluate_goal(party, GREY) == Goal.BUY_TORCHES
+    _buy_torches(party)
+    assert sum(m.torches for m in party.members) >= TORCHES_DEEP_TRIP
+    assert _shop(party) == KEY_BULK_STOCK - 8
+    assert party.gold >= 500
+    assert evaluate_goal(party, 0) not in (Goal.BUY_KEYS, Goal.BUY_TORCHES)
 
 
 def test_restock_fires_under_ten_with_the_gold_for_the_bulk():
-    need = lambda keys: DEATH_GULCH_BRIBE_GOLD + 50 * (KEY_BULK_STOCK - keys)  # noqa: E731
+    need = lambda keys: KEY_BULK_RESERVE + 50 * (KEY_BULK_STOCK - keys)  # noqa: E731
     keys = KEY_RESTOCK - 1
     party = _party(keys=keys, gold=need(keys))
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS

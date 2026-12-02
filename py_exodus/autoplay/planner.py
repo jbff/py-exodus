@@ -136,6 +136,9 @@ AMBROSIA_CARD_KEYS = AMBROSIA_RETURN_KEYS
 # the next trip's 8 would leave the gate short, so restock there.
 KEY_BULK_STOCK = 20
 KEY_RESTOCK = 10
+# Gold a bulk buy never spends: the guards' bribe gold and the 500
+# resurrection reserve every optional purchase keeps (optional_purchase_ok).
+KEY_BULK_RESERVE = max(DEATH_GULCH_BRIBE_GOLD, 500)
 
 
 def alcort_wisdom_gap(party: Party) -> int | None:
@@ -437,22 +440,34 @@ def _death_gulch_keys_goal(party: Party, living: list, cur_map_id: int) -> Goal 
 def _bulk_keys_goal(party: Party, living: list, cur_map_id: int, has_all_cards: bool) -> Goal | None:
     """BUY_KEYS to buy keys in bulk (KEY_BULK_STOCK), else None.
 
-    At a guild: keep buying up to the bulk stock while the guards' bribe
-    gold survives each purchase, even if that drops the party under an
-    Ambrosia trip's gold (it raids again first; user 2026-12-01).
+    At a guild: keep buying up to the bulk stock while KEY_BULK_RESERVE
+    survives each purchase, even if that drops the party under an Ambrosia
+    trip's gold (it raids again first; user 2026-12-01).
     Elsewhere: under KEY_RESTOCK, go to a guild only with the gold for the
-    whole bulk above the bribe gold. A purchase moves gold and the bulk's
+    whole bulk above KEY_BULK_RESERVE. A purchase moves gold and the bulk's
     price together, so a restock, once it fires, holds until the stock is
     full; and full, it fires again only after 11 keys are used, so raids
-    (one key each) can't bounce it (the ccd5f52 key/raid loop)."""
+    (one key each) can't bounce it (the ccd5f52 key/raid loop). Leaving a
+    guild short of the stock means under KEY_BULK_RESERVE + 50, which is
+    under the restock's price too, so it can't send the party straight back.
+
+    A deep trip's torches come first (review of 7d26b66, smoke seed 85,
+    steps 37,910-39,946: the bulk spent Fawn's torch gold, the party left
+    without torches, and the next torch run went to Grey): while they are
+    wanted the planner's BUY_TORCHES decides, and the keys follow at the
+    same guild with what is left."""
     if has_all_cards and return_trip_cost(party) == 0:
         return None  # keys have no use left
     keys = sum(m.keys for m in living)
     if keys >= KEY_BULK_STOCK:
         return None
-    if cur_map_id in GUILD_TOWN_IDS and party.gold >= DEATH_GULCH_BRIBE_GOLD + 50:
+    if not all(every_living_has_mark(party, i) for i in (1, 2, 3)) and wants_torches(
+        party, TORCHES_DEEP_TRIP
+    ):
+        return None
+    if cur_map_id in GUILD_TOWN_IDS and party.gold >= KEY_BULK_RESERVE + 50:
         return Goal.BUY_KEYS
-    if keys < KEY_RESTOCK and party.gold >= DEATH_GULCH_BRIBE_GOLD + 50 * (KEY_BULK_STOCK - keys):
+    if keys < KEY_RESTOCK and party.gold >= KEY_BULK_RESERVE + 50 * (KEY_BULK_STOCK - keys):
         return Goal.BUY_KEYS
     return None
 
