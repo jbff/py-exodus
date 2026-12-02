@@ -505,14 +505,20 @@ def test_ambrosia_waits_for_the_weakest_member():
 def test_a_second_ambrosia_trip_after_the_first():
     """Back from a first trip (all cards, part of the stats bought, gold
     spent): the mark plan resumes; with the gold again, a second trip."""
-    from py_exodus.autoplay.planner import Goal, ambrosia_trip_gold, evaluate_goal
+    from py_exodus.autoplay.planner import Goal, ambrosia_trip_gold, evaluate_goal, return_trip_gold
+    from tests.test_autoplay_trip import _spread_gold
 
     party = _trip_party(gold=400)
     for m in party.members:
         m.cards = [1, 1, 1, 1]
     party.members[2].wisdom = 60  # the plan's first steps are not all done
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
+    # With all cards, a return trip: its gold is the return trip's (up to
+    # RETURN_TRIP_MAX_GOLD), not the first trip's 4,500 (user 2026-12-01).
     party.gold = ambrosia_trip_gold(party)
+    assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
+    _spread_gold(party, return_trip_gold(party))
+    assert party.gold > ambrosia_trip_gold(party)
     assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
     # The plan done (every return-trip step met): no trip, whatever the gold.
     from tests.test_autoplay import _max_shrine_stats

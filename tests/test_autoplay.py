@@ -1949,7 +1949,10 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     p_shr.x, p_shr.y = 55, 27  # Wisdom Shrine (Cleric prioritized first)
     sm.set_screen(ow_shr)
     ctrl._key_queue.clear()
-    assert ctrl.step(sm) == pygame.K_e  # enters the shrine (LairWare prompts)
+    # The Cleric's 500 is short of a full offering (900): J pools the
+    # party's gold on it first, then it enters the shrine (LairWare prompts).
+    assert ctrl.step(sm) == pygame.K_j
+    assert pygame.K_e in [ctrl.step(sm) for _ in range(3)]
 
     # Death Gulch sailing from mainland coast (46, 18) must not Board/Xit loop under Wind CALM
     p_sail = _make_party(

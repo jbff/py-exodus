@@ -104,7 +104,8 @@ AMBROSIA_EXIT_KEYS = 1
 # guards (user 2026-11-22).
 DEATH_GULCH_KEYS = 4
 DEATH_GULCH_BRIBE_GOLD = 400
-# Raids stop at this much gold (or what the return trips still cost).
+# Raids before the cards stop at this much gold; a return trip's raids stop
+# at what it costs, up to RETURN_TRIP_MAX_GOLD (raid_gold_target).
 DEATH_GULCH_GOLD_CAP = 9000
 # A key run stocks up for every raid still to come instead of walking back
 # to the guild after each (user 2026-11-23: fewer Grey runs, less time,
@@ -329,7 +330,15 @@ RETURN_TRIP_STEPS = 1 + next(
     i for i, (profs, stat, _c, t) in enumerate(SHRINE_PLAN)
     if profs == _MAGES and stat == "intelligence" and t == 99
 )
-RETURN_TRIP_MAX_GOLD = 9000  # one trip's budget cap (the Death Gulch raid cap)
+# One return trip's budget cap, and so the cap of the raids that pay for it
+# (raid_gold_target). User 2026-12-01: fewer, bigger stat trips, the gold
+# spread over the members (H, equipment.gold_hand_off) and pooled again at
+# the shrines (J). Until then every return trip left at ~4,500-6,200 gold
+# (item 7's trip fired at AMBROSIA_SHRINE_BUDGET first): 5-6 trips a game
+# for a plan of ~34,000 gold (bulkkeys2-smoke seeds 1, 20). 20,000 is about
+# two trips of it, and stays well under what four purses spread to
+# GOLD_SPREAD_KEEP hold (4 x 8,300), so no chest gold meets the 9,999 cap.
+RETURN_TRIP_MAX_GOLD = 20000
 
 
 def next_shrine_goal(party: Party, steps: int | None = None) -> tuple[int, str, str, int] | None:
@@ -408,7 +417,9 @@ def raid_gold_target(party: Party, cap: int) -> int:
     living = [m for m in party.members if not m.is_dead()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     trip = return_trip_gold(party) if has_all_cards else 0
-    return min(trip + RAID_TRIP_MARGIN, cap) if trip else cap
+    # A return trip's raids stop at RETURN_TRIP_MAX_GOLD (the trip is at
+    # most that less 500); ``cap`` is for the raids before the cards.
+    return min(trip + RAID_TRIP_MARGIN, RETURN_TRIP_MAX_GOLD) if trip else cap
 
 
 def death_gulch_key_stock(party: Party) -> int:
@@ -946,7 +957,12 @@ def ambrosia_trip_due(party: Party) -> bool:
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     if has_all_cards and next_shrine_goal(party, RETURN_TRIP_STEPS) is None:
         return False
-    if len(living) < len(party.members) or party.gold < ambrosia_trip_gold(party):
+    # With all cards the trip is a return trip for stats, and its gold is the
+    # return trip's (return_trip_gold, up to RETURN_TRIP_MAX_GOLD): gated at
+    # ambrosia_trip_gold it left at 4,500 every time, 5-6 small trips a game
+    # (user 2026-12-01: fewer, bigger trips).
+    trip_gold = return_trip_gold(party) if has_all_cards else ambrosia_trip_gold(party)
+    if len(living) < len(party.members) or party.gold < trip_gold:
         return False
     return ambrosia_ready(party)
 

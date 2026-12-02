@@ -332,6 +332,44 @@ def food_hand_off(party: Party) -> tuple[int, int, int] | None:
     return None
 
 
+#: A member over this much gold hands the excess on (gold_hand_off): a
+#: chest pays at most 100 (LairWare GetChestBooty, world/chests.py) and a
+#: purse stops at 9,999, the excess lost (AddGold).
+GOLD_SPREAD_ABOVE = 9000
+#: The giver keeps this much and the taker ends at most this much. It is
+#: over the dearest purchase the autoplay pools a purse for (Plate+2,
+#: 8,250), so a hand-off never undoes a J to the buyer (no J/H loop), and
+#: under GOLD_SPREAD_ABOVE, so a taker never hands it back.
+GOLD_SPREAD_KEEP = 8300
+
+
+def gold_hand_off(party: Party) -> tuple[int, int, int] | None:
+    """``(from, to, amount)`` (1-based) for an ``H``-``G`` that moves gold
+    from a member over ``GOLD_SPREAD_ABOVE`` to the poorest other member,
+    or ``None``.
+
+    Return trips raid for up to planner.RETURN_TRIP_MAX_GOLD, more than one
+    purse holds (user 2026-12-01: "distribute gold so we each member held
+    several thousand ... H-and or P-ool to move it around"). LairWare
+    HandEquip 'G' (UltimaMain.c:1818-1840) moves gold between any two
+    members, the taker capped at 9999. The poorest living member takes
+    first, the dead only when nobody living has room.
+    """
+    members = list(enumerate(party.members))
+    for g, giver in members:
+        if giver.gold <= GOLD_SPREAD_ABOVE:
+            continue
+        others = sorted(
+            ((i, m) for i, m in members if i != g),
+            key=lambda im: (im[1].is_dead(), im[1].gold),
+        )
+        for t, taker in others:
+            amount = min(giver.gold - GOLD_SPREAD_KEEP, GOLD_SPREAD_KEEP - taker.gold)
+            if amount > 0:
+                return g + 1, t + 1, amount
+    return None
+
+
 def hand_item(member) -> tuple[str, str] | None:
     """The ``H`` answers for ``member``'s first spare item, weapons before
     armour: ``("w", letter)`` or ``("a", letter)`` (LairWare HandEquip

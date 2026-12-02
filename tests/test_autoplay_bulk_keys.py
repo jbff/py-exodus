@@ -22,6 +22,7 @@ from py_exodus.autoplay.planner import (
     TORCH_PACK_PRICE,
     TORCHES_DEEP_TRIP,
     Goal,
+    death_gulch_key_stock,
     evaluate_goal,
     return_trip_cost,
     wants_torches,
@@ -78,8 +79,12 @@ def test_constants():
 def test_a_rich_party_at_the_guild_buys_the_bulk_stock():
     party = _party(keys=8, gold=5000)
     assert return_trip_cost(party) > 0
-    assert _shop(party) == KEY_BULK_STOCK - 8
-    assert _keys(party) == KEY_BULK_STOCK and party.gold == 5000 - 50 * 12
+    # The bulk stock, or the Death Gulch stock for the raids still to come
+    # when that is more (a return trip raids to RETURN_TRIP_MAX_GOLD).
+    stock = max(KEY_BULK_STOCK, death_gulch_key_stock(party))
+    bought = _shop(party)
+    assert bought == stock - 8
+    assert _keys(party) == stock and party.gold == 5000 - 50 * bought
     assert evaluate_goal(party, GREY) != Goal.BUY_KEYS
 
 
@@ -212,10 +217,10 @@ def _after_first_trip(log):
     return log[first:]
 
 
-def _one_key_run_a_trip(log):
+def _one_key_run_a_trip(log, most: int = 1):
     """Past the first trip (the start-up from few keys and little gold):
-    exactly one key run between trips, and never with KEY_RESTOCK keys in
-    hand."""
+    one key run between trips (up to ``most``), and never with KEY_RESTOCK
+    keys in hand."""
     log = _after_first_trip(log)
     runs = 0
     for goal, keys, _gold in log[1:]:
@@ -223,7 +228,7 @@ def _one_key_run_a_trip(log):
             assert keys < KEY_RESTOCK, log
             runs += 1
         elif goal == Goal.SAIL_WHIRLPOOL:
-            assert runs == 1, log
+            assert 1 <= runs <= most, log
             runs = 0
 
 
@@ -236,11 +241,15 @@ def test_bulk_keys_never_oscillate_with_the_raids():
     it fills the stock; full, it waits for 11 more keys to be used."""
     party = _party(keys=3, gold=300)  # just back from Ambrosia
     log = _cycle(party, trips=5)
-    _one_key_run_a_trip(log)
-    # Each run past the first trip fills the bulk stock.
+    # A return trip saves up to RETURN_TRIP_MAX_GOLD (user 2026-12-01):
+    # ~22 raid keys and the trip's 8 between trips, so 2-3 full restocks
+    # (each at KEY_RESTOCK, to the stock), the same keys a gold as before.
+    _one_key_run_a_trip(log, most=3)
+    # Each run past the first trip fills the bulk stock (or more: the
+    # Death Gulch stock for the raids still to come).
     log = _after_first_trip(log)
     assert all(
-        log[i + 1][1] == KEY_BULK_STOCK for i, (g, _k, _g) in enumerate(log) if g == Goal.BUY_KEYS
+        log[i + 1][1] >= KEY_BULK_STOCK for i, (g, _k, _g) in enumerate(log) if g == Goal.BUY_KEYS
     ), log
 
 

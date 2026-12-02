@@ -852,6 +852,7 @@ def test_return_trips_for_stats_and_no_pointless_raids():
     MP maxed, in plan order); once those are bought, stop raiding."""
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.planner import (
+        RETURN_TRIP_MAX_GOLD,
         RETURN_TRIP_STEPS,
         SHRINE_PLAN,
         gold_has_a_use,
@@ -867,16 +868,17 @@ def test_return_trips_for_stats_and_no_pointless_raids():
         m.gold = 0
     assert gold_has_a_use(party)
     need = return_trip_gold(party)
-    assert 0 < need <= 8500  # always reachable under the 9000 raid cap
-    party.members[0].gold = need - 1
+    # Always reachable under the raids' cap (RETURN_TRIP_MAX_GOLD).
+    assert 0 < need <= RETURN_TRIP_MAX_GOLD - 500
+    _spread_gold(party, need - 1)
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
-    party.members[0].gold = need
+    _spread_gold(party, need)
     assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
     for m in party.members:
         m.food = 100
     # The food to buy is part of the target (so buying it never drops the
     # party back under): with that gold too, it stocks up.
-    party.members[0].gold = return_trip_gold(party)
+    _spread_gold(party, return_trip_gold(party))
     assert evaluate_goal(party, 0) == Goal.BUY_FOOD
     # Buy every return-trip step: no more trips, no more raiding.
     while (g := next_shrine_goal(party, RETURN_TRIP_STEPS)) is not None:
@@ -1941,7 +1943,8 @@ def test_death_gulch_key_run_stocks_up_for_many_raids(pygame_setup):
     gate's 4), as far as it can above the guards' 400 bribe gold."""
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.planner import (
-        DEATH_GULCH_GOLD_CAP, death_gulch_key_stock, raid_gold_target, return_trip_gold,
+        DEATH_GULCH_GOLD_CAP, KEY_BULK_STOCK, death_gulch_key_stock, raid_gold_target,
+        return_trip_gold,
     )
 
     party = batch.build_party()
@@ -1961,9 +1964,9 @@ def test_death_gulch_key_run_stocks_up_for_many_raids(pygame_setup):
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL  # no trip for more
     party.members[0].gold = 2000
     assert evaluate_goal(party, 6) == Goal.BUY_KEYS  # in Grey, with its guild
-    party.members[0].keys = stock
-    assert evaluate_goal(party, 6) == Goal.BUY_KEYS  # on to the bulk stock
-    party.members[0].keys = 20
+    party.members[0].keys = min(stock, KEY_BULK_STOCK) - 1
+    assert evaluate_goal(party, 6) == Goal.BUY_KEYS  # on to the stock
+    party.members[0].keys = max(stock, KEY_BULK_STOCK)
     assert evaluate_goal(party, 6) == Goal.GRIND_AND_LEVEL
     # Poorer: as many as the gold allows, keeping the 400 bribe gold.
     party.members[0].keys = 4
@@ -1982,6 +1985,14 @@ def test_planner_guild_towns_match_the_controller():
     from py_exodus.autoplay.planner import GUILD_TOWN_IDS
 
     assert GUILD_TOWN_IDS == frozenset(controller_mod._GUILD_TOWNS)
+
+
+def _spread_gold(party, total: int) -> None:
+    """``total`` gold spread evenly over the members, as a return trip's
+    budget (planner.RETURN_TRIP_MAX_GOLD) is held: one purse stops at 9999."""
+    n = len(party.members)
+    for i, m in enumerate(party.members):
+        m.gold = total // n + (1 if i < total % n else 0)
 
 
 def _all_cards_party(level=25, keys=4, gold=2000):
@@ -2005,13 +2016,13 @@ def test_a_raid_for_a_return_trip_ends_clear_of_the_trip_line(pygame_setup):
     key. A raid ends far enough over that the walk to the guild, the shop
     and the whirlpool can't drop it back under."""
     from py_exodus.autoplay.controller import _DEATH_GULCH_GOLD_CAP
-    from py_exodus.autoplay.planner import raid_gold_target, return_trip_gold
+    from py_exodus.autoplay.planner import RETURN_TRIP_MAX_GOLD, raid_gold_target, return_trip_gold
 
     party = _all_cards_party(keys=7)
     for m in party.members:
         m.food = 200
-    party.members[0].gold = raid_gold_target(party, _DEATH_GULCH_GOLD_CAP)
-    assert party.gold < _DEATH_GULCH_GOLD_CAP
+    _spread_gold(party, raid_gold_target(party, _DEATH_GULCH_GOLD_CAP))
+    assert party.gold <= RETURN_TRIP_MAX_GOLD
     for m in party.members:
         m.food = 120  # a long walk later
     assert party.gold >= return_trip_gold(party)
@@ -2358,10 +2369,13 @@ def test_no_whirlpool_never_waits_forever_on_a_guessed_tile(pygame_setup, asset_
     and passed there for about 11,000 steps. With no whirlpool in the
     creature list, autoplay tries each guessed spot in turn and never sits
     on one."""
+    from py_exodus.autoplay.planner import return_trip_gold
+
     party = _all_cards_party(keys=20, gold=5391)  # the bulk key stock
     for m in party.members:
         m.max_hp = m.hp = 2550
         m.food = 400
+    _spread_gold(party, return_trip_gold(party))  # the trip's gold
     party.x, party.y = 17, 48
     party.transport = Transport.SHIP
     assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
