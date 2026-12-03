@@ -66,6 +66,7 @@ from py_exodus.autoplay.planner import (
     DEATH_GULCH_GOLD_CAP,
     return_trip_gold,
 )
+from py_exodus.autoplay import planner
 from py_exodus.autoplay.threats import (
     SEA_MONSTERS,
     compute_threats,
@@ -1287,9 +1288,14 @@ class AutoPlayController:
                 self._queue_text(self._cleric_cast(party, caster[0], f"p{ash_idx}"), enter=False)
                 return self._emit_key(state_machine, pygame.K_c)
 
+        # A Thief's Death Gulch raid cures and heals once, at its end (user
+        # rule for the thief-get experiment, 2026-12-02): the raid itself
+        # stops once anyone is at 100 HP or under.
+        defer_care = self._raid_defers_care(screen)
+
         # Cast ALCORT to cure poison on the spot if a Cleric/Druid has >= 35 MP
         poison_idx = next((i + 1 for i, m in enumerate(party.members) if m.status == Status.POISONED), None)
-        if poison_idx is not None:
+        if poison_idx is not None and not defer_care:
             caster = self._find_caster(party, (Profession.CLERIC, Profession.DRUID), min_mp=35)
             if caster is not None:
                 self._queue_text(self._cleric_cast(party, caster[0], f"h{poison_idx}"), enter=False)
@@ -1301,6 +1307,7 @@ class AutoPlayController:
         self._paid_heal_idx = self._paid_heal_patient(screen, party, goal, px, py)
         if (
             self._paid_heal_idx is None
+            and not defer_care
             and (self._town_heal_due(screen, party) if in_town else needs_heal(party))
             and goal != Goal.BUY_FOOD
             and party.food > 0
@@ -1353,6 +1360,9 @@ class AutoPlayController:
         roamers_ok: bool = False,
     ) -> int | None:
         self._sell_plan = None  # a talk in progress answers prompts, not steps
+        # A Thief's raid puts off the cure and the heal to its end
+        # (_raid_defers_care); set again below while chests remain.
+        self._thief_raid_visit = None
         gmap = screen.game_map
         map_id = getattr(gmap, "id", getattr(screen, "map_id", party.map_id))
         # Ledger B-15 (LairWare Combat, UltimaSpellCombat.c:873-876): any
@@ -1462,11 +1472,11 @@ class AutoPlayController:
             # ran out poisoned the party on nearly every raid. Raid only
             # while a chest can be opened safely (APPAR UNEM or dex 74+);
             # otherwise wait in town for the caster's MP (below).
-            and (self._chest_opener(party) is not None or self._mana_caster(party) is not None)
+            and (self._chest_opener(party, raid=True) is not None or self._mana_caster(party) is not None)
             and dg_floor
         )
         if dg_raid:
-            opener = self._chest_opener(party)
+            opener = self._chest_opener(party, raid=True)
             dg_chests = {
                 (x, y)
                 for y in range(gmap.height)
@@ -1474,7 +1484,9 @@ class AutoPlayController:
                 if "chest" in str(getattr(gmap.get_tile(x, y), "name", "")).lower()
             }
             if opener is not None and (px, py) in dg_chests and (px, py) not in danger:
-                return self._open_chest(state_machine, party)
+                if opener[0] == "get":
+                    self._thief_raid_visit = obj_serial(screen)
+                return self._open_chest(state_machine, party, raid=True)
             has_key = any(not m.is_dead() and m.keys > 0 for m in party.members)
             # Only chests the party can actually reach, people who move
             # treated as passing (they step aside); FIXED people stay walls.
@@ -1511,6 +1523,8 @@ class AutoPlayController:
             if opener is not None and open_chests:
                 key = self._town_step_patient(state_machine, gmap, party, px, py, open_chests, npc_tiles)
                 if key is not None:
+                    if opener[0] == "get":
+                        self._thief_raid_visit = obj_serial(screen)
                     return key
             if dg_chests:
                 # Path to chests blocked by a guard: only bribe a guard standing in a
@@ -1891,6 +1905,20 @@ class AutoPlayController:
 
         # Default in town: walk to nearest exit border (e.g. Britain's east gate)
         return self._walk_out_of_town(state_machine, gmap, party, px, py, npc_tiles)
+
+    _thief_raid_visit = None
+
+    def _raid_defers_care(self, screen) -> bool:
+        """True while the Thief's Death Gulch raid (THIEF_OPENS_RAID_CHESTS)
+        still has chests to open this visit: the cure and the heal wait for
+        its end (the last step set it; any other step clears it)."""
+        visit = self._thief_raid_visit
+        return (
+            visit is not None
+            and planner.THIEF_OPENS_RAID_CHESTS
+            and type(screen).__name__ == "TownScreen"
+            and visit == obj_serial(screen)
+        )
 
     def _dg_raid_floor_met(self, screen, party) -> bool:
         """The raid floor (user 2026-11-22: DEATH_GULCH_KEYS keys AND
@@ -5257,12 +5285,27 @@ class AutoPlayController:
     # Fighter, then anyone else, the Wizard last.
     _G_OPENER_ORDER = (Profession.THIEF, Profession.FIGHTER, Profession.CLERIC)
 
-    def _chest_opener(self, party) -> tuple[str, int] | None:
+    def _chest_opener(self, party, raid: bool = False) -> tuple[str, int] | None:
         """Who opens a chest: APPAR UNEM from a Cleric/Paladin/Druid with 5
         MP; while such a caster lives but lacks the MP, None (wait for mana,
         no trap). With no caster alive, G by the Thief, else the Fighter,
         the Wizard last: under LairWare nobody is trap-proof, but a party
-        that never opens a chest never gets the gold to resurrect."""
+        that never opens a chest never gets the gold to resurrect.
+
+        ``raid``: a Death Gulch raid's chest. With
+        planner.THIEF_OPENS_RAID_CHESTS the able Thief takes it with G
+        (experiment thief-get, 2026-12-02), the rest as above when there
+        is no able Thief."""
+        if raid and planner.THIEF_OPENS_RAID_CHESTS:
+            thief = next(
+                (
+                    i + 1 for i, m in enumerate(party.members)
+                    if m.profession == Profession.THIEF and not m.is_disabled()
+                ),
+                None,
+            )
+            if thief is not None:
+                return ("get", thief)
         caster = self._find_caster(
             party, (Profession.CLERIC, Profession.PALADIN, Profession.DRUID), min_mp=5
         )
@@ -5314,10 +5357,10 @@ class AutoPlayController:
             return True
         return any(m.level < self._CHEST_RISK_LEVEL for m in party.members)
 
-    def _open_chest(self, state_machine, party, guarded: bool = True) -> int:
+    def _open_chest(self, state_machine, party, guarded: bool = True, raid: bool = False) -> int:
         """Open the chest underfoot the safest way available (G with the
         highest-dex member when nobody is safe)."""
-        opener = self._chest_opener(party)
+        opener = self._chest_opener(party, raid=raid)
         if opener is not None and opener[0] == "cast":
             self._queue_text(self._cleric_cast(party, opener[1], "b"), enter=False)
             return self._emit_key(state_machine, pygame.K_c, guarded=guarded)
