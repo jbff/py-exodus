@@ -5,7 +5,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 ### Lineage
 
 - **[pantinor/gdx-exodus](https://github.com/pantinor/gdx-exodus):** py-exodus began as a port of Paul Antinori's LibGDX version in Java. It still supplies the XML game definitions, the maps and roster (now JSON), the MIDI soundtrack files and the commands text in the Book of Lore.
-- **LairWare's Mac port of Ultima III (MIT):** the rules authority. The game logic was brought to parity with it, rule by rule. Its tile sheets (all six sets) and the intro and View data are still used; its sounds and other art have been replaced.
+- **LairWare's Mac port of Ultima III (MIT):** the rules authority. The game logic was brought to parity with it, rule by rule. Six of its tile sets (the ones that render well) and its intro and View data are still used; its sounds and other art have been replaced.
 - **The C64 original:** where the versions disagree on numbers, the C64 wins when the NES and Game Boy Color versions agree with it (the combat, trap and chest-gold math). The messages and shop talk are its words, and it supplies the optional SID soundtrack, wireframe dungeon, event scenes and 8x8 font, through the c64-u3 research project.
 - **Music:** composed by Kenneth W. Arnold for the original game. The default soundtrack is the MIDI version, transcoded; `--music sid` plays the C64's own SID music, rendered loop-exact. Either way the songs play where the original plays them.
 - **Sound effects:** the original game's own sounds at the original's moments, regenerated from their algorithms by `scripts/gen_original_sfx.py`; the title's logo dissolves use the C64's own dissolve sound.
