@@ -159,7 +159,21 @@ class SettingsScreen(BaseScreen):
         # Two columns: labels right-aligned to the middle, values after it.
         mid = w // 2
         gap = px(24)
+        # The chosen row sits on the main menu's dark green bar (no ">"),
+        # one fixed width: the widest label and the widest value with its
+        # arrows, on either side of the middle.
+        half = gap // 2 + px(16) + max(
+            max(row_font.size(o.label)[0] for o in self.options),
+            max(row_font.size(f"<  {cfg.display_name(o.key, c)} *  >")[0]
+                for o in self.options for c in o.choices),
+        )
+        line_h = row_font.get_linesize()
+        from py_exodus.screens.start import StartScreen
         for i, option in enumerate(self.options):
+            if i == self.selected_idx:
+                bar = pygame.Rect(mid - half, y - px(4), half * 2, line_h + px(8) - px(2))
+                pygame.draw.rect(surface, StartScreen.MENU_BAR_COLOUR, bar,
+                                 border_radius=max(1, px(4)))
             sel = i == self.selected_idx
             locked = self.locked(option.key)
             colour = EGA_DARK_GRAY if locked else EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY
@@ -172,10 +186,6 @@ class SettingsScreen(BaseScreen):
             value_colour = EGA_DARK_GRAY if locked else EGA_YELLOW if sel else EGA_LIGHT_GRAY
             value = row_font.render(text, True, value_colour)
             surface.blit(value, (mid + gap // 2, y))
-            if sel:
-                arrow = row_font.render(">", True, EGA_BRIGHT_GREEN)
-                surface.blit(arrow, (mid - gap // 2 - label.get_width() - arrow.get_width()
-                                     - px(10), y))
             y += row_font.get_linesize() + px(8)
 
         # The selected value, in a line.
