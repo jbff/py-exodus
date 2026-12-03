@@ -51,7 +51,11 @@ class StartScreen(BaseScreen):
             ("New Game / Roster", self._new_game),
             ("Book of Lore", self._open_book),
             ("Return to the View", self._open_view),
+            ("Settings", self._open_settings),
+            ("Quit", self._quit),
         ]
+        #: Set when Quit was chosen (the game loop gets a QUIT event).
+        self.quit_requested: bool = False
         self.selected_idx = 0
         self.anim_time: float = 0.0
 
@@ -104,6 +108,12 @@ class StartScreen(BaseScreen):
         elif event.key in (pygame.K_4, pygame.K_r):  # LairWare MainMenu 'R'
             self.selected_idx = 3
             self._open_view()
+        elif event.key in (pygame.K_5, pygame.K_o):  # Options
+            self.selected_idx = 4
+            self._open_settings()
+        elif event.key in (pygame.K_6, pygame.K_q):
+            self.selected_idx = 5
+            self._quit()
 
     def update(self, dt: float) -> None:
         self.anim_time += dt
@@ -169,7 +179,7 @@ class StartScreen(BaseScreen):
             y += t.get_height() + px(2)
 
         small = get_hud_font(size=px(14))
-        lines = ["Arrows and Enter, or 1-4"] + list(self.CREDITS)
+        lines = [f"Arrows and Enter, or 1-{len(self.options)}"] + list(self.CREDITS)
         yb = h - px(8) - len(lines) * small.get_linesize()
         for i, line in enumerate(lines):
             t = small.render(line, True, EGA_DARK_GRAY if i == 0 else EGA_LIGHT_GRAY)
@@ -307,6 +317,30 @@ class StartScreen(BaseScreen):
         else:
             self.next_screen = view
             self.is_finished = True
+
+    def _open_settings(self) -> None:
+        """The Settings screen (tile set, music, dungeon view, pictures,
+        message font), over the main menu."""
+        from py_exodus.screens.settings_screen import SettingsScreen
+
+        screen = SettingsScreen(
+            asset_mgr=self.asset_mgr, audio=self.audio, return_screen=self,
+            manager=self.manager,
+        )
+        if self.manager is not None:
+            self.manager.push_screen(screen)
+        else:
+            self.next_screen = screen
+            self.is_finished = True
+
+    def _quit(self) -> None:
+        """Quit the program: the game loop's QUIT event ends it cleanly
+        (GameApp.cleanup stops the music and closes pygame)."""
+        self.quit_requested = True
+        try:
+            pygame.event.post(pygame.event.Event(pygame.QUIT))
+        except pygame.error:
+            pass
 
     def _open_book(self) -> None:
         """Open the Book of Lore (Java StartScreen.java:74)."""
