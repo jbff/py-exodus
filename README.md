@@ -171,7 +171,7 @@ It only knows what a seasoned player would know, such as the dungeon layouts and
 In one-goal mode (`F8`) the first row reads *ON (0.08s) · 1 goal*. With autoplay off, the block shows the goal autoplay would take up next and the `F9`, `F8` and `TAB` keys. The panel's text is sized once for the window, and the autoplay block keeps one size whatever it shows, so nothing moves when autoplay starts, stops or changes subgoal.
 
 - **Tested party:** autoplay is tuned and tested with one party: a Thief, a Fighter, a Cleric and a Wizard. `scripts/reset_new_game.py` writes this party to the roster. Autoplay is meant to run without crashing or looping with any party, but other parties are untested.
-- **Results:** 87 of 100 headless runs won from a fresh game, with no cheats (seeds 1–100, December 2026). The median winning game took about 69,000 steps. Most of the losses were early-game wipes; a couple were parties stranded at Death Gulch.
+- **Results:** with that party (the one `scripts/reset_new_game.py` writes and the headless batches use), 87 of 100 runs won from a fresh game, with no cheats (seeds 1–100, December 2026). Other party compositions will do differently, likely worse. The median winning game took about 69,000 steps. Most of the losses were early-game wipes; a couple were parties stranded at Death Gulch.
 
 ### Headless batches and traces
 
@@ -193,7 +193,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **3,113 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **3,114 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

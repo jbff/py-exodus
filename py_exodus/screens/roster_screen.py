@@ -266,8 +266,10 @@ class RosterScreen(BaseScreen):
         what they gained stays on the roster: each member is written back
         into its own slot (a member with no record takes a free slot; with
         none free nothing is dispersed). The saved party is removed, so
-        Journey Onward has nothing to resume (user ruling Q2)."""
-        if not self.party_formed:
+        Journey Onward has nothing to resume (user ruling Q2). A party still
+        being chosen (members added, not yet embarked) is dispersed the same
+        way: its members go back to the roster."""
+        if not self.party.members:
             self.text_log.add_message("No party to disperse.")
             return
         members = [m.character for m in self.party.members]

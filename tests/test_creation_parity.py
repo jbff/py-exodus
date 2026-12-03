@@ -563,3 +563,26 @@ class TestStartingMana:
 
         assert not hasattr(start_mod, "create_default_starter_party")
         assert not hasattr(roster_mod, "get_starter_roster")
+
+
+def test_x_disperses_a_party_still_being_chosen(pygame_setup, monkeypatch, tmp_path):
+    """User 2026-12-03: X did nothing ("No party to disperse.") for a party
+    added in the roster screen but not yet embarked."""
+    import pygame
+
+    from py_exodus.constants import Profession
+    from py_exodus.entities.character import Character
+    from py_exodus.screens.roster_screen import RosterScreen
+
+    monkeypatch.setenv("PY_EXODUS_SAVE_DIR", str(tmp_path))
+    roster = [Character(name=n, profession=Profession.FIGHTER) for n in ("AA", "BB")]
+    scr = RosterScreen(roster=roster)
+    key = lambda k: scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=k, mod=0, unicode=""))  # noqa: E731
+    key(pygame.K_a)
+    key(pygame.K_DOWN)
+    key(pygame.K_a)
+    assert len(scr.party.members) == 2 and not scr.party_formed
+    key(pygame.K_x)
+    assert scr.party.members == []
+    assert {c.name for c in scr.roster} == {"AA", "BB"}
+    assert scr.text_log.history[-1] == "Party dispersed!"
