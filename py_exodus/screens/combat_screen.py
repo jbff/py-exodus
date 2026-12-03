@@ -640,10 +640,13 @@ class CombatScreen(BaseScreen):
 
     def _fx_sound_on(self) -> bool:
         """Whether the steps wait for their sounds (LairWare's synchronous
-        PlaySoundFile): not without sound, and never under autoplay."""
+        PlaySoundFile): not without sound or with sound effects off, and
+        never under autoplay."""
         from py_exodus.world import realtime
 
         if self.audio is None or not getattr(self.audio, "enabled", True):
+            return False
+        if not getattr(self.audio, "sfx_audible", True):
             return False
         return not realtime.autoplay_on(self)
 

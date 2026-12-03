@@ -16,6 +16,16 @@ def test_display_version_forms():
     assert display_version("weird") == "weird"
 
 
+def test_the_version_is_1_0_beta_4():
+    assert py_exodus.__version__ == "1.0.0b4"
+    assert display_version() == "1.0 beta 4"
+
+
+def test_windows_installer_example_names_the_current_version():
+    text = Path("packaging/windows/py-exodus.iss").read_text()
+    assert f"/DAppVersion={py_exodus.__version__}" in text
+
+
 def test_pyproject_takes_the_package_version():
     tomllib = pytest.importorskip("tomllib")  # Python 3.11+
     data = tomllib.loads(Path("pyproject.toml").read_text())

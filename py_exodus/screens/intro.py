@@ -457,6 +457,8 @@ class IntroScreen(BaseScreen):
         """DemoUpdate's jukebox: the next song once the last one has ended."""
         if self.audio is None or not getattr(self.audio, "enabled", False):
             return
+        if not getattr(self.audio, "music_on", True):
+            return  # music off (Settings): no jukebox
         if not self.audio.music_busy():
             play_song(self.audio, VIEW_SONGS[self.song % len(VIEW_SONGS)], then=SONG_SILENCE)
             self.song += 1

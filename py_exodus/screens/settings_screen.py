@@ -2,10 +2,15 @@
 
 A row per setting (py_exodus/settings.py OPTIONS). Up/Down pick a row,
 Left/Right or Enter cycle its value, Esc goes back. A change takes effect
-at once (the tile set reloads, the music switches soundtrack; every screen
-a game builds from here on uses the dungeon view, pictures and font) and is
-saved for the next start. A flag given on the command line still wins at
-each start that gives it.
+at once (the tile set reloads, the music switches soundtrack or goes on or
+off, the sound effects go on or off; every screen a game builds from here
+on uses the dungeon view, pictures and font) and is saved for the next
+start. A flag given on the command line still wins at each start that
+gives it.
+
+"C64 original" on sets its five rows to the C64 values and greys them out
+(Up/Down pass them by), except a row given by name on the command line;
+off puts back the values they had (their own saved settings).
 """
 from __future__ import annotations
 
@@ -54,6 +59,26 @@ class SettingsScreen(BaseScreen):
         self.values = cfg.current_values(asset_mgr, audio)
         # The settings given on the command line for this run.
         self.cli_keys: set[str] = set(getattr(self.manager, "cli_settings", ()) or ())
+        if "c64" in self.cli_keys:
+            self.values["c64"] = "on"
+
+    @property
+    def c64_on(self) -> bool:
+        return self.values.get("c64") == "on"
+
+    def locked(self, key: str) -> bool:
+        """A row C64 original holds: greyed out, not changed."""
+        return self.c64_on and key in cfg.C64_VALUES and key not in self.cli_keys
+
+    def _step(self, step: int) -> None:
+        """Up/Down: the next row that is not locked."""
+        n = len(self.options)
+        i = self.selected_idx
+        for _ in range(n):
+            i = (i + step) % n
+            if not self.locked(self.options[i].key):
+                break
+        self.selected_idx = i
 
     # -- input --------------------------------------------------------------
 
@@ -62,9 +87,9 @@ class SettingsScreen(BaseScreen):
             return
         key = event.key
         if key in (pygame.K_UP, pygame.K_w):
-            self.selected_idx = (self.selected_idx - 1) % len(self.options)
+            self._step(-1)
         elif key in (pygame.K_DOWN, pygame.K_s):
-            self.selected_idx = (self.selected_idx + 1) % len(self.options)
+            self._step(1)
         elif key in (pygame.K_LEFT, pygame.K_a):
             self.cycle(-1)
         elif key in (pygame.K_RIGHT, pygame.K_d, pygame.K_RETURN, pygame.K_KP_ENTER,
@@ -74,8 +99,11 @@ class SettingsScreen(BaseScreen):
             self.exit_screen()
 
     def cycle(self, step: int) -> str:
-        """Move the selected setting ``step`` choices on, apply and save it."""
+        """Move the selected setting ``step`` choices on, apply and save it
+        (a locked row stays as it is)."""
         option = self.options[self.selected_idx]
+        if self.locked(option.key):
+            return self.values.get(option.key, option.default)
         names = list(option.choices)
         current = self.values.get(option.key, option.default)
         i = names.index(current) if current in names else 0
@@ -86,6 +114,8 @@ class SettingsScreen(BaseScreen):
     def set_value(self, key: str, value: str) -> None:
         """Apply ``value`` now and save it with the other saved settings
         (a command-line value of another setting is not saved)."""
+        if key == "c64":
+            self._set_c64(value == "on")
         cfg.apply_setting(key, value, self.asset_mgr, self.audio)
         self.values[key] = value
         saved = cfg.load_saved()  # only what was saved: no defaults pinned
@@ -95,6 +125,19 @@ class SettingsScreen(BaseScreen):
         cli = getattr(self.manager, "cli_settings", None)
         if isinstance(cli, set):
             cli.discard(key)
+
+    def _set_c64(self, on: bool) -> None:
+        """C64 original on: its five rows (not those given by name on the
+        command line) take the C64 values, not saved over their own. Off:
+        they go back to their own saved values (else the defaults)."""
+        saved = cfg.load_saved()
+        for key, c64_value in cfg.C64_VALUES.items():
+            if key in self.cli_keys:
+                continue
+            value = c64_value if on else saved.get(key, cfg.OPTION_BY_KEY[key].default)
+            if self.values.get(key) != value:
+                cfg.apply_setting(key, value, self.asset_mgr, self.audio)
+            self.values[key] = value
 
     # -- drawing ------------------------------------------------------------
 
@@ -118,14 +161,16 @@ class SettingsScreen(BaseScreen):
         gap = px(24)
         for i, option in enumerate(self.options):
             sel = i == self.selected_idx
-            colour = EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY
+            locked = self.locked(option.key)
+            colour = EGA_DARK_GRAY if locked else EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY
             label = row_font.render(option.label, True, colour)
             surface.blit(label, (mid - gap // 2 - label.get_width(), y))
             name = cfg.display_name(option.key, self.values.get(option.key, option.default))
             if option.key in self.cli_keys:
                 name += " *"
-            text = f"<  {name}  >" if sel else name
-            value = row_font.render(text, True, EGA_YELLOW if sel else EGA_LIGHT_GRAY)
+            text = f"<  {name}  >" if sel and not locked else name
+            value_colour = EGA_DARK_GRAY if locked else EGA_YELLOW if sel else EGA_LIGHT_GRAY
+            value = row_font.render(text, True, value_colour)
             surface.blit(value, (mid + gap // 2, y))
             if sel:
                 arrow = row_font.render(">", True, EGA_BRIGHT_GREEN)
@@ -146,6 +191,8 @@ class SettingsScreen(BaseScreen):
         self._render_preview(surface, y, px(32), px(4))
 
         lines = ["Changes apply now and are kept for next time."]
+        if self.c64_on:
+            lines.append("Greyed rows are set by C64 original.")
         if self.cli_keys:
             lines.append("* given on the command line for this run.")
         lines.append("Up/Down: choose    Left/Right or Enter: change    Esc: back")

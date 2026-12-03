@@ -82,8 +82,9 @@ def test_q_key_quits(pygame_setup, asset_mgr):
 
 def test_settings_round_trip(tmp_path):
     path = tmp_path / "settings.json"
-    assert cfg.save_settings(C64_LOOK, path)
-    assert cfg.load_settings(path) == C64_LOOK
+    values = {**C64_LOOK, "c64": "on", "music_on": "off", "sfx_on": "off"}
+    assert cfg.save_settings(values, path)
+    assert cfg.load_settings(path) == values
 
 
 def test_settings_file_lives_in_the_save_dir(tmp_path):
@@ -140,7 +141,7 @@ def test_c64_flag_still_sets_its_five_options():
     args = parse_args(["--c64"])
     given = cfg.resolve_args(args)
     assert {k: getattr(args, k) for k in C64_LOOK} == C64_LOOK
-    assert given == set(C64_LOOK)
+    assert given == {"c64"}  # the toggle, marked as given on the command line
     # One given by name as well keeps its own value.
     args = parse_args(["--c64", "--music", "midi"])
     cfg.resolve_args(args)
@@ -150,7 +151,8 @@ def test_c64_flag_still_sets_its_five_options():
 def test_no_settings_file_means_the_defaults():
     args = parse_args([])
     cfg.resolve_args(args)
-    assert {k: getattr(args, k) for k in C64_LOOK} == cfg.defaults()
+    assert {k: getattr(args, k) for k in C64_LOOK} == {k: cfg.defaults()[k] for k in C64_LOOK}
+    assert (args.c64, args.music_on, args.sfx_on) == (False, "on", "on")
 
 
 # --- the Settings screen -------------------------------------------------------
@@ -159,7 +161,9 @@ def test_no_settings_file_means_the_defaults():
 def test_changing_the_tile_set_reloads_the_tiles(pygame_setup, asset_mgr):
     before = pygame.image.tobytes(asset_mgr.tiles["grass"][0], "RGB")
     screen = SettingsScreen(asset_mgr=asset_mgr)
-    assert screen.options[0].key == "tiles"
+    assert screen.options[0].key == "c64"
+    _key(screen, pygame.K_DOWN)
+    assert screen.options[screen.selected_idx].key == "tiles"
     _key(screen, pygame.K_RIGHT)  # ega -> mcga
     new = asset_mgr.tileset
     assert new != cfg.defaults()["tiles"] and new in cfg.OPTION_BY_KEY["tiles"].choices
@@ -173,6 +177,8 @@ def test_changing_the_tile_set_reloads_the_tiles(pygame_setup, asset_mgr):
 def test_every_setting_cycles_applies_and_saves(pygame_setup, asset_mgr):
     class Audio:
         soundtrack = "midi"
+        music_on = True
+        sfx_on = True
 
         def set_soundtrack(self, name):
             self.soundtrack = name
@@ -181,7 +187,7 @@ def test_every_setting_cycles_applies_and_saves(pygame_setup, asset_mgr):
     screen = SettingsScreen(asset_mgr=asset_mgr, audio=audio)
     for i, option in enumerate(screen.options):
         screen.selected_idx = i
-        if option.key == "tiles":
+        if option.key in ("tiles", "c64"):
             continue
         _key(screen, pygame.K_RETURN)
         assert cfg.load_settings()[option.key] != option.default
@@ -189,6 +195,7 @@ def test_every_setting_cycles_applies_and_saves(pygame_setup, asset_mgr):
     assert asset_mgr.dungeon_view == "c64"
     assert asset_mgr.vignettes == "c64"
     assert asset_mgr.ui_font == "c64"
+    assert audio.music_on is False and audio.sfx_on is False
 
 
 def test_a_change_does_not_save_other_command_line_values(pygame_setup, asset_mgr):
@@ -196,7 +203,7 @@ def test_a_change_does_not_save_other_command_line_values(pygame_setup, asset_mg
     sm.cli_settings = {"tiles"}
     asset_mgr.set_tileset("apple2")  # as --tiles apple2 would
     screen = SettingsScreen(asset_mgr=asset_mgr, manager=sm)
-    screen.selected_idx = 2  # dungeon view
+    screen.selected_idx = [o.key for o in screen.options].index("dungeon")
     _key(screen, pygame.K_RIGHT)
     saved = json.loads(cfg.settings_path().read_text())
     assert saved.get("dungeon") == "c64"
@@ -225,3 +232,229 @@ def test_settings_and_menu_render_at_every_size(pygame_setup, asset_mgr, size, f
         screen.selected_idx = i
         screen.render(surface)
     asset_mgr.ui_font = cfg.defaults()["font"]
+
+
+# --- C64 original ------------------------------------------------------------
+
+
+class _Audio:
+    """The audio's settings face: the soundtrack and Music / Sound effects."""
+
+    def __init__(self):
+        self.soundtrack = "midi"
+        self.music_on = True
+        self.sfx_on = True
+
+    def set_soundtrack(self, name):
+        self.soundtrack = name
+
+
+def _row(screen, key):
+    return [o.key for o in screen.options].index(key)
+
+
+def _look(screen):
+    return {k: screen.values[k] for k in C64_LOOK}
+
+
+def _restore(asset_mgr):
+    asset_mgr.set_tileset(cfg.defaults()["tiles"])
+    asset_mgr.dungeon_view = cfg.defaults()["dungeon"]
+    asset_mgr.vignettes = cfg.defaults()["vignettes"]
+    asset_mgr.ui_font = cfg.defaults()["font"]
+
+
+def test_c64_toggle_is_the_top_row_and_off_by_default(pygame_setup, asset_mgr):
+    screen = SettingsScreen(asset_mgr=asset_mgr, audio=_Audio())
+    assert screen.options[0].key == "c64"
+    assert screen.options[0].label == "C64 original"
+    assert screen.values["c64"] == "off"
+    assert not any(screen.locked(k) for k in C64_LOOK)
+
+
+def test_c64_toggle_sets_greys_and_restores_the_five(pygame_setup, asset_mgr):
+    audio = _Audio()
+    screen = SettingsScreen(asset_mgr=asset_mgr, audio=audio)
+    # Own values first: Apple II tiles and the C64 font, saved.
+    screen.set_value("tiles", "apple2")
+    screen.set_value("font", "c64")
+    own = _look(screen)
+
+    screen.selected_idx = 0
+    _key(screen, pygame.K_RETURN)  # C64 original on
+    assert screen.values["c64"] == "on"
+    assert _look(screen) == C64_LOOK
+    assert asset_mgr.tileset == "c64" and audio.soundtrack == "sid"
+    assert (asset_mgr.dungeon_view, asset_mgr.vignettes, asset_mgr.ui_font) == ("c64",) * 3
+    assert all(screen.locked(k) for k in C64_LOOK)
+    assert not screen.locked("music_on") and not screen.locked("c64")
+    saved = cfg.load_saved()
+    assert saved["c64"] == "on"
+    assert saved["tiles"] == "apple2"  # the own values are kept apart
+
+    # Greyed rows: Up/Down pass them by, and they can't be changed.
+    _key(screen, pygame.K_DOWN)
+    assert screen.options[screen.selected_idx].key == "music_on"
+    _key(screen, pygame.K_UP)
+    assert screen.selected_idx == 0
+    screen.selected_idx = _row(screen, "tiles")
+    _key(screen, pygame.K_RIGHT)
+    assert screen.values["tiles"] == "c64" and asset_mgr.tileset == "c64"
+
+    # Off: the values they had come back.
+    screen.selected_idx = 0
+    _key(screen, pygame.K_RETURN)
+    assert screen.values["c64"] == "off"
+    assert _look(screen) == own
+    assert asset_mgr.tileset == "apple2" and audio.soundtrack == "midi"
+    assert asset_mgr.ui_font == "c64" and asset_mgr.dungeon_view == "stone"
+    assert not any(screen.locked(k) for k in C64_LOOK)
+    assert cfg.load_saved()["c64"] == "off"
+    _restore(asset_mgr)
+
+
+def test_c64_greyed_rows_render_grey(pygame_setup, asset_mgr):
+    """The locked rows' labels are drawn in dark grey."""
+    from py_exodus.screens import settings_screen as mod
+
+    seen = []
+    real = mod.get_hud_font
+
+    def spy(*a, **k):
+        font = real(*a, **k)
+
+        class F:
+            def __getattr__(self, n):
+                return getattr(font, n)
+
+            def render(self, text, aa, colour, *rest):
+                seen.append((text, tuple(colour)))
+                return font.render(text, aa, colour, *rest)
+
+        return F()
+
+    screen = SettingsScreen(asset_mgr=asset_mgr, audio=_Audio())
+    screen.set_value("c64", "on")
+    import unittest.mock as um
+
+    with um.patch.object(mod, "get_hud_font", spy):
+        screen.render(pygame.Surface((960, 720)))
+    colours = dict(seen)
+    for key in C64_LOOK:
+        assert colours[cfg.OPTION_BY_KEY[key].label] == mod.EGA_DARK_GRAY
+    assert colours["Music"] != mod.EGA_DARK_GRAY
+    screen.set_value("c64", "off")
+    _restore(asset_mgr)
+
+
+def test_saved_c64_on_gives_the_c64_look_at_start_and_own_values_kept():
+    cfg.save_settings({"c64": "on", "tiles": "apple2"})
+    args = parse_args([])
+    given = cfg.resolve_args(args)
+    assert given == set()
+    assert args.c64 is True
+    assert {k: getattr(args, k) for k in C64_LOOK} == C64_LOOK
+    # A flag given by name still wins over it.
+    args = parse_args(["--font", "barlow"])
+    assert cfg.resolve_args(args) == {"font"}
+    assert args.font == "barlow" and args.tiles == "c64"
+    cfg.save_settings({"c64": "off", "tiles": "apple2"})
+    args = parse_args([])
+    cfg.resolve_args(args)
+    assert args.c64 is False and args.tiles == "apple2"
+
+
+def test_c64_flag_shows_the_toggle_on_with_the_command_line_mark(pygame_setup, asset_mgr):
+    from py_exodus.screens import settings_screen as mod
+
+    sm = StateMachine(asset_mgr=asset_mgr, audio=None)
+    args = parse_args(["--c64"])
+    sm.cli_settings = cfg.resolve_args(args)
+    for key, value in C64_LOOK.items():
+        cfg.apply_setting(key, value, asset_mgr, None)
+    screen = SettingsScreen(asset_mgr=asset_mgr, manager=sm)
+    assert screen.values["c64"] == "on"
+    assert all(screen.locked(k) for k in C64_LOOK)
+    seen = []
+    real = mod.get_hud_font
+
+    def spy(*a, **k):
+        font = real(*a, **k)
+
+        class F:
+            def __getattr__(self, n):
+                return getattr(font, n)
+
+            def render(self, text, *rest):
+                seen.append(text)
+                return font.render(text, *rest)
+
+        return F()
+
+    import unittest.mock as um
+
+    with um.patch.object(mod, "get_hud_font", spy):
+        screen.render(pygame.Surface((960, 720)))
+    assert any(t.startswith("<  On *") for t in seen)
+    # Off restores the saved (here default) values; the mark goes.
+    screen.selected_idx = 0
+    _key(screen, pygame.K_RETURN)
+    assert screen.values["c64"] == "off" and "c64" not in screen.cli_keys
+    assert _look(screen) == {k: cfg.defaults()[k] for k in C64_LOOK}
+    assert asset_mgr.tileset == cfg.defaults()["tiles"]
+    _restore(asset_mgr)
+
+
+# --- Music and Sound effects ---------------------------------------------------
+
+
+def test_music_and_sfx_rows_switch_the_audio_and_are_saved(pygame_setup, asset_mgr):
+    audio = _Audio()
+    screen = SettingsScreen(asset_mgr=asset_mgr, audio=audio)
+    assert screen.values["music_on"] == "on" and screen.values["sfx_on"] == "on"
+    screen.selected_idx = _row(screen, "music_on")
+    _key(screen, pygame.K_RETURN)
+    assert audio.music_on is False
+    screen.selected_idx = _row(screen, "sfx_on")
+    _key(screen, pygame.K_RETURN)
+    assert audio.sfx_on is False
+    assert cfg.load_saved()["music_on"] == "off"
+    assert cfg.load_saved()["sfx_on"] == "off"
+    args = parse_args([])
+    cfg.resolve_args(args)
+    assert (args.music_on, args.sfx_on) == ("off", "off")
+
+
+def test_game_app_starts_with_the_saved_music_and_sfx(pygame_setup):
+    from py_exodus.__main__ import GameApp
+
+    app = GameApp(headless=True, sound_enabled=False, music_on=False, sfx_on=False)
+    assert app.audio.music_on is False and app.audio.sfx_on is False
+    app = GameApp(headless=True, sound_enabled=False)
+    assert app.audio.music_on is True and app.audio.sfx_on is True
+
+
+# --- the title screen's spacing ------------------------------------------------
+
+
+@pytest.mark.parametrize("size", [(640, 480), (960, 720), (1920, 1440)])
+@pytest.mark.parametrize("game_over", [False, True])
+def test_title_screen_blocks_never_overlap(pygame_setup, asset_mgr, size, game_over):
+    """Logo, tagline, menu and footer, top to bottom, with room between:
+    the tagline clear of the logo, the menu well clear of the tagline and
+    the footer, and the menu in the middle of the room between them."""
+    w, h = size
+    k = w / 960
+    screen = StartScreen(asset_mgr=asset_mgr, game_over=game_over)
+    screen.render(pygame.Surface(size))
+    lay = screen.layout
+    logo, tag, menu, foot = lay["logo"], lay["tagline"], lay["menu"], lay["footer"]
+    for top, bottom in lay.values():
+        assert 0 <= top < bottom <= h
+    assert tag[0] - logo[1] >= round(18 * k)  # the tagline sits below the logo
+    above, below = menu[0] - tag[1], foot[0] - menu[1]
+    assert above >= round(StartScreen.MENU_MIN_GAP * k)
+    assert below >= round(StartScreen.MENU_MIN_GAP * k)
+    assert abs(above - below) <= max(2, round(2 * k))  # balanced
+    if not game_over:
+        assert above >= round(36 * k)  # clear breathing room at every size
