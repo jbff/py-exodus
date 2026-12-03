@@ -50,6 +50,9 @@ def test_thief_gets_the_raid_chest(thief_gets):
     p = _raid_party()
     for m in p.members:
         m.gold = 1000
+    cleric = _member(p, Profession.CLERIC)[1]
+    cleric.wisdom = 35  # ALCORT
+    cleric.mp = 0
     sm, _town = _on_gold_room_chest(p)
     ctrl, key = _step(p, sm)
     thief_idx, _thief = _member(p, Profession.THIEF)
@@ -142,3 +145,23 @@ def test_full_shrine_plan_with_the_thief_opening(thief_gets):
         ("CLERIC", "wisdom", 99),
         ("FIGHTER", "dexterity", 40),
     ]
+
+
+def test_before_alcort_appar_unem_opens(thief_gets):
+    """No ALCORT yet and a DEX-40 Thief: APPAR UNEM, as before."""
+    p = _raid_party()
+    cleric = _member(p, Profession.CLERIC)[1]
+    cleric.wisdom, cleric.mp = 25, 25
+    ctrl = AutoPlayController(enabled=True)
+    assert ctrl._chest_opener(p, raid=True)[0] == "cast"
+
+
+def test_before_alcort_a_dex_99_thief_opens(thief_gets):
+    p = _raid_party()
+    cleric = _member(p, Profession.CLERIC)[1]
+    cleric.wisdom, cleric.mp = 25, 25
+    ti, thief = _member(p, Profession.THIEF)
+    thief.dex = 99
+    ctrl = AutoPlayController(enabled=True)
+    assert ctrl._chest_opener(p, raid=True) == ("get", ti)
+

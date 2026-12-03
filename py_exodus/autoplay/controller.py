@@ -5285,6 +5285,14 @@ class AutoPlayController:
     # Fighter, then anyone else, the Wizard last.
     _G_OPENER_ORDER = (Profession.THIEF, Profession.FIGHTER, Profession.CLERIC)
 
+    # A Thief dodges a trap when rand(256) < DEX + 129 (world/chests
+    # disarm_factor), so (127 - DEX) / 256 of the trapped chests (half of
+    # them) go off: DEX 25 40%, 60 26%, 75 20%, 99 11%. Without ALCORT a
+    # poison or gas trap (1/4 of the traps) ends the raid for a cure, so at
+    # ~40 chests a raid only DEX 99 (1.4% a chest, about 4 raids in 10 cut
+    # short) is near APPAR UNEM; anything lower cuts most raids.
+    _THIEF_GET_DEX = 99
+
     def _chest_opener(self, party, raid: bool = False) -> tuple[str, int] | None:
         """Who opens a chest: APPAR UNEM from a Cleric/Paladin/Druid with 5
         MP; while such a caster lives but lacks the MP, None (wait for mana,
@@ -5294,18 +5302,28 @@ class AutoPlayController:
 
         ``raid``: a Death Gulch raid's chest. With
         planner.THIEF_OPENS_RAID_CHESTS the able Thief takes it with G
-        (experiment thief-get, 2026-12-02), the rest as above when there
-        is no able Thief."""
+        (experiment thief-get, 2026-12-02) once a poisoning costs the raid
+        nothing (an able Cleric/Druid who can cast ALCORT) or a trap seldom
+        fires (DEX _THIEF_GET_DEX); until then, and with no able Thief, as
+        above. Smoke 2026-12-02: a DEX-25 Thief before ALCORT set off 40%
+        of the trapped chests, and each poisoning sent the party out for a
+        cure (seed 2: first Ambrosia trip 48,000 steps late)."""
         if raid and planner.THIEF_OPENS_RAID_CHESTS:
             thief = next(
                 (
-                    i + 1 for i, m in enumerate(party.members)
+                    m for m in party.members
                     if m.profession == Profession.THIEF and not m.is_disabled()
                 ),
                 None,
             )
-            if thief is not None:
-                return ("get", thief)
+            can_alcort = any(
+                not m.is_disabled()
+                and m.profession in (Profession.CLERIC, Profession.DRUID)
+                and m.max_mp >= 35
+                for m in party.members
+            )
+            if thief is not None and (can_alcort or thief.dex >= self._THIEF_GET_DEX):
+                return ("get", party.members.index(thief) + 1)
         caster = self._find_caster(
             party, (Profession.CLERIC, Profession.PALADIN, Profession.DRUID), min_mp=5
         )

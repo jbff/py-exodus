@@ -131,7 +131,7 @@ One addition: when a member is 2 or more levels behind the party's best, the oth
 
 **Full Autoplay** runs a goal planner. It works through these steps:
 1. outfits the party;
-2. earns gold by raiding Death Gulch (the Thief opens the chests with G and the party cures and heals once a raid is done; the Cleric buys wisdom only up to ALCORT, then the Thief's dexterity comes first), buying keys in bulk (up to 20) while it is rich;
+2. earns gold by raiding Death Gulch (once the Cleric can cast ALCORT, the Thief opens the chests with G and the party cures and heals once a raid is done; the Cleric buys wisdom only up to ALCORT, then the Thief's dexterity comes first), buying keys in bulk (up to 20) while it is rich;
 3. levels the party, including Lord British's level-ups;
 4. captures a frigate and digs up the Exotics;
 5. clears the dungeons for the Marks, carrying enough torches to keep them lit and stepping around strange winds;
