@@ -38,6 +38,9 @@ class StateMachine:
         self.autosave_enabled: bool = False
         # The spell card F4 opens: the one last shown (Tab switches it).
         self.quickref_spell_card: str = "wizard"
+        # The settings given on the command line this run (main sets it;
+        # the Settings screen marks them).
+        self.cli_settings: set[str] = set()
 
         if initial_screen is not None:
             self.set_screen(initial_screen)

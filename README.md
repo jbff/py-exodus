@@ -19,6 +19,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 - **The original's words:** the messages, prompts, town talk, shopkeepers and dungeon writings are the C64 original's text: `Cast by whom?-`, `HEAL WHOM?-`, `NOT HERE!`, `GOLD+`, `PLR-1-HIT!`, `MISTY WRITING:`, `Buy or Sell?-`, `RATIONS: 1g EACH,` and the rest. Combat says only what the original says (hit, missed, killed and the experience), with no wound levels. The few slips in the original's data are corrected (`PEACE BE WITH YOU.` in Yew, Fawn for "Faun"); the ledger, [`docs/analysis/c64-text-ledger.md`](docs/analysis/c64-text-ledger.md), lists every change.
 - **Classic graphics:** LairWare's tile sheets, with the PC EGA set by default (its bare white "fire" dot is drawn as a red ball). The LairWare, Apple II, C64, MCGA and Ultima V sets are also available. Every set draws the party, monsters, ships, chests and combat bursts solid, replacing the tile under them as the originals did. Tiles animate as they do in LairWare.
 - **Its own look:** its own title art and intro, a party panel with cards for each member (every field in a fixed column, so the four cards line up) and an autoplay block, a Ztats window over the map with one member's full sheet, a quest tracker, a message panel under the map tall enough for the longest messages (the window is 960x720), and a party and roster screen with a step-by-step character creator. The look and UI are deliberately not LairWare's. `--font c64` draws the message panel under the map in the C64 original's 8x8 font, in capitals; the party panel, Ztats and menus keep py-exodus's fonts.
+- **Settings in the main menu:** the tile set, the music, the dungeon view, the event pictures and the message font, changed in the game and kept for next time. **Quit** in the main menu closes the game.
 - **Auto-Combat (`TAB`):** each living member heals, cures, casts or attacks as LairWare's auto-combat would. You can take back control at any moment.
 - **Full Autoplay (`F9`):** plays the whole game through the real UI, pressing the same keys you would.
 - **One goal (`F8`):** autoplay just until the next main goal, to skip a dull stretch; it then hands the party back.
@@ -27,7 +28,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | The intro | The View | The main menu |
 |---|---|---|
-| ![The intro: the py-exodus title art, Ultima III by Lord British, and the party facing the dragon](docs/screenshots/intro.png) | ![The View: the title over a strip of Sosaria with castles, a ship and daemons](docs/screenshots/view.png) | ![The main menu: Journey Onward, New Game / Roster, Book of Lore, Return to the View](docs/screenshots/menu.png) |
+| ![The intro: the py-exodus title art, Ultima III by Lord British, and the party facing the dragon](docs/screenshots/intro.png) | ![The View: the title over a strip of Sosaria with castles, a ship and daemons](docs/screenshots/view.png) | ![The main menu: Journey Onward, New Game / Roster, Book of Lore, Return to the View, Settings, Quit](docs/screenshots/menu.png) |
 
 | Sosaria | A dungeon |
 |---|---|
@@ -104,6 +105,8 @@ python3 -m py_exodus
 | `--c64` | The C64 original's look and sound in one flag: short for `--tiles c64 --music sid --dungeon c64 --vignettes c64 --font c64`. Any of those also given by name keeps its own value. |
 | `--debug` | Enable the cheat menu (`F10`): NOFIGHT, NOHURT, FULL MP, SUPPLIES and HEAL ALL. |
 
+The main menu's **Settings** screen sets the same five look and sound options in the game: `Up`/`Down` pick a row, `Left`/`Right` or `Enter` change it, `Esc` goes back. A change applies at once and is saved in `settings.json`, in the save folder (see below). A flag given on the command line wins for that run; otherwise the saved setting is used, otherwise the default.
+
 ## Controls
 
 - **Movement:** arrow keys or the numpad. In dungeons, `DOWN` steps backward.
@@ -175,7 +178,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **3,051 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **3,080 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

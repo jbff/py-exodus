@@ -385,6 +385,11 @@ def main(argv: list[str] | None = None) -> None:
 
     for copied in migrate_legacy_saves():
         print(f"Copied your save to {copied}")
+    # The main menu's Settings (settings.json beside the saves): a flag
+    # given here wins for this run, else the saved setting, else the default.
+    from py_exodus.settings import resolve_args
+
+    cli_settings = resolve_args(args)
     app = GameApp(
         autoplay=args.autoplay, trace=args.trace, tiles=args.tiles,
         music=args.music.lower() if args.music else None,
@@ -393,6 +398,7 @@ def main(argv: list[str] | None = None) -> None:
         font=args.font.lower() if args.font else None,
         stop_before_exodus=args.stop_before_exodus,
     )
+    app.state_machine.cli_settings = cli_settings
     try:
         app.run()
     except KeyboardInterrupt:

@@ -487,6 +487,20 @@ class AudioManager:
             return
         self.play_song(nxt)
 
+    def set_soundtrack(self, name: str) -> None:
+        """Switch soundtrack (the Settings screen): a song playing restarts
+        from the new one, kept as it was; the next song asked for plays
+        from it anyway."""
+        name = (name or DEFAULT_SOUNDTRACK).lower()
+        if name not in SOUNDTRACKS or name == self.soundtrack:
+            return
+        self.soundtrack = name
+        song = self.current_song
+        if song is not None and song != SONG_SILENCE and self.enabled and self.music_busy():
+            nxt = self.next_song
+            self.stop_music()
+            self.play_song(song, nxt)
+
     def stop_music(self) -> None:
         """Stop active background music. Stopped stays stopped; a warble
         that still plays keeps its hold, so music started under it waits

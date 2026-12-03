@@ -563,6 +563,21 @@ class AssetManager:
         self._load_tileset_xml(xml_path)
         self._load_lairware_sheet(self.tileset or DEFAULT_TILESET)
 
+    def set_tileset(self, name: str) -> None:
+        """Switch to tile set ``name`` (a LAIRWARE_TILESETS key) and reload
+        the tiles now (the Settings screen). Unknown names raise ValueError
+        and leave the tiles as they were."""
+        name = name.lower()
+        if name not in LAIRWARE_TILESETS:
+            raise ValueError(
+                f"Unknown tile set {name!r}; choose from {', '.join(LAIRWARE_TILESETS)}"
+            )
+        self.tileset = name
+        if self.tile_defs:
+            self._load_lairware_sheet(name)
+        else:
+            self.load_tiles()
+
     def _load_lairware_sheet(self, name: str) -> None:
         """Build every tile's frames from a LairWare sheet, scaled to TILE_SIZE.
 

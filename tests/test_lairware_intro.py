@@ -87,7 +87,7 @@ def test_main_menu_returns_to_the_view(am):
     sm = StateMachine(asset_mgr=am, audio=None)
     start = sm.current_screen
     assert isinstance(start, StartScreen)
-    assert [label for label, _ in start.options][-1] == "Return to the View"
+    assert "Return to the View" in [label for label, _ in start.options]
     _key(start, pygame.K_r)
     assert isinstance(sm.current_screen, IntroScreen) and sm.current_screen.in_view
 
