@@ -63,6 +63,8 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 ## Videos
 
+*These videos show 1.0 beta 2 and are out of date; new ones for beta 4 are coming.*
+
 - **[Trailer](https://youtu.be/NSkHrhCzFNI)** (2 minutes)
 - **[The whole game, played by Full Autoplay](https://youtu.be/fbnxUt94lIw)** (2 h 52 min, with chapters): one complete game from Castle British's gate to the fall of Exodus, with no one at the keyboard.
 - **[The same game as a timelapse](https://youtu.be/0SD7NINuQpg)** (4 minutes)
