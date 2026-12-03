@@ -879,6 +879,8 @@ class AutoPlayController:
 
     def _step_combat(self, state_machine: StateMachine, screen) -> int | None:
         self._grind_dead = 0  # a fight: the grind's spot is not dead
+        if not getattr(getattr(screen, "arena", None), "ship_battle", False):
+            self._grind_idle = 0  # a land fight ends a monster hunt
         if hasattr(screen, "auto_combat_interval"):
             screen.auto_combat_interval = self.step_interval
             if getattr(screen, "_auto_combat_timer", 0.0) > self.step_interval:
@@ -3003,6 +3005,9 @@ class AutoPlayController:
                     return on_arrive()
             elif key is not None:
                 return key
+            elif dest.label == "monster_hunt":
+                # No trip reaches a land monster: grind as before a while.
+                self._hunt_retry_at = self._ow_turn + self._HUNT_RETRY_TURNS
 
         return self._grind_local(state_machine, screen, gmap, party, px, py, living)
 
@@ -3659,7 +3664,66 @@ class AutoPlayController:
             return self._portal_dest(sm, screen, {_CASTLE_BRITISH}, "lord_british")
         if self._wants_death_gulch(party, living, cur_map_id, goal):
             return self._portal_dest(sm, screen, {(56, 31)}, "death_gulch")
+        hunt = self._monster_hunt_dest(sm, screen, gmap, party, living)
+        if hunt is not None:
+            return hunt
         return Destination(self._mainland(gmap, party), Transport.FOOT, "mainland"), None
+
+    # Grind turns with no land monster the grind can walk to, before the
+    # party goes after one anywhere (_monster_hunt_dest).
+    _GRIND_IDLE_HUNT = 500
+    _grind_idle = 0
+    # Turns to wait after a hunt found no trip, before trying again.
+    _HUNT_RETRY_TURNS = 300
+    _hunt_retry_at = 0
+    # The hunt is for a strong party (it may sail or gate to daemons and
+    # dragons in walled-in valleys and on islands).
+    _HUNT_MIN_LEVEL = 15
+
+    def _monster_hunt_dest(self, sm, screen, gmap, party, living):
+        """A trip to a land monster anywhere on Sosaria, by foot, frigate or
+        moongate, once the grind has gone ``_GRIND_IDLE_HUNT`` turns with no
+        land monster it could walk to (or None).
+
+        LairWare never removes a surface monster and spawns into a free slot
+        only (SpawnMonster, UltimaMisc.c:1141-1189: 32 slots). Monsters
+        spawned in the walled-in valleys (the one west of Lord British's
+        castle, reached by the moongate at (31, 31)) or on islands can never
+        reach the mainland, so once they fill the slots nothing spawns
+        there again, pirates included. Batch dgbribes-5cf120f seed 51: the
+        last fight was at step 75,469; then 20,000 steps of patrol with 32
+        such monsters in the table and six frigates parked about, the
+        Fighter and Cleric stuck at levels 24 and 23, food runs taking the
+        gold from 7,001 to 0, and the party starved. Each one killed frees a
+        slot for a new monster, on the mainland as likely as not."""
+        if self._grind_idle < self._GRIND_IDLE_HUNT or not living:
+            return None
+        if min(m.level for m in living) < self._HUNT_MIN_LEVEL or self._ow_turn < self._hunt_retry_at:
+            return None
+        terr = terrain_for(gmap, party, 0)
+        prey: set[tuple[int, int]] = set()
+        tiles: set[tuple[int, int]] = set()
+        for c in getattr(screen, "creatures", ()) or ():
+            if "x" not in c or "y" not in c:
+                continue
+            name = creature_name(c)
+            if name == "whirlpool" or name in SEA_MONSTERS:
+                continue
+            prey.add((c["x"], c["y"]))
+            tiles.update(n for n in terr.neighbours(c["x"], c["y"]) if n in terr.foot)
+        if not tiles:
+            return None
+
+        def _strike() -> int:
+            pos = (party.x, party.y)
+            near = {p for p in prey if p in set(terr.neighbours(*pos))}
+            if near:
+                d = find_2d_step(gmap, pos, near, Transport.FOOT, party=party)
+                if d is not None:
+                    return self._emit_key(sm, _DIR_TO_KEY[d])
+            return self._emit_key(sm, pygame.K_SPACE)
+
+        return Destination(frozenset(tiles), Transport.FOOT, "monster_hunt", moving=True), _strike
 
     def _dig_target(self, gmap, party, px, py) -> tuple[int, int, int] | None:
         need_wpn_idx = next(
@@ -4508,7 +4572,9 @@ class AutoPlayController:
                 d = find_2d_step(gmap, (px, py), land_targets, Transport.FOOT, party=party, avoid_tiles=self._overworld_avoid)
                 if d is not None:
                     self._grind_quiet = 0  # a monster it can walk to
+                    self._grind_idle = 0
                     return self._emit_key(state_machine, _DIR_TO_KEY[d])
+            self._grind_idle += 1  # nothing it can walk to (_monster_hunt_dest)
 
         if transport == Transport.FOOT:
             # Every patrol move counts as quiet (user live trace

@@ -114,6 +114,7 @@ _DEST = {
     "shrine": ("A SHRINE", "SHRINE", "For: Stat Offerings"),
     "snake": ("THE SERPENT", "EVOCARE", "To: Get Past the Serpent"),
     "mainland": ("THE MAINLAND", "HUNT", "To: Hunt Monsters"),
+    "monster_hunt": ("A MONSTER", "HUNT", "For: Experience and Gold"),
     "whirl_reboard": ("THE SHIP", "BOARD", None),
     "chest": ("A CHEST", "CHEST", None),
 }
