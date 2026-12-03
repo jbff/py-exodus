@@ -127,7 +127,9 @@ Saving follows LairWare's classic AutoSave, with one save slot. Saves live in yo
 - healers cast Sanctu on anyone under 75 HP;
 - bows and slings shoot the nearest monster in line.
 
-One addition: when a member is 2 or more levels behind the party's best, the others leave it the monsters next to it that its blow can kill, as long as nobody needs healing. Experience goes to whoever lands the killing blow, so this keeps a healing Cleric from falling far behind.
+Two additions. When a member is 2 or more levels behind the party's best, the others leave it the monsters next to it that its blow can kill, as long as nobody needs healing. Experience goes to whoever lands the killing blow, so this keeps a healing Cleric from falling far behind.
+
+At sea, members with hand weapons keep back from a sea monster beside the hull that no blade can reach, and step in to fight it when it comes up beside a gap in the rail.
 
 **Full Autoplay** runs a goal planner. It works through these steps:
 1. outfits the party;
@@ -173,7 +175,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **3,026 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **3,051 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
