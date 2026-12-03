@@ -4,23 +4,24 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 ### Lineage
 
-- **[pantinor/gdx-exodus](https://github.com/pantinor/gdx-exodus):** py-exodus began as a port of Paul Antinori's LibGDX version in Java. It supplied the XML definitions, and the maps and rosters (now JSON).
-- **LairWare's Mac port of Ultima III (MIT):** the rules authority. The game logic has since been brought in line with it, and it supplies the tile sheets and the intro data.
-- **Music:** two soundtracks. The default is the original game's music as MIDI, transcoded. `--music sid` plays the C64 original's own SID music, composed by Kenneth W. Arnold (1983), rendered from the game's music driver with sidplayfp and cut to exact loops by `scripts/render_sid_music.py`. Either way the music plays where the original plays it: Sosaria, towns, castles, Castle of Death, Ambrosia, dungeons and fights each have their song; a merchant's GOOD DAY! starts the shop song and Lord British his own, once; shrines, the Time Lord, fountains, the rod, a peer at a gem and the end share the vision song; a victory falls silent for its fanfare of warbles, and the fight closes by itself when they end, as in the original (under autoplay it closes after one step: no sound ever holds autoplay up).
-- **Sound effects:** the original game's own speaker sounds at the original's moments (the error buzz, footsteps, each spell's sparkle and warble, the combat fanfares, the moongates, the whirlpool's siren and the rest), regenerated from their algorithms by `scripts/gen_original_sfx.py`. The title's two logos dissolve in to the C64's own dissolve sound, rendered cycle-exactly by the c64-u3 research project, each dissolve paced to end with its sound, and the static crackle comes as the dragon zaps the party at the end of the duel. One plays at a time, and never late; the music pauses while a long warble plays and then picks up where it left off.
-- **Honourable mentions:** the Game Boy Color port and the NES version were consulted early on, for the moongates and ship combat. Little of it remains: those rules now follow LairWare.
+- **[pantinor/gdx-exodus](https://github.com/pantinor/gdx-exodus):** py-exodus began as a port of Paul Antinori's LibGDX version in Java. It still supplies the XML game definitions, the maps and roster (now JSON), the MIDI soundtrack files and the commands text in the Book of Lore.
+- **LairWare's Mac port of Ultima III (MIT):** the rules authority. The game logic was brought to parity with it, rule by rule. Its tile sheets (all six sets) and the intro and View data are still used; its sounds and other art have been replaced.
+- **The C64 original:** where the versions disagree on numbers, the C64 wins when the NES and Game Boy Color versions agree with it (the combat, trap and chest-gold math). The messages and shop talk are its words, and it supplies the optional SID soundtrack, wireframe dungeon, event scenes and 8x8 font, through the c64-u3 research project.
+- **Music:** composed by Kenneth W. Arnold for the original game. The default soundtrack is the MIDI version, transcoded; `--music sid` plays the C64's own SID music, rendered loop-exact. Either way the songs play where the original plays them.
+- **Sound effects:** the original game's own sounds at the original's moments, regenerated from their algorithms by `scripts/gen_original_sfx.py`; the title's logo dissolves use the C64's own dissolve sound.
+- **Honourable mentions:** the NES and Game Boy Color versions settle the combat math together with the C64 (see above), and were consulted early on for the moongates and ship combat.
 
 ---
 
 ## Features
 
 - **The complete game:** Sosaria and Ambrosia, the towns and castles, the dungeons, the moongates, ships and the whirlpool, the Marks, the Exotics, the Cards, and Castle of Death.
-- **LairWare's rules.** The game logic follows LairWare's Mac port: monster movement and attacks, combat maths, spells, shops, wind, time and food, dungeon fixtures, autosaves and more. Where the Java port or the classic releases disagree with it, LairWare wins, apart from a few deliberate changes (listed below).
+- **LairWare's rules.** The game logic follows LairWare's Mac port: monster movement and attacks, combat maths, spells, shops, wind, time and food, dungeon fixtures, autosaves and more. Where the versions disagree, LairWare wins, apart from a few deliberate changes (listed below), most of them following the C64 original.
 - **The original's words:** the messages, prompts, town talk, shopkeepers and dungeon writings are the C64 original's text: `Cast by whom?-`, `HEAL WHOM?-`, `NOT HERE!`, `GOLD+`, `PLR-1-HIT!`, `MISTY WRITING:`, `Buy or Sell?-`, `RATIONS: 1g EACH,` and the rest. Combat says only what the original says (hit, missed, killed and the experience), with no wound levels. The few slips in the original's data are corrected (`PEACE BE WITH YOU.` in Yew, Fawn for "Faun"); the ledger, [`docs/analysis/c64-text-ledger.md`](docs/analysis/c64-text-ledger.md), lists every change.
-- **Classic graphics:** LairWare's tile sheets, with the PC EGA set by default (its bare white "fire" dot is drawn as a red ball). The LairWare, Apple II, C64, MCGA and Ultima V sets are also available. Every set draws the party, monsters, ships, chests and combat bursts solid, replacing the tile under them as the originals did. Tiles animate as they do in LairWare.
+- **Classic graphics:** LairWare's tile sheets, with the PC EGA set by default (its bare white "fire" dot is drawn as a red ball). The LairWare, Apple II, C64, MCGA and Ultima V sets are also available. Every set draws the party, monsters, ships, chests and combat bursts solid, replacing the tile under them as the originals did. Tiles animate as in the original.
 - **Its own look:** its own title art and intro, a party panel with cards for each member (every field in a fixed column, so the four cards line up) and an autoplay block, a Ztats window over the map with one member's full sheet, a quest tracker, a message panel under the map tall enough for the longest messages (the window is 960x720), and a party and roster screen with a step-by-step character creator. The look and UI are deliberately not LairWare's. `--font c64` draws the message panel under the map in the C64 original's 8x8 font, in capitals; the party panel, Ztats and menus keep py-exodus's fonts.
 - **Settings in the main menu:** a C64 original switch, the tile set, the soundtrack, the dungeon view, the event pictures, the message font, and music and sound effects on or off, changed in the game and kept for next time. **Quit** in the main menu closes the game.
-- **Auto-Combat (`TAB`):** each living member heals, cures, casts or attacks as LairWare's auto-combat would. You can take back control at any moment.
+- **Auto-Combat (`TAB`):** each living member heals, cures, casts or attacks, following LairWare's auto-combat with a few additions (see Autoplay). You can take back control at any moment.
 - **Full Autoplay (`F9`):** plays the whole game through the real UI, pressing the same keys you would.
 - **One goal (`F8`):** autoplay just until the next main goal, to skip a dull stretch; it then hands the party back.
 
@@ -118,7 +119,7 @@ The main menu's **Settings** screen sets the same options in the game: `Up`/`Dow
 - **`TAB`** (or `F2`): Auto-Combat on or off, in a battle or outside one (it then applies to the next battle).
 - **`F9`:** Full Autoplay on or off. `[` slows it down and `]` speeds it up.
 - **`F8`:** autoplay until the next main goal (the panel's *Goal*). When the goal changes it stops by itself at the first safe moment (back on the map, never in a fight or at a prompt) with `Autoplay stops. Next: <goal>.` `F8` again turns it off; `F9` carries on as Full Autoplay. With `--stop-before-exodus`, the stop at the Castle of Death's gate wins. Traced runs (`--trace`) start tracing on `F8` as on `F9`.
-- **`F10`:** the cheat menu, with `--debug` only. Pick by number, as many as you like; `Esc` closes it. NOFIGHT: monsters never attack, on the surface or in dungeons. NOHURT: HP never drops and nothing poisons you (turning it on cures poison). FULL MP: MP never drops. SUPPLIES: keys, gems, torches, powder and food never run out. HEAL ALL: revives, cures and fills HP and MP for everyone, once. Cheats are never saved, and autoplay batches refuse to run with any on.
+- **`F10`:** the cheat menu, with `--debug` only. Pick by number, as many as you like; `Esc` closes it. NOFIGHT: monsters never attack, on the surface or in dungeons. NOHURT: HP never drops and nothing poisons you (turning it on cures poison). FULL MP: MP never drops. SUPPLIES: keys, gems, torches, powder and food never run out, and gremlins and food thieves take none. HEAL ALL: revives, cures and fills HP and MP for everyone, once. Cheats are never saved, and autoplay batches refuse to run with any on.
 
 Saving follows LairWare's classic AutoSave, with one save slot. Saves live in your user data folder: `%APPDATA%\py-exodus` on Windows, `~/Library/Application Support/py-exodus` on macOS, `~/.local/share/py-exodus` on Linux (set `PY_EXODUS_SAVE_DIR` to use another). A source checkout's old `saves/` folder is copied there the first time you play. The game saves when you enter or leave a town, castle or dungeon, on the whirlpool trip, and when a member dies. `Q` also saves, on Sosaria only. Nothing is saved while autoplay is on, or after the ending.
 
@@ -130,9 +131,11 @@ Saving follows LairWare's classic AutoSave, with one save slot. Saves live in yo
 - healers cast Sanctu on anyone under 75 HP;
 - bows and slings shoot the nearest monster in line.
 
-Two additions. When a member is 2 or more levels behind the party's best, the others leave it the monsters next to it that its blow can kill, as long as nobody needs healing. Experience goes to whoever lands the killing blow, so this keeps a healing Cleric from falling far behind.
-
-At sea, members with hand weapons keep back from a sea monster beside the hull that no blade can reach, and step in to fight it when it comes up beside a gap in the rail.
+Its additions:
+- When a member is 2 or more levels behind the party's best, the others leave it the monsters next to it that its blow can kill, as long as nobody needs healing. Experience goes to whoever lands the killing blow, so this keeps a healing Cleric from falling far behind.
+- A caster below level 25, while another member is already 25, opens a fight with its strongest area spell, so it catches up on experience.
+- Against 3 or more monsters and a real threat, a Wizard casts its area spells (Noxum, Dag Mentar, Necorp).
+- At sea, a Wizard casts Fulgar at sea monsters and pirates. Members with hand weapons keep back from a sea monster beside the hull that no blade can reach, and step in to fight it when it comes up beside a gap in the rail.
 
 **Full Autoplay** runs a goal planner. It works through these steps:
 1. outfits the party;
@@ -145,7 +148,7 @@ At sea, members with hand weapons keep back from a sea monster beside the hull t
 
 Between fights it heals with Sanctu and rests in towns (at Death Gulch, just inside the gate). For a big loss (200 HP or more) it pays a town Healer instead, as long as 500 gold stays in hand and a healer is a short walk away. Before it sails for the Castle of Death, with food bought for the trip, it spends the last of its gold on Healer's Heals, most hurt member first.
 
-It only knows what a seasoned player would know, such as the dungeon layouts and where the treasure is. When the four Cards are in, it switches itself off and leaves the ending to you.
+It only knows what a seasoned player would know, such as the dungeon layouts and where the treasure is. It inserts the four Cards itself and plays through to the ending screen.
 
 **The panel** shows what autoplay is doing, at the bottom of the party panel:
 - **Goal:** the planner's step, such as *Dig the Exotics*.
@@ -156,7 +159,7 @@ It only knows what a seasoned player would know, such as the dungeon layouts and
 In one-goal mode (`F8`) the first row reads *ON (0.08s) · 1 goal*. With autoplay off, the block shows the goal autoplay would take up next and the `F9`, `F8` and `TAB` keys. The panel's text is sized once for the window, and the autoplay block keeps one size whatever it shows, so nothing moves when autoplay starts, stops or changes subgoal.
 
 - **Tested party:** autoplay is tuned and tested with one party: a Thief, a Fighter, a Cleric and a Wizard. `scripts/reset_new_game.py` writes this party to the roster. Autoplay is meant to run without crashing or looping with any party, but other parties are untested.
-- **Results:** 77 of 100 headless runs won from a fresh game, with no cheats. The 100 seeds ran as ten batches of ten while fixes landed (November 2026). Most of the losses were early-game wipes at levels 1–5.
+- **Results:** 87 of 100 headless runs won from a fresh game, with no cheats (seeds 1–100, December 2026). The median winning game took about 69,000 steps. Most of the losses were early-game wipes; a couple were parties stranded at Death Gulch.
 
 ### Headless batches and traces
 
@@ -235,7 +238,6 @@ These are small things noted in development and left for now. Some of them may a
 
 **Housekeeping**
 - **The parity ledger's cites:** some still need correcting.
-- **The `.venv` torch and triton packages** were removed by a `uv sync`. Only the `neural-net` branch needs them; reinstall them there.
 
 ---
 
@@ -243,10 +245,10 @@ These are small things noted in development and left for now. Some of them may a
 
 - **Original game:** [*Ultima III: Exodus*](https://wiki.ultimacodex.com/wiki/Ultima_III:_Exodus) (1983) by Richard Garriott and Origin Systems.
 - **Music:** composed by Kenneth W. Arnold for the original game (1983). Both soundtracks, the MIDI and the C64 SID, play his score.
-- **Ports:** gdx-exodus and LairWare's port, as described under Lineage at the top.
+- **Ports and research:** gdx-exodus, LairWare's port and the c64-u3 research project, as described under Lineage at the top.
 - **Font:** [Barlow Semi Condensed](https://github.com/jpt/barlow) (SIL Open Font License).
 - **Project history:** design notes, plans and the parity ledger are in [`docs/`](docs/). The git history holds the reasoning behind each change. Earlier versions of this README describe every ported rule in detail.
 
 ## License
 
-py-exodus's own code is [MIT](LICENSE). Material from elsewhere keeps its own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That covers LairWare's port (MIT), the Barlow font (OFL), and the assets still derived from gdx-exodus. gdx-exodus publishes no license, and those assets are being replaced with LairWare-derived ones. *Ultima III: Exodus* itself remains copyright © Richard Garriott / Origin Systems. This is an unofficial, non-commercial fan port.
+py-exodus's own code is [MIT](LICENSE). Material from elsewhere keeps its own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That covers LairWare's port (MIT), the Barlow font (OFL), and what still derives from gdx-exodus (the XML game data, the maps and roster, the MIDI soundtrack files and the commands text), which publishes no license; rights to that remain with its author. *Ultima III: Exodus* itself remains copyright © Richard Garriott / Origin Systems. This is an unofficial, non-commercial fan port.

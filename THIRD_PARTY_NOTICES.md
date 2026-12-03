@@ -52,12 +52,13 @@ Authors (https://github.com/jpt/barlow). License: `assets/fonts/OFL-Barlow.txt`.
 
 py-exodus began as a port of Paul Antinori's LibGDX Java implementation,
 [pantinor/gdx-exodus](https://github.com/pantinor/gdx-exodus). That project
-publishes no license. The following still derive from it and are being
-replaced over time with LairWare-derived equivalents:
+publishes no license. The following still derive from it:
 
 - XML game data (`assets/xml/`: maps, vendors, creatures, weapons, armors,
   tileset)
-- maps and roster (`assets/maps/`, `assets/data/`) and parts of the code's
-  structure.
+- maps and roster (`assets/maps/`, `assets/data/roster.json`) and parts of
+  the code's structure
+- the MIDI soundtrack (`assets/sound/*.ogg`, transcoded from its MIDI files)
+- the commands text in the Book of Lore (`assets/data/ultima3.txt`).
 
 Rights to that material remain with its author.
