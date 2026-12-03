@@ -131,7 +131,7 @@ One addition: when a member is 2 or more levels behind the party's best, the oth
 
 **Full Autoplay** runs a goal planner. It works through these steps:
 1. outfits the party;
-2. earns gold by raiding Death Gulch, buying keys in bulk (up to 20) while it is rich;
+2. earns gold by raiding Death Gulch (once the Cleric can cast ALCORT, the Thief opens the chests with G and the party cures and heals once a raid is done; the Cleric buys wisdom only up to ALCORT, then the Thief's dexterity comes first), buying keys in bulk (up to 20) while it is rich;
 3. levels the party, including Lord British's level-ups;
 4. captures a frigate and digs up the Exotics;
 5. clears the dungeons for the Marks, carrying enough torches to keep them lit and stepping around strange winds;
@@ -173,7 +173,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **3,017 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **3,026 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 

@@ -304,7 +304,7 @@ _DEX_SECOND = (Profession.THIEF, Profession.LARK)
 _HEALERS = (Profession.CLERIC,)
 _MAGES = (Profession.WIZARD,)
 _EVERYONE = tuple(Profession)
-SHRINE_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
+_CLERIC_OPENS_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
     # Healer WIS to the race cap first (user ruling 2026-11-22): ALCORT,
     # SANCTU_MANI and ZXKUQYB on the way, and the biggest APPAR UNEM pool,
     # so Death Gulch raids stop waiting for MP and every later trip comes
@@ -331,12 +331,38 @@ SHRINE_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
     (_EVERYONE, "strength", "max_str", 99),
     (_DEX_SECOND, "dexterity", "max_dex", 74),
 )
+
+# EXPERIMENT (thief-get, user-approved 2026-12-02): the Thief opens Death
+# Gulch's chests with G instead of the Cleric's APPAR UNEM, trap risk
+# accepted (controller._chest_opener with raid=True). A Thief's evade is
+# rand(256) < DEX + 129 (world/chests.disarm_factor), so at DEX 99 a trap
+# goes off 28 times in 256. Stat order then (user ruling 2026-12-02): the
+# Cleric's WIS only to ALCORT (35 MP; Cleric MP = WIS), the Thief's DEX to
+# the race cap, and only then the Cleric's WIS to the cap. False restores
+# the APPAR UNEM raids and the plan above.
+THIEF_OPENS_RAID_CHESTS = True
+_THIEF_OPENS_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
+    (_HEALERS, "wisdom", "max_wis", 35),             # ALCORT (35 MP)
+    ((Profession.THIEF,), "dexterity", "max_dex", 99),  # chest traps
+) + _CLERIC_OPENS_PLAN
+
+
+def shrine_plan() -> tuple[tuple[tuple[Profession, ...], str, str, int], ...]:
+    """The shrine buying order for the current THIEF_OPENS_RAID_CHESTS."""
+    return _THIEF_OPENS_PLAN if THIEF_OPENS_RAID_CHESTS else _CLERIC_OPENS_PLAN
+
+
+def return_trip_steps() -> int:
+    """Steps worth a dedicated return trip to Ambrosia (through Wizard INT 99)."""
+    return 1 + next(
+        i for i, (profs, stat, _c, t) in enumerate(shrine_plan())
+        if profs == _MAGES and stat == "intelligence" and t == 99
+    )
+
+
+SHRINE_PLAN = shrine_plan()  # the plan as imported (tests, readers)
 SHRINE_RESERVE = 150  # gold kept back on every donation
-# Steps worth a dedicated return trip to Ambrosia (through Wizard INT 99).
-RETURN_TRIP_STEPS = 1 + next(
-    i for i, (profs, stat, _c, t) in enumerate(SHRINE_PLAN)
-    if profs == _MAGES and stat == "intelligence" and t == 99
-)
+RETURN_TRIP_STEPS = return_trip_steps()
 # One return trip's budget cap, and so the cap of the raids that pay for it
 # (raid_gold_target). User 2026-12-01: fewer, bigger stat trips, the gold
 # spread over the members (H, equipment.gold_hand_off) and pooled again at
@@ -352,7 +378,7 @@ def next_shrine_goal(party: Party, steps: int | None = None) -> tuple[int, str, 
     """First unmet step of SHRINE_PLAN (or of its first ``steps`` steps):
     (member index, stat, cap attr, target clamped to the member's race
     cap), or None when all are met."""
-    for profs, stat_attr, cap_attr, target in SHRINE_PLAN[:steps]:
+    for profs, stat_attr, cap_attr, target in shrine_plan()[:steps]:
         for i, m in enumerate(party.members):
             if m.is_dead() or m.profession not in profs:
                 continue
@@ -370,7 +396,7 @@ def return_trip_cost(party: Party) -> int:
         for attr in ("strength", "dexterity", "intelligence", "wisdom")
     }
     cost = 0
-    for profs, stat_attr, cap_attr, target in SHRINE_PLAN[:RETURN_TRIP_STEPS]:
+    for profs, stat_attr, cap_attr, target in shrine_plan()[:return_trip_steps()]:
         for i, m in enumerate(party.members):
             if m.is_dead() or m.profession not in profs:
                 continue
@@ -908,7 +934,7 @@ def ambrosia_route(party: Party) -> list[tuple[int, int]]:
         tile for idx, tile in AMBROSIA_CARD_TILES.items()
         if not any(m.cards[idx] > 0 for m in living)
     }
-    for profs, stat, cap_attr, target in SHRINE_PLAN[:RETURN_TRIP_STEPS]:
+    for profs, stat, cap_attr, target in shrine_plan()[:return_trip_steps()]:
         if any(
             m.profession in profs and getattr(m, stat, 0) < min(target, stat_cap(m, cap_attr))
             for m in living
@@ -986,7 +1012,7 @@ def ambrosia_trip_due(party: Party) -> bool:
     if not living or not all(m.marks[0] > 0 for m in party.members):
         return False
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
-    if has_all_cards and next_shrine_goal(party, RETURN_TRIP_STEPS) is None:
+    if has_all_cards and next_shrine_goal(party, return_trip_steps()) is None:
         return False
     if len(living) < len(party.members) or party.gold < trip_gold_target(party):
         return False

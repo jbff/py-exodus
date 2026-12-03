@@ -814,14 +814,15 @@ def test_shrine_caps_come_from_the_members_race():
     assert stat_cap(thief, "max_dex") >= 74
 
 
-def test_shrine_plan_order_for_the_batch_party():
+def test_shrine_plan_order_for_the_batch_party(monkeypatch):
     """User request 2026-11-22: one buying order for every Ambrosia visit.
     ALCORT wisdom, DEX 40 for all (always hit), the 50-MP spells, the
     multi-death bolts, STR, the rest of the MP pools, trap-proof DEX last;
     every target clamped to the member's race cap."""
-    from py_exodus.autoplay import batch
+    from py_exodus.autoplay import batch, planner
     from py_exodus.autoplay.planner import next_shrine_goal
 
+    monkeypatch.setattr(planner, "THIEF_OPENS_RAID_CHESTS", False)  # APPAR UNEM plan
     party = batch.build_party()  # Elf Thief, Dwarf Fighter, Bobbit Cleric, Fuzzy Wizard
     steps = []
     while (g := next_shrine_goal(party)) is not None:

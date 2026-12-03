@@ -71,7 +71,10 @@ def test_pub_chests_are_not_reachable_raid_targets():
     assert gm.get_tile(23, 56).name == "chest" and (23, 56) in reach  # the gold room
 
 
-def test_raid_waits_for_mana_instead_of_walking_out_and_back():
+def test_raid_waits_for_mana_instead_of_walking_out_and_back(monkeypatch):
+    from py_exodus.autoplay import planner
+
+    monkeypatch.setattr(planner, "THIEF_OPENS_RAID_CHESTS", False)  # APPAR UNEM raids
     pygame.init()
     pygame.font.init()
     rng = random.getstate()

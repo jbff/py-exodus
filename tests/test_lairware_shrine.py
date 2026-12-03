@@ -163,14 +163,15 @@ def test_a_blessing_plays_no_chant(amb):
     assert "Shrine.wav" not in amb.audio.played and "Shrine" not in amb.audio.played
 
 
-def test_autoplay_offers_up_to_the_plan_target(amb):
+def test_autoplay_offers_up_to_the_plan_target(amb, monkeypatch):
     """At the wisdom shrine a WIS-30 Cleric offers toward the plan target
     (race-cap WIS since the user's 2026-11-22 ruling; one offering is at
     most 9 points), paying 100 a point (the old ShrineScreen test, ported)."""
-    from py_exodus.autoplay import batch
+    from py_exodus.autoplay import batch, planner
     from py_exodus.autoplay.controller import AutoPlayController
     from py_exodus.state_machine import StateMachine
 
+    monkeypatch.setattr(planner, "THIEF_OPENS_RAID_CHESTS", False)  # WIS to the cap
     party = batch.build_party()
     cleric = party.members[2]
     cleric.wisdom, cleric.gold = 30, 2000
