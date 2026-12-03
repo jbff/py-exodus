@@ -28,11 +28,19 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | The intro | The View | The main menu |
 |---|---|---|
-| ![The intro: the py-exodus title art, Ultima III by Lord British, and the party facing the dragon](docs/screenshots/intro.png) | ![The View: the title over a strip of Sosaria with castles, a ship and daemons](docs/screenshots/view.png) | ![The main menu: Journey Onward, New Game / Roster, Book of Lore, Return to the View, Settings, Quit](docs/screenshots/menu.png) |
+| ![The intro: the py-exodus title art, Ultima III by Lord British, the credits with the music by Kenneth W. Arnold, and the party facing the dragon](docs/screenshots/intro.png) | ![The View: the title over a strip of Sosaria with castles, a ship and daemons](docs/screenshots/view.png) | ![The main menu: Journey Onward on a green bar, then New Game / Roster, Book of Lore, Return to the View, Settings and Quit, with the credits and the version, 1.0 beta 4](docs/screenshots/menu.png) |
+
+| Settings | Settings with C64 original on |
+|---|---|
+| ![The Settings screen at its defaults: C64 original off, the EGA tile set chosen with a sample row of its tiles, MIDI, the Stone dungeon, py-exodus pictures, the Barlow font, music and sound effects on](docs/screenshots/settings.png) | ![The Settings screen with C64 original on: the tile set, soundtrack, dungeon view, event pictures and message font greyed out at their C64 values, and the sample row in the C64 tiles](docs/screenshots/settings_c64.png) |
 
 | Sosaria | A dungeon |
 |---|---|
-| ![Sosaria: the party beside a dropped chest in the grassland, beside the party panel with member cards, the quest, the moons and wind, and the autoplay block](docs/screenshots/sosaria.png) | ![The Dungeon of Fire on its first level: a torchlit corridor with a ladder, beside the party panel](docs/screenshots/dungeon.png) |
+| ![Sosaria: the party in the grassland by the mountains with two orcs closing in, beside the party panel with member cards, the party's supplies, the quest, the moons and wind, and the autoplay block](docs/screenshots/sosaria.png) | ![The Dungeon of Fire on level 5: a torchlit stone corridor with a ladder ahead, beside the party panel](docs/screenshots/dungeon.png) |
+
+| Sosaria, C64 original | A dungeon, C64 original |
+|---|---|
+| ![The same Sosaria moment in the C64 original's look: the C64 tiles and the message panel in the C64's 8x8 capitals](docs/screenshots/sosaria_c64.png) | ![The same dungeon moment in the C64 original's wireframe view, with the messages in the C64's 8x8 capitals](docs/screenshots/dungeon_c64.png) |
 
 ### The interface
 
@@ -153,6 +161,10 @@ It only knows what a seasoned player would know, such as the dungeon layouts and
 - **Detail:** a note under it with a short tag, such as *For: The Exotics*, *With: Orcs ×3*, *To: Cure Poison*, *Why: Too Hurt to Fight* or *Gold: 3,585 of 18,640*.
 - **Route:** a trip with several legs as steps, the current one lit, such as `CAPTURE › SAIL › WALK › DIG`.
 
+| Full Autoplay raiding Death Gulch |
+|---|
+| ![Full Autoplay raiding Death Gulch: the party among the treasure chests, the Thief opening them one by one (PLR TO SEARCH- 1, GOLD+, GET CHEST!), and the autoplay block reading Goal: Level Up, Now: RAIDING CHESTS, Gold: 1,132 of 19,000](docs/screenshots/deathgulch.png) |
+
 In one-goal mode (`F8`) the first row reads *ON (0.08s) · 1 goal*. With autoplay off, the block shows the goal autoplay would take up next and the `F9`, `F8` and `TAB` keys. The panel's text is sized once for the window, and the autoplay block keeps one size whatever it shows, so nothing moves when autoplay starts, stops or changes subgoal.
 
 - **Tested party:** autoplay is tuned and tested with one party: a Thief, a Fighter, a Cleric and a Wizard. `scripts/reset_new_game.py` writes this party to the roster. Autoplay is meant to run without crashing or looping with any party, but other parties are untested.
@@ -189,6 +201,11 @@ The rest of the rules follow LairWare. Every rule decision, with its LairWare so
 1. **The game ends when Exodus falls,** as in the 8-bit originals. LairWare's play after the win is not ported. Each Card flickers its panel as it goes in. The ending is LairWare's: the congratulations, the colour flashes over the map, and the closing words fading in. An "EXODUS VANQUISHED" page with the move count and the party is added between the flashes and the closing words. A key closes the page, and another the closing words.
 2. **No starter party:** the roster starts empty. The Magical Orbs are gone.
 3. **Dungeons:** only the look differs. They are drawn in a first-person "Stone" view: torchlit stone blocks that fade with distance. `--dungeon c64` draws the C64 original's wireframe view instead, a pixel-exact port of its 1983 renderer (DDRW) from the c64-u3 research project. Both have close-up pictures for the fountains, the red-hot rod and the Time Lord, shown while each one's event lasts; a shrine shows its own picture (a golden ankh in a candlelit alcove) over the map while a member is inside. `--vignettes c64` shows the C64 original's tile scenes in their place (FNTN, BRND, TIME, and SHRN for the shrines). The rules are LairWare's: there is no free map, `P` peers at a gem, and Vieda shows the level map.
+
+   | The event pictures, a fountain, a Mark and a shrine: py-exodus's own (above) and the C64 original's scenes (below, `--vignettes c64`) |
+   |---|
+   | ![py-exodus's own pictures: a stone fountain playing into its pool, the red-hot rod glowing on an altar over the word FIRE, and a golden ankh in a candlelit alcove over a pool](docs/screenshots/pictures.png) |
+   | ![The same three as the C64 original's tile scenes (--vignettes c64), in the C64 tile set: the fountain, the rod's brand, and the ankh in the shrine's arch](docs/screenshots/pictures_c64.png) |
 4. **Spells:** no spell menu, as in the original: `C`, `Cast by whom?-`, `SPELL TYPE W/C-` for a Druid or Ranger, then `WIZARD SPELL-` or `CLERIC SPELL-` and the spell's letter from the spell book (`F1`, `F4`). The letters are fixed, A–P. `M.P. TOO LOW!` and `NOT HERE!` refuse before any target is asked.
 5. **Druids:** they regain 2 MP per tick, as the Book of Lore says.
 6. **Shrines:** as on the C64, a shrine asks for another offering after `SHAZAM!` until you offer 0 (LairWare takes one offering a visit).
