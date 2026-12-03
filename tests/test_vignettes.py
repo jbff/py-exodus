@@ -204,13 +204,47 @@ def test_shrine_scene_covers_the_map_pane_while_a_member_is_inside(pygame_setup)
     assert _sha1(window.subsurface(pane)) != _sha1(big)
 
 
-def test_ours_has_no_shrine_picture(pygame_setup):
+def _our_shrine(ow):
+    from py_exodus.world.dungeon import DungeonCamera
+
+    pic = DungeonCamera(asset_mgr=ow.asset_mgr).closeup_picture("shrine")
+    return pygame.transform.scale(pic, (PANE, PANE))
+
+
+def test_our_shrine_picture_is_drawn_at_the_close_up_size(pygame_setup):
+    from py_exodus.world.dungeon import DungeonCamera
+
+    camera = DungeonCamera(asset_mgr=_assets())
+    pic = camera.closeup_picture("shrine")
+    assert pic.get_size() == (DungeonCamera.SIZE, DungeonCamera.SIZE) == (176, 176)
+    assert pic.get_size() == camera.closeup_picture("fountain").get_size()
+    # Drawn, not the C64 grid, and not the bare backdrop.
+    assert _sha1(pic) != _sha1(render_vignette(_assets("c64"), "shrine"))
+    assert len({pic.get_at((x, y))[:3] for x in range(0, 176, 4) for y in range(0, 176, 4)}) > 20
+    # The ankh's gold stands in the alcove.
+    r, g, b, _ = pic.get_at((88, 80))
+    assert r > 200 and g > 150 and b < 120
+
+
+def test_our_shrine_picture_covers_the_map_pane_while_a_member_is_inside(pygame_setup):
     ow = _ambrosia("ours")
+    pane = pygame.Rect(0, 0, PANE, PANE)
+    ours = _our_shrine(ow)
     window = pygame.Surface(WINDOW)
     ow.render(window)
-    before = _sha1(window.subsurface(pygame.Rect(0, 0, PANE, PANE)))
+    before = _sha1(window.subsurface(pane))
     _key(ow, "e")
+    assert ow.text_log.current_prompt == shrine.PROMPT_WHO
+    ow.render(window)
+    assert _sha1(window.subsurface(pane)) == before  # not in yet
     _key(ow, "1")
     assert ow.shrine_member == 0
     ow.render(window)
-    assert _sha1(window.subsurface(pygame.Rect(0, 0, PANE, PANE))) == before
+    assert _sha1(window.subsurface(pane)) == _sha1(ours)
+    big = pygame.transform.scale(render_vignette(ow.asset_mgr, "shrine"), (PANE, PANE))
+    assert _sha1(ours) != _sha1(big)
+    _key(ow, "0")  # THEN BE OFF!
+    assert ow.shrine_member is None
+    ow.render(window)
+    assert _sha1(window.subsurface(pane)) != _sha1(ours)
+

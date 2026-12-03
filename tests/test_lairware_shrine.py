@@ -124,9 +124,12 @@ def test_the_race_cap_never_lifts(amb):
     assert hero.strength == Race.HUMAN.max_str
 
 
-def test_the_map_stays_in_view_while_offering(amb):
-    """No shrine picture (user 2026-11-23: de-LairWare the shrines; LW's
-    ImageDisplay(7) put Shrine.jpg over the map)."""
+def test_our_shrine_picture_covers_the_map_while_offering(amb):
+    """Not LairWare's Shrine.jpg (ImageDisplay(7); user 2026-11-23:
+    de-LairWare the shrines) but our own drawn picture, shown where and
+    when the C64's SHRN scene shows (user 2026-12-03)."""
+    from py_exodus.world.dungeon import DungeonCamera
+
     surf = pygame.Surface((960, 600))
     amb.party.x, amb.party.y = SITES["wisdom"]
     amb.render(surf)
@@ -136,9 +139,13 @@ def test_the_map_stays_in_view_while_offering(amb):
     assert amb.shrine_member == 0
     amb.render(surf)
     viewport = pygame.Rect(0, 0, 528, 528)
-    for x in range(viewport.left, viewport.right, 8):
-        for y in range(viewport.top, viewport.bottom, 8):
-            assert surf.get_at((x, y)) == before.get_at((x, y))
+    pic = pygame.transform.scale(
+        DungeonCamera(asset_mgr=amb.asset_mgr).closeup_picture("shrine"), viewport.size
+    )
+    shown = pygame.image.tobytes(surf.subsurface(viewport), "RGB")
+    assert shown == pygame.image.tobytes(pic, "RGB")
+    # The party panel stays as it was.
+    assert surf.get_at((700, 100)) == before.get_at((700, 100))
 
 
 class _Sfx:
