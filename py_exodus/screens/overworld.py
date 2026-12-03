@@ -2957,16 +2957,19 @@ class OverworldScreen(BaseScreen):
         self._render_ztats(surface, v_size)
 
     def _render_shrine_picture(self, surface: pygame.Surface, pane: int) -> None:
-        """``--vignettes c64``: the C64 original's shrine scene (SHRN) over
-        the map pane while a member is inside, from WHO ENTERS? to the
-        last offering (shrine_member). Ours has no shrine picture."""
-        from py_exodus.ui.vignettes import render_vignette, uses_c64
+        """The shrine picture over the map pane while a member is inside,
+        from WHO ENTERS? to the last offering (shrine_member): ours (an ankh
+        in a candlelit alcove, drawn like the dungeon close-ups), or the C64
+        original's scene (SHRN) under ``--vignettes c64``."""
+        from py_exodus.ui.vignettes import uses_c64
+        from py_exodus.world.dungeon import DungeonCamera
 
-        if not uses_c64(self.asset_mgr):
-            return
-        pic = getattr(self, "_shrine_pic", None)
-        if pic is None:
-            pic = self._shrine_pic = render_vignette(self.asset_mgr, "shrine")
+        style = "c64" if uses_c64(self.asset_mgr) else "ours"
+        cached = getattr(self, "_shrine_pic", None)
+        if cached is None or cached[0] != style:
+            camera = DungeonCamera(asset_mgr=self.asset_mgr)
+            cached = self._shrine_pic = (style, camera.closeup_picture("shrine"))
+        pic = cached[1]
         if pic.get_width() != pane:
             pic = pygame.transform.scale(pic, (pane, pane))
         surface.blit(pic, (0, 0))

@@ -4,6 +4,7 @@ The torchlit stone-block corridor view and the dungeon state management.
 """
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from enum import Enum
@@ -686,9 +687,15 @@ class DungeonCamera:
 
     # --- close-ups -----------------------------------------------------------
 
-    def _closeup(self, kind: str, tile: DungeonTile) -> pygame.Surface:
-        """The picture for a fountain, a Mark or the Time Lord: ours, or
-        the C64 original's tile scene (``--vignettes c64``,
+    def closeup_picture(self, kind: str, tile: DungeonTile | None = None) -> pygame.Surface:
+        """The 176x176 picture ``kind`` ("fountain", "rod", "timelord" or
+        "shrine") in the chosen ``--vignettes`` style; the overworld's
+        shrine asks for its picture here too."""
+        return self._closeup(kind, tile)
+
+    def _closeup(self, kind: str, tile: DungeonTile | None) -> pygame.Surface:
+        """The picture for a fountain, a Mark, the Time Lord or a shrine:
+        ours, or the C64 original's tile scene (``--vignettes c64``,
         py_exodus/ui/vignettes.py), which has no word under the rod."""
         from py_exodus.ui.vignettes import render_vignette, uses_c64
 
@@ -703,6 +710,8 @@ class DungeonCamera:
                 pic = self._fountain_picture()
             elif kind == "timelord":
                 pic = self._time_lord_picture()
+            elif kind == "shrine":
+                pic = self._shrine_picture()
             else:
                 pic = self._rod_picture(sigil)
             self._closeups[cache_key] = pic
@@ -734,6 +743,58 @@ class DungeonCamera:
         pygame.draw.polygon(s, (170, 200, 235), [(gx - 6, gy + 2), (gx + 6, gy + 2), (gx, gy + 15)], 1)
         pygame.draw.polygon(s, (170, 200, 235), [(gx - 6, gy + 28), (gx + 6, gy + 28), (gx, gy + 15)], 1)
         pygame.draw.polygon(s, (240, 220, 140), [(gx - 4, gy + 27), (gx + 4, gy + 27), (gx, gy + 20)])
+        return s
+
+    def _shrine_picture(self) -> pygame.Surface:
+        """A shrine (the C64's SHRN: an arched alcove, a golden ankh over a
+        pool): a dark alcove in the stone where the ankh glows over a
+        basin of still water on an altar, a candle burning either side."""
+        n = self.SIZE
+        s = self._closeup_backdrop((104, 100, 96), (60, 56, 54))
+        # the arched alcove, its stone frame and the dark inside
+        frame, inside = (136, 132, 128), (22, 18, 26)
+        pygame.draw.rect(s, frame, (46, 46, 84, 84))
+        pygame.draw.ellipse(s, frame, (46, 6, 84, 84))
+        pygame.draw.rect(s, inside, (54, 48, 68, 82))
+        pygame.draw.ellipse(s, inside, (54, 14, 68, 68))
+        for a in range(7):  # voussoirs around the arch
+            ang = math.pi * (a + 1) / 8
+            x0 = 88 + 34 * math.cos(ang)
+            y0 = 48 - 34 * math.sin(ang)
+            x1 = 88 + 42 * math.cos(ang)
+            y1 = 48 - 42 * math.sin(ang)
+            pygame.draw.line(s, (96, 92, 90), (x0, y0), (x1, y1))
+        # the ankh's light filling the alcove
+        glow = pygame.Surface((n, n), pygame.SRCALPHA)
+        for radius, alpha in ((56, 24), (40, 40), (26, 64)):
+            pygame.draw.circle(glow, (255, 200, 60, alpha), (88, 62), radius)
+        s.blit(glow, (0, 0))
+        # the ankh
+        gold, light = (235, 185, 50), (255, 240, 170)
+        pygame.draw.ellipse(s, gold, (78, 24, 20, 26), 5)
+        pygame.draw.rect(s, gold, (72, 48, 32, 6))
+        pygame.draw.rect(s, gold, (85, 48, 6, 54))
+        pygame.draw.ellipse(s, light, (80, 26, 16, 22), 1)
+        pygame.draw.line(s, light, (87, 54), (87, 100))
+        # the altar, and the pool in its top (the C64's water)
+        pygame.draw.rect(s, (86, 86, 98), (50, 116, 76, 34))
+        pygame.draw.rect(s, (70, 70, 82), (50, 140, 76, 10))
+        pygame.draw.rect(s, (130, 130, 142), (44, 104, 88, 12))
+        pygame.draw.ellipse(s, (32, 70, 170), (58, 106, 60, 8))
+        pygame.draw.line(s, (110, 170, 255), (74, 109), (100, 109))
+        pygame.draw.line(s, (255, 220, 120), (84, 111), (92, 111))  # the ankh's gleam
+        # candles on stands, either side
+        for cx in (26, 150):
+            pygame.draw.rect(s, (70, 64, 60), (cx - 2, 108, 4, 42))
+            pygame.draw.ellipse(s, (90, 84, 78), (cx - 9, 146, 18, 6))
+            pygame.draw.rect(s, (90, 84, 78), (cx - 7, 104, 14, 4))
+            pygame.draw.rect(s, (226, 218, 196), (cx - 3, 86, 6, 18))
+            halo = pygame.Surface((n, n), pygame.SRCALPHA)
+            for radius, alpha in ((18, 30), (11, 55)):
+                pygame.draw.circle(halo, (255, 150, 40, alpha), (cx, 80), radius)
+            s.blit(halo, (0, 0))
+            pygame.draw.polygon(s, (255, 140, 30), [(cx, 70), (cx + 4, 81), (cx, 85), (cx - 4, 81)])
+            pygame.draw.polygon(s, (255, 236, 150), [(cx, 75), (cx + 2, 81), (cx, 84), (cx - 2, 81)])
         return s
 
     def _closeup_backdrop(self, wall: _RGB, mortar: _RGB) -> pygame.Surface:

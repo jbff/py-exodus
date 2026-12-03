@@ -369,7 +369,7 @@ def dungeon_view_listing() -> str:
 # --vignettes. Only the picture differs: where and when it shows, its
 # sounds and the rules are the same (py_exodus/ui/vignettes.py).
 VIGNETTE_SETS: dict[str, str] = {
-    "ours": "the port's drawn close-ups (no shrine picture)",
+    "ours": "the port's drawn close-ups and shrine picture",
     "c64": "the C64 original's 11x11 tile scenes, drawn with the tile set",
 }
 DEFAULT_VIGNETTES = "ours"
