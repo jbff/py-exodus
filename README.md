@@ -173,7 +173,7 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir tra
 uv run python -m pytest
 ```
 
-There are **3,013 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
+There are **3,017 tests**. They cover the mechanics, parity with LairWare, Java and the Game Boy Color port, the shops, the dungeons, combat, rendering and autoplay. Most autoplay fixes come with a test that fails on the old code.
 
 ---
 
@@ -205,7 +205,7 @@ The rest of the rules follow LairWare. Every rule decision, with its LairWare so
 These are small things noted in development and left for now. Some of them may already be moot.
 
 **Autoplay**
-- **The Death Gulch strip:** autoplay stops waiting at Death Gulch's gate for MP and goes in when the whirlpool comes near the parked ship, but a ship can still be lost there. A party stranded on the strip with no ship can only wait for a pirate to capture. It stocks up on food at Death Gulch's grocer (2 keys a trip), but if no pirate comes it can still starve.
+- **The Death Gulch strip:** autoplay stops waiting at Death Gulch's gate for MP and goes in when the whirlpool comes near the parked ship, but a ship can still be lost there. A party stranded on the strip with no ship can only wait for a pirate to capture. It stocks up on food at Death Gulch's grocer (1 key a trip), but if no pirate comes it can still starve.
 - **A stuck pirate:** a pirate pinned somewhere the party can't reach may still keep a capture hunt waiting on the coast.
 - **The Cleric falls behind in level:** in most combat losses the Cleric is the lowest-level member and dies first. Changing this would mean changing autoplay tactics.
 - **Odd parties:** without a Cleric, Thief or Wizard, some routines use rough fallbacks.

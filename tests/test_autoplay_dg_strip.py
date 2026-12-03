@@ -243,7 +243,8 @@ def _run_visit(sm, ctrl, p, limit=6000):
 
 def test_a_visit_below_the_raid_floor_never_raids():
     """A refuge or rest visit comes in without the raid trip's check of the
-    floor (4 keys AND 400 gold, user 2026-11-22): it must not raid."""
+    floor (2 keys AND 200 gold; user 2026-11-22, lowered 2026-12-02): it
+    must not raid."""
     p = _party()
     for i, m in enumerate(p.members):
         m.keys = 1 if i == 0 else 0
@@ -266,16 +267,34 @@ def test_raid_floor_is_read_when_the_visit_begins():
 
 def test_stranded_food_run_buys_to_its_target():
     """BUY_FOOD ends at 75 a member, after one talk each; the run goes on
-    to its target that visit (two keys a run)."""
+    to its target that visit. One key (the inner door, round the front
+    door by the south path) and no bribe: the gold all goes on food."""
     p = _party()
     for i, m in enumerate(p.members):
         m.food = 60
-        m.keys = 2 if i == 0 else 0
+        m.keys = 1 if i == 0 else 0
         m.gold = 4000 if i == 0 else 0
+    food0 = sum(m.food for m in p.members)
     sm, town, ctrl = _in_death_gulch(p)
     assert _run_visit(sm, ctrl, p)
     assert all(m.food >= 900 for m in p.members)  # (4000 - 400) / 4
     assert p.gold >= 400
+    assert sum(m.keys for m in p.members) == 0
+    eaten = 4 * 60  # a generous bound on meals on the walk
+    assert 4000 - p.gold <= sum(m.food for m in p.members) - food0 + eaten  # no bribe
+
+
+def test_stranded_food_run_gate_is_one_key_and_a_pack_a_member():
+    p = _party()
+    for i, m in enumerate(p.members):
+        m.keys = 1 if i == 0 else 0
+        m.gold = 100 if i == 0 else 0
+    assert AutoPlayController._can_shop_death_gulch(p)  # 25 a member
+    p.members[0].gold = 99
+    assert not AutoPlayController._can_shop_death_gulch(p)
+    p.members[0].gold = 100
+    p.members[0].keys = 0
+    assert not AutoPlayController._can_shop_death_gulch(p)
 
 
 def test_gate_waits_for_mana_above_the_town_rest_line():

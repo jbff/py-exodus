@@ -368,10 +368,12 @@ _FOOD_TOWNS: dict[int, tuple[int, int, tuple[int, int]]] = {
 # buys its food in Death Gulch (seed 8 at bdbd73a starved on the strip with
 # 4,976 gold). From anywhere else Death Gulch is never a food run.
 _DEATH_GULCH_PORTAL = (56, 31)
-# Death Gulch's way to its grocer: two locked doors, (12, 32) and (33, 32),
-# a key each, and two guards to bribe, 100 gold each (_death_gulch_way).
-_DG_FOOD_KEYS = 2
-_DG_FOOD_BRIBES = 200
+# Death Gulch's way to its grocer: the south path round the front door and
+# one key for (33, 32), no guard to bribe (_death_gulch_way; user
+# 2026-12-02). The run's gold is the food's: a pack of 25 rations a member
+# (1 gold a ration, LairWare Shop case 1), so a trip in buys something.
+_DG_FOOD_KEYS = 1
+_DG_FOOD_GOLD_A_MEMBER = 25
 # The tile Death Gulch's gate puts the party on, and how far from it the
 # refuge's rest spot reaches (_dg_rest_spot): the way in, short of the
 # daemon standing at (4, 32) and the first door (12, 32).
@@ -1553,16 +1555,56 @@ class AutoPlayController:
                             return False
                         return True
 
-                    blocking_guards = {
-                        (gx, gy)
-                        for gx, gy in guards
-                        if any(
-                            _tile_open(gx + dx, gy + dy)
+                    # A guard blocks only if bribing it opens a way to a
+                    # chest: flood from its unreachable side, the other
+                    # fixed people (guards) staying walls. The guards at
+                    # (40,29-35) stand around a dead-end strip of floor;
+                    # counting every guard with unreachable floor beside it
+                    # bribed 3-4 of them for nothing on each raid (traces
+                    # goldbudget-9a06758, seeds 1, 30, 60).
+                    targets = (dg_chests - danger) - reachable
+
+                    def _passable(tx: int, ty: int) -> bool:
+                        t = gmap.get_tile(tx, ty)
+                        tname = str(getattr(t, "name", "")).lower() if t else ""
+                        return can_move_to(gmap, tx, ty, Transport.FOOT, party=party) or (
+                            has_key and tname == "locked_door"
+                        )
+
+                    def _opens_a_chest(gx: int, gy: int) -> bool:
+                        behind = [
+                            (gx + dx, gy + dy)
+                            for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))
+                            if _tile_open(gx + dx, gy + dy)
                             and (gx + dx, gy + dy) not in reachable
                             and (gx + dx, gy + dy) not in npc_tiles
-                            for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))
-                        )
-                    }
+                            and _passable(gx + dx, gy + dy)
+                        ]
+                        seen = set(behind)
+                        fq = deque(behind)
+                        while fq:
+                            cx, cy = fq.popleft()
+                            if (cx, cy) in targets:
+                                return True
+                            for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                                nx, ny = cx + dx, cy + dy
+                                if (nx, ny) in seen or (nx, ny) in reachable or (nx, ny) in fixed_tiles:
+                                    continue
+                                if not (0 <= nx < gmap.width and 0 <= ny < gmap.height):
+                                    continue
+                                if _passable(nx, ny):
+                                    seen.add((nx, ny))
+                                    fq.append((nx, ny))
+                        return False
+
+                    blocking_guards: set[tuple[int, int]] = set()
+                    if targets:
+                        saved_npcs = gmap.npcs
+                        gmap.npcs = fixed_npcs  # moving people step aside
+                        try:
+                            blocking_guards = {(gx, gy) for gx, gy in guards if _opens_a_chest(gx, gy)}
+                        finally:
+                            gmap.npcs = saved_npcs
                     if blocking_guards:
                         briber_idx, briber = max(living, key=lambda im: im[1].gold)
                         if briber.gold < 100:
@@ -1674,7 +1716,7 @@ class AutoPlayController:
                     if map_id == _MAP_DEATH_GULCH:
                         # The stranded party's run (_FOOD_TOWNS): its way
                         # off is a pirate that may be thousands of turns
-                        # away, and every run costs two keys it can't
+                        # away, and every run costs a key it can't
                         # replace there. Stock up, keeping the raid floor
                         # (base-70e134b seed 7: 150-400 a run, ten runs,
                         # out of keys with 21,548 gold, starved).
@@ -2152,12 +2194,23 @@ class AutoPlayController:
         }
         saved = gmap.npcs
         gmap.npcs = [n for n in saved if (n.x, n.y) not in guards]
+        danger = self._town_danger_tiles - {(px, py)}
         try:
+            # Around the guards when there is a way: the shortest route
+            # in from the west gate took the front door, a key and two
+            # bribes, where the south path costs nothing (traces
+            # goldbudget-9a06758, seeds 1, 5, 60).
             d = find_2d_step(
                 gmap, (px, py), goal_xy, Transport.FOOT, party=party,
-                avoid_tiles=(npc_tiles - movers - guards) | (self._town_danger_tiles - {(px, py)}),
+                avoid_tiles=(npc_tiles - movers) | guards | danger,
                 allow_locked_doors=has_key,
             )
+            if d is None:
+                d = find_2d_step(
+                    gmap, (px, py), goal_xy, Transport.FOOT, party=party,
+                    avoid_tiles=(npc_tiles - movers - guards) | danger,
+                    allow_locked_doors=has_key,
+                )
         finally:
             gmap.npcs = saved
         if d is None:
@@ -3337,8 +3390,8 @@ class AutoPlayController:
             # Raid until the Ambrosia trip is paid for and beyond: stopping
             # at 4500 left parties short of 4500 + food + keys, grinding
             # slowly (user ruling 2026-11-22: amass more gold first). The
-            # 400 floor is the guards' bribes (user 2026-11-22): a raid
-            # needs keys AND gold.
+            # DEATH_GULCH_BRIBE_GOLD floor is the guards' bribes (user
+            # 2026-11-22): a raid needs keys AND gold.
             and DEATH_GULCH_BRIBE_GOLD <= party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP)
             # Never raid for gold nothing will spend (user ruling 2026-11-22).
             and gold_has_a_use(party)
@@ -4339,15 +4392,15 @@ class AutoPlayController:
 
     @staticmethod
     def _can_shop_death_gulch(party) -> bool:
-        """Keys for both of Death Gulch's doors on able members, and the two
-        bribes plus a ration a member in gold. Short of either the way in
-        stops at a door, the party walks out and comes straight back, the
-        town reset each time (review of 0bf9623: 745 entries in 1,500 steps
-        with 0 keys); then the strip waits for a pirate as before."""
+        """A key for Death Gulch's inner door on an able member, and a pack
+        of rations a member in gold. Short of either the way in stops at a
+        door, the party walks out and comes straight back, the town reset
+        each time (review of 0bf9623: 745 entries in 1,500 steps with 0
+        keys); then the strip waits for a pirate as before."""
         able = _able(party)
         return (
             sum(m.keys for _, m in able) >= _DG_FOOD_KEYS
-            and party.gold >= _DG_FOOD_BRIBES + len(able)
+            and party.gold >= _DG_FOOD_GOLD_A_MEMBER * len(able)
         )
 
     def _on_death_gulch_strip(self, gmap, party, pos) -> bool:
