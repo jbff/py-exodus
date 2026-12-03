@@ -158,7 +158,10 @@ def test_the_squid_fight_ends_in_bounded_rounds_with_bows_and_mittar(pygame_setu
     """The trace's fight on the repro's long seeds (145, 86, 226 and over
     1,800 rounds before; seed 7 lost the Fighter and the Wizard): with the
     spare Bows it ends within 40 rounds, nobody dies, and bow shots or the
-    Wizard's spells make the kills."""
+    Wizard's spells make kills. (Since the sea stand-off, seed 74 of batch
+    dgbribes-5cf120f, the Cleric and Wizard also step in to strike a squid
+    come up beside a deck gap, so the bows no longer make half of them on
+    every seed.)"""
     sm, cs, party = _squid_fight(am, seed)
     _with_spare_bows(party)
     ctrl, kills = _play_fight(sm, cs)
@@ -166,7 +169,7 @@ def test_the_squid_fight_ends_in_bounded_rounds_with_bows_and_mittar(pygame_setu
     assert cs.arena.round_count <= 40
     assert not any(m.is_dead() for m in party.members)
     ranged = [k for k in kills if k[2] == "BOW" or k[1] == "cast"]
-    assert ranged and len(ranged) >= len(kills) / 2
+    assert ranged
 
 
 def test_the_next_fight_starts_with_the_exotic(pygame_setup, am):

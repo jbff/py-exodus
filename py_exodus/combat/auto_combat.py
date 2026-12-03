@@ -84,7 +84,7 @@ def _is_walkable_unoccupied(
         if bool(attribs & TileAttrib.UNWALKABLE):
             return False
 
-    for p_idx, pos in arena.player_positions.items():
+    for p_idx, pos in _members_on_board(arena).items():
         if p_idx != member_idx and pos == (x, y):
             return False
 
@@ -93,6 +93,20 @@ def _is_walkable_unoccupied(
             return False
 
     return True
+
+
+def _members_on_board(arena: CombatArena) -> dict[int, tuple[int, int]]:
+    """The squares members stand on. A dead member leaves the board
+    (LairWare CombatCharHere, UltimaAutocombat.c:383-396, tests CharX, set
+    to 0xFF on death at UltimaSpellCombat.c:1239-1241; the arena's own move
+    test, ``_board_positions``, agrees), so a corpse never blocks a step.
+    Batch dgbribes-5cf120f seed 74: the Wizard died on the deck gap (6, 7)
+    by a Man-O-War, and its corpse kept everyone off the one square that
+    could strike the squid, for 33,800 steps."""
+    board = getattr(arena, "_board_positions", None)
+    if callable(board):
+        return board()
+    return arena.player_positions
 
 
 # LairWare NearlyDead (UltimaAutocombat.c:268-291): under 50 HP, absolute.
@@ -399,6 +413,49 @@ def _monster_in_reach(
     return False
 
 
+def _swims(monster: CombatMonster) -> bool:
+    return bool(getattr(getattr(monster, "definition", None), "swims", False))
+
+
+def _sea_stand_off(arena: CombatArena, member_idx: int, px: int, py: int) -> Action | None:
+    """A hand-weapon member in a ship battle against sea monsters (serpent,
+    Man-O-War) when none is next to a deck square it can walk to: it keeps
+    off the squares a monster can strike (its 8 neighbours, LW
+    FigureNewMonPosition) and waits, stepping off such a square if it
+    stands on one. ``None`` otherwise (a monster within reach, or not a
+    sea fight): the moves as before.
+
+    A swimmer strikes a deck gap from a diagonal square no blade reaches
+    (classic mode, no diagonal blows, A-13), and while a member stands
+    there it stays put and strikes (``zp[0xD0] == 0``). Batch
+    dgbribes-5cf120f seed 74: the Wizard, out of MP, walked to the gap
+    (6, 7) beside a Man-O-War at (5, 8) and stood there 200 rounds until it
+    died, the others idle. Kept off, the swimmer moves about the hull, and
+    when it comes up beside a gap (a cardinal side) the member steps in
+    and fights it."""
+    if not getattr(arena, "ship_battle", False):
+        return None
+    living = [m for m in arena.monsters if not m.is_dead]
+    if not living or not all(_swims(m) for m in living):
+        return None
+    if _monster_in_reach(arena, px, py, living):
+        return None
+    # A member standing by a struck teammate makes way, so the teammate,
+    # with no other square to step to (the gap is walled in), can step off.
+    board = _members_on_board(arena)
+    hemmed = any(
+        i != member_idx and (bx, by) in {(px + d.dx, py + d.dy) for d in _CARDINAL_DIRS}
+        and _monster_can_attack(living, bx, by)
+        for i, (bx, by) in board.items()
+    )
+    if hemmed or _monster_can_attack(living, px, py):
+        for d in _FLEE_ORDER:
+            nx, ny = px + d.dx, py + d.dy
+            if _is_walkable_unoccupied(arena, member_idx, nx, ny) and not _monster_can_attack(living, nx, ny):
+                return Action.move(d)
+    return Action.pass_turn()
+
+
 def _holds_spare_bow(member: Any) -> bool:
     """The spare Bow is readied and the Exotic waits in the pack."""
     return (
@@ -678,6 +735,11 @@ def choose_auto_combat_action(
         )
         if line_dir is not None:
             return Action.move(line_dir)
+
+    if weapon_range <= 1 and not can_cast_mittar:
+        stand = _sea_stand_off(arena, member_idx, px, py)
+        if stand is not None:
+            return stand
 
     # Advance toward nearest visible living monster.
     # For melee fighters, prefer BFS shortest path first so obstacles (like ship masts)
