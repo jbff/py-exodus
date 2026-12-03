@@ -167,7 +167,7 @@ TITLE_SONGS: tuple[int, ...] = (1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 10, 10, 1
 
 #: The soundtracks --music chooses from.
 SOUNDTRACKS: dict[str, str] = {
-    "midi": "the MIDI soundtrack (assets/sound)",
+    "midi": "the original game's music by Kenneth W. Arnold, as MIDI (assets/sound)",
     "sid": "the C64's SID music, Kenneth W. Arnold's original (assets/music/sid)",
 }
 DEFAULT_SOUNDTRACK = "midi"

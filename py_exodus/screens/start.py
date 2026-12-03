@@ -122,8 +122,8 @@ class StartScreen(BaseScreen):
         self.anim_time += dt
 
     CREDITS = (
-        "Ultima III: Exodus \u00a9 1983 Richard Garriott / Origin Systems  \u00b7  py-exodus \u00a9 2026",
-        "Java port gdx-exodus by Paul Antinori  \u00b7  Mac port by LairWare (Leon McNeill)",
+        "Ultima III: Exodus \u00a9 1983 Richard Garriott / Origin Systems  \u00b7  Music by Kenneth W. Arnold",
+        "py-exodus \u00a9 2026  \u00b7  Java port gdx-exodus by Paul Antinori  \u00b7  Mac port by LairWare (Leon McNeill)",
     )
 
     #: Gaps of the title screen at 960 pixels wide (the layout scales with

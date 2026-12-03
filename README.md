@@ -242,6 +242,7 @@ These are small things noted in development and left for now. Some of them may a
 ## Credits
 
 - **Original game:** [*Ultima III: Exodus*](https://wiki.ultimacodex.com/wiki/Ultima_III:_Exodus) (1983) by Richard Garriott and Origin Systems.
+- **Music:** composed by Kenneth W. Arnold for the original game (1983). Both soundtracks, the MIDI and the C64 SID, play his score.
 - **Ports:** gdx-exodus and LairWare's port, as described under Lineage at the top.
 - **Font:** [Barlow Semi Condensed](https://github.com/jpt/barlow) (SIL Open Font License).
 - **Project history:** design notes, plans and the parity ledger are in [`docs/`](docs/). The git history holds the reasoning behind each change. Earlier versions of this README describe every ported rule in detail.

@@ -8,7 +8,7 @@ from the material below, which keeps its own terms.
 *Ultima III: Exodus* (1983), its design, story, names and original content
 are copyright Richard Garriott / Origin Systems and their successors
 (Electronic Arts). The MIDI soundtrack (`assets/sound/*.ogg`) is the
-original game's music, transcoded. The SID soundtrack
+original game's music, composed by Kenneth W. Arnold (1983), transcoded. The SID soundtrack
 (`assets/music/sid/*.ogg`) is the C64 release's music, composed by Kenneth
 W. Arnold (copyright 1983 Origin Systems): recordings of the game's own
 music driver and scores played by sidplayfp (libsidplayfp's reSIDfp

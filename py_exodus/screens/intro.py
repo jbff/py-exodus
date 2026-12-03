@@ -215,7 +215,8 @@ class IntroScreen(BaseScreen):
     #: The intro's copyright line: the game's left, the port's right (user
     #: 2026-11-23; was LairWare's baked "Origin Systems / Macintosh version"
     #: credits image). Ancestry and licences stay on the main menu.
-    CREDITS = ("Ultima III \u00a9 1983 Lord British / Richard Garriott", "py-exodus \u00a9 2026")
+    CREDITS = ("Ultima III \u00a9 1983 Lord British / Richard Garriott  \u00b7  Music by Kenneth W. Arnold",
+               "py-exodus \u00a9 2026")
 
     def _credits(self, rect: pygame.Rect) -> None:
         left, right = self.CREDITS
