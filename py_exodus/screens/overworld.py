@@ -1681,7 +1681,8 @@ class OverworldScreen(BaseScreen):
     def _cannon_sound_on(self) -> bool:
         """Whether the steps wait for their sounds (LairWare's synchronous
         PlaySoundFile): not without sound, and never under autoplay."""
-        if self.audio is None or not getattr(self.audio, "enabled", True):
+        if self.audio is None or not getattr(self.audio, "sfx_audible",
+                                             getattr(self.audio, "enabled", True)):
             return False
         return not realtime.autoplay_on(self)
 
