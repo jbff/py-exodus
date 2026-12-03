@@ -3,9 +3,15 @@ Settings screen changes and the command line can set for one run.
 
 They live in ``settings.json`` beside the saves (``paths.save_dir()``, so
 ``PY_EXODUS_SAVE_DIR`` moves it too). Precedence at start-up: a flag given
-on the command line wins for that run (``--c64`` stands for its five flags);
-otherwise the saved setting; otherwise the default. A missing, unreadable or
-corrupt file, or an unknown value in it, falls back to the defaults.
+on the command line wins for that run; otherwise the saved setting;
+otherwise the default. A missing, unreadable or corrupt file, or an unknown
+value in it, falls back to the defaults.
+
+"C64 original" (``c64``, the ``--c64`` flag) stands for its five options
+(``C64_VALUES``): while it is on they take the C64 values, except one given
+by name on the command line. Their own saved values are kept apart, so
+turning it off brings them back. Music and Sound effects (``music_on``,
+``sfx_on``) have no flags.
 
 Only ``__main__.main`` reads the file: batches and tests that build a
 ``GameApp`` themselves never see the player's settings.
@@ -43,15 +49,31 @@ class Option:
     default: str
 
 
+#: What "C64 original" (``--c64``) sets.
+C64_VALUES: dict[str, str] = {
+    "tiles": "c64", "music": "sid", "dungeon": "c64", "vignettes": "c64", "font": "c64",
+}
+
 #: The settings, in the Settings screen's order.
 OPTIONS: tuple[Option, ...] = (
+    Option("c64", "C64 original", {
+        "off": "each look and sound option set on its own",
+        "on": "the C64 original's tiles, music, dungeon, pictures and font",
+    }, "off"),
     Option("tiles", "Tile set", LAIRWARE_TILESETS, DEFAULT_TILESET),
-    Option("music", "Music", SOUNDTRACKS, DEFAULT_SOUNDTRACK),
+    Option("music", "Soundtrack", SOUNDTRACKS, DEFAULT_SOUNDTRACK),
     Option("dungeon", "Dungeon view", DUNGEON_VIEWS, DEFAULT_DUNGEON_VIEW),
     Option("vignettes", "Event pictures", VIGNETTE_SETS, DEFAULT_VIGNETTES),
     Option("font", "Message font", UI_FONTS, DEFAULT_UI_FONT),
+    Option("music_on", "Music", {
+        "on": "the music plays", "off": "no music",
+    }, "on"),
+    Option("sfx_on", "Sound effects", {
+        "on": "the sound effects play", "off": "no sound effects",
+    }, "on"),
 )
 OPTION_BY_KEY: dict[str, Option] = {o.key: o for o in OPTIONS}
+_ON_OFF = {"on": "On", "off": "Off"}
 
 #: How the Settings screen names a choice (the key itself when missing).
 DISPLAY_NAMES: dict[str, dict[str, str]] = {
@@ -63,6 +85,9 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "dungeon": {"stone": "Stone", "c64": "C64 wireframe"},
     "vignettes": {"ours": "py-exodus", "c64": "C64 scenes"},
     "font": {"barlow": "Barlow", "c64": "C64 8x8"},
+    "c64": _ON_OFF,
+    "music_on": _ON_OFF,
+    "sfx_on": _ON_OFF,
 }
 
 #: Descriptions the screen shows that read better than the --list text.
@@ -150,14 +175,31 @@ def save_settings(values: dict[str, str], path: Path | None = None) -> bool:
 def resolve_args(args: Any, saved: dict[str, str] | None = None) -> set[str]:
     """Fill each setting the command line left out (None on ``args``) from
     ``saved`` (default: the settings file). Returns the keys the command
-    line gave, which win for this run. Call after ``--c64`` is expanded."""
+    line gave, which win for this run (``c64`` for ``--c64``, and of its
+    five only those also given by name: ``args.named_settings``, which
+    ``parse_args`` records). ``args.c64`` ends True when the C64 original
+    is on, from the flag or the saved setting."""
     saved = load_settings() if saved is None else saved
+    named = getattr(args, "named_settings", None)
     given: set[str] = set()
+    c64_on = bool(getattr(args, "c64", False))
+    if c64_on:
+        given.add("c64")
+    else:
+        c64_on = saved.get("c64") == "on"
+    args.c64 = c64_on
     for option in OPTIONS:
+        if option.key == "c64":
+            continue
         value = getattr(args, option.key, None)
-        if value is not None:
+        by_name = value is not None and (
+            named is None or option.key not in C64_VALUES or option.key in named
+        )
+        if by_name:
             given.add(option.key)
             setattr(args, option.key, value.lower())
+        elif c64_on and option.key in C64_VALUES:
+            setattr(args, option.key, C64_VALUES[option.key])
         else:
             setattr(args, option.key, saved.get(option.key, option.default))
     return given
@@ -173,17 +215,34 @@ def current_values(asset_mgr: Any, audio: Any) -> dict[str, str]:
         values["font"] = getattr(asset_mgr, "ui_font", DEFAULT_UI_FONT)
     if audio is not None:
         values["music"] = getattr(audio, "soundtrack", DEFAULT_SOUNDTRACK)
+        values["music_on"] = "on" if getattr(audio, "music_on", True) else "off"
+        values["sfx_on"] = "on" if getattr(audio, "sfx_on", True) else "off"
+    # Not held by the assets or the audio: as saved (the Settings screen
+    # sets it on for --c64).
+    values["c64"] = load_saved().get("c64", "off")
     return values
 
 
 def apply_setting(key: str, value: str, asset_mgr: Any, audio: Any) -> None:
     """Put ``value`` of setting ``key`` into effect now: the tile set is
-    reloaded, the music switches soundtrack, and the dungeon view, event
-    pictures and message font are used by every screen built from here on
-    (the main menu builds a new game's screens)."""
+    reloaded, the music switches soundtrack or goes on or off, the sound
+    effects go on or off, and the dungeon view, event pictures and message
+    font are used by every screen built from here on (the main menu builds
+    a new game's screens). ``c64`` itself changes nothing here: the
+    Settings screen applies its five options one by one."""
     value = _valid(key, value)
     if value is None:
         raise ValueError(f"bad value for setting {key!r}")
+    if key == "c64":
+        return
+    if key in ("music_on", "sfx_on"):
+        if audio is not None:
+            fn = getattr(audio, f"set_{key}", None)
+            if callable(fn):
+                fn(value == "on")
+            else:
+                setattr(audio, key, value == "on")
+        return
     if key == "music":
         if audio is not None:
             fn = getattr(audio, "set_soundtrack", None)

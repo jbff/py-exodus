@@ -49,6 +49,8 @@ class GameApp:
         vignettes: str | None = None,
         font: str | None = None,
         stop_before_exodus: bool = False,
+        music_on: bool = True,
+        sfx_on: bool = True,
         **kwargs: Any,
     ) -> None:
         self.scale = scale
@@ -102,6 +104,9 @@ class GameApp:
             soundtrack=music or DEFAULT_SOUNDTRACK,
             sid_dir=self.asset_mgr.assets_dir / "music" / "sid",
         )
+        # The Settings screen's Music and Sound effects (on/off).
+        self.audio.music_on = music_on
+        self.audio.sfx_on = sfx_on
         set_cue_sink(self.audio)  # the sound effects game logic cues
 
         # State machine
@@ -324,12 +329,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "fight and see the ending yourself (F9 resumes it).",
     )
     args = parser.parse_args(argv)
+    from py_exodus.settings import C64_VALUES
+
+    # The five given by name (settings.resolve_args: they beat --c64 and
+    # the saved C64 original).
+    args.named_settings = {n for n in C64_VALUES if getattr(args, n) is not None}
     if args.c64:
         # User 2026-12-02: --c64 is short for the five C64 options; one given
         # by name as well keeps its own value.
-        for name in ("tiles", "music", "dungeon", "vignettes", "font"):
+        for name, value in C64_VALUES.items():
             if getattr(args, name) is None:
-                setattr(args, name, "sid" if name == "music" else "c64")
+                setattr(args, name, value)
     return args
 
 
@@ -397,6 +407,7 @@ def main(argv: list[str] | None = None) -> None:
         vignettes=args.vignettes.lower() if args.vignettes else None,
         font=args.font.lower() if args.font else None,
         stop_before_exodus=args.stop_before_exodus,
+        music_on=args.music_on == "on", sfx_on=args.sfx_on == "on",
     )
     app.state_machine.cli_settings = cli_settings
     try:

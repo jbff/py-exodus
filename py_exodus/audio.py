@@ -190,6 +190,13 @@ class AudioManager:
         self._event_frame: int = -1
         # While a long warble plays the music is paused, until this time.
         self._music_paused_until: float | None = None
+        # The Settings screen's Music and Sound effects (on/off), apart
+        # from ``enabled`` (the game's V command: all sound). Music off
+        # stops the song and plays none, but keeps the song the game asked
+        # for last (``_held_song``), so music back on picks it up.
+        self._music_on = True
+        self._sfx_on = True
+        self._held_song: int | None = None
         self._enabled = False
         self.enabled = enabled
 
@@ -208,6 +215,58 @@ class AudioManager:
         if self._enabled and not value:
             self.clear_sfx()
         self._enabled = value
+
+    @property
+    def music_on(self) -> bool:
+        return self._music_on
+
+    @music_on.setter
+    def music_on(self, value: bool) -> None:
+        """Music off stops the song playing and plays none until it is on
+        again, then the song the game asked for last starts."""
+        value = bool(value)
+        if value == self._music_on:
+            return
+        if not value:
+            held = self._wanted_song()
+            self.stop_music()
+            self._held_song = held
+            self._music_on = False
+            return
+        self._music_on = True
+        held, self._held_song = self._held_song, None
+        if held is not None and held != SONG_SILENCE and self.enabled:
+            self.play_song(held)
+
+    @property
+    def sfx_on(self) -> bool:
+        return self._sfx_on
+
+    @sfx_on.setter
+    def sfx_on(self, value: bool) -> None:
+        """Sound effects off silences the one playing, drops those waiting
+        and plays none: nothing waits on a sound (``sfx_busy`` is False)."""
+        value = bool(value)
+        if self._sfx_on and not value:
+            self.clear_sfx()
+        self._sfx_on = value
+
+    def set_music_on(self, value: bool) -> None:
+        self.music_on = value
+
+    def set_sfx_on(self, value: bool) -> None:
+        self.sfx_on = value
+
+    def _wanted_song(self) -> int | None:
+        """The song the game wants playing for good: the song kept, or the
+        one to follow a song played once."""
+        if self.current_song is None:
+            return None
+        if self._once and self.next_song is not None:
+            return self.next_song
+        if self._song_switch_at is not None and self.next_song is not None:
+            return self.next_song
+        return self.current_song
 
     def _ensure_mixer(self) -> bool:
         """Ensure pygame.mixer is initialized safely without failing in headless mode."""
@@ -286,7 +345,7 @@ class AudioManager:
         loops: int = -1,
         volume: float | None = None,
     ) -> bool:
-        if not self.enabled:
+        if not self.enabled or not self._music_on:
             return False
 
         file_path = self.resolve_sound_file(track_name)
@@ -378,6 +437,9 @@ class AudioManager:
         then = song if then is None else int(then)
         if not self.enabled:
             return False
+        if not self._music_on:
+            self._held_song = then  # music back on plays the song kept
+            return False
         if song == SONG_SILENCE:
             self.stop_music()
             if then != SONG_SILENCE:
@@ -414,6 +476,9 @@ class AudioManager:
         is kept. At once when no song plays."""
         song = int(song)
         if not self.enabled:
+            return
+        if not self._music_on:
+            self._held_song = song
             return
         if self.current_song in (None, SONG_SILENCE) or not self.music_busy():
             self.play_song(song)
@@ -510,6 +575,7 @@ class AudioManager:
         self._music_paused_since = None
         self._fallback_until = None
         self.current_song = self.next_song = None
+        self._held_song = None  # stopped stays stopped with music off too
         self._song_switch_at = None
         self._music_started = None
         if self._mixer_initialized:
@@ -569,8 +635,11 @@ class AudioManager:
         return self.music_volume
 
     def play_sfx(self, sfx_name: str, volume: float | None = None) -> bool:
-        """Load and play a sound effect with caching."""
+        """Load and play a sound effect with caching (none with sound
+        effects off; a music track asked for here follows Music)."""
         if not self.enabled:
+            return False
+        if not self._sfx_on and sfx_name.strip().lower() not in MUSIC_TRACKS:
             return False
 
         # Music invariant: mixer.music is the ONLY music stream. A request for
@@ -616,7 +685,10 @@ class AudioManager:
     SFX_WINDOW = 0.4
 
     def sfx_busy(self) -> bool:
-        """True while a sound effect plays or waits its turn."""
+        """True while a sound effect plays or waits its turn (never with
+        sound effects off)."""
+        if not self._sfx_on:
+            return False
         return time.monotonic() < self._sfx_busy_until or bool(self._sfx_queue)
 
     def _request_sfx(self, name: str, snd: Any, vol: float) -> bool:
@@ -717,7 +789,7 @@ class AudioManager:
         self._update_song()
         if not self._sfx_queue:
             return
-        if not self.enabled:
+        if not self.enabled or not self._sfx_on:
             self.clear_sfx()
             return
         if any(e[3] is not None and now > e[3] for e in self._sfx_queue):
@@ -749,6 +821,12 @@ class AudioManager:
     def get_sfx_volume(self) -> float:
         """Return current SFX volume."""
         return self.sfx_volume
+
+    @property
+    def sfx_audible(self) -> bool:
+        """Whether sound effects can be heard (sound on, sound effects on):
+        what waits on a sound's length waits only then."""
+        return self.enabled and self._sfx_on
 
     def sfx_length(self, name: str) -> float:
         """Seconds sound effect ``name`` plays (0.0 when it has no file)."""

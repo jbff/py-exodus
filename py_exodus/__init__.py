@@ -2,11 +2,11 @@
 
 import re
 
-__version__ = "1.0.0b2"
+__version__ = "1.0.0b4"
 
 
 def display_version(version: str = __version__) -> str:
-    """The version as players read it: "1.0.0b2" -> "1.0 beta 2",
+    """The version as players read it: "1.0.0b4" -> "1.0 beta 4",
     "1.0.0" -> "1.0", "1.2.3rc1" -> "1.2.3 rc 1"."""
     m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?", version)
     if m is None:

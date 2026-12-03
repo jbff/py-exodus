@@ -58,6 +58,9 @@ class StartScreen(BaseScreen):
         self.quit_requested: bool = False
         self.selected_idx = 0
         self.anim_time: float = 0.0
+        #: Each block's (top, bottom) on the screen last drawn: logo,
+        #: tagline, menu, footer.
+        self.layout: dict[str, tuple[int, int]] = {}
 
         # Title art (C64-style, assets/graphics/title)
         self.logo_image: pygame.Surface | None = None
@@ -123,11 +126,21 @@ class StartScreen(BaseScreen):
         "Java port gdx-exodus by Paul Antinori  \u00b7  Mac port by LairWare (Leon McNeill)",
     )
 
+    #: Gaps of the title screen at 960 pixels wide (the layout scales with
+    #: the width): logo to tagline, and the least room the menu keeps from
+    #: the tagline above and the footer below. The menu sits in the middle
+    #: of the space between the tagline and the footer.
+    TAGLINE_GAP = 22
+    MENU_MIN_GAP = 24
+    MENU_ROW_GAP = 4
+
     def render(self, surface: pygame.Surface) -> None:
         w, h = surface.get_width(), surface.get_height()
         surface.fill(EGA_BLACK)
         k = w / 960.0
         px = lambda v: max(1, int(round(v * k)))  # noqa: E731
+        #: Each block's (top, bottom) on the screen last drawn (tests).
+        layout: dict[str, tuple[int, int]] = {}
 
         def blit_pixel_art(img, times, y):
             """Whole-number nearest-neighbour scale: the art stays blocky."""
@@ -137,26 +150,38 @@ class StartScreen(BaseScreen):
             return y + sh
 
         y = px(6)
+        top = y
         if self.logo_image is not None:
             y = blit_pixel_art(self.logo_image, 2, y) + px(4)
         if self.exodus_image is not None:
-            y = blit_pixel_art(self.exodus_image, 3, y) + px(4)
+            y = blit_pixel_art(self.exodus_image, 3, y)
         else:
             t = get_hud_font(size=px(48), font_name="ultima.ttf").render(
                 "ULTIMA III: EXODUS", True, EGA_YELLOW)
             surface.blit(t, ((w - t.get_width()) // 2, y))
-            y += t.get_height() + px(10)
+            y += t.get_height()
+        layout["logo"] = (top, y)
 
+        y += px(self.TAGLINE_GAP)
+        top = y
         tag_font = get_hud_font(size=px(24), font_name="BarlowSemiCondensed-SemiBold.ttf")
         for line in ("From the depths of hell...", "...he comes for vengeance!"):
             t = tag_font.render(line, True, EGA_BRIGHT_RED)
             surface.blit(t, ((w - t.get_width()) // 2, y))
             y += t.get_height()
-        y += px(10)
+        layout["tagline"] = (top, y)
+        tag_bottom = y
+
+        # The footer: the key hint and the credits, at the bottom.
+        small = get_hud_font(size=px(14))
+        lines = [f"Arrows and Enter, or 1-{len(self.options)}"] + list(self.CREDITS)
+        yb = h - px(8) - len(lines) * small.get_linesize()
+        layout["footer"] = (yb, yb + len(lines) * small.get_linesize())
 
         menu_font = get_hud_font(size=px(24))
         # Game-over messaging when the whole party perished (Task 2 death flow).
         # Documented deviation: Java's start screen shows no game-over text.
+        rows: list[tuple[pygame.Surface, bool]] = []
         if self.game_over:
             turns = getattr(self.party, "moves", None)
             msg = (
@@ -164,23 +189,27 @@ class StartScreen(BaseScreen):
                 if turns is not None
                 else "Thy party has perished!"
             )
-            t = menu_font.render(msg, True, EGA_BRIGHT_RED)
-            surface.blit(t, ((w - t.get_width()) // 2, y))
-            y += t.get_height() + px(6)
-
+            rows.append((menu_font.render(msg, True, EGA_BRIGHT_RED), False))
         for i, (label, _) in enumerate(self.options):
             sel = i == self.selected_idx
-            t = menu_font.render(label, True, EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY)
+            rows.append((menu_font.render(
+                label, True, EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY), sel))
+        row_gap = px(self.MENU_ROW_GAP)
+        block = sum(t.get_height() for t, _ in rows) + row_gap * (len(rows) - 1)
+        # In the middle of the room between the tagline and the footer, but
+        # never closer to the tagline than the least gap.
+        room = yb - tag_bottom
+        y = tag_bottom + max(px(self.MENU_MIN_GAP), (room - block) // 2)
+        top = y
+        for t, sel in rows:
             x = (w - t.get_width()) // 2
             surface.blit(t, (x, y))
             if sel:
                 arrow = menu_font.render(">", True, EGA_BRIGHT_GREEN)
                 surface.blit(arrow, (x - arrow.get_width() - px(10), y))
-            y += t.get_height() + px(2)
+            y += t.get_height() + row_gap
+        layout["menu"] = (top, y - row_gap)
 
-        small = get_hud_font(size=px(14))
-        lines = [f"Arrows and Enter, or 1-{len(self.options)}"] + list(self.CREDITS)
-        yb = h - px(8) - len(lines) * small.get_linesize()
         for i, line in enumerate(lines):
             t = small.render(line, True, EGA_DARK_GRAY if i == 0 else EGA_LIGHT_GRAY)
             surface.blit(t, ((w - t.get_width()) // 2, yb + i * small.get_linesize()))
@@ -189,6 +218,7 @@ class StartScreen(BaseScreen):
 
         v = small.render(display_version(), True, EGA_DARK_GRAY)
         surface.blit(v, (w - v.get_width() - px(8), h - px(8) - v.get_height()))
+        self.layout = layout
 
     def _start_journey(self) -> None:
         """Begin or resume the adventure in the overworld.
