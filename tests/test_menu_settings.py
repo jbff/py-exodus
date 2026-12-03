@@ -458,3 +458,20 @@ def test_title_screen_blocks_never_overlap(pygame_setup, asset_mgr, size, game_o
     assert abs(above - below) <= max(2, round(2 * k))  # balanced
     if not game_over:
         assert above >= round(36 * k)  # clear breathing room at every size
+
+
+def test_main_menu_marks_the_choice_with_a_bar_not_an_arrow(pygame_setup, asset_mgr):
+    """User 2026-12-03: the chosen item is green on a dark green bar; no ">"."""
+    surface = pygame.Surface((960, 720))
+    screen = StartScreen(asset_mgr=asset_mgr)
+    screen.selected_idx = 4
+    screen.render(surface)
+    colour = pygame.Color(*StartScreen.MENU_BAR_COLOUR)
+    px = pygame.PixelArray(surface)
+    hits = [(x, y) for y in range(0, 720, 2) for x in range(0, 960, 4)
+            if surface.unmap_rgb(px[x, y]) == colour]
+    del px
+    assert hits
+    xs = [x for x, _ in hits]
+    # One bar, centred on the window.
+    assert abs((min(xs) + max(xs)) / 2 - 480) <= 4

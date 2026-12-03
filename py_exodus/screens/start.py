@@ -132,6 +132,7 @@ class StartScreen(BaseScreen):
     #: of the space between the tagline and the footer.
     TAGLINE_GAP = 22
     MENU_MIN_GAP = 24
+    MENU_BAR_COLOUR = (24, 72, 24)
     MENU_ROW_GAP = 4
 
     def render(self, surface: pygame.Surface) -> None:
@@ -201,12 +202,18 @@ class StartScreen(BaseScreen):
         room = yb - tag_bottom
         y = tag_bottom + max(px(self.MENU_MIN_GAP), (room - block) // 2)
         top = y
+        # The chosen row: green text on a dark green bar as wide as the
+        # widest item (user 2026-12-03: no ">" marker).
+        bar_w = max(t.get_width() for t, _ in rows[-len(self.options):]) + px(32)
+        bar_pad = max(1, row_gap // 2)
         for t, sel in rows:
             x = (w - t.get_width()) // 2
-            surface.blit(t, (x, y))
             if sel:
-                arrow = menu_font.render(">", True, EGA_BRIGHT_GREEN)
-                surface.blit(arrow, (x - arrow.get_width() - px(10), y))
+                bar = pygame.Rect(0, 0, bar_w, t.get_height() + bar_pad * 2)
+                bar.center = (w // 2, y + t.get_height() // 2)
+                pygame.draw.rect(surface, self.MENU_BAR_COLOUR, bar,
+                                 border_radius=max(1, px(4)))
+            surface.blit(t, (x, y))
             y += t.get_height() + row_gap
         layout["menu"] = (top, y - row_gap)
 
