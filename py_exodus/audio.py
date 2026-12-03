@@ -1,7 +1,10 @@
 """Audio manager for background music streaming and sound effects playback."""
 from __future__ import annotations
 
+import os
+import sys
 import time
+import types
 from collections import deque
 from pathlib import Path
 from typing import Any
@@ -14,6 +17,88 @@ try:
     _HAVE_SOUNDDEVICE = True
 except Exception:
     _HAVE_SOUNDDEVICE = False
+
+
+# --- SDL_mixer calls that must not hold the GIL ------------------------------
+#
+# pygame-ce 2.5.8's music.pause() and music.unpause() call Mix_PauseMusic /
+# Mix_ResumeMusic, which take SDL's audio lock, without releasing the GIL.
+# The audio thread holds that lock while a channel finishes, and pygame's
+# channel-done callback (endsound_callback) then waits for the GIL to drop
+# the finished Sound: a sound effect ending just as a warble pauses or
+# resumes the music froze the game (2026-12-03, a py-spy dump of the frozen
+# game). The same functions called through ctypes, on the SDL_mixer pygame
+# loaded, release the GIL for the call. Every other pygame mixer call the
+# game makes either releases the GIL itself or takes no lock.
+
+_mix_lib: Any = None  # the ctypes handle; False once none is to be had
+
+
+def _loaded_sdl_mixer() -> Any:
+    """The SDL_mixer library already loaded in this process (pygame's own,
+    frozen app or not), or None. Never loads another copy."""
+    import ctypes
+
+    if sys.platform == "win32":
+        k32 = ctypes.WinDLL("kernel32")
+        k32.GetModuleHandleW.restype = ctypes.c_void_p
+        k32.GetModuleHandleW.argtypes = [ctypes.c_wchar_p]
+        handle = k32.GetModuleHandleW("SDL2_mixer.dll")
+        return ctypes.CDLL("SDL2_mixer.dll", handle=handle) if handle else None
+    paths: list[str] = []
+    if sys.platform == "darwin":
+        dyld = ctypes.CDLL(None)
+        dyld._dyld_image_count.restype = ctypes.c_uint32
+        dyld._dyld_get_image_name.restype = ctypes.c_char_p
+        dyld._dyld_get_image_name.argtypes = [ctypes.c_uint32]
+        for i in range(dyld._dyld_image_count()):
+            name = dyld._dyld_get_image_name(i)
+            if name:
+                paths.append(os.fsdecode(name))
+    else:
+        with open("/proc/self/maps", encoding="utf-8", errors="replace") as maps:
+            fields = (line.split(None, 5) for line in maps)
+            paths = [f[5].strip() for f in fields if len(f) == 6]
+    for path in dict.fromkeys(paths):
+        if "SDL2_mixer" in os.path.basename(path):
+            try:
+                return ctypes.CDLL(path, mode=getattr(os, "RTLD_NOLOAD", 0))
+            except OSError:
+                continue
+    return None
+
+
+def _mix_call(func: str, fallback: Any) -> Any:
+    """Call SDL_mixer's ``func`` (no arguments; Mix_PauseMusic,
+    Mix_ResumeMusic) with the GIL released, in place of ``fallback``,
+    pygame's own call to it. The pygame call when it is not pygame's (a
+    test's stand-in), the mixer is not open, or no SDL_mixer is found."""
+    global _mix_lib
+    if not isinstance(fallback, types.BuiltinFunctionType):
+        return fallback()
+    try:
+        if not pygame.mixer.get_init():
+            return fallback()
+        if _mix_lib is None:
+            import ctypes
+
+            lib = _loaded_sdl_mixer()
+            if lib is not None:
+                # The copy pygame opened answers for the open device.
+                freq, fmt, chans = ctypes.c_int(), ctypes.c_uint16(), ctypes.c_int()
+                if not lib.Mix_QuerySpec(ctypes.byref(freq), ctypes.byref(fmt),
+                                         ctypes.byref(chans)):
+                    lib = None
+            _mix_lib = lib if lib is not None else False
+        if _mix_lib:
+            fn = getattr(_mix_lib, func)
+            fn.restype = None
+            fn.argtypes = []
+            return fn()
+    except Exception:
+        _mix_lib = False
+    return fallback()
+
 
 # Default track filename mapping (case-insensitive keys)
 MUSIC_TRACKS: dict[str, str] = {
@@ -315,7 +400,8 @@ class AudioManager:
                 self.current_track = str(file_path)
                 self._start_music_clock()
                 if self._music_paused_until is not None:
-                    music.pause()  # a long warble still plays: wait it out
+                    # a long warble still plays: wait it out
+                    _mix_call("Mix_PauseMusic", music.pause)
                     self._music_paused_since = time.monotonic()
                 return True
             except (NotImplementedError, AttributeError, pygame.error, Exception):
@@ -542,7 +628,7 @@ class AudioManager:
         if not self._mixer_initialized:
             return
         try:
-            pygame.mixer.music.pause()
+            _mix_call("Mix_PauseMusic", pygame.mixer.music.pause)
         except (NotImplementedError, AttributeError, pygame.error, Exception):
             pass
 
@@ -551,7 +637,7 @@ class AudioManager:
         if not self._mixer_initialized:
             return
         try:
-            pygame.mixer.music.unpause()
+            _mix_call("Mix_ResumeMusic", pygame.mixer.music.unpause)
         except (NotImplementedError, AttributeError, pygame.error, Exception):
             pass
 
