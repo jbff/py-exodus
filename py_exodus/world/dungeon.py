@@ -815,8 +815,14 @@ class DungeonCamera:
         # pillar and spout
         pygame.draw.rect(s, (140, 140, 150), (80, 66, 16, 52))
         pygame.draw.ellipse(s, (160, 160, 170), (70, 58, 36, 12))
-        for dx in (-10, 0, 10):
-            pygame.draw.arc(s, (150, 200, 255), (82 + dx - 12, 52, 24, 70), 0.2, 2.9, 1)
+        # Jets from the spout's centre (88, 60), arcing out to both sides
+        # and falling into the pool (y 118): y = 60 - 58u + 116u^2.
+        for spread in (14, 26, 38):
+            for side in (-1, 1):
+                pts = [(88 + side * spread * u / 12, 60 - 58 * u / 12 + 116 * (u / 12) ** 2)
+                       for u in range(13)]
+                pygame.draw.lines(s, (150, 200, 255), False, pts, 1)
+        pygame.draw.line(s, (200, 230, 255), (88, 60), (88, 52), 1)
         return s
 
     def _rod_picture(self, sigil: str) -> pygame.Surface:
