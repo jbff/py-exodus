@@ -8,7 +8,7 @@ C64 addresses are in the `ULT3`/`SUBS` binary unless a file is named (`SHNE`, `E
 
 | C64 | Shown | Why |
 |-----|-------|-----|
-| TLKE #5 `CE BE / WITH YOU.` | `PEACE BE WITH YOU.` | A bug on the 1983 disk: a terminator overwrote "\nPEA". TLKD #5 has the full line. |
+| TLKE #5 `CE BE / WITH YOU.` | `PEACE BE WITH YOU.` | Not a correction to the game: the extracted copy is a RAM artifact of an earlier edit. The full line is on the disk (TLKD #5). |
 | TLKL #6, #7 `FAUN` | `FAWN` | The town is Fawn (TLKK #5, #6, the same lines). |
 | Weapon table `HAND` | `HANDS` | The Ztats line `02-HANDS-(A)` ($6CC6) spells it in full. |
 | Monster table `D` | `DEVIL` | The table is cut short; the 16th dungeon monster is the Devil. |

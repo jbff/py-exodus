@@ -123,9 +123,9 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 **Auto-Combat** follows LairWare's auto-combat (heal the wounded, attack the nearest, step back when hurt), with a few additions: a lagging member gets the killing blows, casters below level 25 open with area spells, Wizards use area spells against big groups, and Wizards cast Fulgar at sea.
 
-**Full Autoplay** works through the game in steps: outfit the party, raid Death Gulch for gold, level up (including Lord British's level-ups), capture a frigate and dig up the Exotics, clear the dungeons for the Marks, sail through the whirlpool to Ambrosia for the Cards, then pass the Great Earth Serpent and win in the Castle of Death. It knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
+**Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid Death Gulch for gold to buy more levels and stats, then pass the Great Earth Serpent and win in the Castle of Death. It knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
 
-**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster). Over 500 seeds with that party (December 2026, 1.0 beta 4, no cheats), **413 won (83%)**, with a median winning game of about 71,000 steps. Other parties are untested and will likely do worse. Every loss was a party wipe; none looped or stalled. The wipes fell into five groups:
+**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster). Over 500 seeds with that party (December 2026, 1.0 beta 4, no cheats), **413 won (83%)**, with a median winning game of about 71,000 autoplay steps, or about 46,000 game turns (the count the game shows). Other parties are untested. Every loss was a party wipe; none looped or stalled. The wipes fell into five groups:
 
 | Wipes | What happened |
 |---|---|
@@ -150,16 +150,20 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | A swing at empty air prints `MISSED!` | C64 |
 | A shrine asks for another offering after `SHAZAM!` | C64 (LairWare takes one offering a visit) |
 | Perinian Depths level 4 has empty floor at (15,6) | C64 (its four mirrored quarters all have floor there) |
-| Messages, prompts and shop talk | C64's text, with a few slips in its data corrected |
+| Messages, prompts and shop talk | C64's text, with a few slips in its data corrected (Faun to Fawn, some misspellings and stray fragments) |
 | No spell menu: cast by the spell's letter from the spell book | C64 |
 | Druids regain 2 MP per tick | The Book of Lore |
 | Casters start with full MP | py-exodus choice (LairWare starts at 0) |
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |
 | Wandering monsters spawn as in the original | Original U3 (gdx-exodus had a bug); a new game starts with none, as in LairWare |
 | The game ends when Exodus falls, with an added victory page | The 8-bit originals (LairWare lets you play on) |
-| LairWare bugs not copied: trap avoided on a good DEX roll, force fields need the Mark of Force on every living member, a cancelled Fal Divi costs nothing more, the rod doesn't mark the dead | The evident intent |
+| A dungeon trap is avoided on a good DEX roll | LairWare bug fixed: it avoids the trap on a failed roll |
+| A force field lets the party through only when every living member has the Mark of Force | LairWare bug fixed: one marked member early in the party lets everyone through |
+| Cancelling Fal Divi's second spell costs nothing more | LairWare bug fixed: a cancel charges 70 MP |
+| The red-hot rod doesn't brand the dead | LairWare bug fixed: it brands any member, dead or alive |
 | A healer asks whom before taking gold, and charges only when the cure works | py-exodus choice (LairWare takes the gold first) |
-| No starter party, no Magical Orbs, JSON saves, `Q` saves only on Sosaria, a shopkeeper asks each question once, wind named in words | py-exodus choices |
+| `Q` saves only on Sosaria | C64 |
+| No starter party; saves in JSON | py-exodus choices |
 | The dungeon's Stone view and the event pictures | py-exodus's own look; the C64's are optional |
 
 Everything else follows full logic audits against LairWare's Mac port and the C64 original; where those two differ and nothing above covers it, py-exodus follows LairWare. The decisions and audit notes are in [`docs/`](docs/), and small known differences are listed in [`docs/analysis/known-differences.md`](docs/analysis/known-differences.md).
