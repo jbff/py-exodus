@@ -277,8 +277,13 @@ def cast_spell(
     occupied: Callable[[int, int], bool] | None = None,
     cleric_spell: Spell | None = None,
     _via_fal_divi: bool = False,
+    misplaced: bool = False,
 ) -> SpellResult:
     """Cast a spell by caster, validating MP, profession, target, and location.
+
+    ``misplaced`` tells it the prompt flow found the spell (for Fal Divi,
+    its cleric spell) barred in this place (spell_menu.castable_here) when
+    ``world_map`` cannot say.
 
     ``cleric_spell`` is FAL_DIVI's ClericChoose letter: LairWare case 9
     (UltimaSpellCombat.c:231-235) has the same caster cast it through
@@ -328,7 +333,13 @@ def cast_spell(
     if target_dir is not None:
         dir_val = target_dir if isinstance(target_dir, Direction) else Direction.from_name_or_key(target_dir)
 
-    if resolved_spell in PROJECTILE_SPELLS and dir_val is None:
+    # The wrong place for the spell (C64 ULT3 $53E3-$57EF, USER RULING
+    # 2026-12-04, ledger P-14): the C64 takes the MP first and then prints
+    # FAILED! ($57EF, SFX $FA) for a spell cast where it cannot work, so
+    # the MP is spent. A misplaced cast asks for no direction or target.
+    wrong_place = (misplaced and resolved_spell != Spell.FAL_DIVI) or _wrong_place(resolved_spell, arena, world_map, active_party)
+
+    if resolved_spell in PROJECTILE_SPELLS and dir_val is None and not wrong_place:
         # REFUSED (Task 4): Java's no-direction gate (SpellUtil.java:40-57) —
         # the directional-cancel case stays NON-consuming.
         return SpellResult(
@@ -350,26 +361,6 @@ def cast_spell(
             executed=False,
         )
 
-    # 6. Repond / Pontori battle latch (LairWare UltimaSpellCombat.c:191,
-    #    253-261): the monster type is tested first, so a wrong-type cast
-    #    reaches the effect and fails there, latch untouched. With the right
-    #    type and the battle's latch already set (any caster's earlier try),
-    #    LW fails the cast; the port refuses it at the attempt ("Can't!",
-    #    user ruling 3, ledger P-14). The latch is set in the effect.
-    is_free_combat_spell = resolved_spell in (Spell.REPOND, Spell.PONTORI)
-    if (
-        arena is not None
-        and is_free_combat_spell
-        and _repond_pontori_targets(resolved_spell, arena)
-        and getattr(arena, _latch_name(resolved_spell), False)
-    ):
-        return SpellResult(
-            success=False,
-            message="CAN'T!",
-            spell=resolved_spell,
-            executed=False,
-        )
-
     # 7. NEGATE aura blocks all casting with mana unspent
     #    (Java SpellUtil.java:73-76 — the deductive adjustMagic comes after).
     aura = getattr(active_party, "aura", None)
@@ -382,54 +373,10 @@ def cast_spell(
             executed=False,
         )
 
-    # 8. Check location permissions if environment is specified — REFUSED (Task 4)
-    if arena is not None:
-        if not resolved_spell.can_cast_location(MapType.COMBAT):
-            return SpellResult(
-                success=False,
-                message="NOT HERE!",
-                spell=resolved_spell,
-                executed=False,
-            )
-    elif world_map is not None:
-        m_type = getattr(world_map, "map_type", None)
-        if m_type is None and hasattr(world_map, "dmap"):
-            m_type = getattr(world_map.dmap, "map_type", None)
-        if isinstance(m_type, str):
-            try:
-                m_type = MapType(m_type)
-            except ValueError:
-                m_type = None
-        if m_type and not resolved_spell.can_cast_location(m_type):
-            return SpellResult(
-                success=False,
-                message="NOT HERE!",
-                spell=resolved_spell,
-                executed=False,
-            )
-
-    # LairWare UltimaSpellCombat.c:212: `(Party[1] == 0x16 && Party[16] == 0)`
-    # fails Dag Acron aboard ship while Exodus stands; refused at the attempt
-    # (user ruling 3), no MP spent. Exodus never stands fallen in play (the
-    # game ends there, user ruling 2026-11-25), so aboard ship it always fails.
-    if (
-        resolved_spell == Spell.DAG_ACRON
-        and getattr(active_party, "transport", None) == Transport.SHIP
-    ):
-        return SpellResult(success=False, message="NOT HERE!", spell=resolved_spell, executed=False)
-
-    # LairWare DownLevel (UltimaSpellCombat.c:594-597): `if (dungeonLevel >
-    # 6) { Failed(); return; }` - no going below the eighth level; refused at
-    # the attempt (user ruling 3), no MP spent.
-    if resolved_spell in (Spell.DOR_ACRON, Spell.REC_DU) and world_map is not None:
-        dmap = getattr(world_map, "dmap", None)
-        if dmap is not None and getattr(world_map, "z", 0) >= getattr(dmap, "levels", 8) - 1:
-            return SpellResult(success=False, message="NOT HERE!", spell=resolved_spell, executed=False)
-
-    # 9. Pre-validate targeted restorative spells before consuming MP
-    # REFUSED (Task 4) on each branch: the gate fires BEFORE the effect and
-    # the MP deduct.
-    if resolved_spell == Spell.SANCTU:
+    # 9. Sanctu and Sanctu Mani still refuse a target who is dead, in ashes
+    # or at full HP before any MP is spent (not part of the 2026-12-04
+    # ruling; the C64 has no target check for them).
+    if resolved_spell in (Spell.SANCTU, Spell.SANCTU_MANI) and not wrong_place:
         if target_char.is_dead() or target_char.status in (Status.DEAD, Status.ASH, Status.ASHES):
             return SpellResult(
                 success=False,
@@ -441,49 +388,6 @@ def cast_spell(
             return SpellResult(
                 success=False,
                 message=f"{target_char.name} is already at full health.",
-                spell=resolved_spell,
-                executed=False,
-            )
-
-    elif resolved_spell == Spell.ALCORT:
-        if target_char.status not in (Status.POISON, Status.POISONED):
-            return SpellResult(
-                success=False,
-                message=f"{target_char.name} is not poisoned.",
-                spell=resolved_spell,
-                executed=False,
-            )
-
-    elif resolved_spell == Spell.SANCTU_MANI:
-        if target_char.is_dead() or target_char.status in (Status.DEAD, Status.ASH, Status.ASHES):
-            return SpellResult(
-                success=False,
-                message=f"Cannot heal {target_char.name} (dead or ashes).",
-                spell=resolved_spell,
-                executed=False,
-            )
-        if target_char.hp >= target_char.max_hp:
-            return SpellResult(
-                success=False,
-                message=f"{target_char.name} is already at full health.",
-                spell=resolved_spell,
-                executed=False,
-            )
-
-    elif resolved_spell == Spell.SURMANDUM:
-        if target_char.status != Status.DEAD:
-            return SpellResult(
-                success=False,
-                message=f"{target_char.name} is not dead.",
-                spell=resolved_spell,
-                executed=False,
-            )
-
-    elif resolved_spell == Spell.ANJU_SERMANI:
-        if target_char.status not in (Status.ASH, Status.ASHES):
-            return SpellResult(
-                success=False,
-                message=f"{target_char.name} is not in ashes.",
                 spell=resolved_spell,
                 executed=False,
             )
@@ -491,10 +395,22 @@ def cast_spell(
     # 10. Deduct MP and flag free spell usage
     caster_char.mp = max(0, caster_char.mp - mp_cost)
 
+    # C64 FAILED! after the MP (USER RULING 2026-12-04, ledger P-14): the
+    # wrong place (a combat spell out of combat, Surmandum or Anju Sermani
+    # in combat, a dungeon spell outside one, Dag Acron off the surface or
+    # at sea, Dor Acron / Rec Du on the eighth level), or the wrong target
+    # (Alcort on a member who is not poisoned, Surmandum on one who is not
+    # dead, Anju Sermani on one who is not ashes). LairWare does the same
+    # (UltimaSpellCombat.c:89-118 charges, then Failed()).
+    if wrong_place or _wrong_target(resolved_spell, target_char):
+        return _named(resolved_spell, SpellResult(
+            success=False, message="FAILED!", spell=resolved_spell, executed=True,
+        ))
+
     if resolved_spell == Spell.FAL_DIVI:
         return _named(resolved_spell, _fal_divi(
             cleric_spell, caster, caster_char, target_dir, arena, world_map,
-            target_member, active_party, position, occupied,
+            target_member, active_party, position, occupied, misplaced,
         ))
 
     # 11. Execute spell effect
@@ -510,6 +426,54 @@ def cast_spell(
         position=position,
         occupied=occupied,
     ))
+
+
+def _map_type_of(world_map: Any) -> MapType | None:
+    """The cast's map type (a DungeonState wrapper is unwrapped through
+    ``dmap``)."""
+    m_type = getattr(world_map, "map_type", None)
+    if m_type is None and hasattr(world_map, "dmap"):
+        m_type = getattr(world_map.dmap, "map_type", None)
+    if isinstance(m_type, str):
+        try:
+            m_type = MapType(m_type)
+        except ValueError:
+            m_type = None
+    return m_type
+
+
+def _wrong_place(spell: Spell, arena: Any, world_map: Any, party: Any) -> bool:
+    """True when the spell cannot work here (the C64 FAILED!s it after the
+    MP is taken): the location mask, Dag Acron aboard ship (C64 ``$0E ==
+    $16``; LairWare UltimaSpellCombat.c:212), Dor Acron / Rec Du on the
+    eighth level (C64 ``$23 >= 7``; LairWare DownLevel 594-597)."""
+    if arena is not None:
+        if not spell.can_cast_location(MapType.COMBAT):
+            return True
+    elif world_map is not None:
+        m_type = _map_type_of(world_map)
+        if m_type and not spell.can_cast_location(m_type):
+            return True
+    if spell == Spell.DAG_ACRON and getattr(party, "transport", None) == Transport.SHIP:
+        return True
+    if spell in (Spell.DOR_ACRON, Spell.REC_DU) and world_map is not None:
+        dmap = getattr(world_map, "dmap", None)
+        if dmap is not None and getattr(world_map, "z", 0) >= getattr(dmap, "levels", 8) - 1:
+            return True
+    return False
+
+
+def _wrong_target(spell: Spell, target_char: Any) -> bool:
+    """The C64's target checks (SPELLS.md): Alcort needs a poisoned member,
+    Surmandum a dead one, Anju Sermani one in ashes."""
+    status = getattr(target_char, "status", None)
+    if spell == Spell.ALCORT:
+        return status not in (Status.POISON, Status.POISONED)
+    if spell == Spell.SURMANDUM:
+        return status != Status.DEAD
+    if spell == Spell.ANJU_SERMANI:
+        return status not in (Status.ASH, Status.ASHES)
+    return False
 
 
 def _named(spell: Spell, res: SpellResult) -> SpellResult:
@@ -532,6 +496,7 @@ def _fal_divi(
     party: Party | None,
     position: tuple[int, int] | None,
     occupied: Callable[[int, int], bool] | None,
+    misplaced: bool = False,
 ) -> SpellResult:
     """LairWare Fal Divi (UltimaSpellCombat.c:231-235) after its 45 MP:
 
@@ -558,6 +523,7 @@ def _fal_divi(
         position=position,
         occupied=occupied,
         _via_fal_divi=True,
+        misplaced=misplaced,
     )
     res.executed = True
     return res
@@ -570,7 +536,13 @@ def _latch_name(spell: Spell) -> str:
 
 def _free_spell_roll_fails(spell: Spell, arena: Any) -> bool:
     """LairWare UltimaSpellCombat.c:195-199 / 262-266: set the battle latch,
-    then ``if (RandNum(0, 255) < 128) { Failed(); return; }``."""
+    then ``if (RandNum(0, 255) < 128) { Failed(); return; }``.
+
+    A second Repond or Pontori in the same fight (the latch already set)
+    is FAILED! with the cast spent (C64 ``$54A1`` / ``$5667``, USER RULING
+    2026-12-04; it used to be refused beforehand)."""
+    if getattr(arena, _latch_name(spell), False):
+        return True
     setattr(arena, _latch_name(spell), True)
     return random.randrange(256) < 128
 
@@ -1265,8 +1237,9 @@ def prompt_cast_party(
     2. ``SPELL TYPE W/C-`` for a Druid or Ranger.
     3. ``WIZARD SPELL-`` / ``CLERIC SPELL-``: the letter from the spell book.
        No menu is shown (USER RULING 2026-12-02); a key outside A-P asks
-       again. A spell barred here: ``NOT HERE!``; too dear: ``M.P. TOO
-       LOW!`` (both before anything is spent).
+       again. Too dear: ``M.P. TOO LOW!`` (nothing spent). A spell that
+       cannot work here is cast anyway: the MP goes and it prints
+       ``FAILED!`` (C64, USER RULING 2026-12-04).
     4. ``DIRECT-`` for a missile, ``HEAL WHOM?-`` / ``CURE WHOM?-`` /
        ``RESURRECT WHOM?-`` / ``RECALL WHOM?-`` for a restoring spell.
     5. cast_spell(...); VIEDA calls ``view_callback``, a spell that leaves
@@ -1286,6 +1259,7 @@ def prompt_cast_party(
         TARGET_PROMPTS,
         ask_discipline,
         ask_letter,
+        castable_here,
     )
 
     # The cast's place is the caller's map type (a DungeonState wrapper is
@@ -1338,6 +1312,7 @@ def prompt_cast_party(
                 target: Any | None = None,
                 direction: Direction | None = None,
                 cleric: Spell | None = None,
+                misplaced: bool = False,
             ) -> None:
                 res = cast_spell(
                     spell=found_spell,
@@ -1349,6 +1324,7 @@ def prompt_cast_party(
                     position=position,
                     occupied=occupied,
                     cleric_spell=cleric,
+                    misplaced=misplaced,
                 )
                 if res.message:
                     text_log.add_message(res.message)
@@ -1362,7 +1338,11 @@ def prompt_cast_party(
 
             def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
                 """The target or direction the (cleric) spell needs."""
-                if prompt_spell in TARGETED_MEMBER_SPELLS:
+                if not castable_here(prompt_spell, context):
+                    # The wrong place: the MP goes and it FAILED!s, with no
+                    # direction or target asked (USER RULING 2026-12-04).
+                    _dispatch(None, cleric=cleric, misplaced=True)
+                elif prompt_spell in TARGETED_MEMBER_SPELLS:
                     def _on_target(target_str: str) -> None:
                         try:
                             t_idx = int(target_str.strip()) - 1

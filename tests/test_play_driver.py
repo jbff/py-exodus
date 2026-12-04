@@ -14,7 +14,7 @@ import random
 import re
 
 from py_exodus.assets import AssetManager
-from py_exodus.constants import Profession, Sex, Status
+from py_exodus.constants import Profession, Sex, Spell, Status
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.save_system import SaveSystem
@@ -217,29 +217,23 @@ class TestActiveTurnMarker:
         assert session.active_member == "Cora"
         assert session.screen.arena.round_count == before_round
 
-    def test_attempt_location_refusal_returns_the_turn_and_marks_it_again(
-        self, asset_mgr
-    ):
-        """USER-DIRECTED RULING (2026-11-15): pressing a VALID fixed letter
-        whose spell fails canCastLocation -> "NOT HERE!", NOT executed (no
-        cast, no mana) — the menu disarms and the turn returns to the SAME
-        member (marker repeat, no member advance, no monster phase). B is
-        APPAR_UNEM ALWAYS; the combat context refuses it (mask lacks the
-        combat bit, Constants.java:710)."""
+    def test_barred_spell_in_combat_fails_and_spends_the_turn(self, asset_mgr):
+        """USER RULING 2026-12-04 (C64 $57EF): a VALID fixed letter whose
+        spell cannot work in battle (B, APPAR UNEM, has no combat bit) is
+        cast anyway: its MP goes, it prints FAILED!, and the turn is spent
+        (a lone member's turn comes round again next round)."""
         session = PlaySession(asset_mgr).start(party=_cleric_party(mp=99))
         session.enter_combat(creature_tile="orc", context_map_id=2, monster_count=1)
         session.press("C")
         before = session.transcript
         before_round = session.screen.arena.round_count
 
-        session.press("B")  # APPAR_UNEM, the fixed B — refused in combat
+        session.press("B")  # APPAR_UNEM, the fixed B — barred in combat
         added = session.transcript[len(before):]
-        assert any("NOT HERE!" in line for line in added), added
-        assert not any("FAILED" in line for line in added), added
-        assert sum("Cora's turn." in line for line in added) == 1, added
-        assert session.active_member == "Cora"
-        assert session.screen.arena.round_count == before_round
-        assert not session.is_waiting_for_input
+        assert any("FAILED!" in line for line in added), added
+        assert not any("NOT HERE!" in line for line in added), added
+        assert session.screen.arena.party.members[0].mp == 99 - Spell.APPAR_UNEM.cost
+        assert session.screen.arena.round_count > before_round
 
     def test_invalid_attack_direction_cancel_marks_the_turn_again(self, asset_mgr):
         fighters = Party()
@@ -404,12 +398,14 @@ class TestCombatCastFlow:
         assert session.screen.text_log.current_prompt == "CLERIC SPELL-"
         assert session.screen.arena.round_count == before_round
 
-        # (2) a fixed letter the combat context refuses: "NOT HERE!" —
-        # no cast, no mana, disarm, turn retained.
+        # (2) a fixed letter barred in combat, unaffordable: the MP check
+        # comes first (C64 $53E3), so "M.P. TOO LOW!" — no cast, turn
+        # retained (a barred letter the caster can afford FAILED!s with the
+        # MP spent, USER RULING 2026-12-04).
         before = session.transcript
         session.press("B")  # APPAR_UNEM ALWAYS at B
         added = session.transcript[len(before):]
-        assert any("NOT HERE!" in line for line in added), added
+        assert any("M.P. TOO LOW!" in line for line in added), added
         assert not any("FAILED" in line for line in added), added
         assert not session.is_waiting_for_input
         assert session.screen.arena.round_count == before_round
@@ -558,21 +554,18 @@ class TestClericCombatCastLoopRegression:
         session.press("C")
         assert "[prompt] CLERIC SPELL-" in session.transcript
 
-        # (2a) B in combat: a VALID fixed letter whose spell the context
-        # refuses -> "NOT HERE!" — NOT executed (no cast, no mana, no
-        # "FAILED"), the menu DISARMS, and the turn is untouched: the SAME
-        # member keeps it (the marker repeats once), no member advance, no
-        # monster phase.
+        # (2a) B in combat: a VALID fixed letter whose spell cannot work in
+        # battle is cast anyway: the MP goes and it prints FAILED! (C64
+        # $57EF, USER RULING 2026-12-04), and the turn is spent.
         before = session.transcript
-        before_round = session.screen.arena.round_count
+        mp_before = session.party.members[0].mp
         session.press("B")
         added = session.transcript[len(before):]
-        assert any("NOT HERE!" in line for line in added), added
-        assert not any("FAILED" in line for line in added)
+        assert any("FAILED!" in line for line in added), added
+        assert not any("NOT HERE!" in line for line in added), added
+        assert session.party.members[0].mp == mp_before - Spell.APPAR_UNEM.cost
         assert not session.is_waiting_for_input
-        assert sum("Cora's turn." in line for line in added) == 1, added
-        assert session.active_member == "Cora"
-        assert session.screen.arena.round_count == before_round
+        before_round = session.screen.arena.round_count
 
         # (2b) a non-letter key asks again (C64).
         session.press("C")

@@ -248,7 +248,8 @@ def test_appar_unem_dungeon_opens_nothing_at_a_neighbouring_chest(cleric_party):
 def test_free_combat_spell_limits(asset_mgr, cleric_party, monkeypatch):
     """PONTORI and REPOND get one try per battle, whoever casts it: the
     g56E7 latch (UltimaSpellCombat.c:257-262), cleared at each combat start
-    (:871). A second caster, or the same one, is refused ("CAN'T!")."""
+    (:871). A second caster, or the same one, FAILED!s (C64 $5667, USER
+    RULING 2026-12-04)."""
     import random as _random
 
     # 128 passes the 50% roll; 128 & 3 == 0 then spares every skeleton, so
@@ -273,8 +274,8 @@ def test_free_combat_spell_limits(asset_mgr, cleric_party, monkeypatch):
 
     for caster in (caster1, caster2):
         res = cast_spell(spell=Spell.PONTORI, caster=caster, arena=arena, party=cleric_party)
-        assert not res.success
-        assert "CAN'T!" in res.message
+        assert not res.success and res.executed
+        assert "FAILED!" in res.message
 
     arena2 = CombatArena(
         party=cleric_party,
@@ -339,7 +340,8 @@ def test_dor_acron_descends(cleric_party):
 
 def test_dor_acron_refused_on_bottom_level(cleric_party):
     """LW DownLevel (UltimaSpellCombat.c:594-597) fails on the eighth level;
-    refused at the attempt (ruling 3): the party stays put on z=7."""
+    the MP goes and it FAILED!s (C64, USER RULING 2026-12-04): the party
+    stays put on z=7."""
     state = _dungeon(cleric_party, z=7)
     res = cast_spell(
         spell=Spell.REC_DU,
@@ -347,7 +349,7 @@ def test_dor_acron_refused_on_bottom_level(cleric_party):
         party=cleric_party,
         world_map=state,
     )
-    assert not res.success and res.message == "NOT HERE!"
+    assert not res.success and res.message.endswith("FAILED!")
     assert state.z == 7
     assert (state.x, state.y) == (8, 8)
 

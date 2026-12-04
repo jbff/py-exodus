@@ -547,8 +547,10 @@ def test_teleport_spell_in_combat(asset_mgr, conflict_map):
     start_pos = arena.player_positions[0]
 
     res = cast_spell(Spell.DAG_ACRON, caster=party.members[0], arena=arena)
-    assert not res.success
-    assert res.message == "NOT HERE!"
+    # USER RULING 2026-12-04 (C64): the MP goes, then FAILED!.
+    assert not res.success and res.executed
+    assert res.message.endswith("FAILED!")
+    assert party.members[0].mp == 50 - 30
     assert arena.player_positions[0] == start_pos
 
 
@@ -600,7 +602,8 @@ def test_incapacitated_caster_cannot_cast():
 
 
 def test_targeted_spells_validation_failures():
-    """Restorative and life spells validate target condition before MP spend."""
+    """Sanctu and Sanctu Mani refuse a target before the MP; Alcort,
+    Surmandum and Anju Sermani spend it and FAILED! (C64)."""
     cleric = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC, wisdom=50, mp=90)
     healthy = Character("Healthy", "M", Race.HUMAN, Profession.FIGHTER, hp=100, max_hp=100)
     dead_char = Character("DeadChar", "M", Race.HUMAN, Profession.FIGHTER, hp=0, status=Status.DEAD)
@@ -617,20 +620,26 @@ def test_targeted_spells_validation_failures():
     assert not res_major_dead.success
     assert "cannot heal" in res_major_dead.message.lower()
 
+    # The C64 takes the MP, then FAILED!s a wrong target (USER RULING
+    # 2026-12-04, ledger P-14).
     # Curing non-poisoned
     res_cure = cast_spell(Spell.ALCORT, caster=cleric, target_member=healthy)
-    assert not res_cure.success
-    assert "not poisoned" in res_cure.message.lower()
+    assert not res_cure.success and res_cure.executed
+    assert res_cure.message.endswith("FAILED!")
+    assert cleric.mp == 90 - 35
 
     # Resurrecting living character
+    cleric.mp = 90
     res_resurrect = cast_spell(Spell.SURMANDUM, caster=cleric, target_member=healthy)
-    assert not res_resurrect.success
-    assert "not dead" in res_resurrect.message.lower()
+    assert not res_resurrect.success and res_resurrect.message.endswith("FAILED!")
+    assert cleric.mp == 90 - 65
 
     # Recalling non-ashes character
+    cleric.mp = 90
     res_recall = cast_spell(Spell.ANJU_SERMANI, caster=cleric, target_member=dead_char)
-    assert not res_recall.success
-    assert "not in ashes" in res_recall.message.lower()
+    assert not res_recall.success and res_recall.message.endswith("FAILED!")
+    assert cleric.mp == 90 - 75
+    assert dead_char.status == Status.DEAD
 
 
 def test_hybrid_professions_casting():

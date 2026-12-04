@@ -153,6 +153,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Perinian Depths level 4 has empty floor at (15,6) | C64 (its four mirrored quarters all have floor there) |
 | Messages, prompts and shop talk | C64's text, with a few slips in its data corrected (Faun to Fawn, some misspellings and stray fragments) |
 | No spell menu: cast by the spell's letter from the spell book | C64 |
+| A spell cast in the wrong place or on the wrong target spends its MP and prints `FAILED!` | C64 and LairWare |
 | Druids regain 2 MP per tick | The Book of Lore |
 | Casters start with full MP | py-exodus choice (LairWare starts at 0) |
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |

@@ -15,16 +15,18 @@ Letters are fixed (USER RULING 2026-11-15: B is always APPAR UNEM): each
 discipline holds its 16 spells at the original's alphabetical A-P letters,
 the Spell enum's ``code``. A key outside A-P asks again (LairWare
 ClericChoose / WizardChoose, UltimaSpellCombat.c:140-174, loop until a
-letter); Esc cancels. A letter whose spell cannot be cast here is refused at
-the attempt with "NOT HERE!" (no cast, no MP), and an unaffordable one with
-"M.P. TOO LOW!" before any target or direction is asked.
+letter); Esc cancels. An unaffordable letter is refused with "M.P. TOO LOW!"
+before any target or direction is asked. A letter whose spell cannot be cast
+here is cast anyway, as on the C64 (USER RULING 2026-12-04): the MP is taken
+and it prints FAILED!, with no target or direction asked.
 """
 
 from typing import Any
 
 from py_exodus.constants import MapType, Spell
 
-#: Refused at the attempt: the spell's location mask excludes this place.
+#: No longer returned by letter_resolution: a misplaced spell now FAILED!s
+#: with the MP spent (USER RULING 2026-12-04). Kept for older callers.
 LOCATION_REFUSAL = "NOT HERE!"
 #: Not a letter of the discipline: the caller asks again (no message).
 UNKNOWN_LETTER_REFUSAL = ""
@@ -90,10 +92,11 @@ def letter_resolution(
 ) -> tuple[Spell, None] | tuple[None, str]:
     """Classify a pressed key against the fixed letters for this place.
 
-    ``(Spell, None)`` when the cast may go on; ``(None,
-    UNKNOWN_LETTER_REFUSAL)`` for a key that is not one of the letters (the
-    caller asks again); ``(None, LOCATION_REFUSAL)`` for a letter whose
-    spell cannot be cast here. Raises ``ValueError`` for an unknown context.
+    ``(Spell, None)`` when the cast may go on (also where the spell cannot
+    work: the C64 takes the MP and FAILED!s it, USER RULING 2026-12-04;
+    see :func:`castable_here`); ``(None, UNKNOWN_LETTER_REFUSAL)`` for a key
+    that is not one of the letters (the caller asks again). Raises
+    ``ValueError`` for an unknown context.
     """
     try:
         map_type = _CONTEXT_MAPTYPES[str(context).strip().lower()]
@@ -104,9 +107,15 @@ def letter_resolution(
     found = next((s for code, s in entries if code == key), None)
     if found is None:
         return None, UNKNOWN_LETTER_REFUSAL
-    if not (map_type.mask & found.location_mask):
-        return None, LOCATION_REFUSAL
     return found, None
+
+
+def castable_here(spell: Spell, context: str) -> bool:
+    """Whether the spell's location mask allows it in this place. A cast
+    that does not goes straight to FAILED! (MP spent) with no direction or
+    target asked."""
+    map_type = _CONTEXT_MAPTYPES.get(str(context).strip().lower())
+    return map_type is None or bool(map_type.mask & spell.location_mask)
 
 
 def ask_discipline(text_log: Any, types: list[str], on_discipline) -> None:

@@ -727,18 +727,10 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     assert not arena.is_party_round_done
     arena.party.members[0].mp = 50
 
-    # "CAN'T!" spent-latch gate (LW g56E7, A-02; refused at the attempt,
-    # P-14) — pre-execution refusal: executed=False
+    # A second Pontori in the fight (LW g56E7, C64 $5667) is no longer a
+    # refusal: it FAILED!s with the turn spent (USER RULING 2026-12-04,
+    # P-14); see test_per_battle_latch_failed_cast_consumes_the_turn.
     arena.active_party_member_idx = 1
-    arena.pontori_latch = True
-    res = arena.execute_turn(Action.cast(Spell.PONTORI))
-    assert not res.success
-    assert res.message == "CAN'T!"
-    assert res.spell_res.executed is False
-    assert res.consume_turn is False
-    assert arena.active_party_member_idx == 1
-    assert not arena.is_party_round_done
-    arena.pontori_latch = False
 
     # NEGATE gate (SpellUtil.java:73-76): mana stays unspent AND turn unspent
     # — pre-execution refusal: executed=False

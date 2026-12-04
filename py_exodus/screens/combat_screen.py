@@ -34,6 +34,7 @@ from py_exodus.spell_menu import (
     TARGET_PROMPTS,
     ask_discipline,
     ask_letter,
+    castable_here,
 )
 from py_exodus.constants import (
     COMBAT_HEIGHT,
@@ -438,9 +439,10 @@ class CombatScreen(BaseScreen):
         casts (no member prompt), then ``SPELL TYPE W/C-`` for a Druid or
         Ranger and ``WIZARD SPELL-`` / ``CLERIC SPELL-`` for the letter from
         the spell book. No spell menu is shown (USER RULING 2026-12-02); a
-        key outside A-P asks again. ``NOT HERE!`` (barred in battle) and
-        ``M.P. TOO LOW!`` refuse at the letter with nothing spent, and the
-        turn stays with the member. Then ``DIRECT-`` or ``HEAL WHOM?-`` (and
+        key outside A-P asks again. ``M.P. TOO LOW!`` refuses at the letter
+        with nothing spent, and the turn stays with the member; a spell
+        barred in battle is cast anyway and FAILED!s, its MP and the turn
+        spent (C64, USER RULING 2026-12-04). Then ``DIRECT-`` or ``HEAL WHOM?-`` (and
         the other restoring prompts) as the spell needs. Fixed letters (USER
         RULING 2026-11-15: B is always APPAR UNEM)."""
         active = self.active_party_member
@@ -475,7 +477,12 @@ class CombatScreen(BaseScreen):
 
             def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
                 """The target or direction the (cleric) spell needs."""
-                if prompt_spell in DIRECTIONAL_SPELLS:
+                if not castable_here(prompt_spell, "combat"):
+                    # Barred in battle: the MP goes and it FAILED!s, the turn
+                    # spent, no direction or target asked (C64, USER RULING
+                    # 2026-12-04).
+                    self._execute_action(Action.cast(found_spell, cleric_spell=cleric))
+                elif prompt_spell in DIRECTIONAL_SPELLS:
                     def _on_dir(d_str: str) -> None:
                         d = Direction.from_name_or_key(d_str)
                         if d is None:

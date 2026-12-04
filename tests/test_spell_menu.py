@@ -41,6 +41,7 @@ from py_exodus import debug
 from py_exodus.constants import MapType, Profession, Race, Spell
 from py_exodus.entities.character import Character
 from py_exodus.spell_menu import (
+    castable_here,
     letter_resolution,
     spell_menu_entries,
 )
@@ -171,10 +172,10 @@ def test_letter_resolution_refuses_bad_context_spells(context):
     mask = _MAP_MASKS[context]
     for code, spell in spell_menu_entries("cleric"):
         spell_out, refusal = letter_resolution(spell_menu_entries("cleric"), code, context)
-        if not (mask & spell.location_mask):
-            assert refusal == "NOT HERE!" and spell_out is None
-        else:
-            assert refusal is None and spell_out is spell
+        # USER RULING 2026-12-04 (C64): a misplaced letter is cast anyway
+        # and FAILED!s with its MP spent; castable_here tells them apart.
+        assert refusal is None and spell_out is spell
+        assert castable_here(spell, context) == bool(mask & spell.location_mask)
 
 
 def test_letter_resolution_headline_cases():
@@ -182,13 +183,13 @@ def test_letter_resolution_headline_cases():
     entries = spell_menu_entries("cleric")
     # APPAR_UNEM (mask 0x0D, no combat bit — Constants.java:710) in combat
     out, refusal = letter_resolution(entries, "B", "combat")
-    assert out is None and refusal == "NOT HERE!"
+    assert refusal is None and out is not None and not castable_here(out, "combat")
     # ...but attemptable in world
     out, refusal = letter_resolution(entries, "B", "world")
     assert out is Spell.APPAR_UNEM and refusal is None
     # PONTORI is combat-only (mask 0x02) — refused in the world flow
     out, refusal = letter_resolution(entries, "A", "world")
-    assert out is None and refusal == "NOT HERE!"
+    assert refusal is None and out is not None and not castable_here(out, "world")
 
 
 def test_letter_resolution_unknown_context_raises():
@@ -215,9 +216,9 @@ def test_wizard_letters_refuse_their_own_contexts():
     Constants.java:699) — "NOT HERE!" in combat; REPOND=A is combat-only."""
     entries = spell_menu_entries("wizard")
     out, refusal = letter_resolution(entries, "G", "combat")
-    assert out is None and refusal == "NOT HERE!"
+    assert refusal is None and out is not None and not castable_here(out, "combat")
     out, refusal = letter_resolution(entries, "A", "world")
-    assert out is None and refusal == "NOT HERE!"
+    assert refusal is None and out is not None and not castable_here(out, "world")
 
 
 def test_map_type_masks_match_java():
@@ -319,13 +320,23 @@ def test_non_caster_is_not_a_mage():
     assert not log.is_waiting_for_input
 
 
-def test_location_refusal_is_not_here_without_executing():
-    """PONTORI (combat-only) in the world: NOT HERE!, no cast, no MP."""
-    log = _prompt_world_cleric(mp=99)
-    log.handle_char("A")
+def test_misplaced_spell_fails_and_spends_the_mp():
+    """USER RULING 2026-12-04 (C64 $57EF): LUMINAE (dungeon-only) in the
+    world is cast: its MP goes and it prints FAILED!, with no target or
+    direction asked."""
+    from py_exodus.combat.magic import prompt_cast_party
+    from py_exodus.ui.text_log import TextLog
+
+    party = _flow_party(99)
+    log = TextLog()
+    prompt_cast_party(log, party)
+    log.handle_char("1")
+    log.handle_char("D")  # LUMINAE, 15 MP
     assert not log.is_waiting_for_input
-    assert "NOT HERE!" in _blob(log)
-    assert "PONTORI" not in _blob(log)
+    blob = _blob(log)
+    assert "FAILED!" in blob and "NOT HERE!" not in blob
+    assert "LUMINAE" in blob
+    assert party.members[0].character.mp == 99 - 15
 
 
 def test_unaffordable_letter_is_mp_too_low_before_the_target():
@@ -474,10 +485,10 @@ def test_context_matrix_attempt_classification(context, discipline):
     assert len(entries) == 16  # the menu is context-blind
     for code, spell in entries:
         out, refusal = letter_resolution(entries, code, context)
-        if mask & spell.location_mask:
-            assert refusal is None and out is spell
-        else:
-            assert refusal == "NOT HERE!" and out is None
+        # USER RULING 2026-12-04 (C64): every letter resolves; a misplaced
+        # one FAILED!s at the cast with its MP spent.
+        assert refusal is None and out is spell
+        assert castable_here(spell, context) == bool(mask & spell.location_mask)
 
 
 # GBC truth for the battle menus: refs/ult3src/sdk/gbz80-gb/2-1-5/examples/
@@ -500,9 +511,9 @@ def test_gbc_cleric_battle_delta_surmandum_anju_refused_in_combat():
     LairWare fails them in combat (UltimaSpellCombat.c:330-335, 356-361;
     the GBC battle menu, battle.c:127, leaves them out too)."""
     out, refusal = letter_resolution(spell_menu_entries("cleric"), "N", "combat")
-    assert out is None and refusal == "NOT HERE!"
+    assert refusal is None and out is not None and not castable_here(out, "combat")
     out, refusal = letter_resolution(spell_menu_entries("cleric"), "P", "combat")
-    assert out is None and refusal == "NOT HERE!"
+    assert refusal is None and out is not None and not castable_here(out, "combat")
 
 
 def test_gbc_wizard_battle_delta_dag_lorum_casts_anywhere():
@@ -517,7 +528,7 @@ def test_gbc_wizard_battle_delta_dag_lorum_casts_anywhere():
     out, refusal = letter_resolution(spell_menu_entries("wizard"), "I", "combat")
     assert out is Spell.DAG_LORUM and refusal is None
     out, refusal = letter_resolution(spell_menu_entries("wizard"), "G", "combat")
-    assert out is None and refusal == "NOT HERE!"
+    assert refusal is None and out is not None and not castable_here(out, "combat")
 
 
 def test_fal_divi_cleric_reentry_fixed_letters_unchanged():
@@ -531,4 +542,4 @@ def test_fal_divi_cleric_reentry_fixed_letters_unchanged():
     assert wiz["J"] is Spell.FAL_DIVI
     assert cle["J"] is Spell.SOMINAE
     out, refusal = letter_resolution(spell_menu_entries("cleric"), "J", "combat")
-    assert out is None and refusal == "NOT HERE!"
+    assert refusal is None and out is not None and not castable_here(out, "combat")

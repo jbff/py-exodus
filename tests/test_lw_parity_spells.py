@@ -225,7 +225,7 @@ def test_spell_repond_one_try_per_battle_not_per_caster(asset_mgr, monkeypatch):
     """UltimaSpellCombat.c:191 ``|| (g5521 != 0)) { Failed(); return; }``:
     one latch for the battle (cleared only at combat start, :871), so a
     second caster after a failed try gets nothing, even on a winning roll.
-    The port refuses it at the attempt ("CAN'T!", P-14's keep)."""
+    The C64 FAILED!s it with the cast spent (USER RULING 2026-12-04, P-14)."""
     arena = _board(asset_mgr, creature="orc", count=2)
     arena.party.add_member(_caster())
     second = arena.party.members[1]
@@ -233,14 +233,14 @@ def test_spell_repond_one_try_per_battle_not_per_caster(asset_mgr, monkeypatch):
     assert not _cast(arena, Spell.REPOND).success
     _randrange(monkeypatch, [255, 1, 1])
     res = cast_spell(Spell.REPOND, second, arena=arena, party=arena.party)
-    assert not res.success
-    assert res.message == "CAN'T!"
+    assert not res.success and res.executed
+    assert res.message.endswith("FAILED!")
     assert all(m.hp > 0 for m in arena.monsters)
 
 
 def test_spell_pontori_latch_is_its_own(asset_mgr, monkeypatch):
     """UltimaSpellCombat.c:257-266: Pontori's g56E7 is separate from
-    Repond's g5521; a spent Pontori try refuses a second Pontori."""
+    Repond's g5521; a spent Pontori try FAILED!s a second Pontori."""
     arena = _board(asset_mgr, creature="skeleton", count=2, caster=_caster(Profession.CLERIC))
     arena.repond_latch = True
     _randrange(monkeypatch, [0])
@@ -248,7 +248,7 @@ def test_spell_pontori_latch_is_its_own(asset_mgr, monkeypatch):
     assert res.message.endswith("FAILED!")
     assert arena.pontori_latch is True
     res = _cast(arena, Spell.PONTORI)
-    assert res.message == "CAN'T!"
+    assert res.executed and res.message.endswith("FAILED!")
 
 
 def test_combat_start_clears_both_latches(asset_mgr):
@@ -380,27 +380,28 @@ def test_spell_dag_acron_skips_a_monsters_tile(asset_mgr, monkeypatch):
     assert (party.x, party.y) == grass[1]
 
 
-def test_spell_dag_acron_aboard_ship_before_exodus_is_refused(asset_mgr):
+def test_spell_dag_acron_aboard_ship_before_exodus_fails(asset_mgr):
     """UltimaSpellCombat.c:212: `if ((Party[3] != 0) || (Party[1] == 0x16 &&
     Party[16] == 0)) { Failed(); return; }` - no Dag Acron aboard ship while
-    Exodus stands. Refused at the attempt (user ruling 3): no MP spent."""
+    Exodus stands. The MP is spent and it FAILED!s (C64 $0E == $16, USER
+    RULING 2026-12-04)."""
     gmap = _sosaria(asset_mgr)
     party = _surface_party(Transport.SHIP)
     res = cast_spell(Spell.DAG_ACRON, party.members[0], world_map=gmap, party=party)
-    assert not res.executed and res.message == "NOT HERE!"
-    assert party.members[0].mp == 99 and (party.x, party.y) == (10, 10)
+    assert res.executed and res.message.endswith("FAILED!")
+    assert party.members[0].mp == 99 - 30 and (party.x, party.y) == (10, 10)
 
 
 def test_spell_dag_acron_aboard_ship_always_refused(asset_mgr):
     """UltimaSpellCombat.c:212, 216 let a ship jump to open water once
     Exodus had fallen. User ruling 2026-11-25: the game ends when Exodus
     falls (8-bit originals), so aboard ship Dag Acron is always refused,
-    even for an old save with the flag set."""
+    even for an old save with the flag set (the MP spent, FAILED!)."""
     gmap = _sosaria(asset_mgr)
     party = _surface_party(Transport.SHIP, exodus_defeated=1)
     res = cast_spell(Spell.DAG_ACRON, party.members[0], world_map=gmap, party=party)
-    assert not res.executed and res.message == "NOT HERE!"
-    assert party.members[0].mp == 99 and (party.x, party.y) == (10, 10)
+    assert res.executed and res.message.endswith("FAILED!")
+    assert party.members[0].mp == 99 - 30 and (party.x, party.y) == (10, 10)
 
 
 def test_spell_dag_acron_overworld_marks_monsters_and_objects(asset_mgr):
@@ -448,13 +449,14 @@ def test_spell_surmandum_anju_refused_in_combat(letter):
         case 31: /* Anju Sermani */
             if (Party[3] == 0x80) { Failed(); return; }
 
-    Neither works in combat; refused at the attempt (user ruling 3)."""
-    from py_exodus.spell_menu import letter_resolution, spell_menu_entries
+    Neither works in combat: the MP goes and it FAILED!s (C64 $62 == $80,
+    USER RULING 2026-12-04)."""
+    from py_exodus.spell_menu import castable_here, letter_resolution, spell_menu_entries
 
     found, refusal = letter_resolution(spell_menu_entries("cleric"), letter, "combat")
-    assert found is None and refusal == "NOT HERE!"
+    assert refusal is None and not castable_here(found, "combat")
     found, refusal = letter_resolution(spell_menu_entries("cleric"), letter, "world")
-    assert refusal is None
+    assert refusal is None and castable_here(found, "world")
 
 
 # --- P-14: Dor Acron / Rec Du at the bottom -----------------------------------
@@ -467,8 +469,8 @@ def test_downlevel_refused_on_the_deepest_level(spell):
         if (dungeonLevel > 6) { Failed(); return; }
         dungeonLevel++;
 
-    On the eighth level (index 7) the spell fails and the party stays; here
-    refused at the attempt (user ruling 3), no MP spent. The port used to
+    On the eighth level (index 7) the spell fails and the party stays; the
+    MP is spent (C64 $23 >= 7, USER RULING 2026-12-04). py-exodus used to
     step to a ninth level that does not exist."""
     from py_exodus.world.dungeon import DungeonState
     from py_exodus.world.map import DungeonMap
@@ -477,8 +479,8 @@ def test_downlevel_refused_on_the_deepest_level(spell):
     state = DungeonState(dmap, start_x=1, start_y=1, start_z=7)
     caster = _caster(Profession.DRUID)
     res = cast_spell(spell, caster, world_map=state)
-    assert not res.executed and res.message == "NOT HERE!"
-    assert state.z == 7 and caster.mp == 99
+    assert res.executed and res.message.endswith("FAILED!")
+    assert state.z == 7 and caster.mp == 99 - spell.cost
 
 
 def test_autoplay_druid_cast_answers_wizard_or_cleric(pygame_setup, asset_mgr):
