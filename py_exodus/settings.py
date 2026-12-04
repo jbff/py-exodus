@@ -11,7 +11,7 @@ value in it, falls back to the defaults.
 (``C64_VALUES``): while it is on they take the C64 values, except one given
 by name on the command line. Their own saved values are kept apart, so
 turning it off brings them back. Music and Sound effects (``music_on``,
-``sfx_on``) have no flags.
+``sfx_on``) and Save at a death (``death_save``) have no flags.
 
 Only ``__main__.main`` reads the file: batches and tests that build a
 ``GameApp`` themselves never see the player's settings.
@@ -71,6 +71,12 @@ OPTIONS: tuple[Option, ...] = (
     Option("sfx_on", "Sound effects", {
         "on": "the sound effects play", "off": "no sound effects",
     }, "on"),
+    # User ruling 2026-12-04: the C64 saves when a member dies; off is the
+    # old escape of popping the disk out (a wipe is the last death).
+    Option("death_save", "Save at a death", {
+        "on": "a death or a wipe saves the game, as on the C64",
+        "off": "a death or a wipe leaves the last save as it was",
+    }, "on"),
 )
 OPTION_BY_KEY: dict[str, Option] = {o.key: o for o in OPTIONS}
 _ON_OFF = {"on": "On", "off": "Off"}
@@ -88,6 +94,7 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "c64": _ON_OFF,
     "music_on": _ON_OFF,
     "sfx_on": _ON_OFF,
+    "death_save": _ON_OFF,
 }
 
 #: Descriptions the screen shows that read better than the --list text.
@@ -220,6 +227,7 @@ def current_values(asset_mgr: Any, audio: Any) -> dict[str, str]:
     # Not held by the assets or the audio: as saved (the Settings screen
     # sets it on for --c64).
     values["c64"] = load_saved().get("c64", "off")
+    values["death_save"] = load_saved().get("death_save", "on")
     return values
 
 
@@ -229,11 +237,13 @@ def apply_setting(key: str, value: str, asset_mgr: Any, audio: Any) -> None:
     effects go on or off, and the dungeon view, event pictures and message
     font are used by every screen built from here on (the main menu builds
     a new game's screens). ``c64`` itself changes nothing here: the
-    Settings screen applies its five options one by one."""
+    Settings screen applies its five options one by one. Nor does
+    ``death_save``: the state machine holds it (``death_save``), which
+    main and the Settings screen set."""
     value = _valid(key, value)
     if value is None:
         raise ValueError(f"bad value for setting {key!r}")
-    if key == "c64":
+    if key in ("c64", "death_save"):
         return
     if key in ("music_on", "sfx_on"):
         if audio is not None:

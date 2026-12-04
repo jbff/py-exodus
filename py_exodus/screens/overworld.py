@@ -592,7 +592,7 @@ class OverworldScreen(BaseScreen):
         self.flush_cannon_fx(sound=False)
         # Classic AutoSave at each death and at a wipe, wherever the party
         # is (towns, dungeons and fights sit above this screen).
-        self.party.autosave_hook = self.autosave
+        self.party.autosave_hook = self.death_autosave
         # Back from another screen (the Book, a fight): the command wait
         # starts its idle count afresh (UltimaMain.c:1040).
         self._idle_polls = 0
@@ -2677,6 +2677,15 @@ class OverworldScreen(BaseScreen):
                 entry["dir"] = [int(v) for v in c["dir"]]  # WhirlDX/DY
             saved_monsters.append(entry)
         return saved_monsters
+
+    def death_autosave(self) -> bool:
+        """The autosave at each death and at a wipe, unless Settings -> Save
+        at a death is off (``manager.death_save``, user ruling 2026-12-04):
+        then the save stays as it was, as when a C64 player popped the disk
+        out, and Journey Onward resumes from the last save."""
+        if not getattr(self.manager, "death_save", True):
+            return False
+        return self.autosave()
 
     def autosave(self) -> bool:
         """LairWare's classic AutoSave (user ruling 2026-11-25).

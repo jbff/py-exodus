@@ -410,6 +410,7 @@ def main(argv: list[str] | None = None) -> None:
         music_on=args.music_on == "on", sfx_on=args.sfx_on == "on",
     )
     app.state_machine.cli_settings = cli_settings
+    app.state_machine.death_save = args.death_save == "on"
     try:
         app.run()
     except KeyboardInterrupt:

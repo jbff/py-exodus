@@ -592,6 +592,39 @@ def test_autosave_on_a_party_wipe_before_game_over(autosaving):
     assert sm.current_screen.party.members == []
 
 
+def test_save_at_a_death_is_on_by_default(autosaving):
+    """Settings -> Save at a death (user ruling 2026-12-04) starts on, as
+    on the C64, so a death saves."""
+    sm, ow = autosaving()
+    assert sm.death_save is True
+    ow.party.members[1].apply_damage(999)
+    assert _saved() is not None
+
+
+def test_save_at_a_death_off_skips_the_death_and_wipe_saves(autosaving):
+    """Off (the C64 player's popped-out disk): neither a death nor a wipe
+    writes the save, so Journey Onward resumes from the last save (here
+    the one made on entering a town)."""
+    from pathlib import Path
+
+    sm, ow = autosaving(46, 19)
+    sm.death_save = False
+    ow.party.members[0].gold = 321
+    ow._enter_portal()  # entering still saves
+    assert _saved()["members"][0]["gold"] == 321
+    town = sm.current_screen
+    town.party.members[0].gold = 999
+    town.party.members[1].apply_damage(999)
+    assert _saved()["members"][0]["gold"] == 321
+    town._exit_town()
+    sm.update(0.0)
+    Path("saves/party.json").unlink()
+    for m in ow.party.members:
+        m.hp, m.status = 0, Status.DEAD
+    assert ow.check_party_death()
+    assert _saved() is None
+
+
 def test_no_autosave_after_victory(autosaving):
     """User ruling 2026-11-25: no save after the ending; the last save is
     the one made on entering Castle Exodus."""

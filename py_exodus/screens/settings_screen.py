@@ -61,6 +61,8 @@ class SettingsScreen(BaseScreen):
         self.cli_keys: set[str] = set(getattr(self.manager, "cli_settings", ()) or ())
         if "c64" in self.cli_keys:
             self.values["c64"] = "on"
+        if self.manager is not None and hasattr(self.manager, "death_save"):
+            self.values["death_save"] = "on" if self.manager.death_save else "off"
 
     @property
     def c64_on(self) -> bool:
@@ -117,6 +119,8 @@ class SettingsScreen(BaseScreen):
         if key == "c64":
             self._set_c64(value == "on")
         cfg.apply_setting(key, value, self.asset_mgr, self.audio)
+        if key == "death_save" and self.manager is not None:
+            self.manager.death_save = value == "on"
         self.values[key] = value
         saved = cfg.load_saved()  # only what was saved: no defaults pinned
         saved[key] = value

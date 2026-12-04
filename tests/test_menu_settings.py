@@ -82,7 +82,8 @@ def test_q_key_quits(pygame_setup, asset_mgr):
 
 def test_settings_round_trip(tmp_path):
     path = tmp_path / "settings.json"
-    values = {**C64_LOOK, "c64": "on", "music_on": "off", "sfx_on": "off"}
+    values = {**C64_LOOK, "c64": "on", "music_on": "off", "sfx_on": "off",
+              "death_save": "off"}
     assert cfg.save_settings(values, path)
     assert cfg.load_settings(path) == values
 
@@ -475,3 +476,35 @@ def test_main_menu_marks_the_choice_with_a_bar_not_an_arrow(pygame_setup, asset_
     xs = [x for x, _ in hits]
     # One bar, centred on the window.
     assert abs((min(xs) + max(xs)) / 2 - 480) <= 4
+
+
+# --- Save at a death (user ruling 2026-12-04) ------------------------------------
+
+
+def test_save_at_a_death_defaults_on_and_is_kept(tmp_path):
+    assert cfg.defaults()["death_save"] == "on"
+    assert cfg.OPTION_BY_KEY["death_save"].label == "Save at a death"
+    assert "death_save" not in cfg.C64_VALUES
+    assert StateMachine().death_save is True
+    path = tmp_path / "settings.json"
+    cfg.save_settings({"death_save": "off"}, path)
+    assert cfg.load_settings(path)["death_save"] == "off"
+    cfg.save_settings({"death_save": "off"})
+    args = parse_args([])
+    assert cfg.resolve_args(args) == set()
+    assert args.death_save == "off"
+
+
+def test_save_at_a_death_row_sets_the_game_and_saves(pygame_setup, asset_mgr):
+    sm = StateMachine(asset_mgr=asset_mgr)
+    screen = SettingsScreen(asset_mgr=asset_mgr, manager=sm)
+    assert screen.values["death_save"] == "on"
+    screen.selected_idx = [o.key for o in screen.options].index("death_save")
+    _key(screen, pygame.K_RETURN)
+    assert sm.death_save is False
+    assert cfg.load_settings()["death_save"] == "off"
+    # Not one of C64 original's rows: it stays free with C64 original on.
+    screen.set_value("c64", "on")
+    assert not screen.locked("death_save")
+    _key(screen, pygame.K_RETURN)
+    assert sm.death_save is True and cfg.load_settings()["death_save"] == "on"

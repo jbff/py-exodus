@@ -36,6 +36,9 @@ class StateMachine:
         # player's own windowed game turns it on (GameApp); headless runs,
         # batches and tests never write the save (save_system.autosave_allowed).
         self.autosave_enabled: bool = False
+        # Settings -> Save at a death (user ruling 2026-12-04): whether a
+        # death or a wipe runs that autosave. On, as on the C64.
+        self.death_save: bool = True
         # The spell card F4 opens: the one last shown (Tab switches it).
         self.quickref_spell_card: str = "wizard"
         # The settings given on the command line this run (main sets it;
