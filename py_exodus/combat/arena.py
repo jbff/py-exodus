@@ -242,13 +242,19 @@ class CombatArena:
         encounter_x: int | None = None,
         encounter_y: int | None = None,
         encounter_tile_walkable: bool | None = None,
-        creature_variant: int = 0,
+        creature_variant: int | None = None,
     ) -> None:
         self.party = party
         self.combat_map = combat_map
         self.creature_tile = creature_tile
-        # LairWare gMonVarType (UltimaMain.c:1353): the encountered monster's
-        # variant names every monster in the fight (Brigand, Devil...).
+        # The C64 names a Thief..Balron from the party's position when it
+        # prints it (user ruling 2026-12-04; monster_variants.variant_at):
+        # the caller passes the variant for where the party stands (the
+        # dungeon's x, y below ground); by default, the party's x, y.
+        if creature_variant is None:
+            from py_exodus.world.monster_variants import variant_at
+
+            creature_variant = variant_at(getattr(party, "x", 0), getattr(party, "y", 0))
         self.creature_variant = creature_variant
         self.asset_mgr = asset_mgr
         # The map combat happens ON (Java CombatScreen.contextMap). Defaults to
@@ -301,6 +307,10 @@ class CombatArena:
             m.variant = creature_variant
             if vname is not None:
                 m.name = vname
+        # A pirate ship's fight opens with PIRATES! (C64 text ledger); its
+        # crew are Thieves, named by the same rule.
+        if creature_tile.strip().lower() == "pirate":
+            self.log_messages.append("PIRATES!")
 
         # Place player characters
         self.player_positions: dict[int, tuple[int, int]] = {}

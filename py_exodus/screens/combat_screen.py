@@ -106,7 +106,7 @@ class CombatScreen(BaseScreen):
         encounter_x: int | None = None,
         encounter_y: int | None = None,
         encounter_tile_walkable: bool | None = None,
-        creature_variant: int = 0,
+        creature_variant: int | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(return_screen=return_screen, **kwargs)

@@ -160,6 +160,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Casters start with full MP | py-exodus choice (LairWare starts at 0) |
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |
 | Wandering monsters come at the C64's chance (6 in 134 a turn) and odds, among the monsters the party's average level is ready for, measured by the original's XP values | py-exodus rule (LairWare limits a weak party to Orcs, Thieves and Skeletons); a new game starts with none, as in LairWare |
+| Monster names (Brigand, Goblin, Devil and the rest) follow the C64: chosen when printed, by the party's position; a pirate ship's crew are Thieves | C64 (LairWare rolls the name when the monster appears) |
 | The dungeon's encounter and monster rolls | C64 (LairWare's dice each run one higher) |
 | The Time Lord and the misty writing are seen once | C64 (LairWare repeats them) |
 | The wind's roll can bring the same wind (or calm) again | C64 (LairWare always changes it); how often it rolls is still LairWare's |

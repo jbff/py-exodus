@@ -48,7 +48,7 @@ from py_exodus.ui.text_log import (
     TextLog,
     get_hud_font,
 )
-from py_exodus.world.monster_variants import roll_variant, variant_name
+from py_exodus.world.monster_variants import variant_at
 from py_exodus.world import doors as door_module
 from py_exodus.world import portal_entry
 from py_exodus.world import tile_effects
@@ -1074,7 +1074,7 @@ class OverworldScreen(BaseScreen):
                 if c.get("x") == tx and c.get("y") == ty:
                     tile = c.get("tile_name") or c.get("tile") or "orc"
                     return special_commands.look_monster_name(
-                        tile, int(c.get("variant", 0) or 0), plural=True
+                        tile, variant_at(self.party.x, self.party.y), plural=True
                     )
             for obj in self.party.objects_on(self.game_map):
                 if obj.get("x") == tx and obj.get("y") == ty:
@@ -1655,7 +1655,7 @@ class OverworldScreen(BaseScreen):
             # monster stays drawn until its burst is over.
             self.creatures.remove(target)
             self._cannon_ghosts.append(dict(target))
-            name = plural_name(tile_name, int(target.get("variant", 0) or 0))
+            name = plural_name(tile_name, variant_at(self.party.x, self.party.y))
             steps.append(fx.FxStep("burst", pos=(tx, ty), tile=fx.FIRE_TILE))
             # C64 $5A7F (the name is plural)
             steps.append(fx.FxStep("log", text=f"{str(name).upper()}\nDESTROYED!", pos=(tx, ty)))
@@ -1945,17 +1945,14 @@ class OverworldScreen(BaseScreen):
                 continue
 
             c_def = self.asset_mgr.get_creature(c_name) if self.asset_mgr else None
-            # LairWare SpawnMonster (UltimaMisc.c:1181-1185): a variant,
-            # named for the Thief..Balron (Brigand, Goblin, Devil...).
-            variant = roll_variant()
+            # No variant at spawn: the C64 names a Thief..Balron when it
+            # prints it, from the party's position (monster_variants).
             self.creatures.append({
                 # Display name from creatures.xml (e.g. "Man-O-War" for the
-                # squid tile), or the variant's own name.
-                "name": variant_name(c_name, variant)
-                or (c_def.name if c_def else c_name.capitalize()),
+                # squid tile).
+                "name": c_def.name if c_def else c_name.capitalize(),
                 "tile_name": c_name,
                 "tile": c_name,
-                "variant": variant,
                 "x": sx,
                 "y": sy,
                 # Java Creature.sailDir defaults to EAST (Creature.java:63).
@@ -2588,7 +2585,8 @@ class OverworldScreen(BaseScreen):
                 encounter_x=creature_x,
                 encounter_y=creature_y,
                 encounter_tile_walkable=not encounter_unwalkable,
-                creature_variant=int((creature or {}).get("variant", 0) or 0),
+                # C64: the name comes from the party's position.
+                creature_variant=variant_at(self.party.x, self.party.y),
             )
             if self.manager is not None:
                 self.manager.push_screen(combat_scr)
@@ -2666,8 +2664,10 @@ class OverworldScreen(BaseScreen):
                 creature["wontattack"] = True
             if m.get("hp") is not None:
                 creature["hp"] = int(m["hp"])
-            if m.get("variant"):
-                creature["variant"] = int(m["variant"])
+            # An old save's spawn "variant" (and its variant name) is
+            # ignored: names come from the party's position (C64).
+            if c_def_name := self._base_creature_name(tile_name):
+                creature["name"] = c_def_name
             if tile_name == "whirlpool":
                 # WhirlDX/WhirlDY; saves before batch M carry none, so the
                 # map resource's (+1, +1).
@@ -2679,6 +2679,11 @@ class OverworldScreen(BaseScreen):
             self.creatures.append(creature)
         if not has_whirlpool:
             self.creatures.insert(0, self._lw_start_whirlpool())
+
+    def _base_creature_name(self, tile_name: str) -> str | None:
+        """creatures.xml's plain name for a tile ("Man-O-War" for squid)."""
+        c_def = self.asset_mgr.get_creature(tile_name) if self.asset_mgr else None
+        return c_def.name if c_def is not None else None
 
     @staticmethod
     def _monster_block(creatures: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -2700,8 +2705,6 @@ class OverworldScreen(BaseScreen):
             }
             if c.get("hp") is not None:
                 entry["hp"] = int(c["hp"])
-            if c.get("variant"):
-                entry["variant"] = int(c["variant"])
             if c.get("dir"):
                 entry["dir"] = [int(v) for v in c["dir"]]  # WhirlDX/DY
             saved_monsters.append(entry)

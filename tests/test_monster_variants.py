@@ -1,10 +1,9 @@
-"""LairWare monster variants: Brigand, Goblin, Devil... (user request
-2026-11-22: the original's three names per monster type)."""
-import random
-
+"""Monster variants: Brigand, Goblin, Devil... (user request 2026-11-22:
+the original's three names per monster type), named the C64's way (user
+ruling 2026-12-04): chosen when printed, from the party's position."""
 from py_exodus.world.monster_variants import (
     VARIANT_TILE_INDEX,
-    roll_variant,
+    variant_at,
     variant_name,
 )
 
@@ -26,16 +25,15 @@ def test_variant_art_sits_at_lairware_sheet_cells_80_to_95():
     assert VARIANT_TILE_INDEX["balron"] == (94, 95)
 
 
-def test_variant_roll_is_half_plain_then_even():
-    rng = random.Random(1)
-    rolls = [roll_variant(rng) for _ in range(4000)]
-    assert 1700 < rolls.count(0) < 2300
-    assert 800 < rolls.count(1) < 1200
-    assert 800 < rolls.count(2) < 1200
+def test_variant_comes_from_the_party_position():
+    """C64: even Y plain; odd Y: even X variant 1, odd X variant 2."""
+    assert variant_at(10, 20) == 0 and variant_at(11, 20) == 0
+    assert variant_at(10, 21) == 1
+    assert variant_at(11, 21) == 2
+    assert variant_at(0, 63) == 1 and variant_at(63, 63) == 2
 
 
-def test_spawned_wanderer_carries_its_variant_into_combat(asset_mgr, monkeypatch):
-    """A Cutpurse on the map fights as Cutpurses (LairWare gMonVarType)."""
+def _arena(asset_mgr, tile, x, y, count=2, **kw):
     from py_exodus.combat.arena import CombatArena
     from py_exodus.entities.character import Character
     from py_exodus.entities.party import Party
@@ -43,16 +41,31 @@ def test_spawned_wanderer_carries_its_variant_into_combat(asset_mgr, monkeypatch
 
     party = Party()
     party.add_member(Character("Hero", "M", hp=200, max_hp=200))
-    cmap = load_combat_map(asset_mgr)
-    arena = CombatArena(party, cmap, creature_tile="thief", asset_mgr=asset_mgr,
-                        monster_count=2, creature_variant=2)
-    assert {m.name for m in arena.monsters} == {"Cutpurse"}
-    plain = CombatArena(party, cmap, creature_tile="thief", asset_mgr=asset_mgr,
-                        monster_count=1)
-    assert plain.monsters[0].name == "Thief"
+    party.x, party.y = x, y
+    return CombatArena(party, load_combat_map(asset_mgr), creature_tile=tile,
+                       asset_mgr=asset_mgr, monster_count=count, **kw)
 
 
-def test_overworld_spawn_names_the_variant(asset_mgr, monkeypatch):
+def test_the_fight_names_its_monsters_from_the_party_position(asset_mgr):
+    assert {m.name for m in _arena(asset_mgr, "thief", 11, 21).monsters} == {"Cutpurse"}
+    assert {m.name for m in _arena(asset_mgr, "orc", 10, 21).monsters} == {"Goblin"}
+    assert {m.name for m in _arena(asset_mgr, "thief", 11, 20, 1).monsters} == {"Thief"}
+    # Types outside Thief..Balron are always plain.
+    assert {m.name for m in _arena(asset_mgr, "fighter", 11, 21, 1).monsters} == {"Fighter"}
+    # A caller's variant (the dungeon's x, y) wins over the party's x, y.
+    named = _arena(asset_mgr, "balron", 10, 20, 1, creature_variant=2).monsters
+    assert named[0].name == "Devil"
+
+
+def test_a_pirate_fight_opens_with_pirates_and_its_crew_are_thieves(asset_mgr):
+    arena = _arena(asset_mgr, "pirate", 10, 21)
+    assert arena.log_messages[:1] == ["PIRATES!"]
+    assert {m.name for m in arena.monsters} == {"Brigand"}
+    plain = _arena(asset_mgr, "pirate", 10, 20)
+    assert {m.name for m in plain.monsters} == {"Thief"}
+
+
+def test_overworld_spawn_carries_no_variant(asset_mgr, monkeypatch):
     from py_exodus.entities.character import Character
     from py_exodus.entities.party import Party
     from py_exodus.screens import overworld as ow_mod
@@ -62,7 +75,6 @@ def test_overworld_spawn_names_the_variant(asset_mgr, monkeypatch):
     party.add_member(Character("Hero", "M", hp=200, max_hp=200))
     ow = OverworldScreen(party=party, asset_mgr=asset_mgr, random_encounters=False)
     ow.creatures = []
-    monkeypatch.setattr(ow_mod, "roll_variant", lambda: 1)
     monkeypatch.setattr(ow, "_pick_creature_for_tile", lambda tile: "orc")
     monkeypatch.setattr(ow_mod.random, "randint", lambda a, b: 133 if b == 133 else (a + b) // 2)
     for _ in range(50):
@@ -70,7 +82,24 @@ def test_overworld_spawn_names_the_variant(asset_mgr, monkeypatch):
         if ow.creatures:
             break
     orc = ow.creatures[0]
-    assert orc["variant"] == 1 and orc["name"] == "Goblin"
+    assert "variant" not in orc and orc["name"] == "Orc"
+
+
+def test_an_old_save_variant_is_ignored(asset_mgr):
+    """Old saves carry a spawn variant and its name; both are dropped."""
+    from py_exodus.entities.character import Character
+    from py_exodus.entities.party import Party
+    from py_exodus.screens.overworld import OverworldScreen
+
+    party = Party()
+    party.add_member(Character("Hero", "M", hp=200, max_hp=200))
+    ow = OverworldScreen(party=party, asset_mgr=asset_mgr, random_encounters=False)
+    ow._restore_world_state({"monsters": [
+        {"name": "Goblin", "tile_name": "orc", "tile": "orc", "x": 5, "y": 6, "variant": 1},
+    ]})
+    orc = next(c for c in ow.creatures if c["tile_name"] == "orc")
+    assert orc["name"] == "Orc" and "variant" not in orc
+    assert all("variant" not in e for e in ow._monster_block(ow.creatures))
 
 
 def test_tiles_flag_loads_a_lairware_sheet_with_variant_art():
@@ -123,3 +152,25 @@ def test_lairware_sheet_does_not_animate_still_tiles():
             if name in am.tiles and len(frames) == 1:
                 assert len(am.tiles[name]) == 1, (sheet, name)
         assert len(am.tiles["wall"]) == 1
+
+
+def test_a_dungeon_fight_names_from_the_dungeon_position(asset_mgr, monkeypatch):
+    """Below ground the party's position is the dungeon's x, y (the
+    overworld x, y it entered from is not used)."""
+    from py_exodus.entities.character import Character
+    from py_exodus.entities.party import Party
+    from py_exodus.screens import combat_screen
+    from py_exodus.screens.dungeon_screen import DungeonScreen
+    from py_exodus.world.loader import MapLoader
+
+    party = Party()
+    party.add_member(Character("Hero", "M", hp=200, max_hp=200))
+    party.x, party.y = 10, 10  # overworld: plain
+    dmap = MapLoader(asset_mgr).load_map(15)
+    ds = DungeonScreen(party=party, dungeon_map=dmap, asset_mgr=asset_mgr, map_id=15)
+    ds.state.x, ds.state.y = 3, 5  # odd X, odd Y: variant 2
+    seen = {}
+    monkeypatch.setattr(combat_screen, "CombatScreen",
+                        lambda **kw: seen.update(kw) or object())
+    ds._trigger_combat("orc")
+    assert seen["creature_variant"] == 2

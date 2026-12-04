@@ -51,6 +51,8 @@ C64 addresses are in the `ULT3`/`SUBS` binary unless a file is named (`SHNE`, `E
 | `KILLED! EXP.-` $82F6 | `Orc Killed! Exp. 7` | `KILLED! EXP.-7` (after `ORC` / `HIT!`; alone for spell kills) | resolver.py `kill_line`, magic.py `_kill_line` |
 | `MISSED!` $822D | `Missed!` (a swing or shot at nothing was silent) | `MISSED!`, also for a swing or shot at nothing ($820C/$81EB, 2026-12-02) | resolver.py, combat/arena.py |
 | `PLR-` `-HIT!` / `-MISSED!` $8534-$8586 | `Giant hits Serana (-34).` (misses were silent) | `PLR-2-HIT!` / `PLR-2-MISSED!` | combat/arena.py `_monster_hit_affordance_lines` |
+| Monster names $8A97 (Brigand ... Devil) | LairWare's variant, rolled when the monster appeared | Chosen when printed, by the party's position: even Y plain; odd Y, even X variant 1; odd Y, odd X variant 2 (land, sea and dungeon, where it is the dungeon's x, y). Only Thief..Balron have variants (2026-12-04) | world/monster_variants.py `variant_at`; combat/arena.py, overworld.py, town.py, dungeon_screen.py |
+| `PIRATES!` (a pirate ship's fight opens) | nothing | `PIRATES!`; the crew are Thieves, named by the rule above (2026-12-04) | combat/arena.py |
 | `KILLED!!!` $85F4 | `Serana falls!` | `KILLED!!!` | arena.py, resolver.py (cannon) |
 | `-PILFERRED!` $867F, `-POISONED!` $86BC | `PILFERED!`, `POISONED!`, `Poisoned!`, `Electrified!`, `Fiery Hit!` | `PLR-n-PILFERED!`, `PLR-n-POISONED!` before the hit line; the rest dropped | arena.py, resolver.py |
 | (none) | `Magic Blast!` (a monster's spell) | dropped: the hit line only | resolver.py |
@@ -78,7 +80,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 | `Mount horse!` $52BC, `Board frigate!` $52DA | `Mount Horse!`, `Board Frigate!` | C64 | overworld.py, town.py |
 | `X-it ` `craft` $6935/$695A | `Dismounted horse.`, `Disembarked frigate.` | `X-it craft` | overworld.py, town.py |
 | `Fire` `DIRECT-` $59E0/$59F1 | `Fire Direct-`, `Invalid firing direction!` | `Fire DIRECT-`, `WHAT?` | overworld.py |
-| `S / DESTROYED!` $5A7F | `Pirate destroyed!` | `PIRATES` / `DESTROYED!` | overworld.py |
+| `S / DESTROYED!` $5A7F | `Pirate destroyed!` | `PIRATES` / `DESTROYED!`; other monsters' plural names by the party's position (2026-12-04) | overworld.py |
 | `GET CHEST! / PLR TO SEARCH-` $5AB4 | `GET> Which party member? (1-4):`, `Who gets the chest? (1-4):` | `GET CHEST!` / `PLR TO SEARCH-` | overworld.py, town.py, dungeon_screen.py |
 | `ACID TRAP!` ... `GAS TRAP!`, `TRAP EVADED!` $5B3E-$5C1F | `Acid Trap!`, `Evaded!` | C64; the trap's name first, then `TRAP EVADED!` on a dodge ($5B23 types and prints, then $5C19 checks; was `TRAP EVADED!` alone, 2026-12-02) | world/chests.py |
 | `GOLD+` $5C3A, `AND A ` $5C78, `AND ` $5CAF | `The Chest Holds: N Gold`, `You found a Dagger!` | `GOLD+87`, `AND A DAGGER`, `AND CLOTH` | chests.py, world/dungeon.py |

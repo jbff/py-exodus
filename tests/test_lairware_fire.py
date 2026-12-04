@@ -112,10 +112,22 @@ def test_empty_ships_do_not_stop_the_shot(ow, monkeypatch):
 
 
 def test_a_variant_is_named_in_the_plural(ow, monkeypatch):
-    ow.creatures = [{"tile_name": "thief", "variant": 2, "x": 21, "y": 20}]
+    """The name comes from the party's position (C64): odd X and Y, the
+    Thieves are Cutpurses."""
+    ow.party.x, ow.party.y = 21, 21
+    ow.creatures = [{"tile_name": "thief", "x": 22, "y": 21}]
     _rolls(monkeypatch, 200)
     ow._fire_cannons(Direction.EAST)
     ow.flush_cannon_fx()
+    assert any("CUTPURSES\nDESTROYED!" in h or "CUTPURSES" in h for h in ow.text_log.history)
+
+
+def test_a_sunk_pirate_ship_is_pirates_destroyed(ow, monkeypatch):
+    ow.creatures = [{"tile_name": "pirate", "x": 21, "y": 20}]
+    _rolls(monkeypatch, 200, 200)
+    ow._fire_cannons(Direction.EAST)
+    ow.flush_cannon_fx()
+    assert any("PIRATES" in h for h in ow.text_log.history)
     assert "DESTROYED!" in ow.text_log.history
 
 

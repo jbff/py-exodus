@@ -41,6 +41,7 @@ from py_exodus.ui.text_log import (
     TextLog,
 )
 from py_exodus.world import doors as door_module
+from py_exodus.world.monster_variants import variant_at
 from py_exodus.world import portal_entry
 from py_exodus.world import realtime
 from py_exodus.world import tile_effects
@@ -574,6 +575,7 @@ class TownScreen(BaseScreen):
             manager=self.manager,
             context_map_id=map_id,
             monster_count=1 if one_on_one else None,
+            creature_variant=variant_at(self.avatar_x, self.avatar_y),
         )
         if self.manager is not None:
             self.manager.push_screen(combat_scr)
@@ -1074,7 +1076,7 @@ class TownScreen(BaseScreen):
                 if c.get("x") == tx and c.get("y") == ty:
                     tile = c.get("tile_name") or c.get("tile") or "orc"
                     return special_commands.look_monster_name(
-                        tile, int(c.get("variant", 0) or 0), asset_mgr=self.asset_mgr
+                        tile, variant_at(self.avatar_x, self.avatar_y), asset_mgr=self.asset_mgr
                     )
             for obj in self.party.objects_on(self.game_map):
                 if obj.get("x") == tx and obj.get("y") == ty:

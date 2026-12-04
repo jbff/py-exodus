@@ -115,10 +115,6 @@ def _sprite_name(thing: Any, asset_mgr: Any) -> str | None:
         tile = thing.get("tile")
         if tile is not None and not thing.get("tile_name"):
             name = tile.name if hasattr(tile, "name") else str(tile)
-        variant = str(thing.get("name", "")).lower()
-        tiles = getattr(asset_mgr, "tiles", None) or {}
-        if thing.get("variant") and variant in tiles:
-            name = variant
         return str(name) if name else None
     name = getattr(thing, "tile_name", None)
     if not name and getattr(thing, "tile_def", None) is not None:

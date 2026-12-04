@@ -1,15 +1,16 @@
-"""Monster variant names, per LairWare.
+"""Monster variant names, per the C64 (user ruling 2026-12-04).
 
-LairWare ``SpawnMonster`` (refs/ultima3/Sources/UltimaMisc.c:1181-1185) gives
-each new wandering monster a variant: none half the time, otherwise 1 or 2.
-``PrintMonster`` (UltimaText.c:642-646) names the variants of the Thief through
-the Balron from Tiles.plist entries 64-79 (plurals from TilesPlural.plist);
-every other type keeps its plain name. Only the name (and, in LairWare's tile
-sheets, the art) changes; the stats are the base type's.
+The C64 picks the name when it prints it, from the PARTY's position (land,
+sea and dungeon alike): an even Y gives the plain name; an odd Y gives
+variant 1 on an even X and variant 2 on an odd X. Only the Thief through
+the Balron have variants (the C64's name table at $8A97, Brigand ... Devil);
+every other type keeps its plain name. Only the name (and, in LairWare's
+tile sheets, the combat art) changes; the stats are the base type's.
+
+LairWare instead rolls a variant once per wandering monster at spawn
+(SpawnMonster, UltimaMisc.c:1181-1185); py-exodus no longer does.
 """
 from __future__ import annotations
-
-import random
 
 # Base creature tile -> (variant 1, variant 2), singular and plural.
 VARIANT_NAMES: dict[str, tuple[str, str]] = {
@@ -40,10 +41,12 @@ VARIANT_TILE_INDEX: dict[str, tuple[int, int]] = {
 }
 
 
-def roll_variant(rng: random.Random | None = None) -> int:
-    """LairWare: ``if (RandNum(0, 1)) var = RandNum(1, 2);`` else 0."""
-    r = rng or random
-    return r.randint(1, 2) if r.randint(0, 1) else 0
+def variant_at(x: int, y: int) -> int:
+    """The C64's variant for a party at (x, y): 0 (plain) on an even Y,
+    else 1 on an even X and 2 on an odd X."""
+    if int(y) % 2 == 0:
+        return 0
+    return 1 if int(x) % 2 == 0 else 2
 
 
 def variant_name(tile: str, variant: int, plural: bool = False) -> str | None:

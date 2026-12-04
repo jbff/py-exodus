@@ -1073,16 +1073,18 @@ def test_look_names_the_tile(overworld, asset_mgr):
 def test_look_names_a_monster_plural_outside_towns(overworld):
     """UltimaMain.c:2090-2091: ``} else { // plural if not in town or castle.
     PrintMonster(Monsters[mon] / 2, (Party[3] != 2 && Party[3] != 3),
-    Monsters[mon + VARMON]);`` -- on Sosaria an orc group reads "Orcs", a
-    variant 1 orc "Goblins"."""
+    Monsters[mon + VARMON]);`` -- on Sosaria an orc group reads "Orcs".
+    The variant comes from the party's position, as on the C64 (user
+    ruling 2026-12-04): odd Y and even X, "Goblins"."""
     scr = overworld()
-    scr.creatures = [{"tile_name": "orc", "tile": "orc", "x": 41, "y": 40, "variant": 0},
-                     {"tile_name": "orc", "tile": "orc", "x": 39, "y": 40, "variant": 1}]
+    scr.creatures = [{"tile_name": "orc", "tile": "orc", "x": 41, "y": 40},
+                     {"tile_name": "orc", "tile": "orc", "x": 41, "y": 41}]
     _key(scr, pygame.K_l, "l")
     _key(scr, pygame.K_RIGHT)
     assert "ORCS" in scr.text_log.history[-1]
+    scr.party.y = 41
     _key(scr, pygame.K_l, "l")
-    _key(scr, pygame.K_LEFT)
+    _key(scr, pygame.K_RIGHT)
     assert "GOBLINS" in scr.text_log.history[-1]
 
 

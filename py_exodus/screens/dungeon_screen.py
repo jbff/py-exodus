@@ -725,6 +725,7 @@ class DungeonScreen(BaseScreen):
         try:
             from py_exodus.screens.combat_screen import CombatScreen
             from py_exodus.world.loader import MapLoader
+            from py_exodus.world.monster_variants import variant_at
 
             loader = MapLoader(self.asset_mgr)
             # Brick floor combat map (map ID 35)
@@ -741,6 +742,9 @@ class DungeonScreen(BaseScreen):
                 # dungeon's own map id — never Maps.EXODUS, but the arena must
                 # not fall back to the party's stale last-overworld map id.
                 context_map_id=self.map_id,
+                # C64: a Thief..Balron's name comes from the party's
+                # position, here the dungeon's x, y.
+                creature_variant=variant_at(self.state.x, self.state.y),
             )
             if self.manager is not None:
                 self.manager.push_screen(combat_scr)
