@@ -1,6 +1,6 @@
 # Open rules questions
 
-Rules questions to work through later, filed 2026-12-04. Most came from the C64 disassembly notes (the c64-u3 research project) and would move py-exodus from LairWare's behaviour to the C64's. Anything that could change autoplay's results needs a seed check before it is kept: a couple of seeds first, then a 100-seed set.
+The queue of rules questions to work through systematically, one at a time, at a later date (user, 2026-12-04). Filed 2026-12-04. Most came from the C64 disassembly notes (the c64-u3 research project) and would move py-exodus from LairWare's behaviour to the C64's. Anything that could change autoplay's results needs a seed check before it is kept: a couple of seeds first, then a 100-seed set.
 
 Standing rules for settling them:
 - Race and class rules follow the Book of Lore, provided our copy is the original 1983 text, even where the 1983 code differs. (Whether our copy is the original is the Book of Lore item below.)
@@ -9,35 +9,77 @@ Standing rules for settling them:
 ## 1. Wandering-monster limit for a weak party
 - **Source:** c64-u3 AI_AND_LOS.md ($7857): the C64 rolls any of the 13 types from the first turn. LairWare limits a party whose every member has 150 max HP or less to Orcs, Thieves and Skeletons.
 - **Now:** the C64 rule (2026-12-04, commit b0e1958).
-- **Could change:** early-game wipes. Waiting on the 100-seed result (seeds 1-100, against beta 4's 87 wins).
+- **100-seed result (seeds 1-100, 2026-12-04, with the other C64 changes of that day):** 70 won against beta 4's 87; wipes before 15,000 steps rose from 8 to 25. Weak parties fought 144 Wizard, 121 Giant, 58 Fighter, 31 Daemon, 12 Balron and 8 Dragon groups; seed 41 was burned out by three Dragons at step 255. Recommended: put LairWare's limit back, keep the C64's 6-in-134 chance, and say so in the README. Waiting on the user.
 
 ## 2. Three spell rolls one lower
-- **Source:** c64-u3 SPELLS.md: Mittar `rand(0..39) | $10` (16-55), Sanctu `rand(0..19) + 10` (10-29), Sanctu Mani `rand(0..79) + 20` (20-99).
-- **Now:** LairWare's: 16-56, 10-30, 20-100.
-- **Could change:** a point of damage or healing at the top end. Small; seed check.
+- **Source:** c64-u3 SPELLS.md (confirmed at commit 67b4f31). The C64's random routine returns 0..N-1 and always returns with the carry set, so an add without a cleared carry adds one more:
+  - Mittar: `rand(40) | $10`, so 16-31 or 48-55;
+  - Sanctu: `rand(20)` + 10 + carry, so 11-30;
+  - Sanctu Mani: `rand(80)` + 20 + carry, so 21-100. A heal of exactly 100 converts to 00 and heals nothing (a 1-in-80 bug).
+- **Now:** LairWare's: Mittar 16-31 or 48-56, Sanctu 10-30, Sanctu Mani 20-100.
+- **Could change:** a point at the top or bottom end. Small; seed check. The Sanctu Mani 100 bug looks like one to leave out.
 
 ## 3. Mentar's damage
-- **Source:** c64-u3 SPELLS.md says Mentar ($555C) does twice the caster's INT. LairWare, and py-exodus, use INT once; Dag Mentar is twice INT in both. Asked c64-u3 to confirm the doubling is in Mentar's own code.
+- **Source:** c64-u3 SPELLS.md, confirmed at commit 67b4f31: Mentar ($555C) has its own `ASL` ($5566), so it does twice the caster's INT, as Dag Mentar does. LairWare, and py-exodus, use INT once for Mentar.
 - **Could change:** Mentar would hit twice as hard. Autoplay's Wizard uses it; seed check.
 
 ## 4. Druid MP regain
-- **Source:** c64-u3 SURVIVAL_PROGRESSION.md: on the C64 a Druid gains +2 MP a tick only while under the lower of its two half-stat caps, then +1 up to the higher.
+- **Source:** c64-u3 SURVIVAL_PROGRESSION.md, confirmed at commit 67b4f31: on the C64 a Druid gains +2 MP a tick only while under the lower of its two half-stat caps, then +1 up to the higher. The 1983 manual (both printings) says "Druids regain two points per turn".
 - **Now:** +2 all the way up, the Book of Lore's "Druids regain two points per turn" (user ruling 2026-11-25).
 - **Settle by:** the Book of Lore (a class rule). No seed check: the autoplay party has no Druid.
 
 ## 5. Food per ration
-- **Source:** c64-u3 SURVIVAL_PROGRESSION.md: 0.10 of a ration a tick, exactly 10 ticks a ration.
+- **Source:** c64-u3 SURVIVAL_PROGRESSION.md, confirmed at commit 67b4f31: 0.10 of a ration a tick, exactly 10 ticks a ration. Once starving, the hundredths keep counting down (buying food never touches them), so STARVING! hits every 10th tick (corrected at commit 5397999), not every tick as in LairWare and py-exodus.
 - **Now:** 9.9 ticks a ration, after LairWare (see known-differences.md, Food).
-- **Could change:** food runs out about 1% sooner. Seed check (starvation is one of the wipe groups).
+- **Could change:** food runs out about 1% sooner, but a starving party loses 5 HP every 10th tick instead of every tick, so starving to death takes about ten times longer. That may cut the "broke and starving" wipes (19 of 87 in the 500-seed beta 4 batch). Seed check.
 
-## 6. Wind and whirlpool on turns
-- **Source:** c64-u3 AI_AND_LOS.md: the C64 changes the wind every 9 turns and moves the whirlpool every 4 turns. LairWare runs both on a real-time clock (its source notes the wind counter was "SUPPOSED TO BE 8").
-- **Measured 2026-12-04** (seeds 3 and 7): under autoplay the whirlpool already moves about every 4.15 turns; the wind changes only about every 30 turns. For a person both depend on how fast they play, and the whirlpool drifts while they stand still.
-- **Could change:** calms and headwinds would last about a third as long for autoplay. Deferred by the user; seed check.
+## 6. Wind and whirlpool timing
+- **Source:** c64-u3 AI_AND_LOS.md and WIND_SHIPS_MOONS_COMBAT.md (commit 5397999). The C64 calls Wind and Whirlpool once per turn and once per idle tick while it waits for a key; after 36 idle ticks it passes a turn. The wind changes every 9 calls, the whirlpool moves every 4. On the surface an idle tick takes about 131 ms on real hardware (no delay loop: it is the time to redraw the view), so a pass comes after about 4.7 s (towns: 121 ms, 4.4 s). The wind is also called in towns, castles and Ambrosia; the whirlpool only moves on the surface; neither runs in dungeons or combat.
+- **LairWare (py-exodus now):** the same loop on a 1/12 s tick, a pass after 60 ticks (5 s; its source says "SUPPOSED TO BE 0x25"), the wind every 33 ticks ("SUPPOSED TO BE 8!"), the whirlpool every 4.
+
+  | | C64 | LairWare / py-exodus |
+  |---|---|---|
+  | Idle tick | ~131 ms | 83 ms |
+  | Turn passes after idling | ~4.7 s | 5.0 s |
+  | Wind, while idle | every ~1.2 s | every ~2.75 s |
+  | Wind, playing fast (one call a turn) | every 9 turns | every 33 turns |
+  | Whirlpool, while idle | every ~0.5 s | every ~0.33 s |
+  | Whirlpool, playing fast | every 4 turns | every 4 turns |
+
+- **Measured 2026-12-04** (seeds 3 and 7): autoplay gets about one tick per turn, so it sees the whirlpool every ~4.15 turns (as on the C64) and the wind only every ~30 turns (the C64's would be 9).
+- **To match the C64:** count calls, once a turn plus once per idle tick of ~131 ms, with the C64's counters (wind 9, whirlpool 4, pass after 36). Mostly this makes the wind change about 3.5 times as often.
+- **Could change:** calms and headwinds would last about a third as long; for a person the whirlpool would drift a little slower while idle. Deferred by the user; seed check.
 
 ## 7. The Book of Lore
 - **Source:** the user, 2026-12-04. The book's text came from gdx-exodus and has since been edited for py-exodus.
-- **To do:** find other copies of the 1983 Book of Lore online and see how far they agree with each other and with ours; settle on one text. Then check every rule the book states against the code, so the book and the game agree.
+- **Compared 2026-12-04** with the scans on mocagh.org: the 1983 Apple Book of Play, its Macintosh edition, the 1983 Book of Amber Runes, the 1983 (Mac) Ancient Liturgy of Truth, the 1983 reference cards and the 1989 Trilogy reprint.
+  - The 1983 printings agree word for word on every rule, table and number. The Trilogy reprint is copy-edited but keeps the numbers.
+  - gdx-exodus's text is a transcription of the 1983 books, except that its command list is the 1989 Trilogy card, and it has about 60 transcription errors. A few change the sense: a lost sentence in Magic about MP being half the lower stat; "Each" for "Either" in Chests; SANTU MANI; "second words" for "seven words".
+  - Wizard spell I's text is not original in either copy: gdx-exodus turned Dag Lorum into an invented food spell, PABULUM, and py-exodus replaced that with its own Dag Lorum text.
+  - py-exodus's own additions: the hotkeys section and the rewritten Look, Steal and Unlock lines.
+- **Recommended base:** the 1983 Apple Book of Play and Amber Runes, the 1983 Mac Liturgy, and the 1983 Apple reference card for command wording. Keep py-exodus's additions, marked as its own.
+- **Decided 2026-12-04:** the 1983 texts above, with py-exodus's keys section kept. The book is being corrected to them.
+- **Done 2026-12-04 (commit b861d9b):** the book now follows the 1983 texts (87 transcription fixes, the 1983 card's command wording, the real Dag Lorum page); the keys section is kept.
+- **Then:** check every rule the book states against the code. Where the corrected book already disagrees with py-exodus:
+  1. **Unlock:** the card asks for the direction, then whose key; py-exodus asks for the player first, and only east or west doors open.
+  2. **Name length:** the book allows 13 letters; py-exodus 12.
+  3. **Ztatus:** the card says Return scrolls through the list and Esc returns to play; py-exodus shows one screen that any key closes.
+  4. **Hand equipment:** the card says it trades equipment between two players; py-exodus's H gives food, gold or items from one member to another.
+  5. **Space:** the card says Space passes a turn; in combat py-exodus uses P.
+  6. **Poison:** the book says each step costs a poisoned character 1 HP; py-exodus (and the C64 code) take 1 HP a tick, every fourth turn off the surface.
 
 ## 8. known-differences.md
 - Go through it with the user, entry by entry, and decide which should change.
+
+## 9. Smaller C64 differences (c64-u3 commits 67b4f31 and 5397999, checked against py-exodus 2026-12-04)
+Each is the C64's behaviour against py-exodus's (which follows LairWare unless noted). **Ruled 2026-12-04 (user): follow the C64** for failed spells, gremlins, force fields, the wind roll, starting gear, the pirate frigate, and the Time Lord and misty writing (shown once). Still open: the trap EVADED!! message and the name of Wizard spell P.
+- **Failed spells:** the C64 and LairWare take the MP first, then print FAILED! for a wrong place or target. py-exodus refuses the cast first at no cost (ledger P-14, kept by an earlier ruling).
+- **Gremlins:** the C64 takes 100 rations; a victim with fewer starves on the spot (food to 0, 5 HP). py-exodus takes food without that. The C64 does nothing when the chosen member is dead; py-exodus still prints GREMLINS!.
+- **Force field:** the C64 checks every member in party order, the dead included; the first without the Mark of Force takes 99 damage and the move fails, on every try. py-exodus checks only the living.
+- **Wind roll:** the C64's roll can come up with the current wind again (or calm again); LairWare and py-exodus always change it.
+- **Starting gear:** the C64 starts the dagger and cloth armour unreadied; LairWare and py-exodus ready them.
+- **Pirate frigate:** the C64 and LairWare leave the empty frigate when the fight starts; py-exodus only on a win, so fleeing leaves none.
+- **Time Lord and misty writing:** the C64 clears the square after one use; LairWare and py-exodus show it each time.
+- **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing.
+- **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE.
+- **Not carried over (C64 bugs):** the Sanctu Mani heal of 100 that heals nothing, WIS wrapping below 5 after Anju Sermani, and the `O` command matching only length and last letter.
