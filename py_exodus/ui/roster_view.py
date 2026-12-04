@@ -552,8 +552,8 @@ def _render_creation_full(s: pygame.Surface, scr: Any, view: dict, names: tuple[
     cv.text(who or "Choices appear here", card.centerx, 290, 17, FG if who else DIM, align="center", box=inner)
     weapon_names, armor_names = names
     lines = [("Starts with", "150 HP, food, gold"),
-             ("Readied", gear_name(WeaponType.DAGGER, weapon_names)),
-             ("Worn", gear_name(ArmorType.CLOTH, armor_names))]
+             ("Owns", f"{gear_name(WeaponType.DAGGER, weapon_names)}, "
+                      f"{gear_name(ArmorType.CLOTH, armor_names)} (not readied)")]
     if prof is not None:
         bw, ba = best_gear(prof)
         lines += [("Weapons to", gear_name(bw, weapon_names)), ("Armour to", gear_name(ba, armor_names))]

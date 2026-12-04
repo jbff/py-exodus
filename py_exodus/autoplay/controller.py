@@ -1263,6 +1263,13 @@ class AutoPlayController:
         else:
             px, py = party.x, party.y
 
+        # A new party's Dagger and Cloth start unreadied (the C64, user
+        # ruling 2026-12-04): ready and wear them before anything else, in
+        # case a fight comes in the first moves.
+        kit_key = self._maybe_ready_bare_kit(state_machine, party)
+        if kit_key is not None:
+            return kit_key
+
         # Pirate firing lanes and squid reach come before anything that
         # spends a turn (spells included).
         if type(screen).__name__ == "OverworldScreen" and getattr(screen, "game_map", None) is not None:
@@ -4657,6 +4664,28 @@ class AutoPlayController:
         giver, taker, amount = spread
         self._queue_text(f"{giver}{taker}g{amount}", enter=True)
         return self._emit_key(state_machine, pygame.K_h)
+
+    def _maybe_ready_bare_kit(self, state_machine: StateMachine, party) -> int | None:
+        """R or W for a living member with nothing readied (or worn) who
+        owns something better, through the normal gear choice. Only the
+        bare case: the full ``_maybe_manage_gear`` keeps its place."""
+        for i, m in enumerate(party.members):
+            if m.is_dead() or m.weapon != WeaponType.NONE:
+                continue
+            better_w = best_owned_weapon(m, prefer_ranged=prefer_ranged_weapons(party))
+            if better_w is not None:
+                self._ready_member_idx = i + 1
+                self._ready_item_letter = chr(ord("a") + list(WeaponType).index(better_w))
+                return self._emit_key(state_machine, pygame.K_r)
+        for i, m in enumerate(party.members):
+            if m.is_dead() or m.armor != ArmorType.NONE:
+                continue
+            better_a = best_owned_armor(m)
+            if better_a is not None:
+                self._wear_member_idx = i + 1
+                self._wear_item_letter = chr(ord("a") + list(ArmorType).index(better_a))
+                return self._emit_key(state_machine, pygame.K_w)
+        return None
 
     def _maybe_manage_gear(
         self,

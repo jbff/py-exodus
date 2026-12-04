@@ -155,6 +155,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | No spell menu: cast by the spell's letter from the spell book | C64 |
 | A spell cast in the wrong place or on the wrong target spends its MP and prints `FAILED!` | C64 and LairWare |
 | Druids regain 2 MP per tick | The Book of Lore |
+| New characters own a Dagger and Cloth armour but must ready and wear them | C64 (LairWare readies them) |
 | Casters start with full MP | py-exodus choice (LairWare starts at 0) |
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |
 | Wandering monsters spawn as in the original: 6 in 134 a turn, and any monster can come from the first turn | C64 (LairWare rolls 7 in 135 and limits a weak party to Orcs, Thieves and Skeletons; gdx-exodus had a bug); a new game starts with none, as in LairWare |

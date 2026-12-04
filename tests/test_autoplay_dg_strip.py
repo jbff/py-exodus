@@ -19,6 +19,7 @@ stepped back.
 User 2026-12-02: Death Gulch is a refuge; the party steps just inside and
 heals with the Cleric's spells there.
 """
+from tests.kit_helpers import readied_party
 import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -40,7 +41,7 @@ SHIP = (54, 34)
 
 
 def _party():
-    p = batch.build_party()
+    p = readied_party()
     for m, lv, hp in zip(p.members, (25, 25, 17, 18), (2550, 2550, 1750, 1850)):
         m.level = lv
         m.max_hp = m.hp = hp

@@ -107,9 +107,10 @@ class TestCreationParity:
         assert c.max_hp == 150
         assert c.food == 150
         assert c.gold == 150
-        # LairWare starting kit: readied Dagger and Cloth (UltimaMain.c:814-817)
-        assert c.weapon == WeaponType.DAGGER
-        assert c.armor == ArmorType.CLOTH
+        # The C64's starting kit (user ruling 2026-12-04): a Dagger and
+        # Cloth owned but not readied.
+        assert c.weapon == WeaponType.NONE and c.weapons[WeaponType.DAGGER] == 1
+        assert c.armor == ArmorType.NONE and c.armors[ArmorType.CLOTH] == 1
         assert c.weapons.get(WeaponType.SWORD, 0) == 0
         assert c.armors.get(ArmorType.LEATHER, 0) == 0
 

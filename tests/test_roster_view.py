@@ -177,7 +177,9 @@ def test_creation_by_arrows_and_enter(pygame_setup):
     assert (c.name, c.sex, c.race, c.profession) == ("Arwen", Sex.FEMALE, Race.ELF, Profession.RANGER)
     assert (c.strength, c.dexterity, c.intelligence, c.wisdom) == (15, 20, 10, 5)
     assert c.hp == 150 and c.food == 150 and c.gold == 150
-    assert c.weapon == WeaponType.DAGGER and c.armor == ArmorType.CLOTH
+    # The C64's kit (user ruling 2026-12-04): owned, not readied.
+    assert c.weapon == WeaponType.NONE and c.weapons[WeaponType.DAGGER] == 1
+    assert c.armor == ArmorType.NONE and c.armors[ArmorType.CLOTH] == 1
     assert c.mp == c.compute_max_mp()
     assert not scr.text_log.is_waiting_for_input
 

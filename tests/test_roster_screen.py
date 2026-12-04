@@ -127,8 +127,9 @@ def test_roster_screen_character_creation(pygame_setup, asset_mgr):
     # readied Dagger and Cloth are LairWare's kit (UltimaMain.c:814-817)
     assert created.hp == 150 and created.max_hp == 150
     assert created.food == 150 and created.gold == 150
-    assert created.weapon == WeaponType.DAGGER
-    assert created.armor == ArmorType.CLOTH
+    # The C64's kit (user ruling 2026-12-04): owned, not readied.
+    assert created.weapon == WeaponType.NONE and created.weapons[WeaponType.DAGGER] == 1
+    assert created.armor == ArmorType.NONE and created.armors[ArmorType.CLOTH] == 1
     # Portrait field preserved for save compatibility but invisible: the
     # wizard no longer asks, the value stays at its default.
     assert created.portrait_index == 43

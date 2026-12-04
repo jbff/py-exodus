@@ -1,6 +1,7 @@
 """Autoplay trip layer (single owner of B/X) and the pirate firing-lane rule."""
 from __future__ import annotations
 
+from tests.kit_helpers import readied_party
 import ast
 import inspect
 from pathlib import Path
@@ -739,7 +740,7 @@ def test_terrain_sees_the_snake_turn_to_water_after_evocare():
     rng_state = random.getstate()  # later tests depend on the global RNG
     try:
         am = batch._assets()
-        party = batch.build_party()
+        party = readied_party()
         ow = OverworldScreen(party=party, map_id=0, asset_mgr=am)
         gmap = ow.game_map
         assert (10, 58) not in terrain_for(gmap, party, 0).sea_comp
@@ -823,7 +824,7 @@ def test_shrine_plan_order_for_the_batch_party(monkeypatch):
     from py_exodus.autoplay.planner import next_shrine_goal
 
     monkeypatch.setattr(planner, "THIEF_OPENS_RAID_CHESTS", False)  # APPAR UNEM plan
-    party = batch.build_party()  # Elf Thief, Dwarf Fighter, Bobbit Cleric, Fuzzy Wizard
+    party = readied_party()  # Elf Thief, Dwarf Fighter, Bobbit Cleric, Fuzzy Wizard
     steps = []
     while (g := next_shrine_goal(party)) is not None:
         idx, stat, _cap, target = g
@@ -866,7 +867,7 @@ def test_return_trips_for_stats_and_no_pointless_raids():
         return_trip_gold,
     )
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys = 20, 300, 5  # the bulk key stock
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -902,7 +903,7 @@ def test_card_trip_carries_keys_enough_to_reach_the_moons_card():
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.planner import ambrosia_trip_gold
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys, m.gold = 25, 300, 0, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 0, 1]  # Moons missing
@@ -988,7 +989,7 @@ def test_fawn_is_not_castle_exodus_for_the_planner():
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.planner import return_trip_gold
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys, m.gold = 25, 300, 0, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -1011,7 +1012,7 @@ def test_return_trip_buys_keys_first_and_keeps_one_to_leave_ambrosia():
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.planner import needs_shrine_stats, return_trip_gold
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys = 25, 300, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -1137,7 +1138,7 @@ def test_a_finished_party_short_of_stat_gold_buys_keys_and_raids(pygame_setup):
         return_trip_cost, return_trip_gold,
     )
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys, m.gold = 25, 300, 0, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -1180,7 +1181,7 @@ def test_return_trip_raids_only_for_what_the_stats_cost(pygame_setup):
         RAID_TRIP_MARGIN, raid_gold_target, return_trip_cost, return_trip_gold, stat_cap,
     )
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys, m.gold = 25, 300, 0, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -1218,7 +1219,7 @@ def test_return_trip_food_run_stays_over_the_trip_gold(pygame_setup):
 
     am = AssetManager("data")
     am.load_all()
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys, m.gold = 25, 120, 5, 0  # under AMBROSIA_FOOD_FLOOR; bulk keys
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -1249,7 +1250,7 @@ def test_death_gulch_raid_starts_with_a_full_caster(pygame_setup, asset_mgr):
     Death Gulch gate the party passes turns until the caster is full."""
     from py_exodus.autoplay import batch
 
-    party = batch.build_party()
+    party = readied_party()
     party.x, party.y = 56, 31
     sm, ow = _overworld(asset_mgr, party)
     ctrl = AutoPlayController(enabled=True)
@@ -1370,7 +1371,7 @@ def test_dungeon_chest_underfoot_is_opened_with_appar_unem(pygame_setup):
     from py_exodus.autoplay import batch
     from py_exodus.world.map import DungeonTile
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.food = 300
     cleric = party.members[2]
@@ -1399,7 +1400,7 @@ def test_dungeon_chest_is_left_while_the_cleric_lacks_mp(pygame_setup):
     from py_exodus.autoplay import batch
     from py_exodus.world.map import DungeonTile
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.food = 300
     party.members[2].max_mp, party.members[2].mp = 40, 2
@@ -1422,7 +1423,7 @@ def test_a_starving_member_turns_the_party_for_the_exit(pygame_setup, monkeypatc
     from py_exodus.autoplay.nav import find_dungeon_step
     from py_exodus.world.map import DungeonTile
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.food = 300
     ds, dmap = _room_dungeon(party, x=3, y=1)
@@ -1534,7 +1535,7 @@ def test_buying_trip_keys_never_drops_a_capped_trip_back_to_raiding():
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.planner import return_trip_cost, return_trip_gold
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys, m.gold = 25, 300, 0, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -1788,7 +1789,7 @@ def test_a_member_with_no_food_and_no_gold_grinds_instead_of_a_dungeon():
     round, outside the marks sent it back in, ~75,000 steps each."""
     from py_exodus.autoplay import batch
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.gold = 15, 86, 0
         m.max_hp = m.hp = 1550  # the deep-mark gate reads max HP too (item 3)
@@ -1961,7 +1962,7 @@ def test_death_gulch_key_run_stocks_up_for_many_raids(pygame_setup):
         death_gulch_key_stock, raid_gold_target, return_trip_gold,
     )
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys, m.gold = 25, 300, 0, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -2013,7 +2014,7 @@ def _spread_gold(party, total: int) -> None:
 def _all_cards_party(level=25, keys=4, gold=2000):
     from py_exodus.autoplay import batch
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys, m.gold = level, 300, 0, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
@@ -2066,7 +2067,7 @@ def test_exodus_gate_waits_for_full_hp_and_mp(pygame_setup, asset_mgr):
     inside the castle)."""
     from py_exodus.autoplay import batch
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food = 25, 300
         m.hp = m.max_hp = 1500
@@ -2155,7 +2156,7 @@ def test_autoplay_answers_the_rod_for_each_member_without_s(pygame_setup, monkey
     from py_exodus.autoplay import controller as ctl
     from py_exodus.world.map import DungeonTile
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.food = 300
         m.hp = m.max_hp = 400
@@ -2184,7 +2185,7 @@ def test_autoplay_leaves_a_fountain_prompt(pygame_setup):
     from py_exodus.autoplay import batch
     from py_exodus.world.map import DungeonTile
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.food = 300
     ds, dmap = _room_dungeon(party, x=4, y=2)
@@ -2209,7 +2210,7 @@ def test_autoplay_does_not_light_a_torch_on_the_strange_wind(pygame_setup, monke
     from py_exodus.autoplay import controller as ctl
     from py_exodus.world.map import DungeonTile
 
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.food = 300
     party.members[0].torches = 5
@@ -2244,7 +2245,7 @@ def _rod_setup(monkeypatch, hps, cleric_mp=0, cleric_max_mp=99, food=300, healer
     from py_exodus.autoplay import controller as ctl
     from py_exodus.world.map import DungeonTile
 
-    party = batch.build_party()
+    party = readied_party()
     for m, hp in zip(party.members, hps):
         m.food = food
         m.max_hp = 400

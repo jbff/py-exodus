@@ -8,11 +8,9 @@ import pygame
 
 from py_exodus.paths import party_save_path, roster_save_path, save_dir
 from py_exodus.constants import (
-    ArmorType,
     Profession,
     Race,
     Sex,
-    WeaponType,
 )
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
@@ -750,10 +748,10 @@ class RosterScreen(BaseScreen):
             return
 
         # Starting record: health/food/gold = 150 (ManagePartyScreen.java:
-        # 185-192), plus LairWare's starting kit: one Dagger and one Cloth,
-        # both readied (LairWare UltimaMain.c:814-817, Player[41]/[40]
-        # Cloth readied, Player[49]/[48] Dagger readied). Max MP is
-        # derived from profession/stats, not chosen here.
+        # 185-192), plus the C64's starting kit: one Dagger and one Cloth,
+        # owned but not readied (user ruling 2026-12-04; LairWare readies
+        # both, UltimaMain.c:814-817). Max MP is derived from
+        # profession/stats, not chosen here.
         new_char = Character(
             name=name,
             sex=sex,
@@ -767,8 +765,6 @@ class RosterScreen(BaseScreen):
             max_hp=150,
             food=150,
             gold=150,
-            weapon=WeaponType.DAGGER,
-            armor=ArmorType.CLOTH,
             roster_slot=self._free_slot(),
             # portrait_index keeps its default (43): the field survives for
             # save compatibility but the creation wizard never asks for it
@@ -784,6 +780,7 @@ class RosterScreen(BaseScreen):
         # casting profession starts full and a non-caster (capability 0)
         # starts at 0.
         new_char.mp = new_char.compute_max_mp()
+        new_char.give_starting_kit()
         self.roster.append(new_char)
         self.selected_roster_idx = len(self.roster) - 1
         self._follow_selection()

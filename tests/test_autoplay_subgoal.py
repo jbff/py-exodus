@@ -1,6 +1,7 @@
 """Autoplay's subgoal (what this step is for) and the panel block that shows it."""
 from __future__ import annotations
 
+from tests.kit_helpers import readied_party
 import gzip
 import json
 import re
@@ -64,7 +65,7 @@ TRIP_CHAIN = ("_move_toward", "_trip_drive", "_step_overworld", "_step_2d")
 def test_a_dig_trip_without_a_ship_captures_a_frigate_first():
     """The user's case: dig the Exotics, no ship. The subgoal is the
     capture, and the route shows what follows (sail, walk, dig)."""
-    party = batch.build_party()
+    party = readied_party()
     plan = TripPlan(
         Destination(frozenset({(30, 50)}), FOOT, "dig30,50"),
         [Leg(FOOT, (40, 20), "CAPTURE"), Leg(SHIP, (31, 50), "X"), Leg(FOOT, (30, 50), "ARRIVE")],
@@ -87,7 +88,7 @@ def test_a_dig_trip_without_a_ship_captures_a_frigate_first():
 
 
 def test_a_trip_names_its_town_and_moongate():
-    party = batch.build_party()
+    party = readied_party()
     gmap = _sosaria(
         portals=[_portal(34, 16, 4), _portal(58, 44, 19)],
         moongates=[SimpleNamespace(x=8, y=8), SimpleNamespace(x=57, y=46)],
@@ -108,7 +109,7 @@ def test_a_trip_names_its_town_and_moongate():
 
 
 def test_fleeing_to_town_and_dodging_fire():
-    party = batch.build_party()
+    party = readied_party()
     gmap = _sosaria(portals=[_portal(34, 16, 4)])
     rest = TripPlan(Destination(frozenset({(34, 16)}), FOOT, "rest"),
                     [Leg(FOOT, (34, 16), "ARRIVE")], 10.0, 0)
@@ -121,7 +122,7 @@ def test_fleeing_to_town_and_dodging_fire():
 
 
 def test_resting_in_town(monkeypatch):
-    party = batch.build_party()
+    party = readied_party()
     ctrl = _ctrl()
     monkeypatch.setattr(ctrl, "_town_heal_due", lambda screen, p: True)
     screen = TownScreen(party=party, game_map=SimpleNamespace(id=5))
@@ -130,7 +131,7 @@ def test_resting_in_town(monkeypatch):
 
 
 def test_death_gulch_raid(monkeypatch):
-    party = batch.build_party()
+    party = readied_party()
     party.members[0].gold = 1500
     monkeypatch.setattr(subgoal, "evaluate_goal", lambda p, map_id=None: Goal.GRIND_AND_LEVEL)
     screen = TownScreen(party=party, game_map=SimpleNamespace(id=10))
@@ -157,7 +158,7 @@ class _DMap:
 
 
 def test_dungeon_descends_to_the_mark(monkeypatch):
-    party = batch.build_party()
+    party = readied_party()
     monkeypatch.setattr(subgoal, "evaluate_goal", lambda p, map_id=None: Goal.GET_MARK_KINGS)
     dmap = _DMap({(3, 4, 5): DungeonTile.MARK_KINGS})
     state = SimpleNamespace(dmap=dmap, x=1, y=1, z=0)
@@ -185,7 +186,7 @@ def test_plural_monster_names():
 
 def test_combat_names_a_lone_foe_without_a_count():
     mons = [SimpleNamespace(name="thief", hp=10), SimpleNamespace(name="orc", hp=5)]
-    screen = CombatScreen(party=batch.build_party(), arena=SimpleNamespace(monsters=mons))
+    screen = CombatScreen(party=readied_party(), arena=SimpleNamespace(monsters=mons))
     assert _describe(_ctrl(), screen, ()).detail in ("With: Thief and 1 More", "With: Orc and 1 More")
 
 
@@ -223,7 +224,7 @@ def test_every_detail_has_a_tag_and_a_title_case_value():
 
 def test_combat_names_the_foes():
     mons = [SimpleNamespace(name="goblin", hp=10)] * 3 + [SimpleNamespace(name="orc", hp=5)]
-    screen = CombatScreen(party=batch.build_party(), arena=SimpleNamespace(monsters=mons))
+    screen = CombatScreen(party=readied_party(), arena=SimpleNamespace(monsters=mons))
     sub = _describe(_ctrl(), screen, ())
     assert sub == Subgoal("IN COMBAT", "With: Goblins ×3 and 1 More")
 
@@ -232,7 +233,7 @@ def test_a_step_it_cannot_name_keeps_the_last_subgoal():
     """Queued keys (no chain), a prompt being answered, food handed over:
     the panel keeps what the party was doing."""
     tracker = SubgoalTracker()
-    party = batch.build_party()
+    party = readied_party()
     screen = OverworldScreen(party=party, game_map=_sosaria())
     b = Before(obj=screen, screen="OverworldScreen", map_id=0)
     first = tracker.update(_ctrl(), None, b, pygame.K_UP, ("_grind_local", "_step_overworld"))
@@ -242,7 +243,7 @@ def test_a_step_it_cannot_name_keeps_the_last_subgoal():
 
 
 def test_surface_casts_are_named_by_need():
-    party = batch.build_party()
+    party = readied_party()
     screen = OverworldScreen(party=party, game_map=_sosaria())
     assert _describe(_ctrl(), screen, ("_step_2d",), key=pygame.K_c).label == "HEALING"
     party.members[1].status = Status.POISONED
@@ -285,7 +286,7 @@ def test_the_controller_publishes_its_subgoal(tmp_path):
 
     am = batch._assets()
     sm = StateMachine(asset_mgr=am, audio=None)
-    sm.set_screen(Ow(party=batch.build_party(), asset_mgr=am))
+    sm.set_screen(Ow(party=readied_party(), asset_mgr=am))
     ctrl = AutoPlayController(enabled=True)
     for _ in range(5):
         ctrl.step(sm)
@@ -300,7 +301,7 @@ LONG = Subgoal("MOONGATE TO MONTOR WEST", "For: The Marks of Fire and Force",
 
 
 def _late_game_party():
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.hp, m.max_hp, m.food, m.gold, m.exp = 25, 2550, 2550, 9999, 9999, 9999
         if m.max_mp:
@@ -319,7 +320,7 @@ def test_the_panel_fits_every_window_size(pygame_setup, scale, autoplay, late):
     from py_exodus.ui import party_panel
     from py_exodus.ui.stats_panel import StatsPanel
 
-    party = _late_game_party() if late else batch.build_party()
+    party = _late_game_party() if late else readied_party()
     w, h = 320 * scale, 240 * scale
     rect = pygame.Rect(176 * scale, 0, w - 176 * scale, h)
     margin = 40
@@ -357,7 +358,7 @@ def test_the_autoplay_block_shows_goal_subgoal_and_route(pygame_setup):
             captured.append(text)
             return pygame.Surface(self.size(text))
 
-    party = batch.build_party()
+    party = readied_party()
     surf = pygame.Surface((432, 900))
     sub = Subgoal("CAPTURE FRIGATE", "For: The Exotics", ("CAPTURE", "SAIL", "WALK", "DIG"), 0)
     PartyPanel(font=_FakeFont()).render(surf, party, surf.get_rect(), autoplay=True,
@@ -381,7 +382,7 @@ def test_the_autoplay_box_keeps_its_size(pygame_setup, scale):
     none: the autoplay box ends at the same y, so nothing around it moves."""
     from py_exodus.ui import party_panel
 
-    party = batch.build_party()
+    party = readied_party()
     w, h = 320 * scale, 240 * scale
     rect = pygame.Rect(176 * scale, 0, w - 176 * scale, h)
     cases = [

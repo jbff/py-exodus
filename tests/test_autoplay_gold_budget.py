@@ -9,6 +9,7 @@ on the offering member with J at the shrines.
 """
 from __future__ import annotations
 
+from tests.kit_helpers import readied_party
 import os
 import random
 
@@ -65,7 +66,7 @@ def am():
 def _party(gold: int = 0, keys: int = 20, cards=(1, 1, 1, 1)):
     """Level 25, every mark, Exotics, fed, the bulk key stock; the whole
     return-trip plan still to buy. ``gold`` spread evenly."""
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.food, m.keys = 25, 400, 0
         m.max_hp = m.hp = 2550

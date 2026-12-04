@@ -7,6 +7,7 @@ in the user's trace_20261125-184644.
 """
 from __future__ import annotations
 
+from tests.kit_helpers import readied_party
 import pygame
 import pytest
 
@@ -27,7 +28,7 @@ def _castle_after_level_up(am, frac_after: float):
     British facing Lord British. The Fighter has the experience for level 4
     and, once raised, holds ``frac_after`` of the new 450 max HP; everyone
     else is whole. Steps the controller until the level-up has happened."""
-    party = batch.build_party()
+    party = readied_party()
     for m in party.members:
         m.level, m.exp, m.food, m.gold = 3, 250, 300, 100
         m.max_hp = m.hp = 350

@@ -37,26 +37,20 @@ def _create(scr: RosterScreen, name: str, prof: str = "F", stats=(10, 10, 10, 10
     raise AssertionError("creation wizard did not finish")
 
 
-def test_createchar_starts_with_readied_dagger_and_cloth(pygame_setup, asset_mgr):
-    """UltimaMain.c:814-817 (CreateChar):
-
-        Player[player][41] = 1;      // Cloth
-        Player[player][40] = 1;      // pre-readied
-        Player[player][49] = 1;      // Dagger
-        Player[player][48] = 1;      // pre-readied
-
-    Every new character owns one Cloth armour and one Dagger, both readied
-    (the port's readied item is held in ``weapon``/``armor``, outside the
-    spare-item counts).
+def test_createchar_starts_with_an_unreadied_dagger_and_cloth(pygame_setup, asset_mgr):
+    """The C64 (user ruling 2026-12-04): every new character owns one Cloth
+    armour and one Dagger, neither readied (+$30 = +$28 = 0). LairWare
+    readies both (UltimaMain.c:814-817). py-exodus holds the readied item
+    in ``weapon``/``armor``, outside the spare-item counts.
     """
     for prof in ("F", "W", "C", "T"):
         scr = RosterScreen(asset_mgr=asset_mgr, roster=[])
         _create(scr, "Kit", prof=prof)
         c = scr.roster[-1]
-        assert c.weapon == WeaponType.DAGGER, prof
-        assert c.armor == ArmorType.CLOTH, prof
-        assert c.weapons[WeaponType.DAGGER] == 0
-        assert c.armors[ArmorType.CLOTH] == 0
+        assert c.weapon == WeaponType.NONE, prof
+        assert c.armor == ArmorType.NONE, prof
+        assert c.weapons[WeaponType.DAGGER] == 1
+        assert c.armors[ArmorType.CLOTH] == 1
 
 
 def test_charactercreatedialog_name_is_at_most_12_letters(pygame_setup, asset_mgr):
@@ -101,25 +95,18 @@ def test_old_roster_with_long_name_and_no_gear_still_loads(tmp_path):
 
 
 def test_createchar_kit_also_in_batch_and_reset_parties(tmp_path):
-    """UltimaMain.c:814-817 (CreateChar), user ruling Q55 (follow LairWare):
-
-        Player[player][41] = 1;      // Cloth
-        Player[player][40] = 1;      // pre-readied
-        Player[player][49] = 1;      // Dagger
-        Player[player][48] = 1;      // pre-readied
-
-    The headless batch party (autoplay/batch.py ``build_party``) and the
-    roster written by scripts/reset_new_game.py are new characters too, so
-    they start with the same readied Dagger and Cloth as the roster screen's.
-    """
+    """The C64's kit (user ruling 2026-12-04): the headless batch party
+    (autoplay/batch.py ``build_party``) and the roster written by
+    scripts/reset_new_game.py are new characters too, so they own the same
+    unreadied Dagger and Cloth as the roster screen's."""
     import importlib.util
     from pathlib import Path
 
     from py_exodus.autoplay import batch
 
     for m in batch.build_party().members:
-        assert m.weapon == WeaponType.DAGGER, m.name
-        assert m.armor == ArmorType.CLOTH, m.name
+        assert m.weapon == WeaponType.NONE and m.weapons[WeaponType.DAGGER] == 1, m.name
+        assert m.armor == ArmorType.NONE and m.armors[ArmorType.CLOTH] == 1, m.name
 
     script = Path(__file__).resolve().parent.parent / "scripts" / "reset_new_game.py"
     spec = importlib.util.spec_from_file_location("reset_new_game", script)
@@ -129,8 +116,8 @@ def test_createchar_kit_also_in_batch_and_reset_parties(tmp_path):
     roster = SaveSystem.load_roster(tmp_path / "roster.json")
     assert len(roster) == 4
     for c in roster:
-        assert c.weapon == WeaponType.DAGGER, c.name
-        assert c.armor == ArmorType.CLOTH, c.name
+        assert c.weapon == WeaponType.NONE and c.weapons[WeaponType.DAGGER] == 1, c.name
+        assert c.armor == ArmorType.NONE and c.armors[ArmorType.CLOTH] == 1, c.name
 
 
 # --- R-14 (user ruling Q4): a record is its roster slot, not its name ---------

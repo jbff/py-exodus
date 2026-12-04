@@ -56,29 +56,27 @@ def _assets():
 
 
 def build_party():
-    from py_exodus.constants import ArmorType, Profession, Race, Sex, WeaponType
+    from py_exodus.constants import Profession, Race, Sex
     from py_exodus.entities.character import Character
     from py_exodus.entities.party import Party
 
     party = Party()
     for name, sex, race, prof, s, d, i, w in PARTY_SETUP:
-        party.add_member(
-            Character(
-                name,
-                Sex.MALE if sex == "M" else Sex.FEMALE,
-                Race[race],
-                Profession[prof],
-                strength=s,
-                dexterity=d,
-                intelligence=i,
-                wisdom=w,
-                gold=150,
-                # LairWare CreateChar (UltimaMain.c:814-817): every new
-                # character owns a readied Dagger and Cloth (user ruling Q55).
-                weapon=WeaponType.DAGGER,
-                armor=ArmorType.CLOTH,
-            )
+        char = Character(
+            name,
+            Sex.MALE if sex == "M" else Sex.FEMALE,
+            Race[race],
+            Profession[prof],
+            strength=s,
+            dexterity=d,
+            intelligence=i,
+            wisdom=w,
+            gold=150,
         )
+        # The C64's kit (user ruling 2026-12-04): a Dagger and Cloth owned
+        # but not readied; autoplay readies them at once (R and W).
+        char.give_starting_kit()
+        party.add_member(char)
     party.x, party.y = 44, 20
     return party
 

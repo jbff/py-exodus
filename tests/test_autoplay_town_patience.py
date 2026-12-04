@@ -5,6 +5,7 @@ arrival, autoplay used to give up on the guild and walk straight back out,
 re-enter, and leave again forever. People move now (LW MoveMonsters), so a
 patient party gets through.
 """
+from tests.kit_helpers import readied_party
 import os
 import random
 import sys
@@ -74,7 +75,7 @@ def _party_on_a_chest(dead_cleric: bool, level: int):
     from py_exodus.screens.overworld import OverworldScreen
 
     am = batch._assets()
-    p = batch.build_party()
+    p = readied_party()
     for m in p.members:
         m.level = level
         m.max_hp = m.hp = 100 * level
@@ -185,7 +186,7 @@ def test_moon_healer_stand_skips_a_spot_someone_stands_on():
     townsperson's tile, so no route reached it and autoplay left. A
     counter spot someone stands on is never the stand."""
     pygame.init()
-    gm = TownScreen(party=batch.build_party(), asset_mgr=batch._assets(),
+    gm = TownScreen(party=readied_party(), asset_mgr=batch._assets(),
                     map_id=5, start_x=1, start_y=32).game_map
     healer = next(n for n in gm.npcs if (n.x, n.y) == (50, 52))
     healer.x = 48
@@ -206,7 +207,7 @@ def test_moon_resurrection_trip_does_not_walk_back_out():
     rng = random.getstate()
     random.seed(1)
     try:
-        p = batch.build_party()
+        p = readied_party()
         for m, hp in zip(p.members, (550, 550, 0, 0)):
             m.level, m.max_hp, m.hp, m.food, m.gold = 5, 550, hp, 300, 515
         p.members[2].status = p.members[3].status = Status.DEAD

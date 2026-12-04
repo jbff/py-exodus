@@ -5,6 +5,7 @@ a pirate that shadows it along the coast. Re-aiming at the tiles next to the
 pirate every turn flipped between the routes north and south of a ridge, so
 the party paced (6,56)-(6,59) for 33k steps and starved.
 """
+from tests.kit_helpers import readied_party
 import os
 import random
 
@@ -32,7 +33,7 @@ def test_pirate_hunt_on_ambrosia_reaches_the_pirate_instead_of_pacing():
         tile_effects._rng.seed(1)
         batch._seed_dungeon_rngs()
         am = batch._assets()
-        party = batch.build_party()
+        party = readied_party()
         for m in party.members:
             m.level = 25
             m.max_hp = m.hp = 2500
@@ -84,7 +85,7 @@ def test_open_moongate_is_taken_even_from_a_pirate_lane():
     try:
         random.seed(1)
         am = batch._assets()
-        p = batch.build_party()
+        p = readied_party()
         for m in p.members:
             m.level = 5
             m.max_hp = 550
@@ -136,7 +137,7 @@ def test_capture_crosses_lanes_to_a_pinned_pirate_instead_of_pacing():
         tile_effects._rng.seed(1)
         batch._seed_dungeon_rngs()
         am = batch._assets()
-        party = batch.build_party()
+        party = readied_party()
         from py_exodus.autoplay.planner import stat_cap
         for m, lv in zip(party.members, (20, 16, 7, 13)):  # the trace's party
             m.level = lv
@@ -213,7 +214,7 @@ def _shadow_run(cleric_hp: int, steps: int = 40):
     try:
         random.seed(1)
         am = batch._assets()
-        p = batch.build_party()
+        p = readied_party()
         for m, lv, hp, mx in zip(
             p.members, (12, 12, 3, 9), (1145, 1149, 344, 893), (1250, 1250, 350, 950)
         ):
@@ -283,7 +284,7 @@ def test_capture_dash_unlocks_a_locked_door_on_its_route():
 
     pygame.init()
     am = batch._assets()
-    p = batch.build_party()
+    p = readied_party()
     p.map_id = 13
     for m in p.members:
         m.keys = 2
@@ -313,7 +314,7 @@ def test_a_ship_never_sails_onto_a_parked_frigate_on_ambrosia():
 
     pygame.init()
     am = batch._assets()
-    p = batch.build_party()
+    p = readied_party()
     p.map_id = 13
     for m, lv in zip(p.members, (14, 12, 6, 10)):
         m.level, m.max_hp, m.hp = lv, lv * 100 + 50, lv * 100 + 50
@@ -348,7 +349,7 @@ def test_a_ship_never_sails_onto_a_parked_frigate_on_ambrosia():
 def _ambrosia_ship_party():
     pygame.init()
     am = batch._assets()
-    p = batch.build_party()
+    p = readied_party()
     p.map_id = 13
     for m, lv in zip(p.members, (14, 12, 6, 10)):
         m.level, m.max_hp, m.hp = lv, lv * 100 + 50, lv * 100 + 50

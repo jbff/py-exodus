@@ -317,6 +317,13 @@ class Character(metaclass=CharacterMeta):
             return self.intelligence // 2, self.wisdom // 2
         return None, None
 
+    def give_starting_kit(self) -> None:
+        """A new character's kit, the C64's (user ruling 2026-12-04): one
+        Dagger and one Cloth armour, owned but not readied or worn (the C64
+        leaves +$30 and +$28 at 0; LairWare readies both)."""
+        self.weapons[WeaponType.DAGGER] = self.weapons.get(WeaponType.DAGGER, 0) + 1
+        self.armors[ArmorType.CLOTH] = self.armors.get(ArmorType.CLOTH, 0) + 1
+
     def compute_max_mp(self) -> _builtin_int:
         """Calculate maximum MP based on profession and casting attributes."""
         from_int, from_wis = self.mp_max_parts()
