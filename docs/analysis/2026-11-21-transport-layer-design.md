@@ -10,7 +10,7 @@ User ruling: spawning follows the original game. LairWare `SpawnMonster` / `Fini
 
 | | Java (before) | Original (now) |
 |---|---|---|
-| chance per turn | 25% + forced spawn when none exist | 7/135 (5.2%) |
+| chance per turn | 25% + forced spawn when none exist | 7/135 (5.2%); the C64's 6/134 (4.5%) since 2026-12-04 (user ruling) |
 | placement | 8-12 tiles from the party | random tile anywhere, never the party's row or column |
 | cap | 6 on screen / 8 total | 32 slots (whirlpools not counted) |
 | despawn | beyond 24 tiles | never (monsters persist and home in) |

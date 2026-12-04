@@ -80,10 +80,11 @@ single-seed A/B · many behavioural commits per measured batch.
 ## Original-game monster spawning (in progress)
 
 LairWare `refs/ultima3/Sources/UltimaMisc.c:1141` `SpawnMonster` ($7A0C):
-- 7/135 chance per turn; up to 32 monsters; random tile anywhere on the map; must match the
+- 7/135 chance per turn (since 2026-12-04 the C64's 6/134, user ruling); up to 32 monsters; random tile anywhere on the map; must match the
   type's start terrain (`MonBegin`: 4 = grass for land types, 0 = water for sea types).
 - `type = RandNum(0,12) & RandNum(0,12)` (inclusive, bitwise AND → biased to low types); if
-  every member's max HP ≤ 150, `type = RandNum(0,2)` (orc/skeleton/thief only).
+  every member's max HP ≤ 150, `type = RandNum(0,2)` (orc/skeleton/thief only). Since 2026-12-04
+  py-exodus drops that gate and follows the C64, which has none ($7857-$7865; user ruling).
 - `MonTypes[13] = {24,23,25,20,26,27,13,28,22,14,15,29,30}`; Man-O-War is tile 0x1C (28).
   Remaining: map tile indices → monster names, and GBC/NES cross-check.
 - Names are aliases across versions (user): Orcus = Pincher, Dragon = Wyvern, Squid = Man-O-War,
@@ -119,7 +120,8 @@ them, never melee them, until ALCORT is available.
 Takeaways: the original is heavily weighted to the weakest types (54% of land spawns are
 types 0-2); the nasty ones (types 7, 11, 12) are under 1% each; sea monsters (6, 9, 10) are
 ~5.4% combined and spawn only on water tiles. There is no party-strength tier beyond the
-"all members max HP <= 150 -> types 0-2 only" rule.
+"all members max HP <= 150 -> types 0-2 only" rule (LW only; dropped 2026-12-04 for the C64's
+ungated roll, user ruling).
 
 **Still unresolved:** the exact tile-number -> monster-name mapping for MonTypes
 (24/23/25 = thief/orc/skeleton is inferred from the source comment; the rest needs the LairWare
@@ -143,7 +145,9 @@ pirates. **Cleric (21) / Ranger / Merchant etc. never spawn as wanderers.** Impl
 - Weak-party rule: LW has "all members max HP <= 150 -> only Orc/Thief/Skeleton" (UltimaMisc.c:1161-1164); GBC has NO such rule.
   Kept LW's (gentler at level 1). Under the user's truth chain (GBC wins over Java; LW+NES agree beats GBC) this is LW-only,
   NES gives no confirmation, so it is a judgment call - flag it to the user if revisited.
+  **Revisited 2026-12-04 (user ruling): the C64 has no such gate ($7857-$7865), so py-exodus dropped it.**
 - Spawn chance per turn: LW 7/135 (5.2%) (`RandNum(0,134) < 128` returns); GBC 9/137 (6.6%) (`make_rnd(0x89) & 0x80`).
+  Since 2026-12-04 py-exodus uses the C64's 6/134 (4.5%; $783F-$7846, rand(0..133) >= 128; user ruling).
 - Placement: both pick a RANDOM tile anywhere on the 64x64 map (`RandNum(0, mapsize-1)`), retry on wrong terrain;
   GBC also forbids same column AND same row as the player; LW forbids same x or same y.
 - Population cap: LW 32 slots, GBC 31 (`nummonsters < 31`). The port caps at 6 on-screen (`len(self.creatures) < 6`) and 8 total.

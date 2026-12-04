@@ -1979,7 +1979,11 @@ class OverworldScreen(BaseScreen):
     #          Skeleton 12.4% each, Giant/Wizard 10.1%, Fighter 4.1%, Daemon,
     #          Serpent, Man-O-War, Pirate 1.8% each, Pincher/Dragon/Balron
     #          0.6% each)
-    #   if EVERY member's max HP <= 150: type = RandNum(0,2) (Orc/Thief/Skeleton)
+    # The type roll follows the C64 (user ruling 2026-12-04): $7857-$7865
+    # rolls rand(0..12) AND rand(0..12) unconditionally, from the first turn.
+    # LairWare adds a gate (UltimaMisc.c:1161-1164): while EVERY member's max
+    # HP is <= 150 it rolls RandNum(0,2) instead (Orc/Thief/Skeleton only).
+    # py-exodus has no such gate.
     # and the picked tile must already show the type's start terrain
     # (MonBegin): land types only on plain grass, sea types only on water;
     # otherwise the spawn attempt fails and spawnCreature retries elsewhere.
@@ -2012,11 +2016,8 @@ class OverworldScreen(BaseScreen):
         if bool(getattr(tile, "attribs", 0) & TileAttrib.CREATUREUNWALKABLE):
             return None
 
-        members = self.party.members
-        if members and all(m.max_hp <= 150 for m in members):
-            idx = random.randint(0, 2)
-        else:
-            idx = random.randint(0, 12) & random.randint(0, 12)
+        # C64 $7857-$7865: no max-HP gate (LairWare's, see above).
+        idx = random.randint(0, 12) & random.randint(0, 12)
         cid, needs_water = self._ORIGINAL_SPAWN_TABLE[idx]
         if needs_water:
             # MonBegin 0: plain water only, not the swimmable snake tiles.

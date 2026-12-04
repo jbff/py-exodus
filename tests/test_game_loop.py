@@ -1336,26 +1336,30 @@ def _roll(overworld, tile, n: int = 4000) -> dict:
     return Counter(overworld._pick_creature_for_tile(tile) for _ in range(n))
 
 
-def test_wanderer_weak_party_only_meets_orc_thief_skeleton(
+def test_wanderer_weak_party_meets_any_land_type_from_the_start(
     pygame_setup, asset_mgr, sample_party
 ):
-    """Original SpawnMonster ($7A0C): when EVERY member's max HP <= 150 the
-    type roll narrows to RandNum(0,2) - Orc / Thief / Skeleton only."""
+    """C64 $7857-$7865 (user ruling 2026-12-04): the type roll is
+    rand(0..12) AND rand(0..12) from the first turn, whatever the party's
+    HP. LairWare's gate (every member's max HP <= 150 -> Orc / Thief /
+    Skeleton only, UltimaMisc.c:1161-1164) is not followed."""
     overworld = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     overworld.creatures.clear()
     _set_all_max_hp(sample_party, 150)
     grass = asset_mgr.get_tile_by_name("grass")
-    got = set(_roll(overworld, grass, 600))
-    assert got == {"orc", "thief", "skeleton"}
+    random.seed(4)
+    got = set(_roll(overworld, grass, 20000))
+    assert {"giant", "wizard", "fighter", "daemon"} <= got
+    assert got - {None} > {"orc", "thief", "skeleton"}
 
 
 def test_wanderer_stronger_party_uses_and_skewed_roll_with_all_land_types(
     pygame_setup, asset_mgr, sample_party
 ):
-    """Above 150 max HP the original rolls RandNum(0,12) & RandNum(0,12):
+    """The C64 rolls rand(0..12) & rand(0..12) at any party strength:
     every land type incl. Pincher, Dragon, Balron is reachable, but heavily
     skewed to the weak ones (Orc ~42%, Dragon/Balron/Pincher <1% each), with
-    NO party-strength tiers beyond the 150 rule."""
+    NO party-strength tiers."""
     overworld = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     overworld.creatures.clear()
     _set_all_max_hp(sample_party, 900)

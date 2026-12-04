@@ -71,7 +71,7 @@ This document provides a complete file-by-file audit comparing the Java LibGDX r
 | # | Java File | Python Counterpart | Status | Detailed Comparison & Discrepancies |
 |---|-----------|-------------------|--------|---------------------------------------|
 | 49 | `Utils.java` | `py_exodus/combat/resolver.py`, `world/loader.py`, `screens/overworld.py` | **Partial** | Math, pathfinding (`getPath`), naval combat (`enemyfireCannon`, `avatarfireCannon`), attack formulas, gem vision (`peerGem`), map binary parsing. Discrepancy: Overland ship cannon broadside restriction and cannonball animation; gem vision thumbnail rendering. |
-| 50 | `SpreadFOV.java` | `py_exodus/world/field_of_view.py` | **Equivalent** | Recursive shadowcasting line-of-sight and field-of-view algorithm. |
+| 50 | `SpreadFOV.java` | `py_exodus/world/field_of_view.py` | **Equivalent** | Recursive shadowcasting line-of-sight and field-of-view algorithm. Replaced 2026-12-04 (user ruling) by the original's bent-ray sight (C64 UPDT $CA99-$CAFF, LairWare DrawMap); no longer equivalent to Java. |
 | 51 | `DungeonTileModelInstance.java` | `py_exodus/world/dungeon.py`, `screens/dungeon_screen.py` | **Equivalent** | 3D visual representation for dungeon walls, doors, ladders, and chests. |
 | 52 | `FixedSizeArrayList.java` | `py_exodus/ui/text_log.py` | **Equivalent** | Bounded line list for message HUD. Handled by `TextLog(max_lines=5)`. |
 | 53 | `LogDisplay.java` | `py_exodus/ui/text_log.py` | **Equivalent** | Text display rendering widget. |
