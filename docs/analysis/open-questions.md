@@ -78,7 +78,7 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Force field:** the C64 checks every member in party order, the dead included; the first without the Mark of Force takes 99 damage and the move fails, on every try. py-exodus checks only the living. **Done 2026-12-04:** follows the C64.
 - **Wind roll:** the C64's roll can come up with the current wind again (or calm again); LairWare and py-exodus always change it. **Done 2026-12-04:** the C64's roll (the timing is still question 6).
 - **Starting gear:** the C64 starts the dagger and cloth armour unreadied; LairWare and py-exodus ready them. **Done 2026-12-04:** follows the C64; autoplay readies them at once.
-- **Pirate frigate:** the C64 and LairWare leave the empty frigate when the fight starts; py-exodus only on a win, so fleeing leaves none.
+- **Pirate frigate:** the C64 and LairWare leave the empty frigate when the fight starts; py-exodus only on a win, so fleeing leaves none. **Done 2026-12-04:** placed when the fight starts (the chest too).
 - **Time Lord and misty writing:** the C64 clears the square after one use; LairWare and py-exodus show it each time.
 - **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing.
 - **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE.

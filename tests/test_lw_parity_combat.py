@@ -65,6 +65,33 @@ def test_pirate_beaten_on_foot_leaves_a_frigate(asset_mgr):
     assert len(frigate) == 1 and (frigate[0]["x"], frigate[0]["y"]) == (21, 7)
 
 
+def test_frigate_and_chest_are_placed_when_the_fight_starts(asset_mgr):
+    """C64 $5278 and LairWare AttackCode (UltimaMain.c:1342-1357), user
+    ruling 2026-12-04: the empty frigate (or the chest) goes down as the
+    fight starts, not on a win, and a win adds no second one."""
+    party = _party(Transport.FOOT)
+    cmap = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    arena = CombatArena(
+        party, cmap, creature_tile="pirate", asset_mgr=asset_mgr, monster_count=1,
+        encounter_x=21, encounter_y=7, encounter_tile_walkable=False,
+    )
+    assert not arena.is_finished
+    assert [(o["x"], o["y"]) for o in _frigates(party)] == [(21, 7)]
+    arena.monsters[0].hp = 0
+    arena._handle_victory()
+    assert len(_frigates(party)) == 1
+
+    party = _party(Transport.FOOT)
+    arena = CombatArena(
+        party, cmap, creature_tile="orc", asset_mgr=asset_mgr, monster_count=1,
+        encounter_x=30, encounter_y=31, encounter_tile_walkable=True,
+    )
+    assert not arena.is_finished
+    assert [o for o in party.dynamic_objects if o.get("tile") == "chest"] == [
+        {"tile": "chest", "x": 30, "y": 31}
+    ]
+
+
 def test_ship_sails_onto_beaten_pirates_water_tile(asset_mgr):
     """UltimaMain.c:1354-1357 (AttackCode) with ValidDir 3174-3176: a pirate
     beaten from the ship leaves no frigate, so the ship can sail onto the

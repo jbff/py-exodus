@@ -272,6 +272,7 @@ class CombatArena:
         self.encounter_x = encounter_x
         self.encounter_y = encounter_y
         self.encounter_tile_walkable = encounter_tile_walkable
+        self._reward_placed = False
 
         # State tracking
         self.is_finished = False
@@ -286,6 +287,10 @@ class CombatArena:
 
         # Resolve creature definition
         self.creature_def = self._resolve_creature_def(creature_tile)
+        # The chest or frigate goes down as the fight starts (C64 $5278,
+        # LairWare AttackCode; user ruling 2026-12-04).
+        if encounter_x is not None:
+            self._place_encounter_reward()
 
         # Spawn monsters
         self.monsters: list[CombatMonster] = self._spawn_monsters(monster_count)
@@ -1262,17 +1267,13 @@ class CombatArena:
                 self.is_defeat = True
                 self.is_victory = False
 
-    def _handle_victory(self) -> None:
-        self.is_finished = True
-        self.is_victory = True
-        self.is_defeat = False
-        # LairWare Victory (UltimaSpellCombat.c:850): `gTimeNegate = ... = 0;`
-        # stopped time ends with a won fight.
-        aura = getattr(self.party, "aura", None)
-        if aura is not None and aura.get_type() == AuraType.QUICKNESS:
-            aura.set(AuraType.NONE, 0)
-
-        # Java GameScreen.endCombat (GameScreen.java:421-431): a won battle
+    def _place_encounter_reward(self) -> None:
+        """Put the chest (or a pirate's empty frigate) on the encounter
+        creature's tile. The C64 does it as the fight starts ($5278, user
+        ruling 2026-12-04), as LairWare's AttackCode (UltimaMain.c:1342-
+        1357), so it is there however the fight ends."""
+        self._reward_placed = True
+        # Java GameScreen.endCombat (GameScreen.java:421-431): a battle
         # drops a chest on the ENCOUNTER CREATURE's overworld tile unless the
         # creature has nochest or that tile's rule is unwalkable; a defeated
         # pirate leaves a boardable frigate on the creature's tile instead.
@@ -1319,3 +1320,19 @@ class CombatArena:
                     self.party.dynamic_objects.append({"tile": "frigate", "x": chest_x, "y": chest_y})
         else:
             self.chest_spawned = False
+
+    def _handle_victory(self) -> None:
+        self.is_finished = True
+        self.is_victory = True
+        self.is_defeat = False
+        # LairWare Victory (UltimaSpellCombat.c:850): `gTimeNegate = ... = 0;`
+        # stopped time ends with a won fight.
+        aura = getattr(self.party, "aura", None)
+        if aura is not None and aura.get_type() == AuraType.QUICKNESS:
+            aura.set(AuraType.NONE, 0)
+
+        # The chest or frigate is placed when the fight starts (C64 $5278,
+        # LairWare AttackCode); a fight raised without encounter info
+        # (direct arena use, tests) still places it on a win.
+        if not self._reward_placed:
+            self._place_encounter_reward()
