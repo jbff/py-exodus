@@ -2074,7 +2074,7 @@ class OverworldScreen(BaseScreen):
             self.party.aura.pass_turn()
             return
 
-        # SpawnMonster then MoveMonsters; the 7/135 gate lives in the spawn
+        # SpawnMonster then MoveMonsters; the 6/134 gate lives in the spawn
         # call.
         if self.random_encounters_enabled:
             self._spawn_wandering_creature()
@@ -2429,13 +2429,22 @@ class OverworldScreen(BaseScreen):
         # every tile hidden from the party is void (0x48, UltimaGraphics.c:
         # 603-625; moveshoot UltimaMisc.c:1255-1266): the shot stops at the
         # first tile the party can't see. The port's own view decides what
-        # it sees (user ruling Q30).
+        # it sees (user ruling Q30): the original's sight (field_of_view),
+        # where a cell holding a monster or object never blocks.
         from py_exodus.world.field_of_view import compute_fov
 
         seen = (
             None
             if self.game_map.no_line_of_sight
-            else compute_fov(self.game_map, self.party.x, self.party.y, radius=6)
+            else compute_fov(
+                self.game_map,
+                self.party.x,
+                self.party.y,
+                occupied=[
+                    (o["x"], o["y"])
+                    for o in self.creatures + objects_on(self.party, self.game_map)
+                ],
+            )
         )
         x, y = c["x"], c["y"]
         path: list[tuple[int, int]] = []

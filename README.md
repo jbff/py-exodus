@@ -156,6 +156,8 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Casters start with full MP | py-exodus choice (LairWare starts at 0) |
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |
 | Wandering monsters spawn as in the original | Original U3 (gdx-exodus had a bug); a new game starts with none, as in LairWare |
+| The overworld's wandering-monster chance (6 in 134 a turn) and the dungeon's encounter and monster rolls | C64 (LairWare's dice each run one higher) |
+| What the map view hides behind forest, mountains and walls | The original's sight, where the C64 and LairWare agree (gdx-exodus used its own) |
 | The game ends when Exodus falls, with an added victory page | The 8-bit originals (LairWare lets you play on) |
 | A dungeon trap is avoided on a good DEX roll | LairWare bug fixed: it avoids the trap on a failed roll |
 | A force field lets the party through only when every living member has the Mark of Force | LairWare bug fixed: one marked member early in the party lets everyone through |
@@ -170,7 +172,7 @@ Everything else follows full logic audits against LairWare's Mac port and the C6
 
 ## Development
 
-- **Tests:** `uv run python -m pytest` (3,114 tests).
+- **Tests:** `uv run python -m pytest` (3,134 tests).
 - **Builds:** `.github/workflows/release.yml` builds the downloads with PyInstaller (`packaging/`) whenever a `v*` tag is pushed.
 - **Tools:** `scripts/readme_screenshots.py` renders the README screenshots; `scripts/render_maps.py` renders the maps to PNGs.
 

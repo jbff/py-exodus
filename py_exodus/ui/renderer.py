@@ -143,6 +143,31 @@ def check_collision(
     )
 
 
+def _cell_of(thing: Any) -> tuple[int, int]:
+    """The map cell of a monster, person or object (dict or object form)."""
+    if isinstance(thing, dict):
+        return int(thing.get("x", 0)), int(thing.get("y", 0))
+    x = getattr(thing, "x", getattr(thing, "cx", getattr(thing, "currentX", 0)))
+    y = getattr(thing, "y", getattr(thing, "cy", getattr(thing, "currentY", 0)))
+    return int(x), int(y)
+
+
+def _occupied_cells(
+    game_map: GameMap, party: Party | None, kwargs: dict[str, Any]
+) -> set[tuple[int, int]]:
+    """Cells holding a monster, person or object that the view draws."""
+    things: list[Any] = []
+    if party is not None and getattr(game_map, "id", 0) in (0, 13):
+        things.extend(objects_on(party, game_map))
+    if party is not None and hasattr(party, "dynamic_monsters"):
+        things.extend(party.dynamic_monsters)
+    for key in ("dynamic_objects", "objects", "dynamic_monsters", "monsters", "npcs"):
+        if kwargs.get(key):
+            things.extend(kwargs[key])
+    things.extend(game_map.npcs)
+    return {_cell_of(t) for t in things}
+
+
 class WorldRenderer:
     """Renders 11x11 tile viewport (176x176 pixels) for world, city, and combat maps."""
 
@@ -191,9 +216,16 @@ class WorldRenderer:
         width = game_map.width
         height = game_map.height
 
-        # Calculate FOV if not provided and line of sight is enabled.
+        # Calculate FOV if not provided and line of sight is enabled. The
+        # original keeps monsters, people and objects in the map grid, so
+        # their cells hide nothing whatever terrain lies under them.
         if fov is None and not game_map.no_line_of_sight:
-            fov = compute_fov(game_map, center_x, center_y, radius=6)
+            fov = compute_fov(
+                game_map,
+                center_x,
+                center_y,
+                occupied=_occupied_cells(game_map, party, kwargs),
+            )
 
         # 1. Render base terrain tiles
         for row in range(self.viewport_tiles):
