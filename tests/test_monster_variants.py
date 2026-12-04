@@ -51,9 +51,17 @@ def test_the_fight_names_its_monsters_from_the_party_position(asset_mgr):
     assert named[0].name == "Devil"
 
 
+def test_every_fight_opens_with_the_c64_conflict_lines(asset_mgr):
+    """C64 $7DFA-$7E1B: ---CONFLICT!!---, then -> and the name ($8270, by
+    the party's position) with a bare S."""
+    assert _arena(asset_mgr, "orc", 10, 20).log_messages[:2] == ["---CONFLICT!!---", "->ORCS"]
+    assert _arena(asset_mgr, "orc", 11, 21).log_messages[:2] == ["---CONFLICT!!---", "->TROLLS"]
+    assert _arena(asset_mgr, "thief", 10, 20).log_messages[1] == "->THIEFS"
+
+
 def test_a_pirate_fight_opens_with_pirates_and_its_crew_are_thieves(asset_mgr):
     arena = _arena(asset_mgr, "pirate", 10, 21)
-    assert arena.log_messages[:1] == ["PIRATES!"]
+    assert arena.log_messages[:2] == ["---CONFLICT!!---", "->PIRATES"]
     assert {m.name for m in arena.monsters} == {"Brigand"}
     plain = _arena(asset_mgr, "pirate", 10, 20)
     assert {m.name for m in plain.monsters} == {"Thief"}

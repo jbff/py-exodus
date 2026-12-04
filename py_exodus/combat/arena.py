@@ -228,6 +228,12 @@ class CombatMonster:
         return f"CombatMonster({self.name}, hp={self.hp}/{self.max_hp}, pos=({self.x}, {self.y}))"
 
 
+def conflict_opening(arena: "CombatArena") -> list[str]:
+    """The C64's fight opening ($7DFA-$7E1B): ``---CONFLICT!!---`` and
+    ``->NAME`` + ``S``."""
+    return ["---CONFLICT!!---", f"->{CombatArena._opening_name(arena)}S"]
+
+
 class CombatArena:
     """11x11 Tactical Combat Arena managing turns, pathfinding, and combat resolution."""
 
@@ -307,10 +313,12 @@ class CombatArena:
             m.variant = creature_variant
             if vname is not None:
                 m.name = vname
-        # A pirate ship's fight opens with PIRATES! (C64 text ledger); its
-        # crew are Thieves, named by the same rule.
-        if creature_tile.strip().lower() == "pirate":
-            self.log_messages.append("PIRATES!")
+        # Every fight opens as on the C64 ($7DFA-$7E1B): ---CONFLICT!!---,
+        # then "->" and the monster's name ($8270, by the position rule)
+        # with a bare "S" added (THIEFS, SNATCHS: the C64 just appends it).
+        # A pirate ship is named before its crew become Thieves ($7E2D), so
+        # it opens ->PIRATES.
+        self.log_messages.extend(conflict_opening(self))
 
         # Place player characters
         self.player_positions: dict[int, tuple[int, int]] = {}
@@ -331,6 +339,14 @@ class CombatArena:
             self.is_defeat = True
         elif not self.monsters:
             self._handle_victory()
+
+    @classmethod
+    def _opening_name(cls, arena: "CombatArena") -> str:
+        if str(arena.creature_tile).strip().lower() == "pirate":
+            return "PIRATE"
+        if arena.monsters:
+            return str(arena.monsters[0].name).upper()
+        return str(getattr(arena.creature_def, "name", arena.creature_tile)).upper()
 
     @classmethod
     def start_encounter(

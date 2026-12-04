@@ -52,7 +52,7 @@ C64 addresses are in the `ULT3`/`SUBS` binary unless a file is named (`SHNE`, `E
 | `MISSED!` $822D | `Missed!` (a swing or shot at nothing was silent) | `MISSED!`, also for a swing or shot at nothing ($820C/$81EB, 2026-12-02) | resolver.py, combat/arena.py |
 | `PLR-` `-HIT!` / `-MISSED!` $8534-$8586 | `Giant hits Serana (-34).` (misses were silent) | `PLR-2-HIT!` / `PLR-2-MISSED!` | combat/arena.py `_monster_hit_affordance_lines` |
 | Monster names $8A97 (Brigand ... Devil) | LairWare's variant, rolled when the monster appeared | Chosen when printed, by the party's position: even Y plain; odd Y, even X variant 1; odd Y, odd X variant 2 (land, sea and dungeon, where it is the dungeon's x, y). Only Thief..Balron have variants (2026-12-04) | world/monster_variants.py `variant_at`; combat/arena.py, overworld.py, town.py, dungeon_screen.py |
-| `PIRATES!` (a pirate ship's fight opens) | nothing | `PIRATES!`; the crew are Thieves, named by the rule above (2026-12-04) | combat/arena.py |
+| `---CONFLICT!!--- / ->` $7DFA, name $8270, `S` $7E15 | nothing (a fight opened silently) | `---CONFLICT!!---` / `->ORCS` for every fight: the name by the position rule above, with a bare `S` added (`->THIEFS`); a pirate ship opens `->PIRATES` (named before its crew become Thieves, $7E2D) (2026-12-04) | combat/arena.py `conflict_opening` |
 | `KILLED!!!` $85F4 | `Serana falls!` | `KILLED!!!` | arena.py, resolver.py (cannon) |
 | `-PILFERRED!` $867F, `-POISONED!` $86BC | `PILFERED!`, `POISONED!`, `Poisoned!`, `Electrified!`, `Fiery Hit!` | `PLR-n-PILFERED!`, `PLR-n-POISONED!` before the hit line; the rest dropped | arena.py, resolver.py |
 | (none) | `Magic Blast!` (a monster's spell) | dropped: the hit line only | resolver.py |
