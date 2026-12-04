@@ -778,12 +778,12 @@ class DungeonScreen(BaseScreen):
 
     def exit_screen(self) -> None:
         # LairWare Routine6E6B (UltimaMisc.c:1336): ``Party[3] = 0; // back
-        # to surface`` before the save; the ladder and Sequitu both end here.
+        # to surface``; the ladder and Sequitu both end here.
         self.party.dungeon_level = 0
         super().exit_screen()
-        # LairWare Routine6E6B (UltimaMisc.c:1336-1347): back on Sosaria,
-        # classic AutoSave writes roster, party and Sosaria.
-        self.party.run_autosave_hook()
+        # No save on leaving (user ruling 2026-12-04): LairWare's
+        # Routine6E6B AutoSave is dropped so the save matches the 1983
+        # manual's "resume where you last saved or entered a town".
 
     def _cast_spell(self) -> None:
         from py_exodus.combat.magic import prompt_cast_party

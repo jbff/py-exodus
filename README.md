@@ -4,7 +4,8 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 ## What it's based on
 
-- **[gdx-exodus](https://github.com/pantinor/gdx-exodus)** (Paul Antinori's Java/LibGDX version): py-exodus began as a port of it. It still supplies the XML game definitions, the maps and roster (converted to JSON), the MIDI soundtrack files and the commands text in the Book of Lore.
+- **[gdx-exodus](https://github.com/pantinor/gdx-exodus)** (Paul Antinori's Java/LibGDX version): py-exodus began as a port of it. It still supplies the XML game definitions, the maps and roster (converted to JSON) and the MIDI soundtrack files.
+- **The 1983 documentation:** the Book of Lore is the original *Book of Play*, *Book of Amber Runes* and *Ancient Liturgy of Truth*, with the command list from the Apple reference card. It began as gdx-exodus's transcription and was checked word by word against scans of the 1983 printings.
 - **LairWare's Mac port of Ultima III** (MIT): py-exodus's game logic was audited against it line by line. Six of its tile sets and its intro and View data are used.
 - **The C64 original:** py-exodus's game logic was also audited against it. Its words are py-exodus's messages and shop talk, and through the c64-u3 research project it supplies the optional C64 look: tiles, SID music, wireframe dungeon, event scenes and font.
 - **The NES and Game Boy Color versions:** compared with the others to settle disagreements, mainly over the combat numbers (see [Rules decisions](#rules-decisions)).
@@ -117,7 +118,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 - **`F9`:** Full Autoplay on or off; `[` and `]` change its speed. **`F8`:** autoplay until the next goal, then stop.
 - **`F10`** (with `--debug`): cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.
 
-**Saving:** one save slot, saved automatically on entering or leaving a town, castle or dungeon, and when a member dies; `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Nothing is saved while autoplay is on.
+**Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies; `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Nothing is saved while autoplay is on.
 
 ## Autoplay
 

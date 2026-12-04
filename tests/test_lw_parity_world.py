@@ -467,43 +467,54 @@ def test_autosave_on_entering_a_town_dungeon_or_castle(autosaving, pos, dest):
     assert [m["tile_name"] for m in data["overworld"]["monsters"]] == ["whirlpool"]
 
 
-def test_autosave_on_leaving_a_town(autosaving):
-    """UltimaMisc.c:1336-1347 (Routine6E6B): back on Sosaria, AutoSave
-    writes roster, party and Sosaria."""
+def test_no_autosave_on_leaving_a_town_but_on_entering_one(autosaving):
+    """User ruling 2026-12-04: LairWare's leave-time AutoSave (Routine6E6B,
+    UltimaMisc.c:1336-1347) is dropped so the save matches the 1983
+    manual's "resume where you last saved or entered a town". Entering
+    saves; leaving writes nothing."""
     from pathlib import Path
 
     sm, ow = autosaving(46, 19)
+    ow.party.members[0].gold = 111
     ow._enter_portal()
+    assert _saved()["members"][0]["gold"] == 111
     Path("saves/party.json").unlink()
     town = sm.current_screen
     town.party.members[0].gold = 777
     town._exit_town()
     sm.update(0.0)
     assert sm.current_screen is ow
-    data = _saved()
-    assert (data["x"], data["y"]) == (46, 19)
-    assert data["members"][0]["gold"] == 777
+    assert _saved() is None
+    ow._enter_portal()
+    assert _saved()["members"][0]["gold"] == 777
 
 
-def test_autosave_on_leaving_a_dungeon(autosaving):
-    """UltimaMisc.c:1336-1347: Routine6E6B runs for dungeons as for towns."""
+def test_no_autosave_on_leaving_a_dungeon(autosaving):
+    """User ruling 2026-12-04: no save on leaving a dungeon either, by the
+    ladder (exit_screen) or by Sequitu."""
     from pathlib import Path
 
-    sm, ow = autosaving(56, 6)
-    ow._enter_portal()
-    Path("saves/party.json").unlink()
-    sm.current_screen.exit_screen()
-    sm.update(0.0)
-    assert sm.current_screen is ow
-    assert (_saved()["x"], _saved()["y"]) == (56, 6)
+    for how in ("ladder", "sequitu"):
+        sm, ow = autosaving(56, 6)
+        ow._enter_portal()
+        assert _saved() is not None
+        Path("saves/party.json").unlink()
+        dscr = sm.current_screen
+        if how == "ladder":
+            dscr.exit_screen()
+        else:
+            dscr._process_event(dscr.state.spell_exit())
+        sm.update(0.0)
+        assert sm.current_screen is ow
+        assert _saved() is None
 
 
-def test_autosave_on_the_whirlpool_trip_in_and_back(autosaving):
+def test_autosave_on_the_whirlpool_trip_in_but_not_back(autosaving):
     """UltimaMain.c:3048-3060: engulfed, the party is put back on its
     frigate at the engulf spot, the whirlpool moved to (2, 62), PushSosaria,
     then AutoSave writes roster, party and Sosaria before Ambrosia loads.
-    UltimaMain.c:3094-3104: back on Sosaria, AutoSave writes roster and
-    party."""
+    The trip back (UltimaMain.c:3094-3104) no longer saves: Ambrosia counts
+    as a town and leaving one does not save (user ruling 2026-12-04)."""
     from pathlib import Path
 
     from py_exodus.world import portal_entry
@@ -521,9 +532,9 @@ def test_autosave_on_the_whirlpool_trip_in_and_back(autosaving):
     Path("saves/party.json").unlink()
     ow.party.transport = Transport.SHIP
     assert portal_entry.step_in_whirlpool_portal(ow, 32, 58)
-    data = _saved()
-    assert (data["x"], data["y"]) == (47, 17)
     assert ow.map_id == 0
+    assert (ow.party.x, ow.party.y) == (47, 17)
+    assert _saved() is None
 
 
 def test_autosave_when_a_member_dies(autosaving):
@@ -725,9 +736,10 @@ def test_a_wipe_leaves_the_roster_dead(autosaving):
     assert {c.roster_slot: c.is_dead() for c in scr.roster} == {1: True, 2: True}
 
 
-def test_entry_and_exit_autosaves_keep_the_roster_in_step(autosaving):
-    """UltimaMain.c:1486-1494 and UltimaMisc.c:1336-1347: PutRoster with
-    PutParty, so each roster record matches its member after a save."""
+def test_entry_autosaves_keep_the_roster_in_step(autosaving):
+    """UltimaMain.c:1486-1494: PutRoster with PutParty, so each roster
+    record matches its member after a save (no exit save, user ruling
+    2026-12-04, so the next entry writes the change)."""
     p = _slotted_party()
     sm, ow = autosaving(46, 19, party=p)
     p.members[0].gold = 555
@@ -736,15 +748,16 @@ def test_entry_and_exit_autosaves_keep_the_roster_in_step(autosaving):
     sm.current_screen.party.members[1].gold = 666
     sm.current_screen._exit_town()
     sm.update(0.0)
+    assert _roster_on_disk()[2].gold != 666
+    ow._enter_portal()
     disk = _roster_on_disk()
     assert (disk[1].gold, disk[2].gold) == (555, 666)
 
 
 def test_leaving_a_dungeon_resets_its_level(autosaving, monkeypatch):
     """UltimaMisc.c:1336 (Routine6E6B) ``Party[3] = 0; // back to surface``:
-    by the ladder or Sequitu, the party is on the surface again before the
-    exit save, so a surface chest's bomb uses level 0 (8 + roll; the C64's
-    $08)."""
+    by the ladder or Sequitu, the party is on the surface again, so a
+    surface chest's bomb uses level 0 (8 + roll; the C64's $08)."""
     from py_exodus.world import chests
     from py_exodus.world.dungeon import DungeonEvent, DungeonEventType
 
@@ -760,7 +773,6 @@ def test_leaving_a_dungeon_resets_its_level(autosaving, monkeypatch):
         sm.update(0.0)
         assert sm.current_screen is ow
         assert ow.party.dungeon_level == 0
-        assert _saved()["dungeon_level"] == 0
 
     rolls = iter([0, 2, 2, 255])  # trap, Bomb, the evade fails
     monkeypatch.setattr(chests.random, "randrange", lambda n: next(rolls, 0))

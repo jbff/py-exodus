@@ -88,8 +88,10 @@ def autosave_allowed(manager: Any) -> bool:
     """Whether LairWare's classic AutoSave may write the save now.
 
     LW's classic preferences set U3PrefAutoSave (PrefsDialog.m:111), so the
-    game saves on entry and exit, on the whirlpool trip, at each death and
-    at a wipe (user ruling 2026-11-25). Only the player's own game does:
+    game saves on entering a town, castle or dungeon, on the whirlpool trip
+    into Ambrosia, at each death and at a wipe (user ruling 2026-11-25; the
+    leave-time saves dropped by user ruling 2026-12-04). Only the player's
+    own game does:
     the state machine's ``autosave_enabled`` is set by a windowed GameApp
     alone, so headless batches and tests never touch the save, and live
     autoplay (``autoplay_enabled``) leaves it alone too.

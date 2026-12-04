@@ -2683,9 +2683,8 @@ class OverworldScreen(BaseScreen):
 
         LW's classic preferences set U3PrefAutoSave (PrefsDialog.m:111), so
         PutRoster/PutParty/PutSosaria run on entering a town, castle or
-        dungeon (enterdone, UltimaMain.c:1486-1494), on leaving one
-        (Routine6E6B, UltimaMisc.c:1336-1347), on the whirlpool trip in and
-        back (UltimaMain.c:3048-3060, 3094-3104), at each death
+        dungeon (enterdone, UltimaMain.c:1486-1494), on the whirlpool trip into
+        Ambrosia (UltimaMain.c:3048-3060), at each death
         (HPSubtract, UltimaMain.c:3254-3266) and at a wipe (CheckAllDead,
         UltimaMain.c:2798-2810). Every one writes the single save slot as
         the game stands on Sosaria: the party at its Sosaria square (its
@@ -2694,6 +2693,13 @@ class OverworldScreen(BaseScreen):
         Ambrosia that is the spot the whirlpool took it from, on its ship,
         with the Sosaria map it left (GoWhirlPool's own save). Silent, and
         only in the player's own game (``save_system.autosave_allowed``).
+
+        LW also saves on leaving one (Routine6E6B, UltimaMisc.c:1336-1347)
+        and on the whirlpool trip back from Ambrosia, which counts as a town
+        (UltimaMain.c:3094-3104); those leave-time saves were dropped by
+        user ruling 2026-12-04, so the
+        save matches the 1983 manual's rule that the game resumes "where
+        you last saved or entered a town".
         """
         from py_exodus.paths import party_save_path
         from py_exodus.save_system import (

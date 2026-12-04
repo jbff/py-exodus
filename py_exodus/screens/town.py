@@ -804,9 +804,9 @@ class TownScreen(BaseScreen):
         # User ruling C-29: leaving Castle Exodus drops the inserted cards.
         self._clear_exodus_cards()
         super().exit_screen()
-        # LairWare Routine6E6B (UltimaMisc.c:1336-1347): back on Sosaria,
-        # classic AutoSave writes roster, party and Sosaria.
-        self.party.run_autosave_hook()
+        # No save on leaving (user ruling 2026-12-04): LairWare's
+        # Routine6E6B AutoSave is dropped so the save matches the 1983
+        # manual's "resume where you last saved or entered a town".
 
     def _exit_town(self) -> None:
         self.text_log.add_message("EXIT TO SOSARIA!")
