@@ -9,7 +9,8 @@ Standing rules for settling them:
 ## 1. Wandering-monster limit for a weak party
 - **Source:** c64-u3 AI_AND_LOS.md ($7857): the C64 rolls any of the 13 types from the first turn. LairWare limits a party whose every member has 150 max HP or less to Orcs, Thieves and Skeletons.
 - **Now:** the C64 rule (2026-12-04, commit b0e1958).
-- **100-seed result (seeds 1-100, 2026-12-04, with the other C64 changes of that day):** 70 won against beta 4's 87; wipes before 15,000 steps rose from 8 to 25. Weak parties fought 144 Wizard, 121 Giant, 58 Fighter, 31 Daemon, 12 Balron and 8 Dragon groups; seed 41 was burned out by three Dragons at step 255. Recommended: put LairWare's limit back, keep the C64's 6-in-134 chance, and say so in the README. Waiting on the user.
+- **100-seed result (seeds 1-100, 2026-12-04, with the other C64 changes of that day):** 70 won against beta 4's 87; wipes before 15,000 steps rose from 8 to 25. Weak parties fought 144 Wizard, 121 Giant, 58 Fighter, 31 Daemon, 12 Balron and 8 Dragon groups; seed 41 was burned out by three Dragons at step 255. Recommended: put LairWare's limit back, keep the C64's 6-in-134 chance, and say so in the README.
+- **Decided 2026-12-04 (user-approved design), a py-exodus rule:** the C64's chance and roll, but a type worth more XP (the C64's own table, $833E) than 4 + 2 x the party's floored average level is rolled again: level 1 meets Orcs, Skeletons, Thieves, Pirates and Giants; 2 adds Fighters and Daemons; 3 Wizards and Pinchers; 6 Serpents and Dragons; 8 Men-o-War and Balrons. **Done** (see the commit of that day); seed check to follow.
 
 ## 2. Three spell rolls one lower
 - **Source:** c64-u3 SPELLS.md (confirmed at commit 67b4f31). The C64's random routine returns 0..N-1 and always returns with the carry set, so an add without a cleared carry adds one more:

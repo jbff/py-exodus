@@ -1980,14 +1980,34 @@ class OverworldScreen(BaseScreen):
     #          Serpent, Man-O-War, Pirate 1.8% each, Pincher/Dragon/Balron
     #          0.6% each)
     # The type roll follows the C64 (user ruling 2026-12-04): $7857-$7865
-    # rolls rand(0..12) AND rand(0..12) unconditionally, from the first turn.
-    # LairWare adds a gate (UltimaMisc.c:1161-1164): while EVERY member's max
-    # HP is <= 150 it rolls RandNum(0,2) instead (Orc/Thief/Skeleton only).
-    # py-exodus has no such gate.
+    # rolls rand(0..12) AND rand(0..12). LairWare adds a gate
+    # (UltimaMisc.c:1161-1164): while EVERY member's max HP is <= 150 it
+    # rolls RandNum(0,2) instead (Orc/Thief/Skeleton only), and opens every
+    # type at once past that. py-exodus's own rule (user ruling 2026-12-04)
+    # replaces it: a rolled type worth more XP (the C64's own table, $833E)
+    # than the party is ready for (SPAWN_XP_ALLOWANCE) is rolled again.
     # and the picked tile must already show the type's start terrain
     # (MonBegin): land types only on plain grass, sea types only on water;
     # otherwise the spawn attempt fails and spawnCreature retries elsewhere.
     # Entries: (creatures.xml id, needs_water).
+    #: The C64's XP per kill ($833E) for each type of the table below, in
+    #: its order. A pirate is fought as Thieves (5).
+    SPAWN_TYPE_XP: tuple[int, ...] = (3, 5, 4, 8, 6, 8, 15, 10, 10, 20, 5, 15, 20)
+
+    @staticmethod
+    def spawn_xp_allowance(party) -> int:
+        """py-exodus rule (user ruling 2026-12-04), replacing LairWare's
+        150-max-HP limit: a wandering type may spawn only when its C64 XP
+        value is at most 4 + 2 x the party's average level (living members,
+        floored). Level 1 meets Orcs, Skeletons, Thieves, Pirates and
+        Giants; 2 adds Fighters and Daemons; 3 Wizards and Pinchers; 6
+        Serpents and Dragons; 8 Men-o-War and Balrons."""
+        living = [m for m in getattr(party, "members", ()) if not m.is_disabled()]
+        if not living:
+            return 4 + 2 * 1
+        avg = sum(int(m.level) for m in living) // len(living)
+        return 4 + 2 * avg
+
     _ORIGINAL_SPAWN_TABLE: tuple[tuple[int, bool], ...] = (
         (10, False),  # 0  Orc
         (12, False),  # 1  Thief
@@ -2016,8 +2036,17 @@ class OverworldScreen(BaseScreen):
         if bool(getattr(tile, "attribs", 0) & TileAttrib.CREATUREUNWALKABLE):
             return None
 
-        # C64 $7857-$7865: no max-HP gate (LairWare's, see above).
-        idx = random.randint(0, 12) & random.randint(0, 12)
+        # C64 $7857-$7865's roll, rolled again while the type is worth more
+        # XP than the party is ready for (py-exodus rule, see above). Orc,
+        # Skeleton, Thief and Pirate always pass (allowance >= 6), so it
+        # ends; the cap is only a guard.
+        allowance = self.spawn_xp_allowance(self.party)
+        for _ in range(1000):
+            idx = random.randint(0, 12) & random.randint(0, 12)
+            if self.SPAWN_TYPE_XP[idx] <= allowance:
+                break
+        else:
+            idx = 0  # Orc
         cid, needs_water = self._ORIGINAL_SPAWN_TABLE[idx]
         if needs_water:
             # MonBegin 0: plain water only, not the swimmable snake tiles.

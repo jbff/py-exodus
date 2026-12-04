@@ -1326,44 +1326,65 @@ def _pick_calls(monkeypatch):
     return calls
 
 
-def _set_all_max_hp(party, value: int) -> None:
-    for member in party.members:
-        member.max_hp = value
-
-
 def _roll(overworld, tile, n: int = 4000) -> dict:
     from collections import Counter
 
     return Counter(overworld._pick_creature_for_tile(tile) for _ in range(n))
 
 
-def test_wanderer_weak_party_meets_any_land_type_from_the_start(
+def _set_all_levels(party, value: int) -> None:
+    for member in party.members:
+        member.level = value
+
+
+_ABOVE_LEVEL_1 = {"fighter", "daemon", "wizard", "pincher", "serpent", "dragon", "squid", "balron"}
+
+
+def test_wanderer_level_1_party_meets_only_what_it_is_ready_for(
     pygame_setup, asset_mgr, sample_party
 ):
-    """C64 $7857-$7865 (user ruling 2026-12-04): the type roll is
-    rand(0..12) AND rand(0..12) from the first turn, whatever the party's
-    HP. LairWare's gate (every member's max HP <= 150 -> Orc / Thief /
-    Skeleton only, UltimaMisc.c:1161-1164) is not followed."""
+    """py-exodus rule (user ruling 2026-12-04): the C64 roll, rolled again
+    while the type's C64 XP ($833E) is over 4 + 2 x the party's average
+    level. At level 1 (allowance 6): Orc, Skeleton, Thief, Pirate, Giant
+    only, whatever the HP (LairWare's 150-max-HP gate is not followed)."""
     overworld = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     overworld.creatures.clear()
-    _set_all_max_hp(sample_party, 150)
-    grass = asset_mgr.get_tile_by_name("grass")
+    _set_all_levels(sample_party, 1)
     random.seed(4)
-    got = set(_roll(overworld, grass, 20000))
-    assert {"giant", "wizard", "fighter", "daemon"} <= got
-    assert got - {None} > {"orc", "thief", "skeleton"}
+    got = set(_roll(overworld, asset_mgr.get_tile_by_name("grass"), 20000))
+    got |= set(_roll(overworld, asset_mgr.get_tile_by_name("water"), 20000))
+    assert got - {None} == {"orc", "thief", "skeleton", "giant", "pirate"}
+    assert not (got & _ABOVE_LEVEL_1)
 
 
-def test_wanderer_stronger_party_uses_and_skewed_roll_with_all_land_types(
+def test_wanderer_allowance_steps_with_the_average_level(sample_party):
+    """4 + 2 x the floored average level of the living members: level 2
+    adds Fighter and Daemon (8), 3 Wizard and Pincher (10), 6 Serpent and
+    Dragon (15), 8 Man-o-War and Balron (20)."""
+    from py_exodus.constants import Status
+
+    allow = OverworldScreen.spawn_xp_allowance
+    _set_all_levels(sample_party, 1)
+    assert allow(sample_party) == 6
+    sample_party.members[0].level = 4  # average (4+1+...)/n floors
+    n = len(sample_party.members)
+    assert allow(sample_party) == 4 + 2 * ((4 + (n - 1)) // n)
+    _set_all_levels(sample_party, 8)
+    assert allow(sample_party) == 20
+    sample_party.members[0].level = 1
+    sample_party.members[0].status = Status.DEAD  # the dead don't count
+    assert allow(sample_party) == 20
+
+
+def test_wanderer_level_8_party_meets_every_land_type_at_the_c64_odds(
     pygame_setup, asset_mgr, sample_party
 ):
-    """The C64 rolls rand(0..12) & rand(0..12) at any party strength:
-    every land type incl. Pincher, Dragon, Balron is reachable, but heavily
-    skewed to the weak ones (Orc ~42%, Dragon/Balron/Pincher <1% each), with
-    NO party-strength tiers."""
+    """At level 8 nothing is rolled again: rand(0..12) & rand(0..12), every
+    land type incl. Pincher, Dragon, Balron reachable, heavily skewed to the
+    weak ones (Orc ~42%, Dragon/Balron/Pincher <1% each)."""
     overworld = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     overworld.creatures.clear()
-    _set_all_max_hp(sample_party, 900)
+    _set_all_levels(sample_party, 8)
     grass = asset_mgr.get_tile_by_name("grass")
     n = 60000
     counts = _roll(overworld, grass, n)
@@ -1377,14 +1398,35 @@ def test_wanderer_stronger_party_uses_and_skewed_roll_with_all_land_types(
     assert counts["dragon"] / n < 0.012 and counts["balron"] / n < 0.012
 
 
+def test_wanderer_reroll_keeps_the_c64_odds_among_allowed_types(
+    pygame_setup, asset_mgr, sample_party
+):
+    """Rolling again keeps the C64's relative odds among the allowed types:
+    at level 1 the land types come Orc 71 : Thief 21 : Skeleton 21 :
+    Giant 17 (of the 169 pairs; Pirate's 3 needs water)."""
+    overworld = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
+    overworld.creatures.clear()
+    _set_all_levels(sample_party, 1)
+    random.seed(11)
+    n = 60000
+    counts = _roll(overworld, asset_mgr.get_tile_by_name("grass"), n)
+    land = counts["orc"] + counts["thief"] + counts["skeleton"] + counts["giant"]
+    total = 71 + 21 + 21 + 17 + 3  # the pirate's share rolls None on grass
+    for name, share in (("orc", 71), ("thief", 21), ("skeleton", 21), ("giant", 17)):
+        assert abs(counts[name] / n - share / total) < 0.01, name
+    assert abs(counts[None] / n - 3 / total) < 0.006
+    assert land + counts[None] == n
+
+
 def test_wanderer_swimmable_gives_serpent_manowar_pirate_only(
     pygame_setup, asset_mgr, sample_party
 ):
     """Sea types (MonBegin water) spawn only on water: Serpent, Man-O-War
-    (Squid) and Pirate, 3/169 each of the original's roll."""
+    (Squid) and Pirate, 3/169 each of the original's roll (level 8: none
+    rolled again)."""
     overworld = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     overworld.creatures.clear()
-    _set_all_max_hp(sample_party, 900)
+    _set_all_levels(sample_party, 8)
     water = asset_mgr.get_tile_by_name("water")
     counts = _roll(overworld, water, 20000)
     assert set(counts) - {None} == {"serpent", "squid", "pirate"}

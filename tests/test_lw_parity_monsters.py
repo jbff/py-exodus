@@ -116,6 +116,8 @@ def test_spawnmonster_start_terrain_is_plain_water_or_grass_without_objects(
     a dropped chest (0x24), which are map values of their own in LairWare.
     """
     ow = overworld(20, 20)
+    for m in ow.party.members:
+        m.level = 8  # ready for every type (the spawn XP allowance)
     snake = ow.game_map.get_tile(10, 57)
     water = ow.game_map.get_tile(10, 56)
     rolls = _Rolls({(0, 12): [6]})  # 6 & 6 = type 6, the Sea Serpent
