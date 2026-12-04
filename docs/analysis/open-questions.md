@@ -63,7 +63,7 @@ Standing rules for settling them:
 - **Then:** check every rule the book states against the code. Where the corrected book already disagrees with py-exodus:
   1. **Unlock:** the card asks for the direction, then whose key; py-exodus asks for the player first, and only east or west doors open.
   2. **Name length:** the book allows 13 letters; py-exodus 12. **Done 2026-12-04:** 13 letters, and names are always in capitals (stored so when typed; old saves and rosters load in capitals).
-  3. **Ztatus:** the card says Return scrolls through the list and Esc returns to play; py-exodus shows one screen that any key closes.
+  3. **Ztatus:** the card says Return scrolls through the list and Esc returns to play; py-exodus shows one screen that any key closes. **Done 2026-12-04:** the book's Ztatus line now describes py-exodus's Ztats.
   4. **Hand equipment:** the card says it trades equipment between two players; py-exodus's H gives food, gold or items from one member to another.
   5. **Space:** the card says Space passes a turn; in combat py-exodus uses P. **Done 2026-12-04:** Space passes everywhere; P is no longer a pass key in combat.
   6. **Poison:** the book says each step costs a poisoned character 1 HP; py-exodus (and the C64 code) take 1 HP a tick, every fourth turn off the surface.

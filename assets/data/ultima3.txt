@@ -25,7 +25,7 @@ V) Volume: Toggles sound effects on and off.
 W) Wear armour: Outfits a player with the armour of thy choice, if owned, for defense in combat.
 X) Xit: That's exit, dismount horse or leave frigate.
 Y) Yell: Allows player to yell any word one feels may be useful.
-Z) Ztatus: Displays a players status, attributes, and possessions. The "return" key scrolls through list and "esc" returns to normal play.
+Z) Ztatus: Displays a player's status, attributes, possessions, marks, cards and spells; must be followed by the player number (except during combat). Any key returns to normal play.
 Spacebar) Pass one game turn while taking no action.
 
 PY-EXODUS NAVIGATION & HOTKEYS
