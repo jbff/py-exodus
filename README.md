@@ -118,7 +118,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 - **`F9`:** Full Autoplay on or off; `[` and `]` change its speed. **`F8`:** autoplay until the next goal, then stop.
 - **`F10`** (with `--debug`): cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.
 
-**Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies; `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Nothing is saved while autoplay is on.
+**Saving:** one save slot, saved automatically on entering or leaving a town, castle or dungeon, and when a member dies; `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Nothing is saved while autoplay is on.
 
 ## Autoplay
 
