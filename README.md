@@ -171,7 +171,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | No starter party; saves in JSON | py-exodus choices |
 | The dungeon's Stone view and the event pictures | py-exodus's own look; the C64's are optional |
 
-Everything else follows full logic audits against LairWare's Mac port and the C64 original; where those two differ and nothing above covers it, py-exodus follows LairWare. The decisions and audit notes are in [`docs/`](docs/), and small known differences are listed in [`docs/analysis/known-differences.md`](docs/analysis/known-differences.md).
+Everything else follows full logic audits against LairWare's Mac port and the C64 original; where those two differ and nothing above covers it, the difference is an open question ([`docs/analysis/open-questions.md`](docs/analysis/open-questions.md)). The decisions and audit notes are in [`docs/`](docs/), and small known differences are listed in [`docs/analysis/known-differences.md`](docs/analysis/known-differences.md).
 
 ## Development
 
