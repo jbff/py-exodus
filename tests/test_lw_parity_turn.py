@@ -1052,12 +1052,11 @@ def test_dowind_does_not_change_with_turns(overworld):
     assert ow.party.wind_direction == Direction.EAST
 
 
-def test_dowind_odds_fold_randnum_0_8(monkeypatch):
-    """UltimaMain.c:3292-3297: ``newdir = RandNum(0, 8); if (newdir > 4)
-    newdir -= 4;`` re-rolled while equal to WindDir. 0 is calm, 1..4 are
-    NORTH, EAST, SOUTH, WEST (MoreMessages 43-47; North() passes 1, East()
-    2, South() 3, West() 4 to ValidTrans), and 5..8 fold onto 1..4: calm
-    1/9, each direction 2/9, before the current wind is excluded."""
+def test_wind_roll_is_the_c64s(monkeypatch):
+    """C64 $4C91-$4D28 (user ruling 2026-12-04): r = rand(9); r < 5 sets
+    the wind to r at once (0 calm, 1..4 NORTH, EAST, SOUTH, WEST), so the
+    same wind or calm can come again; r >= 5 folds to r - 4 and only that
+    case re-rolls when it lands on the current wind."""
     import random
 
     from py_exodus.world.realtime import roll_wind
@@ -1067,6 +1066,11 @@ def test_dowind_odds_fold_randnum_0_8(monkeypatch):
     assert roll_wind(Direction.NORTH) is None
     assert rolls.bounds == [(0, 8), (0, 8)]
 
+    monkeypatch.setattr(random, "randint", _WindRolls([1]))
+    assert roll_wind(Direction.NORTH) == Direction.NORTH  # r < 5 repeats
+    monkeypatch.setattr(random, "randint", _WindRolls([0]))
+    assert roll_wind(None) is None  # calm can stay calm
+
     expect = [None, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
               Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST]
     for roll, wind in enumerate(expect):
@@ -1075,7 +1079,26 @@ def test_dowind_odds_fold_randnum_0_8(monkeypatch):
         assert roll_wind(current) == wind
 
 
-def test_dowind_runs_in_towns_and_combat_not_in_dungeons(pygame_setup, asset_mgr, town):
+def test_wind_roll_odds_from_a_wind_and_from_calm():
+    """From a wind: calm 1/8, the same 1/8, each other 2/8. From calm:
+    calm 1/9, each wind 2/9."""
+    import random
+    from collections import Counter
+
+    from py_exodus.world.realtime import roll_wind
+
+    random.seed(1234)
+    n = 36000
+    c = Counter(roll_wind(Direction.NORTH) for _ in range(n))
+    assert abs(c[None] / n - 1 / 8) < 0.01
+    assert abs(c[Direction.NORTH] / n - 1 / 8) < 0.01
+    assert abs(c[Direction.EAST] / n - 2 / 8) < 0.015
+    c = Counter(roll_wind(None) for _ in range(n))
+    assert abs(c[None] / n - 1 / 9) < 0.01
+    assert abs(c[Direction.SOUTH] / n - 2 / 9) < 0.015
+
+
+def test_dowind_runs_in_towns_and_combat_not_in_dungeons(pygame_setup, asset_mgr, town, monkeypatch):
     """UltimaMain.c:3286-3287 ``if (Party[3] == 1) return;`` and
     GetKeyMouse's ``if (gUpdateWhere == 3) FullUpdate();`` (:3469-3470).
     gUpdateWhere is 3 on the surface and in towns (Game, :1021) and in
@@ -1087,7 +1110,10 @@ def test_dowind_runs_in_towns_and_combat_not_in_dungeons(pygame_setup, asset_mgr
     from py_exodus.screens.dungeon_screen import DungeonScreen
     from py_exodus.world.dungeon import DungeonMap, DungeonTile
     from py_exodus.world.loader import MapLoader
+    import random
 
+    # The C64 roll can repeat the wind: roll SOUTH (3) every time.
+    monkeypatch.setattr(random, "randint", _WindRolls([3] * 50))
     party = _party()
     party.wind_direction = Direction.NORTH
     party.wind_ctr = 0

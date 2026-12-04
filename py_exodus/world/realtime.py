@@ -67,23 +67,27 @@ class PollClock:
 
 
 def roll_wind(current: Direction | None) -> Direction | None:
-    """DoWind's re-roll (UltimaMain.c:3292-3297)::
+    """The C64's wind roll ($4C91-$4D28; user ruling 2026-12-04)::
 
-        newdir = WindDir;
-        while (newdir == WindDir) {
-            newdir = RandNum(0, 8);
-            if (newdir > 4) newdir -= 4;
-        }
+        r = rand(9)                 ; 0..8 ($4C9B)
+        if r < 5: wind = r          ; 0 calm, 1 N, 2 E, 3 S, 4 W
+        else:     r -= 4            ; 1..4
+                  if r == wind: re-roll from the top
+                  else: wind = r
 
-    Calm 1/9, each direction 2/9, re-rolled while equal to the current wind.
+    So r < 5 can repeat the current wind (or keep it calm); only r >= 5
+    landing on the current wind rolls again. From a wind: calm 1/8, the
+    same wind 1/8, each other 2/8. From calm: calm 1/9, each wind 2/9.
+    (LairWare re-rolls until the wind changes.)
     """
-    old = WIND_CODES.index(current) if current in WIND_CODES else -1
-    new = old
-    while new == old:
-        new = random.randint(0, 8)
-        if new > 4:
-            new -= 4
-    return WIND_CODES[new]
+    old = WIND_CODES.index(current) if current in WIND_CODES else 0
+    while True:
+        r = random.randint(0, 8)
+        if r < 5:
+            return WIND_CODES[r]
+        r -= 4
+        if r != old:
+            return WIND_CODES[r]
 
 
 def do_wind(party: Any) -> bool:

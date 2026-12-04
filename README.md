@@ -159,6 +159,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |
 | Wandering monsters spawn as in the original: 6 in 134 a turn, and any monster can come from the first turn | C64 (LairWare rolls 7 in 135 and limits a weak party to Orcs, Thieves and Skeletons; gdx-exodus had a bug); a new game starts with none, as in LairWare |
 | The dungeon's encounter and monster rolls | C64 (LairWare's dice each run one higher) |
+| The wind's roll can bring the same wind (or calm) again | C64 (LairWare always changes it); how often it rolls is still LairWare's |
 | What the map view hides behind forest, mountains and walls | The original's sight, where the C64 and LairWare agree (gdx-exodus used its own) |
 | The game ends when Exodus falls, with an added victory page | The 8-bit originals (LairWare lets you play on) |
 | A dungeon trap is avoided on a good DEX roll | LairWare bug fixed: it avoids the trap on a failed roll |
