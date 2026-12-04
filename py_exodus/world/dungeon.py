@@ -1417,11 +1417,15 @@ class DungeonState:
     # --- Encounters (LairWare dungeonmech, UltimaDngn.c:196-209) ---
 
     def _encounter_roll(self) -> DungeonEvent | None:
-        """LairWare dungeonmech (UltimaDngn.c:196-209): on an empty tile
-        ``RandNum(0, 0x82 + dungeonLevel) < 128`` passes; otherwise the
-        monster is ``min(RandNum(0, dungeonLevel + 2), 6)`` into Orc..Balron,
-        a chest is put on the party's tile (``PutXYDng(0x40, ...)``) and the
-        fight starts. A tile holding anything never rolls. LW has no
+        """The C64's encounter roll, C64 $8DF4-$8E13 (user ruling 2026-12-04:
+        the C64 wins over LairWare here). On an empty tile rand(0..129+L)
+        >= 128 fights, L = dungeon level 0..7 (``self.z``), so the chance is
+        (2+L)/(130+L); the monster is ``min(rand(0..L+1), 6)`` into
+        Orc..Balron. LairWare dungeonmech (UltimaDngn.c:196-209) has the same
+        shape but its RandNum includes the top value (``RandNum(0, 0x82 +
+        dungeonLevel)``, ``RandNum(0, dungeonLevel + 2)``), one more on each
+        roll. A chest is put on the party's tile (``PutXYDng(0x40, ...)``)
+        and the fight starts. A tile holding anything never rolls. No
         wandering dungeon monsters (Java's were replaced)."""
         if not self.random_encounters_enabled:
             return None
@@ -1429,9 +1433,9 @@ class DungeonState:
             return None
         if self.current_tile != DungeonTile.NOTHING:
             return None
-        if self.rng.randint(0, 0x82 + self.z) < 128:
+        if self.rng.randint(0, 0x81 + self.z) < 128:  # C64 rand(130+L)
             return None
-        value = min(self.rng.randint(0, self.z + 2), 6)
+        value = min(self.rng.randint(0, self.z + 1), 6)  # C64 rand(L+2)
         tile_name = DUNGEON_MONSTERS[value]
         creatures = getattr(self.asset_manager, "creatures", None) or {}
         creature = creatures.get(tile_name) or CreatureDef(

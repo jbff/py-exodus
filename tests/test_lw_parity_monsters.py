@@ -125,7 +125,7 @@ def test_spawnmonster_start_terrain_is_plain_water_or_grass_without_objects(
 
     # A parked frigate at (10, 56): the serpent cannot start there.
     ow.party.dynamic_objects = [{"tile": "frigate", "x": 10, "y": 56}]
-    rolls = _Rolls({(0, 134): [134], (0, 63): [10, 56] * 40, (0, 12): [6], (0, 1): [0]})
+    rolls = _Rolls({(0, 133): [133], (0, 63): [10, 56] * 40, (0, 12): [6], (0, 1): [0]})
     monkeypatch.setattr(random, "randint", rolls)
     ow._spawn_wandering_creature()
     assert ow.creatures == []
@@ -181,7 +181,7 @@ def test_spawnmonster_never_makes_wanderers(overworld, monkeypatch):
     ow = overworld(20, 20)
     ow.party.exodus_defeated = 1  # an old save, won under play-on
     monkeypatch.setattr(random, "randint", _Rolls(
-        {(0, 134): [134], (0, 63): [49, 36], (0, 12): [0], (0, 1): [0]}))
+        {(0, 133): [133], (0, 63): [49, 36], (0, 12): [0], (0, 1): [0]}))
     ow._spawn_wandering_creature()
     assert ow.creatures[-1]["tile_name"] == "orc"
     assert "wander" not in ow.creatures[-1]
@@ -534,7 +534,7 @@ def test_resetsosaria_new_game_starts_with_no_monsters(pygame_setup, asset_mgr):
             *(*CurSos + byte) = *(*OrgSos + byte);
 
     so a new standard game has no monsters on Sosaria; they arrive by
-    SpawnMonster's 7-in-135 chance a turn. The 500 SpawnMonster calls
+    the C64's 6-in-134 spawn chance a turn. The 500 SpawnMonster calls
     (UltimaMain.c:2051-2058) run only after CreateNewMap, LairWare's "Kreate"
     random world, which the port doesn't have. User ruling Q28: follow
     LairWare. Only the map's one whirlpool is there at the start.

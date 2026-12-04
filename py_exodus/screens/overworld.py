@@ -519,7 +519,7 @@ class OverworldScreen(BaseScreen):
         # A fresh Sosaria has no wanderers (user ruling Q28): LairWare's new
         # game copies the all-zero MONS 420 table (ResetSosaria,
         # UltimaMisc.c:779-786), and monsters arrive only by SpawnMonster's
-        # 7-in-135 a turn. Its 500 SpawnMonster calls (UltimaMain.c:
+        # 6-in-134 a turn (C64). Its 500 SpawnMonster calls (UltimaMain.c:
         # 2051-2058) follow only CreateNewMap, the "Kreate" random world.
 
     @staticmethod
@@ -1886,7 +1886,11 @@ class OverworldScreen(BaseScreen):
         spawning must be faithful to the ORIGINAL game). LairWare
         refs/ultima3/Sources/UltimaMisc.c:1141-1186 ($7A0C):
 
-        - rate: ``if (RandNum(0, 134) < 128) return;`` -> 7/135 per turn;
+        - rate: the C64's 6/134 per turn (user ruling 2026-12-04: the C64
+          wins over LairWare here). C64 $783F-$7846 ``LDA #$86; JSR $46ED``
+          is rand(0..133), and a wanderer spawns iff the roll is >= 128.
+          LairWare's ``if (RandNum(0, 134) < 128) return;`` includes 134,
+          so its rate was 7/135;
         - population: 32 monster slots (whirlpool fixtures are not slots);
         - placement: a RANDOM tile anywhere on the map, never in the party's
           column or row; the tile must show the rolled type's start terrain
@@ -1905,7 +1909,7 @@ class OverworldScreen(BaseScreen):
         # wanderers on Ambrosia (UltimaMisc.c:1144-1145).
         if str(self.map_id) != "0":
             return
-        if random.randint(0, 134) < 128:
+        if random.randint(0, 133) < 128:  # C64 rand(0..133), 6/134
             return
 
         free_slots = MAX_WANDERERS - sum(

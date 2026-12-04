@@ -1134,7 +1134,7 @@ def test_journey_onward_empty_saved_monsters_still_spawns_wanderers(
     """Item 47: when world_state has empty monsters (or is absent), normal
     wandering spawns still run. The map starts with only its whirlpool (no
     seeded wanderers, LairWare ResetSosaria, user ruling Q28); the per-turn
-    7-in-135 spawn then brings them in."""
+    6-in-134 spawn (C64) then brings them in."""
     import random
 
     monkeypatch.chdir(tmp_path)

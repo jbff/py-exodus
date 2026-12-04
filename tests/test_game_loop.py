@@ -1133,18 +1133,20 @@ _REAL_RANDINT = random.randint
 
 
 def _rate_roll(value: int):
-    """randint stand-in that fixes the 7/135 rate roll and leaves the rest random."""
+    """randint stand-in that fixes the 6/134 rate roll and leaves the rest random."""
     def _r(a, b):
-        if (a, b) == (0, 134):
+        if (a, b) == (0, 133):
             return value
         return _REAL_RANDINT(a, b)
     return _r
 
 
-def test_original_spawn_rate_is_7_in_135(pygame_setup, asset_mgr, monkeypatch):
-    """LairWare SpawnMonster (UltimaMisc.c:1146): ``if (RandNum(0,134) < 128)
-    return``. Roll 127 never spawns, roll 128 does; over many turns the
-    spawn frequency is 7/135 (~5.2%)."""
+def test_original_spawn_rate_is_6_in_134(pygame_setup, asset_mgr, monkeypatch):
+    """C64 $783F-$7846 (user ruling 2026-12-04): ``LDA #$86; JSR $46ED`` is
+    rand(0..133) and a wanderer spawns iff the roll is >= 128. Roll 127
+    never spawns, roll 128 does; over many turns the spawn frequency is
+    6/134 (~4.5%). LairWare's ``RandNum(0,134)`` (UltimaMisc.c:1146) made
+    it 7/135."""
     ow = OverworldScreen(party=_spawn_party(), map_id=0, asset_mgr=asset_mgr, random_encounters=False)
     ow.creatures.clear()
     monkeypatch.setattr(ow, "_pick_creature_for_tile", lambda tile: "orc")
@@ -1160,11 +1162,11 @@ def test_original_spawn_rate_is_7_in_135(pygame_setup, asset_mgr, monkeypatch):
 
     random.seed(11)
     spawns = 0
-    for _ in range(13500):
+    for _ in range(13400):
         ow.creatures.clear()
         ow._spawn_wandering_creature()
         spawns += len(ow.creatures)
-    assert 580 <= spawns <= 820  # expected 700
+    assert 510 <= spawns <= 690  # expected 600
 
 
 def test_original_spawn_placement_whole_map_off_party_lines(pygame_setup, asset_mgr):
@@ -1176,7 +1178,7 @@ def test_original_spawn_placement_whole_map_off_party_lines(pygame_setup, asset_
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, random_encounters=False)
     ow.creatures.clear()
     seen = []
-    with patch("py_exodus.screens.overworld.random.randint", side_effect=_rate_roll(134)):
+    with patch("py_exodus.screens.overworld.random.randint", side_effect=_rate_roll(133)):
         for _ in range(400):
             ow._spawn_wandering_creature()
             if ow.creatures:
@@ -1202,7 +1204,7 @@ def test_original_spawn_cap_is_32_slots(pygame_setup, asset_mgr):
     """32 monster slots (UltimaMisc.c:1148); whirlpool fixtures do not count."""
     random.seed(5)
     ow = OverworldScreen(party=_spawn_party(), map_id=0, asset_mgr=asset_mgr, random_encounters=False)
-    with patch("py_exodus.screens.overworld.random.randint", side_effect=_rate_roll(134)):
+    with patch("py_exodus.screens.overworld.random.randint", side_effect=_rate_roll(133)):
         for _ in range(2000):
             ow._spawn_wandering_creature()
     wanderers = [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
@@ -1219,7 +1221,7 @@ def test_original_spawn_fresh_map_starts_empty_then_spawns(pygame_setup, asset_m
     ow = OverworldScreen(party=_spawn_party(), map_id=0, asset_mgr=asset_mgr)
     wanderers = [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
     assert wanderers == []
-    with patch("py_exodus.screens.overworld.random.randint", side_effect=_rate_roll(134)):
+    with patch("py_exodus.screens.overworld.random.randint", side_effect=_rate_roll(133)):
         ow._spawn_wandering_creature()
     assert [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
 

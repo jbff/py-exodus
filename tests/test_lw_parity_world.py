@@ -195,7 +195,7 @@ def test_spawnmonster_never_on_the_gate(overworld, monkeypatch):
 
     scr = overworld(x=40, y=40)
     scr.party.moon_phase = 12  # gate at (15, 29), on grass
-    monkeypatch.setattr(ow, "random", Script([134, 15, 29]))
+    monkeypatch.setattr(ow, "random", Script([133, 15, 29]))
     scr._spawn_wandering_creature()
     assert not any((c["x"], c["y"]) == (15, 29) for c in scr.creatures)
 

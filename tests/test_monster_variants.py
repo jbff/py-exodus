@@ -64,7 +64,7 @@ def test_overworld_spawn_names_the_variant(asset_mgr, monkeypatch):
     ow.creatures = []
     monkeypatch.setattr(ow_mod, "roll_variant", lambda: 1)
     monkeypatch.setattr(ow, "_pick_creature_for_tile", lambda tile: "orc")
-    monkeypatch.setattr(ow_mod.random, "randint", lambda a, b: 134 if b == 134 else (a + b) // 2)
+    monkeypatch.setattr(ow_mod.random, "randint", lambda a, b: 133 if b == 133 else (a + b) // 2)
     for _ in range(50):
         ow._spawn_wandering_creature()
         if ow.creatures:
