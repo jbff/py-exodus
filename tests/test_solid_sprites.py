@@ -25,7 +25,7 @@ from py_exodus.world.loader import MapLoader
 
 EXPECTED = {name: True for name in LAIRWARE_TILESETS}
 SPRITES = ("ranger", "fighter", "orc", "frigate", "horse", "chest", "whirlpool",
-           "moongate", "magic", "fire", "brigand")
+           "moongate", "magic", "fire")
 GRASS_SPOT = (42, 20)  # Sosaria: grass all round
 
 

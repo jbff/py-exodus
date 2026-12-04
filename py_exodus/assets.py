@@ -476,8 +476,7 @@ class AssetManager:
         # Keyed copies of solid sprites, for views outside the map
         # (overlay_sprite).
         self._overlay: dict[tuple[str, int], pygame.Surface] = {}
-        # Lower-case names of the sprites (ENTITY_TILES, the variants and
-        # the aliases of either).
+        # Lower-case names of the sprites (ENTITY_TILES and their aliases).
         self._sprite_names: set[str] = set(ENTITY_TILES) | {"troll", "avatar", "player"}
         self.tile_defs: dict[int, TileDef] = {}
         self.tile_defs_by_name: dict[str, TileDef] = {}
@@ -586,11 +585,10 @@ class AssetManager:
         with the cell beside them; ScrollThings scrolls water, lava, force
         fields and moongates; ExodusLights cycles Exodus through the four
         cells at column 5, rows 0-3. Every other tile is one still frame (the
-        cell beside it is unrelated art). The variants (Brigand ... Devil,
-        cells 80-95) are added under their own names.
+        cell beside it is unrelated art). The sheets' variant art (Brigand
+        ... Devil, cells 80-95) is not used: a monster always draws its base
+        tile (user ruling 2026-12-04).
         """
-        from py_exodus.world.monster_variants import VARIANT_NAMES, VARIANT_TILE_INDEX
-
         filename = LAIRWARE_TILESETS.get(name.lower())
         if filename is None:
             raise ValueError(
@@ -650,11 +648,6 @@ class AssetManager:
         door = raw(5, 14, False)
         self.tiles["locked_door"] = [door]
         self.tiles["door"] = [door]
-        for base, cells in VARIANT_TILE_INDEX.items():
-            for vname, index in zip(VARIANT_NAMES[base], cells):
-                col, row = (index // 16) * 2, index % 16
-                self.tiles[vname.lower()] = [raw(col, row, True), raw(col + 1, row, True)]
-                self._sprite_names.add(vname.lower())
         # The EGA sheet's 'fire' (attack ball, cannon ball, fire field) is a
         # bare white dot. User 2026-12-02: draw combat's red orb instead, the
         # red twin of the sheet's cyan magic ball and the C64's red burst.

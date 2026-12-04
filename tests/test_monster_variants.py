@@ -2,7 +2,6 @@
 the original's three names per monster type), named the C64's way (user
 ruling 2026-12-04): chosen when printed, from the party's position."""
 from py_exodus.world.monster_variants import (
-    VARIANT_TILE_INDEX,
     variant_at,
     variant_name,
 )
@@ -18,11 +17,6 @@ def test_each_named_type_has_lairwares_two_variant_names():
     assert variant_name("pincher", 2, plural=True) == "Bradles"
     assert variant_name("thief", 0) is None  # plain: base name
     assert variant_name("fighter", 1) is None  # LW names Thief..Balron only
-
-
-def test_variant_art_sits_at_lairware_sheet_cells_80_to_95():
-    assert VARIANT_TILE_INDEX["thief"] == (80, 81)
-    assert VARIANT_TILE_INDEX["balron"] == (94, 95)
 
 
 def test_variant_comes_from_the_party_position():
@@ -102,9 +96,10 @@ def test_an_old_save_variant_is_ignored(asset_mgr):
     assert all("variant" not in e for e in ow._monster_block(ow.creatures))
 
 
-def test_tiles_flag_loads_a_lairware_sheet_with_variant_art():
+def test_tiles_flag_loads_a_lairware_sheet_without_variant_art():
     """--tiles c64: every tile 0-63 comes from the C64 sheet, at our tile
-    size; the variants get their own art; the default is LairWare Standard."""
+    size; no variant art in any set (user 2026-12-04: a monster draws its
+    base tile); the default is LairWare Standard."""
     from pathlib import Path
 
     from py_exodus.assets import LAIRWARE_TILESETS, AssetManager
@@ -116,12 +111,12 @@ def test_tiles_flag_loads_a_lairware_sheet_with_variant_art():
         am.load_tiles()
         assert am.tiles["grass"][0].get_size() == plain.tiles["grass"][0].get_size()
         assert len(am.tiles["orc"]) == 2
-        assert "goblin" in am.tiles and "devil" in am.tiles
+        assert "goblin" not in am.tiles and "devil" not in am.tiles
     c64 = AssetManager(assets_dir=Path("assets"), tileset="c64")
     c64.load_tiles()
     assert c64.tiles["orc"][0].get_at((8, 8)) != plain.tiles["orc"][0].get_at((8, 8)) or \
         c64.tiles["water"][0].get_at((3, 3)) != plain.tiles["water"][0].get_at((3, 3))
-    assert "goblin" in plain.tiles and plain.tileset is None
+    assert "goblin" not in plain.tiles and plain.tileset is None
 
 
 def test_unknown_tile_set_is_refused():
