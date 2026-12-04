@@ -129,7 +129,7 @@ def apply_force_field_strike(party: Party | None, tile, message_logger=None) -> 
     The C64 ($713C-$7178; user ruling 2026-12-04, ledger T-05): the first
     member in party order without the Mark of Force, dead or alive, takes
     99 and the move fails, on every try. Every refused step into the field
-    funnels here (overworld, town): the FORCE FIELD message goes to
+    funnels here (overworld, town): INVALID MOVE! (the C64 has no field message) goes to
     ``message_logger`` (when given) and that member takes 99 through
     ``apply_damage``.
     ``PartyDeathException`` from a wipe PROPAGATES; the caller catches it and
@@ -139,7 +139,7 @@ def apply_force_field_strike(party: Party | None, tile, message_logger=None) -> 
     if not unmarked:
         return False
     if message_logger is not None:
-        message_logger("FORCE FIELD!")
+        message_logger("INVALID MOVE!")  # the move fails (C64 $7136 -> $51F5)
     cue(sfx.FORCE_FIELD)  # UltimaMain.c:3180
     cue(sfx.HIT)  # UltimaMain.c:3185, the member struck
     unmarked[0].apply_damage(99, False)

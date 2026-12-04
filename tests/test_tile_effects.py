@@ -473,7 +473,7 @@ def _force_field_screen(pygame_setup, asset_mgr, n: int = 2, hp: int = 100):
 def test_force_field_refused_move_deals_99_to_unmarked_members(
     pygame_setup, asset_mgr
 ):
-    """A refused energy-field entry writes 'FORCE FIELD!' and strikes the
+    """A refused energy-field entry writes "INVALID MOVE!" and strikes the
     first living member lacking the Mark of Force for 99; the marked member is
     untouched and the party does not move."""
     ow, party = _force_field_screen(pygame_setup, asset_mgr)
@@ -481,7 +481,7 @@ def test_force_field_refused_move_deals_99_to_unmarked_members(
 
     ow._move_avatar(Direction.EAST)
 
-    assert any(m == "FORCE FIELD!" for m in ow.text_log.history)
+    assert any(m == "INVALID MOVE!" for m in ow.text_log.history)
     assert party.members[0].hp == 100
     assert party.members[0].status == Status.GOOD
     assert party.members[1].hp == 100 - 99
@@ -530,7 +530,7 @@ def test_force_field_strike_takes_the_first_unmarked_even_dead(asset_mgr):
     refused = tile_effects.apply_force_field_strike(party, energy, lines.append)
 
     assert refused is True
-    assert lines == ["FORCE FIELD!"]
+    assert lines == ["INVALID MOVE!"]
     assert party.members[0].hp == 0
     assert party.members[0].status == Status.DEAD
     assert party.members[1].hp == 100
@@ -573,13 +573,13 @@ def _british_screen(asset_mgr, party):
 
 def test_town_force_field_refusal_strikes_unmarked(pygame_setup, asset_mgr):
     """The movement validator fires in any context: a refused energy-field
-    entry on the town screen writes "FORCE FIELD!" and strikes the first
+    entry on the town screen writes "INVALID MOVE!" and strikes the first
     living unmarked member for 99; the move is refused."""
     tw = _british_screen(asset_mgr, make_party())
 
     tw._try_move(Direction.EAST)
 
-    assert any(m == "FORCE FIELD!" for m in tw.text_log.history)
+    assert any(m == "INVALID MOVE!" for m in tw.text_log.history)
     assert (tw.avatar_x, tw.avatar_y) == (41, 17)
     assert [m.hp for m in tw.party.members] == [100 - 99, 100]
     assert all(m.status == Status.GOOD for m in tw.party.members)
@@ -597,7 +597,7 @@ def test_town_force_field_refusal_strikes_the_first_unmarked_even_dead(
 
     tw._try_move(Direction.EAST)
 
-    assert any(m == "FORCE FIELD!" for m in tw.text_log.history)
+    assert any(m == "INVALID MOVE!" for m in tw.text_log.history)
     assert (tw.avatar_x, tw.avatar_y) == (41, 17)
     assert tw.party.members[0].hp == 0
     assert tw.party.members[1].hp == 100

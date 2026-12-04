@@ -118,6 +118,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 | `A SHIP WAS / DESTROYED!` $7506 | `A ship was destroyed!` | C64 | overworld.py |
 | whirlpool $7572, $7652, $76BB | `A huge swirling Whirlpool engulfs you ...` (4 lines) | the C64's three, reflowed | overworld.py `ENGULF_LINES` |
 | `INVALID MOVE!` $51F5 | `The ship is becalmed!`, `Headwinds block thy ship!` | `INVALID MOVE!` (LairWare NoGo) | overworld.py |
+| `INVALID MOVE!` $51F5 (force field, $713C-$7178) | `FORCE FIELD!` | `INVALID MOVE!` (2026-12-04) | world/tile_effects.py |
 | wind display $4CC0-$4D18 | `Wind CALM`, `Wind NORTH` (sky strip) | `CALM WINDS`, `NORTH WIND` | overworld.py |
 | (none) | `Entering Sosaria!`, `The wind is calm.` / `North wind.` | dropped | overworld.py |
 | (none) | `Stepped through mystical moongate!` | dropped | overworld.py |
