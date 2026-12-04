@@ -114,14 +114,15 @@ class TestCreationParity:
         assert c.weapons.get(WeaponType.SWORD, 0) == 0
         assert c.armors.get(ArmorType.LEATHER, 0) == 0
 
-    def test_name_up_to_12_chars(self, pygame_setup, asset_mgr):
+    def test_name_up_to_13_chars(self, pygame_setup, asset_mgr):
         scr = RosterScreen(asset_mgr=asset_mgr)
-        _drive_creation_wizard(scr, "A" * 12, stats=[5, 5, 5, 5])
-        assert scr.roster[-1].name == "A" * 12
-        # Longer names are cut to 12 (LairWare UltimaMacIF.c:2430-2432)
+        _drive_creation_wizard(scr, "A" * 13, stats=[5, 5, 5, 5])
+        assert scr.roster[-1].name == "A" * 13
+        # Longer names are cut to 13 (the 1983 Book of Lore, user ruling
+        # 2026-12-04)
         scr2 = RosterScreen(asset_mgr=asset_mgr)
         _drive_creation_wizard(scr2, "B" * 20, stats=[5, 5, 5, 5])
-        assert scr2.roster[-1].name == "B" * 12
+        assert scr2.roster[-1].name == "B" * 13
 
     def test_portrait_field_preserved_but_invisible(self, pygame_setup, asset_mgr):
         """User ruling: "dump the faces/images for characters" — the wizard

@@ -30,8 +30,9 @@ ROSTER_SLOTS = 20
 CREATION_MIN_STAT = 5
 CREATION_MAX_STAT = 25
 CREATION_MAX_POINTS = 50
-# Name length: LairWare UltimaMacIF.c:2430-2432,2492-2496 keeps 12 letters.
-CREATION_MAX_NAME = 12
+# Name length: the 1983 Book of Lore allows 13 letters (user ruling
+# 2026-12-04; LairWare UltimaMacIF.c:2430-2432 keeps 12).
+CREATION_MAX_NAME = 13
 
 
 def same_record(a: Any, b: Any) -> bool:
@@ -475,10 +476,10 @@ class RosterScreen(BaseScreen):
         Java truth: ``exodus/ManagePartyScreen.java:165-199,355-367`` — the
         stat sliders allocate each of STR/DEX/INT/WIS in 5..25, the total may
         not exceed 50 (over-budget apply is refused, nothing is committed),
-        the name keeps at most 12 letters (LairWare UltimaMacIF.c:2430-2432),
-        and a created character
-        starts with health/food/gold = 150 and a readied Dagger and Cloth
-        (LairWare UltimaMain.c:814-817). Stat
+        the name keeps at most 13 letters, in capitals (the 1983 Book of
+        Lore, user ruling 2026-12-04), and a created character starts with
+        health/food/gold = 150 and an unreadied Dagger and Cloth (the C64,
+        user ruling 2026-12-04). Stat
         validation is delegated to ``Character.validate_creation``.
         """
         self._new_char_data = {}
@@ -542,12 +543,12 @@ class RosterScreen(BaseScreen):
     # -- the steps' answers (typed, or the highlighted choice) ---------------
 
     def _step_name(self, name_str: str) -> None:
-        # A name is at most 12 letters: LairWare cuts the name field at
-        # 12 (UltimaMacIF.c:2430-2432) and stores name bytes 0..11
-        # (UltimaMacIF.c:2492-2496). Java allowed 16.
-        name = name_str.strip()[:CREATION_MAX_NAME]
+        # A name is at most 13 letters (the 1983 Book of Lore; LairWare
+        # keeps 12, UltimaMacIF.c:2430-2432) and always in capitals, as
+        # the C64 types it (user ruling 2026-12-04).
+        name = name_str.strip().upper()[:CREATION_MAX_NAME]
         if not name:
-            name = f"Hero{len(self.roster) + 1}"
+            name = f"HERO{len(self.roster) + 1}"
         self._new_char_data["name"] = name
         self._create_note = ""
         self._prompt_sex()

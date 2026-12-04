@@ -174,7 +174,7 @@ def test_creation_by_arrows_and_enter(pygame_setup):
     _key(scr, pygame.K_RETURN, "\r")
     assert scr._create_step is None
     c = scr.roster[-1]
-    assert (c.name, c.sex, c.race, c.profession) == ("Arwen", Sex.FEMALE, Race.ELF, Profession.RANGER)
+    assert (c.name, c.sex, c.race, c.profession) == ("ARWEN", Sex.FEMALE, Race.ELF, Profession.RANGER)
     assert (c.strength, c.dexterity, c.intelligence, c.wisdom) == (15, 20, 10, 5)
     assert c.hp == 150 and c.food == 150 and c.gold == 150
     # The C64's kit (user ruling 2026-12-04): owned, not readied.
@@ -208,7 +208,7 @@ def test_letters_still_answer_each_step(pygame_setup):
     for v in ("25\r", "15\r", "5\r", "5\r"):
         _type(scr, v)
     c = scr.roster[-1]
-    assert (c.name, c.race, c.strength, c.dexterity) == ("Gimli", Race.DWARF, 25, 15)
+    assert (c.name, c.race, c.strength, c.dexterity) == ("GIMLI", Race.DWARF, 25, 15)
 
 
 def test_the_stats_need_every_point_shared_before_enter(pygame_setup):
@@ -257,7 +257,7 @@ def test_esc_goes_back_a_step_and_cancels_at_the_name(pygame_setup):
     _key(scr, pygame.K_ESCAPE)
     _key(scr, pygame.K_ESCAPE)
     assert scr._create_step == 0
-    assert scr.text_log.input_buffer == "Ann"
+    assert scr.text_log.input_buffer == "ANN"
     _key(scr, pygame.K_ESCAPE)
     assert scr._create_step is None
     assert not scr.text_log.is_waiting_for_input
@@ -340,7 +340,7 @@ def test_a_dead_character_is_tagged(pygame_setup):
     assert len(tags) == 2  # its row and its detail card
     assert roster_view.status_tag(dead)[0] == "dead"
     assert roster_view.status_tag(_char("Ash", status=Status.ASH))[0] == "ashes"
-    assert roster_view.status_tag(_char("Ann")) is None
+    assert roster_view.status_tag(_char("ANN")) is None
 
 
 def test_the_titles(pygame_setup):

@@ -272,7 +272,7 @@ def test_journey_onward_without_game_over_reads_disk_save(pygame_setup, monkeypa
     start._start_journey()
 
     assert isinstance(start.next_screen, OverworldScreen)
-    assert start.next_screen.party.get_member(0).name == "Diskhero"
+    assert start.next_screen.party.get_member(0).name == "DISKHERO"
     assert start.next_screen.party.get_member(0).hp == 91
 
 

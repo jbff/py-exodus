@@ -603,7 +603,7 @@ def _name_panel(cv: Canvas, scr: Any, panel: pygame.Rect) -> None:
     buf = scr.text_log.input_buffer
     cv.text(buf.upper() + "_", field.x + 16, field.y + 10, 26, GOLD, bold=True, box=field.inflate(-24, 0))
     cv.text(f"{len(buf)}/{CREATION_MAX_NAME}", panel.right - 20, panel.y + 124, 14, DIM, align="right", box=panel)
-    cv.text("No name: the adventurer is called Hero and a number.", panel.x + 20, panel.y + 124, 14, DIM,
+    cv.text("No name: the adventurer is called HERO and a number.", panel.x + 20, panel.y + 124, 14, DIM,
             box=pygame.Rect(panel.x + 20, panel.y, panel.width - 100, panel.height))
 
 

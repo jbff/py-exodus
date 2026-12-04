@@ -119,7 +119,7 @@ def test_roster_screen_character_creation(pygame_setup, asset_mgr):
     assert not scr.text_log.is_waiting_for_input
     assert len(scr.roster) == roster_count_before + 1
     created = scr.roster[-1]
-    assert created.name == "Lancelot"
+    assert created.name == "LANCELOT"
     assert created.sex == Sex.MALE
     assert created.race == Race.HUMAN
     assert created.profession == Profession.PALADIN
@@ -215,9 +215,9 @@ def test_roster_screen_embark_validation(pygame_setup, asset_mgr, monkeypatch, t
     assert isinstance(sm.current_screen, OverworldScreen)
 
     loaded = SaveSystem.load_game(tmp_path / "saves" / "party.json")
-    assert loaded.members[0].name == "Ariel"
+    assert loaded.members[0].name == "ARIEL"
     saved_roster = SaveSystem.load_roster(tmp_path / "saves" / "roster.json")
-    assert [c.name for c in saved_roster] == ["Ariel", "Bors"]
+    assert [c.name for c in saved_roster] == ["ARIEL", "BORS"]
 
 
 def test_roster_screen_rendering(pygame_setup, asset_mgr):

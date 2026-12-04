@@ -267,7 +267,7 @@ def test_old_save_with_free_spell_flag_loads():
     d = p.to_dict()
     d["members"][0]["used_free_spell_in_combat"] = True
     loaded = Party.from_dict(d)
-    assert loaded.members[0].name == "Mage"
+    assert loaded.members[0].name == "MAGE"
 
 
 # --- P-09, P-10: Altair -------------------------------------------------------

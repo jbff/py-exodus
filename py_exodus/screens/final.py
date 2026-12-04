@@ -596,7 +596,7 @@ class FinalScreen(BaseScreen):
             sprite = class_sprite(self.asset_mgr, getattr(char, "profession", None), 16 * scale)
             if sprite is not None:
                 put(f"sprite {i}", sprite, 135, cx)
-            name = str(getattr(member, "name", "") or "")[:12]
+            name = str(getattr(member, "name", "") or "").upper()[:13]
             put(f"name {i}", BLOCK.render(name, PAGE_WHITE, scale), 154, cx)
             job = str(getattr(getattr(char, "profession", None), "name", "") or "?")
             who = f"{job.replace('_', ' ')} LV {int(getattr(char, 'level', 0) or 0)}"

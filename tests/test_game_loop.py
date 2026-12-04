@@ -371,8 +371,9 @@ def test_start_screen_journey_onward(pygame_setup, asset_mgr, sample_party, monk
     # Press Enter on Journey Onward
     scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
     assert isinstance(sm.current_screen, OverworldScreen)
+    # Names load in capitals (user ruling 2026-12-04).
     assert [m.name for m in sm.current_screen.party.members] == [
-        m.name for m in sample_party.members
+        m.name.upper() for m in sample_party.members
     ]
 
 

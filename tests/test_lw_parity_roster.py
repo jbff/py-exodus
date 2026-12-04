@@ -53,20 +53,28 @@ def test_createchar_starts_with_an_unreadied_dagger_and_cloth(pygame_setup, asse
         assert c.armors[ArmorType.CLOTH] == 1
 
 
-def test_charactercreatedialog_name_is_at_most_12_letters(pygame_setup, asset_mgr):
-    """UltimaMacIF.c:2430-2432 (CharacterCreateDialog, name field):
-
-        if (tempStr[0] > 12) {
-            tempStr[0] = 12;
-
-    and UltimaMacIF.c:2492-2496 stores only name bytes 0..11
-    (``for (temp = 1; temp < 13; temp++)``). A name is at most 12 letters.
-    """
+def test_creation_name_is_at_most_13_letters_in_capitals(pygame_setup, asset_mgr):
+    """The 1983 Book of Lore allows 13 letters (user ruling 2026-12-04;
+    LairWare's CharacterCreateDialog keeps 12, UltimaMacIF.c:2430-2432),
+    and a name is stored in capitals however it was typed."""
     scr = RosterScreen(asset_mgr=asset_mgr, roster=[])
-    _create(scr, "A" * 12)
-    assert scr.roster[-1].name == "A" * 12
+    _create(scr, "A" * 13)
+    assert scr.roster[-1].name == "A" * 13
     _create(scr, "B" * 16)
-    assert scr.roster[-1].name == "B" * 12
+    assert scr.roster[-1].name == "B" * 13
+    _create(scr, "Lancelot")
+    assert scr.roster[-1].name == "LANCELOT"
+
+
+def test_lower_case_names_load_in_capitals(tmp_path):
+    """An old roster or save with lower-case names loads them in capitals
+    (user ruling 2026-12-04)."""
+    from py_exodus.entities.character import Character
+
+    c = Character("Ariel", "F")
+    assert Character.from_dict(c.to_dict()).name == "ARIEL"
+    SaveSystem.save_roster([c], tmp_path / "roster.json")
+    assert [r.name for r in SaveSystem.load_roster(tmp_path / "roster.json")] == ["ARIEL"]
 
 
 def test_old_roster_with_long_name_and_no_gear_still_loads(tmp_path):
@@ -271,13 +279,13 @@ def test_formpartydialog_refused_while_a_party_exists(pygame_setup, tmp_path, mo
     start._new_game()
     scr = start.next_screen
     assert isinstance(scr, RosterScreen)
-    assert [m.name for m in scr.party.members] == ["Ariel", "Bors"]
+    assert [m.name for m in scr.party.members] == ["ARIEL", "BORS"]
 
     scr.selected_roster_idx = 2  # Cass
     _key(scr, pygame.K_a)
     _key(scr, pygame.K_r)
     _key(scr, pygame.K_e)
-    assert [m.name for m in scr.party.members] == ["Ariel", "Bors"]
+    assert [m.name for m in scr.party.members] == ["ARIEL", "BORS"]
     assert scr.next_screen is None
     assert any("disperse" in h.lower() for h in scr.text_log.history)
 
@@ -299,12 +307,12 @@ def test_disperseparty_returns_the_members_to_their_slots(pygame_setup, tmp_path
     assert not (tmp_path / "saves" / "party.json").exists()
     roster = SaveSystem.load_roster(tmp_path / "saves" / "roster.json")
     assert [(c.name, c.level, c.roster_slot) for c in roster] == [
-        ("Ariel", 7, 1), ("Bors", 1, 2), ("Cass", 1, 3)]
+        ("ARIEL", 7, 1), ("BORS", 1, 2), ("CASS", 1, 3)]
     assert [c.level for c in scr.roster] == [7, 1, 1]
 
     scr.selected_roster_idx = 2
     _key(scr, pygame.K_a)
-    assert [m.name for m in scr.party.members] == ["Cass"]
+    assert [m.name for m in scr.party.members] == ["CASS"]
 
 
 def test_formpartydialog_forming_starts_fresh_on_sosaria(pygame_setup, asset_mgr, tmp_path, monkeypatch):
@@ -330,5 +338,5 @@ def test_formpartydialog_forming_starts_fresh_on_sosaria(pygame_setup, asset_mgr
     assert isinstance(ow, OverworldScreen)
     p = ow.party
     assert (p.x, p.y, p.moves) == (44, 20, 0)
-    assert p.members[0].name == "Ariel" and p.members[0].level == 7
+    assert p.members[0].name == "ARIEL" and p.members[0].level == 7
     assert [c["tile_name"] for c in ow.creatures] == ["whirlpool"]

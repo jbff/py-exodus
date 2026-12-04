@@ -637,7 +637,9 @@ class Character(metaclass=CharacterMeta):
     def from_dict(cls, data: dict[_builtin_str, Any]) -> Character:
         """Instantiate character from serialized dictionary."""
         char = cls(
-            name=data.get("name", ""),
+            # Names are always capitals (user ruling 2026-12-04): an old
+            # save or roster with lower case loads upper case.
+            name=str(data.get("name", "") or "").upper(),
             sex=data.get("sex", Sex.MALE),
             race=data.get("race", Race.HUMAN),
             profession=data.get("profession", Profession.FIGHTER),

@@ -35,7 +35,7 @@ def test_party_save_load():
         SaveSystem.save_game(p, tmp_name)
         loaded = SaveSystem.load_game(tmp_name)
         assert len(loaded.members) == 1
-        assert loaded.members[0].name == "Fighter1"
+        assert loaded.members[0].name == "FIGHTER1"
         assert loaded.gold == 500
         assert loaded.food == 800
         assert loaded.x == 45 and loaded.y == 18
@@ -333,7 +333,7 @@ def test_save_system_full_delta():
         assert len(loaded.members) == 1
 
         m = loaded.members[0]
-        assert m.name == "LordBritish"
+        assert m.name == "LORDBRITISH"
         assert m.keys == 5
         assert m.gems == 10
         assert m.torches == 15
@@ -761,8 +761,8 @@ def test_formed_party_save_writes_party_and_roster_json(pygame_setup, asset_mgr,
 
     loaded = SaveSystem.load_game(party_path)
     assert len(loaded.members) == 2
-    assert loaded.members[0].name == "Ariel"
-    assert loaded.members[1].name == "Bors"
+    assert loaded.members[0].name == "ARIEL"
+    assert loaded.members[1].name == "BORS"
     # Fresh-party defaults: FOOT transport and the start tile. A fresh Journey
     # party spawns at (44, 20) per USER-DIRECTED NIT (2026-11-15) — one south +
     # one west of Java's (45, 19) (SaveGame.java:164-169 loader fixup) — and
@@ -771,7 +771,7 @@ def test_formed_party_save_writes_party_and_roster_json(pygame_setup, asset_mgr,
     assert (loaded.x, loaded.y) == (44, 20)
 
     saved_roster = SaveSystem.load_roster(roster_path)
-    assert [c.name for c in saved_roster] == ["Ariel", "Bors", "Cymric"]
+    assert [c.name for c in saved_roster] == ["ARIEL", "BORS", "CYMRIC"]
 
     # Java's Save button returns to the start screen after writing.
     assert scr.is_finished
@@ -795,9 +795,9 @@ def test_embark_saves_party_and_roster_json(pygame_setup, asset_mgr, monkeypatch
     assert isinstance(sm.current_screen, OverworldScreen)
 
     loaded = SaveSystem.load_game(tmp_path / "saves" / "party.json")
-    assert loaded.members[0].name == "Ariel"
+    assert loaded.members[0].name == "ARIEL"
     saved_roster = SaveSystem.load_roster(tmp_path / "saves" / "roster.json")
-    assert [c.name for c in saved_roster] == ["Ariel", "Bors"]
+    assert [c.name for c in saved_roster] == ["ARIEL", "BORS"]
 
 
 # --------------------------------------------------------------------------- #
@@ -840,7 +840,7 @@ def test_journey_onward_with_valid_save_opens_overworld(pygame_setup, asset_mgr,
 
     assert isinstance(start.next_screen, OverworldScreen)
     loaded = start.next_screen.party
-    assert loaded.members[0].name == "Ariel"
+    assert loaded.members[0].name == "ARIEL"
 
 
 def test_journey_onward_with_empty_first_member_name_opens_roster(
@@ -1266,7 +1266,7 @@ def test_party_save_writes_envelope():
         # And it still loads back through the public API.
         loaded = SaveSystem.load_game(tmp_name)
         assert loaded.gold == 500
-        assert loaded.members[0].name == "Fighter1"
+        assert loaded.members[0].name == "FIGHTER1"
     finally:
         if os.path.exists(tmp_name):
             os.remove(tmp_name)
@@ -1316,7 +1316,7 @@ def test_legacy_bare_party_dict_save_loads():
             json.dump(data, fh)
         loaded = SaveSystem.load_game(tmp_name)
         assert loaded.gold == 77
-        assert loaded.members[0].name == "Ariel"
+        assert loaded.members[0].name == "ARIEL"
     finally:
         if os.path.exists(tmp_name):
             os.remove(tmp_name)
@@ -1338,7 +1338,7 @@ def test_roster_save_writes_envelope_and_round_trips():
         assert raw["checksum"] == _save_envelope_checksum(raw["payload"])
         assert raw["payload"] == [c.to_dict() for c in roster]
         loaded = SaveSystem.load_roster(tmp_name)
-        assert [c.name for c in loaded] == ["Ariel", "Bors"]
+        assert [c.name for c in loaded] == ["ARIEL", "BORS"]
     finally:
         if os.path.exists(tmp_name):
             os.remove(tmp_name)
@@ -1383,7 +1383,7 @@ def test_legacy_roster_list_loads():
         with open(tmp_name, "w", encoding="utf-8") as fh:
             json.dump(data, fh)
         loaded = SaveSystem.load_roster(tmp_name)
-        assert [c.name for c in loaded] == ["Ariel", "Bors"]
+        assert [c.name for c in loaded] == ["ARIEL", "BORS"]
     finally:
         if os.path.exists(tmp_name):
             os.remove(tmp_name)
@@ -1401,7 +1401,7 @@ def test_load_game_data_returns_unwrapped_payload():
         SaveSystem.save_game(p, tmp_name, extra={"overworld": {"monsters": []}})
         data = SaveSystem.load_game_data(tmp_name)
         assert "overworld" in data
-        assert data["members"][0]["name"] == "Ariel"
+        assert data["members"][0]["name"] == "Ariel"  # the raw file
         assert "magic" not in data and "checksum" not in data and "payload" not in data
     finally:
         if os.path.exists(tmp_name):
