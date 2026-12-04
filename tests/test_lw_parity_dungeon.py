@@ -688,24 +688,31 @@ def test_gremlins_take_a_hundreds_of_food_from_a_random_slot():
         } else {
             Player[rosNum][32]--;
 
-    The hundreds byte drops by one: 150 becomes 50, under 100 loses nothing.
+    The hundreds byte drops by one: 150 becomes 50. Under 100 the C64 rule
+    holds (user ruling 2026-12-04, C64 $90DF -> $7481): the food is zeroed
+    and the member starves at once, 5 HP.
     """
     state, party, rng, dmap = _gremlin_state(150, 2)
-    state.move_forward()
+    ev = state.move_forward()
     assert rng.calls[0] == (0, 2)
     assert [m.food for m in party.members] == [150, 150, 50]
     assert dmap.get_tile(4, 3, 0) == DungeonTile.NOTHING
+    assert ev.message == "GREMLINS!"
 
     state, party, _, _ = _gremlin_state(99, 1)
-    state.move_forward()
-    assert [m.food for m in party.members] == [99, 99, 99]
+    hp = party.members[1].hp
+    ev = state.move_forward()
+    assert [m.food for m in party.members] == [99, 0, 99]
+    assert party.members[1].hp == hp - 5
+    assert ev.message == "STARVING!\nGREMLINS!"
 
 
 def test_gremlins_at_a_dead_slot_do_nothing():
     """CheckAlive false (dead or ashes): `goto dungstart`, nobody loses food."""
     state, party, _, dmap = _gremlin_state(500, 1, Status.ASHES)
-    state.move_forward()
+    ev = state.move_forward()
     assert [m.food for m in party.members] == [500, 500, 500]
+    assert ev.message == ""  # the C64 prints nothing (user ruling 2026-12-04)
     assert dmap.get_tile(4, 3, 0) == DungeonTile.NOTHING
 
 

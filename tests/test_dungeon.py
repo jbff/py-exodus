@@ -691,8 +691,9 @@ def test_wind_trap(empty_dmap, test_party):
 
 
 def test_gremlins_trap(empty_dmap, test_party):
-    """LairWare gremlins (UltimaDngn.c:319-333), ledger D-14: a random slot
-    loses one hundreds of food (110 -> 10); under 100 keeps it all."""
+    """Gremlins (C64 $90DF, ledger D-14, user ruling 2026-12-04): a random
+    slot loses 100 food (110 -> 10); under 100 the food goes to 0 and the
+    member starves at once (5 HP)."""
     empty_dmap.set_tile(5, 4, 0, DungeonTile.GREMLINS)
     state = DungeonState(empty_dmap, start_x=5, start_y=5, start_z=0,
                          start_dir=Direction.NORTH, party=test_party,
@@ -709,8 +710,11 @@ def test_gremlins_trap(empty_dmap, test_party):
 
     empty_dmap.set_tile(5, 3, 0, DungeonTile.GREMLINS)
     state.rng = _ScriptRng(0)
-    state.move_forward()
-    assert [m.food for m in test_party.members] == [90, 10]  # under 100
+    hp = test_party.members[0].hp
+    ev = state.move_forward()
+    assert [m.food for m in test_party.members] == [0, 10]  # under 100
+    assert test_party.members[0].hp == hp - 5
+    assert ev.message == "STARVING!\nGREMLINS!"
 
 
 # --- Fountains Tests ---

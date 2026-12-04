@@ -830,6 +830,15 @@ def test_a_ladder_give_up_while_retreating_still_leaves(am, monkeypatch):
     sm, ds = _dungeon(am, party, FIRE, (1, 15, 5))
     for xy in ((1, 1), (9, 9)):
         ds.state.dmap.set_tile(*xy, 4, DungeonTile.NOTHING)
+    # The gremlins on z 4 now starve a member with under 100 food (C64,
+    # user ruling 2026-12-04), which turns this into a food exit; the test
+    # is about the retreat, so they go.
+    dmap = ds.state.dmap
+    for z in range(dmap.levels):
+        for y in range(16):
+            for x in range(16):
+                if dmap.get_tile(x, y, z) == DungeonTile.GREMLINS:
+                    dmap.set_tile(x, y, z, DungeonTile.NOTHING)
     ds.state.torchtime = 255
     ctrl = AutoPlayController(enabled=True)
     deepest = 5

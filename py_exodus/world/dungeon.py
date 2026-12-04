@@ -1236,31 +1236,43 @@ class DungeonState:
                 combat_evt,
             )
 
-        # LairWare gremlins (UltimaDngn.c:319-333), user ruling 2026-11-25
-        # (ledger D-14): the tile clears; a random slot RandNum(0, Party[2] -
-        # 1), nothing if that member is dead or ashes; else the hundreds of
-        # food (Player[32]) drop by one, floored: 150 -> 50, under 100 keeps
-        # it all.
+        # Gremlins, the C64's way (C64 $90DF-$910D; user ruling 2026-12-04,
+        # ledger D-14): the tile clears; a random slot rand(party size)
+        # ($90E6); nothing at all, not even the message, if that member is
+        # dead or in ashes ($7410). Else 100 rations go (the hundreds byte,
+        # +$20); a member with fewer than 100 has the food zeroed and
+        # starves at once (Starvation, $7481: STARVING!, 5 HP). Then $FA
+        # and GREMLINS!.
         if target_tile == DungeonTile.GREMLINS:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
+            lines: list[str] = []
             if self.party is not None and self.party.members:
                 victim = self.party.members[
                     self.rng.randint(0, len(self.party.members) - 1)
                 ]
                 if not victim.is_disabled():
-                    cue(sfx.FAIL)  # UltimaDngn.c:330
-                if (
-                    not victim.is_disabled()
-                    and victim.food >= 100
-                    and not debug.CHEATS.supplies
-                ):
-                    victim.food -= 100
+                    if debug.CHEATS.supplies:
+                        pass
+                    elif victim.food >= 100:
+                        victim.food -= 100
+                    else:
+                        # $7481 zeroes the hundreds and ones bytes and
+                        # leaves the fraction (+$22) as it was.
+                        victim.food = 0
+                        lines.append("STARVING!")  # C64 $748B
+                        cue(sfx.HIT)  # $749F
+                        try:
+                            victim.apply_damage(5, False)
+                        except PartyDeathException:
+                            pass
+                    cue(sfx.FAIL)
+                    lines.append("GREMLINS!")  # C64 $910D
             # LW: no fight roll on the gremlins' pass (UltimaDngn.c:319-333).
             combat_evt = self._tick_turn(roll_encounter=False)
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.GREMLINS,
-                    message="GREMLINS!",  # C64 $910D
+                    message="\n".join(lines),
                     x=self.x,
                     y=self.y,
                     z=self.z,

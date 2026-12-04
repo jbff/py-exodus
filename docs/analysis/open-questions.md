@@ -74,7 +74,7 @@ Standing rules for settling them:
 ## 9. Smaller C64 differences (c64-u3 commits 67b4f31 and 5397999, checked against py-exodus 2026-12-04)
 Each is the C64's behaviour against py-exodus's (which follows LairWare unless noted). **Ruled 2026-12-04 (user): follow the C64** for failed spells, gremlins, force fields, the wind roll, starting gear, the pirate frigate, and the Time Lord and misty writing (shown once). Still open: the trap EVADED!! message and the name of Wizard spell P.
 - **Failed spells:** the C64 and LairWare take the MP first, then print FAILED! for a wrong place or target. py-exodus refuses the cast first at no cost (ledger P-14, kept by an earlier ruling). **Done 2026-12-04:** follows the C64 (MP spent, FAILED!).
-- **Gremlins:** the C64 takes 100 rations; a victim with fewer starves on the spot (food to 0, 5 HP). py-exodus takes food without that. The C64 does nothing when the chosen member is dead; py-exodus still prints GREMLINS!.
+- **Gremlins:** the C64 takes 100 rations; a victim with fewer starves on the spot (food to 0, 5 HP). py-exodus takes food without that. The C64 does nothing when the chosen member is dead; py-exodus still prints GREMLINS!. **Done 2026-12-04:** follows the C64.
 - **Force field:** the C64 checks every member in party order, the dead included; the first without the Mark of Force takes 99 damage and the move fails, on every try. py-exodus checks only the living.
 - **Wind roll:** the C64's roll can come up with the current wind again (or calm again); LairWare and py-exodus always change it.
 - **Starting gear:** the C64 starts the dagger and cloth armour unreadied; LairWare and py-exodus ready them.

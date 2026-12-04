@@ -152,13 +152,16 @@ def _gremlin_state(open_dmap, test_party, slot):
 
 
 def test_gremlins_take_a_hundreds_from_the_slot(open_dmap, test_party):
-    """LairWare gremlins (UltimaDngn.c:319-333, ledger D-14): the slot's
-    hundreds of food drop by one; under 100 nothing is lost."""
+    """Gremlins (C64 $90DF, ledger D-14, user ruling 2026-12-04): the
+    slot's food drops by 100; under 100 it goes to 0 and the member
+    starves (STARVING!, 5 HP)."""
     test_party.members[0].food = 90
     test_party.members[1].food = 110
+    hp = test_party.members[0].hp
     ev = _gremlin_state(open_dmap, test_party, 0).move_forward()
     assert ev.type == DungeonEventType.GREMLINS
-    assert test_party.members[0].food == 90  # hundreds byte already 0
+    assert test_party.members[0].food == 0  # starved at once
+    assert test_party.members[0].hp == hp - 5
     assert test_party.members[1].food == 110  # untouched
     assert open_dmap.get_tile(5, 4, 0) == DungeonTile.NOTHING
 
