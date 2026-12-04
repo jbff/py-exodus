@@ -92,23 +92,22 @@ def party_has_mark_of_force(party: Party | None) -> bool:
 
 
 def all_members_mark_of_force(party: Party | None) -> bool:
-    """Force-field passage: every living member carries the Mark of Force
-    (``marks[3]``, LW byte 14 & 0x10).
+    """Force-field passage: every member carries the Mark of Force
+    (``marks[3]``, C64 ``$10``), the dead and ashes included.
 
-    User ruling 2026-11-25 (ledger T-05) on LairWare ValidDir
-    (UltimaMain.c:3178-3192): the party passes only when every member not
-    dead or ashes is marked. LW's GoodPlace, set by any marked member and
-    never cleared, lets a marked leader pull the unmarked through; that is
-    a bug the user does not want.
+    User ruling 2026-12-04 (ledger T-05), the C64 ($713C-$7178): every
+    member ``0..party_size-1`` is checked in party order, alive or not.
+    LairWare's GoodPlace leak (a marked member before the unmarked one lets
+    the party through) is not ported.
     """
     if party is None:
         return False
-    living = [m for m in party.members if not m.is_disabled()]
-    return all(m.marks[3] == 1 for m in living)
+    return all(m.marks[3] == 1 for m in party.members)
 
 
 def force_field_blockers(party: Party | None, tile) -> list:
-    """The unmarked living members barring a force-field entry, else [].
+    """The unmarked members barring a force-field entry, in party order,
+    the dead included, else [].
 
     Non-empty exactly when ``tile`` is the ENERGY (force) field and the
     all-marked passage fails (``all_members_mark_of_force`` above), the
@@ -121,21 +120,18 @@ def force_field_blockers(party: Party | None, tile) -> list:
         return []
     if all_members_mark_of_force(party):
         return []
-    return [
-        m for m in list(party.members) if not m.is_disabled() and m.marks[3] != 1
-    ]
+    return [m for m in list(party.members) if m.marks[3] != 1]
 
 
 def apply_force_field_strike(party: Party | None, tile, message_logger=None) -> bool:
     """Refuse a force-field entry and strike, then True.
 
-    LairWare ValidDir (UltimaMain.c:3178-3192): the first member without
-    the Mark of Force takes 99 and the loop stops (``byte = 5``). User
-    ruling 2026-11-25 (ledger T-05): the dead and ashes are skipped, and the
-    party is blocked unless every living member is marked. Every refused
-    step into the field funnels here (overworld, town): the FORCE FIELD
-    message goes to ``message_logger`` (when given) and the first unmarked
-    living member takes 99 through ``apply_damage``.
+    The C64 ($713C-$7178; user ruling 2026-12-04, ledger T-05): the first
+    member in party order without the Mark of Force, dead or alive, takes
+    99 and the move fails, on every try. Every refused step into the field
+    funnels here (overworld, town): the FORCE FIELD message goes to
+    ``message_logger`` (when given) and that member takes 99 through
+    ``apply_damage``.
     ``PartyDeathException`` from a wipe PROPAGATES; the caller catches it and
     routes its own death check (``check_party_death``).
     """

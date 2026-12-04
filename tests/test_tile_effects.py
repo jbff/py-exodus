@@ -517,10 +517,10 @@ def test_force_field_all_marked_party_passes(pygame_setup, asset_mgr):
     assert all(m.hp == 100 for m in party.members)
 
 
-def test_force_field_strike_skips_dead_and_strikes_living_unmarked(asset_mgr):
-    """A DEAD unmarked member neither blocks the gate nor takes the strike;
-    the first living unmarked member takes the 99, and only it (LW's
-    `byte = 5` stops the loop)."""
+def test_force_field_strike_takes_the_first_unmarked_even_dead(asset_mgr):
+    """C64 $713C-$7178 (user ruling 2026-12-04): the first unmarked member
+    in party order, dead or alive, is the one struck (a dead one takes
+    nothing more), and the move fails; nobody else is touched."""
     energy = asset_mgr.get_tile_by_name("energy_field")
     party = make_party(n=3)
     party.members[0].status = Status.DEAD
@@ -533,15 +533,13 @@ def test_force_field_strike_skips_dead_and_strikes_living_unmarked(asset_mgr):
     assert lines == ["FORCE FIELD!"]
     assert party.members[0].hp == 0
     assert party.members[0].status == Status.DEAD
-    assert party.members[1].hp == 100 - 99
-    assert party.members[1].status == Status.GOOD
+    assert party.members[1].hp == 100
     assert party.members[2].hp == 100
-    assert party.members[2].status == Status.GOOD
 
 
-def test_force_field_dead_member_does_not_block_passage(asset_mgr):
-    """Vacuous-gate pin: a DEAD unmarked member does not block the all-marked
-    passage; every LIVING member marked opens the field."""
+def test_force_field_dead_unmarked_member_blocks_passage(asset_mgr):
+    """C64: a DEAD unmarked member blocks the field; with it marked too the
+    party passes."""
     grass = asset_mgr.get_tile_by_name("grass")
     energy = asset_mgr.get_tile_by_name("energy_field")
     gmap = GameMap(id=0, name="T", width=2, height=1, tiles=[grass, energy])
@@ -551,6 +549,8 @@ def test_force_field_dead_member_does_not_block_passage(asset_mgr):
     party.members[1].marks[3] = 1
     party.members[2].marks[3] = 1
 
+    assert can_move_to(gmap, 1, 0, transport=Transport.FOOT, party=party) is False
+    party.members[0].marks[3] = 1
     assert can_move_to(gmap, 1, 0, transport=Transport.FOOT, party=party) is True
 
 
@@ -585,11 +585,11 @@ def test_town_force_field_refusal_strikes_unmarked(pygame_setup, asset_mgr):
     assert all(m.status == Status.GOOD for m in tw.party.members)
 
 
-def test_town_force_field_refusal_skips_dead_and_strikes_living(
+def test_town_force_field_refusal_strikes_the_first_unmarked_even_dead(
     pygame_setup, asset_mgr
 ):
-    """Same vacuous-gate case from the town angle: a DEAD unmarked member
-    takes nothing; the first living unmarked member takes the 99."""
+    """Same from the town angle: the dead unmarked first member is the one
+    struck (it takes nothing), so the living keep their HP; the move fails."""
     party = make_party(n=3)
     party.members[0].status = Status.DEAD
     party.members[0].hp = 0
@@ -600,7 +600,7 @@ def test_town_force_field_refusal_skips_dead_and_strikes_living(
     assert any(m == "FORCE FIELD!" for m in tw.text_log.history)
     assert (tw.avatar_x, tw.avatar_y) == (41, 17)
     assert tw.party.members[0].hp == 0
-    assert tw.party.members[1].hp == 100 - 99
+    assert tw.party.members[1].hp == 100
     assert tw.party.members[2].hp == 100
 
 

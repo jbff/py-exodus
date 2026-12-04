@@ -4,7 +4,7 @@
 
 Whenever a change makes anything in `README.md` out of date (features,
 controls, command-line flags, rules ported from LairWare, autoplay behaviour,
-batch results, test counts, branch or workflow), update `README.md` in the
+batch results, branch or workflow), update `README.md` in the
 same commit, or in a follow-up commit pushed with it. Don't wait to be asked.
 
 ## Other standing rules

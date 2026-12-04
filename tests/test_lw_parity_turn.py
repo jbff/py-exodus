@@ -922,22 +922,24 @@ def test_validdir_forcefield_strikes_only_the_first_unmarked(asset_mgr):
     assert not tile_effects.all_members_mark_of_force(party)
 
 
-def test_validdir_forcefield_ignores_the_dead_and_ashes(asset_mgr):
-    """User ruling 2026-11-25: dead and ashes members neither block the
-    marked party nor take the strike; the first unmarked LIVING one does."""
+def test_validdir_forcefield_counts_the_dead_and_ashes(asset_mgr):
+    """User ruling 2026-12-04 (C64 $713C-$7178): every member is checked in
+    party order, the dead and ashes too; the first unmarked one, dead or
+    alive, takes the 99 (nothing, on the dead) and the move fails."""
     from py_exodus.world import tile_effects
 
     energy = asset_mgr.get_tile_by_name("energy_field")
     party = _forcefield_party(False, True, False)
     party.members[0].status, party.members[0].hp = Status.ASHES, 0
     party.members[2].status, party.members[2].hp = Status.DEAD, 0
+    assert not tile_effects.all_members_mark_of_force(party)
+    assert tile_effects.apply_force_field_strike(party, energy)
+    assert [m.hp for m in party.members] == [0, 200, 0]
+
+    for m in party.members:
+        m.marks[3] = 1
     assert tile_effects.all_members_mark_of_force(party)
     assert not tile_effects.apply_force_field_strike(party, energy)
-
-    party.members[2].status, party.members[2].hp = Status.GOOD, 200
-    party.members[1].marks[3] = 0
-    assert tile_effects.apply_force_field_strike(party, energy)
-    assert [m.hp for m in party.members] == [0, 101, 200]
 
 
 # --- T-14: one food every 10 ticks, the residual carried (fix round 1) -------

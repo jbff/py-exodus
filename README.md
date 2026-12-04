@@ -162,7 +162,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | What the map view hides behind forest, mountains and walls | The original's sight, where the C64 and LairWare agree (gdx-exodus used its own) |
 | The game ends when Exodus falls, with an added victory page | The 8-bit originals (LairWare lets you play on) |
 | A dungeon trap is avoided on a good DEX roll | LairWare bug fixed: it avoids the trap on a failed roll |
-| A force field lets the party through only when every living member has the Mark of Force | LairWare bug fixed: one marked member early in the party lets everyone through |
+| A force field lets the party through only when every member, the dead included, has the Mark of Force; else the first without it takes 99 | C64 (LairWare has a bug: one marked member early in the party lets everyone through) |
 | Cancelling Fal Divi's second spell costs nothing more | LairWare bug fixed: a cancel charges 70 MP |
 | The red-hot rod doesn't brand the dead | LairWare bug fixed: it brands any member, dead or alive |
 | A healer asks whom before taking gold, and charges only when the cure works | py-exodus choice (LairWare takes the gold first) |
@@ -174,7 +174,7 @@ Everything else follows full logic audits against LairWare's Mac port and the C6
 
 ## Development
 
-- **Tests:** `uv run python -m pytest` (3,138 tests).
+- **Tests:** `uv run python -m pytest`.
 - **Builds:** `.github/workflows/release.yml` builds the downloads with PyInstaller (`packaging/`) whenever a `v*` tag is pushed.
 - **Tools:** `scripts/readme_screenshots.py` renders the README screenshots; `scripts/render_maps.py` renders the maps to PNGs.
 
