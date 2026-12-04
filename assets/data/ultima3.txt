@@ -20,7 +20,7 @@ Q) Quit and Save: Saves the current game progress to disk; thou may continue or 
 R) Ready weapon: Equips a player with the weapon of thy choice, if owned, for use in combat.
 S) Steal: Attempts to steal chests from behind store counters, success based on thieving ability.
 T) Transact: Allows a player to trade with shops or talk to townspeople in order to collect clues vital to winning the game.
-U) Unlock: Opens doors if you have a key. Unlock must be followed by the direction of the door and whose key is to be used. One use per key.
+U) Unlock: Opens doors if you have a key. Unlock must be followed by whose key is to be used and the direction of the door. One use per key.
 V) Volume: Toggles sound effects on and off.
 W) Wear armour: Outfits a player with the armour of thy choice, if owned, for defense in combat.
 X) Xit: That's exit, dismount horse or leave frigate.

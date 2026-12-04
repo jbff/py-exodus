@@ -61,7 +61,7 @@ Standing rules for settling them:
 - **Decided 2026-12-04:** the 1983 texts above, with py-exodus's keys section kept. The book is being corrected to them.
 - **Done 2026-12-04 (commit b861d9b):** the book now follows the 1983 texts (87 transcription fixes, the 1983 card's command wording, the real Dag Lorum page); the keys section is kept.
 - **Then:** check every rule the book states against the code. Where the corrected book already disagrees with py-exodus:
-  1. **Unlock:** the card asks for the direction, then whose key; py-exodus asks for the player first, and only east or west doors open.
+  1. **Unlock:** the card asks for the direction, then whose key; py-exodus asks for the player first, and only east or west doors open. **Done 2026-12-04:** py-exodus's order is the C64's (WHOSE KEY- then the direction), so the book's Unlock line now says so.
   2. **Name length:** the book allows 13 letters; py-exodus 12. **Done 2026-12-04:** 13 letters, and names are always in capitals (stored so when typed; old saves and rosters load in capitals).
   3. **Ztatus:** the card says Return scrolls through the list and Esc returns to play; py-exodus shows one screen that any key closes. **Done 2026-12-04:** the book's Ztatus line now describes py-exodus's Ztats.
   4. **Hand equipment:** the card says it trades equipment between two players; py-exodus's H gives food, gold or items from one member to another.
