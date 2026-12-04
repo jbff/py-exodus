@@ -441,11 +441,10 @@ def test_time_lord_closeup_stays_with_his_words_until_a_key():
     assert (scr.state.x, scr.state.y) == (5, 4)  # swallowed: no step
     assert turns() == 0
     assert scr._picture is None and _is_corridor(scr)
-    # the next command there is a turn, and he speaks (and shows) again
+    # the C64 clears his square ($8E81, user ruling 2026-12-04): the next
+    # command there is a turn and he is gone
     press(scr, pygame.K_LEFT)
     assert turns() == 1
-    assert scr._picture == "timelord"
-    scr.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(5, 5)))
     assert scr._picture is None
 
 

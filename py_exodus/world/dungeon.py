@@ -340,8 +340,12 @@ class DungeonCamera:
         dng: DungeonMap | None = None,
         creatures: list | None = None,
         closeup: bool = False,
+        closeup_tile: DungeonTile | None = None,
     ) -> None:
         """Draw the 176x176 view at the top-left of ``surface``.
+
+        ``closeup_tile`` names the event's tile when it is no longer on the
+        map (the Time Lord clears his square, C64 $8E81).
 
         ``torch_lit`` is the light rule: False draws the corridor pitch black.
         ``closeup`` True draws the picture of the tile the party stands on
@@ -364,7 +368,7 @@ class DungeonCamera:
         view = self._view
 
         if closeup:
-            own = active_map.get_tile(x % active_map.width, y % active_map.height, z)
+            own = closeup_tile or active_map.get_tile(x % active_map.width, y % active_map.height, z)
             kind = self.closeup_for(own)
             if kind is not None:
                 key: tuple = ("closeup", own)
@@ -1392,6 +1396,9 @@ class DungeonState:
         tile = self.current_tile
         here = {"x": self.x, "y": self.y, "z": self.z, "tile": tile}
         if tile == DungeonTile.TIME_LORD:
+            # The C64 clears the cell ($8E81): he is seen once (user ruling
+            # 2026-12-04; LairWare shows him on every command there).
+            self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
             return DungeonEvent(
                 type=DungeonEventType.MESSAGE,
                 message=(
@@ -1402,6 +1409,9 @@ class DungeonState:
                 **here,
             )
         if tile == DungeonTile.MISTY_WRITINGS:
+            # The C64 clears the cell ($8E57): the writing is read once
+            # (user ruling 2026-12-04).
+            self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
             inscription = (
                 self.dmap.level_texts[self.z]
                 if self.z < len(self.dmap.level_texts)

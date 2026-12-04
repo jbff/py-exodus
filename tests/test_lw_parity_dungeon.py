@@ -933,21 +933,23 @@ def test_dungeonmech_strange_wind_every_command(asset_mgr):
     (DungeonTile.TIME_LORD, "TIME LORD"),
     (DungeonTile.MISTY_WRITINGS, "MISTY WRITING"),
 ])
-def test_dungeonmech_time_lord_and_writing_speak_every_command(asset_mgr, tile, words):
-    """UltimaDngn.c:213-223, 334-338: the Time Lord (case 1) and the writing
-    (case 8) speak after every command while the party stands there. The
-    Time Lord's picture then waits for a key (``WaitKeyMouse();
-    ImageGoAway();``, 218-219), which is not a command."""
+def test_dungeonmech_time_lord_and_writing_speak_once(asset_mgr, tile, words):
+    """The C64 clears the Time Lord's ($8E81) and the writing's ($8E57)
+    square (user ruling 2026-12-04): each speaks once. LairWare
+    (UltimaDngn.c:213-223, 334-338) repeats them after every command. The
+    Time Lord's picture still waits for a key (``WaitKeyMouse();``), which
+    is not a command."""
     import pygame
 
     screen = _fixture_screen(asset_mgr, tile)
     _press(screen, pygame.K_SPACE, " ")
+    assert sum(1 for m in screen.text_log.history if words in m) == 1
     if tile == DungeonTile.TIME_LORD:
-        assert sum(1 for m in screen.text_log.history if words in m) == 1
         _press(screen, pygame.K_SPACE, " ")  # ends the picture, swallowed
-        assert sum(1 for m in screen.text_log.history if words in m) == 1
     _press(screen, pygame.K_SPACE, " ")
-    assert sum(1 for m in screen.text_log.history if words in m) == 2
+    _press(screen, pygame.K_SPACE, " ")
+    assert sum(1 for m in screen.text_log.history if words in m) == 1
+    assert screen.state.current_tile == DungeonTile.NOTHING
 
 
 def test_fixture_prompt_holds_the_idle_pass(asset_mgr):

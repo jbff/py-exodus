@@ -55,6 +55,12 @@ _NOT_DNG_CMD_KEYS = frozenset(
 )
 
 
+from py_exodus.world.map import DungeonTile as _DungeonTile
+
+#: The Time Lord's close-up stays up after his square clears (C64 $8E81).
+_TIME_LORD_TILE = _DungeonTile.TIME_LORD
+
+
 class DungeonScreen(BaseScreen):
     """First-person dungeon navigation screen (the Stone view, or the C64
     wireframe with --dungeon c64: py_exodus/ui/dungeon_c64.py)."""
@@ -863,6 +869,7 @@ class DungeonScreen(BaseScreen):
             dir=self.state.dir,
             torch_lit=torch_lit,
             closeup=self._picture is not None,
+            closeup_tile=_TIME_LORD_TILE if self._picture == "timelord" else None,
         )
         if scale > 1:
             view = pygame.transform.scale(view, (v_size, v_size))
