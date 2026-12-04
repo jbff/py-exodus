@@ -51,6 +51,10 @@ class SpellResult:
     # corroboration) — the flag tells the calling screen to open it, the same
     # convention as exit_dungeon.
     open_gem_view: bool = False
+    # The cast's flash and sound play (C64): False for a spell that fails
+    # for the wrong place, which fails before any FX (except Dag Acron,
+    # Lib Rec, and Dor Acron on the eighth level).
+    cast_fx: bool = True
     # Task 4 (2026-11-14 combat-interaction-parity): EXECUTED vs REFUSED.
     # True (default) marks a cast that reached its effect branch — mana was
     # spent and the attempt happened, even when success is False (LairWare
@@ -389,8 +393,17 @@ def cast_spell(
     # dead, Anju Sermani on one who is not ashes). LairWare does the same
     # (UltimaSpellCombat.c:89-118 charges, then Failed()).
     if wrong_place or _wrong_target(resolved_spell, target_char):
+        # C64 $5477-$5805: a wrong place fails at once, before any prompt
+        # and with no cast FX, except Dag Acron, Lib Rec and Dor Acron on
+        # the eighth level, which flash first; a wrong target was asked for
+        # and flashes first.
+        fx = not wrong_place or resolved_spell in (Spell.DAG_ACRON, Spell.LIB_REC) or (
+            # In a dungeon, Dor Acron's only wrong place is the eighth level.
+            resolved_spell == Spell.DOR_ACRON and _map_type_of(world_map) == MapType.DUNGEON
+        )
         return _named(resolved_spell, SpellResult(
             success=False, message="FAILED!", spell=resolved_spell, executed=True,
+            cast_fx=fx,
         ))
 
     if resolved_spell == Spell.FAL_DIVI:

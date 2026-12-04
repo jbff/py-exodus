@@ -1099,6 +1099,8 @@ def spell_cast_sounds(res: Any, spell: Any = None) -> list[str]:
     if not getattr(res, "executed", True):
         return _refusal_sounds(res, spell)
     out = [s for s in (spell_sound(spell),) if s]
+    if not getattr(res, "cast_fx", True):
+        out = []  # a wrong place fails before any cast FX (C64)
     if not getattr(res, "success", False):
         message = str(getattr(res, "message", "") or "").lower()
         if spell == Spell.FAL_DIVI and "m.p." in message:

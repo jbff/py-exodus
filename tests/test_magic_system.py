@@ -1419,3 +1419,31 @@ def test_decorp_lands_a_guaranteed_kill(asset_mgr, conflict_map):
     assert res.hit
     assert m.is_dead  # killed regardless of the 200 hp
     assert res.targets_affected == 1
+
+
+def test_a_wrong_place_fails_before_the_cast_fx_a_wrong_target_after():
+    """C64 $5477-$5805 (2026-12-04): a spell cast in the wrong place fails
+    at once with no cast flash or sound (only FAILED!'s chirp); Dag Acron,
+    Lib Rec and Dor Acron on the eighth level flash first. A wrong target
+    (asked for first) flashes, then FAILED!."""
+    from py_exodus import audio
+
+    cleric = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC, wisdom=50, mp=99)
+    wizard = Character("Wiz", "M", Race.ELF, Profession.WIZARD, intelligence=50, mp=99)
+    healthy = Character("Healthy", "M", Race.HUMAN, Profession.FIGHTER, hp=100, max_hp=100)
+
+    res = cast_spell(Spell.LUMINAE, caster=cleric, target_member=cleric, misplaced=True)
+    assert res.message.endswith("FAILED!") and not res.cast_fx
+    assert audio.spell_cast_sounds(res) == [audio.FAIL]
+
+    res = cast_spell(Spell.MITTAR, caster=wizard, misplaced=True)
+    assert res.message.endswith("FAILED!") and not res.cast_fx
+
+    res = cast_spell(Spell.LIB_REC, caster=cleric, target_member=cleric, misplaced=True)
+    assert res.message.endswith("FAILED!") and res.cast_fx
+    assert audio.spell_cast_sounds(res)[-1] == audio.FAIL
+    assert len(audio.spell_cast_sounds(res)) == 2
+
+    res = cast_spell(Spell.ALCORT, caster=cleric, target_member=healthy)
+    assert res.message.endswith("FAILED!") and res.cast_fx
+    assert len(audio.spell_cast_sounds(res)) == 2
