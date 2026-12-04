@@ -78,7 +78,7 @@ COMMANDS: tuple[QuickCommand, ...] = (
     QuickCommand("X", "X-it", "leave a horse or ship", "ST"),
     QuickCommand("Y", "Yell", "shout a word", "STD"),
     QuickCommand("Z", "Ztats", "a member's stats", "STDC"),
-    QuickCommand("Spc", "Pass", "let a turn go by (P in a fight)", "STDC"),
+    QuickCommand("Spc", "Pass", "let a turn go by", "STDC"),
     QuickCommand("Tab", "Auto-combat", "fight for me (or F2)", "C"),
 )
 

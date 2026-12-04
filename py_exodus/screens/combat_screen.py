@@ -375,7 +375,9 @@ class CombatScreen(BaseScreen):
             self._execute_action(Action.move(Direction.WEST))
         elif event.key in (pygame.K_RIGHT, pygame.K_KP6):
             self._execute_action(Action.move(Direction.EAST))
-        elif event.key in (pygame.K_SPACE, pygame.K_p):
+        elif event.key == pygame.K_SPACE:
+            # Space passes, as everywhere (the 1983 card; user ruling
+            # 2026-12-04: P is no longer a second pass key).
             self._execute_action(Action.pass_turn())
         elif event.key == pygame.K_a:  # Attack command
             self._prompt_attack()

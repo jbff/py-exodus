@@ -113,7 +113,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 - **Movement:** arrow keys or the numpad.
 - **Commands:** Ultima III's single-letter commands (`A`ttack, `B`oard, `C`ast, `E`nter, `G`et, and so on), listed in the Book of Lore (`F1`) and on the command card (`F3`).
-- **`Enter`/`Space`** confirm, **`Esc`** cancels.
+- **`Space`** passes a turn, in a fight too. **`Enter`/`Space`** confirm, **`Esc`** cancels.
 - **`TAB`** (or `F2`): Auto-Combat on or off.
 - **`F9`:** Full Autoplay on or off; `[` and `]` change its speed. **`F8`:** autoplay until the next goal, then stop.
 - **`F10`** (with `--debug`): cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.

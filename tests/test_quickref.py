@@ -170,9 +170,6 @@ def test_combat_flags_match_real_key_presses(pygame_setup, asset_mgr):
             or cs.stats_panel.inspect_index is not None
             or cs.arena.active_party_member_idx != member
         )
-        if ch == "P":  # a second pass key, on the Pass row
-            assert acted
-            continue
         assert ("C" in _flags(ch)) == acted, ch
 
 
@@ -181,8 +178,8 @@ def test_combat_flags_match_the_combat_handler():
 
     handled = _letters_in(CombatScreen._on_combat_key) | {"Z"}
     assert "Z" in _letters_in(CombatScreen.handle_event)
-    # P in combat is a second pass key (listed on the Pass row), not Peer.
-    handled.discard("P")
+    # Space is the only pass key in combat (user ruling 2026-12-04).
+    assert "P" not in handled
     for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         assert ("C" in _flags(ch)) == (ch in handled), ch
     assert "C" in _flags("Spc") and "C" in _flags("Tab")
