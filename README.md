@@ -153,7 +153,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Perinian Depths level 4 has empty floor at (15,6) | C64 (its four mirrored quarters all have floor there) |
 | Messages, prompts and shop talk | C64's text, with a few slips in its data corrected (Faun to Fawn, some misspellings and stray fragments) |
 | No spell menu: cast by the spell's letter from the spell book | C64 |
-| A spell cast in the wrong place or on the wrong target spends its MP and prints `FAILED!` | C64 and LairWare |
+| A spell cast in the wrong place or on the wrong target spends its MP and prints `FAILED!`; a heal on a member who can't use it spends its MP for nothing | C64 and LairWare |
 | Druids regain 2 MP per tick | The Book of Lore |
 | New characters own a Dagger and Cloth armour but must ready and wear them | C64 (LairWare readies them) |
 | Names have up to 13 letters, always in capitals | The Book of Lore (LairWare allows 12) |

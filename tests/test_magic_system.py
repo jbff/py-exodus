@@ -602,23 +602,28 @@ def test_incapacitated_caster_cannot_cast():
 
 
 def test_targeted_spells_validation_failures():
-    """Sanctu and Sanctu Mani refuse a target before the MP; Alcort,
-    Surmandum and Anju Sermani spend it and FAILED! (C64)."""
+    """Sanctu and Sanctu Mani have no target check: the MP goes and the
+    heal is added (none at full HP; a dead member gains HP and stays
+    dead). Alcort, Surmandum and Anju Sermani spend it and FAILED! (C64)."""
     cleric = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC, wisdom=50, mp=90)
     healthy = Character("Healthy", "M", Race.HUMAN, Profession.FIGHTER, hp=100, max_hp=100)
     dead_char = Character("DeadChar", "M", Race.HUMAN, Profession.FIGHTER, hp=0, status=Status.DEAD)
     ash_char = Character("AshChar", "M", Race.HUMAN, Profession.FIGHTER, hp=0, status=Status.ASHES)
 
-    # Healing full HP
+    # Healing full HP: spent, nothing gained, no message.
     res_heal_full = cast_spell(Spell.SANCTU, caster=cleric, target_member=healthy)
-    assert not res_heal_full.success
-    assert "full health" in res_heal_full.message.lower()
-    assert cleric.mp == 90
+    assert res_heal_full.executed and res_heal_full.healed == 0
+    assert "FAILED" not in res_heal_full.message
+    assert healthy.hp == 100 and cleric.mp == 90 - 10
 
-    # Major healing dead
+    # Major healing dead: spent, HP added, still dead (C64 $6FCF).
+    dead_char.max_hp = 150
+    cleric.mp = 90
     res_major_dead = cast_spell(Spell.SANCTU_MANI, caster=cleric, target_member=dead_char)
-    assert not res_major_dead.success
-    assert "cannot heal" in res_major_dead.message.lower()
+    assert res_major_dead.executed and cleric.mp == 90 - 50
+    assert dead_char.hp > 0 and dead_char.status == Status.DEAD
+    dead_char.hp = 0
+    cleric.mp = 90
 
     # The C64 takes the MP, then FAILED!s a wrong target (USER RULING
     # 2026-12-04, ledger P-14).

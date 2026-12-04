@@ -373,24 +373,10 @@ def cast_spell(
             executed=False,
         )
 
-    # 9. Sanctu and Sanctu Mani still refuse a target who is dead, in ashes
-    # or at full HP before any MP is spent (not part of the 2026-12-04
-    # ruling; the C64 has no target check for them).
-    if resolved_spell in (Spell.SANCTU, Spell.SANCTU_MANI) and not wrong_place:
-        if target_char.is_dead() or target_char.status in (Status.DEAD, Status.ASH, Status.ASHES):
-            return SpellResult(
-                success=False,
-                message=f"Cannot heal {target_char.name} (dead or ashes).",
-                spell=resolved_spell,
-                executed=False,
-            )
-        if target_char.hp >= target_char.max_hp:
-            return SpellResult(
-                success=False,
-                message=f"{target_char.name} is already at full health.",
-                spell=resolved_spell,
-                executed=False,
-            )
+    # 9. Sanctu and Sanctu Mani have no target check (C64 $5668/$571F ->
+    # $5677 HEAL WHOM?- -> $6FCF; user ruling 2026-12-04): the MP is spent
+    # and the heal is added whoever the target is. A member at full HP
+    # gains nothing; a dead or ashen one gains HP but stays as it is.
 
     # 10. Deduct MP and flag free spell usage
     caster_char.mp = max(0, caster_char.mp - mp_cost)
