@@ -338,6 +338,9 @@ class Party:
         # without them load 0 (the retired ``regen_turns`` is ignored).
         self.age_count = age_count
         self.heal_count = heal_count
+        # AgeChars' lines (STARVING!, POISON!) not yet shown: the screen
+        # whose turn it was logs them (``take_messages``). Not persisted.
+        self.messages: list[str] = []
 
         # Move-driven moon clock (LairWare MoonGateUpdate, ledger W-03):
         # ``moon_phase`` is the 0..23 combined celestial phase the moongate
@@ -737,12 +740,17 @@ class Party:
         - the dead and ashes stop there. Others eat a tenth of a ration
           (C64 $73D1: exactly 10 ticks a ration, user ruling 2026-12-05).
           With food and tenths both 0 the subtraction underflows ($7481):
-          STARVING!, 5 HP, and the tenths wrap to 9 while the food stays 0,
-          so a starving member takes 5 HP every 10th tick; buying food never
-          touches the tenths;
-        - poisoned: -1 HP;
+          STARVING! ($748B), 5 HP, and the tenths wrap to 9 while the food
+          stays 0, so a starving member takes 5 HP every 10th tick; buying
+          food never touches the tenths;
+        - poisoned: POISON! ($73E6) and -1 HP;
         - every 10th tick (``gTime[1]``, here ``heal_count``, one party
           counter) +1 HP, capped at max HP.
+
+        The C64 prints STARVING! and POISON! inside the member loop, once
+        for each member hit (user ruling 2026-12-05). The lines go to
+        ``messages`` before the damage, so a hit that wipes the party still
+        leaves its line for the screen to log (``take_messages``).
         """
         if not sosaria:
             self.age_count -= 1
@@ -771,12 +779,19 @@ class Party:
                 # $7481: underflow past 0.00: STARVING!, 5 HP; the food stays
                 # 0 and the tenths wrap to 9 ($90), counting on.
                 m.food_tenths = FOOD_TENTHS_PER_RATION - 1
+                self.messages.append("STARVING!")  # C64 $748B
                 cue(sfx.HIT)  # C64 SFX $F7
                 m.apply_damage(5, False)
             if m.status == Status.POISONED:
-                m.apply_damage(1, False)  # POISON!
+                self.messages.append("POISON!")  # C64 $73E6
+                m.apply_damage(1, False)
             if self.heal_count == 0 and not m.is_disabled():
                 m.hp = min(m.max_hp, m.hp + 1)
+
+    def take_messages(self) -> list[str]:
+        """AgeChars' lines since the last call, oldest first; clears them."""
+        lines, self.messages = self.messages, []
+        return lines
 
     def advance_moons(self) -> None:
         """LairWare MoonGateUpdate ($6F5D, UltimaMisc.c:1490-1506), called

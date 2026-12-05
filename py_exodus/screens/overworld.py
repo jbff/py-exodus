@@ -1527,6 +1527,7 @@ class OverworldScreen(BaseScreen):
             tile_effects.apply_rule_effect(self.party, effect_tile)
         except PartyDeathException:
             pass
+        self.log_party_messages()  # STARVING!, POISON!
         if self.check_party_death():
             return
         self._check_whirlpool_engulf()
