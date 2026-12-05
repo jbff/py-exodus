@@ -285,7 +285,8 @@ class StatsPanel:
 
             # The goal shows either way: autoplay's, or the one it would
             # take up next while it is off.
-            goal = evaluate_goal(party, map_id=goal_map_id).value if party.members else None
+            policy = getattr(getattr(self, "state_machine", None), "autoplay_policy", None)
+            goal = evaluate_goal(party, map_id=goal_map_id, policy=policy).value if party.members else None
             panel = PartyPanel(_equipment_display_names(self.asset_mgr), self.font)
             while True:
                 curr_y = panel.render(

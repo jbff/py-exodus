@@ -28,6 +28,7 @@ class AutoPlayPolicy(Protocol):
         spell: Spell,
         min_mp: int | None = None,
         reserve_mp: int = 0,
+        exclude_alcort_savers: bool = False,
     ) -> tuple[int, Profession] | None: ...
 
     def cast_prefix(self, profession: Profession, spell: Spell) -> str: ...
@@ -91,11 +92,18 @@ class ClassicPolicy:
         spell: Spell,
         min_mp: int | None = None,
         reserve_mp: int = 0,
+        exclude_alcort_savers: bool = False,
     ) -> tuple[int, Profession] | None:
         profs = _CLASSIC_SPELL_PROFS.get(spell)
         need = (spell.cost if min_mp is None else min_mp) + reserve_mp
         for i, m in enumerate(party.members):
             if m.is_disabled():
+                continue
+            if (
+                exclude_alcort_savers
+                and m.profession in (Profession.CLERIC, Profession.DRUID)
+                and m.max_mp >= 35
+            ):
                 continue
             ok = (m.profession in profs) if profs is not None else spell.can_cast(m.profession)
             if ok and m.mp >= need:
@@ -296,11 +304,8 @@ class ClassicPolicy:
 
         living = [m for m in party.members if not m.is_dead()]
         has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
-        if has_all_cards:
-            trip = planner.return_trip_gold(party)
-            if trip > 0:
-                return min(cap, trip + planner.RAID_TRIP_MARGIN)
-        return cap
+        trip = planner.return_trip_gold(party) if has_all_cards else 0
+        return min(trip + planner.RAID_TRIP_MARGIN, planner.RETURN_TRIP_MAX_GOLD) if trip else cap
 
     def combat_healers(self, party: Party) -> list[Any]:
         from py_exodus.autoplay import planner

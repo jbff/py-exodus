@@ -229,7 +229,11 @@ class RunTracer:
             try:
                 from py_exodus.autoplay.planner import evaluate_goal
 
-                goal = evaluate_goal(party, map_id=_screen_map(screen, party))
+                goal = evaluate_goal(
+                    party,
+                    map_id=_screen_map(screen, party),
+                    policy=getattr(state_machine, "autoplay_policy", None),
+                )
             except Exception:
                 goal = None
         goal_name = getattr(goal, "name", None) if goal is not None else None

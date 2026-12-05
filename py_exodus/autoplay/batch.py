@@ -154,12 +154,15 @@ def run_seed(
 
     tile_effects._rng.seed(seed)
     _seed_dungeon_rngs()
-    party = build_party(
-        party_file=party_file,
-        random_party=random_party,
-        party_seed=party_seed,
-        world_seed=seed,
-    )
+    if party_file is None and not random_party and party_seed is None:
+        party = build_party()
+    else:
+        party = build_party(
+            party_file=party_file,
+            random_party=random_party,
+            party_seed=party_seed,
+            world_seed=seed,
+        )
     sm = StateMachine(asset_mgr=am, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
 

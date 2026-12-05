@@ -104,7 +104,12 @@ class Threats:
 
 
 def compute_threats(
-    gmap, party, creatures, fight_squids: bool = False, dragon_lanes: bool = True
+    gmap,
+    party,
+    creatures,
+    fight_squids: bool = False,
+    dragon_lanes: bool = True,
+    policy=None,
 ) -> Threats:
     """``fight_squids``: the party meets squids instead of keeping clear
     (user rule 2026-11-21: fight the squid on foot, cannon it from a ship).
@@ -112,7 +117,7 @@ def compute_threats(
     dragon (the escape only knows how to close on pirates)."""
     w, h = gmap.width, gmap.height
     th = Threats(w, h)
-    avoid_squids = not party_has_alcort(party) and not fight_squids
+    avoid_squids = not party_has_alcort(party, policy=policy) and not fight_squids
     for c in creatures:
         if "x" not in c or "y" not in c:
             continue

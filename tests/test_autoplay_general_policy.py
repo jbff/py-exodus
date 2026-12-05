@@ -146,3 +146,61 @@ def test_dual_book_cast_prefix_for_druid_and_ranger():
     assert class_disarm_bonus(Profession.FIGHTER) == 0
     p = batch.build_party()
     assert potential_disarm_factor(p.members[0]) == 228
+
+
+def test_post_cards_raid_gold_target_uses_return_trip_max_gold_not_cap():
+    """Critical #1: once all 4 cards are owned, both ClassicPolicy and
+    GeneralPolicy must raid up to min(return_trip_gold + margin, RETURN_TRIP_MAX_GOLD),
+    not cap at DEATH_GULCH_GOLD_CAP (9,000)."""
+    p = batch.build_party()
+    for m in p.members:
+        m.cards = [1, 1, 1, 1]
+        m.marks = [1, 1, 1, 1]
+    expected_trip = planner.return_trip_gold(p)
+    assert expected_trip > 9000
+    expected = min(expected_trip + planner.RAID_TRIP_MARGIN, planner.RETURN_TRIP_MAX_GOLD)
+    assert CLASSIC_POLICY.raid_gold_target(p, 9000) == expected
+    assert GENERAL_POLICY.raid_gold_target(p, 9000) == expected
+
+
+def test_dungeon_light_prefers_non_healer_lorum_and_keeps_descend_mp_for_healer():
+    """Important #2: prefer pure-mage LORUM over Druid/Ranger healers, and
+    keep DESCEND_MP reserve when a healer casts LORUM."""
+    p = _make_party([
+        (Race.ELF, Profession.BARBARIAN, 15, 25, 5, 5),
+        (Race.BOBBIT, Profession.DRUID, 15, 5, 5, 70),
+        (Race.FUZZY, Profession.WIZARD, 15, 5, 25, 5),
+        (Race.DWARF, Profession.FIGHTER, 25, 15, 5, 5),
+    ])
+    p.members[1].mp = 35
+    p.members[2].mp = 25
+    # Wizard (slot 3) casts LORUM, not Druid (slot 2)
+    assert GENERAL_POLICY.dungeon_light_caster(p) == (3, "3c")
+
+    # If Wizard has no MP and Druid only has 20 MP (= DESCEND_MP), Druid keeps
+    # its 20 MP healing reserve instead of dropping to 10 MP.
+    p.members[2].mp = 0
+    p.members[1].mp = 20
+    assert GENERAL_POLICY.dungeon_light_caster(p) is None
+
+    # At 30 MP, Druid has 10 MP above DESCEND_MP and casts LORUM with 'w' prefix.
+    p.members[1].mp = 30
+    assert GENERAL_POLICY.dungeon_light_caster(p) == (2, "2wc")
+
+
+def test_compute_threats_respects_policy_for_paladin_alcort():
+    """Important #3: compute_threats forwards policy to party_has_alcort."""
+    from types import SimpleNamespace
+    from py_exodus.autoplay.threats import compute_threats
+
+    p = _make_party([
+        (Race.ELF, Profession.BARBARIAN, 15, 25, 5, 5),
+        (Race.DWARF, Profession.PALADIN, 25, 15, 5, 70),
+        (Race.DWARF, Profession.FIGHTER, 25, 15, 5, 5),
+        (Race.FUZZY, Profession.WIZARD, 15, 5, 25, 5),
+    ])
+    gmap = SimpleNamespace(width=64, height=64, get_tile=lambda x, y: SimpleNamespace(name="water"))
+    creatures = [{"tile": "squid", "x": 10, "y": 10}]
+    th_gen = compute_threats(gmap, p, creatures, policy=GENERAL_POLICY)
+    assert th_gen.squid_engage == set()
+

@@ -145,3 +145,36 @@ def test_controller_sets_low_xp_free_spell_flag_on_state_machine():
     ctrl_cls = AutoPlayController(enabled=True, policy=CLASSIC_POLICY)
     ctrl_cls.step(sm_cls)
     assert getattr(sm_cls, "autoplay_prefer_low_xp_free_spell", False) is False
+
+
+def test_saving_for_alcort_still_lets_non_alcort_healer_cast_sanctu():
+    """Important #1: when the ALCORT caster is saving MP for ALCORT, a second
+    SANCTU-capable healer who cannot reach ALCORT still heals hurt allies."""
+    pygame.init()
+    pygame.font.init()
+    from py_exodus.autoplay.batch import _assets
+
+    p = _party([
+        (Race.BOBBIT, Profession.CLERIC, 15, 5, 5, 35),   # ALCORT caster, saving MP
+        (Race.ELF, Profession.PALADIN, 25, 15, 5, 30),    # max_mp=15 (<35), can SANCTU
+        (Race.DWARF, Profession.FIGHTER, 25, 15, 5, 5),
+        (Race.FUZZY, Profession.WIZARD, 15, 5, 25, 5),
+    ])
+    for m in p.members:
+        m.ready_weapon(1)
+        m.wear_armor(1)
+        m.food = 300
+    p.members[0].mp = 20   # saving for ALCORT (35)
+    p.members[1].mp = 15   # Paladin can cast SANCTU (10)
+    p.members[2].status = Status.POISONED
+    p.members[2].hp = 70   # hurt (< 70% of 150) and > 25 HP
+
+    am = _assets()
+    sm = StateMachine(asset_mgr=am, audio=None)
+    sm.set_screen(OverworldScreen(party=p, asset_mgr=am))
+    sm.autoplay_enabled = True
+    ctrl = AutoPlayController(enabled=True, policy=GENERAL_POLICY)
+    key = ctrl.step(sm)
+    assert key == pygame.K_c
+    assert list(ctrl._key_queue) == [pygame.K_2, pygame.K_c, pygame.K_3]
+

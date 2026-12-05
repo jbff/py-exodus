@@ -108,11 +108,18 @@ class GeneralPolicy:
         spell: Spell,
         min_mp: int | None = None,
         reserve_mp: int = 0,
+        exclude_alcort_savers: bool = False,
     ) -> tuple[int, Profession] | None:
         need = (spell.cost if min_mp is None else min_mp) + reserve_mp
         candidates: list[tuple[tuple[int, int, int], int, Profession]] = []
         for i, m in enumerate(party.members):
             if m.is_disabled():
+                continue
+            if (
+                exclude_alcort_savers
+                and Spell.ALCORT.can_cast(m.profession)
+                and m.max_mp >= 35
+            ):
                 continue
             if spell.can_cast(m.profession) and m.mp >= need:
                 regen = 2 if m.profession == Profession.DRUID else 1
@@ -132,10 +139,25 @@ class GeneralPolicy:
     def dungeon_light_caster(self, party: Party) -> tuple[int, str] | None:
         from py_exodus.autoplay import planner
 
-        lorum = self.find_spell_caster(party, Spell.LORUM, min_mp=10)
-        if lorum is not None:
-            prefix = self.cast_prefix(lorum[1], Spell.LORUM)
-            return (lorum[0], f"{lorum[0]}{prefix}c")
+        # Prefer pure-mage LORUM casters (non-healers) so healers keep MP for
+        # combat Sanctu; if a healer casts LORUM, enforce the DESCEND_MP reserve.
+        lorum_candidates: list[tuple[tuple[int, int, int, int], int, Profession]] = []
+        for i, m in enumerate(party.members):
+            if m.is_disabled() or not Spell.LORUM.can_cast(m.profession):
+                continue
+            is_healer = Spell.SANCTU.can_cast(m.profession) and m.max_mp >= 10
+            if is_healer:
+                if m.mp - 10 < min(m.max_mp, planner.DESCEND_MP):
+                    continue
+            elif m.mp < 10:
+                continue
+            regen = 2 if m.profession == Profession.DRUID else 1
+            lorum_candidates.append(((0 if is_healer else 1, regen, m.mp, -i), i + 1, m.profession))
+        if lorum_candidates:
+            lorum_candidates.sort(reverse=True)
+            _, idx, prof = lorum_candidates[0]
+            prefix = self.cast_prefix(prof, Spell.LORUM)
+            return (idx, f"{idx}{prefix}c")
         best: tuple[tuple[int, int, int], int, Profession] | None = None
         for i, m in enumerate(party.members):
             if m.is_dead() or not Spell.LUMINAE.can_cast(m.profession):
@@ -388,9 +410,7 @@ class GeneralPolicy:
         has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
         if has_all_cards:
             trip = planner.return_trip_gold(party, policy=self)
-            if trip > 0:
-                return min(cap, trip + planner.RAID_TRIP_MARGIN)
-            return cap
+            return min(trip + planner.RAID_TRIP_MARGIN, planner.RETURN_TRIP_MAX_GOLD) if trip else cap
         return max(cap, self.ambrosia_trip_gold(party) + planner.RAID_TRIP_MARGIN)
 
     def combat_healers(self, party: Party) -> list[Any]:

@@ -465,7 +465,7 @@ _EXODUS_GATE = (10, 53)
 _MAP_SCREENS = ("OverworldScreen", "TownScreen", "DungeonScreen")
 
 
-def panel_goal(screen) -> str | None:
+def panel_goal(screen, policy=None) -> str | None:
     """The main goal the party panel shows for ``screen`` (as
     screens/base.py and ui/stats_panel.py read it): a fight shows the map
     it was raised from."""
@@ -477,6 +477,8 @@ def panel_goal(screen) -> str | None:
         src = src.return_screen
     map_id = getattr(src, "map_id", getattr(party, "map_id", 0))
     goal_map_id = getattr(getattr(src, "game_map", None), "id", None) or map_id
+    if policy is not None:
+        return evaluate_goal(party, map_id=goal_map_id, policy=policy).value
     return evaluate_goal(party, map_id=goal_map_id).value
 
 
@@ -609,6 +611,16 @@ class AutoPlayController:
             return True
         return self.toggle()
 
+    def _panel_goal(self, screen) -> str | None:
+        if self.policy is CLASSIC_POLICY:
+            return panel_goal(screen)
+        return panel_goal(screen, policy=self.policy)
+
+    def _descend_mp_short(self, party) -> bool:
+        if self.policy is CLASSIC_POLICY:
+            return descend_mp_short(party)
+        return descend_mp_short(party, policy=self.policy)
+
     def one_goal_key(self, state_machine) -> bool:
         """F8: autoplay just until the next main goal. Off (or in Full
         Autoplay): one-goal mode on the goal the panel shows now. In
@@ -618,7 +630,7 @@ class AutoPlayController:
         if not self.enabled:
             self.toggle()
         self.one_goal_mode = True
-        self.one_goal = panel_goal(state_machine.current_screen)
+        self.one_goal = self._panel_goal(state_machine.current_screen)
         state_machine.autoplay_enabled = True
         state_machine.autoplay_one_goal = True
         return True
@@ -631,7 +643,7 @@ class AutoPlayController:
         if not self.one_goal_mode or self._key_queue or not _safe_stop(screen):
             return False
         if self.one_goal is None:
-            self.one_goal = panel_goal(screen)
+            self.one_goal = self._panel_goal(screen)
             return False
         if self.stop_before_exodus and not self._stopped_before_exodus:
             party = getattr(screen, "party", None)
@@ -642,7 +654,7 @@ class AutoPlayController:
                 and (party.x, party.y) == _EXODUS_GATE
             ):
                 return False
-        return panel_goal(screen) != self.one_goal
+        return self._panel_goal(screen) != self.one_goal
 
     def _stop_one_goal(self, state_machine) -> None:
         self.toggle()
@@ -653,7 +665,7 @@ class AutoPlayController:
             # panel's goal too. Name what comes next instead.
             from py_exodus.ui.party_panel import GOAL_LABELS
 
-            nxt = panel_goal(state_machine.current_screen)
+            nxt = self._panel_goal(state_machine.current_screen)
             label = GOAL_LABELS.get(nxt, nxt) if nxt and nxt != "done" else None
             log.add_message(f"Autoplay stops. Next: {label}." if label else "Autoplay stops.")
 
@@ -767,6 +779,7 @@ class AutoPlayController:
     def _step(self, state_machine: StateMachine) -> int | None:
         state_machine.autoplay_enabled = self.enabled
         state_machine.autoplay_step_interval = self.step_interval
+        state_machine.autoplay_policy = self.policy
         state_machine.autoplay_prefer_low_xp_free_spell = self.policy.prefer_low_xp_free_spell
         screen = state_machine.current_screen
         self._threats = None
@@ -1038,7 +1051,7 @@ class AutoPlayController:
                 return True
             # "off": nobody safe, no heal, no wait helps. A heal fountain
             # near the mark still does, unless someone is under 10 rations.
-            if not mark_reachable(party, mark_idx):
+            if not mark_reachable(party, mark_idx, policy=self.policy):
                 return False
             marks = self._find_dungeon_tiles(dmap, {mark_tiles[mark_idx]})
             heals = self._find_dungeon_tiles(dmap, {DungeonTile.FOUNTAIN_HEAL})
@@ -1129,7 +1142,7 @@ class AutoPlayController:
                 )
                 # A fountain trip down a ladder waits for the healer's MP
                 # like any other descent (item 5).
-                if key == pygame.K_d and descend_mp_short(party, policy=self.policy) and self._gave_up_state is not screen.state:
+                if key == pygame.K_d and self._descend_mp_short(party) and self._gave_up_state is not screen.state:
                     return self._ladder_wait(state_machine, screen)
                 if key is not None:
                     return self._move_lit(state_machine, screen, party, cur_tile, key)
@@ -1193,7 +1206,7 @@ class AutoPlayController:
         )
         # Down a ladder only with the healer's two Sanctus: short, wait on
         # the ladder (no encounter roll there) while the food allows.
-        if key == pygame.K_d and descend_mp_short(party, policy=self.policy) and self._gave_up_state is not screen.state:
+        if key == pygame.K_d and self._descend_mp_short(party) and self._gave_up_state is not screen.state:
             return self._ladder_wait(state_machine, screen)
         if key is not None:
             return self._move_lit(state_machine, screen, party, cur_tile, key)
@@ -1335,11 +1348,12 @@ class AutoPlayController:
             saving_for_alcort = poison_idx is not None and all(
                 m.hp > 25 for m in party.members if not m.is_dead()
             )
-            caster = self.policy.find_spell_caster(party, Spell.SANCTU, min_mp=10)
-            if caster is not None and saving_for_alcort:
-                cm = party.members[caster[0] - 1]
-                if Spell.ALCORT.can_cast(cm.profession) and cm.max_mp >= 35:
-                    caster = None
+            caster = self.policy.find_spell_caster(
+                party,
+                Spell.SANCTU,
+                min_mp=10,
+                exclude_alcort_savers=saving_for_alcort,
+            )
             if caster is not None:
                 # Able members only (LairWare CheckAlive): a Sanctu on one in
                 # ashes is refused, and it has the lowest HP, so every turn.
@@ -2301,6 +2315,7 @@ class AutoPlayController:
             getattr(screen, "creatures", ()) or (),
             fight_squids=fight_squids,
             dragon_lanes=dragon_lanes,
+            policy=self.policy,
         )
         self._threats = th
         pos = (px, py)
