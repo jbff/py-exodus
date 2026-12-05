@@ -1849,6 +1849,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     p_eq = _make_party(level=10, exp=3000, gold=1000, food=500)
     for m, f_val in zip(p_eq.members, (65, 615, 51, 91)):
         m.food = f_val
+        m.food_tenths = 9  # a ration just opened: no meal while shopping
     ts_eq = TownScreen(party=p_eq, asset_mgr=am, map_id=3, start_x=48, start_y=49)
     sm.set_screen(ts_eq)
     ctrl._key_queue.clear()

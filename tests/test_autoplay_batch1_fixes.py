@@ -86,6 +86,8 @@ def test_dungeon_starving_member_is_fed_before_anything_else(am):
 
     random.seed(7)
     party = _party(food=(100, 0, 100, 0))
+    for m in party.members:
+        m.food_tenths = 9  # a ration just opened: no meal during the test
     party.map_id = FIRE
     dmap = load_map(FIRE, am)
     sm = StateMachine(asset_mgr=am, audio=None)

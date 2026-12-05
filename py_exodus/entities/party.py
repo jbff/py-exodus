@@ -18,11 +18,11 @@ from py_exodus.entities.character import Character
 from py_exodus import audio as sfx
 
 
-# LairWare EatFood (UltimaMisc.c:1468-1474): a borrow does `Player[34] -=
-# 157`, adding 256 - 157 = 99 to the fraction byte that AgeChars eats 10 of
-# a tick. In the port's pool (40 a tick = 10 fraction points x 4) one food
-# is 99 x 4 = 396, and the residual is carried: 9.9 ticks a ration.
-SUBMORSELS_PER_FOOD = 396
+# C64 food ($73D1, $7463): food is BCD rations plus a hundredths byte that
+# each tick takes $10 (0.10) from, so a member's `food_tenths` (0-9) is that
+# byte's tens digit: exactly 10 ticks a ration, nothing carried (user ruling
+# 2026-12-05, replacing LairWare's 9.9).
+FOOD_TENTHS_PER_RATION = 10
 
 class PartyDeathException(Exception):
     """Raised when non-combat damage leaves every party member dead.
@@ -737,10 +737,12 @@ class Party:
           status test comes after). Druid: +2 up to the greater half, the
           Book of Lore's "Druids regain two points per turn" (user ruling
           2026-11-25, over LW's +1 per half it is under);
-        - the dead and ashes stop there. Others eat 10 of a 99-point ration
-          (the port's 40 of 396, residual carried: 9.9 ticks, T-14); a member with no food left (the fraction too)
-          starves for 5 HP every tick, the pool staying empty (LW zeroes all
-          three food bytes);
+        - the dead and ashes stop there. Others eat a tenth of a ration
+          (C64 $73D1: exactly 10 ticks a ration, user ruling 2026-12-05).
+          With food and tenths both 0 the subtraction underflows ($7481):
+          STARVING!, 5 HP, and the tenths wrap to 9 while the food stays 0,
+          so a starving member takes 5 HP every 10th tick; buying food never
+          touches the tenths;
         - poisoned: -1 HP;
         - every 10th tick (``gTime[1]``, here ``heal_count``, one party
           counter) +1 HP, capped at max HP.
@@ -760,20 +762,20 @@ class Party:
                 m.mp = min(cap, m.mp + gain)
             if m.is_disabled():
                 continue
-            m.submorsels -= 40
-            if m.submorsels < 0 and debug.CHEATS.supplies:
-                m.submorsels += SUBMORSELS_PER_FOOD  # SUPPLIES: a free meal
-            elif m.submorsels < 0:
-                if m.food > 0:
-                    # EatFood carries the residual (UltimaMisc.c:1472-1474,
-                    # `Player[34] -= 157`): 99 points a ration, 9.9 ticks.
-                    m.food -= 1
-                    m.submorsels += SUBMORSELS_PER_FOOD
-                else:
-                    # EatFood underflow past 0: STARVING!, HPSubtract 5.
-                    m.submorsels = 0
-                    cue(sfx.HIT)  # UltimaMisc.c:1482
-                    m.apply_damage(5, False)
+            if m.food_tenths > 0:
+                m.food_tenths -= 1
+            elif debug.CHEATS.supplies:
+                m.food_tenths = FOOD_TENTHS_PER_RATION - 1  # SUPPLIES: a free meal
+            elif m.food > 0:
+                # BCD borrow from the rations: 1.00 -> 0.90.
+                m.food -= 1
+                m.food_tenths = FOOD_TENTHS_PER_RATION - 1
+            else:
+                # $7481: underflow past 0.00: STARVING!, 5 HP; the food stays
+                # 0 and the tenths wrap to 9 ($90), counting on.
+                m.food_tenths = FOOD_TENTHS_PER_RATION - 1
+                cue(sfx.HIT)  # C64 SFX $F7
+                m.apply_damage(5, False)
             if m.status == Status.POISONED:
                 m.apply_damage(1, False)  # POISON!
             if self.heal_count == 0 and not m.is_disabled():

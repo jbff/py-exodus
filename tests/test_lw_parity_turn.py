@@ -35,7 +35,7 @@ def _party(*members: Character) -> Party:
     for m in members or (_member(),):
         party.add_member(m)
     for m in party.members:
-        m.submorsels = 400  # no meal crossing inside a short test
+        m.food_tenths = 9  # no new ration inside a short test
     return party
 
 
@@ -108,7 +108,7 @@ def test_nogo_blocked_step_still_takes_the_turn(overworld, town):
     _key(ow, pygame.K_UP)
     assert (ow.party.x, ow.party.y) == (12, 6)
     assert ow.party.moves == 1
-    assert ow.party.members[0].submorsels == 400 - 40
+    assert ow.party.members[0].food_tenths == 9 - 1
 
     tw = town(3, 1, 1)
     # Wall the party in on the north side.
@@ -269,11 +269,11 @@ def test_agechars_skips_dead_and_ashes(monkeypatch):
     """
     ash = _member("Ash", hp=0, status=Status.ASHES)
     party = _party(_member("Live"), ash)
-    for _ in range(11):  # one Sosaria meal crossing (40 per tick)
+    for _ in range(11):  # one ration opened (a tenth a tick)
         party.end_turn(sosaria=True)
     assert party.members[0].food == 149
     assert ash.food == 150
-    assert ash.submorsels == 400
+    assert ash.food_tenths == 9
 
 
 # --- T-22: ashes are not alive -----------------------------------------------
@@ -608,50 +608,48 @@ def _turns(party: Party, n: int, sosaria: bool) -> None:
 # T-16
 
 
-def test_eatfood_starving_every_tick_on_sosaria():
-    """UltimaMisc.c:1477-1487 (EatFood):
-
-        if (Player[rosNum][32] > 127) {
-            Player[rosNum][32] = Player[rosNum][33] = Player[rosNum][34] = 0;
-            UPrintMessage(184);
-            ...
-            HPSubtract(rosNum, 5);
-
-    Once the food is gone (the fraction too) every AgeChars tick underflows
-    again: STARVING! and 5 HP. On Sosaria that is every turn.
-    """
+def test_eatfood_starving_every_tenth_tick_on_sosaria():
+    """C64 $7481 (user ruling 2026-12-05, over LairWare's every tick,
+    UltimaMisc.c:1477-1487): the underflow zeroes the rations but leaves the
+    hundredths at $90, which count on down while the food is 0, so
+    STARVING! and 5 HP come every 10th tick. On Sosaria a tick is a turn."""
     m = _member()
     party = _party(m)
-    m.food, m.submorsels = 0, 0
+    m.food, m.food_tenths = 0, 0
     _turns(party, 3, sosaria=True)
-    assert m.hp == 200 - 15
+    assert m.hp == 200 - 5
+    _turns(party, 7, sosaria=True)
+    assert m.hp == 200 - 5 + 1  # the 10th tick's heal
+    _turns(party, 1, sosaria=True)
+    assert m.hp == 200 - 10 + 1
     assert m.food == 0
 
 
-def test_eatfood_starving_every_fourth_turn_off_sosaria():
-    """UltimaMisc.c:1405-1410 with 1477-1487: off Sosaria (Party[3] > 0)
-    AgeChars acts every 4th call, so starving takes 5 every 4th turn."""
+def test_eatfood_starving_every_fortieth_turn_off_sosaria():
+    """Off Sosaria AgeChars acts every 4th call, so starving takes 5 every
+    40th turn (the first call ticks)."""
     m = _member()
     party = _party(m)
-    m.food, m.submorsels = 0, 0
-    _turns(party, 8, sosaria=False)
-    assert m.hp == 200 - 10
+    m.food, m.food_tenths = 0, 0
+    _turns(party, 40, sosaria=False)
+    assert m.hp == 200 - 5 + 1  # turn 1 starves; turn 37 is the 10th tick
+    _turns(party, 1, sosaria=False)
+    assert m.hp == 200 - 10 + 1
 
 
 def test_eatfood_last_ration_does_not_starve():
-    """UltimaMisc.c:1470-1476 (EatFood): the borrow that takes the last unit
-    of food leaves a fraction (`[34] -= 157`: 0 - 10 wraps to 89), so that
-    tick does no harm; the starving starts when the fraction runs out too,
-    on the 9th tick after (89 -> 9 in eight ticks)."""
+    """C64 $7463: the borrow that opens the last ration leaves 0.9, so that
+    tick does no harm; the starving starts when the tenths run out too, on
+    the 10th tick after."""
     m = _member(hp=300)  # at max HP: the 10th-tick heal changes nothing
     party = _party(m)
-    m.food, m.submorsels = 1, 0
+    m.food, m.food_tenths = 1, 0
     _turns(party, 1, sosaria=True)
-    assert (m.food, m.hp) == (0, 300)
-    _turns(party, 8, sosaria=True)  # the fraction runs down
+    assert (m.food, m.food_tenths, m.hp) == (0, 9, 300)
+    _turns(party, 9, sosaria=True)  # the tenths run down
     assert m.hp == 300
     _turns(party, 1, sosaria=True)
-    assert m.hp == 300 - 5 + 1  # STARVING!, then the 10th tick's heal
+    assert m.hp == 300 - 5
 
 
 def test_agechars_quickness_does_not_stop_meals():
@@ -660,7 +658,7 @@ def test_agechars_quickness_does_not_stop_meals():
     (1120-1123): stopped time does not stop eating."""
     m = _member()
     party = _party(m)
-    m.submorsels = 0
+    m.food_tenths = 0
     party.aura.set(AuraType.QUICKNESS, 10)
     _turns(party, 1, sosaria=True)
     assert m.food == 149
@@ -686,13 +684,13 @@ def test_agechars_heals_every_tenth_tick_for_every_living_member():
     sick = _member("Sick", status=Status.POISONED)
     hungry = _member("Hungry")
     party = _party(fed, sick, hungry)
-    hungry.food, hungry.submorsels = 0, 0
+    hungry.food, hungry.food_tenths = 0, 0
     _turns(party, 9, sosaria=True)
     assert fed.hp == 200
     _turns(party, 1, sosaria=True)
     assert fed.hp == 201
     assert sick.hp == 200 - 10 + 1
-    assert hungry.hp == 200 - 50 + 1
+    assert hungry.hp == 200 - 5 + 1
 
 
 def test_agechars_heals_every_fortieth_turn_off_sosaria():
@@ -962,25 +960,15 @@ def _ticks_between_rations(sosaria: bool, rations: int = 21) -> list[int]:
     return gaps
 
 
-def test_eatfood_carries_the_residual_99_ticks_per_10_rations():
-    """UltimaMisc.c:1468-1474 (EatFood) with AgeChars' `EatFood(x, 10)`:
-
-        Player[rosNum][34] -= amount;
-        if (Player[rosNum][34] > 127) {
-            Player[rosNum][34] -= 157;
-            Player[rosNum][33] -= 1;
-
-    The fraction byte keeps what is left over: a borrow adds 256 - 157 = 99
-    to it, so a ration is 99 fraction points, 9.9 ticks of 10. The borrow
-    gaps run 10, 10, ..., 9: 99 ticks per 10 rations on Sosaria and 396
-    turns indoors (AgeChars acts on every 4th call there). Resetting the
-    pool instead (the old port) made it 11.
-    """
+def test_eatfood_exactly_ten_ticks_a_ration():
+    """C64 $73D1/$7463 (user ruling 2026-12-05): each tick takes $10 (0.10)
+    from the BCD food, so every ration lasts exactly 10 ticks on Sosaria and
+    40 turns indoors (AgeChars acts on every 4th call there). LairWare's
+    `-= 157` borrow made it 9.9."""
     sos = _ticks_between_rations(True)
-    assert set(sos) == {9, 10} and sum(sos[:10]) == 99
-    assert sum(sos) == 20 * 99 // 10
+    assert set(sos) == {10}
     ind = _ticks_between_rations(False)
-    assert sum(ind) == 4 * sum(sos)
+    assert set(ind) == {40}
 
 
 # --- T-08 timing and odds (user ruling 2026-11-25): the wind's own clock ------

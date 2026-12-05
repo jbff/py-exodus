@@ -626,7 +626,7 @@ def overworld(pygame_setup, asset_mgr):
         scr.creatures = []
         scr._check_moongates = lambda: None
         for m in scr.party.members:
-            m.submorsels = 400
+            m.food_tenths = 9
         return scr, rec
 
     return make
@@ -685,7 +685,7 @@ def test_a_death_is_silent(cues):
 def test_starving_hits(cues):
     """STARVING!: $F7 ($749F)."""
     party = _party(_member(food=0, hp=300))
-    party.members[0].submorsels = 0
+    party.members[0].food_tenths = 0
     party.members[0].food = 0
     party.age_chars()
     assert cues.played == [sfx.HIT]

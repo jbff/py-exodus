@@ -37,7 +37,7 @@ def _party(*members: Character) -> Party:
     for m in members or (_member(),):
         party.add_member(m)
     for m in party.members:
-        m.submorsels = 400  # no meal crossing inside a short test
+        m.food_tenths = 9  # no new ration inside a short test
     return party
 
 

@@ -445,7 +445,7 @@ class TestSupplies:
         party = make_party()
         for pm in party.members:
             pm.food = 0
-            pm.submorsels = 0
+            pm.food_tenths = 0
         debug.CHEATS.supplies = True
         for _ in range(40):
             party.age_chars(sosaria=True)

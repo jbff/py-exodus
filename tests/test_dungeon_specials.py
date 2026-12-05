@@ -145,6 +145,8 @@ class _SlotRng:
 
 def _gremlin_state(open_dmap, test_party, slot):
     open_dmap.set_tile(5, 4, 0, DungeonTile.GREMLINS)
+    for m in test_party.members:
+        m.food_tenths = 9  # no new ration on the gremlins' tick
     return DungeonState(
         open_dmap, start_x=5, start_y=5, start_z=0, start_dir=Direction.NORTH,
         party=test_party, rng=_SlotRng(slot), random_encounters=False,
@@ -197,8 +199,8 @@ def test_dungeon_tick_drains_food_and_never_ticks_moves(open_dmap, test_party):
     """Pending item 23 (USER-DIRECTED GBC-RULES DEVIATION, 2026-11-14): the
     dungeon tick runs the per-member meal pipeline at the underground
     cadence (GBC funcs5.c:1274; LW UltimaMisc.c:1428-1467 corroborates) —
-    45 calls are 12 ticks of 40: the 400 pool crosses once (tick 11), the
-    residual carried (LairWare EatFood, UltimaMisc.c:1472-1474) —
+    45 calls are 12 ticks of a tenth: from 9 tenths a ration opens once
+    (tick 10), exactly 10 ticks a ration (C64, user ruling 2026-12-05) —
     while ``Party.endTurn`` is still never called: the move counter stays
     put (Java DungeonScreen.finishTurn, DungeonScreen.java:1124-1142)."""
     state = DungeonState(
@@ -211,12 +213,12 @@ def test_dungeon_tick_drains_food_and_never_ticks_moves(open_dmap, test_party):
         random_encounters=False,
     )
     m = test_party.members[0]
-    m.submorsels = 400
+    m.food_tenths = 9
     m.food = 90
     moves_before = test_party.moves
     for _ in range(45):  # ticks on calls 1, 5, ..., 45: 12 ticks
         state._tick_turn()
-    assert m.submorsels == 400 - 12 * 40 + 396
+    assert m.food_tenths == 7
     assert m.food == 89
     assert test_party.moves == moves_before
 
@@ -224,7 +226,7 @@ def test_dungeon_tick_drains_food_and_never_ticks_moves(open_dmap, test_party):
 def test_dungeon_tick_regens_mana_and_ticks_meals(open_dmap, test_party):
     """LairWare dungeonmech (UltimaDngn.c:183-189) runs AgeChars after every
     dungeon command, acting every 4th call (ledger D-01): 4 commands make
-    one tick (the first), +1 MP and 40 of the pool; no crossing, no heal
+    one tick (the first), +1 MP and a tenth of a ration; no new ration, no heal
     (that is the 10th tick), no food spent."""
     state = DungeonState(
         open_dmap,
@@ -239,12 +241,14 @@ def test_dungeon_tick_regens_mana_and_ticks_meals(open_dmap, test_party):
     mage = test_party.members[1]
     hero.hp = 50
     mage.mp = 0
+    for m in test_party.members:
+        m.food_tenths = 9
     food_before = test_party.food
     for _ in range(4):
         state._tick_turn()
     assert hero.hp == 50  # one tick: no heal before the 10th
     assert mage.mp == 1  # +1 mana on the one tick
-    assert hero.submorsels == 360  # one tick of 40
+    assert hero.food_tenths == 8  # one tick: a tenth
     assert test_party.food == food_before  # no crossing → no food spent
 
 
@@ -449,7 +453,7 @@ def test_blocked_move_still_ticks(open_dmap, test_party):
         random_encounters=False,
     )
     moves_before = test_party.moves
-    test_party.members[0].submorsels = 400
+    test_party.members[0].food_tenths = 9
 
     ev = state.move_forward()
 
@@ -459,6 +463,6 @@ def test_blocked_move_still_ticks(open_dmap, test_party):
     assert test_party.moves == moves_before
     # The turn tick ran on the blocked move: AgeChars' first call acts
     # (gTime[0] starts at 0) and the meal pool moved by 40.
-    assert test_party.members[0].submorsels == 360
+    assert test_party.members[0].food_tenths == 8
 
 

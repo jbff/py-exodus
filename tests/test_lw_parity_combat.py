@@ -1011,7 +1011,7 @@ def test_combat_start_tick_death_does_not_take_the_first_turn(asset_mgr):
 
     party = Party(transport=Transport.FOOT)
     weak = Character("Weak", "M", hp=1, max_hp=300, food=0, status=Status.POISONED)
-    weak.submorsels = 0
+    weak.food_tenths = 0
     strong = Character("Strong", "M", hp=300, max_hp=300)
     party.add_member(weak)
     party.add_member(strong)

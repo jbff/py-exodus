@@ -700,6 +700,8 @@ def test_gremlins_trap(empty_dmap, test_party):
                          rng=_ScriptRng(1))
     test_party.members[0].food = 90
     test_party.members[1].food = 110
+    for m in test_party.members:
+        m.food_tenths = 9  # no new ration on the gremlins' tick
 
     ev = state.move_forward()
 
@@ -1319,24 +1321,20 @@ class TestDungeonMealCadence:
             random_encounters=False,
         )
 
-    def test_meal_cadence_underground_carries_the_residual(self, state):
+    def test_meal_cadence_underground(self, state):
         """Underground cadence: AgeChars acts on every 4th dungeon command
-        (the first included), 40 of the pool each. EatFood carries the
-        residual (UltimaMisc.c:1472-1474; a ration is 396 of the pool, 9.9
-        ticks), so after the first crossing (0 - 40 + 396 = 356) the next
-        comes 9 ticks (36 commands) later."""
+        (the first included), a tenth of a ration each (C64, exactly 10
+        ticks a ration), so after the first ration opens the next comes 10
+        ticks (40 commands) later."""
         m = state.party.members[0]
-        m.submorsels = 0
-        state._tick_turn()  # tick 1 crosses: -40 + 396
-        assert m.submorsels == 356
-        assert m.food == 149
-        for _ in range(35):  # calls 2-36: ticks on 5, 9, ..., 33
+        m.food_tenths = 0
+        state._tick_turn()  # tick 1 opens a ration
+        assert (m.food, m.food_tenths) == (149, 9)
+        for _ in range(39):  # calls 2-40: ticks on 5, 9, ..., 37
             state._tick_turn()
-        assert m.submorsels == 356 - 8 * 40  # 36 left
-        assert m.food == 149
-        state._tick_turn()  # call 37 = tick 10: the next ration
-        assert m.submorsels == 36 - 40 + 396
-        assert m.food == 148
+        assert (m.food, m.food_tenths) == (149, 0)
+        state._tick_turn()  # call 41 = tick 11: the next ration
+        assert (m.food, m.food_tenths) == (148, 9)
 
     def test_dungeon_tick_does_not_increment_party_moves(self, state):
         state._tick_turn()
@@ -1356,7 +1354,7 @@ class TestDungeonMealCadence:
                 name, "M", Race.HUMAN, Profession.FIGHTER, hp=4, max_hp=100
             )
             char.food = 0
-            char.submorsels = 9
+            char.food_tenths = 0
             party.add_member(char)
         dungeon_state = DungeonState(
             empty_dmap,
@@ -1375,11 +1373,11 @@ class TestDungeonMealCadence:
         combat, so AgeChars in dungeonmech (UltimaDngn.c:188) eats and
         starves on, and the dungeon step does not count the stop down."""
         m = state.party.members[0]
-        m.submorsels = 9
+        m.food_tenths = 0
         m.food = 0
         state.party.aura.set(AuraType.QUICKNESS, 5)
         state._tick_turn()
-        assert m.submorsels == 0
+        assert (m.food, m.food_tenths) == (0, 9)
         assert m.hp == 95
         assert state.party.aura.get_duration() == 5
 
@@ -1395,7 +1393,7 @@ class TestDungeonMealCadence:
         via_end_turn.add_member(
             Character("B", "M", Race.HUMAN, Profession.FIGHTER, hp=100, max_hp=100)
         )
-        via_end_turn.members[1].submorsels = 10
+        via_end_turn.members[1].food_tenths = 0
         via_end_turn.end_turn(sosaria=False)
 
         via_meals = Party()
@@ -1405,12 +1403,12 @@ class TestDungeonMealCadence:
         via_meals.add_member(
             Character("B", "M", Race.HUMAN, Profession.FIGHTER, hp=100, max_hp=100)
         )
-        via_meals.members[1].submorsels = 10
+        via_meals.members[1].food_tenths = 0
         via_meals.age_chars(sosaria=False)
 
         for m1, m2 in zip(via_end_turn.members, via_meals.members):
             assert m1.food == m2.food
-            assert m1.submorsels == m2.submorsels
+            assert m1.food_tenths == m2.food_tenths
             assert m1.hp == m2.hp
         assert via_meals.moves == 0
 

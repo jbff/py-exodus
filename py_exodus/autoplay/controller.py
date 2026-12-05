@@ -1147,7 +1147,7 @@ class AutoPlayController:
         if wanted_marks and not leaving:
             target_tiles = self._find_dungeon_tiles(dmap, {mark_tiles[i] for i in wanted_marks})
 
-        # Anyone at 0 food is starving every step: leave now, Mark or not
+        # Anyone at 0 food is starving: leave now, Mark or not
         # (batch 1c7525f: members hit 0 on the Fire dungeon's level 4 and
         # the party went on down to level 7).
         if any(not m.is_dead() and m.food <= 0 for m in party.members):

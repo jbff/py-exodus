@@ -45,7 +45,7 @@ def _pm(name: str = "Hero", prof: Profession = Profession.FIGHTER, **kw) -> Part
 def _party(*members: PartyMember) -> Party:
     party = Party(list(members) or [_pm()], transport=Transport.FOOT)
     for m in party.members:
-        m.submorsels = 400
+        m.food_tenths = 9
     return party
 
 

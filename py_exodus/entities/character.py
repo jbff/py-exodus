@@ -14,6 +14,15 @@ _builtin_int = builtins.int
 #: LairWare AddExp (UltimaMisc.c:475-477): experience stops at 9899.
 EXP_CAP = 9899
 
+
+def _food_tenths_from_save(data: dict[_builtin_str, Any]) -> _builtin_int:
+    """A save's tenths of a ration (0-9). Saves from before 2026-12-05 kept
+    a 396-point pool eaten 40 a tick (`submorsels`, default 400): 40 points
+    are a tenth, so the pool's whole tenths carry over, at most 9."""
+    if "food_tenths" in data:
+        return max(0, min(9, _builtin_int(data["food_tenths"])))
+    return max(0, min(9, _builtin_int(data.get("submorsels", 0)) // 40))
+
 class CharacterMeta(type):
     """Metaclass allowing PartyMember wrappers to pass isinstance(obj, Character)."""
 
@@ -53,7 +62,7 @@ class Character(metaclass=CharacterMeta):
         powder: _builtin_int = 0,
         food: _builtin_int = 150,
         gold: _builtin_int = 150,
-        submorsels: _builtin_int = 400,
+        food_tenths: _builtin_int = 0,
         portrait_index: _builtin_int = 43,
         roster_slot: _builtin_int = 0,
         **kwargs: Any,
@@ -174,10 +183,10 @@ class Character(metaclass=CharacterMeta):
         self.powder = powder
         self.food = food
         self.gold = gold
-        # Java SaveGame.CharacterRecord.submorsels (SaveGame.java:191):
-        # fractional-food accumulator (Java's 400; LairWare's ration is 396
-        # here, party.SUBMORSELS_PER_FOOD, ledger T-14).
-        self.submorsels = submorsels
+        # Tenths of a ration still to eat before the next ration goes (0-9):
+        # the tens digit of the C64's food hundredths byte (+$22), which
+        # Party.age_chars eats one of a tick (user ruling 2026-12-05).
+        self.food_tenths = food_tenths
         self.portrait_index = portrait_index
         # LairWare names a record by its roster slot, Player[1..20]
         # (UltimaNew.c:60-79, 157-185); 0 = not numbered yet (old saves,
@@ -628,7 +637,7 @@ class Character(metaclass=CharacterMeta):
             "powder": self.powder,
             "food": self.food,
             "gold": self.gold,
-            "submorsels": self.submorsels,
+            "food_tenths": self.food_tenths,
             "portrait_index": self.portrait_index,
             "roster_slot": self.roster_slot,
         }
@@ -667,7 +676,7 @@ class Character(metaclass=CharacterMeta):
             powder=data.get("powder", 0),
             food=data.get("food", 150),
             gold=data.get("gold", 150),
-            submorsels=data.get("submorsels", 400),
+            food_tenths=_food_tenths_from_save(data),
             portrait_index=data.get("portrait_index", 43),
             roster_slot=data.get("roster_slot", 0),
         )

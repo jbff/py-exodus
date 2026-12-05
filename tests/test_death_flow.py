@@ -291,8 +291,8 @@ def test_overworld_starvation_wipe_transitions_to_start_screen(sm, asset_mgr, mo
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, manager=sm)
     sm.set_screen(ow)
 
-    # Drive the member's submorsels to the crossing point (Party.java:592-639).
-    party.get_member(0).submorsels = 5
+    # No tenths left: the next tick underflows and starves (C64 $7481).
+    party.get_member(0).food_tenths = 0
     ow._pass_turn()
 
     assert party.is_party_dead()
@@ -320,7 +320,7 @@ def test_overworld_starvation_leaving_survivor_no_transition(sm, asset_mgr, monk
     # the 6-HP Mage survives it at 1.
     for m in party.members:
         m.food = 0
-        m.submorsels = 5
+        m.food_tenths = 0
     ow._pass_turn()
 
     assert not party.is_party_dead()
@@ -331,7 +331,7 @@ def test_overworld_starvation_leaving_survivor_no_transition(sm, asset_mgr, monk
 def test_town_starvation_wipe_transitions_to_start_screen(sm, asset_mgr, monkeypatch):
     """The town counterpart of the overworld starvation wipe: a food-0
     member passes a turn in town (SPACE — Java GameScreen.java:624-628 pass
-    key; towns drain the 10-submorsel pool per turn, Party.endTurn
+    key; towns eat a tenth of a ration every 4th turn, Party.endTurn
     Party.java:592-639) and the MEAL CROSSING lands the 5 HP starvation blow
     (USER-DIRECTED GBC-RULES DEVIATION 2026-11-14, supersedes the 2026-11-10
     per-turn tick), routing the wipe to the StartScreen game over. The"""
@@ -339,7 +339,7 @@ def test_town_starvation_wipe_transitions_to_start_screen(sm, asset_mgr, monkeyp
     party = single_member_party(hp=1)
     for m in party.members:
         m.food = 0
-        m.submorsels = 5  # first pass crosses → the meal-bound blow fires
+        m.food_tenths = 0  # first pass crosses → the meal-bound blow fires
 
     from py_exodus.screens.town import TownScreen
 
@@ -363,13 +363,14 @@ def test_town_starvation_wipe_transitions_to_start_screen(sm, asset_mgr, monkeyp
 def test_dungeon_food_zero_never_starves_without_a_crossing(sm, asset_mgr):
     """LairWare EatFood (UltimaMisc.c:1470-1487): food 0 with the fraction
     left does not starve. One dungeon move runs AgeChars (UltimaDngn.c:188;
-    the first call acts) and takes 40 of a fresh 400 pool: no crossing, no
-    starvation blow. Java DungeonScreen still never calls Party.endTurn: the
+    the first call acts) and takes a tenth of a ration with some left: no
+    underflow, no starvation blow. Java DungeonScreen still never calls Party.endTurn: the
     move counter does not tick per dungeon move."""
 
     def member(name: str) -> Character:
         char = Character(name, "M", Race.HUMAN, Profession.FIGHTER, hp=6, max_hp=100)
         char.food = 0
+        char.food_tenths = 9
         return char
 
     party = Party(members=[], x=2, y=2, gold=0, food=0, transport=Transport.FOOT)
@@ -396,24 +397,24 @@ def test_dungeon_food_zero_never_starves_without_a_crossing(sm, asset_mgr):
 
     assert not party.is_party_dead()
     assert sm.current_screen is dungeon
-    # No meal crossing on this move (submorsels 400 -> 360, one AgeChars
-    # tick) → no 5 HP starvation blow.
+    # No underflow on this move (tenths 9 -> 8, one AgeChars tick) → no
+    # 5 HP starvation blow.
     assert party.get_member(1).hp == 6
     assert all(m.food == 0 for m in party.members)
-    assert all(m.submorsels == 360 for m in party.members)
+    assert all(m.food_tenths == 8 for m in party.members)
 
 
 def test_dungeon_starvation_crossing_transitions_to_start_screen(sm, asset_mgr):
     """A dungeon AgeChars tick at food 0 starves the whole party through
     the apply_damage chokepoint, and the screen's post-move check routes the
     wipe (the pit-trap death flow). LairWare EatFood (UltimaMisc.c:1477-1487):
-    with 9 submorsels left the tick's 40 runs the fraction out, and the
-    5 HP STARVING! blow wipes both hp-4 members."""
+    with no tenths left the tick underflows (C64 $7481), and the 5 HP
+    STARVING! blow wipes both hp-4 members."""
 
     def member(name: str) -> Character:
         char = Character(name, "M", Race.HUMAN, Profession.FIGHTER, hp=4, max_hp=100)
         char.food = 0
-        char.submorsels = 9
+        char.food_tenths = 0
         return char
 
     party = Party(members=[], x=2, y=2, gold=0, food=0, transport=Transport.FOOT)

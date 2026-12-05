@@ -820,20 +820,20 @@ def test_ship_battle_round_counts_no_move_and_eats_every_fourth_round(
 ):
     random.seed(500)
     party = _ship_party()
-    party.members[0].submorsels = 45
+    party.members[0].food_tenths = 1
     party.members[0].food = 10
     arena = CombatArena(
         party, conflict_map, creature_tile="orc", asset_mgr=asset_mgr, monster_count=1
     )
-    # combatstart's first AgeChars ticks (gTime[0] starts at 0): 45 - 40.
-    assert party.members[0].submorsels == 5
+    # combatstart's first AgeChars ticks (gTime[0] starts at 0): a tenth.
+    assert party.members[0].food_tenths == 0
     arena._execute_single_monster_ai = lambda m: None  # type: ignore[method-assign]
     for _ in range(3):
         arena.execute_turn(Action.pass_turn())
     assert party.moves == 0
     assert arena.round_count == 4
     assert party.members[0].food == 10  # calls 2-4 do not tick
-    arena.execute_turn(Action.pass_turn())  # call 5 ticks: the pool crosses
+    arena.execute_turn(Action.pass_turn())  # call 5 ticks: a new ration opens
     assert party.members[0].food == 9
 
 

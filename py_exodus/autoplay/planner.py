@@ -65,9 +65,9 @@ def needs_cure(party: Party) -> bool:
 
 
 # Ambrosia budget (user rule 2026-11-21: never go there about to starve;
-# abort for food in time). Surface eating is 1 food per member every 9.9
-# moves (Party.age_chars eats 40 of a 396-submorsel ration each Sosaria
-# turn, LairWare EatFood; ledger T-14); a visit runs ~1500-2500 moves, and
+# abort for food in time). Surface eating is 1 food per member every 10
+# moves (Party.age_chars eats a tenth of a ration each Sosaria turn, the
+# C64's rate; ledger T-14); a visit runs ~1500-2500 moves, and
 # finding a pirate and sailing out ~500-800.
 AMBROSIA_ENTRY_FOOD = 200
 # Once every living member holds this much, the Ambrosia trips need no more
@@ -75,7 +75,7 @@ AMBROSIA_ENTRY_FOOD = 200
 # meals on the way out raised the food part of the gate over the gold, and
 # the trip fell back to grinding after every purchase). The 50 rations
 # under the entry food are the sail to the whirlpool and the first steps
-# ashore (a ration per member every 9.9 moves, ledger T-14: ~500 moves).
+# ashore (a ration per member every 10 moves, ledger T-14: ~500 moves).
 AMBROSIA_FOOD_FLOOR = 150
 AMBROSIA_SHRINE_BUDGET = 4500
 AMBROSIA_ABORT_FOOD = 80
@@ -697,7 +697,7 @@ def rod_plan(party: Party, mark_idx: int) -> tuple | None:
         return ("off", n)
     if any(x.profession in _ROD_HEALERS and x.max_mp >= 10 for x in living):
         return ("wait", n)
-    # Party.age: +1 HP every 10th tick, a ration every 9.9 ticks: about
+    # Party.age: +1 HP every 10th tick, a ration every 10 ticks: about
     # one ration per HP regained; keep a margin of 20.
     if m.status != Status.POISONED and all(x.food >= gap + 20 for x in living):
         return ("wait", n)

@@ -243,7 +243,7 @@ def test_party_gold_food_and_transport():
     # ticks, 40 of each pool: the crossing eats one unit of food each. The
     # +1 HP waits for the 10th tick.
     for m in p.members:
-        m.submorsels = 5
+        m.food_tenths = 0
         m.food = 10
         m.hp = 100
     p.end_turn(sosaria=False)
@@ -255,7 +255,7 @@ def test_party_gold_food_and_transport():
     # left → 5 HP every tick (a Sosaria turn ticks every time).
     for m in p.members:
         m.food = 0
-        m.submorsels = 5
+        m.food_tenths = 0
     p.end_turn(sosaria=True)
     assert c1.hp == 95
     assert c2.hp == 95

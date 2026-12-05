@@ -160,14 +160,14 @@ def test_dungeonmech_turning_takes_the_turn(turn):
     encounter roll comes. The port turned for free (Java)."""
     rng = SeqRNG([200, 0])
     party = _party()
-    party.members[0].submorsels = 400
+    party.members[0].food_tenths = 9
     state = DungeonState(_dmap(), start_x=4, start_y=4, start_z=0, party=party, rng=rng)
     state.torchtime = 50
     evt = getattr(state, turn)()
     assert state.torchtime == 49
-    # AgeChars: the first call acts (gTime[0] starts at 0) and eats 40 of the
-    # 400 pool (UltimaMisc.c:1405-1410, 1449-1453).
-    assert party.members[0].submorsels == 360
+    # AgeChars: the first call acts (gTime[0] starts at 0) and eats a tenth
+    # of a ration (UltimaMisc.c:1405-1410, 1449-1453; C64 $73D1).
+    assert party.members[0].food_tenths == 8
     assert evt.type == DungeonEventType.COMBAT
 
 
@@ -666,6 +666,7 @@ def _gremlin_state(food: int, slot: int, status: Status = Status.GOOD):
                for i in range(3)]
     for m in members:
         m.food = food
+        m.food_tenths = 9  # no new ration on the gremlins' tick
     members[slot].status = status
     party = _party(*members)
     rng = SeqRNG([slot] + [0] * 20)

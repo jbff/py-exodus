@@ -314,7 +314,7 @@ class TownScreen(BaseScreen):
         elif event.key == pygame.K_SPACE:
             # Java GameScreen.java:624-628 — the pass key finishes the turn
             # at the party's tile (ticks + standing effect). Towns drain the
-            # submorsels pool at 10 per turn (non-surface map).
+            # food at a tenth of a ration every 4th turn (non-surface map).
             self.text_log.add_message("Pass")  # Java GameScreen.java:626-627
             # No standing tile effect: LairWare burns only on the step onto
             # lava (ValidDir, UltimaMain.c:3194-3207).

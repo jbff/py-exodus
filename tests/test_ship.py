@@ -150,15 +150,15 @@ class TestCombatRoundEndTurn:
     (UltimaMisc.c:1405-1410, UltimaSpellCombat.c:883, 920-923)."""
 
     def test_combat_age_chars_counts_no_move(self, sample_party):
-        sample_party.members[0].submorsels = 45
+        sample_party.members[0].food_tenths = 1
         sample_party.members[0].food = 10
         moves_before = sample_party.moves
         sample_party.age_chars(sosaria=False)  # the first call ticks
         assert sample_party.moves == moves_before
-        assert sample_party.members[0].submorsels == 5
+        assert sample_party.members[0].food_tenths == 0
         for _ in range(3):
             sample_party.age_chars(sosaria=False)
-        assert sample_party.members[0].submorsels == 5
+        assert sample_party.members[0].food_tenths == 0
         assert sample_party.members[0].food == 10
 
 

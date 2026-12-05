@@ -484,12 +484,12 @@ class TestMoveDrivenMoons:
         from py_exodus.aura import AuraType
 
         m = party.members[0]
-        m.submorsels = 39  # one Sosaria tick from the meal crossing
+        m.food_tenths = 0  # the next Sosaria tick opens a ration
         food_before = m.food
 
         party.aura.set(AuraType.QUICKNESS, 2)
         party.end_turn(sosaria=True)
-        assert m.submorsels == 39 - 40 + 396  # residual carried
+        assert m.food_tenths == 9
         assert m.food == food_before - 1
 
     def test_save_round_trip_preserves_integer_phase(self, party, tmp_path):

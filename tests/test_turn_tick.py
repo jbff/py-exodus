@@ -3,7 +3,8 @@
 LairWare AgeChars ($7470, UltimaMisc.c:1403-1468) and EatFood ($761D,
 1470-1488), by the user's rulings of 2026-11-25 (ledger T-16..T-20): one tick
 every Sosaria turn and every 4th turn elsewhere (Party[3] > 0); each tick
-eats 40 of a member's 400 pool, takes 5 from a member with no food left,
+eats a tenth of a member's ration (the C64's 10 ticks a ration, ruling
+2026-12-05), takes 5 from a member whose food underflows (every 10th tick),
 1 from the poisoned, gives +1 MP (a Druid +2, Book of Lore) and, every 10th
 tick, +1 HP to every living member. Gold is per member (Java
 ``objects/SaveGame.java:190-192,390-392``).
@@ -49,36 +50,40 @@ def hero(
     )
 
 
-class TestSubmorselsTick:
-    def test_main_map_food_decrements_on_11th_move(self):
-        """Sosaria: a tick every turn, 40 of the 400 pool each; the pool hits
-        exactly 0 on move 10 (no reset at 0), crosses on move 11: food -1."""
-        party = make_party(hero())
-        hero_member = party.members[0]
-        for _ in range(11):
-            party.end_turn(sosaria=True)
-        assert hero_member.food == hero().food - 1
+class TestFoodTenthsTick:
+    """C64 food ($73D1, $7463; user ruling 2026-12-05): each tick eats a
+    tenth of a ration, exactly 10 ticks a ration."""
 
-    def test_town_food_decrements_on_the_11th_tick(self):
-        """Towns: a tick every 4th turn (the first turn ticks), 40 each; the
-        11th tick is turn 41: food -1."""
+    def test_main_map_first_tick_opens_a_ration(self):
+        """Sosaria: a tick every turn. A new character holds 150.0: the first
+        tick borrows a ration (149.9), the 11th the next (148.9)."""
+        party = make_party(hero())
+        m = party.members[0]
+        party.end_turn(sosaria=True)
+        assert (m.food, m.food_tenths) == (149, 9)
+        for _ in range(9):
+            party.end_turn(sosaria=True)
+        assert (m.food, m.food_tenths) == (149, 0)
+        party.end_turn(sosaria=True)
+        assert (m.food, m.food_tenths) == (148, 9)
+
+    def test_town_food_ticks_every_fourth_turn(self):
+        """Towns: a tick every 4th turn (the first turn ticks); the 11th
+        tick is turn 41 and opens the second ration."""
         party = make_party(hero(food=500))
         m = party.members[0]
         for _ in range(40):
             party.end_turn(sosaria=False)
-        assert m.food == 500
+        assert (m.food, m.food_tenths) == (499, 0)
         party.end_turn(sosaria=False)
-        assert m.food == 499
-        assert m.submorsels == 396 - 40  # residual carried (EatFood)
+        assert (m.food, m.food_tenths) == (498, 9)
 
-    def test_food_decrement_carries_the_residual(self):
-        """LairWare EatFood (UltimaMisc.c:1472-1474, `Player[34] -= 157`):
-        the borrow keeps the remainder; one food is 396 of the pool."""
-        party = make_party(hero())
-        party.members[0].submorsels = 5
-        party.end_turn(sosaria=True)
-        assert party.members[0].submorsels == 5 - 40 + 396
-        assert party.members[0].food == 149
+    def test_exactly_ten_ticks_a_ration(self):
+        party = make_party(hero(food=100))
+        m = party.members[0]
+        for _ in range(1000):
+            party.age_chars(sosaria=True)
+        assert (m.food, m.food_tenths) == (0, 0)
 
     def test_moves_increment_once_per_tick(self):
         party = make_party(hero())
@@ -86,21 +91,17 @@ class TestSubmorselsTick:
         party.end_turn(sosaria=False)
         assert party.moves == 2
 
-    def test_each_member_ticks_its_own_submorsels(self):
-        """Per-member pool: one member's submorsels/food are independent."""
+    def test_each_member_ticks_its_own_food(self):
+        """Per member: one member's tenths and food are independent."""
         party = make_party(hero(name="A"), hero(name="B"))
         party.members[0].food = 150
         party.members[1].food = 99900
-        party.members[1].submorsels = 5
+        party.members[1].food_tenths = 5
         for _ in range(11):
             party.end_turn(sosaria=True)
-        # Member A started at 400 → crossed once on move 11.
-        assert party.members[0].food == 149
-        # Member B started at 5 → crossed below 0 on the very first move
-        # (5 - 40 + 396 = 361); the remaining 10 moves take it to -39: a
-        # second crossing on move 11 (residual carried).
-        assert party.members[1].food == 99898
-        assert party.members[1].submorsels == 361 - 400 + 396
+        assert (party.members[0].food, party.members[0].food_tenths) == (148, 9)
+        # B: 5 tenths, then a ration opens on tick 6 (9 tenths), 5 more.
+        assert (party.members[1].food, party.members[1].food_tenths) == (99899, 4)
 
 
 class TestManaRegenTick:
@@ -243,32 +244,45 @@ class TestStarvation:
     def test_food_zero_with_a_fraction_left_does_not_starve(self):
         party = make_party(hero(hp=50, food=0))
         m = party.members[0]
-        party.end_turn(sosaria=True)  # 400 → 360: the fraction is left
+        m.food_tenths = 1
+        party.end_turn(sosaria=True)  # 0.1 -> 0.0: no underflow
         assert m.hp == 50
 
     def test_food_gone_takes_5(self):
         party = make_party(hero(hp=20, food=0))
         m = party.members[0]
-        m.submorsels = 5
         party.end_turn(sosaria=True)
         assert m.hp == 15
 
-    def test_starving_every_tick_once_gone(self):
-        party = make_party(hero(hp=20, food=0))
+    def test_starving_every_tenth_tick_once_gone(self):
+        """C64 $7481: the underflow leaves the tenths at 9, so the next
+        STARVING! comes 10 ticks later (user ruling 2026-12-05)."""
+        party = make_party(hero(hp=100, max_hp=100, food=0))
         m = party.members[0]
-        m.submorsels = 5
-        party.end_turn(sosaria=True)  # 20 → 15, the pool stays empty
-        assert (m.hp, m.submorsels) == (15, 0)
+        party.end_turn(sosaria=True)  # 100 -> 95, tenths wrap to 9
+        assert (m.hp, m.food, m.food_tenths) == (95, 0, 9)
+        for _ in range(9):
+            party.end_turn(sosaria=True)
+        assert (m.hp, m.food_tenths) == (96, 0)  # the 10th tick's +1 HP
         party.end_turn(sosaria=True)
-        assert m.hp == 10
+        assert (m.hp, m.food_tenths) == (91, 9)
+
+    def test_buying_food_never_touches_the_tenths(self):
+        party = make_party(hero(hp=100, max_hp=100, food=0))
+        m = party.members[0]
+        party.end_turn(sosaria=True)  # starves, tenths 9
+        for _ in range(4):
+            party.end_turn(sosaria=True)
+        assert m.food_tenths == 5
+        m.food += 10
+        party.end_turn(sosaria=True)
+        assert (m.food, m.food_tenths) == (10, 4)
 
     def test_starvation_wipe_raises_party_death(self):
         party = make_party(
             hero(hp=1, food=0),
             hero(name="B", hp=1, food=0),
         )
-        for m in party.members:
-            m.submorsels = 5
         with pytest.raises(PartyDeathException):
             party.end_turn(sosaria=True)
 
@@ -277,7 +291,6 @@ class TestStarvation:
         tick."""
         party = make_party(hero(hp=50, max_hp=100, mp=0, max_mp=10))
         m = party.members[0]
-        m.submorsels = 5
         party.end_turn(sosaria=True)
         assert m.food == 149
         assert m.hp == 50
@@ -362,10 +375,10 @@ class TestScreenTickRouting:
             ow.handle_event(
                 pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, unicode=" ")
             )
-        # Five ticks: 5 MP, no heal yet (the 10th tick), 200 of the pool.
+        # Five ticks: 5 MP, no heal yet (the 10th tick), half a ration.
         assert m.hp == hp_before
         assert m.mp == 5
-        assert m.submorsels == 200
+        assert m.food_tenths == 5
 
     def test_tenth_move_heals(self, ow):
         m = ow.party.members[0]
@@ -378,7 +391,7 @@ class TestScreenTickRouting:
 
     def test_ambrosia_ticks_every_fourth_turn(self, pygame_setup, asset_mgr, ow):
         """map_id 13 (Ambrosia): Party[3] > 0, so AgeChars acts on turns 1,
-        5, 9 of 11: three ticks of 40."""
+        5, 9 of 11: three tenths of a ration."""
         m = ow.party.members[0]
         ow.map_id = 13
         ow.party.map_id = 13
@@ -388,6 +401,17 @@ class TestScreenTickRouting:
                 pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, unicode=" ")
             )
         assert m.hp == 50
-        assert m.food == 150
-        assert m.submorsels == 400 - 120
+        assert (m.food, m.food_tenths) == (149, 7)
         assert m.mp == 3
+
+
+def test_old_saves_load_their_food_pool_as_tenths():
+    """Saves from before 2026-12-05 held a 396-point pool eaten 40 a tick
+    (`submorsels`); its whole tenths carry over, at most 9."""
+    base = Character(name="Hero").to_dict()
+    assert "food_tenths" in base and "submorsels" not in base
+    del base["food_tenths"]
+    for pool, tenths in ((400, 9), (396, 9), (360, 9), (359, 8), (39, 0), (0, 0)):
+        assert Character.from_dict({**base, "submorsels": pool}).food_tenths == tenths
+    assert Character.from_dict(base).food_tenths == 0
+    assert Character.from_dict({**base, "food_tenths": 4}).food_tenths == 4

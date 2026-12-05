@@ -54,6 +54,7 @@ def _ready_party(gold: int, missing=(0, 0, 0, 0), food: int = 400):
         m.max_hp = 2550
         m.hp = 2550 - loss
         m.food = food
+        m.food_tenths = 9  # a ration just opened
         m.keys = 5
         m.gold = 0
         m.marks = [1, 1, 1, 1]
