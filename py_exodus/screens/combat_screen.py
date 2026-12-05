@@ -893,7 +893,12 @@ class CombatScreen(BaseScreen):
             if self._auto_combat_timer <= 0:
                 self._auto_combat_timer = self.auto_combat_interval
                 action = choose_auto_combat_action(
-                    self.arena, self.arena.active_party_member_idx, self.asset_mgr
+                    self.arena,
+                    self.arena.active_party_member_idx,
+                    self.asset_mgr,
+                    prefer_low_xp_free_spell=bool(
+                        getattr(self.manager, "autoplay_prefer_low_xp_free_spell", False)
+                    ),
                 )
                 try:
                     self._execute_action(action)

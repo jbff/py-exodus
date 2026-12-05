@@ -245,10 +245,30 @@ def _caster_in_training(party: Any, member: Any) -> bool:
     )
 
 
+def _should_defer_free_spell(arena: CombatArena, member: Any, spell: Spell) -> bool:
+    """Return True if another living, on-board caster of ``spell`` has
+    strictly lower XP and is below level 25 (so it should take the battle's
+    one-shot REPOND/PONTORI XP)."""
+    board = _members_on_board(arena)
+    my_exp = getattr(member, "exp", 0)
+    for idx, other in enumerate(getattr(arena.party, "members", ())):
+        if other is member or idx not in board or _is_member_dead(other):
+            continue
+        if (
+            _can_cast_spell(other, spell)
+            and getattr(other, "level", 25) < 25
+            and getattr(other, "exp", 0) < my_exp
+        ):
+            return True
+    return False
+
+
 def _try_pre_attack_spell(
     arena: CombatArena,
     member: Any,
     visible_monsters: list[CombatMonster],
+    *,
+    prefer_low_xp_free_spell: bool = False,
 ) -> Action | None:
     """Evaluate Lairware-style priority spellcasting before melee/ranged attacks."""
     # LairWare UltimaAutocombat.c:98-113: Repond and Pontori are asked only
@@ -256,11 +276,13 @@ def _try_pre_attack_spell(
     # battle, whichever member makes it (A-02).
     if not getattr(arena, "repond_latch", False) and _can_cast_spell(member, Spell.REPOND):
         if any(getattr(m, "tile", None) == "orc" for m in visible_monsters):
-            return Action.cast(Spell.REPOND)
+            if not (prefer_low_xp_free_spell and _should_defer_free_spell(arena, member, Spell.REPOND)):
+                return Action.cast(Spell.REPOND)
 
     if not getattr(arena, "pontori_latch", False) and _can_cast_spell(member, Spell.PONTORI):
         if any(_is_undead(m) for m in visible_monsters):
-            return Action.cast(Spell.PONTORI)
+            if not (prefer_low_xp_free_spell and _should_defer_free_spell(arena, member, Spell.PONTORI)):
+                return Action.cast(Spell.PONTORI)
 
     # Training (user idea 2026-11-22): experience goes to whoever kills, so
     # once a fighter is level 25 a lagging caster opens every 2+ monster
@@ -630,7 +652,11 @@ def _find_ranged_attack_dir(
 
 
 def choose_auto_combat_action(
-    arena: CombatArena, member_idx: int, asset_mgr: Any = None
+    arena: CombatArena,
+    member_idx: int,
+    asset_mgr: Any = None,
+    *,
+    prefer_low_xp_free_spell: bool = False,
 ) -> Action:
     """Choose a tactical combat ``Action`` for ``arena.party.members[member_idx]``."""
     if member_idx < 0 or member_idx >= len(arena.party.members):
@@ -651,7 +677,12 @@ def choose_auto_combat_action(
 
     negated = _is_magic_negated(arena)
     if not negated:
-        spell_action = _try_pre_attack_spell(arena, member, visible_monsters)
+        spell_action = _try_pre_attack_spell(
+            arena,
+            member,
+            visible_monsters,
+            prefer_low_xp_free_spell=prefer_low_xp_free_spell,
+        )
         if spell_action is not None:
             return spell_action
 
