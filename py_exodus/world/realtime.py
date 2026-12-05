@@ -1,11 +1,19 @@
-"""LairWare's real-time clocks, kept in game time.
+"""The real-time clocks of the command wait, kept in game time.
 
-LairWare's GetKeyMouse (UltimaMain.c:3441-3475) waits ``constrain * 5`` Mac
-ticks (5/60 s) for an event; each idle poll runs FullUpdate (DoWind, :3345)
-when gUpdateWhere == 3, and the main loop calls WhirlPool once per poll
-(:1042-1043). The port counts those polls from the dt the screens' update()
-gets, never from the wall clock, so a headless batch stepping a fixed
-FRAME_DT stays deterministic.
+py-exodus follows the C64's main loop (ULT3 $5092-$50F4; user ruling
+2026-12-05, open question 6). Each pass of its key wait calls the whirlpool
+($74AB) and the wind ($4C91) once, then redraws the view: every command
+calls them once as the wait begins, and once more per idle tick while no key
+comes (about 131 ms on the surface, 121 ms in towns, the time the redraw
+takes on real hardware). After 36 ticks with no key the turn passes. The
+wind rolls every 9th call, the whirlpool moves every 4th. The wind runs on
+the surface, in towns, castles and Ambrosia; the whirlpool only moves on
+Sosaria; neither runs in a dungeon or a fight.
+
+The ticks are counted from the dt the screens' update() gets, never from the
+wall clock, so a headless batch stepping a fixed FRAME_DT stays
+deterministic. Combat keeps LairWare's 5/60 s polls for its own idle pass
+(``PollClock``).
 """
 from __future__ import annotations
 
@@ -14,17 +22,58 @@ from typing import Any
 
 from py_exodus.constants import Direction
 
-# One GetKeyMouse wait: ``constrain * 5`` ticks of 1/60 s (UltimaMain.c:3458).
+# One LairWare GetKeyMouse wait: ``constrain * 5`` ticks of 1/60 s
+# (UltimaMain.c:3458); combat's idle pass counts these.
 LW_POLL_SECONDS = 5 / 60
-# DoWind: ``WindCtr = 32; /* SUPPOSED TO BE 8! */`` (UltimaMain.c:3291).
-WIND_CTR_RESET = 32
-# WhirlPool: ``gWhirlCtr = 4;`` (UltimaMain.c:2967).
+# C64 idle tick ($5096 and the redraw), real NTSC hardware: ~131 ms on the
+# surface (Sosaria and Ambrosia), ~121 ms in towns and castles.
+SURFACE_TICK_SECONDS = 0.131
+TOWN_TICK_SECONDS = 0.121
+# C64 wind ($4C91, $4D28): counts 8 down past 0, so it rolls every 9th call.
+WIND_CTR_RESET = 8
+# C64 whirlpool ($74AB, $756A): ``DEC``, reset to 4: every 4th call.
 WHIRL_CTR_RESET = 4
-# Main loop: ``count = 60; /* SUPPOSED TO BE 0x25! */`` (UltimaMain.c:1040):
-# 60 idle polls (5 s) at the command prompt pass the turn.
-IDLE_PASS_POLLS = 60
-# DungeonStart: ``#define PASSTIME 360 // 6 seconds`` (UltimaDngn.c:55, 110).
-DUNGEON_PASS_SECONDS = 6.0
+# C64 $5092: ``$22 = $25``: 36 ticks of the wait with no key pass the turn.
+IDLE_PASS_TICKS = 36
+# C64 dungeon wait ($8B54-$8B73): 5 x 65,536 keyboard polls, ~17.1 s on real
+# hardware, then PASS; no wind or whirlpool there.
+DUNGEON_PASS_SECONDS = 17.1
+
+
+class CommandWait:
+    """The C64 main loop's key wait ($5092-$50F4), in game time.
+
+    ``advance(dt)`` returns how many wind/whirlpool calls fall due and
+    whether the turn passes: one call as a fresh wait begins (the call every
+    command makes), then one per ``tick`` seconds while it lasts; the tick
+    that would be the 37th call passes the turn instead (36 calls, ~4.7 s on
+    the surface). With ``can_pass`` False (autoplay) the calls go on and
+    nothing passes. ``reset()`` starts a fresh wait: a key, a prompt, a
+    screen coming back."""
+
+    def __init__(self, tick: float) -> None:
+        self.tick = tick
+        self.reset()
+
+    def reset(self) -> None:
+        self.started = False
+        self.acc = 0.0
+        self.ticks = 0
+
+    def advance(self, dt: float, can_pass: bool = True) -> tuple[int, bool]:
+        if not self.started:
+            self.started = True
+            return 1, False
+        self.acc += max(0.0, dt)
+        calls = 0
+        # The epsilon keeps 1/60 s frames from landing a hair short.
+        while self.acc + 1e-9 >= self.tick:
+            self.acc -= self.tick
+            self.ticks += 1
+            if can_pass and self.ticks >= IDLE_PASS_TICKS:
+                return calls, True
+            calls += 1
+        return calls, False
 
 
 def space_event() -> Any:
@@ -52,7 +101,8 @@ WIND_CODES: tuple[Direction | None, ...] = (
 
 
 class PollClock:
-    """Counts whole 5/60 s polls out of the dt fed to it."""
+    """Counts whole 5/60 s polls out of the dt fed to it (combat's idle
+    pass)."""
 
     def __init__(self) -> None:
         self.acc = 0.0
@@ -91,8 +141,9 @@ def roll_wind(current: Direction | None) -> Direction | None:
 
 
 def do_wind(party: Any) -> bool:
-    """One DoWind call (UltimaMain.c:3284-3300); True when the wind changed.
-    The caller skips it in the dungeon (``if (Party[3] == 1) return;``)."""
+    """One call of the C64's wind ($4C91-$4D28); True when the wind
+    changed. The counter ($4D28) counts down from 8; past 0 it resets and
+    the wind rolls: every 9th call."""
     party.wind_ctr -= 1
     if party.wind_ctr < 0:
         party.wind_ctr = WIND_CTR_RESET
@@ -100,15 +151,3 @@ def do_wind(party: Any) -> bool:
         party.wind_direction = roll_wind(old)
         return party.wind_direction != old
     return False
-
-
-def advance_wind(party: Any, dt: float) -> bool:
-    """Run DoWind once per 5/60 s poll of game time in ``dt``. Called from
-    the update() of the screens where LairWare's gUpdateWhere is 3: the
-    surface, towns and combat (UltimaMain.c:1021; UltimaSpellCombat.c:886)."""
-    if party is None or not hasattr(party, "wind_ctr"):
-        return False
-    changed = False
-    for _ in range(party.wind_clock.polls(dt)):
-        changed = do_wind(party) or changed
-    return changed

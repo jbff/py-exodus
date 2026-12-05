@@ -277,6 +277,11 @@ def test_stranded_food_run_buys_to_its_target():
         m.gold = 4000 if i == 0 else 0
     food0 = sum(m.food for m in p.members)
     sm, town, ctrl = _in_death_gulch(p)
+    # The visit's first wait rolls the wind, as LairWare's first poll did
+    # when this test was written. The seeded walk depends on it: with no
+    # roll in the visit's first two calls (C64 timing, 2026-12-05) the
+    # townsfolk move otherwise and the party walks out at (1, 35) unfed.
+    p.wind_ctr = 0
     assert _run_visit(sm, ctrl, p)
     assert all(m.food >= 900 for m in p.members)  # (4000 - 400) / 4
     assert p.gold >= 400

@@ -853,18 +853,14 @@ class CombatScreen(BaseScreen):
         self.check_party_death()
 
     def update(self, dt: float) -> None:
-        # LairWare Combat sets ``gUpdateWhere = 3; /* a la outside */`` and
-        # Party[3] = 0x80 (UltimaSpellCombat.c:883-886), so DoWind keeps
-        # its real-time clock through every fight, a dungeon's included.
+        # The wind does not blow in a fight: the C64 calls it only from the
+        # main loop's key wait ($509D), never in combat (user ruling
+        # 2026-12-05; LairWare's gUpdateWhere 3 kept it running).
         from py_exodus.world import realtime
 
-        # Ztats (DoStats, gUpdateWhere 9, UltimaMacIF.c:1384-1386) stops
-        # FullUpdate, and so DoWind, while it is up.
         if self.arena.is_victory and self.arena.is_finished and self._anim_stage is None:
             self._victory_exit(dt)
             return
-        if self.stats_panel.inspect_index is None:
-            realtime.advance_wind(self.party, dt)
         if not realtime.autoplay_on(self):
             # Autoplay sets its own step here each step; once it is off,
             # Tab auto-combat goes back to its own pace.

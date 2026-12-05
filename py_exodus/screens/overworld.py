@@ -387,13 +387,11 @@ class OverworldScreen(BaseScreen):
         # Peer Gem (P) view state (Java PeerGemInputAdapter, see gem_view).
         self.gem_view_active = False
         self.anim_timer = 0.0
-        # LairWare's real-time clocks run from update(dt): the wind (DoWind,
-        # on party.wind_clock) and the whirlpool (WhirlPool, gWhirlCtr:
-        # a plain global, not saved, starting at 0).
+        # The C64 main loop's key wait (realtime.CommandWait) calls the
+        # whirlpool and the wind from update(dt). The whirlpool's counter
+        # ($756A, LairWare's gWhirlCtr) is not saved and starts at 0.
         self._whirl_ctr = 0
-        self._poll_clock = realtime.PollClock()
-        # The main loop's idle count (UltimaMain.c:1040-1056), in polls.
-        self._idle_polls = 0
+        self._wait = realtime.CommandWait(realtime.SURFACE_TICK_SECONDS)
         # FinishAll runs so far (_update_creatures), for the letter turn.
         self._finish_all_count = 0
 
@@ -593,9 +591,9 @@ class OverworldScreen(BaseScreen):
         # Classic AutoSave at each death and at a wipe, wherever the party
         # is (towns, dungeons and fights sit above this screen).
         self.party.autosave_hook = self.death_autosave
-        # Back from another screen (the Book, a fight): the command wait
-        # starts its idle count afresh (UltimaMain.c:1040).
-        self._idle_polls = 0
+        # Back from another screen (the Book, a fight): a fresh command
+        # wait, which calls the wind and whirlpool once at once (C64 $5096).
+        self._wait.reset()
         if not self.overlay_return:  # the Book leaves the music as it was
             self._play_overworld_music()
         # Purge any creature at the party's tile to prevent combat re-trigger
@@ -630,9 +628,9 @@ class OverworldScreen(BaseScreen):
 
         if event.type != pygame.KEYDOWN:
             return
-        # Any key ends the main loop's wait (UltimaMain.c:1045-1047); the
-        # next wait counts its 60 idle polls afresh.
-        self._idle_polls = 0
+        # Any key ends the main loop's wait (C64 $50A3); the next wait
+        # begins with its own call and counts its 36 ticks afresh.
+        self._wait.reset()
 
         # A key during a cannon shot's playback skips it, and is swallowed
         # (as combat's skip): it never also moves the ship or fires again.
@@ -2296,16 +2294,17 @@ class OverworldScreen(BaseScreen):
     )
 
     def _whirlpool_poll(self) -> None:
-        """One call of LairWare WhirlPool from the main loop's key wait
-        (UltimaMain.c:1042-1043, 2963-2972)::
+        """One call of the whirlpool from the main loop's key wait (C64
+        $74AB, $756A; LairWare WhirlPool, UltimaMain.c:2963-2972)::
 
             gWhirlCtr--;
             if (gWhirlCtr > 0) return;
             gWhirlCtr = 4;
-            if (Party[3] != 0) { DrawMap(xpos, ypos); return; }
+            if (Party[3] != 0) return;
 
-        so it moves every 4th 5/60 s poll, Sosaria only. When it drifts onto
-        the ship, GoWhirlPool takes the party (Whirl3, :3010-3012)."""
+        so it moves every 4th call (one a command, one per idle tick),
+        Sosaria only. When it drifts onto the ship, GoWhirlPool takes the
+        party (Whirl3, :3010-3012)."""
         self._whirl_ctr -= 1
         if self._whirl_ctr > 0:
             return
@@ -2827,19 +2826,8 @@ class OverworldScreen(BaseScreen):
         # _finish_turn per consumed turn (GBC funcs5.c:1272-1279).
         self.party.moons = self.moons
 
-        # LairWare GetKeyMouse (UltimaMain.c:3456-3471) runs FullUpdate, and
-        # so DoWind (:3284-3300), on every 5/60 s poll while gUpdateWhere is
-        # 3, idle or not, prompts included. The Peer Gem picture
-        # (UltimaGraphics.c:1496-1497, gUpdateWhere 20), the shrine picture
-        # (ImageDisplay, UltimaMacIF.c:1998-2001) and Ztats
-        # (UltimaMacIF.c:1384-1386, gUpdateWhere 9) stop it.
-        if (
-            not self.gem_view_active
-            and self.shrine_member is None
-            and self.stats_panel.inspect_index is None
-        ):
-            realtime.advance_wind(self.party, dt)
-
+        # The C64 main loop (realtime.CommandWait) calls the whirlpool and
+        # the wind; prompts, Ztats and the pictures hold both.
         self._main_loop_polls(dt)
 
         if self._cannon_timeline is not None and getattr(self, "_cannon_map", self.map_id) != self.map_id:
@@ -2853,43 +2841,35 @@ class OverworldScreen(BaseScreen):
                 self._end_cannon_fx()
 
     def _main_loop_polls(self, dt: float) -> None:
-        """LairWare main loop (UltimaMain.c:1040-1056)::
+        """The C64 main loop's key wait (ULT3 $5092-$50F4; user ruling
+        2026-12-05)::
 
-            count = 60; /* SUPPOSED TO BE 0x25! */
-            while (count > 0) {
-                WhirlPool();
-                key = GetKeyMouse(0);
-                if (key) count = 0;
-                count--;
-                if (count == 40) DoAutoHeal();
-            }
-            ...
-            if (!key) gKeyPress = ' ';
+            $5092  $22 = $25
+            $5096  JSR $74AB (whirlpool); JSR $46F3 -> $4C91 (wind);
+                   redraw the view (~131 ms)
+                   key? -> do the command
+                   DEC $22; not 0 -> $5096
+                   Pass
 
-        While the party waits for a command, each 5/60 s poll calls
-        WhirlPool once; after 60 polls (5 s) with no key the turn passes as
-        Space would. DoAutoHeal is not ported (user ruling). A command's own
-        prompt, Ztats and the pictures wait in GetKeyMouse alone: no
-        whirlpool, no idle pass, and the count starts afresh after them."""
-        polls = self._poll_clock.polls(dt)
-        if not polls:
-            return
+        Each command calls the whirlpool and the wind once as its wait
+        begins, and once more per ~131 ms idle tick; 36 ticks with no key
+        pass the turn as Space would. A command's own prompt, Ztats and the
+        pictures are not this wait: no calls, and the wait starts afresh
+        after them. Autoplay's pauses keep the calls but never pass
+        (realtime.autoplay_on)."""
         if not self._at_command_wait():
-            self._idle_polls = 0
+            self._wait.reset()
             return
+        calls, passes = self._wait.advance(dt, can_pass=not realtime.autoplay_on(self))
         map_before = self.map_id
-        for _ in range(polls):
+        for _ in range(calls):
             self._whirlpool_poll()
             if self.map_id != map_before or not self._at_command_wait():
-                self._idle_polls = 0
+                self._wait.reset()
                 return
-            if realtime.autoplay_on(self):
-                self._idle_polls = 0
-                continue
-            self._idle_polls += 1
-            if self._idle_polls >= realtime.IDLE_PASS_POLLS:
-                self.handle_event(realtime.space_event())
-                return
+            realtime.do_wind(self.party)
+        if passes:
+            self.handle_event(realtime.space_event())
 
     def _at_command_wait(self) -> bool:
         """The main loop's own key wait (UltimaMain.c:1040-1050): no prompt,

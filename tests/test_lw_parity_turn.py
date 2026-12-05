@@ -971,27 +971,18 @@ def test_eatfood_exactly_ten_ticks_a_ration():
     assert set(ind) == {40}
 
 
-# --- T-08 timing and odds (user ruling 2026-11-25): the wind's own clock ------
+# --- T-08 timing and odds: the wind (C64 timing, user ruling 2026-12-05) -----
 #
-# UltimaMain.c:3284-3300 (DoWind, $4C3C), run by FullUpdate ($4A13, :3345):
-#
-#     if (Party[3] == 1) return;
-#     WindCtr--;
-#     if (WindCtr < 0) {
-#         WindCtr = 32; /* SUPPOSED TO BE 8! */
-#         newdir = WindDir;
-#         while (newdir == WindDir) {
-#             newdir = RandNum(0, 8);
-#             if (newdir > 4) newdir -= 4;
-#         }
-#         WindDir = newdir;
-#     }
-#
-# GetKeyMouse (:3441-3475) waits ``constrain * 5`` ticks for an event and, on
-# each null event while gUpdateWhere == 3, calls FullUpdate: one DoWind every
-# 5/60 s whether or not a key comes. 33 polls (32 down to -1) make 2.75 s.
+# The C64's main loop (ULT3 $5092-$50F4) calls the whirlpool ($74AB) and the
+# wind ($4C91) once per pass of its key wait: once as each command's wait
+# begins, once more per idle tick (~131 ms on the surface, the time the
+# redraw takes; ~121 ms in towns). The wind's counter ($4D28) counts 8 down
+# past 0, so it rolls every 9th call. 36 ticks with no key pass the turn.
+# (LairWare: DoWind every 5/60 s poll, WindCtr 32, a pass after 60 polls.)
 
 _POLL = 5 / 60
+_TICK = 0.131
+_TOWN_TICK = 0.121
 
 
 class _WindRolls:
@@ -1006,32 +997,49 @@ class _WindRolls:
         return self.rolls.pop(0)
 
 
-def test_dowind_changes_every_33_polls_of_real_time_while_idle(overworld, monkeypatch):
-    """UltimaMain.c:3288-3291: ``WindCtr--; if (WindCtr < 0) { WindCtr = 32;``
-    with one DoWind per 5/60 s poll (GetKeyMouse, :3456-3471): the wind
-    changes every 33 polls, 2.75 s of game time, with no key pressed."""
+def test_wind_rolls_every_9th_call_while_idle(overworld, monkeypatch):
+    """C64 $4D28: the counter counts 8 down past 0, so the wind rolls on
+    every 9th call. Idle at the command prompt the calls are the wait's own
+    (the first update) plus one per ~131 ms tick: the 9th call is the 8th
+    tick."""
     import random
 
     ow = overworld(40, 40)
     ow.party.wind_direction = Direction.NORTH
-    ow.party.wind_ctr = 32  # just reset
+    ow.party.wind_ctr = 8  # just reset
     monkeypatch.setattr(random, "randint", _WindRolls([3] * 10))
-    for _ in range(32 * 5):  # 32 polls in 1/60 s frames
-        ow.update(1 / 60)
+    ow.update(1 / 60)  # the wait begins: call 1
+    for _ in range(7):
+        ow.update(_TICK)  # calls 2-8
     assert ow.party.wind_direction == Direction.NORTH
-    for _ in range(4):
-        ow.update(1 / 60)
-    assert ow.party.wind_direction == Direction.NORTH
-    ow.update(1 / 60)  # frame 165 = poll 33
+    assert ow.party.wind_ctr == 0
+    ow.update(_TICK)  # call 9
     assert ow.party.wind_direction == Direction.SOUTH
-    assert ow.party.wind_ctr == 32
+    assert ow.party.wind_ctr == 8
 
 
-def test_dowind_does_not_change_with_turns(overworld):
-    """UltimaMain.c:3284-3300: DoWind runs from FullUpdate in the key wait,
-    never from the turn (Routine6E35, UltimaMisc.c:1357-1377). A hundred
-    turns with no time passing leave the wind as it was; the port used to
-    re-roll it every 20th move."""
+def test_wind_rolls_every_9th_command_when_playing_fast(overworld, monkeypatch):
+    """Every command's wait calls the wind once as it begins ($5096 runs
+    before the key check), so a player (or autoplay) pressing keys faster
+    than the idle tick sees the wind roll every 9 commands."""
+    import random
+
+    ow = overworld(40, 40)
+    ow.party.wind_direction = Direction.NORTH
+    ow.party.wind_ctr = 8
+    monkeypatch.setattr(random, "randint", _WindRolls([3] * 10))
+    for _ in range(8):
+        ow.update(1 / 60)
+        _key(ow, pygame.K_SPACE)
+    assert ow.party.wind_direction == Direction.NORTH
+    ow.update(1 / 60)
+    assert ow.party.wind_direction == Direction.SOUTH
+
+
+def test_wind_is_not_called_by_the_turn_itself(overworld):
+    """The wind runs from the key wait only, never from the turn
+    (Routine6E35, FinishAll): a hundred turns with no wait between them
+    leave the wind as it was."""
     ow = overworld(40, 40)
     ow.party.wind_direction = Direction.EAST
     for _ in range(100):
@@ -1086,14 +1094,12 @@ def test_wind_roll_odds_from_a_wind_and_from_calm():
     assert abs(c[Direction.SOUTH] / n - 2 / 9) < 0.015
 
 
-def test_dowind_runs_in_towns_and_combat_not_in_dungeons(pygame_setup, asset_mgr, town, monkeypatch):
-    """UltimaMain.c:3286-3287 ``if (Party[3] == 1) return;`` and
-    GetKeyMouse's ``if (gUpdateWhere == 3) FullUpdate();`` (:3469-3470).
-    gUpdateWhere is 3 on the surface and in towns (Game, :1021) and in
-    combat (UltimaSpellCombat.c:883-886, ``gUpdateWhere = 3; /* a la
-    outside */`` with Party[3] = 0x80); the dungeon sets 4
-    (UltimaDngn.c:87). So the wind keeps time in towns and in combat, and
-    stands still in a dungeon."""
+def test_wind_runs_in_towns_not_in_combat_or_dungeons(pygame_setup, asset_mgr, town, monkeypatch):
+    """C64: the wind ($4C91) has no map check and is called from the main
+    loop's key wait, which towns and castles share; combat and the dungeon
+    have their own waits that never call it (WIND_SHIPS_MOONS_COMBAT.md,
+    $509D the only call site; user ruling 2026-12-05). LairWare also kept
+    it running in combat."""
     from py_exodus.screens.combat_screen import CombatScreen
     from py_exodus.screens.dungeon_screen import DungeonScreen
     from py_exodus.world.dungeon import DungeonMap, DungeonTile
@@ -1106,18 +1112,18 @@ def test_dowind_runs_in_towns_and_combat_not_in_dungeons(pygame_setup, asset_mgr
     party.wind_direction = Direction.NORTH
     party.wind_ctr = 0
     tw = town(1, 10, 10, party=party)
-    tw.update(_POLL)
+    tw.update(_TOWN_TICK)
     assert party.wind_direction != Direction.NORTH
 
     party.wind_direction = Direction.NORTH
     party.wind_ctr = 0
     cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
     cs = CombatScreen(party=party, combat_map=cm, creature_tile="orc", asset_mgr=asset_mgr)
-    cs.update(_POLL)
-    assert party.wind_direction != Direction.NORTH
+    for _ in range(60):
+        cs.update(_POLL)
+    assert party.wind_direction == Direction.NORTH
+    assert party.wind_ctr == 0
 
-    party.wind_direction = Direction.NORTH
-    party.wind_ctr = 0
     dmap = DungeonMap(id=98, name="Test", width=16, height=16, levels=8)
     dmap.tiles = [[[DungeonTile.NOTHING] * 16 for _y in range(16)] for _z in range(8)]
     ds = DungeonScreen(party=party, dungeon_map=dmap, asset_mgr=asset_mgr)
@@ -1125,6 +1131,18 @@ def test_dowind_runs_in_towns_and_combat_not_in_dungeons(pygame_setup, asset_mgr
         ds.update(_POLL)
     assert party.wind_direction == Direction.NORTH
     assert party.wind_ctr == 0
+
+
+def test_wind_holds_while_a_prompt_is_open(overworld):
+    """Only the main loop's command wait calls the wind: a command's own
+    prompt (Attack's direction) holds it."""
+    ow = overworld(40, 40)
+    ow.party.wind_ctr = 5
+    _key(ow, pygame.K_a)
+    assert ow.text_log.is_waiting_for_input
+    for _ in range(100):
+        ow.update(_TICK)
+    assert ow.party.wind_ctr == 5
 
 
 def test_dowind_counter_is_not_saved_and_old_saves_load():
@@ -1232,54 +1250,62 @@ def test_finishall_flip_is_one_counter_for_surface_and_town(pygame_setup, asset_
     assert Party.from_dict(party.to_dict()).finish_all_flip == 0
 
 
-# --- T-25 (user ruling 2026-11-25): the idle pass on the map --------------------
+# --- T-25: the idle pass on the map (C64 timing, user ruling 2026-12-05) ------
 #
-# UltimaMain.c:1040-1056 (Game main loop):
+# ULT3 $5092-$50F4 (the main loop):
 #
-#     count = 60; /* SUPPOSED TO BE 0x25! */
-#     while (count > 0) {
-#         WhirlPool();
-#         key = GetKeyMouse(0);
-#         if (key) count = 0;
-#         count--;
-#         if (count == 40) DoAutoHeal();
-#     }
-#     ...
-#     if (!key) gKeyPress = ' ';
-#     ...  case ' ': Pass(); break;
+#     $5092  $22 = $25
+#     $5096  whirlpool, wind, redraw (~131 ms; towns ~121 ms)
+#            key? -> the command
+#            DEC $22; not 0 -> $5096
+#            Pass
 #
-# 60 polls of 5/60 s: five seconds at the command prompt with no key pass the
-# turn as Space would. DoAutoHeal is not ported (user ruling).
+# 36 ticks (~4.7 s on the surface, ~4.4 s in towns) at the command prompt with
+# no key pass the turn as Space would. (LairWare: 60 polls of 5/60 s, 5 s.)
 
 
 def _passes(screen) -> int:
     return sum(1 for m in screen.text_log.history if m == "Pass")
 
 
-def test_main_loop_passes_after_60_idle_polls(overworld):
-    """UltimaMain.c:1040-1056: no key in 60 polls (5 s) passes the turn."""
+def test_main_loop_passes_after_36_idle_ticks(overworld):
+    """36 ticks with no key pass the turn: the wait's first call, 35 more
+    ticks of calls, then the 36th tick passes."""
     ow = overworld(40, 40)
-    for _ in range(60 * 5 - 1):  # 1/60 s frames
-        ow.update(1 / 60)
+    ow.update(1 / 60)  # the wait begins
+    for _ in range(35):
+        ow.update(_TICK)
     assert _passes(ow) == 0
-    ow.update(1 / 60)
+    ow.update(_TICK)
     assert _passes(ow) == 1
-    for _ in range(60):
-        ow.update(_POLL)
+    ow.update(1 / 60)  # the next wait begins
+    for _ in range(36):
+        ow.update(_TICK)
     assert _passes(ow) == 2
 
 
-def test_main_loop_idle_count_restarts_on_a_key(overworld):
-    """UltimaMain.c:1045-1047: ``if (key) count = 0;`` -- a key ends the
-    wait, and the next command wait starts its 60 polls afresh."""
+def test_main_loop_passes_after_about_4_7_seconds_of_frames(overworld):
     ow = overworld(40, 40)
-    for _ in range(50):
-        ow.update(_POLL)
+    frames = 0
+    while _passes(ow) == 0 and frames < 600:
+        ow.update(1 / 60)
+        frames += 1
+    assert 36 * _TICK <= frames / 60 <= 36 * _TICK + 2 / 60
+
+
+def test_main_loop_idle_count_restarts_on_a_key(overworld):
+    """A key ends the wait; the next command wait starts its 36 ticks
+    afresh."""
+    ow = overworld(40, 40)
+    ow.update(1 / 60)
+    for _ in range(30):
+        ow.update(_TICK)
     _key(ow, pygame.K_F2)  # any key ends the wait
-    for _ in range(59):
-        ow.update(_POLL)
+    ow.update(1 / 60)
+    for _ in range(35):
+        ow.update(_TICK)
     assert _passes(ow) == 0
-    ow.update(_POLL)
+    ow.update(_TICK)
     assert _passes(ow) == 1
 
 
@@ -1303,16 +1329,18 @@ def test_main_loop_idle_pass_never_in_a_prompt_or_ztats(overworld):
 
 
 def test_main_loop_idle_pass_in_towns_not_in_combat(pygame_setup, asset_mgr, town):
-    """Towns run the same main loop (Enter returns to it with Party[3] = 2,
-    UltimaMain.c:1503-1506), so they pass after 60 idle polls too. Combat
-    has its own wait (UltimaSpellCombat.c:938-970), 46 polls (B-22, tested
-    below); 40 polls there pass nothing."""
+    """Towns run the same main loop (C64 $5092, ~121 ms ticks), so 36 idle
+    ticks pass there too. Combat has its own wait (UltimaSpellCombat.c:
+    938-970), 46 polls (B-22, tested below); 40 polls there pass nothing."""
     from py_exodus.screens.combat_screen import CombatScreen
     from py_exodus.world.loader import MapLoader
 
     tw = town(1, 10, 10)
-    for _ in range(60):
-        tw.update(_POLL)
+    tw.update(1 / 60)
+    for _ in range(35):
+        tw.update(_TOWN_TICK)
+    assert _passes(tw) == 0
+    tw.update(_TOWN_TICK)
     assert _passes(tw) == 1
 
     party = _party()
@@ -1326,17 +1354,20 @@ def test_main_loop_idle_pass_in_towns_not_in_combat(pygame_setup, asset_mgr, tow
 
 def test_main_loop_idle_pass_held_under_autoplay(overworld):
     """Autoplay answers every wait itself (like LairWare's Macro keys,
-    GetKeyMouse :3449-3454), so its own pauses never pass a turn: headless
-    batches play exactly as before."""
+    GetKeyMouse :3449-3454), so its own pauses never pass a turn; the idle
+    ticks still call the wind and the whirlpool."""
     ow = overworld(40, 40)
 
     class _Mgr:
         autoplay_enabled = True
 
     ow.manager = _Mgr()
-    for _ in range(200):
-        ow.update(_POLL)
+    ow.party.wind_ctr = 8
+    ow.update(1 / 60)
+    for _ in range(100):
+        ow.update(_TICK)
     assert _passes(ow) == 0
+    assert ow.party.wind_ctr == 8 - 101 % 9
 
 
 # --- Fix round 1: Ztats is modal, as LairWare's DoStats ---------------------------
@@ -1410,19 +1441,19 @@ def test_dostats_ztats_modal_in_towns_and_dungeons(pygame_setup, asset_mgr, town
 
 def test_main_loop_idle_count_restarts_when_a_screen_resumes(overworld, pygame_setup, asset_mgr, town):
     """The Book (F1) is its own wait; back at the map the main loop starts
-    a fresh count of 60 (UltimaMain.c:1040), as after any key."""
-    ow = overworld(40, 40)
-    for _ in range(59):
-        ow.update(_POLL)
-    ow.on_enter()
-    ow.update(_POLL)
-    assert _passes(ow) == 0
-    tw = town(1, 10, 10)
-    for _ in range(59):
-        tw.update(_POLL)
-    tw.on_enter()
-    tw.update(_POLL)
-    assert _passes(tw) == 0
+    a fresh wait of 36 ticks, as after any key."""
+    for scr, tick in ((overworld(40, 40), _TICK), (town(1, 10, 10), _TOWN_TICK)):
+        scr.update(1 / 60)
+        for _ in range(35):
+            scr.update(tick)
+        scr.on_enter()
+        scr.update(tick)
+        assert _passes(scr) == 0
+        for _ in range(35):
+            scr.update(tick)
+        assert _passes(scr) == 0
+        scr.update(tick)
+        assert _passes(scr) == 1
 
 
 def test_main_loop_clamps_a_stalled_frame(pygame_setup):

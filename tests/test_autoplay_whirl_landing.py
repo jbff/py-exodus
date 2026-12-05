@@ -72,6 +72,11 @@ def _seed44_state(whirl=WHIRL):
         {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
          "x": whirl[0], "y": whirl[1], "dir": [1, -1]}
     )
+    # As in the trace, the first step comes before the whirlpool's next
+    # move: under the C64 timing (2026-12-05) the wait's own call comes
+    # first, so start its counter (and the wind's) one call further off.
+    ow._whirl_ctr = 2
+    party.wind_ctr = 1
     ctrl = AutoPlayController(enabled=True, step_interval=0.08)
     sm.autoplay_enabled = True
     return sm, ow, party, ctrl

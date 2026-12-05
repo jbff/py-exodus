@@ -166,7 +166,8 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Monster names (Brigand, Goblin, Devil and the rest) follow the C64: chosen when printed, by the party's position; a pirate ship's crew are Thieves | C64 (LairWare rolls the name when the monster appears) |
 | The dungeon's encounter and monster rolls | C64 (LairWare's dice each run one higher) |
 | The Time Lord and the misty writing are seen once | C64 (LairWare repeats them) |
-| The wind's roll can bring the same wind (or calm) again | C64 (LairWare always changes it); how often it rolls is still LairWare's |
+| The wind's roll can bring the same wind (or calm) again | C64 (LairWare always changes it) |
+| The wind and the whirlpool keep the C64's time: called once a command and about 8 times a second while waiting (the wind rolls every 9th call, the whirlpool moves every 4th; no wind in fights); an idle party passes after about 4.7 s, 17 s in a dungeon | C64 (LairWare's wind rolls about a third as often) |
 | What the map view hides behind forest, mountains and walls | The original's sight, where the C64 and LairWare agree (gdx-exodus used its own) |
 | The game ends when Exodus falls, with an added victory page | The 8-bit originals (LairWare lets you play on) |
 | A dungeon trap is avoided on a good DEX roll | LairWare bug fixed: it avoids the trap on a failed roll |

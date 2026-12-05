@@ -807,16 +807,11 @@ class DungeonScreen(BaseScreen):
         )
 
     def update(self, dt: float) -> None:
-        """LairWare DungeonStart (UltimaDngn.c:55, 110-121)::
-
-            #define PASSTIME 360          // 6 seconds
-            nextPassTime = TickCount() + PASSTIME;
-            ...
-            if (TickCount() < nextPassTime) goto dungkey;
-            gKeyPress = ' ';
-
-        Six seconds of game time at the dungeon's command prompt with no key
-        pass the turn as Space would. DoAutoHeal (zp[0xD1] == -2000) is not
+        """The C64's dungeon key wait ($8B54-$8B73; user ruling 2026-12-05):
+        5 x 65,536 keyboard polls, about 17.1 s on real hardware, then PASS
+        (LairWare's PASSTIME was 6 s, UltimaDngn.c:55). That much game time
+        at the dungeon's command prompt with no key passes the turn as Space
+        would; no wind or whirlpool runs here. DoAutoHeal (zp[0xD1] == -2000) is not
         ported (user ruling). Prompts, Ztats and the level map never pass;
         autoplay holds it (realtime.autoplay_on)."""
         from py_exodus.world import realtime

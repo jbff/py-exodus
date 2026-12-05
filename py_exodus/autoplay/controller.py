@@ -277,9 +277,9 @@ _STARVING_AVOID_MAX_STEPS = 40
 # allows gets nearer by the wind-free route, and for at most
 # min(_WIND_HOLD_MAX, detour's extra turns) turns in a row: waiting no
 # longer than the detour would add never costs more than twice the better
-# choice in hindsight. 20 turns is about a wind period at autoplay's default
-# pace (DoWind re-rolls every 33 polls, 2.75 s of play, ~34 steps at 0.08 s;
-# the new wind is the headwind again only 1 time in 7). Then it sails the
+# choice in hindsight. 20 turns is two wind periods or more at autoplay's
+# pace (the C64's wind rolls every 9th call, one a command, plus one per
+# ~131 ms idle tick; the roll keeps the same wind 1 time in 8). Then it sails the
 # wind-legal route, unless that adds more than _WIND_DETOUR_MAX turns (a
 # trip round a continent or the world): the wind changes on the clock, so
 # waiting it out is cheaper there.

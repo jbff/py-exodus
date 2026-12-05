@@ -312,6 +312,7 @@ def test_autoplay_squeezes_a_shot_into_one_step_and_its_key_acts(ow, monkeypatch
     pirate = {"tile_name": "pirate", "tile": "pirate", "x": 18, "y": 20}
     ow._lw_monster_shoot(pirate)  # a second shot the same turn: still one step
     assert ow._cannon_timeline.total <= 0.05 + 1e-9
+    ow.party.wind_ctr = 8  # the wait's call below must not roll the wind
     ow.update(0.05)
     assert not ow.cannon_fx_playing
     # A key mid-playback ends it and still acts: autoplay is never held.

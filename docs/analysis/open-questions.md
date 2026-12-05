@@ -55,6 +55,7 @@ Standing rules for settling them:
 - **Measured 2026-12-04** (seeds 3 and 7): autoplay gets about one tick per turn, so it sees the whirlpool every ~4.15 turns (as on the C64) and the wind only every ~30 turns (the C64's would be 9).
 - **To match the C64:** count calls, once a turn plus once per idle tick of ~131 ms, with the C64's counters (wind 9, whirlpool 4, pass after 36). Mostly this makes the wind change about 3.5 times as often.
 - **Could change:** calms and headwinds would last about a third as long; for a person the whirlpool would drift a little slower while idle. Deferred by the user; seed check.
+- **Decided 2026-12-05 (user), to try with seeds before keeping it:** the C64's timing. **Done** (one commit, easy to revert): one call of the whirlpool and the wind as each command's wait begins and one per idle tick (131 ms on the surface and Ambrosia, 121 ms in towns and castles); the wind every 9th call, the whirlpool every 4th (Sosaria only); 36 idle ticks pass the turn; the wind no longer runs in fights; the dungeon's idle pass is the C64's ~17.1 s (LairWare 6 s).
 
 ## 7. The Book of Lore
 - **Source:** the user, 2026-12-04. The book's text came from gdx-exodus and has since been edited for py-exodus.

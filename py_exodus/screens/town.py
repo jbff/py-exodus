@@ -125,10 +125,9 @@ class TownScreen(BaseScreen):
         self._ball_flash_left = 0.0
         # Peer Gem (P) view state (Java PeerGemInputAdapter, see gem_view).
         self.gem_view_active = False
-        # The main loop's idle count (UltimaMain.c:1040-1056), in 5/60 s
-        # polls of game time.
-        self._poll_clock = realtime.PollClock()
-        self._idle_polls = 0
+        # The C64 main loop's key wait (realtime.CommandWait): ~121 ms
+        # ticks in towns and castles.
+        self._wait = realtime.CommandWait(realtime.TOWN_TICK_SECONDS)
 
         self.world_renderer = (
             WorldRenderer(asset_mgr) if asset_mgr is not None else None
@@ -166,9 +165,9 @@ class TownScreen(BaseScreen):
 
     def on_enter(self) -> None:
         super().on_enter()
-        # Back from another screen (the Book, a fight): the command wait
-        # starts its idle count afresh (UltimaMain.c:1040).
-        self._idle_polls = 0
+        # Back from another screen (the Book, a fight): a fresh command
+        # wait (C64 $5092).
+        self._wait.reset()
         if not self.overlay_return:  # the Book leaves the music as it was
             self._play_town_music()
         # Back from a fight inside the castle: redraw the panels this visit
@@ -261,8 +260,8 @@ class TownScreen(BaseScreen):
 
         if event.type != pygame.KEYDOWN:
             return
-        # Any key ends the main loop's wait (UltimaMain.c:1045-1047).
-        self._idle_polls = 0
+        # Any key ends the main loop's wait (C64 $50A3).
+        self._wait.reset()
 
         # Java PeerGemInputAdapter.keyUp (GameScreen.java:1146-1152): the
         # gem view owns all input; any key closes it and restores the timer
@@ -1469,11 +1468,6 @@ class TownScreen(BaseScreen):
         self.avatar_y = oy
 
     def update(self, dt: float) -> None:
-        # LairWare DoWind (UltimaMain.c:3284-3300) keeps time in towns too:
-        # gUpdateWhere is 3 there, so every 5/60 s GetKeyMouse poll runs
-        # FullUpdate (:3469-3470). The Peer Gem picture and Ztats stop it.
-        if not self.gem_view_active and self.stats_panel.inspect_index is None:
-            realtime.advance_wind(self.party, dt)
         self._main_loop_polls(dt)
         if self.ball_flash is not None:
             self._ball_flash_left -= dt
@@ -1485,15 +1479,14 @@ class TownScreen(BaseScreen):
             self.anim_frame = (self.anim_frame + 1) % 16  # LW scrolls water in 16 steps
 
     def _main_loop_polls(self, dt: float) -> None:
-        """LairWare main loop (UltimaMain.c:1040-1056), which towns and
-        castles share with the surface (Enter returns to it, :1503-1506):
-        60 polls (5 s) with no key at the command prompt pass the turn as
-        Space would. DoAutoHeal is not ported (user ruling). Prompts, Ztats
-        and the Peer Gem picture never pass, and the count starts afresh
-        after them; autoplay holds it (realtime.autoplay_on)."""
-        polls = self._poll_clock.polls(dt)
-        if not polls:
-            return
+        """The C64 main loop's key wait (ULT3 $5092-$50F4), which towns and
+        castles share with the surface (user ruling 2026-12-05): the wind
+        ($4C91 has no map check) is called once as each command's wait
+        begins and once per ~121 ms idle tick; the whirlpool's call returns
+        at once off the surface ($74AB). 36 ticks with no key pass the turn
+        as Space would. Prompts, Ztats and the Peer Gem picture are not this
+        wait, and it starts afresh after them; autoplay keeps the calls but
+        never passes (realtime.autoplay_on)."""
         waiting = (
             not self.gem_view_active
             and self.stats_panel.inspect_index is None
@@ -1501,11 +1494,13 @@ class TownScreen(BaseScreen):
             and not self.is_finished
             and self.party.is_anyone_alive()
         )
-        if not waiting or realtime.autoplay_on(self):
-            self._idle_polls = 0
+        if not waiting:
+            self._wait.reset()
             return
-        self._idle_polls += polls
-        if self._idle_polls >= realtime.IDLE_PASS_POLLS:
+        calls, passes = self._wait.advance(dt, can_pass=not realtime.autoplay_on(self))
+        for _ in range(calls):
+            realtime.do_wind(self.party)
+        if passes:
             self.handle_event(realtime.space_event())
 
     def sky_info(self) -> dict:

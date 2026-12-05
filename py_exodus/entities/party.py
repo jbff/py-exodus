@@ -312,13 +312,10 @@ class Party:
             else:
                 self.wind_direction = Direction.NORTH
 
-        # LairWare DoWind's WindCtr (UltimaMain.c:69, 3288-3291): a plain
-        # global, not saved, so it starts at 0 on every load. The poll clock
-        # turns game time into 5/60 s GetKeyMouse polls (world/realtime.py).
-        from py_exodus.world.realtime import PollClock  # world imports party
-
+        # The wind's call counter (C64 $4D28; LairWare's WindCtr is a plain
+        # global too): not saved, so it starts at 0 on every load. The
+        # screens' command wait calls the wind (world/realtime.py).
         self.wind_ctr = 0
-        self.wind_clock = PollClock()
         # LairWare zp[0xCD] (FinishAll, UltimaMisc.c:1115-1118): one byte
         # for the surface and towns alike, flipped each mounted turn; not
         # saved, so it starts at 0.

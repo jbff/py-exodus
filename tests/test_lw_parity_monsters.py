@@ -331,24 +331,22 @@ def test_whirlpool_drifts_on_its_heading(overworld, monkeypatch):
 _POLL = 5 / 60
 
 
-def test_whirlpool_moves_every_4th_poll_aboard_ship_and_in_stopped_time(overworld, monkeypatch):
-    """UltimaMain.c:1042-1045 (main loop) and 2963-2967 (WhirlPool, user
-    ruling M-01, 2026-11-25):
+_TICK = 0.131
 
-        while (count > 0) {
-            WhirlPool();
-            key = GetKeyMouse(0);
-        ...
+
+def test_whirlpool_moves_every_4th_call_aboard_ship_and_in_stopped_time(overworld, monkeypatch):
+    """C64 $74AB, $756A (user ruling 2026-12-05; LairWare WhirlPool,
+    UltimaMain.c:2963-2967, the same counter)::
+
         gWhirlCtr--;
         if (gWhirlCtr > 0)
             return;
         gWhirlCtr = 4;
 
-    Each pass of the key wait is one GetKeyMouse poll of 5/60 s, so the
-    whirlpool moves every 4th poll (1/3 s of game time) while the party
-    waits for a command. It runs from the key-wait loop, not from FinishAll
-    (UltimaMisc.c:1112-1126), so neither the ship's every-other-turn flip
-    nor stopped time holds it.
+    The main loop's key wait calls it once as the wait begins and once per
+    ~131 ms idle tick, so idle it moves every 4th tick. It runs from the
+    key wait, not from FinishAll (UltimaMisc.c:1112-1126), so neither the
+    ship's every-other-turn flip nor stopped time holds it.
     """
     party = _party()
     party.transport = Transport.SHIP
@@ -356,21 +354,36 @@ def test_whirlpool_moves_every_4th_poll_aboard_ship_and_in_stopped_time(overworl
     moves: list[int] = []
     monkeypatch.setattr(ow, "_move_whirlpool", lambda: moves.append(1))
     ow._whirl_ctr = 4  # just reset
-    for _ in range(4 * 5 - 1):  # 1/60 s frames: 19 frames = 3.8 polls
-        ow.update(1 / 60)
+    ow.update(1 / 60)  # the wait begins: call 1
+    ow.update(_TICK)
+    ow.update(_TICK)
     assert moves == []
-    ow.update(1 / 60)  # frame 20 = poll 4
+    ow.update(_TICK)  # call 4
     assert len(moves) == 1
     ow.party.aura.set(AuraType.QUICKNESS, 10)
     for _ in range(8):
-        ow.update(_POLL)
+        ow.update(_TICK)
     assert len(moves) == 3
 
 
+def test_whirlpool_moves_every_4th_command(overworld, monkeypatch):
+    """Each command's wait calls the whirlpool once as it begins, so a
+    party pressing keys faster than the idle tick sees it move every 4th
+    command."""
+    ow = overworld(20, 1)
+    moves: list[int] = []
+    monkeypatch.setattr(ow, "_move_whirlpool", lambda: moves.append(1))
+    ow._whirl_ctr = 4
+    for _ in range(8):
+        ow.update(1 / 60)
+        _key(ow, pygame.K_SPACE)
+    assert len(moves) == 2
+
+
 def test_whirlpool_does_not_move_with_turns(overworld, monkeypatch):
-    """UltimaMain.c:1042-1043: WhirlPool is called from the key wait only,
-    never from the turn (Routine6E35, FinishAll). Ten turns with no time
-    passing leave it where it was; the port used to move it once a turn."""
+    """The whirlpool is called from the key wait only, never from the turn
+    (Routine6E35, FinishAll): ten keys with no update between them (no wait
+    begun) leave it where it was; the port used to move it once a turn."""
     ow = overworld(20, 1)
     moves: list[int] = []
     monkeypatch.setattr(ow, "_move_whirlpool", lambda: moves.append(1))
@@ -390,7 +403,7 @@ def test_whirlpool_waits_while_a_prompt_is_open(overworld, monkeypatch):
     _key(ow, pygame.K_a)
     assert ow.text_log.is_waiting_for_input
     for _ in range(12):
-        ow.update(_POLL)
+        ow.update(_TICK)
     assert moves == []
 
 
@@ -403,7 +416,7 @@ def test_whirlpool_only_moves_on_sosaria(overworld, monkeypatch):
     monkeypatch.setattr(ow, "_move_whirlpool", lambda: moves.append(1))
     ow.map_id = 13
     for _ in range(12):
-        ow.update(_POLL)
+        ow.update(_TICK)
     assert moves == []
 
 

@@ -206,22 +206,28 @@ class TestWindRules:
         key(overworld, pygame.K_UP)
         assert (sample_party.x, sample_party.y) == (10, 9)
 
-    def test_wind_rerolls_every_33_polls_never_repeating(self, overworld, sample_party):
-        import random as _random
+    def test_wind_rolls_every_9th_call(self, overworld, sample_party):
+        """C64 $4C91/$4D28 (user ruling 2026-12-05): the wind rolls on every
+        9th call of the command wait; the C64's roll can keep the wind, so
+        not every roll is a change."""
+        from py_exodus.world import realtime
 
-        _random.seed(319)
-        sample_party.wind_ctr = 32  # just reset
-        changes = []
-        before = sample_party.wind_direction
-        for poll in range(1, 5 * 33 + 1):
-            overworld.update(5 / 60)
-            wind = sample_party.wind_direction
-            if wind != before:
-                changes.append(poll)
-                before = wind
-        # DoWind re-rolls until the value differs, so every 33rd poll is a
-        # change: 5 x 33 polls (13.75 s of game time) give exactly 5.
-        assert changes == [33, 66, 99, 132, 165]
+        rolls = []
+        real = realtime.roll_wind
+
+        def spy(current):
+            rolls.append(1)
+            return real(current)
+
+        realtime.roll_wind, saved = spy, real
+        try:
+            sample_party.wind_ctr = 8  # just reset
+            overworld.update(1 / 60)  # call 1
+            for _ in range(9 * 3 - 1):  # under the 36-tick idle pass
+                overworld.update(0.131)
+        finally:
+            realtime.roll_wind = saved
+        assert len(rolls) == 3
 
     def test_display_sites_tolerate_calm(self, asset_mgr, sample_party):
         from py_exodus.screens.overworld import sky_strip_texts
