@@ -56,6 +56,7 @@ Standing rules for settling them:
 - **To match the C64:** count calls, once a turn plus once per idle tick of ~131 ms, with the C64's counters (wind 9, whirlpool 4, pass after 36). Mostly this makes the wind change about 3.5 times as often.
 - **Could change:** calms and headwinds would last about a third as long; for a person the whirlpool would drift a little slower while idle. Deferred by the user; seed check.
 - **Decided 2026-12-05 (user), to try with seeds before keeping it:** the C64's timing. **Done** (one commit, easy to revert): one call of the whirlpool and the wind as each command's wait begins and one per idle tick (131 ms on the surface and Ambrosia, 121 ms in towns and castles); the wind every 9th call, the whirlpool every 4th (Sosaria only); 36 idle ticks pass the turn; the wind no longer runs in fights; the dungeon's idle pass is the C64's ~17.1 s (LairWare 6 s).
+- **Seed check 2026-12-05:** seeds 3, 10 and 18 won at +27%, -2% and +15% steps; the traces put the extra steps in levelling, not at sea (time on a ship and time stuck there barely changed). Under autoplay the wind now changes about every 10 Sosaria turns (was about 32). 100 seeds (1-100, with that day's other rulings): 89 won against 90 before, median win 68,096 steps (was 69,375). **Kept** (user-approved plan: keep it if the win rate holds).
 
 ## 7. The Book of Lore
 - **Source:** the user, 2026-12-04. The book's text came from gdx-exodus and has since been edited for py-exodus.
@@ -73,7 +74,15 @@ Standing rules for settling them:
   3. **Ztatus:** the card says Return scrolls through the list and Esc returns to play; py-exodus shows one screen that any key closes. **Done 2026-12-04:** the book's Ztatus line now describes py-exodus's Ztats.
   4. **Hand equipment:** the card says it trades equipment between two players; py-exodus's H gives food, gold or items from one member to another.
   5. **Space:** the card says Space passes a turn; in combat py-exodus uses P. **Done 2026-12-04:** Space passes everywhere; P is no longer a pass key in combat.
-  6. **Poison:** the book says each step costs a poisoned character 1 HP; py-exodus (and the C64 code) take 1 HP a tick, every fourth turn off the surface.
+  6. **Poison:** the book says each step costs a poisoned character 1 HP; py-exodus (and the C64 code) take 1 HP a tick, every fourth turn off the surface. **Ruled 2026-12-04:** leave both as they are.
+- **Book-vs-code audit, 2026-12-05** (every rule the book states, against the code at dbe378c; the report is kept outside the repository). Ruled the same day (user):
+  - **Trap dodging and stealing:** every class may G-et a chest or steal; the chance is DEX out of 256 plus the C64's class bonus, and any Cleric-book caster may cast APPAR UNEM. The book's Steal and Disarm column names the classes with the bonus. Matches the C64; no change.
+  - **Exotic weapon and armour:** every class may use them, as on the C64; the book's class table leaves them out by design. No change.
+  - **Levelling:** the book says levels rise with experience; py-exodus raises them at Lord British, as the C64 and LairWare do. Loose wording; neither changes.
+  - **Sanctu** "grows stronger with experience" and **Fal Divi** "often does not succeed": the code (a flat 11-30 heal; Fal Divi never fails, on the C64 and in LairWare) stands. Loose wording; the book is unchanged.
+  - **Selling gear** (the book: any sale means re-equipping) and **Pinchers** (the book: any bite poisons; the code: 1 hit in 4): loose wording; no change.
+  - **Mentar:** "in direct proportion to thine own intelligence" fits the C64's 2 x INT (item 3).
+  - The audit's smaller points (APPAR UNEM failing 1 time in 4, chests never empty, moon glyphs, ships with no hull and the rest) are book flavour or py-exodus's interface; none is open.
 
 ## 8. known-differences.md
 - Go through it with the user, entry by entry, and decide which should change.
