@@ -165,3 +165,27 @@ def test_before_alcort_a_dex_99_thief_opens(thief_gets):
     ctrl = AutoPlayController(enabled=True)
     assert ctrl._chest_opener(p, raid=True) == ("get", ti)
 
+
+def test_druid_party_gets_alcort_before_thief_dex_and_budgets_trip_one(thief_gets):
+    """Druid without Cleric: trip 1 saves for Druid WIS 70 + Thief DEX boost,
+    and buys Druid WIS 70 before Thief DEX 99 so later raids use Thief-get."""
+    p = batch.build_party()
+    # Swap Fighter -> Barbarian and Cleric -> Druid (same stats/races).
+    p.members[1].profession = Profession.BARBARIAN
+    p.members[2].profession = Profession.DRUID
+    for m in p.members:
+        m.food = planner.AMBROSIA_ENTRY_FOOD
+        m.keys = planner.AMBROSIA_CARD_KEYS
+
+    # Trip-1 budget covers the extra 35 WIS points (45 vs Cleric's 10).
+    assert planner.ambrosia_trip_gold(p) == planner.AMBROSIA_SHRINE_BUDGET + 3500
+
+    # Shrine order: Druid WIS 70 first, then Thief DEX 99.
+    assert planner.next_shrine_goal(p) == (2, "wisdom", "max_wis", 70)
+    p.members[2].wisdom = 70
+    assert planner.next_shrine_goal(p) == (0, "dexterity", "max_dex", 99)
+
+    # Once Druid has ALCORT (WIS 70), ambrosia_trip_gold returns to baseline.
+    assert planner.ambrosia_trip_gold(p) == planner.AMBROSIA_SHRINE_BUDGET
+
+

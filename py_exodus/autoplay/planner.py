@@ -189,6 +189,18 @@ def ambrosia_trip_gold(party: Party, needed_keys: int = 0) -> int:
     """
     living = [m for m in party.members if not m.is_dead()]
     shrine_gold = AMBROSIA_SHRINE_BUDGET if next_shrine_goal(party) is not None else 1500
+    # Druid-without-Cleric party: ALCORT needs WIS 70 (45 pts from L1 vs a
+    # Cleric's 10 pts for WIS 35). Add the extra WIS cost so trip 1 gets
+    # the Druid to ALCORT AND gives the Thief the same DEX boost as a Cleric
+    # party, unlocking Thief-get Death Gulch raids immediately afterward.
+    if (
+        THIEF_OPENS_RAID_CHESTS
+        and next_shrine_goal(party) is not None
+        and any(m.profession == Profession.DRUID for m in living)
+        and not any(m.profession == Profession.CLERIC for m in living)
+    ):
+        gap = alcort_wisdom_gap(party) or 0
+        shrine_gold += max(0, gap - 10) * 100
     food_gold = entry_food_gold(living)
     keys_short = max(0, AMBROSIA_CARD_KEYS - sum(m.keys for m in living))
     return shrine_gold + food_gold + 50 * keys_short
@@ -343,6 +355,7 @@ _CLERIC_OPENS_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
 THIEF_OPENS_RAID_CHESTS = True
 _THIEF_OPENS_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
     (_HEALERS, "wisdom", "max_wis", 35),             # ALCORT (35 MP)
+    ((Profession.DRUID,), "wisdom", "max_wis", 70),  # ALCORT (35 MP; Druid MP = WIS // 2)
     ((Profession.THIEF,), "dexterity", "max_dex", 99),  # chest traps
 ) + _CLERIC_OPENS_PLAN
 
