@@ -41,6 +41,7 @@ class GameApp:
         headless: bool = False,
         sound_enabled: bool = True,
         autoplay: bool = False,
+        autoplay_policy: str = "classic",
         seed: int | None = None,
         trace: bool = False,
         tiles: str | None = None,
@@ -120,7 +121,11 @@ class GameApp:
         # --trace: record the autoplay run (starts when autoplay is enabled,
         # so F9-toggled runs are traced from the toggle on).
         self.tracer: RunTracer | None = RunTracer(enabled=autoplay, seed=seed) if trace else None
-        self.autoplay = AutoPlayController(enabled=autoplay, tracer=self.tracer)
+        from py_exodus.autoplay.policy import policy_by_name
+
+        self.autoplay = AutoPlayController(
+            enabled=autoplay, tracer=self.tracer, policy=policy_by_name(autoplay_policy)
+        )
         self.autoplay.stop_before_exodus = stop_before_exodus
         self.state_machine.autoplay_enabled = self.autoplay.enabled
         self.state_machine.autoplay_step_interval = self.autoplay.step_interval
@@ -276,6 +281,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "(F8: autoplay until the next main goal).",
     )
     parser.add_argument(
+        "--autoplay-policy",
+        choices=("classic", "general"),
+        default="classic",
+        help="Autoplay decision policy: 'classic' (default, standard party) "
+        "or 'general' (capability-driven for arbitrary race/class parties).",
+    )
+    parser.add_argument(
         "--trace",
         action="store_true",
         help="Record the autoplay run to traces/trace_<time>.jsonl.gz.",
@@ -401,7 +413,7 @@ def main(argv: list[str] | None = None) -> None:
 
     cli_settings = resolve_args(args)
     app = GameApp(
-        autoplay=args.autoplay, trace=args.trace, tiles=args.tiles,
+        autoplay=args.autoplay, autoplay_policy=args.autoplay_policy, trace=args.trace, tiles=args.tiles,
         music=args.music.lower() if args.music else None,
         dungeon=args.dungeon.lower() if args.dungeon else None,
         vignettes=args.vignettes.lower() if args.vignettes else None,

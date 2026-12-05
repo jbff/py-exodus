@@ -55,28 +55,46 @@ def _assets():
     return _ASSETS
 
 
-def build_party():
+def build_party(
+    *,
+    party_file: Path | str | None = None,
+    random_party: bool = False,
+    party_seed: int | None = None,
+    world_seed: int = 0,
+):
     from py_exodus.constants import Profession, Race, Sex
     from py_exodus.entities.character import Character
     from py_exodus.entities.party import Party
 
     party = Party()
-    for name, sex, race, prof, s, d, i, w in PARTY_SETUP:
-        char = Character(
-            name,
-            Sex(sex),
-            Race[race],
-            Profession[prof],
-            strength=s,
-            dexterity=d,
-            intelligence=i,
-            wisdom=w,
-            gold=150,
-        )
-        # The C64's kit (user ruling 2026-12-04): a Dagger and Cloth owned
-        # but not readied; autoplay readies them at once (R and W).
-        char.give_starting_kit()
-        party.add_member(char)
+    if party_file is not None:
+        from py_exodus.save_system import SaveSystem
+
+        for char in SaveSystem.load_roster(Path(party_file))[:4]:
+            party.add_member(char)
+    elif random_party or party_seed is not None:
+        from py_exodus.autoplay.party_gen import generate_random_party
+
+        pseed = party_seed if party_seed is not None else (world_seed ^ 0x5A17C0DE)
+        for char in generate_random_party(random.Random(pseed)):
+            party.add_member(char)
+    else:
+        for name, sex, race, prof, s, d, i, w in PARTY_SETUP:
+            char = Character(
+                name,
+                Sex(sex),
+                Race[race],
+                Profession[prof],
+                strength=s,
+                dexterity=d,
+                intelligence=i,
+                wisdom=w,
+                gold=150,
+            )
+            # The C64's kit (user ruling 2026-12-04): a Dagger and Cloth owned
+            # but not readied; autoplay readies them at once (R and W).
+            char.give_starting_kit()
+            party.add_member(char)
     party.x, party.y = 44, 20
     return party
 
@@ -103,6 +121,11 @@ def run_seed(
     out_dir: Path | str,
     max_steps: int = 200_000,
     step_interval: float = 0.08,
+    *,
+    policy: str = "classic",
+    party_file: Path | str | None = None,
+    random_party: bool = False,
+    party_seed: int | None = None,
 ) -> dict[str, Any]:
     """Play one seed to WON / WIPED / STEP_CAP and write its trace."""
     from py_exodus import debug
@@ -118,6 +141,7 @@ def run_seed(
         pygame.font.init()
 
     from py_exodus.autoplay.controller import AutoPlayController
+    from py_exodus.autoplay.policy import policy_by_name
     from py_exodus.autoplay.tracer import RunTracer
     from py_exodus.screens.overworld import OverworldScreen
     from py_exodus.state_machine import StateMachine
@@ -130,13 +154,23 @@ def run_seed(
 
     tile_effects._rng.seed(seed)
     _seed_dungeon_rngs()
-    party = build_party()
+    party = build_party(
+        party_file=party_file,
+        random_party=random_party,
+        party_seed=party_seed,
+        world_seed=seed,
+    )
     sm = StateMachine(asset_mgr=am, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
 
     out = Path(out_dir) / f"trace_{seed}.jsonl.gz"
     tracer = RunTracer(enabled=True, seed=seed, out_path=out)
-    ctrl = AutoPlayController(enabled=True, step_interval=step_interval, tracer=tracer)
+    ctrl = AutoPlayController(
+        enabled=True,
+        step_interval=step_interval,
+        tracer=tracer,
+        policy=policy_by_name(policy),
+    )
     sm.autoplay_enabled = True
 
     t0 = time.monotonic()
@@ -190,13 +224,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-steps", type=int, default=200_000, help="autoplay steps (keys), combat included")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--step-interval", type=float, default=0.08, help="autoplay seconds per step (live default 0.08)")
+    ap.add_argument("--policy", choices=("classic", "general"), default="classic", help="autoplay policy")
+    ap.add_argument("--party-file", type=Path, default=None, help="load starting 4-member roster JSON")
+    ap.add_argument("--random-party", action="store_true", help="generate a deterministic random party per seed")
+    ap.add_argument("--party-seed", type=int, default=None, help="generate one shared random party for all seeds")
     args = ap.parse_args(argv)
 
     seeds = _parse_seeds(args.seeds)
     Path(args.out_dir).mkdir(parents=True, exist_ok=True)
 
     def _job(seed: int) -> dict[str, Any]:
-        return run_seed(seed, args.out_dir, max_steps=args.max_steps, step_interval=args.step_interval)
+        return run_seed(
+            seed,
+            args.out_dir,
+            max_steps=args.max_steps,
+            step_interval=args.step_interval,
+            policy=args.policy,
+            party_file=args.party_file,
+            random_party=args.random_party,
+            party_seed=args.party_seed,
+        )
 
     if args.workers <= 1:
         for s in seeds:
@@ -210,7 +257,16 @@ def main(argv: list[str] | None = None) -> int:
 
 def _job_wrapper(packed) -> dict[str, Any]:
     seed, args = packed
-    return run_seed(seed, args.out_dir, max_steps=args.max_steps, step_interval=args.step_interval)
+    return run_seed(
+        seed,
+        args.out_dir,
+        max_steps=args.max_steps,
+        step_interval=args.step_interval,
+        policy=args.policy,
+        party_file=args.party_file,
+        random_party=args.random_party,
+        party_seed=args.party_seed,
+    )
 
 
 if __name__ == "__main__":

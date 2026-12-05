@@ -97,6 +97,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | Flag | Effect |
 |---|---|
 | `--autoplay` | Start in Full Autoplay. |
+| `--autoplay-policy NAME` | Autoplay policy: `classic` (default, standard party) or `general` (capability-driven for arbitrary parties). |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. |
 | `--tiles NAME` | Tile set: `ega` (default), `lairware`, `apple2`, `c64`, `mcga` or `ultima5`. |
 | `--music NAME` | Soundtrack: `midi` (default) or `sid` (the C64's). |
@@ -136,7 +137,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | 10 | **Stranded at Death Gulch, late:** the party loses its ship on the Death Gulch side and starves waiting for a pirate ship to capture. |
 | 5 | **Poison:** an early party can't reach a healer in time. |
 
-**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window. A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
+**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--policy general`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative or random parties; `scripts/generate_random_party.py` generates constrained random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
 
 ## Rules decisions
 
