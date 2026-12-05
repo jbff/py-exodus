@@ -155,6 +155,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | No spell menu: cast by the spell's letter from the spell book | C64 |
 | A spell cast in the wrong place or on the wrong target spends its MP and prints `FAILED!`; a heal on a member who can't use it spends its MP for nothing | C64 and LairWare |
 | Mittar, Sanctu and Sanctu Mani roll the C64's dice (16-31 or 48-55, 11-30, 21-100) | C64 (LairWare's each reach one further); a Sanctu Mani of 100 heals 100, not the C64's 0 |
+| Mentar does twice the caster's INT | C64 (LairWare uses INT once) |
 | Druids regain 2 MP per tick | The Book of Lore |
 | New characters own a Dagger and Cloth armour but must ready and wear them | C64 (LairWare readies them) |
 | Names have up to 13 letters, always in capitals | The Book of Lore (LairWare allows 12) |

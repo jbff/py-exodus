@@ -967,7 +967,7 @@ def _lw_projectile_damage(spell: Spell, caster_char: Character) -> int:
 
         case 1: /* Mittar */ Projectile(chnum, RandNum(0, 40) | 0x10);   (C64: rand(40))
         case 5: /* Fulgar */ Projectile(chnum, 75);
-        case 7: /* Mentar */ Projectile(chnum, Player[rosNum][20]);   (INT)
+        case 7: /* Mentar */ Projectile(chnum, Player[rosNum][20]);   (INT; C64: 2 x INT)
         case 11: /* Decorp */ Projectile(chnum, 255);
         case 28: /* Excuun */ Projectile(chnum, 255);
     """
@@ -979,7 +979,9 @@ def _lw_projectile_damage(spell: Spell, caster_char: Character) -> int:
     if spell == Spell.FULGAR:
         return 75
     if spell == Spell.MENTAR:
-        return caster_char.int
+        # C64 Mentar ($555C): its own ASL at $5566 doubles the INT, as Dag
+        # Mentar does (user ruling 2026-12-05; LairWare uses INT once).
+        return caster_char.int * 2
     return 255  # DECORP, EXCUUN
 
 
@@ -1041,7 +1043,7 @@ def _apply_projectile_attack(
         if target_m is not None:
             # LairWare Spell (UltimaSpellCombat.c:202-329) + DamageMonster
             # (734-756): Mittar rand(40) | 0x10 (C64), Fulgar 75 (no fire
-            # resistance), Mentar the caster's INT, Decorp and Excuun 255.
+            # resistance), Mentar twice the caster's INT (C64), Decorp and Excuun 255.
             dmg = _lw_projectile_damage(spell, caster_char)
             _lw_damage_monster(arena, target_m, dmg, caster_char)
             # Message parity (item 3): Java's ``castAt`` logs nothing about

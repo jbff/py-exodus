@@ -191,7 +191,7 @@ def test_wizard_fireball_in_combat(asset_mgr, conflict_map):
 
 
 def test_wizard_psionic_blast_in_combat(asset_mgr, conflict_map):
-    """MENTAR deals damage based on caster's INT."""
+    """MENTAR deals twice the caster's INT (C64 $5566)."""
     party = Party()
     wiz = Character("Wiz", "M", Race.FUZZY, Profession.WIZARD, intelligence=60, mp=50)
     party.add_member(wiz)
@@ -201,13 +201,13 @@ def test_wizard_psionic_blast_in_combat(asset_mgr, conflict_map):
     px, py = arena.player_positions[0]
     m.x = px
     m.y = py - 1
-    m.hp = 100
-    m.max_hp = 100
+    m.hp = 200
+    m.max_hp = 200
 
     res = cast_spell(Spell.MENTAR, caster=party.members[0], target_dir=Direction.NORTH, arena=arena)
     assert res.success
-    assert 32 <= res.damage <= 60
-    assert m.hp == 100 - res.damage
+    assert res.damage == 120
+    assert m.hp == 200 - res.damage
 
 
 def test_wizard_death_bolt_in_combat(asset_mgr, conflict_map):
@@ -1035,11 +1035,11 @@ def test_mentar_max_damage_floor_gone(asset_mgr, conflict_map):
 
     res = cast_spell(Spell.MENTAR, caster=party.members[0], target_dir=Direction.NORTH, arena=arena)
     assert res.success
-    assert res.damage == 15  # maxDamage = intell, floor gone
+    assert res.damage == 30  # 2 x INT (C64 $5566), no floor
 
 
 def test_mentar_damage_is_intell(asset_mgr, conflict_map, monkeypatch):
-    """LW UltimaSpellCombat.c:226: Projectile(chnum, Player[rosNum][20])."""
+    """C64 $5566: Mentar does 2 x INT (LW UltimaSpellCombat.c:226 used INT once)."""
     import py_exodus.combat.magic as magic
 
     party = Party()
@@ -1056,7 +1056,7 @@ def test_mentar_damage_is_intell(asset_mgr, conflict_map, monkeypatch):
     monkeypatch.setattr(magic.random, "randint", lambda a, b, hi=None: 34)
     res = cast_spell(Spell.MENTAR, caster=party.members[0], target_dir=Direction.NORTH, arena=arena)
     assert res.success
-    assert res.damage == 40
+    assert res.damage == 80
 
 
 def test_zxkuqyb_kill_roll_per_monster(asset_mgr, conflict_map, monkeypatch):

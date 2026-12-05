@@ -84,15 +84,15 @@ def test_spell_mittar_damage_is_c64_rand40_or_0x10(asset_mgr, monkeypatch):
     assert arena.monsters[0].hp == 152
 
 
-def test_spell_mentar_damage_is_the_casters_int(asset_mgr, monkeypatch):
-    """UltimaSpellCombat.c:226:
-    `case 7: /* Mentar */ Projectile(chnum, Player[rosNum][20]); break;`
-    Player[20] is INT: the damage is exactly the caster's INT."""
+def test_spell_mentar_damage_is_twice_the_casters_int(asset_mgr, monkeypatch):
+    """C64 Mentar ($555C): `LDY #$14; LDA ($7E),Y; JSR $7027; ASL A` at
+    $5566, so twice the caster's INT (user ruling 2026-12-05). LairWare
+    (UltimaSpellCombat.c:226) uses INT once."""
     arena = _board(asset_mgr, caster=_caster(intelligence=77))
     _randint(monkeypatch, 33)
     res = _cast(arena, Spell.MENTAR, Direction.NORTH)
-    assert res.damage == 77
-    assert arena.monsters[0].hp == 123
+    assert res.damage == 154
+    assert arena.monsters[0].hp == 46
 
 
 @pytest.mark.parametrize("spell", [Spell.DECORP, Spell.EXCUUN])

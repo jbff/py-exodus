@@ -25,6 +25,7 @@ Standing rules for settling them:
 ## 3. Mentar's damage
 - **Source:** c64-u3 SPELLS.md, confirmed at commit 67b4f31: Mentar ($555C) has its own `ASL` ($5566), so it does twice the caster's INT, as Dag Mentar does. LairWare, and py-exodus, use INT once for Mentar.
 - **Could change:** Mentar would hit twice as hard. Autoplay's Wizard uses it; seed check.
+- **Decided 2026-12-05 (user):** the C64's 2 x INT. **Done** (commit of that day). Auto-Combat never casts Mentar, so autoplay is not affected.
 
 ## 4. Druid MP regain
 - **Source:** c64-u3 SURVIVAL_PROGRESSION.md, confirmed at commit 67b4f31: on the C64 a Druid gains +2 MP a tick only while under the lower of its two half-stat caps, then +1 up to the higher. The 1983 manual (both printings) says "Druids regain two points per turn".

@@ -99,7 +99,7 @@ SPELL_EFFECTS: dict[Spell, str] = {
     Spell.SUR_ACRON: "Up one level; from the top, out",
     Spell.FULGAR: "Bolt for 75 damage",
     Spell.DAG_ACRON: "Party to random grass; never aboard ship",
-    Spell.MENTAR: "Bolt for damage equal to the caster's INT",
+    Spell.MENTAR: "Bolt for twice the caster's INT",
     Spell.DAG_LORUM: "Long light, at least 250 turns",
     Spell.FAL_DIVI: "Cast a cleric spell, paying for both",
     Spell.NOXUM: "75 damage to each foe, 3 times in 4",
