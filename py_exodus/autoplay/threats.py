@@ -64,8 +64,10 @@ def lane_tiles_for(
     return out
 
 
-def party_has_alcort(party) -> bool:
-    """A living Cleric or Druid whose MP pool can hold ALCORT (35 MP)."""
+def party_has_alcort(party, policy=None) -> bool:
+    """A living caster whose MP pool can hold ALCORT (35 MP)."""
+    if policy is not None:
+        return policy.party_has_alcort(party)
     return any(
         not m.is_dead()
         and m.profession in (Profession.CLERIC, Profession.DRUID)
