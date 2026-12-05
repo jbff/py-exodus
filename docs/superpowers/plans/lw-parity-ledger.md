@@ -65,6 +65,7 @@ Class a row `keep` (and cite the number) where one of these covers it; never "fi
     - Mentar (item 3): twice the caster's INT, the C64's own `ASL` at $5566 (as Dag Mentar); LairWare INT once. P-03.
     - Food (item 5): the C64's BCD food ($73D1, $7463, $7481): a tenth of a ration a tick, exactly 10 ticks a ration (`Character.food_tenths`, 0-9; the `submorsels` pool is gone and old saves load its whole tenths); at 0.0 a tick starves (5 HP) and the tenths wrap to 9 with the food still 0, so the blow repeats every 10th tick; buying food never touches the tenths. LairWare: 9.9 ticks a ration (`-= 157`) and 5 HP every tick. T-14, T-15, T-16.
     - Dungeon trap square: a dodge prints `EVADED!!` (C64 $8F67) under `ARGH!! A TRAP!!`; py-exodus printed nothing (LairWare's "Evaded!!" sat on its inverted branch). D-13.
+    - Starving and poison (2026-12-05, user): `STARVING!` ($748B) and `POISON!` ($73E6) print each time they bite, one line for each member hit (both sit inside the C64's member loop), in the overworld, Ambrosia, towns, dungeons and combat; py-exodus played the hit sound and took the HP silently. T-16, T-18.
 
 ## Prior ports (already LairWare; re-verify, do not re-port)
 

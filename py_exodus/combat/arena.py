@@ -909,6 +909,10 @@ class CombatArena:
             age(sosaria=False)
         except PartyDeathException:
             pass
+        # STARVING! and POISON! (C64 $748B, $73E6) join the round's lines.
+        take = getattr(self.party, "take_messages", None)
+        if callable(take):
+            self.log_messages.extend(take())
         if not self._get_living_party_members():
             self._evaluate_party_status()
 

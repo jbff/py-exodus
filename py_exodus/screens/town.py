@@ -615,6 +615,7 @@ class TownScreen(BaseScreen):
             self._exodus_castle_ball()
         except PartyDeathException:
             pass
+        self.log_party_messages()  # STARVING!, POISON!
         self.check_party_death()
         if not self.party.is_party_dead():
             self._move_people()

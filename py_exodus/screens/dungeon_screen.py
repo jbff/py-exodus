@@ -627,6 +627,7 @@ class DungeonScreen(BaseScreen):
         keyUp tail for keys without an early return. The encounter roll can
         raise a fight here too."""
         evt = self.state._tick_turn()
+        self.log_party_messages()  # AgeChars precedes the encounter roll
         if evt is not None:
             self._process_event(evt)
         self.check_party_death()
@@ -635,11 +636,15 @@ class DungeonScreen(BaseScreen):
         # Task 2 death flow: pit traps, fountains, and marks apply
         # damage before the event surfaces — a wiped party routes here
         # (Java GameScreen.java:433-446 partyDeath → start screen).
+        if self.party is not None and self.party.is_party_dead():
+            self.log_party_messages()  # the STARVING! or POISON! that did it
         if self.check_party_death():
             return
 
         if evt.message:
             self.text_log.add_message(evt.message)
+        # AgeChars' STARVING! and POISON! (dungeonmech, after the command).
+        self.log_party_messages()
 
         # The dungeon is quiet underfoot, as in the original: steps, turns, ladders and
         # the strange wind make no sound; a wall (NoGo's Bump,

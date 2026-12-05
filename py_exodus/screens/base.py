@@ -102,6 +102,19 @@ class BaseScreen(ABC):
         if audio is not None:
             audio.play_sfx(sfx.WHAT)
 
+    def log_party_messages(self) -> None:
+        """Log the lines the party's AgeChars left (STARVING!, POISON!:
+        C64 $748B, $73E6), one per member hit. Plain log lines: they never
+        wait for a key."""
+        party = getattr(self, "party", None)
+        take = getattr(party, "take_messages", None)
+        text_log = getattr(self, "text_log", None)
+        if not callable(take):
+            return
+        for line in take():
+            if text_log is not None:
+                text_log.add_message(line)
+
     def check_party_death(self) -> bool:
         """Route a fully-dead party to the StartScreen game over.
 
