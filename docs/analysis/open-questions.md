@@ -31,6 +31,7 @@ Standing rules for settling them:
 - **Source:** c64-u3 SURVIVAL_PROGRESSION.md, confirmed at commit 67b4f31: on the C64 a Druid gains +2 MP a tick only while under the lower of its two half-stat caps, then +1 up to the higher. The 1983 manual (both printings) says "Druids regain two points per turn".
 - **Now:** +2 all the way up, the Book of Lore's "Druids regain two points per turn" (user ruling 2026-11-25).
 - **Settle by:** the Book of Lore (a class rule). No seed check: the autoplay party has no Druid.
+- **Decided 2026-12-05 (user):** closed as it is: +2 a tick all the way up, the Book of Lore.
 
 ## 5. Food per ration
 - **Source:** c64-u3 SURVIVAL_PROGRESSION.md, confirmed at commit 67b4f31: 0.10 of a ration a tick, exactly 10 ticks a ration. Once starving, the hundredths keep counting down (buying food never touches them), so STARVING! hits every 10th tick (corrected at commit 5397999), not every tick as in LairWare and py-exodus.
@@ -86,5 +87,5 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Pirate frigate:** the C64 and LairWare leave the empty frigate when the fight starts; py-exodus only on a win, so fleeing leaves none. **Done 2026-12-04:** placed when the fight starts (the chest too).
 - **Time Lord and misty writing:** the C64 clears the square after one use; LairWare and py-exodus show it each time. **Done 2026-12-04:** shown once.
 - **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing. **Done 2026-12-05 (user):** prints EVADED!! ($8F67) under ARGH!! A TRAP!!.
-- **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE.
+- **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE. **Decided 2026-12-05 (user):** it keeps the name UNSPEAKABLE (no change).
 - **Not carried over (C64 bugs):** the Sanctu Mani heal of 100 that heals nothing, WIS wrapping below 5 after Anju Sermani, and the `O` command matching only length and last letter.
