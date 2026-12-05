@@ -34,10 +34,10 @@ FRAME_DT = 1.0 / 60.0
 # each, LairWare's creation budget (UltimaMacIF.c:2373); the batches used
 # 60-point characters until 2026-11-22.
 PARTY_SETUP = (
-    ("SHADOW", "M", "ELF", "THIEF", 15, 25, 5, 5),
-    ("GRUMM", "M", "DWARF", "FIGHTER", 25, 15, 5, 5),
-    ("SERENA", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
-    ("ZIRCON", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
+    ("KESTREL", "M", "ELF", "THIEF", 15, 25, 5, 5),
+    ("GORMLEY", "O", "DWARF", "FIGHTER", 25, 15, 5, 5),
+    ("TANSY", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
+    ("QUIBBLE", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
 )
 
 _ASSETS = None
@@ -64,7 +64,7 @@ def build_party():
     for name, sex, race, prof, s, d, i, w in PARTY_SETUP:
         char = Character(
             name,
-            Sex.MALE if sex == "M" else Sex.FEMALE,
+            Sex(sex),
             Race[race],
             Profession[prof],
             strength=s,

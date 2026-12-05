@@ -32,7 +32,7 @@ def reset_new_game(saves_dir: Path | None = None) -> None:
 
     roster = [
         Character(
-            name, Sex.MALE if sex == "M" else Sex.FEMALE, Race[race], Profession[prof],
+            name, Sex(sex), Race[race], Profession[prof],
             strength=st, dexterity=dx, intelligence=it, wisdom=ws,
         )
         for name, sex, race, prof, st, dx, it, ws in PARTY_SETUP
