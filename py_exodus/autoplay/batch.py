@@ -34,10 +34,10 @@ FRAME_DT = 1.0 / 60.0
 # each, LairWare's creation budget (UltimaMacIF.c:2373); the batches used
 # 60-point characters until 2026-11-22.
 PARTY_SETUP = (
-    ("KESTREL", "M", "ELF", "THIEF", 15, 25, 5, 5),
-    ("GORMLEY", "O", "DWARF", "FIGHTER", 25, 15, 5, 5),
-    ("TANSY", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
-    ("QUIBBLE", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
+    ("KUMPEL", "F", "ELF", "THIEF", 15, 25, 5, 5),
+    ("BUMBLEBEE", "O", "DWARF", "FIGHTER", 25, 15, 5, 5),
+    ("GURL", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
+    ("CUBICAIR", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
 )
 
 _ASSETS = None
