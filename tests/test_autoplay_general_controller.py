@@ -178,3 +178,38 @@ def test_saving_for_alcort_still_lets_non_alcort_healer_cast_sanctu():
     assert key == pygame.K_c
     assert list(ctrl._key_queue) == [pygame.K_2, pygame.K_c, pygame.K_3]
 
+
+def test_ready_for_exodus_saves_mp_for_alcort_instead_of_looping_sanctu():
+    """Live bug (2026-12-05): at Castle Exodus's gate with a poisoned member
+    and an ALCORT caster below 35 MP, _ready_for_exodus used to burn 10 MP on
+    SANCTU every time poison ticked, preventing MP from ever reaching 35."""
+    pygame.init()
+    pygame.font.init()
+    from py_exodus.autoplay.batch import _assets
+
+    am = _assets()
+    for pol in (CLASSIC_POLICY, GENERAL_POLICY):
+        p = _party([
+            (Race.ELF, Profession.THIEF, 15, 25, 5, 5),
+            (Race.DWARF, Profession.FIGHTER, 25, 15, 5, 5),
+            (Race.BOBBIT, Profession.DRUID, 15, 5, 5, 70),
+            (Race.FUZZY, Profession.WIZARD, 15, 5, 25, 5),
+        ])
+        p.members[2].mp = 20  # below ALCORT (35), above SANCTU (10)
+        p.members[0].status = Status.POISONED
+        p.members[0].hp = 140  # hurt by poison, well above 25 HP
+        sm = StateMachine(asset_mgr=am, audio=None)
+        sm.set_screen(OverworldScreen(party=p, asset_mgr=am))
+        ctrl = AutoPlayController(enabled=True, policy=pol)
+
+        # Must pass (wait for 35 MP), NOT cast SANCTU
+        key = ctrl._ready_for_exodus(sm, p)
+        assert key == pygame.K_SPACE
+
+        # Once at 35 MP, casts ALCORT on the poisoned member
+        p.members[2].mp = 35
+        key2 = ctrl._ready_for_exodus(sm, p)
+        assert key2 == pygame.K_c
+        assert list(ctrl._key_queue) == [pygame.K_3, pygame.K_c, pygame.K_h, pygame.K_1]
+
+

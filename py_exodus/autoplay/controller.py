@@ -3523,14 +3523,29 @@ class AutoPlayController:
         return None
 
     def _ready_for_exodus(self, state_machine, party) -> int | None:
-        """At Castle Exodus's gate: everyone to full HP (heal spells while a
-        healer has the MP), then pass turns until every caster's MP is full,
-        then go in (user 2026-11-23). Nothing rests inside the castle, so
-        this is the last refill before the final fight."""
+        """At Castle Exodus's gate: cure poison first (saving the ALCORT
+        caster's MP instead of burning it on Sanctu), then everyone to full
+        HP, then pass turns until every caster's MP is full, then go in
+        (user 2026-11-23). Nothing rests inside the castle, so this is the
+        last refill before the final fight."""
         living = [(i + 1, m) for i, m in enumerate(party.members) if not m.is_dead()]
+        poisoned = [i for i, m in living if m.status == Status.POISONED]
+        if poisoned and self.policy.party_has_alcort(party):
+            alcort = self.policy.find_spell_caster(party, Spell.ALCORT, min_mp=35)
+            if alcort is not None:
+                self._queue_text(
+                    self._cast_text(party, alcort[0], Spell.ALCORT, f"h{poisoned[0]}"),
+                    enter=False,
+                )
+                return self._emit_key(state_machine, pygame.K_c)
+            saving_for_alcort = all(m.hp > 25 for _, m in living)
+        else:
+            saving_for_alcort = False
         hurt = [(i, m) for i, m in living if m.hp < m.max_hp]
         if hurt:
-            healer_hit = self.policy.find_spell_caster(party, Spell.SANCTU, min_mp=10)
+            healer_hit = self.policy.find_spell_caster(
+                party, Spell.SANCTU, min_mp=10, exclude_alcort_savers=saving_for_alcort
+            )
             if healer_hit is not None:
                 patient = min(hurt, key=lambda im: im[1].hp / max(1, im[1].max_hp))[0]
                 self._queue_text(self._cast_text(party, healer_hit[0], Spell.SANCTU, f"c{patient}"), enter=False)
