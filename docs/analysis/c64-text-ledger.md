@@ -140,6 +140,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 | `MISTY WRITING:` $8E5E | `Misty Writings: X` | `MISTY WRITING:` / the line | world/dungeon.py |
 | Time Lord $8EA0 | `You see a vision of the Time Lord. He says... There is only one way. ...` | the C64's, reflowed | world/dungeon.py |
 | `ARGH!! A TRAP!!` $8F45 | `Pit!` | C64 | world/dungeon.py |
+| `EVADED!!` $8F67 | (nothing) | C64, after `ARGH!! A TRAP!!` when the first member dodges (2026-12-05) | world/dungeon.py |
 | `A FOUNTAIN, WHO / WILL DRINK? - ` $8FA4 | `A fountain, who will drink? (1-4):` | C64 | dungeon_screen.py |
 | `CAN'T!` $8FE7 | `Can't` | C64 | world/dungeon.py, dungeon_screen.py |
 | `AH! THAT'S NICE!` (cure), `YUCK! HORRIBLE!` (poison), `HOW WONDERFUL!` (heal), `ARGH! BLAH! YUK!` (acid) $900E-$9092 | `Hmmm--Delicious!`, `Argh-Choke-Gasp!`, `Ahh-Refreshing!`, `Bleck--Nasty!` | C64 (LairWare's fountain cases give the mapping) | world/dungeon.py |

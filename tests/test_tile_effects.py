@@ -751,7 +751,7 @@ def test_dungeon_pit_trap_evaded_by_the_first_members_roll():
         )
         evt = state.move_forward()
         assert evt.type == DungeonEventType.PIT_TRAP
-        assert evt.message == "ARGH!! A TRAP!!"
+        assert evt.message == "ARGH!! A TRAP!!\nEVADED!!"  # C64 $8F67
         assert all(m.hp == 100 for m in party.members)
         assert dmap.get_tile(5, 4, z) is DungeonTile.NOTHING
 

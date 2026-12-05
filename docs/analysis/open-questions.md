@@ -77,7 +77,7 @@ Standing rules for settling them:
 - Go through it with the user, entry by entry, and decide which should change.
 
 ## 9. Smaller C64 differences (c64-u3 commits 67b4f31 and 5397999, checked against py-exodus 2026-12-04)
-Each is the C64's behaviour against py-exodus's (which follows LairWare unless noted). **Ruled 2026-12-04 (user): follow the C64** for failed spells, gremlins, force fields, the wind roll, starting gear, the pirate frigate, and the Time Lord and misty writing (shown once). Still open: the trap EVADED!! message and the name of Wizard spell P.
+Each is the C64's behaviour against py-exodus's (which follows LairWare unless noted). **Ruled 2026-12-04 (user): follow the C64** for failed spells, gremlins, force fields, the wind roll, starting gear, the pirate frigate, and the Time Lord and misty writing (shown once). The trap EVADED!! message and the name of Wizard spell P were decided 2026-12-05 (below).
 - **Failed spells:** the C64 and LairWare take the MP first, then print FAILED! for a wrong place or target. py-exodus refuses the cast first at no cost (ledger P-14, kept by an earlier ruling). **Done 2026-12-04:** follows the C64 (MP spent, FAILED!).
 - **Gremlins:** the C64 takes 100 rations; a victim with fewer starves on the spot (food to 0, 5 HP). py-exodus takes food without that. The C64 does nothing when the chosen member is dead; py-exodus still prints GREMLINS!. **Done 2026-12-04:** follows the C64.
 - **Force field:** the C64 checks every member in party order, the dead included; the first without the Mark of Force takes 99 damage and the move fails, on every try. py-exodus checks only the living. **Done 2026-12-04:** follows the C64.
@@ -85,6 +85,6 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Starting gear:** the C64 starts the dagger and cloth armour unreadied; LairWare and py-exodus ready them. **Done 2026-12-04:** follows the C64; autoplay readies them at once.
 - **Pirate frigate:** the C64 and LairWare leave the empty frigate when the fight starts; py-exodus only on a win, so fleeing leaves none. **Done 2026-12-04:** placed when the fight starts (the chest too).
 - **Time Lord and misty writing:** the C64 clears the square after one use; LairWare and py-exodus show it each time. **Done 2026-12-04:** shown once.
-- **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing.
+- **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing. **Done 2026-12-05 (user):** prints EVADED!! ($8F67) under ARGH!! A TRAP!!.
 - **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE.
 - **Not carried over (C64 bugs):** the Sanctu Mani heal of 100 that heals nothing, WIS wrapping below 5 after Anju Sermani, and the `O` command matching only length and last letter.

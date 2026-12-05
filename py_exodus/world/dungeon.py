@@ -1205,6 +1205,7 @@ class DungeonState:
         if target_tile == DungeonTile.PIT_TRAP:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
             cue(sfx.STEP)  # ARGH!! A TRAP!!: one tick ($F6, $8F5B)
+            trap_message = "ARGH!! A TRAP!!"  # C64 $8F45
             try:
                 if self.party is not None and self.party.members:
                     from py_exodus.world.chests import c64_bomb_damage, disarm_factor
@@ -1213,7 +1214,10 @@ class DungeonState:
                     # C64 $8F62 -> $7425: dodged when the roll is under
                     # the threshold; else the bomb at $5BA9 with this
                     # level's term (user ruling 2026-12-02).
-                    if self.rng.randint(0, 255) >= disarm_factor(lead):
+                    if self.rng.randint(0, 255) < disarm_factor(lead):
+                        # C64 $8F67 (user ruling 2026-12-05).
+                        trap_message += "\nEVADED!!"
+                    else:
                         for member in list(self.party.members):
                             if member.is_disabled():
                                 continue
@@ -1230,7 +1234,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.PIT_TRAP,
-                    message="ARGH!! A TRAP!!",  # C64 $8F45
+                    message=trap_message,
                     x=self.x,
                     y=self.y,
                     z=self.z,
