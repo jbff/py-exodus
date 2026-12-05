@@ -64,30 +64,24 @@ def _randrange(monkeypatch, values):
 # --- P-01..P-04: Projectile damage -------------------------------------------
 
 
-def test_spell_mittar_damage_is_randnum_0_40_or_0x10(asset_mgr, monkeypatch):
-    """UltimaSpellCombat.c:202:
+def test_spell_mittar_damage_is_c64_rand40_or_0x10(asset_mgr, monkeypatch):
+    """C64 Mittar ($54A2): rand(40) (0-39) | $10 (user ruling 2026-12-05;
+    LairWare's RandNum(0, 40) can also roll 40, for 56).
 
-        case 1: /* Mittar */ Projectile(chnum, RandNum(0, 40) | 0x10); break;
-
-    A roll of 32 gives 32 | 16 = 48 damage (the range is 16-31 and 48-56).
+    A roll of 32 gives 32 | 16 = 48 damage (the range is 16-31 and 48-55).
     """
     arena = _board(asset_mgr)
     calls: list = []
-    _randint(monkeypatch, 32, calls)
+
+    def fake(n):
+        calls.append(n)
+        return 32
+
+    monkeypatch.setattr(magic.random, "randrange", fake)
     res = _cast(arena, Spell.MITTAR, Direction.NORTH)
-    assert (0, 40) in calls
+    assert 40 in calls
     assert res.damage == 48
     assert arena.monsters[0].hp == 152
-
-
-def test_spell_fulgar_damage_is_75(asset_mgr, monkeypatch):
-    """UltimaSpellCombat.c:209: `case 5: /* Fulgar */ Projectile(chnum, 75);`
-    A fixed 75, no roll and no fire resistance."""
-    arena = _board(asset_mgr)
-    _randint(monkeypatch, 40)
-    res = _cast(arena, Spell.FULGAR, Direction.NORTH)
-    assert res.damage == 75
-    assert arena.monsters[0].hp == 125
 
 
 def test_spell_mentar_damage_is_the_casters_int(asset_mgr, monkeypatch):

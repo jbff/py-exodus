@@ -92,10 +92,10 @@ def test_cleric_cure_poison():
 
 
 def test_cleric_major_heal():
-    """SANCTU_MANI (and alias SURMAND) heals 20-100, capped at max HP.
+    """SANCTU_MANI (and alias SURMAND) heals 21-100 (C64), capped at max HP.
 
     USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): no longer a full restore
-    to max HP; the heal is randint(0,80)+20 clamped at missing HP (GBC
+    to max HP; the heal is rand(80)+21 (C64, 2026-12-05) clamped at missing HP (GBC
     menucmd.c:1337-1420; LW UltimaSpellCombat.c:277-348).
     """
     c = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC)
@@ -105,7 +105,7 @@ def test_cleric_major_heal():
     with seeded_random_state(101):
         res = cast_spell(Spell.SANCTU_MANI, caster=c, target_member=target)
     assert res.success
-    assert 20 <= res.healed <= 100
+    assert 21 <= res.healed <= 100
     assert target.hp == 20 + res.healed <= 120
 
 
@@ -146,7 +146,7 @@ def test_cleric_recall_ashes():
 
 
 def test_wizard_magic_missile_in_combat(asset_mgr, conflict_map):
-    """MITTAR deals RandNum(0, 40) | 0x10 (LW UltimaSpellCombat.c:202)."""
+    """MITTAR deals rand(40) | 0x10 (C64 $54A2): 16-31 or 48-55."""
     party = Party()
     wiz = Character("Wiz", "M", Race.FUZZY, Profession.WIZARD, intelligence=50, mp=50)
     party.add_member(wiz)
@@ -167,7 +167,7 @@ def test_wizard_magic_missile_in_combat(asset_mgr, conflict_map):
 
     res = cast_spell(Spell.MITTAR, caster=party.members[0], target_dir=Direction.NORTH, arena=arena)
     assert res.success
-    assert res.damage in {v | 0x10 for v in range(41)}
+    assert res.damage in {v | 0x10 for v in range(40)}
     assert m.hp == max(0, initial_hp - res.damage)
 
 
@@ -991,16 +991,14 @@ def test_appar_unem_prompt_flow_never_asks_direction():
 
 # --- Task 11: exact Java spell-table rows (audit Part 1) ---
 
-def test_sanctu_heals_java_range():
-    """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the Java Party.java:417
-    heal (75 + rand.nextInt(256) % 25) is replaced by GBC's randint(0,20)+10,
-    still capped at missing HP (GBC menucmd.c:1337-1420; LW
-    UltimaSpellCombat.c:277-348)."""
+def test_sanctu_heals_c64_range():
+    """C64 Sanctu ($5668): rand(20) + 10 + carry = 11-30, capped at missing HP
+    (user ruling 2026-12-05)."""
     import py_exodus.combat.magic as magic
 
     c = Character("Cleric1", "F", Race.BOBBIT, Profession.CLERIC, mp=20, hp=50, max_hp=200)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(magic.random, "randint", lambda a, b: b)  # 20 → +10 = 30
+        mp.setattr(magic.random, "randrange", lambda n: n - 1)  # 19 -> 30
         res = cast_spell(Spell.SANCTU, caster=c, party=None, target_member=c)
         assert res.success
         assert res.healed == 30
@@ -1008,14 +1006,14 @@ def test_sanctu_heals_java_range():
 
     c2 = Character("Cleric2", "F", Race.BOBBIT, Profession.CLERIC, mp=20, hp=50, max_hp=200)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(magic.random, "randint", lambda a, b: a)  # 0 → +10 = 10
+        mp.setattr(magic.random, "randrange", lambda n: 0)  # 0 -> 11
         cast_spell(Spell.SANCTU, caster=c2, party=None, target_member=c2)
-        assert c2.hp == 60  # 50 + 10
+        assert c2.hp == 61
 
     # Capped at missing health
     c3 = Character("Cleric3", "F", Race.BOBBIT, Profession.CLERIC, mp=20, hp=95, max_hp=100)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(magic.random, "randint", lambda a, b: b)
+        mp.setattr(magic.random, "randrange", lambda n: n - 1)
         cast_spell(Spell.SANCTU, caster=c3, party=None, target_member=c3)
         assert c3.hp == 100
 
@@ -1247,8 +1245,8 @@ def test_dag_acron_rejected_off_the_world_map():
 # (GBC menucmd.c:1337-1420; LW UltimaSpellCombat.c:277-348)
 
 
-def test_sanctu_heal_band_10_to_30():
-    """SANCTU heals randint(0,20)+10 = 10..30, never clamped when missing >= 30."""
+def test_sanctu_heal_band_11_to_30():
+    """SANCTU heals rand(20)+11 = 11..30 (C64), never clamped when missing >= 30."""
     caster = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC, mp=9999, max_mp=9999)
     amounts = []
     with seeded_random_state(7):
@@ -1258,8 +1256,8 @@ def test_sanctu_heal_band_10_to_30():
             assert res.success
             amounts.append(res.healed)
             assert target.hp == 1 + res.healed
-    assert all(10 <= a <= 30 for a in amounts)
-    assert min(amounts) == 10
+    assert all(11 <= a <= 30 for a in amounts)
+    assert min(amounts) == 11
     assert max(amounts) == 30
 
 
@@ -1275,8 +1273,9 @@ def test_sanctu_heal_clamped_to_missing_hp():
             assert target.hp <= 100
 
 
-def test_sanctum_mani_band_20_to_100():
-    """SANCTU_MANI heals randint(0,80)+20 = 20..100, capped at max HP."""
+def test_sanctum_mani_band_21_to_100():
+    """SANCTU_MANI heals rand(80)+21 = 21..100 (C64, without its 100-heals-0
+    bug), capped at max HP."""
     caster = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC, mp=9999, max_mp=9999)
     amounts = []
     with seeded_random_state(13):
@@ -1287,8 +1286,8 @@ def test_sanctum_mani_band_20_to_100():
             assert res.success
             amounts.append(res.healed)
             assert target.hp == 1 + res.healed
-    assert all(20 <= a <= 100 for a in amounts)
-    assert min(amounts) == 20
+    assert all(21 <= a <= 100 for a in amounts)
+    assert min(amounts) == 21
     assert max(amounts) == 100
 
 

@@ -580,11 +580,10 @@ def _apply_spell_effect(
     """Dispatch and execute specific spell mechanics."""
     # --- Clerical Prayer Spells ---
     if spell == Spell.SANCTU:
-        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): heal is
-        # randint(0, 20) + 10 (10-30), still clamped at missing HP, replacing
-        # the Java Party.java:417-419 dice 75 + (rand.nextInt(256) % 25).
-        # (GBC menucmd.c:1337-1420; LW UltimaSpellCombat.c:277-348)
-        amount = min(target_char.max_hp - target_char.hp, random.randint(0, 20) + 10)
+        # C64 Sanctu ($5668): rand(20) (0-19) + 10 + the RNG's carry, so
+        # 11-30 (user ruling 2026-12-05, replacing LairWare's 10-30), clamped
+        # at missing HP.
+        amount = min(target_char.max_hp - target_char.hp, random.randrange(20) + 11)
         target_char.hp += amount
         return SpellResult(
             success=True,
@@ -602,11 +601,11 @@ def _apply_spell_effect(
         )
 
     if spell == Spell.SANCTU_MANI:
-        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): heal is
-        # randint(0, 80) + 20 (20-100), capped at max HP, replacing the
-        # full-restore-to-max behaviour. (GBC menucmd.c:1337-1420; LW
-        # UltimaSpellCombat.c:277-348)
-        amount = min(target_char.max_hp - target_char.hp, random.randint(0, 80) + 20)
+        # C64 Sanctu Mani ($571F): rand(80) (0-79) + 20 + the RNG's carry, so
+        # 21-100 (user ruling 2026-12-05, replacing LairWare's 20-100),
+        # capped at max HP. The C64's BCD conversion turns a heal of 100 into
+        # 0; py-exodus heals the full 100.
+        amount = min(target_char.max_hp - target_char.hp, random.randrange(80) + 21)
         target_char.hp += amount
         return SpellResult(
             success=True,
@@ -966,14 +965,17 @@ def _lw_projectile_damage(spell: Spell, caster_char: Character) -> int:
     """LairWare Spell (UltimaSpellCombat.c:202-329): the damage each bolt
     hands to Projectile.
 
-        case 1: /* Mittar */ Projectile(chnum, RandNum(0, 40) | 0x10);
+        case 1: /* Mittar */ Projectile(chnum, RandNum(0, 40) | 0x10);   (C64: rand(40))
         case 5: /* Fulgar */ Projectile(chnum, 75);
         case 7: /* Mentar */ Projectile(chnum, Player[rosNum][20]);   (INT)
         case 11: /* Decorp */ Projectile(chnum, 255);
         case 28: /* Excuun */ Projectile(chnum, 255);
     """
     if spell == Spell.MITTAR:
-        return random.randint(0, 40) | 0x10
+        # C64 Mittar ($54A2): rand(40) (0-39) | $10, so 16-31 or 48-55 (user
+        # ruling 2026-12-05, replacing LairWare's RandNum(0, 40), which can
+        # reach 56).
+        return random.randrange(40) | 0x10
     if spell == Spell.FULGAR:
         return 75
     if spell == Spell.MENTAR:
@@ -1038,7 +1040,7 @@ def _apply_projectile_attack(
 
         if target_m is not None:
             # LairWare Spell (UltimaSpellCombat.c:202-329) + DamageMonster
-            # (734-756): Mittar RandNum(0, 40) | 0x10, Fulgar 75 (no fire
+            # (734-756): Mittar rand(40) | 0x10 (C64), Fulgar 75 (no fire
             # resistance), Mentar the caster's INT, Decorp and Excuun 255.
             dmg = _lw_projectile_damage(spell, caster_char)
             _lw_damage_monster(arena, target_m, dmg, caster_char)

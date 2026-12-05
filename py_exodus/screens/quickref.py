@@ -93,7 +93,7 @@ PLACES: tuple[tuple[str, str, tuple[int, int, int]], ...] = (
 #: One line per spell, from the rules as combat/magic.py works them.
 SPELL_EFFECTS: dict[Spell, str] = {
     Spell.REPOND: "Kills orcs 3 in 4; half the time, one try a fight",
-    Spell.MITTAR: "Bolt for 16-31 or 48-56 damage",
+    Spell.MITTAR: "Bolt for 16-31 or 48-55 damage",
     Spell.LORUM: "Light for 10 turns, unless a longer light is lit",
     Spell.DOR_ACRON: "Down one level (not from the lowest)",
     Spell.SUR_ACRON: "Up one level; from the top, out",
@@ -110,7 +110,7 @@ SPELL_EFFECTS: dict[Spell, str] = {
     Spell.UNSPEAKABLE: "Kills each foe, 3 times in 4",
     Spell.PONTORI: "Kills skeletons 3 in 4; half the time, one try a fight",
     Spell.APPAR_UNEM: "Opens a chest untrapped; fails 1 time in 4",
-    Spell.SANCTU: "Heals one member 10-30 HP",
+    Spell.SANCTU: "Heals one member 11-30 HP",
     Spell.LUMINAE: "Light for 10 turns, unless a longer light is lit",
     Spell.REC_SU: "Up one level; from the top, out",
     Spell.REC_DU: "Down one level (not from the lowest)",
@@ -118,7 +118,7 @@ SPELL_EFFECTS: dict[Spell, str] = {
     Spell.ALCORT: "Cures poison",
     Spell.SEQUITU: "Out of the dungeon",
     Spell.SOMINAE: "Long light, at least 250 turns",
-    Spell.SANCTU_MANI: "Heals one member 20-100 HP",
+    Spell.SANCTU_MANI: "Heals one member 21-100 HP",
     Spell.VIEDA: "Shows the whole map, as a gem does",
     Spell.EXCUUN: "Bolt that kills (255 damage)",
     Spell.SURMANDUM: "Raises the dead; 1 in 4 turn to ashes",

@@ -20,6 +20,7 @@ Standing rules for settling them:
   - Sanctu Mani: `rand(80)` + 20 + carry, so 21-100. A heal of exactly 100 converts to 00 and heals nothing (a 1-in-80 bug).
 - **Now:** LairWare's: Mittar 16-31 or 48-56, Sanctu 10-30, Sanctu Mani 20-100.
 - **Could change:** a point at the top or bottom end. Small; seed check. The Sanctu Mani 100 bug looks like one to leave out.
+- **Decided 2026-12-05 (user):** the C64's dice, without the Sanctu Mani bug (a roll of 100 heals 100). **Done** (commit of that day).
 
 ## 3. Mentar's damage
 - **Source:** c64-u3 SPELLS.md, confirmed at commit 67b4f31: Mentar ($555C) has its own `ASL` ($5566), so it does twice the caster's INT, as Dag Mentar does. LairWare, and py-exodus, use INT once for Mentar.

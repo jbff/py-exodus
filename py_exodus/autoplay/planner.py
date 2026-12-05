@@ -551,7 +551,7 @@ def optional_purchase_ok(party: Party, price: int) -> bool:
 
 # A town Healer's Heal: HP to max for 200 gold (LairWare UltimaMisc.c:
 # 1726-1777, choice b, FULLHEAL). Paid only for a member missing at least
-# PAID_HEAL_MIN_LOSS HP: Sanctu heals 10-30 for 10 MP, so 200 HP is ~10
+# PAID_HEAL_MIN_LOSS HP: Sanctu heals 11-30 for 10 MP, so 200 HP is ~10
 # casts and ~100 turns of MP regen; smaller wounds keep the spells and rest.
 HEALER_HEAL_PRICE = 200
 PAID_HEAL_MIN_LOSS = 200
