@@ -107,3 +107,8 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
   - Ensure `apple2` tiles are the unwarped Apple II tiles (not the TV/NTSC-warped ones from LairWare).
   - Consider keeping only `ega` and `c64` (dropping `mcga` and `ultima5` as well, and possibly `apple2` depending on the call above).
 
+## 11. Natural indoor resting when no `SANCTU` caster is available (queued 2026-12-06)
+- **Source:** user (2026-12-06), observed on a truly-random party whose Cleric rolled `WIS = 9` (`max_mp = 9 < 10`).
+- **Now:** `_can_rest_indoors` (`py_exodus/autoplay/controller.py`) requires `bool(self.policy.rod_healers(party))` (`max_mp >= 10`), so a party with no `SANCTU` caster leaves town at low HP (e.g. 1 HP after resurrection) instead of resting indoors.
+- **Idea:** When `rod_healers` is empty, allow indoor `SPACE` resting for natural regen (+1 HP per 10 turns at 1 food per 10 turns per living member) as long as nobody is poisoned and everyone holds enough food above a safety floor to cover the HP gap.
+
