@@ -99,3 +99,11 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing. **Done 2026-12-05 (user):** prints EVADED!! ($8F67) under ARGH!! A TRAP!!.
 - **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE. **Decided 2026-12-05 (user):** it keeps the name UNSPEAKABLE (no change).
 - **Not carried over (C64 bugs):** the Sanctu Mani heal of 100 that heals nothing, WIS wrapping below 5 after Anju Sermani, and the `O` command matching only length and last letter.
+
+## 10. Pre-1.0 tileset cleanup (queued 2026-12-06)
+- **Source:** user (2026-12-06).
+- **Items to consider before 1.0:**
+  - Remove the `lairware` tileset.
+  - Ensure `apple2` tiles are the unwarped Apple II tiles (not the TV/NTSC-warped ones from LairWare).
+  - Consider keeping only `ega` and `c64` (dropping `mcga` and `ultima5` as well, and possibly `apple2` depending on the call above).
+
