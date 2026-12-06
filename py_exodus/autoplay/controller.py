@@ -1403,18 +1403,6 @@ class AutoPlayController:
         # and back in forever. Penned ones (shop merchants) stay avoided.
         danger = pen_danger if roamers_ok else full_danger
         self._town_danger_tiles = danger
-        # Lord British raises max HP without healing (LairWare Transact,
-        # UltimaMain.c:2373-2380), so level first, rest after.
-        british_levels = map_id == 1 and any(self._can_level_at_british(m) for m in party.members)
-        if (
-            (map_id not in _UNSAFE_REST_TOWN_MAPS or self._dg_rest_spot(map_id, px, py))
-            and (px, py) not in full_danger
-            and not british_levels
-            and self._paid_heal_idx is None
-            and self._town_heal_due(screen, party)
-            and self._can_rest_indoors(party, goal)
-        ):
-            return self._emit_key(state_machine, pygame.K_SPACE)
         # EXODUS (Castle of Death): the Cards, while a living member holds
         # every one still to insert. The dead insert nothing (LairWare
         # CheckAlive), so with the only holder dead the town logic below
@@ -1919,6 +1907,18 @@ class AutoPlayController:
             # No goal route kept clear of a roaming hostile: try once more
             # with only the people in the way before giving up on the town.
             return self._step_town(state_machine, screen, party, px, py, goal, roamers_ok=True)
+
+        # Walk-while-healing (user idea 2026-12-05): town errands ran first
+        # while _step_2d cast SANCTU/ALCORT opportunistically as MP came in;
+        # now finish any remaining indoor rest before exiting.
+        if (
+            (map_id not in _UNSAFE_REST_TOWN_MAPS or self._dg_rest_spot(map_id, px, py))
+            and (px, py) not in full_danger
+            and self._paid_heal_idx is None
+            and self._town_heal_due(screen, party)
+            and self._can_rest_indoors(party, goal)
+        ):
+            return self._emit_key(state_machine, pygame.K_SPACE)
 
         # Default in town: walk to nearest exit border (e.g. Britain's east gate)
         return self._walk_out_of_town(state_machine, gmap, party, px, py, npc_tiles)

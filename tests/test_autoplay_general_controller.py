@@ -213,3 +213,40 @@ def test_ready_for_exodus_saves_mp_for_alcort_instead_of_looping_sanctu():
         assert list(ctrl._key_queue) == [pygame.K_3, pygame.K_c, pygame.K_h, pygame.K_1]
 
 
+def test_town_walks_to_errand_before_resting_for_mp():
+    """Walk-while-healing (2026-12-05): when hurt in town with a town errand
+    (e.g. OUTFIT_BRITAIN) and the healer at 0 MP, walk toward the errand first
+    (regenerating MP along the way) instead of pressing SPACE at the gate."""
+    pygame.init()
+    pygame.font.init()
+    from py_exodus.autoplay.batch import _assets
+    from py_exodus.screens.town import TownScreen
+
+    am = _assets()
+    p = _party([
+        (Race.ELF, Profession.THIEF, 15, 25, 5, 5),
+        (Race.DWARF, Profession.FIGHTER, 25, 15, 5, 5),
+        (Race.BOBBIT, Profession.CLERIC, 15, 5, 5, 25),
+        (Race.FUZZY, Profession.WIZARD, 15, 5, 25, 5),
+    ])
+    for m in p.members:
+        m.ready_weapon(1)
+        m.wear_armor(1)
+        m.hp = 80  # < 70% of 150 -> _town_heal_due is True
+        m.food = 200
+        m.gold = 0
+    p.members[0].gold = 400  # enough for Bow without needing Join Gold first
+    p.members[2].mp = 0  # Cleric needs MP regen
+    # Town 3 (Britain), party has gold for weapon upgrade -> OUTFIT_BRITAIN errand
+    sm = StateMachine(asset_mgr=am, audio=None)
+    town = TownScreen(party=p, map_id=3, asset_mgr=am)
+    sm.set_screen(town)
+    sm.autoplay_enabled = True
+
+    ctrl = AutoPlayController(enabled=True, policy=GENERAL_POLICY)
+    key = ctrl.step(sm)
+    assert key != pygame.K_SPACE
+    assert key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT)
+
+
+
