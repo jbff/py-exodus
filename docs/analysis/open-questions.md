@@ -112,3 +112,11 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Now:** `_can_rest_indoors` (`py_exodus/autoplay/controller.py`) requires `bool(self.policy.rod_healers(party))` (`max_mp >= 10`), so a party with no `SANCTU` caster leaves town at low HP (e.g. 1 HP after resurrection) instead of resting indoors.
 - **Idea:** When `rod_healers` is empty, allow indoor `SPACE` resting for natural regen (+1 HP per 10 turns at 1 food per 10 turns per living member) as long as nobody is poisoned and everyone holds enough food above a safety floor to cover the HP gap.
 
+## 12. Across-the-counter steal raid strategy & optimal alternate stealer (queued 2026-12-06)
+- **Source:** user (2026-12-06).
+- **Code facts (`special_commands.py`, town maps):**
+  - Steal factor: `Thief = DEX + 129` (89.1% at 99 DEX); `Alchemist / Barbarian / Ranger / Illusionist = DEX + 65` (64.1% at 99 DEX); all others `= DEX` (38.7% at 99 DEX).
+  - Steal succeeds with **0 traps** and **0 keys**; failed steals are silent (`FAILED!`) 75% of the time and aggro guards (`WATCH OUT!`) 25% of the time (2.7% aggro/attempt for 99-DEX Thief vs 9.0% for 99-DEX half-thief).
+  - Reachable across-the-counter chests with **0 keys**: **Devil Guard (`devil.json`) = 15**, **Montor East (`montor_e.json`) = 15**, **Death Gulch (`death.json`) = 14** (28 total behind locked doors), **Montor West (`montor_w.json`) = 12**, **Britain (`lcb.json`) = 9**, **Dawn (`dawn.json`) = 9**.
+- **To consider / simulate:** Compare Death Gulch `G`-raids against a 0-key, 0-trap, 0-bribe across-the-counter steal loop (e.g. Devil Guard or Montor East+West, exiting on `WATCH OUT!` or fighting off guards late-game) for both a 99-DEX Thief and an optimal alternate stealer (Elf/Fuzzy Ranger or Barbarian at 99 DEX).
+
