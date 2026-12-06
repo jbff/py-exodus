@@ -120,3 +120,7 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
   - Reachable across-the-counter chests with **0 keys**: **Devil Guard (`devil.json`) = 15**, **Montor East (`montor_e.json`) = 15**, **Death Gulch (`death.json`) = 14** (28 total behind locked doors), **Montor West (`montor_w.json`) = 12**, **Britain (`lcb.json`) = 9**, **Dawn (`dawn.json`) = 9**.
 - **To consider / simulate:** Compare Death Gulch `G`-raids against a 0-key, 0-trap, 0-bribe across-the-counter steal loop (e.g. Devil Guard or Montor East+West, exiting on `WATCH OUT!` or fighting off guards late-game) for both a 99-DEX Thief and an optimal alternate stealer (Elf/Fuzzy Ranger or Barbarian at 99 DEX).
 
+## 13. Exodus vanquishing red burst under C64 tiles (queued 2026-12-06)
+- **Source:** user (2026-12-06).
+- **Issue:** When vanquishing Exodus with `--tiles c64`, the explosion on the Exodus tiles uses the EGA / custom red burst instead of the C64 original's red burst.
+
