@@ -186,5 +186,6 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Now:** a headless game takes 7-9 minutes on one core.
 - **Profile (seed 3, 20,000 steps, 2026-12-07):** the 2D path search (`nav.find_2d_step_and_cost`) is two thirds of the time, nearly all of it asking whether a tile can be entered (`renderer.can_move_to`, 12 million calls); a quarter of the whole run was IntFlag's `&` on the tile flags. Town steps (walking out, raids) search most. The dungeon path search is about a tenth; the planner's goal about a twentieth.
 - **Done 2026-12-07:** the tile flags are tested as plain ints.
-- **To do:** search each map's passable tiles once a step rather than once per search (or keep them while nothing moved); stop reading each tile twice and lower-casing its name on every visit. Check each change by playing a seed before and after and comparing the traces row for row.
+- **Done 2026-12-07:** the path search works out what each kind of tile answers once per search, and reads the people and parked frigates once (`nav.passable_fn`). Seeds 3 and 7 in both raid modes play the same traces, about a quarter faster (Death Gulch 180-190 s to 127-145 s a game; dungeon 92-127 s to 79-86 s).
+- **To do:** keep a path between steps while nothing has moved (the biggest win left, and the one most able to change play). Check each change by playing a seed before and after and comparing the traces row for row.
 

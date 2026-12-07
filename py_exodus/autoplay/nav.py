@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from py_exodus.constants import Direction, Transport
+from py_exodus.constants import Direction, TileAttrib, Transport
 from py_exodus.entities.party import headwind, objects_on
 from py_exodus.screens.overworld import can_move_to
 from py_exodus.world import tile_effects
@@ -18,6 +18,8 @@ if TYPE_CHECKING:
     from py_exodus.entities.party import Party
     from py_exodus.world.map import DungeonMap, GameMap
 
+_SNAKE = int(TileAttrib.SNAKE)
+_CREATUREUNWALKABLE = int(TileAttrib.CREATUREUNWALKABLE)
 _CARDINALS = (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)
 _BLOCKED_DUNGEON_TILES = frozenset({DungeonTile.WALL, DungeonTile.FIELD_ENERGY})
 _LADDER_DOWN_TILES = frozenset({DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN})
@@ -50,6 +52,112 @@ def locked_door_passable(game_map, x: int, y: int, transport: Transport, party=N
             return transport == Transport.FOOT  # opens to grass
         return can_move_to(game_map, wx, y, transport=transport, party=party)
     return transport == Transport.FOOT
+
+
+def _reference_passable(game_map, x, y, transport, party, allow_locked_doors, has_fire, has_force) -> bool:
+    """The path search's rule for entering (x, y), spelled out with
+    can_move_to. ``passable_fn`` gives the same answers faster; the tests
+    hold the two together."""
+    t = game_map.get_tile(x, y)
+    tname = str(getattr(t, "name", "")).lower() if t else ""
+    if tname in ("lava", "fire") and not has_fire:
+        return False
+    if tname in ("energy_field", "force_field") and not has_force:
+        return False
+    # The castle gate tiles are walkable (LairWare ValidDir) but send the
+    # party to a random grass tile (HandleMoonStep): never path over one.
+    if tname == "moongate":
+        return False
+    if can_move_to(game_map, x, y, transport=transport, party=party):
+        return True
+    if allow_locked_doors and t is not None and tname == "locked_door":
+        return locked_door_passable(game_map, x, y, transport, party)
+    return False
+
+
+# What a kind of tile answers for one search (see passable_fn).
+_NEVER, _ALWAYS, _UNLESS_NPC, _ONLY_ON_FRIGATE = range(4)
+
+
+def passable_fn(game_map, transport, party, allow_locked_doors: bool = False):
+    """``passable(x, y)`` for one path search: may the party enter the
+    in-bounds tile (x, y)? The rule is ``_reference_passable``'s.
+
+    A search asks this a thousand times, so what depends only on the kind
+    of tile, the transport and the party's Marks is worked out once per
+    kind; the people and parked frigates on the map are read once per
+    search (profile 2026-12-07: this question was over half of a headless
+    game)."""
+    if isinstance(transport, str) and not isinstance(transport, Transport):
+        t_str = transport.strip().lower()
+        transport = (
+            Transport.SHIP if t_str == "ship"
+            else Transport.HORSE if t_str == "horse"
+            else Transport.FOOT
+        )
+    ship = transport == Transport.SHIP
+    horse = transport == Transport.HORSE
+    has_fire = party is not None and any(not m.is_dead() and m.marks[1] > 0 for m in party.members)
+    # Mark of Force is marks[3]; energy fields pass only when EVERY
+    # member carries it (world/tile_effects.py).
+    has_force = tile_effects.all_members_mark_of_force(party)
+    any_force = tile_effects.party_has_mark_of_force(party)
+    frigates = {
+        (obj.get("x"), obj.get("y"))
+        for obj in objects_on(party, game_map)
+        if str(obj.get("tile", "")).lower() == "frigate"
+    }
+    get_tile = game_map.get_tile
+    # id(tile) -> (tile, answer, a locked door the search may open). The
+    # tile is kept so its id can't be given to another object meanwhile.
+    kinds: dict[int, tuple[object, int, bool]] = {}
+    npcs: set[tuple[int, int]] | None = None
+
+    def _kind(t) -> tuple[object, int, bool]:
+        tname = str(getattr(t, "name", "")).lower()
+        door = allow_locked_doors and tname == "locked_door"
+        if (
+            (tname in ("lava", "fire") and not has_fire)
+            or (tname in ("energy_field", "force_field") and not has_force)
+            or tname == "moongate"
+        ):
+            return (t, _NEVER, False)
+        if ship:
+            ok = t.sailable and not int(t.attribs) & _SNAKE
+            return (t, _UNLESS_NPC if ok else _NEVER, door)
+        if horse:
+            ok = t.walkable and not int(t.attribs) & _CREATUREUNWALKABLE
+            return (t, _UNLESS_NPC if ok else _NEVER, door)
+        if t.dispelable:
+            ok = has_force if t.rule == "energy" else any_force
+            return (t, _ALWAYS if ok else _NEVER, door)
+        return (t, _UNLESS_NPC if t.walkable else _ONLY_ON_FRIGATE, door)
+
+    def passable(x: int, y: int) -> bool:
+        nonlocal npcs
+        t = get_tile(x, y)
+        if t is None:
+            return False
+        kind = kinds.get(id(t))
+        if kind is None:
+            kind = kinds[id(t)] = _kind(t)
+        _t, answer, door = kind
+        if answer == _UNLESS_NPC:
+            if npcs is None:
+                npcs = {(n.x, n.y) for n in game_map.npcs}
+            # A ship never sails onto a parked frigate (LairWare ValidDir).
+            if (x, y) not in npcs and not (ship and (x, y) in frigates):
+                return True
+        elif answer == _ALWAYS:
+            return True
+        elif answer == _ONLY_ON_FRIGATE:
+            if (x, y) in frigates:
+                return True
+        if door:
+            return locked_door_passable(game_map, x, y, transport, party)
+        return False
+
+    return passable
 
 
 def find_2d_step_and_cost(
@@ -107,27 +215,7 @@ def find_2d_step_and_cost(
         tname = str(getattr(t, "name", "")).lower() if t else ""
         return 1 if tname in ("floor", "bridge", "path") else 4
 
-    has_fire = party is not None and any(not m.is_dead() and m.marks[1] > 0 for m in party.members)
-    # Mark of Force is marks[3]; energy fields pass only when EVERY living
-    # member carries it (GBC rule, world/tile_effects.py).
-    has_force = tile_effects.all_members_mark_of_force(party)
-
-    def _passable(nx: int, ny: int) -> bool:
-        t = game_map.get_tile(nx, ny)
-        tname = str(getattr(t, "name", "")).lower() if t else ""
-        if tname in ("lava", "fire") and not has_fire:
-            return False
-        if tname in ("energy_field", "force_field") and not has_force:
-            return False
-        # The castle gate tiles are walkable (LairWare ValidDir) but send the
-        # party to a random grass tile (HandleMoonStep): never path over one.
-        if tname == "moongate":
-            return False
-        if can_move_to(game_map, nx, ny, transport=transport, party=party):
-            return True
-        if allow_locked_doors and t is not None and tname == "locked_door":
-            return locked_door_passable(game_map, nx, ny, transport, party)
-        return False
+    _passable = passable_fn(game_map, transport, party, allow_locked_doors)
 
     if prefer_paths:
         pq: list[tuple[int, int, tuple[int, int], Direction | None]] = [(0, 0, start, None)]
@@ -228,28 +316,10 @@ def reachable_2d(
     Tiles that are not passable themselves but may be a step's goal (a
     chest under a counter, say) are not included; callers test goals
     against the neighbours of this set when they need that."""
-    has_fire = party is not None and any(not m.is_dead() and m.marks[1] > 0 for m in party.members)
-    has_force = tile_effects.all_members_mark_of_force(party)
     wraps = getattr(game_map, "border_behavior", "exit") == "wrap"
     w, h = game_map.width, game_map.height
     avoid = avoid_tiles or set()
-
-    def _passable(nx: int, ny: int) -> bool:
-        t = game_map.get_tile(nx, ny)
-        tname = str(getattr(t, "name", "")).lower() if t else ""
-        if tname in ("lava", "fire") and not has_fire:
-            return False
-        if tname in ("energy_field", "force_field") and not has_force:
-            return False
-        # The castle gate tiles are walkable (LairWare ValidDir) but send the
-        # party to a random grass tile (HandleMoonStep): never path over one.
-        if tname == "moongate":
-            return False
-        if can_move_to(game_map, nx, ny, transport=transport, party=party):
-            return True
-        if allow_locked_doors and t is not None and tname == "locked_door":
-            return locked_door_passable(game_map, nx, ny, transport, party)
-        return False
+    _passable = passable_fn(game_map, transport, party, allow_locked_doors)
 
     seen = {start}
     queue: deque[tuple[int, int]] = deque([start])
