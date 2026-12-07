@@ -97,7 +97,6 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | Flag | Effect |
 |---|---|
 | `--autoplay` | Start in Full Autoplay. |
-| `--autoplay-policy NAME` | Autoplay policy: `classic` (default, standard party) or `general` (capability-driven for arbitrary parties). |
 | `--raid-strategy NAME` | Gold/XP raid mode: `death-gulch` (default) or `dungeon` (tiered dungeon raids in Dardin's Pit and Mines of Morinia). |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
@@ -110,7 +109,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--trace` | Record the run to `traces/` for debugging autoplay. |
 | `--debug` | Enable the cheat menu (`F10`). |
 
-`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and **Autoplay Settings** sets the autoplay engine and raid mode and can create a new party in one press (standard, randomish or truly random): the party you had goes back to the roster, and nothing is created if the roster has no room for four more; all settings are kept for next time, and a flag on the command line wins for that run.
+`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and **Autoplay Settings** sets the raid mode and can create a new party in one press (standard, randomish or truly random): the party you had goes back to the roster, and nothing is created if the roster has no room for four more; all settings are kept for next time, and a flag on the command line wins for that run.
 
 ## Controls
 
@@ -127,7 +126,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 **Auto-Combat** follows LairWare's auto-combat (heal the wounded, attack the nearest, step back when hurt), with a few additions: a lagging member gets the killing blows, casters below level 25 open with area spells, Wizards use area spells against big groups, and Wizards cast Fulgar at sea.
 
-**Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid Death Gulch for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
+**Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid Death Gulch (or, with the dungeon raid mode, the chests of Dardin's Pit and the Mines of Morinia) for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
 
 **Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster). Over 500 seeds with that party (December 2026, 1.0 beta 4, no cheats), **413 won (83%)**, with a median winning game of about 71,000 autoplay steps, or about 46,000 game turns (the count the game shows). Other parties are untested. Every loss was a party wipe; none looped or stalled. The wipes fell into five groups:
 
@@ -139,7 +138,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | 10 | **Stranded at Death Gulch, late:** the party loses its ship on the Death Gulch side and starves waiting for a pirate ship to capture. |
 | 5 | **Poison:** an early party can't reach a healer in time. |
 
-**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--policy general`, `--raid-strategy dungeon`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative strategies or random parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
+**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--raid-strategy dungeon`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative strategies or random parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
 
 ## Rules decisions
 

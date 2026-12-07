@@ -1,7 +1,7 @@
-"""The main menu's Autoplay Settings screen: engine, raid mode, and party presets.
+"""The main menu's Autoplay Settings screen: raid mode and new parties.
 
-Two setting rows (Autoplay engine, Raid mode) persisted in ``settings.json``
-and applied immediately to the active ``AutoPlayController``, plus three
+One setting row (Raid mode), kept in ``settings.json`` and applied at once
+to the active ``AutoPlayController``, plus three
 one-press party creation actions. Each adds four new Level 1 characters to
 the roster and forms them into the party, dispersing the party in use back
 to the roster first, so nobody is lost (``party_gen.install_new_party``);
@@ -80,9 +80,6 @@ class AutoplaySettingsScreen(BaseScreen):
         }
         ctrl = getattr(self.manager, "autoplay_controller", None)
         if ctrl is not None:
-            pol_name = getattr(getattr(ctrl, "policy", None), "name", None)
-            if pol_name in cfg.OPTION_BY_KEY["autoplay_policy"].choices:
-                self.values["autoplay_policy"] = pol_name
             rs = getattr(ctrl, "raid_strategy", None)
             if rs in cfg.OPTION_BY_KEY["raid_strategy"].choices:
                 self.values["raid_strategy"] = rs
@@ -134,13 +131,8 @@ class AutoplaySettingsScreen(BaseScreen):
         cfg.apply_setting(key, value, self.asset_mgr, self.audio)
         self.values[key] = value
         ctrl = getattr(self.manager, "autoplay_controller", None)
-        if ctrl is not None:
-            if key == "autoplay_policy":
-                from py_exodus.autoplay.policy import policy_by_name
-
-                ctrl.policy = policy_by_name(value)
-            elif key == "raid_strategy":
-                ctrl.raid_strategy = value
+        if ctrl is not None and key == "raid_strategy":
+            ctrl.raid_strategy = value
         saved = cfg.load_saved()
         saved[key] = value
         cfg.save_settings(saved)

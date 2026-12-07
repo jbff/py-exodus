@@ -896,9 +896,10 @@ class CombatScreen(BaseScreen):
                     self.arena,
                     self.arena.active_party_member_idx,
                     self.asset_mgr,
-                    prefer_low_xp_free_spell=bool(
-                        getattr(self.manager, "autoplay_prefer_low_xp_free_spell", False)
-                    ),
+                    # Full Autoplay leaves the free Repond/Pontori to the
+                    # caster furthest behind in XP; the player's own
+                    # auto-combat keeps LairWare's order.
+                    prefer_low_xp_free_spell=realtime.autoplay_on(self),
                 )
                 try:
                     self._execute_action(action)

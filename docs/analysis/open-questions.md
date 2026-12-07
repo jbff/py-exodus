@@ -27,6 +27,7 @@ Standing rules for settling rules questions:
 
 **Housekeeping**
 - Profile a headless batch game and speed it up (section 17).
+- One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row): the `policy=` arguments the planner still passes around have one implementation and can be folded away.
 - GitHub Actions warns that Node 20 is deprecated: bump actions/checkout, upload-artifact and setup-uv in release.yml.
 - A `--c64` full-playthrough video (the user said "maybe").
 

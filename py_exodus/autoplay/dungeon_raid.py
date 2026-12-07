@@ -141,9 +141,9 @@ def select_raid_tier(party: Party, policy=None) -> RaidTier | None:
     if not _has_exotics(party):
         return None
 
-    from py_exodus.autoplay.policy import CLASSIC_POLICY
+    from py_exodus.autoplay.policy import POLICY
 
-    pol = policy if policy is not None else CLASSIC_POLICY
+    pol = policy if policy is not None else POLICY
     min_lv = min(m.level for m in living)
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     has_alcort = pol.party_has_alcort(party)
@@ -226,9 +226,9 @@ def wants_dungeon_raid(
         else:
             return None
 
-    from py_exodus.autoplay.policy import CLASSIC_POLICY
+    from py_exodus.autoplay.policy import POLICY
 
-    pol = policy if policy is not None else CLASSIC_POLICY
+    pol = policy if policy is not None else POLICY
     torches = sum(m.torches for m in living)
     if torches < tier.min_torches:
         # Allow a raid if a light caster is available and we have at least 1 torch,

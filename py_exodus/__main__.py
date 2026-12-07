@@ -41,7 +41,6 @@ class GameApp:
         headless: bool = False,
         sound_enabled: bool = True,
         autoplay: bool = False,
-        autoplay_policy: str = "classic",
         raid_strategy: str = "death-gulch",
         seed: int | None = None,
         trace: bool = False,
@@ -122,12 +121,9 @@ class GameApp:
         # --trace: record the autoplay run (starts when autoplay is enabled,
         # so F9-toggled runs are traced from the toggle on).
         self.tracer: RunTracer | None = RunTracer(enabled=autoplay, seed=seed) if trace else None
-        from py_exodus.autoplay.policy import policy_by_name
-
         self.autoplay = AutoPlayController(
             enabled=autoplay,
             tracer=self.tracer,
-            policy=policy_by_name(autoplay_policy),
             raid_strategy=raid_strategy,
         )
         self.autoplay.stop_before_exodus = stop_before_exodus
@@ -286,13 +282,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "(F8: autoplay until the next main goal).",
     )
     parser.add_argument(
-        "--autoplay-policy",
-        choices=("classic", "general"),
-        default=None,
-        help="Autoplay decision policy: 'classic' (default, standard party) "
-        "or 'general' (capability-driven for arbitrary race/class parties).",
-    )
-    parser.add_argument(
         "--raid-strategy",
         choices=("death-gulch", "dungeon"),
         default=None,
@@ -434,7 +423,6 @@ def main(argv: list[str] | None = None) -> None:
     cli_settings = resolve_args(args)
     app = GameApp(
         autoplay=args.autoplay,
-        autoplay_policy=args.autoplay_policy,
         raid_strategy=args.raid_strategy,
         trace=args.trace,
         tiles=args.tiles,

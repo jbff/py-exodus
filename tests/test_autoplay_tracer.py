@@ -167,3 +167,8 @@ def test_batch_trace_records_the_trips_autoplay_plans(tmp_path):
     assert trips, "no trip rows"
     assert all({"dest", "step", "moves"} <= set(r) for r in trips)
     assert any("legs" in r for r in trips)
+
+
+def test_random_party_batch_smoke(tmp_path):
+    res = batch.run_seed(seed=7, out_dir=tmp_path, max_steps=400, random_party=True)
+    assert res["outcome"] == "STEP_CAP@400"

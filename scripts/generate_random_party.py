@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from py_exodus.autoplay.general import potential_disarm_factor
+from py_exodus.autoplay.policy import potential_disarm_factor
 from py_exodus.autoplay.party_gen import (
     RosterFull,
     can_reach_alcort,

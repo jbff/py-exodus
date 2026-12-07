@@ -1,7 +1,7 @@
 """Tests for optimal starting-stat table and constrained random party generator."""
 import random
 
-from py_exodus.autoplay.general import potential_disarm_factor
+from py_exodus.autoplay.policy import potential_disarm_factor
 from py_exodus.autoplay.party_gen import (
     can_reach_alcort,
     generate_random_party,

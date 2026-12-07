@@ -94,10 +94,6 @@ OPTIONS: tuple[Option, ...] = (
 )
 #: Autoplay settings shown in the main menu's Autoplay Settings screen.
 AUTOPLAY_OPTIONS: tuple[Option, ...] = (
-    Option("autoplay_policy", "Autoplay engine", {
-        "classic": "tuned for the standard Thief/Fighter/Cleric/Wizard party",
-        "general": "capability-driven engine for arbitrary race/class parties",
-    }, "classic"),
     Option("raid_strategy", "Raid mode", {
         "death-gulch": "raid Death Gulch for gold (uses keys and bribes)",
         "dungeon": "tiered dungeon raids for gold and XP (Dardin / Mines, no keys)",
@@ -118,7 +114,6 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "music_on": _ON_OFF,
     "sfx_on": _ON_OFF,
     "death_save": _ON_OFF,
-    "autoplay_policy": {"classic": "Classic", "general": "General"},
     "raid_strategy": {"death-gulch": "Death Gulch", "dungeon": "Dungeon"},
 }
 
@@ -264,7 +259,6 @@ def current_values(asset_mgr: Any, audio: Any) -> dict[str, str]:
     saved = load_saved()
     values["look"] = saved.get("look", OPTION_BY_KEY["look"].default)
     values["death_save"] = saved.get("death_save", "on")
-    values["autoplay_policy"] = saved.get("autoplay_policy", "classic")
     values["raid_strategy"] = saved.get("raid_strategy", "death-gulch")
     return values
 
@@ -281,7 +275,7 @@ def apply_setting(key: str, value: str, asset_mgr: Any, audio: Any) -> None:
     value = _valid(key, value)
     if value is None:
         raise ValueError(f"bad value for setting {key!r}")
-    if key in ("look", "death_save", "autoplay_policy", "raid_strategy"):
+    if key in ("look", "death_save", "raid_strategy"):
         return
     if key in ("music_on", "sfx_on"):
         if audio is not None:

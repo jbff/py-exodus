@@ -870,6 +870,9 @@ def test_buy_keys_before_ambrosia_and_unlock_locked_door(pygame_setup):
         weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
         gold=1500, transport=Transport.FOOT,
     )
+    # A Cleric 10 WIS short of ALCORT, as the standard party's is: the
+    # first trip's budget covers it (a wider gap is saved for on top).
+    party.members[2].wisdom = 25
     assert evaluate_goal(party) == Goal.BUY_KEYS
 
     # In Fawn (map 12) at the Guild stand (32, 13), buys Keys up to the bulk

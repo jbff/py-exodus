@@ -21,7 +21,7 @@ Usage:
 
 Then play it, e.g.:
     uv run python -m py_exodus.autoplay.batch --seeds 0 --workers 1 \\
-        --policy general --party-file my_party.json --out-dir traces/truly-random
+        --party-file my_party.json --out-dir traces/truly-random
 """
 from __future__ import annotations
 

@@ -88,7 +88,7 @@ from py_exodus.autoplay.trip import (
     plan_trip,
     terrain_for,
 )
-from py_exodus.autoplay.policy import CLASSIC_POLICY
+from py_exodus.autoplay.policy import POLICY
 from py_exodus.constants import (
     ArmorType,
     Direction,
@@ -512,7 +512,7 @@ class AutoPlayController:
     ) -> None:
         self.enabled = enabled
         self.tracer = tracer
-        self.policy = policy if policy is not None else CLASSIC_POLICY
+        self.policy = policy if policy is not None else POLICY
         self.raid_strategy = raid_strategy
         self._raid_cooldown_until: int = 0
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
@@ -778,7 +778,6 @@ class AutoPlayController:
     def _step(self, state_machine: StateMachine) -> int | None:
         state_machine.autoplay_enabled = self.enabled
         state_machine.autoplay_step_interval = self.step_interval
-        state_machine.autoplay_prefer_low_xp_free_spell = self.policy.prefer_low_xp_free_spell
         screen = state_machine.current_screen
         self._threats = None
         self._overworld_avoid = set()

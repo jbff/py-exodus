@@ -47,20 +47,12 @@ def test_start_screen_opens_autoplay_settings_and_esc_returns(pygame_setup, asse
 def test_autoplay_settings_persist_and_update_live_controller(pygame_setup):
     app = GameApp(headless=True, sound_enabled=False)
     sm = app.state_machine
-    assert app.autoplay.policy.name == "classic"
     assert app.autoplay.raid_strategy == "death-gulch"
 
     screen = AutoplaySettingsScreen(
         asset_mgr=app.asset_mgr, audio=None, return_screen=sm.current_screen, manager=sm
     )
-    # Row 0: Autoplay engine -> cycle to general
-    _key(screen, pygame.K_RIGHT)
-    assert screen.values["autoplay_policy"] == "general"
-    assert app.autoplay.policy.name == "general"
-    assert cfg.load_settings()["autoplay_policy"] == "general"
-
-    # Row 1: Raid mode -> cycle to dungeon
-    _key(screen, pygame.K_DOWN)
+    # Row 0: Raid mode -> cycle to dungeon
     _key(screen, pygame.K_RETURN)
     assert screen.values["raid_strategy"] == "dungeon"
     assert app.autoplay.raid_strategy == "dungeon"
@@ -68,19 +60,17 @@ def test_autoplay_settings_persist_and_update_live_controller(pygame_setup):
 
 
 def test_cli_flags_override_saved_autoplay_settings():
-    cfg.save_settings({"autoplay_policy": "general", "raid_strategy": "dungeon"})
+    # A settings file from when there were two engines still loads.
+    cfg.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    cfg.settings_path().write_text('{"autoplay_policy": "general", "raid_strategy": "dungeon"}')
     args = parse_args([])
     cli = cfg.resolve_args(args)
-    assert args.autoplay_policy == "general"
     assert args.raid_strategy == "dungeon"
-    assert "autoplay_policy" not in cli
     assert "raid_strategy" not in cli
 
-    args2 = parse_args(["--autoplay-policy", "classic", "--raid-strategy", "death-gulch"])
+    args2 = parse_args(["--raid-strategy", "death-gulch"])
     cli2 = cfg.resolve_args(args2)
-    assert args2.autoplay_policy == "classic"
     assert args2.raid_strategy == "death-gulch"
-    assert "autoplay_policy" in cli2
     assert "raid_strategy" in cli2
 
 

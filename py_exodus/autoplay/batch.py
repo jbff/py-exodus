@@ -122,7 +122,6 @@ def run_seed(
     max_steps: int = 200_000,
     step_interval: float = 0.08,
     *,
-    policy: str = "classic",
     raid_strategy: str = "death-gulch",
     party_file: Path | str | None = None,
     random_party: bool = False,
@@ -142,7 +141,6 @@ def run_seed(
         pygame.font.init()
 
     from py_exodus.autoplay.controller import AutoPlayController
-    from py_exodus.autoplay.policy import policy_by_name
     from py_exodus.autoplay.tracer import RunTracer
     from py_exodus.screens.overworld import OverworldScreen
     from py_exodus.state_machine import StateMachine
@@ -173,7 +171,6 @@ def run_seed(
         enabled=True,
         step_interval=step_interval,
         tracer=tracer,
-        policy=policy_by_name(policy),
         raid_strategy=raid_strategy,
     )
     sm.autoplay_controller = ctrl
@@ -230,7 +227,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-steps", type=int, default=200_000, help="autoplay steps (keys), combat included")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--step-interval", type=float, default=0.08, help="autoplay seconds per step (live default 0.08)")
-    ap.add_argument("--policy", choices=("classic", "general"), default="classic", help="autoplay policy")
     ap.add_argument(
         "--raid-strategy",
         choices=("death-gulch", "dungeon"),
@@ -251,7 +247,6 @@ def main(argv: list[str] | None = None) -> int:
             args.out_dir,
             max_steps=args.max_steps,
             step_interval=args.step_interval,
-            policy=args.policy,
             raid_strategy=args.raid_strategy,
             party_file=args.party_file,
             random_party=args.random_party,
@@ -275,7 +270,6 @@ def _job_wrapper(packed) -> dict[str, Any]:
         args.out_dir,
         max_steps=args.max_steps,
         step_interval=args.step_interval,
-        policy=args.policy,
         raid_strategy=args.raid_strategy,
         party_file=args.party_file,
         random_party=args.random_party,

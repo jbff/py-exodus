@@ -1,4 +1,4 @@
-"""Integration tests for AutoPlayController wired with GeneralPolicy."""
+"""Integration tests for AutoPlayController wired with PartyPolicy."""
 import os
 import random
 
@@ -8,8 +8,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 
 from py_exodus.autoplay.controller import AutoPlayController
-from py_exodus.autoplay.general import GENERAL_POLICY
-from py_exodus.autoplay.policy import CLASSIC_POLICY
+from py_exodus.autoplay.policy import POLICY
 from py_exodus.constants import Profession, Race, Sex, Status
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
@@ -43,7 +42,7 @@ def test_paladin_casts_alcort_and_appar_unem():
     p.members[1].mp = 35
     p.members[0].status = Status.POISONED
 
-    ctrl = AutoPlayController(enabled=True, policy=GENERAL_POLICY)
+    ctrl = AutoPlayController(enabled=True, policy=POLICY)
     # Paladin is the only APPAR_UNEM caster (pre-ALCORT or non-raid).
     assert ctrl._chest_opener(p, raid=False) == ("cast", 2)
 
@@ -75,7 +74,7 @@ def test_ranger_casts_alcort_and_lorum_with_book_prefix():
     p.members[0].mp = 35
     p.members[1].status = Status.POISONED
 
-    ctrl = AutoPlayController(enabled=True, policy=GENERAL_POLICY)
+    ctrl = AutoPlayController(enabled=True, policy=POLICY)
     assert ctrl.policy.dungeon_light_caster(p) == (1, "1wc")
 
     from py_exodus.autoplay.batch import _assets
@@ -115,36 +114,11 @@ def test_barbarian_opens_raid_chest_once_alcort_online():
 
     sm, town = _in_death_gulch(p)
     town.avatar_x, town.avatar_y = 23, 56
-    ctrl = AutoPlayController(enabled=True, policy=GENERAL_POLICY)
+    ctrl = AutoPlayController(enabled=True, policy=POLICY)
     sm.autoplay_enabled = True
     key = ctrl.step(sm)
     assert key == pygame.K_g
     assert list(ctrl._key_queue)[:1] == [pygame.K_1]
-
-
-def test_controller_sets_low_xp_free_spell_flag_on_state_machine():
-    pygame.init()
-    pygame.font.init()
-    from py_exodus.autoplay.batch import _assets
-
-    am = _assets()
-    p = _party([
-        (Race.ELF, Profession.THIEF, 15, 25, 5, 5),
-        (Race.DWARF, Profession.FIGHTER, 25, 15, 5, 5),
-        (Race.BOBBIT, Profession.CLERIC, 15, 5, 5, 25),
-        (Race.FUZZY, Profession.WIZARD, 15, 5, 25, 5),
-    ])
-    sm_gen = StateMachine(asset_mgr=am, audio=None)
-    sm_gen.set_screen(OverworldScreen(party=p, asset_mgr=am))
-    ctrl_gen = AutoPlayController(enabled=True, policy=GENERAL_POLICY)
-    ctrl_gen.step(sm_gen)
-    assert getattr(sm_gen, "autoplay_prefer_low_xp_free_spell", False) is True
-
-    sm_cls = StateMachine(asset_mgr=am, audio=None)
-    sm_cls.set_screen(OverworldScreen(party=p, asset_mgr=am))
-    ctrl_cls = AutoPlayController(enabled=True, policy=CLASSIC_POLICY)
-    ctrl_cls.step(sm_cls)
-    assert getattr(sm_cls, "autoplay_prefer_low_xp_free_spell", False) is False
 
 
 def test_saving_for_alcort_still_lets_non_alcort_healer_cast_sanctu():
@@ -173,7 +147,7 @@ def test_saving_for_alcort_still_lets_non_alcort_healer_cast_sanctu():
     sm = StateMachine(asset_mgr=am, audio=None)
     sm.set_screen(OverworldScreen(party=p, asset_mgr=am))
     sm.autoplay_enabled = True
-    ctrl = AutoPlayController(enabled=True, policy=GENERAL_POLICY)
+    ctrl = AutoPlayController(enabled=True, policy=POLICY)
     key = ctrl.step(sm)
     assert key == pygame.K_c
     assert list(ctrl._key_queue) == [pygame.K_2, pygame.K_c, pygame.K_3]
@@ -188,7 +162,7 @@ def test_ready_for_exodus_saves_mp_for_alcort_instead_of_looping_sanctu():
     from py_exodus.autoplay.batch import _assets
 
     am = _assets()
-    for pol in (CLASSIC_POLICY, GENERAL_POLICY):
+    for pol in (POLICY,):
         p = _party([
             (Race.ELF, Profession.THIEF, 15, 25, 5, 5),
             (Race.DWARF, Profession.FIGHTER, 25, 15, 5, 5),
@@ -243,7 +217,7 @@ def test_town_walks_to_errand_before_resting_for_mp():
     sm.set_screen(town)
     sm.autoplay_enabled = True
 
-    ctrl = AutoPlayController(enabled=True, policy=GENERAL_POLICY)
+    ctrl = AutoPlayController(enabled=True, policy=POLICY)
     key = ctrl.step(sm)
     assert key != pygame.K_SPACE
     assert key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT)

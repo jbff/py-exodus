@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import random
 
-from py_exodus.autoplay.general import class_disarm_bonus
+from py_exodus.autoplay.policy import class_disarm_bonus
 from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import Profession, Race, Sex, Spell
 from py_exodus.entities.character import Character

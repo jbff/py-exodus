@@ -147,9 +147,9 @@ KEY_BULK_RESERVE = max(DEATH_GULCH_BRIBE_GOLD, 500)
 def _pol(policy):
     if policy is not None:
         return policy
-    from py_exodus.autoplay.policy import CLASSIC_POLICY
+    from py_exodus.autoplay.policy import POLICY
 
-    return CLASSIC_POLICY
+    return POLICY
 
 
 def alcort_wisdom_gap(party: Party, policy=None) -> int | None:
