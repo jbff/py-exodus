@@ -1,10 +1,34 @@
-# Open rules questions
+# Open questions
 
-The queue of rules questions to work through systematically, one at a time, at a later date (user, 2026-12-04). Filed 2026-12-04. Most came from the C64 disassembly notes (the c64-u3 research project) and would move py-exodus from LairWare's behaviour to the C64's. Anything that could change autoplay's results needs a seed check before it is kept: a couple of seeds first, then a 100-seed set.
+The one list of what is open in py-exodus (user, 2026-12-07): rules questions, autoplay work and housekeeping, from every source. The numbered sections below hold the detail and the history; a section stays after it is settled, marked **Done** or **Decided**. Nothing here is worked unprompted: the user picks what comes next.
 
-Standing rules for settling them:
-- Race and class rules follow the Book of Lore, provided our copy is the original 1983 text, even where the 1983 code differs. (Whether our copy is the original is the Book of Lore item below.)
+Standing rules for settling rules questions:
+- Race and class rules follow the 1983 Book of Lore, even where the 1983 code differs.
 - Other dice rolls follow the C64 where it and LairWare differ only by LairWare's roll including its top value (the 2026-12-04 rulings on spawning and dungeon encounters).
+- Anything that could change autoplay's results gets a seed check before it is kept: a couple of seeds first, a 100-seed set only when the user asks.
+
+## Open now
+
+**Rules**
+- The C64's random rolls: the overworld spawn chance, dungeon encounters and monster spellcasting are about half what py-exodus rolls (section 14). To discuss.
+- Hand equipment: the 1983 card says it trades equipment between two players; py-exodus's H gives food, gold or items one way (section 7, point 4).
+- known-differences.md, entry by entry (section 8).
+- Exodus's vanquishing burst under the C64 tiles (section 13).
+
+**Autoplay**
+- Dungeon raids as the default raid strategy (section 15).
+- Indoor resting for a party with no Sanctu caster (section 11).
+- Across-the-counter steal raids (section 12).
+- A second caster's MP in parties with several half-casters (section 16).
+- Torches for a deep Dardin crawl: never measured (section 15).
+- Keys in dungeon mode: BUY_KEYS takes 13-20% of the steps (section 15).
+- Selling at Death Gulch's shops.
+- The wipes left in the standard party's batches: early, with pirate ships near (DODGING FIRE, then a Thief crew), and broke and starving in mid-game; the Cleric is the lowest level in most of them.
+
+**Housekeeping**
+- Profile a headless batch game and speed it up (section 17).
+- GitHub Actions warns that Node 20 is deprecated: bump actions/checkout, upload-artifact and setup-uv in release.yml.
+- A `--c64` full-playthrough video (the user said "maybe").
 
 ## 1. Wandering-monster limit for a weak party
 - **Source:** c64-u3 AI_AND_LOS.md ($7857): the C64 rolls any of the 13 types from the first turn. LairWare limits a party whose every member has 150 max HP or less to Orcs, Thieves and Skeletons.
@@ -123,4 +147,39 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 ## 13. Exodus vanquishing red burst under C64 tiles (queued 2026-12-06)
 - **Source:** user (2026-12-06).
 - **Issue:** When vanquishing Exodus with `--tiles c64`, the explosion on the Exodus tiles uses the EGA / custom red burst instead of the C64 original's red burst.
+
+## 14. The C64's random rolls (filed 2026-12-07, to discuss)
+- **Source:** c64-u3 commit 756b4f8 (AI_AND_LOS.md), checked against the game's RAM image on 2026-12-07. `rand(N)` (`$4A54`) takes one random byte (`$4E95`: the raster line plus the SID's third voice) and subtracts N until it is under N: the byte modulo N. So unless N divides 256 the low results come up more often, and a result of 128 or more can only come from a byte that was itself 128 or more.
+- **What that changes** (assuming the byte is even over 0-255, which has not been measured):
+
+  | Roll | py-exodus now | The C64 |
+  |---|---|---|
+  | Overworld spawn, `rand(134)` with bit 7 set | 6 in 134 (4.48%) | 6 in 256 (2.34%) |
+  | Dungeon encounter, `rand(130+z)` with bit 7 set | (2+z) in (130+z): 1.5% on level 1, 6.6% on level 8 | (2+z) in 256: 0.8% and 3.5% |
+  | Monster spellcasting, `rand(192)` with bit 7 set | 65 in 193 (33.7%, LairWare's) | 64 in 256 (25%) |
+  | Spawn type, `rand(13) AND rand(13)` | 169 even pairs | the rare types rarer still (c64-u3's simulation: Dragon 0.43% of spawns, not 0.59%) |
+  | Any other `rand(N)` (damage, Mittar, Sanctu) | even over 0..N-1 | a little low: with N near 99 the mean is about 4% lower |
+
+- **Now:** py-exodus rolls each as an even 0..N-1 (the 2026-12-04 rulings took the C64's ranges as even).
+- **Could change:** about half the wandering monsters and dungeon encounters, and a quarter fewer monster spells. That is less XP and gold from fights and fewer early wipes; it moves every autoplay number. Seed check.
+- **The new A-Z command notes** (COMMANDS_A_TO_Z.md) change nothing: Ignite's 255 turns, Negate's 10, Unlock east and west only, X-it only on water or grass, Hand with no check for the living, and EVOCARE by Yell alone are all what py-exodus does. Join Gold's overflow past 9,999 is a C64 bug, not carried over.
+
+## 15. Dungeon raids (built 2026-12-06, another agent's work; reviewed 2026-12-07)
+- **What:** `--raid-strategy dungeon` (Autoplay Settings: Raid mode) raids Dardin's Pit and the Mines of Morinia for gold and XP in place of Death Gulch. The design and the simulation behind the tiers are in 2026-12-06-dungeon-raid-strategy-handoff.md.
+- **Open:**
+  - Whether it becomes the default (user, 2026-12-07: considering it; 50 seeds of each strategy to compare).
+  - Torches for a deep Dardin crawl were never measured (a torch lights 255 dungeon turns; every entry or wind puts it out).
+  - In the user's dungeon-mode traces BUY_KEYS is the goal for 13-20% of the steps, though the mode needs keys only for Ambrosia.
+
+## 16. A second caster's MP (queued 2026-12-05)
+- **Source:** the 300-random-party run (2026-12-05-300-random-parties-seed0.md).
+- **Now:** the shrine plan raises only the cheapest ALCORT caster's WIS or INT; other half-casters stay at their starting MP (12 for a Druid).
+- **Idea:** raise a second healer to 20 MP (a descent's two Sanctus) or 35 (a second ALCORT), and compare safety against speed.
+
+## 17. Batch speed (queued 2026-12-07)
+- **Source:** user, 2026-12-07.
+- **Now:** a headless game takes 7-9 minutes on one core.
+- **Profile (seed 3, 20,000 steps, 2026-12-07):** the 2D path search (`nav.find_2d_step_and_cost`) is two thirds of the time, nearly all of it asking whether a tile can be entered (`renderer.can_move_to`, 12 million calls); a quarter of the whole run was IntFlag's `&` on the tile flags. Town steps (walking out, raids) search most. The dungeon path search is about a tenth; the planner's goal about a twentieth.
+- **Done 2026-12-07:** the tile flags are tested as plain ints.
+- **To do:** search each map's passable tiles once a step rather than once per search (or keep them while nothing moved); stop reading each tile twice and lower-casing its name on every visit. Check each change by playing a seed before and after and comparing the traces row for row.
 
