@@ -34,57 +34,12 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from py_exodus.constants import Profession, Race, Sex
-from py_exodus.entities.character import Character
-from py_exodus.paths import party_save_path, roster_save_path
-from py_exodus.save_system import SaveSystem
-
-TOTAL_POINTS = 50
-MIN_STAT = 5
-MAX_STAT = 25
-
-_NAMES = (
-    "ALDRIC", "BRYNN", "CAELUM", "DARIA", "ELARA", "FENRIS", "GWEN", "HALDEN",
-    "ISOLDE", "JORIN", "KESTREL", "LYRA", "MAREN", "NERO", "ORIN", "PETRA",
-    "QUINN", "ROWAN", "SABLE", "TORIN", "ULRIC", "VESPER", "WREN", "YARA",
+from py_exodus.autoplay.party_gen import (
+    RosterFull,
+    generate_truly_random_party,
+    install_new_party,
 )
-
-
-def random_stats(rng: random.Random) -> tuple[int, int, int, int]:
-    """Uniformly random (str, dex, int, wis), each 5..25, summing to 50.
-
-    Stars-and-bars: split the 30 points above the 5-point floors into four
-    parts with random cut points, rejecting any split that gives a stat more
-    than 20 extra points (a stat over 25).
-    """
-    extra = TOTAL_POINTS - 4 * MIN_STAT  # 30
-    cap = MAX_STAT - MIN_STAT  # 20
-    while True:
-        cuts = sorted(rng.randint(0, extra) for _ in range(3))
-        parts = (cuts[0], cuts[1] - cuts[0], cuts[2] - cuts[1], extra - cuts[2])
-        if all(p <= cap for p in parts):
-            return tuple(MIN_STAT + p for p in parts)  # type: ignore[return-value]
-
-
-def generate_truly_random_party(rng: random.Random) -> list[Character]:
-    """Four fully random Level 1 characters (no composition constraints)."""
-    names = rng.sample(_NAMES, 4)
-    roster: list[Character] = []
-    for slot in range(1, 5):
-        race = rng.choice(list(Race))
-        prof = rng.choice(list(Profession))
-        sex = rng.choice(list(Sex))
-        s, d, it, w = random_stats(rng)
-        ok, err = Character.validate_creation(race, prof, s, d, it, w)
-        assert ok, err
-        c = Character(
-            names[slot - 1], sex, race, prof,
-            strength=s, dexterity=d, intelligence=it, wisdom=w,
-            gold=150, roster_slot=slot,
-        )
-        c.give_starting_kit()
-        roster.append(c)
-    return roster
+from py_exodus.save_system import SaveSystem
 
 
 def main() -> None:
@@ -94,7 +49,7 @@ def main() -> None:
     ap.add_argument(
         "--apply",
         action="store_true",
-        help="Remove active party.json and write roster.json in py_exodus.paths.save_dir()",
+        help="Add the four to the roster and form them into the party (the party in use is dispersed to the roster first)",
     )
     args = ap.parse_args()
 
@@ -113,13 +68,12 @@ def main() -> None:
         print(f"Wrote roster to {args.out}")
 
     if args.apply:
-        pf = party_save_path()
-        if pf.exists():
-            pf.unlink()
-            print(f"Removed {pf}")
-        rf = roster_save_path()
-        SaveSystem.save_roster(roster, rf)
-        print(f"Wrote roster to {rf}")
+        try:
+            rf = install_new_party(roster)
+        except RosterFull as exc:
+            print(f"Not applied. {exc}")
+        else:
+            print(f"Added to the roster and formed into the party ({rf.parent})")
 
 
 if __name__ == "__main__":

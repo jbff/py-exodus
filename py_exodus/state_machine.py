@@ -31,6 +31,7 @@ class StateMachine:
         self.autoplay_enabled: bool = False
         self.autoplay_step_interval: float | None = None
         self.autoplay_one_goal: bool = False  # F8: autoplay until the goal changes
+        self.autoplay_controller: Any = None
         self.auto_combat_enabled: bool = False
         # LairWare classic AutoSave (user ruling 2026-11-25): only the
         # player's own windowed game turns it on (GameApp); headless runs,
@@ -44,6 +45,8 @@ class StateMachine:
         # The settings given on the command line this run (main sets it;
         # the Settings screen marks them).
         self.cli_settings: set[str] = set()
+        #: The look in effect at start-up (settings.resolve_args).
+        self.cli_look: str | None = None
 
         if initial_screen is not None:
             self.set_screen(initial_screen)

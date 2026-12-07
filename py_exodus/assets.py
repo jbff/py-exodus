@@ -240,6 +240,16 @@ TILE_COMBAT_MAP_IDS: dict[str, int] = {
 }
 
 
+# The flags as plain ints: these tests run millions of times a game under
+# autoplay's path search, where IntFlag's own ``&`` took a quarter of a
+# headless batch's time (profile 2026-12-07).
+_UNWALKABLE = int(TileAttrib.UNWALKABLE)
+_LIVINGTHING = int(TileAttrib.LIVINGTHING)
+_SWIMMABLE = int(TileAttrib.SWIMMABLE)
+_SAILABLE = int(TileAttrib.SAILABLE)
+_DISPELABLE = int(TileAttrib.DISPELABLE)
+
+
 @dataclass
 class TileDef:
     """Definition and attributes for a map tile."""
@@ -260,27 +270,27 @@ class TileDef:
     @property
     def walkable(self) -> bool:
         """Check if party can walk on this tile."""
-        return not bool(self.attribs & TileAttrib.UNWALKABLE)
+        return not bool(int(self.attribs) & _UNWALKABLE)
 
     @property
     def living(self) -> bool:
         """Check if tile represents a living creature or person."""
-        return bool(self.attribs & TileAttrib.LIVINGTHING)
+        return bool(int(self.attribs) & _LIVINGTHING)
 
     @property
     def swimmable(self) -> bool:
         """Check if tile is water/swimmable."""
-        return bool(self.attribs & TileAttrib.SWIMMABLE)
+        return bool(int(self.attribs) & _SWIMMABLE)
 
     @property
     def sailable(self) -> bool:
         """Check if tile can be sailed on with a ship."""
-        return bool(self.attribs & TileAttrib.SAILABLE)
+        return bool(int(self.attribs) & _SAILABLE)
 
     @property
     def dispelable(self) -> bool:
         """Check if tile is a field a Mark of Force can open passage through."""
-        return bool(self.attribs & TileAttrib.DISPELABLE)
+        return bool(int(self.attribs) & _DISPELABLE)
 
     @property
     def speed(self) -> TileSpeed:
@@ -306,12 +316,8 @@ ENTITY_TILES: set[str] = {
 # (UltimaGraphics.c GetTileRectForIndex). Our tile indexes 0-63 are
 # LairWare's, so a sheet maps onto our tiles by index.
 LAIRWARE_TILESETS: dict[str, str] = {
-    "lairware": "lairware.png",
-    "apple2": "apple2.png",
     "c64": "c64.gif",
     "ega": "ega.png",
-    "mcga": "mcga.png",
-    "ultima5": "ultima5.png",
 }
 
 
@@ -330,12 +336,8 @@ SOLID_SPRITES: dict[str, bool] = {
     # User 2026-12-02: every set draws solid, as the C64, Apple II and PC
     # EGA releases (and LairWare in play) did. Overlaying a monster's black
     # onto water or grass is not original and made sea monsters look off.
-    "lairware": True,
-    "apple2": True,
     "c64": True,
     "ega": True,
-    "mcga": True,
-    "ultima5": True,
 }
 
 

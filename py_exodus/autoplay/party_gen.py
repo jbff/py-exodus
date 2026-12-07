@@ -1,12 +1,17 @@
 """Optimal 50-point starting-stat table and constrained random party generator."""
 from __future__ import annotations
 
+from pathlib import Path
 import random
 
 from py_exodus.autoplay.general import class_disarm_bonus
 from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import Profession, Race, Sex, Spell
 from py_exodus.entities.character import Character
+
+TOTAL_POINTS = 50
+MIN_STAT = 5
+MAX_STAT = 25
 
 # Default 50-point starting allocations (STR, DEX, INT, WIS), matching the
 # canonical party for Thief, Fighter, Cleric, and Wizard.
@@ -172,3 +177,142 @@ def generate_random_party(
         c.give_starting_kit()
         roster.append(c)
     return roster
+
+
+def generate_standard_party() -> list[Character]:
+    """Build the canonical Level 1 starter party (Thief/Fighter/Cleric/Wizard)."""
+    from py_exodus.autoplay.batch import PARTY_SETUP
+
+    roster: list[Character] = []
+    for slot, (name, sex, race, prof, st, dx, it, ws) in enumerate(PARTY_SETUP, start=1):
+        c = Character(
+            name,
+            Sex(sex),
+            Race[race],
+            Profession[prof],
+            strength=st,
+            dexterity=dx,
+            intelligence=it,
+            wisdom=ws,
+            gold=150,
+            roster_slot=slot,
+        )
+        c.give_starting_kit()
+        roster.append(c)
+    return roster
+
+
+def random_stats(rng: random.Random) -> tuple[int, int, int, int]:
+    """Uniformly random (str, dex, int, wis), each 5..25, summing to 50.
+
+    Stars-and-bars: split the 30 points above the 5-point floors into four
+    parts with random cut points, rejecting any split that gives a stat more
+    than 20 extra points (a stat over 25).
+    """
+    extra = TOTAL_POINTS - 4 * MIN_STAT  # 30
+    cap = MAX_STAT - MIN_STAT  # 20
+    while True:
+        cuts = sorted(rng.randint(0, extra) for _ in range(3))
+        parts = (cuts[0], cuts[1] - cuts[0], cuts[2] - cuts[1], extra - cuts[2])
+        if all(p <= cap for p in parts):
+            return tuple(MIN_STAT + p for p in parts)  # type: ignore[return-value]
+
+
+def generate_truly_random_party(rng: random.Random) -> list[Character]:
+    """Four fully random Level 1 characters (no composition constraints)."""
+    names = rng.sample(_NAMES, 4)
+    roster: list[Character] = []
+    for slot in range(1, 5):
+        race = rng.choice(list(Race))
+        prof = rng.choice(list(Profession))
+        sex = rng.choice(list(Sex))
+        s, d, it, w = random_stats(rng)
+        ok, err = Character.validate_creation(race, prof, s, d, it, w)
+        assert ok, err
+        c = Character(
+            names[slot - 1],
+            sex,
+            race,
+            prof,
+            strength=s,
+            dexterity=d,
+            intelligence=it,
+            wisdom=w,
+            gold=150,
+            roster_slot=slot,
+        )
+        c.give_starting_kit()
+        roster.append(c)
+    return roster
+
+
+class RosterFull(Exception):
+    """The roster has no room for a new party's characters."""
+
+
+def install_new_party(
+    new_chars: list[Character], saves_dir: Path | None = None
+) -> Path:
+    """Add ``new_chars`` to the roster and form them into the saved party,
+    losing nobody (user 2026-12-07).
+
+    The saved party, if there is one, is dispersed first, as the roster
+    screen's X does: each member is written back into its own roster record
+    (one with no record takes a free slot) and ``party.json`` is replaced.
+    The new characters take the lowest free slots and become the party
+    Journey Onward starts. Raises :class:`RosterFull`, changing nothing,
+    when the roster can't hold them. Returns the roster file's path
+    (``saves_dir``, else the save folder, which honours
+    ``PY_EXODUS_SAVE_DIR``)."""
+    from py_exodus.entities.party import Party
+    from py_exodus.paths import save_dir
+    from py_exodus.save_system import SaveSystem
+    from py_exodus.screens.roster_screen import ROSTER_SLOTS, same_record
+
+    target_dir = Path(saves_dir) if saves_dir is not None else save_dir()
+    roster_file = target_dir / "roster.json"
+    party_file = target_dir / "party.json"
+
+    roster: list[Character] = []
+    if roster_file.exists():
+        roster = [c for c in SaveSystem.load_roster(roster_file) if c.name.strip()]
+    members: list[Character] = []
+    if party_file.exists():
+        try:
+            members = [m.character for m in SaveSystem.load_game(party_file).members]
+        except Exception:
+            members = []  # an unreadable party save holds nobody to keep
+
+    def free_slot() -> int:
+        used = {c.roster_slot for c in roster}
+        return next(s for s in range(1, ROSTER_SLOTS * 2 + 1) if s not in used)
+
+    homeless = [
+        c for c in members
+        if not (c.roster_slot and any(same_record(r, c) for r in roster))
+    ]
+    if len(roster) + len(homeless) + len(new_chars) > ROSTER_SLOTS:
+        room = max(0, ROSTER_SLOTS - len(roster) - len(homeless))
+        raise RosterFull(
+            f"The roster has room for {room} more, not {len(new_chars)}: "
+            "delete some adventurers first."
+        )
+
+    for char in members:
+        idx = next(
+            (i for i, r in enumerate(roster) if char.roster_slot and same_record(r, char)),
+            None,
+        )
+        if idx is None:
+            char.roster_slot = free_slot()
+            roster.append(char)
+        else:
+            roster[idx] = char
+    for char in new_chars:
+        char.roster_slot = free_slot()
+        roster.append(char)
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    SaveSystem.save_roster(roster, roster_file)
+    SaveSystem.save_game(Party(members=list(new_chars)), party_file)
+    return roster_file

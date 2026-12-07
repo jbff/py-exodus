@@ -6,7 +6,7 @@
 - view.png: the View, LairWare's demo strip under the title.
 - menu.png: the main menu.
 - settings.png and settings_c64.png: the Settings screen at its defaults
-  (the Tile set row chosen), and with C64 original on.
+  (Look and sound: py-exodus), and with the C64 original's look.
 - creation.png: a new adventurer at the stats step.
 - book_contents.png and book_spread.png: the Book of Lore.
 - pictures.png and pictures_c64.png: the fountain, the Mark (the red-hot
@@ -231,21 +231,21 @@ def _creation(am) -> pygame.Surface:
 
 
 def _settings(am, c64: bool) -> pygame.Surface:
-    """The Settings screen at its defaults, a row chosen; or with C64
-    original turned on (saved only to the throwaway save folder)."""
+    """The Settings screen at its defaults (Look and sound: py-exodus); or
+    with the C64 original's look chosen (saved only to the throwaway save
+    folder)."""
     from py_exodus.screens.settings_screen import SettingsScreen
 
     screen = SettingsScreen(asset_mgr=am, audio=None, manager=None)
+    screen.selected_idx = 0
     if not c64:
-        screen.selected_idx = 1  # Tile set: its sample row is the EGA set
         return _shot(screen.render)
     saved = (am.tileset, am.ui_font, am.dungeon_view, am.vignettes)
-    screen.selected_idx = 0
-    screen.set_value("c64", "on")
+    screen.set_value("look", "c64")
     try:
         return _shot(screen.render)
     finally:
-        screen.set_value("c64", "off")
+        screen.set_value("look", "pyexodus")
         am.set_tileset(saved[0] or "ega")
         am.ui_font, am.dungeon_view, am.vignettes = saved[1:]
 

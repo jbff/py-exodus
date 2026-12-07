@@ -7,11 +7,15 @@ on the command line wins for that run; otherwise the saved setting;
 otherwise the default. A missing, unreadable or corrupt file, or an unknown
 value in it, falls back to the defaults.
 
-"C64 original" (``c64``, the ``--c64`` flag) stands for its five options
-(``C64_VALUES``): while it is on they take the C64 values, except one given
-by name on the command line. Their own saved values are kept apart, so
-turning it off brings them back. Music and Sound effects (``music_on``,
-``sfx_on``) and Save at a death (``death_save``) have no flags.
+"Look and sound" (``look``, the ``--look`` flag; ``--c64`` is short for
+``--look c64``) is a preset over five options (``LOOK_KEYS``): ``c64`` sets
+them to the C64 original's values and ``pyexodus`` to py-exodus's own
+(``LOOK_VALUES``), except one given by name on the command line;
+``custom`` leaves each to its own setting. Their own saved values are kept
+apart, so choosing Custom brings them back. A settings file from before
+the preset (``c64`` on or off) reads as C64 or Custom. Music and Sound
+effects (``music_on``, ``sfx_on``) and Save at a death (``death_save``)
+have no flags.
 
 Only ``__main__.main`` reads the file: batches and tests that build a
 ``GameApp`` themselves never see the player's settings.
@@ -49,17 +53,27 @@ class Option:
     default: str
 
 
-#: What "C64 original" (``--c64``) sets.
+#: What the "C64 original" look (``--c64``) sets.
 C64_VALUES: dict[str, str] = {
     "tiles": "c64", "music": "sid", "dungeon": "c64", "vignettes": "c64", "font": "c64",
 }
+#: What the "py-exodus" look sets: the modern replacements (the defaults).
+PYEXODUS_VALUES: dict[str, str] = {
+    "tiles": DEFAULT_TILESET, "music": DEFAULT_SOUNDTRACK, "dungeon": DEFAULT_DUNGEON_VIEW,
+    "vignettes": DEFAULT_VIGNETTES, "font": DEFAULT_UI_FONT,
+}
+#: The look presets (user 2026-12-07); "custom" sets nothing.
+LOOK_VALUES: dict[str, dict[str, str]] = {"c64": C64_VALUES, "pyexodus": PYEXODUS_VALUES}
+#: The five options a look preset holds.
+LOOK_KEYS: tuple[str, ...] = tuple(C64_VALUES)
 
 #: The settings, in the Settings screen's order.
 OPTIONS: tuple[Option, ...] = (
-    Option("c64", "C64 original", {
-        "off": "each look and sound option set on its own",
-        "on": "the C64 original's tiles, music, dungeon, pictures and font",
-    }, "off"),
+    Option("look", "Look and sound", {
+        "c64": "the C64 original's tiles, music, dungeon, pictures and font",
+        "pyexodus": "the modern look: py-exodus's tiles, music, dungeon, pictures and font",
+        "custom": "each look and sound option set on its own",
+    }, "pyexodus"),
     Option("tiles", "Tile set", LAIRWARE_TILESETS, DEFAULT_TILESET),
     Option("music", "Soundtrack", SOUNDTRACKS, DEFAULT_SOUNDTRACK),
     Option("dungeon", "Dungeon view", DUNGEON_VIEWS, DEFAULT_DUNGEON_VIEW),
@@ -78,41 +92,48 @@ OPTIONS: tuple[Option, ...] = (
         "off": "a death or a wipe leaves the last save as it was",
     }, "on"),
 )
-OPTION_BY_KEY: dict[str, Option] = {o.key: o for o in OPTIONS}
+#: Autoplay settings shown in the main menu's Autoplay Settings screen.
+AUTOPLAY_OPTIONS: tuple[Option, ...] = (
+    Option("autoplay_policy", "Autoplay engine", {
+        "classic": "tuned for the standard Thief/Fighter/Cleric/Wizard party",
+        "general": "capability-driven engine for arbitrary race/class parties",
+    }, "classic"),
+    Option("raid_strategy", "Raid mode", {
+        "death-gulch": "raid Death Gulch for gold (uses keys and bribes)",
+        "dungeon": "tiered dungeon raids for gold and XP (Dardin / Mines, no keys)",
+    }, "death-gulch"),
+)
+ALL_OPTIONS: tuple[Option, ...] = OPTIONS + AUTOPLAY_OPTIONS
+OPTION_BY_KEY: dict[str, Option] = {o.key: o for o in ALL_OPTIONS}
 _ON_OFF = {"on": "On", "off": "Off"}
 
 #: How the Settings screen names a choice (the key itself when missing).
 DISPLAY_NAMES: dict[str, dict[str, str]] = {
-    "tiles": {
-        "lairware": "LairWare", "apple2": "Apple II", "c64": "C64",
-        "ega": "EGA", "mcga": "MCGA", "ultima5": "Ultima V",
-    },
+    "tiles": {"c64": "C64", "ega": "EGA"},
     "music": {"midi": "MIDI", "sid": "C64 SID"},
     "dungeon": {"stone": "Stone", "c64": "C64 wireframe"},
     "vignettes": {"ours": "py-exodus", "c64": "C64 scenes"},
     "font": {"barlow": "Barlow", "c64": "C64 8x8"},
-    "c64": _ON_OFF,
+    "look": {"c64": "C64 original", "pyexodus": "py-exodus", "custom": "Custom"},
     "music_on": _ON_OFF,
     "sfx_on": _ON_OFF,
     "death_save": _ON_OFF,
+    "autoplay_policy": {"classic": "Classic", "general": "General"},
+    "raid_strategy": {"death-gulch": "Death Gulch", "dungeon": "Dungeon"},
 }
 
 #: Descriptions the screen shows that read better than the --list text.
 DESCRIPTIONS: dict[str, dict[str, str]] = {
     "tiles": {
-        "lairware": "LairWare's Macintosh tiles",
-        "apple2": "the Apple II original's tiles",
         "c64": "the C64 original's tiles",
         "ega": "the PC EGA tiles",
-        "mcga": "the PC MCGA tiles",
-        "ultima5": "the Ultima V-style set",
     },
 }
 
 
 def defaults() -> dict[str, str]:
     """Every setting at its default."""
-    return {o.key: o.default for o in OPTIONS}
+    return {o.key: o.default for o in ALL_OPTIONS}
 
 
 def display_name(key: str, value: str) -> str:
@@ -153,7 +174,15 @@ def load_saved(path: Path | None = None) -> dict[str, str]:
         return {}
     if not isinstance(data, dict):
         return {}
-    return {k: v for k in OPTION_BY_KEY if (v := _valid(k, data.get(k))) is not None}
+    values = {k: v for k in OPTION_BY_KEY if (v := _valid(k, data.get(k))) is not None}
+    # A file from before the look preset: "C64 original" on is the C64
+    # look; off, or any of the five set on its own, is Custom.
+    if "look" not in values:
+        if data.get("c64") == "on":
+            values["look"] = "c64"
+        elif "c64" in data or any(k in data for k in LOOK_KEYS):
+            values["look"] = "custom"
+    return values
 
 
 def load_settings(path: Path | None = None) -> dict[str, str]:
@@ -182,31 +211,37 @@ def save_settings(values: dict[str, str], path: Path | None = None) -> bool:
 def resolve_args(args: Any, saved: dict[str, str] | None = None) -> set[str]:
     """Fill each setting the command line left out (None on ``args``) from
     ``saved`` (default: the settings file). Returns the keys the command
-    line gave, which win for this run (``c64`` for ``--c64``, and of its
-    five only those also given by name: ``args.named_settings``, which
-    ``parse_args`` records). ``args.c64`` ends True when the C64 original
-    is on, from the flag or the saved setting."""
+    line gave, which win for this run (``look`` for ``--look`` or ``--c64``,
+    and of a preset's five only those also given by name:
+    ``args.named_settings``, which ``parse_args`` records). ``args.look``
+    ends as the look in effect, from the flag or the saved setting, and
+    ``args.c64`` True when that is the C64 original."""
     saved = load_settings() if saved is None else saved
     named = getattr(args, "named_settings", None)
     given: set[str] = set()
-    c64_on = bool(getattr(args, "c64", False))
-    if c64_on:
-        given.add("c64")
+    look = getattr(args, "look", None)
+    if look is None and getattr(args, "c64", False):
+        look = "c64"
+    if look is not None:
+        look = look.lower()
+        given.add("look")
     else:
-        c64_on = saved.get("c64") == "on"
-    args.c64 = c64_on
-    for option in OPTIONS:
-        if option.key == "c64":
+        look = saved.get("look", OPTION_BY_KEY["look"].default)
+    args.look = look
+    args.c64 = look == "c64"
+    preset = LOOK_VALUES.get(look, {})
+    for option in ALL_OPTIONS:
+        if option.key == "look":
             continue
         value = getattr(args, option.key, None)
         by_name = value is not None and (
-            named is None or option.key not in C64_VALUES or option.key in named
+            named is None or option.key not in LOOK_KEYS or option.key in named
         )
         if by_name:
             given.add(option.key)
             setattr(args, option.key, value.lower())
-        elif c64_on and option.key in C64_VALUES:
-            setattr(args, option.key, C64_VALUES[option.key])
+        elif option.key in preset:
+            setattr(args, option.key, preset[option.key])
         else:
             setattr(args, option.key, saved.get(option.key, option.default))
     return given
@@ -225,9 +260,12 @@ def current_values(asset_mgr: Any, audio: Any) -> dict[str, str]:
         values["music_on"] = "on" if getattr(audio, "music_on", True) else "off"
         values["sfx_on"] = "on" if getattr(audio, "sfx_on", True) else "off"
     # Not held by the assets or the audio: as saved (the Settings screen
-    # sets it on for --c64).
-    values["c64"] = load_saved().get("c64", "off")
-    values["death_save"] = load_saved().get("death_save", "on")
+    # shows the command line's look for --look and --c64).
+    saved = load_saved()
+    values["look"] = saved.get("look", OPTION_BY_KEY["look"].default)
+    values["death_save"] = saved.get("death_save", "on")
+    values["autoplay_policy"] = saved.get("autoplay_policy", "classic")
+    values["raid_strategy"] = saved.get("raid_strategy", "death-gulch")
     return values
 
 
@@ -236,14 +274,14 @@ def apply_setting(key: str, value: str, asset_mgr: Any, audio: Any) -> None:
     reloaded, the music switches soundtrack or goes on or off, the sound
     effects go on or off, and the dungeon view, event pictures and message
     font are used by every screen built from here on (the main menu builds
-    a new game's screens). ``c64`` itself changes nothing here: the
+    a new game's screens). ``look`` itself changes nothing here: the
     Settings screen applies its five options one by one. Nor does
     ``death_save``: the state machine holds it (``death_save``), which
     main and the Settings screen set."""
     value = _valid(key, value)
     if value is None:
         raise ValueError(f"bad value for setting {key!r}")
-    if key in ("c64", "death_save"):
+    if key in ("look", "death_save", "autoplay_policy", "raid_strategy"):
         return
     if key in ("music_on", "sfx_on"):
         if audio is not None:

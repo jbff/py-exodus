@@ -1469,7 +1469,7 @@ def test_no_flee_into_a_town_the_party_would_walk_straight_out_of(pygame_setup, 
     monkeypatch.setattr(
         controller_mod,
         "evaluate_goal",
-        lambda p, map_id=None: Goal.BUY_FOOD if map_id == 12 else real(p, map_id),
+        lambda p, map_id=None, **k: Goal.BUY_FOOD if map_id == 12 else real(p, map_id, **k),
     )
     sm, ow = _overworld(asset_mgr, party)
     ow.creatures = [{"tile_name": "orc", "tile": "orc", "x": 30, "y": 8}]
@@ -2418,7 +2418,7 @@ def test_ambrosia_ship_sails_for_the_dexterity_shrine_through_the_water_door(
     route goes east and the ship sails."""
     from py_exodus.autoplay import controller as C
 
-    monkeypatch.setattr(C, "next_shrine_goal", lambda p, *a: (0, "dexterity", "dexterity", 99))
+    monkeypatch.setattr(C, "next_shrine_goal", lambda p, *a, **_k: (0, "dexterity", "dexterity", 99))
     party = _all_cards_party(keys=4, gold=3944)
     for m in party.members:
         m.max_hp = m.hp = 2550

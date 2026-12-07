@@ -28,6 +28,11 @@ def _avatar_frame(avatar_name: str, anim_frame: int, heading: Any) -> int:
     return anim_frame
 
 
+# Plain ints: see assets._UNWALKABLE.
+_SNAKE = int(TileAttrib.SNAKE)
+_CREATUREUNWALKABLE = int(TileAttrib.CREATUREUNWALKABLE)
+
+
 def can_move_to(
     game_map: GameMap,
     target_x: int,
@@ -64,7 +69,7 @@ def can_move_to(
         return False
 
     if transport == Transport.SHIP:
-        if not tile.sailable or bool(tile.attribs & TileAttrib.SNAKE):
+        if not tile.sailable or int(tile.attribs) & _SNAKE:
             return False
         # LairWare ValidDir (UltimaMain.c:3174-3176): a ship enters only water
         # or the whirlpool. A parked frigate is its own map tile there (0x2C),
@@ -77,7 +82,7 @@ def can_move_to(
         ):
             return False
     elif transport == Transport.HORSE:
-        if not tile.walkable or bool(tile.attribs & TileAttrib.CREATUREUNWALKABLE):
+        if not tile.walkable or int(tile.attribs) & _CREATUREUNWALKABLE:
             return False
     else:  # Transport.FOOT
         # Java BaseMap.canAvatarMoveOn: a dispelable (field) tile passes on

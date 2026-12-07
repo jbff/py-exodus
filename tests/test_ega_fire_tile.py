@@ -26,8 +26,8 @@ def test_ega_fire_is_the_red_orb(pygame_setup):
         assert s.get_at((0, 0))[:3] == (0, 0, 0)
 
 
-def test_other_sheets_keep_their_fire_art(pygame_setup):
+def test_the_c64_sheet_keeps_its_fire_art(pygame_setup):
     orb = pygame.image.tobytes(_fire(pygame_setup, "ega"), "RGB")
-    for sheet in ("lairware", "c64", "apple2"):
+    for sheet in ("c64",):
         art = pygame.image.tobytes(_fire(pygame_setup, sheet), "RGB")
         assert art != orb, sheet

@@ -8,9 +8,10 @@ on uses the dungeon view, pictures and font) and is saved for the next
 start. A flag given on the command line still wins at each start that
 gives it.
 
-"C64 original" on sets its five rows to the C64 values and greys them out
-(Up/Down pass them by), except a row given by name on the command line;
-off puts back the values they had (their own saved settings).
+"Look and sound" is a preset over five rows: C64 original and py-exodus
+set them to their values and grey them out (Up/Down pass them by), except
+a row given by name on the command line; Custom puts back the values they
+had (their own saved settings) and lets each be changed.
 """
 from __future__ import annotations
 
@@ -59,18 +60,22 @@ class SettingsScreen(BaseScreen):
         self.values = cfg.current_values(asset_mgr, audio)
         # The settings given on the command line for this run.
         self.cli_keys: set[str] = set(getattr(self.manager, "cli_settings", ()) or ())
-        if "c64" in self.cli_keys:
-            self.values["c64"] = "on"
+        if "look" in self.cli_keys:
+            self.values["look"] = getattr(self.manager, "cli_look", None) or "c64"
         if self.manager is not None and hasattr(self.manager, "death_save"):
             self.values["death_save"] = "on" if self.manager.death_save else "off"
 
     @property
-    def c64_on(self) -> bool:
-        return self.values.get("c64") == "on"
+    def look(self) -> str:
+        return self.values.get("look", cfg.OPTION_BY_KEY["look"].default)
 
     def locked(self, key: str) -> bool:
-        """A row C64 original holds: greyed out, not changed."""
-        return self.c64_on and key in cfg.C64_VALUES and key not in self.cli_keys
+        """A row the look preset holds: greyed out, not changed."""
+        return (
+            self.look in cfg.LOOK_VALUES
+            and key in cfg.LOOK_KEYS
+            and key not in self.cli_keys
+        )
 
     def _step(self, step: int) -> None:
         """Up/Down: the next row that is not locked."""
@@ -116,8 +121,8 @@ class SettingsScreen(BaseScreen):
     def set_value(self, key: str, value: str) -> None:
         """Apply ``value`` now and save it with the other saved settings
         (a command-line value of another setting is not saved)."""
-        if key == "c64":
-            self._set_c64(value == "on")
+        if key == "look":
+            self._set_look(value)
         cfg.apply_setting(key, value, self.asset_mgr, self.audio)
         if key == "death_save" and self.manager is not None:
             self.manager.death_save = value == "on"
@@ -130,15 +135,20 @@ class SettingsScreen(BaseScreen):
         if isinstance(cli, set):
             cli.discard(key)
 
-    def _set_c64(self, on: bool) -> None:
-        """C64 original on: its five rows (not those given by name on the
-        command line) take the C64 values, not saved over their own. Off:
-        they go back to their own saved values (else the defaults)."""
+    def _set_look(self, look: str) -> None:
+        """A preset (C64 original, py-exodus): its five rows (not those
+        given by name on the command line) take its values, not saved over
+        their own. Custom: they go back to their own saved values (else the
+        defaults)."""
         saved = cfg.load_saved()
-        for key, c64_value in cfg.C64_VALUES.items():
+        preset = cfg.LOOK_VALUES.get(look)
+        for key in cfg.LOOK_KEYS:
             if key in self.cli_keys:
                 continue
-            value = c64_value if on else saved.get(key, cfg.OPTION_BY_KEY[key].default)
+            value = (
+                preset[key] if preset is not None
+                else saved.get(key, cfg.OPTION_BY_KEY[key].default)
+            )
             if self.values.get(key) != value:
                 cfg.apply_setting(key, value, self.asset_mgr, self.audio)
             self.values[key] = value
@@ -205,8 +215,11 @@ class SettingsScreen(BaseScreen):
         self._render_preview(surface, y, px(32), px(4))
 
         lines = ["Changes apply now and are kept for next time."]
-        if self.c64_on:
-            lines.append("Greyed rows are set by C64 original.")
+        if self.look in cfg.LOOK_VALUES:
+            lines.append(
+                f"Greyed rows are set by {cfg.display_name('look', self.look)}: "
+                "choose Custom to change them."
+            )
         if self.cli_keys:
             lines.append("* given on the command line for this run.")
         lines.append("Up/Down: choose    Left/Right or Enter: change    Esc: back")

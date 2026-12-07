@@ -40,7 +40,7 @@ C64_LOOK = {"tiles": "c64", "music": "sid", "dungeon": "c64", "vignettes": "c64"
 
 def test_main_menu_has_settings_and_quit(pygame_setup, asset_mgr):
     labels = [label for label, _ in StartScreen(asset_mgr=asset_mgr).options]
-    assert labels[-2:] == ["Settings", "Quit"]
+    assert labels[-3:] == ["Settings", "Autoplay Settings", "Quit"]
     # The four items before them keep their places (and number keys).
     assert labels[:4] == ["Journey Onward", "New Game / Roster", "Book of Lore",
                           "Return to the View"]
@@ -82,17 +82,18 @@ def test_q_key_quits(pygame_setup, asset_mgr):
 
 def test_settings_round_trip(tmp_path):
     path = tmp_path / "settings.json"
-    values = {**C64_LOOK, "c64": "on", "music_on": "off", "sfx_on": "off",
-              "death_save": "off"}
+    values = {**C64_LOOK, "look": "c64", "music_on": "off", "sfx_on": "off",
+              "death_save": "off", "autoplay_policy": "general",
+              "raid_strategy": "dungeon"}
     assert cfg.save_settings(values, path)
     assert cfg.load_settings(path) == values
 
 
 def test_settings_file_lives_in_the_save_dir(tmp_path):
     assert cfg.settings_path() == tmp_path / "saves" / "settings.json"
-    cfg.save_settings({"tiles": "apple2"})
+    cfg.save_settings({"tiles": "c64"})
     assert (tmp_path / "saves" / "settings.json").is_file()
-    assert cfg.load_settings()["tiles"] == "apple2"
+    assert cfg.load_settings()["tiles"] == "c64"
 
 
 def test_missing_settings_file_gives_the_defaults(tmp_path):
@@ -119,7 +120,7 @@ def test_bad_values_fall_back_one_by_one(tmp_path):
 
 
 def test_saved_settings_fill_flags_not_given():
-    cfg.save_settings(C64_LOOK)
+    cfg.save_settings({**C64_LOOK, "look": "custom"})
     args = parse_args([])
     given = cfg.resolve_args(args)
     assert given == set()
@@ -127,22 +128,23 @@ def test_saved_settings_fill_flags_not_given():
 
 
 def test_command_line_flag_beats_a_saved_setting():
-    cfg.save_settings({"tiles": "apple2", "music": "sid"})
-    args = parse_args(["--tiles", "MCGA"])
+    cfg.save_settings({"look": "custom", "tiles": "ega", "music": "sid"})
+    args = parse_args(["--tiles", "C64"])
     given = cfg.resolve_args(args)
     assert given == {"tiles"}
-    assert args.tiles == "mcga"  # the flag wins
+    assert args.tiles == "c64"  # the flag wins
     assert args.music == "sid"  # the saved setting
     assert args.dungeon == cfg.defaults()["dungeon"]  # the default
 
 
 def test_c64_flag_still_sets_its_five_options():
-    cfg.save_settings({"tiles": "apple2", "music": "midi", "dungeon": "stone",
+    cfg.save_settings({"look": "custom", "tiles": "ega", "music": "midi", "dungeon": "stone",
                        "vignettes": "ours", "font": "barlow"})
     args = parse_args(["--c64"])
     given = cfg.resolve_args(args)
     assert {k: getattr(args, k) for k in C64_LOOK} == C64_LOOK
-    assert given == {"c64"}  # the toggle, marked as given on the command line
+    assert given == {"look"}  # the preset, marked as given on the command line
+    assert args.look == "c64" and args.c64 is True
     # One given by name as well keeps its own value.
     args = parse_args(["--c64", "--music", "midi"])
     cfg.resolve_args(args)
@@ -154,6 +156,39 @@ def test_no_settings_file_means_the_defaults():
     cfg.resolve_args(args)
     assert {k: getattr(args, k) for k in C64_LOOK} == {k: cfg.defaults()[k] for k in C64_LOOK}
     assert (args.c64, args.music_on, args.sfx_on) == (False, "on", "on")
+    assert args.look == "pyexodus"
+
+
+def test_look_flag_picks_a_preset_and_a_named_flag_still_wins():
+    cfg.save_settings({"look": "c64", "tiles": "c64", "font": "c64"})
+    args = parse_args(["--look", "pyexodus"])
+    assert cfg.resolve_args(args) == {"look"}
+    assert {k: getattr(args, k) for k in C64_LOOK} == cfg.PYEXODUS_VALUES
+    args = parse_args(["--look", "pyexodus", "--music", "sid"])
+    assert cfg.resolve_args(args) == {"look", "music"}
+    assert args.music == "sid" and args.tiles == "ega"
+    # Custom: each option's own saved value.
+    args = parse_args(["--look", "custom"])
+    cfg.resolve_args(args)
+    assert (args.tiles, args.font, args.music) == ("c64", "c64", "midi")
+
+
+def test_settings_file_from_before_the_look_preset():
+    """"C64 original" on reads as the C64 look; off, or any of the five
+    set on its own, as Custom (the values the player chose stay)."""
+    path = cfg.settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"c64": "on", "tiles": "ega"}))
+    assert cfg.load_settings()["look"] == "c64"
+    path.write_text(json.dumps({"c64": "off", "tiles": "c64"}))
+    assert cfg.load_settings()["look"] == "custom"
+    path.write_text(json.dumps({"font": "c64"}))
+    assert cfg.load_settings()["look"] == "custom"
+    path.write_text(json.dumps({"music_on": "off"}))
+    assert cfg.load_settings()["look"] == "pyexodus"
+    # A tile set that is gone falls back to the default.
+    path.write_text(json.dumps({"c64": "off", "tiles": "apple2"}))
+    assert cfg.load_settings()["tiles"] == "ega"
 
 
 # --- the Settings screen -------------------------------------------------------
@@ -162,10 +197,11 @@ def test_no_settings_file_means_the_defaults():
 def test_changing_the_tile_set_reloads_the_tiles(pygame_setup, asset_mgr):
     before = pygame.image.tobytes(asset_mgr.tiles["grass"][0], "RGB")
     screen = SettingsScreen(asset_mgr=asset_mgr)
-    assert screen.options[0].key == "c64"
+    assert screen.options[0].key == "look"
+    screen.set_value("look", "custom")
     _key(screen, pygame.K_DOWN)
     assert screen.options[screen.selected_idx].key == "tiles"
-    _key(screen, pygame.K_RIGHT)  # ega -> mcga
+    _key(screen, pygame.K_RIGHT)  # ega -> c64
     new = asset_mgr.tileset
     assert new != cfg.defaults()["tiles"] and new in cfg.OPTION_BY_KEY["tiles"].choices
     assert pygame.image.tobytes(asset_mgr.tiles["grass"][0], "RGB") != before
@@ -186,9 +222,10 @@ def test_every_setting_cycles_applies_and_saves(pygame_setup, asset_mgr):
 
     audio = Audio()
     screen = SettingsScreen(asset_mgr=asset_mgr, audio=audio)
+    screen.set_value("look", "custom")
     for i, option in enumerate(screen.options):
         screen.selected_idx = i
-        if option.key in ("tiles", "c64"):
+        if option.key in ("tiles", "look"):
             continue
         _key(screen, pygame.K_RETURN)
         assert cfg.load_settings()[option.key] != option.default
@@ -202,8 +239,9 @@ def test_every_setting_cycles_applies_and_saves(pygame_setup, asset_mgr):
 def test_a_change_does_not_save_other_command_line_values(pygame_setup, asset_mgr):
     sm = StateMachine(asset_mgr=asset_mgr, audio=None)
     sm.cli_settings = {"tiles"}
-    asset_mgr.set_tileset("apple2")  # as --tiles apple2 would
+    asset_mgr.set_tileset("c64")  # as --tiles c64 would
     screen = SettingsScreen(asset_mgr=asset_mgr, manager=sm)
+    screen.set_value("look", "custom")
     screen.selected_idx = [o.key for o in screen.options].index("dungeon")
     _key(screen, pygame.K_RIGHT)
     saved = json.loads(cfg.settings_path().read_text())
@@ -235,7 +273,7 @@ def test_settings_and_menu_render_at_every_size(pygame_setup, asset_mgr, size, f
     asset_mgr.ui_font = cfg.defaults()["font"]
 
 
-# --- C64 original ------------------------------------------------------------
+# --- Look and sound: C64 original, py-exodus, Custom ------------------------------------------------------------
 
 
 class _Audio:
@@ -265,33 +303,37 @@ def _restore(asset_mgr):
     asset_mgr.ui_font = cfg.defaults()["font"]
 
 
-def test_c64_toggle_is_the_top_row_and_off_by_default(pygame_setup, asset_mgr):
+def test_look_is_the_top_row_and_pyexodus_by_default(pygame_setup, asset_mgr):
     screen = SettingsScreen(asset_mgr=asset_mgr, audio=_Audio())
-    assert screen.options[0].key == "c64"
-    assert screen.options[0].label == "C64 original"
-    assert screen.values["c64"] == "off"
-    assert not any(screen.locked(k) for k in C64_LOOK)
+    assert screen.options[0].key == "look"
+    assert screen.options[0].label == "Look and sound"
+    assert list(screen.options[0].choices) == ["c64", "pyexodus", "custom"]
+    assert screen.values["look"] == "pyexodus"
+    assert all(screen.locked(k) for k in C64_LOOK)
+    assert _look(screen) == cfg.PYEXODUS_VALUES
 
 
-def test_c64_toggle_sets_greys_and_restores_the_five(pygame_setup, asset_mgr):
+def test_look_presets_set_and_grey_the_five_and_custom_restores(pygame_setup, asset_mgr):
     audio = _Audio()
     screen = SettingsScreen(asset_mgr=asset_mgr, audio=audio)
-    # Own values first: Apple II tiles and the C64 font, saved.
-    screen.set_value("tiles", "apple2")
+    # Own values first, under Custom: C64 tiles and the C64 font, saved.
+    screen.set_value("look", "custom")
+    assert not any(screen.locked(k) for k in C64_LOOK)
+    screen.set_value("tiles", "c64")
     screen.set_value("font", "c64")
     own = _look(screen)
 
     screen.selected_idx = 0
-    _key(screen, pygame.K_RETURN)  # C64 original on
-    assert screen.values["c64"] == "on"
+    _key(screen, pygame.K_RETURN)  # custom -> C64 original
+    assert screen.values["look"] == "c64"
     assert _look(screen) == C64_LOOK
     assert asset_mgr.tileset == "c64" and audio.soundtrack == "sid"
     assert (asset_mgr.dungeon_view, asset_mgr.vignettes, asset_mgr.ui_font) == ("c64",) * 3
     assert all(screen.locked(k) for k in C64_LOOK)
-    assert not screen.locked("music_on") and not screen.locked("c64")
+    assert not screen.locked("music_on") and not screen.locked("look")
     saved = cfg.load_saved()
-    assert saved["c64"] == "on"
-    assert saved["tiles"] == "apple2"  # the own values are kept apart
+    assert saved["look"] == "c64"
+    assert saved["tiles"] == "c64" and saved["font"] == "c64"
 
     # Greyed rows: Up/Down pass them by, and they can't be changed.
     _key(screen, pygame.K_DOWN)
@@ -302,15 +344,24 @@ def test_c64_toggle_sets_greys_and_restores_the_five(pygame_setup, asset_mgr):
     _key(screen, pygame.K_RIGHT)
     assert screen.values["tiles"] == "c64" and asset_mgr.tileset == "c64"
 
-    # Off: the values they had come back.
+    # py-exodus: the modern five, greyed too; the own values still saved.
     screen.selected_idx = 0
     _key(screen, pygame.K_RETURN)
-    assert screen.values["c64"] == "off"
+    assert screen.values["look"] == "pyexodus"
+    assert _look(screen) == cfg.PYEXODUS_VALUES
+    assert asset_mgr.tileset == "ega" and audio.soundtrack == "midi"
+    assert asset_mgr.ui_font == "barlow"
+    assert all(screen.locked(k) for k in C64_LOOK)
+    assert cfg.load_saved()["font"] == "c64"
+
+    # Custom: the values they had come back, and the rows are free.
+    _key(screen, pygame.K_RETURN)
+    assert screen.values["look"] == "custom"
     assert _look(screen) == own
-    assert asset_mgr.tileset == "apple2" and audio.soundtrack == "midi"
+    assert asset_mgr.tileset == "c64" and audio.soundtrack == "midi"
     assert asset_mgr.ui_font == "c64" and asset_mgr.dungeon_view == "stone"
     assert not any(screen.locked(k) for k in C64_LOOK)
-    assert cfg.load_saved()["c64"] == "off"
+    assert cfg.load_saved()["look"] == "custom"
     _restore(asset_mgr)
 
 
@@ -335,7 +386,7 @@ def test_c64_greyed_rows_render_grey(pygame_setup, asset_mgr):
         return F()
 
     screen = SettingsScreen(asset_mgr=asset_mgr, audio=_Audio())
-    screen.set_value("c64", "on")
+    screen.set_value("look", "c64")
     import unittest.mock as um
 
     with um.patch.object(mod, "get_hud_font", spy):
@@ -344,12 +395,12 @@ def test_c64_greyed_rows_render_grey(pygame_setup, asset_mgr):
     for key in C64_LOOK:
         assert colours[cfg.OPTION_BY_KEY[key].label] == mod.EGA_DARK_GRAY
     assert colours["Music"] != mod.EGA_DARK_GRAY
-    screen.set_value("c64", "off")
+    screen.set_value("look", "pyexodus")
     _restore(asset_mgr)
 
 
 def test_saved_c64_on_gives_the_c64_look_at_start_and_own_values_kept():
-    cfg.save_settings({"c64": "on", "tiles": "apple2"})
+    cfg.save_settings({"look": "c64", "tiles": "ega"})
     args = parse_args([])
     given = cfg.resolve_args(args)
     assert given == set()
@@ -359,10 +410,10 @@ def test_saved_c64_on_gives_the_c64_look_at_start_and_own_values_kept():
     args = parse_args(["--font", "barlow"])
     assert cfg.resolve_args(args) == {"font"}
     assert args.font == "barlow" and args.tiles == "c64"
-    cfg.save_settings({"c64": "off", "tiles": "apple2"})
+    cfg.save_settings({"look": "custom", "tiles": "c64"})
     args = parse_args([])
     cfg.resolve_args(args)
-    assert args.c64 is False and args.tiles == "apple2"
+    assert args.c64 is False and args.tiles == "c64"
 
 
 def test_c64_flag_shows_the_toggle_on_with_the_command_line_mark(pygame_setup, asset_mgr):
@@ -371,10 +422,11 @@ def test_c64_flag_shows_the_toggle_on_with_the_command_line_mark(pygame_setup, a
     sm = StateMachine(asset_mgr=asset_mgr, audio=None)
     args = parse_args(["--c64"])
     sm.cli_settings = cfg.resolve_args(args)
+    sm.cli_look = args.look
     for key, value in C64_LOOK.items():
         cfg.apply_setting(key, value, asset_mgr, None)
     screen = SettingsScreen(asset_mgr=asset_mgr, manager=sm)
-    assert screen.values["c64"] == "on"
+    assert screen.values["look"] == "c64"
     assert all(screen.locked(k) for k in C64_LOOK)
     seen = []
     real = mod.get_hud_font
@@ -396,11 +448,11 @@ def test_c64_flag_shows_the_toggle_on_with_the_command_line_mark(pygame_setup, a
 
     with um.patch.object(mod, "get_hud_font", spy):
         screen.render(pygame.Surface((960, 720)))
-    assert any(t.startswith("<  On *") for t in seen)
-    # Off restores the saved (here default) values; the mark goes.
+    assert any(t.startswith("<  C64 original *") for t in seen)
+    # Another look puts its values in (here the defaults); the mark goes.
     screen.selected_idx = 0
     _key(screen, pygame.K_RETURN)
-    assert screen.values["c64"] == "off" and "c64" not in screen.cli_keys
+    assert screen.values["look"] == "pyexodus" and "look" not in screen.cli_keys
     assert _look(screen) == {k: cfg.defaults()[k] for k in C64_LOOK}
     assert asset_mgr.tileset == cfg.defaults()["tiles"]
     _restore(asset_mgr)
@@ -503,8 +555,8 @@ def test_save_at_a_death_row_sets_the_game_and_saves(pygame_setup, asset_mgr):
     _key(screen, pygame.K_RETURN)
     assert sm.death_save is False
     assert cfg.load_settings()["death_save"] == "off"
-    # Not one of C64 original's rows: it stays free with C64 original on.
-    screen.set_value("c64", "on")
+    # Not one of the look's rows: it stays free with C64 original on.
+    screen.set_value("look", "c64")
     assert not screen.locked("death_save")
     _key(screen, pygame.K_RETURN)
     assert sm.death_save is True and cfg.load_settings()["death_save"] == "on"

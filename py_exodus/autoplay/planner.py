@@ -153,9 +153,11 @@ def _pol(policy):
 
 
 def alcort_wisdom_gap(party: Party, policy=None) -> int | None:
-    """Wisdom/casting points (100 gold each at the Ambrosia shrine) until a
-    living caster can cast ALCORT (max MP 35). 0 = already able; None = nobody
-    can get there."""
+    """Shrine points (100 gold each on Ambrosia) until a living member can
+    cast ALCORT (max MP 35: a Cleric's MP is WIS; a Paladin's or
+    Illusionist's WIS // 2; a Druid's max(INT, WIS) // 2, so the points may
+    be INT; a Ranger's min(INT, WIS) // 2, so both). The cheapest member's
+    count; 0 = already able; None = nobody can get there."""
     return _pol(policy).alcort_wisdom_gap(party)
 
 
@@ -173,7 +175,17 @@ def entry_food_gold(living) -> int:
 
 
 def ambrosia_trip_gold(party: Party, needed_keys: int = 0, policy=None) -> int:
-    """Gold the party should hold before sailing for Ambrosia."""
+    """Gold the party should hold before sailing for Ambrosia.
+
+    User ruling (2026-11-22): save the full shrine budget for the first
+    trip. The early cheap ALCORT trip (2026-11-21) was for the poisoning,
+    which turned out to be Death Gulch chest traps (now opened safely), and
+    it bought only ~11 wisdom. The target also covers the food and keys
+    still to buy, so buying them never drops the party back under it. A
+    party whose ALCORT costs more than a Cleric's 10 points (a Druid's 45)
+    saves the difference too, so trip 1 buys ALCORT and the chest opener's
+    DEX as the standard party's does (2026-12-05).
+    """
     return _pol(policy).ambrosia_trip_gold(party, needed_keys=needed_keys)
 
 
@@ -213,8 +225,11 @@ ALCORT_WAIT_MARGIN = 25
 
 
 def alcort_coming(party: Party, map_id: int, policy=None) -> bool:
-    """A living ALCORT caster will have 35 MP before any poisoned member runs
-    low: skip the healer and cure on the spot."""
+    """A living member whose MP pool reaches ALCORT's 35 will have the MP
+    before any poisoned member runs low: skip the healer and cure on the
+    spot (user 2026-11-22: a Cleric with WIS 35 walked the party to a
+    healer). Surface MP returns 1 a turn (a Druid 2) against 1 HP of poison;
+    off the surface, MP comes every 4th turn."""
     return _pol(policy).alcort_coming(party, map_id)
 
 
@@ -390,7 +405,12 @@ RAID_TRIP_MARGIN = 500
 
 
 def raid_gold_target(party: Party, cap: int, policy=None) -> int:
-    """Gold a Death Gulch raid stops at."""
+    """Gold a Death Gulch raid stops at. On return trips for stats, what the
+    rest of the plan costs plus ``RAID_TRIP_MARGIN`` (user 2026-11-22: a
+    party 1,100 gold short of its last INT points raided on to 8,500), at
+    most RETURN_TRIP_MAX_GOLD (the trip is at most that less 500).
+    Before the cards, ``cap``, or the first trip's gold plus the margin
+    when a costly ALCORT puts that over the cap (2026-12-05)."""
     if policy is not None:
         return policy.raid_gold_target(party, cap)
     living = [m for m in party.members if not m.is_dead()]
@@ -426,13 +446,42 @@ def _death_gulch_keys_goal(party: Party, living: list, cur_map_id: int, policy=N
 
 
 def _bulk_keys_goal(
-    party: Party, living: list, cur_map_id: int, has_all_cards: bool, policy=None
+    party: Party,
+    living: list,
+    cur_map_id: int,
+    has_all_cards: bool,
+    policy=None,
+    *,
+    raid_strategy: str = "death-gulch",
 ) -> Goal | None:
-    """BUY_KEYS to buy keys in bulk (KEY_BULK_STOCK), else None."""
+    """BUY_KEYS to buy keys in bulk (KEY_BULK_STOCK), else None.
+
+    At a guild: keep buying up to the bulk stock while KEY_BULK_RESERVE
+    survives each purchase, even if that drops the party under an Ambrosia
+    trip's gold (it raids again first; user 2026-12-01).
+    Elsewhere: under KEY_RESTOCK, go to a guild only with the gold for the
+    whole bulk above KEY_BULK_RESERVE. A purchase moves gold and the bulk's
+    price together, so a restock, once it fires, holds until the stock is
+    full; and full, it fires again only after 11 keys are used, so raids
+    (one key each) can't bounce it (the ccd5f52 key/raid loop). Leaving a
+    guild short of the stock means under KEY_BULK_RESERVE + 50, which is
+    under the restock's price too, so it can't send the party straight back.
+
+    A deep trip's torches come first (review of 7d26b66, smoke seed 85,
+    steps 37,910-39,946: the bulk spent Fawn's torch gold, the party left
+    without torches, and the next torch run went to Grey): while they are
+    wanted the planner's BUY_TORCHES decides, and the keys follow at the
+    same guild with what is left.
+
+    ``raid_strategy`` "dungeon": the raids use no keys, so the stock is
+    Ambrosia's alone (AMBROSIA_RETURN_KEYS)."""
     if has_all_cards and return_trip_cost(party, policy=policy) == 0:
         return None  # keys have no use left
+    # Dungeon raid mode uses no keys for raids: stock Ambrosia keys only.
+    stock = AMBROSIA_RETURN_KEYS if raid_strategy == "dungeon" else KEY_BULK_STOCK
+    restock = AMBROSIA_RETURN_KEYS if raid_strategy == "dungeon" else KEY_RESTOCK
     keys = sum(m.keys for m in living)
-    if keys >= KEY_BULK_STOCK:
+    if keys >= stock:
         return None
     if not all(every_living_has_mark(party, i) for i in (1, 2, 3)) and wants_torches(
         party, TORCHES_DEEP_TRIP, policy=policy
@@ -440,7 +489,7 @@ def _bulk_keys_goal(
         return None
     if cur_map_id in GUILD_TOWN_IDS and party.gold >= KEY_BULK_RESERVE + 50:
         return Goal.BUY_KEYS
-    if keys < KEY_RESTOCK and party.gold >= KEY_BULK_RESERVE + 50 * (KEY_BULK_STOCK - keys):
+    if keys < restock and party.gold >= KEY_BULK_RESERVE + 50 * (stock - keys):
         return Goal.BUY_KEYS
     return None
 
@@ -594,7 +643,19 @@ def _caster(party: Party, professions, min_mp: int) -> int | None:
 
 def rod_plan(party: Party, mark_idx: int, policy=None) -> tuple | None:
     """What to do about the rod of mark ``mark_idx`` (0 Kings, 1 Fire,
-    2 Snake, 3 Force) for the living members who lack it."""
+    2 Snake, 3 Force) for the living members who lack it.
+
+    ``("touch", n)``: member n (1-based) needs it and is safe to burn.
+    ``("heal", n, caster, letter)``: none is safe; a caster of Sanctu Mani
+    (K, 50 MP, for a gap over Sanctu's 30) or of Sanctu (C, 10 MP) heals
+    needer n, the one closest to safe.
+    ``("wait", n)``: no MP to heal now, but passing turns on the rod helps:
+    a living Sanctu caster whose MP pool reaches 10 will regain it while
+    everyone has 10 rations or more, or needer n, not poisoned, regains
+    the gap at +1 HP per 10 ticks before anyone's food runs low.
+    ``("off", n)``: none is safe and none of that applies (a heal fountain
+    or leaving to rest still can).
+    None: every living member has this mark."""
     from py_exodus.constants import Spell
 
     pol = _pol(policy)
@@ -615,10 +676,14 @@ def rod_plan(party: Party, mark_idx: int, policy=None) -> tuple | None:
     if sanctu is not None:
         return ("heal", n, sanctu[0], "c")
     living = [x for x in party.members if not x.is_dead()]
+    # Never wait while someone is about to starve (the walk leaves the
+    # dungeon at 0 food).
     if any(x.food < 10 for x in living):
         return ("off", n)
     if pol.rod_healers(party):
         return ("wait", n)
+    # Party.age: +1 HP every 10th tick, a ration every 10 ticks: about
+    # one ration per HP regained; keep a margin of 20.
     if m.status != Status.POISONED and all(x.food >= gap + 20 for x in living):
         return ("wait", n)
     return ("off", n)
@@ -909,7 +974,12 @@ def death_gulch_marks_held(party: Party) -> bool:
 
 
 def trip_gold_target(party: Party, policy=None) -> int:
-    """Gold an Ambrosia trip sets out with."""
+    """Gold an Ambrosia trip sets out with. With all cards and Death Gulch
+    open to raids, a return trip's (return_trip_gold, up to
+    RETURN_TRIP_MAX_GOLD; user 2026-12-01: fewer, bigger trips; at 4,500
+    every return trip left at ~4,500, 5-6 small trips a game). Otherwise,
+    the cards trip and the trips before or between the marks (item 7, user
+    2026-11-25), whose gold comes from slow grinding: ambrosia_trip_gold."""
     living = [m for m in party.members if not m.is_dead()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     if has_all_cards and death_gulch_marks_held(party):
@@ -934,8 +1004,12 @@ def ambrosia_trip_due(party: Party, policy=None) -> bool:
 
 
 def _ambrosia_trip_goal(party: Party, living: list, policy=None) -> Goal | None:
-    """Item 7 (user 2026-11-25): with Kings, the gold for a full trip and a
-    reason, go to Ambrosia now, before or between the marks."""
+    """Item 7 (user 2026-11-25): with Kings, the gold for a full trip
+    (ambrosia_trip_gold: the shrine budget plus the food and keys still to
+    buy) and a reason (a card missing, or a return-trip shrine-plan step
+    left), go to Ambrosia now, before or between the marks, and again on
+    every later fill: gold left unspent is eaten by food on long grinds.
+    Everyone alive and strong enough for the route's fights."""
     if not ambrosia_trip_due(party, policy=policy):
         return None
     keys = sum(m.keys for m in living)
@@ -946,7 +1020,37 @@ def _ambrosia_trip_goal(party: Party, living: list, policy=None) -> Goal | None:
     return Goal.SAIL_WHIRLPOOL
 
 
-def evaluate_goal(party: Party, map_id: int | str | None = None, policy=None) -> Goal:
+def _grind_or_raid_torches(party: Party, cur_map_id: int, policy, raid_strategy: str) -> Goal:
+    """Return BUY_TORCHES if dungeon-raid mode needs torches before raiding,
+    otherwise GRIND_AND_LEVEL."""
+    if raid_strategy == "dungeon":
+        from py_exodus.autoplay.dungeon_raid import raid_torch_goal
+
+        if raid_torch_goal(party, cur_map_id, policy=policy):
+            return Goal.BUY_TORCHES
+    return Goal.GRIND_AND_LEVEL
+
+
+def goal_for(manager, party: Party, map_id: int | str | None = None) -> Goal:
+    """The goal as ``manager``'s autoplay reads it (its raid strategy
+    included), for the party panel and the tracer; the defaults when the
+    state machine has no autoplay controller."""
+    ctrl = getattr(manager, "autoplay_controller", None)
+    return evaluate_goal(
+        party,
+        map_id=map_id,
+        policy=getattr(ctrl, "policy", None),
+        raid_strategy=getattr(ctrl, "raid_strategy", "death-gulch"),
+    )
+
+
+def evaluate_goal(
+    party: Party,
+    map_id: int | str | None = None,
+    policy=None,
+    *,
+    raid_strategy: str = "death-gulch",
+) -> Goal:
     """Inspect live Party state and return the active progression milestone."""
     if getattr(party, "exodus_defeated", 0) > 0 or getattr(party, "exodus_cards_status", 0) == 0xF:
         return Goal.DONE
@@ -1085,7 +1189,9 @@ def evaluate_goal(party: Party, map_id: int | str | None = None, policy=None) ->
     # Ambrosia as soon as the gold is there (item 7), not inside a dungeon
     # (a mark trip is seen through) or Castle Exodus.
     if cur_map_id not in (2, 14, 15, 16, 17, 18, 19, 20):
-        keys_goal = _bulk_keys_goal(party, living, cur_map_id, has_all_cards, policy=policy)
+        keys_goal = _bulk_keys_goal(
+            party, living, cur_map_id, has_all_cards, policy=policy, raid_strategy=raid_strategy
+        )
         if keys_goal is not None:
             return keys_goal
         trip_goal = _ambrosia_trip_goal(party, living, policy=policy)
@@ -1111,7 +1217,7 @@ def evaluate_goal(party: Party, map_id: int | str | None = None, policy=None) ->
         # Item 3: the deep marks wait until the weakest living member is
         # strong enough for the level they are on (z 7: level 9).
         if not deep_mark_ready(party, next_mark_level(party)):
-            return Goal.GRIND_AND_LEVEL
+            return _grind_or_raid_torches(party, cur_map_id, policy, raid_strategy)
         return Goal.GET_REMAINING_MARKS
 
     if not has_all_cards:
@@ -1123,7 +1229,7 @@ def evaluate_goal(party: Party, map_id: int | str | None = None, policy=None) ->
             1 for idx in (0, 2) if not any(m.cards[idx] > 0 for m in living)
         )
         if len(living) < len(party.members) or party.gold < ambrosia_trip_gold(party, needed_keys, policy=policy):
-            return Goal.GRIND_AND_LEVEL
+            return _grind_or_raid_torches(party, cur_map_id, policy, raid_strategy)
         if sum(m.keys for m in living) < AMBROSIA_CARD_KEYS:
             if party.gold >= 50:
                 return Goal.BUY_KEYS
@@ -1158,13 +1264,13 @@ def evaluate_goal(party: Party, map_id: int | str | None = None, policy=None) ->
     # while still levelling (user live trace 2026-11-23, trace_20261123-
     # 060407: 3 keys from step 38,000 to 82,000, so no raid until all four
     # reached level 25 and the branch below bought the fourth).
-    if cur_map_id != 2 and return_trip_cost(party, policy=policy) > 0:
+    if raid_strategy != "dungeon" and cur_map_id != 2 and return_trip_cost(party, policy=policy) > 0:
         keys_goal = _death_gulch_keys_goal(party, living, cur_map_id, policy=policy)
         if keys_goal is not None:
             return keys_goal
 
     if cur_map_id != 2 and min(m.level for m in living) < 25:
-        return Goal.GRIND_AND_LEVEL
+        return _grind_or_raid_torches(party, cur_map_id, policy, raid_strategy)
 
     # No castle until the stat plan's return trips are bought (user ruling
     # 2026-11-22): under LairWare damage a level-25 party with STR 39 and
@@ -1175,7 +1281,7 @@ def evaluate_goal(party: Party, map_id: int | str | None = None, policy=None) ->
         # live trace 2026-11-22, trace_20261122-151023: all cards and marks,
         # level 25+, 3 keys: no raid after step 53,837, and 5,549 gold went
         # on food until the party was broke).
-        return Goal.GRIND_AND_LEVEL
+        return _grind_or_raid_torches(party, cur_map_id, policy, raid_strategy)
 
     # Set out with the food the whole visit takes (EXODUS_ENTRY_FOOD); never
     # once at the castle (inside it, or in its enclosure past the serpent),

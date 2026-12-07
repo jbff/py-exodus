@@ -175,13 +175,27 @@ def _in_death_gulch(p):
     return sm, sm.current_screen, ctrl
 
 
-def test_hurt_party_rests_just_inside_death_gulch():
+def test_hurt_party_walks_on_to_the_chests_in_death_gulch():
+    """Walk-while-healing holds in Death Gulch too (user 2026-12-07): a
+    raiding party heals and regains MP on its way to the chest room and
+    does not stop at the gate for it. (The gate is still where a party too
+    hurt to raid rests: _dg_rest_spot.)"""
     p = _party()
     for m in p.members:
         m.hp = m.max_hp // 2
-    _cleric(p).mp = 0  # nothing to cast: the rest passes turns for MP
+    _cleric(p).mp = 0  # nothing to cast yet: the MP comes in on the walk
     sm, town, ctrl = _in_death_gulch(p)
     assert (town.avatar_x, town.avatar_y) == (1, 32)
+    key = ctrl._step_town(sm, town, p, 1, 32, Goal.GRIND_AND_LEVEL)
+    assert key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT)
+
+
+def test_party_too_hurt_to_raid_rests_just_inside_death_gulch():
+    p = _party()
+    for m in p.members:
+        m.hp = 90  # under the raid's 100 HP bar
+    _cleric(p).mp = 0  # nothing to cast: the rest passes turns for MP
+    sm, town, ctrl = _in_death_gulch(p)
     key = ctrl._step_town(sm, town, p, 1, 32, Goal.GRIND_AND_LEVEL)
     assert key == pygame.K_SPACE
 

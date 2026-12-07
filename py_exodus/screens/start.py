@@ -52,6 +52,7 @@ class StartScreen(BaseScreen):
             ("Book of Lore", self._open_book),
             ("Return to the View", self._open_view),
             ("Settings", self._open_settings),
+            ("Autoplay Settings", self._open_autoplay_settings),
             ("Quit", self._quit),
         ]
         #: Set when Quit was chosen (the game loop gets a QUIT event).
@@ -114,8 +115,11 @@ class StartScreen(BaseScreen):
         elif event.key in (pygame.K_5, pygame.K_o):  # Options
             self.selected_idx = 4
             self._open_settings()
-        elif event.key in (pygame.K_6, pygame.K_q):
+        elif event.key in (pygame.K_6, pygame.K_a):  # Autoplay Settings
             self.selected_idx = 5
+            self._open_autoplay_settings()
+        elif event.key in (pygame.K_7, pygame.K_q):
+            self.selected_idx = 6
             self._quit()
 
     def update(self, dt: float) -> None:
@@ -130,10 +134,10 @@ class StartScreen(BaseScreen):
     #: the width): logo to tagline, and the least room the menu keeps from
     #: the tagline above and the footer below. The menu sits in the middle
     #: of the space between the tagline and the footer.
-    TAGLINE_GAP = 22
+    TAGLINE_GAP = 20
     MENU_MIN_GAP = 24
     MENU_BAR_COLOUR = (24, 72, 24)
-    MENU_ROW_GAP = 4
+    MENU_ROW_GAP = 3
 
     def render(self, surface: pygame.Surface) -> None:
         w, h = surface.get_width(), surface.get_height()
@@ -179,7 +183,7 @@ class StartScreen(BaseScreen):
         yb = h - px(8) - len(lines) * small.get_linesize()
         layout["footer"] = (yb, yb + len(lines) * small.get_linesize())
 
-        menu_font = get_hud_font(size=px(24))
+        menu_font = get_hud_font(size=px(20))
         # Game-over messaging when the whole party perished (Task 2 death flow).
         # Documented deviation: Java's start screen shows no game-over text.
         rows: list[tuple[pygame.Surface, bool]] = []
@@ -361,6 +365,21 @@ class StartScreen(BaseScreen):
         from py_exodus.screens.settings_screen import SettingsScreen
 
         screen = SettingsScreen(
+            asset_mgr=self.asset_mgr, audio=self.audio, return_screen=self,
+            manager=self.manager,
+        )
+        if self.manager is not None:
+            self.manager.push_screen(screen)
+        else:
+            self.next_screen = screen
+            self.is_finished = True
+
+    def _open_autoplay_settings(self) -> None:
+        """The Autoplay Settings screen (engine, raid mode, party presets),
+        over the main menu."""
+        from py_exodus.screens.autoplay_settings_screen import AutoplaySettingsScreen
+
+        screen = AutoplaySettingsScreen(
             asset_mgr=self.asset_mgr, audio=self.audio, return_screen=self,
             manager=self.manager,
         )

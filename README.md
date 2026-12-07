@@ -6,14 +6,14 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 - **[gdx-exodus](https://github.com/pantinor/gdx-exodus)** (Paul Antinori's Java/LibGDX version): py-exodus began as a port of it. It still supplies the XML game definitions, the maps and roster (converted to JSON) and the MIDI soundtrack files.
 - **The 1983 documentation:** the Book of Lore is the original *Book of Play*, *Book of Amber Runes* and *Ancient Liturgy of Truth*, with the command list from the Apple reference card. It began as gdx-exodus's transcription and was checked word by word against scans of the 1983 printings.
-- **LairWare's Mac port of Ultima III** (MIT): py-exodus's game logic was audited against it line by line. Six of its tile sets and its intro and View data are used.
+- **LairWare's Mac port of Ultima III** (MIT): py-exodus's game logic was audited against it line by line. Its EGA and C64 tile sets and its intro and View data are used.
 - **The C64 original:** py-exodus's game logic was also audited against it. Its words are py-exodus's messages and shop talk, and through the c64-u3 research project it supplies the optional C64 look: tiles, SID music, wireframe dungeon, event scenes and font.
 - **The NES and Game Boy Color versions:** compared with the others to settle disagreements, mainly over the combat numbers (see [Rules decisions](#rules-decisions)).
 
 ## Features
 
 - **The complete game:** Sosaria and Ambrosia, towns, castles, dungeons, moongates, ships, the whirlpool, the Marks, the Exotics, the Cards and the Castle of Death.
-- **The original's look and sound, or py-exodus's:** the PC EGA tiles by default, with the LairWare, Apple II, C64, MCGA and Ultima V sets available. The music and sound effects are the original game's. py-exodus has its own interface, title art, dungeon view and event pictures. One switch (`--c64`, or **Settings → C64 original**) changes the look and sound to the C64 original's.
+- **The original's look and sound, or py-exodus's:** the music and sound effects are the original game's, and py-exodus has its own interface, title art, dungeon view and event pictures over the PC EGA tiles. One setting (**Settings → Look and sound**, or `--look`) picks py-exodus's look, the C64 original's (C64 tiles, SID music, wireframe dungeon, scenes and font; `--c64` for short), or Custom, where each of the five is set on its own.
 - **Auto-Combat (`TAB`):** fights battles for you; take back control at any moment.
 - **Full Autoplay (`F9`):** plays the whole game through the real interface, pressing the same keys you would. **`F8`** plays just until the next goal, to skip a dull stretch.
 - **Help in the game:** the Book of Lore (`F1`), a command card (`F3`) and spell cards (`F4`).
@@ -32,9 +32,9 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 |---|---|
 | ![The same Sosaria moment in the C64 original's look](docs/screenshots/sosaria_c64.png) | ![The same dungeon moment in the C64 original's wireframe view](docs/screenshots/dungeon_c64.png) |
 
-| Settings | Settings with C64 original on |
+| Settings | Settings with the C64 original's look |
 |---|---|
-| ![The Settings screen at its defaults](docs/screenshots/settings.png) | ![The Settings screen with C64 original on, its five rows greyed out at their C64 values](docs/screenshots/settings_c64.png) |
+| ![The Settings screen at its defaults](docs/screenshots/settings.png) | ![The Settings screen with Look and sound at C64 original, its five rows greyed out at their C64 values](docs/screenshots/settings_c64.png) |
 
 | The party and roster | A new adventurer |
 |---|---|
@@ -98,17 +98,19 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 |---|---|
 | `--autoplay` | Start in Full Autoplay. |
 | `--autoplay-policy NAME` | Autoplay policy: `classic` (default, standard party) or `general` (capability-driven for arbitrary parties). |
+| `--raid-strategy NAME` | Gold/XP raid mode: `death-gulch` (default) or `dungeon` (tiered dungeon raids in Dardin's Pit and Mines of Morinia). |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. |
-| `--tiles NAME` | Tile set: `ega` (default), `lairware`, `apple2`, `c64`, `mcga` or `ultima5`. |
+| `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
+| `--c64` | Short for `--look c64`. |
+| `--tiles NAME` | Tile set: `ega` (default) or `c64`. |
 | `--music NAME` | Soundtrack: `midi` (default) or `sid` (the C64's). |
 | `--dungeon NAME` | Dungeon view: `stone` (default) or `c64` (the C64's wireframe). |
 | `--vignettes NAME` | Event pictures: `ours` (default) or `c64` (the C64's scenes). |
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
-| `--c64` | All five of the above set to the C64 original's. |
 | `--trace` | Record the run to `traces/` for debugging autoplay. |
 | `--debug` | Enable the cheat menu (`F10`). |
 
-`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the same options in the game, plus music and sound effects on or off and **Save at a death**, and keeps them for next time. A flag on the command line wins for that run.
+`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and **Autoplay Settings** sets the autoplay engine and raid mode and can create a new party in one press (standard, randomish or truly random): the party you had goes back to the roster, and nothing is created if the roster has no room for four more; all settings are kept for next time, and a flag on the command line wins for that run.
 
 ## Controls
 
@@ -137,7 +139,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | 10 | **Stranded at Death Gulch, late:** the party loses its ship on the Death Gulch side and starves waiting for a pirate ship to capture. |
 | 5 | **Poison:** an early party can't reach a healer in time. |
 
-**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--policy general`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative or random parties; `scripts/generate_random_party.py` generates constrained random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
+**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--policy general`, `--raid-strategy dungeon`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative strategies or random parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
 
 ## Rules decisions
 

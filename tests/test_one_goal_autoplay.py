@@ -60,7 +60,7 @@ class _SM:
 def goals(monkeypatch):
     """The panel's goal, set by the test."""
     box = {"goal": "grind_and_level"}
-    monkeypatch.setattr(ctl, "panel_goal", lambda screen: box["goal"])
+    monkeypatch.setattr(ctl, "panel_goal", lambda screen, **_k: box["goal"])
     return box
 
 

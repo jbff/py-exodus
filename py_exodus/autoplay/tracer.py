@@ -140,6 +140,7 @@ class RunTracer:
         self._combat_gold: int | None = None
         self._moves = 0
         self._flushed_at = 0.0
+        self._party_sig: tuple | None = None
         if enabled:
             self.activate()
 
@@ -176,6 +177,37 @@ class RunTracer:
         except Exception:
             pass
 
+    def _record_party(self, state_machine: StateMachine, party: Any) -> None:
+        """A 'party' row at the first step and whenever the party or the
+        autoplay settings change (one trace file can hold several games):
+        who is playing, and under which raid strategy (user 2026-12-07)."""
+        ctrl = getattr(state_machine, "autoplay_controller", None)
+        raid = getattr(ctrl, "raid_strategy", None)
+        who = tuple(
+            (m.name, getattr(m.race, "value", m.race), getattr(m.profession, "value", m.profession))
+            for m in party.members
+        )
+        sig = (id(party), who, raid)
+        if sig == self._party_sig:
+            return
+        self._party_sig = sig
+        self._emit({
+            "t": "party",
+            "step": self.steps,
+            "raid": raid,
+            "members": [
+                {
+                    "name": m.name,
+                    "sex": getattr(m.sex, "value", m.sex),
+                    "race": getattr(m.race, "value", m.race),
+                    "class": getattr(m.profession, "value", m.profession),
+                    "lv": m.level,
+                    "str": m.str, "dex": m.dex, "int": m.int, "wis": m.wis,
+                }
+                for m in party.members
+            ],
+        })
+
     def record_step(
         self,
         state_machine: StateMachine,
@@ -195,6 +227,7 @@ class RunTracer:
         if party is None or not getattr(party, "members", None):
             return
         self._moves = getattr(party, "moves", 0)
+        self._record_party(state_machine, party)
         kind = type(screen).__name__
 
         if kind == "CombatScreen" and self._prev_screen != "CombatScreen":
@@ -227,13 +260,9 @@ class RunTracer:
 
         if goal is None:
             try:
-                from py_exodus.autoplay.planner import evaluate_goal
+                from py_exodus.autoplay.planner import goal_for
 
-                goal = evaluate_goal(
-                    party,
-                    map_id=_screen_map(screen, party),
-                    policy=getattr(state_machine, "autoplay_policy", None),
-                )
+                goal = goal_for(state_machine, party, _screen_map(screen, party))
             except Exception:
                 goal = None
         goal_name = getattr(goal, "name", None) if goal is not None else None

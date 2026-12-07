@@ -42,6 +42,7 @@ class GameApp:
         sound_enabled: bool = True,
         autoplay: bool = False,
         autoplay_policy: str = "classic",
+        raid_strategy: str = "death-gulch",
         seed: int | None = None,
         trace: bool = False,
         tiles: str | None = None,
@@ -124,9 +125,13 @@ class GameApp:
         from py_exodus.autoplay.policy import policy_by_name
 
         self.autoplay = AutoPlayController(
-            enabled=autoplay, tracer=self.tracer, policy=policy_by_name(autoplay_policy)
+            enabled=autoplay,
+            tracer=self.tracer,
+            policy=policy_by_name(autoplay_policy),
+            raid_strategy=raid_strategy,
         )
         self.autoplay.stop_before_exodus = stop_before_exodus
+        self.state_machine.autoplay_controller = self.autoplay
         self.state_machine.autoplay_enabled = self.autoplay.enabled
         self.state_machine.autoplay_step_interval = self.autoplay.step_interval
         # Classic AutoSave writes the player's save: never when headless.
@@ -283,9 +288,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--autoplay-policy",
         choices=("classic", "general"),
-        default="classic",
+        default=None,
         help="Autoplay decision policy: 'classic' (default, standard party) "
         "or 'general' (capability-driven for arbitrary race/class parties).",
+    )
+    parser.add_argument(
+        "--raid-strategy",
+        choices=("death-gulch", "dungeon"),
+        default=None,
+        help="Autoplay gold/XP raid mode: 'death-gulch' (default) or 'dungeon' "
+        "(tiered dungeon raids in Dardin's Pit and Mines of Morinia).",
     )
     parser.add_argument(
         "--trace",
@@ -328,11 +340,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "original's 8x8 font (c64) ('--font list' shows the names).",
     )
     parser.add_argument(
+        "--look",
+        choices=("c64", "pyexodus", "custom"),
+        default=None,
+        help="The look and sound in one flag: the C64 original's (c64: --tiles "
+        "c64 --music sid --dungeon c64 --vignettes c64 --font c64), py-exodus's "
+        "own (pyexodus: ega, midi, stone, ours, barlow) or each as set on its "
+        "own (custom). Any of the five given as well wins.",
+    )
+    parser.add_argument(
         "--c64",
         action="store_true",
-        help="The C64 original's look and sound in one flag: short for --tiles "
-        "c64 --music sid --dungeon c64 --vignettes c64 --font c64 (any of those "
-        "given as well wins).",
+        help="Short for --look c64.",
     )
     parser.add_argument(
         "--stop-before-exodus",
@@ -341,17 +360,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "fight and see the ending yourself (F9 resumes it).",
     )
     args = parser.parse_args(argv)
-    from py_exodus.settings import C64_VALUES
+    from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
 
-    # The five given by name (settings.resolve_args: they beat --c64 and
-    # the saved C64 original).
-    args.named_settings = {n for n in C64_VALUES if getattr(args, n) is not None}
-    if args.c64:
-        # User 2026-12-02: --c64 is short for the five C64 options; one given
-        # by name as well keeps its own value.
-        for name, value in C64_VALUES.items():
-            if getattr(args, name) is None:
-                setattr(args, name, value)
+    # The five given by name (settings.resolve_args: they beat the look
+    # preset, from the command line or saved).
+    args.named_settings = {n for n in LOOK_KEYS if getattr(args, n) is not None}
+    if args.look is None and args.c64:
+        args.look = "c64"
+    # User 2026-12-02: --c64 is short for the five C64 options; one given by
+    # name as well keeps its own value. The same for --look's presets.
+    for name, value in LOOK_VALUES.get(args.look, {}).items():
+        if getattr(args, name) is None:
+            setattr(args, name, value)
     return args
 
 
@@ -413,7 +433,11 @@ def main(argv: list[str] | None = None) -> None:
 
     cli_settings = resolve_args(args)
     app = GameApp(
-        autoplay=args.autoplay, autoplay_policy=args.autoplay_policy, trace=args.trace, tiles=args.tiles,
+        autoplay=args.autoplay,
+        autoplay_policy=args.autoplay_policy,
+        raid_strategy=args.raid_strategy,
+        trace=args.trace,
+        tiles=args.tiles,
         music=args.music.lower() if args.music else None,
         dungeon=args.dungeon.lower() if args.dungeon else None,
         vignettes=args.vignettes.lower() if args.vignettes else None,
@@ -422,6 +446,7 @@ def main(argv: list[str] | None = None) -> None:
         music_on=args.music_on == "on", sfx_on=args.sfx_on == "on",
     )
     app.state_machine.cli_settings = cli_settings
+    app.state_machine.cli_look = args.look
     app.state_machine.death_save = args.death_save == "on"
     try:
         app.run()

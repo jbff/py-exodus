@@ -215,6 +215,7 @@ class StatsPanel:
         subgoal: object | None = None,
         goal_map_id: int | str | None = None,
         one_goal: bool = False,
+        manager: object | None = None,
     ) -> None:
         """Render party status sidebar to surface. ``sky`` (wind, moons,
         aura) adds the sky row where the screen shows one; ``subgoal`` is
@@ -280,13 +281,13 @@ class StatsPanel:
             member_inspect_index is not None and 0 <= member_inspect_index < len(party.members)
         )
         if is_large and member_inspect_index is None:
-            from py_exodus.autoplay.planner import evaluate_goal
+            from py_exodus.autoplay.planner import goal_for
             from py_exodus.ui.party_panel import PartyPanel, shrink_fit
 
             # The goal shows either way: autoplay's, or the one it would
-            # take up next while it is off.
-            policy = getattr(getattr(self, "state_machine", None), "autoplay_policy", None)
-            goal = evaluate_goal(party, map_id=goal_map_id, policy=policy).value if party.members else None
+            # take up next while it is off (``manager``: the state machine,
+            # whose autoplay settings the goal follows).
+            goal = goal_for(manager, party, goal_map_id).value if party.members else None
             panel = PartyPanel(_equipment_display_names(self.asset_mgr), self.font)
             while True:
                 curr_y = panel.render(

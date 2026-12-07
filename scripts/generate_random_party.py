@@ -24,8 +24,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from py_exodus.autoplay.general import potential_disarm_factor
-from py_exodus.autoplay.party_gen import can_reach_alcort, generate_random_party
-from py_exodus.paths import party_save_path, roster_save_path
+from py_exodus.autoplay.party_gen import (
+    RosterFull,
+    can_reach_alcort,
+    generate_random_party,
+    install_new_party,
+)
 from py_exodus.save_system import SaveSystem
 
 
@@ -41,7 +45,7 @@ def main() -> None:
     ap.add_argument(
         "--apply",
         action="store_true",
-        help="Remove active party.json and write roster.json in py_exodus.paths.save_dir()",
+        help="Add the four to the roster and form them into the party (the party in use is dispersed to the roster first)",
     )
     args = ap.parse_args()
 
@@ -62,13 +66,12 @@ def main() -> None:
         print(f"Wrote roster to {args.out}")
 
     if args.apply:
-        pf = party_save_path()
-        if pf.exists():
-            pf.unlink()
-            print(f"Removed {pf}")
-        rf = roster_save_path()
-        SaveSystem.save_roster(roster, rf)
-        print(f"Wrote roster to {rf}")
+        try:
+            rf = install_new_party(roster)
+        except RosterFull as exc:
+            print(f"Not applied. {exc}")
+        else:
+            print(f"Added to the roster and formed into the party ({rf.parent})")
 
 
 if __name__ == "__main__":

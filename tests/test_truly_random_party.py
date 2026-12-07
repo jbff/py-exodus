@@ -1,16 +1,8 @@
-"""scripts/generate_truly_random_party.py: unconstrained but rule-valid parties."""
-import importlib.util
+"""party_gen's truly random parties: unconstrained but rule-valid."""
 import random
-from pathlib import Path
 
+from py_exodus.autoplay import party_gen as gen
 from py_exodus.entities.character import Character
-
-_spec = importlib.util.spec_from_file_location(
-    "generate_truly_random_party",
-    Path(__file__).resolve().parent.parent / "scripts" / "generate_truly_random_party.py",
-)
-gen = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gen)
 
 
 def test_random_stats_always_valid_and_varied():

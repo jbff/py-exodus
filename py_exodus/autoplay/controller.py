@@ -465,7 +465,7 @@ _EXODUS_GATE = (10, 53)
 _MAP_SCREENS = ("OverworldScreen", "TownScreen", "DungeonScreen")
 
 
-def panel_goal(screen, policy=None) -> str | None:
+def panel_goal(screen, policy=None, raid_strategy: str = "death-gulch") -> str | None:
     """The main goal the party panel shows for ``screen`` (as
     screens/base.py and ui/stats_panel.py read it): a fight shows the map
     it was raised from."""
@@ -477,9 +477,9 @@ def panel_goal(screen, policy=None) -> str | None:
         src = src.return_screen
     map_id = getattr(src, "map_id", getattr(party, "map_id", 0))
     goal_map_id = getattr(getattr(src, "game_map", None), "id", None) or map_id
-    if policy is not None:
-        return evaluate_goal(party, map_id=goal_map_id, policy=policy).value
-    return evaluate_goal(party, map_id=goal_map_id).value
+    return evaluate_goal(
+        party, map_id=goal_map_id, policy=policy, raid_strategy=raid_strategy
+    ).value
 
 
 def _safe_stop(screen) -> bool:
@@ -508,10 +508,13 @@ class AutoPlayController:
         step_interval: float = 0.08,
         tracer=None,
         policy=None,
+        raid_strategy: str = "death-gulch",
     ) -> None:
         self.enabled = enabled
         self.tracer = tracer
         self.policy = policy if policy is not None else CLASSIC_POLICY
+        self.raid_strategy = raid_strategy
+        self._raid_cooldown_until: int = 0
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
         self._timer: float = 0.0
         # --stop-before-exodus: hand the party over at the Castle of Death's gate,
@@ -612,13 +615,9 @@ class AutoPlayController:
         return self.toggle()
 
     def _panel_goal(self, screen) -> str | None:
-        if self.policy is CLASSIC_POLICY:
-            return panel_goal(screen)
-        return panel_goal(screen, policy=self.policy)
+        return panel_goal(screen, policy=self.policy, raid_strategy=self.raid_strategy)
 
     def _descend_mp_short(self, party) -> bool:
-        if self.policy is CLASSIC_POLICY:
-            return descend_mp_short(party)
         return descend_mp_short(party, policy=self.policy)
 
     def one_goal_key(self, state_machine) -> bool:
@@ -779,7 +778,6 @@ class AutoPlayController:
     def _step(self, state_machine: StateMachine) -> int | None:
         state_machine.autoplay_enabled = self.enabled
         state_machine.autoplay_step_interval = self.step_interval
-        state_machine.autoplay_policy = self.policy
         state_machine.autoplay_prefer_low_xp_free_spell = self.policy.prefer_low_xp_free_spell
         screen = state_machine.current_screen
         self._threats = None
@@ -919,13 +917,11 @@ class AutoPlayController:
         return None
 
     def _eval_goal(self, party, map_id=None):
-        if self.policy is CLASSIC_POLICY:
-            return evaluate_goal(party, map_id=map_id)
-        return evaluate_goal(party, map_id=map_id, policy=self.policy)
+        return evaluate_goal(
+            party, map_id=map_id, policy=self.policy, raid_strategy=self.raid_strategy
+        )
 
     def _next_shrine(self, party):
-        if self.policy is CLASSIC_POLICY:
-            return next_shrine_goal(party)
         return next_shrine_goal(party, policy=self.policy)
 
     def _step_shrine(self, state_machine: StateMachine, screen) -> int | None:
@@ -1067,6 +1063,14 @@ class AutoPlayController:
             (plan := self._rod_plan(party, i)) is not None and plan[0] in ("wait", "off")
             for i in wanted_marks
         )
+
+        # Dungeon-raid mode: when no mark is wanted here, raid safe chests.
+        if self.raid_strategy == "dungeon" and not wanted_marks:
+            from py_exodus.autoplay.dungeon_raid import step_dungeon_raid
+
+            raid_key = step_dungeon_raid(self, state_machine, screen, dmap, party, cur_tile)
+            if raid_key is not None:
+                return raid_key
 
         # A chest underfoot: open it the safe way (APPAR UNEM, or G with no
         # caster alive in a party strong enough for a trap). Never waits for
@@ -1365,7 +1369,7 @@ class AutoPlayController:
                     if hurt_candidates
                     else 1
                 )
-                self._queue_text(self._cleric_cast(party, caster[0], f"c{hurt_idx}"), enter=False)
+                self._queue_text(self._cast_text(party, caster[0], Spell.SANCTU, f"c{hurt_idx}"), enter=False)
                 return self._emit_key(state_machine, pygame.K_c)
 
         # TownScreen / City maps
@@ -3413,6 +3417,8 @@ class AutoPlayController:
     # -- destinations ---------------------------------------------------
 
     def _wants_death_gulch(self, party, living, cur_map_id: int, goal: Goal) -> bool:
+        if self.raid_strategy != "death-gulch":
+            return False
         return (
             cur_map_id == 0
             and goal == Goal.GRIND_AND_LEVEL
@@ -3704,6 +3710,21 @@ class AutoPlayController:
             return self._portal_dest(sm, screen, {_CASTLE_BRITISH}, "lord_british")
         if self._wants_death_gulch(party, living, cur_map_id, goal):
             return self._portal_dest(sm, screen, {(56, 31)}, "death_gulch")
+        if self.raid_strategy == "dungeon":
+            from py_exodus.autoplay.dungeon_raid import wants_dungeon_raid
+
+            tier = wants_dungeon_raid(
+                party,
+                living,
+                cur_map_id,
+                goal,
+                policy=self.policy,
+                can_level_fn=self._can_level_at_british,
+                ow_turn=self._ow_turn,
+                cooldown_until=self._raid_cooldown_until,
+            )
+            if tier is not None:
+                return self._portal_dest(sm, screen, {tier.portal}, f"dungeon_raid_{tier.name}")
         hunt = self._monster_hunt_dest(sm, screen, gmap, party, living)
         if hunt is not None:
             return hunt
@@ -5385,19 +5406,6 @@ class AutoPlayController:
             return False
         return hp_level <= 4 or bool(member.marks and member.marks[0])
 
-    # Who takes chests with G once no APPAR UNEM caster is left alive (user
-    # ruling 2026-11-22): the Thief (LairWare's +128 disarm bonus), then the
-    # Fighter, then anyone else, the Wizard last.
-    _G_OPENER_ORDER = (Profession.THIEF, Profession.FIGHTER, Profession.CLERIC)
-
-    # A Thief dodges a trap when rand(256) < DEX + 129 (world/chests
-    # disarm_factor), so (127 - DEX) / 256 of the trapped chests (half of
-    # them) go off: DEX 25 40%, 60 26%, 75 20%, 99 11%. Without ALCORT a
-    # poison or gas trap (1/4 of the traps) ends the raid for a cure, so at
-    # ~40 chests a raid only DEX 99 (1.4% a chest, about 4 raids in 10 cut
-    # short) is near APPAR UNEM; anything lower cuts most raids.
-    _THIEF_GET_DEX = 99
-
     def _chest_opener(self, party, raid: bool = False) -> tuple[str, int] | None:
         return self.policy.chest_opener(party, raid=raid)
 
@@ -5425,7 +5433,7 @@ class AutoPlayController:
         highest-dex member when nobody is safe)."""
         opener = self._chest_opener(party, raid=raid)
         if opener is not None and opener[0] == "cast":
-            self._queue_text(self._cleric_cast(party, opener[1], "b"), enter=False)
+            self._queue_text(self._cast_text(party, opener[1], Spell.APPAR_UNEM, "b"), enter=False)
             return self._emit_key(state_machine, pygame.K_c, guarded=guarded)
         if opener is not None:
             idx = opener[1]
@@ -5439,21 +5447,12 @@ class AutoPlayController:
         return self._emit_key(state_machine, pygame.K_g, guarded=guarded)
 
     def _cast_text(self, party, idx: int, spell: Spell, rest: str) -> str:
-        """Keys after C for casting ``spell`` by member ``idx`` (1-based)."""
+        """Keys after C for casting ``spell`` by member ``idx`` (1-based): a
+        two-discipline caster (Druid, Ranger) is first asked "Wizard or
+        Cleric?" and answers with the spell's book (LairWare
+        UltimaSpellCombat.c:73-76 EitherChoose, 125-136; user ruling Q56)."""
         prof = party.members[idx - 1].profession
         book = self.policy.cast_prefix(prof, spell)
-        return f"{idx}{book}{rest}"
-
-    @staticmethod
-    def _cleric_cast(party, idx: int, rest: str) -> str:
-        """Keys after C for a cleric spell cast by member ``idx`` (1-based):
-        a two-discipline caster (Druid, Ranger) is first asked "Wizard or
-        Cleric?" and answers C (LairWare UltimaSpellCombat.c:73-76 EitherChoose,
-        125-136; user ruling Q56)."""
-        from py_exodus.combat.magic import get_castable_spell_types
-
-        prof = party.members[idx - 1].profession
-        book = "c" if len(get_castable_spell_types(prof)) > 1 else ""
         return f"{idx}{book}{rest}"
 
     _ROD_BURN = ROD_BURN

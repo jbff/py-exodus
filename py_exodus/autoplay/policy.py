@@ -66,7 +66,17 @@ class AutoPlayPolicy(Protocol):
     def member_needs_shrine_stat(self, member: Any, stat_attr: str, cap_attr: str) -> bool: ...
 
 
+# Who takes chests with G once no APPAR UNEM caster is left alive (user
+# ruling 2026-11-22): the Thief (LairWare's +128 disarm bonus), then the
+# Fighter, then anyone else, the Wizard last.
 _CLASSIC_G_OPENER_ORDER = (Profession.THIEF, Profession.FIGHTER, Profession.CLERIC)
+
+# A Thief dodges a trap when rand(256) < DEX + 129 (world/chests
+# disarm_factor), so (127 - DEX) / 256 of the trapped chests (half of
+# them) go off: DEX 25 40%, 60 26%, 75 20%, 99 11%. Without ALCORT a
+# poison or gas trap (1/4 of the traps) ends the raid for a cure, so at
+# ~40 chests a raid only DEX 99 (1.4% a chest, about 4 raids in 10 cut
+# short) is near APPAR UNEM; anything lower cuts most raids.
 _CLASSIC_THIEF_GET_DEX = 99
 _CLASSIC_SPELL_PROFS: dict[Spell, tuple[Profession, ...]] = {
     Spell.ALCORT: (Profession.CLERIC, Profession.DRUID),

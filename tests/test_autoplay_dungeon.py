@@ -798,7 +798,7 @@ def test_a_ladder_wait_that_cannot_end_leaves_instead(am, monkeypatch):
     pocket of z 6 the way out goes down through z 7 first)."""
     from py_exodus.autoplay import controller as ctl
 
-    monkeypatch.setattr(ctl, "descend_mp_short", lambda party: True)
+    monkeypatch.setattr(ctl, "descend_mp_short", lambda party, **_k: True)
     party = _ladder_party(3)
     sm, ds = _dungeon(am, party, FIRE, (15, 12, 6))
     ds.state.torchtime = 255
@@ -821,7 +821,7 @@ def test_a_ladder_give_up_while_retreating_still_leaves(am, monkeypatch):
     ladder with no wait. It keeps heading out, never below z 5."""
     from py_exodus.autoplay import controller as ctl
 
-    monkeypatch.setattr(ctl, "descend_mp_short", lambda party: True)
+    monkeypatch.setattr(ctl, "descend_mp_short", lambda party, **_k: True)
     party = _ladder_party(3)
     for m in party.members:
         m.food = 24

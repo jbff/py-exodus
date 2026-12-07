@@ -240,6 +240,7 @@ class BaseScreen(ABC):
             # The goal for the map the party is on, as autoplay reads it
             # (Ambrosia's goal is the Cards, not Sosaria's level-ups).
             goal_map_id=getattr(getattr(src, "game_map", None), "id", None) or map_id,
+            manager=self.manager,
         )
 
     def _render_ztats(self, surface: pygame.Surface, pane: int) -> None:

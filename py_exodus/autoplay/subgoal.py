@@ -224,6 +224,16 @@ def _party_casts(party) -> str:
     return "HEALING"
 
 
+def _ctrl_goal(ctrl, party, map_id):
+    """The goal as the controller reads it (its raid strategy included)."""
+    return evaluate_goal(
+        party,
+        map_id=map_id,
+        policy=getattr(ctrl, "policy", None),
+        raid_strategy=getattr(ctrl, "raid_strategy", "death-gulch"),
+    )
+
+
 class SubgoalTracker:
     """Keeps the last subgoal and the trip plan's full route (the
     controller drops legs as they are done)."""
@@ -474,11 +484,7 @@ class SubgoalTracker:
         map_id = before.map_id
         name = place_name(map_id)
         policy = getattr(ctrl, "policy", None)
-        goal = (
-            evaluate_goal(party, map_id=map_id, policy=policy)
-            if policy is not None and getattr(policy, "name", "classic") != "classic"
-            else evaluate_goal(party, map_id=map_id)
-        )
+        goal = _ctrl_goal(ctrl, party, map_id)
         queued = _queued_text(ctrl)
         inner = chain[0]
         if inner == "_step_2d" and key == pygame.K_c:
@@ -500,11 +506,7 @@ class SubgoalTracker:
         if "_death_gulch_way" in chain:
             return Subgoal("BUYING FOOD", "Via: The Locked Doors")
         if map_id == 10 and goal in (Goal.GRIND_AND_LEVEL, Goal.BUY_KEYS, Goal.CURE_POISON):
-            target = (
-                raid_gold_target(party, DEATH_GULCH_GOLD_CAP, policy=policy)
-                if policy is not None and getattr(policy, "name", "classic") != "classic"
-                else raid_gold_target(party, DEATH_GULCH_GOLD_CAP)
-            )
+            target = raid_gold_target(party, DEATH_GULCH_GOLD_CAP, policy=policy)
             purse = f"Gold: {party.gold:,} of {target:,}"
             if key == pygame.K_SPACE and getattr(ctrl, "_mana_waiting", False):
                 return Subgoal("WAITING FOR MP", "To: Open Chests by Spell")
@@ -582,12 +584,7 @@ class SubgoalTracker:
             if fountains:
                 heal = any(dmap.get_tile(x, y, z) == DungeonTile.FOUNTAIN_HEAL for x, y, z in fountains)
                 return Subgoal("TO A FOUNTAIN", "To: Heal" if heal else "To: Cure Poison")
-        policy = getattr(ctrl, "policy", None)
-        goal = (
-            evaluate_goal(party, map_id=before.map_id, policy=policy)
-            if policy is not None and getattr(policy, "name", "classic") != "classic"
-            else evaluate_goal(party, map_id=before.map_id)
-        )
+        goal = _ctrl_goal(ctrl, party, before.map_id)
         wanted = (
             (0,) if goal == Goal.GET_MARK_KINGS
             else (1, 2, 3) if goal == Goal.GET_REMAINING_MARKS

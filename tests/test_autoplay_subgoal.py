@@ -133,7 +133,7 @@ def test_resting_in_town(monkeypatch):
 def test_death_gulch_raid(monkeypatch):
     party = readied_party()
     party.members[0].gold = 1500
-    monkeypatch.setattr(subgoal, "evaluate_goal", lambda p, map_id=None: Goal.GRIND_AND_LEVEL)
+    monkeypatch.setattr(subgoal, "evaluate_goal", lambda p, map_id=None, **_k: Goal.GRIND_AND_LEVEL)
     screen = TownScreen(party=party, game_map=SimpleNamespace(id=10))
     town = ("_step_town", "_step_2d")
     sub = _describe(_ctrl(), screen, ("_town_step_patient",) + town, map_id=10)
@@ -159,7 +159,7 @@ class _DMap:
 
 def test_dungeon_descends_to_the_mark(monkeypatch):
     party = readied_party()
-    monkeypatch.setattr(subgoal, "evaluate_goal", lambda p, map_id=None: Goal.GET_MARK_KINGS)
+    monkeypatch.setattr(subgoal, "evaluate_goal", lambda p, map_id=None, **_k: Goal.GET_MARK_KINGS)
     dmap = _DMap({(3, 4, 5): DungeonTile.MARK_KINGS})
     state = SimpleNamespace(dmap=dmap, x=1, y=1, z=0)
     screen = DungeonScreen(party=party, state=state)
