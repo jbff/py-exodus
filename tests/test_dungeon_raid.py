@@ -186,7 +186,11 @@ def test_wants_dungeon_raid_respects_cooldown_and_health():
     assert wants_dungeon_raid(party, living, 0, Goal.GRIND_AND_LEVEL) is None
 
 
-def test_step_dungeon_raid_exits_on_low_food_or_gold_ceiling(pygame_setup):
+def test_step_dungeon_raid_exits_on_low_food_or_gold_ceiling(pygame_setup, monkeypatch):
+    from py_exodus.autoplay import dungeon_raid
+
+    # No Ambrosia trip is due (that ends a raid whatever the levels).
+    monkeypatch.setattr(dungeon_raid, "ambrosia_trip_due", lambda party, policy=None: False)
     dmap = _blank_dmap(DARDIN_MAP_ID, 5, 5, 2, DungeonTile.NOTHING)
     dmap.set_tile(1, 1, 0, DungeonTile.LADDER_UP)
     dmap.set_tile(3, 1, 0, DungeonTile.CHEST)
@@ -207,8 +211,17 @@ def test_step_dungeon_raid_exits_on_low_food_or_gold_ceiling(pygame_setup):
     assert key == pygame.K_k
     assert ctrl._raid_cooldown_until > 0
 
-    # Gold ceiling: climbs out at (1,1,0) with K
+    # Gold ceiling with a member still under level 25: the raid goes on
+    # for the fights (leaving sent the party straight back in, for good).
     party.members[0].food = 150
-    party.members[0].gold = RAID_GOLD_CEILING
+    for m in party.members:
+        m.gold = RAID_GOLD_CEILING // 4
+    assert party.gold >= RAID_GOLD_CEILING
+    key = step_dungeon_raid(ctrl, sm, screen, dmap, party, DungeonTile.LADDER_UP)
+    assert key == pygame.K_UP
+
+    # Gold ceiling with everyone at 25: climbs out at (1,1,0) with K
+    for m in party.members:
+        m.level = 25
     key = step_dungeon_raid(ctrl, sm, screen, dmap, party, DungeonTile.LADDER_UP)
     assert key == pygame.K_k

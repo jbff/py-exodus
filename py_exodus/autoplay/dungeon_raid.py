@@ -59,8 +59,9 @@ MINES_PORTAL = (9, 28)
 
 #: Leave a dungeon raid if any living member's food drops below this.
 RAID_ABORT_FOOD = 25
-#: Leave a dungeon raid once total party gold reaches this safety ceiling
-#: (well below 4 x 9,999 so spread gold never overflows a member's purse).
+#: Leave a dungeon raid once total party gold reaches this ceiling (well
+#: below 4 x 9,999, the purses' limit) unless a member still needs levels:
+#: then the raid goes on for the fights.
 RAID_GOLD_CEILING = 30_000
 #: Overworld turns to wait before re-entering a dungeon after an early abort.
 RAID_ABORT_COOLDOWN = 40
@@ -425,7 +426,15 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
         and sum(m.torches for m in living) == 0
         and ctrl.policy.dungeon_light_caster(party) is None
     )
-    gold_done = party.gold >= RAID_GOLD_CEILING or ambrosia_trip_due(party, policy=ctrl.policy)
+    # The gold ceiling ends a raid only when nobody needs levels. With a
+    # member under 25 the surface sends the party straight back in
+    # (raid_needs_gold_or_xp), so leaving for the gold alone walked it in
+    # and out of the dungeon for good (six of 50 seeds at the C64's
+    # encounter rates, 2026-12-07: over 30,000 gold, Cleric at 19-24).
+    xp_wanted = any(m.level < 25 for m in living)
+    gold_done = ambrosia_trip_due(party, policy=ctrl.policy) or (
+        party.gold >= RAID_GOLD_CEILING and not xp_wanted
+    )
 
     if any_dead or low_food or no_light or ctrl._gave_up_state is screen.state:
         ctrl._raid_cooldown_until = ctrl._ow_turn + RAID_ABORT_COOLDOWN
