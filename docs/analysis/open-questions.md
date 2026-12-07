@@ -167,8 +167,12 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 
 ## 15. Dungeon raids (built 2026-12-06, another agent's work; reviewed 2026-12-07)
 - **What:** `--raid-strategy dungeon` (Autoplay Settings: Raid mode) raids Dardin's Pit and the Mines of Morinia for gold and XP in place of Death Gulch. The design and the simulation behind the tiers are in 2026-12-06-dungeon-raid-strategy-handoff.md.
+- **50 seeds of each (seeds 1-50, standard party, 978f600, 2026-12-07):**
+  - Dungeon: 47 won, median win 56,861 steps (50,956 to 77,216).
+  - Death Gulch: 45 won, median win 66,261 steps (57,684 to 77,948).
+  - Of the 45 seeds both won, dungeon was shorter in 38; the median game is 14% shorter. Seeds 27, 31 and 38 wipe early under both (before any raid); 15 and 35 wipe at 10,090 and 16,791 steps under Death Gulch only.
 - **Open:**
-  - Whether it becomes the default (user, 2026-12-07: considering it; 50 seeds of each strategy to compare).
+  - Whether it becomes the default (user, 2026-12-07: considering it).
   - Torches for a deep Dardin crawl were never measured (a torch lights 255 dungeon turns; every entry or wind puts it out).
   - In the user's dungeon-mode traces BUY_KEYS is the goal for 13-20% of the steps, though the mode needs keys only for Ambrosia.
 
