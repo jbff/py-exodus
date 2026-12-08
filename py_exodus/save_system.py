@@ -26,6 +26,7 @@ against the save-time value is sufficient (ledger ruling).
 from __future__ import annotations
 
 import json
+import os
 import zlib
 from pathlib import Path
 from typing import Any
@@ -72,7 +73,19 @@ def _unwrap_save(raw: Any, path: str | Path) -> Any:
         return raw["payload"]
     return raw
 
-
+def _write_json(path: Path, document: Any) -> None:
+    """Write a save whole or not at all: the document goes to a file beside
+    the save, which then takes its place. A crash or a full disk part-way
+    leaves the old save as it was (writing in place cut it short, and a
+    save cut short does not load)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(document, f, indent=2)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def autosave_allowed(manager: Any) -> bool:
@@ -144,10 +157,7 @@ class SaveSystem:
         data = party.to_dict()
         if extra:
             data.update(extra)
-        p = Path(path)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(_wrap_save(data), f, indent=2)
+        _write_json(Path(path), _wrap_save(data))
 
     @classmethod
     def load_game(cls, path: str | Path) -> Party:
@@ -190,11 +200,8 @@ class SaveSystem:
     @classmethod
     def save_roster(cls, roster: list[Character], path: str | Path) -> None:
         """Save a list of roster characters to JSON (enveloped; see module docstring)."""
-        p = Path(path)
-        p.parent.mkdir(parents=True, exist_ok=True)
         data = [char.to_dict() for char in roster]
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(_wrap_save(data), f, indent=2)
+        _write_json(Path(path), _wrap_save(data))
 
     @classmethod
     def load_roster(cls, path: str | Path) -> list[Character]:

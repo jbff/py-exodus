@@ -1468,3 +1468,34 @@ def test_dynamic_monsters_legacy_over_cap_load_unchanged(tmp_path):
     loaded = SaveSystem.load_game(path)
     assert loaded.dynamic_monsters == legacy
 
+
+
+def test_a_save_that_fails_part_way_leaves_the_old_one(tmp_path, monkeypatch):
+    """The save is written beside the old one and then takes its place: a
+    write that dies half-way leaves the last good save, and no stray file."""
+    import json
+
+    from py_exodus import save_system
+    from py_exodus.entities.party import Party
+    from py_exodus.save_system import SaveSystem
+
+    path = tmp_path / "party.json"
+    party = Party()
+    party.moves = 7
+    SaveSystem.save_game(party, path)
+
+    def dies(document, f, **kwargs):
+        f.write('{"magic": "U3PY", "payl')
+        raise OSError("disk full")
+
+    monkeypatch.setattr(save_system.json, "dump", dies)
+    party.moves = 8
+    try:
+        SaveSystem.save_game(party, path)
+    except OSError:
+        pass
+    monkeypatch.undo()
+
+    assert json.loads(path.read_text())["payload"]["moves"] == 7
+    assert SaveSystem.load_game(path).moves == 7
+    assert [p.name for p in tmp_path.iterdir()] == ["party.json"]
