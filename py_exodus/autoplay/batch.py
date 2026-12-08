@@ -167,6 +167,17 @@ def run_seed(
 
     out = Path(out_dir) / f"trace_{seed}.jsonl.gz"
     tracer = RunTracer(enabled=True, seed=seed, out_path=out)
+    if tracer.path is None:
+        # The trace can't be written (the tracer said why): the run counts
+        # its steps there, so this seed is not played.
+        return {
+            "seed": seed,
+            "outcome": "CRASHED@0",
+            "secs": 0.0,
+            "lv": [m.level for m in party.members],
+            "gold": party.gold,
+            "living": len(party.members),
+        }
     ctrl = AutoPlayController(
         enabled=True,
         step_interval=step_interval,

@@ -57,6 +57,25 @@ def test_tracer_is_inert_until_activated(tmp_path):
     assert t.path is None and not list(tmp_path.iterdir())
 
 
+def test_a_trace_that_cannot_be_written_leaves_the_tracer_inert(tmp_path, capsys):
+    """A file where the trace folder should be: activate() must not raise,
+    the tracer stays off with no path, and it says so once."""
+    blocker = tmp_path / "traces"
+    blocker.write_text("not a folder")
+    t = RunTracer(enabled=True, seed=1, out_dir=blocker)
+    assert not t.enabled and t.path is None
+    t.activate()  # F9 again
+    t.record_step(None, None)
+    t.end("QUIT")
+    assert capsys.readouterr().err.count("no trace") == 1
+
+
+def test_batch_seed_without_a_writable_trace_is_reported_not_played(tmp_path):
+    blocker = tmp_path / "out"
+    blocker.write_text("not a folder")
+    assert batch.run_seed(1, blocker, max_steps=50)["outcome"] == "CRASHED@0"
+
+
 def test_atlas_classifies_wipe_in_combat_and_oscillation():
     atlas = _atlas()
     base = {"lv": [5, 5, 5, 5], "marks": "K---", "cards": "----", "exo": 0, "st": "GGGG",

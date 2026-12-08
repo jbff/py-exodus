@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import sys
 import time
 import traceback
 from pathlib import Path
@@ -141,6 +142,7 @@ class RunTracer:
         self._moves = 0
         self._flushed_at = 0.0
         self._party_sig: tuple | None = None
+        self._warned = False
         if enabled:
             self.activate()
 
@@ -149,18 +151,31 @@ class RunTracer:
         return self._path
 
     def activate(self) -> None:
-        """Start tracing (F9-toggled autoplay begins after launch)."""
-        self.enabled = True
+        """Start tracing (F9-toggled autoplay begins after launch). A trace
+        file that can't be opened (read-only folder, full disk) leaves the
+        tracer inert and says so once: tracing never breaks a run."""
         if self._file is not None:
+            self.enabled = True
             return
         stamp = time.strftime("%Y%m%d-%H%M%S")
         if self._fixed_path is not None:
-            self._path = self._fixed_path
+            path = self._fixed_path
         else:
             tag = f"seed{self.seed}_" if self.seed is not None else ""
-            self._path = self.out_dir / f"trace_{tag}{stamp}.jsonl.gz"
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._file = gzip.open(self._path, "wt", encoding="utf-8")
+            path = self.out_dir / f"trace_{tag}{stamp}.jsonl.gz"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._file = gzip.open(path, "wt", encoding="utf-8")
+        except OSError as exc:
+            self._file = None
+            self._path = None
+            self.enabled = False
+            if not self._warned:
+                self._warned = True
+                print(f"[py-exodus] no trace: {path} can't be written ({exc})", file=sys.stderr)
+            return
+        self._path = path
+        self.enabled = True
         self._emit({"t": "start", "seed": self.seed, "when": stamp})
 
     def _emit(self, row: dict[str, Any]) -> None:
