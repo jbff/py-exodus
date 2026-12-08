@@ -10,7 +10,6 @@ Standing rules for settling rules questions:
 ## Open now
 
 **Rules**
-- Hand equipment: the 1983 card says it trades equipment between two players; py-exodus's H gives food, gold or items one way (section 7, point 4).
 - known-differences.md, entry by entry (section 8).
 - Exodus's vanquishing burst under the C64 tiles (section 13).
 
@@ -34,7 +33,6 @@ Standing rules for settling rules questions:
   - small helpers only their own tests called (`slowed_by_tile`, `Party.remove_member` / `revive_all` / `get_next_active_index`, the audio volume getters and setters, a few map and definition lookups).
   - (second round, user 2026-12-08) the fields the weapon, armour, vendor, portal and map definitions loaded and nothing read, with their camelCase aliases; the "negator" monster behaviour and the camouflage and visible flags; the original's binary roster record parser; `DungeonState.ignite`, `torch_save_data` and `apply_torch_state` (the game lights a torch through the WHOSE TORCH- prompt, which has its own tests, and never saves the counter); `CombatArena.execute_turn`, now `tests/kit_helpers.run_turn`, which makes the same two calls as the combat screen. Two tests stubbed `execute_turn` on a screen that never called it; the stubs are gone.
 - Dead code still in place:
-  - `autoplay/equipment.best_hand_transfer` and `hand_item`: autoplay never hands equipment over now; kept until the Hand question (section 7, point 4) is ruled.
   - Docstrings that still cite the Java code for behaviour since replaced by LairWare's or the C64's.
   - To list again: `uvx vulture py_exodus --min-confidence 60`; most of what it still names are values read by name or helpers the tests use to inspect state.
 - GitHub Actions warns that Node 20 is deprecated: bump actions/checkout, upload-artifact and setup-uv in release.yml.
@@ -106,7 +104,7 @@ Standing rules for settling rules questions:
   1. **Unlock:** the card asks for the direction, then whose key; py-exodus asks for the player first, and only east or west doors open. **Done 2026-12-04:** py-exodus's order is the C64's (WHOSE KEY- then the direction), so the book's Unlock line now says so.
   2. **Name length:** the book allows 13 letters; py-exodus 12. **Done 2026-12-04:** 13 letters, and names are always in capitals (stored so when typed; old saves and rosters load in capitals).
   3. **Ztatus:** the card says Return scrolls through the list and Esc returns to play; py-exodus shows one screen that any key closes. **Done 2026-12-04:** the book's Ztatus line now describes py-exodus's Ztats.
-  4. **Hand equipment:** the card says it trades equipment between two players; py-exodus's H gives food, gold or items from one member to another.
+  4. **Hand equipment:** the card says it trades equipment between two players; py-exodus's H gives food, gold or items from one member to another. **Closed 2026-12-08 (user):** "equipment" is what the prompt offers. py-exodus's H asks FROM PLR-, TO PLR-, then `F,G,E,W,A:` (food, gold, equipment `G,K,P,T:` for gems, keys, powder and torches, a weapon, an armour), the C64's own strings at $5D33 and $5DE3, and every option works. No change.
   5. **Space:** the card says Space passes a turn; in combat py-exodus uses P. **Done 2026-12-04:** Space passes everywhere; P is no longer a pass key in combat.
   6. **Poison:** the book says each step costs a poisoned character 1 HP; py-exodus (and the C64 code) take 1 HP a tick, every fourth turn off the surface. **Ruled 2026-12-04:** leave both as they are.
 - **Book-vs-code audit, 2026-12-05** (every rule the book states, against the code at dbe378c; the report is kept outside the repository). Ruled the same day (user):

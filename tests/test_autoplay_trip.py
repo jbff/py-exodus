@@ -398,7 +398,7 @@ def test_hand_transfer_never_gives_a_duplicate():
     """Smoke seed 1 looped at the dig site: the Thief's dug exotic was handed to
     the Fighter (who already owned one but had a +2 bow readied), so the Thief
     dug again forever. A member who owns the item never receives another."""
-    from py_exodus.autoplay.equipment import best_hand_transfer
+    from py_exodus.autoplay.equipment import hand_offer
 
     p = _make_party(level=8)
     thief, fighter = p.members[0], p.members[1]
@@ -410,7 +410,7 @@ def test_hand_transfer_never_gives_a_duplicate():
     fighter.weapon = WeaponType.BOW_P2
     for m in p.members[2:]:
         m.weapons[WeaponType.EXOTIC] = 1
-    transfer = best_hand_transfer(p)
+    transfer = hand_offer(p)
     assert transfer is None or transfer[1] != 2
 
 
@@ -419,7 +419,7 @@ def test_hand_transfer_never_ping_pongs_a_spare():
     went Thief -> Fighter -> Thief every step for 16,500 steps; both kept
     their bows, the party sat still and starved. The hand-off scores the
     weapon the way the receiver will choose what to ready."""
-    from py_exodus.autoplay.equipment import best_hand_transfer, best_owned_weapon
+    from py_exodus.autoplay.equipment import best_owned_weapon, hand_offer
 
     for prefer_ranged in (True, False):
         p = _make_party(level=12)
@@ -440,7 +440,7 @@ def test_hand_transfer_never_ping_pongs_a_spare():
                     m.weapons[m.weapon] = m.weapons.get(m.weapon, 0) + 1
                     m.weapons[best] -= 1
                     m.weapon = best
-            t = best_hand_transfer(p, prefer_ranged)
+            t = hand_offer(p, prefer_ranged)
             if t is None:
                 break
             giver, taker = p.members[t[0] - 1], p.members[t[1] - 1]
@@ -2100,7 +2100,7 @@ def test_exodus_gate_waits_for_full_hp_and_mp(pygame_setup, asset_mgr):
 def test_autoplay_answers_the_lairware_hand_prompts(pygame_setup, asset_mgr):
     """LW HandEquip (UltimaMain.c:1744-1944) asks F,G,E,W,A and the item
     letter after the two members; autoplay answers them for its transfer."""
-    from py_exodus.autoplay.equipment import best_hand_transfer, hand_item
+    from py_exodus.autoplay.equipment import hand_offer
 
     p = _make_party(level=8)
     giver = p.members[0]
@@ -2110,9 +2110,9 @@ def test_autoplay_answers_the_lairware_hand_prompts(pygame_setup, asset_mgr):
     for m in p.members[1:]:
         m.armors.clear()
         m.armor = ArmorType.CLOTH
-    t = best_hand_transfer(p)
+    t = hand_offer(p)
     assert t is not None
-    assert hand_item(p.members[t[0] - 1]) == ("a", "e")
+    assert t[2] == ("a", "e")
     sm, ow = _overworld(asset_mgr, p)
     ctrl = AutoPlayController(enabled=True)
     for _ in range(6):
@@ -2124,10 +2124,10 @@ def test_autoplay_answers_the_lairware_hand_prompts(pygame_setup, asset_mgr):
 
 
 def test_a_kept_spare_bow_doesnt_block_the_members_armour_hand_off():
-    """Review of 42a1142: best_hand_transfer's spare-Bow skip ended the
+    """Review of 42a1142: hand_offer's spare-Bow skip ended the
     member's turn, so armour it carried spare was never handed on. The Bow
     stays; the pick goes on to the armour, and the H answers name it."""
-    from py_exodus.autoplay.equipment import best_hand_transfer, hand_item
+    from py_exodus.autoplay.equipment import hand_offer
 
     p = _make_party(level=25, weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC)
     fighter = p.members[1]
@@ -2141,9 +2141,9 @@ def test_a_kept_spare_bow_doesnt_block_the_members_armour_hand_off():
         m.armors.clear()
         m.armors[ArmorType.CLOTH] = 1
         m.armor = ArmorType.CLOTH
-    t = best_hand_transfer(p)
+    t = hand_offer(p)
     assert t is not None and t[0] == 2
-    assert hand_item(fighter) == ("a", chr(ord("a") + list(ArmorType).index(ArmorType.CHAIN)))
+    assert t[2] == ("a", chr(ord("a") + list(ArmorType).index(ArmorType.CHAIN)))
 
 
 def test_autoplay_answers_the_rod_for_each_member_without_s(pygame_setup, monkeypatch):
@@ -2542,10 +2542,10 @@ def test_headwind_commitment_survives_a_drifting_whirlpool(pygame_setup, asset_m
 
 def test_a_spare_weapon_nobody_takes_doesnt_block_the_armour_hand_off(pygame_setup, asset_mgr):
     """Review of 4458b6f (Minor 4): a spare weapon no member would take
-    still ended its holder's turn in best_hand_transfer, so the armour it
+    still ended its holder's turn in hand_offer, so the armour it
     carried spare was never handed on. Like the kept Bow, the pick goes on
     to the next item; the H answers name the armour, and it is handed."""
-    from py_exodus.autoplay.equipment import best_hand_transfer, hand_offer
+    from py_exodus.autoplay.equipment import hand_offer
 
     p = _make_party(level=25, weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC)
     fighter = p.members[1]
@@ -2555,8 +2555,6 @@ def test_a_spare_weapon_nobody_takes_doesnt_block_the_armour_hand_off(pygame_set
     cleric.armors.clear()
     cleric.armors[ArmorType.CLOTH] = 1
     cleric.armor = ArmorType.CLOTH
-    t = best_hand_transfer(p)
-    assert t == (2, 3)
     assert hand_offer(p) == (2, 3, ("a", chr(ord("a") + list(ArmorType).index(ArmorType.CHAIN))))
     sm, ow = _overworld(asset_mgr, p)
     ctrl = AutoPlayController(enabled=True)

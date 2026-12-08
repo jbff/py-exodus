@@ -229,14 +229,6 @@ def _keeps_spare_bow(member, wt: WeaponType) -> bool:
     return wt == SPARE_BOW and wants_spare_bow(member) and member.weapons.get(SPARE_BOW, 0) <= 1
 
 
-def best_hand_transfer(party: Party, prefer_ranged: bool = True) -> tuple[int, int] | None:
-    """Find a useful ``H`` (Hand Equipment) transfer from one member to another.
-
-    ``(from, to)`` of ``hand_offer``; see there."""
-    offer = hand_offer(party, prefer_ranged)
-    return None if offer is None else (offer[0], offer[1])
-
-
 def hand_offer(
     party: Party, prefer_ranged: bool = True
 ) -> tuple[int, int, tuple[str, str]] | None:
@@ -367,20 +359,6 @@ def gold_hand_off(party: Party) -> tuple[int, int, int] | None:
             amount = min(giver.gold - GOLD_SPREAD_KEEP, GOLD_SPREAD_KEEP - taker.gold)
             if amount > 0:
                 return g + 1, t + 1, amount
-    return None
-
-
-def hand_item(member) -> tuple[str, str] | None:
-    """The ``H`` answers for ``member``'s first spare item, weapons before
-    armour: ``("w", letter)`` or ``("a", letter)`` (LairWare HandEquip
-    letters, B-P / B-H, UltimaMain.c:1886-1939). The controller answers
-    with ``hand_offer``'s item, which skips spares nobody takes."""
-    for w, cnt in member.weapons.items():
-        if cnt > 0 and w != member.weapon and not _keeps_spare_bow(member, w):
-            return "w", chr(ord("a") + list(WeaponType).index(w))
-    for a, cnt in member.armors.items():
-        if cnt > 0 and a != member.armor:
-            return "a", chr(ord("a") + list(ArmorType).index(a))
     return None
 
 
