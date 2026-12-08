@@ -123,7 +123,7 @@ class TownScreen(BaseScreen):
         # party) while it shows (_exodus_castle_ball).
         self.ball_flash: tuple[int, int] | None = None
         self._ball_flash_left = 0.0
-        # Peer Gem (P) view state (Java PeerGemInputAdapter, see gem_view).
+        # Peer Gem (P) view state (see gem_view).
         self.gem_view_active = False
         # The C64 main loop's key wait (realtime.CommandWait): ~121 ms
         # ticks in towns and castles.
@@ -138,7 +138,7 @@ class TownScreen(BaseScreen):
         )
 
         # Town-local creature objects (e.g. horses spawned by the horse
-        # vendor); Java keeps map creatures on the map object, not the save.
+        # vendor); they are not saved.
         self.creatures: list[dict[str, Any]] = []
         self._combat_npc: Any = None
 
@@ -171,7 +171,7 @@ class TownScreen(BaseScreen):
         if not self.overlay_return:  # the Book leaves the music as it was
             self._play_town_music()
         # Back from a fight inside the castle: redraw the panels this visit
-        # cleared (GameScreen.java:299-311). The status holds this visit
+        # cleared. The status holds this visit
         # only (C-29), so a fresh entry finds every panel in place.
         apply_exodus_card_tiles(
             self.game_map, self.asset_mgr, getattr(self.party, "exodus_cards_status", 0)
@@ -203,15 +203,15 @@ class TownScreen(BaseScreen):
         self.song_then_place()
 
     def get_current_map_coords(self) -> tuple[int, int]:
-        """Party-standing tile in this town (Java GameScreen.getCurrentMapCoords)."""
+        """Party-standing tile in this town."""
         return (self.avatar_x, self.avatar_y)
 
     def add_creature(self, creature: dict[str, Any]) -> None:
-        """Add a map creature object (Java Map.addCreature)."""
+        """Add a map creature object."""
         self.creatures.append(creature)
 
     def board(self, x: int, y: int) -> None:
-        """Board a transport object on the tile (Java GameScreen.java:945-979)."""
+        """Board a transport object on the tile."""
         if self.party.transport != Transport.FOOT:
             self.text_log.add_message("Board <-WHAT?")
             self.error_tone()  # What2, UltimaMain.c:1366
@@ -223,9 +223,7 @@ class TownScreen(BaseScreen):
         objs = self.party.objects_on(self.game_map)
         for idx, obj in enumerate(objs):
             tile = str(obj.get("tile", "")).lower()
-            # Java matches the exact tile name: `"frigate".equals(
-            # d.getTile().getName())` (GameScreen.java:955) — no "ship"
-            # superset ("ship" is not a tile name Java can match).
+            # Only the exact tile name "frigate" counts.
             if tile == "frigate" and obj.get("x") == x and obj.get("y") == y:
                 objs.pop(idx)
                 self.party.transport = Transport.SHIP
@@ -249,9 +247,8 @@ class TownScreen(BaseScreen):
         self.error_tone()  # What2, UltimaMain.c:1381
 
     def handle_event(self, event: pygame.event.Event) -> None:
-        # Mouse wheel scrolls the shared text log back through history
-        # (Java LogScrollPane affordance). The peer-gem view owns all input,
-        # so the wheel neither scrolls nor closes it (GameScreen.java:1146-1152).
+        # Mouse wheel scrolls the shared text log back through history. The
+        # peer-gem view owns all input, so the wheel neither scrolls nor closes it.
         if event.type == pygame.MOUSEWHEEL:
             if not self.gem_view_active:
                 self.text_log.handle_wheel(event)
@@ -262,9 +259,8 @@ class TownScreen(BaseScreen):
         # Any key ends the main loop's wait (C64 $50A3).
         self._wait.reset()
 
-        # Java PeerGemInputAdapter.keyUp (GameScreen.java:1146-1152): the
-        # gem view owns all input; any key closes it and restores the timer
-        # with no turn passing.
+        # The gem view owns all input; any key closes it and restores the
+        # timer with no turn passing.
         if self.gem_view_active:
             self.gem_view_active = False
             return
@@ -310,10 +306,9 @@ class TownScreen(BaseScreen):
         elif event.key in (pygame.K_RIGHT, pygame.K_KP6):
             self._try_move(Direction.EAST)
         elif event.key == pygame.K_SPACE:
-            # Java GameScreen.java:624-628 — the pass key finishes the turn
-            # at the party's tile (ticks + standing effect). Towns drain the
-            # food at a tenth of a ration every 4th turn (non-surface map).
-            self.text_log.add_message("Pass")  # Java GameScreen.java:626-627
+            # The pass key finishes the turn at the party's tile. Towns drain
+            # the food at a tenth of a ration every 4th turn (non-surface map).
+            self.text_log.add_message("Pass")
             # No standing tile effect: LairWare burns only on the step onto
             # lava (ValidDir, UltimaMain.c:3194-3207).
             self._finish_turn(None)
@@ -321,15 +316,14 @@ class TownScreen(BaseScreen):
         elif event.key == pygame.K_a:
             self._prompt_attack()
         elif event.key == pygame.K_b:
-            # Java GameScreen.java:578-580 + 945-979 — B is board(v.x, v.y) on
-            # every GameScreen map ("Board <-WHAT?" mounted, transport scan,
-            # else "Board <-WHAT?"), then the keyUp tail consumes a turn.
+            # B boards a transport on the party's tile ("Board <-WHAT?" when
+            # mounted or when there is none) and consumes a turn.
             self.board(self.avatar_x, self.avatar_y)
             self._consume_pass_turn()
         elif event.key == pygame.K_c:
             self._prompt_cast()
         elif event.key == pygame.K_e:
-            # E works on every map incl. towns (Java GameScreen.java:538-556).
+            # E works on every map incl. towns.
             self._enter_portal()
         elif event.key == pygame.K_g:
             self._get_chest()
@@ -347,14 +341,11 @@ class TownScreen(BaseScreen):
         elif event.key == pygame.K_o:
             self._prompt_other()
         elif event.key == pygame.K_p:
-            # Java GameScreen.java:604-605 — P runs peerGem() and falls
-            # through the keyUp tail (GameScreen.java:628), so the press
-            # consumes a turn either way, before the view opens.
+            # The press consumes a turn either way, before the view opens.
             self._peer_gem()
         elif event.key == pygame.K_q:
-            # Java GameScreen.java:557-563 — Q is the save command on every
-            # GameScreen map; only SOSARIA (id 0) accepts it, so towns always
-            # refuse. The key has no early return and consumes a turn.
+            # Q saves only on Sosaria, so towns always refuse; the press
+            # consumes a turn.
             self.text_log.add_message("ONLY ON SURFACE!")
             self.error_tone()  # Only on surface!, UltimaMain.c:2170
             self._consume_pass_turn()
@@ -362,7 +353,7 @@ class TownScreen(BaseScreen):
             self._prompt_ready_weapon()
         elif event.key == pygame.K_s:
             # LairWare LetterCommand (UltimaMain.c:1186): S is Steal (user
-            # ruling 2026-11-25, ledger C-23; Java's Search is gone).
+            # ruling 2026-11-25, ledger C-23).
             special_commands.steal_flow(
                 self.text_log, self.party, self.avatar_x, self.avatar_y, self.game_map
             )
@@ -374,14 +365,13 @@ class TownScreen(BaseScreen):
             if self.audio is not None:
                 self.audio.enabled = not self.audio.enabled
                 self.text_log.add_message("Volume ON!" if self.audio.enabled else "Volume OFF!")
-            # Java GameScreen.java:615-622 — V has no early return; consumes a turn.
+            # V consumes a turn.
             self._consume_pass_turn()
         elif event.key == pygame.K_w:
             self._prompt_wear_armor()
         elif event.key == pygame.K_x:
-            # X only dismounts to FOOT; leaving a town is border-walking only
-            # (Java GameScreen.java:584-596). The key has no early return in
-            # Java — every X press consumes a turn.
+            # X only dismounts to FOOT; leaving a town is border-walking only.
+            # Every X press consumes a turn.
             self._exit_transport()
             self._consume_pass_turn()
         elif event.key == pygame.K_y:
@@ -389,9 +379,8 @@ class TownScreen(BaseScreen):
         elif event.key == pygame.K_z:
             self._toggle_zstats()
         else:
-            # Java GameScreen.keyUp tail (GameScreen.java:628): keys without an
-            # explicit early return — including unhandled D, I and K — fall
-            # through to finishTurn with no message.
+            # Every other key, the unhandled D, I and K included, ends the
+            # turn with no message.
             if event.key in _BEEP_LETTERS or (
                 event.key == _FIRE_LETTER and self.party.transport != Transport.SHIP
             ):
@@ -438,9 +427,9 @@ class TownScreen(BaseScreen):
         self.text_log.prompt("Attack-", callback=_on_dir, single_char=True)
 
     def _consume_pass_turn(self) -> None:
-        """Java GameScreen.keyUp tail (GameScreen.java:628): finishTurn on the
-        party's tile with no message (unhandled keys and fall-throughs).
-        No standing tile effect (LairWare ValidDir, UltimaMain.c:3194-3207)."""
+        """End the turn on the party's tile with no message (unhandled keys and
+        handled keys that take a turn). No standing tile effect (LairWare
+        ValidDir, UltimaMain.c:3194-3207)."""
         self._finish_turn(None)
 
     def _toggle_zstats(self) -> None:
@@ -484,8 +473,7 @@ class TownScreen(BaseScreen):
                 return
 
         if can_move_to(self.game_map, nx, ny, transport=Transport.FOOT, party=self.party):
-            # Java exploration movement is never slowed (slowedByTile's only
-            # caller is CombatScreen.java:937) — no speed roll on town moves.
+            # Exploration movement is never slowed: no speed roll on town moves.
             self.avatar_x = nx
             self.avatar_y = ny
             # The step's two footstep ticks ($710A), the force field's buzz
@@ -855,9 +843,9 @@ class TownScreen(BaseScreen):
         tx = self.avatar_x + direction.dx
         ty = self.avatar_y + direction.dy
 
-        # Java SecondaryInputProcessor.java:163-179 — only a `signs` rule tile
-        # steps the gaze one further: the vendor sits behind its sign. There
-        # is no counter widening and no unconditional second-step fallback.
+        # Only a `signs` rule tile steps the gaze one further: the vendor sits
+        # behind its sign. There is no counter widening and no unconditional
+        # second-step fallback.
         adj_tile = self.game_map.get_tile(tx, ty)
         if adj_tile is not None and getattr(adj_tile, "rule", "") == "signs":
             tx += direction.dx
@@ -920,14 +908,8 @@ class TownScreen(BaseScreen):
         return v
 
     def _interact_lord_british(self, speaker: PartyMember | None = None) -> None:
-        """Handle Lord British: level advance of the talking member only.
-
-        Java truth: ``exodus/SecondaryInputProcessor.java:190-197`` — visiting
-        Lord British calls ``meetLordBritish()`` on the *talking* member and
-        logs either "Thou hast been advanced!" or "Welcome my child..
-        Experience more!". There is NO resurrection here: Java's resurrect
-        loop in ``ConversationDialog.java:133-160`` is commented out.
-        """
+        """Lord British: level advance of the talking member only. There is no
+        resurrection here."""
         # WELCOME MY CHILD: Lord British's song, once, then the castle's
         # again (C64 $6742 sets $58 alone; UltimaMain.c:2349).
         self.play_song(sfx.SONG_LORD_BRITISH, then=self.place_song())
@@ -956,10 +938,9 @@ class TownScreen(BaseScreen):
             # GOOD DAY!: the shop's song (C64 $6703, UltimaMain.c:2325).
             self.play_song(sfx.SONG_SHOP)
 
-        # Per-class vendor dialogs (Java VendorClassSet.getVendorImpl,
-        # vendor/VendorClassSet.java:58-94): FOOD, TAVERNINFO, ORACLEINFO and
-        # HORSE run dedicated state machines; not-yet-ported classes fall
-        # through to the generic menu below.
+        # Per-class vendor dialogs (vendor_dialog): each shop type runs its own
+        # state machine; an unknown type falls through to the generic menu
+        # below.
         shopper = buyer or self.party.active_member
         if shopper is not None and start_vendor_dialog(
             vendor,
@@ -1089,8 +1070,7 @@ class TownScreen(BaseScreen):
 
     def _unlock(self) -> None:
         """UNLOCK: a member 1-4 unlocks a chosen direction with one of their
-        keys (Java SIP:221-238 — ``member.getPlayer().keys > 0 &&
-        bm.unlockDoor(x, y)``, then ``keys--``)."""
+        keys."""
         def _on_member(m_str: str) -> None:
             member = self._parse_member(m_str)
             if member is None:
@@ -1146,17 +1126,10 @@ class TownScreen(BaseScreen):
             return None
 
     def _get_chest(self) -> None:
-        """GET: pick the opening member, then check ONLY the party's own tile
-        (fix round 2 — final ruling).
-
-        Java truth: ``exodus/SecondaryInputProcessor.java:126-160, 308-318`` —
-        x/y is a per-event local copy and the G branch fires only on a member
-        digit, with unshifted currentX/currentY: the chest under the party's
-        feet IS the openable chest (GameScreen.java:1036-1074, chest *tile*
-        fallback at the same coordinates, replaced with floor). Non-digit
-        input logs NOTHING; the keydown still consumes a turn (SIP:459 passes
-        the party's tile, so the tile-rule effect uses it).
-        """
+        """GET: pick the opening member, then check ONLY the party's own tile:
+        the chest under the party's feet is the one opened (a chest *tile* is
+        replaced with floor). Non-digit input logs nothing; the keydown still
+        consumes a turn on the party's tile."""
         from py_exodus.assets import TileDef
         from py_exodus.world.chests import (
             ChestNotFound,
@@ -1167,8 +1140,8 @@ class TownScreen(BaseScreen):
         def _on_who(who_str: str) -> None:
             member = self._parse_member(who_str)
             if member is None:
-                # Non-digits fall through silently (Java), but the keydown
-                # still consumes the turn at the party's tile (SIP:459).
+                # Non-digits log nothing, but the keydown still consumes the
+                # turn at the party's tile.
                 self.error_tone()  # No such player, UltimaMain.c:1598
                 self._finish_turn(None)  # no standing effect (LW ValidDir)
                 return
@@ -1184,8 +1157,7 @@ class TownScreen(BaseScreen):
             try:
                 take_chest_object(self.party, px, py, self.game_map)
             except ChestNotFound:
-                # Java getChest: a chest *tile* under the party is replaced
-                # with floor (GameScreen.java:1069-1071).
+                # A chest *tile* under the party is replaced with floor.
                 tile = self.game_map.get_tile(px, py) if self.game_map else None
                 if tile is None or getattr(tile, "rule", "") != "chest":
                     self.text_log.add_message("NOT HERE!")
@@ -1194,11 +1166,9 @@ class TownScreen(BaseScreen):
                     return
                 self.game_map.set_tile(px, py, TileDef(index=3, name="floor"))
 
-            # Task 2 death flow: a chest trap (gas) can leave the whole party
-            # dead; route game over (Java GameScreen.java:444-446 partyDeath
-            # → start screen). The chests pipeline does not currently raise —
-            # the try/except is future-proofing for later tasks routing it
-            # through PartyMember.apply_damage; the post-check covers both.
+            # A chest trap (gas) can leave the whole party dead: route game
+            # over. The chests pipeline does not raise today; the try/except
+            # covers a later change, the post-check covers both.
             try:
                 for line in open_chest(self.party, member):
                     self.text_log.add_message(line)
@@ -1254,17 +1224,12 @@ class TownScreen(BaseScreen):
     def _prompt_hand_equipment(self) -> None:
         """LairWare HandEquip (UltimaMain.c:1744-1944): food, gold,
         supplies, a weapon or an armour (member_prompts.prompt_hand). The
-        turn passes at the press (Java GameScreen.java:574-576)."""
+        turn passes at the press."""
         self._consume_pass_turn()
         prompt_hand(self.text_log, self.party)
 
     def _join_gold(self) -> None:
-        """JOIN GOLD: prompt a member 1-4 and pool every purse into theirs.
-
-        Java truth: ``exodus/SecondaryInputProcessor.java:271-277`` — the J key
-        logs ``JOIN GOLD> To party member? (1-4)`` and calls
-        ``Party.poolGold(index)``; nothing is logged.
-        """
+        """JOIN GOLD: prompt a member 1-4 and pool every purse into theirs."""
         self.text_log.prompt(
             "Join gold to-",
             callback=self._pool_to_member,
@@ -1275,7 +1240,7 @@ class TownScreen(BaseScreen):
         member = self._parse_member(who_str)
         if member is None:
             self.error_tone()  # No such player, UltimaMain.c:1985
-            return  # non-digits fall through silently (Java)
+            return  # non-digits do nothing
         self.party.pool_gold(self.party.members.index(member))
 
     def _negate_time(self) -> None:
@@ -1292,23 +1257,21 @@ class TownScreen(BaseScreen):
         )
 
     def _enter_portal(self) -> None:
-        """Enter a portal on the party's tile (Java GameScreen.java:538-556 —
-        E is available on every map including towns)."""
+        """Enter a portal on the party's tile (E works on every map, towns
+        included)."""
         if self.game_map is None:
             return
         if not portal_entry.enter_portal(self, self.avatar_x, self.avatar_y):
-            # Java GameScreen.java:538-556 — no portal on the tile: E falls
-            # through SILENTLY to the keyUp tail, which consumes the turn.
+            # No portal on the tile: the turn is consumed.
             # Enter in a town is What() (UltimaMain.c:1405): the WHAT? beep ($FE).
             self.what_tone()
             self._consume_pass_turn()
 
     def _exit_transport(self) -> None:
         """X only dismounts to FOOT, dropping the ridden transport on the
-        tile (Java GameScreen.java:584-596); leaving a town is border-walking
+        tile; leaving a town is border-walking
         only."""
-        # Java GameScreen.java:584-596 — X is silent on foot (it only resets
-        # the transport and sets the avatar anim); the keyUp tail still ticks.
+        # X is silent on foot; the turn still passes.
         if self.party.transport == Transport.FOOT:
             self.error_tone()  # X-it <-WHAT?, UltimaMain.c:2525
             return
@@ -1397,30 +1360,27 @@ class TownScreen(BaseScreen):
             self.text_log.add_message("NO EFFECT!")
 
     def _prompt_modify_order(self) -> None:
-        """Modify marching order (Java BaseScreen.java:165-204
-        NewOrderInputAdapter; GameScreen keeps the corrected "exchange #")."""
+        """Modify marching order (shared member_prompts flow)."""
         prompt_modify_order(self.text_log, self.party, turn_callback=self._consume_pass_turn)
 
     def _prompt_ready_weapon(self) -> None:
-        """Ready Weapon via the shared member flow (Java GameScreen.java:
-        608-613 SIP -> ReadyWearInputAdapter; "Success!"/"Failed!")."""
+        """Ready Weapon via the shared member flow."""
         prompt_ready_weapon(self.text_log, self.party, self.asset_mgr, turn_callback=self._consume_pass_turn)
 
     def _prompt_wear_armor(self) -> None:
-        """Wear Armor via the shared member flow (Java GameScreen.java:
-        608-613 SIP -> ReadyWearInputAdapter; "Success!"/"Failed!")."""
+        """Wear Armor via the shared member flow."""
         prompt_wear_armor(self.text_log, self.party, self.asset_mgr, turn_callback=self._consume_pass_turn)
 
     def _prompt_yell(self) -> None:
-        """YELL: a member 1-4, then a word (Java SIP:252-260 + YellInputAdapter
-        522-577 — EVOCARE next to snake tiles, gated on marks[2])."""
+        """YELL: a member 1-4, then a word (EVOCARE next to snake tiles, gated
+        on the Mark of Snake)."""
         def _on_member(m_str: str) -> None:
             member = self._parse_member(m_str)
             if member is None:
                 self.text_log.add_message("NO SUCH PLAYER!")
                 return
-            # Java SecondaryInputProcessor.java:535-538: empty ENTER keeps the
-            # prompt open, while ESC remains available so keyboard players cannot softlock.
+            # Empty ENTER keeps the prompt open, while ESC remains available so
+            # keyboard players cannot softlock.
             self.text_log.prompt(
                 "CMD:-",
                 callback=lambda phrase: self._yell(member, phrase),

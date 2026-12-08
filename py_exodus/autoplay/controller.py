@@ -116,7 +116,7 @@ _log = logging.getLogger(__name__)
 
 # Where to look when Sosaria shows no whirlpool (it should never happen,
 # see the SAIL_WHIRLPOOL destination): LairWare's start (MAPS 420, 47,17),
-# then Java's two fixed spots.
+# then the two spots old saves could hold one at.
 _WHIRLPOOL_GUESSES = ((47, 17), (50, 13), (17, 48))
 
 _TRIP_REPLAN_TURNS = 300
@@ -1763,7 +1763,7 @@ class AutoPlayController:
                     and any(m.food < shop_target for _, m in living)
                 ):
                     buyer_idx, buyer = min(living, key=lambda im: im[1].food)
-                    # Rations, in the 25s it bought as Java packs (a meal
+                    # Rations, in the packs of 25 they are sold in (a meal
                     # eaten on the way out must not leave it 1 short).
                     packs_needed = max(1, (shop_target - buyer.food + 24) // 25) * 25
                     low_food_count = sum(1 for _, m in living if m.food < shop_target)
@@ -3642,7 +3642,7 @@ class AutoPlayController:
             # Monsters[]), and the creature list is read afresh every tick.
             # Should it be missing anyway, say so once and try the guessed
             # spots in turn, moving on from each one reached: never pass on
-            # a guess (trace_20261125-184644 sat at Java's (17, 48) for
+            # a guess (trace_20261125-184644 sat at (17, 48) for
             # ~11,000 steps).
             if not getattr(self, "_whirl_missing", False):
                 self._whirl_missing = True

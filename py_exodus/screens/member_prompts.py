@@ -1,13 +1,9 @@
 """Shared member-prompt flows used by every screen: ready weapon, wear
 armor, and the modify-order exchange.
 
-Java truth: these commands route through ``SecondaryInputProcessor`` /
-``NewOrderInputAdapter`` on every screen — the overworld
-(GameScreen.java:608-613) and the dungeon (DungeonScreen.java:1011-1013)
-share one member-selection flow, so the Python implementation lives in one
-place. ``turn_callback`` mirrors the ``finishTurn`` that Java's input
-adapters run when a selection key finally leaves the flow (ReadyWearInputAdapter.java
-ends with ``screen.finishTurn(currentX, currentY)`` for every keypress).
+The overworld, the towns and the dungeon share one member-selection flow,
+so it lives in one place. ``turn_callback`` ends the turn when a
+selection key finally leaves the flow.
 """
 from __future__ import annotations
 
@@ -114,12 +110,8 @@ def prompt_ready_weapon(
     asset_mgr: object | None,
     turn_callback: Callable[[], None] | None = None,
 ) -> None:
-    """Ready Weapon: member 1-4, then an A-P weapon letter.
-
-    Java truth: SecondaryInputProcessor.java:419-437 (R branch routes to
-    ReadyWearInputAdapter.java, whose keyUp always runs finishTurn after the
-    letter is handled).
-    """
+    """Ready Weapon: member 1-4, then an A-P weapon letter. The turn passes
+    once the letter is handled."""
     if turn_callback is None:
         turn_callback = _noop
 
@@ -129,7 +121,7 @@ def prompt_ready_weapon(
         if m is None:
             text_log.add_message(NO_SUCH_PLAYER)
             cue(sfx.ERROR)  # No such player, UltimaMain.c:2201
-            turn_callback()  # Java: the sip keyUp tail consumes the turn
+            turn_callback()  # the turn passes
             return
         list_owned_weapons(text_log, m)
 
@@ -140,7 +132,7 @@ def prompt_ready_weapon(
                 text_log.add_message(line)
                 if not ok:
                     cue(sfx.ERROR)  # Not owned / not allowed, UltimaMain.c:2216-2233
-            turn_callback()  # ReadyWearInputAdapter: finishTurn for every key
+            turn_callback()  # every key ends the turn
 
         text_log.prompt("WEAPON-", callback=_on_weap, single_char=True)  # C64 $6548
 
@@ -153,12 +145,8 @@ def prompt_wear_armor(
     asset_mgr: object | None,
     turn_callback: Callable[[], None] | None = None,
 ) -> None:
-    """Wear Armor: member 1-4, then an A-H armor letter.
-
-    Java truth: SecondaryInputProcessor.java:419-437 (W branch) routes to
-    ReadyWearInputAdapter.java, whose keyUp always runs finishTurn after the
-    letter is handled.
-    """
+    """Wear Armor: member 1-4, then an A-H armor letter. The turn passes
+    once the letter is handled."""
     if turn_callback is None:
         turn_callback = _noop
 
@@ -168,7 +156,7 @@ def prompt_wear_armor(
         if m is None:
             text_log.add_message(NO_SUCH_PLAYER)
             cue(sfx.ERROR)  # No such player, UltimaMain.c:2467
-            turn_callback()  # Java: the sip keyUp tail consumes the turn
+            turn_callback()  # the turn passes
             return
         list_owned_armour(text_log, m)
 
@@ -179,7 +167,7 @@ def prompt_wear_armor(
                 text_log.add_message(line)
                 if not ok:
                     cue(sfx.ERROR)  # Not owned / not allowed, UltimaMain.c:2482-2499
-            turn_callback()  # ReadyWearInputAdapter: finishTurn for every key
+            turn_callback()  # every key ends the turn
 
         text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True)  # C64 $68A5
 

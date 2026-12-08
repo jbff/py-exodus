@@ -25,7 +25,6 @@ from py_exodus.combat.arena import (
     CombatMonster,
 )
 from py_exodus.combat.resolver import (
-    calculate_monster_damage,
     calculate_player_damage,
     monster_damage_bonus,
     resolve_monster_attack,
@@ -183,13 +182,6 @@ def test_player_damage_over_every_byte_at_str_99(monkeypatch):
         seen[calculate_player_damage(char, None)] += 1
     assert min(seen) == 49 + 4 and max(seen) == 49 + 98 + 4
     assert seen[49 + 4] == 3 and seen[49 + 98 + 4] == 2
-
-
-def test_monster_damage_may_be_zero():
-    """Java Creature.getDamage has no floor: small basehp yields 0."""
-    assert calculate_monster_damage(basehp=4) == 0
-    for _ in range(200):
-        assert 0 <= calculate_monster_damage(basehp=48)
 
 
 # --- (d) no melee poison / no round poison tick -----------------------------

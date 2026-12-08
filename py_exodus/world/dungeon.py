@@ -875,16 +875,11 @@ class DungeonState:
         self.rng = rng or random.Random()
         self.random_encounters_enabled = random_encounters
 
-        # Torch: Java DungeonScreen.java:81 `boolean isTorchOn` — a plain
-        # toggle, default off when entering. There is no rounds counter and
-        # no dim; the old torch_duration inheritance is gone.
-        #
-        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): finite torch
-        # durations (GBC dungfun2.c:852-853,962,1128,1168-1191;
-        # dungfunc.c:719-734; LW UltimaDngn.c:282,192-194) — the boolean
-        # internals are replaced by `torchtime` (0-255), decremented once per
-        # consumed dungeon turn in `_tick_turn`; `is_torch_on` stays as a
-        # boolean alias so the screen lighting reads keep working.
+        # Torch: `torchtime` (0-255), decremented once per consumed dungeon
+        # turn in `_tick_turn` (USER-DIRECTED GBC-RULES DEVIATION, 2026-11-14:
+        # GBC dungfun2.c:852-853,962,1128,1168-1191; dungfunc.c:719-734; LW
+        # UltimaDngn.c:282,192-194); `is_torch_on` is a boolean alias for the
+        # screen lighting reads.
         self.torchtime: int = 0
         # Set by each dungeonmech pass (``_tick_turn``) that finds the party
         # on a standing fixture; the screen runs it once the command's own
@@ -895,21 +890,18 @@ class DungeonState:
 
     @property
     def is_torch_on(self) -> bool:
-        """Torch lit: any non-zero counter (Java `isTorchOn` reads)."""
+        """Torch lit: any non-zero counter."""
         return self.torchtime > 0
 
     @is_torch_on.setter
     def is_torch_on(self, value: bool) -> None:
-        """Java-parity boolean writes (DungeonScreen.java:988-1004,
-        1080-1085): True lights a fresh torch (the GBC doignite load —
-        dungfun2.c:1168-1191), False kills the counter outright."""
+        """True lights a fresh torch (255), False kills the counter outright."""
         self.torchtime = 255 if value else 0
 
-    # --- Spell-utility routing (Java SpellUtil.java:511-608) ---
+    # --- Spell-utility routing ---
 
     def valid_teleport_location(self, x: int, y: int, z: int) -> bool:
-        """Java DungeonScreen.validTeleportLocation (DungeonScreen.java:1220-1222):
-        the only valid relocation spot is the open NOTHING tile."""
+        """The only valid relocation spot is the open NOTHING tile."""
         return self.dmap.get_tile(x, y, z) == DungeonTile.NOTHING
 
     def _relocate_random(self, z: int) -> bool:
@@ -942,9 +934,9 @@ class DungeonState:
             self.party.dungeon_level = self.z
 
     def spell_up(self) -> DungeonEvent:
-        """REC_SU / SUR_ACRON (Java SpellUtil.spellYup, SpellUtil.java:511-544):
-        step a level up; from level 0 return to the overworld screen; otherwise
-        relocate onto a random valid spot of the new level. Java is silent."""
+        """REC_SU / SUR_ACRON: step a level up; from level 0 return to the
+        overworld screen; otherwise relocate onto a random valid spot of the new
+        level, silently."""
         self.z -= 1
         if self.z < 0:
             self.z = 0
@@ -992,8 +984,7 @@ class DungeonState:
         )
 
     def spell_teleport(self) -> DungeonEvent:
-        """LIB_REC (Java SpellUtil.spellLibRec, SpellUtil.java:583-609): random
-        valid spot on the *current* level."""
+        """LIB_REC: random valid spot on the *current* level."""
         self._relocate_random(self.z)
         self._sync_level()
         return DungeonEvent(
@@ -1005,8 +996,7 @@ class DungeonState:
         )
 
     def spell_exit(self) -> DungeonEvent:
-        """SEQUITU (Java SpellUtil.spellXit, SpellUtil.java:501-509): log
-        "Leaving <label>!" and return to the overworld screen."""
+        """SEQUITU: log "Leaving <label>!" and return to the overworld screen."""
         raw_id = getattr(self.dmap, "id", None)
         lookup_id: int | None = None
         if raw_id is not None:
@@ -1028,25 +1018,7 @@ class DungeonState:
             tile=self.current_tile,
         )
 
-    @property
-    def light_spell(self) -> bool:
-        """Spell-lit alias of the torch boolean.
 
-        USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): finite torch
-        durations — LORUM/LUMINAE top the counter up to >= 10
-        (max(10, torchtime); GBC dungfun2.c:852-853,1070-1071) and SOMINAE
-        loads 235 (dungfun2.c:962); those writes go through `torchtime` in
-        combat/magic.py. This boolean alias keeps the Java-truth shape
-        (SpellUtil.java:89-91 and 158-161 set ``isTorchOn = True`` — the
-        light spells and the torch share one flag, so pressing I
-        extinguishes a spell-lit corridor the same way it extinguishes a
-        torch) for callers on the old model.
-        """
-        return self.is_torch_on
-
-    @light_spell.setter
-    def light_spell(self, value: bool) -> None:
-        self.is_torch_on = value
 
     @property
     def current_tile(self) -> DungeonTile:
@@ -1118,11 +1090,9 @@ class DungeonState:
     def _execute_move(self, target_x: int, target_y: int) -> DungeonEvent:
         """Validate tile traversability, update position, and apply tile effects.
 
-        Java DungeonScreen.move (DungeonScreen.java:1052-1077): the dungeon
-        block set is WALL plus FIELD_ENERGY alone — doors (plain, locked and
-        secret) and the poison/fire fields pass, and the Mark of Force does
-        not open dungeon energy fields (no Force branch exists in Java's
-        dungeon movement).
+        The dungeon block set is WALL plus FIELD_ENERGY alone — doors (plain,
+        locked and secret) and the poison/fire fields pass, and the Mark of
+        Force does not open dungeon energy fields.
         """
         target_tile = self.dmap.get_tile(target_x, target_y, self.z)
 
@@ -1176,8 +1146,7 @@ class DungeonState:
                             cue(sfx.HIT)  # BombTrap, UltimaMain.c:1734
                             member.apply_damage(c64_bomb_damage(self.z, self.rng))
             except PartyDeathException:
-                # Java catches PartyDeathException around the move; the
-                # owning DungeonScreen's post-check routes the wipe.
+                # The owning DungeonScreen's post-check routes a wipe.
                 pass
             # LW: the pass that springs the trap does not roll for a fight
             # (UltimaDngn.c:196-198, 285-294).
@@ -1242,11 +1211,9 @@ class DungeonState:
                 combat_evt,
             )
 
-        # Poison and fire fields: Java checkTileAffects (DungeonScreen.java
-        # 1096-1104) applies POISONFIELD on FIELD_POISON and LAVA on
-        # FIELD_FIRE on entering, through the unconditional
-        # Party.applyEffect fan-out; the tile is neither consumed nor
-        # blocking.
+        # Poison and fire fields apply POISONFIELD on FIELD_POISON and LAVA
+        # on FIELD_FIRE on entering, to every living member; the tile is
+        # neither consumed nor blocking.
         if target_tile == DungeonTile.FIELD_POISON:
             try:
                 tile_effects.apply_effect(
@@ -1290,10 +1257,9 @@ class DungeonState:
     # --- Turn & Resource Management ---
 
     def _tick_turn(self, roll_encounter: bool = True) -> DungeonEvent | None:
-        """Run the per-move finishTurn tick (DungeonScreen.java:1124-1142).
+        """Run the per-move turn tick.
 
-        ``Party.endTurn`` is never called while exploring a dungeon, so the
-        move counter does not tick here. After the party upkeep this runs
+        The move counter does not tick in a dungeon. After the party upkeep this runs
         LairWare's encounter roll (``_encounter_roll``, UltimaDngn.c:196-209)
         and returns its COMBAT event, else None; ``roll_encounter=False``
         skips it on the pass that sprang a pit or gremlins.
@@ -1302,9 +1268,8 @@ class DungeonState:
         durations — every consumed dungeon turn burns one unit of `torchtime`
         (GBC dungfun2.c:852-853,962,1128,1168-1191; dungfunc.c:719-734 —
         ``if (torchtime) torchtime--;`` under the strange-winds check; LW
-        UltimaDngn.c:282,192-194). Java's boolean torch has no upkeep (no
-        rounds to decrement, no expiry ever) — superseded here for the GBC
-        rule. At 0 the view renders dark: the screen lighting check reads
+        UltimaDngn.c:282,192-194). At 0 the view renders dark: the screen
+        lighting check reads
         `is_torch_on` (torchtime > 0). The torch burn precedes the party
         upkeep, mirroring GBC's move loop (dungfunc.c:719-734) where the
         counter tick runs under the tile check before the view is drawn.
@@ -1405,7 +1370,7 @@ class DungeonState:
         dungeonLevel)``, ``RandNum(0, dungeonLevel + 2)``), one more on each
         roll. A chest is put on the party's tile (``PutXYDng(0x40, ...)``)
         and the fight starts. A tile holding anything never rolls. No
-        wandering dungeon monsters (Java's were replaced)."""
+        wandering dungeon monsters."""
         if not self.random_encounters_enabled:
             return None
         if debug.CHEATS.nofight:  # NOFIGHT: monsters never attack
@@ -1436,9 +1401,8 @@ class DungeonState:
         """Ascend via ladder towards surface (z decrements towards 0).
 
         Ladders consume a turn (GBC ult3.c:1388-1429; LairWare agrees:
-        dKlimb/dDescend fall through to dungeonmech, UltimaDngn.c:144, 183). Unlike Java's K branch
-        (DungeonScreen.java:959-971), which returns false before
-        finishTurn, a real climb runs the same turn tick a normal move
+        dKlimb/dDescend fall through to dungeonmech, UltimaDngn.c:144, 183).
+        A real climb runs the same turn tick a normal move
         runs (mademove stays 1, so the encounter roll can fire while
         standing on the ladder). Level-0 K still exits to the overworld
         unchanged — a map transition, not a consumed move.
@@ -1491,9 +1455,8 @@ class DungeonState:
         """Descend via ladder deeper into the dungeon (z increments).
 
         Ladders consume a turn (GBC ult3.c:1388-1429; LairWare agrees:
-        dKlimb/dDescend fall through to dungeonmech, UltimaDngn.c:144, 183). Unlike Java's D branch
-        (DungeonScreen.java:973-981), which returns false before
-        finishTurn, a real descent runs the same turn tick a normal move
+        dKlimb/dDescend fall through to dungeonmech, UltimaDngn.c:144, 183).
+        A real descent runs the same turn tick a normal move
         runs (mademove stays 1, so the encounter roll can fire while
         standing on the ladder).
         """
@@ -1698,7 +1661,7 @@ class DungeonState:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): mark type by tile x&3 (GBC
             # dungfunc.c:1355-1371; LW UltimaDngn.c:311 bits[(xpos&3)+4])
             # in GBC order 0=Force, 1=Fire, 2=Snake, 3=Kings — names follow
-            # that order, and mark_idx maps onto the Java marks array
+            # that order, and mark_idx maps onto the party's marks array
             # (0=Kings, 1=Fire, 2=Snake, 3=Force) shared with the
             # specialized branches above.
             names = ["Mark of Force", "Mark of Fire", "Mark of the Snake", "Mark of Kings"]
@@ -1738,11 +1701,8 @@ class DungeonState:
     def open_chest(self, member_index: int = 0, disarm: bool = False) -> DungeonEvent:
         """Open a treasure chest found on the dungeon floor.
 
-        Java truth: DungeonScreen.getChest (DungeonScreen.java:1224-1252)
-        delegates the trap roll to Context.getChestTrapHandler unless the
-        chest was disarmed (APPAR_UNEM) and the gold to Party.getChestGold —
-        both shared with the overworld via world/chests.py, so this routes
-        through the same pipeline.
+        The trap roll (skipped when the chest was disarmed by APPAR_UNEM) and
+        the gold are shared with the overworld via world/chests.py.
         """
         from py_exodus.world.chests import open_chest
 

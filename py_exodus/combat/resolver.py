@@ -60,7 +60,7 @@ def roll_hit(attacker_dex: int, defender_defense: int = 0) -> bool:
 
     Half the swings face a dexterity check, missing when DEX is below a 0-99
     roll; the other half always land. The monster plays no part
-    (``defender_defense`` is ignored). Replaces Java ``Utils.attackHit``.
+    (``defender_defense`` is ignored).
     """
     if random.randint(0, 255) < 128:
         if attacker_dex < random.randint(0, 99):
@@ -150,23 +150,6 @@ def player_damage_range(character: Any) -> tuple[int, int]:
         + 4
     )
     return low, low + (strength | 1) - 1
-
-
-def calculate_monster_damage(basehp: int) -> int:
-    """Calculate damage dealt by a monster matching classic Ultima III formula.
-
-    Java truth: ``Creature.getDamage`` (Creature.java:465-472) —
-    x = nextInt(basehp >> 2); damage = (x >> 4) + ((x >> 2) & 0xFC) + x % 10.
-    There is NO floor: a small monster deals 0 damage.
-    """
-    shift_val = basehp >> 2
-    if shift_val <= 0:
-        x = 0
-    else:
-        x = random.randint(0, shift_val - 1)
-
-    damage = (x >> 4) + ((x >> 2) & 0xFC) + (x % 10)
-    return damage
 
 
 # USER-DIRECTED GBC-RULES DEVIATION (2026-11-16): GBC battle3.c:354-368 adds a
@@ -380,86 +363,6 @@ def try_monster_magic_poke(
     return _dc_replace(res, hit=True, message=res.message)
 
 
-def get_relative_direction_mask(width: int, height: int, to_x: int, to_y: int, from_x: int, from_y: int) -> int:
-    """Java ``Utils.getRelativeDirection`` (Utils.java:359-401), fixed border
-    (every combat map is MapBorderBehavior.fixed): the bitmask of the single
-    axis-aligned directions that lead from (from_x, from_y) toward (to_x, to_y).
-    """
-    dx = from_x - to_x
-    dy = from_y - to_y
-    dirmask = 0
-    if dx < 0:
-        dirmask |= Direction.EAST.mask
-    elif dx > 0:
-        dirmask |= Direction.WEST.mask
-    if dy < 0:
-        dirmask |= Direction.SOUTH.mask
-    elif dy > 0:
-        dirmask |= Direction.NORTH.mask
-    return dirmask
-
-
-def trace_directional_path(
-    combat_map: ConflictMap,
-    dirmask: int,
-    start_x: int,
-    start_y: int,
-    min_distance: int = 1,
-    max_distance: int = 11,
-    attack_through_objects: bool = False,
-    check_for_creatures: bool = False,
-    monsters: list[Any] | None = None,
-) -> list[tuple[int, int]]:
-    """Java ``Utils.getDirectionalActionPath`` (Utils.java:446-494) port.
-
-    Walks the mask — which may hold TWO direction bits, so the "bolt" steps
-    diagonally — up to ``max_distance`` tiles. The action stops at the map
-    edge, or on the first blocking tile (unwalkable without rangeattackover,
-    unless ``attack_through_objects``); the blocking tile itself is included
-    in the path exactly as in Java.
-    """
-    from py_exodus.constants import TileAttrib as _TA
-
-    path: list[tuple[int, int]] = []
-    nx = start_x
-    ny = start_y
-    monster_positions: set[tuple[int, int]] = set()
-    if check_for_creatures and monsters:
-        for m in monsters:
-            if not getattr(m, "is_dead", False):
-                monster_positions.add((m.x, m.y))
-
-    for _ in range(min_distance, max_distance + 1):
-        if not (0 <= nx < combat_map.width and 0 <= ny < combat_map.height):
-            break
-
-        monster_blocked = (nx, ny) in monster_positions
-        tile = combat_map.get_tile(nx, ny)
-        tile_blocked = False
-        if tile is not None:
-            attribs = getattr(tile, "attribs", _TA.NONE)
-            tile_blocked = bool(attribs & _TA.UNWALKABLE) and not bool(
-                attribs & _TA.RANGEATTACKOVER
-            )
-        blocked = tile_blocked or monster_blocked
-        can_attack_over = attack_through_objects and tile is not None
-
-        path.append((nx, ny))
-        if blocked and not can_attack_over:
-            break
-
-        if dirmask & Direction.NORTH.mask:
-            ny -= 1
-        if dirmask & Direction.SOUTH.mask:
-            ny += 1
-        if dirmask & Direction.EAST.mask:
-            nx += 1
-        if dirmask & Direction.WEST.mask:
-            nx -= 1
-
-    return path
-
-
 def trace_projectile_path(
     combat_map: ConflictMap,
     start_x: int,
@@ -526,9 +429,9 @@ def trace_projectile_path(
 
 
 def _deal_monster_damage_to_member(target_player: Any, damage: int) -> bool:
-    """Java ``PartyMember.applyDamage(damage, true)`` (Party.java:556-577): the
-    Task 2 chokepoint. Falls back to the pre-chokepoint direct mutation for
-    bare ``Character`` stand-ins (tests) that carry no ``apply_damage``."""
+    """Deal a monster's damage through the member's ``apply_damage``; False
+    when the member was already dead. Bare stand-ins (tests) that carry no
+    ``apply_damage`` have their HP and status set directly."""
     apply_damage = getattr(target_player, "apply_damage", None)
     if callable(apply_damage):
         return bool(apply_damage(damage, True))
@@ -565,10 +468,8 @@ def resolve_player_attack(
     distance: int = 1,
 ) -> AttackResolution:
     """Resolve an attack by a player character against a monster."""
-    # Check weapon range constraint.
-    # Java `attackAt` (Utils.java:841-845): an absolute-range weapon fired at
-    # the wrong distance returns NONE and logs NOTHING — the range check is
-    # silent, so this is an empty message (the arena skips writing it).
+    # A weapon used beyond its range does nothing and prints nothing (the
+    # arena skips an empty message).
     if weapon_def is not None and distance > weapon_def.range:
         return AttackResolution(
             hit=False,
@@ -582,9 +483,6 @@ def resolve_player_attack(
     # LairWare CombatAttack dexterity check (UltimaSpellCombat.c:1332-1337).
     is_hit = roll_hit(character.dex)
     if not is_hit:
-        # Java's miss line (Utils.java:853): just `"Missed!"` — the GBC miss
-        # message is the same terse form (battle.c missmsg, battle.c:96-99;
-        # printed at battle.c:657-659).
         return AttackResolution(
             hit=False,
             damage=0,
@@ -601,12 +499,7 @@ def resolve_player_attack(
     # 2026-11-14 GBC battle.c:646-648 guard immunity).
     target_tile = (getattr(target_monster, "tile", "") or "").lower()
     if target_tile == "lord_british":
-        # Message parity (item 3): GBC prints no text on that zero-damage
-        # branch (battle.c:640-657 shows showmonsterhit → "HIT" and the
-        # damage=0 write with no writegamemessage), so Java governs: a landed
-        # hit runs the wound-status line through damageCreature with the HP
-        # write skipped (the Utils.java:621 lord_british exemption), i.e. the
-        # creature's current tier.
+        # The blow lands and prints HIT!, but takes no HP.
         return AttackResolution(
             hit=True,
             damage=0,
@@ -623,21 +516,14 @@ def resolve_player_attack(
 
     if killed:
         exp_award = getattr(target_monster, "exp", 0)
-        # Java Utils.dealDamage(PartyMember, Creature, damage) → awardXP
-        # (Party.java:372-375, Utils.java:604-611): every player-caused death
-        # pays the creature's EXP, capped at 9899 (LairWare AddExp,
-        # UltimaMisc.c:475-477).
+        # Every kill pays the creature's EXP, capped at 9899 (LairWare
+        # AddExp, UltimaMisc.c:475-477).
         award = getattr(character, "award_xp", None)
         if callable(award):
             award(exp_award)
         else:
             character.exp = min(EXP_CAP, character.exp + exp_award)
 
-    # Message parity (item 3): whatever the outcome, Java's
-    # ``Utils.damageCreature`` (Utils.java:617-653) is the only player
-    # visible line — "{name} Killed! Exp. {n}" on death (Utils.java:628),
-    # else the wound tier (Utils.java:634-650). No damage number, no
-    # attacker name.
     msg = creature_wound_message(target_monster)
 
     return AttackResolution(
@@ -724,13 +610,7 @@ def resolve_monster_melee_attack(
     armor_def: ArmorDef | None = None,
     context_map_id: int | None = None,
 ) -> AttackResolution:
-    """Resolve a monster's melee ATTACK (Java CombatScreen.java:720-745).
-
-    The hit roll is forced when the combat happens on the Castle of Death
-    (Maps.EXODUS) and the defender is not wearing EXOTIC armor
-    (CombatScreen.java:723). A hit deals ``Creature.getDamage`` through the
-    ``PartyMember.applyDamage(_, True)`` chokepoint. Java logs nothing here
-    (sounds only).
+    """Resolve a monster's melee attack.
 
     LairWare afternext (UltimaSpellCombat.c:1196-1202): Poison (pinchers,
     balrons, Man-O-Wars) and Pilfer (thieves) roll first, hit or miss, then
@@ -756,8 +636,7 @@ def resolve_monster_melee_attack(
 
     # LairWare damage, location bonus included (UltimaSpellCombat.c:1221-1226).
     damage = lw_monster_damage(monster, target_player, context_map_id)
-    # Java: Utils.dealDamage(Creature, target) → applyDamage(damage, true);
-    # False (no effect) when the member was already DEAD.
+    # False (no effect) when the member was already dead.
     applied = _deal_monster_damage_to_member(target_player, damage)
     killed = applied and getattr(target_player, "status", None) == Status.DEAD
 

@@ -69,10 +69,9 @@ class Character(metaclass=CharacterMeta):
     ) -> None:
         self.name = name
 
-        # Sex resolution. "O" -> Sex.OTHER is the user-directed original-rules
-        # deviation (Sex.OTHER does not exist in Java's SexType; see
-        # constants.Sex). Unknown strings keep the historic fallback of
-        # FEMALE to avoid changing behavior of old saves.
+        # Sex resolution: "O" -> Sex.OTHER (see constants.Sex). Unknown strings
+        # keep the historic fallback of FEMALE to avoid changing behavior of
+        # old saves.
         if isinstance(sex, Sex):
             self.sex = sex
         else:
@@ -89,7 +88,7 @@ class Character(metaclass=CharacterMeta):
             self.race = race
         else:
             r = _builtin_str(race).strip()
-            if r.upper() == "BOBIT":  # pre-2026-11-22 saves (Java typo)
+            if r.upper() == "BOBIT":  # pre-2026-11-22 saves (old typo)
                 self.race = Race.BOBBIT
             elif r.upper() in Race.__members__:
                 self.race = Race[r.upper()]
@@ -357,11 +356,9 @@ class Character(metaclass=CharacterMeta):
     def adjust_gold(self, pts: _builtin_int) -> _builtin_int:
         """Adjust this character's gold, clamped to 0..9999.
 
-        Java truth: ``objects/SaveGame.java:390-392`` — ``CharacterRecord
-        .adjustGold`` uses ``Utils.adjustValue(gold, v, 9999, 0)``. Gold lives
-        on the individual character record, not on the party (per-member
-        model); vendor purchases, chest loot, and shrine donations all debit
-        or credit a member's own purse.
+        Gold lives on the individual character record, not on the party;
+        vendor purchases, chest loot, and shrine donations all debit or credit
+        a member's own purse.
         """
         self.gold = max(0, min(9999, self.gold + pts))
         return self.gold
@@ -599,10 +596,9 @@ class Character(metaclass=CharacterMeta):
             "hp": self.hp,
             "max_hp": self.max_hp,
             "mp": self.mp,
-            # max_mp is deliberately NOT serialized: Java's CharacterRecord
-            # stores current mana only and recomputes maxMana from
-            # profession/stats via getMaxMana() (SaveGame.java:340-375) on
-            # every load. from_dict never reads it back either.
+            # max_mp is deliberately NOT serialized: only current mana is stored
+            # and the max is recomputed from profession/stats on every load.
+            # from_dict never reads it back either.
             "level": self.level,
             "exp": self.exp,
             "str": self.str,
@@ -660,9 +656,8 @@ class Character(metaclass=CharacterMeta):
             max_hp=data.get("max_hp"),
             mp=data.get("mp"),
             # max_mp is intentionally not read back: it must be recomputed
-            # from the loaded stats/profession (Java SaveGame.getMaxMana),
-            # never trusted from the stored field. Stale "max_mp" keys in old
-            # JSON saves are ignored.
+            # from the loaded stats/profession, never trusted from the stored
+            # field. Stale "max_mp" keys in old JSON saves are ignored.
             level=data.get("level", 1),
             exp=data.get("exp", 0),
             status=data.get("status", Status.GOOD),

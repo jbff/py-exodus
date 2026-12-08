@@ -166,7 +166,7 @@ class DungeonScreen(BaseScreen):
 
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
-        # (Java LogScrollPane affordance; wheel is never a dungeon command).
+        # (the wheel is never a dungeon command).
         # The level map owns all input: no scrolling under it (as the
         # surface Peer), and a click ends it like any key: LairWare
         # DrawMiniDng waits on ``GetKeyMouse(0) | Button()``
@@ -289,8 +289,7 @@ class DungeonScreen(BaseScreen):
         elif event.key == pygame.K_p:
             self._peer_gem()
         elif event.key == pygame.K_v:
-            # Java DungeonScreen.java:1013-1023 — V toggles music and falls
-            # through the keyUp tail (turn consumed).
+            # V toggles music and consumes a turn.
             self._toggle_music()
         elif event.key == pygame.K_m:
             # LairWare ModifyOrder ends in dungeonmech (UltimaDngn.c:146,
@@ -338,16 +337,11 @@ class DungeonScreen(BaseScreen):
                 self.audio.play_sfx(sfx.ERROR)  # ErrorTone, UltimaDngn.c:494
             self._consume_turn()
         else:
-            # Java DungeonScreen.java:1045-1049 + 1049-1050 — any other key
-            # logs "Pass" and falls through to finishTurn.
-            # USER RULING 2026-11-10: the dungeon Q-save (Java
-            # DungeonScreen.java:976-986 — Keys.Q calls context.saveGame from
-            # any dungeon level and logs "Saved Game." with the dungeon
-            # coordinates) is DISABLED by ruling — a deliberate deviation
-            # from Java. Q-save lives ONLY on the Sosaria overland
-            # (OverworldScreen._save_game), so dungeon Q has no handler and
-            # lands on this unhandled-key tail: it logs "Pass" and consumes
-            # a turn. The dungeon `extra` save block was removed with it.
+            # Any other key logs "Pass" and ends the turn.
+            # USER RULING 2026-11-10: there is no dungeon Q-save. Q-save lives
+            # ONLY on the Sosaria overland (OverworldScreen._save_game), so
+            # dungeon Q has no handler and lands here: it logs "Pass" and
+            # consumes a turn.
             self.text_log.add_message("Pass")
             self._consume_turn()
 
@@ -621,9 +615,8 @@ class DungeonScreen(BaseScreen):
         )
 
     def _consume_turn(self) -> None:
-        """Java DungeonScreen.finishTurn (DungeonScreen.java:1124) — the
-        keyUp tail for keys without an early return. The encounter roll can
-        raise a fight here too."""
+        """End the turn for keys with no handler of their own. The encounter
+        roll can raise a fight here too."""
         evt = self.state._tick_turn()
         self.log_party_messages()  # AgeChars precedes the encounter roll
         if evt is not None:
@@ -631,9 +624,8 @@ class DungeonScreen(BaseScreen):
         self.check_party_death()
 
     def _process_event(self, evt: DungeonEvent) -> None:
-        # Task 2 death flow: pit traps, fountains, and marks apply
-        # damage before the event surfaces — a wiped party routes here
-        # (Java GameScreen.java:433-446 partyDeath → start screen).
+        # Pit traps, fountains, and marks apply damage before the
+        # event surfaces — a wiped party routes to the start screen.
         if self.party is not None and self.party.is_party_dead():
             self.log_party_messages()  # the STARVING! or POISON! that did it
         if self.check_party_death():
@@ -708,11 +700,9 @@ class DungeonScreen(BaseScreen):
             return
 
         self.dungeon_map.set_tile(x, y, z, DungeonTile.NOTHING)
-        # Task 2 death flow: a chest trap (gas) can leave the whole party
-        # dead; route game over (Java GameScreen.java:444-446 partyDeath
-        # → start screen). The chests pipeline does not currently raise —
-        # the try/except is future-proofing for later tasks routing it
-        # through PartyMember.apply_damage; the post-check covers both.
+        # A chest trap (gas) can leave the whole party dead: route game
+        # over. The chests pipeline does not raise today; the try/except
+        # covers a later change, the post-check covers both.
         try:
             for line in open_chest(self.party, member, dungeon=True):
                 self.text_log.add_message(line)
@@ -741,9 +731,9 @@ class DungeonScreen(BaseScreen):
                 audio=self.audio,
                 return_screen=self,
                 manager=self.manager,
-                # Dungeon battle context (Java DungeonScreen.contextMap): the
-                # dungeon's own map id — never Maps.EXODUS, but the arena must
-                # not fall back to the party's stale last-overworld map id.
+                # Dungeon battle context: the dungeon's own map id — never the
+                # Castle of Death, but the arena must not fall back to the
+                # party's stale last-overworld map id.
                 context_map_id=self.map_id,
                 # C64: a Thief..Balron's name comes from the party's
                 # position, here the dungeon's x, y.
@@ -779,8 +769,7 @@ class DungeonScreen(BaseScreen):
         )
 
     def _toggle_music(self) -> None:
-        """Java DungeonScreen.java:1013-1023 Keys.V — toggle music; the key
-        falls through to finishTurn, so it consumes a turn."""
+        """V: toggle music; it consumes a turn."""
         if self.audio is not None:
             self.audio.enabled = not self.audio.enabled
             if self.audio.enabled:

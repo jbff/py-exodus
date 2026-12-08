@@ -22,7 +22,6 @@ from py_exodus.combat.arena import (
     CombatMonster,
 )
 from py_exodus.combat.resolver import (
-    calculate_monster_damage,
     calculate_player_damage,
     resolve_monster_attack,
     roll_hit,
@@ -386,12 +385,6 @@ def test_combat_resolver_calculations(asset_mgr):
     dmg = calculate_player_damage(char, sword_def)
     assert 0 <= dmg <= 255
 
-    # Monster damage formula — Java Creature.getDamage has no floor
-    # (resolver.calculate_monster_damage docstring): small monsters can
-    # deal 0, so the assertion is only that the result is non-negative.
-    m_dmg = calculate_monster_damage(basehp=48)
-    assert 0 <= m_dmg <= 255
-
 
 def test_poisonous_monster_fatal_blow_preserves_dead_status(asset_mgr, monkeypatch):
     # Verify that fatal damage from a poisonous monster leaves character DEAD, not POISONED
@@ -411,7 +404,6 @@ def test_poisonous_monster_fatal_blow_preserves_dead_status(asset_mgr, monkeypat
     # blow is made decisively fatal with a patched damage roll.
     from py_exodus.combat import resolver as resolver_mod
 
-    monkeypatch.setattr(resolver_mod, "calculate_monster_damage", lambda basehp=48: 5)
     for _ in range(20):
         char.hp = 1
         char.status = Status.GOOD

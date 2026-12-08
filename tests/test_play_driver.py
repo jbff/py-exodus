@@ -658,7 +658,6 @@ class TestMonsterHitAffordance:
         monster.x, monster.y = mx, member_pos[1]
 
         monkeypatch.setattr(resolver, "roll_hit", lambda *a, **k: hit)
-        monkeypatch.setattr(resolver, "calculate_monster_damage", lambda basehp: damage)
         # Monster attacks use the LairWare roll/damage (2026-11-22).
         monkeypatch.setattr(resolver, "lw_monster_hits", lambda *a, **k: hit)
         monkeypatch.setattr(resolver, "lw_monster_damage_roll", lambda *a, **k: damage)

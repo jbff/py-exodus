@@ -1,10 +1,9 @@
-"""Portal entry shared by every exploration screen (Java
-``exodus/GameScreen.java:538-556``): E is available on every map including
-towns. The Ambrosia→Sosaria whirlpool portal has two distinct Java routes:
+"""Portal entry shared by every exploration screen: E is available on every
+map including towns. The Ambrosia→Sosaria whirlpool portal has two routes:
 
-- step-in (``preMove``, GameScreen.java:661-670) — the party is ferried to a
-  random Sosaria coast tile (Utils.getRandomBetween(48, 53) / (0, 8));
-- pressing E at the portal (GameScreen.java:538-556) — the party arrives at
+- step-in — the party returns to where the whirlpool took it (a random
+  Sosaria coast tile for old saves with no recorded spot);
+- pressing E at the portal — the party arrives at
   the portal's fixed ``startx``/``starty`` (maps.xml: ``startx="1"
   starty="1"``) — no randomizing.
 """
@@ -28,9 +27,9 @@ def set_coords(screen, x: int, y: int) -> None:
 
 
 def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
-    """Java GameScreen.java:661-670 — on Ambrosia, stepping onto the
-    WHIRLPOOL portal tile ferries the party to a random Sosaria coast.
-    Returns True when the intercept happened (the move is complete)."""
+    """On Ambrosia, stepping onto the WHIRLPOOL portal tile ferries the party
+    back to Sosaria. Returns True when the intercept happened (the move is
+    complete)."""
     if not hasattr(screen, "_load_world_map"):
         return False
     map_id = getattr(screen, "map_id", None)
@@ -46,7 +45,7 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
     # GoWhirlPool returns the party, on its ship, to the Sosaria tile where
     # the whirlpool took it (Party[4]/[5], UltimaMain.c:3043-3046, 3093-3097)
     # and the engulfing whirlpool has been moved off to (2, 62) (WhirlX/Y,
-    # UltimaMain.c:3047-3048). Java's random coast (48-53, 0-8) remains only
+    # UltimaMain.c:3047-3048). A random coast tile (48-53, 0-8) remains only
     # for a party with no recorded engulf spot (old saves).
     ret = getattr(screen.party, "whirlpool_return", None)
     if ret is not None:
@@ -94,10 +93,10 @@ def _autosave(screen) -> None:
 
 
 def enter_portal(screen, x: int, y: int) -> bool:
-    """Handle E at (x, y) on any map (Java GameScreen.java:538-556).
+    """Handle E at (x, y) on any map.
 
     Returns True when a portal is present (handled or gated), False when
-    nothing is here. Destination dispatch is Java's loadNextMap: shrines
+    nothing is here. Destinations: shrines
     (55-58), dungeons (14-20), otherwise a town; same-map destinations
     reposition the party at the portal start.
     """
@@ -129,7 +128,7 @@ def enter_portal(screen, x: int, y: int) -> bool:
             return True
 
     if dest_id == getattr(screen, "map_id", None):
-        # Same-map destination: just reposition (GameScreen.java:550-553).
+        # Same-map destination: just reposition.
         set_coords(screen, start_x, start_y)
         return True
 
@@ -169,7 +168,7 @@ def enter_portal(screen, x: int, y: int) -> bool:
 
     if dest_id == 0 and not is_overworld:
         # A town walking through a dest-0 portal exits to the world map
-        # at the portal start (GameScreen.java:548-549 loadNextMap).
+        # at the portal start.
         screen.party.x, screen.party.y = start_x, start_y
         screen.exit_screen()
         return True

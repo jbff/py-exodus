@@ -979,10 +979,6 @@ def test_torch_boolean_toggle_model(empty_dmap, test_party):
     state.is_torch_on = False
     assert test_party.members[0].torches == torches_before - 1
 
-    # Spell light shares the same boolean (Java SpellUtil LORUM/LUMINAE)
-    state.light_spell = True
-    assert state.is_torch_on is True
-
 
 def test_misty_writings_and_time_lord(empty_dmap):
     empty_dmap.set_tile(5, 4, 0, DungeonTile.MISTY_WRITINGS)

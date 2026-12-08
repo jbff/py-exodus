@@ -3,8 +3,7 @@
 Rules: LairWare GetChest / GetChestBooty (UltimaMain.c:1583-1740); the trap
 order, damage and evade follow the C64 ($5B15-$5C37, $7425; user ruling
 2026-12-02). The chest-object bookkeeping
-(``take_chest_object``) and the 50% trap roll follow Java
-(GameScreen.java:1036-1074, Context.java:248-285), which agree with LW.
+(``take_chest_object``) and the 50% trap roll agree with LairWare.
 """
 from __future__ import annotations
 
@@ -44,8 +43,7 @@ class ChestOpenResult(list):
 def take_chest_object(party: Party, x: int, y: int, game_map: Any = None) -> dict:
     """Pop the chest dynamic object exactly at (x, y) and return it.
 
-    Java scans current-map Drawables for cx == x && cy == y (GameScreen.getChest:1041-1050)
-    — there is no adjacency scan, and G "NOT HERE!" when nothing matches.
+    The chest object must sit exactly at (x, y): there is no adjacency scan.
     Raises ChestNotFound when no chest object is there.
     """
     from py_exodus.entities.party import objects_on  # noqa: F811
@@ -72,9 +70,8 @@ def open_chest(
     still rolls the item drops (LW's trap cases 0/1/3 all fall into the same
     GetChestBooty rolls, UltimaMain.c:1683-1733; the sprung-Bomb case 2 is the
     lone early return — see ``_chest_trap``).
-    ``dungeon`` distinguishes the caller: Java's dungeon and main-game getChest
-    routes (DungeonScreen.java:1224-1252, GameScreen.java:1036-1074) share the
-    same trap and gold rules.
+    ``dungeon`` distinguishes the caller: the dungeon and surface routes share
+    the same trap and gold rules.
     """
     lines = ChestOpenResult()
     if not disarmed:
@@ -253,7 +250,7 @@ def _apply_fire_lava(member: PartyMember) -> None:
     """The C64 acid trap ($5B5B-$5B60): ``rand & $37`` goes straight into
     the BCD subtract at $7049, so 0-7, 10-17, 20-27 or 30-37 HP (32
     values, mean 18.5) on the opener; LairWare read it as binary, 0-55.
-    No Mark of Fire immunity (that was Java's FIRE/LAVA effect)."""
+    No Mark of Fire immunity."""
     from py_exodus.combat.resolver import from_bcd
 
     if member.is_dead():

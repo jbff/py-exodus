@@ -102,21 +102,8 @@ class TileAttrib(IntFlag):
     SECRETDOOR = 0x040000
 
 
-class TileSpeed(str, Enum):
-    """Tile movement speed classes (Java Constants.java:137-143 TileSpeed).
-
-    A slow roll (Context.java:215-240 ``slowedByTile``) consumes the move's
-    turn without moving: SLOW 1-in-8, VSLOW 1-in-4, VVSLOW 1-in-2.
-    """
-
-    FAST = "fast"
-    SLOW = "slow"
-    VSLOW = "vslow"
-    VVSLOW = "vvslow"
-
-
 class TileEffect(str, Enum):
-    """Tile-rule effects (Java Constants.java:145-152 TileEffect)."""
+    """Tile-rule effects."""
 
     NONE = "none"
     FIRE = "fire"
@@ -188,8 +175,8 @@ class Race(str, Enum):
 
     @classmethod
     def _missing_(cls, value):
-        """Saves written before 2026-11-22 spell the race "bobit" (a Java
-        port typo; the game's name is Bobbit). Load them as BOBBIT."""
+        """Saves written before 2026-11-22 spell the race "bobit" (an old typo;
+        the game's name is Bobbit). Load them as BOBBIT."""
         if isinstance(value, str) and value.strip().lower() == "bobit":
             return cls.BOBBIT
         return None
@@ -277,11 +264,11 @@ class Spell(Enum):
     DAG_ACRON = ("G", 30, "Random teleport on surface", "wizard", 0x0AE, 0x01)
     MENTAR = ("H", 35, "Magic missile", "wizard", 0x0AE, 0x02)
     # LairWare Cast/ProcessMagic (UltimaSpellCombat.c:42-118): no per-class
-    # list, only MP; a Ranger (MP up to 49) reaches I and J too, so the Java
-    # 0x0A6 mask (no Ranger) is widened to every wizard-book class. K-P stay
+    # list, only MP; a Ranger (MP up to 49) reaches I and J too, so the
+    # mask covers every wizard-book class. K-P stay
     # Wizard-only: no other class's MP reaches 50.
     # LairWare case 8 (UltimaSpellCombat.c:227-230): I is DAG LORUM, a long
-    # light (torch 250), castable anywhere (user ruling Q21; Java had PABULUM).
+    # light (torch 250), castable anywhere (user ruling Q21).
     DAG_LORUM = ("I", 40, "Long-lasting light", "wizard", 0x0AE, 0xFF)
     FAL_DIVI = ("J", 45, "Cast a cleric spell", "wizard", 0x0AE, 0xFF)
     NOXUM = ("K", 50, "Multi-fireball", "wizard", 0x020, 0x02)
@@ -391,10 +378,8 @@ class Status(str, Enum):
 class Sex(str, Enum):
     """Character sex.
 
-    Sex = Other is a user-directed original-rules deviation: the original
-    game's character creation offered Male / Female / Other ("O"), while the
-    Java source (SexType) carries only MALE/FEMALE. Java remains truth
-    elsewhere; this third value is kept explicit here so every consumer
+    The original game's character creation offered Male / Female / Other
+    ("O"); the third value is kept explicit here so every consumer
     (creation prompt, zstats identity row, save/load) handles it.
     """
 

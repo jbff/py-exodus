@@ -23,9 +23,9 @@ if TYPE_CHECKING:
     from py_exodus.audio import AudioManager
 
 
-# Roster capacity: objects/Roster.java holds exactly 20 CharacterRecord slots.
+# Roster capacity: exactly 20 character slots.
 ROSTER_SLOTS = 20
-# Creation allocation rules (ManagePartyScreen.java:355-358,176-180):
+# Creation allocation rules:
 # sliders 5..25 per stat, total across the four stats at most 50.
 CREATION_MIN_STAT = 5
 CREATION_MAX_STAT = 25
@@ -67,15 +67,9 @@ class RosterScreen(BaseScreen):
         self.asset_mgr = asset_mgr
         self.audio = audio
 
-        # Load or initialize active party
-        # Load or initialize active party.
-        # Per-member model (Task 4): gold and food live on each Character
-        # record — there is no party-level seed pool.
-        # Default new-game position: Java seeds (45, 19) (SaveGame.java:164-169)
-        # — the grass tile just south of the Castle British entrance portal at
-        # (45, 18). USER-DIRECTED NIT (2026-11-15): fresh Journeys spawn one
-        # south + one west of the Java default, at (44, 20), so this path
-        # constructs Party() with no x/y override and inherits that default.
+        # Load or initialize active party. Gold and food live on each Character
+        # record — there is no party-level seed pool. Party() is built with no
+        # x/y override, so a fresh Journey starts at its default (44, 20).
         if party is not None and party.members and party.is_party_dead():
             party = None
         self.party = party or Party(members=[])
@@ -120,12 +114,9 @@ class RosterScreen(BaseScreen):
     def _load_initial_roster(self) -> list[Character]:
         """Load characters from the roster file, else start empty.
 
-        Java truth: ManagePartyScreen.java:85-99 seeds the registry from
-        roster.sav and every record without a name shows <empty> — a fresh
-        install has an EMPTY roster (Java ships a blank 20-slot roster file;
-        here that ships as an empty JSON roster, assets/data/roster.json,
-        same semantics). Java ships no starter pool, so neither does this
-        screen: new players create characters with [C].
+        A fresh install has an EMPTY roster (assets/data/roster.json ships as an
+        empty JSON roster) and no starter pool: new players create characters
+        with [C].
         """
         from py_exodus.save_system import SaveSystem
 
@@ -180,8 +171,7 @@ class RosterScreen(BaseScreen):
         return next(s for s in range(1, ROSTER_SLOTS * 2 + 1) if s not in used)
 
     def handle_event(self, event: pygame.event.Event) -> None:
-        # Mouse wheel scrolls the shared text log back through history
-        # (Java LogScrollPane affordance).
+        # Mouse wheel scrolls the shared text log back through history.
         if event.type == pygame.MOUSEWHEEL:
             self.text_log.handle_wheel(event)
             return
@@ -225,7 +215,7 @@ class RosterScreen(BaseScreen):
             self._add_selected_to_party()
         elif event.key == pygame.K_r:  # Remove from party
             self._remove_from_party()
-        elif event.key == pygame.K_p:  # Save party + roster (Java Save button)
+        elif event.key == pygame.K_p:  # Save party + roster
             self._save_party_formations()
         elif event.key == pygame.K_c:  # Create new character
             self._start_create_character()
@@ -321,12 +311,10 @@ class RosterScreen(BaseScreen):
     def _remove_from_party(self) -> None:
         """Remove member from party, returning them to a roster slot.
 
-        Java truth: ``exodus/ManagePartyScreen.java:355-367`` — the removed
-        party character is written back into the roster: a roster slot with
-        the same name is replaced with the party-state version; otherwise the
-        first empty slot takes the member. When the registry has no room
-        (``objects/Roster.java`` holds 20 slots) the removal is refused and
-        the member stays in the party.
+        A roster slot with the same name is replaced with the party-state
+        version; otherwise the first empty slot takes the member. When the
+        roster has no room (20 slots) the removal is refused and the member
+        stays in the party.
         """
         if self._refuse_party_in_use():
             return
@@ -362,14 +350,8 @@ class RosterScreen(BaseScreen):
         )
 
     def _write_party_saves(self) -> None:
-        """Write both save records (Java ManagePartyScreen.java:262-293 Save
-        button): the full roster to saves/roster.json (Java's roster.sav,
-        every slot) and the formed party to saves/party.json (Java writes the
-        partyFormation slots into saveGame.players[0..3], counts them into
-        numberInParty, then saveGame.write(party.sav); this party carries only
-        its filled slots, in slot order). Java's loader seeds a fresh record
-        with transport FOOT and the (45,19) start tile (SaveGame.java:164-169),
-        which the Party defaults already carry."""
+        """Write both save records: the full roster to saves/roster.json and the
+        formed party to saves/party.json (its filled slots, in slot order)."""
         from py_exodus.save_system import SaveSystem
 
         save_dir().mkdir(parents=True, exist_ok=True)
@@ -381,17 +363,14 @@ class RosterScreen(BaseScreen):
 
     def _save_party_formations(self) -> None:
         """Save the formed party and roster, then return to the title screen.
-
-        Java truth: ManagePartyScreen.java:262-293 — the Save button writes
-        BOTH records and returns to the start screen; saving requires no
-        embark, so a formed party survives quitting to the title.
-        """
+        Saving requires no embark, so a formed party survives quitting to the
+        title."""
         try:
             self._write_party_saves()
             self.text_log.add_message("Party and roster saved.")
         except Exception:
             self.text_log.add_message("Save failed!")
-        # Java's Save button returns to returnScreen either way.
+        # Back to the title either way.
         self.exit_screen()
 
     def _delete_selected_roster(self) -> None:
@@ -471,8 +450,7 @@ class RosterScreen(BaseScreen):
         and Enter accepts once all 50 points are shared. Esc goes back a
         step, or cancels at the name.
 
-        Java truth: ``exodus/ManagePartyScreen.java:165-199,355-367`` — the
-        stat sliders allocate each of STR/DEX/INT/WIS in 5..25, the total may
+        The stats allocate each of STR/DEX/INT/WIS in 5..25, the total may
         not exceed 50 (over-budget apply is refused, nothing is committed),
         the name keeps at most 13 letters, in capitals (the 1983 Book of
         Lore, user ruling 2026-12-04), and a created character starts with
@@ -492,10 +470,9 @@ class RosterScreen(BaseScreen):
         self.text_log.input_buffer = prefill
 
     def _prompt_sex(self) -> None:
-        # Sex: [M]ale [F]emale [O]ther — "Other" reinstated per original
-        # rules (user-directed deviation from Java's SexType, which has
-        # only Male/Female; see Sex.OTHER in constants.py). Invalid input
-        # re-prompts, matching the wizard's stat re-prompt behavior.
+        # Sex: [M]ale [F]emale [O]ther, per the original rules (see Sex.OTHER
+        # in constants.py). Invalid input re-prompts, matching the wizard's
+        # stat re-prompt behavior.
         self._enter_choice_step(1, self._new_char_data.get("sex"))
         self.text_log.prompt("Sex: [M]ale [F]emale [O]ther:", self._step_sex, single_char=True)
 
@@ -720,7 +697,7 @@ class RosterScreen(BaseScreen):
         prof = self._new_char_data["prof"]
         st, dx, in_, wi = self._new_char_data["stats"]
 
-        # 5-25 per stat and total <= 50 (ManagePartyScreen.java:176-180),
+        # 5-25 per stat and total <= 50,
         # via the shared validator wired here.
         valid, err = Character.validate_creation(
             race=race,
@@ -735,8 +712,8 @@ class RosterScreen(BaseScreen):
         )
         if not valid:
             self._note(err)
-            # Java refuses the apply and keeps the allocation UI open:
-            # restart the stat prompts with nothing committed.
+            # The apply is refused: restart the stat prompts with nothing
+            # committed.
             self._start_stat_allocation()
             return
 
@@ -745,11 +722,10 @@ class RosterScreen(BaseScreen):
             self.text_log.add_message("The roster is full (20 adventurers)!")
             return
 
-        # Starting record: health/food/gold = 150 (ManagePartyScreen.java:
-        # 185-192), plus the C64's starting kit: one Dagger and one Cloth,
-        # owned but not readied (user ruling 2026-12-04; LairWare readies
-        # both, UltimaMain.c:814-817). Max MP is derived from
-        # profession/stats, not chosen here.
+        # Starting record: health/food/gold = 150, plus the C64's starting
+        # kit: one Dagger and one Cloth, owned but not readied (user ruling
+        # 2026-12-04; LairWare readies both, UltimaMain.c:814-817). Max MP is
+        # derived from profession/stats, not chosen here.
         new_char = Character(
             name=name,
             sex=sex,
@@ -768,15 +744,9 @@ class RosterScreen(BaseScreen):
             # save compatibility but the creation wizard never asks for it
             # and no UI renders it (user ruling, see _step_profession).
         )
-        # Starting spell points: original-rules parity (user-directed
-        # deviation). Java's own creator (ManagePartyScreen.java) never
-        # touches mana — created casters ticked up to 1 MP via the first
-        # endTurn meal regeneration instead (SaveGame.java:387 clamps
-        # mana to getMaxMana()). The C64 original starts a caster with
-        # spell points equal to the max computed by the same formula as
-        # CharacterRecord.getMaxMana (SaveGame.java:340-376), so a
-        # casting profession starts full and a non-caster (capability 0)
-        # starts at 0.
+        # Starting spell points, as the C64 original: a caster starts with
+        # spell points equal to its computed max, so a casting profession
+        # starts full and a non-caster (capability 0) starts at 0.
         new_char.mp = new_char.compute_max_mp()
         new_char.give_starting_kit()
         self.roster.append(new_char)
@@ -798,8 +768,7 @@ class RosterScreen(BaseScreen):
             self.text_log.add_message("Cannot embark! Form a party with at least 1 member.")
             return
 
-        # Save roster and party (Java ManagePartyScreen.java:262-293 writes
-        # both records; embark persists before the overworld opens)
+        # Save roster and party: embark persists before the overworld opens.
         try:
             self._write_party_saves()
         except Exception:

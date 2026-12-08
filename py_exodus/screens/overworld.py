@@ -90,8 +90,7 @@ def get_combat_map_id(
     pirate arena (A). From the party's ship a sea monster is fought on Q and
     a land monster on R; a sea monster met from land on the shore (M).
     Every other fight takes its arena from the PARTY's own tile (grass G,
-    brush B, forest F, floor/energy field/lava C, anything else G); Java's
-    ``Context.getCombatMap`` used the creature's tile.
+    brush B, forest F, floor/energy field/lava C, anything else G).
     """
 
     swims = getattr(creature, "swims", False) if not isinstance(creature, str) else False
@@ -124,7 +123,7 @@ def get_combat_map_id(
     return LW_BACKGROUND_BY_PARTY_TILE.get(name, 37)
 
 
-# --- moveObjects creature-half helpers (Java objects/BaseMap.java:421-610) --- #
+# --- Monster movement helpers --- #
 
 # Original U3 monster table size (LairWare UltimaMisc.c:1148, 32 slots).
 MAX_WANDERERS = 32
@@ -140,10 +139,8 @@ _BEEP_LETTERS = frozenset({pygame.K_d, pygame.K_i, pygame.K_k})
 def get_relative_direction_mask(
     width: int, height: int, to_x: int, to_y: int, from_x: int, from_y: int
 ) -> int:
-    """Java ``util/Utils.java:359-401`` ``getRelativeDirection`` — the mask of
-    directions leading from (from_x, from_y) toward (to_x, to_y), with the
-    same wrap adjustments the Java helper applies (which, as there, reuse
-    ``width`` for the Y axis)."""
+    """The mask of directions leading from (from_x, from_y) toward (to_x, to_y)
+    across the wrap seams."""
 
     def _shortest(f: int, t: int, span: int) -> int:
         if abs(f - t) > abs(f + span - t):
@@ -153,9 +150,8 @@ def get_relative_direction_mask(
         return f
 
     from_x = _shortest(from_x, to_x, width)
-    # Java quirk (Utils.java:371-376 / 328-332): the Y wrap compares against
-    # width-sized shifts but shifts by height — identical outcomes on square
-    # maps, so this port compares and shifts with width for both axes.
+    # The wrap compares and shifts with width on both axes (the maps are
+    # square).
     from_y = _shortest(from_y, to_y, width)
 
     dirmask = 0
@@ -175,8 +171,7 @@ def get_relative_direction_mask(
 def movement_distance(
     width: int, height: int, from_x: int, from_y: int, to_x: int, to_y: int
 ) -> int:
-    """Java ``util/Utils.java:314-357`` ``movementDistance`` — the directional
-    walk-step count between two tiles over the wrap seams."""
+    """The walk-step count between two tiles over the wrap seams."""
 
     def _shortest(f: int, t: int, span: int) -> int:
         if abs(f - t) > abs(f + span - t):
@@ -186,8 +181,7 @@ def movement_distance(
         return f
 
     from_x = _shortest(from_x, to_x, width)
-    # Java quirk (Utils.java:328-332): compares against width, shifts by
-    # height — equal outcomes on square maps; width is used for both here.
+    # Width is used for both axes (the maps are square).
     from_y = _shortest(from_y, to_y, width)
 
     dirmask = get_relative_direction_mask(width, height, to_x, to_y, from_x, from_y)
@@ -204,21 +198,18 @@ def movement_distance(
 
 
 def random_valid_direction(mask: int) -> Direction | None:
-    """Java ``Constants.java:319-333`` ``getRandomValidDirection`` — a random
-    direction among the masked set, value order."""
+    """A random direction among the masked set, value order."""
     valid = [d for d in _DIRECTION_VALUES if mask & d.mask]
     if not valid:
         return None
     return random.choice(valid)
 
 
-# --- Overworld HUD sky strip (Java GameScreen.java:180-196) ------------------ #
-# On Sosaria (map id 0) Java draws two moon-phase icons (Trammel and Felucca),
-# the "Wind <direction>" text, the aura label while active, and "Hull: N" when
-# on a ship. Port adaptation (documented per the strip ruling): the phase atlas
-# icons become clipped circle-with-shadow EGA glyphs and the wind/aura text
-# keeps the port's font-drawn text style. Hull is NOT duplicated here — the
-# stats panel transport row already carries "SHIP (HULL:n)".
+# --- Overworld HUD sky strip ------------------ #
+# The strip shows two moon-phase glyphs (Trammel and Felucca, drawn as
+# circle-with-shadow in EGA colours), the "Wind <direction>" text and the
+# aura label while active. Hull is not shown here: the stats panel's
+# transport row carries "SHIP (HULL:n)".
 # User ruling 2026-11-22: the wind reads "Wind NORTH" etc., no arrow glyph.
 
 # The wind's re-roll and clock live in world/realtime.py (LairWare DoWind).
@@ -231,7 +222,7 @@ def sky_strip_texts(
     aura: "AuraType | None" = None,
 ) -> list[str]:
     """Text lines of the sky strip (wind + moons, plus the aura label first
-    when active — Java GameScreen.java:184,188-189). USER-DIRECTED GBC-RULES
+    when active). USER-DIRECTED GBC-RULES
     DEVIATION (2026-11-14): a None (becalmed) wind displays as "Wind CALM"
     with no arrow."""
     texts: list[str] = []
@@ -253,8 +244,8 @@ def draw_moon_glyph(
     lit_color: tuple[int, int, int] = EGA_WHITE,
     dark_color: tuple[int, int, int] = EGA_DARK_GRAY,
 ) -> None:
-    """One 8-phase moon glyph clipped to its disc (Java draws the phase_0..7
-    atlas icons; the port renders a circle-with-shadow glyph from EGA colors).
+    """One 8-phase moon glyph clipped to its disc: a circle-with-shadow drawn
+    from EGA colors.
     Phase 0 is new moon (fully dark disc), 4 is full — the same counting the
     Dawn double-new-moon gate restriction uses."""
 
@@ -341,14 +332,13 @@ class OverworldScreen(BaseScreen):
         # party is on Ambrosia (UltimaMisc.c:923-968); None otherwise.
         self._sosaria_creatures: list[dict[str, Any]] | None = None
         self._load_world_map()
-        # Java GameScreen.java:280-330 restore-on-load: the Journey Onward
-        # starter rebuilds the saved SOSARIA monsters onto the map before any
-        # new wandering spawn. The map's own objects come back through
-        # party.dynamic_objects (serialized with the party record).
+        # The Journey Onward starter rebuilds the saved Sosaria monsters onto
+        # the map before any new wandering spawn. The map's own objects come
+        # back through party.dynamic_objects (serialized with the party record).
         self._restore_world_state(world_state)
 
         self.anim_frame = 0
-        # Peer Gem (P) view state (Java PeerGemInputAdapter, see gem_view).
+        # Peer Gem (P) view state (see gem_view).
         self.gem_view_active = False
         self.anim_timer = 0.0
         # The C64 main loop's key wait (realtime.CommandWait) calls the
@@ -408,7 +398,7 @@ class OverworldScreen(BaseScreen):
         """Sosaria and Ambrosia. LairWare ShowWind (UltimaMain.c:3305-3340)
         hides the wind only in dungeons and combat, and ValidTrans applies it
         to every ship, Ambrosia included (user report 2026-11-22: the wind
-        steered there unseen). Java gated the HUD on Sosaria only."""
+        steered there unseen)."""
         return str(self.map_id) in ("0", "13")
 
     @property
@@ -468,7 +458,7 @@ class OverworldScreen(BaseScreen):
         # LairWare's Sosaria has ONE whirlpool: LoadUltimaMap reads WhirlX,
         # WhirlY, WhirlDX, WhirlDY from the four bytes after the map grid
         # (UltimaMisc.c:913-917); the Sosaria resource (MAPS 420) holds
-        # 47, 17, 1, 1. (Java added two, at (50, 13) and (17, 48).)
+        # 47, 17, 1, 1.
         if str(self.map_id) == "0":
             # PullSosaria (UltimaMisc.c:946-968): back from Ambrosia, the
             # Sosaria monsters and whirlpool are as they were left.
@@ -582,9 +572,8 @@ class OverworldScreen(BaseScreen):
         self.play_place_song()
 
     def handle_event(self, event: pygame.event.Event) -> None:
-        # Mouse wheel scrolls the shared text log back through history
-        # (Java LogScrollPane affordance). The peer-gem view owns all input,
-        # so the wheel neither scrolls nor closes it (GameScreen.java:1146-1152).
+        # Mouse wheel scrolls the shared text log back through history. The
+        # peer-gem view owns all input, so the wheel neither scrolls nor closes it.
         if event.type == pygame.MOUSEWHEEL:
             if not self.gem_view_active:
                 self.text_log.handle_wheel(event)
@@ -604,8 +593,7 @@ class OverworldScreen(BaseScreen):
             if not realtime.autoplay_on(self):
                 return
 
-        # Java PeerGemInputAdapter.keyUp (GameScreen.java:1146-1152): while
-        # the gem view is up it owns ALL input; any key closes it and
+        # While the gem view is up it owns ALL input; any key closes it and
         # restores the timer, with no turn passing.
         if self.gem_view_active:
             self.gem_view_active = False
@@ -657,8 +645,7 @@ class OverworldScreen(BaseScreen):
         elif event.key == pygame.K_a:
             self._prompt_attack_overworld()
         elif event.key == pygame.K_b:
-            # Java GameScreen.java:578-580 — B runs board() and falls through
-            # the keyUp tail, so every board attempt consumes a turn.
+            # Every board attempt consumes a turn.
             self._board_transport()
             self._consume_pass_turn()
         elif event.key == pygame.K_c:
@@ -697,7 +684,7 @@ class OverworldScreen(BaseScreen):
             self._prompt_ready_weapon()
         elif event.key == pygame.K_s:
             # LairWare LetterCommand (UltimaMain.c:1186): S is Steal (user
-            # ruling 2026-11-25, ledger C-23; Java's Search is gone).
+            # ruling 2026-11-25, ledger C-23).
             special_commands.steal_flow(
                 self.text_log, self.party, self.party.x, self.party.y, self.game_map
             )
@@ -710,8 +697,7 @@ class OverworldScreen(BaseScreen):
         elif event.key == pygame.K_w:
             self._prompt_wear_armor()
         elif event.key == pygame.K_x:
-            # Java GameScreen.java:584-596 — X has no early return; every
-            # dismount press consumes a turn.
+            # Every dismount press consumes a turn.
             self._exit_transport()
             self._consume_pass_turn()
         elif event.key == pygame.K_y:
@@ -719,9 +705,8 @@ class OverworldScreen(BaseScreen):
         elif event.key == pygame.K_z:
             self._toggle_zstats()
         else:
-            # Java GameScreen.keyUp tail (GameScreen.java:628): every key that
-            # has no explicit early return — including the unhandled D, I and
-            # K — falls through to finishTurn(v.x, v.y) with no message.
+            # Every other key, the unhandled D, I and K included, ends the
+            # turn on the party's tile with no message.
             if event.key in _BEEP_LETTERS:
                 self.error_tone()
             self._consume_pass_turn()
@@ -755,22 +740,17 @@ class OverworldScreen(BaseScreen):
             self._update_creatures()
 
     def _consume_pass_turn(self) -> None:
-        """Java GameScreen.keyUp tail (GameScreen.java:628): finishTurn on the
-        party's tile, with no message. Used by the unhandled-key fall-through
-        and by handled keys that Java lets reach the tail (Q, Z, H, P, N, V)."""
+        """End the turn on the party's tile, with no message. Used by unhandled
+        keys and by handled keys that take a turn (Q, Z, H, P, N, V)."""
         # No standing tile effect: LairWare hurts only on the step onto lava
         # (ValidDir, UltimaMain.c:3194-3207).
         self._finish_turn(None)
         self._update_creatures()
 
     def _pass_turn(self) -> None:
-        """Pass turn in place without moving avatar.
-
-        Java truth: ``GameScreen.java:624-628`` — the pass key ends the key
-        handler with ``finishTurn(v.x, v.y)``, so passing consumes the turn
-        and applies the rule effect of the party's tile exactly like a move.
-        """
-        self.text_log.add_message("Pass")  # Java GameScreen.java:626-627
+        """Pass the turn in place: it consumes the turn and applies the rule
+        effect of the party's tile exactly like a move."""
+        self.text_log.add_message("Pass")
         # No standing tile effect (LairWare ValidDir burns only on entry,
         # UltimaMain.c:3194-3207).
         self._finish_turn(None)
@@ -809,35 +789,24 @@ class OverworldScreen(BaseScreen):
         dopeergem(1) skips the spell branch's choosechar2 and gem decrement
         (menucmd.c:695-712 runs only for dopeergem(0)), so casting VIEDA
         opens the view without consuming a gem and without the "Peer at a
-        Gem!" log. Java's spellView (SpellUtil.java:494-499) likewise hands
-        input straight to the peer-gem adapter."""
+        Gem!" log."""
         # The view owns input and the render override draws the gem picture.
         self.gem_view_active = True
         self.peer_song()
 
     def _get_chest(self) -> None:
-        """GET: pick the opening member, then check ONLY the party's own tile
-        (fix round 2 — final ruling).
-
-        Java truth: ``exodus/SecondaryInputProcessor.java:126-160, 308-318`` —
-        x/y is a per-event local copy; the G branch fires only when a member
-        digit follows G, and on that event x/y are the unshifted
-        ``currentX/currentY`` (arrows never reach ``getChest``). So the chest
-        under the party's feet IS the openable chest — no direction step, no
-        adjacency scan — and ``GameScreen.getChest`` (GameScreen.java:
-        1036-1074) falls back to the chest *tile* at the same coordinates.
-        Non-digit input logs NOTHING (Java falls through silently); the
-        keydown still consumes a turn (SIP ``finishTurn`` at line 459, which
-        passes the party's tile — so the tile-rule effect uses it too).
-        """
+        """GET: pick the opening member, then check ONLY the party's own tile:
+        the chest under the party's feet is the one opened, with no direction
+        step and no adjacency scan. Non-digit input logs nothing; the keydown
+        still consumes a turn on the party's tile."""
         from py_exodus.assets import TileDef
         from py_exodus.world.chests import ChestNotFound, open_chest, take_chest_object
 
         def _on_who(who_str: str) -> None:
             member = self._parse_member(who_str)
             if member is None:
-                # Non-digits fall through silently (Java), but the keydown
-                # still consumes the turn at the party's tile (SIP:459).
+                # Non-digits log nothing, but the keydown still consumes the
+                # turn at the party's tile.
                 self.error_tone()  # No such player, UltimaMain.c:1598
                 self._finish_turn(None)  # no standing effect (LW ValidDir)
                 return
@@ -853,8 +822,7 @@ class OverworldScreen(BaseScreen):
             try:
                 take_chest_object(self.party, px, py, self.game_map)
             except ChestNotFound:
-                # Java getChest: a chest *tile* under the party is replaced
-                # with floor (GameScreen.java:1069-1071).
+                # A chest *tile* under the party is replaced with floor.
                 tile = self.game_map.get_tile(px, py) if self.game_map else None
                 if tile is None or getattr(tile, "rule", "") != "chest":
                     self.text_log.add_message("NOT HERE!")
@@ -863,11 +831,9 @@ class OverworldScreen(BaseScreen):
                     return
                 self.game_map.set_tile(px, py, TileDef(index=3, name="floor"))
 
-            # Task 2 death flow: a chest trap (gas) can leave the whole party
-            # dead; route game over (Java GameScreen.java:444-446 partyDeath
-            # → start screen). The chests pipeline does not currently raise —
-            # the try/except is future-proofing for later tasks routing it
-            # through PartyMember.apply_damage; the post-check covers both.
+            # A chest trap (gas) can leave the whole party dead: route game
+            # over. The chests pipeline does not raise today; the try/except
+            # covers a later change, the post-check covers both.
             try:
                 for line in open_chest(self.party, member):
                     self.text_log.add_message(line)
@@ -881,12 +847,7 @@ class OverworldScreen(BaseScreen):
         self.text_log.prompt("PLR TO SEARCH-", callback=_on_who, single_char=True)
 
     def _join_gold(self) -> None:
-        """JOIN GOLD: prompt a member 1-4 and pool every purse into theirs.
-
-        Java truth: ``exodus/SecondaryInputProcessor.java:271-277`` — the J key
-        logs ``JOIN GOLD> To party member? (1-4)`` and calls
-        ``Party.poolGold(index)`` (Party.java:88-97); nothing is logged.
-        """
+        """JOIN GOLD: prompt a member 1-4 and pool every purse into theirs."""
         self.text_log.prompt(
             "Join gold to-",
             callback=self._pool_to_member,
@@ -897,7 +858,7 @@ class OverworldScreen(BaseScreen):
         member = self._parse_member(who_str)
         if member is None:
             self.error_tone()  # No such player, UltimaMain.c:1985
-            return  # non-digits fall through silently (Java)
+            return  # non-digits do nothing
         self.party.pool_gold(self.party.members.index(member))
 
     def _peer_gem(self) -> None:
@@ -915,14 +876,9 @@ class OverworldScreen(BaseScreen):
         )
 
     def _exit_transport(self) -> None:
-        """Dismount horse or ship onto foot, persisting transport on map.
-
-        Java truth: ``exodus/GameScreen.java:584-596`` — X while on a ship
-        drops the frigate object on the tile and records it as
-        ``Context.lastShip``.
-        """
-        # Java GameScreen.java:584-596 — X is silent on foot (it only resets
-        # the transport and sets the avatar anim); the keyUp tail still ticks.
+        """Dismount horse or ship onto foot. X while on a ship leaves the frigate
+        on the tile."""
+        # X is silent on foot; the turn still passes.
         if self.party.transport == Transport.FOOT:
             self.error_tone()  # X-it <-WHAT?, UltimaMain.c:2525
             return
@@ -960,13 +916,11 @@ class OverworldScreen(BaseScreen):
             self.text_log.add_message("X-it craft")
 
     def _board_transport(self) -> None:
-        """Board the frigate or horse exactly on the party's tile (Java ``B``).
+        """Board the frigate or horse exactly on the party's tile.
 
-        Java truth: ``exodus/GameScreen.java:945-979`` ``board(x, y)`` —
-        already mounted: "Board <-WHAT?"; a frigate object with
-        ``cx == x && cy == y`` boards (LairWare ships have no hull), then a horse creature on the exact tile
-        mounts, otherwise "Board <-WHAT?". There is no auto-mounting and no
-        Chebyshev-1 adjacency.
+        Already mounted: "Board <-WHAT?". A frigate on the party's tile boards
+        (LairWare ships have no hull), then a horse on the exact tile mounts,
+        otherwise "Board <-WHAT?". There is no auto-mounting and no adjacency.
         """
         if self.party.transport != Transport.FOOT:
             self.text_log.add_message("Board <-WHAT?")
@@ -978,9 +932,7 @@ class OverworldScreen(BaseScreen):
         # Frigate object on the party's exact tile
         for idx, obj in enumerate(self.party.dynamic_objects):
             tile = str(obj.get("tile", "")).lower()
-            # Java matches the exact tile name: `"frigate".equals(
-            # d.getTile().getName())` (GameScreen.java:955) — no "ship"
-            # superset ("ship" is not a tile name Java can match).
+            # Only the exact tile name "frigate" counts.
             if tile == "frigate" and obj.get("x") == px and obj.get("y") == py:
                 self.party.dynamic_objects.pop(idx)
                 self.party.transport = Transport.SHIP
@@ -998,7 +950,6 @@ class OverworldScreen(BaseScreen):
                     return
 
         # Wandering horse creature on the party's exact tile
-        # (Java: getCreatureAt(x, y) with tile name "horse")
         for c in self.creatures:
             if (
                 c.get("tile_name") == "horse"
@@ -1049,13 +1000,12 @@ class OverworldScreen(BaseScreen):
     def _prompt_hand_equipment(self) -> None:
         """LairWare HandEquip (UltimaMain.c:1744-1944): food, gold,
         supplies, a weapon or an armour (member_prompts.prompt_hand). The
-        turn passes at the press (Java GameScreen.java:574-576)."""
+        turn passes at the press."""
         self._consume_pass_turn()
         prompt_hand(self.text_log, self.party)
 
     def _prompt_modify_order(self) -> None:
-        """Modify marching order of party (Java BaseScreen.java:165-204
-        NewOrderInputAdapter — shared member_prompts flow)."""
+        """Modify marching order of party (shared member_prompts flow)."""
         prompt_modify_order(self.text_log, self.party, turn_callback=self._consume_pass_turn)
 
     def _negate_time(self) -> None:
@@ -1121,21 +1071,14 @@ class OverworldScreen(BaseScreen):
             self.text_log.add_message("NO EFFECT!")
 
     def _prompt_ready_weapon(self) -> None:
-        """Equip weapon on selected party member with A-P selection and inventory tracking.
-
-        Java truth: GameScreen.java:608-613 routes R to the shared
-        SecondaryInputProcessor / ReadyWearInputAdapter flow; the shared
-        implementation now lives in member_prompts.prompt_ready_weapon.
-        """
+        """Equip weapon on selected party member with A-P selection and inventory
+        tracking (member_prompts.prompt_ready_weapon)."""
         prompt_ready_weapon(self.text_log, self.party, self.asset_mgr, turn_callback=self._consume_pass_turn)
 
     def _talk(self) -> None:
-        """TALK: a member 1-4 speaks at a chosen direction (Java SIP:152-210).
-
-        Java truth: ``SecondaryInputProcessor.java:163-179`` — only a ``signs``
+        """TALK: a member 1-4 speaks at a chosen direction. Only a ``signs``
         rule tile steps the gaze one tile further (the vendor sits behind its
-        sign); any other blocking tile is just a miss.
-        """
+        sign); any other blocking tile is just a miss."""
         def _on_member(m_str: str) -> None:
             member = self._parse_member(m_str)
             if member is None:
@@ -1181,8 +1124,7 @@ class OverworldScreen(BaseScreen):
 
     def _unlock(self) -> None:
         """UNLOCK: a member 1-4 unlocks a chosen direction with one of their
-        keys (Java SIP:221-238 — ``member.getPlayer().keys > 0 &&
-        bm.unlockDoor(x, y)``, then ``keys--``)."""
+        keys."""
         def _on_member(m_str: str) -> None:
             member = self._parse_member(m_str)
             if member is None:
@@ -1242,27 +1184,24 @@ class OverworldScreen(BaseScreen):
                 self.text_log.add_message("Volume ON!")
         else:
             self.text_log.add_message("Volume OFF only!")
-        # Java GameScreen.java:615-622 — V has no early return; consumes a turn.
+        # V consumes a turn.
         self._consume_pass_turn()
 
     def _prompt_wear_armor(self) -> None:
-        """Equip armor on selected party member with A-H selection and inventory tracking.
-
-        Java truth: GameScreen.java:608-613 routes W to the shared member
-        flow (member_prompts.prompt_wear_armor).
-        """
+        """Equip armor on selected party member with A-H selection and inventory
+        tracking (member_prompts.prompt_wear_armor)."""
         prompt_wear_armor(self.text_log, self.party, self.asset_mgr, turn_callback=self._consume_pass_turn)
 
     def _prompt_yell(self) -> None:
-        """YELL: a member 1-4, then a word (Java SIP:252-260 + YellInputAdapter
-        522-577 — EVOCARE next to snake tiles, gated on marks[2])."""
+        """YELL: a member 1-4, then a word (EVOCARE next to snake tiles, gated
+        on the Mark of Snake)."""
         def _on_member(m_str: str) -> None:
             member = self._parse_member(m_str)
             if member is None:
                 self.text_log.add_message("NO SUCH PLAYER!")
                 return
-            # Java SecondaryInputProcessor.java:535-538: empty ENTER keeps the
-            # prompt open, while ESC remains available so keyboard players cannot softlock.
+            # Empty ENTER keeps the prompt open, while ESC remains available so
+            # keyboard players cannot softlock.
             self.text_log.prompt(
                 "CMD:-",
                 callback=lambda phrase: self._yell(member, phrase),
@@ -1381,16 +1320,15 @@ class OverworldScreen(BaseScreen):
         nx = (self.party.x + direction.dx) % self.game_map.width
         ny = (self.party.y + direction.dy) % self.game_map.height
 
-        # Java preMove intercepts the step onto Ambrosia's WHIRLPOOL portal
-        # before tile walkability / valid-moves mask checks and ferries the
-        # party to a random Sosaria coast tile (GameScreen.java:661-670).
+        # The step onto Ambrosia's WHIRLPOOL portal is caught before the
+        # walkability checks and ferries the party to a random Sosaria coast
+        # tile.
         if portal_entry.step_in_whirlpool_portal(self, nx, ny):
             return
 
         if can_move_to(self.game_map, nx, ny, transport=self.party.transport, party=self.party):
-            # Java exploration movement is never slowed (slowedByTile's only
-            # caller is CombatScreen.java:937, combat creatures only) — no
-            # speed roll on the 2D move paths.
+            # Exploration movement is never slowed: no speed roll on the 2D
+            # move paths.
             self.party.x = nx
             self.party.y = ny
             entered = self.game_map.get_tile(nx, ny)
@@ -1459,23 +1397,15 @@ class OverworldScreen(BaseScreen):
         """End the movement turn: Routine6E35's IncMoves, moons and AgeChars, tile
         effect, then the whirlpool engulf scan.
 
-        Java truth: ``exodus/GameScreen.java:706-754`` ``finishTurn`` —
-        ``checkHullIntegrity`` runs first, then turn end runs ``endTurn``,
-        ``aura.passTurn`` and applies ``effect_tile``'s rule effect. Java
-        used the tile being left; LairWare ValidDir (UltimaMain.c:3194-3207)
-        burns on the step ONTO lava, so callers pass the entered tile on a
-        move and None on a pass or refused step. The
-        whirlpool engulf sits inside ``moveObjects``
-        (``BaseMap.java:540-553`` at ``movementDistance`` ≤ 1 — same tile or
-        an orthogonal neighbor, no diagonals); ``_check_whirlpool_engulf``
-        below supersedes that ring with the ruled same-tile-only contact
-        (GBC/LW, 2026-11-14). A wipe raises
-
-        ``PartyDeathException``; the post-check routes the game-over flow
-        (Task 2). ``sosaria`` (map 0) is LairWare's Party[3] == 0: AgeChars
-        every turn and the moons turn; on Ambrosia (13) AgeChars acts every
-        4th turn and the moons stand still. Stopped time counts down in
-        ``_update_creatures`` (FinishAll), not here.
+        LairWare ValidDir (UltimaMain.c:3194-3207) burns on the step ONTO lava,
+        so callers pass the entered tile on a move and None on a pass or refused
+        step. The whirlpool engulfs on same-tile contact only
+        (``_check_whirlpool_engulf``, GBC/LW, 2026-11-14). A wipe raises
+        ``PartyDeathException``; the post-check routes the game-over flow.
+        ``sosaria`` (map 0) is LairWare's Party[3] == 0: AgeChars every turn and
+        the moons turn; on Ambrosia (13) AgeChars acts every 4th turn and the
+        moons stand still. Stopped time counts down in ``_update_creatures``
+        (FinishAll), not here.
         """
         map_id = str(getattr(self.game_map, "id", self.map_id))
         sosaria = map_id == "0"
@@ -1509,18 +1439,18 @@ class OverworldScreen(BaseScreen):
     def _check_whirlpool_engulf(self) -> None:
         """Sailing onto a whirlpool tile engulfs the party's ship.
 
-        The engulf sequence stays Java's whirlpool branch
-        (``objects/BaseMap.java:540-553``): four log lines, transport set to
-        FOOT (ship and crew lost), and the party ferried to Ambrosia (32, 54).
-        Sosaria has LairWare's one whirlpool (``_lw_start_whirlpool``; Java
-        placed two). Stopped time does not hold it off.
+        Four log lines, transport set to FOOT (ship and crew lost), and the
+        party ferried to Ambrosia (32, 54). Sosaria has LairWare's one whirlpool
+        (``_lw_start_whirlpool``). Stopped time does not hold it off.
         """
         if self.game_map is None:
             return
         # No stopped-time gate: LairWare's WhirlPool and Routine6E35 engulf
         # checks (UltimaMain.c:3010-3012; UltimaMisc.c:1375-1376) do not look
         # at gTimeNegate.
-        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): whirlpool engulfs ships only on same-tile contact (GBC ult3.c:2418; LW UltimaMain.c:2959-3003 engulf on tile equality — ships-only per GBC ruling; supersedes Java distance<=1 fan-out)
+        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): whirlpool engulfs
+        # ships only on same-tile contact (GBC ult3.c:2418; LW
+        # UltimaMain.c:2959-3003 engulf on tile equality).
         for c in self.creatures:
             if c.get("tile_name") != "whirlpool":
                 continue
@@ -1776,19 +1706,17 @@ class OverworldScreen(BaseScreen):
         self.shrine_member = None
 
     def _enter_portal(self) -> None:
-        """Enter the portal at the party's tile (Java GameScreen.java:538-556).
+        """Enter the portal at the party's tile.
 
         E is available on every map. The Ambrosia→Sosaria WHIRLPOOL portal
         goes to the portal's fixed startx/starty (maps.xml ``startx="1"``
-        starty="1"``); stepping onto it instead uses Java ``preMove``'s
-        random coast (``GameScreen.java:661-670``) — see
+        starty="1"``); stepping onto it instead lands on a random coast — see
         ``world.portal_entry.step_in_whirlpool_portal``.
         """
         if self.game_map is None:
             return
         if not portal_entry.enter_portal(self, self.party.x, self.party.y):
-            # Java GameScreen.java:538-556 — no portal on the tile: E falls
-            # through SILENTLY to the keyUp tail, which consumes the turn.
+            # No portal on the tile: the turn is consumed.
             # LairWare's Enter <-WHAT? beeps (What2, UltimaMain.c:1418, 1464).
             self.error_tone()
             self._consume_pass_turn()
@@ -1805,8 +1733,7 @@ class OverworldScreen(BaseScreen):
         destination table: the gate is visible at site[trammel_phase] (the
         SLOW moon) and stepping on it repositions the party to
         site[felucca_phase] (the FAST moon) — GBC teleportsscreenx/y from
-        moongates[(moon2<<1)] — replacing the per-gate d1/d2/d3 tables (a
-        Java invention the refs do not have). Same-map teleport, overworld
+        moongates[(moon2<<1)]. Same-map teleport, overworld
         only; Dawn's double-new-moon portal rule is separate (portal_entry).
         """
         if self.game_map is None:
@@ -1851,9 +1778,8 @@ class OverworldScreen(BaseScreen):
     def _spawn_wandering_creature(self) -> None:
         """One call of the original ``SpawnMonster`` (once per turn).
 
-        USER-DIRECTED DEVIATION FROM JAVA (2026-11-21, user ruling: wanderer
-        spawning must be faithful to the ORIGINAL game). LairWare
-        refs/ultima3/Sources/UltimaMisc.c:1141-1186 ($7A0C):
+        User ruling 2026-11-21: wanderer spawning is faithful to the original
+        game. LairWare UltimaMisc.c:1141-1186 ($7A0C):
 
         - rate: the C64's 6/256 per turn (user rulings 2026-12-04, the C64
           wins over LairWare here, and 2026-12-08, its rand is a byte
@@ -1867,10 +1793,9 @@ class OverworldScreen(BaseScreen):
           free slot (``goto spawn``), so the number of tries equals the
           number of free slots.
 
-        Port guards kept: never onto another creature or a portal (the
+        Guards kept: never onto another creature or a portal (the
         original's monsters live in the map grid, so a monster tile is never
         the start terrain of another one, and portals are not grass/water).
-        Java's 8..12-tile ring, forced spawn and distance despawn are gone.
         """
         if self.game_map is None:
             return
@@ -1924,7 +1849,6 @@ class OverworldScreen(BaseScreen):
                 "tile": c_name,
                 "x": sx,
                 "y": sy,
-                # Java Creature.sailDir defaults to EAST (Creature.java:63).
                 # LW SpawnMonster's after-the-fall wanderer (HPMON 0x40,
                 # UltimaMisc.c:1177-1184) is gone: the game ends when Exodus
                 # falls (user ruling 2026-11-25). Every monster hunts.
@@ -1932,14 +1856,9 @@ class OverworldScreen(BaseScreen):
             })
             return
 
-    # USER-DIRECTED DEVIATION FROM JAVA (2026-11-21, user ruling: wanderer
-    # spawning must be faithful to the ORIGINAL game). Java's
-    # getRandomCreatureForTile (health tiers + an exclusive-bound bug) never
-    # spawned Pincher, Dragon, Balron or Man-O-War (Squid) and invented
-    # party-strength tiers the original does not have. This is the original's
-    # SpawnMonster (LairWare refs/ultima3/Sources/UltimaMisc.c:1141-1186,
-    # $7A0C; table at :36-37; tile names refs/ultima3/Resources/English.lproj/
-    # Strings/Tiles.plist):
+    # The original's SpawnMonster (LairWare UltimaMisc.c:1141-1186, $7A0C;
+    # table at :36-37; tile names from LairWare's Tiles.plist), user ruling
+    # 2026-11-21:
     #   type = RandNum(0,12) & RandNum(0,12)            (inclusive bounds;
     #          the bitwise AND skews hard to low types: Orc 42%, Thief and
     #          Skeleton 12.4% each, Giant/Wizard 10.1%, Fighter 4.1%, Daemon,
@@ -2028,29 +1947,17 @@ class OverworldScreen(BaseScreen):
         return None
 
     def _update_creatures(self) -> None:
-        """Java ``objects/BaseMap.java:421-610`` ``moveObjects`` creature half.
+        """One turn of the map's monsters: LairWare FinishAll (SpawnMonster, then
+        MoveMonsters). Per creature:
 
-        The QUICKNESS aura skips ``moveObjects`` for the turn
-        (``GameScreen.java:728-731``). Per creature, in Java's order:
-
-        1. No distance despawn: Java removes creatures beyond 24 tiles
-           (BaseMap.java:505-509); the original keeps them (user-directed
-           original-game spawning, 2026-11-21).
-        2. Pirate broadsides (BaseMap.java:511-538): with the avatar in the
-           same row/column, range 2-3 on a broadsides heading fires the enemy
-           cannons (and eats the tick); 2-3 misaligned turns to a broadsides
-           heading 1-in-2; distance <= 1 battles when aligned, else turns.
-        3. Distance <= 1 for other creatures: attack-capable ones ENGAGE
-           (battle, creature removed) — engagement is by proximity, not
-           same-tile contact; wontattack creatures (whirlpools included)
-           never battle — the whirlpool engulf scan in ``_finish_turn``
-           carries Java's 542-553 engulf branch.
-        4. Movement inside ``getValidMovesMask`` (BaseMap.java:633-717):
-           wontattack creatures random-walk, attackers path toward the
-           avatar; a zero intersection means no move this tick. PIRATES obey
-           the rotate-then-move rule (BaseMap.java:573-578): sailing only
-           when the intended dir equals ``sail_dir``, else the turn consumes
-           the tick.
+        1. Nothing despawns: the original keeps every monster until it dies
+           (user ruling 2026-11-21).
+        2. A hostile creature within one tile starts the fight (battle, creature
+           removed): engagement is by proximity, not same-tile contact.
+        3. Otherwise a hostile creature takes LairWare's MoveMonsters step, and
+           pirates and dragons shoot.
+        4. Creatures that won't attack random-walk inside their valid-moves
+           mask. The whirlpool moves on its own clock (``_whirlpool_poll``).
         """
         # Counted for the letter-command turn (T-28): FinishAll once a turn.
         self._finish_all_count += 1
@@ -2103,26 +2010,21 @@ class OverworldScreen(BaseScreen):
                 cr_def.wontattack if cr_def is not None else bool(c.get("wontattack"))
             ) and not c.get("hunts")  # Ambrosia's 0xC0 horses/jester (Q29)
 
-            # 1. Java despawns beyond MAX_CREATURE_DISTANCE; the original
-            # keeps every monster on the map until it dies (USER-DIRECTED
-            # DEVIATION, original-game spawning, 2026-11-21).
+            # 1. Nothing despawns: every monster stays on the map until it
+            # dies (original-game spawning, user ruling 2026-11-21).
             dist = movement_distance(width, height, cx, cy, self.party.x, self.party.y)
 
-            # 3. Hostile creatures: engage at distance <= 1 (BaseMap.java:540-558).
+            # 3. Hostile creatures: engage at distance <= 1.
             if dist <= 1 and not wontattack:
                 encounter_creature = c
-                # Java 557 attackAt + break — see above.
                 self.creatures = survivors + snapshot[i + 1:]
                 engaged = True
                 break
 
             # 4. LairWare MoveMonsters (UltimaMisc.c:1191-1236, user ruling
-            # 2026-11-22): a hostile non-pirate tries the diagonal step toward
+            # 2026-11-22): a hostile creature tries the diagonal step toward
             # the party, then the vertical one, then the horizontal one; a
-            # diagonal step onto the party starts the fight. Java's cardinal-
-            # only step left monsters snagged on terrain for good, and since
-            # the original never despawns, 32 snagged monsters stopped all
-            # spawning (seed 3 starved grinding near Britain).
+            # diagonal step onto the party starts the fight.
             if not wontattack:
                 step = self._lw_monster_step(c, cr_def, width, height)
                 if step == "attack":
@@ -2140,19 +2042,10 @@ class OverworldScreen(BaseScreen):
                     self._lw_monster_shoot(c)
                 continue
 
-            # Movement inside the valid-moves mask (BaseMap.java:562-608).
+            # Movement inside the valid-moves mask.
             mask = self._creature_valid_moves_mask(c, cr_def, wontattack)
-            if wontattack:
-                move_dir = random_valid_direction(mask)
-            else:
-                toward = get_relative_direction_mask(
-                    width, height, self.party.x, self.party.y, cx, cy
-                )
-                toward &= mask
-                if toward > 0:
-                    move_dir = random_valid_direction(toward)
-                else:
-                    move_dir = None  # Java getPath null → no move this tick
+            # Only creatures that won't attack get here: a random walk.
+            move_dir = random_valid_direction(mask)
             if move_dir is None:
                 survivors.append(c)
                 continue
@@ -2350,15 +2243,12 @@ class OverworldScreen(BaseScreen):
         )
 
     def _creature_valid_moves_mask(self, c: dict[str, Any], cr_def, wontattack: bool) -> int:
-        """Java ``objects/BaseMap.java:637-698`` ``getValidMovesMask`` for a
-        creature: each direction passes ``canCreatureMoveOn`` (rule-based
-        sailable/swimmable/unwalkable gating), never steps onto the avatar's
-        tile unless the creature can move onto the avatar, and never onto a
-        tile another creature occupies (``hasBlockingCreatureAt``).
+        """The directions a creature may step: each passes the terrain rule for
+        its kind (sailing, swimming, walking), never onto the party's tile
+        unless the creature may, and never onto a tile another creature holds.
         """
-        # deferred (review minors): Java's mask also excludes tiles held by
-        # map people (hasBlockingPersonAt, BaseMap.java:746-760) — the
-        # Sosaria creature map carries no people, so this is inert here.
+        # Tiles held by map people are not excluded: the Sosaria creature map
+        # carries no people.
         mask = 0
         if self.game_map is None or cr_def is None:
             return mask
@@ -2370,7 +2260,7 @@ class OverworldScreen(BaseScreen):
             if not wrap and not (
                 0 <= tx < self.game_map.width and 0 <= ty < self.game_map.height
             ):
-                # Off-map: Java adds the direction only for fleeing monsters.
+                # Off-map: not a step.
                 continue
             tx %= self.game_map.width
             ty %= self.game_map.height
@@ -2494,13 +2384,8 @@ class OverworldScreen(BaseScreen):
         return struck
 
     def _trigger_combat(self, creature_name: str, creature: dict[str, Any] | None = None) -> None:
-        """Initiate tactical combat screen with creature.
-
-        Java truth: the arena map comes from ``Context.getCombatMap``
-        (Context.java:303-326) — the tile-rule combat map of the tile the
-        CREATURE stands on, overridden by the swim/sail variants and the
-        party's transport.
-        """
+        """Initiate tactical combat screen with creature (the arena comes from
+        ``get_combat_map_id``)."""
         if self.asset_mgr is None:
             return
         # The turn's shots end before the fight: their lines go to the log
@@ -2529,10 +2414,10 @@ class OverworldScreen(BaseScreen):
             self.game_map,
         )
 
-        # Java GameScreen.endCombat (GameScreen.java:416-431) re-reads the
-        # encounter CREATURE's overworld tile at combat end: the chest lands
-        # there when the tile is walkable, a pirate otherwise leaves a frigate (only when the party is not
-        # aboard a ship: LairWare AttackCode, UltimaMain.c:1354-1357).
+        # The encounter creature's overworld tile is read again at combat
+        # end: the chest lands there when the tile is walkable, a pirate
+        # otherwise leaves a frigate (only when the party is not aboard a
+        # ship: LairWare AttackCode, UltimaMain.c:1354-1357).
         encounter_tile = self.game_map.get_tile(creature_x, creature_y) if self.game_map else None
         encounter_unwalkable = bool(
             getattr(encounter_tile, "attribs", 0) & TileAttrib.UNWALKABLE
@@ -2574,30 +2459,23 @@ class OverworldScreen(BaseScreen):
     def _restore_world_state(self, world_state: dict[str, Any] | None) -> None:
         """Rebuild the saved wandering/sea creatures onto the Sosaria map.
 
-        Java truth: ``GameScreen.java:300-312`` — after loading the save game,
-        the saved monsters are re-created on the SOSARIA map from the saved
-        tile ids/positions (all of them, as LairWare's LoadUltimaMap reloads
-        the whole MONS table; Java took 8). User ruling (2026-11-10 amendment): whirlpools
-        are NOT excluded, so a saved block owns the fixtures too — the free
-        re-seed from ``_load_world_map`` is dropped here (exactly those
-        entries are replaced by the saved ones, so there can never be
-        duplicates); without a block (legacy saves) the Task 9 re-seed
-        fallback stays untouched. Mid-session map prepares (Ambrosia
-        round trips) keep re-seeding via ``_load_world_map`` per Java
-        GameScreen.java:111-121. ``on_enter`` then purges any creature
-        standing on the party's tile (combat re-trigger guard). Saved world
-        state only ever originates from a Sosaria Q-save, so non-Sosaria
-        loads ignore it. Documented deviation (user ruling 2026-11-10,
-        R2 rider): a saved creature's ``hp`` is restored too — Java's
-        GameScreen.java:300-312 rebuilds monsters at full health and
-        discards the saved hp.
+        After loading the save, the saved monsters are re-created on the Sosaria
+        map from the saved tile ids/positions (all of them, as LairWare's
+        LoadUltimaMap reloads the whole MONS table). User ruling (2026-11-10):
+        whirlpools are saved too, so a saved block owns the fixtures and the
+        free re-seed from ``_load_world_map`` is dropped here; without a block
+        (legacy saves) the re-seed stays. Mid-session map prepares (Ambrosia
+        round trips) keep re-seeding via ``_load_world_map``. ``on_enter`` then
+        purges any creature standing on the party's tile (combat re-trigger
+        guard). Saved world state only ever originates from a Sosaria Q-save, so
+        non-Sosaria loads ignore it. A saved creature's ``hp`` is restored too
+        (user ruling 2026-11-10).
         """
         if not world_state or str(self.map_id) != "0":
             return
         # Guard a malformed block (R1): a hand-edited save can carry a
-        # non-dict "overworld" value (e.g. a bare list). Treat it as absent
-        # — the free re-seed fallback stays (Java degrades to the roster
-        # screen on an unreadable record rather than crashing).
+        # non-dict "overworld" value (e.g. a bare list). Treat it as absent:
+        # the free re-seed fallback stays.
         if not isinstance(world_state, dict):
             return
         saved_monsters = world_state.get("monsters")
@@ -2609,9 +2487,8 @@ class OverworldScreen(BaseScreen):
         # The saved block also replaces anything a fresh map started with.
         self.creatures = []
         # LairWare PutSosaria/LoadUltimaMap keep the whole 32-slot monster
-        # table and the one whirlpool (UltimaMisc.c:839-857, 893-917); Java
-        # restored only 8. A block from before batch M can hold Java's two
-        # whirlpools: the first one is kept.
+        # table and the one whirlpool (UltimaMisc.c:839-857, 893-917). An old
+        # block can hold two whirlpools: the first one is kept.
         has_whirlpool = False
         for m in saved_monsters:
             tile_name = str(m.get("tile_name", "")).lower()
@@ -2631,7 +2508,7 @@ class OverworldScreen(BaseScreen):
             if tile_name == "whirlpool":
                 # Fixture whirlpools carry the wontattack flag for saves
                 # without a creatures.xml-backed asset manager: they never
-                # attack, only random-walk over water (BaseMap.java:564-565).
+                # attack, only random-walk over water.
                 creature["wontattack"] = True
             if m.get("hp") is not None:
                 creature["hp"] = int(m["hp"])
@@ -2663,7 +2540,7 @@ class OverworldScreen(BaseScreen):
         Every creature, the whirlpool included (user ruling 2026-11-10:
         whirlpools save like any other creature). LairWare PutSosaria
         (UltimaMisc.c:839-857) writes the whole monster table and the
-        whirlpool; Java kept the first 8.
+        whirlpool.
         """
         saved_monsters = []
         for c in creatures:
@@ -2747,26 +2624,14 @@ class OverworldScreen(BaseScreen):
     def _save_game(self) -> None:
         """Save party progress to JSON file.
 
-        Java truth: GameScreen.java:557-563 — Q is the save command on every
-        GameScreen map, but only SOSARIA (map id 0) accepts it: "Saved Game."
-        there, "ONLY ON SURFACE!" anywhere else. Both paths fall through the
-        keyUp tail and consume a turn.
+        Q saves only on Sosaria (map id 0); anywhere else it is refused. Both
+        consume a turn.
 
-        Java Context.saveGame (Context.java:138-193) additionally serializes
-        the SOSARIA map's dynamic state into the party record: the map
-        creatures in list order with positions and tile ids (every one, as
-        LairWare's PutSosaria; Java kept the first 8), and the map
-        objects (embarked frigates/chests) — the objects already live in
-        ``party.dynamic_objects`` here and ride along in the party dict.
-        GameScreen.java:280-330 restores both on the next load.
-        Documented deviation (user ruling 2026-11-10): whirlpool entries are
-        NOT skipped the way Java's Context.saveGame does (Java `continue`s
-        whirlpools without freeing the slot); every creature saves
-        regardless of kind, so the whirlpool rides in the block.
-        Documented deviation (user ruling 2026-11-10, R2 rider): a
-        creature's current ``hp`` persists in the block — Java's
-        Context.saveGame records tile ids/positions only and discards hp,
-        so a restored monster here resumes at the health it had.
+        The save also holds Sosaria's dynamic state: every map creature in list
+        order with position, tile id and current ``hp`` (as LairWare's
+        PutSosaria; user rulings 2026-11-10: whirlpools and hp are saved too),
+        and the map objects (frigates, chests), which live in
+        ``party.dynamic_objects`` and ride along in the party dict.
         """
         if getattr(self.game_map, "id", None) == 0:
             try:

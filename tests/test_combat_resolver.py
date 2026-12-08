@@ -37,7 +37,6 @@ def _forced_hit(monkeypatch, damage=1):
     (LairWare roll/damage since 2026-11-22; the Java seams stay patched for
     the player-side callers)."""
     monkeypatch.setattr(resolver_mod, "roll_hit", lambda *a, **k: True)
-    monkeypatch.setattr(resolver_mod, "calculate_monster_damage", lambda basehp=48: damage)
     monkeypatch.setattr(resolver_mod, "lw_monster_hits", lambda *a, **k: True)
     monkeypatch.setattr(resolver_mod, "lw_monster_damage_roll", lambda *a, **k: damage)
 

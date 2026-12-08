@@ -118,11 +118,10 @@ class BaseScreen(ABC):
     def check_party_death(self) -> bool:
         """Route a fully-dead party to the StartScreen game over.
 
-        Java truth: ``exodus/GameScreen.java:433-446`` — when combat ends (or
-        a ``PartyDeathException`` from ``Party.java:556-577`` surfaces),
-        ``partyDeath()`` sets the start screen without reviving anyone.
+        When combat ends, or a ``PartyDeathException`` surfaces, the start
+        screen is set without reviving anyone.
 
-        This is the single screening entry point for the Task 2 death flow:
+        This is the single screening entry point for the death flow:
         call it immediately after any damage application (tile effects,
         starvation, chest traps, monster attacks, spells — including damage
         applied through the ``chests`` pipeline, which never raises itself)
@@ -299,10 +298,7 @@ class BaseScreen(ABC):
     def open_book(self) -> Any:
         """Open the Book of Lore over this screen.
 
-        Java truth: ``exodus/BaseScreen.java:86-97`` — ``addButtons()`` mounts
-        a Book button on every screen; ``exodus/StartScreen.java:74`` does the
-        same on the title screen. The port reuses the shared spell-button
-        screen-mounting pattern (F1 anywhere plus the title menu entry).
+        F1 anywhere, plus the title menu entry.
         """
         from py_exodus.screens.book import BookScreen
 

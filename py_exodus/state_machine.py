@@ -128,9 +128,8 @@ class StateMachine:
         if cur is None:
             return
 
-        # Java truth: exodus/BaseScreen.java:86-97 — every screen mounts a
-        # Book button; the port binds F1 globally so the Book of Lore can be
-        # opened from the title screen and each game screen.
+        # F1 is bound globally so the Book of Lore can be opened from the
+        # title screen and each game screen.
         # Quick-reference cards (py-exodus addition): F3 commands, F4 spells,
         # over any game screen. An open card takes F3/F4 itself (switch or
         # close) and F1 closes it like any other key.
@@ -151,8 +150,7 @@ class StateMachine:
             from py_exodus.screens.book import BookScreen
 
             # Defensive: never mount the book over a finished screen whose
-            # transition is still pending — Java is synchronous (setScreen
-            # inside the listener) and has no equivalent guard.
+            # transition is still pending.
             # A screen can opt out (``allows_book``): the ending does, and
             # F1 is then a key like any other to it.
             if (

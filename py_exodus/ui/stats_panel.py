@@ -18,7 +18,7 @@ from py_exodus.ui.text_log import (
 )
 
 
-# Mark and card row pairs in Java zstats order (exodus/Party.java:703-711):
+# Mark and card row pairs in zstats order:
 # "MARK KINGS"/"MARK FIRE", "MARK SNAKE"/"MARK FORCE", "CARD DEATH"/"CARD SOL",
 # "CARD MOONS"/"CARD LOVE" over marks[0..3] and cards[0..3].
 MARK_CARD_ROW_PAIRS = (
@@ -30,14 +30,14 @@ MARK_CARD_ROW_PAIRS = (
 
 
 def _zstats_cell(label: str, values: list[int], idx: int) -> str | None:
-    """One "LABEL: n" cell, or None when 0 (Java shows only non-zero counts)."""
+    """One "LABEL: n" cell, or None when 0 (only non-zero counts show)."""
     if idx < len(values) and values[idx] > 0:
         return f"{label}: {values[idx]}"
     return None
 
 
 def mark_and_card_rows(pm: object) -> list[str]:
-    """Zstats MARK/CARD rows for a party member (exodus/Party.java:703-715)."""
+    """Zstats MARK/CARD rows for a party member."""
     rows = []
     for label_l, i_l, label_r, i_r, field in MARK_CARD_ROW_PAIRS:
         values = getattr(pm, field, None) or []
@@ -52,9 +52,8 @@ def mark_and_card_rows(pm: object) -> list[str]:
 
 
 def _pair_list_rows(cells: list[str], per_row: int = 2) -> list[str]:
-    """Inventory entries packed per_row per line, Java-style prefixed rows
-    (exodus/Party.java:673-697 pairs two entries per line; the sidebar asks
-    for 3 at the 3x resolution so the whole listing fits)."""
+    """Inventory entries packed per_row per line (the sidebar asks for 3 at
+    the 3x resolution so the whole listing fits)."""
     return [" " + "  ".join(cells[i : i + per_row]) for i in range(0, len(cells), per_row)]# Lazily loaded display names for when StatsPanel has no AssetManager.
 _NAMES_CACHE: tuple[dict[str, str], dict[str, str]] | None = None
 
@@ -62,8 +61,8 @@ _NAMES_CACHE: tuple[dict[str, str], dict[str, str]] | None = None
 def _equipment_display_names(
     asset_mgr: object | None,
 ) -> tuple[dict[str, str], dict[str, str]]:
-    """Display names by enum key from weapons.xml / armors.xml (Java renders
-    ``WeaponType.getWeapon().getName()``, e.g. "2-Handed Sword"). Uses the
+    """Display names by enum key from weapons.xml / armors.xml (e.g.
+    "2-Handed Sword"). Uses the
     panel's AssetManager when available, else a lazily built one, with empty
     dicts (raw enum names) when the XML cannot be read."""
     global _NAMES_CACHE
@@ -107,10 +106,9 @@ def _java_equipment_rows(
     names: dict[str, str],
     per_row: int = 2,
 ) -> list[str]:
-    """Java's exact zstats listing rule (exodus/Party.java:673-697): every
-    standard type EXCEPT NONE is listed with its count — even 0 — and the
-    EXOTIC entry is appended only when its count is > 0. Cells go per_row
-    per line (2 in Java; the sidebar asks for 3 at 3x to fit)."""
+    """The zstats listing rule: every standard type EXCEPT NONE is listed
+    with its count — even 0 — and the EXOTIC entry is appended only when its
+    count is > 0. Cells go per_row per line."""
     std = [e for e in enum_cls if e not in (enum_cls.NONE, enum_cls.EXOTIC)]
     cells = [f"{names.get(e.name, e.name)}: {counts.get(e, 0)}" for e in std]
     exotic = enum_cls.EXOTIC if hasattr(enum_cls, "EXOTIC") else None
@@ -126,22 +124,19 @@ def inspect_rows(
 ) -> list[str]:
     """Kept for tests only (the Ztats window replaced the sidebar listing).
 
-    Zstats inspection rows for one member, in Java getZstats order
-    (exodus/Party.java:669-715): the name/race/class/sex/status identity
+    Zstats inspection rows for one member: the name/race/class/sex/status identity
     line, HEALTH/MAXHEALTH, MANA/LV, the STR/DEX/INT/WIS stat pairs with
     EXP, the readied weapon and worn armor, torch/gem/key/powder counts,
     per-member GOLD and FOOD, then the full armor and weapon inventory
     listings and the mark/card rows.
 
-    Ruled (review round 1): the compact WPN:/ARM:/TORCH:/KEYS: label
-    abbreviations STAY — the 320x200 panel width cannot fit Java's full
-    READIED/WORN/TORCHES labels — and the identity line keeps its uppercase
-    compact style. Inventory values carry the XML display names ("2-Handed
-    Sword") under Java's listing rule: standard types always, even 0-count,
-    and EXOTIC only when > 0 (see _java_equipment_rows). EXP rides with the
-    INT/WIS row and the inventory packs per_row cells per line (2, Java's
-    pairing; the 3x sidebar asks for 3) so the rows down to the last
-    mark/card fit the ~600px panel.
+    The compact WPN:/ARM:/TORCH:/KEYS: label abbreviations stay — the panel
+    width cannot fit the full labels — and the identity line keeps its
+    uppercase compact style. Inventory values carry the XML display names
+    ("2-Handed Sword"): standard types always, even 0-count, and EXOTIC only
+    when > 0 (see _java_equipment_rows). EXP rides with the INT/WIS row and
+    the inventory packs per_row cells per line so the rows down to the last
+    mark/card fit the panel.
     """
     race = getattr(getattr(pm, "race", None), "name", "")
     sex = getattr(getattr(pm, "sex", None), "value", "")
@@ -266,7 +261,7 @@ class StatsPanel:
             curr_y += 5 if is_large else 3
 
         # In member-inspect mode the panel becomes the single-member zstats
-        # page (exodus/Party.java getZstats): the party header strip and the
+        # page: the party header strip and the
         # 4-member summary are suppressed so the stat rows plus the complete
         # equipment listings down to the mark/card rows fit the panel height.
         # ``self.inspect_index`` is the open Ztats window's member: the
@@ -306,7 +301,7 @@ class StatsPanel:
             return
         if not member_inspect_active:
             # Party Members (up to 4), hidden while in member-inspect mode:
-            # the full per-member zstats page (exodus/Party.java getZstats) needs
+            # the full per-member zstats page needs
             # the whole panel height for its stat rows plus the complete
             # equipment listings down to the mark/card rows.
             if member_inspect_index is None:
@@ -363,9 +358,9 @@ class StatsPanel:
                 draw_line(f"TORCH:{tot_torches:<2} POWD:{tot_powder:<2}", EGA_BRIGHT_GREEN)
             elif 0 <= eff_inspect < len(party.members):
                 target_pm = party.members[eff_inspect]
-                # Full zstats inspection (exodus/Party.java:669-715), colors
+                # Full zstats inspection, colors
                 # per row kind via inspect_row_color; the identity row already
-                # carries the name (Java's first zstats line). Pack 3 inventory
+                # carries the name. Pack 3 inventory
                 # cells per line at the 3x resolution so the listing down to
                 # the mark/card rows fits, drawn with gapless line spacing.
                 ls = f_text.get_linesize()

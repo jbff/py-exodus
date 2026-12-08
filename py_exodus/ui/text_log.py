@@ -1,9 +1,7 @@
 """HUD Scrolling Text Log and Interactive Command/Dialogue Stream.
 
-Scroll-back ruling (user bug 2026-11-09, reviewed against Java
-``util/LogScrollPane`` — the original renders its log inside a vertical
-ScrollPane). The port implements the equivalent affordance in the shared
-``TextLog`` used by the overworld, town, dungeon and combat screens:
+Scroll-back ruling (user bug 2026-11-09). The shared ``TextLog`` used by
+the overworld, town, dungeon and combat screens scrolls back:
 
 - PRIMARY: a viewport offset (``scroll_offset``) lets the player scroll UP
   through the full message history. The mouse wheel scrolls at any time;
@@ -252,7 +250,7 @@ class TextLog:
             # only a bottom-stuck view (offset 0) rides along with arrivals.
             self.scroll_offset += 1
 
-    # --- Scroll-back (Java LogScrollPane affordance; module docstring rules) ---
+    # --- Scroll-back (module docstring rules) ---
 
     def _snap_to_bottom(self) -> None:
         """Return the viewport to the newest line (offset 0)."""

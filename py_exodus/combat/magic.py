@@ -49,7 +49,7 @@ class SpellResult:
     projectile_path: list[tuple[int, int]] = field(default_factory=list)
     hit: bool = False
     # SEQUITU / SUR_ACRON-at-level-0 leave the dungeon; the owning screen
-    # performs the transition (Java setScreen(dngScreen.gameScreen)).
+    # performs the transition.
     exit_dungeon: bool = False
     # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): VIEDA renders the
     # peer-gem view (GBC menucmd.c:1379-1390; LW UltimaSpellCombat.c
@@ -65,8 +65,8 @@ class SpellResult:
     # spent and the attempt happened, even when success is False (LairWare
     # UltimaSpellCombat.c:190-199, 248-265: a Repond or Pontori cast at the
     # wrong monster type, or past its per-battle latch's missed 50% roll,
-    # is Failed() and the turn counts as spent). Only cast_spell's PRE-execution gates
-    # (SpellUtil.java:24-76 semantics: unknown spell, incapacitation,
+    # is Failed() and the turn counts as spent). Only cast_spell's gates
+    # BEFORE the effect (unknown spell, incapacitation,
     # profession, missing direction, mana, used free spell, NEGATE aura,
     # location, restorative prevalidation) return executed=False — the
     # refusal happened BEFORE anything ran, so the caster stays active.
@@ -147,17 +147,13 @@ DIRECTIONAL_SPELLS = {
     Spell.APPAR_UNEM,
 }
 
-# The spells whose Java effect branch is a directional bolt
-# (SpellUtil.spellMagicAttack). APPAR_UNEM's effect reads the caster's own
-# tile (SpellUtil.java:140-148) — the direction value is never used. Java
-# still PROMPTS for it (SpellInputProcessor.java:52-61), but
-# USER RULING 2026-11-11: the port drops that prompt — APPAR_UNEM casts
-# without ever asking for a direction.
+# The spells whose effect is a directional bolt. APPAR_UNEM's effect
+# reads the caster's own tile, so it casts without ever asking for a
+# direction (USER RULING 2026-11-11).
 PROJECTILE_SPELLS = {Spell.MITTAR, Spell.FULGAR, Spell.MENTAR, Spell.DECORP, Spell.EXCUUN}
 
-# Java spells whose effect branches never call finishPlayerTurn — the caster
-# acts again — plus the effect-less REPLACE ME / default cases (SpellUtil.java
-# 87-237): dungeon/surface/dungeon-screen spells carried here for parity.
+# Spells that do not end the caster's turn — the caster acts again:
+# dungeon/surface/dungeon-screen spells.
 # FAL_DIVI is not here: LairWare's case 9 casts a cleric spell and the
 # combat loop goes on to plrdone, spending the turn (ledger P-20). DAG_LORUM
 # is not here: LairWare's case 8 is an ordinary cast that spends the turn.
@@ -315,10 +311,9 @@ def cast_spell(
             executed=False,
         )
 
-    # Direction for the cast: Java validates the direction requirement before
-    # the mana check (SpellUtil.java:40-57). APPAR_UNEM is exempt per
-    # USER RULING 2026-11-11 — Java's own effect ignores the value
-    # (SpellUtil.java:140-148), so the prompt (and its requirement) is gone.
+    # Direction for the cast: the direction requirement is checked before
+    # the mana check. APPAR_UNEM is exempt (USER RULING 2026-11-11): its
+    # effect ignores the value.
     dir_val: Direction | None = None
     if target_dir is not None:
         dir_val = target_dir if isinstance(target_dir, Direction) else Direction.from_name_or_key(target_dir)
@@ -330,8 +325,8 @@ def cast_spell(
     wrong_place = (misplaced and resolved_spell != Spell.FAL_DIVI) or _wrong_place(resolved_spell, arena, world_map, active_party)
 
     if resolved_spell in PROJECTILE_SPELLS and dir_val is None and not wrong_place:
-        # REFUSED (Task 4): Java's no-direction gate (SpellUtil.java:40-57) —
-        # the directional-cancel case stays NON-consuming.
+        # REFUSED: no direction given — the cancel does NOT consume the
+        # turn.
         return SpellResult(
             success=False,
             message="Thou must indicate a direction to cast the spell!",
@@ -339,7 +334,7 @@ def cast_spell(
             executed=False,
         )
 
-    # 5. Check magic points (Java SpellUtil.java:57) — before free-spell use.
+    # 5. Check magic points — before free-spell use.
     mp_cost = resolved_spell.cost
     if caster_char.mp < mp_cost:
         # REFUSED (Task 4): mana gate fires BEFORE any effect — the caster
@@ -352,7 +347,6 @@ def cast_spell(
         )
 
     # 7. NEGATE aura blocks all casting with mana unspent
-    #    (Java SpellUtil.java:73-76 — the deductive adjustMagic comes after).
     aura = getattr(active_party, "aura", None)
     if aura is not None and aura.get_type() == AuraType.NEGATE:
         # REFUSED (Task 4): negation gate fires before the deduct.
@@ -654,8 +648,7 @@ def _apply_spell_effect(
             # the 50% roll; a miss is Failed() (the turn is spent).
             if _free_spell_roll_fails(spell, arena):
                 return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
-            # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the Java
-            # 50/65/80/100% turn ladder is deleted — the kill is level-
+            # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the kill is level-
             # independent; each eligible undead dies on its own 75% roll
             # ((rnd)&0x03 != 0) via lethal damage against its CURRENT hp (the
             # rolled per-battle HP can exceed basehp). Kills keep the
@@ -744,8 +737,7 @@ def _apply_spell_effect(
     if spell == Spell.ALTAIR:
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): stop time lasts 20
         # rounds (GBC menucmd.c:1551 — amended 2026-11-14: 20 rounds per LW
-        # UltimaSpellCombat.c:238 + NES Bank0F.asm:3329 agreement); the older
-        # Java 5-turn reading (SpellUtil.java:125-127) is superseded.
+        # UltimaSpellCombat.c:238 + NES Bank0F.asm:3329 agreement).
         aura = getattr(party, "aura", None)
         if aura is not None:
             aura.set(AuraType.QUICKNESS, 20)
@@ -754,14 +746,13 @@ def _apply_spell_effect(
             spell=spell,
         )
 
-    # Blink (DAG_ACRON): world map only — Java spellBlink (SpellUtil.java:105-107)
+    # Blink (DAG_ACRON): world map only
     if spell == Spell.DAG_ACRON:
         return _apply_spell_blink(world_map, party, occupied)
 
     # Dungeon elevation / teleport / exit: these run on the DungeonState the
-    # screen passes as world_map (Java SpellUtil.spellYup/spellZdown/
-    # spellLibRec/spellXit, SpellUtil.java:511-608). They are uncastable off
-    # a dungeon by location mask, so a None dungeon is a silent success.
+    # screen passes as world_map. They are uncastable off a dungeon by
+    # location mask, so a None dungeon is a silent success.
     if spell in (Spell.REC_SU, Spell.SUR_ACRON):
         if world_map is not None and hasattr(world_map, "spell_up"):
             evt = world_map.spell_up()
@@ -807,9 +798,6 @@ def _apply_spell_effect(
                 success=True,
                 spell=spell,
             )
-        # Java-parity boolean model fallback (DungeonScreen.isTorchOn).
-        if world_map is not None and hasattr(world_map, "light_spell"):
-            world_map.light_spell = True
         return SpellResult(
             success=True,
             spell=spell,
@@ -829,8 +817,6 @@ def _apply_spell_effect(
     if spell == Spell.DAG_LORUM:
         if world_map is not None and hasattr(world_map, "torchtime"):
             world_map.torchtime = max(world_map.torchtime, 250)
-        elif world_map is not None and hasattr(world_map, "light_spell"):
-            world_map.light_spell = True
         return SpellResult(
             success=True,
             spell=spell,
@@ -838,18 +824,14 @@ def _apply_spell_effect(
 
     # Chest Disarm (APPAR_UNEM)
     if spell == Spell.APPAR_UNEM:
-        # Java SpellUtil.java:140-148 — GameScreen/DungeonScreen.getChest at
-        # the caster's own tile with disarmed=true; Java prompts a direction
-        # but ignores its value (USER RULING 2026-11-11: no prompt at all).
-        # Gold and the "The Chest Holds: N Gold" log come from the shared
-        # chests pipeline (world/chests.py, Task 1).
+        # Opens the chest at the caster's own tile with its trap disarmed (USER
+        # RULING 2026-11-11: no direction prompt). Gold and the chest log come
+        # from the shared chests pipeline (world/chests.py).
         #
-        # Screen split is Java truth: DungeonScreen.getChest
-        # (DungeonScreen.java:1224-1252) scans ONLY the dungeon level's chest
-        # tiles at (x, y, z), while GameScreen.getChest (GameScreen.java:
-        # 1036-1074) scans the current map's chest objects at (x, y) and then
-        # falls back to the chest tile rule. So a dungeon cast must not touch
-        # the (stale) overworld party.x/y coordinates.
+        # In a dungeon only the level's chest tiles at (x, y, z) are looked at;
+        # elsewhere the current map's chest objects at (x, y), then the chest
+        # tile rule. So a dungeon cast must not touch the (stale) overworld
+        # party.x/y coordinates.
         from py_exodus.world.chests import ChestNotFound, open_chest, take_chest_object
         from py_exodus.world.map import DungeonTile
 
@@ -878,7 +860,7 @@ def _apply_spell_effect(
             return (random.randrange(256) & 0x03) == 0
 
         if is_dungeon:
-            # DungeonScreen.getChest: the party's own dungeon tile only.
+            # In a dungeon: the party's own dungeon tile only.
             dx = getattr(world_map, "x", px)
             dy = getattr(world_map, "y", py)
             if world_map.dmap.get_tile(dx, dy, world_map.z) == DungeonTile.CHEST:
@@ -892,7 +874,7 @@ def _apply_spell_effect(
                 lines.extend(open_chest(party, member, dungeon=True, disarmed=True))
                 opened = True
         else:
-            # GameScreen.getChest: chest object exactly at the party's tile.
+            # Elsewhere: a chest object exactly at the party's tile.
             if party is not None and hasattr(party, "dynamic_objects"):
                 from py_exodus.entities.party import objects_on
 
@@ -913,8 +895,8 @@ def _apply_spell_effect(
                 except ChestNotFound:
                     pass
 
-            # ... then the chest tile rule under the party (GameScreen.java
-            # 1052-1059: replaceTile("floor") before the gold log).
+            # ... then the chest tile rule under the party (the tile becomes floor
+            # before the gold log).
             if not opened and world_map is not None and hasattr(world_map, "get_tile") and hasattr(world_map, "set_tile"):
                 tile = world_map.get_tile(px, py)
                 if tile is not None and (
@@ -1035,12 +1017,6 @@ def _apply_projectile_attack(
             # resistance), Mentar twice the caster's INT (C64), Decorp and Excuun 255.
             dmg = _lw_projectile_damage(spell, caster_char)
             _lw_damage_monster(arena, target_m, dmg, caster_char)
-            # Message parity (item 3): Java's ``castAt`` logs nothing about
-            # the spell or the raw damage — the only player-visible line is
-            # the same wound-status line melee prints, through
-            # ``dealDamage`` → ``damageCreature`` (Utils.java:617-653):
-            # "{name} Killed! Exp. {n}" on death (Utils.java:628), else the
-            # tier text (Utils.java:634-650).
             msg = creature_wound_message(target_m)
             return SpellResult(
                 success=True,
@@ -1112,8 +1088,7 @@ def _apply_group_damage(
                     continue
                 # LairWare BigDeath (UltimaSpellCombat.c:482-483): the 75%
                 # roll per monster. ZXKUQYB and the nameless P are
-                # BigDeath(255) (user rulings 2026-11-15, 2026-11-22; Java's
-                # hp*(3/4) quirk and 1/2-kill roll are gone).
+                # BigDeath(255) (user rulings 2026-11-15, 2026-11-22).
                 if (random.randrange(256) & 0x03) == 0:
                     continue  # missed: no damage at all
                 if spell == Spell.NOXUM:

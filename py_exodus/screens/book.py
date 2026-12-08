@@ -1,9 +1,7 @@
 """Book of Lore browser for py-exodus.
 
-Java truth: ``exodus/BookScreen.java:53`` loads ``/assets/data/ultima3.txt``
-and ``exodus/BaseScreen.java:86-97`` mounts a Book button on every screen, so
-this book is reachable from the title screen and from each game screen (F1
-here, plus the title-screen menu entry).
+The lore text is ``ultima3.txt``. The book is reachable from the title
+screen and from each game screen (F1, plus the title-screen menu entry).
 
 The book is laid out as an open book: a contents page, then chapters split at
 the lore's heading lines, each chapter starting on a new spread (left page).
@@ -92,8 +90,7 @@ HIGHLIGHT_BG = (60, 45, 20)
 SPINE = EGA_BROWN
 
 # USER-DIRECTED RULING (2026-11-15): fixed spell letters (B=APPAR_UNEM
-# always); availability refused at attempt - supersedes the Java
-# getCastables letter compaction (Constants.java:751-762). The
+# always); availability refused at attempt. The
 # per-discipline ``s.code`` letters are FIXED (original-game alphabetical
 # A-P per discipline), so the reference lists name + letter + MP + where.
 
@@ -108,7 +105,7 @@ _CELL_SPLIT = re.compile(r"\s{2,}")
 
 
 def _resolve_lore_path(asset_mgr: AssetManager | None) -> Any:
-    """Locate data/ultima3.txt, Java BookScreen.java:53 classpath resource."""
+    """Locate data/ultima3.txt."""
     mgr = asset_mgr if asset_mgr is not None else AssetManager()
     return mgr.resolve_path("data", "ultima3.txt")
 
@@ -118,7 +115,7 @@ def load_lore_text(asset_mgr: AssetManager | None = None) -> str:
     try:
         return _resolve_lore_path(asset_mgr).read_text(encoding="utf-8")
     except OSError:
-        # BookScreen.java prints the stack trace and shows an empty book
+        # A missing or unreadable file shows an empty book
         return ""
 
 
@@ -476,7 +473,7 @@ class BookLayout:
 class BookScreen(BaseScreen):
     """The Book of Lore as an open book with a contents page.
 
-    Loads ``data/ultima3.txt`` (Java BookScreen.java:53), splits it into
+    Loads ``data/ultima3.txt``, splits it into
     chapters at its headings, and closes with the two spell chapters.
     """
 

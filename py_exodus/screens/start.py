@@ -180,8 +180,7 @@ class StartScreen(BaseScreen):
         layout["footer"] = (yb, yb + len(lines) * small.get_linesize())
 
         menu_font = get_hud_font(size=px(20))
-        # Game-over messaging when the whole party perished (Task 2 death flow).
-        # Documented deviation: Java's start screen shows no game-over text.
+        # Game-over messaging when the whole party perished.
         rows: list[tuple[pygame.Surface, bool]] = []
         if self.game_over:
             turns = getattr(self.party, "moves", None)
@@ -230,12 +229,10 @@ class StartScreen(BaseScreen):
     def _start_journey(self) -> None:
         """Begin or resume the adventure in the overworld.
 
-        Java truth: ``exodus/StartScreen.java:100-117`` — Journey Onward
-        ALWAYS reads the on-disk party save (Java party.sav; here
-        saves/party.json), never screen-attached state (after ``partyDeath``
-        that would be a dead party). party.sav missing, unreadable, or
-        players[0] name empty → ManagePartyScreen (the roster screen). Java
-        has no default party anywhere on this path.
+        Journey Onward ALWAYS reads the on-disk party save
+        (saves/party.json), never screen-attached state (after a wipe that
+        would be a dead party). Save missing, unreadable, or its first member
+        unnamed → the roster screen. There is no default party on this path.
         """
         party = None
         world_state: dict[str, Any] | None = None
@@ -246,19 +243,18 @@ class StartScreen(BaseScreen):
 
             json_p = party_save_path()
             if json_p.exists():
-                # Java reads the whole SaveGame record (party + per-map
-                # objects/monsters, Context.java:138-193); the screen extras
-                # (overworld/dungeon blocks) ride along in the same document.
+                # The whole save record is read (party + per-map objects/monsters);
+                # the screen extras (overworld/dungeon blocks) ride along in the
+                # same document.
                 data = SaveSystem.load_game_data(json_p)
                 party = Party.from_dict(data)
                 world_state = data.get("overworld")
         except Exception:
             party = None
 
-        # Java StartScreen.java:108-113: the record must exist and
-        # players[0].name must be non-empty, else the party-management
-        # (roster) screen opens. Also fall back when every member is dead so
-        # Journey Onward never resumes a wiped save.
+        # The record must exist and its first member must be named, else the
+        # party-management (roster) screen opens. Also fall back when every
+        # member is dead so Journey Onward never resumes a wiped save.
         if (
             party is None
             or not party.members
@@ -275,8 +271,8 @@ class StartScreen(BaseScreen):
 
         from py_exodus.screens.overworld import OverworldScreen
 
-        # Java GameScreen.java:280-330 rebuilds the saved Sosaria objects and
-        # monsters onto the map on load (GameScreen constructor, sg.* arrays).
+        # The saved Sosaria objects and monsters are rebuilt onto the map
+        # on load.
         overworld = OverworldScreen(
             party=self.party,
             asset_mgr=self.asset_mgr,
@@ -395,5 +391,5 @@ class StartScreen(BaseScreen):
             pass
 
     def _open_book(self) -> None:
-        """Open the Book of Lore (Java StartScreen.java:74)."""
+        """Open the Book of Lore."""
         self.open_book()

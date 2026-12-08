@@ -1,5 +1,4 @@
-"""Aura effects carried by the party (Java ``objects/Aura.java`` and the
-``AuraType`` enum at ``exodus/Constants.java:878-886``).
+"""Aura effects carried by the party.
 
 The aura is a single typed effect with a turn duration. N (negate time) sets
 QUICKNESS for 10 (LairWare NegateTime, ``gTimeNegate = 10``); ``pass_turn``
@@ -14,7 +13,7 @@ from enum import Enum, auto
 
 
 class AuraType(Enum):
-    """Java ``Constants.AuraType`` (Constants.java:878-886)."""
+    """The kinds of aura."""
 
     NONE = auto()
     HORN = auto()
@@ -25,14 +24,14 @@ class AuraType(Enum):
 
 
 class Aura:
-    """One typed effect with a counted-down duration (Java Aura.java)."""
+    """One typed effect with a counted-down duration."""
 
     def __init__(self) -> None:
         self._type: AuraType = AuraType.NONE
         self._duration: int = 0
 
     def set(self, aura_type: AuraType, duration: int) -> None:
-        """Java ``Aura.set(AuraType, int)``."""
+        """Set the aura and its duration."""
         self._type = aura_type
         self._duration = duration
 
@@ -48,7 +47,7 @@ class Aura:
         return self._duration > 0
 
     def pass_turn(self) -> None:
-        """Java ``Aura.passTurn`` — decrement; the type resets to NONE at 0."""
+        """Decrement; the type resets to NONE at 0."""
         if self._duration > 0:
             self._duration -= 1
             if self._duration == 0:

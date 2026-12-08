@@ -27,12 +27,9 @@ FOOD_TENTHS_PER_RATION = 10
 class PartyDeathException(Exception):
     """Raised when non-combat damage leaves every party member dead.
 
-    Java truth: ``exodus/Party.java:556-577`` — ``PartyMember.applyDamage``
-    throws ``PartyDeathException`` when ``!combatRelatedDamage`` damage kills
-    the last living member. Screens catch it and route to the start screen
-    (``GameScreen.java:444-446`` ``partyDeath()``); combat-related damage never
-    raises here because a combat loss is routed when combat ends
-    (``CombatScreen.java:562-589`` → ``GameScreen.java:433-446``).
+    A non-combat blow that kills the last living member raises it; screens
+    catch it and route to the start screen. Combat damage never raises it: a
+    lost fight is routed when the combat ends.
     """
 
 
@@ -59,7 +56,7 @@ class PartyMember:
 
     @property
     def player(self) -> Character:
-        """Self-reference for compatibility with Java-style member.player."""
+        """Self-reference, so a member and a bare character read alike."""
         return self.character
 
     def __getattr__(self, name: str) -> Any:
@@ -79,18 +76,14 @@ class PartyMember:
     def apply_damage(self, damage: int, combat_related_damage: bool = False) -> bool:
         """Apply damage to this member; DEAD when damage leaves hp below 1.
 
-        Java truth: ``exodus/Party.java:556-577`` ``PartyMember.applyDamage``.
-        This is the single damage-application chokepoint for the party death
-        flow — Tasks 5 (tick engine), 6, 12, and 13 must route every direct
-        damage path (starvation, tile effects, traps, monster attacks,
-        spells) through it. A member whose hp is driven below 0 by damage is
-        set DEAD with hp clamped to 0 — exactly 0 hp after a blow is dead too
-        (LairWare HPSubtract ``if (hp < 1)``; Java's ``newHp < 0`` let it
-        live). A non-combat blow that leaves the
-        whole party dead raises ``PartyDeathException`` (only when the member
-        belongs to an owned ``Party``); the screen that applied the damage
-        catches it and calls ``BaseScreen.check_party_death()`` to route to
-        the start screen. Returns False (no effect) for a member already DEAD.
+        This is the one place damage is applied (starvation, tile effects,
+        traps, monster attacks, spells). A member whose hp is driven below 1 is
+        set DEAD with hp clamped to 0 (LairWare HPSubtract ``if (hp < 1)``). A
+        non-combat blow that leaves the whole party dead raises
+        ``PartyDeathException`` (only when the member belongs to an owned
+        ``Party``); the screen that applied the damage catches it and calls
+        ``BaseScreen.check_party_death()`` to route to the start screen. Returns
+        False (no effect) for a member already DEAD.
         """
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat
         # harness (GBC cheat.c:414-825) — NOHURT: HP NEVER DECREASES. The
@@ -107,8 +100,8 @@ class PartyMember:
 
         new_hp = self.hp - damage
         # LairWare HPSubtract (UltimaMain.c:3250-3258): `if (hp < 1)` the
-        # member is dead, so a blow to exactly 0 kills (Java: < 0). User
-        # ruling Q18. A member raised at 0 HP is alive until the next blow.
+        # member is dead, so a blow to exactly 0 kills. User ruling Q18. A
+        # member raised at 0 HP is alive until the next blow.
         if new_hp < 1:
             self.status = Status.DEAD
             new_hp = 0
@@ -134,19 +127,15 @@ class PartyMember:
 
 
     def heal(self, heal_type: object) -> bool:
-        """Apply a healer service to this member (Java ``Party.java:381-433``
-        ``PartyMember.heal(HealType)``).
+        """Apply a healer service to this member.
 
         Need-checks return False and leave the member untouched — the caller
-        (Java ``HealerService.java:58-64``) charges NOTHING when heal returns
+        charges NOTHING when heal returns
         False.  CURE only when POISONED (status -> GOOD); FULLHEAL sets max
         HP for anyone, the dead and the ashes too, rejected only at full HP
         (LairWare); RESURRECT only when DEAD, RECALL only when ASH, each
-        just -> GOOD with HP left as it is (LairWare; Java set 1); HEAL
+        just -> GOOD with HP left as it is (LairWare); HEAL
         rejected when DEAD or full and adds 75 + (rand % 25).
-        NOTE ``Party.java:416-422`` RECALL performs NO wisdom adjustment in
-        this codebase (the ``wis -= 5`` variant is not present), so none is
-        ported here.
         """
         kind = str(getattr(heal_type, "name", heal_type)).upper()
 
@@ -167,7 +156,7 @@ class PartyMember:
 
         elif kind == "RESURRECT":
             # LairWare UltimaMisc.c:1766-1767: 'D' -> 'G' and nothing else;
-            # HP stays (0, or the max a Healing gave first). Java set 1.
+            # HP stays (0, or the max a Healing gave first).
             if self.status != Status.DEAD:
                 return False
             self.status = Status.GOOD
@@ -175,7 +164,6 @@ class PartyMember:
         elif kind == "HEAL":
             if self.status == Status.DEAD or self.hp == self.max_hp:
                 return False
-            # Java: health += 75 + (rand.nextInt(256) % 25)
             self.hp += 75 + (random.randint(0, 255) % 25)
 
         elif kind == "RECALL":
@@ -206,17 +194,16 @@ class PartyMember:
 class Party:
     """Active player party (1-4 members) with coordinates, transport, and pooled resources."""
 
-    # Java dynamic-monster cap (Context.java:176-185): saved block keeps at
-    # most 8 entries in insertion order (oldest 8); write-time truncation only.
+    # A save keeps at most 8 dynamic monsters, the oldest first
+    # (write-time truncation only).
     DYNAMIC_MONSTERS_SAVE_CAP = 8
 
     def __init__(
         self,
         members: list[Character | PartyMember] | None = None,
-        # Default new-game position: Java seeds (45, 19) (SaveGame.java:164-169)
-        # — the grass tile one step south of the Castle British entrance (45,18).
-        # USER-DIRECTED NIT (2026-11-15): spawn one south + one west of the Java
-        # default (45,19), so fresh Journeys start at (44, 20).
+        # Fresh Journeys start at (44, 20), one south and one west of the grass
+        # tile below the Castle British entrance (USER-DIRECTED NIT,
+        # 2026-11-15).
         x: int = 44,
         y: int = 20,
         map_id: int = 0,
@@ -293,10 +280,10 @@ class Party:
         # saved, so it starts at 0.
         self.finish_all_flip = 0
 
-        # Gold and food live on each member (Java CharacterRecord); these
-        # optional constructor arguments RE-SEED the party's total via the
-        # derived setters below. There is no party-level pool, and the
-        # default of None leaves the members' own purses untouched.
+        # Gold and food live on each member; these optional constructor
+        # arguments RE-SEED the party's total via the derived setters below.
+        # There is no party-level pool, and the default of None leaves the
+        # members' own purses untouched.
         if gold is not None:
             self.gold = gold
         if food is not None:
@@ -365,11 +352,10 @@ class Party:
         # The frigate most recently disembarked. Runtime-only. LairWare
         # ships have no hull, so this only tells autoplay which ship is its.
 
-        # The single typed aura the party carries (Java Context.getAura,
-        # objects/Aura.java): N (negate time) sets QUICKNESS (LairWare
-        # gTimeNegate = 10, ledger T-13); FinishAll and the combat round
-        # count it down via pass_turn.
-        # Runtime-only: Java keeps it on Context, not the SaveGame.
+        # The single typed aura the party carries: N (negate time) sets
+        # QUICKNESS (LairWare gTimeNegate = 10, ledger T-13); FinishAll and
+        # the combat round count it down via pass_turn. Runtime-only: it is
+        # not saved.
         self.aura: Aura = Aura()
 
     # --- Aliases & Properties ---
@@ -545,8 +531,8 @@ class Party:
     def gold(self) -> int:
         """Total gold carried by the party.
 
-        Java truth: gold lives on each ``CharacterRecord`` (SaveGame.java:192)
-        — there is no party-level pool. This property is the derived sum.
+        Gold lives on each member — there is no party-level pool. This
+        property is the derived sum.
         The setter distributes the delta the same way the torches/gems/keys
         setters do: additions land on the active member, debits are taken
         member by member.
@@ -574,8 +560,8 @@ class Party:
     def food(self) -> int:
         """Total food carried by the party.
 
-        Java truth: food lives on each ``CharacterRecord`` (SaveGame.java:190)
-        — there is no party-level pool. This property is the derived sum; the
+        Food lives on each member — there is no party-level pool. This
+        property is the derived sum; the
         setter distributes the delta like the gold setter.
         """
         return sum(m.food for m in self.members)
@@ -815,8 +801,8 @@ class Party:
             # LairWare PutSosaria (UltimaMisc.c:838-843) writes the whole map
             # grid, so every parked ship, horse and chest is saved: no cap.
             "dynamic_objects": list(self.dynamic_objects),
-            # Java dynamic-monster cap (Context.java:176-185): keep the OLDEST
-            # 8 entries at save time without mutating in-memory state.
+            # Keep the OLDEST 8 entries at save time without mutating
+            # in-memory state.
             "dynamic_monsters": list(
                 self.dynamic_monsters[: Party.DYNAMIC_MONSTERS_SAVE_CAP]
             ),
@@ -845,18 +831,15 @@ class Party:
 
         p = cls(
             members=members,
-            # Save-load fallback for party.json with no recorded x/y: Java's
-            # blank-save record seeds (45, 19) (SaveGame.java:164-169). The
-            # fresh-Journey default is (44, 20) per USER-DIRECTED NIT
-            # (2026-11-15); this fallback stays Java-true for legacy records.
+            # A party.json with no recorded x/y loads at (45, 19), where old
+            # saves began; the fresh-Journey default is (44, 20).
             x=p_data.get("x", 45),
             y=p_data.get("y", 19),
             map_id=p_data.get("map_id", 0),
             dungeon_level=p_data.get("dungeon_level", 0),
             transport=p_data.get("transport", Transport.FOOT),
             wind_direction=_loaded_wind(p_data),
-            # Per-member model (Java CharacterRecord, SaveGame.java:190-192):
-            # gold and food live on the member records. Legacy-migration below
+            # Gold and food live on the member records. Legacy-migration below
             # handles old saves that kept a party-level wallet.
             moves=p_data.get("moves", 0),
             age_count=p_data.get("age_count", 0),
@@ -887,26 +870,22 @@ class Party:
         # while the per-member fields stayed at their creation defaults. A
         # modern save writes the derived sums here, so *mismatch* with the
         # members' derived total is the marker of a pre-parity save. On a
-        # mismatch: gather every purse into member 0 (the Java pool_gold(0)
-        # idiom, Party.java:88-97) and credit the legacy value on top, so the
-        # stored gold is never silently dropped.
+        # mismatch: gather every purse into member 0 and credit the legacy
+        # value on top, so the stored gold is never silently dropped.
         legacy_gold = p_data.get("gold")
         legacy_food = p_data.get("food")
         if p.members:
             if legacy_gold is not None and legacy_gold != p.gold:
                 # pool_gold(0) leaves the pooled total on member 0; credit
-                # the legacy value on top through the Java clamp semantics —
-                # CharacterRecord.adjustGold (SaveGame.java:390-392) clamps
-                # 0..9999, so an oversized legacy pool clamps instead of
-                # corrupting the save.
+                # the legacy value on top, clamped to 0..9999, so an
+                # oversized legacy pool clamps instead of corrupting the save.
                 p.pool_gold(0)
                 p.members[0].adjust_gold(legacy_gold)
             if legacy_food is not None and legacy_food != p.food:
                 food_total = p.food
                 for m in p.members:
                     m.food = 0
-                # Java clamp semantics: food adjusts within 0..999900
-                # (Utils.adjustValue(food, v, 999900, 0) — Party.java:604).
+                # Food stays within 0..999900.
                 p.members[0].food = max(0, min(999900, food_total + legacy_food))
         return p
 

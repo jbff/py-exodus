@@ -2,8 +2,7 @@
 
 LairWare Unlock (UltimaMain.c:2398-2437) is the only way through a door: a
 member's key is spent and the door becomes the tile WEST of it. There is no
-Open command and no bump-to-open (user 2026-11-25; Java's
-``BaseMap.openDoor`` and its closed-but-unlocked "door" tile are gone).
+Open command and no bump-to-open (user 2026-11-25).
 """
 from __future__ import annotations
 

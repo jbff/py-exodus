@@ -141,9 +141,7 @@ class CombatScreen(BaseScreen):
             max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None)
         )
 
-        # Message parity (item 3): Java logs NOTHING when a combat opens
-        # (the encounter tile spawns the CombatScreen silently) — the
-        # invented "Ambushed by ..." seed line is gone; only arena-produced
+        # Nothing is logged when a combat opens; only arena-produced
         # messages are mirrored below.
         for msg in self.arena.log_messages:
             self.text_log.add_message(msg)
@@ -187,8 +185,8 @@ class CombatScreen(BaseScreen):
         """PLAYABILITY AFFORDANCE (task 6, 2026-11-14) — NOT message parity.
 
         GBC shows whose turn it is with the blink cursor + member stat
-        window (GBC battle2.c:297, battle.c:262) and logs no text; Java
-        logs none either. This port's combat channel is the text log, so
+        window (GBC battle2.c:297, battle.c:262) and logs no text. py-exodus's
+        combat channel is the text log, so
         the marker line names the active member once per event: at combat
         start, after a consuming action advances (or rolls) the turn, and
         whenever a non-consuming action or disarmed prompt returns the
@@ -237,7 +235,7 @@ class CombatScreen(BaseScreen):
 
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
-        # (Java LogScrollPane affordance; wheel is never a combat command).
+        # (the wheel is never a combat command).
         if event.type == pygame.MOUSEWHEEL:
             self.text_log.handle_wheel(event)
             return
@@ -353,9 +351,8 @@ class CombatScreen(BaseScreen):
         if active_member is None:
             return
 
-        # Java CombatScreen.keyUp (CombatScreen.java:290-362) wraps the whole
-        # key pipeline in its PartyDeathException catch → the return screen
-        # routes partyDeath. In a tile-effect wipe mid-move that matters.
+        # The whole key pipeline sits inside the PartyDeathException
+        # catch: a tile-effect wipe mid-move ends up here.
         try:
             self._on_combat_key(event)
         except PartyDeathException:
@@ -392,12 +389,10 @@ class CombatScreen(BaseScreen):
             self.what_tone()
 
     def _negate_time(self) -> None:
-        """Java CombatScreen.negateTime (CombatScreen.java:331-332, 503-514):
-        the first member holding powder burns one for a QUICKNESS aura; with
-        none held the log reads "None!". N consumes no combat turn. The
+        """The first member holding powder burns one for a QUICKNESS aura;
+        with none held the log reads NONE LEFT!. N consumes no combat turn. The
         duration is 10 per USER-DIRECTED GBC-RULES DEVIATION (2026-11-14)
-        (GBC battle2.c:722-733; LW UltimaMain.c:2129-2139) — superseding the
-        old Java 6-turn reading."""
+        (GBC battle2.c:722-733; LW UltimaMain.c:2129-2139)."""
         from py_exodus.aura import AuraType
 
         for pm in self.party.members:
@@ -764,12 +759,9 @@ class CombatScreen(BaseScreen):
         self._anim_stage = None
         self._timeline = None
 
-        # Check end states. Java logs exactly one line via
-        # GameScreen.endCombat (GameScreen.java:421-437): "Victory!" on a win,
-        # "Battle is lost!" when someone fled — there is no is_fled outcome
-        # left (FLEE is commented out of Java's CombatScreen), so the branch
-        # is gone here too. The chest/frigate placement already happened in
-        # CombatArena._handle_victory (GameScreen.java:425-431).
+        # Check end states. There is no fled outcome: a fight ends in
+        # victory or defeat. The chest/frigate placement already happened in
+        # CombatArena._handle_victory.
         if self.arena.is_finished:
             if self.arena.is_victory:
                 self.text_log.add_message("****VICTORY!****")  # C64 $835A
@@ -785,10 +777,8 @@ class CombatScreen(BaseScreen):
                     self.audio.stop_music()
                     self.audio.play_sfx(sfx.VICTORY)
             elif self.arena.is_defeat:
-                # Message parity (item 3): Java writes NO string on a wipe —
-                # endCombat branches straight to partyDeath()
-                # (GameScreen.java:433-446), which logs nothing. The "Press
-                # Enter to continue." line stays as py's dismissal UI only.
+                # A wipe prints nothing of its own; "Press Enter to continue."
+                # is the dismissal prompt only.
                 self.text_log.add_message("Press Enter to continue.")
 
         # Turn marker (playability affordance, task 6 — see
@@ -818,11 +808,9 @@ class CombatScreen(BaseScreen):
         self.dying_monsters = []
 
     def _notify_end_combat(self) -> None:
-        """Java CombatScreen.end (CombatScreen.java:579-587): at battle end
-        the returning screen receives ``endCombat(isWon, combatMap, wounded)``
-        — its post-battle bookkeeping runs exactly once. Only screens that
-        implement the hook (DungeonScreen) react, matching Java's override
-        split between GameScreen and DungeonScreen.endCombat.
+        """At battle end the returning screen's ``end_combat(won)`` runs — its
+        post-battle bookkeeping happens exactly once.
+        Only screens that implement the hook (DungeonScreen) react.
         """
         if self._end_combat_notified:
             return
@@ -832,14 +820,8 @@ class CombatScreen(BaseScreen):
             hook(self.arena.is_victory)
 
     def _handle_defeat_exit(self) -> None:
-        """Handle wipeout defeat: combat ends as a loss → game over.
-
-        Java truth: ``exodus/GameScreen.java:433-446`` — ``endCombat`` finds
-        ``!isAnyoneAlive()`` and calls ``partyDeath()`` → start screen, and
-        ``exodus/CombatScreen.java:562-589`` ends combat without any revival.
-        No Castle British respawn and no ``revive_all``; no extra log message
-        is written here (Java's partyDeath writes none).
-        """
+        """Handle wipeout defeat: combat ends as a loss → game over, with no
+        revival and no extra log message."""
         self.check_party_death()
 
     def update(self, dt: float) -> None:

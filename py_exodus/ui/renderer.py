@@ -85,29 +85,24 @@ def can_move_to(
         if not tile.walkable or int(tile.attribs) & _CREATUREUNWALKABLE:
             return False
     else:  # Transport.FOOT
-        # Java BaseMap.canAvatarMoveOn: a dispelable (field) tile passes on
-        # foot only when some party member carries the Mark of Force
-        # (marks[3]). This gate precedes the walkability check, so an
+        # A dispelable (field) tile passes on foot only with the Mark of
+        # Force (marks[3]). This gate precedes the walkability check, so an
         # unwalkable energy field opens with the mark and a walkable fire
         # field still demands it.
         #
         # LairWare ValidDir (UltimaMain.c:3178-3192), user ruling 2026-11-25
         # (ledger T-05): the ENERGY (force) field passes only when every
         # living member carries the mark; the other dispelable fields (fire,
-        # poison) keep Java's any-marked passage. The refused step's 99 to the
-        # first unmarked living member is applied by the move handler
+        # poison) pass when any member carries it. The refused step's 99 to
+        # the first unmarked living member is applied by the move handler
         # (OverworldScreen._apply_force_field_block, the town's equivalent).
         if tile.dispelable:
             if tile.rule == "energy":
                 return tile_effects.all_members_mark_of_force(party)
             return tile_effects.party_has_mark_of_force(party)
-        # Java BaseMap.java:786-793 hasShipObjectAt: an unwalkable (water)
-        # tile holding a frigate object is enterable on foot, so the exact
-        # -tile board (GameScreen.board) can be reached on the dropped
-        # post-battle frigate.
-        # Java hasShipObjectAt (BaseMap.java:786-793) matches a tile carrying
-        # TileRule.ship; "frigate" is the only rule-"ship" tile
-        # (tileset-base.xml:13), so the exact name equals the rule check.
+        # An unwalkable (water) tile holding a frigate object is enterable
+        # on foot, so the frigate a beaten pirate leaves can be boarded on
+        # its own tile. "frigate" is the only ship tile.
         # The party's objects belong to the surface map they were left on
         # (Party.objects_map_id). Unscoped, a frigate parked on Sosaria at
         # (54,31) made Death Gulch's counter letter at (54,31) walkable: the
@@ -313,11 +308,8 @@ class WorldRenderer:
                     continue
 
             obj_surf = self.asset_manager.get_tile_surface(tile_name, anim_frame)
-            # Java draws map objects from a single atlas region
-            # (objects/Drawable.java:46-52) — a dropped frigate must not
-            # cycle the ship's 4 atlas frames (the "toilet rotation" fix).
-            # Exact name (Utils.java:538 naming basis): "ship" is not a
-            # tile name in Java or in tileset-base.xml.
+            # A dropped frigate is drawn as one still frame: it must not cycle
+            # the ship's 4 frames. "ship" is not a tile name.
             if str(tile_name).lower() == "frigate":
                 obj_surf = self.asset_manager.get_tile_surface(tile_name, 0)
             surface.blit(obj_surf, (ox + col * self.tile_size, oy + row * self.tile_size))

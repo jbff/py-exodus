@@ -90,9 +90,8 @@ def congratulation_lines(party: Any) -> list[str]:
     return [LW_CONGRATULATIONS, f"{moves}{LW_MOVES}", LW_REPORT]
 
 
-# Java truth: exodus/SecondaryInputProcessor.java:664-668 — key L/S/M/D maps to
-# card index, machine panel x, and exodusCardsStatus bit. Card rows are
-# [DEATH, SOL, MOONS, LOVE] = cards[0..3] (Party.java:708-711).
+# Key L/S/M/D maps to card index, machine panel x, and card status bit.
+# Card rows are [DEATH, SOL, MOONS, LOVE] = cards[0..3].
 CARD_NAME_TO_INDEX = {
     "death": 0,
     "sol": 1,
@@ -124,12 +123,12 @@ def is_exodus_map(map_id: int | str | None, game_map: Any = None) -> bool:
 
 
 def is_machine_region(x: int, y: int) -> bool:
-    """The four machine panels: x 30-33 at y 12 (SecondaryInputProcessor.java:614)."""
+    """The four machine panels: x 30-33 at y 12."""
     return 30 <= x <= 33 and y == PANEL_Y
 
 
 def all_cards_inserted(status: int) -> bool:
-    """All four cards registered (FinalScreen.java:718-727 check in Java)."""
+    """All four cards registered."""
     return (status & ALL_CARDS_MASK) == ALL_CARDS_MASK
 
 
@@ -138,9 +137,9 @@ def apply_exodus_card_tiles(
 ) -> None:
     """Cleared machine panels become floor tiles at (x, 11).
 
-    Java truth: ``exodus/GameScreen.java:299-311`` — each set bit replaces the
-    machine tile with ``floor`` on the EXODUS map (both at insertion time and
-    on reload). Non-EXODUS maps are left untouched.
+    Each set bit replaces the machine tile with ``floor`` on the EXODUS map
+    (both at insertion time and on reload). Non-EXODUS maps are left
+    untouched.
     """
     if not status or asset_mgr is None or not is_exodus_map(None, game_map):
         return
@@ -155,9 +154,8 @@ def apply_exodus_card_tiles(
 def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
     """Typed INSERT flow: gate, member prompt, card-letter prompt, insertion.
 
-    Java truth: ``exodus/SecondaryInputProcessor.java:613-742`` — INSERT on the
-    EXODUS machine region prompts "D, S, L, M:" and hands over to
-    ``InsertCardInputAdapter``; elsewhere it answers "What?".
+    INSERT on the EXODUS machine region asks for the card letter; elsewhere
+    it is refused.
     """
     if not (
         is_exodus_map(getattr(screen, "map_id", None), getattr(screen, "game_map", None))
@@ -327,9 +325,8 @@ class FinalScreen(BaseScreen):
     ) -> bool:
         """Insert a card into the machine panel the party stands on.
 
-        Java truth: ``exodus/SecondaryInputProcessor.java:664-701`` — the correct
-        panel (Love x30, Sol x31, Moons x32, Death x33, all y 12) sets the
-        ``exodusCardsStatus`` bit, a wrong panel costs the member ``health + 1``
+        The correct panel (Love x30, Sol x31, Moons x32, Death x33, all y 12)
+        sets the card's status bit, a wrong panel costs the member ``health + 1``
         (lethal, raises ``PartyDeathException`` when it kills the last living
         member). All four bits set => victory.
 

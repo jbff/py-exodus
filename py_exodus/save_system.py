@@ -137,10 +137,8 @@ class SaveSystem:
     ) -> None:
         """Save active party state and dynamic overworld delta to human-readable JSON.
 
-        ``extra`` carries screen-side location context Java's
-        ``Context.saveGame`` stores alongside the party record — for a
-        dungeon save, DungeonScreen passes the dungeon x/y/level/dir and map
-        id (DungeonScreen.java:983-986). Unknown keys are ignored by
+        ``extra`` carries screen-side location context stored alongside the
+        party record. Unknown keys are ignored by
         ``Party.from_dict``.
         """
         data = party.to_dict()

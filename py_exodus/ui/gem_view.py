@@ -1,13 +1,10 @@
 """Peer Gem (P) view state and renderer.
 
 Who pays: LairWare PeerGem (UltimaMain.c:2143-2159) asks whose gem
-(``member_prompts.prompt_whose_item``); "Peer at a Gem!" opens the view. The adapter
-(GameScreen.java:1114-1152) shows the map picture with
-``gameTimer.active = False``; any key removes the image and restores the
-timer, so no turn passes while the view is up. P itself has no early return
-(GameScreen.java:604-605) and falls through the keyUp tail finishTurn
-(GameScreen.java:628) — the press consumes a turn either way, before the
-view opens.
+(``member_prompts.prompt_whose_item``); "Peer at a Gem!" opens the view. The
+view shows the map picture with the game timer stopped; any key removes
+the image and restores the timer, so no turn passes while the view is up.
+The P press itself consumes a turn either way, before the view opens.
 
 Dungeons peer too (user ruling 2026-11-26, LairWare dPeer UltimaDngn.c:440-454
 and Vieda UltimaSpellCombat.c:322-327): ``render_dungeon_gem_view`` draws
@@ -34,7 +31,6 @@ import pygame
 
 from py_exodus.ui.text_log import EGA_BLACK, EGA_WHITE, EGA_YELLOW
 
-# GameScreen.java:1081 (peer log).
 PEER_MESSAGE = "Peer at gem!"  # C64 $63E1
 
 # LairWare's blended drop shadow: OpColor 24576 (96/255 grey) blended

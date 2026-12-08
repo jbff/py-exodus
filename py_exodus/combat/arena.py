@@ -40,19 +40,16 @@ if TYPE_CHECKING:
 INVALID_MOVE = "INVALID MOVE!"
 
 
-#: Java ``Maps.EXODUS``: the Castle of Death. Creature
-#: attacks auto-hit non-EXOTIC defenders there and non-EXOTIC player attacks
-#: are refused (CombatScreen.java:605, 723; SecondaryInputProcessor.java:345).
+#: The Castle of Death. Creature attacks auto-hit non-EXOTIC defenders there
+#: and non-EXOTIC player attacks always miss.
 EXODUS_MAP_ID = MAP_NAME_TO_ID["EXODUS"]
 
 
 class ActionType(str, Enum):
     """Actions available to players during tactical combat turns.
 
-    Java CombatScreen.keyUp (CombatScreen.java:285-362): SPACE pass, arrow
-    moves, A attack, C cast, N negate, R ready, W wear. FLEE is intentionally
-    absent — Java commented the off-edge retreat out of ``preMove``; stepping
-    off the arena is BLOCKED, not an escape.
+    SPACE pass, arrow moves, A attack, C cast, N negate, R ready, W wear.
+    There is no flee: stepping off the arena is BLOCKED, not an escape.
     """
 
     MOVE = "move"
@@ -124,13 +121,12 @@ class ActionResult:
     message: str = ""
     attack_res: AttackResolution | None = None
     spell_res: Any | None = None
-    # Java SpellUtil: LORUM, DAG_ACRON and the dungeon spells
-    # never call finishPlayerTurn — in combat the caster acts again. The turn
-    # is consumed by every other successful combat spell; failed casts never
-    # consume it (SpellUtil.java:24-76 gates return before finishPlayerTurn).
+    # LORUM, DAG_ACRON and the dungeon spells do not end the turn: in combat
+    # the caster acts again. The turn is consumed by every other successful
+    # combat spell; a refused cast never consumes it.
     consume_turn: bool = True
     # True when the turn was an attack refused by the EXODUS non-exotic-weapon
-    # rule (SecondaryInputProcessor.java:345-347) — the screen then plays
+    # rule — the screen then plays
     # Sound.NEGATIVE_EFFECT instead of PC_ATTACK.
     attack_refused: bool = False
 
@@ -247,8 +243,8 @@ class CombatArena:
             creature_variant = variant_at(getattr(party, "x", 0), getattr(party, "y", 0))
         self.creature_variant = creature_variant
         self.asset_mgr = asset_mgr
-        # The map combat happens ON (Java CombatScreen.contextMap). Defaults to
-        # the party's current map id; drives the Castle of Death (EXODUS) rules.
+        # The map combat happens ON. Defaults to the party's current map id;
+        # drives the Castle of Death (EXODUS) rules.
         self.context_map_id = (
             context_map_id if context_map_id is not None else getattr(party, "map_id", None)
         )
@@ -262,9 +258,8 @@ class CombatArena:
         # user ruling 2026-11-25; replaces the GBC masskill flag).
         self.repond_latch: bool = False
         self.pontori_latch: bool = False
-        # The encounter's overworld creature tile (Java GameScreen.endCombat's
-        # currentEncounter.currentX/currentY): where the victory chest/frigate
-        # lands (GameScreen.java:421-431).
+        # The encounter's overworld creature tile: where the victory
+        # chest/frigate lands.
         self.encounter_x = encounter_x
         self.encounter_y = encounter_y
         self.encounter_tile_walkable = encounter_tile_walkable
@@ -362,13 +357,10 @@ class CombatArena:
             count = max(1, min(max_slots, explicit_count))
         else:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): encounter size per
-            # funcs5.c:1573-1608 (Java party-size formula superseded) — guard
-            # battles spawn 8, battles fought on the Castle of Death
-            # (inexodus ≡ Maps.EXODUS) spawn 8, and everything else rolls
+            # funcs5.c:1573-1608 — guard battles spawn 8, battles fought on the
+            # Castle of Death spawn 8, and everything else rolls
             # rand.randint(1, 8); every count clamps to the available
-            # monster_starts. Party size plays no part here. The creature
-            # ``encounterSize`` XML attribute is parsed-but-unused dead data in
-            # BOTH Java and the GBC port, so it is not consulted either.
+            # monster_starts. Party size plays no part here.
             is_guard = self.creature_def.tile.lower() == "guard" or self.creature_tile.lower() == "guard"
             if is_guard or self._is_exodus_map():
                 count = min(8, max_slots)
@@ -391,7 +383,7 @@ class CombatArena:
         (user report 2026-11-22: a lone survivor was walled in by unseen
         corpses): only Good or Poisoned members are placed
         (UltimaSpellCombat.c:887-895, others get 0xFF = off the board), so
-        the dead and ashes never occupy or block a tile. Java placed them."""
+        the dead and ashes never occupy or block a tile."""
         starts = self.combat_map.player_starts or [(5, 9), (4, 8), (6, 8), (5, 10)]
         for i, member in enumerate(self.party.members):
             member.fled = False
@@ -453,9 +445,8 @@ class CombatArena:
         act = self._normalize_action(action)
 
         if not self._is_member_eligible_for_turn(member_idx):
-            # Member cannot act - advance and return. Java's keyUp logs the
-            # same "Pass" line for a disabled member as for SPACE
-            # (CombatScreen.java:291-292).
+            # Member cannot act - advance and return, with the same "Pass"
+            # line as SPACE.
             self._advance_player_turn(member_idx)
             return ActionResult(success=False, action=act, message="Pass")
 
@@ -473,7 +464,7 @@ class CombatArena:
             # Auto-combat's R (brief 2026-11-25): readying a weapon takes the
             # member's turn, as in LW, and so does a refusal (the screen's
             # own R prompt passes the turn itself, CombatScreen
-            # _prompt_ready_weapon); the result lines are Java's.
+            # _prompt_ready_weapon).
             ok = member.ready_weapon(act.weapon, self.asset_mgr)
             from py_exodus.c64_text import weapon_name
 
@@ -481,18 +472,15 @@ class CombatArena:
             msg = f"{weapon_name(act.weapon)} READY" if ok else "NOT ALLOWED!"
             res = ActionResult(success=ok, action=act, message=msg)
         elif act.type == ActionType.PASS:
-            # Java CombatScreen.java:292: the SPACE keypress logs "Pass" —
-            # no member named, no turn summary.
+            # SPACE logs "Pass": no member named, no turn summary.
             res = ActionResult(success=True, action=act, message="Pass")
         else:
-            # Other actions (READY, WEAR, USE). Java routes these through the
-            # ReadyWearInputAdapter (CombatScreen.java:959-999) rather than
-            # the turn log, so this fallback stays a py UI-adaptation shim.
+            # Other actions (READY, WEAR, USE) run through the screen's own
+            # prompts; this is only a fallback.
             res = ActionResult(success=True, action=act, message=f"{member.name} acts.")
 
         if res.message:
-            # Java's log stays silent wherever it only plays a sound (e.g. the
-            # refused EXODUS attack) — an empty result message writes nothing.
+            # An empty result message writes nothing.
             self.log_messages.append(res.message)
 
         # Remove dead monsters
@@ -510,9 +498,8 @@ class CombatArena:
             self._evaluate_party_status()
             return res
 
-        # Java's finishPlayerTurn gate: failed casts leave the caster active
-        # (SpellUtil.java:24-76), as do LORUM/DAG_ACRON and the
-        # dungeon spells (SpellUtil.java:87-237).
+        # A refused cast leaves the caster active, as do LORUM/DAG_ACRON
+        # and the dungeon spells.
         if res.consume_turn:
             self._advance_player_turn(member_idx)
 
@@ -551,8 +538,7 @@ class CombatArena:
         nx = cur_pos[0] + dir_val.dx
         ny = cur_pos[1] + dir_val.dy
 
-        # Java CombatScreen.preMove (CombatScreen.java:394-446): stepping off
-        # the arena is BLOCKED (FLEE is commented out) and writes nothing.
+        # Stepping off the arena is BLOCKED and writes nothing.
         if not (0 <= nx < self.combat_map.width and 0 <= ny < self.combat_map.height):
             return ActionResult(success=False, action=action, message="")
 
@@ -586,10 +572,7 @@ class CombatArena:
         member.x = nx
         member.y = ny
 
-        # Java CombatScreen.checkTileAffects (CombatScreen.java:364-379): the
-        # moved-onto tile's rule effect rolls for the MOVER through
-        # Party.applyEffect(PartyMember, effect) — the rolled single-member
-        # overload (Party.java:285-306).
+        # The moved-onto tile's rule effect rolls for the MOVER alone.
         if tile is not None:
             effect = getattr(tile, "effect", TileEffect.NONE)
             self._check_tile_affects(member, effect)
@@ -601,15 +584,13 @@ class CombatArena:
         )
 
     def _check_tile_affects(self, member: PartyMember, effect: TileEffect) -> None:
-        """Java ``CombatScreen.checkTileAffects`` (CombatScreen.java:364-379).
+        """The moved-onto tile's effect, rolled for the mover alone.
 
-        The die-rolled single-member overload — LAVA/FIRE/GREMLINS 1-in-2,
-        POISON/POISONFIELD 1-in-5, ELECTRICITY unconditional — is
-        ``Party.applyEffect(PartyMember, effect)`` (Party.java:285-306).
-        ``tile_effects.apply_effect_rolled`` is the roll home; the mover-only
-        roster view routes the roll to the one member that entered the tile.
-        A wipe raises ``PartyDeathException`` (Java keyUp catches it and routes
-        ``returnScreen.partyDeath()``); CombatScreen catches and converts it.
+        The roll — LAVA/FIRE/GREMLINS 1-in-2, POISON/POISONFIELD 1-in-5,
+        ELECTRICITY unconditional — lives in
+        ``tile_effects.apply_effect_rolled``; the mover-only roster view routes
+        it to the one member that entered the tile. A wipe raises
+        ``PartyDeathException``; CombatScreen catches and converts it.
         """
         if effect == TileEffect.NONE:
             return
@@ -629,8 +610,7 @@ class CombatArena:
 
         # The Castle of Death (C64 $8241-$8251, LairWare CombatAttack): a
         # weapon other than Exotic swings, finds its target as usual and
-        # then MISSES, with no to-hit roll (user ruling 2026-12-02; the
-        # port used to refuse the swing silently, as Java does).
+        # then MISSES, with no to-hit roll (user ruling 2026-12-02).
         blunted = False
         if self._is_exodus_map():
             weapon_val = getattr(member, "weapon", WeaponType.NONE)
@@ -674,8 +654,7 @@ class CombatArena:
                 dist += 1
 
             # A shot whose path carries no creature prints MISSED!, as the
-            # C64 does ($81EB -> $822D; user ruling 2026-12-02, replacing
-            # Java's silence).
+            # C64 does ($81EB -> $822D; user ruling 2026-12-02).
             message = "MISSED!"  # C64 $822D
             attack_res = AttackResolution(
                 hit=False, result=AttackResult.MISS, projectile_path=path
@@ -722,7 +701,7 @@ class CombatArena:
                     break
 
             # A swing at empty air prints MISSED!, as the C64 does ($820C
-            # -> $822D; user ruling 2026-12-02, replacing Java's silence).
+            # -> $822D; user ruling 2026-12-02).
             # The C64 plays no sound past the attack warble.
             message = "MISSED!"  # C64 $822D
             attack_res = AttackResolution(
@@ -762,12 +741,10 @@ class CombatArena:
         distance: int,
         message: str,
     ) -> str:
-        """Java ``Utils.attack`` (Utils.java:732-736): after every weapon
-        attack the equipped weapon is lost when ``lose`` is set, or when
-        ``losewhenranged`` is set and the shot missed or was fired beyond
-        distance 1. Losing the last item drops the wielder to ``NONE`` —
-        ``PartyMember.loseWeapon`` returns ``NONE`` (Party.java:460-470) and
-        Java logs "Last One!" (Utils.java:733-735).
+        """After every weapon attack the equipped weapon is lost when its
+        ``lose`` is set, or when ``lose_when_ranged`` is set and the shot
+        missed or was fired beyond distance 1. Losing the last one drops the
+        wielder to ``NONE``, without a word.
         """
         if weapon_def is None:
             return message
@@ -808,21 +785,14 @@ class CombatArena:
             party=self.party,
             cleric_spell=getattr(action, "cleric_spell", None),
         )
-        # Task 4 executed-vs-refusal rule (2026-11-14): Java never consumes a
-        # PRE-execution refusal — every SpellUtil.spellCast gate
-        # (SpellUtil.java:24-76 — bad target/direction, out of mana,
-        # "Can't!" used free spell, NEGATE aura) returns false before any
-        # finishPlayerTurn, and SpellInputProcessor (SpellInputProcessor.java:
-        # 63/84/116) ignores the result — the caster REMAINS ACTIVE. But an
-        # EXECUTED failure consumes: a Repond or Pontori cast that fails in
-        # its effect (wrong monster type, or the per-battle latch's missed
-        # 50% roll, LairWare UltimaSpellCombat.c:190-199, 248-265) still
-        # spends the turn (the directional-cancel gate semantics differ per Java — those
-        # stay refusals here). On success the turn is consumed unless the
-        # spell is a NO_TURN spell (SpellUtil.java:87-237), whose effect
-        # branch never calls finishPlayerTurn. This corrects P6's
-        # over-breadth: the old success-based rule also granted a retry on
-        # executed-but-failed casts.
+        # Executed-vs-refusal rule (2026-11-14): a refusal BEFORE the spell
+        # runs (bad target/direction, out of mana, a used free spell, the
+        # NEGATE aura) never consumes the turn — the caster REMAINS ACTIVE.
+        # But an EXECUTED failure consumes: a Repond or Pontori cast that
+        # fails in its effect (wrong monster type, or the per-battle latch's
+        # missed 50% roll, LairWare UltimaSpellCombat.c:190-199, 248-265)
+        # still spends the turn. On success the turn is consumed unless the
+        # spell is a NO_TURN spell.
         # FAL_DIVI spends the turn (LairWare case 9 casts its cleric spell
         # and goes on to plrdone; ledger P-20).
         consumes = bool(spell_res.executed and resolved not in NO_TURN_SPELLS)
@@ -878,9 +848,8 @@ class CombatArena:
     def execute_monster_turns(self) -> list[MonsterTurnResult]:
         """Execute turn for each active monster and check win/loss.
 
-        Java CombatScreen.finishTurn (CombatScreen.java:479-502): the aura
-        passes a turn every round and a live QUICKNESS aura skips the
-        creature-action sequence entirely (silent in Java). The round ends
+        The aura passes a turn every round and a live QUICKNESS aura skips
+        the monsters' actions entirely, silently. The round ends
         back at LairWare's combatstart, AgeChars (``_age_round``).
         """
         if self.is_finished:
@@ -958,10 +927,6 @@ class CombatArena:
           balron) may cast at a member anywhere (``monmagic``).
         - Otherwise the monster steps toward its target (``monlb``), or
           stays when no member can be reached.
-
-        Replaces Java ``CombatScreen.creatureAction`` (teleport, a bolt
-        for every ranged creature, Manhattan-only melee, random-direction
-        moves slowed by terrain).
         """
         aura = getattr(self.party, "aura", None)
         # A JINX aura leaves no targetable member (batch P owns the spell).
@@ -1212,8 +1177,7 @@ class CombatArena:
         return "\n".join(parts)
 
     def _member_at(self, x: int, y: int) -> PartyMember | None:
-        """The party member occupying a tile (Java rangedAttackAt's defender
-        scan, CombatScreen.java:593-599); the dead are off the board (LW)."""
+        """The party member occupying a tile; the dead are off the board (LW)."""
         for p_idx, pos in self._board_positions().items():
             if pos == (x, y):
                 return self.party.members[p_idx]
@@ -1228,10 +1192,9 @@ class CombatArena:
     # --- End of Round Checks & Completion ---
 
     def _evaluate_party_status(self) -> None:
-        # Java has no fled-battle outcome left (FLEE is commented out of
-        # CombatScreen) — combat ends in victory or defeat only. Party
-        # members keep their ``fled`` flag purely for the blocking skip
-        # (hasBlockingCombatPlayerAt skips fled members).
+        # There is no fled-battle outcome: combat ends in victory or defeat
+        # only. Party members keep their ``fled`` flag purely for the
+        # blocking skip.
         living_on_board = [
             i for i, pos in self.player_positions.items()
             if not self.party.members[i].is_disabled() and not self.party.members[i].fled
@@ -1254,18 +1217,18 @@ class CombatArena:
         ruling 2026-12-04), as LairWare's AttackCode (UltimaMain.c:1342-
         1357), so it is there however the fight ends."""
         self._reward_placed = True
-        # Java GameScreen.endCombat (GameScreen.java:421-431): a battle
-        # drops a chest on the ENCOUNTER CREATURE's overworld tile unless the
-        # creature has nochest or that tile's rule is unwalkable; a defeated
-        # pirate leaves a boardable frigate on the creature's tile instead.
+        # A battle drops a chest on the ENCOUNTER CREATURE's overworld tile
+        # unless the creature has nochest or that tile's rule is unwalkable; a
+        # defeated pirate leaves a boardable frigate on the creature's tile
+        # instead.
         is_nochest = getattr(self.creature_def, "no_chest", False) or getattr(self.creature_def, "nochest", False)
         is_pirate = str(self.creature_tile).lower() == "pirate" or (
             self.creature_def is not None and getattr(self.creature_def, "name", "").lower() == "pirate"
         )
 
-        # Walkability: the creature's overworld tile (Java re-reads the tile's
-        # rule at endCombat). A combat raised without encounter info (direct
-        # arena use, tests) falls back to the party tile as walkable ground.
+        # Walkability: the creature's overworld tile. A combat raised without
+        # encounter info (direct arena use, tests) falls back to the party
+        # tile as walkable ground.
         chest_x = self.encounter_x if self.encounter_x is not None else self.party.x
         chest_y = self.encounter_y if self.encounter_y is not None else self.party.y
         walkable = self.encounter_tile_walkable if self.encounter_tile_walkable is not None else True

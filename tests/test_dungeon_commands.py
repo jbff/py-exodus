@@ -288,13 +288,6 @@ def test_dungeon_torch_toggle_consumption(pygame_setup):
     assert any("NONE LEFT!" in m for m in scr.text_log.history)
 
 
-def test_dungeon_torch_spell_and_key_share_one_boolean(pygame_setup):
-    scr = make_screen()
-    # Java: LORUM/LUMINAE set isTorchOn=True; pressing I then extinguishes.
-    scr.state.light_spell = True
-    assert scr.state.is_torch_on is True
-    scr.state.is_torch_on = False
-    assert scr.state.light_spell is False
 
 
 def test_dungeon_wind_trap_extinguishes_boolean(pygame_setup):

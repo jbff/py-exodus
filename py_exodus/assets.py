@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pygame
 
-from py_exodus.constants import TILE_SIZE, TileAttrib, TileEffect, TileSpeed
+from py_exodus.constants import TILE_SIZE, TileAttrib, TileEffect
 from py_exodus.entities.defs import (
     ArmorDef,
     CaseInsensitiveDict,
@@ -76,12 +76,10 @@ MAP_NAME_TO_ID: dict[str, int] = {
 }
 MAP_ID_TO_NAME: dict[int, str] = {v: k for k, v in MAP_NAME_TO_ID.items()}
 
-# Java exodus/Constants.java:47-71 — the Maps enum display labels, verbatim.
-# Java prints the enum label ("Entering " + m.getLabel() + "!",
-# GameScreen.java:334), NOT a maps.xml name attribute (the Java maps.xml has
-# no name attributes either). The port's GameMap.name stays the enum KEY
-# (MAP_ID_TO_NAME), so entry screens needing the player-facing town name use
-# this table (playtest-1 fix batch, item 3).
+# The maps' display labels, as printed on entry ("Entering <label>!").
+# GameMap.name stays the enum KEY (MAP_ID_TO_NAME), so entry screens
+# needing the player-facing town name use this table (playtest-1 fix
+# batch, item 3).
 MAP_ID_TO_LABEL: dict[int, str] = {
     0: "Sosaria",
     1: "Castle of Lord British",
@@ -193,20 +191,7 @@ RULE_ATTRIBS: dict[str, TileAttrib] = {
     "monster": TileAttrib.LIVINGTHING | TileAttrib.UNWALKABLE,
 }
 
-# Rule movement speeds (Java Constants.java:190-210 TileRule table):
-# swamp SLOW 1-in-8; brush VSLOW 1-in-4; hills plus the field rules
-# (poison/energy/fire/lava) VVSLOW 1-in-2. Everything else is FAST.
-RULE_SPEEDS: dict[str, TileSpeed] = {
-    "swamp": TileSpeed.SLOW,
-    "brush": TileSpeed.VSLOW,
-    "hills": TileSpeed.VVSLOW,
-    "poison": TileSpeed.VVSLOW,
-    "energy": TileSpeed.VVSLOW,
-    "fire": TileSpeed.VVSLOW,
-    "lava": TileSpeed.VVSLOW,
-}
-
-# Rule effects (Java Constants.java:190-210 TileRule table).
+# Rule effects.
 RULE_EFFECTS: dict[str, TileEffect] = {
     "swamp": TileEffect.POISON,
     "poison": TileEffect.POISON,
@@ -215,7 +200,7 @@ RULE_EFFECTS: dict[str, TileEffect] = {
     "lava": TileEffect.LAVA,
 }
 
-# Tile name to combat map ID mapping (matching Java TileSet rules)
+# Tile name to combat map ID mapping
 TILE_COMBAT_MAP_IDS: dict[str, int] = {
     "water": 41,       # CONFLICT_BOTH_SHIPS
     "sea": 41,         # CONFLICT_BOTH_SHIPS
@@ -293,13 +278,8 @@ class TileDef:
         return bool(int(self.attribs) & _DISPELABLE)
 
     @property
-    def speed(self) -> TileSpeed:
-        """Rule movement speed (Java Constants.java:217 TileRule.speed)."""
-        return RULE_SPEEDS.get(self.rule, TileSpeed.FAST)
-
-    @property
     def effect(self) -> TileEffect:
-        """Rule effect (Java Constants.java:218 TileRule.effect)."""
+        """Rule effect."""
         return RULE_EFFECTS.get(self.rule, TileEffect.NONE)
 
 
@@ -321,7 +301,7 @@ LAIRWARE_TILESETS: dict[str, str] = {
 }
 
 
-DEFAULT_TILESET = "ega"  # user 2026-11-22: closest to the old Java art
+DEFAULT_TILESET = "ega"  # user 2026-11-22
 
 
 # How each tile set draws its sprites (ENTITY_TILES: the party, people,

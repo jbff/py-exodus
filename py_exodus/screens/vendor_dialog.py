@@ -1,24 +1,12 @@
-"""Per-class vendor dialogs (port of the Java ``vendor/`` package).
+"""Per-class vendor dialogs: one small state machine per kind of shop (food,
+tavern, oracle, stable, weapons, armour, guild, healer).
 
-Java truth:
-- ``vendor/BaseVendor.java`` — abstract dialog engine, ConvState machine,
-  ``checkCanPay`` helpers, gold charged on ``member.getPlayer().gold``.
-- ``vendor/FoodVendor.java``, ``vendor/TavernService.java``,
-  ``vendor/OracleService.java``, ``vendor/HorseService.java``,
-  ``vendor/WeaponVendor.java``, ``vendor/ArmorVendor.java``,
-  ``vendor/GuildVendor.java``, ``vendor/HealerService.java`` — one state
-  machine per vendor class (all eight Java ``InventoryType`` impls from
-  ``VendorClassSet.getVendorImpl``, VendorClassSet.java:58-94).
-
-Driving order mirrors ``exodus/ConversationDialog.java:82-86``: on each user
-input the dialog calls ``set_response(input)`` **then** ``next_dialog()``;
-the conversation ends when ``next_dialog()`` returns False (Java's terminal
-states) or on empty input (Java ``ConversationDialog.java:74-80`` hides the
-dialog). The flow keeps Java's quirks (dead-code branches, the oracle's
-end-after-purchase return); the words are the C64 shops' (``SHP0``-``SHP7``,
-user ruling 2026-12-02; docs/analysis/c64-text-ledger.md), with the Java
-line kept where the C64 has none. Prices, amounts and caps follow LairWare
-(``UltimaMisc.c`` Shop), the rules authority.
+On each input the dialog calls ``set_response(input)`` then
+``next_dialog()``; the conversation ends when ``next_dialog()`` returns False
+or on empty input. The words are the C64 shops' (``SHP0``-``SHP7``, user
+ruling 2026-12-02; docs/analysis/c64-text-ledger.md), with a line of
+py-exodus's own where the C64 has none. Prices, amounts and caps follow
+LairWare (``UltimaMisc.c`` Shop), the rules authority.
 
 Each question is asked with a ``shop:`` prompt tag (``TextLog.prompt_tag``)
 naming what it asks, so autoplay answers by the tag, never by the words.
@@ -39,8 +27,8 @@ if TYPE_CHECKING:
 
 
 class ConvState(enum.Enum):
-    """Java ``vendor/BaseVendor.java:11-47`` (all states; those Java classes
-    never reach — lodging, foggy memory — still have no Python caller)."""
+    """Every conversation state. A few (lodging, foggy memory) are never
+    reached."""
 
     ASK_BUY = enum.auto()
     ASK_BUY_SELL = enum.auto()
@@ -56,13 +44,13 @@ class ConvState(enum.Enum):
     DECLINE_BUY = enum.auto()
     ANYTHING_ELSE = enum.auto()
     FAREWELL = enum.auto()
-    # Sell flow (WeaponVendor.java / ArmorVendor.java)
+    # Sell flow (weapons and armour)
     WAIT_SELL_INPUT = enum.auto()
     WAIT_SELL_ONE = enum.auto()
     WAIT_SELL_HOW_MANY = enum.auto()
     WAIT_SELL_DONT_HAVE_THAT_MANY = enum.auto()
     SELL_ITEM = enum.auto()
-    # Healer (HealerService.java)
+    # Healer
     WAIT_NEED_HELP = enum.auto()
     WAIT_GIVE_BLOOD = enum.auto()
     GIVE_BLOOD = enum.auto()
@@ -73,7 +61,7 @@ class ConvState(enum.Enum):
 
 
 class BaseVendorDialog:
-    """Java ``vendor/BaseVendor.java``."""
+    """The dialog engine the shop classes share."""
 
     def __init__(
         self,
@@ -99,15 +87,12 @@ class BaseVendorDialog:
         # is asked again: the next prompt is tagged ``shop:full``.
         self._full = False
 
-    # --- Java BaseVendor.java:130-136 ---
     def display(self, s: str) -> None:
         self._flush_question()
         self.text_log.add_message(s)
 
     def ask(self, question: str) -> None:
-        """The state's question. It is asked once, as the input prompt
-        (Java printed it in the log and again beside its input field, so the
-        port asked every shop question twice; user fix 2026-11-23)."""
+        """The state's question, asked once, as the input prompt."""
         self._flush_question()
         self._question = question
 
@@ -119,17 +104,16 @@ class BaseVendorDialog:
             self.text_log.add_message(q)
 
     def init(self) -> None:
-        """Java ``BaseVendor.init()``; subclasses set state + welcome text."""
+        """Subclasses set the first state and the welcome text."""
 
     def next_dialog(self) -> bool:
         """Display the current state's messages. Returns False to end."""
         raise NotImplementedError
 
     def set_response(self, input: str) -> None:
-        """Consume the player's input (Java ``BaseVendor.setResponse``)."""
+        """Consume the player's input."""
         raise NotImplementedError
 
-    # --- Java BaseVendor.java:81-107 ---
     #: The shop's "not enough gold" line (C64 SHP3 $94B2; SHP4 overrides).
     _no_gold_line = "I'm sorry but you haven't the gold!"
 
@@ -149,7 +133,6 @@ class BaseVendorDialog:
             self.state = ConvState.WAIT_BUY_ONE
         return True
 
-    # --- Java BaseVendor.java:109-128 ---
     def check_can_pay_count(self, item: VendorItemDef | None, count: int) -> bool:
         player = self._player()
         if item is None:
@@ -166,23 +149,23 @@ class BaseVendorDialog:
     # --- internals ---------------------------------------------------------
 
     def _player(self):
-        """Java ``PartyMember.getPlayer()``."""
+        """The character who pays and receives."""
         return getattr(self.member, "player", self.member)
 
     @staticmethod
     def _item_description(item: VendorItemDef, price: int) -> str:
-        """Java ``String.format(item.getDescription(), item.getPrice())``;
-        vendor.xml descriptions for priced goods embed the price as %s (or
-        %d for the weapon/armor catalogs) — descriptions without a
-        placeholder (guild/healer) format to themselves, exactly like Java."""
+        """The item's description with its price filled in: vendor.xml
+        descriptions for priced goods embed the price as %s (or %d for the
+        weapon/armor catalogs); those without a placeholder (guild/healer) are
+        used as they are."""
         desc = getattr(item, "description", None)
         if desc and ("%s" in desc or "%d" in desc):
             return desc % price
         return desc or str(item.name)
 
     def run(self) -> None:
-        """Initial ``vendor.nextDialog()`` (Java ConversationDialog.java:166)
-        and the interactive input loop, driven through chained text-log prompts."""
+        """The first ``next_dialog()`` and the interactive input loop, driven
+        through chained text-log prompts."""
         self.init()
         self._ask()
 
@@ -191,9 +174,8 @@ class BaseVendorDialog:
             if not self.next_dialog():
                 self._finish()
                 return
-            # Java self-transitioning terminal states (e.g. Tavern DECLINE_BUY
-            # sets FAREWELL) print through to the farewell in one pass instead
-            # of waiting for another input.
+            # States that only move on to the farewell (e.g. Tavern DECLINE_BUY)
+            # print through to it in one pass instead of waiting for another input.
             if self.state != ConvState.FAREWELL:
                 break
         default, hint, single_char = self._prompt_for_state()
@@ -218,11 +200,9 @@ class BaseVendorDialog:
 
     def _on_input(self, value: str) -> None:
         if not value:
-            # Java ConversationDialog.java:74-80: empty input hides the dialog
-            # without consulting the vendor.
+            # Empty input ends the visit without consulting the vendor.
             self._finish()
             return
-        # Java ConversationDialog.java:85-86: setResponse then nextDialog.
         self.set_response(value)
         self._ask()
 
@@ -259,8 +239,8 @@ def _packed(rows: list[str], per: int = 3) -> list[str]:
     return ["  ".join(rows[i:i + per]) for i in range(0, len(rows), per)]
 
 
-#: The C64's answer to a key it does not know ($50F5), for Java's "I cannot
-#: help thee with that." (the C64 shops have no line of their own).
+#: The C64's answer to a key it does not know ($50F5); the C64 shops have no
+#: line of their own.
 _WHAT = "WHAT?"
 
 #: LairWare keeps food in two base-100 bytes (UltimaMisc.c:1668): 9999 at most.
@@ -271,24 +251,21 @@ _ITEM_MAX = 99
 
 
 class FoodVendorDialog(BaseVendorDialog):
-    """Java ``vendor/FoodVendor.java``. The FOOD item is found by
-    InventoryType, not by choice key (FoodVendor.java:13-17)."""
+    """The grocer. The FOOD item is found by its type, not by choice key."""
 
     def __init__(self, vendor, member, text_log, screen=None, on_end=None) -> None:
         super().__init__(vendor, member, text_log, screen, on_end)
         self.food_item: VendorItemDef | None = None
 
     def init(self) -> None:
-        # Java FoodVendor.java:21-24
         self.welcome_message = "Welcome to %s"
         self.state = ConvState.ASK_BUY
-        # Java FoodVendor.java:13-17 — last FOOD-typed item wins.
+        # The last FOOD-typed item wins.
         for item in self.vendor.items:
             if (item.item_type or "").upper() == "FOOD":
                 self.food_item = item
 
     def next_dialog(self) -> bool:
-        # Java FoodVendor.java:27-69
         if self.state == ConvState.ASK_BUY:
             self.display("YE LOCAL GROCER")  # C64 SHP1 $9400
             self.ask("May I interest you in some rations?")  # ours (no C64 line)
@@ -298,7 +275,6 @@ class FoodVendorDialog(BaseVendorDialog):
             self.display(f"RATIONS: {self.food_item.price}g EACH,")
             self.ask("How many?-")
         elif self.state == ConvState.BUY_FOOD:
-            # Java FoodVendor.java:42-48
             self._player().food = self._player().food + (
                 self.current_count * self.food_item.quantity
             )
@@ -319,7 +295,6 @@ class FoodVendorDialog(BaseVendorDialog):
 
     def set_response(self, input: str) -> None:
         inp = (input or "").lower()
-        # Java FoodVendor.java:72-99
         if self.state in (ConvState.ASK_BUY, ConvState.ANYTHING_ELSE):
             if inp.startswith("y"):
                 self.state = ConvState.WAIT_BUY_HOW_MANY
@@ -345,7 +320,6 @@ class FoodVendorDialog(BaseVendorDialog):
                 self.state = ConvState.BUY_FOOD
 
     def _check_can_pay_food(self) -> bool:
-        # Java FoodVendor.java:101-112 (integer-division parity)
         player = self._player()
         if self.food_item.price * self.current_count > player.gold:
             self.display("OUT! YOU SCUM!")  # C64 SHP1 $9440
@@ -367,8 +341,7 @@ class FoodVendorDialog(BaseVendorDialog):
 
 
 class TavernVendorDialog(BaseVendorDialog):
-    """Java ``vendor/TavernService.java``. The specialty food item is matched
-    by name against ``genericField1`` (TavernService.java:15-27)."""
+    """The tavern: food, ale and, for a good tip, a clue."""
 
     def __init__(self, vendor, member, text_log, screen=None, on_end=None) -> None:
         super().__init__(vendor, member, text_log, screen, on_end)
@@ -380,8 +353,7 @@ class TavernVendorDialog(BaseVendorDialog):
         self._scum = False
 
     def init(self) -> None:
-        # C64 SHP0 $9400 (Java TavernService.java:30-33 named the owner and
-        # the tavern)
+        # C64 SHP0 $9400
         self.welcome_message = "WELCOME TO THE PUB!"
         self.state = ConvState.ASK_FOOD_ALE
         for item in self.vendor.items:
@@ -392,7 +364,6 @@ class TavernVendorDialog(BaseVendorDialog):
                     self.ale = item
 
     def next_dialog(self) -> bool:
-        # Java TavernService.java:36-103
         if self.state == ConvState.ASK_FOOD_ALE:
             self.display(self.welcome_message)
             self.ask("What'll it be, Food er Ale?")  # ours (the C64 pub only pours)
@@ -403,8 +374,8 @@ class TavernVendorDialog(BaseVendorDialog):
             )
             self.ask("How many plates would you like?")
         elif self.state == ConvState.BUY_FOOD:
-            # Java TavernService.java:51-58: a plate is one food; there is no
-            # affordability check on the food path (Java 132-138 is dead code).
+            # A plate is one food; there is no affordability check on the food
+            # path.
             self._player().food = self._player().food + self.current_count
             self._player().adjust_gold(-self.spec_food.price * self.current_count)
             self.display("Here ye arr.")  # ours (no C64 line)
@@ -444,7 +415,6 @@ class TavernVendorDialog(BaseVendorDialog):
 
     def set_response(self, input: str) -> None:
         inp = (input or "").lower()
-        # Java TavernService.java:106-173
         if self.state in (ConvState.ASK_FOOD_ALE, ConvState.ANYTHING_ELSE):
             if inp.startswith("f"):
                 self.state = ConvState.WAIT_BUY_HOW_MANY
@@ -479,23 +449,20 @@ class TavernVendorDialog(BaseVendorDialog):
             elif self.you_pay < self.ale.price:
                 self.state = ConvState.DECLINE_BUY
             elif self.you_pay == 1:
-                # Java TavernService.java:157-158: silent farewell edge.
+                # Paying 1 gold ends the visit without a word.
                 self.state = ConvState.FAREWELL
             elif self.you_pay == self.ale.price:
                 self.state = ConvState.BUY_ALE
             elif self.you_pay > self.ale.price:
                 self.state = ConvState.BUY_ALE_WITH_TIP
 
-    # --- Java TavernService.java:175-184 ------------------------------------
     def _get_tavern_info(self, paid: int) -> VendorItemDef | None:
-        """LairWare keys the line on the whole payment (``Pub[input / 10]``);
-        Java keyed it on the tip above the ale's price."""
+        """LairWare keys the line on the whole payment (``Pub[input / 10]``)."""
         for item in self.vendor.items:
             if (item.item_type or "").upper() == "TAVERNINFO" and paid // 10 == item.price // 10:
                 return item
         return None
 
-    # --- Java TavernService.java:186-210 ------------------------------------
     def _check_can_pay_ale(self) -> bool:
         player = self._player()
         if self.ale.price + self.tip > player.gold:
@@ -507,9 +474,8 @@ class TavernVendorDialog(BaseVendorDialog):
 
     @staticmethod
     def _clue_text(item: VendorItemDef, owner: str) -> str:
-        """Java ``String.format(item.getDescription(), vendor.getOwner())``
-        (TavernService.java:77); vendor.xml now holds the C64's lines, with
-        no owner in them."""
+        """The clue line; vendor.xml holds the C64's lines, with no owner in
+        them."""
         desc = item.description or ""
         if "%s" in desc:
             return desc % owner
@@ -535,28 +501,26 @@ class TavernVendorDialog(BaseVendorDialog):
 
 
 class OracleVendorDialog(BaseVendorDialog):
-    """Java ``vendor/OracleService.java``."""
+    """The oracle: a clue for an offering."""
 
     def __init__(self, vendor, member, text_log, screen=None, on_end=None) -> None:
         super().__init__(vendor, member, text_log, screen, on_end)
         self.you_pay = 0
 
     def init(self) -> None:
-        # C64 SHP6 $9400 (both oracles; Java named the vendor's owner)
+        # C64 SHP6 $9400 (both oracles)
         self.welcome_message = "RADRION\nPROPHET OF LIFE"
         self.state = ConvState.WAIT_BUY_INPUT
 
     def next_dialog(self) -> bool:
-        # Java OracleService.java:31-55
         if self.state == ConvState.WAIT_BUY_INPUT:
             self.display(self.welcome_message)
             self.ask("How many 100g do you offer?")  # C64 SHP6 $941D
         elif self.state == ConvState.ANYTHING_ELSE:
             self.ask("More?")  # C64 SHP6 $9731
         elif self.state == ConvState.BUY_ITEM:
-            # Java OracleService.java:40-48: adjustGold(-currentCount) with
-            # currentCount being the absolute gp amount; nextDialog returns
-            # False after a purchase (oracle speaks once per visit).
+            # The offering is the gold amount itself; the oracle speaks once
+            # per visit, so the conversation ends after a purchase.
             self._player().adjust_gold(-self.current_count)
             item = self._get_oracle_info(self.current_count)
             if item is not None:
@@ -565,17 +529,16 @@ class OracleVendorDialog(BaseVendorDialog):
             self.state = ConvState.ANYTHING_ELSE
             return False
         else:
-            # Java default case (covers FAREWELL OracleService.java:50)
+            # Any other state, FAREWELL included
             self.display("goodbye")  # C64 SHP6 $974B
             return False
         return True
 
     def set_response(self, input: str) -> None:
         inp = (input or "").lower()
-        # Java OracleService.java:58-86
         if self.state == ConvState.WAIT_BUY_INPUT:
-            # LairWare UltimaMisc.c:2065-2071: one key, 0-9 hundred gold
-            # (Java parsed any number; a non-digit is still Java's 1).
+            # LairWare UltimaMisc.c:2065-2071: one key, 0-9 hundred gold (a
+            # non-digit counts as 1).
             key = inp.strip()[:1]
             offering = int(key) if key.isdigit() else 1
             self.current_count = offering * 100
@@ -589,7 +552,6 @@ class OracleVendorDialog(BaseVendorDialog):
             else:
                 self.state = ConvState.FAREWELL
 
-    # --- Java OracleService.java:88-115 -------------------------------------
     def _get_oracle_info(self, amt: int) -> VendorItemDef | None:
         for item in self.vendor.items:
             if (item.item_type or "").upper() == "ORACLEINFO" and amt == item.price:
@@ -624,20 +586,18 @@ class OracleVendorDialog(BaseVendorDialog):
 
 
 class HorseVendorDialog(BaseVendorDialog):
-    """Java ``vendor/HorseService.java``. The horse item is keyed by the
-    ``choice`` "y" (HorseService.java:69)."""
+    """The stable. The horse item is keyed by the ``choice`` "y"."""
 
     #: Turned away for want of gold: no "Ah, too bad." after.
     _broke = False
 
     def init(self) -> None:
-        # C64 SHP7 $9404 (Java HorseService.java:17-20: "Welcome friend!")
+        # C64 SHP7 $9404
         self.welcome_message = "EQUINE EMPORIUM:"
         self.state = ConvState.WAIT_BUY_INPUT
         self._broke = False
 
     def next_dialog(self) -> bool:
-        # Java HorseService.java:23-58
         if self.state == ConvState.WAIT_BUY_INPUT:
             self.display(self.welcome_message)
             self.ask("Can I interest thee in horses?")  # ours (no C64 line)
@@ -650,7 +610,6 @@ class HorseVendorDialog(BaseVendorDialog):
             self.display(f"{n}-Horses cost, {price}gp.")
             self.ask("will you buy?")
         elif self.state == ConvState.BUY_ITEM:
-            # Java HorseService.java:33-44
             self._player().adjust_gold(-self._price(self.current_selected_item))
             self.display("May you ride fast and true!")  # C64 SHP7 $94A2
             if self.screen is not None:
@@ -669,7 +628,6 @@ class HorseVendorDialog(BaseVendorDialog):
 
     def set_response(self, input: str) -> None:
         inp = (input or "").lower()
-        # Java HorseService.java:61-85
         if self.state == ConvState.WAIT_BUY_INPUT:
             if inp.startswith("y"):
                 self.state = ConvState.WAIT_BUY_ONE
@@ -692,7 +650,6 @@ class HorseVendorDialog(BaseVendorDialog):
         for each member (vendor.xml prices one horse)."""
         return item.price * self._party_size()
 
-    # --- Java HorseService.java:87-103 --------------------------------------
     def _check_can_pay(self, item: VendorItemDef | None) -> bool:
         if item is None:
             self.display(_WHAT)
@@ -710,8 +667,8 @@ class HorseVendorDialog(BaseVendorDialog):
 
 def _typed_key(enum_cls, raw: object):
     """Key a member's weapons/armors dict: enum member when `raw` names one
-    (vendor.xml weaponType/armorType strings match the Java enum names), the
-    raw string otherwise — so lookups land on the Character's own buckets."""
+    (vendor.xml weaponType/armorType strings are the enum names), the raw
+    string otherwise — so lookups land on the Character's own buckets."""
     if isinstance(raw, enum_cls):
         return raw
     if raw is not None:
@@ -723,28 +680,27 @@ def _typed_key(enum_cls, raw: object):
 
 
 class BuySellVendorDialog(BaseVendorDialog):
-    """The ASK_BUY_SELL machine shared by ``vendor/WeaponVendor.java`` and
-    ``vendor/ArmorVendor.java`` — the two classes are line-for-line identical
-    except for the inventory array they touch and one display quirk (Armor's
+    """The buy-or-sell machine the weapon and armour shops share. The two
+    differ only in the inventory they touch and one display quirk (Armour's
     WAIT_BUY_ONE prints only "Take it?", Weapon prints the description too).
     Buying credits the member's own weapon/armor list and debits the member's
     purse (`adjust_gold`).
 
-    Selling keeps the Java conversation but follows LairWare's rules
-    (``UltimaMisc.c`` shop cases 3 and 4, user 2026-11-23):
+    Selling follows LairWare's rules (``UltimaMisc.c`` shop cases 3 and 4,
+    user 2026-11-23):
 
     - the shop pays its full price (the sell branch reads the same
-      ``WeaponsArmour`` price as the buy branch; Java paid half);
+      ``WeaponsArmour`` price as the buy branch);
     - it buys only what it stocks (the letter must be below the shop's
-      ``opnum``; Java took the whole class catalog anywhere);
+      ``opnum``);
     - a sale that would take the seller past 9999 gold is cancelled and the
       item kept (``AddGold(..., FALSE)``, "More gold than thou can carry!
       Sale cancelled.");
     - the readied weapon / worn armour counts as owned and can be sold; when
       the last one goes, the member is back to hands / skin."""
 
-    #: Java WeaponVendor.java:36-39 prints the description before "Take it?";
-    #: ArmorVendor.java:35-37 does not (only "Take it?").
+    #: The weapon shop prints the description before "Take it?"; the armour
+    #: shop prints only "Take it?".
     _buy_one_shows_description = False
 
     #: The C64 shop's own lines (SHP3 weapons / SHP4 armour).
@@ -756,8 +712,7 @@ class BuySellVendorDialog(BaseVendorDialog):
     _list_names: dict[str, str] = {}
 
     def init(self) -> None:
-        # C64 SHP3/SHP4 $9410 "Welcome to the WEAPONS SHOP!" (Java
-        # WeaponVendor.java:189-191 named the shop and its owner)
+        # C64 SHP3/SHP4 $9410 "Welcome to the WEAPONS SHOP!"
         self.welcome_message = f"Welcome to the {self._shop_name}!"
         self.state = ConvState.ASK_BUY_SELL
 
@@ -811,7 +766,7 @@ class BuySellVendorDialog(BaseVendorDialog):
             self.display(self.welcome_message)
             self.ask("Buy or Sell?-")  # C64 $9450
         elif self.state == ConvState.WAIT_BUY_INPUT:
-            # C64 $95C2 "AVAILABLE:" and its rows (Java WeaponVendor.java:24-31)
+            # C64 $95C2 "AVAILABLE:" and its rows
             rows = ["AVAILABLE:"] + _packed([self._list_row(item) for item in self.vendor.items])
             self.display("\n".join(rows))
             self.ask("Your interest?-")  # C64 $9474
@@ -831,7 +786,6 @@ class BuySellVendorDialog(BaseVendorDialog):
                 )
             self.ask("Take it?")  # ours (the C64 sells at the letter)
         elif self.state == ConvState.BUY_ITEM:
-            # Java WeaponVendor.java:41-46
             bucket = self._count_bucket()
             key = self._unit_key(self.current_selected_item)
             bucket[key] = bucket.get(key, 0) + self.current_count
@@ -841,8 +795,7 @@ class BuySellVendorDialog(BaseVendorDialog):
             self.display(self._served_line)
             self.ask("Anything else?")  # C64 SHP5 $9512
         elif self.state == ConvState.WAIT_SELL_INPUT:
-            # Java WeaponVendor.java:48-60 — what the member owns, as C64
-            # list rows with the count
+            # What the member owns, as C64 list rows with the count
             owned = []
             for item in self._sell_catalog():
                 count = self._owned(item)
@@ -863,9 +816,7 @@ class BuySellVendorDialog(BaseVendorDialog):
             self.ask("Deal?")
         elif self.state == ConvState.WAIT_SELL_DONT_HAVE_THAT_MANY:
             # LW UltimaMisc.c shop case 3/4: a failed sale ends the visit
-            # (message 212, then `return`). Java said "Anything else?" but
-            # went back to Buy or Sell, so the question and the prompt
-            # disagreed and any other answer replayed the welcome.
+            # (message 212, then `return`).
             if self.current_selected_item is None or self._owned(self.current_selected_item) < 1:
                 self.display("You don't own one of those!")  # C64 $957B
             else:
@@ -903,7 +854,7 @@ class BuySellVendorDialog(BaseVendorDialog):
                 self.state = ConvState.WAIT_BUY_INPUT
             elif inp.startswith("s"):
                 self.state = ConvState.WAIT_SELL_INPUT
-            # else: stays ASK_BUY_SELL (Java's empty else)
+            # else: stays ASK_BUY_SELL
         elif self.state == ConvState.WAIT_BUY_INPUT:
             item = self.vendor.get_item(inp)
             if item is not None and self.check_can_pay(item):
@@ -935,13 +886,11 @@ class BuySellVendorDialog(BaseVendorDialog):
             else:
                 self.state = ConvState.FAREWELL
         elif self.state == ConvState.WAIT_SELL_INPUT:
-            # Java assigns currentSelectedItem even when null
+            # The selection is stored even when it names nothing.
             item = self._catalog_item_for_choice(inp)
             self.current_selected_item = item
             if item is None or self._owned(item) < 1:
                 # LW 212 "You don't own one of those!" and the visit ends
-                # (Java let an unowned item through to "Deal?" and sold it
-                # from nothing)
                 self.state = ConvState.WAIT_SELL_DONT_HAVE_THAT_MANY
             elif self._owned(item) > 1:
                 self.state = ConvState.WAIT_SELL_HOW_MANY
@@ -983,17 +932,14 @@ class BuySellVendorDialog(BaseVendorDialog):
             return ("for sale?-", "", True)
         if self.state == ConvState.WAIT_SELL_HOW_MANY:
             return ("AMOUNT-", "", False)
-        # Playability ruling (playtest-1 fix batch, item 2): Java is a
-        # free-text ConversationDialog with NO prompt strings — the question
-        # itself is the prompt. Its three y/n questions are distinct
-        # ("Take it?" WeaponVendor.java:38, "anything else?" :45, "Deal?"
-        # :67), so the port's prompt affordance mirrors each question
-        # instead of one shared "Reply (y or n)" string.
+        # Playability ruling (playtest-1 fix batch, item 2): the three y/n
+        # questions are distinct ("Take it?", "anything else?", "Deal?"), so
+        # each is its own prompt, not one shared "Reply (y or n)" string.
         if self.state == ConvState.WAIT_BUY_ONE:
             return ("Take it?", "(y or n)", True)
         if self.state in (ConvState.BUY_ITEM, ConvState.SELL_ITEM):
-            # WeaponVendor.java:45 ("A fine choice! anything else?") and :78
-            # ("Fine! Anything else?") are the same y/n question shape.
+            # "A fine choice! anything else?" and "Fine! Anything else?" are the
+            # same y/n question.
             return ("Anything else?", "(y or n)", True)
         if self.state == ConvState.WAIT_SELL_ONE:
             return ("Deal?", "(y or n)", True)
@@ -1014,9 +960,9 @@ class BuySellVendorDialog(BaseVendorDialog):
 
 
 class WeaponVendorDialog(BuySellVendorDialog):
-    """Java ``vendor/WeaponVendor.java``."""
+    """The weapon shop."""
 
-    _buy_one_shows_description = True  # WeaponVendor.java:36-39
+    _buy_one_shows_description = True
     _shop_name = "WEAPONS SHOP"
     _served_line = "Here you are may it serve well!"  # C64 SHP3 $950E
     _done_line = "very well, then."  # C64 SHP3 $94DD
@@ -1046,9 +992,9 @@ class WeaponVendorDialog(BuySellVendorDialog):
 
 
 class ArmorVendorDialog(BuySellVendorDialog):
-    """Java ``vendor/ArmorVendor.java``."""
+    """The armour shop."""
 
-    _buy_one_shows_description = False  # ArmorVendor.java:35-37 — "Take it?" only
+    _buy_one_shows_description = False  # "Take it?" only
     _shop_name = "ARMOUR SHOP"
     _no_gold_line = "I'm very sorry but you haven't the gold!"  # C64 SHP4 $94B1
     _served_line = "Here you are may it serve you well!"  # C64 SHP4 $951A
@@ -1078,13 +1024,12 @@ class ArmorVendorDialog(BuySellVendorDialog):
 
 
 class GuildVendorDialog(BaseVendorDialog):
-    """Java ``vendor/GuildVendor.java``. The check_can_pay override has NO
-    state write on the insufficient-funds branch and prints the C64's "I'm
-    sorry, but you have not the funds!" before the visit ends; purchases credit the MEMBER's own
-    gems/keys/torches/powder fields (Java BUY_ITEM), never a party pool."""
+    """The guild shop. A member without the gold gets the C64's "I'm sorry,
+    but you have not the funds!" and the visit ends; purchases go to the
+    member's own gems/keys/torches/powder, never a party pool."""
 
     def init(self) -> None:
-        # C64 SHP5 $9400 (Java GuildVendor.java:14-17: "Avast ye mate!")
+        # C64 SHP5 $9400
         self.welcome_message = "THE GUILD"
         self.state = ConvState.ASK_BUY
 
@@ -1100,7 +1045,6 @@ class GuildVendorDialog(BaseVendorDialog):
         return f"{item.choice.upper()}:{name}-{qty}{item.price}g"
 
     def next_dialog(self) -> bool:
-        # Java GuildVendor.java:20-84
         if self.state == ConvState.ASK_BUY:
             self.display(self.welcome_message)
             self.ask("Like to see my goods?")  # ours (no C64 line)
@@ -1117,7 +1061,7 @@ class GuildVendorDialog(BaseVendorDialog):
             )
             self.ask("Will ya buy?")  # ours (the C64 sells at the letter)
         elif self.state == ConvState.BUY_ITEM:
-            # Java GuildVendor.java:44-64 — member-level fields
+            # The goods go to the member, not a party pool.
             player = self._player()
             field = self._field(self.current_selected_item)
             if field is not None:
@@ -1132,8 +1076,7 @@ class GuildVendorDialog(BaseVendorDialog):
         elif self.state == ConvState.ANYTHING_ELSE:
             self.ask("Anything else?")
         elif self.state == ConvState.DECLINE_BUY:
-            # Java GuildVendor.java:69-72 (unreachable dead branch — no
-            # setResponse path sets DECLINE_BUY — but the strings are kept).
+            # Never reached: nothing sets DECLINE_BUY here.
             self.state = ConvState.FAREWELL
         elif self.state == ConvState.FAREWELL:
             if not self._broke:
@@ -1146,7 +1089,6 @@ class GuildVendorDialog(BaseVendorDialog):
 
     def set_response(self, input: str) -> None:
         inp = (input or "").lower()
-        # Java GuildVendor.java:87-116
         if self.state in (ConvState.ASK_BUY, ConvState.ANYTHING_ELSE):
             if inp.startswith("y"):
                 self.state = ConvState.WAIT_BUY_INPUT
@@ -1178,10 +1120,9 @@ class GuildVendorDialog(BaseVendorDialog):
     _FIELDS = {"gem": "gems", "key": "keys", "powder": "powder", "torch": "torches"}
 
     def _field(self, item: VendorItemDef) -> str | None:
-        """The member field a guild item fills (Java GuildVendor BUY_ITEM)."""
+        """The member field a guild item fills."""
         return self._FIELDS.get((item.guild_item_type or "").lower())
 
-    # --- Java GuildVendor.java:119-134 ---------------------------------------
     #: Turned away for want of gold (LairWare GuildPay returns at once).
     _broke = False
 
@@ -1216,14 +1157,11 @@ class GuildVendorDialog(BaseVendorDialog):
 
 
 class HealerVendorDialog(BaseVendorDialog):
-    """Java ``vendor/HealerService.java``. The heal itself lives on
-    PartyMember.heal (Party.java:381-433); the healer charges NOTHING when
-    the heal returns False (HealerService.java:58-64) — the price is debited
-    only on success."""
+    """The healer. The heal itself is ``PartyMember.heal``; the price is
+    debited only when it succeeds."""
 
     def init(self) -> None:
-        # C64 SHP2 $9400 (Java HealerService.java:13-16 named the temple and
-        # its owner)
+        # C64 SHP2 $9400
         self.welcome_message = "CLERICAL HEALING"
         self.state = ConvState.WAIT_NEED_HELP
 
@@ -1249,7 +1187,6 @@ class HealerVendorDialog(BaseVendorDialog):
         return str(getattr(raw, "name", raw) or "").upper()
 
     def next_dialog(self) -> bool:
-        # Java HealerService.java:19-83
         if self.state == ConvState.WAIT_NEED_HELP:
             self.display(self.welcome_message)
             self.ask("Are you in need of help?")  # ours (no C64 line)
@@ -1276,14 +1213,13 @@ class HealerVendorDialog(BaseVendorDialog):
             self.display(cost.format(item.price))
             self.ask("Wilt thou pay?")
         elif self.state == ConvState.PERFORM_SERVICE:
-            # Java HealerService.java:50-69
             party = getattr(self.member, "party", None)
             members = party.members if party is not None else [self.member]
             if self.current_count <= 0 or self.current_count > len(members):
                 self.current_count = 1
             pm = members[self.current_count - 1] if members else None
             if pm is None:
-                return True  # Java `break`: nothing displayed, state unchanged
+                return True  # nothing displayed, state unchanged
             if pm.heal(self.current_selected_item.heal_type):
                 # SpellNoize: the original's warble $FD($C0,$80) (LairWare
                 # UltimaMisc.c:2217, "was Whine(0xC0,0x80)").
@@ -1304,16 +1240,15 @@ class HealerVendorDialog(BaseVendorDialog):
 
     def set_response(self, input: str) -> None:
         inp = (input or "").lower()
-        # Java HealerService.java:86-146
         if self.state in (ConvState.WAIT_NEED_HELP, ConvState.ANYTHING_ELSE):
             if inp.startswith("y"):
                 self.state = ConvState.WAIT_WHICH_SERVICE
             elif self._player().hp >= 400:
                 self.state = ConvState.WAIT_GIVE_BLOOD
             else:
-                # USER-APPROVED PLAYABILITY FIX (2026-11-16, item 44): Java
-                # HealerService.java:94-96 loops back to WAIT_NEED_HELP,
-                # trapping hp < 400 in an infinite prompt; exit via FAREWELL.
+                # USER-APPROVED PLAYABILITY FIX (2026-11-16, item 44): going back
+                # to WAIT_NEED_HELP trapped a member under 400 HP in an endless
+                # prompt; exit via FAREWELL.
                 self.state = ConvState.FAREWELL
         elif self.state == ConvState.WAIT_WHICH_SERVICE:
             item = self.vendor.get_item(inp)
@@ -1340,9 +1275,8 @@ class HealerVendorDialog(BaseVendorDialog):
             if inp.startswith("y"):
                 self.state = ConvState.GIVE_BLOOD
             else:
-                # USER-APPROVED PLAYABILITY FIX (2026-11-16, item 44): Java
-                # HealerService.java:131-133 loops back to WAIT_NEED_HELP;
-                # declining blood donation exits cleanly via FAREWELL.
+                # USER-APPROVED PLAYABILITY FIX (2026-11-16, item 44): declining
+                # the blood donation exits cleanly via FAREWELL.
                 self.state = ConvState.FAREWELL
         elif self.state == ConvState.GIVE_BLOOD:
             if inp.startswith("y"):
@@ -1350,7 +1284,6 @@ class HealerVendorDialog(BaseVendorDialog):
             else:
                 self.state = ConvState.FAREWELL
 
-    # --- Java HealerService.java:149-164 -------------------------------------
     def check_can_pay(self, item: VendorItemDef | None) -> bool:
         if item is None:
             self.display(_WHAT)
@@ -1388,9 +1321,8 @@ class HealerVendorDialog(BaseVendorDialog):
         return "confirm"
 
 
-#: Java ``VendorClassSet.getVendorImpl`` (vendor/VendorClassSet.java:58-94).
-#: All eight Java ``InventoryType`` impls are ported; unknown types still map
-#: to None so the town screen keeps its generic-menu fallback.
+#: One dialog class per shop type; unknown types map to None so the town
+#: screen keeps its generic-menu fallback.
 VENDOR_DIALOG_CLASSES: dict[str, type[BaseVendorDialog]] = {
     "FOOD": FoodVendorDialog,
     "TAVERNINFO": TavernVendorDialog,

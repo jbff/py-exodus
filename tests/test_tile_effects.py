@@ -38,7 +38,6 @@ from py_exodus.constants import (
     Race,
     Status,
     TileEffect,
-    TileSpeed,
     Transport,
 )
 from py_exodus.entities.character import Character
@@ -83,11 +82,6 @@ class FixedRollRng:
         return min(max(self.randint_value, low), high)
 
 
-class SpeedTile:
-    """Minimal stand-in exposing only a tile speed."""
-
-    def __init__(self, speed: TileSpeed) -> None:
-        self.speed = speed
 
 
 def make_party(n: int = 2, hp: int = 100) -> Party:
@@ -116,21 +110,19 @@ def make_dmap() -> DungeonMap:
     return dmap
 
 
-def test_rule_speeds_and_effects_exposed_on_tiles(asset_mgr):
-    """assets.py exposes the Java TileRule speed/effect table per rule."""
+def test_rule_effects_exposed_on_tiles(asset_mgr):
+    """assets.py exposes the effect of each tile rule."""
     brush = asset_mgr.get_tile_by_name("brush")
-    forest = asset_mgr.get_tile_by_name("forest")
     grass = asset_mgr.get_tile_by_name("grass")
     energy = asset_mgr.get_tile_by_name("energy_field")
     lava = asset_mgr.get_tile_by_name("lava")
     fire = asset_mgr.get_tile_by_name("fire")
 
-    assert brush.speed is TileSpeed.VSLOW and brush.effect is TileEffect.NONE
-    assert forest.speed is TileSpeed.VSLOW
-    assert grass.speed is TileSpeed.FAST and grass.effect is TileEffect.NONE
-    assert energy.speed is TileSpeed.VVSLOW and energy.effect is TileEffect.ELECTRICITY
-    assert lava.speed is TileSpeed.VVSLOW and lava.effect is TileEffect.LAVA
-    assert fire.speed is TileSpeed.VVSLOW and fire.effect is TileEffect.FIRE
+    assert brush.effect is TileEffect.NONE
+    assert grass.effect is TileEffect.NONE
+    assert energy.effect is TileEffect.ELECTRICITY
+    assert lava.effect is TileEffect.LAVA
+    assert fire.effect is TileEffect.FIRE
 
 
 # --- Standing tile effect + pass turn (GameScreen.java:706-754, 624-628) ---
