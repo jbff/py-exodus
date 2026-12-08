@@ -171,6 +171,19 @@ def owns_exotic_weapon(member: Character) -> bool:
     return member.weapon == WeaponType.EXOTIC or member.weapons.get(WeaponType.EXOTIC, 0) > 0
 
 
+def owns_exotics(member: Character) -> bool:
+    """The member owns both Exotics, weapon and armour, readied or not."""
+    return owns_exotic_weapon(member) and (
+        member.armor == ArmorType.EXOTIC or member.armors.get(ArmorType.EXOTIC, 0) > 0
+    )
+
+
+def all_own_exotics(members) -> bool:
+    """Every one of ``members`` owns both Exotics. Callers choose who
+    counts: the whole party, or only the living."""
+    return all(owns_exotics(m) for m in members)
+
+
 def has_spare_bow(member: Character) -> bool:
     return member.weapon == SPARE_BOW or member.weapons.get(SPARE_BOW, 0) > 0
 

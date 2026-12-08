@@ -20,6 +20,7 @@ from py_exodus.autoplay.nav import (
     _dungeon_turns,
     find_dungeon_step,
 )
+from py_exodus.autoplay.equipment import all_own_exotics
 from py_exodus.autoplay.planner import (
     DEATH_GULCH_GOLD_CAP,
     Goal,
@@ -29,8 +30,8 @@ from py_exodus.autoplay.planner import (
     raid_gold_target,
     wants_torches,
 )
-from py_exodus.autoplay.policy import POLICY
-from py_exodus.constants import ArmorType, Direction, Spell, Status, WeaponType
+from py_exodus.autoplay.policy import POLICY, hold_all_cards
+from py_exodus.constants import Direction, Spell, Status
 from py_exodus.world.map import DungeonTile
 
 if TYPE_CHECKING:
@@ -115,14 +116,6 @@ TIER_LATE = RaidTier(
 )
 
 
-def _has_exotics(party: Party) -> bool:
-    return all(
-        (m.weapon == WeaponType.EXOTIC or m.weapons.get(WeaponType.EXOTIC, 0) > 0)
-        and (m.armor == ArmorType.EXOTIC or m.armors.get(ArmorType.EXOTIC, 0) > 0)
-        for m in party.members
-    )
-
-
 def select_raid_tier(party: Party) -> RaidTier | None:
     """Choose the appropriate dungeon raid tier for ``party``'s progression.
 
@@ -138,11 +131,11 @@ def select_raid_tier(party: Party) -> RaidTier | None:
         return None
     if not all(m.marks[0] > 0 for m in party.members):
         return None
-    if not _has_exotics(party):
+    if not all_own_exotics(party.members):
         return None
 
     min_lv = min(m.level for m in living)
-    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    has_all_cards = hold_all_cards(living)
     has_alcort = POLICY.party_has_alcort(party)
 
     if min_lv < 9 or (not has_all_cards and not has_alcort):

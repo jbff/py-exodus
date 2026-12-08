@@ -25,6 +25,11 @@ _HALF_THIEF_PROFS = (
     Profession.RANGER,
     Profession.ALCHEMIST,
 )
+def hold_all_cards(members) -> bool:
+    """``members`` hold the four cards between them."""
+    return all(any(m.cards[i] > 0 for m in members) for i in range(4))
+
+
 _MELEE_FIRST = (Profession.FIGHTER, Profession.BARBARIAN, Profession.PALADIN, Profession.RANGER)
 _DEX_SECOND = (Profession.THIEF, Profession.LARK)
 _CASTER_HYBRIDS = (Profession.DRUID, Profession.ILLUSIONIST, Profession.ALCHEMIST)
@@ -408,7 +413,7 @@ class PartyPolicy:
         from py_exodus.autoplay import planner
 
         living = [m for m in party.members if not m.is_disabled()]
-        has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+        has_all_cards = hold_all_cards(living)
         if has_all_cards:
             trip = planner.return_trip_gold(party)
             return min(trip + planner.RAID_TRIP_MARGIN, planner.RETURN_TRIP_MAX_GOLD) if trip else cap

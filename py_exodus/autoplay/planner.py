@@ -5,12 +5,13 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from py_exodus.autoplay.equipment import (
+    all_own_exotics,
     best_owned_armor,
     best_owned_weapon,
     best_shop_upgrade,
 )
-from py_exodus.autoplay.policy import POLICY
-from py_exodus.constants import ArmorType, Profession, Status, WeaponType
+from py_exodus.autoplay.policy import POLICY, hold_all_cards
+from py_exodus.constants import Status
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import Party
@@ -412,7 +413,7 @@ def gold_has_a_use(party: Party) -> bool:
     """Raid for gold only while it will be spent: cards still to fetch, or
     return trips for stats still pending (user ruling 2026-11-22)."""
     living = [m for m in party.members if not m.is_disabled()]
-    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    has_all_cards = hold_all_cards(living)
     return not has_all_cards or return_trip_cost(party) > 0
 
 
@@ -422,7 +423,7 @@ def saving_target(party: Party) -> int:
     if not gold_has_a_use(party):
         return 0
     living = [m for m in party.members if not m.is_disabled()]
-    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    has_all_cards = hold_all_cards(living)
     return (
         return_trip_gold(party)
         if has_all_cards
@@ -526,13 +527,9 @@ def prefer_ranged_weapons(party: Party) -> bool:
     living = [m for m in party.members if not m.is_disabled()]
     if not living:
         return True
-    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    has_all_cards = hold_all_cards(living)
     has_remaining_marks = all(every_living_has_mark(party, i) for i in (1, 2, 3))
-    has_exotics = all(
-        (m.weapon == WeaponType.EXOTIC or m.weapons.get(WeaponType.EXOTIC, 0) > 0)
-        and (m.armor == ArmorType.EXOTIC or m.armors.get(ArmorType.EXOTIC, 0) > 0)
-        for m in party.members
-    )
+    has_exotics = all_own_exotics(party.members)
     return not (has_all_cards and has_remaining_marks and has_exotics)
 
 
@@ -883,7 +880,7 @@ def trip_gold_target(party: Party) -> int:
     the cards trip and the trips before or between the marks (item 7, user
     2026-11-25), whose gold comes from slow grinding: ambrosia_trip_gold."""
     living = [m for m in party.members if not m.is_disabled()]
-    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    has_all_cards = hold_all_cards(living)
     if has_all_cards and death_gulch_marks_held(party):
         return return_trip_gold(party)
     return ambrosia_trip_gold(party)
@@ -896,7 +893,7 @@ def ambrosia_trip_due(party: Party) -> bool:
     living = [m for m in party.members if not m.is_disabled()]
     if not living or not all(m.marks[0] > 0 for m in party.members):
         return False
-    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    has_all_cards = hold_all_cards(living)
     if has_all_cards and POLICY.next_shrine_goal(party, POLICY.return_trip_steps(party)) is None:
         return False
     if len(living) < len(party.members) or party.gold < trip_gold_target(party):
@@ -974,16 +971,8 @@ def evaluate_goal(
         cur_map_id == 0
         and any(abs(party.x - tx) + abs(party.y - ty) <= 4 for tx, ty in ((33, 3), (19, 44)))
     )
-    has_exotics = all(
-        (m.weapon == WeaponType.EXOTIC or m.weapons.get(WeaponType.EXOTIC, 0) > 0)
-        and (m.armor == ArmorType.EXOTIC or m.armors.get(ArmorType.EXOTIC, 0) > 0)
-        for m in party.members
-    )
-    living_has_exotics = all(
-        (m.weapon == WeaponType.EXOTIC or m.weapons.get(WeaponType.EXOTIC, 0) > 0)
-        and (m.armor == ArmorType.EXOTIC or m.armors.get(ArmorType.EXOTIC, 0) > 0)
-        for m in living
-    )
+    has_exotics = all_own_exotics(party.members)
+    living_has_exotics = all_own_exotics(living)
 
     if (
         cur_map_id not in (13, 15, 16, 17, 18, 19, 20)
@@ -1025,7 +1014,7 @@ def evaluate_goal(
     ):
         return Goal.CURE_POISON
 
-    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
+    has_all_cards = hold_all_cards(living)
     # Every living member needs each mark (autoplay round 1, item 2).
     has_remaining_marks = all(every_living_has_mark(party, i) for i in (1, 2, 3))
 
