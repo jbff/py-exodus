@@ -3280,6 +3280,14 @@ class AutoPlayController:
         self._town_heal_visit = None
         return False
 
+    def _town_heal_wanted(self, screen, party) -> bool:
+        """What ``_town_heal_due`` would answer, leaving the visit's latch
+        as it is: for readers (the subgoal tracker), which must not change
+        how the party plays."""
+        if needs_heal(party, TOWN_REST_BELOW_PCT):
+            return True
+        return self._town_heal_visit == obj_serial(screen) and needs_heal(party)
+
     def _can_rest_indoors(self, party, goal: Goal) -> bool:
         """Would a town or castle actually heal the party? The same test the
         town handler uses to rest there: fed, not on an urgent errand, no

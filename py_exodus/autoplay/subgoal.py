@@ -510,7 +510,7 @@ class SubgoalTracker:
         if "_open_chest" in chain:
             return Subgoal("OPENING CHEST")
         if key == pygame.K_SPACE:
-            if ctrl._town_heal_due(screen, party):
+            if ctrl._town_heal_wanted(screen, party):
                 return Subgoal("RESTING", f"In: {_words(name)}")
             return Subgoal("WAITING")
         if map_id == 1 and any(ctrl._can_level_at_british(m) for m in party.members):
