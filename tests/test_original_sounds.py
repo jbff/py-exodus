@@ -1044,6 +1044,20 @@ def test_hand_more_than_the_giver_has(cues):
     assert cues.played == [sfx.ERROR]
 
 
+def test_hand_amount_is_never_negative(cues):
+    """Hand: "-5" hands 5 over (LW UInputNum's Absolute); it used to take 5
+    from the taker, below zero and past the giver's cap."""
+    from py_exodus.screens.member_prompts import prompt_hand
+    from py_exodus.ui.text_log import TextLog
+
+    log = TextLog()
+    party = _party(_member("A", food=10), _member("B", food=2))
+    prompt_hand(log, party)
+    for answer in ("1", "2", "F", "-5"):
+        log.submit_input(answer)
+    assert (party.members[0].food, party.members[1].food) == (5, 7)
+
+
 def test_readying_a_weapon_not_owned(cues, asset_mgr):
     """NOT OWNED!: $FF ($65B5 -> $5207)."""
     from py_exodus.screens.member_prompts import prompt_ready_weapon

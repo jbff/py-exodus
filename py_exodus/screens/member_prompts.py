@@ -261,7 +261,7 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
 
         def _move(attr: str, cap: int, raw: str) -> None:
             try:
-                value = int(raw.strip() or "0")
+                value = abs(int(raw.strip() or "0"))  # LW UInputNum: Absolute
             except ValueError:
                 value = 0
             # LairWare beeps at both (UltimaMain.c:1799-1807, 1826-1834, 1869-1877).
