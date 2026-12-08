@@ -785,7 +785,8 @@ def test_profession_equipment_tables_match_xml_and_town_join_gold(pygame_setup):
         assert PROFESSION_WEAPONS[prof] == expected_w, f"Weapon mismatch for {prof}"
         assert PROFESSION_ARMORS[prof] == expected_a, f"Armor mismatch for {prof}"
 
-    # Non-Dawn town (Britain) with 250g spread across members: J pools gold onto Fighter and buys 2H Sword
+    # Non-Dawn town (Britain) with 250g spread across members: J pools gold onto the Fighter, who buys
+    # the best-ranked weapon the 250g affords: the 60g Sling, which outranks the 250g 2H Sword.
     party = Party()
     party.add_member(Character("SHADOW", "M", Race.ELF, Profession.THIEF, weapon=WeaponType.SLING, armor=ArmorType.CLOTH, gold=100))
     party.add_member(Character("GRUMM", "M", Race.DWARF, Profession.FIGHTER, weapon=WeaponType.MACE, armor=ArmorType.CLOTH, gold=50))
@@ -799,10 +800,10 @@ def test_profession_equipment_tables_match_xml_and_town_join_gold(pygame_setup):
     ctrl = AutoPlayController(enabled=True)
     for _ in range(80):
         ctrl.step(sm)
-        if party.members[1].weapon == WeaponType.SWORD_2H:
+        if party.members[1].weapon == WeaponType.SLING:
             break
-    assert party.members[1].weapon == WeaponType.SWORD_2H
-    assert sum(m.gold for m in party.members) == 0
+    assert party.members[1].weapon == WeaponType.SLING
+    assert sum(m.gold for m in party.members) == 190
 
 
 def test_lord_british_levels_all_eligible_members_and_exits(pygame_setup):

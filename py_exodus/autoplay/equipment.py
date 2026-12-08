@@ -416,6 +416,10 @@ def best_shop_upgrade(
             if r > cur_w_rank and spendable_gold >= price:
                 if any(cnt > 0 and WEAPON_RANK.get(ow, 0) >= r for ow, cnt in m.weapons.items()):
                     continue
+                # The ladder is in price order, not rank order (the Sling
+                # outranks both swords): keep the best-ranked one.
+                if best_w is not None and r - cur_w_rank <= best_w.rank_gain:
+                    continue
                 best_w = ShopUpgrade(
                     member_idx=idx,
                     kind="weapon",
