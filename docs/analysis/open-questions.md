@@ -27,7 +27,7 @@ Standing rules for settling rules questions:
 **Housekeeping**
 - Profile a headless batch game and speed it up (section 17).
 - One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row): the `policy=` arguments the planner still passes around have one implementation and can be folded away.
-- Dead code sweep (2026-12-08). Done, about 600 lines of code and 370 lines of tests that only exercised them, with seeds 2, 5, 9 and 13 playing the same games before and after:
+- Dead code sweep (2026-12-08). Done, about 670 lines of code and 330 lines of tests that only exercised them, with seeds 2, 5, 9 and 13 playing the same games before and after:
   - the Java food and gold theft in a monster's blow and the monster ranged-attack routine with its GBC ship-fight cannon fire;
   - functions, constants and attributes nothing referenced (among them `arena.start_encounter`, `resolver.to_bcd`, the controller's `_rod_safe` and `_find_caster`, unused size constants);
   - monster definition fields nothing read (`ranged`, `ranged_hit_tile`, `teleports`, `divides`, `flies`, `resists`, `invincible` and others) and their camelCase aliases;
