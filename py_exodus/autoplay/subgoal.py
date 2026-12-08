@@ -570,6 +570,13 @@ class SubgoalTracker:
             return Subgoal("LEAVING DUNGEON", "Why: The MP Wait Ran Too Long")
         if getattr(ctrl, "_retreating", False):
             return Subgoal("TURNING BACK", "Why: Too Hurt to Go Deeper")
+        # A dungeon chest raid (dungeon_raid.step_dungeon_raid) moves through
+        # the controller's own helpers, so the call chain does not show it.
+        raid_z = getattr(ctrl, "_raid_visit_max_z", None)
+        if getattr(ctrl, "_raid_visit_state", None) is st and raid_z is not None:
+            if getattr(ctrl, "_raid_retreating", False):
+                return Subgoal("TURNING BACK", "Why: Too Hurt to Raid On")
+            return Subgoal("RAIDING CHESTS", f"Levels: 1 to {raid_z + 1}")
         if dmap is not None:
             fountains = ctrl._fountain_goals(party, dmap, st.z, (st.x, st.y))
             if fountains:

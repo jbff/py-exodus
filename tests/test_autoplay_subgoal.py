@@ -176,6 +176,25 @@ def test_dungeon_descends_to_the_mark(monkeypatch):
     assert sub.label == "WAITING FOR MP"
 
 
+def test_a_dungeon_chest_raid_is_named(monkeypatch):
+    """The raid moves through _move_lit like any dungeon walk: it is told
+    apart by the visit's raid depth, not by the call chain."""
+    party = readied_party()
+    monkeypatch.setattr(subgoal, "evaluate_goal", lambda p, map_id=None, **_k: Goal.GRIND_AND_LEVEL)
+    state = SimpleNamespace(dmap=_DMap({}), x=1, y=1, z=0)
+    screen = DungeonScreen(party=party, state=state)
+    ctrl = _ctrl(_raid_visit_state=state, _raid_visit_max_z=2)
+    monkeypatch.setattr(ctrl, "_fountain_goals", lambda *a, **k: set())
+    sub = _describe(ctrl, screen, ("_move_lit", "_step_dungeon"), map_id=15, z=0)
+    assert sub == Subgoal("RAIDING CHESTS", "Levels: 1 to 3")
+    ctrl._raid_retreating = True
+    assert _describe(ctrl, screen, ("_move_lit", "_step_dungeon"), map_id=15).label == "TURNING BACK"
+    # Another visit, or one that is no raid, keeps the plain label.
+    ctrl._raid_retreating = False
+    ctrl._raid_visit_max_z = None
+    assert _describe(ctrl, screen, ("_move_lit", "_step_dungeon"), map_id=15).label == "LEAVING DUNGEON"
+
+
 def test_plural_monster_names():
     assert subgoal.plural("Orc") == "Orcs"
     assert subgoal.plural("Thief") == "Thieves"
