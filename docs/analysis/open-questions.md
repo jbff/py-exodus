@@ -12,6 +12,7 @@ Standing rules for settling rules questions:
 **Rules**
 - known-differences.md, entry by entry (section 8).
 - Exodus's vanquishing burst under the C64 tiles (section 13).
+- Negate Time in combat: whose powder, and does it cost the turn (section 19).
 
 **Autoplay**
 - Dungeon raids: the surface picks the shallow raid when food is 75-89, and the dungeon picks the depth again without looking at food (section 18).
@@ -25,7 +26,7 @@ Standing rules for settling rules questions:
 - The wipes left in the standard party's batches: early, with pirate ships near (DODGING FIRE, then a Thief crew), and broke and starving in mid-game; the Cleric is the lowest level in most of them.
 
 **Housekeeping**
-- Code review of the rest of the code, one area at a time: `py_exodus/combat`, `entities`, `screens`, `world`, `ui`, then the top-level modules (`py_exodus/autoplay` was reviewed 2026-12-08, section 18).
+- Code review of the rest of the code (`py_exodus/combat`, `entities`, `screens`, `world`, `ui`, the top-level modules): done 2026-12-08, section 19.
 - After that, in this order (user, 2026-12-08): finish pruning (`uvx ruff check py_exodus --select F401,F841`, then the vulture list by hand); a 100-seed dungeon-mode baseline on the cleaned code for the README's results table; the profile and speed work of section 17; a short review of the speed diff. The autoplay and rules items above wait until then, so the baseline is run once.
 - "Truly random" party stats are not uniform, and two hand-written path floods remain in the controller (section 18).
 - Profile a headless batch game and speed it up (section 17).
@@ -235,3 +236,22 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
   - "Truly random" party stats (`party_gen.random_stats`) are not uniform: splits with tied cut points come up a third to a sixth as often. Every result is valid. A fix changes which party each party seed gives.
   - The Exodus castle fallback flood and the Death Gulch guard flood in the controller still spell out the passability rule by hand instead of calling `nav.passable_fn`.
 
+## 19. Review of the rest of the code (2026-12-08)
+Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui` and the top-level modules. The drawing code (the intro, the Book, the panels, the fonts) and the asset and sound tables got a static check and a skim, not a line-by-line read.
+- **Fixed 2026-12-08** (the full suite after each; seeds 2, 5, 9 and 13 in dungeon mode play the same games):
+  - Ashes again, outside autoplay: the party's and the arena's "living" helpers counted a member in ashes, the cast prompt offered one, a chest's bomb trap and a fire or lava step damaged one (which turned ashes into a dead member), the red-hot rod branded one (ruling D-26 now covers ashes), and the combat board drew one.
+  - A monster's spell that the armour roll stops read HIT!; it reads MISSED!.
+  - A horse left in a town vanished, and a ship or horse left there could not be boarded again. Either stays for the visit.
+  - A negative number at a shop gave gold away: -5 plates at the tavern paid the buyer and took food, a negative AMOUNT at the weapon and armour shops took items and paid for them (or sold below zero), and a negative Hand amount took from the taker. Every one takes the number's size, as LairWare's number prompt does. The tavern's plates also need the gold now and stop at 9999 food.
+  - An opened or stolen chest tile became a "floor" with the forest's tile index in three places (the overworld, the towns, APPAR UNEM). All use the real floor tile.
+  - Saves were written in place: a crash or a full disk part-way left a file that would not load. They are written beside the old save, which they then replace.
+  - A crashed game closed with no error and exit code 0 (the exit sat in a `finally`). The error shows.
+  - `MapNpc.vendor` named a type the module never imported.
+- **Open (rules): Negate Time in combat.** py-exodus spends the first powder any member holds and the caster keeps the turn (set 2026-11-14 from the GBC port). LairWare (UltimaSpellCombat.c:1057-1060) spends the active member's own powder and ends the turn either way. The C64 notes do not cover it.
+- **Seen, not changed:**
+  - The roster screen saves only at [P], Embark and Disperse: a character created or deleted and then Esc is not kept.
+  - Typed stats may total under 50; the arrow keys insist on all 50.
+  - A save that cannot be read sends Journey Onward to the roster without saying why.
+  - `_trigger_combat` on the overworld and in the dungeon swallows every error.
+  - About 47 tests still stub `randrange` where the roll may now use `randint`.
+  - For the pruning pass: `DungeonState.spell_exit` builds a `label` nothing reads; `spell_menu.letter_resolution` works out a map type it never uses.
