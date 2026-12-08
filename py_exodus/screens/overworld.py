@@ -799,8 +799,7 @@ class OverworldScreen(BaseScreen):
         the chest under the party's feet is the one opened, with no direction
         step and no adjacency scan. Non-digit input logs nothing; the keydown
         still consumes a turn on the party's tile."""
-        from py_exodus.assets import TileDef
-        from py_exodus.world.chests import ChestNotFound, open_chest, take_chest_object
+        from py_exodus.world.chests import ChestNotFound, floor_tile, open_chest, take_chest_object
 
         def _on_who(who_str: str) -> None:
             member = self._parse_member(who_str)
@@ -829,7 +828,7 @@ class OverworldScreen(BaseScreen):
                     self.error_tone()  # NotHere, UltimaMain.c:1612
                     self._finish_turn(None)  # no standing effect (LW ValidDir)
                     return
-                self.game_map.set_tile(px, py, TileDef(index=3, name="floor"))
+                self.game_map.set_tile(px, py, floor_tile())
 
             # A chest trap (gas) can leave the whole party dead: route game
             # over. The chests pipeline does not raise today; the try/except

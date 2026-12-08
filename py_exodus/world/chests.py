@@ -40,6 +40,14 @@ class ChestOpenResult(list):
         self.item_lines: list[str] = []
 
 
+def floor_tile():
+    """The floor an opened or stolen chest tile becomes (LairWare
+    ``PutXYVal(0x20, ...)``: tile 8)."""
+    from py_exodus.assets import TileDef
+
+    return TileDef(index=8, name="floor", rule="floors")
+
+
 def take_chest_object(party: Party, x: int, y: int, game_map: Any = None) -> dict:
     """Pop the chest dynamic object exactly at (x, y) and return it.
 

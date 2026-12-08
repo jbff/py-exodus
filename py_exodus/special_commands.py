@@ -15,7 +15,7 @@ import random
 from typing import TYPE_CHECKING
 
 from py_exodus.audio import cue
-from py_exodus.assets import MAP_NAME_TO_ID, TileDef
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
     ArmorType,
     Direction,
@@ -153,8 +153,7 @@ def do_steal(
         # No Alarm: LairWare's own sound (user ruling 2026-12-01).
         return [WATCH_OUT]
 
-    floor = TileDef(index=8, name="floor", rule="floors")
-    game_map.set_tile(chest[0], chest[1], floor)  # PutXYVal(0x20, ...)
+    game_map.set_tile(chest[0], chest[1], chests.floor_tile())  # PutXYVal(0x20, ...)
     booty = chests.ChestOpenResult()
     chests.chest_booty(member, booty)  # GetChest(2, chnum): booty, no trap
     return list(booty)

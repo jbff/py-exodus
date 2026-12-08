@@ -1130,9 +1130,9 @@ class TownScreen(BaseScreen):
         the chest under the party's feet is the one opened (a chest *tile* is
         replaced with floor). Non-digit input logs nothing; the keydown still
         consumes a turn on the party's tile."""
-        from py_exodus.assets import TileDef
         from py_exodus.world.chests import (
             ChestNotFound,
+            floor_tile,
             open_chest,
             take_chest_object,
         )
@@ -1164,7 +1164,7 @@ class TownScreen(BaseScreen):
                     self.error_tone()  # NotHere, UltimaMain.c:1612
                     self._finish_turn(None)  # no standing effect (LW ValidDir)
                     return
-                self.game_map.set_tile(px, py, TileDef(index=3, name="floor"))
+                self.game_map.set_tile(px, py, floor_tile())
 
             # A chest trap (gas) can leave the whole party dead: route game
             # over. The chests pipeline does not raise today; the try/except

@@ -906,9 +906,9 @@ def _apply_spell_effect(
                     if _appar_unem_fizzle():
                         # EXECUTED (Task 4): effect-branch fizzle (see above).
                         return SpellResult(success=False, message="FAILED!", spell=spell)
-                    from py_exodus.assets import TileDef
+                    from py_exodus.world.chests import floor_tile
 
-                    world_map.set_tile(px, py, TileDef(index=3, name="floor"))
+                    world_map.set_tile(px, py, floor_tile())
                     lines.extend(open_chest(party, member, dungeon=False, disarmed=True))
                     opened = True
 
