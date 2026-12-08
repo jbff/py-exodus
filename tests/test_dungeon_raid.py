@@ -225,3 +225,21 @@ def test_step_dungeon_raid_exits_on_low_food_or_gold_ceiling(pygame_setup, monke
         m.level = 25
     key = step_dungeon_raid(ctrl, sm, screen, dmap, party, DungeonTile.LADDER_UP)
     assert key == pygame.K_k
+
+
+def test_the_kings_trip_stocks_torches_for_the_raid_it_turns_into():
+    """User ruling 2026-12-08: in dungeon raid mode the Mark of Kings trip
+    stays to raid Dardin's first levels, so it carries the shallow raid's
+    torches, not only the Mark trip's."""
+    from py_exodus.autoplay import planner
+
+    assert planner.TORCHES_KINGS_RAID == TIER_SHALLOW.torch_stock > planner.TORCHES_KINGS_TRIP
+    party = _equip_exotics(build_party(), level=5, gold=2000, food=300, torches=0)  # nothing to outfit
+    for m in party.members:
+        m.marks[0] = 0
+        m.exp = 450
+    party.members[0].torches = planner.TORCHES_KINGS_TRIP  # 8: enough for the Mark alone
+    assert evaluate_goal(party, 0, raid_strategy="death-gulch") == Goal.GET_MARK_KINGS
+    assert evaluate_goal(party, 0, raid_strategy="dungeon") == Goal.BUY_TORCHES
+    party.members[0].torches = planner.TORCHES_KINGS_RAID
+    assert evaluate_goal(party, 0, raid_strategy="dungeon") == Goal.GET_MARK_KINGS

@@ -119,6 +119,11 @@ GUILD_TOWN_IDS = frozenset({6, 7, 11, 12})
 # (the Kings mark) p95 3, max 4. The guild sells 5 for 30 gold.
 TORCHES_DEEP_TRIP = 30
 TORCHES_KINGS_TRIP = 8
+# In dungeon raid mode the Kings trip stays in Dardin's Pit to raid the
+# chests of its first three levels (user ruling 2026-12-08: keep that raid,
+# and stock for it before the trip): the shallow raid's torch stock
+# (dungeon_raid.TIER_SHALLOW.torch_stock; a test holds the two together).
+TORCHES_KINGS_RAID = 10
 TORCH_PACK_PRICE = 30
 # Card trips budget the same 8 (user live trace 2026-11-22): the Moons card
 # alone sits behind (45,17), (50,6) and (11,6), and the exit rule fires on
@@ -1065,7 +1070,8 @@ def evaluate_goal(
         if cur_map_id not in (13, 15, 16, 17, 18, 19, 20):
             # No gems: peering a gem on every dungeon level was a conceit,
             # removed (user 2026-11-23); navigation never needed it.
-            if wants_torches(party, TORCHES_KINGS_TRIP):
+            kings_torches = TORCHES_KINGS_RAID if raid_strategy == "dungeon" else TORCHES_KINGS_TRIP
+            if wants_torches(party, kings_torches):
                 return Goal.BUY_TORCHES
         return Goal.GET_MARK_KINGS
 

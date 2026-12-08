@@ -14,7 +14,7 @@ Standing rules for settling rules questions:
 - Exodus's vanquishing burst under the C64 tiles (section 13).
 
 **Autoplay**
-- Dungeon raid depth: a Mark trip into Dardin's Pit turns into a chest raid, and the low-food shallow raid goes deep anyway. The fix is built but changes play; the user decides (section 18).
+- Dungeon raids: the surface picks the shallow raid when food is 75-89, and the dungeon picks the depth again without looking at food (section 18).
 - A party stranded on Death Gulch's strip with no keys starves waiting for a pirate ship; 3 of 100 Death Gulch-mode games, none in dungeon mode (section 14). The ships sit still because the original's chase step snags them (section 14); no fix chosen.
 - Indoor resting for a party with no Sanctu caster (section 11).
 - Across-the-counter steal raids (section 12).
@@ -229,20 +229,8 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
   - Death Gulch's bribe check flooded with the wanderers as walls, so a thief in a corridor could cost a needless bribe (Death Gulch-mode seeds 2 and 5 unchanged).
   - A dungeon chest raid was labelled LEAVING DUNGEON; it reads RAIDING CHESTS.
   - Cleanup: one standard-party builder and one `run_seed` call in the batch; the planner's old profession-keyed shrine tables removed; one helper each for "holds all four cards" and "owns both Exotics".
-- **Open, the user decides: dungeon raid depth.** Built on the local branch `raid-tier-visit` (not on master), because both halves change play:
-  - (a) On master a visit to Dardin's Pit for the Mark of Kings turns into a chest raid of levels 1-3 once the Mark is touched (a party of about level 5, no Exotics, 8 torches), and any Mark visit to the Mines raids to level 8, with none of the surface checks (health, poison, food, torches, cooldown).
-  - (b) On master the surface picks the shallow raid when food is 75-89, and the dungeon then picks the depth again without looking at food, so the party goes to levels 4-7 anyway.
-  - The branch carries the tier chosen on the surface into the visit; a visit not entered to raid does not raid.
-  - Four seeds, steps to the win (all won in every variant):
-
-    | Seed | master | (b) only | (a) and (b) |
-    |---|---|---|---|
-    | 2 | 86,451 | 86,451 | 78,478 |
-    | 5 | 60,897 | 73,675 | 76,358 |
-    | 9 | 56,667 | 58,903 | 62,250 |
-    | 13 | 65,360 | 65,360 | 76,267 |
-
-    Both "defects" seem to help these games: the early raid brings gold, and the deep raid on low food pays. Four seeds cannot say more; a 100-seed set would.
+- **Decided 2026-12-08 (user): the Mark of Kings trip keeps its chest raid** of Dardin's levels 1-3, and the trip is stocked for it. In dungeon mode the trip now wants the shallow raid's 10 torches, not the Mark trip's 8 (torches come in fives, so most games already carried 10; seeds 2, 5, 9 and 13 unchanged). In those four games the visit took 700 to 1,000 steps, brought 1,000 to 1,200 gold, cost 16 to 21 food and nobody dropped under 198 HP. Without the raid three of the four games were slower (seed 2: 86,451 to 78,478 steps; 5: 60,897 to 76,358; 9: 56,667 to 62,250; 13: 65,360 to 76,267).
+- **Open: the low-food shallow raid goes deep.** The surface picks the shallow raid when the lowest food is 75-89; inside, the depth is picked again without looking at food, so the party raids levels 4-7 and leaves only under 25 food. Holding the visit to the surface's choice was tried: seeds 2 and 13 unchanged, seed 5 slower (60,897 to 73,675 steps), seed 9 slower (56,667 to 58,903); all four won either way. Not changed.
 - **Open, small:**
   - "Truly random" party stats (`party_gen.random_stats`) are not uniform: splits with tied cut points come up a third to a sixth as often. Every result is valid. A fix changes which party each party seed gives.
   - The Exodus castle fallback flood and the Death Gulch guard flood in the controller still spell out the passability rule by hand instead of calling `nav.passable_fn`.
