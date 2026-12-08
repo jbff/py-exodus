@@ -401,7 +401,7 @@ class CombatArena:
     def _on_board(member) -> bool:
         """LW: Good or Poisoned members stand on the board; a member who
         dies leaves it (UltimaSpellCombat.c:1239-1241)."""
-        return not member.is_dead() and getattr(member, "status", None) not in (Status.ASH, Status.ASHES)
+        return not member.is_disabled()
 
     def _board_positions(self) -> dict[int, tuple[int, int]]:
         """Tiles held by members still on the board (corpses hold none)."""
@@ -413,7 +413,7 @@ class CombatArena:
     def _get_living_party_members(self) -> list[PartyMember]:
         if hasattr(self.party, "living_members"):
             return self.party.living_members
-        return [m for m in self.party.members if not m.is_dead()]
+        return [m for m in self.party.members if not m.is_disabled()]
 
     def _find_first_eligible_member_idx(self) -> int:
         for i, member in enumerate(self.party.members):
@@ -427,7 +427,7 @@ class CombatArena:
         if member_idx >= len(self.party.members):
             return False
         member = self.party.members[member_idx]
-        if member.fled or member.is_disabled() or member.is_dead():
+        if member.fled or member.is_disabled():
             return False
         return True
 

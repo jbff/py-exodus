@@ -292,7 +292,7 @@ def cast_spell(
     active_party = party or getattr(caster, "party", None) or (arena.party if arena else None)
 
     # 3. Check caster incapacitation — REFUSED (Task 4)
-    if caster_char.is_dead() or caster_char.is_disabled() or caster_char.status in (Status.DEAD, Status.ASH, Status.ASHES):
+    if caster_char.is_disabled():
         return SpellResult(
             success=False,
             message="INCAPACITATED!",
@@ -1233,7 +1233,7 @@ def prompt_cast_party(
         if caster_m is None:
             return  # LairWare Cast: no such member ends the command quietly
 
-        if caster_m.is_dead():
+        if caster_m.is_disabled():  # dead or ashes (LairWare CheckAlive)
             text_log.add_message(INCAPACITATED)
             cue(sfx.ERROR)  # Cast's Incap, UltimaSpellCombat.c:52-54
             return

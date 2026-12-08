@@ -522,8 +522,9 @@ class Party:
 
     @property
     def living_members(self) -> list[PartyMember]:
-        """Return all party members that are alive."""
-        return [m for m in self.members if not m.is_dead()]
+        """The members who are alive: Good or Poisoned, not the dead or
+        ashes (LairWare CheckAlive, UltimaMain.c:2895-2903)."""
+        return [m for m in self.members if not m.is_disabled()]
 
 
     # --- Resources & Turn Actions ---

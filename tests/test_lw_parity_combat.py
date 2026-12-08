@@ -485,9 +485,9 @@ def test_combat_only_dragons_shoot(asset_mgr, monkeypatch):
     _place(arena, 0, (5, 9))
     wiz = arena.monsters[0]
     wiz.x, wiz.y = 5, 2
-    import random as _random
+    import py_exodus.combat.resolver as resolver
 
-    monkeypatch.setattr(_random, "randrange", lambda *a: 0)  # the magic draw fails
+    monkeypatch.setattr(resolver, "monster_magic_roll", lambda: False)  # the roll to cast fails
     res = arena._execute_single_monster_ai(wiz)
     assert res.action_type == "advance" and (wiz.x, wiz.y) == (5, 3)
 
