@@ -1,0 +1,1334 @@
+"""Magic & Spellcasting System for py-exodus (Ultima III).
+Supports all 32 classic Ultima III spells (16 Clerical Prayers, 16 Wizard Sorceries),
+validating profession permissions, MP costs, free-spell limits, and target conditions.
+Connects with tactical combat (CombatArena) and overworld/dungeon exploration.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import random
+from typing import TYPE_CHECKING, Any, Callable
+
+from py_exodus.audio import cue, spell_cast_sounds
+from py_exodus import debug
+from py_exodus.aura import AuraType
+from py_exodus.combat.resolver import (
+    c64_rand_below,
+    creature_wound_message,
+    kill_line,
+    trace_projectile_path,
+)
+from py_exodus.entities.character import EXP_CAP
+from py_exodus.constants import (
+    Direction,
+    MapType,
+    Profession,
+    Spell,
+    Status,
+    Transport,
+)
+from py_exodus import audio as sfx
+
+if TYPE_CHECKING:
+    from py_exodus.combat.arena import CombatArena, CombatMonster
+    from py_exodus.entities.character import Character
+    from py_exodus.entities.party import Party, PartyMember
+
+
+@dataclass
+class SpellResult:
+    """Outcome of casting a spell."""
+
+    success: bool
+    message: str = ""
+    damage: int = 0
+    healed: int = 0
+    targets_affected: int = 0
+    spell: Spell | None = None
+    target_pos: tuple[int, int] | None = None
+    projectile_path: list[tuple[int, int]] = field(default_factory=list)
+    hit: bool = False
+    # SEQUITU / SUR_ACRON-at-level-0 leave the dungeon; the owning screen
+    # performs the transition.
+    exit_dungeon: bool = False
+    # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): VIEDA renders the
+    # peer-gem view (GBC menucmd.c:1379-1390; LW UltimaSpellCombat.c
+    # corroboration) — the flag tells the calling screen to open it, the same
+    # convention as exit_dungeon.
+    open_gem_view: bool = False
+    # The cast's flash and sound play (C64): False for a spell that fails
+    # for the wrong place, which fails before any FX (except Dag Acron,
+    # Lib Rec, and Dor Acron on the eighth level).
+    cast_fx: bool = True
+    # Task 4 (2026-11-14 combat-interaction-parity): EXECUTED vs REFUSED.
+    # True (default) marks a cast that reached its effect branch — mana was
+    # spent and the attempt happened, even when success is False (LairWare
+    # UltimaSpellCombat.c:190-199, 248-265: a Repond or Pontori cast at the
+    # wrong monster type, or past its per-battle latch's missed 50% roll,
+    # is Failed() and the turn counts as spent). Only cast_spell's gates
+    # BEFORE the effect (unknown spell, incapacitation,
+    # profession, missing direction, mana, used free spell, NEGATE aura,
+    # location, restorative prevalidation) return executed=False — the
+    # refusal happened BEFORE anything ran, so the caster stays active.
+    executed: bool = True
+    # The board squares a field spell struck, in order (LairWare BigDeath /
+    # Necorp draw the ball and play $F7 on each, UltimaSpellCombat.c:
+    # 475-521): the combat screen bursts each one (combat.fx).
+    struck: list[tuple[int, int]] = field(default_factory=list)
+
+
+# Spell name and synonym lookup table
+SPELL_ALIASES: dict[str, Spell] = {
+    # Cleric spells & aliases
+    "SANCTU": Spell.SANCTU,
+    "PURITU": Spell.ALCORT,
+    "ALCORT": Spell.ALCORT,
+    "SURMAND": Spell.SANCTU_MANI,
+    "SANCTU_MANI": Spell.SANCTU_MANI,
+    "SANCTUMANI": Spell.SANCTU_MANI,
+    "ANCRON": Spell.SURMANDUM,
+    "SURMANDUM": Spell.SURMANDUM,
+    "APPAR UNM": Spell.ANJU_SERMANI,
+    "APPAR_UNM": Spell.ANJU_SERMANI,
+    "ANJU_SERMANI": Spell.ANJU_SERMANI,
+    "ANJUSERMANI": Spell.ANJU_SERMANI,
+    "PONTORI": Spell.PONTORI,
+    "APPAR_UNEM": Spell.APPAR_UNEM,
+    "APPARUNEM": Spell.APPAR_UNEM,
+    "LUMINA": Spell.LUMINAE,
+    "LUMINAE": Spell.LUMINAE,
+    "REC_SU": Spell.REC_SU,
+    "RECSU": Spell.REC_SU,
+    "REC_DU": Spell.REC_DU,
+    "RECDU": Spell.REC_DU,
+    "LIB_REC": Spell.LIB_REC,
+    "LIBREC": Spell.LIB_REC,
+    "SEQUITU": Spell.SEQUITU,
+    "SOMINAE": Spell.SOMINAE,
+    "DAG LUMINA": Spell.SOMINAE,
+    "DAG_LUMINA": Spell.SOMINAE,
+    "VIEDA": Spell.VIEDA,
+    "EXCUUN": Spell.EXCUUN,
+    "ZXKUQYB": Spell.ZXKUQYB,
+    # Wizard spells & aliases
+    "REPOND": Spell.REPOND,
+    "MITTAR": Spell.MITTAR,
+    "LORUM": Spell.LORUM,
+    "DOR_ACRON": Spell.DOR_ACRON,
+    "DORACRON": Spell.DOR_ACRON,
+    "SUR_ACRON": Spell.SUR_ACRON,
+    "SURACRON": Spell.SUR_ACRON,
+    "FULGAR": Spell.FULGAR,
+    "DAG_ACRON": Spell.DAG_ACRON,
+    "DAGACRON": Spell.DAG_ACRON,
+    "MENTAR": Spell.MENTAR,
+    "DAG_LORUM": Spell.DAG_LORUM,
+    "DAGLORUM": Spell.DAG_LORUM,
+    "FAL_DIVI": Spell.FAL_DIVI,
+    "FALDIVI": Spell.FAL_DIVI,
+    "NOXUM": Spell.NOXUM,
+    "DECORP": Spell.DECORP,
+    "ALTAIR": Spell.ALTAIR,
+    "ZOMM": Spell.ALTAIR,
+    "DAG_MENTAR": Spell.DAG_MENTAR,
+    "DAGMENTAR": Spell.DAG_MENTAR,
+    "NECORP": Spell.NECORP,
+    "UNSPEAKABLE": Spell.UNSPEAKABLE,
+}
+
+
+
+DIRECTIONAL_SPELLS = {
+    Spell.MITTAR,
+    Spell.FULGAR,
+    Spell.MENTAR,
+    Spell.DECORP,
+    Spell.EXCUUN,
+    Spell.APPAR_UNEM,
+}
+
+# The spells whose effect is a directional bolt. APPAR_UNEM's effect
+# reads the caster's own tile, so it casts without ever asking for a
+# direction (USER RULING 2026-11-11).
+PROJECTILE_SPELLS = {Spell.MITTAR, Spell.FULGAR, Spell.MENTAR, Spell.DECORP, Spell.EXCUUN}
+
+# Spells that do not end the caster's turn — the caster acts again:
+# dungeon/surface/dungeon-screen spells.
+# FAL_DIVI is not here: LairWare's case 9 casts a cleric spell and the
+# combat loop goes on to plrdone, spending the turn (ledger P-20). DAG_LORUM
+# is not here: LairWare's case 8 is an ordinary cast that spends the turn.
+# ALTAIR is not here: LairWare's Altair (UltimaSpellCombat.c:238) is an
+# ordinary cast and the combat loop goes on to plrdone, spending the turn.
+NO_TURN_SPELLS = {
+    Spell.LORUM,
+    Spell.DAG_ACRON,
+    Spell.REC_SU,
+    Spell.REC_DU,
+    Spell.SUR_ACRON,
+    Spell.DOR_ACRON,
+    Spell.LIB_REC,
+    Spell.SEQUITU,
+    Spell.VIEDA,
+    Spell.LUMINAE,
+    Spell.SOMINAE,
+}
+
+TARGETED_MEMBER_SPELLS = {
+    Spell.SANCTU,
+    Spell.ALCORT,
+    Spell.SANCTU_MANI,
+    Spell.SURMANDUM,
+    Spell.ANJU_SERMANI,
+}
+
+
+def get_castable_spell_types(profession: Profession | str) -> list[str]:
+    """Return list of spell disciplines ('wizard', 'cleric') this profession can cast."""
+    if isinstance(profession, str):
+        try:
+            profession = Profession(profession.lower())
+        except ValueError:
+            return []
+    types: list[str] = []
+    if profession in (
+        Profession.DRUID,
+        Profession.ALCHEMIST,
+        Profession.RANGER,
+        Profession.WIZARD,
+        Profession.LARK,
+    ):
+        types.append("wizard")
+    if profession in (
+        Profession.DRUID,
+        Profession.RANGER,
+        Profession.ILLUSIONIST,
+        Profession.CLERIC,
+        Profession.PALADIN,
+    ):
+        types.append("cleric")
+    return types
+
+
+def resolve_spell(
+    spell: Spell | str,
+    spell_type: str | None = None,
+    caster: Character | PartyMember | None = None,
+) -> Spell | None:
+    """Resolve a Spell enum or string name/alias to a Spell."""
+    if isinstance(spell, Spell):
+        return spell
+    if not isinstance(spell, str):
+        return None
+
+    key = spell.strip().upper().replace("-", "_")
+
+    # If spell_type is not given, attempt to infer from caster's single discipline
+    if spell_type is None and caster is not None:
+        caster_char = getattr(caster, "character", caster)
+        prof = getattr(caster_char, "profession", None)
+        if prof is not None:
+            disciplines = get_castable_spell_types(prof)
+            if len(disciplines) == 1:
+                spell_type = disciplines[0]
+
+    # Full spell name or alias check first (exact name match)
+    if key in SPELL_ALIASES:
+        return SPELL_ALIASES[key]
+
+    # If discipline is specified, look for matching code or name within that discipline
+    if spell_type:
+        st = spell_type.strip().lower()
+        for s in Spell:
+            if s.spell_type.lower() == st and (s.name == key or s.code == key):
+                return s
+
+    # Fallback search across all spells
+    for s in Spell:
+        if s.name == key or s.code == key:
+            return s
+
+    return None
+
+
+def cast_spell(
+    spell: Spell | str,
+    caster: Character | PartyMember,
+    target_dir: Direction | str | None = None,
+    arena: CombatArena | None = None,
+    world_map: Any | None = None,
+    target_member: Character | PartyMember | None = None,
+    party: Party | None = None,
+    spell_type: str | None = None,
+    position: tuple[int, int] | None = None,
+    occupied: Callable[[int, int], bool] | None = None,
+    cleric_spell: Spell | None = None,
+    _via_fal_divi: bool = False,
+    misplaced: bool = False,
+) -> SpellResult:
+    """Cast a spell by caster, validating MP, profession, target, and location.
+
+    ``misplaced`` tells it the prompt flow found the spell (for Fal Divi,
+    its cleric spell) barred in this place (spell_menu.castable_here) when
+    ``world_map`` cannot say.
+
+    ``cleric_spell`` is FAL_DIVI's ClericChoose letter: LairWare case 9
+    (UltimaSpellCombat.c:231-235) has the same caster cast it through
+    ProcessMagic once Fal Divi's own MP is spent (ledger P-20).
+
+    ``position`` is the caster's tile on ``world_map`` when it is not the
+    party's x/y (a town: the avatar walks the town map while party.x/y keep
+    the overworld tile it was entered from). ``occupied(x, y)`` tells DAG
+    ACRON which surface tiles hold a monster or an object.
+    """
+    # 1. Resolve spell enum
+    resolved_spell = resolve_spell(spell, spell_type=spell_type, caster=caster)
+    if resolved_spell is None:
+        # REFUSED (Task 4): nothing resolved — nothing to execute.
+        return SpellResult(success=False, message=f"Unknown spell: {spell}", executed=False)
+
+    # 2. Extract underlying Character and party
+    caster_char: Character = getattr(caster, "character", caster)
+    target_char: Character = getattr(target_member, "character", target_member) if target_member else caster_char
+    active_party = party or getattr(caster, "party", None) or (arena.party if arena else None)
+
+    # 3. Check caster incapacitation — REFUSED (Task 4)
+    if caster_char.is_dead() or caster_char.is_disabled() or caster_char.status in (Status.DEAD, Status.ASH, Status.ASHES):
+        return SpellResult(
+            success=False,
+            message="INCAPACITATED!",
+            spell=resolved_spell,
+            executed=False,
+        )
+
+    # 4. Check profession permission — REFUSED (Task 4)
+    profession = caster_char.profession
+    if not resolved_spell.can_cast(profession) and not _via_fal_divi:
+        prof_name = profession.value.capitalize() if isinstance(profession, Profession) else str(profession)
+        return SpellResult(
+            success=False,
+            message="NOT A MAGE!",
+            spell=resolved_spell,
+            executed=False,
+        )
+
+    # Direction for the cast: the direction requirement is checked before
+    # the mana check. APPAR_UNEM is exempt (USER RULING 2026-11-11): its
+    # effect ignores the value.
+    dir_val: Direction | None = None
+    if target_dir is not None:
+        dir_val = target_dir if isinstance(target_dir, Direction) else Direction.from_name_or_key(target_dir)
+
+    # The wrong place for the spell (C64 ULT3 $53E3-$57EF, USER RULING
+    # 2026-12-04, ledger P-14): the C64 takes the MP first and then prints
+    # FAILED! ($57EF, SFX $FA) for a spell cast where it cannot work, so
+    # the MP is spent. A misplaced cast asks for no direction or target.
+    wrong_place = (misplaced and resolved_spell != Spell.FAL_DIVI) or _wrong_place(resolved_spell, arena, world_map, active_party)
+
+    if resolved_spell in PROJECTILE_SPELLS and dir_val is None and not wrong_place:
+        # REFUSED: no direction given — the cancel does NOT consume the
+        # turn.
+        return SpellResult(
+            success=False,
+            message="Thou must indicate a direction to cast the spell!",
+            spell=resolved_spell,
+            executed=False,
+        )
+
+    # 5. Check magic points — before free-spell use.
+    mp_cost = resolved_spell.cost
+    if caster_char.mp < mp_cost:
+        # REFUSED (Task 4): mana gate fires BEFORE any effect — the caster
+        # stays active (direct-API callers; prompt flows never hit it).
+        return SpellResult(
+            success=False,
+            message="M.P. TOO LOW!",
+            spell=resolved_spell,
+            executed=False,
+        )
+
+    # 7. NEGATE aura blocks all casting with mana unspent
+    aura = getattr(active_party, "aura", None)
+    if aura is not None and aura.get_type() == AuraType.NEGATE:
+        # REFUSED (Task 4): negation gate fires before the deduct.
+        return SpellResult(
+            success=False,
+            message="Spell is negated!",
+            spell=resolved_spell,
+            executed=False,
+        )
+
+    # 9. Sanctu and Sanctu Mani have no target check (C64 $5668/$571F ->
+    # $5677 HEAL WHOM?- -> $6FCF; user ruling 2026-12-04): the MP is spent
+    # and the heal is added whoever the target is. A member at full HP
+    # gains nothing; a dead or ashen one gains HP but stays as it is.
+
+    # 10. Deduct MP and flag free spell usage
+    caster_char.mp = max(0, caster_char.mp - mp_cost)
+
+    # C64 FAILED! after the MP (USER RULING 2026-12-04, ledger P-14): the
+    # wrong place (a combat spell out of combat, Surmandum or Anju Sermani
+    # in combat, a dungeon spell outside one, Dag Acron off the surface or
+    # at sea, Dor Acron / Rec Du on the eighth level), or the wrong target
+    # (Alcort on a member who is not poisoned, Surmandum on one who is not
+    # dead, Anju Sermani on one who is not ashes). LairWare does the same
+    # (UltimaSpellCombat.c:89-118 charges, then Failed()).
+    if wrong_place or _wrong_target(resolved_spell, target_char):
+        # C64 $5477-$5805: a wrong place fails at once, before any prompt
+        # and with no cast FX, except Dag Acron, Lib Rec and Dor Acron on
+        # the eighth level, which flash first; a wrong target was asked for
+        # and flashes first.
+        fx = not wrong_place or resolved_spell in (Spell.DAG_ACRON, Spell.LIB_REC) or (
+            # In a dungeon, Dor Acron's only wrong place is the eighth level.
+            resolved_spell == Spell.DOR_ACRON and _map_type_of(world_map) == MapType.DUNGEON
+        )
+        return _named(resolved_spell, SpellResult(
+            success=False, message="FAILED!", spell=resolved_spell, executed=True,
+            cast_fx=fx,
+        ))
+
+    if resolved_spell == Spell.FAL_DIVI:
+        return _named(resolved_spell, _fal_divi(
+            cleric_spell, caster, caster_char, target_dir, arena, world_map,
+            target_member, active_party, position, occupied, misplaced,
+        ))
+
+    # 11. Execute spell effect
+    return _named(resolved_spell, _apply_spell_effect(
+        spell=resolved_spell,
+        caster_char=caster_char,
+        target_char=target_char,
+        caster_entity=caster,
+        target_dir=dir_val,
+        arena=arena,
+        party=active_party,
+        world_map=world_map,
+        position=position,
+        occupied=occupied,
+    ))
+
+
+def _map_type_of(world_map: Any) -> MapType | None:
+    """The cast's map type (a DungeonState wrapper is unwrapped through
+    ``dmap``)."""
+    m_type = getattr(world_map, "map_type", None)
+    if m_type is None and hasattr(world_map, "dmap"):
+        m_type = getattr(world_map.dmap, "map_type", None)
+    if isinstance(m_type, str):
+        try:
+            m_type = MapType(m_type)
+        except ValueError:
+            m_type = None
+    return m_type
+
+
+def _wrong_place(spell: Spell, arena: Any, world_map: Any, party: Any) -> bool:
+    """True when the spell cannot work here (the C64 FAILED!s it after the
+    MP is taken): the location mask, Dag Acron aboard ship (C64 ``$0E ==
+    $16``; LairWare UltimaSpellCombat.c:212), Dor Acron / Rec Du on the
+    eighth level (C64 ``$23 >= 7``; LairWare DownLevel 594-597)."""
+    if arena is not None:
+        if not spell.can_cast_location(MapType.COMBAT):
+            return True
+    elif world_map is not None:
+        m_type = _map_type_of(world_map)
+        if m_type and not spell.can_cast_location(m_type):
+            return True
+    if spell == Spell.DAG_ACRON and getattr(party, "transport", None) == Transport.SHIP:
+        return True
+    if spell in (Spell.DOR_ACRON, Spell.REC_DU) and world_map is not None:
+        dmap = getattr(world_map, "dmap", None)
+        if dmap is not None and getattr(world_map, "z", 0) >= getattr(dmap, "levels", 8) - 1:
+            return True
+    return False
+
+
+def _wrong_target(spell: Spell, target_char: Any) -> bool:
+    """The C64's target checks (SPELLS.md): Alcort needs a poisoned member,
+    Surmandum a dead one, Anju Sermani one in ashes."""
+    status = getattr(target_char, "status", None)
+    if spell == Spell.ALCORT:
+        return status not in (Status.POISON, Status.POISONED)
+    if spell == Spell.SURMANDUM:
+        return status != Status.DEAD
+    if spell == Spell.ANJU_SERMANI:
+        return status not in (Status.ASH, Status.ASHES)
+    return False
+
+
+def _named(spell: Spell, res: SpellResult) -> SpellResult:
+    """An executed cast's lines: the spell's name, then what it did (LairWare
+    ProcessMagic, UltimaSpellCombat.c:104-116: PrintSpell after the MP)."""
+    from py_exodus.spell_menu import spell_name
+
+    res.message = "\n".join(p for p in (spell_name(spell), res.message) if p)
+    return res
+
+
+def _fal_divi(
+    cleric_spell: Spell | None,
+    caster: Any,
+    caster_char: Character,
+    target_dir: Direction | str | None,
+    arena: Any,
+    world_map: Any,
+    target_member: Any,
+    party: Party | None,
+    position: tuple[int, int] | None,
+    occupied: Callable[[int, int], bool] | None,
+    misplaced: bool = False,
+) -> SpellResult:
+    """LairWare Fal Divi (UltimaSpellCombat.c:231-235) after its 45 MP:
+
+        spellnum = ClericChoose();
+        ProcessMagic(chnum);
+
+    ProcessMagic (89-118) charges the cleric spell's MP, or prints "M.P.
+    too low!" (message 122) and stops; then the SAME caster casts it. Fal
+    Divi itself is spent either way (executed), so in combat it is the
+    caster's turn. No letter (a direct call without one) casts nothing.
+    """
+    if cleric_spell is None or getattr(cleric_spell, "spell_type", "") != "cleric":
+        return SpellResult(success=False, message="Cancelled.", spell=Spell.FAL_DIVI)
+    if cleric_spell.cost > caster_char.mp:
+        return SpellResult(success=False, message="M.P. TOO LOW!", spell=Spell.FAL_DIVI)
+    res = cast_spell(
+        spell=cleric_spell,
+        caster=caster,
+        target_dir=target_dir,
+        arena=arena,
+        world_map=world_map,
+        target_member=target_member,
+        party=party,
+        position=position,
+        occupied=occupied,
+        _via_fal_divi=True,
+        misplaced=misplaced,
+    )
+    res.executed = True
+    return res
+
+
+def _latch_name(spell: Spell) -> str:
+    """The arena's battle latch for Repond (g5521) or Pontori (g56E7)."""
+    return "repond_latch" if spell == Spell.REPOND else "pontori_latch"
+
+
+def _free_spell_roll_fails(spell: Spell, arena: Any) -> bool:
+    """LairWare UltimaSpellCombat.c:195-199 / 262-266: set the battle latch,
+    then ``if (RandNum(0, 255) < 128) { Failed(); return; }``.
+
+    A second Repond or Pontori in the same fight (the latch already set)
+    is FAILED! with the cast spent (C64 ``$54A1`` / ``$5667``, USER RULING
+    2026-12-04; it used to be refused beforehand)."""
+    if getattr(arena, _latch_name(spell), False):
+        return True
+    setattr(arena, _latch_name(spell), True)
+    return random.randrange(256) < 128
+
+
+def _repond_pontori_targets(spell: Spell, arena: Any) -> list[Any]:
+    """The living monsters REPOND (orcs, LW gMonType 0x30) or PONTORI (undead,
+    the skeleton, LW 0x32) can strike in this fight."""
+    out = []
+    for m in getattr(arena, "monsters", ()):
+        if m.is_dead:
+            continue
+        if spell == Spell.REPOND:
+            ok = m.tile == "orc"
+        else:
+            ok = bool(
+                getattr(getattr(m, "definition", None), "undead", False)
+                or getattr(m, "undead", False)
+            )
+        if ok:
+            out.append(m)
+    return out
+
+
+def _apply_spell_effect(
+    spell: Spell,
+    caster_char: Character,
+    target_char: Character,
+    caster_entity: Any,
+    target_dir: Direction | None,
+    arena: CombatArena | None,
+    party: Party | None,
+    world_map: Any | None = None,
+    position: tuple[int, int] | None = None,
+    occupied: Callable[[int, int], bool] | None = None,
+) -> SpellResult:
+    """Dispatch and execute specific spell mechanics."""
+    # --- Clerical Prayer Spells ---
+    if spell == Spell.SANCTU:
+        # C64 Sanctu ($5668): rand(20) (0-19) + 10 + the RNG's carry, so
+        # 11-30 (user ruling 2026-12-05, replacing LairWare's 10-30), clamped
+        # at missing HP. The roll is the C64's byte modulo 20 (user ruling
+        # 2026-12-08), a little low on average.
+        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(20) + 11)
+        target_char.hp += amount
+        return SpellResult(
+            success=True,
+            message="",
+            healed=amount,
+            spell=spell,
+        )
+
+    if spell == Spell.ALCORT:
+        target_char.status = Status.GOOD
+        return SpellResult(
+            success=True,
+            message="",
+            spell=spell,
+        )
+
+    if spell == Spell.SANCTU_MANI:
+        # C64 Sanctu Mani ($571F): rand(80) (0-79) + 20 + the RNG's carry, so
+        # 21-100 (user ruling 2026-12-05, replacing LairWare's 20-100),
+        # capped at max HP. The C64's BCD conversion turns a heal of 100 into
+        # 0; py-exodus heals the full 100. The roll is the C64's byte
+        # modulo 80 (user ruling 2026-12-08), a little low on average.
+        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(80) + 21)
+        target_char.hp += amount
+        return SpellResult(
+            success=True,
+            message="",
+            healed=amount,
+            spell=spell,
+        )
+
+    if spell == Spell.SURMANDUM:
+        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): 75% success leaves
+        # the target GOOD; on 25% failure the target crumbles to ASHES (no
+        # resurrect, no heal) instead of always resurrecting.
+        # (GBC menucmd.c:1337-1420; LW UltimaSpellCombat.c:349-353)
+        # LairWare UltimaSpellCombat.c:353 changes only 'D' -> 'G': the HP
+        # stays as it was (0 after a death), as at the healer (user ruling
+        # Q19; the port used to set 1).
+        if random.random() < 0.75:
+            target_char.status = Status.GOOD
+            return SpellResult(
+                success=True,
+                message="",
+                healed=0,
+                spell=spell,
+            )
+        target_char.status = Status.ASHES
+        # EXECUTED (Task 4): the 25% fizzle rolled INSIDE the effect branch
+        # (mana spent, target changed) — consumes despite success=False.
+        return SpellResult(
+            success=False,
+            message="FAILED!",
+            spell=spell,
+        )
+
+    if spell == Spell.ANJU_SERMANI:
+        # LairWare UltimaSpellCombat.c:374-375: 'A' -> 'G' with the HP left
+        # as it was (user ruling Q19), and the caster loses 5 WIS. The WIS
+        # floor at 0 stays (LW's unsigned byte wraps; ruled out as a bug).
+        target_char.status = Status.GOOD
+        caster_char.wis = max(0, caster_char.wis - 5)
+        return SpellResult(
+            success=True,
+            message="",
+            healed=0,
+            spell=spell,
+        )
+
+    if spell == Spell.PONTORI:
+        killed_count = 0
+        kill_lines: list[str] = []
+        struck: list[tuple[int, int]] = []
+        if arena is not None:
+            # LairWare UltimaSpellCombat.c:253-256: `if (gMonType != 0x32)
+            # { Failed(); return; }` before the g56E7 latch - the wrong type
+            # fails (the turn is spent) and leaves the latch alone.
+            if not _repond_pontori_targets(spell, arena):
+                return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
+            # LairWare UltimaSpellCombat.c:262-266: the latch is set, then
+            # the 50% roll; a miss is Failed() (the turn is spent).
+            if _free_spell_roll_fails(spell, arena):
+                return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
+            # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the kill is level-
+            # independent; each eligible undead dies on its own 75% roll
+            # ((rnd)&0x03 != 0) via lethal damage against its CURRENT hp (the
+            # rolled per-battle HP can exceed basehp). Kills keep the
+            # established death-pos/EXP path. (GBC battle.c:821-844,
+            # 1043-1053,1225-1239; LW UltimaSpellCombat.c:192-268,475-495)
+            for m in list(arena.monsters):
+                is_undead = (
+                    getattr(getattr(m, "definition", None), "undead", False)
+                    or getattr(m, "undead", False)
+                )
+                if (
+                    is_undead
+                    and not m.is_dead
+                    and (random.randrange(256) & 0x03) != 0
+                ):
+                    struck.append((m.x, m.y))
+                    m.take_damage(m.hp)
+                    if m.is_dead:
+                        arena.last_monster_death_pos = (m.x, m.y)
+                        # XP flows with the kill path (killbaddie)
+                        caster_char.exp = min(
+                            EXP_CAP, caster_char.exp + getattr(m, "exp", 0)
+                        )
+                        killed_count += 1
+                        kill_lines.append(_kill_line(m))
+            return SpellResult(
+                success=True,
+                message="\n".join(kill_lines),
+                targets_affected=killed_count,
+                spell=spell,
+                struck=struck,
+            )
+        return SpellResult(success=True, spell=spell)
+
+    if spell == Spell.REPOND:
+        killed_count = 0
+        kill_lines = []
+        struck = []
+        if arena is not None:
+            # LairWare UltimaSpellCombat.c:191: `(gMonType != 0x30)` fails
+            # before the g5521 latch is touched.
+            if not _repond_pontori_targets(spell, arena):
+                return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
+            # LairWare UltimaSpellCombat.c:195-199: latch, then the 50% roll.
+            if _free_spell_roll_fails(spell, arena):
+                return SpellResult(success=False, message="FAILED!", spell=spell, executed=True)
+            # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the
+            # 75%-per-monster kill roll (LW BigDeath), level-independent, but
+            # only the single tile "orc" is eligible (the port's goblinoid set
+            # is kept). (GBC battle.c:821-844,1225-1239; LW
+            # UltimaSpellCombat.c:192-268,475-495)
+            for m in list(arena.monsters):
+                if (
+                    m.tile == "orc"
+                    and not m.is_dead
+                    and (random.randrange(256) & 0x03) != 0
+                ):
+                    struck.append((m.x, m.y))
+                    m.take_damage(m.hp)
+                    if m.is_dead:
+                        arena.last_monster_death_pos = (m.x, m.y)
+                        caster_char.exp = min(
+                            EXP_CAP, caster_char.exp + getattr(m, "exp", 0)
+                        )
+                        killed_count += 1
+                        kill_lines.append(_kill_line(m))
+            return SpellResult(
+                success=True,
+                message="\n".join(kill_lines),
+                targets_affected=killed_count,
+                spell=spell,
+                struck=struck,
+            )
+        return SpellResult(success=True, spell=spell)
+
+    # Directional projectile attacks (MITTAR, FULGAR, MENTAR, DECORP, EXCUUN).
+    # APPAR_UNEM shares the direction *prompt* but is a chest spell, not a bolt.
+    if spell in PROJECTILE_SPELLS:
+        return _apply_projectile_attack(spell, caster_char, caster_entity, target_dir, arena)
+
+    # Mass group damage spells (NOXUM, DAG_MENTAR, NECORP, ZXKUQYB, UNSPEAKABLE)
+    if spell in (Spell.NOXUM, Spell.DAG_MENTAR, Spell.NECORP, Spell.ZXKUQYB, Spell.UNSPEAKABLE):
+        return _apply_group_damage(spell, caster_char, arena)
+
+    # Time Stop / Freeze (ALTAIR / ZOMM)
+    if spell == Spell.ALTAIR:
+        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): stop time lasts 20
+        # rounds (GBC menucmd.c:1551 — amended 2026-11-14: 20 rounds per LW
+        # UltimaSpellCombat.c:238 + NES Bank0F.asm:3329 agreement).
+        aura = getattr(party, "aura", None)
+        if aura is not None:
+            aura.set(AuraType.QUICKNESS, 20)
+        return SpellResult(
+            success=True,
+            spell=spell,
+        )
+
+    # Blink (DAG_ACRON): world map only
+    if spell == Spell.DAG_ACRON:
+        return _apply_spell_blink(world_map, party, occupied)
+
+    # Dungeon elevation / teleport / exit: these run on the DungeonState the
+    # screen passes as world_map. They are uncastable off a dungeon by
+    # location mask, so a None dungeon is a silent success.
+    if spell in (Spell.REC_SU, Spell.SUR_ACRON):
+        if world_map is not None and hasattr(world_map, "spell_up"):
+            evt = world_map.spell_up()
+            return SpellResult(
+                success=True,
+                message=evt.message,
+                spell=spell,
+                exit_dungeon=evt.type.name == "EXIT_DUNGEON",
+            )
+        return SpellResult(success=True, spell=spell)
+
+    if spell in (Spell.REC_DU, Spell.DOR_ACRON):
+        if world_map is not None and hasattr(world_map, "spell_down"):
+            evt = world_map.spell_down()
+            return SpellResult(success=True, message=evt.message, spell=spell)
+        return SpellResult(success=True, spell=spell)
+
+    if spell == Spell.LIB_REC:
+        if world_map is not None and hasattr(world_map, "spell_teleport"):
+            evt = world_map.spell_teleport()
+            return SpellResult(success=True, message=evt.message, spell=spell)
+        return SpellResult(success=True, spell=spell)
+
+    if spell == Spell.SEQUITU:
+        if world_map is not None and hasattr(world_map, "spell_exit"):
+            evt = world_map.spell_exit()
+            return SpellResult(
+                success=True,
+                message=evt.message,
+                spell=spell,
+                exit_dungeon=evt.type.name == "EXIT_DUNGEON",
+            )
+        return SpellResult(success=True, spell=spell)
+
+    # Light / Torches (LORUM, LUMINAE, SOMINAE)
+    if spell in (Spell.LORUM, Spell.LUMINAE):
+        # LairWare cases 2 and 19 (UltimaSpellCombat.c:203-206, 278-281)
+        # write gTorch = 10. User rule 2026-11-25 (ledger P-18): no light
+        # source ever shortens the light, so max(current, 10).
+        if world_map is not None and hasattr(world_map, "torchtime"):
+            world_map.torchtime = max(10, world_map.torchtime)
+            return SpellResult(
+                success=True,
+                spell=spell,
+            )
+        return SpellResult(
+            success=True,
+            spell=spell,
+        )
+
+    if spell == Spell.SOMINAE:
+        # LairWare case 25 (UltimaSpellCombat.c:317-320): gTorch = 250 (not
+        # the GBC 235). User rule 2026-11-25 (ledger P-18): no light source
+        # ever shortens the light, so max(current, 250).
+        if world_map is not None and hasattr(world_map, "torchtime"):
+            world_map.torchtime = max(world_map.torchtime, 250)
+        return SpellResult(success=True, spell=spell)
+
+    # DAG LORUM: LairWare case 8 (UltimaSpellCombat.c:227-230) sets
+    # gTorch = 250 wherever it is cast; only a dungeon keeps a light count.
+    # User rule 2026-11-25 (P-18): never shorter than the light already lit.
+    if spell == Spell.DAG_LORUM:
+        if world_map is not None and hasattr(world_map, "torchtime"):
+            world_map.torchtime = max(world_map.torchtime, 250)
+        return SpellResult(
+            success=True,
+            spell=spell,
+        )
+
+    # Chest Disarm (APPAR_UNEM)
+    if spell == Spell.APPAR_UNEM:
+        # Opens the chest at the caster's own tile with its trap disarmed (USER
+        # RULING 2026-11-11: no direction prompt). Gold and the chest log come
+        # from the shared chests pipeline (world/chests.py).
+        #
+        # In a dungeon only the level's chest tiles at (x, y, z) are looked at;
+        # elsewhere the current map's chest objects at (x, y), then the chest
+        # tile rule. So a dungeon cast must not touch the (stale) overworld
+        # party.x/y coordinates.
+        from py_exodus.world.chests import ChestNotFound, open_chest, take_chest_object
+        from py_exodus.world.map import DungeonTile
+
+        member = caster_entity
+        lines: list[str] = []
+        opened = False
+
+        px = getattr(party, "x", 0) if party is not None else 0
+        py = getattr(party, "y", 0) if party is not None else 0
+        if position is not None:
+            px, py = position
+
+        is_dungeon = world_map is not None and hasattr(world_map, "dmap") and hasattr(world_map, "z")
+
+        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): APPAR_UNEM fails outright 25% of the time (GBC menucmd.c:1311-1313; LW UltimaSpellCombat.c:268-273 corroborates RandNum(0,255)&0x03)
+        # GBC order: the chest check runs inside dogetchest BEFORE the roll
+        # (menucmd.c:1054-1063), so a cast with no chest takes "Not Here!"
+        # without consuming a roll — the fizzle only rolls when a chest IS
+        # present. GBC clears the chest tile after the roll passes
+        # (menucmd.c:1219-1233), so a failed cast leaves the chest in place,
+        # and mana is spent on every cast either way (GBC deducts it at the
+        # cast site before dogetchest, menucmd.c:1309 — the py pipeline
+        # already charges mana unconditionally before the effect dispatch).
+        def _appar_unem_fizzle() -> bool:
+            # make_rnd(0) is a 0-255 draw: a 25%-of-words "0 after &0x03".
+            return (random.randrange(256) & 0x03) == 0
+
+        if is_dungeon:
+            # In a dungeon: the party's own dungeon tile only.
+            dx = getattr(world_map, "x", px)
+            dy = getattr(world_map, "y", py)
+            if world_map.dmap.get_tile(dx, dy, world_map.z) == DungeonTile.CHEST:
+                if _appar_unem_fizzle():
+                    # GBC faildat2 (menucmd.c:153-156) prints "FAILED" and
+                    # returns without opening; the chest tile is untouched.
+                    # EXECUTED (Task 4): the fizzle rolled inside the effect
+                    # branch — not a pre-execution refusal.
+                    return SpellResult(success=False, message="FAILED!", spell=spell)
+                world_map.dmap.set_tile(dx, dy, world_map.z, DungeonTile.NOTHING)
+                lines.extend(open_chest(party, member, dungeon=True, disarmed=True))
+                opened = True
+        else:
+            # Elsewhere: a chest object exactly at the party's tile.
+            if party is not None and hasattr(party, "dynamic_objects"):
+                from py_exodus.entities.party import objects_on
+
+                # Peek presence without mutating it: the fizzle must roll
+                # before the chest object is taken (same GBC ordering as the
+                # tile path above). Only this map's objects (user 2026-11-22).
+                chest_object_present = any(
+                    o.get("tile") == "chest" and o.get("x", -1) == px and o.get("y", -1) == py
+                    for o in objects_on(party, world_map)
+                )
+                if chest_object_present and _appar_unem_fizzle():
+                    # EXECUTED (Task 4): effect-branch fizzle (see above).
+                    return SpellResult(success=False, message="FAILED!", spell=spell)
+                try:
+                    take_chest_object(party, px, py, world_map)
+                    lines.extend(open_chest(party, member, dungeon=False, disarmed=True))
+                    opened = True
+                except ChestNotFound:
+                    pass
+
+            # ... then the chest tile rule under the party (the tile becomes floor
+            # before the gold log).
+            if not opened and world_map is not None and hasattr(world_map, "get_tile") and hasattr(world_map, "set_tile"):
+                tile = world_map.get_tile(px, py)
+                if tile is not None and (
+                    getattr(tile, "name", "") == "chest"
+                    or str(getattr(tile, "rule", "")).lower() == "chest"
+                ):
+                    if _appar_unem_fizzle():
+                        # EXECUTED (Task 4): effect-branch fizzle (see above).
+                        return SpellResult(success=False, message="FAILED!", spell=spell)
+                    from py_exodus.assets import TileDef
+
+                    world_map.set_tile(px, py, TileDef(index=3, name="floor"))
+                    lines.extend(open_chest(party, member, dungeon=False, disarmed=True))
+                    opened = True
+
+        if opened:
+            return SpellResult(success=True, message="\n".join(lines), spell=spell)
+        # EXECUTED (Task 4): the chest branch ran to its negative result
+        # ("Not Here!") — in the world flow there is no turn to consume; in
+        # combat it is unpromptable post-Task-3 and direct-API arena callers
+        # now record the attempt as executed.
+        return SpellResult(success=False, message="NOT HERE!", spell=spell)
+
+    # Overhead View / Peer (VIEDA)
+    if spell == Spell.VIEDA:
+        return SpellResult(
+            success=True,
+            spell=spell,
+            open_gem_view=True,
+        )
+
+    return SpellResult(success=True, spell=spell)
+
+
+def _lw_projectile_damage(spell: Spell, caster_char: Character) -> int:
+    """LairWare Spell (UltimaSpellCombat.c:202-329): the damage each bolt
+    hands to Projectile.
+
+        case 1: /* Mittar */ Projectile(chnum, RandNum(0, 40) | 0x10);   (C64: rand(40))
+        case 5: /* Fulgar */ Projectile(chnum, 75);
+        case 7: /* Mentar */ Projectile(chnum, Player[rosNum][20]);   (INT; C64: 2 x INT)
+        case 11: /* Decorp */ Projectile(chnum, 255);
+        case 28: /* Excuun */ Projectile(chnum, 255);
+    """
+    if spell == Spell.MITTAR:
+        # C64 Mittar ($54A2): rand(40) (0-39) | $10, so 16-31 or 48-55 (user
+        # ruling 2026-12-05, replacing LairWare's RandNum(0, 40), which can
+        # reach 56). The roll is the C64's byte modulo 40 (user ruling
+        # 2026-12-08).
+        return c64_rand_below(40) | 0x10
+    if spell == Spell.FULGAR:
+        return 75
+    if spell == Spell.MENTAR:
+        # C64 Mentar ($555C): its own ASL at $5566 doubles the INT, as Dag
+        # Mentar does (user ruling 2026-12-05; LairWare uses INT once).
+        return caster_char.int * 2
+    return 255  # DECORP, EXCUUN
+
+
+def _lw_damage_monster(arena: CombatArena, monster: Any, damage: int, caster_char: Character) -> bool:
+    """LairWare DamageMonster (UltimaSpellCombat.c:734-756): nothing happens to
+    Lord British (`gMonType != 0x26`); otherwise the monster dies when
+    `MonsterHP - damage < 1` and the caster gets its experience (AddExp, capped
+    at 9899), else it loses `damage` HP. Returns True on a kill."""
+    if (getattr(monster, "tile", "") or "").lower() == "lord_british":
+        return False
+    monster.take_damage(damage)
+    if not monster.is_dead:
+        return False
+    arena.last_monster_death_pos = (monster.x, monster.y)
+    award = getattr(caster_char, "award_xp", None)
+    if callable(award):
+        award(getattr(monster, "exp", 0))
+    else:
+        caster_char.exp = min(EXP_CAP, caster_char.exp + getattr(monster, "exp", 0))
+    return True
+
+
+def _apply_projectile_attack(
+    spell: Spell,
+    caster_char: Character,
+    caster_entity: Any,
+    target_dir: Direction | None,
+    arena: CombatArena | None,
+) -> SpellResult:
+    """Execute directional projectile attacks against monsters in combat.
+
+    LairWare Projectile (UltimaSpellCombat.c:456-473): Shoot steps from the
+    caster to the board edge over walls and members and hits the first
+    monster; the damage comes from the spell (``_lw_projectile_damage``) and
+    is applied by DamageMonster (``_lw_damage_monster``).
+    """
+    if arena is not None and target_dir is not None:
+        cx, cy = _get_caster_coords(arena, caster_entity)
+        path = trace_projectile_path(
+            combat_map=arena.combat_map,
+            start_x=cx,
+            start_y=cy,
+            direction=target_dir,
+            max_range=11,
+            attack_through_objects=True,
+            monsters=arena.monsters,
+            players=arena.player_positions,
+        )
+
+        target_m: CombatMonster | None = None
+        for pt in path:
+            for m in arena.monsters:
+                if not m.is_dead and (m.x, m.y) == pt:
+                    target_m = m
+                    break
+            if target_m is not None:
+                break
+
+        if target_m is not None:
+            # LairWare Spell (UltimaSpellCombat.c:202-329) + DamageMonster
+            # (734-756): Mittar rand(40) | 0x10 (C64), Fulgar 75 (no fire
+            # resistance), Mentar twice the caster's INT (C64), Decorp and Excuun 255.
+            dmg = _lw_projectile_damage(spell, caster_char)
+            _lw_damage_monster(arena, target_m, dmg, caster_char)
+            msg = creature_wound_message(target_m)
+            return SpellResult(
+                success=True,
+                message=msg,
+                damage=dmg,
+                targets_affected=1,
+                spell=spell,
+                target_pos=(target_m.x, target_m.y),
+                projectile_path=path,
+                hit=True,
+            )
+        # No creature on the ray: LairWare Projectile's Failed()
+        # (UltimaSpellCombat.c:466-468), the C64's FAILED!.
+        return SpellResult(
+            success=True,
+            message="FAILED!",
+            damage=0,
+            targets_affected=0,
+            spell=spell,
+            target_pos=path[-1] if path else None,
+            projectile_path=path,
+            hit=False,
+        )
+
+    # No arena: nothing to hit (LW Projectile fails outside combat).
+    return SpellResult(
+        success=True,
+        message="",
+        damage=_lw_projectile_damage(spell, caster_char),
+        spell=spell,
+    )
+
+
+def _kill_line(monster: Any) -> str:
+    """A kill's line, C64 $82F6 (LairWare DamageMonster prints it alone,
+    no name, UltimaSpellCombat.c:739-747)."""
+    return kill_line(monster)
+
+
+def _apply_group_damage(
+    spell: Spell,
+    caster_char: Character,
+    arena: CombatArena | None,
+) -> SpellResult:
+    """Deal area damage to all active monsters in combat.
+
+    LairWare BigDeath (UltimaSpellCombat.c:475-495): each living monster is
+    hit on `(RandNum(0, 255) & 0x03) != 0` (three in four) and takes the
+    spell's damage through DamageMonster: Noxum 75, Dag Mentar twice the
+    caster's INT, ZXKUQYB and the nameless P 255 (236, 239, 247, 355). A
+    missed roll leaves the monster untouched. Necorp sets every living
+    monster's HP to 5 (498-520).
+    """
+    if arena is not None:
+        total_dmg = 0
+        affected_count = 0
+        kill_lines: list[str] = []
+        struck: list[tuple[int, int]] = []
+        for m in list(arena.monsters):
+            if not m.is_dead:
+                if spell == Spell.NECORP:
+                    # LairWare Necorp (UltimaSpellCombat.c:500-521): every
+                    # LIVING monster's HP becomes exactly 5, and that is all
+                    # (no damage, no kill; user ruling 2026-11-25, ledger
+                    # P-19, dropped the GBC monsterpower debuff).
+                    m.hp = 5
+                    affected_count += 1
+                    struck.append((m.x, m.y))
+                    continue
+                # LairWare BigDeath (UltimaSpellCombat.c:482-483): the 75%
+                # roll per monster. ZXKUQYB and the nameless P are
+                # BigDeath(255) (user rulings 2026-11-15, 2026-11-22).
+                if (random.randrange(256) & 0x03) == 0:
+                    continue  # missed: no damage at all
+                if spell == Spell.NOXUM:
+                    dmg = 75
+                elif spell == Spell.DAG_MENTAR:
+                    dmg = caster_char.int * 2
+                else:
+                    dmg = 255
+                struck.append((m.x, m.y))  # the ball and $F7 come first (482-488)
+                if (getattr(m, "tile", "") or "").lower() == "lord_british":
+                    continue  # DamageMonster spares Lord British (738)
+                if _lw_damage_monster(arena, m, dmg, caster_char):
+                    kill_lines.append(_kill_line(m))
+                total_dmg += dmg
+                affected_count += 1
+
+        return SpellResult(
+            success=True,
+            message="\n".join(kill_lines),
+            damage=total_dmg,
+            targets_affected=affected_count,
+            spell=spell,
+            struck=struck,
+        )
+
+    return SpellResult(success=True, spell=spell)
+
+
+def _apply_spell_blink(
+    world_map: Any,
+    party: Any,
+    occupied: Callable[[int, int], bool] | None = None,
+) -> SpellResult:
+    """DAG ACRON, LairWare Spell case 6 (UltimaSpellCombat.c:210-225):
+
+        int matchValue = (Party[1] == 0x16) ? 0 : 4;
+        while (value != matchValue) {
+            xs = RandNum(0, gCurMapSize - 1); ys = RandNum(0, gCurMapSize - 1);
+            value = GetXYVal(xs, ys);
+        }
+        xpos = xs; ypos = ys;
+
+    Random tiles anywhere on the map until one is grass. LW's open water
+    aboard ship (only once Exodus has fallen) is gone: the game ends when
+    Exodus falls (user ruling 2026-11-25), and the cast_spell gate refuses
+    the spell aboard ship. LW keeps
+    its monsters in the map, so their tiles never match; ``occupied`` stands
+    in for that. Off the Sosaria surface the location mask refuses the spell
+    before it gets here (Ambrosia is a CITY map)."""
+    if party is None or world_map is None or getattr(world_map, "map_type", None) not in (
+        MapType.WORLD, MapType.WORLD.value,
+    ):
+        return SpellResult(success=False, message="FAILED!", spell=Spell.DAG_ACRON)
+    wanted = "grass"
+    size_x = getattr(world_map, "width", 64)
+    size_y = getattr(world_map, "height", 64)
+    if not any(getattr(t, "name", "") == wanted for t in getattr(world_map, "tiles", ())):
+        return SpellResult(success=False, message="FAILED!", spell=Spell.DAG_ACRON)
+    while True:
+        x = random.randint(0, size_x - 1)
+        y = random.randint(0, size_y - 1)
+        tile = world_map.get_tile(x, y)
+        if getattr(tile, "name", "") != wanted:
+            continue
+        if occupied is not None and occupied(x, y):
+            continue
+        party.x, party.y = x, y
+        return SpellResult(success=True, spell=Spell.DAG_ACRON)
+
+
+def _get_caster_coords(arena: CombatArena, caster_entity: Any) -> tuple[int, int]:
+    """Retrieve grid position of caster in combat arena."""
+    char = getattr(caster_entity, "character", caster_entity)
+    for idx, member in enumerate(arena.party.members):
+        if member is caster_entity or member.character is char:
+            if idx in arena.player_positions:
+                return arena.player_positions[idx]
+    if hasattr(caster_entity, "combat_x") and caster_entity.combat_x is not None:
+        return caster_entity.combat_x, caster_entity.combat_y
+    return 5, 9
+
+
+def prompt_cast_party(
+    text_log: Any,
+    party: Any,
+    world_map: Any | None = None,
+    audio: Any | None = None,
+    view_callback: Any | None = None,
+    exit_callback: Any | None = None,
+    position: tuple[int, int] | None = None,
+    occupied: Callable[[int, int], bool] | None = None,
+) -> None:
+    """The C64 cast flow off the battlefield (overworld, town, dungeon):
+
+    1. ``Cast by whom?-`` a member 1-4; one in ashes or dead:
+       ``INCAPACITATED!``; one with no spell book: ``NOT A MAGE!``.
+    2. ``SPELL TYPE W/C-`` for a Druid or Ranger.
+    3. ``WIZARD SPELL-`` / ``CLERIC SPELL-``: the letter from the spell book.
+       No menu is shown (USER RULING 2026-12-02); a key outside A-P asks
+       again. Too dear: ``M.P. TOO LOW!`` (nothing spent). A spell that
+       cannot work here is cast anyway: the MP goes and it prints
+       ``FAILED!`` (C64, USER RULING 2026-12-04).
+    4. ``DIRECT-`` for a missile, ``HEAL WHOM?-`` / ``CURE WHOM?-`` /
+       ``RESURRECT WHOM?-`` / ``RECALL WHOM?-`` for a restoring spell.
+    5. cast_spell(...); VIEDA calls ``view_callback``, a spell that leaves
+       the dungeon ``exit_callback``. FAL DIVI asks the same caster for a
+       cleric letter (and its target or direction) first (LairWare case 9,
+       ledger P-20).
+
+    Fixed letters (USER RULING 2026-11-15: B is always APPAR UNEM).
+    """
+    from py_exodus.spell_menu import (
+        CAST_BY_PROMPT,
+        DIRECTION_PROMPT,
+        FAILED,
+        INCAPACITATED,
+        MP_TOO_LOW,
+        NOT_A_MAGE,
+        TARGET_PROMPTS,
+        ask_discipline,
+        ask_letter,
+        castable_here,
+    )
+
+    # The cast's place is the caller's map type (a DungeonState wrapper is
+    # unwrapped through ``dmap``, as cast_spell's location gate does).
+    map_type = getattr(world_map, "map_type", None)
+    if map_type is None and hasattr(world_map, "dmap"):
+        map_type = getattr(world_map.dmap, "map_type", None)
+    map_type_value = getattr(map_type, "value", None) or map_type
+    context = str(map_type_value).strip().lower() if map_type_value else "world"
+    if context not in ("world", "city", "dungeon", "shrine"):
+        context = "world"
+
+    def _on_member(m_str: str) -> None:
+        try:
+            idx = int(m_str.strip()) - 1
+            caster_m = party.get_member(idx)
+        except ValueError:
+            caster_m = None
+
+        if caster_m is None:
+            return  # LairWare Cast: no such member ends the command quietly
+
+        if caster_m.is_dead():
+            text_log.add_message(INCAPACITATED)
+            cue(sfx.ERROR)  # Cast's Incap, UltimaSpellCombat.c:52-54
+            return
+
+        char = getattr(caster_m, "character", caster_m)
+        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat
+        # harness (GBC cheat.c:414-825) -- FULL MP tops the caster up as the
+        # spell is chosen (this one call covers overworld, town, dungeon).
+        debug.apply_full_mp(caster_m)
+        types = get_castable_spell_types(char.profession)
+        if not types:
+            text_log.add_message(NOT_A_MAGE)
+            return
+
+        def _refuse(message: str) -> None:
+            text_log.add_message(message)
+
+        def _on_spell(found_spell: Spell) -> None:
+            # The MP refusal comes at the letter, before any target or
+            # direction (F2 AMENDMENT 2026-11-15); the FULL MP cheat skips it.
+            if not debug.CHEATS.full_mp and char.mp < found_spell.cost:
+                text_log.add_message(MP_TOO_LOW)
+                cue(sfx.ERROR)  # M.P. TOO LOW!'s error buzz ($5407)
+                return
+
+            def _dispatch(
+                target: Any | None = None,
+                direction: Direction | None = None,
+                cleric: Spell | None = None,
+                misplaced: bool = False,
+            ) -> None:
+                res = cast_spell(
+                    spell=found_spell,
+                    caster=caster_m,
+                    party=party,
+                    world_map=world_map,
+                    target_member=target,
+                    target_dir=direction,
+                    position=position,
+                    occupied=occupied,
+                    cleric_spell=cleric,
+                    misplaced=misplaced,
+                )
+                if res.message:
+                    text_log.add_message(res.message)
+                if audio is not None:
+                    for name in spell_cast_sounds(res, found_spell):
+                        audio.play_sfx(name)
+                if res.success and res.open_gem_view and view_callback is not None:
+                    view_callback()
+                if res.success and getattr(res, "exit_dungeon", False) and exit_callback is not None:
+                    exit_callback()
+
+            def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
+                """The target or direction the (cleric) spell needs."""
+                if not castable_here(prompt_spell, context):
+                    # The wrong place: the MP goes and it FAILED!s, with no
+                    # direction or target asked (USER RULING 2026-12-04).
+                    _dispatch(None, cleric=cleric, misplaced=True)
+                elif prompt_spell in TARGETED_MEMBER_SPELLS:
+                    def _on_target(target_str: str) -> None:
+                        try:
+                            t_idx = int(target_str.strip()) - 1
+                            target_m = party.get_member(t_idx)
+                        except ValueError:
+                            target_m = None
+                        if target_m is None:
+                            text_log.add_message(FAILED)
+                            return
+                        _dispatch(target_m, cleric=cleric)
+
+                    text_log.prompt(TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True)
+                elif prompt_spell in PROJECTILE_SPELLS:
+                    def _on_dir(d_str: str) -> None:
+                        d = Direction.from_name_or_key(d_str)
+                        if d is None:
+                            text_log.add_message(FAILED)
+                            return
+                        _dispatch(direction=d, cleric=cleric)
+
+                    text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True)
+                else:
+                    _dispatch(None, cleric=cleric)
+
+            if found_spell == Spell.FAL_DIVI:
+                # LairWare case 9 (UltimaSpellCombat.c:231-235): the same
+                # caster picks a cleric letter (ClericChoose) and
+                # ProcessMagic casts it (ledger P-20).
+                ask_letter(text_log, "cleric", context, lambda c: _gather(c, c), _refuse)
+            else:
+                _gather(found_spell)
+
+        ask_discipline(
+            text_log, types,
+            lambda discipline: ask_letter(text_log, discipline, context, _on_spell, _refuse),
+        )
+
+    text_log.prompt(CAST_BY_PROMPT, callback=_on_member, single_char=True)
