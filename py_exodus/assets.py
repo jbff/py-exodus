@@ -808,7 +808,6 @@ class AssetManager:
                 no_chest=_parse_bool(elem.get("nochest")),
                 invincible=_parse_bool(elem.get("invincible")),
                 undead=_parse_bool(elem.get("undead")),
-                steals=elem.get("steals"),
                 weak_against=elem.get("weakAgainst"),
                 ranged=_parse_bool(elem.get("ranged")),
                 ranged_hit_tile=elem.get("rangedhittile"),

@@ -197,7 +197,6 @@ class CombatMonster:
         self.ranged_hit_tile = definition.ranged_hit_tile
         self.poisons = definition.poisons
         self.teleports = definition.teleports
-        self.steals = definition.steals
         self.no_chest = definition.no_chest
         self.fled = False
 
@@ -1146,7 +1145,6 @@ class CombatArena:
             monster=monster,
             target_player=target_member,
             armor_def=self._get_player_armor(target_member),
-            is_ranged=False,
             context_map_id=self.context_map_id,
         )
         return MonsterTurnResult(

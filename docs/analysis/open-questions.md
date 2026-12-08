@@ -27,6 +27,10 @@ Standing rules for settling rules questions:
 **Housekeeping**
 - Profile a headless batch game and speed it up (section 17).
 - One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row): the `policy=` arguments the planner still passes around have one implementation and can be folded away.
+- Dead code sweep. Removed 2026-12-08: the Java food and gold theft in a monster's blow (no monster was marked as a robber; only LairWare's Thief pilfer steals in a fight) and the monster ranged-attack routine with its GBC ship-fight cannon fire (no fight called it since the LairWare audit). Still to check, one by one, since some are used only by tests or by name:
+  - Creature attributes nothing reads in a fight any more: `ranged`, `ranged_hit_tile`, `teleports`, `camouflage` (and the `visible` flag it sets).
+  - A first scan (`uvx vulture py_exodus --min-confidence 60`, 2026-12-08) lists 208 names, 60 of them functions or methods: 42 in entities/defs.py (mostly data fields read from the XML), 22 in combat/arena.py (`start_encounter`, `execute_turn`, `get_attack_bonus`, `get_defense`), 13 in screens/combat_screen.py, 12 in world/map.py, 9 in entities/party.py (`remove_member`, `swap_players`, `revive_all`, `kill_all`), and in world/dungeon.py `ignite`, `torch_save_data`, `apply_torch_state`, `_is_solid`; also `resolver.to_bcd`, `resolver._decrement_lowest_stack`, `tile_effects.slowed_by_tile` and `burns_on_entry`.
+  - Docstrings that still cite the Java code for behaviour since replaced by LairWare's or the C64's.
 - GitHub Actions warns that Node 20 is deprecated: bump actions/checkout, upload-artifact and setup-uv in release.yml.
 - A `--c64` full-playthrough video (the user said "maybe").
 

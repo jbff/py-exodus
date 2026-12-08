@@ -47,8 +47,6 @@ class AttackResolution:
     projectile_path: list[tuple[int, int]] = field(default_factory=list)
     poisoned: bool = False
     stolen_item: str | None = None
-    stolen_food: int = 0
-    stolen_gold: int = 0
     message: str = ""
 
 
@@ -752,15 +750,13 @@ def resolve_monster_melee_attack(
     The hit roll is forced when the combat happens on the Castle of Death
     (Maps.EXODUS) and the defender is not wearing EXOTIC armor
     (CombatScreen.java:723). A hit deals ``Creature.getDamage`` through the
-    ``PartyMember.applyDamage(_, True)`` chokepoint; a surviving target can be
-    robbed (CombatScreen.java:733-743). Java logs nothing here (sounds only).
+    ``PartyMember.applyDamage(_, True)`` chokepoint. Java logs nothing here
+    (sounds only).
 
     LairWare afternext (UltimaSpellCombat.c:1196-1202): Poison (pinchers,
     balrons, Man-O-Wars) and Pilfer (thieves) roll first, hit or miss, then
     the armour roll (user ruling 2026-11-25, ledger B-12/B-13).
     """
-    import py_exodus.assets as assets
-
     poisoned, stolen_item = lw_afternext_specials(monster, target_player)
     special_msg = ""  # the arena prints PLR-n-PILFERED! / -POISONED!
 
@@ -786,25 +782,6 @@ def resolve_monster_melee_attack(
     applied = _deal_monster_damage_to_member(target_player, damage)
     killed = applied and getattr(target_player, "status", None) == Status.DEAD
 
-    stolen_food = 0
-    stolen_gold = 0
-
-    if applied and not killed:
-        # Java CombatScreen.java:733-743 — the Java melee theft branches, kept
-        # for the food/gold robbers (rand.nextInt(8) == 0 gate).
-        if getattr(monster, "steals", None) == "food" and random.randrange(8) == 0:
-            # Java: adjustValue(food, -(rand.nextInt(10)), 9999, 0) — 0..9.
-            stolen_food = random.randrange(10)
-            food = getattr(target_player, "food", 0)
-            if debug.CHEATS.supplies:  # SUPPLIES: food never drops
-                stolen_food = 0
-            setattr(target_player, "food", max(0, food - stolen_food))
-        elif getattr(monster, "steals", None) == "gold" and random.randrange(8) == 0:
-            # Java: adjustValue(gold, -(rand.nextInt(40)), 9999, 0) — 0..39.
-            stolen_gold = random.randrange(40)
-            gold = getattr(target_player, "gold", 0)
-            setattr(target_player, "gold", max(0, gold - stolen_gold))
-
     # LairWare prints the member and PILFERED! (MoreMessages 148) or
     # POISONED! (149); no monster both poisons and pilfers.
     msg = ""  # the arena prints PLR-n-PILFERED! / -POISONED! and the hit
@@ -816,151 +793,7 @@ def resolve_monster_melee_attack(
         target_pos=(getattr(target_player, "x", 0), getattr(target_player, "y", 0)),
         poisoned=poisoned,
         stolen_item=stolen_item,
-        stolen_food=stolen_food,
-        stolen_gold=stolen_gold,
         message=msg,
-    )
-
-
-def resolve_monster_ranged_attack(
-    monster: Any,
-    target_player: Any,
-    armor_def: ArmorDef | None = None,
-    context_map_id: int | None = None,
-    ship_battle: bool = False,
-    members: list[Any] | None = None,
-    target_slot: int | None = None,
-) -> AttackResolution:
-    """Resolve a monster's ranged bolt vs a party member (Java
-    ``CombatScreen.rangedAttackAt``, CombatScreen.java:591-678).
-
-    Java's single ``rangedAttackAt`` body: the hit roll (forced on EXODUS vs a
-    non-EXOTIC defender), then the ``rangedhittile`` effect switch, then —
-    when the bolt HIT — one more ``dealDamage``:
-
-    - fire/lava ("Fiery Hit!") and energy ("Electrified!") roll damage in the
-      effect switch AND again on a hit → damage TWICE on a hit, once on a miss;
-    - poison rolls 1-in-2 to set POISONED (hit or miss, no damage of its own);
-    - magic/rocks/none deal a single damage roll, only on a hit.
-
-    ``ship_battle`` (the party's transport at battle start is a SHIP) replaces
-    the whole branch with the GBC cannonfire party-wide rules; ``members`` (the
-    living party roster) feeds the ship branch's party-wide damage roster.
-    """
-    import py_exodus.assets as assets
-
-    # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): in a ship battle the
-    # monster ranged branch is GBC cannonfire — no bolt trace; every living
-    # party member takes one random.randrange(78) blow through the
-    # _deal_monster_damage_to_member (PartyMember.applyDamage) chokepoint.
-    # damage totals the individual rolls; killed reports any member lost.
-    if ship_battle:
-        # ``members`` is the whole party in slot order (dead members kept
-        # in place), so PLR-n is the slot; without it the lone target is
-        # numbered by ``target_slot`` (0-based), PLR-1 when that is unknown.
-        if members is not None:
-            slots = list(enumerate(members))
-        else:
-            slots = [(target_slot or 0, target_player)]
-        total = 0
-        killed = False
-        # Playtest-1 fix batch, item 4 (user-approved affordance deviating
-        # from Java's silence): each landed blow reports in the port's voice
-        # — the per-member damage never left the resolver before, so the
-        # lines are assembled here and ride the message pipeline the arena
-        # already mirrors. Zero-damage blows stay silent (a blow that takes
-        # nothing is a miss for the transcript's purpose).
-        lines: list[str] = []
-        for slot, member in slots:
-            if _member_is_dead(member):
-                continue
-            n = slot + 1
-            amount = random.randrange(78)
-            _deal_monster_damage_to_member(member, amount)
-            total += amount
-            died = getattr(member, "status", None) == Status.DEAD
-            killed = killed or died
-            if amount > 0:
-                lines.append(f"PLR-{n}-HIT!")  # C64 $8534/$8586
-                if died:
-                    lines.append("KILLED!!!")  # C64 $85F4
-        return AttackResolution(
-            hit=True,
-            damage=total,
-            killed=killed,
-            result=AttackResult.HIT,
-            target_pos=(getattr(target_player, "x", 0), getattr(target_player, "y", 0)),
-            # Item 3 note: this mechanic is GBC-adopted (cannonfire);
-            # GBC prints no text for it (cannonfire3, battle3.c:501-560,
-            # calls no writegamemessage) and Java's rangedAttackAt logs only
-            # "Electrified!"/"Fiery Hit!"/"Poisoned!" — the barrage line
-            # stays as the branch's player feedback per the item-3 ruling to
-            # keep GBC-adopted mechanic strings and note them.
-            message="\n".join(lines),
-        )
-
-    # LairWare hit roll and damage for monster bolts and spells too: its
-    # monmagic and monshoot paths end in the same roll/damage code
-    # (UltimaSpellCombat.c:1138-1226; user ruling 2026-11-22).
-    hit = lw_monster_hits(target_player, context_map_id)
-    if str(getattr(monster, "tile", "")).lower() == "dragon":
-        hit = True  # monshoot skips the roll (UltimaSpellCombat.c:1193)
-
-    hit_tile = (getattr(monster, "ranged_hit_tile", None) or "").lower()
-    effect: str | None = None
-    if hit_tile == "poison":
-        effect = "poison"
-    elif hit_tile == "fire":
-        effect = "fire"
-    elif hit_tile == "energy":
-        effect = "energy"
-
-    damage_total = 0
-    killed = False
-    poisoned = False
-    message_parts: list[str] = []
-
-    def _bolt() -> int:
-        return lw_monster_damage(monster, target_player, context_map_id)
-
-    def _deal(amount: int) -> None:
-        nonlocal damage_total, killed
-        _deal_monster_damage_to_member(target_player, amount)
-        damage_total += amount
-        killed = getattr(target_player, "status", None) == Status.DEAD
-
-    # Java CombatScreen.java:646-671 — the effect switch, entered whatever the
-    # hit roll said.
-    # LairWare deals one damage roll per landed bolt; Java's extra roll for
-    # fire/energy (hit or miss) is gone (user ruling 2026-11-22).
-    if effect == "energy" and hit:
-        pass  # the arena prints PLR-n-HIT!
-    elif effect == "fire" and hit:
-        pass  # the arena prints PLR-n-HIT!
-    elif effect == "poison":
-        # CombatScreen.java:661-667 — 1-in-2 to poison a non-poisoned member.
-        if random.randrange(2) == 0 and getattr(target_player, "status", None) != Status.POISONED:
-            if not getattr(target_player, "is_dead", lambda: False)() and not debug.blocks_poison():
-                target_player.status = Status.POISONED
-                poisoned = True
-                pass  # the arena prints PLR-n-POISONED!
-
-    # CombatScreen.java:673-675 — the hit's own dealDamage.
-    if hit:
-        _deal(_bolt())
-        if effect in (None, "magic", "rocks") and not message_parts:
-            pass  # Java logs nothing for the plain bolt
-    elif effect == "poison" and not poisoned:
-        pass  # a missed poison bolt leaves no trace
-
-    return AttackResolution(
-        hit=hit,
-        damage=damage_total,
-        killed=killed,
-        result=AttackResult.HIT if hit else AttackResult.MISS,
-        target_pos=(getattr(target_player, "x", 0), getattr(target_player, "y", 0)),
-        poisoned=poisoned,
-        message="".join(f"{p}\n" for p in message_parts).rstrip("\n"),
     )
 
 
@@ -968,23 +801,9 @@ def resolve_monster_attack(
     monster: Any,
     target_player: Any,
     armor_def: ArmorDef | None = None,
-    is_ranged: bool = False,
     context_map_id: int | None = None,
-    ship_battle: bool = False,
-    members: list[Any] | None = None,
-    target_slot: int | None = None,
 ) -> AttackResolution:
     """Resolve an attack by a monster against a player character."""
-    if is_ranged:
-        return resolve_monster_ranged_attack(
-            monster,
-            target_player,
-            armor_def=armor_def,
-            context_map_id=context_map_id,
-            ship_battle=ship_battle,
-            members=members,
-            target_slot=target_slot,
-        )
     return resolve_monster_melee_attack(
         monster, target_player, armor_def=armor_def, context_map_id=context_map_id
     )

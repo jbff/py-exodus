@@ -193,31 +193,6 @@ def test_monster_damage_may_be_zero():
         assert 0 <= calculate_monster_damage(basehp=48)
 
 
-def test_steal_dice_are_next_int_10_and_40(monkeypatch):
-    food_monster = CombatMonster(
-        CreatureDef(id=1, name="Muncher", tile="orc", basehp=48, steals="food"), 5, 5
-    )
-    gold_monster = CombatMonster(
-        CreatureDef(id=2, name="Cutpurse", tile="orc", basehp=48, steals="gold"), 5, 5
-    )
-    food_seen = set()
-    gold_seen = set()
-    for _ in range(600):
-        member = Character("Hero", "M", hp=999, max_hp=999)
-        member.food = 9999
-        member.gold = 9999
-        monkeypatch.setattr(resolver_mod, "roll_hit", lambda *a, **k: True)
-        monkeypatch.setattr(resolver_mod, "calculate_monster_damage", lambda basehp=48: 1)
-        res_f = resolve_monster_attack(monster=food_monster, target_player=member)
-        res_g = resolve_monster_attack(monster=gold_monster, target_player=member)
-        food_seen.add(res_f.stolen_food)
-        gold_seen.add(res_g.stolen_gold)
-    assert all(0 <= v <= 9 for v in food_seen)
-    assert all(0 <= v <= 39 for v in gold_seen)
-    assert 0 in food_seen and 0 in gold_seen  # nextInt can return 0
-    assert max(food_seen) >= 8 and max(gold_seen) >= 35
-
-
 # --- (d) no melee poison / no round poison tick -----------------------------
 
 

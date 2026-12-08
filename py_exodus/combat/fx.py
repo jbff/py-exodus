@@ -167,7 +167,6 @@ def monster_steps(result: Any) -> list[FxStep]:
         tile = MAGIC_TILE
     if ares is not None and (
         getattr(ares, "poisoned", False) or getattr(ares, "stolen_item", None)
-        or getattr(ares, "stolen_food", 0) or getattr(ares, "stolen_gold", 0)
     ):
         steps.extend(sound_step(sfx.FAIL))
     steps.extend(sound_step(sfx.SWOOSH))

@@ -104,7 +104,6 @@ class CreatureDef:
     no_chest: bool = False
     invincible: bool = False
     undead: bool = False
-    steals: str | None = None
     weak_against: str | None = None
     ranged: bool = False
     ranged_hit_tile: str | None = None

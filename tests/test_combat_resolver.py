@@ -8,15 +8,12 @@ a Good member. The Java food/gold robbers (CombatScreen.java:733-743) stay.
 """
 import random
 
-import pytest
-
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.combat import resolver as resolver_mod
 from py_exodus.combat.arena import CombatMonster
 from py_exodus.combat.resolver import (
     monster_damage_bonus,
     resolve_monster_attack,
-    resolve_monster_ranged_attack,
     resolve_player_attack,
     try_monster_magic_poke,
 )
@@ -24,10 +21,8 @@ from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.entities.character import Character
 from py_exodus.entities.defs import CreatureDef
 
-THIEF = CreatureDef(id=12, name="Thief", tile="thief", basehp=80, steals="equipment")
+THIEF = CreatureDef(id=12, name="Thief", tile="thief", basehp=80)
 PINCHER = CreatureDef(id=17, name="Pincher", tile="pincher", basehp=144, poisons=True)
-MUNCHER = CreatureDef(id=1, name="Muncher", tile="orc", basehp=48, steals="food")
-CUTPURSE = CreatureDef(id=2, name="Cutpurse", tile="orc", basehp=48, steals="gold")
 ORC = CreatureDef(id=3, name="Orc", tile="orc", basehp=48)
 
 WIZARD = CreatureDef(id=16, name="Wizard", tile="wizard", basehp=112,
@@ -123,26 +118,11 @@ def test_thief_theft_carries_pilfered_message(monkeypatch):
     assert saw_theft
 
 
-def test_thief_does_not_take_food_or_gold(monkeypatch):
-    """The equipment branch must not also trigger the Java food/gold paths."""
-    _forced_hit(monkeypatch)
-    random.seed(99)
-    for _ in range(50):
-        member = _stocked_member()
-        member.food = 9999
-        member.gold = 9999
-        res = resolve_monster_attack(monster=CombatMonster(THIEF, 0, 0), target_player=member)
-        assert res.stolen_food == 0
-        assert res.stolen_gold == 0
-        assert member.food == 9999
-        assert member.gold == 9999
-
-
 def test_non_thief_never_strips_equipment(monkeypatch):
-    """steals is None or food/gold: no stolen_item, inventory untouched."""
+    """Only a Thief pilfers: no stolen_item, inventory untouched."""
     _forced_hit(monkeypatch)
     random.seed(3)
-    for definition in (ORC, MUNCHER, CUTPURSE):
+    for definition in (ORC,):
         for _ in range(50):
             member = _stocked_member()
             weapons_before = dict(member.weapons)
@@ -251,46 +231,6 @@ def test_already_poisoned_hit_stays_silent(monkeypatch):
     assert res.message == ""
 
 
-def test_roster_never_pairs_poison_with_theft():
-    """Collision guard for the shared melee message slot: no creature in the
-    roster both poisons and steals, so POISONED! and PILFERED! can never
-    both fire on the same attack."""
-    import xml.etree.ElementTree as ET
-    from pathlib import Path
-
-    xml_path = Path(__file__).resolve().parent.parent / "assets" / "xml" / "creatures.xml"
-    for elem in ET.parse(xml_path).getroot().iter("creature"):
-        if (elem.get("poisons") or "").lower() == "true":
-            assert elem.get("steals") is None, elem.get("name")
-
-
-# --- Java food/gold theft regression ------------------------------------------
-
-
-def test_food_and_gold_theft_paths_still_behave(monkeypatch):
-    """Java CombatScreen.java:733-743 branches survive the LW specials."""
-    _forced_hit(monkeypatch)
-    random.seed(11)
-    food_dropped = gold_dropped = False
-    for _ in range(150):
-        food_member = Character("Hero", "M", hp=999, max_hp=999)
-        food_member.food = 9999
-        gold_member = Character("Hero", "M", hp=999, max_hp=999)
-        gold_member.gold = 9999
-        res_food = resolve_monster_attack(
-            monster=CombatMonster(MUNCHER, 0, 0), target_player=food_member
-        )
-        res_gold = resolve_monster_attack(
-            monster=CombatMonster(CUTPURSE, 0, 0), target_player=gold_member
-        )
-        assert res_food.stolen_item is None and res_gold.stolen_item is None
-        if food_member.food < 9999:
-            food_dropped = True
-        if gold_member.gold < 9999:
-            gold_dropped = True
-    assert food_dropped and gold_dropped
-
-
 # --- guard / Lord British attack immunity -------------------------------------
 
 
@@ -382,21 +322,6 @@ def _placed_member(x, y, hp=999):
     return member
 
 
-def _randrange_spy(monkeypatch, capture_n):
-    """Capture every randrange(<capture_n>) call while passing the rest through."""
-    real_randrange = resolver_mod.random.randrange
-    captured: list[int] = []
-
-    def spy(n):
-        value = real_randrange(n)
-        if n == capture_n:
-            captured.append(value)
-        return value
-
-    monkeypatch.setattr(resolver_mod.random, "randrange", spy)
-    return captured
-
-
 def _poke_roll_spy(monkeypatch):
     """Capture every roll to cast (monster_magic_roll) as it is made."""
     real = resolver_mod.monster_magic_roll
@@ -471,9 +396,9 @@ def test_magic_poke_rate_is_a_quarter(monkeypatch):
     assert 30 <= blasts <= 70  # a quarter of 200
 
 
-def test_failed_poke_roll_falls_through_to_bolt(monkeypatch):
-    """A failed make_rnd(0xC1)&0x80 draw leaves the plain bolt behavior."""
-    _forced_hit_flat(monkeypatch, damage=7)  # LW bolts take the location bonus too
+def test_failed_poke_roll_does_nothing(monkeypatch):
+    """A failed roll to cast returns None and touches nobody: the caller
+    moves the monster instead."""
     monkeypatch.setattr(resolver_mod, "monster_magic_roll", lambda: False)
     member = _placed_member(8, 8)
     monster = CombatMonster(WIZARD, 0, 0)
@@ -481,14 +406,7 @@ def test_failed_poke_roll_falls_through_to_bolt(monkeypatch):
         monster=monster, members=[member], context_map_id=None
     )
     assert res is None
-    # nothing happened here — the CALLER's bolt path is what acts instead, and
-    # it still deals its plain bolt with no blast message:
-    bolt = resolve_monster_ranged_attack(
-        monster=monster, target_player=member, members=[member]
-    )
-    assert bolt.message == ""
-    assert bolt.damage == 7
-    assert member.hp == 999 - 7
+    assert member.hp == 999
 
 
 def test_non_magic_creature_never_pokes(monkeypatch):
@@ -536,71 +454,6 @@ def test_magic_poke_at_a_slot_not_good_moves_instead(monkeypatch):
     assert (living.hp, dead.hp, sick.hp) == (999, 0, 999)
 
 
-# --- GBC ship-battle cannonfire -----------------------------------------------
-
-
-def test_ship_battle_cannonfire_hits_every_living_member(monkeypatch):
-    """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): in a ship battle the
-    monster ranged branch is cannonfire — every living member takes one
-    randrange(78) blow through the damage chokepoint, dead members untouched
-    (GBC battle3.c:507-536)."""
-    rolls = _randrange_spy(monkeypatch, 78)
-    living_a = _placed_member(5, 5)
-    living_b = _placed_member(6, 5)
-    dead = _placed_member(7, 5, hp=0)
-    dead.status = Status.DEAD
-    res = resolve_monster_ranged_attack(
-        monster=CombatMonster(ORC, 0, 0),
-        target_player=living_a,
-        ship_battle=True,
-        members=[living_a, dead, living_b],
-    )
-    # Playtest-1 item 4 affordance: the barrage line is followed by one
-    # cannonfire hit line per member whose blow dealt damage (a blow that
-    # rolls 0 stays silent; the dead member is never hit).
-    msg_lines = res.message.split("\n")
-    # C64: one PLR-n-HIT! per member the barrage hurt, nothing else.
-    assert len(msg_lines) == sum(1 for r in rolls if r > 0)
-    for line in msg_lines:
-        assert line in ("PLR-1-HIT!", "PLR-3-HIT!")
-    assert res.hit and res.result.name == "HIT"
-    assert len(rolls) == 2  # one roll per living member, none for the dead one
-    assert all(0 <= r < 78 for r in rolls)
-    assert living_a.hp == living_a.max_hp - rolls[0]
-    assert living_b.hp == living_b.max_hp - rolls[1]
-    assert dead.hp == 0 and dead.status == Status.DEAD
-    assert res.damage == sum(rolls)
-    assert res.killed is False
-
-
-def test_ship_battle_cannonfire_can_kill_and_reports_it(monkeypatch):
-    """A lethal barrage still routes through apply_damage and reports `killed`."""
-    rolls = _randrange_spy(monkeypatch, 78)
-    real_randrange = resolver_mod.random.randrange
-
-    def spy(n):
-        value = real_randrange(n)
-        if n == 78:
-            rolls.append(value)
-            return 77
-        return value
-
-    monkeypatch.setattr(resolver_mod.random, "randrange", spy)
-    victim = _placed_member(5, 5, hp=10)
-    res = resolve_monster_ranged_attack(
-        monster=CombatMonster(ORC, 0, 0),
-        target_player=victim,
-        ship_battle=True,
-        members=[victim],
-    )
-
-    # Playtest-1 item 4 affordance: the death rides its own line and the
-    # killing blow is reported with its number (77 exactly).
-    assert res.message == "PLR-1-HIT!\nKILLED!!!"
-    assert res.killed
-    assert victim.status == Status.DEAD
-    assert victim.hp == 0
-
 # --- Necorp leaves no debuff (LairWare UltimaSpellCombat.c:500-521, P-19) ---
 
 
@@ -614,20 +467,6 @@ def test_necorp_hit_monster_melee_damage_is_untouched(monkeypatch):
     res = resolve_monster_attack(monster=monster, target_player=member)
     assert res.damage == 11
     assert member.hp == 999 - 11
-
-
-def test_ship_battle_cannonfire_numbers_the_lone_target_by_party_slot(monkeypatch):
-    """Review 2026-12-02: PLR-n is the party slot. Without the roster, the
-    lone target is numbered by ``target_slot``, not as PLR-1."""
-    monkeypatch.setattr(resolver_mod.random, "randrange", lambda n: 5)
-    victim = _placed_member(5, 5, hp=100)
-    res = resolve_monster_ranged_attack(
-        monster=CombatMonster(ORC, 0, 0),
-        target_player=victim,
-        ship_battle=True,
-        target_slot=2,
-    )
-    assert res.message == "PLR-3-HIT!"
 
 
 # --- monster hit roll (user rulings 2026-12-02) -------------------------------
