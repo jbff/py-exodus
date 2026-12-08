@@ -294,6 +294,16 @@ def test_pub_pays_at_most_two_digits(assets):
     assert "Ambrosia, ever heard of it?" in _log(town)
 
 
+def test_pub_empty_answer_pays_nothing_and_is_thrown_out(assets):
+    """UInputNum of an empty line is 0 (UltimaText.c:469-479), under the 7:
+    nothing paid, the visit over."""
+    m, town = _pub(assets)
+    town.text_log.submit_input("")
+    assert m.gold == 500
+    assert "LEAVE MY SHOP! YOU SCUM!!" in _log(town)
+    assert not town.text_log.is_waiting_for_input
+
+
 # --- Oracle ----------------------------------------------------------------------
 
 
@@ -308,6 +318,21 @@ def test_oracle_offering_is_one_digit(assets):
     town.text_log.submit_input("15")
     assert m.gold == 4900
     assert "you'll learn of marks & playing cards & hidden holy shrines." in _log(town)
+
+
+def test_oracle_ignores_a_key_that_is_no_digit(assets):
+    """The same loop: a key outside 0-9 is no answer. Nothing is paid, the
+    question stands, and the greeting is not said again."""
+    party = _party(5000)
+    m = party.members[0]
+    town = _shop(_vendor(assets, "BRITISH", "ORACLEINFO"), party)
+    greetings = _log(town).count("PROPHET OF LIFE")
+    town.text_log.submit_input("x")
+    assert m.gold == 5000
+    assert town.text_log.is_waiting_for_input and town.text_log.single_char
+    assert _log(town).count("PROPHET OF LIFE") == greetings
+    town.text_log.submit_input("2")
+    assert m.gold == 4800
 
 
 # --- Healer ------------------------------------------------------------------------

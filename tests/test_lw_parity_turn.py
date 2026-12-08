@@ -1401,10 +1401,10 @@ def test_dostats_ztats_swallows_a_move_and_freezes_the_clocks(overworld):
     assert ow.party.wind_ctr == 5 and ow.party.wind_direction == Direction.NORTH
     assert ow._whirl_ctr == whirl
     assert _passes(ow) == 0
-    _key(ow, pygame.K_UP)  # ends Ztats; does not move
+    _key(ow, pygame.K_UP)  # ends Ztats; does not move; Z's turn comes now
     assert (ow.party.x, ow.party.y) == (40, 40)
     assert ow.stats_panel.inspect_index is None
-    assert ow.party.moves == moves
+    assert ow.party.moves == moves + 1
     _key(ow, pygame.K_UP)
     assert (ow.party.x, ow.party.y) == (40, 39)
 
@@ -1502,10 +1502,10 @@ def test_stats_asks_whose_ztats_and_shows_only_that_member(overworld):
     assert ow.stats_panel.inspect_index is None
     _ch(ow, "2")
     assert ow.stats_panel.inspect_index == 1
-    assert ow.party.moves == moves + 1  # one turn per Z command
+    assert ow.party.moves == moves  # the turn waits for the stats to close
     _key(ow, pygame.K_z)  # any key closes it: no paging
     assert ow.stats_panel.inspect_index is None
-    assert ow.party.moves == moves + 1
+    assert ow.party.moves == moves + 1  # one turn per Z command
 
 
 @pytest.mark.parametrize("answer", ["0", "5", "x"])
@@ -1647,7 +1647,8 @@ def test_combat_idle_pass_never_in_a_prompt_ztats_or_autoplay(pygame_setup, asse
 #
 # UltimaMain.c:1057-1059: ``LetterCommand(); Routine6E35();`` -- Stats asks
 # "Ztats for # - " inside LetterCommand; the turn (Routine6E35) comes only
-# after the answer, so nothing moves while the question is open.
+# after the answer and after the stats shown are closed (Stats is modal), so
+# nothing moves while the question or the stats are up.
 
 
 @pytest.mark.parametrize("answer", ["1", "\x1b"])
@@ -1658,6 +1659,10 @@ def test_stats_turn_comes_after_the_answer(overworld, answer):
     assert ow.text_log.is_waiting_for_input
     assert ow.party.moves == moves  # no turn while asking
     _ch(ow, answer)
+    if answer == "1":
+        # ... nor while the stats are up: it comes with the closing key.
+        assert ow.stats_panel.inspect_index == 0 and ow.party.moves == moves
+        _key(ow, pygame.K_SPACE)
     assert ow.party.moves == moves + 1
 
 
@@ -1667,6 +1672,8 @@ def test_stats_turn_comes_after_the_answer_in_towns(town):
     _key(tw, pygame.K_z)
     assert tw.party.moves == moves
     _ch(tw, "1")
+    assert tw.party.moves == moves  # the stats are up
+    _key(tw, pygame.K_SPACE)
     assert tw.party.moves == moves + 1
 
 

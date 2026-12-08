@@ -524,6 +524,7 @@ class DungeonScreen(BaseScreen):
             if 0 <= idx < len(self.party.members):
                 self.party.pool_gold(idx)
             else:
+                self.text_log.add_message("NO SUCH PLAYER!")  # UltimaMain.c:1984
                 self.error_tone()  # No such player, UltimaMain.c:1985
             self._consume_turn()
 
@@ -592,6 +593,13 @@ class DungeonScreen(BaseScreen):
                 idx = -1
             if not 0 <= idx < len(self.party.members):
                 self.text_log.add_message("NO SUCH PLAYER!")
+                self._consume_turn()
+                return
+            if self.party.members[idx].is_disabled():
+                # OtherCommand's CheckAlive comes before the word is asked
+                # (UltimaMisc.c:2277-2281).
+                self.text_log.add_message("INCAPACITATED!")
+                self.error_tone()
                 self._consume_turn()
                 return
 

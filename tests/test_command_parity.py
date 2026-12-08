@@ -263,12 +263,13 @@ class TestJoinGold:
         assert sample_party.members[0].gold == 0
         assert sample_party.members[2].gold == 100
 
-    def test_overworld_j_non_digit_is_silent(self, ow, sample_party):
-        """J does nothing for a non-digit."""
+    def test_overworld_j_non_digit_says_no_such_player(self, ow, sample_party):
+        """J for anything but 1-4 pools nothing and says so (LairWare
+        JoinGold, UltimaMain.c:1983-1985)."""
         gold_before = sample_party.members[0].gold
         key(ow, pygame.K_j)
         answer(ow, "x")
-        assert not any("NO SUCH PLAYER!" in m for m in ow.text_log.history)
+        assert any("NO SUCH PLAYER!" in m for m in ow.text_log.history)
         assert not any("Nobody selected!" in m for m in ow.text_log.history)
         assert sample_party.members[0].gold == gold_before
 

@@ -480,6 +480,23 @@ def test_dungeon_y_yells_an_other_word(asset_mgr):
     assert not any(line.strip() == "Pass" for line in screen.text_log.history)
 
 
+def test_dungeon_yell_refuses_a_member_who_is_out(asset_mgr):
+    """OtherCommand (UltimaMisc.c:2277-2281): CheckAlive comes before the
+    word is asked; the command still ends in dungeonmech."""
+    import pygame
+
+    from py_exodus.constants import Status
+
+    screen, party = _letter_screen(asset_mgr)
+    party.members[0].status = Status.DEAD
+    torch = screen.state.torchtime
+    _key(screen, pygame.K_y)
+    screen.text_log.submit_input("1")
+    assert any("INCAPACITATED!" in line for line in screen.text_log.history)
+    assert not screen.text_log.is_waiting_for_input
+    assert screen.state.torchtime == torch - 1
+
+
 # --- Fix round 1: dungeonmech runs exactly once per command ---------------
 
 

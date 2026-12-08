@@ -141,6 +141,7 @@ class TestOverworldSmoke:
         assert any(
             line.startswith("[msg] Ztats for # - ") for line in session.transcript
         ), session.transcript
+        session.press("SPACE")  # closes the stats; the turn comes now
         assert isinstance(session.screen, StartScreen)
         assert session.screen.game_over is True
 

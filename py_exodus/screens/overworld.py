@@ -589,6 +589,9 @@ class OverworldScreen(BaseScreen):
         # is up and the key that ends it, any key, is swallowed.
         if self.stats_panel.inspect_index is not None:
             self.stats_panel.inspect_index = None
+            # Z's turn comes now, after the stats close (Stats, then
+            # Routine6E35: UltimaMain.c:1057-1059).
+            self._settle_letter_turn()
             return
 
         if self.text_log.is_waiting_for_input:
@@ -703,6 +706,8 @@ class OverworldScreen(BaseScreen):
         mark = getattr(self, "_letter_turn", None)
         if mark is None or self.text_log.is_waiting_for_input:
             return
+        if self.stats_panel.inspect_index is not None:
+            return  # Ztats is up: the turn waits for the key that closes it
         self._letter_turn = None
         moves, map_id, finish_alls = mark
         # A command that left the map (Enter, a whirlpool) already set the
@@ -840,8 +845,9 @@ class OverworldScreen(BaseScreen):
     def _pool_to_member(self, who_str: str) -> None:
         member = self._parse_member(who_str)
         if member is None:
+            self.text_log.add_message("NO SUCH PLAYER!")  # UltimaMain.c:1984
             self.error_tone()  # No such player, UltimaMain.c:1985
-            return  # non-digits do nothing
+            return
         self.party.pool_gold(self.party.members.index(member))
 
     def _peer_gem(self) -> None:

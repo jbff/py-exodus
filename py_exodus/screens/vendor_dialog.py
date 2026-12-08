@@ -445,13 +445,14 @@ class TavernVendorDialog(BaseVendorDialog):
             else:
                 self.state = ConvState.BUY_FOOD
         elif self.state == ConvState.WAIT_YOU_PAY:
-            amnt = self.ale.price
             try:
                 # LairWare UInputNum (UltimaText.c:469-479): two characters,
-                # Absolute() -- 99 gold at most.
+                # Absolute() -- 99 gold at most. An empty answer is 0, and
+                # under the drink's price the barkeep throws you out
+                # (UltimaMisc.c:1614-1619).
                 amnt = abs(int(inp.strip()[:2]))
             except ValueError:
-                pass
+                amnt = 0
             self.you_pay = amnt
             self.tip = amnt - self.ale.price
             if not self._check_can_pay_ale():
@@ -465,6 +466,11 @@ class TavernVendorDialog(BaseVendorDialog):
                 self.state = ConvState.BUY_ALE
             elif self.you_pay > self.ale.price:
                 self.state = ConvState.BUY_ALE_WITH_TIP
+
+    def _on_input(self, value: str) -> None:
+        if not value and self.state == ConvState.WAIT_YOU_PAY:
+            value = "0"  # an empty YOU PAY is 0 gold, not a quiet goodbye
+        super()._on_input(value)
 
     def _get_tavern_info(self, paid: int) -> VendorItemDef | None:
         """LairWare keys the line on the whole payment (``Pub[input / 10]``)."""
@@ -516,6 +522,7 @@ class OracleVendorDialog(BaseVendorDialog):
     def __init__(self, vendor, member, text_log, screen=None, on_end=None) -> None:
         super().__init__(vendor, member, text_log, screen, on_end)
         self.you_pay = 0
+        self._asked_again = False
 
     def init(self) -> None:
         # C64 SHP6 $9400 (both oracles)
@@ -524,7 +531,10 @@ class OracleVendorDialog(BaseVendorDialog):
 
     def next_dialog(self) -> bool:
         if self.state == ConvState.WAIT_BUY_INPUT:
-            self.display(self.welcome_message)
+            if self._asked_again:
+                self._asked_again = False  # a key that was no answer
+            else:
+                self.display(self.welcome_message)
             self.ask("How many 100g do you offer?")  # C64 SHP6 $941D
         elif self.state == ConvState.ANYTHING_ELSE:
             self.ask("More?")  # C64 SHP6 $9731
@@ -547,11 +557,13 @@ class OracleVendorDialog(BaseVendorDialog):
     def set_response(self, input: str) -> None:
         inp = (input or "").lower()
         if self.state == ConvState.WAIT_BUY_INPUT:
-            # LairWare UltimaMisc.c:2065-2071: one key, 0-9 hundred gold (a
-            # non-digit counts as 1).
+            # LairWare UltimaMisc.c:2065-2071: one key, 0-9 hundred gold;
+            # any other key is not an answer and the question stands.
             key = inp.strip()[:1]
-            offering = int(key) if key.isdigit() else 1
-            self.current_count = offering * 100
+            if not key.isdigit():
+                self._asked_again = True
+                return
+            self.current_count = int(key) * 100
             if not self._check_can_pay(self.current_count):
                 self.state = ConvState.ANYTHING_ELSE
                 return
