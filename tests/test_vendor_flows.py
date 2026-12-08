@@ -630,6 +630,41 @@ def test_weapon_buy_multiple_via_member_purse():
     assert town.text_log.current_prompt == "Anything else? (y or n)"
 
 
+def test_weapon_buy_amount_is_never_negative():
+    """AMOUNT- "-3" buys three (LW UInputNum takes the absolute value); it
+    used to take three daggers away and pay the buyer for them."""
+    vendor = make_weapon_vendor()
+    party = make_party((1000,))
+    member = party.members[0]
+    town = TownScreen(party=party, map_id=1)
+
+    town._start_vendor_shopping(vendor, buyer=member)
+    town.text_log.submit_input("b")
+    town.text_log.submit_input("b")  # Dagger, 5gp
+    town.text_log.submit_input("-3")
+
+    assert member.weapons[WeaponType.DAGGER] == 3
+    assert member.gold == 1000 - 15
+
+
+def test_weapon_sell_amount_is_never_negative():
+    """Selling "-2" sells two; it used to hand over two more and take the
+    gold, below zero when the seller had none."""
+    vendor = make_weapon_vendor()
+    party = make_party((50,))
+    member = party.members[0]
+    member.weapons[WeaponType.SWORD_P2] = 2
+    town = TownScreen(party=party, map_id=1)
+
+    town._start_vendor_shopping(vendor, buyer=member)
+    town.text_log.submit_input("s")
+    town.text_log.submit_input("k")
+    town.text_log.submit_input("-2")
+
+    assert member.weapons[WeaponType.SWORD_P2] == 0
+    assert member.gold == 50 + 1600
+
+
 def test_weapon_buy_one_take_it_prompt():
     """gold <= 2*price splits to WAIT_BUY_ONE: "Take it?" (the weapon shop
     also prints the price description first)."""

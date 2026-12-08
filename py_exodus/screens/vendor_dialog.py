@@ -873,10 +873,13 @@ class BuySellVendorDialog(BaseVendorDialog):
                     self._no_room()
         elif self.state == ConvState.WAIT_BUY_HOW_MANY:
             try:
-                count = int(inp)
+                count = abs(int(inp))  # LW UInputNum: Absolute(number)
             except ValueError:
                 count = 1
-            if not self.check_can_pay_count(self.current_selected_item, count):
+            if count == 0:
+                self.current_count = 0
+                self.state = ConvState.ASK_BUY_SELL
+            elif not self.check_can_pay_count(self.current_selected_item, count):
                 self.current_count = 0
             elif self._owned(self.current_selected_item) + count > _ITEM_MAX:
                 self.current_count = 0
@@ -908,10 +911,13 @@ class BuySellVendorDialog(BaseVendorDialog):
                 self.state = ConvState.WAIT_SELL_ONE
         elif self.state == ConvState.WAIT_SELL_HOW_MANY:
             try:
-                count = int(inp)
+                count = abs(int(inp))  # LW UInputNum: Absolute(number)
             except ValueError:
                 count = 1
-            if self.current_selected_item is not None and count <= self._owned(
+            if count == 0:
+                self.current_count = 0
+                self.state = ConvState.ASK_BUY_SELL
+            elif self.current_selected_item is not None and count <= self._owned(
                 self.current_selected_item
             ):
                 self.current_count = count
