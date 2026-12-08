@@ -436,16 +436,6 @@ class WorldRenderer:
             )
             surface.blit(av_surf, (ox + half * self.tile_size, oy + half * self.tile_size))
 
-    def can_move(
-        self,
-        game_map: GameMap,
-        target_x: int,
-        target_y: int,
-        transport: Transport | str = Transport.FOOT,
-        party: Party | None = None,
-    ) -> bool:
-        """Helper to test move validity."""
-        return can_move_to(game_map, target_x, target_y, transport=transport, party=party)
 
     def check_collision(
         self,

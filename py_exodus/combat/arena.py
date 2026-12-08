@@ -213,11 +213,7 @@ class CombatMonster:
     def nochest(self) -> bool:
         return self.no_chest
 
-    def get_attack_bonus(self) -> int:
-        return 0
 
-    def get_defense(self) -> int:
-        return 128
 
     def take_damage(self, amount: int) -> int:
         self.hp = max(0, self.hp - amount)
@@ -291,7 +287,6 @@ class CombatArena:
         self.is_defeat = False
         self.chest_spawned = False
         self.round_count = 1
-        self.freeze_rounds = 0
         self.is_party_round_done = False
         self.log_messages: list[str] = []
         self.last_monster_death_pos: tuple[int, int] | None = None
@@ -347,25 +342,6 @@ class CombatArena:
             return str(arena.monsters[0].name).upper()
         return str(getattr(arena.creature_def, "name", arena.creature_tile)).upper()
 
-    @classmethod
-    def start_encounter(
-        cls,
-        party: Party,
-        combat_map: ConflictMap,
-        creature_type: str,
-        asset_mgr: AssetManager | None = None,
-        monster_count: int | None = None,
-        **kwargs: Any,
-    ) -> CombatArena:
-        """Factory method to initialize and start a tactical combat encounter."""
-        return cls(
-            party=party,
-            combat_map=combat_map,
-            creature_tile=creature_type,
-            asset_mgr=asset_mgr,
-            monster_count=monster_count,
-            **kwargs,
-        )
 
     # --- Setup & Spawning ---
 

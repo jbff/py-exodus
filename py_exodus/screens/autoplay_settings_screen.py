@@ -72,7 +72,6 @@ class AutoplaySettingsScreen(BaseScreen):
         self.selected_idx = 0
         self.status_message: str = ""
         self.status_detail: str = ""
-        self.last_created_roster: list[Any] = []
 
         saved = cfg.load_settings()
         self.values: dict[str, str] = {
@@ -169,11 +168,9 @@ class AutoplaySettingsScreen(BaseScreen):
         try:
             install_new_party(roster)
         except RosterFull as exc:
-            self.last_created_roster = []
             self.status_message = f"No {kind_label} created."
             self.status_detail = str(exc)
             return []
-        self.last_created_roster = roster
         # Clear any stale in-memory party on the StartScreen so Roster / Journey
         # Onward reads the freshly written saves.
         if self.return_screen is not None:

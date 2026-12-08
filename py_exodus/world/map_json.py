@@ -9,15 +9,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-# maps.xml map_type -> structural kind handled by read_map_struct / builders
-MAP_KIND_BY_TYPE: dict[str, str] = {
-    "world": "grid",
-    "city": "grid",
-    "castle": "grid",
-    "combat": "combat",
-    "dungeon": "dungeon",
-    "shrine": "shrine",
-}
 
 
 def _infer_kind(struct: dict) -> str:

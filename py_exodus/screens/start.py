@@ -58,7 +58,6 @@ class StartScreen(BaseScreen):
         #: Set when Quit was chosen (the game loop gets a QUIT event).
         self.quit_requested: bool = False
         self.selected_idx = 0
-        self.anim_time: float = 0.0
         #: Each block's (top, bottom) on the screen last drawn: logo,
         #: tagline, menu, footer.
         self.layout: dict[str, tuple[int, int]] = {}
@@ -121,9 +120,6 @@ class StartScreen(BaseScreen):
         elif event.key in (pygame.K_7, pygame.K_q):
             self.selected_idx = 6
             self._quit()
-
-    def update(self, dt: float) -> None:
-        self.anim_time += dt
 
     CREDITS = (
         "Ultima III: Exodus \u00a9 1983 Richard Garriott / Origin Systems  \u00b7  Music by Kenneth W. Arnold",

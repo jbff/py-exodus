@@ -104,12 +104,6 @@ def c64_rand_below(n: int) -> int:
     return random.randint(0, 255) % max(1, int(n))
 
 
-def to_bcd(value: int) -> int:
-    """A 0-99 number as the C64 stores it: one decimal digit per nibble."""
-    value = max(0, min(99, int(value)))
-    return (value // 10) << 4 | (value % 10)
-
-
 def from_bcd(byte: int) -> int:
     """A BCD byte's decimal value, as the C64's decimal-mode subtract at
     $7049 takes it (each nibble is a digit)."""
@@ -654,21 +648,6 @@ def resolve_player_attack(
         target_pos=(target_monster.x, target_monster.y),
         message=msg,
     )
-
-
-def _decrement_lowest_stack(counts: dict[Any, int] | None) -> bool:
-    """Decrement one owned stack, lowest index first (dict insertion order).
-
-    GBC ``((players[pnum].armors)[itemnum])--`` / ``weapons`` equivalent:
-    only a non-empty (owned) stack is decremented; nothing stolen otherwise.
-    """
-    if not counts:
-        return False
-    for item_type, count in counts.items():
-        if count > 0:
-            counts[item_type] = count - 1
-            return True
-    return False
 
 
 # LairWare afternext (UltimaSpellCombat.c:1196-1202): gMonType 0x1C (Man-O-War),

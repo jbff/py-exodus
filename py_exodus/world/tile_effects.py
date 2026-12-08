@@ -234,12 +234,6 @@ def apply_effect_rolled(
     return applied
 
 
-def burns_on_entry(tile) -> bool:
-    """A lava (or fire) tile: LairWare's ValidDir plays Attack and the Hits
-    for it, and no Step (UltimaMain.c:3194-3216, Step only below 48)."""
-    return getattr(tile, "effect", TileEffect.NONE) in (TileEffect.LAVA, TileEffect.FIRE)
-
-
 def apply_rule_effect(
     party: Party | None, tile: TileDef, rng: random.Random | None = None
 ) -> list:

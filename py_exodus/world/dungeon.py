@@ -223,7 +223,6 @@ class DungeonCamera:
 
     #: Native view size (the original's 11x11 tiles of 16px).
     SIZE: ClassVar[int] = 176
-    DEFAULT_SIZE: ClassVar[int] = SIZE
 
     #: Focal length in pixels: the face one step ahead fills the view.
     FOCAL: ClassVar[float] = 88.0
@@ -278,9 +277,6 @@ class DungeonCamera:
 
     # --- rules ---------------------------------------------------------------
 
-    @staticmethod
-    def _is_solid(tile: DungeonTile) -> bool:
-        return tile in _SOLID_TILES
 
     @staticmethod
     def closeup_for(tile: DungeonTile) -> str | None:

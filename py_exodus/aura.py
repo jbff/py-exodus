@@ -39,14 +39,10 @@ class Aura:
     def get_duration(self) -> int:
         return self._duration
 
-    def set_duration(self, duration: int) -> None:
-        self._duration = duration
 
     def get_type(self) -> AuraType:
         return self._type
 
-    def set_type(self, aura_type: AuraType) -> None:
-        self._type = aura_type
 
     def is_active(self) -> bool:
         return self._duration > 0

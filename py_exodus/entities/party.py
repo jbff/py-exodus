@@ -132,10 +132,6 @@ class PartyMember:
 
         return True
 
-    @classmethod
-    def from_character(cls, char: Character, party: Party | None = None) -> PartyMember:
-        """Promote an existing Character into a PartyMember."""
-        return cls(char, party=party)
 
     def heal(self, heal_type: object) -> bool:
         """Apply a healer service to this member (Java ``Party.java:381-433``
@@ -210,30 +206,6 @@ class PartyMember:
 class Party:
     """Active player party (1-4 members) with coordinates, transport, and pooled resources."""
 
-    # NOT APPLIED since batch W: LairWare PutSosaria saves the whole map, so
-    # every object is saved (UltimaMisc.c:838-843). Kept for reference.
-    # Cap on the dynamic-objects list WRITTEN INTO SAVES (Java parity, item 9):
-    # SaveGame.java:38-40 holds three byte[24] blocks (tileids/x/y), so the
-    # saved block holds at most 24 objects.
-    #
-    # The "24 plus an off-by-one" question resolves as follows: Java's fill
-    # loop (Context.java:158-166) writes `objects[count] = d` BEFORE testing
-    # `if (count > 23) break;` against a 24-length array. The guard is dead
-    # code — on a 25th map object, `objects[24]` throws
-    # ArrayIndexOutOfBoundsException before the break can fire, and the
-    # exception escapes saveGame uncaught (GameScreen.java:559 Q-key path),
-    # so Java never completes a save once a 25th object exists. Java could
-    # never legitimately hold 25 entries; 24 is the cap, and it is NOT a
-    # count that includes the moving-party ship — while boarded, the
-    # frigate is removed from map.objects (GameScreen.java:952-960) and
-    # re-added on disembark (GameScreen.java:584-588), so the saved block
-    # covers only disembarked frigates, dropped chests, etc. Java keeps the
-    # FIRST 24 in insert order (BaseMap.objects is an append-ordered list,
-    # BaseMap.java:987) = the OLDEST 24; the newest are lost. Py has no
-    # crash to port (the py save must complete), so the cap is applied as a
-    # write-time truncation at the save boundary (to_dict) with the same
-    # oldest-first direction.
-    DYNAMIC_OBJECTS_SAVE_CAP = 24
     # Java dynamic-monster cap (Context.java:176-185): saved block keeps at
     # most 8 entries in insertion order (oldest 8); write-time truncation only.
     DYNAMIC_MONSTERS_SAVE_CAP = 8
@@ -392,7 +364,6 @@ class Party:
 
         # The frigate most recently disembarked. Runtime-only. LairWare
         # ships have no hull, so this only tells autoplay which ship is its.
-        self.last_ship: dict[str, int] | None = None
 
         # The single typed aura the party carries (Java Context.getAura,
         # objects/Aura.java): N (negate time) sets QUICKNESS (LairWare
@@ -582,9 +553,6 @@ class Party:
         elif self.active_member_index == p2:
             self.active_member_index = p1
 
-    def swap_players(self, p1: int, p2: int) -> None:
-        """Alias for swap_members."""
-        self.swap_members(p1, p2)
 
     def get_next_active_index(self, from_index: int | None = None) -> int:
         """Find index of next non-disabled member in turn rotation."""
@@ -605,10 +573,6 @@ class Party:
         """Return all party members that are alive."""
         return [m for m in self.members if not m.is_dead()]
 
-    @property
-    def able_combat_members(self) -> list[PartyMember]:
-        """Return living party members able to take combat turns (not disabled and not fled)."""
-        return [m for m in self.members if not m.is_disabled() and not m.fled and not m.is_dead()]
 
     # --- Resources & Turn Actions ---
     @property

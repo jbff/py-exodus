@@ -152,8 +152,6 @@ class CombatScreen(BaseScreen):
         self._prompt_ran_action = False
         self._log_turn_marker()
 
-        self._pending_action_type: ActionType | None = None
-        self.awaiting_exit_ack = False
         # Seconds left of the victory warbles; None until the fight is won.
         self._victory_exit_timer: float | None = None
         self._end_combat_notified = False
@@ -167,8 +165,6 @@ class CombatScreen(BaseScreen):
         # The last action's and the last monster round's steps.
         self.last_fx: list[fx.FxStep] = []
         self.last_monster_fx: list[fx.FxStep] = []
-        self._pending_action: Action | None = None
-        self._pending_res: Any = None
         self.auto_combat: bool = False
         self.auto_combat_interval: float = AUTO_COMBAT_INTERVAL
         self._auto_combat_timer: float = 0.0
@@ -607,8 +603,6 @@ class CombatScreen(BaseScreen):
         # The monsters this action kills stay drawn until their burst ends
         # (LairWare DamageMonster takes the tile off after ShowHit).
         self.dying_monsters = pending_dying
-        self._pending_action = action
-        self._pending_res = res
 
         if action.type == ActionType.CAST:
             # Flashriek's sparkle and warble under the inverted board, then
@@ -722,8 +716,6 @@ class CombatScreen(BaseScreen):
             self.text_log.add_message(msg)
         self.arena.log_messages.clear()
 
-        self._pending_action = None
-        self._pending_res = None
 
         if self.arena.is_party_round_done and not self.arena.is_finished:
             board_before = {

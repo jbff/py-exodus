@@ -21,7 +21,6 @@ NONE_LEFT = "NONE LEFT!"  # $5F74
 NO_EFFECT = "NO EFFECT!"  # $61DA
 FAILED = "FAILED!"  # $6612
 WATCH_OUT = "WATCH OUT!"  # $6632
-NOT_ENOUGH_GOLD = "NOT ENOUGH GOLD!"  # $636A
 DIRECT = "DIRECT-"  # $54B4, $59F1, $65F8, $669C
 DIR = "DIR-"  # $61EE (the Other command's direction)
 

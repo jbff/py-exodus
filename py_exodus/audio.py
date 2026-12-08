@@ -336,11 +336,7 @@ class AudioManager:
             self.clear_sfx()
         self._sfx_on = value
 
-    def set_music_on(self, value: bool) -> None:
-        self.music_on = value
 
-    def set_sfx_on(self, value: bool) -> None:
-        self.sfx_on = value
 
     def _wanted_song(self) -> int | None:
         """The song the game wants playing for good: the song kept, or the

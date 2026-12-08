@@ -190,12 +190,10 @@ def prompt_modify_order(
     text_log: TextLog,
     party: Party,
     turn_callback: Callable[[], None] | None = None,
-    exchange_label: str = "exchange #:",
 ) -> None:
     """Modify Order, the C64 way (``Modify order!``, ``PLR:-`` twice, then
     ``EXCHANGED!`` or ``ABORTED!``; LairWare ModifyOrder, UltimaMain.c
-    :2096-2120). ``exchange_label`` is accepted for older callers and
-    unused. Callers on the overworld/town pass a turn callback.
+    :2096-2120). Callers on the overworld/town pass a turn callback.
     """
     text_log.add_message("Modify order!")  # C64 $603D
 

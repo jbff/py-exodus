@@ -36,8 +36,6 @@ if TYPE_CHECKING:
     from py_exodus.entities.party import Party
     from py_exodus.world.map import DungeonMap
 
-RAID_STRATEGIES: tuple[str, ...] = ("death-gulch", "dungeon")
-DEFAULT_RAID_STRATEGY: str = "dungeon"
 
 #: Dungeon tiles strictly avoided during a raid (pits, winds, gremlins,
 #: harmful fountains, and damaging fields).

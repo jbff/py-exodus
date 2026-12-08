@@ -263,8 +263,3 @@ def ship_escape(
         return Move("move", best[1])
     return Move("wait")
 
-
-def is_engage_tile(threats: Threats, pos: tuple[int, int]) -> bool:
-    """Orthogonally adjacent to a pirate (where the battle starts)."""
-    w, h = threats.width, threats.height
-    return any(manhattan(w, h, pos, p) == 1 for p in threats.pirates)

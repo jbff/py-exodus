@@ -136,26 +136,7 @@ SPELL_ALIASES: dict[str, Spell] = {
     "UNSPEAKABLE": Spell.UNSPEAKABLE,
 }
 
-UNDEAD_TILES = {
-    "skeleton",
-    "ghoul",
-    "zombie",
-    "ghost",
-    "lich",
-    "phantom",
-    "wraith",
-    "vampire",
-    "undead",
-}
 
-# Java SpellUtil.spellRepond matches the single tile "orc" exactly; this
-# broader historical set is kept for callers outside the spell table.
-ORC_TILES = {
-    "orc",
-    "goblin",
-    "troll",
-    "gremlin",
-}
 
 DIRECTIONAL_SPELLS = {
     Spell.MITTAR,
@@ -1213,22 +1194,6 @@ def _get_caster_coords(arena: CombatArena, caster_entity: Any) -> tuple[int, int
     if hasattr(caster_entity, "combat_x") and caster_entity.combat_x is not None:
         return caster_entity.combat_x, caster_entity.combat_y
     return 5, 9
-
-
-def _set_caster_coords(arena: CombatArena, caster_entity: Any, x: int, y: int) -> None:
-    """Update grid position of caster in combat arena."""
-    char = getattr(caster_entity, "character", caster_entity)
-    for idx, member in enumerate(arena.party.members):
-        if member is caster_entity or member.character is char:
-            arena.player_positions[idx] = (x, y)
-            member.combat_x = x
-            member.combat_y = y
-            member.x = x
-            member.y = y
-            return
-    if hasattr(caster_entity, "combat_x"):
-        caster_entity.combat_x = x
-        caster_entity.combat_y = y
 
 
 def prompt_cast_party(

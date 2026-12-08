@@ -52,13 +52,6 @@ class Subgoal:
     def trace_text(self) -> str:
         return f"{self.label} ({self.detail})" if self.detail else self.label
 
-    def detail_parts(self) -> tuple[str | None, str | None]:
-        """("For", "The Exotics") from "For: The Exotics"; (None, text)
-        for a detail without a tag."""
-        if not self.detail:
-            return None, None
-        tag, sep, value = self.detail.partition(": ")
-        return (tag, value) if sep else (None, self.detail)
 
 
 @dataclass

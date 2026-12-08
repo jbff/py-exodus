@@ -25,9 +25,6 @@ from typing import Any
 
 from py_exodus.constants import MapType, Spell
 
-#: No longer returned by letter_resolution: a misplaced spell now FAILED!s
-#: with the MP spent (USER RULING 2026-12-04). Kept for older callers.
-LOCATION_REFUSAL = "NOT HERE!"
 #: Not a letter of the discipline: the caller asks again (no message).
 UNKNOWN_LETTER_REFUSAL = ""
 
@@ -69,15 +66,12 @@ def spell_name(spell: Spell) -> str:
 
 def spell_menu_entries(
     discipline: str,
-    caster: Any = None,
-    cheats_ok: bool = True,
 ) -> list[tuple[str, Spell]]:
     """The discipline's fixed letters: ``[(code, Spell), ...]`` in A-P order.
 
     Nothing here consults mana, profession or place: the profession gate is
     upstream (``get_castable_spell_types``), the MP gate at the letter, the
-    place gate in :func:`letter_resolution`. ``caster`` and ``cheats_ok``
-    are accepted for older callers and unused. Unknown disciplines give [].
+    place gate in :func:`letter_resolution`. Unknown disciplines give [].
     """
     discipline = str(discipline).strip().lower()
     entries = [(s.code, s) for s in Spell if s.spell_type == discipline]

@@ -184,7 +184,6 @@ class IntroScreen(BaseScreen):
         self.background = list(self.tiles)
         self.background[62] = 0  # "ship should be water"
         self.demo_ptr = 0
-        self.frames_due = 0
         self.anim = 0
         self.song = 0
         self._draws = 0

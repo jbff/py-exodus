@@ -6,7 +6,6 @@ import sys
 
 import random
 from collections import deque
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pygame
@@ -53,7 +52,6 @@ from py_exodus.autoplay.planner import (
     TOWN_REST_BELOW_PCT,
     prefer_ranged_weapons,
     raid_gold_target,
-    DESCEND_MP,
     descend_mp_short,
     dungeon_hp_need,
     dungeon_may_resume,
@@ -61,7 +59,6 @@ from py_exodus.autoplay.planner import (
     mark_reachable,
     next_mark_dungeon,
     rod_plan,
-    rod_safe,
     ROD_BURN,
     DEATH_GULCH_GOLD_CAP,
     return_trip_gold,
@@ -92,7 +89,6 @@ from py_exodus.autoplay.policy import POLICY
 from py_exodus.constants import (
     ArmorType,
     Direction,
-    Profession,
     Spell,
     Status,
     Transport,
@@ -5456,9 +5452,6 @@ class AutoPlayController:
 
     _ROD_BURN = ROD_BURN
 
-    @classmethod
-    def _rod_safe(cls, m) -> bool:
-        return rod_safe(m)
 
     def _rod_plan(self, party, mark_idx: int) -> tuple[str, Any] | None:
         """planner.rod_plan, with the keys for a heal: ``("heal", keys)``
@@ -5472,17 +5465,6 @@ class AutoPlayController:
             return ("heal", self._cast_text(party, caster, spell, f"{letter}{n}"))
         return (plan[0], plan[1] if plan[0] == "touch" else None)
 
-    @staticmethod
-    def _find_caster(
-        party, professions: tuple[Profession, ...], min_mp: int
-    ) -> tuple[int, Profession] | None:
-        # Able members only: one in ashes can't cast (LairWare CheckAlive,
-        # UltimaMain.c:2895-2903), and picking it repeats a refused cast
-        # forever (the only Cleric in ashes in Castle Exodus).
-        for i, m in enumerate(party.members):
-            if not m.is_disabled() and m.profession in professions and m.mp >= min_mp:
-                return (i + 1, m.profession)
-        return None
 
     # Fountains this many levels up or down count as near (item 1).
     _FOUNTAIN_LEVELS = 1

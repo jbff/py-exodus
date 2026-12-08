@@ -111,7 +111,6 @@ class RosterScreen(BaseScreen):
         # Creation wizard state: the step (0 name .. 4 stats, None when not
         # creating), the highlighted choice of a choosing step, the stat the
         # arrows adjust and the last note the wizard gave.
-        self._creating_char: bool = False
         self._new_char_data: dict[str, Any] = {}
         self._create_step: int | None = None
         self._create_cursor: int = 0
@@ -461,7 +460,6 @@ class RosterScreen(BaseScreen):
 
     def _end_creation(self) -> None:
         self._create_step = None
-        self._creating_char = False
 
     def _start_create_character(self) -> None:
         """Start the five creation steps: name, sex, race, class, stats.
@@ -484,7 +482,6 @@ class RosterScreen(BaseScreen):
         """
         self._new_char_data = {}
         self._create_note = ""
-        self._creating_char = True
         self._prompt_name()
 
     # -- the steps' prompts --------------------------------------------------

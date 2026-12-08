@@ -203,15 +203,6 @@ def movement_distance(
     return dist
 
 
-def direction_by_mask(mask: int) -> Direction | None:
-    """Java ``Constants.java:360-368`` ``getByMask`` — the single direction
-    matching an exactly-one-bit mask."""
-    for d in _DIRECTION_VALUES:
-        if d.mask == mask:
-            return d
-    return None
-
-
 def random_valid_direction(mask: int) -> Direction | None:
     """Java ``Constants.java:319-333`` ``getRandomValidDirection`` — a random
     direction among the masked set, value order."""
@@ -219,33 +210,6 @@ def random_valid_direction(mask: int) -> Direction | None:
     if not valid:
         return None
     return random.choice(valid)
-
-
-def can_creature_move_on(tile, creature) -> bool:
-    """Java ``objects/BaseMap.java:700-717`` ``canCreatureMoveOn``."""
-    if creature.sails:
-        return bool(tile.attribs & TileAttrib.SAILABLE)
-    if creature.swims:
-        return bool(tile.attribs & TileAttrib.SWIMMABLE)
-    if creature.flies:
-        return not bool(tile.attribs & TileAttrib.UNFLYABLE)
-    if bool(tile.attribs & TileAttrib.CREATUREUNWALKABLE):
-        return False
-    return creature.incorporeal or not bool(tile.attribs & TileAttrib.UNWALKABLE)
-
-
-def has_ship_object_at(party, x: int, y: int) -> bool:
-    """Java ``objects/BaseMap.java:786-793`` ``hasShipObjectAt`` — a frigate
-    object sits on that tile. Java matches a tile carrying TileRule.ship;
-    "frigate" is the only rule-"ship" tile (tileset-base.xml:13), so the
-    exact name equals the rule check."""
-    return any(
-        str(obj.get("tile", "")).lower() == "frigate"
-        and obj.get("x") == x
-        and obj.get("y") == y
-        for obj in party.dynamic_objects
-    )
-
 
 
 # --- Overworld HUD sky strip (Java GameScreen.java:180-196) ------------------ #
@@ -993,7 +957,6 @@ class OverworldScreen(BaseScreen):
                 self.party.dynamic_objects.append(ship)
             else:
                 ship = existing
-            self.party.last_ship = ship
             self.text_log.add_message("X-it craft")
 
     def _board_transport(self) -> None:
@@ -1021,7 +984,6 @@ class OverworldScreen(BaseScreen):
             if tile == "frigate" and obj.get("x") == px and obj.get("y") == py:
                 self.party.dynamic_objects.pop(idx)
                 self.party.transport = Transport.SHIP
-                self.party.last_ship = obj
                 self.text_log.add_message("Board frigate!")
                 return
 

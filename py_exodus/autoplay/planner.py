@@ -56,14 +56,6 @@ def needs_heal(party: Party, below_pct: int = HEAL_BELOW_PCT) -> bool:
     return False
 
 
-def needs_cure(party: Party) -> bool:
-    """Return True if any member is poisoned, dead, or ashes."""
-    for m in party.members:
-        if m.status in (Status.POISONED, Status.DEAD, Status.ASH):
-            return True
-    return False
-
-
 # Ambrosia budget (user rule 2026-11-21: never go there about to starve;
 # abort for food in time). Surface eating is 1 food per member every 10
 # moves (Party.age_chars eats a tenth of a ration each Sosaria turn, the

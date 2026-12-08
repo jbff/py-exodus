@@ -295,10 +295,8 @@ class DungeonScreen(BaseScreen):
         elif event.key == pygame.K_m:
             # LairWare ModifyOrder ends in dungeonmech (UltimaDngn.c:146,
             # 161, 183): the turn passes when the exchange is done.
-            # Java's typo "exhange #:" (DungeonScreen.java:1028) stays.
             prompt_modify_order(
-                self.text_log, self.party, exchange_label="exhange #:",
-                turn_callback=self._consume_turn,
+                self.text_log, self.party, turn_callback=self._consume_turn,
             )
         elif event.key == pygame.K_r:
             # R/W/C/O take their one dungeonmech pass (UltimaDngn.c:183) at

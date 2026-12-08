@@ -229,7 +229,6 @@ class TownScreen(BaseScreen):
             if tile == "frigate" and obj.get("x") == x and obj.get("y") == y:
                 objs.pop(idx)
                 self.party.transport = Transport.SHIP
-                self.party.last_ship = obj
                 self.text_log.add_message("Board frigate!")
                 return
 
@@ -1345,7 +1344,6 @@ class TownScreen(BaseScreen):
                 objs.append(ship)
             else:
                 ship = existing
-            self.party.last_ship = ship
             self.text_log.add_message("X-it craft")
 
     def _prompt_other(self) -> None:
