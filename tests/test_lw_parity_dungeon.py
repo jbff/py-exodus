@@ -916,6 +916,21 @@ def test_dungeonmech_rod_dead_member_takes_no_mark(asset_mgr):
     assert dead.marks == [0, 0, 0, 0] and dead.hp == 0
 
 
+def test_dungeonmech_rod_member_in_ashes_stays_in_ashes(asset_mgr):
+    """D-26 for ashes: the rod's 50 would turn a member in ashes (0 HP)
+    into a dead one, so it is refused like a dead member."""
+    import pygame
+
+    screen = _fixture_screen(asset_mgr, DungeonTile.MARK_KINGS, x=7)
+    ashes = screen.party.members[0]
+    ashes.status, ashes.hp = Status.ASH, 0
+    _press(screen, pygame.K_SPACE, " ")
+    _press(screen, pygame.K_1, "1")
+    assert ashes.marks == [0, 0, 0, 0] and ashes.status == Status.ASH
+    assert screen.state.touch_mark(0).success is False
+    assert ashes.marks == [0, 0, 0, 0] and ashes.status == Status.ASH
+
+
 def test_dungeonmech_strange_wind_every_command(asset_mgr):
     """UltimaDngn.c:280-283: ``case 3: /* strange wind */ UPrintMessage(158);
     gTorch = 0;`` -- on every command while the party stands there, not just

@@ -458,9 +458,10 @@ class DungeonScreen(BaseScreen):
                 return
             # USER-DIRECTED DEVIATION (ruling 2026-11-25; ledger D-26): LW's
             # brand case (UltimaDngn.c:300-318) has no CheckAlive, so a dead
-            # member took the mark. Here a dead member is like a key
-            # outside 1-4: no mark, no damage, the prompt closes.
-            if self.party.get_member(n - 1).is_dead():
+            # member took the mark. Here a dead member (or one in ashes)
+            # is like a key outside 1-4: no mark, no damage, the prompt
+            # closes.
+            if self.party.get_member(n - 1).is_disabled():
                 return
             try:
                 evt = self.state.touch_mark(n - 1)

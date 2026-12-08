@@ -1670,10 +1670,11 @@ class DungeonState:
 
         damage = 50
         member = self.party.get_member(member_index) if self.party else None
-        if member is not None and member.is_dead():
+        if member is not None and member.is_disabled():
             # USER-DIRECTED DEVIATION (ruling 2026-11-25; ledger D-26): LW's
             # brand case (UltimaDngn.c:300-318) has no CheckAlive; here the
-            # dead take no mark and no damage.
+            # dead take no mark and no damage. Ashes too: the rod's 50 would
+            # turn them into a dead member.
             return DungeonEvent(
                 type=DungeonEventType.BLOCKED,
                 message="",
