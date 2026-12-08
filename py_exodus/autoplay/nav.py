@@ -21,6 +21,8 @@ if TYPE_CHECKING:
 _SNAKE = int(TileAttrib.SNAKE)
 _CREATUREUNWALKABLE = int(TileAttrib.CREATUREUNWALKABLE)
 _CARDINALS = (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)
+#: The same four with their offsets, for the searches' inner loops.
+_CARDINAL_STEPS = tuple((d, d.dx, d.dy) for d in _CARDINALS)
 _BLOCKED_DUNGEON_TILES = frozenset({DungeonTile.WALL, DungeonTile.FIELD_ENERGY})
 _LADDER_DOWN_TILES = frozenset({DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN})
 _LADDER_UP_TILES = frozenset({DungeonTile.LADDER_UP, DungeonTile.LADDER_UP_DOWN})
@@ -227,31 +229,35 @@ def find_2d_step_and_cost(
     map_get_tile = game_map.get_tile
 
     def _tile_cost(tx: int, ty: int) -> int:
-        if not prefer_paths:
-            return 1
         t = map_get_tile(tx, ty)
-        known = tile_costs.get(id(t))
-        if known is None:
+        cost_of = tile_costs.get(id(t))
+        if cost_of is None:
             tname = str(getattr(t, "name", "")).lower() if t else ""
-            known = tile_costs[id(t)] = (t, 1 if tname in ("floor", "bridge", "path") else 4)
-        return known[1]
+            cost_of = tile_costs[id(t)] = (t, 1 if tname in ("floor", "bridge", "path") else 4)
+        return cost_of[1]
 
     _passable = passable_fn(game_map, transport, party, allow_locked_doors)
+
+    # A cell's answer stands for the whole search, and its neighbours each
+    # ask: keep it.
+    known: dict[tuple[int, int], bool] = {}
 
     if prefer_paths:
         pq: list[tuple[int, int, tuple[int, int], Direction | None]] = [(0, 0, start, None)]
         best_cost: dict[tuple[int, int], int] = {start: 0}
         tie = 0
+        inf = float("inf")
         while pq:
-            cost, _, (cx, cy), first_dir = heapq.heappop(pq)
-            if cost > best_cost.get((cx, cy), float("inf")):
+            cost, _, cur, first_dir = heapq.heappop(pq)
+            if cost > best_cost.get(cur, inf):
                 continue
-            if (cx, cy) in goal_set and first_dir is not None:
+            if cur in goal_set and first_dir is not None:
                 return (first_dir, cost)
-            for d in _CARDINALS:
+            cx, cy = cur
+            for d, ddx, ddy in _CARDINAL_STEPS:
                 if blocked_dir is not None and d == blocked_dir:
                     continue
-                nx, ny = cx + d.dx, cy + d.dy
+                nx, ny = cx + ddx, cy + ddy
                 if wraps:
                     nx %= width
                     ny %= height
@@ -259,19 +265,26 @@ def find_2d_step_and_cost(
                     continue
                 nxt = (nx, ny)
                 step_dir = first_dir if first_dir is not None else d
+                ok = known.get(nxt)
                 if nxt in goal_set:
                     if nxt in avoid and nxt not in portal_coords and nxt not in frigate_coords:
                         continue
                     tile = game_map.get_tile(nx, ny)
                     tile_name = str(getattr(tile, "name", "")).lower() if tile else ""
                     is_special = nxt in portal_coords or nxt in boardable or tile_name == "whirlpool"
-                    if not (is_special or _passable(nx, ny)):
-                        continue
-                    ncost = cost + _tile_cost(nx, ny)
+                    if not is_special:
+                        if ok is None:
+                            ok = known[nxt] = _passable(nx, ny)
+                        if not ok:
+                            continue
                 else:
-                    if nxt in avoid or not _passable(nx, ny):
+                    if nxt in avoid:
                         continue
-                    ncost = cost + _tile_cost(nx, ny)
+                    if ok is None:
+                        ok = known[nxt] = _passable(nx, ny)
+                    if not ok:
+                        continue
+                ncost = cost + _tile_cost(nx, ny)
                 if ncost < best_cost.get(nxt, 10**9):
                     best_cost[nxt] = ncost
                     tie += 1
@@ -283,10 +296,10 @@ def find_2d_step_and_cost(
 
     while queue:
         (cx, cy), first_dir, dist = queue.popleft()
-        for d in _CARDINALS:
+        for d, ddx, ddy in _CARDINAL_STEPS:
             if blocked_dir is not None and d == blocked_dir:
                 continue
-            nx, ny = cx + d.dx, cy + d.dy
+            nx, ny = cx + ddx, cy + ddy
             if wraps:
                 nx %= width
                 ny %= height
@@ -315,7 +328,10 @@ def find_2d_step_and_cost(
 
             if nxt in avoid:
                 continue
-            if not _passable(nx, ny):
+            ok = known.get(nxt)
+            if ok is None:
+                ok = known[nxt] = _passable(nx, ny)
+            if not ok:
                 continue
 
             visited.add(nxt)
