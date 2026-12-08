@@ -235,6 +235,7 @@ class StartScreen(BaseScreen):
         """
         party = None
         world_state: dict[str, Any] | None = None
+        unreadable = False
         try:
             from py_exodus.save_system import SaveSystem
 
@@ -250,6 +251,7 @@ class StartScreen(BaseScreen):
                 world_state = data.get("overworld")
         except Exception:
             party = None
+            unreadable = True
 
         # The record must exist and its first member must be named, else the
         # party-management (roster) screen opens. Also fall back when every
@@ -260,7 +262,10 @@ class StartScreen(BaseScreen):
             or not party.members[0].name.strip()
             or party.is_party_dead()
         ):
-            self._new_game()
+            self._new_game(
+                "The saved game could not be read. Form a party to start anew."
+                if unreadable else None
+            )
             return
 
         self.party = party
@@ -286,8 +291,9 @@ class StartScreen(BaseScreen):
             self.next_screen = overworld
             self.is_finished = True
 
-    def _new_game(self) -> None:
-        """Open Roster and Party formation screen to select and assemble party."""
+    def _new_game(self, note: str | None = None) -> None:
+        """Open Roster and Party formation screen to select and assemble
+        party; ``note`` is said there (why Journey Onward came here)."""
         from py_exodus.screens.roster_screen import RosterScreen
 
         active_party = (
@@ -315,6 +321,8 @@ class StartScreen(BaseScreen):
             return_screen=self,
             manager=self.manager,
         )
+        if note:
+            roster_scr.text_log.add_message(note)
         if self.manager is not None:
             self.manager.push_screen(roster_scr)
         else:

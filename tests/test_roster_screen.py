@@ -251,3 +251,64 @@ def test_roster_rows_follow_lairware_organize_party(pygame_setup):
     assert drawn.count("party") == 1
     assert "dead" in drawn
     assert drawn.count("·  empty") == 8
+
+
+def _create(scr, name="NEWBIE"):
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c))
+    for answer in (name, "M", "H", "F", "15", "15", "10", "10"):
+        scr.text_log.submit_input(answer)
+
+
+def test_a_new_adventurer_never_takes_a_party_members_slot(pygame_setup, asset_mgr):
+    """A member whose record is missing from the roster still holds its
+    slot: a new adventurer given it would pass for that member, could not
+    be added or deleted, and was overwritten when the party dispersed."""
+    veteran = _roster_char("VETERAN")
+    veteran.roster_slot = 1
+    veteran.level = 9
+    scr = RosterScreen(party=Party(members=[veteran]), asset_mgr=asset_mgr, roster=[])
+    _create(scr)
+    new = scr.roster[-1]
+    assert new.name == "NEWBIE" and new.roster_slot != 1
+    assert not scr._in_party(new)
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x))
+    assert sorted(c.name for c in scr.roster) == ["NEWBIE", "VETERAN"]
+
+
+def test_renumbering_keeps_good_slots_and_spares_the_partys(pygame_setup):
+    from py_exodus.screens.roster_screen import number_roster
+
+    old = _roster_char("OLD")  # from a save without slots
+    kept = _roster_char("KEPT")
+    kept.roster_slot = 1
+    roster = [old, kept]
+    number_roster(roster, reserved={2})
+    assert kept.roster_slot == 1  # not taken by OLD, which comes first
+    assert old.roster_slot == 3  # not the party member's 2
+
+
+def test_created_and_deleted_adventurers_are_saved_at_once(pygame_setup, asset_mgr):
+    from py_exodus.paths import roster_save_path
+    from py_exodus.save_system import SaveSystem
+
+    scr = RosterScreen(asset_mgr=asset_mgr, roster=[])
+    _create(scr)
+    assert [c.name for c in SaveSystem.load_roster(roster_save_path())] == ["NEWBIE"]
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d))
+    scr.text_log.submit_input("Y")
+    assert SaveSystem.load_roster(roster_save_path()) == []
+
+
+def test_disperse_says_when_the_roster_cannot_be_saved(pygame_setup, asset_mgr, monkeypatch):
+    from py_exodus.save_system import SaveSystem
+
+    hero = _roster_char("HERO")
+    scr = RosterScreen(party=Party(members=[hero]), asset_mgr=asset_mgr, roster=[hero])
+
+    def refuse(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(SaveSystem, "save_roster", refuse)
+    scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x))
+    log = " ".join(scr.text_log.history)
+    assert "could not be saved" in log and "Party dispersed!" not in log

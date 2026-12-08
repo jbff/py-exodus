@@ -51,17 +51,28 @@ def same_record(a: Any, b: Any) -> bool:
     return bool(slot) and slot == getattr(b, "roster_slot", 0)
 
 
-def number_roster(roster: list[Any]) -> None:
+def number_roster(roster: list[Any], reserved: Any = ()) -> None:
     """Give every roster record its own slot 1..20 (LairWare Player[1..20]).
-    Records from saves made before slots existed, or that clash, take the
-    lowest free slot in roster order."""
+    A record with a good slot keeps it (the first holder, where two clash);
+    records from saves made before slots existed, and the later of a clash,
+    then take the lowest slot nobody holds, in roster order. ``reserved``
+    slots (a party member's whose record is not in the roster) are never
+    given out: two different adventurers with one slot count as the same
+    record, and one would overwrite the other."""
     used: set[int] = set()
+    keeps: list[Any] = []
     for char in roster:
         slot = getattr(char, "roster_slot", 0)
-        if not (1 <= slot <= ROSTER_SLOTS) or slot in used:
-            slot = next(s for s in range(1, ROSTER_SLOTS * 2 + 1) if s not in used)
-            char.roster_slot = slot
-        used.add(slot)
+        if 1 <= slot <= ROSTER_SLOTS and slot not in used:
+            used.add(slot)
+            keeps.append(char)
+    taken = used | {s for s in reserved if s}
+    for char in roster:
+        if any(char is k for k in keeps):
+            continue
+        slot = next(s for s in range(1, ROSTER_SLOTS * 3 + 1) if s not in taken)
+        char.roster_slot = slot
+        taken.add(slot)
 
 
 def link_unnumbered_members(members: list[Any], roster: list[Any]) -> None:
@@ -168,15 +179,36 @@ class RosterScreen(BaseScreen):
         return []
 
     def _number_roster(self) -> None:
-        number_roster(self.roster)
+        number_roster(self.roster, self._member_slots())
+
+    def _member_slots(self) -> set[int]:
+        """The roster slots the party's members hold."""
+        return {
+            getattr(m.character, "roster_slot", 0) for m in self.party.members
+        } - {0}
 
     def _link_unnumbered_members(self) -> None:
         link_unnumbered_members([m.character for m in self.party.members], self.roster)
 
     def _free_slot(self) -> int:
-        """The lowest roster slot no record holds."""
-        used = {getattr(c, "roster_slot", 0) for c in self.roster}
-        return next(s for s in range(1, ROSTER_SLOTS * 2 + 1) if s not in used)
+        """The lowest roster slot no record and no party member holds (a
+        member's record may be missing from the roster; a new adventurer
+        given its slot would pass for that member and be overwritten when
+        the party is dispersed)."""
+        used = {getattr(c, "roster_slot", 0) for c in self.roster} | self._member_slots()
+        return next(s for s in range(1, ROSTER_SLOTS * 3 + 1) if s not in used)
+
+    def _save_roster_now(self) -> bool:
+        """Write the roster file; False, with a message, when it can't be."""
+        try:
+            from py_exodus.save_system import SaveSystem
+
+            save_dir().mkdir(parents=True, exist_ok=True)
+            SaveSystem.save_roster(self.roster, roster_save_path())
+        except Exception:
+            self.text_log.add_message("The roster could not be saved!")
+            return False
+        return True
 
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history.
@@ -283,15 +315,15 @@ class RosterScreen(BaseScreen):
         self.party = Party(members=[])
         self.party_formed = False
         self.selected_party_idx = 0
-        try:
-            from py_exodus.save_system import SaveSystem
-
-            save_dir().mkdir(parents=True, exist_ok=True)
-            SaveSystem.save_roster(self.roster, roster_save_path())
-            party_save_path().unlink(missing_ok=True)
-        except Exception:
-            pass
-        self.text_log.add_message("Party dispersed!")
+        saved = self._save_roster_now()
+        if saved:
+            try:
+                party_save_path().unlink(missing_ok=True)
+            except OSError:
+                saved = False
+                self.text_log.add_message("The old party's save could not be removed!")
+        if saved:
+            self.text_log.add_message("Party dispersed!")
 
     def _add_selected_to_party(self) -> None:
         """Add highlighted roster member to first available party slot."""
@@ -408,7 +440,10 @@ class RosterScreen(BaseScreen):
             removed = self.roster.pop(idx)
             if self.selected_roster_idx >= len(self.roster) and self.roster:
                 self.selected_roster_idx = len(self.roster) - 1
-            self.text_log.add_message(f"Deleted {removed.name} from roster.")
+            # Kept at once, as LairWare's roster is (PutRoster): Esc used
+            # to bring the adventurer back at the next visit.
+            if self._save_roster_now():
+                self.text_log.add_message(f"Deleted {removed.name} from roster.")
 
         self.text_log.prompt("Delete? (Y/N):", _on_confirm, single_char=True)
 
@@ -760,7 +795,9 @@ class RosterScreen(BaseScreen):
         self.roster.append(new_char)
         self.selected_roster_idx = len(self.roster) - 1
         self._follow_selection()
-        self.text_log.add_message(f"Created {name} ({prof.name})! Added to roster.")
+        # Kept at once (PutRoster): Esc used to lose the new adventurer.
+        if self._save_roster_now():
+            self.text_log.add_message(f"Created {name} ({prof.name})! Added to roster.")
 
     def _embark(self) -> None:
         """Form the chosen party and launch a new game on Sosaria.

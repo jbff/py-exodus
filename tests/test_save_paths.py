@@ -6,8 +6,8 @@ from pathlib import Path
 from py_exodus import paths
 
 
-def test_tests_never_touch_the_players_folder():
-    assert paths.save_dir() == Path("saves")
+def test_tests_never_touch_the_players_folder(tmp_path):
+    assert paths.save_dir() == tmp_path / "saves"
 
 
 def test_per_user_folder_by_system(monkeypatch, tmp_path):

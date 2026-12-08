@@ -5,10 +5,11 @@ from py_exodus.assets import AssetManager
 
 
 @pytest.fixture(autouse=True)
-def _saves_stay_in_the_test_dir(monkeypatch):
-    """Saves go to ``saves/`` under the current directory (tests chdir to
-    tmp_path), never the player's per-user save folder."""
-    monkeypatch.setenv("PY_EXODUS_SAVE_DIR", "saves")
+def _saves_stay_in_the_test_dir(monkeypatch, tmp_path):
+    """Saves go to ``saves/`` in the test's own temp folder, never the
+    player's per-user save folder and never a folder another test left
+    files in (the roster screen saves as soon as a character is made)."""
+    monkeypatch.setenv("PY_EXODUS_SAVE_DIR", str(tmp_path / "saves"))
 
 
 @pytest.fixture(scope="module")

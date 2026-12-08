@@ -293,12 +293,12 @@ def install_new_party(
     # Number the records as the roster screen does when it opens (a roster
     # written without slots holds 0s): slots given out before that are
     # renumbered there, and the party's members then match other records.
-    number_roster(roster)
+    number_roster(roster, {c.roster_slot for c in members})
     link_unnumbered_members(members, roster)
 
     def free_slot() -> int:
         used = {c.roster_slot for c in roster}
-        return next(s for s in range(1, ROSTER_SLOTS * 2 + 1) if s not in used)
+        return next(s for s in range(1, ROSTER_SLOTS * 3 + 1) if s not in used)
 
     homeless = [
         c for c in members

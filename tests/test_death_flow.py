@@ -195,6 +195,21 @@ def test_game_over_journey_onward_without_save_falls_back_to_roster(pygame_setup
     assert len(start.next_screen.party.members) == 0
 
 
+def test_journey_onward_says_when_the_save_cannot_be_read(pygame_setup):
+    """A save that will not load opens the roster and says why."""
+    from py_exodus.paths import party_save_path
+    from py_exodus.screens.roster_screen import RosterScreen
+    from py_exodus.screens.start import StartScreen
+
+    path = party_save_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{ not a save")
+    start = StartScreen()
+    start._start_journey()
+    assert isinstance(start.next_screen, RosterScreen)
+    assert any("could not be read" in m for m in start.next_screen.text_log.history)
+
+
 def test_game_over_manage_party_starts_with_empty_party(
     pygame_setup, asset_mgr, monkeypatch, tmp_path
 ):

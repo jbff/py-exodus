@@ -10,7 +10,7 @@ Standing rules for settling rules questions:
 ## Open now
 
 **Rules**
-- known-differences.md, entry by entry (section 8).
+- From known-differences.md, where the C64 and LairWare agree and py-exodus differs (section 8): a turn on entering a map and after a fight; the town exit step; the moongate sites.
 
 **Autoplay**
 - Fixed 2026-12-08: the one wipe of the dungeon-mode baseline (seed 3, step 13,963). The party stood on Moon's gate in a pirate's firing lane; the lane escape stepped it off and the trip stepped it back on until it died, because the "last steps into town" exception did not count the gate tile itself. Seed 3 now wins (84,789 steps); of the check seeds, 2, 9 and 13 play the same games and seed 5 a different one (won, 60,897 to 73,372 steps). This is the pattern of the earlier opening wipes (DODGING FIRE with pirate ships near); the paired batches below will show what is left.
@@ -26,6 +26,8 @@ Standing rules for settling rules questions:
 - Torches for a deep Dardin crawl: never measured (section 15).
 - Keys in dungeon mode: BUY_KEYS takes 13-20% of the steps (section 15).
 - Selling at Death Gulch's shops.
+- A pirate hunt with no pirate to catch: fight the monsters the party can reach so the map has room for new spawns (it holds 32; in batch seed 41 it was full and the two pirate ships on it never moved). User's idea, 2026-12-08; a pinned pirate itself is not a bug and stays pinned.
+- Creation: typed stats may total under 50, where the arrow keys insist on all 50 (section 19). What the C64 requires was not read.
 - Two hand-written path floods remain in the controller (section 18).
 - Batch speed: what is left is in section 17.
 
@@ -127,7 +129,11 @@ Standing rules for settling rules questions:
   - The audit's smaller points (APPAR UNEM failing 1 time in 4, chests never empty, moon glyphs, ships with no hull and the rest) are book flavour or py-exodus's interface; none is open.
 
 ## 8. known-differences.md
-- Go through it with the user, entry by entry, and decide which should change.
+- **Gone through 2026-12-08.** The prompt, message and roster entries are fixed (listed in the file). Three are open, and in all three the C64 was read from its code (the game's RAM image, 2026-12-08):
+  - **A turn on entering a map and after a fight.** The C64 and LairWare both run one: Enter (`$5965`, `$5973`) and the end of a fight (`$83A2`) jump to the end-of-turn routine `$6D38`, which ages the party (food, poison, regeneration, `$72EC`) and then moves the monsters or townspeople (`$780B`). py-exodus runs neither. Both references agree, so py-exodus is the odd one out; changing it changes every autoplay game (one more turn per town entry and per fight).
+  - **The town exit step.** The C64 sets the map to Sosaria first (`$6D6F`), then ages the party and runs Sosaria's spawn and monster moves; the Castle Exodus fireball test (`$6E2A`) sees Sosaria, so no fireball. py-exodus ages at town pace. LairWare is noted as allowing a fireball on that step, which the C64 does not.
+  - **Moongate sites.** The C64 and LairWare both rewrite the eight sites every surface turn (the C64: grass on all eight, then the open gate, `$6EBA-$6EE8`). A chest dropped on a site disappears the next turn. py-exodus keeps it.
+- For the user to decide: follow the references in each, or keep py-exodus as it is.
 
 ## 9. Smaller C64 differences (c64-u3 commits 67b4f31 and 5397999, checked against py-exodus 2026-12-04)
 Each is the C64's behaviour against py-exodus's (which follows LairWare unless noted). **Ruled 2026-12-04 (user): follow the C64** for failed spells, gremlins, force fields, the wind roll, starting gear, the pirate frigate, and the Time Lord and misty writing (shown once). The trap EVADED!! message and the name of Wizard spell P were decided 2026-12-05 (below).
