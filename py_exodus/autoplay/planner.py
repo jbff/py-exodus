@@ -217,16 +217,6 @@ def alcort_coming(party: Party, map_id: int) -> bool:
     return POLICY.alcort_coming(party, map_id)
 
 
-_CLERIC_CASTERS = (Profession.CLERIC, Profession.DRUID, Profession.PALADIN, Profession.RANGER)
-_WIZARD_CASTERS = (
-    Profession.WIZARD,
-    Profession.DRUID,
-    Profession.ALCHEMIST,
-    Profession.ILLUSIONIST,
-    Profession.LARK,
-)
-
-
 def stat_cap(member, cap_attr: str) -> int:
     """The member's shrine cap for a stat: it belongs to the RACE
     (``Race.max_str`` etc.; Human 75, Bobbit WIS 99, Fuzzy INT 99...).
@@ -244,7 +234,8 @@ def member_needs_shrine_stat(member, stat_attr: str, cap_attr: str) -> bool:
     return POLICY.member_needs_shrine_stat(member, stat_attr, cap_attr)
 
 
-# Shrine buying order (user request 2026-11-22), worked out from the code:
+# Shrine buying order (user request 2026-11-22), worked out from the code.
+# POLICY.shrine_plan builds it for the party at hand; the reasons:
 #  * Hit roll is rand(0..255) + bonus > 128 (monster defence is always 128),
 #    and the bonus is 255 once DEX >= 40 (combat/resolver.py): DEX 15 hits
 #    55%, DEX 40 always hits. DEX above 40 only helps dodge chest traps.
@@ -252,40 +243,15 @@ def member_needs_shrine_stat(member, stat_attr: str, cap_attr: str) -> bool:
 #    (combat/resolver.py): about +1 average damage per STR point.
 #  * Cleric MP = WIS, Wizard MP = INT; auto-combat casts SANCTU_MANI (50),
 #    NOXUM (50), ZXKUQYB (70) and UNSPEAKABLE (75).
-# Each step: (professions, stat, cap attr, target). A target above the
-# race cap stops at the cap. 100 gold buys one point.
-_MELEE_FIRST = (Profession.FIGHTER, Profession.BARBARIAN, Profession.PALADIN, Profession.RANGER)
-_DEX_SECOND = (Profession.THIEF, Profession.LARK)
-_HEALERS = (Profession.CLERIC,)
-_MAGES = (Profession.WIZARD,)
-_EVERYONE = tuple(Profession)
-_CLERIC_OPENS_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
-    # Healer WIS to the race cap first (user ruling 2026-11-22): ALCORT,
-    # SANCTU_MANI and ZXKUQYB on the way, and the biggest APPAR UNEM pool,
-    # so Death Gulch raids stop waiting for MP and every later trip comes
-    # sooner.
-    (_HEALERS, "wisdom", "max_wis", 99),
-    ((Profession.DRUID,), "wisdom", "max_wis", 70),  # Druid MP = WIS // 2
-    (_MELEE_FIRST, "dexterity", "max_dex", 40),      # always hit
-    (_DEX_SECOND, "dexterity", "max_dex", 40),
-    (_HEALERS, "dexterity", "max_dex", 40),
-    (_MAGES, "dexterity", "max_dex", 40),
-    (_EVERYONE, "dexterity", "max_dex", 40),
-    (_MAGES, "intelligence", "max_int", 50),        # NOXUM (multi-fireball)
-    (_MAGES, "intelligence", "max_int", 75),        # UNSPEAKABLE (multi-death bolt)
-    # Same points as STR to the cap, split nearer LairWare's swings-to-kill
-    # sweet spot (S66/D74; hit = 0.5 + 0.5*(DEX+1)/100): Fighter 75 points
-    # (STR 66, DEX 74), Thief 60 (STR 55, DEX 60). Experiment 2026-12-02.
-    (_MELEE_FIRST, "strength", "max_str", 66),      # damage
-    (_DEX_SECOND, "strength", "max_str", 55),
-    (_MELEE_FIRST, "dexterity", "max_dex", 74),     # hit chance
-    (_DEX_SECOND, "dexterity", "max_dex", 60),
-    (_MAGES, "intelligence", "max_int", 99),
-    # ---- return trips stop here: DEX 40 all, maxed caster MP (user ruling
-    # 2026-11-22); the steps below are bought only with leftover gold.
-    (_EVERYONE, "strength", "max_str", 99),
-    (_DEX_SECOND, "dexterity", "max_dex", 74),
-)
+#  * Healer WIS to the race cap comes early (user ruling 2026-11-22):
+#    ALCORT, SANCTU_MANI and ZXKUQYB on the way, and the biggest APPAR UNEM
+#    pool, so every later trip comes sooner.
+#  * STR 66 / DEX 74 for fighters and STR 55 / DEX 60 for thieves: the same
+#    points as STR to the cap, split nearer LairWare's swings-to-kill sweet
+#    spot (hit = 0.5 + 0.5*(DEX+1)/100). Experiment 2026-12-02.
+#  * Return trips stop at the Wizard's INT cap (DEX 40 all, maxed caster MP,
+#    user ruling 2026-11-22); later steps are bought with leftover gold.
+# A target above the race cap stops at the cap. 100 gold buys one point.
 
 # EXPERIMENT (thief-get, user-approved 2026-12-02): the Thief opens Death
 # Gulch's chests with G instead of the Cleric's APPAR UNEM, trap risk
@@ -294,31 +260,10 @@ _CLERIC_OPENS_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
 # goes off 28 times in 256. Stat order then (user ruling 2026-12-02): the
 # Cleric's WIS only to ALCORT (35 MP; Cleric MP = WIS), the Thief's DEX to
 # the race cap, and only then the Cleric's WIS to the cap. False restores
-# the APPAR UNEM raids and the plan above.
+# the APPAR UNEM raids and the Cleric-first order.
 THIEF_OPENS_RAID_CHESTS = True
-_THIEF_OPENS_PLAN: tuple[tuple[tuple[Profession, ...], str, str, int], ...] = (
-    (_HEALERS, "wisdom", "max_wis", 35),             # ALCORT (35 MP)
-    ((Profession.DRUID,), "wisdom", "max_wis", 70),  # ALCORT (35 MP; Druid MP = WIS // 2)
-    ((Profession.THIEF,), "dexterity", "max_dex", 99),  # chest traps
-) + _CLERIC_OPENS_PLAN
 
-
-def shrine_plan() -> tuple[tuple[tuple[Profession, ...], str, str, int], ...]:
-    """The shrine buying order for the current THIEF_OPENS_RAID_CHESTS."""
-    return _THIEF_OPENS_PLAN if THIEF_OPENS_RAID_CHESTS else _CLERIC_OPENS_PLAN
-
-
-def return_trip_steps() -> int:
-    """Steps worth a dedicated return trip to Ambrosia (through Wizard INT 99)."""
-    return 1 + next(
-        i for i, (profs, stat, _c, t) in enumerate(shrine_plan())
-        if profs == _MAGES and stat == "intelligence" and t == 99
-    )
-
-
-SHRINE_PLAN = shrine_plan()  # the plan as imported (tests, readers)
 SHRINE_RESERVE = 150  # gold kept back on every donation
-RETURN_TRIP_STEPS = return_trip_steps()
 # One return trip's budget cap, and so the cap of the raids that pay for it
 # (raid_gold_target). User 2026-12-01: fewer, bigger stat trips, the gold
 # spread over the members (H, equipment.gold_hand_off) and pooled again at
@@ -333,14 +278,14 @@ RETURN_TRIP_MAX_GOLD = 20000
 def next_shrine_goal(
     party: Party, steps: int | None = None
 ) -> tuple[int, str, str, int] | None:
-    """First unmet step of SHRINE_PLAN (or of its first ``steps`` steps):
+    """First unmet step of the shrine plan (or of its first ``steps`` steps):
     (member index, stat, cap attr, target clamped to the member's race
     cap), or None when all are met."""
     return POLICY.next_shrine_goal(party, steps=steps)
 
 
 def return_trip_cost(party: Party) -> int:
-    """Gold to finish the return-trip steps of SHRINE_PLAN (100 a point)."""
+    """Gold to finish the return-trip steps of the shrine plan (100 a point)."""
     return POLICY.return_trip_cost(party)
 
 
@@ -594,7 +539,6 @@ def prefer_ranged_weapons(party: Party) -> bool:
 # LairWare dungeonmech case 5 (UltimaDngn.c:300-318): the rod burns
 # ``HPSubtract(chnum, 50)``.
 ROD_BURN = 50
-_ROD_HEALERS = (Profession.CLERIC, Profession.DRUID, Profession.PALADIN)
 
 
 def rod_safe(m) -> bool:
@@ -761,8 +705,6 @@ RESUME_MARGIN_DIVISOR = 20
 # while every living member has this much food.
 DESCEND_MP = 20
 LADDER_WAIT_FOOD = 30
-_COMBAT_HEALERS = (Profession.CLERIC, Profession.PALADIN, Profession.ILLUSIONIST,
-                   Profession.DRUID, Profession.RANGER)
 
 
 def dungeon_hp_need(member, z: int) -> int:
@@ -873,7 +815,7 @@ def _segment_distance(p, a, b) -> int:
 
 def ambrosia_route(party: Party) -> list[tuple[int, int]]:
     """The trip's waypoints: arrival, each card site a living member still
-    lacks and each shrine a return-trip SHRINE_PLAN step needs (nearest
+    lacks and each shrine a return-trip shrine-plan step needs (nearest
     next), then the exit."""
     living = [m for m in party.members if not m.is_disabled()]
     sites = {
@@ -949,7 +891,7 @@ def trip_gold_target(party: Party) -> int:
 
 def ambrosia_trip_due(party: Party) -> bool:
     """Item 7's trip is due: Kings held by all, a reason (a card missing or
-    a return-trip SHRINE_PLAN step left), everyone alive, the gold
+    a return-trip shrine-plan step left), everyone alive, the gold
     (trip_gold_target) and the strength for the route."""
     living = [m for m in party.members if not m.is_disabled()]
     if not living or not all(m.marks[0] > 0 for m in party.members):

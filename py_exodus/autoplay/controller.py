@@ -919,7 +919,7 @@ class AutoPlayController:
 
     def _step_shrine(self, state_machine: StateMachine, screen) -> int | None:
         """Answer the LairWare shrine prompts: offer toward the current
-        planner.SHRINE_PLAN step only; offer 0 (or pick nobody) when that
+        the shrine plan (POLICY.shrine_plan) step only; offer 0 (or pick nobody) when that
         step belongs to another shrine or is out of gold."""
         from py_exodus.world import shrine
 
@@ -3796,7 +3796,7 @@ class AutoPlayController:
 
     def _ambrosia_destination(self, sm, party, px, py, living):
         """ALCORT wisdom first (it is why the trip is cheap to start), then
-        the cards, then planner.SHRINE_PLAN in order with whatever gold is
+        the cards, then the shrine plan (POLICY.shrine_plan) in order with whatever gold is
         left above the reserve."""
         goal = self._next_shrine(party)
         can_pay = party.gold >= SHRINE_RESERVE + 100

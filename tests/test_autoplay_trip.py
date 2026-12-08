@@ -858,10 +858,9 @@ def test_return_trips_for_stats_and_no_pointless_raids():
     back to Ambrosia for the plan's return-trip steps (DEX 40 all, caster
     MP maxed, in plan order); once those are bought, stop raiding."""
     from py_exodus.autoplay import batch
+    from py_exodus.autoplay.policy import POLICY
     from py_exodus.autoplay.planner import (
         RETURN_TRIP_MAX_GOLD,
-        RETURN_TRIP_STEPS,
-        SHRINE_PLAN,
         gold_has_a_use,
         next_shrine_goal,
         return_trip_gold,
@@ -888,12 +887,13 @@ def test_return_trips_for_stats_and_no_pointless_raids():
     _spread_gold(party, return_trip_gold(party))
     assert evaluate_goal(party, 0) == Goal.BUY_FOOD
     # Buy every return-trip step: no more trips, no more raiding.
-    while (g := next_shrine_goal(party, RETURN_TRIP_STEPS)) is not None:
+    steps = POLICY.return_trip_steps(party)
+    while (g := next_shrine_goal(party, steps)) is not None:
         setattr(party.members[g[0]], g[1], g[3])
     assert return_trip_gold(party) == 0
     assert not gold_has_a_use(party)
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL  # levels, not stats
-    assert SHRINE_PLAN[RETURN_TRIP_STEPS - 1][1:] == ("intelligence", "max_int", 99)
+    assert POLICY.shrine_plan(party)[steps - 1][1:3] == ("intelligence", "max_int")
 
 
 def test_card_trip_carries_keys_enough_to_reach_the_moons_card():
