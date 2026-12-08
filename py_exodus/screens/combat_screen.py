@@ -713,7 +713,7 @@ class CombatScreen(BaseScreen):
         if self.arena.is_party_round_done and not self.arena.is_finished:
             board_before = {
                 idx: pos for idx, pos in self.arena.player_positions.items()
-                if self.party.get_member(idx) is not None and not self.party.get_member(idx).is_dead()
+                if self.party.get_member(idx) is not None and not self.party.get_member(idx).is_disabled()
             }
             results = self.arena.execute_monster_turns() or []
             if self._start_fx(self._monster_round_steps(results, board_before), "monsters"):
@@ -1093,7 +1093,7 @@ class CombatScreen(BaseScreen):
         font = get_hud_font(size=12)
         for p_idx, (px, py) in self.arena.player_positions.items():
             member = self.party.get_member(p_idx)
-            if member is None or member.is_dead():
+            if member is None or member.is_disabled():
                 continue
             screen_x = px * TILE_SIZE
             screen_y = py * TILE_SIZE

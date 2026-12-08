@@ -217,15 +217,15 @@ class TownScreen(BaseScreen):
             self.error_tone()  # What2, UltimaMain.c:1366
             return
 
-        # Frigate object on the party's exact tile
-        # Only this map's objects: a ship parked on Sosaria at the same
-        # coordinates is not here (user ruling 2026-11-22).
-        objs = self.party.objects_on(self.game_map)
-        for idx, obj in enumerate(objs):
-            tile = str(obj.get("tile", "")).lower()
-            # Only the exact tile name "frigate" counts.
-            if tile == "frigate" and obj.get("x") == x and obj.get("y") == y:
-                objs.pop(idx)
+        # A craft left on the party's exact tile this visit (_exit_transport)
+        # or the horse the vendor just sold: town-local, in ``creatures``.
+        for creature in self.creatures:
+            if (
+                str(creature.get("tile", "")).lower() == "frigate"
+                and creature.get("x") == x
+                and creature.get("y") == y
+            ):
+                self.creatures.remove(creature)
                 self.party.transport = Transport.SHIP
                 self.text_log.add_message("Board frigate!")
                 return
@@ -1284,30 +1284,16 @@ class TownScreen(BaseScreen):
             self.error_tone()  # UltimaMain.c:2532
             return
         self.party.transport = Transport.FOOT
-        # A transport left in a town stays with the town (which reloads),
+        # A transport left in a town stays with the town for this visit
+        # (LairWare writes it into the town's map, which reloads on entry),
         # never in the surface map's list at the town's coordinates (user
         # ruling 2026-11-22: nothing parked on one map shows on another).
-        objs = self.party.objects_on(self.game_map)
-        if old_t == Transport.HORSE:
-            objs.append({"tile": "horse", "x": self.avatar_x, "y": self.avatar_y})
-            self.text_log.add_message("X-it craft")
-        else:
-            existing = next(
-                (
-                    obj
-                    for obj in objs
-                    if str(obj.get("tile", "")).lower() == "frigate"
-                    and obj.get("x") == self.avatar_x
-                    and obj.get("y") == self.avatar_y
-                ),
-                None,
-            )
-            if existing is None:
-                ship = {"tile": "frigate", "x": self.avatar_x, "y": self.avatar_y}
-                objs.append(ship)
-            else:
-                ship = existing
-            self.text_log.add_message("X-it craft")
+        # It is drawn and can be boarded again until the party leaves.
+        craft = "horse" if old_t == Transport.HORSE else "frigate"
+        self.creatures.append(
+            {"tile": craft, "tile_name": craft, "x": self.avatar_x, "y": self.avatar_y}
+        )
+        self.text_log.add_message("X-it craft")
 
     def _prompt_other(self) -> None:
         """Prompt for custom other command (PRAY, BRIBE, STEAL, DIG, etc.).
@@ -1491,6 +1477,7 @@ class TownScreen(BaseScreen):
                     avatar_x=self.avatar_x,
                     avatar_y=self.avatar_y,
                     avatar_override="ranger",
+                    monsters=self.creatures,
                 )
             self._render_ball(temp_v)
             scaled_v = pygame.transform.scale(temp_v, (v_size, v_size))
@@ -1521,6 +1508,7 @@ class TownScreen(BaseScreen):
                     avatar_x=self.avatar_x,
                     avatar_y=self.avatar_y,
                     avatar_override="ranger",
+                    monsters=self.creatures,
                 )
             self._render_ball(surface)
 

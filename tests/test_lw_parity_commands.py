@@ -454,6 +454,23 @@ def test_exit_horse_only_on_grass(overworld, town):
     assert tw.party.transport == Transport.HORSE
 
 
+def test_a_horse_left_in_a_town_can_be_mounted_again(town):
+    """UltimaMain.c:2523-2538, 1362-1381: X-it leaves the horse on the tile
+    (in the town's map, for the visit) and Board takes it back. It used to
+    vanish."""
+    from py_exodus.assets import TileDef
+
+    tw = town(map_id=3, x=32, y=32)
+    tw.game_map.set_tile(32, 32, TileDef(index=1, name="grass", rule="grass"))
+    tw.party.transport = Transport.HORSE
+    tw._exit_transport()
+    assert tw.party.transport == Transport.FOOT
+    assert [(c["tile_name"], c["x"], c["y"]) for c in tw.creatures] == [("horse", 32, 32)]
+    assert tw.party.dynamic_objects == []
+    tw.board(32, 32)
+    assert tw.party.transport == Transport.HORSE and tw.creatures == []
+
+
 # --- Enter -------------------------------------------------------------------
 
 

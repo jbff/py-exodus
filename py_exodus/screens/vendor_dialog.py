@@ -614,7 +614,7 @@ class HorseVendorDialog(BaseVendorDialog):
             self.display("May you ride fast and true!")  # C64 SHP7 $94A2
             if self.screen is not None:
                 x, y = self.screen.get_current_map_coords()
-                self.screen.add_creature({"tile": "horse", "x": x, "y": y})
+                self.screen.add_creature({"tile": "horse", "tile_name": "horse", "x": x, "y": y})
                 self.screen.board(x, y)
             return False
         elif self.state in (ConvState.DECLINE_BUY, ConvState.FAREWELL):
