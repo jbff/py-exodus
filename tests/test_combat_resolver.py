@@ -365,6 +365,20 @@ def test_magic_wizard_pokes_distant_members(monkeypatch):
         ]
 
 
+def test_a_monster_spell_the_armour_stops_is_a_miss(monkeypatch):
+    """LairWare monmagic goes on to afternext: the armour roll can still
+    fail the cast, and then the member is MISSED, not HIT."""
+    _force_poke_success(monkeypatch)
+    monkeypatch.setattr(resolver_mod, "lw_monster_hits", lambda *a, **k: False)
+    _slot(monkeypatch, 0)
+    member = _placed_member(8, 8)
+    res = try_monster_magic_poke(
+        monster=CombatMonster(WIZARD, 0, 0), members=[member], context_map_id=None
+    )
+    assert res is not None and not res.hit and res.damage == 0
+    assert member.hp == 999
+
+
 def test_monster_magic_roll_is_a_byte_modulo_192_with_bit_7(monkeypatch):
     """C64 rand(192) with bit 7 set (user ruling 2026-12-08): the roll is a
     random byte modulo 192, so the bytes 128-191 pass and 192-255 wrap to

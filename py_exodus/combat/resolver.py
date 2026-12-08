@@ -1,7 +1,7 @@
 """Melee and ranged combat calculations, hit/damage rolls, and projectile path tracing."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace as _dc_replace
+from dataclasses import dataclass, field
 from enum import Enum
 import random
 from typing import TYPE_CHECKING, Any
@@ -358,9 +358,10 @@ def try_monster_magic_poke(
     res = resolve_monster_melee_attack(
         monster, victim, context_map_id=context_map_id
     )
-    # No "Magic Blast!": the original prints only PLR-n-HIT! (the arena's
-    # line), user ruling 2026-12-02.
-    return _dc_replace(res, hit=True, message=res.message)
+    # No "Magic Blast!": the original prints only PLR-n-HIT! or, when the
+    # armour roll fails the cast, PLR-n-MISSED! (the arena's lines; user
+    # ruling 2026-12-02, LairWare afternext 1196-1218).
+    return res
 
 
 def trace_projectile_path(
