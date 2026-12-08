@@ -71,3 +71,20 @@ def test_an_ashen_member_does_not_hold_the_party_s_fire_mark_or_keys():
     for m in party.members[1:]:
         m.marks[1] = 1
     assert planner.every_living_has_mark(party, 1)
+
+
+def test_lava_is_a_route_only_when_every_living_member_has_the_mark_of_fire():
+    """Lava burns each living member without the Mark for 50, so one
+    member's Mark must not open it to the path search."""
+    from py_exodus.world import tile_effects
+
+    party = build_party()
+    assert not tile_effects.lava_is_safe(party)
+    party.members[0].marks[1] = 1
+    assert not tile_effects.lava_is_safe(party)
+    for m in party.members[1:3]:
+        m.marks[1] = 1
+    party.members[3].status = Status.DEAD  # the unmarked one is not burned
+    assert tile_effects.lava_is_safe(party)
+    party.members[3].status = Status.GOOD
+    assert not tile_effects.lava_is_safe(party)

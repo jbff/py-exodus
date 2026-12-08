@@ -1429,7 +1429,7 @@ class AutoPlayController:
                     if hostile_coords:
                         from py_exodus.screens.overworld import can_move_to
 
-                        has_fire = any(not m.is_disabled() and m.marks[1] > 0 for m in party.members)
+                        has_fire = tile_effects.lava_is_safe(party)
                         has_force = tile_effects.all_members_mark_of_force(party)
                         q_ex: deque[tuple[int, int, Direction | None]] = deque([(px, py, None)])
                         vis_ex = {(px, py)}

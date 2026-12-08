@@ -123,7 +123,7 @@ class _Terrain:
         w, h = gmap.width, gmap.height
         self.width, self.height = w, h
         self.wraps = getattr(gmap, "border_behavior", "exit") == "wrap"
-        has_fire = any(not m.is_disabled() and m.marks[1] > 0 for m in party.members)
+        has_fire = tile_effects.lava_is_safe(party)
         has_force = tile_effects.all_members_mark_of_force(party)
         foot: set[tuple[int, int]] = set()
         sea: set[tuple[int, int]] = set()
@@ -220,7 +220,7 @@ def terrain_for(gmap: GameMap, party: Party, map_id: int) -> _Terrain:
         obj_serial(gmap),
         getattr(gmap, "revision", 0),
         has_key,
-        any(not m.is_disabled() and m.marks[1] > 0 for m in party.members),
+        tile_effects.lava_is_safe(party),
         tile_effects.all_members_mark_of_force(party),
         tile_effects.party_has_mark_of_force(party),
     )

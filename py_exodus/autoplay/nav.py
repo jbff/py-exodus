@@ -97,7 +97,7 @@ def passable_fn(game_map, transport, party, allow_locked_doors: bool = False):
         )
     ship = transport == Transport.SHIP
     horse = transport == Transport.HORSE
-    has_fire = party is not None and any(not m.is_disabled() and m.marks[1] > 0 for m in party.members)
+    has_fire = tile_effects.lava_is_safe(party)
     # Mark of Force is marks[3]; energy fields pass only when EVERY
     # member carries it (world/tile_effects.py).
     has_force = tile_effects.all_members_mark_of_force(party)

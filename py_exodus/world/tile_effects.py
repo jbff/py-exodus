@@ -63,6 +63,16 @@ def all_members_mark_of_force(party: Party | None) -> bool:
     return all(m.marks[3] == 1 for m in party.members)
 
 
+def lava_is_safe(party: Party | None) -> bool:
+    """True when stepping on lava or fire burns nobody: every member who is
+    neither dead nor ashes carries the Mark of Fire (``marks[1]``). Each one
+    without it takes the burn (``apply_effect_to_member``), so one member's
+    Mark does not make lava a walking tile for a route planner."""
+    if party is None:
+        return False
+    return all(m.marks[1] > 0 for m in party.members if not m.is_disabled())
+
+
 def force_field_blockers(party: Party | None, tile) -> list:
     """The unmarked members barring a force-field entry, in party order,
     the dead included, else [].

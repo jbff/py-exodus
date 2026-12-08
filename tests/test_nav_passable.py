@@ -52,7 +52,7 @@ def test_lookup_answers_as_the_rule_on_every_tile(pygame_setup, marks):
     checked = 0
     for game_map in maps:
         party = _party(game_map, marks)
-        has_fire = any(not m.is_dead() and m.marks[1] > 0 for m in party.members)
+        has_fire = tile_effects.lava_is_safe(party)
         has_force = tile_effects.all_members_mark_of_force(party)
         for transport in (Transport.FOOT, Transport.HORSE, Transport.SHIP, "ship"):
             for doors in (False, True):
