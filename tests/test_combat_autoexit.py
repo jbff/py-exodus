@@ -6,10 +6,8 @@ from __future__ import annotations
 
 import wave
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pygame
-import pytest
 
 from py_exodus.autoplay.controller import AutoPlayController
 from py_exodus.combat.arena import Action
@@ -37,10 +35,6 @@ def _fight(asset_mgr, party):
 
 
 def _win(combat):
-    res = MagicMock()
-    res.attack_res = None
-    res.spell_res = None
-    combat.arena.execute_turn = MagicMock(return_value=res)
     combat.arena.is_finished = True
     combat.arena.is_victory = True
     combat.arena.is_defeat = False

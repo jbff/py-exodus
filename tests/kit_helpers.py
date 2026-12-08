@@ -20,3 +20,14 @@ def readied_party():
     from py_exodus.autoplay import batch
 
     return ready_kit(batch.build_party())
+
+
+def run_turn(arena, action):
+    """One combat turn the way CombatScreen runs it: the active member's
+    action, then, when the party's round is done and the fight is not over,
+    the monsters' turns (combat_screen._execute_action). Returns the
+    action's result."""
+    res = arena.execute_player_action(arena.active_party_member_idx, action)
+    if arena.is_party_round_done and not arena.is_finished:
+        arena.execute_monster_turns()
+    return res

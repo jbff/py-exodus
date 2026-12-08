@@ -11,6 +11,7 @@ from py_exodus.constants import Profession, Race, Spell, Status
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party, PartyMember
 from py_exodus.world.loader import MapLoader
+from tests.kit_helpers import run_turn
 
 
 @pytest.fixture
@@ -227,7 +228,7 @@ def test_dag_lorum_consumes_combat_turn(asset_mgr, conflict_map):
     party.add_member(Character("Two", "M", Race.HUMAN, Profession.FIGHTER))
     arena = CombatArena(party=party, combat_map=conflict_map, creature_tile="orc",
                         asset_mgr=asset_mgr, monster_count=1)
-    res = arena.execute_turn(Action.cast(Spell.DAG_LORUM))
+    res = run_turn(arena, Action.cast(Spell.DAG_LORUM))
     assert res.success
     assert wiz.mp == 35
     # The turn passed to the next member
@@ -243,7 +244,7 @@ def test_altair_consumes_combat_turn_and_sets_aura(asset_mgr, conflict_map):
     party.add_member(wiz)
     arena = CombatArena(party=party, combat_map=conflict_map, creature_tile="orc",
                         asset_mgr=asset_mgr, monster_count=1)
-    res = arena.execute_turn(Action.cast(Spell.ALTAIR))
+    res = run_turn(arena, Action.cast(Spell.ALTAIR))
     assert res.success
     assert party.aura.get_type() == AuraType.QUICKNESS
     # GBC menucmd.c:1551 — amended 2026-11-14: 20 rounds per LW

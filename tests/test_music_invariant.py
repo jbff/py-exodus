@@ -172,10 +172,6 @@ def test_victory_stops_the_music_for_its_warbles(
     assert audio.current_song == sfx.SONG_COMBAT
     assert audio.current_track is not None and "Combat" in audio.current_track
 
-    res_stub = MagicMock()
-    res_stub.attack_res = None
-    res_stub.spell_res = None
-    combat.arena.execute_turn = MagicMock(return_value=res_stub)
     combat.arena.is_finished = True
     combat.arena.is_victory = True
 

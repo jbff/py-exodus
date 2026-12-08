@@ -113,6 +113,7 @@ def brush_tile():
 
 
 from py_exodus.screens.overworld import get_combat_map_id
+from tests.kit_helpers import run_turn
 
 
 def test_get_combat_map_sea_creature_on_land_is_shore_not_both_ships():
@@ -943,7 +944,7 @@ def test_arena_pass_string(asset_mgr, conflict_map):
     """CombatScreen.java:292 — the SPACE pass logs exactly "Pass"."""
     party = build_party(1)
     arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
-    res = arena.execute_turn(Action.pass_turn())
+    res = run_turn(arena, Action.pass_turn())
     assert res.message == "Pass"
 
 
@@ -958,7 +959,7 @@ def test_swing_at_nothing_misses(asset_mgr, conflict_map):
     # No monster adjacent to (5,7): the melee tile is empty.
     for m in arena.monsters:
         m.x, m.y = (10, 10)
-    res = arena.execute_turn(Action.attack(Direction.EAST))
+    res = run_turn(arena, Action.attack(Direction.EAST))
     # EAST from (5,7) targets (6,7); it may hold a wall/other tile — as long
     # as no monster was reached, the swing misses.
     assert not any(m.x == 6 and m.y == 7 for m in arena.monsters)
@@ -976,7 +977,7 @@ def test_shot_at_nothing_misses(asset_mgr, conflict_map):
     arena.player_positions[0] = (5, 7)
     for m in arena.monsters:
         m.x, m.y = (10, 10)
-    res = arena.execute_turn(Action.attack(Direction.NORTH))
+    res = run_turn(arena, Action.attack(Direction.NORTH))
     assert res.message == "MISSED!"
 
 

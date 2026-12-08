@@ -28,6 +28,7 @@ from py_exodus.combat.resolver import (
     roll_hit,
 )
 from py_exodus.entities.defs import CreatureDef
+from tests.kit_helpers import run_turn
 
 
 @pytest.fixture
@@ -705,7 +706,7 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
 
     # Missing direction gate (SpellUtil.java:41-49) — a pre-execution
     # refusal: executed=False (Task 4 classification)
-    res = arena.execute_turn(Action.cast(Spell.MITTAR))
+    res = run_turn(arena, Action.cast(Spell.MITTAR))
     assert not res.success
     assert res.message == "Thou must indicate a direction to cast the spell!"
     assert res.spell_res.executed is False
@@ -717,7 +718,7 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     # Direct-API call (bypassing the menu/letter list): the prevalidation
     # gate fires BEFORE any effect, executed=False — the caster stays active.
     arena.party.members[0].mp = 0
-    res = arena.execute_turn(Action.cast(Spell.MITTAR, direction=Direction.NORTH))
+    res = run_turn(arena, Action.cast(Spell.MITTAR, direction=Direction.NORTH))
     assert not res.success
     assert res.message.endswith("M.P. TOO LOW!")
     assert res.spell_res.executed is False
@@ -734,7 +735,7 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     # NEGATE gate (SpellUtil.java:73-76): mana stays unspent AND turn unspent
     # — pre-execution refusal: executed=False
     arena.party.aura.set(AuraType.NEGATE, 3)
-    res = arena.execute_turn(Action.cast(Spell.PONTORI))
+    res = run_turn(arena, Action.cast(Spell.PONTORI))
     assert not res.success
     assert res.message == "Spell is negated!"
     assert res.spell_res.executed is False
@@ -759,7 +760,7 @@ def test_per_battle_latch_failed_cast_consumes_the_turn(asset_mgr, conflict_map,
     before_round = arena.round_count
     assert arena.active_party_member_idx == 1
 
-    res = arena.execute_turn(Action.cast(Spell.PONTORI))
+    res = run_turn(arena, Action.cast(Spell.PONTORI))
     assert not res.success
     assert res.message.endswith("FAILED!")
     assert res.spell_res.executed is True
@@ -779,7 +780,7 @@ def test_altair_executed_consumes_the_turn(asset_mgr, conflict_map):
     random.seed(2026)
     arena = _two_caster_arena(asset_mgr, conflict_map)
     arena.party.members[0].mp = 99  # ALTAIR costs more than the fixture's 50
-    res = arena.execute_turn(Action.cast(Spell.ALTAIR))
+    res = run_turn(arena, Action.cast(Spell.ALTAIR))
     assert res.success
     assert res.spell_res.executed is True
     assert res.consume_turn is True
@@ -793,7 +794,7 @@ def test_successful_bolt_still_consumes_the_turn(asset_mgr, conflict_map):
 
     random.seed(1234)
     arena = _two_caster_arena(asset_mgr, conflict_map)
-    res = arena.execute_turn(Action.cast(Spell.MITTAR, direction=Direction.NORTH))
+    res = run_turn(arena, Action.cast(Spell.MITTAR, direction=Direction.NORTH))
     assert res.success
     assert res.spell_res.executed is True  # Task 4: effect branch ran
     assert res.consume_turn is True
@@ -828,11 +829,11 @@ def test_ship_battle_round_counts_no_move_and_eats_every_fourth_round(
     assert party.members[0].food_tenths == 0
     arena._execute_single_monster_ai = lambda m: None  # type: ignore[method-assign]
     for _ in range(3):
-        arena.execute_turn(Action.pass_turn())
+        run_turn(arena, Action.pass_turn())
     assert party.moves == 0
     assert arena.round_count == 4
     assert party.members[0].food == 10  # calls 2-4 do not tick
-    arena.execute_turn(Action.pass_turn())  # call 5 ticks: a new ration opens
+    run_turn(arena, Action.pass_turn())  # call 5 ticks: a new ration opens
     assert party.members[0].food == 9
 
 
@@ -848,7 +849,7 @@ def test_non_ship_combat_round_counts_no_move(asset_mgr, conflict_map, monkeypat
     )
     moves_before = party.moves
 
-    arena.execute_turn(Action.pass_turn())
+    run_turn(arena, Action.pass_turn())
 
     assert party.moves == moves_before
     assert party.ship_hull == 40
@@ -868,7 +869,7 @@ def test_ship_battle_killing_action_ages_nothing_more(asset_mgr, conflict_map, m
     moves_before = party.moves
     count = party.age_count
 
-    arena.execute_turn(Action.pass_turn())
+    run_turn(arena, Action.pass_turn())
 
     assert arena.is_victory
     assert party.moves == moves_before

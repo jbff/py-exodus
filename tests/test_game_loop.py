@@ -37,6 +37,7 @@ from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.start import StartScreen
 from py_exodus.screens.town import TownScreen
 from py_exodus.state_machine import StateMachine
+from tests.kit_helpers import run_turn
 
 
 @pytest.fixture(scope="module")
@@ -1785,7 +1786,7 @@ def test_combat_fx_only_for_real_projectile_spells(pygame_setup, asset_mgr, samp
     # Case 2: a refused cast (APPAR_UNEM with no mana): no missile.
     active = combat.active_party_member
     active.mp = 0
-    res = combat.arena.execute_turn(Action.cast(Spell.APPAR_UNEM, direction=Direction.NORTH))
+    res = run_turn(combat.arena, Action.cast(Spell.APPAR_UNEM, direction=Direction.NORTH))
     combat._execute_action(res.action)  # refused casts are idempotent (mp stays 0)
     assert res.success is False
     assert missiles() == 0
