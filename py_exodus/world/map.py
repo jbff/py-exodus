@@ -74,6 +74,10 @@ class DungeonTile(Enum):
         obj.creature_walkable = creature_walkable
         return obj
 
+    # Identity hashes a member (see constants.Direction): the dungeon
+    # searches test a tile against a set millions of times a game.
+    __hash__ = object.__hash__
+
     @classmethod
     def get_tile_by_value(cls, byte_val: int) -> DungeonTile:
         """Map raw binary byte value from .ult file to DungeonTile."""
@@ -221,13 +225,13 @@ class DungeonMap:
     tiles: list[list[list[DungeonTile]]] = field(default_factory=list)
 
     def get_tile(self, x: int, y: int, z: int) -> DungeonTile:
-        """Get DungeonTile at coordinate (x, y, z) where z is level (0-7)."""
-        if not (0 <= z < self.levels and 0 <= y < self.height and 0 <= x < self.width):
-            return DungeonTile.WALL
-        if self.tiles and len(self.tiles) > z:
-            level_grid = self.tiles[z]
-            if len(level_grid) > y and len(level_grid[y]) > x:
-                return level_grid[y][x]
+        """Get DungeonTile at coordinate (x, y, z) where z is level (0-7);
+        a wall anywhere off the map or past the rows loaded."""
+        if 0 <= z < self.levels and 0 <= y < self.height and 0 <= x < self.width:
+            try:
+                return self.tiles[z][y][x]
+            except IndexError:
+                pass
         return DungeonTile.WALL
 
     def set_tile(self, x: int, y: int, z: int, tile: DungeonTile) -> None:

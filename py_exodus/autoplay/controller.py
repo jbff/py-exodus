@@ -96,7 +96,7 @@ from py_exodus.constants import (
 )
 from py_exodus.ui.renderer import can_move_to
 from py_exodus.world import tile_effects
-from py_exodus.world.map import DungeonTile
+from py_exodus.world.map import DungeonMap, DungeonTile
 
 if TYPE_CHECKING:
     from py_exodus.state_machine import StateMachine
@@ -5560,9 +5560,21 @@ class AutoPlayController:
     @staticmethod
     def _find_dungeon_tiles(dmap, tiles: set[DungeonTile]) -> set[tuple[int, int, int]]:
         found: set[tuple[int, int, int]] = set()
-        for z in range(dmap.levels):
-            for y in range(dmap.height):
-                for x in range(dmap.width):
-                    if dmap.get_tile(x, y, z) in tiles:
+        if DungeonTile.WALL in tiles or type(dmap) is not DungeonMap:
+            # A cell past the rows loaded reads as a wall (get_tile); a
+            # stand-in map answers only through get_tile.
+            for z in range(dmap.levels):
+                for y in range(dmap.height):
+                    for x in range(dmap.width):
+                        if dmap.get_tile(x, y, z) in tiles:
+                            found.add((x, y, z))
+            return found
+        # The rows themselves, in the same order: this runs several times
+        # a dungeon step over all 2,048 cells.
+        width, height = dmap.width, dmap.height
+        for z, level in enumerate(dmap.tiles[:dmap.levels]):
+            for y, row in enumerate(level[:height]):
+                for x, tile in enumerate(row[:width]):
+                    if tile in tiles:
                         found.add((x, y, z))
         return found

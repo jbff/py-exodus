@@ -34,6 +34,11 @@ class Direction(Enum):
         obj.mask = mask
         return obj
 
+    # A member equals only itself, so its identity hashes it: Enum's own
+    # hash is Python code hashing the name, and the path searches hash a
+    # direction millions of times a game.
+    __hash__ = object.__hash__
+
     def reverse(self) -> Direction:
         """Return the opposite direction."""
         opposites = {

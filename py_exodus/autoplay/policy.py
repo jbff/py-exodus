@@ -287,7 +287,39 @@ class PartyPolicy:
         fallback = self._best_current_opener(party)
         return ("get", fallback) if fallback is not None else None
 
+    #: What the shrine plan is worked out from, per member (with whether
+    #: the member is out): the same values give the same plan.
+    _PLAN_ATTRS = (
+        "profession", "race", "strength", "dexterity", "intelligence", "wisdom",
+        "max_mp", "max_str", "max_dex", "max_int", "max_wis",
+    )
+    _plan_cache: tuple[Any, Any] | None = None
+
     def _build_shrine_plan(
+        self, party: Party
+    ) -> tuple[tuple[tuple[int, str, str, int], ...], int]:
+        """The shrine plan and its return-trip cutoff. The planner asks
+        several times a step and the answer changes only when a stat, a
+        status or the party does, so the last one is kept."""
+        from py_exodus.autoplay import planner
+
+        attrs = self._PLAN_ATTRS
+        key: Any = [planner.THIEF_OPENS_RAID_CHESTS]
+        for m in party.members:
+            c = getattr(m, "character", m)
+            key.append((m.is_disabled(), *[getattr(c, a, None) for a in attrs]))
+        key = tuple(key)
+        cached = self._plan_cache
+        try:
+            if cached is not None and cached[0] == key:
+                return cached[1]
+        except Exception:  # values that will not compare: work it out
+            key = None
+        result = self._shrine_plan_uncached(party)
+        self._plan_cache = (key, result) if key is not None else None
+        return result
+
+    def _shrine_plan_uncached(
         self, party: Party
     ) -> tuple[tuple[tuple[int, str, str, int], ...], int]:
         from py_exodus.autoplay import planner

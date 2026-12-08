@@ -91,26 +91,23 @@ FIXTURE_TILES = FOUNTAIN_TILES | MARK_TILES | frozenset({
 DUNGEON_MONSTERS = ("orc", "skeleton", "giant", "daemon", "pincher", "dragon", "balron")
 
 
+_TURN_LEFT = {
+    Direction.NORTH: Direction.WEST,
+    Direction.WEST: Direction.SOUTH,
+    Direction.SOUTH: Direction.EAST,
+    Direction.EAST: Direction.NORTH,
+}
+_TURN_RIGHT = {v: k for k, v in _TURN_LEFT.items()}
+
+
 def turn_left_dir(d: Direction) -> Direction:
     """Rotate direction 90 degrees counter-clockwise."""
-    mapping = {
-        Direction.NORTH: Direction.WEST,
-        Direction.WEST: Direction.SOUTH,
-        Direction.SOUTH: Direction.EAST,
-        Direction.EAST: Direction.NORTH,
-    }
-    return mapping[d]
+    return _TURN_LEFT[d]
 
 
 def turn_right_dir(d: Direction) -> Direction:
     """Rotate direction 90 degrees clockwise."""
-    mapping = {
-        Direction.NORTH: Direction.EAST,
-        Direction.EAST: Direction.SOUTH,
-        Direction.SOUTH: Direction.WEST,
-        Direction.WEST: Direction.NORTH,
-    }
-    return mapping[d]
+    return _TURN_RIGHT[d]
 
 
 def get_relative_offsets(d: Direction) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:

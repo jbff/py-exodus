@@ -108,6 +108,11 @@ def passable_fn(game_map, transport, party, allow_locked_doors: bool = False):
         if str(obj.get("tile", "")).lower() == "frigate"
     }
     get_tile = game_map.get_tile
+    tiles = getattr(game_map, "tiles", None)
+    if isinstance(tiles, list):
+        width, height = game_map.width, game_map.height
+    else:  # not a GameMap's flat list: every cell goes through get_tile
+        width = height = 0
     # id(tile) -> (tile, answer, a locked door the search may open). The
     # tile is kept so its id can't be given to another object meanwhile.
     kinds: dict[int, tuple[object, int, bool]] = {}
@@ -135,7 +140,15 @@ def passable_fn(game_map, transport, party, allow_locked_doors: bool = False):
 
     def passable(x: int, y: int) -> bool:
         nonlocal npcs
-        t = get_tile(x, y)
+        # An in-bounds cell is read straight from the map's list (what
+        # get_tile does for one); anything else is left to get_tile.
+        if 0 <= x < width and 0 <= y < height:
+            try:
+                t = tiles[y * width + x]
+            except IndexError:
+                return False
+        else:
+            t = get_tile(x, y)
         if t is None:
             return False
         kind = kinds.get(id(t))
@@ -208,12 +221,20 @@ def find_2d_step_and_cost(
     # A frigate goal is boarded from land; a ship can't sail onto one.
     boardable = set() if transport == Transport.SHIP else frigate_coords
 
+    # id(tile) -> (tile, cost): worked out once per kind of tile (the tile
+    # is kept so its id can't pass to another object meanwhile).
+    tile_costs: dict[int, tuple[object, int]] = {}
+    map_get_tile = game_map.get_tile
+
     def _tile_cost(tx: int, ty: int) -> int:
         if not prefer_paths:
             return 1
-        t = game_map.get_tile(tx, ty)
-        tname = str(getattr(t, "name", "")).lower() if t else ""
-        return 1 if tname in ("floor", "bridge", "path") else 4
+        t = map_get_tile(tx, ty)
+        known = tile_costs.get(id(t))
+        if known is None:
+            tname = str(getattr(t, "name", "")).lower() if t else ""
+            known = tile_costs[id(t)] = (t, 1 if tname in ("floor", "bridge", "path") else 4)
+        return known[1]
 
     _passable = passable_fn(game_map, transport, party, allow_locked_doors)
 
