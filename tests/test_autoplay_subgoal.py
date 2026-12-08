@@ -124,7 +124,7 @@ def test_fleeing_to_town_and_dodging_fire():
 def test_resting_in_town(monkeypatch):
     party = readied_party()
     ctrl = _ctrl()
-    monkeypatch.setattr(ctrl, "_town_heal_due", lambda screen, p: True)
+    monkeypatch.setattr(ctrl, "_town_heal_wanted", lambda screen, p: True)
     screen = TownScreen(party=party, game_map=SimpleNamespace(id=5))
     sub = _describe(ctrl, screen, ("_step_town", "_step_2d"), key=pygame.K_SPACE, map_id=5)
     assert sub == Subgoal("RESTING", "In: Moon")
