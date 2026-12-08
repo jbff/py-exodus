@@ -13,23 +13,27 @@ Standing rules for settling rules questions:
 - known-differences.md, entry by entry (section 8).
 
 **Autoplay**
-- Dungeon raids: the surface picks the shallow raid when food is 75-89, and the dungeon picks the depth again without looking at food (section 18). Discussed 2026-12-08, left as is.
-- Keeping a path between steps (steadier walks, maybe faster; changes every seed's game): discussed 2026-12-08, left open (section 17).
+- Fixed 2026-12-08: the one wipe of the dungeon-mode baseline (seed 3, step 13,963). The party stood on Moon's gate in a pirate's firing lane; the lane escape stepped it off and the trip stepped it back on until it died, because the "last steps into town" exception did not count the gate tile itself. Seed 3 now wins (84,789 steps); of the check seeds, 2, 9 and 13 play the same games and seed 5 a different one (won, 60,897 to 73,372 steps). This is the pattern of the earlier opening wipes (DODGING FIRE with pirate ships near); the paired batches below will show what is left.
 - Dropped (user, 2026-12-08): the party stranded on Death Gulch's strip with no ship and no keys (3 of 100 Death Gulch-mode games, none in dungeon mode; section 14). Having no ship is hard to deal with; not to be worked on.
 - Next batches (user, 2026-12-08): 100 Death Gulch-mode and 100 dungeon-mode seeds on the same code, after the next changes that affect autoplay, not before.
+
+**Deferred for possible future consideration** (user, 2026-12-08: results are good, leave well enough alone; kept here so they are not lost)
+- Dungeon raids: the surface picks the shallow raid when food is 75-89, and the dungeon picks the depth again without looking at food (section 18). Discussed 2026-12-08, left as is.
+- Keeping a path between steps (steadier walks, maybe faster; changes every seed's game): discussed 2026-12-08, left open (section 17).
 - Indoor resting for a party with no Sanctu caster (section 11).
 - Across-the-counter steal raids (section 12).
 - A second caster's MP in parties with several half-casters (section 16).
 - Torches for a deep Dardin crawl: never measured (section 15).
 - Keys in dungeon mode: BUY_KEYS takes 13-20% of the steps (section 15).
 - Selling at Death Gulch's shops.
-- The wipes left in the standard party's batches: early, with pirate ships near (DODGING FIRE, then a Thief crew), and broke and starving in mid-game; the Cleric is the lowest level in most of them.
+- Two hand-written path floods remain in the controller (section 18).
+- Batch speed: what is left is in section 17.
 
 **Housekeeping**
 - Code review of the rest of the code (`py_exodus/combat`, `entities`, `screens`, `world`, `ui`, the top-level modules): done 2026-12-08, section 19.
 - The order the user set on 2026-12-08 is finished: the pruning, the 100-seed dungeon-mode baseline (99 won, one wipe in the opening at step 13,963 on seed 3, median winning game 71,563 steps, on commit 5900eb7; the README's table has it), the profile and speed work (section 17) and a review of the speed diff. The autoplay and rules items above are next.
-- "Truly random" party stats are not uniform, and two hand-written path floods remain in the controller (section 18).
-- Batch speed: a game is about 29% faster since 2026-12-08; what is left is in section 17.
+- "Truly random" party stats: fixed 2026-12-08 (user). Every valid set of four stats (each 5-25, 50 in all) is now as likely as any other; before, sets with two equal cut points came up a third to a sixth as often. The same party seed now gives a different party.
+- Batch speed: a game is about a third faster since 2026-12-08 (section 17).
 - One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row). Done 2026-12-08: the `policy=` argument is gone from the planner, the controller, the raid and the threat code, with the three profession-keyed fallbacks it switched to (`next_shrine_goal`, `raid_gold_target`, `party_has_alcort`); seeds 2, 5, 9 and 13 play the same games. Left for the pruning pass: the planner's profession-keyed shrine tables (`SHRINE_PLAN`, `RETURN_TRIP_STEPS`), which only tests read now.
 - Dead code sweep (2026-12-08). Done, about 980 lines of code and 700 lines of tests that only exercised them, with seeds 2, 5, 9 and 13 playing the same games before and after:
   - the Java food and gold theft in a monster's blow and the monster ranged-attack routine with its GBC ship-fight cannon fire;
@@ -42,8 +46,7 @@ Standing rules for settling rules questions:
   - (fifth round, 2026-12-08, the pruning pass) 22 unused imports and five unused locals (`ruff --select F401,F841` is clean); from the vulture list: the monster turn result's `monster_name` and `to_pos`, the arena's `last_monster_death_pos`, `roll_hit`'s ignored second argument, the `SexType` alias, two unused C64 text constants, and four one-line helpers only a test read (`_town_danger`, `moons_shown`, `solid_sprites`, `byte_value`). Seeds 2, 5, 9 and 13 unchanged.
 - Dead code still in place:
   - To list again: `uvx vulture py_exodus --min-confidence 60`; most of what it still names are values read by name or helpers the tests use to inspect state.
-- GitHub Actions warns that Node 20 is deprecated: bump actions/checkout, upload-artifact and setup-uv in release.yml.
-- A `--c64` full-playthrough video (the user said "maybe").
+- GitHub Actions' Node 20 warning: done 2026-12-08. release.yml uses checkout v5, setup-uv v7, upload-artifact v6 and download-artifact v7, the first majors of each on Node 24 (newer ones exist and change more). Not yet run: the next release build is its first test.
 
 ## 1. Wandering-monster limit for a weak party
 - **Source:** c64-u3 AI_AND_LOS.md ($7857): the C64 rolls any of the 13 types from the first turn. LairWare limits a party whose every member has 150 max HP or less to Orcs, Thieves and Skeletons.

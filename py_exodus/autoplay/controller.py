@@ -4816,6 +4816,13 @@ class AutoPlayController:
         if abs(gate[0] - pos[0]) + abs(gate[1] - pos[1]) > _TOWN_DASH_STEPS:
             return set()
         lanes = th.hard_avoid()
+        if pos == gate:
+            # On the gate itself: entering is the next key. (The path
+            # search has no cost for a start that is the goal, and the
+            # escape pulled the party off the gate as often as the trip
+            # put it back: batch 5900eb7 seed 3, on and off Moon's gate
+            # under two pirates' fire until it wiped at step 13,963.)
+            return lanes
         _d, cost = find_2d_step_and_cost(gmap, start=pos, goals=target, transport=Transport.FOOT, party=party)
         if cost is None or cost > _TOWN_DASH_STEPS:
             return set()

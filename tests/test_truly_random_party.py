@@ -15,6 +15,27 @@ def test_random_stats_always_valid_and_varied():
     assert len(seen) > 100  # genuinely random, not a fixed table
 
 
+def test_random_stats_come_up_evenly():
+    """Every valid set of four is as likely as any other (user,
+    2026-12-08): an even split (12, 13, 12, 13) no rarer than a lopsided
+    one, and no stat favoured by its place in the order."""
+    rng = random.Random(1)
+    n = 200_000
+    counts: dict[tuple[int, int, int, int], int] = {}
+    sums = [0, 0, 0, 0]
+    for _ in range(n):
+        st = gen.random_stats(rng)
+        counts[st] = counts.get(st, 0) + 1
+        for k, v in enumerate(st):
+            sums[k] += v
+    # 5,456 ways to share 30 over four stats, less the 4 x 220 that give
+    # one stat more than 20.
+    assert len(counts) == 4576
+    mean = n / 4576
+    assert min(counts.values()) > mean * 0.5 and max(counts.values()) < mean * 1.6
+    assert all(abs(total / n - 12.5) < 0.1 for total in sums)
+
+
 def test_truly_random_parties_pass_creation_rules():
     for seed in range(200):
         party = gen.generate_truly_random_party(random.Random(seed))

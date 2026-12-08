@@ -8,7 +8,7 @@ Small things noted during development and left for now; some may already be moot
 - **Moongate sites:** LairWare wipes objects on the eight gate sites every Sosaria turn; py-exodus doesn't.
 - **Stopped time:** the overworld countdown may be off by one turn, and some commands skip it.
 - **Food (resolved 2026-12-05):** py-exodus now eats food as the C64 does, a tenth of a ration a tick (exactly 10 ticks a ration; LairWare 9.9), and a starving member takes 5 HP every 10th tick (LairWare every tick). User ruling, open-questions item 5.
-- **Hand (`H`)** accepts a negative amount.
+- **Hand (`H`) (resolved 2026-12-08):** a negative amount is taken as its size.
 - **The oracle and the pub:** an empty or non-digit answer to the oracle counts as an offering of 1. An empty answer in the pub pays 7 gold; LairWare treats it as 0 and throws you out.
 - **Dor Acron and Rec Du:** refused on a dungeon's lowest level, they print no "Failed".
 - **Yell in a dungeon** doesn't check for a living member.

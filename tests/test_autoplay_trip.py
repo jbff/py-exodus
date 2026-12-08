@@ -1695,6 +1695,27 @@ def test_lane_escape_leaves_the_last_steps_into_town_to_the_trip(pygame_setup, a
     assert not keys
 
 
+def test_lane_escape_leaves_a_party_on_the_town_gate_to_enter(pygame_setup, asset_mgr):
+    """Batch 5900eb7 seed 3: on Moon's gate in a pirate's lane the escape
+    stepped off, the trip stepped back on, and the party never entered:
+    wiped at step 13,963 under cannon fire."""
+    party = _make_party(level=5, x=8, y=44)
+    sm, ow = _overworld(asset_mgr, party)
+    gmap = ow.game_map
+    ow.creatures = [_pirate(5, 44)]
+    ctrl = AutoPlayController(enabled=True)
+    ctrl._threats = compute_threats(gmap, party, ow.creatures)
+    dest = Destination(frozenset({(7, 44)}), Transport.FOOT, "food")
+    ctrl._replan(gmap, party, ow, 0, (8, 44), Transport.FOOT, dest)
+    assert ctrl._trip is not None and ctrl._trip.legs[0].action == "ARRIVE"
+    party.x = 7  # the trip's step onto the gate
+    assert ctrl._threats.unsafe_end((7, 44))
+    keys: list[int] = []
+    ctrl._emit_key = lambda _sm, key, **_kw: keys.append(key) or 0
+    assert ctrl._threat_escape(sm, ow, party, 7, 44) is None
+    assert not keys
+
+
 def test_town_gate_exception_doesnt_cut_off_a_pirate_hunt(pygame_setup, asset_mgr):
     """Batch 2eacc2d seeds 131-138: one step from Death Gulch's gate, the
     last-steps-into-town exception returned before a strong party's pirate

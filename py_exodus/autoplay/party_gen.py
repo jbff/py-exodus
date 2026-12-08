@@ -203,17 +203,20 @@ def generate_standard_party() -> list[Character]:
 
 
 def random_stats(rng: random.Random) -> tuple[int, int, int, int]:
-    """Uniformly random (str, dex, int, wis), each 5..25, summing to 50.
+    """Random (str, dex, int, wis), each 5..25, summing to 50: every such
+    set of four is as likely as any other.
 
-    Stars-and-bars: split the 30 points above the 5-point floors into four
-    parts with random cut points, rejecting any split that gives a stat more
-    than 20 extra points (a stat over 25).
+    Each stat starts at 5 and the other 30 points are shared out. The 30
+    points and three dividers are laid in a row of 33 places; the dividers'
+    places are drawn at random (all different), and the points before,
+    between and after them go to the four stats. A share-out that gives a
+    stat more than 20 (a stat over 25) is drawn again.
     """
     extra = TOTAL_POINTS - 4 * MIN_STAT  # 30
     cap = MAX_STAT - MIN_STAT  # 20
     while True:
-        cuts = sorted(rng.randint(0, extra) for _ in range(3))
-        parts = (cuts[0], cuts[1] - cuts[0], cuts[2] - cuts[1], extra - cuts[2])
+        a, b, c = sorted(rng.sample(range(extra + 3), 3))
+        parts = (a, b - a - 1, c - b - 1, extra + 2 - c)
         if all(p <= cap for p in parts):
             return tuple(MIN_STAT + p for p in parts)  # type: ignore[return-value]
 
