@@ -34,8 +34,9 @@ def reset_new_game(saves_dir: Path | None = None) -> None:
         Character(
             name, Sex(sex), Race[race], Profession[prof],
             strength=st, dexterity=dx, intelligence=it, wisdom=ws,
+            roster_slot=slot,
         )
-        for name, sex, race, prof, st, dx, it, ws in PARTY_SETUP
+        for slot, (name, sex, race, prof, st, dx, it, ws) in enumerate(PARTY_SETUP, start=1)
     ]
     # The C64's kit, as the roster screen gives (user ruling 2026-12-04): a
     # Dagger and Cloth owned but not readied.

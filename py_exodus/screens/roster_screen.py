@@ -51,6 +51,37 @@ def same_record(a: Any, b: Any) -> bool:
     return bool(slot) and slot == getattr(b, "roster_slot", 0)
 
 
+def number_roster(roster: list[Any]) -> None:
+    """Give every roster record its own slot 1..20 (LairWare Player[1..20]).
+    Records from saves made before slots existed, or that clash, take the
+    lowest free slot in roster order."""
+    used: set[int] = set()
+    for char in roster:
+        slot = getattr(char, "roster_slot", 0)
+        if not (1 <= slot <= ROSTER_SLOTS) or slot in used:
+            slot = next(s for s in range(1, ROSTER_SLOTS * 2 + 1) if s not in used)
+            char.roster_slot = slot
+        used.add(slot)
+
+
+def link_unnumbered_members(members: list[Any], roster: list[Any]) -> None:
+    """A party saved before roster slots existed names its members only:
+    each unnumbered member (a character) takes the slot of the one roster
+    record of its name not already linked (save compatibility for user
+    ruling Q4). Call it after ``number_roster``."""
+    taken = {c.roster_slot for c in members if c.roster_slot}
+    for char in members:
+        if char.roster_slot or any(c is char for c in roster):
+            continue
+        match = [
+            c for c in roster
+            if c.name.upper() == char.name.upper() and c.roster_slot not in taken
+        ]
+        if len(match) == 1:
+            char.roster_slot = match[0].roster_slot
+            taken.add(char.roster_slot)
+
+
 class RosterScreen(BaseScreen):
     """Full-featured keyboard-driven Party and Roster management screen."""
 
@@ -137,33 +168,10 @@ class RosterScreen(BaseScreen):
         return []
 
     def _number_roster(self) -> None:
-        """Give every roster record its own slot 1..20 (LairWare Player[1..20]).
-        Records from saves made before slots existed, or that clash, take the
-        lowest free slot in roster order."""
-        used: set[int] = set()
-        for char in self.roster:
-            slot = getattr(char, "roster_slot", 0)
-            if not (1 <= slot <= ROSTER_SLOTS) or slot in used:
-                slot = next(s for s in range(1, ROSTER_SLOTS * 2 + 1) if s not in used)
-                char.roster_slot = slot
-            used.add(slot)
+        number_roster(self.roster)
 
     def _link_unnumbered_members(self) -> None:
-        """A party saved before roster slots existed names its members only:
-        each unnumbered member takes the slot of the one roster record of its
-        name not already linked (save compatibility for user ruling Q4)."""
-        taken = {m.character.roster_slot for m in self.party.members if m.character.roster_slot}
-        for m in self.party.members:
-            char = m.character
-            if char.roster_slot or any(c is char for c in self.roster):
-                continue
-            match = [
-                c for c in self.roster
-                if c.name.upper() == char.name.upper() and c.roster_slot not in taken
-            ]
-            if len(match) == 1:
-                char.roster_slot = match[0].roster_slot
-                taken.add(char.roster_slot)
+        link_unnumbered_members([m.character for m in self.party.members], self.roster)
 
     def _free_slot(self) -> int:
         """The lowest roster slot no record holds."""

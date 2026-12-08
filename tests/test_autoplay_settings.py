@@ -132,6 +132,59 @@ def test_new_party_keeps_what_the_dispersed_party_gained(pygame_setup, asset_mgr
     assert SaveSystem.load_game(party_save_path()).members[0].character.exp == 0
 
 
+def test_new_party_keeps_a_roster_written_without_slots(pygame_setup, asset_mgr):
+    """A roster whose records hold slot 0 (reset_new_game wrote those, and so
+    did saves from before slots) is numbered before the new party takes its
+    slots: dispersing the new party must not overwrite the old records."""
+    from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
+    from py_exodus.screens.roster_screen import RosterScreen
+
+    old = generate_standard_party()
+    for i, c in enumerate(old):
+        c.name = f"OLD{i}"
+        c.roster_slot = 0
+        c.exp = 100 + i
+    roster_save_path().parent.mkdir(parents=True, exist_ok=True)
+    SaveSystem.save_roster(old, roster_save_path())
+
+    install_new_party(generate_standard_party())
+    loaded = SaveSystem.load_roster(roster_save_path())
+    assert [c.roster_slot for c in loaded] == list(range(1, 9))
+    assert [c.name for c in loaded[:4]] == ["OLD0", "OLD1", "OLD2", "OLD3"]
+
+    # The roster screen opens on the new party and disperses it (X).
+    party = SaveSystem.load_game(party_save_path())
+    screen = RosterScreen(party=party, roster=loaded, asset_mgr=asset_mgr)
+    for member in party.members:
+        idx = next(i for i, r in enumerate(screen.roster) if r.roster_slot == member.character.roster_slot)
+        assert screen.roster[idx].name == member.character.name
+    assert [c.exp for c in screen.roster[:4]] == [100, 101, 102, 103]
+
+
+def test_new_party_links_a_slotless_party_to_its_slotless_records(pygame_setup, asset_mgr):
+    """A party and roster both saved without slots: the members go back
+    into their own records by name, not into new ones."""
+    from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
+    from py_exodus.entities.party import Party
+
+    old = generate_standard_party()
+    for c in old:
+        c.roster_slot = 0
+    roster_save_path().parent.mkdir(parents=True, exist_ok=True)
+    SaveSystem.save_roster(old, roster_save_path())
+    in_use = generate_standard_party()
+    for c in in_use:
+        c.roster_slot = 0
+    in_use[0].exp = 555
+    SaveSystem.save_game(Party(members=in_use), party_save_path())
+
+    install_new_party(generate_standard_party())
+    loaded = SaveSystem.load_roster(roster_save_path())
+    assert len(loaded) == 8
+    assert [c.roster_slot for c in loaded] == list(range(1, 9))
+    assert loaded[0].exp == 555
+
+
 def test_full_roster_refuses_a_new_party_and_changes_nothing(pygame_setup, asset_mgr):
     screen = AutoplaySettingsScreen(asset_mgr=asset_mgr)
     for _ in range(4):  # 16 records

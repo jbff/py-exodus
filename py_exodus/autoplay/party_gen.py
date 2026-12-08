@@ -267,7 +267,12 @@ def install_new_party(
     from py_exodus.entities.party import Party
     from py_exodus.paths import save_dir
     from py_exodus.save_system import SaveSystem
-    from py_exodus.screens.roster_screen import ROSTER_SLOTS, same_record
+    from py_exodus.screens.roster_screen import (
+        ROSTER_SLOTS,
+        link_unnumbered_members,
+        number_roster,
+        same_record,
+    )
 
     target_dir = Path(saves_dir) if saves_dir is not None else save_dir()
     roster_file = target_dir / "roster.json"
@@ -282,6 +287,11 @@ def install_new_party(
             members = [m.character for m in SaveSystem.load_game(party_file).members]
         except Exception:
             members = []  # an unreadable party save holds nobody to keep
+    # Number the records as the roster screen does when it opens (a roster
+    # written without slots holds 0s): slots given out before that are
+    # renumbered there, and the party's members then match other records.
+    number_roster(roster)
+    link_unnumbered_members(members, roster)
 
     def free_slot() -> int:
         used = {c.roster_slot for c in roster}
