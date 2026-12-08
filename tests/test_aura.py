@@ -161,10 +161,9 @@ def test_quickness_skips_monster_turns_in_combat(asset_mgr, conflict_map):
 
 
 def test_combat_negate_time_key_consumes_powder(asset_mgr, conflict_map, pygame_setup):
-    """CombatScreen N: the first member holding powder burns one and sets
-    QUICKNESS 10 (GBC battle2.c:722-733 — amended 2026-11-14; LW
-    UltimaMain.c:2129-2139); with none held it logs "None!" and the aura is
-    untouched."""
+    """CombatScreen N (LW UltimaSpellCombat.c:1057-1060; user ruling
+    2026-12-08): the member whose turn it is burns their own powder for
+    QUICKNESS 10, never another member's, and the turn is over either way."""
     from py_exodus.screens.combat_screen import CombatScreen
 
     m1 = Character("A", "M", Race.HUMAN, Profession.CLERIC, powder=0)
@@ -173,21 +172,24 @@ def test_combat_negate_time_key_consumes_powder(asset_mgr, conflict_map, pygame_
 
     screen = CombatScreen(party=party, combat_map=conflict_map,
                           creature_tile="orc", asset_mgr=asset_mgr)
-    screen._negate_time()
-    assert m1.powder == 0
-    assert m2.powder == 2
-    assert party.aura.get_type() == AuraType.QUICKNESS
-    assert party.aura.get_duration() == 10
-    assert any("NEGATE TIME!" in line for line in screen.text_log.lines)
-
-    # Everyone out of powder → "None!", aura expired and untouched
-    while party.powder > 0:
-        screen._negate_time()
+    # A has none: B's powder is not touched, and A's turn is spent.
+    assert screen.arena.active_party_member_idx == 0
     party.aura.set(AuraType.PROTECTION, 2)
     screen._negate_time()
+    assert (m1.powder, m2.powder) == (0, 3)
     assert party.aura.get_type() == AuraType.PROTECTION
-    assert party.aura.get_duration() == 2
     assert any("NONE LEFT!" in line for line in screen.text_log.lines)
+    assert screen.arena.active_party_member_idx == 1
+
+    # B burns one of their own, and the turn passes on.
+    screen._negate_time()
+    assert (m1.powder, m2.powder) == (0, 2)
+    assert party.aura.get_type() == AuraType.QUICKNESS
+    # B was the round's last member: the monsters' phase is skipped and
+    # counts one off the 10 (UltimaSpellCombat.c:1102-1105).
+    assert party.aura.get_duration() == 9
+    assert any("NEGATE TIME!" in line for line in screen.text_log.lines)
+    assert screen.arena.active_party_member_idx == 0
 
 
 def test_combat_negate_time_none_message(asset_mgr, conflict_map, pygame_setup):

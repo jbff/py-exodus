@@ -374,7 +374,7 @@ class CombatScreen(BaseScreen):
             self._prompt_attack()
         elif event.key == pygame.K_c:  # Cast command
             self._prompt_cast()
-        elif event.key == pygame.K_n:  # Negate time: burn a powder for QUICKNESS 10
+        elif event.key == pygame.K_n:  # Negate time: the active member's powder, turn over
             self._negate_time()
         elif event.key == pygame.K_r:  # Ready weapon
             self._prompt_ready_weapon()
@@ -387,24 +387,24 @@ class CombatScreen(BaseScreen):
             self.what_tone()
 
     def _negate_time(self) -> None:
-        """The first member holding powder burns one for a QUICKNESS aura;
-        with none held the log reads NONE LEFT!. N consumes no combat turn. The
-        duration is 10 per USER-DIRECTED GBC-RULES DEVIATION (2026-11-14)
-        (GBC battle2.c:722-733; LW UltimaMain.c:2129-2139)."""
+        """LairWare combat N (UltimaSpellCombat.c:1057-1060, ``NegateTime(1,
+        chnum + 1)``): the member whose turn it is burns one of their own
+        powders and time stops for 10 turns; with none of their own the
+        log reads NONE LEFT!. Either way the turn is over (``goto
+        plrdone``). User ruling 2026-12-08."""
         from py_exodus.aura import AuraType
 
-        for pm in self.party.members:
-            if debug.CHEATS.supplies or getattr(pm, "powder", 0) > 0:
-                if not debug.CHEATS.supplies:  # SUPPLIES: powder never runs out
-                    pm.powder -= 1
-                self.text_log.add_message("NEGATE TIME!")  # C64 $8110
-                self.party.aura.set(AuraType.QUICKNESS, 10)
-                break
+        pm = self.active_party_member
+        if pm is None:
+            return
+        if debug.CHEATS.supplies or getattr(pm, "powder", 0) > 0:
+            if not debug.CHEATS.supplies:  # SUPPLIES: powder never runs out
+                pm.powder -= 1
+            self.text_log.add_message("NEGATE TIME!")  # C64 $8110
+            self.party.aura.set(AuraType.QUICKNESS, 10)
         else:
             self.text_log.add_message("NEGATE TIME!\nNONE LEFT!")  # $8110, $5F74
-        # N consumes no combat turn: the turn returns to the same member
-        # (affordance marker, see _log_turn_marker).
-        self._log_turn_marker()
+        self._execute_action(Action.pass_turn())
 
     def _prompt_attack(self) -> None:
         """Prompt active member for attack direction."""

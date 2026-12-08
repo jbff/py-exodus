@@ -12,7 +12,6 @@ Standing rules for settling rules questions:
 **Rules**
 - known-differences.md, entry by entry (section 8).
 - Exodus's vanquishing burst under the C64 tiles (section 13).
-- Negate Time in combat: whose powder, and does it cost the turn (section 19).
 
 **Autoplay**
 - Dungeon raids: the surface picks the shallow raid when food is 75-89, and the dungeon picks the depth again without looking at food (section 18).
@@ -251,7 +250,7 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
   - Saves were written in place: a crash or a full disk part-way left a file that would not load. They are written beside the old save, which they then replace.
   - A crashed game closed with no error and exit code 0 (the exit sat in a `finally`). The error shows.
   - `MapNpc.vendor` named a type the module never imported.
-- **Open (rules): Negate Time in combat.** py-exodus spends the first powder any member holds and the caster keeps the turn (set 2026-11-14 from the GBC port). LairWare (UltimaSpellCombat.c:1057-1060) spends the active member's own powder and ends the turn either way. The C64 notes do not cover it.
+- **Negate Time in combat (ruled and built 2026-12-08, user):** the member whose turn it is spends their own powder and the turn ends either way, as in LairWare (UltimaSpellCombat.c:1057-1060). Until then py-exodus spent the first powder any member held and the member kept the turn (from the GBC port, 2026-11-14). Autoplay never uses N in combat.
 - **Seen, not changed:**
   - The roster screen saves only at [P], Embark and Disperse: a character created or deleted and then Esc is not kept.
   - Typed stats may total under 50; the arrow keys insist on all 50.
