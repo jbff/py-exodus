@@ -1,21 +1,15 @@
-"""Task 9: overworld/town command parity (E, X, J, N, L, U, S, G, T, Y, H).
+"""Overworld/town commands (E, X, J, N, L, U, S, G, T, Y, H).
 
-Java truth:
-- ``exodus/GameScreen.java:538-556`` (E on every map incl. towns), ``584-596``
-  (X dismounts to FOOT and never leaves a town), ``1089-1100`` (negateTime —
-  "Stop time with a powder!" / "None!", first member's powder,
-  QUICKNESS 10 — amended 2026-11-14 per GBC battle2.c:722-733).
-- ``exodus/SecondaryInputProcessor.java:152-277`` (T/L/U/S/J/G member and
-  direction flows, ``308-311`` single-tile G), ``522-577`` (YellInputAdapter —
-  EVOCARE snake replacement only with marks[2], "NO EFFECT!" / "What?").
-- ``exodus/objects/BaseMap.java:540-553`` (whirlpool engulf — 4 log lines,
-  transport FOOT, party to Ambrosia (32,54)), ``804-831`` (doors). The engulf
-  TRIGGER is a USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ships only, on
-  same-tile contact (GBC ult3.c:2418; LW UltimaMain.c:2959-3003) — it
-  supersedes Java's distance <= 1 radius scan.
-- ``exodus/GameScreen.java:111-121`` (Java's two Sosaria whirlpools; the
-  port has LairWare's one); ``exodus/HandDialog.java:114-146`` (hand dialog moves any
-  unequipped weapon OR armor — there is no gold transfer).
+- E works on every map incl. towns; X dismounts to FOOT and never leaves a
+  town; N burns a powder for QUICKNESS 10 (GBC battle2.c:722-733).
+- T/L/U/S/J/G member and direction flows, single-tile G; Yell's EVOCARE
+  replaces the snake only with the Mark of Snake.
+- The whirlpool engulf (4 log lines, transport FOOT, party to Ambrosia
+  (32,54)) is a USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ships
+  only, on same-tile contact (GBC ult3.c:2418; LW
+  UltimaMain.c:2959-3003).
+- Sosaria has LairWare's one whirlpool; Hand moves food, gold, supplies,
+  or an unequipped weapon or armour.
 """
 from __future__ import annotations
 
@@ -160,14 +154,13 @@ class TestEnterAndWhirlpool:
 
     def test_sosaria_spawns_one_lairware_whirlpool(self, ow_factory):
         """LairWare LoadUltimaMap (UltimaMisc.c:913-917): one whirlpool, at
-        (47, 17) heading (+1, +1), from the Sosaria map resource (Java added
-        two, at (50, 13) and (17, 48))."""
+        (47, 17) heading (+1, +1), from the Sosaria map resource."""
         o = ow_factory(0)
         spots = [(c["x"], c["y"]) for c in o.creatures if c.get("tile_name") == "whirlpool"]
         assert spots == [(47, 17)]
 
     def test_ambrosia_whirlpool_portal_e_fixed_start(self, ow_factory, sample_party):
-        """Java GameScreen.java:538-556 — E at Ambrosia's WHIRLPOOL portal
+        """E at Ambrosia's WHIRLPOOL portal
         uses the portal's fixed startx/starty (1,1), not a random coast."""
         o = ow_factory(13)
         sample_party.x, sample_party.y = 32, 58
@@ -176,8 +169,7 @@ class TestEnterAndWhirlpool:
         assert o.map_id == 0
 
     def test_e_in_town_with_no_portal(self, town, sample_party, monkeypatch):
-        """Java GameScreen.java:538-556 — E with no portal on the tile falls
-        through silently to the keyUp tail: no message, one turn consumed."""
+        """E with no portal on the tile: no message, one turn consumed."""
         monkeypatch.setattr("py_exodus.entities.party.random.randint", lambda a, b: 1)
         moves = sample_party.moves
         key(town, pygame.K_e)
@@ -188,8 +180,8 @@ class TestEnterAndWhirlpool:
 
     def test_whirlpool_never_triggers_combat_or_wanders(self, ow, sample_party):
         """Whirlpools never start combat (wontattack creature). Inland at
-        (6, 6) its swimmable-only mask is empty, so the Java random-walk
-        (BaseMap.java:564-565) keeps it in place here."""
+        (6, 6) its swimmable-only mask is empty, so the random walk
+        keeps it in place here."""
         ow.creatures.append({"tile_name": "whirlpool", "tile": "whirlpool", "x": 6, "y": 6})
         ow._update_creatures()
         assert (6, 6) in [(c["x"], c["y"]) for c in ow.creatures]
@@ -272,7 +264,7 @@ class TestJoinGold:
         assert sample_party.members[2].gold == 100
 
     def test_overworld_j_non_digit_is_silent(self, ow, sample_party):
-        """Java's J falls through silently for a non-digit (SIP:271-277)."""
+        """J does nothing for a non-digit."""
         gold_before = sample_party.members[0].gold
         key(ow, pygame.K_j)
         answer(ow, "x")
@@ -334,8 +326,7 @@ class TestNegateTime:
 
 
 class TestAuraQuicknessHook:
-    """QUICKNESS skips wandering-creature movement for its duration
-    (Java GameScreen.java:728-731 — moveObjects skipped while quick)."""
+    """QUICKNESS skips wandering-creature movement for its duration."""
 
     def test_creatures_do_not_advance_during_quickness(self, ow, sample_party):
         sample_party.aura.set(AuraType.QUICKNESS, 6)
@@ -365,7 +356,7 @@ class TestUnlock:
         assert sample_party.members[0].keys == 0
         # USER-DIRECTED (2026-11-21, Ambrosia per LairWare): on the surface
         # an unlocked door becomes the tile WEST of it (UltimaMain.c:2428-
-        # 2433), not Java's "door" tile; terrain past floor reads as grass.
+        # 2433); terrain past floor reads as grass.
         west = ow.game_map.get_tile(10, 10)
         expected = west.name if west.index <= 8 else "grass"
         assert ow.game_map.get_tile(11, 10).name == expected
@@ -461,9 +452,8 @@ class TestUnlockConsumesKey:
 
 class TestGetChest:
     """(g) G: member digit only — the chest at the party's OWN tile opens
-    (fix round 2, final ruling: SIP x/y is a per-event local copy; arrows
-    never reach getChest), "NOT HERE!" otherwise; the keydown consumes a
-    turn (SIP finishTurn passes the party's tile)."""
+    (final ruling), "NOT HERE!" otherwise; the keydown consumes a turn on
+    the party's tile."""
 
     def test_overworld_g_chest_on_party_tile(self, ow, sample_party, monkeypatch):
         monkeypatch.setattr("py_exodus.world.chests.random", random.Random(1))
@@ -490,8 +480,8 @@ class TestGetChest:
         assert {"tile": "chest", "x": 11, "y": 10} in sample_party.dynamic_objects
 
     def test_overworld_g_non_digit_is_silent(self, ow, sample_party):
-        """Java logs NOTHING but the typed prompt echo for a non-digit after
-        G; the turn is still spent (SIP:459 fall-through)."""
+        """Nothing but the typed prompt echo is logged for a non-digit after
+        G; the turn is still spent."""
         moves_before = sample_party.moves
         key(ow, pygame.K_g)
         answer(ow, "x")
@@ -539,7 +529,7 @@ class TestTalkOverworld:
 
 
 class TestTalkSignsOnly:
-    """T's pass-through rule is signs tiles ONLY (SIP:163-176) — no counter
+    """T's pass-through rule is signs tiles ONLY — no counter
     widening and no unconditional 2-tiles-away fallback."""
 
     def test_no_passthrough_without_sign(self, town):
@@ -595,7 +585,7 @@ class TestYell:
         assert ow.text_log.is_waiting_for_input
         assert "CMD:-" in ow.text_log.current_prompt
 
-        # Empty ENTER keeps the prompt open (Java SecondaryInputProcessor.java:535-538)
+        # Empty ENTER keeps the prompt open
         key(ow, pygame.K_RETURN)
         assert ow.text_log.is_waiting_for_input
         assert "CMD:-" in ow.text_log.current_prompt

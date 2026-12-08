@@ -100,7 +100,7 @@ def _equipment_display_names(
     return _NAMES_CACHE
 
 
-def _java_equipment_rows(
+def _equipment_rows(
     counts: dict,
     enum_cls: type,
     names: dict[str, str],
@@ -134,7 +134,7 @@ def inspect_rows(
     width cannot fit the full labels — and the identity line keeps its
     uppercase compact style. Inventory values carry the XML display names
     ("2-Handed Sword"): standard types always, even 0-count, and EXOTIC only
-    when > 0 (see _java_equipment_rows). EXP rides with the INT/WIS row and
+    when > 0 (see _equipment_rows). EXP rides with the INT/WIS row and
     the inventory packs per_row cells per line so the rows down to the last
     mark/card fit the panel.
     """
@@ -157,8 +157,8 @@ def inspect_rows(
         f"GOLD:{pm.gold} FOOD:{pm.food}",
     ]
     weap_names, arm_names = _equipment_display_names(asset_mgr)
-    rows.extend(_java_equipment_rows(pm.armors, ArmorType, arm_names, per_row))
-    rows.extend(_java_equipment_rows(pm.weapons, WeaponType, weap_names, per_row))
+    rows.extend(_equipment_rows(pm.armors, ArmorType, arm_names, per_row))
+    rows.extend(_equipment_rows(pm.weapons, WeaponType, weap_names, per_row))
     rows.extend(mark_and_card_rows(pm))
     return rows
 

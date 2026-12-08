@@ -442,8 +442,8 @@ def test_figurenewmonposition_blocked_diagonal_tries_vertical_then_horizontal(as
 
 def test_combatvalidmove_monsters_are_never_slowed(asset_mgr):
     """UltimaSpellCombat.c:616-631 (CombatValidMove): a land monster may
-    enter grass, brush, forest or floor (2, 4, 6, 0x10) and is never slowed;
-    Java's slowedByTile roll is gone. Twenty steps into forest all land."""
+    enter grass, brush, forest or floor (2, 4, 6, 0x10) and is never slowed.
+    Twenty steps into forest all land."""
     forest = asset_mgr.tile_defs_by_name["forest"]
     for _ in range(20):
         arena = _board(asset_mgr)
@@ -480,8 +480,7 @@ def test_combatvalidmove_land_and_sea(asset_mgr, monkeypatch):
 def test_combat_only_dragons_shoot(asset_mgr, monkeypatch):
     """UltimaSpellCombat.c:1119-1140: only the dragon (0x3A) shoots
     (`monshoot`); a wizard out of reach either casts (monmagic, a RandNum(0,
-    0xC0) > 127 roll) or steps closer. Java's 34% bolt for every ranged
-    creature is gone."""
+    0xC0) > 127 roll) or steps closer."""
     arena = _board(asset_mgr, creature="wizard")
     _place(arena, 0, (5, 9))
     wiz = arena.monsters[0]

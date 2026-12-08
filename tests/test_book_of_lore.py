@@ -1,10 +1,7 @@
 """Book of Lore: BookScreen shows ultima3.txt as an open book.
 
-Java truth:
-- ``exodus/BookScreen.java:53`` — ``addPages(fontLarger, "/assets/data/ultima3.txt", labs)``
-- ``exodus/BaseScreen.java:86-97`` — ``addButtons()`` mounts a Book button on
-  every screen, so the lore book is reachable from the title screen and each
-  game screen.
+The lore text is ``ultima3.txt``; the book is reachable from the title
+screen and each game screen.
 
 Look & feel (approved option B): a contents page, then chapters split at the
 lore's headings, each starting on a new two-page spread. The spell reference
@@ -93,7 +90,7 @@ def _laid_out_text(scr: BookScreen) -> str:
 
 class TestChapters:
     def test_loads_lore_from_ultima3_txt(self):
-        """Java BookScreen.java:53 — lore text comes from data/ultima3.txt;
+        """Lore text comes from data/ultima3.txt;
         the raw text opens with the command list."""
         commands = load_chapters()[0]
         assert commands.title == "Commands"
@@ -137,8 +134,7 @@ class TestChapters:
 
 class TestSpellReference:
     """USER-DIRECTED RULING (2026-11-15): fixed spell letters (B=APPAR_UNEM
-    always); availability refused at attempt — supersedes the Java
-    getCastables letter compaction (Constants.java:751-762). The
+    always); availability refused at attempt. The
     per-discipline ``s.code`` letters are FIXED — each discipline's
     original-game alphabetical A-P — so each row carries name + letter + MP
     + where castable, and there is no letter-assignment note."""
@@ -491,7 +487,7 @@ class TestNavigation:
 
 class TestReachability:
     def test_open_book_from_start_screen(self, asset_mgr):
-        """Java StartScreen.java:74 — the title screen mounts the Book button."""
+        """The title screen opens the Book."""
         sm = StateMachine(asset_mgr=asset_mgr)
         sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b))
         from py_exodus.screens.book import BookScreen as Book
@@ -505,7 +501,7 @@ class TestReachability:
         assert isinstance(sm.current_screen, StartScreen)
 
     def test_f1_opens_book_over_any_screen(self, asset_mgr):
-        """Java BaseScreen.java:86-97 — every screen carries the Book button."""
+        """Every screen opens the Book."""
         sm = StateMachine(asset_mgr=asset_mgr, initial_screen=BaseScreen())
         sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F1))
         from py_exodus.screens.book import BookScreen
@@ -517,8 +513,7 @@ class TestReachability:
 
     def test_f1_noop_while_screen_finished(self, asset_mgr):
         """Pending item 16: F1 during a finished-screen window must not open
-        the book (defensive guard — Java's synchronous setScreen has no such
-        window, so Java needs no button guard)."""
+        the book (defensive guard)."""
         from py_exodus.screens.book import BookScreen as Book
 
         class Finishing(BaseScreen):
@@ -574,7 +569,7 @@ class TestReachability:
 def test_command_list_follows_lairware_letters():
     """LairWare LetterCommand (UltimaMain.c:1160-1195): ``case 'L': Look();``
     and ``case 'S': Steal();``; there is no Search or Open letter (user
-    ruling 2026-11-25: the Java-sourced list was wrong on S and L)."""
+    ruling 2026-11-25)."""
     from pathlib import Path
 
     lines = Path("assets/data/ultima3.txt").read_text(encoding="utf-8").splitlines()

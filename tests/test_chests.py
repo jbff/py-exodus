@@ -106,7 +106,7 @@ def test_chest_gold_value_range_12_27_or_48_63(monkeypatch):
 
 
 def test_chest_gold_caps_at_9999(monkeypatch):
-    """A member's gold caps at 9999 on chest credit (Java adjustGold)."""
+    """A member's gold caps at 9999 on chest credit."""
     member = make_member("Fighter", gold=9990, dexterity=256)
     party = make_party([member], gold=9990)
     monkeypatch.setattr(chests, "random", random.Random(3))
@@ -183,7 +183,7 @@ def test_apply_fire_lava_below_zero_kills_without_raising_out_of_open_chest(monk
 
 def test_acid_trap_ignores_mark_of_fire(monkeypatch):
     """LW's acid trap is a plain HPSubtract (UltimaMain.c:1637-1646): the Mark
-    of Fire (Java's FIRE/LAVA immunity) does not shield the opener."""
+    of Fire does not shield the opener."""
     member = make_member("Fighter", dexterity=0, marks=[0, 1, 0, 0])
     party = make_party([make_member("Cleric"), member])
 
@@ -452,8 +452,7 @@ def test_disarmed_chest_yields_gold_and_no_trap_roll(monkeypatch):
 
 
 def test_take_chest_object_raises_when_no_chest():
-    """Task 9: the G scan has no adjacency — only the exact tile matches
-    (Java getChest, GameScreen.java:1041-1050: cx == x && cy == y)."""
+    """The G scan has no adjacency — only the exact tile matches."""
     party = make_party([make_member("Fighter")], gold=0)
     with pytest.raises(ChestNotFound):
         chests.take_chest_object(party, 10, 10)
@@ -521,11 +520,8 @@ def test_dungeon_get_opens_chest_on_party_tile(monkeypatch):
     assert member.gold == 150 + 57
     assert party.gold == member.gold + 150  # per-member total: the opener's purse plus the untouched Cleric
     assert any("GOLD+57" in msg for msg in screen.text_log.history)
-    # G consumes two turns (Java DungeonScreen.java:1011-1013 routes the G
-    # press itself through finishTurn, and the member selection runs the sip
-    # keyUp tail finishTurn) — but finishTurn never calls Party.endTurn in
-    # dungeons, so the move counter does not tick (Party.endTurn is only
-    # called from GameScreen.java:712 / CombatScreen.java:472).
+    # G consumes two turns (the G press itself and the member selection),
+    # but the move counter does not tick in dungeons.
     assert party.moves == moves_before
 
 
@@ -540,8 +536,7 @@ def test_dungeon_get_chest_not_here_consumes_turn(monkeypatch):
 
     assert not screen.text_log.is_waiting_for_input
     assert any("NOT HERE!" in msg for msg in screen.text_log.history)
-    # Turn consumed (press + selection Java fall-through) without a moves
-    # increment: dungeon finishTurn never calls Party.endTurn.
+    # Turn consumed (press + selection) without a moves increment.
     assert party.moves == moves_before
 
 

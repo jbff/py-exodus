@@ -160,7 +160,7 @@ def test_dungeonmech_pit_tile_does_not_roll_a_fight_the_same_turn():
 def test_dungeonmech_turning_takes_the_turn(turn):
     """UltimaDngn.c:172-177, 183-193: Left()/Right() fall through to
     dungeonmech like every command: AgeChars, the torch burns one, and the
-    encounter roll comes. The port turned for free (Java)."""
+    encounter roll comes."""
     rng = SeqRNG([128, 0])
     party = _party()
     party.members[0].food_tenths = 9
@@ -190,7 +190,7 @@ def test_right_left_no_turning_in_a_doorway(tile, turn):
 
 def test_dungeon_screen_z_and_m_take_the_turn(asset_mgr):
     """UltimaDngn.c:146, 159, 161: M (ModifyOrder) and Z (Stats) go to
-    dungeonmech too. The port's dungeon Z and M were free (Java)."""
+    dungeonmech too."""
     import pygame
 
     from py_exodus.screens.dungeon_screen import DungeonScreen
@@ -394,7 +394,7 @@ def test_ignite_none_left(asset_mgr):
 
 def test_ignite_while_lit_lights_a_fresh_torch(asset_mgr):
     """UltimaMain.c:1955-1974: Ignite never puts a torch out; another torch
-    sets gTorch back to 255. The port's I put a lit torch out (Java toggle)."""
+    sets gTorch back to 255."""
     party = _party()
     party.members[0].torches = 3
     screen = _torch_screen(asset_mgr, party)
@@ -972,7 +972,7 @@ def test_fixture_prompt_holds_the_idle_pass(asset_mgr):
 def test_dungeon_s_and_l_are_not_dungeon_commands(asset_mgr):
     """UltimaDngn.c:145, 152: ``case 'L': NotDngCmd(); break;`` and ``case
     'S': NotDngCmd(); break;``, then ``goto dungeonmech`` (161): no prompt,
-    the turn passes. The port's dungeon S was Java's search."""
+    the turn passes."""
     import pygame
 
     screen = _fixture_screen(asset_mgr, DungeonTile.NOTHING)
@@ -990,8 +990,7 @@ def test_notdngcmd_says_not_a_dungeon_command(asset_mgr, letter):
         case 'A': NotDngCmd(); break; ...
         void NotDngCmd(void) { UPrintMessage(172); ErrorTone(); }
 
-    Message 172 is "NOT A DNG CMD!"; then dungeonmech takes the turn (161).
-    The port logged Java's "Pass"."""
+    Message 172 is "NOT A DNG CMD!"; then dungeonmech takes the turn (161)."""
     import pygame
 
     screen = _fixture_screen(asset_mgr, DungeonTile.NOTHING)

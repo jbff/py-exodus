@@ -1,34 +1,19 @@
-"""Task: moveObjects creature-half parity (objects/BaseMap.java:421-610).
+"""Monster movement on the surface map.
 
-Java truth:
-- ``objects/BaseMap.java:421-610`` ``moveObjects`` — every attack-capable
-  creature ENGAGES at movement distance <= 1 (not same-tile), and engaged
-  creatures are removed.
-- ``objects/BaseMap.java:511-538`` — PIRATES fight with broadsides: with the
-  avatar in the same row/column, range 2-3 on a broadsides heading fires the
-  enemy cannons (``Utils.enemyfireCannon`` + ``animateCannonFire``); 2-3
-  misaligned turns to a broadsides direction 1-in-2; adjacent aligned battles,
-  adjacent misaligned turns. Pirate movement obeys the rotate-then-move rule
-  (``511-578``): a pirate only sails when its intended dir equals its
-  ``sailDir``, else it turns ``sailDir`` first and does NOT move this tick.
-- ``objects/BaseMap.java:505-509`` removes a creature beyond 24 tiles; the
-  port follows the ORIGINAL game instead (user ruling 2026-11-21): monsters
-  persist anywhere on the map and keep homing in (LairWare MoveMonsters,
-  UltimaMisc.c:1189-).
-- ``objects/BaseMap.java:540-558`` — wontattack creatures never battle and
-  random-walk like the rest of the wontattack set. The whirlpool engulf is a
-  USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ships only, same-tile
-  contact (GBC ult3.c:2418; LW UltimaMain.c:2959-3003) — it supersedes Java's
-  distance <= 1 radius scan.
-- ``objects/BaseMap.java:633-717`` — ``getValidMovesMask``/``canCreatureMoveOn``
-  govern legality: sailing creatures need SAILABLE, swimming need SWIMMABLE,
-  walkers need non-UNWALKABLE; a creature never steps onto the avatar's tile
-  unless ``canMoveOntoAvatar``, and never onto another creature.
-- ``exodus/GameScreen.java:945-979`` + ``objects/BaseMap.java:719-735`` —
-  boarding is exact-tile, so Java lets a FOOT avatar step ONTO the water tile
-  holding a dropped frigate (``hasShipObjectAt``) to reach it; a dropped
-  frigate object renders static (``objects/Drawable.java:46-52`` draws the
-  atlas' first region, no frame cycle).
+- Every attack-capable creature ENGAGES at movement distance <= 1 (not
+  same-tile), and engaged creatures are removed.
+- Monsters persist anywhere on the map and keep homing in (LairWare
+  MoveMonsters, UltimaMisc.c:1189-; user ruling 2026-11-21).
+- wontattack creatures never battle and random-walk. The whirlpool engulf
+  is a USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ships only,
+  same-tile contact (GBC ult3.c:2418; LW UltimaMain.c:2959-3003).
+- The valid-moves mask governs legality: sailing creatures need SAILABLE,
+  swimming need SWIMMABLE, walkers need non-UNWALKABLE; a creature never
+  steps onto the party's tile unless it may, and never onto another
+  creature.
+- Boarding is exact-tile, so a party on FOOT may step ONTO the water tile
+  holding a dropped frigate to reach it; a dropped frigate renders static
+  (no frame cycle).
 """
 from __future__ import annotations
 
@@ -71,7 +56,7 @@ def sample_party():
 def _make_ow(asset_mgr, sample_party, monkeypatch, patch_move=True):
     """Overworld screen with gates disabled. Random encounters are off so the
     move path never runs creatures implicitly — tests drive _update_creatures
-    directly, Java-style."""
+    directly."""
     o = OverworldScreen(
         party=sample_party,
         map_id=0,
@@ -134,19 +119,19 @@ def key_move(screen, direction):
 
 
 class TestAdjacencyEngagement:
-    """BaseMap.java:540-558 — attack-capable creatures engage at distance <= 1
+    """Attack-capable creatures engage at distance <= 1
     (wrapping distance), not only on same-tile contact."""
 
     def test_adjacent_non_pirate_engages(self, ow, sample_party, combat_trigger):
         ow.creatures = [{"tile_name": "orc", "tile": "orc", "x": 11, "y": 10}]
         ow._update_creatures()
         assert [c[0] for c in combat_trigger] == ["orc"]
-        assert ow.creatures == []  # engaged creature removed (Java 447/556)
+        assert ow.creatures == []  # engaged creature removed
 
     def test_diagonal_adjacent_engages(self, ow, sample_party, combat_trigger):
         """LairWare MoveMonsters (UltimaMisc.c:1200-1204, user ruling
         2026-11-22): a monster whose diagonal step toward the party lands on
-        it attacks. Java's one-axis movementDistance made that distance 2."""
+        it attacks."""
         ow.creatures = [{"tile_name": "orc", "tile": "orc", "x": 11, "y": 11}]
         ow._update_creatures()
         assert [c[0] for c in combat_trigger] == ["orc"]
@@ -176,7 +161,7 @@ class TestAdjacencyEngagement:
         assert len(ow.creatures) == 1
 
     def test_wontattack_creature_adjacent_does_not_engage(self, ow, sample_party, combat_trigger):
-        """BaseMap.java:542-553 — wontattack creatures never battle."""
+        """wontattack creatures never battle."""
         ow.creatures = [
             {"tile_name": "horse", "tile": "horse", "x": 11, "y": 10, "wontattack": True}
         ]
@@ -185,9 +170,8 @@ class TestAdjacencyEngagement:
 
 
 class TestFaithfulBreak:
-    """BaseMap.java:532-533 / 553-557 — the loop BREAKS at the first
-    engagement: creatures after the engaging one get no movement tick and
-    are not silently deleted that tick."""
+    """The loop BREAKS at the first engagement: creatures after the engaging
+    one get no movement tick and are not silently deleted that tick."""
 
     def test_farther_creature_unticked_and_survives(self, ow, sample_party, combat_trigger, asset_mgr):
         # Ensure the farther orc's whole lane is walker-friendly (the real
@@ -244,7 +228,7 @@ class TestNoDistanceDespawn:
 
 
 class TestShorelineStall:
-    """BaseMap.java:633-717 — the mask governs movement: a swimming creature
+    """The mask governs movement: a swimming creature
     has no valid step into land, so it stalls at the shoreline."""
 
     def test_sea_creature_stalls_at_shore(self, ow, sample_party, combat_trigger, asset_mgr):
@@ -256,7 +240,7 @@ class TestShorelineStall:
         assert (ow.creatures[0]["x"], ow.creatures[0]["y"]) == (10, 12)
 
     def test_whirlpool_random_walks_water_only(self, ow, sample_party, combat_trigger, asset_mgr):
-        """BaseMap.java:564-565 — wontattack creatures random-walk within the
+        """wontattack creatures random-walk within the
         mask; the whirlpool is part of that set and stays on water."""
         ow.game_map.set_tile(10, 12, water_tile(asset_mgr))
         ow.creatures = [
@@ -272,8 +256,7 @@ class TestShorelineStall:
 class TestWhirlpoolEngulf:
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the whirlpool engulfs
     a SHIP only on same-tile contact (GBC ult3.c:2418; LW UltimaMain.c:2959-3003
-    engulf on tile equality — ships-only per GBC ruling), superseding Java's
-    distance <= 1 radius scan (objects/BaseMap.java:540-553). The adjacency
+    engulf on tile equality — ships-only per GBC ruling). The adjacency
     rule above must not turn the whirlpool into a combat encounter."""
 
     def test_whirlpool_adjacent_is_not_combat(self, ow, sample_party, combat_trigger):
@@ -285,8 +268,8 @@ class TestWhirlpoolEngulf:
         assert len(ow.creatures) == 1
 
     def test_ship_adjacent_no_engulf(self, ow, sample_party):
-        """Chebyshev 1 off the whirlpool is close but safe — the Java radius
-        ring is gone (GBC ult3.c:2418: same-tile contact only)."""
+        """Chebyshev 1 off the whirlpool is close but safe (GBC ult3.c:2418:
+        same-tile contact only)."""
         sample_party.transport = Transport.SHIP
         sample_party.x, sample_party.y = 11, 10
         ow.creatures = [
@@ -300,7 +283,7 @@ class TestWhirlpoolEngulf:
 
     def test_foot_on_whirlpool_tile_no_engulf(self, ow, sample_party):
         """Ships-only: a FOOT party standing on the whirlpool tile is
-        unharmed (GBC ruling — the Java scan engulfed every transport)."""
+        unharmed (GBC ruling)."""
         sample_party.transport = Transport.FOOT
         sample_party.x, sample_party.y = 12, 10
         ow.creatures = [
@@ -314,7 +297,7 @@ class TestWhirlpoolEngulf:
 
     def test_ship_on_whirlpool_tile_engulfs(self, ow, sample_party):
         """Same tile + SHIP: 4 log lines, transport FOOT, ferried to
-        Ambrosia (32, 54), map 13 (objects/BaseMap.java:540-553)."""
+        Ambrosia (32, 54), map 13."""
         sample_party.transport = Transport.SHIP
         sample_party.x, sample_party.y = 12, 10
         ow.creatures = [
@@ -330,17 +313,15 @@ class TestWhirlpoolEngulf:
 
 
 class TestFrigateBoarding:
-    """R2: the dropped post-battle frigate is boardable — Java's
-    hasShipObjectAt (BaseMap.java:786-793) lets a FOOT avatar enter the water
-    tile holding the frigate so the exact-tile B (GameScreen.java:945-979)
+    """R2: the dropped post-battle frigate is boardable — a party on FOOT
+    may enter the water tile holding the frigate so the exact-tile B
     can board it."""
 
     def test_foot_avatar_walks_onto_frigate_water_tile(
         self, ow_real_move, sample_party, asset_mgr
     ):
-        # Java truth for the dropped frigate: it sits on WATER (a pirate
-        # battle is a sea battle), so this exercises the real hasShipObjectAt
-        # gate on an unwalkable tile.
+        # The dropped frigate sits on WATER (a pirate battle is a sea
+        # battle), so this exercises the real gate on an unwalkable tile.
         ow_real_move.game_map.set_tile(10, 11, water_tile(asset_mgr))
         frig = {"tile": "frigate", "x": 10, "y": 11}
         sample_party.dynamic_objects.append(frig)
@@ -373,8 +354,7 @@ class TestFrigateBoarding:
 
 
 class TestFrigateRenderStatic:
-    """A dropped/boardable frigate must not cycle its atlas frames
-    (Drawable.java:46-52 draws the first region only)."""
+    """A dropped/boardable frigate must not cycle its frames."""
 
     def test_frigate_object_static_across_frames(self, asset_mgr, sample_party):
         from py_exodus.ui.renderer import WorldRenderer

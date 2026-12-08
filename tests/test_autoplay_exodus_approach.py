@@ -18,7 +18,7 @@ across in a frigate. West of the pond lie (8, 54), (8, 55), (9, 55); east,
   CONQUER_EXODUS nor BUY_FOOD had a trip; the party passed ~3,300 turns
   there, then ~1,500 more, and starved with ~6,000 gold. LairWare lets a
   ship be left on any water (UltimaMain.c:2523-2538) and a frigate's tile
-  is walkable on foot (Java hasShipObjectAt), so the way is X, step onto
+  is walkable on foot, so the way is X, step onto
   the frigate, B, and on.
 """
 from __future__ import annotations

@@ -104,7 +104,7 @@ def test_spell_decorp_excuun_damage_255_kills(asset_mgr, monkeypatch, spell):
         case 28: /* Excuun */ Projectile(chnum, 255); break;
 
     DamageMonster (734-756) kills when `MonsterHP - damage < 1`; no monster
-    holds more than 255, so a hit always kills (Excuun rolled 64-255 in Java).
+    holds more than 255, so a hit always kills.
     """
     arena = _board(asset_mgr, caster=_caster(Profession.CLERIC) if spell == Spell.EXCUUN else None)
     arena.monsters[0].hp = 239
@@ -271,8 +271,7 @@ def test_old_save_with_free_spell_flag_loads():
 def test_spell_altair_ends_the_casters_turn(asset_mgr):
     """UltimaSpellCombat.c:238 (`case 12: /* Altair */ gTimeNegate = 20;`):
     Altair is an ordinary cast; the combat loop goes on to plrdone (1079)
-    like any other command, so the caster's turn is spent (Java let the
-    caster act again)."""
+    like any other command, so the caster's turn is spent."""
     arena = _board(asset_mgr)
     result = arena._handle_player_cast(0, arena.party.members[0], Action.cast(Spell.ALTAIR))
     assert result.consume_turn is True
@@ -350,7 +349,7 @@ def test_spell_dag_acron_lands_on_random_grass(asset_mgr, monkeypatch):
         xpos = xs; ypos = ys;
 
     Random tiles anywhere on the 64x64 map until one is grass (value 4);
-    the party lands there (Java's 16-tile directional blink is gone).
+    the party lands there.
     """
     gmap = _sosaria(asset_mgr)
     party = _surface_party()
@@ -535,7 +534,7 @@ def test_spell_wizard_i_is_dag_lorum():
     Wizard spell I (spellnum 8, 8 * 5 = 40 MP, ProcessMagic :92) is Dag
     Lorum, a long light: the torch count becomes 250. ProcessMagic has no
     place test, so it casts anywhere, and in a fight it spends the turn like
-    any cast. The port's I was Java's PABULUM (5-9 food a member).
+    any cast.
     """
     from py_exodus.combat.magic import NO_TURN_SPELLS
     from py_exodus.world.dungeon import DungeonState

@@ -48,8 +48,8 @@ def test_dawn_portal_conjunction_restriction(asset_mgr, party):
 # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): moongate model per refs —
 # one visible gate at the slow-moon site, entry teleports to the fast-moon site
 # (GBC funcs5.c:1134-1152; LW UltimaMisc.c:1511-1560; NES Bank0F MoonGateTbl:734-771)
-# The old per-gate d1/d2/d3 destination tables (Java invention) are gone: the
-# destination is always the fast-moon (Felucca) site of the same 8 sites.
+# The destination is always the fast-moon (Felucca) site of the same 8
+# sites.
 def test_moongate_entry_teleports_to_fast_moon_site(asset_mgr, party):
     """Standing on the visible (slow-moon) gate teleports to site[fast]."""
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, start_x=8, start_y=8)
@@ -179,10 +179,10 @@ def test_overworld_render_passes_slow_phase_for_gate_visibility(asset_mgr, party
 
 
 def test_ambrosia_whirlpool_routes_to_sosaria_coast(asset_mgr, party, monkeypatch):
-    """Stepping ONTO the Ambrosia whirlpool portal (preMove) transports the
-    party to a random Sosaria coast tile (x=48..53, y=0..8) — Java
-    GameScreen.java:661-670. Pressing E there goes to the portal's fixed
-    start (1,1) instead (GameScreen.java:538-556).
+    """Stepping ONTO the Ambrosia whirlpool portal transports the
+    party to a random Sosaria coast tile (x=48..53, y=0..8) when no engulf
+    spot is recorded. Pressing E there goes to the portal's fixed
+    start (1,1) instead.
     """
     # Ambrosia map 13, whirlpool portal is at (32, 58)
     party.x = 32
@@ -195,10 +195,9 @@ def test_ambrosia_whirlpool_routes_to_sosaria_coast(asset_mgr, party, monkeypatc
     monkeypatch.setattr(overworld_module, "can_move_to", lambda *a, **k: True)
     ow.heading = Direction.SOUTH
 
-    # Sail onto (32, 58) — the finish-turn whirlpool scan fires via the
-    # preMove intercept (Java GameScreen.java:661-670).
+    # Sail onto (32, 58): the step onto the portal is caught.
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
-    # Party should be in Sosaria (map_id 0) at coast (Java preMove)
+    # Party should be in Sosaria (map_id 0) at the coast
     assert 48 <= party.x <= 53
     assert 0 <= party.y <= 8
     assert ow.map_id == 0
@@ -207,8 +206,7 @@ def test_ambrosia_whirlpool_routes_to_sosaria_coast(asset_mgr, party, monkeypatc
 def test_ambrosia_whirlpool_ship_sailing_exits_to_sosaria(asset_mgr, party):
     """Sailing Transport.SHIP SOUTH from (32, 57) onto Ambrosia's whirlpool at
     (32, 58) transitions to Sosaria (map_id=0) without monkeypatching can_move_to,
-    while Transport.FOOT still cannot walk onto water (32, 57) — Item 49 /
-    Java GameScreen.java:661-670.
+    while Transport.FOOT still cannot walk onto water (32, 57) — Item 49.
     """
     from py_exodus.ui.renderer import can_move_to
 
@@ -230,7 +228,7 @@ def test_ambrosia_whirlpool_ship_sailing_exits_to_sosaria(asset_mgr, party):
 
 def test_ambrosia_whirlpool_portal_e_fixed_start(asset_mgr, party):
     """Pressing E at Ambrosia's WHIRLPOOL portal uses the portal's fixed
-    startx/starty (maps.xml startx="1" starty="1") — GameScreen.java:538-556."""
+    startx/starty (maps.xml startx="1" starty="1")."""
     party.x = 32
     party.y = 58
     ow = OverworldScreen(party=party, map_id=13, asset_mgr=asset_mgr, start_x=32, start_y=58)
@@ -242,14 +240,12 @@ def test_ambrosia_whirlpool_portal_e_fixed_start(asset_mgr, party):
 
 
 # --------------------------------------------------------------------------- #
-# Overworld HUD sky strip (wind + moon phases) — Java GameScreen.java:180-196
+# Overworld HUD sky strip (wind + moon phases)
 # --------------------------------------------------------------------------- #
 class TestSkyStrip:
-    """Sosaria-only top strip of the main pane: two moon-phase glyphs (Trammel
-    and Felucca), the wind direction with its arrow, and the aura label when
-    active (Java GameScreen.java:180-196 draws the phase_* atlas icons and
-    "Wind <direction>"; the port adapts them to text plus clipped circle-with-
-    shadow glyphs in its EGA text/cell style). Hull stays in the stats panel.
+    """Top strip of the main pane: two moon-phase glyphs (Trammel
+    and Felucca, clipped circle-with-shadow), the wind direction, and the
+    aura label when active. Hull stays in the stats panel.
 
     Source rule: the phases are read from this screen's live counters
     (self.trammel_phase / self.felucca_phase — the same properties the

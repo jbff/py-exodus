@@ -13,8 +13,8 @@ from py_exodus.state_machine import StateMachine
 def _roster_char(name: str) -> Character:
     """Build a roster recruit the way the creation wizard does.
 
-    Java ManagePartyScreen.java:185-192: creation starts with health/food/gold
-    = 150, NO weapon or armor, and MP from the getMaxMana formula.
+    Creation starts with health/food/gold = 150 and MP from the max-MP
+    formula.
     """
     c = Character(
         name=name,
@@ -35,7 +35,7 @@ def _roster_char(name: str) -> Character:
 
 
 def test_roster_screen_initialization(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """Verify RosterScreen starts empty — Java ships no default party or
+    """Verify RosterScreen starts empty — there is no default party or
     starter roster; new players create characters in the roster screen."""
     monkeypatch.chdir(tmp_path)
     scr = RosterScreen(asset_mgr=asset_mgr)
@@ -123,8 +123,7 @@ def test_roster_screen_character_creation(pygame_setup, asset_mgr):
     assert created.sex == Sex.MALE
     assert created.race == Race.HUMAN
     assert created.profession == Profession.PALADIN
-    # Java ManagePartyScreen.java:185-192 — creation start values; the
-    # readied Dagger and Cloth are LairWare's kit (UltimaMain.c:814-817)
+    # Creation start values
     assert created.hp == 150 and created.max_hp == 150
     assert created.food == 150 and created.gold == 150
     # The C64's kit (user ruling 2026-12-04): owned, not readied.

@@ -1,19 +1,18 @@
-"""Task 12 — Combat mechanics parity tests (Java CombatScreen/Utils truth).
+"""Combat mechanics tests.
 
 Rows covered:
-(a) monster action dice (26% teleport, 34% ranged regardless of distance,
-    double damage for fire/energy ranged),
-(b) arena map selection (Context.getCombatMap port),
-(c) exclusive-high dice (`rand.nextInt(high-low)+low`),
-(d) monster-melee poison per GBC rule (2026-11-14 deviation), no per-round
-    combat poison tick, 0 damage legal,
-(e) weapon loss on ranged attacks ("Last One!"),
-(f) flee removed; off-edge moves blocked,
-(g) XP for every player-caused death, capped 9999 (spells included),
-(h) victory chest at the creature's overworld tile, walkability-checked,
-(i) Castle of Death (EXODUS) attack/defense rules,
-(j) monster count dice (guards = size*2, else rand(min(8, size*2))+1),
-(k) monster advance randomizes among valid toward-directions, never off-map.
+  (a) a close member is attacked in melee,
+  (b) arena map selection,
+  (c) player damage rolls,
+  (d) monster-melee poison, no per-round combat poison tick,
+  (e) weapon loss on ranged attacks,
+  (f) no flee; off-edge moves blocked,
+  (g) XP for every player-caused death, capped (spells included),
+  (h) victory chest at the creature's overworld tile, walkability-checked,
+  (i) Castle of Death (EXODUS) attack/defense rules,
+  (j) monster count dice,
+  (k) monster advance never off-map, never onto an occupied tile,
+  (l) the combat strings.
 """
 import pytest
 from py_exodus.aura import AuraType
@@ -71,8 +70,7 @@ def conflict_map(asset_mgr):
 
 def test_monster_ranged_adjacent_attacks_in_melee(asset_mgr, conflict_map, monkeypatch):
     """LairWare Combat (UltimaSpellCombat.c:1117-1118): a close member is
-    attacked (`goto afternext`) whatever the creature; Java's 34% bolt at
-    any distance is gone."""
+    attacked (`goto afternext`) whatever the creature."""
     monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 0)
 
     party = build_party(hp=1000)
@@ -84,7 +82,7 @@ def test_monster_ranged_adjacent_attacks_in_melee(asset_mgr, conflict_map, monke
     assert res is not None
     assert res.action_type == "attack"
 
-# --- (b) Context.getCombatMap ------------------------------------------------
+# --- (b) arena map selection ------------------------------------------------
 
 
 class _StubMap:
@@ -139,14 +137,13 @@ def test_get_combat_map_transport_ship_variants():
     assert get_combat_map_id(serpent, 11, 10, 10, 10, Transport.SHIP, game_map) == 39
     assert get_combat_map_id(pirate, 11, 10, 10, 10, Transport.SHIP, game_map) == 41
     # A sea creature must not force BOTH_SHIPS when the party sails and the
-    # creature cannot sail (Java: swims branch fires, SHIP_BOTTOM... see Java:
-    # swims -> SHIP).
+    # creature cannot sail.
     assert get_combat_map_id(pirate, 11, 10, 10, 10, Transport.FOOT, game_map) == 33
 
 
 def test_get_combat_map_tile_rule_maps():
     """LairWare BackGround (UltimaSpellCombat.c:797-810): the PARTY's tile
-    picks the arena (Java used the creature's): party on grass -> G even
+    picks the arena: party on grass -> G even
     when the thief stands in brush; party in brush -> B."""
     orc = CreatureDef(id=1, name="Orc", tile="orc")
     thief = CreatureDef(id=12, name="Thief", tile="thief")
@@ -189,7 +186,7 @@ def test_player_damage_over_every_byte_at_str_99(monkeypatch):
 
 def test_monster_melee_poisons_per_gbc_rule(asset_mgr, monkeypatch):
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): poisoner melee hits roll
-    1-in-4 poison (GBC battle3.c:267-277); Java's melee branch has no poison."""
+    1-in-4 poison (GBC battle3.c:267-277)."""
     monkeypatch.setattr(resolver_mod, "lw_monster_hits", lambda *a, **k: True)
     monster = CombatMonster(
         CreatureDef(id=17, name="Pincher", tile="pincher", basehp=48, poisons=True), 0, 0
@@ -203,7 +200,7 @@ def test_monster_melee_poisons_per_gbc_rule(asset_mgr, monkeypatch):
     assert 25 <= poisoned <= 75  # 1-in-4 across 200 trials (expected 50)
 
 def test_combat_poison_tick_removed(asset_mgr, conflict_map):
-    """arena.py's per-round poison tick is gone (Java has none in combat)."""
+    """There is no per-round poison tick in combat."""
     assert not hasattr(CombatArena, "_apply_poison_tick")
 
 
@@ -275,7 +272,7 @@ def test_lose_weapon_last_one_message(asset_mgr, conflict_map, monkeypatch):
 
 
 def test_bow_point_blank_hit_does_not_lose_weapon(asset_mgr, conflict_map, monkeypatch):
-    """Java: losewhenranged requires (!foundTarget || distance > 1)."""
+    """lose_when_ranged requires a miss or a shot beyond distance 1."""
     monkeypatch.setattr(resolver_mod, "roll_hit", lambda *a, **k: True)
     party, arena, hero, monster = _bow_setup(asset_mgr, conflict_map, monkeypatch, count=2)
     monster.x, monster.y = 3, 6  # adjacent on the traced column
@@ -558,7 +555,7 @@ def test_exodus_attack_refusal_still_swishes(asset_mgr, conflict_map, pygame_set
 
 
 def test_exodus_monster_melee_auto_hits_non_exotic_defender(asset_mgr, conflict_map, monkeypatch):
-    """Java CombatScreen.java:723 — EXODUS + armor != EXOTIC -> forced HIT."""
+    """Castle of Death + armor != EXOTIC -> forced HIT."""
     monkeypatch.setattr(resolver_mod, "lw_armor_roll", lambda *a, **k: False)  # would miss
     monkeypatch.setattr(resolver_mod, "lw_monster_damage_roll", lambda *a, **k: 9)
     party = Party()
@@ -622,9 +619,8 @@ def test_exodus_monster_magic_auto_hits_non_exotic_defender(asset_mgr, conflict_
 
 def test_guard_count_is_party_size_independent_eight(asset_mgr, conflict_map):
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): encounter size per
-    funcs5.c:1573-1608 (Java party-size formula superseded) — guard battles
-    spawn 8 regardless of party size (Java counted size*2 members, dead
-    included; CombatScreen.java:193-202)."""
+    funcs5.c:1573-1608 — guard battles
+    spawn 8 regardless of party size."""
     party = build_party(3)
     party.members[2].hp = 0
     party.members[2].status = Status.DEAD  # dead members no longer affect the count
@@ -636,9 +632,8 @@ def test_guard_count_is_party_size_independent_eight(asset_mgr, conflict_map):
 
 def test_non_guard_count_dice_upper_bound(asset_mgr, conflict_map, monkeypatch):
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): encounter size per
-    funcs5.c:1573-1608 (Java party-size formula superseded) — the non-guard
-    count rolls randint(1, 8) with no party-size term (Java rolled
-    nextInt(min(8, size*2)) + 1)."""
+    funcs5.c:1573-1608 — the non-guard
+    count rolls randint(1, 8) with no party-size term."""
     calls = []
 
     def fake_randint(low, high):
@@ -656,8 +651,7 @@ def test_non_guard_count_dice_upper_bound(asset_mgr, conflict_map, monkeypatch):
 
 
 def test_advance_never_steps_off_map(asset_mgr, conflict_map, monkeypatch):
-    """A monster at the edge advances inward; Java's mask excludes null tiles,
-    so off-map movement (and the old Python "flees from battle!") is gone."""
+    """A monster at the edge advances inward; it never moves off the map."""
     monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 99)
     party = build_party()
     arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
@@ -731,11 +725,9 @@ def test_combat_move_tile_effect_rolls_one_in_five_for_poison(asset_mgr, conflic
 
 
 def test_combat_tile_effect_wipe_raises_death_exception(asset_mgr, conflict_map, monkeypatch):
-    """Java keyUp catches PartyDeathException from checkTileAffects and routes
-    ``returnScreen.partyDeath()`` (CombatScreen.java:356-358) — the burn goes
+    """A tile-effect wipe mid-move raises PartyDeathException: the burn goes
     out as non-combat damage and the ARENA itself is aborted mid-move, not
-    marked as an in-combat defeat (CombatScreen defeats come only from the
-    creature phase / post-creature alive check)."""
+    marked as an in-combat defeat."""
     fire_tile = TileDef(index=8, name="firefield", rule="fire")
 
     class AlwaysRng:
@@ -762,8 +754,7 @@ def test_combat_tile_effect_wipe_raises_death_exception(asset_mgr, conflict_map,
 
 
 def test_monsters_converging_cannot_share_a_tile(asset_mgr, monkeypatch):
-    """Java hasBlockingCreatureAt (BaseMap.java:762-769) blocks any creature
-    tile in the movement mask — two converging monsters never stack."""
+    """Two converging monsters never stack on one tile."""
     monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 99)  # force ADVANCE
     party = build_party()
     arena = CombatArena(
@@ -785,8 +776,8 @@ def test_monsters_converging_cannot_share_a_tile(asset_mgr, monkeypatch):
 
 def test_dead_member_tile_is_free_for_monsters(asset_mgr):
     """LairWare (UltimaSpellCombat.c:887-895, 1239-1241): the dead are off the
-    board, so a dead member's start tile is open to creatures. (Java kept the
-    corpse there as a blocker; LairWare is the rule, user report 2026-11-22.)"""
+    board, so a dead member's start tile is open to creatures (user report
+    2026-11-22)."""
     party = Party()
     party.add_member(Character("Hero", "M", hp=500, max_hp=500))
     dead = Character("Corpse", "M", hp=0, max_hp=100, status=Status.DEAD)
@@ -802,13 +793,10 @@ def test_dead_member_tile_is_free_for_monsters(asset_mgr):
         assert arena._combat_valid_move(arena.monsters[0], *corpse_tile)
 
 
-def test_teleport_step_never_lands_on_occupied_tile(asset_mgr, monkeypatch):
-    """Java case TELEPORT (CombatScreen.java:748-768) places no occupancy
-    condition on the random guide tile; the actual displacement is the
-    moveCreature masked step toward it, and THAT step is subject to
-    hasBlockingCombatPlayerAt / hasBlockingCreatureAt — so the monster can
-    never end up sharing a member's or another creature's tile."""
-    monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 0)  # force TELEPORT
+def test_monster_step_never_lands_on_occupied_tile(asset_mgr, monkeypatch):
+    """A monster's step can never end on a member's or another creature's
+    tile."""
+    monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 0)
     party = build_party()
     arena = CombatArena(party, load_combat_map(asset_mgr, "CNFLCT_G.ULT"),
                         asset_mgr=asset_mgr, monster_count=2)
@@ -822,26 +810,11 @@ def test_teleport_step_never_lands_on_occupied_tile(asset_mgr, monkeypatch):
         assert len(set(tiles)) == len(tiles)
 
 
-# --- pending item 4 (Java CombatScreen creature specials) ---------------------
 
 
-# --- (l) canonical combat strings — pending item 3 ----------------------------
-# Java truth table (log/hud sites):
-#   Utils.java:853            "Missed!"
-#   Utils.java:841-845        (wrong range: silent — returns NONE)
-#   Utils.java:837-839        (no creature on the traced tile: silent — NONE)
-#   Utils.java:628            "%s Killed! Exp. %d"   (byplayer kill)
-#   Utils.java:634-650        "%s Fleeing!" / "%s Critical!" /
-#                             "%s Heavily Wounded!" / "%s Lightly Wounded!" /
-#                             "%s Barely Wounded!"   (surviving hit)
-#   Creature.java:390-401     wound tiers vs basehp//4, basehp//2, 3*basehp//4
-#   CombatScreen.java:292     "Pass"
-#   SpellUtil.java:58         "M.P. TOO LOW!"
-#   CombatScreen.java:995-997 ready/wear "Failed!" / "Success!"
-#   GameScreen.java:423/434   "****VICTORY!****" / "Battle is lost!"
-#   GameScreen.java:433-446   party wipe: NO string (straight to partyDeath)
-# Java names the creature only — the attacker and the raw damage number are
-# never printed.
+# --- (l) combat strings ----------------------------
+# The creature is named and HIT! printed; a kill adds KILLED! EXP.-n. The
+# attacker and the raw damage number are never printed.
 
 
 def _string_monster(name="Orc", basehp=48, exp=7, **extra):
@@ -852,11 +825,9 @@ def _string_monster(name="Orc", basehp=48, exp=7, **extra):
     )
 
 
-def test_wound_string_table_matches_java(monkeypatch):
-    """Utils.java:634-650 + Creature.java:390-401 tier table, hp vs basehp."""
+def test_hit_line_has_no_wound_levels(monkeypatch):
+    """A landed blow prints the name and HIT! at any HP: no wound levels."""
     m = _string_monster(name="Orc", basehp=48, exp=7)
-    # Creature.java:391-393, strict < comparisons: crit<12, heavy<24,
-    # light<36.
     for hp, expected in [
         (48, "ORC\nHIT!"),
         (36, "ORC\nHIT!"),
@@ -871,7 +842,7 @@ def test_wound_string_table_matches_java(monkeypatch):
 
 
 def test_player_attack_kill_string(monkeypatch):
-    """Kill: `"%s Killed! Exp. %d"` (Utils.java:628) — no damage number, no
+    """Kill: `"%s Killed! Exp. %d"` — no damage number, no
     attacker name (the old `struck ... for N dmg - Killed! (+N EXP)` lines are
     invented)."""
     from py_exodus.combat.resolver import resolve_player_attack
@@ -888,8 +859,8 @@ def test_player_attack_kill_string(monkeypatch):
 
 
 def test_player_attack_miss_and_range_strings(monkeypatch):
-    """MISS prints exactly "Missed!" (Utils.java:853); a wrong-range shot is
-    silent (Utils.java:841-845)."""
+    """MISS prints exactly "Missed!"; a wrong-range shot is
+    silent."""
     from py_exodus.combat.resolver import resolve_player_attack
     from py_exodus.entities.defs import WeaponDef
 
@@ -909,12 +880,10 @@ def test_player_attack_miss_and_range_strings(monkeypatch):
     assert res.message == ""
 
 
-def test_lord_british_hit_cites_wound_tier(monkeypatch):
-    """The 0-damage Lord British branch (LairWare DamageMonster,
-    UltimaSpellCombat.c:738, `gMonType != 0x26`) prints nothing in GBC
-    (battle.c:640 only plays showmonsterhit's "HIT" sprite), so Java governs:
-    damageCreature's wound-status line (Utils.java:650, HP write skipped).
-    Guards are no longer spared (B-11)."""
+def test_lord_british_is_hit_for_nothing(monkeypatch):
+    """Lord British (LairWare DamageMonster, UltimaSpellCombat.c:738,
+    `gMonType != 0x26`) is hit for nothing: the blow prints HIT! and his HP
+    stays. Guards are no longer spared (B-11)."""
     from py_exodus.combat.resolver import resolve_player_attack
 
     lb = CombatMonster(
@@ -933,7 +902,7 @@ def test_lord_british_hit_cites_wound_tier(monkeypatch):
 
 
 def test_arena_pass_string(asset_mgr, conflict_map):
-    """CombatScreen.java:292 — the SPACE pass logs exactly "Pass"."""
+    """The SPACE pass logs exactly "Pass"."""
     party = build_party(1)
     arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
     res = run_turn(arena, Action.pass_turn())
@@ -942,8 +911,7 @@ def test_arena_pass_string(asset_mgr, conflict_map):
 
 def test_swing_at_nothing_misses(asset_mgr, conflict_map):
     """A melee swing with no creature on its tile prints MISSED!, as the
-    C64 does ($820C -> $822D; user ruling 2026-12-02, replacing Java's
-    silence)."""
+    C64 does ($820C -> $822D; user ruling 2026-12-02)."""
     party = build_party(1)
     arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
     member = party.members[0]
@@ -974,8 +942,7 @@ def test_shot_at_nothing_misses(asset_mgr, conflict_map):
 
 
 def test_spell_hit_uses_wound_string(monkeypatch, asset_mgr, conflict_map):
-    """Java castAt has no own text — the spell kill goes through the same
-    dealDamage → damageCreature line (Utils.java:628)."""
+    """A spell kill prints the same line a weapon kill does."""
     from py_exodus.combat import magic
     from py_exodus.combat.magic import _apply_projectile_attack, Spell
 
@@ -1000,12 +967,8 @@ def test_spell_hit_uses_wound_string(monkeypatch, asset_mgr, conflict_map):
 
 
 def test_wipe_logs_no_game_event_string(asset_mgr, conflict_map, monkeypatch):
-    """GameScreen.java:433-446: a party wipe branches straight to
-    partyDeath() with NO log line (the old `DEFEAT! Thy party has fallen.`
-    was invented). py keeps only its `"Press Enter to continue."` dismissal
-    prompt. Java's win line ("****VICTORY!****", GameScreen.java:423) is pinned by
-    test_game_loop; "Battle is lost!" (GameScreen.java:434) belongs to the
-    town-return path, not the combat log."""
+    """A party wipe prints no line of its own; only the "Press Enter to
+    continue." dismissal prompt."""
     from py_exodus.screens.combat_screen import CombatScreen
 
     combat = CombatScreen(
@@ -1047,7 +1010,7 @@ def test_projectile_spells_public_export():
 
 def test_group_damage_spells_emit_per_kill_lines(asset_mgr, conflict_map, monkeypatch):
     """Item 31: Group-damage spells (NOXUM, ZXKUQYB, REPOND, PONTORI) emit
-    `"{name} Killed! Exp. {n}"` per killed monster (Utils.java:628) in
+    `"{name} Killed! Exp. {n}"` per killed monster in
     addition to their summary line."""
     import py_exodus.combat.magic as magic
     from py_exodus.combat.magic import cast_spell

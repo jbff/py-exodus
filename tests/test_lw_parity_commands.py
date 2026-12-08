@@ -459,8 +459,7 @@ def test_exit_horse_only_on_grass(overworld, town):
 
 def test_enter_town_at_1_32_castle_at_32_62(asset_mgr):
     """UltimaMain.c:1431-1452: a town is entered at ``ypos = 32; xpos = 1;``
-    and a castle at ``xpos = 32; ypos = 62;`` (the port used Java's (2,32),
-    (5,32) and Castle British's (32,61))."""
+    and a castle at ``xpos = 32; ypos = 62;``."""
     from py_exodus.world.loader import MapLoader
 
     sos = MapLoader(asset_mgr).load_map(0)
@@ -1009,7 +1008,7 @@ def test_steal_alchemist_gets_the_disarm_bonus(asset_mgr):
 def test_lettercommand_s_is_steal_on_the_surface(overworld):
     """UltimaMain.c:1186 (LetterCommand): ``case 'S': Steal(); break;``.
     Steal (2248-2259) asks who (``UPrintMessage(84); chnum = GetChar();``)
-    and then a direction. The port's S was Java's Search."""
+    and then a direction."""
     scr = overworld()
     _key(scr, pygame.K_s, "s")
     assert scr.text_log.is_waiting_for_input
@@ -1039,7 +1038,7 @@ def test_steal_is_not_an_other_word(town):
 def test_search_gives_no_label_items_or_experience(asset_mgr):
     """UltimaMain.c:1160-1195: there is no Search letter command; S is Steal.
     LW's only search is the Other word (UltimaMisc.c:2445-2453), the shrine
-    cards. Java's S (map labels: Exotics, cards, +100 XP) is gone: S on
+    cards: S on
     Ambrosia's Card of Death label grants nothing."""
     from py_exodus.screens.overworld import OverworldScreen
 
@@ -1103,7 +1102,7 @@ def test_look_names_a_town_person_singular(town):
 
 def test_look_does_not_open_a_door(town, asset_mgr):
     """UltimaMain.c:1179: ``case 'L': Look(); break;`` -- L only looks.
-    The port's L was Java's Open."""
+    """
     scr = town()
     door = asset_mgr.get_tile_by_name("locked_door")
     scr.game_map.set_tile(33, 32, door)
@@ -1128,9 +1127,7 @@ def test_look_takes_the_turn(overworld):
 def test_unlock_needs_a_members_key(town, asset_mgr):
     """UltimaMain.c:2418-2433 (Unlock): ``UPrintMessage(96); chnum =
     GetChar(); ... if (Player[rosNum][38] < 1) { UPrintMessage(67); } else
-    { Player[rosNum][38]--; ...`` -- a door opens only for a member's key.
-    The port kept Java's keyless unlock (``member=None``), which left a
-    closed "door" tile that Java's Open (old L) then removed."""
+    { Player[rosNum][38]--; ...`` -- a door opens only for a member's key."""
     from py_exodus.world import doors
 
     scr = town()
@@ -1141,8 +1138,7 @@ def test_unlock_needs_a_members_key(town, asset_mgr):
 
 def test_there_is_no_open_command(town):
     """UltimaMain.c:1160-1195: LetterCommand has no Open; only tile 184 is
-    a door and Unlock (2398-2437) is the one way through. Java's
-    BaseMap.openDoor (the old L) is gone."""
+    a door and Unlock (2398-2437) is the one way through."""
     from py_exodus.world import doors
 
     assert not hasattr(doors, "open_door")
@@ -1181,9 +1177,7 @@ def _log_text(scr) -> str:
 def test_enter_town_or_castle_wording(town, map_id, word):
     """UltimaMain.c:1435-1456: ``Enter `` (Messages 32) then ``town!`` (34)
     on a town tile (0x0C) or ``castle!`` (35) on a castle tile (0x0E).
-    Death Gulch and Dawn stand on town tiles. The port printed
-    "Entering <label>!" and "Guards and citizens walk the streets." (its
-    first scaffolding, 70acfbe; neither LW nor Java)."""
+    Death Gulch and Dawn stand on town tiles."""
     text = _log_text(town(map_id=map_id))
     assert f"Enter {word}!" in text
     assert "Entering" not in text and "Guards and citizens" not in text

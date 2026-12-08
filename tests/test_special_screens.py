@@ -26,7 +26,7 @@ def test_book_screen_loads_lore_and_spell_appendix():
     scr = BookScreen(return_screen=None)
     assert scr.page_count > 1
     full_text = "\n".join(c.text for c in scr.chapters)
-    # Lore from Java BookScreen.java:53 (/assets/data/ultima3.txt)
+    # Lore text (data/ultima3.txt)
     assert scr.chapters[0].title == "Commands"
     assert "A) Attack" in full_text
     # Spell reference kept as the closing chapters (Python-only invention)
@@ -77,7 +77,7 @@ def test_final_screen_card_insertion_sequence():
 
 
 def test_final_screen_wrong_sequence():
-    """Java: a card at a wrong panel costs health + 1 (lethal), no status bit."""
+    """A card at a wrong panel costs health + 1 (lethal), no status bit."""
     p = Party()
     c = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER)
     c.hp = 100
@@ -90,7 +90,7 @@ def test_final_screen_wrong_sequence():
     # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): card survives a
     # wrong-panel insert (GBC menucmd3.c:959; LW UltimaMisc.c:2305-2350 card
     # never consumed on wrong panel). A wipe raises PartyDeathException
-    # (Party.java:572-574)
+    #
     with pytest.raises(PartyDeathException):
         scr.insert_card("love", member_idx=0, pos=(31, 12))
     assert p.exodus_cards_status == 0
@@ -209,7 +209,7 @@ def test_final_screen_card_from_any_party_member():
     p = Party()
     c1 = Character("Fighter", "M", Race.HUMAN, Profession.FIGHTER)
     c2 = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC)
-    # c1 has no cards, c2 has the Love card (cards[3], Party.java:711)
+    # c1 has no cards, c2 has the Love card (cards[3])
     c1.cards = [0, 0, 0, 0]
     c2.cards = [0, 0, 0, 1]
     p.add_member(c1)

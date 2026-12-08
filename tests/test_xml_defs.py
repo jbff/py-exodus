@@ -104,8 +104,7 @@ def test_maps_parsing():
     assert portal_to_british.start_y == 62  # LW Enter: castles at (32, 62)
 
     # Moongates on Sosaria (8 moon phases). USER-DIRECTED GBC-RULES DEVIATION
-    # (2026-11-14): per-gate d1/d2/d3 destination tables (Java invention) are
-    # gone — the 8 sites themselves are the destination table
+    # (2026-11-14): the 8 sites themselves are the destination table
     # (GBC funcs5.c:1134-1152; LW UltimaMisc.c:1511-1560; NES Bank0F MoonGateTbl:734-771).
     assert len(sosaria.moongates) == 8
     newmoon = next(m for m in sosaria.moongates if m.phase == 0)

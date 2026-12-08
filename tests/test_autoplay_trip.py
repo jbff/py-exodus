@@ -2383,7 +2383,7 @@ def test_autoplay_does_not_wait_on_the_rod_while_starving(pygame_setup, monkeypa
 
 def test_no_whirlpool_never_waits_forever_on_a_guessed_tile(pygame_setup, asset_mgr):
     """User live trace 2026-11-25 (trace_20261125-184644): once the
-    whirlpool was gone, SAIL_WHIRLPOOL sailed to Java's old spot (17, 48)
+    whirlpool was gone, SAIL_WHIRLPOOL sailed to an old fixed spot (17, 48)
     and passed there for about 11,000 steps. With no whirlpool in the
     creature list, autoplay tries each guessed spot in turn and never sits
     on one."""

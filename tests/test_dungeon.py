@@ -676,8 +676,7 @@ def test_pit_trap(empty_dmap, test_party):
 
 
 def test_wind_trap(empty_dmap, test_party):
-    """Java DungeonScreen.java:1080-1085 — wind sets isTorchOn = False and
-    nothing else (torchduration is unused in Java). LairWare dungeonmech
+    """Wind puts the torch out and nothing else. LairWare dungeonmech
     (UltimaDngn.c:280-283) runs it after the step's command (D-12)."""
     empty_dmap.set_tile(5, 4, 0, DungeonTile.WIND_TRAP)
     state = DungeonState(empty_dmap, start_x=5, start_y=5, start_z=0, start_dir=Direction.NORTH, party=test_party)
@@ -853,7 +852,7 @@ def test_generic_mark_typed_by_tile_x(empty_dmap, test_party):
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): generic MARK (0x05)
     tiles type by tile x&3 in GBC order 0=Force, 1=Fire, 2=Snake, 3=Kings
     (GBC dungfunc.c:1355-1371), not by dungeon level z%4. x=6 -> Snake,
-    x=15 -> Kings on the SAME level. Storage stays in the Java marks array
+    x=15 -> Kings on the SAME level. Storage stays in the party's marks
     order (0=Kings, 1=Fire, 2=Snake, 3=Force).
     """
     m = test_party.members[0]
@@ -955,12 +954,8 @@ def test_open_chest(empty_dmap, test_party):
 # --- Combat Encounter & Torch Mechanics ---
 
 def test_torch_boolean_toggle_model(empty_dmap, test_party):
-    """Java DungeonScreen.java:81 + 988-1005 — the torch is one boolean.
-
-    I with the torch out burns the first member's torches to light it; I
-    with the torch lit just extinguishes it (no consumption, no expiry).
-    Movement no longer decrements anything.
-    """
+    """``is_torch_on`` is a boolean view of the torch counter: setting it
+    lights or kills the torch without consuming one."""
     state = DungeonState(empty_dmap, start_x=5, start_y=5, start_z=0, start_dir=Direction.NORTH, party=test_party)
     assert state.is_torch_on is False
     assert not hasattr(state, "torch_rounds")
@@ -1228,8 +1223,7 @@ def test_torchtime_decrements_per_consumed_turn(empty_dmap, test_party):
 
 
 def test_blocked_move_still_burns_torchtime(empty_dmap, test_party):
-    """A blocked move still consumes a turn (Java finishTurn runs
-    DungeonScreen.java:1052-1076) — the counter follows."""
+    """A blocked move still consumes a turn — the counter follows."""
     state = _torch_state(empty_dmap, test_party, heading=Direction.NORTH)
     state.torchtime = 140
     state.move_forward()  # (5, 4) is a WALL in the hulled map
@@ -1400,7 +1394,7 @@ def test_dungeon_climb_out_logs_exit_message_once(pygame_setup, asset_mgr, test_
     assert screen.text_log.history.count("EXIT TO SOSARIA!") == 1
 
 
-def test_spell_exit_uses_java_map_label(asset_mgr, test_party):
+def test_spell_exit_uses_map_label(asset_mgr, test_party):
     """Item 35: DungeonState.spell_exit logs MAP_ID_TO_LABEL ('Leaving Dardin's Pit!'),
     falling back to dmap.name for custom/unmapped ids."""
     from py_exodus.world.loader import MapLoader

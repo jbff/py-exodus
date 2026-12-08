@@ -6,8 +6,7 @@ every Sosaria turn and every 4th turn elsewhere (Party[3] > 0); each tick
 eats a tenth of a member's ration (the C64's 10 ticks a ration, ruling
 2026-12-05), takes 5 from a member whose food underflows (every 10th tick),
 1 from the poisoned, gives +1 MP (a Druid +2, Book of Lore) and, every 10th
-tick, +1 HP to every living member. Gold is per member (Java
-``objects/SaveGame.java:190-192,390-392``).
+tick, +1 HP to every living member. Gold is per member.
 """
 from __future__ import annotations
 
@@ -107,8 +106,7 @@ class TestFoodTenthsTick:
 class TestManaRegenTick:
     """LairWare AgeChars mana (UltimaMisc.c:1418-1447): +1 MP a tick up to
     the class cap, the dead and ashes included; a Druid +2 to its max (user
-    ruling 2026-11-25, Book of Lore). Java's exceed-max quirk is not
-    reproduced."""
+    ruling 2026-11-25, Book of Lore)."""
 
     def test_surface_five_turns_gains_five_mana(self):
         party = make_party(hero(mp=0, max_mp=10))
@@ -325,7 +323,7 @@ class TestPerMemberGold:
         assert m.gold == 0
 
     def test_pool_gold_joins_all_gold_into_one_member(self):
-        """Java Party.poolGold(index): total lands on member[index], rest zeroed."""
+        """pool_gold(index): total lands on member[index], rest zeroed."""
         party = make_party(hero(gold=100), hero(name="B", gold=200))
         assert party.pool_gold(1) == 300
         assert party.members[0].gold == 0

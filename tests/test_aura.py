@@ -1,6 +1,5 @@
-"""Task 11: aura parity (Java objects/Aura.java + Constants.AuraType) and the
-combat aura consumers — NEGATE blocks casting, QUICKNESS skips monster turns,
-and the combat N key (Java CombatScreen.negateTime:503-514)."""
+"""The aura and its combat consumers — NEGATE blocks casting, QUICKNESS
+skips monster turns, and the combat N key."""
 import pytest
 
 from py_exodus.assets import AssetManager
@@ -28,10 +27,10 @@ def conflict_map(asset_mgr):
     return loader.load_conflict_map("CNFLCT_A.ULT")
 
 
-# --- Java Constants.java:878-886 AuraType ---
+# --- AuraType ---
 
-def test_aura_types_match_java():
-    """AuraType carries every Java enum value, including HORN."""
+def test_aura_types():
+    """AuraType carries every value, including HORN."""
     assert {t.name for t in AuraType} == {
         "NONE",
         "HORN",
@@ -54,7 +53,7 @@ def test_aura_decrements_to_none():
     assert not aura.is_active()
 
 
-# --- NEGATE blocks casting (Java SpellUtil.java:73-76) ---
+# --- NEGATE blocks casting ---
 
 def _negated_cast_setup(asset_mgr, conflict_map):
     party = Party()
@@ -76,13 +75,13 @@ def test_negate_blocks_casting_without_spending_mana(asset_mgr, conflict_map):
 
     assert not res.success
     assert res.message == "Spell is negated!"
-    assert caster.mp == mp  # Java: adjustMagic runs after the NEGATE check
+    assert caster.mp == mp  # mana is spent only after the NEGATE check
 
 
 def test_negated_free_spell_keeps_the_battle_latch(asset_mgr, conflict_map, monkeypatch):
     """A negated PONTORI never reaches the spell, so it spends no mana and
     leaves the battle latch clear (LairWare sets g56E7 inside the spell,
-    UltimaSpellCombat.c:262; the Java per-caster flag is gone, A-02)."""
+    UltimaSpellCombat.c:262; A-02)."""
     import py_exodus.combat.magic as magic
 
     party, caster = _negated_cast_setup(asset_mgr, conflict_map)
@@ -134,7 +133,7 @@ def test_free_spell_check_order(asset_mgr, conflict_map, monkeypatch):
     assert arena.repond_latch is True
 
 
-# --- QUICKNESS skips monster turns (Java CombatScreen.finishTurn:481-496) ---
+# --- QUICKNESS skips monster turns ---
 
 def test_quickness_skips_monster_turns_in_combat(asset_mgr, conflict_map):
     party = Party()
@@ -204,9 +203,9 @@ def test_combat_negate_time_none_message(asset_mgr, conflict_map, pygame_setup):
 
 # --- ALTAIR sets QUICKNESS 5; ALTAIR and DAG LORUM consume the caster's turn ---
 
-def test_no_turn_spell_set_covers_java_finish_player_turn_gate():
-    """LORUM, DAG_ACRON and the dungeon spells never call finishPlayerTurn
-    in Java; the SOMINAE no-op likewise. Wizard I is LairWare's DAG LORUM
+def test_no_turn_spell_set():
+    """LORUM, DAG_ACRON and the dungeon spells do not end the caster's
+    turn; the SOMINAE no-op likewise. Wizard I is LairWare's DAG LORUM
     (user ruling Q21), an ordinary cast that spends the turn, and so is
     FAL_DIVI (LairWare case 9 casts a cleric spell; ledger P-20)."""
     assert Spell.DAG_LORUM not in NO_TURN_SPELLS

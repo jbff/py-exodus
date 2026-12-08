@@ -1,5 +1,4 @@
-"""Task 2: party death flow tests (Java truth: exodus/Party.java:556-577, 572-574,
-exodus/GameScreen.java:433-446, exodus/CombatScreen.java:562-589).
+"""Party death flow tests.
 
 A fully-dead party must end the game: screens route to the StartScreen with
 game-over messaging, combat defeat ends combat as a loss with no auto-revive,
@@ -52,7 +51,7 @@ def single_member_party(hp: int = 100) -> Party:
 
 
 class _AlwaysHitRng:
-    """Stub RNG mirroring Java ``rand.nextInt(n) == 0`` succeeding always."""
+    """Stub RNG whose 1-in-n rolls always succeed."""
 
     def randrange(self, n: int) -> int:
         return 0
@@ -73,11 +72,11 @@ class _GbcPitRng:
         return high
 
 
-# --- PartyMember.apply_damage: the Java-parity damage chokepoint ---
+# --- PartyMember.apply_damage: the one place damage is applied ---
 
 
 def test_apply_damage_kills_member():
-    """A blow past 0 hp sets hp 0 / Status.DEAD (Party.java:563-570)."""
+    """A blow past 0 hp sets hp 0 / Status.DEAD."""
     member = PartyMember(
         Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, hp=5, max_hp=100)
     )
@@ -88,7 +87,7 @@ def test_apply_damage_kills_member():
 
 def test_apply_damage_exact_zero_hp_is_dead():
     """LairWare HPSubtract (UltimaMain.c:3254, `if (hp < 1)`): newHp == 0 is
-    death too (user ruling Q18; Java killed only below 0). 1 HP lives."""
+    death too (user ruling Q18). 1 HP lives."""
     member = PartyMember(
         Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, hp=5, max_hp=100)
     )
@@ -104,7 +103,7 @@ def test_apply_damage_exact_zero_hp_is_dead():
 
 
 def test_apply_damage_raises_on_party_wipe():
-    """Non-combat damage killing the last living member raises (Party.java:572-574)."""
+    """Non-combat damage killing the last living member raises."""
     party = single_member_party(hp=5)
     with pytest.raises(Exception) as excinfo:
         party.active_member.apply_damage(10)
@@ -133,7 +132,7 @@ def test_apply_damage_leaving_one_alive_no_exception():
 
 
 def test_apply_damage_is_noop_on_dead_member():
-    """Java applyDamage returns False for a dead member (Party.java:559-561)."""
+    """apply_damage returns False for a dead member."""
     party = single_member_party(hp=10)
     hero = party.active_member
     hero.apply_damage(11, combat_related_damage=True)
@@ -142,22 +141,20 @@ def test_apply_damage_is_noop_on_dead_member():
     assert hero.hp == 0
 
 
-# --- Combat poison tick (removed, Task 12) --------------------------------
+# --- Combat poison tick (removed) --------------------------------
 #
-# Java's CombatScreen.round has no per-round poison tick (the ROUND-ENDED
-# poison damage belongs to Party.endTurn, out of the arena). Task 12 deleted
-# arena._apply_poison_tick; the combat-loss → game-over routing it fed is
-# still locked by tests/test_game_loop.py's defeat tests and the ranged-poison
-# mechanics live in tests/test_combat_parity.py.
+# Combat has no per-round poison tick. The combat-loss → game-over
+# routing is locked by tests/test_game_loop.py's defeat tests and the
+# poison mechanics live in tests/test_combat_parity.py.
 
 
 # --- Journey Onward after game over reads the on-disk save, not the dead party ---
 
 
 def test_game_over_journey_onward_loads_party_from_save(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """Java StartScreen.java:100-117: Journey Onward reads party.sav from disk.
-    After a game over the in-memory (dead) party must be ignored in favor of
-    the save file's party state."""
+    """Journey Onward reads the party save from disk. After a game over the
+    in-memory (dead) party must be ignored in favor of the save file's
+    party state."""
     monkeypatch.chdir(tmp_path)
 
     saved_party = single_member_party(hp=77)
@@ -182,7 +179,7 @@ def test_game_over_journey_onward_loads_party_from_save(pygame_setup, asset_mgr,
 
 
 def test_game_over_journey_onward_without_save_falls_back_to_roster(pygame_setup, monkeypatch, tmp_path):
-    """Java StartScreen.java:109-111: no valid party record → ManagePartyScreen."""
+    """No valid party record → the roster screen."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.roster_screen import RosterScreen
@@ -256,7 +253,7 @@ def test_roster_screen_ignores_dead_party_argument(
 
 
 def test_journey_onward_without_game_over_reads_disk_save(pygame_setup, monkeypatch, tmp_path):
-    """Java StartScreen.java:100-117: Journey Onward reads the party save from
+    """Journey Onward reads the party save from
     disk in every case (never the screen-attached party state)."""
     monkeypatch.chdir(tmp_path)
 
@@ -301,7 +298,7 @@ def test_overworld_starvation_wipe_transitions_to_start_screen(sm, asset_mgr, mo
 
     assert isinstance(sm.current_screen, StartScreen)
     assert sm.current_screen.game_over is True
-    # Java partyDeath (GameScreen.java:444-446) does not revive the party
+    # A wipe does not revive the party
     assert party.is_party_dead()
 
 
@@ -330,9 +327,8 @@ def test_overworld_starvation_leaving_survivor_no_transition(sm, asset_mgr, monk
 
 def test_town_starvation_wipe_transitions_to_start_screen(sm, asset_mgr, monkeypatch):
     """The town counterpart of the overworld starvation wipe: a food-0
-    member passes a turn in town (SPACE — Java GameScreen.java:624-628 pass
-    key; towns eat a tenth of a ration every 4th turn, Party.endTurn
-    Party.java:592-639) and the MEAL CROSSING lands the 5 HP starvation blow
+    member passes a turn in town (SPACE; towns eat a tenth of a ration
+    every 4th turn) and the MEAL CROSSING lands the 5 HP starvation blow
     (USER-DIRECTED GBC-RULES DEVIATION 2026-11-14, supersedes the 2026-11-10
     per-turn tick), routing the wipe to the StartScreen game over. The"""
     monkeypatch.setattr("py_exodus.entities.party.random.randint", lambda a, b: 1)
@@ -356,7 +352,7 @@ def test_town_starvation_wipe_transitions_to_start_screen(sm, asset_mgr, monkeyp
 
     assert isinstance(sm.current_screen, StartScreen)
     assert sm.current_screen.game_over is True
-    # Java partyDeath (GameScreen.java:444-446) does not revive the party
+    # A wipe does not revive the party
     assert party.is_party_dead()
 
 
@@ -364,7 +360,7 @@ def test_dungeon_food_zero_never_starves_without_a_crossing(sm, asset_mgr):
     """LairWare EatFood (UltimaMisc.c:1470-1487): food 0 with the fraction
     left does not starve. One dungeon move runs AgeChars (UltimaDngn.c:188;
     the first call acts) and takes a tenth of a ration with some left: no
-    underflow, no starvation blow. Java DungeonScreen still never calls Party.endTurn: the
+    underflow, no starvation blow. The
     move counter does not tick per dungeon move."""
 
     def member(name: str) -> Character:
@@ -470,8 +466,7 @@ def test_overworld_chest_acid_trap_wipe_transitions_to_start_screen(sm, asset_mg
     monkeypatch.setattr(chests_mod, "random", _FakeRandom())
 
     party = single_member_party(hp=10)
-    # Fix round 2 (final): G opens the chest at the PARTY'S OWN TILE
-    # (SIP x/y is the unshifted per-event copy; arrows never reach getChest).
+    # G opens the chest at the PARTY'S OWN TILE.
     party.dynamic_objects.append({"tile": "chest", "x": party.x, "y": party.y})
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, manager=sm)
     sm.set_screen(ow)
@@ -672,8 +667,8 @@ def test_town_chest_acid_trap_wipe_transitions_to_start_screen(sm, asset_mgr, mo
 
 
 def test_combat_defeat_transitions_to_start_screen_without_revival(sm, asset_mgr):
-    """Combat defeat is a loss: StartScreen game over, no castle respawn/revive
-    (Java GameScreen.java:433-446, CombatScreen.java:562-589)."""
+    """Combat defeat is a loss: StartScreen game over, no castle
+    respawn/revive."""
     from py_exodus.world.loader import MapLoader
 
     loader = MapLoader(asset_mgr)

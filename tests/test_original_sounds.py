@@ -3,8 +3,8 @@
 User ruling 2026-12-01: every sound effect is the original game's 1-bit
 speaker sound, regenerated from its algorithm by
 scripts/gen_original_sfx.py (committed with its output,
-assets/sound/u3_*.wav), and played where the original plays it; the Java
-port's and LairWare's sound effects are gone. Each test pins one event to
+assets/sound/u3_*.wav), and played where the original plays it; the
+earlier sound effects are gone. Each test pins one event to
 the original's routine (its ID and call site in the docstring). Game logic
 below the screens sends its sounds through ``audio.cue``; the ``cues``
 fixture records them.
@@ -33,8 +33,7 @@ from py_exodus.world.map import DungeonMap, DungeonTile
 SOUND_DIR = Path("assets/sound")
 GENERATOR = Path("scripts/gen_original_sfx.py")
 
-#: Sound effects the port used to ship: the Java port's (gdx-exodus) and
-#: LairWare's, all replaced by the original's.
+#: Sound effects py-exodus used to ship, all replaced by the original's.
 OLD_SOUNDS = (
     "blocked", "boom", "cannon", "enemy_magic_proj", "giggle",
     "moongate_flash", "pc_attack", "title_fade", "tornado", "trigger",

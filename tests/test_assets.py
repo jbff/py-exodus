@@ -165,8 +165,8 @@ def test_entity_colorkey_and_aliases():
 
 
 def test_every_placeable_tile_has_art():
-    """User 2026-11-22 crash: a town's locked door had no art after the Java
-    atlas went. Every tile def the maps can hold, plus the grass an unlocked
+    """User 2026-11-22 crash: a town's locked door had no art.
+    Every tile def the maps can hold, plus the grass an unlocked
     door can become (doors.unlock_door), must render with every tile set."""
     from pathlib import Path
 

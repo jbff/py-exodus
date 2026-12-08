@@ -1,4 +1,4 @@
-"""Town chest looting. (The Java S Search of map labels was removed: S is
+"""Town chest looting. (There is no Search of map labels: S is
 Steal in LairWare, UltimaMain.c:1186; ledger C-23.)"""
 import pygame
 import pytest
@@ -33,8 +33,7 @@ def party_four():
 
 
 def test_town_get_chest_party_tile_only(asset_mgr, party_four, monkeypatch):
-    """Fix round 2 (final): G opens the chest at the PARTY'S OWN TILE only
-    (SIP x/y is the unshifted per-event copy; arrows never reach getChest) —
+    """G opens the chest at the PARTY'S OWN TILE only —
     an adjacent chest is "NOT HERE!" (no adjacency scan), a chest tile under
     the party loots and converts to floor."""
     town = TownScreen(party=party_four, map_id=1, asset_mgr=asset_mgr, start_x=10, start_y=10)

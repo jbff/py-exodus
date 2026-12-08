@@ -1,8 +1,5 @@
-"""Ships: boarding parity, wind, rendering, shoreline. LairWare ships have
-no hull (the Java hull, sinking and repair rules are gone, 2026-11-22).
-
-Java truth: ``exodus/GameScreen.java:945-979`` (board — exact-tile boarding,
-"Board <-WHAT?" / "Board <-WHAT?").
+"""Ships: boarding, wind, rendering, shoreline. LairWare ships have
+no hull (2026-11-22). Boarding is exact-tile ("Board <-WHAT?" otherwise).
 """
 from __future__ import annotations
 
@@ -52,8 +49,7 @@ def key(screen, k):
 
 
 class TestBoardingGate:
-    """B requires the transport object exactly on the party's tile (Java
-    GameScreen.java:951-972 — board(x, y) scans for cx == x && cy == y)."""
+    """B requires the transport object exactly on the party's tile."""
 
     def test_board_frigate_on_party_tile(self, overworld, sample_party):
         sample_party.dynamic_objects.append({"tile": "frigate", "x": 10, "y": 10})
@@ -63,7 +59,7 @@ class TestBoardingGate:
         assert not [o for o in sample_party.dynamic_objects if o.get("tile") == "frigate"]
 
     def test_board_adjacent_frigate_is_board_what(self, overworld, sample_party):
-        """Java's Chebyshev-1 adjacency is wrong: only the exact tile boards."""
+        """Adjacency is not enough: only the exact tile boards."""
         sample_party.dynamic_objects.append({"tile": "frigate", "x": 10, "y": 11})
         key(overworld, pygame.K_b)
         assert sample_party.transport == Transport.FOOT
@@ -107,7 +103,7 @@ class TestBoardingGate:
         assert any(m == "Board <-WHAT?" for m in overworld.text_log.history)
 
     def test_frigate_wins_over_horse_on_same_tile(self, overworld, sample_party):
-        """Java board() checks the frigate object list before the horse."""
+        """board() checks the frigate object list before the horse."""
         sample_party.dynamic_objects.append({"tile": "frigate", "x": 10, "y": 10})
         overworld.creatures = [{"tile_name": "horse", "x": 10, "y": 10, "hp": 100}]
         key(overworld, pygame.K_b)
@@ -115,11 +111,8 @@ class TestBoardingGate:
 
 
 class TestExactFrigateNameMatch:
-    """Java matches the exact tile name: ``"frigate".equals(
-    d.getTile().getName())`` in fireAt (util/Utils.java:538) and board
-    (GameScreen.java:955). "ship" is not a tile name Java can match — the
-    only ship-rule tile is "frigate" (assets/xml/tileset-base.xml:13) — so
-    the port's defensive "frigate" | "ship" superset is wrong."""
+    """Only the exact tile name "frigate" counts in fire and board: "ship"
+    is not a tile name."""
 
     def test_board_ignores_ship_named_object(self, overworld, sample_party):
         obj = {"tile": "ship", "x": 10, "y": 10}

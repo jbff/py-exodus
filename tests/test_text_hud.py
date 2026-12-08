@@ -140,7 +140,7 @@ def test_text_log_single_char_and_arrow_keys():
 
 
 
-# --- Text log scroll-back (user bug 2026-11-09; Java LogScrollPane affordance) ---
+# --- Text log scroll-back (user bug 2026-11-09) ---
 # Controller ruling: the mouse wheel always scrolls; PageUp/PageDown always
 # work; arrow keys scroll only while the waiting prompt cannot consume them
 # (a direction prompt auto-commits them as answers); any key consumed by an
@@ -493,8 +493,7 @@ def test_stats_panel_inspect_mode():
     panel.render(surf, party, inspect_index=-1)
 
 
-# --- Zstats inspect rows (exodus/Party.java:669-715 getZstats column set) ---
-# One test per row newly ported from Java getZstats.
+# --- Zstats inspect rows ---
 
 
 def _inspect_member() -> Character:
@@ -524,17 +523,15 @@ def _inspect_member() -> Character:
 
 
 def test_inspect_row_identity_name_race_sex_class_status():
-    """Java line 1: name  Race|Profession|Sex STATUS: G — the name rides the
+    """Line 1: name  Race|Profession|Sex STATUS: G — the name rides the
     identity row (no separate title row)."""
     rows = inspect_rows(_inspect_member())
     assert "HERO ELF M WIZARD ST:G" in rows
 
 
 def test_inspect_row_identity_sex_other():
-    """Sex = Other (original-rules deviation): the compact identity row keeps
-    its initial-letter style, so Other shows as "O" (Java's full zstats prints
-    "Male"/"Female" proper-case; the compact-label ruling applies, and the
-    third initial is "O")."""
+    """Sex = Other: the compact identity row keeps
+    its initial-letter style, so Other shows as "O"."""
     m = _inspect_member()
     m.sex = Sex.OTHER
     rows = inspect_rows(m)
@@ -542,28 +539,28 @@ def test_inspect_row_identity_sex_other():
 
 
 def test_inspect_row_health_and_maxhealth():
-    """Java rows: HEALTH and MAXHEALTH."""
+    """Rows: HEALTH and MAXHEALTH."""
     rows = inspect_rows(_inspect_member())
     assert "HP:150/150" in rows
 
 
 def test_inspect_row_mana_and_level():
-    """Java rows: MANA and LV."""
+    """Rows: MANA and LV."""
     rows = inspect_rows(_inspect_member())
     assert "MANA:25 LV:1" in rows
 
 
 def test_inspect_row_gold_and_food_are_per_member():
-    """Java shows GOLD and FOOD from the member record, not party pools."""
+    """GOLD and FOOD come from the member record, not party pools."""
     m = _inspect_member()
     m.gold = 777
     rows = inspect_rows(m)
     assert "GOLD:777 FOOD:150" in rows
 
 
-def test_inspect_row_armor_inventory_uses_xml_names_and_java_rule():
-    """Java lists every standard armor type (even 0-count) with its count,
-    two per line, EXOTIC appended only when > 0 (exodus/Party.java:673-697);
+def test_inspect_row_armor_inventory_uses_xml_names_and_lists_every_type():
+    """Every standard armor type is listed (even 0-count) with its count,
+    EXOTIC appended only when > 0;
     names come from armors.xml, e.g. "Exotic Armour"."""
     rows = inspect_rows(_inspect_member())
     assert " Cloth: 0  Leather: 2" in rows
@@ -572,7 +569,7 @@ def test_inspect_row_armor_inventory_uses_xml_names_and_java_rule():
     assert " Exotic Armour: 3" in rows
 
 
-def test_inspect_row_weapon_inventory_uses_xml_names_and_java_rule():
+def test_inspect_row_weapon_inventory_uses_xml_names_and_lists_every_type():
     """Weapon listing: every standard type in weapons.xml order (even 0),
     then "Exotic Weapon" only when owned."""
     rows = inspect_rows(_inspect_member())
@@ -594,7 +591,7 @@ def test_inspect_row_exotic_listed_only_when_owned():
 
 
 def test_inspect_row_lists_zero_count_standard_types():
-    """A bare member still lists every standard type with 0 (Java rule)."""
+    """A bare member still lists every standard type with 0."""
     m = Character("Bare", "M", Race.HUMAN, Profession.FIGHTER, hp=100, mp=0)
     text = "\n".join(inspect_rows(m))
     assert "Dagger: 0" in text

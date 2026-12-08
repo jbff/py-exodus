@@ -63,7 +63,7 @@ def test_monster_spawn_crslots_and_guards(asset_mgr, conflict_map):
         party.add_member(Character(f"Hero{i}", "M", Race.HUMAN, Profession.FIGHTER))
 
     # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): encounter size per
-    # funcs5.c:1573-1608 (Java party-size formula superseded) — guards always
+    # funcs5.c:1573-1608 — guards always
     # spawn 8 regardless of party size; non-guards roll randint(1, 8).
     # Standard monsters: count in [1, 8]
     arena = CombatArena(party, conflict_map, creature_tile="orc", asset_mgr=asset_mgr)
@@ -79,7 +79,7 @@ def test_monster_spawn_crslots_and_guards(asset_mgr, conflict_map):
 
 def test_encounter_size_gbc_non_guard_full_range(asset_mgr, conflict_map):
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): encounter size per
-    funcs5.c:1573-1608 (Java party-size formula superseded) — a non-guard
+    funcs5.c:1573-1608 — a non-guard
     battle rolls random.randint(1, 8) no matter how large the party is; every
     count 1..8 is reachable and party size has no effect (same observed range
     for a 1-member and a 9-member party)."""
@@ -107,7 +107,7 @@ def test_encounter_size_gbc_non_guard_full_range(asset_mgr, conflict_map):
 
 def test_encounter_size_guard_always_eight(asset_mgr, conflict_map):
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): encounter size per
-    funcs5.c:1573-1608 (Java party-size formula superseded) — guard battles
+    funcs5.c:1573-1608 — guard battles
     spawn 8 regardless of party size (clamped only by monster_starts)."""
     solo = Party()
     solo.add_member(Character("Solo", "M", Race.HUMAN, Profession.FIGHTER))
@@ -117,8 +117,8 @@ def test_encounter_size_guard_always_eight(asset_mgr, conflict_map):
 
 def test_encounter_size_exodus_map_always_eight(asset_mgr, conflict_map):
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): encounter size per
-    funcs5.c:1573-1608 (Java party-size formula superseded) — any battle fought
-    on the Castle of Death (inexodus ≡ Maps.EXODUS) spawns 8, guard or not."""
+    funcs5.c:1573-1608 — any battle fought
+    on the Castle of Death spawns 8, guard or not."""
     solo = Party()
     solo.add_member(Character("Solo", "M", Race.HUMAN, Profession.FIGHTER))
 
@@ -143,8 +143,8 @@ def test_encounter_size_exodus_map_always_eight(asset_mgr, conflict_map):
 def test_player_placement(asset_mgr, conflict_map):
     """Members take start tiles by roster index; LairWare places only Good or
     Poisoned members (UltimaSpellCombat.c:887-895), so a dead member gets no
-    tile and the living keep their own roster slots. (Java placed corpses;
-    LairWare is the rule, user report 2026-11-22.)"""
+    tile and the living keep their own roster slots (user report
+    2026-11-22)."""
     party = Party()
     party.add_member(Character("Alive1", "M", Race.HUMAN, Profession.FIGHTER, hp=100))
     party.add_member(Character("Dead1", "F", Race.ELF, Profession.CLERIC, hp=0, status=Status.DEAD))
@@ -176,8 +176,8 @@ def test_player_movement_and_terrain_collision(asset_mgr, conflict_map):
 
 
 def test_player_off_edge_move_blocked(asset_mgr, conflict_map):
-    """Java CombatScreen.preMove (CombatScreen.java:413-446): FLEE is commented
-    out; stepping off the arena plays BLOCKED and consumes the move."""
+    """There is no flee: stepping off the arena plays BLOCKED and consumes
+    the move."""
     party = Party()
     party.add_member(Character("Hero", "M", Race.HUMAN, Profession.FIGHTER))
 
@@ -263,7 +263,7 @@ def test_ranged_projectile_tracing_and_attack(asset_mgr, conflict_map):
 
 def test_ranged_attack_flies_over_wall(asset_mgr, conflict_map):
     """LairWare Shoot (UltimaSpellCombat.c:708-731) has no terrain test: the
-    arrow passes the wall and reaches the monster (Java stopped it)."""
+    arrow passes the wall and reaches the monster."""
     # Set tile (3, 5) to solid wall
     wall_tile = asset_mgr.tile_defs_by_name.get("wall") or asset_mgr.tile_defs_by_name.get("brick_wall")
     if wall_tile is not None:
@@ -324,7 +324,7 @@ def test_chest_spawning_rules(asset_mgr, conflict_map):
     assert arena1.chest_spawned
 
     # 2. Pirate defeated on unwalkable water -> No chest, boardable frigate
-    #    at the creature's tile (Java GameScreen.java:425-431)
+    #    at the creature's tile
     party2 = Party(transport=Transport.FOOT)  # LW: only a pirate fought from land leaves a frigate
     party2.add_member(Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, dexterity=99, strength=50))
     arena2 = CombatArena(party2, conflict_map, creature_tile="pirate", asset_mgr=asset_mgr, monster_count=1,
@@ -399,9 +399,7 @@ def test_poisonous_monster_fatal_blow_preserves_dead_status(asset_mgr, monkeypat
     char = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, hp=1, status=Status.GOOD)
 
     # Over 20 trials, every lethal hit must result in Status.DEAD and never
-    # Status.POISONED. Java's melee creatureAction has no poison path at all
-    # (CombatScreen.java:720-745); death is newHp < 0 (Party.java:565), so the
-    # blow is made decisively fatal with a patched damage roll.
+    # Status.POISONED.
     from py_exodus.combat import resolver as resolver_mod
 
     for _ in range(20):
@@ -672,7 +670,7 @@ def test_adjacent_wizard_attacks_without_the_poke(asset_mgr, conflict_map, monke
     assert hero.hp == 999 - 5
 
 
-# --- Pending item 11 (Java SpellUtil): failed casts keep the caster active ---
+# --- Refused casts keep the caster active ---
 
 def _two_caster_arena(asset_mgr, conflict_map):
     party = Party()
@@ -685,18 +683,16 @@ def _two_caster_arena(asset_mgr, conflict_map):
 
 
 def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
-    """Pending item 11 — every SpellUtil.spellCast failure gate
-    (SpellUtil.java:24-76: bad target/direction, out of mana, "CAN'T!" used
-    free spell, NEGATE aura) returns false before any finishPlayerTurn call,
-    and SpellInputProcessor (SpellInputProcessor.java:63/84/116) ignores the
-    result — so the caster REMAINS ACTIVE and the monster phase waits."""
+    """Every refusal before the spell runs (bad target/direction, out of
+    mana, "CAN'T!" used free spell, NEGATE aura) leaves the caster ACTIVE
+    and the monster phase waits."""
     from py_exodus.aura import AuraType
     from py_exodus.constants import Spell
 
     arena = _two_caster_arena(asset_mgr, conflict_map)
     assert arena.active_party_member_idx == 0
 
-    # Missing direction gate (SpellUtil.java:41-49) — a pre-execution
+    # Missing direction gate — a pre-execution
     # refusal: executed=False (Task 4 classification)
     res = run_turn(arena, Action.cast(Spell.MITTAR))
     assert not res.success
@@ -706,7 +702,7 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     assert arena.active_party_member_idx == 0
     assert not arena.is_party_round_done
 
-    # Out-of-mana gate (SpellUtil.java:57-60): spend the mage's MP first.
+    # Out-of-mana gate: spend the mage's MP first.
     # Direct-API call (bypassing the menu/letter list): the prevalidation
     # gate fires BEFORE any effect, executed=False — the caster stays active.
     arena.party.members[0].mp = 0
@@ -724,7 +720,7 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     # P-14); see test_per_battle_latch_failed_cast_consumes_the_turn.
     arena.active_party_member_idx = 1
 
-    # NEGATE gate (SpellUtil.java:73-76): mana stays unspent AND turn unspent
+    # NEGATE gate: mana stays unspent AND turn unspent
     # — pre-execution refusal: executed=False
     arena.party.aura.set(AuraType.NEGATE, 3)
     res = run_turn(arena, Action.cast(Spell.PONTORI))
@@ -766,7 +762,7 @@ def test_per_battle_latch_failed_cast_consumes_the_turn(asset_mgr, conflict_map,
 
 def test_altair_executed_consumes_the_turn(asset_mgr, conflict_map):
     """LW UltimaSpellCombat.c:238: Altair is an ordinary cast, so the turn
-    is spent (Java's spellAltair never called finishPlayerTurn)."""
+    is spent."""
     from py_exodus.constants import Spell
 
     random.seed(2026)
@@ -780,8 +776,8 @@ def test_altair_executed_consumes_the_turn(asset_mgr, conflict_map):
 
 
 def test_successful_bolt_still_consumes_the_turn(asset_mgr, conflict_map):
-    """Contrast case: a successful combat bolt (MITTAR, SpellUtil.spellMagic
-    Attack via Utils.animateMagicAttack) keeps consuming the caster's turn."""
+    """Contrast case: a successful combat bolt (MITTAR) keeps consuming the
+    caster's turn."""
     from py_exodus.constants import Spell
 
     random.seed(1234)

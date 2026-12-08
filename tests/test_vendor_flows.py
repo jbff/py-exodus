@@ -1,9 +1,8 @@
 """Tests for the per-class vendor dialog framework (Task 7).
 
-Java truth: vendor/BaseVendor.java, FoodVendor.java, TavernService.java,
-OracleService.java, HorseService.java.  Each vendor class is a state machine
-keyed on the vendor's InventoryType; the member's own purse (member.gold,
-adjust_gold 9999 cap) is charged, not a party pool.
+Each vendor class is a state machine keyed on the vendor's type; the
+member's own purse (member.gold, adjust_gold 9999 cap) is charged, not a
+party pool.
 """
 import pytest
 
@@ -123,8 +122,7 @@ def make_horse_vendor(price=100):
 
 
 def test_dispatch_keyed_on_vendor_type_and_fallback():
-    """Like Java VendorClassSet.getVendorImpl: keyed on InventoryType;
-    unknown types (Java has no GUILD entry) still fall back (return None)."""
+    """Keyed on the vendor's type; unknown types fall back (return None)."""
     assert create_vendor_dialog(make_food_vendor(), None, None) is not None
     assert create_vendor_dialog(make_tavern_vendor(), None, None) is not None
     assert create_vendor_dialog(make_oracle_vendor(), None, None) is not None
@@ -134,13 +132,13 @@ def test_dispatch_keyed_on_vendor_type_and_fallback():
     assert create_vendor_dialog(guild, None, None) is None
 
 
-# --- Food (FoodVendor.java) ----------------------------------------------
+# --- Food ----------------------------------------------
 
 
 def test_food_item_purchasable_by_type_not_choice(asset_mgr):
     """CRITICAL audit bug: vendor.xml FOOD items carry no `choice`, so the
     generic choice-keyed menu always refused them ("We have no such ware.").
-    Java FoodVendor.java:13-17 finds the item by InventoryType.FOOD."""
+    The grocer finds the item by its FOOD type."""
     vendor = asset_mgr.vendors.get("the sage deli")
     assert vendor is not None
     assert vendor.vendor_type == "FOOD"
@@ -185,8 +183,8 @@ def test_food_multipack_packs_of_25():
 
 
 def test_food_only_afford_n_packs():
-    """FoodVendor.java:101-112 — count exceeding funds sells nothing; the
-    C64 grocer's line is "OUT! YOU SCUM!" (SHP1 $9440)."""
+    """A count exceeding funds sells nothing; the C64 grocer's line is
+    "OUT! YOU SCUM!" (SHP1 $9440)."""
     vendor = make_food_vendor(price=20, quant=25)
     party = make_party((50,))
     member = party.members[0]
@@ -219,7 +217,7 @@ def test_food_loop_until_bye_then_decline():
     town.text_log.submit_input("y")
     assert town.text_log.is_waiting_for_input
     assert logtext(town).endswith("How many?-")
-    # decline: 0 packs sends the player off (FoodVendor.java:89 FAREWELL)
+    # decline: 0 packs sends the player off
     town.text_log.submit_input("0")
     assert not town.text_log.is_waiting_for_input
     assert member.food == before + 25
@@ -239,13 +237,13 @@ def test_food_unaffordable_single_pack_bids_farewell():
     assert not town.text_log.is_waiting_for_input
 
 
-# --- Tavern (TavernService.java) -----------------------------------------
+# --- Tavern -----------------------------------------
 
 
 def test_tavern_food_credits_member_consumed_food():
-    """TavernService.java:51-58 — plates credit the buying member's food
-    (one per plate) and debit the member's purse; Java 132-138 has no
-    affordability check on tavern food (dead code) — purchases always go through."""
+    """Plates credit the buying member's food (one per plate) and debit the
+    member's purse; there is no affordability check on tavern food —
+    purchases always go through."""
     vendor = make_tavern_vendor()
     party = make_party((2,))
     member = party.members[0]
@@ -279,8 +277,8 @@ def test_tavern_ale_exact_price_no_tip():
 
 
 def test_tavern_ale_no_gold_string():
-    """TavernService.java:199-210: paying more than the member's purse prints
-    the C64's "WHAT? CAN'T PAY!" (SHP0 $9492) and buys nothing."""
+    """Paying more than the member's purse prints the C64's "WHAT? CAN'T
+    PAY!" (SHP0 $9492) and buys nothing."""
     vendor = make_tavern_vendor()
     party = make_party((10,))
     member = party.members[0]
@@ -311,9 +309,9 @@ def test_tavern_rumor_delivery_and_member_purse():
 
 
 def test_tavern_lowball_refusal():
-    """TavernService.java:155-158 branch order: youPay < ale price takes the
-    DECLINE_BUY scum line (C64 SHP0 $9466) before the youPay == 1
-    silent-farewell edge can; the visit ends with no farewell."""
+    """Branch order: a payment below the ale price takes the DECLINE_BUY
+    scum line (C64 SHP0 $9466) before the payment-of-1 silent-farewell edge
+    can; the visit ends with no farewell."""
     vendor = make_tavern_vendor()
     party = make_party((100,))
     member = party.members[0]
@@ -329,12 +327,12 @@ def test_tavern_lowball_refusal():
     assert member.gold == 100
 
 
-# --- Oracle (OracleService.java) -----------------------------------------
+# --- Oracle -----------------------------------------
 
 
 def test_oracle_offering_zero_prints_rhyme():
-    """OracleService.java:99-104 — offering 0 -> the sage rhyme's opening
-    (C64 SHP6 $9477), then "More?" keeps the conversation open."""
+    """Offering 0 -> the sage rhyme's opening (C64 SHP6 $9477), then "More?"
+    keeps the conversation open."""
     vendor = make_oracle_vendor()
     party = make_party((100,))
     member = party.members[0]
@@ -352,8 +350,7 @@ def test_oracle_offering_zero_prints_rhyme():
 
 
 def test_oracle_purchase_charges_and_ends_conversation():
-    """OracleService.java:40-48 — one purchase; nextDialog itself returns
-    False after buying (Java line 48), so the dialog closes."""
+    """One purchase; the dialog closes after buying."""
     vendor = make_oracle_vendor()
     party = make_party((500,))
     member = party.members[0]
@@ -382,14 +379,14 @@ def test_oracle_insufficient_offering():
     assert "More?" in logtext(town)
 
 
-# --- Horse (HorseService.java) -------------------------------------------
+# --- Horse -------------------------------------------
 
 
 def test_horse_purchase_spawns_and_boards_creature():
-    """HorseService.java:33-44 — 100gp a horse here (one member; LairWare
-    charges per member, UltimaMisc.c:2112), gold debited, an
-    actual horse creature is spawned at the party's position and boarded
-    via board(); the transport flag is set through boarding, not directly."""
+    """100gp a horse here (one member; LairWare charges per member,
+    UltimaMisc.c:2112), gold debited, an actual horse creature is spawned at
+    the party's position and boarded via board(); the transport flag is set
+    through boarding, not directly."""
     vendor = make_horse_vendor(price=100)
     party = make_party((300,))
     member = party.members[0]
@@ -559,23 +556,21 @@ def make_healer_vendor():
 
 
 def test_dispatch_weapon_armor_guilditem_healer_now_ported():
-    """Task 8: WEAPON, ARMOR, GUILDITEM and HEALER get per-class state
-    machines (Java VendorClassSet.java:58-94 has all 8 InventoryTypes)."""
+    """WEAPON, ARMOR, GUILDITEM and HEALER get per-class state machines."""
     assert create_vendor_dialog(make_weapon_vendor(), None, None) is not None
     assert create_vendor_dialog(make_armor_vendor(), None, None) is not None
     assert create_vendor_dialog(make_guild_vendor(), None, None) is not None
     assert create_vendor_dialog(make_healer_vendor(), None, None) is not None
-    # Java InventoryType has no GUILD entry; unknown types still fall back.
+    # Unknown types still fall back.
     assert create_vendor_dialog(VendorDef(id="x", vendor_type="GUILD"), None, None) is None
 
 
-# --- Weapon (WeaponVendor.java) -------------------------------------------
+# --- Weapon -------------------------------------------
 
 
 def test_weapon_welcome_and_full_catalog_no_truncation():
-    """WeaponVendor.java:24-31: welcome + every stock item listed, in the
-    C64's words (SHP3 $9410, $95C2-$96E9); Windsor Weaponry has 14 items
-    (b..o) — the old items[:6] truncation is gone."""
+    """Welcome + every stock item listed, in the C64's words (SHP3 $9410,
+    $95C2-$96E9); Windsor Weaponry has 14 items (b..o)."""
     vendor = make_weapon_vendor()
     assert len(vendor.items) == 14
     party = make_party((10000,))
@@ -594,8 +589,8 @@ def test_weapon_welcome_and_full_catalog_no_truncation():
 
 
 def test_weapon_buy_multiple_via_member_purse():
-    """WeaponVendor.java:41-46: count purchase credits member's weapon list
-    and debits the member's purse; loop with "anything else?\"."""
+    """A count purchase credits the member's weapon list and debits the
+    member's purse; loop with "anything else?\"."""
     vendor = make_weapon_vendor()
     party = make_party((1000,))
     member = party.members[0]
@@ -616,8 +611,8 @@ def test_weapon_buy_multiple_via_member_purse():
 
 
 def test_weapon_buy_one_take_it_prompt():
-    """gold <= 2*price splits to WAIT_BUY_ONE: "Take it?" (WeaponVendor also
-    prints the price description first, WeaponVendor.java:36-39)."""
+    """gold <= 2*price splits to WAIT_BUY_ONE: "Take it?" (the weapon shop
+    also prints the price description first)."""
     vendor = make_weapon_vendor()
     party = make_party((8,))
     member = party.members[0]
@@ -654,7 +649,7 @@ def test_weapon_cannot_pay_single():
 def test_weapon_sell_full_price_and_purse_credit():
     """LairWare (UltimaMisc.c shop case 3): the sell branch pays the same
     WeaponsArmour price the buy branch charges. WAIT_SELL_INPUT lists the
-    shop's stock filtered to what the member owns (Java: half price)."""
+    shop's stock filtered to what the member owns."""
     vendor = make_weapon_vendor()
     party = make_party((50,))
     member = party.members[0]
@@ -684,7 +679,7 @@ def test_weapon_sell_full_price_and_purse_credit():
 
 def test_weapon_sell_single_deal_string():
     """Count == 1 skips the how-many prompt: "I will give you %dgp for that
-    %s. Deal?" (WeaponVendor.java WAIT_SELL_ONE)."""
+    %s. Deal?" (WAIT_SELL_ONE)."""
     vendor = make_weapon_vendor()
     party = make_party((0,))
     member = party.members[0]
@@ -703,8 +698,7 @@ def test_weapon_sell_single_deal_string():
 
 def test_weapon_sell_too_many_swine():
     """WAIT_SELL_DONT_HAVE_THAT_MANY: selling more than owned prints the
-    swine line and ends the visit, as LairWare ends it on a failed sale
-    (Java said "Anything else?" but sat at Buy or Sell)."""
+    swine line and ends the visit, as LairWare ends it on a failed sale."""
     vendor = make_weapon_vendor()
     party = make_party((0,))
     member = party.members[0]
@@ -723,29 +717,19 @@ def test_weapon_sell_too_many_swine():
 
 # --- Buy-or-Sell key semantics (playtest-1 fix batch, item 2) --------------
 #
-# Java truth: WeaponVendor.setResponse ASK_BUY_SELL (WeaponVendor.java:98-105)
-# maps b/s to the buy/sell menus and leaves ANY other input (including
-# non-alphabetical junk) in ASK_BUY_SELL; nextDialog then re-prints the full
-# welcome message (WeaponVendor.java:21-23) — so Java's "unrecognized key"
-# handling at the buy-or-sell choice IS a re-welcome + re-ask, no error line
-# anywhere. The port keeps the "(b or s)" prompt affordance (Java is a
-# free-text modal field with no prompt strings) and re-asks the same way.
-# Empty ENTER hides the ConversationDialog and ends the visit WITHOUT
-# consulting the vendor (exodus/ConversationDialog.java:73-80 hides on
-# length()==0; the vendor setResponse still runs but the dialog is already
-# dismissed) — the port's empty-ENTER exit is Java-faithful, pinned as
-# documented truth.
+# At the buy-or-sell choice b/s open the buy/sell menus and ANY other input
+# stays at the choice: the welcome is printed again and the question asked
+# again, with no error line. Empty ENTER ends the visit without consulting
+# the vendor.
 #
-# The shared "Reply (y or n)" prompt text is a PORT affordance bug: Java's
-# y/n questions at the three states are distinct ("Take it?" WAIT_BUY_ONE,
-# "anything else?" BUY_ITEM, "Deal?" WAIT_SELL_ONE), and the playability
-# ruling makes the port prompt mirror the DISTINCT question text.
+# The three y/n questions are distinct ("Take it?" WAIT_BUY_ONE,
+# "anything else?" BUY_ITEM, "Deal?" WAIT_SELL_ONE), and each is its own
+# prompt, not one shared "Reply (y or n)" string.
 
 
 def test_weapon_invalid_key_rewelcomes_and_reprompts():
-    """Non-B/S key at the buy-or-sell choice: Java keeps ASK_BUY_SELL and
-    nextDialog re-prints the whole welcome (WeaponVendor.java:98-105 +
-    21-23). Driver: pressing x re-welcomes and re-prompts, never exits."""
+    """Non-B/S key at the buy-or-sell choice: pressing x re-welcomes and
+    re-prompts, never exits."""
     vendor = make_weapon_vendor()
     party = make_party((0,))
     member = party.members[0]
@@ -759,15 +743,13 @@ def test_weapon_invalid_key_rewelcomes_and_reprompts():
     assert town.text_log.is_waiting_for_input, "dialog must stay open"
     assert town.text_log.current_prompt == "Buy or Sell?- (b or s)"
     assert logtext(town).count("Welcome to the WEAPONS SHOP!") == 2, (
-        "Java re-prints the welcome message on an unrecognized answer"
+        "the welcome is printed again on an unrecognized answer"
     )
     assert member.gold == 0  # nothing happened
 
 
-def test_weapon_empty_enter_ends_visit_javanote():
-    """Empty ENTER hides the ConversationDialog on the spot
-    (ConversationDialog.java:74-80) — the port's silent exit is Java-truth,
-    pinned here so the playtest finding is answered with the citation."""
+def test_weapon_empty_enter_ends_visit():
+    """Empty ENTER ends the visit on the spot, silently."""
     vendor = make_weapon_vendor()
     party = make_party((0,))
     member = party.members[0]
@@ -782,9 +764,9 @@ def test_weapon_empty_enter_ends_visit_javanote():
 
 
 def test_weapon_distinct_yn_prompts_per_state():
-    """The three y/n questions have DISTINCT Java texts ("Take it?",
-    "anything else?", "Deal?") — the port prompt must mirror them, not serve
-    one shared "Reply (y or n)" string."""
+    """The three y/n questions have DISTINCT texts ("Take it?",
+    "anything else?", "Deal?") — each prompt must mirror its question, not
+    serve one shared "Reply (y or n)" string."""
     from py_exodus.constants import WeaponType
 
     party = make_party((8,))  # gold <= 2*5 forces the WAIT_BUY_ONE branch
@@ -799,7 +781,7 @@ def test_weapon_distinct_yn_prompts_per_state():
     town.text_log.submit_input("y")  # BUY_ITEM: "A fine choice! anything else?"
     assert town.text_log.current_prompt == "Anything else? (y or n)"
 
-    town.text_log.submit_input("y")  # non-y would FAREWELL (Java BUY_ITEM:63-66)
+    town.text_log.submit_input("y")  # non-y would FAREWELL
     assert town.text_log.current_prompt == "Buy or Sell?- (b or s)"
     town.text_log.submit_input("s")  # -> WAIT_SELL_INPUT
     assert town.text_log.current_prompt == "for sale?-"
@@ -859,12 +841,12 @@ def test_weapon_multi_count_cannot_pay():
     assert member.gold == 100
 
 
-# --- Armor (ArmorVendor.java) ---------------------------------------------
+# --- Armor ---------------------------------------------
 
 
 def test_armor_buy_one_no_description_line():
-    """ArmorVendor.java:35-37 WAIT_BUY_ONE prints ONLY "Take it?" — no item
-    description (unlike WeaponVendor.java:36-39 which prints both)."""
+    """The armour shop's WAIT_BUY_ONE prints ONLY "Take it?" — no item
+    description (unlike the weapon shop, which prints both)."""
     vendor = make_armor_vendor()
     party = make_party((100,))
     member = party.members[0]
@@ -931,7 +913,7 @@ def test_sell_only_what_this_shop_stocks():
 
 def test_sell_nothing_owned_is_refused():
     """LairWare 212 "You don't own one of those!": an unowned item is not
-    sold (Java went on to "Deal?" and paid for nothing)."""
+    sold."""
     party = make_party((0,))
     member = party.members[0]
     town = TownScreen(party=party, map_id=1)
@@ -992,12 +974,12 @@ def test_sell_spares_before_the_readied_one():
     assert member.gold == 575
 
 
-# --- Guild (GuildVendor.java) ----------------------------------------------
+# --- Guild ----------------------------------------------
 
 
 def test_guild_buy_torch_credits_member_not_party_pool():
-    """GuildVendor.java BUY_ITEM: quantity credited to the member's own
-    gems/keys/torches/powder fields, purse debited via adjustGold."""
+    """BUY_ITEM: quantity credited to the member's own
+    gems/keys/torches/powder fields, purse debited."""
     vendor = make_guild_vendor()
     party = make_party((100,))
     member = party.members[0]
@@ -1070,18 +1052,18 @@ def test_guild_unknown_item_farewell():
     town._start_vendor_shopping(vendor, buyer=member)
     town.text_log.submit_input("y")
     town.text_log.submit_input("z")
-    # Java short-circuits (item != null && checkCanPay): no "cannot help"
-    # line on an unknown choice — straight to the farewell.
+    # No "cannot help" line on an unknown choice — straight to the
+    # farewell.
     assert "WHAT?" not in logtext(town)
     assert "Thank you, come again!" in logtext(town)
     assert not town.text_log.is_waiting_for_input
 
 
-# --- Healer (HealerService.java + Party.java pm.heal) ----------------------
+# --- Healer ----------------------
 
 
 def test_pm_heal_unit_semantics():
-    """Party.java:381-433 pm.heal with LairWare's Clerical effects
+    """pm.heal with LairWare's Clerical effects
     (UltimaMisc.c:1747-1784): need-checks return False; FULLHEAL heals the
     dead too; RESURRECT and RECALL change only the status; no wisdom
     adjustment."""
@@ -1175,7 +1157,7 @@ def test_healer_service_on_second_member():
 
 def test_healer_resurrect_leaves_hp():
     """LairWare UltimaMisc.c:1766-1767 RESURRECT: DEAD -> GOOD, HP left as
-    it is (0 here; Java set 1); charged 500."""
+    it is (0 here); charged 500."""
     vendor = make_healer_vendor()
     party = make_party((1000,))
     member = party.members[0]
@@ -1210,12 +1192,12 @@ def test_healer_recall_only_when_ash():
     assert member.status == Status.GOOD
     assert member.hp == 0  # LairWare UltimaMisc.c:1783-1784: HP untouched
     assert member.gold == 100
-    # no wisdom loss — Java RECALL (Party.java:416-422) has no wis adjustment
+    # no wisdom loss
     assert member.wisdom == 10
 
 
 def test_healer_no_charge_when_not_in_need():
-    """HealerService.java:58-64: pm.heal returning False charges NOTHING
+    """pm.heal returning False charges NOTHING
     ("pm, thou art not in need of such service.")."""
     vendor = make_healer_vendor()
     party = make_party((1000,))
@@ -1298,7 +1280,7 @@ def test_healer_insufficient_funds_string():
 
 
 def test_healer_blood_donation():
-    """HealerService.java: declined help with health >= 400 offers the
+    """Declined help with health >= 400 offers the
     100pt blood donation; "Thou art a great help. We are in dire need!"."""
     vendor = make_healer_vendor()
     party = make_party((1000,))
@@ -1319,9 +1301,8 @@ def test_healer_blood_donation():
 
 
 def test_healer_low_health_decline_exits_farewell():
-    """Playability fix (item 44): Java HealerService.java:91-97 sets
-    WAIT_NEED_HELP when health < 400 and the player says no, trapping the
-    player in an infinite loop; PyExodus exits cleanly via FAREWELL."""
+    """Playability fix (item 44): a member under 400 HP who says no must not
+    be trapped in an endless prompt; the visit exits cleanly via FAREWELL."""
     vendor = make_healer_vendor()
     party = make_party((1000,))
     member = party.members[0]
@@ -1591,11 +1572,9 @@ def _drive(vendor, inputs, gold=1000, setup=None):
     ],
 )
 def test_no_shop_question_is_asked_twice(vendor_fn, inputs, gold, setup):
-    """Java printed each question in the log and again beside its input
-    field, so the port asked every shop question twice ("How many would you
-    like?" then "How many would you like? 2"). The question is now the
-    prompt: no line in the log may end with a question that the next line
-    (the answered prompt) repeats."""
+    """Each shop question is asked once, as the prompt: no line in the log
+    may end with a question that the next line (the answered prompt)
+    repeats."""
     town = _drive(vendor_fn(), inputs, gold, setup)
     hist = [h.strip() for h in town.text_log.history if h.strip()]
     for before, after in zip(hist, hist[1:]):

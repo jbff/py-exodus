@@ -353,8 +353,7 @@ def test_no_safeexodus_the_castle_is_never_cleared(town):
 
 def test_insert_card_stays_with_member():
     """UltimaMisc.c:2328-2343: INSERT tests the card bit (``Player[rosNum][14]
-    & bytes``) and never clears it, so the member keeps the card. The port
-    took it away (Java)."""
+    & bytes``) and never clears it, so the member keeps the card."""
     from py_exodus.screens.final import FinalScreen
 
     p, m = _exodus_party()
@@ -374,8 +373,7 @@ def test_insert_card_stays_with_member():
 
 def test_putsosaria_keeps_every_parked_object(tmp_path):
     """UltimaMisc.c:838-843: PutSosaria writes the whole map grid, so every
-    parked ship, horse and dropped chest (each a map value) is saved. The
-    port (Java Context.saveGame) kept the oldest 24."""
+    parked ship, horse and dropped chest (each a map value) is saved."""
     from py_exodus.save_system import SaveSystem
 
     p = _party()

@@ -62,10 +62,10 @@ def asset_mgr():
 def _build_test_party() -> Party:
     """Explicit 4-member party assembled from roster-created-style records.
 
-    The default/starter party was removed by user ruling (2026-11-09) —
-    Java ships none — so tests build parties explicitly. Members carry the
-    user-directed original-rules starting MP (compute_max_mp; SaveGame.java:
-    340-376 formula) and per-member gold/food totalling the classic 200/400.
+    The default/starter party was removed by user ruling (2026-11-09), so
+    tests build parties explicitly. Members carry the original-rules
+    starting MP (compute_max_mp) and per-member gold/food totalling the
+    classic 200/400.
     """
     specs = [
         ("Fighter", Sex.MALE, Race.HUMAN, Profession.PALADIN, 20, 15, 10, 15, 150,
@@ -99,7 +99,7 @@ def _build_test_party() -> Party:
         members.append(c)
     return Party(
         members=members,
-        # Explicit fixture position: Java's (45, 19) start tile, pinned here as
+        # Explicit fixture position: (45, 19), pinned here as
         # a neutral location for movement/encounter tests. The fresh-Journey
         # Party() default is (44, 20) per USER-DIRECTED NIT (2026-11-15) and is
         # covered by test_new_game_party_spawn_location.
@@ -354,7 +354,7 @@ def test_start_screen_renders_tagline(pygame_setup, asset_mgr, monkeypatch):
 
 
 def test_start_screen_journey_onward(pygame_setup, asset_mgr, sample_party, monkeypatch, tmp_path):
-    """Java StartScreen.java:100-117 — Journey Onward reads the on-disk party
+    """Journey Onward reads the on-disk party
     save; a valid save launches the overworld."""
     monkeypatch.chdir(tmp_path)
     SaveSystem.save_game(sample_party, tmp_path / "saves" / "party.json")
@@ -391,7 +391,7 @@ def test_overworld_screen_movement(pygame_setup, asset_mgr, sample_party):
 
 
 def test_overworld_screen_transport_toggle(pygame_setup, asset_mgr, sample_party):
-    """B is gated by boardable objects (Java GameScreen.java:945-979):
+    """B is gated by boardable objects:
     nothing on the tile → "Board <-WHAT?" and no auto-mount; while mounted →
     "Board <-WHAT?" and the transport is unchanged. Dismounting is X."""
     sample_party.transport = Transport.FOOT
@@ -449,7 +449,7 @@ def test_town_screen_navigation_and_exit(pygame_setup, asset_mgr, sample_party):
     sm.push_screen(town)
 
     # Press 'X' — Task 9 parity: X only dismounts to FOOT; leaving a town is
-    # border-walking only (Java GameScreen.java:584-596).
+    # border-walking only.
     sample_party.transport = Transport.HORSE
     # LW Exit leaves a horse only on grass (UltimaMain.c:2523-2530).
     from py_exodus.assets import TileDef as _TD
@@ -522,8 +522,8 @@ def test_town_screen_vendor_shopping(pygame_setup, asset_mgr, sample_party):
         ],
     )
     town = TownScreen(party=sample_party, map_id=4, asset_mgr=asset_mgr)
-    # Java truth: the vendor charges the shopping member's own purse (gold
-    # lives on each CharacterRecord; Party.gold is a derived sum).
+    # The vendor charges the shopping member's own purse (gold
+    # lives on each member; Party.gold is a derived sum).
     from py_exodus.constants import WeaponType
 
     buyer = sample_party.active_member or sample_party.members[0]
@@ -534,8 +534,8 @@ def test_town_screen_vendor_shopping(pygame_setup, asset_mgr, sample_party):
     town._start_vendor_shopping(vendor)
     assert town.text_log.is_waiting_for_input
 
-    # Task 8: WEAPON vendors run the WeaponVendor state machine (Java
-    # WeaponVendor.java), not the generic menu. Wrapped log lines rejoin.
+    # WEAPON vendors run their own state machine, not the generic menu.
+    # Wrapped log lines rejoin.
     # The question is asked once, as the prompt (user 2026-11-23).
     assert town.text_log.current_prompt == "Buy or Sell?- (b or s)"
 
@@ -715,7 +715,7 @@ def test_dungeon_screen_navigation(pygame_setup, asset_mgr, sample_party):
     dungeon.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LEFT))
     assert dungeon.state.dir != initial_dir
 
-    # Use torch (Java DungeonScreen.java:988-1004 — I is the torch key)
+    # Use torch (I is the torch key)
     sample_party.members[0].character.torches = 2
     dungeon.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_i))
     dungeon.text_log.submit_input("1")  # LairWare Ignite: whose torch?
@@ -746,13 +746,13 @@ def test_dungeon_screen_backstep_and_ladders(pygame_setup, asset_mgr, sample_par
     )
     sm.push_screen(dungeon)
 
-    # 1. DOWN steps backward in the current facing (Java
-    #    DungeonScreen.java:933-957) — the facing never changes.
+    # 1. DOWN steps backward in the current facing — the facing never
+    #    changes.
     initial_dir = dungeon.state.dir
     dungeon.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN))
     assert dungeon.state.dir == initial_dir
 
-    # 2. Ladder down on ladder tile (Java keys: K up, D down)
+    # 2. Ladder down on ladder tile (K up, D down)
     dungeon.dungeon_map.set_tile(dungeon.state.x, dungeon.state.y, dungeon.state.z, DungeonTile.LADDER_DOWN)
     dungeon.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d))
     assert dungeon.state.z == 1
@@ -840,7 +840,7 @@ def test_game_app_loop(pygame_setup):
     app.cleanup()
 
 
-# --- Wipeout Game Over (Java GameScreen.java:433-446, CombatScreen.java:562-589) ---
+# --- Wipeout Game Over ---
 
 
 def test_combat_screen_defeat_routes_to_game_over(pygame_setup, asset_mgr, sample_party):
@@ -921,9 +921,8 @@ def test_combat_screen_defeat_via_state_machine_transitions_to_game_over(pygame_
 
 
 def test_lord_british_does_not_resurrect_dead_members(pygame_setup, asset_mgr, sample_party):
-    """Java truth: SecondaryInputProcessor.java:190-197 — Lord British only
-    advances the talking member; the resurrection loop (ConversationDialog
-    .java:133-160) is commented out in Java, so DEAD/ASHES stay as they are."""
+    """Lord British only advances the talking member; there is no
+    resurrection, so DEAD/ASHES stay as they are."""
     sample_party.members[0].status = Status.DEAD
     sample_party.members[0].hp = 0
     sample_party.members[0].exp = 0
@@ -1056,7 +1055,7 @@ def test_overworld_commands_cast_ztats_get_chest_pass(pygame_setup, asset_mgr, s
     initial_food = sample_party.food
     evt_space = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)
     overworld.handle_event(evt_space)
-    assert any(m == "Pass" for m in overworld.text_log.history)  # Java GameScreen.java:626-627
+    assert any(m == "Pass" for m in overworld.text_log.history)
 
     # 2. Ztats command (Z)
     assert overworld.stats_panel.inspect_index is None
@@ -1092,9 +1091,8 @@ def test_overworld_commands_cast_ztats_get_chest_pass(pygame_setup, asset_mgr, s
     assert opening_member.gold <= 9999
     assert any("GOLD+" in msg for msg in overworld.text_log.history)
 
-    # 4. Ignite torch (I) — Java: I is NOT handled on the overworld
-    #    (GameScreen.keyUp has no Keys.I branch) — it falls through to
-    #    finishTurn silently, consuming no torches.
+    # 4. Ignite torch (I) is NOT handled on the overworld: the turn
+    #    ends silently, consuming no torches.
     sample_party.torches = 2
     sample_party.torch_duration = 0
     moves_before = sample_party.moves
@@ -1181,7 +1179,7 @@ def test_original_spawn_rate_is_6_in_256(pygame_setup, asset_mgr, monkeypatch):
 def test_original_spawn_placement_whole_map_off_party_lines(pygame_setup, asset_mgr):
     """Placement (UltimaMisc.c:1167-1180): random tile on the WHOLE map, never
     the party's column or row; land types on grass, sea types on water.
-    Java's 8..12 ring is gone, so spawns land both near and far."""
+    Spawns land both near and far."""
     random.seed(3)
     party = _spawn_party()
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, random_encounters=False)
@@ -1236,7 +1234,7 @@ def test_original_spawn_fresh_map_starts_empty_then_spawns(pygame_setup, asset_m
 
 
 def test_original_spawn_no_forced_spawn_when_empty(pygame_setup, asset_mgr):
-    """Java forced a spawn whenever no creature existed; the original does not."""
+    """No spawn is forced when the map is empty."""
     ow = OverworldScreen(party=_spawn_party(), map_id=0, asset_mgr=asset_mgr, random_encounters=True)
     ow.creatures.clear()
     with _wanderer_due(False):
@@ -1289,33 +1287,9 @@ def test_overworld_wanderer_spawn_never_lands_on_occupied_tile(pygame_setup, ass
 
 
 # ---------------------------------------------------------------------------
-# Encounter creature selection (playtest-1 fix batch, item 1).
-#
-# Java truth (exodus/GameScreen.java getRandomCreatureForTile:836-859):
-# the encounter creature is picked by PARTY-AVERAGE MAX HEALTH tier, not by
-# tile name, and.Utils.getRandomBetween (util/Utils.java:50-52) is
-# `rand.nextInt(high - low) + low` — EXCLUSIVE of high. Java's own call
-# sites therefore never reach the top id of any range (the same exclusive
-# bound bug family as the ZXKUQYB BigDeath ruling, preserved as parity):
-#   swimmable          -> getRandomBetween(20, 22) -> ids {20, 21}
-#                         (Pirate, Serpent — never Man-O-War)
-#   avgMaxHP > 700     -> getRandomBetween(10, 17) -> ids {10..16}
-#                         (Orc..Wizard — never Pincher)
-#   avgMaxHP > 500     -> getRandomBetween(10, 16) -> ids {10..15}
-#                         (Orc..Fighter — never Wizard)
-#   avgMaxHP > 400     -> getRandomBetween(10, 15) -> ids {10..14}
-#                         (Orc..Daemon)
-#   avgMaxHP > 300     -> getRandomBetween(10, 14) -> ids {10..13}
-#                         (Orc, Skeleton, Thief, Giant)
-#   otherwise          -> getRandomBetween(10, 13) -> ids {10..12}
-#                         (Orc, Skeleton, Thief — a level-1 party NEVER sees
-#                         a Giant; Java is uniform WITHIN a tier, not across)
-# creatureunwalkable tiles -> null (spawnCreature re-tries another tile).
-# There is NO forest/brush branch in Java — the port's earlier forest
-# table is a deviation and is gone: the land table applies to every
-# non-swimmable, non-creatureunwalkable tile.
-# Party average MAX health counts EVERY member, dead included
-# (exodus/Party.java getAverageMaxHealth:99-104: integer division floor).
+# Encounter creature selection: the C64's type roll, rolled again while the
+# type is worth more XP than the party is ready for (user ruling
+# 2026-12-04); land types start on grass, sea types on water.
 # ---------------------------------------------------------------------------
 
 
@@ -1455,8 +1429,8 @@ def test_wanderer_land_types_need_grass_not_forest(
 def test_wanderer_creatureunwalkable_tile_never_spawns_there(
     pygame_setup, asset_mgr, sample_party, monkeypatch
 ):
-    """creatureunwalkable tiles return null in Java — no selection roll at
-    all (spawnCreature re-tries another tile)."""
+    """creatureunwalkable tiles get no selection roll at all (the spawn
+    tries another tile)."""
     from py_exodus.constants import TileAttrib
     from py_exodus.assets import TileDef
 
@@ -1469,12 +1443,11 @@ def test_wanderer_creatureunwalkable_tile_never_spawns_there(
     assert calls == []
 
 
-def test_wanderer_spawn_uses_java_selection_low_health(
+def test_wanderer_spawn_end_to_end_low_level_party(
     pygame_setup, asset_mgr, sample_party, monkeypatch
 ):
-    """End-to-end: _spawn_wandering_creature on grass with a low-health
-    party produces wanderers whose tile_name comes only from the Java tier
-    pool, and whose display name is the creatures.xml name (Pirate, Serpent)."""
+    """End-to-end: _spawn_wandering_creature on grass with a low-level
+    party produces only wanderers that party is ready for."""
     overworld = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     overworld.creatures.clear()
     sample_party.x, sample_party.y = 20, 20
@@ -1539,7 +1512,7 @@ def test_town_pass_and_ztats(pygame_setup, asset_mgr, sample_party):
 
     evt_space = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)
     town.handle_event(evt_space)
-    assert any(m == "Pass" for m in town.text_log.history)  # Java GameScreen.java:626-627
+    assert any(m == "Pass" for m in town.text_log.history)
 
     assert town.stats_panel.inspect_index is None
     evt_z = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z)
@@ -1652,8 +1625,8 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     ow.text_log.submit_input("1")  # whose powder (LW NegateTime)
     assert sample_party.members[0].powder == 1
     assert sample_party.aura.get_type() == AuraType.QUICKNESS
-    # Java GameScreen.java:604-628 — N falls through to finishTurn, whose
-    # aura.passTurn ticks once at the press, so 10 becomes 9 immediately.
+    # N ends the turn, which ticks the aura once at the press, so 10
+    # becomes 9 immediately.
     assert sample_party.aura.get_duration() == 9
     assert any("Negate time!" in msg for msg in ow.text_log.history)
 
@@ -1661,14 +1634,13 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_v))
     assert any(msg.startswith("Volume O") for msg in ow.text_log.history)
 
-    # D & K - unhandled on the overworld (Java GameScreen.keyUp has no
-    # Keys.D/Keys.K branch): they fall through to finishTurn with no message.
+    # D & K - unhandled on the overworld: they end the turn with no
+    # message.
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d))
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_k))
     assert not any("Descend:" in msg or "Klimb:" in msg for msg in ow.text_log.history)
 
-    # T & U - Talk and Unlock in overworld (Task 9 parity: real member flows,
-    # Java SIP:152-238; "Transact:" stub is gone)
+    # T & U - Talk and Unlock in overworld (real member flows)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t))
     assert ow.text_log.is_waiting_for_input
     assert "Transact-" in ow.text_log.current_prompt
@@ -1838,7 +1810,6 @@ def test_zstats_displays_inventory(pygame_setup, asset_mgr, sample_party):
 
 def test_new_game_party_spawn_location(pygame_setup, asset_mgr):
     """Verify a fresh party starts at (44, 20) — USER-DIRECTED NIT (2026-11-15):
-    one square south + one west of Java's seeded (45, 19) (SaveGame.java:164-169),
     still on a grass tile just southwest of the castle entrance."""
     party = Party(members=[])
     assert party.x == 44
@@ -1944,9 +1915,9 @@ def test_map_two_is_labelled_castle_of_death():
     assert "Castle Fire" not in MAP_ID_TO_LABEL.values()
 
 
-def test_overworld_entry_uses_java_map_label(pygame_setup, asset_mgr, sample_party):
-    """Item 35: OverworldScreen logs Java MAP_ID_TO_LABEL ('Entering Sosaria!',
-    'Entering Ambrosia!'), matching GameScreen.java:334 and TownScreen."""
+def test_overworld_entry_uses_map_label(pygame_setup, asset_mgr, sample_party):
+    """Item 35: OverworldScreen logs the map's label ('Entering Sosaria!',
+    'Entering Ambrosia!'), as TownScreen does."""
     sosaria = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     joined_sosaria = " ".join(" ".join(sosaria.text_log.history).split())
     assert "Entering Sosaria!" not in joined_sosaria

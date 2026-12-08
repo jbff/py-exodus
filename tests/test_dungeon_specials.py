@@ -1,24 +1,12 @@
 """Dungeon doors, gremlins, chests, the dungeon tick (Task 13).
 
-Java's wandering dungeon monsters were replaced by LairWare's per-command
-encounter roll (batch D, tests/test_lw_parity_dungeon.py).
+There are no wandering dungeon monsters: LairWare's per-command
+encounter roll replaced them (batch D, tests/test_lw_parity_dungeon.py).
 
-Java truth:
-- ``exodus/DungeonScreen.java:1124-1142`` — finishTurn: creatureCleanup, the
-  wandering spawn roll (``32 - currentLevel*2``, capped at
-  ``Constants.MAX_WANDERING_CREATURES_IN_DUNGEON = 2``), then
-  ``moveDungeonCreatures`` (path toward the avatar, battle on contact).
-- ``exodus/DungeonScreen.java:1255-1330`` — spawn picks a random
-  creature-walkable tile (10 tries) and ``CreatureSet.getRandomDungeonInstance``
-  (level > 0, level <= currentLevel + 1, no sail/swim/good/wontattack).
-- ``exodus/DungeonScreen.java:1054-1103`` — the dungeon block set is WALL plus
-  FIELD_ENERGY; doors pass and GREMLINS logs "GREMLINS!" and applies
-  ``Party.applyEffect(GREMLINS)`` (Party.java:279-283 + 347-352: food -2 per
-  non-DEAD member, no party-level die). Tasks 5-7 carry the port's GBC-rule
-  deviations on top of this Java truth (see the deviation comments below).
-- ``exodus/Context.java:248-285`` + ``Party.java:273-277`` — the chest trap
-  (50% chance, dex evade, Acid/Gas/Poison) and ``rand(50) + rand(8) + 10``
-  gold credited to the opening member.
+- The dungeon block set is WALL plus FIELD_ENERGY; doors pass and
+  GREMLINS logs "GREMLINS!" (see the deviation comments below for what
+  they take).
+- The chest trap and gold are shared with the surface (world/chests.py).
 """
 import random
 
@@ -80,7 +68,7 @@ class ZeroRNG(random.Random):
         return 0
 
 
-# --- Doors passable (DungeonScreen.java:1054-1056 block set) ---
+# --- Doors passable ---
 
 
 def test_locked_and_secret_doors_passable(open_dmap):
@@ -127,7 +115,7 @@ def test_dungeon_orb_tile_never_mentions_orbs(asset_mgr, open_dmap, test_party):
 
 # --- Gremlins: USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): gremlins
 # --- drain 100 food from one member (GBC dungfunc.c:1177-1189; LW
-# --- corroborates) — supersedes the Java -2-per-member fan-out.
+# --- corroborates).
 
 
 class _SlotRng:
@@ -201,8 +189,8 @@ def test_dungeon_tick_drains_food_and_never_ticks_moves(open_dmap, test_party):
     cadence (GBC funcs5.c:1274; LW UltimaMisc.c:1428-1467 corroborates) —
     45 calls are 12 ticks of a tenth: from 9 tenths a ration opens once
     (tick 10), exactly 10 ticks a ration (C64, user ruling 2026-12-05) —
-    while ``Party.endTurn`` is still never called: the move counter stays
-    put (Java DungeonScreen.finishTurn, DungeonScreen.java:1124-1142)."""
+    while the move counter stays
+    put."""
     state = DungeonState(
         open_dmap,
         start_x=5,
@@ -291,12 +279,11 @@ def test_normal_move_no_direct_ambush_roll(open_dmap, test_party):
         assert ev.creature is not None
 
 
-# --- Dungeon chest parity (Context.java:248-285, Party.java:273-277) ---
+# --- Dungeon chests ---
 
 
-def test_open_chest_fallback_message_matches_java(open_dmap, test_party):
-    """Java DungeonScreen.getChest's fallback line is "NOT HERE!"
-    (DungeonScreen.java:1247) — not an invented "No chest here!"."""
+def test_open_chest_fallback_message(open_dmap, test_party):
+    """With no chest on the tile the line is "NOT HERE!"."""
     state = DungeonState(
         open_dmap,
         start_x=5,
@@ -391,7 +378,7 @@ def test_dungeon_chest_disarm_skips_trap(open_dmap, test_party, monkeypatch):
     assert m0.gold == 150 + 48  # Character default purse + chest gold
 
 
-# --- Combat exit: endCombat port (DungeonScreen.java:740-769) ---
+# --- Combat exit: end_combat ---
 
 def _dungeon_screen(open_dmap, test_party, asset_mgr):
     from py_exodus.screens.dungeon_screen import DungeonScreen
@@ -409,7 +396,7 @@ def _dungeon_screen(open_dmap, test_party, asset_mgr):
 
 
 def test_combat_screen_notifies_return_screen(asset_mgr, open_dmap, test_party):
-    """Java CombatScreen.end (CombatScreen.java:579-587): returnScreen.endCombat
+    """The returning screen's end_combat
     runs once when the battle is acknowledged as over."""
     from py_exodus.screens.combat_screen import VICTORY_EXIT_DELAY, CombatScreen
     from py_exodus.world.loader import MapLoader
@@ -437,7 +424,7 @@ def test_combat_screen_notifies_return_screen(asset_mgr, open_dmap, test_party):
     assert calls == [True]
 
 
-# --- Minor: blocked dungeon moves still finishTurn (DungeonScreen.java:1052-1076) ---
+# --- Minor: blocked dungeon moves still take a turn ---
 
 
 def test_blocked_move_still_ticks(open_dmap, test_party):
@@ -458,8 +445,7 @@ def test_blocked_move_still_ticks(open_dmap, test_party):
     ev = state.move_forward()
 
     assert ev.type == DungeonEventType.BLOCKED
-    # finishTurn runs on the blocked move but NEVER Party.endTurn
-    # (DungeonScreen.java:1124-1141), so the move counter does not tick.
+    # The turn tick runs on the blocked move but the move counter stays.
     assert test_party.moves == moves_before
     # The turn tick ran on the blocked move: AgeChars' first call acts
     # (gTime[0] starts at 0) and the meal pool moved by 40.

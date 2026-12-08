@@ -4,7 +4,7 @@ LairWare afternext (UltimaSpellCombat.c:1196-1202; user ruling 2026-11-25,
 ledger B-12/B-13): Poison (pinchers, balrons, Man-O-Wars) and Pilfer
 (thieves) roll on every attack, before the armour roll, so a miss counts
 too. monmagic (1145-1153, B-14) picks a random party slot and casts only at
-a Good member. The Java food/gold robbers (CombatScreen.java:733-743) stay.
+a Good member.
 """
 import random
 
@@ -34,8 +34,7 @@ LORD_BRITISH = CreatureDef(id=7, name="Lord British", tile="lord_british",
 
 def _forced_hit(monkeypatch, damage=1):
     """Force the monster hit roll and damage so only the on-hit specials vary
-    (LairWare roll/damage since 2026-11-22; the Java seams stay patched for
-    the player-side callers)."""
+    (LairWare roll/damage since 2026-11-22)."""
     monkeypatch.setattr(resolver_mod, "roll_hit", lambda *a, **k: True)
     monkeypatch.setattr(resolver_mod, "lw_monster_hits", lambda *a, **k: True)
     monkeypatch.setattr(resolver_mod, "lw_monster_damage_roll", lambda *a, **k: damage)

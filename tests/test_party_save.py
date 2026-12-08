@@ -45,9 +45,8 @@ def test_party_save_load():
 
 
 def test_default_party_spawn_is_44_20():
-    """USER-DIRECTED NIT (2026-11-15): a new party's starting X,Y on Sosaria
-    is one square south and one more square west of the Java default (45, 19)
-    (SaveGame.java:164-169), so a bare Party() must spawn at (44, 20)."""
+    """USER-DIRECTED NIT (2026-11-15): a bare Party() must spawn at (44, 20)
+    on Sosaria."""
     p = Party()
     assert p.x == 44
     assert p.y == 20
@@ -228,7 +227,7 @@ def test_party_gold_food_and_transport():
     p.add_member(c1)
     p.add_member(c2)
 
-    # Pool gold into the first member (Java Party.poolGold(index))
+    # Pool gold into the first member
     p.pool_gold(0)
     assert p.gold == 300
     assert c1.gold == 300
@@ -346,8 +345,8 @@ def test_save_system_full_delta():
 
 
 def test_legacy_save_pool_migration():
-    """Pre-parity saves keep the wallet at party level; loading gathers it
-    into member 0 (Java pool_gold(0) idiom) instead of silently dropping it."""
+    """Old saves keep the wallet at party level; loading gathers it
+    into member 0 instead of silently dropping it."""
     legacy = {
         "x": 44,
         "y": 18,
@@ -389,12 +388,10 @@ def test_legacy_save_pool_migration():
     assert loaded.food == 800
 
 
-def test_legacy_migration_clamps_to_java_ranges():
-    """The migration credit runs through Java's clamp semantics: gold adjusts
-    within 0..9999 (CharacterRecord.adjustGold, SaveGame.java:390-392) and
-    food within 0..999900 (Utils.adjustValue(food, v, 999900, 0) — the same
-    call Party.endTurn uses, Party.java:604). An oversized legacy pool clamps
-    instead of corrupting the save."""
+def test_legacy_migration_clamps_gold_and_food():
+    """The migration credit is clamped: gold within 0..9999 and food within
+    0..999900. An oversized legacy pool clamps instead of corrupting the
+    save."""
     legacy = {
         "x": 44,
         "y": 18,
@@ -536,7 +533,7 @@ def test_save_system_missing_file_errors():
 
 def test_pool_gold_no_duplication():
     """Verify calling pool_gold(target_index) twice does not duplicate gold
-    (Java Party.poolGold(index): total lands on member[index], rest zeroed)."""
+    (the total lands on member[index], the rest are zeroed)."""
     p = Party()
     c1 = Character(name="C1", gold=100)
     c2 = Character(name="C2", gold=200)
@@ -635,14 +632,13 @@ def test_inventory_weapons_armors_serialization():
 
 
 # --------------------------------------------------------------------------- #
-# Party formation persistence (Java ManagePartyScreen.java:262-293)
+# Party formation persistence
 # --------------------------------------------------------------------------- #
-# Java's Save button writes BOTH records: the full roster to roster.sav and
-# the formed party slots into saveGame.players[0..3] + numberInParty via
-# saveGame.write(party.sav). Note: (45, 19) is the file-format fallback for
-# from_dict when x/y are omitted (SaveGame.java:164-169), whereas Party()'s
-# new-game default is (44, 20); the JSON written by SaveSystem.save_game
-# matches what StartScreen's Journey Onward path reads back (start.py).
+# Save writes BOTH records: the full roster and the formed party. Note:
+# (45, 19) is the fallback for from_dict when x/y are omitted, whereas
+# Party()'s new-game default is (44, 20); the JSON written by
+# SaveSystem.save_game matches what StartScreen's Journey Onward path
+# reads back (start.py).
 
 
 def _roster_char(name: str) -> Character:
@@ -670,8 +666,8 @@ def _form_party(scr) -> None:
 
 
 def test_formed_party_save_writes_party_and_roster_json(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """The roster screen's Save action commits BOTH records (Java
-    ManagePartyScreen.java:262-293): saves/party.json (formed party, first
+    """The roster screen's Save action commits BOTH records:
+    saves/party.json (formed party, first
     member = slot 0) and saves/roster.json."""
     monkeypatch.chdir(tmp_path)
 
@@ -693,8 +689,7 @@ def test_formed_party_save_writes_party_and_roster_json(pygame_setup, asset_mgr,
     assert loaded.members[0].name == "ARIEL"
     assert loaded.members[1].name == "BORS"
     # Fresh-party defaults: FOOT transport and the start tile. A fresh Journey
-    # party spawns at (44, 20) per USER-DIRECTED NIT (2026-11-15) — one south +
-    # one west of Java's (45, 19) (SaveGame.java:164-169 loader fixup) — and
+    # party spawns at (44, 20) per USER-DIRECTED NIT (2026-11-15), and
     # party.json persists that x/y, so the loaded party reloads at (44, 20).
     assert loaded.transport == Transport.FOOT
     assert (loaded.x, loaded.y) == (44, 20)
@@ -702,7 +697,7 @@ def test_formed_party_save_writes_party_and_roster_json(pygame_setup, asset_mgr,
     saved_roster = SaveSystem.load_roster(roster_path)
     assert [c.name for c in saved_roster] == ["ARIEL", "BORS", "CYMRIC"]
 
-    # Java's Save button returns to the start screen after writing.
+    # Save returns to the start screen after writing.
     assert scr.is_finished
 
 
@@ -730,14 +725,14 @@ def test_embark_saves_party_and_roster_json(pygame_setup, asset_mgr, monkeypatch
 
 
 # --------------------------------------------------------------------------- #
-# Journey Onward flow (Java StartScreen.java:100-117)
+# Journey Onward flow
 # --------------------------------------------------------------------------- #
-# Java reads party.sav from disk; party.sav missing OR players[0] name empty
-# → ManagePartyScreen. There is NO default party in Java.
+# The party save is read from disk; missing, or first member unnamed
+# → the roster screen. There is NO default party.
 
 
 def test_journey_onward_without_save_opens_roster(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """party.sav missing → ManagePartyScreen (Java StartScreen.java:101-102)."""
+    """Party save missing → the roster screen."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.roster_screen import RosterScreen
@@ -747,14 +742,13 @@ def test_journey_onward_without_save_opens_roster(pygame_setup, asset_mgr, monke
     start._start_journey()
 
     assert isinstance(start.next_screen, RosterScreen)
-    # No default party anywhere on this path, and the roster starts empty
-    # (Java's fresh ManagePartyScreen registry is all <empty> records).
+    # No default party anywhere on this path, and the roster starts empty.
     assert start.next_screen.roster == []
     assert len(start.next_screen.party.members) == 0
 
 
 def test_journey_onward_with_valid_save_opens_overworld(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """A valid party save → GameScreen (Java StartScreen.java:114-116)."""
+    """A valid party save → the overworld."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -775,7 +769,7 @@ def test_journey_onward_with_valid_save_opens_overworld(pygame_setup, asset_mgr,
 def test_journey_onward_with_empty_first_member_name_opens_roster(
     pygame_setup, asset_mgr, monkeypatch, tmp_path
 ):
-    """players[0] name empty → ManagePartyScreen (Java StartScreen.java:108-113),
+    """First member unnamed → the roster screen,
     even when later slots carry named members."""
     monkeypatch.chdir(tmp_path)
 
@@ -811,9 +805,9 @@ def test_journey_onward_with_corrupt_save_opens_roster(pygame_setup, asset_mgr, 
 
 
 def test_journey_onward_ignores_screen_attached_party(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """Java StartScreen.java:100-117 — Journey Onward reads party.sav, never
-    screen-attached state: with no save on disk, an attached party does not
-    launch the overworld."""
+    """Journey Onward reads the party save, never screen-attached state:
+    with no save on disk, an attached party does not launch the
+    overworld."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.roster_screen import RosterScreen
@@ -834,15 +828,12 @@ def test_journey_onward_ignores_screen_attached_party(pygame_setup, asset_mgr, m
 #
 # Symptom 1 (items) is probed below with the REAL vendor flow: buy weapons
 # through TownScreen/vendor dialogs, Q-save (SaveSystem.save_game), reload
-# (Party.from_dict) and assert the purchase survives. Java truth: only the
-# Q command writes party.sav (GameScreen.java:557-563) — there is no
-# save-on-exit in Java either, so a purchase made after the last Q is lost
-# by ordering, not by a serialization gap.
+# (Party.from_dict) and assert the purchase survives. Only the Q command
+# saves — there is no save-on-exit, so a purchase made after the last Q
+# is lost by ordering, not by a serialization gap.
 #
-# Symptom 2 (world state) mirrors Java Context.saveGame (Context.java:138-193):
-# a Sosaria save carries the first 8 map creatures (whirlpools skipped but
-# slot-consuming) and the GameScreen.java:280-330 restore-on-load rebuilds
-# them at their saved positions. The port saved nothing per-map.
+# Symptom 2 (world state): a Sosaria save carries the map creatures and
+# the restore-on-load rebuilds them at their saved positions.
 # ---------------------------------------------------------------------------
 
 
@@ -886,13 +877,11 @@ def test_probe_weapon_purchase_survives_save_load(pygame_setup, tmp_path):
 
 
 def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """Java Context.java:138-193 — a Sosaria Q-save serializes the per-map
-    dynamic objects (up to 24: disembarked frigates, dropped chests, horses)
-    and the wandering/sea creatures: positions + tile ids. User ruling
-    (2026-11-10 amendment): whirlpools are NOT excluded — the first 8
-    creatures save in list order regardless of kind, so whirlpools ride in
-    the block (Java's skip-without-freeing-slot quirk is a documented
-    deviation now)."""
+    """A Sosaria Q-save serializes the per-map dynamic objects (disembarked
+    frigates, dropped chests, horses) and the wandering/sea creatures:
+    positions + tile ids. User ruling (2026-11-10 amendment): whirlpools are
+    NOT excluded — creatures save in list order regardless of kind, so
+    whirlpools ride in the block."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -902,7 +891,7 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
 
     # Sosaria has LairWare's one whirlpool; two stand among the creatures
-    # here (as in a Java-era save) to show that every one is saved.
+    # here (as in an old save) to show that every one is saved.
     ow.creatures.clear()
     for wx, wy in ((50, 13), (17, 48)):
         ow.creatures.append({
@@ -934,7 +923,7 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
         {"name": "Serpent", "tile_name": "serpent", "tile": "serpent", "x": 31, "y": 41},
     ]
     # Map objects round-trip through the party record itself: the dynamic
-    # objects list is saved with the party (Java objects_save arrays).
+    # objects list is saved with the party.
     assert {"tile": "frigate", "x": 12, "y": 34} in payload["dynamic_objects"]
     assert {"tile": "chest", "x": 20, "y": 21} in payload["dynamic_objects"]
 
@@ -942,7 +931,7 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
 def test_overworld_save_block_holds_creatures_including_whirlpool(pygame_setup, asset_mgr, monkeypatch, tmp_path):
     """The block holds the map creatures in list order regardless of kind
     — the whirlpool among them (user ruling 2026-11-10). Every creature
-    saves (LairWare PutSosaria, UltimaMisc.c:839-857; Java kept 8)."""
+    saves (LairWare PutSosaria, UltimaMisc.c:839-857)."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -976,7 +965,7 @@ def test_overworld_save_block_holds_creatures_including_whirlpool(pygame_setup, 
 
 
 def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """Full user flow (Java GameScreen.java:280-330): Q-save on Sosaria with
+    """Full user flow: Q-save on Sosaria with
     sea monsters + the whirlpool fixtures + disembarked frigate, exit,
     Journey Onward — the creatures (fixtures included) come back at their
     saved positions with NO duplicate fixtures, and the frigate is
@@ -1014,8 +1003,8 @@ def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mg
     assert restored[(30, 40)]["tile_name"] == "pirate" and restored[(30, 40)]["hp"] == 37
     assert restored[(8, 9)]["tile_name"] == "squid"
     # The saved whirlpool comes back, none re-seeded on the side. LairWare
-    # has one (UltimaMisc.c:913-917): of this old-style block's two Java
-    # fixtures the first is kept.
+    # has one (UltimaMisc.c:913-917): of this old-style block's two
+    # the first is kept.
     whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
     assert sorted((c["x"], c["y"]) for c in whirls) == [(50, 13)]
     assert all(c.get("wontattack") for c in whirls)
@@ -1053,7 +1042,7 @@ def test_journey_onward_does_not_spawn_extra_wanderers_over_saved_monsters(
     start._start_journey()
     resumed = start.next_screen
     assert isinstance(resumed, OverworldScreen)
-    # The saved four, less Java's second whirlpool (LairWare has one).
+    # The saved four, less the second whirlpool (LairWare has one).
     assert len(resumed.creatures) == 3
 
 
@@ -1121,9 +1110,8 @@ def test_journey_onward_legacy_save_still_reseeds_the_whirlpool(pygame_setup, as
 
 def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr, monkeypatch, tmp_path):
     """R1 rider: a hand-edited save whose `overworld` block is not a dict
-    (e.g. []) is treated as ABSENT — Journey Onward still loads (Java
-    degrades to the roster screen on an unreadable record rather than
-    crashing) and LairWare's one whirlpool re-seeds."""
+    (e.g. []) is treated as ABSENT — Journey Onward still loads
+    and LairWare's one whirlpool re-seeds."""
     import json
 
     monkeypatch.chdir(tmp_path)
@@ -1350,7 +1338,7 @@ def _party_with_dynamic_objects(n: int) -> Party:
 
 def test_dynamic_objects_save_keeps_every_object():
     """LairWare PutSosaria (UltimaMisc.c:838-843) saves the whole map grid,
-    so every parked ship, horse and chest is kept (Java's 24 cap is gone)."""
+    so every parked ship, horse and chest is kept (no cap)."""
     p = _party_with_dynamic_objects(26)
     payload = p.to_dict()
     assert payload["dynamic_objects"] == [
@@ -1382,12 +1370,10 @@ def test_dynamic_objects_at_or_below_cap_roundtrip_unchanged(tmp_path):
 
 
 def test_dynamic_objects_legacy_over_cap_load_unchanged(tmp_path):
-    """Backward compat: an old save written before the cap carried more than
-    24 objects; the cap applies at WRITE time only (Java loads the full
-    block back, GameScreen.java:280-284), so a legacy over-cap save still
-    loads with every object intact. Simulated by a hand-written pre-cap
-    save document (loads accept the non-envelope format unchanged) plus a
-    direct from_dict load of the same payload."""
+    """Backward compat: a save with more than 24 objects loads with every
+    object intact. Simulated by a hand-written save document (loads accept
+    the non-envelope format unchanged) plus a direct from_dict load of the
+    same payload."""
     import json as _json
 
     legacy = [
@@ -1420,7 +1406,7 @@ def _party_with_dynamic_monsters(n: int) -> Party:
 
 
 def test_dynamic_monsters_save_capped_at_8_oldest_kept():
-    """Java caps the saved dynamic-monster block at 8 (Context.java:176-185),
+    """The saved dynamic-monster block is capped at 8,
     keeping the OLDEST (first-appended) monsters and losing the newest.
 
     Applied as a write-time truncation at the save boundary (party.to_dict)

@@ -170,8 +170,8 @@ class TestCombatSmoke:
         assert "[msg] CAST SPELL!" in session.transcript
         assert session.is_waiting_for_input
 
-        # A second, control smoke: a non-caster presses C and gets Java's
-        # canonical no-castables line instead of a prompt.
+        # A second, control smoke: a non-caster presses C and gets the
+        # no-castables line instead of a prompt.
         fighters = Party()
         fighters.add_member(Character("Bruiser", Sex.MALE, profession=Profession.FIGHTER))
         alt = PlaySession(asset_mgr).start(party=fighters)
@@ -306,16 +306,10 @@ def _druid_party(mp: int = 99) -> Party:
 
 
 class TestCombatCastFlow:
-    """Task 3 (2026-11-14 combat-interaction-parity), rewritten for the
-    USER-DIRECTED RULING (2026-11-15): fixed spell letters (B=APPAR_UNEM
-    always) — the combat C command prints the FULL FIXED A-P rows and reads
-    the letter from the SAME list; the context mask refuses at attempt.
-
-    Java truth: CombatScreen.java:322-330 builds the combat menu for the
-    ACTIVE member (no member prompt) — "NOT A MAGE!" when the
-    profession gate upstream opens no menu; SpellInputProcessor.java:36-39
-    prints the rows before the first key is read. The getCastables letter
-    compaction (Constants.java:751-762) is superseded."""
+    """USER-DIRECTED RULING (2026-11-15): fixed spell letters (B=APPAR_UNEM
+    always) — the combat C command reads the letter from the fixed A-P
+    list; the context mask refuses at attempt. The cast is by the ACTIVE
+    member (no member prompt); a non-caster gets "NOT A MAGE!"."""
 
     def test_cleric_combat_asks_the_letter_without_rows_or_member(self, asset_mgr):
         """C64 (user ruling 2026-12-02): no spell menu. Combat prints
@@ -347,7 +341,7 @@ class TestCombatCastFlow:
         Rewritten 2026-11-14 (Task 4, plan's binding executed-vs-refusal
         rule): the Task 3 reading flipped — this cast reached its effect
         branch (mana spent, roll made), so it consumes; only pre-execution
-        refusals (the SpellUtil gates, executed=False) keep the caster
+        refusals (executed=False) keep the caster
         active."""
         session = PlaySession(asset_mgr).start(party=_cleric_party())
         session.enter_combat(creature_tile="orc", context_map_id=2, monster_count=1)
@@ -378,7 +372,7 @@ class TestCombatCastFlow:
         """USER-DIRECTED RULING (2026-11-15): MP 3 no longer compacts the
         list — the FULL fixed set prints (B - APPAR_UNEM (5) included).
         Refusals happen AT ATTEMPT: an out-of-list key (a digit) logs
-        Java's canonical "Not a spell!"; the LISTED-but-context-refused
+        the canonical "Not a spell!"; the LISTED-but-context-refused
         APPAR_UNEM (mask lacks the combat bit) logs "NOT HERE!"; an
         unaffordable letter gets the canonical MP string AT LETTER
         SELECTION (F2 amendment 2026-11-15 — before any "On who?"/
@@ -627,15 +621,10 @@ class TestClericCombatCastLoopRegression:
 
 
 class TestMonsterHitAffordance:
-    """Playtest-1 fix batch, item 4 (user-approved deviation from Java's
-    message silence): when a monster's melee/ranged/cannonfire hit lands on a
-    member, the combat transcript gains an affordance line in the port's
-    voice, mirroring the task-6 turn-marker precedent ("X's turn.", "Pass")
-    — event-driven, never per-frame. Java logs NOTHING on ANY monster action
-    (CombatScreen.java:720-745 melee is sounds-only; rangedAttackAt logs
-    only "Electrified!"/"Fiery Hit!"/"Poisoned!"), so these lines are NOT
-    message parity; the user-approved scope covers HITS and DEATHS only —
-    misses stay silent to keep noise down."""
+    """Playtest-1 fix batch, item 4: when a monster's hit lands on a
+    member, the combat transcript gains a line — event-driven, never
+    per-frame. The scope covers HITS and DEATHS only — misses stay silent
+    to keep noise down."""
 
     def _giant_battle(self, asset_mgr, monkeypatch, *, hp=100, hit=True,
                       damage=34, roll_bonus=0):
@@ -710,7 +699,7 @@ class TestMonsterHitAffordance:
         monster.x, monster.y = member_pos[0], member_pos[1] - 2  # straight bolt south
 
         # AI: the ranged-only choice (randrange(100) -> 0 <= 33); damage 27,
-        # one roll per landed bolt (LairWare; Java's double roll is gone).
+        # one roll per landed bolt (LairWare).
         monkeypatch.setattr(random, "randrange", lambda n: 0)
         # The dragon fires on RandNum(0, 255) < 128 (arena, UltimaSpellCombat.c:
         # 1119-1124); pin it, or the test passes only half the time.

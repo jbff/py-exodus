@@ -1,28 +1,14 @@
-"""Task 5: tile effects, tile speeds, and energy-field passage.
+"""Tile effects and energy-field passage.
 
-Java truth:
-- ``exodus/Party.java:279-283`` — ``Party.applyEffect`` fans out
-  unconditionally: every non-DEAD member takes the effect (GREMLINS food −2
-  clamped, LAVA/FIRE 16+rand(32) w/ Mark-of-Fire immunity, POISON sets
-  status). This is what the standing tile-effect path uses.
-- ``exodus/Party.java:285-306`` — the per-member ROLLED overload
-  (1-in-2 FIRE/LAVA/GREMLINS, 1-in-5 POISON/POISONFIELD) is combat-only
-  (CombatScreen.java:372); ported as ``apply_effect_rolled`` for Task 12.
-- ``exodus/GameScreen.java:706-754`` — every turn (move, blocked move, pass)
-  runs ``finishTurn``: endTurn tick, then the tile-rule effect of the tile the
-  party occupies at the start of the turn.
-- ``exodus/Context.java:212-240`` — ``slowedByTile``: SLOW 1-in-8, VSLOW
-  1-in-4, VVSLOW 1-in-2 — but combat-creatures-only (CombatScreen.java:937);
-  exploration movement is never slowed.
-- ``objects/BaseMap.java:719-744`` — on foot, ``dispelable`` (field) tiles
-  pass only when some member carries the Mark of Force (``marks[3]``).
-- ``exodus/DungeonScreen.java:1040-1103`` — dungeons block only WALL +
-  FIELD_ENERGY, apply POISONFIELD/LAVA on FIELD_POISON/FIELD_FIRE, and pit
-  traps log "ARGH!! A TRAP!!", apply the LAVA effect, and clear the tile with no level
-  change (no invented z+1, no flat 25). Tasks 5-7 carry the port's GBC-rule
-  deviations on top of this Java truth — notably the pit (Task 7): see the
-  deviation comments in the pit tests below; ``tile_effects`` keeps the Java
-  parity semantics for the 2D-map and chest callers.
+- ``apply_effect`` fans out unconditionally: every living member takes the
+  effect (GREMLINS food −2 clamped, LAVA/FIRE with Mark-of-Fire immunity,
+  POISON sets status). This is what stepping onto a tile uses.
+- The per-member ROLLED form (1-in-2 FIRE/LAVA/GREMLINS, 1-in-5
+  POISON/POISONFIELD) is combat-only: ``apply_effect_rolled``.
+- On foot, ``dispelable`` (field) tiles pass only with the Mark of Force
+  (``marks[3]``).
+- Dungeons block only WALL + FIELD_ENERGY and apply POISONFIELD/LAVA on
+  FIELD_POISON/FIELD_FIRE; see the pit tests below for the pit rules.
 """
 from __future__ import annotations
 
@@ -49,14 +35,14 @@ from py_exodus.world.dungeon import DungeonEventType, DungeonState
 from py_exodus.world.map import DungeonMap, DungeonTile, GameMap
 
 
-# --- Deterministic RNG stubs (Java rand.nextInt parity) ---
+# --- Deterministic RNG stubs ---
 
 
 class RemainderRng:
     """``randrange(n)`` always returns a fixed remainder (clamped into range).
 
-    remainder=0 mirrors Java ``rand.nextInt(n) == 0`` succeeding on every
-    roll; remainder=1 fails the 1-in-n rolls for n >= 2.
+    remainder=0 makes every 1-in-n roll succeed; remainder=1 fails the
+    1-in-n rolls for n >= 2.
     """
 
     def __init__(self, remainder: int = 0) -> None:
@@ -125,12 +111,12 @@ def test_rule_effects_exposed_on_tiles(asset_mgr):
     assert fire.effect is TileEffect.FIRE
 
 
-# --- Standing tile effect + pass turn (GameScreen.java:706-754, 624-628) ---
+# --- Standing tile effect + pass turn ---
 
 
 def test_lava_burns_on_the_step_onto_it_not_off_it(pygame_setup, asset_mgr):
     """LairWare ValidDir (UltimaMain.c:3194-3207) burns the party as it steps
-    ONTO lava; stepping off it (Java's effect of the tile being left) does
+    ONTO lava; stepping off it does
     nothing. Flat 50 per member (GBC funcs5.c:1287-1310, LW the same)."""
     grass = asset_mgr.get_tile_by_name("grass")
     lava = asset_mgr.get_tile_by_name("lava")
@@ -163,9 +149,9 @@ def test_lava_burns_on_the_step_onto_it_not_off_it(pygame_setup, asset_mgr):
 def test_overworld_pass_turn_consumes_turn_without_standing_effect(
     pygame_setup, asset_mgr
 ):
-    """Java GameScreen.java:624-628: the pass key finishes the turn at the
-    party's tile. LairWare applies terrain only on the step onto it
-    (ValidDir, UltimaMain.c:3169-3220), so passing on a field does nothing."""
+    """The pass key finishes the turn at the party's tile. LairWare applies
+    terrain only on the step onto it (ValidDir, UltimaMain.c:3169-3220), so
+    passing on a field does nothing."""
     grass = asset_mgr.get_tile_by_name("grass")
     poison_field = grass.__class__(  # a walkable, rule-"poison" field tile
         index=200, name="poison_field", rule="poison"
@@ -270,8 +256,7 @@ def test_town_pass_turn_consumes_turn_without_standing_effect(
     assert all(m.hp == 100 for m in party.members)
 
 
-# --- applyEffect port (Party.java:279-283 + 342-368 unconditional;
-#     Party.java:285-306 rolled, combat-only) ---
+# --- apply_effect (unconditional) and apply_effect_rolled (combat-only) ---
 
 
 def test_lava_effect_flat_50_and_mark_of_fire_immunity():
@@ -327,8 +312,8 @@ def test_gremlins_effect_food_minus_two_per_member():
     assert party.members[1].food == 0  # floored at 0
 
 
-def test_rolled_party_overload_keeps_the_java_dice():
-    """Party.java:285-306 (combat-only) — 1-in-2 LAVA/GREMLINS, 1-in-5 POISON."""
+def test_rolled_form_keeps_its_dice():
+    """Combat-only — 1-in-2 LAVA/GREMLINS, 1-in-5 POISON."""
     party = make_party()
     party.members[0].food = 5
     party.members[1].food = 5
@@ -374,7 +359,7 @@ def test_none_and_electricity_effects_are_no_ops():
     assert all(m.food == 7 for m in party.members)
 
 
-# --- Energy-field passage (BaseMap.java:719-744) ---
+# --- Energy-field passage ---
 
 
 def test_energy_field_passes_only_when_every_member_marked(asset_mgr):
@@ -395,8 +380,8 @@ def test_energy_field_passes_only_when_every_member_marked(asset_mgr):
 
 
 def test_fire_field_keeps_any_marked_passage(asset_mgr):
-    """Java gate is the rule attribute, not the walkable flag: fire fields
-    (walkable, dispelable) keep the ANY-marked (BaseMap.java:719-744)
+    """The gate is the rule attribute, not the walkable flag: fire fields
+    (walkable, dispelable) keep the ANY-marked
     passage; the all-marked refusal is the ENERGY field specifically."""
     grass = asset_mgr.get_tile_by_name("grass")
     fire = asset_mgr.get_tile_by_name("fire")
@@ -580,12 +565,12 @@ def test_town_force_field_all_marked_passes(pygame_setup, asset_mgr):
     assert all(m.hp == 100 for m in tw.party.members)
 
 
-# --- Dungeon fields, pit traps (DungeonScreen.java:1040-1103) ---
+# --- Dungeon fields, pit traps ---
 
 
 def test_dungeon_blocks_wall_and_energy_field():
-    """Java blocks only WALL and FIELD_ENERGY; the Mark of Force does not
-    open dungeon energy fields (DungeonScreen.move has no Force branch)."""
+    """Dungeons block only WALL and FIELD_ENERGY; the Mark of Force does not
+    open dungeon energy fields."""
     dmap = make_dmap()
     dmap.set_tile(5, 4, 0, DungeonTile.FIELD_ENERGY)
     party = make_party()

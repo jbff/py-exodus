@@ -1,19 +1,11 @@
-"""Peer Gem (P) command parity on the overworld and in towns.
+"""Peer Gem (P) on the overworld and in towns.
 
-Java truth:
-- ``exodus/GameScreen.java:1076-1087`` — ``peerGem()`` scans the party in
-  order, uses the FIRST member holding gems, decrements that member's gems,
-  logs ``"Peer at a Gem!"`` and swaps input to ``PeerGemInputAdapter``; when
-  no member has gems it logs ``"Thou dost have no gems!"``. No member prompt
-  is raised (P never routes through SecondaryInputProcessor).
-- ``exodus/GameScreen.java:1114-1152`` — the adapter renders the map-view
-  image and sets ``gameTimer.active = False``; ANY key closes the view and
-  restores the timer, with no turn passing while the view is up.
-- ``exodus/GameScreen.java:604-605`` + ``628`` — P has no early return, so
-  the press itself consumes a turn (finishTurn) with or without gems, before
-  the view opens.
-- Dungeon P is LairWare dPeer (user ruling 2026-11-26), not Java's
-  minimap toggle; covered by test_dungeon_peer.
+- P asks whose gem (LairWare PeerGem), spends it and opens the view.
+- The view stops the game timer; ANY key closes it and restores the
+  timer, with no turn passing while the view is up.
+- The P press itself consumes a turn, before the view opens.
+- Dungeon P is LairWare dPeer (user ruling 2026-11-26); covered by
+  test_dungeon_peer.
 - The picture is LairWare DrawMiniMap (UltimaGraphics.c:1433-1495): the
   whole map from shrunken real tiles in the map pane only, people and
   monsters at their places, the party in a blinking YELLOW box (see
@@ -127,7 +119,7 @@ def test_gem_view_exit_consumes_no_turn(ow, sample_party, monkeypatch):
     assert ow.gem_view_active is True
     finish_calls = []
     monkeypatch.setattr(ow, "_finish_turn", lambda *a, **k: finish_calls.append(1))
-    # Any key closes the view (GameScreen.java:1146-1152) with no turn.
+    # Any key closes the view with no turn.
     key(ow, pygame.K_RETURN)
     assert ow.gem_view_active is False
     assert finish_calls == []

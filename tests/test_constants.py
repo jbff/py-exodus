@@ -130,8 +130,8 @@ def test_status():
 
 
 def test_race_is_spelled_bobbit_and_old_saves_still_load():
-    """LairWare's race list (and the original manual) reads Bobbit; the Java
-    port's "Bobit" was a typo (user ruling 2026-11-22). Saves written with
+    """LairWare's race list (and the original manual) reads Bobbit ("Bobit"
+    was an old typo, user ruling 2026-11-22). Saves written with
     the old spelling still load."""
     from py_exodus.constants import Race
     from py_exodus.entities.character import Character

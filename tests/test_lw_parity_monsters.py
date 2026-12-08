@@ -255,8 +255,7 @@ def test_whirlpool_single_lairware_start(overworld):
         WhirlDX = *(*gCurrentMap + mapLength + 3);
         WhirlDY = *(*gCurrentMap + mapLength + 4);
 
-    Sosaria has one whirlpool, starting at (47, 17) heading (+1, +1); the
-    port (Java) had two, at (50, 13) and (17, 48).
+    Sosaria has one whirlpool, starting at (47, 17) heading (+1, +1).
     """
     ow = overworld(20, 20, clear=False)
     wps = _whirlpools(ow)
@@ -463,7 +462,7 @@ def test_pushsosaria_keeps_monsters_and_whirlpool_through_ambrosia(overworld):
 
     The engulfing whirlpool is moved to (2, 62) and the Sosaria map, with
     its monsters and the whirlpool, is put aside and brought back on the
-    return. The port re-seeded fresh wanderers and Java's whirlpools.
+    return.
     """
     from py_exodus.world import portal_entry
 
@@ -492,7 +491,7 @@ def test_putsosaria_saves_every_monster(overworld, monkeypatch, tmp_path):
             *(*gCurrentMon + mark) = Monsters[mark];
 
     The whole 32-slot monster table and the whirlpool (place and heading)
-    are saved; the port (Java) kept only the first 8 creatures.
+    are saved.
     """
     from py_exodus import save_system
 
@@ -515,8 +514,8 @@ def test_putsosaria_saves_every_monster(overworld, monkeypatch, tmp_path):
     assert tuple(_whirlpools(ow2)[0]["dir"]) == (-1, 0)
 
 
-def test_restore_old_save_block_with_two_java_whirlpools(overworld):
-    """Old saves (before batch M) hold Java's two whirlpools without a
+def test_restore_old_save_block_with_two_whirlpools(overworld):
+    """Old saves (before batch M) hold two whirlpools without a
     heading and no ``wander`` flags. They still load: the first whirlpool is
     LairWare's one (heading (+1, +1), the map resource's), the second is
     dropped, and every monster hunts (0xC0, as LairWare's monsters out
@@ -573,8 +572,7 @@ def test_movemonsters_ambrosia_horse_and_jester_hunt(pygame_setup, asset_mgr, mo
     byte 0xC0, the two horses (tile 10) and the jester (tile 17) included.
     MoveMonsters (UltimaMisc.c:1276-1330) sends 0xC0 to ``goto moveoutside``:
     the monster steps toward the party and a step onto it starts the fight
-    (AttackCode). User ruling Q29: follow LairWare (the port, after Java, let
-    them wander without ever attacking)."""
+    (AttackCode). User ruling Q29: follow LairWare."""
     from py_exodus.screens.overworld import OverworldScreen
 
     ow = OverworldScreen(party=_party(), map_id=13, asset_mgr=asset_mgr, random_encounters=False)

@@ -475,8 +475,7 @@ def test_hpsubtract_exactly_zero_hp_is_dead():
             Player[rosNum][27] = 0;
             Player[rosNum][17] = 'D';
 
-    A blow that leaves a member at exactly 0 HP kills them (the port, after
-    Java, killed only below 0). One that leaves 1 HP does not. Both the
+    A blow that leaves a member at exactly 0 HP kills them. One that leaves 1 HP does not. Both the
     party chokepoint and the combat fallback for bare characters follow it.
     """
     from py_exodus.combat.resolver import _deal_monster_damage_to_member

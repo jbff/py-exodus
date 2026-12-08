@@ -1,13 +1,10 @@
-"""Task 14 parity tests: character creation, Lord British, roster, shrine gold.
+"""Character creation, Lord British, roster, shrine gold.
 
-Java truth:
-- exodus/ManagePartyScreen.java:165-199,355-367 (stat sliders 5-25, total <= 50
-  reject, health/food/gold = 150); the starting kit is
-  LairWare's readied Dagger and Cloth (UltimaMain.c:814-817)
-- exodus/SecondaryInputProcessor.java:179-202 (no resurrection, talking-member
-  only level advance)
-- objects/SaveGame.java:394-433 (Mark-of-Kings gate at expLvl >= 5), 164-169
-  (default start 45,19), binary marks order [KINGS, FIRE, SNAKE, FORCE]
+- stats 5-25, total <= 50 or rejected, health/food/gold = 150; the
+  starting kit is an unreadied Dagger and Cloth
+- Lord British: no resurrection, level advance of the talking member only
+- Mark-of-Kings gate at level 5; default start; marks order [KINGS, FIRE,
+  SNAKE, FORCE]
 """
 from __future__ import annotations
 
@@ -119,8 +116,7 @@ class TestCreationParity:
 
     def test_over_budget_allocation_rejected(self, pygame_setup, asset_mgr):
         """Total > 50 is rejected: nothing is committed and the wizard
-        restarts the stat prompts (ManagePartyScreen.java:176-180 refuses the
-        apply and keeps the allocation UI open)."""
+        restarts the stat prompts."""
         scr = RosterScreen(asset_mgr=asset_mgr)
         before = len(scr.roster)
         scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c))
@@ -139,7 +135,7 @@ class TestCreationParity:
 
         # No character was committed
         assert len(scr.roster) == before
-        # Rejection was reported, quoting the Java budget rule
+        # Rejection was reported, quoting the budget rule
         assert any("exceed maximum" in h.lower() or "exceeds" in h.lower() for h in scr.text_log.history)
         # Wizard re-prompts for Strength so the player can fix the allocation
         assert scr.text_log.is_waiting_for_input
@@ -185,9 +181,7 @@ class TestCreationParity:
 # (a2) Sex = Other (original-rules deviation, user-directed)
 # --------------------------------------------------------------------------- #
 class TestSexOther:
-    """Sex = Other reinstated (original game rule; Java's SexType only has
-    Male/Female — this is a user-directed original-rules deviation, kept
-    behind a document-in-code marker at the Sex enum and creation prompt)."""
+    """Sex = Other is offered (original game rule)."""
 
     def test_wizard_sex_prompt_offers_other(self, pygame_setup, asset_mgr):
         scr = RosterScreen(asset_mgr=asset_mgr)
@@ -244,7 +238,7 @@ class TestLordBritish:
         town = self._town(party)
         town._interact_lord_british(speaker=party.members[1])
 
-        # Java SecondaryInputProcessor.java:190-197 — no resurrection at all
+        # No resurrection at all
         assert dead.status == Status.DEAD
         assert dead.hp == 0
         assert not any("resurrect" in h.lower() for h in town.text_log.history)
@@ -422,9 +416,8 @@ class TestMaxMpLoadSemantics:
 # (h) Default new-game start position — (44, 20)
 # --------------------------------------------------------------------------- #
 class TestDefaultStartPosition:
-    # USER-DIRECTED NIT (2026-11-15): a new party's starting X,Y on Sosaria is
-    # one square south and one more square west of the Java default (45, 19)
-    # (SaveGame.java:164-169), landing at (44, 20) — still a grass tile.
+    # USER-DIRECTED NIT (2026-11-15): a new party starts at (44, 20) on
+    # Sosaria — a grass tile.
     def test_default_party_starts_at_44_20(self):
         from py_exodus.entities.party import Party
 
@@ -435,9 +428,9 @@ class TestDefaultStartPosition:
         scr = RosterScreen(asset_mgr=None)
         assert (scr.party.x, scr.party.y) == (44, 20)
 
-    def test_party_from_dict_without_xy_keeps_java_fallback(self):
-        """The save-load fallback for party.json with no recorded x/y stays
-        Java-true at (45, 19) (SaveGame.java:164-169) — a legacy-recovery path,
+    def test_party_from_dict_without_xy_keeps_the_old_start(self):
+        """The save-load fallback for party.json with no recorded x/y is
+        (45, 19) — a legacy-recovery path,
         not a new-game spawn; the fresh-Journey default is (44, 20) per the
         USER-DIRECTED NIT (2026-11-15)."""
         p = Party.from_dict({"members": []})
@@ -449,11 +442,8 @@ class TestDefaultStartPosition:
 # (i) Starting spell points: original-rules parity (user-directed deviation)
 # --------------------------------------------------------------------------- #
 class TestStartingMana:
-    """Java's creator (ManagePartyScreen.java) never touches mana, so created
-    casters started at 0 MP and the first endTurn meal tick made it look like
-    "starting with 1". The C64 original starts a caster with spell points
-    equal to the max from the CharacterRecord.getMaxMana formula
-    (SaveGame.java:340-376); non-casters (mp capability 0) start at 0."""
+    """The C64 original starts a caster with spell points equal to its
+    computed max; non-casters (mp capability 0) start at 0."""
 
     def test_created_wizard_starts_with_computed_max_mp(self, pygame_setup, asset_mgr):
         scr = RosterScreen(asset_mgr=asset_mgr)
@@ -489,8 +479,8 @@ class TestStartingMana:
         assert c.mp == 0
 
     def test_no_default_starter_party_exists(self):
-        """User ruling (2026-11-09): the default/starter party is removed —
-        Java ships none, so Python must not keep helper factories for one."""
+        """User ruling (2026-11-09): the default/starter party is removed, so
+        there must be no helper factories for one."""
         import py_exodus.screens.roster_screen as roster_mod
         import py_exodus.screens.start as start_mod
 

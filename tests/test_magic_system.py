@@ -325,7 +325,7 @@ def test_spell_result_executed_classification(asset_mgr, conflict_map, monkeypat
     branches ran); the cast_spell pre-execution gates return executed=False."""
     import py_exodus.combat.magic as magic
 
-    # Direct-API mana refusal (SpellUtil.java:57): pre-execution, executed=False
+    # Direct-API mana refusal: pre-execution, executed=False
     poor = Character("Broke", "M", Race.FUZZY, Profession.WIZARD, intelligence=50, mp=0)
     res = cast_spell(Spell.MITTAR, caster=poor, target_dir=Direction.NORTH)
     assert not res.success
@@ -439,8 +439,8 @@ def test_repond_against_orcs_free_spell(asset_mgr, conflict_map, monkeypatch):
 
 
 def test_repond_spares_non_orc_goblinoids(asset_mgr, conflict_map, monkeypatch):
-    """Java's goblinoid set is the single tile "orc" — gremlins/trolls/goblins
-    are spared (SpellUtil.spellRepond:462)."""
+    """The goblinoid set is the single tile "orc" — gremlins/trolls/goblins
+    are spared."""
     import py_exodus.combat.magic as magic
     from py_exodus.entities.defs import CreatureDef
 
@@ -502,7 +502,7 @@ def test_arena_action_cast_integration(asset_mgr, conflict_map):
 
 
 def test_exploration_spells_outside_combat():
-    """LORUM/LUMINAE flip the boolean torch flag (SpellUtil.java:89-94, 161-163),
+    """LORUM/LUMINAE flip the boolean torch flag,
     DAG LORUM (LW case 8, wizard I) feeds nobody, and
     the dungeon spells are Dungeon-state operations — party fields are never
     mutated outside a dungeon (old torch_duration / dungeon_level writes are
@@ -524,7 +524,7 @@ def test_exploration_spells_outside_combat():
     assert cleric.food == 10
     assert wizard.food == 10
 
-    # Dungeon spells are no-ops outside a dungeon (Java's location masks
+    # Dungeon spells are no-ops outside a dungeon (their location masks
     # keep them off the surface — they are only reachable there)
     res_up = cast_spell(Spell.REC_SU, caster=party.members[0], party=party)
     assert res_up.success
@@ -537,8 +537,8 @@ def test_exploration_spells_outside_combat():
 
 
 def test_teleport_spell_in_combat(asset_mgr, conflict_map):
-    """DAG_ACRON is world-map only (Constants.locationMask 0x01) and cannot
-    blink in combat; Java's spellBlink logs "Outdoors only!" off the surface."""
+    """DAG_ACRON is world-map only (location mask 0x01) and cannot
+    blink in combat."""
     party = Party()
     wiz = Character("Wiz", "M", Race.FUZZY, Profession.WIZARD, intelligence=50, mp=50)
     party.add_member(wiz)
@@ -587,8 +587,7 @@ def test_directional_spell_miss_in_combat(asset_mgr, conflict_map):
     res = cast_spell(Spell.MITTAR, caster=party.members[0], target_dir=Direction.EAST, arena=arena)
     assert res.success
     assert res.damage == 0
-    # Java castAt: no creature on the ray → NONE silently (Utils.java:813-820);
-    # the old "{spell} fired east into empty space." line was invented.
+    # No creature on the ray.
     # C64: the spell's name, then FAILED! when the bolt finds nothing.
     assert res.message == "MITTAR\nFAILED!"
 
@@ -887,14 +886,14 @@ def test_appar_unem_disarms_and_gets_chest():
     cleric = Character("Bishop", "M", Race.BOBBIT, Profession.CLERIC, wisdom=50, mp=50)
     party.add_member(cleric)
 
-    # Place a chest at the party's own tile (Java getChest scans exactly cx == x && cy == y)
+    # Place a chest at the party's own tile (only that exact tile is looked at)
     party.dynamic_objects.append({"tile": "chest", "x": 10, "y": 10})
     assert len(party.dynamic_objects) == 1
 
     # Seeded so the GBC 25% fizzle roll (menucmd.c:1311-1313) is a pass:
     # seed 19's first randrange(256) draw is 22 (22 & 0x03 != 0).
     with seeded_random_state(19):
-        # Cast APPAR_UNEM (direction prompted then ignored by Java)
+        # Cast APPAR_UNEM (no direction)
         res = cast_spell(Spell.APPAR_UNEM, caster=cleric, party=party, target_dir=Direction.SOUTH)
         assert res.success is True
         assert "GOLD+" in res.message
@@ -955,15 +954,14 @@ def test_appar_unem_gbc_25pct_failure_seeded():
 
 
 def test_appar_unem_prompt_flow_never_asks_direction():
-    """USER RULING 2026-11-11: APPAR_UNEM gets no direction prompt. Java asks
-    "Direction?" then ignores the answer (SpellInputProcessor.java:52-61) —
-    the ruling removes the prompt, so selecting the spell dispatches straight
-    to the caster's-tile chest effect (SpellUtil.java:140-148).
+    """USER RULING 2026-11-11: APPAR_UNEM gets no direction prompt, so
+    selecting the spell dispatches straight
+    to the caster's-tile chest effect.
 
     The chest is at the party's tile, so the GBC 25% fizzle roll
     (menucmd.c:1311-1313, rand(256) & 0x03) would fire stochastically; the
     randrange stub (1 & 0x03 == 1) pins the fizzle off so the test is purely
-    about the prompt flow (mirrors test_sanctu_heals_java_range)."""
+    about the prompt flow (mirrors test_sanctu_heal_range)."""
     import py_exodus.combat.magic as magic
     from py_exodus.combat.magic import prompt_cast_party
     from py_exodus.ui.text_log import TextLog
@@ -989,7 +987,7 @@ def test_appar_unem_prompt_flow_never_asks_direction():
     assert len(party.dynamic_objects) == 0
 
 
-# --- Task 11: exact Java spell-table rows (audit Part 1) ---
+# --- Exact spell-table rows ---
 
 def test_sanctu_heals_c64_range():
     """C64 Sanctu ($5668): rand(20) + 10 + carry = 11-30, capped at missing HP
@@ -1026,8 +1024,8 @@ def test_sanctu_heals_c64_range():
 
 
 def test_mentar_max_damage_floor_gone(asset_mgr, conflict_map):
-    """Java castAt (Utils.java:816-828): minDamage >= maxDamage → damage is
-    maxDamage; there is no max(32, int) floor (SpellUtil.java:108-110)."""
+    """minDamage >= maxDamage → damage is
+    maxDamage; there is no max(32, int) floor."""
     party = Party()
     wiz = Character("Wiz", "M", Race.FUZZY, Profession.WIZARD, intelligence=15, mp=50)
     party.add_member(wiz)
@@ -1067,8 +1065,7 @@ def test_mentar_damage_is_intell(asset_mgr, conflict_map, monkeypatch):
 
 
 def test_zxkuqyb_kill_roll_per_monster(asset_mgr, conflict_map, monkeypatch):
-    """USER-DIRECTED RULING (2026-11-15): ZXKUQYB keeps no BUG — Java's
-    hp*(3/4)==0 quirk is not carried. Per LW UltimaSpellCombat.c:355
+    """USER-DIRECTED RULING (2026-11-15): ZXKUQYB keeps no BUG. Per LW UltimaSpellCombat.c:355
     BigDeath(255) + :475-495, each living monster is destroyed on its own
     75% kill roll ((RandNum(0,255)&0x03)!=0) routed through the lethal
     take_damage(m.hp) kill path; a failed roll leaves it untouched (no
@@ -1144,8 +1141,7 @@ def test_unspeakable_is_lairware_bigdeath(asset_mgr, conflict_map, monkeypatch):
     """LairWare casts UNSPEAKABLE (the Wizard's nameless P spell) as
     BigDeath(255) like ZXKUQYB (UltimaSpellCombat.c:247, 475-495; user ruling
     2026-11-22): each living monster dies on its own 75% roll
-    ((RandNum(0,255)&0x03)!=0) or is left untouched. Java's 1/2-kill,
-    hp-23 and hp/2 branches are gone."""
+    ((RandNum(0,255)&0x03)!=0) or is left untouched."""
     import py_exodus.combat.magic as magic
 
     party = Party()
@@ -1163,7 +1159,7 @@ def test_unspeakable_is_lairware_bigdeath(asset_mgr, conflict_map, monkeypatch):
 
 def test_dag_lorum_sets_long_light_in_dungeon():
     """LW UltimaSpellCombat.c:227-230: Dag Lorum sets gTorch = 250 (user
-    ruling Q21 replaced Java's PABULUM food spell)."""
+    ruling Q21)."""
     from py_exodus.world.dungeon import DungeonState
     from py_exodus.world.map import DungeonMap
 
@@ -1179,8 +1175,8 @@ def test_dag_lorum_sets_long_light_in_dungeon():
 
 
 def test_fulgar_ignores_fire_resists(asset_mgr, conflict_map):
-    """LW Projectile(chnum, 75) (UltimaSpellCombat.c:209) has no resistance:
-    Java's castAt fire-resist (Utils.java:815-820) is gone."""
+    """LW Projectile(chnum, 75) (UltimaSpellCombat.c:209) has no
+    resistance."""
     from py_exodus.entities.defs import CreatureDef
 
     party = Party()
@@ -1204,9 +1200,8 @@ def test_fulgar_ignores_fire_resists(asset_mgr, conflict_map):
 
 
 def test_spell_projectiles_pass_walls(asset_mgr, conflict_map):
-    """Spell projectiles trace with weaponCanAttackThroughObjects=true
-    (Utils.animateMagicAttack) — a wall between caster and target does not
-    stop the bolt (resolver.py:152-159)."""
+    """Spell projectiles pass through objects — a wall between caster and
+    target does not stop the bolt."""
     from py_exodus.assets import TileDef
 
     party = Party()

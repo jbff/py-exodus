@@ -140,8 +140,7 @@ def test_dungeon_hazard_wind_trap_and_gremlins(asset_mgr, party, test_dmap):
     state = DungeonState(test_dmap, start_x=1, start_y=1, start_z=0, start_dir=Direction.SOUTH, party=party)
     state.is_torch_on = True
 
-    # Step forward onto (1, 2) WIND_TRAP — Java DungeonScreen.java:1080-1085
-    # sets the torch boolean off (no torchduration bookkeeping in Java).
+    # Step forward onto (1, 2) WIND_TRAP: the torch goes out.
     state.move_forward()
     evt1 = state.take_fixture()  # LW dungeonmech after the step (D-12)
     assert evt1.type == DungeonEventType.WIND_TRAP

@@ -2,27 +2,23 @@
 
 USER RULING (2026-12-02): no spell menu; the C64 prompts (Cast by whom?-,
 SPELL TYPE W/C-, CLERIC SPELL- / WIZARD SPELL-, M.P. TOO LOW!, HEAL WHOM?-).
-Older notes below:
+The letters:
 
 USER-DIRECTED RULING (2026-11-15): fixed spell letters (B=APPAR_UNEM always);
-availability refused at attempt — supersedes the Java getCastables letter
-compaction (Constants.java:751-762) adopted 2026-11-14.
+availability refused at attempt.
 
-The menu lists the discipline's FULL fixed set (all 16 spells, name + the
-enum's fixed ``code`` + MP cost); letters NEVER move with mana or context.
+Each discipline has its FULL fixed set (all 16 spells, name + the enum's
+fixed ``code`` + MP cost); letters NEVER move with mana or context.
 Availability is refused AT ATTEMPT via :func:`letter_resolution`:
 
-- a letter whose spell fails ``canCastLocation(context)`` (Constants.java
-  :779-781 — the masks live on, but they classify refusals now instead of
-  filtering) -> "NOT HERE!", NOT executed (no cast, no mana), the menu
-  disarms and the caster stays active;
-- an unaffordable letter is offered too; the prompt layer refuses AT LETTER
-  SELECTION (F2 amendment 2026-11-15) with the canonical MP string — BEFORE
-  any "Direction?"/"On who?" prompt; the menu never filters on mana, and
-  ``cast_spell``'s prevalidation stays for direct-API callers;
-- any key outside the discipline's fixed A-P codes -> Java's canonical
-  "Not a spell!" + disarm (SpellInputProcessor.java:69-72 behavior retained
-  for unknown letters).
+- a letter whose spell cannot be cast in the current place (its location
+  mask) -> "NOT HERE!", NOT executed (no cast, no mana), and the caster
+  stays active;
+- an unaffordable letter is refused AT LETTER SELECTION (F2 amendment
+  2026-11-15) with the canonical MP string — BEFORE any direction or
+  target prompt; ``cast_spell``'s prevalidation stays for direct-API
+  callers;
+- any key outside the discipline's fixed A-P codes -> "Not a spell!".
 
 The expectations here are recomputed independently from the LIVE enum
 attributes (declaration order gives each discipline its original-game
@@ -46,7 +42,7 @@ from py_exodus.spell_menu import (
     spell_menu_entries,
 )
 
-#: Java MapType.val values (Constants.java:248-257) for independent recompute.
+#: The map-type bit values, for independent recompute.
 _MAP_MASKS = {
     "world": 0x01,
     "combat": 0x02,
@@ -181,7 +177,7 @@ def test_letter_resolution_refuses_bad_context_spells(context):
 def test_letter_resolution_headline_cases():
     """The pinned refusals the consumers and play tests lean on."""
     entries = spell_menu_entries("cleric")
-    # APPAR_UNEM (mask 0x0D, no combat bit — Constants.java:710) in combat
+    # APPAR_UNEM (mask 0x0D, no combat bit) in combat
     out, refusal = letter_resolution(entries, "B", "combat")
     assert refusal is None and out is not None and not castable_here(out, "combat")
     # ...but attemptable in world
@@ -199,8 +195,7 @@ def test_letter_resolution_unknown_context_raises():
 
 def test_letter_resolution_unknown_letter_is_not_a_spell():
     """Out-of-list keys (digits, or any letter not on the fixed A-P list)
-    take Java's retained unknown-letter branch: "Not a spell!" (SpellInput
-    Processor.java:69-72). With FIXED per-discipline A-P lists every letter
+    get "Not a spell!". With FIXED per-discipline A-P lists every letter
     A-P is on the list, so only non-code keys can land here."""
     entries = spell_menu_entries("cleric")
     for key in ("1", "Z", "Q", "5", "aB"):
@@ -212,8 +207,8 @@ def test_letter_resolution_unknown_letter_is_not_a_spell():
 
 
 def test_wizard_letters_refuse_their_own_contexts():
-    """Wizard fixed codes: DAG_ACRON=G is world-only (mask 0x01,
-    Constants.java:699) — "NOT HERE!" in combat; REPOND=A is combat-only."""
+    """Wizard fixed codes: DAG_ACRON=G is world-only (mask 0x01) — "NOT
+    HERE!" in combat; REPOND=A is combat-only."""
     entries = spell_menu_entries("wizard")
     out, refusal = letter_resolution(entries, "G", "combat")
     assert refusal is None and out is not None and not castable_here(out, "combat")
@@ -221,9 +216,9 @@ def test_wizard_letters_refuse_their_own_contexts():
     assert refusal is None and out is not None and not castable_here(out, "world")
 
 
-def test_map_type_masks_match_java():
-    """The context masks the classification recompute uses mirror Java's
-    MapType.val (Constants.java:248-257); guard the py constants against drift."""
+def test_map_type_masks():
+    """Guard the map-type bit values the classification recompute uses
+    against drift."""
     assert MapType.WORLD.mask == 0x01
     assert MapType.COMBAT.mask == 0x02
     assert MapType.CITY.mask == 0x04
@@ -390,83 +385,78 @@ def test_letter_casts_the_fixed_spell_and_prints_its_name():
     assert party.members[0].character.hp > 1
 
 
-# --- Task 7: context-availability audit — the ruling re-read -----------------
+# --- Context-availability audit -----------------
 #
-# Java truth for every spell row: Constants.java:693-726 (Spell enum; the
-# professions' bit values are Constants.java:579-589: BARBARIAN 0x001,
-# DRUID 0x002, ALCHEMIST 0x004, RANGER 0x008, FIGHTER 0x010, WIZARD 0x020,
-# THIEF 0x040, LARK 0x080, ILLUSIONIST 0x100, CLERIC 0x200, PALADIN 0x400),
-# and the map-type bit values are Constants.java:248-257 (world 0x01,
-# combat 0x02, city 0x04, dungeon 0x08). canCastLocation (Constants.java
-# :779-781) is ``(mt.val() & locationMask) > 0``.
+# The professions' bit values: BARBARIAN 0x001, DRUID 0x002, ALCHEMIST
+# 0x004, RANGER 0x008, FIGHTER 0x010, WIZARD 0x020, THIEF 0x040, LARK
+# 0x080, ILLUSIONIST 0x100, CLERIC 0x200, PALADIN 0x400; the map-type bit
+# values: world 0x01, combat 0x02, city 0x04, dungeon 0x08. A spell can
+# be cast where ``(map type & location_mask) > 0``.
 #
 # USER-DIRECTED RULING (2026-11-15): fixed spell letters (B=APPAR_UNEM
-# always); availability refused at attempt — supersedes the Java
-# getCastables letter compaction (Constants.java:751-762) adopted
-# 2026-11-14. The masks NO LONGER filter the menu (getCastables' alphabet
-# compaction is superseded); they classify ATTEMPT refusals via
-# letter_resolution. This section re-pins the masks against Java and
-# asserts the per-context CLASSIFICATION.
+# always); availability refused at attempt. The masks classify ATTEMPT
+# refusals via letter_resolution. This section pins the masks and asserts
+# the per-context CLASSIFICATION.
 
-#: Java Constants.java:693-724, transcribed row by row (name, cost,
-#: castable_mask, location_mask) in Spell enum declaration order. The masks
-#: are the Java expressions evaluated: 0x0AE = ALCHEMIST|DRUID|LARK|RANGER|WIZARD,
+#: Row by row (name, cost, castable_mask, location_mask) in Spell enum
+#: declaration order. The masks:
+#: 0x0AE = ALCHEMIST|DRUID|LARK|RANGER|WIZARD,
 #: 0x0A6 = ALCHEMIST|DRUID|LARK|WIZARD, 0x020 = WIZARD alone,
 #: 0x70A = CLERIC|ILLUSIONIST|PALADIN|RANGER|DRUID, 0x702 = CLERIC|ILLUSIONIST|PALADIN|DRUID,
 #: 0x200 = CLERIC alone; locations 0x02 combat, 0x08 dungeon, 0x01 world,
 #: 0x0D city|world|dungeon, 0x05 world|city, 0xff everywhere.
-_JAVA_SPELLS = [
-    ("REPOND", 0, 0x0AE, 0x02),  # Constants.java:693
-    ("MITTAR", 5, 0x0AE, 0x02),  # Constants.java:694
-    ("LORUM", 10, 0x0AE, 0x08),  # Constants.java:695
-    ("DOR_ACRON", 15, 0x0AE, 0x08),  # Constants.java:696
-    ("SUR_ACRON", 20, 0x0AE, 0x08),  # Constants.java:697
-    ("FULGAR", 25, 0x0AE, 0x02),  # Constants.java:698
-    ("DAG_ACRON", 30, 0x0AE, 0x01),  # Constants.java:699
-    ("MENTAR", 35, 0x0AE, 0x02),  # Constants.java:700
-    ("PABULUM", 40, 0x0A6, 0xFF),  # Constants.java:701
-    ("FAL_DIVI", 45, 0x0A6, 0xFF),  # Constants.java:702
-    ("NOXUM", 50, 0x020, 0x02),  # Constants.java:703
-    ("DECORP", 55, 0x020, 0x02),  # Constants.java:704
-    ("ALTAIR", 60, 0x020, 0xFF),  # Constants.java:705
-    ("DAG_MENTAR", 65, 0x020, 0x02),  # Constants.java:706
-    ("NECORP", 70, 0x020, 0x02),  # Constants.java:707
-    ("UNSPEAKABLE", 75, 0x020, 0x02),  # Constants.java:708
-    ("PONTORI", 0, 0x70A, 0x02),  # Constants.java:709
-    ("APPAR_UNEM", 5, 0x70A, 0x0D),  # Constants.java:710
-    ("SANCTU", 10, 0x70A, 0xFF),  # Constants.java:711
-    ("LUMINAE", 15, 0x70A, 0x08),  # Constants.java:712
-    ("REC_SU", 20, 0x70A, 0x08),  # Constants.java:713
-    ("REC_DU", 25, 0x70A, 0x08),  # Constants.java:714
-    ("LIB_REC", 30, 0x70A, 0x08),  # Constants.java:715
-    ("ALCORT", 35, 0x70A, 0xFF),  # Constants.java:716
-    ("SEQUITU", 40, 0x70A, 0x08),  # Constants.java:717
-    ("SOMINAE", 45, 0x702, 0x08),  # Constants.java:718
-    ("SANCTU_MANI", 50, 0x702, 0xFF),  # Constants.java:719
-    # Constants.java:720 has 0x05; the dungeon bit is LairWare's
+_SPELL_ROWS = [
+    ("REPOND", 0, 0x0AE, 0x02),
+    ("MITTAR", 5, 0x0AE, 0x02),
+    ("LORUM", 10, 0x0AE, 0x08),
+    ("DOR_ACRON", 15, 0x0AE, 0x08),
+    ("SUR_ACRON", 20, 0x0AE, 0x08),
+    ("FULGAR", 25, 0x0AE, 0x02),
+    ("DAG_ACRON", 30, 0x0AE, 0x01),
+    ("MENTAR", 35, 0x0AE, 0x02),
+    ("PABULUM", 40, 0x0A6, 0xFF),
+    ("FAL_DIVI", 45, 0x0A6, 0xFF),
+    ("NOXUM", 50, 0x020, 0x02),
+    ("DECORP", 55, 0x020, 0x02),
+    ("ALTAIR", 60, 0x020, 0xFF),
+    ("DAG_MENTAR", 65, 0x020, 0x02),
+    ("NECORP", 70, 0x020, 0x02),
+    ("UNSPEAKABLE", 75, 0x020, 0x02),
+    ("PONTORI", 0, 0x70A, 0x02),
+    ("APPAR_UNEM", 5, 0x70A, 0x0D),
+    ("SANCTU", 10, 0x70A, 0xFF),
+    ("LUMINAE", 15, 0x70A, 0x08),
+    ("REC_SU", 20, 0x70A, 0x08),
+    ("REC_DU", 25, 0x70A, 0x08),
+    ("LIB_REC", 30, 0x70A, 0x08),
+    ("ALCORT", 35, 0x70A, 0xFF),
+    ("SEQUITU", 40, 0x70A, 0x08),
+    ("SOMINAE", 45, 0x702, 0x08),
+    ("SANCTU_MANI", 50, 0x702, 0xFF),
+    # The dungeon bit is LairWare's
     # (UltimaSpellCombat.c:322-327 DrawMiniDng, user ruling 2026-11-26).
     ("VIEDA", 55, 0x200, 0x0D),
-    ("EXCUUN", 60, 0x200, 0x02),  # Constants.java:721
-    ("SURMANDUM", 65, 0x200, 0xFF),  # Constants.java:722
-    ("ZXKUQYB", 70, 0x200, 0x02),  # Constants.java:723
-    ("ANJU_SERMANI", 75, 0x200, 0xFF),  # Constants.java:724
+    ("EXCUUN", 60, 0x200, 0x02),
+    ("SURMANDUM", 65, 0x200, 0xFF),
+    ("ZXKUQYB", 70, 0x200, 0x02),
+    ("ANJU_SERMANI", 75, 0x200, 0xFF),
 ]
 
 
-def test_spell_enum_masks_match_java_every_row():
-    """Every Spell row's cost/castable_mask/location_mask equals Java's
-    Constants.java:693-724 — name AND declaration order included (the
-    declaration order fixes each discipline's alphabetical A-P codes)."""
+def test_spell_enum_masks_every_row():
+    """Every Spell row's cost/castable_mask/location_mask equals the table
+    above — name AND declaration order included (the declaration order
+    fixes each discipline's alphabetical A-P codes)."""
     # LairWare batch P (ledger P-12, P-13): a Ranger may cast wizard I/J and
     # cleric J (UltimaSpellCombat.c:42-118, MP only), and Surmandum and Anju
     # Sermani fail in combat (349-353, 378-382). Wizard I is LairWare's DAG
-    # LORUM (UltimaSpellCombat.c:227-230, user ruling Q21), in Java's slot.
+    # LORUM (UltimaSpellCombat.c:227-230, user ruling Q21).
     lw = {"PABULUM": (0x0AE, None), "FAL_DIVI": (0x0AE, None), "SOMINAE": (0x70A, None),
           "SURMANDUM": (None, 0xFD), "ANJU_SERMANI": (None, 0xFD)}
     want = [
         ("DAG_LORUM" if n == "PABULUM" else n, c,
          lw.get(n, (None, None))[0] or cm, lw.get(n, (None, None))[1] or lm)
-        for n, c, cm, lm in _JAVA_SPELLS
+        for n, c, cm, lm in _SPELL_ROWS
     ]
     got = [(s.name, s.cost, s.castable_mask, s.location_mask) for s in Spell]
     assert got == want
@@ -475,11 +465,10 @@ def test_spell_enum_masks_match_java_every_row():
 @pytest.mark.parametrize("context", ["combat", "world", "city", "dungeon"])
 @pytest.mark.parametrize("discipline", ["cleric", "wizard"])
 def test_context_matrix_attempt_classification(context, discipline):
-    """Full-MP matrix, repurposed for the ruling (2026-11-15): the menu lists
-    the SAME fixed 16 everywhere; the Java location mask
-    (Constants.java:751-762 walk superseded for letters) now decides which
-    codes refuse AT ATTEMPT — expectation recomputed from the enum
-    attributes, so an enum edit moves the expectation."""
+    """Full-MP matrix (ruling 2026-11-15): the SAME fixed 16 everywhere; the
+    location mask decides which codes refuse AT ATTEMPT — expectation
+    recomputed from the enum attributes, so an enum edit moves the
+    expectation."""
     mask = _MAP_MASKS[context]
     entries = spell_menu_entries(discipline)
     assert len(entries) == 16  # the menu is context-blind
@@ -491,19 +480,11 @@ def test_context_matrix_attempt_classification(context, discipline):
         assert castable_here(spell, context) == bool(mask & spell.location_mask)
 
 
-# GBC truth for the battle menus: refs/ult3src/sdk/gbz80-gb/2-1-5/examples/
-# u3/battle.c — clericspellsdat (battle.c:127, consumed by
-# getmenuselection(6, clericspellsdat, ...) at battle.c:1042) offers
-# PONTORI SANCTU ALCORT SANCTUM EXCUM ZXKUQYB with the SURMANDUM and
-# ANJU_SERMANI rows commented out; wizardspellsdat (battle.c:191, consumed
-# by getmenuselection(11, wizardspellsdat, ...) at battle.c:1222) offers
-# REPOND MITTAR FULGAR MENTAR FALDIVI NOXUM DECORP ALTAIR DAGMENT NECORP
-# and a XXXXXXX filler for the multi-death-bolt slot (no PABULUM).
-#
-# RECORDED RULES RULING (Task 7, binding): where GBC's battle menu omits
-# spells the Java masks admit, the omission is GBC's own menu curation, not
-# a rules change. Under the FIXED-LETTER ruling the py menu offers the full
-# 16 everywhere — the GBC deltas below are recorded, not reproduced.
+# The GBC battle menus (battle.c:127, 191) offer fewer spells than the
+# masks admit: clerics PONTORI SANCTU ALCORT SANCTUM EXCUM ZXKUQYB,
+# wizards REPOND MITTAR FULGAR MENTAR FALDIVI NOXUM DECORP ALTAIR DAGMENT
+# NECORP. RECORDED RULES RULING (binding): that is GBC's own menu
+# curation, not a rules change; py-exodus offers the full 16 everywhere.
 
 def test_gbc_cleric_battle_delta_surmandum_anju_refused_in_combat():
     """Cleric combat: the FIXED menu lists all 16 at their permanent codes;
@@ -517,14 +498,9 @@ def test_gbc_cleric_battle_delta_surmandum_anju_refused_in_combat():
 
 
 def test_gbc_wizard_battle_delta_dag_lorum_casts_anywhere():
-    """Wizard combat: I (Java's PABULUM slot, 0xFF location,
-    Constants.java:701; LairWare's DAG LORUM, user ruling Q21) CASTS in
-    combat at its fixed letter; the GBC battle menu (wizardspellsdat,
-    battle.c:191) offered only 11, omitting PABULUM (getmenuselection(
-    11, wizardspellsdat, ...) at battle.c:1222 — its 'p)' slot is a XXXXXXX
-    filler for the multi-death-bolt): curation, not rules. Conversely
-    DAG_ACRON (G, world-only, Constants.java:699) is LISTED in combat yet
-    refuses AT ATTEMPT — the old dynamic list never offered it."""
+    """Wizard combat: I (LairWare's DAG LORUM, user ruling Q21, castable
+    everywhere) CASTS in combat at its fixed letter. Conversely DAG_ACRON
+    (G, world-only) refuses AT ATTEMPT."""
     out, refusal = letter_resolution(spell_menu_entries("wizard"), "I", "combat")
     assert out is Spell.DAG_LORUM and refusal is None
     out, refusal = letter_resolution(spell_menu_entries("wizard"), "G", "combat")
@@ -532,11 +508,11 @@ def test_gbc_wizard_battle_delta_dag_lorum_casts_anywhere():
 
 
 def test_fal_divi_cleric_reentry_fixed_letters_unchanged():
-    """FAL_DIVI's mid-combat cleric re-entry (D4): the re-entry opens the
-    CLERIC menu whose fixed codes are independent of FAL_DIVI's — J is
-    FAL_DIVI on the wizard list (Constants.java:702, 0xff) and SOMINAE on
-    the cleric list (Constants.java:718, dungeon-only, refuses in combat).
-    The two discipline menus are two fixed lists, never one walk."""
+    """FAL_DIVI's mid-combat cleric re-entry (D4): the re-entry uses the
+    CLERIC letters, whose fixed codes are independent of FAL_DIVI's — J is
+    FAL_DIVI on the wizard list (castable everywhere) and SOMINAE on the
+    cleric list (dungeon-only, refuses in combat). The two disciplines are
+    two fixed lists, never one walk."""
     wiz = dict(spell_menu_entries("wizard"))
     cle = dict(spell_menu_entries("cleric"))
     assert wiz["J"] is Spell.FAL_DIVI

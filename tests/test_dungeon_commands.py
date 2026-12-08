@@ -1,9 +1,7 @@
 """Task 10 — dungeon command surface (R/W/M/V/P), movement, torch, ladders.
 
-Java truth: DungeonScreen.java:859-1052 (movement, K/D ladders, V/I/P/M
-keys), SecondaryInputProcessor.java:419-437 (dungeon G/R/W/C/S member
-routing), GameScreen.java:557-563 (Q save restriction). USER RULING
-2026-11-10: the dungeon Q handler itself is disabled (see the Q test) —
+Movement, K/D ladders, the V/I/P/M keys and the member commands. USER
+RULING 2026-11-10: there is no dungeon Q-save (see the Q test) —
 Q-save lives ONLY on the Sosaria overland.
 """
 from __future__ import annotations
@@ -143,7 +141,7 @@ def test_dungeon_m_modify_order(pygame_setup):
     moves_before = party.moves
 
     press(scr, pygame.K_m)
-    assert any("Modify order!" in m for m in scr.text_log.history)  # Java DungeonScreen.java:1028 typo
+    assert any("Modify order!" in m for m in scr.text_log.history)
     assert scr.text_log.is_waiting_for_input
     scr.text_log.submit_input("1")
     scr.text_log.submit_input("2")
@@ -162,7 +160,7 @@ def test_dungeon_v_music_toggle(pygame_setup):
 
     press(scr, pygame.K_v)
     assert audio.enabled != enabled_before
-    # Java DungeonScreen.java:1013-1023 — V falls through to finishTurn.
+    # V ends the turn.
     assert ticks() == 98
 
 
@@ -182,12 +180,9 @@ def test_dungeon_p_is_peer_and_takes_the_turn(pygame_setup):
 
 
 def test_dungeon_q_is_an_unhandled_pass_key(pygame_setup, monkeypatch, tmp_path):
-    """USER RULING 2026-11-10: Q-save is disabled inside dungeons — a
-    deliberate deviation from Java DungeonScreen.java:976-986, where Keys.Q
-    calls context.saveGame from any dungeon level and logs "Saved Game.".
-    Removed per ruling (Q-save is allowed ONLY on the Sosaria overland), so
-    dungeon Q has no handler and reaches the keyUp tail like every other
-    unhandled key (DungeonScreen.java:1045-1050). LairWare refuses it
+    """USER RULING 2026-11-10: Q-save is disabled inside dungeons (Q-save is
+    allowed ONLY on the Sosaria overland), so dungeon Q has no handler and
+    is treated like every other unhandled key. LairWare refuses it
     (NotDngCmd, UltimaDngn.c:149, 492-495: "NOT A DNG CMD!") and consumes
     a turn, and no save file is written."""
     monkeypatch.chdir(tmp_path)
@@ -205,8 +200,7 @@ def test_dungeon_q_is_an_unhandled_pass_key(pygame_setup, monkeypatch, tmp_path)
     ticks = turn_meter(party)
     press(scr, pygame.K_q)
     assert scr.text_log.history[-1] == "NOT A DNG CMD!"
-    # The unhandled-key tail falls through to finishTurn — a turn is
-    # consumed, unlike Java's Q which returned before the tail.
+    # An unhandled key ends the turn — a turn is consumed.
     assert ticks() == 98
     assert party.moves == moves_before
     assert calls == []  # no save call from a dungeon
@@ -250,8 +244,8 @@ def test_dungeon_left_right_change_facing_without_turn_tick(pygame_setup):
 
     press(scr, pygame.K_LEFT)
     assert scr.state.dir == Direction.WEST
-    # Java DungeonScreen.java:861-912 — LEFT/RIGHT only rotate the camera
-    # and return before finishTurn; facing changes never consume a turn.
+    # LEFT/RIGHT only rotate the camera: facing changes never consume a
+    # turn.
     assert scr.party.moves == moves_before
 
 
@@ -311,7 +305,7 @@ def test_dungeon_wind_trap_extinguishes_boolean(pygame_setup):
 
 def test_dungeon_ignite_screen_pipeline_pins_counter(pygame_setup):
     """GBC dungfun2.c:1168-1191 — the I handler burns one torch and loads
-    torchtime 255; the ignite turn is itself consumed (finishTurn), so the
+    torchtime 255; the ignite turn is itself consumed, so the
     keypress completes with the counter one lower (dungfunc.c:719-734 runs
     under every consumed turn)."""
     scr = make_screen()
@@ -360,10 +354,9 @@ def test_dungeon_unhandled_keys_pass_and_consume_turn(pygame_setup):
 
 # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ladders consume a turn
 # (GBC ult3.c:1388-1429; LW free-action ladders disagree, no LW+NES
-# agreement — GBC retained). Java's K/D return false before finishTurn —
-# the port now runs the same turn tick a normal move runs, so the climb is
-# metered by the AgeChars call count (the party.moves move counter does not
-# tick while exploring a dungeon — Java truth, kept).
+# agreement — GBC retained). A climb runs the same turn tick a normal
+# move runs, so it is metered by the AgeChars call count (the
+# party.moves move counter does not tick while exploring a dungeon).
 def test_dungeon_ladders_consume_turns(pygame_setup):
     party = make_party()
     scr = make_screen(party)
@@ -381,11 +374,11 @@ def test_dungeon_ladders_consume_turns(pygame_setup):
     assert ticks() == 97
 
 
-# --- (e) ladder bounds clamp (Java DungeonScreen.java:959-982) ---------
+# --- (e) ladder bounds clamp ---------
 
 
 def test_deepest_ladder_down_clamps_at_dungeon_levels():
-    dmap = make_dmap()  # levels == 8 == Java DUNGEON_LVLS
+    dmap = make_dmap()  # levels == 8
     dmap.set_tile(5, 5, 7, DungeonTile.LADDER_DOWN)
     state = DungeonState(dmap, start_x=5, start_y=5, start_z=7)
 
@@ -406,11 +399,9 @@ def test_ladder_up_at_surface_exits():
 
 
 def test_town_r_w_m_use_shared_member_flow(pygame_setup, asset_mgr):
-    """Java town = GameScreen keyUp: R/W route to the shared
-    SecondaryInputProcessor flow (one finishTurn at the ReadyWear letter,
-    SecondaryInputProcessor.java:455-484) and M to NewOrderInputAdapter (one
-    finishTurn after the second digit, BaseScreen.java:196-204). Town must
-    not keep its own zero-turn forks."""
+    """In town R/W route to the shared member flow (one turn at the letter)
+    and M to the shared order flow (one turn after the second digit). Town
+    must not keep its own zero-turn forks."""
     from py_exodus.screens.town import TownScreen
 
     party = make_party()
@@ -424,8 +415,7 @@ def test_town_r_w_m_use_shared_member_flow(pygame_setup, asset_mgr):
     town.text_log.submit_input("B")  # B = DAGGER
     assert party.members[0].weapon == WeaponType.DAGGER
     assert any(m.endswith(" READY") for m in town.text_log.history)
-    # The R press itself returns false on GameScreen; the finishTurn fires
-    # once at the ReadyWear letter.
+    # The turn passes once, at the weapon letter.
     assert party.moves == moves + 1
 
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_w))
@@ -439,7 +429,7 @@ def test_town_r_w_m_use_shared_member_flow(pygame_setup, asset_mgr):
     town.text_log.submit_input("1")
     town.text_log.submit_input("2")
     assert party.members[0].name == "Mage"
-    assert party.moves == moves + 3  # NewOrderInputAdapter finishTurn
+    assert party.moves == moves + 3  # the order exchange takes a turn
 
 
 # --- overworld / town save restrictions and unhandled keys -------------
@@ -474,9 +464,9 @@ def test_town_save_always_refused(pygame_setup, asset_mgr):
 
 
 def test_overworld_b_x_e_f_fall_through_ticks(pygame_setup, asset_mgr):
-    """Java GameScreen keyUp tail — B and X have no early return (every press
-    consumes a turn), E consumes a turn only when no portal is on the tile,
-    and F off-ship falls through silently with no invented message."""
+    """B and X consume a turn on every press, E consumes a turn only when no
+    portal is on the tile, and F off-ship ends the turn silently with no
+    invented message."""
     from py_exodus.screens.overworld import OverworldScreen
     from py_exodus.constants import Transport
 
@@ -484,18 +474,17 @@ def test_overworld_b_x_e_f_fall_through_ticks(pygame_setup, asset_mgr):
     party = ow.party
     moves = party.moves
 
-    # F not on a ship: silent tail turn (GameScreen.java:531-536 + 628)
+    # F not on a ship: silent turn
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_f))
     assert not any("Only frigates" in m for m in ow.text_log.history)
     assert party.moves == moves + 1
 
-    # X on foot: Java X is silent but the keyUp tail still ticks
-    # (GameScreen.java:584-596 + 628)
+    # X on foot: silent, but the turn still ticks
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x))
     assert not any("Already on foot" in m for m in ow.text_log.history)
     assert party.moves == moves + 2
 
-    # B with nothing to board: "Board <-WHAT?" + tail turn (GameScreen.java:578-580)
+    # B with nothing to board: "Board <-WHAT?" + tail turn
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b))
     assert any(m == "Board <-WHAT?" for m in ow.text_log.history)
     assert party.moves == moves + 3
@@ -507,7 +496,7 @@ def test_overworld_b_x_e_f_fall_through_ticks(pygame_setup, asset_mgr):
     assert party.moves == moves + 4
     party.transport = Transport.FOOT
 
-    # E with a portal: early return, no turn consumed (GameScreen.java:538-556);
+    # E with a portal: early return, no turn consumed;
     # a command that leads into a new map is given no turn on the old one.
     # (Until Q28 the 500 seeded wanderers made this pass by a chance fight
     # with a same-map portal; a town portal pins it.)

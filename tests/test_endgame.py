@@ -1,8 +1,4 @@
-"""Task 3: Exodus endgame — INSERT wiring, card indices, FinalScreen reachable.
-
-Java truth: ``exodus/SecondaryInputProcessor.java:613-731`` (INSERT +
-``InsertCardInputAdapter``), ``exodus/Party.java:703-715`` (zstats marks/cards
-rows), ``exodus/GameScreen.java:299-311`` (exodusCardsStatus persist/reload).
+"""Exodus endgame — INSERT wiring, card indices, FinalScreen reachable.
 
 Card indices are ``[DEATH, SOL, MOONS, LOVE] = cards[0..3]``; panels are at
 EXODUS x 30 (love), 31 (sol), 32 (moons), 33 (death), all y 12; wrong panel
@@ -76,8 +72,8 @@ def single_char(text_log, char: str) -> None:
 # --- Card index order: [DEATH, SOL, MOONS, LOVE] = cards[0..3] ---
 
 
-def test_card_index_order_matches_java():
-    """Java: L->3(SPP.java:664), S->1, M->2, D->0; Party.java:708-711 row labels."""
+def test_card_index_order():
+    """L->3, S->1, M->2, D->0, and the row labels."""
     assert CARD_NAME_TO_INDEX["love"] == 3
     assert CARD_NAME_TO_INDEX["sol"] == 1
     assert CARD_NAME_TO_INDEX["moons"] == 2
@@ -85,7 +81,7 @@ def test_card_index_order_matches_java():
 
 
 def test_insert_love_keeps_cards3_and_sets_bit1():
-    """Inserting Love sets cards[3] and status bit 0x1, not cards[0] (SPP.java:664,682-686)."""
+    """Inserting Love sets cards[3] and status bit 0x1, not cards[0]."""
     party = card_party()
     scr = FinalScreen(party=party)
 
@@ -99,7 +95,7 @@ def test_insert_love_keeps_cards3_and_sets_bit1():
 
 
 def test_insert_sol_moons_death_bits():
-    """Sol->0x2 at x31, Moons->0x4 at x32, Death->0x8 at x33 (SPP.java:665-667),
+    """Sol->0x2 at x31, Moons->0x4 at x32, Death->0x8 at x33,
     after Love (LW order, UltimaMisc.c:2333-2343)."""
     party = card_party()
     scr = FinalScreen(party=party)
@@ -123,7 +119,7 @@ def test_insert_order_is_forced():
     assert party.members[0].is_dead()
 
 
-# --- Wrong panel: health + 1 damage (lethal), no bit (SPP.java:687-690) ---
+# --- Wrong panel: health + 1 damage (lethal), no bit ---
 
 
 def test_wrong_panel_lethal_no_bit():
@@ -196,7 +192,7 @@ def test_wrong_panel_card_not_consumed():
 
 
 def test_insert_none_owned():
-    """No card of that kind: 'None owned!', no bit, no damage (SPP.java:693-695)."""
+    """No card of that kind: 'None owned!', no bit, no damage."""
     party = card_party(cards=(1, 0, 0, 0))
     scr = FinalScreen(party=party)
 
@@ -215,7 +211,7 @@ def test_unknown_card_asks_what():
     assert scr.last_message == "<-WHAT?"
 
 
-# --- Region gate (SPP.java:614-619) ---
+# --- Region gate ---
 
 
 def test_machine_region_gate():
@@ -242,7 +238,7 @@ def test_overworld_insert_rejects_off_machine(pygame_setup, asset_mgr):
 
 
 def test_overworld_insert_rejects_other_map(pygame_setup, asset_mgr):
-    """INSERT away from the EXODUS map always answers 'What?' (SPP.java:618)."""
+    """INSERT away from the EXODUS map always answers 'What?'."""
     party = card_party(x=32, y=12)
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
@@ -272,7 +268,7 @@ def test_overworld_insert_flow_correct_panel(pygame_setup, asset_mgr):
 
 
 def test_overworld_all_four_cards_reach_final_screen(pygame_setup, asset_mgr):
-    """All four bits set => FinalScreen instantiated and shown (SPP.java:718-731)."""
+    """All four bits set => FinalScreen instantiated and shown."""
     party = card_party(x=30, y=12)
     sm = StateMachine(asset_mgr=asset_mgr)
     ow = OverworldScreen(party=party, map_id=2, asset_mgr=asset_mgr, manager=sm)
@@ -338,7 +334,7 @@ def test_town_insert_flow(pygame_setup, asset_mgr):
 
 
 def test_town_insert_rejects_other_town(pygame_setup, asset_mgr):
-    """INSERT in a normal city answers 'What?' (SPP.java:617-619)."""
+    """INSERT in a normal city answers 'What?'."""
     party = card_party(x=32, y=12)
     party.map_id = 1
     town = TownScreen(party=party, map_id=1, start_x=32, start_y=12, asset_mgr=asset_mgr)
@@ -350,7 +346,7 @@ def test_town_insert_rejects_other_town(pygame_setup, asset_mgr):
     assert party.exodus_cards_status == 0
 
 
-# --- Persist / reload (GameScreen.java:299-311) ---
+# --- Persist / reload ---
 
 
 def test_exodus_cards_status_not_saved(tmp_path):
@@ -384,7 +380,7 @@ def test_screens_apply_card_tiles_on_enter(pygame_setup, asset_mgr):
     assert town.game_map.get_tile(30, 11).name == "floor"
 
 
-# --- Zstats marks / cards rows (Party.java:703-715) ---
+# --- Zstats marks / cards rows ---
 
 
 def test_stats_panel_mark_and_card_rows():

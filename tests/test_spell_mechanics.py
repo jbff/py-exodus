@@ -1,6 +1,5 @@
-"""Tests for APPAR_UNEM chest pipeline (Java GameScreen.getChest
-/ DungeonScreen.getChest with disarmed=true) and the dungeon spells
-(Java SpellUtil.spellYup/spellZdown/spellLibRec/spellXit)."""
+"""Tests for the APPAR_UNEM chest pipeline (chest at the caster's own
+tile, trap disarmed) and the dungeon spells."""
 import contextlib
 import random as pyrandom
 import re
@@ -47,10 +46,8 @@ def cleric_party():
 
 
 # --- APPAR_UNEM takes NO direction (USER RULING 2026-11-11) ---
-# Java prompts a direction (SpellInputProcessor.java:52-61) and then ignores
-# it — the chest effect reads the player's tile (SpellUtil.java:140-148).
-# The ruling removes the prompt entirely. Without a direction the cast
-# proceeds to the chest logic (mana still spent, Java SpellUtil.java:57).
+# The chest effect reads the player's tile. Without a direction the
+# cast proceeds to the chest logic (mana still spent).
 
 def test_appar_unem_no_direction_proceeds_to_chest_logic(cleric_party):
     res = cast_spell(
@@ -60,15 +57,14 @@ def test_appar_unem_no_direction_proceeds_to_chest_logic(cleric_party):
     )
     assert not res.success
     assert "NOT HERE!" in res.message
-    # Java deducts mana before the getChest effect, so an empty-handed cast
-    # still spends it (SpellUtil.java:57 precedes the effect dispatch).
+    # Mana is deducted before the chest effect, so an empty-handed cast
+    # still spends it.
     assert cleric_party.members[0].mp == 45
 
 
 def test_appar_unem_overworld_dynamic_chest(cleric_party):
-    """APPAR_UNEM opens the chest at the party's own tile (Java getChest scans
-    exactly cx == x && cy == y) and awards gold through the Task 1 pipeline.
-    The direction is prompted but ignored (SpellUtil.java:140-148)."""
+    """APPAR_UNEM opens the chest at the party's own tile (only that exact
+    tile) and awards gold through the shared chest pipeline."""
     cleric_party.dynamic_objects.append({"tile": "chest", "x": 10, "y": 10})
     initial_gold = cleric_party.gold
     initial_hp = cleric_party.members[0].hp
@@ -90,7 +86,7 @@ def test_appar_unem_overworld_dynamic_chest(cleric_party):
 
 
 def test_appar_unem_world_chest_tile_at_party_position(asset_mgr, cleric_party):
-    """GameScreen.getChest falls back to the chest *tile* under the party."""
+    """With no chest object there, the chest *tile* under the party opens."""
     loader = MapLoader(asset_mgr)
     town_map = loader.load_map(1)
 
@@ -126,14 +122,14 @@ def test_appar_unem_world_no_chest_nearby(cleric_party):
     )
     assert res.success is False
     assert "NOT HERE!" in res.message
-    # The attempted cast still burns the spell's mana once validated — but no
-    # chest means Java logs "NOT HERE!" after getChest is reached post-deduct.
+    # The attempted cast still burns the spell's mana once validated — but
+    # with no chest it logs "NOT HERE!".
     assert cleric_party.gold == 100
 
 
 def test_appar_unem_dungeon_chest(cleric_party):
     """APPAR_UNEM in dungeon opens the chest on the party tile, disarmed,
-    through the shared chests pipeline (DungeonScreen.getChest, disarmed)."""
+    through the shared chests pipeline (trap disarmed)."""
     dmap = DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8)
     tiles = [[[DungeonTile.NOTHING for _ in range(16)] for _ in range(16)] for _ in range(8)]
     dmap.tiles = tiles
@@ -159,9 +155,8 @@ def test_appar_unem_dungeon_chest(cleric_party):
 
 
 def test_appar_unem_dungeon_never_opens_the_overworld_chest(cleric_party):
-    """DungeonScreen.getChest (DungeonScreen.java:1224-1252) scans ONLY the
-    dungeon level's chest tiles at (x, y) — Java never reads the main-game
-    chest drawables from inside a dungeon. A stale overworld chest object at
+    """A dungeon cast looks ONLY at the dungeon level's chest tiles at
+    (x, y). A stale overworld chest object at
     (party.x, party.y) must not be opened by a dungeon cast."""
     state = DungeonState(
         DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8),
@@ -187,8 +182,8 @@ def test_appar_unem_dungeon_never_opens_the_overworld_chest(cleric_party):
 
 def test_appar_unem_dungeon_chest_opens_exactly_once(cleric_party):
     """Chest cleared exactly once and gold credited exactly once; the second
-    cast on the same (now cleared) tile says "NOT HERE!" (DungeonScreen.getChest
-    removes the model and sets the tile to NOTHING before any later cast)."""
+    cast on the same (now cleared) tile says "NOT HERE!" (the tile is set to
+    NOTHING before any later cast)."""
     dmap = DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8)
     dmap.tiles = [
         [[DungeonTile.NOTHING for _ in range(16)] for _ in range(16)] for _ in range(8)
@@ -221,8 +216,8 @@ def test_appar_unem_dungeon_chest_opens_exactly_once(cleric_party):
 
 
 def test_appar_unem_dungeon_opens_nothing_at_a_neighbouring_chest(cleric_party):
-    """Java reads the caster's own tile only — a chest one tile ahead is NOT
-    opened by APPAR_UNEM (SpellUtil.java:142-147 casts at currentPos)."""
+    """Only the caster's own tile is read — a chest one tile ahead is NOT
+    opened by APPAR_UNEM."""
     dmap = DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8)
     dmap.tiles = [
         [[DungeonTile.NOTHING for _ in range(16)] for _ in range(16)] for _ in range(8)
@@ -288,7 +283,7 @@ def test_free_combat_spell_limits(asset_mgr, cleric_party, monkeypatch):
     assert res4.success
 
 
-# --- Dungeon spells at full parity (SpellUtil.java:511-608) ---
+# --- Dungeon spells at full parity ---
 
 def _dungeon(party, z=0, tile=DungeonTile.NOTHING):
     dmap = DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8)
@@ -312,7 +307,7 @@ def test_rec_su_climbs_and_relocates(cleric_party):
 
 
 def test_sur_acron_climbs_out_at_level_zero(cleric_party):
-    """spellYup at level 0 exits to the overworld (SpellUtil.java:514-519)."""
+    """spellYup at level 0 exits to the overworld."""
     state = _dungeon(cleric_party, z=0)
     res = cast_spell(
         spell=Spell.REC_SU,
