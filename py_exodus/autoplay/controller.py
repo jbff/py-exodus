@@ -1427,7 +1427,6 @@ class AutoPlayController:
                         if getattr(npc, "movement", None) == "ATTACK_AVATAR"
                     }
                     if hostile_coords:
-                        from py_exodus.screens.overworld import can_move_to
 
                         has_fire = tile_effects.lava_is_safe(party)
                         has_force = tile_effects.all_members_mark_of_force(party)
@@ -1535,29 +1534,13 @@ class AutoPlayController:
                 }
                 living = _able(party)
                 if guards and living and party.gold >= 100:
-                    from py_exodus.screens.overworld import can_move_to
-
                     # Moving people are not walls (they step aside); only
-                    # FIXED ones close off a room.
+                    # FIXED ones close off a room: the same reach the chests
+                    # were chosen by. Flooded with the wanderers in place, a
+                    # thief in a corridor hid the rooms behind it and a guard
+                    # was bribed for chests the party could walk to.
                     fixed_tiles = {(n.x, n.y) for n in fixed_npcs}
-
-                    reachable = {(px, py)}
-                    rq = deque([(px, py)])
-                    while rq:
-                        rx, ry = rq.popleft()
-                        for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-                            nx, ny = rx + dx, ry + dy
-                            if (nx, ny) in reachable or not (0 <= nx < gmap.width and 0 <= ny < gmap.height):
-                                continue
-                            if (nx, ny) in fixed_tiles:
-                                continue
-                            t = gmap.get_tile(nx, ny)
-                            tname = str(getattr(t, "name", "")).lower() if t else ""
-                            if can_move_to(gmap, nx, ny, Transport.FOOT, party=party) or (
-                                has_key and tname == "locked_door"
-                            ):
-                                reachable.add((nx, ny))
-                                rq.append((nx, ny))
+                    reachable = reach
 
                     def _tile_open(tx: int, ty: int) -> bool:
                         if not (0 <= tx < gmap.width and 0 <= ty < gmap.height):
