@@ -25,7 +25,7 @@ Standing rules for settling rules questions:
 
 **Housekeeping**
 - Profile a headless batch game and speed it up (section 17).
-- One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row): the `policy=` arguments the planner still passes around have one implementation and can be folded away.
+- One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row). Done 2026-12-08: the `policy=` argument is gone from the planner, the controller, the raid and the threat code, with the three profession-keyed fallbacks it switched to (`next_shrine_goal`, `raid_gold_target`, `party_has_alcort`); seeds 2, 5, 9 and 13 play the same games. Left for the pruning pass: the planner's profession-keyed shrine tables (`SHRINE_PLAN`, `RETURN_TRIP_STEPS`), which only tests read now.
 - Dead code sweep (2026-12-08). Done, about 980 lines of code and 700 lines of tests that only exercised them, with seeds 2, 5, 9 and 13 playing the same games before and after:
   - the Java food and gold theft in a monster's blow and the monster ranged-attack routine with its GBC ship-fight cannon fire;
   - functions, constants and attributes nothing referenced (among them `arena.start_encounter`, `resolver.to_bcd`, the controller's `_rod_safe` and `_find_caster`, unused size constants);

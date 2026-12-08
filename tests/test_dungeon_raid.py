@@ -190,7 +190,7 @@ def test_step_dungeon_raid_exits_on_low_food_or_gold_ceiling(pygame_setup, monke
     from py_exodus.autoplay import dungeon_raid
 
     # No Ambrosia trip is due (that ends a raid whatever the levels).
-    monkeypatch.setattr(dungeon_raid, "ambrosia_trip_due", lambda party, policy=None: False)
+    monkeypatch.setattr(dungeon_raid, "ambrosia_trip_due", lambda party: False)
     dmap = _blank_dmap(DARDIN_MAP_ID, 5, 5, 2, DungeonTile.NOTHING)
     dmap.set_tile(1, 1, 0, DungeonTile.LADDER_UP)
     dmap.set_tile(3, 1, 0, DungeonTile.CHEST)

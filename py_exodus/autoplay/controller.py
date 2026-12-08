@@ -461,7 +461,7 @@ _EXODUS_GATE = (10, 53)
 _MAP_SCREENS = ("OverworldScreen", "TownScreen", "DungeonScreen")
 
 
-def panel_goal(screen, policy=None, raid_strategy: str = "death-gulch") -> str | None:
+def panel_goal(screen, raid_strategy: str = "death-gulch") -> str | None:
     """The main goal the party panel shows for ``screen`` (as
     screens/base.py and ui/stats_panel.py read it): a fight shows the map
     it was raised from."""
@@ -474,7 +474,7 @@ def panel_goal(screen, policy=None, raid_strategy: str = "death-gulch") -> str |
     map_id = getattr(src, "map_id", getattr(party, "map_id", 0))
     goal_map_id = getattr(getattr(src, "game_map", None), "id", None) or map_id
     return evaluate_goal(
-        party, map_id=goal_map_id, policy=policy, raid_strategy=raid_strategy
+        party, map_id=goal_map_id, raid_strategy=raid_strategy
     ).value
 
 
@@ -503,12 +503,10 @@ class AutoPlayController:
         enabled: bool = False,
         step_interval: float = 0.08,
         tracer=None,
-        policy=None,
         raid_strategy: str = "dungeon",
     ) -> None:
         self.enabled = enabled
         self.tracer = tracer
-        self.policy = policy if policy is not None else POLICY
         self.raid_strategy = raid_strategy
         self._raid_cooldown_until: int = 0
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
@@ -611,10 +609,10 @@ class AutoPlayController:
         return self.toggle()
 
     def _panel_goal(self, screen) -> str | None:
-        return panel_goal(screen, policy=self.policy, raid_strategy=self.raid_strategy)
+        return panel_goal(screen, raid_strategy=self.raid_strategy)
 
     def _descend_mp_short(self, party) -> bool:
-        return descend_mp_short(party, policy=self.policy)
+        return descend_mp_short(party)
 
     def one_goal_key(self, state_machine) -> bool:
         """F8: autoplay just until the next main goal. Off (or in Full
@@ -913,11 +911,11 @@ class AutoPlayController:
 
     def _eval_goal(self, party, map_id=None):
         return evaluate_goal(
-            party, map_id=map_id, policy=self.policy, raid_strategy=self.raid_strategy
+            party, map_id=map_id, raid_strategy=self.raid_strategy
         )
 
     def _next_shrine(self, party):
-        return next_shrine_goal(party, policy=self.policy)
+        return next_shrine_goal(party)
 
     def _step_shrine(self, state_machine: StateMachine, screen) -> int | None:
         """Answer the LairWare shrine prompts: offer toward the current
@@ -1042,7 +1040,7 @@ class AutoPlayController:
                 return True
             # "off": nobody safe, no heal, no wait helps. A heal fountain
             # near the mark still does, unless someone is under 10 rations.
-            if not mark_reachable(party, mark_idx, policy=self.policy):
+            if not mark_reachable(party, mark_idx):
                 return False
             marks = self._find_dungeon_tiles(dmap, {mark_tiles[mark_idx]})
             heals = self._find_dungeon_tiles(dmap, {DungeonTile.FOUNTAIN_HEAL})
@@ -1115,7 +1113,7 @@ class AutoPlayController:
             self._cure_latch = screen.state
         self._cure_mode = poisoned is not None and self._cure_latch is screen.state
         if self._cure_mode:
-            alcort = self.policy.find_spell_caster(party, Spell.ALCORT, min_mp=35)
+            alcort = POLICY.find_spell_caster(party, Spell.ALCORT, min_mp=35)
             if alcort is not None:
                 self._queue_text(self._cast_text(party, alcort[0], Spell.ALCORT, f"h{poisoned}"), enter=False)
                 return self._emit_key(state_machine, pygame.K_c)
@@ -1258,7 +1256,7 @@ class AutoPlayController:
                 # Ignite asks whose torch (LairWare Ignite, UltimaMain.c:1962-1966).
                 self._queue_text(str(holder), enter=False)
                 return self._emit_key(state_machine, pygame.K_i)
-            light = self.policy.dungeon_light_caster(party)
+            light = POLICY.dungeon_light_caster(party)
             if light is not None:
                 self._queue_text(light[1], enter=False)
                 return self._emit_key(state_machine, pygame.K_c)
@@ -1305,13 +1303,13 @@ class AutoPlayController:
         # Cast resurrection spell on the spot if an able caster has enough MP
         dead_idx = next((i + 1 for i, m in enumerate(party.members) if m.status == Status.DEAD), None)
         if dead_idx is not None:
-            caster = self.policy.find_spell_caster(party, Spell.SURMANDUM, min_mp=65)
+            caster = POLICY.find_spell_caster(party, Spell.SURMANDUM, min_mp=65)
             if caster is not None:
                 self._queue_text(self._cast_text(party, caster[0], Spell.SURMANDUM, f"n{dead_idx}"), enter=False)
                 return self._emit_key(state_machine, pygame.K_c)
         ash_idx = next((i + 1 for i, m in enumerate(party.members) if m.status == Status.ASH), None)
         if ash_idx is not None:
-            caster = self.policy.find_spell_caster(party, Spell.ANJU_SERMANI, min_mp=75)
+            caster = POLICY.find_spell_caster(party, Spell.ANJU_SERMANI, min_mp=75)
             if caster is not None:
                 self._queue_text(self._cast_text(party, caster[0], Spell.ANJU_SERMANI, f"p{ash_idx}"), enter=False)
                 return self._emit_key(state_machine, pygame.K_c)
@@ -1324,7 +1322,7 @@ class AutoPlayController:
         # Cast ALCORT to cure poison on the spot if an able caster has >= 35 MP
         poison_idx = next((i + 1 for i, m in enumerate(party.members) if m.status == Status.POISONED), None)
         if poison_idx is not None and not defer_care:
-            caster = self.policy.find_spell_caster(party, Spell.ALCORT, min_mp=35)
+            caster = POLICY.find_spell_caster(party, Spell.ALCORT, min_mp=35)
             if caster is not None:
                 self._queue_text(self._cast_text(party, caster[0], Spell.ALCORT, f"h{poison_idx}"), enter=False)
                 return self._emit_key(state_machine, pygame.K_c)
@@ -1347,7 +1345,7 @@ class AutoPlayController:
             saving_for_alcort = poison_idx is not None and all(
                 m.hp > 25 for m in party.members if not m.is_dead()
             )
-            caster = self.policy.find_spell_caster(
+            caster = POLICY.find_spell_caster(
                 party,
                 Spell.SANCTU,
                 min_mp=10,
@@ -1461,15 +1459,15 @@ class AutoPlayController:
         npc_tiles = {(npc.x, npc.y) for npc in getattr(gmap, "npcs", [])}
         npc_tiles |= danger - {(px, py)}
 
-        can_alcort = self.policy.party_has_alcort(party)
+        can_alcort = POLICY.party_has_alcort(party)
         dg_raid = (
             map_id == 10
             and (
                 goal in (Goal.GRIND_AND_LEVEL, Goal.BUY_KEYS)
                 or (goal == Goal.CURE_POISON and can_alcort)
             )
-            and party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP, policy=self.policy)
-            and gold_has_a_use(party, policy=self.policy)
+            and party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP)
+            and gold_has_a_use(party)
             and party.food >= 40
             and all(not m.is_dead() and m.hp > 100 for m in party.members)
             # User report (2026-11-21): G with a low-dex Thief once the MP
@@ -1726,7 +1724,7 @@ class AutoPlayController:
                 total_gold = party.gold
                 food_price = 1  # a ration, LairWare Shop case 1
                 if goal == Goal.BUY_FOOD and getattr(self, "_food_shop_target", None) is None:
-                    trip_gold = return_trip_gold(party, policy=self.policy)
+                    trip_gold = return_trip_gold(party)
                     # Item 7's trip too: its gold gate (ambrosia_trip_gold)
                     # budgets food up to the entry food only, so filling to
                     # 400 dropped the party ~760 under it, back to grinding,
@@ -1741,7 +1739,7 @@ class AutoPlayController:
                         per = (total_gold - DEATH_GULCH_BRIBE_GOLD) // max(1, len(living))
                         self._food_shop_target = max(150, min(_DG_STRANDED_FOOD, per))
                         self._dg_food_visit = obj_serial(screen)
-                    elif (trip_gold and total_gold >= trip_gold) or ambrosia_trip_due(party, policy=self.policy):
+                    elif (trip_gold and total_gold >= trip_gold) or ambrosia_trip_due(party):
                         # Stocking for a return trip: only the entry food
                         # the trip's gold target counts. Filling to 400
                         # dropped a party under the target and back to
@@ -1890,7 +1888,7 @@ class AutoPlayController:
         if (
             map_id in _SHOP_TOWNS
             and goal not in (Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON)
-            and optional_purchase_ok(party, SPARE_BOW_PRICE, policy=self.policy)
+            and optional_purchase_ok(party, SPARE_BOW_PRICE)
         ):
             if self._bow_visit != obj_serial(screen):
                 self._bow_visit, self._bow_talks = obj_serial(screen), 0
@@ -2314,7 +2312,6 @@ class AutoPlayController:
             getattr(screen, "creatures", ()) or (),
             fight_squids=fight_squids,
             dragon_lanes=dragon_lanes,
-            policy=self.policy,
         )
         self._threats = th
         pos = (px, py)
@@ -3296,10 +3293,10 @@ class AutoPlayController:
             and not any(m.food == 0 for m in living)
             and goal not in (Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON)
             and not any(m.status == Status.POISONED and m.hp <= 25 for m in living)
-            and bool(self.policy.rod_healers(party))
+            and bool(POLICY.rod_healers(party))
             and (
                 not any(m.status == Status.POISONED for m in living)
-                or self.policy.party_has_alcort(party)
+                or POLICY.party_has_alcort(party)
             )
         )
 
@@ -3430,9 +3427,9 @@ class AutoPlayController:
             # slowly (user ruling 2026-11-22: amass more gold first). The
             # DEATH_GULCH_BRIBE_GOLD floor is the guards' bribes (user
             # 2026-11-22): a raid needs keys AND gold.
-            and DEATH_GULCH_BRIBE_GOLD <= party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP, policy=self.policy)
+            and DEATH_GULCH_BRIBE_GOLD <= party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP)
             # Never raid for gold nothing will spend (user ruling 2026-11-22).
-            and gold_has_a_use(party, policy=self.policy)
+            and gold_has_a_use(party)
             and sum(m.keys for m in living) >= DEATH_GULCH_KEYS
         )
 
@@ -3531,8 +3528,8 @@ class AutoPlayController:
         last refill before the final fight."""
         living = [(i + 1, m) for i, m in enumerate(party.members) if not m.is_dead()]
         poisoned = [i for i, m in living if m.status == Status.POISONED]
-        if poisoned and self.policy.party_has_alcort(party):
-            alcort = self.policy.find_spell_caster(party, Spell.ALCORT, min_mp=35)
+        if poisoned and POLICY.party_has_alcort(party):
+            alcort = POLICY.find_spell_caster(party, Spell.ALCORT, min_mp=35)
             if alcort is not None:
                 self._queue_text(
                     self._cast_text(party, alcort[0], Spell.ALCORT, f"h{poisoned[0]}"),
@@ -3544,7 +3541,7 @@ class AutoPlayController:
             saving_for_alcort = False
         hurt = [(i, m) for i, m in living if m.hp < m.max_hp]
         if hurt:
-            healer_hit = self.policy.find_spell_caster(
+            healer_hit = POLICY.find_spell_caster(
                 party, Spell.SANCTU, min_mp=10, exclude_alcort_savers=saving_for_alcort
             )
             if healer_hit is not None:
@@ -3713,7 +3710,6 @@ class AutoPlayController:
                 living,
                 cur_map_id,
                 goal,
-                policy=self.policy,
                 can_level_fn=self._can_level_at_british,
                 ow_turn=self._ow_turn,
                 cooldown_until=self._raid_cooldown_until,
@@ -3820,7 +3816,7 @@ class AutoPlayController:
             goal is not None
             and can_pay
             and goal[1] in ("wisdom", "intelligence")
-            and alcort_wisdom_gap(party, policy=self.policy)
+            and alcort_wisdom_gap(party)
         ):
             return self._shrine_dest(sm, party, goal)
         here = self._card_search_here(sm, party, px, py)
@@ -5402,14 +5398,14 @@ class AutoPlayController:
         return hp_level <= 4 or bool(member.marks and member.marks[0])
 
     def _chest_opener(self, party, raid: bool = False) -> tuple[str, int] | None:
-        return self.policy.chest_opener(party, raid=raid)
+        return POLICY.chest_opener(party, raid=raid)
 
     _CHEST_RISK_LEVEL = 8
     _RAID_MANA_TARGET = 15
     _mana_waiting = False
 
     def _mana_caster(self, party):
-        return self.policy.mana_chest_caster(party)
+        return POLICY.mana_chest_caster(party)
 
     def _chest_too_risky(self, party) -> bool:
         """Leave dropped chests alone when nobody can open one safely and
@@ -5447,7 +5443,7 @@ class AutoPlayController:
         Cleric?" and answers with the spell's book (LairWare
         UltimaSpellCombat.c:73-76 EitherChoose, 125-136; user ruling Q56)."""
         prof = party.members[idx - 1].profession
-        book = self.policy.cast_prefix(prof, spell)
+        book = POLICY.cast_prefix(prof, spell)
         return f"{idx}{book}{rest}"
 
     _ROD_BURN = ROD_BURN
@@ -5456,7 +5452,7 @@ class AutoPlayController:
     def _rod_plan(self, party, mark_idx: int) -> tuple[str, Any] | None:
         """planner.rod_plan, with the keys for a heal: ``("heal", keys)``
         after C (Sanctu Mani K or Sanctu C on the needer)."""
-        plan = rod_plan(party, mark_idx, policy=self.policy)
+        plan = rod_plan(party, mark_idx)
         if plan is None:
             return None
         if plan[0] == "heal":
@@ -5524,10 +5520,10 @@ class AutoPlayController:
         gap, n = max(short, default=(0, 0))
         if gap <= 0:
             return None
-        mani = self.policy.find_spell_caster(party, Spell.SANCTU_MANI, min_mp=50)
+        mani = POLICY.find_spell_caster(party, Spell.SANCTU_MANI, min_mp=50)
         if gap > 30 and mani is not None:
             return self._cast_text(party, mani[0], Spell.SANCTU_MANI, f"k{n}")
-        sanctu = self.policy.find_spell_caster(party, Spell.SANCTU, min_mp=10)
+        sanctu = POLICY.find_spell_caster(party, Spell.SANCTU, min_mp=10)
         if sanctu is not None:
             return self._cast_text(party, sanctu[0], Spell.SANCTU, f"c{n}")
         return None

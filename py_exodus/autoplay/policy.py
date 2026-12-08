@@ -410,7 +410,7 @@ class PartyPolicy:
         living = [m for m in party.members if not m.is_dead()]
         has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
         if has_all_cards:
-            trip = planner.return_trip_gold(party, policy=self)
+            trip = planner.return_trip_gold(party)
             return min(trip + planner.RAID_TRIP_MARGIN, planner.RETURN_TRIP_MAX_GOLD) if trip else cap
         return max(cap, self.ambrosia_trip_gold(party) + planner.RAID_TRIP_MARGIN)
 

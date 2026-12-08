@@ -29,6 +29,7 @@ from py_exodus.autoplay.planner import (
     raid_gold_target,
     wants_torches,
 )
+from py_exodus.autoplay.policy import POLICY
 from py_exodus.constants import ArmorType, Direction, Spell, Status, WeaponType
 from py_exodus.world.map import DungeonTile
 
@@ -122,7 +123,7 @@ def _has_exotics(party: Party) -> bool:
     )
 
 
-def select_raid_tier(party: Party, policy=None) -> RaidTier | None:
+def select_raid_tier(party: Party) -> RaidTier | None:
     """Choose the appropriate dungeon raid tier for ``party``'s progression.
 
     - Pre-first-Ambrosia (level < 9, or no ALCORT and missing cards):
@@ -140,19 +141,16 @@ def select_raid_tier(party: Party, policy=None) -> RaidTier | None:
     if not _has_exotics(party):
         return None
 
-    from py_exodus.autoplay.policy import POLICY
-
-    pol = policy if policy is not None else POLICY
     min_lv = min(m.level for m in living)
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
-    has_alcort = pol.party_has_alcort(party)
+    has_alcort = POLICY.party_has_alcort(party)
 
     if min_lv < 9 or (not has_all_cards and not has_alcort):
         return TIER_SHALLOW
 
-    wants_gold = gold_has_a_use(party, policy=pol)
+    wants_gold = gold_has_a_use(party)
     gold_short = (
-        max(0, raid_gold_target(party, DEATH_GULCH_GOLD_CAP, policy=pol) - party.gold)
+        max(0, raid_gold_target(party, DEATH_GULCH_GOLD_CAP) - party.gold)
         if wants_gold
         else 0
     )
@@ -162,27 +160,27 @@ def select_raid_tier(party: Party, policy=None) -> RaidTier | None:
     return TIER_MID
 
 
-def raid_needs_gold_or_xp(party: Party, policy=None) -> bool:
+def raid_needs_gold_or_xp(party: Party) -> bool:
     """True if a dungeon raid would advance gold or level targets."""
     living = [m for m in party.members if not m.is_dead()]
     if not living:
         return False
-    if gold_has_a_use(party, policy=policy) and party.gold < raid_gold_target(
-        party, DEATH_GULCH_GOLD_CAP, policy=policy
+    if gold_has_a_use(party) and party.gold < raid_gold_target(
+        party, DEATH_GULCH_GOLD_CAP
     ):
         return True
     return min(m.level for m in living) < 25
 
 
-def raid_torch_goal(party: Party, cur_map_id: int, policy=None) -> bool:
+def raid_torch_goal(party: Party, cur_map_id: int) -> bool:
     """Return True when the planner should emit ``Goal.BUY_TORCHES`` for an
     upcoming dungeon raid."""
     if cur_map_id in (2, 13, 14, 15, 16, 17, 18, 19, 20):
         return False
-    tier = select_raid_tier(party, policy=policy)
-    if tier is None or not raid_needs_gold_or_xp(party, policy=policy):
+    tier = select_raid_tier(party)
+    if tier is None or not raid_needs_gold_or_xp(party):
         return False
-    return wants_torches(party, tier.torch_stock, policy=policy)
+    return wants_torches(party, tier.torch_stock)
 
 
 def wants_dungeon_raid(
@@ -191,7 +189,6 @@ def wants_dungeon_raid(
     cur_map_id: int,
     goal: Goal,
     *,
-    policy=None,
     can_level_fn: Callable | None = None,
     ow_turn: int = 0,
     cooldown_until: int = 0,
@@ -209,10 +206,10 @@ def wants_dungeon_raid(
         return None
     if needs_heal(party, below_pct=75):
         return None
-    if not raid_needs_gold_or_xp(party, policy=policy):
+    if not raid_needs_gold_or_xp(party):
         return None
 
-    tier = select_raid_tier(party, policy=policy)
+    tier = select_raid_tier(party)
     if tier is None:
         return None
 
@@ -225,14 +222,11 @@ def wants_dungeon_raid(
         else:
             return None
 
-    from py_exodus.autoplay.policy import POLICY
-
-    pol = policy if policy is not None else POLICY
     torches = sum(m.torches for m in living)
     if torches < tier.min_torches:
         # Allow a raid if a light caster is available and we have at least 1 torch,
         # otherwise wait for BUY_TORCHES (or earn gold for torches on the surface).
-        if not (torches >= 1 and pol.dungeon_light_caster(party) is not None):
+        if not (torches >= 1 and POLICY.dungeon_light_caster(party) is not None):
             return None
 
     return tier
@@ -354,7 +348,7 @@ def _raid_max_z_for_visit(ctrl, screen, party: Party, map_id: int) -> int | None
         return getattr(ctrl, "_raid_visit_max_z", None)
     ctrl._raid_visit_state = screen.state
     ctrl._raid_retreating = False
-    tier = select_raid_tier(party, policy=ctrl.policy)
+    tier = select_raid_tier(party)
     if map_id == DARDIN_MAP_ID:
         max_z = tier.max_z if (tier is not None and tier.dungeon_id == DARDIN_MAP_ID) else TIER_SHALLOW.max_z
     elif map_id == MINES_MAP_ID:
@@ -422,7 +416,7 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
     no_light = (
         not getattr(screen.state, "is_torch_on", False)
         and sum(m.torches for m in living) == 0
-        and ctrl.policy.dungeon_light_caster(party) is None
+        and POLICY.dungeon_light_caster(party) is None
     )
     # The gold ceiling ends a raid only when nobody needs levels. With a
     # member under 25 the surface sends the party straight back in
@@ -430,7 +424,7 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
     # and out of the dungeon for good (six of 50 seeds at the C64's
     # encounter rates, 2026-12-07: over 30,000 gold, Cleric at 19-24).
     xp_wanted = any(m.level < 25 for m in living)
-    gold_done = ambrosia_trip_due(party, policy=ctrl.policy) or (
+    gold_done = ambrosia_trip_due(party) or (
         party.gold >= RAID_GOLD_CEILING and not xp_wanted
     )
 
@@ -447,7 +441,7 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
         if opener is not None:
             return ctrl._open_chest(state_machine, party, raid=True)
         # Caster temporarily below 5 MP for APPAR UNEM: pass a turn on the chest.
-        if ctrl.policy.mana_chest_caster(party) is not None:
+        if POLICY.mana_chest_caster(party) is not None:
             return ctrl._emit_key(state_machine, pygame.K_SPACE)
 
     # Poison handling: ALCORT on the spot, else safe Cure fountain, else leave.
@@ -456,7 +450,7 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
         None,
     )
     if poisoned is not None:
-        alcort = ctrl.policy.find_spell_caster(party, Spell.ALCORT, min_mp=35)
+        alcort = POLICY.find_spell_caster(party, Spell.ALCORT, min_mp=35)
         if alcort is not None:
             ctrl._queue_text(ctrl._cast_text(party, alcort[0], Spell.ALCORT, f"h{poisoned}"), enter=False)
             return ctrl._emit_key(state_machine, pygame.K_c)

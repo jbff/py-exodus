@@ -185,8 +185,8 @@ def test_dungeon_light_prefers_non_healer_lorum_and_keeps_descend_mp_for_healer(
     assert POLICY.dungeon_light_caster(p) == (2, "2wc")
 
 
-def test_compute_threats_respects_policy_for_paladin_alcort():
-    """Important #3: compute_threats forwards policy to party_has_alcort."""
+def test_compute_threats_counts_a_paladin_alcort():
+    """A Paladin who can hold ALCORT counts: squids are not avoided."""
     from types import SimpleNamespace
     from py_exodus.autoplay.threats import compute_threats
 
@@ -198,6 +198,6 @@ def test_compute_threats_respects_policy_for_paladin_alcort():
     ])
     gmap = SimpleNamespace(width=64, height=64, get_tile=lambda x, y: SimpleNamespace(name="water"))
     creatures = [{"tile": "squid", "x": 10, "y": 10}]
-    th_gen = compute_threats(gmap, p, creatures, policy=POLICY)
+    th_gen = compute_threats(gmap, p, creatures)
     assert th_gen.squid_engage == set()
 

@@ -20,7 +20,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from py_exodus.constants import Direction, Profession
+from py_exodus.autoplay.policy import POLICY
+from py_exodus.constants import Direction
 from py_exodus.entities.party import headwind
 
 SEA_MONSTERS = frozenset({"pirate", "serpent", "squid"})
@@ -64,16 +65,9 @@ def lane_tiles_for(
     return out
 
 
-def party_has_alcort(party, policy=None) -> bool:
+def party_has_alcort(party) -> bool:
     """A living caster whose MP pool can hold ALCORT (35 MP)."""
-    if policy is not None:
-        return policy.party_has_alcort(party)
-    return any(
-        not m.is_dead()
-        and m.profession in (Profession.CLERIC, Profession.DRUID)
-        and m.max_mp >= 35
-        for m in party.members
-    )
+    return POLICY.party_has_alcort(party)
 
 
 @dataclass
@@ -109,7 +103,6 @@ def compute_threats(
     creatures,
     fight_squids: bool = False,
     dragon_lanes: bool = True,
-    policy=None,
 ) -> Threats:
     """``fight_squids``: the party meets squids instead of keeping clear
     (user rule 2026-11-21: fight the squid on foot, cannon it from a ship).
@@ -117,7 +110,7 @@ def compute_threats(
     dragon (the escape only knows how to close on pirates)."""
     w, h = gmap.width, gmap.height
     th = Threats(w, h)
-    avoid_squids = not party_has_alcort(party, policy=policy) and not fight_squids
+    avoid_squids = not party_has_alcort(party) and not fight_squids
     for c in creatures:
         if "x" not in c or "y" not in c:
             continue

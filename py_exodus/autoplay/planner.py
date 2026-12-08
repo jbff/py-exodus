@@ -9,6 +9,7 @@ from py_exodus.autoplay.equipment import (
     best_owned_weapon,
     best_shop_upgrade,
 )
+from py_exodus.autoplay.policy import POLICY
 from py_exodus.constants import ArmorType, Profession, Status, WeaponType
 
 if TYPE_CHECKING:
@@ -136,21 +137,13 @@ KEY_RESTOCK = 10
 KEY_BULK_RESERVE = max(DEATH_GULCH_BRIBE_GOLD, 500)
 
 
-def _pol(policy):
-    if policy is not None:
-        return policy
-    from py_exodus.autoplay.policy import POLICY
-
-    return POLICY
-
-
-def alcort_wisdom_gap(party: Party, policy=None) -> int | None:
+def alcort_wisdom_gap(party: Party) -> int | None:
     """Shrine points (100 gold each on Ambrosia) until a living member can
     cast ALCORT (max MP 35: a Cleric's MP is WIS; a Paladin's or
     Illusionist's WIS // 2; a Druid's max(INT, WIS) // 2, so the points may
     be INT; a Ranger's min(INT, WIS) // 2, so both). The cheapest member's
     count; 0 = already able; None = nobody can get there."""
-    return _pol(policy).alcort_wisdom_gap(party)
+    return POLICY.alcort_wisdom_gap(party)
 
 
 def entry_food_gold(living) -> int:
@@ -166,7 +159,7 @@ def entry_food_gold(living) -> int:
     ) * 6 // 5
 
 
-def ambrosia_trip_gold(party: Party, needed_keys: int = 0, policy=None) -> int:
+def ambrosia_trip_gold(party: Party, needed_keys: int = 0) -> int:
     """Gold the party should hold before sailing for Ambrosia.
 
     User ruling (2026-11-22): save the full shrine budget for the first
@@ -178,7 +171,7 @@ def ambrosia_trip_gold(party: Party, needed_keys: int = 0, policy=None) -> int:
     saves the difference too, so trip 1 buys ALCORT and the chest opener's
     DEX as the standard party's does (2026-12-05).
     """
-    return _pol(policy).ambrosia_trip_gold(party, needed_keys=needed_keys)
+    return POLICY.ambrosia_trip_gold(party, needed_keys=needed_keys)
 
 
 def needs_food(party: Party) -> bool:
@@ -216,13 +209,13 @@ def saving_to_resurrect(party: Party) -> bool:
 ALCORT_WAIT_MARGIN = 25
 
 
-def alcort_coming(party: Party, map_id: int, policy=None) -> bool:
+def alcort_coming(party: Party, map_id: int) -> bool:
     """A living member whose MP pool reaches ALCORT's 35 will have the MP
     before any poisoned member runs low: skip the healer and cure on the
     spot (user 2026-11-22: a Cleric with WIS 35 walked the party to a
     healer). Surface MP returns 1 a turn (a Druid 2) against 1 HP of poison;
     off the surface, MP comes every 4th turn."""
-    return _pol(policy).alcort_coming(party, map_id)
+    return POLICY.alcort_coming(party, map_id)
 
 
 _CLERIC_CASTERS = (Profession.CLERIC, Profession.DRUID, Profession.PALADIN, Profession.RANGER)
@@ -247,9 +240,9 @@ def stat_cap(member, cap_attr: str) -> int:
     return int(cap)
 
 
-def member_needs_shrine_stat(member, stat_attr: str, cap_attr: str, policy=None) -> bool:
+def member_needs_shrine_stat(member, stat_attr: str, cap_attr: str) -> bool:
     """Return True if this living member should raise ``stat_attr`` at an Ambrosia Shrine."""
-    return _pol(policy).member_needs_shrine_stat(member, stat_attr, cap_attr)
+    return POLICY.member_needs_shrine_stat(member, stat_attr, cap_attr)
 
 
 # Shrine buying order (user request 2026-11-22), worked out from the code:
@@ -339,33 +332,24 @@ RETURN_TRIP_MAX_GOLD = 20000
 
 
 def next_shrine_goal(
-    party: Party, steps: int | None = None, policy=None
+    party: Party, steps: int | None = None
 ) -> tuple[int, str, str, int] | None:
     """First unmet step of SHRINE_PLAN (or of its first ``steps`` steps):
     (member index, stat, cap attr, target clamped to the member's race
     cap), or None when all are met."""
-    if policy is not None:
-        return policy.next_shrine_goal(party, steps=steps)
-    for profs, stat_attr, cap_attr, target in shrine_plan()[:steps]:
-        for i, m in enumerate(party.members):
-            if m.is_dead() or m.profession not in profs:
-                continue
-            goal = min(target, stat_cap(m, cap_attr))
-            if getattr(m, stat_attr, 0) < goal:
-                return (i, stat_attr, cap_attr, goal)
-    return None
+    return POLICY.next_shrine_goal(party, steps=steps)
 
 
-def return_trip_cost(party: Party, policy=None) -> int:
+def return_trip_cost(party: Party) -> int:
     """Gold to finish the return-trip steps of SHRINE_PLAN (100 a point)."""
-    return _pol(policy).return_trip_cost(party)
+    return POLICY.return_trip_cost(party)
 
 
-def return_trip_gold(party: Party, policy=None) -> int:
+def return_trip_gold(party: Party) -> int:
     """Gold to hold before a return trip for stats (all cards owned): the
     rest of the return-trip steps (at most one trip's cap) plus the reserve
     and the food still to buy. 0 when no return trip is wanted."""
-    cost = return_trip_cost(party, policy=policy)
+    cost = return_trip_cost(party)
     if cost == 0:
         return 0
     living = [m for m in party.members if not m.is_dead()]
@@ -396,34 +380,29 @@ def return_trip_gold(party: Party, policy=None) -> int:
 RAID_TRIP_MARGIN = 500
 
 
-def raid_gold_target(party: Party, cap: int, policy=None) -> int:
+def raid_gold_target(party: Party, cap: int) -> int:
     """Gold a Death Gulch raid stops at. On return trips for stats, what the
     rest of the plan costs plus ``RAID_TRIP_MARGIN`` (user 2026-11-22: a
     party 1,100 gold short of its last INT points raided on to 8,500), at
     most RETURN_TRIP_MAX_GOLD (the trip is at most that less 500).
     Before the cards, ``cap``, or the first trip's gold plus the margin
     when a costly ALCORT puts that over the cap (2026-12-05)."""
-    if policy is not None:
-        return policy.raid_gold_target(party, cap)
-    living = [m for m in party.members if not m.is_dead()]
-    has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
-    trip = return_trip_gold(party) if has_all_cards else 0
-    return min(trip + RAID_TRIP_MARGIN, RETURN_TRIP_MAX_GOLD) if trip else cap
+    return POLICY.raid_gold_target(party, cap)
 
 
-def death_gulch_key_stock(party: Party, policy=None) -> int:
+def death_gulch_key_stock(party: Party) -> int:
     """Keys to hold when leaving a guild for Death Gulch: the 2 the gate
     asks for plus one per ``DEATH_GULCH_GOLD_PER_KEY`` gold still to raid,
     capped by what the party can buy above the guards' bribe gold."""
     living = [m for m in party.members if not m.is_dead()]
     keys = sum(m.keys for m in living)
-    short = max(0, raid_gold_target(party, DEATH_GULCH_GOLD_CAP, policy=policy) - party.gold)
+    short = max(0, raid_gold_target(party, DEATH_GULCH_GOLD_CAP) - party.gold)
     wanted = DEATH_GULCH_KEYS + -(-short // DEATH_GULCH_GOLD_PER_KEY)
     affordable = keys + max(0, party.gold - DEATH_GULCH_BRIBE_GOLD) // 50
     return min(wanted, affordable, 99)
 
 
-def _death_gulch_keys_goal(party: Party, living: list, cur_map_id: int, policy=None) -> Goal | None:
+def _death_gulch_keys_goal(party: Party, living: list, cur_map_id: int) -> Goal | None:
     """BUY_KEYS when the raids need keys, else None."""
     keys = sum(m.keys for m in living)
     keys_short = DEATH_GULCH_KEYS - keys
@@ -432,7 +411,7 @@ def _death_gulch_keys_goal(party: Party, living: list, cur_map_id: int, policy=N
         return Goal.BUY_KEYS
     # Already at the guild: stock up for every raid still to come, one key
     # at a time while the bribe gold survives each purchase.
-    if cur_map_id in GUILD_TOWN_IDS and keys < death_gulch_key_stock(party, policy=policy):
+    if cur_map_id in GUILD_TOWN_IDS and keys < death_gulch_key_stock(party):
         return Goal.BUY_KEYS
     return None
 
@@ -442,7 +421,6 @@ def _bulk_keys_goal(
     living: list,
     cur_map_id: int,
     has_all_cards: bool,
-    policy=None,
     *,
     raid_strategy: str = "death-gulch",
 ) -> Goal | None:
@@ -467,7 +445,7 @@ def _bulk_keys_goal(
 
     ``raid_strategy`` "dungeon": the raids use no keys, so the stock is
     Ambrosia's alone (AMBROSIA_RETURN_KEYS)."""
-    if has_all_cards and return_trip_cost(party, policy=policy) == 0:
+    if has_all_cards and return_trip_cost(party) == 0:
         return None  # keys have no use left
     # Dungeon raid mode uses no keys for raids: stock Ambrosia keys only.
     stock = AMBROSIA_RETURN_KEYS if raid_strategy == "dungeon" else KEY_BULK_STOCK
@@ -476,7 +454,7 @@ def _bulk_keys_goal(
     if keys >= stock:
         return None
     if not all(every_living_has_mark(party, i) for i in (1, 2, 3)) and wants_torches(
-        party, TORCHES_DEEP_TRIP, policy=policy
+        party, TORCHES_DEEP_TRIP
     ):
         return None
     if cur_map_id in GUILD_TOWN_IDS and party.gold >= KEY_BULK_RESERVE + 50:
@@ -486,29 +464,29 @@ def _bulk_keys_goal(
     return None
 
 
-def gold_has_a_use(party: Party, policy=None) -> bool:
+def gold_has_a_use(party: Party) -> bool:
     """Raid for gold only while it will be spent: cards still to fetch, or
     return trips for stats still pending (user ruling 2026-11-22)."""
     living = [m for m in party.members if not m.is_dead()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
-    return not has_all_cards or return_trip_cost(party, policy=policy) > 0
+    return not has_all_cards or return_trip_cost(party) > 0
 
 
-def saving_target(party: Party, policy=None) -> int:
+def saving_target(party: Party) -> int:
     """Gold the plan is saving for: the first Ambrosia trip, or a return
     trip for stats (all cards owned); 0 when gold has no use."""
-    if not gold_has_a_use(party, policy=policy):
+    if not gold_has_a_use(party):
         return 0
     living = [m for m in party.members if not m.is_dead()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     return (
-        return_trip_gold(party, policy=policy)
+        return_trip_gold(party)
         if has_all_cards
-        else ambrosia_trip_gold(party, policy=policy)
+        else ambrosia_trip_gold(party)
     )
 
 
-def optional_purchase_ok(party: Party, price: int, policy=None) -> bool:
+def optional_purchase_ok(party: Party, price: int) -> bool:
     """An optional purchase (the spare Bow, item B) leaves the 500 gold
     resurrection reserve, and never takes the party from over the target it
     is saving for (the first Ambrosia trip, or a return trip for stats)
@@ -517,7 +495,7 @@ def optional_purchase_ok(party: Party, price: int, policy=None) -> bool:
     after = party.gold - price
     if after < 500:
         return False
-    target = saving_target(party, policy=policy)
+    target = saving_target(party)
     if target and party.gold >= target > after:
         return False
     return True
@@ -569,7 +547,7 @@ def pre_exodus_heal_patient(party: Party) -> int | None:
     return max(wounds)[2] if wounds else None
 
 
-def wants_torches(party: Party, target: int, policy=None) -> bool:
+def wants_torches(party: Party, target: int) -> bool:
     """Short of ``target`` torches before a dungeon trip and able to pay.
     Under 4 the old run rule stands (80 gold with none, else 150); above
     it a top-up is an optional purchase (``optional_purchase_ok``: the
@@ -579,14 +557,14 @@ def wants_torches(party: Party, target: int, policy=None) -> bool:
         return False
     if torches < 4:
         return party.gold >= (80 if torches == 0 else 150)
-    return optional_purchase_ok(party, TORCH_PACK_PRICE, policy=policy)
+    return optional_purchase_ok(party, TORCH_PACK_PRICE)
 
 
-def needs_shrine_stats(party: Party, policy=None) -> bool:
+def needs_shrine_stats(party: Party) -> bool:
     """>= 500 gold (worth staying on Ambrosia for) and a plan step left."""
     if party.gold < 500:
         return False
-    return next_shrine_goal(party, policy=policy) is not None
+    return next_shrine_goal(party) is not None
 
 
 def _normalize_map_id(party: Party, map_id: int | str | None) -> int:
@@ -626,7 +604,7 @@ def rod_safe(m) -> bool:
     return not m.is_dead() and m.hp - ROD_BURN >= m.max_hp // 2
 
 
-def rod_plan(party: Party, mark_idx: int, policy=None) -> tuple | None:
+def rod_plan(party: Party, mark_idx: int) -> tuple | None:
     """What to do about the rod of mark ``mark_idx`` (0 Kings, 1 Fire,
     2 Snake, 3 Force) for the living members who lack it.
 
@@ -643,7 +621,6 @@ def rod_plan(party: Party, mark_idx: int, policy=None) -> tuple | None:
     None: every living member has this mark."""
     from py_exodus.constants import Spell
 
-    pol = _pol(policy)
     needers = [
         (i + 1, m) for i, m in enumerate(party.members) if not m.is_dead() and m.marks[mark_idx] == 0
     ]
@@ -654,10 +631,10 @@ def rod_plan(party: Party, mark_idx: int, policy=None) -> tuple | None:
             return ("touch", n)
     n, m = min(needers, key=lambda nm: nm[1].max_hp // 2 + ROD_BURN - nm[1].hp)
     gap = m.max_hp // 2 + ROD_BURN - m.hp
-    mani = pol.find_spell_caster(party, Spell.SANCTU_MANI, min_mp=50)
+    mani = POLICY.find_spell_caster(party, Spell.SANCTU_MANI, min_mp=50)
     if gap > 30 and mani is not None:
         return ("heal", n, mani[0], "k")
-    sanctu = pol.find_spell_caster(party, Spell.SANCTU, min_mp=10)
+    sanctu = POLICY.find_spell_caster(party, Spell.SANCTU, min_mp=10)
     if sanctu is not None:
         return ("heal", n, sanctu[0], "c")
     living = [x for x in party.members if not x.is_dead()]
@@ -665,7 +642,7 @@ def rod_plan(party: Party, mark_idx: int, policy=None) -> tuple | None:
     # dungeon at 0 food).
     if any(x.food < 10 for x in living):
         return ("off", n)
-    if pol.rod_healers(party):
+    if POLICY.rod_healers(party):
         return ("wait", n)
     # Party.age: +1 HP every 10th tick, a ration every 10 ticks: about
     # one ration per HP regained; keep a margin of 20.
@@ -823,11 +800,11 @@ def dungeon_may_resume(party: Party, target_z: int) -> bool:
     )
 
 
-def descend_mp_short(party: Party, policy=None) -> bool:
+def descend_mp_short(party: Party) -> bool:
     """The best cleric-book healer (pool 10+) has under min(pool, 20) MP and
     the food allows a wait on the ladder."""
     living = [m for m in party.members if not m.is_dead()]
-    healers = _pol(policy).combat_healers(party)
+    healers = POLICY.combat_healers(party)
     if not healers:
         return False
     if any(m.food < LADDER_WAIT_FOOD for m in living):
@@ -835,11 +812,11 @@ def descend_mp_short(party: Party, policy=None) -> bool:
     return not any(m.mp >= min(m.max_mp, DESCEND_MP) for m in healers)
 
 
-def mark_reachable(party: Party, mark_idx: int, policy=None) -> bool:
+def mark_reachable(party: Party, mark_idx: int) -> bool:
     """Some living member lacks the mark and can be made safe for the rod:
     now, by a heal or a wait on the rod, or by the heal fountain near it
     (not while anyone is under 10 rations: that walk leaves at 0 food)."""
-    plan = rod_plan(party, mark_idx, policy=policy)
+    plan = rod_plan(party, mark_idx)
     if plan is None:
         return False
     if plan[0] != "off":
@@ -895,17 +872,16 @@ def _segment_distance(p, a, b) -> int:
     return best
 
 
-def ambrosia_route(party: Party, policy=None) -> list[tuple[int, int]]:
+def ambrosia_route(party: Party) -> list[tuple[int, int]]:
     """The trip's waypoints: arrival, each card site a living member still
     lacks and each shrine a return-trip SHRINE_PLAN step needs (nearest
     next), then the exit."""
-    pol = _pol(policy)
     living = [m for m in party.members if not m.is_dead()]
     sites = {
         tile for idx, tile in AMBROSIA_CARD_TILES.items()
         if not any(m.cards[idx] > 0 for m in living)
     }
-    for i, stat, _cap_attr, goal in pol.shrine_plan(party)[: pol.return_trip_steps(party)]:
+    for i, stat, _cap_attr, goal in POLICY.shrine_plan(party)[: POLICY.return_trip_steps(party)]:
         if getattr(party.members[i], stat, 0) < goal:
             sites.add(AMBROSIA_SHRINE_TILES[stat])
     route = [AMBROSIA_ARRIVAL]
@@ -941,10 +917,10 @@ def ambrosia_hp_need(kind: str, max_hp: int) -> int:
     return AMBROSIA_HITS * avg + DEEP_GATE_FLOOR
 
 
-def ambrosia_ready(party: Party, policy=None) -> bool:
+def ambrosia_ready(party: Party) -> bool:
     """The weakest living member's max HP holds the hardest fight the
     trip's route meets."""
-    threats = ambrosia_threats(ambrosia_route(party, policy=policy))
+    threats = ambrosia_threats(ambrosia_route(party))
     return all(
         m.max_hp >= ambrosia_hp_need(kind, m.max_hp)
         for m in party.members if not m.is_dead()
@@ -958,7 +934,7 @@ def death_gulch_marks_held(party: Party) -> bool:
     return all(every_living_has_mark(party, i) for i in (1, 2, 3))
 
 
-def trip_gold_target(party: Party, policy=None) -> int:
+def trip_gold_target(party: Party) -> int:
     """Gold an Ambrosia trip sets out with. With all cards and Death Gulch
     open to raids, a return trip's (return_trip_gold, up to
     RETURN_TRIP_MAX_GOLD; user 2026-12-01: fewer, bigger trips; at 4,500
@@ -968,34 +944,33 @@ def trip_gold_target(party: Party, policy=None) -> int:
     living = [m for m in party.members if not m.is_dead()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     if has_all_cards and death_gulch_marks_held(party):
-        return return_trip_gold(party, policy=policy)
-    return ambrosia_trip_gold(party, policy=policy)
+        return return_trip_gold(party)
+    return ambrosia_trip_gold(party)
 
 
-def ambrosia_trip_due(party: Party, policy=None) -> bool:
+def ambrosia_trip_due(party: Party) -> bool:
     """Item 7's trip is due: Kings held by all, a reason (a card missing or
     a return-trip SHRINE_PLAN step left), everyone alive, the gold
     (trip_gold_target) and the strength for the route."""
-    pol = _pol(policy)
     living = [m for m in party.members if not m.is_dead()]
     if not living or not all(m.marks[0] > 0 for m in party.members):
         return False
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
-    if has_all_cards and pol.next_shrine_goal(party, pol.return_trip_steps(party)) is None:
+    if has_all_cards and POLICY.next_shrine_goal(party, POLICY.return_trip_steps(party)) is None:
         return False
-    if len(living) < len(party.members) or party.gold < trip_gold_target(party, policy=policy):
+    if len(living) < len(party.members) or party.gold < trip_gold_target(party):
         return False
-    return ambrosia_ready(party, policy=policy)
+    return ambrosia_ready(party)
 
 
-def _ambrosia_trip_goal(party: Party, living: list, policy=None) -> Goal | None:
+def _ambrosia_trip_goal(party: Party, living: list) -> Goal | None:
     """Item 7 (user 2026-11-25): with Kings, the gold for a full trip
     (ambrosia_trip_gold: the shrine budget plus the food and keys still to
     buy) and a reason (a card missing, or a return-trip shrine-plan step
     left), go to Ambrosia now, before or between the marks, and again on
     every later fill: gold left unspent is eaten by food on long grinds.
     Everyone alive and strong enough for the route's fights."""
-    if not ambrosia_trip_due(party, policy=policy):
+    if not ambrosia_trip_due(party):
         return None
     keys = sum(m.keys for m in living)
     if keys < AMBROSIA_CARD_KEYS:
@@ -1005,13 +980,13 @@ def _ambrosia_trip_goal(party: Party, living: list, policy=None) -> Goal | None:
     return Goal.SAIL_WHIRLPOOL
 
 
-def _grind_or_raid_torches(party: Party, cur_map_id: int, policy, raid_strategy: str) -> Goal:
+def _grind_or_raid_torches(party: Party, cur_map_id: int, raid_strategy: str) -> Goal:
     """Return BUY_TORCHES if dungeon-raid mode needs torches before raiding,
     otherwise GRIND_AND_LEVEL."""
     if raid_strategy == "dungeon":
         from py_exodus.autoplay.dungeon_raid import raid_torch_goal
 
-        if raid_torch_goal(party, cur_map_id, policy=policy):
+        if raid_torch_goal(party, cur_map_id):
             return Goal.BUY_TORCHES
     return Goal.GRIND_AND_LEVEL
 
@@ -1024,7 +999,6 @@ def goal_for(manager, party: Party, map_id: int | str | None = None) -> Goal:
     return evaluate_goal(
         party,
         map_id=map_id,
-        policy=getattr(ctrl, "policy", None),
         raid_strategy=getattr(ctrl, "raid_strategy", "dungeon"),
     )
 
@@ -1032,7 +1006,6 @@ def goal_for(manager, party: Party, map_id: int | str | None = None) -> Goal:
 def evaluate_goal(
     party: Party,
     map_id: int | str | None = None,
-    policy=None,
     *,
     raid_strategy: str = "death-gulch",
 ) -> Goal:
@@ -1097,7 +1070,7 @@ def evaluate_goal(
         if (
             any(m.status == Status.POISONED for m in living)
             and party.gold >= 100
-            and not alcort_coming(party, cur_map_id, policy=policy)
+            and not alcort_coming(party, cur_map_id)
         ):
             return Goal.CURE_POISON
         return Goal.GRIND_AND_LEVEL
@@ -1107,7 +1080,7 @@ def evaluate_goal(
         and not (at_exotic_island and not living_has_exotics and party.food >= 100)
         and any(m.status == Status.POISONED for m in living)
         and party.gold >= 100
-        and not alcort_coming(party, cur_map_id, policy=policy)
+        and not alcort_coming(party, cur_map_id)
     ):
         return Goal.CURE_POISON
 
@@ -1128,7 +1101,7 @@ def evaluate_goal(
             or not all(m.marks[0] > 0 for m in party.members)
             or any(m.food < AMBROSIA_ABORT_FOOD for m in living)
             or (not has_all_cards and needs_key_card and not has_key)
-            or (has_all_cards and not needs_shrine_stats(party, policy=policy))
+            or (has_all_cards and not needs_shrine_stats(party))
             or sum(m.keys for m in living) <= AMBROSIA_EXIT_KEYS
         ):
             return Goal.EXIT_AMBROSIA
@@ -1162,7 +1135,7 @@ def evaluate_goal(
         if cur_map_id not in (13, 15, 16, 17, 18, 19, 20):
             # No gems: peering a gem on every dungeon level was a conceit,
             # removed (user 2026-11-23); navigation never needed it.
-            if wants_torches(party, TORCHES_KINGS_TRIP, policy=policy):
+            if wants_torches(party, TORCHES_KINGS_TRIP):
                 return Goal.BUY_TORCHES
         return Goal.GET_MARK_KINGS
 
@@ -1175,17 +1148,17 @@ def evaluate_goal(
     # (a mark trip is seen through) or Castle Exodus.
     if cur_map_id not in (2, 14, 15, 16, 17, 18, 19, 20):
         keys_goal = _bulk_keys_goal(
-            party, living, cur_map_id, has_all_cards, policy=policy, raid_strategy=raid_strategy
+            party, living, cur_map_id, has_all_cards, raid_strategy=raid_strategy
         )
         if keys_goal is not None:
             return keys_goal
-        trip_goal = _ambrosia_trip_goal(party, living, policy=policy)
+        trip_goal = _ambrosia_trip_goal(party, living)
         if trip_goal is not None:
             return trip_goal
 
     if not has_remaining_marks:
         if cur_map_id not in (13, 15, 16, 17, 18, 19, 20):
-            if wants_torches(party, TORCHES_DEEP_TRIP, policy=policy):
+            if wants_torches(party, TORCHES_DEEP_TRIP):
                 return Goal.BUY_TORCHES
             # A member with no food turns a dungeon round at the door (it
             # leaves the moment anyone's food is 0), so too broke to buy
@@ -1197,12 +1170,12 @@ def evaluate_goal(
         # Loop guard (item 2): if no member who still lacks a mark can be
         # made safe for its rod, walking in only walks out again; earn
         # food and gold instead.
-        if not any(mark_reachable(party, i, policy=policy) for i in (1, 2, 3)):
+        if not any(mark_reachable(party, i) for i in (1, 2, 3)):
             return Goal.GRIND_AND_LEVEL
         # Item 3: the deep marks wait until the weakest living member is
         # strong enough for the level they are on (z 7: level 9).
         if not deep_mark_ready(party, next_mark_level(party)):
-            return _grind_or_raid_torches(party, cur_map_id, policy, raid_strategy)
+            return _grind_or_raid_torches(party, cur_map_id, raid_strategy)
         return Goal.GET_REMAINING_MARKS
 
     if not has_all_cards:
@@ -1213,8 +1186,8 @@ def evaluate_goal(
         needed_keys = sum(
             1 for idx in (0, 2) if not any(m.cards[idx] > 0 for m in living)
         )
-        if len(living) < len(party.members) or party.gold < ambrosia_trip_gold(party, needed_keys, policy=policy):
-            return _grind_or_raid_torches(party, cur_map_id, policy, raid_strategy)
+        if len(living) < len(party.members) or party.gold < ambrosia_trip_gold(party, needed_keys):
+            return _grind_or_raid_torches(party, cur_map_id, raid_strategy)
         if sum(m.keys for m in living) < AMBROSIA_CARD_KEYS:
             if party.gold >= 50:
                 return Goal.BUY_KEYS
@@ -1226,13 +1199,13 @@ def evaluate_goal(
         return Goal.SAIL_WHIRLPOOL
 
     if cur_map_id == 13:
-        if needs_shrine_stats(party, policy=policy):
+        if needs_shrine_stats(party):
             return Goal.AMBROSIA_CARDS_SHRINES
         return Goal.EXIT_AMBROSIA
 
     # Return trips for stats (user ruling 2026-11-22): with the gold for the
     # rest of the plan (one trip's worth at most), sail back to Ambrosia.
-    trip_gold = return_trip_gold(party, policy=policy)
+    trip_gold = return_trip_gold(party)
     if (
         cur_map_id != 2  # Castle Exodus: once inside, see it through
         and trip_gold
@@ -1249,24 +1222,24 @@ def evaluate_goal(
     # while still levelling (user live trace 2026-11-23, trace_20261123-
     # 060407: 3 keys from step 38,000 to 82,000, so no raid until all four
     # reached level 25 and the branch below bought the fourth).
-    if raid_strategy != "dungeon" and cur_map_id != 2 and return_trip_cost(party, policy=policy) > 0:
-        keys_goal = _death_gulch_keys_goal(party, living, cur_map_id, policy=policy)
+    if raid_strategy != "dungeon" and cur_map_id != 2 and return_trip_cost(party) > 0:
+        keys_goal = _death_gulch_keys_goal(party, living, cur_map_id)
         if keys_goal is not None:
             return keys_goal
 
     if cur_map_id != 2 and min(m.level for m in living) < 25:
-        return _grind_or_raid_torches(party, cur_map_id, policy, raid_strategy)
+        return _grind_or_raid_torches(party, cur_map_id, raid_strategy)
 
     # No castle until the stat plan's return trips are bought (user ruling
     # 2026-11-22): under LairWare damage a level-25 party with STR 39 and
     # 70/75 caster MP lost a member in Castle Exodus. Grinding here raids
     # Death Gulch for the gold, and the return-trip goal above sails.
-    if cur_map_id != 2 and return_trip_cost(party, policy=policy) > 0:
+    if cur_map_id != 2 and return_trip_cost(party) > 0:
         # The gold comes from Death Gulch, whose keys are bought above (user
         # live trace 2026-11-22, trace_20261122-151023: all cards and marks,
         # level 25+, 3 keys: no raid after step 53,837, and 5,549 gold went
         # on food until the party was broke).
-        return _grind_or_raid_torches(party, cur_map_id, policy, raid_strategy)
+        return _grind_or_raid_torches(party, cur_map_id, raid_strategy)
 
     # Set out with the food the whole visit takes (EXODUS_ENTRY_FOOD); never
     # once at the castle (inside it, or in its enclosure past the serpent),
