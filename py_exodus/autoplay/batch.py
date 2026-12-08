@@ -62,8 +62,6 @@ def build_party(
     party_seed: int | None = None,
     world_seed: int = 0,
 ):
-    from py_exodus.constants import Profession, Race, Sex
-    from py_exodus.entities.character import Character
     from py_exodus.entities.party import Party
 
     party = Party()
@@ -79,21 +77,11 @@ def build_party(
         for char in generate_random_party(random.Random(pseed)):
             party.add_member(char)
     else:
-        for name, sex, race, prof, s, d, i, w in PARTY_SETUP:
-            char = Character(
-                name,
-                Sex(sex),
-                Race[race],
-                Profession[prof],
-                strength=s,
-                dexterity=d,
-                intelligence=i,
-                wisdom=w,
-                gold=150,
-            )
-            # The C64's kit (user ruling 2026-12-04): a Dagger and Cloth owned
-            # but not readied; autoplay readies them at once (R and W).
-            char.give_starting_kit()
+        from py_exodus.autoplay.party_gen import generate_standard_party
+
+        # The C64's kit (user ruling 2026-12-04): a Dagger and Cloth owned
+        # but not readied; autoplay readies them at once (R and W).
+        for char in generate_standard_party():
             party.add_member(char)
     party.x, party.y = 44, 20
     return party
@@ -153,15 +141,12 @@ def run_seed(
 
     tile_effects._rng.seed(seed)
     _seed_dungeon_rngs()
-    if party_file is None and not random_party and party_seed is None:
-        party = build_party()
-    else:
-        party = build_party(
-            party_file=party_file,
-            random_party=random_party,
-            party_seed=party_seed,
-            world_seed=seed,
-        )
+    party = build_party(
+        party_file=party_file,
+        random_party=random_party,
+        party_seed=party_seed,
+        world_seed=seed,
+    )
     sm = StateMachine(asset_mgr=am, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
 
@@ -252,21 +237,9 @@ def main(argv: list[str] | None = None) -> int:
     seeds = _parse_seeds(args.seeds)
     Path(args.out_dir).mkdir(parents=True, exist_ok=True)
 
-    def _job(seed: int) -> dict[str, Any]:
-        return run_seed(
-            seed,
-            args.out_dir,
-            max_steps=args.max_steps,
-            step_interval=args.step_interval,
-            raid_strategy=args.raid_strategy,
-            party_file=args.party_file,
-            random_party=args.random_party,
-            party_seed=args.party_seed,
-        )
-
     if args.workers <= 1:
         for s in seeds:
-            print(_job(s), flush=True)
+            print(_job_wrapper((s, args)), flush=True)
         return 0
     with mp.get_context("fork").Pool(args.workers, maxtasksperchild=1) as pool:
         for res in pool.imap_unordered(_job_wrapper, [(s, args) for s in seeds]):
