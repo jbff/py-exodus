@@ -383,7 +383,7 @@ def test_combat_resolver_calculations(asset_mgr):
     char = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, strength=20)
     sword_def = asset_mgr.get_weapon("sword")
     dmg = calculate_player_damage(char, sword_def)
-    assert sword_def.dmin <= dmg <= 255
+    assert 0 <= dmg <= 255
 
     # Monster damage formula — Java Creature.getDamage has no floor
     # (resolver.calculate_monster_damage docstring): small monsters can

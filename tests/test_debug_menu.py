@@ -404,21 +404,6 @@ class TestSupplies:
         text_log.submit_input("1")
         assert getattr(hero, attr) == 2
 
-    def test_dungeon_torch_is_free(self, cheat_state: Any) -> None:
-        from py_exodus.world.dungeon import DungeonState
-
-        party = make_party()
-        for pm in party.members:
-            pm.torches = 0
-        state = DungeonState(_dungeon_map(), start_x=4, start_y=4, start_z=0, party=party)
-        assert state.ignite() is False
-        debug.CHEATS.supplies = True
-        assert state.ignite() is True
-        assert state.torchtime == 255
-        party.members[1].torches = 4
-        state.torchtime = 0
-        assert state.ignite() is True
-        assert party.members[1].torches == 4
 
     def test_combat_powder_is_free(
         self, asset_mgr: AssetManager, pygame_setup: Any, cheat_state: Any

@@ -667,7 +667,7 @@ def choose_auto_combat_action(
         return Action.pass_turn()
 
     pos = arena.player_positions[member_idx]
-    visible_monsters = [m for m in arena.monsters if not m.is_dead and m.visible]
+    visible_monsters = [m for m in arena.monsters if not m.is_dead]
     if not visible_monsters:
         return Action.pass_turn()
 

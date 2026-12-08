@@ -190,17 +190,9 @@ class CombatMonster:
         self.exp = definition.exp
         self.x = x
         self.y = y
-        # Java Creature copy-ctor (Creature.java:70-72): a camouflaged combat
-        # spawn lands on the board HIDDEN (isVisible = !camouflage). Item 4.
-        self.visible = not definition.camouflage
         self.poisons = definition.poisons
         self.no_chest = definition.no_chest
         self.fled = False
-
-    @property
-    def negates(self) -> bool:
-        """Java ``Creature.negates`` (Creature.java:441-442): casts == "negate"."""
-        return getattr(self.definition, "casts", None) == "negate"
 
     @property
     def is_dead(self) -> bool:
@@ -978,12 +970,7 @@ class CombatArena:
         for every ranged creature, Manhattan-only melee, random-direction
         moves slowed by terrain).
         """
-        # Java creatureAction:692-694 — a negating creature sets the
-        # player-side NEGATE aura (no creature in creatures.xml negates).
         aura = getattr(self.party, "aura", None)
-        if monster.negates and aura is not None:
-            aura.set(AuraType.NEGATE, 2)
-
         # A JINX aura leaves no targetable member (batch P owns the spell).
         if aura is not None and aura.get_type() == AuraType.JINX:
             return None

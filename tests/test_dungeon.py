@@ -1221,26 +1221,6 @@ def _torch_state(empty_dmap, test_party, heading=Direction.EAST):
     )
 
 
-def test_ignite_consumes_one_torch_and_sets_255(empty_dmap, test_party):
-    """GBC dungfun2.c:1168-1191 (doignite): torches-- , then the counter
-    loads 255 (the port's lightnum)."""
-    state = _torch_state(empty_dmap, test_party)
-    state.party.members[0].torches = 5
-    assert state.ignite() is True
-    assert state.party.members[0].torches == 4
-    assert state.torchtime == 255
-    assert state.is_torch_on is True
-
-
-def test_ignite_with_no_torches_fails(empty_dmap, test_party):
-    state = _torch_state(empty_dmap, test_party)
-    for m in state.party.members:
-        m.torches = 0
-    assert state.ignite() is False
-    assert state.torchtime == 0
-    assert state.is_torch_on is False
-
-
 def test_torchtime_decrements_per_consumed_turn(empty_dmap, test_party):
     """GBC dungfunc.c:719-734 — torchtime-- once per consumed dungeon turn."""
     state = _torch_state(empty_dmap, test_party)
@@ -1277,28 +1257,6 @@ def test_wind_trap_sets_torchtime_to_0(empty_dmap, test_party):
     state.move_forward()
     ev = state.take_fixture()  # dungeonmech after the step (D-12)
     assert ev.type == DungeonEventType.WIND_TRAP
-    assert state.torchtime == 0
-    assert state.is_torch_on is False
-
-
-def test_torch_save_round_trip_new_field(empty_dmap, test_party):
-    """New saves carry the counter under `torchtime`."""
-    state = _torch_state(empty_dmap, test_party)
-    state.torchtime = 137
-    data = state.torch_save_data()
-    assert data == {"torchtime": 137}
-    fresh = _torch_state(empty_dmap, test_party)
-    fresh.apply_torch_state(data)
-    assert fresh.torchtime == 137
-    assert fresh.is_torch_on is True
-
-
-def test_torch_load_maps_old_boolean_saves(empty_dmap, test_party):
-    """Old boolean saves (Java `isTorchOn`) map: True -> 255, False -> 0."""
-    state = _torch_state(empty_dmap, test_party)
-    state.apply_torch_state({"is_torch_on": True})
-    assert state.torchtime == 255
-    state.apply_torch_state({"is_torch_on": False})
     assert state.torchtime == 0
     assert state.is_torch_on is False
 

@@ -102,9 +102,7 @@ class CreatureDef:
     poisons: bool = False
     sails: bool = False
     swims: bool = False
-    camouflage: bool = False
     can_move_onto_avatar: bool = False
-    casts: str | None = None
 
     def __post_init__(self) -> None:
         if self.hp == 0 and self.basehp > 0:
@@ -133,19 +131,12 @@ class WeaponDef:
 
     type: str
     name: str
-    abbr: str = ""
     range: int = 1
     absolute_range: int = 0
-    dmin: int = 0
-    dmax: int = 0
     attack_through_objects: bool = False
-    hit_tile: str = "none"
-    leave_tile: str | None = None
     lose: bool = False
     lose_when_ranged: bool = False
     magic: bool = False
-    miss_tile: str | None = None
-    returns: bool = False
     constraints: list[ConstraintDef] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -170,10 +161,6 @@ class WeaponDef:
                 canuse = True
         return canuse
 
-    @property
-    def losewhenranged(self) -> bool:
-        return self.lose_when_ranged
-
 
 @dataclass
 class ArmorDef:
@@ -181,7 +168,6 @@ class ArmorDef:
 
     type: str
     name: str
-    defense: int = 128
     constraints: list[ConstraintDef] = field(default_factory=list)
 
     def can_use(self, profession: Profession | str) -> bool:
@@ -217,9 +203,6 @@ class VendorItemDef:
     heal_type: str | None = None
     guild_item_type: str | None = None
     description: str | None = None
-    room_x: int = 0
-    room_y: int = 0
-    hidden: bool = False
 
 
 @dataclass
@@ -234,25 +217,10 @@ class VendorDef:
     start_y: int = 0
     generic_field1: str | None = None
     items: list[VendorItemDef] = field(default_factory=list)
-    # Java ``vendor.getVendorClass()`` (VendorClassSet.init wires the
-    # back-reference); None keeps synthetic/standalone vendors sell-less.
-    vendor_class: "VendorClassDef | None" = None
-
-    @property
-    def startX(self) -> int:
-        return self.start_x
-
-    @property
-    def startY(self) -> int:
-        return self.start_y
 
     @property
     def map_id(self) -> str:
         return self.id
-
-    @property
-    def genericField1(self) -> str | None:
-        return self.generic_field1
 
     def get_item(self, choice: str) -> VendorItemDef | None:
         """Find an inventory item by key choice letter."""
@@ -291,17 +259,9 @@ class PortalDef:
     z: int = 0
     start_x: int = 0
     start_y: int = 0
-    start_level: int = 0
     name: str | None = None
-    exit_direction: str | None = None
-    condition: str | None = None
-    save_location: bool = False
     message: str | None = None
     transport: str | None = None
-
-    @property
-    def destmapid(self) -> int:
-        return self.dest_map_id
 
     @property
     def startx(self) -> int:
@@ -310,10 +270,6 @@ class PortalDef:
     @property
     def starty(self) -> int:
         return self.start_y
-
-    @property
-    def startlevel(self) -> int:
-        return self.start_level
 
 
 @dataclass
@@ -357,7 +313,6 @@ class MapDef:
     music: str = ""
     no_line_of_sight: bool = False
     tileset: str = "base"
-    tilemap: str = "base"
     portals: list[PortalDef] = field(default_factory=list)
     moongates: list[MoongateDef] = field(default_factory=list)
     labels: list[LabelDef] = field(default_factory=list)
@@ -365,14 +320,6 @@ class MapDef:
     @property
     def type(self) -> str:
         return self.map_type
-
-    @property
-    def borderbehavior(self) -> str:
-        return self.border_behavior
-
-    @property
-    def nolineofsight(self) -> bool:
-        return self.no_line_of_sight
 
     def get_portal(self, x: int, y: int, z: int = 0) -> PortalDef | None:
         """Find a portal at the given coordinate."""

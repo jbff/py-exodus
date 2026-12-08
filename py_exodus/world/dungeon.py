@@ -905,50 +905,6 @@ class DungeonState:
         dungfun2.c:1168-1191), False kills the counter outright."""
         self.torchtime = 255 if value else 0
 
-    def ignite(self) -> bool:
-        """Ignite a torch (Java DungeonScreen.java:988-1004 Keys.I; GBC
-        dungfun2.c:1168-1191 doignite).
-
-        Ignition burns one torch from the first member who owns one (Java
-        truth) and lights 255 (LairWare Ignite, UltimaMain.c:1955-1974), as
-        max(current, 255): no light source ever shortens the light (user
-        rule 2026-11-25, ledger P-18). With no torches owned the call fails
-        and the caller keeps its "No Torches!" log; nothing is consumed.
-        """
-        if self.party is None:
-            return False
-        if debug.CHEATS.supplies:  # the SUPPLIES cheat: a torch for free
-            self.torchtime = max(self.torchtime, 255)
-            return True
-        for pm in self.party.members:
-            if pm.torches > 0:
-                pm.torches -= 1
-                self.torchtime = max(self.torchtime, 255)
-                return True
-        return False
-
-    # --- Torch persistence ---------------------------------------------------
-
-    def torch_save_data(self) -> dict:
-        """Torch block for a save dict: the GBC counter under `torchtime`.
-
-        Old boolean saves carry the Java `isTorchOn` field instead; those
-        map through `apply_torch_state` (True -> a freshly lit 255).
-        """
-        return {"torchtime": self.torchtime}
-
-    def apply_torch_state(self, data: dict) -> None:
-        """Restore the torch from a save dict.
-
-        Old saves keep the Java `isTorchOn` boolean (DungeonScreen.java:81):
-        on = a freshly lit 255-round torch, off = 0. New saves carry
-        `torchtime` directly and win when both fields are present.
-        """
-        if "torchtime" in data:
-            self.torchtime = min(255, max(0, int(data["torchtime"])))
-        else:
-            self.torchtime = 255 if data.get("is_torch_on") else 0
-
     # --- Spell-utility routing (Java SpellUtil.java:511-608) ---
 
     def valid_teleport_location(self, x: int, y: int, z: int) -> bool:

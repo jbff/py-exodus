@@ -232,7 +232,7 @@ def test_combatattack_damage_formula(monkeypatch):
     from py_exodus.entities.defs import WeaponDef
 
     hero = Character("Hero0", "M", hp=100, max_hp=100, strength=20)
-    sword = WeaponDef(type="SWORD", name="Sword", dmin=4, dmax=22)
+    sword = WeaponDef(type="SWORD", name="Sword")
     seen = []
     import py_exodus.combat.resolver as resolver
 

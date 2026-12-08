@@ -803,9 +803,7 @@ class AssetManager:
                 poisons=_parse_bool(elem.get("poisons")),
                 sails=_parse_bool(elem.get("sails")),
                 swims=_parse_bool(elem.get("swims")),
-                camouflage=_parse_bool(elem.get("camouflage")),
                 can_move_onto_avatar=_parse_bool(elem.get("canMoveOntoAvatar")),
-                casts=elem.get("casts"),
             )
             if c.tile:
                 self.creatures[c.tile.lower()] = c
@@ -840,19 +838,12 @@ class AssetManager:
             w = WeaponDef(
                 type=elem.get("type", ""),
                 name=elem.get("name", ""),
-                abbr=elem.get("abbr", ""),
                 range=range_val,
                 absolute_range=abs_range,
-                dmin=_parse_int(elem.get("dmin"), 0),
-                dmax=_parse_int(elem.get("dmax"), 0),
                 attack_through_objects=_parse_bool(elem.get("attackthroughobjects")),
-                hit_tile=elem.get("hittile", "none"),
-                leave_tile=elem.get("leavetile"),
                 lose=_parse_bool(elem.get("lose")),
                 lose_when_ranged=_parse_bool(elem.get("losewhenranged")),
                 magic=_parse_bool(elem.get("magic")),
-                miss_tile=elem.get("misstile"),
-                returns=_parse_bool(elem.get("returns")),
                 constraints=constraints,
             )
             if w.type:
@@ -883,7 +874,6 @@ class AssetManager:
             a = ArmorDef(
                 type=elem.get("type", ""),
                 name=elem.get("name", ""),
-                defense=_parse_int(elem.get("defense"), 128),
                 constraints=constraints,
             )
             if a.type:
@@ -914,11 +904,7 @@ class AssetManager:
                         z=_parse_int(p_elem.get("z"), 0),
                         start_x=_parse_int(p_elem.get("startx"), 0),
                         start_y=_parse_int(p_elem.get("starty"), 0),
-                        start_level=_parse_int(p_elem.get("startlevel"), 0),
                         name=p_elem.get("name"),
-                        exit_direction=p_elem.get("exitDirection"),
-                        condition=p_elem.get("condition"),
-                        save_location=_parse_bool(p_elem.get("savelocation")),
                         message=p_elem.get("message"),
                         transport=p_elem.get("transport"),
                     )
@@ -957,7 +943,6 @@ class AssetManager:
                 music=elem.get("music", ""),
                 no_line_of_sight=_parse_bool(elem.get("nolineofsight")),
                 tileset=elem.get("tileset", "base"),
-                tilemap=elem.get("tilemap", "base"),
                 portals=portals,
                 moongates=moongates,
                 labels=labels,
@@ -978,9 +963,6 @@ class AssetManager:
             heal_type=elem.get("healType"),
             guild_item_type=elem.get("guildItemType"),
             description=elem.get("description"),
-            room_x=_parse_int(elem.get("x")),
-            room_y=_parse_int(elem.get("y")),
-            hidden=_parse_bool(elem.get("hidden")),
         )
 
     def _load_vendor_xml(self, xml_path: Path | None = None) -> None:
@@ -1045,13 +1027,6 @@ class AssetManager:
                 item_catalog=item_catalog,
                 vendors=vendor_list,
             )
-
-            # Java VendorClassSet.java:48-56 — every vendor of a class holds a
-            # reference back to its class (the sell flow reads the FULL class
-            # item catalog through it).
-            cls_def = self.vendor_classes[class_type]
-            for v in vendor_list:
-                v.vendor_class = cls_def
 
     def get_creature(self, name_or_tile: str) -> CreatureDef | None:
         """Look up CreatureDef by name or tile (case-insensitive)."""

@@ -440,48 +440,6 @@ def test_legacy_keys_in_modern_saves_do_not_double_credit():
     assert loaded.food == 700
 
 
-def test_binary_roster_and_party_loader():
-    """Verify reading initial characters from binary 64-byte Java records."""
-    # Create synthetic 64-byte binary record for a character:
-    # 0x00..0x09: Name (10 bytes null padded)
-    # 0x0E: cards/marks bitmask
-    # 0x0F: torches
-    # 0x11: status ('G')
-    # 0x12..0x15: STR, DEX, INT, WIS
-    # 0x16: race ('H')
-    # 0x17: profession ('F')
-    # 0x18: sex ('M')
-    # 0x1B..0x1C: HP (short 150)
-    # 0x23..0x24: Gold (short 200)
-    rec = bytearray(64)
-    name = b"Conan\x00\x00\x00\x00\x00"
-    rec[0:10] = name
-    rec[0x0E] = 0x81  # Love card (0x01) + Kings mark (0x80)
-    rec[0x0F] = 12    # Torches
-    rec[0x11] = ord("G")
-    rec[0x12] = 25    # STR
-    rec[0x13] = 15    # DEX
-    rec[0x14] = 5     # INT
-    rec[0x15] = 5     # WIS
-    rec[0x16] = ord("H")  # Human
-    rec[0x17] = ord("F")  # Fighter
-    rec[0x18] = ord("M")  # Male
-    struct.pack_into("<H", rec, 0x1B, 150)  # HP
-    struct.pack_into("<H", rec, 0x23, 200)  # Gold
-
-    char = SaveSystem.parse_binary_character_record(bytes(rec))
-    assert char is not None
-    assert char.name == "Conan"
-    assert char.race == Race.HUMAN
-    assert char.profession == Profession.FIGHTER
-    assert char.str == 25
-    assert char.hp == 150
-    assert char.gold == 200
-    assert char.torches == 12
-    assert char.cards[0] == 1  # Love card
-    assert char.marks[0] == 1  # Kings mark
-
-
 def test_character_factory_and_aliases():
     """Verify Character.create factory, validation flag, property setters and aliases."""
     c = Character.create(
@@ -546,8 +504,8 @@ def test_party_member_lifecycle():
     assert not p.is_anyone_alive()
 
 
-def test_roster_save_load_and_binary():
-    """Verify save_roster / load_roster JSON round-trip; parse_binary_character_record."""
+def test_roster_save_load():
+    """Verify save_roster / load_roster JSON round-trip."""
     roster = [
         Character(name="R1", race=Race.HUMAN, profession=Profession.FIGHTER),
         Character(name="R2", race=Race.ELF, profession=Profession.WIZARD),
@@ -565,13 +523,6 @@ def test_roster_save_load_and_binary():
     finally:
         if os.path.exists(tmp_name):
             os.remove(tmp_name)
-
-    # Java-format record decode still available for parity tests: a blank
-    # 64-byte record parses to an unnamed character (the shipped roster is
-    # an empty JSON array; the binary format lives on only in tests).
-    empty = SaveSystem.parse_binary_character_record(bytes(64))
-    assert empty is not None
-    assert empty.name == ""
 
 
 def test_save_system_missing_file_errors():

@@ -20,7 +20,7 @@ def _arena_with(members_specs, monster_tile="orc", undead=False):
     tile = SimpleNamespace(attribs=0)
     cmap = SimpleNamespace(width=11, height=11, get_tile=lambda x, y: tile)
     monster = SimpleNamespace(
-        x=5, y=2, hp=30, max_hp=30, is_dead=False, visible=True, tile=monster_tile,
+        x=5, y=2, hp=30, max_hp=30, is_dead=False, tile=monster_tile,
         undead=undead, exp=10, definition=SimpleNamespace(undead=undead, poisons=False),
     )
     arena = SimpleNamespace(

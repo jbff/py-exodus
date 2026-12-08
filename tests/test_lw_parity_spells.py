@@ -637,19 +637,6 @@ def test_dag_lorum_never_shortens_a_torch():
     assert _light(Spell.DAG_LORUM, 3) == 250
 
 
-def test_ignite_never_shortens_the_light():
-    """LairWare Ignite (UltimaMain.c:1955-1974) lights 255; by the user's
-    rule max(current, 255) (the counter tops out at 255)."""
-    from py_exodus.entities.character import Character as _C
-
-    state = _lit_state(40)
-    party = Party()
-    party.add_member(_C("T", "M", torches=2))
-    state.party = party
-    assert state.ignite()
-    assert state.torchtime == 255
-
-
 # --- P-19: Necorp is 5 HP and nothing else (user ruling 2026-11-25) ---------
 
 

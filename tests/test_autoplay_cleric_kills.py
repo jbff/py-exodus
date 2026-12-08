@@ -38,7 +38,6 @@ def _arena(fighter_level: int, cleric_level: int, monster_count: int = 1) -> Com
     arena.player_positions[0] = (5, 5)
     arena.player_positions[1] = (7, 5)
     for i, mon in enumerate(arena.monsters):
-        mon.visible = True
         mon.x, mon.y = (6, 5) if i == 0 else (0, i)
         mon.hp = 200
     arena.monsters[0].hp = 10  # within any Cleric blow

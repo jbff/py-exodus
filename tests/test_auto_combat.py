@@ -57,13 +57,8 @@ def _open_arena(
     return arena
 
 
-def test_pass_when_no_visible_monsters():
+def test_pass_when_no_living_monsters():
     arena = _open_arena(monster_count=1)
-    arena.monsters[0].visible = False
-    action = choose_auto_combat_action(arena, 0)
-    assert action.type == ActionType.PASS
-
-    arena.monsters[0].visible = True
     arena.monsters[0].hp = 0
     action = choose_auto_combat_action(arena, 0)
     assert action.type == ActionType.PASS

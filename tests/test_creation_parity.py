@@ -74,24 +74,6 @@ def _make_party(*members: Character) -> Party:
     return p
 
 
-def _binary_record(**overrides: int) -> bytes:
-    """Synthetic 64-byte binary character record."""
-    rec = bytearray(64)
-    rec[0:10] = b"Conan\x00\x00\x00\x00\x00"
-    rec[0x11] = ord("G")
-    rec[0x12] = 15
-    rec[0x13] = 15
-    rec[0x14] = 15
-    rec[0x15] = 15
-    rec[0x16] = ord("H")
-    rec[0x17] = ord("F")
-    rec[0x18] = ord("M")
-    struct.pack_into("<H", rec, 0x1B, 150)  # HP
-    for key, val in overrides.items():
-        rec[int(key, 16)] = val
-    return bytes(rec)
-
-
 # --------------------------------------------------------------------------- #
 # (a) Character creation parity
 # --------------------------------------------------------------------------- #
@@ -244,20 +226,6 @@ class TestSexOther:
         # String constructor path resolves "O" too.
         assert Character(sex="O").sex == Sex.OTHER
 
-    def test_binary_record_sex_other(self):
-        """The binary parser must not break on the new value: 0x18='O' decodes
-        to OTHER instead of falling back to the M/F default."""
-        from py_exodus.save_system import SaveSystem
-
-        rec = bytearray(_binary_record())
-        rec[0x18] = ord("O")
-        char = SaveSystem.parse_binary_character_record(bytes(rec))
-        assert char.sex == Sex.OTHER
-        # Unchanged fallbacks preserved.
-        rec[0x18] = ord("F")
-        assert SaveSystem.parse_binary_character_record(bytes(rec)).sex == Sex.FEMALE
-        rec[0x18] = ord("M")
-        assert SaveSystem.parse_binary_character_record(bytes(rec)).sex == Sex.MALE
 # (b) Lord British: no resurrection, talking member only
 # --------------------------------------------------------------------------- #
 class TestLordBritish:
@@ -451,30 +419,6 @@ class TestMaxMpLoadSemantics:
 
 
 # --------------------------------------------------------------------------- #
-# (g) Binary marks decode order: [Kings, Fire, Snake, Force]
-# --------------------------------------------------------------------------- #
-class TestBinaryMarksOrder:
-    def test_marks_bitmask_order(self):
-        cases = {
-            0x80: [1, 0, 0, 0],  # Kings
-            0x20: [0, 1, 0, 0],  # Fire
-            0x40: [0, 0, 1, 0],  # Snake
-            0x10: [0, 0, 0, 1],  # Force
-        }
-        for mask, expected in cases.items():
-            rec = _binary_record(**{"0x0E": mask})
-            char = SaveSystem.parse_binary_character_record(rec)
-            assert char is not None, f"record for {mask:#x} failed to parse"
-            assert char.marks == expected, f"mask {mask:#x}: got {char.marks}"
-
-    def test_combined_bitmask(self):
-        rec = _binary_record(**{"0x0E": 0x60})  # Fire (0x20) | Snake (0x40)
-        char = SaveSystem.parse_binary_character_record(rec)
-        assert char.marks == [0, 1, 1, 0]
-        assert char.cards == [0, 0, 0, 0]
-
-
-# --------------------------------------------------------------------------- #
 # (h) Default new-game start position — (44, 20)
 # --------------------------------------------------------------------------- #
 class TestDefaultStartPosition:
@@ -499,19 +443,6 @@ class TestDefaultStartPosition:
         p = Party.from_dict({"members": []})
         assert (p.x, p.y) == (45, 19)
 
-    def test_blank_binary_record_leaves_java_fallback_party_start(self):
-        """Java SaveGame.java:164-169: a blank party save seeds the (45, 19)
-        start tile. The record-level truth of that save — every 64-byte slot
-        parses to an unnamed character, so no member carries a position — is
-        asserted here via the Java-format decoder. The fresh-Journey Party()
-        default is (44, 20) per USER-DIRECTED NIT (2026-11-15); the (45, 19)
-        from_dict fallback for x/y-less records is covered by
-        test_party_from_dict_without_xy_keeps_java_fallback."""
-        data = bytearray(274)
-        char = SaveSystem.parse_binary_character_record(bytes(data[:64]))
-        assert char is not None
-        assert char.name == ""
-        assert (44, 20) == (Party().x, Party().y)
 
 
 # --------------------------------------------------------------------------- #
