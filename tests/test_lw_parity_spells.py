@@ -66,7 +66,8 @@ def _randrange(monkeypatch, values):
 
 def test_spell_mittar_damage_is_c64_rand40_or_0x10(asset_mgr, monkeypatch):
     """C64 Mittar ($54A2): rand(40) (0-39) | $10 (user ruling 2026-12-05;
-    LairWare's RandNum(0, 40) can also roll 40, for 56).
+    LairWare's RandNum(0, 40) can also roll 40, for 56). The roll is the
+    C64's, a random byte modulo 40 (user ruling 2026-12-08).
 
     A roll of 32 gives 32 | 16 = 48 damage (the range is 16-31 and 48-55).
     """
@@ -77,7 +78,7 @@ def test_spell_mittar_damage_is_c64_rand40_or_0x10(asset_mgr, monkeypatch):
         calls.append(n)
         return 32
 
-    monkeypatch.setattr(magic.random, "randrange", fake)
+    monkeypatch.setattr(magic, "c64_rand_below", fake)
     res = _cast(arena, Spell.MITTAR, Direction.NORTH)
     assert 40 in calls
     assert res.damage == 48

@@ -112,7 +112,7 @@ def test_dungeonmech_monster_by_level(z, roll, tile):
     rng = SeqRNG([128, roll])
     state = DungeonState(_dmap(), start_x=4, start_y=4, start_z=z, party=_party(), rng=rng)
     evt = state._tick_turn()
-    assert rng.calls[1] == (0, z + 1)
+    assert rng.calls[1] == (0, 255)
     assert evt.creature.tile == tile
 
 

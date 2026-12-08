@@ -993,12 +993,13 @@ def test_appar_unem_prompt_flow_never_asks_direction():
 
 def test_sanctu_heals_c64_range():
     """C64 Sanctu ($5668): rand(20) + 10 + carry = 11-30, capped at missing HP
-    (user ruling 2026-12-05)."""
+    (user ruling 2026-12-05); the roll is the C64's byte modulo 20 (user
+    ruling 2026-12-08), so a byte of 255 rolls 15."""
     import py_exodus.combat.magic as magic
 
     c = Character("Cleric1", "F", Race.BOBBIT, Profession.CLERIC, mp=20, hp=50, max_hp=200)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(magic.random, "randrange", lambda n: n - 1)  # 19 -> 30
+        mp.setattr(magic, "c64_rand_below", lambda n: n - 1)  # 19 -> 30
         res = cast_spell(Spell.SANCTU, caster=c, party=None, target_member=c)
         assert res.success
         assert res.healed == 30
@@ -1006,16 +1007,22 @@ def test_sanctu_heals_c64_range():
 
     c2 = Character("Cleric2", "F", Race.BOBBIT, Profession.CLERIC, mp=20, hp=50, max_hp=200)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(magic.random, "randrange", lambda n: 0)  # 0 -> 11
+        mp.setattr(magic, "c64_rand_below", lambda n: 0)  # 0 -> 11
         cast_spell(Spell.SANCTU, caster=c2, party=None, target_member=c2)
         assert c2.hp == 61
 
     # Capped at missing health
     c3 = Character("Cleric3", "F", Race.BOBBIT, Profession.CLERIC, mp=20, hp=95, max_hp=100)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(magic.random, "randrange", lambda n: n - 1)
+        mp.setattr(magic, "c64_rand_below", lambda n: n - 1)
         cast_spell(Spell.SANCTU, caster=c3, party=None, target_member=c3)
         assert c3.hp == 100
+
+    c4 = Character("Cleric4", "F", Race.BOBBIT, Profession.CLERIC, mp=20, hp=50, max_hp=200)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(magic.random, "randint", lambda a, b: 255)  # 255 % 20 = 15 -> 26
+        cast_spell(Spell.SANCTU, caster=c4, party=None, target_member=c4)
+        assert c4.hp == 76
 
 
 def test_mentar_max_damage_floor_gone(asset_mgr, conflict_map):

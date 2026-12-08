@@ -1462,7 +1462,7 @@ class DungeonState:
             return None
         if self.rng.randint(0, 255) % (0x82 + self.z) < 128:
             return None
-        value = min(self.rng.randint(0, self.z + 1), 6)  # C64 rand(L+2)
+        value = min(self.rng.randint(0, 255) % (self.z + 2), 6)  # C64 rand(L+2), a byte modulo
         tile_name = DUNGEON_MONSTERS[value]
         creatures = getattr(self.asset_manager, "creatures", None) or {}
         creature = creatures.get(tile_name) or CreatureDef(

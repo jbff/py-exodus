@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING, Any, Callable
 from py_exodus.audio import cue, spell_cast_sounds
 from py_exodus import debug
 from py_exodus.aura import AuraType
-from py_exodus.combat.resolver import creature_wound_message, kill_line, trace_projectile_path
+from py_exodus.combat.resolver import (
+    c64_rand_below,
+    creature_wound_message,
+    kill_line,
+    trace_projectile_path,
+)
 from py_exodus.entities.character import EXP_CAP
 from py_exodus.constants import (
     Direction,
@@ -582,8 +587,9 @@ def _apply_spell_effect(
     if spell == Spell.SANCTU:
         # C64 Sanctu ($5668): rand(20) (0-19) + 10 + the RNG's carry, so
         # 11-30 (user ruling 2026-12-05, replacing LairWare's 10-30), clamped
-        # at missing HP.
-        amount = min(target_char.max_hp - target_char.hp, random.randrange(20) + 11)
+        # at missing HP. The roll is the C64's byte modulo 20 (user ruling
+        # 2026-12-08), a little low on average.
+        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(20) + 11)
         target_char.hp += amount
         return SpellResult(
             success=True,
@@ -604,8 +610,9 @@ def _apply_spell_effect(
         # C64 Sanctu Mani ($571F): rand(80) (0-79) + 20 + the RNG's carry, so
         # 21-100 (user ruling 2026-12-05, replacing LairWare's 20-100),
         # capped at max HP. The C64's BCD conversion turns a heal of 100 into
-        # 0; py-exodus heals the full 100.
-        amount = min(target_char.max_hp - target_char.hp, random.randrange(80) + 21)
+        # 0; py-exodus heals the full 100. The roll is the C64's byte
+        # modulo 80 (user ruling 2026-12-08), a little low on average.
+        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(80) + 21)
         target_char.hp += amount
         return SpellResult(
             success=True,
@@ -974,8 +981,9 @@ def _lw_projectile_damage(spell: Spell, caster_char: Character) -> int:
     if spell == Spell.MITTAR:
         # C64 Mittar ($54A2): rand(40) (0-39) | $10, so 16-31 or 48-55 (user
         # ruling 2026-12-05, replacing LairWare's RandNum(0, 40), which can
-        # reach 56).
-        return random.randrange(40) | 0x10
+        # reach 56). The roll is the C64's byte modulo 40 (user ruling
+        # 2026-12-08).
+        return c64_rand_below(40) | 0x10
     if spell == Spell.FULGAR:
         return 75
     if spell == Spell.MENTAR:
