@@ -674,3 +674,28 @@ def test_autoplay_leaves_every_beat_of_the_ending_alone(pygame_setup, asset_mgr)
     assert isinstance(sm.current_screen, StartScreen)
     assert ctrl.step(sm) is None
     assert not ctrl.enabled and not sm.autoplay_enabled
+
+
+def test_the_card_flicker_draws_the_tile_sets_own_burst(pygame_setup):
+    """The ball on the panel is the active tile set's burst tile (the C64's
+    under the C64 tiles), not a drawn orb (user, 2026-12-08)."""
+    from types import SimpleNamespace
+
+    burst = pygame.Surface((16, 16))
+    burst.fill((1, 2, 3))
+    panel = pygame.Surface((16, 16))
+    panel.fill((9, 9, 9))
+    assets = SimpleNamespace(get_tile_surface=lambda name: {"fire": burst, "exodus": panel}[name])
+    scr = FinalScreen.__new__(FinalScreen)
+    scr.return_screen = SimpleNamespace(avatar_x=30, avatar_y=final.PANEL_Y)
+    scr.party = None
+    scr.asset_mgr = assets
+    scr._card_x = 30
+    surface = pygame.Surface((960, 600))
+    cell = (5 * 48 + 24, 4 * 48 + 24)
+    scr.card_hits = 1
+    scr._render_card_flicker(surface)
+    assert surface.get_at(cell)[:3] == (1, 2, 3)
+    scr.card_hits = 2
+    scr._render_card_flicker(surface)
+    assert surface.get_at(cell)[:3] == (9, 9, 9)

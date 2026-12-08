@@ -11,12 +11,12 @@ Standing rules for settling rules questions:
 
 **Rules**
 - known-differences.md, entry by entry (section 8).
-- Exodus's vanquishing burst under the C64 tiles (section 13).
 
 **Autoplay**
 - Dungeon raids: the surface picks the shallow raid when food is 75-89, and the dungeon picks the depth again without looking at food (section 18). Discussed 2026-12-08, left as is.
 - Keeping a path between steps (steadier walks, maybe faster; changes every seed's game): discussed 2026-12-08, left open (section 17).
-- A party stranded on Death Gulch's strip with no keys starves waiting for a pirate ship; 3 of 100 Death Gulch-mode games, none in dungeon mode (section 14). The ships sit still because the original's chase step snags them (section 14); no fix chosen.
+- Dropped (user, 2026-12-08): the party stranded on Death Gulch's strip with no ship and no keys (3 of 100 Death Gulch-mode games, none in dungeon mode; section 14). Having no ship is hard to deal with; not to be worked on.
+- Next batches (user, 2026-12-08): 100 Death Gulch-mode and 100 dungeon-mode seeds on the same code, after the next changes that affect autoplay, not before.
 - Indoor resting for a party with no Sanctu caster (section 11).
 - Across-the-counter steal raids (section 12).
 - A second caster's MP in parties with several half-casters (section 16).
@@ -159,9 +159,8 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
   - Reachable across-the-counter chests with **0 keys**: **Devil Guard (`devil.json`) = 15**, **Montor East (`montor_e.json`) = 15**, **Death Gulch (`death.json`) = 14** (28 total behind locked doors), **Montor West (`montor_w.json`) = 12**, **Britain (`lcb.json`) = 9**, **Dawn (`dawn.json`) = 9**.
 - **To consider / simulate:** Compare Death Gulch `G`-raids against a 0-key, 0-trap, 0-bribe across-the-counter steal loop (e.g. Devil Guard or Montor East+West, exiting on `WATCH OUT!` or fighting off guards late-game) for both a 99-DEX Thief and an optimal alternate stealer (Elf/Fuzzy Ranger or Barbarian at 99 DEX).
 
-## 13. Exodus vanquishing red burst under C64 tiles (queued 2026-12-06)
-- **Source:** user (2026-12-06).
-- **Issue:** When vanquishing Exodus with `--tiles c64`, the explosion on the Exodus tiles uses the EGA / custom red burst instead of the C64 original's red burst.
+## 13. Exodus vanquishing red burst under C64 tiles (queued 2026-12-06; built 2026-12-08)
+- **Ruling (user, 2026-12-08):** the burst uses the C64 tiles when the C64 tiles are in use. The card flicker on Exodus's panels now draws the active tile set's own burst tile, as combat does; the drawn orb is only the fallback for a set without one.
 
 ## 14. The C64's random rolls (filed 2026-12-07; ruled and built 2026-12-08)
 - **Ruling (user, 2026-12-08):** py-exodus rolls the wanderer chance, the wanderer type, the dungeon encounter and a magic monster's roll to cast as the C64 does (a random byte modulo N); the spawn tiers stay; dungeon is the default raid mode. Seven seeds on the built code gave the same outcome and step count as the measured batches below. Later the same day (user): the C64-sourced rolls that were still even follow too: Sanctu, Sanctu Mani, Mittar and the dungeon's monster roll. The combat rolls (monster HP, the strength part of damage, the armour roll, a monster's hit) and chest gold already were byte rolls, from the 2026-12-02 ruling. Rolls taken from LairWare, the GBC or Java (the player's to-hit, the ship fight's cannon fire, a monster's theft) are not the C64's and stay as they are.

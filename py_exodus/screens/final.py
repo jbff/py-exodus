@@ -538,7 +538,16 @@ class FinalScreen(BaseScreen):
             return
         surface.blit(pygame.transform.scale(panel, rect.size), rect)
         if self.card_hits % 2 == 1:
-            draw_hit_orb(surface, rect.center, HIT_ORB_COLOURS["fire"], scale)
+            # The tile set's own burst, as in combat (the C64's under the
+            # C64 tiles); the drawn orb only when the set has none.
+            try:
+                ball = self.asset_mgr.get_tile_surface("fire")
+            except (KeyError, OSError, pygame.error):
+                ball = None
+            if ball is not None:
+                surface.blit(pygame.transform.scale(ball, rect.size), rect)
+            else:
+                draw_hit_orb(surface, rect.center, HIT_ORB_COLOURS["fire"], scale)
 
     def _stalactite_art(self) -> pygame.Surface | None:
         if not self._stalactites_tried:
