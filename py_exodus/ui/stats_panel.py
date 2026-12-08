@@ -196,9 +196,6 @@ class StatsPanel:
         # Optional AssetManager for XML equipment display names in zstats.
         self.asset_mgr = asset_mgr
 
-    def set_inspect(self, index: int | None) -> None:
-        """Open (0-3) or close (None) the member's Ztats window."""
-        self.inspect_index = index
 
     def render(
         self,

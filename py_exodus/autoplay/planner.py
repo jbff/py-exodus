@@ -626,13 +626,6 @@ def rod_safe(m) -> bool:
     return not m.is_dead() and m.hp - ROD_BURN >= m.max_hp // 2
 
 
-def _caster(party: Party, professions, min_mp: int) -> int | None:
-    for i, m in enumerate(party.members):
-        if not m.is_dead() and m.profession in professions and m.mp >= min_mp:
-            return i + 1
-    return None
-
-
 def rod_plan(party: Party, mark_idx: int, policy=None) -> tuple | None:
     """What to do about the rod of mark ``mark_idx`` (0 Kings, 1 Fire,
     2 Snake, 3 Force) for the living members who lack it.

@@ -1071,26 +1071,6 @@ class AssetManager:
             self.load_xml_definitions()
         return self.armors.get(name_or_type)
 
-    def get_map_def(self, id_or_name: int | str) -> MapDef | None:
-        """Look up MapDef by map ID or filename/name."""
-        if not self.map_defs:
-            self.load_xml_definitions()
-        if isinstance(id_or_name, int):
-            return self.map_defs.get(id_or_name)
-        if isinstance(id_or_name, str) and id_or_name.isdigit():
-            return self.map_defs.get(int(id_or_name))
-        query = str(id_or_name).strip().lower()
-        query_stem = Path(query).stem.lower()
-        if query.upper() in MAP_NAME_TO_ID:
-            return self.map_defs.get(MAP_NAME_TO_ID[query.upper()])
-        for m in self.map_defs.values():
-            fname_stem = Path(m.fname).stem.lower()
-            if (
-                m.fname.lower() == query
-                or (query_stem and fname_stem == query_stem)
-            ):
-                return m
-        return None
 
     def get_vendor(self, map_id: str | int, x: int, y: int) -> VendorDef | None:
         """Find vendor by map id/name and starting coordinates."""

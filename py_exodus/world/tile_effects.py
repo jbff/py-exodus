@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING
 
 from py_exodus import debug
 from py_exodus.audio import cue
-from py_exodus.constants import Status, TileEffect, TileSpeed
+from py_exodus.constants import Status, TileEffect
 from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
@@ -56,25 +56,6 @@ def _rolled(n: int, rng: random.Random | None) -> bool:
 #
 # Combat-only in Java (CombatScreen.java:937 is the sole caller); retained
 # here for Task 12's combat work. Exploration movement must not roll it.
-
-
-def slowed_by_tile(tile: TileDef, rng: random.Random | None = None) -> bool:
-    """Default movement-slowing handler: True when the move's turn is lost.
-
-    Java ``Context.slowedByTile``: a SLOW tile rolls 1-in-8, VSLOW 1-in-4,
-    VVSLOW 1-in-2; FAST (and no matching speed) never slows. A lost roll
-    leaves the creature without displacement for the turn.
-    """
-    speed = getattr(tile, "speed", TileSpeed.FAST)
-    if speed is None:
-        return False
-    if speed == TileSpeed.SLOW:
-        return _rolled(8, rng)
-    if speed == TileSpeed.VSLOW:
-        return _rolled(4, rng)
-    if speed == TileSpeed.VVSLOW:
-        return _rolled(2, rng)
-    return False
 
 
 # --- Mark of Force passage (LairWare ValidDir, UltimaMain.c:3178-3192) ---

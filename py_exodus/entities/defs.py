@@ -381,9 +381,6 @@ class MapDef:
                 return p
         return None
 
-    def get_portals_to(self, dest_map_id: int) -> list[PortalDef]:
-        """Find all portals that lead to a destination map."""
-        return [p for p in self.portals if p.dest_map_id == dest_map_id]
 
     def get_moongate(self, phase: int) -> MoongateDef | None:
         """Find moongate for a specific moon phase (0-7)."""
@@ -392,14 +389,3 @@ class MapDef:
                 return m
         return None
 
-    def get_labels(
-        self, name: str | None = None, z: int | None = None
-    ) -> list[LabelDef]:
-        """Filter labels by name and/or z-floor level."""
-        results = self.labels
-        if name is not None:
-            name_upper = name.strip().upper()
-            results = [lbl for lbl in results if lbl.name.upper() == name_upper]
-        if z is not None:
-            results = [lbl for lbl in results if lbl.z == z]
-        return results

@@ -270,12 +270,6 @@ def test_audio_manager_tracks(pygame_setup, mock_mixer):
     assert am.music_volume == 0.5
     assert am.sfx_volume == 0.7
 
-    am.set_music_volume(0.8)
-    assert am.get_music_volume() == pytest.approx(0.8)
-
-    am.set_sfx_volume(0.6)
-    assert am.get_sfx_volume() == pytest.approx(0.6)
-
     # Resolve sound files
     assert am.resolve_sound_file("wander") is not None
     assert am.resolve_sound_file("combat") is not None

@@ -27,10 +27,19 @@ Standing rules for settling rules questions:
 **Housekeeping**
 - Profile a headless batch game and speed it up (section 17).
 - One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row): the `policy=` arguments the planner still passes around have one implementation and can be folded away.
-- Dead code sweep. Removed 2026-12-08: the Java food and gold theft in a monster's blow (no monster was marked as a robber; only LairWare's Thief pilfer steals in a fight) and the monster ranged-attack routine with its GBC ship-fight cannon fire (no fight called it since the LairWare audit). Still to check, one by one, since some are used only by tests or by name:
-  - Creature attributes nothing reads in a fight any more: `ranged`, `ranged_hit_tile`, `teleports`, `camouflage` (and the `visible` flag it sets).
-  - A first scan (`uvx vulture py_exodus --min-confidence 60`, 2026-12-08) lists 208 names, 60 of them functions or methods: 42 in entities/defs.py (mostly data fields read from the XML), 22 in combat/arena.py (`start_encounter`, `execute_turn`, `get_attack_bonus`, `get_defense`), 13 in screens/combat_screen.py, 12 in world/map.py, 9 in entities/party.py (`remove_member`, `swap_players`, `revive_all`, `kill_all`), and in world/dungeon.py `ignite`, `torch_save_data`, `apply_torch_state`, `_is_solid`; also `resolver.to_bcd`, `resolver._decrement_lowest_stack`, `tile_effects.slowed_by_tile` and `burns_on_entry`.
+- Dead code sweep (2026-12-08). Done, about 600 lines of code and 370 lines of tests that only exercised them, with seeds 2, 5, 9 and 13 playing the same games before and after:
+  - the Java food and gold theft in a monster's blow and the monster ranged-attack routine with its GBC ship-fight cannon fire;
+  - functions, constants and attributes nothing referenced (among them `arena.start_encounter`, `resolver.to_bcd`, the controller's `_rod_safe` and `_find_caster`, unused size constants);
+  - monster definition fields nothing read (`ranged`, `ranged_hit_tile`, `teleports`, `divides`, `flies`, `resists`, `invincible` and others) and their camelCase aliases;
+  - small helpers only their own tests called (`slowed_by_tile`, `Party.remove_member` / `revive_all` / `get_next_active_index`, the audio volume getters and setters, a few map and definition lookups).
+- Dead code still in place, each needing a decision or a closer look:
+  - `autoplay/equipment.best_hand_transfer` and `hand_item`: autoplay never hands equipment over now; kept until the Hand question (section 7, point 4) is ruled.
+  - `CombatArena.execute_turn` and `DungeonState.ignite`: no screen calls them, but many tests drive fights and torches through them, so those tests do not take the path the game takes.
+  - `SaveSystem.parse_binary_character_record` (the original's binary roster records) and the dungeon's `torch_save_data` / `apply_torch_state`: only tests call them.
+  - The "negator" monster behaviour (`casts="negate"`) and the `camouflage` / `visible` flag: no monster in the data has either.
+  - Fields the other definitions load from the XML and nothing reads (a weapon's hit, miss and leave tiles, a vendor's room position, a portal's exit direction and save location) and their camelCase aliases.
   - Docstrings that still cite the Java code for behaviour since replaced by LairWare's or the C64's.
+  - To list again: `uvx vulture py_exodus --min-confidence 60` (111 names left; most are data fields, values read by name, or helpers the tests use to inspect state).
 - GitHub Actions warns that Node 20 is deprecated: bump actions/checkout, upload-artifact and setup-uv in release.yml.
 - A `--c64` full-playthrough video (the user said "maybe").
 

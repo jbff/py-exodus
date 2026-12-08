@@ -703,18 +703,7 @@ class AudioManager:
         except (NotImplementedError, AttributeError, pygame.error, Exception):
             pass
 
-    def set_music_volume(self, volume: float) -> None:
-        """Set music volume between 0.0 and 1.0."""
-        self.music_volume = max(0.0, min(1.0, volume))
-        if self._mixer_initialized:
-            try:
-                pygame.mixer.music.set_volume(self.music_volume)
-            except (NotImplementedError, AttributeError, pygame.error, Exception):
-                pass
 
-    def get_music_volume(self) -> float:
-        """Return current music volume."""
-        return self.music_volume
 
     def play_sfx(self, sfx_name: str, volume: float | None = None) -> bool:
         """Load and play a sound effect with caching (none with sound
@@ -891,18 +880,7 @@ class AudioManager:
                 continue
             self._start_sfx(name, snd, vol, now)
 
-    def set_sfx_volume(self, volume: float) -> None:
-        """Set default sound effect volume between 0.0 and 1.0."""
-        self.sfx_volume = max(0.0, min(1.0, volume))
-        for snd in self._sfx_cache.values():
-            try:
-                snd.set_volume(self.sfx_volume)
-            except (NotImplementedError, AttributeError, pygame.error, Exception):
-                pass
 
-    def get_sfx_volume(self) -> float:
-        """Return current SFX volume."""
-        return self.sfx_volume
 
     @property
     def sfx_audible(self) -> bool:

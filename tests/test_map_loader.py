@@ -185,9 +185,6 @@ def test_map_queries_and_helpers(asset_mgr):
     assert sosaria.get_moongate(mg.name) == mg
     assert sosaria.get_moongate(999) is None
 
-    # Label query
-    assert sosaria.get_label("non_existent") is None
-
     # Mutate tile on GameMap
     grass_tile = asset_mgr.get_tile_by_index(1)
     sosaria.set_tile(0, 0, grass_tile)
@@ -196,9 +193,6 @@ def test_map_queries_and_helpers(asset_mgr):
 
 def test_dungeon_tile_methods():
     assert DungeonTile.WALL.byte_value == 0x80
-    assert DungeonTile.from_name("WALL") == DungeonTile.WALL
-    assert DungeonTile.from_name("wall") == DungeonTile.WALL
-    assert DungeonTile.from_name("non_existent") is None
     assert DungeonTile.get_tile_by_value(0x80) == DungeonTile.WALL
     assert DungeonTile.get_tile_by_value(0xFE) == DungeonTile.FLOOR
 

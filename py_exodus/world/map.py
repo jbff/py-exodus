@@ -105,13 +105,6 @@ class DungeonTile(Enum):
         }
         return mapping.get(byte_val & 0xFF, cls.FLOOR)
 
-    @classmethod
-    def from_name(cls, name: str) -> DungeonTile | None:
-        """Find DungeonTile by exact or case-insensitive enum member name."""
-        try:
-            return cls[name.strip().upper()]
-        except KeyError:
-            return None
 
 
 @dataclass
@@ -201,13 +194,6 @@ class GameMap:
                 return m
         return None
 
-    def get_label(self, name: str) -> LabelDef | None:
-        """Find label by name."""
-        target = name.strip().lower()
-        for lbl in self.labels:
-            if lbl.name.strip().lower() == target:
-                return lbl
-        return None
 
 
 @dataclass

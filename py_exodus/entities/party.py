@@ -512,26 +512,6 @@ class Party:
         self.members.append(pm)
         return pm
 
-    def remove_member(self, index_or_name: int | str) -> PartyMember | None:
-        """Remove a party member by index or character name."""
-        idx: int | None = None
-        if isinstance(index_or_name, int):
-            if 0 <= index_or_name < len(self.members):
-                idx = index_or_name
-        else:
-            for i, m in enumerate(self.members):
-                if m.name.lower() == index_or_name.lower():
-                    idx = i
-                    break
-
-        if idx is None:
-            return None
-
-        removed = self.members.pop(idx)
-        removed.party = None
-        if self.active_member_index >= len(self.members):
-            self.active_member_index = max(0, len(self.members) - 1)
-        return removed
 
     def get_member(self, index: int) -> PartyMember | None:
         """Get party member at index safely."""
@@ -553,20 +533,6 @@ class Party:
         elif self.active_member_index == p2:
             self.active_member_index = p1
 
-
-    def get_next_active_index(self, from_index: int | None = None) -> int:
-        """Find index of next non-disabled member in turn rotation."""
-        if not self.members:
-            return 0
-
-        start = self.active_member_index if from_index is None else from_index
-        count = len(self.members)
-        for offset in range(1, count + 1):
-            idx = (start + offset) % count
-            if not self.members[idx].is_disabled():
-                return idx
-
-        return self.active_member_index
 
     @property
     def living_members(self) -> list[PartyMember]:
@@ -782,13 +748,6 @@ class Party:
         """Return True if all party members are dead."""
         return not self.is_anyone_alive()
 
-    def revive_all(self) -> None:
-        """Revive all party members to full health and GOOD status."""
-        for m in self.members:
-            m.fled = False
-            m.status = Status.GOOD
-            m.hp = m.max_hp
-        self.active_member_index = 0
 
     def kill_all(self) -> None:
         """Kill all party members, setting health to 0 and status to DEAD."""

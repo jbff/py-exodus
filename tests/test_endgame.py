@@ -416,7 +416,7 @@ def test_stats_panel_render_smoke(pygame_setup):
     party.members[0].cards = [0, 0, 0, 2]
     panel = StatsPanel()
     surface = pygame.Surface((140, 200))
-    panel.set_inspect(0)
+    panel.inspect_index = 0
     panel.render(surface, party, inspect_index=0)
 
 

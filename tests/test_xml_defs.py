@@ -180,14 +180,6 @@ def test_helper_getters_and_query_methods():
     assert am.get_armor("CLOTH") is not None
     assert am.get_armor("cloth") is not None
 
-    # Map getters by ID, name, and filename
-    assert am.get_map_def(0) is not None
-    assert am.get_map_def("0") is not None
-    assert am.get_map_def("14") is not None
-    assert am.get_map_def("SOSARIA") is not None
-    assert am.get_map_def("sosaria.json") is not None
-    assert am.get_map_def("sosaria") is not None
-
     # Vendor getters by map and coordinates
     winston = am.get_vendor("DAWN", 27, 17)
     assert winston is not None
@@ -220,17 +212,9 @@ def test_map_def_helper_methods():
     assert portal is not None
     assert portal.dest_map_id == 1
 
-    portals_to_1 = sosaria.get_portals_to(1)
-    assert len(portals_to_1) == 1
-    assert portals_to_1[0].x == 45
-
     gate = sosaria.get_moongate(0)
     assert gate is not None
     assert gate.name == "newmoon"
-
-    lbls = sosaria.get_labels("EXOTIC_ARMOR")
-    assert len(lbls) == 1
-    assert lbls[0].x == 79
 
 
 def test_case_insensitive_dict():

@@ -190,7 +190,7 @@ def test_character_status_and_progression():
 
 
 def test_party_membership_and_swapping():
-    """Verify party capacity (1-4), indexing, member swapping, and next active cycling."""
+    """Verify party capacity (1-4), indexing and member swapping."""
     p = Party()
     c1 = Character(name="C1", race=Race.HUMAN, profession=Profession.FIGHTER)
     c2 = Character(name="C2", race=Race.ELF, profession=Profession.WIZARD)
@@ -218,11 +218,6 @@ def test_party_membership_and_swapping():
     # Active index followed member C1 to index 2
     assert p.active_member_index == 2
     assert p.active_member.name == "C1"
-
-    # Test cycling next active member
-    p.members[0].status = Status.DEAD
-    next_idx = p.get_next_active_index(from_index=0)
-    assert next_idx == 1  # skips dead index 0
 
 
 def test_party_gold_food_and_transport():
@@ -530,7 +525,7 @@ def test_character_factory_and_aliases():
 
 
 def test_party_member_lifecycle():
-    """Verify Party member removal, queries, revival, and total death handling."""
+    """Verify Party member queries and total death handling."""
     p = Party()
     c1 = Character(name="Member1")
     c2 = Character(name="Member2")
@@ -544,28 +539,11 @@ def test_party_member_lifecycle():
     assert p.get_member(1).name == "Member2"
     assert p.get_member(99) is None
 
-    # Remove member by name
-    removed = p.remove_member("Member2")
-    assert removed is not None
-    assert removed.name == "Member2"
-    assert len(p.members) == 2
-
-    # Remove member by index
-    removed_idx = p.remove_member(0)
-    assert removed_idx is not None
-    assert removed_idx.name == "Member1"
-    assert len(p.members) == 1
-
-    # Kill and revive party
+    # Kill the party
     assert p.is_anyone_alive()
     p.kill_all()
     assert p.is_party_dead()
     assert not p.is_anyone_alive()
-
-    p.revive_all()
-    assert p.is_anyone_alive()
-    assert not p.is_party_dead()
-    assert p.members[0].hp == p.members[0].max_hp
 
 
 def test_roster_save_load_and_binary():

@@ -116,24 +116,6 @@ def make_dmap() -> DungeonMap:
     return dmap
 
 
-# --- Tile speeds (slowedByTile, Context.java:212-240) ---
-
-
-def test_slowed_by_tile_rolls():
-    """SLOW 1-in-8, VSLOW 1-in-4, VVSLOW 1-in-2; FAST never slows."""
-    slow = tile_effects.slowed_by_tile(SpeedTile(TileSpeed.SLOW), rng=RemainderRng(0))
-    assert slow is True
-    assert tile_effects.slowed_by_tile(SpeedTile(TileSpeed.SLOW), rng=RemainderRng(1)) is False
-
-    assert tile_effects.slowed_by_tile(SpeedTile(TileSpeed.VSLOW), rng=RemainderRng(0)) is True
-    assert tile_effects.slowed_by_tile(SpeedTile(TileSpeed.VSLOW), rng=RemainderRng(3)) is False
-
-    assert tile_effects.slowed_by_tile(SpeedTile(TileSpeed.VVSLOW), rng=RemainderRng(0)) is True
-    assert tile_effects.slowed_by_tile(SpeedTile(TileSpeed.VVSLOW), rng=RemainderRng(1)) is False
-
-    assert tile_effects.slowed_by_tile(SpeedTile(TileSpeed.FAST), rng=RemainderRng(0)) is False
-
-
 def test_rule_speeds_and_effects_exposed_on_tiles(asset_mgr):
     """assets.py exposes the Java TileRule speed/effect table per rule."""
     brush = asset_mgr.get_tile_by_name("brush")
@@ -149,20 +131,6 @@ def test_rule_speeds_and_effects_exposed_on_tiles(asset_mgr):
     assert energy.speed is TileSpeed.VVSLOW and energy.effect is TileEffect.ELECTRICITY
     assert lava.speed is TileSpeed.VVSLOW and lava.effect is TileEffect.LAVA
     assert fire.speed is TileSpeed.VVSLOW and fire.effect is TileEffect.FIRE
-
-
-def test_exploration_movement_is_never_slowed():
-    """Java exploration movement never rolls slowedByTile — its only caller
-    is CombatScreen.java:937 (combat creatures). The 2D move paths contain
-    no speed roll."""
-    import inspect
-
-    from py_exodus.screens import overworld, town
-
-    src = inspect.getsource(overworld.OverworldScreen._move_avatar)
-    assert "slowed_by_tile" not in src
-    src_town = inspect.getsource(town.TownScreen._try_move)
-    assert "slowed_by_tile" not in src_town
 
 
 # --- Standing tile effect + pass turn (GameScreen.java:706-754, 624-628) ---
