@@ -523,8 +523,7 @@ def test_monshoot_dragon_holds_fire_on_128(asset_mgr, monkeypatch):
     dragon.x, dragon.y = 5, 2
     import random as _random
 
-    monkeypatch.setattr(_random, "randrange", lambda *a: 0)  # the magic draw fails
-    _rolls(monkeypatch, [128])
+    _rolls(monkeypatch, [128, 0])  # holds fire; the roll to cast (byte 0) fails
     res = arena._execute_single_monster_ai(dragon)
     assert res.action_type == "advance" and (dragon.x, dragon.y) == (5, 3)
 
@@ -993,7 +992,7 @@ def test_monmagic_random_slot_good_only(monkeypatch):
     for m in (good, sick):
         m.x, m.y = 9, 9
     mon = CombatMonster(CreatureDef(id=1, name="balron", tile="balron", basehp=48, hp=40), 0, 0)
-    monkeypatch.setattr(resolver.random, "randrange", lambda n: 192)  # the 65/193 roll passes
+    monkeypatch.setattr(resolver, "monster_magic_roll", lambda: True)  # the roll to cast passes
     monkeypatch.setattr(resolver, "lw_monster_hits", lambda *a, **k: False)
     for slot in (1, 2, 3):  # poisoned, empty, empty
         monkeypatch.setattr(resolver.random, "randint", _Script(slot))

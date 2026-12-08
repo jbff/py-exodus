@@ -1162,7 +1162,7 @@ def test_journey_onward_empty_saved_monsters_still_spawns_wanderers(
     assert len(ow.creatures) == 1
     # ...then wanderers arrive turn by turn (SpawnMonster, UltimaMisc.c:1146)
     random.seed(42)
-    for _ in range(200):
+    for _ in range(400):
         ow._spawn_wandering_creature()
     assert len(ow.creatures) > 2
 

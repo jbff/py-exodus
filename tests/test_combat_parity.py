@@ -628,7 +628,8 @@ def test_exodus_monster_magic_auto_hits_non_exotic_defender(asset_mgr, conflict_
     """LairWare (UltimaSpellCombat.c:1207-1209): in Castle Exodus every
     monster attack, a caster's spell (monmagic -> afternext) included, hits
     a member without exotic armour."""
-    monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 129 if n == 193 else 0)
+    monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 0)
+    monkeypatch.setattr(resolver_mod, "monster_magic_roll", lambda: True)
     real_randint = resolver_mod.random.randint
     monkeypatch.setattr(  # monmagic's slot roll (RandNum(0, 255) & 3): slot 0
         resolver_mod.random, "randint",

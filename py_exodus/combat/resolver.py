@@ -89,6 +89,14 @@ def lw_weapon_index(weapon: Any) -> int:
         return 0
 
 
+def monster_magic_roll() -> bool:
+    """A magic monster's roll to cast: the C64's rand(192) with bit 7 set.
+    The roll is a byte modulo 192, so only the bytes 128-191 pass: 64 in
+    256 (user ruling 2026-12-08, open-questions.md section 14; LairWare's
+    ``RandNum(0, 0xC0) > 127`` was 65 in 193)."""
+    return (c64_rand_below(192) & 0x80) != 0
+
+
 def c64_rand_below(n: int) -> int:
     """The C64's ranged roll ($46ED -> $4A54): a random byte reduced by
     repeated subtraction, i.e. ``byte % n``, so 0..n-1 (the top value is
@@ -351,8 +359,8 @@ def try_monster_magic_poke(
     context_map_id: int | None = None,
 ) -> AttackResolution | None:
     """LairWare monmagic ($864A, UltimaSpellCombat.c:1125-1153), for a caster
-    with no member next to it: ``RandNum(0, 0xC0) > 127`` (65 in 193; here
-    ``randrange(193) & 0x80``), then ``gChnum = RandNum(0, 255) & 3``, a
+    with no member next to it: the roll to cast (``monster_magic_roll``, the
+    C64's 64 in 256), then ``gChnum = RandNum(0, 255) & 3``, a
     random party SLOT, cast at only if that member is Good; a poisoned,
     dead or empty slot sends the monster to move instead (None). The cast is
     afternext: Poison for a balron or Man-O-War, the armour roll and the
@@ -366,8 +374,8 @@ def try_monster_magic_poke(
     living = [m for m in party if not _member_is_dead(m)]
     if not living or any(member_is_adjacent_to_monster(m, monster) for m in living):
         return None
-    if (random.randrange(193) & 0x80) == 0:
-        return None  # failed the 65-in-193 roll
+    if not monster_magic_roll():
+        return None
     slot = random.randint(0, 255) & 3
     if slot >= len(party) or getattr(party[slot], "status", None) != Status.GOOD:
         return None  # goto nextplr: the monster moves

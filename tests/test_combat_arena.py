@@ -619,9 +619,10 @@ def test_wizard_with_distant_party_magic_blasts(asset_mgr, conflict_map, monkeyp
 
     def fake(n):
         value = real_randrange(n)
-        return 0 if n == 100 else (129 if n == 193 else value)  # RANGED + blast
+        return 0 if n == 100 else value  # RANGED
 
     monkeypatch.setattr(arena_mod.random, "randrange", fake)
+    monkeypatch.setattr(resolver_mod, "monster_magic_roll", lambda: True)  # + blast
     monkeypatch.setattr(resolver_mod, "lw_monster_damage_roll", lambda *a, **k: 7)
     monkeypatch.setattr(resolver_mod, "monster_damage_bonus", lambda context_map_id=None: 0)
     monkeypatch.setattr(resolver_mod, "lw_monster_hits", lambda *a, **k: True)
@@ -649,16 +650,14 @@ def test_adjacent_wizard_attacks_without_the_poke(asset_mgr, conflict_map, monke
     """Adjacency blocks the poke: a close member is attacked (LairWare
     `if (zp[0xD0] == 0) goto afternext`, UltimaSpellCombat.c:1117-1118)
     before any magic roll."""
-    real_randrange = random.randrange
-    poke_rolls: list[int] = []
+    real_roll = resolver_mod.monster_magic_roll
+    poke_rolls: list[bool] = []
 
-    def fake(n):
-        value = real_randrange(n)
-        if n == 193:
-            poke_rolls.append(value)
-        return value
+    def fake():
+        poke_rolls.append(real_roll())
+        return poke_rolls[-1]
 
-    monkeypatch.setattr(arena_mod.random, "randrange", fake)
+    monkeypatch.setattr(resolver_mod, "monster_magic_roll", fake)
     monkeypatch.setattr(resolver_mod, "lw_monster_damage_roll", lambda *a, **k: 5)
     monkeypatch.setattr(resolver_mod, "lw_monster_hits", lambda *a, **k: True)
     party = Party()

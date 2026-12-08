@@ -122,7 +122,7 @@ def run_seed(
     max_steps: int = 200_000,
     step_interval: float = 0.08,
     *,
-    raid_strategy: str = "death-gulch",
+    raid_strategy: str = "dungeon",
     party_file: Path | str | None = None,
     random_party: bool = False,
     party_seed: int | None = None,
@@ -230,8 +230,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--raid-strategy",
         choices=("death-gulch", "dungeon"),
-        default="death-gulch",
-        help="gold/XP raid strategy: 'death-gulch' (default) or 'dungeon'",
+        default="dungeon",
+        help="gold/XP raid strategy: 'dungeon' (default) or 'death-gulch'",
     )
     ap.add_argument("--party-file", type=Path, default=None, help="load starting 4-member roster JSON")
     ap.add_argument("--random-party", action="store_true", help="generate a deterministic random party per seed")

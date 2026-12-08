@@ -47,16 +47,16 @@ def test_start_screen_opens_autoplay_settings_and_esc_returns(pygame_setup, asse
 def test_autoplay_settings_persist_and_update_live_controller(pygame_setup):
     app = GameApp(headless=True, sound_enabled=False)
     sm = app.state_machine
-    assert app.autoplay.raid_strategy == "death-gulch"
+    assert app.autoplay.raid_strategy == "dungeon"  # the default (user ruling 2026-12-08)
 
     screen = AutoplaySettingsScreen(
         asset_mgr=app.asset_mgr, audio=None, return_screen=sm.current_screen, manager=sm
     )
-    # Row 0: Raid mode -> cycle to dungeon
+    # Row 0: Raid mode -> cycle to Death Gulch
     _key(screen, pygame.K_RETURN)
-    assert screen.values["raid_strategy"] == "dungeon"
-    assert app.autoplay.raid_strategy == "dungeon"
-    assert cfg.load_settings()["raid_strategy"] == "dungeon"
+    assert screen.values["raid_strategy"] == "death-gulch"
+    assert app.autoplay.raid_strategy == "death-gulch"
+    assert cfg.load_settings()["raid_strategy"] == "death-gulch"
 
 
 def test_cli_flags_override_saved_autoplay_settings():

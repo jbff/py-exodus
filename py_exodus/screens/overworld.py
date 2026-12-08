@@ -1878,6 +1878,14 @@ class OverworldScreen(BaseScreen):
             if self.audio is not None:
                 self.audio.play_sfx(sfx.MOONGATE)
 
+    @staticmethod
+    def _wanderer_due() -> bool:
+        """This turn's roll for a new wandering monster: the C64's rand(134)
+        with bit 7 set ($783F-$7846). rand(N) is a random byte modulo N, so
+        128-133 come only from the bytes 128-133: 6 in 256 a turn (user
+        ruling 2026-12-08; open-questions.md section 14)."""
+        return random.randint(0, 255) % 134 >= 128
+
     def _spawn_wandering_creature(self) -> None:
         """One call of the original ``SpawnMonster`` (once per turn).
 
@@ -1885,11 +1893,11 @@ class OverworldScreen(BaseScreen):
         spawning must be faithful to the ORIGINAL game). LairWare
         refs/ultima3/Sources/UltimaMisc.c:1141-1186 ($7A0C):
 
-        - rate: the C64's 6/134 per turn (user ruling 2026-12-04: the C64
-          wins over LairWare here). C64 $783F-$7846 ``LDA #$86; JSR $46ED``
-          is rand(0..133), and a wanderer spawns iff the roll is >= 128.
-          LairWare's ``if (RandNum(0, 134) < 128) return;`` includes 134,
-          so its rate was 7/135;
+        - rate: the C64's 6/256 per turn (user rulings 2026-12-04, the C64
+          wins over LairWare here, and 2026-12-08, its rand is a byte
+          modulo N). C64 $783F-$7846 ``LDA #$86; JSR $46ED`` is rand(134),
+          and a wanderer spawns iff the roll is >= 128 (``_wanderer_due``).
+          LairWare's ``if (RandNum(0, 134) < 128) return;`` was 7/135;
         - population: 32 monster slots (whirlpool fixtures are not slots);
         - placement: a RANDOM tile anywhere on the map, never in the party's
           column or row; the tile must show the rolled type's start terrain
@@ -1908,7 +1916,7 @@ class OverworldScreen(BaseScreen):
         # wanderers on Ambrosia (UltimaMisc.c:1144-1145).
         if str(self.map_id) != "0":
             return
-        if random.randint(0, 133) < 128:  # C64 rand(0..133), 6/134
+        if not self._wanderer_due():
             return
 
         free_slots = MAX_WANDERERS - sum(
@@ -2038,7 +2046,8 @@ class OverworldScreen(BaseScreen):
         # ends; the cap is only a guard.
         allowance = self.spawn_xp_allowance(self.party)
         for _ in range(1000):
-            idx = random.randint(0, 12) & random.randint(0, 12)
+            # C64 rand(13) AND rand(13), each a byte modulo 13.
+            idx = (random.randint(0, 255) % 13) & (random.randint(0, 255) % 13)
             if self.SPAWN_TYPE_XP[idx] <= allowance:
                 break
         else:
@@ -2100,7 +2109,7 @@ class OverworldScreen(BaseScreen):
             self.party.aura.pass_turn()
             return
 
-        # SpawnMonster then MoveMonsters; the 6/134 gate lives in the spawn
+        # SpawnMonster then MoveMonsters; the 6/256 gate lives in the spawn
         # call.
         if self.random_encounters_enabled:
             self._spawn_wandering_creature()

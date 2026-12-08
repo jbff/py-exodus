@@ -10,14 +10,12 @@ Standing rules for settling rules questions:
 ## Open now
 
 **Rules**
-- The C64's random rolls: the overworld spawn chance, dungeon encounters and monster spellcasting are about half what py-exodus rolls (section 14). Measured over 100 seeds on 2026-12-07; awaiting a ruling on the rates and on the spawn tiers.
 - Hand equipment: the 1983 card says it trades equipment between two players; py-exodus's H gives food, gold or items one way (section 7, point 4).
 - known-differences.md, entry by entry (section 8).
 - Exodus's vanquishing burst under the C64 tiles (section 13).
 
 **Autoplay**
-- Dungeon raids as the default raid strategy (section 15); to be ruled after the roll rates (results in section 14).
-- A party stranded on Death Gulch's strip with no keys starves waiting for a pirate ship; at the C64 rates it happened in 3 of 100 games, at today's in none (section 14).
+- A party stranded on Death Gulch's strip with no keys starves waiting for a pirate ship; 3 of 100 Death Gulch-mode games, none in dungeon mode (section 14). Why pirate ships can sit still on a full map is being looked at.
 - Indoor resting for a party with no Sanctu caster (section 11).
 - Across-the-counter steal raids (section 12).
 - A second caster's MP in parties with several half-casters (section 16).
@@ -150,11 +148,12 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Source:** user (2026-12-06).
 - **Issue:** When vanquishing Exodus with `--tiles c64`, the explosion on the Exodus tiles uses the EGA / custom red burst instead of the C64 original's red burst.
 
-## 14. The C64's random rolls (filed 2026-12-07, to discuss)
+## 14. The C64's random rolls (filed 2026-12-07; ruled and built 2026-12-08)
+- **Ruling (user, 2026-12-08):** py-exodus rolls the wanderer chance, the wanderer type, the dungeon encounter and a magic monster's roll to cast as the C64 does (a random byte modulo N); the spawn tiers stay; dungeon is the default raid mode. Seven seeds on the built code gave the same outcome and step count as the measured batches below. The other `rand(N)` rolls in the table's last row are not changed.
 - **Source:** c64-u3 commit 756b4f8 (AI_AND_LOS.md), checked against the game's RAM image on 2026-12-07. `rand(N)` (`$4A54`) takes one random byte (`$4E95`: the raster line plus the SID's third voice) and subtracts N until it is under N: the byte modulo N. So unless N divides 256 the low results come up more often, and a result of 128 or more can only come from a byte that was itself 128 or more.
 - **What that changes** (assuming the byte is even over 0-255, which has not been measured):
 
-  | Roll | py-exodus now | The C64 |
+  | Roll | py-exodus until 2026-12-08 | The C64 (py-exodus now, but for the last row) |
   |---|---|---|
   | Overworld spawn, `rand(134)` with bit 7 set | 6 in 134 (4.48%) | 6 in 256 (2.34%) |
   | Dungeon encounter, `rand(130+z)` with bit 7 set | (2+z) in (130+z): 1.5% on level 1, 6.6% on level 8 | (2+z) in 256: 0.8% and 3.5% |
@@ -162,14 +161,12 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
   | Spawn type, `rand(13) AND rand(13)` | 169 even pairs | the rare types rarer still (c64-u3's simulation: Dragon 0.43% of spawns, not 0.59%) |
   | Any other `rand(N)` (damage, Mittar, Sanctu) | even over 0..N-1 | a little low: with N near 99 the mean is about 4% lower |
 
-- **Now:** py-exodus rolls each as an even 0..N-1 (the 2026-12-04 rulings took the C64's ranges as even).
-- **Could change:** about half the wandering monsters and dungeon encounters, and a quarter fewer monster spells. That is less XP and gold from fights and fewer early wipes; it moves every autoplay number. Seed check.
 - **Measured (2026-12-07, seeds 1-100, standard party, d5dc3c9 with the rolls behind a test-only switch; nothing shipped):** the C64 column above for all four rolls, with and without py-exodus's spawn tiers (section 1), in both raid modes.
 
   | Rolls | Raid mode | Won | Median win (steps) | Early wipes (under 20,000 steps) | Later wipes |
   |---|---|---|---|---|---|
-  | Today's | Dungeon | 95 | 56,267 | 5 | 0 |
-  | Today's | Death Gulch | 91 | 68,154 | 7 | 2 |
+  | Before (even rolls) | Dungeon | 95 | 56,267 | 5 | 0 |
+  | Before (even rolls) | Death Gulch | 91 | 68,154 | 7 | 2 |
   | C64, tiers kept | Dungeon | 96 | 72,974 | 4 | 0 |
   | C64, tiers kept | Death Gulch | 91 | 74,682 | 5 | 4 |
   | C64, no tiers | Dungeon | 68 | 68,520 | 31 | 1 |
@@ -177,8 +174,8 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 
   - **Tiers:** without them a third of the parties die in the opening even at the C64's true spawn rate (most before step 6,000). The rate was not what made untiered spawning deadly; the mix is.
   - **C64 rates with tiers:** the win rate does not move. Games are longer: 27% in dungeon mode and 12% in Death Gulch mode (median over the seeds won under both rate sets), because the party needs the same XP and waits longer for each fight.
-  - **Raid mode:** dungeon wins more under every rate set. At today's rates it is also 16% shorter (shorter in 82 of 91 seeds both won); at the C64 rates the two are about level (2% shorter, shorter in 54 of 90).
-  - **Stranded on Death Gulch's strip:** three of the four later Death Gulch wipes at the C64 rates (seeds 41, 47, 59, at 133,000 to 163,000 steps) are a party on foot by Death Gulch with gold but no keys, so it cannot reach the grocer behind the door, waiting for a pirate ship. In seed 41 the map already held its 32 monsters, so nothing new could spawn, and the two pirate ships on it never moved in 20,000 turns (probably snagged on the coast by the three-way chase step; not confirmed). None at today's rates in 100 seeds; none in dungeon mode.
+  - **Raid mode:** dungeon wins more under every rate set. At the old rates it is also 16% shorter (shorter in 82 of 91 seeds both won); at the C64 rates the two are about level (2% shorter, shorter in 54 of 90).
+  - **Stranded on Death Gulch's strip:** three of the four later Death Gulch wipes at the C64 rates (seeds 41, 47, 59, at 133,000 to 163,000 steps) are a party on foot by Death Gulch with gold but no keys, so it cannot reach the grocer behind the door, waiting for a pirate ship. In seed 41 the map already held its 32 monsters, so nothing new could spawn, and the two pirate ships on it never moved in 20,000 turns (probably snagged on the coast by the three-way chase step; not confirmed). None at the old rates in 100 seeds; none in dungeon mode.
   - Traces: `traces/2026-12-07-*` (the `r2-` sets and, for Death Gulch mode on seeds 1-50, the `death-gulch-50` and `c64rand-*-death-gulch-50` sets).
 - **The new A-Z command notes** (COMMANDS_A_TO_Z.md) change nothing: Ignite's 255 turns, Negate's 10, Unlock east and west only, X-it only on water or grass, Hand with no check for the living, and EVOCARE by Yell alone are all what py-exodus does. Join Gold's overflow past 9,999 is a C64 bug, not carried over.
 
@@ -190,7 +187,7 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
   - Of the 45 seeds both won, dungeon was shorter in 38; the median game is 14% shorter. Seeds 27, 31 and 38 wipe early under both (before any raid); 15 and 35 wipe at 10,090 and 16,791 steps under Death Gulch only.
 - **Fixed 2026-12-07 (d5dc3c9):** the 30,000-gold ceiling ended a raid while a member still needed levels, and the party then walked in and out of the Mines until the step cap (6 of 50 games at the C64 rates). The ceiling now ends a raid only when everyone is level 25. Seeds 1-100 after the fix: 95 won, median 56,267 steps, no step caps.
 - **Open:**
-  - Whether it becomes the default (user, 2026-12-07: after the roll rates are ruled; the 100-seed table is in section 14).
+  - (Default raid mode since 2026-12-08, user ruling; the 100-seed table is in section 14.)
   - Torches for a deep Dardin crawl were never measured (a torch lights 255 dungeon turns; every entry or wind puts it out).
   - In the user's dungeon-mode traces BUY_KEYS is the goal for 13-20% of the steps, though the mode needs keys only for Ambrosia.
 

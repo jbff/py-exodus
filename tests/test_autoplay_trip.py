@@ -1155,7 +1155,7 @@ def test_a_finished_party_short_of_stat_gold_buys_keys_and_raids(pygame_setup):
     party.members[0].gold = bulk - 1  # short of the bulk over the reserve
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
     living = list(party.members)
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     assert ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
     # A raid needs gold too: the guards' bribe gold (user 2026-11-22).
     party.members[0].gold = DEATH_GULCH_BRIBE_GOLD - 1

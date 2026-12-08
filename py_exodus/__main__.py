@@ -41,7 +41,7 @@ class GameApp:
         headless: bool = False,
         sound_enabled: bool = True,
         autoplay: bool = False,
-        raid_strategy: str = "death-gulch",
+        raid_strategy: str = "dungeon",
         seed: int | None = None,
         trace: bool = False,
         tiles: str | None = None,
@@ -285,8 +285,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--raid-strategy",
         choices=("death-gulch", "dungeon"),
         default=None,
-        help="Autoplay gold/XP raid mode: 'death-gulch' (default) or 'dungeon' "
-        "(tiered dungeon raids in Dardin's Pit and Mines of Morinia).",
+        help="Autoplay gold/XP raid mode: 'dungeon' (default: tiered dungeon raids "
+        "in Dardin's Pit and the Mines of Morinia) or 'death-gulch'.",
     )
     parser.add_argument(
         "--trace",

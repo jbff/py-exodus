@@ -880,7 +880,7 @@ def test_buy_keys_before_ambrosia_and_unlock_locked_door(pygame_setup):
     sm = StateMachine(asset_mgr=am, audio=None)
     ts = TownScreen(party=party, asset_mgr=am, map_id=12, start_x=32, start_y=13)
     sm.set_screen(ts)
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     for _ in range(600):
         ctrl.step(sm)
         if sum(m.keys for m in party.members) >= 20:
@@ -1736,7 +1736,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
 
     am = AssetManager("data")
     am.load_all()
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm = StateMachine(asset_mgr=am, audio=None)
 
     # 1. Rest-guard stack: taking damage on a tile aborts K_SPACE rest and avoids oscillating back

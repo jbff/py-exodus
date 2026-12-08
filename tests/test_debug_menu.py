@@ -586,8 +586,8 @@ class TestNofightDungeon:
         from py_exodus.world.map import DungeonTile
 
         class AlwaysFight(random.Random):
-            def randint(self, a, b):  # the encounter roll always passes
-                return b
+            def randint(self, a, b):  # the encounter roll (a byte) always passes
+                return 128 if b == 255 else b
 
         dmap = _dungeon_map()
         state = DungeonState(dmap, start_x=4, start_y=4, start_z=3, party=make_party(),

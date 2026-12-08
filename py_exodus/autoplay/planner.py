@@ -1040,7 +1040,7 @@ def goal_for(manager, party: Party, map_id: int | str | None = None) -> Goal:
         party,
         map_id=map_id,
         policy=getattr(ctrl, "policy", None),
-        raid_strategy=getattr(ctrl, "raid_strategy", "death-gulch"),
+        raid_strategy=getattr(ctrl, "raid_strategy", "dungeon"),
     )
 
 

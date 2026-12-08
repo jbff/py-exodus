@@ -82,17 +82,20 @@ def test_downlevel_spell_down_never_steps_past_the_last_level():
 # --- D-05 dungeonmech encounters --------------------------------------------
 
 
-@pytest.mark.parametrize("roll, fights", [(127, False), (128, True)])
+@pytest.mark.parametrize(
+    "roll, fights", [(127, False), (128, True), (132, True), (133, False), (255, False)]
+)
 def test_dungeonmech_encounter_roll_on_an_empty_tile(roll, fights):
-    """C64 $8DF4-$8E13 (user ruling 2026-12-04): on an empty tile
-    rand(0..129 + level) >= 128 fights, so a fight comes (2 + level) times
-    in (130 + level) per command, level 0..7. LairWare's
-    ``RandNum(0, 0x82 + dungeonLevel)`` (UltimaDngn.c:196-200) includes the
-    top value: (3 + level) in (131 + level)."""
+    """C64 $8DF4-$8E13 (user rulings 2026-12-04 and 2026-12-08): on an empty
+    tile rand(130 + level) >= 128 fights, and the C64's rand(N) is a random
+    byte modulo N, so only the bytes 128..129 + level pass: a fight comes
+    (2 + level) times in 256 per command, level 0..7 (here level 3: bytes
+    128-132; 133 wraps to 0). LairWare's ``RandNum(0, 0x82 + dungeonLevel)``
+    (UltimaDngn.c:196-200) was (3 + level) in (131 + level)."""
     rng = SeqRNG([roll, 0])
     state = DungeonState(_dmap(), start_x=4, start_y=4, start_z=3, party=_party(), rng=rng)
     evt = state._tick_turn()
-    assert rng.calls[0] == (0, 0x81 + 3)
+    assert rng.calls[0] == (0, 255)
     assert (evt is not None and evt.type == DungeonEventType.COMBAT) is fights
 
 
@@ -106,7 +109,7 @@ def test_dungeonmech_monster_by_level(z, roll, tile):
     Dragon, Balron (Tiles.plist 24-30), so level 1 (z=0) brings only Orcs
     and Skeletons. LairWare's ``RandNum(0, dungeonLevel + 2)``
     (UltimaDngn.c:201-205) went one higher. No Thief comes in a dungeon."""
-    rng = SeqRNG([200, roll])
+    rng = SeqRNG([128, roll])
     state = DungeonState(_dmap(), start_x=4, start_y=4, start_z=z, party=_party(), rng=rng)
     evt = state._tick_turn()
     assert rng.calls[1] == (0, z + 1)
@@ -117,7 +120,7 @@ def test_dungeonmech_chest_is_left_before_the_fight():
     """UltimaDngn.c:206-207: `PutXYDng(0x40, xpos, ypos); Combat();` the
     chest goes on the party's tile before the fight, whatever its end. The
     port dropped one only after a won fight with a monster that carries one."""
-    rng = SeqRNG([200, 0])
+    rng = SeqRNG([128, 0])
     dmap = _dmap()
     state = DungeonState(dmap, start_x=4, start_y=4, start_z=0, party=_party(), rng=rng)
     state._tick_turn()
@@ -130,7 +133,7 @@ def test_dungeonmech_chest_is_left_before_the_fight():
 def test_dungeonmech_no_fight_on_a_tile_that_holds_something(tile):
     """UltimaDngn.c:196-198: `value = GetXYDng(xs, ys); if (value != 0)
     goto dngnotcombat;` only an empty tile rolls for a fight."""
-    rng = SeqRNG([200, 0])
+    rng = SeqRNG([128, 0])
     dmap = _dmap()
     dmap.set_tile(4, 4, 0, tile)
     state = DungeonState(dmap, start_x=4, start_y=4, start_z=0, party=_party(), rng=rng)
@@ -141,13 +144,13 @@ def test_dungeonmech_no_fight_on_a_tile_that_holds_something(tile):
 def test_dungeonmech_pit_tile_does_not_roll_a_fight_the_same_turn():
     """UltimaDngn.c:196-198, 285-294: the pass that finds the trap (value 4)
     clears it and springs it; it does not also roll for a fight."""
-    rng = SeqRNG([0] * 20)
+    rng = SeqRNG([128] * 20)  # 128 would pass the encounter roll
     dmap = _dmap()
     dmap.set_tile(4, 3, 0, DungeonTile.PIT_TRAP)
     state = DungeonState(dmap, start_x=4, start_y=4, start_z=0, party=_party(), rng=rng)
     evt = state.move_forward()
     assert evt.type == DungeonEventType.PIT_TRAP
-    assert (0, 0x81) not in rng.calls
+    assert dmap.get_tile(4, 3, 0) != DungeonTile.CHEST  # no fight was rolled
 
 
 # --- D-03 every dungeon command ends in dungeonmech --------------------------
@@ -158,7 +161,7 @@ def test_dungeonmech_turning_takes_the_turn(turn):
     """UltimaDngn.c:172-177, 183-193: Left()/Right() fall through to
     dungeonmech like every command: AgeChars, the torch burns one, and the
     encounter roll comes. The port turned for free (Java)."""
-    rng = SeqRNG([200, 0])
+    rng = SeqRNG([128, 0])
     party = _party()
     party.members[0].food_tenths = 9
     state = DungeonState(_dmap(), start_x=4, start_y=4, start_z=0, party=party, rng=rng)

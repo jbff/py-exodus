@@ -95,9 +95,9 @@ OPTIONS: tuple[Option, ...] = (
 #: Autoplay settings shown in the main menu's Autoplay Settings screen.
 AUTOPLAY_OPTIONS: tuple[Option, ...] = (
     Option("raid_strategy", "Raid mode", {
-        "death-gulch": "raid Death Gulch for gold (uses keys and bribes)",
         "dungeon": "tiered dungeon raids for gold and XP (Dardin / Mines, no keys)",
-    }, "death-gulch"),
+        "death-gulch": "raid Death Gulch for gold (uses keys and bribes)",
+    }, "dungeon"),
 )
 ALL_OPTIONS: tuple[Option, ...] = OPTIONS + AUTOPLAY_OPTIONS
 OPTION_BY_KEY: dict[str, Option] = {o.key: o for o in ALL_OPTIONS}
@@ -114,7 +114,7 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "music_on": _ON_OFF,
     "sfx_on": _ON_OFF,
     "death_save": _ON_OFF,
-    "raid_strategy": {"death-gulch": "Death Gulch", "dungeon": "Dungeon"},
+    "raid_strategy": {"dungeon": "Dungeon", "death-gulch": "Death Gulch"},
 }
 
 #: Descriptions the screen shows that read better than the --list text.
@@ -259,7 +259,7 @@ def current_values(asset_mgr: Any, audio: Any) -> dict[str, str]:
     saved = load_saved()
     values["look"] = saved.get("look", OPTION_BY_KEY["look"].default)
     values["death_save"] = saved.get("death_save", "on")
-    values["raid_strategy"] = saved.get("raid_strategy", "death-gulch")
+    values["raid_strategy"] = saved.get("raid_strategy", OPTION_BY_KEY["raid_strategy"].default)
     return values
 
 

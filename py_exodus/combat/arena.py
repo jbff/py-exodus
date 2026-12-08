@@ -1002,7 +1002,7 @@ class CombatArena:
         - Otherwise the monster steps toward its target (``monlb``), or
           stays when no member can be reached.
 
-        Replaces Java ``CombatScreen.creatureAction`` (teleport, a 34% bolt
+        Replaces Java ``CombatScreen.creatureAction`` (teleport, a bolt
         for every ranged creature, Manhattan-only melee, random-direction
         moves slowed by terrain).
         """
@@ -1030,9 +1030,9 @@ class CombatArena:
             if random.randint(0, 255) < 128:
                 return self._monster_shoot(monster, heading, from_pos)
 
-        # UltimaSpellCombat.c:1125-1140, 1145-1153 (monmagic): RandNum(0,
-        # 0xC0) > 127 for a caster attacks a random party slot, only a Good
-        # member (else it moves; ledger B-14).
+        # UltimaSpellCombat.c:1125-1140, 1145-1153 (monmagic): a caster
+        # that passes the roll to cast (the C64's 64 in 256) attacks a
+        # random party slot, only a Good member (else it moves; ledger B-14).
         poke_res = try_monster_magic_poke(
             monster, list(self.party.members), context_map_id=self.context_map_id
         )

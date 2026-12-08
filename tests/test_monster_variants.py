@@ -78,7 +78,8 @@ def test_overworld_spawn_carries_no_variant(asset_mgr, monkeypatch):
     ow = OverworldScreen(party=party, asset_mgr=asset_mgr, random_encounters=False)
     ow.creatures = []
     monkeypatch.setattr(ow, "_pick_creature_for_tile", lambda tile: "orc")
-    monkeypatch.setattr(ow_mod.random, "randint", lambda a, b: 133 if b == 133 else (a + b) // 2)
+    monkeypatch.setattr(OverworldScreen, "_wanderer_due", staticmethod(lambda: True))
+    monkeypatch.setattr(ow_mod.random, "randint", lambda a, b: (a + b) // 2)
     for _ in range(50):
         ow._spawn_wandering_creature()
         if ow.creatures:

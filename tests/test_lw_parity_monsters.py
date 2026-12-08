@@ -120,14 +120,15 @@ def test_spawnmonster_start_terrain_is_plain_water_or_grass_without_objects(
         m.level = 8  # ready for every type (the spawn XP allowance)
     snake = ow.game_map.get_tile(10, 57)
     water = ow.game_map.get_tile(10, 56)
-    rolls = _Rolls({(0, 12): [6]})  # 6 & 6 = type 6, the Sea Serpent
+    rolls = _Rolls({(0, 255): [6]})  # 6 & 6 = type 6, the Sea Serpent
     monkeypatch.setattr(random, "randint", rolls)
     assert ow._pick_creature_for_tile(water) == "serpent"
     assert ow._pick_creature_for_tile(snake) is None
 
     # A parked frigate at (10, 56): the serpent cannot start there.
     ow.party.dynamic_objects = [{"tile": "frigate", "x": 10, "y": 56}]
-    rolls = _Rolls({(0, 133): [133], (0, 63): [10, 56] * 40, (0, 12): [6], (0, 1): [0]})
+    monkeypatch.setattr(type(ow), "_wanderer_due", staticmethod(lambda: True))
+    rolls = _Rolls({(0, 255): [6], (0, 63): [10, 56] * 40, (0, 1): [0]})
     monkeypatch.setattr(random, "randint", rolls)
     ow._spawn_wandering_creature()
     assert ow.creatures == []
@@ -182,8 +183,9 @@ def test_spawnmonster_never_makes_wanderers(overworld, monkeypatch):
     with the flag set spawns hunters (0xC0)."""
     ow = overworld(20, 20)
     ow.party.exodus_defeated = 1  # an old save, won under play-on
+    monkeypatch.setattr(type(ow), "_wanderer_due", staticmethod(lambda: True))
     monkeypatch.setattr(random, "randint", _Rolls(
-        {(0, 133): [133], (0, 63): [49, 36], (0, 12): [0], (0, 1): [0]}))
+        {(0, 255): [0], (0, 63): [49, 36], (0, 1): [0]}))
     ow._spawn_wandering_creature()
     assert ow.creatures[-1]["tile_name"] == "orc"
     assert "wander" not in ow.creatures[-1]

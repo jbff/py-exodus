@@ -37,7 +37,7 @@ def _on_gold_room_chest(p):
 
 
 def _step(p, sm):
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     key = ctrl.step(sm)
     return ctrl, key
@@ -73,7 +73,7 @@ def test_dead_thief_falls_back_to_appar_unem(thief_gets):
     _member(p, Profession.CLERIC)[1].mp = 25
     # The raid wants everyone alive and over 100 HP: a dead Thief stops it,
     # so ask the opener directly.
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     opener = ctrl._chest_opener(p, raid=True)
     assert opener is not None and opener[0] == "cast"
 
@@ -82,7 +82,7 @@ def test_switch_off_keeps_appar_unem(monkeypatch):
     monkeypatch.setattr(planner, "THIEF_OPENS_RAID_CHESTS", False)
     p = _raid_party()
     _member(p, Profession.CLERIC)[1].mp = 25
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     assert ctrl._chest_opener(p, raid=True)[0] == "cast"
 
 
@@ -99,7 +99,7 @@ def test_raid_puts_off_the_cure_until_its_chests_are_done(thief_gets):
     _ti, thief = _member(p, Profession.THIEF)
     thief.status = Status.POISONED
     sm, town = _on_gold_room_chest(p)
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     # Mid-raid: the last step was the raid's (a G that sprang the trap).
     ctrl._thief_raid_visit = obj_serial(town)
@@ -108,7 +108,7 @@ def test_raid_puts_off_the_cure_until_its_chests_are_done(thief_gets):
     assert ctrl._raid_defers_care(town)
     # Once the raid has no chest left (no raid step last), the cure.
     sm2, _town2 = _on_gold_room_chest(p)
-    ctrl2 = AutoPlayController(enabled=True)
+    ctrl2 = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm2.autoplay_enabled = True
     assert ctrl2.step(sm2) == pygame.K_c
 
@@ -152,7 +152,7 @@ def test_before_alcort_appar_unem_opens(thief_gets):
     p = _raid_party()
     cleric = _member(p, Profession.CLERIC)[1]
     cleric.wisdom, cleric.mp = 25, 25
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     assert ctrl._chest_opener(p, raid=True)[0] == "cast"
 
 
@@ -162,7 +162,7 @@ def test_before_alcort_a_dex_99_thief_opens(thief_gets):
     cleric.wisdom, cleric.mp = 25, 25
     ti, thief = _member(p, Profession.THIEF)
     thief.dex = 99
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     assert ctrl._chest_opener(p, raid=True) == ("get", ti)
 
 

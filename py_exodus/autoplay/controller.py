@@ -508,7 +508,7 @@ class AutoPlayController:
         step_interval: float = 0.08,
         tracer=None,
         policy=None,
-        raid_strategy: str = "death-gulch",
+        raid_strategy: str = "dungeon",
     ) -> None:
         self.enabled = enabled
         self.tracer = tracer

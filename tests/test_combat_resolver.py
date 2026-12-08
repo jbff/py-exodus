@@ -397,15 +397,22 @@ def _randrange_spy(monkeypatch, capture_n):
     return captured
 
 
-def _force_poke_success(monkeypatch, value=129):
-    """randrange(193) & 0x80 — 129 has the bit set, so the blast always fires."""
-    real_randrange = resolver_mod.random.randrange
+def _poke_roll_spy(monkeypatch):
+    """Capture every roll to cast (monster_magic_roll) as it is made."""
+    real = resolver_mod.monster_magic_roll
+    captured: list[bool] = []
 
-    def spy(n):
-        real_value = real_randrange(n)
-        return value if n == 193 else real_value
+    def spy():
+        captured.append(real())
+        return captured[-1]
 
-    monkeypatch.setattr(resolver_mod.random, "randrange", spy)
+    monkeypatch.setattr(resolver_mod, "monster_magic_roll", spy)
+    return captured
+
+
+def _force_poke_success(monkeypatch):
+    """The roll to cast passes, so the blast always fires."""
+    monkeypatch.setattr(resolver_mod, "monster_magic_roll", lambda: True)
 
 
 def _slot(monkeypatch, slot):
@@ -436,11 +443,20 @@ def test_magic_wizard_pokes_distant_members(monkeypatch):
         ]
 
 
-def test_magic_poke_rate_is_34_percent_of_193(monkeypatch):
-    """blasts === the count of randrange(193) draws with bit 0x80 set ~34%
+def test_monster_magic_roll_is_a_byte_modulo_192_with_bit_7(monkeypatch):
+    """C64 rand(192) with bit 7 set (user ruling 2026-12-08): the roll is a
+    random byte modulo 192, so the bytes 128-191 pass and 192-255 wrap to
+    0-63 and fail: 64 in 256."""
+    for byte, casts in ((0, False), (127, False), (128, True), (191, True), (192, False), (255, False)):
+        monkeypatch.setattr(resolver_mod.random, "randint", lambda a, b, v=byte: v)
+        assert resolver_mod.monster_magic_roll() is casts
+
+
+def test_magic_poke_rate_is_a_quarter(monkeypatch):
+    """blasts === the count of rolls to cast that pass, a quarter of them
     (a full party of four Good members, so every slot casts)."""
     _forced_hit(monkeypatch, damage=7)
-    rolls = _randrange_spy(monkeypatch, 193)
+    rolls = _poke_roll_spy(monkeypatch)
     random.seed(4242)
     blasts = 0
     for _ in range(200):
@@ -450,20 +466,15 @@ def test_magic_poke_rate_is_34_percent_of_193(monkeypatch):
                      _placed_member(9, 8), _placed_member(8, 9)],
         )
         blasts += res is not None
-    assert len(rolls) == 200  # one 34% roll per no-adjacent ranged action
-    assert blasts == sum(1 for r in rolls if r & 0x80)
-    assert 40 <= blasts <= 100  # ~34% of 200 (expected ~67)
+    assert len(rolls) == 200  # one roll per no-adjacent ranged action
+    assert blasts == sum(rolls)
+    assert 30 <= blasts <= 70  # a quarter of 200
 
 
 def test_failed_poke_roll_falls_through_to_bolt(monkeypatch):
     """A failed make_rnd(0xC1)&0x80 draw leaves the plain bolt behavior."""
     _forced_hit_flat(monkeypatch, damage=7)  # LW bolts take the location bonus too
-    real_randrange = resolver_mod.random.randrange
-    monkeypatch.setattr(
-        resolver_mod.random,
-        "randrange",
-        lambda n: 0 if n == 193 else real_randrange(n),
-    )
+    monkeypatch.setattr(resolver_mod, "monster_magic_roll", lambda: False)
     member = _placed_member(8, 8)
     monster = CombatMonster(WIZARD, 0, 0)
     res = try_monster_magic_poke(
@@ -481,9 +492,9 @@ def test_failed_poke_roll_falls_through_to_bolt(monkeypatch):
 
 
 def test_non_magic_creature_never_pokes(monkeypatch):
-    """Tile outside the magic set: the 34% roll is not even consumed."""
+    """Tile outside the magic set: the roll to cast is not even made."""
     _forced_hit(monkeypatch, damage=6)
-    rolls = _randrange_spy(monkeypatch, 193)
+    rolls = _poke_roll_spy(monkeypatch)
     monster = CombatMonster(ORC, 0, 0)
     assert try_monster_magic_poke(
         monster=monster, members=[_placed_member(8, 8), _placed_member(9, 9)]
@@ -494,7 +505,7 @@ def test_non_magic_creature_never_pokes(monkeypatch):
 def test_adjacent_member_blocks_the_poke(monkeypatch):
     """A living member beside the monster: the bolt path stays untouched."""
     _forced_hit(monkeypatch, damage=6)
-    rolls = _randrange_spy(monkeypatch, 193)
+    rolls = _poke_roll_spy(monkeypatch)
     monster = CombatMonster(WIZARD, 0, 0)
     adjacent = _placed_member(1, 0)
     far = _placed_member(9, 9)

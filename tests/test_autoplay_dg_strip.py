@@ -71,7 +71,7 @@ def _on_strip(p, pos=GATE, creatures=()):
     p.x, p.y = pos
     p.transport = Transport.FOOT
     ow.creatures = [dict(c) for c in creatures]
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     return sm, ow, ctrl
 
@@ -202,7 +202,7 @@ def test_party_too_hurt_to_raid_rests_just_inside_death_gulch():
 
 def test_no_rest_deep_in_death_gulch():
     """Only the way in is the rest spot; elsewhere the town is unchanged."""
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     assert ctrl._dg_rest_spot(10, 1, 32) and ctrl._dg_rest_spot(10, 3, 32)
     assert not ctrl._dg_rest_spot(10, 24, 56)
     assert not ctrl._dg_rest_spot(3, 1, 32)

@@ -114,7 +114,7 @@ def test_barbarian_opens_raid_chest_once_alcort_online():
 
     sm, town = _in_death_gulch(p)
     town.avatar_x, town.avatar_y = 23, 56
-    ctrl = AutoPlayController(enabled=True, policy=POLICY)
+    ctrl = AutoPlayController(enabled=True, policy=POLICY, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     key = ctrl.step(sm)
     assert key == pygame.K_g

@@ -230,7 +230,7 @@ def _ctrl_goal(ctrl, party, map_id):
         party,
         map_id=map_id,
         policy=getattr(ctrl, "policy", None),
-        raid_strategy=getattr(ctrl, "raid_strategy", "death-gulch"),
+        raid_strategy=getattr(ctrl, "raid_strategy", "dungeon"),
     )
 
 

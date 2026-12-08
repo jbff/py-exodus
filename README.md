@@ -97,7 +97,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | Flag | Effect |
 |---|---|
 | `--autoplay` | Start in Full Autoplay. |
-| `--raid-strategy NAME` | Gold/XP raid mode: `death-gulch` (default) or `dungeon` (tiered dungeon raids in Dardin's Pit and Mines of Morinia). |
+| `--raid-strategy NAME` | Gold/XP raid mode: `dungeon` (default: tiered raids on the chests of Dardin's Pit and the Mines of Morinia) or `death-gulch`. |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
 | `--c64` | Short for `--look c64`. |
@@ -126,19 +126,18 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 **Auto-Combat** follows LairWare's auto-combat (heal the wounded, attack the nearest, step back when hurt), with a few additions: a lagging member gets the killing blows, casters below level 25 open with area spells, Wizards use area spells against big groups, and Wizards cast Fulgar at sea.
 
-**Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid Death Gulch (or, with the dungeon raid mode, the chests of Dardin's Pit and the Mines of Morinia) for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
+**Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid the chests of Dardin's Pit and the Mines of Morinia (or, with the Death Gulch raid mode, Death Gulch) for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
 
-**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster). Over 500 seeds with that party (December 2026, 1.0 beta 4, no cheats), **413 won (83%)**, with a median winning game of about 71,000 autoplay steps, or about 46,000 game turns (the count the game shows). Other parties are untested. Every loss was a party wipe; none looped or stalled. The wipes fell into five groups:
+**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster); other parties play but are not measured. Over 100 seeds with that party (December 2026, 1.0 beta 5, no cheats):
 
-| Wipes | What happened |
-|---|---|
-| 28 | **Early fights:** a level 1–3 party is beaten by dragons, wizards, thieves or orcs, often after the Cleric dies first. |
-| 24 | **Early dragon fire:** a level 1–5 party fleeing a group of dragons stays in their line of fire and dies before reaching combat. |
-| 19 | **Broke and starving, mid-game:** the party runs out of food with almost no gold and dies in fights while starving. |
-| 10 | **Stranded at Death Gulch, late:** the party loses its ship on the Death Gulch side and starves waiting for a pirate ship to capture. |
-| 5 | **Poison:** an early party can't reach a healer in time. |
+| Raid mode | Won | Median winning game | Wipes |
+|---|---|---|---|
+| Dungeon (default) | **96** | about 73,000 autoplay steps | 4, all in the opening (before step 18,000) |
+| Death Gulch | 91 | about 75,000 autoplay steps | 5 in the opening, 1 in mid-game, and 3 stranded on the Death Gulch side without a ship or keys, starving while waiting for a pirate ship to capture |
 
-**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--raid-strategy dungeon`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative strategies or random parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
+Every loss was a party wipe; none looped or stalled.
+
+**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--raid-strategy death-gulch`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative strategies or random parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
 
 ## Rules decisions
 
@@ -164,9 +163,10 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Names have up to 13 letters, always in capitals | The Book of Lore (LairWare allows 12) |
 | Casters start with full MP | py-exodus choice (LairWare starts at 0) |
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |
-| Wandering monsters come at the C64's chance (6 in 134 a turn) and odds, among the monsters the party's average level is ready for, measured by the original's XP values | py-exodus rule (LairWare limits a weak party to Orcs, Thieves and Skeletons); a new game starts with none, as in LairWare |
+| Wandering monsters come at the C64's chance (6 in 256 a turn) and odds, among the monsters the party's average level is ready for, measured by the original's XP values | py-exodus rule (LairWare limits a weak party to Orcs, Thieves and Skeletons); a new game starts with none, as in LairWare |
 | Monster names (Brigand, Goblin, Devil and the rest) follow the C64: chosen when printed, by the party's position; a pirate ship's crew are Thieves | C64 (LairWare rolls the name when the monster appears) |
 | The dungeon's encounter and monster rolls | C64 (LairWare's dice each run one higher) |
+| Wandering monsters, dungeon encounters and monster spells roll as the C64 does, a random byte reduced to the roll's range: 6 in 256 a turn on Sosaria, 3 to 10 in 256 a step in a dungeon, and a spell 1 time in 4 | C64 |
 | The Time Lord and the misty writing are seen once | C64 (LairWare repeats them) |
 | The wind's roll can bring the same wind (or calm) again | C64 (LairWare always changes it) |
 | The wind and the whirlpool keep the C64's time: called once a command and about 8 times a second while waiting (the wind rolls every 9th call, the whirlpool moves every 4th; no wind in fights); an idle party passes after about 4.7 s, 17 s in a dungeon | C64 (LairWare's wind rolls about a third as often) |

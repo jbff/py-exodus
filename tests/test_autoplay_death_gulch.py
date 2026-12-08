@@ -89,7 +89,7 @@ def test_raid_waits_for_mana_instead_of_walking_out_and_back(monkeypatch):
         sm, town = _in_death_gulch(p)
         town.avatar_x, town.avatar_y = 24, 56  # in the gold room, chests around
         assert town.game_map.get_tile(23, 56).name == "chest"
-        ctrl = AutoPlayController(enabled=True)
+        ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
         sm.autoplay_enabled = True
         for _ in range(8):
             assert ctrl.step(sm) == pygame.K_SPACE
@@ -161,7 +161,7 @@ def test_raid_keeps_out_of_the_armour_merchants_reach():
         # (20,56)), on a chest, with row 55's chests one step north.
         assert gm.get_tile(15, 55).name == "chest" and gm.get_tile(15, 56).name == "chest"
         town.avatar_x, town.avatar_y = 15, 56
-        ctrl = AutoPlayController(enabled=True)
+        ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
         sm.autoplay_enabled = True
         for _ in range(30):
             ctrl.step(sm)
@@ -186,7 +186,7 @@ def test_hunting_guard_next_to_the_party_is_bribed():
     town.avatar_x, town.avatar_y = 6, 30
     guard.x, guard.y = 5, 30  # between the party and the west gate
     town.game_map.npcs = [guard]
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     for _ in range(10):
         if guard not in town.game_map.npcs:
@@ -221,7 +221,7 @@ def test_hunting_guards_send_the_raid_out_of_town():
                                      Transport.FOOT, party=p, allow_locked_doors=True)[1]
 
     start = cost()
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     for _ in range(4):
         key = ctrl.step(sm)
@@ -261,7 +261,7 @@ def test_flee_fallback_steps_out_of_reach_of_every_hunter():
     for g, xy in zip(guards, spots):
         g.x, g.y = xy
     gm.npcs = guards[: len(spots)]
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     ctrl.step(sm)
     pos = (town.avatar_x, town.avatar_y)
@@ -276,7 +276,7 @@ def test_no_join_gold_with_a_guard_at_hand():
     gm = town.game_map
     guards[0].x, guards[0].y = 31, 32  # east, bribable but nobody has 100
     gm.npcs = guards[:1]
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     key = ctrl.step(sm)
     assert key != pygame.K_j
@@ -299,7 +299,7 @@ def _raid_with_guards(p, at):
         m.mp = 50
     sm, town = _in_death_gulch_with_guards(p)
     town.avatar_x, town.avatar_y = at
-    ctrl = AutoPlayController(enabled=True)
+    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
     sm.autoplay_enabled = True
     return sm, town, ctrl
 
