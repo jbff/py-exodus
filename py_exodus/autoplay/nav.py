@@ -12,11 +12,11 @@ from py_exodus.entities.party import headwind, objects_on
 from py_exodus.screens.overworld import can_move_to
 from py_exodus.world import tile_effects
 from py_exodus.world.dungeon import turn_left_dir, turn_right_dir
-from py_exodus.world.map import DungeonTile
+from py_exodus.world.map import DungeonTile, GameMap
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import Party
-    from py_exodus.world.map import DungeonMap, GameMap
+    from py_exodus.world.map import DungeonMap
 
 _SNAKE = int(TileAttrib.SNAKE)
 _CREATUREUNWALKABLE = int(TileAttrib.CREATUREUNWALKABLE)
@@ -111,9 +111,9 @@ def passable_fn(game_map, transport, party, allow_locked_doors: bool = False):
     }
     get_tile = game_map.get_tile
     tiles = getattr(game_map, "tiles", None)
-    if isinstance(tiles, list):
+    if isinstance(tiles, list) and getattr(type(game_map), "get_tile", None) is GameMap.get_tile:
         width, height = game_map.width, game_map.height
-    else:  # not a GameMap's flat list: every cell goes through get_tile
+    else:  # a stand-in, or a map with its own get_tile: every cell asks it
         width = height = 0
     # id(tile) -> (tile, answer, a locked door the search may open). The
     # tile is kept so its id can't be given to another object meanwhile.

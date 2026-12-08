@@ -132,7 +132,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 | Raid mode | Won | Median winning game | Wipes |
 |---|---|---|---|
-| Dungeon (default) | **96** | about 73,000 autoplay steps | 4, all in the opening (before step 18,000) |
+| Dungeon (default) | **99** | about 72,000 autoplay steps | 1, in the opening (step 14,000) |
 | Death Gulch | 91 | about 75,000 autoplay steps | 5 in the opening, 1 in mid-game, and 3 stranded on the Death Gulch side without a ship or keys, starving while waiting for a pirate ship to capture |
 
 Every loss was a party wipe; none looped or stalled.
