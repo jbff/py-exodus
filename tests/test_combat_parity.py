@@ -80,8 +80,6 @@ def test_monster_ranged_adjacent_attacks_in_melee(asset_mgr, conflict_map, monke
     arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
     arena.player_positions[0] = (5, 5)
     arena.monsters[0].x, arena.monsters[0].y = 5, 4
-    arena.monsters[0].ranged = True
-    arena.monsters[0].ranged_hit_tile = "fire"
 
     res = arena._execute_single_monster_ai(arena.monsters[0])
     assert res is not None
@@ -1383,8 +1381,6 @@ class TestCombatTiming:
         combat.arena.player_positions[0] = (3, 8)
         m = combat.arena.monsters[0]
         m.hp = 500
-        m.ranged = False
-        m.teleports = False
         m.x, m.y = 3, 5
         orig_pos = (m.x, m.y)
 

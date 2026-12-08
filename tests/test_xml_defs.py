@@ -28,20 +28,15 @@ def test_creatures_parsing():
     assert orc.basehp == 30
     assert orc.exp == 3
     assert orc.level == 1
-    assert orc.weak_against == "repond"
 
     skeleton = am.creatures["skeleton"]
     assert skeleton.undead is True
-    assert skeleton.weak_against == "pontori"
 
     dragon = am.creatures["dragon"]
-    assert dragon.ranged is True
-    assert dragon.ranged_hit_tile == "fire"
     assert dragon.hp == 228
 
     balron = am.creatures["balron"]
     assert balron.poisons is True
-    assert balron.ranged is True
 
     pirate = am.creatures["pirate"]
     assert pirate.sails is True

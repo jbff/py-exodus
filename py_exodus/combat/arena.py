@@ -193,10 +193,7 @@ class CombatMonster:
         # Java Creature copy-ctor (Creature.java:70-72): a camouflaged combat
         # spawn lands on the board HIDDEN (isVisible = !camouflage). Item 4.
         self.visible = not definition.camouflage
-        self.ranged = definition.ranged
-        self.ranged_hit_tile = definition.ranged_hit_tile
         self.poisons = definition.poisons
-        self.teleports = definition.teleports
         self.no_chest = definition.no_chest
         self.fled = False
 

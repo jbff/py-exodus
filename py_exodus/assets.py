@@ -796,37 +796,16 @@ class AssetManager:
                 basehp=basehp,
                 hp=hp_val,
                 exp=_parse_int(elem.get("exp"), 0),
-                # ``encounterSize`` is parsed-but-unused dead data in BOTH Java
-                # and the GBC port — encounter counts roll per funcs5.c:1573-1608
-                # (see CombatArena._spawn_monsters); kept for XML fidelity only.
-                encounter_size=_parse_int(elem.get("encounterSize"), 1),
                 level=_parse_int(elem.get("level"), 0),
-                nes_exp=_parse_int(elem.get("nesExp"), 0),
-                good=_parse_bool(elem.get("good")),
                 wont_attack=_parse_bool(elem.get("wontattack")),
-                is_walkable_over=_parse_bool(elem.get("isWalkableOver")),
                 no_chest=_parse_bool(elem.get("nochest")),
-                invincible=_parse_bool(elem.get("invincible")),
                 undead=_parse_bool(elem.get("undead")),
-                weak_against=elem.get("weakAgainst"),
-                ranged=_parse_bool(elem.get("ranged")),
-                ranged_hit_tile=elem.get("rangedhittile"),
-                ranged_miss_tile=elem.get("rangedmisstile"),
                 poisons=_parse_bool(elem.get("poisons")),
                 sails=_parse_bool(elem.get("sails")),
                 swims=_parse_bool(elem.get("swims")),
                 camouflage=_parse_bool(elem.get("camouflage")),
-                camouflage_tile=elem.get("camouflageTile"),
                 can_move_onto_avatar=_parse_bool(elem.get("canMoveOntoAvatar")),
                 casts=elem.get("casts"),
-                divides=_parse_bool(elem.get("divides")),
-                flies=_parse_bool(elem.get("flies")),
-                force_of_nature=_parse_bool(elem.get("forceOfNature")),
-                incorporeal=_parse_bool(elem.get("incorporeal")),
-                leaves_tile=_parse_bool(elem.get("leavestile")),
-                resists=elem.get("resists"),
-                spawns_on_death=_parse_bool(elem.get("spawnsOnDeath")),
-                teleports=_parse_bool(elem.get("teleports")),
             )
             if c.tile:
                 self.creatures[c.tile.lower()] = c

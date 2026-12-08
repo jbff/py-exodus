@@ -25,12 +25,11 @@ THIEF = CreatureDef(id=12, name="Thief", tile="thief", basehp=80)
 PINCHER = CreatureDef(id=17, name="Pincher", tile="pincher", basehp=144, poisons=True)
 ORC = CreatureDef(id=3, name="Orc", tile="orc", basehp=48)
 
-WIZARD = CreatureDef(id=16, name="Wizard", tile="wizard", basehp=112,
-                     ranged=True, ranged_hit_tile="magic")
+WIZARD = CreatureDef(id=16, name="Wizard", tile="wizard", basehp=112)
 
 GUARD = CreatureDef(id=6, name="Guard", tile="guard", basehp=128)
 LORD_BRITISH = CreatureDef(id=7, name="Lord British", tile="lord_british",
-                           basehp=255, invincible=True)
+                           basehp=255)
 
 
 def _forced_hit(monkeypatch, damage=1):

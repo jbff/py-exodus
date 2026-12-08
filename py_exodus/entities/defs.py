@@ -95,34 +95,16 @@ class CreatureDef:
     basehp: int = 48
     hp: int = 0
     exp: int = 0
-    encounter_size: int = 1
     level: int = 0
-    nes_exp: int = 0
-    good: bool = False
     wont_attack: bool = False
-    is_walkable_over: bool = False
     no_chest: bool = False
-    invincible: bool = False
     undead: bool = False
-    weak_against: str | None = None
-    ranged: bool = False
-    ranged_hit_tile: str | None = None
-    ranged_miss_tile: str | None = None
     poisons: bool = False
     sails: bool = False
     swims: bool = False
     camouflage: bool = False
-    camouflage_tile: str | None = None
     can_move_onto_avatar: bool = False
     casts: str | None = None
-    divides: bool = False
-    flies: bool = False
-    force_of_nature: bool = False
-    incorporeal: bool = False
-    leaves_tile: bool = False
-    resists: str | None = None
-    spawns_on_death: bool = False
-    teleports: bool = False
 
     def __post_init__(self) -> None:
         if self.hp == 0 and self.basehp > 0:
@@ -133,28 +115,8 @@ class CreatureDef:
         return self.wont_attack
 
     @property
-    def isWalkableOver(self) -> bool:
-        return self.is_walkable_over
-
-    @property
     def nochest(self) -> bool:
         return self.no_chest
-
-    @property
-    def weakAgainst(self) -> str | None:
-        return self.weak_against
-
-    @property
-    def encounterSize(self) -> int:
-        return self.encounter_size
-
-    @property
-    def rangedhittile(self) -> str | None:
-        return self.ranged_hit_tile
-
-    @property
-    def rangedmisstile(self) -> str | None:
-        return self.ranged_miss_tile
 
 
 @dataclass

@@ -1193,7 +1193,7 @@ def test_fulgar_ignores_fire_resists(asset_mgr, conflict_map):
     m.x = px
     m.y = py - 1
     m.definition = CreatureDef(
-        id=7, name="Ember", tile="orc", basehp=48, hp=48, exp=5, resists="fire")
+        id=7, name="Ember", tile="orc", basehp=48, hp=48, exp=5)
     m.hp = 100
     m.max_hp = 100
 
