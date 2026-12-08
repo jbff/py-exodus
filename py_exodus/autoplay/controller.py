@@ -760,13 +760,16 @@ class AutoPlayController:
         key = self._step(state_machine)
         if self._subgoals is None:
             self._subgoals = SubgoalTracker()
-        self.subgoal = self._subgoals.update(self, state_machine, before, key, self._last_chain)
-        state_machine.autoplay_subgoal = self.subgoal
-        if self.tracer is not None:
-            self.tracer.record_step(
-                state_machine, key, why=self._last_why,
-                sub=self.subgoal.trace_text() if self.subgoal is not None else None,
-            )
+        # The key is played; the tracker and the tracer only read, and
+        # both ask for the goal: it is worked out once for the two.
+        with planner.goal_memo():
+            self.subgoal = self._subgoals.update(self, state_machine, before, key, self._last_chain)
+            state_machine.autoplay_subgoal = self.subgoal
+            if self.tracer is not None:
+                self.tracer.record_step(
+                    state_machine, key, why=self._last_why,
+                    sub=self.subgoal.trace_text() if self.subgoal is not None else None,
+                )
         return key
 
     def _step(self, state_machine: StateMachine) -> int | None:

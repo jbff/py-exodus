@@ -12,7 +12,9 @@ from py_exodus.entities.party import headwind, objects_on
 from py_exodus.screens.overworld import can_move_to
 from py_exodus.world import tile_effects
 from py_exodus.world.dungeon import turn_left_dir, turn_right_dir
-from py_exodus.world.map import DungeonTile, GameMap
+from py_exodus.world.map import DungeonMap as _DungeonMap, DungeonTile, GameMap
+
+_DUNGEON_GET_TILE = _DungeonMap.get_tile
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import Party
@@ -402,6 +404,29 @@ def find_2d_step(
         allow_locked_doors=allow_locked_doors,
         ignore_wind=ignore_wind,
     )[0]
+
+
+def dungeon_rows(dmap) -> list:
+    """``rows[z][y][x]`` for every cell of ``dmap``, for a flood's inner
+    loop: the map's own lists when it is a whole DungeonMap, else a copy
+    read through get_tile (a short map, a test's stand-in)."""
+    levels, height, width = dmap.levels, dmap.height, dmap.width
+    tiles = getattr(dmap, "tiles", None)
+    if (
+        type(dmap).get_tile is _DUNGEON_GET_TILE
+        and isinstance(tiles, list)
+        and len(tiles) >= levels
+        and all(
+            len(level) >= height and all(len(row) >= width for row in level[:height])
+            for level in tiles[:levels]
+        )
+    ):
+        return tiles
+    get_tile = dmap.get_tile
+    return [
+        [[get_tile(x, y, z) for x in range(width)] for y in range(height)]
+        for z in range(levels)
+    ]
 
 
 def _dungeon_turns(dmap, cx, cy, cz, cfacing, cur_tile) -> list:

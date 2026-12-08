@@ -18,6 +18,7 @@ from py_exodus.autoplay.nav import (
     _LADDER_DOWN_TILES,
     _LADDER_UP_TILES,
     _dungeon_turns,
+    dungeon_rows,
     find_dungeon_step,
 )
 from py_exodus.autoplay.equipment import all_own_exotics
@@ -41,6 +42,11 @@ if TYPE_CHECKING:
 
 #: Dungeon tiles strictly avoided during a raid (pits, winds, gremlins,
 #: harmful fountains, and damaging fields).
+#: The four neighbours' offsets, in the flood's order (N, E, S, W).
+_FLOOD_STEPS = tuple(
+    (d.dx, d.dy) for d in (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)
+)
+
 RAID_HAZARD_TILES: frozenset[DungeonTile] = frozenset({
     DungeonTile.PIT_TRAP,
     DungeonTile.WIND_TRAP,
@@ -243,36 +249,53 @@ def find_safe_raid_tiles(
     found: set[tuple[int, int, int]] = set()
     w, h, levels = dmap.width, dmap.height, dmap.levels
     z_cap = min(max_z, levels - 1)
+    # The cells are read straight from the rows: every x and y below is
+    # wrapped onto the map and every z is inside 0..z_cap.
+    rows = dungeon_rows(dmap)
+    if not (0 <= sx < w and 0 <= sy < h and 0 <= sz < levels):
+        # A start off the map reads as a wall (get_tile): no ladder there,
+        # and its neighbours are the wrapped cells of its level.
+        queue.clear()
+        if DungeonTile.WALL in target_tile_types:
+            found.add(start)
+        if 0 <= sz < levels:
+            for ddx, ddy in _FLOOD_STEPS:
+                nxt = ((sx + ddx) % w, (sy + ddy) % h, sz)
+                if nxt not in visited and rows[sz][nxt[1]][nxt[0]] not in blocked:
+                    visited.add(nxt)
+                    queue.append(nxt)
 
     while queue:
         cx, cy, cz = queue.popleft()
-        tile = dmap.get_tile(cx, cy, cz)
+        level = rows[cz]
+        tile = level[cy][cx]
         if tile in target_tile_types:
             found.add((cx, cy, cz))
 
-        for d in (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST):
-            nx, ny = (cx + d.dx) % w, (cy + d.dy) % h
+        for ddx, ddy in _FLOOD_STEPS:
+            nx, ny = (cx + ddx) % w, (cy + ddy) % h
             nxt = (nx, ny, cz)
             if nxt in visited:
                 continue
-            if dmap.get_tile(nx, ny, cz) in blocked:
+            if level[ny][nx] in blocked:
                 continue
             visited.add(nxt)
             queue.append(nxt)
 
         if tile in _LADDER_DOWN_TILES and cz + 1 <= z_cap:
             nxt = (cx, cy, cz + 1)
-            if nxt not in visited and dmap.get_tile(cx, cy, cz + 1) not in blocked:
+            if nxt not in visited and rows[cz + 1][cy][cx] not in blocked:
                 visited.add(nxt)
                 queue.append(nxt)
 
         if tile in _LADDER_UP_TILES and cz > 0:
             nxt = (cx, cy, cz - 1)
-            if nxt not in visited and dmap.get_tile(cx, cy, cz - 1) not in blocked:
+            if nxt not in visited and rows[cz - 1][cy][cx] not in blocked:
                 visited.add(nxt)
                 queue.append(nxt)
 
     return found
+
 
 
 def find_raid_step(
@@ -296,32 +319,42 @@ def find_raid_step(
         [(x, y, z, facing, None)]
     )
     visited: set[tuple[int, int, int, Direction]] = {start_state}
+    w, h, levels = dmap.width, dmap.height, dmap.levels
+    if not (0 <= x < w and 0 <= y < h and 0 <= z < levels):
+        rows = None  # a start off the map: every read goes through get_tile
+    else:
+        # Read straight from the rows: every x and y below is wrapped onto
+        # the map, and every z is one the search was allowed to reach.
+        rows = dungeon_rows(dmap)
+    get_tile = dmap.get_tile
+    k_up, k_d, k_k = pygame.K_UP, pygame.K_d, pygame.K_k
 
     while queue:
         cx, cy, cz, cfacing, first_key = queue.popleft()
-        cur_tile = dmap.get_tile(cx, cy, cz)
+        on_rows = rows is not None and 0 <= cz < levels
+        cur_tile = rows[cz][cy][cx] if on_rows else get_tile(cx, cy, cz)
         candidates: list[tuple[int, int, int, Direction, int]] = []
 
         # 1. Forward step
-        fx = (cx + cfacing.dx) % dmap.width
-        fy = (cy + cfacing.dy) % dmap.height
-        if dmap.get_tile(fx, fy, cz) not in blocked:
-            candidates.append((fx, fy, cz, cfacing, pygame.K_UP))
+        fx = (cx + cfacing.dx) % w
+        fy = (cy + cfacing.dy) % h
+        if (rows[cz][fy][fx] if on_rows else get_tile(fx, fy, cz)) not in blocked:
+            candidates.append((fx, fy, cz, cfacing, k_up))
 
         # 2. Turns (or backward step in a doorway, matching nav._dungeon_turns)
         for tx, ty, tz, tfacing, tkey in _dungeon_turns(dmap, cx, cy, cz, cfacing, cur_tile):
-            if (tx, ty, tz) == (cx, cy, cz) or dmap.get_tile(tx, ty, tz) not in blocked:
+            if (tx, ty, tz) == (cx, cy, cz) or get_tile(tx, ty, tz) not in blocked:
                 candidates.append((tx, ty, tz, tfacing, tkey))
 
         # 3. Ladder down (within max_z)
         if cur_tile in _LADDER_DOWN_TILES and cz + 1 <= z_cap:
-            if dmap.get_tile(cx, cy, cz + 1) not in blocked:
-                candidates.append((cx, cy, cz + 1, cfacing, pygame.K_d))
+            if get_tile(cx, cy, cz + 1) not in blocked:
+                candidates.append((cx, cy, cz + 1, cfacing, k_d))
 
         # 4. Ladder up
         if cur_tile in _LADDER_UP_TILES and cz > 0:
-            if dmap.get_tile(cx, cy, cz - 1) not in blocked:
-                candidates.append((cx, cy, cz - 1, cfacing, pygame.K_k))
+            if get_tile(cx, cy, cz - 1) not in blocked:
+                candidates.append((cx, cy, cz - 1, cfacing, k_k))
 
         for nx, ny, nz, nfacing, action_key in candidates:
             step_key = first_key if first_key is not None else action_key

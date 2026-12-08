@@ -946,6 +946,27 @@ def goal_for(manager, party: Party, map_id: int | str | None = None) -> Goal:
     )
 
 
+# The goals already worked out while goal_memo is open (None outside it).
+_goal_memo: dict | None = None
+
+
+class goal_memo:
+    """``with goal_memo():`` around code that only reads the game: the
+    goal for the same party, map and raid mode is worked out once inside
+    it. The controller opens it after a step's key is played, where the
+    subgoal tracker and the tracer each ask for the same goal."""
+
+    def __enter__(self) -> None:
+        global _goal_memo
+        self._outer = _goal_memo
+        if _goal_memo is None:
+            _goal_memo = {}
+
+    def __exit__(self, *exc) -> None:
+        global _goal_memo
+        _goal_memo = self._outer
+
+
 def evaluate_goal(
     party: Party,
     map_id: int | str | None = None,
@@ -953,6 +974,22 @@ def evaluate_goal(
     raid_strategy: str = "death-gulch",
 ) -> Goal:
     """Inspect live Party state and return the active progression milestone."""
+    memo = _goal_memo
+    if memo is None:
+        return _evaluate_goal(party, map_id, raid_strategy=raid_strategy)
+    key = (id(party), map_id, raid_strategy)
+    goal = memo.get(key)
+    if goal is None:
+        goal = memo[key] = _evaluate_goal(party, map_id, raid_strategy=raid_strategy)
+    return goal
+
+
+def _evaluate_goal(
+    party: Party,
+    map_id: int | str | None = None,
+    *,
+    raid_strategy: str = "death-gulch",
+) -> Goal:
     if getattr(party, "exodus_defeated", 0) > 0 or getattr(party, "exodus_cards_status", 0) == 0xF:
         return Goal.DONE
 
