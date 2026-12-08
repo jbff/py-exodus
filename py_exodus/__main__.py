@@ -442,7 +442,10 @@ def main(argv: list[str] | None = None) -> None:
         pass
     finally:
         app.cleanup()
-        sys.exit(0)
+    # Only a clean end: a crash leaves here with its traceback (the exit
+    # used to sit in the ``finally`` and replace it, so a crashed game
+    # closed without a word and with exit code 0).
+    sys.exit(0)
 
 
 if __name__ == "__main__":
