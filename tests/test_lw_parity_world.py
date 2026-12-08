@@ -286,7 +286,7 @@ def test_batch_counts_the_new_ending_as_a_win(pygame_setup, asset_mgr, monkeypat
 
     monkeypatch.chdir(tmp_path)
     party = _card_party4()
-    monkeypatch.setattr(batch, "build_party", lambda: party)
+    monkeypatch.setattr(batch, "build_party", lambda **_kw: party)
     monkeypatch.setattr(batch, "_assets", lambda: asset_mgr)
     monkeypatch.setattr(overworld_mod, "OverworldScreen", _castle_screen_factory(asset_mgr))
     res = batch.run_seed(1, tmp_path / "traces", max_steps=400)
