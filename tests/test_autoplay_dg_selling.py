@@ -85,7 +85,8 @@ def test_the_stands_are_out_of_the_merchants_reach(assets, monkeypatch):
     gm, danger = town.game_map, _danger(town)
     assert WEP_STAND not in danger and ARM_STAND not in danger
     assert gm.get_tile(16, 10).rule == "signs" and gm.get_tile(16, 53).rule == "signs"
-    merchants = {(n.x, n.y) for n in gm.npcs if n.tile_name == "merchant"}
+    # Where they start: the turn that ends Enter has already moved them.
+    merchants = {(n.start_x, n.start_y) for n in gm.npcs if n.tile_name == "merchant"}
     assert {(16, 9), (16, 54)} <= merchants
 
 

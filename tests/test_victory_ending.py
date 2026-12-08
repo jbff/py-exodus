@@ -266,7 +266,7 @@ def test_each_card_flickers_its_panel_with_ten_hits(pygame_setup, asset_mgr):
 
 
 def test_the_fourth_card_flickers_then_song_ten_and_the_congratulations(pygame_setup, asset_mgr):
-    p = _party(moves=1234)
+    p = _party(moves=1233)  # the turn that ends Enter makes it 1234
     audio = _Audio()
     sm, town = _castle(asset_mgr, p, audio)
     _insert(town, 33, "d")

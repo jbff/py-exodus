@@ -3,9 +3,8 @@
 Small things noted during development and left for now; some may already be moot. They were listed in the README until the 1.0 beta 4 cleanup.
 
 ## Rules (py-exodus against LairWare)
-- **Missed turns:** LairWare runs a turn on entering a new map, and after a fight or an entry that a command started. py-exodus skips both. The C64 does as LairWare: Enter and the end of a fight both jump to the end-of-turn routine (`$5965`/`$5973` and `$83A2` to `$6D38`), which ages the party and moves the monsters. Open (open-questions section 8).
-- **The town exit step** ages the party at town pace. LairWare uses Sosaria's pace, so an Exodus fireball is possible on that step. On the C64 the map is set to Sosaria before the party is aged and the monsters move (`$6D6F`), and the fireball test that follows sees Sosaria, so no fireball. Open (section 8).
-- **Moongate sites:** LairWare wipes objects on the eight gate sites every Sosaria turn; py-exodus doesn't. The C64 does as LairWare: every surface turn it writes grass to all eight sites and then the open gate (`$6EBA-$6EE8`), so a chest dropped on a site is gone next turn. Open (section 8).
+- **Turns around a town and a fight (resolved 2026-12-08, user: follow the C64):** Enter ends with a town turn (the party ages, the people move); a fight won on the surface or in a town ends with a whole turn; the step that leaves a town is a Sosaria turn (Sosaria's ageing and monsters, the moons standing, no Exodus fireball). Dungeons are unchanged: the C64 runs no turn on entering one or after a fight in one.
+- **Moongate sites (resolved 2026-12-08, user: follow the C64):** every surface turn clears the eight sites, so a chest dropped on one, or a horse left on one, is gone the next turn.
 - **Stopped time:** the overworld countdown may be off by one turn, and some commands skip it.
 - **Food (resolved 2026-12-05):** py-exodus now eats food as the C64 does, a tenth of a ration a tick (exactly 10 ticks a ration; LairWare 9.9), and a starving member takes 5 HP every 10th tick (LairWare every tick). User ruling, open-questions item 5.
 - **Hand (`H`) (resolved 2026-12-08):** a negative amount is taken as its size.

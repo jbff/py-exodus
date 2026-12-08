@@ -176,6 +176,17 @@ class TownScreen(BaseScreen):
         apply_exodus_card_tiles(
             self.game_map, self.asset_mgr, getattr(self.party, "exodus_cards_status", 0)
         )
+        # The C64 ends Enter, and a fight in a town, with a whole turn
+        # (``JMP $6D38`` at $5965/$5973 and $83A2): the party ages and the
+        # people move before the next command (user ruling 2026-12-08).
+        if self._turn_owed and not self.overlay_return:
+            self._turn_owed = False
+            if not self.party.is_party_dead():
+                self._finish_turn(None)
+
+    #: A turn to run when this screen is next on top: set on entering and
+    #: after a fight won.
+    _turn_owed = True
 
     def place_song(self) -> int | None:
         """The original's songs on entering (C64 $5963-$5978, LairWare
@@ -457,9 +468,7 @@ class TownScreen(BaseScreen):
         # reads beyond a town map (UltimaMisc.c:982-992), so it leaves too.
         # Either way the leaving step is a turn (Routine6E35 IncMoves).
         if not (0 <= nx < self.game_map.width and 0 <= ny < self.game_map.height):
-            self._finish_turn(None)
-            if not self.party.is_party_dead():
-                self._exit_town()
+            self._leave_on_this_step(None)
             return
 
         if self.map_id == 2:
@@ -490,11 +499,15 @@ class TownScreen(BaseScreen):
                 self._step_sound(entered)
             # LairWare ValidDir (UltimaMain.c:3194-3207) burns on the step
             # ONTO lava, so the effect is the entered tile's, on a move only.
+            if nx == 0 or ny == 0:
+                # Column 0 or row 0 leaves (Routine6E35, UltimaMisc.c:1365-1369).
+                self._leave_on_this_step(entered)
+                if lava:
+                    self._step_sound(entered)
+                return
             self._finish_turn(entered)
             if lava:
                 self._step_sound(entered)
-            if (nx == 0 or ny == 0) and not self.party.is_party_dead():
-                self._exit_town()  # Routine6E35, UltimaMisc.c:1365-1369
         else:
             # LairWare ValidDir (UltimaMain.c:3178-3192), user ruling
             # 2026-11-25 (T-05): the first unmarked living member takes 99;
@@ -593,6 +606,8 @@ class TownScreen(BaseScreen):
             if chest is not None and str(getattr(under, "name", "")).lower() != "water":
                 self.game_map.set_tile(npc.x, npc.y, chest)
         self._combat_npc = None
+        if is_won:
+            self._turn_owed = True  # C64 $83A2: a turn ends the fight
 
     def _finish_turn(self, effect_tile=None) -> None:
         """End the town turn: LairWare Routine6E35 (UltimaMisc.c:1357-1401):
@@ -801,6 +816,35 @@ class TownScreen(BaseScreen):
         # No save on leaving (user ruling 2026-12-04): LairWare's
         # Routine6E6B AutoSave is dropped so the save matches the 1983
         # manual's "resume where you last saved or entered a town".
+
+    def _leave_on_this_step(self, entered) -> None:
+        """The step that leaves is a Sosaria turn, not a town's (C64
+        $6D55-$6DC0, user ruling 2026-12-08): the party is put back on the
+        surface first, then ages at Sosaria's pace, and Sosaria's monsters
+        move; the townspeople do not, and Castle Exodus throws no fireball
+        (its test at $6E2A already sees the surface). The surface screen
+        runs that turn when it is back on top."""
+        try:
+            tile_effects.apply_rule_effect(self.party, entered)
+        except PartyDeathException:
+            pass
+        self.log_party_messages()
+        self.check_party_death()
+        if self.party.is_party_dead():
+            return
+        owed = getattr(self.return_screen, "take_exit_turn", None)
+        if callable(owed):
+            owed()
+        else:  # no surface screen under this one: the party's own turn
+            try:
+                self.party.end_turn(sosaria=True, moons=False)
+            except PartyDeathException:
+                pass
+            self.log_party_messages()
+            self.check_party_death()
+            if self.party.is_party_dead():
+                return
+        self._exit_town()
 
     def _exit_town(self) -> None:
         self.text_log.add_message("EXIT TO SOSARIA!")

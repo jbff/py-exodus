@@ -624,7 +624,7 @@ class Party:
             return self.finish_all_flip < 128
         return False
 
-    def end_turn(self, sosaria: bool = True) -> None:
+    def end_turn(self, sosaria: bool = True, moons: bool = True) -> None:
         """One consumed turn: LairWare Routine6E35 (UltimaMisc.c:1357-1374)
         runs IncMoves, MoonGateUpdate, then AgeChars.
 
@@ -637,7 +637,10 @@ class Party:
         calling screen catches.
         """
         self.moves += 1
-        if sosaria:
+        # ``moons`` False is the step that leaves a town: the C64 tests for
+        # the surface before it puts the party back there ($6D3B, $6D6F),
+        # so that turn ages the party as Sosaria does and the moons stand.
+        if sosaria and moons:
             self.advance_moons()
         self.age_chars(sosaria=sosaria)
 

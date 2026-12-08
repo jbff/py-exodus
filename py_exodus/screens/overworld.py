@@ -542,6 +542,7 @@ class OverworldScreen(BaseScreen):
             if self._is_whirlpool(c)
             or not (c.get("x") == self.party.x and c.get("y") == self.party.y)
         ]
+        self._run_pending_turn()
 
     def place_song(self) -> int | None:
         """Sosaria's song; Ambrosia's ($0B: C64 $76A7, LairWare GoWhirlPool
@@ -1382,7 +1383,7 @@ class OverworldScreen(BaseScreen):
             pass
         self.check_party_death()
 
-    def _finish_turn(self, effect_tile=None) -> None:
+    def _finish_turn(self, effect_tile=None, moons: bool = True) -> None:
         """End the movement turn: Routine6E35's IncMoves, moons and AgeChars, tile
         effect, then the whirlpool engulf scan.
 
@@ -1402,7 +1403,9 @@ class OverworldScreen(BaseScreen):
             # LairWare Routine6E35 (UltimaMisc.c:1357-1374): IncMoves,
             # MoonGateUpdate (Sosaria only) and AgeChars, which ticks every
             # turn on Sosaria and every 4th on Ambrosia (Party[3] > 0).
-            self.party.end_turn(sosaria=sosaria)
+            self.party.end_turn(sosaria=sosaria, moons=moons)
+            if sosaria and moons:
+                self._clear_gate_sites()
             # The wind does not turn with the turn: LairWare's DoWind runs
             # on its own real-time clock (see update()).
             tile_effects.apply_rule_effect(self.party, effect_tile)
@@ -1417,6 +1420,43 @@ class OverworldScreen(BaseScreen):
         # ``if (GetXYVal(xpos, ypos) == 136) HandleMoonStep();`` after
         # MoonGateUpdate, so a gate that appears under the party sends it on.
         self._check_moongates()
+
+    def _clear_gate_sites(self) -> None:
+        """The C64 rewrites the eight moongate sites every surface turn:
+        grass on each, then the open gate ($6EBA-$6EE8; LairWare the same).
+        A chest dropped on a site, or a horse left on one, is a tile there
+        and is gone the next turn (user ruling 2026-12-08)."""
+        gates = getattr(self.game_map, "moongates", None)
+        objects = self.party.objects_on(self.game_map)
+        if not gates or not objects:
+            return
+        sites = {(g.x, g.y) for g in gates}
+        objects[:] = [o for o in objects if (o.get("x"), o.get("y")) not in sites]
+
+    #: A turn owed when this screen is next on top: "fight" after a fight
+    #: won, "exit" for the step that left a town (see on_enter).
+    _pending_turn: str | None = None
+
+    def end_combat(self, is_won: bool) -> None:
+        """The C64 ends a fight on the surface with a whole turn (``JMP
+        $6D38`` at $83A2): the party ages and the monsters move again. It
+        runs once this screen is back on top (on_enter)."""
+        if is_won:
+            self._pending_turn = "fight"
+
+    def take_exit_turn(self) -> None:
+        """The step that left a town is a Sosaria turn (C64 $6D55-$6DC0:
+        the map is set to the surface, then the party ages and Sosaria's
+        monsters move). It runs once this screen is back on top."""
+        self._pending_turn = "exit"
+
+    def _run_pending_turn(self) -> None:
+        pending, self._pending_turn = self._pending_turn, None
+        if pending is None or self.party.is_party_dead():
+            return
+        self._finish_turn(None, moons=pending != "exit")
+        if not self.party.is_party_dead() and not self.is_finished:
+            self._update_creatures()
 
     ENGULF_LINES = (
         # C64 $7572, $7652, $76BB, their 16-column breaks reflowed.

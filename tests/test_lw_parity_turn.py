@@ -1703,3 +1703,104 @@ def test_combat_ztats_holds_the_wind(pygame_setup, asset_mgr):
     for _ in range(200):
         cs.update(_POLL)
     assert cs.party.wind_ctr == 5 and cs.party.wind_direction == Direction.NORTH
+
+
+# --- The C64's turns around a town and a fight (user ruling 2026-12-08) ------
+#
+# Enter ($5965, $5973) and the end of a fight ($83A2) both ``JMP $6D38``: the
+# end-of-turn routine, which ages the party and moves the monsters or people.
+# The step that leaves a town sets the map to the surface first ($6D6F), so
+# it is a Sosaria turn with the moons standing ($6D3B came before).
+
+
+def _managed(overworld):
+    from py_exodus.state_machine import StateMachine
+
+    ow = overworld(40, 40)
+    sm = StateMachine()
+    sm.set_screen(ow)
+    return sm, ow
+
+
+def test_entering_a_town_takes_a_town_turn(overworld, asset_mgr):
+    from py_exodus.screens.town import TownScreen
+
+    sm, ow = _managed(overworld)
+    moves = ow.party.moves
+    tw = TownScreen(party=ow.party, map_id=1, asset_mgr=asset_mgr, start_x=10, start_y=10,
+                    return_screen=ow, manager=sm)
+    moved: list[int] = []
+    tw._move_people = lambda: moved.append(1)  # type: ignore[method-assign]
+    sm.push_screen(tw)
+    assert ow.party.moves == moves + 1 and moved == [1]
+    # Only the once: the Book going over the town and coming off is no turn.
+    tw.on_enter()
+    assert ow.party.moves == moves + 1 and moved == [1]
+
+
+def test_a_fight_won_on_the_surface_ends_with_a_turn(overworld):
+    sm, ow = _managed(overworld)
+    moved: list[int] = []
+    ow._update_creatures = lambda: moved.append(1)  # type: ignore[method-assign]
+    moves, phase = ow.party.moves, ow.party.moon_turns
+    ow.end_combat(False)
+    ow.on_enter()
+    assert ow.party.moves == moves and not moved  # a fight lost owes nothing
+    ow.end_combat(True)
+    assert ow.party.moves == moves  # not under the fight's screen
+    ow.on_enter()
+    assert ow.party.moves == moves + 1 and moved == [1]
+    assert ow.party.moon_turns == phase + 1
+    ow.on_enter()
+    assert ow.party.moves == moves + 1  # once
+
+
+def test_a_fight_won_in_a_town_ends_with_a_turn(town):
+    tw = town(1, 10, 10)
+    tw._turn_owed = False  # the entry turn is another test's
+    moves = tw.party.moves
+    tw.end_combat(True)
+    tw.on_enter()
+    assert tw.party.moves == moves + 1
+    tw.on_enter()
+    assert tw.party.moves == moves + 1
+
+
+def test_the_step_out_of_a_town_is_a_sosaria_turn(overworld, asset_mgr):
+    from py_exodus.screens.town import TownScreen
+
+    sm, ow = _managed(overworld)
+    tw = TownScreen(party=ow.party, map_id=1, asset_mgr=asset_mgr, start_x=1, start_y=10,
+                    return_screen=ow, manager=sm)
+    tw._turn_owed = False
+    tw.game_map.npcs = []
+    people: list[int] = []
+    monsters: list[int] = []
+    tw._move_people = lambda: people.append(1)  # type: ignore[method-assign]
+    ow._update_creatures = lambda: monsters.append(1)  # type: ignore[method-assign]
+    sm.push_screen(tw)
+    party = ow.party
+    party.age_count = 4  # a town turn would only count this down
+    for m in party.members:
+        m.food_tenths = 5
+    moves, moon = party.moves, party.moon_turns
+    tw.avatar_x, tw.avatar_y = 1, 10
+    _key(tw, pygame.K_LEFT)  # onto column 0: out
+    sm.update(0.0)
+    assert sm.current_screen is ow
+    assert party.moves == moves + 1
+    assert [m.food_tenths for m in party.members] == [4] * len(party.members)  # Sosaria's pace
+    assert party.age_count == 4
+    assert party.moon_turns == moon  # the moons stand on this step
+    assert not people and monsters == [1]
+
+
+def test_a_chest_on_a_moongate_site_is_gone_next_turn(overworld):
+    ow = overworld(40, 40)
+    gate = ow.game_map.moongates[0]
+    objects = ow.party.objects_on(ow.game_map)
+    objects.append({"tile": "chest", "x": gate.x, "y": gate.y})
+    objects.append({"tile": "chest", "x": 41, "y": 40})
+    _key(ow, pygame.K_SPACE)
+    left = [(o["x"], o["y"]) for o in ow.party.objects_on(ow.game_map) if o.get("tile") == "chest"]
+    assert left == [(41, 40)]
