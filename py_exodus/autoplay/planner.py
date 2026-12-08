@@ -49,7 +49,7 @@ def needs_heal(party: Party, below_pct: int = HEAL_BELOW_PCT) -> bool:
     """Return True if any living member is below ``below_pct``% HP (85 by
     default) or poisoned and missing HP."""
     for m in party.members:
-        if not m.is_dead() and m.max_hp > 0 and (
+        if not m.is_disabled() and m.max_hp > 0 and (
             m.hp * 100 < m.max_hp * below_pct
             or (m.status == Status.POISONED and m.hp + 30 < m.max_hp)
         ):
@@ -178,7 +178,7 @@ def needs_food(party: Party) -> bool:
     """Return True if party food supply or any living member's food is low."""
     if party.food < 300:
         return True
-    return any(not m.is_dead() and m.food < 75 for m in party.members)
+    return any(not m.is_disabled() and m.food < 75 for m in party.members)
 
 
 # Food a living member can run down to while the party saves for a
@@ -188,9 +188,8 @@ RESURRECT_FOOD_FLOOR = 40
 
 def resurrection_cost(party: Party) -> int | None:
     """Gold for the cheapest dead member (500, or 900 for ashes); None if
-    nobody is dead or in ashes. is_dead() is DEAD only, so ashes were never
-    counted and an ashen member was never recalled (user 2026-12-01: Recall
-    them just as the dead are Resurrected)."""
+    nobody is dead or in ashes (user 2026-12-01: Recall the ashen just as
+    the dead are Resurrected)."""
     costs = [900 if m.status == Status.ASH else 500 for m in party.members if m.is_disabled()]
     return min(costs) if costs else None
 
@@ -352,7 +351,7 @@ def return_trip_gold(party: Party) -> int:
     cost = return_trip_cost(party)
     if cost == 0:
         return 0
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     food_gold = entry_food_gold(living)
     # The keys still to buy are in the target too, so buying them never
     # drops the party back under it (and back to raiding).
@@ -394,7 +393,7 @@ def death_gulch_key_stock(party: Party) -> int:
     """Keys to hold when leaving a guild for Death Gulch: the 2 the gate
     asks for plus one per ``DEATH_GULCH_GOLD_PER_KEY`` gold still to raid,
     capped by what the party can buy above the guards' bribe gold."""
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     keys = sum(m.keys for m in living)
     short = max(0, raid_gold_target(party, DEATH_GULCH_GOLD_CAP) - party.gold)
     wanted = DEATH_GULCH_KEYS + -(-short // DEATH_GULCH_GOLD_PER_KEY)
@@ -467,7 +466,7 @@ def _bulk_keys_goal(
 def gold_has_a_use(party: Party) -> bool:
     """Raid for gold only while it will be spent: cards still to fetch, or
     return trips for stats still pending (user ruling 2026-11-22)."""
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     return not has_all_cards or return_trip_cost(party) > 0
 
@@ -477,7 +476,7 @@ def saving_target(party: Party) -> int:
     trip for stats (all cards owned); 0 when gold has no use."""
     if not gold_has_a_use(party):
         return 0
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     return (
         return_trip_gold(party)
@@ -515,7 +514,7 @@ def big_wound_patient(party: Party) -> int | None:
     wounds = [
         (m.max_hp - m.hp, -i, i + 1)
         for i, m in enumerate(party.members)
-        if not m.is_dead() and m.max_hp - m.hp >= PAID_HEAL_MIN_LOSS
+        if not m.is_disabled() and m.max_hp - m.hp >= PAID_HEAL_MIN_LOSS
     ]
     return max(wounds)[2] if wounds else None
 
@@ -552,7 +551,7 @@ def wants_torches(party: Party, target: int) -> bool:
     Under 4 the old run rule stands (80 gold with none, else 150); above
     it a top-up is an optional purchase (``optional_purchase_ok``: the
     resurrection reserve and the trip being saved for come first)."""
-    torches = sum(m.torches for m in party.members if not m.is_dead())
+    torches = sum(m.torches for m in party.members if not m.is_disabled())
     if torches >= target:
         return False
     if torches < 4:
@@ -579,7 +578,7 @@ def _normalize_map_id(party: Party, map_id: int | str | None) -> int:
 
 def prefer_ranged_weapons(party: Party) -> bool:
     """Return True until the party has all 4 cards, remaining marks, and exotics."""
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     if not living:
         return True
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
@@ -601,7 +600,7 @@ _ROD_HEALERS = (Profession.CLERIC, Profession.DRUID, Profession.PALADIN)
 def rod_safe(m) -> bool:
     """Safe to touch the rod: half health or better after the burn
     (user 2026-11-25)."""
-    return not m.is_dead() and m.hp - ROD_BURN >= m.max_hp // 2
+    return not m.is_disabled() and m.hp - ROD_BURN >= m.max_hp // 2
 
 
 def rod_plan(party: Party, mark_idx: int) -> tuple | None:
@@ -622,7 +621,7 @@ def rod_plan(party: Party, mark_idx: int) -> tuple | None:
     from py_exodus.constants import Spell
 
     needers = [
-        (i + 1, m) for i, m in enumerate(party.members) if not m.is_dead() and m.marks[mark_idx] == 0
+        (i + 1, m) for i, m in enumerate(party.members) if not m.is_disabled() and m.marks[mark_idx] == 0
     ]
     if not needers:
         return None
@@ -637,7 +636,7 @@ def rod_plan(party: Party, mark_idx: int) -> tuple | None:
     sanctu = POLICY.find_spell_caster(party, Spell.SANCTU, min_mp=10)
     if sanctu is not None:
         return ("heal", n, sanctu[0], "c")
-    living = [x for x in party.members if not x.is_dead()]
+    living = [x for x in party.members if not x.is_disabled()]
     # Never wait while someone is about to starve (the walk leaves the
     # dungeon at 0 food).
     if any(x.food < 10 for x in living):
@@ -714,7 +713,7 @@ def deep_mark_ready(party: Party, z: int) -> bool:
     level = deep_mark_min_level(z)
     return all(
         m.level >= level and m.max_hp >= level * 100 + 50
-        for m in party.members if not m.is_dead()
+        for m in party.members if not m.is_disabled()
     )
 
 
@@ -782,7 +781,7 @@ def dungeon_turn_back(party: Party, z: int, target_z: int) -> bool:
     for staying on level z, or for the next level down on the way to
     ``target_z``."""
     for m in party.members:
-        if m.is_dead():
+        if m.is_disabled():
             continue
         if m.hp < dungeon_hp_stay(m, z):
             return True
@@ -796,14 +795,14 @@ def dungeon_may_resume(party: Party, target_z: int) -> bool:
     plus the margin (or full HP)."""
     return all(
         m.hp >= min(m.max_hp, dungeon_hp_need(m, target_z) + m.max_hp // RESUME_MARGIN_DIVISOR)
-        for m in party.members if not m.is_dead()
+        for m in party.members if not m.is_disabled()
     )
 
 
 def descend_mp_short(party: Party) -> bool:
     """The best cleric-book healer (pool 10+) has under min(pool, 20) MP and
     the food allows a wait on the ladder."""
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     healers = POLICY.combat_healers(party)
     if not healers:
         return False
@@ -821,12 +820,12 @@ def mark_reachable(party: Party, mark_idx: int) -> bool:
         return False
     if plan[0] != "off":
         return True
-    return all(m.food >= 10 for m in party.members if not m.is_dead())
+    return all(m.food >= 10 for m in party.members if not m.is_disabled())
 
 
 def every_living_has_mark(party: Party, mark_idx: int) -> bool:
     """A mark goal is done only when every living member has the mark."""
-    return all(m.marks[mark_idx] > 0 for m in party.members if not m.is_dead())
+    return all(m.marks[mark_idx] > 0 for m in party.members if not m.is_disabled())
 
 
 # Ambrosia (autoplay round 1, item 7). LairWare SpawnMonster returns when
@@ -876,7 +875,7 @@ def ambrosia_route(party: Party) -> list[tuple[int, int]]:
     """The trip's waypoints: arrival, each card site a living member still
     lacks and each shrine a return-trip SHRINE_PLAN step needs (nearest
     next), then the exit."""
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     sites = {
         tile for idx, tile in AMBROSIA_CARD_TILES.items()
         if not any(m.cards[idx] > 0 for m in living)
@@ -923,7 +922,7 @@ def ambrosia_ready(party: Party) -> bool:
     threats = ambrosia_threats(ambrosia_route(party))
     return all(
         m.max_hp >= ambrosia_hp_need(kind, m.max_hp)
-        for m in party.members if not m.is_dead()
+        for m in party.members if not m.is_disabled()
         for kind in threats
     )
 
@@ -941,7 +940,7 @@ def trip_gold_target(party: Party) -> int:
     every return trip left at ~4,500, 5-6 small trips a game). Otherwise,
     the cards trip and the trips before or between the marks (item 7, user
     2026-11-25), whose gold comes from slow grinding: ambrosia_trip_gold."""
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
     if has_all_cards and death_gulch_marks_held(party):
         return return_trip_gold(party)
@@ -952,7 +951,7 @@ def ambrosia_trip_due(party: Party) -> bool:
     """Item 7's trip is due: Kings held by all, a reason (a card missing or
     a return-trip SHRINE_PLAN step left), everyone alive, the gold
     (trip_gold_target) and the strength for the route."""
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     if not living or not all(m.marks[0] > 0 for m in party.members):
         return False
     has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
@@ -1016,7 +1015,7 @@ def evaluate_goal(
     if not party.members or len(party.members) < 4:
         return Goal.SETUP_PARTY
 
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     if not living:
         return Goal.SETUP_PARTY
 

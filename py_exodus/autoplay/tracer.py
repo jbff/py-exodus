@@ -55,7 +55,7 @@ def _status_code(m) -> str:
 def party_snapshot(party) -> dict[str, Any]:
     """Compact per-member + party-wide state used by every trace row."""
     members = list(getattr(party, "members", ()) or ())
-    living = [m for m in members if not m.is_dead()]
+    living = [m for m in members if not m.is_disabled()]
     return {
         "hp": [m.hp for m in members],
         "mhp": [m.max_hp for m in members],

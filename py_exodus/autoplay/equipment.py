@@ -245,7 +245,7 @@ def hand_offer(
     to block the armour the same way (review of 4458b6f, Minor 4).
     """
     for i, m1 in enumerate(party.members):
-        if m1.is_dead():
+        if m1.is_disabled():
             continue
         # If m1 wants to equip something they already hold, let R/W run first.
         if best_owned_weapon(m1, prefer_ranged) is not None or best_owned_armor(m1) is not None:
@@ -259,7 +259,7 @@ def hand_offer(
             # who kept the bow, so it went back, every step (batch 1c7525f
             # seed 17: 16,500 steps parked handing it to and fro, starved).
             for j, m2 in enumerate(party.members):
-                if j == i or m2.is_dead():
+                if j == i or m2.is_disabled():
                     continue
                 # Never hand over a duplicate: a member who already owns one
                 # (equipped or not) gains nothing, and the sender loses it
@@ -278,7 +278,7 @@ def hand_offer(
                 continue
             a_rank = ARMOR_RANK.get(picked_a, 0)
             for j, m2 in enumerate(party.members):
-                if j == i or m2.is_dead():
+                if j == i or m2.is_disabled():
                     continue
                 if m2.armors.get(picked_a, 0) > 0 or m2.armor == picked_a:
                     continue
@@ -353,7 +353,7 @@ def gold_hand_off(party: Party) -> tuple[int, int, int] | None:
             continue
         others = sorted(
             ((i, m) for i, m in members if i != g),
-            key=lambda im: (im[1].is_dead(), im[1].gold),
+            key=lambda im: (im[1].is_disabled(), im[1].gold),
         )
         for t, taker in others:
             amount = min(giver.gold - GOLD_SPREAD_KEEP, GOLD_SPREAD_KEEP - taker.gold)

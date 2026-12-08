@@ -133,7 +133,7 @@ def select_raid_tier(party: Party) -> RaidTier | None:
     - Mid-game (level >= 9 with ALCORT or cards, building gold/XP):
       Dardin's Pit ``z <= 6`` (88 safe chests, Heal & Cure fountains).
     """
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     if not living or len(living) < len(party.members):
         return None
     if not all(m.marks[0] > 0 for m in party.members):
@@ -162,7 +162,7 @@ def select_raid_tier(party: Party) -> RaidTier | None:
 
 def raid_needs_gold_or_xp(party: Party) -> bool:
     """True if a dungeon raid would advance gold or level targets."""
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     if not living:
         return False
     if gold_has_a_use(party) and party.gold < raid_gold_target(
@@ -407,7 +407,7 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
     if max_z is None:
         return None
 
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     here = (screen.state.x, screen.state.y, screen.state.z)
 
     # Hard abort conditions: death, starvation, or no light source left.
@@ -446,7 +446,7 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
 
     # Poison handling: ALCORT on the spot, else safe Cure fountain, else leave.
     poisoned = next(
-        (i + 1 for i, m in enumerate(party.members) if not m.is_dead() and m.status == Status.POISONED),
+        (i + 1 for i, m in enumerate(party.members) if not m.is_disabled() and m.status == Status.POISONED),
         None,
     )
     if poisoned is not None:

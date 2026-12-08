@@ -206,7 +206,7 @@ def run_seed(
     except Exception as exc:  # keep the batch alive; the trace holds the traceback
         outcome = "CRASHED"
         tracer.end(outcome, party=party, exc=exc)
-    living = [m for m in party.members if not m.is_dead()]
+    living = [m for m in party.members if not m.is_disabled()]
     return {
         "seed": seed,
         "outcome": f"{outcome}@{tracer.steps}",

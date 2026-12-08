@@ -236,7 +236,7 @@ _CANNON_TARGETS = frozenset({
 
 def party_has_low_hp(party) -> bool:
     """Any living member under 40% HP: too weak to pick a fight."""
-    return any(not m.is_dead() and m.max_hp > 0 and m.hp * 10 < m.max_hp * 4 for m in party.members)
+    return any(not m.is_disabled() and m.max_hp > 0 and m.hp * 10 < m.max_hp * 4 for m in party.members)
 
 _MAP_SOSARIA = 0
 _DEATH_GULCH_GOLD_CAP = DEATH_GULCH_GOLD_CAP  # same cap as the raid inside
@@ -1001,7 +1001,7 @@ class AutoPlayController:
             (
                 i + 1
                 for i, m in enumerate(party.members)
-                if not m.is_dead() and best_owned_weapon(m) == WeaponType.EXOTIC
+                if not m.is_disabled() and best_owned_weapon(m) == WeaponType.EXOTIC
                 and m.weapon == SPARE_BOW
             ),
             None,
@@ -1070,7 +1070,7 @@ class AutoPlayController:
         # MP and never goes looking for chests (user 2026-11-22).
         if cur_tile == DungeonTile.CHEST:
             opener = self._chest_opener(party)
-            weak = any(m.is_dead() for m in party.members) or any(
+            weak = any(m.is_disabled() for m in party.members) or any(
                 m.level < self._CHEST_RISK_LEVEL for m in party.members
             )
             if opener is not None and (opener[0] == "cast" or not weak):
@@ -1081,7 +1081,7 @@ class AutoPlayController:
         # dungeon_turn_back); go on again only past the mark level's bar
         # plus a margin (dungeon_may_resume), so it never see-saws on a
         # ladder. The latch belongs to this dungeon visit.
-        starving = any(not m.is_dead() and m.food <= 0 for m in party.members)
+        starving = any(not m.is_disabled() and m.food <= 0 for m in party.members)
         if self._retreat_state is not screen.state:
             self._retreat_state = screen.state
             self._retreating = False
@@ -1100,7 +1100,7 @@ class AutoPlayController:
 
         # Poison: ALCORT on the spot when a Cleric or Druid has the 35 MP.
         poisoned = next(
-            (i + 1 for i, m in enumerate(party.members) if not m.is_dead() and m.status == Status.POISONED),
+            (i + 1 for i, m in enumerate(party.members) if not m.is_disabled() and m.status == Status.POISONED),
             None,
         )
         # Cure mode latches once poison is dire, until nobody is poisoned or
@@ -1122,7 +1122,7 @@ class AutoPlayController:
         # fountain (a real HP need, this level or one up or down) comes
         # before leaving: free, and no MP spent (autoplay round 1, item 1).
         # Not while anyone starves (that leaves at once, below).
-        if not any(not m.is_dead() and m.food <= 0 for m in party.members):
+        if not any(not m.is_disabled() and m.food <= 0 for m in party.members):
             fountains = self._fountain_goals(
                 party, dmap, screen.state.z, (screen.state.x, screen.state.y)
             )
@@ -1180,7 +1180,7 @@ class AutoPlayController:
         # Anyone at 0 food is starving: leave now, Mark or not
         # (batch 1c7525f: members hit 0 on the Fire dungeon's level 4 and
         # the party went on down to level 7).
-        if any(not m.is_dead() and m.food <= 0 for m in party.members):
+        if any(not m.is_disabled() and m.food <= 0 for m in party.members):
             target_tiles = set()
 
         if not target_tiles:
@@ -1249,7 +1249,7 @@ class AutoPlayController:
             and cur_tile != DungeonTile.WIND_TRAP
         ):
             holder = next(
-                (i + 1 for i, m in enumerate(party.members) if not m.is_dead() and m.torches > 0),
+                (i + 1 for i, m in enumerate(party.members) if not m.is_disabled() and m.torches > 0),
                 None,
             )
             if holder is not None:
@@ -1339,11 +1339,11 @@ class AutoPlayController:
             and party.food > 0
             and (
                 goal != Goal.CURE_POISON
-                or any(not m.is_dead() and m.hp <= 25 for m in party.members)
+                or any(not m.is_disabled() and m.hp <= 25 for m in party.members)
             )
         ):
             saving_for_alcort = poison_idx is not None and all(
-                m.hp > 25 for m in party.members if not m.is_dead()
+                m.hp > 25 for m in party.members if not m.is_disabled()
             )
             caster = POLICY.find_spell_caster(
                 party,
@@ -1357,13 +1357,10 @@ class AutoPlayController:
                 hurt_candidates = [
                     (i + 1, m) for i, m in enumerate(party.members) if not m.is_disabled() and m.hp < m.max_hp
                 ]
-                hurt_idx = (
-                    min(hurt_candidates, key=lambda im: im[1].hp / max(1, im[1].max_hp))[0]
-                    if hurt_candidates
-                    else 1
-                )
-                self._queue_text(self._cast_text(party, caster[0], Spell.SANCTU, f"c{hurt_idx}"), enter=False)
-                return self._emit_key(state_machine, pygame.K_c)
+                if hurt_candidates:
+                    hurt_idx = min(hurt_candidates, key=lambda im: im[1].hp / max(1, im[1].max_hp))[0]
+                    self._queue_text(self._cast_text(party, caster[0], Spell.SANCTU, f"c{hurt_idx}"), enter=False)
+                    return self._emit_key(state_machine, pygame.K_c)
 
         # TownScreen / City maps
         if type(screen).__name__ == "TownScreen":
@@ -1432,7 +1429,7 @@ class AutoPlayController:
                     if hostile_coords:
                         from py_exodus.screens.overworld import can_move_to
 
-                        has_fire = any(not m.is_dead() and m.marks[1] > 0 for m in party.members)
+                        has_fire = any(not m.is_disabled() and m.marks[1] > 0 for m in party.members)
                         has_force = tile_effects.all_members_mark_of_force(party)
                         q_ex: deque[tuple[int, int, Direction | None]] = deque([(px, py, None)])
                         vis_ex = {(px, py)}
@@ -1469,7 +1466,7 @@ class AutoPlayController:
             and party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP)
             and gold_has_a_use(party)
             and party.food >= 40
-            and all(not m.is_dead() and m.hp > 100 for m in party.members)
+            and all(not m.is_disabled() and m.hp > 100 for m in party.members)
             # User report (2026-11-21): G with a low-dex Thief once the MP
             # ran out poisoned the party on nearly every raid. Raid only
             # while a chest can be opened safely (APPAR UNEM or dex 74+);
@@ -1489,7 +1486,7 @@ class AutoPlayController:
                 if opener[0] == "get":
                     self._thief_raid_visit = obj_serial(screen)
                 return self._open_chest(state_machine, party, raid=True)
-            has_key = any(not m.is_dead() and m.keys > 0 for m in party.members)
+            has_key = any(not m.is_disabled() and m.keys > 0 for m in party.members)
             # Only chests the party can actually reach, people who move
             # treated as passing (they step aside); FIXED people stay walls.
             # The pub's chests behind its counters are never reachable:
@@ -1944,7 +1941,7 @@ class AutoPlayController:
         visit = obj_serial(screen)
         latch = getattr(self, "_dg_floor_visit", None)
         if latch is None or latch[0] != visit:
-            living = [m for m in party.members if not m.is_dead()]
+            living = [m for m in party.members if not m.is_disabled()]
             met = (
                 sum(m.keys for m in living) >= DEATH_GULCH_KEYS
                 and party.gold >= DEATH_GULCH_BRIBE_GOLD
@@ -2080,7 +2077,7 @@ class AutoPlayController:
             | {(0, y) for y in range(gmap.height)}
             | {(gmap.width - 1, y) for y in range(gmap.height)}
         )
-        has_key = any(not m.is_dead() and m.keys > 0 for m in party.members)
+        has_key = any(not m.is_disabled() and m.keys > 0 for m in party.members)
         d = None
         if safe:
             d = find_2d_step(
@@ -2167,7 +2164,7 @@ class AutoPlayController:
             self._sell_visit, self._sell_talks = obj_serial(screen), 0
         if self._sell_talks >= _SELL_TALKS_PER_VISIT:
             return None
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         if any(m.food <= 0 for m in living) or any(
             m.status == Status.POISONED and m.hp <= 25 for m in living
         ):
@@ -2300,7 +2297,7 @@ class AutoPlayController:
         fight_squids = (
             party.transport != Transport.SHIP
             and not party_has_low_hp(party)
-            and all(m.status != Status.POISONED for m in party.members if not m.is_dead())
+            and all(m.status != Status.POISONED for m in party.members if not m.is_disabled())
         )
         # A strong party fights a dragon rather than dodging its breath: the
         # escape can't close on one, so a level-25 party hopped between two
@@ -2403,7 +2400,7 @@ class AutoPlayController:
         ):
             return self._open_chest(state_machine, party, guarded=False)
 
-        has_key = any(not m.is_dead() and m.keys > 0 for m in party.members)
+        has_key = any(not m.is_disabled() and m.keys > 0 for m in party.members)
         if on_ship:
             move = ship_escape(
                 gmap,
@@ -2436,7 +2433,7 @@ class AutoPlayController:
             if has_key and self._is_locked_door(gmap, nx, ny):
                 # Advancing through a door (Ambrosia's water door): unlock it.
                 key_idx = next(
-                    i + 1 for i, m in enumerate(party.members) if not m.is_dead() and m.keys > 0
+                    i + 1 for i, m in enumerate(party.members) if not m.is_disabled() and m.keys > 0
                 )
                 self._queue_text(f"{key_idx}{d.name[0].lower()}", enter=False)
                 return self._emit_key(state_machine, pygame.K_u, guarded=False)
@@ -2475,7 +2472,7 @@ class AutoPlayController:
             self._escape_log = None
             return None
         now = party.moves
-        hp = sum(m.hp for m in party.members if not m.is_dead())
+        hp = sum(m.hp for m in party.members if not m.is_disabled())
         log = self._escape_log
         if log is not None and now - log[2] > 2:
             log = None
@@ -2578,7 +2575,7 @@ class AutoPlayController:
                     hits += 1
             return out, hits
 
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         min_hp = min((m.hp for m in living), default=0)
         best: tuple[tuple[int, int], list[tuple[int, int]]] | None = None
 
@@ -2613,7 +2610,7 @@ class AutoPlayController:
     @staticmethod
     def _strong_vs_pirates(party) -> bool:
         """Healthy, unpoisoned and every living member at level 8+."""
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         return (
             bool(living)
             and not party_has_low_hp(party)
@@ -2692,7 +2689,7 @@ class AutoPlayController:
             # User rule: fight the squid on foot when healthy (from a ship the
             # cannons deal with it); a hurt or poisoned party goes elsewhere.
             if healthy and party.transport != Transport.SHIP and all(
-                m.status != Status.POISONED for m in party.members if not m.is_dead()
+                m.status != Status.POISONED for m in party.members if not m.is_disabled()
             ):
                 return key
             return self._blocked_elsewhere(dest)
@@ -2786,7 +2783,7 @@ class AutoPlayController:
     def _step_overworld(self, state_machine: StateMachine, screen, party, px: int, py: int, goal: Goal) -> int | None:
         gmap = screen.game_map
         cur_map_id = self._screen_map_id(screen, party)
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
 
         # The whirlpool next to the ship the party left: board it again
         # before it sinks (batch 67c0de5 b5 seed 44 starved on a two-tile
@@ -3116,7 +3113,7 @@ class AutoPlayController:
             and not took_hit_here
             and party.food >= 100
             and not any(m.food == 0 for m in living)
-            and any(not m.is_dead() and m.max_hp > 0 and m.hp * 10 < m.max_hp * 7 for m in living)
+            and any(not m.is_disabled() and m.max_hp > 0 and m.hp * 10 < m.max_hp * 7 for m in living)
             and goal not in (Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON)
             and self._can_rest_indoors(party, goal)
         ):
@@ -3287,7 +3284,7 @@ class AutoPlayController:
         """Would a town or castle actually heal the party? The same test the
         town handler uses to rest there: fed, not on an urgent errand, no
         member about to die of poison, and a healer who can cast."""
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         return (
             party.food >= 100
             and not any(m.food == 0 for m in living)
@@ -3526,7 +3523,7 @@ class AutoPlayController:
         HP, then pass turns until every caster's MP is full, then go in
         (user 2026-11-23). Nothing rests inside the castle, so this is the
         last refill before the final fight."""
-        living = [(i + 1, m) for i, m in enumerate(party.members) if not m.is_dead()]
+        living = [(i + 1, m) for i, m in enumerate(party.members) if not m.is_disabled()]
         poisoned = [i for i, m in living if m.status == Status.POISONED]
         if poisoned and POLICY.party_has_alcort(party):
             alcort = POLICY.find_spell_caster(party, Spell.ALCORT, min_mp=35)
@@ -3601,7 +3598,7 @@ class AutoPlayController:
             if snake_active and cur_map_id == 0 and not past_snake:
                 def _evocare() -> int:
                     snake_idx = next(
-                        (i + 1 for i, m in enumerate(party.members) if not m.is_dead() and m.marks[2] > 0),
+                        (i + 1 for i, m in enumerate(party.members) if not m.is_disabled() and m.marks[2] > 0),
                         1,
                     )
                     self._queue_text(str(snake_idx), enter=False)
@@ -3782,7 +3779,7 @@ class AutoPlayController:
             (
                 i + 1
                 for i, m in enumerate(party.members)
-                if not m.is_dead() and m.weapon != WeaponType.EXOTIC and m.weapons.get(WeaponType.EXOTIC, 0) == 0
+                if not m.is_disabled() and m.weapon != WeaponType.EXOTIC and m.weapons.get(WeaponType.EXOTIC, 0) == 0
             ),
             None,
         )
@@ -3790,7 +3787,7 @@ class AutoPlayController:
             (
                 i + 1
                 for i, m in enumerate(party.members)
-                if not m.is_dead() and m.armor != ArmorType.EXOTIC and m.armors.get(ArmorType.EXOTIC, 0) == 0
+                if not m.is_disabled() and m.armor != ArmorType.EXOTIC and m.armors.get(ArmorType.EXOTIC, 0) == 0
             ),
             None,
         )
@@ -4437,7 +4434,7 @@ class AutoPlayController:
         crowded, but patience reaches the guild; autoplay used to give up
         and walk straight back out). Gives up after _TOWN_WAIT_LIMIT waits
         in a row; FIXED people stay walls."""
-        has_key = any(not m.is_dead() and m.keys > 0 for m in party.members)
+        has_key = any(not m.is_disabled() and m.keys > 0 for m in party.members)
         d = find_2d_step(
             gmap, (px, py), goal_xy, Transport.FOOT, party=party,
             avoid_tiles=npc_tiles, prefer_paths=True, allow_locked_doors=has_key,
@@ -4692,7 +4689,7 @@ class AutoPlayController:
         owns something better, through the normal gear choice. Only the
         bare case: the full ``_maybe_manage_gear`` keeps its place."""
         for i, m in enumerate(party.members):
-            if m.is_dead() or m.weapon != WeaponType.NONE:
+            if m.is_disabled() or m.weapon != WeaponType.NONE:
                 continue
             better_w = best_owned_weapon(m, prefer_ranged=prefer_ranged_weapons(party))
             if better_w is not None:
@@ -4700,7 +4697,7 @@ class AutoPlayController:
                 self._ready_item_letter = chr(ord("a") + list(WeaponType).index(better_w))
                 return self._emit_key(state_machine, pygame.K_r)
         for i, m in enumerate(party.members):
-            if m.is_dead() or m.armor != ArmorType.NONE:
+            if m.is_disabled() or m.armor != ArmorType.NONE:
                 continue
             better_a = best_owned_armor(m)
             if better_a is not None:
@@ -4717,7 +4714,7 @@ class AutoPlayController:
     ) -> int | None:
         """Equip best owned weapon/armor or hand off chest loot to a better-fit member."""
         for i, m in enumerate(party.members):
-            if m.is_dead():
+            if m.is_disabled():
                 continue
             better_w = best_owned_weapon(m, prefer_ranged=prefer_ranged)
             if better_w is not None:
@@ -4726,7 +4723,7 @@ class AutoPlayController:
                 return self._emit_key(state_machine, pygame.K_r)
 
         for i, m in enumerate(party.members):
-            if m.is_dead():
+            if m.is_disabled():
                 continue
             better_a = best_owned_armor(m)
             if better_a is not None:
@@ -4978,7 +4975,7 @@ class AutoPlayController:
         hits = sum(1 for t in path if t in pirate_lanes) + (1 if found in pirate_lanes else 0)
         if hits == 0:
             return None  # no lane on the way: the trip walks it as usual
-        if any(not m.is_dead() and m.hp <= hits * _BROADSIDE_MAX for m in party.members):
+        if any(not m.is_disabled() and m.hp <= hits * _BROADSIDE_MAX for m in party.members):
             return None
         step = path[0]
         w, h = gmap.width, gmap.height
@@ -4991,7 +4988,7 @@ class AutoPlayController:
     @staticmethod
     def _can_take_broadsides(party) -> bool:
         """Every living member survives two worst-case LairWare broadsides."""
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         return bool(living) and all(m.hp > 2 * _BROADSIDE_MAX for m in living)
 
     def _capture_dash(self, state_machine, screen, gmap, party, pos, th) -> int | None:
@@ -5040,7 +5037,7 @@ class AutoPlayController:
         nx, ny = (pos[0] + step.dx) % w, (pos[1] + step.dy) % h
         if self._is_locked_door(gmap, nx, ny):
             key_idx = next(
-                (i + 1 for i, m in enumerate(party.members) if not m.is_dead() and m.keys > 0),
+                (i + 1 for i, m in enumerate(party.members) if not m.is_disabled() and m.keys > 0),
                 None,
             )
             if key_idx is None:
@@ -5118,10 +5115,10 @@ class AutoPlayController:
         """Step toward ``goals``. ``never`` tiles stay out of every route,
         the fallbacks' too (the soft avoid set is dropped when it walls the
         party in; these are not)."""
-        has_key = any(not m.is_dead() and m.keys > 0 for m in party.members)
+        has_key = any(not m.is_disabled() and m.keys > 0 for m in party.members)
         never = set(never or ())
         starving_buy_food = (
-            any(not m.is_dead() and m.food == 0 for m in party.members)
+            any(not m.is_disabled() and m.food == 0 for m in party.members)
             and self._eval_goal(party, getattr(game_map, "id", getattr(party, "map_id", 0))) == Goal.BUY_FOOD
         )
         avoid = (set(getattr(self, "_overworld_avoid", None) or ()) | never) or None
@@ -5267,7 +5264,7 @@ class AutoPlayController:
             nxt_tile = game_map.get_tile(nx, ny) if 0 <= nx < game_map.width and 0 <= ny < game_map.height else None
             if nxt_tile is not None and str(getattr(nxt_tile, "name", "")).lower() == "locked_door":
                 key_idx = next(
-                    (i + 1 for i, m in enumerate(party.members) if not m.is_dead() and m.keys > 0),
+                    (i + 1 for i, m in enumerate(party.members) if not m.is_disabled() and m.keys > 0),
                     None,
                 )
                 if key_idx is not None:
@@ -5390,7 +5387,7 @@ class AutoPlayController:
         """Return True iff ``member.meet_lord_british()`` would advance them
         (LairWare: one level per visit, experience hundreds >= the max-HP
         hundreds, the Mark of Kings past level 5, 25 while Exodus stands)."""
-        if member.is_dead():
+        if member.is_disabled():
             return False
         hp_level = int(member.level)
         if hp_level >= 25 or member.exp // 100 < hp_level:
@@ -5415,7 +5412,7 @@ class AutoPlayController:
         on the way to a cure and wiped."""
         if self._chest_opener(party) is not None:
             return False
-        if any(m.is_dead() for m in party.members):
+        if any(m.is_disabled() for m in party.members):
             return True
         return any(m.level < self._CHEST_RISK_LEVEL for m in party.members)
 
@@ -5430,7 +5427,7 @@ class AutoPlayController:
             idx = opener[1]
         else:
             idx = max(
-                (i + 1 for i, m in enumerate(party.members) if not m.is_dead()),
+                (i + 1 for i, m in enumerate(party.members) if not m.is_disabled()),
                 key=lambda i: party.members[i - 1].dex,
                 default=1,
             )
@@ -5479,7 +5476,7 @@ class AutoPlayController:
         cure fountain every time and was poisoned again, many round trips
         in the Fires of Hell)."""
         return any(
-            not m.is_dead() and m.status == Status.POISONED and m.hp < dungeon_hp_need(m, z)
+            not m.is_disabled() and m.status == Status.POISONED and m.hp < dungeon_hp_need(m, z)
             for m in party.members
         )
 
@@ -5490,7 +5487,7 @@ class AutoPlayController:
         Heal fountain (full HP): the living member with the lowest share of
         max HP still below max. Cure fountain: the first poisoned living
         member. Acid, poison and plain fountains: nobody, ever."""
-        living = [(i + 1, m) for i, m in enumerate(party.members) if not m.is_dead()]
+        living = [(i + 1, m) for i, m in enumerate(party.members) if not m.is_disabled()]
         if tile == DungeonTile.FOUNTAIN_HEAL:
             hurt = [(n, m) for n, m in living if m.hp < m.max_hp]
             if hurt:
@@ -5506,7 +5503,7 @@ class AutoPlayController:
         return (
             self._rod_heal_wanted
             or self._retreating
-            or any(not m.is_dead() and m.hp < dungeon_hp_need(m, z) for m in party.members)
+            or any(not m.is_disabled() and m.hp < dungeon_hp_need(m, z) for m in party.members)
         )
 
     def _dungeon_heal_cast(self, party, mark_z: int) -> str | None:
@@ -5515,7 +5512,7 @@ class AutoPlayController:
         over Sanctu's 30, else Sanctu (Cleric, Druid, Paladin, 10 MP)."""
         short = [
             (min(m.max_hp, dungeon_hp_need(m, mark_z) + m.max_hp // 20) - m.hp, i + 1)
-            for i, m in enumerate(party.members) if not m.is_dead()
+            for i, m in enumerate(party.members) if not m.is_disabled()
         ]
         gap, n = max(short, default=(0, 0))
         if gap <= 0:
@@ -5549,7 +5546,7 @@ class AutoPlayController:
         except while turning back or under the bar for the next level down
         (item 5): then only cure fountains on this level or above, so a
         cure never takes a weak party deeper (review 2026-11-25)."""
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         if self._wants_heal_fountain(party, z):
             heal = {
                 (x, y, fz)
@@ -5568,7 +5565,7 @@ class AutoPlayController:
                 return set()
             return cure & dungeon_tiles_within(dmap, xy[0], xy[1], z, self._CURE_DETOUR)
         weak = self._retreating or any(
-            not m.is_dead() and m.hp < dungeon_hp_need(m, z + 1) for m in party.members
+            not m.is_disabled() and m.hp < dungeon_hp_need(m, z + 1) for m in party.members
         )
         if weak:
             cure = {(x, y, fz) for x, y, fz in cure if fz <= z}

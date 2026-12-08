@@ -161,7 +161,7 @@ class PartyPolicy:
             return (idx, f"{idx}{prefix}c")
         best: tuple[tuple[int, int, int], int, Profession] | None = None
         for i, m in enumerate(party.members):
-            if m.is_dead() or not Spell.LUMINAE.can_cast(m.profession):
+            if m.is_disabled() or not Spell.LUMINAE.can_cast(m.profession):
                 continue
             if m.mp - 15 >= min(m.max_mp, planner.DESCEND_MP):
                 regen = 2 if m.profession == Profession.DRUID else 1
@@ -180,7 +180,7 @@ class PartyPolicy:
         """Return ``(gap, member_idx, steps)`` for the cheapest living ALCORT caster."""
         best: tuple[int, int, list[tuple[str, str, int]]] | None = None
         for i, m in enumerate(party.members):
-            if m.is_dead():
+            if m.is_disabled():
                 continue
             res = _alcort_member_gap(m)
             if res is None:
@@ -196,7 +196,7 @@ class PartyPolicy:
 
     def party_has_alcort(self, party: Party) -> bool:
         return any(
-            not m.is_dead()
+            not m.is_disabled()
             and Spell.ALCORT.can_cast(m.profession)
             and m.max_mp >= 35
             for m in party.members
@@ -205,7 +205,7 @@ class PartyPolicy:
     def alcort_coming(self, party: Party, map_id: int) -> bool:
         from py_exodus.autoplay import planner
 
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         casters = [
             m for m in living
             if Spell.ALCORT.can_cast(m.profession) and m.max_mp >= 35
@@ -231,7 +231,7 @@ class PartyPolicy:
             (
                 m
                 for m in party.members
-                if not m.is_dead()
+                if not m.is_disabled()
                 and Spell.APPAR_UNEM.can_cast(m.profession)
                 and m.max_mp >= 5
             ),
@@ -241,17 +241,17 @@ class PartyPolicy:
     def _best_potential_opener_idx(self, party: Party) -> int | None:
         best: tuple[tuple[int, int, int], int] | None = None
         for i, m in enumerate(party.members):
-            if m.is_dead():
+            if m.is_disabled():
                 continue
             key = (potential_disarm_factor(m), disarm_factor(m), -i)
             if best is None or key > best[0]:
                 best = (key, i)
         return best[1] if best is not None else None
 
-    def _best_current_opener(self, party: Party, *, able_only: bool) -> int | None:
+    def _best_current_opener(self, party: Party) -> int | None:
         best: tuple[tuple[int, int, int, int], int] | None = None
         for i, m in enumerate(party.members):
-            if m.is_disabled() if able_only else m.is_dead():
+            if m.is_disabled():
                 continue
             non_mage = 0 if m.profession == Profession.WIZARD else 1
             key = (disarm_factor(m), non_mage, m.max_hp, -i)
@@ -263,7 +263,7 @@ class PartyPolicy:
         from py_exodus.autoplay import planner
 
         if raid and planner.THIEF_OPENS_RAID_CHESTS:
-            opener_idx = self._best_current_opener(party, able_only=True)
+            opener_idx = self._best_current_opener(party)
             if opener_idx is not None:
                 opener = party.members[opener_idx - 1]
                 can_alcort = any(
@@ -279,7 +279,7 @@ class PartyPolicy:
             return ("cast", caster[0])
         if self.mana_chest_caster(party) is not None:
             return None
-        fallback = self._best_current_opener(party, able_only=False)
+        fallback = self._best_current_opener(party)
         return ("get", fallback) if fallback is not None else None
 
     def _build_shrine_plan(
@@ -288,7 +288,7 @@ class PartyPolicy:
         from py_exodus.autoplay import planner
 
         plan: list[tuple[int, str, str, int]] = []
-        living_idx = [i for i, m in enumerate(party.members) if not m.is_dead()]
+        living_idx = [i for i, m in enumerate(party.members) if not m.is_disabled()]
 
         def add(i: int, stat: str, cap_attr: str, target: int) -> None:
             m = party.members[i]
@@ -394,7 +394,7 @@ class PartyPolicy:
     def ambrosia_trip_gold(self, party: Party, needed_keys: int = 0) -> int:
         from py_exodus.autoplay import planner
 
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         has_goal = self.next_shrine_goal(party) is not None
         shrine_gold = planner.AMBROSIA_SHRINE_BUDGET if has_goal else 1500
         if planner.THIEF_OPENS_RAID_CHESTS and has_goal:
@@ -407,7 +407,7 @@ class PartyPolicy:
     def raid_gold_target(self, party: Party, cap: int) -> int:
         from py_exodus.autoplay import planner
 
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         has_all_cards = all(any(m.cards[i] > 0 for m in living) for i in range(4))
         if has_all_cards:
             trip = planner.return_trip_gold(party)
@@ -418,7 +418,7 @@ class PartyPolicy:
         return [
             m
             for m in party.members
-            if not m.is_dead()
+            if not m.is_disabled()
             and Spell.SANCTU.can_cast(m.profession)
             and m.max_mp >= 10
         ]
@@ -429,7 +429,7 @@ class PartyPolicy:
     def member_needs_shrine_stat(self, member: Any, stat_attr: str, cap_attr: str) -> bool:
         from py_exodus.autoplay import planner
 
-        if member.is_dead():
+        if member.is_disabled():
             return False
         prof = getattr(member, "profession", None)
         if not isinstance(prof, Profession):

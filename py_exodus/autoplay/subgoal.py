@@ -563,7 +563,7 @@ class SubgoalTracker:
                 return None
         # A move: where to?
         dmap = getattr(st, "dmap", None) or getattr(screen, "dungeon_map", None)
-        starving = any(not m.is_dead() and m.food <= 0 for m in party.members)
+        starving = any(not m.is_disabled() and m.food <= 0 for m in party.members)
         if starving:
             return Subgoal("LEAVING DUNGEON", "Why: Out of Food")
         if getattr(ctrl, "_gave_up_state", None) is st:
@@ -581,7 +581,7 @@ class SubgoalTracker:
             else (1, 2, 3) if goal == Goal.GET_REMAINING_MARKS
             else ()
         )
-        living = [m for m in party.members if not m.is_dead()]
+        living = [m for m in party.members if not m.is_disabled()]
         wanted = tuple(i for i in wanted if any(m.marks[i] <= 0 for m in living))
         marks = []
         if dmap is not None and wanted:
