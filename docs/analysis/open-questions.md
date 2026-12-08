@@ -14,6 +14,7 @@ Standing rules for settling rules questions:
 - Exodus's vanquishing burst under the C64 tiles (section 13).
 
 **Autoplay**
+- Dungeon raid depth: a Mark trip into Dardin's Pit turns into a chest raid, and the low-food shallow raid goes deep anyway. The fix is built but changes play; the user decides (section 18).
 - A party stranded on Death Gulch's strip with no keys starves waiting for a pirate ship; 3 of 100 Death Gulch-mode games, none in dungeon mode (section 14). The ships sit still because the original's chase step snags them (section 14); no fix chosen.
 - Indoor resting for a party with no Sanctu caster (section 11).
 - Across-the-counter steal raids (section 12).
@@ -24,6 +25,9 @@ Standing rules for settling rules questions:
 - The wipes left in the standard party's batches: early, with pirate ships near (DODGING FIRE, then a Thief crew), and broke and starving in mid-game; the Cleric is the lowest level in most of them.
 
 **Housekeeping**
+- Code review of the rest of the code, one area at a time: `py_exodus/combat`, `entities`, `screens`, `world`, `ui`, then the top-level modules (`py_exodus/autoplay` was reviewed 2026-12-08, section 18).
+- After that, in this order (user, 2026-12-08): finish pruning (`uvx ruff check py_exodus --select F401,F841`, then the vulture list by hand); a 100-seed dungeon-mode baseline on the cleaned code for the README's results table; the profile and speed work of section 17; a short review of the speed diff. The autoplay and rules items above wait until then, so the baseline is run once.
+- "Truly random" party stats are not uniform, and two hand-written path floods remain in the controller (section 18).
 - Profile a headless batch game and speed it up (section 17).
 - One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row). Done 2026-12-08: the `policy=` argument is gone from the planner, the controller, the raid and the threat code, with the three profession-keyed fallbacks it switched to (`next_shrine_goal`, `raid_gold_target`, `party_has_alcort`); seeds 2, 5, 9 and 13 play the same games. Left for the pruning pass: the planner's profession-keyed shrine tables (`SHRINE_PLAN`, `RETURN_TRIP_STEPS`), which only tests read now.
 - Dead code sweep (2026-12-08). Done, about 980 lines of code and 700 lines of tests that only exercised them, with seeds 2, 5, 9 and 13 playing the same games before and after:
@@ -211,5 +215,35 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Profile (seed 3, 20,000 steps, 2026-12-07):** the 2D path search (`nav.find_2d_step_and_cost`) is two thirds of the time, nearly all of it asking whether a tile can be entered (`renderer.can_move_to`, 12 million calls); a quarter of the whole run was IntFlag's `&` on the tile flags. Town steps (walking out, raids) search most. The dungeon path search is about a tenth; the planner's goal about a twentieth.
 - **Done 2026-12-07:** the tile flags are tested as plain ints.
 - **Done 2026-12-07:** the path search works out what each kind of tile answers once per search, and reads the people and parked frigates once (`nav.passable_fn`). Seeds 3 and 7 in both raid modes play the same traces, about a quarter faster (Death Gulch 180-190 s to 127-145 s a game; dungeon 92-127 s to 79-86 s).
+- **To do, from the 2026-12-08 review:** the chest walk in the controller's surface step runs the same uncached path search up to three times per chest per step (the reachable filter, the cost table and the stall check): work it out once per chest per step. `_find_dungeon_tiles` scans all 2,048 tiles of a dungeon six to nine times per dungeon step (once per goal Mark, the fountain route, the gremlin sets, the subgoal tracker): scan once per step, or cache per map until a tile changes.
 - **To do:** keep a path between steps while nothing has moved (the biggest win left, and the one most able to change play). Check each change by playing a seed before and after and comparing the traces row for row.
+
+## 18. Review of `py_exodus/autoplay` (three cloud reviews, 2026-12-08)
+- **Fixed 2026-12-08**, each checked against the code first, seeds 2, 5, 9 and 13 (dungeon mode) playing the same games after every one:
+  - Autoplay tested "dead" where "dead or ashes" was meant, in about a hundred places: a member in ashes was picked to cast or to see Lord British, counted as hurt (a Sanctu every turn), as a key holder and among the living. Every such test in `py_exodus/autoplay` now covers ashes.
+  - Lava and fire counted as walking tiles once one member had the Mark of Fire, though each living member without it burns for 50 a step. They are a route only when every living member has it.
+  - The weapon shop bought the last affordable upgrade in price order (a 250-gold 2H Sword, then the 60-gold Sling that outranks it). It buys the best-ranked one.
+  - A new-party action on a roster written without slot numbers (`scripts/reset_new_game.py` wrote those) gave the new characters slots the roster screen then renumbered, so dispersing the new party overwrote the old records. The roster is numbered first, and the script writes slots.
+  - A trace file that could not be opened crashed the game on F9. The tracer stays off and says so once; a batch reports the seed as CRASHED@0.
+  - The subgoal tracker armed the town-rest latch while it read it, so a traced game could rest where an untraced one left. It reads without writing.
+  - Death Gulch's bribe check flooded with the wanderers as walls, so a thief in a corridor could cost a needless bribe (Death Gulch-mode seeds 2 and 5 unchanged).
+  - A dungeon chest raid was labelled LEAVING DUNGEON; it reads RAIDING CHESTS.
+  - Cleanup: one standard-party builder and one `run_seed` call in the batch; the planner's old profession-keyed shrine tables removed; one helper each for "holds all four cards" and "owns both Exotics".
+- **Open, the user decides: dungeon raid depth.** Built on the local branch `raid-tier-visit` (not on master), because both halves change play:
+  - (a) On master a visit to Dardin's Pit for the Mark of Kings turns into a chest raid of levels 1-3 once the Mark is touched (a party of about level 5, no Exotics, 8 torches), and any Mark visit to the Mines raids to level 8, with none of the surface checks (health, poison, food, torches, cooldown).
+  - (b) On master the surface picks the shallow raid when food is 75-89, and the dungeon then picks the depth again without looking at food, so the party goes to levels 4-7 anyway.
+  - The branch carries the tier chosen on the surface into the visit; a visit not entered to raid does not raid.
+  - Four seeds, steps to the win (all won in every variant):
+
+    | Seed | master | (b) only | (a) and (b) |
+    |---|---|---|---|
+    | 2 | 86,451 | 86,451 | 78,478 |
+    | 5 | 60,897 | 73,675 | 76,358 |
+    | 9 | 56,667 | 58,903 | 62,250 |
+    | 13 | 65,360 | 65,360 | 76,267 |
+
+    Both "defects" seem to help these games: the early raid brings gold, and the deep raid on low food pays. Four seeds cannot say more; a 100-seed set would.
+- **Open, small:**
+  - "Truly random" party stats (`party_gen.random_stats`) are not uniform: splits with tied cut points come up a third to a sixth as often. Every result is valid. A fix changes which party each party seed gives.
+  - The Exodus castle fallback flood and the Death Gulch guard flood in the controller still spell out the passability rule by hand instead of calling `nav.passable_fn`.
 
