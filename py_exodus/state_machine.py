@@ -1,0 +1,202 @@
+"""Game state machine and screen transition manager for py-exodus."""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import pygame
+
+from py_exodus.screens.base import BaseScreen
+
+if TYPE_CHECKING:
+    from py_exodus.assets import AssetManager
+    from py_exodus.audio import AudioManager
+    from py_exodus.entities.party import Party
+
+
+class StateMachine:
+    """Manages active screen, screen stack transitions, event routing, updates, and rendering."""
+
+    def __init__(
+        self,
+        asset_mgr: AssetManager | None = None,
+        audio: AudioManager | None = None,
+        initial_screen: BaseScreen | None = None,
+        party: Party | None = None,
+        **kwargs: Any,
+    ) -> None:
+        self.asset_mgr = asset_mgr
+        self.audio = audio
+        self.party = party
+        self.screen_stack: list[BaseScreen] = []
+        self.autoplay_enabled: bool = False
+        self.autoplay_step_interval: float | None = None
+        self.autoplay_one_goal: bool = False  # F8: autoplay until the goal changes
+        self.autoplay_controller: Any = None
+        self.auto_combat_enabled: bool = False
+        # LairWare classic AutoSave (user ruling 2026-11-25): only the
+        # player's own windowed game turns it on (GameApp); headless runs,
+        # batches and tests never write the save (save_system.autosave_allowed).
+        self.autosave_enabled: bool = False
+        # Settings -> Save at a death (user ruling 2026-12-04): whether a
+        # death or a wipe runs that autosave. On, as on the C64.
+        self.death_save: bool = True
+        # The spell card F4 opens: the one last shown (Tab switches it).
+        self.quickref_spell_card: str = "wizard"
+        # The settings given on the command line this run (main sets it;
+        # the Settings screen marks them).
+        self.cli_settings: set[str] = set()
+        #: The look in effect at start-up (settings.resolve_args).
+        self.cli_look: str | None = None
+
+        if initial_screen is not None:
+            self.set_screen(initial_screen)
+        else:
+            # Default to StartScreen
+            from py_exodus.screens.start import StartScreen
+
+            start_screen = StartScreen(
+                asset_mgr=self.asset_mgr,
+                audio=self.audio,
+                party=self.party,
+                manager=self,
+            )
+            self.set_screen(start_screen)
+
+    @property
+    def current_screen(self) -> BaseScreen | None:
+        """Return currently active screen on top of the stack."""
+        if self.screen_stack:
+            return self.screen_stack[-1]
+        return None
+
+    def set_screen(self, screen: BaseScreen) -> None:
+        """Set active screen, replacing the current screen stack."""
+        if self.current_screen is not None:
+            self.current_screen.on_exit()
+
+        screen.manager = self
+        self.screen_stack = [screen]
+        self._clear_sfx()
+        screen.on_enter()
+
+    def _clear_sfx(self) -> None:
+        """A new screen starts with no sound effect left over from the
+        last (it enters, and may start its own, after this)."""
+        clear = getattr(self.audio, "clear_sfx", None)
+        if callable(clear):
+            clear()
+
+    def push_screen(self, screen: BaseScreen) -> None:
+        """Push a screen onto the stack (e.g. CombatScreen or ShrineScreen)."""
+        if self.current_screen is not None:
+            under = self.current_screen
+            under.covered = bool(getattr(screen, "is_overlay", False))
+            try:
+                under.on_exit()
+            finally:
+                under.covered = False
+            if screen.return_screen is None:
+                screen.return_screen = self.current_screen
+
+        screen.manager = self
+        self.screen_stack.append(screen)
+        self._clear_sfx()
+        screen.on_enter()
+
+    def pop_screen(self) -> BaseScreen | None:
+        """Pop the current screen and restore the previous screen on stack."""
+        if len(self.screen_stack) > 1:
+            popped = self.screen_stack.pop()
+            popped.on_exit()
+
+            top = self.screen_stack[-1]
+            self._clear_sfx()
+            # Back from the Book or a card: the screen's music goes on as
+            # it was (a once-only song keeps its next, a fixture's song its
+            # place); back from anything else, the screen sets its own.
+            top.overlay_return = bool(getattr(popped, "is_overlay", False))
+            try:
+                top.on_enter()
+            finally:
+                top.overlay_return = False
+            return popped
+        return None
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        """Route input event to active screen and process any triggered transitions."""
+        cur = self.current_screen
+        if cur is None:
+            return
+
+        # F1 is bound globally so the Book of Lore can be opened from the
+        # title screen and each game screen.
+        # Quick-reference cards (py-exodus addition): F3 commands, F4 spells,
+        # over any game screen. An open card takes F3/F4 itself (switch or
+        # close) and F1 closes it like any other key.
+        from py_exodus.screens.quickref import QuickRefScreen
+
+        if (
+            event.type == pygame.KEYDOWN
+            and event.key in (pygame.K_F3, pygame.K_F4)
+            and not isinstance(cur, QuickRefScreen)
+        ):
+            if getattr(cur, "allows_quick_reference", False) and not cur.is_finished:
+                cur.open_quick_reference(
+                    "commands" if event.key == pygame.K_F3 else self.quickref_spell_card
+                )
+            return
+
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
+            from py_exodus.screens.book import BookScreen
+
+            # Defensive: never mount the book over a finished screen whose
+            # transition is still pending.
+            # A screen can opt out (``allows_book``): the ending does, and
+            # F1 is then a key like any other to it.
+            if (
+                not isinstance(cur, (BookScreen, QuickRefScreen))
+                and not cur.is_finished
+                and getattr(cur, "allows_book", True)
+            ):
+                cur.open_book()
+                return
+
+        cur.handle_event(event)
+        self._check_screen_transition(cur)
+
+    def update(self, dt: float) -> None:
+        """Advance time-dependent logic on active screen and check transitions."""
+        cur = self.current_screen
+        if cur is None:
+            return
+
+        cur.update(dt)
+        self._check_screen_transition(cur)
+
+    def render(self, surface: pygame.Surface) -> None:
+        """Render active screen contents onto target surface."""
+        cur = self.current_screen
+        if cur is not None:
+            cur.render(surface)
+
+    def _check_screen_transition(self, cur: BaseScreen) -> None:
+        """Process screen completion or requested transition."""
+        if cur is not self.current_screen:
+            return
+
+        if not cur.is_finished:
+            return
+
+        next_scr = cur.next_screen
+        cur.next_screen = None
+
+        if next_scr is not None and next_scr is not cur.return_screen:
+            # Genuine transition to a new screen
+            self.set_screen(next_scr)
+        elif len(self.screen_stack) > 1:
+            # Pop the finished screen to reveal the parent screen on stack
+            self.pop_screen()
+        elif next_scr is not None:
+            self.set_screen(next_scr)
+        elif cur.return_screen is not None:
+            self.set_screen(cur.return_screen)
