@@ -374,8 +374,7 @@ class TavernVendorDialog(BaseVendorDialog):
             )
             self.ask("How many plates would you like?")
         elif self.state == ConvState.BUY_FOOD:
-            # A plate is one food; there is no affordability check on the food
-            # path.
+            # A plate is one food (set_response checked the gold and the room).
             self._player().food = self._player().food + self.current_count
             self._player().adjust_gold(-self.spec_food.price * self.current_count)
             self.display("Here ye arr.")  # ours (no C64 line)
@@ -426,11 +425,22 @@ class TavernVendorDialog(BaseVendorDialog):
                 self.state = ConvState.FAREWELL
         elif self.state == ConvState.WAIT_BUY_HOW_MANY:
             try:
-                count = int(inp)
+                count = abs(int(inp))  # as the grocer: never a negative order
             except ValueError:
                 count = 1
             self.current_count = count
+            player = self._player()
             if self.current_count == 0:
+                self.state = ConvState.FAREWELL
+            elif self.current_count > _FOOD_MAX - player.food:
+                self._room_full()
+                cue(sfx.ERROR)
+            elif self.spec_food.price * self.current_count > player.gold:
+                # The plates are paid for like the drinks (a negative count
+                # used to pay the buyer, and a broke one ate free).
+                self.display("WHAT? CAN'T PAY!")  # C64 SHP0 $9492
+                cue(sfx.ERROR)
+                self._scum = True
                 self.state = ConvState.FAREWELL
             else:
                 self.state = ConvState.BUY_FOOD

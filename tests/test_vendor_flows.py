@@ -242,10 +242,9 @@ def test_food_unaffordable_single_pack_bids_farewell():
 
 def test_tavern_food_credits_member_consumed_food():
     """Plates credit the buying member's food (one per plate) and debit the
-    member's purse; there is no affordability check on tavern food —
-    purchases always go through."""
+    member's purse."""
     vendor = make_tavern_vendor()
-    party = make_party((2,))
+    party = make_party((20,))
     member = party.members[0]
     town = TownScreen(party=party, map_id=1)
     before = member.food
@@ -255,9 +254,30 @@ def test_tavern_food_credits_member_consumed_food():
     town.text_log.submit_input("5")
 
     assert member.food == before + 5
-    # 5 plates * 1gp = 5gp > 2gp gold: adjust_gold clamps at 0, no refusal
-    assert member.gold == 0
+    assert member.gold == 15
     assert any("Here ye arr." in m for m in town.text_log.history)
+
+
+@pytest.mark.parametrize("order, gold", [("5", 2), ("-5", 2), ("-5", 100)])
+def test_tavern_food_is_paid_for(order, gold):
+    """Plates cost what they cost: a member without the gold gets none, and
+    a negative order is its size (it used to pay the buyer and take food)."""
+    vendor = make_tavern_vendor()
+    party = make_party((gold,))
+    member = party.members[0]
+    town = TownScreen(party=party, map_id=1)
+    before = member.food
+
+    town._start_vendor_shopping(vendor, buyer=member)
+    town.text_log.submit_input("f")
+    town.text_log.submit_input(order)
+
+    if gold >= 5:
+        assert (member.food, member.gold) == (before + 5, gold - 5)
+    else:
+        assert (member.food, member.gold) == (before, gold)
+        assert "WHAT? CAN'T PAY!" in logtext(town)
+        assert not town.text_log.is_waiting_for_input
 
 
 def test_tavern_ale_exact_price_no_tip():
@@ -422,7 +442,7 @@ def test_horse_spawn_keeps_creature_when_boarding_refused():
 
     assert any("Board <-WHAT?" in m for m in town.text_log.history)
     assert party.transport == Transport.SHIP
-    assert list(town.creatures) == [{"tile": "horse", "x": 11, "y": 13}]
+    assert list(town.creatures) == [{"tile": "horse", "tile_name": "horse", "x": 11, "y": 13}]
 
 
 def test_horse_cannot_afford():
