@@ -310,6 +310,20 @@ def test_bomb_trap_damages_whole_party_living_only(monkeypatch):
     assert member.gold == member_gold and other_gold == other.gold  # no booty
 
 
+def test_bomb_trap_leaves_a_member_in_ashes_in_ashes(monkeypatch):
+    """A bomb's damage on a member in ashes (0 HP) would make it DEAD, a
+    cheaper state to restore: only Good or Poisoned members are hit."""
+    member = make_member("Fighter")
+    ashes = make_member("Wizard")
+    ashes.status = Status.ASH
+    ashes.hp = 0
+    party = make_party([member, ashes])
+    monkeypatch.setattr(chests, "random", ScriptedRNG([0, 2, 2, 99, 0x33]))
+
+    assert open_chest(party, member, dungeon=False) == ["BOMB TRAP!"]
+    assert ashes.status == Status.ASH and ashes.hp == 0
+
+
 def test_bomb_damage_is_bcd_over_every_roll():
     """Every byte roll on the surface: rand & $77 as BCD (0-7, 10-17 ..
     70-77, 64 values) plus $08; each value comes from exactly 4 bytes."""

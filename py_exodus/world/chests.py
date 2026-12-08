@@ -222,7 +222,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         # (no internal catch). $5BA6 jumps past the booty: gold and item
         # drops never follow a sprung bomb.
         for m in party.members:
-            if m.is_dead():
+            if m.is_disabled():  # Good or Poisoned only: ashes stay ashes
                 continue
             cue(sfx.HIT)  # $F7, $5BB7
             m.apply_damage(c64_bomb_damage(party.dungeon_level))
@@ -253,7 +253,7 @@ def _apply_fire_lava(member: PartyMember) -> None:
     No Mark of Fire immunity."""
     from py_exodus.combat.resolver import from_bcd
 
-    if member.is_dead():
+    if member.is_disabled():
         return
     try:
         member.apply_damage(from_bcd(random.randrange(256) & 0x37))
