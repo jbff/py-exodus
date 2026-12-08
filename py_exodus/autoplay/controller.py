@@ -1963,11 +1963,6 @@ class AutoPlayController:
         )
 
     @classmethod
-    def _town_danger(cls, gmap, map_id) -> set[tuple[int, int]]:
-        pen, roam = cls._town_danger_parts(gmap, map_id)
-        return pen | roam
-
-    @classmethod
     def _town_danger_parts(cls, gmap, map_id) -> tuple[set[tuple[int, int]], set[tuple[int, int]]]:
         """(penned, roaming) danger: tiles where a hostile (0xC0) person can attack the party on its
         next move: LairWare MoveMonsters (UltimaMisc.c:1197-1203) attacks

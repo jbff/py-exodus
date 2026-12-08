@@ -8,11 +8,7 @@ import pygame
 from py_exodus import debug
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
-    BASE_HEIGHT,
-    BASE_WIDTH,
     Direction,
-    MapType,
-    Spell,
 )
 from py_exodus.entities.party import PartyDeathException
 from py_exodus import special_commands
@@ -28,8 +24,6 @@ from py_exodus.screens.member_prompts import (
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
     EGA_BLACK,
-    EGA_LIGHT_GRAY,
-    EGA_WHITE,
     EGA_YELLOW,
     TextLog,
     get_hud_font,
@@ -661,7 +655,6 @@ class DungeonScreen(BaseScreen):
 
     def _get_chest(self) -> None:
         """Open a treasure chest on the party's own tile."""
-        from py_exodus.world.map import DungeonTile
 
         def _on_who(who_str: str) -> None:
             try:

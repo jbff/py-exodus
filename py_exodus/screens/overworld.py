@@ -10,11 +10,8 @@ from py_exodus import debug
 from py_exodus.aura import AuraType
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
-    BASE_HEIGHT,
-    BASE_WIDTH,
     TILE_SIZE,
     Direction,
-    MapType,
     Status,
     TileAttrib,
     TileEffect,
@@ -38,15 +35,9 @@ from py_exodus.ui.renderer import WorldRenderer, can_move_to
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
     EGA_BLACK,
-    EGA_BRIGHT_CYAN,
-    EGA_BRIGHT_GREEN,
-    EGA_BRIGHT_RED,
     EGA_DARK_GRAY,
-    EGA_LIGHT_GRAY,
     EGA_WHITE,
-    EGA_YELLOW,
     TextLog,
-    get_hud_font,
 )
 from py_exodus.world.monster_variants import variant_at
 from py_exodus.world import doors as door_module
@@ -400,13 +391,6 @@ class OverworldScreen(BaseScreen):
         to every ship, Ambrosia included (user report 2026-11-22: the wind
         steered there unseen)."""
         return str(self.map_id) in ("0", "13")
-
-    @property
-    def moons_shown(self) -> bool:
-        """Wherever the strip shows: LairWare's game frame always draws the
-        moons (UltimaGraphics.c:133). They only TURN on Sosaria
-        (MoonGateUpdate, UltimaMisc.c:1489-1491)."""
-        return self.sky_strip_active
 
     def sky_strip_texts(self) -> list[str]:
         """The strip's text lines from the LIVE state: the phases come from

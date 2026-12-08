@@ -1091,7 +1091,6 @@ def test_zxkuqyb_kill_roll_per_monster(asset_mgr, conflict_map, monkeypatch):
     assert res.success
     assert res.targets_affected == 1  # only the killed monster counts
     assert arena.monsters[0].is_dead  # 75%-roll kill, not 255 damage
-    assert arena.last_monster_death_pos is not None
     assert not arena.monsters[1].is_dead
     assert arena.monsters[1].hp == 20  # failed roll → zero damage dealt
     assert "KILLED! EXP.-" in res.message

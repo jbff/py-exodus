@@ -12,9 +12,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import pygame
 
-from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID
 from py_exodus.audio import cue
-from py_exodus.aura import AuraType
 from py_exodus.constants import Direction, Status, TileEffect
 from py_exodus.entities.defs import CreatureDef
 from py_exodus.entities.party import PartyDeathException
@@ -996,19 +994,7 @@ class DungeonState:
         )
 
     def spell_exit(self) -> DungeonEvent:
-        """SEQUITU: log "Leaving <label>!" and return to the overworld screen."""
-        raw_id = getattr(self.dmap, "id", None)
-        lookup_id: int | None = None
-        if raw_id is not None:
-            try:
-                lookup_id = int(raw_id)
-            except (TypeError, ValueError):
-                lookup_id = MAP_NAME_TO_ID.get(str(raw_id).upper())
-        label = (
-            MAP_ID_TO_LABEL.get(lookup_id)
-            if lookup_id is not None and lookup_id != 0
-            else None
-        ) or getattr(self.dmap, "name", "Dungeon")
+        """SEQUITU: "EXIT TO SOSARIA!" and back to the overworld screen."""
         return DungeonEvent(
             type=DungeonEventType.EXIT_DUNGEON,
             message="EXIT TO SOSARIA!",  # C64 $6D79
@@ -1647,26 +1633,20 @@ class DungeonState:
 
         if tile == DungeonTile.MARK_KINGS:
             mark_idx = 0
-            name = "Mark of Kings"
         elif tile == DungeonTile.MARK_FIRE:
             mark_idx = 1
-            name = "Mark of Fire"
         elif tile == DungeonTile.MARK_SNAKE:
             mark_idx = 2
-            name = "Mark of the Snake"
         elif tile == DungeonTile.MARK_FORCE:
             mark_idx = 3
-            name = "Mark of Force"
         else:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): mark type by tile x&3 (GBC
             # dungfunc.c:1355-1371; LW UltimaDngn.c:311 bits[(xpos&3)+4])
-            # in GBC order 0=Force, 1=Fire, 2=Snake, 3=Kings — names follow
-            # that order, and mark_idx maps onto the party's marks array
+            # in GBC order 0=Force, 1=Fire, 2=Snake, 3=Kings —
+            # mark_idx maps onto the party's marks array
             # (0=Kings, 1=Fire, 2=Snake, 3=Force) shared with the
             # specialized branches above.
-            names = ["Mark of Force", "Mark of Fire", "Mark of the Snake", "Mark of Kings"]
             mark_idx = (3, 1, 2, 0)[self.x & 3]
-            name = names[self.x & 3]
 
         damage = 50
         member = self.party.get_member(member_index) if self.party else None

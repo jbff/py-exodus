@@ -900,7 +900,7 @@ def test_a_monster_blow_swooshes_hits_then_pilfers():
     from py_exodus.combat.resolver import AttackResolution
 
     def sounds(ares):
-        r = MonsterTurnResult("Orc", "attack", (5, 3), (5, 4), attack_res=ares,
+        r = MonsterTurnResult("attack", (5, 3), attack_res=ares,
                               fx="melee", target_pos=(5, 4))
         return [s.sound for s in fx.monster_steps(r) if s.sound]
 

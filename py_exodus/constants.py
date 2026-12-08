@@ -388,8 +388,6 @@ class Sex(str, Enum):
     OTHER = "O"
 
 
-SexType = Sex
-
 
 class Transport(str, Enum):
     """Active player transport type."""

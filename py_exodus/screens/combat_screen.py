@@ -40,10 +40,8 @@ from py_exodus.constants import (
     COMBAT_HEIGHT,
     COMBAT_WIDTH,
     TILE_SIZE,
-    ArmorType,
     Direction,
     Spell,
-    WeaponType,
 )
 from py_exodus.entities.party import PartyDeathException, PartyMember
 from py_exodus.screens.base import BaseScreen

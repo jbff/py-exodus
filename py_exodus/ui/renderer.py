@@ -8,7 +8,6 @@ import pygame
 from py_exodus.constants import (
     TILE_SIZE,
     VIEWPORT_TILES,
-    Direction,
     TileAttrib,
     Transport,
 )

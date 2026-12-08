@@ -704,7 +704,7 @@ def test_damagemonster_spells_hurt_guards_but_not_lord_british():
     from py_exodus.combat.magic import _lw_damage_monster
 
     caster = Character("Hero0", "M", hp=100, max_hp=100)
-    arena = SimpleNamespace(last_monster_death_pos=None)
+    arena = SimpleNamespace()
     guard = _town_person("guard", 60)
     assert _lw_damage_monster(arena, guard, 25, caster) is False
     assert guard.hp == 35

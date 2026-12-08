@@ -10,13 +10,8 @@ map including towns. The Ambrosia→Sosaria whirlpool portal has two routes:
 from __future__ import annotations
 
 import random
-from typing import TYPE_CHECKING
 
 from py_exodus import audio as sfx
-
-if TYPE_CHECKING:
-    from py_exodus.world.map import GameMap
-
 
 def set_coords(screen, x: int, y: int) -> None:
     """Write the party position onto whichever coordinate the screen models."""

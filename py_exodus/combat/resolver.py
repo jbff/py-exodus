@@ -50,7 +50,7 @@ class AttackResolution:
     message: str = ""
 
 
-def roll_hit(attacker_dex: int, defender_defense: int = 0) -> bool:
+def roll_hit(attacker_dex: int) -> bool:
     """The party's to-hit roll, LairWare CombatAttack
     (UltimaSpellCombat.c:1332-1337)::
 
@@ -59,8 +59,7 @@ def roll_hit(attacker_dex: int, defender_defense: int = 0) -> bool:
                 Missed();
 
     Half the swings face a dexterity check, missing when DEX is below a 0-99
-    roll; the other half always land. The monster plays no part
-    (``defender_defense`` is ignored).
+    roll; the other half always land. The monster plays no part.
     """
     if random.randint(0, 255) < 128:
         if attacker_dex < random.randint(0, 99):

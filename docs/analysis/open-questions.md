@@ -27,7 +27,7 @@ Standing rules for settling rules questions:
 
 **Housekeeping**
 - Code review of the rest of the code (`py_exodus/combat`, `entities`, `screens`, `world`, `ui`, the top-level modules): done 2026-12-08, section 19.
-- After that, in this order (user, 2026-12-08): finish pruning (`uvx ruff check py_exodus --select F401,F841`, then the vulture list by hand); a 100-seed dungeon-mode baseline on the cleaned code for the README's results table; the profile and speed work of section 17; a short review of the speed diff. The autoplay and rules items above wait until then, so the baseline is run once.
+- Next, in this order (user, 2026-12-08; the pruning is done): a 100-seed dungeon-mode baseline on the cleaned code for the README's results table; the profile and speed work of section 17; a short review of the speed diff. The autoplay and rules items above wait until then, so the baseline is run once.
 - "Truly random" party stats are not uniform, and two hand-written path floods remain in the controller (section 18).
 - Profile a headless batch game and speed it up (section 17).
 - One autoplay engine since 2026-12-07 (40 full games on the standard party matched the profession-keyed engine row for row). Done 2026-12-08: the `policy=` argument is gone from the planner, the controller, the raid and the threat code, with the three profession-keyed fallbacks it switched to (`next_shrine_goal`, `raid_gold_target`, `party_has_alcort`); seeds 2, 5, 9 and 13 play the same games. Left for the pruning pass: the planner's profession-keyed shrine tables (`SHRINE_PLAN`, `RETURN_TRIP_STEPS`), which only tests read now.
@@ -39,6 +39,7 @@ Standing rules for settling rules questions:
   - (second round, user 2026-12-08) the fields the weapon, armour, vendor, portal and map definitions loaded and nothing read, with their camelCase aliases; the "negator" monster behaviour and the camouflage and visible flags; the original's binary roster record parser; `DungeonState.ignite`, `torch_save_data` and `apply_torch_state` (the game lights a torch through the WHOSE TORCH- prompt, which has its own tests, and never saves the counter); `CombatArena.execute_turn`, now `tests/kit_helpers.run_turn`, which makes the same two calls as the combat screen. Two tests stubbed `execute_turn` on a screen that never called it; the stubs are gone.
   - (third round, user 2026-12-08) every comment and docstring in the game code that cited or described the Java code is rewritten to say what py-exodus does (the credits line still names the Java port). Found on the way and removed: the Java monster-damage formula and the tile movement speeds (nothing rolled either), the resolver's two direction helpers, the `light_spell` alias and an unreachable branch in the overworld monster move.
   - (fourth round, user 2026-12-08) the same for the tests: no comment, docstring or test name cites the Java code, and headers that described removed behaviour (wound levels, monster teleport, the Java spawn tiers, the boolean torch) say what the tests check now.
+  - (fifth round, 2026-12-08, the pruning pass) 22 unused imports and five unused locals (`ruff --select F401,F841` is clean); from the vulture list: the monster turn result's `monster_name` and `to_pos`, the arena's `last_monster_death_pos`, `roll_hit`'s ignored second argument, the `SexType` alias, two unused C64 text constants, and four one-line helpers only a test read (`_town_danger`, `moons_shown`, `solid_sprites`, `byte_value`). Seeds 2, 5, 9 and 13 unchanged.
 - Dead code still in place:
   - To list again: `uvx vulture py_exodus --min-confidence 60`; most of what it still names are values read by name or helpers the tests use to inspect state.
 - GitHub Actions warns that Node 20 is deprecated: bump actions/checkout, upload-artifact and setup-uv in release.yml.
@@ -254,4 +255,3 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
   - A save that cannot be read sends Journey Onward to the roster without saying why.
   - `_trigger_combat` on the overworld and in the dungeon swallows every error.
   - About 47 tests still stub `randrange` where the roll may now use `randint`.
-  - For the pruning pass: `DungeonState.spell_exit` builds a `label` nothing reads; `spell_menu.letter_resolution` works out a map type it never uses.

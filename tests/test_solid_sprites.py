@@ -51,7 +51,7 @@ def test_every_set_has_a_rule() -> None:
 @pytest.mark.parametrize("name", list(LAIRWARE_TILESETS))
 def test_sprites_keyed_only_in_overlay_sets(managers, name) -> None:
     am = managers[name]
-    assert am.solid_sprites is EXPECTED[name]
+    assert sprites_solid(am.tileset) is EXPECTED[name]
     for sprite in SPRITES:
         for frame in am.tiles[sprite]:
             keyed = frame.get_colorkey() is not None

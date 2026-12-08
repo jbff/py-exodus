@@ -92,10 +92,8 @@ def letter_resolution(
     that is not one of the letters (the caller asks again). Raises
     ``ValueError`` for an unknown context.
     """
-    try:
-        map_type = _CONTEXT_MAPTYPES[str(context).strip().lower()]
-    except KeyError:
-        raise ValueError(f"unknown spell-menu context: {context!r}") from None
+    if str(context).strip().lower() not in _CONTEXT_MAPTYPES:
+        raise ValueError(f"unknown spell-menu context: {context!r}")
 
     key = str(letter).strip().upper()
     found = next((s for code, s in entries if code == key), None)

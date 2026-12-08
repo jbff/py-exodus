@@ -705,11 +705,6 @@ class AssetManager:
         # Modulo wrap-around so animations can simply pass incrementing tick counts
         return frames[frame % len(frames)]
 
-    @property
-    def solid_sprites(self) -> bool:
-        """This tile set draws its sprites solid (SOLID_SPRITES)."""
-        return sprites_solid(self.tileset)
-
     def overlay_sprite(self, name: str, frame: int = 0) -> pygame.Surface:
         """A sprite with black see-through, whatever the set's rule: for a
         figure drawn off the map and combat views (the roster and Ztats

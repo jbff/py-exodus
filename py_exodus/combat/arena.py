@@ -135,10 +135,8 @@ class ActionResult:
 class MonsterTurnResult:
     """Outcome of a single monster's combat turn."""
 
-    monster_name: str
     action_type: str
     from_pos: tuple[int, int]
-    to_pos: tuple[int, int]
     attack_res: AttackResolution | None = None
     message: str = ""
     # What the combat screen shows and sounds (combat.fx.monster_steps):
@@ -273,7 +271,6 @@ class CombatArena:
         self.round_count = 1
         self.is_party_round_done = False
         self.log_messages: list[str] = []
-        self.last_monster_death_pos: tuple[int, int] | None = None
 
         # Resolve creature definition
         self.creature_def = self._resolve_creature_def(creature_tile)
@@ -671,8 +668,6 @@ class CombatArena:
                     distance=dist,
                 )
                 attack_res.projectile_path = path
-                if attack_res.killed:
-                    self.last_monster_death_pos = (target_monster.x, target_monster.y)
                 message = attack_res.message
             else:
                 attack_res.projectile_path = path
@@ -717,8 +712,6 @@ class CombatArena:
                     target_monster=target_monster,
                     distance=1,
                 )
-                if attack_res.killed:
-                    self.last_monster_death_pos = (target_monster.x, target_monster.y)
                 message = attack_res.message
 
             message = self._apply_weapon_loss(
@@ -964,14 +957,12 @@ class CombatArena:
             )
             poke_pos = self._member_pos(poke_member) or poke_res.target_pos
             return MonsterTurnResult(
-                monster_name=monster.name,
                 action_type="ranged",
                 from_pos=from_pos,
-                to_pos=(poke_res.target_pos or from_pos),
                 attack_res=poke_res,
                 message=self._compose_monster_message(
                     poke_res.message,
-                    self._monster_hit_affordance_lines(monster.name, poke_member, poke_res),
+                    self._monster_hit_affordance_lines(poke_member, poke_res),
                 ),
                 fx="magic",
                 target_pos=poke_pos,
@@ -983,10 +974,8 @@ class CombatArena:
             return None
         monster.x, monster.y = step
         return MonsterTurnResult(
-            monster_name=monster.name,
             action_type="advance",
             from_pos=from_pos,
-            to_pos=step,
             message="",
         )
 
@@ -1066,14 +1055,12 @@ class CombatArena:
             context_map_id=self.context_map_id,
         )
         return MonsterTurnResult(
-            monster_name=monster.name,
             action_type="attack",
             from_pos=from_pos,
-            to_pos=target_pos,
             attack_res=attack_res,
             message=self._compose_monster_message(
                 attack_res.message,
-                self._monster_hit_affordance_lines(monster.name, target_member, attack_res),
+                self._monster_hit_affordance_lines(target_member, attack_res),
             ),
             fx="melee",
             target_pos=target_pos,
@@ -1116,24 +1103,20 @@ class CombatArena:
                 message="",
             )
             return MonsterTurnResult(
-                monster_name=monster.name,
                 action_type="ranged",
                 from_pos=from_pos,
-                to_pos=(x, y),
                 attack_res=attack_res,
                 message=self._compose_monster_message(
                     attack_res.message,
-                    self._monster_hit_affordance_lines(monster.name, member, attack_res),
+                    self._monster_hit_affordance_lines(member, attack_res),
                 ),
                 fx="shoot",
                 target_pos=(x, y),
                 path=list(path),
             )
         return MonsterTurnResult(
-            monster_name=monster.name,
             action_type="ranged",
             from_pos=from_pos,
-            to_pos=path[-1] if path else from_pos,
             message="",
             fx="shoot",
             path=list(path),
@@ -1147,7 +1130,7 @@ class CombatArena:
         return None
 
     # --- A monster's blow, the C64 way --------------------------------------
-    def _monster_hit_affordance_lines(self, monster_name: str, member, attack_res) -> list[str]:
+    def _monster_hit_affordance_lines(self, member, attack_res) -> list[str]:
         """The lines a monster's attack prints (C64 $8534-$86BC; LairWare
         afternext, UltimaSpellCombat.c:1196-1244, and Pilfer/Poison,
         1440-1458): ``PLR-n-PILFERED!`` or ``PLR-n-POISONED!`` first, then

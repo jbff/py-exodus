@@ -376,8 +376,8 @@ def test_defeat_when_all_party_members_slain(asset_mgr, conflict_map):
 
 
 def test_combat_resolver_calculations(asset_mgr):
-    # Hit roll: dex >= 40 gives bonus 255 -> always > defense 128
-    assert roll_hit(255, 128) is True
+    # Hit roll: a dexterity of 255 never misses
+    assert roll_hit(255) is True
 
     # Player damage formula
     char = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, strength=20)

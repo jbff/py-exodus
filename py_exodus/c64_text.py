@@ -21,8 +21,6 @@ NONE_LEFT = "NONE LEFT!"  # $5F74
 NO_EFFECT = "NO EFFECT!"  # $61DA
 FAILED = "FAILED!"  # $6612
 WATCH_OUT = "WATCH OUT!"  # $6632
-DIRECT = "DIRECT-"  # $54B4, $59F1, $65F8, $669C
-DIR = "DIR-"  # $61EE (the Other command's direction)
 
 #: Weapon names, C64 table $88F9 in WeaponType order. The table's first
 #: entry reads ``HAND``; the Ztats line ``02-HANDS-(A)`` ($6CC6) spells it

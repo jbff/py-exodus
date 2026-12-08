@@ -261,8 +261,6 @@ class TestSkyStrip:
         ow13 = OW(party=party, map_id=13, asset_mgr=asset_mgr, start_x=32, start_y=57)
         # LairWare shows the wind on Ambrosia (it steers ships there too).
         assert ow13.sky_strip_active is True
-        # LairWare's frame always draws the moons; off Sosaria they are frozen.
-        assert ow0.moons_shown is True and ow13.moons_shown is True
 
     def test_strip_texts_wind_and_moons(self, asset_mgr, party):
         from py_exodus.aura import AuraType

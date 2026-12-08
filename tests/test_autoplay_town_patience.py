@@ -167,7 +167,7 @@ def test_grey_guild_reached_with_the_thief_near_its_counter():
         sm.set_screen(ts)
         assert evaluate_goal(p, 6) == Goal.BUY_TORCHES
         ctrl = AutoPlayController(enabled=True)
-        assert (33, 21) in ctrl._town_danger(gm, 6)
+        assert (33, 21) in set().union(*ctrl._town_danger_parts(gm, 6))
         for _ in range(300):
             ctrl.step(sm)
             sm.update(0.1)

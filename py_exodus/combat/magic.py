@@ -303,7 +303,6 @@ def cast_spell(
     # 4. Check profession permission — REFUSED (Task 4)
     profession = caster_char.profession
     if not resolved_spell.can_cast(profession) and not _via_fal_divi:
-        prof_name = profession.value.capitalize() if isinstance(profession, Profession) else str(profession)
         return SpellResult(
             success=False,
             message="NOT A MAGE!",
@@ -667,7 +666,6 @@ def _apply_spell_effect(
                     struck.append((m.x, m.y))
                     m.take_damage(m.hp)
                     if m.is_dead:
-                        arena.last_monster_death_pos = (m.x, m.y)
                         # XP flows with the kill path (killbaddie)
                         caster_char.exp = min(
                             EXP_CAP, caster_char.exp + getattr(m, "exp", 0)
@@ -709,7 +707,6 @@ def _apply_spell_effect(
                     struck.append((m.x, m.y))
                     m.take_damage(m.hp)
                     if m.is_dead:
-                        arena.last_monster_death_pos = (m.x, m.y)
                         caster_char.exp = min(
                             EXP_CAP, caster_char.exp + getattr(m, "exp", 0)
                         )
@@ -966,7 +963,6 @@ def _lw_damage_monster(arena: CombatArena, monster: Any, damage: int, caster_cha
     monster.take_damage(damage)
     if not monster.is_dead:
         return False
-    arena.last_monster_death_pos = (monster.x, monster.y)
     award = getattr(caster_char, "award_xp", None)
     if callable(award):
         award(getattr(monster, "exp", 0))

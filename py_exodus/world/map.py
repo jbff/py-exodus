@@ -74,10 +74,6 @@ class DungeonTile(Enum):
         obj.creature_walkable = creature_walkable
         return obj
 
-    @property
-    def byte_value(self) -> int:
-        return self._value_ & 0xFF
-
     @classmethod
     def get_tile_by_value(cls, byte_val: int) -> DungeonTile:
         """Map raw binary byte value from .ult file to DungeonTile."""
