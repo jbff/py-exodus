@@ -128,18 +128,18 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 **Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid the chests of Dardin's Pit and the Mines of Morinia (or, with the Death Gulch raid mode, Death Gulch) for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
 
-**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster); other parties play and are measured less (see below). Over 100 seeds with that party (December 2026, 1.0 beta 5, no cheats):
+**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster); other parties play and are measured less (see below). Over 200 seeds with that party (December 2026, 1.0 beta 5, no cheats):
 
 | Raid mode | Won | Median winning game | Wipes |
 |---|---|---|---|
-| Dungeon (default) | **99** | about 71,000 autoplay steps | 1, in the opening (step 1,900) |
-| Death Gulch | 95 | about 74,000 autoplay steps | 2 in the opening, and 3 stranded on the Death Gulch side without a ship or keys, starving while waiting for a pirate ship to capture |
+| Dungeon (default) | **194** | about 70,600 autoplay steps | 6, all in the first 22,000 steps, a weak young party |
+| Death Gulch | 187 | about 73,900 autoplay steps | 7 in the first 30,000 steps; 3 stranded on the Death Gulch side without a ship or keys, starving while waiting for a pirate ship to capture; 3 more late in the game |
 
 Every loss was a party wipe; none looped or stalled.
 
-**Other parties**, 100 of each on one seed: random parties built with a sensible mix of classes and each class's best stats won 96 in dungeon mode and 92 in Death Gulch mode. Fully random parties (any race, class and stats) won 38 in either mode; nearly all of their losses come before level 5, and those that get past the opening win as fast as any other party. Death Gulch mode was slower for almost every one of these parties.
+**Other parties**, 200 of each on one seed: random parties built with a sensible mix of classes and each class's best stats won 195 in dungeon mode and 183 in Death Gulch mode. Fully random parties (any race, class and stats) won 82 and 84; nearly all of their losses come before level 5, and those that get past the opening win as fast as any other party. Death Gulch mode was slower for almost every one of these parties.
 
-**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--raid-strategy death-gulch`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative strategies or random parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces.
+**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--raid-strategy death-gulch`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative strategies or random parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces. With the default workers, 100 seeds take about 11 minutes on a 20-core machine.
 
 ## Rules decisions
 
