@@ -196,6 +196,50 @@ def load_chapters(asset_mgr: AssetManager | None = None) -> list[Chapter]:
 
 # -------------------------------------------------------------- layout ---
 
+#: Lines set as centred titles: the adventure's and the spell books' title
+#: pages and the adventure's second part.
+TITLE_LINES = frozenset({
+    "Ultima III Exodus",
+    "The Third Age of Darkness",
+    "Exodus: Ultima III",
+    "The Book of",
+    "Amber Runes",
+    "The Ancient Liturgy of Truth",
+})
+#: The spell books' signatures, set flush right.
+SIGNATURE_LINES = frozenset({
+    "The Druid Selzhanik,",
+    "Arch Mage, keeper of the Ninth Circle",
+    "The Prophet",
+    "Alizarkanon",
+})
+#: A spell's heading in the spell books: "A. REPOND", or the nameless "P.".
+_RUNE_RE = re.compile(r"^[A-P]\.(?: [A-Z][A-Z ]*)?$")
+#: The term a paragraph defines: "Merchants - ", "Orcs - Goblins - Trolls - ",
+#: "Examine the Register - ".
+_TERM_RE = re.compile(
+    r"^[A-Z][\w'-]*(?: (?:a|an|the|of|[A-Z][\w'-]*))*(?: - [A-Z][\w'-]*(?: [A-Z][\w'-]*)*)*(?= - )"
+)
+#: A command explained by name and letter: "Cast (C)", "Join Gold (J)".
+_PAREN_TERM_RE = re.compile(r"^[A-Z][a-z]+(?: [A-Z][a-z]+)? \([A-Z]\)(?= )")
+#: A keyed command's name, up to its colon: " Attack:", " Quit and Save:".
+_COMMAND_NAME_RE = re.compile(r"^ [A-Z][\w'-]*(?: [\w'-]+){0,3}:")
+#: A spell reference row's name and cost, after its "A -" key.
+_SPELL_REF_RE = re.compile(r"^( .+?)( \(\d+ MP, [^)]*\):)")
+
+#: Colours of the text roles a row's spans carry.
+TERM = EGA_WHITE
+HEADING = EGA_YELLOW
+INCANTATION = (225, 195, 120)
+ROLE_COLOURS: dict[str, tuple[int, int, int]] = {
+    "body": BODY,
+    "title": EGA_WHITE,
+    "term": TERM,
+    "meta": DIM,
+    "heading": HEADING,
+    "incantation": INCANTATION,
+}
+
 
 @dataclass(frozen=True)
 class Row:
@@ -203,6 +247,10 @@ class Row:
 
     ``kind`` is "text" (``key`` drawn in cyan, then ``text``), "gap" (a
     half-line paragraph gap) or "cols" (``cells`` at ``col_x`` offsets).
+    A text row's ``spans`` split ``text`` into coloured runs (``(text,
+    role)``; none means all of it in ``style``); ``indent`` shifts it right
+    (a list item's wrapped lines hang under its text) and ``align`` sets it
+    left, centre or right on the page.
     """
 
     kind: str
@@ -211,15 +259,35 @@ class Row:
     style: str = "body"
     cells: tuple[str, ...] = ()
     col_x: tuple[int, ...] = ()
+    spans: tuple[tuple[str, str], ...] = ()
+    indent: int = 0
+    align: str = "left"
 
     @property
     def plain(self) -> str:
         if self.kind == "cols":
-            return "  ".join(self.cells)
+            return "  ".join(c for c in self.cells if c)
         return self.key + self.text
 
 
 Page = list[Row]
+
+
+@dataclass
+class Block:
+    """Rows that paginate together.
+
+    ``breaks`` are the row indices a page may break before; ``gap_before``
+    asks for a paragraph gap above (dropped at the top of a page);
+    ``keep_next`` joins the block to the one after it (a heading).
+    """
+
+    rows: list[Row]
+    breaks: frozenset[int] = frozenset()
+    gap_before: bool = False
+    keep_next: bool = False
+    #: Rows per item, for a run of list items laid out as one block.
+    sizes: list[int] = field(default_factory=list)
 
 
 def _line_style(line: str) -> str:
@@ -244,19 +312,25 @@ def _break_word(word: str, font: pygame.font.Font, width: int) -> list[str]:
     return parts
 
 
-def wrap_text(text: str, font: pygame.font.Font, width: int) -> list[str]:
-    """Greedy word wrap by measured pixel width with the real font."""
+def wrap_text(text: str, font: pygame.font.Font, width: int, rest_width: int | None = None) -> list[str]:
+    """Greedy word wrap by measured pixel width with the real font.
+
+    ``rest_width`` is the width of every line after the first (a hanging
+    indent); it defaults to ``width``.
+    """
     out: list[str] = []
     line = ""
     for word in text.split():
+        limit = width if not out else (rest_width if rest_width is not None else width)
         candidate = f"{line} {word}" if line else word
-        if font.size(candidate)[0] <= width:
+        if font.size(candidate)[0] <= limit:
             line = candidate
             continue
         if line:
             out.append(line)
-        if font.size(word)[0] > width:
-            *head, word = _break_word(word, font, width)
+            limit = rest_width if rest_width is not None else width
+        if font.size(word)[0] > limit:
+            *head, word = _break_word(word, font, limit)
             out.extend(head)
         line = word
     if line:
@@ -264,101 +338,340 @@ def wrap_text(text: str, font: pygame.font.Font, width: int) -> list[str]:
     return out
 
 
+def _cell_rows(lines: list[str]) -> list[tuple[str, ...]]:
+    return [tuple(_CELL_SPLIT.split(ln.strip())) for ln in lines]
+
+
 def _table_block(lines: list[str], font: pygame.font.Font, width: int) -> list[Row] | None:
-    """Lay out consecutive table rows as columns, or None if they don't fit."""
-    rows = [tuple(_CELL_SPLIT.split(ln.strip())) for ln in lines]
+    """Lay out consecutive table rows as columns, or None if they can't fit.
+
+    The first row is a header (white) when the table has three or more rows
+    and no digit in it. A last column too wide for the page wraps inside its
+    own column.
+    """
+    rows = _cell_rows(lines)
     ncols = max(len(r) for r in rows)
     gap = font.size("    ")[0]
     widths = [
         max((font.size(r[i])[0] for r in rows if i < len(r)), default=0)
         for i in range(ncols)
     ]
-    if sum(widths) + gap * (ncols - 1) > width:
-        return None
     xs: list[int] = []
     x = 0
     for w in widths:
         xs.append(x)
         x += w + gap
-    return [Row("cols", cells=r, col_x=tuple(xs[: len(r)])) for r in rows]
+    last_width = width - xs[-1]
+    if last_width < min(widths[-1], width // 4):
+        return None
+    header = len(rows) >= 3 and not any(ch.isdigit() for ch in "".join(rows[0]))
+    out: list[Row] = []
+    for n, cells in enumerate(rows):
+        style = "title" if header and n == 0 else "body"
+        col_x = tuple(xs[: len(cells)])
+        if len(cells) < ncols or font.size(cells[-1])[0] <= last_width:
+            out.append(Row("cols", cells=cells, col_x=col_x, style=style))
+            continue
+        pieces = wrap_text(cells[-1], font, last_width)
+        out.append(Row("cols", cells=cells[:-1] + (pieces[0],), col_x=col_x, style=style))
+        for piece in pieces[1:]:
+            out.append(Row("cols", cells=("",) * (ncols - 1) + (piece,), col_x=tuple(xs), style=style))
+    return out
 
 
 def _is_table_row(line: str) -> bool:
-    return len(_CELL_SPLIT.split(line.strip())) >= 3
+    return len(_CELL_SPLIT.split(line.strip())) >= 2
 
 
-def layout_chapter(lines: list[str], font: pygame.font.Font, width: int) -> list[Row]:
-    """Wrap a chapter's source lines into rows no wider than ``width``.
+def _table_run(lines: list[str], i: int) -> int:
+    """End of the table starting at ``lines[i]``, or ``i`` if none does.
+
+    A table is two or more lines of two or more cells (cells split by runs
+    of two or more spaces), or one line of three or more.
+    """
+    j = i
+    while j < len(lines) and lines[j].strip() and _is_table_row(lines[j]):
+        j += 1
+    if j - i >= 2 or (j - i == 1 and len(_CELL_SPLIT.split(lines[i].strip())) >= 3):
+        return j
+    return i
+
+
+def _next_text(lines: list[str], i: int) -> str:
+    for line in lines[i + 1 :]:
+        if line.strip():
+            return line.strip()
+    return ""
+
+
+def _is_subheading(raw: str, following: str) -> bool:
+    """A short unpunctuated line over a paragraph: "The Weapons Shop"."""
+    return (
+        len(raw.split()) <= 4
+        and raw[-1] not in ".!?:,;)*"
+        and any(c.islower() for c in raw)
+        and len(following) > 60
+    )
+
+
+def _breaks(item_sizes: list[int]) -> frozenset[int]:
+    """Where a run of items (each ``n`` rows) may break across a page.
+
+    Never fewer than two rows of the run on either side of a break, and an
+    item that breaks keeps two of its own rows on each side.
+    """
+    total = sum(item_sizes)
+    allowed: set[int] = set()
+    start = 0
+    for size in item_sizes:
+        for k in range(size):
+            at = start + k
+            if at < 2 or total - at < 2:
+                continue
+            if k == 0 or (k >= 2 and size - k >= 2):
+                allowed.add(at)
+        start += size
+    return frozenset(allowed)
+
+
+def _hang_indent(key: str, font: pygame.font.Font) -> int:
+    """The indent of a list item's wrapped rows: the width of a short key
+    with its letter as wide as any ("M) ", "M - "), so a run's text lines up;
+    a longer key ("Esc)", "Arrow Keys / Numpad)") hangs by the width of "M) "."""
+    if re.fullmatch(r"[A-Z](?:\)| -)", key):
+        return font.size(re.sub(r"[A-Za-z0-9]", "M", key) + " ")[0]
+    return font.size("M) ")[0]
+
+
+def _text_rows(
+    raw: str, font: pygame.font.Font, width: int, *, style: str, key: str = "",
+    roles: list[tuple[int, str]] | None = None, hang: bool = False, align: str = "left",
+) -> list[Row]:
+    """Wrap one source line into text rows.
+
+    ``key`` (drawn cyan) leads the first row. ``roles`` colour the rest:
+    ``(end, role)`` pairs over the text after the key, in order, the text
+    past the last end in ``style``. ``hang`` indents wrapped rows under the
+    first row's text.
+    """
+    text = " ".join(raw.split())
+    body = text[len(key):] if key else text
+    indent = _hang_indent(key, font) if hang and key else 0
+    # a hanging item's first row sets its text at the indent too
+    shift = max(0, indent - font.size(key + " ")[0]) if indent else 0
+    # the key and its text are drawn apart, so allow a pixel or two of kerning
+    slack = 2 if key else 0
+    wrapped = wrap_text(text, font, width - shift - slack, width - indent)
+    rows: list[Row] = []
+    pos = 0  # offset of this row's text in ``body`` (the first row's key excluded)
+    for n, line in enumerate(wrapped):
+        if n == 0 and key:
+            line_key, line_text = key, line[len(key):]
+        else:
+            line_key, line_text = "", line
+            if n:
+                pos += 1  # the space the wrap ate
+        spans: list[tuple[str, str]] = []
+        if roles:
+            start = pos
+            end_of_line = pos + len(line_text)
+            prev = 0
+            for end, role in roles:
+                lo, hi = max(prev, start), min(end, end_of_line)
+                if lo < hi:
+                    spans.append((body[lo:hi], role))
+                prev = end
+            if max(prev, start) < end_of_line:
+                spans.append((body[max(prev, start):end_of_line], style))
+        rows.append(
+            Row(
+                "text", text=line_text, key=line_key, style=style, spans=tuple(spans),
+                indent=indent, align=align,
+            )
+        )
+        pos += len(line_text)
+    return rows
+
+
+def layout_chapter(lines: list[str], font: pygame.font.Font, width: int) -> list[Block]:
+    """Lay a chapter's source lines out as blocks of rows ``width`` wide.
 
     Blank source lines become half-line gaps. Consecutive prose lines (the
     lore keeps one paragraph per line) also get a gap, except list items
     (``A) ...``, ``-- ...``, ``1. ...``) and runs of short lines (titles,
-    signatures, tables), which sit tight.
+    signatures), which sit tight. List items hang their wrapped lines under
+    their text. Headings (a spell's name, a table's caption, a shop's name)
+    stay with the paragraph after them; tables never break.
     """
-    rows: list[Row] = []
+    blocks: list[Block] = []
+    gap_pending = False
     prev_short = False
+    prev_item = False
     i = 0
     while i < len(lines):
-        raw = lines[i].strip()
+        raw = " ".join(lines[i].split())
         if not raw:
-            if rows and rows[-1].kind != "gap":
-                rows.append(Row("gap"))
-            prev_short = False
+            gap_pending = bool(blocks)
+            prev_short = prev_item = False
             i += 1
             continue
 
-        if _is_table_row(raw):
-            j = i
-            while j < len(lines) and lines[j].strip() and _is_table_row(lines[j]):
-                j += 1
-            block = _table_block(lines[i:j], font, width)
-            if block is not None:
-                if rows and rows[-1].kind != "gap" and not prev_short:
-                    rows.append(Row("gap"))
-                rows.extend(block)
-                prev_short = True
-                i = j
+        end = _table_run(lines, i)
+        if end > i:
+            table = _table_block(lines[i:end], font, width)
+            if table is not None:
+                blocks.append(Block(table, gap_before=bool(blocks) and (gap_pending or not prev_short)))
+                gap_pending, prev_short, prev_item = False, True, False
+                i = end
                 continue
 
+        following = _next_text(lines, i)
         match = _KEY_RE.match(raw)
         key = match.group(0) if match else ""
         is_item = bool(key) or bool(_LIST_RE.match(raw))
-        wrapped = wrap_text(raw, font, width)
-        short = len(wrapped) == 1
-        if rows and rows[-1].kind != "gap" and not is_item and not (short and prev_short):
-            rows.append(Row("gap"))
-        style = _line_style(raw)
-        for n, text in enumerate(wrapped):
-            if n == 0 and key and text.startswith(key):
-                rows.append(Row("text", text=text[len(key):], key=key, style=style))
-            else:
-                rows.append(Row("text", text=text, style=style))
-        prev_short = short
+        gap = gap_pending or not (is_item and prev_item)
+        keep_next = False
+        if raw in TITLE_LINES:
+            rows = _text_rows(raw, font, width, style="heading", align="center")
+            gap = gap_pending or not prev_short
+        elif raw in SIGNATURE_LINES:
+            rows = _text_rows(raw, font, width, style="body", align="right")
+            gap = gap_pending or not prev_short
+        elif _RUNE_RE.match(raw) or raw.startswith("TABLE ") or raw == "TOWN SHOPS:" or (
+            not is_item and _is_subheading(raw, following)
+        ):
+            rows = _text_rows(raw, font, width, style="heading")
+            gap, keep_next = True, True
+        elif _line_style(raw) == "title" and not key:
+            rows = _text_rows(raw, font, width, style="incantation", align="center")
+            gap = True
+        elif key:
+            roles: list[tuple[int, str]] = []
+            rest = raw[len(key):]
+            spell = _SPELL_REF_RE.match(rest)
+            name = _COMMAND_NAME_RE.match(rest)
+            if spell:
+                roles = [(spell.end(1), "title"), (spell.end(2), "meta")]
+            elif name:
+                roles = [(name.end(), "title")]
+            rows = _text_rows(raw, font, width, style=_line_style(raw), key=key, roles=roles, hang=True)
+        elif _LIST_RE.match(raw):
+            marker = _LIST_RE.match(raw).group(0).rstrip()
+            rows = _text_rows(raw[len(marker):].strip(), font, width - font.size(marker + " ")[0], style="body")
+            indent = font.size(marker + " ")[0]
+            rows = [
+                Row("text", text=r.text, key=f"{marker} " if n == 0 else "", indent=indent)
+                for n, r in enumerate(rows)
+            ]
+        else:
+            term = _TERM_RE.match(raw) or _PAREN_TERM_RE.match(raw)
+            roles = [(term.end(), "term")] if term and term.end() <= 48 else []
+            rows = _text_rows(raw, font, width, style=_line_style(raw), roles=roles)
+            short = len(rows) == 1
+            gap = gap_pending or not (short and prev_short)
+        follows_incantation = bool(blocks) and blocks[-1].rows[0].style == "incantation"
+        blocks.append(
+            Block(
+                rows,
+                breaks=_breaks([len(rows)]),
+                gap_before=bool(blocks) and (gap or follows_incantation),
+                keep_next=keep_next,
+            )
+        )
+        if is_item and not gap and len(blocks) >= 2 and not blocks[-2].keep_next:
+            # a list runs on: one block, so no page holds one lone item row
+            last = blocks.pop()
+            run = blocks[-1]
+            run.sizes = (run.sizes or [len(run.rows)]) + [len(last.rows)]
+            run.rows = run.rows + last.rows
+            run.breaks = _breaks(run.sizes)
+        gap_pending = False
+        prev_short = len(rows) == 1
+        prev_item = is_item
         i += 1
-    while rows and rows[-1].kind == "gap":
-        rows.pop()
-    return rows
+    return blocks
 
 
-def paginate(rows: list[Row], line_height: int, page_height: int) -> list[Page]:
-    """Fill pages by pixel height (a gap is half a line); no gap tops a page."""
-    gap_height = line_height // 2
+def _height(row: Row, line_height: int) -> int:
+    return line_height // 2 if row.kind == "gap" else line_height
+
+
+def paginate(blocks: list[Block], line_height: int, page_height: int) -> list[Page]:
+    """Fill pages by pixel height (a gap is half a line); no gap tops a page.
+
+    A block breaks only at its ``breaks`` (no lone line of a paragraph at
+    the foot or head of a page); a heading's block goes with the next one.
+    A block taller than a page breaks wherever it must.
+    """
+    # join each heading to what follows it
+    joined: list[Block] = []
+    carry: Block | None = None
+    for block in blocks:
+        if carry is not None:
+            offset = len(carry.rows) + (1 if block.gap_before else 0)
+            rows = carry.rows + ([Row("gap")] if block.gap_before else []) + block.rows
+            block = Block(
+                rows,
+                breaks=frozenset(offset + b for b in block.breaks if b >= 2),
+                gap_before=carry.gap_before,
+                keep_next=block.keep_next,
+            )
+            carry = None
+        if block.keep_next:
+            carry = block
+            continue
+        joined.append(block)
+    if carry is not None:
+        joined.append(carry)
+
     pages: list[Page] = []
     page: Page = []
     used = 0
-    for row in rows:
-        height = gap_height if row.kind == "gap" else line_height
-        if row.kind == "gap" and not page:
-            continue
-        if used + height > page_height and page:
-            while page and page[-1].kind == "gap":
-                page.pop()
-            pages.append(page)
-            page, used = [], 0
-            if row.kind == "gap":
-                continue
-        page.append(row)
-        used += height
+
+    def flush() -> None:
+        nonlocal page, used
+        while page and page[-1].kind == "gap":
+            page.pop()
+        pages.append(page)
+        page, used = [], 0
+
+    for block in joined:
+        rows, breaks = list(block.rows), set(block.breaks)
+        gap = block.gap_before
+        while rows:
+            lead = line_height // 2 if gap and page else 0
+            need = lead + sum(_height(r, line_height) for r in rows)
+            if used + need <= page_height:
+                if lead:
+                    page.append(Row("gap"))
+                page.extend(rows)
+                used += need
+                break
+            room = page_height - used - lead
+            cut = 0
+            height = 0
+            for n, row in enumerate(rows):
+                if n in breaks and height <= room and n > cut:
+                    cut = n
+                height += _height(row, line_height)
+            if cut == 0 and not page:
+                # taller than a whole page: break wherever it must
+                height = 0
+                for n, row in enumerate(rows):
+                    height += _height(row, line_height)
+                    if height > page_height:
+                        cut = max(n, 1)
+                        break
+            if cut:
+                if lead:
+                    page.append(Row("gap"))
+                page.extend(rows[:cut])
+                rows = rows[cut:]
+                while rows and rows[0].kind == "gap":
+                    rows.pop(0)
+                breaks = {b - cut for b in breaks if b > cut}
+                gap = False
+            flush()
     while page and page[-1].kind == "gap":
         page.pop()
     if page or not pages:
@@ -722,16 +1035,31 @@ class BookScreen(BaseScreen):
             if row.kind == "gap":
                 y += lay.line_height // 2
                 continue
-            colour = EGA_WHITE if row.style == "title" else BODY
+            colour = ROLE_COLOURS.get(row.style, BODY)
             if row.kind == "cols":
                 for cell, dx in zip(row.cells, row.col_x):
-                    surface.blit(font.render(cell, True, colour), (x0 + dx, y))
+                    if cell:
+                        surface.blit(font.render(cell, True, colour), (x0 + dx, y))
+                y += lay.line_height
+                continue
+            spans = list(row.spans) or [(row.text, row.style)]
+            width = font.size(row.key + row.text)[0]
+            if row.align == "center":
+                x = x0 + (lay.page_width - width) // 2
+            elif row.align == "right":
+                x = x0 + lay.page_width - width
             else:
-                x = x0
-                if row.key:
-                    key_surf = font.render(row.key, True, EGA_BRIGHT_CYAN)
-                    surface.blit(key_surf, (x, y))
-                    x += font.size(row.key)[0]
-                if row.text:
-                    surface.blit(font.render(row.text, True, colour), (x, y))
+                x = x0 + (0 if row.key else row.indent)
+            if row.key:
+                surface.blit(font.render(row.key, True, EGA_BRIGHT_CYAN), (x, y))
+                x += font.size(row.key)[0]
+                if row.indent:  # a hanging item: its text starts at the indent
+                    x = max(x, x0 + row.indent - font.size(" ")[0])
+            # measure each run from the row's start, so kerning across runs holds
+            start = x
+            done = ""
+            for text, role in spans:
+                if text:
+                    surface.blit(font.render(text, True, ROLE_COLOURS.get(role, BODY)), (start + font.size(done)[0], y))
+                done += text
             y += lay.line_height

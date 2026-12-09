@@ -792,7 +792,7 @@ def test_agechars_mana_for_the_dead_and_ashes_too():
 
 def test_agechars_druid_two_a_tick_to_max_book_of_lore():
     """User ruling 2026-11-25, the Book of Lore over LairWare
-    (assets/data/ultima3.txt:159,168-169: "Greater of Both Halfs. Druids
+    (assets/data/ultima3.txt:178,182,190: "Greater of Both Halfs. Druids
     regain their magic points faster"; "Druids regain two points per turn").
     LairWare (UltimaMisc.c:1430-1440) gives +1 per half the Druid is under;
     the port gives +2 a tick all the way to the greater half."""

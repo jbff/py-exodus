@@ -55,7 +55,7 @@ Then one day, in a fiery birth of molten lava, an island rose up in the middle o
 
 Then, the sweet flowing rhythm of country life was shattered. Orc drums began to pulsate through the hills and mountains, and the horrible raids began. The outlying settlements all moved in to the safety of the village fortresses. Shortly thereafter, a Pirate Fleet appeared suddenly, and commerce was swept from the seas. An evil power was rising in the West, and all the earth groaned to its flexing. When tales emerged that the Great Earth Serpent had risen from its long slumber at the bottom of the ocean, people began to cry that the End of the World was at hand.
 
-Lord British sent his most trusted and talented advisor out to uncover the facts behind these wild rumors. Weeks passed, then a shattered man was found wandering in the groves outside the castle. Some terrible sight had blasted his reasoning. He just kept repeating, "From the depth of Hell...He comes for vengeance." he/she/it was, remained unclear. 
+Lord British sent his most trusted and talented advisor out to uncover the facts behind these wild rumors. Weeks passed, then a shattered man was found wandering in the groves outside the castle. Some terrible sight had blasted his reasoning. He just kept repeating, "From the depth of Hell...He comes for vengeance." Who he/she/it was, remained unclear. 
 The spread of its evil powers, however, was very clear. Lord British sent out a Call for all of the Heroes of the People to rally. That is why thou art here today. Thou heard the Call and answered it.
 
 Thy task before thee is not easy. Evil walks the land openly, attacking all travelers. Thou and thy companions will need to grow stronger rapidly if thy Party is to survive. Seek among the ancient paths for long forgotten Truths and powers. 
@@ -125,7 +125,7 @@ The first order of business is the defining of characters and the formation of a
 
 Examine the Register - Displays the name and classification of each type of character. The first three letters before each name give the character's Sex, Race, and Profession. The fourth letter states the health of the character: G= Good, P = Poisoned, D = Dead, A = Ashes. If the character is already part of a party, a diamond will appear next to their name.
 
-Create a Character  - Allows the adventurer to develop kinsfolk or retainers. Each character reflects the personality of its creator, so choose the following carefully.
+Create a Character - Allows the adventurer to develop kinsfolk or retainers. Each character reflects the personality of its creator, so choose the following carefully.
 
 1. Assign a number from 1-20.
 2. Name the character, up to 13 letters may be used.
@@ -153,18 +153,31 @@ Fuzzy   25      99      99      75
 
 TABLE 2 - Characteristics of each Profession
 
-Type Weapons Armour Spell Type Spell Attribute/Special
-Fighter All All None None 
-Cleric Mace Chain Prayers Wisdom 
-Wizard Dagger Cloth Sorcery Intelligence 
-Thief Sword Leather None Steal and Disarm Traps 
-Paladin All Plate Prayers Half Wisdom 
-Barbarian All Leather None Some Steal and Disarm 
-Lark All Cloth Sorcery Half Intelligence 
-Illusionist Mace Leather Prayers Half Wisdom, Some S&D 
-Druid Mace Cloth Both Greater of Both Halfs*
-Alchemist Dagger Cloth Sorcery Half Int., some S&D 
-Ranger +2 Sword +2 Plate Both Lesser of Both Halfs, Some Steal and Disarm 
+Type  Weapons  Armour  Spell Type
+Fighter  All  All  None
+Cleric  Mace  Chain  Prayers
+Wizard  Dagger  Cloth  Sorcery
+Thief  Sword  Leather  None
+Paladin  All  Plate  Prayers
+Barbarian  All  Leather  None
+Lark  All  Cloth  Sorcery
+Illusionist  Mace  Leather  Prayers
+Druid  Mace  Cloth  Both
+Alchemist  Dagger  Cloth  Sorcery
+Ranger  +2 Sword  +2 Plate  Both
+
+Type  Spell Attribute/Special
+Fighter  None
+Cleric  Wisdom
+Wizard  Intelligence
+Thief  Steal and Disarm Traps
+Paladin  Half Wisdom
+Barbarian  Some Steal and Disarm
+Lark  Half Intelligence
+Illusionist  Half Wisdom, Some S&D
+Druid  Greater of Both Halfs*
+Alchemist  Half Int., some S&D
+Ranger  Lesser of Both Halfs, Some Steal and Disarm
 
 *Druids regain their magic points faster than other characters.
 *break

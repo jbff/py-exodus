@@ -220,8 +220,10 @@ class TestLayout:
                 for row in page or []:
                     if row.kind == "cols":
                         width = row.col_x[-1] + font.size(row.cells[-1])[0]
+                    elif row.key and row.indent:  # a hanging item's first row
+                        width = max(font.size(row.key)[0], row.indent - font.size(" ")[0]) + font.size(row.text)[0]
                     else:
-                        width = font.size(row.key + row.text)[0]
+                        width = row.indent + font.size(row.key + row.text)[0]
                     assert width <= lay.page_width, row.plain
 
     @pytest.mark.parametrize("size", [(960, 600), (320, 200)])
@@ -578,3 +580,90 @@ def test_command_list_follows_lairware_letters():
     assert commands["S"].startswith("S) Steal")
     assert not any("Search:" in ln or "Open a door" in ln for ln in commands.values())
     assert "Unlock" in commands["U"]
+
+
+class TestTypesetting:
+    """Hanging list items, headings kept with their text, no lone lines at
+    a page's head or foot, and tables that hold together."""
+
+    @staticmethod
+    def _pages(size):
+        lay = BookLayout.for_size(*size)
+        lay.build(load_chapters())
+        return lay, [page for view in lay.views for page in view.pages if page]
+
+    def test_wrapped_list_rows_hang_under_their_text(self):
+        lay, pages = self._pages((960, 600))
+        rows = [r for page in pages for r in page if r.kind == "text"]
+        attack = next(i for i, r in enumerate(rows) if r.key == "A)")
+        assert rows[attack + 1].key == "" and rows[attack + 1].indent == rows[attack].indent > 0
+        # every one-letter key's text starts in the same column
+        indents = {r.indent for r in rows if r.key in ("A)", "I)", "M)", "W)")}
+        assert len(indents) == 1
+
+    @pytest.mark.parametrize("size", [(960, 600), (320, 200)])
+    def test_no_heading_ends_a_page(self, size):
+        lay, pages = self._pages(size)
+        for page in pages:
+            assert page[-1].style != "heading" or page[-1].align == "center", page[-1].plain
+
+    @pytest.mark.parametrize("size", [(960, 600), (320, 200)])
+    def test_no_lone_line_of_a_paragraph_heads_a_page(self, size):
+        """The first row of a page that continues a paragraph is followed by
+        at least one more row of it."""
+        from py_exodus.screens import book
+
+        lay = BookLayout.for_size(*size)
+        font = get_hud_font(lay.body_size)
+        chapters = load_chapters()
+        for chapter in chapters:
+            blocks = book.layout_chapter(chapter.lines, font, lay.page_width)
+            pages = book.paginate(blocks, font.get_linesize(), lay.body_bottom - lay.body_top)
+            for block in blocks:
+                text_rows = [r for r in block.rows if r.kind != "gap"]
+                if len(text_rows) < 4 or block.breaks == frozenset():
+                    continue
+                for page in pages:
+                    shared = [r for r in page if any(r is t for t in text_rows)]
+                    if shared and len(shared) < len(text_rows):
+                        assert len(shared) >= 2, shared[0].plain
+
+    def test_tables_set_in_columns_and_never_split(self):
+        lay, pages = self._pages((960, 600))
+        for first in ("Race", "Type"):
+            holding = [p for p in pages if any(r.kind == "cols" and r.cells[0] == first for r in p)]
+            assert holding
+        for page in pages:
+            cols = [r.cells[0] for r in page if r.kind == "cols"]
+            if "Human" in cols:
+                assert "Race" in cols and "Fuzzy" in cols
+            if "Ranger" in cols and "+2 Sword" in [c for r in page if r.kind == "cols" for c in r.cells]:
+                assert "Fighter" in cols
+        header = next(r for p in pages for r in p if r.kind == "cols" and r.cells[0] == "Race")
+        assert header.style == "title"
+        moons = next(r for p in pages for r in p if r.kind == "cols" and r.cells[0].startswith("0 - New moon"))
+        assert moons.cells[1] == "4 - Full moon"
+
+    def test_titles_signatures_runes_and_incantations(self):
+        lay, pages = self._pages((960, 600))
+        rows = {r.plain: r for p in pages for r in p if r.kind == "text"}
+        assert rows["Amber Runes"].align == "center"
+        assert rows["Alizarkanon"].align == "right"
+        assert rows["A. REPOND"].style == "heading"
+        assert rows["The Weapons Shop"].style == "heading"
+        assert rows["OBREY URICUM OBLA SUM"].style == "incantation"
+        assert rows["OBREY URICUM OBLA SUM"].align == "center"
+
+    def test_lead_terms_and_spell_costs_are_coloured(self):
+        lay, pages = self._pages((960, 600))
+        rows = [r for p in pages for r in p if r.kind == "text"]
+        merchants = next(r for r in rows if r.text.startswith("Merchants - "))
+        assert merchants.spans[0] == ("Merchants", "term")
+        cast = next(r for r in rows if r.text.startswith("Cast (C) "))
+        assert cast.spans[0] == ("Cast (C)", "term")
+        repond = next(r for r in rows if r.key == "A -" and "Repond" in r.text)
+        assert repond.spans[0] == (" Repond", "title")
+        assert repond.spans[1] == (" (0 MP, combat):", "meta")
+        for r in rows:
+            if r.spans:
+                assert "".join(t for t, _ in r.spans) == r.text
