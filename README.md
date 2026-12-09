@@ -22,7 +22,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | The intro | The View | The main menu |
 |---|---|---|
-| ![The intro: the py-exodus title art, Ultima III by Lord British, the credits and the party facing the dragon](docs/screenshots/intro.png) | ![The View: the title over a strip of Sosaria with castles, a ship and daemons](docs/screenshots/view.png) | ![The main menu, with the version, 1.0 beta 4](docs/screenshots/menu.png) |
+| ![The intro: the py-exodus title art, Ultima III by Lord British, the credits and the party facing the dragon](docs/screenshots/intro.png) | ![The View: the title over a strip of Sosaria with castles, a ship and daemons](docs/screenshots/view.png) | ![The main menu, with the version, 1.0 beta 5](docs/screenshots/menu.png) |
 
 | Sosaria | A dungeon |
 |---|---|

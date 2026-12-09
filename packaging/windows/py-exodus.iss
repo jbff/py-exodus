@@ -1,6 +1,6 @@
 ; Inno Setup script for the py-exodus Windows installer.
 ; Built by .github/workflows/release.yml:
-;   ISCC /DAppVersion=1.0.0b4 /DSourceDir=dist\py-exodus /DOutputDir=out packaging\windows\py-exodus.iss
+;   ISCC /DAppVersion=1.0.0b5 /DSourceDir=dist\py-exodus /DOutputDir=out packaging\windows\py-exodus.iss
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
