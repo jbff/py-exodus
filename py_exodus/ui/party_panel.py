@@ -53,6 +53,7 @@ FOOD_LOW = (255, 110, 90)
 FOOD_LOW_BELOW = 100
 GOLD_TEXT = (255, 216, 74)
 XP_TEXT = (150, 220, 230)
+XP_READY = (140, 255, 140)  # Lord British would raise the level (user 2026-12-09)
 STAT_LABEL = {"Str": (255, 120, 100), "Dex": (120, 230, 120), "Int": (110, 170, 255), "Wis": (200, 150, 255)}
 
 
@@ -112,6 +113,13 @@ def sky_wind_text(sky: dict) -> str | None:
         return None
     wind = sky.get("wind")
     return "Wind CALM" if wind is None else f"Wind {wind.name}"
+
+
+def _ready_to_level(m) -> bool:
+    """Lord British would raise this member a level now (enough
+    experience, under 25, and the Mark of Kings past level 4)."""
+    refusal = getattr(getattr(m, "character", m), "lord_british_refusal", None)
+    return callable(refusal) and not m.is_disabled() and refusal() is None
 
 
 def _text_w(font, text) -> int:
@@ -494,7 +502,7 @@ class PartyPanel:
                     c.two, MP_BLUE, MP_TEXT)
         for label, value, col in (
             ("Food", m.food, FOOD_LOW if m.food < FOOD_LOW_BELOW else FOOD_TEXT),
-            ("XP", m.exp, XP_TEXT),
+            ("XP", m.exp, XP_READY if _ready_to_level(m) else XP_TEXT),
         ):
             self._field(fl, f_body, c, x + c.row2[label], label, _fmt(value), col, c.num)
         fl.newline()

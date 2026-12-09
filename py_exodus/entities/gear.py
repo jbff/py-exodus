@@ -97,3 +97,30 @@ def _profession(profession: Profession | str) -> Profession | None:
         if text.upper() in (p.name, str(p.value).upper()):
             return p
     return None
+
+
+def _title(c64: str) -> str:
+    """A C64 gear name in title case for py-exodus's own screens (user
+    2026-12-09: capitals stand out too much there; the messages keep the
+    C64's): "SWD" spelled out, so "2-H-SWD" is "2-H Sword", "+2 SWD"
+    "+2 Sword"."""
+    words = c64.replace("2-H-SWD", "2-H SWD").split()
+    return " ".join("Sword" if w == "SWD" else w if w[0].isdigit() else w.capitalize()
+                    for w in words)
+
+
+def _titles(names: dict) -> dict[str, str]:
+    return {kind.name: _title(name) for kind, name in names.items()}
+
+
+#: Title-case names by enum name, for the panel, Ztats and the roster.
+def weapon_titles() -> dict[str, str]:
+    from py_exodus.c64_text import WEAPON_NAMES
+
+    return _titles(WEAPON_NAMES)
+
+
+def armour_titles() -> dict[str, str]:
+    from py_exodus.c64_text import ARMOUR_NAMES
+
+    return _titles(ARMOUR_NAMES)

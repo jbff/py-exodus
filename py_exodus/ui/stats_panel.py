@@ -55,48 +55,15 @@ def _pair_list_rows(cells: list[str], per_row: int = 2) -> list[str]:
     """Inventory entries packed per_row per line (the sidebar asks for 3 at
     the 3x resolution so the whole listing fits)."""
     return [" " + "  ".join(cells[i : i + per_row]) for i in range(0, len(cells), per_row)]# Lazily loaded display names for when StatsPanel has no AssetManager.
-_NAMES_CACHE: tuple[dict[str, str], dict[str, str]] | None = None
-
-
 def _equipment_display_names(
-    asset_mgr: object | None,
+    asset_mgr: object | None = None,
 ) -> tuple[dict[str, str], dict[str, str]]:
-    """Display names by enum key, the C64's (c64_text, e.g. "2-H-SWD"). Uses the
-    panel's AssetManager when available, else a lazily built one, with empty
-    dicts (raw enum names) when the data cannot be read."""
-    global _NAMES_CACHE
+    """Display names by enum key for py-exodus's own screens: the C64's in
+    title case (entities.gear, e.g. "2-H Sword", "+2 Plate"); the messages
+    keep the C64's capitals. ``asset_mgr`` is unused (kept for callers)."""
+    from py_exodus.entities.gear import armour_titles, weapon_titles
 
-    def _from(mgr: object) -> tuple[dict[str, str], dict[str, str]] | None:
-        try:
-            weapons = {
-                getattr(d, "type", k).upper(): getattr(d, "name", k)
-                for k, d in mgr.weapons.items()
-            }
-            armors = {
-                getattr(d, "type", k).upper(): getattr(d, "name", k)
-                for k, d in mgr.armors.items()
-            }
-        except Exception:
-            return None
-        if weapons and armors:
-            return weapons, armors
-        return None
-
-    if asset_mgr is not None:
-        got = _from(asset_mgr)
-        if got is not None:
-            return got
-    if _NAMES_CACHE is None:
-        try:
-            from py_exodus.assets import AssetManager
-
-            mgr = AssetManager()
-            mgr.load_definitions()
-            got = _from(mgr)
-            _NAMES_CACHE = got if got is not None else ({}, {})
-        except Exception:
-            _NAMES_CACHE = ({}, {})
-    return _NAMES_CACHE
+    return weapon_titles(), armour_titles()
 
 
 def _equipment_rows(

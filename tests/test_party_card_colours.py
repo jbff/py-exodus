@@ -167,3 +167,27 @@ def test_hp_and_mp_values_line_up_on_the_slash(pygame_setup, monkeypatch):
         else:  # the dash sits on the slash
             mp_slash.add(next(x for t, x in card if t == "—"))
     assert len(hp_slash) == 1 and len(mp_slash) == 1
+
+
+def test_xp_turns_green_when_lord_british_would_raise_the_level(pygame_setup, monkeypatch):
+    """User 2026-12-09: the XP value is green while a level is waiting at
+    Lord British (enough experience, and the Mark of Kings past level 4)."""
+    c = Character("A", Sex.MALE, Race.HUMAN, Profession.FIGHTER, hp=150, max_hp=150)
+    c.level, c.exp = 1, 99
+    assert not pp._ready_to_level(PartyMember(c))
+    c.exp = 100
+    assert pp._ready_to_level(PartyMember(c))
+    c.level, c.exp = 5, 600  # past 4 without the Mark of Kings
+    assert not pp._ready_to_level(PartyMember(c))
+    c.marks = [1, 0, 0, 0]
+    assert pp._ready_to_level(PartyMember(c))
+
+
+def test_gear_shows_in_title_case_on_the_cards():
+    """User 2026-12-09: py-exodus's own screens show "Bow · Leather", the
+    messages keep the C64's "BOW"."""
+    from py_exodus.entities.gear import armour_titles, weapon_titles
+
+    w, a = weapon_titles(), armour_titles()
+    assert (w["BOW"], w["SWORD_2H"], w["SWORD_P2"], w["EXOTIC"]) == ("Bow", "2-H Sword", "+2 Sword", "Exotic")
+    assert (a["LEATHER"], a["PLATE_P2"], a["EXOTIC"]) == ("Leather", "+2 Plate", "Exotic")

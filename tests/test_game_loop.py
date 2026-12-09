@@ -1733,8 +1733,8 @@ def test_zstats_displays_inventory(pygame_setup, asset_mgr, sample_party):
     from py_exodus.ui.ztats_view import gear_chips
 
     wn, an = _equipment_display_names(asset_mgr)
-    assert ("BOW ×2", False) in gear_chips(m.weapons, WeaponType, wn, m.weapon)
-    assert any(label == "CHAIN" for label, _ in gear_chips(m.armors, ArmorType, an, m.armor))
+    assert ("Bow ×2", False) in gear_chips(m.weapons, WeaponType, wn, m.weapon)
+    assert any(label == "Chain" for label, _ in gear_chips(m.armors, ArmorType, an, m.armor))
     assert not any("BOW:2" in msg for msg in ow.text_log.history)
 
 

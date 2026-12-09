@@ -234,7 +234,7 @@ Dropped 2026-12-09 (the Java dialogs' own lines, no C64 twin): the openers `May 
 ## Not changed in this pass
 
 - The Castle of Death fireball prints nothing, as on the C64 ($6E17-$6E27; the port's `A fireball strikes the party!` was dropped 2026-12-02). The Dawn line (`The mythical city of Dawn only appears during a double new moon!`) and the dungeon `Pass` for an unknown key: no C64 line was checked for them yet.
-- The Ztats window, the party panel, the roster and the creator are our own screens and keep their own words.
+- The Ztats window, the party panel, the roster and the creator are our own screens and keep their own words. Their gear names are the C64's in title case ("Bow · Leather", "2-H Sword", user 2026-12-09); the messages keep the C64's capitals ("BOW READY").
 
 ## The message panel
 
