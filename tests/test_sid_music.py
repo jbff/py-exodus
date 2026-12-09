@@ -423,7 +423,7 @@ def test_the_shop_code_asks_for_the_shop_song():
     shop = text[text.index("def _start_vendor_shopping"):text.index("def _look(self)")]
     assert "self.play_song(sfx.SONG_SHOP)" in shop
     assert "_play_town_music" not in shop  # every way out lets the song finish
-    assert shop.count("_shop_music_ends") >= 4
+    assert shop.count("_shop_music_ends") >= 2  # the dialog's end, and no dialog
 
 
 def test_lord_british_plays_his_song_once():

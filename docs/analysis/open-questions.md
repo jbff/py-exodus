@@ -154,12 +154,8 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE. **Decided 2026-12-05 (user):** it keeps the name UNSPEAKABLE (no change).
 - **Not carried over (C64 bugs):** the Sanctu Mani heal of 100 that heals nothing, WIS wrapping below 5 after Anju Sermani, and the `O` command matching only length and last letter.
 
-## 10. Pre-1.0 tileset cleanup (queued 2026-12-06)
-- **Source:** user (2026-12-06).
-- **Items to consider before 1.0:**
-  - Remove the `lairware` tileset.
-  - Ensure `apple2` tiles are the unwarped Apple II tiles (not the TV/NTSC-warped ones from LairWare).
-  - Consider keeping only `ega` and `c64` (dropping `mcga` and `ultima5` as well, and possibly `apple2` depending on the call above).
+## 10. Pre-1.0 tileset cleanup (queued 2026-12-06; DONE)
+- Only the `ega` and `c64` tilesets ship; `lairware`, `apple2`, `mcga` and `ultima5` are gone. Nothing left to do.
 
 ## 11. Natural indoor resting when no `SANCTU` caster is available (queued 2026-12-06)
 - **Source:** user (2026-12-06), observed on a truly-random party whose Cleric rolled `WIS = 9` (`max_mp = 9 < 10`).
@@ -273,3 +269,10 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
   - A save that cannot be read sends Journey Onward to the roster without saying why.
   - `_trigger_combat` on the overworld and in the dungeon swallows every error.
   - About 47 tests still stub `randrange` where the roll may now use `randint`.
+
+## 20. The armour shop after a purchase (filed 2026-12-09)
+- **Source:** the C64-only shops rewrite (2026-12-09).
+- **C64 (SHP4 $951A):** after `Here you are may it serve you well!` the visit ends (RTS); the weapon shop (SHP3 $9534) asks `Your interest?-` again.
+- **LairWare (UltimaMisc.c shop case 4):** both shops ask again (`goto shop4`).
+- **Now:** both ask again (LairWare), so one visit can buy several pieces. Autoplay buys one piece a visit either way.
+- **Decide:** keep LairWare's loop, or end the armour visit after a purchase as the C64 does.

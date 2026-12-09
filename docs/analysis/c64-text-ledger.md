@@ -157,9 +157,19 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 
 ## Shops
 
-The shops keep the Java dialogs' flow (the order of the questions, the y/n confirmations, the sell flow) and LairWare's prices and rules; their words are the C64's (SHP0-SHP7, 2026-12-02). Where the C64 has no line for a step, ours stays and is marked "ours" below. The shop and owner names of vendor.xml are no longer printed: the C64 names the shop kind only. Long lists go three to a line (the C64 paged them; Dawn's fourteen weapons fit the panel's eight rows only packed). Letters stay the port's (`A`-`D` at the guild and the healer, where the C64 took `K`/`T`/`P`/`G` and `1`-`4`).
+The shops follow the C64's flow and say only the C64's words (SHP0-SHP7; words 2026-12-02, flow 2026-12-09: "no gdx special addition text"), with LairWare's prices and rules. The Java dialogs' extra steps and lines are gone (listed under "Dropped" below). The shop and owner names of vendor.xml are not printed: the C64 names the shop kind only. Long lists go three to a line (the C64 paged them; Dawn's fourteen weapons fit the panel's eight rows only packed). The keys are the C64's: `K`/`T`/`P`/`G` at the guild, `1`-`4` at the healer, the list letters at the weapon and armour shops.
 
-Autoplay answers a shop by what the question asks, not by its words: each question is asked with a `shop:` prompt tag (`TextLog.prompt_tag`: `item`, `count`, `rations`, `who`, `buy_sell`, `sell_item`, `sell_count`, `confirm`, `more`, `full`, `pub`, `pay`, `offer`), and `AutoPlayController._answer_shop` maps the tag to a key. No autoplay code reads a shop's text any more (it read `wouldst you sell`, `take it`, `wat'l it be`, `see more`, `not enough room` and the rest).
+The flow, shop by shop:
+
+- **Weapons, armour** (SHP3/SHP4, LairWare shop cases 3/4): `list (Y/N)?-`, `Buy or Sell?-` (anything but B sells). One piece per letter, no amount and no confirmation; each piece asks `Your interest?-` / `for sale?-` again, as LairWare's `goto shop3` (the C64's armour shop ends the visit after a purchase; filed in open-questions). A letter the shop does not sell ends the visit with its goodbye. Too little gold, or a sale of something not owned, ends it with the shop's line. The C64's `AMOUNT-` (SHP3 $9795, daggers only) is not asked: LairWare sells daggers one at a time too.
+- **Grocer** (SHP1): `RATIONS: 1g EACH, How many?-`, then `anything else?`; Y asks again.
+- **Pub** (SHP0): a drink only, `YOU PAY?-`, the line for what was paid, `another?`; under 7 gold or more than the purse ends the visit.
+- **Guild** (SHP5): one screen; a key buys one lot, then `Anything else?`; Y shows the screen again, any other key says goodbye.
+- **Healer** (SHP2): the sacrament's number, then whom, then its price and `Wilt thou pay?` (py-exodus's order and charge, ruling 14 of the parity ledger: whom before the gold, and the gold taken only when the service takes effect; both originals take it first). One service per visit, then `Fare thee well, my children.`; a needless one says nothing more.
+- **Oracle** (SHP6): a digit, the line, `More?`.
+- **Horses** (SHP7): one Y/N.
+
+Autoplay answers a shop by what the question asks, not by its words: each question is asked with a `shop:` prompt tag (`TextLog.prompt_tag`: `list`, `buy_sell`, `item`, `again` (the item question after a piece bought), `sell_item`, `sell_again`, `rations`, `who`, `confirm`, `more`, `full`, `pay`, `offer`), and `AutoPlayController._answer_shop` maps the tag to a key. No autoplay code reads a shop's text any more (it read `wouldst you sell`, `take it`, `wat'l it be`, `see more`, `not enough room` and the rest).
 
 | Shop | C64 | Old | New |
 |------|-----|-----|-----|
@@ -168,7 +178,7 @@ Autoplay answers a shop by what the question asks, not by its words: each questi
 | Weapons, armour | `Buy or Sell?-` $9450 | `Art thou here to Buy or Sell?` | `Buy or Sell?-` |
 | Weapons, armour | `AVAILABLE:` and `B:DAGGERS-5g` ... $95C2-$96E9; `B:CLOTH-75gp` ... SHP4 $95D0-$9653 | `Very Good!` / `We Have:` / `B - Dagger for 5gp.` | `AVAILABLE:` / `B:DAGGERS-5g  C:MACES-30g  D:SLINGS-60g` (vendor.xml's prices; armour in `gp`, as the C64) |
 | Weapons, armour | `Your interest?-` $9474 | `Your Interest?` | `Your interest?-` |
-| Weapons, armour | `AMOUNT-` SHP3 $9795 | `How many would you like?`, `How many would thee like to sell?` | `AMOUNT-` |
+| Weapons, armour | `AMOUNT-` SHP3 $9795 | `How many would you like?`, `How many would thee like to sell?` | not asked: one piece per letter (LairWare) |
 | Weapons | `I'm sorry / but you haven't / the gold!` $94B2 | `You have not the funds for even one!` (after the ware's description), `I fear you have not the funds, perhaps something else.` | `I'm sorry but you haven't the gold!` |
 | Armour | `I'm very sorry / but you haven't / the gold!` SHP4 $94B1 | the same two | `I'm very sorry but you haven't the gold!` |
 | Weapons | `Here you are / may it serve / well!` $950E | `Osbert says: A fine choice!` | `Here you are may it serve well!` |
@@ -178,7 +188,7 @@ Autoplay answers a shop by what the question asks, not by its words: each questi
 | Weapons, armour | `You don't own / one of those!` $957B | the same | unchanged |
 | Weapons | `very well, then.` $94DD | `Osbert says: Fare thee well!` | `very well, then.` |
 | Armour | `oh well, maybe / next time.` SHP4 $94E1 | `... says: Fare thee well!` | `oh well, maybe next time.` |
-| Weapons, armour, guild, healer | `Anything else?` SHP5 $9512 | `Anything else?`, `Freddy says: See more?` (guild) | `Anything else?` |
+| Guild | `Anything else?` SHP5 $9512 | `Anything else?`, `Freddy says: See more?` | `Anything else?` (the guild only) |
 | Grocer | `YE LOCAL GROCER` SHP1 $9400 | `Welcome to The Market` / `Max says: Good day, and Welcome friend.` | `YE LOCAL GROCER` |
 | Grocer | `RATIONS: / 1g EACH, / How many?-` $9415 | `We have the best adventure rations, 1gp each.` / `How many rations would you like?` | `RATIONS: 1g EACH,` / `How many?-` |
 | Grocer | `anything else?` $9460 | `Thank you.` / `Anything else?` | `anything else?` |
@@ -190,22 +200,22 @@ Autoplay answers a shop by what the question asks, not by its words: each questi
 | Pub | `WHAT? CAN'T PAY!` $9492 | `It seems that you have not the gold. Good Day!` then `See ya mate!` | `WHAT? CAN'T PAY!`, no farewell after |
 | Pub | the tips $94B0-$96D1 | `Sam says: Ambrosia, ever heard of it?` ... (vendor.xml) | the C64's ten lines, no speaker (two corrections above) |
 | Pub | (a drink) | `Here ye arr.` before the tip | dropped: the C64 pours and speaks the tip |
-| Pub | `another?` $9714 | `Somethin' else?` | `another?` (still answered f, a or n) |
+| Pub | `another?` $9714 | `Somethin' else?` | `another?` (Y/N) |
 | Pub | `'been a / pleasure!!` $9731 | `See ya mate!` | `'been a pleasure!!` |
 | Guild | `THE GUILD` SHP5 $9400 | `Avast ye mate!` / `Shure ye wishes to buy from ol' Freddy?` / `Welcome to The Guild.` | `THE GUILD` |
-| Guild | `WE HAVE:` / ` Keys-50g` / ` Torches-5/30g` / ` Powders-90g` / ` Gems-75g` / `YOUR NEED:` $9400 | `Freddy says: Good Mate! Ya see I gots:` / `A - Torches (5) for 30gp` ... / `Wat'l it be?` | `WE HAVE:` / `A:Torches-5/30g` / `B:Gems-75g` / `C:Keys-50g` / `D:Powders-90g` / `YOUR NEED:` |
+| Guild | `WE HAVE:` / ` Keys-50g` / ` Torches-5/30g` / ` Powders-90g` / ` Gems-75g` / `YOUR NEED:` $9400 | `Freddy says: Good Mate! Ya see I gots:` / `A - Torches (5) for 30gp` ... / `Wat'l it be?` | `WE HAVE:` / ` Torches-5/30g` / ` Gems-75g` / ` Keys-50g` / ` Powders-90g` / `YOUR NEED:` (keyed by the first letter) |
 | Guild | `I'm sorry, / but you have / not the funds!` $94E0 | `What? Can't pay! Buzz off swine!` then `See ya matie!` | `I'm sorry, but you have not the funds!`, no farewell after (LairWare GuildPay returns) |
 | Guild | `Thank you, / come again!` $9465 | `See ya matie!` | `Thank you, come again!` |
 | Guild | (none) | `Hmmm...Grmbl...` (Java's unreachable decline branch) | dropped |
 | Healer | `CLERICAL HEALING` SHP2 $9400 | `Welcome unto The Royal Healer` / `Pendragon says: Peace and Joy be with you friend.` | `CLERICAL HEALING` |
-| Healer | `SACRAMENTS: / 1-Curing, / 2-Healing, / 3-Resurrection, / 4-Recallings. / Your needs:` $9400 | `We can perform:` / `A - Curing for 100gp.` ... / `Your Need?` | `SACRAMENTS:` / ` A-Curing,` / ` B-Healing,` / ` C-Resurrection,` / ` D-Recallings.` / `Your needs:` |
-| Healer | `Cure whom?-`, `Heal whom?-`, `Resurect whom-`, `Recall whom?-` $94EE-$960C | `Who is in need?` | the C64 prompt for the sacrament (asked before the price, as before) |
+| Healer | `SACRAMENTS: / 1-Curing, / 2-Healing, / 3-Resurrection, / 4-Recallings. / Your needs:` $9400 | `We can perform:` / `A - Curing for 100gp.` ... / `Your Need?` | the C64's, `1`-`4` |
+| Healer | `Cure whom?-`, `Heal whom?-`, `Resurect whom-`, `Recall whom?-` $94EE-$960C | `Who is in need?` | the C64 prompt for the sacrament, before the price (ruling 14; `Resurrect whom?-` spelled right) |
 | Healer | `A curing will / cost 100 g.p. / Wilt thou pay?`, `Healings cost / 200 g.p. ...`, `Resurrection / cost 500 g.p. ...`, `Recallings / cost 900 g.p. ...` $94B7-$95D8 | `A curing will cost thee 100 gp.` / `Wilt thou pay?` | `A curing will cost 100 g.p.` / `Wilt thou pay?` (and the others) |
 | Healer | `Without proper / offerings I / can not help!` $9641 | (silent) declining to pay | `Without proper offerings I can not help!` |
 | Healer | `I'm sorry but / thou hast not / gold enough.` $967F | `I see by thy purse that thou hast not enough gold. I cannot aid thee.` | `I'm sorry but thou hast not gold enough.` |
 | Healer | `Fare thee well, / my children.` $947C | `Pendragon says: May thy life be guarded by the powers of good.` | `Fare thee well, my children.` |
 | Oracle | `RADRION / PROPHET OF LIFE` SHP6 $9400 | `Radrion:` / `Prophet of Life!` (Dawn: `The Oracle:`) | `RADRION` / `PROPHET OF LIFE` (both oracles, as the C64) |
-| Oracle | `How many 100g / do you offer?` $941D | `How may 100 gp is your offering?`, `Your offering? (0-9, in 100 gp units)` | `How many 100g do you offer? (0-9)` |
+| Oracle | `How many 100g / do you offer?` $941D | `How may 100 gp is your offering?`, `Your offering? (0-9, in 100 gp units)` | `How many 100g do you offer?` |
 | Oracle | `BE OFF!` $945F | `It seems thou hast not gold enough to pay!` | `BE OFF!` |
 | Oracle | `And so the sage / said unto thee / 'If thou can / solve my rhyme,` $9477 | `And so the sage said unto thee, if thou can solve my rhyme..` (an offering of 0) | the C64's |
 | Oracle | the rhyme $94BE-$96F3 | `Radrion says: You'll learn of marks and playing cards ...` (vendor.xml) | the C64's nine lines, no speaker (two corrections above) |
@@ -215,23 +225,14 @@ Autoplay answers a shop by what the question asks, not by its words: each questi
 | Horses | `May you ride / fast and true!` $94A2 | `Here, a better breed thou shalt not find ever!` | `May you ride fast and true!` |
 | Horses | `I'm sorry but / you haven't / the gold!` $9471 | `It seems thou hast not gold enough to pay!` then `Fare thee well!` | `I'm sorry but you haven't the gold!`, no farewell after |
 | Horses | `Ah, too bad.` $9457 | `A shame, thou looks like thou could use a good horse!`, `Fare thee well!` | `Ah, too bad.` |
-| All | `WHAT?` $50F5 (no shop line) | `I cannot help thee with that.` / `ya` / `you` | `WHAT?` |
+| All | (none) | `I cannot help thee with that.` / `ya` / `you` | nothing: a key that is no answer is ignored or ends the visit, as the C64 |
 
-Kept ours (the C64 has no line for the step; its shops sell at the letter and ask fewer questions):
+Kept from LairWare (rules the C64 does not have): `Not enough room!` (message 260) and `More gold than thou can carry! Sale cancelled.` (214).
 
-- the grocer's `May I interest you in some rations?`, the guild's `Like to see my goods?`, the healer's `Are you in need of help?`, the horse seller's `Can I interest thee in horses?` (the y/n that opens each visit in the port's flow);
-- `Take it?` (weapons, armour), `Will ya buy?` (guild), `Deal?` (a single sale), and the wares' descriptions before them (vendor.xml: `We sell the most deadly of daggers, ...`, `I can give ya 5 long lasting Torches ...`);
-- the sale's `Excellent!` over the member's wares (in the C64 list's form, with the count: `G:SWORDS-200g (1)`), `I will give you 800gp each.`, `I will give you 5gp for that Dagger.`, `You don't have that many swine!`;
-- LairWare's `Not enough room!` (message 260) and `More gold than thou can carry! Sale cancelled.` (214): rules the C64 does not have;
-- the pub's food: `What'll it be, Food er Ale?`, `Our specialty is Lamb Chops which costs 1gp.`, `How many plates would you like?`, `Here ye arr.`;
-- the healer's `There you are. Please be more careful next time.`, `Hero, thou art not in need of such service.`, and the blood offer (`Art thou willing to give 100 pts of thy blood to aid others?`, `Thou art a great help. We are in dire need!`, `Give blood?`, `More help?`);
-- the y/n and letter hints after a prompt (`(y or n)`, `(b or s)`, `(letter)`, `(f, a or n)`, `(0-9)`).
-
-The fallback shop in `screens/town.py` (for vendor classes the dialogs don't cover) asks `Your interest?-` (tagged `shop:item`) over an `AVAILABLE:` list (`B:DAGGERS-5g`); its other lines are the C64 shops': `Thank you, come again!` (SHP5), `I'm sorry but you haven't the gold!` (SHP3), `Here you are may it serve well!` / `... you well!` (SHP3/SHP4), `May you ride fast and true!` (SHP7, a horse), `WHAT?` for an unknown ware. Lines with no C64 twin take its style: `BOUGHT 5 TORCHES`, `BOUGHT 25 FOOD`, `SERANA HEALED` / `CURED` / `RESURRECTED`; its `Welcome to X!` / `Owner: Y` stay ours.
+Dropped 2026-12-09 (the Java dialogs' own lines, no C64 twin): the openers `May I interest you in some rations?`, `Like to see my goods?`, `Are you in need of help?`, `Can I interest thee in horses?`; `Take it?`, `Will ya buy?`, `Deal?` and the wares' vendor.xml descriptions before them; the sale's `Excellent!` list, `I will give you 800gp each.`, `I will give you 5gp for that Dagger.`, `You don't have that many swine!`; the pub's food (`What'll it be, Food er Ale?`, `Our specialty is Lamb Chops ...`, `How many plates would you like?`, `Here ye arr.`) and `Thank you, kindly!` (the C64's `Thank you,`); the healer's `There you are. Please be more careful next time.`, `thou art not in need of such service`, and the blood offer; the hints after a prompt (`(y or n)`, `(b or s)`, `(letter)`, `(f, a or n)`, `(0-9)`); the fallback shop in `screens/town.py` with its `Welcome to X!`, `Owner: Y` and `BOUGHT 5 TORCHES` lines (every vendor type has its dialog; an unknown one now says nothing).
 
 ## Not changed in this pass
 
-- **The shops' flow**: the words are the C64's (above), the flow is still Java's. The C64's own flow (`list (Y/N)?-` before `Buy or Sell?-`, a sale at the letter with no confirmation, the guild's `K`/`T`/`P`/`G` keys, the healer's `1`-`4`, the pub's drink-only visit) was not ported.
 - The Castle of Death fireball prints nothing, as on the C64 ($6E17-$6E27; the port's `A fireball strikes the party!` was dropped 2026-12-02). The Dawn line (`The mythical city of Dawn only appears during a double new moon!`) and the dungeon `Pass` for an unknown key: no C64 line was checked for them yet.
 - The Ztats window, the party panel, the roster and the creator are our own screens and keep their own words.
 

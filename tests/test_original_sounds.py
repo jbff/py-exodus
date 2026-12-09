@@ -1090,8 +1090,10 @@ def test_the_oracle_without_the_gold(cues):
     from py_exodus.ui.text_log import TextLog
 
     member = _member(gold=100)
-    dialog = OracleVendorDialog(SimpleNamespace(vendor_type="oracle"), member, TextLog())
-    assert dialog._check_can_pay(500) is False
+    dialog = OracleVendorDialog(SimpleNamespace(vendor_type="oracle", items=[]), member, TextLog())
+    dialog.init()
+    dialog.set_response("5")
+    assert member.gold == 100
     assert cues.played == [sfx.ERROR]
 
 

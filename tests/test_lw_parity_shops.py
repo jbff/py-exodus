@@ -141,8 +141,8 @@ def test_shop_weapon_buy_refused_at_99(assets):
     m.weapon = WeaponType.DAGGER
     m.weapons[WeaponType.DAGGER] = 98  # 99 with the readied one
     town = _shop(_vendor(assets, "LCB", "WEAPON"), party)
-    town.text_log.submit_input("b")
-    town.text_log.submit_input("b")
+    for key in ("n", "b", "b"):
+        town.text_log.submit_input(key)
     assert "Not enough room!" in _log(town)
     assert m.gold == 5000 and m.weapons[WeaponType.DAGGER] == 98
     assert "Your interest?-" in town.text_log.current_prompt
@@ -150,19 +150,18 @@ def test_shop_weapon_buy_refused_at_99(assets):
 
 
 def test_shop_weapon_buy_up_to_99(assets):
-    """UltimaMisc.c:1835-1848: one more fits at 98 (98 -> 99); a count that
-    would pass 99 is refused with message 260 and nothing is charged."""
+    """UltimaMisc.c:1835-1848: one piece a letter; at 98 one more fits
+    (98 -> 99), the next is refused with message 260 and not charged."""
     party = _party(5000)
     m = party.members[0]
     m.weapons[WeaponType.DAGGER] = 97
     town = _shop(_vendor(assets, "LCB", "WEAPON"), party)
+    for key in ("n", "b", "b", "b"):
+        town.text_log.submit_input(key)
+    assert m.weapons[WeaponType.DAGGER] == 99 and m.gold == 4990
+    assert "Not enough room!" not in _log(town)
     town.text_log.submit_input("b")
-    town.text_log.submit_input("b")
-    town.text_log.submit_input("3")
     assert "Not enough room!" in _log(town)
-    assert m.gold == 5000 and m.weapons[WeaponType.DAGGER] == 97
-    town.text_log.submit_input("b")
-    town.text_log.submit_input("2")
     assert m.weapons[WeaponType.DAGGER] == 99 and m.gold == 4990
 
 
@@ -174,8 +173,8 @@ def test_shop_armour_buy_refused_at_99(assets):
     m.armor = ArmorType.CLOTH
     m.armors[ArmorType.CLOTH] = 98
     town = _shop(_vendor(assets, "LCB", "ARMOR"), party)
-    town.text_log.submit_input("b")
-    town.text_log.submit_input("b")
+    for key in ("n", "b", "b"):
+        town.text_log.submit_input(key)
     assert "Not enough room!" in _log(town)
     assert m.gold == 5000 and m.armors[ArmorType.CLOTH] == 98
 
@@ -193,13 +192,84 @@ def test_autoplay_walks_away_from_a_full_stack(assets):
     m = party.members[0]
     m.weapons[WeaponType.DAGGER] = 99
     town = _shop(_vendor(assets, "LCB", "WEAPON"), party)
-    town.text_log.submit_input("b")
-    town.text_log.submit_input("b")
+    for key in ("n", "b", "b"):
+        town.text_log.submit_input(key)
     assert "Not enough room!" in _log(town)
     ctrl = AutoPlayController(enabled=True)
     ctrl._shop_item_letter = "b"
     sm = StateMachine(asset_mgr=assets, audio=None)
     assert ctrl._handle_town_prompt(sm, town) == pygame.K_ESCAPE
+
+
+def _autoplay_visit(assets, town, setup):
+    """Let autoplay answer the shop until it walks away; the keys it sent."""
+    import pygame
+
+    from py_exodus.autoplay.controller import AutoPlayController
+    from py_exodus.state_machine import StateMachine
+
+    ctrl = AutoPlayController(enabled=True)
+    setup(ctrl)
+    sm = StateMachine(asset_mgr=assets, audio=None)
+    sent = []
+    while town.text_log.is_waiting_for_input and len(sent) < 20:
+        key = ctrl._handle_town_prompt(sm, town)
+        if key == pygame.K_ESCAPE:
+            sent.append("ESC")
+            town.text_log.handle_escape()
+        else:
+            sent.append(pygame.key.name(key))
+            town.text_log.submit_input(pygame.key.name(key))
+    return sent
+
+
+def test_autoplay_sells_one_piece_a_letter(assets):
+    """C64 SHP3 / LairWare shop case 3: a sale is one piece a letter, and
+    "for sale?-" comes back after each; autoplay answers the letter once a
+    piece and walks away when the plan is done."""
+    party = _party(0)
+    m = party.members[0]
+    m.weapons[WeaponType.DAGGER] = 3
+    town = _shop(_vendor(assets, "LCB", "WEAPON"), party)
+
+    def setup(ctrl):
+        ctrl._sell_plan = (1, "b", 2)
+        ctrl._sell_asked = False
+
+    assert _autoplay_visit(assets, town, setup) == ["n", "s", "b", "b", "ESC"]
+    assert m.weapons[WeaponType.DAGGER] == 1 and m.gold == 10
+
+
+def test_autoplay_buys_one_piece_a_visit(assets):
+    party = _party(1000)
+    m = party.members[0]
+    town = _shop(_vendor(assets, "LCB", "WEAPON"), party)
+
+    def setup(ctrl):
+        ctrl._shop_item_letter = "c"
+
+    assert _autoplay_visit(assets, town, setup) == ["n", "b", "c", "ESC"]
+    assert m.weapons[WeaponType.MACE] == 1 and m.gold == 970
+
+
+def test_autoplay_guild_and_healer_c64_keys(assets):
+    """The guild takes K/T/P/G and the healer 1-4 (C64 SHP5, SHP2)."""
+    party = _party(1000)
+    m = party.members[0]
+    town = _shop(_vendor(assets, "FAWN", "GUILDITEM"), party)
+    assert _autoplay_visit(assets, town, lambda c: setattr(c, "_shop_item_letter", "k")) == ["k", "n"]
+    assert m.keys == 1 and m.gold == 950
+
+    party = _party(1000, 0)
+    party.members[1].status = Status.POISONED
+    town = _shop(_vendor(assets, "BRITISH", "HEALER"), party)
+
+    def setup(ctrl):
+        ctrl._shop_item_letter = "1"
+        ctrl._heal_patient_idx = 2
+
+    assert _autoplay_visit(assets, town, setup) == ["1", "2", "y"]
+    assert party.members[1].status == Status.GOOD and party.members[0].gold == 900
 
 
 # --- Grocer --------------------------------------------------------------------
@@ -216,7 +286,6 @@ def test_grocer_one_gold_per_ration(assets):
     m = party.members[0]
     m.food = 100
     town = _shop(_vendor(assets, "YEW", "FOOD"), party)
-    town.text_log.submit_input("y")
     town.text_log.submit_input("137")
     assert m.food == 237 and m.gold == 363
 
@@ -229,7 +298,6 @@ def test_grocer_not_enough_room_past_9999(assets):
     m = party.members[0]
     m.food = 9900
     town = _shop(_vendor(assets, "YEW", "FOOD"), party)
-    town.text_log.submit_input("y")
     town.text_log.submit_input("100")
     assert "Not enough room!" in _log(town)
     assert m.food == 9900 and m.gold == 500
@@ -245,7 +313,6 @@ def test_grocer_not_enough_room_past_9999(assets):
 def _pub(assets, gold: int = 500):
     party = _party(gold)
     town = _shop(_vendor(assets, "FAWN", "TAVERNINFO"), party)
-    town.text_log.submit_input("a")
     return party.members[0], town
 
 
@@ -263,8 +330,8 @@ def test_pub_drink_costs_seven(assets):
 @pytest.mark.parametrize(
     "pay, clue",
     [
-        (7, "Thank you, kindly!"),
-        (9, "Thank you, kindly!"),
+        (7, "Thank you,"),  # C64 SHP0 $94B0 (LairWare: "Thank you, kindly!")
+        (9, "Thank you,"),
         (10, "Ambrosia, ever heard of it?"),
         (29, "Dawn, the city of myths & magic!"),
         (30, "The conjunction of the moons finds link!"),
@@ -393,13 +460,12 @@ def test_guild_not_enough_room_past_99(assets):
     m = party.members[0]
     m.torches = 95
     town = _shop(_vendor(assets, "FAWN", "GUILDITEM"), party)
-    town.text_log.submit_input("y")
-    town.text_log.submit_input("a")
+    town.text_log.submit_input("t")
     assert "Not enough room!" in _log(town)
     assert m.torches == 95 and m.gold == 1000
+    assert town.text_log.prompt_tag == "shop:full"
     m.torches = 94
-    town.text_log.submit_input("a")
-    town.text_log.submit_input("y")
+    town.text_log.submit_input("t")
     assert m.torches == 99 and m.gold == 970
 
 

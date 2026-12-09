@@ -23,31 +23,24 @@ def party():
     return Party(members, x=10, y=10, gold=1000, transport=Transport.FOOT)
 
 
-def test_tavern_food_purchase(asset_mgr, party):
-    """Buying food in tavern deducts gold and adds food to member/party."""
+def test_tavern_sells_drink_only(asset_mgr, party):
+    """The pub sells a drink, never food (C64 SHP0, LairWare shop case 0)."""
     # Fawn tavern vendor: Sam's Canteen
     vendor = asset_mgr.vendors.get("sam's canteen") or asset_mgr.get_vendor(3, 43, 26)
     assert vendor is not None
     assert vendor.vendor_type == "TAVERNINFO"
 
     town = TownScreen(party=party, map_id=3, asset_mgr=asset_mgr, start_x=43, start_y=26)
-    initial_gold = party.gold
-    initial_food = party.members[0].food
+    member = party.members[0]
+    gold, food = member.gold, member.food
 
-    # Start shopping dialog
-    town._start_vendor_shopping(vendor, buyer=party.members[0])
-    assert town.text_log.is_waiting_for_input
+    town._start_vendor_shopping(vendor, buyer=member)
+    assert town.text_log.prompt_tag == "shop:pay"
+    town.text_log.submit_input("10")
 
-    # Choose 'F' for food
-    town.text_log.handle_char("F")
-
-    # Enter quantity '5'
-    assert town.text_log.is_waiting_for_input
-    town.text_log.submit_input("5")
-
-    assert party.members[0].food == initial_food + 5
-    assert party.gold < initial_gold
-    assert any("Here ye arr" in msg for msg in town.text_log.history)
+    assert member.food == food
+    assert member.gold == gold - 10
+    assert any("Ambrosia" in msg for msg in town.text_log.history)
 
 
 def test_tavern_ale_tipping_reveals_rumor(asset_mgr, party):

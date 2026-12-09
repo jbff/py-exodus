@@ -862,9 +862,10 @@ def test_probe_weapon_purchase_survives_save_load(pygame_setup, tmp_path):
 
     town = TownScreen(party=party, map_id=1)
     town._start_vendor_shopping(_make_weapon_vendor(), buyer=party.members[0])
+    town.text_log.submit_input("n")  # list? no
     town.text_log.submit_input("b")  # Buy
-    town.text_log.submit_input("b")  # Dagger
-    town.text_log.submit_input("2")  # How many: 2
+    town.text_log.submit_input("b")  # a dagger
+    town.text_log.submit_input("b")  # and another
 
     assert party.members[0].weapons[WeaponType.DAGGER] == 2
 

@@ -200,7 +200,7 @@
         <vendor id="FAWN" name="Sam's Canteen" owner="Sam" genericField1="Lamb Chops" type="TAVERNINFO" startX="43" startY="26">
             <item type="FOOD" name="Lamb Chops" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -214,7 +214,7 @@
         <vendor id="DAWN" name="Ballyhoo" owner="Brida" genericField1="Walnut Bread" type="TAVERNINFO" startX="43" startY="50">
             <item type="FOOD" name="Walnut Bread" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -228,7 +228,7 @@
         <vendor id="DEATH" name="the Draught" owner="Sorry" genericField1="Black Pudding" type="TAVERNINFO" startX="52" startY="30">
             <item type="FOOD" name="Black Pudding" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -243,7 +243,7 @@
         <vendor id="MONTOR_W" name="the Bar" owner="Dujek" genericField1="Pork Grizzle" type="TAVERNINFO" startX="25" startY="50">
             <item type="FOOD" name="Pork Grizzle" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -258,7 +258,7 @@
         <vendor id="MONTOR_W" name="the Bar" owner="Whiskeyjack" genericField1="Spiced Ham" type="TAVERNINFO" startX="39" startY="50">
             <item type="FOOD" name="Spiced Ham" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -273,7 +273,7 @@
         <vendor id="MONTOR_E" name="the Brown Orc" owner="Gothrug" genericField1="Spiced Ham" type="TAVERNINFO" startX="32" startY="50">
             <item type="FOOD" name="Spiced Ham" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -288,7 +288,7 @@
         <vendor id="DEVIL" name="Le Grog Shop" owner="Spindle" genericField1="Gruel" type="TAVERNINFO" startX="49" startY="14">
             <item type="FOOD" name="Gruel" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -303,7 +303,7 @@
         <vendor id="GREY" name="the Tap House" owner="Spindle" genericField1="Barbacoa" type="TAVERNINFO" startX="39" startY="22">
             <item type="FOOD" name="Barbacoa" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -318,7 +318,7 @@
         <vendor id="MOON" name="the Blue Boar" owner="Thyra" genericField1="Pork Chops" type="TAVERNINFO" startX="45" startY="14">
             <item type="FOOD" name="Pork Chops" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -333,7 +333,7 @@
         <vendor id="LCB" name="the Pub" owner="Alfred" genericField1="Pork Chops" type="TAVERNINFO" startX="17" startY="12">
             <item type="FOOD" name="Pork Chops" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />
@@ -348,7 +348,7 @@
         <vendor id="LCB" name="the Pub" owner="Ethelred" genericField1="Pork Chops" type="TAVERNINFO" startX="17" startY="14">
             <item type="FOOD" name="Pork Chops" price="1" />
             <item type="FOOD" name="ale" price="7" />
-            <item type="TAVERNINFO" price="0" description="Thank you, kindly!" />
+            <item type="TAVERNINFO" price="0" description="Thank you," />
             <item type="TAVERNINFO" price="10" description="Ambrosia, ever heard of it?" />
             <item type="TAVERNINFO" price="20" description="Dawn, the city of myths &amp; magic!" />
             <item type="TAVERNINFO" price="30" description="The conjunction of the moons finds link!" />

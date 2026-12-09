@@ -13,7 +13,6 @@ from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
     Direction,
-    Status,
     TileEffect,
     Transport,
 )
@@ -987,108 +986,17 @@ class TownScreen(BaseScreen):
             # GOOD DAY!: the shop's song (C64 $6703, UltimaMain.c:2325).
             self.play_song(sfx.SONG_SHOP)
 
-        # Per-class vendor dialogs (vendor_dialog): each shop type runs its own
-        # state machine; an unknown type falls through to the generic menu
-        # below.
+        # Each shop type runs its own C64 dialog (vendor_dialog); a vendor of
+        # no known type says nothing.
         shopper = buyer or self.party.active_member
-        if shopper is not None and start_vendor_dialog(
+        if shopper is None or not start_vendor_dialog(
             vendor,
             shopper,
             self.text_log,
             screen=self,
             on_end=self._shop_music_ends,
         ):
-            return
-
-        self.text_log.add_message(f"Welcome to {vendor.name}!")
-        self.text_log.add_message(f"Owner: {vendor.owner}")
-
-        # Show catalog — full list (Task 8: the items[:6] truncation is gone;
-        # e.g. Dawn's Windsor Weaponry sells 14 weapons, vendor.xml b..o).
-        # In the C64 list's form (SHP3 $95C2 "AVAILABLE:", "B:DAGGERS-5g").
-        if vendor.items:
-            self.text_log.add_message("AVAILABLE:")
-            for item in vendor.items:
-                self.text_log.add_message(f"{item.choice.upper()}:{item.name.upper()}-{item.price}g")
-
-        def _on_choice(choice: str) -> None:
-            c = choice.strip().lower()
-            if not c or c == "bye":
-                self.text_log.add_message("Thank you, come again!")  # C64 SHP5 $9465
-                self._shop_music_ends()
-                return
-
-            item = vendor.get_item(c)
-            if item is None:
-                self.text_log.add_message("WHAT?")  # C64 $50F5
-                self._shop_music_ends()
-                return
-
-            if self.party.gold < item.price:
-                self.text_log.add_message("I'm sorry but you haven't the gold!")  # C64 SHP3 $94B2
-            else:
-                self.party.gold -= item.price
-                active = buyer or self.party.active_member
-                qty = getattr(item, "quantity", 1) or 1
-                g_type = (getattr(item, "guild_item_type", "") or "").lower()
-                i_type = (getattr(item, "item_type", "") or "").lower()
-                h_type = (getattr(item, "heal_type", "") or "").lower()
-                name_l = getattr(item, "name", "").lower()
-
-                if item.weapon_type and active is not None:
-                    active.character.weapons[item.weapon_type] = active.character.weapons.get(item.weapon_type, 0) + 1
-                    self.text_log.add_message("Here you are may it serve well!")  # C64 SHP3 $950E
-                elif item.armor_type and active is not None:
-                    active.character.armors[item.armor_type] = active.character.armors.get(item.armor_type, 0) + 1
-                    self.text_log.add_message("Here you are may it serve you well!")  # C64 SHP4 $951A
-                elif "torch" in g_type or "torch" in name_l:
-                    self.party.torches += qty
-                    self.text_log.add_message(f"BOUGHT {qty} TORCHES")  # C64 SHP3 $97C3 style
-                elif "gem" in g_type or "gem" in name_l:
-                    self.party.gems += qty
-                    self.text_log.add_message(f"BOUGHT {qty} GEMS")
-                elif "key" in g_type or "key" in name_l:
-                    self.party.keys += qty
-                    self.text_log.add_message(f"BOUGHT {qty} KEYS")
-                elif "powder" in g_type or "powder" in name_l:
-                    self.party.powder += qty
-                    self.text_log.add_message(f"BOUGHT {qty} POWDERS")
-                elif "food" in i_type or "food" in name_l or "ration" in name_l:
-                    food_gain = qty * 25 if qty <= 5 else qty
-                    self.party.food += food_gain
-                    self.text_log.add_message(f"BOUGHT {food_gain} FOOD")
-                elif "horse" in i_type or "horse" in name_l:
-                    self.party.transport = Transport.HORSE
-                    self.text_log.add_message("May you ride fast and true!")  # C64 SHP7 $94A2
-                elif h_type or "heal" in name_l or "cure" in name_l or "resurrect" in name_l:
-                    if active is not None:
-                        # SpellNoize: the original's warble $FD($C0,$80)
-                        # (LairWare UltimaMisc.c:2217, "was Whine(0xC0,0x80)").
-                        if self.audio is not None:
-                            self.audio.play_sfx(sfx.HEAL)
-                        if "cure" in h_type or "cure" in name_l:
-                            active.character.status = Status.GOOD
-                            self.text_log.add_message(f"{active.name.upper()} CURED")
-                        elif "resurrect" in h_type or "resurrect" in name_l:
-                            # LairWare UltimaMisc.c:1766-1767: only 'D' -> 'G',
-                            # HP left as it was (as PartyMember.heal RESURRECT).
-                            active.character.status = Status.GOOD
-                            self.text_log.add_message(f"{active.name.upper()} RESURRECTED")
-                        else:
-                            active.character.hp = active.character.max_hp
-                            self.text_log.add_message(f"{active.name.upper()} HEALED")
-                else:
-                    self.text_log.add_message(f"BOUGHT {item.name.upper()}")
-
             self._shop_music_ends()
-
-        self.text_log.prompt(
-            "Your interest?-",  # C64 SHP3 $9474
-            callback=_on_choice,
-            single_char=True,
-            on_cancel=self._shop_music_ends,
-            tag="shop:item",
-        )
 
     def _look(self) -> None:
         """L = Look (LairWare UltimaMain.c:2063-2094): the person or monster

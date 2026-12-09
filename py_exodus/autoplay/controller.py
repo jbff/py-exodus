@@ -1468,9 +1468,9 @@ class AutoPlayController:
             living = _able(party)
             if living:
                 if goal == Goal.BUY_KEYS:
-                    cost, letter = 50, "c"
+                    cost, letter = 50, "k"  # C64 SHP5 keys
                 else:
-                    cost, letter = 30, "a"
+                    cost, letter = 30, "t"
                 buyer_idx, buyer = max(living, key=lambda im: im[1].gold)
                 if buyer.gold < cost:
                     self._join_gold_member_idx = buyer_idx
@@ -1599,12 +1599,12 @@ class AutoPlayController:
                     return self._emit_key(state_machine, pygame.K_SPACE)
             living = _able(party)
             if paid_heal:
-                # A Heal (choice b) for the member with the big wound.
-                patient = (self._paid_heal_idx, None, HEALER_HEAL_PRICE, "b")
+                # A Healing (sacrament 2) for the member with the big wound.
+                patient = (self._paid_heal_idx, None, HEALER_HEAL_PRICE, "2")
             elif goal == Goal.RESURRECT_DEAD:
                 patient = next(
                     (
-                        (i + 1, m, (900 if m.status == Status.ASH else 500), ("d" if m.status == Status.ASH else "c"))
+                        (i + 1, m, (900 if m.status == Status.ASH else 500), ("4" if m.status == Status.ASH else "3"))
                         for i, m in enumerate(party.members)
                         if m.status in (Status.DEAD, Status.ASH)
                     ),
@@ -1613,7 +1613,7 @@ class AutoPlayController:
             else:
                 patient = next(
                     (
-                        (i + 1, m, 100, "a")
+                        (i + 1, m, 100, "1")
                         for i, m in enumerate(party.members)
                         if m.status == Status.POISONED
                     ),
@@ -4448,42 +4448,46 @@ class AutoPlayController:
     def _answer_shop(self, state_machine: StateMachine, tag: str) -> int | None:
         """Answer a shop's question by what it asks (the dialog's prompt tag,
         screens/vendor_dialog.py), never by its words."""
+        if tag == "list":  # the weapon / armour shop's "list (Y/N)?-"
+            return self._emit_key(state_machine, pygame.K_n)
         if self._sell_plan is not None:
-            _idx, letter, count = self._sell_plan
+            idx, letter, count = self._sell_plan
             if tag == "buy_sell":
                 if self._sell_asked:  # back at the question: refused, leave
                     self._sell_plan = None
                     return self._emit_key(state_machine, pygame.K_ESCAPE)
                 self._sell_asked = True
                 return self._emit_key(state_machine, pygame.K_s)
-            if tag == "sell_item":
-                return self._emit_key(state_machine, _char_to_key(letter) or pygame.K_ESCAPE)
-            if tag == "sell_count":
-                self._queue_text(str(count), enter=True)
-                return self._emit_key(state_machine, self._key_queue.popleft())
+            if tag in ("sell_item", "sell_again"):
+                # One piece a letter (C64 SHP3/SHP4, LairWare shop case 3).
+                if tag == "sell_again":
+                    count -= 1
+                    self._sell_plan = (idx, letter, count)
+                if count > 0:
+                    return self._emit_key(state_machine, _char_to_key(letter) or pygame.K_ESCAPE)
+                self._sell_plan = None
+                return self._emit_key(state_machine, pygame.K_ESCAPE)
         if tag == "buy_sell":
             return self._emit_key(state_machine, pygame.K_b)
         if tag == "item":
-            return self._emit_key(state_machine, _char_to_key(self._shop_item_letter) or pygame.K_b)
+            return self._emit_key(state_machine, _char_to_key(self._shop_item_letter) or pygame.K_ESCAPE)
         if tag == "who":
             return self._emit_key(state_machine, pygame.K_0 + self._heal_patient_idx)
-        # The guild's "Anything else?" after a sale: answering y bought again
-        # until the buyer's gold ran out (live trace 2026-11-22: 44 keys for
-        # 2,200 gold at Grey). One per talk; the goal brings the party back
-        # if it still needs more.
-        if tag == "more":
-            return self._emit_key(state_machine, pygame.K_n)
+        # "more" (the guild's "Anything else?", the grocer's): answering y
+        # bought again until the buyer's gold ran out (live trace
+        # 2026-11-22: 44 keys for 2,200 gold at Grey). One per talk; the goal
+        # brings the party back if it still needs more. "again" (the weapon /
+        # armour shop's "Your interest?-" after a piece): one piece a talk.
+        if tag in ("more", "again"):
+            return self._emit_key(state_machine, pygame.K_n if tag == "more" else pygame.K_ESCAPE)
         if tag == "confirm":
             return self._emit_key(state_machine, pygame.K_y)
         if tag == "rations":
             self._queue_text(str(self._food_packs), enter=True)
             return self._emit_key(state_machine, self._key_queue.popleft())
-        if tag == "count":
-            self._queue_text("1", enter=True)
-            return self._emit_key(state_machine, self._key_queue.popleft())
         # "full": a stack at 99 (LairWare message 260) re-asks the item
         # question; walk away rather than pick the same item forever. The
-        # pub, the oracle's offering, an unsold ware: walk away too.
+        # pub, the oracle's offering: walk away too.
         return self._emit_key(state_machine, pygame.K_ESCAPE)
 
     def _last_steps_into_town(self, gmap, party, pos, target) -> set[tuple[int, int]]:
