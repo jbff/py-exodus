@@ -1,8 +1,9 @@
-"""The main menu's Autoplay Settings screen: new parties.
+"""The main menu's Autoplay Settings screen: autoplay's settings and new
+parties.
 
-Setting rows for ``settings.AUTOPLAY_OPTIONS`` (none since the raid mode
-went, 2026-12-09), kept in ``settings.json``, plus three
-one-press party creation actions. Each adds four new Level 1 characters to
+Setting rows for ``settings.AUTOPLAY_OPTIONS`` (Stop at the Castle of Death,
+Record autoplay), kept in ``settings.json`` and put into effect at once,
+plus three one-press party creation actions. Each adds four new Level 1 characters to
 the roster and forms them into the party, dispersing the party in use back
 to the roster first, so nobody is lost (``party_gen.install_new_party``);
 with no room in the roster for four more it changes nothing and says so:
@@ -77,6 +78,12 @@ class AutoplaySettingsScreen(BaseScreen):
         self.values: dict[str, str] = {
             o.key: saved.get(o.key, o.default) for o in self.options
         }
+        # What is in effect this run (a command-line flag may have set it).
+        ctrl = getattr(self.manager, "autoplay_controller", None)
+        if ctrl is not None:
+            self.values["stop_before_exodus"] = "on" if ctrl.stop_before_exodus else "off"
+            if callable(getattr(self.manager, "set_trace", None)):
+                self.values["trace"] = "on" if ctrl.tracer is not None else "off"
         all_cli = set(getattr(self.manager, "cli_settings", ()) or ())
         self.cli_keys: set[str] = {o.key for o in self.options if o.key in all_cli}
 
@@ -123,6 +130,13 @@ class AutoplaySettingsScreen(BaseScreen):
         """Apply an autoplay setting immediately and save it to settings.json."""
         cfg.apply_setting(key, value, self.asset_mgr, self.audio)
         self.values[key] = value
+        ctrl = getattr(self.manager, "autoplay_controller", None)
+        if key == "stop_before_exodus" and ctrl is not None:
+            ctrl.stop_before_exodus = value == "on"
+        if key == "trace":
+            set_trace = getattr(self.manager, "set_trace", None)
+            if callable(set_trace):
+                set_trace(value == "on")
         saved = cfg.load_saved()
         saved[key] = value
         cfg.save_settings(saved)

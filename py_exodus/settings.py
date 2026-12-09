@@ -92,10 +92,20 @@ OPTIONS: tuple[Option, ...] = (
         "off": "a death or a wipe leaves the last save as it was",
     }, "on"),
 )
-#: Autoplay settings shown in the main menu's Autoplay Settings screen.
-#: None since the raid mode went (user 2026-12-09: autoplay raids the
-#: dungeons only); a settings file that still names it is read without it.
-AUTOPLAY_OPTIONS: tuple[Option, ...] = ()
+#: Autoplay settings shown in the main menu's Autoplay Settings screen
+#: (user 2026-12-09: every command-line flag has its place in the menus).
+#: The raid mode went the same day; a settings file that still names it is
+#: read without it.
+AUTOPLAY_OPTIONS: tuple[Option, ...] = (
+    Option("stop_before_exodus", "Stop at the Castle of Death", {
+        "off": "autoplay plays the game to the end",
+        "on": "autoplay stops at the castle's gate: the final fight is yours (F9 goes on)",
+    }, "off"),
+    Option("trace", "Record autoplay", {
+        "off": "nothing is recorded",
+        "on": "each autoplay run is recorded in the traces folder beside your saves",
+    }, "off"),
+)
 ALL_OPTIONS: tuple[Option, ...] = OPTIONS + AUTOPLAY_OPTIONS
 OPTION_BY_KEY: dict[str, Option] = {o.key: o for o in ALL_OPTIONS}
 _ON_OFF = {"on": "On", "off": "Off"}
@@ -111,6 +121,8 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "music_on": _ON_OFF,
     "sfx_on": _ON_OFF,
     "death_save": _ON_OFF,
+    "stop_before_exodus": _ON_OFF,
+    "trace": _ON_OFF,
 }
 
 #: Descriptions the screen shows that read better than the --list text.
@@ -255,6 +267,8 @@ def current_values(asset_mgr: Any, audio: Any) -> dict[str, str]:
     saved = load_saved()
     values["look"] = saved.get("look", OPTION_BY_KEY["look"].default)
     values["death_save"] = saved.get("death_save", "on")
+    for key in ("stop_before_exodus", "trace"):
+        values[key] = saved.get(key, OPTION_BY_KEY[key].default)
     return values
 
 
@@ -270,7 +284,7 @@ def apply_setting(key: str, value: str, asset_mgr: Any, audio: Any) -> None:
     value = _valid(key, value)
     if value is None:
         raise ValueError(f"bad value for setting {key!r}")
-    if key in ("look", "death_save"):
+    if key in ("look", "death_save", "stop_before_exodus", "trace"):
         return
     if key in ("music_on", "sfx_on"):
         if audio is not None:

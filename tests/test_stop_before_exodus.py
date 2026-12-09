@@ -30,8 +30,8 @@ def _gate(ctrl):
 
 
 def test_flag_parses():
-    assert parse_args(["--stop-before-exodus"]).stop_before_exodus
-    assert not parse_args([]).stop_before_exodus
+    assert parse_args(["--stop-before-exodus"]).stop_before_exodus == "on"
+    assert parse_args([]).stop_before_exodus is None  # the saved setting decides
 
 
 def test_stops_at_the_gate_once():

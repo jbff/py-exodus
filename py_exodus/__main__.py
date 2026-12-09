@@ -42,6 +42,7 @@ class GameApp:
         autoplay: bool = False,
         seed: int | None = None,
         trace: bool = False,
+        trace_dir: str | Path | None = None,
         tiles: str | None = None,
         music: str | None = None,
         dungeon: str | None = None,
@@ -114,16 +115,18 @@ class GameApp:
             audio=self.audio,
         )
 
-        from py_exodus.autoplay.tracer import RunTracer
-
-        # --trace: record the autoplay run (starts when autoplay is enabled,
-        # so F9-toggled runs are traced from the toggle on).
-        self.tracer: RunTracer | None = RunTracer(enabled=autoplay, seed=seed) if trace else None
-        self.autoplay = AutoPlayController(
-            enabled=autoplay,
-            tracer=self.tracer,
-        )
+        # --trace or Record autoplay: record the autoplay run (starts when
+        # autoplay is enabled, so F9-toggled runs are traced from the toggle
+        # on). ``trace_dir``: the folder (None: the traces folder beside the
+        # saves; --trace keeps its traces/ in the folder the game runs in).
+        self._seed = seed
+        self._trace_dir = trace_dir
+        self.tracer: Any = None
+        self.autoplay = AutoPlayController(enabled=autoplay)
+        self.set_trace(trace)
         self.autoplay.stop_before_exodus = stop_before_exodus
+        # The Autoplay Settings screen turns recording on or off from here.
+        self.state_machine.set_trace = self.set_trace
         self.state_machine.autoplay_controller = self.autoplay
         self.state_machine.autoplay_enabled = self.autoplay.enabled
         self.state_machine.autoplay_step_interval = self.autoplay.step_interval
@@ -152,6 +155,25 @@ class GameApp:
             self._end_trace("CRASHED" if not isinstance(exc, KeyboardInterrupt) else "QUIT", exc)
             raise
         self._end_trace("QUIT")
+
+    def set_trace(self, on: bool) -> None:
+        """Record autoplay runs from now on, or stop (the trace so far is
+        closed and kept). On, it starts with autoplay, or at once when
+        autoplay is already on."""
+        if not on:
+            if self.tracer is not None:
+                self._end_trace("STOPPED")
+                self.tracer = None
+                self.autoplay.tracer = None
+            return
+        if self.tracer is not None:
+            return
+        from py_exodus.autoplay.tracer import RunTracer
+        from py_exodus.paths import save_dir
+
+        out = Path(self._trace_dir) if self._trace_dir is not None else save_dir() / "traces"
+        self.tracer = RunTracer(enabled=self.autoplay.enabled, seed=self._seed, out_dir=out)
+        self.autoplay.tracer = self.tracer
 
     def _end_trace(self, default: str, exc: BaseException | None = None) -> None:
         if self._hangwatch is not None:
@@ -273,8 +295,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--trace",
-        action="store_true",
-        help="Record the autoplay run to traces/trace_<time>.jsonl.gz.",
+        action="store_const",
+        const="on",
+        default=None,
+        help="Record the autoplay run to traces/trace_<time>.jsonl.gz (Autoplay "
+        "Settings: Record autoplay, which writes beside the saves).",
     )
     parser.add_argument(
         "--tiles",
@@ -327,9 +352,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--stop-before-exodus",
-        action="store_true",
+        action="store_const",
+        const="on",
+        default=None,
         help="Autoplay stops at the Castle of Death's gate, so you play the final "
-        "fight and see the ending yourself (F9 resumes it).",
+        "fight and see the ending yourself (F9 resumes it). Autoplay Settings: "
+        "Stop at the Castle of Death.",
     )
     args = parser.parse_args(argv)
     from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
@@ -405,13 +433,14 @@ def main(argv: list[str] | None = None) -> None:
     cli_settings = resolve_args(args)
     app = GameApp(
         autoplay=args.autoplay,
-        trace=args.trace,
+        trace=args.trace == "on",
+        trace_dir="traces" if "trace" in cli_settings else None,
         tiles=args.tiles,
         music=args.music.lower() if args.music else None,
         dungeon=args.dungeon.lower() if args.dungeon else None,
         vignettes=args.vignettes.lower() if args.vignettes else None,
         font=args.font.lower() if args.font else None,
-        stop_before_exodus=args.stop_before_exodus,
+        stop_before_exodus=args.stop_before_exodus == "on",
         music_on=args.music_on == "on", sfx_on=args.sfx_on == "on",
     )
     app.state_machine.cli_settings = cli_settings

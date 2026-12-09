@@ -46,20 +46,79 @@ def test_start_screen_opens_autoplay_settings_and_esc_returns(pygame_setup, asse
 
 def test_no_raid_mode_setting(pygame_setup):
     """User 2026-12-09: autoplay raids the dungeons only; the Raid mode row
-    and --raid-strategy are gone, and the screen opens on its first party
-    action."""
+    and --raid-strategy are gone."""
     app = GameApp(headless=True, sound_enabled=False)
-    sm = app.state_machine
     assert not hasattr(app.autoplay, "raid_strategy")
     assert "raid_strategy" not in cfg.OPTION_BY_KEY
-    screen = AutoplaySettingsScreen(
-        asset_mgr=app.asset_mgr, audio=None, return_screen=sm.current_screen, manager=sm
-    )
-    assert screen.options == () and screen._row_count == len(screen.actions)
-    surface = pygame.Surface((960, 600))
-    screen.render(surface)  # no setting rows to measure: still draws
     with pytest.raises(SystemExit):
         parse_args(["--raid-strategy", "death-gulch"])
+
+
+def _autoplay_screen(app):
+    sm = app.state_machine
+    return AutoplaySettingsScreen(
+        asset_mgr=app.asset_mgr, audio=None, return_screen=sm.current_screen, manager=sm
+    )
+
+
+def test_stop_at_the_castle_row_sets_the_live_controller(pygame_setup):
+    """User 2026-12-09: what --stop-before-exodus does, in the menus too."""
+    app = GameApp(headless=True, sound_enabled=False)
+    screen = _autoplay_screen(app)
+    assert [o.key for o in screen.options] == ["stop_before_exodus", "trace"]
+    assert screen.values["stop_before_exodus"] == "off" and not app.autoplay.stop_before_exodus
+    _key(screen, pygame.K_RETURN)  # row 0
+    assert screen.values["stop_before_exodus"] == "on"
+    assert app.autoplay.stop_before_exodus
+    assert cfg.load_settings()["stop_before_exodus"] == "on"
+    screen.render(pygame.Surface((960, 600)))
+    # Kept for next time.
+    args = parse_args([])
+    cfg.resolve_args(args)
+    assert args.stop_before_exodus == "on"
+
+
+def test_record_autoplay_row_traces_beside_the_saves(pygame_setup):
+    """User 2026-12-09: what --trace does, in the menus; the trace goes in
+    the traces folder beside the saves, starting with autoplay."""
+    from py_exodus.paths import save_dir
+
+    app = GameApp(headless=True, sound_enabled=False)
+    screen = _autoplay_screen(app)
+    assert app.tracer is None and screen.values["trace"] == "off"
+    screen.selected_idx = 1
+    _key(screen, pygame.K_RETURN)
+    assert screen.values["trace"] == "on" and cfg.load_settings()["trace"] == "on"
+    assert app.tracer is not None and app.autoplay.tracer is app.tracer
+    assert app.tracer.path is None  # nothing written until autoplay starts
+    app.autoplay.enabled = True
+    app.tracer.activate()
+    path = app.tracer.path
+    assert path is not None and path.parent == save_dir() / "traces" and path.exists()
+    # Off: the trace so far is closed and kept, and nothing more is recorded.
+    _key(screen, pygame.K_RETURN)
+    assert app.tracer is None and app.autoplay.tracer is None
+    assert screen.values["trace"] == "off"
+    import gzip
+    import json
+
+    rows = [json.loads(line) for line in gzip.open(path, "rt")]
+    assert rows[-1]["t"] == "end" and rows[-1]["outcome"].startswith("STOPPED")
+
+
+def test_trace_flag_and_saved_setting():
+    """--trace wins for its run and keeps writing to traces/ where the game
+    runs; with no flag the saved setting decides."""
+    args = parse_args(["--trace"])
+    assert "trace" in cfg.resolve_args(args) and args.trace == "on"
+    cfg.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    cfg.save_settings({"trace": "on"})
+    args = parse_args([])
+    assert "trace" not in cfg.resolve_args(args) and args.trace == "on"
+    cfg.save_settings({})
+    args = parse_args([])
+    cfg.resolve_args(args)
+    assert args.trace == "off"
 
 
 def test_a_settings_file_naming_the_raid_mode_still_loads():
