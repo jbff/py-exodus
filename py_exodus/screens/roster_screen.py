@@ -112,8 +112,7 @@ class RosterScreen(BaseScreen):
         # Load or initialize active party. Gold and food live on each Character
         # record — there is no party-level seed pool. Party() is built with no
         # x/y override, so a fresh Journey starts at its default (44, 20).
-        if party is not None and party.members and party.is_party_dead():
-            party = None
+        # A dead party stays formed until it is dispersed (user 2026-12-09).
         self.party = party or Party(members=[])
         # LairWare FormPartyDialog (UltimaNew.c:128-134): while a party
         # exists ("(Party in use)") no other can be formed, and its members

@@ -573,8 +573,8 @@ def test_autosave_on_a_party_wipe_before_game_over(autosaving):
     """UltimaMain.c:2798-2810 (CheckAllDead): "ALL PLAYERS OUT!", then
     AutoSave writes party, roster and Sosaria before the resurrect-or-quit
     alert. The port saves the dead party before its game over; Journey
-    Onward then finds no living party and opens the empty roster (item 43),
-    no crash and no loop."""
+    Onward then finds no living party and opens the roster with the dead
+    party formed (user 2026-12-09), no crash and no loop."""
     from py_exodus.screens.roster_screen import RosterScreen
     from py_exodus.screens.start import StartScreen
 
@@ -587,7 +587,7 @@ def test_autosave_on_a_party_wipe_before_game_over(autosaving):
     assert all(m["hp"] == 0 for m in data["members"])
     sm.current_screen._start_journey()
     assert isinstance(sm.current_screen, RosterScreen)
-    assert sm.current_screen.party.members == []
+    assert sm.current_screen.party_formed and sm.current_screen.party.is_party_dead()
 
 
 def test_save_at_a_death_is_on_by_default(autosaving):
@@ -750,7 +750,8 @@ def test_after_victory_the_title_forgets_the_won_party(autosaving):
 def test_a_wipe_leaves_the_roster_dead(autosaving):
     """UltimaMain.c:2798-2810 (CheckAllDead) and 3254-3266 (HPSubtract) run
     PutRoster too: after a wipe the roster records of the party lie dead,
-    and Journey Onward (no living party) opens the roster showing them."""
+    and Journey Onward (no living party) opens the roster showing them, the
+    dead party still formed until it is dispersed (user 2026-12-09)."""
     from py_exodus.screens.roster_screen import RosterScreen
 
     p = _slotted_party()
@@ -763,7 +764,7 @@ def test_a_wipe_leaves_the_roster_dead(autosaving):
     assert disk[1].is_dead() and disk[2].is_dead()
     sm.current_screen._start_journey()
     scr = sm.current_screen
-    assert isinstance(scr, RosterScreen) and scr.party.members == []
+    assert isinstance(scr, RosterScreen) and scr.party_formed and scr.party.is_party_dead()
     assert {c.roster_slot: c.is_dead() for c in scr.roster} == {1: True, 2: True}
 
 

@@ -316,10 +316,12 @@ class StartScreen(BaseScreen):
             )
             else self.party
         )
-        if active_party is None and not self.game_over:
+        if active_party is None:
             # LairWare FormPartyDialog (UltimaNew.c:128-134): a saved party
             # in play is the existing party; the roster screen shows it and
-            # won't form another until it is dispersed (user ruling Q2).
+            # won't form another until it is dispersed (user ruling Q2). A
+            # wiped party too (user 2026-12-09): it stays formed, dead, until
+            # dispersed.
             active_party = self._load_saved_party()
         roster_scr = RosterScreen(
             party=active_party,
@@ -338,7 +340,8 @@ class StartScreen(BaseScreen):
 
     @staticmethod
     def _load_saved_party() -> Party | None:
-        """The living party in saves/party.json, if there is one."""
+        """The party in saves/party.json, living or dead, if there is one
+        (Journey Onward never resumes a dead one: saved_journey)."""
         try:
             from py_exodus.save_system import SaveSystem
 
@@ -350,9 +353,7 @@ class StartScreen(BaseScreen):
             party = Party.from_dict(SaveSystem.load_game_data(path))
         except Exception:
             return None
-        if not party.members or party.is_party_dead():
-            return None
-        return party
+        return party if party.members else None
 
     def _open_view(self) -> None:
         """LairWare's 'R': the View (Demo()) until a key."""

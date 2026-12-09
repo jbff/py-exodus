@@ -230,10 +230,11 @@ def test_game_over_manage_party_starts_with_empty_party(
     assert len(start.next_screen.party.members) == 0
 
 
-def test_journey_onward_with_all_dead_save_falls_back_to_empty_roster(
+def test_journey_onward_with_all_dead_save_opens_the_roster_with_it_formed(
     pygame_setup, asset_mgr, monkeypatch, tmp_path
 ):
-    """Item 43: Journey Onward with an all-dead on-disk save must fall back to an empty RosterScreen."""
+    """Journey Onward never resumes an all-dead save: it opens the roster,
+    where the dead party stays formed until dispersed (user 2026-12-09)."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.roster_screen import RosterScreen
@@ -248,13 +249,20 @@ def test_journey_onward_with_all_dead_save_falls_back_to_empty_roster(
     start._start_journey()
 
     assert isinstance(start.next_screen, RosterScreen)
-    assert len(start.next_screen.party.members) == 0
+    roster = start.next_screen
+    assert len(roster.party.members) == 1 and roster.party.is_party_dead()
+    assert roster.party_formed
+    roster._embark()  # a formed party can't embark: disperse it first
+    assert "Party in use! Disperse it first with [X]." in roster.text_log.history
+    roster._disperse_party()
+    assert roster.party.members == [] and not roster.party_formed
 
 
-def test_roster_screen_ignores_dead_party_argument(
+def test_roster_screen_keeps_a_dead_party_formed(
     pygame_setup, asset_mgr, monkeypatch, tmp_path
 ):
-    """Item 43: RosterScreen passed an all-dead party initializes an empty party instead."""
+    """User 2026-12-09: a dead party stays formed on the roster screen
+    until it is dispersed."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.roster_screen import RosterScreen
@@ -264,7 +272,7 @@ def test_roster_screen_ignores_dead_party_argument(
     assert dead_party.is_party_dead()
 
     scr = RosterScreen(party=dead_party, asset_mgr=asset_mgr)
-    assert len(scr.party.members) == 0
+    assert len(scr.party.members) == 1 and scr.party_formed
 
 
 def test_journey_onward_without_game_over_reads_disk_save(pygame_setup, monkeypatch, tmp_path):
