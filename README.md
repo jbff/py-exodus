@@ -107,7 +107,6 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--vignettes NAME` | Event pictures: `ours` (default) or `c64` (the C64's scenes). |
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the run to `traces/` for debugging autoplay. |
-| `--debug` | Enable the cheat menu (`F10`). |
 
 `NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and **Autoplay Settings** sets the raid mode and can create a new party in one press (standard, randomish or truly random): the party you had goes back to the roster, and nothing is created if the roster has no room for four more; all settings are kept for next time, and a flag on the command line wins for that run.
 
@@ -118,7 +117,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 - **`Space`** passes a turn, in a fight too. **`Enter`/`Space`** confirm, **`Esc`** cancels.
 - **`TAB`** (or `F2`): Auto-Combat on or off.
 - **`F9`:** Full Autoplay on or off; `[` and `]` change its speed. **`F8`:** autoplay until the next goal, then stop.
-- **`F10`** (with `--debug`): cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.
+- **`F10`**: cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.
 
 **Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save at a death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Nothing is saved while autoplay is on.
 

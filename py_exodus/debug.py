@@ -1,4 +1,8 @@
-"""The ``--debug`` cheat menu (F10); runtime-only state.
+"""The cheat menu (F10); runtime-only state.
+
+F10 opens it on any game screen. There was a ``--debug`` flag that had to be
+given first; the user dropped it on 2026-12-09, since every cheat starts off
+and is turned on in the menu anyway.
 
 Grew out of the GBC port's ``u3/cheat.c:414-825`` ``docheat`` menu. Since
 2026-12-02 it keeps only what a real player would want: four toggles
@@ -19,13 +23,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
-
-#: Master debug switch, set from the ``--debug`` CLI flag (``__main__.py``).
-#: Only gates the MENU — the effect sites check ``CHEATS`` directly, so a
-#: toggle keeps working once set (and all toggles default False in a fresh
-#: process, the same "off unless asked for" posture GBC ships with).
-DEBUG_MODE: bool = False
-
 
 @dataclass
 class CheatState:
@@ -54,12 +51,6 @@ class CheatState:
 #: The single instance the effect sites read; tests mutate it directly and
 #: reset in the fixture teardown.
 CHEATS = CheatState()
-
-
-def set_debug(enabled: bool) -> None:
-    """Set the master debug switch from the parsed ``--debug`` flag."""
-    global DEBUG_MODE
-    DEBUG_MODE = bool(enabled)
 
 
 def blocks_poison() -> bool:
@@ -100,9 +91,6 @@ def open_cheat_menu(text_log: Any, party: Any = None) -> None:
     and the prompt asks again, so one visit can set several cheats. Esc
     closes it.
     """
-    if not DEBUG_MODE:
-        return
-
     for idx, (label, desc, attr) in enumerate(_MENU_ITEMS):
         state = "ON" if getattr(CHEATS, attr) else "OFF"
         text_log.add_message(f"{idx + 1}. {label} - {desc} [{state}]")

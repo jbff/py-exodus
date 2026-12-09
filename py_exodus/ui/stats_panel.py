@@ -436,7 +436,7 @@ class StatsPanel:
             for idx, (label, _, attr) in enumerate(_dbg._MENU_ITEMS)
             if getattr(_dbg.CHEATS, attr, False)
         ]
-        if not (_dbg.DEBUG_MODE or active_cheats):
+        if not active_cheats:
             return
         if curr_y + f_text.get_linesize() > target_rect.bottom:
             return

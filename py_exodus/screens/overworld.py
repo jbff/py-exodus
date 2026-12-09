@@ -606,10 +606,10 @@ class OverworldScreen(BaseScreen):
         if self.text_log.handle_scroll_key(event.key):
             return
 
-        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat harness
-        # (GBC cheat.c:768-825 docheat) — F10 opens the cheat menu, only
-        # when the game runs with --debug. Non-debug F10 stays inert.
-        if debug.DEBUG_MODE and event.key == pygame.K_F10:
+        # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
+        # Every cheat starts off and is never saved (user 2026-12-09: no
+        # --debug flag; the menu itself is the opt-in).
+        if event.key == pygame.K_F10:
             debug.open_cheat_menu(self.text_log, self.party)
             return
 

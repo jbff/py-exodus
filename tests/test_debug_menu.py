@@ -1,12 +1,12 @@
-"""The --debug F10 cheat menu (grew out of GBC cheat.c:414-825 docheat).
+"""The F10 cheat menu (grew out of GBC cheat.c:414-825 docheat).
 
 Since 2026-12-02: NOFIGHT (surface and dungeon), NOHURT (also no poison),
 FULL MP, SUPPLIES (keys, gems, torches, powder, food) and the one-shot
 HEAL ALL. The menu asks again after each answer until Esc.
 
 The cheat state is runtime-only: nothing may reach a ``to_dict()``/save path
-(tested below). The ``--debug`` flag parse is factored into
-``py_exodus.__main__.parse_args`` so these tests never boot the game loop.
+(tested below). F10 opens the menu with no command-line flag (user
+2026-12-09: ``--debug`` removed).
 """
 from __future__ import annotations
 
@@ -37,10 +37,9 @@ def text_log() -> TextLog:
 
 @pytest.fixture
 def cheat_state():
-    """Snapshot and restore the module flag + CHEATS singleton around a test."""
-    saved = (debug.DEBUG_MODE, dataclasses.replace(debug.CHEATS))
+    """Snapshot and restore the CHEATS singleton around a test."""
+    state = dataclasses.replace(debug.CHEATS)
     yield debug.CHEATS
-    debug.DEBUG_MODE, state = saved
     for f in dataclasses.fields(debug.CHEATS):
         setattr(debug.CHEATS, f.name, getattr(state, f.name))
 
@@ -83,23 +82,16 @@ def make_party() -> Party:
     return Party(members, x=10, y=10, transport=Transport.FOOT)
 
 
-class TestDebugFlagParse:
-    def test_parse_args_debug_flag_sets_true(self) -> None:
-        assert parse_args(["--debug"]).debug is True
-
-    def test_parse_args_default_off(self) -> None:
-        assert parse_args([]).debug is False
-
-    def test_set_debug_sets_module_flag(self, cheat_state: Any) -> None:
-        debug.set_debug(True)
-        assert debug.DEBUG_MODE is True
-        debug.set_debug(False)
-        assert debug.DEBUG_MODE is False
+class TestNoDebugFlag:
+    def test_the_debug_flag_is_gone(self) -> None:
+        assert not hasattr(parse_args([]), "debug")
+        with pytest.raises(SystemExit):
+            parse_args(["--debug"])
+        assert not hasattr(debug, "DEBUG_MODE") and not hasattr(debug, "set_debug")
 
 
 class TestCheatMenu:
     def test_menu_lists_the_five_items(self, text_log: TextLog, cheat_state: Any) -> None:
-        debug.DEBUG_MODE = True
         debug.open_cheat_menu(text_log)
         assert text_log.history[-5:] == [
             "1. NOFIGHT - MONSTERS NEVER ATTACK [OFF]",
@@ -112,7 +104,6 @@ class TestCheatMenu:
 
     def test_removed_cheats_are_gone(self, text_log: TextLog, cheat_state: Any) -> None:
         """2026-12-02: XRAY, NOBLOCK, NOCLASS, PEER and MAXALL were removed."""
-        debug.DEBUG_MODE = True
         debug.open_cheat_menu(text_log)
         blob = "\n".join(text_log.history)
         for label in ("XRAY", "NOBLOCK", "NOCLASS", "PEER", "MAX", "MUSIC", "AUTO WIN"):
@@ -121,18 +112,9 @@ class TestCheatMenu:
         assert names == {"nofight", "nohurt", "full_mp", "supplies"}
         assert not hasattr(debug, "max_all")
 
-    def test_menu_opens_only_in_debug_mode(self, text_log: TextLog, cheat_state: Any) -> None:
-        debug.DEBUG_MODE = False
-        debug.open_cheat_menu(text_log)
-        assert not text_log.is_waiting_for_input
-        debug.DEBUG_MODE = True
-        debug.open_cheat_menu(text_log)
-        assert text_log.is_waiting_for_input
-
     def test_digit_toggles_then_resets(self, text_log: TextLog, cheat_state: Any) -> None:
         """One menu visit: FULL MP on, then off, echoed each time."""
         assert debug.CHEATS.full_mp is False
-        debug.DEBUG_MODE = True
         debug.open_cheat_menu(text_log)
         text_log.submit_input("3")
         assert debug.CHEATS.full_mp is True
@@ -145,7 +127,6 @@ class TestCheatMenu:
     def test_several_cheats_in_one_visit_until_esc(
         self, text_log: TextLog, cheat_state: Any
     ) -> None:
-        debug.DEBUG_MODE = True
         debug.open_cheat_menu(text_log)
         listed = len(text_log.history)
         for key in ("1", "2", "4"):
@@ -161,7 +142,6 @@ class TestCheatMenu:
         assert debug.CHEATS.supplies is True
 
     def test_escape_cancels_without_change(self, text_log: TextLog, cheat_state: Any) -> None:
-        debug.DEBUG_MODE = True
         saved = dataclasses.replace(debug.CHEATS)
         debug.open_cheat_menu(text_log)
         text_log.handle_escape()
@@ -171,7 +151,6 @@ class TestCheatMenu:
     def test_invalid_entry_changes_nothing_and_asks_again(
         self, text_log: TextLog, cheat_state: Any
     ) -> None:
-        debug.DEBUG_MODE = True
         party = make_party()
         party.members[0].hp = 1
         saved = dataclasses.replace(debug.CHEATS)
@@ -286,10 +265,9 @@ class TestFullMp:
 
 
 class TestCheatMenuViaF10:
-    def test_f10_opens_menu_in_debug_mode(
+    def test_f10_opens_the_menu(
         self, asset_mgr: AssetManager, cheat_state: Any
     ) -> None:
-        debug.DEBUG_MODE = True
         o = OverworldScreen(
             party=make_party(),
             map_id=0,
@@ -300,23 +278,6 @@ class TestCheatMenuViaF10:
         )
         o.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F10, unicode=""))
         assert o.text_log.is_waiting_for_input
-
-    def test_f10_is_inert_without_debug(
-        self, asset_mgr: AssetManager, cheat_state: Any
-    ) -> None:
-        debug.DEBUG_MODE = False
-        o = OverworldScreen(
-            party=make_party(),
-            map_id=0,
-            asset_mgr=asset_mgr,
-            start_x=10,
-            start_y=10,
-            random_encounters=False,
-        )
-        saved = dataclasses.replace(debug.CHEATS)
-        o.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F10, unicode=""))
-        assert o.text_log.is_waiting_for_input is False
-        assert debug.CHEATS == saved
 
 
 class TestCheatNeverSaved:
@@ -475,7 +436,6 @@ class TestNohurtPoison:
 
         party = make_party()
         party.members[1].status = Status.POISONED
-        debug.DEBUG_MODE = True
         debug.open_cheat_menu(text_log, party)
         text_log.submit_input("2")
         assert debug.CHEATS.nohurt is True
@@ -586,7 +546,6 @@ class TestHealAll:
             ]
 
         before = frozen()
-        debug.DEBUG_MODE = True
         debug.open_cheat_menu(text_log, party)
         text_log.submit_input("5")
         assert text_log.history[-1] == "HEAL ALL: everyone revived, cured and healed."

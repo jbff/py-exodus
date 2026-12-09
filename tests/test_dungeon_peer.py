@@ -39,9 +39,8 @@ def pygame_setup():
 
 @pytest.fixture
 def cheat_state():
-    saved = (debug.DEBUG_MODE, dataclasses.replace(debug.CHEATS))
+    state = dataclasses.replace(debug.CHEATS)
     yield debug.CHEATS
-    debug.DEBUG_MODE, state = saved
     for f in dataclasses.fields(debug.CHEATS):
         setattr(debug.CHEATS, f.name, getattr(state, f.name))
 

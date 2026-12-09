@@ -290,10 +290,10 @@ class CombatScreen(BaseScreen):
                 self._log_turn_marker()
             return
 
-        # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat harness
-        # (GBC cheat.c:768-825 docheat) — F10 opens the cheat menu in
-        # --debug mode only; non-debug F10 stays inert.
-        if debug.DEBUG_MODE and event.key == pygame.K_F10:
+        # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
+        # Every cheat starts off and is never saved (user 2026-12-09: no
+        # --debug flag; the menu itself is the opt-in).
+        if event.key == pygame.K_F10:
             debug.open_cheat_menu(self.text_log, self.party)
             return
 

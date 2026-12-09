@@ -8,7 +8,6 @@ from typing import Any
 
 import pygame
 
-from py_exodus import debug
 from py_exodus.assets import AssetManager
 from py_exodus.audio import DEFAULT_SOUNDTRACK, AudioManager, set_cue_sink
 from py_exodus.autoplay import AutoPlayController
@@ -261,19 +260,12 @@ class GameApp:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI flags.
 
-    ``--debug`` enables the debug cheat harness (``py_exodus.debug``):
-    F10 then opens the cheat menu on the game screens
-    (USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat harness
-    (GBC cheat.c:414-825 docheat/domaxall)).
+    F10 opens the cheat menu on the game screens with no flag (user
+    2026-12-09: ``--debug`` removed; see ``py_exodus.debug``).
     """
     parser = argparse.ArgumentParser(
         prog="py-exodus",
         description="Ultima III: Exodus (python port)",
-    )
-    parser.add_argument(
-        "--debug",
-        action="store_true",
-        help="Enable the debug cheat harness (F10 opens the cheat menu).",
     )
     parser.add_argument(
         "--autoplay",
@@ -371,7 +363,6 @@ def main(argv: list[str] | None = None) -> None:
     # the ] / [ speed keys change how many frames run between steps, so a
     # seed never replayed a live run. Use --trace to record one; headless
     # batches (fixed frame time) remain seed-reproducible.
-    debug.set_debug(args.debug)
     if args.tiles is not None:
         from py_exodus.assets import LAIRWARE_TILESETS, tileset_listing
 

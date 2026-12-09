@@ -39,7 +39,7 @@ F4) Quick-reference cards of the Wizard and Cleric spells (Tab switches between 
 Tab / F2) Toggle tactical Auto-Combat on or off during battle.
 F9) Toggle autonomous Full Autoplay (Watch Mode) on or off.
 [ / ]) Decrease ([) or increase (]) Autoplay step speed while Autoplay is active.
-F10) Debug tools (only active when launched with --debug).
+F10) Cheats: no fights, no damage, full MP, endless supplies, heal all. All start off and are never saved.
 
 Ultima III Exodus
 The Third Age of Darkness
