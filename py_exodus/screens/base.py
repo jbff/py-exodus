@@ -241,6 +241,8 @@ class BaseScreen(ABC):
             # (Ambrosia's goal is the Cards, not Sosaria's level-ups).
             goal_map_id=getattr(getattr(src, "game_map", None), "id", None) or map_id,
             manager=self.manager,
+            # Only combat has a member whose turn it is (user 2026-12-09).
+            show_active=bool(getattr(self, "shows_active_member", False)),
         )
 
     def _render_ztats(self, surface: pygame.Surface, pane: int) -> None:

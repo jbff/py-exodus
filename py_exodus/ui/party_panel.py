@@ -348,12 +348,15 @@ class PartyPanel:
 
     def render(self, surface, party, rect, *, autoplay=False, auto_combat=False,
                step_interval=None, location_text=None, goal=None, sky=None,
-               subgoal=None, scale=None, spread=None, one_goal=False) -> int:
+               subgoal=None, scale=None, spread=None, one_goal=False,
+               show_active=False) -> int:
         """Draw the panel; returns the y below its last block. ``goal`` is
         the planner's goal (shown as the next goal while autoplay is off),
         ``subgoal`` autoplay's (autoplay.subgoal.Subgoal), ``one_goal``
         F8's mode (autoplay stops when the goal changes). ``scale`` and
-        ``spread`` (extra pixels between blocks) default to fit()'s."""
+        ``spread`` (extra pixels between blocks) default to fit()'s.
+        ``show_active`` lights the member whose turn it is: in combat only
+        (user 2026-12-09)."""
         if scale is None or spread is None:
             fit_scale, fit_spread = fit(self, party, rect)
             scale = fit_scale if scale is None else scale
@@ -368,7 +371,7 @@ class PartyPanel:
         inner = pygame.Rect(rect.x + pad, 0, rect.width - 2 * pad, 0)
 
         for i, m in enumerate(party.members):
-            y = self._member(surface, m, i == party.active_member_index, inner, y,
+            y = self._member(surface, m, show_active and i == party.active_member_index, inner, y,
                              f_name, f_body, f_small, line_h) + self._px(6, 3) + spread
 
         # Party supplies

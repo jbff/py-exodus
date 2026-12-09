@@ -174,6 +174,7 @@ class StatsPanel:
         goal_map_id: int | str | None = None,
         one_goal: bool = False,
         manager: object | None = None,
+        show_active: bool = False,
     ) -> None:
         """Render party status sidebar to surface. ``sky`` (wind, moons,
         aura) adds the sky row where the screen shows one; ``subgoal`` is
@@ -252,7 +253,7 @@ class StatsPanel:
                     surface, party, target_rect, autoplay=autoplay, auto_combat=auto_combat,
                     step_interval=step_interval, location_text=location_text, goal=goal,
                     sky=sky, subgoal=subgoal if autoplay else None,
-                    one_goal=bool(one_goal and autoplay),
+                    one_goal=bool(one_goal and autoplay), show_active=show_active,
                 )
                 # Taller than the fit measured (a long gear name wrapped):
                 # one size down, drawn again.
@@ -272,7 +273,7 @@ class StatsPanel:
             # equipment listings down to the mark/card rows.
             if member_inspect_index is None:
                 for i, pm in enumerate(party.members):
-                    is_active = (i == party.active_member_index)
+                    is_active = show_active and i == party.active_member_index
                     marker = ">" if is_active else " "
 
                     # Status abbreviation

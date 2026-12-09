@@ -135,6 +135,11 @@ class CombatScreen(BaseScreen):
             WorldRenderer(asset_mgr) if asset_mgr is not None else None
         )
         self.stats_panel = StatsPanel(asset_mgr=self.asset_mgr)
+        # The C64 tiles' turn blink (_c64_turn_blink): whose and since when.
+        self._blink_member: int | None = None
+        self._blink_clock = 0.0
+        # The party panel lights the member whose turn it is: only here.
+        self.shows_active_member = True
         self.text_log = TextLog(
             max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None)
         )
@@ -823,6 +828,7 @@ class CombatScreen(BaseScreen):
         self.check_party_death()
 
     def update(self, dt: float) -> None:
+        self._blink_clock += dt
         # The wind does not blow in a fight: the C64 calls it only from the
         # main loop's key wait ($509D), never in combat (user ruling
         # 2026-12-05; LairWare's gUpdateWhere 3 kept it running).
@@ -1087,6 +1093,24 @@ class CombatScreen(BaseScreen):
                 txt = font.render(dm["name"][:1], True, EGA_WHITE)
                 surface.blit(txt, (px + 3, py + 1))
 
+    def _c64_tiles(self) -> bool:
+        return str(getattr(self.asset_mgr, "tileset", None) or "").lower() == "c64"
+
+    def _c64_turn_blink(self, p_idx: int) -> bool:
+        """True while the active member's tile gives way to the tile under it.
+
+        C64 $7FC7-$7FE9 (as LairWare's key loop, UltimaSpellCombat.c:948-957):
+        each pass of the turn's key wait adds $40 to $4D (from $C0), and when
+        it wraps to 0, one pass in four and the first, the arena gets the
+        tile under the member ($99A8,X); the other three the member
+        ($99AC,X). A pass is the wait's tick (realtime.SURFACE_TICK_SECONDS),
+        counted from when the turn came to this member."""
+        from py_exodus.world import realtime
+
+        if self._blink_member != p_idx:
+            self._blink_member, self._blink_clock = p_idx, 0.0
+        return int(self._blink_clock / realtime.SURFACE_TICK_SECONDS) % 4 == 0
+
     def _render_players(self, surface: pygame.Surface) -> None:
         font = get_hud_font(size=12)
         for p_idx, (px, py) in self.arena.player_positions.items():
@@ -1096,6 +1120,8 @@ class CombatScreen(BaseScreen):
             screen_x = px * TILE_SIZE
             screen_y = py * TILE_SIZE
             is_active = (p_idx == self.arena.active_party_member_idx)
+            if is_active and self._c64_tiles() and self._c64_turn_blink(p_idx):
+                continue  # the tile under the member shows for this pass
 
             blitted = False
             if self.asset_mgr is not None and member is not None:
@@ -1116,8 +1142,9 @@ class CombatScreen(BaseScreen):
                 txt = font.render(char_label, True, EGA_BLACK)
                 surface.blit(txt, (screen_x + 4, screen_y + 1))
 
-            # Highlight active member with yellow border
-            if is_active:
+            # Whose turn it is: with the C64 tiles the member blinks as on
+            # the C64 (_c64_turn_blink); with the others, a yellow border.
+            if is_active and not self._c64_tiles():
                 pygame.draw.rect(
                     surface,
                     EGA_YELLOW,

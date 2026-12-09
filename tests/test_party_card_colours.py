@@ -209,3 +209,52 @@ def test_gear_shows_in_title_case_on_the_cards():
     w, a = weapon_titles(), armour_titles()
     assert (w["BOW"], w["SWORD_2H"], w["SWORD_P2"], w["EXOTIC"]) == ("Bow", "2-H Sword", "+2 Sword", "Exotic")
     assert (a["LEATHER"], a["PLATE_P2"], a["EXOTIC"]) == ("Leather", "+2 Plate", "Exotic")
+
+
+def _name_colours(show_active):
+    seen = []
+    real = pp.get_hud_font(size=14)
+
+    class _Recorder:
+        def get_linesize(self):
+            return real.get_linesize()
+
+        def size(self, text):
+            return real.size(text)
+
+        def render(self, text, aa, color, *a):
+            seen.append((text, tuple(color)[:3]))
+            return real.render(text, aa, color, *a)
+
+    party = Party([PartyMember(Character(n, Sex.MALE, Race.HUMAN, Profession.FIGHTER))
+                   for n in ("ANNA", "BORIS")])
+    party.active_member_index = 1
+    pp.PartyPanel(font=_Recorder()).render(pygame.Surface((432, 600)), party,
+                                           pygame.Rect(0, 0, 432, 600), show_active=show_active)
+    return dict(c for c in seen if c[0] in ("ANNA", "BORIS"))
+
+
+def test_only_combat_lights_the_member_whose_turn_it_is(pygame_setup):
+    """User 2026-12-09: out of combat no member is "active"."""
+    assert _name_colours(False) == {"ANNA": pp.WHITE, "BORIS": pp.WHITE}
+    assert _name_colours(True) == {"ANNA": pp.WHITE, "BORIS": pp.GOLDEN}
+
+
+def test_c64_tiles_blink_the_member_whose_turn_it_is():
+    """C64 $7FC7-$7FE9: the tile under the member one pass in four, the
+    first; the member the other three. A new member starts the count."""
+    from types import SimpleNamespace
+
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.realtime import SURFACE_TICK_SECONDS as T
+
+    scr = SimpleNamespace(_blink_member=None, _blink_clock=0.0)
+    blink = lambda i: CombatScreen._c64_turn_blink(scr, i)  # noqa: E731
+    assert blink(0)  # the first pass shows the floor
+    shown = []
+    for k in range(8):
+        scr._blink_clock = (k + 0.5) * T
+        shown.append(blink(0))
+    assert shown == [True, False, False, False] * 2
+    scr._blink_clock = 2.5 * T
+    assert blink(1) and scr._blink_clock == 0.0  # the next member starts afresh
