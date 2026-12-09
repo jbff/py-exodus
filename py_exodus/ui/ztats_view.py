@@ -89,8 +89,6 @@ def gear_chips(counts: dict, enum_cls: type, names: dict, readied: Any) -> list[
         if kind == none or (n <= 0 and kind != readied):
             continue
         label = names.get(kind.name, _title(kind))
-        if kind.name == "EXOTIC":
-            label = "Exotic"
         chips.append((label + (f" ×{n}" if n > 1 else ""), kind == readied))
     return chips
 

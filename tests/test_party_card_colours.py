@@ -36,7 +36,7 @@ def test_values_are_coloured_and_labels_quiet(pygame_setup, monkeypatch):
     drawn = _drawn(monkeypatch)
     assert drawn["HP"] == pp.LABEL and drawn["Food"] == pp.LABEL
     assert drawn["150/150"] == pp.health_colours(1.0)[1]
-    assert drawn["S"] == pp.STAT_LETTER["S"] and drawn["W"] == pp.STAT_LETTER["W"]
+    assert drawn["Str"] == pp.STAT_LABEL["Str"] and drawn["Wis"] == pp.STAT_LABEL["Wis"]
     # No magic: the MP column keeps its place, label and dash dimmed.
     assert drawn["MP"] == pp.NO_MP and drawn["—"] == pp.NO_MP
 
@@ -113,16 +113,18 @@ def test_card_fields_start_at_the_same_x_on_every_card(pygame_setup, monkeypatch
     party = _mixed_party(late)
     cards = _positions(monkeypatch, party, width, height)
     assert len(cards) == 4
-    for label in ("HP", "MP", "Food", "Gold", "S", "D", "I", "W", "XP"):
+    for label in ("HP", "MP", "Food", "XP", "Str", "Dex", "Int", "Wis", "Gold"):
         assert len({_starts(c, label) for c in cards}) == 1, label
-    for label in ("Food", "Gold", "S", "D", "I", "W", "XP"):
+    for label in ("Food", "XP", "Str", "Dex", "Int", "Wis", "Gold"):
         assert len({_ends_after(c, label) for c in cards}) == 1, label
-    # Left to right and never overlapping.
+    # Left to right and never overlapping; XP and gold end together at the
+    # card's right edge, under the level.
     for c in cards:
-        xs = [_starts(c, label) for label in ("HP", "MP", "Food", "Gold")]
-        assert xs == sorted(xs) and _ends_after(c, "Food") < _starts(c, "Gold")
-        xs = [_starts(c, label) for label in ("S", "D", "I", "W", "XP")]
-        assert xs == sorted(xs)
+        xs = [_starts(c, label) for label in ("HP", "MP", "Food", "XP")]
+        assert xs == sorted(xs) and _ends_after(c, "Food") < _starts(c, "XP")
+        xs = [_starts(c, label) for label in ("Str", "Dex", "Int", "Wis", "Gold")]
+        assert xs == sorted(xs) and _ends_after(c, "Wis") < _starts(c, "Gold")
+    assert len({_ends_after(c, label) for c in cards for label in ("XP", "Gold")}) == 1
 
 
 def test_hp_and_mp_values_line_up_on_the_slash(pygame_setup, monkeypatch):

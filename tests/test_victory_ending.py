@@ -276,11 +276,14 @@ def test_the_fourth_card_flickers_then_song_ten_and_the_congratulations(pygame_s
     # LairWare's order: the flicker, then the song and the words
     assert "alive" not in audio.music
     assert "CONGRATULATIONS" not in " ".join(town.text_log.history)
+    # The castle's random ball may already have sounded a hit (a turn
+    # passes on entering): count the card's own.
+    before = audio.sfx.count("u3_hit")
     for _ in range(200):
         if scr.phase != "card":
             break
         sm.update(FRAME)
-    assert scr.phase == "flash" and audio.sfx.count("u3_hit") == 10
+    assert scr.phase == "flash" and audio.sfx.count("u3_hit") - before == 10
     assert audio.music[-1] == "alive"  # song 10, UltimaMisc.c:2362
     log = " ".join(town.text_log.history)
     assert (

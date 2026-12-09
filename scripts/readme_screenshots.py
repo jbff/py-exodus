@@ -1,6 +1,6 @@
 """Render the README screenshots into docs/screenshots/ (headless).
 
-    uv run python scripts/readme_screenshots.py [--seed 1]
+    uv run python scripts/readme_screenshots.py [--seed 25]
 
 - intro.png: the intro during the duel, under the title art.
 - view.png: the View, LairWare's demo strip under the title.
@@ -283,7 +283,7 @@ def _book(am, chapter: int | None) -> pygame.Surface:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--seed", type=int, default=25)
     ap.add_argument("--sosaria-frame", type=int, default=184_500)
     ap.add_argument("--dungeon-frame", type=int, default=100_500)
     ap.add_argument("--only", help="comma-separated shot names to write (default: all)")

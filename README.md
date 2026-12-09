@@ -26,7 +26,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | Sosaria | A dungeon |
 |---|---|
-| ![Sosaria: the party in the grassland with two orcs closing in, beside the party panel](docs/screenshots/sosaria.png) | ![The Dungeon of Fire: a torchlit stone corridor with a ladder ahead](docs/screenshots/dungeon.png) |
+| ![Sosaria: the party on the coast by a town, a skeleton to the north, beside the party panel](docs/screenshots/sosaria.png) | ![Dardin's Pit: a torchlit stone corridor with a ladder ahead](docs/screenshots/dungeon.png) |
 
 | Sosaria, C64 original | A dungeon, C64 original |
 |---|---|

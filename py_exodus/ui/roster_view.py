@@ -129,10 +129,7 @@ def best_gear(prof: Profession) -> tuple[WeaponType, ArmorType]:
 
 
 def gear_name(kind: Any, names: dict) -> str:
-    key = getattr(kind, "name", "NONE")
-    if key == "EXOTIC":
-        return "Exotic"
-    return names.get(key, words(kind))
+    return names.get(getattr(kind, "name", "NONE"), words(kind))
 
 
 # -- drawing helpers -------------------------------------------------------

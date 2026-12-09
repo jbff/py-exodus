@@ -1,8 +1,13 @@
 """The right-hand party panel (approved mockup, 2026-11-22).
 
-Framed member cards on top (name, race/class/sex/level in words, HP/MP bars,
-food, gold, stats, experience, readied weapon and worn armor, a status edge
-and tag; every field in a fixed column, so the cards line up), then the party's supplies, the quest chips (marks, cards, exotics)
+Framed member cards on top, every field in a fixed column so the cards line
+up (user 2026-12-09):
+
+    NAME [TAG]                                Race Class · Sex · Lv 25
+    HP ▬▬ 9,999/9,999   MP ▬▬ 99/99         Food 9,999      XP 9,999
+    Str 99  Dex 99  Int 99  Wis 99    2-H-SWD · +2 PLATE  Gold 9,999
+
+with a status edge and tag; then the party's supplies, the quest chips (marks, cards, exotics)
 and location / turn / autoplay (with its goal) / autocombat.
 """
 from __future__ import annotations
@@ -48,7 +53,7 @@ FOOD_LOW = (255, 110, 90)
 FOOD_LOW_BELOW = 100
 GOLD_TEXT = (255, 216, 74)
 XP_TEXT = (150, 220, 230)
-STAT_LETTER = {"S": (255, 120, 100), "D": (120, 230, 120), "I": (110, 170, 255), "W": (200, 150, 255)}
+STAT_LABEL = {"Str": (255, 120, 100), "Dex": (120, 230, 120), "Int": (110, 170, 255), "Wis": (200, 150, 255)}
 
 
 def health_colours(frac: float) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
@@ -388,32 +393,41 @@ class PartyPanel:
 
     def _card_columns(self, f_body, w, gap):
         """Where each field of a member card starts, measured on the widest
-        late-game values (HP 9,999/9,999, MP 99/99, food and gold 9,999,
-        stats 99, XP 9,999), so the fields line up across the cards whatever
-        each member holds. Row 2's columns are spread out to fill the card
-        (gold ends at its right edge); row 3's sit a gap apart, the gear
-        after them. Offsets are from the card's text x."""
+        late-game values (HP 9,999/9,999, MP 99/99, food, gold and XP 9,999,
+        stats 99), so the fields line up across the cards whatever each
+        member holds. Numbers are measured in the widest digit (Barlow's
+        digits differ in width). Row 2: HP and MP from the left, food spread
+        between, XP ending at the card's right edge under the level. Row 3:
+        the stats a gap apart, the gear after them, gold ending at the right
+        edge. Offsets are from the card's text x."""
         tw = lambda t: _text_w(f_body, t)  # noqa: E731
         lg = gap - gap // 2  # a label's gap to its value (the flow's tight)
         bar_w, bar_h = self._px(50, 24, grow=False), self._px(9, 6, grow=False)
-        num, slash, two = tw("9,999"), tw("/"), tw("99")
+        digit = max(tw(d) for d in "0123456789")
+        num, slash, two = 4 * digit + tw(","), tw("/"), 2 * digit
         hp = tw("HP") + lg + bar_w + gap + num + slash + num
         mp = tw("MP") + lg + bar_w + gap + two + slash + two
         food = tw("Food") + lg + num
-        gold = tw("Gold") + lg + num
-        slack = w - hp - mp - food - gold
+        xp = tw("XP") + lg + num
+        slack = w - hp - mp - food - xp
         if slack < 3 * gap:  # the columns would touch: fit() takes a smaller size
             self._too_wide = True
         sep = max(2, slack // 3)
-        row2 = {"HP": 0, "MP": hp + sep, "Food": hp + mp + 2 * sep, "Gold": w - gold}
-        stat_lg = lg + self._px(2, 1)  # a stat letter's gap to its value
+        row2 = {"HP": 0, "MP": hp + sep, "Food": hp + mp + 2 * sep, "XP": w - xp}
         row3, x = {}, 0
-        for label, width in (("S", two), ("D", two), ("I", two), ("W", two), ("XP", num)):
+        for label in STAT_LABEL:
             row3[label] = x
-            x += tw(label) + stat_lg + width + gap
+            x += tw(label) + lg + two + gap
         row3["gear"] = x + gap // 2
-        return SimpleNamespace(row2=row2, row3=row3, lg=lg, stat_lg=stat_lg, gap=gap, bar_w=bar_w, bar_h=bar_h,
+        row3["Gold"] = w - tw("Gold") - lg - num
+        return SimpleNamespace(row2=row2, row3=row3, lg=lg, gap=gap, bar_w=bar_w, bar_h=bar_h,
                                num=num, two=two, slash=slash)
+
+    def _field(self, fl, f_body, c, x, label, value, color, width, label_col=LABEL):
+        """``label`` at ``x``, its value right-aligned in ``width`` after it."""
+        fl.x = x
+        fl.text(f_body, label, label_col, tight=True)
+        self._right(fl, f_body, value, color, x + _text_w(f_body, label) + c.lg + width)
 
     @staticmethod
     def _right(fl, font, text, color, right):
@@ -480,25 +494,23 @@ class PartyPanel:
                     c.two, MP_BLUE, MP_TEXT)
         for label, value, col in (
             ("Food", m.food, FOOD_LOW if m.food < FOOD_LOW_BELOW else FOOD_TEXT),
-            ("Gold", m.gold, GOLD_TEXT),
+            ("XP", m.exp, XP_TEXT),
         ):
-            fl.x = x + c.row2[label]
-            fl.text(f_body, label, LABEL, tight=True)
-            self._right(fl, f_body, _fmt(value), col,
-                        x + c.row2[label] + _text_w(f_body, label) + c.lg + c.num)
+            self._field(fl, f_body, c, x + c.row2[label], label, _fmt(value), col, c.num)
         fl.newline()
-        # line 3: stats, experience, gear
-        for letter, value, width in (("S", m.str, c.two), ("D", m.dex, c.two), ("I", m.int, c.two),
-                                     ("W", m.wis, c.two), ("XP", m.exp, c.num)):
-            fl.x = x + c.row3[letter]
-            fl.text(f_body, letter, STAT_LETTER.get(letter, LABEL), tight=True)
-            self._right(fl, f_body, _fmt(value), WHITE if letter != "XP" else XP_TEXT,
-                        x + c.row3[letter] + _text_w(f_body, letter) + c.stat_lg + width)
+        # line 3: stats, gear, gold
+        for label, value in zip(STAT_LABEL, (m.str, m.dex, m.int, m.wis)):
+            self._field(fl, f_body, c, x + c.row3[label], label, _fmt(value), WHITE, c.two,
+                        label_col=STAT_LABEL[label])
         gear = self._gear(m)
+        gold_x = x + c.row3["Gold"]
         fl.x = x + c.row3["gear"]
-        if fl.x + _text_w(f_body, gear) > fl.right:
-            fl.newline()  # too long beside the stats: a line of its own
+        if fl.x + _text_w(f_body, gear) > gold_x - c.gap:
+            self._too_wide = True  # fit() takes a smaller size
+        right, fl.right = fl.right, gold_x - c.gap
         fl.text_clip(f_body, gear, GEAR)
+        fl.right = right
+        self._field(fl, f_body, c, gold_x, "Gold", _fmt(m.gold), GOLD_TEXT, c.num)
         y = fl.bottom() + self._px(4, 2)
         box = pygame.Rect(inner.x, top, inner.width, y - top)
         pygame.draw.rect(s, frame, box, width=1, border_radius=2)
@@ -509,7 +521,7 @@ class PartyPanel:
     def _gear(self, m) -> str:
         def name(kind, names):
             key = getattr(kind, "name", "NONE")
-            return "Exotic" if key == "EXOTIC" else names.get(key, _title(kind))
+            return names.get(key, _title(kind))
         return f"{name(m.weapon, self.weapon_names)} · {name(m.armor, self.armor_names)}"
 
     def _section(self, s, inner, y, title, f_small, body, line_h):
