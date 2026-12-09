@@ -110,7 +110,7 @@ class PlaySession:
         if asset_mgr is None:
             asset_mgr = AssetManager()
             asset_mgr.load_tiles()
-            asset_mgr.load_xml_definitions()
+            asset_mgr.load_definitions()
         self.asset_mgr = asset_mgr
 
         self.sm: StateMachine | None = None

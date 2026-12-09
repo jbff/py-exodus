@@ -36,7 +36,7 @@ def managers() -> dict[str, AssetManager]:
     for name in LAIRWARE_TILESETS:
         am = AssetManager(tileset=name)
         am.load_tiles()
-        am.load_xml_definitions()
+        am.load_definitions()
         out[name] = am
     return out
 

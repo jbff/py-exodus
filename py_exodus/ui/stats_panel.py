@@ -61,10 +61,9 @@ _NAMES_CACHE: tuple[dict[str, str], dict[str, str]] | None = None
 def _equipment_display_names(
     asset_mgr: object | None,
 ) -> tuple[dict[str, str], dict[str, str]]:
-    """Display names by enum key from weapons.xml / armors.xml (e.g.
-    "2-Handed Sword"). Uses the
+    """Display names by enum key, the C64's (c64_text, e.g. "2-H-SWD"). Uses the
     panel's AssetManager when available, else a lazily built one, with empty
-    dicts (raw enum names) when the XML cannot be read."""
+    dicts (raw enum names) when the data cannot be read."""
     global _NAMES_CACHE
 
     def _from(mgr: object) -> tuple[dict[str, str], dict[str, str]] | None:
@@ -92,7 +91,7 @@ def _equipment_display_names(
             from py_exodus.assets import AssetManager
 
             mgr = AssetManager()
-            mgr.load_xml_definitions()
+            mgr.load_definitions()
             got = _from(mgr)
             _NAMES_CACHE = got if got is not None else ({}, {})
         except Exception:

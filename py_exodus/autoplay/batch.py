@@ -50,7 +50,7 @@ def _assets():
 
         am = AssetManager(assets_dir=Path("assets"))
         am.load_tiles()
-        am.load_xml_definitions()
+        am.load_definitions()
         _ASSETS = am
     return _ASSETS
 

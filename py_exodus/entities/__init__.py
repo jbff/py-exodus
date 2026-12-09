@@ -3,7 +3,6 @@ from py_exodus.entities.character import Character
 from py_exodus.entities.defs import (
     ArmorDef,
     CaseInsensitiveDict,
-    ConstraintDef,
     CreatureDef,
     LabelDef,
     MapDef,
@@ -20,7 +19,6 @@ __all__ = [
     "ArmorDef",
     "CaseInsensitiveDict",
     "Character",
-    "ConstraintDef",
     "CreatureDef",
     "LabelDef",
     "MapDef",

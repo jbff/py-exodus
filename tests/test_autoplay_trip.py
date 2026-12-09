@@ -41,7 +41,7 @@ def pygame_setup():
 def asset_mgr():
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 
@@ -927,7 +927,7 @@ def test_grind_patrol_widens_when_nothing_shows_up(pygame_setup):
 
     am = AssetManager(assets_dir="assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     party = _make_party(level=1)
     party.x, party.y = 42, 18  # the first point of the Britain loop
     ow = OverworldScreen(party=party, asset_mgr=am, start_x=42, start_y=18, random_encounters=False)
@@ -1077,7 +1077,7 @@ def test_autoplay_on_an_empty_roster_creates_the_tested_party(pygame_setup):
 
     am = AssetManager(assets_dir="assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     party = Party()
     rs = RosterScreen(party=party, roster=[], asset_mgr=am)
     sm = StateMachine(asset_mgr=am, audio=None)
@@ -1447,7 +1447,7 @@ def test_green_parties_dont_chase_dragons(pygame_setup):
 
     am = AssetManager(assets_dir="assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     for level, chased in ((5, False), (8, True)):
         party = _make_party(level=level)
         party.x, party.y = 42, 18

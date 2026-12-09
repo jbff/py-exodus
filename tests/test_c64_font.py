@@ -119,7 +119,7 @@ def _party():
 def _assets(font):
     am = AssetManager(assets_dir="src/main/resources/assets", font=font)
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 

@@ -60,7 +60,7 @@ def _sha1(surface):
 def _assets(vignettes=None, tiles=None):
     am = AssetManager(assets_dir="assets", tileset=tiles, vignettes=vignettes)
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 

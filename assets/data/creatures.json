@@ -1,0 +1,192 @@
+{
+ "creatures": [
+  {
+   "id": 0,
+   "name": "Horse",
+   "tile": "horse",
+   "basehp": 48,
+   "exp": 6,
+   "wont_attack": true
+  },
+  {
+   "id": 1,
+   "name": "Grass",
+   "tile": "grass",
+   "basehp": 48,
+   "exp": 2,
+   "no_chest": true
+  },
+  {
+   "id": 2,
+   "name": "Chest",
+   "tile": "chest",
+   "basehp": 48,
+   "exp": 4
+  },
+  {
+   "id": 3,
+   "name": "Floor",
+   "tile": "floor",
+   "basehp": 48,
+   "exp": 3,
+   "no_chest": true
+  },
+  {
+   "id": 4,
+   "name": "Merchant",
+   "tile": "merchant",
+   "basehp": 48,
+   "exp": 1,
+   "wont_attack": true
+  },
+  {
+   "id": 5,
+   "name": "Jester",
+   "tile": "jester",
+   "basehp": 48,
+   "exp": 2,
+   "wont_attack": true
+  },
+  {
+   "id": 6,
+   "name": "Guard",
+   "tile": "guard",
+   "basehp": 128,
+   "exp": 15,
+   "wont_attack": true
+  },
+  {
+   "id": 7,
+   "name": "Lord British",
+   "tile": "lord_british",
+   "basehp": 255,
+   "exp": 0,
+   "wont_attack": true
+  },
+  {
+   "id": 8,
+   "name": "Cleric",
+   "tile": "cleric",
+   "basehp": 64,
+   "exp": 6,
+   "wont_attack": true
+  },
+  {
+   "id": 9,
+   "name": "Ranger",
+   "tile": "ranger",
+   "basehp": 144,
+   "exp": 0,
+   "wont_attack": true
+  },
+  {
+   "id": 10,
+   "name": "Orc",
+   "tile": "orc",
+   "basehp": 30,
+   "exp": 3
+  },
+  {
+   "id": 11,
+   "name": "Skeleton",
+   "tile": "skeleton",
+   "basehp": 50,
+   "exp": 4,
+   "undead": true
+  },
+  {
+   "id": 12,
+   "name": "Thief",
+   "tile": "thief",
+   "basehp": 80,
+   "exp": 5
+  },
+  {
+   "id": 13,
+   "name": "Giant",
+   "tile": "giant",
+   "basehp": 80,
+   "exp": 6
+  },
+  {
+   "id": 14,
+   "name": "Daemon",
+   "tile": "daemon",
+   "basehp": 135,
+   "exp": 8
+  },
+  {
+   "id": 15,
+   "name": "Fighter",
+   "tile": "fighter",
+   "basehp": 96,
+   "exp": 8
+  },
+  {
+   "id": 16,
+   "name": "Wizard",
+   "tile": "wizard",
+   "basehp": 112,
+   "exp": 10
+  },
+  {
+   "id": 17,
+   "name": "Pincher",
+   "tile": "pincher",
+   "basehp": 144,
+   "exp": 10,
+   "poisons": true
+  },
+  {
+   "id": 18,
+   "name": "Dragon",
+   "tile": "dragon",
+   "basehp": 228,
+   "exp": 15
+  },
+  {
+   "id": 19,
+   "name": "Balron",
+   "tile": "balron",
+   "basehp": 180,
+   "exp": 20,
+   "poisons": true
+  },
+  {
+   "id": 20,
+   "name": "Pirate",
+   "tile": "pirate",
+   "basehp": 144,
+   "exp": 5,
+   "sails": true
+  },
+  {
+   "id": 21,
+   "name": "Serpent",
+   "tile": "serpent",
+   "basehp": 195,
+   "exp": 15,
+   "no_chest": true,
+   "swims": true
+  },
+  {
+   "id": 22,
+   "name": "Man-O-War",
+   "tile": "squid",
+   "basehp": 145,
+   "exp": 20,
+   "poisons": true,
+   "no_chest": true,
+   "swims": true
+  },
+  {
+   "id": 50,
+   "name": "Whirlpool",
+   "tile": "whirlpool",
+   "basehp": 48,
+   "exp": 0,
+   "wont_attack": true,
+   "swims": true
+  }
+ ]
+}

@@ -7,7 +7,13 @@ from the material below, which keeps its own terms.
 
 *Ultima III: Exodus* (1983), its design, story, names and original content
 are copyright Richard Garriott / Origin Systems and their successors
-(Electronic Arts). The MIDI soundtrack (`assets/sound/*.ogg`) is the
+(Electronic Arts). The maps (`assets/maps/`), the game data in
+py-exodus's own JSON (`assets/data/creatures.json`, `maps.json`,
+`shops.json`, `tiles.json`: monsters, map links, shop prices and stock,
+tile rules) and the Book of Lore (`assets/data/ultima3.txt`, the 1983
+*Book of Play*, *Book of Amber Runes* and *Ancient Liturgy of Truth* with
+the reference card's commands, checked against scans of the printings) are
+the original game's. The MIDI soundtrack (`assets/sound/*.ogg`) is the
 original game's music, composed by Kenneth W. Arnold (1983), transcoded. The SID soundtrack
 (`assets/music/sid/*.ogg`) is the C64 release's music, composed by Kenneth
 W. Arnold (copyright 1983 Origin Systems): recordings of the game's own
@@ -50,15 +56,10 @@ Authors (https://github.com/jpt/barlow). License: `assets/fonts/OFL-Barlow.txt`.
 
 ## gdx-exodus (no license published)
 
-py-exodus began as a port of Paul Antinori's LibGDX Java implementation,
-[pantinor/gdx-exodus](https://github.com/pantinor/gdx-exodus). That project
-publishes no license. The following still derive from it:
-
-- XML game data (`assets/xml/`: maps, vendors, creatures, weapons, armors,
-  tileset)
-- maps and roster (`assets/maps/`, `assets/data/roster.json`) and parts of
-  the code's structure
-- the MIDI soundtrack (`assets/sound/*.ogg`, transcoded from its MIDI files)
-- the commands text in the Book of Lore (`assets/data/ultima3.txt`).
-
-Rights to that material remain with its author.
+py-exodus began as a Python port of Paul Antinori's LibGDX Java
+implementation, [pantinor/gdx-exodus](https://github.com/pantinor/gdx-exodus),
+which publishes no license. None of its files ship with py-exodus: the code
+is py-exodus's own Python, the game data is in py-exodus's own formats, and
+the messages are the C64 release's. The MIDI soundtrack's OGG files were
+transcoded from the MIDI files gdx-exodus carries; the music is Kenneth W.
+Arnold's (above).

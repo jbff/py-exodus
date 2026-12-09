@@ -5,68 +5,16 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from py_exodus.constants import ArmorType, Profession, WeaponType
+from py_exodus.entities.gear import (  # re-exported for autoplay callers
+    _FIGHTER_ARMORS,
+    _FIGHTER_WEAPONS,
+    PROFESSION_ARMORS,
+    PROFESSION_WEAPONS,
+)
 
 if TYPE_CHECKING:
     from py_exodus.entities.character import Character
     from py_exodus.entities.party import Party
-
-# Profession-allowed weapon sets (matching data/weapons.json)
-_CLERIC_WEAPONS: frozenset[WeaponType] = frozenset({WeaponType.DAGGER, WeaponType.MACE, WeaponType.EXOTIC})
-_WIZARD_WEAPONS: frozenset[WeaponType] = frozenset({WeaponType.DAGGER, WeaponType.EXOTIC})
-_THIEF_WEAPONS: frozenset[WeaponType] = frozenset(
-    {
-        WeaponType.DAGGER,
-        WeaponType.MACE,
-        WeaponType.SLING,
-        WeaponType.AXE,
-        WeaponType.BOW,
-        WeaponType.SWORD,
-        WeaponType.EXOTIC,
-    }
-)
-_FIGHTER_WEAPONS: frozenset[WeaponType] = frozenset(wt for wt in WeaponType if wt != WeaponType.NONE)
-_RANGER_WEAPONS: frozenset[WeaponType] = _FIGHTER_WEAPONS - frozenset(
-    {WeaponType.GLOVES, WeaponType.AXE_P4, WeaponType.BOW_P4, WeaponType.SWORD_P4}
-)
-
-PROFESSION_WEAPONS: dict[Profession, frozenset[WeaponType]] = {
-    Profession.FIGHTER: _FIGHTER_WEAPONS,
-    Profession.PALADIN: _FIGHTER_WEAPONS,
-    Profession.BARBARIAN: _FIGHTER_WEAPONS,
-    Profession.LARK: _FIGHTER_WEAPONS,
-    Profession.RANGER: _RANGER_WEAPONS,
-    Profession.THIEF: _THIEF_WEAPONS,
-    Profession.CLERIC: _CLERIC_WEAPONS,
-    Profession.DRUID: _CLERIC_WEAPONS,
-    Profession.ILLUSIONIST: _CLERIC_WEAPONS,
-    Profession.WIZARD: _WIZARD_WEAPONS,
-    Profession.ALCHEMIST: _WIZARD_WEAPONS,
-}
-
-# Profession-allowed armor sets (matching data/armors.json)
-_WIZARD_ARMORS: frozenset[ArmorType] = frozenset({ArmorType.CLOTH, ArmorType.EXOTIC})
-_THIEF_ARMORS: frozenset[ArmorType] = frozenset({ArmorType.CLOTH, ArmorType.LEATHER, ArmorType.EXOTIC})
-_CLERIC_ARMORS: frozenset[ArmorType] = frozenset(
-    {ArmorType.CLOTH, ArmorType.LEATHER, ArmorType.CHAIN, ArmorType.EXOTIC}
-)
-_PALADIN_ARMORS: frozenset[ArmorType] = frozenset(
-    {ArmorType.CLOTH, ArmorType.LEATHER, ArmorType.CHAIN, ArmorType.PLATE, ArmorType.EXOTIC}
-)
-_FIGHTER_ARMORS: frozenset[ArmorType] = frozenset(at for at in ArmorType if at != ArmorType.NONE)
-
-PROFESSION_ARMORS: dict[Profession, frozenset[ArmorType]] = {
-    Profession.FIGHTER: _FIGHTER_ARMORS,
-    Profession.RANGER: _FIGHTER_ARMORS,
-    Profession.PALADIN: _PALADIN_ARMORS,
-    Profession.CLERIC: _CLERIC_ARMORS,
-    Profession.THIEF: _THIEF_ARMORS,
-    Profession.BARBARIAN: _THIEF_ARMORS,
-    Profession.ILLUSIONIST: _THIEF_ARMORS,
-    Profession.WIZARD: _WIZARD_ARMORS,
-    Profession.ALCHEMIST: _WIZARD_ARMORS,
-    Profession.DRUID: _WIZARD_ARMORS,
-    Profession.LARK: _WIZARD_ARMORS,
-}
 
 # Power ranking (higher is strictly better)
 WEAPON_RANK: dict[WeaponType, int] = {
@@ -164,7 +112,7 @@ def _weapon_score(wt: WeaponType, prefer_ranged: bool) -> int:
 # Exotic, a plain Bow is its spare for fights where nothing can be reached
 # (auto-combat readies it there and readies the Exotic again after).
 SPARE_BOW = WeaponType.BOW
-SPARE_BOW_PRICE = 350  # vendor.xml "f", every weapon shop
+SPARE_BOW_PRICE = 350  # data/shops.json "f", every weapon shop
 
 
 def owns_exotic_weapon(member: Character) -> bool:

@@ -55,7 +55,7 @@ def asset_mgr():
     """Load AssetManager with standard assets."""
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 
@@ -511,14 +511,12 @@ def test_town_screen_vendor_shopping(pygame_setup, asset_mgr, sample_party):
 
     vendor = VendorDef(
         id="test_shop",
-        name="Armory",
-        owner="Smith",
         vendor_type="WEAPON",
         start_x=10,
         start_y=10,
         items=[
-            VendorItemDef(choice="a", name="Dagger", price=5, weapon_type="DAGGER"),
-            VendorItemDef(choice="b", name="Mace", price=30, weapon_type="MACE"),
+            VendorItemDef(choice="a", price=5, weapon_type="DAGGER"),
+            VendorItemDef(choice="b", price=30, weapon_type="MACE"),
         ],
     )
     town = TownScreen(party=sample_party, map_id=4, asset_mgr=asset_mgr)
@@ -1735,8 +1733,8 @@ def test_zstats_displays_inventory(pygame_setup, asset_mgr, sample_party):
     from py_exodus.ui.ztats_view import gear_chips
 
     wn, an = _equipment_display_names(asset_mgr)
-    assert ("Bow ×2", False) in gear_chips(m.weapons, WeaponType, wn, m.weapon)
-    assert any(label == "Chain" for label, _ in gear_chips(m.armors, ArmorType, an, m.armor))
+    assert ("BOW ×2", False) in gear_chips(m.weapons, WeaponType, wn, m.weapon)
+    assert any(label == "CHAIN" for label, _ in gear_chips(m.armors, ArmorType, an, m.armor))
     assert not any("BOW:2" in msg for msg in ow.text_log.history)
 
 

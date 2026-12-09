@@ -11,7 +11,7 @@ from py_exodus.screens.town import TownScreen
 def asset_mgr():
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 
@@ -26,7 +26,7 @@ def party():
 def test_tavern_sells_drink_only(asset_mgr, party):
     """The pub sells a drink, never food (C64 SHP0, LairWare shop case 0)."""
     # Fawn tavern vendor: Sam's Canteen
-    vendor = asset_mgr.vendors.get("sam's canteen") or asset_mgr.get_vendor(3, 43, 26)
+    vendor = asset_mgr.get_vendor(12, 43, 26)
     assert vendor is not None
     assert vendor.vendor_type == "TAVERNINFO"
 
@@ -44,17 +44,14 @@ def test_tavern_sells_drink_only(asset_mgr, party):
 
 
 def test_tavern_ale_tipping_reveals_rumor(asset_mgr, party):
-    """Buying ale with a tip prints the corresponding rumor clue from vendor.xml."""
-    vendor = asset_mgr.vendors.get("sam's canteen") or asset_mgr.get_vendor(3, 43, 26)
+    """Buying ale with a tip prints the corresponding line (C64 SHP0)."""
+    vendor = asset_mgr.get_vendor(12, 43, 26)
     assert vendor is not None
 
     town = TownScreen(party=party, map_id=3, asset_mgr=asset_mgr, start_x=43, start_y=26)
     initial_gold = party.gold
 
     town._start_vendor_shopping(vendor, buyer=party.members[0])
-    # Choose 'A' for ale
-    town.text_log.handle_char("A")
-
     # A drink costs 7gp; paying 22gp buys LairWare's Pub[22 / 10] line
     assert town.text_log.is_waiting_for_input
     town.text_log.submit_input("22")
@@ -66,7 +63,7 @@ def test_tavern_ale_tipping_reveals_rumor(asset_mgr, party):
 def test_oracle_prophecy_offering(asset_mgr, party):
     """Offering 300 gp to the Oracle reveals the corresponding 300 gp prophecy."""
     # British Castle Oracle: Radrion
-    vendor = asset_mgr.vendors.get("radrion") or asset_mgr.get_vendor(1, 20, 44)
+    vendor = asset_mgr.get_vendor(1, 20, 44)
     assert vendor is not None
     assert vendor.vendor_type == "ORACLEINFO"
 

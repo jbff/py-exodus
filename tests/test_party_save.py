@@ -841,8 +841,8 @@ def _make_weapon_vendor():
     from py_exodus.assets import AssetManager
 
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
-    return am.vendors.get("windsor weaponry")
+    am.load_definitions()
+    return am.vendors.get("dawn_weapon")
 
 
 def test_probe_weapon_purchase_survives_save_load(pygame_setup, tmp_path):

@@ -92,7 +92,7 @@ class GameApp:
         )
         try:
             self.asset_mgr.load_tiles()
-            self.asset_mgr.load_xml_definitions()
+            self.asset_mgr.load_definitions()
         except Exception:
             pass
 

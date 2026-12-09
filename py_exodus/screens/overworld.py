@@ -475,7 +475,7 @@ class OverworldScreen(BaseScreen):
             "wontattack": True,
         }
 
-    # LairWare monster tile index (Tiles.plist) -> creatures.xml tile key, for
+    # LairWare monster tile index (Tiles.plist) -> data/creatures.json tile key, for
     # the monster table Ambrosia loads with its map.
     _AMBROSIA_MONSTER_TILES: dict[int, str] = {
         10: "horse", 13: "serpent", 14: "squid", 15: "pirate", 16: "merchant",
@@ -495,10 +495,10 @@ class OverworldScreen(BaseScreen):
         (close in, attack, pirates fire broadsides). A pirate fought from land
         leaves its ship (AttackCode, UltimaMain.c:1355-1357) — the only way
         off Ambrosia (the whirlpool takes only a ship). The port loaded them
-        as frozen town people (Ambrosia is a "city" map in maps.xml); they
+        as frozen town people (Ambrosia is a "city" map in data/maps.json); they
         move to the creature list here. The horses and the jester carry 0xC0
         too, so they hunt and fight like the rest ("hunts" overrides their
-        creatures.xml wontattack; user ruling Q29).
+        data/creatures.json wontattack; user ruling Q29).
         """
         if self.game_map is None:
             return
@@ -1738,7 +1738,7 @@ class OverworldScreen(BaseScreen):
         """Enter the portal at the party's tile.
 
         E is available on every map. The Ambrosia→Sosaria WHIRLPOOL portal
-        goes to the portal's fixed startx/starty (maps.xml ``startx="1"``
+        goes to the portal's fixed startx/starty (data/maps.json ``startx="1"``
         starty="1"``); stepping onto it instead lands on a random coast — see
         ``world.portal_entry.step_in_whirlpool_portal``.
         """
@@ -1871,7 +1871,7 @@ class OverworldScreen(BaseScreen):
             # No variant at spawn: the C64 names a Thief..Balron when it
             # prints it, from the party's position (monster_variants).
             self.creatures.append({
-                # Display name from creatures.xml (e.g. "Man-O-War" for the
+                # Display name from data/creatures.json (e.g. "Man-O-War" for the
                 # squid tile).
                 "name": c_def.name if c_def else c_name.capitalize(),
                 "tile_name": c_name,
@@ -1903,7 +1903,7 @@ class OverworldScreen(BaseScreen):
     # and the picked tile must already show the type's start terrain
     # (MonBegin): land types only on plain grass, sea types only on water;
     # otherwise the spawn attempt fails and spawnCreature retries elsewhere.
-    # Entries: (creatures.xml id, needs_water).
+    # Entries: (data/creatures.json id, needs_water).
     #: The C64's XP per kill ($833E) for each type of the table below, in
     #: its order. A pirate is fought as Thieves (5).
     SPAWN_TYPE_XP: tuple[int, ...] = (3, 5, 4, 8, 6, 8, 15, 10, 10, 20, 5, 15, 20)
@@ -1941,7 +1941,7 @@ class OverworldScreen(BaseScreen):
     def _pick_creature_for_tile(self, tile) -> str | None:
         """Original SpawnMonster type roll + terrain check (see table above).
 
-        Returns the creatures.xml tile key, or None when the rolled type does
+        Returns the data/creatures.json tile key, or None when the rolled type does
         not suit the tile (the caller re-tries another tile).
         """
         if self.asset_mgr is None:
@@ -2536,7 +2536,7 @@ class OverworldScreen(BaseScreen):
             }
             if tile_name == "whirlpool":
                 # Fixture whirlpools carry the wontattack flag for saves
-                # without a creatures.xml-backed asset manager: they never
+                # without a data/creatures.json-backed asset manager: they never
                 # attack, only random-walk over water.
                 creature["wontattack"] = True
             if m.get("hp") is not None:
@@ -2558,7 +2558,7 @@ class OverworldScreen(BaseScreen):
             self.creatures.insert(0, self._lw_start_whirlpool())
 
     def _base_creature_name(self, tile_name: str) -> str | None:
-        """creatures.xml's plain name for a tile ("Man-O-War" for squid)."""
+        """data/creatures.json's plain name for a tile ("Man-O-War" for squid)."""
         c_def = self.asset_mgr.get_creature(tile_name) if self.asset_mgr else None
         return c_def.name if c_def is not None else None
 

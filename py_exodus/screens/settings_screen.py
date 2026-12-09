@@ -161,7 +161,7 @@ class SettingsScreen(BaseScreen):
         k = w / 960.0
         px = lambda v: max(1, int(round(v * k)))  # noqa: E731
 
-        title_font = get_hud_font(size=px(36), font_name="ultima.ttf")
+        title_font = get_hud_font(size=px(36), font_name="BarlowSemiCondensed-SemiBold.ttf")
         row_font = get_hud_font(size=px(24))
         small = get_hud_font(size=px(16))
 

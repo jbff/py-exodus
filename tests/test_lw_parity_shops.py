@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def assets():
     am = AssetManager()
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 
@@ -85,15 +85,15 @@ def _counter_stands(town: str, x: int, y: int) -> list[tuple[int, int]]:
 def test_transact_every_shop_type_is_its_counter_row(assets):
     """UltimaMain.c:2313-2324: Transact needs a counter tile (0x94..0xE7)
     with the merchant (0x40) behind it, and the shop is ``shopNum = (ypos &
-    0x07)``, the party's row. Every vendor in vendor.xml is such a merchant
+    0x07)``, the party's row. Every shop in data/shops.json is such a merchant
     and each spot a party can Transact with it from selects its own shop
-    type. (LCB's Alfred, boxed in behind Ethelred, has no spot until he
+    type. (LCB's barkeep at (17, 12), boxed in behind his neighbour, has no spot until he
     walks.)"""
     for vtype, vc in assets.vendor_classes.items():
         for v in vc.vendors:
             stands = _counter_stands(v.id, v.start_x, v.start_y)
-            assert stands or v.owner == "Alfred", (v.id, v.owner)
-            assert all(_LW_SHOP[py & 7] == vtype for _px, py in stands), (v.id, v.owner, vtype)
+            assert stands or (v.id, v.start_x, v.start_y) == ("LCB", 17, 12), (v.id, v.start_x, v.start_y)
+            assert all(_LW_SHOP[py & 7] == vtype for _px, py in stands), (v.id, v.start_x, v.start_y, vtype)
 
 
 def test_transact_lairware_shop_list(assets):
@@ -124,11 +124,11 @@ def test_weaponlist_prices_and_dawn_stock(assets):
     armour = [75, 195, 575, 2500, 6130, 8250]
     for v in assets.vendor_classes["WEAPON"].vendors:
         n = 14 if v.id.upper() == "DAWN" else 7
-        assert [i.price for i in v.items] == weapons[:n], v.owner
+        assert [i.price for i in v.items] == weapons[:n], (v.id, v.start_x, v.start_y)
         assert [i.choice for i in v.items] == [chr(ord("b") + k) for k in range(n)]
     for v in assets.vendor_classes["ARMOR"].vendors:
         n = 6 if v.id.upper() == "DAWN" else 4
-        assert [i.price for i in v.items] == armour[:n], v.owner
+        assert [i.price for i in v.items] == armour[:n], (v.id, v.start_x, v.start_y)
 
 
 def test_shop_weapon_buy_refused_at_99(assets):
@@ -411,7 +411,7 @@ def test_clerical_prices(assets):
     for v in assets.vendor_classes["HEALER"].vendors:
         assert [(i.heal_type, i.price) for i in v.items] == [
             ("CURE", 100), ("FULLHEAL", 200), ("RESURRECT", 500), ("RECALL", 900)
-        ], v.owner
+        ], (v.id, v.start_x, v.start_y)
 
 
 def test_clerical_heal_any_member_even_dead():
@@ -449,7 +449,7 @@ def test_guild_prices_and_quantities(assets):
     want = {"torch": (30, 5), "key": (50, 1), "powder": (90, 1), "gem": (75, 1)}
     for v in assets.vendor_classes["GUILDITEM"].vendors:
         got = {i.guild_item_type: (i.price, i.quantity) for i in v.items}
-        assert got == want, v.owner
+        assert got == want, (v.id, v.start_x, v.start_y)
 
 
 def test_guild_not_enough_room_past_99(assets):

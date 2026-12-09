@@ -950,9 +950,6 @@ class TownScreen(BaseScreen):
         v = self.asset_mgr.get_vendor(self.map_id, npc.x, npc.y)
         if v is None and hasattr(npc, "start_x") and hasattr(npc, "start_y"):
             v = self.asset_mgr.get_vendor(self.map_id, npc.start_x, npc.start_y)
-        if v is None and hasattr(npc, "name"):
-            # Check by name
-            v = self.asset_mgr.vendors.get(npc.name.lower())
         return v
 
     def _interact_lord_british(self, speaker: PartyMember | None = None) -> None:

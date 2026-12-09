@@ -1,0 +1,1057 @@
+{
+ "note": "Prices, stock and stands follow LairWare Shop (UltimaMisc.c) and Transact (UltimaMain.c:2313-2324): rations 1 gold each, a drink 7-99 gold keyed on paid / 10, horses 200 gold per member; Devil Guard's stable at (11, 13); the pub and oracle lines are the C64's (SHP0, SHP6). A class's items serve every shop that lists none of its own.",
+ "classes": {
+  "WEAPON": {
+   "shops": [
+    {
+     "town": "DAWN",
+     "type": "WEAPON",
+     "x": 27,
+     "y": 17,
+     "items": [
+      {
+       "type": "WEAPON",
+       "choice": "b",
+       "weapon": "DAGGER",
+       "price": 5
+      },
+      {
+       "type": "WEAPON",
+       "choice": "c",
+       "weapon": "MACE",
+       "price": 30
+      },
+      {
+       "type": "WEAPON",
+       "choice": "d",
+       "weapon": "SLING",
+       "price": 60
+      },
+      {
+       "type": "WEAPON",
+       "choice": "e",
+       "weapon": "AXE",
+       "price": 125
+      },
+      {
+       "type": "WEAPON",
+       "choice": "f",
+       "weapon": "BOW",
+       "price": 350
+      },
+      {
+       "type": "WEAPON",
+       "choice": "g",
+       "weapon": "SWORD",
+       "price": 200
+      },
+      {
+       "type": "WEAPON",
+       "choice": "h",
+       "weapon": "SWORD_2H",
+       "price": 250
+      },
+      {
+       "type": "WEAPON",
+       "choice": "i",
+       "weapon": "AXE_P2",
+       "price": 400
+      },
+      {
+       "type": "WEAPON",
+       "choice": "j",
+       "weapon": "BOW_P2",
+       "price": 1050
+      },
+      {
+       "type": "WEAPON",
+       "choice": "k",
+       "weapon": "SWORD_P2",
+       "price": 800
+      },
+      {
+       "type": "WEAPON",
+       "choice": "l",
+       "weapon": "GLOVES",
+       "price": 1200
+      },
+      {
+       "type": "WEAPON",
+       "choice": "m",
+       "weapon": "AXE_P4",
+       "price": 2700
+      },
+      {
+       "type": "WEAPON",
+       "choice": "n",
+       "weapon": "BOW_P4",
+       "price": 6550
+      },
+      {
+       "type": "WEAPON",
+       "choice": "o",
+       "weapon": "SWORD_P4",
+       "price": 4550
+      }
+     ]
+    },
+    {
+     "town": "DEATH",
+     "type": "WEAPON",
+     "x": 16,
+     "y": 9,
+     "items": [
+      {
+       "type": "WEAPON",
+       "choice": "b",
+       "weapon": "DAGGER",
+       "price": 5
+      },
+      {
+       "type": "WEAPON",
+       "choice": "c",
+       "weapon": "MACE",
+       "price": 30
+      },
+      {
+       "type": "WEAPON",
+       "choice": "d",
+       "weapon": "SLING",
+       "price": 60
+      },
+      {
+       "type": "WEAPON",
+       "choice": "e",
+       "weapon": "AXE",
+       "price": 125
+      },
+      {
+       "type": "WEAPON",
+       "choice": "f",
+       "weapon": "BOW",
+       "price": 350
+      },
+      {
+       "type": "WEAPON",
+       "choice": "g",
+       "weapon": "SWORD",
+       "price": 200
+      },
+      {
+       "type": "WEAPON",
+       "choice": "h",
+       "weapon": "SWORD_2H",
+       "price": 250
+      }
+     ]
+    },
+    {
+     "town": "MONTOR_E",
+     "type": "WEAPON",
+     "x": 26,
+     "y": 9,
+     "items": [
+      {
+       "type": "WEAPON",
+       "choice": "b",
+       "weapon": "DAGGER",
+       "price": 5
+      },
+      {
+       "type": "WEAPON",
+       "choice": "c",
+       "weapon": "MACE",
+       "price": 30
+      },
+      {
+       "type": "WEAPON",
+       "choice": "d",
+       "weapon": "SLING",
+       "price": 60
+      },
+      {
+       "type": "WEAPON",
+       "choice": "e",
+       "weapon": "AXE",
+       "price": 125
+      },
+      {
+       "type": "WEAPON",
+       "choice": "f",
+       "weapon": "BOW",
+       "price": 350
+      },
+      {
+       "type": "WEAPON",
+       "choice": "g",
+       "weapon": "SWORD",
+       "price": 200
+      },
+      {
+       "type": "WEAPON",
+       "choice": "h",
+       "weapon": "SWORD_2H",
+       "price": 250
+      }
+     ]
+    },
+    {
+     "town": "MONTOR_E",
+     "type": "WEAPON",
+     "x": 29,
+     "y": 9,
+     "items": [
+      {
+       "type": "WEAPON",
+       "choice": "b",
+       "weapon": "DAGGER",
+       "price": 5
+      },
+      {
+       "type": "WEAPON",
+       "choice": "c",
+       "weapon": "MACE",
+       "price": 30
+      },
+      {
+       "type": "WEAPON",
+       "choice": "d",
+       "weapon": "SLING",
+       "price": 60
+      },
+      {
+       "type": "WEAPON",
+       "choice": "e",
+       "weapon": "AXE",
+       "price": 125
+      },
+      {
+       "type": "WEAPON",
+       "choice": "f",
+       "weapon": "BOW",
+       "price": 350
+      },
+      {
+       "type": "WEAPON",
+       "choice": "g",
+       "weapon": "SWORD",
+       "price": 200
+      },
+      {
+       "type": "WEAPON",
+       "choice": "h",
+       "weapon": "SWORD_2H",
+       "price": 250
+      }
+     ]
+    },
+    {
+     "town": "MONTOR_W",
+     "type": "WEAPON",
+     "x": 50,
+     "y": 37,
+     "items": [
+      {
+       "type": "WEAPON",
+       "choice": "b",
+       "weapon": "DAGGER",
+       "price": 5
+      },
+      {
+       "type": "WEAPON",
+       "choice": "c",
+       "weapon": "MACE",
+       "price": 30
+      },
+      {
+       "type": "WEAPON",
+       "choice": "d",
+       "weapon": "SLING",
+       "price": 60
+      },
+      {
+       "type": "WEAPON",
+       "choice": "e",
+       "weapon": "AXE",
+       "price": 125
+      },
+      {
+       "type": "WEAPON",
+       "choice": "f",
+       "weapon": "BOW",
+       "price": 350
+      },
+      {
+       "type": "WEAPON",
+       "choice": "g",
+       "weapon": "SWORD",
+       "price": 200
+      },
+      {
+       "type": "WEAPON",
+       "choice": "h",
+       "weapon": "SWORD_2H",
+       "price": 250
+      }
+     ]
+    },
+    {
+     "town": "GREY",
+     "type": "WEAPON",
+     "x": 29,
+     "y": 45,
+     "items": [
+      {
+       "type": "WEAPON",
+       "choice": "b",
+       "weapon": "DAGGER",
+       "price": 5
+      },
+      {
+       "type": "WEAPON",
+       "choice": "c",
+       "weapon": "MACE",
+       "price": 30
+      },
+      {
+       "type": "WEAPON",
+       "choice": "d",
+       "weapon": "SLING",
+       "price": 60
+      },
+      {
+       "type": "WEAPON",
+       "choice": "e",
+       "weapon": "AXE",
+       "price": 125
+      },
+      {
+       "type": "WEAPON",
+       "choice": "f",
+       "weapon": "BOW",
+       "price": 350
+      },
+      {
+       "type": "WEAPON",
+       "choice": "g",
+       "weapon": "SWORD",
+       "price": 200
+      },
+      {
+       "type": "WEAPON",
+       "choice": "h",
+       "weapon": "SWORD_2H",
+       "price": 250
+      }
+     ]
+    },
+    {
+     "town": "LCB",
+     "type": "WEAPON",
+     "x": 39,
+     "y": 17,
+     "items": [
+      {
+       "type": "WEAPON",
+       "choice": "b",
+       "weapon": "DAGGER",
+       "price": 5
+      },
+      {
+       "type": "WEAPON",
+       "choice": "c",
+       "weapon": "MACE",
+       "price": 30
+      },
+      {
+       "type": "WEAPON",
+       "choice": "d",
+       "weapon": "SLING",
+       "price": 60
+      },
+      {
+       "type": "WEAPON",
+       "choice": "e",
+       "weapon": "AXE",
+       "price": 125
+      },
+      {
+       "type": "WEAPON",
+       "choice": "f",
+       "weapon": "BOW",
+       "price": 350
+      },
+      {
+       "type": "WEAPON",
+       "choice": "g",
+       "weapon": "SWORD",
+       "price": 200
+      },
+      {
+       "type": "WEAPON",
+       "choice": "h",
+       "weapon": "SWORD_2H",
+       "price": 250
+      }
+     ]
+    }
+   ]
+  },
+  "ARMOR": {
+   "shops": [
+    {
+     "town": "DAWN",
+     "type": "ARMOR",
+     "x": 19,
+     "y": 18,
+     "items": [
+      {
+       "type": "ARMOR",
+       "choice": "b",
+       "armor": "CLOTH",
+       "price": 75
+      },
+      {
+       "type": "ARMOR",
+       "choice": "c",
+       "armor": "LEATHER",
+       "price": 195
+      },
+      {
+       "type": "ARMOR",
+       "choice": "d",
+       "armor": "CHAIN",
+       "price": 575
+      },
+      {
+       "type": "ARMOR",
+       "choice": "e",
+       "armor": "PLATE",
+       "price": 2500
+      },
+      {
+       "type": "ARMOR",
+       "choice": "f",
+       "armor": "CHAIN_P2",
+       "price": 6130
+      },
+      {
+       "type": "ARMOR",
+       "choice": "g",
+       "armor": "PLATE_P2",
+       "price": 8250
+      }
+     ]
+    },
+    {
+     "town": "DEATH",
+     "type": "ARMOR",
+     "x": 16,
+     "y": 54,
+     "items": [
+      {
+       "type": "ARMOR",
+       "choice": "b",
+       "armor": "CLOTH",
+       "price": 75
+      },
+      {
+       "type": "ARMOR",
+       "choice": "c",
+       "armor": "LEATHER",
+       "price": 195
+      },
+      {
+       "type": "ARMOR",
+       "choice": "d",
+       "armor": "CHAIN",
+       "price": 575
+      },
+      {
+       "type": "ARMOR",
+       "choice": "e",
+       "armor": "PLATE",
+       "price": 2500
+      }
+     ]
+    },
+    {
+     "town": "MONTOR_E",
+     "type": "ARMOR",
+     "x": 35,
+     "y": 10,
+     "items": [
+      {
+       "type": "ARMOR",
+       "choice": "b",
+       "armor": "CLOTH",
+       "price": 75
+      },
+      {
+       "type": "ARMOR",
+       "choice": "c",
+       "armor": "LEATHER",
+       "price": 195
+      },
+      {
+       "type": "ARMOR",
+       "choice": "d",
+       "armor": "CHAIN",
+       "price": 575
+      },
+      {
+       "type": "ARMOR",
+       "choice": "e",
+       "armor": "PLATE",
+       "price": 2500
+      }
+     ]
+    },
+    {
+     "town": "MONTOR_E",
+     "type": "ARMOR",
+     "x": 37,
+     "y": 10,
+     "items": [
+      {
+       "type": "ARMOR",
+       "choice": "b",
+       "armor": "CLOTH",
+       "price": 75
+      },
+      {
+       "type": "ARMOR",
+       "choice": "c",
+       "armor": "LEATHER",
+       "price": 195
+      },
+      {
+       "type": "ARMOR",
+       "choice": "d",
+       "armor": "CHAIN",
+       "price": 575
+      },
+      {
+       "type": "ARMOR",
+       "choice": "e",
+       "armor": "PLATE",
+       "price": 2500
+      }
+     ]
+    },
+    {
+     "town": "MONTOR_W",
+     "type": "ARMOR",
+     "x": 51,
+     "y": 26,
+     "items": [
+      {
+       "type": "ARMOR",
+       "choice": "b",
+       "armor": "CLOTH",
+       "price": 75
+      },
+      {
+       "type": "ARMOR",
+       "choice": "c",
+       "armor": "LEATHER",
+       "price": 195
+      },
+      {
+       "type": "ARMOR",
+       "choice": "d",
+       "armor": "CHAIN",
+       "price": 575
+      },
+      {
+       "type": "ARMOR",
+       "choice": "e",
+       "armor": "PLATE",
+       "price": 2500
+      }
+     ]
+    },
+    {
+     "town": "GREY",
+     "type": "ARMOR",
+     "x": 35,
+     "y": 46,
+     "items": [
+      {
+       "type": "ARMOR",
+       "choice": "b",
+       "armor": "CLOTH",
+       "price": 75
+      },
+      {
+       "type": "ARMOR",
+       "choice": "c",
+       "armor": "LEATHER",
+       "price": 195
+      },
+      {
+       "type": "ARMOR",
+       "choice": "d",
+       "armor": "CHAIN",
+       "price": 575
+      },
+      {
+       "type": "ARMOR",
+       "choice": "e",
+       "armor": "PLATE",
+       "price": 2500
+      }
+     ]
+    },
+    {
+     "town": "LCB",
+     "type": "ARMOR",
+     "x": 50,
+     "y": 18,
+     "items": [
+      {
+       "type": "ARMOR",
+       "choice": "b",
+       "armor": "CLOTH",
+       "price": 75
+      },
+      {
+       "type": "ARMOR",
+       "choice": "c",
+       "armor": "LEATHER",
+       "price": 195
+      },
+      {
+       "type": "ARMOR",
+       "choice": "d",
+       "armor": "CHAIN",
+       "price": 575
+      },
+      {
+       "type": "ARMOR",
+       "choice": "e",
+       "armor": "PLATE",
+       "price": 2500
+      }
+     ]
+    }
+   ]
+  },
+  "FOOD": {
+   "items": [
+    {
+     "type": "FOOD",
+     "price": 1,
+     "quantity": 1
+    }
+   ],
+   "shops": [
+    {
+     "town": "DAWN",
+     "type": "FOOD",
+     "x": 29,
+     "y": 43
+    },
+    {
+     "town": "DEVIL",
+     "type": "FOOD",
+     "x": 42,
+     "y": 31
+    },
+    {
+     "town": "GREY",
+     "type": "FOOD",
+     "x": 26,
+     "y": 23
+    },
+    {
+     "town": "YEW",
+     "type": "FOOD",
+     "x": 31,
+     "y": 15
+    },
+    {
+     "town": "LCB",
+     "type": "FOOD",
+     "x": 48,
+     "y": 51
+    },
+    {
+     "town": "FAWN",
+     "type": "FOOD",
+     "x": 25,
+     "y": 51
+    },
+    {
+     "town": "DEATH",
+     "type": "FOOD",
+     "x": 52,
+     "y": 35
+    },
+    {
+     "town": "MONTOR_W",
+     "type": "FOOD",
+     "x": 32,
+     "y": 51
+    },
+    {
+     "town": "MOON",
+     "type": "FOOD",
+     "x": 18,
+     "y": 51
+    }
+   ]
+  },
+  "TAVERNINFO": {
+   "items": [
+    {
+     "type": "FOOD",
+     "price": 7
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 0,
+     "line": "Thank you,"
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 10,
+     "line": "Ambrosia, ever heard of it?"
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 20,
+     "line": "Dawn, the city of myths & magic!"
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 30,
+     "line": "The conjunction of the moons finds link!"
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 40,
+     "line": "Nasty creatures, nasty dark, sure thee ready, fore thee embark"
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 50,
+     "line": "None return or so I'm told from the pool dark and cold!"
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 60,
+     "line": "Shrines of knowledge, shrines of strength, all are lost into the brink!"
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 70,
+     "line": "Fountains fair & fountains foul all are found in dungeons bowel"
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 80,
+     "line": "EXODUS: Ultima III which is next? Now could it be."
+    },
+    {
+     "type": "TAVERNINFO",
+     "price": 90,
+     "line": "Seek ye out the Lord of Time, and the one way is a sure find!"
+    }
+   ],
+   "shops": [
+    {
+     "town": "FAWN",
+     "type": "TAVERNINFO",
+     "x": 43,
+     "y": 26
+    },
+    {
+     "town": "DAWN",
+     "type": "TAVERNINFO",
+     "x": 43,
+     "y": 50
+    },
+    {
+     "town": "DEATH",
+     "type": "TAVERNINFO",
+     "x": 52,
+     "y": 30
+    },
+    {
+     "town": "MONTOR_W",
+     "type": "TAVERNINFO",
+     "x": 25,
+     "y": 50
+    },
+    {
+     "town": "MONTOR_W",
+     "type": "TAVERNINFO",
+     "x": 39,
+     "y": 50
+    },
+    {
+     "town": "MONTOR_E",
+     "type": "TAVERNINFO",
+     "x": 32,
+     "y": 50
+    },
+    {
+     "town": "DEVIL",
+     "type": "TAVERNINFO",
+     "x": 49,
+     "y": 14
+    },
+    {
+     "town": "GREY",
+     "type": "TAVERNINFO",
+     "x": 39,
+     "y": 22
+    },
+    {
+     "town": "MOON",
+     "type": "TAVERNINFO",
+     "x": 45,
+     "y": 14
+    },
+    {
+     "town": "LCB",
+     "type": "TAVERNINFO",
+     "x": 17,
+     "y": 12
+    },
+    {
+     "town": "LCB",
+     "type": "TAVERNINFO",
+     "x": 17,
+     "y": 14
+    }
+   ]
+  },
+  "HEALER": {
+   "items": [
+    {
+     "type": "HEALER",
+     "heal": "CURE",
+     "price": 100
+    },
+    {
+     "type": "HEALER",
+     "heal": "FULLHEAL",
+     "price": 200
+    },
+    {
+     "type": "HEALER",
+     "heal": "RESURRECT",
+     "price": 500
+    },
+    {
+     "type": "HEALER",
+     "heal": "RECALL",
+     "price": 900
+    }
+   ],
+   "shops": [
+    {
+     "town": "BRITISH",
+     "type": "HEALER",
+     "x": 46,
+     "y": 24
+    },
+    {
+     "town": "FAWN",
+     "type": "HEALER",
+     "x": 41,
+     "y": 40
+    },
+    {
+     "town": "FAWN",
+     "type": "HEALER",
+     "x": 42,
+     "y": 40
+    },
+    {
+     "town": "FAWN",
+     "type": "HEALER",
+     "x": 43,
+     "y": 40
+    },
+    {
+     "town": "DAWN",
+     "type": "HEALER",
+     "x": 21,
+     "y": 44
+    },
+    {
+     "town": "DEVIL",
+     "type": "HEALER",
+     "x": 42,
+     "y": 36
+    },
+    {
+     "town": "MOON",
+     "type": "HEALER",
+     "x": 50,
+     "y": 52
+    },
+    {
+     "town": "YEW",
+     "type": "HEALER",
+     "x": 48,
+     "y": 8
+    }
+   ]
+  },
+  "GUILDITEM": {
+   "items": [
+    {
+     "type": "GUILDITEM",
+     "guild": "torch",
+     "price": 30,
+     "quantity": 5
+    },
+    {
+     "type": "GUILDITEM",
+     "guild": "gem",
+     "price": 75,
+     "quantity": 1
+    },
+    {
+     "type": "GUILDITEM",
+     "guild": "key",
+     "price": 50,
+     "quantity": 1
+    },
+    {
+     "type": "GUILDITEM",
+     "guild": "powder",
+     "price": 90,
+     "quantity": 1
+    }
+   ],
+   "shops": [
+    {
+     "town": "FAWN",
+     "type": "GUILDITEM",
+     "x": 32,
+     "y": 11
+    },
+    {
+     "town": "DAWN",
+     "type": "GUILDITEM",
+     "x": 34,
+     "y": 19
+    },
+    {
+     "town": "DEVIL",
+     "type": "GUILDITEM",
+     "x": 48,
+     "y": 51
+    },
+    {
+     "town": "DEVIL",
+     "type": "GUILDITEM",
+     "x": 48,
+     "y": 55
+    },
+    {
+     "town": "GREY",
+     "type": "GUILDITEM",
+     "x": 33,
+     "y": 19
+    }
+   ]
+  },
+  "ORACLEINFO": {
+   "items": [
+    {
+     "type": "ORACLEINFO",
+     "price": 100,
+     "line": "you'll learn of marks & playing cards & hidden holy shrines."
+    },
+    {
+     "type": "ORACLEINFO",
+     "price": 200,
+     "line": "Of marks I say there are but 4 of fire, force, snake & king."
+    },
+    {
+     "type": "ORACLEINFO",
+     "price": 300,
+     "line": "Learn their use in Devil Guard, or death you'll surely bring."
+    },
+    {
+     "type": "ORACLEINFO",
+     "price": 400,
+     "line": "Shrines there are again but 4 to which you go and pray."
+    },
+    {
+     "type": "ORACLEINFO",
+     "price": 500,
+     "line": "Their uses are innumerable and clues throughout I say"
+    },
+    {
+     "type": "ORACLEINFO",
+     "price": 600,
+     "line": "The cards their suits do number 4, called sol, moon, death and love."
+    },
+    {
+     "type": "ORACLEINFO",
+     "price": 700,
+     "line": "Unto the Montors thou must go for guidance from above."
+    },
+    {
+     "type": "ORACLEINFO",
+     "price": 800,
+     "line": "To aid thee in thy cryptic search, to dungeons thou must fare."
+    },
+    {
+     "type": "ORACLEINFO",
+     "price": 900,
+     "line": "There seek out the Lord of Time to help you if he cares.'"
+    }
+   ],
+   "shops": [
+    {
+     "town": "BRITISH",
+     "type": "ORACLEINFO",
+     "x": 20,
+     "y": 44
+    },
+    {
+     "town": "DAWN",
+     "type": "ORACLEINFO",
+     "x": 36,
+     "y": 48
+    }
+   ]
+  },
+  "HORSE": {
+   "items": [
+    {
+     "type": "HORSE",
+     "price": 200
+    }
+   ],
+   "shops": [
+    {
+     "town": "DAWN",
+     "type": "HORSE",
+     "x": 40,
+     "y": 21
+    },
+    {
+     "town": "DAWN",
+     "type": "HORSE",
+     "x": 42,
+     "y": 21
+    },
+    {
+     "town": "DEVIL",
+     "type": "HORSE",
+     "x": 11,
+     "y": 13
+    }
+   ]
+  }
+ }
+}

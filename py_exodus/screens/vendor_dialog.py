@@ -274,7 +274,7 @@ class TavernVendorDialog(BaseVendorDialog):
     def init(self) -> None:
         self.state = ConvState.WAIT_YOU_PAY
         for item in self.vendor.items:
-            if (item.item_type or "").upper() == "FOOD" and item.name != (self.vendor.generic_field1 or ""):
+            if (item.item_type or "").upper() == "FOOD":
                 self.ale = item
 
     def _price(self) -> int:
@@ -383,14 +383,17 @@ class HorseVendorDialog(BaseVendorDialog):
     def next_dialog(self) -> bool:
         # C64 SHP7 $9404-$9438 (LairWare 225-227): "EQUINE EMPORIUM:
         # 4-Horses cost, 800gp. will you buy?"
-        item = self.vendor.get_item("y")
+        item = self._horse()
         price = self._price(item) if item is not None else 0
         self.display(f"EQUINE EMPORIUM:\n{self._party_size()}-Horses cost,\n{price}gp.")
         self.ask("will you buy?", "confirm")
         return True
 
+    def _horse(self) -> VendorItemDef | None:
+        return self.vendor.items[0] if self.vendor.items else None
+
     def set_response(self, input: str) -> None:
-        item = self.vendor.get_item("y")
+        item = self._horse()
         if not _yes(input) or item is None:
             self._end("Ah, too bad.")  # C64 SHP7 $9457
             return
@@ -411,13 +414,13 @@ class HorseVendorDialog(BaseVendorDialog):
 
     def _price(self, item: VendorItemDef) -> int:
         """LairWare UltimaMisc.c:2112: ``opnum = Party[2] * 200;`` -- a horse
-        for each member (vendor.xml prices one horse)."""
+        for each member (data/shops.json prices one horse)."""
         return item.price * self._party_size()
 
 
 def _typed_key(enum_cls, raw: object):
     """Key a member's weapons/armors dict: enum member when `raw` names one
-    (vendor.xml weaponType/armorType strings are the enum names), the raw
+    (data/shops.json weaponType/armorType strings are the enum names), the raw
     string otherwise — so lookups land on the Character's own buckets."""
     if isinstance(raw, enum_cls):
         return raw
@@ -450,17 +453,17 @@ class BuySellVendorDialog(BaseVendorDialog):
     _served_line = ""
     _done_line = ""
     _price_unit = "g"
-    #: The C64 list's names (``AVAILABLE:`` rows), by vendor.xml type.
+    #: The C64 list's names (``AVAILABLE:`` rows), by data/shops.json type.
     _list_names: dict[str, str] = {}
 
     def init(self) -> None:
         self.state = ConvState.ASK_LIST
 
     def _list_row(self, item: VendorItemDef) -> str:
-        """One C64 list row, ``B:DAGGERS-5g`` (vendor.xml's price)."""
+        """One C64 list row, ``B:DAGGERS-5g`` (data/shops.json's price)."""
         raw = item.weapon_type or item.armor_type
         raw = getattr(raw, "name", raw)
-        name = self._list_names.get(str(raw or "").upper(), str(item.name).upper())
+        name = self._list_names.get(str(raw or "").upper(), str(raw or "").upper())
         return f"{item.choice.upper()}:{name}-{item.price}{self._price_unit}"
 
     # --- subclass hooks (weapon list vs armor list) -------------------------
@@ -641,7 +644,7 @@ class GuildVendorDialog(BaseVendorDialog):
         return (item.guild_item_type or "").lower()
 
     def _list_row(self, item: VendorItemDef) -> str:
-        name = self._LIST_NAMES.get(self._kind(item), str(item.name))
+        name = self._LIST_NAMES.get(self._kind(item), self._kind(item).capitalize())
         qty = f"{item.quantity}/" if (item.quantity or 1) > 1 else ""
         return f" {name}-{qty}{item.price}g"
 
@@ -707,13 +710,13 @@ class HealerVendorDialog(BaseVendorDialog):
     treatment. Both originals take the gold first. The words are the C64's;
     a service that does nothing says nothing more."""
 
-    #: The sacraments' numbers, by vendor.xml heal type.
+    #: The sacraments' numbers, by data/shops.json heal type.
     _NUMBERS = {"CURE": "1", "FULLHEAL": "2", "RESURRECT": "3", "RECALL": "4"}
     _WHOM = {
         "CURE": "Cure whom?-", "FULLHEAL": "Heal whom?-",
         "RESURRECT": "Resurrect whom?-", "RECALL": "Recall whom?-",
     }
-    #: C64 SHP2 $94B7-$95D8, with vendor.xml's price.
+    #: C64 SHP2 $94B7-$95D8, with data/shops.json's price.
     _COSTS = {
         "CURE": "A curing will\ncost {} g.p.", "FULLHEAL": "Healings cost\n{} g.p.",
         "RESURRECT": "Resurrection\ncost {} g.p.", "RECALL": "Recallings\ncost {} g.p.",

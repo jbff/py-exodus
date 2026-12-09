@@ -87,7 +87,7 @@ class CaseInsensitiveDict(dict):
 
 @dataclass
 class CreatureDef:
-    """Creature and enemy rules definition loaded from creatures.xml."""
+    """Creature and enemy rules definition loaded from data/creatures.json."""
 
     id: int
     name: str
@@ -118,84 +118,45 @@ class CreatureDef:
 
 
 @dataclass
-class ConstraintDef:
-    """Usage permission rule for weapons and armors based on profession."""
-
-    can_use: bool = True
-    char_class: str = "all"
-
-
-@dataclass
 class WeaponDef:
-    """Weapon rules definition loaded from weapons.xml."""
+    """A weapon's combat rules (entities/gear.py)."""
 
     type: str
-    name: str
+    name: str = ""
     range: int = 1
-    absolute_range: int = 0
     attack_through_objects: bool = False
     lose: bool = False
     lose_when_ranged: bool = False
-    magic: bool = False
-    constraints: list[ConstraintDef] = field(default_factory=list)
-
-    def __post_init__(self) -> None:
-        if self.absolute_range == 0:
-            self.absolute_range = self.range
 
     def can_use(self, profession: Profession | str) -> bool:
-        """Evaluate if the specified profession is permitted to equip this weapon."""
-        if not self.constraints:
-            return True
-        prof_str = (
-            profession.value.lower()
-            if isinstance(profession, Profession)
-            else str(profession).lower()
-        )
-        canuse = True
-        for c in self.constraints:
-            c_class = c.char_class.lower()
-            if not c.can_use and (c_class == prof_str or c_class == "all"):
-                canuse = False
-            if c.can_use and c_class == prof_str:
-                canuse = True
-        return canuse
+        """May ``profession`` ready this weapon?"""
+        from py_exodus.constants import WeaponType
+        from py_exodus.entities.gear import can_ready
+
+        return can_ready(profession, WeaponType[self.type.upper()])
 
 
 @dataclass
 class ArmorDef:
-    """Armor rules definition loaded from armors.xml."""
+    """An armour (entities/gear.py)."""
 
     type: str
-    name: str
-    constraints: list[ConstraintDef] = field(default_factory=list)
+    name: str = ""
 
     def can_use(self, profession: Profession | str) -> bool:
-        """Evaluate if the specified profession is permitted to equip this armor."""
-        if not self.constraints:
-            return True
-        prof_str = (
-            profession.value.lower()
-            if isinstance(profession, Profession)
-            else str(profession).lower()
-        )
-        canuse = True
-        for c in self.constraints:
-            c_class = c.char_class.lower()
-            if not c.can_use and (c_class == prof_str or c_class == "all"):
-                canuse = False
-            if c.can_use and c_class == prof_str:
-                canuse = True
-        return canuse
+        """May ``profession`` wear this armour?"""
+        from py_exodus.constants import ArmorType
+        from py_exodus.entities.gear import can_wear
+
+        return can_wear(profession, ArmorType[self.type.upper()])
 
 
 @dataclass
 class VendorItemDef:
-    """Single item or service sold by a vendor loaded from vendor.xml."""
+    """Single item or service sold by a vendor loaded from data/shops.json."""
 
     choice: str = ""
     item_type: str = ""
-    name: str = ""
     price: int = 0
     quantity: int = 0
     weapon_type: str | None = None
@@ -207,15 +168,12 @@ class VendorItemDef:
 
 @dataclass
 class VendorDef:
-    """Vendor definition loaded from vendor.xml."""
+    """Vendor definition loaded from data/shops.json."""
 
     id: str
-    name: str = ""
-    owner: str = ""
     vendor_type: str = ""
     start_x: int = 0
     start_y: int = 0
-    generic_field1: str | None = None
     items: list[VendorItemDef] = field(default_factory=list)
 
     @property
@@ -236,7 +194,6 @@ class VendorClassDef:
     """Vendor class category (e.g. WEAPON, ARMOR, FOOD, HEALER, etc.)."""
 
     type: str
-    music: str = "SHOPPING"
     item_catalog: list[VendorItemDef] = field(default_factory=list)
     vendors: list[VendorDef] = field(default_factory=list)
 
@@ -251,7 +208,7 @@ class VendorClassDef:
 
 @dataclass
 class PortalDef:
-    """Map teleport portal definition loaded from maps.xml."""
+    """Map teleport portal definition loaded from data/maps.json."""
 
     x: int
     y: int
@@ -274,7 +231,7 @@ class PortalDef:
 
 @dataclass
 class MoongateDef:
-    """One of the 8 fixed moongate sites loaded from maps.xml.
+    """One of the 8 fixed moongate sites loaded from data/maps.json.
 
     USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the sites ARE the
     destination table — the gate is visible at site[slow moon] and entry
@@ -290,7 +247,7 @@ class MoongateDef:
 
 @dataclass
 class LabelDef:
-    """Special map label or fixture loaded from maps.xml."""
+    """Special map label or fixture loaded from data/maps.json."""
 
     name: str
     x: int
@@ -300,7 +257,7 @@ class LabelDef:
 
 @dataclass
 class MapDef:
-    """Map configuration loaded from maps.xml."""
+    """Map configuration loaded from data/maps.json."""
 
     id: int
     map_type: str = "world"

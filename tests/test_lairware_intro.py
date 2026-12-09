@@ -18,7 +18,7 @@ def am():
     pygame.init()
     a = AssetManager(assets_dir="assets")
     a.load_tiles()
-    a.load_xml_definitions()
+    a.load_definitions()
     return a
 
 

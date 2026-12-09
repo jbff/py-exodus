@@ -26,7 +26,7 @@ def ow(monkeypatch):
     pygame.init()
     am = AssetManager(assets_dir="assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     hero = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, hp=100)
     party = Party([PartyMember(hero)], x=20, y=20, gold=500, transport=Transport.SHIP)
     o = OverworldScreen(party=party, map_id=0, asset_mgr=am, start_x=20, start_y=20,

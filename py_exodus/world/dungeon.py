@@ -837,7 +837,7 @@ class DungeonCamera:
         if sigil:
             from py_exodus.ui.text_log import get_hud_font
 
-            text = get_hud_font(size=12, font_name="ultima.ttf").render(
+            text = get_hud_font(size=12, font_name="BarlowSemiCondensed-SemiBold.ttf").render(
                 sigil, False, (255, 220, 120)
             )
             s.blit(text, (88 - text.get_width() // 2, 156))

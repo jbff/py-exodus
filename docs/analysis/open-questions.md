@@ -270,9 +270,7 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
   - `_trigger_combat` on the overworld and in the dungeon swallows every error.
   - About 47 tests still stub `randrange` where the roll may now use `randint`.
 
-## 20. The armour shop after a purchase (filed 2026-12-09)
-- **Source:** the C64-only shops rewrite (2026-12-09).
-- **C64 (SHP4 $951A):** after `Here you are may it serve you well!` the visit ends (RTS); the weapon shop (SHP3 $9534) asks `Your interest?-` again.
+## 20. The armour shop after a purchase (filed and ruled 2026-12-09)
+- **C64 (SHP4 $951A):** after `Here you are may it serve you well!` the visit ends; the weapon shop (SHP3 $9534) asks `Your interest?-` again.
 - **LairWare (UltimaMisc.c shop case 4):** both shops ask again (`goto shop4`).
-- **Now:** both ask again (LairWare), so one visit can buy several pieces. Autoplay buys one piece a visit either way.
-- **Decide:** keep LairWare's loop, or end the armour visit after a purchase as the C64 does.
+- **Ruled (user 2026-12-09):** "if weapon loops, armor should too; even if diverges from c64". Both shops ask again. Closed.

@@ -15,7 +15,7 @@ from py_exodus.world.map import ConflictMap, DungeonMap, DungeonTile, GameMap
 def asset_mgr():
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 
@@ -333,5 +333,5 @@ def test_city_npc_dialogues_and_movement(asset_mgr):
     lcb = loader.load_map(3)
     vendors = [npc.vendor for npc in lcb.npcs if npc.vendor is not None]
     assert len(vendors) > 0
-    assert any("Osbert" in v.name or "Weaponry" in v.name for v in vendors)
+    assert any(v.vendor_type == "WEAPON" for v in vendors)
 

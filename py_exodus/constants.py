@@ -336,7 +336,7 @@ class Spell(Enum):
 
 
 class WeaponType(str, Enum):
-    """Weapon types matching weapons.xml and classic Ultima III."""
+    """Weapon types matching entities/gear.py and classic Ultima III."""
 
     NONE = "NONE"
     DAGGER = "DAGGER"
@@ -357,7 +357,7 @@ class WeaponType(str, Enum):
 
 
 class ArmorType(str, Enum):
-    """Armor types matching armors.xml and classic Ultima III."""
+    """Armor types matching entities/gear.py and classic Ultima III."""
 
     NONE = "NONE"
     CLOTH = "CLOTH"

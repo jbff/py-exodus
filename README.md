@@ -4,8 +4,8 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 ## What it's based on
 
-- **[gdx-exodus](https://github.com/pantinor/gdx-exodus)** (Paul Antinori's Java/LibGDX version): py-exodus began as a port of it. It still supplies the XML game definitions, the maps and roster (converted to JSON) and the MIDI soundtrack files.
-- **The 1983 documentation:** the Book of Lore is the original *Book of Play*, *Book of Amber Runes* and *Ancient Liturgy of Truth*, with the command list from the Apple reference card. It began as gdx-exodus's transcription and was checked word by word against scans of the 1983 printings.
+- **[gdx-exodus](https://github.com/pantinor/gdx-exodus)** (Paul Antinori's Java/LibGDX version): py-exodus began as a Python port of it. None of its files ship any more; the MIDI soundtrack was transcoded from the MIDI files it carries.
+- **The 1983 documentation:** the Book of Lore is the original *Book of Play*, *Book of Amber Runes* and *Ancient Liturgy of Truth*, with the command list from the Apple reference card, checked word by word against scans of the 1983 printings.
 - **LairWare's Mac port of Ultima III** (MIT): py-exodus's game logic was audited against it line by line. Its EGA and C64 tile sets and its intro and View data are used.
 - **The C64 original:** py-exodus's game logic was also audited against it. Its words are py-exodus's messages and shop talk, and through the c64-u3 research project it supplies the optional C64 look: tiles, SID music, wireframe dungeon, event scenes and font.
 - **The NES and Game Boy Color versions:** compared with the others to settle disagreements, mainly over the combat numbers (see [Rules decisions](#rules-decisions)).
@@ -189,4 +189,4 @@ Everything else follows full logic audits against LairWare's Mac port and the C6
 
 ## License
 
-py-exodus's own code is [MIT](LICENSE). Material from elsewhere keeps its own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That covers LairWare's port (MIT), the Barlow font (OFL), and what still derives from gdx-exodus (the XML game data, the maps and roster, the MIDI soundtrack files and the commands text), which publishes no license; rights to that remain with its author. *Ultima III: Exodus* itself remains copyright © Richard Garriott / Origin Systems. This is an unofficial, non-commercial fan port.
+py-exodus's own code is [MIT](LICENSE). Material from elsewhere keeps its own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That covers LairWare's port (MIT), the Barlow font (OFL) and the original game's own material (its maps, data, Book of Lore and music); gdx-exodus, which py-exodus began as a port of, publishes no license, and none of its files ship. *Ultima III: Exodus* itself remains copyright © Richard Garriott / Origin Systems. This is an unofficial, non-commercial fan port.

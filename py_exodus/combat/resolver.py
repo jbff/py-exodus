@@ -155,12 +155,12 @@ def player_damage_range(character: Any) -> tuple[int, int]:
 # terrain bonus to monster melee damage (+10 dungeon, +0 Sosaria surface, +30
 # Ambrosia / Castle British / Castle of Death, +20 other towns/interiors).
 # The GBC inside/peermap table maps onto py map ids; the dungeon maps are the
-# maps.xml type="dungeon" rows.
+# data/maps.json type="dungeon" rows.
 _DUNGEON_MAP_IDS: frozenset | None = None
 
 
 def _dungeon_map_ids() -> frozenset:
-    """Lazily resolved ids of the maps.xml type="dungeon" rows."""
+    """Lazily resolved ids of the data/maps.json type="dungeon" rows."""
     global _DUNGEON_MAP_IDS
     if _DUNGEON_MAP_IDS is None:
         import py_exodus.assets as assets

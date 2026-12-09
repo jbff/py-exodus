@@ -558,26 +558,26 @@ def test_inspect_row_gold_and_food_are_per_member():
     assert "GOLD:777 FOOD:150" in rows
 
 
-def test_inspect_row_armor_inventory_uses_xml_names_and_lists_every_type():
+def test_inspect_row_armor_inventory_uses_c64_names_and_lists_every_type():
     """Every standard armor type is listed (even 0-count) with its count,
     EXOTIC appended only when > 0;
-    names come from armors.xml, e.g. "Exotic Armour"."""
+    names are the C64's (c64_text), e.g. "+2 CHAIN"."""
     rows = inspect_rows(_inspect_member())
-    assert " Cloth: 0  Leather: 2" in rows
-    assert " Chain: 1  Plate: 0" in rows
-    assert " Chain +2: 0  Plate +2: 0" in rows
-    assert " Exotic Armour: 3" in rows
+    assert " CLOTH: 0  LEATHER: 2" in rows
+    assert " CHAIN: 1  PLATE: 0" in rows
+    assert " +2 CHAIN: 0  +2 PLATE: 0" in rows
+    assert " EXOTIC: 3" in rows
 
 
-def test_inspect_row_weapon_inventory_uses_xml_names_and_lists_every_type():
+def test_inspect_row_weapon_inventory_uses_c64_names_and_lists_every_type():
     """Weapon listing: every standard type in weapons.xml order (even 0),
     then "Exotic Weapon" only when owned."""
     rows = inspect_rows(_inspect_member())
-    assert " Dagger: 0  Mace: 2" in rows
-    assert " Sword: 1  Sling: 0" not in rows  # pairs follow enum order
-    assert " Bow: 0  Sword: 1" in rows
-    assert " 2-Handed Sword: 0  Axe +2: 0" in rows
-    assert " Exotic Weapon: 4" in rows
+    assert " DAGGER: 0  MACE: 2" in rows
+    assert " SWORD: 1  SLING: 0" not in rows  # pairs follow enum order
+    assert " BOW: 0  SWORD: 1" in rows
+    assert " 2-H-SWD: 0  +2 AXE: 0" in rows
+    assert " EXOTIC: 4" in rows
 
 
 def test_inspect_row_exotic_listed_only_when_owned():
@@ -586,16 +586,15 @@ def test_inspect_row_exotic_listed_only_when_owned():
     m.armors[ArmorType.EXOTIC] = 0
     m.weapons[WeaponType.EXOTIC] = 0
     text = "\n".join(inspect_rows(m))
-    assert "Exotic Armour" not in text
-    assert "Exotic Weapon" not in text
+    assert "EXOTIC" not in text
 
 
 def test_inspect_row_lists_zero_count_standard_types():
     """A bare member still lists every standard type with 0."""
     m = Character("Bare", "M", Race.HUMAN, Profession.FIGHTER, hp=100, mp=0)
     text = "\n".join(inspect_rows(m))
-    assert "Dagger: 0" in text
-    assert "Cloth: 0" in text
+    assert "DAGGER: 0" in text
+    assert "CLOTH: 0" in text
 
 
 def test_inspect_row_colors():

@@ -22,7 +22,7 @@ class MapLoader:
     """Loads world, city, combat, and dungeon maps from JSON assets.
 
     Map names match case-insensitively by stem: legacy-style caller strings
-    such as ``CNFLCT_A.ULT`` or ``perinian.ult`` resolve against the maps.xml
+    such as ``CNFLCT_A.ULT`` or ``perinian.ult`` resolve against the data/maps.json
     fnames (``cnflct_a.json``, ``perinian.json``) by ``Path(fname).stem``.
     """
 
@@ -31,7 +31,7 @@ class MapLoader:
         if not self.asset_mgr.tile_defs:
             self.asset_mgr.load_tiles()
         if not self.asset_mgr.map_defs:
-            self.asset_mgr.load_xml_definitions()
+            self.asset_mgr.load_definitions()
 
     def _resolve_json_file(self, fname: str) -> Path:
         """Resolve the JSON map asset for a map fname, matched by stem."""

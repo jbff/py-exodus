@@ -586,7 +586,7 @@ def assets():
 
     am = AssetManager(assets_dir="assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 

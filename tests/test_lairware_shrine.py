@@ -24,7 +24,7 @@ def amb():
     pygame.init()
     am = AssetManager(assets_dir="assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     party = Party()
     hero = Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, strength=20)
     hero.gold = 2000

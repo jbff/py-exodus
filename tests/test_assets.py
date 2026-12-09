@@ -121,9 +121,9 @@ def test_case_insensitive_path_resolution():
     assert resolved.name == "cnflct_a.json"
 
     # Mixed case requested
-    resolved_xml = am.resolve_path("XML", "TILESET-BASE.XML")
-    assert resolved_xml.exists()
-    assert resolved_xml.name == "tileset-base.xml"
+    resolved_data = am.resolve_path("DATA", "TILES.JSON")
+    assert resolved_data.exists()
+    assert resolved_data.name == "tiles.json"
 
 
 def test_error_handling():

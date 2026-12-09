@@ -339,7 +339,7 @@ _FOOD_TOWNS: dict[int, tuple[int, int, tuple[int, int]]] = {
     4: (34, 16, (31, 17)),   # Yew
     6: (7, 44, (26, 25)),    # Grey
     11: (37, 53, (29, 41)),  # Dawn (only selected when Dawn is open)
-    # Fawn's Food For Thought (vendor.xml; Mintol at (25, 51) behind the
+    # Fawn's Food For Thought (data/shops.json; Mintol at (25, 51) behind the
     # counter, Shop case 1 from row 49): the food run left it out, and a
     # party on Fawn's strip, two steps from the gate, sailed past a pirate
     # for Yew (batch 89c1bf4 b9 seed 90 starved there with 4,665 gold).

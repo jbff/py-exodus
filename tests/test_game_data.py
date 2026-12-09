@@ -1,4 +1,5 @@
-"""Tests for XML rules, entity definitions, and AssetManager XML ingestion."""
+"""The game data (assets/data creatures, maps, shops; entities/gear.py) as
+the AssetManager reads it."""
 from py_exodus.assets import AssetManager
 from py_exodus.constants import Profession
 from py_exodus.entities.defs import CaseInsensitiveDict
@@ -7,7 +8,7 @@ from py_exodus.entities.defs import CaseInsensitiveDict
 def test_xml_entity_loading():
     """Baseline test specified in SDD plan."""
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
+    am.load_definitions()
     assert "orc" in am.creatures
     assert am.creatures["orc"].hp > 0
     assert "dagger" in am.weapons
@@ -18,7 +19,7 @@ def test_xml_entity_loading():
 
 def test_creatures_parsing():
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
+    am.load_definitions()
 
     # Verify key creatures exist and have correct attributes
     assert "orc" in am.creatures
@@ -27,7 +28,6 @@ def test_creatures_parsing():
     assert orc.hp == 30
     assert orc.basehp == 30
     assert orc.exp == 3
-    assert orc.level == 1
 
     skeleton = am.creatures["skeleton"]
     assert skeleton.undead is True
@@ -48,7 +48,7 @@ def test_creatures_parsing():
 
 def test_weapons_parsing_and_constraints():
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
+    am.load_definitions()
 
     assert "dagger" in am.weapons
     dagger = am.weapons["dagger"]
@@ -69,7 +69,7 @@ def test_weapons_parsing_and_constraints():
 
 def test_armors_parsing_and_constraints():
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
+    am.load_definitions()
 
     assert "cloth" in am.armors
     cloth = am.armors["cloth"]
@@ -84,7 +84,7 @@ def test_armors_parsing_and_constraints():
 
 def test_maps_parsing():
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
+    am.load_definitions()
 
     # Map 0 is Sosaria overworld
     sosaria = am.map_defs[0]
@@ -134,12 +134,11 @@ def test_maps_parsing():
 
 def test_vendors_parsing():
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
+    am.load_definitions()
 
-    # Look up vendors by owner and name
-    assert "winston" in am.vendors
-    winston = am.vendors["winston"]
-    assert winston.name == "Windsor Weaponry"
+    # Look up shops by town and kind, or town and stand
+    assert am.vendors["dawn_27_17"] is am.vendors["dawn_weapon"]
+    winston = am.vendors["dawn_weapon"]
     assert winston.id == "DAWN"
     assert winston.vendor_type == "WEAPON"
     assert winston.start_x == 27
@@ -148,7 +147,7 @@ def test_vendors_parsing():
 
     item_b = winston.get_item("b")
     assert item_b is not None
-    assert item_b.name == "Dagger"
+    assert item_b.weapon_type == "DAGGER"
     assert item_b.price == 5
 
     # Check vendor classes
@@ -161,7 +160,7 @@ def test_vendors_parsing():
 
 def test_helper_getters_and_query_methods():
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
+    am.load_definitions()
 
     # Case-insensitive entity getters
     assert am.get_creature("ORC") is not None
@@ -177,15 +176,15 @@ def test_helper_getters_and_query_methods():
     # Vendor getters by map and coordinates
     winston = am.get_vendor("DAWN", 27, 17)
     assert winston is not None
-    assert winston.owner == "Winston"
+    assert winston.vendor_type == "WEAPON"
 
     winston_by_num = am.get_vendor(11, 27, 17)
     assert winston_by_num is not None
-    assert winston_by_num.owner == "Winston"
+    assert winston_by_num is winston
 
     winston_by_str_num = am.get_vendor("11", 27, 17)
     assert winston_by_str_num is not None
-    assert winston_by_str_num.owner == "Winston"
+    assert winston_by_str_num is winston
 
     dawn_vendors = am.get_vendors_for_map("DAWN")
     assert len(dawn_vendors) >= 5
@@ -199,7 +198,7 @@ def test_helper_getters_and_query_methods():
 
 def test_map_def_helper_methods():
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
+    am.load_definitions()
 
     sosaria = am.map_defs[0]
     portal = sosaria.get_portal(45, 18)

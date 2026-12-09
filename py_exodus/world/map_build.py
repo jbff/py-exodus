@@ -202,7 +202,7 @@ def build_dungeon_map(
     # UltimaDngn.c:196, 212-338): a fountain (2) is typed by x & 3
     # (UltimaDngn.c:243: 0 poison, 1 heal, 2 acid, 3 cure; GBC
     # dungfunc.c:1277-1310 agrees) and a mark (5) by x & 3 (UltimaDngn.c:311:
-    # 0 Force, 1 Fire, 2 Snake, 3 Kings). The maps.xml labels (the 2015
+    # 0 Force, 1 Fire, 2 Snake, 3 Kings). The data/maps.json labels (the 2015
     # labeler's) no longer retype tiles: one turned the Snake dungeon's
     # writing at (9, 9, 4) into a fountain and one called the Time
     # dungeon's Kings mark at (11, 15, 7) Fire. They stay on the map as

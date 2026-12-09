@@ -69,12 +69,6 @@ _DEFAULT_FONT = "BarlowSemiCondensed-Medium.ttf"  # OFL, assets/fonts/OFL-Barlow
 _CANDIDATE_FONT_PATHS = [
     Path("assets/fonts/BarlowSemiCondensed-Medium.ttf"),
     Path(__file__).parent.parent.parent / "assets/fonts/BarlowSemiCondensed-Medium.ttf",
-    Path("src/main/resources/assets/fonts/gnuolane.ttf"),
-    Path("assets/fonts/gnuolane.ttf"),
-    Path("src/main/resources/assets/fonts/ultima.ttf"),
-    Path("assets/fonts/ultima.ttf"),
-    Path(__file__).parent.parent.parent / "src/main/resources/assets/fonts/gnuolane.ttf",
-    Path(__file__).parent.parent.parent / "src/main/resources/assets/fonts/ultima.ttf",
 ]
 
 

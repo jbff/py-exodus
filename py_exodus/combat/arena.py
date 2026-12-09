@@ -171,7 +171,7 @@ class CombatMonster:
         # ($4E >> 1) & 0x0F]) | 0x0F, the roll 0..cap-1, so a $20 type tops
         # out at 31 and an orc ($30) at 47 (LairWare's RandNum(0, cap)
         # reaches 47 and 63; user ruling 2026-12-02), in place of
-        # creatures.xml basehp (ledger B-10). A fixed hp set explicitly on
+        # data/creatures.json basehp (ledger B-10). A fixed hp set explicitly on
         # the CreatureDef (hp != basehp) is still honored.
         if definition.hp > 0 and definition.hp != self.basehp:
             self.hp = definition.hp

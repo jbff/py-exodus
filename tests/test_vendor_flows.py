@@ -27,7 +27,7 @@ def pygame_setup():
 def asset_mgr():
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 
@@ -57,8 +57,6 @@ def make_food_vendor(price=20, quant=25):
     <item type="FOOD" price="20" quant="25" />"""
     return VendorDef(
         id="DAWN",
-        name="The Sage Deli",
-        owner="Shaman",
         vendor_type="FOOD",
         items=[VendorItemDef(choice="", item_type="FOOD", price=price, quantity=quant)],
     )
@@ -67,17 +65,13 @@ def make_food_vendor(price=20, quant=25):
 def make_tavern_vendor(ale_price=2):
     return VendorDef(
         id="FAWN",
-        name="Sam's Canteen",
-        owner="Sam",
         vendor_type="TAVERNINFO",
-        generic_field1="Lamb Chops",
         items=[
-            VendorItemDef(item_type="FOOD", name="Lamb Chops", price=1),
-            VendorItemDef(item_type="FOOD", name="ale", price=ale_price),
+            VendorItemDef(item_type="FOOD", price=ale_price),
             VendorItemDef(
                 item_type="TAVERNINFO",
                 price=20,
-                description="%s says: Dawn is a city of myths and magic",
+                description="Dawn, the city of myths & magic!",
             ),
         ],
     )
@@ -86,32 +80,28 @@ def make_tavern_vendor(ale_price=2):
 def make_oracle_vendor():
     return VendorDef(
         id="BRITISH",
-        name="",
-        owner="Radrion",
         vendor_type="ORACLEINFO",
         items=[
             VendorItemDef(
                 item_type="ORACLEINFO",
                 price=100,
-                description="%s says: You'll learn of marks and cards.",
+                description="you'll learn of marks & playing cards & hidden holy shrines.",
             ),
             VendorItemDef(
                 item_type="ORACLEINFO",
                 price=200,
-                description="%s says: Of marks there are but four.",
+                description="Of marks I say there are but 4 of fire, force, snake & king.",
             ),
         ],
     )
 
 
 def make_horse_vendor(price=100):
-    """vendor.xml: <item type="HORSE" name="horse" choice="y" price="100" />"""
+    """data/shops.json: one HORSE item, its price per member."""
     return VendorDef(
         id="DAWN",
-        name="the Stables",
-        owner="Fitz",
         vendor_type="HORSE",
-        items=[VendorItemDef(choice="y", item_type="HORSE", name="horse", price=price)],
+        items=[VendorItemDef(choice="y", item_type="HORSE", price=price)],
     )
 
 
@@ -126,45 +116,39 @@ def make_weapon_vendor():
     from py_exodus.assets import AssetManager
 
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
-    return am.vendors.get("windsor weaponry")
+    am.load_definitions()
+    return am.vendors.get("dawn_weapon")
 
 
 def make_armor_vendor():
     from py_exodus.assets import AssetManager
 
     am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_xml_definitions()
-    return am.vendors.get("dawn armour")
+    am.load_definitions()
+    return am.vendors.get("dawn_armor")
 
 
 def make_guild_vendor():
     """vendor.xml GUILDITEM items: torches (5 for 30gp), gems, keys, powder."""
     return VendorDef(
         id="BRITISH",
-        name="The Guild",
-        owner="Freddy",
         vendor_type="GUILDITEM",
         items=[
             VendorItemDef(
-                choice="a", item_type="GUILDITEM", name="Torches", price=30,
+                choice="a", item_type="GUILDITEM", price=30,
                 quantity=5, guild_item_type="torch",
-                description="I can give ya 5 long lasting Torches for a mere 30gp.",
             ),
             VendorItemDef(
-                choice="b", item_type="GUILDITEM", name="Magic Gems", price=75,
+                choice="b", item_type="GUILDITEM", price=75,
                 quantity=1, guild_item_type="gem",
-                description="I've got magical mapping Gems, for only 75gp.",
             ),
             VendorItemDef(
-                choice="c", item_type="GUILDITEM", name="Magic Keys", price=50,
+                choice="c", item_type="GUILDITEM", price=50,
                 quantity=1, guild_item_type="key",
-                description="Magical Keys, 1 use each, a fair price at 50gp.",
             ),
             VendorItemDef(
-                choice="d", item_type="GUILDITEM", name="Powder", price=90,
+                choice="d", item_type="GUILDITEM", price=90,
                 quantity=1, guild_item_type="powder",
-                description="Negate time for opponents using a powder, for 90gp each.",
             ),
         ],
     )
@@ -174,18 +158,12 @@ def make_healer_vendor():
     """vendor.xml HEALER catalog: CURE 100, FULLHEAL 200, RESURRECT 500, RECALL 900."""
     return VendorDef(
         id="BRITISH",
-        name="The Royal Healer",
-        owner="Pendragon",
         vendor_type="HEALER",
         items=[
-            VendorItemDef(choice="a", item_type="HEALER", name="Curing",
-                          description="A curing", price=100, heal_type="CURE"),
-            VendorItemDef(choice="b", item_type="HEALER", name="Healing",
-                          description="A healing", price=200, heal_type="FULLHEAL"),
-            VendorItemDef(choice="c", item_type="HEALER", name="Resurrection",
-                          description="Resurrection from death", price=500, heal_type="RESURRECT"),
-            VendorItemDef(choice="d", item_type="HEALER", name="Recalling",
-                          description="Recall from ashes", price=900, heal_type="RECALL"),
+            VendorItemDef(choice="a", item_type="HEALER", price=100, heal_type="CURE"),
+            VendorItemDef(choice="b", item_type="HEALER", price=200, heal_type="FULLHEAL"),
+            VendorItemDef(choice="c", item_type="HEALER", price=500, heal_type="RESURRECT"),
+            VendorItemDef(choice="d", item_type="HEALER", price=900, heal_type="RECALL"),
         ],
     )
 
@@ -372,7 +350,7 @@ def test_pub_drink_line_and_another():
     assert town.text_log.prompt_tag == "shop:pay"
     town.text_log.submit_input("25")
     assert member.gold == 75
-    assert "%s says: Dawn is a city of myths and magic" in logtext(town)
+    assert "Dawn, the city of myths & magic!" in logtext(town)
     assert logtext(town).endswith("another?")
     town.text_log.submit_input("y")
     assert logtext(town).endswith("YOU PAY?-")
@@ -402,7 +380,7 @@ def test_oracle_offer_and_more():
     assert town.text_log.prompt_tag == "shop:offer"
     town.text_log.submit_input("2")
     assert member.gold == 800
-    assert "Of marks there are but four." in logtext(town)
+    assert "Of marks I say there are but 4 of fire, force, snake & king." in logtext(town)
     assert town.text_log.prompt_tag == "shop:more"
     town.text_log.submit_input("y")
     town.text_log.submit_input("0")

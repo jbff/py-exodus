@@ -1,0 +1,348 @@
+{
+ "note": "The castle gate (136) reads as grass (4) in LairWare ValidDir (UltimaMain.c:3209-3210), so the gate tiles are walkable; HandleMoonStep (UltimaMisc.c:1579-1585) then sends the party to a random grass tile.",
+ "tiles": [
+  {
+   "index": 0,
+   "name": "water",
+   "rule": "water"
+  },
+  {
+   "index": 1,
+   "name": "grass",
+   "rule": "grass"
+  },
+  {
+   "index": 2,
+   "name": "brush",
+   "rule": "brush"
+  },
+  {
+   "index": 3,
+   "name": "forest",
+   "rule": "brush",
+   "opaque": true
+  },
+  {
+   "index": 4,
+   "name": "mountains",
+   "rule": "mountains",
+   "opaque": true
+  },
+  {
+   "index": 5,
+   "name": "dungeon",
+   "rule": "none"
+  },
+  {
+   "index": 6,
+   "name": "towne",
+   "rule": "none"
+  },
+  {
+   "index": 7,
+   "name": "castle",
+   "rule": "none"
+  },
+  {
+   "index": 8,
+   "name": "floor",
+   "rule": "floors"
+  },
+  {
+   "index": 9,
+   "name": "chest",
+   "rule": "chest"
+  },
+  {
+   "index": 10,
+   "name": "horse",
+   "rule": "horse"
+  },
+  {
+   "index": 11,
+   "name": "frigate",
+   "rule": "ship"
+  },
+  {
+   "index": 12,
+   "name": "whirlpool",
+   "rule": "monster"
+  },
+  {
+   "index": 13,
+   "name": "serpent",
+   "rule": "monster"
+  },
+  {
+   "index": 14,
+   "name": "squid",
+   "rule": "monster"
+  },
+  {
+   "index": 15,
+   "name": "pirate",
+   "rule": "monster"
+  },
+  {
+   "index": 16,
+   "name": "merchant",
+   "rule": "merchant"
+  },
+  {
+   "index": 17,
+   "name": "jester",
+   "rule": "person"
+  },
+  {
+   "index": 18,
+   "name": "guard",
+   "rule": "person"
+  },
+  {
+   "index": 19,
+   "name": "lord_british",
+   "rule": "person"
+  },
+  {
+   "index": 20,
+   "name": "fighter",
+   "rule": "person"
+  },
+  {
+   "index": 21,
+   "name": "cleric",
+   "rule": "person"
+  },
+  {
+   "index": 22,
+   "name": "wizard",
+   "rule": "person"
+  },
+  {
+   "index": 23,
+   "name": "thief",
+   "rule": "person"
+  },
+  {
+   "index": 24,
+   "name": "orc",
+   "rule": "monster"
+  },
+  {
+   "index": 25,
+   "name": "skeleton",
+   "rule": "monster"
+  },
+  {
+   "index": 26,
+   "name": "giant",
+   "rule": "monster"
+  },
+  {
+   "index": 27,
+   "name": "daemon",
+   "rule": "monster"
+  },
+  {
+   "index": 28,
+   "name": "pincher",
+   "rule": "monster"
+  },
+  {
+   "index": 29,
+   "name": "dragon",
+   "rule": "monster"
+  },
+  {
+   "index": 30,
+   "name": "balron",
+   "rule": "monster"
+  },
+  {
+   "index": 31,
+   "name": "exodus",
+   "rule": "solid"
+  },
+  {
+   "index": 32,
+   "name": "energy_field",
+   "rule": "energy"
+  },
+  {
+   "index": 33,
+   "name": "lava",
+   "rule": "lava"
+  },
+  {
+   "index": 34,
+   "name": "moongate",
+   "rule": "none"
+  },
+  {
+   "index": 35,
+   "name": "wall",
+   "rule": "walls",
+   "opaque": true
+  },
+  {
+   "index": 36,
+   "name": "blank",
+   "rule": "signs"
+  },
+  {
+   "index": 37,
+   "name": "space",
+   "rule": "signs"
+  },
+  {
+   "index": 38,
+   "name": "A",
+   "rule": "signs"
+  },
+  {
+   "index": 39,
+   "name": "B",
+   "rule": "signs"
+  },
+  {
+   "index": 40,
+   "name": "C",
+   "rule": "signs"
+  },
+  {
+   "index": 41,
+   "name": "D",
+   "rule": "signs"
+  },
+  {
+   "index": 42,
+   "name": "E",
+   "rule": "signs"
+  },
+  {
+   "index": 43,
+   "name": "F",
+   "rule": "signs"
+  },
+  {
+   "index": 44,
+   "name": "G",
+   "rule": "signs"
+  },
+  {
+   "index": 45,
+   "name": "H",
+   "rule": "signs"
+  },
+  {
+   "index": 46,
+   "name": "I",
+   "rule": "signs"
+  },
+  {
+   "index": 47,
+   "name": "V",
+   "rule": "signs"
+  },
+  {
+   "index": 48,
+   "name": "Y",
+   "rule": "signs"
+  },
+  {
+   "index": 49,
+   "name": "L",
+   "rule": "signs"
+  },
+  {
+   "index": 50,
+   "name": "M",
+   "rule": "signs"
+  },
+  {
+   "index": 51,
+   "name": "N",
+   "rule": "signs"
+  },
+  {
+   "index": 52,
+   "name": "O",
+   "rule": "signs"
+  },
+  {
+   "index": 53,
+   "name": "P",
+   "rule": "signs"
+  },
+  {
+   "index": 54,
+   "name": "W",
+   "rule": "signs"
+  },
+  {
+   "index": 55,
+   "name": "R",
+   "rule": "signs"
+  },
+  {
+   "index": 56,
+   "name": "S",
+   "rule": "signs"
+  },
+  {
+   "index": 57,
+   "name": "T",
+   "rule": "signs"
+  },
+  {
+   "index": 58,
+   "name": "snake1",
+   "rule": "snake"
+  },
+  {
+   "index": 59,
+   "name": "snake2",
+   "rule": "snake"
+  },
+  {
+   "index": 60,
+   "name": "magic",
+   "rule": "energy"
+  },
+  {
+   "index": 61,
+   "name": "fire",
+   "rule": "fire"
+  },
+  {
+   "index": 62,
+   "name": "shrine",
+   "rule": "none"
+  },
+  {
+   "index": 63,
+   "name": "ranger",
+   "rule": "person"
+  },
+  {
+   "index": 100,
+   "name": "locked_door",
+   "rule": "locked_door"
+  },
+  {
+   "index": 101,
+   "name": "ankh",
+   "rule": "none"
+  },
+  {
+   "index": 102,
+   "name": "boulders",
+   "rule": "mountains"
+  },
+  {
+   "index": 103,
+   "name": "altar",
+   "rule": "none"
+  }
+ ]
+}

@@ -21,7 +21,7 @@ from py_exodus.world.map import ConflictMap
 def asset_mgr():
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 

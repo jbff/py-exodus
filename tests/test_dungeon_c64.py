@@ -205,7 +205,7 @@ def _screen(view, x, y, d, lit=True):
     """The Dungeon of Doom's first level (map 18), torch lit or not."""
     am = AssetManager(assets_dir="src/main/resources/assets", dungeon_view=view)
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     scr = DungeonScreen(
         party=_party(), map_id=18, asset_mgr=am,
         start_x=x, start_y=y, start_z=0, start_dir=d,

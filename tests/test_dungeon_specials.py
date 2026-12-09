@@ -26,7 +26,7 @@ from py_exodus.world.map import DungeonMap, DungeonTile
 def asset_mgr():
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
-    am.load_xml_definitions()
+    am.load_definitions()
     return am
 
 
@@ -175,12 +175,6 @@ def test_gremlins_at_a_dead_slot_take_nothing(open_dmap, test_party):
 def test_creature_def_default_level_zero():
     cr = CreatureDef(id=1, name="Fighter", tile="fighter", basehp=96)
     assert cr.level == 0
-
-
-def test_xml_creatures_without_level_default_zero(asset_mgr):
-    assert asset_mgr.creatures["fighter"].level == 0
-    assert asset_mgr.creatures["wizard"].level == 0
-    assert asset_mgr.creatures["orc"].level == 1
 
 
 def test_dungeon_tick_drains_food_and_never_ticks_moves(open_dmap, test_party):

@@ -1,9 +1,9 @@
 """Asset management, texture atlas parsing, EGA tile slicing, and resource resolution."""
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import pygame
@@ -12,7 +12,6 @@ from py_exodus.constants import TILE_SIZE, TileAttrib, TileEffect
 from py_exodus.entities.defs import (
     ArmorDef,
     CaseInsensitiveDict,
-    ConstraintDef,
     CreatureDef,
     LabelDef,
     MapDef,
@@ -37,7 +36,7 @@ COMBAT_MAPS: dict[int, str] = {
     41: "cnflct_s.json",  # CONFLICT_BOTH_SHIPS
 }
 
-# Maps enum name to integer map ID (matching classic Ultima III and maps.xml)
+# Maps enum name to integer map ID (matching classic Ultima III and data/maps.json)
 MAP_NAME_TO_ID: dict[str, int] = {
     "SOSARIA": 0,
     "BRITISH": 1,
@@ -537,11 +536,8 @@ class AssetManager:
         return curr
 
     def load_tiles(self) -> None:
-        """Parse tileset-base.xml, then slice the LairWare tile sheet."""
-        xml_path = self.resolve_path("xml", "tileset-base.xml")
-        if not xml_path.exists():
-            raise FileNotFoundError(f"Tileset XML not found: {xml_path}")
-        self._load_tileset_xml(xml_path)
+        """Read data/tiles.json, then slice the LairWare tile sheet."""
+        self._load_tile_defs(self.resolve_path("data", "tiles.json"))
         self._load_lairware_sheet(self.tileset or DEFAULT_TILESET)
 
     def set_tileset(self, name: str) -> None:
@@ -645,22 +641,16 @@ class AssetManager:
                 orb.set_colorkey((0, 0, 0))
             self.tiles["fire"] = [orb]
 
-    def _load_tileset_xml(self, xml_path: Path) -> None:
-        """Parse tileset-base.xml and build TileDef mapping."""
-        tree = ET.parse(xml_path)
-        root = tree.getroot()
-
+    def _load_tile_defs(self, path: Path) -> None:
+        """Build the TileDef mapping from data/tiles.json."""
         self.tile_defs.clear()
         self.tile_defs_by_name.clear()
 
-        for tile_elem in root.findall("tile"):
-            idx_str = tile_elem.get("index")
-            if idx_str is None:
-                continue
-            index = int(idx_str)
-            name = tile_elem.get("name", "")
-            rule = tile_elem.get("rule", "none")
-            opaque = tile_elem.get("opaque", "false").lower() == "true"
+        for row in _read_json(path)["tiles"]:
+            index = int(row["index"])
+            name = row.get("name", "")
+            rule = row.get("rule", "none")
+            opaque = bool(row.get("opaque", False))
 
             # Derive attributes from rule
             attribs = RULE_ATTRIBS.get(rule.lower(), TileAttrib.NONE)
@@ -739,293 +729,156 @@ class AssetManager:
         return self.tile_defs_by_name.get(name)
 
     def load_all(self) -> None:
-        """Load tileset atlas and all XML entity and map definitions."""
+        """Load the tile sheet and every game definition."""
         self.load_tiles()
-        self.load_xml_definitions()
+        self.load_definitions()
 
-    def load_xml_definitions(self) -> None:
-        """Parse creatures.xml, weapons.xml, armors.xml, maps.xml, and vendor.xml."""
-        self._load_creatures_xml()
-        self._load_weapons_xml()
-        self._load_armors_xml()
-        self._load_maps_xml()
-        self._load_vendor_xml()
+    def load_definitions(self) -> None:
+        """Read the creatures, maps and shops (assets/data) and build the
+        weapon and armour rules (entities/gear.py)."""
+        self._load_creatures()
+        self._load_gear()
+        self._load_maps()
+        self._load_shops()
 
-    def _load_creatures_xml(self, xml_path: Path | None = None) -> None:
-        """Parse creatures.xml and populate self.creatures."""
-        path = xml_path or self.resolve_path("xml", "creatures.xml")
-        if not path.exists():
-            raise FileNotFoundError(f"Creatures XML not found: {path}")
-
-        tree = ET.parse(path)
-        root = tree.getroot()
-
+    def _load_creatures(self, path: Path | None = None) -> None:
         self.creatures.clear()
-        for elem in root.findall("creature"):
-            basehp = _parse_int(elem.get("basehp"), 48)
-            hp_val = _parse_int(elem.get("hp", elem.get("basehp")), basehp)
+        for row in _read_json(path or self.resolve_path("data", "creatures.json"))["creatures"]:
             c = CreatureDef(
-                id=_parse_int(elem.get("id")),
-                name=elem.get("name", ""),
-                tile=elem.get("tile", ""),
-                basehp=basehp,
-                hp=hp_val,
-                exp=_parse_int(elem.get("exp"), 0),
-                level=_parse_int(elem.get("level"), 0),
-                wont_attack=_parse_bool(elem.get("wontattack")),
-                no_chest=_parse_bool(elem.get("nochest")),
-                undead=_parse_bool(elem.get("undead")),
-                poisons=_parse_bool(elem.get("poisons")),
-                sails=_parse_bool(elem.get("sails")),
-                swims=_parse_bool(elem.get("swims")),
-                can_move_onto_avatar=_parse_bool(elem.get("canMoveOntoAvatar")),
+                id=int(row["id"]),
+                name=row.get("name", ""),
+                tile=row.get("tile", ""),
+                basehp=int(row.get("basehp", 48)),
+                hp=int(row.get("hp", row.get("basehp", 48))),
+                exp=int(row.get("exp", 0)),
+                wont_attack=bool(row.get("wont_attack", False)),
+                no_chest=bool(row.get("no_chest", False)),
+                poisons=bool(row.get("poisons", False)),
+                can_move_onto_avatar=bool(row.get("can_move_onto_avatar", False)),
+                undead=bool(row.get("undead", False)),
+                sails=bool(row.get("sails", False)),
+                swims=bool(row.get("swims", False)),
             )
             if c.tile:
                 self.creatures[c.tile.lower()] = c
             if c.name:
                 self.creatures[c.name.lower()] = c
 
-    def _load_weapons_xml(self, xml_path: Path | None = None) -> None:
-        """Parse weapons.xml and populate self.weapons."""
-        path = xml_path or self.resolve_path("xml", "weapons.xml")
-        if not path.exists():
-            raise FileNotFoundError(f"Weapons XML not found: {path}")
-
-        tree = ET.parse(path)
-        root = tree.getroot()
-
-        self.weapons.clear()
-        for elem in root.findall("weapon"):
-            range_val = _parse_int(elem.get("range"), 1)
-            abs_range = _parse_int(
-                elem.get("absolute_range", elem.get("range")), range_val
-            )
-
-            constraints: list[ConstraintDef] = []
-            for c_elem in elem.findall("constraint"):
-                constraints.append(
-                    ConstraintDef(
-                        can_use=_parse_bool(c_elem.get("canuse"), True),
-                        char_class=c_elem.get("class", "all"),
-                    )
-                )
-
-            w = WeaponDef(
-                type=elem.get("type", ""),
-                name=elem.get("name", ""),
-                range=range_val,
-                absolute_range=abs_range,
-                attack_through_objects=_parse_bool(elem.get("attackthroughobjects")),
-                lose=_parse_bool(elem.get("lose")),
-                lose_when_ranged=_parse_bool(elem.get("losewhenranged")),
-                magic=_parse_bool(elem.get("magic")),
-                constraints=constraints,
-            )
-            if w.type:
-                self.weapons[w.type.lower()] = w
-            if w.name:
-                self.weapons[w.name.lower()] = w
-
-    def _load_armors_xml(self, xml_path: Path | None = None) -> None:
-        """Parse armors.xml and populate self.armors."""
-        path = xml_path or self.resolve_path("xml", "armors.xml")
-        if not path.exists():
-            raise FileNotFoundError(f"Armors XML not found: {path}")
-
-        tree = ET.parse(path)
-        root = tree.getroot()
-
-        self.armors.clear()
-        for elem in root.findall("armor"):
-            constraints: list[ConstraintDef] = []
-            for c_elem in elem.findall("constraint"):
-                constraints.append(
-                    ConstraintDef(
-                        can_use=_parse_bool(c_elem.get("canuse"), True),
-                        char_class=c_elem.get("class", "all"),
-                    )
-                )
-
-            a = ArmorDef(
-                type=elem.get("type", ""),
-                name=elem.get("name", ""),
-                constraints=constraints,
-            )
-            if a.type:
-                self.armors[a.type.lower()] = a
-            if a.name:
-                self.armors[a.name.lower()] = a
-
-    def _load_maps_xml(self, xml_path: Path | None = None) -> None:
-        """Parse maps.xml and populate self.map_defs."""
-        path = xml_path or self.resolve_path("xml", "maps.xml")
-        if not path.exists():
-            raise FileNotFoundError(f"Maps XML not found: {path}")
-
-        tree = ET.parse(path)
-        root = tree.getroot()
-
-        self.map_defs.clear()
-        for elem in root.findall("map"):
-            map_id = _parse_int(elem.get("id"))
-
-            portals: list[PortalDef] = []
-            for p_elem in elem.findall("portal"):
-                portals.append(
-                    PortalDef(
-                        x=_parse_int(p_elem.get("x")),
-                        y=_parse_int(p_elem.get("y")),
-                        dest_map_id=_parse_int(p_elem.get("destmapid")),
-                        z=_parse_int(p_elem.get("z"), 0),
-                        start_x=_parse_int(p_elem.get("startx"), 0),
-                        start_y=_parse_int(p_elem.get("starty"), 0),
-                        name=p_elem.get("name"),
-                        message=p_elem.get("message"),
-                        transport=p_elem.get("transport"),
-                    )
-                )
-
-            moongates: list[MoongateDef] = []
-            for m_elem in elem.findall("moongate"):
-                moongates.append(
-                    MoongateDef(
-                        name=m_elem.get("name", ""),
-                        phase=_parse_int(m_elem.get("phase")),
-                        x=_parse_int(m_elem.get("x")),
-                        y=_parse_int(m_elem.get("y")),
-                    )
-                )
-
-            labels: list[LabelDef] = []
-            for l_elem in elem.findall("label"):
-                labels.append(
-                    LabelDef(
-                        name=l_elem.get("name", ""),
-                        x=_parse_int(l_elem.get("x")),
-                        y=_parse_int(l_elem.get("y")),
-                        z=_parse_int(l_elem.get("z"), 0),
-                    )
-                )
-
-            m_def = MapDef(
-                id=map_id,
-                map_type=elem.get("type", "world"),
-                fname=elem.get("fname", ""),
-                width=_parse_int(elem.get("width"), 64),
-                height=_parse_int(elem.get("height"), 64),
-                levels=_parse_int(elem.get("levels"), 1),
-                border_behavior=elem.get("borderbehavior", "exit"),
-                music=elem.get("music", ""),
-                no_line_of_sight=_parse_bool(elem.get("nolineofsight")),
-                tileset=elem.get("tileset", "base"),
-                portals=portals,
-                moongates=moongates,
-                labels=labels,
-            )
-            self.map_defs[map_id] = m_def
-
-    @staticmethod
-    def _parse_vendor_item(elem: ET.Element, fallback_type: str = "") -> VendorItemDef:
-        """Parse a VendorItemDef from an item XML element."""
-        return VendorItemDef(
-            choice=elem.get("choice", ""),
-            item_type=elem.get("type", fallback_type),
-            name=elem.get("name", ""),
-            price=_parse_int(elem.get("price")),
-            quantity=_parse_int(elem.get("quant")),
-            weapon_type=elem.get("weaponType"),
-            armor_type=elem.get("armorType"),
-            heal_type=elem.get("healType"),
-            guild_item_type=elem.get("guildItemType"),
-            description=elem.get("description"),
+    def _load_gear(self) -> None:
+        from py_exodus.c64_text import ARMOUR_NAMES, WEAPON_NAMES
+        from py_exodus.constants import ArmorType, WeaponType
+        from py_exodus.entities.gear import (
+            LOST_WHEN_THROWN,
+            MISSILE_RANGE,
+            RANGED_WEAPONS,
         )
 
-    def _load_vendor_xml(self, xml_path: Path | None = None) -> None:
-        """Parse vendor.xml and populate self.vendors and self.vendor_classes."""
-        path = xml_path or self.resolve_path("xml", "vendor.xml")
-        if not path.exists():
-            raise FileNotFoundError(f"Vendor XML not found: {path}")
+        self.weapons.clear()
+        for wt in WeaponType:
+            self.weapons[wt.name] = WeaponDef(
+                type=wt.name,
+                name=WEAPON_NAMES[wt],
+                range=MISSILE_RANGE if wt in RANGED_WEAPONS else 1,
+                lose_when_ranged=wt in LOST_WHEN_THROWN,
+            )
+        self.armors.clear()
+        for at in ArmorType:
+            self.armors[at.name] = ArmorDef(type=at.name, name=ARMOUR_NAMES[at])
 
-        tree = ET.parse(path)
-        root = tree.getroot()
+    def _load_maps(self, path: Path | None = None) -> None:
+        self.map_defs.clear()
+        for row in _read_json(path or self.resolve_path("data", "maps.json"))["maps"]:
+            m_def = MapDef(
+                id=int(row["id"]),
+                map_type=row.get("type", "world"),
+                fname=row.get("fname", ""),
+                width=int(row.get("width", 64)),
+                height=int(row.get("height", 64)),
+                levels=int(row.get("levels", 1)),
+                border_behavior=row.get("border_behavior", "exit"),
+                music=row.get("music", ""),
+                no_line_of_sight=bool(row.get("no_line_of_sight", False)),
+                tileset=row.get("tileset", "base"),
+                portals=[
+                    PortalDef(
+                        x=p["x"], y=p["y"], dest_map_id=p["dest"], z=p.get("z", 0),
+                        start_x=p.get("start_x", 0), start_y=p.get("start_y", 0),
+                        name=p.get("name"), message=p.get("message"), transport=p.get("transport"),
+                    )
+                    for p in row.get("portals", ())
+                ],
+                moongates=[
+                    MoongateDef(name=g.get("name", ""), phase=g["phase"], x=g["x"], y=g["y"])
+                    for g in row.get("moongates", ())
+                ],
+                labels=[
+                    LabelDef(name=lb.get("name", ""), x=lb["x"], y=lb["y"], z=lb.get("z", 0))
+                    for lb in row.get("labels", ())
+                ],
+            )
+            self.map_defs[m_def.id] = m_def
 
+    @staticmethod
+    def _shop_item(row: dict, vendor_type: str) -> VendorItemDef:
+        return VendorItemDef(
+            choice=row.get("choice", ""),
+            item_type=row.get("type", vendor_type),
+            price=int(row.get("price", 0)),
+            quantity=int(row.get("quantity", 0)),
+            weapon_type=row.get("weapon"),
+            armor_type=row.get("armor"),
+            heal_type=row.get("heal"),
+            guild_item_type=row.get("guild"),
+            description=row.get("line"),
+        )
+
+    def _load_shops(self, path: Path | None = None) -> None:
+        """data/shops.json: each shop's town, stand and wares. A class's
+        ``items`` serve every shop of it that lists none of its own."""
         self.vendors.clear()
         self.vendor_classes.clear()
-
-        for class_elem in root.findall("vendorClass"):
-            class_type = class_elem.get("type", "")
-            music = class_elem.get("music", "SHOPPING")
-
-            item_catalog: list[VendorItemDef] = [
-                self._parse_vendor_item(i_elem, class_type)
-                for i_elem in class_elem.findall("item")
-            ]
-
-            vendor_list: list[VendorDef] = []
-            for v_elem in class_elem.findall("vendor"):
-                v_items: list[VendorItemDef] = [
-                    self._parse_vendor_item(i_elem, class_type)
-                    for i_elem in v_elem.findall("item")
-                ]
-
-                if not v_items and item_catalog:
-                    v_items = list(item_catalog)
-
+        data = _read_json(path or self.resolve_path("data", "shops.json"))
+        for class_type, cls in data["classes"].items():
+            catalog = [self._shop_item(r, class_type) for r in cls.get("items", ())]
+            shops: list[VendorDef] = []
+            for row in cls["shops"]:
                 v = VendorDef(
-                    id=v_elem.get("id", ""),
-                    name=v_elem.get("name", ""),
-                    owner=v_elem.get("owner", ""),
-                    vendor_type=v_elem.get("type", class_type),
-                    start_x=_parse_int(v_elem.get("startX")),
-                    start_y=_parse_int(v_elem.get("startY")),
-                    generic_field1=v_elem.get("genericField1"),
-                    items=v_items,
+                    id=row["town"],
+                    vendor_type=row.get("type", class_type),
+                    start_x=int(row["x"]),
+                    start_y=int(row["y"]),
+                    items=[self._shop_item(r, class_type) for r in row["items"]] if "items" in row else list(catalog),
                 )
-                vendor_list.append(v)
-
-                if v.owner:
-                    self.vendors[v.owner.lower()] = v
-                if v.name:
-                    self.vendors[v.name.lower()] = v
-                if v.id and v.vendor_type:
-                    self.vendors[f"{v.id.lower()}_{v.vendor_type.lower()}"] = v
-                if v.id and v.owner:
-                    self.vendors[f"{v.id.lower()}_{v.owner.lower()}"] = v
-                if v.id:
-                    self.vendors[f"{v.id.lower()}_{v.start_x}_{v.start_y}"] = v
-                    if v.id.lower() not in self.vendors:
-                        self.vendors[v.id.lower()] = v
-
+                shops.append(v)
+                self.vendors[f"{v.id.lower()}_{v.vendor_type.lower()}"] = v
+                self.vendors[f"{v.id.lower()}_{v.start_x}_{v.start_y}"] = v
             self.vendor_classes[class_type] = VendorClassDef(
-                type=class_type,
-                music=music,
-                item_catalog=item_catalog,
-                vendors=vendor_list,
+                type=class_type, item_catalog=catalog, vendors=shops,
             )
 
     def get_creature(self, name_or_tile: str) -> CreatureDef | None:
         """Look up CreatureDef by name or tile (case-insensitive)."""
         if not self.creatures:
-            self.load_xml_definitions()
+            self.load_definitions()
         return self.creatures.get(name_or_tile)
 
     def get_weapon(self, name_or_type: str) -> WeaponDef | None:
         """Look up WeaponDef by name or type (case-insensitive)."""
         if not self.weapons:
-            self.load_xml_definitions()
+            self.load_definitions()
         return self.weapons.get(name_or_type)
 
     def get_armor(self, name_or_type: str) -> ArmorDef | None:
         """Look up ArmorDef by name or type (case-insensitive)."""
         if not self.armors:
-            self.load_xml_definitions()
+            self.load_definitions()
         return self.armors.get(name_or_type)
 
 
     def get_vendor(self, map_id: str | int, x: int, y: int) -> VendorDef | None:
         """Find vendor by map id/name and starting coordinates."""
         if not self.vendors:
-            self.load_xml_definitions()
+            self.load_definitions()
         mid = int(map_id) if isinstance(map_id, str) and map_id.isdigit() else map_id
         map_str = (
             MAP_ID_TO_NAME.get(mid, str(mid))
@@ -1044,7 +897,7 @@ class AssetManager:
     def get_vendors_for_map(self, map_id: str | int) -> list[VendorDef]:
         """Find all vendors located in a map."""
         if not self.vendors:
-            self.load_xml_definitions()
+            self.load_definitions()
         mid = int(map_id) if isinstance(map_id, str) and map_id.isdigit() else map_id
         map_str = (
             MAP_ID_TO_NAME.get(mid, str(mid))
@@ -1057,3 +910,9 @@ class AssetManager:
                 if v.id.upper() == map_str:
                     results.append(v)
         return results
+
+
+def _read_json(path: Path) -> dict:
+    if not path.exists():
+        raise FileNotFoundError(f"Game data not found: {path}")
+    return json.loads(path.read_text(encoding="utf-8"))
