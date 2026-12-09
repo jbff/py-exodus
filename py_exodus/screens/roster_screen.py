@@ -122,6 +122,7 @@ class RosterScreen(BaseScreen):
         self.party_formed: bool = bool(self.party.members)
 
         # Load or initialize roster
+        self._roster_note: str | None = None  # set when the roster file was unreadable
         if roster is not None:
             self.roster = roster
         else:
@@ -142,6 +143,8 @@ class RosterScreen(BaseScreen):
             )
         else:
             self.text_log.add_message("Form a party of up to four, then Enter to embark.")
+        if self._roster_note:
+            self.text_log.add_message(self._roster_note)
 
         # Creation wizard state: the step (0 name .. 4 stats, None when not
         # creating), the highlighted choice of a choosing step, the stat the
@@ -173,9 +176,27 @@ class RosterScreen(BaseScreen):
                     if valid:
                         return valid
                 except Exception:
-                    pass
+                    from py_exodus.errors import report
+
+                    report(f"the roster {c} could not be read:")
+                    if c == candidates[0]:
+                        self._set_aside_unreadable_roster(c)
 
         return []
+
+    def _set_aside_unreadable_roster(self, path: Path) -> None:
+        """Keep an unreadable roster file under another name, so the next
+        save can't write over the characters in it (user 2026-12-09)."""
+        aside = path.with_name("roster.unreadable.json")
+        n = 2
+        while aside.exists():
+            aside = path.with_name(f"roster.unreadable{n}.json")
+            n += 1
+        try:
+            path.rename(aside)
+            self._roster_note = f"The roster could not be read! It is kept as {aside.name}."
+        except OSError:
+            self._roster_note = "The roster could not be read!"
 
     def _number_roster(self) -> None:
         number_roster(self.roster, self._member_slots())
@@ -816,7 +837,10 @@ class RosterScreen(BaseScreen):
         try:
             self._write_party_saves()
         except Exception:
-            pass
+            # The game starts anyway, as before; it says so (user 2026-12-09).
+            from py_exodus.errors import report
+
+            report("the party and roster could not be saved at Embark:")
 
         from py_exodus.screens.overworld import OverworldScreen
 

@@ -312,3 +312,21 @@ def test_disperse_says_when_the_roster_cannot_be_saved(pygame_setup, asset_mgr, 
     scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x))
     log = " ".join(scr.text_log.history)
     assert "could not be saved" in log and "Party dispersed!" not in log
+
+
+def test_an_unreadable_roster_is_kept_aside_not_overwritten(pygame_setup, asset_mgr, monkeypatch,
+                                                            tmp_path, capsys):
+    """User 2026-12-09: an unreadable roster file used to open as an empty
+    roster that the next save wrote over. It is kept under another name,
+    the screen says so, and the error goes to stderr."""
+    monkeypatch.setenv("PY_EXODUS_SAVE_DIR", str(tmp_path))
+    from py_exodus.paths import roster_save_path
+
+    path = roster_save_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{ not json", encoding="utf-8")
+    scr = RosterScreen(asset_mgr=asset_mgr)
+    aside = path.with_name("roster.unreadable.json")
+    assert not path.exists() and aside.read_text(encoding="utf-8") == "{ not json"
+    assert any("kept as roster.unreadable.json" in line for line in scr.text_log.history)
+    assert "could not be read" in capsys.readouterr().err

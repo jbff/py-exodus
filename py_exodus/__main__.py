@@ -94,7 +94,9 @@ class GameApp:
             self.asset_mgr.load_tiles()
             self.asset_mgr.load_definitions()
         except Exception:
-            pass
+            from py_exodus.errors import report
+
+            report("the game data could not be loaded:")
 
         sound_path = self.asset_mgr.assets_dir / "sound"
         # --music: the soundtrack the original's songs play from.

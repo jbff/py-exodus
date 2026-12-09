@@ -160,7 +160,9 @@ class TownScreen(BaseScreen):
             if hasattr(loaded, "width"):
                 self.game_map = loaded
         except Exception:
-            pass
+            from py_exodus.errors import report
+
+            report(f"map {self.map_id} could not be loaded:")
 
     def on_enter(self) -> None:
         super().on_enter()

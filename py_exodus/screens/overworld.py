@@ -426,7 +426,9 @@ class OverworldScreen(BaseScreen):
             if hasattr(loaded, "width"):
                 self.game_map = loaded
         except Exception:
-            pass
+            from py_exodus.errors import report
+
+            report(f"map {self.map_id} could not be loaded:")
 
         # Parked ships/horses belong to the map they were left on (LairWare
         # Push/PullSosaria; see Party.enter_surface_map).
@@ -2479,7 +2481,11 @@ class OverworldScreen(BaseScreen):
                 self.next_screen = combat_scr
                 self.is_finished = True
         except Exception:
-            pass
+            # A fight that can't start is a bug: the game goes on without
+            # it, as before, but says so (user 2026-12-09).
+            from py_exodus.errors import report
+
+            report(f"the fight with {creature_name} could not start:")
 
     def _check_random_encounter(self) -> None:
         """Advance wandering creatures and check proximity encounters."""

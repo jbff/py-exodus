@@ -144,7 +144,9 @@ class DungeonScreen(BaseScreen):
             if hasattr(loaded, "levels"):
                 self.dungeon_map = loaded
         except Exception:
-            pass
+            from py_exodus.errors import report
+
+            report(f"map {self.map_id} could not be loaded:")
 
     def on_enter(self) -> None:
         super().on_enter()
@@ -747,7 +749,11 @@ class DungeonScreen(BaseScreen):
                 self.next_screen = combat_scr
                 self.is_finished = True
         except Exception:
-            pass
+            # A fight that can't start is a bug: the game goes on without
+            # it, as before, but says so (user 2026-12-09).
+            from py_exodus.errors import report
+
+            report(f"the fight with {creature_name} could not start:")
 
     def end_combat(self, is_won: bool) -> None:
         """Nothing to settle: LairWare put the chest on the party's tile

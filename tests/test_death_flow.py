@@ -771,3 +771,24 @@ def test_combat_one_hp_stays_in_fight_and_hit_to_zero_ends_game(sm, asset_mgr):
 
     assert isinstance(sm.current_screen, StartScreen)
     assert sm.current_screen.game_over is True
+
+
+def test_a_fight_that_cannot_start_is_reported(monkeypatch, capsys):
+    """User 2026-12-09: the error is no longer swallowed; the game goes on."""
+    from types import SimpleNamespace
+
+    from py_exodus.screens.dungeon_screen import DungeonScreen
+    from py_exodus.world import loader
+
+    class _Loader:
+        def __init__(self, asset_mgr):
+            pass
+
+        def load_conflict_map(self, name):
+            raise RuntimeError("no arena")
+
+    monkeypatch.setattr(loader, "MapLoader", _Loader)
+    scr = SimpleNamespace(asset_mgr=object())
+    DungeonScreen._trigger_combat(scr, "orc")
+    err = capsys.readouterr().err
+    assert "the fight with orc could not start" in err and "RuntimeError: no arena" in err

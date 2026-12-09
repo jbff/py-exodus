@@ -265,11 +265,12 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
   - A crashed game closed with no error and exit code 0 (the exit sat in a `finally`). The error shows.
   - `MapNpc.vendor` named a type the module never imported.
 - **Negate Time in combat (ruled and built 2026-12-08, user):** the member whose turn it is spends their own powder and the turn ends either way, as in LairWare (UltimaSpellCombat.c:1057-1060). Until then py-exodus spent the first powder any member held and the member kept the turn (from the GBC port, 2026-11-14). Autoplay never uses N in combat.
-- **Seen, not changed:**
-  - The roster screen saves only at [P], Embark and Disperse: a character created or deleted and then Esc is not kept.
-  - Typed stats may total under 50; the arrow keys insist on all 50.
-  - A save that cannot be read sends Journey Onward to the roster without saying why.
-  - `_trigger_combat` on the overworld and in the dungeon swallows every error.
+- **Seen, then settled 2026-12-09 (user: everything that can't change autoplay's games, before beta 5):**
+  - The roster screen's lost changes: already fixed (creating or deleting a character saves at once; a party being chosen is a draft until Embark).
+  - Typed stats may total under 50; the arrow keys insist on all 50. Kept (LairWare allows it, section 8).
+  - An unreadable save: Journey Onward already says "The saved game could not be read" on the roster.
+  - `_trigger_combat` on the overworld and in the dungeon swallowed every error. It reports it now (stderr, with the traceback), as do loading the game data, loading a map and the save at Embark (`py_exodus/errors.py`); the game goes on as before.
+  - Found on the way: an unreadable roster file opened as an empty roster, which the next save wrote over. It is kept as `roster.unreadable.json` and the roster screen says so.
   - About 47 tests still stub `randrange` where the roll may now use `randint`.
 
 ## 20. The armour shop after a purchase (filed and ruled 2026-12-09)
