@@ -160,8 +160,9 @@ class BaseScreen(ABC):
 
         Shared by the dead party's game over (``check_party_death``) and the
         victory ending (user ruling 2026-11-25: the game ends when Exodus
-        falls, as the 8-bit originals did). ``game_over`` shows the
-        perished line; the ending passes ``won``. The title keeps the party
+        falls, as the 8-bit originals did). ``game_over`` marks the dead
+        party; the ending passes ``won``. The menu says nothing of either
+        (user 2026-12-09). The title keeps the party
         only so autoplay and the trace can tell how the game ended: after
         either end it never hands it on (``StartScreen._new_game``).
         """

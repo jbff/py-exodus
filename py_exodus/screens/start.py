@@ -179,16 +179,9 @@ class StartScreen(BaseScreen):
         layout["footer"] = (yb, yb + len(lines) * small.get_linesize())
 
         menu_font = get_hud_font(size=px(20))
-        # Game-over messaging when the whole party perished.
+        # No word of the game just ended (user 2026-12-09): won or lost,
+        # the menu is the menu.
         rows: list[tuple[pygame.Surface, bool]] = []
-        if self.game_over:
-            turns = getattr(self.party, "moves", None)
-            msg = (
-                f"Thy party has perished! (Turn {turns})"
-                if turns is not None
-                else "Thy party has perished!"
-            )
-            rows.append((menu_font.render(msg, True, EGA_BRIGHT_RED), False))
         for i, (label, _) in enumerate(self.options):
             sel = i == self.selected_idx
             rows.append((menu_font.render(
