@@ -53,7 +53,7 @@ FOOD_LOW = (255, 110, 90)
 FOOD_LOW_BELOW = 100
 GOLD_TEXT = (255, 216, 74)
 XP_TEXT = (150, 220, 230)
-XP_READY = (140, 255, 140)  # Lord British would raise the level (user 2026-12-09)
+LEVEL_READY = (140, 255, 140)  # Lord British would raise the level (user 2026-12-09)
 STAT_LABEL = {"Str": (255, 120, 100), "Dex": (120, 230, 120), "Int": (110, 170, 255), "Wis": (200, 150, 255)}
 
 
@@ -488,7 +488,8 @@ class PartyPanel:
         s.blit(who, (lv_x - who.get_width(), base - who.get_height()))
         lv_img = f_body.render("Lv", True, LABEL)
         s.blit(lv_img, (lv_x, base - lv_img.get_height()))
-        lv_num = f_body.render(str(m.level), True, WHITE)  # right-aligned in "25"
+        # Green while Lord British would raise it (user 2026-12-09).
+        lv_num = f_body.render(str(m.level), True, LEVEL_READY if _ready_to_level(m) else WHITE)
         s.blit(lv_num, (x + w - lv_num.get_width(), base - lv_num.get_height()))
         y = base
         # line 2: HP, MP, food, gold, each in its column
@@ -502,7 +503,7 @@ class PartyPanel:
                     c.two, MP_BLUE, MP_TEXT)
         for label, value, col in (
             ("Food", m.food, FOOD_LOW if m.food < FOOD_LOW_BELOW else FOOD_TEXT),
-            ("XP", m.exp, XP_READY if _ready_to_level(m) else XP_TEXT),
+            ("XP", m.exp, XP_TEXT),
         ):
             self._field(fl, f_body, c, x + c.row2[label], label, _fmt(value), col, c.num)
         fl.newline()

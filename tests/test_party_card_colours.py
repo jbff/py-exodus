@@ -169,9 +169,9 @@ def test_hp_and_mp_values_line_up_on_the_slash(pygame_setup, monkeypatch):
     assert len(hp_slash) == 1 and len(mp_slash) == 1
 
 
-def test_xp_turns_green_when_lord_british_would_raise_the_level(pygame_setup, monkeypatch):
-    """User 2026-12-09: the XP value is green while a level is waiting at
-    Lord British (enough experience, and the Mark of Kings past level 4)."""
+def test_the_level_turns_green_when_lord_british_would_raise_it(pygame_setup, monkeypatch):
+    """User 2026-12-09: the level number is green while a level is waiting
+    at Lord British (enough experience, and the Mark of Kings past level 4)."""
     c = Character("A", Sex.MALE, Race.HUMAN, Profession.FIGHTER, hp=150, max_hp=150)
     c.level, c.exp = 1, 99
     assert not pp._ready_to_level(PartyMember(c))
@@ -181,6 +181,24 @@ def test_xp_turns_green_when_lord_british_would_raise_the_level(pygame_setup, mo
     assert not pp._ready_to_level(PartyMember(c))
     c.marks = [1, 0, 0, 0]
     assert pp._ready_to_level(PartyMember(c))
+    seen = []
+    real = pp.get_hud_font(size=14)
+
+    class _Recorder:  # one font for the whole panel, noting each text's colour
+        def get_linesize(self):
+            return real.get_linesize()
+
+        def size(self, text):
+            return real.size(text)
+
+        def render(self, text, aa, color, *a):
+            seen.append((text, tuple(color)[:3]))
+            return real.render(text, aa, color, *a)
+
+    pp.PartyPanel(font=_Recorder()).render(pygame.Surface((432, 600)), Party([PartyMember(c)]),
+                                           pygame.Rect(0, 0, 432, 600))
+    assert ("5", pp.LEVEL_READY) in seen
+    assert ("600", pp.XP_TEXT) in seen
 
 
 def test_gear_shows_in_title_case_on_the_cards():
