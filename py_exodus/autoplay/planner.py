@@ -1034,6 +1034,11 @@ def _evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
             # removed (user 2026-11-23); navigation never needed it.
             if wants_torches(party, TORCHES_KINGS_RAID):
                 return Goal.BUY_TORCHES
+            # A member with no food leaves the dungeon at once, so a party
+            # too broke to buy food grinds for gold instead (batch 70f6d9f
+            # seed 266: in and out of Dardin's Pit for 180,000 steps).
+            if any(m.food <= 0 for m in living):
+                return Goal.GRIND_AND_LEVEL
         return Goal.GET_MARK_KINGS
 
     # Living members only: the dead can't dig (or use) them, and a party with

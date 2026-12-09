@@ -1781,6 +1781,19 @@ def test_a_member_with_no_food_and_no_gold_grinds_instead_of_a_dungeon():
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
 
 
+def test_a_broke_starving_party_grinds_instead_of_the_mark_of_kings():
+    """Batch 70f6d9f seed 266: level 5, no Mark of Kings, 0 food and 0 gold;
+    in and out of Dardin's Pit for 180,000 steps."""
+    party = readied_party()
+    for m in party.members:
+        m.level, m.food, m.gold = 5, 86, 0
+        m.marks, m.cards = [0, 0, 0, 0], [0, 0, 0, 0]
+        m.torches = 4
+    assert evaluate_goal(party, 0) == Goal.GET_MARK_KINGS
+    party.members[2].food = 0
+    assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
+
+
 def test_a_hurt_party_doesnt_cross_the_map_for_chests(pygame_setup, asset_mgr):
     """User run 2026-11-23: grinding, chests anywhere on the map came before
     resting; a level 9-16 party walked from chest to chest, fighting on the
