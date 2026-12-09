@@ -1,7 +1,7 @@
-"""The main menu's Autoplay Settings screen: raid mode and new parties.
+"""The main menu's Autoplay Settings screen: new parties.
 
-One setting row (Raid mode), kept in ``settings.json`` and applied at once
-to the active ``AutoPlayController``, plus three
+Setting rows for ``settings.AUTOPLAY_OPTIONS`` (none since the raid mode
+went, 2026-12-09), kept in ``settings.json``, plus three
 one-press party creation actions. Each adds four new Level 1 characters to
 the roster and forms them into the party, dispersing the party in use back
 to the roster first, so nobody is lost (``party_gen.install_new_party``);
@@ -77,12 +77,6 @@ class AutoplaySettingsScreen(BaseScreen):
         self.values: dict[str, str] = {
             o.key: saved.get(o.key, o.default) for o in self.options
         }
-        ctrl = getattr(self.manager, "autoplay_controller", None)
-        if ctrl is not None:
-            rs = getattr(ctrl, "raid_strategy", None)
-            if rs in cfg.OPTION_BY_KEY["raid_strategy"].choices:
-                self.values["raid_strategy"] = rs
-
         all_cli = set(getattr(self.manager, "cli_settings", ()) or ())
         self.cli_keys: set[str] = {o.key for o in self.options if o.key in all_cli}
 
@@ -129,9 +123,6 @@ class AutoplaySettingsScreen(BaseScreen):
         """Apply an autoplay setting immediately and save it to settings.json."""
         cfg.apply_setting(key, value, self.asset_mgr, self.audio)
         self.values[key] = value
-        ctrl = getattr(self.manager, "autoplay_controller", None)
-        if ctrl is not None and key == "raid_strategy":
-            ctrl.raid_strategy = value
         saved = cfg.load_saved()
         saved[key] = value
         cfg.save_settings(saved)
@@ -209,13 +200,16 @@ class AutoplaySettingsScreen(BaseScreen):
         mid = w // 2
         gap = px(24)
         opt_half = gap // 2 + px(16) + max(
-            max(row_font.size(o.label)[0] for o in self.options),
+            max((row_font.size(o.label)[0] for o in self.options), default=0),
             max(
-                row_font.size(f"<  {cfg.display_name(o.key, c)} *  >")[0]
-                for o in self.options
-                for c in o.choices
+                (
+                    row_font.size(f"<  {cfg.display_name(o.key, c)} *  >")[0]
+                    for o in self.options
+                    for c in o.choices
+                ),
+                default=0,
             ),
-        )
+        ) if self.options else 0
         act_half = max(row_font.size(label)[0] for _, label, _ in self.actions) // 2 + px(24)
         half = max(opt_half, act_half)
         line_h = row_font.get_linesize()

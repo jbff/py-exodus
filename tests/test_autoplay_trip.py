@@ -854,8 +854,8 @@ def test_shrine_plan_order_for_the_batch_party(monkeypatch):
 
 
 def test_return_trips_for_stats_and_no_pointless_raids():
-    """User ruling 2026-11-22: with all cards, raid Death Gulch and sail
-    back to Ambrosia for the plan's return-trip steps (DEX 40 all, caster
+    """User ruling 2026-11-22: with all cards, raid (the dungeons since
+    2026-12-09) and sail back to Ambrosia for the plan's return-trip steps (DEX 40 all, caster
     MP maxed, in plan order); once those are bought, stop raiding."""
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.policy import POLICY
@@ -868,10 +868,11 @@ def test_return_trips_for_stats_and_no_pointless_raids():
 
     party = readied_party()
     for m in party.members:
-        m.level, m.food, m.keys = 20, 300, 5  # the bulk key stock
+        m.level, m.food, m.keys = 20, 300, 5
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
         m.weapon, m.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
         m.gold = 0
+    party.members[0].torches = 30  # a raid's
     assert gold_has_a_use(party)
     need = return_trip_gold(party)
     # Always reachable under the raids' cap (RETURN_TRIP_MAX_GOLD).
@@ -911,10 +912,7 @@ def test_card_trip_carries_keys_enough_to_reach_the_moons_card():
     party.members[0].gold = ambrosia_trip_gold(party)
     party.members[0].keys = 4
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
-    party.members[0].keys = 8
-    # Rich with under KEY_RESTOCK: the bulk stock (KEY_BULK_STOCK) first.
-    assert evaluate_goal(party, 0) == Goal.BUY_KEYS
-    party.members[0].keys = 20
+    party.members[0].keys = 8  # the trip's (AMBROSIA_RETURN_KEYS)
     assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
 
 
@@ -1022,7 +1020,7 @@ def test_return_trip_buys_keys_first_and_keeps_one_to_leave_ambrosia():
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
     party.members[0].keys = 7
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS  # a visit can spend 5
-    party.members[0].keys = 20  # the bulk stock (KEY_BULK_STOCK), past the trip's 8
+    party.members[0].keys = 8  # the trip's (AMBROSIA_RETURN_KEYS)
     assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
     # On Ambrosia, shopping left to do: shop while keys remain, leave on the last.
     assert needs_shrine_stats(party)
@@ -1126,16 +1124,14 @@ def test_one_laggard_does_not_hold_the_party_from_the_mark_of_kings(pygame_setup
 
 def test_a_finished_party_short_of_stat_gold_buys_keys_and_raids(pygame_setup):
     """User live trace 2026-11-22 (trace_20261122-151023): all cards and
-    marks, level 25+, 3 keys. Death Gulch needed 4, so it never raided again;
-    the return trip needed more gold and the castle waits for the stat plan,
-    so 5,549 gold went on food until the party was broke. A raid needs
-    keys and the guards' bribe gold (the floor: DEATH_GULCH_KEYS and
-    DEATH_GULCH_BRIBE_GOLD, lowered to 2 and 200 on 2026-12-02)."""
-    from py_exodus.autoplay import batch
-    from py_exodus.autoplay.controller import AutoPlayController
+    marks, level 25+, 3 keys; the return trip needed more gold and the
+    castle waits for the stat plan, so 5,549 gold went on food until the
+    party was broke. It buys the trip's keys when it has the gold for all
+    of them over KEY_BULK_RESERVE, and raids the dungeons for the rest
+    (Death Gulch's raids and their keys went on 2026-12-09)."""
+    from py_exodus.autoplay.dungeon_raid import raid_needs_gold_or_xp
     from py_exodus.autoplay.planner import (
-        DEATH_GULCH_BRIBE_GOLD, DEATH_GULCH_KEYS, KEY_BULK_RESERVE, KEY_BULK_STOCK,
-        return_trip_cost, return_trip_gold,
+        AMBROSIA_RETURN_KEYS, KEY_BULK_RESERVE, return_trip_cost, return_trip_gold,
     )
 
     party = readied_party()
@@ -1143,42 +1139,28 @@ def test_a_finished_party_short_of_stat_gold_buys_keys_and_raids(pygame_setup):
         m.level, m.food, m.keys, m.gold = 25, 300, 0, 0
         m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
         m.weapon, m.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
+    party.members[0].torches = 30  # a raid's
     assert return_trip_cost(party) > 0
-    party.members[0].keys = DEATH_GULCH_KEYS - 1
+    party.members[0].keys = 3
     party.members[0].gold = 2000
     assert party.gold < return_trip_gold(party)
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
-    party.members[0].keys = DEATH_GULCH_KEYS
-    # Under KEY_RESTOCK with the gold for the whole bulk: a bulk key run.
-    assert evaluate_goal(party, 0) == Goal.BUY_KEYS
-    bulk = KEY_BULK_RESERVE + 50 * (KEY_BULK_STOCK - DEATH_GULCH_KEYS)
-    party.members[0].gold = bulk - 1  # short of the bulk over the reserve
+    stock = KEY_BULK_RESERVE + 50 * (AMBROSIA_RETURN_KEYS - 3)
+    party.members[0].gold = stock - 1  # short of the keys over the reserve
     assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
-    living = list(party.members)
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
-    assert ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
-    # A raid needs gold too: the guards' bribe gold (user 2026-11-22).
-    party.members[0].gold = DEATH_GULCH_BRIBE_GOLD - 1
-    assert not ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
-    party.members[0].gold = DEATH_GULCH_BRIBE_GOLD
-    assert ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
-    # Keys are bought only while the bribe gold survives the purchase.
-    party.members[0].keys = DEATH_GULCH_KEYS - 1
-    party.members[0].gold = DEATH_GULCH_BRIBE_GOLD + 49
-    assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
-    party.members[0].gold = DEATH_GULCH_BRIBE_GOLD + 50
-    assert evaluate_goal(party, 0) == Goal.BUY_KEYS
+    assert raid_needs_gold_or_xp(party)
 
 
 def test_return_trip_raids_only_for_what_the_stats_cost(pygame_setup):
     """User live run 2026-11-22: 11 INT points (1,100 gold) short of the
-    plan, 4,000 gold in hand, still raiding Death Gulch toward 8,500. The
+    plan, 4,000 gold in hand, still raiding toward 8,500. The
     raid stops at what the rest of the plan costs, and buying the trip's
     keys doesn't drop the party back under that."""
     from py_exodus.autoplay import batch
-    from py_exodus.autoplay.controller import _DEATH_GULCH_GOLD_CAP, AutoPlayController
+    from py_exodus.autoplay.dungeon_raid import raid_needs_gold_or_xp
     from py_exodus.autoplay.planner import (
-        RAID_TRIP_MARGIN, raid_gold_target, return_trip_cost, return_trip_gold, stat_cap,
+        RAID_GOLD_CAP, RAID_TRIP_MARGIN, raid_gold_target, return_trip_cost, return_trip_gold,
+        stat_cap,
     )
 
     party = readied_party()
@@ -1196,10 +1178,8 @@ def test_return_trip_raids_only_for_what_the_stats_cost(pygame_setup):
     party.members[0].gold = 4000
     target = return_trip_gold(party)
     assert target < 2000
-    assert raid_gold_target(party, _DEATH_GULCH_GOLD_CAP) == target + RAID_TRIP_MARGIN
-    living = list(party.members)
-    ctrl = AutoPlayController(enabled=True)
-    assert not ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
+    assert raid_gold_target(party, RAID_GOLD_CAP) == target + RAID_TRIP_MARGIN
+    assert not raid_needs_gold_or_xp(party)
     # Short of keys: buys them, and the purchase keeps it over the target.
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS
     party.members[0].keys = 8
@@ -1211,7 +1191,7 @@ def test_return_trip_raids_only_for_what_the_stats_cost(pygame_setup):
 def test_return_trip_food_run_stays_over_the_trip_gold(pygame_setup):
     """User live trace 2026-11-22 (trace_20261122-154730): 1,752 gold was
     enough for the last return trip, but the food run filled everyone to
-    400 and left 762, so the party went back to Death Gulch. A return-trip
+    400 and left 762, so the party went back to raiding. A return-trip
     food run buys only the entry food the target counts."""
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.planner import AMBROSIA_ENTRY_FOOD, return_trip_gold, stat_cap
@@ -1242,28 +1222,6 @@ def test_return_trip_food_run_stays_over_the_trip_gold(pygame_setup):
     assert all(m.food >= AMBROSIA_ENTRY_FOOD for m in party.members)
     assert all(m.food < AMBROSIA_ENTRY_FOOD + 50 for m in party.members)
     assert party.gold >= return_trip_gold(party)
-
-
-def test_death_gulch_raid_starts_with_a_full_caster(pygame_setup, asset_mgr):
-    """User 2026-11-22: raids stand still waiting for APPAR UNEM MP, which
-    comes back +1 every 4 turns inside and +1 a turn on the surface. At the
-    Death Gulch gate the party passes turns until the caster is full."""
-    from py_exodus.autoplay import batch
-
-    party = readied_party()
-    party.x, party.y = 56, 31
-    sm, ow = _overworld(asset_mgr, party)
-    ctrl = AutoPlayController(enabled=True)
-    keys: list[int] = []
-    ctrl._emit_key = lambda _sm, key: keys.append(key) or 0
-    _dest, enter = ctrl._portal_dest(sm, ow, {(56, 31)}, "death_gulch")
-    cleric = party.members[2]
-    cleric.max_mp, cleric.mp = 70, 6
-    enter()
-    assert keys[-1] == pygame.K_SPACE
-    cleric.mp = 70
-    enter()
-    assert keys[-1] == pygame.K_e
 
 
 def _walk_dungeon(dmap, start, facing, goals, penalty):
@@ -1970,54 +1928,6 @@ def test_shop_spot_stays_on_its_own_counter(pygame_setup, asset_mgr, monkeypatch
     assert ctrl._shop_spot(ts.game_map, (35, 12), (35, 12)) == (35, 12)
 
 
-def test_death_gulch_key_run_stocks_up_for_many_raids(pygame_setup):
-    """User 2026-11-23: raiding Death Gulch, autoplay walked back to the
-    guild for keys over and over, buying only the 4 of one raid. On the
-    overworld it still sets out at the gate's floor (DEATH_GULCH_KEYS); once
-    at a guild it buys keys for every raid still to come (one per ~850 gold
-    short of the raid target, plus the gate's floor), as far as it can above
-    the guards' bribe gold."""
-    from py_exodus.autoplay import batch
-    from py_exodus.autoplay.planner import (
-        DEATH_GULCH_BRIBE_GOLD, DEATH_GULCH_GOLD_CAP, DEATH_GULCH_KEYS, KEY_BULK_STOCK,
-        death_gulch_key_stock, raid_gold_target, return_trip_gold,
-    )
-
-    party = readied_party()
-    for m in party.members:
-        m.level, m.food, m.keys, m.gold = 25, 300, 0, 0
-        m.marks, m.cards = [1, 1, 1, 1], [1, 1, 1, 1]
-        m.weapon, m.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
-    party.members[0].keys = 4
-    party.members[0].gold = 2000
-    assert party.gold < return_trip_gold(party)
-    short = raid_gold_target(party, DEATH_GULCH_GOLD_CAP) - party.gold
-    stock = death_gulch_key_stock(party)
-    assert stock == DEATH_GULCH_KEYS + -(-short // 850) and stock > 8
-    # 2,000 gold: the bulk restock (planner.KEY_BULK_STOCK) is affordable
-    # from 1,200 at 4 keys; under it there is no trip for more.
-    party.members[0].gold = 1199
-    assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL  # no trip for more
-    party.members[0].gold = 2000
-    assert evaluate_goal(party, 6) == Goal.BUY_KEYS  # in Grey, with its guild
-    party.members[0].keys = min(stock, KEY_BULK_STOCK) - 1
-    assert evaluate_goal(party, 6) == Goal.BUY_KEYS  # on to the stock
-    party.members[0].keys = max(stock, KEY_BULK_STOCK)
-    assert evaluate_goal(party, 6) == Goal.GRIND_AND_LEVEL
-    # Poorer: as many as the gold allows, keeping the bribe gold.
-    bribe = DEATH_GULCH_BRIBE_GOLD
-    party.members[0].keys = DEATH_GULCH_KEYS
-    party.members[0].gold = bribe + 400
-    assert death_gulch_key_stock(party) == DEATH_GULCH_KEYS + 8
-    party.members[0].keys, party.members[0].gold = DEATH_GULCH_KEYS + 8, bribe  # after the 8 bought
-    assert evaluate_goal(party, 6) == Goal.GRIND_AND_LEVEL
-    party.members[0].keys = 5
-    party.members[0].gold = bribe + 49
-    assert evaluate_goal(party, 6) == Goal.GRIND_AND_LEVEL
-    party.members[0].gold = bribe + 50
-    assert evaluate_goal(party, 6) == Goal.BUY_KEYS
-
-
 def test_planner_guild_towns_match_the_controller():
     from py_exodus.autoplay.planner import GUILD_TOWN_IDS
 
@@ -2050,36 +1960,21 @@ def test_a_raid_for_a_return_trip_ends_clear_of_the_trip_line(pygame_setup):
     122,000): the raid stopped at exactly the trip's gold, which counts the
     food still to buy, so each step eaten put the party back under it: in
     and out of Death Gulch for ~100 gold and a key, then to Grey for that
-    key. A raid ends far enough over that the walk to the guild, the shop
+    key (the raids are in dungeons since 2026-12-09; the margin stays). A raid ends far enough over that the walk to the guild, the shop
     and the whirlpool can't drop it back under."""
-    from py_exodus.autoplay.controller import _DEATH_GULCH_GOLD_CAP
-    from py_exodus.autoplay.planner import RETURN_TRIP_MAX_GOLD, raid_gold_target, return_trip_gold
+    from py_exodus.autoplay.planner import (
+        RAID_GOLD_CAP, RETURN_TRIP_MAX_GOLD, raid_gold_target, return_trip_gold,
+    )
 
     party = _all_cards_party(keys=7)
     for m in party.members:
         m.food = 200
-    _spread_gold(party, raid_gold_target(party, _DEATH_GULCH_GOLD_CAP))
+    _spread_gold(party, raid_gold_target(party, RAID_GOLD_CAP))
     assert party.gold <= RETURN_TRIP_MAX_GOLD
     for m in party.members:
         m.food = 120  # a long walk later
     assert party.gold >= return_trip_gold(party)
     assert evaluate_goal(party, 0) == Goal.BUY_KEYS  # for the trip, then sail
-
-
-def test_a_levelling_party_buys_death_gulch_keys(pygame_setup):
-    """User live trace 2026-11-23 (trace_20261123-060407): with every card
-    and 3 keys, the party ground on the mainland from step 38,000 to 82,000
-    without a raid: the planner's "level below 25 -> grind" answered before
-    the Death Gulch keys. Levelling, it buys them too."""
-    from py_exodus.autoplay.planner import DEATH_GULCH_KEYS
-
-    party = _all_cards_party(level=20, keys=DEATH_GULCH_KEYS - 1, gold=1100)
-    assert evaluate_goal(party, 0) == Goal.BUY_KEYS
-    party.members[0].keys = DEATH_GULCH_KEYS
-    assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
-    # With the gold for the whole bulk (KEY_BULK_STOCK), restock it too.
-    party.members[0].gold = 2000
-    assert evaluate_goal(party, 0) == Goal.BUY_KEYS
 
 
 def test_exodus_gate_waits_for_full_hp_and_mp(pygame_setup, asset_mgr):

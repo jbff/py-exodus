@@ -14,7 +14,6 @@ from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from tests.test_autoplay_death_gulch import _in_death_gulch
 
 
 def _party(specs):
@@ -112,13 +111,8 @@ def test_barbarian_opens_raid_chest_once_alcort_online():
         m.keys = 5
     p.members[1].mp = 0
 
-    sm, town = _in_death_gulch(p)
-    town.avatar_x, town.avatar_y = 23, 56
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
-    sm.autoplay_enabled = True
-    key = ctrl.step(sm)
-    assert key == pygame.K_g
-    assert list(ctrl._key_queue)[:1] == [pygame.K_1]
+    ctrl = AutoPlayController(enabled=True)
+    assert ctrl._chest_opener(p, raid=True) == ("get", 1)
 
 
 def test_saving_for_alcort_still_lets_non_alcort_healer_cast_sanctu():

@@ -1,13 +1,11 @@
-"""Death Gulch raids with moving townspeople (live trace 2026-11-22).
+"""Autoplay in Death Gulch, its guards and its people.
 
-The pub's chests sit behind its counters and can never be reached; the raid
-kept them as targets and, re-routing every turn around the pub's wandering
-thieves, circled (53-54,32-33) for thousands of steps. And with the Cleric
-out of MP the raid switched off, walked toward the exit, and walked back at
-5 MP: a round trip per chest.
+Autoplay no longer raids Death Gulch (user 2026-12-09: the raid mode was
+removed); a party comes in only stranded on its strip, to rest or buy food.
+These hold what any visit needs: a parked ship opens no counter, hunting
+guards are bribed or fled, and the grocer's route round the front door.
 """
 import os
-import random
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -16,14 +14,13 @@ import pygame
 
 from py_exodus.autoplay import batch
 from py_exodus.autoplay.controller import AutoPlayController
-from py_exodus.autoplay.nav import reachable_2d
-from py_exodus.constants import ArmorType, Profession, Transport, WeaponType
+from py_exodus.constants import ArmorType, Transport, WeaponType
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
 from py_exodus.world import portal_entry
 
 
-def _raid_party():
+def _late_party():
     p = batch.build_party()
     for m, lv, hp in zip(p.members, (23, 22, 13, 16), (2350, 2250, 1350, 1650)):
         m.level = lv
@@ -53,52 +50,6 @@ def _in_death_gulch(p):
     return sm, town
 
 
-def test_pub_chests_are_not_reachable_raid_targets():
-    pygame.init()
-    p = _raid_party()
-    sm, town = _in_death_gulch(p)
-    gm = town.game_map
-    fixed = [n for n in gm.npcs if n.movement == "FIXED"]
-    saved = gm.npcs
-    gm.npcs = fixed
-    try:
-        reach = reachable_2d(gm, (53, 33), Transport.FOOT, party=p,
-                             avoid_tiles={(n.x, n.y) for n in fixed}, allow_locked_doors=True)
-    finally:
-        gm.npcs = saved
-    assert gm.get_tile(53, 29).name == "chest" and gm.get_tile(53, 36).name == "chest"
-    assert (53, 29) not in reach and (53, 36) not in reach
-    assert gm.get_tile(23, 56).name == "chest" and (23, 56) in reach  # the gold room
-
-
-def test_raid_waits_for_mana_instead_of_walking_out_and_back(monkeypatch):
-    from py_exodus.autoplay import planner
-
-    monkeypatch.setattr(planner, "THIEF_OPENS_RAID_CHESTS", False)  # APPAR UNEM raids
-    pygame.init()
-    pygame.font.init()
-    rng = random.getstate()
-    try:
-        random.seed(1)
-        p = _raid_party()
-        for m in p.members:
-            m.gold = 1000  # still short of the trip, so still raiding
-        cleric = next(m for m in p.members if m.profession == Profession.CLERIC)
-        cleric.wisdom = 35
-        cleric.mp = 0
-        sm, town = _in_death_gulch(p)
-        town.avatar_x, town.avatar_y = 24, 56  # in the gold room, chests around
-        assert town.game_map.get_tile(23, 56).name == "chest"
-        ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
-        sm.autoplay_enabled = True
-        for _ in range(8):
-            assert ctrl.step(sm) == pygame.K_SPACE
-            sm.update(0.1)
-        assert (town.avatar_x, town.avatar_y) == (24, 56)
-    finally:
-        random.setstate(rng)
-
-
 def test_ship_parked_on_sosaria_does_not_open_the_pub_counter():
     """Live traces 2026-11-22: the frigate left on Sosaria at (54,31) made
     the counter's G at (54,31) in Death Gulch walkable; the party stepped
@@ -107,7 +58,7 @@ def test_ship_parked_on_sosaria_does_not_open_the_pub_counter():
     from py_exodus.ui.renderer import can_move_to
 
     pygame.init()
-    p = _raid_party()
+    p = _late_party()
     sm, town = _in_death_gulch(p)
     p.dynamic_objects = [{"tile": "frigate", "x": 54, "y": 31}]
     assert p.objects_map_id == 0
@@ -141,52 +92,20 @@ def _in_death_gulch_with_guards(p):
     return sm, sm.current_screen
 
 
-def test_raid_keeps_out_of_the_armour_merchants_reach():
-    """The armour shop's merchant (16,54, ctrl 0xC0) walks row 54 after the
-    party; a party on row 55 gets attacked (MoveMonsters, UltimaMisc.c:
-    1197-1203) and the fight turns all 15 guards. Its row-55 chests are
-    never raid targets and the party never stands next to its walk."""
-    pygame.init()
-    pygame.font.init()
-    rng = random.getstate()
-    try:
-        random.seed(3)
-        p = _raid_party()
-        for m in p.members:
-            m.gold = 1000
-            m.mp = 50
-        sm, town = _in_death_gulch(p)
-        gm = town.game_map
-        # Inside the merchant's room (the Mark of Force passes its field at
-        # (20,56)), on a chest, with row 55's chests one step north.
-        assert gm.get_tile(15, 55).name == "chest" and gm.get_tile(15, 56).name == "chest"
-        town.avatar_x, town.avatar_y = 15, 56
-        ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
-        sm.autoplay_enabled = True
-        for _ in range(30):
-            ctrl.step(sm)
-            sm.update(0.1)
-            assert sm.current_screen is town, "the merchant attacked"
-            assert town.avatar_y != 55
-            assert all(gm.get_tile(x, 55).name == "chest" for x in range(13, 20))
-    finally:
-        random.setstate(rng)
-
-
 def test_hunting_guard_next_to_the_party_is_bribed():
     """LairWare Bribe (UltimaMisc.c:2446-2464) sends any guard away for 100
     gold, a hunting one too; a cardinal neighbour is bribed before its
     MoveMonsters step starts a fight the party cannot win."""
     pygame.init()
     pygame.font.init()
-    p = _raid_party()
+    p = _late_party()
     sm, town = _in_death_gulch_with_guards(p)
     _all_guards_hunt(town)
     guard = next(n for n in town.game_map.npcs if n.tile_index == 18)
     town.avatar_x, town.avatar_y = 6, 30
     guard.x, guard.y = 5, 30  # between the party and the west gate
     town.game_map.npcs = [guard]
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
+    ctrl = AutoPlayController(enabled=True)
     sm.autoplay_enabled = True
     for _ in range(10):
         if guard not in town.game_map.npcs:
@@ -197,14 +116,14 @@ def test_hunting_guard_next_to_the_party_is_bribed():
     assert guard not in town.game_map.npcs
 
 
-def test_hunting_guards_send_the_raid_out_of_town():
-    """After a town fight the guards hunt for the rest of the visit; the
-    raid stops (no chest opening) and the party walks for the exit."""
+def test_hunting_guards_send_the_party_out_of_town():
+    """After a town fight the guards hunt for the rest of the visit: no
+    chest is opened and the party walks for the exit."""
     from py_exodus.autoplay.nav import find_2d_step_and_cost
 
     pygame.init()
     pygame.font.init()
-    p = _raid_party()
+    p = _late_party()
     for m in p.members:
         m.gold = 1000
         m.mp = 50
@@ -221,7 +140,7 @@ def test_hunting_guards_send_the_raid_out_of_town():
                                      Transport.FOOT, party=p, allow_locked_doors=True)[1]
 
     start = cost()
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
+    ctrl = AutoPlayController(enabled=True)
     sm.autoplay_enabled = True
     for _ in range(4):
         key = ctrl.step(sm)
@@ -238,7 +157,7 @@ def _cheb(a, b):
 def _flee_setup(member_gold):
     pygame.init()
     pygame.font.init()
-    p = _raid_party()
+    p = _late_party()
     for m in p.members:
         m.gold = member_gold
     sm, town = _in_death_gulch_with_guards(p)
@@ -261,7 +180,7 @@ def test_flee_fallback_steps_out_of_reach_of_every_hunter():
     for g, xy in zip(guards, spots):
         g.x, g.y = xy
     gm.npcs = guards[: len(spots)]
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
+    ctrl = AutoPlayController(enabled=True)
     sm.autoplay_enabled = True
     ctrl.step(sm)
     pos = (town.avatar_x, town.avatar_y)
@@ -276,7 +195,7 @@ def test_no_join_gold_with_a_guard_at_hand():
     gm = town.game_map
     guards[0].x, guards[0].y = 31, 32  # east, bribable but nobody has 100
     gm.npcs = guards[:1]
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
+    ctrl = AutoPlayController(enabled=True)
     sm.autoplay_enabled = True
     key = ctrl.step(sm)
     assert key != pygame.K_j
@@ -284,14 +203,7 @@ def test_no_join_gold_with_a_guard_at_hand():
     assert _cheb(pos, (31, 32)) >= 2, pos
 
 
-# --- Raid bribes: only a guard that closes off a chest (trace goldbudget-
-# 9a06758). The guards at (40,29),(40,31),(40,33),(40,35) stand around a
-# dead-end strip of floor; every raid bribed 3-4 of them for nothing.
-
-_ALCOVE_GUARDS = {(40, 29), (40, 31), (40, 33), (40, 35)}
-
-
-def _raid_with_guards(p, at):
+def _with_guards_at(p, at):
     pygame.init()
     pygame.font.init()
     for m in p.members:
@@ -299,51 +211,9 @@ def _raid_with_guards(p, at):
         m.mp = 50
     sm, town = _in_death_gulch_with_guards(p)
     town.avatar_x, town.avatar_y = at
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
+    ctrl = AutoPlayController(enabled=True)
     sm.autoplay_enabled = True
     return sm, town, ctrl
-
-
-def _guard_spots(town):
-    return {(n.x, n.y) for n in town.game_map.npcs if n.tile_name == "guard"}
-
-
-def test_raid_does_not_bribe_the_dead_end_guards():
-    """Next to (40,29) on the way to the gold room: no bribe, walk on."""
-    rng = random.getstate()
-    try:
-        random.seed(1)
-        p = _raid_party()
-        sm, town, ctrl = _raid_with_guards(p, (39, 29))
-        assert _ALCOVE_GUARDS <= _guard_spots(town)
-        for _ in range(12):
-            ctrl.step(sm)
-            sm.update(0.1)
-            assert _ALCOVE_GUARDS <= _guard_spots(town), "bribed a dead-end guard"
-        assert p.gold == 4 * 1000
-        assert town.avatar_y > 30  # on its way south to the gold room
-    finally:
-        random.setstate(rng)
-
-
-def test_raid_bribes_the_guard_closing_the_gold_room():
-    """(33,56) is the gold room's only way in: that guard is bribed."""
-    rng = random.getstate()
-    try:
-        random.seed(1)
-        p = _raid_party()
-        sm, town, ctrl = _raid_with_guards(p, (34, 56))
-        assert (33, 56) in _guard_spots(town)
-        for _ in range(12):
-            if (33, 56) not in _guard_spots(town):
-                break
-            ctrl.step(sm)
-            sm.update(0.1)
-        assert (33, 56) not in _guard_spots(town)
-        assert _ALCOVE_GUARDS <= _guard_spots(town)
-        assert p.gold == 4 * 1000 - 100
-    finally:
-        random.setstate(rng)
 
 
 def test_grocer_route_goes_round_the_front_door():
@@ -351,8 +221,8 @@ def test_grocer_route_goes_round_the_front_door():
     the front door (12,32) and no bribe for the guards beside it."""
     from py_exodus.autoplay.controller import _DIR_TO_KEY
 
-    p = _raid_party()
-    sm, town, ctrl = _raid_with_guards(p, (1, 32))
+    p = _late_party()
+    sm, town, ctrl = _with_guards_at(p, (1, 32))
     gm = town.game_map
     gm.npcs = [n for n in gm.npcs if n.tile_name == "guard"]  # no passers-by
     key_dir = {k: d for d, k in _DIR_TO_KEY.items()}

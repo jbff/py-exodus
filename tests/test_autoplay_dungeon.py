@@ -436,8 +436,8 @@ def test_ambrosia_monster_table_matches_the_map(am):
 
 
 def _trip_party(level: int = 6, gold: int = 6000):
-    """Kings and exotics, no other mark, no card, fed, the bulk key stock
-    (planner.KEY_BULK_STOCK, 20)."""
+    """Kings and exotics, no other mark, no card, fed, 20 keys (more than
+    the trip's stock, planner.AMBROSIA_RETURN_KEYS)."""
     party = _party(level=level, marks=(1, 0, 0, 0))
     party.map_id = 0
     for m in party.members:

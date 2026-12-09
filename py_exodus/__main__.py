@@ -40,7 +40,6 @@ class GameApp:
         headless: bool = False,
         sound_enabled: bool = True,
         autoplay: bool = False,
-        raid_strategy: str = "dungeon",
         seed: int | None = None,
         trace: bool = False,
         tiles: str | None = None,
@@ -123,7 +122,6 @@ class GameApp:
         self.autoplay = AutoPlayController(
             enabled=autoplay,
             tracer=self.tracer,
-            raid_strategy=raid_strategy,
         )
         self.autoplay.stop_before_exodus = stop_before_exodus
         self.state_machine.autoplay_controller = self.autoplay
@@ -274,13 +272,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "(F8: autoplay until the next main goal).",
     )
     parser.add_argument(
-        "--raid-strategy",
-        choices=("death-gulch", "dungeon"),
-        default=None,
-        help="Autoplay gold/XP raid mode: 'dungeon' (default: tiered dungeon raids "
-        "in Dardin's Pit and the Mines of Morinia) or 'death-gulch'.",
-    )
-    parser.add_argument(
         "--trace",
         action="store_true",
         help="Record the autoplay run to traces/trace_<time>.jsonl.gz.",
@@ -414,7 +405,6 @@ def main(argv: list[str] | None = None) -> None:
     cli_settings = resolve_args(args)
     app = GameApp(
         autoplay=args.autoplay,
-        raid_strategy=args.raid_strategy,
         trace=args.trace,
         tiles=args.tiles,
         music=args.music.lower() if args.music else None,

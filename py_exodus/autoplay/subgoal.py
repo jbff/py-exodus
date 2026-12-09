@@ -24,12 +24,7 @@ from typing import Any
 import pygame
 
 from py_exodus.assets import MAP_ID_TO_LABEL
-from py_exodus.autoplay.planner import (
-    DEATH_GULCH_GOLD_CAP,
-    Goal,
-    evaluate_goal,
-    raid_gold_target,
-)
+from py_exodus.autoplay.planner import Goal, evaluate_goal
 from py_exodus.constants import Status, Transport
 from py_exodus.world.map import DungeonTile
 from py_exodus.world.monster_variants import BASE_PLURALS, VARIANT_NAMES, VARIANT_PLURALS
@@ -95,7 +90,6 @@ _DEST = {
     "guild": (None, "GUILD", "For: Keys and Torches"),
     "shop": (None, "SHOP", "For: Weapons and Armour"),
     "lord_british": (None, "LEVEL UP", "For: Level-Ups"),
-    "death_gulch": (None, "RAID", "To: Raid Its Chests"),
     "dungeon_kings": (None, "MARK", "For: The Mark of Kings"),
     "dungeon_snake": (None, "MARK", "For: The Mark of the Snake"),
     "dungeon_fire_force": (None, "MARKS", "For: The Marks of Fire and Force"),
@@ -218,12 +212,8 @@ def _party_casts(party) -> str:
 
 
 def _ctrl_goal(ctrl, party, map_id):
-    """The goal as the controller reads it (its raid strategy included)."""
-    return evaluate_goal(
-        party,
-        map_id=map_id,
-        raid_strategy=getattr(ctrl, "raid_strategy", "dungeon"),
-    )
+    """The goal as the controller reads it."""
+    return evaluate_goal(party, map_id=map_id)
 
 
 class SubgoalTracker:
@@ -496,17 +486,6 @@ class SubgoalTracker:
             return Subgoal(f"LEAVING {name}")
         if "_death_gulch_way" in chain:
             return Subgoal("BUYING FOOD", "Via: The Locked Doors")
-        if map_id == 10 and goal in (Goal.GRIND_AND_LEVEL, Goal.BUY_KEYS, Goal.CURE_POISON):
-            target = raid_gold_target(party, DEATH_GULCH_GOLD_CAP)
-            purse = f"Gold: {party.gold:,} of {target:,}"
-            if key == pygame.K_SPACE and getattr(ctrl, "_mana_waiting", False):
-                return Subgoal("WAITING FOR MP", "To: Open Chests by Spell")
-            if "_open_chest" in chain:
-                return Subgoal("RAIDING CHESTS", purse)
-            if inner == "_step_or_unlock" and chain[1:2] == ("_step_town",):
-                return Subgoal("BRIBING GUARD", "Why: One Blocks the Way")
-            if "_town_step_patient" in chain or key == pygame.K_j:
-                return Subgoal("RAIDING CHESTS", purse)
         if "_open_chest" in chain:
             return Subgoal("OPENING CHEST")
         if key == pygame.K_SPACE:

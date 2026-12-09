@@ -30,14 +30,15 @@ def test_batch_run_seed_writes_a_readable_trace(tmp_path):
     assert {"hp", "st", "food", "marks", "cards", "exo", "transport"} <= set(states[0])
 
 
-def test_trace_names_the_party_and_the_raid_strategy(tmp_path):
-    """User 2026-12-07: a trace says who played it and how."""
-    batch.run_seed(3, tmp_path, max_steps=50, raid_strategy="dungeon")
+def test_trace_names_the_party(tmp_path):
+    """User 2026-12-07: a trace says who played it (and, until the Death
+    Gulch raid mode went on 2026-12-09, how)."""
+    batch.run_seed(3, tmp_path, max_steps=50)
     rows = _atlas().read_rows(tmp_path / "trace_3.jsonl.gz")
     parties = [r for r in rows if r["t"] == "party"]
     assert len(parties) == 1 and rows[1] is parties[0]
     row = parties[0]
-    assert row["raid"] == "dungeon"
+    assert "raid" not in row
     assert [(m["name"], m["race"], m["class"]) for m in row["members"]] == [
         (name, race.lower(), prof.lower()) for name, _s, race, prof, *_ in batch.PARTY_SETUP
     ]

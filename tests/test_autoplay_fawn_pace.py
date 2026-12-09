@@ -60,7 +60,7 @@ def _seed90_state(pos=PARTY_AT, hp=HP, ship=True, pirate=PIRATE, food=293):
         m.weapon, m.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
         m.marks = [1, 0, 0, 0]
         m.torches = 2
-        m.keys = 5  # the bulk stock bought at Fawn (planner.KEY_BULK_STOCK)
+        m.keys = 5  # keys bought at Fawn
     sm = StateMachine(asset_mgr=am, audio=None)
     ow = OverworldScreen(party=party, asset_mgr=am)
     sm.set_screen(ow)

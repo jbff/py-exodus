@@ -184,21 +184,18 @@ class RunTracer:
     def _record_party(self, state_machine: StateMachine, party: Any) -> None:
         """A 'party' row at the first step and whenever the party or the
         autoplay settings change (one trace file can hold several games):
-        who is playing, and under which raid strategy (user 2026-12-07)."""
-        ctrl = getattr(state_machine, "autoplay_controller", None)
-        raid = getattr(ctrl, "raid_strategy", None)
+        who is playing (user 2026-12-07)."""
         who = tuple(
             (m.name, getattr(m.race, "value", m.race), getattr(m.profession, "value", m.profession))
             for m in party.members
         )
-        sig = (id(party), who, raid)
+        sig = (id(party), who)
         if sig == self._party_sig:
             return
         self._party_sig = sig
         self._emit({
             "t": "party",
             "step": self.steps,
-            "raid": raid,
             "members": [
                 {
                     "name": m.name,

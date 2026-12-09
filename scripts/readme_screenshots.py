@@ -21,9 +21,6 @@
   ``--dungeon-frame`` on that screen; a seed replays the same game, so the
   moments are the same on every run of the same code. The panel is drawn
   with autoplay shown off, as a player would see it.
-- deathgulch.png: the same game raiding Death Gulch, the first frame at or
-  after ``--deathgulch-frame`` while autoplay is RAIDING CHESTS there, with
-  the autoplay block shown on.
 
 Saves go to a throwaway folder; the player's saves are never touched.
 """
@@ -108,7 +105,7 @@ class _C64Look:
 
 def _play(am, seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
     """Run autoplay; capture each wanted shot at or after its frame
-    ("sosaria", "dungeon", "deathgulch"). At the Sosaria moment the UI
+    ("sosaria", "dungeon"). At the Sosaria moment the UI
     shots over the map are taken too, and the C64 look of Sosaria and the
     dungeon with each."""
     from py_exodus.autoplay import batch
@@ -134,16 +131,13 @@ def _play(am, seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
         screen = sm.current_screen
         shot = _moment(screen, sm)
         if shot in wants and shot not in got and frame >= wants[shot]:
-            if shot == "deathgulch":
-                got[shot] = _shot(sm.render)  # the autoplay block shows the raid
-            else:
-                sm.autoplay_enabled = False  # the panel as a player sees it
-                got[shot] = _shot(sm.render)
-                with _C64Look(am, screen):
-                    got[f"{shot}_c64"] = _shot(sm.render)
-                if shot == "sosaria":
-                    got.update(_over_the_map(screen, sm, am))
-                sm.autoplay_enabled = True
+            sm.autoplay_enabled = False  # the panel as a player sees it
+            got[shot] = _shot(sm.render)
+            with _C64Look(am, screen):
+                got[f"{shot}_c64"] = _shot(sm.render)
+            if shot == "sosaria":
+                got.update(_over_the_map(screen, sm, am))
+            sm.autoplay_enabled = True
             print(f"{shot}: frame {frame}")
         if party.is_party_dead() or getattr(party, "exodus_defeated", 0):
             break
@@ -158,9 +152,6 @@ def _moment(screen, sm) -> str | None:
     if name == "DungeonScreen":
         # Shown lit (a dungeon's first frame is the dark entry).
         return "dungeon" if getattr(screen.state, "is_torch_on", True) else None
-    if name == "TownScreen" and str(getattr(screen, "map_id", "")) == "10":
-        label = getattr(getattr(sm, "autoplay_subgoal", None), "label", None)
-        return "deathgulch" if label == "RAIDING CHESTS" else None
     return None
 
 
@@ -295,7 +286,6 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--sosaria-frame", type=int, default=184_500)
     ap.add_argument("--dungeon-frame", type=int, default=100_500)
-    ap.add_argument("--deathgulch-frame", type=int, default=164_700)
     ap.add_argument("--only", help="comma-separated shot names to write (default: all)")
     args = ap.parse_args()
 
@@ -320,7 +310,7 @@ def main() -> None:
     only = set(args.only.split(",")) if args.only else None
     images = {n: make() for n, make in shots.items() if only is None or n in only}
     played_names = {
-        "sosaria", "sosaria_c64", "dungeon", "dungeon_c64", "deathgulch",
+        "sosaria", "sosaria_c64", "dungeon", "dungeon_c64",
         "ztats", "peer", "card_commands", "card_wizard", "roster",
     }
     if only is None or only & played_names:
@@ -330,7 +320,6 @@ def main() -> None:
             {
                 "sosaria": args.sosaria_frame,
                 "dungeon": args.dungeon_frame,
-                "deathgulch": args.deathgulch_frame,
             },
         )
         images.update(

@@ -57,7 +57,7 @@ def _seed57_state(dragon=DRAGON_AT, pos=PARTY_AT, hp=HP):
         m.weapon, m.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
         m.marks = [1, 0, 0, 0]
         m.torches = 8  # a deep trip's stock (planner.TORCHES_DEEP_TRIP)
-        m.keys = 5  # the bulk stock (planner.KEY_BULK_STOCK), else BUY_KEYS
+        m.keys = 5  # keys in hand
     sm = StateMachine(asset_mgr=am, audio=None)
     ow = OverworldScreen(party=party, asset_mgr=am)
     sm.set_screen(ow)

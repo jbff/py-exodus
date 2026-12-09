@@ -311,7 +311,7 @@ def test_evaluate_goal_progression():
 
     # Has all Marks, Exotics, keys, and >=1500g on ship -> SAIL_WHIRLPOOL
     marked_ship = _make_party(level=5, exp=500, marks=[1, 1, 1, 1], transport=Transport.SHIP, gold=1500)
-    marked_ship.members[0].keys = 20  # the bulk key stock (KEY_BULK_STOCK), past the trip's 8
+    marked_ship.members[0].keys = 20  # a full key stock (planner.AMBROSIA_RETURN_KEYS, 8)
     for m in marked_ship.members:
         # Equipped: owned-but-unequipped gear is an OUTFIT step on ship too now
         # (goals no longer depend on the transport).
@@ -364,9 +364,10 @@ def test_evaluate_goal_progression():
         weapon=WeaponType.EXOTIC,
         armor=ArmorType.EXOTIC,
     )
-    # With the keys a Death Gulch raid needs (a levelling party short of
-    # them buys them first: test_a_levelling_party_buys_death_gulch_keys).
-    need_l25.members[0].keys = 4
+    # With an Ambrosia trip's keys and a dungeon raid's torches (short of
+    # either, it buys them first).
+    need_l25.members[0].keys = 8
+    need_l25.members[0].torches = 30
     assert evaluate_goal(need_l25) == Goal.GRIND_AND_LEVEL
 
     ready_exodus = _make_party(
@@ -378,10 +379,10 @@ def test_evaluate_goal_progression():
         weapon=WeaponType.EXOTIC,
         armor=ArmorType.EXOTIC,
     )
-    # Stats not yet bought: no castle (user ruling 2026-11-22). Keys for
-    # the Death Gulch raid first, then grind (raid) for the gold.
-    assert evaluate_goal(ready_exodus) == Goal.BUY_KEYS
-    ready_exodus.members[0].keys = 4
+    # Stats not yet bought: no castle (user ruling 2026-11-22). Torches
+    # for a dungeon raid first, then grind (raid) for the gold.
+    assert evaluate_goal(ready_exodus) == Goal.BUY_TORCHES
+    ready_exodus.members[0].torches = 30
     assert evaluate_goal(ready_exodus) == Goal.GRIND_AND_LEVEL
     _max_shrine_stats(ready_exodus)
     for m in ready_exodus.members:
@@ -876,17 +877,17 @@ def test_buy_keys_before_ambrosia_and_unlock_locked_door(pygame_setup):
     party.members[2].wisdom = 25
     assert evaluate_goal(party) == Goal.BUY_KEYS
 
-    # In Fawn (map 12) at the Guild stand (32, 13), buys Keys up to the bulk
-    # stock (planner.KEY_BULK_STOCK, 20), past the card-trip budget (8)
+    # In Fawn (map 12) at the Guild stand (32, 13), buys Keys up to the
+    # trip's stock (planner.AMBROSIA_RETURN_KEYS, 8)
     sm = StateMachine(asset_mgr=am, audio=None)
     ts = TownScreen(party=party, asset_mgr=am, map_id=12, start_x=32, start_y=13)
     sm.set_screen(ts)
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
+    ctrl = AutoPlayController(enabled=True)
     for _ in range(600):
         ctrl.step(sm)
-        if sum(m.keys for m in party.members) >= 20:
+        if sum(m.keys for m in party.members) >= 8:
             break
-    assert sum(m.keys for m in party.members) >= 20
+    assert sum(m.keys for m in party.members) >= 8
     # Formerly CAPTURE_SHIP on foot; goals no longer depend on the transport.
     for _m in party.members:  # Ambrosia entry budget (user rule 2026-11-21)
         _m.food = max(_m.food, 300)
@@ -1461,7 +1462,7 @@ def test_autoplay_stops_on_game_over_and_evades_sea_monsters_early(pygame_setup)
 
     # Sailing ship fires cannons (K_f) at aligned broadsides serpent and steers around non-aligned serpents
     p_ship = _make_party(level=5, exp=500, gold=1500, food=500, marks=[1, 1, 1, 1], transport=Transport.SHIP)
-    p_ship.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
+    p_ship.members[0].keys = 20  # a full key stock (planner.AMBROSIA_RETURN_KEYS, 8)
     for m in p_ship.members:
         m.weapon = WeaponType.EXOTIC
         m.weapons[WeaponType.EXOTIC] = 1
@@ -1577,7 +1578,7 @@ def test_autoplay_stops_on_game_over_and_evades_sea_monsters_early(pygame_setup)
 
     # A party that needs a ship (formerly CAPTURE_SHIP) loots dropped chests instead of ignoring them
     p_cap2 = _make_party(level=5, exp=500, gold=1500, food=500, marks=[1, 1, 1, 1], weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC, transport=Transport.FOOT)
-    p_cap2.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
+    p_cap2.members[0].keys = 20  # a full key stock (planner.AMBROSIA_RETURN_KEYS, 8)
     p_cap2.x, p_cap2.y = 44, 15
     p_cap2.dynamic_objects.append({"tile": "chest", "x": 44, "y": 16})
     ow_c2 = OverworldScreen(party=p_cap2, asset_mgr=am, random_encounters=False)
@@ -1671,7 +1672,7 @@ def test_autoplay_stops_on_game_over_and_evades_sea_monsters_early(pygame_setup)
 
     # A party that needs a ship ignores unreachable open-ocean frigates: the trip captures one at the coast
     p_cap = _make_party(level=5, exp=500, gold=1500, food=500, marks=[1, 1, 1, 1], weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC)
-    p_cap.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
+    p_cap.members[0].keys = 20  # a full key stock (planner.AMBROSIA_RETURN_KEYS, 8)
     p_cap.x, p_cap.y = 45, 12
     # (Formerly (55, 12), which is a mountain tile next to walkable land, so reachable on foot
     # under the engine's hasShipObjectAt rule.) (49, 11) is water on all four sides.
@@ -1737,7 +1738,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
 
     am = AssetManager("data")
     am.load_all()
-    ctrl = AutoPlayController(enabled=True, raid_strategy="death-gulch")
+    ctrl = AutoPlayController(enabled=True)
     sm = StateMachine(asset_mgr=am, audio=None)
 
     # 1. Rest-guard stack: taking damage on a tile aborts K_SPACE rest and avoids oscillating back
@@ -1805,6 +1806,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
         weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
     )
     p_snk.members[0].keys = 8
+    p_snk.members[0].torches = 30  # a raid's (else BUY_TORCHES)
     p_snk.x, p_snk.y = 57, 46
     ow_snk = OverworldScreen(party=p_snk, asset_mgr=am, random_encounters=False)
     ow_snk.creatures = []
@@ -1830,7 +1832,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     )
     p_rem.members[0].gems = 8
     p_rem.members[0].torches = 30  # a deep trip's stock (planner.TORCHES_DEEP_TRIP)
-    p_rem.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
+    p_rem.members[0].keys = 20  # a full key stock (planner.AMBROSIA_RETURN_KEYS, 8)
     p_rem.x, p_rem.y = 60, 46  # shore water tile east of Snake Island (58, 44)
     p_rem.dynamic_objects.append({"tile": "frigate", "x": 60, "y": 46})
     ow_rem = OverworldScreen(party=p_rem, asset_mgr=am, random_encounters=False)
@@ -1935,26 +1937,6 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
         m.food = 400  # the castle trip's food reserve (planner.EXODUS_ENTRY_FOOD)
     assert evaluate_goal(p_exodus, map_id=0) == Goal.CONQUER_EXODUS
 
-    # 13. Pre-Ambrosia gold target raises to 4500 when stats below cap; Death Gulch & Shrine stat-leveling
-    p_dg = _make_party(
-        level=10, exp=1000, gold=500, food=500, marks=[1, 1, 1, 1],
-        weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
-    )
-    p_dg.members[0].keys = 20  # the bulk key stock (planner.KEY_BULK_STOCK)
-    # The raid opens chests only safely (APPAR UNEM / dex 74+; user report
-    # 2026-11-21), so give the Cleric the 5 MP for the cast.
-    for _m in p_dg.members:
-        if _m.profession == Profession.CLERIC:
-            _m.mp = 10
-    assert evaluate_goal(p_dg, map_id=0) == Goal.GRIND_AND_LEVEL
-    # (23, 56) in the gold room: (13, 8) sits by the weapon merchant's
-    # counter, where a raid no longer opens chests (ledger B-15).
-    ts_dg = TownScreen(party=p_dg, asset_mgr=am, map_id=10, start_x=23, start_y=56)
-    sm.set_screen(ts_dg)
-    ctrl._key_queue.clear()
-    k_dg = ctrl.step(sm)
-    assert k_dg in (pygame.K_c, pygame.K_g)  # opens chest on (23, 56)
-
     # Ambrosia with 4 cards and 2000g stays in AMBROSIA_CARDS_SHRINES to upgrade stats
     p_shr = _make_party(
         level=15, exp=1500, gold=500, food=500, marks=[1, 1, 1, 1], cards=[1, 1, 1, 1],
@@ -1971,7 +1953,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     assert ctrl.step(sm) == pygame.K_j
     assert pygame.K_e in [ctrl.step(sm) for _ in range(3)]
 
-    # Death Gulch sailing from mainland coast (46, 18) must not Board/Xit loop under Wind CALM
+    # Sailing from the mainland coast (46, 18) must not Board/Xit loop under Wind CALM (once a Death Gulch trip)
     p_sail = _make_party(
         level=10, exp=950, gold=110, food=200, marks=[1, 1, 1, 1],
         weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
@@ -1988,23 +1970,6 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     p_sail.wind_direction = None
     assert ctrl.step(sm) == pygame.K_SPACE
     assert p_sail.transport == Transport.SHIP
-
-    # Disembarking at Death Gulch's shore (54, 32) must walk onto (55, 32), not B/X loop back to Britain
-    p_dg_shore = _make_party(
-        level=10, exp=950, gold=110, food=200, marks=[1, 1, 1, 1],
-        weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,
-    )
-    p_dg_shore.members[0].keys = 8
-    p_dg_shore.x, p_dg_shore.y = 54, 32
-    p_dg_shore.transport = Transport.SHIP
-    p_dg_shore.dynamic_objects = [{"tile": "frigate", "x": 54, "y": 32}]
-    ow_dg_shore = OverworldScreen(party=p_dg_shore, map_id=0, asset_mgr=am, random_encounters=False)
-    sm.set_screen(ow_dg_shore)
-    ctrl._key_queue.clear()
-    assert ctrl.step(sm) == pygame.K_x
-    assert p_dg_shore.transport == Transport.FOOT
-    assert ctrl.step(sm) == pygame.K_RIGHT
-    assert (p_dg_shore.x, p_dg_shore.y) == (55, 32)
 
     # Poisoned member + Cleric with 15/50 MP in Death Gulch must NOT spam SANCTU (saves MP for ALCORT)
     p_pois = _make_party(
@@ -2267,7 +2232,7 @@ def test_no_castle_until_the_stat_plan_is_bought():
     """User run 2026-11-22: a level-25 party went into Castle Exodus with a
     STR-39 Fighter and 70/75 caster MP and lost a member under LairWare
     damage. While return-trip stats remain the planner grinds (which raids
-    Death Gulch for the gold); with the gold in hand it sails for Ambrosia;
+    the dungeons for the gold); with the gold in hand it sails for Ambrosia;
     with the plan bought it goes to the castle."""
     party = _make_party(
         level=25, exp=2400, gold=300, food=500, marks=[1, 1, 1, 1], cards=[1, 1, 1, 1],
@@ -2276,7 +2241,8 @@ def test_no_castle_until_the_stat_plan_is_bought():
     _max_shrine_stats(party)
     fighter = next(m for m in party.members if m.profession == Profession.FIGHTER)
     fighter.strength = 39
-    party.members[0].keys = 20  # the bulk key stock (else BUY_KEYS)
+    party.members[0].keys = 8  # the trip's (else BUY_KEYS)
+    party.members[0].torches = 30  # a raid's (else BUY_TORCHES)
     assert evaluate_goal(party, map_id=0) == Goal.GRIND_AND_LEVEL
     fighter.strength = 99
     _max_shrine_stats(party)
@@ -2295,16 +2261,17 @@ def test_planner_never_buys_gems():
     )  # gold under an Ambrosia trip's (item 7)
     for m in p.members:
         m.gems, m.torches = 0, 8  # a deep trip's stock (TORCHES_DEEP_TRIP)
+    p.members[0].keys = 8  # and keys (else BUY_KEYS)
     assert evaluate_goal(p, 0) == Goal.GET_REMAINING_MARKS
 
 
 
 def test_planner_stocks_torches_before_a_dungeon_trip():
     """User 2026-12-01: a deep mark trip (Fire, Snake) starts with
-    TORCHES_DEEP_TRIP torches, the Kings trip with TORCHES_KINGS_TRIP, while
+    TORCHES_DEEP_TRIP torches, the Kings trip with TORCHES_KINGS_RAID, while
     the gold allows; the resurrection reserve comes first, and under 4 the
     old run rule stands."""
-    from py_exodus.autoplay.planner import TORCHES_DEEP_TRIP, TORCHES_KINGS_TRIP
+    from py_exodus.autoplay.planner import TORCHES_DEEP_TRIP, TORCHES_KINGS_RAID
 
     def deep(torches, gold=None):
         p = _make_party(
@@ -2314,6 +2281,7 @@ def test_planner_stocks_torches_before_a_dungeon_trip():
         for m in p.members:
             m.torches = 0
         p.members[1].torches = torches
+        p.members[0].keys = 8  # the trip's keys (else BUY_KEYS)
         if gold is not None:
             p.gold = gold
         return p
@@ -2341,8 +2309,8 @@ def test_planner_stocks_torches_before_a_dungeon_trip():
         p.members[1].torches = torches
         return p
 
-    assert evaluate_goal(kings(TORCHES_KINGS_TRIP - 1), 0) == Goal.BUY_TORCHES
-    assert evaluate_goal(kings(TORCHES_KINGS_TRIP), 0) == Goal.GET_MARK_KINGS
+    assert evaluate_goal(kings(TORCHES_KINGS_RAID - 1), 0) == Goal.BUY_TORCHES
+    assert evaluate_goal(kings(TORCHES_KINGS_RAID), 0) == Goal.GET_MARK_KINGS
 
 def test_autoplay_switches_off_once_the_game_is_won():
     """After the win autoplay has no goal: it turns itself off and leaves the

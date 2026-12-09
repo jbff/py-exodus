@@ -46,7 +46,7 @@ def _seed61_state():
         m.max_hp = 2450 if lv == 24 else 2550
         m.food = 369
         m.keys = 1
-        m.torches = 2
+        m.torches = 10  # a raid's stock (else BUY_TORCHES; 2 in the old trace)
         m.gold = 995
         m.marks = [1, 1, 1, 1]
         m.cards = [1, 1, 1, 1]

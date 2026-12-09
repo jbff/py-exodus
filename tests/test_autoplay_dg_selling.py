@@ -38,7 +38,7 @@ def assets():
 
 
 def _party():
-    """Exotic-armed, no raid wanted (the raid's own tests cover that)."""
+    """Exotic-armed, with nothing to buy."""
     p = batch.build_party()
     for m in p.members:
         for wt in list(m.weapons):
@@ -57,7 +57,6 @@ def _fighter(p):
 
 def _in_death_gulch(assets, monkeypatch, party, at=None):
     monkeypatch.setattr(controller_mod, "evaluate_goal", lambda *a, **k: Goal.GRIND_AND_LEVEL)
-    monkeypatch.setattr(controller_mod, "raid_gold_target", lambda *a, **k: 0)  # no raid
     sm = StateMachine(asset_mgr=assets, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
     party.x, party.y = 56, 31
@@ -177,45 +176,15 @@ def test_a_locked_door_is_never_opened_to_sell(assets, monkeypatch):
     assert ctrl._sell_talks == controller_mod._SELL_TALKS_PER_VISIT
 
 
-def test_spare_gear_is_no_reason_to_go_to_death_gulch(assets):
-    """Never a trip to sell: the Death Gulch decision ignores spare gear."""
+def test_no_sale_on_the_food_run(assets, monkeypatch):
+    """The stranded party's food run never sells: its gold all goes on food
+    and it walks straight out."""
     party = _party()
-    ctrl = AutoPlayController(enabled=True)
-    living = [m for m in party.members if not m.is_dead()]
-    before = ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
-    _fighter(party).weapons[WeaponType.SWORD] = 3
-    _fighter(party).armors[ArmorType.PLATE] = 2
-    assert ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL) == before
     for m in party.members:
-        m.gold = 0
-    party.members[0].gold = 1000
-    before = ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL)
-    for m in party.members:
-        m.weapons[WeaponType.SWORD] = 0
-    assert ctrl._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL) == before
-
-
-@pytest.mark.parametrize("goal", [Goal.GRIND_AND_LEVEL, Goal.BUY_FOOD])
-def test_no_sale_while_the_raid_runs_or_on_the_food_run(assets, monkeypatch, goal):
-    """A raid turn with no step from here falls through to the town's
-    leaving errands: the sale's walk and the raid's took turns (smoke
-    2026-12-01, ~1,000 extra steps a game). The sale waits for the raid to
-    end, and the stranded party's food run never sells."""
-    party = _party()
-    for m in party.members:  # a raiding party (test_autoplay_death_gulch)
-        m.max_hp = m.hp = 1500
-        m.gold, m.keys, m.dex, m.mp = 500, 9, 80, 50
+        m.gold, m.food = 500, 2000  # stocked: the run is on its way out
     _fighter(party).weapons[WeaponType.SWORD] = 2
     sm, town = _in_death_gulch(assets, monkeypatch, party, at=(16, 30))
-    gm = town.game_map
-    grass = gm.get_tile(16, 30)
-    for y in range(gm.height):  # every chest looted: the raid has no step
-        for x in range(gm.width):
-            if gm.get_tile(x, y).name == "chest":
-                gm.set_tile(x, y, grass)
-    monkeypatch.setattr(controller_mod, "evaluate_goal", lambda *a, **k: goal)
-    monkeypatch.setattr(controller_mod, "raid_gold_target", lambda *a, **k: 10**6)
-    monkeypatch.setattr(controller_mod, "gold_has_a_use", lambda *a, **k: True)
+    monkeypatch.setattr(controller_mod, "evaluate_goal", lambda *a, **k: Goal.BUY_FOOD)
     calls = []
     real = AutoPlayController._sell_spare_gear
     monkeypatch.setattr(

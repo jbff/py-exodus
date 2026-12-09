@@ -138,7 +138,7 @@ def test_real_dardin_and_mines_safe_chests(asset_mgr):
 # --- planner & controller integration ------------------------------------------
 
 
-def test_planner_dungeon_mode_skips_dg_keys_and_buys_raid_torches():
+def test_planner_buys_the_trips_keys_then_raid_torches():
     # Post-cards, post-marks, needs stats, 0 keys, 0 torches, 2000 gold
     party = _equip_exotics(build_party(), level=12, gold=2000, food=160, torches=0)
     party.members[2].wisdom = 50
@@ -147,33 +147,16 @@ def test_planner_dungeon_mode_skips_dg_keys_and_buys_raid_torches():
         m.marks = [1, 1, 1, 1]
         m.keys = 0
 
-    # Default Death Gulch mode wants BUY_KEYS (for Death Gulch / bulk keys)
+    # The Ambrosia trip's keys first
     assert evaluate_goal(party, map_id=0) == Goal.BUY_KEYS
 
-    # Dungeon mode with enough Ambrosia keys (8) but 0 torches wants BUY_TORCHES
+    # With them (8, no more: the raids use none) but 0 torches: BUY_TORCHES
     party.members[0].keys = AMBROSIA_RETURN_KEYS
-    assert evaluate_goal(party, map_id=0, raid_strategy="dungeon") == Goal.BUY_TORCHES
-    # Default Death Gulch mode STILL wants bulk keys up to 20 (since 8 < KEY_RESTOCK=10)
-    assert evaluate_goal(party, map_id=0, raid_strategy="death-gulch") == Goal.BUY_KEYS
+    assert evaluate_goal(party, map_id=0) == Goal.BUY_TORCHES
 
-    # Once torches are stocked, dungeon mode enters GRIND_AND_LEVEL (which raids dungeons)
+    # Once torches are stocked, GRIND_AND_LEVEL (which raids dungeons)
     party.members[0].torches = 20
-    assert evaluate_goal(party, map_id=0, raid_strategy="dungeon") == Goal.GRIND_AND_LEVEL
-
-
-def test_controller_wants_death_gulch_disabled_in_dungeon_mode():
-    party = _equip_exotics(build_party(), level=12, gold=2000, food=160, torches=20)
-    for m in party.members:
-        m.marks = [1, 1, 1, 1]
-        m.keys = 2
-
-    ctrl_dg = AutoPlayController(enabled=True, raid_strategy="death-gulch")
-    ctrl_dn = AutoPlayController(enabled=True, raid_strategy="dungeon")
-    living = [m for m in party.members if not m.is_dead()]
-
-    assert ctrl_dg._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL) is True
-    assert ctrl_dn._wants_death_gulch(party, living, 0, Goal.GRIND_AND_LEVEL) is False
-    assert wants_dungeon_raid(party, living, 0, Goal.GRIND_AND_LEVEL) is not None
+    assert evaluate_goal(party, map_id=0) == Goal.GRIND_AND_LEVEL
 
 
 def test_wants_dungeon_raid_respects_cooldown_and_health():
@@ -200,7 +183,7 @@ def test_step_dungeon_raid_exits_on_low_food_or_gold_ceiling(pygame_setup, monke
     screen = SimpleNamespace(party=party, state=state, dungeon_map=dmap, map_id=DARDIN_MAP_ID)
     sm = SimpleNamespace(handle_event=lambda e: None, current_screen=screen)
 
-    ctrl = AutoPlayController(enabled=True, raid_strategy="dungeon")
+    ctrl = AutoPlayController(enabled=True)
     # Normal state: steps east toward chest at (3,1,0)
     key = step_dungeon_raid(ctrl, sm, screen, dmap, party, DungeonTile.LADDER_UP)
     assert key == pygame.K_UP
@@ -228,18 +211,17 @@ def test_step_dungeon_raid_exits_on_low_food_or_gold_ceiling(pygame_setup, monke
 
 
 def test_the_kings_trip_stocks_torches_for_the_raid_it_turns_into():
-    """User ruling 2026-12-08: in dungeon raid mode the Mark of Kings trip
-    stays to raid Dardin's first levels, so it carries the shallow raid's
-    torches, not only the Mark trip's."""
+    """User ruling 2026-12-08: the Mark of Kings trip stays to raid
+    Dardin's first levels, so it carries the shallow raid's torches, not
+    only the Mark's (8 were enough for the Mark alone)."""
     from py_exodus.autoplay import planner
 
-    assert planner.TORCHES_KINGS_RAID == TIER_SHALLOW.torch_stock > planner.TORCHES_KINGS_TRIP
+    assert planner.TORCHES_KINGS_RAID == TIER_SHALLOW.torch_stock > 8
     party = _equip_exotics(build_party(), level=5, gold=2000, food=300, torches=0)  # nothing to outfit
     for m in party.members:
         m.marks[0] = 0
         m.exp = 450
-    party.members[0].torches = planner.TORCHES_KINGS_TRIP  # 8: enough for the Mark alone
-    assert evaluate_goal(party, 0, raid_strategy="death-gulch") == Goal.GET_MARK_KINGS
-    assert evaluate_goal(party, 0, raid_strategy="dungeon") == Goal.BUY_TORCHES
+    party.members[0].torches = planner.TORCHES_KINGS_RAID - 1
+    assert evaluate_goal(party, 0) == Goal.BUY_TORCHES
     party.members[0].torches = planner.TORCHES_KINGS_RAID
-    assert evaluate_goal(party, 0, raid_strategy="dungeon") == Goal.GET_MARK_KINGS
+    assert evaluate_goal(party, 0) == Goal.GET_MARK_KINGS

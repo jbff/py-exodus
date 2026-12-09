@@ -29,19 +29,14 @@ from py_exodus.autoplay.nav import (
     dungeon_tiles_within,
     find_dungeon_step,
     locked_door_passable,
-    reachable_2d,
 )
 from py_exodus.autoplay.planner import (
-    death_gulch_marks_held,
     AMBROSIA_ENTRY_FOOD,
     ambrosia_trip_due,
-    DEATH_GULCH_BRIBE_GOLD,
-    DEATH_GULCH_KEYS,
     Goal,
     evaluate_goal,
     SHRINE_RESERVE,
     alcort_wisdom_gap,
-    gold_has_a_use,
     optional_purchase_ok,
     next_shrine_goal,
     needs_heal,
@@ -51,7 +46,6 @@ from py_exodus.autoplay.planner import (
     pre_exodus_heal_patient,
     TOWN_REST_BELOW_PCT,
     prefer_ranged_weapons,
-    raid_gold_target,
     descend_mp_short,
     dungeon_hp_need,
     dungeon_may_resume,
@@ -60,7 +54,6 @@ from py_exodus.autoplay.planner import (
     next_mark_dungeon,
     rod_plan,
     ROD_BURN,
-    DEATH_GULCH_GOLD_CAP,
     return_trip_gold,
 )
 from py_exodus.autoplay import planner
@@ -167,13 +160,6 @@ _WHIRL_HOLD_COOLDOWN = 200
 # _WHIRL_REBOARD_COOLDOWN turns, so land-reboard can't loop.
 _WHIRL_REBOARD_STEPS = 3
 _WHIRL_REBOARD_COOLDOWN = 200
-# The party waiting at Death Gulch's gate goes in once the whirlpool is
-# this close to its parked ship (Chebyshev): two moves from sinking it,
-# about 8 turns, and the wait is re-read every turn (_ship_whirl_exposed).
-_WHIRL_GATE_CLEAR = 3
-# Monsters whose shots reach the gate across the channel (LairWare
-# moveshoot): the gate's MP wait ends when one is in view.
-_GATE_SHOOTERS = frozenset({"dragon", "pirate"})
 
 # A dragon on Sosaria follows the party on foot (batch 67c0de5 b6 seed 57):
 # LairWare MoveMonsters steps it toward the party every turn the party
@@ -239,7 +225,6 @@ def party_has_low_hp(party) -> bool:
     return any(not m.is_disabled() and m.max_hp > 0 and m.hp * 10 < m.max_hp * 4 for m in party.members)
 
 _MAP_SOSARIA = 0
-_DEATH_GULCH_GOLD_CAP = DEATH_GULCH_GOLD_CAP  # same cap as the raid inside
 _DRAGON_CHASE_LEVEL = 8  # the grind leaves dragons alone below this
 # A party this strong walks up to pirates and fights them from land.
 _PIRATE_HUNT_MIN_LEVEL = 8
@@ -373,6 +358,9 @@ _DEATH_GULCH_PORTAL = (56, 31)
 # (1 gold a ration, LairWare Shop case 1), so a trip in buys something.
 _DG_FOOD_KEYS = 1
 _DG_FOOD_GOLD_A_MEMBER = 25
+# Gold the stranded party's food run keeps back from its rations: a bribe
+# or two for a guard in the way (_death_gulch_way).
+_DG_FOOD_GOLD_KEPT = 200
 # The tile Death Gulch's gate puts the party on, and how far from it the
 # refuge's rest spot reaches (_dg_rest_spot): the way in, short of the
 # daemon standing at (4, 32) and the first door (12, 32).
@@ -461,7 +449,7 @@ _EXODUS_GATE = (10, 53)
 _MAP_SCREENS = ("OverworldScreen", "TownScreen", "DungeonScreen")
 
 
-def panel_goal(screen, raid_strategy: str = "death-gulch") -> str | None:
+def panel_goal(screen) -> str | None:
     """The main goal the party panel shows for ``screen`` (as
     screens/base.py and ui/stats_panel.py read it): a fight shows the map
     it was raised from."""
@@ -473,9 +461,7 @@ def panel_goal(screen, raid_strategy: str = "death-gulch") -> str | None:
         src = src.return_screen
     map_id = getattr(src, "map_id", getattr(party, "map_id", 0))
     goal_map_id = getattr(getattr(src, "game_map", None), "id", None) or map_id
-    return evaluate_goal(
-        party, map_id=goal_map_id, raid_strategy=raid_strategy
-    ).value
+    return evaluate_goal(party, map_id=goal_map_id).value
 
 
 def _safe_stop(screen) -> bool:
@@ -503,11 +489,9 @@ class AutoPlayController:
         enabled: bool = False,
         step_interval: float = 0.08,
         tracer=None,
-        raid_strategy: str = "dungeon",
     ) -> None:
         self.enabled = enabled
         self.tracer = tracer
-        self.raid_strategy = raid_strategy
         self._raid_cooldown_until: int = 0
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
         self._timer: float = 0.0
@@ -609,7 +593,7 @@ class AutoPlayController:
         return self.toggle()
 
     def _panel_goal(self, screen) -> str | None:
-        return panel_goal(screen, raid_strategy=self.raid_strategy)
+        return panel_goal(screen)
 
     def _descend_mp_short(self, party) -> bool:
         return descend_mp_short(party)
@@ -914,7 +898,7 @@ class AutoPlayController:
 
     def _eval_goal(self, party, map_id=None):
         return evaluate_goal(
-            party, map_id=map_id, raid_strategy=self.raid_strategy
+            party, map_id=map_id
         )
 
     def _next_shrine(self, party):
@@ -1060,8 +1044,8 @@ class AutoPlayController:
             for i in wanted_marks
         )
 
-        # Dungeon-raid mode: when no mark is wanted here, raid safe chests.
-        if self.raid_strategy == "dungeon" and not wanted_marks:
+        # When no mark is wanted here, raid safe chests.
+        if not wanted_marks:
             from py_exodus.autoplay.dungeon_raid import step_dungeon_raid
 
             raid_key = step_dungeon_raid(self, state_machine, screen, dmap, party, cur_tile)
@@ -1317,14 +1301,9 @@ class AutoPlayController:
                 self._queue_text(self._cast_text(party, caster[0], Spell.ANJU_SERMANI, f"p{ash_idx}"), enter=False)
                 return self._emit_key(state_machine, pygame.K_c)
 
-        # A Thief's Death Gulch raid cures and heals once, at its end (user
-        # rule for the thief-get experiment, 2026-12-02): the raid itself
-        # stops once anyone is at 100 HP or under.
-        defer_care = self._raid_defers_care(screen)
-
         # Cast ALCORT to cure poison on the spot if an able caster has >= 35 MP
         poison_idx = next((i + 1 for i, m in enumerate(party.members) if m.status == Status.POISONED), None)
-        if poison_idx is not None and not defer_care:
+        if poison_idx is not None:
             caster = POLICY.find_spell_caster(party, Spell.ALCORT, min_mp=35)
             if caster is not None:
                 self._queue_text(self._cast_text(party, caster[0], Spell.ALCORT, f"h{poison_idx}"), enter=False)
@@ -1336,7 +1315,6 @@ class AutoPlayController:
         self._paid_heal_idx = self._paid_heal_patient(screen, party, goal, px, py)
         if (
             self._paid_heal_idx is None
-            and not defer_care
             and (self._town_heal_due(screen, party) if in_town else needs_heal(party))
             and goal != Goal.BUY_FOOD
             and party.food > 0
@@ -1377,9 +1355,6 @@ class AutoPlayController:
         roamers_ok: bool = False,
     ) -> int | None:
         self._sell_plan = None  # a talk in progress answers prompts, not steps
-        # A Thief's raid puts off the cure and the heal to its end
-        # (_raid_defers_care); set again below while chests remain.
-        self._thief_raid_visit = None
         gmap = screen.game_map
         map_id = getattr(gmap, "id", getattr(screen, "map_id", party.map_id))
         # Ledger B-15 (LairWare Combat, UltimaSpellCombat.c:873-876): any
@@ -1390,8 +1365,6 @@ class AutoPlayController:
         # at hand or walk out.
         pen_danger, roam_danger = self._town_danger_parts(gmap, map_id)
         full_danger = pen_danger | roam_danger
-        # Read on the visit's first step, before anything is spent.
-        dg_floor = map_id == _MAP_DEATH_GULCH and self._dg_raid_floor_met(screen, party)
         if self._town_alarm(gmap, map_id):
             self._town_danger_tiles = full_danger
             return self._flee_town(state_machine, gmap, party, px, py, full_danger)
@@ -1457,175 +1430,6 @@ class AutoPlayController:
 
         npc_tiles = {(npc.x, npc.y) for npc in getattr(gmap, "npcs", [])}
         npc_tiles |= danger - {(px, py)}
-
-        can_alcort = POLICY.party_has_alcort(party)
-        dg_raid = (
-            map_id == 10
-            and (
-                goal in (Goal.GRIND_AND_LEVEL, Goal.BUY_KEYS)
-                or (goal == Goal.CURE_POISON and can_alcort)
-            )
-            and party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP)
-            and gold_has_a_use(party)
-            and party.food >= 40
-            and all(not m.is_disabled() and m.hp > 100 for m in party.members)
-            # User report (2026-11-21): G with a low-dex Thief once the MP
-            # ran out poisoned the party on nearly every raid. Raid only
-            # while a chest can be opened safely (APPAR UNEM or dex 74+);
-            # otherwise wait in town for the caster's MP (below).
-            and (self._chest_opener(party, raid=True) is not None or self._mana_caster(party) is not None)
-            and dg_floor
-        )
-        if dg_raid:
-            opener = self._chest_opener(party, raid=True)
-            dg_chests = {
-                (x, y)
-                for y in range(gmap.height)
-                for x in range(gmap.width)
-                if "chest" in str(getattr(gmap.get_tile(x, y), "name", "")).lower()
-            }
-            if opener is not None and (px, py) in dg_chests and (px, py) not in danger:
-                if opener[0] == "get":
-                    self._thief_raid_visit = obj_serial(screen)
-                return self._open_chest(state_machine, party, raid=True)
-            has_key = any(not m.is_disabled() and m.keys > 0 for m in party.members)
-            # Only chests the party can actually reach, people who move
-            # treated as passing (they step aside); FIXED people stay walls.
-            # The pub's chests behind its counters are never reachable:
-            # chasing them, re-routed every turn around the pub's wandering
-            # thieves, circled (53-54,32-33) for thousands of steps (live
-            # trace 2026-11-22, turns 52,690-57,100).
-            fixed_npcs = [n for n in gmap.npcs if getattr(n, "movement", "FIXED") == "FIXED"]
-            saved_npcs = gmap.npcs
-            gmap.npcs = fixed_npcs
-            try:
-                reach = reachable_2d(
-                    gmap, (px, py), Transport.FOOT, party=party,
-                    avoid_tiles={(n.x, n.y) for n in fixed_npcs}, allow_locked_doors=has_key,
-                )
-            finally:
-                gmap.npcs = saved_npcs
-            # Chests next to a hostile merchant's walk (the armour shop's row
-            # 55) are left: opening one starts a fight that sets the guards
-            # hunting (B-15).
-            open_chests = (dg_chests & reach) - danger
-            # Out of MP for APPAR UNEM with chests still to open: wait here
-            # until the caster has several casts' worth. Walking toward the
-            # exit at 0-4 MP and back at 5 cost a round trip per chest.
-            caster = self._mana_caster(party)
-            if (
-                caster is not None and open_chests and (px, py) not in danger
-                and (opener is None or self._mana_waiting)
-            ):
-                if caster.mp < min(caster.max_mp, self._RAID_MANA_TARGET):
-                    self._mana_waiting = True
-                    return self._emit_key(state_machine, pygame.K_SPACE)
-            self._mana_waiting = False
-            if opener is not None and open_chests:
-                key = self._town_step_patient(state_machine, gmap, party, px, py, open_chests, npc_tiles)
-                if key is not None:
-                    if opener[0] == "get":
-                        self._thief_raid_visit = obj_serial(screen)
-                    return key
-            if dg_chests:
-                # Path to chests blocked by a guard: only bribe a guard standing in a
-                # chokepoint that separates us from unvisited passable tiles.
-                guards = {
-                    (npc.x, npc.y)
-                    for npc in getattr(gmap, "npcs", [])
-                    if "guard" in str(getattr(npc, "tile_name", getattr(npc, "tile", ""))).lower()
-                }
-                living = _able(party)
-                if guards and living and party.gold >= 100:
-                    # Moving people are not walls (they step aside); only
-                    # FIXED ones close off a room: the same reach the chests
-                    # were chosen by. Flooded with the wanderers in place, a
-                    # thief in a corridor hid the rooms behind it and a guard
-                    # was bribed for chests the party could walk to.
-                    fixed_tiles = {(n.x, n.y) for n in fixed_npcs}
-                    reachable = reach
-
-                    def _tile_open(tx: int, ty: int) -> bool:
-                        if not (0 <= tx < gmap.width and 0 <= ty < gmap.height):
-                            return False
-                        t = gmap.get_tile(tx, ty)
-                        tname = str(getattr(t, "name", "")).lower() if t else ""
-                        if tname in ("wall", "brick", "mountains", "mountain", "water", "whirlpool"):
-                            return False
-                        return True
-
-                    # A guard blocks only if bribing it opens a way to a
-                    # chest: flood from its unreachable side, the other
-                    # fixed people (guards) staying walls. The guards at
-                    # (40,29-35) stand around a dead-end strip of floor;
-                    # counting every guard with unreachable floor beside it
-                    # bribed 3-4 of them for nothing on each raid (traces
-                    # goldbudget-9a06758, seeds 1, 30, 60).
-                    targets = (dg_chests - danger) - reachable
-
-                    def _passable(tx: int, ty: int) -> bool:
-                        t = gmap.get_tile(tx, ty)
-                        tname = str(getattr(t, "name", "")).lower() if t else ""
-                        return can_move_to(gmap, tx, ty, Transport.FOOT, party=party) or (
-                            has_key and tname == "locked_door"
-                        )
-
-                    def _opens_a_chest(gx: int, gy: int) -> bool:
-                        behind = [
-                            (gx + dx, gy + dy)
-                            for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))
-                            if _tile_open(gx + dx, gy + dy)
-                            and (gx + dx, gy + dy) not in reachable
-                            and (gx + dx, gy + dy) not in npc_tiles
-                            and _passable(gx + dx, gy + dy)
-                        ]
-                        seen = set(behind)
-                        fq = deque(behind)
-                        while fq:
-                            cx, cy = fq.popleft()
-                            if (cx, cy) in targets:
-                                return True
-                            for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-                                nx, ny = cx + dx, cy + dy
-                                if (nx, ny) in seen or (nx, ny) in reachable or (nx, ny) in fixed_tiles:
-                                    continue
-                                if not (0 <= nx < gmap.width and 0 <= ny < gmap.height):
-                                    continue
-                                if _passable(nx, ny):
-                                    seen.add((nx, ny))
-                                    fq.append((nx, ny))
-                        return False
-
-                    blocking_guards: set[tuple[int, int]] = set()
-                    if targets:
-                        saved_npcs = gmap.npcs
-                        gmap.npcs = fixed_npcs  # moving people step aside
-                        try:
-                            blocking_guards = {(gx, gy) for gx, gy in guards if _opens_a_chest(gx, gy)}
-                        finally:
-                            gmap.npcs = saved_npcs
-                    if blocking_guards:
-                        briber_idx, briber = max(living, key=lambda im: im[1].gold)
-                        if briber.gold < 100:
-                            self._join_gold_member_idx = briber_idx
-                            return self._emit_key(state_machine, pygame.K_j)
-                        for d_g in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST):
-                            if (px + d_g.dx, py + d_g.dy) in blocking_guards:
-                                self._queue_text("BRIBE", enter=True)
-                                self._queue_text(f"{briber_idx}{d_g.name[0].lower()}", enter=False)
-                                return self._emit_key(state_machine, pygame.K_o)
-                        adj_guard = {
-                            (gx + dx, gy + dy)
-                            for gx, gy in blocking_guards
-                            for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))
-                            if 0 <= gx + dx < gmap.width and 0 <= gy + dy < gmap.height
-                        } - npc_tiles
-                        d_adj = find_2d_step(
-                            gmap, (px, py), adj_guard, Transport.FOOT, party=party,
-                            avoid_tiles=npc_tiles, allow_locked_doors=has_key,
-                        )
-                        if d_adj is not None:
-                            return self._step_or_unlock(state_machine, gmap, party, px, py, d_adj)
 
         if map_id == 1:  # Castle of Lord British
             level_idx = next(
@@ -1716,10 +1520,10 @@ class AutoPlayController:
                         # The stranded party's run (_FOOD_TOWNS): its way
                         # off is a pirate that may be thousands of turns
                         # away, and every run costs a key it can't
-                        # replace there. Stock up, keeping the raid floor
+                        # replace there. Stock up, keeping _DG_FOOD_GOLD_KEPT
                         # (base-70e134b seed 7: 150-400 a run, ten runs,
                         # out of keys with 21,548 gold, starved).
-                        per = (total_gold - DEATH_GULCH_BRIBE_GOLD) // max(1, len(living))
+                        per = (total_gold - _DG_FOOD_GOLD_KEPT) // max(1, len(living))
                         self._food_shop_target = max(150, min(_DG_STRANDED_FOOD, per))
                         self._dg_food_visit = obj_serial(screen)
                     elif (trip_gold and total_gold >= trip_gold) or ambrosia_trip_due(party):
@@ -1857,10 +1661,8 @@ class AutoPlayController:
         # On the way out of a shop town: sell spare weapons and armour first.
         # Checked when leaving, not entering: buying during the visit is what
         # leaves gear spare (user 2026-11-23).
-        # Death Gulch: only once the raid is over (a raid turn with no step
-        # from here falls through, and the sale's walk and the raid's then
-        # took turns), and never on the stranded party's food run.
-        if not (map_id == _MAP_DEATH_GULCH and (dg_raid or goal == Goal.BUY_FOOD)):
+        # Never on the stranded party's food run at Death Gulch.
+        if not (map_id == _MAP_DEATH_GULCH and goal == Goal.BUY_FOOD):
             key = self._sell_spare_gear(state_machine, screen, gmap, party, map_id, px, py, npc_tiles)
             if key is not None:
                 return key
@@ -1902,39 +1704,6 @@ class AutoPlayController:
 
         # Default in town: walk to nearest exit border (e.g. Britain's east gate)
         return self._walk_out_of_town(state_machine, gmap, party, px, py, npc_tiles)
-
-    _thief_raid_visit = None
-
-    def _raid_defers_care(self, screen) -> bool:
-        """True while the Thief's Death Gulch raid (THIEF_OPENS_RAID_CHESTS)
-        still has chests to open this visit: the cure and the heal wait for
-        its end (the last step set it; any other step clears it)."""
-        visit = self._thief_raid_visit
-        return (
-            visit is not None
-            and planner.THIEF_OPENS_RAID_CHESTS
-            and type(screen).__name__ == "TownScreen"
-            and visit == obj_serial(screen)
-        )
-
-    def _dg_raid_floor_met(self, screen, party) -> bool:
-        """The raid floor (user 2026-11-22: DEATH_GULCH_KEYS keys AND
-        DEATH_GULCH_BRIBE_GOLD gold), as the party stood when this visit to
-        Death Gulch began. The raid trip checks it before it goes in
-        (_wants_death_gulch); a refuge or rest visit comes in without that
-        check and must not raid below it. Latched per visit: a raid spends
-        keys and bribes as it goes and must not stop halfway."""
-        visit = obj_serial(screen)
-        latch = getattr(self, "_dg_floor_visit", None)
-        if latch is None or latch[0] != visit:
-            living = [m for m in party.members if not m.is_disabled()]
-            met = (
-                sum(m.keys for m in living) >= DEATH_GULCH_KEYS
-                and party.gold >= DEATH_GULCH_BRIBE_GOLD
-            )
-            latch = (visit, met)
-            self._dg_floor_visit = latch
-        return latch[1]
 
     @staticmethod
     def _dg_rest_spot(map_id, px: int, py: int) -> bool:
@@ -3394,31 +3163,6 @@ class AutoPlayController:
 
     # -- destinations ---------------------------------------------------
 
-    def _wants_death_gulch(self, party, living, cur_map_id: int, goal: Goal) -> bool:
-        if self.raid_strategy != "death-gulch":
-            return False
-        return (
-            cur_map_id == 0
-            and goal == Goal.GRIND_AND_LEVEL
-            and not any(self._can_level_at_british(m) for m in living)
-            and all(
-                (m.weapon == WeaponType.EXOTIC or m.weapons.get(WeaponType.EXOTIC, 0) > 0)
-                and (m.armor == ArmorType.EXOTIC or m.armors.get(ArmorType.EXOTIC, 0) > 0)
-                for m in party.members
-            )
-            and death_gulch_marks_held(party)
-            and len(living) == len(party.members)
-            # Raid until the Ambrosia trip is paid for and beyond: stopping
-            # at 4500 left parties short of 4500 + food + keys, grinding
-            # slowly (user ruling 2026-11-22: amass more gold first). The
-            # DEATH_GULCH_BRIBE_GOLD floor is the guards' bribes (user
-            # 2026-11-22): a raid needs keys AND gold.
-            and DEATH_GULCH_BRIBE_GOLD <= party.gold < raid_gold_target(party, _DEATH_GULCH_GOLD_CAP)
-            # Never raid for gold nothing will spend (user ruling 2026-11-22).
-            and gold_has_a_use(party)
-            and sum(m.keys for m in living) >= DEATH_GULCH_KEYS
-        )
-
     def _portal_dest(self, state_machine, screen, portals, label: str):
         """A portal Destination; arriving enters it (waiting for Dawn's double new moon)."""
 
@@ -3426,18 +3170,6 @@ class AutoPlayController:
             party = screen.party
             if (party.x, party.y) == _DAWN_PORTAL and not self._dawn_open(screen):
                 return self._emit_key(state_machine, pygame.K_SPACE)
-            if label == "death_gulch":
-                # Fill the APPAR UNEM caster at the gate: MP comes back +1 a
-                # turn out here, +1 every 4 inside, where a raid otherwise
-                # waits for it (user 2026-11-22: the standing still on
-                # raids is MP; entering with 1-8 MP was common). Re-entry
-                # costs bribes and keys, so this is the free refill point.
-                caster = self._mana_caster(party)
-                if (
-                    caster is not None and caster.mp < caster.max_mp
-                    and not self._skip_gate_mana_wait(screen, party)
-                ):
-                    return self._emit_key(state_machine, pygame.K_SPACE)
             if label == "exodus":
                 key = self._ready_for_exodus(state_machine, party)
                 if key is not None:
@@ -3447,49 +3179,6 @@ class AutoPlayController:
             return self._emit_key(state_machine, pygame.K_e)
 
         return Destination(frozenset(portals), Transport.FOOT, label), _enter
-
-    def _skip_gate_mana_wait(self, screen, party) -> bool:
-        """Go into Death Gulch now rather than pass this turn at its gate for
-        the caster's MP (it comes back inside too, four times slower: the
-        gate stays the refill point while nothing below holds).
-
-        - The whirlpool is within _WHIRL_GATE_CLEAR of the ship the party
-          left (``_ship_whirl_exposed``; re-read every turn of the wait).
-          Batch base-70e134b seed 7: ship at (54, 34), the whirlpool sank
-          it at step 42,724 while the party stood on the gate for MP
-          between raids; the strip has no other way off (no pirate ever
-          came), and the party starved with 21,548 gold.
-        - The party is under the town rest's line (TOWN_REST_BELOW_PCT):
-          the rest just inside heals it (_dg_rest_spot).
-        - A dragon or pirate is within _SHOOT_VIEW: their shots cross the
-          channel (seed 75 of that batch: a dragon three tiles off breathed
-          on the party waiting there; the Cleric's heals spent the MP it
-          waited for, ~3,700 steps until the food ran out). Other monsters
-          across the water can't touch the party, and one on the strip is
-          met as anywhere (going in for every orc in view made the raids
-          ~14% longer, batch dgstrip-a12540f)."""
-        gmap = getattr(screen, "game_map", None)
-        if gmap is None:
-            return False
-        if needs_heal(party, TOWN_REST_BELOW_PCT):
-            return True
-        w, h = gmap.width, gmap.height
-        pos = (party.x, party.y)
-        for c in getattr(screen, "creatures", ()) or ():
-            if "x" not in c or "y" not in c or creature_name(c) not in _GATE_SHOOTERS:
-                continue
-            if _cheb(w, h, pos, (c["x"], c["y"])) <= _SHOOT_VIEW:
-                return True
-        return self._ship_whirl_exposed(screen, gmap, party)
-
-    def _ship_whirl_exposed(self, screen, gmap, party) -> bool:
-        """The whirlpool is within _WHIRL_GATE_CLEAR (Chebyshev) of the
-        frigate the party left (its last X): a move or two from sinking it."""
-        lt = self._last_transition
-        if lt is None or lt.kind != "X" or lt.pos not in self._frigate_costs(party, screen):
-            return False
-        w, h = gmap.width, gmap.height
-        return any(_cheb(w, h, lt.pos, t) <= _WHIRL_GATE_CLEAR for t in self._whirl_tiles(screen))
 
     def _stop_before_exodus(self, state_machine, screen) -> None:
         """--stop-before-exodus: at the gate, healed and full of MP, turn
@@ -3681,27 +3370,24 @@ class AutoPlayController:
                 sm, screen, {(i[0], i[1]) for mid, i in _SHOP_TOWNS.items() if mid != 11}, "shop"
             )
 
-        # GRIND_AND_LEVEL (and any legacy goal): level up, Death Gulch, or the mainland.
+        # GRIND_AND_LEVEL (and any legacy goal): level up, a dungeon raid, or the mainland.
         if cur_map_id != 0:
             return None, None
         if any(self._can_level_at_british(m) for m in living):
             return self._portal_dest(sm, screen, {_CASTLE_BRITISH}, "lord_british")
-        if self._wants_death_gulch(party, living, cur_map_id, goal):
-            return self._portal_dest(sm, screen, {(56, 31)}, "death_gulch")
-        if self.raid_strategy == "dungeon":
-            from py_exodus.autoplay.dungeon_raid import wants_dungeon_raid
+        from py_exodus.autoplay.dungeon_raid import wants_dungeon_raid
 
-            tier = wants_dungeon_raid(
-                party,
-                living,
-                cur_map_id,
-                goal,
-                can_level_fn=self._can_level_at_british,
-                ow_turn=self._ow_turn,
-                cooldown_until=self._raid_cooldown_until,
-            )
-            if tier is not None:
-                return self._portal_dest(sm, screen, {tier.portal}, f"dungeon_raid_{tier.name}")
+        tier = wants_dungeon_raid(
+            party,
+            living,
+            cur_map_id,
+            goal,
+            can_level_fn=self._can_level_at_british,
+            ow_turn=self._ow_turn,
+            cooldown_until=self._raid_cooldown_until,
+        )
+        if tier is not None:
+            return self._portal_dest(sm, screen, {tier.portal}, f"dungeon_raid_{tier.name}")
         hunt = self._monster_hunt_dest(sm, screen, gmap, party, living)
         if hunt is not None:
             return hunt
@@ -5394,11 +5080,6 @@ class AutoPlayController:
         return POLICY.chest_opener(party, raid=raid)
 
     _CHEST_RISK_LEVEL = 8
-    _RAID_MANA_TARGET = 15
-    _mana_waiting = False
-
-    def _mana_caster(self, party):
-        return POLICY.mana_chest_caster(party)
 
     def _chest_too_risky(self, party) -> bool:
         """Leave dropped chests alone when nobody can open one safely and

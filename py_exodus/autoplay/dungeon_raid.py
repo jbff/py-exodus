@@ -1,9 +1,9 @@
-"""Tiered dungeon-raid gold/XP strategy for Full Autoplay.
+"""Tiered dungeon raids, Full Autoplay's way to gold and experience.
 
-Swaps dungeon chest/combat raids in for Death Gulch raids when
-``--raid-strategy dungeon`` (or Autoplay Settings -> Raid mode: Dungeon)
-is active. Keeps all dungeon-raid tier selection, safe BFS pathing, and
-in-dungeon raid decisions isolated from the main Death Gulch autoplay code.
+Keeps the dungeon-raid tier selection, safe BFS pathing and in-dungeon raid
+decisions apart from the controller. (Until 2026-12-09 there was a second
+raid mode, raiding Death Gulch's chests; the user removed it: it won less,
+took longer and could strand the party.)
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from py_exodus.autoplay.nav import (
 )
 from py_exodus.autoplay.equipment import all_own_exotics
 from py_exodus.autoplay.planner import (
-    DEATH_GULCH_GOLD_CAP,
+    RAID_GOLD_CAP,
     Goal,
     ambrosia_trip_due,
     gold_has_a_use,
@@ -149,7 +149,7 @@ def select_raid_tier(party: Party) -> RaidTier | None:
 
     wants_gold = gold_has_a_use(party)
     gold_short = (
-        max(0, raid_gold_target(party, DEATH_GULCH_GOLD_CAP) - party.gold)
+        max(0, raid_gold_target(party, RAID_GOLD_CAP) - party.gold)
         if wants_gold
         else 0
     )
@@ -165,7 +165,7 @@ def raid_needs_gold_or_xp(party: Party) -> bool:
     if not living:
         return False
     if gold_has_a_use(party) and party.gold < raid_gold_target(
-        party, DEATH_GULCH_GOLD_CAP
+        party, RAID_GOLD_CAP
     ):
         return True
     return min(m.level for m in living) < 25

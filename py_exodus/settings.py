@@ -93,12 +93,9 @@ OPTIONS: tuple[Option, ...] = (
     }, "on"),
 )
 #: Autoplay settings shown in the main menu's Autoplay Settings screen.
-AUTOPLAY_OPTIONS: tuple[Option, ...] = (
-    Option("raid_strategy", "Raid mode", {
-        "dungeon": "tiered dungeon raids for gold and XP (Dardin / Mines, no keys)",
-        "death-gulch": "raid Death Gulch for gold (uses keys and bribes)",
-    }, "dungeon"),
-)
+#: None since the raid mode went (user 2026-12-09: autoplay raids the
+#: dungeons only); a settings file that still names it is read without it.
+AUTOPLAY_OPTIONS: tuple[Option, ...] = ()
 ALL_OPTIONS: tuple[Option, ...] = OPTIONS + AUTOPLAY_OPTIONS
 OPTION_BY_KEY: dict[str, Option] = {o.key: o for o in ALL_OPTIONS}
 _ON_OFF = {"on": "On", "off": "Off"}
@@ -114,7 +111,6 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "music_on": _ON_OFF,
     "sfx_on": _ON_OFF,
     "death_save": _ON_OFF,
-    "raid_strategy": {"dungeon": "Dungeon", "death-gulch": "Death Gulch"},
 }
 
 #: Descriptions the screen shows that read better than the --list text.
@@ -259,7 +255,6 @@ def current_values(asset_mgr: Any, audio: Any) -> dict[str, str]:
     saved = load_saved()
     values["look"] = saved.get("look", OPTION_BY_KEY["look"].default)
     values["death_save"] = saved.get("death_save", "on")
-    values["raid_strategy"] = saved.get("raid_strategy", OPTION_BY_KEY["raid_strategy"].default)
     return values
 
 
@@ -275,7 +270,7 @@ def apply_setting(key: str, value: str, asset_mgr: Any, audio: Any) -> None:
     value = _valid(key, value)
     if value is None:
         raise ValueError(f"bad value for setting {key!r}")
-    if key in ("look", "death_save", "raid_strategy"):
+    if key in ("look", "death_save"):
         return
     if key in ("music_on", "sfx_on"):
         if audio is not None:

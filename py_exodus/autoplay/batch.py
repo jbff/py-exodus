@@ -110,7 +110,6 @@ def run_seed(
     max_steps: int = 200_000,
     step_interval: float = 0.08,
     *,
-    raid_strategy: str = "dungeon",
     party_file: Path | str | None = None,
     random_party: bool = False,
     party_seed: int | None = None,
@@ -167,7 +166,6 @@ def run_seed(
         enabled=True,
         step_interval=step_interval,
         tracer=tracer,
-        raid_strategy=raid_strategy,
     )
     sm.autoplay_controller = ctrl
     sm.autoplay_enabled = True
@@ -223,12 +221,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-steps", type=int, default=200_000, help="autoplay steps (keys), combat included")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--step-interval", type=float, default=0.08, help="autoplay seconds per step (live default 0.08)")
-    ap.add_argument(
-        "--raid-strategy",
-        choices=("death-gulch", "dungeon"),
-        default="dungeon",
-        help="gold/XP raid strategy: 'dungeon' (default) or 'death-gulch'",
-    )
     ap.add_argument("--party-file", type=Path, default=None, help="load starting 4-member roster JSON")
     ap.add_argument("--random-party", action="store_true", help="generate a deterministic random party per seed")
     ap.add_argument("--party-seed", type=int, default=None, help="generate one shared random party for all seeds")
@@ -254,7 +246,6 @@ def _job_wrapper(packed) -> dict[str, Any]:
         args.out_dir,
         max_steps=args.max_steps,
         step_interval=args.step_interval,
-        raid_strategy=args.raid_strategy,
         party_file=args.party_file,
         random_party=args.random_party,
         party_seed=args.party_seed,

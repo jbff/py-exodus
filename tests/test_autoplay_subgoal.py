@@ -130,19 +130,19 @@ def test_resting_in_town(monkeypatch):
     assert sub == Subgoal("RESTING", "In: Moon")
 
 
-def test_death_gulch_raid(monkeypatch):
+def test_death_gulch_visit(monkeypatch):
+    """No raid since 2026-12-09: a visit (stranded on the strip) bribes a
+    hunting guard and leaves."""
     party = readied_party()
     party.members[0].gold = 1500
     monkeypatch.setattr(subgoal, "evaluate_goal", lambda p, map_id=None, **_k: Goal.GRIND_AND_LEVEL)
     screen = TownScreen(party=party, game_map=SimpleNamespace(id=10))
     town = ("_step_town", "_step_2d")
     sub = _describe(_ctrl(), screen, ("_town_step_patient",) + town, map_id=10)
-    assert sub.label == "RAIDING CHESTS" and sub.detail.startswith("Gold: ")
+    assert sub.label != "RAIDING CHESTS"
     ctrl = _ctrl(_key_queue=deque([pygame.K_b, pygame.K_r, pygame.K_i, pygame.K_b, pygame.K_e]))
     sub = _describe(ctrl, screen, town, key=pygame.K_o, map_id=10)
     assert sub.label == "BRIBING GUARD"
-    sub = _describe(_ctrl(_mana_waiting=True), screen, town, key=pygame.K_SPACE, map_id=10)
-    assert sub.label == "WAITING FOR MP"
     sub = _describe(_ctrl(), screen, ("_walk_out_of_town",) + town, map_id=10)
     assert sub.label == "LEAVING DEATH GULCH"
 

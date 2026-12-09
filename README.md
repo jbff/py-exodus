@@ -57,10 +57,6 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 | ![py-exodus's pictures: a fountain, the red-hot rod over the word FIRE, and a golden ankh in a shrine](docs/screenshots/pictures.png) |
 | ![The C64 original's scenes for the same three](docs/screenshots/pictures_c64.png) |
 
-| Full Autoplay raiding Death Gulch |
-|---|
-| ![The Thief opening chests in Death Gulch, with the autoplay block reading RAIDING CHESTS](docs/screenshots/deathgulch.png) |
-
 ## Videos
 
 - **[Trailer](https://youtu.be/pZkIURYXup4)** (2½ minutes)
@@ -97,7 +93,6 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | Flag | Effect |
 |---|---|
 | `--autoplay` | Start in Full Autoplay. |
-| `--raid-strategy NAME` | Gold/XP raid mode: `dungeon` (default: tiered raids on the chests of Dardin's Pit and the Mines of Morinia) or `death-gulch`. |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
 | `--c64` | Short for `--look c64`. |
@@ -108,7 +103,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the run to `traces/` for debugging autoplay. |
 
-`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and **Autoplay Settings** sets the raid mode and can create a new party in one press (standard, randomish or truly random): the party you had goes back to the roster, and nothing is created if the roster has no room for four more; all settings are kept for next time, and a flag on the command line wins for that run.
+`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and **Autoplay Settings** can create a new party in one press (standard, randomish or truly random): the party you had goes back to the roster, and nothing is created if the roster has no room for four more; all settings are kept for next time, and a flag on the command line wins for that run.
 
 ## Controls
 
@@ -125,20 +120,15 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 **Auto-Combat** follows LairWare's auto-combat (heal the wounded, attack the nearest, step back when hurt), with a few additions: a lagging member gets the killing blows, casters below level 25 open with area spells, Wizards use area spells against big groups, and Wizards cast Fulgar at sea.
 
-**Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid the chests of Dardin's Pit and the Mines of Morinia (or, with the Death Gulch raid mode, Death Gulch) for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
+**Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid the chests of Dardin's Pit and the Mines of Morinia for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
 
-**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster); other parties play and are measured less (see below). Over 200 seeds with that party (December 2026, 1.0 beta 5, no cheats):
+**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster); other parties play and are measured less (see below). Over 200 seeds with that party (December 2026, 1.0 beta 5, no cheats) it won **194**, with a median winning game of about 70,600 autoplay steps. All 6 losses were party wipes in the first 22,000 steps, a weak young party; none looped or stalled.
 
-| Raid mode | Won | Median winning game | Wipes |
-|---|---|---|---|
-| Dungeon (default) | **194** | about 70,600 autoplay steps | 6, all in the first 22,000 steps, a weak young party |
-| Death Gulch | 187 | about 73,900 autoplay steps | 7 in the first 30,000 steps; 3 stranded on the Death Gulch side without a ship or keys, starving while waiting for a pirate ship to capture; 3 more late in the game |
+**Other parties**, 200 of each on one seed: random parties built with a sensible mix of classes and each class's best stats won 195. Fully random parties (any race, class and stats) won 82; nearly all of their losses come before level 5, and those that get past the opening win as fast as any other party.
 
-Every loss was a party wipe; none looped or stalled.
+Until beta 5 autoplay could also raid Death Gulch for its gold instead of the dungeons. Over the same seeds that mode won fewer games with the standard party and the sensible random parties (187 and 183 of 200; fully random parties about the same, 84). It also took longer and needed keys and bribes, and it could strand the party on Death Gulch's side with no ship, so it was removed.
 
-**Other parties**, 200 of each on one seed: random parties built with a sensible mix of classes and each class's best stats won 195 in dungeon mode and 183 in Death Gulch mode. Fully random parties (any race, class and stats) won 82 and 84; nearly all of their losses come before level 5, and those that get past the opening win as fast as any other party. Death Gulch mode was slower for almost every one of these parties.
-
-**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--raid-strategy death-gulch`, `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test alternative strategies or random parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces. With the default workers, 100 seeds take about 11 minutes on a 20-core machine.
+**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test other parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces. With the default workers, 100 seeds take about 11 minutes on a 20-core machine.
 
 ## Rules decisions
 

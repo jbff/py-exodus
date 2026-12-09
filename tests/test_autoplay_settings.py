@@ -44,34 +44,35 @@ def test_start_screen_opens_autoplay_settings_and_esc_returns(pygame_setup, asse
     assert isinstance(sm.current_screen, AutoplaySettingsScreen)
 
 
-def test_autoplay_settings_persist_and_update_live_controller(pygame_setup):
+def test_no_raid_mode_setting(pygame_setup):
+    """User 2026-12-09: autoplay raids the dungeons only; the Raid mode row
+    and --raid-strategy are gone, and the screen opens on its first party
+    action."""
     app = GameApp(headless=True, sound_enabled=False)
     sm = app.state_machine
-    assert app.autoplay.raid_strategy == "dungeon"  # the default (user ruling 2026-12-08)
-
+    assert not hasattr(app.autoplay, "raid_strategy")
+    assert "raid_strategy" not in cfg.OPTION_BY_KEY
     screen = AutoplaySettingsScreen(
         asset_mgr=app.asset_mgr, audio=None, return_screen=sm.current_screen, manager=sm
     )
-    # Row 0: Raid mode -> cycle to Death Gulch
-    _key(screen, pygame.K_RETURN)
-    assert screen.values["raid_strategy"] == "death-gulch"
-    assert app.autoplay.raid_strategy == "death-gulch"
-    assert cfg.load_settings()["raid_strategy"] == "death-gulch"
+    assert screen.options == () and screen._row_count == len(screen.actions)
+    surface = pygame.Surface((960, 600))
+    screen.render(surface)  # no setting rows to measure: still draws
+    with pytest.raises(SystemExit):
+        parse_args(["--raid-strategy", "death-gulch"])
 
 
-def test_cli_flags_override_saved_autoplay_settings():
-    # A settings file from when there were two engines still loads.
+def test_a_settings_file_naming_the_raid_mode_still_loads():
+    # A settings file from when there were two engines, and two raid modes.
     cfg.settings_path().parent.mkdir(parents=True, exist_ok=True)
-    cfg.settings_path().write_text('{"autoplay_policy": "general", "raid_strategy": "dungeon"}')
+    cfg.settings_path().write_text(
+        '{"autoplay_policy": "general", "raid_strategy": "death-gulch", "tiles": "ega"}'
+    )
     args = parse_args([])
     cli = cfg.resolve_args(args)
-    assert args.raid_strategy == "dungeon"
-    assert "raid_strategy" not in cli
-
-    args2 = parse_args(["--raid-strategy", "death-gulch"])
-    cli2 = cfg.resolve_args(args2)
-    assert args2.raid_strategy == "death-gulch"
-    assert "raid_strategy" in cli2
+    assert not hasattr(args, "raid_strategy") and "raid_strategy" not in cli
+    assert cfg.load_settings()["tiles"] == "ega"
+    assert "raid_strategy" not in cfg.load_settings()
 
 
 def _saved_party_names():
