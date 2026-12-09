@@ -103,7 +103,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the autoplay run to `traces/` (in the folder you run from) for debugging autoplay. |
 
-`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and **Autoplay Settings** sets **Stop at the Castle of Death** and **Record autoplay** (traces go in a `traces` folder beside the saves) and can create a new party in one press (standard, randomish or truly random): the party you had goes back to the roster, and nothing is created if the roster has no room for four more; all settings are kept for next time, and a flag on the command line wins for that run.
+`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and the **Autoplay** screen sets **Stop Before Castle of Death** and **Record Autoplay** (traces go in a `traces` folder beside the saves); all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
 
 ## Controls
 

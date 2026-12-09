@@ -92,16 +92,16 @@ OPTIONS: tuple[Option, ...] = (
         "off": "a death or a wipe leaves the last save as it was",
     }, "on"),
 )
-#: Autoplay settings shown in the main menu's Autoplay Settings screen
+#: Autoplay settings shown in the main menu's Autoplay screen
 #: (user 2026-12-09: every command-line flag has its place in the menus).
 #: The raid mode went the same day; a settings file that still names it is
 #: read without it.
 AUTOPLAY_OPTIONS: tuple[Option, ...] = (
-    Option("stop_before_exodus", "Stop at the Castle of Death", {
+    Option("stop_before_exodus", "Stop Before Castle of Death", {
         "off": "autoplay plays the game to the end",
         "on": "autoplay stops at the castle's gate: the final fight is yours (F9 goes on)",
     }, "off"),
-    Option("trace", "Record autoplay", {
+    Option("trace", "Record Autoplay", {
         "off": "nothing is recorded",
         "on": "each autoplay run is recorded in the traces folder beside your saves",
     }, "off"),

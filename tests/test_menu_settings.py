@@ -40,7 +40,7 @@ C64_LOOK = {"tiles": "c64", "music": "sid", "dungeon": "c64", "vignettes": "c64"
 
 def test_main_menu_has_settings_and_quit(pygame_setup, asset_mgr):
     labels = [label for label, _ in StartScreen(asset_mgr=asset_mgr).options]
-    assert labels[-3:] == ["Settings", "Autoplay Settings", "Quit"]
+    assert labels[-3:] == ["Settings", "Autoplay", "Quit"]
     # The four items before them keep their places (and number keys).
     assert labels[:4] == ["Journey Onward", "New Game / Roster", "Book of Lore",
                           "Return to the View"]

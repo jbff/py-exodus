@@ -51,7 +51,7 @@ class StartScreen(BaseScreen):
             ("Book of Lore", self._open_book),
             ("Return to the View", self._open_view),
             ("Settings", self._open_settings),
-            ("Autoplay Settings", self._open_autoplay_settings),
+            ("Autoplay", self._open_autoplay_settings),
             ("Quit", self._quit),
         ]
         #: Set when Quit was chosen (the game loop gets a QUIT event).
@@ -113,7 +113,7 @@ class StartScreen(BaseScreen):
         elif event.key in (pygame.K_5, pygame.K_o):  # Options
             self.selected_idx = 4
             self._open_settings()
-        elif event.key in (pygame.K_6, pygame.K_a):  # Autoplay Settings
+        elif event.key in (pygame.K_6, pygame.K_a):  # Autoplay
             self.selected_idx = 5
             self._open_autoplay_settings()
         elif event.key in (pygame.K_7, pygame.K_q):
@@ -233,6 +233,21 @@ class StartScreen(BaseScreen):
         would be a dead party). Save missing, unreadable, or its first member
         unnamed → the roster screen. There is no default party on this path.
         """
+        party, world_state, unreadable = self.saved_journey()
+        if party is None:
+            self._new_game(
+                "The saved game could not be read. Form a party to start anew."
+                if unreadable else None
+            )
+            return
+        self.journey_onward(party, world_state)
+
+    @staticmethod
+    def saved_journey() -> tuple[Party | None, dict[str, Any] | None, bool]:
+        """The saved party Journey Onward would start, with its Sosaria
+        state, and whether the save was unreadable. The party is None when
+        there is none to start: no save, an unreadable one, the first member
+        unnamed, or every member dead (a wiped save is never resumed)."""
         party = None
         world_state: dict[str, Any] | None = None
         unreadable = False
@@ -262,12 +277,11 @@ class StartScreen(BaseScreen):
             or not party.members[0].name.strip()
             or party.is_party_dead()
         ):
-            self._new_game(
-                "The saved game could not be read. Form a party to start anew."
-                if unreadable else None
-            )
-            return
+            return None, None, unreadable
+        return party, world_state, unreadable
 
+    def journey_onward(self, party: Party, world_state: dict[str, Any] | None) -> None:
+        """Start ``party`` on Sosaria (as saved_journey read it)."""
         self.party = party
         # Journey Onward always resumes on Sosaria: the surface (LW Party[3]
         # 0). Saves from before the fix could carry a stale dungeon level.
@@ -374,7 +388,7 @@ class StartScreen(BaseScreen):
             self.is_finished = True
 
     def _open_autoplay_settings(self) -> None:
-        """The Autoplay Settings screen (engine, raid mode, party presets),
+        """The Autoplay screen (its settings, and watching a party play),
         over the main menu."""
         from py_exodus.screens.autoplay_settings_screen import AutoplaySettingsScreen
 

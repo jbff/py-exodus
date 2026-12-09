@@ -1,4 +1,5 @@
-"""Tests for the main menu's Autoplay Settings screen and party presets."""
+"""Tests for the main menu's Autoplay screen: its settings, new parties and
+the Watch actions."""
 from __future__ import annotations
 
 import os
@@ -39,7 +40,7 @@ def test_start_screen_opens_autoplay_settings_and_esc_returns(pygame_setup, asse
     sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
     assert sm.current_screen is start
 
-    # Shortcut 'A' also opens Autoplay Settings
+    # Shortcut 'A' also opens the Autoplay screen
     _key(start, pygame.K_a)
     assert isinstance(sm.current_screen, AutoplaySettingsScreen)
 
@@ -138,13 +139,13 @@ def _saved_party_names():
     return [m.name for m in SaveSystem.load_game(party_save_path()).members]
 
 
-def test_create_party_actions_add_to_the_roster_and_form_the_party(pygame_setup, asset_mgr):
+def test_new_parties_add_to_the_roster_and_form_the_party(pygame_setup, asset_mgr):
     start = StartScreen(asset_mgr=asset_mgr, game_over=True, won=True)
     start.party = object()
     screen = AutoplaySettingsScreen(asset_mgr=asset_mgr, return_screen=start)
 
     # 1. Standard party: four new records, formed into the party.
-    roster = screen.trigger_action("create_standard")
+    roster = screen.create_party("standard")
     loaded = SaveSystem.load_roster(roster_save_path())
     assert [c.name for c in loaded] == [row[0] for row in PARTY_SETUP]
     assert [c.roster_slot for c in loaded] == [1, 2, 3, 4]
@@ -155,7 +156,7 @@ def test_create_party_actions_add_to_the_roster_and_form_the_party(pygame_setup,
     assert "standard party" in screen.status_message.lower()
 
     # 2. Randomish party (constrained): the first four stay in the roster.
-    roster = screen.trigger_action("create_randomish", rng=random.Random(42))
+    roster = screen.create_party("randomish", rng=random.Random(42))
     loaded = SaveSystem.load_roster(roster_save_path())
     assert len(loaded) == 8
     assert [c.roster_slot for c in loaded] == list(range(1, 9))
@@ -166,7 +167,7 @@ def test_create_party_actions_add_to_the_roster_and_form_the_party(pygame_setup,
     assert "randomish party" in screen.status_message.lower()
 
     # 3. Truly random party (unconstrained, valid 50-point split)
-    roster = screen.trigger_action("create_truly_random", rng=random.Random(99))
+    roster = screen.create_party("truly_random", rng=random.Random(99))
     loaded = SaveSystem.load_roster(roster_save_path())
     assert len(loaded) == 12
     assert _saved_party_names() == [c.name for c in roster]
@@ -248,10 +249,10 @@ def test_new_party_links_a_slotless_party_to_its_slotless_records(pygame_setup, 
 def test_full_roster_refuses_a_new_party_and_changes_nothing(pygame_setup, asset_mgr):
     screen = AutoplaySettingsScreen(asset_mgr=asset_mgr)
     for _ in range(4):  # 16 records
-        assert screen.trigger_action("create_standard")
-    assert screen.trigger_action("create_standard")  # 20: full
+        assert screen.create_party("standard")
+    assert screen.create_party("standard")  # 20: full
     before = roster_save_path().read_bytes(), party_save_path().read_bytes()
-    assert screen.trigger_action("create_truly_random", rng=random.Random(1)) == []
+    assert screen.create_party("truly_random", rng=random.Random(1)) == []
     assert (roster_save_path().read_bytes(), party_save_path().read_bytes()) == before
     assert "no truly random party" in screen.status_message.lower()
     assert "room for 0" in screen.status_detail
@@ -260,6 +261,94 @@ def test_full_roster_refuses_a_new_party_and_changes_nothing(pygame_setup, asset
 @pytest.mark.parametrize("size", [(640, 480), (960, 720), (1920, 1440)])
 def test_autoplay_settings_renders_cleanly_at_all_sizes(pygame_setup, asset_mgr, size):
     screen = AutoplaySettingsScreen(asset_mgr=asset_mgr)
-    screen.trigger_action("create_standard")
+    screen.create_party("standard")
     surface = pygame.Surface(size)
     screen.render(surface)
+
+
+# --- the Watch actions (user 2026-12-09) ----------------------------------------
+
+
+def _menu_app():
+    """A game at the main menu, with the Autoplay screen open over it."""
+    app = GameApp(headless=True, sound_enabled=False)
+    sm = app.state_machine
+    start = StartScreen(asset_mgr=app.asset_mgr, audio=None, manager=sm)
+    sm.set_screen(start)
+    screen = AutoplaySettingsScreen(
+        asset_mgr=app.asset_mgr, audio=None, return_screen=start, manager=sm
+    )
+    sm.push_screen(screen)
+    return app, sm, screen
+
+
+def _select(screen, action_id):
+    ids = [a[0] for a in screen.actions]
+    screen.selected_idx = len(screen.options) + ids.index(action_id)
+    _key(screen, pygame.K_RETURN)
+
+
+def test_the_screen_is_called_autoplay(pygame_setup):
+    app, sm, screen = _menu_app()
+    assert [a[1] for a in screen.actions] == [
+        "Watch the current party", "Watch a standard party",
+        "Watch a randomish party", "Watch a truly random party",
+    ]
+    assert screen.options[0].label == "Stop Before Castle of Death"
+
+
+def test_watch_a_new_party_starts_the_game_with_autoplay_on(pygame_setup):
+    """No game in progress: one press makes the party and starts it, watched."""
+    from py_exodus.screens.overworld import OverworldScreen
+
+    app, sm, screen = _menu_app()
+    _select(screen, "watch_standard")
+    assert isinstance(sm.current_screen, OverworldScreen)
+    assert len(sm.screen_stack) == 1
+    assert [m.name for m in sm.current_screen.party.members] == [r[0] for r in PARTY_SETUP]
+    assert app.autoplay.enabled and sm.autoplay_enabled and not app.autoplay.one_goal_mode
+
+
+def test_watch_a_new_party_asks_first_over_a_game_in_progress(pygame_setup):
+    from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
+    from py_exodus.screens.overworld import OverworldScreen
+
+    install_new_party(generate_standard_party())
+    before = party_save_path().read_bytes()
+    app, sm, screen = _menu_app()
+    _select(screen, "watch_truly_random")
+    assert sm.current_screen is screen and screen.pending is not None
+    assert "new game" in screen.status_message.lower()
+    screen.render(pygame.Surface((960, 600)))
+    _key(screen, pygame.K_n)  # no: nothing changes
+    assert screen.pending is None and party_save_path().read_bytes() == before
+    assert sm.current_screen is screen and not app.autoplay.enabled
+    _select(screen, "watch_truly_random")
+    _key(screen, pygame.K_y)
+    assert isinstance(sm.current_screen, OverworldScreen) and app.autoplay.enabled
+    assert _saved_party_names() != [r[0] for r in PARTY_SETUP]
+    assert len(SaveSystem.load_roster(roster_save_path())) == 8  # nobody lost
+
+
+def test_watch_the_current_party(pygame_setup):
+    from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
+    from py_exodus.screens.overworld import OverworldScreen
+
+    app, sm, screen = _menu_app()
+    _select(screen, "watch_current")  # nothing saved: nothing to watch
+    assert sm.current_screen is screen and not app.autoplay.enabled
+    assert "no party" in screen.status_message.lower()
+    install_new_party(generate_standard_party())
+    _select(screen, "watch_current")
+    assert isinstance(sm.current_screen, OverworldScreen) and app.autoplay.enabled
+    assert len(SaveSystem.load_roster(roster_save_path())) == 4  # no new party
+
+
+def test_watch_turns_a_one_goal_run_into_full_autoplay(pygame_setup):
+    from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
+
+    install_new_party(generate_standard_party())
+    app, sm, screen = _menu_app()
+    app.autoplay.enabled, app.autoplay.one_goal_mode = True, True
+    _select(screen, "watch_current")
+    assert app.autoplay.enabled and not app.autoplay.one_goal_mode

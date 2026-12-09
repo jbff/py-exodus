@@ -1,16 +1,21 @@
-"""The main menu's Autoplay Settings screen: autoplay's settings and new
-parties.
+"""The main menu's Autoplay screen: autoplay's settings, and watching a
+party play.
 
-Setting rows for ``settings.AUTOPLAY_OPTIONS`` (Stop at the Castle of Death,
-Record autoplay), kept in ``settings.json`` and put into effect at once,
-plus three one-press party creation actions. Each adds four new Level 1 characters to
-the roster and forms them into the party, dispersing the party in use back
-to the roster first, so nobody is lost (``party_gen.install_new_party``);
-with no room in the roster for four more it changes nothing and says so:
+Setting rows for ``settings.AUTOPLAY_OPTIONS`` (Stop Before Castle of Death,
+Record Autoplay), kept in ``settings.json`` and put into effect at once.
 
-- Create standard party (canonical Thief/Fighter/Cleric/Wizard)
-- Create randomish party (constrained: Wizard-book caster + ALCORT-capable + optimal stats)
-- Create truly random party (unconstrained race/class/sex/50-point split)
+Then four Watch actions (user 2026-12-09: one press from the menu to a
+watched game). Each starts the game on Sosaria with Full Autoplay on:
+
+- Watch the current party: Journey Onward, with autoplay.
+- Watch a standard party (the canonical Thief/Fighter/Cleric/Wizard), a
+  randomish party (a Wizard-book caster and an ALCORT caster, good stats)
+  or a truly random party (any race, class, sex and 50-point split): four
+  new Level 1 characters join the roster and become the party, the party
+  in use going back to the roster first, so nobody is lost
+  (``party_gen.install_new_party``). With a game in progress it asks
+  first (Y/N); with no room in the roster for four more it changes
+  nothing and says so.
 """
 from __future__ import annotations
 
@@ -38,25 +43,36 @@ if TYPE_CHECKING:
 
 _PARTY_ACTIONS: tuple[tuple[str, str, str], ...] = (
     (
-        "create_standard",
-        "Create standard party",
-        "Disperse the party, add a new Level 1 Thief/Fighter/Cleric/Wizard to the roster and form them up",
+        "watch_current",
+        "Watch the current party",
+        "Journey Onward with Full Autoplay on",
     ),
     (
-        "create_randomish",
-        "Create randomish party",
-        "Disperse the party, add four random characters (a Wizard-book caster, an ALCORT caster) and form them up",
+        "watch_standard",
+        "Watch a standard party",
+        "A new game: a new Level 1 Thief, Fighter, Cleric and Wizard, with Full Autoplay on",
     ),
     (
-        "create_truly_random",
-        "Create truly random party",
-        "Disperse the party, add four fully random Level 1 characters and form them up",
+        "watch_randomish",
+        "Watch a randomish party",
+        "A new game: four random characters (a Wizard-book caster, an ALCORT caster), with Full Autoplay on",
+    ),
+    (
+        "watch_truly_random",
+        "Watch a truly random party",
+        "A new game: four fully random Level 1 characters, with Full Autoplay on",
     ),
 )
 
+_KIND_LABELS = {
+    "standard": "standard party",
+    "randomish": "randomish party",
+    "truly_random": "truly random party",
+}
+
 
 class AutoplaySettingsScreen(BaseScreen):
-    """Autoplay settings and party presets over the main menu (Esc pops back)."""
+    """Autoplay settings and Watch actions over the main menu (Esc pops back)."""
 
     def __init__(
         self,
@@ -73,6 +89,8 @@ class AutoplaySettingsScreen(BaseScreen):
         self.selected_idx = 0
         self.status_message: str = ""
         self.status_detail: str = ""
+        #: A Watch action waiting for Y/N (a game in progress would end).
+        self.pending: tuple[str, random.Random | None] | None = None
 
         saved = cfg.load_settings()
         self.values: dict[str, str] = {
@@ -97,6 +115,15 @@ class AutoplaySettingsScreen(BaseScreen):
         if event.type != pygame.KEYDOWN:
             return
         key = event.key
+        if self.pending is not None:
+            if key == pygame.K_y:
+                action_id, rng = self.pending
+                self.pending = None
+                self.trigger_action(action_id, rng=rng, confirmed=True)
+            elif key in (pygame.K_n, pygame.K_ESCAPE):
+                self.pending = None
+                self.status_message = self.status_detail = ""
+            return
         if key in (pygame.K_UP, pygame.K_w):
             self.selected_idx = (self.selected_idx - 1) % self._row_count
         elif key in (pygame.K_DOWN, pygame.K_s):
@@ -145,10 +172,64 @@ class AutoplaySettingsScreen(BaseScreen):
         if isinstance(cli, set):
             cli.discard(key)
 
-    def trigger_action(self, action_id: str, rng: random.Random | None = None) -> list[Any]:
-        """Run one of the party-creation actions: the new four join the
-        roster and become the party. Returns them, or [] when the roster has
-        no room (nothing is changed; the status line says why)."""
+    def trigger_action(
+        self, action_id: str, rng: random.Random | None = None, confirmed: bool = False
+    ) -> bool:
+        """Run a Watch action. True when the game started with Full
+        Autoplay on; False when it waits for Y/N (a game in progress would
+        end: ``pending``), or nothing could start (the status line says
+        why)."""
+        from py_exodus.screens.start import StartScreen
+
+        if action_id == "watch_current":
+            party, world_state, _unreadable = StartScreen.saved_journey()
+            if party is None:
+                self.status_message = "No party to watch."
+                self.status_detail = "Form one in New Game / Roster, or watch a new party."
+                return False
+            return self._start_watching(party, world_state)
+        kind = action_id.removeprefix("watch_")
+        if kind not in _KIND_LABELS:
+            raise ValueError(f"Unknown autoplay action: {action_id!r}")
+        if not confirmed and StartScreen.saved_journey()[0] is not None:
+            self.pending = (action_id, rng)
+            self.status_message = f"Start a new game with a {_KIND_LABELS[kind]}?"
+            self.status_detail = "Your party goes back to the roster.   Y: yes   N: no"
+            return False
+        if not self.create_party(kind, rng):
+            return False
+        party, world_state, _unreadable = StartScreen.saved_journey()
+        if party is None:  # the save just written can't be read back
+            self.status_message = "The new party could not be started."
+            self.status_detail = ""
+            return False
+        return self._start_watching(party, world_state)
+
+    def _start_watching(self, party: Any, world_state: Any) -> bool:
+        """Journey Onward with ``party``, then Full Autoplay on (as F9)."""
+        from py_exodus.screens.start import StartScreen
+
+        start = self.return_screen
+        if not isinstance(start, StartScreen):
+            start = StartScreen(asset_mgr=self.asset_mgr, audio=self.audio, manager=self.manager)
+        start.game_over = start.won = False
+        start.journey_onward(party, world_state)
+        turn_on = getattr(self.manager, "start_full_autoplay", None)
+        if callable(turn_on):
+            turn_on()
+        else:
+            ctrl = getattr(self.manager, "autoplay_controller", None)
+            if ctrl is not None and not ctrl.enabled:
+                ctrl.toggle()
+            if self.manager is not None:
+                self.manager.autoplay_enabled = True
+        return True
+
+    def create_party(self, kind: str, rng: random.Random | None = None) -> list[Any]:
+        """Four new Level 1 characters of ``kind`` ("standard",
+        "randomish", "truly_random") join the roster and become the party.
+        Returns them, or [] when the roster has no room (nothing is changed;
+        the status line says why)."""
         from py_exodus.autoplay.party_gen import (
             RosterFull,
             install_new_party,
@@ -158,17 +239,15 @@ class AutoplaySettingsScreen(BaseScreen):
         )
 
         gen_rng = rng if rng is not None else random.Random()
-        if action_id == "create_standard":
+        if kind == "standard":
             roster = generate_standard_party()
-            kind_label = "standard party"
-        elif action_id == "create_randomish":
+        elif kind == "randomish":
             roster = generate_random_party(gen_rng)
-            kind_label = "randomish party"
-        elif action_id == "create_truly_random":
+        elif kind == "truly_random":
             roster = generate_truly_random_party(gen_rng)
-            kind_label = "truly random party"
         else:
-            raise ValueError(f"Unknown autoplay action: {action_id!r}")
+            raise ValueError(f"Unknown party kind: {kind!r}")
+        kind_label = _KIND_LABELS[kind]
 
         try:
             install_new_party(roster)
@@ -207,7 +286,7 @@ class AutoplaySettingsScreen(BaseScreen):
         small = get_hud_font(size=px(16))
 
         y = px(40)
-        t = title_font.render("Autoplay Settings", True, EGA_YELLOW)
+        t = title_font.render("Autoplay", True, EGA_YELLOW)
         surface.blit(t, ((w - t.get_width()) // 2, y))
         y += t.get_height() + px(36)
 

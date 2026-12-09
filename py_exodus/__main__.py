@@ -115,7 +115,7 @@ class GameApp:
             audio=self.audio,
         )
 
-        # --trace or Record autoplay: record the autoplay run (starts when
+        # --trace or Record Autoplay: record the autoplay run (starts when
         # autoplay is enabled, so F9-toggled runs are traced from the toggle
         # on). ``trace_dir``: the folder (None: the traces folder beside the
         # saves; --trace keeps its traces/ in the folder the game runs in).
@@ -125,8 +125,10 @@ class GameApp:
         self.autoplay = AutoPlayController(enabled=autoplay)
         self.set_trace(trace)
         self.autoplay.stop_before_exodus = stop_before_exodus
-        # The Autoplay Settings screen turns recording on or off from here.
+        # The Autoplay screen turns recording on or off, and starts a
+        # watched game, from here.
         self.state_machine.set_trace = self.set_trace
+        self.state_machine.start_full_autoplay = self.start_full_autoplay
         self.state_machine.autoplay_controller = self.autoplay
         self.state_machine.autoplay_enabled = self.autoplay.enabled
         self.state_machine.autoplay_step_interval = self.autoplay.step_interval
@@ -156,8 +158,25 @@ class GameApp:
             raise
         self._end_trace("QUIT")
 
+    def start_full_autoplay(self) -> None:
+        """Full Autoplay on, as F9 turns it on (the Autoplay screen's Watch
+        actions)."""
+        if not self.autoplay.enabled:
+            self.autoplay.full_autoplay_key()
+        elif self.autoplay.one_goal_mode:
+            self.autoplay.full_autoplay_key()
+        self._autoplay_changed()
+
+    def _autoplay_changed(self) -> None:
+        """After F9, F8 or a Watch action: the trace starts with autoplay,
+        and the state machine shows what the controller holds."""
+        if self.autoplay.enabled and self.tracer is not None:
+            self.tracer.activate()
+        self.state_machine.autoplay_enabled = self.autoplay.enabled
+        self.state_machine.autoplay_one_goal = self.autoplay.one_goal_mode
+
     def set_trace(self, on: bool) -> None:
-        """Record autoplay runs from now on, or stop (the trace so far is
+        """Record Autoplay runs from now on, or stop (the trace so far is
         closed and kept). On, it starts with autoplay, or at once when
         autoplay is already on."""
         if not on:
@@ -211,10 +230,7 @@ class GameApp:
                             self.autoplay.full_autoplay_key()
                         else:
                             self.autoplay.one_goal_key(self.state_machine)
-                        if self.autoplay.enabled and self.tracer is not None:
-                            self.tracer.activate()
-                        self.state_machine.autoplay_enabled = self.autoplay.enabled
-                        self.state_machine.autoplay_one_goal = self.autoplay.one_goal_mode
+                        self._autoplay_changed()
                         continue
                     if (
                         event.key in (pygame.K_TAB, pygame.K_F2)
@@ -298,8 +314,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_const",
         const="on",
         default=None,
-        help="Record the autoplay run to traces/trace_<time>.jsonl.gz (Autoplay "
-        "Settings: Record autoplay, which writes beside the saves).",
+        help="Record the autoplay run to traces/trace_<time>.jsonl.gz (the "
+        "Autoplay screen: Record Autoplay, which writes beside the saves).",
     )
     parser.add_argument(
         "--tiles",
@@ -356,8 +372,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         const="on",
         default=None,
         help="Autoplay stops at the Castle of Death's gate, so you play the final "
-        "fight and see the ending yourself (F9 resumes it). Autoplay Settings: "
-        "Stop at the Castle of Death.",
+        "fight and see the ending yourself (F9 resumes it). The Autoplay screen: "
+        "Stop Before Castle of Death.",
     )
     args = parser.parse_args(argv)
     from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
