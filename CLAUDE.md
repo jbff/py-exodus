@@ -34,6 +34,5 @@ overview: short, no rule-by-rule detail, no test count, and never a
 - Tags: every tag is frozen except the one in development, which follows
   `master`'s HEAD after each push. Never move a frozen tag or create a new
   tag without asking the user.
-- The tag in development is `beta5`. When the user says beta 5 is done
-  (released, or a new tag started), freeze `beta5` and update or remove
-  this line.
+- No tag is in development: `beta5` and `v1.0.0-beta.5` (released
+  2026-12-10) are frozen. Ask the user before starting the next one.
