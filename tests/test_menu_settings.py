@@ -83,7 +83,8 @@ def test_q_key_quits(pygame_setup, asset_mgr):
 def test_settings_round_trip(tmp_path):
     path = tmp_path / "settings.json"
     values = {**C64_LOOK, "look": "c64", "music_on": "off", "sfx_on": "off",
-              "death_save": "off", "stop_before_exodus": "on", "trace": "on"}
+              "death_save": "off", "stop_before_exodus": "on", "trace": "on",
+              "autoplay_mode": "discovery"}
     assert cfg.save_settings(values, path)
     assert cfg.load_settings(path) == values
 

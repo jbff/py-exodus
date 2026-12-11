@@ -2253,8 +2253,9 @@ def test_no_castle_until_the_stat_plan_is_bought():
 
 def test_planner_never_buys_gems():
     """User 2026-11-23: buying gems to peer on every dungeon level was a
-    conceit; it's gone. A party headed for the Marks buys torches only."""
-    assert not hasattr(Goal, "BUY_GEMS")
+    conceit; it's gone from the walkthrough. A party headed for the Marks
+    buys torches only. (Discovery mode, autoplay/discovery.py, peers every
+    level on purpose: its BUY_GEMS is never the walkthrough's.)"""
     p = _make_party(
         level=9, exp=2000, gold=300, food=500, marks=[1, 0, 0, 0],
         weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,

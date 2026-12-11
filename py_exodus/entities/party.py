@@ -316,6 +316,13 @@ class Party:
         # bit 0x1 love, 0x2 sol, 0x4 moons, 0x8 death.
         self.exodus_cards_status = exodus_cards_status & 0xF
 
+        # Discovery mode's notebook (autoplay/discovery.py): what the party
+        # has been told, saved with the game; None until that mode runs.
+        # ``discovery_active`` is the mode being on (set by the controller
+        # each step, not saved).
+        self.discovery: dict[str, Any] | None = None
+        self.discovery_active = False
+
         # Beat-Exodus flag (LW Party[16]): set to 1 when the final Exodus
         # card lands (LW UltimaMisc.c:2359). The game ends there (user
         # ruling 2026-11-25), so no rule reads it: it marks the win for
@@ -813,6 +820,7 @@ class Party:
             "objects_map_id": self.objects_map_id,
             "whirlpool_return": list(self.whirlpool_return) if self.whirlpool_return else None,
             "sosaria_objects": list(self.sosaria_objects),
+            **({"discovery": self.discovery} if self.discovery is not None else {}),
         }
 
     @classmethod
@@ -891,6 +899,7 @@ class Party:
                     m.food = 0
                 # Food stays within 0..999900.
                 p.members[0].food = max(0, min(999900, food_total + legacy_food))
+        p.discovery = p_data.get("discovery", data.get("discovery"))
         return p
 
 

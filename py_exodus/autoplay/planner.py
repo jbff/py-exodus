@@ -36,6 +36,15 @@ class Goal(str, Enum):
     DIG_EXOTICS = "dig_exotics"
     CONQUER_EXODUS = "conquer_exodus"
     DONE = "done"
+    # Discovery mode's errands (autoplay/discovery.py); the walkthrough
+    # never sets them.
+    CANVASS_TOWN = "canvass_town"
+    ASK_LORD_BRITISH = "ask_lord_british"
+    BUY_CLUES = "buy_clues"
+    BUY_GEMS = "buy_gems"
+    DAWN_WIZARDS = "dawn_wizards"
+    PRAY_YEW = "pray_yew"
+    SEEK_TIME_LORD = "seek_time_lord"
 
 
 # A town or castle rest starts under this share of max HP (user ruling
@@ -363,6 +372,11 @@ def gold_has_a_use(party: Party) -> bool:
     return trips for stats still pending (user ruling 2026-11-22)."""
     living = [m for m in party.members if not m.is_disabled()]
     has_all_cards = hold_all_cards(living)
+    if getattr(party, "discovery_active", False):
+        from py_exodus.autoplay import discovery
+
+        if discovery.lines_cost(party) > 0:
+            return True  # discovery mode: the clues still to buy
     return not has_all_cards or return_trip_cost(party) > 0
 
 
@@ -865,6 +879,16 @@ def _ambrosia_trip_goal(party: Party, living: list) -> Goal | None:
     return Goal.SAIL_WHIRLPOOL
 
 
+def _discovery_allows_sail(party: Party) -> bool:
+    """Discovery mode: the early Ambrosia trip (item 7) waits until the party
+    knows where Ambrosia is; the marks come first meanwhile."""
+    if not getattr(party, "discovery_active", False):
+        return True
+    from py_exodus.autoplay import discovery
+
+    return discovery.sail_allowed(party, discovery.notebook(party))
+
+
 def _grind_or_raid_torches(party: Party, cur_map_id: int) -> Goal:
     """Return BUY_TORCHES if the dungeon raid needs torches first,
     otherwise GRIND_AND_LEVEL."""
@@ -915,6 +939,15 @@ def evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
 
 
 def _evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
+    goal = _walkthrough_goal(party, map_id)
+    if getattr(party, "discovery_active", False):
+        from py_exodus.autoplay import discovery
+
+        goal = discovery.gate(party, goal, _normalize_map_id(party, map_id))
+    return goal
+
+
+def _walkthrough_goal(party: Party, map_id: int | str | None = None) -> Goal:
     if getattr(party, "exodus_defeated", 0) > 0 or getattr(party, "exodus_cards_status", 0) == 0xF:
         return Goal.DONE
 
@@ -1053,7 +1086,7 @@ def _evaluate_goal(party: Party, map_id: int | str | None = None) -> Goal:
         if keys_goal is not None:
             return keys_goal
         trip_goal = _ambrosia_trip_goal(party, living)
-        if trip_goal is not None:
+        if trip_goal is not None and _discovery_allows_sail(party):
             return trip_goal
 
     if not has_remaining_marks:

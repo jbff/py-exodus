@@ -324,6 +324,9 @@ class SubgoalTracker:
             return None  # queued keys, a wait with no key
         if any(f in _STICKY_FUNCS for f in chain):
             return None
+        disc = getattr(ctrl, "_disc_sub", None)
+        if disc is not None and any(f.startswith("_disc") for f in chain):
+            return disc  # discovery mode's errand names itself
         if kind == "DungeonScreen":
             return self._dungeon(ctrl, screen, before, key, chain)
         if kind == "TownScreen":

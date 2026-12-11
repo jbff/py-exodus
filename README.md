@@ -94,6 +94,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 |---|---|
 | `--autoplay` | Start in Full Autoplay. |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. |
+| `--autoplay-mode NAME` | `walkthrough` (default) or `discovery` (see Autoplay below). |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
 | `--c64` | Short for `--look c64`. |
 | `--tiles NAME` | Tile set: `ega` (default) or `c64`. |
@@ -103,7 +104,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the autoplay run to `traces/` (in the folder you run from) for debugging autoplay. |
 
-`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and the **Autoplay** screen sets **Stop Before Castle of Death** and **Record Autoplay** (traces go in a `traces` folder beside the saves); all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
+`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off and **Save at a death**), and the **Autoplay** screen sets **Stop Before Castle of Death**, **Record Autoplay** and the **Autoplay Mode** (traces go in a `traces` folder beside the saves); all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
 
 ## Controls
 
@@ -121,6 +122,8 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 **Auto-Combat** follows LairWare's auto-combat (heal the wounded, attack the nearest, step back when hurt), with a few additions: a lagging member gets the killing blows, casters below level 25 open with area spells, Wizards use area spells against big groups, and Wizards cast Fulgar at sea.
 
 **Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid the chests of Dardin's Pit and the Mines of Morinia for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
+
+**Two modes.** **Walkthrough** (the default, everything above) knows the whole game and goes the shortest way. **Discovery** (experimental, `--autoplay-mode discovery` or the Autoplay screen) knows where the towns, castles and dungeons are, the moongates and the Book of Lore, and acts only on what it is told: it talks to everyone in each town, buys every pub and oracle line, asks Lord British, hears the isles clue from a Dawn wizard, peers at a gem on every dungeon level before going down, seeks the Time Lord and prays in Yew's Circle of Light, and only then sails for the Castle of Death. What it learns is noted in the message log and kept with the save. It takes roughly twice as long as a walkthrough game; in its first test runs it won most of its games.
 
 **Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster); other parties play and are measured less (see below). Over 500 seeds with that party (December 2026, 1.0 beta 5, no cheats) it won **484**, with a median winning game of about 70,300 autoplay steps. Fifteen losses were party wipes in the first 36,000 steps, a weak young party; the sixteenth was a broke, starving party walking in and out of a dungeon, since fixed (that seed now wins).
 

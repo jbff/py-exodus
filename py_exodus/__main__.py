@@ -49,6 +49,7 @@ class GameApp:
         vignettes: str | None = None,
         font: str | None = None,
         stop_before_exodus: bool = False,
+        discovery: bool = False,
         music_on: bool = True,
         sfx_on: bool = True,
         **kwargs: Any,
@@ -127,6 +128,7 @@ class GameApp:
         self.autoplay = AutoPlayController(enabled=autoplay)
         self.set_trace(trace)
         self.autoplay.stop_before_exodus = stop_before_exodus
+        self.autoplay.discovery = discovery
         # The Autoplay screen turns recording on or off, and starts a
         # watched game, from here.
         self.state_machine.set_trace = self.set_trace
@@ -377,6 +379,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "fight and see the ending yourself (F9 resumes it). The Autoplay screen: "
         "Stop Before Castle of Death.",
     )
+    parser.add_argument(
+        "--autoplay-mode",
+        dest="autoplay_mode",
+        choices=("walkthrough", "discovery"),
+        default=None,
+        help="Walkthrough: autoplay knows the whole game and goes the shortest "
+        "way. Discovery: it knows only the map and the Book of Lore, talks to "
+        "everyone, buys the clues and acts only on what it has been told. The "
+        "Autoplay screen: Autoplay Mode.",
+    )
     args = parser.parse_args(argv)
     from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
 
@@ -459,6 +471,7 @@ def main(argv: list[str] | None = None) -> None:
         vignettes=args.vignettes.lower() if args.vignettes else None,
         font=args.font.lower() if args.font else None,
         stop_before_exodus=args.stop_before_exodus == "on",
+        discovery=args.autoplay_mode == "discovery",
         music_on=args.music_on == "on", sfx_on=args.sfx_on == "on",
     )
     app.state_machine.cli_settings = cli_settings

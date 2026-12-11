@@ -113,8 +113,10 @@ def run_seed(
     party_file: Path | str | None = None,
     random_party: bool = False,
     party_seed: int | None = None,
+    discovery: bool = False,
 ) -> dict[str, Any]:
-    """Play one seed to WON / WIPED / STEP_CAP and write its trace."""
+    """Play one seed to WON / WIPED / STEP_CAP and write its trace
+    (``discovery``: in discovery mode, autoplay/discovery.py)."""
     from py_exodus import debug
 
     # A batch always plays clean: refuse (outside the CRASHED catch) when
@@ -167,6 +169,7 @@ def run_seed(
         step_interval=step_interval,
         tracer=tracer,
     )
+    ctrl.discovery = discovery
     sm.autoplay_controller = ctrl
     sm.autoplay_enabled = True
 
@@ -224,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--party-file", type=Path, default=None, help="load starting 4-member roster JSON")
     ap.add_argument("--random-party", action="store_true", help="generate a deterministic random party per seed")
     ap.add_argument("--party-seed", type=int, default=None, help="generate one shared random party for all seeds")
+    ap.add_argument("--discovery", action="store_true", help="play in discovery mode (autoplay/discovery.py)")
     args = ap.parse_args(argv)
 
     seeds = _parse_seeds(args.seeds)
@@ -249,6 +253,7 @@ def _job_wrapper(packed) -> dict[str, Any]:
         party_file=args.party_file,
         random_party=args.random_party,
         party_seed=args.party_seed,
+        discovery=args.discovery,
     )
 
 

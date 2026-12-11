@@ -66,7 +66,7 @@ def test_stop_at_the_castle_row_sets_the_live_controller(pygame_setup):
     """User 2026-12-09: what --stop-before-exodus does, in the menus too."""
     app = GameApp(headless=True, sound_enabled=False)
     screen = _autoplay_screen(app)
-    assert [o.key for o in screen.options] == ["stop_before_exodus", "trace"]
+    assert [o.key for o in screen.options] == ["stop_before_exodus", "trace", "autoplay_mode"]
     assert screen.values["stop_before_exodus"] == "off" and not app.autoplay.stop_before_exodus
     _key(screen, pygame.K_RETURN)  # row 0
     assert screen.values["stop_before_exodus"] == "on"
@@ -77,6 +77,21 @@ def test_stop_at_the_castle_row_sets_the_live_controller(pygame_setup):
     args = parse_args([])
     cfg.resolve_args(args)
     assert args.stop_before_exodus == "on"
+
+
+def test_autoplay_mode_row_switches_to_discovery(pygame_setup):
+    """Two autoplay modes: walkthrough (the default) and discovery."""
+    app = GameApp(headless=True, sound_enabled=False)
+    screen = _autoplay_screen(app)
+    assert screen.values["autoplay_mode"] == "walkthrough" and not app.autoplay.discovery
+    _key(screen, pygame.K_DOWN)
+    _key(screen, pygame.K_DOWN)
+    _key(screen, pygame.K_RETURN)  # row 2
+    assert screen.values["autoplay_mode"] == "discovery"
+    assert app.autoplay.discovery
+    assert cfg.load_settings()["autoplay_mode"] == "discovery"
+    args = parse_args(["--autoplay-mode", "walkthrough"])
+    assert args.autoplay_mode == "walkthrough"
 
 
 def test_record_autoplay_row_traces_beside_the_saves(pygame_setup):

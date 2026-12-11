@@ -105,6 +105,10 @@ AUTOPLAY_OPTIONS: tuple[Option, ...] = (
         "off": "nothing is recorded",
         "on": "each autoplay run is recorded in the traces folder beside your saves",
     }, "off"),
+    Option("autoplay_mode", "Autoplay Mode", {
+        "walkthrough": "autoplay knows the whole game and goes the shortest way",
+        "discovery": "autoplay knows only the map and the Book of Lore, and acts on what it is told",
+    }, "walkthrough"),
 )
 ALL_OPTIONS: tuple[Option, ...] = OPTIONS + AUTOPLAY_OPTIONS
 OPTION_BY_KEY: dict[str, Option] = {o.key: o for o in ALL_OPTIONS}
@@ -123,6 +127,7 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "death_save": _ON_OFF,
     "stop_before_exodus": _ON_OFF,
     "trace": _ON_OFF,
+    "autoplay_mode": {"walkthrough": "Walkthrough", "discovery": "Discovery"},
 }
 
 #: Descriptions the screen shows that read better than the --list text.

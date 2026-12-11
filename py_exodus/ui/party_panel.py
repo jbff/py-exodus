@@ -95,6 +95,13 @@ GOAL_LABELS = {
     "dig_exotics": "Dig the Exotics",
     "conquer_exodus": "Conquer Exodus",
     "done": "Done",
+    # Discovery mode's errands
+    "canvass_town": "Talk to Everyone",
+    "ask_lord_british": "Ask Lord British",
+    "buy_clues": "Buy Clues",
+    "dawn_wizards": "Dawn's Wizards",
+    "pray_yew": "Pray in Yew",
+    "seek_time_lord": "Seek the Time Lord",
 }
 
 

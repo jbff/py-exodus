@@ -448,6 +448,12 @@ class PartyPolicy:
         has_all_cards = hold_all_cards(living)
         if has_all_cards:
             trip = planner.return_trip_gold(party)
+            if not trip and getattr(party, "discovery_active", False):
+                from py_exodus.autoplay import discovery
+
+                clues = discovery.lines_cost(party)
+                if clues:  # discovery mode: the lines left, and what an errand keeps
+                    return min(cap, clues + discovery.ORACLE_ERRAND_KEEP + planner.RAID_TRIP_MARGIN)
             return min(trip + planner.RAID_TRIP_MARGIN, planner.RETURN_TRIP_MAX_GOLD) if trip else cap
         return max(cap, self.ambrosia_trip_gold(party) + planner.RAID_TRIP_MARGIN)
 

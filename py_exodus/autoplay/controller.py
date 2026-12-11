@@ -767,6 +767,14 @@ class AutoPlayController:
 
         screen_name = type(screen).__name__
         self._screen_name = screen_name
+        party_obj = getattr(screen, "party", None)
+        if party_obj is not None and hasattr(party_obj, "members"):
+            # Discovery mode (autoplay/discovery.py): the planner gates on
+            # the party's notebook while this is on.
+            party_obj.discovery_active = self.discovery
+            if self.discovery:
+                self._disc_sub = None
+                self._disc_listen(screen, party_obj)
         # The Book or a quick-reference card is up over the game (the player
         # opened it): nothing is typed into it, and the queued keys wait for
         # the game screen to come back.
@@ -974,6 +982,15 @@ class AutoPlayController:
         dmap = getattr(screen, "dungeon_map", None) or getattr(screen, "dmap", None) or screen.state.dmap
         goal = self._eval_goal(party, self._screen_map_id(screen, party))
 
+        # Discovery: a level is walked only once a gem has been peered on it.
+        disc_targets: set[tuple[int, int, int]] = set()
+        if self.discovery:
+            key = self._disc_peer_dungeon(state_machine, screen, party)
+            if key is not None:
+                return key
+            if goal == Goal.SEEK_TIME_LORD:
+                disc_targets = self._find_dungeon_tiles(dmap, {DungeonTile.TIME_LORD})
+
         # A member out of food is fed from the others before anything else
         # (seed 3: the Fighter at 0 while two others had 100 in the Fires
         # of Hell; it starved to death and kept dying after each raising).
@@ -1045,7 +1062,7 @@ class AutoPlayController:
         )
 
         # When no mark is wanted here, raid safe chests.
-        if not wanted_marks:
+        if not wanted_marks and not disc_targets:
             from py_exodus.autoplay.dungeon_raid import step_dungeon_raid
 
             raid_key = step_dungeon_raid(self, state_machine, screen, dmap, party, cur_tile)
@@ -1073,9 +1090,11 @@ class AutoPlayController:
             self._retreat_state = screen.state
             self._retreating = False
         mark_z = None
-        if wanted_marks and not starving:
+        if (wanted_marks or disc_targets) and not starving:
             mark_z = min(
-                z for *_xy, z in self._find_dungeon_tiles(dmap, {mark_tiles[i] for i in wanted_marks})
+                z for *_xy, z in (
+                    self._find_dungeon_tiles(dmap, {mark_tiles[i] for i in wanted_marks}) | disc_targets
+                )
             )
             if self._retreating:
                 if dungeon_may_resume(party, mark_z):
@@ -1163,6 +1182,8 @@ class AutoPlayController:
         target_tiles: set[tuple[int, int, int]] = set()
         if wanted_marks and not leaving:
             target_tiles = self._find_dungeon_tiles(dmap, {mark_tiles[i] for i in wanted_marks})
+        if disc_targets and not leaving:
+            target_tiles = set(disc_targets)
 
         # Anyone at 0 food is starving: leave now, Mark or not
         # (batch 1c7525f: members hit 0 on the Fire dungeon's level 4 and
@@ -1261,6 +1282,11 @@ class AutoPlayController:
         goal = self._eval_goal(party, self._screen_map_id(screen, party))
         if goal == Goal.DONE:
             return None
+
+        if self.discovery and type(screen).__name__ == "OverworldScreen":
+            key = self._disc_peer_ambrosia(state_machine, screen, party)
+            if key is not None:
+                return key
 
         if hasattr(screen, "avatar_x"):
             px, py = screen.avatar_x, screen.avatar_y
@@ -1365,6 +1391,11 @@ class AutoPlayController:
         # at hand or walk out.
         pen_danger, roam_danger = self._town_danger_parts(gmap, map_id)
         full_danger = pen_danger | roam_danger
+        self._disc_shop = None  # no shop question is up
+        if self.discovery and map_id == 11:
+            key = self._disc_dawn(state_machine, screen, gmap, party, px, py)
+            if key is not None:
+                return key
         if self._town_alarm(gmap, map_id):
             self._town_danger_tiles = full_danger
             return self._flee_town(state_machine, gmap, party, px, py, full_danger)
@@ -1451,6 +1482,11 @@ class AutoPlayController:
         if gear_key is not None:
             return gear_key
 
+        if self.discovery and not roamers_ok:
+            key = self._disc_town(state_machine, screen, gmap, party, px, py, map_id, goal, npc_tiles)
+            if key is not None:
+                return key
+
         if (
             map_id in _SHOP_TOWNS
             and (goal == Goal.OUTFIT_BRITAIN or map_id == 11)
@@ -1462,13 +1498,30 @@ class AutoPlayController:
                 if key is not None:
                     return key
 
-        if map_id in _GUILD_TOWNS and goal in (Goal.BUY_KEYS, Goal.BUY_TORCHES):
+        guild_goal = goal
+        if (
+            self.discovery
+            and map_id in _GUILD_TOWNS
+            and goal in (Goal.GRIND_AND_LEVEL, Goal.CANVASS_TOWN, Goal.BUY_CLUES)
+        ):
+            # A raid's gems (discovery mode: every level is peered first).
+            from py_exodus.autoplay import discovery
+
+            nb = discovery.notebook(party)
+            if (
+                nb is not None and discovery.gems_short(party, nb) > 0
+                and party.gold >= discovery.GEM_PRICE + 300
+            ):
+                guild_goal = Goal.BUY_GEMS
+        if map_id in _GUILD_TOWNS and guild_goal in (Goal.BUY_KEYS, Goal.BUY_TORCHES, Goal.BUY_GEMS):
             _, _, guild_xy = _GUILD_TOWNS[map_id]
             guild_xy = self._shop_spot(gmap, (px, py), guild_xy)
             living = _able(party)
             if living:
-                if goal == Goal.BUY_KEYS:
+                if guild_goal == Goal.BUY_KEYS:
                     cost, letter = 50, "k"  # C64 SHP5 keys
+                elif guild_goal == Goal.BUY_GEMS:
+                    cost, letter = 75, "g"  # discovery mode's peering
                 else:
                     cost, letter = 30, "t"
                 buyer_idx, buyer = max(living, key=lambda im: im[1].gold)
@@ -1868,9 +1921,27 @@ class AutoPlayController:
                     best = (key, cand)
             if best is not None:
                 d = best[1]
+        if d is None and self.discovery:
+            d = self._disc_shuffle(gmap, party, px, py, npc_tiles)
         if d is not None:
             return self._step_or_unlock(state_machine, gmap, party, px, py, d)
         return self._emit_key(state_machine, pygame.K_SPACE)
+
+    def _disc_shuffle(self, gmap, party, px, py, npc_tiles):
+        """Discovery mode, boxed in by people (thieves follow the party
+        into a corner and stand there): step to a free neighbour, taking
+        turns among them, so those around shift and a way opens."""
+        free = []
+        for cand in (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST):
+            nxt = (px + cand.dx, py + cand.dy)
+            if not (0 <= nxt[0] < gmap.width and 0 <= nxt[1] < gmap.height) or nxt in npc_tiles:
+                continue
+            if can_move_to(gmap, nxt[0], nxt[1], Transport.FOOT, party=party):
+                free.append(cand)
+        if not free:
+            return None
+        self._disc_shuffles = getattr(self, "_disc_shuffles", 0) + 1
+        return free[self._disc_shuffles % len(free)]
 
     _sell_plan: tuple[int, str, int] | None = None
     _sell_asked = False
@@ -3253,13 +3324,33 @@ class AutoPlayController:
         """Name where the goal wants the party (and what to do on arrival)."""
         sm = state_machine
 
+        if self.discovery:
+            found = self._disc_destination(sm, screen, gmap, party, px, py, goal, living, cur_map_id)
+            if found is not None:
+                return found
+
         if goal == Goal.DIG_EXOTICS:
-            target = self._dig_target(gmap, party, px, py)
+            target = (
+                self._disc_dig_target(gmap, party, px, py) if self.discovery
+                else self._dig_target(gmap, party, px, py)
+            )
             if target is None:
                 return None, None
             tx, ty, m_idx = target
 
             def _dig() -> int:
+                if self.discovery:
+                    from py_exodus.autoplay import discovery
+
+                    nb = discovery.notebook(party)
+                    if nb is not None and [tx, ty] not in nb["dug"]:
+                        nb["dug"].append([tx, ty])
+                    m = party.members[m_idx - 1]
+                    self._disc_last_dig = (
+                        tx, ty, m_idx,
+                        m.weapon == WeaponType.EXOTIC or m.weapons.get(WeaponType.EXOTIC, 0) > 0,
+                        m.armor == ArmorType.EXOTIC or m.armors.get(ArmorType.EXOTIC, 0) > 0,
+                    )
                 self._queue_text("DIG", enter=True)
                 self._queue_text(str(m_idx), enter=False)
                 return self._emit_key(sm, pygame.K_o)
@@ -3386,6 +3477,24 @@ class AutoPlayController:
             ow_turn=self._ow_turn,
             cooldown_until=self._raid_cooldown_until,
         )
+        if tier is not None and self.discovery:
+            # Every level of the raid is peered first: no gems, no raid.
+            from py_exodus.autoplay import discovery
+
+            nb = discovery.notebook(party)
+            short = (
+                discovery.gems_needed(nb, tier.dungeon_id, tier.max_z) - discovery.gems_held(party)
+                if nb is not None else 0
+            )
+            if short > 0:
+                if party.gold >= discovery.GEM_PRICE * short + 300:
+                    nb["gem_goal"] = [tier.dungeon_id, tier.max_z]
+                    return self._portal_dest(
+                        sm, screen,
+                        {(i[0], i[1]) for mid, i in _GUILD_TOWNS.items() if mid != 11},
+                        "gems",
+                    )
+                tier = None
         if tier is not None:
             return self._portal_dest(sm, screen, {tier.portal}, f"dungeon_raid_{tier.name}")
         hunt = self._monster_hunt_dest(sm, screen, gmap, party, living)
@@ -4450,6 +4559,8 @@ class AutoPlayController:
         screens/vendor_dialog.py), never by its words."""
         if tag == "list":  # the weapon / armour shop's "list (Y/N)?-"
             return self._emit_key(state_machine, pygame.K_n)
+        if self._disc_shop is not None and tag in ("pay", "offer", "more"):
+            return self._disc_answer(state_machine, tag)
         if self._sell_plan is not None:
             idx, letter, count = self._sell_plan
             if tag == "buy_sell":
@@ -5273,3 +5384,516 @@ class AutoPlayController:
                     if tile in tiles:
                         found.add((x, y, z))
         return found
+
+    # ------------------------------------------------------------------
+    # Discovery mode (autoplay/discovery.py): the party acts only on what
+    # it has been told. Everything here runs only with ``self.discovery``
+    # on; the walkthrough never reaches it.
+    # ------------------------------------------------------------------
+
+    discovery = False
+    _disc_sub: Subgoal | None = None
+    _disc_shop: str | None = None
+    _disc_visit: int | None = None
+    _disc_target: tuple[int, int] | None = None
+    _disc_chase = 0
+    _disc_pending_talk: tuple[int, tuple[int, int]] | None = None
+    _disc_last_dig: tuple[int, int, int, bool, bool] | None = None
+    _disc_isles = None
+    # A person who moves, chased this many steps without a word, is left
+    # for this visit (one who stands still is left only when no way leads
+    # to him).
+    _DISC_CHASE_MAX = 80
+
+    def _disc_listen(self, screen, party) -> None:
+        """Read the message window's new lines against the clue table. Only
+        what was shown counts; each fact learned is noted in the log."""
+        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay.subgoal import place_name
+
+        log = getattr(screen, "text_log", None)
+        nb = discovery.notebook(party)
+        if log is None or nb is None:
+            return
+        logs = self.__dict__.setdefault("_disc_logs", {})
+        ent = logs.get(id(log))
+        start, tail = (ent[1], ent[2]) if ent is not None and ent[0] is log else (0, "")
+        hist = log.history
+        if start >= len(hist):
+            if ent is None or ent[0] is not log:
+                logs[id(log)] = (log, len(hist), "")
+            return
+        text = " ".join(hist[start:])
+        where = place_name(self._screen_map_id(screen, party))
+        new = discovery.learn(nb, f"{tail} {text}", where)
+        if self._disc_pending_talk is not None and discovery._NOT_HERE in text.upper():
+            mid, who = self._disc_pending_talk
+            spoken = discovery.talked(nb, mid)
+            if list(who) in spoken:
+                spoken.remove(list(who))
+        self._disc_pending_talk = None
+        if self._disc_last_dig is not None and discovery._DIG_FOUND in text.upper():
+            x, y, idx, had_w, had_a = self._disc_last_dig
+            m = party.members[idx - 1]
+            kind = "weapon" if (
+                not had_w and (m.weapon == WeaponType.EXOTIC or m.weapons.get(WeaponType.EXOTIC, 0) > 0)
+            ) else "armour"
+            if not any(s[:2] == [x, y] for s in nb["dig_sites"]):
+                nb["dig_sites"].append([x, y, kind])
+                log.add_message(f"Noted: the Exotic {kind} is dug at {x},{y}")
+        if self._disc_last_dig is not None and (discovery._DIG_FOUND in text.upper() or discovery._NOT_HERE in text.upper()):
+            self._disc_last_dig = None
+        for f in new:
+            log.add_message(f"Noted: {discovery.FACT_NOTES.get(f, f)}")
+        if new and self.tracer is not None:
+            _log.info("discovery: %s learned %s", where, ", ".join(new))
+        logs[id(log)] = (log, len(log.history), text[-160:])
+        if len(logs) > 12:
+            for k in list(logs)[:-6]:
+                del logs[k]
+
+    @staticmethod
+    def _disc_spots(gmap, nx: int, ny: int) -> dict[tuple[int, int], Direction]:
+        """Tiles a talk reaches (nx, ny) from, with the direction: next to
+        it, or two off across a sign (a shop counter)."""
+        spots: dict[tuple[int, int], Direction] = {}
+        for d in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST):
+            ax, ay = nx - d.dx, ny - d.dy
+            if not (0 <= ax < gmap.width and 0 <= ay < gmap.height):
+                continue
+            tile = gmap.get_tile(ax, ay)
+            if tile is not None and getattr(tile, "rule", "") == "signs":
+                bx, by = ax - d.dx, ay - d.dy
+                if 0 <= bx < gmap.width and 0 <= by < gmap.height:
+                    spots[(bx, by)] = d
+            else:
+                spots[(ax, ay)] = d
+        return spots
+
+    def _disc_talk_to(self, sm, gmap, party, px, py, npc, speaker_idx, npc_tiles, map_id, bribe=False):
+        """Walk to ``npc`` and talk (T, member, direction). None when no
+        way is found this step."""
+        spots = self._disc_spots(gmap, npc.x, npc.y)
+        if (px, py) in spots:
+            self._shop_member_idx = speaker_idx
+            self._talk_dir_key = _DIR_TO_KEY[spots[(px, py)]]
+            self._disc_pending_talk = (map_id, (npc.start_x, npc.start_y))
+            return self._emit_key(sm, pygame.K_t)
+        goals = set(spots) - {(n.x, n.y) for n in gmap.npcs}
+        if not goals:
+            return self._emit_key(sm, pygame.K_SPACE) if npc.movement != "FIXED" else None
+        key = self._town_step_patient(sm, gmap, party, px, py, goals, npc_tiles - {(npc.x, npc.y)})
+        if key is None and bribe:
+            key = self._death_gulch_way(sm, gmap, party, px, py, goals, npc_tiles - {(npc.x, npc.y)})
+        if key is None and npc.movement != "FIXED":
+            # One who moves (a shopkeeper follows the party along his
+            # counter) may stand where nothing faces him: go where he
+            # started and let him come.
+            occupied = {(n.x, n.y) for n in gmap.npcs}
+            home = set(self._disc_spots(gmap, npc.start_x, npc.start_y)) - occupied
+            if (px, py) in home or not home:
+                return self._emit_key(sm, pygame.K_SPACE)
+            key = self._town_step_patient(sm, gmap, party, px, py, home, npc_tiles - {(npc.x, npc.y)})
+        return key
+
+    def _disc_vendor_kind(self, screen, map_id, npc) -> str | None:
+        finder = getattr(screen, "_find_vendor_at", None)
+        vendor = finder(npc) if finder is not None else getattr(npc, "vendor", None)
+        if vendor is None:
+            return None
+        return str(getattr(vendor, "vendor_type", "") or "").upper() or "SHOP"
+
+    def _disc_town(self, sm, screen, gmap, party, px, py, map_id, goal, npc_tiles) -> int | None:
+        """Discovery's town errands, in order: the errand the goal names
+        (pray in Yew, ask Lord British, buy a clue), a line to buy on the
+        way, then talking to everyone not yet spoken to."""
+        from py_exodus.autoplay import discovery
+
+        nb = discovery.notebook(party)
+        if nb is None or map_id in (_MAP_EXODUS, _MAP_DEATH_GULCH):
+            return None
+        if goal in (Goal.RESURRECT_DEAD, Goal.CURE_POISON):
+            return None
+        if self._disc_visit != obj_serial(screen):
+            self._disc_visit = obj_serial(screen)
+            self._disc_given_up: set[tuple[int, int]] = set()
+            self._disc_target, self._disc_chase = None, 0
+        able = _able(party)
+        if not able:
+            return None
+        name = discovery.TOWNS.get(map_id, ((0, 0), "town"))[1]
+
+        if goal == Goal.PRAY_YEW and map_id == discovery.YEW_MAP:
+            self._disc_sub = Subgoal("PRAYING", "At: The Circle of Light")
+            if (px, py) == discovery.YEW_PRAY_TILE:
+                self._queue_text("PRAY", enter=True)
+                return self._emit_key(sm, pygame.K_o)
+            key = self._town_step_patient(sm, gmap, party, px, py, discovery.YEW_PRAY_TILE, npc_tiles)
+            if key is not None:
+                return key
+
+        if (
+            goal == Goal.ASK_LORD_BRITISH and map_id == discovery.CASTLE_MAP
+            and getattr(self, "_disc_asked_visit", None) != obj_serial(screen)
+        ):
+            lb = next((n for n in gmap.npcs if "british" in str(n.tile_name).lower()), None)
+            asker = next(
+                (i for i, m in able if m.lord_british_refusal() == "mark"), able[0][0]
+            )
+            if lb is not None and (px, py) in self._disc_spots(gmap, lb.x, lb.y):
+                self._disc_asked_visit = obj_serial(screen)  # once a visit
+            if lb is not None:
+                self._disc_sub = Subgoal("ASKING LORD BRITISH", "Why: Level 5 Will Not Rise")
+                key = self._disc_talk_to(sm, gmap, party, px, py, lb, asker, npc_tiles, map_id)
+                if key is not None:
+                    return key
+
+        key = self._disc_clues(sm, screen, gmap, party, px, py, map_id, goal, npc_tiles, nb)
+        if key is not None:
+            return key
+
+        if goal in (Goal.BUY_FOOD,) and any(m.food < 40 for _, m in able):
+            return None
+        return self._disc_canvass(sm, screen, gmap, party, px, py, map_id, npc_tiles, nb, name)
+
+    def _disc_clues(self, sm, screen, gmap, party, px, py, map_id, goal, npc_tiles, nb) -> int | None:
+        """Buy the next pub or oracle line here, the cheapest first (survey
+        section 9): on an errand with little kept back, on the way with
+        more."""
+        from py_exodus.autoplay import discovery
+
+        errand = goal == Goal.BUY_CLUES
+        wants: list[tuple[str, str]] = []
+        if discovery.pub_due(party, nb, keep=0 if errand else discovery.PUB_KEEP):
+            wants.append(("TAVERNINFO", "pub"))
+        if discovery.oracle_due(party, nb, keep=discovery.ORACLE_ERRAND_KEEP if errand else discovery.ORACLE_KEEP):
+            wants.append(("ORACLEINFO", "oracle"))
+        for vtype, kind in wants:
+            vendors = [
+                n for n in gmap.npcs
+                if self._disc_vendor_kind(screen, map_id, n) == vtype
+                and (n.start_x, n.start_y) not in self._disc_given_up
+            ]
+            if not vendors:
+                continue
+            vendor = min(vendors, key=lambda n: abs(n.x - px) + abs(n.y - py))
+            k = nb[kind] + 1
+            price = 10 * k if kind == "pub" else 100 * k
+            payer_idx, payer = max(_able(party), key=lambda im: im[1].gold)
+            if payer.gold < price:
+                self._join_gold_member_idx = payer_idx
+                return self._emit_key(sm, pygame.K_j)
+            self._disc_sub = Subgoal(
+                "BUYING A CLUE", f"At: The {'Pub' if kind == 'pub' else 'Oracle'}, {price} Gold"
+            )
+            self._disc_shop = kind
+            tries = self.__dict__.setdefault("_disc_shop_tries", {})
+            vkey = (self._disc_visit, vendor.start_x, vendor.start_y)
+            tries[vkey] = tries.get(vkey, 0) + 1
+            key = None
+            if tries[vkey] <= self._DISC_CHASE_MAX:
+                key = self._disc_talk_to(
+                    sm, gmap, party, px, py, vendor, payer_idx, npc_tiles, map_id,
+                )
+            if key is not None:
+                if key != pygame.K_t:
+                    self._disc_shop = None
+                else:
+                    tries.pop(vkey, None)
+                return key
+            self._disc_shop = None
+            self._disc_given_up.add((vendor.start_x, vendor.start_y))
+            shut = nb.setdefault("shut", {})
+            shut[str(map_id)] = shut.get(str(map_id), 0) + 1  # a clue errand tries elsewhere
+        return None
+
+    def _disc_canvass(self, sm, screen, gmap, party, px, py, map_id, npc_tiles, nb, name) -> int | None:
+        """Talk to everyone in town not yet spoken to (survey 10.4): the
+        nearest first, a wanderer chased a while and then left for the next
+        visit. Shops are traded with, not canvassed; hostiles are avoided."""
+        from py_exodus.autoplay import discovery
+
+        spoken = {tuple(t) for t in discovery.talked(nb, map_id)}
+        done = nb["canvassed"].get(str(map_id))
+        if done is not None and not discovery._more_means(discovery.means_key(party, nb), done):
+            # Those out of reach last time wait for a new key, the Mark of
+            # Fire or the bribe (discovery.means_key).
+            spoken |= {tuple(t) for t in nb.setdefault("unreached", {}).get(str(map_id), [])}
+        people = [
+            n for n in gmap.npcs
+            if getattr(n, "movement", "FIXED") != "ATTACK_AVATAR"
+            and (n.start_x, n.start_y) not in spoken
+            and (n.start_x, n.start_y) not in self._disc_given_up
+            and self._disc_vendor_kind(screen, map_id, n) is None
+        ]
+        if map_id == discovery.DAWN_MAP:
+            people = [n for n in people if (n.start_x, n.start_y) != discovery.DAWN_WIZARD_CORNER]
+        if not people:
+            key = discovery.means_key(party, nb)
+            if nb["canvassed"].get(str(map_id)) != key:
+                nb["canvassed"][str(map_id)] = key
+                unreached = nb.setdefault("unreached", {})
+                unreached[str(map_id)] = sorted(list(t) for t in self._disc_given_up)
+                if unreached[str(map_id)]:
+                    screen.text_log.add_message(
+                        f"Noted: {len(unreached[str(map_id)])} in {name} out of reach"
+                    )
+                    self._disc_skip_log(screen)
+            return None
+        target = None
+        if self._disc_target is not None:
+            target = next((n for n in people if (n.start_x, n.start_y) == self._disc_target), None)
+        if target is None:
+            target = min(people, key=lambda n: (abs(n.x - px) + abs(n.y - py), n.start_y, n.start_x))
+            self._disc_target, self._disc_chase = (target.start_x, target.start_y), 0
+        if getattr(target, "movement", "FIXED") != "FIXED":
+            self._disc_chase += 1  # a wanderer is chased a while, then left
+        speaker = _able(party)[0][0]
+        self._disc_sub = Subgoal(
+            "TALKING TO EVERYONE", f"In: {name}, {len(people)} Left"
+        )
+        bribe = discovery.has(nb, "bribe") and party.gold >= 300
+        key = None
+        if self._disc_chase <= self._DISC_CHASE_MAX:
+            key = self._disc_talk_to(sm, gmap, party, px, py, target, speaker, npc_tiles, map_id, bribe=bribe)
+        if key is None:
+            self._disc_given_up.add(self._disc_target)
+            self._disc_target = None
+            return self._disc_canvass(sm, screen, gmap, party, px, py, map_id, npc_tiles, nb, name)
+        if key == pygame.K_t:
+            spoken_list = discovery.talked(nb, map_id)
+            if [target.start_x, target.start_y] not in spoken_list:
+                spoken_list.append([target.start_x, target.start_y])
+            self._disc_target = None
+        return key
+
+    def _disc_skip_log(self, screen) -> None:
+        """Mark the log read to its end (the notebook's own lines)."""
+        log = getattr(screen, "text_log", None)
+        if log is not None:
+            self.__dict__.setdefault("_disc_logs", {})[id(log)] = (log, len(log.history), "")
+
+    def _disc_dawn(self, sm, screen, gmap, party, px, py) -> int | None:
+        """Dawn's corner wizard (survey 6.1, decision 4): with <DIG> heard
+        from the two who flank him and "dig where?" open, kill one of them,
+        talk to him, and leave. Once a game; runs before the town's alarm,
+        whose guards come from the far gate."""
+        from py_exodus.autoplay import discovery
+
+        nb = discovery.notebook(party)
+        if nb is None or discovery.has(nb, "dig_isles") or not discovery.has(nb, "dig"):
+            return None
+        if discovery._second_level(party) < discovery.DAWN_LEVEL:
+            return None  # too weak for a wizard and Dawn's guards: later
+        spoken = {tuple(t) for t in discovery.talked(nb, discovery.DAWN_MAP)}
+        if discovery.DAWN_WIZARD_CORNER in spoken:
+            return None
+        if not all(f in spoken for f in discovery.DAWN_WIZARD_FLANKS):
+            return None
+        corner = next(
+            (n for n in gmap.npcs if (n.start_x, n.start_y) == discovery.DAWN_WIZARD_CORNER), None
+        )
+        if corner is None:
+            return None
+        able = _able(party)
+        if not able:
+            return None
+        flanks = [n for n in gmap.npcs if (n.start_x, n.start_y) in discovery.DAWN_WIZARD_FLANKS]
+        occupied = {(n.x, n.y) for n in gmap.npcs}
+        spots = {s: d for s, d in self._disc_spots(gmap, corner.x, corner.y).items() if s not in occupied or s == (px, py)}
+        free = {s for s in spots if can_move_to(gmap, s[0], s[1], Transport.FOOT, party=party)}
+        npc_tiles = occupied
+        if free:
+            self._disc_sub = Subgoal("TALKING TO THE WIZARD", "Why: Dig Where?")
+            if (px, py) in free:
+                self._shop_member_idx = able[0][0]
+                self._talk_dir_key = _DIR_TO_KEY[spots[(px, py)]]
+                spoken_list = discovery.talked(nb, discovery.DAWN_MAP)
+                spoken_list.append(list(discovery.DAWN_WIZARD_CORNER))
+                return self._emit_key(sm, pygame.K_t)
+            d = find_2d_step(gmap, (px, py), free, Transport.FOOT, party=party, avoid_tiles=npc_tiles)
+            if d is not None:
+                return self._step_or_unlock(sm, gmap, party, px, py, d)
+            return None
+        if not flanks or nb["dawn_fights"] >= 2:
+            return None
+        # Neither flank has fallen: fight one (the one nearer the party).
+        flank = min(flanks, key=lambda n: abs(n.x - px) + abs(n.y - py))
+        fspots = {
+            s: d for s, d in self._disc_spots(gmap, flank.x, flank.y).items()
+            if s not in occupied and can_move_to(gmap, s[0], s[1], Transport.FOOT, party=party)
+        }
+        self._disc_sub = Subgoal("FIGHTING A WIZARD", "Why: The One Behind Him")
+        if (px, py) in fspots:
+            nb["dawn_fights"] += 1
+            screen.text_log.add_message("Noted: the third wizard is walled in")
+            self._disc_skip_log(screen)
+            self._key_queue.append(_DIR_TO_KEY[fspots[(px, py)]])
+            self._queue_screen = self._screen_name
+            return self._emit_key(sm, pygame.K_a)
+        if not fspots:
+            return None
+        d = find_2d_step(gmap, (px, py), set(fspots), Transport.FOOT, party=party, avoid_tiles=npc_tiles)
+        if d is not None:
+            return self._step_or_unlock(sm, gmap, party, px, py, d)
+        return None
+
+    def _disc_peer_dungeon(self, sm, screen, party) -> int | None:
+        """A dungeon level is known once a gem is peered on it (decision,
+        2026-12-08): the view is closed and noted, and a level not yet
+        peered is peered before the party moves on it."""
+        from py_exodus.autoplay import discovery
+
+        nb = discovery.notebook(party)
+        if nb is None:
+            return None
+        map_id = self._screen_map_id(screen, party)
+        z = screen.state.z
+        if getattr(screen, "gem_view_active", False):
+            if not discovery.peered(nb, map_id, z):
+                nb["peered"].append([map_id, z])
+            return self._emit_key(sm, pygame.K_SPACE)
+        if discovery.peered(nb, map_id, z):
+            return None
+        holder = next((i for i, m in _able(party) if m.gems > 0), None)
+        if holder is None:
+            return None  # none left: the planner's gem stock ran short
+        self._disc_sub = Subgoal("PEERING AT A GEM", f"Level: {z + 1}")
+        self._queue_text(str(holder), enter=False)
+        return self._emit_key(sm, pygame.K_p)
+
+    def _disc_peer_ambrosia(self, sm, screen, party) -> int | None:
+        """Ambrosia's shrines are found with one gem (decision 1, 10.13)."""
+        from py_exodus.autoplay import discovery
+
+        nb = discovery.notebook(party)
+        if nb is None:
+            return None
+        if getattr(screen, "gem_view_active", False):
+            nb["ambrosia_peered"] = True
+            return self._emit_key(sm, pygame.K_SPACE)
+        if nb["ambrosia_peered"] or self._screen_map_id(screen, party) != _MAP_AMBROSIA:
+            return None
+        if party.transport != Transport.FOOT:
+            return None
+        holder = next((i for i, m in _able(party) if m.gems > 0), None)
+        if holder is None:
+            return None
+        self._disc_sub = Subgoal("PEERING AT A GEM", "For: Ambrosia's Shrines")
+        self._queue_text(str(holder), enter=False)
+        return self._emit_key(sm, pygame.K_p)
+
+    def _disc_dig_target(self, gmap, party, px, py) -> tuple[int, int, int] | None:
+        """ON ISLES: dig each tile of the small islands, smallest island
+        first (survey 10.6), until both Exotics' sites are known; then dig
+        where they came up, as the walkthrough does."""
+        from py_exodus.autoplay import discovery
+
+        nb = discovery.notebook(party)
+        if nb is None:
+            return self._dig_target(gmap, party, px, py)
+        kinds = {s[2] for s in nb["dig_sites"]}
+        if {"weapon", "armour"} <= kinds:
+            return self._dig_target(gmap, party, px, py)
+        if self._disc_isles is None:
+            terr = terrain_for(gmap, party, 0)
+            portals = {(p.x, p.y) for p in getattr(gmap, "portals", ())}
+            self._disc_isles = discovery.isle_tiles(gmap, terr, portals)
+        dug = {tuple(t) for t in nb["dug"]} | {tuple(s[:2]) for s in nb["dig_sites"]}
+        able = _able(party)
+        if not able:
+            return None
+        # A member with neither Exotic digs, so the find shows which it was.
+        digger = next(
+            (
+                i for i, m in able
+                if m.weapon != WeaponType.EXOTIC and m.weapons.get(WeaponType.EXOTIC, 0) == 0
+                and m.armor != ArmorType.EXOTIC and m.armors.get(ArmorType.EXOTIC, 0) == 0
+            ),
+            able[0][0],
+        )
+        for isle in self._disc_isles:
+            left = [t for t in isle if t not in dug]
+            if left:
+                tx, ty = min(left, key=lambda t: abs(t[0] - px) + abs(t[1] - py))
+                return tx, ty, digger
+        return self._dig_target(gmap, party, px, py)
+
+    def _disc_destination(self, sm, screen, gmap, party, px, py, goal, living, cur_map_id):
+        """Where a discovery errand goes (None, None when not one)."""
+        from py_exodus.autoplay import discovery
+
+        nb = discovery.notebook(party)
+        if nb is None:
+            return None
+        if goal == Goal.CANVASS_TOWN:
+            towns = discovery.canvass_candidates(party, nb)
+            if towns:
+                t = towns[0]
+                return self._portal_dest(sm, screen, {discovery.TOWNS[t][0]}, f"canvass_{t}")
+        if goal == Goal.ASK_LORD_BRITISH:
+            return self._portal_dest(sm, screen, {discovery.TOWNS[discovery.CASTLE_MAP][0]}, "ask_british")
+        if goal == Goal.PRAY_YEW:
+            return self._portal_dest(sm, screen, {discovery.TOWNS[discovery.YEW_MAP][0]}, "pray_yew")
+        if goal == Goal.DAWN_WIZARDS:
+            return self._portal_dest(sm, screen, {discovery.TOWNS[discovery.DAWN_MAP][0]}, "dawn")
+        if goal == Goal.SEEK_TIME_LORD:
+            return self._portal_dest(sm, screen, {(58, 30)}, "dungeon_time")
+        if goal == Goal.BUY_GEMS:
+            dawn = self._dawn_open(screen)
+            return self._portal_dest(
+                sm, screen, {(i[0], i[1]) for mid, i in _GUILD_TOWNS.items() if mid != 11 or dawn}, "gems"
+            )
+        if goal == Goal.BUY_CLUES:
+            portals = set()
+            shut = nb.get("shut", {})
+            if discovery.pub_due(party, nb, keep=0):
+                portals |= {
+                    discovery.TOWNS[t][0] for t in discovery.PUB_TOWNS if shut.get(str(t), 0) < 3
+                }
+            if discovery.oracle_due(party, nb, keep=discovery.ORACLE_ERRAND_KEEP):
+                if discovery.castle_oracle_open(party, nb):
+                    portals.add(discovery.TOWNS[discovery.CASTLE_MAP][0])
+                if discovery.has(nb, "dawn"):
+                    # Waited for at its gate (_portal_dest) when closed.
+                    portals.add(discovery.TOWNS[discovery.DAWN_MAP][0])
+            if portals:
+                return self._portal_dest(sm, screen, portals, "clues")
+        return None
+
+    def _disc_answer(self, sm, tag: str) -> int | None:
+        """The pub's "YOU PAY?" and the oracle's offering: the next line up,
+        the cheapest first (a naive buyer; survey section 9); "another?"
+        while the next one is due."""
+        from py_exodus.autoplay import discovery
+
+        screen = sm.current_screen
+        party = screen.party
+        nb = discovery.notebook(party)
+        kind = self._disc_shop
+        if nb is None or kind not in ("pub", "oracle"):
+            self._disc_shop = None
+            return self._emit_key(sm, pygame.K_ESCAPE)
+        top = discovery.PUB_LINES if kind == "pub" else discovery.ORACLE_LINES
+        unit = 10 if kind == "pub" else 100
+        member = party.members[self._shop_member_idx - 1]
+        k = nb[kind] + 1
+        if tag in ("pay", "offer"):
+            if k > top or member.gold < unit * k:
+                self._disc_shop = None
+                return self._emit_key(sm, pygame.K_ESCAPE)
+            nb[kind] = k
+            if tag == "pay":
+                self._queue_text(str(unit * k), enter=True)
+                return self._emit_key(sm, self._key_queue.popleft())
+            return self._emit_key(sm, pygame.K_0 + k)
+        goal = self._eval_goal(party, self._screen_map_id(screen, party))
+        if kind == "pub":
+            keep = 0 if goal == Goal.BUY_CLUES else discovery.PUB_KEEP
+        else:
+            keep = discovery.ORACLE_ERRAND_KEEP if goal == Goal.BUY_CLUES else discovery.ORACLE_KEEP
+        price = unit * k
+        if k <= top and member.gold >= price and party.gold - price >= keep:
+            return self._emit_key(sm, pygame.K_y)
+        self._disc_shop = None
+        return self._emit_key(sm, pygame.K_n)

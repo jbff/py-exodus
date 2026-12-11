@@ -100,6 +100,7 @@ class AutoplaySettingsScreen(BaseScreen):
         ctrl = getattr(self.manager, "autoplay_controller", None)
         if ctrl is not None:
             self.values["stop_before_exodus"] = "on" if ctrl.stop_before_exodus else "off"
+            self.values["autoplay_mode"] = "discovery" if ctrl.discovery else "walkthrough"
             if callable(getattr(self.manager, "set_trace", None)):
                 self.values["trace"] = "on" if ctrl.tracer is not None else "off"
         all_cli = set(getattr(self.manager, "cli_settings", ()) or ())
@@ -160,6 +161,8 @@ class AutoplaySettingsScreen(BaseScreen):
         ctrl = getattr(self.manager, "autoplay_controller", None)
         if key == "stop_before_exodus" and ctrl is not None:
             ctrl.stop_before_exodus = value == "on"
+        if key == "autoplay_mode" and ctrl is not None:
+            ctrl.discovery = value == "discovery"
         if key == "trace":
             set_trace = getattr(self.manager, "set_trace", None)
             if callable(set_trace):
