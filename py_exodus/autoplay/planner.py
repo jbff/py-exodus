@@ -40,6 +40,8 @@ class Goal(str, Enum):
     # never sets them.
     CANVASS_TOWN = "canvass_town"
     ASK_LORD_BRITISH = "ask_lord_british"
+    EXPLORE = "explore"
+    WATCH_FOR_DAWN = "watch_for_dawn"
     BUY_CLUES = "buy_clues"
     BUY_GEMS = "buy_gems"
     DAWN_WIZARDS = "dawn_wizards"

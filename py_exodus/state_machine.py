@@ -146,6 +146,24 @@ class StateMachine:
                 )
             return
 
+        # F5: discovery mode's notebook (ui/notebook.py), over a game screen.
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F5:
+            from py_exodus.ui.notebook import NotebookScreen
+
+            if isinstance(cur, NotebookScreen):
+                cur.exit_screen()
+                self._check_screen_transition(cur)
+                return
+            if getattr(cur, "allows_quick_reference", False) and not cur.is_finished:
+                party = getattr(cur, "party", None)
+                if party is not None and getattr(party, "discovery", None) is not None:
+                    self.push_screen(NotebookScreen(party, return_screen=cur, manager=self))
+                else:
+                    log = getattr(cur, "text_log", None)
+                    if log is not None:
+                        log.add_message("No notebook: Discovery autoplay keeps one.")
+                return
+
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
             from py_exodus.screens.book import BookScreen
 

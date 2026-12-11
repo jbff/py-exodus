@@ -1,9 +1,11 @@
 """Discovery mode: an autoplay that acts only on what it has been told.
 
 Full Autoplay has two modes. Walkthrough (the default) knows the whole game
-and goes the shortest way to the end. Discovery plays as a player who knows
-only the cloth map and the Book of Lore: every quest step waits until a line
-that carries it has been shown in the message window. The design, the clue
+and goes the shortest way to the end. Discovery plays as a player who has
+the cloth map (bare land: it marks no town, castle or dungeon) and the Book
+of Lore: every quest step waits until a line that carries it has been shown
+in the message window, and every place until it has been seen on Sosaria
+(or, for Dawn, until someone says exactly where it is). The design, the clue
 survey and the user's decisions (2026-12-08) are in
 docs/analysis/2026-12-08-discovery-mode-clue-survey.md.
 
@@ -17,9 +19,12 @@ What this module holds:
   carries. Reading the message log against it is the reading a player does;
 - the **gates**: what each walkthrough goal needs to be known first, and the
   errand that finds it out;
+- the **places**: what the party has seen of Sosaria (the original's sight,
+  world/field_of_view.py), the gates it has seen there, and the frontier an
+  explorer walks or sails to next;
 - the **curiosity order** for a party with nothing better to do: canvass the
-  nearest town not yet canvassed, buy the next pub or oracle line, or level
-  up.
+  nearest known town not yet canvassed, buy the next pub or oracle line,
+  explore, or level up.
 
 The walkthrough's goals, routing and combat are reused as they are: the mode
 changes what the party wants, not how it walks or fights.
@@ -65,6 +70,7 @@ FACT_NOTES: dict[str, str] = {
     "time_lord": "seek the Lord of Time",
     "time_dungeon": "the Dungeon of Time",
     "card_order": "love, sol, moons, death",
+    "dawn_where": "Dawn lies west 8, south 35 of the castle",
 }
 
 #: (fragment of a line as shown, facts it carries). Matched upper-case with
@@ -92,7 +98,7 @@ CLUES: tuple[tuple[str, tuple[str, ...]], ...] = (
     # Dawn and the Exotics
     ("'DAWN' COMES EACH NEW PAIR", ("dawn",)),
     ("DAWN RISES IN THE DARK FOREST", ("dawn",)),
-    ("WEST-8, SOUTH-35, AND AWAIT DAWN", ("dawn",)),
+    ("WEST-8, SOUTH-35, AND AWAIT DAWN", ("dawn", "dawn_where")),
     ("DAWN, THE CITY OF MYTHS", ("dawn",)),
     ("ONLY WITH EXOTIC ARMS CAN YOU WIN", ("exotics",)),
     ("ONLY EXOTICS WILL PROTECT", ("exotics",)),
@@ -144,8 +150,8 @@ _NOT_HERE = "NOT HERE!"
 
 # --- places ------------------------------------------------------------------
 
-#: Town map id -> (Sosaria gate, name). The cloth map's geography is given
-#: (user decision 1, 2026-12-08).
+#: Town map id -> (Sosaria gate, name). The US cloth map marks none of them
+#: (user 2026-12-11: places are known once seen).
 TOWNS: dict[int, tuple[tuple[int, int], str]] = {
     1: ((45, 18), "Castle of Lord British"),
     3: ((46, 19), "Britain"),
@@ -167,6 +173,21 @@ FAR_TOWNS = (12, 7)
 #: is behind one locked door, Dawn's is open while Dawn is.
 PUB_TOWNS = (3, 5, 6, 8, 9)
 ORACLE_TOWNS = (1, 11)
+
+#: Every gate on Sosaria a party can come to know: towns, castles,
+#: dungeons. Map id -> (x, y).
+PLACES: dict[int, tuple[int, int]] = {
+    **{mid: xy for mid, (xy, _name) in TOWNS.items()},
+    2: (10, 53),    # the Castle of Death
+    14: (56, 6), 15: (46, 7), 16: (9, 28), 17: (49, 34),
+    18: (19, 57), 19: (58, 44), 20: (58, 30),
+}
+SOSARIA_SIZE = 64
+#: Curiosity explores from this level (the second-best member's).
+EXPLORE_LEVEL = 3
+#: Turns a forest post is watched for Dawn: one full turn of both moons
+#: (Party.advance_moons: 24 phases, one each 4 Sosaria turns).
+DAWN_WATCH_TURNS = 100
 
 DAWN_MAP = 11
 YEW_MAP = 4
@@ -221,6 +242,12 @@ def new_notebook() -> dict[str, Any]:
         "dawn_fights": 0,
         # the dungeon a BUY_GEMS errand stocks for: [map id, z] or None
         "gem_goal": None,
+        # places (map ids) seen on Sosaria, in the order found
+        "places": [],
+        # Sosaria's tiles ever seen: a 64x64 bit set, as hex
+        "seen": "",
+        # forest posts watched a full moon cycle for Dawn: [x, y]
+        "dawn_watched": [],
     }
 
 
@@ -231,6 +258,13 @@ def notebook(party: Party) -> dict[str, Any] | None:
     nb = getattr(party, "discovery", None)
     if nb is None:
         nb = party.discovery = new_notebook()
+    elif "places" not in nb:
+        # A notebook from before places were tracked (its games knew the
+        # whole map): keep the places it had been to.
+        been = {int(t) for t in nb.get("canvassed", {})} | {p[0] for p in nb.get("peered", [])}
+        nb["places"] = sorted(m for m in been | {1, 3} if m in PLACES)
+        nb.setdefault("seen", "")
+        nb.setdefault("dawn_watched", [])
     return nb
 
 
@@ -252,7 +286,136 @@ def learn(nb: dict, text: str, where: str) -> list[str]:
         new.extend(f for f in facts if f not in nb["facts"] and f not in new)
     for f in new:
         nb["facts"].append(f)
+    if "dawn_where" in new:
+        know_place(nb, DAWN_MAP)
     return new
+
+
+# --- places seen -------------------------------------------------------------
+
+
+def place_known(nb: dict, map_id: int) -> bool:
+    return map_id in nb.get("places", ())
+
+
+def know_place(nb: dict, map_id: int) -> bool:
+    """Add a place; True when it is new."""
+    places = nb.setdefault("places", [])
+    if map_id in places:
+        return False
+    places.append(map_id)
+    return True
+
+
+def seen_bits(nb: dict) -> bytearray:
+    s = nb.get("seen") or ""
+    n = SOSARIA_SIZE * SOSARIA_SIZE // 8
+    return bytearray.fromhex(s) if len(s) == 2 * n else bytearray(n)
+
+
+def is_seen(bits: bytearray, x: int, y: int) -> bool:
+    i = (y % SOSARIA_SIZE) * SOSARIA_SIZE + (x % SOSARIA_SIZE)
+    return bool(bits[i >> 3] & (1 << (i & 7)))
+
+
+def see(nb: dict, tiles, dawn_open: bool = False) -> list[int]:
+    """Mark Sosaria's ``tiles`` seen; return the places newly found among
+    them (Dawn only while it is there, on a double new moon)."""
+    bits = seen_bits(nb)
+    changed = False
+    shown = set()
+    for x, y in tiles:
+        if not (0 <= x < SOSARIA_SIZE and 0 <= y < SOSARIA_SIZE):
+            continue
+        shown.add((x, y))
+        i = y * SOSARIA_SIZE + x
+        if not bits[i >> 3] & (1 << (i & 7)):
+            bits[i >> 3] |= 1 << (i & 7)
+            changed = True
+    if changed:
+        nb["seen"] = bits.hex()
+    new = []
+    for mid, xy in PLACES.items():
+        if xy in shown and (mid != DAWN_MAP or dawn_open) and know_place(nb, mid):
+            new.append(mid)
+    return new
+
+
+def seen_count(nb: dict) -> int:
+    return sum(bin(b).count("1") for b in seen_bits(nb))
+
+
+def places_unknown(nb: dict) -> list[int]:
+    return [m for m in PLACES if not place_known(nb, m)]
+
+
+_frontier_cache: dict[str, Any] = {"key": None, "out": frozenset()}
+
+
+def frontier(nb: dict, terr, gates=()) -> frozenset[tuple[int, int]]:
+    """Seen tiles the party can stand on (land or sea) next to a tile not
+    yet seen, and the moongates (known, user decision 2026-12-08) not yet
+    seen, which a gate trip reaches: where an explorer goes next. Cached
+    until more is seen."""
+    key = (nb.get("seen"), id(terr), tuple(gates))
+    if _frontier_cache["key"] == key:
+        return _frontier_cache["out"]
+    bits = seen_bits(nb)
+    out = frozenset(_frontier(nb, terr) | {g for g in gates if not is_seen(bits, *g)})
+    _frontier_cache.update(key=key, out=out)
+    return out
+
+
+def still_frontier(nb: dict, tile: tuple[int, int], gates=()) -> bool:
+    """Is ``tile`` still on the frontier (without working the whole of it
+    out again)?"""
+    bits = seen_bits(nb)
+    x, y = tile
+    if not is_seen(bits, x, y):
+        return tile in gates
+    n = SOSARIA_SIZE
+    return any(
+        not is_seen(bits, (x + dx) % n, (y + dy) % n)
+        for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy
+    )
+
+
+def _frontier(nb: dict, terr) -> set[tuple[int, int]]:
+    bits = seen_bits(nb)
+    out = set()
+    n = SOSARIA_SIZE
+    for (x, y) in terr.foot | terr.sea:
+        if not is_seen(bits, x, y):
+            continue
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                if (dx or dy) and not is_seen(bits, (x + dx) % n, (y + dy) % n):
+                    out.add((x, y))
+                    break
+            else:
+                continue
+            break
+    return out
+
+
+def dawn_posts(nb: dict, forest: set[tuple[int, int]]) -> list[tuple[int, int]]:
+    """"Dawn rises in the dark forest": one post per 8x8 stretch of forest
+    (with ten forest tiles or more; the cloth map shows the forests), the
+    forest tile nearest its middle; the posts not yet watched a full moon
+    cycle."""
+    cells: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    for x, y in forest:
+        cells.setdefault((x // 8, y // 8), []).append((x, y))
+    watched = {tuple(p) for p in nb.get("dawn_watched", ())}
+    posts = []
+    for (cx, cy), tiles in sorted(cells.items()):
+        if len(tiles) < 10:
+            continue
+        mid = (cx * 8 + 4, cy * 8 + 4)
+        post = min(tiles, key=lambda t: (abs(t[0] - mid[0]) + abs(t[1] - mid[1]), t))
+        if post not in watched:
+            posts.append(post)
+    return posts
 
 
 def talked(nb: dict, map_id: int) -> list:
@@ -318,6 +481,8 @@ def canvass_candidates(party: Party, nb: dict) -> list[int]:
     key = means_key(party, nb)
     out = []
     for t in towns:
+        if not place_known(nb, t):
+            continue
         done = nb["canvassed"].get(str(t))
         if done is None or (done != key and _unreached_left(nb, t) and _more_means(key, done)):
             out.append(t)
@@ -335,6 +500,8 @@ def _more_means(now: list, then: list) -> bool:
 
 
 def pub_due(party: Party, nb: dict, keep: int = PUB_KEEP) -> bool:
+    if not any(place_known(nb, t) for t in PUB_TOWNS):
+        return False
     k = nb["pub"] + 1
     return k <= PUB_LINES and party.gold >= 10 * k + keep
 
@@ -348,7 +515,7 @@ def castle_oracle_open(party: Party, nb: dict) -> bool:
     """The castle's oracle needs a key for its door, and stands in a room
     ringed by lava: after two visits that could not reach him, the party
     goes to Dawn's instead."""
-    if nb.get("shut", {}).get(str(CASTLE_MAP), 0) >= 2:
+    if nb.get("shut", {}).get(str(CASTLE_MAP), 0) >= 2 or not place_known(nb, CASTLE_MAP):
         return False
     return any(m.keys > 0 for m in party.members if not m.is_disabled())
 
@@ -356,7 +523,7 @@ def castle_oracle_open(party: Party, nb: dict) -> bool:
 def oracle_reachable(party: Party, nb: dict) -> bool:
     """An oracle the party can go to: the castle's, or Dawn's (open while
     Dawn is, and waited for at its gate)."""
-    return has(nb, "dawn") or castle_oracle_open(party, nb)
+    return (has(nb, "dawn") and place_known(nb, DAWN_MAP)) or castle_oracle_open(party, nb)
 
 
 def lines_cost(party: Party) -> int:
@@ -391,7 +558,26 @@ def curiosity(party: Party, nb: dict) -> Goal:
         return Goal.CANVASS_TOWN
     if clue_errand_due(party, nb):
         return Goal.BUY_CLUES
+    rise = any(not m.is_disabled() and m.lord_british_refusal() is None for m in party.members)
+    if _second_level(party) >= EXPLORE_LEVEL and explore_due(nb) and not rise:
+        return Goal.EXPLORE  # (a member who can rise goes to Lord British first)
     return Goal.GRIND_AND_LEVEL
+
+
+def explore_due(nb: dict) -> bool:
+    """Places are left to find (Dawn is found by watching, not exploring)."""
+    return any(m != DAWN_MAP for m in places_unknown(nb)) and not nb.get("explored_all")
+
+
+def _find(party: Party, nb: dict, map_id: int, goal: Goal) -> Goal:
+    """``goal`` once ``map_id``'s gate is known, else the search for it."""
+    from py_exodus.autoplay.planner import Goal
+
+    if place_known(nb, map_id):
+        return goal
+    if map_id == DAWN_MAP:
+        return Goal.WATCH_FOR_DAWN
+    return Goal.EXPLORE
 
 
 def _with_gems(party: Party, nb: dict, goal: Goal, dungeon: int, z: int) -> Goal:
@@ -451,15 +637,17 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
             return curiosity(party, nb)
         if in_dungeon:
             return goal
+        if not place_known(nb, 15):
+            return _find(party, nb, 15, goal)
         return _with_gems(party, nb, goal, 15, 1)
 
     if goal == Goal.DIG_EXOTICS:
         if has(nb, "exotics", "dig", "dig_isles"):
             return goal
         if has(nb, "dig") and nb["dawn_fights"] < 2 and _second_level(party) >= DAWN_LEVEL:
-            return Goal.DAWN_WIZARDS  # the wizard in the corner: dig where?
+            return _find(party, nb, DAWN_MAP, Goal.DAWN_WIZARDS)  # the corner wizard: dig where?
         if has(nb, "dawn") and str(DAWN_MAP) not in nb["canvassed"] and _second_level(party) >= DAWN_LEVEL:
-            return Goal.DAWN_WIZARDS
+            return _find(party, nb, DAWN_MAP, Goal.DAWN_WIZARDS)
         return curiosity(party, nb)
 
     if goal == Goal.SAIL_WHIRLPOOL:
@@ -480,6 +668,8 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
             return curiosity(party, nb)
         if in_dungeon or dungeon is None:
             return goal
+        if not place_known(nb, dungeon):
+            return _find(party, nb, dungeon, goal)
         return _with_gems(party, nb, goal, dungeon, 7)
 
     if goal == Goal.CONQUER_EXODUS:
@@ -489,11 +679,13 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
             if has(nb, "time_lord"):
                 if in_dungeon:
                     return Goal.SEEK_TIME_LORD
+                if not place_known(nb, TIME_DUNGEON):
+                    return _find(party, nb, TIME_DUNGEON, Goal.SEEK_TIME_LORD)
                 return _with_gems(party, nb, Goal.SEEK_TIME_LORD, TIME_DUNGEON, TIME_LORD_LEVEL)
             return curiosity(party, nb)
         if not has(nb, "evocare"):
             if has(nb, "pray") or has(nb, "circle"):
-                return Goal.PRAY_YEW
+                return _find(party, nb, YEW_MAP, Goal.PRAY_YEW)
             return curiosity(party, nb)
         if not has(nb, "snake", "invoke", "insert"):
             return curiosity(party, nb)
@@ -504,7 +696,7 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
             if oracle_due(party, nb, keep=ORACLE_ERRAND_KEEP):
                 return Goal.BUY_CLUES if oracle_reachable(party, nb) else Goal.BUY_KEYS
             return curiosity(party, nb)
-        return goal
+        return _find(party, nb, 2, goal)
 
     return goal
 
@@ -520,6 +712,8 @@ def open_questions(nb: dict) -> list[str]:
         out.append("what invocation?")
     if has(nb, "snake") and not has(nb, "invoke"):
         out.append("how past the snake?")
+    if has(nb, "dawn") and not place_known(nb, DAWN_MAP):
+        out.append("where is Dawn?")
     return out
 
 

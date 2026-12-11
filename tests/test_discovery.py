@@ -35,9 +35,12 @@ def _no_user_saves(tmp_path, monkeypatch):
     monkeypatch.setenv("PY_EXODUS_SAVE_DIR", str(tmp_path))
 
 
-def _party(discovery_on: bool = True):
+def _party(discovery_on: bool = True, places: bool = True):
+    """A party with discovery mode on; ``places``: every gate already seen."""
     party = batch.build_party()
     party.discovery_active = discovery_on
+    if discovery_on and places:
+        discovery.notebook(party)["places"] = list(discovery.PLACES)
     return party
 
 
@@ -279,3 +282,139 @@ def test_the_exotics_lie_on_the_isles_it_digs(am):
     tiles = [t for isle in discovery.isle_tiles(gmap, terr, portals) for t in isle]
     assert (33, 3) in tiles and (19, 44) in tiles
     assert len(tiles) <= 80
+
+
+# --- places (user 2026-12-11: the US cloth map marks none) --------------------
+
+
+def test_a_bare_map_knows_no_place():
+    party = _party(places=False)
+    nb = discovery.notebook(party)
+    assert nb["places"] == []
+    assert discovery.canvass_candidates(party, nb) == []
+    for m in party.members:
+        m.level = 3
+    assert discovery.curiosity(party, nb) == Goal.EXPLORE
+
+
+def test_a_gate_in_view_is_a_place_found():
+    nb = discovery.new_notebook()
+    view = {(x, y) for x in range(40, 51) for y in range(13, 24)}
+    assert sorted(discovery.see(nb, view)) == [1, 3]  # the castle and Britain
+    assert discovery.see(nb, view) == []
+    assert discovery.seen_count(nb) == len(view)
+
+
+def test_dawn_is_seen_only_while_it_is_there():
+    nb = discovery.new_notebook()
+    view = {(x, y) for x in range(32, 43) for y in range(48, 59)}
+    assert discovery.DAWN_MAP not in discovery.see(nb, view, dawn_open=False)
+    assert discovery.see(nb, view, dawn_open=True) == [discovery.DAWN_MAP]
+
+
+def test_the_jester_says_where_dawn_is():
+    nb = discovery.new_notebook()
+    discovery.learn(nb, "WEST-8, SOUTH-35, AND AWAIT DAWN!", "CASTLE")
+    assert discovery.place_known(nb, discovery.DAWN_MAP)
+
+
+def test_an_unseen_dungeon_is_looked_for():
+    party = _party(places=False)
+    nb = discovery.notebook(party)
+    discovery.learn(nb, "SEEK YE, THE MARK OF KINGS!", "CASTLE")
+    assert _gated(party, Goal.GET_MARK_KINGS) == Goal.EXPLORE
+    discovery.know_place(nb, 15)
+    assert _gated(party, Goal.GET_MARK_KINGS) != Goal.EXPLORE
+
+
+def test_an_unseen_dawn_is_watched_for():
+    party = _party(places=False)
+    nb = discovery.notebook(party)
+    for m in party.members:
+        m.level = 6
+    discovery.learn(nb, "<DIG> UP EXOTICS", "GREY")
+    discovery.learn(nb, "'DAWN' COMES EACH NEW PAIR!", "BRITAIN")
+    assert _gated(party, Goal.DIG_EXOTICS) == Goal.WATCH_FOR_DAWN
+    assert "where is Dawn?" in discovery.open_questions(nb)
+
+
+def test_an_old_notebook_keeps_the_places_it_went_to():
+    party = _party(places=False)
+    nb = discovery.notebook(party)
+    del nb["places"]
+    nb["canvassed"] = {"4": [True, True, True]}
+    nb["peered"] = [[17, 0]]
+    assert discovery.notebook(party)["places"] == [1, 3, 4, 17]
+
+
+def test_the_frontier_is_the_edge_of_what_was_seen(am):
+    from py_exodus.autoplay.trip import terrain_for
+    from py_exodus.world.loader import load_map
+
+    gmap = load_map(0, am)
+    terr = terrain_for(gmap, batch.build_party(), 0)
+    nb = discovery.new_notebook()
+    discovery.see(nb, {(x, y) for x in range(40, 51) for y in range(13, 24)})
+    edge = discovery.frontier(nb, terr)
+    assert edge and all(x in (40, 50) or y in (13, 23) for x, y in edge)
+
+
+def test_setting_out_the_party_sees_the_castle_and_britain(am):
+    from py_exodus.screens.overworld import OverworldScreen
+
+    party = _party(places=False)
+    sm = StateMachine(asset_mgr=am, audio=None)
+    sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl.step(sm)
+    assert {1, 3} <= set(party.discovery["places"])
+    assert any("Noted: Britain lies at 46,19" in line for line in sm.current_screen.text_log.history)
+    assert party.discovery_toasts
+
+
+# --- the notebook, shown ---------------------------------------------------------
+
+
+def test_f5_opens_the_notebook_and_any_key_closes_it(am):
+    from py_exodus.screens.overworld import OverworldScreen
+    from py_exodus.ui.notebook import NotebookScreen
+
+    party = _party()
+    discovery.learn(party.discovery, "<DIG> ON ISLES", "DAWN")
+    sm = StateMachine(asset_mgr=am, audio=None)
+    sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
+    sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F5, mod=0, unicode=""))
+    assert isinstance(sm.current_screen, NotebookScreen)
+    sm.render(pygame.Surface((960, 600)))
+    sm.render(pygame.Surface((320, 200)))
+    sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, mod=0, unicode="a"))
+    assert isinstance(sm.current_screen, OverworldScreen)
+
+
+def test_without_a_notebook_f5_says_so(am):
+    from py_exodus.screens.overworld import OverworldScreen
+
+    party = batch.build_party()
+    sm = StateMachine(asset_mgr=am, audio=None)
+    sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
+    sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F5, mod=0, unicode=""))
+    assert isinstance(sm.current_screen, OverworldScreen)
+    assert "No notebook" in sm.current_screen.text_log.history[-1]
+
+
+def test_each_new_entry_pops_up_in_turn(am):
+    from py_exodus.screens.overworld import OverworldScreen
+    from py_exodus.ui import notebook
+
+    party = _party()
+    party.discovery_toasts = [("Learned", "dig on isles", "Dawn: \"<Dig> On Isles\""), ("A place found", "Yew", "")]
+    screen = OverworldScreen(party=party, asset_mgr=am)
+    surface = pygame.Surface((960, 600))
+    notebook._toast.update(shown=None, since=0)
+    notebook.draw_toast(surface, screen, now_ms=10_000)
+    assert notebook._toast["shown"][1] == "dig on isles"
+    notebook.draw_toast(surface, screen, now_ms=10_000 + notebook.TOAST_MS)
+    assert notebook._toast["shown"][1] == "Yew"
+    notebook.draw_toast(surface, screen, now_ms=10_000 + 2 * notebook.TOAST_MS)
+    assert notebook._toast["shown"] is None

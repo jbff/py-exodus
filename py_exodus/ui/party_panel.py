@@ -98,6 +98,8 @@ GOAL_LABELS = {
     # Discovery mode's errands
     "canvass_town": "Talk to Everyone",
     "ask_lord_british": "Ask Lord British",
+    "explore": "Explore Sosaria",
+    "watch_for_dawn": "Watch for Dawn",
     "buy_clues": "Buy Clues",
     "dawn_wizards": "Dawn's Wizards",
     "pray_yew": "Pray in Yew",

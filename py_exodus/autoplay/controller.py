@@ -774,11 +774,12 @@ class AutoPlayController:
             party_obj.discovery_active = self.discovery
             if self.discovery:
                 self._disc_sub = None
+                self._disc_see(screen, party_obj)
                 self._disc_listen(screen, party_obj)
         # The Book or a quick-reference card is up over the game (the player
         # opened it): nothing is typed into it, and the queued keys wait for
         # the game screen to come back.
-        if screen_name in ("BookScreen", "QuickRefScreen"):
+        if screen_name in ("BookScreen", "QuickRefScreen", "NotebookScreen"):
             return None
         # The player's Ztats window is up (modal, any key closes it): leave
         # it for the player rather than closing it with a queued key.
@@ -2866,6 +2867,10 @@ class AutoPlayController:
             elif dest.label == "monster_hunt":
                 # No trip reaches a land monster: grind as before a while.
                 self._hunt_retry_at = self._ow_turn + self._HUNT_RETRY_TURNS
+            elif dest.label.startswith("explore"):
+                # Discovery mode: no way there now; try the next edge.
+                self.__dict__.setdefault("_disc_explore_skip", set()).add(next(iter(dest.tiles)))
+                self._disc_explore_target = None
 
         return self._grind_local(state_machine, screen, gmap, party, px, py, living)
 
@@ -3235,7 +3240,13 @@ class AutoPlayController:
     # -- destinations ---------------------------------------------------
 
     def _portal_dest(self, state_machine, screen, portals, label: str):
-        """A portal Destination; arriving enters it (waiting for Dawn's double new moon)."""
+        """A portal Destination; arriving enters it (waiting for Dawn's double new moon).
+        Discovery mode: only gates it has seen (an unseen one is looked for)."""
+        if self.discovery:
+            found = self._disc_known_portals(state_machine, screen, portals)
+            if not isinstance(found, (set, frozenset)):
+                return found  # none known: the search for one
+            portals = found
 
         def _enter() -> int:
             party = screen.party
@@ -3334,7 +3345,7 @@ class AutoPlayController:
                 self._disc_dig_target(gmap, party, px, py) if self.discovery
                 else self._dig_target(gmap, party, px, py)
             )
-            if target is None:
+            if target is None or target == "explore":
                 return None, None
             tx, ty, m_idx = target
 
@@ -5441,10 +5452,16 @@ class AutoPlayController:
             if not any(s[:2] == [x, y] for s in nb["dig_sites"]):
                 nb["dig_sites"].append([x, y, kind])
                 log.add_message(f"Noted: the Exotic {kind} is dug at {x},{y}")
+                self._disc_toast(party, "Found", f"the Exotic {kind}, dug at {x},{y}")
         if self._disc_last_dig is not None and (discovery._DIG_FOUND in text.upper() or discovery._NOT_HERE in text.upper()):
             self._disc_last_dig = None
+        from py_exodus.ui.notebook import nice
+
+        heard = nb["heard"][-1] if new and nb["heard"] else None
         for f in new:
             log.add_message(f"Noted: {discovery.FACT_NOTES.get(f, f)}")
+            source = f"{nice(heard[1])}: \"{heard[0]}\"" if heard else ""
+            self._disc_toast(party, "Learned", discovery.FACT_NOTES.get(f, f), source)
         if new and self.tracer is not None:
             _log.info("discovery: %s learned %s", where, ", ".join(new))
         logs[id(log)] = (log, len(log.history), text[-160:])
@@ -5800,6 +5817,8 @@ class AutoPlayController:
             portals = {(p.x, p.y) for p in getattr(gmap, "portals", ())}
             self._disc_isles = discovery.isle_tiles(gmap, terr, portals)
         dug = {tuple(t) for t in nb["dug"]} | {tuple(s[:2]) for s in nb["dig_sites"]}
+        bits = discovery.seen_bits(nb)
+        dug |= {t for isle in self._disc_isles for t in isle if not discovery.is_seen(bits, *t)}
         able = _able(party)
         if not able:
             return None
@@ -5817,6 +5836,8 @@ class AutoPlayController:
             if left:
                 tx, ty = min(left, key=lambda t: abs(t[0] - px) + abs(t[1] - py))
                 return tx, ty, digger
+        if not nb.get("explored_all"):
+            return "explore"  # isles not seen yet: look for more
         return self._dig_target(gmap, party, px, py)
 
     def _disc_destination(self, sm, screen, gmap, party, px, py, goal, living, cur_map_id):
@@ -5826,6 +5847,12 @@ class AutoPlayController:
         nb = discovery.notebook(party)
         if nb is None:
             return None
+        if goal == Goal.EXPLORE:
+            return self._disc_explore(sm, screen, party, nb)
+        if goal == Goal.WATCH_FOR_DAWN:
+            return self._disc_watch_dawn(sm, screen, party, nb)
+        if goal == Goal.DIG_EXOTICS and self._disc_dig_target(gmap, party, px, py) == "explore":
+            return self._disc_explore(sm, screen, party, nb)
         if goal == Goal.CANVASS_TOWN:
             towns = discovery.canvass_candidates(party, nb)
             if towns:
@@ -5860,6 +5887,141 @@ class AutoPlayController:
             if portals:
                 return self._portal_dest(sm, screen, portals, "clues")
         return None
+
+    def _disc_see(self, screen, party) -> None:
+        """What the party sees on Sosaria (the original's sight) goes in the
+        notebook; a town, castle or dungeon gate seen is a place found."""
+        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay.subgoal import place_name
+        from py_exodus.world.field_of_view import compute_fov
+
+        if type(screen).__name__ != "OverworldScreen" or str(getattr(screen, "map_id", "")) != "0":
+            # Inside a town, castle or dungeon: the party knows where it is.
+            mid = self._screen_map_id(screen, party)
+            nb = discovery.notebook(party)
+            if nb is not None and isinstance(mid, int) and mid in discovery.PLACES:
+                discovery.know_place(nb, mid)
+            return
+        nb = discovery.notebook(party)
+        gmap = getattr(screen, "game_map", None)
+        if nb is None or gmap is None:
+            return
+        px, py = getattr(screen, "avatar_x", party.x), getattr(screen, "avatar_y", party.y)
+        if getattr(self, "_disc_seen_at", None) == (px, py, getattr(party, "moon_phase", 0), id(nb)):
+            return
+        self._disc_seen_at = (px, py, getattr(party, "moon_phase", 0), id(nb))
+        occupied = [(c["x"], c["y"]) for c in getattr(screen, "creatures", ()) if "x" in c and "y" in c]
+        tiles = compute_fov(gmap, px, py, occupied=occupied)
+        new = discovery.see(nb, tiles, dawn_open=self._dawn_open(screen))
+        log = getattr(screen, "text_log", None)
+        for mid in new:
+            x, y = discovery.PLACES[mid]
+            from py_exodus.ui.notebook import nice
+
+            note = f"{nice(place_name(mid))} lies at {x},{y}"
+            if log is not None:
+                log.add_message(f"Noted: {note}")
+            self._disc_toast(party, "A place found", note)
+        if new and self.tracer is not None:
+            _log.info("discovery: found %s", ", ".join(place_name(m) for m in new))
+
+    @staticmethod
+    def _disc_toast(party, title: str, text: str, source: str = "") -> None:
+        """The notebook's pop-up (ui/notebook.py draws it over the map)."""
+        toasts = party.__dict__.setdefault("discovery_toasts", [])
+        toasts.append((title, text, source))
+        del toasts[:-4]
+
+    def _disc_known_portals(self, sm, screen, portals):
+        """The gates in ``portals`` the notebook knows (a set), else the
+        search for one: a Destination pair."""
+        from py_exodus.autoplay import discovery
+
+        nb = discovery.notebook(screen.party)
+        if nb is None:
+            return set(portals)
+        by_xy = {xy: mid for mid, xy in discovery.PLACES.items()}
+        known = {p for p in portals if p not in by_xy or discovery.place_known(nb, by_xy[p])}
+        if known:
+            return known
+        if all(by_xy.get(p) == discovery.DAWN_MAP for p in portals):
+            return self._disc_watch_dawn(sm, screen, screen.party, nb)
+        return self._disc_explore(sm, screen, screen.party, nb)
+
+    def _disc_explore(self, sm, screen, party, nb):
+        """To the nearest edge of what has been seen, on foot or by sea."""
+        from py_exodus.autoplay import discovery
+
+        gmap = getattr(screen, "game_map", None)
+        if gmap is None or str(getattr(screen, "map_id", "")) != "0":
+            return None, None
+        terr = terrain_for(gmap, party, 0)
+        gates = tuple(sorted((g.x, g.y) for g in getattr(gmap, "moongates", ())))
+        # One edge tile at a time, kept until it is no longer an edge (a
+        # fresh target each step would re-plan the trip each step).
+        target = getattr(self, "_disc_explore_target", None)
+        skip = self.__dict__.setdefault("_disc_explore_skip", set())
+        since = getattr(self, "_disc_explore_since", (None, 0))
+        if target is not None and since[0] == target and self._ow_turn - since[1] > 1500:
+            skip.add(target)  # too long on the way: try another edge
+        if target is None or target in skip or not discovery.still_frontier(nb, target, gates):
+            edge = discovery.frontier(nb, terr, gates) - skip
+            if not edge and skip:
+                skip.clear()  # tried them all: try again (a ship may be had now)
+                edge = discovery.frontier(nb, terr, gates)
+            if not edge:
+                nb["explored_all"] = True
+                return None, None
+            px, py = getattr(screen, "avatar_x", party.x), getattr(screen, "avatar_y", party.y)
+            w, h = gmap.width, gmap.height
+            pool = edge
+            if party.transport != Transport.SHIP:
+                walk = self._foot_reachable(gmap, party, (px, py)) & edge
+                pool = walk or edge  # nothing more on foot: by sea
+            target = min(pool, key=lambda t: (manhattan(w, h, (px, py), t), t))
+            self._disc_explore_target = target
+            self._disc_explore_since = (target, self._ow_turn)
+        self._disc_sub = Subgoal("EXPLORING", f"Sosaria Seen: {discovery.seen_count(nb) * 100 // 4096}%")
+        return (
+            Destination(frozenset({target}), None, f"explore{target[0]},{target[1]}"),
+            (lambda: self._emit_key(sm, pygame.K_SPACE)),
+        )
+
+    def _disc_watch_dawn(self, sm, screen, party, nb):
+        """"Dawn rises in the dark forest": stand at a forest post through
+        a full turn of the moons, then the next post."""
+        from py_exodus.autoplay import discovery
+
+        gmap = getattr(screen, "game_map", None)
+        if gmap is None or str(getattr(screen, "map_id", "")) != "0":
+            return None, None
+        terr = terrain_for(gmap, party, 0)
+        forest = {
+            (x, y) for (x, y) in terr.foot
+            if "forest" in str(getattr(gmap.get_tile(x, y), "name", "")).lower()
+        }
+        posts = discovery.dawn_posts(nb, forest)
+        if not posts:
+            if discovery.explore_due(nb):
+                return self._disc_explore(sm, screen, party, nb)
+            nb["dawn_watched"] = []  # watched every post: round again
+            posts = discovery.dawn_posts(nb, forest)
+            if not posts:
+                return None, None
+        px, py = getattr(screen, "avatar_x", party.x), getattr(screen, "avatar_y", party.y)
+        post = min(posts, key=lambda t: (abs(t[0] - px) + abs(t[1] - py), t))
+        self._disc_sub = Subgoal("WATCHING FOR DAWN", f"Posts Left: {len(posts)}")
+
+        def _watch() -> int:
+            start = getattr(self, "_disc_watch", None)
+            if start is None or start[0] != post:
+                start = self._disc_watch = (post, party.moon_turns)
+            if party.moon_turns - start[1] >= discovery.DAWN_WATCH_TURNS:
+                nb.setdefault("dawn_watched", []).append(list(post))
+                self._disc_watch = None
+            return self._emit_key(sm, pygame.K_SPACE)
+
+        return Destination(frozenset({post}), Transport.FOOT, f"dawn_post{post[0]},{post[1]}"), _watch
 
     def _disc_answer(self, sm, tag: str) -> int | None:
         """The pub's "YOU PAY?" and the oracle's offering: the next line up,

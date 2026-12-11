@@ -270,6 +270,9 @@ class GameApp:
             # 3. Render directly onto display surface (or internal_surface if headless)
             render_surface = self.display_surface if not self.headless else self.internal_surface
             self.state_machine.render(render_surface)
+            from py_exodus.ui.notebook import draw_toast
+
+            draw_toast(render_surface, self.state_machine.current_screen)
 
             if not self.headless:
                 pygame.display.flip()
