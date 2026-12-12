@@ -1,0 +1,405 @@
+"""Discovery mode in the dungeons: what the party has seen, and clearing.
+
+User decisions, 2026-12-12 (discovery mode's third iteration):
+
+1. **Sight.** In a dungeon the party knows what it has seen: the 3D view's
+   cells, up to ``SIGHT_DEPTH`` ahead in the way it faces and the cell on
+   each side of each (the stone view's MAX_DEPTH, one cell of its width).
+   A wall, door or secret door ends the line; a secret door looks like a
+   wall (it is drawn as one). A gem's Peer shows a level's layout (walls,
+   doors, secret doors, ladders) and only "something here" for the rest
+   (``gem_view.dungeon_piece``); it is a shortcut the party may buy, no
+   longer needed to walk a level.
+2. **Learned by use.** Every fountain looks the same, and so does every
+   mark: a fountain is known once someone drinks from it, a mark once it
+   is touched (or once every member wears it). A pit shows only straight
+   ahead (``DungeonRenderer``: no pit off to the side), so a pit seen down
+   the middle of the view is walked around and one never seen there can
+   catch the party. Strange winds and gremlins look like floor; a wind is
+   known once stood on.
+3. **Clearing by strength.** A level is cleared when every cell the party
+   can reach on it has been seen, and its chests, fountains and marks
+   visited. The party clears down to ``clear_depth`` (deeper as it levels)
+   and comes back deeper later. Dungeon raids (``dungeon_raid``) wait
+   until all seven dungeons are cleared to the bottom.
+
+The notebook keeps, per dungeon (map id as a string): ``dseen`` and
+``dray`` (cells seen, and seen down the middle of the view: 256 bytes as
+hex, a 16x16 bit set per level), ``dlearned`` ({"x,y,z": tile name}),
+``dexhausted`` (the deepest level a visit found nothing left above), and
+``dcleared`` ([map id, z] levels cleared; they count as peered) and
+``dstuck`` (the level a visit found no way down from: a gem is wanted).
+"""
+from __future__ import annotations
+
+import copy
+from typing import TYPE_CHECKING, Any
+
+from py_exodus.world.map import DungeonTile
+
+if TYPE_CHECKING:
+    from py_exodus.entities.party import Party
+
+#: The dungeons, by map id.
+DUNGEONS = (14, 15, 16, 17, 18, 19, 20)
+SIZE = 16
+LEVELS = 8
+_LEVEL_BYTES = SIZE * SIZE // 8
+_MAP_BYTES = _LEVEL_BYTES * LEVELS
+#: Cells ahead the stone view draws (DungeonRenderer.MAX_DEPTH).
+SIGHT_DEPTH = 6
+#: Clearing starts at this (second-best member's) level.
+CLEAR_LEVEL = 3
+#: Torches wanted before a clearing trip (a light caster also does).
+CLEAR_TORCHES = 4
+#: Food every living member sets out with.
+CLEAR_FOOD = 100
+
+_SIGHT_STOPS = frozenset({
+    DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR, DungeonTile.LOCKED_DOOR,
+})
+_DOORS = frozenset({DungeonTile.DOOR, DungeonTile.SECRET_DOOR, DungeonTile.LOCKED_DOOR})
+_BLOCKED = frozenset({DungeonTile.WALL, DungeonTile.FIELD_ENERGY})
+_LAYOUT = frozenset({
+    DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.LOCKED_DOOR, DungeonTile.SECRET_DOOR,
+    DungeonTile.LADDER_UP, DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN,
+})
+_LADDERS_DOWN = frozenset({DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN})
+FOUNTAINS = frozenset({
+    DungeonTile.FOUNTAIN_PLAIN, DungeonTile.FOUNTAIN_HEAL, DungeonTile.FOUNTAIN_ACID,
+    DungeonTile.FOUNTAIN_CURE, DungeonTile.FOUNTAIN_POISON, DungeonTile.FOUNTAIN_UNTYPED,
+})
+MARKS = frozenset({
+    DungeonTile.MARK, DungeonTile.MARK_KINGS, DungeonTile.MARK_FIRE,
+    DungeonTile.MARK_SNAKE, DungeonTile.MARK_FORCE,
+})
+#: Drawn as floor: known only once stood on.
+_HIDDEN = frozenset({DungeonTile.WIND_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS})
+
+#: What a learned fixture is, for the notebook and its pop-ups.
+LEARNED_TEXT = {
+    "FOUNTAIN_HEAL": "a fountain that heals",
+    "FOUNTAIN_CURE": "a fountain that cures poison",
+    "FOUNTAIN_ACID": "a fountain of acid",
+    "FOUNTAIN_POISON": "a poisoned fountain",
+    "FOUNTAIN_PLAIN": "a fountain that does nothing",
+    "MARK_KINGS": "the Mark of Kings",
+    "MARK_FIRE": "the Mark of Fire",
+    "MARK_SNAKE": "the Mark of the Snake",
+    "MARK_FORCE": "the Mark of Force",
+    "WIND_TRAP": "a strange wind that puts out the light",
+}
+
+
+# --- the bit sets ------------------------------------------------------------
+
+
+def _bits(nb: dict, key: str, map_id: int) -> bytearray:
+    s = nb.get(key, {}).get(str(map_id)) or ""
+    return bytearray.fromhex(s) if len(s) == 2 * _MAP_BYTES else bytearray(_MAP_BYTES)
+
+
+def _bit(bits: bytearray, x: int, y: int, z: int) -> bool:
+    i = z * SIZE * SIZE + (y % SIZE) * SIZE + (x % SIZE)
+    return bool(bits[i >> 3] & (1 << (i & 7)))
+
+
+def _set(bits: bytearray, x: int, y: int, z: int) -> bool:
+    i = z * SIZE * SIZE + (y % SIZE) * SIZE + (x % SIZE)
+    if bits[i >> 3] & (1 << (i & 7)):
+        return False
+    bits[i >> 3] |= 1 << (i & 7)
+    return True
+
+
+def seen(nb: dict, map_id: int) -> bytearray:
+    return _bits(nb, "dseen", map_id)
+
+
+def is_seen(nb: dict, map_id: int, x: int, y: int, z: int) -> bool:
+    return _bit(seen(nb, map_id), x, y, z)
+
+
+def level_seen_count(nb: dict, map_id: int, z: int) -> int:
+    bits = seen(nb, map_id)
+    return sum(bin(b).count("1") for b in bits[z * _LEVEL_BYTES:(z + 1) * _LEVEL_BYTES])
+
+
+# --- sight -----------------------------------------------------------------
+
+
+def look(dmap, x: int, y: int, z: int, facing, lit: bool = True):
+    """The cells the 3D view shows from (x, y, z) facing ``facing``:
+    (seen, down the middle). Unlit, only the party's own cell."""
+    from py_exodus.world.dungeon import turn_right_dir
+
+    w, h = dmap.width, dmap.height
+    here = (x % w, y % h)
+    seen_cells = {here}
+    middle = {here}
+    if not lit:
+        return seen_cells, middle
+    right = turn_right_dir(facing)
+    for d in range(SIGHT_DEPTH + 1):
+        cx, cy = (x + facing.dx * d) % w, (y + facing.dy * d) % h
+        if d:
+            seen_cells.add((cx, cy))
+            middle.add((cx, cy))
+        for lat in (-1, 1):
+            seen_cells.add(((cx + right.dx * lat) % w, (cy + right.dy * lat) % h))
+        if d and dmap.get_tile(cx, cy, z) in _SIGHT_STOPS:
+            break
+    return seen_cells, middle
+
+
+def record_sight(nb: dict, map_id: int, z: int, cells, middle) -> bool:
+    """Note what was seen; True when anything is new."""
+    s, r = seen(nb, map_id), _bits(nb, "dray", map_id)
+    new = False
+    for cx, cy in cells:
+        new |= _set(s, cx, cy, z)
+    for cx, cy in middle:
+        _set(r, cx, cy, z)
+    if new:
+        nb.setdefault("dseen", {})[str(map_id)] = s.hex()
+    nb.setdefault("dray", {})[str(map_id)] = r.hex()
+    return new
+
+
+# --- learned by use ----------------------------------------------------------
+
+
+def learned(nb: dict, map_id: int) -> dict[str, str]:
+    return nb.setdefault("dlearned", {}).setdefault(str(map_id), {})
+
+
+def spot_learned(nb: dict, map_id: int, x: int, y: int, z: int) -> str | None:
+    return nb.get("dlearned", {}).get(str(map_id), {}).get(f"{x},{y},{z}")
+
+
+def learn_spot(nb: dict, map_id: int, x: int, y: int, z: int, tile: DungeonTile) -> bool:
+    """Note what the fixture at (x, y, z) is; True when it is new."""
+    book = learned(nb, map_id)
+    key = f"{x},{y},{z}"
+    if book.get(key) == tile.name:
+        return False
+    book[key] = tile.name
+    return True
+
+
+def level_peered(nb: dict, map_id: int, z: int) -> bool:
+    """A gem's Peer on this level (its layout), not a level cleared."""
+    return [map_id, z] in nb.get("peered", ())
+
+
+def level_cleared(nb: dict, map_id: int, z: int) -> bool:
+    return [map_id, z] in nb.get("dcleared", ())
+
+
+# --- the dungeon as the party knows it -------------------------------------
+
+
+def _shown(tile: DungeonTile, middle: bool, peer: bool, known: str | None) -> DungeonTile:
+    """A seen cell as the party knows it."""
+    if known:
+        return DungeonTile[known]
+    if tile == DungeonTile.SECRET_DOOR:
+        return tile if peer else DungeonTile.WALL
+    if tile == DungeonTile.PIT_TRAP:
+        return DungeonTile.WALL if middle else DungeonTile.NOTHING  # seen: kept off
+    if tile in FOUNTAINS:
+        return DungeonTile.FOUNTAIN_UNTYPED
+    if tile in MARKS:
+        return DungeonTile.MARK
+    if tile in _HIDDEN:
+        return DungeonTile.NOTHING
+    return tile
+
+
+_known_cache: dict[str, Any] = {"key": None, "map": None}
+
+
+def known_map(dmap, nb: dict, map_id: int):
+    """A copy of ``dmap`` holding only what the party knows: a seen cell as
+    seen (``_shown``), an unseen cell of a peered level as its layout, any
+    other cell a wall. Cached until the party learns more."""
+    s, r = seen(nb, map_id), _bits(nb, "dray", map_id)
+    book = nb.get("dlearned", {}).get(str(map_id), {})
+    peers = tuple(z for z in range(LEVELS) if level_peered(nb, map_id, z))
+    key = (id(dmap), map_id, bytes(s), bytes(r), peers, tuple(sorted(book.items())),
+           _tiles_sig(dmap))
+    if _known_cache["key"] == key:
+        return _known_cache["map"]
+    levels = min(LEVELS, dmap.levels)
+    tiles = []
+    for z in range(levels):
+        peer = z in peers
+        level = []
+        for y in range(dmap.height):
+            row = []
+            for x in range(dmap.width):
+                t = dmap.get_tile(x, y, z)
+                if _bit(s, x, y, z):
+                    row.append(_shown(t, _bit(r, x, y, z), peer, book.get(f"{x},{y},{z}")))
+                elif peer:
+                    row.append(t if t in _LAYOUT else DungeonTile.NOTHING)
+                else:
+                    row.append(DungeonTile.WALL)
+            level.append(row)
+        tiles.append(level)
+    out = copy.copy(dmap)
+    out.tiles = tiles
+    _known_cache.update(key=key, map=out)
+    return out
+
+
+def _tiles_sig(dmap) -> int:
+    """Changes when a cell of the real map changes (a chest taken, a pit or
+    gremlins sprung): the known copy is rebuilt."""
+    tiles = getattr(dmap, "tiles", None)
+    if not isinstance(tiles, list):
+        return 0
+    return hash(tuple(t for level in tiles for row in level for t in row))
+
+
+def known_here(nb: dict, map_id: int, x: int, y: int, z: int) -> bool:
+    return is_seen(nb, map_id, x, y, z) or level_peered(nb, map_id, z)
+
+
+def targets(known, nb: dict, map_id: int, max_z: int) -> set[tuple[int, int, int]]:
+    """Where a clearing party goes next, on levels 0..max_z: a cell it can
+    stand on that it has not seen (a peered level's), or one beside a cell
+    it knows nothing of, or a ladder down to a level cell it knows nothing
+    of; a chest; a fountain or mark not learned yet."""
+    s = seen(nb, map_id)
+    peers = {z for z in range(LEVELS) if level_peered(nb, map_id, z)}
+    w, h = known.width, known.height
+    out: set[tuple[int, int, int]] = set()
+    for z in range(min(max_z, known.levels - 1) + 1):
+        level = known.tiles[z]
+        for y in range(h):
+            for x in range(w):
+                t = level[y][x]
+                if t in _BLOCKED:
+                    continue
+                seen_here = _bit(s, x, y, z)
+                if not seen_here:
+                    if z in peers:
+                        out.add((x, y, z))
+                    continue
+                if t in (DungeonTile.CHEST, DungeonTile.FOUNTAIN_UNTYPED, DungeonTile.MARK):
+                    out.add((x, y, z))
+                    continue
+                if t not in _DOORS and z not in peers and any(
+                    not _bit(s, (x + dx) % w, (y + dy) % h, z)
+                    for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0))
+                ):
+                    out.add((x, y, z))
+                    continue
+                if (
+                    t in _LADDERS_DOWN
+                    and z + 1 <= max_z
+                    and z + 1 < known.levels
+                    and not (_bit(s, x, y, z + 1) or (z + 1) in peers)
+                ):
+                    out.add((x, y, z))
+    return out
+
+
+# --- clearing, by strength ---------------------------------------------------
+
+
+def _second_level(party: Party) -> int:
+    lv = sorted(m.level for m in party.members if not m.is_disabled()) or [0]
+    return lv[min(1, len(lv) - 1)]
+
+
+def clear_depth(party: Party) -> int:
+    """The deepest level (0-7) the party clears now, or -1 (not yet): two
+    character levels a dungeon level, from level 3 (levels 1-2 of each
+    dungeon) to level 15 (all eight)."""
+    lv = _second_level(party)
+    if lv < CLEAR_LEVEL:
+        return -1
+    return min(LEVELS - 1, (lv - 1) // 2)
+
+
+def exhausted(nb: dict, map_id: int) -> int:
+    return nb.get("dexhausted", {}).get(str(map_id), -1)
+
+
+def clearable(nb: dict, map_id: int, depth: int) -> bool:
+    """A known dungeon with levels down to ``depth`` not yet gone through."""
+    from py_exodus.autoplay.discovery import place_known
+
+    return (
+        depth >= 0
+        and map_id in DUNGEONS
+        and place_known(nb, map_id)
+        and depth > exhausted(nb, map_id)
+    )
+
+
+def stuck_level(nb: dict, map_id: int, depth: int) -> int | None:
+    """The deepest level reached, when it is above ``depth``, the level
+    under it is unknown and no gem has shown its layout: the way down may
+    be a secret door (drawn as a wall), so a gem is peered there. None
+    otherwise."""
+    reached = [z for z in range(LEVELS) if level_seen_count(nb, map_id, z)]
+    if not reached:
+        return None
+    z = max(reached)
+    if z >= depth or level_peered(nb, map_id, z) or level_peered(nb, map_id, z + 1):
+        return None
+    return z
+
+
+def waits_for_gem(nb: dict, map_id: int) -> bool:
+    """A visit found no way down without a gem (``stuck_level``)."""
+    z = nb.get("dstuck", {}).get(str(map_id))
+    return z is not None and not level_peered(nb, map_id, z)
+
+
+def clear_target(party: Party, nb: dict, here: int | None = None) -> int | None:
+    """The dungeon to clear next: the one the party is in, else the nearest
+    known one with levels left at its strength (one waiting for a gem only
+    while a gem is held)."""
+    from py_exodus.autoplay.discovery import PLACES, gems_held
+
+    depth = clear_depth(party)
+    if here in DUNGEONS:
+        return here if clearable(nb, here, depth) else None
+    gems = gems_held(party) > 0
+    left = [m for m in DUNGEONS if clearable(nb, m, depth) and (gems or not waits_for_gem(nb, m))]
+    if not left:
+        return None
+    px, py = party.x, party.y
+    return min(left, key=lambda m: (abs(PLACES[m][0] - px) + abs(PLACES[m][1] - py), m))
+
+
+def finish_visit(nb: dict, map_id: int, depth: int) -> list[int]:
+    """Nothing left to reach down to ``depth``: every level the party has
+    seen there is cleared. Returns the levels newly cleared."""
+    ex = nb.setdefault("dexhausted", {})
+    ex[str(map_id)] = max(ex.get(str(map_id), -1), depth)
+    done = nb.setdefault("dcleared", [])
+    new = []
+    for z in range(depth + 1):
+        if level_seen_count(nb, map_id, z) and [map_id, z] not in done:
+            done.append([map_id, z])
+            new.append(z)
+    return new
+
+
+def all_cleared(nb: dict) -> bool:
+    """Every dungeon gone through to its bottom level."""
+    return all(exhausted(nb, m) >= LEVELS - 1 for m in DUNGEONS)
+
+
+def raids_allowed(party: Party) -> bool:
+    """Dungeon raids (the walkthrough's chest runs) wait, in discovery mode,
+    until every dungeon is cleared (user 2026-12-12)."""
+    if not getattr(party, "discovery_active", False):
+        return True
+    nb = getattr(party, "discovery", None)
+    return nb is None or all_cleared(nb)

@@ -139,6 +139,10 @@ def select_raid_tier(party: Party) -> RaidTier | None:
         return None
     if not all_own_exotics(party.members):
         return None
+    from py_exodus.autoplay.dungeon_knowledge import raids_allowed
+
+    if not raids_allowed(party):
+        return None  # discovery mode clears every dungeon first (2026-12-12)
 
     min_lv = min(m.level for m in living)
     has_all_cards = hold_all_cards(living)
@@ -374,6 +378,11 @@ def _raid_max_z_for_visit(ctrl, screen, party: Party, map_id: int) -> int | None
         return getattr(ctrl, "_raid_visit_max_z", None)
     ctrl._raid_visit_state = screen.state
     ctrl._raid_retreating = False
+    from py_exodus.autoplay.dungeon_knowledge import raids_allowed
+
+    if not raids_allowed(party):
+        ctrl._raid_visit_max_z = None  # discovery: no raid before every dungeon is cleared
+        return None
     tier = select_raid_tier(party)
     if map_id == DARDIN_MAP_ID:
         max_z = tier.max_z if (tier is not None and tier.dungeon_id == DARDIN_MAP_ID) else TIER_SHALLOW.max_z

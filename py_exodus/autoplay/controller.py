@@ -969,13 +969,29 @@ class AutoPlayController:
         # nobody living needs this one.
         rod = self._rod_plan(party, mark_map[cur_tile]) if cur_tile in mark_map else None
         need_idx = rod[1] if rod is not None and rod[0] == "touch" else None
+        if self.discovery:
+            self._disc_dsee(screen, party, cur_tile)
 
         if screen.text_log.is_waiting_for_input:
             # LairWare dungeonmech (UltimaDngn.c:300-318, ledger D-12): every
             # command on a mark asks who touches the rod; one member per ask.
             prompt = (getattr(screen.text_log, "current_prompt", "") or "").lower()
+            if "touch" in prompt and self.discovery:
+                # A mark is known once touched, or once everyone wears it.
+                if need_idx is not None or (
+                    cur_tile in mark_map and all(
+                        m.marks[mark_map[cur_tile]] > 0 for m in party.members if not m.is_disabled()
+                    )
+                ):
+                    self._disc_learn_fixture(screen, party, cur_tile)
             if "touch" in prompt and need_idx is not None:
                 return self._emit_key(state_machine, pygame.K_0 + need_idx)
+            if "drink" in prompt and self.discovery:
+                taster = self._disc_taster(screen, party, cur_tile)
+                if taster == 0:
+                    return self._emit_key(state_machine, pygame.K_ESCAPE)
+                if taster is not None:
+                    return self._emit_key(state_machine, pygame.K_0 + taster)
             # A fountain asks who drinks after every command on it, and again
             # after each drink (UltimaDngn.c:228-279): a heal or cure
             # fountain gets the members who need it, one per ask; acid,
@@ -993,9 +1009,10 @@ class AutoPlayController:
         # Discovery: a level is walked only once a gem has been peered on it.
         disc_targets: set[tuple[int, int, int]] = set()
         if self.discovery:
-            key = self._disc_peer_dungeon(state_machine, screen, party)
-            if key is not None:
-                return key
+            if goal != Goal.CLEAR_DUNGEON:  # clearing walks it: no gem needed
+                key = self._disc_peer_dungeon(state_machine, screen, party)
+                if key is not None:
+                    return key
             if goal == Goal.SEEK_TIME_LORD:
                 disc_targets = self._find_dungeon_tiles(dmap, {DungeonTile.TIME_LORD})
 
@@ -1032,6 +1049,10 @@ class AutoPlayController:
         if rod is not None and rod[0] == "heal":
             self._queue_text(rod[1], enter=False)
             return self._emit_key(state_machine, pygame.K_c)
+
+        # Discovery: clearing the dungeon level by level (dungeon_knowledge).
+        if self.discovery and goal == Goal.CLEAR_DUNGEON:
+            return self._disc_clear(state_machine, screen, dmap, party, cur_tile)
 
         # The marks wanted here: the goal's, while a living member lacks one
         # and can be made safe for its rod (now, by a cast or a wait, or at
@@ -1920,6 +1941,13 @@ class AutoPlayController:
                     continue
                 if not can_move_to(gmap, nxt[0], nxt[1], Transport.FOOT, party=party):
                     continue
+                if self.discovery and nxt not in exits and not any(
+                    (nxt[0] + o.dx, nxt[1] + o.dy) != (px, py)
+                    and 0 <= nxt[0] + o.dx < gmap.width and 0 <= nxt[1] + o.dy < gmap.height
+                    and can_move_to(gmap, nxt[0] + o.dx, nxt[1] + o.dy, Transport.FOOT, party=party)
+                    for o in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)
+                ):
+                    continue  # a dead end: the thieves behind would shut it
                 cost = find_2d_step_and_cost(
                     gmap, nxt, exits, Transport.FOOT, party=party,
                     avoid_tiles=npc_tiles, prefer_paths=True, allow_locked_doors=has_key,
@@ -1929,11 +1957,39 @@ class AutoPlayController:
                     best = (key, cand)
             if best is not None:
                 d = best[1]
+        if self.discovery and d is not None and (px + d.dx, py + d.dy) in npc_tiles:
+            # The way out is shut by people who follow the party and never
+            # step aside (seed 5: a castle guard and a thief across a
+            # corridor two wide). A guard beside the party leaves for a
+            # bribe (LairWare Bribe, as _flee_town pays it); no fight.
+            key = self._disc_bribe_follower(state_machine, gmap, party, px, py)
+            if key is not None:
+                return key
         if d is None and self.discovery:
             d = self._disc_shuffle(gmap, party, px, py, npc_tiles)
         if d is not None:
             return self._step_or_unlock(state_machine, gmap, party, px, py, d)
         return self._emit_key(state_machine, pygame.K_SPACE)
+
+    def _disc_bribe_follower(self, sm, gmap, party, px, py) -> int | None:
+        """Bribe a following guard N/S/E/W of the party (100 gold)."""
+        living = _able(party)
+        if not living:
+            return None
+        idx, payer = max(living, key=lambda im: im[1].gold)
+        if payer.gold < 100:
+            return None
+        for d_g in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST):
+            at = (px + d_g.dx, py + d_g.dy)
+            if any(
+                (n.x, n.y) == at and getattr(n, "tile_index", -1) == 18
+                and getattr(n, "movement", "") == "FOLLOW_AVATAR"
+                for n in gmap.npcs
+            ):
+                self._queue_text("BRIBE", enter=True)
+                self._queue_text(f"{idx}{d_g.name[0].lower()}", enter=False)
+                return self._emit_key(sm, pygame.K_o)
+        return None
 
     def _disc_shuffle(self, gmap, party, px, py, npc_tiles):
         """Discovery mode, boxed in by people (thieves follow the party
@@ -5381,6 +5437,16 @@ class AutoPlayController:
         except while turning back or under the bar for the next level down
         (item 5): then only cure fountains on this level or above, so a
         cure never takes a weak party deeper (review 2026-11-25)."""
+        if self.discovery:
+            # Discovery: only fountains drunk from are known for what they
+            # do (dungeon_knowledge); the rest are just fountains.
+            from py_exodus.autoplay import discovery
+            from py_exodus.autoplay import dungeon_knowledge as dk
+
+            nb = discovery.notebook(party)
+            mid = getattr(dmap, "id", None)
+            if nb is not None and mid in dk.DUNGEONS:
+                dmap = dk.known_map(dmap, nb, mid)
         living = [m for m in party.members if not m.is_disabled()]
         if self._wants_heal_fountain(party, z):
             heal = {
@@ -5531,6 +5597,23 @@ class AutoPlayController:
         goals = set(spots) - {(n.x, n.y) for n in gmap.npcs}
         if not goals:
             return self._emit_key(sm, pygame.K_SPACE) if npc.movement != "FIXED" else None
+        if any(getattr(n, "movement", "") == "FOLLOW_AVATAR" for n in gmap.npcs):
+            # Followers (thieves) close in behind the party and never step
+            # away: a spot with one way out besides the one spoken to is a
+            # pocket they shut for good (seed 2 starved in a Castle British
+            # corner; seed 7 talked from a corridor beside a dead end).
+            # Stand where three ways stay open, when there is one.
+            def ways(xy) -> int:
+                return sum(
+                    1 for d in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)
+                    if (xy[0] + d.dx, xy[1] + d.dy) != (npc.x, npc.y)
+                    and 0 <= xy[0] + d.dx < gmap.width and 0 <= xy[1] + d.dy < gmap.height
+                    and can_move_to(gmap, xy[0] + d.dx, xy[1] + d.dy, Transport.FOOT, party=party)
+                )
+
+            roomy = {g for g in goals if ways(g) >= 3}
+            if roomy:
+                goals = roomy
         key = self._town_step_patient(sm, gmap, party, px, py, goals, npc_tiles - {(npc.x, npc.y)})
         if key is None and bribe:
             key = self._death_gulch_way(sm, gmap, party, px, py, goals, npc_tiles - {(npc.x, npc.y)})
@@ -5811,6 +5894,254 @@ class AutoPlayController:
         self._queue_text(str(holder), enter=False)
         return self._emit_key(sm, pygame.K_p)
 
+    # --- discovery: the dungeons (dungeon_knowledge) ---------------------------
+
+    def _disc_dungeon_name(self, screen, party) -> str:
+        from py_exodus.autoplay.subgoal import place_name
+        from py_exodus.ui.notebook import nice
+
+        return nice(place_name(self._screen_map_id(screen, party)))
+
+    def _disc_dsee(self, screen, party, cur_tile) -> None:
+        """What the 3D view shows goes in the notebook; a strange wind is
+        known once stood on (it looks like floor)."""
+        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay import dungeon_knowledge as dk
+
+        nb = discovery.notebook(party)
+        map_id = self._screen_map_id(screen, party)
+        if nb is None or map_id not in dk.DUNGEONS:
+            return
+        st = screen.state
+        dmap = getattr(screen, "dungeon_map", None) or getattr(screen, "dmap", None) or st.dmap
+        cells, middle = dk.look(dmap, st.x, st.y, st.z, st.dir, lit=bool(getattr(st, "is_torch_on", False)))
+        dk.record_sight(nb, map_id, st.z, cells, middle)
+        if cur_tile == DungeonTile.WIND_TRAP:
+            self._disc_learn_fixture(screen, party, cur_tile)
+
+    def _disc_learn_fixture(self, screen, party, tile) -> None:
+        """Note the fixture underfoot as learned (drunk from, touched, stood
+        in) with a pop-up the first time."""
+        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay import dungeon_knowledge as dk
+
+        nb = discovery.notebook(party)
+        if nb is None or tile is None:
+            return
+        st = screen.state
+        map_id = self._screen_map_id(screen, party)
+        if not dk.learn_spot(nb, map_id, st.x, st.y, st.z, tile):
+            return
+        text = dk.LEARNED_TEXT.get(tile.name, tile.name.lower())
+        where = self._disc_dungeon_name(screen, party)
+        note = f"{text[0].upper()}{text[1:]}, level {st.z + 1}"
+        log = getattr(screen, "text_log", None)
+        if log is not None:
+            log.add_message(f"Noted: {note}")
+        self._disc_toast(party, "Learned", note, where)
+
+    def _disc_taster(self, screen, party, cur_tile) -> int | None:
+        """Who drinks first from a fountain not known yet (1-based), or 0:
+        nobody fit to (Esc). None once it is known (the usual drinkers).
+        The fittest unpoisoned member over 60% HP tastes it (acid takes 25,
+        poison poisons): what it does is then known."""
+        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay import dungeon_knowledge as dk
+
+        nb = discovery.notebook(party)
+        if nb is None or cur_tile not in dk.FOUNTAINS:
+            return None
+        st = screen.state
+        map_id = self._screen_map_id(screen, party)
+        if dk.spot_learned(nb, map_id, st.x, st.y, st.z):
+            return None
+        fit = [
+            (i + 1, m) for i, m in enumerate(party.members)
+            if not m.is_disabled() and m.status == Status.GOOD
+            and m.hp >= max(60, m.max_hp * 6 // 10)
+        ]
+        if not fit:
+            return 0  # nobody fit: Esc
+        n = max(fit, key=lambda nm: (nm[1].hp, -nm[0]))[0]
+        self._disc_learn_fixture(screen, party, cur_tile)
+        return n
+
+    def _disc_clear(self, sm, screen, dmap, party, cur_tile) -> int | None:
+        """One step of clearing the dungeon (user 2026-12-12): walk what the
+        party has not seen down to its depth (dungeon_knowledge), open the
+        chests, taste the fountains and touch the marks; turn back hurt,
+        poisoned with no cure, hungry or in the dark; when nothing is left,
+        note the levels cleared and leave."""
+        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay import dungeon_knowledge as dk
+        from py_exodus.autoplay.dungeon_raid import RAID_ABORT_FOOD, _should_retreat
+
+        nb = discovery.notebook(party)
+        st = screen.state
+        map_id = self._screen_map_id(screen, party)
+        here = (st.x, st.y, st.z)
+        if getattr(self, "_clear_visit", None) is not st:
+            self._clear_visit = st
+            self._clear_leaving = False
+            self._clear_turns: dict[tuple[int, int, int], int] = {}
+            self._clear_skip: set[tuple[int, int, int]] = set()
+            self._raid_retreating = False
+        if getattr(screen, "gem_view_active", False):
+            # A gem's view of this level, peered for a way down: noted.
+            if not dk.level_peered(nb, map_id, st.z):
+                nb["peered"].append([map_id, st.z])
+            return self._emit_key(sm, pygame.K_SPACE)
+        depth = dk.clear_depth(party)
+        known = dk.known_map(dmap, nb, map_id)
+        living = [m for m in party.members if not m.is_disabled()]
+        name = self._disc_dungeon_name(screen, party)
+        lit = bool(getattr(st, "is_torch_on", False))
+        no_light = (
+            not lit and sum(m.torches for m in living) == 0 and POLICY.dungeon_light_caster(party) is None
+        )
+        leave = (
+            self._clear_leaving
+            or not dk.clearable(nb, map_id, depth)
+            or len(living) < len(party.members)
+            or any(m.food < RAID_ABORT_FOOD for m in living)
+            or no_light
+            or self._gave_up_state is st
+        )
+        winds = self._find_dungeon_tiles(known, {DungeonTile.WIND_TRAP})
+
+        def go(goals) -> int | None:
+            key = find_dungeon_step(known, st.x, st.y, st.z, st.dir, goals, penalty_tiles=winds)
+            if key == pygame.K_d and self._descend_mp_short(party) and self._gave_up_state is not st:
+                return self._ladder_wait(sm, screen)
+            return None if key is None else self._move_lit(sm, screen, party, cur_tile, key)
+
+        if not leave:
+            poisoned = next(
+                (i + 1 for i, m in enumerate(party.members) if not m.is_disabled() and m.status == Status.POISONED),
+                None,
+            )
+            if poisoned is not None:
+                alcort = POLICY.find_spell_caster(party, Spell.ALCORT, min_mp=35)
+                if alcort is not None:
+                    self._queue_text(self._cast_text(party, alcort[0], Spell.ALCORT, f"h{poisoned}"), enter=False)
+                    return self._emit_key(sm, pygame.K_c)
+                cures = self._find_dungeon_tiles(known, {DungeonTile.FOUNTAIN_CURE})
+                if here in cures:
+                    return self._emit_key(sm, pygame.K_SPACE)  # the fountain asks
+                key = go(cures) if cures else None
+                if key is not None:
+                    self._disc_sub = Subgoal("CURING POISON", f"At: A Known Fountain, Level {st.z + 1}")
+                    return key
+                leave = True
+        if not leave:
+            retreating = _should_retreat(self, party, living)
+            hurt = retreating or any(m.max_hp > 0 and m.hp * 10 < m.max_hp * 7 for m in living)
+            if hurt:
+                heals = {
+                    t for t in self._find_dungeon_tiles(known, {DungeonTile.FOUNTAIN_HEAL}) if t[2] <= depth
+                }
+                if here in heals and self._fountain_drinker(party, cur_tile) is not None:
+                    return self._emit_key(sm, pygame.K_SPACE)
+                heals.discard(here)
+                key = go(heals) if heals else None
+                if key is not None:
+                    self._disc_sub = Subgoal("HEALING", f"At: A Known Fountain, Level {st.z + 1}")
+                    return key
+                if retreating:
+                    cast = self._dungeon_heal_cast(party, st.z)
+                    if cast is not None:
+                        self._queue_text(cast, enter=False)
+                        return self._emit_key(sm, pygame.K_c)
+                    leave = True
+        if not leave:
+            if cur_tile == DungeonTile.CHEST and here not in self._clear_skip:
+                weak = any(m.is_disabled() for m in party.members) or any(
+                    m.level < self._CHEST_RISK_LEVEL for m in party.members
+                )
+                opener = self._chest_opener(party, raid=True)
+                if opener is not None:
+                    return self._open_chest(sm, party, raid=True)
+                if POLICY.mana_chest_caster(party) is not None:
+                    return self._emit_key(sm, pygame.K_SPACE)  # its MP comes back
+                if not weak:
+                    return self._open_chest(sm, party)
+                self._clear_skip.add(here)  # left shut: a trap could kill
+            goals = dk.targets(known, nb, map_id, depth) - self._clear_skip
+            if here in goals:
+                kt = known.get_tile(*here)
+                if (
+                    kt in (DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN)
+                    and st.z + 1 <= depth
+                    and not dk.known_here(nb, map_id, st.x, st.y, st.z + 1)
+                ):
+                    # A ladder down to a level not seen yet: go down.
+                    self._disc_sub = Subgoal("CLEARING THE DUNGEON", f"Down to Level {st.z + 2} of {name}")
+                    if self._descend_mp_short(party) and self._gave_up_state is not st:
+                        return self._ladder_wait(sm, screen)
+                    return self._move_lit(sm, screen, party, cur_tile, pygame.K_d)
+                if kt in (DungeonTile.FOUNTAIN_UNTYPED, DungeonTile.MARK, DungeonTile.CHEST):
+                    # Asked and passed over (nobody fit to taste or touch):
+                    # not this visit.
+                    self._clear_skip.add(here)
+                elif self._clear_turns.get(here, 0) < 3:
+                    # Something here not seen yet (behind, or off a ladder):
+                    # turn and look.
+                    self._clear_turns[here] = self._clear_turns.get(here, 0) + 1
+                    self._disc_sub = Subgoal("CLEARING THE DUNGEON", f"Level: {st.z + 1} of {name}")
+                    return self._move_lit(sm, screen, party, cur_tile, pygame.K_LEFT)
+                else:
+                    self._clear_skip.add(here)
+                goals.discard(here)
+            key = go(goals) if goals else None
+            if key is not None:
+                self._disc_sub = Subgoal("CLEARING THE DUNGEON", f"Level: {st.z + 1} of {name}")
+                return key
+            reach = depth
+            stuck = dk.stuck_level(nb, map_id, depth)
+            if stuck is not None:
+                # No way down found: a gem shows the level's secret doors.
+                holder = next((i for i, m in _able(party) if m.gems > 0), None)
+                if holder is not None and st.z == stuck:
+                    self._disc_sub = Subgoal("PEERING AT A GEM", f"For a Way Down, Level {st.z + 1}")
+                    self._queue_text(str(holder), enter=False)
+                    return self._emit_key(sm, pygame.K_p)
+                if holder is not None:
+                    there = {
+                        (x, y, stuck) for y in range(known.height) for x in range(known.width)
+                        if dk.is_seen(nb, map_id, x, y, stuck) and known.get_tile(x, y, stuck) not in (
+                            DungeonTile.WALL, DungeonTile.FIELD_ENERGY,
+                        )
+                    }
+                    key = go(there) if there else None
+                    if key is not None:
+                        self._disc_sub = Subgoal("CLEARING THE DUNGEON", f"Back to Level {stuck + 1} of {name}")
+                        return key
+                else:
+                    nb.setdefault("dstuck", {})[str(map_id)] = stuck
+                    reach = stuck  # comes back with a gem
+            new = dk.finish_visit(nb, map_id, reach)
+            if new:
+                levels = ", ".join(str(z + 1) for z in new)
+                note = f"Level{'s' if len(new) > 1 else ''} {levels} cleared"
+                log = getattr(screen, "text_log", None)
+                if log is not None:
+                    log.add_message(f"Noted: {note} ({name})")
+                self._disc_toast(party, "Cleared", note, name)
+            leave = True
+        self._clear_leaving = True
+        self._disc_sub = Subgoal("LEAVING THE DUNGEON", f"From: {name}")
+        if here == (1, 1, 0):
+            return self._emit_key(sm, pygame.K_k)
+        key = find_dungeon_step(known, st.x, st.y, st.z, st.dir, {(1, 1, 0)}, penalty_tiles=winds)
+        if key is None:
+            key = find_dungeon_step(
+                dmap, st.x, st.y, st.z, st.dir, {(1, 1, 0)},
+                penalty_tiles=self._find_dungeon_tiles(dmap, {DungeonTile.GREMLINS}),
+            )
+        if key is not None:
+            return self._move_lit(sm, screen, party, cur_tile, key)
+        return self._emit_key(sm, pygame.K_k)
+
     def _disc_peer_ambrosia(self, sm, screen, party) -> int | None:
         """Ambrosia's shrines are found with one gem (decision 1, 10.13)."""
         from py_exodus.autoplay import discovery
@@ -5898,6 +6229,12 @@ class AutoPlayController:
             return self._portal_dest(sm, screen, {discovery.TOWNS[discovery.DAWN_MAP][0]}, "dawn")
         if goal == Goal.SEEK_TIME_LORD:
             return self._portal_dest(sm, screen, {(58, 30)}, "dungeon_time")
+        if goal == Goal.CLEAR_DUNGEON:
+            from py_exodus.autoplay import dungeon_knowledge as dk
+
+            target = dk.clear_target(party, nb)
+            if target is not None:
+                return self._portal_dest(sm, screen, {discovery.PLACES[target]}, f"clear_{target}")
         if goal == Goal.BUY_GEMS:
             dawn = self._dawn_open(screen)
             return self._portal_dest(

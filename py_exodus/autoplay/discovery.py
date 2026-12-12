@@ -219,8 +219,10 @@ FAR_LEVEL = 6
 DAWN_LEVEL = 5
 #: Attacking a dig wizard in Dawn calls the guards (eight of them): at 5
 #: the party lived through it in seed 5 and wiped in seed 3 (2026-12-12),
-#: so the fight waits for a stronger party than the talking does.
-DAWN_FIGHT_LEVEL = 8
+#: and at 8 a guard still caught and wiped one by the gate (seed 5 with
+#: dungeon clearing), so the fight waits for a much stronger party than
+#: the talking does. The clue is wanted only for the late dig.
+DAWN_FIGHT_LEVEL = 12
 
 
 # --- the notebook ----------------------------------------------------------
@@ -427,7 +429,9 @@ def talked(nb: dict, map_id: int) -> list:
 
 
 def peered(nb: dict, map_id: int, z: int) -> bool:
-    return [map_id, z] in nb["peered"]
+    """A level known: peered with a gem, or cleared on foot (the party has
+    seen all of it it can reach; dungeon_knowledge)."""
+    return [map_id, z] in nb["peered"] or [map_id, z] in nb.get("dcleared", ())
 
 
 def gems_held(party: Party) -> int:
@@ -565,7 +569,40 @@ def curiosity(party: Party, nb: dict) -> Goal:
     rise = any(not m.is_disabled() and m.lord_british_refusal() is None for m in party.members)
     if _second_level(party) >= EXPLORE_LEVEL and explore_due(nb) and not rise:
         return Goal.EXPLORE  # (a member who can rise goes to Lord British first)
+    if not rise:
+        clear = _clear_errand(party, nb)
+        if clear is not None:
+            return clear
     return Goal.GRIND_AND_LEVEL
+
+
+def _clear_errand(party: Party, nb: dict) -> Goal | None:
+    """A known dungeon with levels to clear at the party's strength
+    (dungeon_knowledge): torches and food first, then the dungeon."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+    from py_exodus.autoplay.planner import Goal, wants_torches
+    from py_exodus.autoplay.policy import POLICY
+
+    if dk.clear_target(party, nb) is None:
+        # Only dungeons waiting for a gem are left: buy one, gold allowing.
+        stuck = [
+            m for m in dk.DUNGEONS
+            if dk.waits_for_gem(nb, m) and dk.clearable(nb, m, dk.clear_depth(party))
+        ]
+        if stuck and gems_held(party) == 0 and party.gold >= GEM_PRICE + 100:
+            m = stuck[0]
+            nb["gem_goal"] = [m, nb["dstuck"][str(m)]]
+            return Goal.BUY_GEMS
+        return None
+    living = [m for m in party.members if not m.is_disabled()]
+    torches = sum(m.torches for m in living)
+    if torches < dk.CLEAR_TORCHES and wants_torches(party, 2 * dk.CLEAR_TORCHES):
+        return Goal.BUY_TORCHES
+    if torches == 0 and POLICY.dungeon_light_caster(party) is None:
+        return None  # no light, no gold for any: level up (and earn) first
+    if any(m.food < dk.CLEAR_FOOD for m in living):
+        return Goal.BUY_FOOD if party.gold >= 30 else None
+    return Goal.CLEAR_DUNGEON
 
 
 def explore_due(nb: dict) -> bool:
@@ -626,7 +663,15 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
     in_dungeon = map_id in (14, 15, 16, 17, 18, 19, 20)
 
     if goal == Goal.GRIND_AND_LEVEL:
-        if in_dungeon or map_id == 13:
+        if in_dungeon:
+            from py_exodus.autoplay import dungeon_knowledge as dk
+
+            # Inside a dungeon with levels left at this strength: clear it
+            # (dungeon_knowledge); else the walkthrough's way out.
+            if dk.clear_target(party, nb, here=map_id) is not None:
+                return Goal.CLEAR_DUNGEON
+            return goal
+        if map_id == 13:
             return goal
         return curiosity(party, nb)
 

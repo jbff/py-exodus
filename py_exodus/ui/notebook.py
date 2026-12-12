@@ -138,9 +138,33 @@ def place_lines(nb: dict) -> list[tuple[str, str]]:
         elif mid == 2:
             status = "seen"
         else:
+            cleared = sum(1 for p in nb.get("dcleared", ()) if p[0] == mid)
             peered = sum(1 for p in nb.get("peered", ()) if p[0] == mid)
-            status = f"{peered} of 8 levels peered" if peered else "not yet entered"
+            parts = []
+            if cleared:
+                parts.append(f"{cleared} of 8 levels cleared")
+            if peered:
+                parts.append(f"{peered} peered")
+            status = ", ".join(parts) if parts else (
+                "entered" if nb.get("dseen", {}).get(str(mid)) else "not yet entered"
+            )
         out.append((name, status))
+    return out
+
+
+def learned_lines(nb: dict) -> list[tuple[str, str]]:
+    """(dungeon, what a fixture there turned out to be) for each fountain,
+    mark and wind learned by use, by dungeon and level."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+    from py_exodus.autoplay.subgoal import place_name
+
+    out = []
+    for mid in dk.DUNGEONS:
+        book = nb.get("dlearned", {}).get(str(mid), {})
+        for key, tile in sorted(book.items(), key=lambda kv: (int(kv[0].split(",")[2]), kv[0])):
+            z = int(key.split(",")[2])
+            text = dk.LEARNED_TEXT.get(tile, tile.lower())
+            out.append((nice(place_name(mid)), f"level {z + 1}: {text}"))
     return out
 
 
@@ -155,6 +179,9 @@ def summary_lines(nb: dict) -> list[str]:
     ]
     if nb.get("dig_sites"):
         out.append("Exotics dug at " + ", ".join(f"{s[0]},{s[1]}" for s in nb["dig_sites"]))
+    cleared = len(nb.get("dcleared", ()))
+    if cleared or nb.get("dseen"):
+        out.append(f"Dungeon levels cleared: {cleared} of 56")
     return out
 
 
@@ -232,6 +259,11 @@ class NotebookScreen(BaseScreen):
         facts = fact_lines(nb)
         y = heading(f"What I have learned ({len(facts)})", left_x, top)
         y = rows([(cap(n), f"({nice(w)})" if w else "") for n, w in facts] or [("Nothing yet", "")], left_x, y)
+        found = learned_lines(nb)
+        if found and y < bottom - 3 * fs.get_linesize():
+            y += _u(8, scale)
+            y = heading(f"Found in the dungeons ({len(found)})", left_x, y)
+            rows([(cap(t), f"({w})") for w, t in found], left_x, y)
 
         places = place_lines(nb)
         y = heading(f"Places found ({len(places)})", right_x, top)
