@@ -190,6 +190,13 @@ def test_digging_waits_for_dawn_and_the_isles():
     discovery.learn(nb, "<DIG> UP EXOTICS", "DAWN")
     assert discovery.open_questions(nb) == ["dig where?"]
     assert _gated(party, Goal.DIG_EXOTICS) == Goal.DAWN_WIZARDS
+    # Dawn heard out, the wizard fight (and its eight guards) waits for
+    # level 8 (seed 3, 2026-12-12: wiped by the guards at 5/5/2/5).
+    nb["canvassed"][str(discovery.DAWN_MAP)] = [False, False, False]
+    assert _gated(party, Goal.DIG_EXOTICS) != Goal.DAWN_WIZARDS
+    for m in party.members:
+        m.level = discovery.DAWN_FIGHT_LEVEL
+    assert _gated(party, Goal.DIG_EXOTICS) == Goal.DAWN_WIZARDS
     discovery.learn(nb, "<DIG> ON ISLES", "DAWN")
     assert _gated(party, Goal.DIG_EXOTICS) == Goal.DIG_EXOTICS
 

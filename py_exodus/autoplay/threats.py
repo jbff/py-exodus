@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 
 from py_exodus.autoplay.policy import POLICY
 from py_exodus.constants import Direction
-from py_exodus.entities.party import headwind
+from py_exodus.entities.party import headwind, objects_on
 
 SEA_MONSTERS = frozenset({"pirate", "serpent", "squid"})
 _CARDINALS = (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)
@@ -142,6 +142,30 @@ class Move:
     direction: Direction | None = None
 
 
+def pirate_chase_step(
+    gmap, pirate: tuple[int, int], party_at: tuple[int, int], blocked=frozenset()
+) -> tuple[int, int]:
+    """Where a pirate stands after its move toward a party at ``party_at``:
+    LairWare MoveMonsters (``OverworldScreen._lw_monster_step``) tries the
+    diagonal step toward the party, then the vertical, then the horizontal,
+    onto water only and not onto ``blocked`` (parked ships, horses and
+    chests: ``_lw_monster_terrain_ok``); else it stays."""
+    w, h = gmap.width, gmap.height
+    dx = wrap_delta(pirate[0], party_at[0], w)
+    dy = wrap_delta(pirate[1], party_at[1], h)
+    dx, dy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
+    for sx, sy in ((dx, dy), (0, dy), (dx, 0)):
+        if sx == 0 and sy == 0:
+            continue
+        t = ((pirate[0] + sx) % w, (pirate[1] + sy) % h)
+        if t == pirate or t == party_at or t in blocked:
+            continue
+        tile = gmap.get_tile(*t)
+        if str(getattr(tile, "name", tile)).lower() == "water":
+            return t
+    return pirate
+
+
 def foot_escape(
     gmap, party, pos: tuple[int, int], threats: Threats, can_enter, prefer_engage: bool,
     rank=None,
@@ -153,6 +177,14 @@ def foot_escape(
     next to the lane pirate (engage next turn) when ``prefer_engage``; else
     step to the safe tile farthest from the lane pirates; else the least bad
     step.
+
+    A pirate moves before it fires (on foot the monsters act every turn),
+    so a tile is judged by the lanes of the pirate where its chase step
+    will take it (``pirate_chase_step``), not where it is now. Judged by
+    the pirate's present place, a party beside Moon (seed 5, discovery,
+    2026-12-11) stepped north and south along the shore with the ship
+    shadowing it one row behind, under fire every turn until it wiped,
+    when two steps inland were out of range.
     """
     w, h = threats.width, threats.height
     lane_p = threats.lane_pirates(pos) or threats.pirates
@@ -160,6 +192,13 @@ def foot_escape(
         n = ((pos[0] + d.dx) % w, (pos[1] + d.dy) % h)
         if n in threats.pirates:
             return Move("attack", d)
+    # Lanes that are not a pirate's (a dragon's breath): judged as now.
+    other_lanes = threats.lanes.difference(*threats.pirate_lanes.values())
+    objs = objects_on(party, gmap) if threats.pirates else []
+    blocked = frozenset((o.get("x"), o.get("y")) for o in objs)
+    # Stepping onto the party's own ship boards it (the dash to the frigate
+    # past a pirate, test_autoplay_fawn_pace): never a fight on foot.
+    ships = frozenset((o.get("x"), o.get("y")) for o in objs if o.get("tile") == "frigate")
     best: tuple[tuple, Direction] | None = None
     for d in _CARDINALS:
         n = ((pos[0] + d.dx) % w, (pos[1] + d.dy) % h)
@@ -170,6 +209,17 @@ def foot_escape(
             n[0] == p[0] or n[1] == p[1] for p in lane_p if manhattan(w, h, n, p) == 1
         )
         unsafe = threats.unsafe_end(n)
+        if threats.pirates and not (engage and prefer_engage):
+            moved = [pirate_chase_step(gmap, p, n, blocked) for p in threats.pirates]
+            dmin = min((manhattan(w, h, n, m) for m in moved), default=99)
+            unsafe = (
+                n in threats.squid_engage
+                or n in other_lanes
+                or any(n in lane_tiles_for(w, h, m, gmap) for m in moved)
+                # A pirate that steps up beside the party starts a fight:
+                # only when the party would close to fight anyway.
+                or (dmin <= 1 and not prefer_engage and n not in ships)
+            )
         # ``rank(tile)``: lower is better, e.g. the walk on to a pirate the
         # party is hunting. Breaking ties back the way it came undid the
         # hunt's progress every turn (batch 1c7525f seed 2).

@@ -217,6 +217,10 @@ GEM_PRICE = 75
 CANVASS_LEVEL = 3
 FAR_LEVEL = 6
 DAWN_LEVEL = 5
+#: Attacking a dig wizard in Dawn calls the guards (eight of them): at 5
+#: the party lived through it in seed 5 and wiped in seed 3 (2026-12-12),
+#: so the fight waits for a stronger party than the talking does.
+DAWN_FIGHT_LEVEL = 8
 
 
 # --- the notebook ----------------------------------------------------------
@@ -644,7 +648,7 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
     if goal == Goal.DIG_EXOTICS:
         if has(nb, "exotics", "dig", "dig_isles"):
             return goal
-        if has(nb, "dig") and nb["dawn_fights"] < 2 and _second_level(party) >= DAWN_LEVEL:
+        if has(nb, "dig") and nb["dawn_fights"] < 2 and _second_level(party) >= DAWN_FIGHT_LEVEL:
             return _find(party, nb, DAWN_MAP, Goal.DAWN_WIZARDS)  # the corner wizard: dig where?
         if has(nb, "dawn") and str(DAWN_MAP) not in nb["canvassed"] and _second_level(party) >= DAWN_LEVEL:
             return _find(party, nb, DAWN_MAP, Goal.DAWN_WIZARDS)

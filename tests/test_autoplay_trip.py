@@ -135,6 +135,30 @@ def test_foot_escape_attacks_an_adjacent_pirate():
     assert move.key == "attack" and move.direction == Direction.NORTH
 
 
+def test_foot_escape_walks_inland_from_a_shadowing_pirate(sosaria):
+    """Discovery seed 5 (2026-12-11): beside Moon's gate (6, 13) a pirate in
+    the water at x=4 followed the party up and down the shore, a row behind,
+    and fired after each move. Judged by the pirate's present place, north
+    and south looked safe and east (still in its row) did not, so the party
+    stepped (6, 11) <-> (6, 10) until it wiped. Judged by where the chase
+    step takes the pirate, inland is the way out."""
+    from py_exodus.autoplay.threats import pirate_chase_step
+
+    party = _make_party(level=4)
+    can_enter = lambda x, y: can_move_to(sosaria, x, y, Transport.FOOT, party=party)
+    pos, pirate = (6, 11), (4, 11)
+    th = compute_threats(sosaria, party, [_pirate(*pirate)])
+    assert th.in_lane(pos)
+    # The old choice, north to (6, 10), only brings the pirate up to (4, 10).
+    assert pirate_chase_step(sosaria, pirate, (6, 10)) == (4, 10)
+    move = foot_escape(sosaria, party, pos, th, can_enter, prefer_engage=False)
+    assert move.key == "move" and move.direction == Direction.EAST
+    # One more step east and no water tile in reach has a lane on the party.
+    nxt = (8, 11)
+    moved = pirate_chase_step(sosaria, (4, 11), nxt)
+    assert nxt not in lane_tiles_for(64, 64, moved, sosaria)
+
+
 def test_ship_escape_sails_out_of_the_lane_any_open_way():
     """LairWare ships have no heading: any direction the wind allows."""
     party = _make_party(level=5, transport=Transport.SHIP)
@@ -314,6 +338,25 @@ def _overworld(asset_mgr, party):
     ow.creatures = []
     sm.set_screen(ow)
     return sm, ow
+
+
+@pytest.mark.parametrize("food, fawn", [(70, False), (20, True)])
+def test_food_run_skips_fawn_while_the_island_holds_food_back(pygame_setup, asset_mgr, food, fawn):
+    """Discovery seed 4 (2026-12-11): Fawn's gate (30, 2) is on the Exotic
+    island, where the planner holds food back from a party without the
+    Exotics and 100 food or more. Sailing for Fawn's grocer turned BUY_FOOD
+    off within four tiles of the island and on again away from it, each
+    step, until pirates sank the hovering party. Fawn is a food town only
+    while the goal would still be BUY_FOOD inside it."""
+    party = _make_party(level=3, gold=600, x=45, y=19)
+    for m in party.members:
+        m.food = food  # 4 x 70 = 280: hungry, yet the island's 100 or more
+    sm, ow = _overworld(asset_mgr, party)
+    ctrl = AutoPlayController(enabled=True)
+    living = [m for m in party.members if not m.is_dead()]
+    dest, _enter = ctrl._destination_for(sm, ow, ow.game_map, party, party.x, party.y, Goal.BUY_FOOD, living, 0)
+    assert ((30, 2) in dest.tiles) is fawn
+    assert (46, 19) in dest.tiles  # Britain's grocer is always one
 
 
 def test_controller_never_rests_in_a_pirate_lane(pygame_setup, asset_mgr):

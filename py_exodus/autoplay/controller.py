@@ -135,6 +135,11 @@ _CHEST_GAP_MOVES = 8
 # wait or creature in the way that the first replan already covers.
 _TRIP_STILL_TURNS = 60
 _BLOCK_TURNS = 40  # a refused threatened tile stays barred this long
+# A trip that has paced between two tiles this many turns (a pirate in an
+# inlet re-aiming at each step it wants) walks on through the lanes for
+# _LANE_PUSH_TURNS turns, if the party is not low on HP.
+_BOUNCE_TURNS = 16
+_LANE_PUSH_TURNS = 6
 # The whirlpool and a parked ship (batch 67c0de5 b5 seed 44). LairWare
 # WhirlPool (UltimaMain.c:2959-3013) moves it one tile, in any of eight
 # directions, every 4th key-wait poll: about one move per 4 autoplay turns
@@ -545,6 +550,8 @@ class AutoPlayController:
         self._whirl_reboard_until = 0
         self._trip_stuck = 0
         self._trip_still = 0  # turns on one tile; only a move resets it
+        self._trip_recent: deque[tuple[int, int]] = deque(maxlen=_BOUNCE_TURNS)
+        self._lane_push_until = 0  # _ow_turn the push through the lanes ends
         self._cure_latch = None  # the dungeon state whose poison went dire
         self._cure_mode = False
         self._trip_last_pos: tuple[int, int] | None = None
@@ -2197,6 +2204,8 @@ class AutoPlayController:
 
         if not th.unsafe_end(pos):
             return None
+        if not on_ship and self._lane_push() and not party_has_low_hp(party):
+            return None  # pushing on past a pirate that paced the trip
         # A few steps from the town gate the trip is walking into
         # (batch 0442fe7 seed 128: the escape stepped off the lane at (8, 44)
         # beside the gate at (7, 44), the trip stepped back, and so on for
@@ -2530,13 +2539,16 @@ class AutoPlayController:
             del self._blocked_tiles[t]
         return set(self._blocked_tiles)
 
+    def _lane_push(self) -> bool:
+        return self._ow_turn < self._lane_push_until
+
     def _monster_avoid(self, screen, party, px: int, py: int, goal: Goal, living) -> set[tuple[int, int]]:
         """Soft avoid tiles for path planning (hard threats come from _threats)."""
         gmap = screen.game_map
         cur_map_id = self._screen_map_id(screen, party)
         avoid: set[tuple[int, int]] = set()
         th = self._threats
-        if th is not None:
+        if th is not None and not self._lane_push():
             avoid |= th.hard_avoid()
         avoid |= self._active_blocks()
         creatures = getattr(screen, "creatures", []) or []
@@ -3444,9 +3456,15 @@ class AutoPlayController:
 
         if goal == Goal.BUY_FOOD:
             dawn = self._dawn_open(screen)
+            # Fawn sits on the Exotic island, where the planner holds food
+            # back (a party digging there): sailing for its grocer turned
+            # the goal off within four tiles and the ship turned back, then
+            # on again, off Fawn under pirate fire (discovery seed 4,
+            # 2026-12-11). Only a grocer the goal still wants inside.
+            fawn_ok = self._eval_goal(party, 12) == Goal.BUY_FOOD
             portals = {
                 (i[0], i[1]) for mid, i in _FOOD_TOWNS.items()
-                if (mid != 11 or dawn) and mid != _MAP_DEATH_GULCH
+                if (mid != 11 or dawn) and mid != _MAP_DEATH_GULCH and (mid != 12 or fawn_ok)
             }
             if (
                 cur_map_id == 0
@@ -3761,6 +3779,20 @@ class AutoPlayController:
             self._trip_stuck = 0
             self._trip_still = 0
         self._trip_last_pos = pos
+        # Pacing between two tiles: discovery seed 4 (2026-12-12) walked
+        # (12, 8) <-> (11, 8) for 2,500 turns, on the only way to Moon past
+        # a pirate in the inlet at (11-12, 12). Each step the trip wanted
+        # was in the lane of the pirate's tile, and the pirate moved across
+        # one tile to the other each turn. A shot or two on the way past
+        # beats starving.
+        self._trip_recent.append(pos)
+        if (
+            len(self._trip_recent) == _BOUNCE_TURNS
+            and len(set(self._trip_recent)) == 2
+            and not party_has_low_hp(party)
+        ):
+            self._lane_push_until = self._ow_turn + _LANE_PUSH_TURNS
+            self._trip_recent.clear()
 
         plan = self._trip
         # A finished gate hop: we stand on the destination site.
@@ -5700,7 +5732,7 @@ class AutoPlayController:
         nb = discovery.notebook(party)
         if nb is None or discovery.has(nb, "dig_isles") or not discovery.has(nb, "dig"):
             return None
-        if discovery._second_level(party) < discovery.DAWN_LEVEL:
+        if discovery._second_level(party) < discovery.DAWN_FIGHT_LEVEL:
             return None  # too weak for a wizard and Dawn's guards: later
         spoken = {tuple(t) for t in discovery.talked(nb, discovery.DAWN_MAP)}
         if discovery.DAWN_WIZARD_CORNER in spoken:
