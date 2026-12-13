@@ -552,6 +552,8 @@ class AutoPlayController:
         self._trip_still = 0  # turns on one tile; only a move resets it
         self._trip_recent: deque[tuple[int, int]] = deque(maxlen=_BOUNCE_TURNS)
         self._lane_push_until = 0  # _ow_turn the push through the lanes ends
+        self._fire_last = None  # the foot tile the last turn ended on in a lane
+        self._fire_no_yield = False  # caught standing in a lane: run or engage
         self._cure_latch = None  # the dungeon state whose poison went dire
         self._cure_mode = False
         self._trip_last_pos: tuple[int, int] | None = None
@@ -1335,6 +1337,9 @@ class AutoPlayController:
             escape_key = self._threat_escape(state_machine, screen, party, px, py)
             if escape_key is not None:
                 return escape_key
+        else:
+            self._fire_last = None
+            self._fire_no_yield = False
 
         # A member out of food is fed from the others first (seed 3), the
         # dead included, so a raised member does not starve again at once.
@@ -2199,6 +2204,20 @@ class AutoPlayController:
         pos = (px, py)
         on_ship = party.transport == Transport.SHIP
 
+        # Under fire on foot, a party runs or engages; it never stays put in
+        # a lane (user ruling 2026-12-13). Two turns running on one tile in
+        # a pirate's lane (a heal cast on Moon's gate, the trip's goal gone)
+        # end the yielding to the trip below until a turn ends out of the
+        # lanes (discovery seed 2, 0cba411: a level 3 party on Moon's gate
+        # with two pirates offshore, wiped in 12 turns).
+        under_fire = not on_ship and bool(th.pirates) and th.unsafe_end(pos)
+        if not under_fire:
+            self._fire_no_yield = False
+        elif self._fire_last == pos:
+            self._fire_no_yield = True
+        self._fire_last = pos if under_fire else None
+        no_yield = self._fire_no_yield
+
         # The trip's moongate is open right now and one step away: take it,
         # lane or not; the gate carries the party out of reach. Escaping
         # the lane instead missed every opening (live trace 2026-11-22:
@@ -2260,7 +2279,7 @@ class AutoPlayController:
 
         if not th.unsafe_end(pos):
             return None
-        if not on_ship and self._lane_push() and not party_has_low_hp(party):
+        if not on_ship and not no_yield and self._lane_push() and not party_has_low_hp(party):
             return None  # pushing on past a pirate that paced the trip
         # A few steps from the town gate the trip is walking into
         # (batch 0442fe7 seed 128: the escape stepped off the lane at (8, 44)
@@ -2271,6 +2290,7 @@ class AutoPlayController:
         # turns there for thousands of steps (batch 2eacc2d seeds 131-138).
         if (
             not on_ship
+            and not no_yield
             and plan is not None
             and plan.legs
             and plan.legs[0].action == "ARRIVE"
@@ -6032,7 +6052,12 @@ class AutoPlayController:
                 if key is not None:
                     self._disc_sub = Subgoal("CURING POISON", f"At: A Known Fountain, Level {st.z + 1}")
                     return key
-                leave = True
+                # No cure here: poison takes a point a turn, so a member with
+                # HP to spare clears on (discovery seed 2: a level 25 party,
+                # broke, left every visit at the first poisoning and never
+                # earned the gold for a healer; it starved).
+                m = party.members[poisoned - 1]
+                leave = m.hp < 300 or m.hp * 10 < m.max_hp * 7
         if not leave:
             retreating = _should_retreat(self, party, living)
             hurt = retreating or any(m.max_hp > 0 and m.hp * 10 < m.max_hp * 7 for m in living)
