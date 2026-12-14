@@ -155,7 +155,7 @@ def test_post_cards_raid_gold_target_uses_return_trip_max_gold_not_cap():
         m.cards = [1, 1, 1, 1]
         m.marks = [1, 1, 1, 1]
     expected_trip = planner.return_trip_gold(p)
-    assert expected_trip > 9000
+    assert expected_trip > 6000  # capped at RETURN_TRIP_MAX_GOLD (8,500, user 2026-12-14)
     expected = min(expected_trip + planner.RAID_TRIP_MARGIN, planner.RETURN_TRIP_MAX_GOLD)
     assert POLICY.raid_gold_target(p, 9000) == expected
 

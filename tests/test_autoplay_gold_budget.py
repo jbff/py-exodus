@@ -89,12 +89,13 @@ def _spread(party, total: int) -> None:
 
 def test_a_return_trip_saves_up_to_the_new_budget():
     party = _party()
-    assert RETURN_TRIP_MAX_GOLD == 20000
+    assert RETURN_TRIP_MAX_GOLD == 8500
     assert return_trip_cost(party) > RETURN_TRIP_MAX_GOLD  # the whole plan left
     most_extras = SHRINE_RESERVE + 4 * AMBROSIA_ENTRY_FOOD * 6 // 5 + 50 * AMBROSIA_RETURN_KEYS
     trip = return_trip_gold(party)
     # Fed and keyed: only the reserve on top of the capped stats.
-    assert trip == RETURN_TRIP_MAX_GOLD - 500 - most_extras + SHRINE_RESERVE == 18140
+    assert trip == RETURN_TRIP_MAX_GOLD - 500 - most_extras + SHRINE_RESERVE
+    assert trip > 6000  # ~6,200 of shrine points a trip (user 2026-12-14: smaller trips)
     # The raids stop past it, within the budget cap.
     assert raid_gold_target(party, RAID_GOLD_CAP) == trip + RAID_TRIP_MARGIN
     assert trip + RAID_TRIP_MARGIN <= RETURN_TRIP_MAX_GOLD

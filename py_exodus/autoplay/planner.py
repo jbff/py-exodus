@@ -269,7 +269,11 @@ SHRINE_RESERVE = 150  # gold kept back on every donation
 # for a plan of ~34,000 gold (bulkkeys2-smoke seeds 1, 20). 20,000 is about
 # two trips of it, and stays well under what four purses spread to
 # GOLD_SPREAD_KEEP hold (4 x 8,300), so no chest gold meets the 9,999 cap.
-RETURN_TRIP_MAX_GOLD = 20000
+# User 2026-12-14: smaller trips again. The 20,000 was sized for Death Gulch
+# raids (removed 2026-12-09); a level-25 discovery party with every card,
+# mark and Exotic sat on 10,944 gold saving for it. 8,500 leaves ~6,200 of
+# shrine points a trip after food and keys: 5-6 trips a game, as before.
+RETURN_TRIP_MAX_GOLD = 8500
 
 
 def next_shrine_goal(
