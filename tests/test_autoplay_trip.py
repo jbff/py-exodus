@@ -420,6 +420,23 @@ def test_lane_guard_refuses_backing_along_a_lane(pygame_setup, asset_mgr):
     assert (party.x - 1, party.y) in ctrl._active_blocks()
 
 
+def test_discovery_takes_a_lane_step_the_route_cannot_avoid(pygame_setup, asset_mgr):
+    """Discovery (user 2026-12-14): a healthy party takes a step into a
+    pirate's lane and moves on; badly hurt, it still refuses. (The
+    walkthrough keeps the 2026-11-21 rule: the step above is refused.)"""
+    party = _make_party(level=3)
+    sm, ow = _overworld(asset_mgr, party)
+    ctrl = AutoPlayController(enabled=True)
+    ctrl._threats = compute_threats(ow.game_map, party, [_pirate(party.x + 2, party.y)])
+    assert ctrl._lane_guard(sm, pygame.K_LEFT) == pygame.K_SPACE  # walkthrough: backing along a lane
+    ctrl._blocked_tiles.clear()
+    ctrl.discovery = True
+    assert ctrl._lane_guard(sm, pygame.K_LEFT) == pygame.K_LEFT
+    for m in party.members:
+        m.hp = max(1, m.max_hp // 5)
+    assert ctrl._lane_guard(sm, pygame.K_LEFT) == pygame.K_SPACE
+
+
 def test_dead_member_without_exotics_does_not_pin_dig_exotics():
     """Seed-1 smoke stall: a dead member can't dig, so the goal moves on once
     every LIVING member holds exotic weapon and armor."""

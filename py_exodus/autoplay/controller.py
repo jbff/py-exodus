@@ -2359,6 +2359,17 @@ class AutoPlayController:
             return None
         if not on_ship and not no_yield and self._lane_push() and not party_has_low_hp(party):
             return None  # pushing on past a pirate that paced the trip
+        if (
+            self.discovery and not on_ship and not no_yield and not party_has_low_hp(party)
+            and th.lane_pirates(pos)
+        ):
+            # Discovery (user 2026-12-14): a healthy party in a pirate's
+            # lane keeps going with the trip, through and beyond or on to
+            # the pirate; stepping back out undid it, the trip stepped back
+            # in, and so on until the party died (100-seed batch 053686b:
+            # seeds 2, 3, 19, 49). It still steps out when hurt, or when it
+            # ends two turns on one lane tile (no_yield).
+            return None
         # A few steps from the town gate the trip is walking into
         # (batch 0442fe7 seed 128: the escape stepped off the lane at (8, 44)
         # beside the gate at (7, 44), the trip stepped back, and so on for
@@ -2668,6 +2679,12 @@ class AutoPlayController:
                 manhattan(w, h, dest, p) < manhattan(w, h, here, p)
                 for p in th.lane_pirates(dest)
             ):
+                return key
+            # Discovery (user 2026-12-14): the route already goes round the
+            # lanes where it can; where it can't, a party that can take a
+            # broadside takes the step and moves on (the escape lets it, see
+            # _threat_escape). Only lingering in a lane kills.
+            if self.discovery and healthy and th.lane_pirates(dest):
                 return key
             return self._blocked_elsewhere(dest)
         if dest in th.squid_engage:
