@@ -360,10 +360,16 @@ def waits_for_gem(nb: dict, map_id: int) -> bool:
     return z is not None and not level_peered(nb, map_id, z)
 
 
-def clear_target(party: Party, nb: dict, here: int | None = None) -> int | None:
-    """The dungeon to clear next: the one the party is in, else the nearest
-    known one with levels left at its strength (one waiting for a gem only
-    while a gem is held)."""
+def clear_target(
+    party: Party, nb: dict, here: int | None = None, keep: int | None = None,
+) -> int | None:
+    """The dungeon to clear next: the one the party is in, else ``keep``
+    (the one it set out for) while it still has levels left, else the
+    nearest known one with levels left at its strength (one waiting for a
+    gem only while a gem is held). Without ``keep`` the nearest was worked
+    out afresh each step: two dungeons about as near, one by foot and one by
+    ship, and the party stepped to and fro outside Britain for ~830 turns
+    (user trace 2026-12-14)."""
     from py_exodus.autoplay.discovery import PLACES, gems_held
 
     depth = clear_depth(party)
@@ -373,6 +379,8 @@ def clear_target(party: Party, nb: dict, here: int | None = None) -> int | None:
     left = [m for m in DUNGEONS if clearable(nb, m, depth) and (gems or not waits_for_gem(nb, m))]
     if not left:
         return None
+    if keep in left:
+        return keep
     px, py = party.x, party.y
     return min(left, key=lambda m: (abs(PLACES[m][0] - px) + abs(PLACES[m][1] - py), m))
 

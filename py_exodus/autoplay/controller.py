@@ -6463,7 +6463,8 @@ class AutoPlayController:
         if goal == Goal.CLEAR_DUNGEON:
             from py_exodus.autoplay import dungeon_knowledge as dk
 
-            target = dk.clear_target(party, nb)
+            target = dk.clear_target(party, nb, keep=self.__dict__.get("_clear_goal"))
+            self._clear_goal = target
             if target is not None:
                 return self._portal_dest(sm, screen, {discovery.PLACES[target]}, f"clear_{target}")
         if goal == Goal.BUY_GEMS:

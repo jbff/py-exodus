@@ -182,3 +182,23 @@ def test_a_discovery_raid_takes_the_known_tier():
         assert dr.select_raid_tier(party) is want  # the walkthrough as before
     finally:
         mod.all_own_exotics = orig
+
+
+def test_the_dungeon_set_out_for_is_kept():
+    """User trace 2026-12-14: the nearest dungeon to clear, worked out afresh
+    each step, flipped between two outside Britain (one by foot, one by
+    ship) for ~830 turns. The one set out for is kept while it has levels
+    left."""
+    from py_exodus.autoplay import discovery
+
+    party = batch.build_party()
+    for m in party.members:
+        m.level = 10
+    nb = discovery.new_notebook()
+    nb["places"] = list(dk.DUNGEONS)
+    a, b = dk.DUNGEONS[0], dk.DUNGEONS[1]
+    nearest = dk.clear_target(party, nb)
+    other = b if nearest == a else a
+    assert dk.clear_target(party, nb, keep=other) == other
+    nb.setdefault("dexhausted", {})[str(other)] = 7  # nothing left there
+    assert dk.clear_target(party, nb, keep=other) == nearest
