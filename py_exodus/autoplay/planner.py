@@ -551,6 +551,12 @@ def rod_plan(party: Party, mark_idx: int) -> tuple | None:
     # dungeon at 0 food).
     if any(x.food < 10 for x in living):
         return ("off", n)
+    # Waiting heals no poison, and the poison takes HP each turn about as
+    # fast as a Sanctu on regained MP gives it back: discovery seed 2
+    # (acf3931) waited 13,000 turns on the Mark of the Snake's rod with
+    # three members poisoned, until they died. Off: a cure first.
+    if any(x.status == Status.POISONED for x in living):
+        return ("off", n)
     if POLICY.rod_healers(party):
         return ("wait", n)
     # Party.age: +1 HP every 10th tick, a ration every 10 ticks: about

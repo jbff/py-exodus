@@ -901,3 +901,24 @@ def test_a_spare_bow_held_after_a_fight_is_put_away_in_a_dungeon(am):
         ctrl.step(sm)
     assert fighter.weapon == WeaponType.EXOTIC
     assert fighter.weapons[WeaponType.BOW] == 1
+
+
+def test_no_wait_on_a_rod_with_a_member_poisoned():
+    """Discovery seed 2 (acf3931): with a healer's MP coming back the party
+    waited on the Mark of the Snake's rod for 13,000 turns while three
+    members were poisoned; the poison took HP as fast as the heals gave it,
+    and they died. Waiting heals no poison: with anyone poisoned, off."""
+    from py_exodus.autoplay import batch
+    from py_exodus.autoplay.planner import rod_plan
+    from py_exodus.autoplay.policy import POLICY
+
+    party = batch.build_party()
+    for m in party.members:
+        m.level, m.marks = 10, [1, 1, 0, 1]
+        m.max_hp, m.hp, m.food = 1000, 400, 300
+        m.mp = 0
+        m.max_mp = max(m.max_mp, 25)
+    assert POLICY.rod_healers(party)
+    assert rod_plan(party, 2)[0] == "wait"
+    party.members[0].status = Status.POISONED
+    assert rod_plan(party, 2)[0] == "off"
