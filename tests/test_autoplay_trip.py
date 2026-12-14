@@ -416,21 +416,19 @@ def test_lane_guard_refuses_backing_along_a_lane(pygame_setup, asset_mgr):
     sm, ow = _overworld(asset_mgr, party)
     ctrl = AutoPlayController(enabled=True)
     ctrl._threats = compute_threats(ow.game_map, party, [_pirate(party.x + 2, party.y)])
+    for m in party.members:  # badly hurt: a healthy party takes the step (user 2026-12-14)
+        m.hp = max(1, m.max_hp // 5)
     assert ctrl._lane_guard(sm, pygame.K_LEFT) == pygame.K_SPACE
     assert (party.x - 1, party.y) in ctrl._active_blocks()
 
 
-def test_discovery_takes_a_lane_step_the_route_cannot_avoid(pygame_setup, asset_mgr):
-    """Discovery (user 2026-12-14): a healthy party takes a step into a
-    pirate's lane and moves on; badly hurt, it still refuses. (The
-    walkthrough keeps the 2026-11-21 rule: the step above is refused.)"""
+def test_a_healthy_party_takes_a_lane_step_the_route_cannot_avoid(pygame_setup, asset_mgr):
+    """User 2026-12-14: a healthy party takes a step into a pirate's lane
+    and moves on, in either mode; badly hurt, it still refuses."""
     party = _make_party(level=3)
     sm, ow = _overworld(asset_mgr, party)
     ctrl = AutoPlayController(enabled=True)
     ctrl._threats = compute_threats(ow.game_map, party, [_pirate(party.x + 2, party.y)])
-    assert ctrl._lane_guard(sm, pygame.K_LEFT) == pygame.K_SPACE  # walkthrough: backing along a lane
-    ctrl._blocked_tiles.clear()
-    ctrl.discovery = True
     assert ctrl._lane_guard(sm, pygame.K_LEFT) == pygame.K_LEFT
     for m in party.members:
         m.hp = max(1, m.max_hp // 5)
@@ -1541,8 +1539,10 @@ def test_pirate_capture_escape_keeps_its_progress(pygame_setup, asset_mgr):
     ctrl._move_toward_off_lanes(sm, gmap, party, (6, 32), {(6, 29)}, th)
     assert keys[-1] == _DIR_TO_KEY[Direction.NORTH]  # the one way on
     party.x, party.y = 6, 31
-    ctrl._threat_escape(sm, ow, party, 6, 31)
-    assert keys[-1] == _DIR_TO_KEY[Direction.EAST]  # on toward (6, 29), not back
+    # Healthy in the lane: the escape leaves the party to the capture, which
+    # goes on toward (6, 29) (user 2026-12-14: take the hit and move on).
+    assert ctrl._threat_escape(sm, ow, party, 6, 31) is None
+    assert keys[-1] == _DIR_TO_KEY[Direction.NORTH]
 
 
 def test_buying_trip_keys_never_drops_a_capped_trip_back_to_raiding():

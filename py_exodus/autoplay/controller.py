@@ -229,6 +229,15 @@ def party_has_low_hp(party) -> bool:
     """Any living member under 40% HP: too weak to pick a fight."""
     return any(not m.is_disabled() and m.max_hp > 0 and m.hp * 10 < m.max_hp * 4 for m in party.members)
 
+def _takes_broadsides(party, n: int = 2) -> bool:
+    """Every living member can take ``n`` broadsides (``_BROADSIDE_MAX``
+    each): such a party may cross a pirate's lane and move on. "Healthy"
+    (40% HP) was not enough: walkthrough seeds 50 and 92 (2026-12-14) at
+    74 and 33 HP stayed in a lane and lost three members to two hits."""
+    living = [m for m in party.members if not m.is_disabled()]
+    return bool(living) and all(m.hp > n * _BROADSIDE_MAX for m in living)
+
+
 _MAP_SOSARIA = 0
 _DRAGON_CHASE_LEVEL = 8  # the grind leaves dragons alone below this
 # A party this strong walks up to pirates and fights them from land.
@@ -2360,10 +2369,10 @@ class AutoPlayController:
         if not on_ship and not no_yield and self._lane_push() and not party_has_low_hp(party):
             return None  # pushing on past a pirate that paced the trip
         if (
-            self.discovery and not on_ship and not no_yield and not party_has_low_hp(party)
+            not on_ship and not no_yield and _takes_broadsides(party)
             and th.lane_pirates(pos)
         ):
-            # Discovery (user 2026-12-14): a healthy party in a pirate's
+            # User 2026-12-14: a healthy party in a pirate's
             # lane keeps going with the trip, through and beyond or on to
             # the pirate; stepping back out undid it, the trip stepped back
             # in, and so on until the party died (100-seed batch 053686b:
@@ -2680,11 +2689,11 @@ class AutoPlayController:
                 for p in th.lane_pirates(dest)
             ):
                 return key
-            # Discovery (user 2026-12-14): the route already goes round the
-            # lanes where it can; where it can't, a party that can take a
-            # broadside takes the step and moves on (the escape lets it, see
-            # _threat_escape). Only lingering in a lane kills.
-            if self.discovery and healthy and th.lane_pirates(dest):
+            # User 2026-12-14: the route already goes round the lanes where
+            # it can; where it can't, a party that can take two broadsides
+            # (_takes_broadsides) takes the step and moves on (the escape lets it, see _threat_escape).
+            # Only lingering in a lane kills.
+            if th.lane_pirates(dest) and _takes_broadsides(party):
                 return key
             return self._blocked_elsewhere(dest)
         if dest in th.squid_engage:
