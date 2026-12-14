@@ -6058,7 +6058,8 @@ class AutoPlayController:
         log = getattr(screen, "text_log", None)
         if log is not None:
             log.add_message(f"Noted: {note}")
-        self._disc_toast(party, "Learned", note, where)
+        if tile != DungeonTile.WIND_TRAP:  # winds: the log line only (user 2026-12-14)
+            self._disc_toast(party, "Learned", note, where)
 
     def _disc_taster(self, screen, party, cur_tile) -> int | None:
         """Who drinks first from a fountain not known yet (1-based), or 0:

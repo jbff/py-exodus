@@ -505,3 +505,19 @@ def test_britain_outfits_before_the_pub(am):
             break
     assert armed_at is not None
     assert pub_at is None or armed_at < pub_at
+
+
+def test_the_notebook_puts_strange_winds_on_one_line():
+    """User 2026-12-14: the winds were a line each; they are one line per
+    dungeon, by level (routes avoid them all the same)."""
+    from py_exodus.ui import notebook
+
+    nb = discovery.new_notebook()
+    nb["places"] = [14]
+    nb["dlearned"] = {"14": {"3,5,1": "WIND_TRAP", "8,8,1": "WIND_TRAP", "2,2,3": "WIND_TRAP",
+                             "4,4,2": "FOUNTAIN_HEAL"}}
+    (name, lines), = notebook.dungeon_blocks(nb)
+    texts = [t for _k, t, _a in lines]
+    assert "Strange winds: level 2 [3,5] [8,8], level 4 [2,2]" in texts
+    assert sum("wind" in t.lower() for t in texts) == 1
+    assert "A fountain that heals" in texts

@@ -210,9 +210,16 @@ def dungeon_blocks(nb: dict) -> list[Block]:
             lines.append(("line", f"Levels cleared: {', '.join(map(str, cleared))}", ""))
         if peered:
             lines.append(("line", f"Levels peered: {', '.join(map(str, peered))}", ""))
+        winds: dict[int, list[str]] = {}
         for key, tile in sorted(book.items(), key=lambda kv: (int(kv[0].split(",")[2]), kv[0])):
             x, y, z = (int(v) for v in key.split(","))
+            if tile == "WIND_TRAP":  # one line for them all (user 2026-12-14); routes avoid them
+                winds.setdefault(z + 1, []).append(f"[{x},{y}]")
+                continue
             lines.append(("fact", cap(dk.LEARNED_TEXT.get(tile, tile.lower())), f"(level {z + 1} [{x},{y}])"))
+        if winds:
+            lines.append(("fact", "Strange winds: " + ", ".join(
+                f"level {z} {' '.join(spots)}" for z, spots in sorted(winds.items())), ""))
         if not lines:
             entered = str(mid) in nb.get("dseen", {})
             lines.append(("dim", "Nothing found yet" if entered else "Not yet entered", ""))
