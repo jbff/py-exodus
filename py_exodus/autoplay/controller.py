@@ -4599,6 +4599,12 @@ class AutoPlayController:
     _grind_dead = 0
 
     def _grind_local(self, state_machine, screen, gmap, party, px, py, living) -> int:
+        # A push through the lanes (_trip_drive) is for a trip; its turns
+        # count only on trip turns, so a grind under one went on pushing for
+        # good (discovery seed 91, 1dabee2: a pirate paced a level 1-4 party
+        # along Moon's shore while it chased orcs in the pirate's row, and
+        # the escape stood aside for 20 turns of fire).
+        self._lane_push_until = 0
         # Actively chase nearby reachable land creatures (skip if hurt,
         # unless broke & starving with no naval threat nearby so we can earn 30g for food!)
         transport = Transport.FOOT if party.transport != Transport.SHIP else Transport.SHIP
@@ -5425,7 +5431,17 @@ class AutoPlayController:
         8). Live trace 2026-11-22: the Cleric lay dead for 5,900 steps, a
         DEX-25 G set off the trap, the poisoned level-5 party met dragons
         on the way to a cure and wiped."""
-        if self._chest_opener(party) is not None:
+        opener = self._chest_opener(party)
+        if opener is not None and opener[0] == "cast":
+            return False  # Appar Unem springs no trap
+        # A hand-opened chest can blow up: the bomb costs every member up
+        # to a broadside (chests.c64_bomb_damage). A party that could not
+        # take one leaves the chest for later; chests keep (batch 1dabee2
+        # discovery seed 27: a Thief opened chests with the party at
+        # 28-49 HP on the way to resurrect, and the traps killed two).
+        if not _takes_broadsides(party, 1):
+            return True
+        if opener is not None:
             return False
         if any(m.is_disabled() for m in party.members):
             return True
@@ -5648,6 +5664,8 @@ class AutoPlayController:
         nb = discovery.notebook(party)
         if log is None or nb is None:
             return
+        # The log is one for the whole game (LogHistory, shared by every
+        # screen): read the lines added since the last look, by its count.
         logs = self.__dict__.setdefault("_disc_logs", {})
         hist = log.history
         ent = logs.get(id(hist))

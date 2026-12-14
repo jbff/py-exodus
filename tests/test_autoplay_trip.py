@@ -2553,3 +2553,36 @@ def test_a_spare_weapon_nobody_takes_doesnt_block_the_armour_hand_off(pygame_set
             break
     assert cleric.armors.get(ArmorType.CHAIN, 0) == 1 or cleric.armor == ArmorType.CHAIN
     assert fighter.weapons.get(WeaponType.DAGGER, 0) == 1
+
+
+def test_a_hurt_party_leaves_a_chest_it_would_open_by_hand(pygame_setup, asset_mgr):
+    """Batch 1dabee2 discovery seed 27: the Thief opened chests with the
+    party at 28-49 HP and the traps killed two. By hand, a chest waits until
+    every living member could take the bomb; Appar Unem opens it any time."""
+    party = _make_party(level=5)
+    for m in party.members:
+        m.mp = 0  # no Appar Unem
+    ctrl = AutoPlayController(enabled=True)
+    for m in party.members:
+        m.hp = m.max_hp
+    assert all(m.hp > 85 for m in party.members)
+    party.members[0].hp = 40
+    assert ctrl._chest_too_risky(party)
+    cleric = next(m for m in party.members if m.profession == Profession.CLERIC)
+    cleric.wisdom, cleric.max_mp, cleric.mp = 25, 25, 25
+    assert not ctrl._chest_too_risky(party)
+
+
+def test_a_grind_turn_ends_a_push_through_the_lanes(pygame_setup, asset_mgr):
+    """Discovery seed 91 (1dabee2): the push's turns count on trip turns
+    only, so a grind under one pushed for good, and the escape stood aside
+    while a pirate paced the party along Moon's shore."""
+    party = _make_party(level=3)
+    sm, ow = _overworld(asset_mgr, party)
+    ctrl = AutoPlayController(enabled=True)
+    ctrl._emit_key = lambda _sm, key, **_kw: key
+    ctrl._lane_push_until = ctrl._ow_turn + 6
+    assert ctrl._lane_push()
+    living = [m for m in party.members if not m.is_disabled()]
+    ctrl._grind_local(sm, ow, ow.game_map, party, party.x, party.y, living)
+    assert not ctrl._lane_push()
