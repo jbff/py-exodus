@@ -3151,6 +3151,11 @@ class AutoPlayController:
                 # Discovery mode: no way there now; try the next edge.
                 self.__dict__.setdefault("_disc_explore_skip", set()).add(next(iter(dest.tiles)))
                 self._disc_explore_target = None
+            elif self.discovery and dest.label.startswith("dig"):
+                # No way to this isle (batch 053686b seed 74: [8,54], inside
+                # the Castle of Death's enclosure; ~1,800 turns passed in
+                # place while thieves and orcs attacked): the next isle.
+                self.__dict__.setdefault("_disc_dig_skip", set()).add(next(iter(dest.tiles)))
 
         return self._grind_local(state_machine, screen, gmap, party, px, py, living)
 
@@ -6434,7 +6439,10 @@ class AutoPlayController:
             ),
             able[0][0],
         )
+        skip = self.__dict__.get("_disc_dig_skip", set())
         for isle in self._disc_isles:
+            if any(t in skip for t in isle):
+                continue
             left = [t for t in isle if t not in dug]
             if left:
                 tx, ty = min(left, key=lambda t: abs(t[0] - px) + abs(t[1] - py))

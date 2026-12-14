@@ -547,3 +547,21 @@ def test_a_rich_party_stocks_up_for_clearing():
     assert discovery._clear_errand(party, nb) == Goal.CLEAR_DUNGEON
     party.members[0].torches = dk.CLEAR_TORCHES  # used some: no run under way
     assert discovery._clear_errand(party, nb) == Goal.CLEAR_DUNGEON
+
+
+def test_an_isle_with_no_way_there_is_skipped():
+    """Batch 053686b seed 74: the next isle to dig was [8,54], inside the
+    Castle of Death's enclosure; no trip reached it and the party passed
+    ~1,800 turns in place under attack. An isle the trip can't reach is
+    skipped for the next."""
+    from py_exodus.autoplay.controller import AutoPlayController
+
+    party = _party()
+    nb = discovery.notebook(party)
+    nb["seen"] = "ff" * (discovery.SOSARIA_SIZE ** 2 // 8)
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._disc_isles = [[(8, 54), (8, 55)], [(20, 20)]]
+    assert ctrl._disc_dig_target(None, party, 10, 50)[:2] == (8, 54)
+    ctrl._disc_dig_skip = {(8, 54)}
+    assert ctrl._disc_dig_target(None, party, 10, 50)[:2] == (20, 20)
