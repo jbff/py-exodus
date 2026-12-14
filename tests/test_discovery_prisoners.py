@@ -1,0 +1,133 @@
+"""Discovery mode and the people who follow the party (user 2026-12-14).
+
+The followers that matter are prisoners behind locked doors (Lord British's
+guard and thieves, Montor West's two thieves). Let out to be heard, they
+trailed the party into dead ends and shut it in. Now: hear them, then
+leave (towns reset on entry, so they are behind their doors again next
+time); and if shut in for good anyway, fight rather than starve.
+"""
+from __future__ import annotations
+
+import pygame
+import pytest
+
+from py_exodus.autoplay import batch, discovery
+from py_exodus.autoplay.controller import _SHUT_IN_TURNS, AutoPlayController
+from py_exodus.screens.town import TownScreen
+from py_exodus.state_machine import StateMachine
+from tests.kit_helpers import readied_party
+
+MONTOR_WEST = 9
+LB_CASTLE = 1
+CELL_DOOR = (28, 12)  # Montor West's prison: the cell of the thief at (26, 12)
+THIEF = (26, 12)  # "<SEARCH> THE SHRINES!"
+
+
+@pytest.fixture(scope="module")
+def am():
+    return batch._assets()
+
+
+def _town(am, map_id, at):
+    party = readied_party()
+    for m in party.members:
+        m.food, m.gold = 300, 0
+    party.discovery_active = True
+    nb = discovery.notebook(party)
+    nb["places"] = list(discovery.PLACES)
+    sm = StateMachine(asset_mgr=am, audio=None)
+    ts = TownScreen(party=party, asset_mgr=am, map_id=map_id, start_x=at[0], start_y=at[1])
+    sm.set_screen(ts)
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    return ctrl, sm, ts, party, nb
+
+
+def _open_cell(ts):
+    gm = ts.game_map
+    gm.set_tile(*CELL_DOOR, gm.get_tile(30, 12))  # the floor beside it
+    thief = next(n for n in gm.npcs if (n.start_x, n.start_y) == THIEF)
+    thief.x, thief.y = 29, 12  # out into the hall
+    return thief
+
+
+def test_a_prisoner_let_out_and_heard_sends_the_party_out(pygame_setup, am):
+    ctrl, sm, ts, party, nb = _town(am, MONTOR_WEST, (30, 12))
+    gm = ts.game_map
+    assert ctrl._disc_released(sm, ts, gm, party, 30, 12, MONTOR_WEST) is None  # notes the doors
+    _open_cell(ts)
+    discovery.talked(nb, MONTOR_WEST).append(list(THIEF))
+    key = ctrl._disc_released(sm, ts, gm, party, 30, 12, MONTOR_WEST)
+    assert key is not None
+    assert ctrl._disc_sub is not None and ctrl._disc_sub.label.startswith("LEAVING")
+
+
+def test_a_prisoner_let_out_is_heard_first(pygame_setup, am):
+    ctrl, sm, ts, party, nb = _town(am, MONTOR_WEST, (30, 12))
+    gm = ts.game_map
+    ctrl._disc_released(sm, ts, gm, party, 30, 12, MONTOR_WEST)
+    _open_cell(ts)
+    assert ctrl._disc_released(sm, ts, gm, party, 30, 12, MONTOR_WEST) is None
+    assert ctrl._disc_target == THIEF
+
+
+def test_prisoners_shuffling_behind_a_shut_door_change_nothing(pygame_setup, am):
+    ctrl, sm, ts, party, nb = _town(am, MONTOR_WEST, (30, 12))
+    gm = ts.game_map
+    ctrl._disc_released(sm, ts, gm, party, 30, 12, MONTOR_WEST)
+    thief = next(n for n in gm.npcs if (n.start_x, n.start_y) == THIEF)
+    thief.x, thief.y = 27, 12  # still in his cell
+    discovery.talked(nb, MONTOR_WEST).append(list(THIEF))
+    assert ctrl._disc_released(sm, ts, gm, party, 30, 12, MONTOR_WEST) is None
+
+
+def test_shut_in_for_good_the_party_fights(pygame_setup, am):
+    """Seed 5's trap: the dead-end corridor off Lord British's gate room,
+    a guard and a thief abreast across it. No gold for the bribe."""
+    ctrl, sm, ts, party, nb = _town(am, LB_CASTLE, (21, 52))
+    gm = ts.game_map
+    ctrl._disc_released(sm, ts, gm, party, 21, 52, LB_CASTLE)  # entering: each one's pen
+    gm.set_tile(28, 18, gm.get_tile(29, 18))  # the wing's door, opened on the way in
+    guard = next(n for n in gm.npcs if (n.start_x, n.start_y) == (27, 20))
+    thief = next(n for n in gm.npcs if (n.start_x, n.start_y) == (38, 40))
+    guard.x, guard.y = 20, 52
+    thief.x, thief.y = 21, 51
+    npc_tiles = {(n.x, n.y) for n in gm.npcs}
+    keys = [ctrl._walk_out_of_town(sm, gm, party, 21, 52, npc_tiles) for _ in range(_SHUT_IN_TURNS)]
+    assert all(k == pygame.K_SPACE for k in keys[:-1])  # waiting a while first
+    assert keys[-1] == pygame.K_a
+
+
+def test_a_shopkeeper_beside_the_party_is_never_fought(pygame_setup, am):
+    """Shopkeepers follow the party too, along their counters: never a
+    prisoner let out, however long the party waits beside one."""
+    ctrl, sm, ts, party, nb = _town(am, LB_CASTLE, (21, 52))
+    gm = ts.game_map
+    ctrl._disc_released(sm, ts, gm, party, 21, 52, LB_CASTLE)
+    guard = next(n for n in gm.npcs if (n.start_x, n.start_y) == (27, 20))
+    thief = next(n for n in gm.npcs if (n.start_x, n.start_y) == (38, 40))
+    guard.x, guard.y = 20, 52
+    thief.x, thief.y = 20, 51
+    ctrl._rel_pens = {k: None for k in ctrl._rel_pens}  # as if none were penned
+    npc_tiles = {(n.x, n.y) for n in gm.npcs}
+    keys = [ctrl._walk_out_of_town(sm, gm, party, 21, 52, npc_tiles) for _ in range(2 * _SHUT_IN_TURNS)]
+    assert pygame.K_a not in keys
+
+
+def test_in_a_cell_with_its_prisoner_the_party_hears_him_and_goes(pygame_setup, am):
+    """Seed 9: in a cell with a thief let in on it. Heard, he sends it out."""
+    ctrl, sm, ts, party, nb = _town(am, MONTOR_WEST, (25, 11))
+    gm = ts.game_map
+    ctrl._disc_released(sm, ts, gm, party, 25, 11, MONTOR_WEST)
+    discovery.talked(nb, MONTOR_WEST).append(list(THIEF))
+    assert ctrl._disc_released(sm, ts, gm, party, 25, 11, MONTOR_WEST) is not None
+
+
+def test_a_guard_free_in_his_wing_is_not_a_prisoner(pygame_setup, am):
+    """Lord British's wing guard roams half the castle, its gate included:
+    the party walking in is not shut in with him."""
+    ctrl, sm, ts, party, nb = _town(am, LB_CASTLE, (21, 52))
+    gm = ts.game_map
+    ctrl._disc_released(sm, ts, gm, party, 21, 52, LB_CASTLE)
+    discovery.talked(nb, LB_CASTLE).append([27, 20])
+    assert ctrl._disc_released(sm, ts, gm, party, 21, 52, LB_CASTLE) is None

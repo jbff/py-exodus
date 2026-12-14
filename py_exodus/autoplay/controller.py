@@ -276,6 +276,7 @@ _WIND_HOLD_MAX = 20
 # drifting whirlpool), so the commitment to the wind-legal route stands.
 _WIND_GOAL_DRIFT = 4
 _WIND_DETOUR_MAX = 60
+_SHUT_IN_TURNS = 20  # turns shut in by people before discovery fights its way out
 _TOWN_DASH_STEPS = 4  # this close to a town gate, firing lanes don't block the walk in
 
 # EXODUS card panels: (x, y, bit_mask, card_letter, card_index)
@@ -554,6 +555,7 @@ class AutoPlayController:
         self._lane_push_until = 0  # _ow_turn the push through the lanes ends
         self._fire_last = None  # the foot tile the last turn ended on in a lane
         self._fire_no_yield = False  # caught standing in a lane: run or engage
+        self._shut_turns = 0  # town turns with the way out shut by people
         self._cure_latch = None  # the dungeon state whose poison went dire
         self._cure_mode = False
         self._trip_last_pos: tuple[int, int] | None = None
@@ -1433,6 +1435,10 @@ class AutoPlayController:
         if self._town_alarm(gmap, map_id):
             self._town_danger_tiles = full_danger
             return self._flee_town(state_machine, gmap, party, px, py, full_danger)
+        if self.discovery:
+            key = self._disc_released(state_machine, screen, gmap, party, px, py, map_id)
+            if key is not None:
+                return key
         # A roaming hostile (Grey's thief) can stand across every route to a
         # goal; then go anyway (second pass, roamers_ok) rather than walk out
         # and back in forever. Penned ones (shop merchants) stay avoided.
@@ -1863,6 +1869,76 @@ class AutoPlayController:
                         out.add((cx + dx, cy + dy))
         return pen_danger, roam_danger
 
+    _PEN_MAX = 30  # a cell is 9 tiles, a counter's back at most 20; Lord British's wing guard roams 417
+
+    def _disc_released(self, sm, screen, gmap, party, px, py, map_id) -> int | None:
+        """Prisoners let out: hear them, then walk out (user 2026-12-14).
+        The people who follow the party and never step aside are penned:
+        prisoners behind locked doors (Lord British's guard and thieves,
+        Montor West's two thieves) and shopkeepers behind their counters.
+        Let out to be heard, the prisoners trailed the party into dead ends
+        and shut it in (seeds 5, 6 and 9). Once one stands outside his pen
+        (noted on entering), the party hears any let out and not yet heard,
+        then leaves; coming back puts them behind their doors again (towns
+        reset on entry)."""
+        from py_exodus.autoplay import discovery
+
+        visit = obj_serial(screen)
+        if getattr(self, "_rel_visit", None) != visit:
+            self._rel_visit = visit
+            self._rel_pens = {
+                id(n): self._pen(gmap, (n.x, n.y))
+                for n in gmap.npcs if getattr(n, "movement", "") == "FOLLOW_AVATAR"
+            }
+            return None
+        nb = discovery.notebook(party)
+        if nb is None or map_id in (_MAP_EXODUS, _MAP_DEATH_GULCH):
+            return None
+        # Loose: out of his pen, or the party in it (in a cell, in the
+        # guard's wing).
+        loose = [
+            n for n in gmap.npcs
+            if self._rel_pens.get(id(n)) is not None
+            and ((n.x, n.y) not in self._rel_pens[id(n)] or (px, py) in self._rel_pens[id(n)])
+        ]
+        if not loose:
+            return None
+        spoken = {tuple(t) for t in discovery.talked(nb, map_id)}
+        given_up = getattr(self, "_disc_given_up", set())
+        unheard = [
+            n for n in loose
+            if (n.start_x, n.start_y) not in spoken and (n.start_x, n.start_y) not in given_up
+        ]
+        if unheard:
+            self._disc_target = (unheard[0].start_x, unheard[0].start_y)  # the canvass hears him next
+            return None
+        name = discovery.TOWNS.get(map_id, ((0, 0), "town"))[1]
+        self._disc_sub = Subgoal(f"LEAVING {name.upper()}", "Why: Prisoners Let Out")
+        npc_tiles = {(n.x, n.y) for n in gmap.npcs}
+        return self._walk_out_of_town(sm, gmap, party, px, py, npc_tiles)
+
+    def _pen(self, gmap, start) -> set | None:
+        """The ground a person can walk from ``start`` (TownScreen's land
+        tiles: a door, shut or open, a counter or water ends it); None when
+        it runs past _PEN_MAX tiles (free in the town, not penned)."""
+        from py_exodus.screens.town import TownScreen
+
+        land = TownScreen._PEOPLE_LAND_TILES
+        seen = {start}
+        todo = [start]
+        while todo:
+            x, y = todo.pop()
+            for nx, ny in ((x, y - 1), (x, y + 1), (x - 1, y), (x + 1, y)):
+                if (nx, ny) in seen or not (0 <= nx < gmap.width and 0 <= ny < gmap.height):
+                    continue
+                if str(getattr(gmap.get_tile(nx, ny), "name", "")).lower() not in land:
+                    continue
+                seen.add((nx, ny))
+                if len(seen) > self._PEN_MAX:
+                    return None
+                todo.append((nx, ny))
+        return seen
+
     def _flee_town(self, state_machine, gmap, party, px: int, py: int, danger) -> int | None:
         """The guards hunt (B-15): bribe a guard standing N/S/E/W of the
         party (LairWare Bribe, UltimaMisc.c:2446-2464: 100 gold, any guard
@@ -1946,13 +2022,6 @@ class AutoPlayController:
                     continue
                 if not can_move_to(gmap, nxt[0], nxt[1], Transport.FOOT, party=party):
                     continue
-                if self.discovery and nxt not in exits and not any(
-                    (nxt[0] + o.dx, nxt[1] + o.dy) != (px, py)
-                    and 0 <= nxt[0] + o.dx < gmap.width and 0 <= nxt[1] + o.dy < gmap.height
-                    and can_move_to(gmap, nxt[0] + o.dx, nxt[1] + o.dy, Transport.FOOT, party=party)
-                    for o in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)
-                ):
-                    continue  # a dead end: the thieves behind would shut it
                 cost = find_2d_step_and_cost(
                     gmap, nxt, exits, Transport.FOOT, party=party,
                     avoid_tiles=npc_tiles, prefer_paths=True, allow_locked_doors=has_key,
@@ -1962,16 +2031,40 @@ class AutoPlayController:
                     best = (key, cand)
             if best is not None:
                 d = best[1]
-        if self.discovery and d is not None and (px + d.dx, py + d.dy) in npc_tiles:
-            # The way out is shut by people who follow the party and never
-            # step aside (seed 5: a castle guard and a thief across a
-            # corridor two wide). A guard beside the party leaves for a
-            # bribe (LairWare Bribe, as _flee_town pays it); no fight.
+        # No way out at all, and one who follows the party and never steps
+        # aside stands beside it (seed 5: a castle guard and a thief across
+        # a corridor two wide; seeds 6 and 9 on the 2026-12-14 checks).
+        # Only a prisoner let out counts: a shopkeeper stays behind his
+        # counter (_disc_released notes each one's pen).
+        beside = None
+        if self.discovery and d is None:
+            pens = getattr(self, "_rel_pens", {})
+            beside = next(
+                (
+                    c for c in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)
+                    if any(
+                        (n.x, n.y) == (px + c.dx, py + c.dy)
+                        and pens.get(id(n)) is not None
+                        and ((n.x, n.y) not in pens[id(n)] or (px, py) in pens[id(n)])
+                        for n in gmap.npcs
+                    )
+                ),
+                None,
+            )
+        self._shut_turns = self._shut_turns + 1 if beside is not None else 0
+        if beside is not None:
+            # A guard leaves for a bribe (LairWare Bribe, as _flee_town
+            # pays it).
             key = self._disc_bribe_follower(state_machine, gmap, party, px, py)
             if key is not None:
                 return key
-        if d is None and self.discovery:
-            d = self._disc_shuffle(gmap, party, px, py, npc_tiles)
+            if self._shut_turns >= _SHUT_IN_TURNS:
+                # Shut in for good: a fight may get the party out, waiting
+                # starves it (user 2026-12-14, the one town fight besides
+                # Dawn's wizard).
+                self._shut_turns = 0
+                return self._attack(state_machine, beside)
+            return self._emit_key(state_machine, pygame.K_SPACE)
         if d is not None:
             return self._step_or_unlock(state_machine, gmap, party, px, py, d)
         return self._emit_key(state_machine, pygame.K_SPACE)
@@ -1995,22 +2088,6 @@ class AutoPlayController:
                 self._queue_text(f"{idx}{d_g.name[0].lower()}", enter=False)
                 return self._emit_key(sm, pygame.K_o)
         return None
-
-    def _disc_shuffle(self, gmap, party, px, py, npc_tiles):
-        """Discovery mode, boxed in by people (thieves follow the party
-        into a corner and stand there): step to a free neighbour, taking
-        turns among them, so those around shift and a way opens."""
-        free = []
-        for cand in (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST):
-            nxt = (px + cand.dx, py + cand.dy)
-            if not (0 <= nxt[0] < gmap.width and 0 <= nxt[1] < gmap.height) or nxt in npc_tiles:
-                continue
-            if can_move_to(gmap, nxt[0], nxt[1], Transport.FOOT, party=party):
-                free.append(cand)
-        if not free:
-            return None
-        self._disc_shuffles = getattr(self, "_disc_shuffles", 0) + 1
-        return free[self._disc_shuffles % len(free)]
 
     _sell_plan: tuple[int, str, int] | None = None
     _sell_asked = False
@@ -5617,23 +5694,6 @@ class AutoPlayController:
         goals = set(spots) - {(n.x, n.y) for n in gmap.npcs}
         if not goals:
             return self._emit_key(sm, pygame.K_SPACE) if npc.movement != "FIXED" else None
-        if any(getattr(n, "movement", "") == "FOLLOW_AVATAR" for n in gmap.npcs):
-            # Followers (thieves) close in behind the party and never step
-            # away: a spot with one way out besides the one spoken to is a
-            # pocket they shut for good (seed 2 starved in a Castle British
-            # corner; seed 7 talked from a corridor beside a dead end).
-            # Stand where three ways stay open, when there is one.
-            def ways(xy) -> int:
-                return sum(
-                    1 for d in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)
-                    if (xy[0] + d.dx, xy[1] + d.dy) != (npc.x, npc.y)
-                    and 0 <= xy[0] + d.dx < gmap.width and 0 <= xy[1] + d.dy < gmap.height
-                    and can_move_to(gmap, xy[0] + d.dx, xy[1] + d.dy, Transport.FOOT, party=party)
-                )
-
-            roomy = {g for g in goals if ways(g) >= 3}
-            if roomy:
-                goals = roomy
         key = self._town_step_patient(sm, gmap, party, px, py, goals, npc_tiles - {(npc.x, npc.y)})
         if key is None and bribe:
             key = self._death_gulch_way(sm, gmap, party, px, py, goals, npc_tiles - {(npc.x, npc.y)})
