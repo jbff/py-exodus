@@ -215,3 +215,24 @@ def test_dawn_no_fight_without_the_bribe_gold_in_one_purse(am):
     assert ctrl._disc_dawn(sm, ts, g, party, 50, 56) == pygame.K_j  # pooled first
     party.members[1].gold = discovery.DAWN_BRIBE_GOLD
     assert ctrl._disc_dawn(sm, ts, g, party, 50, 56) not in (None, pygame.K_j)
+
+
+def test_a_free_follower_in_the_only_doorway_is_bribed(pygame_setup, am):
+    """Batch 4f98726 seed 59: a guard free in Lord British's castle followed
+    the party into a dead-end room and stood in its one doorway, [45,32];
+    the party waited there until it starved. Alone in the way, he counts
+    as shutting the party in: bribed (the party has the gold)."""
+    ctrl, sm, ts, party, nb = _town(am, LB_CASTLE, (46, 32))
+    gm = ts.game_map
+    ctrl._disc_released(sm, ts, gm, party, 46, 32, LB_CASTLE)
+    party.members[0].gold = 500
+    gm.set_tile(45, 32, gm.get_tile(44, 32))  # the room's door, opened on the way in
+    guard = next(n for n in gm.npcs if getattr(n, "movement", "") == "FOLLOW_AVATAR" and n.tile_index == 18)
+    ctrl._rel_pens[id(guard)] = None  # free in the town
+    for n in gm.npcs:
+        if n is not guard and max(abs(n.x - 46), abs(n.y - 32)) <= 2:
+            n.x, n.y = n.start_x, n.start_y = 2, 2
+    guard.x, guard.y = 45, 32
+    npc_tiles = {(n.x, n.y) for n in gm.npcs}
+    keys = [ctrl._walk_out_of_town(sm, gm, party, 46, 32, npc_tiles) for _ in range(3)]
+    assert pygame.K_o in keys, keys

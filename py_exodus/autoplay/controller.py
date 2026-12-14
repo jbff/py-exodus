@@ -2134,16 +2134,37 @@ class AutoPlayController:
         # a corridor two wide; seeds 6 and 9 on the 2026-12-14 checks).
         # Only a prisoner let out counts: a shopkeeper stays behind his
         # counter (_disc_released notes each one's pen).
+        # A follower free in the town counts too when he alone is in the
+        # way (batch 4f98726 seed 59: a castle guard in the one doorway out
+        # of a dead-end room; the party starved there in 22,000 turns).
         beside = None
         if self.discovery and d is None:
             pens = getattr(self, "_rel_pens", {})
+
+            def _in_the_way(n) -> bool:
+                at = (n.x, n.y)
+                n.x, n.y = -1, -1
+                try:
+                    return find_2d_step(
+                        gmap, (px, py), exits, Transport.FOOT, party=party,
+                        prefer_paths=True, allow_locked_doors=has_key,
+                    ) is not None
+                finally:
+                    n.x, n.y = at
+
             beside = next(
                 (
                     c for c in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)
                     if any(
                         (n.x, n.y) == (px + c.dx, py + c.dy)
-                        and pens.get(id(n)) is not None
-                        and ((n.x, n.y) not in pens[id(n)] or (px, py) in pens[id(n)])
+                        and id(n) in pens
+                        and (
+                            (
+                                pens[id(n)] is not None
+                                and ((n.x, n.y) not in pens[id(n)] or (px, py) in pens[id(n)])
+                            )
+                            or _in_the_way(n)
+                        )
                         for n in gmap.npcs
                     )
                 ),
