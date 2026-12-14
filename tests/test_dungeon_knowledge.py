@@ -119,12 +119,19 @@ def test_a_visit_with_nothing_left_clears_the_levels_seen():
     assert not dk.all_cleared(nb)
 
 
-def test_raids_wait_until_every_dungeon_is_cleared():
+def test_raids_go_over_known_ground():
+    """User 2026-12-14: a raid is a deliberate reharvest of a dungeon the
+    party has gone through down to the raid's depth; all seven cleared, any."""
     party = batch.build_party()
     party.discovery_active = True
     party.discovery = {"dexhausted": {str(m): 7 for m in dk.DUNGEONS[:-1]}}
-    assert not dk.raids_allowed(party)
-    party.discovery["dexhausted"][str(dk.DUNGEONS[-1])] = 7
+    last = dk.DUNGEONS[-1]
+    assert not dk.raids_allowed(party)  # which dungeon not said: not yet
+    assert dk.raids_allowed(party, dk.DUNGEONS[0], 6)
+    party.discovery["dexhausted"][str(last)] = 2
+    assert dk.raids_allowed(party, last, 2) and not dk.raids_allowed(party, last, 3)
+    assert not dk.raids_allowed(party, last)  # the whole dungeon: not yet
+    party.discovery["dexhausted"][str(last)] = 7
     assert dk.raids_allowed(party)
     party.discovery_active = False
     party.discovery = {}
@@ -149,3 +156,29 @@ def test_no_way_down_found_waits_for_a_gem():
     assert dk.clear_target(party, nb) == 15
     nb["peered"] = [[15, 0]]  # the gem showed the level: no longer stuck
     assert not dk.waits_for_gem(nb, 15) and dk.stuck_level(nb, 15, depth) is None
+
+
+def test_a_discovery_raid_takes_the_known_tier():
+    """A tier not gone through gives way to a shallower one that is."""
+    from py_exodus.autoplay import dungeon_raid as dr
+
+    party = batch.build_party()
+    for m in party.members:
+        m.level = 12
+        m.marks[0] = 1
+    living = [m for m in party.members if not m.is_disabled()]
+    want = dr._tier_for(party, living)
+    party.discovery_active = True
+    party.discovery = {"dexhausted": {}}
+    import py_exodus.autoplay.dungeon_raid as mod
+    orig = mod.all_own_exotics
+    mod.all_own_exotics = lambda _m: True
+    try:
+        assert dr.select_raid_tier(party) is None  # nothing gone through
+        party.discovery["dexhausted"][str(dr.DARDIN_MAP_ID)] = dr.TIER_SHALLOW.max_z
+        got = dr.select_raid_tier(party)
+        assert got is dr.TIER_SHALLOW or got is want
+        party.discovery_active = False
+        assert dr.select_raid_tier(party) is want  # the walkthrough as before
+    finally:
+        mod.all_own_exotics = orig

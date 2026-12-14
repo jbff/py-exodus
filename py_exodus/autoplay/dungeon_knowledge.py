@@ -396,10 +396,19 @@ def all_cleared(nb: dict) -> bool:
     return all(exhausted(nb, m) >= LEVELS - 1 for m in DUNGEONS)
 
 
-def raids_allowed(party: Party) -> bool:
-    """Dungeon raids (the walkthrough's chest runs) wait, in discovery mode,
-    until every dungeon is cleared (user 2026-12-12)."""
+def raids_allowed(party: Party, map_id: int | None = None, max_z: int | None = None) -> bool:
+    """Dungeon raids (the walkthrough's chest runs), in discovery mode, go
+    over known ground only: a dungeon already gone through down to the
+    raid's deepest level (``max_z``; all eight when None), or any once every
+    dungeon is cleared. User 2026-12-14: "raiding is a special case of
+    clearing", a deliberate reharvest of the chests that come back; until
+    then the raids waited for every dungeon cleared (2026-12-12) and the
+    party ground the overworld for a tenth of the walkthrough's gold."""
     if not getattr(party, "discovery_active", False):
         return True
     nb = getattr(party, "discovery", None)
-    return nb is None or all_cleared(nb)
+    if nb is None or all_cleared(nb):
+        return True
+    if map_id is None:
+        return False
+    return exhausted(nb, map_id) >= (LEVELS - 1 if max_z is None else max_z)
