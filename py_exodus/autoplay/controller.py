@@ -5776,6 +5776,12 @@ class AutoPlayController:
         from py_exodus.autoplay import discovery
 
         errand = goal == Goal.BUY_CLUES
+        if (
+            not errand and map_id in _SHOP_TOWNS
+            and (goal == Goal.OUTFIT_BRITAIN or map_id == 11)
+            and best_shop_upgrade(party, include_wizard_dagger=True, include_dawn=(map_id == 11)) is not None
+        ):
+            return None  # gear first, the shop's own block buys it; spare gold for lines after (user 2026-12-14)
         wants: list[tuple[str, str]] = []
         if discovery.pub_due(party, nb, keep=0 if errand else discovery.PUB_KEEP):
             wants.append(("TAVERNINFO", "pub"))

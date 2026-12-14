@@ -249,7 +249,12 @@ def _in_town(am, party, map_id, at):
     return sm, ts
 
 
-def test_the_pub_sells_its_lines_cheapest_first(am):
+def test_the_pub_sells_its_lines_cheapest_first(am, monkeypatch):
+    """With nothing left to outfit (gear comes first:
+    test_britain_outfits_before_the_pub)."""
+    from py_exodus.autoplay import controller
+
+    monkeypatch.setattr(controller, "best_shop_upgrade", lambda *a, **k: None)
     party = _party()
     party.members[0].gold = 400
     sm, ts = _in_town(am, party, 3, (23, 17))  # Britain, at the pub's door
@@ -425,3 +430,29 @@ def test_each_new_entry_pops_up_in_turn(am):
     assert notebook._toast["shown"][1] == "Yew"
     notebook.draw_toast(surface, screen, now_ms=10_000 + 2 * notebook.TOAST_MS)
     assert notebook._toast["shown"] is None
+
+
+def test_britain_outfits_before_the_pub(am):
+    """Gear first, then spare gold for the pub's lines (user 2026-12-14)."""
+    from py_exodus.constants import ArmorType
+
+    party = _party()
+    bare = party.members[1]
+    bare.armor = ArmorType.NONE
+    bare.armors = {}
+    for m in party.members:
+        m.gold = 150
+    sm, ts = _in_town(am, party, 3, (23, 17))  # Britain, at the pub's door
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    armed_at = pub_at = None
+    for i in range(1500):
+        ctrl.step(sm)
+        if armed_at is None and bare.armor != ArmorType.NONE:
+            armed_at = i
+        if pub_at is None and party.discovery["pub"] >= 1:
+            pub_at = i
+        if armed_at is not None and pub_at is not None:
+            break
+    assert armed_at is not None
+    assert pub_at is None or armed_at < pub_at
