@@ -381,7 +381,7 @@ def test_setting_out_the_party_sees_the_castle_and_britain(am):
     ctrl.discovery = True
     ctrl.step(sm)
     assert {1, 3} <= set(party.discovery["places"])
-    assert any("Noted: Britain lies at 46,19" in line for line in sm.current_screen.text_log.history)
+    assert any("Noted: Britain lies at [46,19]" in line for line in sm.current_screen.text_log.history)
     assert party.discovery_toasts
 
 

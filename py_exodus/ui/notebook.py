@@ -151,7 +151,7 @@ def quest_blocks(nb: dict) -> list[Block]:
     sites = nb.get("dig_sites") or []
     if sites:
         by_topic.setdefault("Exotics and Dawn", []).append(
-            ("fact", "Exotics dug up at " + ", ".join(f"{s[0]},{s[1]}" for s in sites), ""))
+            ("fact", "Exotics dug up at " + ", ".join(f"[{s[0]},{s[1]}]" for s in sites), ""))
     for q in discovery.open_questions(nb):
         by_topic.setdefault(QUESTION_TOPIC.get(q, OTHER_TOPIC), []).append(("dim", "? " + cap(q), ""))
     order = [name for name, _ in TOPICS] + [OTHER_TOPIC]
@@ -212,7 +212,7 @@ def dungeon_blocks(nb: dict) -> list[Block]:
             lines.append(("line", f"Levels peered: {', '.join(map(str, peered))}", ""))
         for key, tile in sorted(book.items(), key=lambda kv: (int(kv[0].split(",")[2]), kv[0])):
             x, y, z = (int(v) for v in key.split(","))
-            lines.append(("fact", cap(dk.LEARNED_TEXT.get(tile, tile.lower())), f"(level {z + 1}, {x},{y})"))
+            lines.append(("fact", cap(dk.LEARNED_TEXT.get(tile, tile.lower())), f"(level {z + 1} [{x},{y}])"))
         if not lines:
             entered = str(mid) in nb.get("dseen", {})
             lines.append(("dim", "Nothing found yet" if entered else "Not yet entered", ""))
@@ -301,7 +301,7 @@ def summary_lines(nb: dict) -> list[str]:
         f"Oracle lines bought: {nb.get('oracle', 0)}",
     ]
     if nb.get("dig_sites"):
-        out.append("Exotics dug at " + ", ".join(f"{s[0]},{s[1]}" for s in nb["dig_sites"]))
+        out.append("Exotics dug at " + ", ".join(f"[{s[0]},{s[1]}]" for s in nb["dig_sites"]))
     cleared = len(nb.get("dcleared", ()))
     if cleared or nb.get("dseen"):
         out.append(f"Dungeon levels cleared: {cleared} of 56")

@@ -5664,8 +5664,8 @@ class AutoPlayController:
             ) else "armour"
             if not any(s[:2] == [x, y] for s in nb["dig_sites"]):
                 nb["dig_sites"].append([x, y, kind])
-                log.add_message(f"Noted: the Exotic {kind} is dug at {x},{y}")
-                self._disc_toast(party, "Found", f"the Exotic {kind}, dug at {x},{y}")
+                log.add_message(f"Noted: the Exotic {kind} is dug at [{x},{y}]")
+                self._disc_toast(party, "Found", f"the Exotic {kind}, dug at [{x},{y}]")
         if self._disc_last_dig is not None and (discovery._DIG_FOUND in text.upper() or discovery._NOT_HERE in text.upper()):
             self._disc_last_dig = None
         from py_exodus.ui.notebook import nice, topic_of
@@ -6402,7 +6402,7 @@ class AutoPlayController:
             x, y = discovery.PLACES[mid]
             from py_exodus.ui.notebook import nice
 
-            note = f"{nice(place_name(mid))} lies at {x},{y}"
+            note = f"{nice(place_name(mid))} lies at [{x},{y}]"
             if log is not None:
                 log.add_message(f"Noted: {note}")
             self._disc_toast(party, "A place found", note)
