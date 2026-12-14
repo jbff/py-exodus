@@ -196,6 +196,11 @@ def test_digging_waits_for_dawn_and_the_isles():
     assert _gated(party, Goal.DIG_EXOTICS) != Goal.DAWN_WIZARDS
     for m in party.members:
         m.level = discovery.DAWN_FIGHT_LEVEL
+    # ... and for the gold to bribe all eight guards (user 2026-12-14).
+    for m in party.members:
+        m.gold = 0
+    assert _gated(party, Goal.DIG_EXOTICS) != Goal.DAWN_WIZARDS
+    party.members[0].gold = discovery.DAWN_BRIBE_GOLD
     assert _gated(party, Goal.DIG_EXOTICS) == Goal.DAWN_WIZARDS
     discovery.learn(nb, "<DIG> ON ISLES", "DAWN")
     assert _gated(party, Goal.DIG_EXOTICS) == Goal.DIG_EXOTICS

@@ -223,6 +223,10 @@ DAWN_LEVEL = 5
 #: dungeon clearing), so the fight waits for a much stronger party than
 #: the talking does. The clue is wanted only for the late dig.
 DAWN_FIGHT_LEVEL = 12
+#: Gold the fight waits for (user 2026-12-14): a bribe (100) for each of
+#: Dawn's eight guards, and some over. The guards are bribed one at a time
+#: from a pocket the party holds (controller._flee_town).
+DAWN_BRIBE_GOLD = 8 * 100 + 200
 
 
 # --- the notebook ----------------------------------------------------------
@@ -699,7 +703,10 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
     if goal == Goal.DIG_EXOTICS:
         if has(nb, "exotics", "dig", "dig_isles"):
             return goal
-        if has(nb, "dig") and nb["dawn_fights"] < 2 and _second_level(party) >= DAWN_FIGHT_LEVEL:
+        if (
+            has(nb, "dig") and nb["dawn_fights"] < 2 and _second_level(party) >= DAWN_FIGHT_LEVEL
+            and party.gold >= DAWN_BRIBE_GOLD
+        ):
             return _find(party, nb, DAWN_MAP, Goal.DAWN_WIZARDS)  # the corner wizard: dig where?
         if has(nb, "dawn") and str(DAWN_MAP) not in nb["canvassed"] and _second_level(party) >= DAWN_LEVEL:
             return _find(party, nb, DAWN_MAP, Goal.DAWN_WIZARDS)

@@ -155,3 +155,63 @@ def test_the_canvass_passes_the_guards_by(pygame_setup, am):
         if ctrl._disc_target is not None:
             n = next(n for n in ts.game_map.npcs if (n.start_x, n.start_y) == ctrl._disc_target)
             assert not discovery.is_guard(n)
+
+
+# --- Dawn: the guards bribed from a pocket (user 2026-12-14) ---------------------
+
+
+def _dawn_alarm(am, at, guard_at):
+    ctrl, sm, ts, party, nb = _town(am, discovery.DAWN_MAP, at)
+    party.members[0].gold = discovery.DAWN_BRIBE_GOLD
+    guards = [n for n in ts.game_map.npcs if getattr(n, "tile_index", -1) == 18]
+    for n in guards:
+        n.movement = "ATTACK_AVATAR"
+    guards[0].x, guards[0].y = guard_at
+    ctrl._emit_key = lambda _sm, key, **_kw: key
+    return ctrl, sm, ts, party, guards
+
+
+def test_dawn_the_pocket_is_a_dead_end_with_no_open_diagonal(am):
+    """Dawn's only gate is 77 steps west of the wizard's corner, with all
+    eight guards at it. The nearest pocket (four diagonals blocked) is the
+    shop room at [41,43], one side open."""
+    ctrl, sm, ts, party, guards = _dawn_alarm(am, (56, 56), (6, 25))
+    g = ts.game_map
+    npc_tiles = {(n.x, n.y) for n in g.npcs}
+    assert ctrl._pocket_tile(g, party, (56, 56), npc_tiles) == (42, 43)
+
+
+def test_dawn_walks_to_the_pocket_then_lets_the_guards_come(am):
+    ctrl, sm, ts, party, guards = _dawn_alarm(am, (56, 56), (6, 25))
+    key = ctrl._flee_town(sm, ts.game_map, party, 56, 56, set())
+    assert key in (pygame.K_LEFT, pygame.K_UP, pygame.K_DOWN)  # on its way, not west at the guards
+    ctrl._pocket[1] = (42, 43)
+    assert ctrl._flee_town(sm, ts.game_map, party, 42, 43, set()) == pygame.K_SPACE
+
+
+def test_dawn_bribes_the_guard_that_steps_up(am):
+    ctrl, sm, ts, party, guards = _dawn_alarm(am, (42, 43), (43, 43))
+    assert ctrl._flee_town(sm, ts.game_map, party, 42, 43, set()) == pygame.K_o
+
+
+def test_dawn_without_bribe_gold_walks_out_as_before(am):
+    ctrl, sm, ts, party, guards = _dawn_alarm(am, (56, 56), (6, 25))
+    party.members[0].gold = 300
+    ctrl._flee_town(sm, ts.game_map, party, 56, 56, set())
+    assert ctrl.__dict__.get("_pocket") is None
+
+
+def test_dawn_no_fight_without_the_bribe_gold_in_one_purse(am):
+    ctrl, sm, ts, party, nb = _town(am, discovery.DAWN_MAP, (50, 56))
+    for m in party.members:
+        m.level = discovery.DAWN_FIGHT_LEVEL
+    discovery.learn(nb, "<DIG> UP EXOTICS", "DAWN")
+    nb["talked"][str(discovery.DAWN_MAP)] = [list(f) for f in discovery.DAWN_WIZARD_FLANKS]
+    ctrl._emit_key = lambda _sm, key, **_kw: key
+    g = ts.game_map
+    assert ctrl._disc_dawn(sm, ts, g, party, 50, 56) is None  # no gold: no fight
+    party.members[1].gold = discovery.DAWN_BRIBE_GOLD // 2
+    party.members[2].gold = discovery.DAWN_BRIBE_GOLD // 2
+    assert ctrl._disc_dawn(sm, ts, g, party, 50, 56) == pygame.K_j  # pooled first
+    party.members[1].gold = discovery.DAWN_BRIBE_GOLD
+    assert ctrl._disc_dawn(sm, ts, g, party, 50, 56) not in (None, pygame.K_j)

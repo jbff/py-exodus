@@ -1973,10 +1973,89 @@ class AutoPlayController:
             (n.x, n.y) for n in getattr(gmap, "npcs", ())
             if getattr(n, "movement", None) == "ATTACK_AVATAR"
         ]
+        if self.discovery and living:
+            key = self._hold_pocket(state_machine, gmap, party, px, py, npc_tiles, hunters, briber)
+            if key is not None:
+                return key
         return self._walk_out_of_town(
             state_machine, gmap, party, px, py, npc_tiles,
             safe=npc_tiles | (danger - {(px, py)}), hunters=hunters,
         )
+
+    #: A pocket further than this, or held this many turns with no guard
+    #: coming, is given up for the walk out.
+    _POCKET_MAX_STEPS = 45
+    _POCKET_IDLE_TURNS = 60
+
+    def _hold_pocket(self, state_machine, gmap, party, px, py, npc_tiles, hunters, briber) -> int | None:
+        """Discovery (user 2026-12-14): with the gold to bribe every guard
+        that hunts the party, stand where none can reach it but from the
+        side (all four diagonals blocked) and bribe each one as it steps up,
+        rather than walk through them to the gate. A guard that steps beside
+        the party gives it the next turn; one the party steps beside hits
+        first, and from a diagonal it can't be bribed. Dawn's wizard corner
+        is 77 steps from the only gate, with all eight guards at it."""
+        guards = [h for h in hunters if any(
+            (n.x, n.y) == h and getattr(n, "tile_index", -1) == 18 for n in gmap.npcs
+        )]
+        if not guards or briber.gold < 100 * len(guards):
+            return None
+        visit = obj_serial(gmap)
+        st = self.__dict__.get("_pocket")
+        if st is None or st[0] != visit:
+            st = self._pocket = [visit, None, 0, False]  # visit, tile, idle turns, given up
+        if st[3]:
+            return None
+        if st[1] is None:
+            st[1] = self._pocket_tile(gmap, party, (px, py), npc_tiles)
+            if st[1] is None:
+                st[3] = True
+                return None
+        pocket = st[1]
+        if (px, py) != pocket:
+            d = find_2d_step(gmap, (px, py), {pocket}, Transport.FOOT, party=party, avoid_tiles=npc_tiles)
+            if d is None:
+                st[3] = True
+                return None
+            return self._emit_key(state_machine, _DIR_TO_KEY[d])
+        if any(max(abs(gx - px), abs(gy - py)) <= 3 for gx, gy in guards):
+            st[2] = 0
+        else:
+            st[2] += 1
+            if st[2] > self._POCKET_IDLE_TURNS:
+                st[3] = True
+                return None
+        return self._emit_key(state_machine, pygame.K_SPACE)  # let it come
+
+    def _pocket_tile(self, gmap, party, start, npc_tiles) -> tuple[int, int] | None:
+        """The nearest tile walkable from ``start`` whose four diagonal
+        neighbours are all blocked (walls, or people who stay put), with a
+        side open. None past _POCKET_MAX_STEPS."""
+        w, h = gmap.width, gmap.height
+        still = {(n.x, n.y) for n in gmap.npcs if getattr(n, "movement", None) == "FIXED"}
+
+        def walkable(p) -> bool:
+            return 0 <= p[0] < w and 0 <= p[1] < h and can_move_to(gmap, p[0], p[1], Transport.FOOT, party=party)
+
+        def open_(p) -> bool:
+            return walkable(p) and p not in still
+
+        seen = {start: 0}
+        queue = deque([start])
+        while queue:
+            x, y = queue.popleft()
+            d = seen[(x, y)]
+            if all(not open_((x + a, y + b)) for a in (-1, 1) for b in (-1, 1)) and any(
+                open_(q) for q in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+            ) and 0 < x < w - 1 and 0 < y < h - 1:
+                return (x, y)
+            if d >= self._POCKET_MAX_STEPS:
+                continue
+            for q in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if q not in seen and walkable(q) and q not in npc_tiles:
+                    seen[q] = d + 1
+                    queue.append(q)
+        return None
 
     def _walk_out_of_town(
         self, state_machine, gmap, party, px, py, npc_tiles, safe=None, hunters=(),
@@ -5987,6 +6066,14 @@ class AutoPlayController:
             return None
         if not flanks or nb["dawn_fights"] >= 2:
             return None
+        # The guards come for the party once a flank falls: hold the gold to
+        # bribe every one, in one purse (no Join Gold under attack).
+        if party.gold < discovery.DAWN_BRIBE_GOLD:
+            return None
+        rich_idx, rich = max(able, key=lambda im: im[1].gold)
+        if rich.gold < discovery.DAWN_BRIBE_GOLD:
+            self._join_gold_member_idx = rich_idx
+            return self._emit_key(sm, pygame.K_j)
         # Neither flank has fallen: fight one (the one nearer the party).
         flank = min(flanks, key=lambda n: abs(n.x - px) + abs(n.y - py))
         fspots = {
