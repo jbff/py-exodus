@@ -404,6 +404,55 @@ def test_f5_opens_the_notebook_and_any_key_closes_it(am):
     assert isinstance(sm.current_screen, OverworldScreen)
 
 
+def test_the_notebook_turns_pages_and_scrolls(am):
+    from py_exodus.screens.overworld import OverworldScreen
+    from py_exodus.ui.notebook import PAGES, NotebookScreen
+
+    party = _party()
+    nb = party.discovery
+    for i, (frag, _facts) in enumerate(discovery.CLUES):
+        discovery.learn(nb, frag, ("BRITAIN", "YEW", "DAWN")[i % 3])
+    sm = StateMachine(asset_mgr=am, audio=None)
+    sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
+    key = lambda k: sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=k, mod=0, unicode=""))
+    key(pygame.K_F5)
+    nbs = sm.current_screen
+    assert isinstance(nbs, NotebookScreen) and nbs.page == 0
+    key(pygame.K_LEFT)
+    assert nbs.page == len(PAGES) - 1  # the log: every line heard, more than fits
+    key(pygame.K_DOWN)
+    sm.render(pygame.Surface((960, 600)))
+    assert nbs.scroll == 1
+    key(pygame.K_DOWN)
+    sm.render(pygame.Surface((960, 600)))
+    assert nbs.scroll == 1  # clamped at the last part
+    key(pygame.K_2)
+    assert nbs.page == 1 and nbs.scroll == 0
+    for page in range(len(PAGES)):
+        nbs.page = page
+        sm.render(pygame.Surface((960, 600)))
+        sm.render(pygame.Surface((320, 200)))
+    key(pygame.K_ESCAPE)
+    assert isinstance(sm.current_screen, OverworldScreen)
+
+
+def test_the_quest_page_groups_facts_by_topic():
+    from py_exodus.ui import notebook
+
+    nb = discovery.new_notebook()
+    for frag, _facts in discovery.CLUES:
+        discovery.learn(nb, frag, "YEW")
+    blocks = dict(notebook.quest_blocks(nb))
+    assert notebook.OTHER_TOPIC not in blocks  # every fact has a topic
+    assert any("dug up" in line[1] for line in blocks["Exotics and Dawn"])
+    assert any("EVOCARE" in line[1] for line in blocks["Exodus and the Snake"])
+    assert all(t in dict(notebook.TOPICS) for t in notebook.QUESTION_TOPIC.values())
+    nb2 = discovery.new_notebook()
+    discovery.learn(nb2, "<DIG> UP EXOTICS", "DAWN")
+    blocks = dict(notebook.quest_blocks(nb2))
+    assert ("dim", "? Dig where?", "") in blocks["Exotics and Dawn"]
+
+
 def test_without_a_notebook_f5_says_so(am):
     from py_exodus.screens.overworld import OverworldScreen
 

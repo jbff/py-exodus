@@ -5668,13 +5668,13 @@ class AutoPlayController:
                 self._disc_toast(party, "Found", f"the Exotic {kind}, dug at {x},{y}")
         if self._disc_last_dig is not None and (discovery._DIG_FOUND in text.upper() or discovery._NOT_HERE in text.upper()):
             self._disc_last_dig = None
-        from py_exodus.ui.notebook import nice
+        from py_exodus.ui.notebook import nice, topic_of
 
         heard = nb["heard"][-1] if new and nb["heard"] else None
         for f in new:
             log.add_message(f"Noted: {discovery.FACT_NOTES.get(f, f)}")
             source = f"{nice(heard[1])}: \"{heard[0]}\"" if heard else ""
-            self._disc_toast(party, "Learned", discovery.FACT_NOTES.get(f, f), source)
+            self._disc_toast(party, topic_of(f), discovery.FACT_NOTES.get(f, f), source)
         if new and self.tracer is not None:
             _log.info("discovery: %s learned %s", where, ", ".join(new))
         logs[id(log)] = (log, len(log.history), text[-160:])
