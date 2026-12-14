@@ -1095,13 +1095,17 @@ def test_look_names_a_monster_plural_outside_towns(overworld):
     scr = overworld()
     scr.creatures = [{"tile_name": "orc", "tile": "orc", "x": 41, "y": 40},
                      {"tile_name": "orc", "tile": "orc", "x": 41, "y": 41}]
+    # The log is the game's one log: a fight the orcs start writes to it
+    # too, so look at what the look added.
+    mark = scr.text_log.history.total
     _key(scr, pygame.K_l, "l")
     _key(scr, pygame.K_RIGHT)
-    assert "ORCS" in scr.text_log.history[-1]
+    assert "ORCS" in " ".join(scr.text_log.history.since(mark))
     scr.party.y = 41
+    mark = scr.text_log.history.total
     _key(scr, pygame.K_l, "l")
     _key(scr, pygame.K_RIGHT)
-    assert "GOBLINS" in scr.text_log.history[-1]
+    assert "GOBLINS" in " ".join(scr.text_log.history.since(mark))
 
 
 def test_look_names_a_town_person_singular(town):
@@ -1183,7 +1187,11 @@ def test_walking_into_a_door_does_not_open_it(which, town, overworld, asset_mgr)
 
 
 def _log_text(scr) -> str:
-    return " ".join(" ".join(scr.text_log.history).split())
+    """The log's lines since the screen opened (the log is the game's one
+    log: an earlier screen with the same party wrote to it too)."""
+    hist = scr.text_log.history
+    lines = hist.since(getattr(scr, "_test_log_mark", 0))
+    return " ".join(" ".join(lines).split())
 
 
 @pytest.mark.parametrize("map_id, word", [
@@ -1206,10 +1214,13 @@ def test_enter_dungeon_wording(pygame_setup, asset_mgr):
     surrounds thee." came from its scaffolding (70acfbe)."""
     from py_exodus.screens.dungeon_screen import DungeonScreen
 
+    from py_exodus.ui.text_log import shared_history
+
     p, _ = _card_party()
     for map_id in (14, 15, 20):
-        text = _log_text(DungeonScreen(party=p, map_id=map_id, asset_mgr=asset_mgr))
-        assert text == "Enter dungeon!"
+        mark = shared_history(p).total
+        scr = DungeonScreen(party=p, map_id=map_id, asset_mgr=asset_mgr)
+        assert " ".join(scr.text_log.history.since(mark)) == "Enter dungeon!"
 
 
 def test_enter_shrine_wording(overworld):

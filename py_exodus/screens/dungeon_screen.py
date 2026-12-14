@@ -23,6 +23,7 @@ from py_exodus.screens.member_prompts import (
 )
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
+    shared_history,
     EGA_BLACK,
     EGA_YELLOW,
     TextLog,
@@ -115,7 +116,8 @@ class DungeonScreen(BaseScreen):
         self.camera = DungeonCamera(viewport_size=176, asset_mgr=self.asset_mgr)
         self.stats_panel = StatsPanel(asset_mgr=self.asset_mgr)
         self.text_log = TextLog(
-            max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None)
+            max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None),
+            history=shared_history(self.party),
         )
         # DungeonStart's idle wait (UltimaDngn.c:110-121), in game seconds.
         self._idle_time = 0.0

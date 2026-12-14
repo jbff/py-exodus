@@ -1365,13 +1365,18 @@ def test_dungeon_entry_prints_lairware_enter_dungeon(pygame_setup, asset_mgr, te
     """LairWare Enter (UltimaMain.c:1424-1434): "Enter dungeon!" for every
     dungeon, loaded, injected or without assets (user ruling 2026-11-25;
     replaces the port's "Entering <label>!")."""
-    for scr in (
-        DungeonScreen(party=test_party, map_id=15, asset_mgr=asset_mgr),
-        DungeonScreen(party=test_party, dungeon_map=empty_dmap, asset_mgr=asset_mgr),
-        DungeonScreen(party=test_party, map_id=15, asset_mgr=None),
-        DungeonScreen(party=test_party, dungeon_map=DungeonMap(id=None, name="X"), asset_mgr=asset_mgr),
-    ):
-        assert scr.text_log.history == ["Enter dungeon!"]
+    from py_exodus.ui.text_log import shared_history
+
+    makers = (
+        lambda: DungeonScreen(party=test_party, map_id=15, asset_mgr=asset_mgr),
+        lambda: DungeonScreen(party=test_party, dungeon_map=empty_dmap, asset_mgr=asset_mgr),
+        lambda: DungeonScreen(party=test_party, map_id=15, asset_mgr=None),
+        lambda: DungeonScreen(party=test_party, dungeon_map=DungeonMap(id=None, name="X"), asset_mgr=asset_mgr),
+    )
+    for make in makers:
+        mark = shared_history(test_party).total  # one log for the game
+        scr = make()
+        assert scr.text_log.history.since(mark) == ["Enter dungeon!"]
 
 
 def test_dungeon_climb_out_logs_exit_message_once(pygame_setup, asset_mgr, test_party, empty_dmap):
@@ -1422,3 +1427,26 @@ def test_every_fountain_tile_is_drawn_as_a_fountain(empty_dmap, tile):
     assert _diff_box(heal, _view(empty_dmap)) is None
     empty_dmap.set_tile(5, 4, 0, DungeonTile.FLOOR)
     assert _diff_box(heal, _view(empty_dmap)) is not None
+
+
+def test_one_log_for_the_whole_game(pygame_setup, asset_mgr, test_party):
+    """User 2026-12-14: a line said in a dungeon (or town, or fight) is still
+    there to scroll back to after leaving: every screen writes the party's
+    one history, which keeps its last HISTORY_CAP lines."""
+    from py_exodus.screens.overworld import OverworldScreen
+    from py_exodus.ui import text_log
+
+    ow = OverworldScreen(party=test_party, asset_mgr=asset_mgr)
+    ow.text_log.add_message("ON THE MAP")
+    dg = DungeonScreen(party=test_party, map_id=15, asset_mgr=asset_mgr)
+    dg.text_log.add_message("IN THE DARK")
+    assert ow.text_log.history is dg.text_log.history
+    assert ow.text_log.history[-3:] == ["ON THE MAP", "Enter dungeon!", "IN THE DARK"]
+    hist = ow.text_log.history
+    mark = hist.total
+    for i in range(text_log.HISTORY_CAP + 300):
+        hist.add(f"line {i}")
+    assert text_log.HISTORY_CAP <= len(hist) <= text_log.HISTORY_CAP + 200
+    assert hist[-1] == f"line {text_log.HISTORY_CAP + 299}"
+    assert hist.since(hist.total - 2) == [f"line {text_log.HISTORY_CAP + 298}", f"line {text_log.HISTORY_CAP + 299}"]
+    assert hist.since(mark)[-1] == hist[-1]  # a mark past the trimmed head reads what is kept

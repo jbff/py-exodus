@@ -36,6 +36,7 @@ from py_exodus import special_commands
 from py_exodus.ui.renderer import WorldRenderer, can_move_to
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
+    shared_history,
     EGA_BLACK,
     TextLog,
 )
@@ -133,7 +134,8 @@ class TownScreen(BaseScreen):
         )
         self.stats_panel = StatsPanel(asset_mgr=self.asset_mgr)
         self.text_log = TextLog(
-            max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None)
+            max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None),
+            history=shared_history(self.party),
         )
 
         # Town-local creature objects (e.g. horses spawned by the horse

@@ -48,6 +48,7 @@ from py_exodus.screens.base import BaseScreen
 from py_exodus.ui.renderer import WorldRenderer
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
+    shared_history,
     EGA_BLACK,
     EGA_BRIGHT_CYAN,
     EGA_BRIGHT_GREEN,
@@ -141,7 +142,8 @@ class CombatScreen(BaseScreen):
         # The party panel lights the member whose turn it is: only here.
         self.shows_active_member = True
         self.text_log = TextLog(
-            max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None)
+            max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None),
+            history=shared_history(self.party),
         )
 
         # Nothing is logged when a combat opens; only arena-produced

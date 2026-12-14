@@ -40,6 +40,7 @@ from __future__ import annotations
 import re
 import textwrap
 from collections.abc import Callable
+from typing import Any
 from pathlib import Path
 
 import pygame
@@ -115,6 +116,44 @@ def get_hud_font(size: int = 16, font_name: str | None = None) -> pygame.font.Fo
     return font_obj
 
 
+#: Lines the game-wide log keeps (user 2026-12-14: one log for the whole
+#: game, its tail capped).
+HISTORY_CAP = 2000
+
+
+class LogHistory(list):
+    """The game's message history, shared by every screen's TextLog so
+    scrolling back shows towns, dungeons and fights in order. Keeps the last
+    ``HISTORY_CAP`` lines; ``total`` counts every line ever added, so a
+    reader can ask for the lines since a mark (``since``)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.total = 0
+
+    def add(self, line: str) -> None:
+        self.append(line)
+        self.total += 1
+        if len(self) > HISTORY_CAP + 200:  # trimmed in batches
+            del self[: len(self) - HISTORY_CAP]
+
+    def since(self, mark: int) -> list[str]:
+        """The lines added after ``total`` was ``mark`` (those still kept)."""
+        first = self.total - len(self)
+        return list(self[max(0, mark - first):])
+
+
+def shared_history(party: Any) -> LogHistory:
+    """The party's game-wide history (one per game, not saved)."""
+    if party is None:
+        return LogHistory()
+    hist = party.__dict__.get("_log_history")
+    if not isinstance(hist, LogHistory):
+        hist = LogHistory()
+        party.__dict__["_log_history"] = hist
+    return hist
+
+
 class TextLog:
     """Maintains scrolling HUD message history and interactive input prompt stream.
 
@@ -128,6 +167,7 @@ class TextLog:
         wrap_width: int | None = None,
         font: pygame.font.Font | None = None,
         face: str | None = None,
+        history: LogHistory | None = None,
     ) -> None:
         self.max_lines = max_lines
         self.wrap_width = wrap_width
@@ -136,7 +176,7 @@ class TextLog:
         self.face = face
 
         self.lines: list[str] = []
-        self.history: list[str] = []
+        self.history: LogHistory = history if history is not None else LogHistory()
 
         self.is_waiting_for_input: bool = False
         self.current_prompt: str = ""
@@ -235,7 +275,7 @@ class TextLog:
 
     def _append_line(self, line: str) -> None:
         """Internal helper to append line to history and visible scrolling lines."""
-        self.history.append(line)
+        self.history.add(line)
         self.lines.append(line)
         if len(self.lines) > self.max_lines:
             self.lines.pop(0)

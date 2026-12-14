@@ -5640,14 +5640,14 @@ class AutoPlayController:
         if log is None or nb is None:
             return
         logs = self.__dict__.setdefault("_disc_logs", {})
-        ent = logs.get(id(log))
-        start, tail = (ent[1], ent[2]) if ent is not None and ent[0] is log else (0, "")
         hist = log.history
-        if start >= len(hist):
-            if ent is None or ent[0] is not log:
-                logs[id(log)] = (log, len(hist), "")
+        ent = logs.get(id(hist))
+        start, tail = (ent[1], ent[2]) if ent is not None and ent[0] is hist else (0, "")
+        if start >= hist.total:
+            if ent is None or ent[0] is not hist:
+                logs[id(hist)] = (hist, hist.total, "")
             return
-        text = " ".join(hist[start:])
+        text = " ".join(hist.since(start))
         where = place_name(self._screen_map_id(screen, party))
         new = discovery.learn(nb, f"{tail} {text}", where)
         if self._disc_pending_talk is not None and discovery._NOT_HERE in text.upper():
@@ -5677,7 +5677,7 @@ class AutoPlayController:
             self._disc_toast(party, topic_of(f), discovery.FACT_NOTES.get(f, f), source)
         if new and self.tracer is not None:
             _log.info("discovery: %s learned %s", where, ", ".join(new))
-        logs[id(log)] = (log, len(log.history), text[-160:])
+        logs[id(hist)] = (hist, hist.total, text[-160:])
         if len(logs) > 12:
             for k in list(logs)[:-6]:
                 del logs[k]
@@ -5913,7 +5913,8 @@ class AutoPlayController:
         """Mark the log read to its end (the notebook's own lines)."""
         log = getattr(screen, "text_log", None)
         if log is not None:
-            self.__dict__.setdefault("_disc_logs", {})[id(log)] = (log, len(log.history), "")
+            hist = log.history
+            self.__dict__.setdefault("_disc_logs", {})[id(hist)] = (hist, hist.total, "")
 
     def _disc_dawn(self, sm, screen, gmap, party, px, py) -> int | None:
         """Dawn's corner wizard (survey 6.1, decision 4): with <DIG> heard
