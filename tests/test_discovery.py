@@ -526,3 +526,24 @@ def test_the_notebook_puts_strange_winds_on_one_line():
     assert "Strange winds: level 2 [3,5] [8,8], level 4 [2,2]" in texts
     assert sum("wind" in t.lower() for t in texts) == 1
     assert "A fountain that heals" in texts
+
+
+def test_a_rich_party_stocks_up_for_clearing():
+    """User 2026-12-14 ("corner store runs are out, we're in the costco lane
+    now"): a torch run goes on to its target, 40 torches for a party with
+    5,000 gold; it used to end at 4, one visit's worth."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+
+    party = _party()
+    nb = discovery.notebook(party)
+    for m in party.members:
+        m.level, m.food, m.torches, m.gold = 10, 500, 0, 0
+    party.members[0].gold = dk.CLEAR_RICH_GOLD
+    nb["places"] = list(dk.DUNGEONS)
+    assert discovery._clear_errand(party, nb) == Goal.BUY_TORCHES
+    party.members[0].torches = dk.CLEAR_TORCHES  # where the run used to end
+    assert discovery._clear_errand(party, nb) == Goal.BUY_TORCHES
+    party.members[0].torches = dk.CLEAR_RICH_TORCHES
+    assert discovery._clear_errand(party, nb) == Goal.CLEAR_DUNGEON
+    party.members[0].torches = dk.CLEAR_TORCHES  # used some: no run under way
+    assert discovery._clear_errand(party, nb) == Goal.CLEAR_DUNGEON

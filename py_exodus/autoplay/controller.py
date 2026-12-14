@@ -225,6 +225,12 @@ _CANNON_TARGETS = frozenset({
 })
 
 
+def _dk():
+    from py_exodus.autoplay import dungeon_knowledge
+
+    return dungeon_knowledge
+
+
 def party_has_low_hp(party) -> bool:
     """Any living member under 40% HP: too weak to pick a fight."""
     return any(not m.is_disabled() and m.max_hp > 0 and m.hp * 10 < m.max_hp * 4 for m in party.members)
@@ -1635,6 +1641,9 @@ class AutoPlayController:
                         # raiding (user live trace 2026-11-22,
                         # trace_20261122-154730: 1,752 -> 762 gold).
                         self._food_shop_target = AMBROSIA_ENTRY_FOOD
+                    elif self.discovery and total_gold >= _dk().CLEAR_RICH_GOLD:
+                        # Clearing's stock-up (dungeon_knowledge.CLEAR_RICH_*).
+                        self._food_shop_target = _dk().CLEAR_RICH_FOOD
                     elif total_gold >= 1500:
                         self._food_shop_target = 400
                     elif total_gold >= 700:

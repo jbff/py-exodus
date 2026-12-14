@@ -606,8 +606,16 @@ def _clear_errand(party: Party, nb: dict) -> Goal | None:
         return None
     living = [m for m in party.members if not m.is_disabled()]
     torches = sum(m.torches for m in living)
-    if torches < dk.CLEAR_TORCHES and wants_torches(party, 2 * dk.CLEAR_TORCHES):
+    # A torch run, once started, goes on to its target: the run used to end
+    # at CLEAR_TORCHES, one visit's worth, and the party walked out for
+    # more every visit (seeds 18, 93: Fires of Hell, step caps).
+    target = dk.CLEAR_RICH_TORCHES if party.gold >= dk.CLEAR_RICH_GOLD else 2 * dk.CLEAR_TORCHES
+    if torches >= target:
+        nb.pop("torch_run", None)
+    if (torches < dk.CLEAR_TORCHES or nb.get("torch_run")) and wants_torches(party, target):
+        nb["torch_run"] = True
         return Goal.BUY_TORCHES
+    nb.pop("torch_run", None)
     if torches == 0 and POLICY.dungeon_light_caster(party) is None:
         return None  # no light, no gold for any: level up (and earn) first
     if any(m.food < dk.CLEAR_FOOD for m in living):

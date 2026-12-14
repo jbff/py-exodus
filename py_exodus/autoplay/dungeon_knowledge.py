@@ -54,6 +54,12 @@ CLEAR_LEVEL = 3
 CLEAR_TORCHES = 4
 #: Food every living member sets out with.
 CLEAR_FOOD = 100
+#: A party this rich stocks up for clearing (user 2026-12-14: "corner store
+#: runs are out, we're in the costco lane now"): torches to
+#: CLEAR_RICH_TORCHES once a torch run starts, food to CLEAR_RICH_FOOD.
+CLEAR_RICH_GOLD = 5000
+CLEAR_RICH_TORCHES = 40
+CLEAR_RICH_FOOD = 900
 
 _SIGHT_STOPS = frozenset({
     DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR, DungeonTile.LOCKED_DOOR,
