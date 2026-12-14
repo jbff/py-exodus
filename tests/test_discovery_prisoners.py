@@ -131,3 +131,27 @@ def test_a_guard_free_in_his_wing_is_not_a_prisoner(pygame_setup, am):
     ctrl._disc_released(sm, ts, gm, party, 21, 52, LB_CASTLE)
     discovery.talked(nb, LB_CASTLE).append([27, 20])
     assert ctrl._disc_released(sm, ts, gm, party, 21, 52, LB_CASTLE) is None
+
+
+def test_no_guard_says_a_clue():
+    """Why the canvass leaves guards out: no guard in a canvassed town
+    says a line the notebook learns from."""
+    from py_exodus.world.loader import MapLoader
+
+    loader = MapLoader(batch._assets())
+    for map_id in discovery.TOWNS:
+        if map_id in (2, 10):  # the Castle of Death and Death Gulch: never canvassed
+            continue
+        for n in loader.load_map(map_id).npcs:
+            if discovery.is_guard(n) and n.conversation:
+                nb = discovery.new_notebook()
+                assert not discovery.learn(nb, n.conversation, "here"), (map_id, n.conversation)
+
+
+def test_the_canvass_passes_the_guards_by(pygame_setup, am):
+    ctrl, sm, ts, party, nb = _town(am, LB_CASTLE, (32, 59))
+    for _ in range(300):
+        ctrl.step(sm)
+        if ctrl._disc_target is not None:
+            n = next(n for n in ts.game_map.npcs if (n.start_x, n.start_y) == ctrl._disc_target)
+            assert not discovery.is_guard(n)

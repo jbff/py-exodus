@@ -424,6 +424,12 @@ def dawn_posts(nb: dict, forest: set[tuple[int, int]]) -> list[tuple[int, int]]:
     return posts
 
 
+def is_guard(npc) -> bool:
+    """A guard: never canvassed, as no guard's line is a clue (user
+    2026-12-14; the lines are listed at the canvass)."""
+    return str(getattr(npc, "tile_name", "")).lower() == "guard"
+
+
 def talked(nb: dict, map_id: int) -> list:
     return nb["talked"].setdefault(str(map_id), [])
 

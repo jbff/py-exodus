@@ -1907,7 +1907,8 @@ class AutoPlayController:
         given_up = getattr(self, "_disc_given_up", set())
         unheard = [
             n for n in loose
-            if (n.start_x, n.start_y) not in spoken and (n.start_x, n.start_y) not in given_up
+            if not discovery.is_guard(n)
+            and (n.start_x, n.start_y) not in spoken and (n.start_x, n.start_y) not in given_up
         ]
         if unheard:
             self._disc_target = (unheard[0].start_x, unheard[0].start_y)  # the canvass hears him next
@@ -5831,9 +5832,15 @@ class AutoPlayController:
             # Those out of reach last time wait for a new key, the Mark of
             # Fire or the bribe (discovery.means_key).
             spoken |= {tuple(t) for t in nb.setdefault("unreached", {}).get(str(map_id), [])}
+        # Guards are left out (user 2026-12-14): of the 123 in the towns
+        # and castles, 116 have no line and the rest say only ENTER... IF
+        # YOU DARE!, WATCH IT BUB!, NONE SHALL PASS! or, in Death Gulch
+        # (never canvassed), <BRIBE> ME TO ENTER!, which Moon's
+        # <BRIBE> GUARDS also teaches. Hearing them cost bribes and visits.
         people = [
             n for n in gmap.npcs
             if getattr(n, "movement", "FIXED") != "ATTACK_AVATAR"
+            and not discovery.is_guard(n)
             and (n.start_x, n.start_y) not in spoken
             and (n.start_x, n.start_y) not in self._disc_given_up
             and self._disc_vendor_kind(screen, map_id, n) is None
