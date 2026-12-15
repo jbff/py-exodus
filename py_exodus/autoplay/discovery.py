@@ -738,7 +738,7 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
     """The walkthrough's ``goal`` as discovery mode may pursue it: the goal
     itself when what it needs is known, else the errand that finds it out,
     else curiosity."""
-    from py_exodus.autoplay.planner import Goal, mark_reachable, next_mark_dungeon
+    from py_exodus.autoplay.planner import MARK_DUNGEON, Goal, mark_reachable, next_mark_dungeon
 
     nb = notebook(party)
     if nb is None or goal in _free_goals():
@@ -809,6 +809,10 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
             return goal
         if not place_known(nb, dungeon):
             return _find(party, nb, dungeon, goal)
+        # The marks this dungeon gives, not any mark: one the party could
+        # have elsewhere sent it in and out of here (seed 35640, 2026-12-15).
+        if not any(mark_reachable(party, i) for i, d in MARK_DUNGEON.items() if d == dungeon and i != 0):
+            return curiosity(party, nb)  # too hurt for the rod: heal first
         return _with_gems(party, nb, goal, dungeon, 7)
 
     if goal == Goal.CONQUER_EXODUS:

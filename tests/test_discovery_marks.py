@@ -86,3 +86,23 @@ def test_the_mark_of_kings_waits_outside_until_someone_can_touch_it(healed):
         party.members[0].hp = party.members[0].max_hp
     goes = discovery.gate(party, Goal.GET_MARK_KINGS, 0) == Goal.GET_MARK_KINGS
     assert goes == healed
+
+
+@pytest.mark.parametrize("healed", [False, True])
+def test_the_next_dungeons_own_marks_decide_the_trip(healed):
+    """Seed 35640: the fountain by the Mark of the Snake was found, so "a
+    mark can be had" sent the party to the Fires of Hell, the next mark
+    dungeon, whose marks nobody could touch: in and out of it for good."""
+    party = _stuck_party()
+    party.map_id = 0
+    _learn_fountain(party)  # by the Snake's mark
+    nb = discovery.notebook(party)
+    nb["peered"] = [[17, z] for z in range(8)]
+    for m in party.members:
+        m.marks = [1, 0, 0, 0]
+        m.hp, m.status = m.max_hp * 2 // 5, Status.POISONED
+    if healed:
+        party.members[0].hp = party.members[0].max_hp
+    assert mark_reachable(party, 2)
+    goes = discovery.gate(party, Goal.GET_REMAINING_MARKS, 0) == Goal.GET_REMAINING_MARKS
+    assert goes == healed
