@@ -11,6 +11,7 @@ import pygame
 from py_exodus.assets import AssetManager
 from py_exodus.audio import DEFAULT_SOUNDTRACK, AudioManager, set_cue_sink
 from py_exodus.autoplay import AutoPlayController
+from py_exodus.autoplay.notetaker import NoteTaker
 from py_exodus.constants import (
     BASE_HEIGHT,
     BASE_WIDTH,
@@ -130,6 +131,9 @@ class GameApp:
         self.set_trace(trace)
         self.autoplay.stop_before_exodus = stop_before_exodus
         self.autoplay.discovery = discovery
+        # The notebook (F5) is kept in every game, whoever plays.
+        self.notes = NoteTaker()
+        self.autoplay.notes = self.notes
         # The Settings screen turns recording on or off, and the Autoplay
         # screen starts a watched game, from here.
         self.state_machine.set_trace = self.set_trace
@@ -285,6 +289,8 @@ class GameApp:
             # 2. Logic Update
             self.autoplay.update(dt, self.state_machine)
             self.state_machine.update(dt)
+            if not (self.autoplay.enabled and self.autoplay.discovery):  # discovery keeps its own
+                self.notes.watch(self.state_machine.current_screen, quiet=self.autoplay.enabled)
             self.audio.update()  # the next queued sound effect
 
             # 3. Render directly onto display surface (or internal_surface if headless)

@@ -819,6 +819,10 @@ class AutoPlayController:
                 self._disc_sub = None
                 self._disc_see(screen, party_obj)
                 self._disc_listen(screen, party_obj)
+            elif self.notes is not None:
+                # The player's notebook goes on while walkthrough plays, each
+                # step of it (several may fall in one frame). Written only.
+                self.notes.watch(screen, quiet=True)
         # The Book or a quick-reference card is up over the game (the player
         # opened it): nothing is typed into it, and the queued keys wait for
         # the game screen to come back.
@@ -5825,6 +5829,9 @@ class AutoPlayController:
     # ------------------------------------------------------------------
 
     discovery = False
+    #: The player's note-taker (autoplay/notetaker.py), set by the game;
+    #: None in batches.
+    notes = None
     _disc_sub: Subgoal | None = None
     _disc_shop: str | None = None
     _disc_visit: int | None = None
@@ -6635,8 +6642,8 @@ class AutoPlayController:
             # Inside a town, castle or dungeon: the party knows where it is.
             mid = self._screen_map_id(screen, party)
             nb = discovery.notebook(party)
-            if nb is not None and isinstance(mid, int) and mid in discovery.PLACES:
-                discovery.know_place(nb, mid)
+            if nb is not None and isinstance(mid, int):
+                discovery.visit(nb, mid)
             return
         nb = discovery.notebook(party)
         gmap = getattr(screen, "game_map", None)
@@ -6664,9 +6671,9 @@ class AutoPlayController:
     @staticmethod
     def _disc_toast(party, title: str, text: str, source: str = "") -> None:
         """The notebook's pop-up (ui/notebook.py draws it over the map)."""
-        toasts = party.__dict__.setdefault("discovery_toasts", [])
-        toasts.append((title, text, source))
-        del toasts[:-4]
+        from py_exodus.ui.notebook import queue_toast
+
+        queue_toast(party, title, text, source)
 
     def _disc_known_portals(self, sm, screen, portals):
         """The gates in ``portals`` the notebook knows (a set), else the

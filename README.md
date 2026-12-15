@@ -16,7 +16,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 - **The original's look and sound, or py-exodus's:** the music and sound effects are the original game's, and py-exodus has its own interface, title art, dungeon view and event pictures over the PC EGA tiles. One setting (**Settings → Look and sound**, or `--look`) picks py-exodus's look, the C64 original's (C64 tiles, SID music, wireframe dungeon, scenes and font; `--c64` for short), or Custom, where each of the five is set on its own.
 - **Auto-Combat (`TAB`):** fights battles for you; take back control at any moment.
 - **Full Autoplay (`F9`):** plays the whole game through the real interface, pressing the same keys you would. **`F8`** plays just until the next goal, to skip a dull stretch.
-- **Help in the game:** the Book of Lore (`F1`), a command card (`F3`) and spell cards (`F4`).
+- **Help in the game:** the Book of Lore (`F1`), a command card (`F3`), spell cards (`F4`) and a notebook that collects your clues and finds (`F5`).
 
 ## Screenshots
 
@@ -113,7 +113,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 - **`Space`** passes a turn, in a fight too. **`Enter`/`Space`** confirm, **`Esc`** cancels.
 - **`TAB`** (or `F2`): Auto-Combat on or off.
 - **`F9`:** Full Autoplay on or off; `[` and `]` change its speed. **`F8`:** autoplay until the next goal, then stop.
-- **`F5`:** the discovery notebook (Discovery autoplay keeps it).
+- **`F5`:** the notebook, kept for you in every game: the clues you have heard, by topic, the places you have found, and what you have learned of the dungeons. New entries pop up over the map, except while Walkthrough autoplay is playing.
 - **`F10`**: cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.
 
 **Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save at a death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Nothing is saved while autoplay is on.

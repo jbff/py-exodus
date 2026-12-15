@@ -278,6 +278,13 @@ def notebook(party: Party) -> dict[str, Any] | None:
     """The party's notebook while discovery mode is on, else None."""
     if not getattr(party, "discovery_active", False):
         return None
+    return ensure_notebook(party)
+
+
+def ensure_notebook(party: Party) -> dict[str, Any]:
+    """The party's notebook in any mode, begun if there is none: for writing
+    in (autoplay/notetaker.py) and showing. Autoplay decides by
+    ``notebook``, which is None outside discovery mode."""
     nb = getattr(party, "discovery", None)
     if nb is None:
         nb = party.discovery = new_notebook()
@@ -328,6 +335,31 @@ def know_place(nb: dict, map_id: int) -> bool:
         return False
     places.append(map_id)
     return True
+
+
+def visit(nb: dict, map_id: int) -> None:
+    """The party is inside ``map_id``: it knows where it is."""
+    if map_id not in PLACES:
+        return
+    know_place(nb, map_id)
+    visited = nb.setdefault("visited", [])
+    if map_id not in visited:
+        visited.append(map_id)
+
+
+def line_bought(nb: dict, kind: str, n: int) -> None:
+    """Pub or oracle line ``n`` bought by hand, in any order. ``nb[kind]``
+    (the highest of an unbroken run, what discovery buys on from) follows."""
+    bought = nb.setdefault(f"{kind}_bought", [])
+    if n not in bought:
+        bought.append(n)
+    while nb[kind] + 1 in bought:
+        nb[kind] += 1
+
+
+def lines_bought(nb: dict, kind: str) -> int:
+    """How many different pub or oracle lines the party has bought."""
+    return len(set(range(1, nb.get(kind, 0) + 1)) | set(nb.get(f"{kind}_bought", ())))
 
 
 def seen_bits(nb: dict) -> bytearray:

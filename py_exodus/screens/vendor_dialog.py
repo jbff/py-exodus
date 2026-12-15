@@ -125,6 +125,13 @@ class BaseVendorDialog:
         """The character who pays and receives."""
         return getattr(self.member, "player", self.member)
 
+    def _note_line(self, kind: str, n: int) -> None:
+        """A pub or oracle line bought, for the notebook
+        (autoplay/notetaker.py)."""
+        party = getattr(self.screen, "party", None)
+        if party is not None:
+            party.__dict__.setdefault("lines_bought", set()).add((kind, n))
+
     def run(self) -> None:
         """The first ``next_dialog()`` and the interactive input loop, driven
         through chained text-log prompts."""
@@ -307,6 +314,8 @@ class TavernVendorDialog(BaseVendorDialog):
                 # The line for what was paid (C64 SHP0 $94AC-$96D1, LairWare
                 # Pub[paid / 10]).
                 item = self._get_tavern_info(paid)
+                if item is not None:
+                    self._note_line("pub", paid // 10)
                 self.display(item.description if item is not None else "Thank you,")
                 self.state = ConvState.ANYTHING_ELSE
         elif self.state == ConvState.ANYTHING_ELSE:
@@ -356,6 +365,7 @@ class OracleVendorDialog(BaseVendorDialog):
             self._player().adjust_gold(-amt)
             item = self._get_oracle_info(amt)
             if item is not None:
+                self._note_line("oracle", amt // 100)
                 self.display(item.description or "")
             elif amt == 0:
                 # C64 SHP6 $9477 (LairWare Radrion[0], the line for nothing)

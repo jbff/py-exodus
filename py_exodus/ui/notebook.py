@@ -1,8 +1,9 @@
-"""Discovery mode's notebook, shown: a pop-up over the map for each fact or
+"""The notebook, shown: a pop-up over the map for each fact or
 place the party learns, and the notebook itself (F5) over the game.
 
-The notebook is the party's ``discovery`` dict (autoplay/discovery.py). The
-controller queues pop-ups on ``party.discovery_toasts`` (title, text,
+The notebook is the party's ``discovery`` dict (autoplay/discovery.py), kept
+in every game: by discovery autoplay for itself, else by the note-taker
+(autoplay/notetaker.py). Both queue pop-ups on ``party.discovery_toasts`` (title, text,
 source); ``draw_toast`` shows them one at a time, each for a few seconds.
 """
 from __future__ import annotations
@@ -69,6 +70,12 @@ def _fit(font: pygame.font.Font, text: str, width: int) -> str:
 # --- the pop-up -----------------------------------------------------------------
 
 _toast: dict[str, Any] = {"shown": None, "since": 0}
+
+
+def queue_toast(party: Any, title: str, text: str, source: str = "") -> None:
+    toasts = party.__dict__.setdefault("discovery_toasts", [])
+    toasts.append((title, text, source))
+    del toasts[:-4]
 
 
 def draw_toast(surface: pygame.Surface, screen: Any, now_ms: int | None = None) -> None:
@@ -260,7 +267,8 @@ def place_lines(nb: dict) -> list[tuple[str, str]]:
         name = nice(place_name(mid))
         if mid in discovery.TOWNS:
             if str(mid) not in nb.get("canvassed", {}):
-                status = "not yet canvassed"
+                been = mid in nb.get("visited", ()) or nb.get("talked", {}).get(str(mid))
+                status = "visited" if been else "not yet visited"
             elif nb.get("unreached", {}).get(str(mid)):
                 status = "partly cleared"
             else:
@@ -304,13 +312,13 @@ def summary_lines(nb: dict) -> list[str]:
     seen = discovery.seen_count(nb) * 100 // (discovery.SOSARIA_SIZE ** 2)
     out = [
         f"Sosaria seen: {seen}%",
-        f"Pub lines bought: {nb.get('pub', 0)}",
-        f"Oracle lines bought: {nb.get('oracle', 0)}",
+        f"Pub lines bought: {discovery.lines_bought(nb, 'pub')}",
+        f"Oracle lines bought: {discovery.lines_bought(nb, 'oracle')}",
     ]
     if nb.get("dig_sites"):
         out.append("Exotics dug at " + ", ".join(f"[{s[0]},{s[1]}]" for s in nb["dig_sites"]))
     cleared = len(nb.get("dcleared", ()))
-    if cleared or nb.get("dseen"):
+    if cleared:
         out.append(f"Dungeon levels cleared: {cleared} of 56")
     return out
 

@@ -316,8 +316,8 @@ class Party:
         # bit 0x1 love, 0x2 sol, 0x4 moons, 0x8 death.
         self.exodus_cards_status = exodus_cards_status & 0xF
 
-        # Discovery mode's notebook (autoplay/discovery.py): what the party
-        # has been told, saved with the game; None until that mode runs.
+        # The notebook (autoplay/discovery.py): what the party has seen and
+        # been told, saved with the game; kept in every mode, None until begun.
         # ``discovery_active`` is the mode being on (set by the controller
         # each step, not saved).
         self.discovery: dict[str, Any] | None = None

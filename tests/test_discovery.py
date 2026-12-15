@@ -464,17 +464,6 @@ def test_the_quest_page_groups_facts_by_topic():
     assert ("dim", "? Dig where?", "") in blocks["Exotics and Dawn"]
 
 
-def test_without_a_notebook_f5_says_so(am):
-    from py_exodus.screens.overworld import OverworldScreen
-
-    party = batch.build_party()
-    sm = StateMachine(asset_mgr=am, audio=None)
-    sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
-    sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F5, mod=0, unicode=""))
-    assert isinstance(sm.current_screen, OverworldScreen)
-    assert "No notebook" in sm.current_screen.text_log.history[-1]
-
-
 def test_each_new_entry_pops_up_in_turn(am):
     from py_exodus.screens.overworld import OverworldScreen
     from py_exodus.ui import notebook

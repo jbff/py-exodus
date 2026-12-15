@@ -387,6 +387,14 @@ class DungeonScreen(BaseScreen):
             return
         self._picture = "timelord"
 
+    #: The fountain drunk from or mark touched last, (x, y, z, tile), for
+    #: the notebook (autoplay/notetaker.py takes it).
+    fixture_used: tuple | None = None
+
+    def _note_fixture(self) -> None:
+        st = self.state
+        self.fixture_used = (st.x, st.y, st.z, st.current_tile)
+
     def _ask_fountain(self) -> None:
         """UltimaDngn.c:228-279: ``fountain: UPrintMessage(152); chnum =
         GetChar(); if (chnum < 1 || chnum > 4) { ... goto dungstart; }`` --
@@ -417,6 +425,7 @@ class DungeonScreen(BaseScreen):
                 self.error_tone()  # UltimaDngn.c:239
             else:
                 try:
+                    self._note_fixture()
                     evt = self.state.drink_fountain(n - 1)
                 except PartyDeathException:
                     evt = None
@@ -462,6 +471,7 @@ class DungeonScreen(BaseScreen):
             if self.party.get_member(n - 1).is_disabled():
                 return
             try:
+                self._note_fixture()
                 evt = self.state.touch_mark(n - 1)
             except PartyDeathException:
                 evt = None
