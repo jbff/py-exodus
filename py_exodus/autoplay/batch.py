@@ -61,6 +61,7 @@ def build_party(
     random_party: bool = False,
     party_seed: int | None = None,
     world_seed: int = 0,
+    truly_random: bool = False,
 ):
     from py_exodus.entities.party import Party
 
@@ -69,6 +70,11 @@ def build_party(
         from py_exodus.save_system import SaveSystem
 
         for char in SaveSystem.load_roster(Path(party_file))[:4]:
+            party.add_member(char)
+    elif truly_random:
+        from py_exodus.autoplay.party_gen import generate_truly_random_party
+
+        for char in generate_truly_random_party(random.Random(world_seed ^ 0x5A17C0DE)):
             party.add_member(char)
     elif random_party or party_seed is not None:
         from py_exodus.autoplay.party_gen import generate_random_party
@@ -114,6 +120,7 @@ def run_seed(
     random_party: bool = False,
     party_seed: int | None = None,
     discovery: bool = False,
+    truly_random_party: bool = False,
 ) -> dict[str, Any]:
     """Play one seed to WON / WIPED / STEP_CAP and write its trace
     (``discovery``: in discovery mode, autoplay/discovery.py)."""
@@ -147,6 +154,7 @@ def run_seed(
         random_party=random_party,
         party_seed=party_seed,
         world_seed=seed,
+        truly_random=truly_random_party,
     )
     sm = StateMachine(asset_mgr=am, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
@@ -227,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--party-file", type=Path, default=None, help="load starting 4-member roster JSON")
     ap.add_argument("--random-party", action="store_true", help="generate a deterministic random party per seed")
     ap.add_argument("--party-seed", type=int, default=None, help="generate one shared random party for all seeds")
+    ap.add_argument("--truly-random-party", action="store_true", help="generate a deterministic fully random party per seed (any race, class, stats)")
     ap.add_argument("--discovery", action="store_true", help="play in discovery mode (autoplay/discovery.py)")
     args = ap.parse_args(argv)
 
@@ -254,6 +263,7 @@ def _job_wrapper(packed) -> dict[str, Any]:
         random_party=args.random_party,
         party_seed=args.party_seed,
         discovery=args.discovery,
+        truly_random_party=getattr(args, "truly_random_party", False),
     )
 
 

@@ -132,7 +132,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 Until beta 5 autoplay could also raid Death Gulch for its gold instead of the dungeons. Over the first 200 seeds that mode won fewer games with the standard party and the sensible random parties (187 and 183, against 194 and 195 raiding the dungeons; fully random parties about the same, 84 against 82). It also took longer and needed keys and bribes, and it could strand the party on Death Gulch's side with no ship, so it was removed.
 
-**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--party-file <roster.json>`, `--random-party`, or `--party-seed N` to test other parties; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces. With the default workers, 100 seeds take about 11 minutes on a 20-core machine.
+**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--party-file <roster.json>`, `--random-party` (a sensible random party per seed), `--truly-random-party` (any race, class and stats per seed), or `--party-seed N` to test other parties; `--discovery` plays in discovery mode; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces. With the default workers, 100 seeds take about 11 minutes on a 20-core machine.
 
 ## Rules decisions
 

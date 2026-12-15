@@ -30,3 +30,14 @@ def test_autoplay_readies_the_dagger_and_wears_the_cloth_first(pygame_setup):
     assert all(m.armor == ArmorType.CLOTH for m in party.members)
     assert (party.x, party.y) == (44, 20)  # not a step taken first
     assert keys[0] == pygame.K_r
+
+
+def test_a_truly_random_batch_party_is_fixed_by_the_seed():
+    def kinds(party):
+        return [(m.race, m.profession, m.strength, m.dexterity) for m in party.members]
+
+    a = batch.build_party(truly_random=True, world_seed=7)
+    b = batch.build_party(truly_random=True, world_seed=7)
+    assert kinds(a) == kinds(b)
+    assert len(a.members) == 4
+    assert {kinds(batch.build_party(truly_random=True, world_seed=s))[0] for s in range(20)} != {kinds(a)[0]}
