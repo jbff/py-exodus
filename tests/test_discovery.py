@@ -696,3 +696,36 @@ def test_a_visit_for_chests_to_a_gem_locked_dungeon_is_a_reharvest(pygame_setup)
     assert "reharvest" not in nb
     assert nb["dry"]["18"] > party.moves
     assert dk.reharvest_target(party, nb) != 18
+
+
+def test_the_way_out_of_a_dungeon_goes_round_a_trap_it_found(am):
+    """A hungry party leaves: straight on is a trap it sprang last visit,
+    and the way round is taken; one it never found is walked into."""
+    from types import SimpleNamespace
+
+    from py_exodus.autoplay import dungeon_knowledge as dk
+    from py_exodus.constants import Direction
+    from py_exodus.world.map import DungeonMap, DungeonTile
+
+    tiles = [[[DungeonTile.WALL] * 16 for _ in range(16)] for _ in range(8)]
+    for x in range(1, 6):
+        for y in range(1, 4):
+            tiles[0][y][x] = DungeonTile.NOTHING
+    tiles[0][2][2] = tiles[0][2][3] = tiles[0][2][4] = DungeonTile.WALL  # a ring
+    tiles[0][1][1] = DungeonTile.LADDER_UP
+    tiles[0][1][3] = DungeonTile.PIT_TRAP
+    dmap = DungeonMap(id=15, tiles=tiles)
+    party = _party()
+    nb = discovery.notebook(party)
+    for m in party.members:
+        m.food, m.torches = 1, 2
+    dk.record_sight(nb, 15, 0, {(x, y) for x in range(16) for y in range(16)})
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._emit_key = lambda _sm, key: key
+    ctrl._screen_map_id = lambda *_a: 15
+    st = SimpleNamespace(x=4, y=1, z=0, dir=Direction.WEST, is_torch_on=True)
+    screen = SimpleNamespace(state=st, party=party, gem_view_active=False, text_log=None)
+    assert ctrl._disc_clear(None, screen, dmap, party, DungeonTile.NOTHING) == pygame.K_UP
+    dk.learn_spot(nb, 15, 3, 1, 0, DungeonTile.PIT_TRAP)
+    assert ctrl._disc_clear(None, screen, dmap, party, DungeonTile.NOTHING) != pygame.K_UP

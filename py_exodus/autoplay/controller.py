@@ -6488,7 +6488,7 @@ class AutoPlayController:
         self._disc_sub = Subgoal("LEAVING THE DUNGEON", f"From: {name}")
         if here == (1, 1, 0):
             return self._emit_key(sm, pygame.K_k)
-        key = find_dungeon_step(known, st.x, st.y, st.z, st.dir, {(1, 1, 0)}, penalty_tiles=winds)
+        key = find_dungeon_step(known, st.x, st.y, st.z, st.dir, {(1, 1, 0)}, penalty_tiles=hazards)
         if key is None:
             key = find_dungeon_step(
                 dmap, st.x, st.y, st.z, st.dir, {(1, 1, 0)},
