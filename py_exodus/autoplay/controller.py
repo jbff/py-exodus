@@ -305,6 +305,7 @@ _WIND_GOAL_DRIFT = 4
 _WIND_DETOUR_MAX = 60
 _SHUT_IN_TURNS = 20  # turns shut in by people before discovery fights its way out
 _TOWN_DASH_STEPS = 4  # this close to a town gate, firing lanes don't block the walk in
+_GATE_LANE_WAIT = 10  # turns a hurt party gives a ship to move off before it walks in under fire
 
 # EXODUS card panels: (x, y, bit_mask, card_letter, card_index)
 _EXODUS_PANELS: tuple[tuple[int, int, int, str, int], ...] = (
@@ -2810,6 +2811,9 @@ class AutoPlayController:
         self._queue_text(d.name[0].lower(), enter=False)
         return self._emit_key(state_machine, pygame.K_a, guarded=False)
 
+    _gate_steps_at = -1  # the _ow_turn the trip was last on its final steps into a town
+    _gate_refused = 0  # lane steps refused there so far
+
     def _lane_guard(self, state_machine: StateMachine, key: int) -> int:
         """Last check before a move: never step into a lane / squid reach."""
         th = self._threats
@@ -2840,6 +2844,14 @@ class AutoPlayController:
             # Only lingering in a lane kills.
             if th.lane_pirates(dest) and _takes_broadsides(party):
                 return key
+            # A few steps from a town the trip walks in through the lanes
+            # (_last_steps_into_town); refused here for good, a hurt party
+            # starved at the door with 959 gold (seed 99219). It gives the
+            # ship a few turns to move off, then goes (user 2026-12-15).
+            if self._gate_steps_at == self._ow_turn and th.lane_pirates(dest):
+                self._gate_refused += 1
+                if self._gate_refused > _GATE_LANE_WAIT:
+                    return key
             return self._blocked_elsewhere(dest)
         if dest in th.squid_engage:
             # User rule: fight the squid on foot when healthy (from a ship the
@@ -4247,7 +4259,10 @@ class AutoPlayController:
             # (whirlpools) are re-read every tick.
             target = set(dest.tiles) if dest.moving else {leg.end}
             near = self._last_steps_into_town(gmap, party, pos, target)
-            if near:
+            if not near:
+                self._gate_refused = 0
+            else:
+                self._gate_steps_at = self._ow_turn
                 saved = self._overworld_avoid
                 self._overworld_avoid = set(saved or ()) - near
                 try:

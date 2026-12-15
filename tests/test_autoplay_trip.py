@@ -1692,6 +1692,38 @@ def test_pirate_lanes_dont_keep_the_party_off_its_moongate(pygame_setup, asset_m
     assert keys and keys[-1] == _DIR_TO_KEY[Direction.SOUTH]  # to (57, 45), beside the gate
 
 
+def test_a_hurt_party_waits_a_little_at_the_gate_then_walks_in_under_fire(pygame_setup, asset_mgr):
+    """User 2026-12-15 (discovery seed 99219's moment, played by hand): a
+    hurt party stood a few steps from Castle British, out of a pirate's
+    fire, until it starved with 959 gold. "Walking straight into the battle
+    risks death, but standing in one place and starving guarantees it": it
+    gives the ship a few turns to move off, then goes in."""
+    from py_exodus.autoplay.controller import _GATE_LANE_WAIT, _KEY_TO_DIR
+
+    party = _make_party(level=3, x=9, y=43)
+    for m in party.members:
+        m.hp = max(1, m.max_hp // 5)
+    sm, ow = _overworld(asset_mgr, party)
+    gmap = ow.game_map
+    ctrl = AutoPlayController(enabled=True)
+    keys: list[int] = []
+    ctrl._emit_key = lambda _sm, key, **_kw: keys.append(ctrl._lane_guard(_sm, key)) or 0
+    dest = Destination(frozenset({(7, 44)}), Transport.FOOT, "food")
+    living = list(party.members)
+    ow.creatures = [_pirate(5, 44), _pirate(5, 43)]  # both rows to the gate
+    for turn in range(_GATE_LANE_WAIT + 12):
+        if (party.x, party.y) == (7, 44):
+            break
+        ctrl._threats = compute_threats(gmap, party, ow.creatures)
+        ctrl._overworld_avoid = ctrl._monster_avoid(ow, party, party.x, party.y, Goal.BUY_FOOD, living)
+        ctrl._trip_drive(sm, ow, gmap, party, party.x, party.y, 0, dest)
+        d = _KEY_TO_DIR.get(keys[-1])
+        if d is not None:
+            party.x, party.y = party.x + d.dx, party.y + d.dy
+    assert (party.x, party.y) == (7, 44)
+    assert turn >= _GATE_LANE_WAIT  # not at once: the ship may move off
+
+
 def test_lane_escape_leaves_the_last_steps_into_town_to_the_trip(pygame_setup, asset_mgr):
     """Batch 0442fe7 seed 128: beside the town gate at (7, 44), the escape
     stepped off a pirate's lane at (8, 44) to (8, 45) and the trip stepped
