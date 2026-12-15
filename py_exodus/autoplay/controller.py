@@ -413,6 +413,8 @@ _PAID_HEAL_TALKS_PER_VISIT = 2
 # Turns after a visit that could not buy the Heal before the party tries
 # again: a pause, so it never walks in and out, not the end of paid Heals.
 _PAID_HEAL_RETRY_MOVES = 300
+# Turns before a search of a dungeon that ended at its door starts again.
+_SEARCH_DOOR_REST = 300
 # Goals whose errand comes before a paid Heal.
 _PAID_HEAL_SKIP_GOALS = (
     Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON, Goal.BUY_KEYS, Goal.BUY_TORCHES,
@@ -998,7 +1000,10 @@ class AutoPlayController:
         # On a mark: touch it with a member who is safe to burn, heal one
         # first, or (neither) step off. ``rod`` is None off a mark or when
         # nobody living needs this one.
-        rod = self._rod_plan(party, mark_map[cur_tile]) if cur_tile in mark_map else None
+        rod = None
+        if cur_tile in mark_map:
+            unknown = self.discovery and not self._disc_spot_known(screen, party)
+            rod = self._disc_unknown_rod(party) if unknown else self._rod_plan(party, mark_map[cur_tile])
         need_idx = rod[1] if rod is not None and rod[0] == "touch" else None
         if self.discovery:
             self._disc_dsee(screen, party, cur_tile)
@@ -1008,12 +1013,8 @@ class AutoPlayController:
             # command on a mark asks who touches the rod; one member per ask.
             prompt = (getattr(screen.text_log, "current_prompt", "") or "").lower()
             if "touch" in prompt and self.discovery:
-                # A mark is known once touched, or once everyone wears it.
-                if need_idx is not None or (
-                    cur_tile in mark_map and all(
-                        m.marks[mark_map[cur_tile]] > 0 for m in party.members if not m.is_disabled()
-                    )
-                ):
+                # Which mark it gives is known once touched, not before.
+                if need_idx is not None:
                     self._disc_learn_fixture(screen, party, cur_tile)
             if "touch" in prompt and need_idx is not None:
                 return self._emit_key(state_machine, pygame.K_0 + need_idx)
@@ -6353,6 +6354,42 @@ class AutoPlayController:
         if tile != DungeonTile.WIND_TRAP:  # winds: in the notebook only
             self._disc_toast(party, "Learned", note, where)
 
+    def _disc_spot_known(self, screen, party) -> bool:
+        """What stands on the party's tile has been learned (dungeon_knowledge)."""
+        from py_exodus.autoplay import discovery
+
+        nb, st = discovery.notebook(party), screen.state
+        return nb is None or _dk().spot_learned(
+            nb, self._screen_map_id(screen, party), st.x, st.y, st.z
+        ) is not None
+
+    @staticmethod
+    def _disc_rods_done(party) -> bool:
+        """Everyone has all four Marks, and the party has heard there are
+        only four: rods have nothing more to tell (user 2026-12-15)."""
+        from py_exodus.autoplay import discovery
+
+        nb = discovery.notebook(party)
+        return (
+            nb is not None and discovery.has(nb, "mark_names")
+            and all(all(v > 0 for v in m.marks[:4]) for m in party.members)
+        )
+
+    def _disc_unknown_rod(self, party) -> tuple[str, Any] | None:
+        """``_rod_plan`` for a rod nobody has touched: it may give any Mark,
+        so a member who lacks one touches it and the party then knows (user
+        2026-12-15: the game says only A RED HOT ROD IN THE WALL; autoplay
+        used to know which, and skip those nobody needed)."""
+        from py_exodus.autoplay.planner import rod_safe
+
+        plans = [p for p in (self._rod_plan(party, i) for i in range(4)) if p is not None]
+        if plans:
+            return next((p for p in plans if p[0] == "touch"), plans[0])
+        if self._disc_rods_done(party):
+            return None
+        fit = [(m.hp, -i, i + 1) for i, m in enumerate(party.members) if not m.is_disabled() and rod_safe(m)]
+        return ("touch", max(fit)[2]) if fit else None
+
     def _disc_taster(self, screen, party, cur_tile) -> int | None:
         """Who drinks first from a fountain not known yet (1-based), or 0:
         nobody fit to (Esc). None once it is known (the usual drinkers).
@@ -6506,6 +6543,10 @@ class AutoPlayController:
                     return self._open_chest(sm, party)
                 self._clear_skip.add(here)  # left shut: a trap could kill
             goals = dk.targets(known, nb, map_id, depth) - self._clear_skip
+            if search is not None:  # not here for the chests; one underfoot is opened
+                goals -= self._find_dungeon_tiles(known, {DungeonTile.CHEST})
+            if self._disc_rods_done(party):
+                goals -= self._find_dungeon_tiles(known, {DungeonTile.MARK})
             if here in goals:
                 kt = known.get_tile(*here)
                 if (
@@ -6571,6 +6612,11 @@ class AutoPlayController:
         if reharvest and not self._clear_leaving:
             # The visit back is over (done, hurt, hungry...): what it brought.
             dk.reharvest_done(party, nb, map_id, party.gold - self._clear_gold0)
+        if search is not None and not self._clear_leaving and here == (1, 1, 0):
+            # Turned round at the door, whatever for: not straight back in
+            # (2026-12-15: out of torches at the Dungeon of Time, for good).
+            rest = nb.setdefault("search_rest", {})
+            rest[str(map_id)] = max(rest.get(str(map_id), 0), party.moves + _SEARCH_DOOR_REST)
         self._clear_leaving = True
         self._disc_sub = Subgoal("LEAVING THE DUNGEON", f"From: {name}")
         if here == (1, 1, 0):

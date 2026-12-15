@@ -427,6 +427,17 @@ def test_closeup_pictures_are_lairwares_three():
             assert kind is None, tile.name
 
 
+def test_every_rod_looks_the_same():
+    """Which Mark it gives is learned by touching it (user 2026-12-15): the
+    picture used to have its name under the rod."""
+    import pygame
+
+    pics = {
+        pygame.image.tobytes(DungeonCamera().closeup_picture("rod", tile), "RGB") for tile in MARK_TILES
+    }
+    assert len(MARK_TILES) > 1 and len(pics) == 1
+
+
 @pytest.mark.parametrize("tile", _CLOSEUP_TILES)
 def test_closeup_replaces_the_corridor_only_when_asked(empty_dmap, tile):
     """While the screen asks for it the picture is the close-up: the same

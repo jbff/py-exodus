@@ -242,7 +242,7 @@ def _settings(am, c64: bool) -> pygame.Surface:
 
 
 #: The event pictures shown, in order: (kind, dungeon tile).
-PICTURES = (("fountain", None), ("rod", "MARK_FIRE"), ("shrine", None))
+PICTURES = (("fountain", None), ("rod", "MARK"), ("shrine", None))
 
 
 def _pictures(am, c64: bool) -> pygame.Surface:

@@ -173,6 +173,8 @@ def test_the_mark_of_kings_waits_for_lord_british():
     assert _gated(party, Goal.GET_MARK_KINGS) == Goal.ASK_LORD_BRITISH
     discovery.learn(nb, "WELCOME MY CHILD SEEK YE, THE MARK OF KINGS!", "CASTLE")
     party.members[0].gold = 1000
+    assert _gated(party, Goal.GET_MARK_KINGS) == Goal.BUY_TORCHES  # to search by
+    party.members[0].torches = 10
     # Dardin's first two levels are peered first: gems.
     assert _gated(party, Goal.GET_MARK_KINGS) == Goal.BUY_GEMS
     party.members[0].gems = 2
@@ -220,6 +222,8 @@ def test_the_castle_waits_for_the_time_lord_the_prayer_and_every_line():
                  "<INSERT> CARDS INTO PANELS", "SEEK YE OUT THE LORD OF TIME",
                  "<PRAY> IN THE CIRCLE OF LIGHT"):
         discovery.learn(nb, line, "X")
+    assert _gated(party, Goal.CONQUER_EXODUS) == Goal.BUY_TORCHES
+    party.members[0].torches = 40
     assert _gated(party, Goal.CONQUER_EXODUS) == Goal.BUY_GEMS  # the Time dungeon's 8 levels
     party.members[0].gems = 8
     assert _gated(party, Goal.CONQUER_EXODUS) == Goal.SEEK_TIME_LORD

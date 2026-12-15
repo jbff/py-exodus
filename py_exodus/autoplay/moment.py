@@ -4,10 +4,11 @@ Plays a seed headless, as the batch does, to a decision point (the first
 death, or ``--step N``), and saves the game there in a folder of its own,
 never the player's. ``--play`` then opens the game on that folder: Journey
 Onward starts from the moment, and the game is recorded (your keys) in the
-folder's ``traces``. Run it again to start the same moment over.
+folder's ``traces``. Run it again to start the same moment over, or with
+``--resume`` alone to go on with the last one played.
 
-    uv run python -m py_exodus.autoplay.moment --seed 89587 \\
-        --truly-random-party --discovery --play
+    uv run python -m py_exodus.autoplay.moment --seed 43290 --discovery --play
+    uv run python -m py_exodus.autoplay.moment --resume
 
 A save resumes on Sosaria, so the moment is the first turn at or after the
 decision point with the party on the surface, out of combat.
@@ -16,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -101,7 +101,8 @@ def make_moment(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--resume", action="store_true", help="open the last moment again, as its game was left")
     ap.add_argument("--step", type=int, default=None, help="the moment: this autoplay step (default: the first death)")
     ap.add_argument("--max-steps", type=int, default=200_000, help="give up looking after this many steps")
     ap.add_argument("--out-dir", type=Path, default=Path("traces/moments"))
@@ -112,6 +113,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--play", action="store_true", help="open the game on it at once")
     args = ap.parse_args(argv)
 
+    if args.resume:
+        saves = sorted(args.out_dir.glob("*/party.json"), key=lambda p: p.stat().st_mtime)
+        if not saves:
+            print("No moment to go on with.")
+            return 1
+        return _open_game(saves[-1].parent.resolve())
+    if args.seed is None:
+        ap.error("--seed or --resume is needed")
     print(f"Playing seed {args.seed} to the moment...", flush=True)
     got = make_moment(
         args.seed, args.out_dir, step=args.step, max_steps=args.max_steps,
@@ -127,18 +136,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {line}")
     print(f"Stopped {'at the step asked for' if args.step is not None else 'after the first death'}, "
           "with the party on the surface, and saved there.")
-    reopen = f"  PY_EXODUS_SAVE_DIR={shlex.quote(str(folder))} uv run python -m py_exodus"
+    resume = "uv run python -m py_exodus.autoplay.moment --resume"
     if args.play:
-        print("Opening the game now: choose Journey Onward in its window.")
-        print("Your keys are recorded. Q saves. To come back to your game later:")
-        print(reopen)
-        print("To start the moment over, run this same command again.", flush=True)
-        return subprocess.run(
-            [sys.executable, "-m", "py_exodus"], env=game_env(folder),
-        ).returncode
-    print("To play it, run this and choose Journey Onward (or add --play next time):")
-    print(reopen)
+        print("Your keys are recorded. Q saves. To start the moment over, run this same command again.")
+        print(f"To go on with your game later: {resume}")
+        return _open_game(folder)
+    print(f"To play it: {resume}")
     return 0
+
+
+def _open_game(folder: Path) -> int:
+    print(f"Opening {folder.name}: choose Journey Onward in the game's window.", flush=True)
+    return subprocess.run([sys.executable, "-m", "py_exodus"], env=game_env(folder)).returncode
 
 
 if __name__ == "__main__":

@@ -645,8 +645,7 @@ def _clear_errand(party: Party, nb: dict) -> Goal | None:
     """A known dungeon with levels to clear at the party's strength
     (dungeon_knowledge): torches and food first, then the dungeon."""
     from py_exodus.autoplay import dungeon_knowledge as dk
-    from py_exodus.autoplay.planner import Goal, wants_torches
-    from py_exodus.autoplay.policy import POLICY
+    from py_exodus.autoplay.planner import Goal
 
     if dk.clear_target(party, nb) is None:
         # Only dungeons waiting for a gem are left: buy one, gold allowing.
@@ -666,22 +665,45 @@ def _clear_errand(party: Party, nb: dict) -> Goal | None:
     else:
         nb.pop("reharvest", None)
     living = [m for m in party.members if not m.is_disabled()]
-    torches = sum(m.torches for m in living)
+    light = _light_errand(party, nb, 2 * dk.CLEAR_TORCHES)
+    if light is not None:
+        return light
+    if _no_light(party):
+        return None  # no light, no gold for any: level up (and earn) first
+    if any(m.food < dk.CLEAR_FOOD for m in living):
+        return Goal.BUY_FOOD if party.gold >= 30 else None
+    return Goal.CLEAR_DUNGEON
+
+
+def _no_light(party: Party) -> bool:
+    """No torch, and nobody with the MP to light the way."""
+    from py_exodus.autoplay.policy import POLICY
+
+    return (
+        not any(m.torches > 0 for m in party.members if not m.is_disabled())
+        and POLICY.dungeon_light_caster(party) is None
+    )
+
+
+def _light_errand(party: Party, nb: dict, target: int) -> Goal | None:
+    """Torches to buy before walking a dungeon (``target`` a trip, more when
+    rich), or None: enough held, or no gold for them."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+    from py_exodus.autoplay.planner import Goal, wants_torches
+
+    torches = sum(m.torches for m in party.members if not m.is_disabled())
     # A torch run, once started, goes on to its target: the run used to end
     # at CLEAR_TORCHES, one visit's worth, and the party walked out for
     # more every visit (seeds 18, 93: Fires of Hell, step caps).
-    target = dk.CLEAR_RICH_TORCHES if party.gold >= dk.CLEAR_RICH_GOLD else 2 * dk.CLEAR_TORCHES
+    if party.gold >= dk.CLEAR_RICH_GOLD:
+        target = dk.CLEAR_RICH_TORCHES
     if torches >= target:
         nb.pop("torch_run", None)
     if (torches < dk.CLEAR_TORCHES or nb.get("torch_run")) and wants_torches(party, target):
         nb["torch_run"] = True
         return Goal.BUY_TORCHES
     nb.pop("torch_run", None)
-    if torches == 0 and POLICY.dungeon_light_caster(party) is None:
-        return None  # no light, no gold for any: level up (and earn) first
-    if any(m.food < dk.CLEAR_FOOD for m in living):
-        return Goal.BUY_FOOD if party.gold >= 30 else None
-    return Goal.CLEAR_DUNGEON
+    return None
 
 
 def reharvest_due(party: Party, nb: dict) -> bool:
@@ -721,7 +743,7 @@ def _search(party: Party, nb: dict, goal: Goal, dungeon: int, z: int, names: tup
     used to know where it was). The Marks are behind secret doors, so every
     level searched is peered at with a gem."""
     from py_exodus.autoplay import dungeon_knowledge as dk
-    from py_exodus.autoplay.planner import Goal, needs_heal
+    from py_exodus.autoplay.planner import TORCHES_DEEP_TRIP, TORCHES_KINGS_RAID, Goal, needs_heal
 
     if dk.fixtures_found(nb, dungeon, names):
         return goal
@@ -733,6 +755,11 @@ def _search(party: Party, nb: dict, goal: Goal, dungeon: int, z: int, names: tup
         return Goal.BUY_FOOD if party.gold >= 30 else Goal.GRIND_AND_LEVEL
     if getattr(party, "moves", 0) < nb.get("search_rest", {}).get(str(dungeon), 0):
         return curiosity(party, nb)  # it found nothing there just now
+    light = _light_errand(party, nb, TORCHES_KINGS_RAID if z < 7 else TORCHES_DEEP_TRIP)
+    if light is not None:
+        return light
+    if _no_light(party):
+        return Goal.GRIND_AND_LEVEL
     nb["gem_goal"] = [dungeon, z, True]
     if gems_short(party, nb) <= 0:
         return goal

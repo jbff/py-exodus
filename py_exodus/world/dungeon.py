@@ -166,14 +166,6 @@ def c64_level_bytes(dmap: DungeonMap, z: int) -> bytes:
     )
 
 
-#: The word under the rod in the close-up.  A plain MARK has none.
-_MARK_SIGILS = {
-    DungeonTile.MARK_KINGS: "KINGS",
-    DungeonTile.MARK_FIRE: "FIRE",
-    DungeonTile.MARK_SNAKE: "SNAKE",
-    DungeonTile.MARK_FORCE: "FORCE",
-}
-
 _Point = tuple[float, float]
 _Quad = list[_Point]
 _RGB = tuple[int, int, int]
@@ -683,12 +675,12 @@ class DungeonCamera:
     def _closeup(self, kind: str, tile: DungeonTile | None) -> pygame.Surface:
         """The picture for a fountain, a Mark, the Time Lord or a shrine:
         ours, or the C64 original's tile scene (``--vignettes c64``,
-        py_exodus/ui/vignettes.py), which has no word under the rod."""
+        py_exodus/ui/vignettes.py). Neither says which Mark a rod gives:
+        only touching it tells (user 2026-12-15)."""
         from py_exodus.ui.vignettes import render_vignette, uses_c64
 
         c64 = uses_c64(self.asset_mgr)
-        sigil = _MARK_SIGILS.get(tile, "") if kind == "rod" and not c64 else ""
-        cache_key = f"{kind}:{sigil}:{'c64' if c64 else 'ours'}"
+        cache_key = f"{kind}:{'c64' if c64 else 'ours'}"
         pic = self._closeups.get(cache_key)
         if pic is None:
             if c64 and self.asset_mgr is not None:
@@ -700,7 +692,7 @@ class DungeonCamera:
             elif kind == "shrine":
                 pic = self._shrine_picture()
             else:
-                pic = self._rod_picture(sigil)
+                pic = self._rod_picture()
             self._closeups[cache_key] = pic
         return pic
 
@@ -812,7 +804,7 @@ class DungeonCamera:
         pygame.draw.line(s, (200, 230, 255), (88, 60), (88, 52), 1)
         return s
 
-    def _rod_picture(self, sigil: str) -> pygame.Surface:
+    def _rod_picture(self) -> pygame.Surface:
         n = self.SIZE
         s = self._closeup_backdrop((110, 94, 72), (64, 54, 40))
         glow = pygame.Surface((n, n), pygame.SRCALPHA)
@@ -826,13 +818,6 @@ class DungeonCamera:
         pygame.draw.rect(s, (255, 170, 40), (85, 40, 6, 76))
         pygame.draw.rect(s, (255, 240, 160), (87, 40, 2, 76))
         pygame.draw.circle(s, (255, 255, 200), (88, 38), 6)
-        if sigil:
-            from py_exodus.ui.text_log import get_hud_font
-
-            text = get_hud_font(size=12, font_name="BarlowSemiCondensed-SemiBold.ttf").render(
-                sigil, False, (255, 220, 120)
-            )
-            s.blit(text, (88 - text.get_width() // 2, 156))
         return s
 
 

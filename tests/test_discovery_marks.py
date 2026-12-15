@@ -215,3 +215,64 @@ def test_a_raid_goes_on_while_the_whirlpool_is_unknown(am, monkeypatch, discover
     ctrl.discovery = discovery_on
     ctrl._eval_goal = lambda *_a: Goal.GRIND_AND_LEVEL
     assert (ctrl.step(sm) == pygame.K_k) is not discovery_on
+
+
+# --- a rod tells nothing until it is touched (user 2026-12-15) ---------------
+
+
+def _at_rod(am, marks, facts):  # noqa: F811
+    """At the Mark of the Snake's rod, never touched; every member ``marks``."""
+    party, nb = _seeker(SNAKE, marks)
+    nb["facts"] = facts
+    sm, ds = _dungeon(am, party, SNAKE, ROD)
+    ds.state.torchtime = 255
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._eval_goal = lambda *_a: Goal.CLEAR_DUNGEON
+    hp = [m.hp for m in party.members]
+    for _ in range(12):
+        ctrl.step(sm)
+        ds.state.torchtime = 255
+        if (ds.state.x, ds.state.y, ds.state.z) != ROD:
+            break
+    burnt = sum(a > b.hp for a, b in zip(hp, party.members))
+    return dk.spot_learned(nb, SNAKE, *ROD), burnt
+
+
+def test_an_unknown_rod_is_touched_by_one_to_find_out(am):  # noqa: F811
+    """They lack the Mark of Kings; this rod gives the Snake, which all have."""
+    assert _at_rod(am, (0, 1, 1, 1), ["marks_dungeons"]) == ("MARK_SNAKE", 1)
+
+
+def test_with_all_four_marks_the_rods_are_left_alone(am):  # noqa: F811
+    assert _at_rod(am, (1, 1, 1, 1), ["marks_dungeons", "mark_names"]) == (None, 0)
+
+
+def test_not_knowing_there_are_only_four_one_still_tries_it(am):  # noqa: F811
+    assert _at_rod(am, (1, 1, 1, 1), ["marks_dungeons"]) == ("MARK_SNAKE", 1)
+
+
+def test_a_search_buys_its_torches_first():
+    """Seeds 98478, 26997, 43290, 10368: out of torches, the search for the
+    Lord of Time went in and out of his dungeon for good."""
+    party, nb = _seeker(0, (0, 0, 0, 0))
+    party.members[0].gold = 1000
+    for m in party.members:
+        m.torches = 0
+    assert discovery.gate(party, Goal.GET_MARK_KINGS, 0) == Goal.BUY_TORCHES
+    for m in party.members:
+        m.gold = m.mp = 0
+    assert discovery.gate(party, Goal.GET_MARK_KINGS, 0) == Goal.GRIND_AND_LEVEL
+
+
+def test_a_search_that_turns_round_at_the_door_waits(am):  # noqa: F811
+    party, nb = _seeker(20, (1, 1, 1, 1))
+    for m in party.members:
+        m.torches = m.mp = 0
+    nb["peered"] = [[20, z] for z in range(8)]
+    sm, ds = _dungeon(am, party, 20, (1, 1, 0))
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._eval_goal = lambda *_a: Goal.SEEK_TIME_LORD
+    ctrl.step(sm)
+    assert nb["search_rest"]["20"] > party.moves

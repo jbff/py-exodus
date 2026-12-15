@@ -51,8 +51,19 @@ def test_the_players_save_folder_is_refused(own_saves):
         moment.make_moment(3, own_saves, step=100)
 
 
-def test_without_a_step_it_is_the_first_death(tmp_path, own_saves):
-    got = moment.make_moment(1, tmp_path / "m", truly_random_party=True, discovery=True)
+def test_without_a_step_it_is_the_first_death(tmp_path, own_saves, monkeypatch):
+    from py_exodus.autoplay import batch
+
+    deal = batch.build_party
+
+    def frail(**kw):  # one member a few poisoned steps from the end
+        party = deal(**kw)
+        party.members[0].hp = party.members[0].max_hp = 1
+        party.members[0].status = type(party.members[0].status).POISONED
+        return party
+
+    monkeypatch.setattr(batch, "build_party", frail)
+    got = moment.make_moment(1, tmp_path / "m", max_steps=20_000)
     party = SaveSystem.load_game(got["folder"] / "party.json")
     assert sum(m.is_disabled() for m in party.members) >= 1
     assert not party.is_party_dead()
@@ -78,3 +89,19 @@ def test_the_game_opened_has_a_window(tmp_path):
         env=env, capture_output=True, text=True, check=True,
     ).stdout
     assert out.splitlines()[-1] == "[] here"
+
+
+def test_resume_opens_the_last_moment_as_it_was_left(tmp_path, own_saves, monkeypatch, capsys):
+    import os
+
+    opened = []
+    out = tmp_path / "moments"
+    monkeypatch.setattr(moment, "_open_game", lambda folder: opened.append(folder) or 0)
+    assert moment.main(["--resume", "--out-dir", str(out)]) == 1  # none yet
+    for i, name in enumerate(("1-100", "2-200")):
+        (out / name).mkdir(parents=True)
+        (out / name / "party.json").write_text("{}")
+        os.utime(out / name / "party.json", (1000 + i, 1000 + i))
+    assert moment.main(["--resume", "--out-dir", str(out)]) == 0
+    assert [f.name for f in opened] == ["2-200"]
+    assert "PY_EXODUS_SAVE_DIR" not in capsys.readouterr().out
