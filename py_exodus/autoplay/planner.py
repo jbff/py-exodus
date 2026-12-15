@@ -746,13 +746,21 @@ def descend_mp_short(party: Party) -> bool:
 def mark_reachable(party: Party, mark_idx: int) -> bool:
     """Some living member lacks the mark and can be made safe for the rod:
     now, by a heal or a wait on the rod, or by the heal fountain near it
-    (not while anyone is under 10 rations: that walk leaves at 0 food)."""
+    (not while anyone is under 10 rations: that walk leaves at 0 food).
+    In discovery mode the fountain counts once the party has found it."""
     plan = rod_plan(party, mark_idx)
     if plan is None:
         return False
     if plan[0] != "off":
         return True
-    return all(m.food >= 10 for m in party.members if not m.is_disabled())
+    if any(m.food < 10 for m in party.members if not m.is_disabled()):
+        return False
+    from py_exodus.autoplay import discovery, dungeon_knowledge
+
+    nb = discovery.notebook(party)
+    return nb is None or dungeon_knowledge.heal_fountain_found(
+        nb, MARK_DUNGEON[mark_idx], MARK_LEVEL[mark_idx]
+    )
 
 
 def every_living_has_mark(party: Party, mark_idx: int) -> bool:

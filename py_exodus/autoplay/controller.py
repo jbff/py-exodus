@@ -51,7 +51,6 @@ from py_exodus.autoplay.planner import (
     dungeon_hp_need,
     dungeon_may_resume,
     dungeon_turn_back,
-    mark_reachable,
     next_mark_dungeon,
     rod_plan,
     ROD_BURN,
@@ -1112,11 +1111,14 @@ class AutoPlayController:
             if plan[0] != "off":
                 return True
             # "off": nobody safe, no heal, no wait helps. A heal fountain
-            # near the mark still does, unless someone is under 10 rations.
-            if not mark_reachable(party, mark_idx):
+            # near the mark still does, unless someone is under 10 rations:
+            # in discovery one the party has found, as _fountain_goals walks
+            # to no other (seed 10368, 2026-12-15: the party stood on the rod
+            # pressing K and Esc for a fountain it knew nothing of).
+            if any(m.food < 10 for m in party.members if not m.is_disabled()):
                 return False
             marks = self._find_dungeon_tiles(dmap, {mark_tiles[mark_idx]})
-            heals = self._find_dungeon_tiles(dmap, {DungeonTile.FOUNTAIN_HEAL})
+            heals = self._find_dungeon_tiles(self._dungeon_as_known(party, dmap), {DungeonTile.FOUNTAIN_HEAL})
             return any(abs(hz - mz) <= self._FOUNTAIN_LEVELS for *_m, mz in marks for *_h, hz in heals)
 
         wanted_marks = [
@@ -5752,6 +5754,19 @@ class AutoPlayController:
             return self._cast_text(party, sanctu[0], Spell.SANCTU, f"c{n}")
         return None
 
+    def _dungeon_as_known(self, party, dmap):
+        """``dmap``; in discovery only what the party knows of it: fountains
+        drunk from are known for what they do (dungeon_knowledge), the rest
+        are just fountains."""
+        if not self.discovery:
+            return dmap
+        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay import dungeon_knowledge as dk
+
+        nb = discovery.notebook(party)
+        mid = getattr(dmap, "id", None)
+        return dk.known_map(dmap, nb, mid) if nb is not None and mid in dk.DUNGEONS else dmap
+
     def _fountain_goals(
         self, party, dmap, z: int, xy: tuple[int, int] | None = None
     ) -> set[tuple[int, int, int]]:
@@ -5773,16 +5788,7 @@ class AutoPlayController:
         except while turning back or under the bar for the next level down
         (item 5): then only cure fountains on this level or above, so a
         cure never takes a weak party deeper (review 2026-11-25)."""
-        if self.discovery:
-            # Discovery: only fountains drunk from are known for what they
-            # do (dungeon_knowledge); the rest are just fountains.
-            from py_exodus.autoplay import discovery
-            from py_exodus.autoplay import dungeon_knowledge as dk
-
-            nb = discovery.notebook(party)
-            mid = getattr(dmap, "id", None)
-            if nb is not None and mid in dk.DUNGEONS:
-                dmap = dk.known_map(dmap, nb, mid)
+        dmap = self._dungeon_as_known(party, dmap)
         living = [m for m in party.members if not m.is_disabled()]
         if self._wants_heal_fountain(party, z):
             heal = {

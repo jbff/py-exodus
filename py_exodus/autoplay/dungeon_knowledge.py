@@ -191,6 +191,14 @@ def learn_spot(nb: dict, map_id: int, x: int, y: int, z: int, tile: DungeonTile)
     return True
 
 
+def heal_fountain_found(nb: dict, map_id: int, z: int, levels: int = 1) -> bool:
+    """A fountain that heals has been found within ``levels`` of level ``z``."""
+    return any(
+        name == DungeonTile.FOUNTAIN_HEAL.name and abs(int(spot.split(",")[2]) - z) <= levels
+        for spot, name in nb.get("dlearned", {}).get(str(map_id), {}).items()
+    )
+
+
 def learn_traps(nb: dict, map_id: int, state) -> None:
     """A trap is found out by springing it, and gremlins by being robbed
     (user 2026-12-15)."""
