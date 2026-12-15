@@ -6050,6 +6050,17 @@ class AutoPlayController:
         visit. Shops are traded with, not canvassed; hostiles are avoided."""
         from py_exodus.autoplay import discovery
 
+        # A means gained during the visit (gold for a bribe from selling,
+        # say) gives those given up on another try: the town is noted
+        # canvassed with the means held at the end (batch 1ef9999 seed 79:
+        # Montor West's prisoners given up with 67 gold, the town noted
+        # done with 417 after selling, "<SEARCH>" never heard; 840,000
+        # turns of clearing to the step cap).
+        means = discovery.means_key(party, nb)
+        tried = self.__dict__.get("_disc_given_means")
+        if tried is not None and self._disc_given_up and discovery._more_means(means, tried):
+            self._disc_given_up.clear()
+        self._disc_given_means = means
         spoken = {tuple(t) for t in discovery.talked(nb, map_id)}
         done = nb["canvassed"].get(str(map_id))
         if done is not None and not discovery._more_means(discovery.means_key(party, nb), done):

@@ -12,7 +12,7 @@ import pygame
 import pytest
 
 from py_exodus.autoplay import batch, discovery
-from py_exodus.autoplay.controller import _SHUT_IN_TURNS, AutoPlayController
+from py_exodus.autoplay.controller import _SHUT_IN_TURNS, AutoPlayController, obj_serial
 from py_exodus.screens.town import TownScreen
 from py_exodus.state_machine import StateMachine
 from tests.kit_helpers import readied_party
@@ -236,3 +236,22 @@ def test_a_free_follower_in_the_only_doorway_is_bribed(pygame_setup, am):
     npc_tiles = {(n.x, n.y) for n in gm.npcs}
     keys = [ctrl._walk_out_of_town(sm, gm, party, 46, 32, npc_tiles) for _ in range(3)]
     assert pygame.K_o in keys, keys
+
+
+def test_a_means_gained_during_the_visit_gives_the_given_up_another_try(pygame_setup, am):
+    """Batch 1ef9999 seed 79: Montor West's prisoners were given up with 67
+    gold (no bribe), the party sold gear up to 417, and the town was noted
+    canvassed with the bribe in hand; "<SEARCH>" was never heard and the
+    party never sailed. With the gold come, they are tried again."""
+    ctrl, sm, ts, party, nb = _town(am, MONTOR_WEST, (30, 12))
+    gm = ts.game_map
+    nb["facts"].append("bribe")
+    ctrl._disc_visit = obj_serial(ts)
+    ctrl._disc_given_up = {THIEF}
+    ctrl._disc_given_means = discovery.means_key(party, nb)  # no gold for a bribe
+    party.members[0].gold = 500
+    party.members[0].keys = 3  # and a key for the cell door
+    npc_tiles = {(n.x, n.y) for n in gm.npcs}
+    key = ctrl._disc_canvass(sm, ts, gm, party, 30, 12, MONTOR_WEST, npc_tiles, nb, "Montor West")
+    assert key is not None
+    assert THIEF not in ctrl._disc_given_up
