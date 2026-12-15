@@ -120,9 +120,11 @@ def test_a_fountain_drunk_from_by_hand_is_learned(am):
     assert learned[",".join(map(str, spot))] == dmap.get_tile(*spot).name
     assert any(t[0] == "Learned" for t in party.discovery_toasts)
     screen.state.sprung.append((2, 3, 1))
+    screen.state.gremlins_met.append((4, 3, 1))
     notes.watch(screen)
     blocks = dict(notebook.dungeon_blocks(party.discovery))
     assert ("fact", "Traps: level 2 [2,3]", "") in blocks["Dardin's Pit"]
+    assert ("fact", "Gremlins: level 2 [4,3]", "") in blocks["Dardin's Pit"]
     screen.gem_view_active = True
     notes.watch(screen)
     assert [15, spot[2]] in party.discovery["peered"]

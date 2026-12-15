@@ -24,7 +24,7 @@ import argparse
 import random
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 FRAME_DT = 1.0 / 60.0
 
@@ -121,9 +121,12 @@ def run_seed(
     party_seed: int | None = None,
     discovery: bool = False,
     truly_random_party: bool = False,
+    stop_at: Callable[[Any, int], bool] | None = None,
 ) -> dict[str, Any]:
     """Play one seed to WON / WIPED / STEP_CAP and write its trace
-    (``discovery``: in discovery mode, autoplay/discovery.py)."""
+    (``discovery``: in discovery mode, autoplay/discovery.py).
+    ``stop_at(state_machine, steps)``, asked after every frame, ends the
+    game there when it answers yes (MOMENT; autoplay/moment.py)."""
     from py_exodus import debug
 
     # A batch always plays clean: refuse (outside the CRASHED catch) when
@@ -195,6 +198,9 @@ def run_seed(
                 break
             if not ctrl.enabled:
                 outcome = "STOPPED"
+                break
+            if stop_at is not None and stop_at(sm, tracer.steps):
+                outcome = "MOMENT"
                 break
         tracer.end(outcome, party=party)
     except Exception as exc:  # keep the batch alive; the trace holds the traceback

@@ -65,7 +65,7 @@ def test_a_trap_is_found_by_springing_it_and_kept_off_the_next_visit():
     dmap = _dmap()
     nb: dict = {}
     _see(nb, dmap, 1, 5, Direction.EAST)
-    dk.learn_traps(nb, 15, SimpleNamespace(sprung=[(4, 5, 0)]))
+    dk.learn_traps(nb, 15, SimpleNamespace(sprung=[(4, 5, 0)], gremlins_met=[]))
     assert dk.known_map(dmap, nb, 15).get_tile(4, 5, 0) == F  # sprung: gone this visit
     dmap.tiles[0][5][4] = dmap.tiles[0][5][6] = DungeonTile.PIT_TRAP  # the next visit
     assert dk.known_map(dmap, nb, 15).get_tile(4, 5, 0) == DungeonTile.PIT_TRAP
@@ -73,6 +73,72 @@ def test_a_trap_is_found_by_springing_it_and_kept_off_the_next_visit():
     assert raid.get_tile(4, 5, 0) == DungeonTile.PIT_TRAP
     assert raid.get_tile(6, 5, 0) == F  # not found yet
     assert dmap.tiles[0][5][6] == DungeonTile.PIT_TRAP  # the real map is untouched
+
+
+def test_gremlins_are_learned_by_meeting_them():
+    """Seed 58872 was robbed 724 times on one tile (2026-12-15)."""
+    from types import SimpleNamespace
+
+    dmap = _dmap()
+    nb: dict = {}
+    _see(nb, dmap, 1, 5, Direction.EAST)
+    dk.learn_traps(nb, 15, SimpleNamespace(sprung=[], gremlins_met=[(4, 5, 0)]))
+    assert dk.known_map(dmap, nb, 15).get_tile(4, 5, 0) == F  # gone this visit
+    dmap.tiles[0][5][4] = dmap.tiles[0][5][6] = DungeonTile.GREMLINS  # the next
+    known = dk.known_map(dmap, nb, 15)
+    assert known.get_tile(4, 5, 0) == DungeonTile.GREMLINS
+    assert known.get_tile(6, 5, 0) == F  # not met yet
+
+
+def _clearing(dmap, nb_extra, at, facing=Direction.EAST):
+    """A strong party clearing dungeon 15, standing at ``at``."""
+    from types import SimpleNamespace
+
+    from py_exodus.autoplay import discovery
+    from py_exodus.autoplay.controller import AutoPlayController
+
+    party = batch.build_party()
+    party.discovery_active = True
+    nb = discovery.notebook(party)
+    for m in party.members:
+        m.level, m.food, m.torches = 15, 900, 3
+        m.hp = m.max_hp
+    nb["places"] = list(dk.DUNGEONS)
+    nb.update(nb_extra)
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._emit_key = lambda _sm, key: key
+    ctrl._screen_map_id = lambda *_a: 15
+    ctrl._disc_dungeon_name = lambda *_a: "Dardin's Pit"
+    x, y, z = at
+    st = SimpleNamespace(x=x, y=y, z=z, dir=facing, is_torch_on=True)
+    screen = SimpleNamespace(state=st, party=party, gem_view_active=False, text_log=None)
+    return ctrl, screen, party, nb
+
+
+def test_a_clearing_party_walks_round_gremlins_it_has_met():
+    import pygame
+
+    dmap = _dmap()
+    for x in range(1, 6):  # a way round, one row down
+        dmap.tiles[0][6][x] = F
+    dmap.tiles[0][5][2] = DungeonTile.GREMLINS
+    dmap.tiles[0][5][5] = DungeonTile.CHEST
+    ctrl, screen, party, nb = _clearing(dmap, {}, (1, 5, 0))
+    for y in range(16):
+        dk.record_sight(nb, 15, 0, {(x, y) for x in range(16)})
+    assert ctrl._disc_clear(None, screen, dmap, party, F) == pygame.K_UP  # not met: straight on
+    dk.learn_spot(nb, 15, 2, 5, 0, DungeonTile.GREMLINS)
+    assert ctrl._disc_clear(None, screen, dmap, party, F) == pygame.K_RIGHT
+
+
+def test_a_gem_view_is_noted_on_a_cleared_level_too():
+    """Seed 91334 spent 400,000 steps peering at a level it had cleared."""
+    ctrl, screen, party, nb = _clearing(_dmap(), {"dcleared": [[15, 1]], "peering": 15}, (1, 5, 1))
+    screen.gem_view_active = True
+    ctrl._disc_peer_dungeon(None, screen, party)
+    assert dk.level_peered(nb, 15, 1)
+    assert "peering" not in nb
 
 
 def test_fountains_and_marks_look_alike_until_used():

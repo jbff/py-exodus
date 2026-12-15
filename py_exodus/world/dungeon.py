@@ -863,6 +863,8 @@ class DungeonState:
         # Traps sprung this visit, (x, y, z): how the notebook finds out
         # where they are (dungeon_knowledge.learn_traps).
         self.sprung: list[tuple[int, int, int]] = []
+        # Gremlins that robbed someone this visit: the same.
+        self.gremlins_met: list[tuple[int, int, int]] = []
         self.random_encounters_enabled = random_encounters
 
         # Torch: `torchtime` (0-255), decremented once per consumed dungeon
@@ -1159,6 +1161,7 @@ class DungeonState:
                     self.rng.randint(0, len(self.party.members) - 1)
                 ]
                 if not victim.is_disabled():
+                    self.gremlins_met.append((self.x, self.y, self.z))
                     if debug.CHEATS.supplies:
                         pass
                     elif victim.food >= 100:

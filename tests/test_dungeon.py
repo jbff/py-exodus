@@ -686,6 +686,21 @@ def test_pit_trap(empty_dmap, test_party):
     assert empty_dmap.get_tile(5, 4, 0) == DungeonTile.NOTHING
 
 
+def test_gremlins_met_are_there_for_the_notebook(empty_dmap, test_party):
+    """The party learns the tile when GREMLINS! is said, and only then: a
+    dead victim means nothing happened that it could notice."""
+    for hp, met in ((10, [(5, 4, 0)]), (0, [])):
+        test_party.members[0].hp = hp
+        test_party.members[0].status = Status.GOOD if hp else Status.DEAD
+        empty_dmap.set_tile(5, 4, 0, DungeonTile.GREMLINS)
+        state = DungeonState(
+            empty_dmap, start_x=5, start_y=5, start_z=0, start_dir=Direction.NORTH,
+            party=test_party, rng=_ScriptRng(0),
+        )
+        state.move_forward()
+        assert state.gremlins_met == met
+
+
 def test_wind_trap(empty_dmap, test_party):
     """Wind puts the torch out and nothing else. LairWare dungeonmech
     (UltimaDngn.c:280-283) runs it after the step's command (D-12)."""

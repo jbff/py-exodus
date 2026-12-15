@@ -80,6 +80,9 @@ MARKS = frozenset({
 #: Drawn as floor: the party can't tell until it steps there.
 _HIDDEN = frozenset({DungeonTile.PIT_TRAP, DungeonTile.WIND_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS})
 
+#: Gone once met, and back on the next visit.
+_SPENT = frozenset({DungeonTile.PIT_TRAP.name, DungeonTile.GREMLINS.name})
+
 #: What a learned fixture is, for the notebook and its pop-ups.
 LEARNED_TEXT = {
     "FOUNTAIN_HEAL": "a fountain that heals",
@@ -92,6 +95,7 @@ LEARNED_TEXT = {
     "MARK_SNAKE": "the Mark of the Snake",
     "MARK_FORCE": "the Mark of Force",
     "PIT_TRAP": "a trap",
+    "GREMLINS": "gremlins",
     "WIND_TRAP": "a strange wind that puts out the light",
 }
 
@@ -188,9 +192,12 @@ def learn_spot(nb: dict, map_id: int, x: int, y: int, z: int, tile: DungeonTile)
 
 
 def learn_traps(nb: dict, map_id: int, state) -> None:
-    """A trap is found out by springing it (user 2026-12-15)."""
+    """A trap is found out by springing it, and gremlins by being robbed
+    (user 2026-12-15)."""
     for x, y, z in state.sprung:
         learn_spot(nb, map_id, x, y, z, DungeonTile.PIT_TRAP)
+    for x, y, z in state.gremlins_met:
+        learn_spot(nb, map_id, x, y, z, DungeonTile.GREMLINS)
 
 
 def level_peered(nb: dict, map_id: int, z: int) -> bool:
@@ -207,7 +214,7 @@ def level_cleared(nb: dict, map_id: int, z: int) -> bool:
 
 def _shown(tile: DungeonTile, peer: bool, known: str | None) -> DungeonTile:
     """A seen cell as the party knows it."""
-    if known == DungeonTile.PIT_TRAP.name and tile != DungeonTile.PIT_TRAP:
+    if known in _SPENT and tile.name != known:
         return tile  # sprung this visit: open floor
     if known:
         return DungeonTile[known]

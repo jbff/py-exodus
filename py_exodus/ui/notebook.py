@@ -217,15 +217,16 @@ def dungeon_blocks(nb: dict) -> list[Block]:
             lines.append(("line", f"Levels cleared: {', '.join(map(str, cleared))}", ""))
         if peered:
             lines.append(("line", f"Levels peered: {', '.join(map(str, peered))}", ""))
-        # One line for all the winds, one for all the traps (user 2026-12-14).
-        hidden: dict[str, dict[int, list[str]]] = {"WIND_TRAP": {}, "PIT_TRAP": {}}
+        # One line for all the winds, one for all the traps (user 2026-12-14),
+        # one for all the gremlins.
+        hidden: dict[str, dict[int, list[str]]] = {"WIND_TRAP": {}, "PIT_TRAP": {}, "GREMLINS": {}}
         for key, tile in sorted(book.items(), key=lambda kv: (int(kv[0].split(",")[2]), kv[0])):
             x, y, z = (int(v) for v in key.split(","))
             if tile in hidden:
                 hidden[tile].setdefault(z + 1, []).append(f"[{x},{y}]")
                 continue
             lines.append(("fact", cap(dk.LEARNED_TEXT.get(tile, tile.lower())), f"(level {z + 1} [{x},{y}])"))
-        for tile, label in (("WIND_TRAP", "Strange winds"), ("PIT_TRAP", "Traps")):
+        for tile, label in (("WIND_TRAP", "Strange winds"), ("PIT_TRAP", "Traps"), ("GREMLINS", "Gremlins")):
             if hidden[tile]:
                 lines.append(("fact", f"{label}: " + ", ".join(
                     f"level {z} {' '.join(spots)}" for z, spots in sorted(hidden[tile].items())), ""))

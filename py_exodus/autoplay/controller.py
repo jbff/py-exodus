@@ -6215,6 +6215,7 @@ class AutoPlayController:
         2026-12-08): the view is closed and noted, and a level not yet
         peered is peered before the party moves on it."""
         from py_exodus.autoplay import discovery
+        from py_exodus.autoplay import dungeon_knowledge as dk
 
         nb = discovery.notebook(party)
         if nb is None:
@@ -6222,8 +6223,12 @@ class AutoPlayController:
         map_id = self._screen_map_id(screen, party)
         z = screen.state.z
         if getattr(screen, "gem_view_active", False):
-            if not discovery.peered(nb, map_id, z):
+            # Every view, a cleared level's too: ``discovery.peered`` counts
+            # those as known, so the clearing's gem for a way down was
+            # spent, not noted and spent again (seed 91334, 2026-12-15).
+            if not dk.level_peered(nb, map_id, z):
                 nb["peered"].append([map_id, z])
+            nb.pop("peering", None)
             return self._emit_key(sm, pygame.K_SPACE)
         if discovery.peered(nb, map_id, z):
             return None
@@ -6356,8 +6361,10 @@ class AutoPlayController:
             or no_light
             or self._gave_up_state is st
         )
-        # Walked around where it can be: the winds and traps found so far.
-        hazards = self._find_dungeon_tiles(known, {DungeonTile.WIND_TRAP, DungeonTile.PIT_TRAP})
+        # Walked around where it can be: the winds, traps and gremlins met so far.
+        hazards = self._find_dungeon_tiles(
+            known, {DungeonTile.WIND_TRAP, DungeonTile.PIT_TRAP, DungeonTile.GREMLINS}
+        )
 
         def go(goals) -> int | None:
             key = find_dungeon_step(known, st.x, st.y, st.z, st.dir, goals, penalty_tiles=hazards)
