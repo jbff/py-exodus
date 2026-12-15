@@ -1134,7 +1134,15 @@ class AutoPlayController:
         if not wanted_marks and not disc_targets:
             from py_exodus.autoplay.dungeon_raid import step_dungeon_raid
 
-            raid_key = step_dungeon_raid(self, state_machine, screen, dmap, party, cur_tile)
+            raid_map = dmap
+            if self.discovery:
+                # It keeps off the traps it has found, not the others.
+                from py_exodus.autoplay import discovery
+
+                nb, mid = discovery.notebook(party), self._screen_map_id(screen, party)
+                if nb is not None and mid in _dk().DUNGEONS:
+                    raid_map = _dk().without_unknown_traps(dmap, nb, mid)
+            raid_key = step_dungeon_raid(self, state_machine, screen, raid_map, party, cur_tile)
             if raid_key is not None:
                 return raid_key
 
@@ -6246,8 +6254,9 @@ class AutoPlayController:
             return
         st = screen.state
         dmap = getattr(screen, "dungeon_map", None) or getattr(screen, "dmap", None) or st.dmap
-        cells, middle = dk.look(dmap, st.x, st.y, st.z, st.dir, lit=bool(getattr(st, "is_torch_on", False)))
-        dk.record_sight(nb, map_id, st.z, cells, middle)
+        cells = dk.look(dmap, st.x, st.y, st.z, st.dir, lit=bool(getattr(st, "is_torch_on", False)))
+        dk.record_sight(nb, map_id, st.z, cells)
+        dk.learn_traps(nb, map_id, st)
         if cur_tile == DungeonTile.WIND_TRAP:
             self._disc_learn_fixture(screen, party, cur_tile)
 
@@ -6347,10 +6356,11 @@ class AutoPlayController:
             or no_light
             or self._gave_up_state is st
         )
-        winds = self._find_dungeon_tiles(known, {DungeonTile.WIND_TRAP})
+        # Walked around where it can be: the winds and traps found so far.
+        hazards = self._find_dungeon_tiles(known, {DungeonTile.WIND_TRAP, DungeonTile.PIT_TRAP})
 
         def go(goals) -> int | None:
-            key = find_dungeon_step(known, st.x, st.y, st.z, st.dir, goals, penalty_tiles=winds)
+            key = find_dungeon_step(known, st.x, st.y, st.z, st.dir, goals, penalty_tiles=hazards)
             if key == pygame.K_d and self._descend_mp_short(party) and self._gave_up_state is not st:
                 return self._ladder_wait(sm, screen)
             return None if key is None else self._move_lit(sm, screen, party, cur_tile, key)

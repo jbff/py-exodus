@@ -264,12 +264,12 @@ def test_torchlight_reaches_six_tiles():
 
 
 @pytest.mark.parametrize("tile", [
-    DungeonTile.CHEST, DungeonTile.PIT_TRAP, DungeonTile.LADDER_DOWN,
+    DungeonTile.CHEST, DungeonTile.LADDER_DOWN,
     DungeonTile.FOUNTAIN_HEAL, DungeonTile.MARK_FIRE, DungeonTile.WALL,
 ])
 @pytest.mark.parametrize("steps", [5, 6])
 def test_tiles_five_and_six_ahead_are_drawn_faintly(tile, steps):
-    """With a torch, a chest (pit, ladder...) five or six tiles ahead shows,
+    """With a torch, a chest (ladder...) five or six tiles ahead shows,
     dimmer than the same thing two tiles ahead; seven ahead is out of sight."""
     dmap = _flat_dmap()
     base = _view(dmap, 8, 8)
@@ -313,7 +313,6 @@ _DRAWN_TILES = [
     DungeonTile.LADDER_DOWN,
     DungeonTile.LADDER_UP_DOWN,
     DungeonTile.CHEST,
-    DungeonTile.PIT_TRAP,
     DungeonTile.TIME_LORD,
     *sorted(FOUNTAIN_TILES, key=lambda t: t.value),
     *sorted(MARK_TILES, key=lambda t: t.value),
@@ -343,14 +342,25 @@ def test_floor_features_show_with_and_without_sprites(asset_mgr, empty_dmap, til
 
 @pytest.mark.parametrize("tile", [
     DungeonTile.WIND_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS,
-    DungeonTile.ORB, DungeonTile.NOTHING,
+    DungeonTile.ORB, DungeonTile.NOTHING, DungeonTile.PIT_TRAP,
 ])
 def test_tiles_the_wireframe_hid_stay_hidden(empty_dmap, tile):
-    """The wind trap, the gremlins and the writings never showed: they look
-    like open floor still."""
+    """The trap (user ruling 2026-12-15), the wind, the gremlins and the
+    writings look like open floor, ahead or to the side."""
     base = _view(empty_dmap)
-    empty_dmap.set_tile(5, 4, 0, tile)
-    assert _diff_box(base, _view(empty_dmap)) is None
+    for spot in ((5, 4), (5, 3), (4, 4)):
+        empty_dmap.set_tile(*spot, 0, tile)
+        assert _diff_box(base, _view(empty_dmap)) is None
+
+
+@pytest.mark.parametrize("value", [0x03, 0x04, 0x06, 0x08])
+def test_the_c64_view_hides_them_too(value):
+    from py_exodus.ui.dungeon_c64 import render_classic_dungeon_surface
+
+    grid = bytearray(256)
+    bare = render_classic_dungeon_surface(bytes(grid), 5, 5, 0)
+    grid[4 * 16 + 5] = grid[3 * 16 + 5] = value
+    assert _diff_box(bare, render_classic_dungeon_surface(bytes(grid), 5, 5, 0)) is None
 
 
 @pytest.mark.parametrize("spot", [(5, 4), (5, 3), (4, 4), (6, 4), (6, 3), (4, 2)])
@@ -667,6 +677,7 @@ def test_pit_trap(empty_dmap, test_party):
 
     assert ev.type == DungeonEventType.PIT_TRAP
     assert ev.message == "ARGH!! A TRAP!!"
+    assert state.sprung == [(5, 4, 0)]  # now the notebook can have it
     assert state.z == 0  # no level change
     assert test_party.dungeon_level == 0
     assert test_party.members[0].hp == test_party.members[0].max_hp - (10 + 8)

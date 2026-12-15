@@ -91,13 +91,14 @@ class NoteTaker:
         used, screen.fixture_used = getattr(screen, "fixture_used", None), None
         if used is not None:
             self._fixture(nb, mid, *used, new)
+        dk.learn_traps(nb, mid, st)
         lit = bool(getattr(st, "is_torch_on", False))
         at = ("D", id(nb), mid, st.x, st.y, st.z, st.dir, lit)
         if at == self._seen_at:
             return
         self._seen_at = at
-        cells, middle = dk.look(st.dmap, st.x, st.y, st.z, st.dir, lit=lit)
-        dk.record_sight(nb, mid, st.z, cells, middle)
+        cells = dk.look(st.dmap, st.x, st.y, st.z, st.dir, lit=lit)
+        dk.record_sight(nb, mid, st.z, cells)
         if st.current_tile == DungeonTile.WIND_TRAP:
             self._fixture(nb, mid, st.x, st.y, st.z, st.current_tile, new)
 

@@ -636,18 +636,10 @@ class DungeonCamera:
             s.blit(glow, (fx - glow.get_width() / 2, fy - h - 2))
             pygame.draw.line(s, sh((255, 200, 60)), (fx, fy - h), (fx, fy), max(1, int(u / 22)))
             pygame.draw.circle(s, sh((255, 255, 180)), (int(fx), int(fy - h)), max(1, int(u / 18)))
-        elif tile == DungeonTile.PIT_TRAP:
-            # A black hole in the flagstones, with a worn rim.  Which traps
-            # the party can spot is a rule: the wireframe showed only those
-            # straight ahead, so the ones off to the side stay unseen.
-            if lat != 0:
-                return
-            w = u * 0.5
-            far = self._project(lat, 0.5, z + 0.25)[1]
-            near = self._project(lat, 0.5, max(z - 0.25, self.NEAR))[1]
-            hole = pygame.Rect(int(fx - w / 2), int(far), max(3, int(w)), max(2, int(near - far)))
-            pygame.draw.ellipse(s, COLOR_BLACK, hole)
-            pygame.draw.ellipse(s, sh((150, 70, 50)), hole, 1)
+        # A trap (PIT_TRAP), strange wind, gremlins or misty writing is not
+        # drawn: it looks like floor until stepped on, as in the C64 (DDRW
+        # draws only ladders and chests) and LairWare (DungeonBlock). User
+        # ruling 2026-12-15.
         elif tile == DungeonTile.TIME_LORD:
             h = int(u * 0.6)
             img = self._sprite("lord_british", h)
@@ -868,6 +860,9 @@ class DungeonState:
         self.party = party
         self.asset_manager = asset_manager
         self.rng = rng or random.Random()
+        # Traps sprung this visit, (x, y, z): how the notebook finds out
+        # where they are (dungeon_knowledge.learn_traps).
+        self.sprung: list[tuple[int, int, int]] = []
         self.random_encounters_enabled = random_encounters
 
         # Torch: `torchtime` (0-255), decremented once per consumed dungeon
@@ -1109,6 +1104,7 @@ class DungeonState:
         # written, so it had (0 + 1) * 8).
         if target_tile == DungeonTile.PIT_TRAP:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
+            self.sprung.append((self.x, self.y, self.z))
             cue(sfx.STEP)  # ARGH!! A TRAP!!: one tick ($F6, $8F5B)
             trap_message = "ARGH!! A TRAP!!"  # C64 $8F45
             try:

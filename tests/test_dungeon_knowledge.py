@@ -20,25 +20,25 @@ def _dmap(corridor=range(1, 11), row=5) -> DungeonMap:
 
 
 def _see(nb, dmap, x, y, facing, lit=True):
-    cells, middle = dk.look(dmap, x, y, 0, facing, lit=lit)
-    dk.record_sight(nb, 15, 0, cells, middle)
-    return cells, middle
+    cells = dk.look(dmap, x, y, 0, facing, lit=lit)
+    dk.record_sight(nb, 15, 0, cells)
+    return cells
 
 
 def test_sight_runs_down_the_corridor_and_stops_at_a_wall():
     dmap = _dmap()
-    cells, middle = dk.look(dmap, 1, 5, 0, Direction.EAST)
-    assert {(x, 5) for x in range(1, 8)} <= middle  # six ahead
+    cells = dk.look(dmap, 1, 5, 0, Direction.EAST)
+    assert {(x, 5) for x in range(1, 8)} <= cells  # six ahead
     assert (8, 5) not in cells
     assert (2, 4) in cells and (2, 6) in cells  # a side cell each way
     dmap.tiles[0][5][4] = W
-    cells, middle = dk.look(dmap, 1, 5, 0, Direction.EAST)
+    cells = dk.look(dmap, 1, 5, 0, Direction.EAST)
     assert (4, 5) in cells and (5, 5) not in cells
 
 
 def test_in_the_dark_only_the_cell_underfoot_is_seen():
-    cells, middle = dk.look(_dmap(), 3, 5, 0, Direction.EAST, lit=False)
-    assert cells == middle == {(3, 5)}
+    cells = dk.look(_dmap(), 3, 5, 0, Direction.EAST, lit=False)
+    assert cells == {(3, 5)}
 
 
 def test_the_known_map_is_rock_where_nothing_was_seen():
@@ -50,15 +50,29 @@ def test_the_known_map_is_rock_where_nothing_was_seen():
     assert known.get_tile(9, 5, 0) == W  # real floor, never seen
 
 
-def test_a_pit_is_kept_off_only_when_seen_down_the_middle():
+def test_a_trap_looks_like_floor_even_straight_ahead():
+    """User ruling 2026-12-15 (the C64 and LairWare draw nothing there)."""
     dmap = _dmap()
     dmap.tiles[0][5][4] = DungeonTile.PIT_TRAP
-    dmap.tiles[0][4][2] = DungeonTile.PIT_TRAP  # off to the side
     nb: dict = {}
     _see(nb, dmap, 1, 5, Direction.EAST)
-    known = dk.known_map(dmap, nb, 15)
-    assert known.get_tile(4, 5, 0) == W  # walked around
-    assert known.get_tile(2, 4, 0) == F  # never drawn: it can catch the party
+    assert dk.known_map(dmap, nb, 15).get_tile(4, 5, 0) == F  # it can catch the party
+
+
+def test_a_trap_is_found_by_springing_it_and_kept_off_the_next_visit():
+    from types import SimpleNamespace
+
+    dmap = _dmap()
+    nb: dict = {}
+    _see(nb, dmap, 1, 5, Direction.EAST)
+    dk.learn_traps(nb, 15, SimpleNamespace(sprung=[(4, 5, 0)]))
+    assert dk.known_map(dmap, nb, 15).get_tile(4, 5, 0) == F  # sprung: gone this visit
+    dmap.tiles[0][5][4] = dmap.tiles[0][5][6] = DungeonTile.PIT_TRAP  # the next visit
+    assert dk.known_map(dmap, nb, 15).get_tile(4, 5, 0) == DungeonTile.PIT_TRAP
+    raid = dk.without_unknown_traps(dmap, nb, 15)
+    assert raid.get_tile(4, 5, 0) == DungeonTile.PIT_TRAP
+    assert raid.get_tile(6, 5, 0) == F  # not found yet
+    assert dmap.tiles[0][5][6] == DungeonTile.PIT_TRAP  # the real map is untouched
 
 
 def test_fountains_and_marks_look_alike_until_used():

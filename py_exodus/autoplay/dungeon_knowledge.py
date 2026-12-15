@@ -12,20 +12,18 @@ User decisions, 2026-12-12 (discovery mode's third iteration):
    longer needed to walk a level.
 2. **Learned by use.** Every fountain looks the same, and so does every
    mark: a fountain is known once someone drinks from it, a mark once it
-   is touched (or once every member wears it). A pit shows only straight
-   ahead (``DungeonRenderer``: no pit off to the side), so a pit seen down
-   the middle of the view is walked around and one never seen there can
-   catch the party. Strange winds and gremlins look like floor; a wind is
-   known once stood on.
+   is touched (or once every member wears it). Traps, strange winds and
+   gremlins look like floor and can catch the party; a wind is known once
+   stood on, a trap once sprung (it is back on the next visit, and is then
+   walked around).
 3. **Clearing by strength.** A level is cleared when every cell the party
    can reach on it has been seen, and its chests, fountains and marks
    visited. The party clears down to ``clear_depth`` (deeper as it levels)
    and comes back deeper later. Dungeon raids (``dungeon_raid``) wait
    until all seven dungeons are cleared to the bottom.
 
-The notebook keeps, per dungeon (map id as a string): ``dseen`` and
-``dray`` (cells seen, and seen down the middle of the view: 256 bytes as
-hex, a 16x16 bit set per level), ``dlearned`` ({"x,y,z": tile name}),
+The notebook keeps, per dungeon (map id as a string): ``dseen``
+(cells seen: 256 bytes as hex, a 16x16 bit set per level), ``dlearned`` ({"x,y,z": tile name}),
 ``dexhausted`` (the deepest level a visit found nothing left above), and
 ``dcleared`` ([map id, z] levels cleared; they count as peered) and
 ``dstuck`` (the level a visit found no way down from: a gem is wanted).
@@ -79,8 +77,8 @@ MARKS = frozenset({
     DungeonTile.MARK, DungeonTile.MARK_KINGS, DungeonTile.MARK_FIRE,
     DungeonTile.MARK_SNAKE, DungeonTile.MARK_FORCE,
 })
-#: Drawn as floor: known only once stood on.
-_HIDDEN = frozenset({DungeonTile.WIND_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS})
+#: Drawn as floor: the party can't tell until it steps there.
+_HIDDEN = frozenset({DungeonTile.PIT_TRAP, DungeonTile.WIND_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS})
 
 #: What a learned fixture is, for the notebook and its pop-ups.
 LEARNED_TEXT = {
@@ -93,6 +91,7 @@ LEARNED_TEXT = {
     "MARK_FIRE": "the Mark of Fire",
     "MARK_SNAKE": "the Mark of the Snake",
     "MARK_FORCE": "the Mark of Force",
+    "PIT_TRAP": "a trap",
     "WIND_TRAP": "a strange wind that puts out the light",
 }
 
@@ -135,40 +134,35 @@ def level_seen_count(nb: dict, map_id: int, z: int) -> int:
 
 
 def look(dmap, x: int, y: int, z: int, facing, lit: bool = True):
-    """The cells the 3D view shows from (x, y, z) facing ``facing``:
-    (seen, down the middle). Unlit, only the party's own cell."""
+    """The cells the 3D view shows from (x, y, z) facing ``facing``.
+    Unlit, only the party's own cell."""
     from py_exodus.world.dungeon import turn_right_dir
 
     w, h = dmap.width, dmap.height
     here = (x % w, y % h)
     seen_cells = {here}
-    middle = {here}
     if not lit:
-        return seen_cells, middle
+        return seen_cells
     right = turn_right_dir(facing)
     for d in range(SIGHT_DEPTH + 1):
         cx, cy = (x + facing.dx * d) % w, (y + facing.dy * d) % h
         if d:
             seen_cells.add((cx, cy))
-            middle.add((cx, cy))
         for lat in (-1, 1):
             seen_cells.add(((cx + right.dx * lat) % w, (cy + right.dy * lat) % h))
         if d and dmap.get_tile(cx, cy, z) in _SIGHT_STOPS:
             break
-    return seen_cells, middle
+    return seen_cells
 
 
-def record_sight(nb: dict, map_id: int, z: int, cells, middle) -> bool:
+def record_sight(nb: dict, map_id: int, z: int, cells) -> bool:
     """Note what was seen; True when anything is new."""
-    s, r = seen(nb, map_id), _bits(nb, "dray", map_id)
+    s = seen(nb, map_id)
     new = False
     for cx, cy in cells:
         new |= _set(s, cx, cy, z)
-    for cx, cy in middle:
-        _set(r, cx, cy, z)
     if new:
         nb.setdefault("dseen", {})[str(map_id)] = s.hex()
-    nb.setdefault("dray", {})[str(map_id)] = r.hex()
     return new
 
 
@@ -193,6 +187,12 @@ def learn_spot(nb: dict, map_id: int, x: int, y: int, z: int, tile: DungeonTile)
     return True
 
 
+def learn_traps(nb: dict, map_id: int, state) -> None:
+    """A trap is found out by springing it (user 2026-12-15)."""
+    for x, y, z in state.sprung:
+        learn_spot(nb, map_id, x, y, z, DungeonTile.PIT_TRAP)
+
+
 def level_peered(nb: dict, map_id: int, z: int) -> bool:
     """A gem's Peer on this level (its layout), not a level cleared."""
     return [map_id, z] in nb.get("peered", ())
@@ -205,14 +205,14 @@ def level_cleared(nb: dict, map_id: int, z: int) -> bool:
 # --- the dungeon as the party knows it -------------------------------------
 
 
-def _shown(tile: DungeonTile, middle: bool, peer: bool, known: str | None) -> DungeonTile:
+def _shown(tile: DungeonTile, peer: bool, known: str | None) -> DungeonTile:
     """A seen cell as the party knows it."""
+    if known == DungeonTile.PIT_TRAP.name and tile != DungeonTile.PIT_TRAP:
+        return tile  # sprung this visit: open floor
     if known:
         return DungeonTile[known]
     if tile == DungeonTile.SECRET_DOOR:
         return tile if peer else DungeonTile.WALL
-    if tile == DungeonTile.PIT_TRAP:
-        return DungeonTile.WALL if middle else DungeonTile.NOTHING  # seen: kept off
     if tile in FOUNTAINS:
         return DungeonTile.FOUNTAIN_UNTYPED
     if tile in MARKS:
@@ -229,10 +229,10 @@ def known_map(dmap, nb: dict, map_id: int):
     """A copy of ``dmap`` holding only what the party knows: a seen cell as
     seen (``_shown``), an unseen cell of a peered level as its layout, any
     other cell a wall. Cached until the party learns more."""
-    s, r = seen(nb, map_id), _bits(nb, "dray", map_id)
+    s = seen(nb, map_id)
     book = nb.get("dlearned", {}).get(str(map_id), {})
     peers = tuple(z for z in range(LEVELS) if level_peered(nb, map_id, z))
-    key = (id(dmap), map_id, bytes(s), bytes(r), peers, tuple(sorted(book.items())),
+    key = (id(dmap), map_id, bytes(s), peers, tuple(sorted(book.items())),
            _tiles_sig(dmap))
     if _known_cache["key"] == key:
         return _known_cache["map"]
@@ -246,7 +246,7 @@ def known_map(dmap, nb: dict, map_id: int):
             for x in range(dmap.width):
                 t = dmap.get_tile(x, y, z)
                 if _bit(s, x, y, z):
-                    row.append(_shown(t, _bit(r, x, y, z), peer, book.get(f"{x},{y},{z}")))
+                    row.append(_shown(t, peer, book.get(f"{x},{y},{z}")))
                 elif peer:
                     row.append(t if t in _LAYOUT else DungeonTile.NOTHING)
                 else:
@@ -257,6 +257,31 @@ def known_map(dmap, nb: dict, map_id: int):
     out.tiles = tiles
     _known_cache.update(key=key, map=out)
     return out
+
+
+_raid_cache: dict[str, Any] = {"key": None, "map": None}
+
+
+def without_unknown_traps(dmap, nb: dict, map_id: int):
+    """``dmap`` with each trap the party has not found as plain floor: what
+    a discovery chest raid, which keeps off traps, plans on."""
+    book = nb.get("dlearned", {}).get(str(map_id), {})
+    key = (id(dmap), map_id, tuple(sorted(book.items())), _tiles_sig(dmap))
+    if _raid_cache["key"] != key:
+        out = copy.copy(dmap)
+        out.tiles = [
+            [
+                [
+                    DungeonTile.NOTHING
+                    if t == DungeonTile.PIT_TRAP and book.get(f"{x},{y},{z}") != t.name else t
+                    for x, t in enumerate(row)
+                ]
+                for y, row in enumerate(level)
+            ]
+            for z, level in enumerate(dmap.tiles)
+        ]
+        _raid_cache.update(key=key, map=out)
+    return _raid_cache["map"]
 
 
 def _tiles_sig(dmap) -> int:
