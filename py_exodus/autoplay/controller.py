@@ -40,6 +40,7 @@ from py_exodus.autoplay.planner import (
     optional_purchase_ok,
     next_shrine_goal,
     needs_heal,
+    badly_hurt_patient,
     big_wound_patient,
     HEALER_HEAL_PRICE,
     paid_heal_affordable,
@@ -416,6 +417,8 @@ _HEALER_TOWNS: dict[int, tuple[int, int, tuple[int, int]]] = {
 # Sanctu is ~10 casts and ~100 turns of MP regen; ten steps there and ten
 # back is ~20 turns, and that short a walk stays a side trip, never a detour.
 _PAID_HEAL_WALK = 10
+# ...and for a member under half HP (planner.badly_hurt_patient), this far.
+_HURT_HEAL_WALK = 40
 # Talks with the healer per visit and patient before the paid Heal gives
 # up (a talk that buys it ends the wound, so two allow one interrupted try).
 _PAID_HEAL_TALKS_PER_VISIT = 2
@@ -3401,15 +3404,22 @@ class AutoPlayController:
             patient = self._pre_exodus_patient(screen, party, px, py)
             if patient is not None:
                 return patient
+        walk = _PAID_HEAL_WALK
         patient = big_wound_patient(party)
+        if patient is not None and not paid_heal_affordable(party):
+            patient = None
+        hurt = badly_hurt_patient(party)
+        if hurt is not None and goal not in (Goal.BUY_FOOD, Goal.CURE_POISON):
+            # Under half HP: the reserve gives way, and a healer further off
+            # is worth the walk.
+            patient, walk = hurt, _HURT_HEAL_WALK
         if patient is None:
             self._paid_heal_off = False
             return None
         if (
             self._paid_heal_off
-            or goal in _PAID_HEAL_SKIP_GOALS
+            or (goal in _PAID_HEAL_SKIP_GOALS and hurt is None)
             or not needs_heal(party)
-            or not paid_heal_affordable(party)
         ):
             return None
         name = type(screen).__name__
@@ -3444,10 +3454,10 @@ class AutoPlayController:
         near = set()
         for portal in sorted(portals):
             # A path is never shorter than the Manhattan distance.
-            if manhattan(gmap.width, gmap.height, (px, py), portal) > _PAID_HEAL_WALK:
+            if manhattan(gmap.width, gmap.height, (px, py), portal) > walk:
                 continue
             _, cost = find_2d_step_and_cost(gmap, (px, py), portal, Transport.FOOT, party=party)
-            if cost is not None and cost <= _PAID_HEAL_WALK:
+            if cost is not None and cost <= walk:
                 near.add(portal)
         if not near:
             return None
@@ -6318,12 +6328,18 @@ class AutoPlayController:
             self._clear_turns: dict[tuple[int, int, int], int] = {}
             self._clear_skip: set[tuple[int, int, int]] = set()
             self._raid_retreating = False
+            self._clear_gold0 = party.gold
         if getattr(screen, "gem_view_active", False):
             # A gem's view of this level, peered for a way down: noted.
             if not dk.level_peered(nb, map_id, st.z):
                 nb["peered"].append([map_id, st.z])
             return self._emit_key(sm, pygame.K_SPACE)
         depth = dk.clear_depth(party)
+        # Back over cleared levels for the chests (discovery.reharvest_due):
+        # only as deep as the levels cleared, and nothing new is noted.
+        reharvest = nb.get("reharvest") == map_id and not dk.clearable(nb, map_id, depth)
+        if reharvest:
+            depth = dk.reharvest_depth(party, nb, map_id)
         known = dk.known_map(dmap, nb, map_id)
         living = [m for m in party.members if not m.is_disabled()]
         name = self._disc_dungeon_name(screen, party)
@@ -6333,7 +6349,8 @@ class AutoPlayController:
         )
         leave = (
             self._clear_leaving
-            or not dk.clearable(nb, map_id, depth)
+            or not (reharvest or dk.clearable(nb, map_id, depth))
+            or depth < 0
             or len(living) < len(party.members)
             or any(m.food < RAID_ABORT_FOOD for m in living)
             or no_light
@@ -6434,7 +6451,7 @@ class AutoPlayController:
                 self._disc_sub = Subgoal("CLEARING THE DUNGEON", f"Level: {st.z + 1} of {name}")
                 return key
             reach = depth
-            stuck = dk.stuck_level(nb, map_id, depth)
+            stuck = None if reharvest else dk.stuck_level(nb, map_id, depth)
             if stuck is not None:
                 # No way down found: a gem shows the level's secret doors.
                 holder = next((i for i, m in _able(party) if m.gems > 0), None)
@@ -6456,7 +6473,7 @@ class AutoPlayController:
                 else:
                     nb.setdefault("dstuck", {})[str(map_id)] = stuck
                     reach = stuck  # comes back with a gem
-            new = dk.finish_visit(nb, map_id, reach)
+            new = [] if reharvest else dk.finish_visit(nb, map_id, reach)
             if new:
                 levels = ", ".join(str(z + 1) for z in new)
                 note = f"Level{'s' if len(new) > 1 else ''} {levels} cleared"
@@ -6465,6 +6482,9 @@ class AutoPlayController:
                     log.add_message(f"Noted: {note} ({name})")
                 self._disc_toast(party, "Cleared", note, name)
             leave = True
+        if reharvest and not self._clear_leaving:
+            # The visit back is over (done, hurt, hungry...): what it brought.
+            dk.reharvest_done(party, nb, map_id, party.gold - self._clear_gold0)
         self._clear_leaving = True
         self._disc_sub = Subgoal("LEAVING THE DUNGEON", f"From: {name}")
         if here == (1, 1, 0):
@@ -6573,6 +6593,8 @@ class AutoPlayController:
             from py_exodus.autoplay import dungeon_knowledge as dk
 
             target = dk.clear_target(party, nb, keep=self.__dict__.get("_clear_goal"))
+            if target is None and nb.get("reharvest") is not None:
+                target = nb["reharvest"]  # back over cleared levels (reharvest_due)
             self._clear_goal = target
             if target is not None:
                 return self._portal_dest(sm, screen, {discovery.PLACES[target]}, f"clear_{target}")

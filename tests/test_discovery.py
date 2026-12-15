@@ -17,6 +17,7 @@ import pytest
 from py_exodus.autoplay import batch, discovery
 from py_exodus.autoplay.controller import AutoPlayController
 from py_exodus.autoplay.planner import Goal, evaluate_goal
+from py_exodus.constants import Status
 from py_exodus.entities.party import Party
 from py_exodus.screens.town import TownScreen
 from py_exodus.state_machine import StateMachine
@@ -570,3 +571,79 @@ def test_an_isle_with_no_way_there_is_skipped():
     assert ctrl._disc_dig_target(None, party, 10, 50)[:2] == (8, 54)
     ctrl._disc_dig_skip = {(8, 54)}
     assert ctrl._disc_dig_target(None, party, 10, 50)[:2] == (20, 20)
+
+
+def test_inside_a_dungeon_waiting_for_a_gem_nothing_is_cleared_without_one():
+    """Fresh seeds 2026-12-15 (11491, 54068): Dardin's Pit waited for a gem;
+    outside the clearing passed it by, but inside it was cleared anyway,
+    found nothing and left, and the raid outside sent the party back in,
+    every step with no turn passing, to the step cap."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+
+    party = _party()
+    nb = discovery.notebook(party)
+    for m in party.members:
+        m.level, m.gems = 15, 0
+    nb["places"] = list(dk.DUNGEONS)
+    nb["dexhausted"] = {"15": 2}
+    nb["dstuck"] = {"15": 3}
+    assert dk.waits_for_gem(nb, 15)
+    assert dk.clear_target(party, nb, here=15) is None
+    assert discovery.gate(party, Goal.GRIND_AND_LEVEL, 15) == Goal.GRIND_AND_LEVEL
+    party.members[0].gems = 1
+    assert dk.clear_target(party, nb, here=15) == 15
+
+
+def test_a_poor_party_goes_back_over_cleared_levels_for_the_chests():
+    """User 2026-12-15 (fresh seeds): with no raid open (no Exotics) a party
+    that never saved Dawn's bribe ground the surface for a tenth of the
+    walkthrough's gold. Poor, it goes back over the levels it cleared, whose
+    chests come back each visit; a visit that brings in little rests that
+    dungeon a while."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+
+    party = _party()
+    nb = discovery.notebook(party)
+    for m in party.members:
+        m.level, m.food, m.torches, m.gold = 10, 500, 5, 0
+    nb["places"] = list(dk.DUNGEONS)
+    nb["dexhausted"] = {str(m): dk.LEVELS - 1 for m in dk.DUNGEONS}  # all cleared
+    assert dk.clear_target(party, nb) is None
+    assert discovery._clear_errand(party, nb) == Goal.CLEAR_DUNGEON
+    target = nb["reharvest"]
+    assert target in dk.DUNGEONS
+    assert dk.reharvest_depth(party, nb, target) == dk.clear_depth(party)
+    assert discovery.gate(party, Goal.GRIND_AND_LEVEL, target) == Goal.CLEAR_DUNGEON
+    # A dry visit rests that dungeon: the next one is another.
+    dk.reharvest_done(party, nb, target, gained=0)
+    assert "reharvest" not in nb
+    assert discovery._clear_errand(party, nb) == Goal.CLEAR_DUNGEON
+    assert nb["reharvest"] != target
+    # Rich enough, or a member dead: no going back.
+    party.members[0].gold = dk.REHARVEST_GOLD
+    assert discovery._clear_errand(party, nb) is None
+    party.members[0].gold = 0
+    party.members[1].status = Status.DEAD
+    assert not discovery.reharvest_due(party, nb)
+
+
+def test_a_member_under_half_hp_is_healed_with_the_gold_at_hand():
+    """User 2026-12-15 (fresh seeds): nearly every party wiped on patrol had
+    its weakest living member under half HP and less than the 500 the
+    resurrection reserve keeps. Under half, a Heal is bought with whatever
+    covers it, for the member with the least HP left."""
+    from py_exodus.autoplay.planner import HEALER_HEAL_PRICE, badly_hurt_patient
+
+    party = _party(discovery_on=False)
+    for m in party.members:
+        m.gold = 0
+        m.hp = m.max_hp
+    party.members[0].gold = HEALER_HEAL_PRICE
+    assert badly_hurt_patient(party) is None
+    party.members[2].hp = party.members[2].max_hp // 3
+    party.members[3].hp = party.members[3].max_hp // 4
+    party.members[1].status = Status.DEAD
+    party.members[1].hp = 0
+    assert badly_hurt_patient(party) == 4
+    party.members[0].gold = HEALER_HEAL_PRICE - 1
+    assert badly_hurt_patient(party) is None

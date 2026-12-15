@@ -379,9 +379,14 @@ def clear_target(
     from py_exodus.autoplay.discovery import PLACES, gems_held
 
     depth = clear_depth(party)
-    if here in DUNGEONS:
-        return here if clearable(nb, here, depth) else None
     gems = gems_held(party) > 0
+    if here in DUNGEONS:
+        # The same test inside as outside: a dungeon waiting for a gem is
+        # not cleared without one. Inside it was cleared anyway, found
+        # nothing and left, and the raid outside sent the party back in,
+        # every step with no turn passing (fresh seeds 2026-12-15: 11491,
+        # 54068, step caps at Dardin's Pit).
+        return here if clearable(nb, here, depth) and (gems or not waits_for_gem(nb, here)) else None
     left = [m for m in DUNGEONS if clearable(nb, m, depth) and (gems or not waits_for_gem(nb, m))]
     if not left:
         return None
@@ -389,6 +394,52 @@ def clear_target(
         return keep
     px, py = party.x, party.y
     return min(left, key=lambda m: (abs(PLACES[m][0] - px) + abs(PLACES[m][1] - py), m))
+
+
+# --- reharvesting, poor -----------------------------------------------------
+
+#: Under this much gold, with no raid open to it (the raids wait for every
+#: member's Exotics), a discovery party goes back over levels it has
+#: cleared for the chests, which come back each visit (user 2026-12-15:
+#: fresh seeds, a party that never saved Dawn's bribe ground the surface
+#: for a tenth of the walkthrough's gold, spent it on food, and lost).
+REHARVEST_GOLD = 3000
+#: A visit that brings in less than this rests its dungeon for
+#: ``REHARVEST_REST_MOVES`` turns.
+REHARVEST_DRY_GOLD = 100
+REHARVEST_REST_MOVES = 3000
+
+
+def reharvest_depth(party: Party, nb: dict, map_id: int) -> int:
+    """The deepest cleared level the party goes back over (-1: none)."""
+    return min(exhausted(nb, map_id), clear_depth(party))
+
+
+def reharvest_target(party: Party, nb: dict, keep: int | None = None) -> int | None:
+    """A known dungeon with levels cleared at the party's strength to go
+    back over: ``keep`` while it still qualifies, else the nearest; one
+    whose last visit brought in little rests a while."""
+    from py_exodus.autoplay.discovery import PLACES, place_known
+
+    moves = getattr(party, "moves", 0)
+    dry = nb.get("dry", {})
+    left = [
+        m for m in DUNGEONS
+        if place_known(nb, m) and reharvest_depth(party, nb, m) >= 0 and dry.get(str(m), 0) <= moves
+    ]
+    if not left:
+        return None
+    if keep in left:
+        return keep
+    px, py = party.x, party.y
+    return min(left, key=lambda m: (abs(PLACES[m][0] - px) + abs(PLACES[m][1] - py), m))
+
+
+def reharvest_done(party: Party, nb: dict, map_id: int, gained: int) -> None:
+    """A visit back over cleared levels ended, ``gained`` gold richer."""
+    nb.pop("reharvest", None)
+    if gained < REHARVEST_DRY_GOLD:
+        nb.setdefault("dry", {})[str(map_id)] = getattr(party, "moves", 0) + REHARVEST_REST_MOVES
 
 
 def finish_visit(nb: dict, map_id: int, depth: int) -> list[int]:

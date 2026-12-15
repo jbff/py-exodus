@@ -616,7 +616,13 @@ def _clear_errand(party: Party, nb: dict) -> Goal | None:
             m = stuck[0]
             nb["gem_goal"] = [m, nb["dstuck"][str(m)]]
             return Goal.BUY_GEMS
-        return None
+        if not reharvest_due(party, nb):
+            nb.pop("reharvest", None)
+            return None
+        # Poor, with no raid open: back over cleared levels for the chests.
+        nb["reharvest"] = dk.reharvest_target(party, nb, keep=nb.get("reharvest"))
+    else:
+        nb.pop("reharvest", None)
     living = [m for m in party.members if not m.is_disabled()]
     torches = sum(m.torches for m in living)
     # A torch run, once started, goes on to its target: the run used to end
@@ -634,6 +640,20 @@ def _clear_errand(party: Party, nb: dict) -> Goal | None:
     if any(m.food < dk.CLEAR_FOOD for m in living):
         return Goal.BUY_FOOD if party.gold >= 30 else None
     return Goal.CLEAR_DUNGEON
+
+
+def reharvest_due(party: Party, nb: dict) -> bool:
+    """Poor (``dungeon_knowledge.REHARVEST_GOLD``), everyone alive, no raid
+    open (the raids wait for every member's Exotics), and cleared levels at
+    the party's strength to go back over."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+    from py_exodus.autoplay.dungeon_raid import select_raid_tier
+
+    if party.gold >= dk.REHARVEST_GOLD or any(m.is_disabled() for m in party.members):
+        return False
+    if select_raid_tier(party) is not None:
+        return False
+    return dk.reharvest_target(party, nb, keep=nb.get("reharvest")) is not None
 
 
 def explore_due(nb: dict) -> bool:
@@ -701,6 +721,8 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
             # (dungeon_knowledge); else the walkthrough's way out.
             if dk.clear_target(party, nb, here=map_id) is not None:
                 return Goal.CLEAR_DUNGEON
+            if nb.get("reharvest") == map_id and dk.reharvest_depth(party, nb, map_id) >= 0:
+                return Goal.CLEAR_DUNGEON  # back over cleared levels
             return goal
         if map_id == 13:
             return goal

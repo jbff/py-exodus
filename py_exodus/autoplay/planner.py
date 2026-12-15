@@ -443,6 +443,24 @@ def paid_heal_affordable(party: Party) -> bool:
     return party.gold - HEALER_HEAL_PRICE >= 500
 
 
+def badly_hurt_patient(party: Party) -> int | None:
+    """1-based index of the living member with the least of their HP left,
+    when that is under half and the party holds a Heal's price; else None.
+    User 2026-12-15 (fresh seeds): nearly every party wiped on patrol had
+    its weakest living member under half HP and members dead, and most had
+    under the 500 resurrection reserve a Heal waits for, so it fought on
+    hurt until it died. Staying alive comes before saving to raise the
+    dead: below half, a Heal is bought with whatever gold covers it."""
+    if party.gold < HEALER_HEAL_PRICE:
+        return None
+    hurt = [
+        (m.hp * 1000 // m.max_hp, i + 1)
+        for i, m in enumerate(party.members)
+        if not m.is_disabled() and m.max_hp > 0 and m.hp * 2 < m.max_hp
+    ]
+    return min(hurt)[1] if hurt else None
+
+
 def pre_exodus_heal_patient(party: Party) -> int | None:
     """Setting out for the Castle of Death (user ruling 2026-12-01): 1-based index
     of the able member missing the most HP (any loss at all; ties to the
