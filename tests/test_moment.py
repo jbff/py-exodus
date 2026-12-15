@@ -61,3 +61,20 @@ def test_without_a_step_it_is_the_first_death(tmp_path, own_saves):
 def test_a_game_that_ends_first_gives_no_moment(tmp_path, own_saves):
     assert moment.make_moment(3, tmp_path / "m", step=500, max_steps=200) is None
     assert not list((tmp_path / "m").glob("*/party.json"))
+
+
+def test_the_game_opened_has_a_window(tmp_path):
+    """The batch plays with SDL's dummy drivers, and --play's game inherited
+    them: it ran with no window (user 2026-12-15)."""
+    import os
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SDL_")}
+    out = subprocess.run(
+        [sys.executable, "-c",
+         "from py_exodus.autoplay.moment import game_env; e = game_env('here');"
+         "print([k for k in e if k in ('SDL_VIDEODRIVER', 'SDL_AUDIODRIVER')], e['PY_EXODUS_SAVE_DIR'])"],
+        env=env, capture_output=True, text=True, check=True,
+    ).stdout
+    assert out.splitlines()[-1] == "[] here"

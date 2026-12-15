@@ -22,7 +22,16 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from py_exodus.autoplay.batch import run_seed
+#: The environment as given: importing the batch sets SDL's dummy drivers (no
+#: window, no sound), which the game opened by ``--play`` must not inherit.
+_ENV = dict(os.environ)
+
+from py_exodus.autoplay.batch import run_seed  # noqa: E402
+
+
+def game_env(folder: Path | str) -> dict[str, str]:
+    """The environment to open the game in, on the save in ``folder``."""
+    return {**_ENV, "PY_EXODUS_SAVE_DIR": str(folder)}
 
 
 def _on_the_surface(sm) -> bool:
@@ -116,12 +125,19 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Step {got['step']}, {got['moves']} moves, {got['gold']} gold:")
     for line in got["members"]:
         print(f"  {line}")
-    print("To go on with it later (Journey Onward; run this again to start it over):")
-    print(f"  PY_EXODUS_SAVE_DIR={shlex.quote(str(folder))} uv run python -m py_exodus")
+    print(f"Stopped {'at the step asked for' if args.step is not None else 'after the first death'}, "
+          "with the party on the surface, and saved there.")
+    reopen = f"  PY_EXODUS_SAVE_DIR={shlex.quote(str(folder))} uv run python -m py_exodus"
     if args.play:
+        print("Opening the game now: choose Journey Onward in its window.")
+        print("Your keys are recorded. Q saves. To come back to your game later:")
+        print(reopen)
+        print("To start the moment over, run this same command again.", flush=True)
         return subprocess.run(
-            [sys.executable, "-m", "py_exodus"], env={**os.environ, "PY_EXODUS_SAVE_DIR": str(folder)},
+            [sys.executable, "-m", "py_exodus"], env=game_env(folder),
         ).returncode
+    print("To play it, run this and choose Journey Onward (or add --play next time):")
+    print(reopen)
     return 0
 
 
