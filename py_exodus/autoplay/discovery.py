@@ -34,6 +34,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from py_exodus.autoplay import services
+
 if TYPE_CHECKING:
     from py_exodus.autoplay.planner import Goal
     from py_exodus.entities.party import Party
@@ -169,10 +171,10 @@ TOWNS: dict[int, tuple[tuple[int, int], str]] = {
 MAINLAND_TOWNS = (1, 3, 4, 5, 6, 8, 9)
 #: Reached by ship or moongate, once the party is strong enough to travel.
 FAR_TOWNS = (12, 7)
-#: Pubs (TAVERNINFO vendors) on the mainland, and the oracles: the castle's
-#: is behind one locked door, Dawn's is open while Dawn is.
-PUB_TOWNS = (3, 5, 6, 8, 9)
-ORACLE_TOWNS = (1, 11)
+#: Towns a party goes to for a pub line: every pub but Death Gulch's and
+#: Dawn's (added while Dawn is open). The castle's oracle is behind one
+#: locked door, Dawn's is open while Dawn is.
+PUB_TOWNS = tuple(mid for mid in services.PUBS if mid not in (10, 11))
 
 #: Every gate on Sosaria a party can come to know: towns, castles,
 #: dungeons. Map id -> (x, y).
@@ -729,7 +731,7 @@ def _free_goals():
 
     return frozenset({
         Goal.SETUP_PARTY, Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON,
-        Goal.OUTFIT_BRITAIN, Goal.BUY_TORCHES, Goal.BUY_KEYS, Goal.DONE,
+        Goal.OUTFIT, Goal.BUY_TORCHES, Goal.BUY_KEYS, Goal.DONE,
         Goal.EXIT_AMBROSIA, Goal.AMBROSIA_CARDS_SHRINES,
     })
 

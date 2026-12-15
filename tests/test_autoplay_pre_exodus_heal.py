@@ -12,6 +12,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 import pytest
 
+from py_exodus.autoplay import services
 from py_exodus.autoplay import batch
 from py_exodus.autoplay.controller import AutoPlayController
 from py_exodus.autoplay.planner import (
@@ -178,7 +179,9 @@ def test_far_healer_is_a_trip_on_the_surface(am):
     ctrl = AutoPlayController(enabled=True)
     assert evaluate_goal(party) == Goal.CONQUER_EXODUS
     assert ctrl._paid_heal_patient(ow, party, Goal.CONQUER_EXODUS, 12, 42) == 2
-    assert ctrl._paid_heal_portals == frozenset({(45, 18), (34, 16), (6, 13)})
+    assert ctrl._paid_heal_portals == frozenset(
+        services.GATES[mid] for mid in services.HEALERS if mid != 11  # Dawn: rarely open
+    )
 
 
 def test_unreachable_healer_ends_the_round(am, monkeypatch):

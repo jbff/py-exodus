@@ -82,7 +82,7 @@ GOAL_LABELS = {
     "buy_food": "Buy Food",
     "resurrect_dead": "Raise the Dead",
     "cure_poison": "Cure Poison",
-    "outfit_britain": "Outfit in Britain",
+    "outfit": "Buy Gear",
     "grind_and_level": "Level Up",
     "buy_gems": "Buy Gems",
     "buy_torches": "Buy Torches",

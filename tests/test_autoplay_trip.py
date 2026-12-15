@@ -1988,7 +1988,7 @@ def _montor_east_armour(asset_mgr, monkeypatch, merchants):
     from py_exodus.screens.town import TownScreen
 
     party = _make_party(level=3, gold=500)
-    monkeypatch.setattr(controller_mod, "evaluate_goal", lambda *a, **k: Goal.OUTFIT_BRITAIN)
+    monkeypatch.setattr(controller_mod, "evaluate_goal", lambda *a, **k: Goal.OUTFIT)
     monkeypatch.setattr(
         controller_mod, "best_shop_upgrade",
         lambda *a, **k: ShopUpgrade(member_idx=1, kind="armor", item_letter="c",

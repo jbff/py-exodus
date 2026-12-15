@@ -56,7 +56,7 @@ from py_exodus.autoplay.planner import (
     ROD_BURN,
     return_trip_gold,
 )
-from py_exodus.autoplay import planner
+from py_exodus.autoplay import planner, services
 from py_exodus.autoplay.threats import (
     SEA_MONSTERS,
     compute_threats,
@@ -323,13 +323,15 @@ _AMBROSIA_CARD_SITES: tuple[tuple[int, int, int], ...] = (
     (4, 36, 3),   # Love
 )
 
-# Towns with Weapon & Armor vendors reachable on foot: map_id -> (portal_x, portal_y, wep_stand_xy, arm_stand_xy)
+# What each town sells, and where to stand for it, comes from the game's own
+# maps (autoplay/services.py); below are only the rules about using them.
+
+# Weapon and armour shops to outfit at: map_id -> (portal_x, portal_y,
+# wep_stand_xy, arm_stand_xy). Not Death Gulch's: its merchants are hostile.
 _SHOP_TOWNS: dict[int, tuple[int, int, tuple[int, int], tuple[int, int]]] = {
-    3: (46, 19, (39, 19), (50, 20)),   # Britain
-    6: (7, 44, (29, 43), (35, 44)),    # Grey
-    8: (49, 58, (26, 11), (35, 12)),   # Montor East
-    9: (47, 58, (50, 35), (51, 28)),   # Montor West
-    11: (37, 53, (27, 19), (19, 20)),  # Dawn
+    mid: (*services.GATES[mid], stand, services.ARMOUR_SHOPS[mid])
+    for mid, stand in services.WEAPON_SHOPS.items()
+    if mid in services.ARMOUR_SHOPS and mid != _MAP_DEATH_GULCH
 }
 
 # Towns where spare gear is sold on the way out: the shop towns, and Death
@@ -343,7 +345,11 @@ _SHOP_TOWNS: dict[int, tuple[int, int, tuple[int, int], tuple[int, int]]] = {
 # anyone (_sell_spare_gear).
 _SELL_TOWNS: dict[int, tuple[int, int, tuple[int, int], tuple[int, int]]] = {
     **_SHOP_TOWNS,
-    10: (56, 31, (16, 11), (16, 52)),  # Death Gulch
+    _MAP_DEATH_GULCH: (
+        *services.GATES[_MAP_DEATH_GULCH],
+        services.WEAPON_SHOPS[_MAP_DEATH_GULCH],
+        services.ARMOUR_SHOPS[_MAP_DEATH_GULCH],
+    ),
 }
 
 # Sell talks per town visit at most: a refused sale can't loop the party.
@@ -351,34 +357,18 @@ _SELL_TALKS_PER_VISIT = 12
 # Spare-Bow talks per town visit at most (item B), for the same reason.
 _BOW_TALKS_PER_VISIT = 4
 
-# Towns with Guild shops reachable on foot: map_id -> (portal_x, portal_y, guild_stand_xy)
-# Every guild sells a torches, b gems, c keys, d powder; the stand is two
-# tiles in front of the keeper, across the sign row. User rule (2026-11-21):
-# buy at Devil Guard / Fawn; Dawn only when it happens to be open. Grey's
-# guild is off the list (user ruling): its only corridor, past the Tap
-# House, is regularly plugged by a thief who never moves out of it.
+# Guilds: map_id -> (portal_x, portal_y, guild_stand_xy). Every guild sells
+# a torches, b gems, c keys, d powder. Dawn's only while it is open.
 _GUILD_TOWNS: dict[int, tuple[int, int, tuple[int, int]]] = {
-    6: (7, 44, (33, 21)),    # Grey, The Guild (back 2026-11-22: its thief now
-                             # moves and attacks, so it no longer plugs the corridor)
-    7: (18, 31, (48, 53)),   # Devil Guard, The Thieves Guild
-    12: (30, 2, (32, 13)),   # Fawn, Tools of Trade
-    11: (37, 53, (34, 21)),  # Dawn (only while open)
+    mid: (*services.GATES[mid], stand) for mid, stand in services.GUILDS.items()
 }
 
-# Towns with Food shops reachable on foot: map_id -> (portal_x, portal_y, food_stand_xy)
-# Rations are 1 gold each everywhere (LairWare Shop case 1).
-# Castle British has none: its cook has no counter (LairWare Transact).
+# Grocers: map_id -> (portal_x, portal_y, food_stand_xy). Rations are 1 gold
+# each everywhere (LairWare Shop case 1). Dawn's only while it is open, Death
+# Gulch's only from its own strip (below), Fawn's only while the goal holds
+# inside (_destination_for).
 _FOOD_TOWNS: dict[int, tuple[int, int, tuple[int, int]]] = {
-    3: (46, 19, (48, 49)),   # Britain
-    4: (34, 16, (31, 17)),   # Yew
-    6: (7, 44, (26, 25)),    # Grey
-    11: (37, 53, (29, 41)),  # Dawn (only selected when Dawn is open)
-    # Fawn's Food For Thought (data/shops.json; Mintol at (25, 51) behind the
-    # counter, Shop case 1 from row 49): the food run left it out, and a
-    # party on Fawn's strip, two steps from the gate, sailed past a pirate
-    # for Yew (batch 89c1bf4 b9 seed 90 starved there with 4,665 gold).
-    12: (30, 2, (25, 49)),   # Fawn
-    10: (56, 31, (52, 33)),  # Death Gulch (only from its own strip, below)
+    mid: (*services.GATES[mid], stand) for mid, stand in services.GROCERS.items()
 }
 # Death Gulch's gate and its grocer: a party on the town's strip (55-58,
 # 31-40, walled by water and mountains; gate 7's site (58, 31) is in a
@@ -404,12 +394,10 @@ _DG_STRANDED_FOOD = 2000
 _DG_ENTRY = (1, 32)
 _DG_REST_RADIUS = 2
 
-# Towns with Healers reachable on foot: map_id -> (portal_x, portal_y, healer_stand_xy)
+# Healers: map_id -> (portal_x, portal_y, healer_stand_xy). Dawn's only while
+# it is open, Fawn's for the dead and poisoned only while the goal holds inside.
 _HEALER_TOWNS: dict[int, tuple[int, int, tuple[int, int]]] = {
-    1: (45, 18, (46, 26)),   # Castle British
-    4: (34, 16, (48, 10)),   # Yew
-    5: (6, 13, (50, 50)),    # Moon
-    11: (37, 53, (21, 42)),  # Dawn
+    mid: (*services.GATES[mid], stand) for mid, stand in services.HEALERS.items()
 }
 
 # A paid Heal (planner.paid_heal_affordable) only from a healer this close:
@@ -1581,7 +1569,7 @@ class AutoPlayController:
 
         if (
             map_id in _SHOP_TOWNS
-            and (goal == Goal.OUTFIT_BRITAIN or map_id == 11)
+            and (goal == Goal.OUTFIT or map_id == 11)
             and getattr(self, "_food_shop_target", None) is None
         ):
             upgrade = best_shop_upgrade(party, include_wizard_dagger=True, include_dawn=(map_id == 11))
@@ -3084,7 +3072,7 @@ class AutoPlayController:
                 # with 1,500 gold (user run 2026-11-23).
                 max_chest_dist = (
                     None
-                    if goal in (Goal.GRIND_AND_LEVEL, Goal.OUTFIT_BRITAIN, Goal.AMBROSIA_CARDS_SHRINES)
+                    if goal in (Goal.GRIND_AND_LEVEL, Goal.OUTFIT, Goal.AMBROSIA_CARDS_SHRINES)
                     and not needs_heal(party)
                     else 4
                 )
@@ -3866,7 +3854,12 @@ class AutoPlayController:
 
         if goal in (Goal.RESURRECT_DEAD, Goal.CURE_POISON):
             dawn = self._dawn_open(screen)
-            portals = {(i[0], i[1]) for mid, i in _HEALER_TOWNS.items() if mid != 11 or dawn}
+            # Fawn as for its grocer above.
+            fawn_ok = self._eval_goal(party, 12) == goal
+            portals = {
+                (i[0], i[1]) for mid, i in _HEALER_TOWNS.items()
+                if (mid != 11 or dawn) and (mid != 12 or fawn_ok)
+            }
             return self._portal_dest(sm, screen, portals, "healer" + ("+dawn" if dawn else ""))
 
         if goal in (Goal.BUY_KEYS, Goal.BUY_TORCHES):
@@ -3875,7 +3868,7 @@ class AutoPlayController:
                 sm, screen, {(i[0], i[1]) for mid, i in _GUILD_TOWNS.items() if mid != 11 or dawn}, "guild"
             )
 
-        if goal == Goal.OUTFIT_BRITAIN:
+        if goal == Goal.OUTFIT:
             return self._portal_dest(
                 sm, screen, {(i[0], i[1]) for mid, i in _SHOP_TOWNS.items() if mid != 11}, "shop"
             )
@@ -6040,7 +6033,7 @@ class AutoPlayController:
         errand = goal == Goal.BUY_CLUES
         if (
             not errand and map_id in _SHOP_TOWNS
-            and (goal == Goal.OUTFIT_BRITAIN or map_id == 11)
+            and (goal == Goal.OUTFIT or map_id == 11)
             and best_shop_upgrade(party, include_wizard_dagger=True, include_dawn=(map_id == 11)) is not None
         ):
             return None  # gear first, the shop's own block buys it; spare gold for lines after (user 2026-12-14)
@@ -6637,6 +6630,8 @@ class AutoPlayController:
                 portals |= {
                     discovery.TOWNS[t][0] for t in discovery.PUB_TOWNS if shut.get(str(t), 0) < 3
                 }
+                if self._dawn_open(screen) and shut.get(str(discovery.DAWN_MAP), 0) < 3:
+                    portals.add(discovery.TOWNS[discovery.DAWN_MAP][0])
             if discovery.oracle_due(party, nb, keep=discovery.ORACLE_ERRAND_KEEP):
                 if discovery.castle_oracle_open(party, nb):
                     portals.add(discovery.TOWNS[discovery.CASTLE_MAP][0])

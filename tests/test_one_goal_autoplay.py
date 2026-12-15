@@ -170,9 +170,9 @@ def test_no_goal_yet_records_the_first_one(goals):
     ctrl.one_goal_key(sm)
     assert ctrl.one_goal_mode and ctrl.one_goal is None
     sm.current_screen = OverworldScreen()
-    goals["goal"] = "outfit_britain"
+    goals["goal"] = "outfit"
     _tick(ctrl, sm, 2)
-    assert ctrl.enabled and ctrl.one_goal == "outfit_britain" and ctrl.steps == 2
+    assert ctrl.enabled and ctrl.one_goal == "outfit" and ctrl.steps == 2
 
 
 def test_another_stop_ends_one_goal_mode(goals):

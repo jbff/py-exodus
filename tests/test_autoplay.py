@@ -281,9 +281,9 @@ def test_evaluate_goal_progression():
     empty = Party(members=[])
     assert evaluate_goal(empty) == Goal.SETUP_PARTY
 
-    # Level 1 without weapons -> OUTFIT_BRITAIN
+    # Level 1 without weapons -> OUTFIT
     unarmed = _make_party(level=1, weapon=WeaponType.NONE, armor=ArmorType.NONE, gold=200)
-    assert evaluate_goal(unarmed) == Goal.OUTFIT_BRITAIN
+    assert evaluate_goal(unarmed) == Goal.OUTFIT
 
     # Level 1 with weapons -> GRIND_AND_LEVEL
     armed_lvl1 = _make_party(level=1, exp=0, gold=0)
@@ -1927,7 +1927,7 @@ def test_rest_guard_stack_and_broke_starving_trigger(pygame_setup):
     assert evaluate_goal(p_1842, map_id=0) == Goal.DIG_EXOTICS
     assert ctrl.step(sm) != pygame.K_SPACE
 
-    # 12. CONQUER_EXODUS with EXOTIC equipped and BOW in inventory stays CONQUER_EXODUS (no OUTFIT_BRITAIN flip)
+    # 12. CONQUER_EXODUS with EXOTIC equipped and BOW in inventory stays CONQUER_EXODUS (no OUTFIT flip)
     p_exodus = _make_party(
         level=25, exp=2400, gold=2000, food=500, marks=[1, 1, 1, 1], cards=[1, 1, 1, 1],
         weapon=WeaponType.EXOTIC, armor=ArmorType.EXOTIC,

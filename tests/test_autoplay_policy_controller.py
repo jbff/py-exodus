@@ -182,7 +182,7 @@ def test_ready_for_exodus_saves_mp_for_alcort_instead_of_looping_sanctu():
 
 def test_town_walks_to_errand_before_resting_for_mp():
     """Walk-while-healing (2026-12-05): when hurt in town with a town errand
-    (e.g. OUTFIT_BRITAIN) and the healer at 0 MP, walk toward the errand first
+    (e.g. OUTFIT) and the healer at 0 MP, walk toward the errand first
     (regenerating MP along the way) instead of pressing SPACE at the gate."""
     pygame.init()
     pygame.font.init()
@@ -204,7 +204,7 @@ def test_town_walks_to_errand_before_resting_for_mp():
         m.gold = 0
     p.members[0].gold = 400  # enough for Bow without needing Join Gold first
     p.members[2].mp = 0  # Cleric needs MP regen
-    # Town 3 (Britain), party has gold for weapon upgrade -> OUTFIT_BRITAIN errand
+    # Town 3 (Britain), party has gold for weapon upgrade -> OUTFIT errand
     sm = StateMachine(asset_mgr=am, audio=None)
     town = TownScreen(party=p, map_id=3, asset_mgr=am)
     sm.set_screen(town)

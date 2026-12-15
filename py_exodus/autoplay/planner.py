@@ -4,6 +4,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from py_exodus.autoplay import services
 from py_exodus.autoplay.equipment import (
     all_own_exotics,
     best_owned_armor,
@@ -24,7 +25,7 @@ class Goal(str, Enum):
     BUY_FOOD = "buy_food"
     RESURRECT_DEAD = "resurrect_dead"
     CURE_POISON = "cure_poison"
-    OUTFIT_BRITAIN = "outfit_britain"
+    OUTFIT = "outfit"
     GRIND_AND_LEVEL = "grind_and_level"
     BUY_TORCHES = "buy_torches"
     GET_MARK_KINGS = "get_mark_kings"
@@ -109,8 +110,8 @@ AMBROSIA_EXIT_KEYS = 1
 # Raids before the cards stop at this much gold; a return trip's raids stop
 # at what it costs, up to RETURN_TRIP_MAX_GOLD (raid_gold_target).
 RAID_GOLD_CAP = 9000
-# Towns with a guild (controller._GUILD_TOWNS): Grey, Devil Guard, Dawn, Fawn.
-GUILD_TOWN_IDS = frozenset({6, 7, 11, 12})
+# Towns with a guild: Grey, Devil Guard, Dawn, Fawn.
+GUILD_TOWN_IDS = frozenset(services.GUILDS)
 # Torches carried into a dungeon trip (user 2026-12-01: a lit dungeon is
 # far better to watch). A torch lights 255 dungeon turns and every entry
 # and every strange wind puts the light out (LairWare UltimaDngn.c:91,
@@ -1090,7 +1091,7 @@ def _walkthrough_goal(party: Party, map_id: int | str | None = None) -> Goal:
             )
         )
     ):
-        return Goal.OUTFIT_BRITAIN
+        return Goal.OUTFIT
 
     # One laggard may trail: past level 5 needs the Mark of Kings, so the
     # rest can't gain anything more until it is fetched, and the laggard
