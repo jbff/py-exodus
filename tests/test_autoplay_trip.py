@@ -2586,3 +2586,65 @@ def test_a_grind_turn_ends_a_push_through_the_lanes(pygame_setup, asset_mgr):
     living = [m for m in party.members if not m.is_disabled()]
     ctrl._grind_local(sm, ow, ow.game_map, party, party.x, party.y, living)
     assert not ctrl._lane_push()
+
+
+def _pingpong(ctrl, party, steps, escape_into=(53, 29), other=(53, 30), loss=5):
+    """Alternate between two tiles, the escape's moves going into
+    ``escape_into``, the party losing ``loss`` HP a move."""
+    gmap = type("M", (), {"id": 0})()
+    a = escape_into or (53, 29)
+    pos = other
+    for _ in range(steps):
+        pos = a if pos == other else other
+        ctrl._pp_last_escape = escape_into is not None and pos == escape_into
+        for m in party.members:
+            m.hp -= loss
+        ctrl._pingpong_check(party, gmap, pos)
+
+
+def test_a_healthy_party_in_a_two_tile_loop_takes_the_hits():
+    """User 2026-12-14 ("take the hit and move on"); batch 4f98726 seed 62:
+    a dash to its ship stepped into a wizard's fire, the dodge stepped
+    back, ~40 turns until the party died. Healthy, it stops dodging."""
+    from py_exodus.autoplay.batch import build_party
+    from py_exodus.autoplay.controller import _PINGPONG_MOVES, AutoPlayController
+
+    party = build_party()
+    for m in party.members:
+        m.max_hp = m.hp = 1500
+    ctrl = AutoPlayController(enabled=True)
+    _pingpong(ctrl, party, _PINGPONG_MOVES + 2)
+    assert ctrl._pp_commit_until > ctrl._pp_calls
+    assert not ctrl._blocked_tiles
+
+
+def test_a_hurt_party_in_a_two_tile_loop_gets_clear():
+    """Batch 4f98726 seed 64: a party low on HP between its walk to the ship
+    and the dragon escape. It drops the walk; the tile the escape kept
+    leaving is barred for the replan."""
+    from py_exodus.autoplay.batch import build_party
+    from py_exodus.autoplay.controller import _PINGPONG_MOVES, AutoPlayController
+
+    party = build_party()
+    for m in party.members:
+        m.max_hp, m.hp = 1500, 300
+    ctrl = AutoPlayController(enabled=True)
+    _pingpong(ctrl, party, _PINGPONG_MOVES + 2, loss=1)
+    assert ctrl._pp_commit_until <= ctrl._pp_calls
+    assert set(ctrl._blocked_tiles) == {(53, 30)}
+    assert ctrl._trip is None
+
+
+def test_pacing_with_no_dodge_and_no_hunt_is_left_alone():
+    """Poison takes HP from a party pacing by a moongate it waits for: no
+    loop to break."""
+    from py_exodus.autoplay.batch import build_party
+    from py_exodus.autoplay.controller import _PINGPONG_MOVES, AutoPlayController
+
+    party = build_party()
+    for m in party.members:
+        m.max_hp, m.hp = 1500, 300
+    ctrl = AutoPlayController(enabled=True)
+    _pingpong(ctrl, party, 2 * _PINGPONG_MOVES, escape_into=None, loss=1)
+    assert ctrl._pp_commit_until <= ctrl._pp_calls
+    assert not ctrl._blocked_tiles

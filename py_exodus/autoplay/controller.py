@@ -268,6 +268,18 @@ _YIELD_TO_TRIP = -1
 # A stalled capture the party is too weak to dash leaves the pirate alone
 # this many capture turns (patrols the coast instead of pacing).
 _CAPTURE_SHUN_TURNS = 30
+# Two parts of the engine taking turns (user 2026-12-14, "can we withstand
+# it? great, then let's take the hit and move on"): the party's last
+# _PINGPONG_MOVES overworld moves stayed on _PINGPONG_TILES tiles or fewer
+# and it lost HP over them. A healthy party stops dodging for
+# _PINGPONG_COMMIT turns and the walk goes on; a hurt one, or a loop with
+# no dodge in it, drops the walk and gets clear (100-seed discovery batch
+# 4f98726: seed 62, a dash to its ship against the dodge from a wizard's
+# fire; 64, a walk to its ship against the dragon escape; 19, a frigate
+# hunt pacing Fawn's strip).
+_PINGPONG_MOVES = 24
+_PINGPONG_TILES = 4
+_PINGPONG_COMMIT = 12
 _MAP_CASTLE_LB = 1
 _MAP_EXODUS = 2
 _MAP_DEATH_GULCH = 10
@@ -588,6 +600,8 @@ class AutoPlayController:
         self._last_transition: Transition | None = None
         self._ow_turn = 0
         self._blocked_tiles: dict[tuple[int, int], int] = {}
+        # Overworld moves for _pingpong_check.
+        self._pp_hist: list = []
         self._fleeing = False
         # Dragon breath on foot: [first turn, HP then, last turn] of the
         # escape, and the turn before which no new refuge starts.
@@ -1351,10 +1365,15 @@ class AutoPlayController:
         # Pirate firing lanes and squid reach come before anything that
         # spends a turn (spells included).
         if type(screen).__name__ == "OverworldScreen" and getattr(screen, "game_map", None) is not None:
-            escape_key = self._threat_escape(state_machine, screen, party, px, py)
+            self._pingpong_check(party, screen.game_map, (px, py))
+            escape_key = None
+            if self._pp_calls >= self._pp_commit_until:
+                escape_key = self._threat_escape(state_machine, screen, party, px, py)
+            self._pp_last_escape = escape_key is not None
             if escape_key is not None:
                 return escape_key
         else:
+            self._pp_hist = []
             self._fire_last = None
             self._fire_no_yield = False
 
@@ -2814,6 +2833,47 @@ class AutoPlayController:
                 return key
             return self._blocked_elsewhere(dest)
         return key
+
+    _pp_calls = 0
+    _pp_commit_until = 0
+    _pp_last_escape = False
+    def _pingpong_check(self, party, gmap, pos) -> None:
+        """Note this overworld turn's tile (and whether the last move was
+        the escape's); on a loop (_PINGPONG_MOVES), break it."""
+        self._pp_calls += 1
+        hist = self._pp_hist
+        hp = sum(m.hp for m in party.members if not m.is_disabled())
+        mid = getattr(gmap, "id", None)
+        if hist and hist[-1][3] != mid:
+            hist.clear()
+        if not hist or hist[-1][0] != pos:
+            # (tile, living HP, the move here was the escape's, map id)
+            hist.append((pos, hp, self._pp_last_escape, mid))
+            del hist[: -(_PINGPONG_MOVES + 1)]
+        if len(hist) <= _PINGPONG_MOVES:
+            return
+        tiles = {h[0] for h in hist}
+        if len(tiles) > _PINGPONG_TILES or hp >= hist[0][1]:
+            return
+        # The escape's moves left these tiles (the one before each).
+        fled = {hist[i - 1][0] for i in range(1, len(hist)) if hist[i][2]}
+        plan = self._trip
+        hunting = plan is not None and plan.legs and plan.legs[0].action == "CAPTURE"
+        if not fled and not hunting:
+            return  # a wait (a moongate's, poison taking the HP) is no loop
+        hist.clear()
+        if fled and _takes_broadsides(party) and not party_has_low_hp(party):
+            self._pp_commit_until = self._pp_calls + _PINGPONG_COMMIT
+            return
+        self._trip = None
+        self._dash = None
+        if fled:
+            for t in fled:
+                self._blocked_tiles[t] = self._ow_turn + _BLOCK_TURNS
+        else:
+            self._capture_shun_until = self._ow_turn + _CAPTURE_SHUN_TURNS
+            self._cap_best = None
+            self._patrol_target = None
 
     def _blocked_elsewhere(self, tile: tuple[int, int]) -> int:
         """Refuse a threatened step: bar the tile for a while and re-plan
