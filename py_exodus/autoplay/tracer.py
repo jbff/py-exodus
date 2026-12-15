@@ -7,10 +7,18 @@ Used by the live game (``--trace``) and by the headless batch runner
 Row types (``"t"`` field):
 
 * ``start``         seed, wall-clock stamp
+* ``resumed``       a game picked up mid-way (Journey Onward, or tracing
+                    turned on during play): game turn, map, x, y, the whole
+                    party record and the monsters on the map, so the trace
+                    reads on its own
 * ``s``             state row, written whenever position / transport / screen /
                     goal changes: step, game turn (``moves``), map, x, y, goal,
                     key, autoplay's subgoal (``sub``), party snapshot, nearby
                     creatures
+                    Step rows carry ``src``: ``"A"`` for a key autoplay
+                    pressed, ``"M"`` for one the player pressed. Every
+                    manual key gets its own ``s`` row (``ch``: the
+                    character typed), standing still or not
 * ``r``             standing still: key, why, the repeat count ``n`` and the
                     game turn (``moves``)
 * ``combat_start``  creatures, monster count, party snapshot
@@ -19,6 +27,8 @@ Row types (``"t"`` field):
                     turn (``moves``), ``dest`` (the destination's label) and
                     ``cost`` and ``legs`` ([mode, [x, y], action] each), or
                     ``found: false`` when no trip reaches it
+* ``autoplay``      a hand-over: F9/F8 turned autoplay ``on`` or off
+                    (``one_goal``: until the next main goal)
 * ``end``           outcome (``WON@n`` / ``WIPED@n`` / ``STEP_CAP@n`` / ``QUIT@n``
                     / ``CRASHED@n``), final snapshot, traceback on crashes
 
@@ -138,12 +148,25 @@ class RunTracer:
         self._moves = 0
         self._party_sig: tuple | None = None
         self._warned = False
+        #: Armed: the file opens at the first row a game gives (Record
+        #: Game Trace), not at the main menu.
+        self._armed = False
         if enabled:
             self.activate()
 
     @property
     def path(self) -> Path | None:
         return self._path
+
+    def arm(self) -> None:
+        """Trace the game being played from its next action on, manual or
+        autoplay (Record Game Trace): the file opens then."""
+        self._armed = True
+
+    def _ready(self) -> bool:
+        if not self.enabled and self._armed and self._file is None:
+            self.activate()
+        return self.enabled and self._file is not None
 
     def activate(self) -> None:
         """Start tracing (F9-toggled autoplay begins after launch). A trace
@@ -193,6 +216,8 @@ class RunTracer:
         if sig == self._party_sig:
             return
         self._party_sig = sig
+        if getattr(party, "moves", 0) > 0:
+            self._emit_resumed(state_machine, party)
         self._emit({
             "t": "party",
             "step": self.steps,
@@ -209,6 +234,40 @@ class RunTracer:
             ],
         })
 
+    def _emit_resumed(self, state_machine: StateMachine, party: Any) -> None:
+        """The game as it stood when tracing picked it up mid-way."""
+        screen = state_machine.current_screen
+        row: dict[str, Any] = {
+            "t": "resumed",
+            "step": self.steps,
+            "moves": getattr(party, "moves", 0),
+            "scr": type(screen).__name__.replace("Screen", ""),
+            "map": _screen_map(screen, party),
+            "x": getattr(party, "x", None),
+            "y": getattr(party, "y", None),
+        }
+        try:
+            row["party"] = party.to_dict()
+        except Exception:
+            pass
+        creatures = getattr(screen, "creatures", None)
+        if creatures is None:
+            creatures = getattr(screen, "_sosaria_creatures", None)
+        if creatures:
+            row["monsters"] = [
+                {k: c.get(k) for k in ("name", "tile_name", "x", "y", "hp", "dir") if c.get(k) is not None}
+                for c in creatures
+            ]
+        self._emit(row)
+
+    def record_manual(self, state_machine: StateMachine, key: int, char: str = "") -> None:
+        """A key the player pressed (``src`` "M"), recorded before the game
+        acts on it, with the state the player saw: one row per key."""
+        try:
+            self._record(state_machine, key, src="M", char=char)
+        except Exception:
+            pass
+
     def record_step(
         self,
         state_machine: StateMachine,
@@ -218,7 +277,20 @@ class RunTracer:
         sub: str | None = None,
     ) -> None:
         """Call once per autoplay step, after the step's key was emitted."""
-        if not self.enabled or self._file is None:
+        self._record(state_machine, key, goal=goal, why=why, sub=sub)
+
+    def _record(
+        self,
+        state_machine: StateMachine,
+        key: int | None,
+        goal: Any = None,
+        why: str | None = None,
+        sub: str | None = None,
+        src: str = "A",
+        char: str = "",
+    ) -> None:
+        manual = src == "M"
+        if not self._ready():
             return
         self.steps += 1
         screen = state_machine.current_screen
@@ -257,6 +329,15 @@ class RunTracer:
             self._combat_gold = None
         self._prev_screen = kind
         if kind == "CombatScreen":
+            if manual:
+                row_c: dict[str, Any] = {
+                    "t": "s", "src": "M", "step": self.steps,
+                    "moves": getattr(party, "moves", 0), "scr": "Combat", "key": key,
+                    **party_snapshot(party),
+                }
+                if char:
+                    row_c["ch"] = char
+                self._emit(row_c)
             return
 
         if goal is None:
@@ -276,7 +357,7 @@ class RunTracer:
             x, y = party.x, party.y
         z = getattr(getattr(screen, "state", None), "z", None) if kind == "DungeonScreen" else None
         sig = (kind, _screen_map(screen, party), x, y, z, str(party.transport), goal_name)
-        if sig == self._last_sig:
+        if sig == self._last_sig and not manual:
             # Standing still: a compact 'r' row whenever the key or its
             # reason changes, and every 100 repeats, so a stall shows what
             # it pressed (trace_20261125-180541 had none for 3,200 turns).
@@ -286,7 +367,7 @@ class RunTracer:
             self._rep_n += 1
             if self._rep_n == 1 or self._rep_n % 100 == 0:
                 row_r: dict[str, Any] = {
-                    "t": "r", "step": self.steps, "moves": getattr(party, "moves", 0),
+                    "t": "r", "src": src, "step": self.steps, "moves": getattr(party, "moves", 0),
                     "key": key, "n": self._rep_n,
                 }
                 if why:
@@ -297,6 +378,7 @@ class RunTracer:
         self._rep, self._rep_n = None, 0
         row: dict[str, Any] = {
             "t": "s",
+            "src": src,
             "step": self.steps,
             # The game turn: user reports name turns, not steps
             # (trace_20261125-184644 could only be matched by estimate).
@@ -309,6 +391,8 @@ class RunTracer:
             "key": key,
             **party_snapshot(party),
         }
+        if char:
+            row["ch"] = char
         if z is not None:
             row["z"] = z
         if why:
@@ -330,7 +414,7 @@ class RunTracer:
         """A row of its own for an event the step rows don't show (``trip``:
         the plan autoplay just made), stamped with the step and the game turn
         of the last recorded step. Nothing happens while tracing is off."""
-        if not self.enabled or self._file is None:
+        if not self._ready():
             return
         row: dict[str, Any] = {"t": kind, "step": self.steps, "moves": self._moves}
         row.update(data or {})

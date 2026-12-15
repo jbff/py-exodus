@@ -118,9 +118,10 @@ class GameApp:
             audio=self.audio,
         )
 
-        # --trace or Record Autoplay: record the autoplay run (starts when
-        # autoplay is enabled, so F9-toggled runs are traced from the toggle
-        # on). ``trace_dir``: the folder (None: the traces folder beside the
+        # --trace or Record Game Trace (user 2026-12-15): record the game,
+        # the player's keys and autoplay's alike, from the first action of
+        # a game (a new one, Journey Onward, or turned on mid-game; a game
+        # picked up mid-way opens with a "resumed" row). ``trace_dir``: the folder (None: the traces folder beside the
         # saves; --trace keeps its traces/ in the folder the game runs in).
         self._seed = seed
         self._trace_dir = trace_dir
@@ -129,8 +130,8 @@ class GameApp:
         self.set_trace(trace)
         self.autoplay.stop_before_exodus = stop_before_exodus
         self.autoplay.discovery = discovery
-        # The Autoplay screen turns recording on or off, and starts a
-        # watched game, from here.
+        # The Settings screen turns recording on or off, and the Autoplay
+        # screen starts a watched game, from here.
         self.state_machine.set_trace = self.set_trace
         self.state_machine.start_full_autoplay = self.start_full_autoplay
         self.state_machine.autoplay_controller = self.autoplay
@@ -172,17 +173,19 @@ class GameApp:
         self._autoplay_changed()
 
     def _autoplay_changed(self) -> None:
-        """After F9, F8 or a Watch action: the trace starts with autoplay,
-        and the state machine shows what the controller holds."""
-        if self.autoplay.enabled and self.tracer is not None:
-            self.tracer.activate()
+        """After F9, F8 or a Watch action: the state machine shows what
+        the controller holds. The trace notes each hand-over between the
+        player and autoplay."""
+        if self.tracer is not None:
+            self.tracer.note("autoplay", {"on": bool(self.autoplay.enabled),
+                                          "one_goal": bool(self.autoplay.one_goal_mode)})
         self.state_machine.autoplay_enabled = self.autoplay.enabled
         self.state_machine.autoplay_one_goal = self.autoplay.one_goal_mode
 
     def set_trace(self, on: bool) -> None:
-        """Record Autoplay runs from now on, or stop (the trace so far is
-        closed and kept). On, it starts with autoplay, or at once when
-        autoplay is already on."""
+        """Record Game Trace from now on, or stop (the trace so far is
+        closed and kept). On, the trace file opens at the game's next
+        action, the player's or autoplay's."""
         if not on:
             if self.tracer is not None:
                 self._end_trace("STOPPED")
@@ -195,8 +198,23 @@ class GameApp:
         from py_exodus.paths import save_dir
 
         out = Path(self._trace_dir) if self._trace_dir is not None else save_dir() / "traces"
-        self.tracer = RunTracer(enabled=self.autoplay.enabled, seed=self._seed, out_dir=out)
+        self.tracer = RunTracer(seed=self._seed, out_dir=out)
+        self.tracer.arm()
         self.autoplay.tracer = self.tracer
+
+    #: Keys that are only modifiers: not actions, not traced.
+    _MODIFIER_KEYS = frozenset({
+        pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LCTRL, pygame.K_RCTRL,
+        pygame.K_LALT, pygame.K_RALT, pygame.K_LMETA, pygame.K_RMETA,
+        pygame.K_CAPSLOCK, pygame.K_NUMLOCK, pygame.K_MODE,
+    })
+
+    def _trace_manual_key(self, event: Any) -> None:
+        """A key the player pressed goes in the trace (src "M") with the
+        state they saw, before the game acts on it."""
+        if event.key in self._MODIFIER_KEYS:
+            return
+        self.tracer.record_manual(self.state_machine, event.key, getattr(event, "unicode", "") or "")
 
     def _end_trace(self, default: str, exc: BaseException | None = None) -> None:
         if self._hangwatch is not None:
@@ -257,6 +275,8 @@ class GameApp:
                     if self.autoplay.enabled and event.key == pygame.K_RIGHTBRACKET:
                         self.autoplay.adjust_speed(faster=True)
                         continue
+                if event.type == pygame.KEYDOWN and self.tracer is not None:
+                    self._trace_manual_key(event)
                 self.state_machine.handle_event(event)
 
             if not self.running:
@@ -321,8 +341,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_const",
         const="on",
         default=None,
-        help="Record the autoplay run to traces/trace_<time>.jsonl.gz (the "
-        "Autoplay screen: Record Autoplay, which writes beside the saves).",
+        help="Record the game, your keys and autoplay's, to "
+        "traces/trace_<time>.jsonl.gz (Settings: Record Game Trace, which "
+        "writes beside the saves).",
     )
     parser.add_argument(
         "--tiles",

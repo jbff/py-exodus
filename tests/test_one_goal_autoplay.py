@@ -248,8 +248,8 @@ def test_f8_in_the_game_loop(pygame_setup, asset_mgr, sample_party):
     app = GameApp(headless=True, sound_enabled=False)
     sm = app.state_machine
     sm.set_screen(RealOverworld(party=sample_party, map_id=0, asset_mgr=asset_mgr, manager=sm))
-    activated = []
-    app.tracer = SimpleNamespace(activate=lambda: activated.append(1), enabled=False, path=None)
+    noted = []
+    app.tracer = SimpleNamespace(note=lambda kind, data=None: noted.append((kind, data)), enabled=False, path=None)
     app.autoplay.step = lambda _sm: None
 
     def press(key):
@@ -259,7 +259,7 @@ def test_f8_in_the_game_loop(pygame_setup, asset_mgr, sample_party):
 
     press(pygame.K_F8)
     assert app.autoplay.enabled and app.autoplay.one_goal_mode and sm.autoplay_one_goal
-    assert activated == [1]  # the trace starts as with F9
+    assert noted == [("autoplay", {"on": True, "one_goal": True})]  # the hand-over is traced
     press(pygame.K_F9)
     assert app.autoplay.enabled and not app.autoplay.one_goal_mode
     press(pygame.K_F8)

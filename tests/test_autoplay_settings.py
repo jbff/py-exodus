@@ -66,7 +66,7 @@ def test_stop_at_the_castle_row_sets_the_live_controller(pygame_setup):
     """User 2026-12-09: what --stop-before-exodus does, in the menus too."""
     app = GameApp(headless=True, sound_enabled=False)
     screen = _autoplay_screen(app)
-    assert [o.key for o in screen.options] == ["stop_before_exodus", "trace", "autoplay_mode"]
+    assert [o.key for o in screen.options] == ["stop_before_exodus", "autoplay_mode"]
     assert screen.values["stop_before_exodus"] == "off" and not app.autoplay.stop_before_exodus
     _key(screen, pygame.K_RETURN)  # row 0
     assert screen.values["stop_before_exodus"] == "on"
@@ -85,8 +85,7 @@ def test_autoplay_mode_row_switches_to_discovery(pygame_setup):
     screen = _autoplay_screen(app)
     assert screen.values["autoplay_mode"] == "walkthrough" and not app.autoplay.discovery
     _key(screen, pygame.K_DOWN)
-    _key(screen, pygame.K_DOWN)
-    _key(screen, pygame.K_RETURN)  # row 2
+    _key(screen, pygame.K_RETURN)  # row 1
     assert screen.values["autoplay_mode"] == "discovery"
     assert app.autoplay.discovery
     assert cfg.load_settings()["autoplay_mode"] == "discovery"
@@ -94,32 +93,97 @@ def test_autoplay_mode_row_switches_to_discovery(pygame_setup):
     assert args.autoplay_mode == "walkthrough"
 
 
-def test_record_autoplay_row_traces_beside_the_saves(pygame_setup):
-    """User 2026-12-09: what --trace does, in the menus; the trace goes in
-    the traces folder beside the saves, starting with autoplay."""
-    from py_exodus.paths import save_dir
+def _settings_screen(app):
+    from py_exodus.screens.settings_screen import SettingsScreen
 
-    app = GameApp(headless=True, sound_enabled=False)
-    screen = _autoplay_screen(app)
-    assert app.tracer is None and screen.values["trace"] == "off"
-    screen.selected_idx = 1
-    _key(screen, pygame.K_RETURN)
-    assert screen.values["trace"] == "on" and cfg.load_settings()["trace"] == "on"
-    assert app.tracer is not None and app.autoplay.tracer is app.tracer
-    assert app.tracer.path is None  # nothing written until autoplay starts
-    app.autoplay.enabled = True
-    app.tracer.activate()
-    path = app.tracer.path
-    assert path is not None and path.parent == save_dir() / "traces" and path.exists()
-    # Off: the trace so far is closed and kept, and nothing more is recorded.
-    _key(screen, pygame.K_RETURN)
-    assert app.tracer is None and app.autoplay.tracer is None
-    assert screen.values["trace"] == "off"
+    sm = app.state_machine
+    sm.set_screen(StartScreen(asset_mgr=app.asset_mgr))
+    return SettingsScreen(asset_mgr=app.asset_mgr, audio=None, return_screen=sm.current_screen, manager=sm)
+
+
+def _overworld_game(app, moves=0):
+    from py_exodus.autoplay import batch
+    from py_exodus.screens.overworld import OverworldScreen
+
+    party = batch.build_party()
+    party.moves = moves
+    ow = OverworldScreen(party=party, map_id=0, asset_mgr=app.asset_mgr, start_x=party.x,
+                         start_y=party.y, random_encounters=False)
+    app.state_machine.set_screen(ow)
+    return party
+
+
+def _rows(path):
     import gzip
     import json
 
-    rows = [json.loads(line) for line in gzip.open(path, "rt")]
+    return [json.loads(line) for line in gzip.open(path, "rt")]
+
+
+def test_record_game_trace_is_a_general_setting(pygame_setup):
+    """User 2026-12-15: Record Game Trace sits on the Settings screen, not
+    the Autoplay screen; the trace goes in the traces folder beside the
+    saves and opens at the game's first action, not at the menu."""
+    from py_exodus.paths import save_dir
+
+    app = GameApp(headless=True, sound_enabled=False)
+    screen = _settings_screen(app)
+    assert "trace" in [o.key for o in screen.options]
+    assert app.tracer is None and screen.values["trace"] == "off"
+    screen.selected_idx = [o.key for o in screen.options].index("trace")
+    screen.cycle(1)
+    assert screen.values["trace"] == "on" and cfg.load_settings()["trace"] == "on"
+    assert app.tracer is not None and app.autoplay.tracer is app.tracer
+    screen.render(pygame.Surface((960, 600)))
+    assert app.tracer.path is None  # nothing written at the menu
+    _overworld_game(app)
+    app._trace_manual_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP, unicode=""))
+    path = app.tracer.path
+    assert path is not None and path.parent == save_dir() / "traces" and path.exists()
+    # Off: the trace so far is closed and kept, and nothing more is recorded.
+    screen.cycle(1)
+    assert app.tracer is None and app.autoplay.tracer is None
+    assert screen.values["trace"] == "off"
+    rows = _rows(path)
     assert rows[-1]["t"] == "end" and rows[-1]["outcome"].startswith("STOPPED")
+
+
+def test_the_trace_marks_each_key_manual_or_autoplay(pygame_setup):
+    """Every key the player presses is its own row (src M), the same spot
+    or not; autoplay's rows are src A."""
+    app = GameApp(headless=True, sound_enabled=False)
+    app.set_trace(True)
+    _overworld_game(app)
+    for k, ch in ((pygame.K_z, "z"), (pygame.K_ESCAPE, ""), (pygame.K_LSHIFT, "")):
+        app._trace_manual_key(pygame.event.Event(pygame.KEYDOWN, key=k, unicode=ch))
+    for _ in range(3):
+        app.autoplay.enabled = True
+        app.autoplay.step(app.state_machine)
+    path = app.tracer.path
+    app.set_trace(False)
+    steps = [r for r in _rows(path) if r["t"] in ("s", "r")]
+    manual = [r for r in steps if r.get("src") == "M"]
+    assert [r["key"] for r in manual] == [pygame.K_z, pygame.K_ESCAPE]  # no shift row
+    assert manual[0]["ch"] == "z" and "hp" in manual[0]
+    assert any(r.get("src") == "A" for r in steps)
+    assert all(r.get("src") in ("A", "M") for r in steps)
+
+
+def test_a_trace_picked_up_mid_game_opens_with_the_game_as_it_stood(pygame_setup):
+    """Journey Onward, or tracing turned on during play: a "resumed" row
+    holds the party record and the monsters on the map."""
+    app = GameApp(headless=True, sound_enabled=False)
+    app.set_trace(True)
+    party = _overworld_game(app, moves=1234)
+    app.state_machine.current_screen.creatures = [{"name": "pirate", "tile_name": "frigate", "x": 50, "y": 20}]
+    app._trace_manual_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP, unicode=""))
+    path = app.tracer.path
+    app.set_trace(False)
+    rows = _rows(path)
+    res = next(r for r in rows if r["t"] == "resumed")
+    assert res["moves"] == 1234 and (res["x"], res["y"]) == (party.x, party.y)
+    assert res["party"]["moves"] == 1234
+    assert res["monsters"] == [{"name": "pirate", "tile_name": "frigate", "x": 50, "y": 20}]
 
 
 def test_trace_flag_and_saved_setting():

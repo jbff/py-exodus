@@ -91,6 +91,11 @@ OPTIONS: tuple[Option, ...] = (
         "on": "a death or a wipe saves the game, as on the C64",
         "off": "a death or a wipe leaves the last save as it was",
     }, "on"),
+    # User 2026-12-15: a general setting, not an autoplay one.
+    Option("trace", "Record Game Trace", {
+        "off": "nothing is recorded",
+        "on": "every game is recorded, your keys and autoplay's, in the traces folder beside your saves",
+    }, "off"),
 )
 #: Autoplay settings shown in the main menu's Autoplay screen
 #: (user 2026-12-09: every command-line flag has its place in the menus).
@@ -100,10 +105,6 @@ AUTOPLAY_OPTIONS: tuple[Option, ...] = (
     Option("stop_before_exodus", "Stop Before Castle of Death", {
         "off": "autoplay plays the game to the end",
         "on": "autoplay stops at the castle's gate: the final fight is yours (F9 goes on)",
-    }, "off"),
-    Option("trace", "Record Autoplay", {
-        "off": "nothing is recorded",
-        "on": "each autoplay run is recorded in the traces folder beside your saves",
     }, "off"),
     Option("autoplay_mode", "Autoplay Mode", {
         "walkthrough": "autoplay knows the whole game and goes the shortest way",

@@ -64,6 +64,10 @@ class SettingsScreen(BaseScreen):
             self.values["look"] = getattr(self.manager, "cli_look", None) or "c64"
         if self.manager is not None and hasattr(self.manager, "death_save"):
             self.values["death_save"] = "on" if self.manager.death_save else "off"
+        # What is in effect this run (--trace may have set it).
+        ctrl = getattr(self.manager, "autoplay_controller", None)
+        if ctrl is not None and callable(getattr(self.manager, "set_trace", None)):
+            self.values["trace"] = "on" if ctrl.tracer is not None else "off"
 
     @property
     def look(self) -> str:
@@ -126,6 +130,10 @@ class SettingsScreen(BaseScreen):
         cfg.apply_setting(key, value, self.asset_mgr, self.audio)
         if key == "death_save" and self.manager is not None:
             self.manager.death_save = value == "on"
+        if key == "trace":
+            set_trace = getattr(self.manager, "set_trace", None)
+            if callable(set_trace):
+                set_trace(value == "on")
         self.values[key] = value
         saved = cfg.load_saved()  # only what was saved: no defaults pinned
         saved[key] = value
