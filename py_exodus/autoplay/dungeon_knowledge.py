@@ -386,6 +386,8 @@ def clear_target(
         # nothing and left, and the raid outside sent the party back in,
         # every step with no turn passing (fresh seeds 2026-12-15: 11491,
         # 54068, step caps at Dardin's Pit).
+        # ``peering``: the gem is spent, its view not noted yet.
+        gems = gems or nb.get("peering") == here
         return here if clearable(nb, here, depth) and (gems or not waits_for_gem(nb, here)) else None
     left = [m for m in DUNGEONS if clearable(nb, m, depth) and (gems or not waits_for_gem(nb, m))]
     if not left:

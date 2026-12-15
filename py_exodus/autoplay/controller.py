@@ -6333,11 +6333,14 @@ class AutoPlayController:
             # A gem's view of this level, peered for a way down: noted.
             if not dk.level_peered(nb, map_id, st.z):
                 nb["peered"].append([map_id, st.z])
+            nb.pop("peering", None)
             return self._emit_key(sm, pygame.K_SPACE)
+        nb.pop("peering", None)  # no view came up: the gem is asked for again
         depth = dk.clear_depth(party)
         # Back over cleared levels for the chests (discovery.reharvest_due):
         # only as deep as the levels cleared, and nothing new is noted.
-        reharvest = nb.get("reharvest") == map_id and not dk.clearable(nb, map_id, depth)
+        # A dungeon waiting for a gem has levels left but none to clear now.
+        reharvest = nb.get("reharvest") == map_id and dk.clear_target(party, nb, here=map_id) is None
         if reharvest:
             depth = dk.reharvest_depth(party, nb, map_id)
         known = dk.known_map(dmap, nb, map_id)
@@ -6457,6 +6460,7 @@ class AutoPlayController:
                 holder = next((i for i, m in _able(party) if m.gems > 0), None)
                 if holder is not None and st.z == stuck:
                     self._disc_sub = Subgoal("PEERING AT A GEM", f"For a Way Down, Level {st.z + 1}")
+                    nb["peering"] = map_id
                     self._queue_text(str(holder), enter=False)
                     return self._emit_key(sm, pygame.K_p)
                 if holder is not None:

@@ -647,3 +647,62 @@ def test_a_member_under_half_hp_is_healed_with_the_gold_at_hand():
     assert badly_hurt_patient(party) == 4
     party.members[0].gold = HEALER_HEAL_PRICE - 1
     assert badly_hurt_patient(party) is None
+
+
+def test_a_gem_being_peered_keeps_the_clearing_going_until_it_is_noted():
+    """2026-12-15, a first cut of the rule above: the party's one gem was
+    spent, "waiting for a gem, none held" ended the clearing before the view
+    was noted, and the party bought another, to the step cap (seed 12279)."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+
+    party = _party()
+    nb = discovery.notebook(party)
+    for m in party.members:
+        m.level, m.gems = 15, 0
+    nb["places"] = list(dk.DUNGEONS)
+    nb["dexhausted"] = {"18": 0}
+    nb["dstuck"] = {"18": 0}
+    nb["peering"] = 18  # the gem is spent, the view is up
+    assert discovery.gate(party, Goal.GRIND_AND_LEVEL, 18) == Goal.CLEAR_DUNGEON
+    assert dk.clear_target(party, nb, here=15) == 15  # (not waiting: as ever)
+    del nb["peering"]
+    assert discovery.gate(party, Goal.GRIND_AND_LEVEL, 18) == Goal.GRIND_AND_LEVEL
+    nb["peered"].append([18, 0])  # noted: the clearing goes on with no gem
+    assert discovery.gate(party, Goal.GRIND_AND_LEVEL, 18) == Goal.CLEAR_DUNGEON
+
+
+def test_a_visit_for_chests_to_a_gem_locked_dungeon_is_a_reharvest(pygame_setup):
+    """2026-12-15, seed 30371: the visit was taken for a clearing one, found
+    nothing and left unrecorded, in and out of the Dungeon of Doom to the
+    step cap. It ends as a reharvest, and one that brings nothing rests."""
+    from types import SimpleNamespace
+
+    from py_exodus.autoplay import dungeon_knowledge as dk
+    from py_exodus.world.dungeon import DungeonTile
+
+    party = _party()
+    nb = discovery.notebook(party)
+    for m in party.members:
+        m.level, m.food, m.torches, m.gold, m.gems = 11, 300, 2, 0, 0
+        m.hp = m.max_hp
+    nb["places"] = list(dk.DUNGEONS)
+    nb["dexhausted"] = {"18": 0}
+    nb["dstuck"] = {"18": 0}
+    nb["reharvest"] = 18
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._emit_key = lambda _sm, key: key
+    ctrl._screen_map_id = lambda *_a: 18
+    ctrl._disc_dungeon_name = lambda *_a: "Dungeon of Doom"
+    st = SimpleNamespace(x=1, y=1, z=0, dir=0, is_torch_on=True)
+    dmap = SimpleNamespace(
+        id=18, width=16, height=16, levels=8,
+        tiles=[[[DungeonTile.WALL] * 16 for _ in range(16)] for _ in range(8)],
+        get_tile=lambda x, y, z: DungeonTile.WALL,
+    )
+    screen = SimpleNamespace(state=st, party=party, gem_view_active=False, text_log=None)
+    key = ctrl._disc_clear(None, screen, dmap, party, DungeonTile.LADDER_UP)
+    assert key == pygame.K_k
+    assert "reharvest" not in nb
+    assert nb["dry"]["18"] > party.moves
+    assert dk.reharvest_target(party, nb) != 18
