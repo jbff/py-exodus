@@ -135,7 +135,7 @@ def test_saving_for_alcort_still_lets_non_alcort_healer_cast_sanctu():
     p.members[0].mp = 20   # saving for ALCORT (35)
     p.members[1].mp = 15   # Paladin can cast SANCTU (10)
     p.members[2].status = Status.POISONED
-    p.members[2].hp = 70   # hurt (< 70% of 150) and > 25 HP
+    p.members[2].hp = 80   # hurt (< 70% of 150), over half (no paid Heal)
 
     am = _assets()
     sm = StateMachine(asset_mgr=am, audio=None)

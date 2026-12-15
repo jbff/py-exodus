@@ -102,8 +102,10 @@ def test_small_wound_buys_nothing(am):
 
 @pytest.mark.parametrize("gold_each", [150, 170])
 def test_gold_at_reserve_buys_nothing(am, gold_each):
-    """600 or 680 gold would leave under the 500 resurrection reserve."""
-    party = _party(gold_each=gold_each, missing=300)
+    """600 or 680 gold would leave under the 500 resurrection reserve, which
+    stands while the member has half their HP left."""
+    party = _party(gold_each=gold_each, missing=270)
+    assert big_wound_patient(party) == 2
     assert not paid_heal_affordable(party)
     gold = party.gold
     sm, ts = _in_britain(am, party)
@@ -148,7 +150,7 @@ def test_no_healer_near_buys_nothing(am):
 
 
 def test_healer_near_on_the_surface_walks_there_instead_of_casting(am):
-    party = _party(gold_each=3000, missing=300, x=44, y=20)
+    party = _party(gold_each=3000, missing=270, x=44, y=20)
     sm, ow = _overworld(am, party)
     ctrl = AutoPlayController(enabled=True)
     goal = evaluate_goal(party)
