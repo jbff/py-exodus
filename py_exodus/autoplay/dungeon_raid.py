@@ -444,6 +444,8 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
     dungeon is not a raid dungeon (letting ``_step_dungeon`` run its normal
     exit path).
     """
+    from py_exodus.autoplay.discovery import notebook, sail_allowed
+
     map_id = ctrl._screen_map_id(screen, party)
     max_z = _raid_max_z_for_visit(ctrl, screen, party, map_id)
     if max_z is None:
@@ -466,7 +468,9 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
     # and out of the dungeon for good (six of 50 seeds at the C64's
     # encounter rates, 2026-12-07: over 30,000 gold, Cleric at 19-24).
     xp_wanted = any(m.level < 25 for m in living)
-    gold_done = ambrosia_trip_due(party) or (
+    # Nor for an Ambrosia trip a discovery party can't make yet: outside it
+    # wanted more gold and walked straight back in (seed 53562, 883,000 steps).
+    gold_done = (ambrosia_trip_due(party) and sail_allowed(party, notebook(party))) or (
         party.gold >= RAID_GOLD_CEILING and not xp_wanted
     )
 

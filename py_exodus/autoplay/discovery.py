@@ -191,6 +191,9 @@ EXPLORE_LEVEL = 3
 #: (Party.advance_moons: 24 phases, one each 4 Sosaria turns).
 DAWN_WATCH_TURNS = 100
 
+#: The Marks' names as the notebook keeps them (DungeonTile), by index.
+MARK_NAMES = {0: "MARK_KINGS", 1: "MARK_FIRE", 2: "MARK_SNAKE", 3: "MARK_FORCE"}
+
 DAWN_MAP = 11
 YEW_MAP = 4
 CASTLE_MAP = 1
@@ -495,9 +498,14 @@ def gems_held(party: Party) -> int:
     return sum(m.gems for m in party.members if not m.is_disabled())
 
 
-def gems_needed(nb: dict, map_id: int, max_z: int) -> int:
-    """Levels 0..max_z of the dungeon not yet peered."""
-    return sum(1 for z in range(max_z + 1) if not peered(nb, map_id, z))
+def gems_needed(nb: dict, map_id: int, max_z: int, every: bool = False) -> int:
+    """Levels 0..max_z of the dungeon not yet peered. With ``every`` a level
+    cleared on foot counts too: what is still to be found there is behind a
+    secret door, which only a gem shows."""
+    from py_exodus.autoplay.dungeon_knowledge import level_peered
+
+    known = level_peered if every else peered
+    return sum(1 for z in range(max_z + 1) if not known(nb, map_id, z))
 
 
 def gems_short(party: Party, nb: dict) -> int:
@@ -505,7 +513,7 @@ def gems_short(party: Party, nb: dict) -> int:
     goal = nb.get("gem_goal")
     if not goal:
         return 0
-    return max(0, gems_needed(nb, goal[0], goal[1]) - gems_held(party))
+    return max(0, gems_needed(nb, *goal) - gems_held(party))
 
 
 def means_key(party: Party, nb: dict) -> list:
@@ -706,16 +714,29 @@ def _find(party: Party, nb: dict, map_id: int, goal: Goal) -> Goal:
     return Goal.EXPLORE
 
 
-def _with_gems(party: Party, nb: dict, goal: Goal, dungeon: int, z: int) -> Goal:
-    """``goal`` once every level down to ``z`` can be peered, else gems."""
-    from py_exodus.autoplay.planner import Goal
+def _search(party: Party, nb: dict, goal: Goal, dungeon: int, z: int, names: tuple[str, ...]) -> Goal:
+    """``goal``, a trip into ``dungeon`` for what is called ``names``: at once
+    when the party has found it, else once it is fit and stocked to search
+    down to level ``z`` (user 2026-12-15: "truly about discovery"; the trip
+    used to know where it was). The Marks are behind secret doors, so every
+    level searched is peered at with a gem."""
+    from py_exodus.autoplay import dungeon_knowledge as dk
+    from py_exodus.autoplay.planner import Goal, needs_heal
 
-    nb["gem_goal"] = [dungeon, z]
+    if dk.fixtures_found(nb, dungeon, names):
+        return goal
+    # What ends a search inside (_disc_clear) must not start one outside.
+    living = [m for m in party.members if not m.is_disabled()]
+    if len(living) < len(party.members) or needs_heal(party, 50):
+        return Goal.GRIND_AND_LEVEL
+    if any(m.food < dk.CLEAR_FOOD for m in living):
+        return Goal.BUY_FOOD if party.gold >= 30 else Goal.GRIND_AND_LEVEL
+    if getattr(party, "moves", 0) < nb.get("search_rest", {}).get(str(dungeon), 0):
+        return curiosity(party, nb)  # it found nothing there just now
+    nb["gem_goal"] = [dungeon, z, True]
     if gems_short(party, nb) <= 0:
         return goal
-    if party.gold >= GEM_PRICE + 100:
-        return Goal.BUY_GEMS
-    return Goal.GRIND_AND_LEVEL
+    return Goal.BUY_GEMS if party.gold >= GEM_PRICE + 100 else Goal.GRIND_AND_LEVEL
 
 
 def sail_allowed(party: Party, nb: dict | None) -> bool:
@@ -740,7 +761,14 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
     """The walkthrough's ``goal`` as discovery mode may pursue it: the goal
     itself when what it needs is known, else the errand that finds it out,
     else curiosity."""
-    from py_exodus.autoplay.planner import MARK_DUNGEON, Goal, mark_reachable, next_mark_dungeon
+    from py_exodus.autoplay.planner import (
+        MARK_DUNGEON,
+        MARK_LEVEL,
+        Goal,
+        every_living_has_mark,
+        mark_reachable,
+        next_mark_dungeon,
+    )
 
     nb = notebook(party)
     if nb is None or goal in _free_goals():
@@ -777,7 +805,7 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
             return _find(party, nb, 15, goal)
         if not mark_reachable(party, 0):
             return curiosity(party, nb)  # too hurt for the rod: heal first
-        return _with_gems(party, nb, goal, 15, 1)
+        return _search(party, nb, goal, 15, MARK_LEVEL[0], ("MARK_KINGS",))
 
     if goal == Goal.DIG_EXOTICS:
         if has(nb, "exotics", "dig", "dig_isles"):
@@ -815,7 +843,11 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
         # have elsewhere sent it in and out of here (seed 35640, 2026-12-15).
         if not any(mark_reachable(party, i) for i, d in MARK_DUNGEON.items() if d == dungeon and i != 0):
             return curiosity(party, nb)  # too hurt for the rod: heal first
-        return _with_gems(party, nb, goal, dungeon, 7)
+        wanted = tuple(
+            MARK_NAMES[i] for i, d in MARK_DUNGEON.items()
+            if d == dungeon and i != 0 and not every_living_has_mark(party, i)
+        )
+        return _search(party, nb, goal, dungeon, 7, wanted)
 
     if goal == Goal.CONQUER_EXODUS:
         if map_id == 2:
@@ -826,7 +858,7 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
                     return Goal.SEEK_TIME_LORD
                 if not place_known(nb, TIME_DUNGEON):
                     return _find(party, nb, TIME_DUNGEON, Goal.SEEK_TIME_LORD)
-                return _with_gems(party, nb, Goal.SEEK_TIME_LORD, TIME_DUNGEON, TIME_LORD_LEVEL)
+                return _search(party, nb, Goal.SEEK_TIME_LORD, TIME_DUNGEON, TIME_LORD_LEVEL, ("TIME_LORD",))
             return curiosity(party, nb)
         if not has(nb, "evocare"):
             if has(nb, "pray") or has(nb, "circle"):

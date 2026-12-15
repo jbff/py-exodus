@@ -72,9 +72,9 @@ def build_party(
         for char in SaveSystem.load_roster(Path(party_file))[:4]:
             party.add_member(char)
     elif truly_random:
-        from py_exodus.autoplay.party_gen import generate_truly_random_party
+        from py_exodus.autoplay.party_gen import generate_truly_random_party_with_healer
 
-        for char in generate_truly_random_party(random.Random(world_seed ^ 0x5A17C0DE)):
+        for char in generate_truly_random_party_with_healer(random.Random(world_seed ^ 0x5A17C0DE)):
             party.add_member(char)
     elif random_party or party_seed is not None:
         from py_exodus.autoplay.party_gen import generate_random_party

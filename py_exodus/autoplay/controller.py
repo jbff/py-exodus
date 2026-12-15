@@ -410,6 +410,9 @@ _HURT_HEAL_WALK = 40
 # Talks with the healer per visit and patient before the paid Heal gives
 # up (a talk that buys it ends the wound, so two allow one interrupted try).
 _PAID_HEAL_TALKS_PER_VISIT = 2
+# Turns after a visit that could not buy the Heal before the party tries
+# again: a pause, so it never walks in and out, not the end of paid Heals.
+_PAID_HEAL_RETRY_MOVES = 300
 # Goals whose errand comes before a paid Heal.
 _PAID_HEAL_SKIP_GOALS = (
     Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON, Goal.BUY_KEYS, Goal.BUY_TORCHES,
@@ -579,7 +582,7 @@ class AutoPlayController:
         self._trip_last_pos: tuple[int, int] | None = None
         # Dropped-chest stall tracking (_chest_stalled): [(map, chest), best
         # walk, move it was reached, move last seen], and given-up chests.
-        self._chest_track: list | None = None
+        self._chest_track: dict[tuple, list[int]] = {}
         self._chest_shun: dict[tuple[int, tuple[int, int]], int] = {}
         self._patrol_target: tuple[int, int] | None = None
         # [(gate src, dst), turns near it]: the bound on a moongate leg.
@@ -1036,9 +1039,14 @@ class AutoPlayController:
 
         # Discovery: a level is walked only once a gem has been peered on it.
         disc_targets: set[tuple[int, int, int]] = set()
+        real, search_z = dmap, None
         if self.discovery:
+            # From here on it plans on what it knows of the dungeon (user
+            # 2026-12-15); only the search (_disc_clear) reads more from it.
+            dmap = self._dungeon_as_known(party, real)
+            search_z = self._disc_search_depth(party, self._screen_map_id(screen, party), goal)
             if goal != Goal.CLEAR_DUNGEON:  # clearing walks it: no gem needed
-                key = self._disc_peer_dungeon(state_machine, screen, party)
+                key = self._disc_peer_dungeon(state_machine, screen, party, every=search_z is not None)
                 if key is not None:
                     return key
             if goal == Goal.SEEK_TIME_LORD:
@@ -1080,7 +1088,7 @@ class AutoPlayController:
 
         # Discovery: clearing the dungeon level by level (dungeon_knowledge).
         if self.discovery and goal == Goal.CLEAR_DUNGEON:
-            return self._disc_clear(state_machine, screen, dmap, party, cur_tile)
+            return self._disc_clear(state_machine, screen, real, party, cur_tile)
 
         # The marks wanted here: the goal's, while a living member lacks one
         # and can be made safe for its rod (now, by a cast or a wait, or at
@@ -1092,6 +1100,11 @@ class AutoPlayController:
             else (1, 2, 3) if goal == Goal.GET_REMAINING_MARKS
             else ()
         )
+
+        def _spots(mark_idx: int) -> set[tuple[int, int, int]]:
+            """Where the mark is; to a discovery party a mark it has not
+            touched yet could be any (dungeon_knowledge)."""
+            return self._find_dungeon_tiles(dmap, {mark_tiles[mark_idx], DungeonTile.MARK})
 
         def _reachable(mark_idx: int) -> bool:
             plan = self._rod_plan(party, mark_idx)
@@ -1106,14 +1119,25 @@ class AutoPlayController:
             # pressing K and Esc for a fountain it knew nothing of).
             if any(m.food < 10 for m in party.members if not m.is_disabled()):
                 return False
-            marks = self._find_dungeon_tiles(dmap, {mark_tiles[mark_idx]})
-            heals = self._find_dungeon_tiles(self._dungeon_as_known(party, dmap), {DungeonTile.FOUNTAIN_HEAL})
+            marks = _spots(mark_idx)
+            heals = self._find_dungeon_tiles(dmap, {DungeonTile.FOUNTAIN_HEAL})
             return any(abs(hz - mz) <= self._FOUNTAIN_LEVELS for *_m, mz in marks for *_h, hz in heals)
 
         wanted_marks = [
             i for i in goal_marks
-            if self._find_dungeon_tiles(dmap, {mark_tiles[i]}) and _reachable(i)
+            if _spots(i) and _reachable(i)
         ]
+        if search_z is not None:
+            # Not found yet, or seen with no known way there: search for it.
+            found = disc_targets.union(*(_spots(i) for i in wanted_marks))
+            here = (screen.state.x, screen.state.y, screen.state.z)
+            if here not in found and (
+                not found
+                or find_dungeon_step(dmap, *here, screen.state.dir, found) is None
+            ):
+                return self._disc_clear(
+                    state_machine, screen, real, party, cur_tile, search=search_z
+                )
         # A member who lacks a wanted mark and is not safe to burn (the rod
         # would wait, or can do nothing) wants a heal fountain first.
         self._rod_heal_wanted = any(
@@ -1125,15 +1149,7 @@ class AutoPlayController:
         if not wanted_marks and not disc_targets:
             from py_exodus.autoplay.dungeon_raid import step_dungeon_raid
 
-            raid_map = dmap
-            if self.discovery:
-                # It keeps off the traps it has found, not the others.
-                from py_exodus.autoplay import discovery
-
-                nb, mid = discovery.notebook(party), self._screen_map_id(screen, party)
-                if nb is not None and mid in _dk().DUNGEONS:
-                    raid_map = _dk().without_unknown_traps(dmap, nb, mid)
-            raid_key = step_dungeon_raid(self, state_machine, screen, raid_map, party, cur_tile)
+            raid_key = step_dungeon_raid(self, state_machine, screen, dmap, party, cur_tile)
             if raid_key is not None:
                 return raid_key
 
@@ -1160,9 +1176,7 @@ class AutoPlayController:
         mark_z = None
         if (wanted_marks or disc_targets) and not starving:
             mark_z = min(
-                z for *_xy, z in (
-                    self._find_dungeon_tiles(dmap, {mark_tiles[i] for i in wanted_marks}) | disc_targets
-                )
+                z for *_xy, z in disc_targets.union(*(_spots(i) for i in wanted_marks))
             )
             if self._retreating:
                 if dungeon_may_resume(party, mark_z):
@@ -1249,7 +1263,7 @@ class AutoPlayController:
 
         target_tiles: set[tuple[int, int, int]] = set()
         if wanted_marks and not leaving:
-            target_tiles = self._find_dungeon_tiles(dmap, {mark_tiles[i] for i in wanted_marks})
+            target_tiles = set().union(*(_spots(i) for i in wanted_marks))
         if disc_targets and not leaving:
             target_tiles = set(disc_targets)
 
@@ -1277,6 +1291,11 @@ class AutoPlayController:
             target_tiles,
             penalty_tiles=self._find_dungeon_tiles(dmap, {DungeonTile.GREMLINS}),
         )
+        if key is None and dmap is not real:
+            # The way in was seen on the way in; if it ever was not, out.
+            key = find_dungeon_step(
+                real, screen.state.x, screen.state.y, screen.state.z, screen.state.dir, {(1, 1, 0)}
+            )
         # Down a ladder only with the healer's two Sanctus: short, wait on
         # the ladder (no encounter roll there) while the food allows.
         if key == pygame.K_d and self._descend_mp_short(party) and self._gave_up_state is not screen.state:
@@ -1770,11 +1789,11 @@ class AutoPlayController:
                         self._paid_heal_talks += 1
                         return self._emit_key(state_machine, pygame.K_t)  # the paid Heal's talk
                     return self._emit_key(state_machine, pygame.K_t)
-                if paid_heal and goal == Goal.CONQUER_EXODUS:
-                    # The one Heal round before the Castle of Death waits out people
-                    # in the way (bounded by _TOWN_WAIT_LIMIT): smoke seed 1
-                    # walking from Lord British met one in the lane, and
-                    # the round ended with 1,190 gold unspent.
+                if paid_heal:
+                    # A paid Heal waits out people in the way (bounded by
+                    # _TOWN_WAIT_LIMIT): one townsperson in the lane for one
+                    # turn ended paid Heals for good (seed 64811 wiped with
+                    # 1,942 gold; smoke seed 1 before the Castle of Death).
                     key = self._town_step_patient(state_machine, gmap, party, px, py, healer_xy, npc_tiles)
                     if key is not None:
                         return key
@@ -1788,6 +1807,7 @@ class AutoPlayController:
                 # No way to the healer this visit: rest as before, and no
                 # more paid Heals for this wound (no walking in and out).
                 self._paid_heal_off = True
+                self._paid_heal_off_at = party.moves
                 if goal == Goal.CONQUER_EXODUS:
                     self._pre_exodus_heal_done = obj_serial(party)
                 self._paid_heal_idx = None
@@ -3338,6 +3358,7 @@ class AutoPlayController:
     _paid_heal_visit: tuple[int, int] | None = None
     _paid_heal_talks = 0
     _paid_heal_off = False
+    _paid_heal_off_at = 0
     # The party (obj_serial) whose one Heal round before the Castle of Death is over.
     _pre_exodus_heal_done: int | None = None
 
@@ -3430,6 +3451,8 @@ class AutoPlayController:
         if patient is None:
             self._paid_heal_off = False
             return None
+        if self._paid_heal_off and not 0 <= party.moves - self._paid_heal_off_at < _PAID_HEAL_RETRY_MOVES:
+            self._paid_heal_off = False
         if (
             self._paid_heal_off
             or (goal in _PAID_HEAL_SKIP_GOALS and hurt is None)
@@ -3450,6 +3473,7 @@ class AutoPlayController:
                 self._paid_heal_visit, self._paid_heal_talks = visit, 0
             if self._paid_heal_talks >= _PAID_HEAL_TALKS_PER_VISIT:
                 self._paid_heal_off = True
+                self._paid_heal_off_at = party.moves
                 return None
             return patient
         if (
@@ -5074,18 +5098,23 @@ class AutoPlayController:
     def _chest_stalled(self, map_id, target, dist, now) -> bool:
         """Track the shortest walk to the chest being fetched; True (and the
         chest given up for _CHEST_SHUN_MOVES) once _CHEST_STALL_MOVES pass
-        without it getting shorter."""
+        without it getting shorter. Each chest keeps its own count: with one
+        count for all, two chests that took turns as the target started it
+        over each time (seed 37098 paced between two for 961 steps)."""
         key = (map_id, target)
         dist = 10_000 if dist is None else dist
-        tr = self._chest_track
-        if tr is None or tr[0] != key or not 0 <= now - tr[3] <= _CHEST_GAP_MOVES or dist < tr[1]:
-            self._chest_track = [key, dist, now, now]
+        tr = self._chest_track.get(key)
+        if tr is None or not 0 <= now - tr[2] <= _CHEST_GAP_MOVES or dist < tr[0]:
+            self._chest_track = {
+                k: v for k, v in self._chest_track.items() if 0 <= now - v[2] <= _CHEST_GAP_MOVES
+            }
+            self._chest_track[key] = [dist, now, now]
             return False
-        tr[3] = now
-        if now - tr[2] < _CHEST_STALL_MOVES:
+        tr[2] = now
+        if now - tr[1] < _CHEST_STALL_MOVES:
             return False
         self._chest_shun[key] = now
-        self._chest_track = None
+        del self._chest_track[key]
         self._chest_target = None
         return True
 
@@ -6224,10 +6253,36 @@ class AutoPlayController:
             return self._step_or_unlock(sm, gmap, party, px, py, d)
         return None
 
-    def _disc_peer_dungeon(self, sm, screen, party) -> int | None:
+    @staticmethod
+    def _disc_search_depth(party, map_id, goal: Goal) -> int | None:
+        """The deepest level to search on this trip for what it came for (a
+        Mark, the Lord of Time), or None: found already, nobody can touch
+        it now, or not this dungeon's."""
+        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay.planner import MARK_DUNGEON, MARK_LEVEL, mark_reachable, next_mark_dungeon
+
+        nb = discovery.notebook(party)
+        if nb is None or map_id not in _dk().DUNGEONS:
+            return None
+        if goal == Goal.SEEK_TIME_LORD and map_id == discovery.TIME_DUNGEON:
+            return discovery.TIME_LORD_LEVEL
+        marks = (
+            (0,) if goal == Goal.GET_MARK_KINGS
+            else (1, 2, 3) if goal == Goal.GET_REMAINING_MARKS and map_id == next_mark_dungeon(party)
+            else ()
+        )
+        levels = [
+            MARK_LEVEL[i] for i in marks
+            if MARK_DUNGEON[i] == map_id and mark_reachable(party, i)
+            and not _dk().fixtures_found(nb, map_id, (discovery.MARK_NAMES[i],))
+        ]
+        return max(levels, default=None)
+
+    def _disc_peer_dungeon(self, sm, screen, party, every: bool = False) -> int | None:
         """A dungeon level is known once a gem is peered on it (decision,
         2026-12-08): the view is closed and noted, and a level not yet
-        peered is peered before the party moves on it."""
+        peered is peered before the party moves on it. ``every``: a level
+        cleared on foot too (a search: gems show the secret doors)."""
         from py_exodus.autoplay import discovery
         from py_exodus.autoplay import dungeon_knowledge as dk
 
@@ -6244,7 +6299,7 @@ class AutoPlayController:
                 nb["peered"].append([map_id, z])
             nb.pop("peering", None)
             return self._emit_key(sm, pygame.K_SPACE)
-        if discovery.peered(nb, map_id, z):
+        if dk.level_peered(nb, map_id, z) if every else discovery.peered(nb, map_id, z):
             return None
         holder = next((i for i, m in _able(party) if m.gems > 0), None)
         if holder is None:
@@ -6324,12 +6379,14 @@ class AutoPlayController:
         self._disc_learn_fixture(screen, party, cur_tile)
         return n
 
-    def _disc_clear(self, sm, screen, dmap, party, cur_tile) -> int | None:
+    def _disc_clear(self, sm, screen, dmap, party, cur_tile, search: int | None = None) -> int | None:
         """One step of clearing the dungeon (user 2026-12-12): walk what the
         party has not seen down to its depth (dungeon_knowledge), open the
         chests, taste the fountains and touch the marks; turn back hurt,
         poisoned with no cure, hungry or in the dark; when nothing is left,
-        note the levels cleared and leave."""
+        note the levels cleared and leave. ``search``: a trip for a Mark or
+        the Lord of Time not found yet looks for it the same way, down to
+        this level, whatever the party's strength for clearing."""
         from py_exodus.autoplay import discovery
         from py_exodus.autoplay import dungeon_knowledge as dk
         from py_exodus.autoplay.dungeon_raid import RAID_ABORT_FOOD, _should_retreat
@@ -6356,9 +6413,11 @@ class AutoPlayController:
         # Back over cleared levels for the chests (discovery.reharvest_due):
         # only as deep as the levels cleared, and nothing new is noted.
         # A dungeon waiting for a gem has levels left but none to clear now.
-        reharvest = nb.get("reharvest") == map_id and dk.clear_target(party, nb, here=map_id) is None
+        reharvest = search is None and nb.get("reharvest") == map_id and dk.clear_target(party, nb, here=map_id) is None
         if reharvest:
             depth = dk.reharvest_depth(party, nb, map_id)
+        if search is not None:
+            depth = search
         known = dk.known_map(dmap, nb, map_id)
         living = [m for m in party.members if not m.is_disabled()]
         name = self._disc_dungeon_name(screen, party)
@@ -6368,7 +6427,7 @@ class AutoPlayController:
         )
         leave = (
             self._clear_leaving
-            or not (reharvest or dk.clearable(nb, map_id, depth))
+            or not (reharvest or search is not None or dk.clearable(nb, map_id, depth))
             or depth < 0
             or len(living) < len(party.members)
             or any(m.food < RAID_ABORT_FOOD for m in living)
@@ -6410,7 +6469,11 @@ class AutoPlayController:
                 m = party.members[poisoned - 1]
                 leave = m.hp < 300 or m.hp * 10 < m.max_hp * 7
         if not leave:
-            retreating = _should_retreat(self, party, living)
+            retreating = _should_retreat(self, party, living) or (
+                # A search may go deeper than clearing would: the trip's bar.
+                search is not None and dungeon_turn_back(party, st.z, search)
+                and self._can_rest_indoors(party, Goal.GRIND_AND_LEVEL)
+            )
             hurt = retreating or any(m.max_hp > 0 and m.hp * 10 < m.max_hp * 7 for m in living)
             if hurt:
                 heals = {
@@ -6496,6 +6559,9 @@ class AutoPlayController:
                 else:
                     nb.setdefault("dstuck", {})[str(map_id)] = stuck
                     reach = stuck  # comes back with a gem
+            if search is not None:
+                # Every level gone over and not found: not straight back in.
+                nb.setdefault("search_rest", {})[str(map_id)] = party.moves + dk.REHARVEST_REST_MOVES
             new = [] if reharvest else dk.finish_visit(nb, map_id, reach)
             if new:
                 levels = ", ".join(str(z + 1) for z in new)

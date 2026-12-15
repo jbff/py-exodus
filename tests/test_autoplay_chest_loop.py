@@ -111,3 +111,14 @@ def test_a_long_gap_between_chest_moves_starts_the_count_afresh():
     for now in range(back, back + STALL):
         assert not ctrl._chest_stalled(0, (10, 10), 5, now), now
     assert ctrl._chest_stalled(0, (10, 10), 5, back + STALL)
+
+
+def test_two_chests_taking_turns_are_given_up_too():
+    """Seed 37098 paced between two chests for 961 steps: each time the
+    target changed, the count started over."""
+    ctrl = AutoPlayController(enabled=True)
+    gave_up = [
+        i for i in range(2 * STALL)
+        if ctrl._chest_stalled(0, ((56, 50), (56, 51))[i % 2], 1, 1000 + i)
+    ]
+    assert gave_up and gave_up[0] <= STALL + 1

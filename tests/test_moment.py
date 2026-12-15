@@ -52,7 +52,7 @@ def test_the_players_save_folder_is_refused(own_saves):
 
 
 def test_without_a_step_it_is_the_first_death(tmp_path, own_saves):
-    got = moment.make_moment(89587, tmp_path / "m", truly_random_party=True, discovery=True)
+    got = moment.make_moment(1, tmp_path / "m", truly_random_party=True, discovery=True)
     party = SaveSystem.load_game(got["folder"] / "party.json")
     assert sum(m.is_disabled() for m in party.members) >= 1
     assert not party.is_party_dead()

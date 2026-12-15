@@ -44,3 +44,18 @@ def test_truly_random_parties_pass_creation_rules():
         for c in party:
             ok, err = Character.validate_creation(c.race, c.profession, c.str, c.dex, c.int, c.wis)
             assert ok, err
+
+
+def test_a_batch_deals_again_until_someone_can_heal():
+    """User 2026-12-15: a party with nobody to cast Sanctu measures the deal."""
+    kept = redealt = 0
+    for seed in range(60):
+        first = gen.generate_truly_random_party(random.Random(seed))
+        party = gen.generate_truly_random_party_with_healer(random.Random(seed))
+        assert any(gen.can_cast_sanctu(c) for c in party)
+        if any(gen.can_cast_sanctu(c) for c in first):
+            kept += 1
+            assert [(c.name, c.profession) for c in party] == [(c.name, c.profession) for c in first]
+        else:
+            redealt += 1
+    assert kept and redealt

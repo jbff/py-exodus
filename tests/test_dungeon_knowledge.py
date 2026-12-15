@@ -69,9 +69,7 @@ def test_a_trap_is_found_by_springing_it_and_kept_off_the_next_visit():
     assert dk.known_map(dmap, nb, 15).get_tile(4, 5, 0) == F  # sprung: gone this visit
     dmap.tiles[0][5][4] = dmap.tiles[0][5][6] = DungeonTile.PIT_TRAP  # the next visit
     assert dk.known_map(dmap, nb, 15).get_tile(4, 5, 0) == DungeonTile.PIT_TRAP
-    raid = dk.without_unknown_traps(dmap, nb, 15)
-    assert raid.get_tile(4, 5, 0) == DungeonTile.PIT_TRAP
-    assert raid.get_tile(6, 5, 0) == F  # not found yet
+    assert dk.known_map(dmap, nb, 15).get_tile(6, 5, 0) == F  # not found yet
     assert dmap.tiles[0][5][6] == DungeonTile.PIT_TRAP  # the real map is untouched
 
 

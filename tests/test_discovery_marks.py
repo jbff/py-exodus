@@ -78,7 +78,7 @@ def test_the_mark_of_kings_waits_outside_until_someone_can_touch_it(healed):
     party = _stuck_party()
     party.map_id = 0
     nb = discovery.notebook(party)
-    nb["peered"] = [[15, 0], [15, 1]]
+    dk.learn_spot(nb, 15, 11, 3, 1, DungeonTile.MARK_KINGS)  # found before
     for m in party.members:
         m.marks = [0, 0, 0, 0]
         m.hp, m.status = m.max_hp * 2 // 5, Status.POISONED
@@ -97,7 +97,8 @@ def test_the_next_dungeons_own_marks_decide_the_trip(healed):
     party.map_id = 0
     _learn_fountain(party)  # by the Snake's mark
     nb = discovery.notebook(party)
-    nb["peered"] = [[17, z] for z in range(8)]
+    dk.learn_spot(nb, 17, 5, 14, 7, DungeonTile.MARK_FIRE)  # found before
+    dk.learn_spot(nb, 17, 4, 10, 7, DungeonTile.MARK_FORCE)
     for m in party.members:
         m.marks = [1, 0, 0, 0]
         m.hp, m.status = m.max_hp * 2 // 5, Status.POISONED
@@ -106,3 +107,111 @@ def test_the_next_dungeons_own_marks_decide_the_trip(healed):
     assert mark_reachable(party, 2)
     goes = discovery.gate(party, Goal.GET_REMAINING_MARKS, 0) == Goal.GET_REMAINING_MARKS
     assert goes == healed
+
+
+# --- discovery finds the Marks itself (user 2026-12-15) ----------------------
+
+
+def _seeker(map_id: int, marks, gems: int = 9):
+    """A strong party that has heard of the Marks and been in no dungeon."""
+    party = _party(level=25, marks=marks)
+    party.map_id = map_id
+    party.discovery_active = True
+    nb = discovery.notebook(party)
+    nb["places"] = list(discovery.PLACES)
+    nb["facts"] = ["marks_dungeons", "fire_dungeon", "mark_snake", "mark_names", "mark_kings", "time_lord"]
+    party.members[0].gems = gems
+    return party, nb
+
+
+SEARCHES = [
+    (15, Goal.GET_MARK_KINGS, (0, 1, 1, 1), {"MARK_KINGS"}),
+    (17, Goal.GET_REMAINING_MARKS, (1, 0, 1, 0), {"MARK_FIRE", "MARK_FORCE"}),
+    (19, Goal.GET_REMAINING_MARKS, (1, 1, 0, 1), {"MARK_SNAKE"}),
+    (20, Goal.SEEK_TIME_LORD, (1, 1, 1, 1), None),
+]
+
+
+@pytest.mark.parametrize("map_id, goal, marks, names", SEARCHES)
+def test_a_party_that_knows_nothing_finds_it(am, map_id, goal, marks, names):  # noqa: F811
+    """Each Mark is behind a secret door: the gems show the doors, and the
+    search walks what they show until it stands on the Mark."""
+    party, nb = _seeker(map_id, marks)
+    sm, ds = _dungeon(am, party, map_id, (1, 1, 0))
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._eval_goal = lambda *_a: goal
+
+    def found() -> bool:
+        # The Lord of Time is found once he has spoken.
+        return discovery.has(nb, "card_order") if names is None else dk.fixtures_found(nb, map_id, names)
+
+    assert not found()
+    for _ in range(40_000):
+        ctrl.step(sm)
+        for m in party.members:
+            m.hp, m.status, m.food, m.torches, m.mp = m.max_hp, Status.GOOD, 500, 8, m.max_mp
+        if found() or sm.current_screen is not ds:
+            break
+    assert found(), (ds.state.x, ds.state.y, ds.state.z, nb["peered"])
+
+
+@pytest.mark.parametrize("map_id, goal, marks, names", SEARCHES)
+def test_the_trip_plans_on_the_known_dungeon_only(am, map_id, goal, marks, names):  # noqa: F811
+    """With no gem and only the first hall seen, no step is planned toward a
+    Mark: the one place that gets the real map is the search."""
+    party, nb = _seeker(map_id, marks, gems=0)
+    sm, ds = _dungeon(am, party, map_id, (1, 1, 0))
+    ds.state.torchtime = 255
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._eval_goal = lambda *_a: goal
+    searched = []
+    ctrl._disc_clear = lambda *_a, **kw: searched.append(kw["search"]) or 0
+    ctrl.step(sm)
+    assert searched == [1 if map_id == 15 else 7]
+
+
+def test_a_search_is_stocked_with_a_gem_a_level_before_it_sets_out():
+    """A level cleared on foot counts as unseen here: what is left to find
+    on it is behind a secret door."""
+    party, nb = _seeker(0, (0, 0, 0, 0), gems=0)
+    nb["dcleared"] = [[15, 0], [15, 1]]
+    party.members[0].gold = 1000
+    assert discovery.gate(party, Goal.GET_MARK_KINGS, 0) == Goal.BUY_GEMS
+    party.members[0].gems = 2
+    assert discovery.gate(party, Goal.GET_MARK_KINGS, 0) == Goal.GET_MARK_KINGS
+    party.members[0].gems = 0
+    dk.learn_spot(nb, 15, 11, 3, 1, DungeonTile.MARK_KINGS)
+    assert discovery.gate(party, Goal.GET_MARK_KINGS, 0) == Goal.GET_MARK_KINGS  # knows the way
+
+
+def test_a_search_that_found_nothing_rests_before_the_next():
+    party, nb = _seeker(0, (0, 0, 0, 0))
+    nb["search_rest"] = {"15": party.moves + 10}
+    assert discovery.gate(party, Goal.GET_MARK_KINGS, 0) != Goal.GET_MARK_KINGS
+    party.moves += 10
+    assert discovery.gate(party, Goal.GET_MARK_KINGS, 0) == Goal.GET_MARK_KINGS
+
+
+@pytest.mark.parametrize("discovery_on", [False, True])
+def test_a_raid_goes_on_while_the_whirlpool_is_unknown(am, monkeypatch, discovery_on):  # noqa: F811
+    """Seed 53562: the raid ended for an Ambrosia trip the party had not
+    heard how to make, and outside it wanted gold: in and out for 883,000
+    steps."""
+    import pygame
+
+    from py_exodus.autoplay import dungeon_raid
+
+    monkeypatch.setattr(dungeon_raid, "ambrosia_trip_due", lambda _p: True)
+    party, nb = _seeker(18, (1, 1, 1, 1))
+    party.discovery_active = discovery_on
+    nb["dexhausted"] = {"18": 7}
+    sm, ds = _dungeon(am, party, 18, (1, 1, 0))
+    for z in range(8):
+        dk.record_sight(nb, 18, z, {(x, y) for x in range(16) for y in range(16)})
+    ds.state.torchtime = 255
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = discovery_on
+    ctrl._eval_goal = lambda *_a: Goal.GRIND_AND_LEVEL
+    assert (ctrl.step(sm) == pygame.K_k) is not discovery_on

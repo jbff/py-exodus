@@ -221,6 +221,22 @@ def random_stats(rng: random.Random) -> tuple[int, int, int, int]:
             return tuple(MIN_STAT + p for p in parts)  # type: ignore[return-value]
 
 
+def can_cast_sanctu(c: Character) -> bool:
+    """Whether ``c``'s class has Sanctu and its stats give the MP for it."""
+    return Spell.SANCTU.can_cast(c.profession) and c.max_mp >= Spell.SANCTU.cost
+
+
+def generate_truly_random_party_with_healer(rng: random.Random) -> list[Character]:
+    """A truly random party, dealt again until someone in it can cast
+    Sanctu (user 2026-12-15). What the batches play: a party with nobody who
+    can won 3 of 63 discovery games, so it measured the deal. A seed whose
+    first deal has a healer keeps that party."""
+    while True:
+        party = generate_truly_random_party(rng)
+        if any(can_cast_sanctu(c) for c in party):
+            return party
+
+
 def generate_truly_random_party(rng: random.Random) -> list[Character]:
     """Four fully random Level 1 characters (no composition constraints)."""
     names = rng.sample(_NAMES, 4)

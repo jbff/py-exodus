@@ -157,3 +157,36 @@ def test_healer_near_on_the_surface_walks_there_instead_of_casting(am):
     assert ctrl._paid_heal_patient(ow, party, goal, 44, 20) == 2
     assert ctrl._paid_heal_portals == frozenset({(45, 18)})  # Castle British
     assert ctrl.step(sm) != pygame.K_c
+
+
+def test_a_heal_not_bought_is_tried_again_later(am):
+    """Seeds 64811 and 83322: one failed visit ended paid Heals for good."""
+    from py_exodus.autoplay.controller import _PAID_HEAL_RETRY_MOVES
+
+    party = _party(gold_each=3000, missing=300)
+    sm, ts = _in_britain(am, party)
+    ctrl = AutoPlayController(enabled=True)
+    goal = evaluate_goal(party, map_id=1)
+    ctrl._paid_heal_off, ctrl._paid_heal_off_at = True, party.moves
+    assert ctrl._paid_heal_patient(ts, party, goal, 46, 26) is None
+    party.moves += _PAID_HEAL_RETRY_MOVES
+    assert ctrl._paid_heal_patient(ts, party, goal, 46, 26) == 2
+
+
+def test_people_in_the_way_of_a_heal_are_waited_out(am):
+    import copy
+
+    party = _party(gold_each=3000, missing=300)
+    sm = StateMachine(asset_mgr=am, audio=None)
+    ts = TownScreen(party=party, asset_mgr=am, map_id=1, start_x=46, start_y=29)
+    sm.set_screen(ts)
+    walker = next(n for n in ts.game_map.npcs if n.movement != "FIXED")
+    crowd = []
+    for dx, dy in ((0, -1), (0, 1), (1, 0), (-1, 0)):
+        n = copy.copy(walker)
+        n.x, n.y = 46 + dx, 29 + dy
+        crowd.append(n)
+    ts.game_map.npcs.extend(crowd)
+    ctrl = AutoPlayController(enabled=True)
+    assert ctrl.step(sm) == pygame.K_SPACE
+    assert ctrl._paid_heal_idx == 2 and not ctrl._paid_heal_off

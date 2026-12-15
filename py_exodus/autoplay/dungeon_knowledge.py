@@ -199,6 +199,12 @@ def heal_fountain_found(nb: dict, map_id: int, z: int, levels: int = 1) -> bool:
     )
 
 
+def fixtures_found(nb: dict, map_id: int, names) -> bool:
+    """Every fixture of ``names`` has been found in this dungeon."""
+    found = set(nb.get("dlearned", {}).get(str(map_id), {}).values())
+    return set(names) <= found
+
+
 def learn_traps(nb: dict, map_id: int, state) -> None:
     """A trap is found out by springing it, and gremlins by being robbed
     (user 2026-12-15)."""
@@ -272,31 +278,6 @@ def known_map(dmap, nb: dict, map_id: int):
     out.tiles = tiles
     _known_cache.update(key=key, map=out)
     return out
-
-
-_raid_cache: dict[str, Any] = {"key": None, "map": None}
-
-
-def without_unknown_traps(dmap, nb: dict, map_id: int):
-    """``dmap`` with each trap the party has not found as plain floor: what
-    a discovery chest raid, which keeps off traps, plans on."""
-    book = nb.get("dlearned", {}).get(str(map_id), {})
-    key = (id(dmap), map_id, tuple(sorted(book.items())), _tiles_sig(dmap))
-    if _raid_cache["key"] != key:
-        out = copy.copy(dmap)
-        out.tiles = [
-            [
-                [
-                    DungeonTile.NOTHING
-                    if t == DungeonTile.PIT_TRAP and book.get(f"{x},{y},{z}") != t.name else t
-                    for x, t in enumerate(row)
-                ]
-                for y, row in enumerate(level)
-            ]
-            for z, level in enumerate(dmap.tiles)
-        ]
-        _raid_cache.update(key=key, map=out)
-    return _raid_cache["map"]
 
 
 def _tiles_sig(dmap) -> int:
