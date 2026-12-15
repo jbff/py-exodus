@@ -6174,10 +6174,10 @@ class AutoPlayController:
             return None
         # The guards come for the party once a flank falls: hold the gold to
         # bribe every one, in one purse (no Join Gold under attack).
-        if party.gold < discovery.DAWN_BRIBE_GOLD:
+        if not discovery.dawn_gold_ok(party, nb):
             return None
         rich_idx, rich = max(able, key=lambda im: im[1].gold)
-        if rich.gold < discovery.DAWN_BRIBE_GOLD:
+        if party.gold >= discovery.DAWN_BRIBE_GOLD and rich.gold < discovery.DAWN_BRIBE_GOLD:
             self._join_gold_member_idx = rich_idx
             return self._emit_key(sm, pygame.K_j)
         # Neither flank has fallen: fight one (the one nearer the party).

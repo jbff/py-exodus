@@ -200,6 +200,11 @@ def test_digging_waits_for_dawn_and_the_isles():
     for m in party.members:
         m.gold = 0
     assert _gated(party, Goal.DIG_EXOTICS) != Goal.DAWN_WIZARDS
+    # Not forever: ready that long without the gold, it goes in anyway
+    # (batch 1ef9999 seeds 7, 16, 60).
+    party.moves = getattr(party, "moves", 0) + discovery.DAWN_GOLD_WAIT_MOVES
+    assert _gated(party, Goal.DIG_EXOTICS) == Goal.DAWN_WIZARDS
+    party.moves -= discovery.DAWN_GOLD_WAIT_MOVES
     party.members[0].gold = discovery.DAWN_BRIBE_GOLD
     assert _gated(party, Goal.DIG_EXOTICS) == Goal.DAWN_WIZARDS
     discovery.learn(nb, "<DIG> ON ISLES", "DAWN")

@@ -227,6 +227,19 @@ DAWN_FIGHT_LEVEL = 12
 #: Dawn's eight guards, and some over. The guards are bribed one at a time
 #: from a pocket the party holds (controller._flee_town).
 DAWN_BRIBE_GOLD = 8 * 100 + 200
+#: But not forever: a party that has been ready for the fight this many
+#: moves without the gold goes in anyway, as before the bribes (batch
+#: 1ef9999 seeds 7, 16, 60: level 25, never over 900 gold after step
+#: 100,000, no Exotics; they ground on until they died).
+DAWN_GOLD_WAIT_MOVES = 15000
+
+
+def dawn_gold_ok(party: Party, nb: dict) -> bool:
+    """The gold for Dawn's guards is in hand, or waited for long enough."""
+    if party.gold >= DAWN_BRIBE_GOLD:
+        return True
+    since = nb.setdefault("dawn_gold_since", getattr(party, "moves", 0))
+    return getattr(party, "moves", 0) - since >= DAWN_GOLD_WAIT_MOVES
 
 
 # --- the notebook ----------------------------------------------------------
@@ -713,7 +726,7 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
             return goal
         if (
             has(nb, "dig") and nb["dawn_fights"] < 2 and _second_level(party) >= DAWN_FIGHT_LEVEL
-            and party.gold >= DAWN_BRIBE_GOLD
+            and dawn_gold_ok(party, nb)
         ):
             return _find(party, nb, DAWN_MAP, Goal.DAWN_WIZARDS)  # the corner wizard: dig where?
         if has(nb, "dawn") and str(DAWN_MAP) not in nb["canvassed"] and _second_level(party) >= DAWN_LEVEL:
