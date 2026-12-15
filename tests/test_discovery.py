@@ -278,7 +278,8 @@ def test_the_pub_sells_its_lines_cheapest_first(am, monkeypatch):
     nb = party.discovery
     assert nb["pub"] >= 3
     assert {"ambrosia", "dawn", "moongates"} <= set(nb["facts"])
-    assert any(line.startswith("Noted: ") for line in ts.text_log.history)
+    assert party.discovery_toasts  # the pop-up; the message window is the game's own
+    assert not any("Noted" in line for line in ts.text_log.history)
 
 
 def test_canvassing_britain_hears_the_snake(am):
@@ -392,8 +393,8 @@ def test_setting_out_the_party_sees_the_castle_and_britain(am):
     ctrl.discovery = True
     ctrl.step(sm)
     assert {1, 3} <= set(party.discovery["places"])
-    assert any("Noted: Britain lies at [46,19]" in line for line in sm.current_screen.text_log.history)
-    assert party.discovery_toasts
+    assert any(t[1] == "Britain lies at [46,19]" for t in party.discovery_toasts)
+    assert not any("Noted" in line for line in sm.current_screen.text_log.history)
 
 
 # --- the notebook, shown ---------------------------------------------------------

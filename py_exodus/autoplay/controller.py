@@ -5847,7 +5847,7 @@ class AutoPlayController:
 
     def _disc_listen(self, screen, party) -> None:
         """Read the message window's new lines against the clue table. Only
-        what was shown counts; each fact learned is noted in the log."""
+        what was shown counts; each fact learned goes in the notebook and pops up."""
         from py_exodus.autoplay import discovery
         from py_exodus.autoplay.subgoal import place_name
 
@@ -5882,7 +5882,6 @@ class AutoPlayController:
             ) else "armour"
             if not any(s[:2] == [x, y] for s in nb["dig_sites"]):
                 nb["dig_sites"].append([x, y, kind])
-                log.add_message(f"Noted: the Exotic {kind} is dug at [{x},{y}]")
                 self._disc_toast(party, "Found", f"the Exotic {kind}, dug at [{x},{y}]")
         if self._disc_last_dig is not None and (discovery._DIG_FOUND in text.upper() or discovery._NOT_HERE in text.upper()):
             self._disc_last_dig = None
@@ -5890,7 +5889,6 @@ class AutoPlayController:
 
         heard = nb["heard"][-1] if new and nb["heard"] else None
         for f in new:
-            log.add_message(f"Noted: {discovery.FACT_NOTES.get(f, f)}")
             source = f"{nice(heard[1])}: \"{heard[0]}\"" if heard else ""
             self._disc_toast(party, topic_of(f), discovery.FACT_NOTES.get(f, f), source)
         if new and self.tracer is not None:
@@ -6105,11 +6103,6 @@ class AutoPlayController:
                 nb["canvassed"][str(map_id)] = key
                 unreached = nb.setdefault("unreached", {})
                 unreached[str(map_id)] = sorted(list(t) for t in self._disc_given_up)
-                if unreached[str(map_id)]:
-                    screen.text_log.add_message(
-                        f"Noted: {len(unreached[str(map_id)])} in {name} out of reach"
-                    )
-                    self._disc_skip_log(screen)
             return None
         target = None
         if self._disc_target is not None:
@@ -6137,13 +6130,6 @@ class AutoPlayController:
                 spoken_list.append([target.start_x, target.start_y])
             self._disc_target = None
         return key
-
-    def _disc_skip_log(self, screen) -> None:
-        """Mark the log read to its end (the notebook's own lines)."""
-        log = getattr(screen, "text_log", None)
-        if log is not None:
-            hist = log.history
-            self.__dict__.setdefault("_disc_logs", {})[id(hist)] = (hist, hist.total, "")
 
     def _disc_dawn(self, sm, screen, gmap, party, px, py) -> int | None:
         """Dawn's corner wizard (survey 6.1, decision 4): with <DIG> heard
@@ -6206,8 +6192,6 @@ class AutoPlayController:
         self._disc_sub = Subgoal("FIGHTING A WIZARD", "Why: The One Behind Him")
         if (px, py) in fspots:
             nb["dawn_fights"] += 1
-            screen.text_log.add_message("Noted: the third wizard is walled in")
-            self._disc_skip_log(screen)
             self._key_queue.append(_DIR_TO_KEY[fspots[(px, py)]])
             self._queue_screen = self._screen_name
             return self._emit_key(sm, pygame.K_a)
@@ -6283,10 +6267,7 @@ class AutoPlayController:
         text = dk.LEARNED_TEXT.get(tile.name, tile.name.lower())
         where = self._disc_dungeon_name(screen, party)
         note = f"{text[0].upper()}{text[1:]}, level {st.z + 1}"
-        log = getattr(screen, "text_log", None)
-        if log is not None:
-            log.add_message(f"Noted: {note}")
-        if tile != DungeonTile.WIND_TRAP:  # winds: the log line only (user 2026-12-14)
+        if tile != DungeonTile.WIND_TRAP:  # winds: in the notebook only
             self._disc_toast(party, "Learned", note, where)
 
     def _disc_taster(self, screen, party, cur_tile) -> int | None:
@@ -6488,9 +6469,6 @@ class AutoPlayController:
             if new:
                 levels = ", ".join(str(z + 1) for z in new)
                 note = f"Level{'s' if len(new) > 1 else ''} {levels} cleared"
-                log = getattr(screen, "text_log", None)
-                if log is not None:
-                    log.add_message(f"Noted: {note} ({name})")
                 self._disc_toast(party, "Cleared", note, name)
             leave = True
         if reharvest and not self._clear_leaving:
@@ -6656,14 +6634,11 @@ class AutoPlayController:
         occupied = [(c["x"], c["y"]) for c in getattr(screen, "creatures", ()) if "x" in c and "y" in c]
         tiles = compute_fov(gmap, px, py, occupied=occupied)
         new = discovery.see(nb, tiles, dawn_open=self._dawn_open(screen))
-        log = getattr(screen, "text_log", None)
         for mid in new:
             x, y = discovery.PLACES[mid]
             from py_exodus.ui.notebook import nice
 
             note = f"{nice(place_name(mid))} lies at [{x},{y}]"
-            if log is not None:
-                log.add_message(f"Noted: {note}")
             self._disc_toast(party, "A place found", note)
         if new and self.tracer is not None:
             _log.info("discovery: found %s", ", ".join(place_name(m) for m in new))

@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 # --- facts -----------------------------------------------------------------
 
-#: Fact -> the notebook's short note for it (shown as "Noted: ..." in the log).
+#: Fact -> the notebook's short note for it (and the pop-up).
 FACT_NOTES: dict[str, str] = {
     "mark_kings": "past level 5, the Mark of Kings",
     "marks_dungeons": "marks come from hot metal, in dungeons",
