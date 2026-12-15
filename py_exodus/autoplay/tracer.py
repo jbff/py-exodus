@@ -1,6 +1,7 @@
-"""Autoplay run tracer: one gzipped JSONL per run, for post-mortem analysis.
+"""Game tracer: one gzipped JSONL per game, the player's keys and autoplay's,
+for post-mortem analysis.
 
-Used by the live game (``--trace``) and by the headless batch runner
+Used by the live game (``--trace``, Settings: Record Game Trace) and by the headless batch runner
 (``python -m py_exodus.autoplay.batch``), so both produce the same schema and
 ``scripts/autoplay_atlas.py`` reads either.
 
@@ -124,7 +125,7 @@ def _screen_map(screen, party) -> Any:
 
 
 class RunTracer:
-    """Writes one gzipped JSONL per run; inert until activated."""
+    """Writes one gzipped JSONL per game; inert until activated or armed."""
 
     def __init__(
         self,
@@ -151,6 +152,11 @@ class RunTracer:
         #: Armed: the file opens at the first row a game gives (Record
         #: Game Trace), not at the main menu.
         self._armed = False
+        #: The game in this file (live traces: one file per game): its
+        #: party, who is in it, and the last game turn seen.
+        self._game_party: Any = None
+        self._game_who: tuple | None = None
+        self._game_moves = 0
         if enabled:
             self.activate()
 
@@ -181,6 +187,10 @@ class RunTracer:
         else:
             tag = f"seed{self.seed}_" if self.seed is not None else ""
             path = self.out_dir / f"trace_{tag}{stamp}.jsonl.gz"
+            n = 2
+            while path.exists():  # two games in one second
+                path = self.out_dir / f"trace_{tag}{stamp}-{n}.jsonl.gz"
+                n += 1
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             self._file = gzip.open(path, "wt", encoding="utf-8")
@@ -204,14 +214,45 @@ class RunTracer:
         except Exception:
             pass
 
+    def _new_game(self, who: tuple, moves: int) -> bool:
+        """Another game than the one in this file: other members, or the
+        game turn went back (a new game, or an older save loaded)."""
+        return self._game_who is not None and (who != self._game_who or moves < self._game_moves)
+
+    def _next_file(self) -> None:
+        """Live traces (user 2026-12-15): one file per game. The game in
+        this file ends here and the next one opens a file of its own."""
+        party = self._game_party
+        outcome = "NEW_GAME"
+        if party is not None and getattr(party, "exodus_defeated", 0) > 0:
+            outcome = "WON"
+        elif party is not None and getattr(party, "members", None) and party.is_party_dead():
+            outcome = "WIPED"
+        self.end(outcome, party=party)
+        self.steps = 0
+        self._rep, self._rep_n = None, 0
+        self._last_sig = None
+        self._prev_screen = ""
+        self._combat_gold = None
+        self._party_sig = None
+        self._game_who = None
+        self._game_party = None
+        self._game_moves = 0
+        self.activate()
+
     def _record_party(self, state_machine: StateMachine, party: Any) -> None:
         """A 'party' row at the first step and whenever the party or the
-        autoplay settings change (one trace file can hold several games):
-        who is playing (user 2026-12-07)."""
+        autoplay settings change: who is playing (user 2026-12-07). In a
+        live trace another game starts a new file."""
         who = tuple(
             (m.name, getattr(m.race, "value", m.race), getattr(m.profession, "value", m.profession))
             for m in party.members
         )
+        moves = getattr(party, "moves", 0)
+        if self._armed and self._new_game(who, moves):
+            self._next_file()
+        self._game_party, self._game_who = party, who
+        self._game_moves = moves
         sig = (id(party), who)
         if sig == self._party_sig:
             return

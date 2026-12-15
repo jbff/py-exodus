@@ -431,3 +431,33 @@ def test_watch_turns_a_one_goal_run_into_full_autoplay(pygame_setup):
     app.autoplay.enabled, app.autoplay.one_goal_mode = True, True
     _select(screen, "watch_current")
     assert app.autoplay.enabled and not app.autoplay.one_goal_mode
+
+
+def test_each_game_gets_its_own_trace_file(pygame_setup):
+    """User 2026-12-15: one trace file per game, not per run of the
+    program. A new party, or an older save loaded (the game turn goes
+    back), closes the file and opens the next."""
+    app = GameApp(headless=True, sound_enabled=False)
+    app.set_trace(True)
+    up = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP, unicode="")
+    first = _overworld_game(app, moves=500)
+    app._trace_manual_key(up)
+    p1 = app.tracer.path
+    first.moves = 520  # the same game going on: same file
+    app._trace_manual_key(up)
+    assert app.tracer.path == p1
+    _overworld_game(app, moves=100)  # same members, an older save
+    app._trace_manual_key(up)
+    p2 = app.tracer.path
+    assert p2 != p1
+    second = _overworld_game(app, moves=0)
+    second.members[0].name = "OTHER"  # another party: a new game
+    app._trace_manual_key(up)
+    p3 = app.tracer.path
+    app.set_trace(False)
+    assert len({p1, p2, p3}) == 3
+    r1 = _rows(p1)
+    assert r1[0]["t"] == "start" and r1[-1]["t"] == "end" and r1[-1]["outcome"].startswith("NEW_GAME")
+    assert sum(1 for r in r1 if r.get("src") == "M") == 2
+    assert [r["t"] for r in _rows(p2)][:2] == ["start", "resumed"]
+    assert _rows(p3)[-1]["outcome"].startswith("STOPPED")
