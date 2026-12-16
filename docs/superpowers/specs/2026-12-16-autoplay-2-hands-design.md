@@ -76,13 +76,27 @@ for every screen, made new before every key.
 healing one; a pit looks like floor; a secret door looks like a wall. In
 walkthrough the notebook already knows better. Both run the same eyes.
 
+**Looking is not enough to find the way (user, 2026-12-16).** The castle is
+seldom on the screen. The hands have what a player has:
+
+| | From | Holds |
+|---|---|---|
+| The map in the head | the notebook | Land, water, towns, dungeons, gates, shops: what does not move. Walkthrough: all of it from the start. Discovery: only squares that have been in sight, and only shops in towns that have been entered |
+| Last seen | the notebook | Our own parked ship or horse: where it was left. It may be gone |
+| Now | the eyes | Monsters, pirates, the whirlpool, people: only while in sight. In both modes |
+
+The route is worked out on the map in the head. What is in sight now corrects it
+step by step.
+
 ### 3.2 Go
 
 One part gets the party from where it is to a place: on foot, on a horse, by
 ship, through a moongate, in a dungeon with its turns and ladders, through a
 locked door, into and out of towns.
 
-- One route finder for all of it, over the ground that is known, with costs.
+- One route finder for all of it, over the map in the head, with costs. In
+  discovery, if no known ground leads there, *go* fails and says so; exploring is
+  the planner's to choose.
   Dangerous squares cost more; they are not walls.
 - It keeps to its route while the route is open, and looks for another when it
   is not. So it can't swing between two routes as good as each other.
@@ -127,10 +141,14 @@ searched. Nothing else, and no other part may read it.
 | Done | The game shows it | The planner chooses again |
 | Failed, and why | The game refused, the way is shut, or no headway | That way rests, and the planner chooses again |
 
-**One rule for getting stuck.** *Go* measures how far is left. If that has not
-fallen for a set number of turns, it has failed. This one rule takes the place of
-the old stalls, shuns, holds and cool-downs. The errand's own budget of steps is
-behind it.
+**One rule for getting stuck.** *Go* counts the steps left **along its route**,
+not in a straight line, so walking around a mountain counts as getting closer. It
+keeps the smallest number reached so far. If no new smallest comes within a set
+number of turns, it has failed. Stepping aside or fighting is fine as long as it
+gets on afterwards; walking to and fro is not. Waiting for something named, such as
+a moongate, has its own limit instead. This one rule takes the place of the old
+stalls, shuns, holds and cool-downs. If the route itself changes (the ship is
+gone), the count starts again, and the errand's own budget of steps is behind it.
 
 ## 5. Small things that are not jobs
 
@@ -161,7 +179,7 @@ and a recorded game must replay key for key.
 
 | File | Verdict |
 |---|---|
-| `services.py` (which town sells what), the clue table, the tracer, the batch runner, the moments, party making | Stay: facts and tools |
+| `services.py` (which town sells what), the clue table, the tracer, the batch runner, the moments, party making | Stay: facts and tools. The shop list is the truth, so neither planner nor hands read it: it fills the walkthrough notebook at the start, and in discovery a shop is written down only once the party has been in that town and seen it |
 | `nav.py`, `trip.py`, `threats.py`, `equipment.py` | **New.** They mix facts with choices: the trip planner decides to capture a ship, the threat code decides where to flee |
 | Dungeon sight, the note-taker | **New,** on top of the eyes |
 | `controller.py`, the old planner, `discovery.gate`, raids, subgoals | Not used |
@@ -192,6 +210,10 @@ The user hopes for an Autoplay 3 that learns. What this design does for it:
   what makes learning them thinkable.
 
 Nothing else is built for it now.
+
+Before that, the numbers in the tree (levels, torches, keys, food) could be tuned
+by evolution: vary them, play, keep the best. Real games are the judge of that, not
+paper ones (user, 2026-12-16), on seeds the winner has not seen.
 
 ## 10. How it is tested
 
