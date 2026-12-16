@@ -228,7 +228,7 @@ def test_ambrosia_whirlpool_ship_sailing_exits_to_sosaria(asset_mgr, party):
 
 def test_ambrosia_whirlpool_portal_e_fixed_start(asset_mgr, party):
     """Pressing E at Ambrosia's WHIRLPOOL portal uses the portal's fixed
-    startx/starty (maps.xml startx="1" starty="1")."""
+    start (1, 1)."""
     party.x = 32
     party.y = 58
     ow = OverworldScreen(party=party, map_id=13, asset_mgr=asset_mgr, start_x=32, start_y=58)

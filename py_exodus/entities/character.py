@@ -267,22 +267,6 @@ class Character(metaclass=CharacterMeta):
         self._max_hp = val
 
     @property
-    def health(self) -> _builtin_int:
-        return self.hp
-
-    @health.setter
-    def health(self, val: _builtin_int) -> None:
-        self.hp = val
-
-    @property
-    def max_health(self) -> _builtin_int:
-        return self.max_hp
-
-    @max_health.setter
-    def max_health(self, val: _builtin_int) -> None:
-        self.max_hp = val
-
-    @property
     def max_mp(self) -> _builtin_int:
         if self._max_mp is not None:
             return self._max_mp
@@ -291,22 +275,6 @@ class Character(metaclass=CharacterMeta):
     @max_mp.setter
     def max_mp(self, val: _builtin_int | None) -> None:
         self._max_mp = val
-
-    @property
-    def mana(self) -> _builtin_int:
-        return self.mp
-
-    @mana.setter
-    def mana(self, val: _builtin_int) -> None:
-        self.mp = val
-
-    @property
-    def max_mana(self) -> _builtin_int:
-        return self.max_mp
-
-    @max_mana.setter
-    def max_mana(self, val: _builtin_int | None) -> None:
-        self.max_mp = val
 
     def mp_max_parts(self) -> tuple[_builtin_int | None, _builtin_int | None]:
         """The MP max that INT and WIS each give this profession, None where

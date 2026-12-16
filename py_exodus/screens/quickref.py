@@ -356,7 +356,7 @@ class QuickRefScreen(BaseScreen):
             y = _u(_SPELL_TOP + row * _SPELL_STEP, scale)
             surface.blit(fh.render(sp.code, True, EGA_BRIGHT_CYAN), (x, y))
             surface.blit(fb.render(spell_display_name(sp), True, EGA_WHITE), (x + _u(_SPELL_NAME_X, scale), y))
-            surface.blit(fs.render(f"{sp.mp_cost} MP", True, EGA_YELLOW), (x + _u(_SPELL_MP_X, scale), y + _u(2, scale)))
+            surface.blit(fs.render(f"{sp.cost} MP", True, EGA_YELLOW), (x + _u(_SPELL_MP_X, scale), y + _u(2, scale)))
             surface.blit(fs.render(spell_where(sp), True, (130, 130, 130)), (x + _u(_SPELL_WHERE_X, scale), y + _u(2, scale)))
             surface.blit(
                 fs.render(SPELL_EFFECTS[sp], True, EGA_LIGHT_GRAY),

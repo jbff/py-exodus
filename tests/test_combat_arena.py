@@ -339,7 +339,7 @@ def test_chest_spawning_rules(asset_mgr, conflict_map):
     # Defeated pirate leaves behind boardable frigate
     assert any(obj.get("tile") == "frigate" for obj in party2.dynamic_objects)
 
-    # 3. Creature with nochest -> No chest spawned
+    # 3. Creature with no_chest -> No chest spawned
     party3 = Party(transport=Transport.FOOT)
     party3.add_member(Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, dexterity=99, strength=50))
     arena3 = CombatArena(party3, conflict_map, creature_tile="orc", asset_mgr=asset_mgr, monster_count=1)

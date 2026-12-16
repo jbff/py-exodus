@@ -3,9 +3,8 @@ map including towns. The Ambrosia→Sosaria whirlpool portal has two routes:
 
 - step-in — the party returns to where the whirlpool took it (a random
   Sosaria coast tile for old saves with no recorded spot);
-- pressing E at the portal — the party arrives at
-  the portal's fixed ``startx``/``starty`` (data/maps.json: ``startx="1"
-  starty="1"``) — no randomizing.
+- pressing E at the portal — the party arrives at the
+  portal's fixed start, (1, 1) in data/maps.json, with no randomizing.
 """
 from __future__ import annotations
 
@@ -129,7 +128,7 @@ def enter_portal(screen, x: int, y: int) -> bool:
 
     if is_overworld and dest_id == 0:
         # World-map relocation: the Ambrosia whirlpool return portal arrives
-        # at the portal's fixed start (data/maps.json startx="1" starty="1").
+        # at the portal's fixed start ((1, 1) in data/maps.json).
         screen.map_id = dest_id
         screen._load_world_map()
         _place_song(screen)

@@ -1036,7 +1036,7 @@ class AutoPlayController:
             # Anything else, a fountain nobody needs included, is left with Esc.
             return self._emit_key(state_machine, pygame.K_ESCAPE)
 
-        dmap = getattr(screen, "dungeon_map", None) or getattr(screen, "dmap", None) or screen.state.dmap
+        dmap = getattr(screen, "dungeon_map", None) or screen.state.dmap
         goal = self._eval_goal(party, self._screen_map_id(screen, party))
 
         # Discovery: a level is walked only once a gem has been peered on it.
@@ -6339,7 +6339,7 @@ class AutoPlayController:
         if nb is None or map_id not in dk.DUNGEONS:
             return
         st = screen.state
-        dmap = getattr(screen, "dungeon_map", None) or getattr(screen, "dmap", None) or st.dmap
+        dmap = getattr(screen, "dungeon_map", None) or st.dmap
         cells = dk.look(dmap, st.x, st.y, st.z, st.dir, lit=bool(getattr(st, "is_torch_on", False)))
         dk.record_sight(nb, map_id, st.z, cells)
         dk.learn_traps(nb, map_id, st)

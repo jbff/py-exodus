@@ -1725,8 +1725,8 @@ class OverworldScreen(BaseScreen):
         """Enter the portal at the party's tile.
 
         E is available on every map. The Ambrosia→Sosaria WHIRLPOOL portal
-        goes to the portal's fixed startx/starty (data/maps.json ``startx="1"``
-        starty="1"``); stepping onto it instead lands on a random coast — see
+        goes to the portal's fixed start, (1, 1) in data/maps.json; stepping
+        onto it instead lands on a random coast — see
         ``world.portal_entry.step_in_whirlpool_portal``.
         """
         if self.game_map is None:
@@ -2604,7 +2604,6 @@ class OverworldScreen(BaseScreen):
 
         # The moon phase is move-driven — Party.advance_moons runs from
         # _finish_turn per consumed turn (GBC funcs5.c:1272-1279).
-        self.party.moons = self.moons
 
         # The C64 main loop (realtime.CommandWait) calls the whirlpool and
         # the wind; prompts, Ztats and the pictures hold both.

@@ -387,7 +387,7 @@ The party:
 | `overworld` | `monsters`: each one's `name`, `tile` and square. The whirlpool is here too, with its direction in `dir`. |
 | `discovery` | The notebook (`F5`), once begun |
 | `gold`, `food`, `exodus_defeated` | In saves from before 16 December 2026 only. The first two are the members' totals. If you change a member's gold or food by hand, delete them (`--fix` does), or the game adds them on top. |
-| `objects_map_id`, `sosaria_objects`, `whirlpool_return`, `dynamic_monsters` | Used while the party is on Ambrosia. Leave them alone. |
+| `objects_map_id`, `sosaria_objects`, `whirlpool_return` | Used while the party is on Ambrosia. Leave them alone. |
 
 A character, in either file:
 

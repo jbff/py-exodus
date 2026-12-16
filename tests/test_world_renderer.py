@@ -6,7 +6,7 @@ from py_exodus.assets import AssetManager
 from py_exodus.constants import Profession, Transport
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
-from py_exodus.ui.renderer import WorldRenderer, can_move_to, check_collision
+from py_exodus.ui.renderer import WorldRenderer, can_move_to
 from py_exodus.world.field_of_view import compute_fov
 from py_exodus.world.loader import MapLoader
 from py_exodus.world.map import GameMap, MapNpc
@@ -105,9 +105,9 @@ def test_dynamic_objects_rendering(asset_mgr: AssetManager, map_loader: MapLoade
         y=18,
     )
     # Chest at (46, 18) -> pixel (96, 80)
-    party.dynamic_objects.append({"tile_name": "chest", "x": 46, "y": 18})
+    party.dynamic_objects.append({"tile": "chest", "x": 46, "y": 18})
     # Horse at (45, 17) -> pixel (80, 64)
-    party.dynamic_objects.append({"tile_name": "horse", "x": 45, "y": 17})
+    party.dynamic_objects.append({"tile": "horse", "x": 45, "y": 17})
 
     renderer.render_viewport(surf_objs, m, 45, 18, anim_frame=0, party=party)
 
@@ -264,14 +264,11 @@ def test_collision_checks(asset_mgr: AssetManager, map_loader: MapLoader) -> Non
     # Grass is walkable on foot
     grass_x, grass_y = 40, 13
     assert can_move_to(m, grass_x, grass_y, Transport.FOOT) is True
-    assert check_collision(m, grass_x, grass_y, Transport.FOOT) is False
 
     # Water is unwalkable on foot, but sailable with SHIP
     water_x, water_y = 0, 20
     assert can_move_to(m, water_x, water_y, Transport.FOOT) is False
-    assert check_collision(m, water_x, water_y, Transport.FOOT) is True
     assert can_move_to(m, water_x, water_y, Transport.SHIP) is True
-    assert check_collision(m, water_x, water_y, Transport.SHIP) is False
 
     # Mountains are unwalkable on foot and with ship
     mountain_tile = asset_mgr.get_tile_by_name("mountains")
@@ -283,4 +280,3 @@ def test_collision_checks(asset_mgr: AssetManager, map_loader: MapLoader) -> Non
     # NPC on a tile blocks movement
     m.npcs.append(MapNpc(tile_index=1, tile_name="guard", x=31, y=31, start_x=31, start_y=31))
     assert can_move_to(m, 31, 31, Transport.FOOT) is False
-    assert check_collision(m, 31, 31, Transport.FOOT) is True

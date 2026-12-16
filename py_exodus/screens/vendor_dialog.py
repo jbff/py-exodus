@@ -122,7 +122,7 @@ class BaseVendorDialog:
 
     def _player(self):
         """The character who pays and receives."""
-        return getattr(self.member, "player", self.member)
+        return getattr(self.member, "character", self.member)
 
     def _note_line(self, kind: str, n: int) -> None:
         """A pub or oracle line bought, for the notebook

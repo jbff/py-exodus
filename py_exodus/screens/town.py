@@ -557,7 +557,7 @@ class TownScreen(BaseScreen):
         from py_exodus.world.loader import MapLoader
 
         self._combat_npc = npc
-        cname = str(getattr(npc, "tile_name", getattr(npc, "tile", "orc")) or "orc").lower()
+        cname = str(getattr(npc, "tile_name", "orc") or "orc").lower()
         c_def = self.asset_mgr.get_creature(cname)
         c_map = MapLoader(self.asset_mgr).load_conflict_map(
             town_combat_map_id(c_def or cname, (self.avatar_x, self.avatar_y), self.game_map)
@@ -742,7 +742,7 @@ class TownScreen(BaseScreen):
             return False
         tile = gm.get_tile(x, y)
         name = str(getattr(tile, "name", "")).lower()
-        kind = str(getattr(npc, "tile_name", getattr(npc, "tile", "")) or "").lower()
+        kind = str(getattr(npc, "tile_name", "") or "").lower()
         if kind in self._PEOPLE_SEA:
             ok = name == "water"
         else:
@@ -908,7 +908,7 @@ class TownScreen(BaseScreen):
             self.error_tone()  # Transact's NotHere, UltimaMain.c:2314-2322
             return
 
-        tile_name = str(getattr(npc, "tile_name", getattr(npc, "tile", ""))).lower()
+        tile_name = str(getattr(npc, "tile_name", "")).lower()
         npc_name = str(getattr(npc, "name", "")).lower()
 
         # Check Lord British
@@ -1431,9 +1431,7 @@ class TownScreen(BaseScreen):
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
-                    avatar_x=self.avatar_x,
-                    avatar_y=self.avatar_y,
-                    avatar_override="ranger",
+                    avatar="ranger",
                     monsters=self.creatures,
                 )
             self._render_ball(temp_v)
@@ -1462,9 +1460,7 @@ class TownScreen(BaseScreen):
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
-                    avatar_x=self.avatar_x,
-                    avatar_y=self.avatar_y,
-                    avatar_override="ranger",
+                    avatar="ranger",
                     monsters=self.creatures,
                 )
             self._render_ball(surface)

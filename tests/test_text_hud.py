@@ -457,7 +457,7 @@ def test_stats_panel_active_marker_and_status():
     panel.render(surf, party)
 
     # Change active player to first member
-    party.active_player = 0
+    party.active_member_index = 0
     panel.render(surf, party)
 
 

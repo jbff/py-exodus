@@ -160,7 +160,7 @@ class TestEnterAndWhirlpool:
 
     def test_ambrosia_whirlpool_portal_e_fixed_start(self, ow_factory, sample_party):
         """E at Ambrosia's WHIRLPOOL portal
-        uses the portal's fixed startx/starty (1,1), not a random coast."""
+        uses the portal's fixed start (1,1), not a random coast."""
         o = ow_factory(13)
         sample_party.x, sample_party.y = 32, 58
         key(o, pygame.K_e)

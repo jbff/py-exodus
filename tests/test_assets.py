@@ -103,23 +103,11 @@ def test_error_handling():
         am.get_tile_surface("non_existent_tile_name")
 
 
-def test_entity_colorkey_and_aliases():
+def test_entity_colorkey():
     pygame.init()
     pygame.display.set_mode((1, 1), pygame.NOFRAME)
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
-
-    # Alias check: troll maps to giant, player/avatar maps to fighter
-    troll_surf = am.get_tile_surface("troll")
-    giant_surf = am.get_tile_surface("giant")
-    assert troll_surf is not None
-    assert troll_surf.get_size() == (16, 16)
-    assert giant_surf is not None
-
-    avatar_surf = am.get_tile_surface("avatar")
-    fighter_surf = am.get_tile_surface("fighter")
-    assert avatar_surf is not None
-    assert fighter_surf is not None
 
     # Every set draws sprites solid (user 2026-12-02): no colorkey on map
     # sprites or terrain; the see-through copy is overlay_sprite().

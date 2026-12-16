@@ -344,8 +344,8 @@ class AssetManager:
         # Keyed copies of solid sprites, for views outside the map
         # (overlay_sprite).
         self._overlay: dict[tuple[str, int], pygame.Surface] = {}
-        # Lower-case names of the sprites (ENTITY_TILES and their aliases).
-        self._sprite_names: set[str] = set(ENTITY_TILES) | {"troll", "avatar", "player"}
+        # Lower-case names of the sprites (ENTITY_TILES).
+        self._sprite_names: set[str] = set(ENTITY_TILES)
         self.tile_defs: dict[int, TileDef] = {}
         self.tile_defs_by_name: dict[str, TileDef] = {}
 
@@ -557,15 +557,7 @@ class AssetManager:
             self.load_tiles()
 
         if name not in self.tiles:
-            aliases = {
-                "troll": "giant",
-                "avatar": "ranger",
-                "player": "ranger",
-            }
-            if name.lower() in aliases and aliases[name.lower()] in self.tiles:
-                name = aliases[name.lower()]
-            else:
-                raise KeyError(f"Tile name '{name}' not found in loaded texture atlas.")
+            raise KeyError(f"Tile name '{name}' not found in the tile set.")
 
         frames = self.tiles[name]
         if not frames:

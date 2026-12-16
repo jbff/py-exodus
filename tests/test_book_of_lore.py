@@ -158,7 +158,7 @@ class TestSpellReference:
 
         text = self._text()
         for spell in Spell:
-            assert f"{spell_display_name(spell)} ({spell.mp_cost} MP, " in text
+            assert f"{spell_display_name(spell)} ({spell.cost} MP, " in text
             assert SPELL_EFFECTS[spell] in text
         assert "Weakens enemies" not in text  # the old, wrong Necorp line
 
@@ -167,7 +167,7 @@ class TestSpellReference:
 
         text = self._text()
         for spell in (Spell.MITTAR, Spell.SANCTU, Spell.APPAR_UNEM, Spell.VIEDA):
-            assert f"({spell.mp_cost} MP, {spell_where(spell)})" in text
+            assert f"({spell.cost} MP, {spell_where(spell)})" in text
         assert "B - Mittar (5 MP, combat)" in text
 
     def test_no_dynamic_letter_note_remains(self):

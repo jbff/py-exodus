@@ -101,10 +101,6 @@ class CreatureDef:
     sails: bool = False
     swims: bool = False
 
-    @property
-    def nochest(self) -> bool:
-        return self.no_chest
-
 
 @dataclass
 class WeaponDef:
@@ -165,10 +161,6 @@ class VendorDef:
     start_y: int = 0
     items: list[VendorItemDef] = field(default_factory=list)
 
-    @property
-    def map_id(self) -> str:
-        return self.id
-
     def get_item(self, choice: str) -> VendorItemDef | None:
         """Find an inventory item by key choice letter."""
         choice_lower = choice.strip().lower()
@@ -205,14 +197,6 @@ class PortalDef:
     start_x: int = 0
     start_y: int = 0
     name: str | None = None
-
-    @property
-    def startx(self) -> int:
-        return self.start_x
-
-    @property
-    def starty(self) -> int:
-        return self.start_y
 
 
 @dataclass

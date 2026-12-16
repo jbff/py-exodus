@@ -53,7 +53,7 @@ walk, the whirlpool's entry among the monsters.
   secret_door, poison, spacers.
 - **Tiles 101-103:** ankh, boulders, altar. Check no map or code uses one.
 
-## Batch 3: second names for the same thing
+## Batch 3: second names for the same thing (done)
 
 `startx`/`start_x`, `nochest`/`no_chest`, `max_health`/`max_hp`,
 `max_mana`/`max_mp`, `torchduration`/`torch_duration`, `active_player`, and the

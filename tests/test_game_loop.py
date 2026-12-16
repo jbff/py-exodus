@@ -1474,11 +1474,11 @@ def test_navigation_arrow_keys_only_no_wasd(pygame_setup, asset_mgr, sample_part
     # WASD keys must NOT move the avatar (they are reserved for Wear, Attack, Steal, Descend)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_w, unicode="w"))
     assert (sample_party.x, sample_party.y) == (start_x, start_y)
-    ow.text_log.cancel_prompt()
+    ow.text_log.handle_escape()
 
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s, unicode="s"))
     assert (sample_party.x, sample_party.y) == (start_x, start_y)
-    ow.text_log.cancel_prompt()
+    ow.text_log.handle_escape()
 
     # Arrow keys DO move the avatar
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN))

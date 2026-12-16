@@ -299,11 +299,6 @@ class Spell(Enum):
         self.castable_mask = castable_mask
         self.location_mask = location_mask
 
-    @property
-    def mp_cost(self) -> int:
-        """Alias for cost in magic points."""
-        return self.cost
-
     def can_cast(self, profession: Profession) -> bool:
         """Check if the profession can cast this spell."""
         return bool(profession.mask & self.castable_mask)

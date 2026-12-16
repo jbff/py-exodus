@@ -77,7 +77,6 @@ def test_load_city_map(asset_mgr):
     assert british.width == 64 and british.height == 64
     assert british.map_type == MapType.CITY
     assert len(british.npcs) == 32
-    assert british.people == british.npcs
     assert british.npcs[0].x == 11 and british.npcs[0].y == 53
     assert british.npcs[0].tile_index == 18
     # Test non-wrapping out of bounds

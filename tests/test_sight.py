@@ -8,6 +8,7 @@ import pygame
 import pytest
 
 from py_exodus.assets import AssetManager
+from py_exodus.entities.party import Party
 from py_exodus.ui.renderer import _occupied_cells
 from py_exodus.world.field_of_view import compute_fov, sight_mask
 from py_exodus.world.map import GameMap, MapNpc
@@ -207,7 +208,8 @@ def test_no_line_of_sight_maps_see_everything(asset_mgr):
 def test_renderer_passes_monsters_people_and_objects_as_occupied(asset_mgr):
     m = _map(asset_mgr)
     m.npcs = [MapNpc(tile_index=20, tile_name="fighter", x=3, y=4, start_x=3, start_y=4)]
-    cells = _occupied_cells(
-        m, None, {"monsters": [{"x": 7, "y": 8}], "objects": [{"tile": "chest", "x": 1, "y": 2}]}
-    )
+    party = Party()
+    party.dynamic_objects = [{"tile": "chest", "x": 1, "y": 2}]
+    party.objects_map_id = m.id
+    cells = _occupied_cells(m, party, [{"x": 7, "y": 8}])
     assert cells == {(7, 8), (1, 2), (3, 4)}

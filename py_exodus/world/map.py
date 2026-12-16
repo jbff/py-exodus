@@ -126,11 +126,6 @@ class GameMap:
     moongates: list[MoongateDef] = field(default_factory=list)
     revision = 0  # tile-edit counter (not a dataclass field)
 
-    @property
-    def people(self) -> list[MapNpc]:
-        """Alias for npcs."""
-        return self.npcs
-
     def get_tile(self, x: int, y: int) -> TileDef | None:
         """Get TileDef at (x, y), handling border wrapping when configured."""
         if self.border_behavior == "wrap":

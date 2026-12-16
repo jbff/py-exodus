@@ -298,7 +298,7 @@ class FinalScreen(BaseScreen):
             return None
 
         def holds(candidate) -> bool:
-            char = getattr(candidate, "player", candidate)
+            char = getattr(candidate, "character", candidate)
             return (
                 hasattr(char, "cards")
                 and card_idx < len(char.cards)
@@ -345,7 +345,7 @@ class FinalScreen(BaseScreen):
             self._log("NONE LEFT!")  # LairWare message 67, C64 $5F74
             return False
 
-        char = getattr(member, "player", member)
+        char = getattr(member, "character", member)
 
         panel_x, mask = CARD_PANELS[name]
         x, y = pos if pos is not None else (self.party.x, self.party.y)
@@ -598,7 +598,7 @@ class FinalScreen(BaseScreen):
         members = list(getattr(self.party, "members", None) or [])[:4]
         for i, member in enumerate(members):
             cx = PAGE_W * (2 * i + 1) / (2 * len(members))
-            char = getattr(member, "player", member)
+            char = getattr(member, "character", member)
             sprite = class_sprite(self.asset_mgr, getattr(char, "profession", None), 16 * scale)
             if sprite is not None:
                 put(f"sprite {i}", sprite, 135, cx)

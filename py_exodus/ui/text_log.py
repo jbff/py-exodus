@@ -490,10 +490,6 @@ class TextLog:
         if cancel_cb is not None:
             cancel_cb()
 
-    def cancel_prompt(self) -> None:
-        """Alias for handle_escape."""
-        self.handle_escape()
-
     def submit_input(self, text: str) -> None:
         """Programmatically submit input text for the active prompt."""
         self.input_buffer = text

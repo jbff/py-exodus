@@ -553,13 +553,6 @@ def test_teleport_spell_in_combat(asset_mgr, conflict_map):
     assert arena.player_positions[0] == start_pos
 
 
-def test_spell_mp_cost_alias():
-    """Verify mp_cost property is available on Spell enum."""
-    assert Spell.SANCTU.mp_cost == Spell.SANCTU.cost
-    assert Spell.FULGAR.mp_cost == Spell.FULGAR.cost
-    assert Spell.DECORP.mp_cost == 55
-
-
 def test_invalid_direction_in_combat(asset_mgr, conflict_map):
     """Directional spells in combat require a direction."""
     party = Party()

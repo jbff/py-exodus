@@ -185,12 +185,6 @@ class CombatMonster:
     def is_dead(self) -> bool:
         return self.hp <= 0 or self.fled
 
-    @property
-    def nochest(self) -> bool:
-        return self.no_chest
-
-
-
     def take_damage(self, amount: int) -> int:
         self.hp = max(0, self.hp - amount)
         return self.hp
@@ -316,7 +310,6 @@ class CombatArena:
             return str(arena.monsters[0].name).upper()
         return str(getattr(arena.creature_def, "name", arena.creature_tile)).upper()
 
-
     # --- Setup & Spawning ---
 
     def _resolve_creature_def(self, creature_tile: str) -> CreatureDef:
@@ -420,7 +413,6 @@ class CombatArena:
         return True
 
     # --- Player Turn Execution ---
-
 
     def execute_player_action(
         self, member_idx: int, action: Action | ActionType | Direction | str
@@ -628,7 +620,7 @@ class CombatArena:
                 message = attack_res.message
             elif target_monster is not None:
                 attack_res = resolve_player_attack(
-                    character=member.player,
+                    character=member.character,
                     weapon_def=weapon_def,
                     target_monster=target_monster,
                     distance=dist,
@@ -673,7 +665,7 @@ class CombatArena:
                 message = attack_res.message
             elif target_monster is not None:
                 attack_res = resolve_player_attack(
-                    character=member.player,
+                    character=member.character,
                     weapon_def=weapon_def,
                     target_monster=target_monster,
                     distance=1,
@@ -1160,10 +1152,10 @@ class CombatArena:
         1357), so it is there however the fight ends."""
         self._reward_placed = True
         # A battle drops a chest on the ENCOUNTER CREATURE's overworld tile
-        # unless the creature has nochest or that tile's rule is unwalkable; a
+        # unless the creature has no_chest or that tile's rule is unwalkable; a
         # defeated pirate leaves a boardable frigate on the creature's tile
         # instead.
-        is_nochest = getattr(self.creature_def, "no_chest", False) or getattr(self.creature_def, "nochest", False)
+        is_nochest = getattr(self.creature_def, "no_chest", False)
         is_pirate = str(self.creature_tile).lower() == "pirate" or (
             self.creature_def is not None and getattr(self.creature_def, "name", "").lower() == "pirate"
         )

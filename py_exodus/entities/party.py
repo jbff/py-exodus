@@ -53,11 +53,6 @@ class PartyMember:
         object.__setattr__(self, "fled", fled)
         object.__setattr__(self, "combat_map_exit_direction", combat_map_exit_direction)
 
-    @property
-    def player(self) -> Character:
-        """Self-reference, so a member and a bare character read alike."""
-        return self.character
-
     def __getattr__(self, name: str) -> Any:
         return getattr(self.character, name)
 
@@ -124,7 +119,6 @@ class PartyMember:
 
         return True
 
-
     def heal(self, heal_type: object) -> bool:
         """Apply a healer service to this member.
 
@@ -179,7 +173,6 @@ class PartyMember:
 
         return True
 
-
     def to_dict(self) -> dict[str, Any]:
         """Serialize party member state."""
         d = self.character.to_dict()
@@ -192,10 +185,6 @@ class PartyMember:
 
 class Party:
     """Active player party (1-4 members) with coordinates, transport, and pooled resources."""
-
-    # A save keeps at most 8 dynamic monsters, the oldest first
-    # (write-time truncation only).
-    DYNAMIC_MONSTERS_SAVE_CAP = 8
 
     def __init__(
         self,
@@ -221,7 +210,6 @@ class Party:
         exodus_cards_status: int = 0,
         exodus_defeated: int = 0,
         dynamic_objects: list[dict[str, int]] | None = None,
-        dynamic_monsters: list[dict[str, int]] | None = None,
         objects_map_id: int = 0,
         whirlpool_return: tuple[int, int] | None = None,
         sosaria_objects: list[dict[str, int]] | None = None,
@@ -350,10 +338,6 @@ class Party:
         self.sosaria_objects: list[dict[str, int]] = (
             list(sosaria_objects) if sosaria_objects is not None else []
         )
-        # Dynamic monsters delta: up to 8 active monsters on Sosaria
-        self.dynamic_monsters: list[dict[str, int]] = (
-            list(dynamic_monsters) if dynamic_monsters is not None else []
-        )
 
         # The frigate most recently disembarked. Runtime-only. LairWare
         # ships have no hull, so this only tells autoplay which ship is its.
@@ -364,15 +348,7 @@ class Party:
         # T-13). Not saved.
         self.time_stopped: int = 0
 
-    # --- Aliases & Properties ---
-    @property
-    def moons(self) -> tuple[int, int]:
-        """Return celestial moon phases (trammel, felucca)."""
-        return getattr(self, "_moons", (0, 0))
-
-    @moons.setter
-    def moons(self, val: tuple[int, int]) -> None:
-        self._moons = val
+    # --- Properties ---
 
     @property
     def active_member(self) -> PartyMember | None:
@@ -380,24 +356,6 @@ class Party:
         if 0 <= self.active_member_index < len(self.members):
             return self.members[self.active_member_index]
         return None
-
-    @property
-    def active_player(self) -> int:
-        """Alias for active_member_index."""
-        return self.active_member_index
-
-    @active_player.setter
-    def active_player(self, val: int) -> None:
-        self.active_member_index = val
-
-    @property
-    def torchduration(self) -> int:
-        """Alias for torch_duration."""
-        return self.torch_duration
-
-    @torchduration.setter
-    def torchduration(self, val: int) -> None:
-        self.torch_duration = val
 
     @property
     def torches(self) -> int:
@@ -504,7 +462,6 @@ class Party:
         self.members.append(pm)
         return pm
 
-
     def get_member(self, index: int) -> PartyMember | None:
         """Get party member at index safely."""
         if 0 <= index < len(self.members):
@@ -525,13 +482,11 @@ class Party:
         elif self.active_member_index == p2:
             self.active_member_index = p1
 
-
     @property
     def living_members(self) -> list[PartyMember]:
         """The members who are alive: Good or Poisoned, not the dead or
         ashes (LairWare CheckAlive, UltimaMain.c:2895-2903)."""
         return [m for m in self.members if not m.is_disabled()]
-
 
     # --- Resources & Turn Actions ---
     @property
@@ -744,7 +699,6 @@ class Party:
         """Return True if all party members are dead."""
         return not self.is_anyone_alive()
 
-
     def kill_all(self) -> None:
         """Kill all party members, setting health to 0 and status to DEAD."""
         if debug.CHEATS.nohurt:
@@ -808,11 +762,6 @@ class Party:
             # LairWare PutSosaria (UltimaMisc.c:838-843) writes the whole map
             # grid, so every parked ship, horse and chest is saved: no cap.
             "dynamic_objects": list(self.dynamic_objects),
-            # Keep the OLDEST 8 entries at save time without mutating
-            # in-memory state.
-            "dynamic_monsters": list(
-                self.dynamic_monsters[: Party.DYNAMIC_MONSTERS_SAVE_CAP]
-            ),
             "objects_map_id": self.objects_map_id,
             "whirlpool_return": list(self.whirlpool_return) if self.whirlpool_return else None,
             "sosaria_objects": list(self.sosaria_objects),
@@ -867,7 +816,6 @@ class Party:
             # (autoplay too).
             exodus_defeated=0,
             dynamic_objects=data.get("dynamic_objects", p_data.get("dynamic_objects", [])),
-            dynamic_monsters=data.get("dynamic_monsters", p_data.get("dynamic_monsters", [])),
             objects_map_id=data.get("objects_map_id", 0),
             whirlpool_return=data.get("whirlpool_return"),
             sosaria_objects=data.get("sosaria_objects", []),

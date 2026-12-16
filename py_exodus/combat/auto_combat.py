@@ -201,7 +201,7 @@ def _is_poisonous(monster: CombatMonster) -> bool:
     definition = getattr(monster, "definition", None)
     if definition is None:
         return False
-    return bool(getattr(definition, "poisons", False) or getattr(definition, "poison", False))
+    return bool(getattr(definition, "poisons", False))
 
 
 # LairWare AutoCombat Sanctu (UltimaAutocombat.c:130-149): heal only a

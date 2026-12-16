@@ -205,7 +205,7 @@ def test_spawnmonster_never_on_the_gate(overworld, monkeypatch):
 
 def _exodus_party() -> tuple[Party, PartyMember]:
     m = _pm("Carder")
-    m.player.cards = [1, 1, 1, 1]
+    m.character.cards = [1, 1, 1, 1]
     return _party(m), m
 
 
@@ -273,7 +273,7 @@ def _castle_screen_factory(asset_mgr):
 
 def _card_party4() -> Party:
     members = [_pm(n) for n in ("Carder", "B", "C", "D")]
-    members[0].player.cards = [1, 1, 1, 1]
+    members[0].character.cards = [1, 1, 1, 1]
     return _party(*members)
 
 
@@ -359,7 +359,7 @@ def test_insert_card_stays_with_member():
     p, m = _exodus_party()
     scr = FinalScreen(party=p)
     assert scr.insert_card("love", member_idx=0, pos=(30, 12)) is True
-    assert m.player.cards == [1, 1, 1, 1]
+    assert m.character.cards == [1, 1, 1, 1]
     assert p.exodus_cards_status == 0x1
 
 
@@ -697,11 +697,11 @@ def _slotted_party() -> Party:
     from py_exodus.save_system import SaveSystem
 
     a, b = _pm("A"), _pm("B")
-    a.player.roster_slot, b.player.roster_slot = 1, 2
-    a.player.cards = [1, 1, 1, 1]
+    a.character.roster_slot, b.character.roster_slot = 1, 2
+    a.character.cards = [1, 1, 1, 1]
     p = _party(a, b)
     Path("saves").mkdir(exist_ok=True)
-    SaveSystem.save_roster([Character.from_dict(m.player.to_dict()) for m in p.members],
+    SaveSystem.save_roster([Character.from_dict(m.character.to_dict()) for m in p.members],
                            "saves/roster.json")
     return p
 

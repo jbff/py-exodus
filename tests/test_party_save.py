@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import struct
 import tempfile
 
 import pygame
@@ -308,9 +307,9 @@ def test_save_system_full_delta():
     p.moves = 142
 
     # Add dynamic objects (e.g. docked frigate, chest, horse left behind)
-    p.dynamic_objects.append({"tile_id": 16, "x": 10, "y": 15})  # docked frigate
-    p.dynamic_objects.append({"tile_id": 14, "x": 22, "y": 40})  # horse
-    p.dynamic_objects.append({"tile_id": 40, "x": 30, "y": 30})  # chest
+    p.dynamic_objects.append({"tile": "frigate", "x": 10, "y": 15})  # docked frigate
+    p.dynamic_objects.append({"tile": "horse", "x": 22, "y": 40})  # horse
+    p.dynamic_objects.append({"tile": "chest", "x": 30, "y": 30})  # chest
 
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
         tmp_name = f.name
@@ -336,7 +335,7 @@ def test_save_system_full_delta():
 
         # Verify dynamic objects round-trip
         assert len(loaded.dynamic_objects) >= 3
-        assert loaded.dynamic_objects[0]["tile_id"] == 16
+        assert loaded.dynamic_objects[0]["tile"] == "frigate"
         assert loaded.dynamic_objects[0]["x"] == 10
         assert loaded.dynamic_objects[0]["y"] == 15
     finally:
@@ -362,7 +361,6 @@ def test_legacy_save_pool_migration():
         "active_member_index": 0,
         "exodus_cards_status": 0,
         "dynamic_objects": [],
-        "dynamic_monsters": [],
         "members": [
             {
                 "name": "Hero",
@@ -465,16 +463,6 @@ def test_character_factory_and_aliases():
     assert c.int == 16
     c.wisdom = 8
     assert c.wis == 8
-
-    c.health = 120
-    assert c.hp == 120
-    c.max_health = 160
-    assert c.max_hp == 160
-
-    c.mana = 7
-    assert c.mp == 7
-    c.max_mana = 14
-    assert c.max_mp == 14
 
     # Factory validation failure
     with pytest.raises(ValueError):
@@ -1394,80 +1382,6 @@ def test_dynamic_objects_legacy_over_cap_load_unchanged(tmp_path):
     loaded = SaveSystem.load_game(path)
     assert loaded.dynamic_objects == legacy
 
-
-# --- dynamic_monsters save cap (item 25) -----------------------------------
-
-
-def _party_with_dynamic_monsters(n: int) -> Party:
-    p = Party()
-    p.add_member(_roster_char("Ariel"))
-    for i in range(n):
-        p.dynamic_monsters.append({"id": i, "tile": "orc", "x": 10 + i, "y": 40})
-    return p
-
-
-def test_dynamic_monsters_save_capped_at_8_oldest_kept():
-    """The saved dynamic-monster block is capped at 8,
-    keeping the OLDEST (first-appended) monsters and losing the newest.
-
-    Applied as a write-time truncation at the save boundary (party.to_dict)
-    without mutating party.dynamic_monsters in memory."""
-    assert Party.DYNAMIC_MONSTERS_SAVE_CAP == 8
-
-    p = _party_with_dynamic_monsters(12)
-    payload = p.to_dict()
-    monsters = payload["dynamic_monsters"]
-    assert len(monsters) == 8
-    assert [
-        {"id": i, "tile": "orc", "x": 10 + i, "y": 40} for i in range(8)
-    ] == monsters
-
-    # In-memory list untouched: write-time truncation only.
-    assert len(p.dynamic_monsters) == 12
-
-
-def test_dynamic_monsters_save_cap_roundtrip_through_save_system(tmp_path):
-    """A save write then load keeps exactly 8 of 12 monsters (oldest kept)."""
-    p = _party_with_dynamic_monsters(12)
-    path = tmp_path / "party.json"
-    SaveSystem.save_game(p, path)
-    loaded = SaveSystem.load_game(path)
-    assert len(loaded.dynamic_monsters) == 8
-    assert loaded.dynamic_monsters[0] == {"id": 0, "tile": "orc", "x": 10, "y": 40}
-    assert loaded.dynamic_monsters[-1] == {"id": 7, "tile": "orc", "x": 17, "y": 40}
-
-
-def test_dynamic_monsters_at_or_below_cap_roundtrip_unchanged(tmp_path):
-    """Regression: a save at/below the cap round-trips unchanged."""
-    for n in (0, 1, 7, 8):
-        p = _party_with_dynamic_monsters(n)
-        path = tmp_path / f"party_m{n}.json"
-        SaveSystem.save_game(p, path)
-        loaded = SaveSystem.load_game(path)
-        assert loaded.dynamic_monsters == [
-            {"id": i, "tile": "orc", "x": 10 + i, "y": 40} for i in range(n)
-        ], n
-
-
-def test_dynamic_monsters_legacy_over_cap_load_unchanged(tmp_path):
-    """Backward compat: an over-cap save still loads without truncating on
-    Party.from_dict or SaveSystem.load_game (write-time cap only)."""
-    import json as _json
-
-    legacy = [
-        {"id": i, "tile": "orc", "x": 10 + i, "y": 40}
-        for i in range(12)
-    ]
-    party_dict = _party_with_dynamic_monsters(0).to_dict()
-    party_dict["dynamic_monsters"] = legacy
-    path = tmp_path / "legacy_monsters_party.json"
-    path.write_text(_json.dumps(party_dict), encoding="utf-8")
-
-    p = Party.from_dict(party_dict)
-    assert p.dynamic_monsters == legacy
-
-    loaded = SaveSystem.load_game(path)
-    assert loaded.dynamic_monsters == legacy
 
 
 

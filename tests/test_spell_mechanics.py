@@ -388,7 +388,7 @@ def test_sequitu_exits_with_label_log(cleric_party):
 
 def test_sominae_sets_torchtime_250(cleric_party):
     state = _dungeon(cleric_party, z=2)
-    assert cleric_party.members[0].mp >= Spell.SOMINAE.mp_cost
+    assert cleric_party.members[0].mp >= Spell.SOMINAE.cost
     res = cast_spell(
         spell=Spell.SOMINAE,
         caster=cleric_party.members[0],

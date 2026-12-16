@@ -1065,7 +1065,7 @@ def test_search_gives_no_label_items_or_experience(asset_mgr):
     xp = m.exp
     _key(scr, pygame.K_s, "s")
     _key(scr, pygame.K_1, "1")
-    scr.text_log.cancel_prompt()
+    scr.text_log.handle_escape()
     assert m.cards[0] == 0
     assert m.exp == xp
 

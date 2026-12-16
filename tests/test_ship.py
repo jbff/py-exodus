@@ -253,9 +253,8 @@ class TestFrigateRendering:
         rect = pygame.Rect(half * tile_size, half * tile_size, tile_size, tile_size)
         return pygame.image.tobytes(surface.subsurface(rect), "RGBA")
 
-    @pytest.mark.parametrize("heading", list(Direction)[:4])
-    def test_frigate_twiddles_its_flag_whatever_the_heading(
-        self, overworld, sample_party, asset_mgr, monkeypatch, heading
+    def test_frigate_twiddles_its_flag(
+        self, overworld, sample_party, asset_mgr, monkeypatch
     ):
         from py_exodus.ui.renderer import WorldRenderer
 
@@ -270,7 +269,7 @@ class TestFrigateRendering:
             renderer.render_viewport(
                 surf, overworld.game_map, center_x=sample_party.x,
                 center_y=sample_party.y, anim_frame=anim_frame,
-                party=sample_party, heading=heading,
+                party=sample_party,
             )
             shots.append(self._center_tile_bytes(surf))
         assert shots[0] != shots[1] and shots[0] == shots[2]

@@ -1,6 +1,7 @@
 """2D World Viewport Renderer, Camera tracking, and Collision checking."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 import pygame
@@ -21,11 +22,8 @@ if TYPE_CHECKING:
     from py_exodus.world.map import GameMap
 
 
-def _avatar_frame(avatar_name: str, anim_frame: int, heading: Any) -> int:
-    """The party's tile frame. LairWare's ship faces one way and twiddles its
-    flag (TwiddleFlags), so the frigate animates like any other tile."""
-    return anim_frame
-
+#: How the party is drawn when it isn't on foot.
+_AVATARS = {Transport.SHIP: "frigate", Transport.HORSE: "horse"}
 
 # Plain ints: see assets._UNWALKABLE.
 _SNAKE = int(TileAttrib.SNAKE)
@@ -117,46 +115,14 @@ def can_move_to(
     return True
 
 
-def check_collision(
-    game_map: GameMap,
-    target_x: int,
-    target_y: int,
-    transport: Transport | str = Transport.FOOT,
-    party: Party | None = None,
-) -> bool:
-    """Check if movement into (target_x, target_y) results in a collision (is blocked)."""
-    return not can_move_to(
-        game_map,
-        target_x,
-        target_y,
-        transport=transport,
-        party=party,
-    )
-
-
-def _cell_of(thing: Any) -> tuple[int, int]:
-    """The map cell of a monster, person or object (dict or object form)."""
-    if isinstance(thing, dict):
-        return int(thing.get("x", 0)), int(thing.get("y", 0))
-    x = getattr(thing, "x", getattr(thing, "cx", getattr(thing, "currentX", 0)))
-    y = getattr(thing, "y", getattr(thing, "cy", getattr(thing, "currentY", 0)))
-    return int(x), int(y)
-
-
 def _occupied_cells(
-    game_map: GameMap, party: Party | None, kwargs: dict[str, Any]
+    game_map: GameMap, party: Party | None, monsters: Iterable[dict[str, Any]]
 ) -> set[tuple[int, int]]:
     """Cells holding a monster, person or object that the view draws."""
-    things: list[Any] = []
-    if party is not None and getattr(game_map, "id", 0) in (0, 13):
-        things.extend(objects_on(party, game_map))
-    if party is not None and hasattr(party, "dynamic_monsters"):
-        things.extend(party.dynamic_monsters)
-    for key in ("dynamic_objects", "objects", "dynamic_monsters", "monsters", "npcs"):
-        if kwargs.get(key):
-            things.extend(kwargs[key])
-    things.extend(game_map.npcs)
-    return {_cell_of(t) for t in things}
+    return {
+        *((t["x"], t["y"]) for t in (*objects_on(party, game_map), *monsters)),
+        *((p.x, p.y) for p in game_map.npcs),
+    }
 
 
 class WorldRenderer:
@@ -183,7 +149,9 @@ class WorldRenderer:
         party: Party | None = None,
         fov: set[tuple[int, int]] | None = None,
         dest_pos: tuple[int, int] = (0, 0),
-        **kwargs: Any,
+        monsters: Iterable[dict[str, Any]] = (),
+        moon_phase: int | None = None,
+        avatar: str | None = None,
     ) -> None:
         """Render the 11x11 tile window centered at (center_x, center_y).
 
@@ -192,7 +160,7 @@ class WorldRenderer:
         - Renders base terrain tiles with animation frame cycling.
         - Applies line-of-sight shading if game_map.no_line_of_sight is False.
         - Renders dynamic map objects (frigate, horse, chest) and NPCs.
-        - Renders active party avatar (foot, horse, or frigate).
+        - Renders the party at the centre: ``avatar``, else by its transport.
         """
         ox, oy = dest_pos
         half = self.viewport_tiles // 2  # 5 for 11x11
@@ -215,7 +183,7 @@ class WorldRenderer:
                 game_map,
                 center_x,
                 center_y,
-                occupied=_occupied_cells(game_map, party, kwargs),
+                occupied=_occupied_cells(game_map, party, monsters),
             )
 
         # 1. Render base terrain tiles
@@ -240,193 +208,52 @@ class WorldRenderer:
                 py = oy + row * self.tile_size
                 surface.blit(tile_surf, (px, py))
 
-        # Helper to convert map coordinates to viewport grid position (col, row)
-        def map_to_viewport(ex: int, ey: int) -> tuple[int, int] | None:
+        def draw(name: str, x: int, y: int, frame: int, seen_only: bool = True) -> None:
+            """Draw a sprite on a map cell, if the cell is in view."""
+            dx, dy = x - center_x, y - center_y
             if is_wrap:
-                dx = (ex - center_x + width // 2) % width - width // 2
-                dy = (ey - center_y + height // 2) % height - height // 2
-            else:
-                dx = ex - center_x
-                dy = ey - center_y
+                dx = (dx + width // 2) % width - width // 2
+                dy = (dy + height // 2) % height - height // 2
+            col, row = half + dx, half + dy
+            if not (0 <= col < self.viewport_tiles and 0 <= row < self.viewport_tiles):
+                return
+            if seen_only and fov is not None:
+                cell = (x % width, y % height) if is_wrap else (x, y)
+                if cell not in fov and (x, y) not in fov:
+                    return
+            surface.blit(
+                self.asset_manager.get_tile_surface(name, frame),
+                (ox + col * self.tile_size, oy + row * self.tile_size),
+            )
 
-            col = half + dx
-            row = half + dy
-            if 0 <= col < self.viewport_tiles and 0 <= row < self.viewport_tiles:
-                return col, row
-            return None
+        # 2. Parked ships and horses, and dropped chests. A parked frigate is
+        # one still frame: it must not cycle the ship's frames.
+        for obj in objects_on(party, game_map):
+            draw(obj["tile"], obj["x"], obj["y"], 0 if obj["tile"] == "frigate" else anim_frame)
 
-        # 2. Render dynamic map objects (ships, horses, chests)
-        dynamic_objs: list[Any] = []
-        if party is not None and getattr(game_map, "id", 0) in (0, 13):
-            dynamic_objs.extend(objects_on(party, game_map))
-        if kwargs.get("dynamic_objects"):
-            dynamic_objs.extend(kwargs["dynamic_objects"])
-        if kwargs.get("objects"):
-            dynamic_objs.extend(kwargs["objects"])
+        # 3. Monsters, then people
+        for mon in monsters:
+            draw(mon["tile_name"], mon["x"], mon["y"], anim_frame)
+        for npc in game_map.npcs:
+            draw(npc.tile_name, npc.x, npc.y, anim_frame)
 
-        for obj in dynamic_objs:
-            if isinstance(obj, dict):
-                ex = obj.get("x", 0)
-                ey = obj.get("y", 0)
-                tile_name = obj.get("tile_name") or obj.get("name")
-                if not tile_name and "tile_id" in obj:
-                    tile_name = self.asset_manager.get_tile_by_index(obj["tile_id"]).name
-                elif not tile_name and "tile" in obj:
-                    t = obj["tile"]
-                    tile_name = t.name if hasattr(t, "name") else str(t)
-            else:
-                ex = getattr(obj, "x", getattr(obj, "cx", 0))
-                ey = getattr(obj, "y", getattr(obj, "cy", 0))
-                t = getattr(obj, "tile", None)
-                if t is not None and hasattr(t, "name"):
-                    tile_name = str(t.name)
-                else:
-                    tile_name = str(t or "")
-
-            if not tile_name:
-                continue
-
-            grid_pos = map_to_viewport(ex, ey)
-            if grid_pos is None:
-                continue
-
-            col, row = grid_pos
-            # Check FOV visibility
-            if fov is not None:
-                check_x = ex % width if is_wrap else ex
-                check_y = ey % height if is_wrap else ey
-                if (check_x, check_y) not in fov and (ex, ey) not in fov:
-                    continue
-
-            obj_surf = self.asset_manager.get_tile_surface(tile_name, anim_frame)
-            # A dropped frigate is drawn as one still frame: it must not cycle
-            # the ship's 4 frames. "ship" is not a tile name.
-            if str(tile_name).lower() == "frigate":
-                obj_surf = self.asset_manager.get_tile_surface(tile_name, 0)
-            surface.blit(obj_surf, (ox + col * self.tile_size, oy + row * self.tile_size))
-
-        # 3. Render dynamic monsters
-        dynamic_monsters: list[Any] = []
-        if party is not None and hasattr(party, "dynamic_monsters"):
-            dynamic_monsters.extend(party.dynamic_monsters)
-        if kwargs.get("dynamic_monsters"):
-            dynamic_monsters.extend(kwargs["dynamic_monsters"])
-        if kwargs.get("monsters"):
-            dynamic_monsters.extend(kwargs["monsters"])
-
-        for mon in dynamic_monsters:
-            if isinstance(mon, dict):
-                ex = mon.get("x", 0)
-                ey = mon.get("y", 0)
-                tile_name = mon.get("tile_name") or mon.get("name")
-                if not tile_name and "tile_id" in mon:
-                    tile_name = self.asset_manager.get_tile_by_index(mon["tile_id"]).name
-            else:
-                ex = getattr(mon, "x", getattr(mon, "currentX", 0))
-                ey = getattr(mon, "y", getattr(mon, "currentY", 0))
-                t = getattr(mon, "tile_name", getattr(mon, "tile", ""))
-                tile_name = t.name if hasattr(t, "name") else str(t)
-
-            if not tile_name:
-                continue
-
-            grid_pos = map_to_viewport(ex, ey)
-            if grid_pos is None:
-                continue
-
-            col, row = grid_pos
-            if fov is not None:
-                check_x = ex % width if is_wrap else ex
-                check_y = ey % height if is_wrap else ey
-                if (check_x, check_y) not in fov and (ex, ey) not in fov:
-                    continue
-
-            mon_surf = self.asset_manager.get_tile_surface(tile_name, anim_frame)
-            surface.blit(mon_surf, (ox + col * self.tile_size, oy + row * self.tile_size))
-
-        # 4. Render map NPCs
-        npcs: list[Any] = list(game_map.npcs)
-        if kwargs.get("npcs"):
-            npcs.extend(kwargs["npcs"])
-
-        for npc in npcs:
-            ex = getattr(npc, "x", 0)
-            ey = getattr(npc, "y", 0)
-            tile_name = getattr(npc, "tile_name", None)
-            if not tile_name and hasattr(npc, "tile_def") and npc.tile_def:
-                tile_name = npc.tile_def.name
-
-            if not tile_name:
-                continue
-
-            grid_pos = map_to_viewport(ex, ey)
-            if grid_pos is None:
-                continue
-
-            col, row = grid_pos
-            if fov is not None:
-                check_x = ex % width if is_wrap else ex
-                check_y = ey % height if is_wrap else ey
-                if (check_x, check_y) not in fov and (ex, ey) not in fov:
-                    continue
-
-            npc_surf = self.asset_manager.get_tile_surface(tile_name, anim_frame)
-            surface.blit(npc_surf, (ox + col * self.tile_size, oy + row * self.tile_size))
-
-        # 5. Render the visible moongate. The caller passes the SLOW moon's
+        # 4. The visible moongate. The caller passes the SLOW moon's
         # phase as ``moon_phase`` (USER-DIRECTED GBC-RULES DEVIATION,
         # 2026-11-14): the gate is visible at site[slow] only and every other
         # site renders nothing (GBC funcs5.c:1134-1152; LW UltimaMisc.c:1511-
         # 1560; NES Bank0F MoonGateTbl:734-771).
-        moon_phase = kwargs.get("moon_phase")
-        if moon_phase is not None and game_map.moongates:
+        if moon_phase is not None:
             for gate in game_map.moongates:
                 if gate.phase == moon_phase:
-                    grid_pos = map_to_viewport(gate.x, gate.y)
-                    if grid_pos is not None:
-                        col, row = grid_pos
-                        gate_surf = self.asset_manager.get_tile_surface("moongate", anim_frame)
-                        surface.blit(gate_surf, (ox + col * self.tile_size, oy + row * self.tile_size))
+                    draw("moongate", gate.x, gate.y, anim_frame, seen_only=False)
 
-        # 6. Render active party avatar
+        # 5. The party. LairWare's ship faces one way and twiddles its flag
+        # (TwiddleFlags), so the frigate animates like any other tile.
         if party is not None:
-            # Avatar position: default to kwargs avatar_x/avatar_y if specified, otherwise center_x/center_y
-            av_x = kwargs.get("avatar_x", center_x)
-            av_y = kwargs.get("avatar_y", center_y)
-            grid_pos = map_to_viewport(av_x, av_y)
-            if grid_pos is not None:
-                col, row = grid_pos
-                avatar_name = kwargs.get("avatar_override")
-                if not avatar_name:
-                    if party.transport == Transport.SHIP:
-                        avatar_name = "frigate"
-                    elif party.transport == Transport.HORSE:
-                        avatar_name = "horse"
-                    else:
-                        avatar_name = "ranger"
-
-                heading = kwargs.get("heading")
-                avatar_surf = self.asset_manager.get_tile_surface(
-                    avatar_name,
-                    _avatar_frame(str(avatar_name), anim_frame, heading),
-                )
-                surface.blit(avatar_surf, (ox + col * self.tile_size, oy + row * self.tile_size))
-        elif kwargs.get("avatar_tile") or kwargs.get("avatar_name"):
-            av_name = str(kwargs.get("avatar_tile") or kwargs.get("avatar_name"))
-            av_surf = self.asset_manager.get_tile_surface(
-                av_name,
-                _avatar_frame(av_name, anim_frame, kwargs.get("heading")),
+            draw(
+                avatar or _AVATARS.get(party.transport, "ranger"),
+                center_x,
+                center_y,
+                anim_frame,
+                seen_only=False,
             )
-            surface.blit(av_surf, (ox + half * self.tile_size, oy + half * self.tile_size))
-
-
-    def check_collision(
-        self,
-        game_map: GameMap,
-        target_x: int,
-        target_y: int,
-        transport: Transport | str = Transport.FOOT,
-        party: Party | None = None,
-    ) -> bool:
-        """Helper to test collision."""
-        return check_collision(game_map, target_x, target_y, transport=transport, party=party)
