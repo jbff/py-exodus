@@ -1,7 +1,7 @@
 # Autoplay 2.0: needs and ways
 
 **Date:** 2026-12-16
-**Status:** design, for the user's approval. No code yet. Plans go on `master`; the code gets its own branch. Nothing here is for 1.0.
+**Status:** design, second draft, for the user's approval. Revised after an independent review the same day (section 12). No code yet. Plans go on `master`; the code gets its own branch, so nothing of 2.0 but the plans is in 1.0 or its `rc1` tag **(user)**.
 
 Text marked **(user)** was decided by the user. Text marked **(proposed)** is the writer's call, open to correction.
 
@@ -11,6 +11,8 @@ Today's autoplay wins: 566 of 600 games on 2026-12-15. It got there one rule at 
 
 The user's aim: "We build other nodes into our logic, but with it all an interconnected graph, not 1,000 competing special cases."
 
+**The rule for every change (user):** "I don't mind adding 'special cases' (more nodes) but I want to avoid at all costs adding 'special cases' (if/then spaghetti that jumps us out of our elegant hierarchicus)." A lesson goes in as a need, way, gate, cost or emergency in the tree's data. If it can only be an if/then in the planner, the model is missing something, and that is what gets fixed.
+
 ## 2. Goals
 
 1. **Simpler. (user)** This matters more than beating the old one's numbers. A few fewer wins is still a win if thousands of lines are gone and it plays cleanly.
@@ -18,7 +20,7 @@ The user's aim: "We build other nodes into our logic, but with it all an interco
 3. **One player. (user)** Walkthrough is discovery that starts with everything known.
 4. **Errands are finished. (user)**
 5. **Every turn has a reason that can be named**, passes included. **(user)**
-6. **Faster, if it comes.** A median walkthrough win takes 32,375 turns today and the fastest of 40 took 26,180. The user guesses about 18,000 is the floor.
+6. **Faster, if it comes.** A median walkthrough win takes 67,104 steps today and the fastest of 100 took 54,776. (On screen that is about 32,000 turns, but the turn counter stands still in dungeons, where a third of the steps are. The user guesses about 18,000 turns is the floor.)
 
 **Not goals:** changing any game rule; changing combat; neural nets or language models; matching the old autoplay move for move.
 
@@ -47,7 +49,9 @@ Five words cover it.
 A need has a test on the party (is it met?) and a list of kinds of way. There are two sorts.
 
 - **Earned:** once met, it stays met. Marks, Cards, Exotics, level 25, shrine stats, a clue heard, a place found.
-- **Packed:** it is used up. HP, MP, food, torches, keys, gems, gold. A packed need is checked **once, at the door**, when the errand that asks for it sets out. It is not checked again on every step.
+- **Packed:** it is used up. HP, MP, food, torches, keys, gems, gold, and everyone alive. A packed need is checked **once, at the door**, when the errand that asks for it sets out. It is not checked again on every step.
+
+Each need says whom it is about: everyone, everyone living, all but one, or any one member.
 
 The end of the quest is a need like any other: EXODUS has fallen.
 
@@ -59,7 +63,7 @@ A way says where it happens, what it needs first, what it costs, and what carrie
 |---|---|
 | HP | a healing fountain already found nearby; cast; rest; pay a healer |
 | Cure poison | a cure fountain; cast; pay a healer |
-| Gold | raid a dungeon's chests; hunt; sell spare gear |
+| Gold | raid a dungeon's chests; hunt; sell spare gear; take a chest in view |
 | Food | any known grocer |
 | Everyone alive | cast; pay a healer (which needs gold) |
 | Level | see Lord British (needs experience); experience needs fights: raid, clear or hunt |
@@ -68,15 +72,20 @@ A way says where it happens, what it needs first, what it costs, and what carrie
 
 A fountain shows how this stays simple **(user)**. It is one more way to heal. It is free, so it wins when it is near. When it is far or unknown it loses or is not on the list. It needs no rule of its own.
 
+**A way lists everything it yields.** A raid brings gold and experience, so one raid can serve both needs. **An errand is one outing:** one raid, one hunt, one trip to Ambrosia. Needs that take many outings, such as level 25, are met one errand at a time, with a fresh choice between them.
+
 ### 4.3 Cost
 
-Cost is in **turns**, the number the player sees. **(proposed)**
+Cost only chooses **between the ways to one need**. It never chooses between needs; the order of the tree does that (4.5).
 
-- Travel: the trip planner's estimate.
+Cost is in **steps**, every action autoplay takes, dungeon moves included. Turns will not do: they stand still in dungeons, and every raid would look free.
+
+- Travel: an estimate over the ground the party knows.
 - Doing it: a figure per way (a raid, a rest until healed).
-- Gold spent: the turns it takes this party to earn that much. A poor party finds paying dear and a rich one finds it cheap, with no separate rule for either.
+- Gold spent: a fixed price for each band of levels, taken from the recorded games. Real income swings too much from one raid to the next to be used live.
 - Unmet needs of the way: their own cheapest cost, added.
 - Danger: a way the party is too weak for is not dear, it is closed. Its gate says so.
+- Tiles near a squid, a known gremlin or a firing lane add to the cost of a route. They are not walls.
 
 All the figures live in one table, and the recorded games supply the first values.
 
@@ -93,33 +102,68 @@ Everything learned adds ways or crosses them off **(user)**:
 | It drinks from a fountain | heals: a way to heal. Poison: never drink there again |
 | It hears "dig on isles" | the Exotics can be looked for |
 
-**Walkthrough is a notebook filled in from the game's data before the first turn (user).** After that the two modes run the same code. Today's notebook already records most of this, and its save format is the starting point.
+**Walkthrough is a notebook filled in from the game's data before the first turn (user).** After that the two modes run the same code. Today's notebook records sightings, dungeons, fountains, Marks and clue lines. It does not record shops and healers, which is new work. Its save format is the starting point.
 
-**One wall holds it all up (proposed):** the planner is handed the party and the notebook, and never a game map. In discovery it cannot cheat, because it has nothing to cheat with. A test enforces this. Carrying out a way does use the screen, as a player's eyes do: the tiles and people in view.
+**One wall holds it all up (proposed):** the planner is handed the party and the notebook, and never a game map. In discovery it cannot cheat, because it has nothing to cheat with. A test enforces this. Today's trip planner reads the real map, so the planner's travel estimates need one that reads only what is known. Carrying out a way does use the screen, as a player's eyes do: the tiles and people in view.
 
 ### 4.5 Errands
 
 The party chooses only when it has no errand. Then:
 
-1. Start at "EXODUS has fallen" and collect the unmet needs that stand behind it.
-2. For each need that can be worked on, find its cheapest known way, counting that way's own needs.
-3. Take the cheapest of those. Ties go by the order in the tree.
-4. If it has unmet needs, the first of them becomes the errand, and so on down.
-5. Set out. At the door, check what it must have packed. If something is short, getting it becomes the errand and this one waits underneath.
+1. Work back from "EXODUS has fallen" and take **the first unmet need, in the order of the tree, that has an open way (user)**.
+2. Take its cheapest known way.
+3. If that way has unmet needs, the first of them becomes the errand, and so on down.
+4. At the door, add up everything that must be packed. What is short becomes **one shopping list with one total in gold**, and the party gets it all before setting out. Gold set aside for an errand may be spent on nothing else, except by an emergency.
+5. Set out, and finish.
 
-An errand ends when its need is met, when it fails, or when an emergency interrupts it. After an interruption the party goes back to it. A goal is never weighed again in the middle of one.
+An errand ends when its need is met, when its one outing is over, when it fails, or when an emergency interrupts it. After an interruption the party goes back to it. A goal is never weighed again in the middle of one.
 
-**When a way fails,** it rests until something it depends on changes: more gold, a new clue, a higher level, or a set number of turns. This one rule replaces the many separate cool-downs of today. Every errand also carries a turn budget, several times its estimate; running past it counts as failing. No loop can outlive that.
+**When a way fails,** it rests until something it depends on changes: more gold, a new clue, a higher level, or a set number of steps. This one rule replaces the many separate cool-downs of today. Every errand also carries a budget of steps, several times its estimate; running past it counts as failing. No loop can outlive that.
 
-**When needs go in a circle,** that way is closed for now. If raiding needs food, food needs gold and gold means raiding, the party falls back on a way with no needs, such as hunting near town. Every packed need must have one such way, however poor.
-
-**When one trip is not enough,** the way meets part of the need and the errand ends. The stats cost several trips to Ambrosia: each trip is one errand, and the next is chosen afresh.
-
-**When a game is loaded,** the party and the notebook are there but the errand is not. The planner chooses again.
+**The last resort is always a hunt** near a known town. It needs nothing, so it is always open. That settles needs that go in a circle (raiding needs food, food needs gold, gold means raiding) and a party whose every other way is resting.
 
 **When no way is known,** finding one out is the errand. That is all curiosity is.
 
-**Things by the roadside** such as a chest two steps away are short errands: allowed when the detour is small beside what it brings, and finished once begun.
+**When a game is saved,** its errands are saved with it. Loaded inside Ambrosia with half the gold spent, a party that chose afresh would find itself short and leave.
+
+### 4.6 Emergencies
+
+Only these interrupt **(proposed list)**, in this order. Each is a node: what sets it off, what ends it, and its ways.
+
+| Emergency | Set off by | Ended by | Ways |
+|---|---|---|---|
+| Under fire | in a lane or beside something dangerous | out of its reach, or it is dead | move on through; step out; engage |
+| About to die | HP below what the next fight here could take | HP filled to a higher line | the ways to heal |
+| Poisoned | the poison would kill before the errand ends | cured | the ways to cure |
+| Starving | food will not last to the nearest known grocer | food for the errand | the ways to get food |
+| No light | in a dungeon, dark, and none to make | light, or outside | leave |
+| Someone has died | a death, outside the final castle | everyone alive | the ways to raise (4.8) |
+| Pinned | every route closed for some turns | a route is open | walk through; engage |
+| Shut in | people block every way out | a way out | wait a few turns; bribe; fight |
+
+- **Two numbers, never one.** The line that sets it off is well short of the line that ends it, or a party heals one point, walks back in, and is stopped again.
+- **Only an emergency higher on the list may interrupt one lower down.** They cannot take turns.
+- The ways have gates like any others. Engaging needs the HP to take the blow; a healthy party moves on through and a hurt one steps out **(user's rulings of December, now nodes)**.
+
+In the user's example, two floors above the Mark with the healer dry and the weakest member at 40%: go to a known healing fountain on this level or one next to it; otherwise leave and heal outside; then come back for the Mark.
+
+A party that cannot meet the need at all carries on. It walks through the fire rather than starve beside it **(user)**.
+
+### 4.7 Taking the steps
+
+Below the errand is the part that presses the keys: routes, boarding, moongates, shop counters, chests and traps. It is given one order and picks only the next step. It makes no choices about fighting, fleeing, healing or spending; those are nodes. If it cannot get on, the errand fails and the planner chooses again.
+
+**Waiting is a way like the others.** It has a place, a cost and a named end: the moongate opens, Dawn rises, MP reaches 20. There is no other kind of pass.
+
+### 4.8 When someone dies
+
+"Death of one member often spirals, especially because it's often the healer who dies first" **(user)**. In the six older sets 102 of 134 wiped parties had someone dead for 300 steps or more, and 80 of those never held 500 gold again.
+
+- **Everyone alive is packed for every dungeon and sea errand.** Until then those doors are closed, raids included **(user)**.
+- **A death inside a dungeon** sets off the emergency: the party leaves.
+- **Short of the gold, the party stays near a town with a healer and hunts for it (user).** The hunt's place is the nearest known healer's town. What it earns is set aside for the raising; only an emergency may spend it.
+- **The way to a healer is never barred by this gate,** so a party that loses someone overseas can still come home.
+- It may still fail. "It's safer than a dungeon excursion" **(user)**.
 
 ### 4.6 Emergencies
 
@@ -147,12 +191,14 @@ Starting values come from today's numbers. The user expects this to be the hard 
 
 | Before | Earned | Packed |
 |---|---|---|
-| Mark of Kings | level 5, one member may lag | 10 torches, food for the trip |
-| Other dungeon Marks | level for the floor (9 for the deepest) | 30 torches, full HP and MP |
-| Digging up the Exotics | a ship | food |
+| A hunt | nothing; which monsters it takes on depends on level | nothing |
+| A raid | level for the floors it goes to | everyone alive, torches and food for the floors, HP |
+| Mark of Kings | gear from the shops, level 5 (all but one member) | everyone alive, 10 torches, food for the trip |
+| Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches, full HP, MP enough to heal with |
+| Digging up the Exotics | Mark of Kings, a ship | everyone alive, food |
 | Dawn's wizard (discovery) | level 12 | 1,000 gold for the guards |
-| Ambrosia | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, keys, 4,500 gold for stats |
-| Setting out for Exodus | level 25 **(user)**, the shrine stats bought | 200 food each |
+| Ambrosia | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, 4,500 gold for stats, keys for the shrines and one for the way out |
+| Setting out for Exodus | level 25 **(user)**, the shrine stats bought | everyone alive, 200 food each |
 | Entering the castle | Marks, Cards, Exotics, the snake passed | full HP and MP **(user)** |
 
 Gates are data in the tree, so changing one means changing a number, and a set of games says whether it helped.
@@ -161,7 +207,7 @@ Gates are data in the tree, so changing one means changing a number, and a set o
 
 The tree is one data file. Each node has an id, a label, a sentence about it, what it needs (all of these, any one of those), its sort (earned, packed or learned) and its gates. It starts from the 51 boxes of the published quest tree, plus the strength and supply nodes.
 
-Three things read it: the planner, the game's screen, and the published drawing. The party panel shows the live chain: "Walking to the fountain, to heal, for the Mark of Fire."
+The planner and the game's screen read it. The published drawing can follow once it plays. The party panel shows the live chain: "Walking to the fountain, to heal, for the Mark of Fire."
 
 ## 7. What is kept, learned and left
 
@@ -171,7 +217,14 @@ Three things read it: the planner, the game's screen, and the published drawing.
 - The user's rulings, gathered into one short list in the plan: no town fights except Dawn and a prisoner shut in; every dropped chest is picked up short of an emergency; a dungeon visit takes the gold it passes; a healthy party crosses a firing lane and moves on; and so on.
 - Every traced failure, as a small test position the new autoplay must get out of: pinned by a squid, the dungeon door, the frigate that never comes, the healer and the dig site taking turns, Dawn with no gold.
 
-**Left:** `controller.py`, the goal ladder in `planner.py`, and `discovery.gate`. The new code is written from this design with those files closed. They are opened afterwards, to ask what was forgotten.
+**Borrowed for a while:** the small routines of the old controller that only press keys (walking a planned route, waiting by a moongate, boarding, working a shop counter, getting through a crowd), so the planner can be tried in real games early. The user allows it "if you think it's safe, and won't infect our logic". It is safe only within these walls:
+
+- The big routines are **not** borrowed. `_step_town`, `_step_overworld`, `_step_2d`, `_step_dungeon` and `_destination_for` choose goals as they go. Nor is anything that chooses to fight, flee, heal or spend.
+- Everything borrowed is called from **one file**, by a list of names. A test fails if 2.0 reads the old goals, runs the old controller's step, or calls an old routine not on the list.
+- Each is read before it goes on the list. One that turns out to decide something is rewritten instead.
+- The list only shrinks, and it is empty before the change-over.
+
+**Left:** `controller.py` as a whole, the goal ladder in `planner.py`, and `discovery.gate`. The planner is written from this design with those files closed. They are opened afterwards, to ask what was forgotten.
 
 ## 8. How we will know
 
@@ -179,11 +232,12 @@ Judged on totals and medians over the six sets of 100 (both modes, three kinds o
 
 | | Today (2026-12-15) | Wanted **(proposed)** |
 |---|---|---|
-| Deciding code (controller, planner, discovery, dungeon raid and knowledge) | about 10,200 lines | under 3,000 |
+| Deciding code and key-pressing code together (controller, planner, discovery, dungeon raid and knowledge) | about 10,200 lines | planner under 1,500, key-pressing under 3,000 |
 | Wins | 566 of 600 | within about 5 in 100 of it in every set |
-| Median walkthrough win, the user's party | 32,375 turns | no slower |
-| Goal changes in a won walkthrough game | 126 | under half |
-| Turns with no named reason | not counted | none |
+| Median walkthrough win, the user's party | 67,104 steps | no slower |
+| Errands dropped with neither a failure nor an emergency | not counted | none |
+| Passes with no named reason | not counted | none |
+| If/then rules for one place, seed or monster in the planner | many | none |
 
 The same seed must still replay the same game.
 
@@ -191,18 +245,19 @@ The same seed must still replay the same game.
 
 Each stage ends with something to look at, and the user decides whether to go on.
 
-1. **On paper.** The tree file, the notebook and the planner, with no hands. Run it over the recorded walkthrough games and see what it would have chosen at each point, and why. Discovery recordings lack the notebook, so they need new ones.
-2. **The opening.** It plays from a new party to the Mark of Kings. This is the hardest test of the gates: 21 of the 31 wipes had nobody above level 5.
+1. **On paper.** The tree file, the notebook and the planner, pressing no keys. The recorded games supply the cost table; they hold too little (no torches, gems, experience, stats or notebook) to test the planner. That is done with a small simulation that plays supplies and errands from a new party to the end, in both modes, and with the old stuck positions set up by hand. It must never loop, stall or leave the party without a reason.
+2. **The opening.** It plays real games from a new party to the Mark of Kings, with the borrowed routines. This tests the hunt, the emergencies and what follows a death: 21 of the 31 wipes had nobody above level 5.
 3. **The whole walkthrough.** Three sets.
 4. **Discovery.** The same code with an empty notebook. Three sets.
-5. **The change-over.** When the user is content, 2.0 becomes the autoplay and the old one is deleted. Until then the old one stays the default and the new one is an option.
+5. **The change-over.** When nothing is borrowed any more and the user is content, 2.0 becomes the autoplay and the old one is deleted. Until then the old one stays the default and the new one is an option.
 
 The old autoplay gets bug fixes only while this goes on.
 
 ## 10. Risks
 
 - **The costs could be wrong enough to make silly choices.** Stage 1 shows that before any game is played.
-- **Finishing errands could kill a party that should have turned back.** The emergency list is where that gets settled, so it must stay short and be tested by itself.
+- **Finishing errands could kill a party that should have turned back.** The emergency list is where that gets settled. It has eight entries and should grow slowly; each is tested by itself.
+- **The borrowed routines could outstay their welcome.** The one file, the test and the shrinking list are there for that.
 - **Searching has no known cost.** Nobody can say how long an unheard clue will take. Searches get a plain estimate and a budget, and the recordings correct them.
 - **The hands are a large part of the old controller:** counters, locked doors, ships, crowds. Rewriting them will take longer than the planner. Simplicity has to be defended there too.
 - **The level 25 and stats gates set the pace.** In the recorded games every quest item was in hand at about half the game. If 2.0 is to be faster, the gain is in how gold and levels are earned, and perhaps in those gates.
@@ -210,3 +265,7 @@ The old autoplay gets bug fixes only while this goes on.
 ## 11. Left to the builder
 
 Names and file layout, the form of the tree file, how turn costs are first estimated, how the note taker's facts are stored, and how the test positions are saved.
+
+## 12. What the review changed
+
+An independent reviewer read the first draft against the code and the recordings on 2026-12-16. Its verdict: build it, with changes. Taken from it: cost in steps instead of turns; the order of the tree, not cost, picks the need; fight-or-flee choices as emergency nodes; one shopping total with gold set aside; everyone alive as a gate; one outing per errand; a fixed gold price by level; two numbers for each emergency; errands saved with the game; a simulation for stage 1; and better targets.
