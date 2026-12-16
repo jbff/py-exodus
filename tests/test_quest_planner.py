@@ -458,6 +458,125 @@ def test_a_way_with_no_place_rests_where_the_party_stood(p, t, full):
     assert p.now(replace(v, at=Spot(0, 30, 20)), full).way == "capture"
 
 
+def test_a_closed_way_does_not_shut_what_waited_for_it(p, full):
+    """No ship to be had here, so no dig; but the isles did nothing wrong,
+    and a little farther on both are asked for again."""
+    v = grown(gold=5000, at=Spot(0, 20, 20))
+    for step in range(12):
+        v = replace(v, at=Spot(0, 20 + 3 * step, 20))
+        assert p.now(v, full).way == "capture" and ways(p)[0] == "dig", step
+        p.over("failed", v, full, 20)
+        assert "dig" not in (p.now(v, full).way, *ways(p))  # not on this square
+        p.errands.clear()
+
+
+@pytest.mark.parametrize(
+    "place, gold, first",
+    [(None, 460, "buy_torches"), ("healer", 460, "buy_torches"), ("oracle", 610, "pub_line")],
+    ids=("no place", "a place", "a place not known"),
+)
+def test_a_waiting_way_that_closed_is_not_offered_again_on_the_spot(t, c, full, place, gold, first):
+    """The rest before the trip, made to want torches here, costs more than
+    it was given, and no gold can be earned. The trip goes on without it, but
+    it is open again a step away."""
+    fire, rest = t.ways["touch_fire"], t.ways["rest"]
+    more = {
+        "touch_fire": replace(fire, pack=(Ask("hp", 100, "living"), Ask("keys", 8))),
+        "rest": replace(rest, spot=place, pack=(*rest.pack, Ask("torches", 40))),
+        "pay_heal": replace(t.ways["pay_heal"], cost="ambrosia"),  # the dearer way
+    }
+    needs = {
+        **t.needs,
+        "gold": replace(t.needs["gold"], ways=()),
+        "learn": replace(t.needs["learn"], ways=("pub_line",)),
+        "hp": replace(t.needs["hp"], ways=("rest", "pay_heal")),
+    }
+    book = Book()
+    for fact in FACTS:
+        book.learn(fact)
+    for kind in ("town", "rod:fire", "healer", "guild", "pub"):
+        book.add(kind, full.spots(kind)[0])
+    p = Planner(replace(t, needs=needs, ways={**t.ways, **more}), c)
+    v = replace(hurt_by_a_fountain(), at=Spot(0, 49, 34), gold=gold, keys=0)
+    p.now(v, book)
+    assert ways(p) == ["touch_fire", "rest", first]
+    v = replace(v, torches=0, keys=5)
+    p.over("done", v, book, 100)
+    p.now(v, book)
+    assert ways(p) == ["touch_fire", "pay_heal"]
+    p.errands.clear()
+    p.now(replace(v, at=Spot(0, 49, 35)), book)
+    assert ways(p) == ["touch_fire", "rest", first]
+
+
+def test_gates_come_before_the_shopping(p, full):
+    """The ship before the food for the voyage, though food is short too."""
+    v = replace(grown(level=5), members=everyone(grown(level=5), food=90).members)
+    p.now(v, full)
+    assert ways(p) == ["dig", "capture"]
+
+
+def test_an_errand_keeps_the_place_it_was_given(p, full):
+    """A nearer shop is no reason to change it."""
+    v = view(gold=0)
+    p.now(v, full)
+    assert ways(p) == ["buy_gear", "hunt"]
+    shop = p.errands[0].spot
+    far = replace(v, gold=400, at=Spot(0, *p.costs.gate(Spot(8, 0, 0))))
+    p.over("done", far, full, 100)
+    e = p.now(far, full)
+    assert (e.way, e.spot) == ("buy_gear", shop)
+    assert Planner(p.tree, p.costs).now(far, full).spot != shop
+
+
+def test_the_budget_is_for_the_place_it_is_done_at(p, full):
+    """The hunt beside the healer, from the far side of the land: not the
+    nearest town's."""
+    book = Book()
+    book.add("town", Spot(0, 49, 58))
+    book.add("town", Spot(0, 34, 16))
+    book.add("healer", Spot(YEW, 48, 10))
+    v = view(dead=(0,), at=Spot(0, 49, 50))
+    e = p.now(v, book)
+    assert (e.way, e.spot.map_id) == ("hunt", YEW)
+    assert e.budget == 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("hunt", 1))
+
+
+def test_an_emergency_looks_for_no_place_among_the_errands_it_interrupted(p, full):
+    """Gear was to be bought in a town with a grocer; the party is at Yew's."""
+    p.now(view(), full)
+    town = p.errands[0].spot.map_id
+    assert ways(p) == ["buy_gear", "hunt"] and town in services.GROCERS and town != YEW
+    e = p.now(view(food=(10,) * 4, gold=1000, at=Spot(0, 34, 16)), full)
+    assert (e.way, e.spot.map_id) == ("grocer", YEW)
+
+
+def test_old_rests_are_forgotten(p, full):
+    v = view(gold=600)
+    p.now(v, full)
+    p.over("failed", v, full, 10)
+    p.now(v, full)
+    assert len(p.to_dict()["resting"]) == 1
+    p.over("failed", v, full, 2000)
+    assert len(p.to_dict()["resting"]) == 1
+
+
+def test_steps_counted_on_an_errand_that_waits_cannot_hold_the_party_up(t, c, full):
+    """Ticks between two errands go to the one now on top. Here they are
+    within what it had from afar, and over what it has at its door."""
+    p, v = Capped(t, c), view()
+    p.now(v, full)
+    assert ways(p) == ["buy_gear", "hunt"]
+    waiting = p.errands[0]
+    first = waiting.spot
+    near = replace(v, gold=400, at=Spot(0, *c.gate(first)))
+    p.over("done", near, full, 100)
+    p.tick(waiting.budget)
+    e = p.now(near, full)
+    assert waiting.out and waiting.spent > waiting.budget
+    assert (e.way, e.spent) == ("buy_gear", 0) and e.spot != first
+
+
 # --- emergencies ------------------------------------------------------------------
 
 

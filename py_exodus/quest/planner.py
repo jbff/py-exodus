@@ -74,8 +74,9 @@ class Planner:
         self.costs = costs
         self.errands: list[Errand] = []  # the last is being done
         self._clock = 0
-        # Where a way failed: the book's changes, level, gold and clock then.
-        self._rests: dict[tuple[str, Spot], tuple[int, int, int, int]] = {}
+        # (way, spot, whether that is only where the party stood) -> the book's
+        # changes, level, gold and clock when it failed.
+        self._rests: dict[tuple[str, Spot, bool], tuple[int, int, int, int]] = {}
         # Emergencies being served, each over a lower one, and how many
         # errands were waiting when it set in.
         self._served: list[tuple[Emergency, int]] = []
@@ -95,8 +96,10 @@ class Planner:
         The loop must end. A pass that chooses sends out an errand in the
         same pass, with all that wait for it, and that errand is returned
         unless a higher emergency sends out its own on top, of which there
-        are only so many. Every other pass takes an errand or an emergency
-        off the stack and puts nothing on."""
+        are only so many, or it had waited and is over its budget already
+        (ticks between two errands go to the one that waits). Every other
+        pass, like the one that ends such an errand, takes an errand or an
+        emergency off the stack and puts nothing on."""
         self._look(view, book)
         if not self._unmet(Ask(self.tree.root)):
             return None
@@ -146,7 +149,7 @@ class Planner:
             "errands": [asdict(e) for e in self.errands],
             "served": [[e.id, depth] for e, depth in self._served],
             "clock": self._clock,
-            "resting": [[way, spot, *rest] for (way, spot), rest in self._rests.items()],
+            "resting": [[*key, *rest] for key, rest in self._rests.items()],
         }
 
     def from_dict(self, d: dict) -> None:
@@ -154,7 +157,7 @@ class Planner:
         by_id = {e.id: e for e in self.tree.emergencies}
         self._served = [(by_id[name], depth) for name, depth in d["served"]]
         self._clock = d["clock"]
-        self._rests = {(way, _spot(spot)): tuple(rest) for way, spot, *rest in d["resting"]}
+        self._rests = {(way, _spot(spot), stood): tuple(rest) for way, spot, stood, *rest in d["resting"]}
 
     # --- the stack of errands ---
     def _alarm(self) -> bool:
@@ -235,8 +238,7 @@ class Planner:
             errand = Errand(plan.way, ask.need, None, 0, emergency=serving)
             self.errands.append(errand)
         way = self.tree.ways[plan.way]
-        if errand.spot != plan.spot:
-            errand.spot = self._at_a_post(way) or plan.spot
+        errand.spot = self._at_a_post(way) or plan.spot
         test = self.tree.test_of(ask) if ask.need in self.tree.needs else None
         errand.amount = test.at_least if test else 0
         errand.budget = self._budget(self._steps(way, errand.spot))
@@ -250,15 +252,17 @@ class Planner:
         self._send(lack, first)
 
     def _fail(self) -> None:
-        """The last errand ends, and its way rests: at the spot in the book
-        or, if it has none, at the square where the party stands."""
+        """The last errand ends. If it was out, its way rests at the spot in
+        the book. If it waited, the place did nothing wrong: like a way with
+        no spot, it rests only while the party stands where it does."""
         errand = self.errands.pop()
-        way, spot = self.tree.ways[errand.way], errand.spot or self._view.at
-        if errand.spot and spot not in self._known(way):
+        way, spot = self.tree.ways[errand.way], errand.spot if errand.out else None
+        if spot and spot not in self._known(way):
             # Perhaps done inside a place the book knows by its gate.
             gate = Spot(SOSARIA, *self.costs.gate(spot))
             spot = gate if gate in self._known(way) else spot
-        self._rests[way.id, spot] = (self._book.changes, self._level, self._view.gold, self._clock)
+        stand = (self._book.changes, self._level, self._view.gold, self._clock)
+        self._rests[way.id, spot or self._view.at, spot is None] = stand
         self._rests = {k: rest for k, rest in self._rests.items() if self._clock < rest[3] + REST_STEPS}
         self._look(self._view, self._book)
 
@@ -309,7 +313,7 @@ class Planner:
         look, known = None, self._known(way)
         near = math.inf if way.near is None else way.near
         free = [s for s in known if not self._resting(way, s) and self._travel(s) <= near]
-        if free or (not known and way.near is None and not self._resting(way, None)):
+        if not self._resting(way, None) and (free or (not known and way.near is None)):
             spot = self._nearest(free)
             learn = [] if known and self._book.knows(*way.knows) else [LEARN]
             needs = [*learn, *filter(self._unmet, way.needs)]
@@ -438,8 +442,9 @@ class Planner:
         return self._travel(spot) + self.costs.do(way.cost, self._level)
 
     def _resting(self, way: Way, spot: Spot | None) -> bool:
-        """At ``spot`` or, for a way with none, where the party stands."""
-        changes, level, gold, clock = self._rests.get((way.id, spot or self._view.at), (-1, 0, 0, 0))
+        """At ``spot`` or, with none, while the party stands where it does."""
+        key = (way.id, spot or self._view.at, spot is None)
+        changes, level, gold, clock = self._rests.get(key, (-1, 0, 0, 0))
         same = (changes, level) == (self._book.changes, self._level)
         return same and self._view.gold < gold + REST_GOLD and self._clock < clock + REST_STEPS
 
