@@ -408,3 +408,6 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
 - **C64 (SHP4 $951A):** after `Here you are may it serve you well!` the visit ends; the weapon shop (SHP3 $9534) asks `Your interest?-` again.
 - **LairWare (UltimaMisc.c shop case 4):** both shops ask again (`goto shop4`).
 - **Ruled (user 2026-12-09):** "if weapon loops, armor should too; even if diverges from c64". Both shops ask again. Closed.
+
+## 21. The grocer's second question (filed 2026-12-16)
+- **Open, tiny:** asked for more food than a member can hold (9,999), the grocer says "Not enough room!" and asks "How many?-" again. The first time the answer is a typed number; the second time it takes a single digit (`vendor_dialog.py`, the `full` tag). Not checked against the C64 or LairWare yet.
