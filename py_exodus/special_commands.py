@@ -145,6 +145,7 @@ def do_steal(
             for npc in game_map.npcs:
                 if str(getattr(npc, "tile_name", "")).lower() == "guard":
                     npc.movement = "ATTACK_AVATAR"
+                    npc.turned = True
         cue(sfx.FAIL)  # UltimaMain.c:2272-2273
         # No Alarm: LairWare's own sound (user ruling 2026-12-01).
         return [WATCH_OUT]

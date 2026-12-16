@@ -560,6 +560,7 @@ class TownScreen(BaseScreen):
             for person in self.game_map.npcs:
                 if getattr(person, "tile_index", -1) in (18, 19):
                     person.movement = "ATTACK_AVATAR"
+                    person.turned = True
         if self.asset_mgr is None:
             return
         from py_exodus.screens.combat_screen import CombatScreen

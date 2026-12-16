@@ -105,6 +105,9 @@ class MapNpc:
     movement: str = "FIXED"
     conversation: str | None = None
     vendor: Any | None = None
+    #: A theft's alarm or a fight in town has set them on the party. A
+    #: reading aid for autoplay's eyes: no rule reads it.
+    turned: bool = field(default=False, compare=False)
 
 
 @dataclass

@@ -3,21 +3,22 @@ player can tell from the screen and nothing more."""
 import copy
 import random
 
+import pygame
 import pytest
 
 from py_exodus.constants import Direction, Status, Transport
 from py_exodus.hands.eyes import look
+from py_exodus.hands.keyboard import press
 from py_exodus.screens.book import BookScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.screens.final import FinalScreen
 from py_exodus.screens.roster_screen import RosterScreen
 from py_exodus.screens.town import TownScreen
 from py_exodus.state_machine import StateMachine
-from py_exodus.world.field_of_view import in_sight
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
-BRITISH, EXODUS, DEVIL, MOON = 1, 2, 7, 5
+BRITISH, EXODUS, MOON, GREY, DEVIL, DEATH_GULCH, DAWN = 1, 2, 5, 6, 7, 10, 11
 OPEN = ("grass", "brush", "floor")
 
 
@@ -164,12 +165,55 @@ def test_a_person_behind_a_wall_is_not_in_sight(play):
     assert named(look(play.sm), "guard")
 
 
-def test_the_eyes_see_the_squares_the_drawing_draws(play):
+def painted(sight, assets, avatar):
+    """The map view as the picture alone tells it."""
+    surface = pygame.Surface((176, 176))
+
+    def put(name, x, y):
+        dx, dy = x - sight.x + 5, y - sight.y + 5
+        if sight.map_id == 0:
+            dx, dy = dx % 64, dy % 64
+        surface.blit(assets.get_tile_surface(name, 0), (dx * 16, dy * 16))
+
+    for (x, y), name in sight.seen.items():
+        put(name, x, y)
+    for f in sight.figures:
+        put(f.name, f.x, f.y)
+    put(avatar, sight.x, sight.y)
+    return pygame.image.tobytes(surface, "RGB")
+
+
+def drawn(screen):
+    """The map view as the game draws it."""
+    screen.anim_frame = 0
+    surface = pygame.Surface((320, 200))
+    screen.render(surface)
+    return pygame.image.tobytes(surface.subsurface((0, 0, 176, 176)), "RGB")
+
+
+@pytest.mark.parametrize("at", [(45, 19), (10, 50), (30, 30), (20, 5), (0, 0), (63, 40)])
+def test_the_picture_is_what_the_game_draws_on_sosaria(play, at):
     world = play.screen
-    for x, y in ((45, 19), (10, 50), (30, 30), (20, 5)):
-        play.party.x, play.party.y = x, y
-        drawn = in_sight(world.game_map, x, y, play.party, world.map_creatures())
-        assert set(look(play.sm).seen) == {(a % 64, b % 64) for a, b in drawn}
+    x, y = play.party.x, play.party.y = at
+    world.creatures = [monster("orc", (x + 2) % 64, (y - 3) % 64), monster("dragon", (x - 4) % 64, y)]
+    world.whirlpool.x, world.whirlpool.y = (x + 1) % 64, (y + 4) % 64
+    play.party.dynamic_objects = [{"tile": "frigate", "x": (x - 1) % 64, "y": (y - 2) % 64}]
+    assert painted(look(play.sm), play.asset_mgr, "ranger") == drawn(world)
+
+
+def test_a_monster_on_a_mountain_hides_nothing_in_either(play):
+    world = play.screen
+    (x, y), beyond = behind_a(world.game_map, "mountains")
+    play.party.x, play.party.y = x, y
+    world.creatures = [monster("orc", x, y - 1)]
+    s = look(play.sm)
+    assert beyond in s.seen and painted(s, play.asset_mgr, "ranger") == drawn(world)
+
+
+@pytest.mark.parametrize("map_id, at", [(BRITISH, (32, 55)), (BRITISH, (48, 40)), (MOON, (30, 30)), (MOON, (2, 2))])
+def test_the_picture_is_what_the_game_draws_in_a_town(play, map_id, at):
+    screen = town(play, map_id, *at)
+    assert painted(look(play.sm), play.asset_mgr, "ranger") == drawn(screen)
 
 
 def test_sosaria_is_wrapped_onto_the_map(play):
@@ -236,8 +280,89 @@ def test_people_in_a_town(play):
     figures = {f.name: f for f in look(play.sm).figures}
     assert figures["merchant"].shop and not figures["guard"].shop
     assert not any(f.hostile or f.lord_british for f in figures.values())
-    npcs["guard"].movement = "ATTACK_AVATAR"
-    assert named(look(play.sm), "guard")[0].hostile
+
+
+@pytest.mark.parametrize("map_id, who, at", [
+    (DEVIL, "merchant", (11, 13)),
+    *((DEATH_GULCH, "merchant", at) for at in ((16, 54), (16, 9), (52, 30), (52, 35))),
+    (DAWN, "merchant", (42, 21)),
+    (DAWN, "merchant", (40, 21)),
+    (GREY, "thief", (40, 42)),
+    (BRITISH, "thief", (48, 44)),
+])
+def test_who_will_attack_looks_peaceful_on_arrival(play, map_id, who, at):
+    """``at`` is where the map has them; the arrival's turn moves them."""
+    screen = town(play, map_id)
+    attacker = next(n for n in screen.game_map.npcs if (n.start_x, n.start_y) == at)
+    assert (attacker.tile_name, attacker.movement) == (who, "ATTACK_AVATAR")
+    screen.avatar_x, screen.avatar_y = attacker.x, attacker.y + 1
+    (f,) = [f for f in look(play.sm).figures if (f.x, f.y) == (attacker.x, attacker.y)]
+    assert f.name == who and not f.hostile
+
+
+def beside_a_guard(play):
+    """In Moon, with a peaceful guard and a fighter next to the party."""
+    screen = town(play, MOON, 30, 30)
+    guard, fighter = person(screen, "guard"), person(screen, "fighter")
+    screen.game_map.npcs = [guard, fighter]
+    fighter.movement = "FIXED"
+    for dx, dy in ((0, 0), (0, -1), (-1, 0), (1, 0), (2, 0), (3, 0)):
+        screen.game_map.set_tile(30 + dx, 30 + dy, play.asset_mgr.get_tile_by_name("floor"))
+    guard.x, guard.y = 33, 30
+    fighter.x, fighter.y = 30, 29
+    assert not any(f.hostile for f in look(play.sm).figures)
+    return screen
+
+
+def test_a_failed_theft_turns_the_guards_and_only_them(play):
+    screen = beside_a_guard(play)
+    for _ in range(60):
+        for key in ("s", "1", "left"):
+            press(play.sm, key)
+        if "WATCH OUT!" in screen.text_log.history:
+            break
+        assert not named(look(play.sm), "guard")[0].hostile
+    s = look(play.sm)
+    assert named(s, "guard")[0].hostile and not named(s, "fighter")[0].hostile
+
+
+def test_a_fight_in_town_turns_the_guards(play):
+    screen = beside_a_guard(play)
+    for m in play.party.members:
+        m.hp = m.max_hp = 9000
+    press(play.sm, "a")
+    press(play.sm, "up")
+    fight = play.screen
+    assert look(play.sm).place == "fight"
+    fight.auto_combat = True
+    for _ in range(60 * 600):
+        play.sm.update(1 / 60)
+        if fight.arena.is_finished:
+            break
+    assert fight.arena.is_victory
+    for _ in range(60 * 10):  # the fight closes itself, and a turn is run
+        if play.screen is screen:
+            break
+        play.sm.update(1 / 60)
+    s = look(play.sm)
+    assert s.place == "town" and named(s, "guard")[0].hostile
+
+
+def test_on_ambrosia_what_looks_harmless_is_not_hostile(play):
+    world = play.screen
+    world.map_id = 13
+    world._load_world_map()
+    for tile, hostile in (("horse", False), ("jester", False), ("daemon", True)):
+        c = next(c for c in world.creatures if c["tile_name"] == tile)
+        play.party.x, play.party.y = c["x"], c["y"]
+        assert {f.hostile for f in named(look(play.sm), tile)} == {hostile}
+
+
+@pytest.mark.parametrize("tile", ["thief", "fighter", "wizard", "pirate"])
+def test_whoever_roams_sosaria_is_a_monster(play, tile):
+    """The Book of Lore has them all among its monsters."""
+    play.screen.creatures = [monster(tile, 46, 19)]
+    assert named(look(play.sm), tile)[0].hostile
 
 
 def test_a_monster_that_stands_still_is_still_a_monster(play):

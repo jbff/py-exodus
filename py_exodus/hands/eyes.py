@@ -23,6 +23,9 @@ MONSTERS = frozenset({*DUNGEON_MONSTERS, "pirate", "serpent", "squid"})
 #: Things a "person" of the game can be drawn as: the Castle of Death's hidden
 #: monsters. To a player they are the floor, the grass and a chest.
 _THINGS = frozenset({"floor", "grass", "chest"})
+#: What roams the surface and looks as peaceful as it does in a town. The rest
+#: of those out there are all among the Book of Lore's monsters.
+_HARMLESS = frozenset({"whirlpool", "horse", "jester"})
 _LORD_BRITISH = 19  # his tile
 
 _PLACES: dict[type, Place] = {OverworldScreen: "surface", TownScreen: "town", DungeonScreen: "dungeon"}
@@ -36,7 +39,7 @@ class Figure:
     name: str
     x: int
     y: int
-    hostile: bool = False  # a monster, or a person who is attacking
+    hostile: bool = False  # a monster by its looks, or a person seen to turn on the party
     shop: bool = False
     lord_british: bool = False
 
@@ -149,9 +152,8 @@ def _in_view(screen: Any, x: int, y: int) -> tuple[tuple[Figure, ...], dict[tupl
     for m in monsters:
         if (m["x"], m["y"]) in seen:
             name = m["tile_name"]
-            # All that roam the surface attack; in a town it is a horse or
-            # ship of the party's.
-            hostile = name != "whirlpool" if surface else name in MONSTERS
+            # In a town it is a horse or ship of the party's.
+            hostile = surface and name not in _HARMLESS
             figures.append(Figure(name, m["x"], m["y"], hostile))
     for p in game_map.npcs:
         if (p.x, p.y) not in seen:
@@ -170,7 +172,7 @@ def _person(p: Any) -> Figure:
         p.tile_name,
         p.x,
         p.y,
-        hostile=p.movement == "ATTACK_AVATAR" or p.tile_name in MONSTERS,
+        hostile=p.turned or p.tile_name in MONSTERS,
         shop=p.vendor is not None,
         lord_british=p.tile_index == _LORD_BRITISH,
     )
