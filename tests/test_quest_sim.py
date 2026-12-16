@@ -533,6 +533,26 @@ def test_a_shop_behind_a_door_is_not_known_before_the_door_is_opened():
     assert sim.Game(0, False).book.spots("oracle")
 
 
+@pytest.mark.parametrize("way, need", (("grocer", "food"), ("pub_line", "learn"), ("oracle_line", "learn")))
+def test_a_shop_behind_a_door_takes_a_key(way, need):
+    """One a visit, as a town is as it was each time one comes back."""
+    g = sim.Game(0, False)
+    kind = g.planner.tree.ways[way].spot
+    behind = next(s for s in g.book.spots(kind) if s in sim.world().behind)
+    for spot in (behind, *[s for s in g.book.spots(kind) if s not in sim.world().behind][:1]):
+        for keys in (0, 2):
+            g.at, g.ship, g.party.keys, g.party.gold = spot, True, keys, 900
+            g.party.members[0].food = 0
+            g.notes.clear()
+            g._heard = dict.fromkeys(g._heard, 0)
+            opens = keys or spot != behind
+            end = finish(g.outing(errand(way, need, spot, amount=100, set_aside=900)), g)
+            assert need == "learn" or (end == "done") == bool(opens), (spot, keys)
+            assert (g.party.gold < 900) == bool(opens)
+            assert g.party.keys == keys - (1 if keys and spot == behind else 0)
+            assert any("no key" in n for n in g.notes) == (not opens)
+
+
 def test_a_town_with_only_a_shop_behind_its_doors_is_locked_too(monkeypatch):
     yew = next(s for s in sim.world().book.spots("town") if sim.world().maps[s.x, s.y] == discovery.YEW_MAP)
     grocer = next(s for s in sim.world().book.spots("grocer") if s.map_id == discovery.YEW_MAP)

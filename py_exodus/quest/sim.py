@@ -635,8 +635,20 @@ class Game:
             self.notes.append("levels now " + " ".join(str(m.level) for m in self.party.members))
         return raised > 0
 
+    def _lets_in(self, e: Errand) -> bool:
+        """A shop behind a locked door takes a key at every visit."""
+        if e.spot not in world().behind:
+            return True
+        if not self.party.keys:
+            self.notes.append("no key to the shop's door")
+            return False
+        self.party.keys -= 1
+        return True
+
     def _buy(self, e: Errand) -> Iterator[int]:
         yield from self._work("town")
+        if not self._lets_in(e):
+            return False
         way, view = self.planner.tree.ways[e.way], self.view()
         if not way.buys:
             return self._gear()
@@ -951,6 +963,8 @@ class Game:
         """The next lines, in order, as far as the gold set aside goes; all
         of them heard, there is no more to be had anywhere."""
         yield from self._work("town")
+        if not self._lets_in(e):
+            return False
         lines, left = world().lines[kind], max(e.set_aside, 0)
         while self._heard[kind] < len(lines):
             price, facts = lines[self._heard[kind]]
@@ -969,12 +983,6 @@ class Game:
         return (yield from self._buy_lines("pub", e))
 
     def _oracle_line(self, e: Errand) -> Iterator[int]:
-        if self.at.map_id == discovery.CASTLE_MAP:  # behind a locked door
-            if not self.party.keys:
-                self.notes.append("no key to the oracle's door")
-                yield from self._work("town")
-                return False
-            self.party.keys -= 1
         return (yield from self._buy_lines("oracle", e))
 
     def _pray(self, e: Errand) -> Iterator[int]:
