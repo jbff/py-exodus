@@ -627,7 +627,7 @@ class Game:
             self._hand_round(n)
         else:
             setattr(self.party, e.need, getattr(self.party, e.need) + n)
-        self.notes.append(f"bought {n} {way.buys}")
+        self.notes.append(f"bought {n} {way.buys if n == 1 or e.need == 'food' else e.need}")
         return n > 0
 
     def _hand_round(self, rations: int = 0) -> None:

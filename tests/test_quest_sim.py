@@ -176,9 +176,11 @@ def test_a_purchase_goes_up_to_the_amount_and_the_gold():
     g.party.gold = 1000
     assert finish(g.outing(errand("buy_torches", "torches", guild, amount=10)), g) == "done"
     assert g.party.torches == 10 and g.party.gold == 1000 - 60
+    assert g.notes[-1] == "bought 10 torches"
     g.party.gold = 60
     assert finish(g.outing(errand("buy_keys", "keys", guild, amount=8)), g) == "done"
     assert g.party.keys == 1 and g.party.gold == 10
+    assert g.notes[-1] == "bought 1 key"
 
 
 def test_one_key_is_kept_for_the_way_out_of_ambrosia():
