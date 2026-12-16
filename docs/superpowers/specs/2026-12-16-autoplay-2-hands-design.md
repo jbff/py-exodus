@@ -1,6 +1,6 @@
 # Autoplay 2.0: the hands
 
-Status: draft for the user's approval, 2026-12-16. Goes with
+Status: approved by the user, 2026-12-16. Goes with
 [the design of Autoplay 2.0](2026-12-16-autoplay-2-design.md). It replaces that
 design's "Borrowed for a while" (section 7), its stages 2 to 5 (section 9) and
 the two risks about borrowed routines and the size of the hands (section 10).
@@ -81,7 +81,7 @@ seldom on the screen. The hands have what a player has:
 
 | | From | Holds |
 |---|---|---|
-| The map in the head | the notebook | Land, water, towns, dungeons, gates, shops: what does not move. Walkthrough: all of it from the start. Discovery: only squares that have been in sight, and only shops in towns that have been entered |
+| The map in the head | the notebook | Land, water, towns, dungeons, gates, shops: what does not move. Walkthrough: all of it from the start. Discovery: only squares that have been in sight, and every shop of each town that has been entered |
 | Last seen | the notebook | Our own parked ship or horse: where it was left. It may be gone |
 | Now | the eyes | Monsters, pirates, the whirlpool, people: only while in sight. In both modes |
 
@@ -179,7 +179,7 @@ and a recorded game must replay key for key.
 
 | File | Verdict |
 |---|---|
-| `services.py` (which town sells what), the clue table, the tracer, the batch runner, the moments, party making | Stay: facts and tools. The shop list is the truth, so neither planner nor hands read it: it fills the walkthrough notebook at the start, and in discovery a shop is written down only once the party has been in that town and seen it |
+| `services.py` (which town sells what), the clue table, the tracer, the batch runner, the moments, party making | Stay: facts and tools. The shop list is the truth, so neither planner nor hands read it: it fills the walkthrough notebook at the start, and in discovery entering a town writes down all its shops at once (user, 2026-12-16: "if you've ever entered yew, you know there's a grocer"). Nobody talks to a merchant just to find out what they sell |
 | `nav.py`, `trip.py`, `threats.py`, `equipment.py` | **New.** They mix facts with choices: the trip planner decides to capture a ship, the threat code decides where to flee |
 | Dungeon sight, the note-taker | **New,** on top of the eyes |
 | `controller.py`, the old planner, `discovery.gate`, raids, subgoals | Not used |
