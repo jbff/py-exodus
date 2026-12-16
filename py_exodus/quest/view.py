@@ -212,6 +212,11 @@ def shortfall(view: View, test: Test) -> int:
     return sum(gaps[: max(0, len(gaps) - slack)])
 
 
+def heads(view: View, test: Test) -> int:
+    """How many of the living fall short of the bar."""
+    return sum(m.alive and _member_value(m, test.measure, test.at_least) < test.at_least for m in view.members)
+
+
 def measure(view: View, test: Test) -> bool:
     return shortfall(view, test) == 0
 

@@ -19,7 +19,7 @@ from typing import Iterable, NamedTuple
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import SOSARIA, Costs
 from py_exodus.quest.tree import Ask, Emergency, Tree, Way
-from py_exodus.quest.view import Spot, View, measure, shortfall
+from py_exodus.quest.view import Spot, View, heads, measure, shortfall
 
 LAST_RESORT = "hunt"  # when every way is closed
 GOLD = "gold"
@@ -403,7 +403,8 @@ class Planner:
         else:
             price = sum(a.at_least for a in look.gold)
         brings, outings = self._outings(way, ask)
-        cost = outings * steps + self.costs.gold_steps(price, self._level)
+        visits, fees = (1, heads(self._view, self.tree.test_of(ask))) if way.each else (outings, 1)
+        cost = visits * steps + self.costs.gold_steps(price * fees, self._level)
         if cost >= limit:
             return None
         below = path | {way.id}

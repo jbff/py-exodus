@@ -56,6 +56,7 @@ class Way:
     # A party at the counter with gold to spare buys on, up to this. For the
     # routine that carries it out: no choice depends on it.
     stock: int | None = None
+    each: bool = False  # one outing does, at its price for every member short
 
 
 @dataclass(frozen=True)
@@ -186,6 +187,8 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
     if way.stock is not None and (way.buys is None or type(way.stock) is not int):
         raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
+    if way.each and (way.each is not True or not any(a.need == "gold" and a.at_least for a in way.pack)):
+        raise ValueError(f"{way.id}: 'each' is true or left out, for a way with a price of its own")
 
 
 def _check_emergency(tree: Tree, e: Emergency) -> None:

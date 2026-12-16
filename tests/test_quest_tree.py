@@ -553,6 +553,8 @@ def _set(*keys, value):
         (_set("ways", "grocer", "buys", value=None), "grocer.*buys"),
         (_set("ways", "pay_heal", "buys", value="food"), "pay_heal.*buys"),
         (_set("ways", "pay_heal", "stock", value=5), "pay_heal.*stock"),
+        (_set("ways", "rest_heal", "each", value=True), "rest_heal.*each"),
+        (_set("ways", "pay_heal", "each", value=2), "pay_heal.*each"),
         (_set("ways", "grocer", "stock", value="150"), "grocer.*stock"),
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),

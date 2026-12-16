@@ -224,7 +224,7 @@
   "pay_heal": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["shared"]],
-   "pack": [["gold", 200]],
+   "pack": [["gold", 200]], "each": true,
    "yields": ["hp"]
   },
   "cure_fountain": {
