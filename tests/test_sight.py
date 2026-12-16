@@ -9,8 +9,7 @@ import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.entities.party import Party
-from py_exodus.ui.renderer import _occupied_cells
-from py_exodus.world.field_of_view import compute_fov, sight_mask
+from py_exodus.world.field_of_view import compute_fov, occupied_cells, sight_mask
 from py_exodus.world.map import GameMap, MapNpc
 
 FOREST, MOUNTAINS, WALL, VOID, GRASS = 6, 8, 0x46, 0x48, 2
@@ -211,5 +210,5 @@ def test_renderer_passes_monsters_people_and_objects_as_occupied(asset_mgr):
     party = Party()
     party.dynamic_objects = [{"tile": "chest", "x": 1, "y": 2}]
     party.objects_map_id = m.id
-    cells = _occupied_cells(m, party, [{"x": 7, "y": 8}])
+    cells = occupied_cells(m, party, [{"x": 7, "y": 8}])
     assert cells == {(7, 8), (1, 2), (3, 4)}

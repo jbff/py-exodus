@@ -12,7 +12,7 @@ from py_exodus.constants import (
     TileAttrib,
     Transport,
 )
-from py_exodus.world.field_of_view import compute_fov
+from py_exodus.world.field_of_view import in_sight
 from py_exodus.world import tile_effects
 from py_exodus.entities.party import objects_on
 
@@ -115,16 +115,6 @@ def can_move_to(
     return True
 
 
-def _occupied_cells(
-    game_map: GameMap, party: Party | None, monsters: Iterable[dict[str, Any]]
-) -> set[tuple[int, int]]:
-    """Cells holding a monster, person or object that the view draws."""
-    return {
-        *((t["x"], t["y"]) for t in (*objects_on(party, game_map), *monsters)),
-        *((p.x, p.y) for p in game_map.npcs),
-    }
-
-
 class WorldRenderer:
     """Renders 11x11 tile viewport (176x176 pixels) for world, city, and combat maps."""
 
@@ -179,12 +169,7 @@ class WorldRenderer:
         # original keeps monsters, people and objects in the map grid, so
         # their cells hide nothing whatever terrain lies under them.
         if fov is None and not game_map.no_line_of_sight:
-            fov = compute_fov(
-                game_map,
-                center_x,
-                center_y,
-                occupied=_occupied_cells(game_map, party, monsters),
-            )
+            fov = in_sight(game_map, center_x, center_y, party, monsters)
 
         # 1. Render base terrain tiles
         for row in range(self.viewport_tiles):

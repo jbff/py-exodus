@@ -11,6 +11,7 @@ packages = [
     "py_exodus.autoplay",
     "py_exodus.combat",
     "py_exodus.entities",
+    "py_exodus.hands",
     "py_exodus.quest",
     "py_exodus.screens",
     "py_exodus.ui",

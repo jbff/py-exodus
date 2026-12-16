@@ -19,11 +19,13 @@ standing in forest does not block. Callers pass those cells as ``occupied``.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from py_exodus.constants import VIEWPORT_TILES
+from py_exodus.entities.party import objects_on
 
 if TYPE_CHECKING:
+    from py_exodus.entities.party import Party
     from py_exodus.world.map import GameMap
 
 # The tiles DrawMap treats as blocking, by shifted tile value
@@ -126,3 +128,21 @@ def compute_fov(
         if not is_hidden:
             add_tile(x, y)
     return visible
+
+
+def occupied_cells(
+    game_map: GameMap, party: Party | None, monsters: Iterable[dict[str, Any]]
+) -> set[tuple[int, int]]:
+    """Cells holding a monster, person or object that the view draws."""
+    return {
+        *((t["x"], t["y"]) for t in (*objects_on(party, game_map), *monsters)),
+        *((p.x, p.y) for p in game_map.npcs),
+    }
+
+
+def in_sight(
+    game_map: GameMap, x: int, y: int, party: Party | None, monsters: Iterable[dict[str, Any]] = ()
+) -> set[tuple[int, int]]:
+    """What the party at (x, y) sees of the map, as it is drawn and as
+    autoplay's eyes read it (``compute_fov``'s cells)."""
+    return compute_fov(game_map, x, y, occupied=occupied_cells(game_map, party, monsters))

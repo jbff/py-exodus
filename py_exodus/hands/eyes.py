@@ -1,0 +1,201 @@
+"""One picture of the game, made new before every key: what a player can tell
+from the screen, and nothing more. It remembers nothing and decides nothing.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, Literal
+
+from py_exodus.entities.party import objects_on
+from py_exodus.screens.combat_screen import CombatScreen
+from py_exodus.screens.dungeon_screen import DungeonScreen
+from py_exodus.screens.overworld import OverworldScreen
+from py_exodus.screens.town import TownScreen
+from py_exodus.world.dungeon import DUNGEON_MONSTERS
+from py_exodus.world.field_of_view import in_sight
+
+Place = Literal["surface", "town", "dungeon", "fight", "other"]
+
+#: Those that are monsters by their looks, whatever they are doing.
+MONSTERS = frozenset({*DUNGEON_MONSTERS, "pirate", "serpent", "squid"})
+#: Things a "person" of the game can be drawn as: the Castle of Death's hidden
+#: monsters. To a player they are the floor, the grass and a chest.
+_THINGS = frozenset({"floor", "grass", "chest"})
+_LORD_BRITISH = 19  # his tile
+
+_PLACES: dict[type, Place] = {OverworldScreen: "surface", TownScreen: "town", DungeonScreen: "dungeon"}
+_REACH = 5  # squares drawn each way from the party
+
+
+@dataclass(frozen=True)
+class Figure:
+    """A person, a monster or a craft in sight. ``name`` is its tile's."""
+
+    name: str
+    x: int
+    y: int
+    hostile: bool = False  # a monster, or a person who is attacking
+    shop: bool = False
+    lord_british: bool = False
+
+
+@dataclass(frozen=True)
+class Member:
+    level: int
+    hp: int
+    max_hp: int
+    gold: int
+    food: int
+    alive: bool
+    rising: bool  # Lord British would raise them now
+
+
+@dataclass(frozen=True)
+class Sight:
+    """In a fight, and under the Book, the position is that of the map
+    beneath; with no map beneath, ``map_id`` is -1."""
+
+    place: Place
+    map_id: int
+    x: int
+    y: int
+    level: int  # in a dungeon, counted from 0
+    facing: str | None  # in a dungeon
+    waiting: str  # BaseScreen.waiting
+    question: str | None  # the open prompt's tag
+    figures: tuple[Figure, ...]
+    #: Each square in sight and the tile drawn there, whoever stands on it.
+    seen: Mapping[tuple[int, int], str]
+    craft: str  # "foot", "horse", "ship"
+    members: tuple[Member, ...]
+    turn: int  # moves outside dungeons
+    over: bool  # won, or everyone dead
+
+
+def look(sm: Any) -> Sight:
+    """The picture of the game as it is now. It changes nothing."""
+    screen = sm.current_screen
+    place = _place(screen)
+    under = next((s for s in reversed(sm.screen_stack) if _place(s) in _PLACES.values()), None)
+    party = getattr(screen, "party", None) or getattr(under, "party", None)
+    map_id, x, y, level, facing = _where(under)
+    figures, seen = _in_view(screen, x, y) if place in ("surface", "town") else ((), {})
+    waiting = "closed" if screen is None else screen.waiting
+    return Sight(
+        place=place,
+        map_id=map_id,
+        x=x,
+        y=y,
+        level=level,
+        facing=facing,
+        waiting=waiting,
+        question=screen.text_log.prompt_tag if waiting == "question" else None,
+        figures=figures,
+        seen=MappingProxyType(seen),
+        craft="foot" if party is None else party.transport.value,
+        members=() if party is None else tuple(_member(m) for m in party.members),
+        turn=0 if party is None else party.moves,
+        over=party is not None
+        and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
+    )
+
+
+def _place(screen: Any) -> Place:
+    for kind, place in _PLACES.items():
+        if isinstance(screen, kind):
+            return place
+    return "fight" if isinstance(screen, CombatScreen) else "other"
+
+
+def _where(screen: Any) -> tuple[int, int, int, int, str | None]:
+    """Map, x, y, level and facing on a map's screen: each kind keeps them
+    under its own names."""
+    if screen is None:
+        return -1, 0, 0, 0, None
+    if isinstance(screen, DungeonScreen):
+        at = screen.state
+        return screen.dungeon_map.id, at.x, at.y, at.z, at.dir.name.lower()
+    map_id = -1 if screen.game_map is None else screen.game_map.id
+    if isinstance(screen, TownScreen):
+        return map_id, screen.avatar_x, screen.avatar_y, 0, None
+    return map_id, screen.party.x, screen.party.y, 0, None
+
+
+def _in_view(screen: Any, x: int, y: int) -> tuple[tuple[Figure, ...], dict[tuple[int, int], str]]:
+    """Who is in sight, and the squares in sight, on the surface or in a town."""
+    game_map, party = screen.game_map, screen.party
+    if game_map is None:
+        return (), {}
+    surface = isinstance(screen, OverworldScreen)
+    monsters = screen.map_creatures() if surface else screen.creatures
+    wide, high = game_map.width, game_map.height
+    # On a map that wraps, the cells come both wrapped and not.
+    seen = {
+        (cx, cy): game_map.get_tile(cx, cy).name
+        for cx, cy in in_sight(game_map, x, y, party, monsters)
+        if 0 <= cx < wide and 0 <= cy < high
+    }
+    figures = []
+    for thing in objects_on(party, game_map):
+        at = thing["x"], thing["y"]
+        if at not in seen:
+            continue
+        if thing["tile"] == "chest":
+            seen[at] = "chest"
+        else:
+            figures.append(Figure(thing["tile"], *at))
+    for m in monsters:
+        if (m["x"], m["y"]) in seen:
+            name = m["tile_name"]
+            # All that roam the surface attack; in a town it is a horse or
+            # ship of the party's.
+            hostile = name != "whirlpool" if surface else name in MONSTERS
+            figures.append(Figure(name, m["x"], m["y"], hostile))
+    for p in game_map.npcs:
+        if (p.x, p.y) not in seen:
+            continue
+        if p.tile_name in _THINGS:
+            seen[p.x, p.y] = p.tile_name
+        else:
+            figures.append(_person(p))
+    if surface:
+        _add_gate(seen, game_map, x, y, screen.trammel_phase)
+    return tuple(figures), seen
+
+
+def _person(p: Any) -> Figure:
+    return Figure(
+        p.tile_name,
+        p.x,
+        p.y,
+        hostile=p.movement == "ATTACK_AVATAR" or p.tile_name in MONSTERS,
+        shop=p.vendor is not None,
+        lord_british=p.tile_index == _LORD_BRITISH,
+    )
+
+
+def _add_gate(seen: dict[tuple[int, int], str], game_map: Any, x: int, y: int, phase: int) -> None:
+    """The moongate that stands now. The game draws it even where a mountain
+    hides its square."""
+    for gate in game_map.moongates:
+        if gate.phase == phase:
+            dx, dy = gate.x - x + _REACH, gate.y - y + _REACH
+            if game_map.border_behavior == "wrap":
+                dx, dy = dx % game_map.width, dy % game_map.height
+            if 0 <= dx <= 2 * _REACH and 0 <= dy <= 2 * _REACH:
+                seen[gate.x, gate.y] = "moongate"
+
+
+def _member(m: Any) -> Member:
+    alive = not m.is_disabled()
+    return Member(
+        level=m.level,
+        hp=m.hp,
+        max_hp=m.max_hp,
+        gold=m.gold,
+        food=m.food,
+        alive=alive,
+        rising=alive and m.lord_british_refusal() is None,
+    )
