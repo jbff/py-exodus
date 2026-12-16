@@ -25,8 +25,8 @@ GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
 LEARN = Ask("learn")  # what an unknown fact or place comes down to
 
-#: A way that failed rests this many times the steps of doing it, and never
-#: more than these, or until this much more gold.
+#: A way that failed rests this many times the errand's estimate, and never
+#: more than these steps, or until this much more gold.
 REST_TIMES, REST_STEPS, REST_GOLD = 10, 2000, 500
 #: An errand may take this many times its estimate, and never less than this.
 BUDGET_TIMES, BUDGET_LEAST = 4, 200
@@ -37,13 +37,17 @@ class Errand:
     way: str
     need: str  # or, for an emergency met by ways of its own, the emergency
     spot: Spot | None
-    budget: int  # steps, for this one outing
+    steps: int  # this one outing's estimate, there and done
     amount: int = 0  # the bar its need has to reach: buy up to this
     spent: int = 0
     set_aside: int = 0  # gold no other errand may count on
     emergency: str | None = None  # the one it is done for
     out: bool = False  # it has passed its door
     inside: int | None = None  # the map it was interrupted in, if not Sosaria
+
+    @property
+    def budget(self) -> int:
+        return max(BUDGET_LEAST, BUDGET_TIMES * self.steps)
 
 
 class _Look(NamedTuple):
@@ -77,7 +81,7 @@ class Planner:
         self.errands: list[Errand] = []  # the last is being done
         self._clock = 0
         # (way, spot, whether that is only where the party stood) -> the book's
-        # changes, level, gold and clock when it failed.
+        # changes, level and gold when it failed, and the clock when it has rested.
         self._rests: dict[tuple[str, Spot, bool], tuple[int, int, int, int]] = {}
         # Emergencies being served, each over a lower one, and how many
         # errands were waiting when it set in.
@@ -203,7 +207,7 @@ class Planner:
         way = self.tree.ways[LAST_RESORT]
         look = self._look_at(way)
         spot = look.spot if look else self._nearest(self._known(way))
-        self.errands.append(Errand(way.id, self.tree.root, spot, self._budget(self._steps(way, spot)), out=True))
+        self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
 
     def _go_on(self) -> None:
         """An errand that waited is the last again: it sets out, or sends the
@@ -252,7 +256,7 @@ class Planner:
         errand.spot = self._at_a_post(way) or plan.spot
         test = self.tree.test_of(ask) if ask.need in self.tree.needs else None
         errand.amount = test.at_least if test else 0
-        errand.budget = self._budget(self._steps(way, errand.spot))
+        errand.steps = self._steps(way, errand.spot)
         errand.out = not plan.needs and not plan.shop
         errand.set_aside = 0 if plan.needs else plan.gold
         if errand.out:
@@ -273,19 +277,17 @@ class Planner:
             # Perhaps done inside a place the book knows by its gate.
             gate = Spot(SOSARIA, *self.costs.gate(spot))
             spot = gate if gate in self._known(way) else spot
-        stand = (self._book.changes, self._level, self._view.gold, self._clock)
+        until = self._clock + min(REST_STEPS, REST_TIMES * errand.steps)
+        stand = (self._book.changes, self._level, self._view.gold, until)
         if errand.out or not self._resting(way, None):
             self._rests[way.id, spot or self._view.at, spot is None] = stand
-        self._rests = {k: rest for k, rest in self._rests.items() if self._clock < rest[3] + REST_STEPS}
+        self._rests = {k: rest for k, rest in self._rests.items() if self._clock < rest[3]}
         self._look(self._view, self._book)
 
     def _base(self) -> int:
         """How many errands wait for the emergency being served to be over.
         It owes them nothing: not their gold, their places or their ways."""
         return self._served[-1][1] if self._served else 0
-
-    def _budget(self, steps: int) -> int:
-        return max(BUDGET_LEAST, BUDGET_TIMES * steps)
 
     # --- emergencies ---
     def _set_off(self, e: Emergency) -> bool:
@@ -457,10 +459,9 @@ class Planner:
     def _resting(self, way: Way, spot: Spot | None) -> bool:
         """At ``spot`` or, with none, while the party stands where it does."""
         key = (way.id, spot or self._view.at, spot is None)
-        changes, level, gold, clock = self._rests.get(key, (-1, 0, 0, 0))
+        changes, level, gold, until = self._rests.get(key, (-1, 0, 0, 0))
         same = (changes, level) == (self._book.changes, self._level)
-        steps = min(REST_STEPS, REST_TIMES * self.costs.do(way.cost, self._level))
-        return same and self._view.gold < gold + REST_GOLD and self._clock < clock + steps
+        return same and self._view.gold < gold + REST_GOLD and self._clock < until
 
 
 def _spot(values: Iterable[int] | None) -> Spot | None:

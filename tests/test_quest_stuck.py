@@ -77,7 +77,7 @@ def run(p: Planner, v: View, book: Book, answer: Answer, errands: int = ERRANDS)
         there = replace(there, members=tuple(replace(m, food=max(0, m.food - meals)) for m in v.members))
         known = book.changes
         result, after = answer(e, there)
-        rest = min(REST_STEPS, REST_TIMES * p.costs.do(cost, level))
+        rest = min(REST_STEPS, REST_TIMES * steps)
         log.append(Turn(e.way, e.spot, v, after, result, clock, rest, known, book.changes > known))
         if result == "stopped":
             p.tick(steps)

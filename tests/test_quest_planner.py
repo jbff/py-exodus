@@ -382,7 +382,7 @@ def hurt_by_a_fountain():
 
 
 def test_a_failed_way_rests_until_something_changes(t, c):
-    """Ten times the steps of doing it, and those are 12 here."""
+    """Ten times the estimate: the fountain is 4 steps off, and takes 12."""
     v = hurt_by_a_fountain()
 
     def after(view=v, steps=0, learned=None):
@@ -399,8 +399,8 @@ def test_a_failed_way_rests_until_something_changes(t, c):
         return p.now(view, book).way
 
     assert after() == "rest"
-    assert after(steps=119) == "rest"
-    assert after(steps=120) == "fountain"
+    assert after(steps=159) == "rest"
+    assert after(steps=160) == "fountain"
     assert after(learned=Spot(0, 1, 1)) == "fountain"
     assert after(replace(v, gold=499)) == "rest"
     assert after(replace(v, gold=500)) == "fountain"
@@ -416,6 +416,27 @@ def test_a_long_errand_rests_two_thousand_steps(p, full):
     p.errands.clear()
     p.tick(1)
     assert p.now(v, full).way == "ambrosia_stats"
+
+
+@pytest.mark.parametrize(
+    "at, walk, rest",
+    [(Spot(0, 19, 44), 0, 40), (Spot(0, 19, 14), 30, 340), (Spot(18, 1, 1, 7), 153, 1570)],
+    ids=("there", "a walk away", "deep in a dungeon"),
+)
+def test_a_place_far_off_rests_the_longer(p, full, at, walk, rest):
+    """Ten times the errand's estimate, the walk there included. A dig itself
+    takes 4 steps. One isle is known."""
+    isle, other = Spot(0, 19, 44), Spot(0, 33, 3)
+    full.cross_off("dig", other)
+    v = grown(ship=True, at=at)
+    e = p.now(v, full)
+    assert (e.way, e.spot, p.costs.travel(at, isle)) == ("dig", isle, walk)
+    p.over("failed", v, full, 0)
+    p.tick(rest - 1)
+    assert p.now(v, full).way != "dig"
+    p.errands.clear()
+    p.tick(1)
+    assert p.now(v, full).way == "dig"
 
 
 def test_an_errand_that_failed_again_rests_again(p, full):
