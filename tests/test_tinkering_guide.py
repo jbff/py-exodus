@@ -6,6 +6,7 @@ import gzip
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +42,7 @@ def test_the_guides_python_runs(tmp_path):
     blocks = re.findall(r"```python\n(.*?)```", GUIDE, re.S)
     assert blocks
     for block in blocks:
+        assert "headless" in block
         script = tmp_path / "block.py"
         script.write_text(block, encoding="utf-8")
         assert "OverworldScreen" in run(script)
@@ -132,5 +134,137 @@ def test_every_script_is_listed_and_every_listed_script_exists():
 
 
 def test_the_contents_links_lead_to_headings():
-    anchors = {h.lower().replace(" ", "-") for h in re.findall(r"^## (.+)$", GUIDE, re.M)}
+    headings = re.findall(r"^###? (.+)$", GUIDE, re.M)
+    anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
     assert set(re.findall(r"\]\(#([\w-]+)\)", GUIDE)) <= anchors
+
+
+# --- File formats -----------------------------------------------------------
+
+
+@pytest.fixture
+def own_assets(tmp_path, pygame_setup):
+    """A copy of assets/ to change: (edit a file, load what it makes)."""
+    from py_exodus.assets import AssetManager
+
+    folder = tmp_path / "assets"
+    for part in ("data", "maps", "graphics"):
+        shutil.copytree(ROOT / "assets" / part, folder / part)
+
+    def edit(name, change):
+        path = folder / name
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    def load():
+        assets = AssetManager(assets_dir=folder)
+        assets.load_all()
+        return assets
+
+    return edit, load
+
+
+def test_a_save_can_be_changed_as_the_guide_says(tmp_path):
+    from py_exodus.autoplay.batch import build_party
+    from py_exodus.save_system import SaveChecksumError, SaveSystem
+
+    save, rich = tmp_path / "party.json", tmp_path / "rich.json"
+    SaveSystem.save_game(build_party(), save)
+    before = save.read_text()
+    run(EXAMPLES / "edit_save.py", save, "--gold", 500, "--level", 10, "--out", rich)
+    assert save.read_text() == before
+    party = SaveSystem.load_game(rich)
+    assert [m.gold for m in party.members] == [500] * 4
+    assert [(m.level, m.max_hp) for m in party.members] == [(10, 1050)] * 4
+
+    wrapped = json.loads(before)
+    wrapped["payload"]["members"][0]["gold"] = 500
+    save.write_text(json.dumps(wrapped))
+    with pytest.raises(SaveChecksumError):
+        SaveSystem.load_game(save)
+    save.write_text(json.dumps(wrapped["payload"]))  # the stale total is added on top
+    assert SaveSystem.load_game(save).gold > sum(m["gold"] for m in wrapped["payload"]["members"])
+
+
+def test_the_guide_names_every_field_of_a_save():
+    from py_exodus.autoplay.batch import build_party
+
+    party = build_party()
+    part = GUIDE.split("### Saves")[1].split("### Settings")[0]
+    for field in [*party.to_dict(), *party.members[0].character.to_dict()]:
+        assert f"`{field}`" in part, field
+
+
+def test_changing_a_line_and_a_control_number_changes_a_townsperson(own_assets):
+    from py_exodus.world.loader import load_map
+
+    edit, load = own_assets
+
+    def change(yew):
+        yew["conversations"][0] = "HELLO, TINKERER!"
+        yew["npcs"] = [{"tile": 21, "underlying": 1, "x": 3, "y": 32, "ctrl": n} for n in (1, 65, 129, 193)]
+
+    edit("maps/yew.json", change)
+    people = load_map(4, load()).npcs
+    assert {p.conversation for p in people} == {"HELLO, TINKERER!"}
+    assert [p.movement for p in people] == ["FIXED", "WANDER", "FOLLOW_AVATAR", "ATTACK_AVATAR"]
+
+
+def test_changing_a_monster_does_what_the_guide_says(own_assets):
+    from py_exodus.autoplay.batch import build_party
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.loader import load_conflict_map
+
+    edit, load = own_assets
+
+    def fight(**changes):
+        def change(data):
+            next(c for c in data["creatures"] if c["tile"] == "orc").update(changes)
+
+        edit("data/creatures.json", change)
+        assets = load()
+        arena = CombatScreen(
+            party=build_party(), combat_map=load_conflict_map("cnflct_g.json", assets), creature_tile="orc",
+            asset_mgr=assets, monster_count=8, context_map_id=0,
+        ).arena
+        return arena.monsters
+
+    assert max(m.hp for m in fight(basehp=5000)) < 300
+    assert {(m.hp, m.exp) for m in fight(hp=321, exp=77)} == {(321, 77)}
+
+
+def test_a_shops_price_comes_from_its_file(own_assets):
+    edit, load = own_assets
+    edit("data/shops.json", lambda d: d["classes"]["FOOD"]["items"][0].update(price=3))
+    assert {i.price for v in load().vendor_classes["FOOD"].vendors for i in v.items} == {3}
+
+
+def test_the_guides_dungeon_numbers_are_the_games():
+    from py_exodus.world.map import DungeonTile as D
+    from py_exodus.world.map_build import build_dungeon_map
+
+    part = GUIDE.split("### Dungeons")[1].split("### Battlefields")[0]
+    listed = {int(n) for n in re.findall(r"^\| (\d+) \| [A-Z]", part, re.M)} - {0, 1, 2, 3}
+    used = {
+        n
+        for name in ("perinian", "dardin", "mine", "fire", "m", "p", "time")
+        for level in json.loads((ROOT / "assets" / "maps" / f"{name}.json").read_text())["tiles"]
+        for row in level
+        for n in row
+    }
+    assert used - {0, 1, 2, 3} <= listed
+
+    tiles = [[[0] * 16 for _ in range(16)] for _ in range(8)]
+    tiles[0][0][:8] = [2, 2, 2, 2, 5, 5, 5, 5]
+    built = build_dungeon_map(None, {"source": "x", "tiles": tiles, "level_texts": [""] * 8}, None)
+    assert built.tiles[0][0][:8] == [
+        D.FOUNTAIN_POISON, D.FOUNTAIN_HEAL, D.FOUNTAIN_ACID, D.FOUNTAIN_CURE,
+        D.MARK_FORCE, D.MARK_FIRE, D.MARK_SNAKE, D.MARK_KINGS,
+    ]  # fmt: skip
+
+
+def test_the_guide_mentions_every_data_file():
+    formats = GUIDE.split("## File formats")[1]
+    for path in (ROOT / "assets" / "data").iterdir():
+        assert path.name in formats, path.name

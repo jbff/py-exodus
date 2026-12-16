@@ -15,6 +15,7 @@ This guide is for people who want to poke at the code. To play the game, see the
 - [One-off experiments](#one-off-experiments)
 - [Tests](#tests)
 - [Every script](#every-script)
+- [File formats](#file-formats)
 - [Where things are](#where-things-are)
 
 ## Setting up
@@ -297,6 +298,280 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `convert_maps.py` | Converted the original's roster and maps to JSON; kept for the record | |
 
 The last five made files that are already in the repository, so you only need them to make those files again. `--help` lists the options of every script that has some.
+
+## File formats
+
+Everything the game reads is in `assets/`, and everything it writes is in your save folder. Nearly all of it is JSON you can open in an editor. Some rules live in the code instead, and where a field in a file does nothing, this guide says so. Run the game from the repository's folder and it uses the `assets/` there, so a change shows the next time you start it. `git checkout assets` puts everything back.
+
+- [Saves](#saves)
+- [Settings](#settings)
+- [Maps](#maps)
+- [Townspeople and what they say](#townspeople-and-what-they-say)
+- [Dungeons](#dungeons)
+- [Battlefields](#battlefields)
+- [Event pictures](#event-pictures)
+- [The list of maps](#the-list-of-maps)
+- [Tiles and tile sets](#tiles-and-tile-sets)
+- [Monsters](#monsters)
+- [Shops](#shops)
+- [Text, fonts and the intro](#text-fonts-and-the-intro)
+- [Sound and music](#sound-and-music)
+
+### Saves
+
+The save folder is `%APPDATA%\py-exodus` on Windows, `~/Library/Application Support/py-exodus` on macOS and `~/.local/share/py-exodus` on Linux. Set `PY_EXODUS_SAVE_DIR` to use another.
+
+| File | What it is |
+|---|---|
+| `party.json` | The game in progress |
+| `roster.json` | The characters in the roster |
+| `settings.json` | Look, sound and autoplay settings |
+| `traces/` | Recorded games, if you turned recording on: see [Read one game](#read-one-game) |
+
+`party.json` and `roster.json` come in a wrapper:
+
+```
+{"magic": "U3PY", "checksum": 293935292, "payload": ...}
+```
+
+In `party.json` the payload is the party; in `roster.json` it is a list of characters. The checksum is a CRC-32 of the payload, and the game refuses a file whose checksum doesn't match, so **editing a save in place breaks it.** The way round is simple: the game also takes the payload on its own, with no wrapper. `examples/edit_save.py` does this for you, and leaves the original alone:
+
+```
+uv run python examples/edit_save.py party.json --gold 500 --level 10 --out rich.json
+```
+
+The party:
+
+| Field | Meaning |
+|---|---|
+| `x`, `y` | The square on Sosaria |
+| `map_id`, `dungeon_level` | 0 in a normal save: the game always resumes on Sosaria |
+| `transport` | `foot`, `horse` or `ship` |
+| `wind_direction` | Where the wind blows from: `NORTH`, `SOUTH`, `EAST`, `WEST`, or `null` for calm |
+| `wind_from` | `true`. Saves without it are old ones, which stored where the wind blew to. |
+| `gold`, `food` | The members' totals. **If you change a member's gold or food, delete these two,** or the game takes the file for a very old save and adds them on top. |
+| `moves` | Turns played |
+| `moon_phase`, `moon_turns` | The moons, 0 to 23 (Trammel is the phase divided by 3, Felucca the remainder by 8), and the turns that move them |
+| `age_count`, `heal_count` | Counters for eating and healing |
+| `torch_duration` | Turns of torchlight left |
+| `active_member_index` | Whose turn it is, 0 to 3 |
+| `exodus_defeated` | 1 once the game is won. Ignored on loading. |
+| `members` | One to four characters, below |
+| `dynamic_objects` | Ships, horses and chests left on Sosaria: `{"tile": "chest", "x": 44, "y": 17}`. The tiles are `frigate`, `horse` and `chest`. |
+| `overworld` | `monsters`: each one's `name`, `tile` and square. The whirlpool is here too, with its direction in `dir`. |
+| `discovery` | The notebook (`F5`), once begun |
+| `objects_map_id`, `sosaria_objects`, `whirlpool_return`, `dynamic_monsters` | Used while the party is on Ambrosia. Leave them alone. |
+
+A character, in either file:
+
+| Field | Meaning |
+|---|---|
+| `name` | Up to 13 capitals |
+| `sex` | `M`, `F` or `O` |
+| `race` | `human`, `elf`, `dwarf`, `bobbit`, `fuzzy` |
+| `profession` | `fighter`, `cleric`, `wizard`, `thief`, `paladin`, `barbarian`, `lark`, `illusionist`, `druid`, `alchemist`, `ranger` |
+| `status` | `G` good, `P` poisoned, `D` dead, `A` ashes |
+| `hp`, `max_hp`, `mp`, `level`, `exp` | The most MP is worked out from class and stats, so it isn't stored. |
+| `str`, `dex`, `int`, `wis` | The four stats |
+| `weapon`, `armor` | What is readied and worn, by name: `BOW`, `LEATHER`, or `NONE` |
+| `weapons`, `armors` | What is carried, with how many: `{"DAGGER": 2}` |
+| `marks` | 1 for each Mark held: Kings, Fire, Snake, Force |
+| `cards` | 1 for each Card held: Death, Sol, Moons, Love |
+| `keys`, `gems`, `torches`, `powder`, `food`, `gold` | Each member carries their own |
+| `food_tenths` | What is left of the ration being eaten, 0 to 9 |
+| `portrait_index` | The portrait |
+| `roster_slot` | Their place in the roster, from 1 |
+
+Weapons: `DAGGER`, `MACE`, `SLING`, `AXE`, `BOW`, `SWORD`, `SWORD_2H`, `AXE_P2`, `BOW_P2`, `SWORD_P2`, `GLOVES`, `AXE_P4`, `BOW_P4`, `SWORD_P4`, `EXOTIC`. Armour: `CLOTH`, `LEATHER`, `CHAIN`, `PLATE`, `CHAIN_P2`, `PLATE_P2`, `EXOTIC`. Who may use what is in `py_exodus/entities/gear.py`.
+
+### Settings
+
+`settings.json` is a flat list of names and values, with no checksum. A missing or unknown value falls back to its default. The choices are the ones in the game's Settings and Autoplay screens, and are listed in `py_exodus/settings.py`.
+
+```
+{"look": "pyexodus", "tiles": "ega", "music": "midi", "dungeon": "stone", "trace": "off", ...}
+```
+
+### Maps
+
+Sosaria, Ambrosia, the castles and the towns are 64 by 64 grids in `assets/maps/`:
+
+| Field | Meaning |
+|---|---|
+| `width`, `height` | 64 and 64 |
+| `tiles` | 64 rows of 64 tile numbers, the north row first: the square at x, y is `tiles[y][x]`. The numbers are in [Tiles and tile sets](#tiles-and-tile-sets). |
+| `npcs` | The people and monsters in it |
+| `conversations` | Up to eight lines they can say |
+| `source` | The original file it came from. A note only. |
+
+Most files are named for their place. The odd ones are `lcb.json` (Britain), `british.json` (Lord British's castle), `exodus.json` (the Castle of Death), `death.json` (Death Gulch) and `devil.json` (Devil Guard).
+
+Doors have no tile of their own: a lone letter I (46), with no letter to its left or right, becomes a locked door. The original did the same.
+
+### Townspeople and what they say
+
+Each entry in a town's `npcs`:
+
+```
+{"tile": 21, "underlying": 1, "x": 22, "y": 32, "ctrl": 1}
+```
+
+| Field | Meaning |
+|---|---|
+| `tile` | What they look like: 21 is a Cleric |
+| `underlying` | The tile they stand on |
+| `x`, `y` | Where they start. An entry of all zeros is an empty place. |
+| `ctrl` | How they move, plus the number of their line |
+
+`ctrl` is a movement plus a line number from 1 to 8 (0 for no line):
+
+| Add | Movement |
+|---|---|
+| 0 | Stands still |
+| 64 | Wanders |
+| 128 | Follows the party |
+| 192 | Attacks the party |
+
+So 65 wanders and says the first line of `conversations`. To change what someone says, change that line: everyone with the same number says it too.
+
+### Dungeons
+
+A dungeon file has eight levels of 16 by 16 squares: `tiles[level][y][x]`, the top level first. `level_texts` is the message shown on each level. `m.json` is the Dungeon of Doom, `p.json` the Dungeon of the Snake and `mine.json` the Mines of Morinia.
+
+Dungeons have their own numbers, not tile numbers:
+
+| Number | Square |
+|---|---|
+| 0 | Floor |
+| 1 | The Time Lord |
+| 2 | A fountain |
+| 3 | Strange winds, which blow out torches |
+| 4 | A trap |
+| 5 | A rod, which gives a Mark |
+| 6 | Gremlins |
+| 8 | Misty writing |
+| 16 | A ladder up |
+| 32 | A ladder down |
+| 48 | A ladder both ways |
+| 64 | A chest |
+| 128 | A wall |
+| 160 | A secret door |
+| 192 | A door |
+
+What a fountain or a rod does depends on its column, from the remainder of x divided by 4:
+
+| x divided by 4 leaves | Fountain | Rod |
+|---|---|---|
+| 0 | Poisons | Force |
+| 1 | Heals | Fire |
+| 2 | Hurts | Snake |
+| 3 | Cures | Kings |
+
+### Battlefields
+
+The `cnflct_*.json` files are 11 by 11 grids of tile numbers. `monster_starts` has eight squares and `player_starts` four, each `[x, y]`.
+
+| File | Ground | File | Ground |
+|---|---|---|---|
+| `cnflct_g.json` | Grass | `cnflct_m.json` | Shore |
+| `cnflct_b.json` | Brush | `cnflct_a.json` | Ship to the north |
+| `cnflct_f.json` | Forest | `cnflct_q.json` | Ship |
+| `cnflct_c.json` | Brick floor | `cnflct_r.json` | Ship to the south |
+| | | `cnflct_s.json` | Two ships |
+
+### Event pictures
+
+The C64 look shows its event pictures as scenes built from map tiles, 11 by 11, in the `vignette_*.json` files: `fntn` (fountain), `brnd` (the rod), `time` (the Time Lord) and `shrn` (shrine). `tiles` is the grid, in tile numbers. `event` and `source` are notes.
+
+The default pictures aren't files. They are drawn by code, in `py_exodus/ui/`.
+
+### The list of maps
+
+`assets/data/maps.json` ties the maps together, one entry for each:
+
+| Field | Meaning |
+|---|---|
+| `id` | 0 Sosaria, 1 to 13 castles, towns and Ambrosia, 14 to 20 dungeons, 33 to 41 battlefields |
+| `type` | `world`, `city`, `dungeon` or `combat` |
+| `fname` | Its file in `assets/maps/` |
+| `width`, `height`, `levels` | Its size |
+| `border_behavior` | `wrap` on Sosaria, which has no edge; `exit` or `fixed` elsewhere |
+| `music` | A note. The code picks the song for each place. |
+| `portals` | The ways in: the square (`x`, `y`), the map it leads to (`dest`), and where you arrive (`start_x`, `start_y`). Dests 55 to 58 are the shrines. |
+| `moongates` | The eight gates on Sosaria, by moon phase |
+| `labels` | Notes on what is where. Nothing in the rules reads them. |
+| `no_line_of_sight` | Everything is in view, as on battlefields |
+
+### Tiles and tile sets
+
+`assets/data/tiles.json` gives each tile number its `name` and its `rule`, which says what the square does: `grass` can be walked on, `water` sailed on, `walls` stops you. What each rule means is in `RULE_ATTRIBS` in `py_exodus/assets.py`. `opaque` is a note: the tiles that block the view are `SIGHT_BLOCKERS` in `py_exodus/world/field_of_view.py`.
+
+The ones you need most in a map:
+
+| Number | Tile | Number | Tile | Number | Tile |
+|---|---|---|---|---|---|
+| 0 | Water | 5 | Dungeon entrance | 32 | Force field |
+| 1 | Grass | 6 | Town | 33 | Lava |
+| 2 | Brush | 7 | Castle | 34 | Moongate |
+| 3 | Forest | 8 | Floor | 35 | Wall |
+| 4 | Mountains | 9 | Chest | 36 | Blank |
+
+10 to 30 are the horse, ships, people and monsters, and 38 to 57 are letters for signs.
+
+**The pictures** are one sheet for each tile set, in `assets/graphics/lairware/`: `ega.png` and `c64.gif`. Each is 192 by 256 pixels, 12 cells across and 16 down, 16 pixels to a cell. Tile n is in row n modulo 16, and in the first column of pair n divided by 16. The cell to its right is its second frame, for tiles that move. To draw your own set, copy a sheet, paint over it, and add its name to `LAIRWARE_TILESETS` and `SOLID_SPRITES` in `py_exodus/assets.py`. Then start the game with `--tiles` and that name.
+
+`assets/graphics/title/` has the title art.
+
+### Monsters
+
+`assets/data/creatures.json`:
+
+```
+{"id": 17, "name": "Pincher", "tile": "pincher", "basehp": 144, "exp": 10, "poisons": true}
+```
+
+| Field | Meaning |
+|---|---|
+| `name`, `tile` | What it is called, and its tile's name |
+| `exp` | Experience for a kill |
+| `hp` | Give it this many HP. No monster has it today: without it, HP are rolled from the original's table, `LW_MONHPSTART` in `py_exodus/combat/resolver.py`. |
+| `undead` | Pontori works on it |
+| `swims`, `sails` | It fights at sea, or from a ship |
+| `no_chest` | It leaves no chest |
+| `poisons` | Auto-Combat goes for it sooner. Which monsters really poison is in the code. |
+| `basehp`, `wont_attack` | Left over from older data. Changing them does nothing to the monsters in the game. |
+
+### Shops
+
+`assets/data/shops.json` has a section for each kind: `WEAPON`, `ARMOR`, `FOOD`, `TAVERNINFO` (pubs), `HEALER`, `GUILDITEM` (guilds), `ORACLEINFO` and `HORSE`. Each has `shops`, where they are, and `items`, what they sell. A shop with `items` of its own sells those instead.
+
+A shop's `x` and `y` must be the square where its merchant starts in the town's map. That is how the game knows who is a merchant.
+
+| In `items` | Meaning |
+|---|---|
+| `price` | In gold |
+| `quantity` | How many you get for it |
+| `choice` | The letter to press |
+| `weapon`, `armor`, `guild`, `heal` | What is sold |
+| `line` | What a pub or an oracle tells you for that price |
+
+### Text, fonts and the intro
+
+| File | What it is |
+|---|---|
+| `assets/data/ultima3.txt` | The Book of Lore, plain text. A heading starts a chapter, and `*break` is a blank line. The headings are listed in `py_exodus/screens/book.py`. |
+| `assets/data/c64_font.json` | The C64's font: 96 `glyphs` of eight rows, `#` for ink |
+| `assets/data/lairware_intro.json` | `SGNT` draws Lord British's signature, a step at a time. `DEMO` is the little play under the title: 512 squares, then the 512 tiles to put on them, then the opening scene, 19 by 6. Its tile numbers are doubled. |
+| `assets/data/roster.json` | An empty list. The game starts with no characters. |
+| `assets/fonts/` | Barlow Semi Condensed |
+
+The rest of the game's messages are in the code, beside what they belong to.
+
+### Sound and music
+
+Sound effects are `assets/sound/u3_*.wav`: 16-bit, mono, 44,100 Hz. Each spell has its own, `u3_spell_a.wav` to `u3_spell_p.wav`. Replace a file to change the sound.
+
+The default music is the OGG files in `assets/sound/`, named for where they play (`Towns.ogg`, `Combat.ogg`). The C64's is in `assets/music/sid/`, by the original's song numbers, with 0a and 0b for 10 and 11. `loops.json` there records how each was made: its length, its loudness, and whether it loops.
 
 ## Where things are
 
