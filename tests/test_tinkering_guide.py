@@ -165,26 +165,60 @@ def own_assets(tmp_path, pygame_setup):
     return edit, load
 
 
-def test_a_save_can_be_changed_as_the_guide_says(tmp_path):
+@pytest.fixture
+def saves(tmp_path):
     from py_exodus.autoplay.batch import build_party
-    from py_exodus.save_system import SaveChecksumError, SaveSystem
+    from py_exodus.save_system import SaveSystem
 
-    save, rich = tmp_path / "party.json", tmp_path / "rich.json"
-    SaveSystem.save_game(build_party(), save)
+    party = build_party()
+    SaveSystem.save_game(party, tmp_path / "party.json")
+    SaveSystem.save_roster([m.character for m in party.members], tmp_path / "roster.json")
+    return tmp_path
+
+
+def test_edit_save_writes_a_changed_copy(saves):
+    from py_exodus.save_system import SaveSystem
+
+    save, rich = saves / "party.json", saves / "rich.json"
     before = save.read_text()
     run(EXAMPLES / "edit_save.py", save, "--gold", 500, "--level", 10, "--out", rich)
+    run(EXAMPLES / "edit_save.py", save, "--gold", 500)  # only looks
     assert save.read_text() == before
     party = SaveSystem.load_game(rich)
     assert [m.gold for m in party.members] == [500] * 4
     assert [(m.level, m.max_hp) for m in party.members] == [(10, 1050)] * 4
 
-    wrapped = json.loads(before)
-    wrapped["payload"]["members"][0]["gold"] = 500
-    save.write_text(json.dumps(wrapped))
+
+@pytest.mark.parametrize("old_totals", [False, True])
+def test_edit_save_mends_a_party_changed_by_hand(saves, old_totals):
+    from py_exodus.save_system import SaveChecksumError, SaveSystem
+
+    save = saves / "party.json"
+    doc = json.loads(save.read_text())
+    if old_totals:
+        doc["payload"]["gold"] = sum(m["gold"] for m in doc["payload"]["members"])
+    doc["payload"]["members"][0]["gold"] = 500
+    save.write_text(json.dumps(doc))
     with pytest.raises(SaveChecksumError):
         SaveSystem.load_game(save)
-    save.write_text(json.dumps(wrapped["payload"]))  # the stale total is added on top
-    assert SaveSystem.load_game(save).gold > sum(m["gold"] for m in wrapped["payload"]["members"])
+    run(EXAMPLES / "edit_save.py", save, "--fix")
+    assert [m.gold for m in SaveSystem.load_game(save).members] == [500] + [
+        m["gold"] for m in doc["payload"]["members"][1:]
+    ]
+
+
+def test_edit_save_mends_a_roster_changed_by_hand(saves):
+    from py_exodus.save_system import SaveChecksumError, SaveSystem
+
+    save = saves / "roster.json"
+    doc = json.loads(save.read_text())
+    doc["payload"][1]["keys"] = 7
+    save.write_text(json.dumps(doc))
+    with pytest.raises(SaveChecksumError):
+        SaveSystem.load_roster(save)
+    run(EXAMPLES / "edit_save.py", save, "--fix")
+    roster = SaveSystem.load_roster(save)
+    assert len(roster) == 4 and roster[1].keys == 7
 
 
 def test_the_guide_names_every_field_of_a_save():
@@ -230,7 +264,7 @@ def test_changing_a_monster_does_what_the_guide_says(own_assets):
         ).arena
         return arena.monsters
 
-    assert max(m.hp for m in fight(basehp=5000)) < 300
+    assert len({m.hp for m in fight()}) > 1  # rolled
     assert {(m.hp, m.exp) for m in fight(hp=321, exp=77)} == {(321, 77)}
 
 
@@ -268,3 +302,24 @@ def test_the_guide_mentions_every_data_file():
     formats = GUIDE.split("## File formats")[1]
     for path in (ROOT / "assets" / "data").iterdir():
         assert path.name in formats, path.name
+
+
+FIELDS_IN = {
+    "creatures.json": ("### Monsters", "### Shops", lambda d: d["creatures"], {"id", "name"}),
+    "maps.json": ("### The list of maps", "### Tiles and tile sets", lambda d: d["maps"], set()),
+    "tiles.json": ("### Tiles and tile sets", "### Monsters", lambda d: d["tiles"], {"index"}),
+}
+
+
+@pytest.mark.parametrize("name", FIELDS_IN)
+def test_the_guide_names_every_field_of_the_data_files(name):
+    start, end, rows, plain = FIELDS_IN[name]
+    part = GUIDE.split(start)[1].split(end)[0]
+    data = json.loads((ROOT / "assets" / "data" / name).read_text(encoding="utf-8"))
+    for field in {key for row in rows(data) for key in row} - plain:
+        assert f"`{field}`" in part, field
+
+
+def test_the_guide_mentions_every_example():
+    for path in EXAMPLES.glob("*.py"):
+        assert f"`examples/{path.name}`" in GUIDE, path.name

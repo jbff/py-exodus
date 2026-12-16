@@ -120,7 +120,6 @@ def get_combat_map_id(
 # Original U3 monster table size (LairWare UltimaMisc.c:1148, 32 slots).
 MAX_WANDERERS = 32
 
-_DIRECTION_VALUES = (Direction.WEST, Direction.NORTH, Direction.EAST, Direction.SOUTH)
 
 #: Letters with no branch here that LairWare refuses with a beep off the
 #: dungeon: Descend and Klimb are What2 (UltimaMain.c:1391, 2015), Ignite
@@ -187,14 +186,6 @@ def movement_distance(
             from_y = from_y - 1 if dirmask & Direction.NORTH.mask else from_y + 1
             dist += 1
     return dist
-
-
-def random_valid_direction(mask: int) -> Direction | None:
-    """A random direction among the masked set, value order."""
-    valid = [d for d in _DIRECTION_VALUES if mask & d.mask]
-    if not valid:
-        return None
-    return random.choice(valid)
 
 
 # --- Overworld HUD sky strip ------------------ #
@@ -476,7 +467,6 @@ class OverworldScreen(BaseScreen):
             "x": 47,
             "y": 17,
             "dir": [1, 1],
-            "wontattack": True,
         }
 
     # LairWare monster tile index (Tiles.plist) -> data/creatures.json tile key, for
@@ -501,8 +491,7 @@ class OverworldScreen(BaseScreen):
         off Ambrosia (the whirlpool takes only a ship). The port loaded them
         as frozen town people (Ambrosia is a "city" map in data/maps.json); they
         move to the creature list here. The horses and the jester carry 0xC0
-        too, so they hunt and fight like the rest ("hunts" overrides their
-        data/creatures.json wontattack; user ruling Q29).
+        too, so they hunt and fight like the rest (user ruling Q29).
         """
         if self.game_map is None:
             return
@@ -519,9 +508,6 @@ class OverworldScreen(BaseScreen):
                 "tile": key,
                 "x": npc.x,
                 "y": npc.y,
-                # MONS 421 control byte 0xC0 for every entry (UltimaMisc.c:
-                # 1276-1330 goto moveoutside): close in and attack.
-                "hunts": True,
             })
         self.game_map.npcs = keep
 
@@ -2039,60 +2025,34 @@ class OverworldScreen(BaseScreen):
                 if self.asset_mgr is not None
                 else None
             )
-            wontattack = (
-                cr_def.wontattack if cr_def is not None else bool(c.get("wontattack"))
-            ) and not c.get("hunts")  # Ambrosia's 0xC0 horses/jester (Q29)
 
             # 1. Nothing despawns: every monster stays on the map until it
             # dies (original-game spawning, user ruling 2026-11-21).
             dist = movement_distance(width, height, cx, cy, self.party.x, self.party.y)
 
-            # 3. Hostile creatures: engage at distance <= 1.
-            if dist <= 1 and not wontattack:
+            # 3. Engage at distance <= 1.
+            if dist <= 1:
                 encounter_creature = c
                 self.creatures = survivors + snapshot[i + 1:]
                 engaged = True
                 break
 
             # 4. LairWare MoveMonsters (UltimaMisc.c:1191-1236, user ruling
-            # 2026-11-22): a hostile creature tries the diagonal step toward
+            # 2026-11-22): a creature tries the diagonal step toward
             # the party, then the vertical one, then the horizontal one; a
             # diagonal step onto the party starts the fight.
-            if not wontattack:
-                step = self._lw_monster_step(c, cr_def, width, height)
-                if step == "attack":
-                    encounter_creature = c
-                    self.creatures = survivors + snapshot[i + 1:]
-                    engaged = True
-                    break
-                if step is not None:
-                    c["x"], c["y"] = step
-                survivors.append(c)
-                # LairWare moveshoot: pirates fire, dragons breathe. A hunter
-                # (0xC0) still takes this path after Exodus falls
-                # (UltimaMisc.c:1195, 1327-1328), so the shots go on too.
-                if tile_name in self.LW_SHOOTERS:
-                    self._lw_monster_shoot(c)
-                continue
-
-            # Movement inside the valid-moves mask.
-            mask = self._creature_valid_moves_mask(c, cr_def, wontattack)
-            # Only creatures that won't attack get here: a random walk.
-            move_dir = random_valid_direction(mask)
-            if move_dir is None:
-                survivors.append(c)
-                continue
-
-            c["x"] = cx + move_dir.dx
-            c["y"] = cy + move_dir.dy
-            if self.game_map.border_behavior == "wrap":
-                c["x"] %= width
-                c["y"] %= height
-            else:
-                c["x"] = max(0, min(width - 1, c["x"]))
-                c["y"] = max(0, min(height - 1, c["y"]))
-
+            step = self._lw_monster_step(c, cr_def, width, height)
+            if step == "attack":
+                encounter_creature = c
+                self.creatures = survivors + snapshot[i + 1:]
+                engaged = True
+                break
+            if step is not None:
+                c["x"], c["y"] = step
             survivors.append(c)
+            # LairWare moveshoot: pirates fire, dragons breathe.
+            if tile_name in self.LW_SHOOTERS:
+                self._lw_monster_shoot(c)
 
         if not engaged:
             self.creatures = survivors
@@ -2259,8 +2219,8 @@ class OverworldScreen(BaseScreen):
 
     def _creature_can_enter(self, c: dict[str, Any], cr_def, tx: int, ty: int) -> bool:
         """One tile of the valid-moves test: terrain (LairWare
-        ValidMonsterDir), no portal, no other creature, not the party's tile
-        unless the creature may step on it."""
+        ValidMonsterDir), no portal, no other creature, not the
+        party's tile."""
         if cr_def is None:
             return False
         if (tx, ty) in {(p.x, p.y) for p in getattr(self.game_map, "portals", ())}:
@@ -2268,58 +2228,12 @@ class OverworldScreen(BaseScreen):
         kind = str(c.get("tile_name", "")).lower()
         if not self._lw_monster_terrain_ok(kind, tx, ty):
             return False
-        if tx == self.party.x and ty == self.party.y and not cr_def.can_move_onto_avatar:
+        if tx == self.party.x and ty == self.party.y:
             return False
         return not any(
             other is not c and other.get("x") == tx and other.get("y") == ty
             for other in self.creatures
         )
-
-    def _creature_valid_moves_mask(self, c: dict[str, Any], cr_def, wontattack: bool) -> int:
-        """The directions a creature may step: each passes the terrain rule for
-        its kind (sailing, swimming, walking), never onto the party's tile
-        unless the creature may, and never onto a tile another creature holds.
-        """
-        # Tiles held by map people are not excluded: the Sosaria creature map
-        # carries no people.
-        mask = 0
-        if self.game_map is None or cr_def is None:
-            return mask
-        wrap = self.game_map.border_behavior == "wrap"
-        portal_coords = {(p.x, p.y) for p in getattr(self.game_map, "portals", ())}
-        for d in _DIRECTION_VALUES:
-            tx = c["x"] + d.dx
-            ty = c["y"] + d.dy
-            if not wrap and not (
-                0 <= tx < self.game_map.width and 0 <= ty < self.game_map.height
-            ):
-                # Off-map: not a step.
-                continue
-            tx %= self.game_map.width
-            ty %= self.game_map.height
-            if (tx, ty) in portal_coords:
-                continue
-            tile = self.game_map.get_tile(tx, ty)
-            if tile is None:
-                continue
-            # LairWare ValidMonsterDir (UltimaMisc.c:263-272).
-            canmove = self._lw_monster_terrain_ok(
-                str(c.get("tile_name", "")).lower(), tx, ty
-            )
-            if (
-                tx == self.party.x
-                and ty == self.party.y
-                and not cr_def.can_move_onto_avatar
-            ):
-                canmove = False
-            if any(
-                other is not c and other.get("x") == tx and other.get("y") == ty
-                for other in self.creatures
-            ):
-                canmove = False
-            if canmove:
-                mask |= d.mask
-        return mask
 
     # LairWare map values 0x3C and 0x74 (UltimaMisc.c:1224, 1242).
     LW_SHOOTERS = ("pirate", "dragon")
@@ -2542,11 +2456,6 @@ class OverworldScreen(BaseScreen):
                 "x": int(m.get("x", 0)),
                 "y": int(m.get("y", 0)),
             }
-            if tile_name == "whirlpool":
-                # Fixture whirlpools carry the wontattack flag for saves
-                # without a data/creatures.json-backed asset manager: they never
-                # attack, only random-walk over water.
-                creature["wontattack"] = True
             if m.get("hp") is not None:
                 creature["hp"] = int(m["hp"])
             # An old save's spawn "variant" (and its variant name) is

@@ -700,8 +700,7 @@ def test_leaving_another_town_keeps_nothing_of_exodus(town):
 
 def test_insert_progress_never_saved(tmp_path):
     """User ruling C-29: card progress is not written to a save; an old
-    save that carries it loads as 0. ``exodus_defeated`` is still written but
-    loads as 0 (the game ends when Exodus falls, user ruling 2026-11-25)."""
+    save that carries it loads as 0. ``exodus_defeated`` isn't either (the game ends when Exodus falls, user ruling 2026-11-25)."""
     import json
 
     from py_exodus.save_system import SaveSystem

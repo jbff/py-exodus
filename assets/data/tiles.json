@@ -19,14 +19,12 @@
   {
    "index": 3,
    "name": "forest",
-   "rule": "brush",
-   "opaque": true
+   "rule": "brush"
   },
   {
    "index": 4,
    "name": "mountains",
-   "rule": "mountains",
-   "opaque": true
+   "rule": "mountains"
   },
   {
    "index": 5,
@@ -181,8 +179,7 @@
   {
    "index": 35,
    "name": "wall",
-   "rule": "walls",
-   "opaque": true
+   "rule": "walls"
   },
   {
    "index": 36,

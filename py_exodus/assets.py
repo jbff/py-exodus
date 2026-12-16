@@ -13,7 +13,6 @@ from py_exodus.entities.defs import (
     ArmorDef,
     CaseInsensitiveDict,
     CreatureDef,
-    LabelDef,
     MapDef,
     MoongateDef,
     PortalDef,
@@ -241,7 +240,6 @@ class TileDef:
     index: int
     name: str
     rule: str = "none"
-    opaque: bool = False
     attribs: TileAttrib = TileAttrib.NONE
     combat_map_id: int = 37
     combat_map_fname: str = "cnflct_g.json"
@@ -650,7 +648,6 @@ class AssetManager:
             index = int(row["index"])
             name = row.get("name", "")
             rule = row.get("rule", "none")
-            opaque = bool(row.get("opaque", False))
 
             # Derive attributes from rule
             attribs = RULE_ATTRIBS.get(rule.lower(), TileAttrib.NONE)
@@ -663,7 +660,6 @@ class AssetManager:
                 index=index,
                 name=name,
                 rule=rule,
-                opaque=opaque,
                 attribs=attribs,
                 combat_map_id=combat_map_id,
                 combat_map_fname=combat_map_fname,
@@ -748,13 +744,10 @@ class AssetManager:
                 id=int(row["id"]),
                 name=row.get("name", ""),
                 tile=row.get("tile", ""),
-                basehp=int(row.get("basehp", 48)),
-                hp=int(row.get("hp", row.get("basehp", 48))),
+                hp=int(row.get("hp", 0)),
                 exp=int(row.get("exp", 0)),
-                wont_attack=bool(row.get("wont_attack", False)),
                 no_chest=bool(row.get("no_chest", False)),
                 poisons=bool(row.get("poisons", False)),
-                can_move_onto_avatar=bool(row.get("can_move_onto_avatar", False)),
                 undead=bool(row.get("undead", False)),
                 sails=bool(row.get("sails", False)),
                 swims=bool(row.get("swims", False)),
@@ -792,28 +785,18 @@ class AssetManager:
                 id=int(row["id"]),
                 map_type=row.get("type", "world"),
                 fname=row.get("fname", ""),
-                width=int(row.get("width", 64)),
-                height=int(row.get("height", 64)),
-                levels=int(row.get("levels", 1)),
                 border_behavior=row.get("border_behavior", "exit"),
-                music=row.get("music", ""),
-                no_line_of_sight=bool(row.get("no_line_of_sight", False)),
-                tileset=row.get("tileset", "base"),
                 portals=[
                     PortalDef(
-                        x=p["x"], y=p["y"], dest_map_id=p["dest"], z=p.get("z", 0),
+                        x=p["x"], y=p["y"], dest_map_id=p["dest"],
                         start_x=p.get("start_x", 0), start_y=p.get("start_y", 0),
-                        name=p.get("name"), message=p.get("message"), transport=p.get("transport"),
+                        name=p.get("name"),
                     )
                     for p in row.get("portals", ())
                 ],
                 moongates=[
                     MoongateDef(name=g.get("name", ""), phase=g["phase"], x=g["x"], y=g["y"])
                     for g in row.get("moongates", ())
-                ],
-                labels=[
-                    LabelDef(name=lb.get("name", ""), x=lb["x"], y=lb["y"], z=lb.get("z", 0))
-                    for lb in row.get("labels", ())
                 ],
             )
             self.map_defs[m_def.id] = m_def
@@ -844,7 +827,7 @@ class AssetManager:
             for row in cls["shops"]:
                 v = VendorDef(
                     id=row["town"],
-                    vendor_type=row.get("type", class_type),
+                    vendor_type=class_type,
                     start_x=int(row["x"]),
                     start_y=int(row["y"]),
                     items=[self._shop_item(r, class_type) for r in row["items"]] if "items" in row else list(catalog),

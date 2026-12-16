@@ -291,7 +291,7 @@ def test_whirlpool_drifts_on_its_heading(overworld, monkeypatch):
     a parked ship, which is destroyed.
     """
     ow = overworld(20, 20)
-    wp = _monster("whirlpool", 47, 17, dir=[1, 1], wontattack=True)
+    wp = _monster("whirlpool", 47, 17, dir=[1, 1])
     ow.creatures = [wp]
     # Moves on its heading.
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [3]}))
@@ -437,7 +437,7 @@ def test_whirlpool_engulfs_ship_in_stopped_time_and_on_its_own_move(overworld, m
     party = _party()
     party.transport = Transport.SHIP
     ow = overworld(48, 18, party=party)
-    ow.creatures = [_monster("whirlpool", 47, 17, dir=[1, 1], wontattack=True)]
+    ow.creatures = [_monster("whirlpool", 47, 17, dir=[1, 1])]
     ow.party.aura.set(AuraType.QUICKNESS, 10)
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [3]}))
     ow._whirl_ctr = 1
@@ -470,7 +470,7 @@ def test_pushsosaria_keeps_monsters_and_whirlpool_through_ambrosia(overworld):
     party.transport = Transport.SHIP
     ow = overworld(30, 1, party=party)
     orc = _monster("orc", 49, 36)
-    ow.creatures = [_monster("whirlpool", 30, 1, dir=[0, 1], wontattack=True), orc]
+    ow.creatures = [_monster("whirlpool", 30, 1, dir=[0, 1]), orc]
     ow._check_whirlpool_engulf()
     assert ow.map_id == 13
     assert portal_entry.step_in_whirlpool_portal(ow, 32, 58)
@@ -496,7 +496,7 @@ def test_putsosaria_saves_every_monster(overworld, monkeypatch, tmp_path):
     from py_exodus import save_system
 
     ow = overworld(20, 20)
-    ow.creatures = [_monster("whirlpool", 47, 17, dir=[-1, 0], wontattack=True)]
+    ow.creatures = [_monster("whirlpool", 47, 17, dir=[-1, 0])]
     ow.creatures += [_monster("orc", 30 + i, 40, variant=1) for i in range(11)]
     ow.creatures.append(_monster("thief", 5, 5))
     saved: dict = {}

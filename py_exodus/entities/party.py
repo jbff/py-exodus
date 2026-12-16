@@ -326,8 +326,8 @@ class Party:
         # Beat-Exodus flag (LW Party[16]): set to 1 when the final Exodus
         # card lands (LW UltimaMisc.c:2359). The game ends there (user
         # ruling 2026-11-25), so no rule reads it: it marks the win for
-        # autoplay, batches and the trace. Still saved and loaded, so an
-        # old save won under LW's play-on loads and plays as any other.
+        # autoplay, batches and the trace. Not saved: old saves that
+        # carry it load as not won.
         self.exodus_defeated = exodus_defeated
 
         # Dynamic overworld delta: up to 24 mutable objects on Sosaria (e.g. docked ships, horses, chests)
@@ -795,8 +795,6 @@ class Party:
             # Q25: the stored wind names where it blows FROM (LairWare). Saves
             # without this key stored where it blew TO; from_dict turns them.
             "wind_from": True,
-            "gold": self.gold,
-            "food": self.food,
             "moves": self.moves,
             "age_count": self.age_count,
             "heal_count": self.heal_count,
@@ -807,7 +805,6 @@ class Party:
             # exodus_cards_status is not saved (user ruling C-29, 2026-11-25):
             # Castle Exodus resets on entry like every town, as LW's lastCard
             # restarts at Love each game (UltimaMain.c:1019).
-            "exodus_defeated": self.exodus_defeated,
             "members": [m.to_dict() for m in self.members],
             # LairWare PutSosaria (UltimaMisc.c:838-843) writes the whole map
             # grid, so every parked ship, horse and chest is saved: no cap.
@@ -865,7 +862,7 @@ class Party:
             active_member_index=p_data.get("active_member_index", 0),
             # An old save's exodus_cards_status is ignored and loads as 0
             # (user ruling C-29: card progress lasts one castle visit).
-            # Not read from the save: saves that carry exodus_defeated = 1
+            # Not read from a save: old ones that carry exodus_defeated = 1
             # come from LW's play-on era. The game ends when Exodus falls
             # (user ruling 2026-11-25), so they load as not won and play on
             # (autoplay too).
@@ -880,8 +877,8 @@ class Party:
         # --- Legacy-migration (pre-parity JSON saves) -------------------------
         # Old saves stored the real wallet at party level ("gold"/"food")
         # while the per-member fields stayed at their creation defaults. A
-        # modern save writes the derived sums here, so *mismatch* with the
-        # members' derived total is the marker of a pre-parity save. On a
+        # save from before 2026-12-16 can also carry the derived sums, so a
+        # *mismatch* with the members' total marks a pre-parity save. On a
         # mismatch: gather every purse into member 0 and credit the legacy
         # value on top, so the stored gold is never silently dropped.
         legacy_gold = p_data.get("gold")

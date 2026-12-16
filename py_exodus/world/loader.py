@@ -75,8 +75,6 @@ class MapLoader:
         """Load 2D world or city grid map (64x64)."""
         file_path = self._resolve_json_file(m_def.fname)
         map_struct = read_map_struct(file_path)
-        map_struct.setdefault("width", m_def.width)
-        map_struct.setdefault("height", m_def.height)
         map_struct["source"] = m_def.fname
         return build_grid_map(m_def, map_struct, self.asset_mgr)
 

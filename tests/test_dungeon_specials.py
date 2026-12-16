@@ -172,11 +172,6 @@ def test_gremlins_at_a_dead_slot_take_nothing(open_dmap, test_party):
 # --- Creature pool: level defaults 0, excluded from dungeon instances ---
 
 
-def test_creature_def_default_level_zero():
-    cr = CreatureDef(id=1, name="Fighter", tile="fighter", basehp=96)
-    assert cr.level == 0
-
-
 def test_dungeon_tick_drains_food_and_never_ticks_moves(open_dmap, test_party):
     """Pending item 23 (USER-DIRECTED GBC-RULES DEVIATION, 2026-11-14): the
     dungeon tick runs the per-member meal pipeline at the underground

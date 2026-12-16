@@ -118,11 +118,11 @@ def test_dungeon_view_render(asset_mgr, perinian_dmap):
 # --- Dungeon creatures in the view (the ``creatures`` argument) ---
 
 
-def _wc(level=0):
+def _wc():
     from types import SimpleNamespace
 
     return SimpleNamespace(
-        creature=CreatureDef(id=10, name="Orc", tile="orc", basehp=30, level=level),
+        creature=CreatureDef(id=10, name="Orc", tile="orc"),
         x=5, y=4, level=0,
     )
 

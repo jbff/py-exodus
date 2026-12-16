@@ -154,7 +154,7 @@ def test_wizard_magic_missile_in_combat(asset_mgr, conflict_map):
     arena = CombatArena(party, conflict_map, creature_tile="orc", asset_mgr=asset_mgr, monster_count=1)
     m = arena.monsters[0]
     # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): spawn HP is now rolled
-    # per battle, floor 15, cap basehp|0x0F (GBC funcs5.c:1546-1554); the old
+    # per battle, floor 15, (GBC funcs5.c:1546-1554); the old
     # fixed hp=48 sat above MITTAR's 16-24 window, so pin the HP and keep the
     # test purely about the damage dice.
     m.hp = 50
@@ -354,9 +354,9 @@ def test_pontori_against_undead(asset_mgr, conflict_map, monkeypatch):
     party, arena = _spawn_arena(asset_mgr, conflict_map, "skeleton", 2)
     cleric = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC, wisdom=50, mp=50, level=20)
     party.add_member(cleric)
-    # Rolled HP above basehp: the kill must not depend on take_damage(basehp)
+    # Whatever HP were rolled, the kill takes them all
     for monster in arena.monsters:
-        monster.hp = monster.max_hp = monster.basehp + 9
+        monster.hp = monster.max_hp = 57
     monkeypatch.setattr(magic.random, "randrange", lambda n: 255)
     res = cast_spell(Spell.PONTORI, caster=cleric, arena=arena)
     assert res.success
@@ -426,7 +426,7 @@ def test_repond_against_orcs_free_spell(asset_mgr, conflict_map, monkeypatch):
     wiz = Character("Wiz", "M", Race.FUZZY, Profession.WIZARD, intelligence=50, mp=50)
     party.add_member(wiz)
     for monster in arena.monsters:
-        monster.hp = monster.max_hp = monster.basehp + 9
+        monster.hp = monster.max_hp = 57
 
     monkeypatch.setattr(magic.random, "randrange", lambda n: 255)
     res = cast_spell(Spell.REPOND, caster=party.members[0], arena=arena)
@@ -449,7 +449,7 @@ def test_repond_spares_non_orc_goblinoids(asset_mgr, conflict_map, monkeypatch):
     party.add_member(wiz)
     for m in arena.monsters:
         m.tile = "troll"
-        m.definition = CreatureDef(id=2, name="Troll", tile="troll", basehp=48, hp=48, exp=5, undead=False)
+        m.definition = CreatureDef(id=2, name="Troll", tile="troll", exp=5, undead=False)
     monkeypatch.setattr(magic.random, "randrange", lambda n: 255)
     res = cast_spell(Spell.REPOND, caster=party.members[0], arena=arena)
     # LW UltimaSpellCombat.c:191: no orc, the cast fails (turn spent) and
@@ -1188,7 +1188,7 @@ def test_fulgar_ignores_fire_resists(asset_mgr, conflict_map):
     m.x = px
     m.y = py - 1
     m.definition = CreatureDef(
-        id=7, name="Ember", tile="orc", basehp=48, hp=48, exp=5)
+        id=7, name="Ember", tile="orc", exp=5)
     m.hp = 100
     m.max_hp = 100
 

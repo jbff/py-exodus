@@ -64,19 +64,10 @@ def _speakers(am) -> dict[str, set]:
         for npc in load_map(mid, am).npcs:
             add(npc.conversation, mid)
     shops = json.loads((ROOT / "assets/data/shops.json").read_text())
-
-    def walk(o):
-        if isinstance(o, dict):
-            t = str(o.get("item_type") or o.get("type") or "").upper()
-            if t in ("TAVERNINFO", "ORACLEINFO") and o.get("line"):
-                add(o["line"], t.lower())
-            for v in o.values():
-                walk(v)
-        elif isinstance(o, list):
-            for v in o:
-                walk(v)
-
-    walk(shops)
+    for kind in ("TAVERNINFO", "ORACLEINFO"):
+        for item in shops["classes"][kind]["items"]:
+            if item.get("line"):
+                add(item["line"], kind.lower())
     for mid in range(14, 21):
         for text in getattr(load_map(mid, am), "level_texts", ()) or ():
             add(text, mid)

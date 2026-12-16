@@ -5,11 +5,7 @@
    "id": 0,
    "type": "world",
    "fname": "sosaria.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
    "border_behavior": "wrap",
-   "music": "OUTSIDE",
    "portals": [
     {
      "x": 45,
@@ -194,149 +190,85 @@
      "x": 58,
      "y": 31
     }
-   ],
-   "labels": [
-    {
-     "name": "EXOTIC_ARMOR",
-     "x": 79,
-     "y": 176
-    },
-    {
-     "name": "EXOTIC_WEAPON",
-     "x": 134,
-     "y": 14
-    }
    ]
   },
   {
    "id": 1,
    "type": "city",
    "fname": "british.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "FANFARE"
+   "border_behavior": "exit"
   },
   {
    "id": 2,
    "type": "city",
    "fname": "exodus.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "EXODUS"
+   "border_behavior": "exit"
   },
   {
    "id": 3,
    "type": "city",
    "fname": "lcb.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "TOWNS"
+   "border_behavior": "exit"
   },
   {
    "id": 4,
    "type": "city",
    "fname": "yew.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "TOWNS"
+   "border_behavior": "exit"
   },
   {
    "id": 5,
    "type": "city",
    "fname": "moon.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "TOWNS"
+   "border_behavior": "exit"
   },
   {
    "id": 6,
    "type": "city",
    "fname": "grey.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "TOWNS"
+   "border_behavior": "exit"
   },
   {
    "id": 7,
    "type": "city",
    "fname": "devil.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "EXODUS"
+   "border_behavior": "exit"
   },
   {
    "id": 8,
    "type": "city",
    "fname": "montor_e.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "TOWNS"
+   "border_behavior": "exit"
   },
   {
    "id": 9,
    "type": "city",
    "fname": "montor_w.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "TOWNS"
+   "border_behavior": "exit"
   },
   {
    "id": 10,
    "type": "city",
    "fname": "death.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "EXODUS"
+   "border_behavior": "exit"
   },
   {
    "id": 11,
    "type": "city",
    "fname": "dawn.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "TOWNS"
+   "border_behavior": "exit"
   },
   {
    "id": 12,
    "type": "city",
    "fname": "fawn.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
-   "border_behavior": "exit",
-   "music": "TOWNS"
+   "border_behavior": "exit"
   },
   {
    "id": 13,
    "type": "city",
    "fname": "ambrosia.json",
-   "width": 64,
-   "height": 64,
-   "levels": 1,
    "border_behavior": "exit",
-   "music": "DUNGEON",
    "portals": [
     {
      "x": 55,
@@ -378,773 +310,87 @@
      "start_y": 1,
      "name": "WHIRLPOOL"
     }
-   ],
-   "labels": [
-    {
-     "name": "CARD_OF_DEATH",
-     "x": 55,
-     "y": 27
-    },
-    {
-     "name": "CARD_OF_SOL",
-     "x": 45,
-     "y": 52
-    },
-    {
-     "name": "CARD_OF_MOONS",
-     "x": 6,
-     "y": 6
-    },
-    {
-     "name": "CARD_OF_LOVE",
-     "x": 4,
-     "y": 36
-    }
    ]
   },
   {
    "id": 14,
    "type": "dungeon",
-   "fname": "perinian.json",
-   "width": 16,
-   "height": 16,
-   "levels": 8,
-   "border_behavior": "exit",
-   "music": "DUNGEON",
-   "labels": [
-    {
-     "name": "MARK_KINGS",
-     "x": 15,
-     "y": 11,
-     "z": 0
-    },
-    {
-     "name": "MARK_KINGS",
-     "x": 11,
-     "y": 15,
-     "z": 0
-    },
-    {
-     "name": "MARK_KINGS",
-     "x": 11,
-     "y": 11,
-     "z": 7
-    },
-    {
-     "name": "MARK_FIRE",
-     "x": 5,
-     "y": 5,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 12,
-     "y": 8,
-     "z": 0
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 8,
-     "y": 12,
-     "z": 0
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 15,
-     "y": 15,
-     "z": 0
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 1,
-     "y": 1,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 12,
-     "y": 4,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 4,
-     "y": 12,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 7,
-     "y": 7,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 15,
-     "y": 15,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 5,
-     "y": 11,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 11,
-     "y": 5,
-     "z": 7
-    }
-   ]
+   "fname": "perinian.json"
   },
   {
    "id": 15,
    "type": "dungeon",
-   "fname": "dardin.json",
-   "width": 16,
-   "height": 16,
-   "levels": 8,
-   "border_behavior": "exit",
-   "music": "DUNGEON",
-   "labels": [
-    {
-     "name": "MARK_KINGS",
-     "x": 11,
-     "y": 3,
-     "z": 1
-    },
-    {
-     "name": "MARK_KINGS",
-     "x": 3,
-     "y": 3,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 6,
-     "y": 4,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 13,
-     "y": 13,
-     "z": 2
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 13,
-     "y": 13,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 12,
-     "y": 4,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 7,
-     "y": 7,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 4,
-     "y": 4,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 4,
-     "y": 12,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 9,
-     "z": 7
-    }
-   ]
+   "fname": "dardin.json"
   },
   {
    "id": 16,
    "type": "dungeon",
-   "fname": "mine.json",
-   "width": 16,
-   "height": 16,
-   "levels": 8,
-   "border_behavior": "exit",
-   "music": "DUNGEON",
-   "labels": [
-    {
-     "name": "MARK_KINGS",
-     "x": 3,
-     "y": 5,
-     "z": 2
-    },
-    {
-     "name": "MARK_KINGS",
-     "x": 3,
-     "y": 9,
-     "z": 7
-    },
-    {
-     "name": "MARK_FIRE",
-     "x": 13,
-     "y": 15,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 7,
-     "y": 7,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 8,
-     "y": 7,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 7,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 10,
-     "y": 7,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 8,
-     "y": 9,
-     "z": 3
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 8,
-     "z": 3
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 8,
-     "y": 8,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 7,
-     "y": 8,
-     "z": 0
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 8,
-     "y": 7,
-     "z": 0
-    }
-   ]
+   "fname": "mine.json"
   },
   {
    "id": 17,
    "type": "dungeon",
-   "fname": "fire.json",
-   "width": 16,
-   "height": 16,
-   "levels": 8,
-   "border_behavior": "exit",
-   "music": "DUNGEON",
-   "labels": [
-    {
-     "name": "MARK_FIRE",
-     "x": 5,
-     "y": 14,
-     "z": 7
-    },
-    {
-     "name": "MARK_FORCE",
-     "x": 4,
-     "y": 10,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 12,
-     "y": 9,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 10,
-     "y": 9,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 11,
-     "y": 7,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 7,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 9,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 13,
-     "y": 5,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 14,
-     "y": 5,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 15,
-     "y": 5,
-     "z": 1
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 3,
-     "y": 4,
-     "z": 0
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 8,
-     "y": 5,
-     "z": 0
-    }
-   ]
+   "fname": "fire.json"
   },
   {
    "id": 18,
    "type": "dungeon",
-   "fname": "m.json",
-   "width": 16,
-   "height": 16,
-   "levels": 8,
-   "border_behavior": "exit",
-   "music": "DUNGEON",
-   "labels": [
-    {
-     "name": "MARK_FORCE",
-     "x": 8,
-     "y": 9,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 15,
-     "y": 15,
-     "z": 0
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 15,
-     "y": 15,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 13,
-     "y": 13,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 14,
-     "y": 14,
-     "z": 5
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 10,
-     "y": 2,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 2,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 8,
-     "y": 2,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 7,
-     "y": 2,
-     "z": 7
-    }
-   ]
+   "fname": "m.json"
   },
   {
    "id": 19,
    "type": "dungeon",
-   "fname": "p.json",
-   "width": 16,
-   "height": 16,
-   "levels": 8,
-   "border_behavior": "exit",
-   "music": "DUNGEON",
-   "labels": [
-    {
-     "name": "MARK_KINGS",
-     "x": 15,
-     "y": 15,
-     "z": 7
-    },
-    {
-     "name": "MARK_SNAKE",
-     "x": 6,
-     "y": 15,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 10,
-     "y": 1,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 7,
-     "y": 11,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 8,
-     "y": 10,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 6,
-     "y": 6,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 5,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 7,
-     "y": 7,
-     "z": 5
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 7,
-     "z": 5
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 7,
-     "y": 9,
-     "z": 5
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 9,
-     "y": 9,
-     "z": 5
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 4,
-     "y": 4,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 8,
-     "y": 4,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 12,
-     "y": 4,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 9,
-     "y": 9,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 9,
-     "y": 9,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 9,
-     "y": 9,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 9,
-     "y": 9,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 9,
-     "y": 9,
-     "z": 4
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 8,
-     "y": 2,
-     "z": 3
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 2,
-     "y": 8,
-     "z": 3
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 14,
-     "y": 8,
-     "z": 3
-    },
-    {
-     "name": "FOUNTAIN_POISON",
-     "x": 8,
-     "y": 14,
-     "z": 3
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 3,
-     "y": 3,
-     "z": 0
-    }
-   ]
+   "fname": "p.json"
   },
   {
    "id": 20,
    "type": "dungeon",
-   "fname": "time.json",
-   "width": 16,
-   "height": 16,
-   "levels": 8,
-   "border_behavior": "exit",
-   "music": "DUNGEON",
-   "labels": [
-    {
-     "name": "MARK_KINGS",
-     "x": 7,
-     "y": 7,
-     "z": 1
-    },
-    {
-     "name": "MARK_KINGS",
-     "x": 15,
-     "y": 11,
-     "z": 7
-    },
-    {
-     "name": "MARK_FIRE",
-     "x": 11,
-     "y": 15,
-     "z": 7
-    },
-    {
-     "name": "TIME_LORD",
-     "x": 1,
-     "y": 1,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 13,
-     "y": 13,
-     "z": 7
-    },
-    {
-     "name": "FOUNTAIN_ACID",
-     "x": 14,
-     "y": 12,
-     "z": 6
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 5,
-     "y": 11,
-     "z": 3
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 11,
-     "y": 5,
-     "z": 3
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 5,
-     "y": 1,
-     "z": 0
-    },
-    {
-     "name": "FOUNTAIN_HEAL",
-     "x": 1,
-     "y": 5,
-     "z": 0
-    },
-    {
-     "name": "FOUNTAIN_CURE",
-     "x": 7,
-     "y": 7,
-     "z": 0
-    }
-   ]
+   "fname": "time.json"
   },
   {
    "id": 33,
    "type": "combat",
-   "fname": "cnflct_a.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_a.json"
   },
   {
    "id": 34,
    "type": "combat",
-   "fname": "cnflct_b.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_b.json"
   },
   {
    "id": 35,
    "type": "combat",
-   "fname": "cnflct_c.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_c.json"
   },
   {
    "id": 36,
    "type": "combat",
-   "fname": "cnflct_f.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_f.json"
   },
   {
    "id": 37,
    "type": "combat",
-   "fname": "cnflct_g.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_g.json"
   },
   {
    "id": 38,
    "type": "combat",
-   "fname": "cnflct_m.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_m.json"
   },
   {
    "id": 39,
    "type": "combat",
-   "fname": "cnflct_q.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_q.json"
   },
   {
    "id": 40,
    "type": "combat",
-   "fname": "cnflct_r.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_r.json"
   },
   {
    "id": 41,
    "type": "combat",
-   "fname": "cnflct_s.json",
-   "width": 11,
-   "height": 11,
-   "levels": 1,
-   "border_behavior": "fixed",
-   "music": "COMBAT",
-   "tileset": "base",
-   "no_line_of_sight": true
+   "fname": "cnflct_s.json"
   }
  ]
 }

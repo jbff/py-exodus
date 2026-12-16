@@ -391,7 +391,7 @@ def test_poisonous_monster_fatal_blow_preserves_dead_status(asset_mgr, monkeypat
     m_def = asset_mgr.get_creature("snake")
     if m_def is None:
         from py_exodus.entities.defs import CreatureDef
-        m_def = CreatureDef(id=99, name="Viper", tile="snake", basehp=48, poisons=True)
+        m_def = CreatureDef(id=99, name="Viper", tile="snake", poisons=True)
     else:
         m_def.poisons = True
 
@@ -534,15 +534,15 @@ def test_monster_hp_rolled_per_battle():
     """Per-battle monster HP is rand(monhpstart[type]) | 0x0F (C64 $7F33,
     the top value excluded): the low nibble is forced, so HP always ends in
     0x0F (floor 15) and tops out at the orc's 47 | 0x0F = 47 (LairWare's
-    RandNum(0, 48) reached 63), whatever creatures.xml says (basehp 32)."""
-    low_cap_def = CreatureDef(id=30, name="Snapper", tile="orc", basehp=32)
+    RandNum(0, 48) reached 63)."""
+    low_cap_def = CreatureDef(id=30, name="Snapper", tile="orc")
     seen: set[int] = set()
     for i in range(200):
         random.seed(7000 + i)
         monster = CombatMonster(low_cap_def, 3, 3)
         assert monster.hp >= 15  # |0x0F floor
         assert monster.hp & 0x0F == 0x0F  # low nibble forced
-        assert monster.hp <= 47  # the orc's monhpstart, not basehp
+        assert monster.hp <= 47  # the orc's monhpstart
         assert monster.max_hp == monster.hp
         seen.add(monster.hp)
     assert 47 in seen
@@ -552,20 +552,19 @@ def test_monster_hp_rolled_per_battle():
 
 def test_monster_hp_roll_cap_is_monhpstart_or_0x0f():
     """For a guard (monhpstart 0xF0) the roll never exceeds 240 | 0x0F."""
-    guard_def = CreatureDef(id=6, name="Guard", tile="guard", basehp=128)
+    guard_def = CreatureDef(id=6, name="Guard", tile="guard")
     seen = set()
     for i in range(200):
         random.seed(8100 + i)
         monster = CombatMonster(guard_def, 3, 3)
         assert 15 <= monster.hp <= 240 | 0x0F
         seen.add(monster.hp)
-    assert max(seen) > 128 | 0x0F  # past the old basehp cap
+    assert max(seen) > 128 | 0x0F
 
 
 def test_monster_hp_explicit_definition_override_kept():
-    """The CreatureDef fixed-hp override path (hp set explicitly, i.e. hp
-    differing from the post_init default hp=basehp) survives the roll."""
-    fixed = CreatureDef(id=31, name="Bound Wisp", tile="wisp", basehp=48, hp=100)
+    """The CreatureDef fixed-hp override path survives the roll."""
+    fixed = CreatureDef(id=31, name="Bound Wisp", tile="wisp", hp=100)
     monster = CombatMonster(fixed, 3, 3)
     assert monster.hp == 100
     assert monster.max_hp == 100

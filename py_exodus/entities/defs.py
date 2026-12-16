@@ -92,25 +92,14 @@ class CreatureDef:
     id: int
     name: str
     tile: str
-    basehp: int = 48
+    #: Fixed HP; 0 rolls them from the original's table (combat/resolver.py).
     hp: int = 0
     exp: int = 0
-    level: int = 0
-    wont_attack: bool = False
     no_chest: bool = False
     undead: bool = False
     poisons: bool = False
     sails: bool = False
     swims: bool = False
-    can_move_onto_avatar: bool = False
-
-    def __post_init__(self) -> None:
-        if self.hp == 0 and self.basehp > 0:
-            self.hp = self.basehp
-
-    @property
-    def wontattack(self) -> bool:
-        return self.wont_attack
 
     @property
     def nochest(self) -> bool:
@@ -213,12 +202,9 @@ class PortalDef:
     x: int
     y: int
     dest_map_id: int
-    z: int = 0
     start_x: int = 0
     start_y: int = 0
     name: str | None = None
-    message: str | None = None
-    transport: str | None = None
 
     @property
     def startx(self) -> int:
@@ -246,49 +232,12 @@ class MoongateDef:
 
 
 @dataclass
-class LabelDef:
-    """Special map label or fixture loaded from data/maps.json."""
-
-    name: str
-    x: int
-    y: int
-    z: int = 0
-
-
-@dataclass
 class MapDef:
     """Map configuration loaded from data/maps.json."""
 
     id: int
     map_type: str = "world"
     fname: str = ""
-    width: int = 64
-    height: int = 64
-    levels: int = 1
     border_behavior: str = "exit"
-    music: str = ""
-    no_line_of_sight: bool = False
-    tileset: str = "base"
     portals: list[PortalDef] = field(default_factory=list)
     moongates: list[MoongateDef] = field(default_factory=list)
-    labels: list[LabelDef] = field(default_factory=list)
-
-    @property
-    def type(self) -> str:
-        return self.map_type
-
-    def get_portal(self, x: int, y: int, z: int = 0) -> PortalDef | None:
-        """Find a portal at the given coordinate."""
-        for p in self.portals:
-            if p.x == x and p.y == y and p.z == z:
-                return p
-        return None
-
-
-    def get_moongate(self, phase: int) -> MoongateDef | None:
-        """Find moongate for a specific moon phase (0-7)."""
-        for m in self.moongates:
-            if m.phase == phase:
-                return m
-        return None
-

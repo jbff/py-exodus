@@ -179,7 +179,7 @@ class TestEnterAndWhirlpool:
         assert sample_party.moves == moves + 1
 
     def test_whirlpool_never_triggers_combat_or_wanders(self, ow, sample_party):
-        """Whirlpools never start combat (wontattack creature). Inland at
+        """Whirlpools never start combat. Inland at
         (6, 6) its swimmable-only mask is empty, so the random walk
         keeps it in place here."""
         ow.creatures.append({"tile_name": "whirlpool", "tile": "whirlpool", "x": 6, "y": 6})

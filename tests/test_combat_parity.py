@@ -189,7 +189,7 @@ def test_monster_melee_poisons_per_gbc_rule(asset_mgr, monkeypatch):
     1-in-4 poison (GBC battle3.c:267-277)."""
     monkeypatch.setattr(resolver_mod, "lw_monster_hits", lambda *a, **k: True)
     monster = CombatMonster(
-        CreatureDef(id=17, name="Pincher", tile="pincher", basehp=48, poisons=True), 0, 0
+        CreatureDef(id=17, name="Pincher", tile="pincher", poisons=True), 0, 0
     )
     poisoned = 0
     for _ in range(200):
@@ -764,8 +764,6 @@ def test_monsters_converging_cannot_share_a_tile(asset_mgr, monkeypatch):
     arena.player_positions[0] = (5, 5)
     arena.monsters[0].x, arena.monsters[0].y = 3, 5
     arena.monsters[1].x, arena.monsters[1].y = 7, 5
-    for m in arena.monsters:
-        m.basehp = 4  # 0 damage: the hero stays alive on the same tile
 
     for _ in range(4):
         for monster in list(arena.monsters):
@@ -817,9 +815,9 @@ def test_monster_step_never_lands_on_occupied_tile(asset_mgr, monkeypatch):
 # attacker and the raw damage number are never printed.
 
 
-def _string_monster(name="Orc", basehp=48, exp=7, **extra):
+def _string_monster(name="Orc", exp=7):
     return CombatMonster(
-        CreatureDef(id=99, name=name, tile="orc", basehp=basehp, exp=exp),
+        CreatureDef(id=99, name=name, tile="orc", exp=exp),
         0,
         0,
     )
@@ -827,7 +825,7 @@ def _string_monster(name="Orc", basehp=48, exp=7, **extra):
 
 def test_hit_line_has_no_wound_levels(monkeypatch):
     """A landed blow prints the name and HIT! at any HP: no wound levels."""
-    m = _string_monster(name="Orc", basehp=48, exp=7)
+    m = _string_monster(name="Orc", exp=7)
     for hp, expected in [
         (48, "ORC\nHIT!"),
         (36, "ORC\nHIT!"),
@@ -847,7 +845,7 @@ def test_player_attack_kill_string(monkeypatch):
     invented)."""
     from py_exodus.combat.resolver import resolve_player_attack
 
-    m = _string_monster(name="Orc", basehp=8, exp=7)
+    m = _string_monster(name="Orc", exp=7)
     m.hp = 3
     hero = Character("Hero", "M", hp=100, max_hp=100)
     hero.dex = 30
@@ -887,7 +885,7 @@ def test_lord_british_is_hit_for_nothing(monkeypatch):
     from py_exodus.combat.resolver import resolve_player_attack
 
     lb = CombatMonster(
-        CreatureDef(id=98, name="Lord British", tile="lord_british", basehp=40, exp=10), 0, 0
+        CreatureDef(id=98, name="Lord British", tile="lord_british", exp=10), 0, 0
     )
     lb.hp = max_hp = 40
     hero = Character("Hero", "M", hp=100, max_hp=100)
@@ -948,7 +946,7 @@ def test_spell_hit_uses_wound_string(monkeypatch, asset_mgr, conflict_map):
 
     arena = CombatArena(build_party(1), conflict_map, asset_mgr=asset_mgr, monster_count=1)
     m = arena.monsters[0]
-    m.definition = CreatureDef(id=97, name="Orc", tile="orc", basehp=8, exp=7)
+    m.definition = CreatureDef(id=97, name="Orc", tile="orc", exp=7)
     m.exp = 7
     # The caster sits one tile below the monster: FULGAR (NORTH) rays it.
     arena.player_positions[0] = (m.x, m.y + 1)
@@ -1078,7 +1076,7 @@ def test_group_damage_spells_emit_per_kill_lines(asset_mgr, conflict_map, monkey
         m.name = f"Skeleton{idx}"
         m.exp = 12 + idx
         m.definition = CreatureDef(
-            id=2, name=f"Skeleton{idx}", tile="skeleton", basehp=48, hp=48, exp=12 + idx, undead=True
+            id=2, name=f"Skeleton{idx}", tile="skeleton", exp=12 + idx, undead=True
         )
     res_pontori = cast_spell(Spell.PONTORI, caster=cleric, arena=arena_p)
     assert res_pontori.success

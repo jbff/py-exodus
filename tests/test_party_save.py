@@ -416,8 +416,9 @@ def test_legacy_migration_clamps_gold_and_food():
 
 
 def test_legacy_keys_in_modern_saves_do_not_double_credit():
-    """A modern save's party-level gold/food are derived sums equal to the
-    member purses; loading must not re-gather or double them."""
+    """Saves from before 2026-12-16 carry party-level gold/food sums equal to
+    the member purses; loading must not re-gather or double them. Saves no
+    longer write them."""
     p = Party()
     c1 = Character(name="Hero", gold=300, food=500)
     c2 = Character(name="Mage", gold=100, food=200)
@@ -425,7 +426,8 @@ def test_legacy_keys_in_modern_saves_do_not_double_credit():
     p.add_member(c2)
 
     data = p.to_dict()
-    assert data["gold"] == 400 and data["food"] == 700
+    assert "gold" not in data and "food" not in data
+    data.update(gold=400, food=700)
 
     loaded = Party.from_dict(data)
 
@@ -897,7 +899,7 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     for wx, wy in ((50, 13), (17, 48)):
         ow.creatures.append({
             "name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
-            "x": wx, "y": wy, "wontattack": True,
+            "x": wx, "y": wy,
         })
     # User-visible state: a sea monster where it was, plus a stolen frigate
     # and a dropped chest on the map.
@@ -942,7 +944,7 @@ def test_overworld_save_block_holds_creatures_including_whirlpool(pygame_setup, 
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
     ow.creatures.clear()
     ow.creatures.append({"name": "W", "tile_name": "whirlpool", "tile": "whirlpool",
-                         "x": 1, "y": 2, "wontattack": True})
+                         "x": 1, "y": 2})
     for i in range(3):
         ow.creatures.append({
             "name": f"P{i}", "tile_name": "pirate", "tile": "pirate", "x": i, "y": 50,
@@ -983,7 +985,7 @@ def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mg
     for wx, wy in ((50, 13), (17, 48)):
         ow.creatures.append({
             "name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
-            "x": wx, "y": wy, "wontattack": True,
+            "x": wx, "y": wy,
         })
     ow.creatures.append({"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40, "hp": 37})
     ow.creatures.append({"name": "Squid", "tile_name": "squid", "tile": "squid", "x": 8, "y": 9})
@@ -1008,7 +1010,6 @@ def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mg
     # the first is kept.
     whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
     assert sorted((c["x"], c["y"]) for c in whirls) == [(50, 13)]
-    assert all(c.get("wontattack") for c in whirls)
 
     # Map objects: the stolen frigate is still on the map and boardable.
     resumed.party.x, resumed.party.y = 12, 34
@@ -1031,8 +1032,8 @@ def test_journey_onward_does_not_spawn_extra_wanderers_over_saved_monsters(
     party.add_member(_roster_char("Ariel"))
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
     ow.creatures = [
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 50, "y": 13, "wontattack": True},
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 17, "y": 48, "wontattack": True},
+        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 50, "y": 13},
+        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 17, "y": 48},
         {"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40},
         {"name": "Serpent", "tile_name": "serpent", "tile": "serpent", "x": 8, "y": 9},
     ]
@@ -1106,7 +1107,6 @@ def test_journey_onward_legacy_save_still_reseeds_the_whirlpool(pygame_setup, as
 
     whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
     assert sorted((c["x"], c["y"]) for c in whirls) == [(47, 17)]  # LairWare's one
-    assert all(c.get("wontattack") for c in whirls)
 
 
 def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr, monkeypatch, tmp_path):

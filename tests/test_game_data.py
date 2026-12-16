@@ -10,7 +10,7 @@ def test_xml_entity_loading():
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_definitions()
     assert "orc" in am.creatures
-    assert am.creatures["orc"].hp > 0
+    assert am.creatures["orc"].exp > 0
     assert "dagger" in am.weapons
     assert "cloth" in am.armors
     assert 0 in am.map_defs  # Sosaria
@@ -25,15 +25,14 @@ def test_creatures_parsing():
     assert "orc" in am.creatures
     orc = am.creatures["orc"]
     assert orc.name.lower() == "orc"
-    assert orc.hp == 30
-    assert orc.basehp == 30
+    assert orc.hp == 0  # rolled
     assert orc.exp == 3
 
     skeleton = am.creatures["skeleton"]
     assert skeleton.undead is True
 
     dragon = am.creatures["dragon"]
-    assert dragon.hp == 228
+    assert dragon.exp > orc.exp
 
     balron = am.creatures["balron"]
     assert balron.poisons is True
@@ -90,10 +89,7 @@ def test_maps_parsing():
     sosaria = am.map_defs[0]
     assert sosaria.id == 0
     assert sosaria.fname.lower() == "sosaria.json"
-    assert sosaria.width == 64
-    assert sosaria.height == 64
     assert sosaria.border_behavior == "wrap"
-    assert sosaria.music == "OUTSIDE"
 
     # Portals on Sosaria
     assert len(sosaria.portals) >= 19
@@ -115,21 +111,13 @@ def test_maps_parsing():
     assert not hasattr(newmoon, "d2")
     assert not hasattr(newmoon, "d3")
 
-    # Labels on Sosaria
-    exotic_armor_lbl = next(lbl for lbl in sosaria.labels if lbl.name == "EXOTIC_ARMOR")
-    assert exotic_armor_lbl.x == 79
-    assert exotic_armor_lbl.y == 176
-
     # Dungeon Perinian (Map 14)
     perinian = am.map_defs[14]
     assert perinian.map_type == "dungeon"
-    assert perinian.levels == 8
-    assert len(perinian.labels) > 0
 
     # Combat map 33
     cnflct_a = am.map_defs[33]
     assert cnflct_a.map_type == "combat"
-    assert cnflct_a.no_line_of_sight is True
 
 
 def test_vendors_parsing():
@@ -195,19 +183,6 @@ def test_helper_getters_and_query_methods():
     dawn_vendors_by_str_num = am.get_vendors_for_map("11")
     assert len(dawn_vendors_by_str_num) >= 5
 
-
-def test_map_def_helper_methods():
-    am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_definitions()
-
-    sosaria = am.map_defs[0]
-    portal = sosaria.get_portal(45, 18)
-    assert portal is not None
-    assert portal.dest_map_id == 1
-
-    gate = sosaria.get_moongate(0)
-    assert gate is not None
-    assert gate.name == "newmoon"
 
 
 def test_case_insensitive_dict():

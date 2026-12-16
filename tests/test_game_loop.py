@@ -742,7 +742,7 @@ def test_dungeon_screen_combat_encounter_trigger(pygame_setup, asset_mgr, sample
     sm.push_screen(dungeon)
 
     # Simulate combat encounter event where creature is CreatureDef
-    c_def = CreatureDef(id=1, name="Orc", tile="orc", basehp=48, hp=48, exp=5)
+    c_def = CreatureDef(id=1, name="Orc", tile="orc", exp=5)
     evt = DungeonEvent(type=DungeonEventType.COMBAT, creature=c_def, message="Ambushed by Orc!")
     dungeon._process_event(evt)
 

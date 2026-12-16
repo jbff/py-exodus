@@ -157,7 +157,13 @@ class SaveSystem:
         data = party.to_dict()
         if extra:
             data.update(extra)
-        _write_json(Path(path), _wrap_save(data))
+        cls.save_data(data, path)
+
+    @classmethod
+    def save_data(cls, payload: Any, path: str | Path) -> None:
+        """Write a save's contents (a party's record or a list of
+        characters) with the checksum that goes with them."""
+        _write_json(Path(path), _wrap_save(payload))
 
     @classmethod
     def load_game(cls, path: str | Path) -> Party:

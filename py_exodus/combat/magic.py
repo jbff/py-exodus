@@ -650,7 +650,7 @@ def _apply_spell_effect(
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the kill is level-
             # independent; each eligible undead dies on its own 75% roll
             # ((rnd)&0x03 != 0) via lethal damage against its CURRENT hp (the
-            # rolled per-battle HP can exceed basehp). Kills keep the
+            # HP are rolled per battle). Kills keep the
             # established death-pos/EXP path. (GBC battle.c:821-844,
             # 1043-1053,1225-1239; LW UltimaSpellCombat.c:192-268,475-495)
             for m in list(arena.monsters):

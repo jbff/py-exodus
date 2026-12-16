@@ -9,7 +9,7 @@ from py_exodus.constants import MapType
 
 if TYPE_CHECKING:
     from py_exodus.assets import TileDef
-    from py_exodus.entities.defs import LabelDef, MoongateDef, PortalDef
+    from py_exodus.entities.defs import MoongateDef, PortalDef
 
 
 class DungeonTile(Enum):
@@ -136,13 +136,11 @@ class GameMap:
     height: int = 64
     levels: int = 1
     border_behavior: str = "exit"
-    music: str = ""
     no_line_of_sight: bool = False
     tiles: list[TileDef] = field(default_factory=list)
     npcs: list[MapNpc] = field(default_factory=list)
     portals: list[PortalDef] = field(default_factory=list)
     moongates: list[MoongateDef] = field(default_factory=list)
-    labels: list[LabelDef] = field(default_factory=list)
     revision = 0  # tile-edit counter (not a dataclass field)
 
     @property
@@ -219,9 +217,7 @@ class DungeonMap:
     height: int = 16
     levels: int = 8
     border_behavior: str = "exit"
-    music: str = "DUNGEON"
     level_texts: list[str] = field(default_factory=list)
-    labels: list[LabelDef] = field(default_factory=list)
     tiles: list[list[list[DungeonTile]]] = field(default_factory=list)
 
     def get_tile(self, x: int, y: int, z: int) -> DungeonTile:

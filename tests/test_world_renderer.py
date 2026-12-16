@@ -196,7 +196,6 @@ def test_field_of_view_opaque_blocking(asset_mgr: AssetManager) -> None:
     # Create a small custom test map
     grass = asset_mgr.get_tile_by_name("grass")
     wall = asset_mgr.get_tile_by_name("wall")
-    assert wall.opaque is True
 
     test_map = GameMap(
         id=99,

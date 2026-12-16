@@ -2702,9 +2702,6 @@ class AutoPlayController:
             kind = creature_name(c)
             if kind == "whirlpool" or _cheb(w, h, pos, (c["x"], c["y"])) > _REFUGE_STEPS + 3:
                 continue
-            cr_def = am.get_creature(kind) if am is not None else None
-            if cr_def is not None and cr_def.wontattack and not c.get("hunts"):
-                continue
             mons.append((kind, (c["x"], c["y"])))
 
         def heading(delta: int, span: int) -> int:

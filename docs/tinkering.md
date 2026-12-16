@@ -299,9 +299,22 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 
 The last five made files that are already in the repository, so you only need them to make those files again. `--help` lists the options of every script that has some.
 
+The examples, with their options under `--help`:
+
+| Example | What it does |
+|---|---|
+| `examples/headless.py` | The helper the others use: a game without a window, played by key |
+| `examples/meet_lord_british.py` | Sets up one scene and plays it |
+| `examples/fight_odds.py` | Fights the same battle many times and counts the wins |
+| `examples/explore_castle.py` | Explores the Castle of Death knowing only what it has seen |
+| `examples/watch_castle.py` | Shows that explorer at work, in the terminal or the game's window |
+| `examples/compare_batches.py` | Compares two batches of games, seed by seed |
+| `examples/read_trace.py` | Turns one game's trace into a story |
+| `examples/edit_save.py` | Shows a save, changes it, or mends its checksum |
+
 ## File formats
 
-Everything the game reads is in `assets/`, and everything it writes is in your save folder. Nearly all of it is JSON you can open in an editor. Some rules live in the code instead, and where a field in a file does nothing, this guide says so. Run the game from the repository's folder and it uses the `assets/` there, so a change shows the next time you start it. `git checkout assets` puts everything back.
+Everything the game reads is in `assets/`, and everything it writes is in your save folder. Nearly all of it is JSON you can open in an editor. Some rules live in the code instead, and this guide says which. Run the game from the repository's folder and it uses the `assets/` there, so a change shows the next time you start it. `git checkout assets` puts everything back.
 
 - [Saves](#saves)
 - [Settings](#settings)
@@ -334,11 +347,27 @@ The save folder is `%APPDATA%\py-exodus` on Windows, `~/Library/Application Supp
 {"magic": "U3PY", "checksum": 293935292, "payload": ...}
 ```
 
-In `party.json` the payload is the party; in `roster.json` it is a list of characters. The checksum is a CRC-32 of the payload, and the game refuses a file whose checksum doesn't match, so **editing a save in place breaks it.** The way round is simple: the game also takes the payload on its own, with no wrapper. `examples/edit_save.py` does this for you, and leaves the original alone:
+In `party.json` the payload is the party; in `roster.json` it is a list of characters. The checksum is a CRC-32 of the payload, and the game refuses a file whose checksum doesn't match. So after changing a save in an editor, put the right one back:
+
+```
+uv run python examples/edit_save.py party.json --fix
+```
+
+The same script can make the common changes itself, here into a new file. With neither `--fix` nor `--out` it only shows what is in the save:
 
 ```
 uv run python examples/edit_save.py party.json --gold 500 --level 10 --out rich.json
 ```
+
+| Option | What it does |
+|---|---|
+| `--gold`, `--food` | Gives each member this much |
+| `--level` | Sets everyone's level, with the HP that goes with it |
+| `--at X Y` | Puts the party on this square of Sosaria |
+| `--out FILE` | Writes the result to a new file |
+| `--fix` | Writes the result back to the save itself |
+
+Keep a copy of a save before you change it, and quit the game first: it writes its own over yours.
 
 The party:
 
@@ -349,17 +378,16 @@ The party:
 | `transport` | `foot`, `horse` or `ship` |
 | `wind_direction` | Where the wind blows from: `NORTH`, `SOUTH`, `EAST`, `WEST`, or `null` for calm |
 | `wind_from` | `true`. Saves without it are old ones, which stored where the wind blew to. |
-| `gold`, `food` | The members' totals. **If you change a member's gold or food, delete these two,** or the game takes the file for a very old save and adds them on top. |
 | `moves` | Turns played |
 | `moon_phase`, `moon_turns` | The moons, 0 to 23 (Trammel is the phase divided by 3, Felucca the remainder by 8), and the turns that move them |
 | `age_count`, `heal_count` | Counters for eating and healing |
 | `torch_duration` | Turns of torchlight left |
 | `active_member_index` | Whose turn it is, 0 to 3 |
-| `exodus_defeated` | 1 once the game is won. Ignored on loading. |
 | `members` | One to four characters, below |
 | `dynamic_objects` | Ships, horses and chests left on Sosaria: `{"tile": "chest", "x": 44, "y": 17}`. The tiles are `frigate`, `horse` and `chest`. |
 | `overworld` | `monsters`: each one's `name`, `tile` and square. The whirlpool is here too, with its direction in `dir`. |
 | `discovery` | The notebook (`F5`), once begun |
+| `gold`, `food`, `exodus_defeated` | In saves from before 16 December 2026 only. The first two are the members' totals. If you change a member's gold or food by hand, delete them (`--fix` does), or the game adds them on top. |
 | `objects_map_id`, `sosaria_objects`, `whirlpool_return`, `dynamic_monsters` | Used while the party is on Ambrosia. Leave them alone. |
 
 A character, in either file:
@@ -398,7 +426,6 @@ Sosaria, Ambrosia, the castles and the towns are 64 by 64 grids in `assets/maps/
 
 | Field | Meaning |
 |---|---|
-| `width`, `height` | 64 and 64 |
 | `tiles` | 64 rows of 64 tile numbers, the north row first: the square at x, y is `tiles[y][x]`. The numbers are in [Tiles and tile sets](#tiles-and-tile-sets). |
 | `npcs` | The people and monsters in it |
 | `conversations` | Up to eight lines they can say |
@@ -494,17 +521,13 @@ The default pictures aren't files. They are drawn by code, in `py_exodus/ui/`.
 | `id` | 0 Sosaria, 1 to 13 castles, towns and Ambrosia, 14 to 20 dungeons, 33 to 41 battlefields |
 | `type` | `world`, `city`, `dungeon` or `combat` |
 | `fname` | Its file in `assets/maps/` |
-| `width`, `height`, `levels` | Its size |
-| `border_behavior` | `wrap` on Sosaria, which has no edge; `exit` or `fixed` elsewhere |
-| `music` | A note. The code picks the song for each place. |
+| `border_behavior` | `wrap` on Sosaria, which has no edge; `exit` in the other 64 by 64 maps |
 | `portals` | The ways in: the square (`x`, `y`), the map it leads to (`dest`), and where you arrive (`start_x`, `start_y`). Dests 55 to 58 are the shrines. |
 | `moongates` | The eight gates on Sosaria, by moon phase |
-| `labels` | Notes on what is where. Nothing in the rules reads them. |
-| `no_line_of_sight` | Everything is in view, as on battlefields |
 
 ### Tiles and tile sets
 
-`assets/data/tiles.json` gives each tile number its `name` and its `rule`, which says what the square does: `grass` can be walked on, `water` sailed on, `walls` stops you. What each rule means is in `RULE_ATTRIBS` in `py_exodus/assets.py`. `opaque` is a note: the tiles that block the view are `SIGHT_BLOCKERS` in `py_exodus/world/field_of_view.py`.
+`assets/data/tiles.json` gives each tile number its `name` and its `rule`, which says what the square does: `grass` can be walked on, `water` sailed on, `walls` stops you. What each rule means is in `RULE_ATTRIBS` in `py_exodus/assets.py`. The tiles that block the view are `SIGHT_BLOCKERS` in `py_exodus/world/field_of_view.py`.
 
 The ones you need most in a map:
 
@@ -527,7 +550,7 @@ The ones you need most in a map:
 `assets/data/creatures.json`:
 
 ```
-{"id": 17, "name": "Pincher", "tile": "pincher", "basehp": 144, "exp": 10, "poisons": true}
+{"id": 17, "name": "Pincher", "tile": "pincher", "exp": 10, "poisons": true}
 ```
 
 | Field | Meaning |
@@ -539,7 +562,6 @@ The ones you need most in a map:
 | `swims`, `sails` | It fights at sea, or from a ship |
 | `no_chest` | It leaves no chest |
 | `poisons` | Auto-Combat goes for it sooner. Which monsters really poison is in the code. |
-| `basehp`, `wont_attack` | Left over from older data. Changing them does nothing to the monsters in the game. |
 
 ### Shops
 

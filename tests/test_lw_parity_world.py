@@ -645,7 +645,6 @@ def test_no_autosave_after_victory(autosaving):
     play_out_ending(sm)
     assert isinstance(sm.current_screen, StartScreen)
     assert Path("saves/party.json").read_text() == before
-    assert _saved()["exodus_defeated"] == 0
 
 
 def test_autosave_never_in_headless_batches_tests_or_autoplay(
@@ -888,8 +887,7 @@ def test_an_old_won_save_loads_as_not_won(pygame_setup, asset_mgr, monkeypatch, 
 
     monkeypatch.chdir(tmp_path)
     old = _party(_pm("A"), _pm("B"))
-    old.exodus_defeated = 1
-    SaveSystem.save_game(old, "saves/party.json")
+    SaveSystem.save_game(old, "saves/party.json", extra={"exodus_defeated": 1})
     assert '"exodus_defeated": 1' in (tmp_path / "saves" / "party.json").read_text()
     assert SaveSystem.load_game("saves/party.json").exodus_defeated == 0
 

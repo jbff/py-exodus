@@ -61,7 +61,6 @@ def test_tile_attributes_and_rules():
     assert grass.name == "grass"
     assert grass.walkable is True
     assert TileAttrib.REPLACEMENT in grass.attribs
-    assert grass.opaque is False
 
     # Water (index 0) - unwalkable, swimmable, sailable
     water = am.get_tile_by_index(0)
@@ -75,14 +74,12 @@ def test_tile_attributes_and_rules():
     mountains = am.get_tile_by_index(4)
     assert mountains.name == "mountains"
     assert mountains.walkable is False
-    assert mountains.opaque is True
     assert TileAttrib.UNWALKABLE in mountains.attribs
     assert TileAttrib.UNFLYABLE in mountains.attribs
     assert TileAttrib.CREATUREUNWALKABLE in mountains.attribs
 
     # Forest (index 3) - opaque
     forest = am.get_tile_by_index(3)
-    assert forest.opaque is True
 
 
 def test_combat_map_associations():
