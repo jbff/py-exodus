@@ -1,0 +1,172 @@
+"""The party as the planner sees it: plain numbers, no game objects.
+
+A ``Test`` names one measure and a bar to reach; ``measure`` says whether a
+``View`` reaches it, ``shortfall`` how many units it still lacks.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, NamedTuple
+
+MARKS = ("kings", "fire", "force", "snake")
+CARDS = ("love", "sol", "moons", "death")
+
+
+class Spot(NamedTuple):
+    map_id: int
+    x: int
+    y: int
+    z: int = 0
+
+
+@dataclass(frozen=True)
+class Member:
+    level: int
+    hp: int
+    max_hp: int
+    mp: int
+    max_mp: int
+    food: int
+    alive: bool = True
+    poisoned: bool = False
+    ready_to_rise: bool = False
+    geared: bool = False
+    can_heal: bool = False
+    can_cure: bool = False
+    can_raise: bool = False
+    marks: frozenset[str] = frozenset()
+    exotics: bool = False
+    stats_short: int = 0
+
+
+@dataclass(frozen=True)
+class View:
+    members: tuple[Member, ...]
+    gold: int = 0
+    torches: int = 0
+    keys: int = 0
+    gems: int = 0
+    cards: frozenset[str] = frozenset()
+    ship: bool = False
+    at: Spot = Spot(0, 0, 0)
+    signals: frozenset[str] = frozenset()
+    done: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class Test:
+    __test__ = False  # not a pytest class
+
+    measure: str
+    at_least: int = 1
+    who: str = "party"
+
+
+def _pct(part: int, whole: int) -> int:
+    return 100 if whole <= 0 else 100 * part // whole
+
+
+def _able(m: Member, can: bool) -> int:
+    return m.mp if m.alive and can else 0
+
+
+def _healers_mp(m: Member, at_least: int) -> int:
+    """A member who cannot heal, or whose pool is small, never shuts the
+    party out: they count as meeting the bar."""
+    if not (m.alive and m.can_heal) or m.mp >= min(at_least, m.max_mp):
+        return max(at_least, m.mp)
+    return m.mp
+
+
+# Per-member measures: (member, at_least) -> units.
+_MEMBER: dict[str, Callable[[Member, int], int]] = {
+    "level": lambda m, n: m.level,
+    "max_hp": lambda m, n: m.max_hp,
+    "hp_pct": lambda m, n: _pct(m.hp, m.max_hp),
+    "mp": lambda m, n: m.mp,
+    "food": lambda m, n: m.food,
+    "alive": lambda m, n: int(m.alive),
+    "cured": lambda m, n: int(not m.poisoned),
+    "exotics": lambda m, n: int(m.exotics),
+    "geared": lambda m, n: int(m.geared),
+    "stats": lambda m, n: int(m.stats_short == 0),
+    "rise_seen": lambda m, n: int(m.ready_to_rise),
+    "heal_mp": lambda m, n: _able(m, m.can_heal),
+    "cure_mp": lambda m, n: _able(m, m.can_cure),
+    "raise_mp": lambda m, n: _able(m, m.can_raise),
+    "healers_mp": _healers_mp,
+    "mp_pct": lambda m, n: _pct(m.mp, m.max_mp),
+}
+
+# Party measures: view -> units.
+_PARTY: dict[str, Callable[[View], int]] = {
+    "gold": lambda v: v.gold,
+    "torches": lambda v: v.torches,
+    "keys": lambda v: v.keys,
+    "gems": lambda v: v.gems,
+    "ship": lambda v: int(v.ship),
+}
+
+_WHO_SLACK = {"everyone": 0, "living": 0, "all_but_one": 1, "all_but_two": 2}
+
+
+def _prefixed(name: str) -> tuple[str, str] | None:
+    head, sep, tail = name.partition(":")
+    return (head, tail) if sep else None
+
+
+def _member_value(m: Member, name: str, at_least: int) -> int:
+    pre = _prefixed(name)
+    if pre and pre[0] == "mark":
+        if pre[1] not in MARKS:
+            raise KeyError(name)
+        return int(pre[1] in m.marks)
+    return _MEMBER[name](m, at_least)
+
+
+def _party_value(view: View, name: str) -> int | None:
+    pre = _prefixed(name)
+    if pre:
+        head, tail = pre
+        if head == "card":
+            if tail not in CARDS:
+                raise KeyError(name)
+            return int(tail in view.cards)
+        if head == "done":
+            return int(tail in view.done)
+    if name in _PARTY:
+        return _PARTY[name](view)
+    return None
+
+
+def _is_member_measure(name: str) -> bool:
+    return name in _MEMBER or name.startswith("mark:")
+
+
+def shortfall(view: View, test: Test) -> int:
+    """Units still missing. For ``everyone`` and ``living`` they are summed
+    over members; ``all_but_N`` leaves out the N furthest behind; ``any``
+    takes the member closest to the bar."""
+    if not _is_member_measure(test.measure):
+        value = _party_value(view, test.measure)
+        if value is None:
+            raise KeyError(test.measure)
+        return max(0, test.at_least - value)
+    if test.who == "party":
+        raise ValueError(f"{test.measure!r} is per member: say who")
+    if test.who not in _WHO_SLACK and test.who != "any":
+        raise ValueError(f"unknown who {test.who!r}")
+    members = view.members
+    if test.who == "living":
+        members = tuple(m for m in members if m.alive)
+    gaps = sorted(
+        max(0, test.at_least - _member_value(m, test.measure, test.at_least)) for m in members
+    )
+    if test.who == "any":
+        return gaps[0] if gaps else test.at_least
+    slack = _WHO_SLACK[test.who]
+    return sum(gaps[: max(0, len(gaps) - slack)])
+
+
+def measure(view: View, test: Test) -> bool:
+    return shortfall(view, test) == 0

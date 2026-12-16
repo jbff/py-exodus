@@ -1,0 +1,158 @@
+import pytest
+
+from py_exodus.autoplay import batch
+from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.entities.character import Character
+from py_exodus.entities.party import Party
+from py_exodus.quest.from_game import view_of
+from py_exodus.quest.view import Spot, Test, measure, shortfall
+from tests.quest_helpers import member, view
+from dataclasses import replace
+
+
+def test_who_a_test_is_about():
+    v = view(levels=(5, 5, 2, 5))
+    assert measure(v, Test("level", 5, "all_but_one"))
+    assert not measure(v, Test("level", 5, "everyone"))
+    v = view(levels=(5, 5, 5, 5), dead=(2,), food=(150, 150, 0, 150))
+    assert measure(v, Test("food", 150, "living"))
+    assert not measure(v, Test("food", 150, "everyone"))
+    assert not measure(v, Test("alive", 1, "everyone"))
+
+
+def test_all_but_two_and_any():
+    v = view(levels=(5, 1, 2, 5))
+    assert measure(v, Test("level", 5, "all_but_two"))
+    assert not measure(v, Test("level", 5, "all_but_one"))
+    assert measure(v, Test("level", 5, "any"))
+    assert not measure(view(), Test("level", 5, "any"))
+
+
+def test_shortfall_adds_up_over_members():
+    v = view(food=(150, 100, 140, 200), keys=3)
+    assert shortfall(v, Test("food", 150, "living")) == 60
+    assert shortfall(v, Test("keys", 8)) == 5
+
+
+def test_shortfall_leaves_out_the_furthest_behind():
+    v = view(levels=(5, 1, 4, 5))
+    assert shortfall(v, Test("level", 5, "all_but_one")) == 1
+    assert shortfall(v, Test("level", 5, "any")) == 0
+
+
+def test_an_unknown_measure_is_an_error():
+    with pytest.raises(KeyError):
+        measure(view(), Test("luck", 1))
+    with pytest.raises(KeyError):
+        measure(view(), Test("luck", 1, "everyone"))
+    with pytest.raises(KeyError):
+        measure(view(), Test("mark:sword", 1, "any"))
+    with pytest.raises(KeyError):
+        measure(view(), Test("card:ace"))
+
+
+def test_a_per_member_measure_needs_a_who():
+    with pytest.raises(ValueError):
+        measure(view(), Test("level", 1))
+
+
+def test_party_measures_marks_cards_and_done():
+    v = view(gold=500, cards=frozenset({"sol"}), done=frozenset({"fountain"}), ship=True)
+    assert measure(v, Test("gold", 500))
+    assert not measure(v, Test("gold", 501))
+    assert measure(v, Test("card:sol"))
+    assert not measure(v, Test("card:love"))
+    assert measure(v, Test("done:fountain"))
+    assert not measure(v, Test("done:other"))
+    assert measure(v, Test("ship"))
+    m = member(marks=frozenset({"kings"}))
+    v = replace(view(), members=(m,))
+    assert measure(v, Test("mark:kings", 1, "everyone"))
+    assert not measure(v, Test("mark:fire", 1, "any"))
+
+
+def test_percent_measures_are_100_without_a_maximum():
+    v = replace(view(), members=(member(hp=0, max_hp=0, mp=0, max_mp=0),))
+    assert measure(v, Test("hp_pct", 100, "everyone"))
+    assert measure(v, Test("mp_pct", 100, "everyone"))
+    v = replace(view(), members=(member(hp=75, max_hp=150, mp=5, max_mp=10),))
+    assert measure(v, Test("hp_pct", 50, "everyone"))
+    assert not measure(v, Test("hp_pct", 51, "everyone"))
+    assert measure(v, Test("mp_pct", 50, "everyone"))
+
+
+def test_stats_and_rise_seen_follow_the_member():
+    v = replace(view(), members=(member(stats_short=0, ready_to_rise=True), member(stats_short=3)))
+    assert measure(v, Test("stats", 1, "any"))
+    assert not measure(v, Test("stats", 1, "everyone"))
+    assert measure(v, Test("rise_seen", 1, "any"))
+    assert not measure(v, Test("rise_seen", 1, "everyone"))
+
+
+def test_spell_mp_counts_only_those_who_can_cast():
+    healer = member(mp=20, max_mp=30, can_heal=True)
+    dead_healer = member(mp=20, max_mp=30, can_heal=True, alive=False)
+    other = member(mp=40, max_mp=40)
+    v = replace(view(), members=(healer, dead_healer, other))
+    assert shortfall(v, Test("heal_mp", 10, "any")) == 0
+    assert shortfall(v, Test("heal_mp", 10, "everyone")) == 20
+    assert shortfall(v, Test("cure_mp", 10, "any")) == 10
+    assert shortfall(v, Test("raise_mp", 10, "any")) == 10
+
+
+def test_a_party_without_a_healer_is_not_shut_out():
+    v = view(mp=(0, 0, 0, 0))
+    assert measure(v, Test("healers_mp", 20, "living"))
+    assert not measure(v, Test("heal_mp", 10, "any"))
+
+
+def test_a_healer_with_a_small_pool_is_not_shut_out():
+    small = member(mp=5, max_mp=5, can_heal=True)
+    assert measure(replace(view(), members=(small,)), Test("healers_mp", 20, "living"))
+    low = member(mp=5, max_mp=30, can_heal=True)
+    assert not measure(replace(view(), members=(low,)), Test("healers_mp", 20, "living"))
+
+
+def test_view_of_a_real_party():
+    party = batch.build_party()
+    assert [m.name for m in party.members] == [s[0] for s in batch.PARTY_SETUP]
+    party.members[0].status = Status.POISONED
+    party.members[0].gold = 40
+    party.members[1].gold = 60
+    for m in party.members[2:]:
+        m.gold = 0
+    party.members[1].marks[2] = 1
+    party.members[2].cards[1] = 1
+    party.members[3].cards[0] = 1
+    v = view_of(party, Spot(0, 44, 20), frozenset({"dark"}))
+    assert v.gold == 100
+    assert v.at == Spot(0, 44, 20)
+    assert v.signals == frozenset({"dark"})
+    assert [m.poisoned for m in v.members] == [True, False, False, False]
+    assert all(m.alive for m in v.members)
+    assert v.members[1].marks == frozenset({"force"})
+    assert v.members[0].marks == frozenset()
+    assert v.cards == frozenset({"sol", "death"})
+    assert not v.ship
+    healer = v.members[2]  # the Cleric: 25 MP casts Sanctu (10), not Alcort (35)
+    assert healer.can_heal and not healer.can_cure
+    party.members[2].max_mp = 40
+    assert view_of(party, Spot(0, 44, 20)).members[2].can_cure
+    assert not v.members[1].can_heal  # the Fighter
+    assert v.members[0].stats_short > 0
+
+
+def test_view_of_gear_rise_and_the_dead():
+    party = Party([Character(name="A"), Character(name="B")])
+    a, b = party.members
+    assert not view_of(party, Spot(0, 1, 1)).members[0].geared
+    a.weapon, a.armor = WeaponType.DAGGER, ArmorType.CLOTH
+    b.status = Status.DEAD
+    v = view_of(party, Spot(0, 1, 1))
+    assert v.members[0].geared
+    assert not v.members[1].alive
+    a.exp = 100 * int(a.level)
+    assert view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise
+    a.level = 5
+    a.exp = 900
+    assert not view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise  # needs the Mark of Kings
