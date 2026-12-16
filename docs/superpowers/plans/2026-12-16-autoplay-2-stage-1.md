@@ -48,7 +48,8 @@
   - `measure(view: View, test: Test) -> bool`
   - `shortfall(view: View, test: Test) -> int` (units still missing, summed over members for `everyone` and `living`)
   - `from_game.view_of(party, at: Spot, signals=frozenset()) -> View`
-- `who` is one of `everyone`, `living`, `all_but_one`, `all_but_two`, `any`, `party`. Per-member measures: `level max_hp hp_pct mp food alive cured mark:<name> exotics geared stats rise_seen heal_mp`. Party measures: `gold torches keys gems ship card:<name> done:<id>`. An unknown measure raises `KeyError`.
+- `who` is one of `everyone`, `living`, `all_but_one`, `all_but_two`, `any`, `party`. Per-member measures: `level max_hp hp_pct mp food alive cured mark:<name> exotics geared stats rise_seen heal_mp cure_mp raise_mp healers_mp mp_pct`. Party measures: `gold torches keys gems ship card:<name> done:<id>`. An unknown measure raises `KeyError`.
+  - `heal_mp`, `cure_mp`, `raise_mp`: the member's MP if alive and able to cast that spell, else 0. `healers_mp`: met by a member who cannot heal, and by one who can when `mp >= min(at_least, max_mp)`, so a party with no healer, or one with a small pool, is never shut out. `mp_pct` and `hp_pct` are 100 when the maximum is 0. `stats` is 1 when `stats_short == 0`. `rise_seen` is 1 when `ready_to_rise`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -74,6 +75,8 @@ def test_an_unknown_measure_is_an_error():
 
   `view(...)` is a helper in `tests/quest_helpers.py`: four living, unpoisoned members, level 1, full HP of 150, MP 0, food 150, no marks, 0 gold, at `Spot(0, 42, 20)`, each changed by keyword.
   Add `test_view_of_a_real_party`: the canonical party from `batch.PARTY_SETUP`, with one member poisoned and gold split between two purses; check `gold` is the sum, `poisoned`, `marks` and `cards` by name.
+
+  Add `test_a_party_without_a_healer_is_not_shut_out`: with nobody able to heal, `healers_mp` 20 (living) is met and `heal_mp` 10 (any) is not.
 
 - [ ] **Step 2: Run** `uv run pytest -q tests/test_quest_view.py`. Expected: FAIL, no module `py_exodus.quest`.
 - [ ] **Step 3: Implement** `view.py` (one table, measure name to function) and `from_game.py`, the only file here that reads a real `Party`.
@@ -137,36 +140,38 @@ def test_a_book_survives_a_save():
 - Consumes: `Test`
 - Produces:
   - `Ask` (frozen): `need: str, at_least: int | None = None, who: str | None = None` (overrides the need's own test)
-  - `Need`: `id, label, sort: str` (`earned packed learned`), `test: Test`, `ways: tuple[str, ...]`
+  - `Need`: `id, label, sort: str` (`earned packed learned`), `test: Test | None` (None only for `learn`, which is unmet whenever it is asked for), `ways: tuple[str, ...]`
   - `Way`: `id, label, does: str, spot: str | None, knows: tuple[str, ...], needs: tuple[Ask, ...]` (earned gates, in order), `pack: tuple[Ask, ...], yields: tuple[str, ...]` (need ids), `near: int | None` (steps; farther than this, the way is closed), `cost: str` (key in the cost table)
   - `Emergency`: `id, label, signal: str | None, off: Test | None` (set off when this fails), `fill: Test | None, need: str | None, ways: tuple[str, ...]`
   - `Tree`: `needs: dict[str, Need], ways: dict[str, Way], emergencies: tuple[Emergency, ...]` (highest first), `root: str`
-  - `load(path: Path | None = None) -> Tree`; raises `ValueError` naming the node for an unknown id, measure or spot kind, and for a packed need with no way free of needs and pack
+  - `load(path: Path | None = None) -> Tree`; raises `ValueError` naming the node for an unknown id, measure or spot kind, and for a packed need that does not come down to a free way. (A way is free when it has no needs and no pack. A packed need is sound when it has a free way, or a way that asks only for gold and gold has a free way.)
 
 **What goes in the file**
 
-The order of `win`'s needs is the order of the quest, taken from the order in use today:
+The order of the quest is the order of the `needs` of `enter_castle`, the one way to the root, taken from the order in use today:
 
-`geared` → `level 5 (all_but_one)` → `mark:kings` → `exotics` → `cards` → `mark:fire, mark:force, mark:snake` → `stats` → `level 25 (everyone)` → `at_castle` → `win`
+`geared` → `level 5 (all_but_one)` → `mark:kings` → `exotics` → `cards` → `mark:fire, mark:force, mark:snake` → `stats` → `level 25 (everyone)` → `at_castle`
+
+`cards` stands for four needs, `card:love card:sol card:moons card:death`, each met by `ambrosia_cards`. `level` is met by `see_lord_british` (at a `lord_british` spot), which needs `experience` (`rise_seen`, any), which is met by `raid` and `hunt`.
 
 | Way | Knows | Needs | Pack |
 |---|---|---|---|
 | `hunt` | | | |
 | `raid` | | level 5 (all but one) | alive, torches 10, food 100, hp 70% |
 | `touch_kings` | `mark_kings` | geared, level 5 (all but one) | alive, torches 10, food 100 |
-| `touch_fire`, `touch_force`, `touch_snake` | `marks_dungeons` | `mark:kings`, level 9 (living) | alive, torches 30, food 100, hp 100%, heal_mp 20 |
+| `touch_fire`, `touch_force`, `touch_snake` | `marks_dungeons` | `mark:kings`, level 9 (living) | alive, torches 30, food 100, hp 100%, healers_mp 20 (living) |
 | `dig` | `exotics`, `dig`, `dig_isles` | `mark:kings`, ship | alive, food 100 |
 | `ambrosia_cards`, `ambrosia_stats` | `ambrosia`, `whirlpool`, `shrines`, `search` | `mark:kings`, max_hp 450 (living), ship | alive, food 150, gold 4,500, keys 8 |
 | `dawn_wizard` | `dawn` | level 12 (second best) | alive, gold 1,000 |
 | `set_out` (meets `at_castle`) | `snake`, `invoke`, `evocare` | all Marks, Cards and Exotics, `stats`, level 25, ship | alive, food 200 |
-| `enter_castle` (meets `win`) | `insert`, `card_order` | `at_castle` | hp 100%, mp 100% |
+| `enter_castle` (meets `win`) | `insert`, `card_order` | the whole order above, `at_castle` last | hp 100%, mp_pct 100 |
 
   (`keys 8` is seven for the shrines and one for the way out. `max_hp 450` is what today's sea-fight rule works out to for a party under 1,000 HP. "Second best" is `who: "all_but_two"`. `at_castle` is `done:at_castle`, lost again if the party leaves. Full HP and MP are asked at the castle's door, as the user set it, and resting there is how they are met.)
 
 - Ways to learn, for any fact or spot not known: `talk` (an `untalked` town, level 3), `pub_line` (gold 150 kept), `oracle_line` (gold 800 kept), `ask_lord_british` (ready to rise), `explore` (level 3), `search_dungeon` (level 3, alive, torches 4, food 100), `dawn_wizard`.
-- Ways to heal: `fountain` (`near` 60, free), `cast_heal` (heal_mp 10), `rest`, `pay_heal` (200). To cure: `cure_fountain` (`near` 60), `cast_cure`, `pay_cure` (100). To raise: `cast_raise`, `pay_raise` (500). Food: `grocer`. Gold: `raid`, `hunt`, `sell`. Ship: `capture`.
+- Ways to heal: `fountain` (`near` 60, free), `cast_heal` (heal_mp 10), `rest`, `pay_heal` (200). To cure: `cure_fountain` (`near` 60), `cast_cure` (cure_mp, at the spell's real cost), `pay_cure` (100). To raise: `cast_raise` (raise_mp, at the spell's real cost), `pay_raise` (500). Food: `grocer`. Gold: `raid`, `hunt`, `sell`. Ship: `capture`.
 - A way that is paid for lists the money in `pack`, as gold.
-- Emergencies, in the spec's order: `under_fire`, `dying` (off hp 25%, fill 70%), `poisoned`, `starving` (off food 25, fill 100), `no_light`, `death`, `pinned`, `shut_in`.
+- Emergencies, in the spec's order: `under_fire`, `dying` (off hp 25%, fill 70%), `poisoned`, `starving` (off food 25, fill 100), `no_light`, `death`, `pinned`, `shut_in`. Their own ways: `move_on` (hp 50%), `step_out`, `engage` (hp 70%) under fire; `leave` with no light; `walk_through`, `engage` when pinned; `wait`, `bribe` (gold), `fight` (hp 50%) when shut in. In stage 1 `poisoned` is set off by any poison.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -209,7 +214,7 @@ def test_a_typing_slip_names_the_node(tmp_path): ...   # unknown need in "raid":
 - Produces:
   - `Costs`: `do(key: str, level: int) -> int` (steps); `gold_steps(gold: int, level: int) -> int`; `price(item: str) -> int`; `travel(a: Spot, b: Spot) -> int`; `outcome(key: str, level: int) -> dict[str, int]` (median change in gold, food, hp per outing, for the simulation); `load(path=None) -> Costs`
 - `level` is the second-lowest living member's. Bands: 1-4, 5-9, 10-17, 18-25.
-- `travel` in stage 1 is the wrapped distance between the two places' Sosaria gates, plus 100 when either is reached only by sea or moongate, plus 20 a dungeon level. It reads only the two spots.
+- `travel` in stage 1 is the wrapped distance between the two places' Sosaria gates, plus 100 when either is reached only by sea or moongate, plus 20 a dungeon level. It reads only the two spots and a table in the cost file that gives each map's gate and whether it needs a ship or moongate.
 - Prices of keys, gems, torches and food come from the shopkeepers' own lists (`AssetManager.get_vendors_for_map`), read by `quest_costs.py` and written into the file; `shops.json` holds arms and armour only. The healer's are 100 to cure, 200 to heal, 500 to raise, 900 from ashes.
 
 - [ ] **Step 1: Write the failing tests**
@@ -245,17 +250,22 @@ def test_travel_wraps_round_the_world():
 **Interfaces:**
 - Consumes: everything above
 - Produces:
-  - `Errand` (dataclass): `way: str, need: str, spot: Spot | None, budget: int, spent: int = 0, set_aside: int = 0, emergency: str | None = None`
+  - `Errand` (dataclass): `way: str, need: str, spot: Spot | None, budget: int, spent: int = 0, set_aside: int = 0, emergency: str | None = None, out: bool = False` (True once it has passed its door)
   - `Planner(tree, costs)`: `errands: list[Errand]` (the last is being done; the ones below wait); `now(view, book) -> Errand` (never None until the quest is won); `over(result: str, view, book, steps: int) -> None` with `result` one of `done failed`; `why() -> str`; `to_dict() -> dict`; `from_dict(d) -> None`
 
 **The rule** (the one algorithm the tests do not settle):
 
 ```text
 now(view, book):
-  for e in emergencies, highest first, above the rank of the emergency being served:
-      if e is set off and one of its ways is open: push that way; return it
-  if errands: return errands[-1]
-  for need in win's needs, in order:
+  for e in emergencies, highest first, above the rank of the one being served:
+      if e is set off and one of its ways is open: serve e; push chain(that way); return errands[-1]
+  while an emergency is being served and errands above the interrupted one are gone:
+      fill met -> stop serving it; otherwise push chain(its cheapest open way) again
+  if errands: e = errands[-1]
+      e.out -> return e                       (never weighed again, even after an interruption)
+      its needs or pack still short -> push chain below it: the next item short; return errands[-1]
+      else e.out = True; return e
+  for need in the quest's order, then the root:
       if unmet: w = choose(need, path=()); if w: push chain(w); return errands[-1]
   push hunt; return it
 
@@ -264,7 +274,8 @@ open(way, path): not in path, not resting, its spot known and near enough,
   every unmet "needs" and every short "pack" has an open way (path + way)
   an unknown fact or spot counts as the need "learn", whose ways are the ways to learn
 cost(way) = travel + do + gold_steps(gold it spends) + cost of each unmet need's cheapest way
-chain(way): first unmet need of way, in order -> choose it, go down; else its shopping; else way
+chain(way): push way; first unmet need of way, in order -> choose it, go down;
+  else its shopping; else way.out = True
 shopping(way): total = gold packed + price of every item short
   view.gold < total  -> the need "gold", at_least total, with set_aside = total
   otherwise          -> the first item short, by its cheapest way
@@ -273,13 +284,15 @@ shopping(way): total = gold packed + price of every item short
 - A waiting errand's `set_aside` lowers the gold any other errand may count on. Emergencies may spend it.
 - `over("failed")` rests the way at that spot until `book.changes`, the party's level or its gold (up by 500) has moved, or 2,000 steps have passed. `now` fails an errand itself when `spent > budget`; `budget` is four times the estimate, at least 200.
 - `spent` and the clock both come from the `steps` passed to `over`, plus a `tick(steps: int)` for long errands.
-- Hunting for gold after a death takes the spot of the nearest known healer.
+- A way that can be done at the place where a waiting errand stands (same `map_id`, right kind of spot) is done there; otherwise at the nearest known spot of its kind. `hunt` has the spot kind `town`, so a party short of the healer's 500 gold hunts beside that healer, and the planner needs no rule about death. With no town known, `hunt` is done where the party stands.
+- A waiting errand whose way has closed fails, and the one below it chooses again.
+- The emergency being served is part of `to_dict`.
 - `why()`: the labels from the errand up to the quest need: `"Walking to the fountain, to heal, for the Mark of Fire"`.
 
-- [ ] **Step 1: Write the failing tests**, each one situation from the spec:
+- [ ] **Step 1: Write the failing tests**, each one situation from the spec. Every `...` below is a test to be written in full, asserting what its name and comment say:
 
 ```python
-def test_a_new_party_buys_gear_then_hunts(): ...            # ways in order: buy gear, then "hunt", need "level"
+def test_a_new_party_buys_gear_then_hunts(): ...            # ways in order: buy gear, then "hunt", with "level" below it on the stack
 def test_the_tree_picks_the_need_not_the_cost(): ...        # level 1, ship at hand: never "dig"
 def test_a_near_fountain_beats_the_healer(): ...            # known, 10 steps: "fountain"; unknown: "pay_heal" or "rest"
 def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(): # one dead, 120 gold
@@ -346,6 +359,7 @@ def test_why_reads_as_a_sentence():
 **Interfaces:**
 - Consumes: `Planner`, `Costs`, `fill.everything()`
 - Produces: `sim.play(seed: int, discovery: bool, max_errands: int = 3000) -> Log`; `Log`: `won: bool, wiped: bool, steps: int, lines: list[Line]`; `Line`: `steps, way, need, why, level, gold, alive, result`
+- A discovery game starts with a notebook holding only what can be seen from the starting square, Lord British's castle and the town beside it (`town`, `untalked`, `lord_british`).
 - The simulation holds the truth (a full `Book`, and which town tells which fact, from where each clue line is spoken in the game's data) and gives the planner only what has been learned. An outing changes the party by `Costs.outcome`, scaled by a seeded random factor from 0.5 to 1.5. Hurt, poison and deaths come at rates per band, kept in the cost file. It is crude on purpose: it tests choices, not fights.
 
 - [ ] **Step 1: Write the failing tests**
