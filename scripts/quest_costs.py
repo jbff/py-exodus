@@ -14,7 +14,8 @@ An outing is what one trip costs, the walking there left out (``travel`` has
 that):
 
 * raid, mark: from entering a dungeon to leaving it; a Mark trip is one whose
-  goal at entry names a mark;
+  goal at entry names a mark. raid_short is a raid that says, on the way in,
+  that it is for levels 1 to 3: it counts as a raid as well;
 * hunt: one unbroken stretch on Sosaria under the grinding goal in which the
   party fought, cut at 300 steps (a stretch with no fight is a walk);
 * town: from entering a town to leaving it; dawn and ambrosia likewise (the
@@ -68,11 +69,13 @@ CASTLE, DAWN, AMBROSIA = 2, 11, 13
 EXPLORE, CLEAR, CANVASS = "EXPLORE", "CLEAR_DUNGEON", "CANVASS_TOWN"  # goals only discovery games have
 CAPPED = ("hunt", "explore")
 #: Experience is credited to the outings in which the fights were fought.
-CREDITED = ("raid", "mark", "hunt", "explore", "search_dungeon")
+CREDITED = ("raid", "raid_short", "mark", "hunt", "explore", "search_dungeon")
 #: What only discovery games show, by their goal.
 DISC_KEYS = ("talk", "search_dungeon", "dawn", "explore")
 #: Whose poisoned and died come from discovery games.
 RISKY = ("hunt", "raid", "mark")
+#: What a short raid says it is doing, and any raid.
+RAID_PLAN, SHORT = re.compile(r"Levels: 1 to \d+"), "Levels: 1 to 3"
 START = (44, 20)  # where a new party stands on Sosaria
 TRAVEL = {"sea": 100, "level": 20}
 
@@ -84,7 +87,7 @@ ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200, "fountain": 12,
     "leave": 4, "rest": 40, "search_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150,
-    "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "mark": 600,
+    "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "raid_short": 400, "mark": 600,
     "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,
 }
 #: What one outing heals, in hundredths of a member's HP, added up over the
@@ -108,7 +111,7 @@ PAPER = {
     "dies with the first. fails: tries that come to nothing (talk: one person not reached; explore: that part of "
     "Sosaria not looked over). castle: the "
     "last visit, besides its fails, which drive the party back.",
-    "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "search_dungeon"],
+    "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "raid_short", "search_dungeon"],
     "hurt": [10, 10, 30, 30],
     "died": [4, 3, 2, 2],
     "road_hurt": 5,
@@ -169,8 +172,11 @@ class _Open:
     poisoned: bool = False
     died: bool = False
     fights: int = 0
+    plan: str | None = None  # a raid's, as first said
 
     def watch(self, r: dict) -> None:
+        said = RAID_PLAN.search(r.get("sub", "")) if self.key == "raid" else None
+        self.plan = self.plan or (said and said[0])
         self.poisoned = self.poisoned or _newly(self.start, r, "P")
         self.died = self.died or _newly(self.start, r, "DA")
 
@@ -183,7 +189,7 @@ class _Open:
                 sum(end["food"]) - sum(s["food"]), sum(end["hp"]) - sum(s["hp"]), 0.0,
                 int(self.poisoned), int(self.died), self.uid,
             )
-            for key in (self.key, self.also)
+            for key in (self.key, self.also, "raid_short" if self.plan == SHORT else None)
             if key
         ]
 
@@ -254,6 +260,7 @@ def scan(lines: Iterable[str]) -> Scan:
                 capped, spent = None, []
             if cur is None and place and ident != capped:
                 cur = _Open(place[0], ident, r, next(uids), place[2])
+                cur.watch(r)
             elif cur:
                 cur.watch(r)
             if r.get("sub", "").startswith("DIGGING"):
@@ -530,6 +537,7 @@ NOTE = (
     "figure, or a plain estimate where the recordings say nothing, and is "
     "marked guess; from: discovery marks a figure measured in discovery games "
     "(for the keys only they show, and in band 1-4 where the walkthrough has under 10). "
+    "raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; "
     "outcome: the median change in gold, food (all four members) and hp per "
     "outing; exp a member's mean points per outing, 100 a level, the levels "
     "of each stretch between two gains shared among the fights in it and "

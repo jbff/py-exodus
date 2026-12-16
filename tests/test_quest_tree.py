@@ -120,7 +120,7 @@ def test_the_cards_come_with_the_stats(t):
 
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
     for w in (
-        "raid", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig", "ambrosia_cards",
+        "raid", "raid_short", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig", "ambrosia_cards",
         "ambrosia_stats", "search_dungeon", "search_depths", "explore_sea", "set_out", "capture", "dawn_wizard",
     ):
         assert ALIVE in t.ways[w].pack, w
@@ -152,6 +152,18 @@ def test_nobody_sails_for_the_castle_without_its_clues(t):
 def test_only_the_quest_asks_for_earned_levels(t):
     """The planner looks at the quest from the top whenever an errand ends."""
     assert [w.id for w in t.ways.values() if RISEN in w.needs] == ["enter_castle"]
+
+
+def test_a_short_raid_packs_what_it_uses(t):
+    """Recorded (1,861 short raids): 19 food a member at most in 95 of 100,
+    and 903 steps, which is four torches. The food is that over the line at
+    which starving would call it off."""
+    w, full = t.ways["raid_short"], t.ways["raid"]
+    starving = next(e for e in t.emergencies if e.id == "starving")
+    assert (w.does, w.cost, w.spot, w.needs, w.yields) == ("raid", "raid_short", full.spot, full.needs, full.yields)
+    packed = {a.need: a.at_least for a in w.pack}
+    assert packed["torches"] == 4 and packed["food"] == starving.off.at_least + 20
+    assert {a.need for a in w.pack} == {a.need for a in full.pack}
 
 
 def test_only_the_grocer_has_a_stock(t):

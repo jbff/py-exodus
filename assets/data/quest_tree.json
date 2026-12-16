@@ -40,7 +40,7 @@
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
-  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "hunt", "sell"]},
+  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "sell"]},
   "learn": {"label": "to find out more", "sort": "learned", "test": null, "ways": ["talk", "talk_locked", "pub_line", "oracle_line", "ask_lord_british", "pray", "explore", "explore_sea", "search_dungeon", "search_depths", "dawn_wizard"]}
  },
  "ways": {
@@ -52,6 +52,12 @@
    "label": "Raiding a dungeon", "does": "raid", "cost": "raid", "spot": "dungeon",
    "needs": [["level", 5, "all_but_one"]],
    "pack": [["alive", 1, "everyone"], ["torches", 10], ["hp", 70, "living"], ["food", 100, "living"]],
+   "yields": ["gold", "experience"]
+  },
+  "raid_short": {
+   "label": "Raiding the top of a dungeon", "does": "raid", "cost": "raid_short", "spot": "dungeon",
+   "needs": [["level", 5, "all_but_one"]],
+   "pack": [["alive", 1, "everyone"], ["torches", 4], ["hp", 70, "living"], ["food", 45, "living"]],
    "yields": ["gold", "experience"]
   },
   "sell": {

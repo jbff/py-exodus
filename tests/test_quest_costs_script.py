@@ -31,6 +31,14 @@ def test_a_dungeon_visit_is_a_raid_or_a_mark_trip_by_the_goal_at_entry():
     assert [o.key for o in mark] == ["mark"]
 
 
+def test_a_raid_that_set_out_for_the_top_three_levels_is_a_short_one_as_well():
+    """By its plan on the way in, not by how deep it got."""
+    for plan, keys in (("1 to 3", ["raid", "raid_short"]), ("1 to 7", ["raid"]), ("1 to 8", ["raid"])):
+        sub = f"RAIDING CHESTS (Levels: {plan})"
+        got = run(s(1, 0), s(2, 15), s(3, 15, sub=sub), s(9, 15, sub="RAIDING CHESTS (Levels: 1 to 3)"), s(60, 0, gold=400))
+        assert [(o.key, o.steps, o.gold) for o in got] == [(k, 58, 300) for k in keys]
+
+
 def test_the_level_is_the_second_lowest_living_members():
     (o,) = run(s(1, 0), s(2, 15, lv=(9, 2, 6, 12), st="GDGG"), s(9, 0))
     assert o.level == 9  # 2 is dead; 6, 9, 12 live

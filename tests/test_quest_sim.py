@@ -323,6 +323,20 @@ def test_one_raised_with_no_food_lives_to_be_healed():
     assert lived == 20
 
 
+def test_a_short_raid_stays_in_the_top_levels():
+    g = sim.Game(0, False)
+    for m in g.party.members:
+        m.level = 25
+    g._fails = lambda what: False
+    dungeon = g.book.spots("dungeon")[0]
+    for way, deep in (("raid_short", False), ("raid", True)):
+        g.at, out = Spot(SOSARIA, 44, 20), g.outing(errand(way, "gold", dungeon))
+        levels = set()
+        for _ in out:
+            levels |= {g.at.z} if g.at.map_id != SOSARIA else set()
+        assert (max(levels) >= sim.TOP) == deep
+
+
 def test_a_failed_raid_pays_nothing():
     for level in (5, 25):
         g = sim.Game(0, False)

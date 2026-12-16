@@ -83,7 +83,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
     if way.does in ("pay_healer", "buy"):
         v = replace(v, gold=v.gold - e.set_aside)
-    if way.id in ("hunt", "raid"):
+    if way.does in ("hunt", "raid"):
         earned = costs.outcome(way.cost, min(m.level for m in v.members))["gold"]
         v = replace(v, gold=v.gold + earned)
         return replace(v, members=tuple(replace(m, ready_to_rise=m.alive and m.level < 25, held_back=m.alive and m.level > 4 and "kings" not in m.marks) for m in v.members))

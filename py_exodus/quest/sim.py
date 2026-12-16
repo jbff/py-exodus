@@ -588,11 +588,11 @@ class Game:
         for trip in self._trips:
             trip.there |= trip.errand is e
 
-    def _go_in(self) -> int:
+    def _go_in(self, deepest: int = LEVELS - 1) -> int:
         """Through the gate the party stands at."""
         if self.at.map_id == SOSARIA:
             mid = world().maps[self.at.x, self.at.y]
-            self.at = Spot(mid, 1, 1, RAIDED[self._band()] if mid in DUNGEONS else 0)
+            self.at = Spot(mid, 1, 1, min(RAIDED[self._band()], deepest) if mid in DUNGEONS else 0)
             self._enter(mid)
         return self.at.map_id
 
@@ -604,11 +604,15 @@ class Game:
         return True
 
     def _raid(self, e: Errand) -> Iterator[int]:
-        self._go_in()
+        """Down to where the band raids, or the top levels only. A failed one
+        costs what a search or, if it was short, the raid itself does."""
+        cost = self.planner.tree.ways[e.way].cost
+        short = cost == "raid_short"
+        self._go_in(TOP - 1 if short else LEVELS - 1)
         if self._fails("raid"):
-            yield from self._work("search_dungeon", pays=False)
+            yield from self._work(cost if short else "search_dungeon", pays=False)
             return False
-        yield from self._work("raid")
+        yield from self._work(cost)
         return True
 
     def _touch(self, e: Errand) -> Iterator[int]:

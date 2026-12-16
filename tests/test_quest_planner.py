@@ -228,25 +228,25 @@ def test_a_waiting_errands_gold_is_not_spent_by_another(t, c, full):
 
 
 def test_much_gold_is_raided_for_and_a_little_hunted(p, full):
-    """One raid brings 1,073 at level 6 and one hunt 63."""
+    """One raid, a short one, brings 1,072 at level 6 and one hunt 63."""
     v = everyone(seafarer(torches=10), level=6)
     e = p.now(v, full)
-    assert (ways(p), e.amount) == (["ambrosia_stats", "raid"], 4500)
-    assert e.budget == max(200, 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("raid", 6)))  # one outing's
+    assert (ways(p), e.amount) == (["ambrosia_stats", "raid_short"], 4500)
+    assert e.budget == max(200, 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("raid_short", 6)))  # one outing's
     p.errands.clear()
     assert p.now(replace(v, gold=4400), full).way == "hunt" and ways(p) == ["ambrosia_stats", "hunt"]
 
 
 def test_gold_is_spent_to_earn_more(t, c, full):
-    """60 of the 4,400 set aside go on torches, if raiding is the way."""
+    """24 of the 4,400 set aside go on torches, if raiding is the way."""
     p = Planner(t, costing(c, hunt=5000))
     v = seafarer(gold=4400, torches=0)
     e = p.now(v, full)
-    assert (ways(p), e.amount) == (["ambrosia_stats", "raid", "buy_torches"], 10)
+    assert (ways(p), e.amount) == (["ambrosia_stats", "raid_short", "buy_torches"], 4)
     v = outcome(e, v, t, c)
     p.over("done", v, full, 100)
-    assert v.gold == 4340
-    assert p.now(v, full).way == "raid" and p.errands[0].set_aside == 4500
+    assert v.gold == 4376
+    assert p.now(v, full).way == "raid_short" and p.errands[0].set_aside == 4500
 
 
 def test_torches_are_not_bought_to_earn_one_hunts_worth(p, full):
@@ -260,6 +260,7 @@ def test_a_way_to_gold_must_bring_more_than_it_spends(t, c, full, earned, way):
     torches had earned."""
     c = costing(c, hunt=50000, sell=60000)
     raid = tuple({**band, "gold": earned} for band in c.outcomes["raid"])
+    t = replace(t, needs={**t.needs, "gold": replace(t.needs["gold"], ways=("raid", "hunt", "sell"))})
     p = Planner(t, replace(c, outcomes={**c.outcomes, "raid": raid}))
     assert p.now(seafarer(gold=4400, torches=0), full).way == way
 
@@ -521,6 +522,19 @@ def test_a_dying_party_with_the_fee_pays_the_healer(t, c):
     v = everyone(view(levels=(5,) * 4, gold=462), hp=100, max_hp=850, food=10, geared=True)
     v = replace(v, at=book.spots("healer")[0])
     assert Planner(t, c).now(v, book).way == "pay_heal"
+
+
+def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
+    """At level 25 it hunted for 30,000 steps, as it never held enough to
+    pack for a full raid: 400 food and ten torches."""
+    v = everyone(view(levels=(25,) * 4, torches=0, gold=70), food=50, geared=True, marks=frozenset(MARKS), stats_short=10)
+    book = fill.everything()
+    for s in book.spots("pub"):
+        book.cross_off("pub", s)
+    p = Planner(t, c)
+    v = replace(v, at=Spot(0, 45, 18), ship=True)
+    v = everyone(v, exotics=True, max_hp=2500, hp=2500)
+    assert p.now(v, book) and "raid_short" in ways(p)
 
 
 # --- failing --------------------------------------------------------------------

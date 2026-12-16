@@ -21,7 +21,8 @@ from tests.quest_helpers import discovery_book, everyone, outcome, view
 ERRANDS = 200
 FIRES = 17
 MEAL = 20  # steps in the open on which a member eats 1 food
-DUNGEON_WAYS = {"raid", "search_dungeon", "search_depths", "touch_kings", "touch_fire", "touch_force", "touch_snake"}
+RAIDS = ("raid", "raid_short")
+DUNGEON_WAYS = {*RAIDS, "search_dungeon", "search_depths", "touch_kings", "touch_fire", "touch_force", "touch_snake"}
 
 #: How an errand comes back: "done", "failed", or "stopped" by something that
 #: has happened to the party on the way; and the party.
@@ -142,7 +143,7 @@ def well(t, c) -> Answer:
 
     def answer(e, v):
         after = outcome(e, v, t, c)
-        return "done", everyone(after, ready_to_rise=False) if e.way in ("hunt", "raid") else after
+        return "done", everyone(after, ready_to_rise=False) if e.way in ("hunt", *RAIDS) else after
 
     return answer
 
@@ -194,21 +195,24 @@ def test_the_dungeon_door(p, full, well, dungeons):
         book.cross_off("dungeon", door)
 
     def answer(e, v):
-        return ("failed", v) if e.way == "raid" else well(e, v)
+        return ("failed", v) if e.way in RAIDS else well(e, v)
 
     log = run(p, veteran(ship=True), book, answer)
-    assert log[0].way == "raid"
-    last: dict[Spot, int] = {}
+    assert log[0].way in RAIDS
+    last: dict[tuple[str, Spot], Turn] = {}
     for turn in log:
-        if turn.way == "raid":
-            assert turn.start >= last.get(turn.spot, -REST_STEPS) + REST_STEPS
-            last[turn.spot] = turn.start
-    assert len(last) > 1 or dungeons == 1
-    assert ways(log).count("raid") > len(last)  # and it does try again
+        if turn.way in RAIDS:
+            door = (turn.way, turn.spot)
+            if was := last.get(door):  # 500 gold more opens it early
+                rested = turn.start >= was.start + REST_STEPS
+                assert rested or turn.before.gold >= was.after.gold + REST_GOLD
+            last[door] = turn
+    assert len({spot for _, spot in last}) > 1 or dungeons == 1
+    assert sum(w in RAIDS for w in ways(log)) > len(last)  # and it does try again
     # Meanwhile it earns its gold by hunting, and eats.
-    assert set(ways(log)) <= {"raid", "hunt", "grocer", "ambrosia_stats"}
+    assert set(ways(log)) <= {*RAIDS, "hunt", "grocer", "ambrosia_stats"}
     assert ways(log).count("hunt") > ERRANDS / 3
-    assert min(m.food for turn in log for m in turn.after.members) >= 25
+    assert min(m.food for turn in log for m in turn.after.members) > 0
 
 
 def test_the_dungeon_door_rests_for_all_its_steps(p, full):
@@ -235,15 +239,16 @@ def test_the_dungeon_door_is_tried_again(p, full, well, dungeons):
     tried = set()
 
     def answer(e, v):
-        if e.way == "raid" and e.spot not in tried:
-            tried.add(e.spot)
+        if e.way in RAIDS and (e.way, e.spot) not in tried:
+            tried.add((e.way, e.spot))
             return "failed", v
         return well(e, v)
 
     log = run(p, veteran(ship=True), full, answer)
-    raids = [turn for turn in log if turn.way == "raid"]
-    assert [turn.result for turn in raids[: dungeons + 1]] == ["failed"] * dungeons + ["done"]
-    assert raids[dungeons].start < 3 * REST_STEPS
+    raids = [turn for turn in log if turn.way in RAIDS]
+    again = next(turn for turn in raids if turn.result == "done")
+    assert len({turn.spot for turn in raids[: raids.index(again)]}) == dungeons
+    assert again.start < 3 * REST_STEPS
     assert "ambrosia_stats" in ways(log)
 
 
@@ -334,7 +339,7 @@ def test_dawn_without_gold(p, full, well):
     def answer(e, v):
         if e.need == "learn":
             return "failed", replace(v, gold=v.gold - e.set_aside)
-        return ("failed", v) if e.way == "raid" else well(e, v)
+        return ("failed", v) if e.way in RAIDS else well(e, v)
 
     log = run(p, v, book, answer)
     for turn in log:
@@ -556,7 +561,7 @@ def test_nobody_can_heal(p, full, well):
 
     def answer(e, v):
         result, after = well(e, v)
-        if e.way in ("hunt", "raid", "touch_fire", "capture"):
+        if e.way in ("hunt", *RAIDS, "touch_fire", "capture"):
             after = replace(after, members=tuple(replace(m, hp=max(1, m.hp - 40)) for m in after.members))
         return result, after
 

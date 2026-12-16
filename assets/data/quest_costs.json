@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, hunt, explore, search_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. prices: gold for one, from the shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and for each dungeon level.",
+ "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, hunt, explore, search_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. prices: gold for one, from the shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and for each dungeon level.",
  "bands": ["1-4", "5-9", "10-17", "18-25"],
  "do": {
   "ambrosia": {
@@ -85,6 +85,12 @@
    "5-9": {"n": 1242, "steps": 468},
    "10-17": {"n": 1068, "steps": 478},
    "18-25": {"n": 1001, "steps": 588}
+  },
+  "raid_short": {
+   "1-4": {"guess": true, "n": 0, "steps": 467},
+   "5-9": {"n": 1240, "steps": 467},
+   "10-17": {"n": 579, "steps": 429},
+   "18-25": {"n": 42, "steps": 392}
   },
   "rest": {
    "1-4": {"guess": true, "n": 0, "steps": 40},
@@ -226,6 +232,12 @@
    "10-17": {"died": 0, "exp": 48, "food": -36, "gold": 1174, "healed": 0, "hp": -68, "poisoned": 75},
    "18-25": {"died": 0, "exp": 40, "food": -40, "gold": 1426, "healed": 0, "hp": -588, "poisoned": 794}
   },
+  "raid_short": {
+   "1-4": {"died": 0, "exp": 15, "food": -36, "gold": 1072, "healed": 0, "hp": -38, "poisoned": 106},
+   "5-9": {"died": 0, "exp": 15, "food": -36, "gold": 1072, "healed": 0, "hp": -38, "poisoned": 106},
+   "10-17": {"died": 0, "exp": 15, "food": -36, "gold": 1084, "healed": 0, "hp": -78, "poisoned": 86},
+   "18-25": {"died": 0, "exp": 15, "food": -36, "gold": 1058, "healed": 0, "hp": -54, "poisoned": 95}
+  },
   "rest": {
    "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
@@ -328,7 +340,7 @@
  "travel": {"level": 20, "sea": 100},
  "paper": {
   "note": "Guesses for the game on paper (py_exodus/quest/sim.py); the planner never reads them. All are in 1000. hurt and died, by band: risky outings in which one member is left with a quarter of the HP or much less, or dies; died is the least, where the outcome above says less. In 60 recorded walkthrough games (2026-12-09) someone fell below a quarter in 0 to 31 outings in 1000, and died in 0 to 2. road: the same for 100 steps of walking (recorded: 0 to 2, and 0 to 0.5). weakened: times as likely with someone dead. follows: each of the others dies with the first. fails: tries that come to nothing (talk: one person not reached; explore: that part of Sosaria not looked over). castle: the last visit, besides its fails, which drive the party back.",
-  "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "search_dungeon"],
+  "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "raid_short", "search_dungeon"],
   "hurt": [10, 10, 30, 30],
   "died": [4, 3, 2, 2],
   "road_hurt": 5,
