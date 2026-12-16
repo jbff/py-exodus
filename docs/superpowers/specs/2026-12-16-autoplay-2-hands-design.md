@@ -96,8 +96,11 @@ The line between them: a party can stroll round a place where people leave it al
 Which kind a place is stands in the data with the place; the code has no exception
 for it. The Castle of Death measured on its map, without its monsters: 95 steps to
 the panels by the shortest way, about 270 to 450 for a party that knows only what it
-has seen. If that proves too deadly in real games, a gem is the fallback: one more
-way, with a price.
+has seen. So in discovery the castle's plan is a need of its own, with two ways:
+explore, or peer at a gem inside (75 gold, bought before setting out). The planner
+takes the cheaper, which late in the game will be the gem (user, 2026-12-16: "it isn't
+as if the party won't have 75 gold at the endgame"). In walkthrough the need is met
+from the start. It goes into the tree at stage 6.
 
 The route is worked out on the map in the head. What is in sight now corrects it
 step by step.
