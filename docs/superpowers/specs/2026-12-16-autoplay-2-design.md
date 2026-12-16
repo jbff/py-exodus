@@ -64,7 +64,7 @@ A way says where it happens, what it needs first, what it costs, and what carrie
 | HP | a healing fountain already found nearby; cast; rest; pay a healer |
 | Cure poison | a cure fountain; cast; pay a healer |
 | Gold | raid a dungeon's chests; hunt; sell spare gear; take a chest in view |
-| Food | any known grocer |
+| Food | share out what the party carries; any known grocer |
 | Everyone alive | cast; pay a healer (which needs gold) |
 | Level | see Lord British (needs experience); experience needs fights: raid, clear or hunt |
 | Mark of Fire | a rod known to give it |
@@ -202,6 +202,8 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **Levels past 5 wait for the Mark of Kings** ("the highest level"), not for experience, which nobody can use without it.
 - **Levels earned are fetched** once two members are ready. It is the first need of the quest, so it is seen whenever an errand ends (4.5), and no other way asks for it.
 - **Finding out never waits for finding out.** A way to learn that lacks a fact or a place itself is closed, also to an errand that came to lack one while it waited. The party then finds out by the cheapest open way.
+- **Food is shared out** (H, Hand), free and on the spot: all the party carries, the dead included, in equal shares for the living. The way is open while the hungriest would gain 10 or more, whether or not that is enough; then the grocer is next, and his food is shared the same way. With gold no waiting errand has set aside the party buys on, up to 150 each.
+- **Nobody goes to be healed without food:** a fountain and a healer want 25 each first, as a rest does. Members raised at 0 HP with no food starved on the way while the others had food. It is a gate and not on the list, where earning the gold comes before everything else.
 - **Nobody sails for the castle without its last two clues,** what to insert and in which order.
 - **Healing is counted by how much one outing heals.** A rest and a spell no longer look as good as a fountain.
 - **Ashes are not a body.** A resurrection, cast or paid for, wants a body; a recall from ashes costs 900 gold.

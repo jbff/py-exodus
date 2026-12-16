@@ -13,7 +13,10 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
   at its rate; so it does on errands whose food nobody recorded;
 * the party readies its dagger and cloth at once;
 * Dawn's wizard is paid 500 to 1,000 gold, as far as the purse goes;
-* fights leave the magic at any figure from none to what it was;
+* each risky outing leaves the magic, once, at any figure from none to what it
+  was;
+* a bad hurt leaves a member between 2 and 25 in 100 of the HP, and alive;
+* a part of Sosaria is looked over whole or, 4 times in 10, not at all;
 * whoever is raised has no HP, as in the game, and is healed next;
 * a first trip to Ambrosia finds a shrine it looks for 6 times in 10, and
   opens a door or two in error each time.
@@ -108,7 +111,7 @@ class World:
     """What is true, whoever knows it."""
 
     book: Book  # all of it
-    people: dict[int, tuple[Person, ...]]  # town -> those with something to say
+    people: dict[int, tuple[Person, ...]]  # town -> all who can be spoken to, useful or not
     lines: dict[str, tuple[tuple[int, tuple[str, ...]], ...]]  # pub, oracle -> (price, facts)
     writing: dict[tuple[int, int], tuple[str, ...]]  # dungeon, level -> facts
     places: tuple[tuple[str, Spot], ...]  # what can be found by exploring
@@ -133,10 +136,9 @@ def world() -> World:
         free, all_ = (services._walks(gmap, (portal.start_x, portal.start_y), doors) for doors in (False, True))
         said = []
         for n in npcs:
-            facts = facts_in(n.conversation or "") if n.tile_name != "lord_british" else ()
             beside = {(n.x + dx, n.y + dy) for dx, dy in services._STEPS}
-            if facts and beside & all_.keys():
-                said.append(Person(facts, not beside & free.keys()))
+            if n.tile_name != "lord_british" and beside & all_.keys():
+                said.append(Person(facts_in(n.conversation or ""), not beside & free.keys()))
         people[mid] = tuple(said)
     lines = {
         kind: tuple(
@@ -179,12 +181,11 @@ def units(view: View, test: Test, price: int) -> int:
     return min(shortfall(view, test), view.gold // price)
 
 
-def shared_out(food: list[int], living: list[int], rations: int) -> list[int]:
-    """The food of each after ``rations`` more, each to the hungriest."""
-    food = list(food)
-    for _ in range(rations):
-        food[min(living, key=food.__getitem__)] += 1
-    return food
+def shared_out(food: list[int], living: list[int], rations: int = 0) -> list[int]:
+    """The food of each after ``rations`` more, all of it handed round until
+    the living have equal shares. The dead give what they carry."""
+    each, over = divmod(sum(food) + rations, len(living))
+    return [each + (living.index(i) < over) if i in living else 0 for i in range(len(food))]
 
 
 def points_given(short: list[int], points: int) -> list[int]:
@@ -194,6 +195,23 @@ def points_given(short: list[int], points: int) -> list[int]:
         given.append(min(s, points))
         points -= given[-1]
     return given
+
+
+def hidden(region: Spot, by_sea: bool) -> list[tuple[str, Spot]]:
+    """What there is to find in that part of Sosaria, on foot or by ship (the
+    two reached by moongate are seen from a ship)."""
+    isles = (*world().book.spots("dig"), *world().book.spots("serpent"))
+
+    def sea(spot: Spot) -> bool:
+        mid = world().maps.get((spot.x, spot.y))
+        return spot in isles or mid in BY_SHIP + BY_GATE
+
+    # The whirlpool is at sea and seen from the shore.
+    return [
+        (kind, s) for kind, s in world().places
+        if (s.x // REGION, s.y // REGION) == (region.x // REGION, region.y // REGION)
+        and (kind != "whirlpool" and sea(s)) == by_sea
+    ]  # fmt: skip
 
 
 # --- small things ---
@@ -294,6 +312,7 @@ class Game:
         self._levels: set[tuple[int, int]] = set()  # dungeon levels searched
         self._there: set[int] = set()  # errands past the walk there, by id
         self._drips: dict[tuple, float] = defaultdict(float)
+        self._isles: list[Spot] = []  # seen, with no clue yet what they are for
         if discovering:
             castle, britain = world().book.spots("town")[:2]
             for spot in (castle, britain):
@@ -340,21 +359,29 @@ class Game:
         return whole
 
     def _eat(self, m: Any, rations: float) -> None:
-        m.food = max(0, m.food - self._drip((id(m), "food"), rations))
+        if m.food > 0:
+            m.food = max(0, m.food - self._drip((id(m), "food"), rations))
+            m.food_tenths = 9  # what is left of the last ration
 
     def _age(self, steps: int) -> None:
         """Turns go by, as ``Party.age_chars`` has it: one in four counts
         anywhere but on Sosaria. Food is left to the cost table: a step is a
-        key, and not every key is a turn."""
+        key, and not every key is a turn. With none left, every tenth turn
+        takes 5 HP."""
         ticks = steps if self.at.map_id == SOSARIA else steps / 4
         for m in self.party.members:
             m.mp = min(m.max_mp, m.mp + self._drip((id(m), "mp"), ticks))
             if m.is_disabled():
                 continue
             if m.food <= 0:
-                m.apply_damage(self._drip((id(m), "starve"), ticks / 2), True)
-            if m.status == Status.POISONED:
-                m.apply_damage(self._drip((id(m), "poison"), ticks), True)
+                m.food_tenths -= self._drip((id(m), "starve"), ticks)
+                while m.food_tenths < 0:
+                    m.food_tenths += 10
+                    if m.apply_damage(5, True) and m.is_disabled():
+                        m.food_tenths = 9  # it stands still for the dead
+            poison = self._drip((id(m), "poison"), ticks) if m.status == Status.POISONED else 0
+            if poison:  # a blow of nothing would kill a member at 0 HP
+                m.apply_damage(poison, True)
         if self.at.map_id in DUNGEONS:
             self.light -= steps
             while self.light < 0 and self.party.torches:
@@ -362,12 +389,13 @@ class Game:
                 self.light += TORCH
 
     def _hurt(self) -> None:
-        """One member comes out of a fight with little left, or none."""
+        """One member comes out of a fight with little left, but alive:
+        ``died`` is the only figure that kills."""
         living = self._living()
         if living:
             m = self.rng.choice(living)
-            m.apply_damage(int(m.max_hp * self.rng.uniform(0.5, 0.95)), True)
-            self.notes.append(f"{m.name} badly hurt" if not m.is_disabled() else f"{m.name} killed")
+            m.hp = min(m.hp, max(1, int(m.max_hp * self.rng.uniform(0.02, 0.25))))
+            self.notes.append(f"{m.name} badly hurt")
 
     def _die(self) -> None:
         """One member dies, and perhaps others with them."""
@@ -391,15 +419,21 @@ class Game:
             m.status = Status.POISONED
             self.notes.append(f"{m.name} poisoned")
 
-    def _work(self, key: str, parts: int = PARTS) -> Steps:
+    def _ration(self, key: str) -> float:
+        """Food an outing changes, all members. Where it was only guessed at,
+        and at none, they eat as on the road."""
+        level = self._level()
+        a_step = self.costs.outcome("explore", level)["food"] / self.costs.do("explore", level)
+        return self.costs.outcome(key, level)["food"] or a_step * self.costs.do(key, level)
+
+    def _work(self, key: str, parts: int = PARTS, pays: bool = True) -> Steps:
         """The outing itself, by the cost table, in ``parts``."""
         size = self.rng.uniform(0.5, 1.5)
         steps = max(1, round(self.costs.do(key, self._level()) * size))
         parts = min(parts, steps)
         row, band = self.costs.outcome(key, self._level()), self._band()
         risky = key in self.paper["risky"]
-        # Where the food was only guessed at, and at none, they eat as on the road.
-        food = row["food"] or self.costs.outcome("explore", self._level())["food"] * self.costs.do(key, self._level()) / self.costs.do("explore", self._level())
+        food = self._ration(key)
         for i in range(parts):
             here = steps * (i + 1) // parts - steps * i // parts
             self._age(here)
@@ -408,13 +442,11 @@ class Game:
                 self._eat(m, -food / 4 * share)
                 m.award_xp(self._drip((id(m), "exp"), row["exp"] * share * self.rng.uniform(0.5, 1.5)))
                 change = row["hp"] / 4 * share * self.rng.uniform(0.5, 1.5)
-                if change < 0:
-                    m.apply_damage(round(-change), True)
-                else:
-                    m.hp = min(m.max_hp, m.hp + round(change))
-                if risky:
+                m.hp = max(min(m.hp, 1), min(m.max_hp, m.hp + round(change)))
+                if risky and i == 0:
                     m.mp = self.rng.randint(0, m.mp)
-            self.party.gold += max(0, round(row["gold"] * share))
+            if pays:
+                self.party.gold += max(0, round(row["gold"] * share))
             if risky:
                 died = max(row["died"], self.paper["died"][band])
                 self._risk(self.paper["hurt"][band] / parts, died / parts, row["poisoned"] / parts)
@@ -483,8 +515,16 @@ class Game:
                     self.book.cross_off("unasked", world().book.spots("lord_british")[0])
                 if fact == "dawn_where":
                     self._found("dawn", world().book.spots("dawn")[0])
+                if fact == "dig_isles":
+                    for isle in self._isles:
+                        self._found("dig", isle)
 
     def _found(self, kind: str, spot: Spot) -> None:
+        if kind == "dig" and not self.book.knows("dig_isles"):
+            # An isle like any other, until a clue says what it is for.
+            if spot not in self._isles:
+                self._isles.append(spot)
+            return
         if self.book.add(kind, spot):
             self._news += 1
             self.notes.append(f"found {_thing(kind, spot)}")
@@ -544,7 +584,7 @@ class Game:
     def _raid(self, e: Errand) -> Iterator[int]:
         self._go_in()
         if self._fails("raid"):
-            yield from self._work("search_dungeon")
+            yield from self._work("search_dungeon", pays=False)
             return False
         yield from self._work("raid")
         return True
@@ -577,14 +617,30 @@ class Game:
         price = self.costs.price(way.buys)
         n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), price)
         self.party.gold -= n * price
+        if way.stock:  # more, with gold no waiting errand has set aside
+            aside = sum(max(0, w.set_aside) for w in self.planner.errands if w is not e)
+            stocked = self.planner.tree.test_of(Ask(e.need, max(e.amount, way.stock)))
+            more = min(max(0, shortfall(view, stocked) - n), max(0, self.party.gold - aside) // price)
+            self.party.gold -= more * price
+            n += more
         if e.need == "food":
-            living = [i for i, m in enumerate(view.members) if m.alive]
-            for m, food in zip(self.party.members, shared_out([m.food for m in view.members], living, n)):
-                m.food = food
+            self._hand_round(n)
         else:
             setattr(self.party, e.need, getattr(self.party, e.need) + n)
         self.notes.append(f"bought {n} {way.buys}")
         return n > 0
+
+    def _hand_round(self, rations: int = 0) -> None:
+        living = [i for i, m in enumerate(self.party.members) if not m.is_disabled()]
+        for m, food in zip(self.party.members, shared_out([m.food for m in self.party.members], living, rations)):
+            m.food = food
+
+    def _share_food(self, e: Errand) -> Iterator[int]:
+        """H, Hand: the party evens out what it carries."""
+        yield from self._work("step", 1)
+        self._hand_round()
+        self.notes.append("food now " + " ".join(str(m.food) for m in self.party.members))
+        return True
 
     def _gear(self) -> bool:
         """A dagger and cloth for whoever has none: the cheapest there is."""
@@ -658,9 +714,8 @@ class Game:
             else:
                 m.hp = min(m.max_hp, m.hp + (self.rng.randint(21, 100) if strong else self.rng.randint(11, 30)))
             cast += 1
-            steps = self.costs.do("cast", self._level())
-            self._age(steps)
-            yield steps
+            self._age(1)  # one turn, whatever the keys
+            yield self.costs.do("cast", self._level())
 
     def _rest(self, e: Errand) -> Iterator[int]:
         """Until the need is met, or three times as long as it was thought to
@@ -668,6 +723,12 @@ class Game:
         spends the magic as it comes back."""
         test = self.planner.tree.test_of(Ask(e.need, e.amount, "any" if e.need in ("heal_mp", "cure_mp", "raise_mp") else "living"))
         least = self.costs.do(self.planner.tree.ways[e.way].cost, self._level())
+
+        def short() -> int:
+            view = self.view()
+            return sum(shortfall(replace(view, members=(m,)), test) > 0 for m in view.members if m.alive)
+
+        before = short()
         for rested in range(0, 3 * least, 10):
             if not shortfall(self.view(), test) and (e.need == "hp" or rested >= least):
                 break
@@ -678,7 +739,7 @@ class Game:
                 m = min(hurt, key=lambda m: m.hp / m.max_hp)
                 m.hp = min(m.max_hp, m.hp + self.rng.randint(11, 30))
             yield from self._road(10)
-        return True
+        return not shortfall(self.view(), test) or short() < before
 
     def _drink(self, e: Errand) -> Iterator[int]:
         yield from self._work("fountain", 1)
@@ -819,7 +880,7 @@ class Game:
             return False
         if self._fails("castle"):
             for m in self._living():
-                m.apply_damage(int(m.hp * self.rng.uniform(0.3, 0.8)), True)
+                m.hp = max(1, int(m.hp * self.rng.uniform(0.2, 0.7)))
             self.notes.append("driven back")
             return False
         self.won = True
@@ -884,33 +945,19 @@ class Game:
         self.book.cross_off("circle", e.spot)
         return True
 
-    def _unfound(self, region: Spot, by_sea: bool) -> list[tuple[str, Spot]]:
-        """The places in that part of Sosaria still to be found, on foot or
-        by ship (the two reached by moongate are seen from a ship)."""
-        isles = (*world().book.spots("dig"), *world().book.spots("serpent"))
-
-        def sea(spot: Spot) -> bool:
-            mid = world().maps.get((spot.x, spot.y))
-            return spot in isles or mid in BY_SHIP + BY_GATE
-
-        # The whirlpool is at sea and seen from the shore.
-        return [
-            (kind, s) for kind, s in world().places
-            if (s.x // REGION, s.y // REGION) == (region.x // REGION, region.y // REGION)
-            and s not in self.book.spots(kind) and (kind != "whirlpool" and sea(s)) == by_sea
-        ]  # fmt: skip
-
     def _explore(self, e: Errand) -> Iterator[int]:
-        """One part of Sosaria, until nothing is left there to find. Dawn is
-        seldom there to be seen, and not waited for."""
+        """One part of Sosaria. Either the party looks all of it over, sees
+        what is there and crosses it off, or it does not get round and has to
+        come again: the dice say which, whatever is there. Dawn is seldom
+        there to be seen, and not waited for."""
         kind = self.planner.tree.ways[e.way].spot
-        by_sea = kind == "unseen_sea"
         yield from self._work("explore")
-        for what, spot in self._unfound(e.spot, by_sea):
-            if not self._fails("dawn_found" if what == "dawn" else "explore"):
+        covered = not self._fails("explore")
+        for what, spot in hidden(e.spot, kind == "unseen_sea"):
+            if not self._fails("dawn_found") if what == "dawn" else covered:
                 self._found(what, spot)
                 self.at = spot
-        if not [w for w, _ in self._unfound(e.spot, by_sea) if w != "dawn"]:
+        if covered:
             self.book.cross_off(kind, e.spot)
         return True
 

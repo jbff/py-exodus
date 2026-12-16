@@ -1,6 +1,8 @@
 """The game on paper: whole games played by the planner with no key pressed."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from py_exodus.autoplay import discovery
@@ -8,9 +10,9 @@ from py_exodus.constants import Status
 from py_exodus.quest import fill, sim
 from py_exodus.quest.costs import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
-from py_exodus.quest.view import CARDS, Spot
+from py_exodus.quest.view import CARDS, Spot, share_gain
 
-SEEDS = range(50)
+SEEDS = range(20)  # scripts/quest_paper.py plays 0-199
 
 
 @pytest.fixture(scope="module")
@@ -101,6 +103,23 @@ def test_dawns_shops_are_never_written_down():
         finish(g.outing(errand("dawn_wizard", "learn", dawn)), g)
         shops = [s for kind in fill._SHOPS for s in g.book.spots(kind)]
         assert not [s for s in shops if s.map_id == discovery.DAWN_MAP]
+
+
+def test_there_is_no_to_and_fro_between_needs(games):
+    """A need earlier in the quest may call the party off another again and
+    again, but each time something comes of it."""
+    for (seed, mode), log in games.items():
+        stretches = []  # the quest's need, and whether anything was done for it
+        for line in log.lines:
+            need = line.why.split(", for ")[-1]
+            if not stretches or stretches[-1][0] != need:
+                stretches.append([need, False])
+            stretches[-1][1] |= line.result == "done"
+        for a, b, c, d in zip(stretches, stretches[1:], stretches[2:], stretches[3:]):
+            if (a[0], b[0]) == (c[0], d[0]):
+                assert any(s[1] for s in (a, b, c, d)), (seed, mode, a, b)
+        trips = [x.result for x in log.lines if x.way == "see_lord_british" and x.result != "interrupted"]
+        assert len(trips) < 10 or trips.count("done") >= 0.8 * len(trips), (seed, mode)
 
 
 # --- the game's own rules ---
@@ -197,6 +216,150 @@ def test_nobody_is_raised_from_ashes_for_the_price_of_the_dead():
         assert g.view().members[1].alive == (ends == "done")
 
 
+def test_a_bad_hurt_leaves_its_victim_alive():
+    """``died`` is the only figure that kills; so do hunger and poison."""
+    g = sim.Game(0, False)
+    for hp in (150, 40, 5, 1):
+        for m in g.party.members:
+            m.hp = hp
+        for _ in range(30):
+            g._hurt()
+        assert all(1 <= m.hp <= min(hp, m.max_hp // 4) for m in g.party.members)
+    g.paper = {**g.paper, "died": [0] * 4, "follows": 0}
+    g.costs = replace(g.costs, outcomes={k: tuple({**b, "died": 0, "poisoned": 0, "hp": -900} for b in v) for k, v in g.costs.outcomes.items()})
+    for key in ("raid", "hunt", "mark"):
+        for m in g.party.members:
+            m.food = 200
+        list(g._work(key))
+    assert len(g._living()) == 4
+
+
+@pytest.mark.parametrize("sosaria", (True, False))
+def test_starving_takes_what_the_game_takes(sosaria):
+    """5 HP every tenth tick, the turn of it included; a member raised at 0
+    HP lives until then."""
+    for hp, tenths in ((100, 0), (100, 9), (0, 9), (0, 4)):
+        paper, real = sim.Game(0, False), sim.Game(0, False)
+        for game in (paper, real):
+            game.at = Spot(SOSARIA if sosaria else 14, 1, 1)
+            game.party.age_count, game.party.heal_count = 4, 10**6
+            m = game.party.members[0]
+            m.hp, m.food, m.food_tenths = hp, 0, tenths
+        for turn in range(100):
+            paper._age(1)
+            real.party.end_turn(sosaria=sosaria)
+            p, r = paper.party.members[0], real.party.members[0]
+            assert (p.hp, p.status) == (r.hp, r.status), (hp, tenths, turn)
+
+
+def test_hunger_stands_still_for_the_dead():
+    """The blow that kills is the last turn counted, so whoever is raised has
+    ten turns. A spell takes one turn, though more keys than that."""
+    g = sim.Game(0, False)
+    caster, m = g.party.members[3], g.party.members[0]
+    m.hp, m.food, m.food_tenths = 3, 0, 2
+    g._age(30)
+    assert m.is_dead() and m.food_tenths == 9
+    caster.wisdom = caster.intelligence = 99
+    caster.mp = 99
+    g._caster = lambda spell: caster
+    g._chance = lambda n: False
+    had = g.clock
+    end = finish(g.outing(errand("cast_raise", "alive")), g)
+    assert end == "done" and not m.is_disabled() and m.food_tenths == 8
+    assert g.clock - had == g.costs.do("cast", 1)
+
+
+def test_food_is_shared_out_evenly():
+    """What the living and the dead carry, and what is bought."""
+    assert sim.shared_out([120, 0, 0, 0], [0, 1, 2, 3]) == [30] * 4
+    assert sim.shared_out([10, 80, 0, 0], [0, 2, 3]) == [30, 0, 30, 30]
+    assert sim.shared_out([10, 5, 0, 0], [0, 1], 6) == [11, 10, 0, 0]
+    whole = sim.shared_out([130, 0, 0, 0], [0, 1, 2, 3])
+    assert whole == [33, 33, 32, 32] and sum(whole) == 130
+    for food in range(1, 60):
+        assert sum(sim.shared_out([food, 7, 0, 3], [0, 2, 3], 5)) == food + 15
+    even = sim.Game(0, False).view()
+    even = replace(even, members=tuple(replace(m, food=f) for m, f in zip(even.members, whole)))
+    assert share_gain(even) == 0  # so the way is closed
+    g = sim.Game(0, False)
+    for m, food in zip(g.party.members, (10, 80, 0, 0)):
+        m.food = food
+    g.party.members[1].hp, g.party.members[1].status = 0, Status.DEAD
+    g._eat = lambda *a: None
+    assert finish(g.outing(errand("share_food", "food", amount=50)), g) == "done"
+    assert [m.food for m in g.party.members] == [30, 0, 30, 30]
+
+
+def test_one_raised_with_no_food_lives_to_be_healed():
+    """The commonest death after a resurrection was hunger, before the
+    planner was asked: one at 0 HP, whatever the turn. Now the food is shared
+    where they stand, and no walk comes before the healing."""
+    healer = next(s for s in sim.world().book.spots("healer") if s.map_id == 4)
+    lived = 0
+    for seed in range(20):
+        g = sim.Game(seed, False)
+        g.at, g.party.gold = healer, 554
+        for i, m in enumerate(g.party.members):
+            m.food, m.mp = 60 if i == 0 else 0, 0
+            if i:
+                m.hp, m.status = 0, Status.ASHES if i > 1 else Status.DEAD
+        g.costs = replace(g.costs, prices={**g.costs.prices, "ashes": 9999})
+        assert finish(g.outing(errand("pay_raise", "alive", healer)), g) == "done"
+        assert g.party.gold == 54 and g.party.members[1].hp == 0
+        first = g.planner.now(g.view(), g.book)
+        assert first.way == "share_food" and "keep someone alive" in g.planner.why()
+        assert g._carry_out(first, g.outing(first)) == "done"
+        assert min(m.food for m in g._living()) >= 25
+        then = g.planner.now(g.view(), g.book)
+        assert then.way == "rest_heal" and then.spot is None
+        g._risk = lambda *a: None
+        g._carry_out(then, g.outing(then))
+        lived += len(g._living()) == 2 and g.party.members[1].hp > 0
+    assert lived == 20
+
+
+def test_a_failed_raid_pays_nothing():
+    for level in (5, 25):
+        g = sim.Game(0, False)
+        g.paper = {**g.paper, "fails": {**g.paper["fails"], "raid": 1000}}
+        for m in g.party.members:
+            m.level = level
+        dungeon = g.book.spots("dungeon")[0]
+        g.party.gold = 100
+        assert finish(g.outing(errand("raid", "gold", dungeon)), g) == "failed" and g.party.gold == 100
+
+
+def test_a_rest_that_helps_nobody_has_failed():
+    """No caster: a point of HP in ten turns is no healing."""
+    g = sim.Game(0, False)
+    g._risk = lambda *a: None
+    for m in g.party.members:
+        m.level, m.max_hp, m.hp, m.mp, m.food = 20, 2050, 100, 0, 200
+        m.wisdom = m.intelligence = 0
+    assert finish(g.outing(errand("rest_heal", "hp", amount=70)), g) == "failed"
+    for m in g.party.members:
+        m.hp = m.max_hp - 20
+    assert finish(g.outing(errand("rest_heal", "hp", amount=70)), g) == "done"
+
+
+def test_a_grocer_sells_the_stock_to_a_party_with_gold_to_spare():
+    """Up to 150 each, after what was asked for; but not with the gold that
+    a waiting errand has set aside."""
+    grocer = sim.world().book.spots("grocer")[0]
+    for gold, aside, food in ((2000, 0, 150), (2000, 1900, 50), (2000, 1600, 100), (100, 0, 25), (300, 0, 75)):
+        g = sim.Game(0, False)
+        g.at, g.party.gold = grocer, gold
+        waiting = errand("ambrosia_stats", "stats", set_aside=aside)
+        buying = errand("grocer", "food", grocer, amount=50)
+        g.planner.errands = [waiting, buying]
+        for m in g.party.members:
+            m.food, m.food_tenths = 0, 0
+        g._eat = lambda *a: None
+        finish(g.outing(buying), g)
+        assert [m.food for m in g.party.members] == [food] * 4, (gold, aside)
+
+
 def test_a_wipe_ends_the_game():
     g = sim.Game(0, False)
     for m in g.party.members:
@@ -236,6 +399,8 @@ def test_there_is_an_end_to_finding_out():
     g, full = sim.Game(3, True), fill.everything()
     explored(g, "explore", "unseen")
     book = explored(g, "explore_sea", "unseen_sea")
+    assert not book.spots("dig")  # two isles seen, and nothing known of digging
+    g._learn(("dig_isles",))
     for kind in ("town", "dungeon", "dig", "whirlpool", "castle", "serpent"):
         assert set(book.spots(kind)) == set(full.spots(kind)), kind
     explored(g, "search_dungeon", "unsearched")
@@ -248,9 +413,48 @@ def test_there_is_an_end_to_finding_out():
     assert book.knows(*(f for people in sim.world().people.values() for p in people for f in p.facts))
 
 
+def test_a_missed_place_leaves_no_trace():
+    """After the same visit a part of Sosaria that hides nothing and one whose
+    place was missed look alike in the notebook: it goes by what the party
+    looked over, not by what is there."""
+    for way, kind in (
+        ("explore", "unseen"), ("explore_sea", "unseen_sea"),
+    ):  # fmt: skip
+        by_sea = kind == "unseen_sea"
+        parts = sim.Game(0, True).book.spots(kind)
+        none = next(s for s in parts if not sim.hidden(s, by_sea))
+        some = next(s for s in parts if sim.hidden(s, by_sea))
+        ends = set()
+        for seed in range(60):
+            left = []
+            for spot in (none, some):
+                g = sim.Game(seed, True)
+                g.ship, g.at = True, spot
+                finish(g.outing(errand(way, "learn", spot)), g)
+                left.append(spot in g.book.spots(kind))
+            assert left[0] == left[1], (kind, seed)
+            ends.add(left[0])
+        assert ends == {True, False}  # some visits see all of it, some do not
+
+
+def test_a_town_is_crossed_off_by_whom_the_party_has_spoken_to():
+    """Useful or not; and a town with people behind doors is written down as
+    ``locked`` whatever they may have to say."""
+    people = sim.world().people
+    assert all(len(ps) > 10 for ps in people.values())
+    doors = {mid for mid, ps in people.items() if any(p.locked for p in ps)}
+    useful = {mid for mid, ps in people.items() if any(p.locked and p.facts for p in ps)}
+    assert useful < doors
+    g = sim.Game(0, True)
+    for spot in sim.world().book.spots("town"):
+        g._found("town", spot)
+    explored(g, "talk", "untalked")
+    assert {sim.world().maps[s.x, s.y] for s in g.book.spots("locked")} == doors
+
+
 def test_nobody_out_of_reach_is_listened_to():
     castle = [p for p in sim.world().people[discovery.CASTLE_MAP]]
-    assert [(p.facts, p.locked) for p in castle] == [(("dawn", "dawn_where"), True)]
+    assert [(p.facts, p.locked) for p in castle if p.facts] == [(("dawn", "dawn_where"), True)]
     assert not sim.world().people.get(2)
 
 

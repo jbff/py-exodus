@@ -546,7 +546,8 @@ def test_pinned_and_dying_heals_between_the_tries(p, full):
 
 
 def test_nobody_can_heal(p, full, well):
-    """No caster, hurt, 300 gold, and every hunt and raid hurts again."""
+    """No caster, hurt, 300 gold, and every hunt and raid hurts again. It
+    eats before it goes to be healed."""
     v = novice(6, gold=300, hp=(30,) * 4)
 
     def answer(e, v):
@@ -561,5 +562,6 @@ def test_nobody_can_heal(p, full, well):
     assert "cast_heal" not in ways(log)
     for turn in log:
         if min(m.hp for m in turn.before.members) < 150 * 25 // 100:
-            assert turn.way in healing, turn
+            hungry = min(m.food for m in turn.before.members) < 25
+            assert turn.way in healing or (hungry and turn.way == "grocer"), turn
     assert healing & set(ways(log)[1:]) and "hunt" in ways(log)

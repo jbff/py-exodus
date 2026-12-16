@@ -77,6 +77,10 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         living = [i for i, m in enumerate(v.members) if m.alive]
         food = sim.shared_out([m.food for m in v.members], living, units)
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
+    if way.does == "share_food":
+        living = [i for i, m in enumerate(v.members) if m.alive]
+        food = sim.shared_out([m.food for m in v.members], living)
+        return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
     if way.does in ("pay_healer", "buy"):
         v = replace(v, gold=v.gold - e.set_aside)
     if way.id in ("hunt", "raid"):

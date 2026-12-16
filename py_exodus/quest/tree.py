@@ -53,6 +53,9 @@ class Way:
     yields: tuple[str, ...] = ()  # need ids
     near: int | None = None  # steps; farther than this, the way is closed
     buys: str | None = None  # priced by the piece: its name in the cost table
+    # A party at the counter with gold to spare buys on, up to this. For the
+    # routine that carries it out: no choice depends on it.
+    stock: int | None = None
 
 
 @dataclass(frozen=True)
@@ -181,6 +184,8 @@ def _check_way(tree: Tree, way: Way) -> None:
             raise ValueError(f"{way.id}: {ask.need!r} has no test to change")
     if (way.buys is None) == (Ask("gold") in way.pack):
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
+    if way.stock is not None and (way.buys is None or type(way.stock) is not int):
+        raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
 
 
 def _check_emergency(tree: Tree, e: Emergency) -> None:

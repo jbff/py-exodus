@@ -186,7 +186,7 @@ def test_three_things_are_bought_one_after_another(t, c, full):
     fire = t.ways["touch_fire"]
     t = replace(t, ways={**t.ways, "touch_fire": replace(fire, pack=(*fire.pack, Ask("keys", 8)))})
     p = Planner(t, c)
-    v = grown(marks=("kings", "force", "snake"), torches=0, keys=0, food=(60, 150, 90, 99), gold=30 * 6 + 51 + 8 * 50)
+    v = grown(marks=("kings", "force", "snake"), torches=0, keys=0, food=(87, 87, 87, 88), gold=30 * 6 + 51 + 8 * 50)
     v = replace(everyone(v, exotics=True), cards=frozenset(CARDS))
     short = play(Planner(t, c), replace(v, gold=v.gold - 1), full, 1)[1]
     assert short[0] in t.needs["gold"].ways  # one coin less, and gold comes first
@@ -472,6 +472,35 @@ def test_a_way_to_learn_that_waited_is_dropped_when_it_has_to_learn_first(t, c):
     p.over("done", v, book, 50)
     p.now(v, book)
     assert ways(p) == ["touch_kings", "explore"]
+
+
+def test_food_is_evened_out_before_any_is_bought(p, t, c, full):
+    v = view(food=(120, 0, 0, 0), gold=500)
+    e = p.now(v, full)
+    assert (e.way, e.spot, e.emergency) == ("share_food", None, "starving")
+    v, ways_ = play(p, v, full, 1)
+    assert [m.food for m in v.members] == [30] * 4
+    assert p.now(v, full) is None or p.errands[-1].way != "share_food"
+    hungry = view(food=(20,) * 4, gold=500)
+    assert Planner(t, c).now(hungry, full).way == "grocer"
+    dead = view(food=(10, 90, 0, 0), dead=(1,), gold=0)
+    assert Planner(t, c).now(dead, full).way == "share_food"
+
+
+def test_nobody_is_walked_to_be_healed_without_food(t, c, full):
+    """666 raised in 200 games died again at once, all but a few of them of
+    hunger: at 0 HP and with no food they were taken to a fountain, or hunting
+    for the healer's fee, and the others had food."""
+    by_a_fountain = hurt_by_a_fountain()
+    for v in (by_a_fountain, view(gold=54, hp=(150, 150, 150, 150))):
+        raised = replace(v.members[0], hp=0, food=0)
+        v = replace(v, members=(raised, *(replace(m, food=40) for m in v.members[1:])))
+        p = Planner(t, c)
+        e = p.now(v, full)
+        assert (e.way, e.emergency, p._served[-1][0].id) == ("share_food", "dying", "dying")
+        v, _ = play(p, v, full, 1)
+        assert [m.food for m in v.members] == [30] * 4
+        assert p.now(v, full).emergency == "dying" and p.errands[-1].way != "share_food"
 
 
 # --- failing --------------------------------------------------------------------

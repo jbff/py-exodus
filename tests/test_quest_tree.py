@@ -128,6 +128,13 @@ def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
         assert "alive" not in [a.need for a in t.ways[w].pack], w
 
 
+def test_nobody_goes_to_be_healed_without_food(t):
+    """A gate, not a thing on the list: what is free need not wait for the
+    gold the list is paid with."""
+    for w in ("fountain", "pay_heal"):
+        assert Ask("food", 25, "living") in t.ways[w].needs
+
+
 def test_nobody_sails_for_the_castle_without_its_clues(t):
     """It went there, and all the way back to ask what the Cards are for."""
     assert set(t.ways["enter_castle"].knows) < set(t.ways["set_out"].knows)
@@ -138,10 +145,15 @@ def test_only_the_quest_asks_for_earned_levels(t):
     assert [w.id for w in t.ways.values() if RISEN in w.needs] == ["enter_castle"]
 
 
+def test_only_the_grocer_has_a_stock(t):
+    """More than ends starving, for a party that is there with gold to spare."""
+    assert {w.id: w.stock for w in t.ways.values() if w.stock} == {"grocer": 150}
+
+
 def test_the_fountains_must_be_near_and_want_a_light(t):
     """They are in dungeons: without a torch the dark sends the party out again."""
-    for w in ("fountain", "cure_fountain"):
-        assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == (60, (Ask("dungeon_open"),), (Ask("torches", 1),))
+    for w, fed in (("fountain", (Ask("food", 25, "living"),)), ("cure_fountain", ())):
+        assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == (60, (Ask("dungeon_open"), *fed), (Ask("torches", 1),))
     assert [w.id for w in t.ways.values() if w.near is not None] == ["fountain", "cure_fountain"]
 
 
@@ -323,7 +335,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            assert need.id in ("dungeon_open", "body") or not measure(v, need.test), need.id
+            assert need.id in ("dungeon_open", "body", "uneven_food") or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id), need.id
 
@@ -494,6 +506,8 @@ def _set(*keys, value):
         (_set("ways", "raid", "pakc", value=[]), "raid.*pakc"),
         (_set("ways", "grocer", "buys", value=None), "grocer.*buys"),
         (_set("ways", "pay_heal", "buys", value="food"), "pay_heal.*buys"),
+        (_set("ways", "pay_heal", "stock", value=5), "pay_heal.*stock"),
+        (_set("ways", "grocer", "stock", value="150"), "grocer.*stock"),
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),

@@ -34,7 +34,8 @@
   "raise_mp": {"label": "to have the magic to raise the dead", "sort": "packed", "test": ["raise_mp", 65, "any"], "ways": ["rest"]},
   "healers_mp": {"label": "to rest the healers", "sort": "packed", "test": ["healers_mp", 20, "living"], "ways": ["rest"]},
   "mp_pct": {"label": "to get all magic back", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest"]},
-  "food": {"label": "to stock up on food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["grocer"]},
+  "food": {"label": "to stock up on food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
+  "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["share_gain", 10], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
@@ -186,7 +187,7 @@
   },
   "fountain": {
    "label": "Walking to the fountain", "does": "drink", "cost": "fountain", "spot": "fountain:heal", "near": 60,
-   "needs": [["dungeon_open"]],
+   "needs": [["dungeon_open"], ["food", 25, "living"]],
    "pack": [["torches", 1]],
    "yields": ["hp"]
   },
@@ -208,6 +209,7 @@
   },
   "pay_heal": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
+   "needs": [["food", 25, "living"]],
    "pack": [["gold", 200]],
    "yields": ["hp"]
   },
@@ -260,9 +262,14 @@
    "pack": [["gold"]], "buys": "key",
    "yields": ["keys"]
   },
+  "share_food": {
+   "label": "Sharing out the food", "does": "share_food", "cost": "step",
+   "needs": [["uneven_food"]],
+   "yields": ["food"]
+  },
   "grocer": {
    "label": "Visiting a grocer", "does": "buy", "cost": "town", "spot": "grocer",
-   "pack": [["gold"]], "buys": "food",
+   "pack": [["gold"]], "buys": "food", "stock": 150,
    "yields": ["food"]
   },
   "move_on": {

@@ -101,11 +101,12 @@ HEALED = {
 #: are by band, per 1000 outings of a ``risky`` key; the rest per 1000 tries.
 PAPER = {
     "note": "Guesses for the game on paper (py_exodus/quest/sim.py); the planner never reads them. All are "
-    "in 1000. hurt and died, by band: risky outings in which one member loses half to nearly all of the HP, "
-    "or dies; died is the least, where the outcome above says less. In 60 recorded walkthrough games "
+    "in 1000. hurt and died, by band: risky outings in which one member is left with a quarter of the HP or "
+    "much less, or dies; died is the least, where the outcome above says less. In 60 recorded walkthrough games "
     "(2026-12-09) someone fell below a quarter in 0 to 31 outings in 1000, and died in 0 to 2. road: the same "
     "for 100 steps of walking (recorded: 0 to 2, and 0 to 0.5). weakened: times as likely with someone dead. follows: each of the others "
-    "dies with the first. fails: tries that come to nothing (talk: one person not reached). castle: the "
+    "dies with the first. fails: tries that come to nothing (talk: one person not reached; explore: that part of "
+    "Sosaria not looked over). castle: the "
     "last visit, besides its fails, which drive the party back.",
     "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "search_dungeon"],
     "hurt": [10, 10, 30, 30],
