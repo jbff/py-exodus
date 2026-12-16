@@ -1,0 +1,159 @@
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from py_exodus.assets import AssetManager
+from py_exodus.quest import costs, tree
+from py_exodus.quest.view import Spot
+
+BANDS = (1, 5, 10, 18)
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "quest_costs.py"
+
+
+@pytest.fixture(scope="module")
+def table() -> costs.Costs:
+    return costs.load()
+
+
+@pytest.fixture(scope="module")
+def assets() -> AssetManager:
+    a = AssetManager()
+    a.load_definitions()
+    return a
+
+
+def test_a_raid_is_not_free():
+    c = costs.load()
+    assert 300 < c.do("raid", 7) < 800  # 470 steps in 30 recorded games
+    assert 700 < c.outcome("raid", 7)["gold"] < 1500  # 1,060 gold
+
+
+def test_gold_is_dearer_to_the_weak():
+    c = costs.load()
+    assert c.gold_steps(500, 2) > c.gold_steps(500, 7) > 0
+
+
+def test_travel_wraps_round_the_world():
+    c = costs.load()
+    assert c.travel(Spot(0, 1, 10), Spot(0, 63, 10)) == 2
+
+
+def test_every_cost_key_in_the_tree_has_a_row_for_every_band(table):
+    keys = {way.cost for way in tree.load().ways.values()}
+    assert {"sell", "hunt", "raid", "mark", "wait", "leave"} <= keys
+    for key in keys:
+        for level in BANDS:
+            assert table.do(key, level) > 0, (key, level)
+            out = table.outcome(key, level)
+            assert set(out) == {"gold", "food", "hp", "exp", "poisoned", "died"}, (key, level)
+
+
+def test_the_bands_are_1_4_5_9_10_17_18_25(table):
+    for key in ("raid", "hunt", "town"):
+        assert table.do(key, 1) == table.do(key, 4) == table.do(key, 0)
+        assert table.do(key, 5) == table.do(key, 9)
+        assert table.do(key, 10) == table.do(key, 17)
+        assert table.do(key, 18) == table.do(key, 25) == table.do(key, 99)
+
+
+def test_an_unknown_key_is_refused(table):
+    with pytest.raises(KeyError):
+        table.do("teleport", 5)
+
+
+def test_selling_is_dearer_than_a_hunt(table):
+    for level in BANDS:
+        assert table.do("sell", level) > table.do("hunt", level)
+
+
+def test_a_hunt_outing_is_capped_at_300_steps(table):
+    assert all(table.do("hunt", level) <= 300 for level in BANDS)
+
+
+def test_a_guess_is_marked_and_a_measure_has_ten_samples():
+    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
+    rows = [(k, b, row) for k, bands in data["do"].items() for b, row in bands.items()]
+    assert rows
+    for key, band, row in rows:
+        assert bool(row.get("guess")) == (row["n"] < 10), (key, band)
+    assert not any(r.get("guess") for k, b, r in rows if k == "hunt" and b == "1-4")
+
+
+def test_gate_takes_a_spot_inside_a_town_to_the_towns_place_on_sosaria(table, assets):
+    yew = next(p for p in _portals(assets) if p.dest_map_id == 4)
+    assert table.gate(Spot(4, 12, 7)) == (yew.x, yew.y)
+    assert table.gate(Spot(15, 3, 3, 2)) == _gate_of(assets, 15)
+    assert table.gate(Spot(0, 12, 33)) == (12, 33)
+
+
+def test_every_gate_is_the_portal_the_game_has(table, assets):
+    for p in _portals(assets):
+        assert table.gate(Spot(p.dest_map_id, 1, 1)) == (p.x, p.y)
+
+
+def test_the_sea_surcharge_applies_to_a_place_that_needs_a_ship_and_not_to_yew(table, assets):
+    here = Spot(0, 44, 20)
+    yew = _gate_of(assets, 4)
+    plain = abs(yew[0] - 44) + abs(yew[1] - 20)
+    assert table.travel(here, Spot(4, 5, 5)) == plain
+    devil = _gate_of(assets, 7)
+    far = _wrapped(devil, (44, 20))
+    assert table.travel(here, Spot(7, 5, 5)) == far + 100
+    assert table.travel(Spot(7, 5, 5), here) == far + 100
+
+
+def test_a_dungeon_level_costs_twenty_steps(table, assets):
+    here = Spot(0, 44, 20)
+    top = table.travel(here, Spot(15, 3, 3, 0))
+    assert table.travel(here, Spot(15, 3, 3, 3)) == top + 60
+    assert table.travel(Spot(15, 3, 3, 1), Spot(15, 9, 9, 4)) == 12 + 60
+
+
+def test_prices_match_the_shopkeepers_lists(table, assets):
+    def lists(kind):
+        return {tuple((i.price, i.quantity or 1, i.heal_type, i.guild_item_type) for i in v.items) for v in assets.vendor_classes[kind].vendors}
+
+    (food,) = lists("FOOD")
+    assert table.price("food") == food[0][0] // food[0][1]
+    (guild,) = lists("GUILDITEM")
+    by = {row[3]: row for row in guild}
+    assert table.price("torch") == by["torch"][0] // by["torch"][1] == 6
+    assert table.price("key") == by["key"][0] == 50
+    assert table.price("gem") == by["gem"][0] == 75
+    (healer,) = lists("HEALER")
+    by = {row[2]: row[0] for row in healer}
+    assert [table.price(k) for k in ("cure", "heal", "raise", "ashes")] == [
+        by["CURE"], by["FULLHEAL"], by["RESURRECT"], by["RECALL"]
+    ] == [100, 200, 500, 900]
+
+
+def test_the_outcome_of_a_raid_has_every_figure_the_simulation_needs(table):
+    out = table.outcome("raid", 7)
+    assert out["exp"] >= 0 and 0 <= out["poisoned"] <= 100 and 0 <= out["died"] <= 100
+    assert out["food"] < 0  # the party eats
+
+
+def test_the_file_is_the_one_the_script_reads_for_gates_and_prices(table):
+    spec = importlib.util.spec_from_file_location("quest_costs_script", SCRIPT)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
+    assert data["gates"] == script.gates()
+    assert data["prices"] == script.prices()
+
+
+def _portals(assets):
+    from py_exodus.world.loader import load_map
+
+    return [p for p in load_map(0, assets).portals if 1 <= p.dest_map_id <= 20 and p.dest_map_id != 2]
+
+
+def _gate_of(assets, map_id):
+    p = next(p for p in _portals(assets) if p.dest_map_id == map_id)
+    return (p.x, p.y)
+
+
+def _wrapped(a, b):
+    return sum(min(abs(i - j), 64 - abs(i - j)) for i, j in zip(a, b))

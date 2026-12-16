@@ -1,0 +1,285 @@
+{
+ "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess. outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean gain at 100 a level; poisoned and died the outings in 100 in which someone was newly poisoned or died. gold_per_1000_steps: the best a raid or hunt earned in the band. prices: gold for one, from the shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and for each dungeon level.",
+ "bands": ["1-4", "5-9", "10-17", "18-25"],
+ "do": {
+  "ambrosia": {
+   "1-4": {"guess": true, "n": 0, "steps": 621},
+   "5-9": {"n": 272, "steps": 621},
+   "10-17": {"n": 348, "steps": 639},
+   "18-25": {"n": 103, "steps": 763}
+  },
+  "capture": {
+   "1-4": {"guess": true, "n": 0, "steps": 80},
+   "5-9": {"guess": true, "n": 0, "steps": 80},
+   "10-17": {"guess": true, "n": 0, "steps": 80},
+   "18-25": {"guess": true, "n": 0, "steps": 80}
+  },
+  "cast": {
+   "1-4": {"guess": true, "n": 0, "steps": 6},
+   "5-9": {"guess": true, "n": 0, "steps": 6},
+   "10-17": {"guess": true, "n": 0, "steps": 6},
+   "18-25": {"guess": true, "n": 0, "steps": 6}
+  },
+  "castle": {
+   "1-4": {"guess": true, "n": 0, "steps": 400},
+   "5-9": {"guess": true, "n": 0, "steps": 400},
+   "10-17": {"guess": true, "n": 0, "steps": 400},
+   "18-25": {"guess": true, "n": 0, "steps": 400}
+  },
+  "dawn": {
+   "1-4": {"guess": true, "n": 0, "steps": 150},
+   "5-9": {"guess": true, "n": 1, "steps": 150},
+   "10-17": {"guess": true, "n": 0, "steps": 150},
+   "18-25": {"guess": true, "n": 0, "steps": 150}
+  },
+  "dig": {
+   "1-4": {"guess": true, "n": 0, "steps": 150},
+   "5-9": {"guess": true, "n": 0, "steps": 150},
+   "10-17": {"guess": true, "n": 0, "steps": 150},
+   "18-25": {"guess": true, "n": 0, "steps": 150}
+  },
+  "explore": {
+   "1-4": {"guess": true, "n": 0, "steps": 200},
+   "5-9": {"guess": true, "n": 0, "steps": 200},
+   "10-17": {"guess": true, "n": 0, "steps": 200},
+   "18-25": {"guess": true, "n": 0, "steps": 200}
+  },
+  "fight": {
+   "1-4": {"n": 7861, "steps": 28},
+   "5-9": {"n": 9439, "steps": 29},
+   "10-17": {"n": 12516, "steps": 27},
+   "18-25": {"n": 12817, "steps": 23}
+  },
+  "fountain": {
+   "1-4": {"guess": true, "n": 0, "steps": 12},
+   "5-9": {"guess": true, "n": 0, "steps": 12},
+   "10-17": {"guess": true, "n": 0, "steps": 12},
+   "18-25": {"guess": true, "n": 0, "steps": 12}
+  },
+  "hunt": {
+   "1-4": {"n": 2071, "steps": 270},
+   "5-9": {"n": 996, "steps": 118},
+   "10-17": {"n": 884, "steps": 103},
+   "18-25": {"n": 1277, "steps": 97}
+  },
+  "leave": {
+   "1-4": {"guess": true, "n": 0, "steps": 4},
+   "5-9": {"guess": true, "n": 0, "steps": 4},
+   "10-17": {"guess": true, "n": 0, "steps": 4},
+   "18-25": {"guess": true, "n": 0, "steps": 4}
+  },
+  "mark": {
+   "1-4": {"guess": true, "n": 0, "steps": 830},
+   "5-9": {"n": 139, "steps": 830},
+   "10-17": {"n": 163, "steps": 658},
+   "18-25": {"guess": true, "n": 0, "steps": 658}
+  },
+  "raid": {
+   "1-4": {"guess": true, "n": 0, "steps": 468},
+   "5-9": {"n": 1242, "steps": 468},
+   "10-17": {"n": 1068, "steps": 478},
+   "18-25": {"n": 1001, "steps": 588}
+  },
+  "rest": {
+   "1-4": {"guess": true, "n": 0, "steps": 40},
+   "5-9": {"guess": true, "n": 0, "steps": 40},
+   "10-17": {"guess": true, "n": 0, "steps": 40},
+   "18-25": {"guess": true, "n": 0, "steps": 40}
+  },
+  "search_dungeon": {
+   "1-4": {"guess": true, "n": 0, "steps": 300},
+   "5-9": {"guess": true, "n": 0, "steps": 300},
+   "10-17": {"guess": true, "n": 0, "steps": 300},
+   "18-25": {"guess": true, "n": 0, "steps": 300}
+  },
+  "sell": {
+   "1-4": {"guess": true, "n": 0, "steps": 540},
+   "5-9": {"guess": true, "n": 0, "steps": 236},
+   "10-17": {"guess": true, "n": 0, "steps": 206},
+   "18-25": {"guess": true, "n": 0, "steps": 194}
+  },
+  "set_out": {
+   "1-4": {"guess": true, "n": 0, "steps": 400},
+   "5-9": {"guess": true, "n": 0, "steps": 400},
+   "10-17": {"guess": true, "n": 0, "steps": 400},
+   "18-25": {"guess": true, "n": 0, "steps": 400}
+  },
+  "step": {
+   "1-4": {"guess": true, "n": 0, "steps": 1},
+   "5-9": {"guess": true, "n": 0, "steps": 1},
+   "10-17": {"guess": true, "n": 0, "steps": 1},
+   "18-25": {"guess": true, "n": 0, "steps": 1}
+  },
+  "talk": {
+   "1-4": {"guess": true, "n": 0, "steps": 40},
+   "5-9": {"guess": true, "n": 0, "steps": 40},
+   "10-17": {"guess": true, "n": 0, "steps": 40},
+   "18-25": {"guess": true, "n": 0, "steps": 40}
+  },
+  "town": {
+   "1-4": {"n": 2455, "steps": 136},
+   "5-9": {"n": 2348, "steps": 159},
+   "10-17": {"n": 2021, "steps": 163},
+   "18-25": {"n": 1918, "steps": 158}
+  },
+  "wait": {
+   "1-4": {"guess": true, "n": 0, "steps": 1},
+   "5-9": {"guess": true, "n": 0, "steps": 1},
+   "10-17": {"guess": true, "n": 0, "steps": 1},
+   "18-25": {"guess": true, "n": 0, "steps": 1}
+  }
+ },
+ "outcome": {
+  "ambrosia": {
+   "1-4": {"died": 0, "exp": 0, "food": -52, "gold": -4900, "hp": -145, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": -52, "gold": -4900, "hp": -145, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": -52, "gold": -6507, "hp": -194, "poisoned": 1},
+   "18-25": {"died": 0, "exp": 0, "food": -63, "gold": -6540, "hp": -272, "poisoned": 0}
+  },
+  "capture": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "cast": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "castle": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "dawn": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "dig": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "explore": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "fight": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": -16, "poisoned": 1},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": -29, "poisoned": 8},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": -29, "poisoned": 17}
+  },
+  "fountain": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "hunt": {
+   "1-4": {"died": 0, "exp": 0, "food": -56, "gold": 105, "hp": 8, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": -28, "gold": 63, "hp": 8, "poisoned": 1},
+   "10-17": {"died": 0, "exp": 0, "food": -24, "gold": 60, "hp": 9, "poisoned": 2},
+   "18-25": {"died": 0, "exp": 0, "food": -28, "gold": 60, "hp": 16, "poisoned": 2}
+  },
+  "leave": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "mark": {
+   "1-4": {"died": 0, "exp": 0, "food": -72, "gold": 1052, "hp": -128, "poisoned": 20},
+   "5-9": {"died": 0, "exp": 0, "food": -72, "gold": 1052, "hp": -128, "poisoned": 20},
+   "10-17": {"died": 0, "exp": 0, "food": -60, "gold": 335, "hp": -731, "poisoned": 61},
+   "18-25": {"died": 0, "exp": 0, "food": -60, "gold": 335, "hp": -731, "poisoned": 61}
+  },
+  "raid": {
+   "1-4": {"died": 0, "exp": 0, "food": -36, "gold": 1073, "hp": -38, "poisoned": 11},
+   "5-9": {"died": 0, "exp": 0, "food": -36, "gold": 1073, "hp": -38, "poisoned": 11},
+   "10-17": {"died": 0, "exp": 0, "food": -36, "gold": 1174, "hp": -68, "poisoned": 34},
+   "18-25": {"died": 0, "exp": 0, "food": -40, "gold": 1426, "hp": -588, "poisoned": 71}
+  },
+  "rest": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "search_dungeon": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "sell": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "set_out": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "step": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "talk": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  },
+  "town": {
+   "1-4": {"died": 0, "exp": 14, "food": -12, "gold": 0, "hp": 7, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 24, "food": -12, "gold": 0, "hp": 12, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 46, "food": -12, "gold": -10, "hp": 16, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 30, "food": -12, "gold": 0, "hp": 24, "poisoned": 0}
+  },
+  "wait": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
+  }
+ },
+ "gold_per_1000_steps": {"1-4": 388, "10-17": 2456, "18-25": 2425, "5-9": 2292},
+ "prices": {"ashes": 900, "cure": 100, "food": 1, "gem": 75, "heal": 200, "key": 50, "powder": 90, "raise": 500, "torch": 6},
+ "gates": {
+  "1": {"sea": false, "x": 45, "y": 18},
+  "2": {"sea": true, "x": 10, "y": 53},
+  "3": {"sea": false, "x": 46, "y": 19},
+  "4": {"sea": false, "x": 34, "y": 16},
+  "5": {"sea": false, "x": 6, "y": 13},
+  "6": {"sea": false, "x": 7, "y": 44},
+  "7": {"sea": true, "x": 18, "y": 31},
+  "8": {"sea": false, "x": 49, "y": 58},
+  "9": {"sea": false, "x": 47, "y": 58},
+  "10": {"sea": true, "x": 56, "y": 31},
+  "11": {"sea": false, "x": 37, "y": 53},
+  "12": {"sea": true, "x": 30, "y": 2},
+  "13": {"sea": true, "x": 47, "y": 17},
+  "14": {"sea": false, "x": 56, "y": 6},
+  "15": {"sea": false, "x": 46, "y": 7},
+  "16": {"sea": false, "x": 9, "y": 28},
+  "17": {"sea": false, "x": 49, "y": 34},
+  "18": {"sea": false, "x": 19, "y": 57},
+  "19": {"sea": true, "x": 58, "y": 44},
+  "20": {"sea": true, "x": 58, "y": 30}
+ },
+ "travel": {"level": 20, "sea": 100}
+}

@@ -48,7 +48,7 @@
    "yields": ["gold", "experience"]
   },
   "sell": {
-   "label": "Selling spare gear", "does": "sell", "cost": "town", "spot": "weapons",
+   "label": "Selling spare gear", "does": "sell", "cost": "sell", "spot": "weapons",
    "yields": ["gold"]
   },
   "see_lord_british": {
