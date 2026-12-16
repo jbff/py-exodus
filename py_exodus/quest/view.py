@@ -43,6 +43,9 @@ class Member:
 
 @dataclass(frozen=True)
 class View:
+    """``ship``: the party has a ship it can go back to, whether it is aboard
+    or has left it moored."""
+
     members: tuple[Member, ...]
     gold: int = 0
     torches: int = 0
@@ -93,6 +96,9 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "geared": lambda m, n: int(m.geared),
     "stats": lambda m, n: int(m.stats_short == 0),
     "rise_seen": lambda m, n: int(m.ready_to_rise),
+    "can_heal": lambda m, n: int(m.alive and m.can_heal),
+    "can_cure": lambda m, n: int(m.alive and m.can_cure),
+    "can_raise": lambda m, n: int(m.alive and m.can_raise),
     "heal_mp": lambda m, n: _able(m, m.can_heal),
     "cure_mp": lambda m, n: _able(m, m.can_cure),
     "raise_mp": lambda m, n: _able(m, m.can_raise),

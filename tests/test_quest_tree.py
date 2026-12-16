@@ -181,10 +181,10 @@ def test_poison_and_death_set_off_their_emergencies(t):
     assert not measure(view(dead=(2,)), by_id["death"].off)
 
 
-def test_a_way_yields_the_needs_it_is_listed_under(t):
-    for need in t.needs.values():
-        for way in need.ways:
-            assert need.id in t.ways[way].yields, (need.id, way)
+def test_resting_wants_no_poison_and_some_food(t):
+    """Poison and hunger take HP faster than rest gives it."""
+    assert t.ways["rest"].needs == ()
+    assert t.ways["rest"].pack == (Ask("cured", 1, "living"), Ask("food", 25, "living"))
 
 
 def test_no_way_is_left_out(t):
@@ -286,6 +286,34 @@ def test_a_party_with_no_caster_is_never_told_to_cast(t, full):
         assert _open(t, v, full, way), way
 
 
+def _poisoned(v):
+    return replace(v, members=(replace(v.members[0], poisoned=True), *v.members[1:]))
+
+
+@pytest.mark.parametrize("walkthrough", (True, False))
+@pytest.mark.parametrize(
+    "v", (_poisoned(view(hp=(30,) * 4)), view(hp=(30,) * 4, food=(0,) * 4)), ids=("poisoned", "starving")
+)
+def test_the_poisoned_and_the_starving_do_not_just_rest(t, full, v, walkthrough):
+    """Broke as well, and with no caster."""
+    book = full if walkthrough else _discovery_book()
+    assert _open(t, view(hp=(30,) * 4), book, "rest") == ["rest"]
+    chain = _open(t, v, book, "rest")
+    assert chain and chain[-1] == "hunt" and len(chain) > 1
+    for need in t.needs.values():
+        if need.ways:
+            assert _reach(t, v, book, need.id), need.id
+
+
+@pytest.mark.parametrize("craft", ("heal", "cure", "raise"))
+def test_a_caster_out_of_mp_rests_then_casts(t, full, craft):
+    v = view()
+    v = replace(v, members=(replace(v.members[0], max_mp=70, **{f"can_{craft}": True}), *v.members[1:]))
+    way = t.ways[f"cast_{craft}"]
+    assert [measure(v, t.test_of(a)) for a in way.needs + way.pack] == [True, False]
+    assert _open(t, v, full, way.id) == [way.id, "rest"]
+
+
 def test_the_dead_are_raised_with_hunted_gold(t, full):
     v = view(dead=(0,), gold=0)
     assert _reach(t, v, full, "alive") == ["pay_raise", "hunt"]
@@ -363,6 +391,12 @@ def _set(*keys, value):
         (_set("ways", "raid", "needs", value=[["level", 5, "evryone"]]), "raid.*evryone"),
         (_set("ways", "raid", "needs", value=[["learn", 5]]), "raid.*learn"),
         (_set("ways", "raid", "pakc", value=[]), "raid.*pakc"),
+        (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
+        (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
+        (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
+        (_set("emergencies", 1, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
+        (_set("emergencies", 2, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
         (_set("needs", "food", "test", value=["fodo", 1, "living"]), "food.*fodo"),
         (_set("needs", "food", "test", value=["food", 1]), "food.*who"),
@@ -385,12 +419,29 @@ def test_other_slips_name_the_node_too(slip, change, names):
 
 
 def test_a_packed_need_must_come_down_to_a_free_way(slip):
-    # Torches only from a raid, which itself packs torches.
-    with pytest.raises(ValueError, match="torches"):
-        slip(_set("needs", "torches", "ways", value=["raid"]))
-    # Bought ones are sound only while gold has a free way.
-    def no_hunt(d):
-        d["needs"]["gold"]["ways"] = ["raid"]
+    # Torches only from a raid, which has a gate.
+    def raid_for_torches(d):
+        d["needs"]["torches"]["ways"] = ["raid"]
+        d["ways"]["raid"]["yields"].append("torches")
 
-    with pytest.raises(ValueError, match="packed need"):
-        slip(no_hunt)
+    with pytest.raises(ValueError, match="torches: a packed need"):
+        slip(raid_for_torches)
+    # Bought ones are sound only while gold has a free way.
+    with pytest.raises(ValueError, match="a packed need"):
+        slip(_set("needs", "gold", "ways", value=["raid"]))
+
+
+def test_packed_needs_that_go_round_in_a_circle_are_refused(slip):
+    """Food wants gold, gold a hunt, and the hunt food."""
+    def circle(d):
+        d["needs"]["gold"]["ways"] = ["hunt"]
+        d["ways"]["hunt"]["pack"] = [["food", 25, "living"]]
+
+    with pytest.raises(ValueError, match="a packed need"):
+        slip(circle)
+
+
+def test_a_packed_need_may_come_down_through_several_others(slip):
+    """Keys want torches, torches want gold, gold has a free way."""
+    t = slip(_set("ways", "buy_keys", "pack", value=[["torches", 1], ["gold"]]))
+    assert t.ways["buy_keys"].pack == (Ask("torches", 1), Ask("gold"))

@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from py_exodus.autoplay import batch
-from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.constants import ArmorType, Status, Transport, WeaponType
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.quest.from_game import view_of
@@ -101,6 +101,15 @@ def test_spell_mp_counts_only_those_who_can_cast():
     assert shortfall(v, Test("raise_mp", 10, "any")) == 10
 
 
+@pytest.mark.parametrize("craft", ("can_heal", "can_cure", "can_raise"))
+def test_a_caster_counts_at_0_mp_but_not_when_dead(craft):
+    v = replace(view(), members=(member(), member(mp=0, **{craft: True})))
+    assert measure(v, Test(craft, 1, "any"))
+    assert not measure(v, Test(craft, 1, "everyone"))
+    v = replace(view(), members=(member(), member(alive=False, mp=65, **{craft: True})))
+    assert not measure(v, Test(craft, 1, "any"))
+
+
 def test_a_party_without_a_healer_is_not_shut_out():
     v = view(mp=(0, 0, 0, 0))
     assert measure(v, Test("healers_mp", 20, "living"))
@@ -141,6 +150,14 @@ def test_view_of_a_real_party():
     assert view_of(party, Spot(0, 44, 20)).members[2].can_cure
     assert not v.members[1].can_heal  # the Fighter
     assert v.members[0].stats_short > 0
+
+
+def test_a_moored_ship_is_still_the_partys():
+    party, here = batch.build_party(), Spot(0, 44, 20)
+    assert not view_of(party, here).ship
+    assert view_of(party, here, moored=True).ship
+    party.transport = Transport.SHIP
+    assert view_of(party, here).ship
 
 
 def test_view_of_gear_rise_and_the_dead():

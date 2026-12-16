@@ -15,8 +15,6 @@ from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
 
 SORTS = ("earned", "packed", "learned")
-#: The need that everything bought comes down to.
-GOLD = "gold"
 
 
 @dataclass(frozen=True)
@@ -99,11 +97,17 @@ def load(path: Path | None = None) -> Tree:
         _check_need(tree, need)
     for way in tree.ways.values():
         _check_way(tree, way)
+    ids = [e.id for e in tree.emergencies]
     for emergency in tree.emergencies:
+        if ids.count(emergency.id) > 1:
+            raise ValueError(f"{emergency.id}: an emergency listed twice")
         _check_emergency(tree, emergency)
     for need in tree.needs.values():
+        for way in need.ways:
+            if need.id not in tree.ways[way].yields:
+                raise ValueError(f"{need.id}: its way {way!r} does not yield it")
         if need.sort == "packed" and not _sound(tree, need):
-            raise ValueError(f"{need.id}: a packed need with no free way, nor one for gold that can be had freely")
+            raise ValueError(f"{need.id}: a packed need that comes down to no free way")
     return tree
 
 
@@ -135,6 +139,8 @@ def _known(node: str, what: str, names: Iterable[str], known: Iterable[str]) -> 
 
 
 def _check_test(tree: Tree, node: str, test: Test) -> None:
+    if type(test.at_least) is not int:
+        raise ValueError(f"{node}: {test.at_least!r} is not a whole number")
     try:
         check(test)
     except KeyError as e:
@@ -184,12 +190,11 @@ def _check_emergency(tree: Tree, e: Emergency) -> None:
             _check_test(tree, e.id, test)
 
 
-def _sound(tree: Tree, need: Need) -> bool:
-    """It has a free way, or one that asks only for gold when gold has one."""
-    def free(n: Need) -> bool:
-        return any(not tree.ways[w].needs and not tree.ways[w].pack for w in n.ways)
-
-    def only_gold(way: Way) -> bool:
-        return not way.needs and {a.need for a in way.pack} == {GOLD}
-
-    return free(need) or (free(tree.needs[GOLD]) and any(only_gold(tree.ways[w]) for w in need.ways))
+def _sound(tree: Tree, need: Need, asked: tuple[str, ...] = ()) -> bool:
+    """It has a way with no ``needs`` whose every packed need is itself
+    sound, without going round in a circle (``asked``: the needs above)."""
+    asked = (*asked, need.id)
+    return any(
+        not way.needs and all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack)
+        for way in (tree.ways[w] for w in need.ways)
+    )

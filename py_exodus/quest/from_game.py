@@ -72,7 +72,10 @@ def _member(c: Any) -> Member:
     )
 
 
-def view_of(party: Any, at: Spot, signals: frozenset[str] = frozenset()) -> View:
+def view_of(
+    party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False
+) -> View:
+    """``moored``: the party has left a ship where it can go back to it."""
     members = tuple(party.members)
     return View(
         members=tuple(_member(m) for m in members),
@@ -81,7 +84,7 @@ def view_of(party: Any, at: Spot, signals: frozenset[str] = frozenset()) -> View
         keys=int(party.keys),
         gems=int(party.gems),
         cards=frozenset(n for n in CARDS if any(m.cards[_CARD_SLOTS.index(n)] > 0 for m in members)),
-        ship=party.transport == Transport.SHIP,
+        ship=moored or party.transport == Transport.SHIP,
         at=at,
         signals=frozenset(signals),
     )
