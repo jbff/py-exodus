@@ -301,10 +301,13 @@ class Planner:
 
     # --- emergencies ---
     def _set_off(self, e: Emergency) -> bool:
-        return not measure(self._view, e.off) if e.off else e.signal in self._view.signals
+        off = not measure(self._view, e.off) if e.off else e.signal in self._view.signals
+        return off and not any(map(self._unmet, e.needs))
 
     def _passed(self, e: Emergency) -> bool:
-        return measure(self._view, e.fill) if e.fill else not self._set_off(e)
+        if e.fill and not any(map(self._unmet, e.needs)):
+            return measure(self._view, e.fill)
+        return not self._set_off(e)
 
     def _ask_of(self, e: Emergency) -> Ask:
         return Ask(e.need or e.id, *((e.fill.at_least, e.fill.who) if e.fill else ()))
@@ -315,7 +318,7 @@ class Planner:
         if self._passed(e):
             return None
         ask, gold = self._ask_of(e), self._view.gold
-        if e.need:
+        if not e.ways:
             return self._choose(ask, NO_PATH, gold)
         plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold) for w in e.ways)
         return min((p for p in plans if p and not p.needs and not p.shop), key=lambda p: p.cost, default=None)

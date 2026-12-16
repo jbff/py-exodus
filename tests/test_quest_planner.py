@@ -1623,6 +1623,54 @@ def at_the_end(p, full, **kw):
     return e, v
 
 
+def test_a_death_in_the_last_castle_does_not_call_the_party_out(p, full):
+    e, v = at_the_end(p, full)
+    dead = replace(v, members=(replace(v.members[0], alive=False, hp=0), *v.members[1:]))
+    assert p.now(dead, full) is e
+    beaten = replace(dead, at=full.spots("castle")[0])
+    p.over("failed", beaten, full, 100)
+    assert p.now(beaten, full).emergency == "death"
+
+
+def test_the_badly_hurt_heal_where_they_stand_in_the_last_castle(p, full):
+    e, v = at_the_end(p, full)
+    hurt = replace(v, members=(replace(v.members[0], hp=100), *v.members[1:]))
+    rest = p.now(hurt, full)
+    assert (rest.way, rest.need, rest.amount, rest.spot) == ("rest_heal", "hp", 70, None)
+    assert p.why().startswith("Resting until healed, to ")
+    p.over("done", v, full, 100)
+    assert p.now(v, full) is e
+    caster = replace(hurt.members[3], can_heal=True, mp=40, max_mp=40)
+    ill = replace(hurt, members=(replace(hurt.members[0], poisoned=True), *hurt.members[1:3], caster))
+    assert p.now(ill, full).way == "cast_heal"  # poison lets nobody rest
+
+
+@pytest.mark.parametrize("ill", (dict(hp=100, food=0), dict(hp=100, poisoned=True), dict(poisoned=True), dict(food=0)))
+def test_with_nothing_to_heal_by_the_party_carries_on_in_the_last_castle(p, full, ill):
+    e, v = at_the_end(p, full)
+    assert p.now(everyone(v, **ill), full) is e
+
+
+def test_poison_in_the_last_castle_is_cured_by_magic_or_not_at_all(p, full):
+    e, v = at_the_end(p, full)
+    v = replace(v, members=(replace(v.members[0], can_cure=True, mp=40, max_mp=40), *v.members[1:]))
+    assert p.now(everyone(v, poisoned=True), full).way == "cast_cure"
+
+
+def test_food_in_the_last_castle_is_shared_out_but_not_fetched(p, full):
+    e, v = at_the_end(p, full)
+    v = replace(v, members=(replace(v.members[0], food=0), *v.members[1:]))
+    assert p.now(v, full).way == "share_food"
+
+
+def test_a_rest_that_fails_in_the_last_castle_is_no_loop(p, full):
+    e, v = at_the_end(p, full)
+    hurt = everyone(v, hp=100)
+    assert p.now(hurt, full).way == "rest_heal"
+    p.over("failed", hurt, full, 10)
+    assert p.now(hurt, full) is e
+
+
 # --- saves from another version, and nothing to say ----------------------------------------
 
 

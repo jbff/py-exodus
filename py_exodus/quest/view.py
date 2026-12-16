@@ -191,6 +191,8 @@ def _party_value(view: View, name: str) -> int | None:
             return int(tail in view.cards)
         if head == "done":
             return int(tail in view.done)
+        if head in ("in_map", "off_map") and tail.isdecimal():  # inside that map, or not
+            return int((view.at.map_id == int(tail)) == (head == "in_map"))
     if name in _PARTY:
         return _PARTY[name](view)
     return None

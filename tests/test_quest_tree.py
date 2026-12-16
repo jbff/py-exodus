@@ -274,7 +274,8 @@ def test_gear_costs_the_cheapest_set_for_four(t):
 
 def test_emergencies_in_the_specs_order(t):
     assert [e.id for e in t.emergencies] == [
-        "under_fire", "pinned", "shut_in", "dying", "poisoned", "starving", "no_light", "death",
+        "under_fire", "pinned", "shut_in", "dying", "dying_in_castle", "poisoned", "poisoned_in_castle",
+        "starving", "starving_in_castle", "no_light", "death",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", 25, "living")
@@ -290,7 +291,7 @@ def test_emergencies_in_the_specs_order(t):
 
 def test_emergencies_stop_well_above_where_they_start(t):
     pairs = [(e.off, e.fill) for e in t.emergencies if e.off and e.fill]
-    assert len(pairs) == 2
+    assert len(pairs) == 4
     for off, fill_ in pairs:
         assert fill_.at_least > off.at_least
         assert (fill_.measure, fill_.who) == (off.measure, off.who)
@@ -298,7 +299,7 @@ def test_emergencies_stop_well_above_where_they_start(t):
 
 def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
     for e in t.emergencies:
-        if e.ways:
+        if e.ways and not e.need:  # in the last castle the party may have to carry on
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
 
 
@@ -406,7 +407,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "stranded", "spares", "sold_out")
+            closed = ("body", "uneven_food", "stranded", "spares", "sold_out", "out_of_last_castle")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -651,6 +652,37 @@ def test_spare_gear_is_what_the_living_carry(t):
         v = view(dead=dead)
         v = replace(v, members=tuple(replace(m, spares=j == i) for j, m in enumerate(v.members)))
         assert (measure(v, t.needs["spares"].test), measure(v, t.needs["sold_out"].test)) == (has, not has)
+
+
+# --- the last castle ---------------------------------------------------------------------
+
+
+def test_in_the_last_castle_nothing_calls_the_party_out(t):
+    """It is the one place with emergencies of its own, which are met where
+    the party stands; the others are gated shut there."""
+    inside, outside = view(at=Spot(2, 32, 62)), view(at=Spot(0, 10, 53))
+    inn = {e.id for e in t.emergencies if e.needs == (Ask("in_last_castle"),)}
+    out = {e.id for e in t.emergencies if e.needs == (Ask("out_of_last_castle"),)}
+    assert (inn, out) == (
+        {"dying_in_castle", "poisoned_in_castle", "starving_in_castle"}, {"dying", "poisoned", "starving", "death"}
+    )  # fmt: skip
+    for at, yes, no in ((inside, "in_last_castle", "out_of_last_castle"), (outside, "out_of_last_castle", "in_last_castle")):
+        assert measure(at, t.needs[yes].test) and not measure(at, t.needs[no].test)
+    by_id = {e.id: e for e in t.emergencies}
+    for e in inn:
+        there, other = by_id[e], by_id[e.removesuffix("_in_castle")]
+        assert (there.need, there.off, there.fill) == (other.need, other.off, other.fill)
+        assert there.ways and all(t.ways[w].spot is None for w in there.ways)
+
+
+def test_an_emergencys_own_ways_are_ways_to_its_need(slip):
+    i = next(i for i, e in enumerate(tree.load().emergencies) if e.id == "dying_in_castle")
+    with pytest.raises(ValueError, match="dying_in_castle.*cast_cure"):
+        slip(_set("emergencies", i, "ways", value=["cast_cure"]))
+    with pytest.raises(ValueError, match="dying_in_castle.*nowhere"):
+        slip(_set("emergencies", i, "needs", value=[["nowhere"]]))
+    with pytest.raises(ValueError, match="in_last_castle.*in_map"):
+        slip(_set("needs", "in_last_castle", "test", value=["in_map:two"]))
 
 
 def test_with_someone_dead_a_ship_is_for_the_way_to_a_healer_only(t):

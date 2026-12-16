@@ -240,3 +240,12 @@ def test_exotics_needs_both_weapon_and_armour_readied_or_in_the_pack():
     assert exotics(setup=both)
     assert exotics(setup=pack)
     assert exotics(setup=mixed)
+
+
+def test_where_the_party_is_by_map():
+    v = view(at=Spot(5, 1, 1))
+    assert measure(v, Test("in_map:5")) and not measure(v, Test("off_map:5"))
+    assert measure(v, Test("off_map:6")) and not measure(v, Test("in_map:6"))
+    for bad in ("in_map:five", "in_map:", "in_map"):
+        with pytest.raises(KeyError):
+            measure(v, Test(bad))

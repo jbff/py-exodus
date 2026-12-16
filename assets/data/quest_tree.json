@@ -41,6 +41,8 @@
   "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded"], "ways": []},
   "spares": {"label": "spare gear to sell", "sort": "earned", "test": ["spares"], "ways": []},
   "sold_out": {"label": "no spare gear left", "sort": "earned", "test": ["sold_out"], "ways": []},
+  "in_last_castle": {"label": "a party inside the Castle of Death", "sort": "earned", "test": ["in_map:2"], "ways": []},
+  "out_of_last_castle": {"label": "a party outside the Castle of Death", "sort": "earned", "test": ["off_map:2"], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
@@ -345,10 +347,13 @@
   {"id": "under_fire", "label": "to get out of danger", "signal": "under_fire", "ways": ["move_on", "step_out", "engage"]},
   {"id": "pinned", "label": "to get free", "signal": "pinned", "ways": ["walk_through", "engage"]},
   {"id": "shut_in", "label": "to get out", "signal": "shut_in", "ways": ["wait", "bribe", "fight"]},
-  {"id": "dying", "label": "to keep someone alive", "off": ["hp_pct", 25, "living"], "fill": ["hp_pct", 70, "living"], "need": "hp"},
-  {"id": "poisoned", "label": "to stop the poison", "off": ["cured", 1, "living"], "need": "cured"},
-  {"id": "starving", "label": "to keep from starving", "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food"},
+  {"id": "dying", "label": "to keep someone alive", "needs": [["out_of_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["hp_pct", 70, "living"], "need": "hp"},
+  {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["hp_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal"]},
+  {"id": "poisoned", "label": "to stop the poison", "needs": [["out_of_last_castle"]], "off": ["cured", 1, "living"], "need": "cured"},
+  {"id": "poisoned_in_castle", "label": "to stop the poison", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
+  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food"},
+  {"id": "starving_in_castle", "label": "to keep from starving", "needs": [["in_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
   {"id": "no_light", "label": "to get out of the dark", "signal": "dark", "ways": ["leave"]},
-  {"id": "death", "label": "to raise the dead", "off": ["alive", 1, "everyone"], "need": "alive"}
+  {"id": "death", "label": "to raise the dead", "needs": [["out_of_last_castle"]], "off": ["alive", 1, "everyone"], "need": "alive"}
  ]
 }

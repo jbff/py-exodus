@@ -694,3 +694,21 @@ def test_the_circle_is_crossed_off_when_another_has_told_what_to_yell():
     g.book.add("circle", circle)
     g._learn(("evocare",))
     assert not g.book.spots("circle") and not g.book.add("circle", circle)
+
+
+def test_a_wound_in_the_last_castle_is_seen_to_there():
+    """Nobody walks out for a healer and back in: a party that leaves has been
+    driven back."""
+    inside = []
+
+    class Watched(sim.Game):
+        def _carry_out(self, e, outing):
+            was = self.at.map_id
+            result = super()._carry_out(e, outing)
+            if was == sim.CASTLE and e.way != "enter_castle":
+                inside.append((e.way, e.spot))
+            return result
+
+    for seed in range(12):
+        Watched(seed, False).play(3000)
+    assert inside and {way for way, _ in inside} <= {"cast_heal", "rest_heal", "cast_cure", "share_food"}

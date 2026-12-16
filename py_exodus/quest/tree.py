@@ -62,16 +62,19 @@ class Way:
 
 @dataclass(frozen=True)
 class Emergency:
-    """Set off by ``signal``, or when ``off`` fails. Over when ``fill`` is
-    met or, with no ``fill``, when what set it off has passed."""
+    """Set off by ``signal``, or when ``off`` fails, but only while its
+    ``needs`` are met. Over when ``fill`` is met or, with no ``fill``, when
+    what set it off has passed. With ``ways`` of its own it is met by those
+    only, and by none that lacks anything."""
 
     id: str
     label: str
     signal: str | None = None
     off: Test | None = None
     fill: Test | None = None
-    need: str | None = None  # met by this need's ways,
-    ways: tuple[str, ...] = ()  # or by ways of its own
+    need: str | None = None  # what it wants, if that is a need
+    ways: tuple[str, ...] = ()  # its own, or some of the need's; none: all of those
+    needs: tuple[Ask, ...] = ()  # gates
 
 
 @dataclass(frozen=True)
@@ -172,18 +175,22 @@ def _check_need(tree: Tree, need: Need) -> None:
         _check_test(tree, need.id, need.test)
 
 
+def _check_asks(tree: Tree, node: str, asks: Iterable[Ask]) -> None:
+    for ask in asks:
+        _known(node, "need", [ask.need], tree.needs)
+        test = tree.test_of(ask)
+        if test:
+            _check_test(tree, node, test)
+        elif ask != Ask(ask.need):
+            raise ValueError(f"{node}: {ask.need!r} has no test to change")
+
+
 def _check_way(tree: Tree, way: Way) -> None:
     if way.spot is not None:
         _known(way.id, "spot kind", [way.spot], SPOT_KINDS)
     _known(way.id, "fact", way.knows, FACTS)
     _known(way.id, "need", way.yields, tree.needs)
-    for ask in way.needs + way.pack:
-        _known(way.id, "need", [ask.need], tree.needs)
-        test = tree.test_of(ask)
-        if test:
-            _check_test(tree, way.id, test)
-        elif ask != Ask(ask.need):
-            raise ValueError(f"{way.id}: {ask.need!r} has no test to change")
+    _check_asks(tree, way.id, way.needs + way.pack)
     if (way.buys is None) == (Ask("gold") in way.pack):
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
     if way.stock is not None and (way.buys is None or type(way.stock) is not int):
@@ -195,13 +202,17 @@ def _check_way(tree: Tree, way: Way) -> None:
 def _check_emergency(tree: Tree, e: Emergency) -> None:
     if (e.signal is None) == (e.off is None):
         raise ValueError(f"{e.id}: set off by a signal or by a test, one of the two")
-    if (e.need is None) == (not e.ways):
-        raise ValueError(f"{e.id}: met by a need or by ways of its own, one of the two")
+    if e.need is None and not e.ways:
+        raise ValueError(f"{e.id}: met by a need, by ways of its own, or by some of the need's")
     if e.signal is not None:
         _known(e.id, "signal", [e.signal], SIGNALS)
     if e.need is not None:
         _known(e.id, "need", [e.need], tree.needs)
     _known(e.id, "way", e.ways, tree.ways)
+    for way in e.ways:
+        if e.need and e.need not in tree.ways[way].yields:
+            raise ValueError(f"{e.id}: its way {way!r} does not yield {e.need!r}")
+    _check_asks(tree, e.id, e.needs)
     for test in (e.off, e.fill):
         if test:
             _check_test(tree, e.id, test)
