@@ -10,6 +10,8 @@ from typing import Callable, NamedTuple
 
 MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
+#: What the party can notice happening to it (``View.signals``).
+SIGNALS = ("under_fire", "pinned", "shut_in", "dark")
 
 
 class Spot(NamedTuple):
@@ -170,3 +172,9 @@ def shortfall(view: View, test: Test) -> int:
 
 def measure(view: View, test: Test) -> bool:
     return shortfall(view, test) == 0
+
+
+def check(test: Test) -> None:
+    """Raise what ``measure`` would, without a party: KeyError for an unknown
+    measure, ValueError for a bad ``who``."""
+    measure(View(members=(Member(level=1, hp=1, max_hp=1, mp=0, max_mp=0, food=0),)), test)

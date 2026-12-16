@@ -1,0 +1,195 @@
+"""The quest tree: needs, the ways to meet them, and the emergencies.
+
+All of it is data (``assets/data/quest_tree.json``). This file only reads it
+and refuses a slip, naming the node it is in.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable
+
+from py_exodus.assets import AssetManager
+from py_exodus.quest.book import FACTS, SPOT_KINDS
+from py_exodus.quest.view import SIGNALS, Test, check
+
+SORTS = ("earned", "packed", "learned")
+#: The need that everything bought comes down to.
+GOLD = "gold"
+
+
+@dataclass(frozen=True)
+class Ask:
+    """A need as one way asks for it; what is None is the need's own test."""
+
+    need: str
+    at_least: int | None = None
+    who: str | None = None
+
+
+@dataclass(frozen=True)
+class Need:
+    id: str
+    label: str
+    sort: str  # one of SORTS
+    test: Test | None  # None: learned, unmet whenever it is asked for
+    ways: tuple[str, ...]  # none: nothing can be done about it
+
+
+@dataclass(frozen=True)
+class Way:
+    id: str
+    label: str
+    does: str  # the routine that carries it out
+    cost: str  # key in the cost table
+    spot: str | None = None  # the kind of place it is done at
+    knows: tuple[str, ...] = ()  # facts
+    needs: tuple[Ask, ...] = ()  # earned gates, in order
+    pack: tuple[Ask, ...] = ()  # checked once, at the door
+    yields: tuple[str, ...] = ()  # need ids
+    near: int | None = None  # steps; farther than this, the way is closed
+
+
+@dataclass(frozen=True)
+class Emergency:
+    """Set off by ``signal``, or when ``off`` fails. Over when ``fill`` is
+    met or, with no ``fill``, when what set it off has passed."""
+
+    id: str
+    label: str
+    signal: str | None = None
+    off: Test | None = None
+    fill: Test | None = None
+    need: str | None = None  # met by this need's ways,
+    ways: tuple[str, ...] = ()  # or by ways of its own
+
+
+@dataclass(frozen=True)
+class Tree:
+    needs: dict[str, Need]
+    ways: dict[str, Way]
+    emergencies: tuple[Emergency, ...]  # highest first
+    root: str
+
+    def test_of(self, ask: Ask) -> Test | None:
+        """The need's own test, with what the ask says in its place."""
+        test = self.needs[ask.need].test
+        if test is None:
+            return None
+        return Test(
+            test.measure,
+            test.at_least if ask.at_least is None else ask.at_least,
+            ask.who or test.who,
+        )
+
+
+def load(path: Path | None = None) -> Tree:
+    """Read and check the tree; ValueError names the node with a slip."""
+    path = path or AssetManager().resolve_path("data", "quest_tree.json")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    tree = Tree(
+        needs={i: _node(Need, i, d) for i, d in data["needs"].items()},
+        ways={i: _node(Way, i, d) for i, d in data["ways"].items()},
+        emergencies=tuple(_node(Emergency, d.get("id"), d) for d in data["emergencies"]),
+        root=data["root"],
+    )
+    _known("root", "need", [tree.root], tree.needs)
+    for need in tree.needs.values():
+        _check_need(tree, need)
+    for way in tree.ways.values():
+        _check_way(tree, way)
+    for emergency in tree.emergencies:
+        _check_emergency(tree, emergency)
+    for need in tree.needs.values():
+        if need.sort == "packed" and not _sound(tree, need):
+            raise ValueError(f"{need.id}: a packed need with no free way, nor one for gold that can be had freely")
+    return tree
+
+
+# How a field is read, where JSON's own value will not do.
+_READ = {
+    "test": lambda v: v and Test(*v),
+    "off": lambda v: v and Test(*v),
+    "fill": lambda v: v and Test(*v),
+    "needs": lambda v: tuple(Ask(*a) for a in v),
+    "pack": lambda v: tuple(Ask(*a) for a in v),
+    "ways": tuple,
+    "knows": tuple,
+    "yields": tuple,
+}
+
+
+def _node(cls: type, node: str, fields: dict[str, Any]) -> Any:
+    try:
+        read = {k: _READ[k](v) if k in _READ else v for k, v in fields.items()}
+        return cls(**{**read, "id": node})
+    except TypeError as e:  # a field unknown, missing or of the wrong shape
+        raise ValueError(f"{node}: {e}") from e
+
+
+def _known(node: str, what: str, names: Iterable[str], known: Iterable[str]) -> None:
+    for name in names:
+        if name not in known:
+            raise ValueError(f"{node}: unknown {what} {name!r}")
+
+
+def _check_test(tree: Tree, node: str, test: Test) -> None:
+    try:
+        check(test)
+    except KeyError as e:
+        raise ValueError(f"{node}: unknown measure {test.measure!r}") from e
+    except ValueError as e:
+        raise ValueError(f"{node}: {e}") from e
+    head, _, done = test.measure.partition(":")
+    if head == "done":
+        _known(node, "need", [done], tree.needs)
+
+
+def _check_need(tree: Tree, need: Need) -> None:
+    _known(need.id, "sort", [need.sort], SORTS)
+    _known(need.id, "way", need.ways, tree.ways)
+    if (need.test is None) != (need.sort == "learned"):
+        raise ValueError(f"{need.id}: only a learned need has no test")
+    if need.test:
+        _check_test(tree, need.id, need.test)
+
+
+def _check_way(tree: Tree, way: Way) -> None:
+    if way.spot is not None:
+        _known(way.id, "spot kind", [way.spot], SPOT_KINDS)
+    _known(way.id, "fact", way.knows, FACTS)
+    _known(way.id, "need", way.yields, tree.needs)
+    for ask in way.needs + way.pack:
+        _known(way.id, "need", [ask.need], tree.needs)
+        test = tree.test_of(ask)
+        if test:
+            _check_test(tree, way.id, test)
+        elif ask != Ask(ask.need):
+            raise ValueError(f"{way.id}: {ask.need!r} has no test to change")
+
+
+def _check_emergency(tree: Tree, e: Emergency) -> None:
+    if (e.signal is None) == (e.off is None):
+        raise ValueError(f"{e.id}: set off by a signal or by a test, one of the two")
+    if (e.need is None) == (not e.ways):
+        raise ValueError(f"{e.id}: met by a need or by ways of its own, one of the two")
+    if e.signal is not None:
+        _known(e.id, "signal", [e.signal], SIGNALS)
+    if e.need is not None:
+        _known(e.id, "need", [e.need], tree.needs)
+    _known(e.id, "way", e.ways, tree.ways)
+    for test in (e.off, e.fill):
+        if test:
+            _check_test(tree, e.id, test)
+
+
+def _sound(tree: Tree, need: Need) -> bool:
+    """It has a free way, or one that asks only for gold when gold has one."""
+    def free(n: Need) -> bool:
+        return any(not tree.ways[w].needs and not tree.ways[w].pack for w in n.ways)
+
+    def only_gold(way: Way) -> bool:
+        return not way.needs and {a.need for a in way.pack} == {GOLD}
+
+    return free(need) or (free(tree.needs[GOLD]) and any(only_gold(tree.ways[w]) for w in need.ways))

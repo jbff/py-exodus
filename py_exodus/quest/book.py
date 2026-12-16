@@ -11,6 +11,25 @@ from __future__ import annotations
 
 from py_exodus.quest.view import Spot
 
+#: Every fact there is to learn (``autoplay.discovery.FACT_NOTES``, which this
+#: package's walled files may not import; a test keeps the two the same).
+FACTS = (
+    "mark_kings", "marks_dungeons", "mark_names", "devil_guard", "fire_dungeon", "mark_snake",
+    "bribe", "moongates", "dawn", "exotics", "exotics_dawn", "dig", "dig_isles", "ambrosia",
+    "whirlpool", "shrines", "search", "snake", "invoke", "pray", "circle", "evocare", "insert",
+    "card_names", "time_lord", "time_dungeon", "card_order", "dawn_where",
+)
+#: Every kind of spot. ``untalked`` is a town the party knows and has not
+#: talked its way through; ``castle`` is the Castle of Death.
+SPOT_KINDS = (
+    "town", "untalked", "dungeon", "castle", "dawn", "lord_british", "time_lord",
+    "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
+    "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
+    "rod:kings", "rod:fire", "rod:force", "rod:snake",
+    "shrine:love", "shrine:sol", "shrine:moons", "shrine:death",
+    "dig", "serpent", "whirlpool",
+)  # fmt: skip
+
 
 class Book:
     def __init__(self) -> None:
