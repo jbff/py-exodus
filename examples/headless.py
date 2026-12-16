@@ -8,6 +8,8 @@
 
 Everything is the game itself: the same screens, rules and dice as in the
 window. Nothing is saved to your own game: saves go to a temporary folder.
+
+To watch, ask for the window: Game(window=True), and game.show() after each key.
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+_VIDEO = os.environ.get("SDL_VIDEODRIVER")
 # Before pygame or the game is imported: no window, no sound, no real saves.
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -27,11 +30,13 @@ import pygame  # noqa: E402
 
 from py_exodus.assets import AssetManager  # noqa: E402
 from py_exodus.autoplay.batch import build_party  # noqa: E402
+from py_exodus.constants import BASE_HEIGHT, BASE_WIDTH  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
 from py_exodus.world import tile_effects  # noqa: E402
 
 FRAME = 1 / 60
+SCALE = 3
 _NAMED = {
     "up": pygame.K_UP, "down": pygame.K_DOWN, "left": pygame.K_LEFT, "right": pygame.K_RIGHT,
     "space": pygame.K_SPACE, "return": pygame.K_RETURN, "esc": pygame.K_ESCAPE,
@@ -42,8 +47,16 @@ class Game:
     """One game on Sosaria, outside Lord British's castle. ``party`` is the
     standard Thief, Fighter, Cleric and Wizard unless you bring your own."""
 
-    def __init__(self, seed: int = 0, party=None, at: tuple[int, int] | None = None) -> None:
+    def __init__(self, seed: int = 0, party=None, at: tuple[int, int] | None = None, window: bool = False) -> None:
+        if window:
+            os.environ.pop("SDL_VIDEODRIVER", None)
+            if _VIDEO:
+                os.environ["SDL_VIDEODRIVER"] = _VIDEO
         pygame.init()
+        self.window = None
+        if window:
+            self.window = pygame.display.set_mode((BASE_WIDTH * SCALE, BASE_HEIGHT * SCALE))
+            pygame.display.set_caption("py-exodus")
         random.seed(seed)
         tile_effects._rng.seed(seed)  # swamp and lava keep dice of their own
         self.party = party or build_party()
@@ -73,6 +86,26 @@ class Game:
         """Let time pass, as it does between keys."""
         for _ in range(round(seconds / FRAME)):
             self.sm.update(FRAME)
+
+    def show(self, seconds: float = 0.1) -> None:
+        """Draw the game in its window for this long, its time standing still.
+        Closing the window, or Esc, ends the script."""
+        until = pygame.time.get_ticks() + 1000 * seconds
+        while True:
+            self.sm.render(self.window)
+            pygame.display.flip()
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
+                    raise SystemExit
+            if pygame.time.get_ticks() >= until:
+                return
+            pygame.time.wait(10)
+
+    def picture(self, path: str | Path) -> None:
+        """Save what the game would show, as a PNG. It needs no window."""
+        surface = pygame.Surface((BASE_WIDTH * SCALE, BASE_HEIGHT * SCALE))
+        self.sm.render(surface)
+        pygame.image.save(surface, str(path))
 
     def where(self) -> tuple[str, int, int]:
         """The screen's name and the party's square on it."""

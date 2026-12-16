@@ -18,10 +18,10 @@ EXAMPLES = ROOT / "examples"
 COMMANDS = re.findall(r"^uv run python (.+)$", GUIDE, re.M)
 
 
-def run(*args: object, cwd: Path = ROOT) -> str:
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(EXAMPLES)}
+def run(*args: object, **extra: str) -> str:
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(EXAMPLES), **extra}
     done = subprocess.run(
-        [sys.executable, *map(str, args)], cwd=cwd, env=env, capture_output=True, text=True, timeout=300
+        [sys.executable, *map(str, args)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300
     )
     assert done.returncode == 0, done.stderr
     return done.stdout
@@ -61,6 +61,19 @@ def test_dragons_are_harder_for_a_young_party():
 def test_the_castle_explorer_gives_the_guides_numbers():
     out = run(EXAMPLES / "explore_castle.py")
     assert re.search(r"^knows the way:.*\nexploring:.*$", GUIDE, re.M).group() in out
+
+
+def test_the_watched_explorer_says_what_it_is_doing():
+    out = run(EXAMPLES / "watch_castle.py", "--delay", 0)
+    assert "to the edge of what it has seen" in out
+    assert "it sees the panels!" in out
+    assert "It reached the panels in 349 steps." in out
+
+
+def test_the_explorer_walks_the_real_castle():
+    # The script stops if the game ever puts the party elsewhere than it meant.
+    out = run(EXAMPLES / "watch_castle.py", "--window", "--delay", 0, "--seed", 3, SDL_VIDEODRIVER="dummy")
+    assert "It reached the panels" in out
 
 
 def test_comparing_batches_names_the_seeds_that_changed(tmp_path):

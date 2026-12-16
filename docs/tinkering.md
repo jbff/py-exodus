@@ -199,6 +199,8 @@ print(game.said())            # what the message window has said since you last 
 | `game.wait(seconds)` | Let the game's time pass |
 | `game.where()` | The screen's name, and the party's square |
 | `game.said()` | New lines in the message window |
+| `Game(window=True)`, `game.show(seconds)` | Open the game's window, and draw the game in it |
+| `game.picture("shot.png")` | Save what the game would show. It needs no window. |
 | `game.party` | The party, to read or change: `game.party.members[0].hp = 1` |
 | `game.screen` | The screen on top, with its map, people and monsters |
 
@@ -249,6 +251,18 @@ uv run python examples/explore_castle.py
 ```
 knows the way: 95 steps
 exploring: 266 to 463 steps, median 434 (20 tries)
+```
+
+**Watch it think.** `examples/watch_castle.py` runs the same explorer where you can see it. In the terminal, the castle's map fills in as the party sees it, with a line underneath saying what it is doing and why:
+
+```
+uv run python examples/watch_castle.py
+```
+
+With `--window` it is the real game in a window, and the explorer presses the arrow keys:
+
+```
+uv run python examples/watch_castle.py --window --seed 3 --delay 0.1
 ```
 
 **To write your own:**

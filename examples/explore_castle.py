@@ -3,6 +3,8 @@ way through the Castle of Death for a party that has never seen it?
 
     uv run python examples/explore_castle.py
 
+To see it happen, run examples/watch_castle.py.
+
 It uses the game's own map and line of sight, with no monsters about. One
 party knows the way. The others see only what is in view, and head for the
 nearest place they can't see past.
@@ -63,22 +65,23 @@ def way(here, wanted, known=None):
     return None
 
 
-def explore(seed):
-    """Steps to the panels for a party that knows only what it has seen."""
-    dice, here, known, steps = random.Random(seed), start, set(), 0
-    while True:
+def explorer(seed):
+    """A party that knows only what it has seen, one step at a time: each
+    step's square, every square seen so far, and the way it means to go."""
+    dice, here, known = random.Random(seed), start, set()
+    while here not in PANELS:
         known |= compute_fov(castle, *here)
         path = way(here, PANELS.__contains__, known)
-        if path:
-            return steps + len(path)
-        dice.shuffle(STEPS)  # equal choices fall by the dice
-        path = way(here, lambda s: any(n not in known for n in beside(s)), known)
+        if path is None:
+            dice.shuffle(STEPS)  # equal choices fall by the dice
+            path = way(here, lambda s: any(n not in known for n in beside(s)), known)
         if path is None:
             raise RuntimeError("nowhere left to look")
+        yield here, known, path
         here = path[0]
-        steps += 1
 
 
-print("knows the way:", len(way(start, PANELS.__contains__)), "steps")
-walks = [explore(seed) for seed in range(20)]
-print(f"exploring: {min(walks)} to {max(walks)} steps, median {statistics.median(walks):.0f} (20 tries)")
+if __name__ == "__main__":
+    print("knows the way:", len(way(start, PANELS.__contains__)), "steps")
+    walks = [sum(1 for _ in explorer(seed)) for seed in range(20)]
+    print(f"exploring: {min(walks)} to {max(walks)} steps, median {statistics.median(walks):.0f} (20 tries)")
