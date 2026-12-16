@@ -1,5 +1,6 @@
 """The planner: one rule that chooses what the party does (design, 4.5-4.8)."""
 import json
+import math
 from dataclasses import replace
 
 import pytest
@@ -201,32 +202,130 @@ def test_three_things_are_bought_one_after_another(t, c, full):
     assert p.now(v, full).way == "touch_fire" and p.errands[-1].out
 
 
+def costing(c, **do):
+    """The cost table with the steps of some outings changed."""
+    return replace(c, do_={**c.do_, **{way: (steps,) * 4 for way, steps in do.items()}})
+
+
 def test_a_waiting_errands_gold_is_not_spent_by_another(t, c, full):
-    """Hunting made dear, so that a raid is the way to gold if it is open."""
-    c = replace(c, do_={**c.do_, "hunt": (5000,) * 4, "sell": (9000,) * 4})
-    p = Planner(t, c)
-    e = p.now(seafarer(gold=4400, torches=10), full)
-    assert ways(p) == ["ambrosia_cards", "raid"] and e.out
-    p = Planner(t, c)
-    v = seafarer(gold=4400, torches=0)
-    e = p.now(v, full)  # 60 gold for torches is there, but spoken for
-    assert (ways(p), p.errands[0].set_aside) == (["ambrosia_cards", "hunt"], 4500)
+    """The keys' 400 are in hand. The rest before the trip, made to want
+    torches here, turns out dearer than it was: it may not have them."""
+    fire, rest = t.ways["touch_fire"], t.ways["rest"]
+    more = {
+        "touch_fire": replace(fire, pack=(*fire.pack, Ask("keys", 8))),
+        "rest": replace(rest, pack=(*rest.pack, Ask("torches", 40))),
+    }
+    p = Planner(replace(t, ways={**t.ways, **more}), costing(c, town=1000))
+    v = replace(hurt_by_a_fountain(), at=Spot(0, 49, 34), gold=460, keys=0)
+    book = fill.everything()
+    for s in book.spots("fountain:heal"):
+        book.cross_off("fountain:heal", s)
+    p.now(v, book)
+    assert ways(p) == ["touch_fire", "rest", "buy_torches"] and p.errands[0].set_aside == 400
+    v = replace(v, torches=20)
+    p.over("done", v, book, 100)
+    p.now(v, book)
+    assert ways(p)[:2] == ["touch_fire", "rest"] and p.errands[2].need == "gold"
     # An emergency may spend it.
-    e = p.now(everyone(v, food=10), full)
+    e = p.now(everyone(v, food=10), book)
     assert (e.way, e.out, e.emergency) == ("grocer", True, "starving")
 
 
-def test_gold_set_aside_stays_so_for_an_errand_that_was_already_waiting(t, c, full):
-    """The raid for gold was resting first, and has lost its torches since."""
-    c = replace(c, do_={**c.do_, "hunt": (5000,) * 4, "sell": (9000,) * 4})
+# --- as many outings as it takes ----------------------------------------------
+
+
+def test_much_gold_is_raided_for_and_a_little_hunted(p, full):
+    """One raid brings 1,073 at level 6 and one hunt 63."""
+    v = everyone(seafarer(torches=10), level=6)
+    e = p.now(v, full)
+    assert (ways(p), e.amount) == (["ambrosia_cards", "raid"], 4500)
+    assert e.budget == max(200, 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("raid", 6)))  # one outing's
+    p.errands.clear()
+    assert p.now(replace(v, gold=4400), full).way == "hunt" and ways(p) == ["ambrosia_cards", "hunt"]
+
+
+def test_gold_is_spent_to_earn_more(t, c, full):
+    """60 of the 4,400 set aside go on torches, if raiding is the way."""
+    p = Planner(t, costing(c, hunt=5000))
+    v = seafarer(gold=4400, torches=0)
+    e = p.now(v, full)
+    assert (ways(p), e.amount) == (["ambrosia_cards", "raid", "buy_torches"], 10)
+    v = outcome(e, v, t, c)
+    p.over("done", v, full, 100)
+    assert v.gold == 4340
+    assert p.now(v, full).way == "raid" and p.errands[0].set_aside == 4500
+
+
+def test_torches_are_not_bought_to_earn_one_hunts_worth(p, full):
+    p.now(seafarer(gold=4440, torches=0), full)
+    assert ways(p) == ["ambrosia_cards", "hunt"]
+
+
+@pytest.mark.parametrize("earned, way", ((61, "buy_torches"), (60, "hunt")))
+def test_a_way_to_gold_must_bring_more_than_it_spends(t, c, full, earned, way):
+    """Or a party could go round for ever, buying torches with what the
+    torches had earned."""
+    c = costing(c, hunt=50000, sell=60000)
+    raid = tuple({**band, "gold": earned} for band in c.outcomes["raid"])
+    p = Planner(t, replace(c, outcomes={**c.outcomes, "raid": raid}))
+    assert p.now(seafarer(gold=4400, torches=0), full).way == way
+
+
+def test_experience_is_counted_in_outings_too(t, c, full):
+    """A level's worth is 100. At level 12 that is 3 raids (48 each) or 8
+    hunts (13 each)."""
+    v = everyone(grown(level=12, marks=MARKS), exotics=True, max_hp=1200, hp=1200)
+    v = replace(v, cards=frozenset(CARDS))
+    p = Planner(t, costing(c, raid=2000, hunt=100))
+    assert p.now(v, full).way == "hunt" and p.errands[-1].need == "experience"
+    p = Planner(t, costing(c, raid=200, hunt=100))
+    assert p.now(v, full).way == "raid" and p.errands[-1].need == "experience"
+
+
+def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
+    """Selling is recorded as bringing no gold at all."""
     p = Planner(t, c)
-    v = everyone(seafarer(gold=4400, torches=10), hp=700)
-    p.now(v, full)
-    assert ways(p) == ["ambrosia_cards", "raid", "rest"]
-    v = replace(everyone(v, hp=1200), torches=0)
-    p.over("done", v, full, 40)
-    p.now(v, full)
-    assert ways(p) == ["ambrosia_cards", "raid", "hunt"]
+    p.now(seafarer(), full)
+    plan = p._plan(t.ways["sell"], Ask("gold", 50), frozenset(), 0)
+    assert plan.cost == 50 * plan.steps
+
+
+def test_an_errand_says_how_much_is_wanted(p, full):
+    v = seafarer(gold=6000, food=(140,) * 4)
+    e = p.now(v, full)
+    assert (e.way, e.amount, e.set_aside) == ("grocer", 150, 40)
+    v = outcome(e, everyone(v, food=137), p.tree, p.costs)  # the walk there was hungry work
+    assert {m.food for m in v.members} == {150} and v.gold == 5948
+    assert saved(p).errands[-1].amount == 150
+
+
+def rough_walkthrough(t, c, full):
+    """A whole game in which every errand goes well: walking eats food as
+    recorded, and a dungeon burns ten torches. The ways, in order."""
+    p, v, taken = Planner(t, c), view(gold=600), []
+    while len(taken) < 500:
+        e = p.now(v, full)
+        if e is None:
+            return taken
+        taken.append(e.way)
+        way = t.ways[e.way]
+        eaten = -c.outcome(way.cost, v.members[0].level)["food"] // 4
+        v = replace(v, members=tuple(replace(m, food=max(0, m.food - eaten)) for m in v.members))
+        v = outcome(e, v, t, c)
+        v = replace(v, members=tuple(replace(m, max_hp=100 + 50 * m.level) for m in v.members))
+        if way.does in ("raid", "touch"):
+            v = replace(v, torches=max(0, v.torches - 10))
+        if way.does == "ambrosia":
+            v = replace(v, gold=v.gold - 4500)
+        v = replace(v, done=v.done | {n for n in way.yields if t.needs[n].test.measure.startswith("done:")})
+        p.over("done", v, full, e.budget // 4)
+    raise AssertionError(f"not won in 500 errands: ...{taken[-12:]}")
+
+
+def test_a_rough_walkthrough_is_won_with_raids(t, c, full):
+    taken = rough_walkthrough(t, c, full)
+    assert taken[-1] == "enter_castle"
+    assert "raid" in taken and {"touch_kings", "dig", "ambrosia_cards", "set_out"} <= set(taken)
 
 
 def test_what_is_packed_is_checked_once(p, full):
@@ -573,6 +672,8 @@ def _by_hand(p, v, book, ask, path, gold):
     written, walking every path and remembering nothing."""
     level = sorted(m.level for m in v.members if m.alive)[1]
     best = None
+    counted = p.tree.needs[ask.need].counted
+    short_of = counted and shortfall(v, p.tree.test_of(ask)) * p.tree.needs[ask.need].piece
     for name in p.tree.needs[ask.need].ways:
         way = p.tree.ways[name]
         spots = book.spots(way.spot) if way.spot else ()
@@ -592,10 +693,15 @@ def _by_hand(p, v, book, ask, path, gold):
         found = [(a, _by_hand(p, v, book, a, path | {name}, gold)) for a in short]
         total = price + sum(f[1] for a, f in found if f and a in way.pack)
         if total > gold:
-            found.append((Ask("gold"), _by_hand(p, v, book, Ask("gold"), path | {name}, 0)))
+            more = Ask("gold", v.gold + total - gold)
+            found.append((more, _by_hand(p, v, book, more, path | {name}, v.gold)))
         if any(f is None for _, f in found):
             continue
-        own = min(near, default=0) + p.costs.do(way.cost, level) + p.costs.gold_steps(price, level)
+        brings = max(1, p.costs.outcome(way.cost, level)[counted]) if counted else 1
+        if ask.need == "gold" and total >= brings:
+            continue
+        outings = max(1, math.ceil(short_of / brings)) if counted else 1
+        own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(price, level)
         cost = own + sum(f[0] for _, f in found)
         if best is None or cost < best[0]:
             best = (cost, total, name)

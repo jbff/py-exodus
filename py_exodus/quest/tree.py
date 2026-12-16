@@ -33,6 +33,11 @@ class Need:
     sort: str  # one of SORTS
     test: Test | None  # None: learned, unmet whenever it is asked for
     ways: tuple[str, ...]  # none: nothing can be done about it
+    # Met in pieces, over several outings: the column of the cost table's
+    # outcomes that says what one brings, and how many of it make up one unit
+    # of the test.
+    counted: str | None = None
+    piece: int = 1
 
 
 @dataclass(frozen=True)

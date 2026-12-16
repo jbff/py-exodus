@@ -139,6 +139,16 @@ def test_a_price_by_the_piece_names_the_thing_bought(t):
     assert set(bought.values()) <= set(prices)
 
 
+def test_what_is_met_in_pieces_is_counted_as_the_cost_table_does(t):
+    assert {n.id: (n.counted, n.piece) for n in t.needs.values() if n.counted} == {
+        "gold": ("gold", 1), "experience": ("exp", 100),
+    }  # fmt: skip
+    outcomes = costs.load().outcomes
+    for need in t.needs.values():
+        for way in need.ways if need.counted else ():
+            assert all(need.counted in band for band in outcomes[t.ways[way].cost]), way
+
+
 def test_gear_costs_the_cheapest_set_for_four(t):
     assets = AssetManager()
     assets.load_definitions()

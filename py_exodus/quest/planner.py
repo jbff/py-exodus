@@ -36,7 +36,8 @@ class Errand:
     way: str
     need: str  # or, for an emergency met by ways of its own, the emergency
     spot: Spot | None
-    budget: int  # steps
+    budget: int  # steps, for this one outing
+    amount: int = 0  # the bar its need has to reach: buy up to this
     spent: int = 0
     set_aside: int = 0  # gold no other errand may count on
     emergency: str | None = None  # the one it is done for
@@ -61,7 +62,7 @@ class _Plan(NamedTuple):
     way: str
     spot: Spot | None
     steps: int  # its own, there and done
-    cost: int  # with its gold and all that it lacks
+    cost: int  # of all the outings it takes, with its gold and all it lacks
     gold: int  # it must carry, and pay for what is on its list
     needs: list[tuple[Ask, "_Plan"]]  # gates unmet, in order
     shop: list[tuple[Ask, "_Plan"]]  # gold if there is too little, then items
@@ -80,7 +81,8 @@ class Planner:
         self._served: list[tuple[Emergency, int]] = []
         end = tree.ways[tree.needs[tree.root].ways[0]]
         self._quest = (*end.needs, Ask(tree.root))
-        self._bought = {n.id for n in tree.needs.values() if any(tree.ways[w].buys for w in n.ways)}
+        # Needs whose ways cost more the more is asked.
+        self._sized = {n.id for n in tree.needs.values() if n.counted or any(tree.ways[w].buys for w in n.ways)}
         # Good for one choice (``_look``).
         self._looks: dict[str, _Look | None] = {}
         self._reach: dict[str, frozenset[str]] = {}
@@ -198,9 +200,13 @@ class Planner:
                 del self.errands[i + 1 :]
                 self._fail()
                 return
+            test = self.tree.test_of(ask) if ask.need in self.tree.needs else None
+            errand.amount = test.at_least if test else 0
             asks = [a for a, _ in plan.needs + plan.shop]
             path |= {errand.way}
-            gold = max(0, gold - errand.set_aside)
+            # What earns gold for it may spend the gold it has set aside.
+            earns = self.errands[i + 1 : i + 2] and self.errands[i + 1].need == GOLD
+            gold = self._view.gold if earns else max(0, gold - errand.set_aside)
         errand.spot = plan.spot
         errand.budget = self._budget(plan.steps)
         errand.out = not plan.needs and not plan.shop
@@ -298,7 +304,7 @@ class Planner:
         Only the part of it that this need could come down to now can make a
         difference, and that part is in the key. A way found is the cheapest
         whatever the limit; none found holds only up to the limit it had."""
-        key = (ask if ask.need in self._bought else ask.need, gold, path & self._reachable(ask.need))
+        key = (ask if ask.need in self._sized else ask.need, gold, path & self._reachable(ask.need))
         found, tried = self._memo.get(key, (None, 0))
         if found is None and limit > tried:
             for name in self.tree.needs[ask.need].ways:
@@ -340,7 +346,8 @@ class Planner:
             price = shortfall(self._view, self.tree.test_of(ask)) * self.costs.price(way.buys)
         else:
             price = sum(a.at_least for a in look.gold)
-        cost = steps + self.costs.gold_steps(price, self._level)
+        brings, outings = self._outings(way, ask)
+        cost = outings * steps + self.costs.gold_steps(price, self._level)
         if cost >= limit:
             return None
         below = path | {way.id}
@@ -353,13 +360,27 @@ class Planner:
             plans.append((lack, plan))
         needs, shop = plans[: len(look.needs)], plans[len(look.needs) :]
         total = price + sum(plan.gold for _, plan in shop)
+        if ask.need == GOLD and total >= brings:
+            return None  # it would earn no more than it spends, round and round
         if total > gold:
-            plan = self._choose(Ask(GOLD), below, 0, limit - cost)  # all there is is spoken for
+            # In all, with what is spoken for; but to earn it, all may be spent.
+            lack = Ask(GOLD, self._view.gold + total - gold)
+            plan = self._choose(lack, below, self._view.gold, limit - cost)
             if plan is None:
                 return None
             cost += plan.cost
-            shop.insert(0, (Ask(GOLD), plan))
+            shop.insert(0, (lack, plan))
         return _Plan(way.id, spot, steps, cost, total, needs, shop)
+
+    def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
+        """What one outing brings of what is asked, and how many it takes. A
+        way that brings none of it is dear, not closed."""
+        need = self.tree.needs.get(ask.need)
+        if need is None or need.counted is None:
+            return 1, 1
+        brings = max(1, self.costs.outcome(way.cost, self._level)[need.counted])
+        short = shortfall(self._view, self.tree.test_of(ask)) * need.piece
+        return brings, max(1, math.ceil(short / brings))
 
     # --- places ---
     def _known(self, way: Way) -> tuple[Spot | None, ...]:

@@ -1,11 +1,11 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise) closes the ways that ask for it while it is unmet. Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\".",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\".",
  "root": "win",
  "needs": {
   "win": {"label": "the fall of Exodus", "sort": "earned", "test": ["done:win"], "ways": ["enter_castle"]},
   "geared": {"label": "a weapon and armour for everyone", "sort": "earned", "test": ["geared", 1, "everyone"], "ways": ["buy_gear"]},
   "level": {"label": "a higher level", "sort": "earned", "test": ["level", 25, "everyone"], "ways": ["see_lord_british"]},
-  "experience": {"label": "experience", "sort": "earned", "test": ["rise_seen", 1, "any"], "ways": ["raid", "hunt"]},
+  "experience": {"label": "experience", "sort": "earned", "test": ["rise_seen", 1, "any"], "counted": "exp", "piece": 100, "ways": ["raid", "hunt"]},
   "max_hp": {"label": "the strength for sea fights", "sort": "earned", "test": ["max_hp", 450, "living"], "ways": ["see_lord_british"]},
   "mark:kings": {"label": "the Mark of Kings", "sort": "earned", "test": ["mark:kings", 1, "everyone"], "ways": ["touch_kings"]},
   "mark:fire": {"label": "the Mark of Fire", "sort": "earned", "test": ["mark:fire", 1, "everyone"], "ways": ["touch_fire"]},
@@ -33,7 +33,7 @@
   "food": {"label": "to stock up on food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["grocer"]},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
-  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "ways": ["raid", "hunt", "sell"]},
+  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "hunt", "sell"]},
   "learn": {"label": "to find out more", "sort": "learned", "test": null, "ways": ["talk", "pub_line", "oracle_line", "ask_lord_british", "explore", "search_dungeon", "dawn_wizard"]}
  },
  "ways": {

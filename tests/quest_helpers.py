@@ -7,8 +7,8 @@ from dataclasses import replace
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
-from py_exodus.quest.tree import Tree
-from py_exodus.quest.view import Member, Spot, View
+from py_exodus.quest.tree import Ask, Tree
+from py_exodus.quest.view import Member, Spot, View, shortfall
 
 
 def member(**kw) -> Member:
@@ -46,13 +46,16 @@ def everyone(v: View, **kw) -> View:
 
 def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     """The party after errand ``e`` has gone well, as the game would leave it:
-    it stands where the errand was, what was paid is gone (an errand that has
-    set out holds its price as ``set_aside``) and what the way yields is had."""
+    it stands where the errand was, what was paid is gone and what the way
+    yields is had. What is sold by the piece is bought up to the errand's
+    ``amount`` as counted at the counter, as far as the gold goes."""
     way = tree.ways[e.way]
     v = replace(v, at=e.spot or v.at)
     if way.buys:
-        units = e.set_aside // costs.price(way.buys)
-        v = replace(v, gold=v.gold - e.set_aside)
+        price = costs.price(way.buys)
+        short = shortfall(v, tree.test_of(Ask(e.need, e.amount)))
+        units = min(short, v.gold // price)
+        v = replace(v, gold=v.gold - units * price)
         if e.need != "food":
             return replace(v, **{e.need: getattr(v, e.need) + units})
         food = [m.food for m in v.members]
