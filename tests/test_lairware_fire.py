@@ -13,6 +13,7 @@ from __future__ import annotations
 import pygame
 import pytest
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.assets import AssetManager
 from py_exodus.constants import Direction, Profession, Race, Transport
 from py_exodus.entities.character import Character
@@ -240,18 +241,15 @@ def test_a_shot_passes_through_the_whirlpool_and_never_removes_it(ow, monkeypatc
     (trace_20261125-184644, step ~110,048): autoplay fired at a sea monster
     with the whirlpool between, "Whirlpools destroyed!", and Sosaria had no
     whirlpool for the rest of the run."""
-    wp = ow._lw_start_whirlpool()
-    wp["x"], wp["y"] = 20, 21
+    ow.whirlpool = Whirlpool(20, 21)
     squid = {"tile_name": "squid", "x": 20, "y": 22}
-    ow.creatures = [wp, squid]
+    ow.creatures = [squid]
     _rolls(monkeypatch, 200, 200, 200)
     ow._fire_cannons(Direction.SOUTH)
-    assert wp in ow.creatures
-    assert squid not in ow.creatures
-    ow.creatures = [wp]
+    assert ow.creatures == []
     _rolls(monkeypatch, 200, 200, 200)
     ow._fire_cannons(Direction.SOUTH)
-    assert ow.creatures == [wp]
+    assert ow.whirlpool.pos == (20, 21)
     assert not any("Whirlpool" in m for m in ow.text_log.history)
 
 
@@ -259,21 +257,9 @@ def test_attack_never_takes_the_whirlpool(ow):
     """LairWare Attack: ``monNum = MonsterHere(xs, ys); if (monNum == 255)
     NotHere();`` (UltimaMain.c:1329-1340): no fight with the whirlpool, and it
     stays."""
-    wp = ow._lw_start_whirlpool()
-    wp["x"], wp["y"] = 21, 20
-    ow.creatures = [wp]
+    ow.creatures = []
+    ow.whirlpool = Whirlpool(21, 20)
     ow._prompt_attack_overworld()
     ow.text_log._callback("E")
-    assert ow.creatures == [wp]
-
-
-def test_coming_back_onto_the_whirlpool_tile_keeps_it(ow):
-    """on_enter's purge of creatures on the party's tile (a fight's monster)
-    must not drop the whirlpool: back from a town or a fight with the
-    whirlpool drifted onto the party's tile, Sosaria still has it."""
-    wp = ow._lw_start_whirlpool()
-    wp["x"], wp["y"] = 20, 20
-    orc = {"tile_name": "orc", "x": 20, "y": 20}
-    ow.creatures = [wp, orc]
-    ow.on_enter()
-    assert ow.creatures == [wp]
+    assert ow.whirlpool.pos == (21, 20)
+    assert "NOT HERE!" in " ".join(ow.text_log.history)

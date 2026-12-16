@@ -171,7 +171,7 @@ def test_the_trace_marks_each_key_manual_or_autoplay(pygame_setup):
 
 def test_a_trace_picked_up_mid_game_opens_with_the_game_as_it_stood(pygame_setup):
     """Journey Onward, or tracing turned on during play: a "resumed" row
-    holds the party record and the monsters on the map."""
+    holds the party record and what moves about the map, the whirlpool first."""
     app = GameApp(headless=True, sound_enabled=False)
     app.set_trace(True)
     party = _overworld_game(app, moves=1234)
@@ -183,7 +183,10 @@ def test_a_trace_picked_up_mid_game_opens_with_the_game_as_it_stood(pygame_setup
     res = next(r for r in rows if r["t"] == "resumed")
     assert res["moves"] == 1234 and (res["x"], res["y"]) == (party.x, party.y)
     assert res["party"]["moves"] == 1234
-    assert res["monsters"] == [{"name": "pirate", "tile_name": "frigate", "x": 50, "y": 20}]
+    assert res["monsters"] == [
+        {"name": "Whirlpool", "tile_name": "whirlpool", "x": 47, "y": 17, "dir": [1, 1]},
+        {"name": "pirate", "tile_name": "frigate", "x": 50, "y": 20},
+    ]
 
 
 def test_trace_flag_and_saved_setting():

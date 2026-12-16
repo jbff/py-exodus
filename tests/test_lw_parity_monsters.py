@@ -11,6 +11,7 @@ import random
 import pygame
 import pytest
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.constants import Profession, Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
@@ -89,10 +90,6 @@ class _Rolls:
 
 def _monster(kind: str, x: int, y: int, **extra) -> dict:
     return {"name": kind.capitalize(), "tile_name": kind, "tile": kind, "x": x, "y": y, **extra}
-
-
-def _whirlpools(scr) -> list[dict]:
-    return [c for c in scr.creatures if c.get("tile_name") == "whirlpool"]
 
 
 # --- M-03: spawn start terrain ----------------------------------------------
@@ -257,9 +254,7 @@ def test_whirlpool_single_lairware_start(overworld):
     Sosaria has one whirlpool, starting at (47, 17) heading (+1, +1).
     """
     ow = overworld(20, 20, clear=False)
-    wps = _whirlpools(ow)
-    assert [(c["x"], c["y"]) for c in wps] == [(47, 17)]
-    assert tuple(wps[0]["dir"]) == (1, 1)
+    assert ow.whirlpool == Whirlpool(47, 17, 1, 1)
 
 
 def test_whirlpool_drifts_on_its_heading(overworld, monkeypatch):
@@ -290,37 +285,36 @@ def test_whirlpool_drifts_on_its_heading(overworld, monkeypatch):
     a parked ship, which is destroyed.
     """
     ow = overworld(20, 20)
-    wp = _monster("whirlpool", 47, 17, dir=[1, 1])
-    ow.creatures = [wp]
+    wp = ow.whirlpool = Whirlpool(47, 17, 1, 1)
     # Moves on its heading.
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [3]}))
     ow._move_whirlpool()
-    assert (wp["x"], wp["y"]) == (48, 18)
+    assert wp.pos == (48, 18)
     # One in eight: new heading from the table, no move.
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [0, 5]}))
     ow._move_whirlpool()
-    assert (wp["x"], wp["y"]) == (48, 18)
-    assert tuple(wp["dir"]) == (-1, -1)
+    assert wp.pos == (48, 18)
+    assert (wp.dx, wp.dy) == (-1, -1)
     # Land ahead: stays, new heading.
-    wp["x"], wp["y"], wp["dir"] = 49, 19, [1, 1]  # (50, 20) is grass
+    wp.x, wp.y, wp.dx, wp.dy = 49, 19, 1, 1  # (50, 20) is grass
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [3, 2]}))
     ow._move_whirlpool()
-    assert (wp["x"], wp["y"]) == (49, 19)
-    assert tuple(wp["dir"]) == (1, 0)
+    assert wp.pos == (49, 19)
+    assert (wp.dx, wp.dy) == (1, 0)
     # A monster ahead also turns it.
-    wp["x"], wp["y"], wp["dir"] = 47, 17, [1, 1]
+    wp.x, wp.y, wp.dx, wp.dy = 47, 17, 1, 1
     ow.creatures.append(_monster("serpent", 48, 18))
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [3, 4]}))
     ow._move_whirlpool()
-    assert (wp["x"], wp["y"]) == (47, 17)
-    assert tuple(wp["dir"]) == (0, -1)
+    assert wp.pos == (47, 17)
+    assert (wp.dx, wp.dy) == (0, -1)
     ow.creatures.pop()
     # A parked ship ahead sinks.
-    wp["dir"] = [1, 1]
+    wp.dx, wp.dy = 1, 1
     ow.party.dynamic_objects = [{"tile": "frigate", "x": 48, "y": 18}]
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [3]}))
     ow._move_whirlpool()
-    assert (wp["x"], wp["y"]) == (48, 18)
+    assert wp.pos == (48, 18)
     assert ow.party.dynamic_objects == []
     assert any("SHIP WAS" in str(m) for m in ow.text_log.lines)
 
@@ -436,7 +430,7 @@ def test_whirlpool_engulfs_ship_in_stopped_time_and_on_its_own_move(overworld, m
     party = _party()
     party.transport = Transport.SHIP
     ow = overworld(48, 18, party=party)
-    ow.creatures = [_monster("whirlpool", 47, 17, dir=[1, 1])]
+    ow.whirlpool = Whirlpool(47, 17, 1, 1)
     ow.party.time_stopped = 10
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [3]}))
     ow._whirl_ctr = 1
@@ -469,13 +463,14 @@ def test_pushsosaria_keeps_monsters_and_whirlpool_through_ambrosia(overworld):
     party.transport = Transport.SHIP
     ow = overworld(30, 1, party=party)
     orc = _monster("orc", 49, 36)
-    ow.creatures = [_monster("whirlpool", 30, 1, dir=[0, 1]), orc]
+    ow.creatures = [orc]
+    ow.whirlpool = Whirlpool(30, 1, 0, 1)
     ow._check_whirlpool_engulf()
     assert ow.map_id == 13
     assert portal_entry.step_in_whirlpool_portal(ow, 32, 58)
     assert ow.map_id == 0
-    kept = sorted((c["tile_name"], c["x"], c["y"]) for c in ow.creatures)
-    assert kept == [("orc", 49, 36), ("whirlpool", 2, 62)]
+    assert [(c["tile_name"], c["x"], c["y"]) for c in ow.creatures] == [("orc", 49, 36)]
+    assert ow.whirlpool == Whirlpool(2, 62, 0, 1)
 
 
 # --- M-16: the save keeps every monster ------------------------------------------
@@ -495,45 +490,31 @@ def test_putsosaria_saves_every_monster(overworld, monkeypatch, tmp_path):
     from py_exodus import save_system
 
     ow = overworld(20, 20)
-    ow.creatures = [_monster("whirlpool", 47, 17, dir=[-1, 0])]
-    ow.creatures += [_monster("orc", 30 + i, 40, variant=1) for i in range(11)]
+    ow.whirlpool = Whirlpool(47, 17, -1, 0)
+    ow.creatures = [_monster("orc", 30 + i, 40, variant=1) for i in range(11)]
     ow.creatures.append(_monster("thief", 5, 5))
     saved: dict = {}
     monkeypatch.setattr(save_system.SaveSystem, "save_game",
                         staticmethod(lambda party, path, extra=None: saved.update(extra or {})))
     ow._save_game()
-    block = saved["overworld"]["monsters"]
-    assert len(block) == 13
-    assert block[0]["dir"] == [-1, 0]
-    assert all("wander" not in m for m in block)  # M-08 removed
+    block = saved["overworld"]
+    assert len(block["monsters"]) == 12
+    assert all("wander" not in m for m in block["monsters"])  # M-08 removed
 
     ow2 = overworld(20, 20, clear=False)
-    ow2._restore_world_state({"monsters": block})
-    assert len(ow2.creatures) == 13
-    assert tuple(_whirlpools(ow2)[0]["dir"]) == (-1, 0)
+    ow2._restore_world_state(block)
+    assert len(ow2.creatures) == 12
+    assert ow2.whirlpool == ow.whirlpool
 
 
-def test_restore_old_save_block_with_two_whirlpools(overworld):
-    """Old saves (before batch M) hold two whirlpools without a
-    heading and no ``wander`` flags. They still load: the first whirlpool is
-    LairWare's one (heading (+1, +1), the map resource's), the second is
-    dropped, and every monster hunts (0xC0, as LairWare's monsters out
-    before Exodus fell)."""
-    block = [
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 50, "y": 13},
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 17, "y": 48},
-        {"name": "Orc", "tile_name": "orc", "tile": "orc", "x": 49, "y": 36, "hp": 12},
-    ]
+def test_a_save_with_the_whirlpool_among_its_monsters_loads(overworld):
+    """As saves were until 16 December 2026."""
     ow = overworld(20, 20, clear=False)
-    ow._restore_world_state({"monsters": block})
-    wps = _whirlpools(ow)
-    assert [(c["x"], c["y"]) for c in wps] == [(50, 13)]
-    assert tuple(wps[0]["dir"]) == (1, 1)
-    orc = next(c for c in ow.creatures if c["tile_name"] == "orc")
-    assert not orc.get("wander") and orc["hp"] == 12
-    # A block with no whirlpool gets LairWare's start one.
-    ow._restore_world_state({"monsters": block[2:]})
-    assert [(c["x"], c["y"]) for c in _whirlpools(ow)] == [(47, 17)]
+    ow._restore_world_state({"monsters": [
+        _monster("whirlpool", 50, 13, dir=[-1, 0]), _monster("orc", 49, 36, hp=12),
+    ]})
+    assert ow.whirlpool == Whirlpool(50, 13, -1, 0)
+    assert [(c["tile_name"], c["hp"]) for c in ow.creatures] == [("orc", 12)]
 
 
 # --- M-18 (user ruling Q28): a new game starts with no monsters ---------------
@@ -559,7 +540,7 @@ def test_resetsosaria_new_game_starts_with_no_monsters(pygame_setup, asset_mgr):
     for seed in range(5):
         random.seed(seed)
         ow = OverworldScreen(party=_party(), map_id=0, asset_mgr=asset_mgr, random_encounters=True)
-        assert [c["tile_name"] for c in ow.creatures] == ["whirlpool"], seed
+        assert ow.creatures == [], seed
 
 
 # --- M-12 (user ruling Q29): Ambrosia's horses and jester hunt the party ------

@@ -148,8 +148,7 @@ def test_capture_crosses_lanes_to_a_pinned_pirate_instead_of_pacing():
         sm = StateMachine(asset_mgr=am, audio=None)
         scr = OverworldScreen(party=party, asset_mgr=am)
         sm.set_screen(scr)
-        pool = next(c for c in scr.creatures if c["tile_name"] == "whirlpool")
-        party.x, party.y = pool["x"], pool["y"]
+        party.x, party.y = scr.whirlpool.pos
         party.transport = Transport.SHIP
         scr._check_whirlpool_engulf()
         assert next_shrine_goal(party)[1] == "intelligence"  # (6,6): by ship

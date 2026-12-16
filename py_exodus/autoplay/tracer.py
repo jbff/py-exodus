@@ -101,11 +101,17 @@ def party_snapshot(party) -> dict[str, Any]:
     }
 
 
+def _creatures(screen) -> list | None:
+    """The monsters on a map, and Sosaria's whirlpool."""
+    everything = getattr(screen, "map_creatures", None)
+    return everything() if everything is not None else getattr(screen, "creatures", None)
+
+
 def nearby_creatures(screen, party, radius: int = 8) -> dict[str, int]:
     """Nearest distance per overworld creature tile within ``radius``."""
     px, py = getattr(party, "x", 0), getattr(party, "y", 0)
     best: dict[str, int] = {}
-    for c in getattr(screen, "creatures", ()) or ():
+    for c in _creatures(screen) or ():
         tile = str(c.get("tile_name") or c.get("tile") or "").lower()
         if not tile or "x" not in c or "y" not in c:
             continue
@@ -291,7 +297,7 @@ class RunTracer:
             row["party"] = party.to_dict()
         except Exception:
             pass
-        creatures = getattr(screen, "creatures", None)
+        creatures = _creatures(screen)
         if creatures is None:
             creatures = getattr(screen, "_sosaria_creatures", None)
         if creatures:

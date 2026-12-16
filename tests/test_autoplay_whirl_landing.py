@@ -16,6 +16,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.autoplay import batch
 from py_exodus.autoplay import controller as ctl
 from py_exodus.autoplay.controller import AutoPlayController
@@ -65,12 +66,9 @@ def _seed44_state(whirl=WHIRL):
     # Only the whirlpool near the island, as in the trace at step 12,576.
     ow.creatures = [
         c for c in ow.creatures
-        if c.get("tile_name") != "whirlpool" and _cheb((c["x"], c["y"]), SHIP) > 12
+        if _cheb((c["x"], c["y"]), SHIP) > 12
     ]
-    ow.creatures.append(
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
-         "x": whirl[0], "y": whirl[1], "dir": [1, -1]}
-    )
+    ow.whirlpool = Whirlpool(*whirl, 1, -1)
     # As in the trace, the first step comes before the whirlpool's next
     # move: under the C64 timing (2026-12-05) the wait's own call comes
     # first, so start its counter (and the wind's) one call further off.
@@ -82,7 +80,7 @@ def _seed44_state(whirl=WHIRL):
 
 
 def _whirl(ow):
-    return next((c["x"], c["y"]) for c in ow.creatures if c.get("tile_name") == "whirlpool")
+    return ow.whirlpool.pos
 
 
 def _exotic_weapons(party):
@@ -106,8 +104,7 @@ def _scripted_whirlpool(ow, course):
             return real()
         if step is None:
             return None
-        c = next(c for c in ow.creatures if c.get("tile_name") == "whirlpool")
-        c["dir"] = list(step)
+        ow.whirlpool.dx, ow.whirlpool.dy = step
         saved = overworld.random.randint
         overworld.random.randint = lambda a, b: 1  # keep the heading
         try:

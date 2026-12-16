@@ -4,6 +4,7 @@ from __future__ import annotations
 import pygame
 import pytest
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.__main__ import GameApp, parse_args
 from py_exodus.assets import AssetManager
 from py_exodus.autoplay import (
@@ -1482,9 +1483,10 @@ def test_autoplay_stops_on_game_over_and_evades_sea_monsters_early(pygame_setup)
     assert ctrl.step(sm) == pygame.K_f
     assert ctrl.step(sm) == pygame.K_RIGHT
 
-    # SAIL_WHIRLPOOL tracks live whirlpool creature coordinates, not just static (50, 13)
+    # SAIL_WHIRLPOOL tracks the whirlpool as it drifts
     p_ship.wind_direction = Direction.WEST
-    ow_s.creatures = [{"x": 52, "y": 17, "tile_name": "whirlpool"}]
+    ow_s.creatures = []
+    ow_s.whirlpool = Whirlpool(52, 17)
     assert ctrl.step(sm) == pygame.K_DOWN
 
     # Magic bows beat Exotic while prefer_ranged=True; Wizard/Cleric equip Exotic immediately; CONQUER_EXODUS switches to Exotic
@@ -1540,7 +1542,8 @@ def test_autoplay_stops_on_game_over_and_evades_sea_monsters_early(pygame_setup)
     p_whirl.x, p_whirl.y = 49, 13
     p_whirl.wind_direction = Direction.SOUTH
     ow_w = OverworldScreen(party=p_whirl, asset_mgr=am, random_encounters=False)
-    ow_w.creatures = [{"x": 50, "y": 13, "tile_name": "whirlpool"}]
+    ow_w.creatures = []
+    ow_w.whirlpool = Whirlpool(50, 13)
     sm.set_screen(ow_w)
     ctrl._key_queue.clear()
     assert ctrl.step(sm) != pygame.K_RIGHT

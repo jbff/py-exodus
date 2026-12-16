@@ -2439,30 +2439,6 @@ def test_autoplay_does_not_wait_on_the_rod_while_starving(pygame_setup, monkeypa
     assert positions[-1] != (5, 2, 0)
 
 
-def test_no_whirlpool_never_waits_forever_on_a_guessed_tile(pygame_setup, asset_mgr):
-    """User live trace 2026-11-25 (trace_20261125-184644): once the
-    whirlpool was gone, SAIL_WHIRLPOOL sailed to an old fixed spot (17, 48)
-    and passed there for about 11,000 steps. With no whirlpool in the
-    creature list, autoplay tries each guessed spot in turn and never sits
-    on one."""
-    from py_exodus.autoplay.planner import return_trip_gold
-
-    party = _all_cards_party(keys=20, gold=5391)  # the bulk key stock
-    for m in party.members:
-        m.max_hp = m.hp = 2550
-        m.food = 400
-    _spread_gold(party, return_trip_gold(party))  # the trip's gold
-    party.x, party.y = 17, 48
-    party.transport = Transport.SHIP
-    assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
-    sm, ow = _overworld(asset_mgr, party)
-    ow.creatures = []
-    ctrl = AutoPlayController(enabled=True)
-    keys = [ctrl.step(sm) for _ in range(40)]
-    assert (party.x, party.y) != (17, 48)
-    assert keys.count(pygame.K_SPACE) < 20
-
-
 def test_ambrosia_ship_sails_for_the_dexterity_shrine_through_the_water_door(
     pygame_setup, asset_mgr, monkeypatch
 ):

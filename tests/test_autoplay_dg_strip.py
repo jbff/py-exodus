@@ -75,10 +75,6 @@ def _on_strip(p, pos=GATE, creatures=()):
     return sm, ow, ctrl
 
 
-def _whirl(x, y):
-    return {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": x, "y": y, "dir": [0, 1]}
-
-
 def _monster(kind, x, y):
     return {"name": kind.capitalize(), "tile_name": kind, "tile": kind, "x": x, "y": y}
 
@@ -101,7 +97,7 @@ def test_gate_goes_straight_in_with_no_mana_wait():
     mode (user 2026-12-09); the strip's party goes in at once."""
     p = _party()
     _cleric(p).mp = 10
-    sm, ow, ctrl = _on_strip(p, creatures=[_whirl(30, 10)])
+    sm, ow, ctrl = _on_strip(p)
     _park_ship(p, ctrl)
     assert _gate_key(sm, ow, ctrl) == pygame.K_e
 

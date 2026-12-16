@@ -60,7 +60,7 @@ def _seed61_state():
     sm.set_screen(ow)
     party.x, party.y = 40, 41
     party.transport = Transport.FOOT
-    ow.creatures = [c for c in ow.creatures if c.get("tile_name") == "whirlpool"]
+    ow.creatures = []
     ow.creatures.append(
         {"name": "Orc", "tile_name": "orc", "tile": "orc", "variant": 0,
          "x": SNAGGED[0], "y": SNAGGED[1]}

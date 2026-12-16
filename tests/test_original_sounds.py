@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus import audio as sfx
 from py_exodus.audio import MUSIC_TRACKS, AudioManager, attack_sound, spell_cast_sounds, spell_sound
 from py_exodus.combat.magic import SpellResult
@@ -739,7 +740,7 @@ def test_the_whirlpool_sirens_and_the_far_shore_warbles(overworld):
     scr._play_overworld_music = lambda: None
     scr.autosave = lambda: None
     scr.party.transport = Transport.SHIP
-    scr.creatures = [{"tile_name": "whirlpool", "x": 49, "y": 35}]
+    scr.whirlpool = Whirlpool(49, 35)
     scr._check_whirlpool_engulf()
     assert rec.played == [sfx.SIREN, sfx.MOONGATE]
 

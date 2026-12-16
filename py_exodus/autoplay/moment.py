@@ -81,7 +81,7 @@ def make_moment(
         folder = out / f"{seed}-{steps}"
         SaveSystem.save_game(
             party, folder / PARTY_FILE,
-            extra={"overworld": {"monsters": screen._monster_block(screen.creatures)}},
+            extra={"overworld": screen.world_block()},
         )
         found.update(folder=folder, step=steps, moves=party.moves, gold=party.gold, members=[
             f"{m.name} (level {m.level}, HP {m.hp}/{m.max_hp}, food {m.food}, {m.status.value})"

@@ -59,9 +59,8 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
     _place_song(screen)
     screen.party.x, screen.party.y = dx, dy
     screen.party.whirlpool_return = None
-    for c in getattr(screen, "creatures", ()):
-        if c.get("tile_name") == "whirlpool" and (c.get("x"), c.get("y")) == (dx, dy):
-            c["x"], c["y"] = 2, 62
+    if screen.whirlpool.pos == (dx, dy):
+        screen.whirlpool.send_away()
     # No save on the way back (user ruling 2026-12-04): Ambrosia counts as
     # a town, so LairWare's return AutoSave (UltimaMain.c:3094-3104) is a
     # leave-time save, dropped to match the 1983 manual's resume rule.

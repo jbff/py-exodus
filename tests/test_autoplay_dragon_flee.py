@@ -64,7 +64,7 @@ def _seed57_state(dragon=DRAGON_AT, pos=PARTY_AT, hp=HP):
     party.transport = Transport.FOOT
     ow.creatures = [
         c for c in ow.creatures
-        if c.get("tile_name") == "whirlpool" or _cheb((c["x"], c["y"]), pos) > 14
+        if _cheb((c["x"], c["y"]), pos) > 14
     ]
     ow.creatures.append(
         {"name": "Dragon", "tile_name": "dragon", "tile": "dragon", "variant": 0,

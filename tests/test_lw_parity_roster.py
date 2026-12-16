@@ -339,4 +339,4 @@ def test_formpartydialog_forming_starts_fresh_on_sosaria(pygame_setup, asset_mgr
     p = ow.party
     assert (p.x, p.y, p.moves) == (44, 20, 0)
     assert p.members[0].name == "ARIEL" and p.members[0].level == 7
-    assert [c["tile_name"] for c in ow.creatures] == ["whirlpool"]
+    assert ow.creatures == []

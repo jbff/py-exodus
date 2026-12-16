@@ -430,7 +430,7 @@ def autosaving(pygame_setup, asset_mgr, monkeypatch, tmp_path):
                              start_x=x, start_y=y, random_encounters=False)
         party.x, party.y = x, y
         sm.set_screen(ow)
-        ow.creatures = [ow._lw_start_whirlpool()]
+        ow.creatures = []
         return sm, ow
 
     return make
@@ -462,7 +462,7 @@ def test_autosave_on_entering_a_town_dungeon_or_castle(autosaving, pos, dest):
     data = _saved()
     assert data is not None
     assert (data["x"], data["y"]) == pos
-    assert [m["tile_name"] for m in data["overworld"]["monsters"]] == ["whirlpool"]
+    assert data["overworld"] == {"monsters": [], "whirlpool": ow.whirlpool.to_dict()}
 
 
 def test_no_autosave_on_leaving_a_town_but_on_entering_one(autosaving):
@@ -524,8 +524,7 @@ def test_autosave_on_the_whirlpool_trip_in_but_not_back(autosaving):
     data = _saved()
     assert (data["x"], data["y"]) == (47, 17)
     assert data["transport"] == Transport.SHIP.value
-    wp = [m for m in data["overworld"]["monsters"] if m["tile_name"] == "whirlpool"]
-    assert [(m["x"], m["y"]) for m in wp] == [(2, 62)]
+    assert data["overworld"]["whirlpool"] == {"x": 2, "y": 62, "dx": 1, "dy": 1}
 
     Path("saves/party.json").unlink()
     ow.party.transport = Transport.SHIP
@@ -867,7 +866,7 @@ def test_a_death_save_on_ambrosia_mid_combat(autosaving):
     data = _saved()
     assert (data["x"], data["y"]) == (47, 17)
     assert data["transport"] == Transport.SHIP.value
-    assert [(m["x"], m["y"]) for m in data["overworld"]["monsters"]] == [(2, 62)]
+    assert data["overworld"] == {"monsters": [], "whirlpool": {"x": 2, "y": 62, "dx": 1, "dy": 1}}
     start = StartScreen(asset_mgr=ow.asset_mgr)
     start._start_journey()
     loaded = start.next_screen

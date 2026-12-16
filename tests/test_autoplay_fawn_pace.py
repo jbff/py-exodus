@@ -69,7 +69,7 @@ def _seed90_state(pos=PARTY_AT, hp=HP, ship=True, pirate=PIRATE, food=293):
         party.dynamic_objects.append({"tile": "frigate", "x": SHIP[0], "y": SHIP[1]})
     ow.creatures = [
         c for c in ow.creatures
-        if c.get("tile_name") == "whirlpool" or _cheb((c["x"], c["y"]), pos) > 14
+        if _cheb((c["x"], c["y"]), pos) > 14
     ]
     if pirate is not None:
         ow.creatures.append(

@@ -7,6 +7,7 @@ import tempfile
 import pygame
 import pytest
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.constants import Direction, Profession, Race, Sex, Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party, PartyMember
@@ -870,9 +871,8 @@ def test_probe_weapon_purchase_survives_save_load(pygame_setup, tmp_path):
 def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, monkeypatch, tmp_path):
     """A Sosaria Q-save serializes the per-map dynamic objects (disembarked
     frigates, dropped chests, horses) and the wandering/sea creatures:
-    positions + tile ids. User ruling (2026-11-10 amendment): whirlpools are
-    NOT excluded — creatures save in list order regardless of kind, so
-    whirlpools ride in the block."""
+    positions + tile ids, and the whirlpool beside them, as LairWare keeps
+    it (UltimaMisc.c:844-847)."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -881,14 +881,8 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     party.add_member(_roster_char("Ariel"))
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
 
-    # Sosaria has LairWare's one whirlpool; two stand among the creatures
-    # here (as in an old save) to show that every one is saved.
     ow.creatures.clear()
-    for wx, wy in ((50, 13), (17, 48)):
-        ow.creatures.append({
-            "name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
-            "x": wx, "y": wy,
-        })
+    ow.whirlpool = Whirlpool(50, 13, -1, 0)
     # User-visible state: a sea monster where it was, plus a stolen frigate
     # and a dropped chest on the map.
     ow.creatures.append({"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40})
@@ -905,11 +899,8 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     # record + extras live in `payload`.
     payload = data["payload"]
     monsters = payload["overworld"]["monsters"]
-    # Whirlpool fixtures ride in the block like any other creature (the
-    # restore adds the non-engaging fixture flag itself).
+    assert payload["overworld"]["whirlpool"] == {"x": 50, "y": 13, "dx": -1, "dy": 0}
     assert monsters == [
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 50, "y": 13},
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 17, "y": 48},
         {"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40},
         {"name": "Serpent", "tile_name": "serpent", "tile": "serpent", "x": 31, "y": 41},
     ]
@@ -919,48 +910,11 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     assert {"tile": "chest", "x": 20, "y": 21} in payload["dynamic_objects"]
 
 
-def test_overworld_save_block_holds_creatures_including_whirlpool(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """The block holds the map creatures in list order regardless of kind
-    — the whirlpool among them (user ruling 2026-11-10). Every creature
-    saves (LairWare PutSosaria, UltimaMisc.c:839-857)."""
-    monkeypatch.chdir(tmp_path)
-
-    from py_exodus.screens.overworld import OverworldScreen
-
-    party = Party()
-    party.add_member(_roster_char("Ariel"))
-    ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
-    ow.creatures.clear()
-    ow.creatures.append({"name": "W", "tile_name": "whirlpool", "tile": "whirlpool",
-                         "x": 1, "y": 2})
-    for i in range(3):
-        ow.creatures.append({
-            "name": f"P{i}", "tile_name": "pirate", "tile": "pirate", "x": i, "y": 50,
-        })
-
-    ow._save_game()
-
-    import json
-
-    data = json.loads((tmp_path / "saves" / "party.json").read_text())
-    # Task 27: the on-disk document is the integrity envelope; the party
-    # record + extras live in `payload`.
-    payload = data["payload"]
-    monsters = payload["overworld"]["monsters"]
-    assert monsters == [
-        {"name": "W", "tile_name": "whirlpool", "tile": "whirlpool", "x": 1, "y": 2},
-        {"name": "P0", "tile_name": "pirate", "tile": "pirate", "x": 0, "y": 50},
-        {"name": "P1", "tile_name": "pirate", "tile": "pirate", "x": 1, "y": 50},
-        {"name": "P2", "tile_name": "pirate", "tile": "pirate", "x": 2, "y": 50},
-    ]
-
-
 def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mgr, monkeypatch, tmp_path):
     """Full user flow: Q-save on Sosaria with
-    sea monsters + the whirlpool fixtures + disembarked frigate, exit,
-    Journey Onward — the creatures (fixtures included) come back at their
-    saved positions with NO duplicate fixtures, and the frigate is
-    boardable again (user ruling 2026-11-10: the block owns whirlpools)."""
+    sea monsters + the whirlpool + disembarked frigate, exit,
+    Journey Onward — they come back at their saved positions, and the
+    frigate is boardable again."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -970,11 +924,7 @@ def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mg
     party.add_member(_roster_char("Ariel"))
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
     ow.creatures.clear()
-    for wx, wy in ((50, 13), (17, 48)):
-        ow.creatures.append({
-            "name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
-            "x": wx, "y": wy,
-        })
+    ow.whirlpool = Whirlpool(50, 13, -1, 0)
     ow.creatures.append({"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40, "hp": 37})
     ow.creatures.append({"name": "Squid", "tile_name": "squid", "tile": "squid", "x": 8, "y": 9})
     party.dynamic_objects.append({"tile": "frigate", "x": 12, "y": 34})
@@ -993,11 +943,7 @@ def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mg
     restored = {p: c for p, c in zip(positions, resumed.creatures)}
     assert restored[(30, 40)]["tile_name"] == "pirate" and restored[(30, 40)]["hp"] == 37
     assert restored[(8, 9)]["tile_name"] == "squid"
-    # The saved whirlpool comes back, none re-seeded on the side. LairWare
-    # has one (UltimaMisc.c:913-917): of this old-style block's two
-    # the first is kept.
-    whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
-    assert sorted((c["x"], c["y"]) for c in whirls) == [(50, 13)]
+    assert resumed.whirlpool == Whirlpool(50, 13, -1, 0)
 
     # Map objects: the stolen frigate is still on the map and boardable.
     resumed.party.x, resumed.party.y = 12, 34
@@ -1020,8 +966,6 @@ def test_journey_onward_does_not_spawn_extra_wanderers_over_saved_monsters(
     party.add_member(_roster_char("Ariel"))
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
     ow.creatures = [
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 50, "y": 13},
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 17, "y": 48},
         {"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40},
         {"name": "Serpent", "tile_name": "serpent", "tile": "serpent", "x": 8, "y": 9},
     ]
@@ -1032,8 +976,7 @@ def test_journey_onward_does_not_spawn_extra_wanderers_over_saved_monsters(
     start._start_journey()
     resumed = start.next_screen
     assert isinstance(resumed, OverworldScreen)
-    # The saved four, less the second whirlpool (LairWare has one).
-    assert len(resumed.creatures) == 3
+    assert len(resumed.creatures) == 2
 
 
 def test_journey_onward_empty_saved_monsters_still_spawns_wanderers(
@@ -1065,14 +1008,13 @@ def test_journey_onward_empty_saved_monsters_still_spawns_wanderers(
         random.setstate(state)
 
     # LairWare's one whirlpool (UltimaMisc.c:913-917), nothing else yet
-    whirls = [c for c in ow.creatures if c.get("tile_name") == "whirlpool"]
-    assert sorted((c["x"], c["y"]) for c in whirls) == [(47, 17)]
-    assert len(ow.creatures) == 1
+    assert ow.whirlpool == Whirlpool(47, 17, 1, 1)
+    assert ow.creatures == []
     # ...then wanderers arrive turn by turn (SpawnMonster, UltimaMisc.c:1146)
     random.seed(42)
     for _ in range(400):
         ow._spawn_wandering_creature()
-    assert len(ow.creatures) > 2
+    assert len(ow.creatures) > 1
 
 
 def test_journey_onward_legacy_save_still_reseeds_the_whirlpool(pygame_setup, asset_mgr, monkeypatch, tmp_path):
@@ -1093,8 +1035,7 @@ def test_journey_onward_legacy_save_still_reseeds_the_whirlpool(pygame_setup, as
     resumed = start.next_screen
     assert isinstance(resumed, OverworldScreen)
 
-    whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
-    assert sorted((c["x"], c["y"]) for c in whirls) == [(47, 17)]  # LairWare's one
+    assert resumed.whirlpool == Whirlpool(47, 17, 1, 1)  # LairWare's one
 
 
 def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr, monkeypatch, tmp_path):
@@ -1127,8 +1068,7 @@ def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr,
     resumed = start.next_screen
     assert isinstance(resumed, OverworldScreen)
 
-    whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
-    assert sorted((c["x"], c["y"]) for c in whirls) == [(47, 17)]
+    assert resumed.whirlpool == Whirlpool(47, 17, 1, 1)
 
 
 # --------------------------------------------------------------------------- #

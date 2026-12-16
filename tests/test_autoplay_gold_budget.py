@@ -344,7 +344,7 @@ def test_shrine_offerings_spend_a_budget_spread_over_the_members(am):
         sm = StateMachine(asset_mgr=am, audio=None)
         scr = OverworldScreen(party=party, asset_mgr=am)
         sm.set_screen(scr)
-        party.x, party.y = next((c["x"], c["y"]) for c in scr.creatures if c.get("tile_name") == "whirlpool")
+        party.x, party.y = scr.whirlpool.pos
         party.transport = Transport.SHIP
         scr._check_whirlpool_engulf()  # to Ambrosia
         assert scr.game_map.id in (13, "ambrosia")

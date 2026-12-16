@@ -20,6 +20,7 @@ from __future__ import annotations
 import pytest
 import pygame
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.assets import TileDef
 from py_exodus.constants import (
     Direction,
@@ -220,13 +221,6 @@ class TestNoDistanceDespawn:
         assert len(ow.creatures) == 1
         assert (ow.creatures[0]["x"], ow.creatures[0]["y"]) == (39, 10)
 
-    def test_whirlpool_beyond_max_distance_survives(self, ow):
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 40, "y": 10}
-        ]
-        ow._update_creatures()
-        assert len(ow.creatures) == 1
-
 
 class TestShorelineStall:
     """The mask governs movement: a swimming creature
@@ -243,13 +237,10 @@ class TestShorelineStall:
     def test_whirlpool_random_walks_water_only(self, ow, sample_party, combat_trigger, asset_mgr):
         """The whirlpool stays on water."""
         ow.game_map.set_tile(10, 12, water_tile(asset_mgr))
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 10, "y": 12}
-        ]
-        ow._update_creatures()
-        whirl = ow.creatures[0]
-        assert whirl["tile_name"] == "whirlpool"
-        tile = ow.game_map.get_tile(whirl["x"], whirl["y"])
+        ow.whirlpool = Whirlpool(10, 12)
+        for _ in range(20):
+            ow._move_whirlpool()
+        tile = ow.game_map.get_tile(*ow.whirlpool.pos)
         assert bool(tile.attribs & TileAttrib.SWIMMABLE)
 
 
@@ -260,21 +251,17 @@ class TestWhirlpoolEngulf:
     rule above must not turn the whirlpool into a combat encounter."""
 
     def test_whirlpool_adjacent_is_not_combat(self, ow, sample_party, combat_trigger):
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 11, "y": 10}
-        ]
+        ow.whirlpool = Whirlpool(11, 10)
         ow._update_creatures()
         assert combat_trigger == []
-        assert len(ow.creatures) == 1
+        assert ow.whirlpool.pos == (11, 10)
 
     def test_ship_adjacent_no_engulf(self, ow, sample_party):
         """Chebyshev 1 off the whirlpool is close but safe (GBC ult3.c:2418:
         same-tile contact only)."""
         sample_party.transport = Transport.SHIP
         sample_party.x, sample_party.y = 11, 10
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 12, "y": 10}
-        ]
+        ow.whirlpool = Whirlpool(12, 10)
         ow._check_whirlpool_engulf()
         assert sample_party.transport == Transport.SHIP
         assert (sample_party.x, sample_party.y) == (11, 10)
@@ -286,9 +273,7 @@ class TestWhirlpoolEngulf:
         unharmed (GBC ruling)."""
         sample_party.transport = Transport.FOOT
         sample_party.x, sample_party.y = 12, 10
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 12, "y": 10}
-        ]
+        ow.whirlpool = Whirlpool(12, 10)
         ow._check_whirlpool_engulf()
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (12, 10)
@@ -300,9 +285,7 @@ class TestWhirlpoolEngulf:
         Ambrosia (32, 54), map 13."""
         sample_party.transport = Transport.SHIP
         sample_party.x, sample_party.y = 12, 10
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 12, "y": 10}
-        ]
+        ow.whirlpool = Whirlpool(12, 10)
         ow._check_whirlpool_engulf()
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (32, 54)

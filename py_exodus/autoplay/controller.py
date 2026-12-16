@@ -107,11 +107,6 @@ _ARRIVED = object()
 _REST_INDOORS = object()
 _log = logging.getLogger(__name__)
 
-# Where to look when Sosaria shows no whirlpool (it should never happen,
-# see the SAIL_WHIRLPOOL destination): LairWare's start (MAPS 420, 47,17),
-# then the two spots old saves could hold one at.
-_WHIRLPOOL_GUESSES = ((47, 17), (50, 13), (17, 48))
-
 _TRIP_REPLAN_TURNS = 300
 _TRIP_STUCK_TURNS = 30
 _NEIGHBOURS4 = ((0, -1), (0, 1), (-1, 0), (1, 0))
@@ -560,13 +555,11 @@ class AutoPlayController:
         self._trip: TripPlan | None = None
         self._trip_frigates: frozenset[tuple[int, int]] = frozenset()
         self._trip_planned_at = 0
-        self._whirl_guess = 0
         # Headwind hold (_move_toward): turns held in a row, and the wind held for.
         self._wind_hold_n = 0
         self._wind_hold_wind = None
         # (wind, goals) a hold was given up for: the wind-legal route rules.
         self._wind_commit = None
-        self._whirl_missing = False
         # Landing hold near the whirlpool: turn it began, and the turn
         # before which no new hold starts.
         self._whirl_hold_from: int | None = None
@@ -2699,7 +2692,7 @@ class AutoPlayController:
             if "x" not in c or "y" not in c:
                 continue
             kind = creature_name(c)
-            if kind == "whirlpool" or _cheb(w, h, pos, (c["x"], c["y"])) > _REFUGE_STEPS + 3:
+            if _cheb(w, h, pos, (c["x"], c["y"])) > _REFUGE_STEPS + 3:
                 continue
             mons.append((kind, (c["x"], c["y"])))
 
@@ -2937,18 +2930,17 @@ class AutoPlayController:
         avoid |= self._active_blocks()
         creatures = getattr(screen, "creatures", []) or []
         if cur_map_id in _PIRATE_SEA_MAPS and party.transport == Transport.SHIP:
+            whirl = getattr(screen, "whirl_at", None)
+            if whirl is not None and goal != Goal.SAIL_WHIRLPOOL:
+                avoid.add(whirl)
+                for ox, oy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                    avoid.add(((whirl[0] + ox) % gmap.width, (whirl[1] + oy) % gmap.height))
             avg_max_hp = sum(m.max_hp for m in living) // max(1, len(living)) if living else 0
             for c in creatures:
                 tname = creature_name(c)
                 if "x" not in c or "y" not in c:
                     continue
                 cx, cy = c["x"], c["y"]
-                if tname == "whirlpool":
-                    if cur_map_id == 0 and goal != Goal.SAIL_WHIRLPOOL:
-                        avoid.add((cx, cy))
-                        for ox, oy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-                            avoid.add(((cx + ox) % gmap.width, (cy + oy) % gmap.height))
-                    continue
                 if tname not in ("serpent", "squid"):
                     continue
                 rad = 3 if (tname == "serpent" and avg_max_hp < 600) else 2
@@ -2978,7 +2970,7 @@ class AutoPlayController:
             avoid_all_land = self._fleeing and not broke_and_starving_nav
             for c in creatures:
                 tname = creature_name(c)
-                if "x" not in c or "y" not in c or tname in ("whirlpool", "pirate"):
+                if "x" not in c or "y" not in c or tname == "pirate":
                     continue
                 is_sea = tname in SEA_MONSTERS
                 if tname == "squid" and not avoid_all_land and th is not None and not th.squid_engage:
@@ -3075,7 +3067,7 @@ class AutoPlayController:
                 party_has_low_hp(party)
                 and any(
                     "x" in c and "y" in c
-                    and creature_name(c) not in SEA_MONSTERS and creature_name(c) != "whirlpool"
+                    and creature_name(c) not in SEA_MONSTERS
                     and manhattan(gmap.width, gmap.height, (px, py), (c["x"], c["y"])) <= _CHASE_RADIUS
                     for c in getattr(screen, "creatures", ()) or ()
                 )
@@ -3180,7 +3172,7 @@ class AutoPlayController:
                 (c["x"], c["y"])
                 for c in getattr(screen, "creatures", ())
                 if "x" in c and "y" in c
-                and creature_name(c) not in SEA_MONSTERS and creature_name(c) != "whirlpool"
+                and creature_name(c) not in SEA_MONSTERS
                 and manhattan(gmap.width, gmap.height, (px, py), (c["x"], c["y"])) <= 12
             }
             if prey:
@@ -3289,7 +3281,6 @@ class AutoPlayController:
             (c["x"], c["y"])
             for c in getattr(screen, "creatures", [])
             if "x" in c and "y" in c
-            and creature_name(c) != "whirlpool"
             and (not on_ship or creature_name(c) in SEA_MONSTERS)
             and manhattan(gmap.width, gmap.height, (c["x"], c["y"]), (px, py)) <= evade_rad
         ]
@@ -3315,7 +3306,7 @@ class AutoPlayController:
             if best_dir is not None:
                 return self._emit_key(state_machine, _DIR_TO_KEY[best_dir])
         threat_near = any(
-            "x" in c and "y" in c and creature_name(c) != "whirlpool" and max(
+            "x" in c and "y" in c and max(
                 abs(wrap_delta(px, c["x"], gmap.width)),
                 abs(wrap_delta(py, c["y"], gmap.height)),
             ) <= 7
@@ -3555,7 +3546,7 @@ class AutoPlayController:
             (c["x"], c["y"], creature_name(c))
             for c in getattr(screen, "creatures", ()) or ()
             if "x" in c and "y" in c
-            and creature_name(c) not in SEA_MONSTERS and creature_name(c) != "whirlpool"
+            and creature_name(c) not in SEA_MONSTERS
             and manhattan(w, h, (px, py), (c["x"], c["y"])) <= _CHASE_RADIUS
         ]
         if chasers:
@@ -3813,35 +3804,9 @@ class AutoPlayController:
             )
 
         if goal == Goal.SAIL_WHIRLPOOL:
-            whirlpools = frozenset(
-                (c["x"], c["y"])
-                for c in getattr(screen, "creatures", ())
-                if creature_name(c) == "whirlpool" and "x" in c and "y" in c
-            )
-            if whirlpools:
-                self._whirl_missing = False
-                return (
-                    Destination(whirlpools, Transport.SHIP, "whirlpool", moving=True),
-                    lambda: self._emit_key(sm, pygame.K_SPACE),
-                )
-            # LairWare's whirlpool can't be removed (WhirlX/WhirlY sit outside
-            # Monsters[]), and the creature list is read afresh every tick.
-            # Should it be missing anyway, say so once and try the guessed
-            # spots in turn, moving on from each one reached: never pass on
-            # a guess (trace_20261125-184644 sat at (17, 48) for
-            # ~11,000 steps).
-            if not getattr(self, "_whirl_missing", False):
-                self._whirl_missing = True
-                _log.warning("autoplay: no whirlpool on Sosaria; trying guessed spots")
-            guess = _WHIRLPOOL_GUESSES[self._whirl_guess % len(_WHIRLPOOL_GUESSES)]
-
-            def _next_guess() -> int:
-                self._whirl_guess += 1
-                return self._emit_key(sm, pygame.K_SPACE)
-
             return (
-                Destination(frozenset({guess}), Transport.SHIP, f"whirlpool?{guess[0]},{guess[1]}"),
-                _next_guess,
+                Destination(frozenset({screen.whirl_at}), Transport.SHIP, "whirlpool", moving=True),
+                lambda: self._emit_key(sm, pygame.K_SPACE),
             )
 
         if goal == Goal.GET_MARK_KINGS:
@@ -3974,7 +3939,7 @@ class AutoPlayController:
             if "x" not in c or "y" not in c:
                 continue
             name = creature_name(c)
-            if name == "whirlpool" or name in SEA_MONSTERS:
+            if name in SEA_MONSTERS:
                 continue
             prey.add((c["x"], c["y"]))
             tiles.update(n for n in terr.neighbours(c["x"], c["y"]) if n in terr.foot)
@@ -4270,8 +4235,8 @@ class AutoPlayController:
             if pos in dest.tiles and (dest.need is None or dest.need == mode):
                 self._wind_commit = None  # a headwind commitment ends on arrival
                 return _ARRIVED
-            # Head for the tile the plan chose; only drifting targets
-            # (whirlpools) are re-read every tick.
+            # Head for the tile the plan chose; only a drifting target
+            # (the whirlpool) is re-read every tick.
             target = set(dest.tiles) if dest.moving else {leg.end}
             near = self._last_steps_into_town(gmap, party, pos, target)
             if not near:
@@ -4321,14 +4286,6 @@ class AutoPlayController:
             return self._drive_capture(state_machine, screen, gmap, party, pos, leg, map_id)
         return None
 
-    @staticmethod
-    def _whirl_tiles(screen) -> list[tuple[int, int]]:
-        return [
-            (c["x"], c["y"])
-            for c in getattr(screen, "creatures", ())
-            if creature_name(c) == "whirlpool" and "x" in c and "y" in c
-        ]
-
     def _whirl_landing_wait(self, state_machine, screen, gmap, party, pos, landing) -> int | None:
         """A key that keeps the ship off the landing while the whirlpool is
         within _WHIRL_LANDING_CLEAR of it, or None to land as planned.
@@ -4337,18 +4294,15 @@ class AutoPlayController:
         Waiting, the ship passes turns, or stands off a tile when the
         whirlpool is next to it."""
         w, h = gmap.width, gmap.height
-        whirls = self._whirl_tiles(screen)
-        if not whirls or manhattan(w, h, pos, landing) > 3:
+        whirl = getattr(screen, "whirl_at", None)
+        if whirl is None or manhattan(w, h, pos, landing) > 3:
             return None
-        near = min(_cheb(w, h, landing, t) for t in whirls) <= _WHIRL_LANDING_CLEAR
+        near = _cheb(w, h, landing, whirl) <= _WHIRL_LANDING_CLEAR
         if not self._whirl_hold_step(near):
             return None
 
         def room(t: tuple[int, int]) -> tuple[int, int]:
-            return (
-                min(_cheb(w, h, t, x) for x in whirls),
-                min(manhattan(w, h, t, x) for x in whirls),
-            )
+            return _cheb(w, h, t, whirl), manhattan(w, h, t, whirl)
 
         here = room(pos)
         if here[0] <= 1:
@@ -4357,7 +4311,7 @@ class AutoPlayController:
             # that stays alongside but opens the gap still counts.
             blocked = headwind(getattr(party, "wind_direction", None))
             frig = set(self._frigate_costs(party, screen))
-            taken = {(c.get("x"), c.get("y")) for c in getattr(screen, "creatures", ())}
+            taken = {whirl, *((c.get("x"), c.get("y")) for c in getattr(screen, "creatures", ()))}
             best = None
             for d in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST):
                 if d == blocked or getattr(party, "wind_direction", None) is None:
@@ -4383,7 +4337,8 @@ class AutoPlayController:
         w, h = gmap.width, gmap.height
         if ship not in self._frigate_costs(party, screen):
             return None
-        if not any(_cheb(w, h, ship, t) <= 1 for t in self._whirl_tiles(screen)):
+        whirl = getattr(screen, "whirl_at", None)
+        if whirl is None or _cheb(w, h, ship, whirl) > 1:
             return None
         if manhattan(w, h, pos, ship) > _WHIRL_REBOARD_STEPS:
             return None
@@ -4549,7 +4504,7 @@ class AutoPlayController:
             (c["x"], c["y"])
             for c in getattr(screen, "creatures", ()) or ()
             if "x" in c and "y" in c
-            and creature_name(c) not in SEA_MONSTERS and creature_name(c) != "whirlpool"
+            and creature_name(c) not in SEA_MONSTERS
             and manhattan(w, h, site, (c["x"], c["y"])) <= _GATE_ROAM_RADIUS + 3
         }
         if prey:
@@ -4849,7 +4804,7 @@ class AutoPlayController:
             green = any(m.level < _DRAGON_CHASE_LEVEL for m in living)
             in_sight = any(
                 "x" in c and "y" in c
-                and creature_name(c) != "whirlpool" and creature_name(c) not in SEA_MONSTERS
+                and creature_name(c) not in SEA_MONSTERS
                 and manhattan(gmap.width, gmap.height, (px, py), (c["x"], c["y"])) <= self._GRIND_SIGHT
                 for c in getattr(screen, "creatures", [])
             )
@@ -4857,7 +4812,7 @@ class AutoPlayController:
             reach = self._GRIND_SIGHT if self._grind_dead >= self._GRIND_DEAD_LIMIT else 12
             for c in getattr(screen, "creatures", []):
                 tname = creature_name(c)
-                if tname == "whirlpool" or tname in SEA_MONSTERS:
+                if tname in SEA_MONSTERS:
                     continue
                 if green and tname == "dragon":
                     continue

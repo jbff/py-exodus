@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import pytest
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.autoplay.controller import AutoPlayController
 from py_exodus.autoplay.planner import Goal
 from py_exodus.autoplay.trip import terrain_for
@@ -72,8 +73,8 @@ def test_sea_monsters_and_whirlpools_are_no_hunt(pygame_setup, asset_mgr):
     sm, ow, party, ctrl = _dead_mainland(asset_mgr)
     ow.creatures = [
         {"tile": "squid", "tile_name": "squid", "x": 30, "y": 46},
-        {"tile": "whirlpool", "tile_name": "whirlpool", "x": 30, "y": 47},
     ]
+    ow.whirlpool = Whirlpool(30, 47)
     dest, _ = _dest(ctrl, sm, ow, party)
     assert dest.label == "mainland"
 

@@ -1137,15 +1137,13 @@ def test_original_spawn_placement_whole_map_off_party_lines(pygame_setup, asset_
 
 
 def test_original_spawn_cap_is_32_slots(pygame_setup, asset_mgr):
-    """32 monster slots (UltimaMisc.c:1148); whirlpool fixtures do not count."""
+    """32 monster slots (UltimaMisc.c:1148); the whirlpool is not one."""
     random.seed(5)
     ow = OverworldScreen(party=_spawn_party(), map_id=0, asset_mgr=asset_mgr, random_encounters=False)
     with _wanderer_due(True):
         for _ in range(2000):
             ow._spawn_wandering_creature()
-    wanderers = [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
-    assert len(wanderers) == 32
-    assert sum(1 for c in ow.creatures if c.get("tile_name") == "whirlpool") == 1
+    assert len(ow.creatures) == 32
 
 
 def test_original_spawn_fresh_map_starts_empty_then_spawns(pygame_setup, asset_mgr):
@@ -1155,11 +1153,10 @@ def test_original_spawn_fresh_map_starts_empty_then_spawns(pygame_setup, asset_m
     random world only. Per-turn spawning still fills the map from there."""
     random.seed(21)
     ow = OverworldScreen(party=_spawn_party(), map_id=0, asset_mgr=asset_mgr)
-    wanderers = [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
-    assert wanderers == []
+    assert ow.creatures == []
     with _wanderer_due(True):
         ow._spawn_wandering_creature()
-    assert [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
+    assert ow.creatures
 
 
 def test_original_spawn_no_forced_spawn_when_empty(pygame_setup, asset_mgr):
@@ -1175,8 +1172,7 @@ def test_overworld_wanderer_spawn_never_lands_on_occupied_tile(pygame_setup, ass
     """Occupancy guard on the wandering-creature spawn (2026-11-10 robustness
     fix, kept under the 2026-11-21 original-game placement): a spawn re-picks
     until the tile holds no creature and no party. Without the guard a fresh spawn
-    can trample a restored save fixture (e.g. the Sosaria whirlpool at
-    (50,13)) and the Journey Onward restore test flakes. Seeded regression:
+    can trample a restored monster and the Journey Onward restore test flakes. Seeded regression:
     400 spawns against 8 fixed occupants inside the candidate ring."""
     random.seed(1234)
 
@@ -1403,17 +1399,10 @@ def test_overworld_wandering_creatures(pygame_setup, asset_mgr, sample_party):
         asset_mgr=asset_mgr,
     )
 
-    # Verify wandering creatures list exists and can spawn
-    assert hasattr(overworld, "creatures")
-    assert len(overworld.creatures) > 0
-
     # Creature pursuit test: position creature 1 step north of party
     sample_party.x = 20
     sample_party.y = 20
-    c = overworld.creatures[0]
-    c["x"] = 20
-    c["y"] = 19
-    c["tile_name"] = "orc"
+    overworld.creatures = [{"tile_name": "orc", "x": 20, "y": 19}]
 
     # Step party towards creature to trigger encounter
     evt_up = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP)

@@ -71,7 +71,7 @@ Check a packaged build still finds its files.
   `maps.json` already says the type.
 - `width` and `height` on maps: keep in code, as tests build small ones.
 
-## Batch 6: the whirlpool on its own
+## Batch 6: the whirlpool on its own (done)
 
 LairWare keeps one whirlpool, apart from its 32 monsters, and saves it apart
 too: position and drift, four bytes after the map (`PutSosaria`,

@@ -102,7 +102,7 @@ def test_an_old_save_variant_is_ignored(asset_mgr):
     ]})
     orc = next(c for c in ow.creatures if c["tile_name"] == "orc")
     assert orc["name"] == "Orc" and "variant" not in orc
-    assert all("variant" not in e for e in ow._monster_block(ow.creatures))
+    assert all("variant" not in e for e in ow.world_block()["monsters"])
 
 
 def test_tiles_flag_loads_a_lairware_sheet_without_variant_art():

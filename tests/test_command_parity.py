@@ -18,6 +18,7 @@ import random
 import pytest
 import pygame
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.assets import AssetManager, TileDef
 from py_exodus.constants import (
     ArmorType,
@@ -133,7 +134,7 @@ class TestEnterAndWhirlpool:
         Ambrosia (32,54)."""
         sample_party.transport = Transport.SHIP
         ow.heading = Direction.EAST  # already facing: the press sails
-        ow.creatures.append({"tile_name": "whirlpool", "tile": "whirlpool", "x": 11, "y": 10})
+        ow.whirlpool = Whirlpool(11, 10)
         move(ow, Direction.EAST)
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (32, 54)
@@ -145,7 +146,7 @@ class TestEnterAndWhirlpool:
     def test_whirlpool_too_far_no_engulf(self, ow, sample_party):
         sample_party.transport = Transport.SHIP
         ow.heading = Direction.EAST  # already facing: the press sails
-        ow.creatures.append({"tile_name": "whirlpool", "tile": "whirlpool", "x": 13, "y": 10})
+        ow.whirlpool = Whirlpool(13, 10)
         move(ow, Direction.EAST)
         assert sample_party.transport == Transport.SHIP
         assert (sample_party.x, sample_party.y) == (11, 10)
@@ -155,8 +156,7 @@ class TestEnterAndWhirlpool:
         """LairWare LoadUltimaMap (UltimaMisc.c:913-917): one whirlpool, at
         (47, 17) heading (+1, +1), from the Sosaria map resource."""
         o = ow_factory(0)
-        spots = [(c["x"], c["y"]) for c in o.creatures if c.get("tile_name") == "whirlpool"]
-        assert spots == [(47, 17)]
+        assert o.whirlpool == Whirlpool(47, 17, 1, 1)
 
     def test_ambrosia_whirlpool_portal_e_fixed_start(self, ow_factory, sample_party):
         """E at Ambrosia's WHIRLPOOL portal
@@ -181,9 +181,9 @@ class TestEnterAndWhirlpool:
         """Whirlpools never start combat. Inland at
         (6, 6) its swimmable-only mask is empty, so the random walk
         keeps it in place here."""
-        ow.creatures.append({"tile_name": "whirlpool", "tile": "whirlpool", "x": 6, "y": 6})
+        ow.whirlpool = Whirlpool(6, 6)
         ow._update_creatures()
-        assert (6, 6) in [(c["x"], c["y"]) for c in ow.creatures]
+        assert ow.whirlpool.pos == (6, 6)
 
     def test_whirlpool_fixtures_reseeded_after_ambrosia_round_trip(self, ow, sample_party):
         """Fix round 3: the Sosaria whirlpool is still there after an
@@ -197,16 +197,15 @@ class TestEnterAndWhirlpool:
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (32, 54)
         assert ow.map_id == 13
-        assert not [c for c in ow.creatures if c.get("tile_name") == "whirlpool"]
+        assert ow.whirl_at is None
 
         # Return through Ambrosia's WHIRLPOOL portal (E → fixed (1, 1))
         sample_party.x, sample_party.y = 32, 58
         key(ow, pygame.K_e)
         assert (sample_party.x, sample_party.y) == (1, 1)
-        spots = {(c["x"], c["y"]) for c in ow.creatures if c.get("tile_name") == "whirlpool"}
         # PushSosaria/PullSosaria: the whirlpool waits where GoWhirlPool
         # put it, (2, 62) (UltimaMain.c:3047-3053).
-        assert spots == {(2, 62)}
+        assert ow.whirl_at == (2, 62)
 
         # Round 2: it engulfs again
         sample_party.transport = Transport.SHIP
