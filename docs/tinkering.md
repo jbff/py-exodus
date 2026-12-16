@@ -521,6 +521,7 @@ The default pictures aren't files. They are drawn by code, in `py_exodus/ui/`.
 | `type` | `world`, `city`, `dungeon` or `combat` |
 | `fname` | Its file in `assets/maps/` |
 | `border_behavior` | `wrap` on Sosaria, which has no edge; `exit` in the other 64 by 64 maps |
+| `strolled` | `true` where people leave the party alone, so that Autoplay 2.0 (in development) knows every street and shop it can walk to as soon as it enters. `false` where it has to explore: Sosaria, Ambrosia and the Castle of Death. The game's rules don't use it. |
 | `portals` | The ways in: the square (`x`, `y`), the map it leads to (`dest`), and where you arrive (`start_x`, `start_y`). Dests 55 to 58 are the shrines. |
 | `moongates` | The eight gates on Sosaria, by moon phase |
 

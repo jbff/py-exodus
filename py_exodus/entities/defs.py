@@ -223,5 +223,8 @@ class MapDef:
     map_type: str = "world"
     fname: str = ""
     border_behavior: str = "exit"
+    #: People leave the party alone, so it knows all it can walk to on entering
+    #: (autoplay's chart). No rule reads it.
+    strolled: bool = False
     portals: list[PortalDef] = field(default_factory=list)
     moongates: list[MoongateDef] = field(default_factory=list)

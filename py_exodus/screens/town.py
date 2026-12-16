@@ -648,7 +648,7 @@ class TownScreen(BaseScreen):
         if gm is None:
             return
         tile = gm.get_tile(self.avatar_x, self.avatar_y)
-        if str(getattr(tile, "name", "")).lower() != "moongate":
+        if tile is None or not tile.throws:
             return
         while True:
             x = random.randint(0, gm.width - 1)

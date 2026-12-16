@@ -182,6 +182,11 @@ class TileDef:
         return self.rule == "lava"
 
     @property
+    def throws(self) -> bool:
+        """A castle's gate: it sends whoever stands on it to a random square."""
+        return self.name.lower() == "moongate"
+
+    @property
     def sailable(self) -> bool:
         """Check if tile can be sailed on with a ship."""
         return bool(int(self.attribs) & _SAILABLE)
@@ -659,6 +664,7 @@ class AssetManager:
                 map_type=row.get("type", "world"),
                 fname=row.get("fname", ""),
                 border_behavior=row.get("border_behavior", "exit"),
+                strolled=bool(row.get("strolled", False)),
                 portals=[
                     PortalDef(
                         x=p["x"], y=p["y"], dest_map_id=p["dest"],

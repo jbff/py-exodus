@@ -1,0 +1,482 @@
+"""The map in the head (py_exodus/hands/chart.py) and the way over it
+(route.py), held against the game's own maps and its rule for a step."""
+import json
+import random
+import time
+
+import pytest
+
+from py_exodus.constants import Transport
+from py_exodus.hands.chart import SIZE, Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.keyboard import press
+from py_exodus.hands.route import Route, find
+from py_exodus.screens.town import TownScreen
+from py_exodus.ui.renderer import can_move_to
+from py_exodus.world.loader import load_map
+from tests.play_driver import PlaySession
+from tests.test_game_loop import _build_test_party
+
+SOSARIA, BRITISH, EXODUS, BRITAIN, YEW, AMBROSIA = 0, 1, 2, 3, 4, 13
+TOWNS = range(1, 13)
+EXPLORED = (SOSARIA, EXODUS, AMBROSIA)
+STROLLED = [m for m in TOWNS if m != EXODUS]
+BESIDE = ((0, -1), (-1, 0), (1, 0), (0, 1))
+EVERYWHERE = [(x, y) for y in range(SIZE) for x in range(SIZE)]
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture(scope="module")
+def maps(assets):
+    """The game's maps, with nobody in the way."""
+    loaded = {m: load_map(m, assets) for m in range(14)}
+    keepers = {m: {(n.x, n.y) for n in g.npcs if n.vendor} for m, g in loaded.items()}
+    for game_map in loaded.values():
+        game_map.npcs = []
+    return loaded, keepers
+
+
+@pytest.fixture(scope="module")
+def full(assets):
+    return Chart.full(assets)
+
+
+@pytest.fixture
+def blank(assets):
+    return Chart.blank(assets)
+
+
+@pytest.fixture
+def play(assets):
+    random.seed(1)
+    session = PlaySession(assets).start(party=_build_test_party())
+    session.screen.creatures.clear()
+    return session
+
+
+def arrival(maps, map_id):
+    return next((p.start_x, p.start_y) for p in maps[0][SOSARIA].portals if p.dest_map_id == map_id)
+
+
+def town(play, map_id, at):
+    play.sm.push_screen(
+        TownScreen(party=play.party, map_id=map_id, asset_mgr=play.asset_mgr, start_x=at[0], start_y=at[1])
+    )
+    return play.screen
+
+
+def flood(game_map, start, craft=Transport.FOOT):
+    """Steps to every square the game lets the party get to from ``start``
+    without being taken elsewhere on the way."""
+    wraps = game_map.border_behavior == "wrap"
+    steps, queue = {start: 0}, [start]
+    for x, y in queue:
+        if (x, y) != start and ((not wraps and 0 in (x, y)) or game_map.get_tile(x, y).name == "moongate"):
+            continue
+        for dx, dy in BESIDE:
+            to = (x + dx, y + dy)
+            if wraps:
+                to = to[0] % SIZE, to[1] % SIZE
+            if to not in steps and game_map.get_tile(*to) and can_move_to(game_map, *to, craft):
+                steps[to] = steps[x, y] + 1
+                queue.append(to)
+    return steps
+
+
+def known(chart, map_id):
+    return {at for at in EVERYWHERE if chart.tile(map_id, *at) is not None}
+
+
+# --- the way, over a whole map -------------------------------------------------
+
+
+@pytest.mark.parametrize("map_id, craft, start", [
+    (SOSARIA, "foot", (45, 19)),
+    (SOSARIA, "horse", (45, 19)),
+    (SOSARIA, "ship", (0, 0)),
+    (AMBROSIA, "foot", (32, 54)),
+    *((m, "foot", None) for m in TOWNS),
+])
+def test_a_way_is_found_wherever_the_game_lets_one_walk_and_nowhere_else(full, maps, map_id, craft, start):
+    game_map = maps[0][map_id]
+    start = start or arrival(maps, map_id)
+    reached = flood(game_map, start, Transport(craft))
+    assert len(reached) > 100
+    goals = random.Random(map_id).sample(EVERYWHERE, 120)
+    found = 0
+    for goal in goals:
+        route = find(full, map_id, start, [goal], craft=craft)
+        assert (route is not None) == (goal in reached), goal
+        if route is None:
+            continue
+        found += 1
+        at = start
+        for x, y in route.squares:
+            assert (abs(x - at[0]) % (SIZE - 2)) + (abs(y - at[1]) % (SIZE - 2)) == 1
+            assert can_move_to(game_map, x, y, Transport(craft))
+            at = x, y
+        assert at == goal
+        lava = sum(game_map.get_tile(*s).burns for s in route.squares)
+        assert route.steps == len(route.squares) + 9 * lava
+        if not any(t.burns for t in game_map.tiles):
+            assert route.steps == reached[goal]
+    assert found > 10
+
+
+def test_the_way_over_the_edge_of_sosaria_is_found_when_shorter(full, maps):
+    world = maps[0][SOSARIA]
+    y = next(y for y in range(SIZE) if all(can_move_to(world, x, y) for x in (0, 63)))
+    assert find(full, SOSARIA, (0, y), [(63, y)]) == Route(((63, y),), 1)
+    x = next(x for x in range(SIZE) if all(can_move_to(world, x, y) for y in (0, 63)))
+    assert find(full, SOSARIA, (x, 63), [(x, 0)]) == Route(((x, 0),), 1)
+
+
+def test_towns_do_not_wrap(full):
+    route = find(full, BRITAIN, (1, 32), [(63, 32)])
+    assert route.steps >= 62
+
+
+def test_at_the_goal_there_is_nothing_to_walk(full):
+    assert find(full, SOSARIA, (45, 19), [(45, 19), (46, 19)]) == Route((), 0)
+
+
+def test_the_nearest_of_several_goals(full):
+    assert find(full, SOSARIA, (45, 19), [(34, 16), (46, 19)]) == Route(((46, 19),), 1)
+
+
+def test_the_same_question_has_the_same_answer(full):
+    goals = [(34, 16), (30, 2), (46, 7)]
+    first = find(full, SOSARIA, (44, 22), goals)
+    assert first and first.steps > 5
+    assert first == find(full, SOSARIA, (44, 22), goals[::-1]) == find(full, SOSARIA, (44, 22), frozenset(goals))
+
+
+def test_across_sosaria_in_under_20_ms(full, maps):
+    reached = flood(maps[0][SOSARIA], (45, 19))
+    far = max(reached, key=reached.get)
+    took = []
+    for goal in (far, (30, 2)):  # the second can't be walked to
+        for _ in range(5):
+            began = time.perf_counter()
+            route = find(full, SOSARIA, (45, 19), [goal])
+            took.append(time.perf_counter() - began)
+            assert (route is None) == (goal not in reached)
+    assert (30, 2) not in reached
+    assert sorted(took)[len(took) // 2] < 0.020
+
+
+# --- squares to keep off -------------------------------------------------------
+
+
+def open_ground(game_map, wide=15, high=15):
+    """The corner of a patch of Sosaria or a town with nothing in it but grass and brush."""
+    for y in range(1, SIZE - high):
+        for x in range(1, SIZE - wide):
+            if all(
+                game_map.get_tile(x + dx, y + dy).name in ("grass", "brush")
+                for dx in range(wide) for dy in range(high)
+            ):
+                return x, y
+    raise AssertionError("no open ground")
+
+
+@pytest.mark.parametrize("reach, around", [(1, True), (3, True), (4, False)])
+def test_wary_squares_are_walked_around_when_it_is_under_ten_steps_more(full, maps, reach, around):
+    """A line of them, ``reach`` squares each way: the way around is 2 * reach + 2 steps more."""
+    map_id = next(m for m in STROLLED if _has_open_ground(maps[0][m]))
+    x, y = open_ground(maps[0][map_id])
+    line = frozenset((x + 7, y + 7 + d) for d in range(-reach, reach + 1))
+    start, goal = (x + 6, y + 7), (x + 8, y + 7)
+    route = find(full, map_id, start, [goal], wary=line)
+    assert (not line & set(route.squares)) is around
+    assert route.steps == (2 + 2 * (reach + 1) if around else 11)
+
+
+def _has_open_ground(game_map):
+    try:
+        return bool(open_ground(game_map))
+    except AssertionError:
+        return False
+
+
+def test_blocked_squares_are_walls(full):
+    assert find(full, BRITAIN, (1, 32), [(3, 32)]).squares == ((2, 32), (3, 32))
+    around = find(full, BRITAIN, (1, 32), [(3, 32)], blocked={(2, 32)})
+    assert (2, 32) not in around.squares and around.squares[-1] == (3, 32)
+    assert find(full, BRITAIN, (1, 32), [(3, 32)], blocked={(3, 32)}) is None
+
+
+def test_lava_is_crossed_only_when_it_saves_ten_steps(full, maps):
+    """Two squares with one of lava between them."""
+    for map_id in (SOSARIA, BRITISH, EXODUS, YEW):
+        game_map = maps[0][map_id]
+        for x, y in EVERYWHERE:
+            ends = (x - 1, y), (x + 1, y)
+            if not (2 < x < 61 and game_map.get_tile(x, y).burns):
+                continue
+            if any(not can_move_to(game_map, *e) or game_map.get_tile(*e).burns for e in ends):
+                continue
+            around = find(full, map_id, ends[0], [ends[1]], blocked={(x, y)})
+            route = find(full, map_id, ends[0], [ends[1]])
+            assert route.steps == min(11, around.steps if around else 11)
+            return
+    raise AssertionError("no such lava")
+
+
+def test_a_force_field_is_a_wall(full, maps):
+    fields = [at for at in EVERYWHERE if maps[0][EXODUS].get_tile(*at).name == "energy_field"]
+    assert fields
+    for x, y in fields:
+        assert find(full, EXODUS, (x, y + 1), [(x, y)]) is None
+
+
+def test_portals_can_be_walked_over(full, play):
+    """Only E enters them."""
+    assert full.tile(SOSARIA, 34, 16) == "towne"
+    assert find(full, SOSARIA, (33, 16), [(35, 16)]) == Route(((34, 16), (35, 16)), 2)
+    play.party.x, play.party.y = 33, 16
+    press(play.sm, "right")
+    sight = look(play.sm)
+    assert (sight.place, sight.x, sight.y) == ("surface", 34, 16)
+
+
+# --- what takes the party away ------------------------------------------------
+
+
+def test_a_towns_edge_is_no_way_through_but_can_be_the_goal(full):
+    shut = {(x, 31) for x in range(1, 6)}
+    route = find(full, BRITAIN, (1, 32), [(1, 30)], blocked=shut)
+    assert len(route.squares) > 4 and all(x and y for x, y in route.squares)
+    assert find(full, BRITAIN, (1, 32), [(0, 32)]) == Route(((0, 32),), 1)
+    assert find(full, BRITISH, (32, 62), [(32, 64)]) == Route(((32, 63), (32, 64)), 2)
+    assert find(full, SOSARIA, (45, 19), [(45, 64), (46, 19)]).squares == ((46, 19),)
+
+
+@pytest.mark.parametrize("map_id, at, key, leaves", [
+    (BRITAIN, (1, 32), "left", True),
+    (BRITISH, (32, 62), "down", False),  # the last row is still the town
+    (BRITISH, (32, 63), "down", True),
+])
+def test_where_the_game_lets_a_party_out_of_a_town(play, map_id, at, key, leaves):
+    town(play, map_id, at)
+    press(play.sm, key)
+    for _ in range(60):
+        play.sm.update(1 / 60)
+    assert (look(play.sm).place == "surface") is leaves
+
+
+def test_a_castles_gate_is_no_way_through_but_can_be_the_goal(full, maps):
+    tried = 0
+    for map_id in (BRITISH, EXODUS):
+        game_map = maps[0][map_id]
+        for x, y in EVERYWHERE:
+            if game_map.get_tile(x, y).name != "moongate":
+                continue
+            ends = [(x + dx, y + dy) for dx, dy in BESIDE if can_move_to(game_map, x + dx, y + dy)]
+            for end in ends:
+                assert find(full, map_id, end, [(x, y)]).steps == 1
+                for other in ends:
+                    route = find(full, map_id, end, [other])
+                    assert route is None or (x, y) not in route.squares
+                    tried += other != end
+    assert tried
+
+
+# --- what is known -------------------------------------------------------------
+
+
+def test_walkthrough_knows_every_square(full, maps):
+    for map_id, game_map in maps[0].items():
+        assert (game_map.width, game_map.height) == (SIZE, SIZE)
+        for x, y in EVERYWHERE:
+            name = game_map.get_tile(x, y).name
+            assert full.tile(map_id, x, y) == ("floor" if name == "chest" else name)
+
+
+def test_off_the_map_nothing_is_known_but_sosaria_goes_round(full):
+    assert full.tile(BRITAIN, -1, 0) is None and full.tile(BRITAIN, 0, 64) is None
+    assert full.tile(SOSARIA, 45 + 64, 18 - 64) == "castle"
+    assert full.tile(14, 1, 1) is None
+
+
+def test_a_blank_chart_knows_no_way_through_what_was_never_seen(blank, play):
+    assert not known(blank, SOSARIA)
+    assert find(blank, SOSARIA, (45, 19), [(46, 19)]) is None
+    blank.note(look(play.sm))
+    assert find(blank, SOSARIA, (45, 19), [(46, 19)]).steps == 1
+    assert find(blank, SOSARIA, (45, 19), [(34, 16)]) is None
+
+
+@pytest.mark.parametrize("map_id", STROLLED)
+def test_entering_gives_what_can_be_strolled_to_and_no_more(blank, maps, map_id):
+    (grids, keepers), start = maps, arrival(maps, map_id)
+    game_map = grids[map_id]
+    strolled = flood(game_map, start)
+    blank.enter(map_id)
+    have = known(blank, map_id)
+    assert strolled.keys() <= have
+    beside = {(x + dx, y + dy) for x, y in strolled for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    assert have <= beside | keepers[map_id]
+    for x, y in have:
+        name = game_map.get_tile(x, y).name
+        assert blank.tile(map_id, x, y) == ("floor" if name == "chest" else name)
+
+
+def test_the_shopkeepers_behind_their_counters(blank, maps):
+    for map_id in STROLLED:
+        blank.enter(map_id)
+    missing = {(m, at) for m in STROLLED for at in maps[1][m] if blank.tile(m, *at) is None}
+    # The castle's oracle and Death Gulch's pub and grocer are behind locked doors.
+    assert missing == {(BRITISH, (20, 44)), (10, (52, 30)), (10, (52, 35))}
+
+
+def test_yew_is_all_known_but_what_cannot_be_walked_to(blank, maps):
+    blank.enter(YEW)
+    walks = flood(maps[0][YEW], arrival(maps, YEW))
+    assert len(walks) > 3800 and walks.keys() <= known(blank, YEW)
+    assert not known(blank, BRITAIN)
+
+
+@pytest.mark.parametrize("map_id", EXPLORED)
+def test_entering_gives_nothing_where_one_must_explore(blank, map_id):
+    blank.enter(map_id)
+    assert not known(blank, map_id)
+
+
+def test_arriving_in_the_castle_of_death_gives_what_is_in_sight(blank, play, maps):
+    town(play, EXODUS, arrival(maps, EXODUS))
+    sight = look(play.sm)
+    blank.enter(EXODUS)
+    blank.note(sight)
+    assert known(blank, EXODUS) == {at for at, name in sight.seen.items() if name != "chest"}
+    assert len(known(blank, EXODUS)) > 20
+
+
+def test_arriving_in_ambrosia_gives_what_is_in_sight(blank, play):
+    world = play.screen
+    world.map_id = AMBROSIA
+    world._load_world_map()
+    play.party.x, play.party.y = 32, 54
+    sight = look(play.sm)
+    blank.enter(AMBROSIA)
+    blank.note(sight)
+    assert sight.map_id == AMBROSIA and known(blank, AMBROSIA) == set(sight.seen)
+
+
+def unlock(play, map_id, door, start):
+    """Open a door from ``start``, west or east of it, with the game's own
+    keys, and step into it."""
+    screen = town(play, map_id, start)
+    screen.game_map.npcs = []
+    play.party.members[0].keys = 1
+    way = "right" if start[0] < door[0] else "left"
+    for key in ("u", "1", way, way):
+        press(play.sm, key)
+    assert (screen.avatar_x, screen.avatar_y) == door
+
+
+def test_lord_britishs_oracle_is_known_once_its_door_is_open_and_it_is_seen(blank, play, maps):
+    game_map, oracle, door = maps[0][BRITISH], (20, 44), (28, 18)
+    blank.enter(BRITISH)
+    assert blank.tile(BRITISH, *door) == "locked_door"
+    assert blank.tile(BRITISH, *oracle) is None
+    unlock(play, BRITISH, door, (29, 18))
+    blank.note(look(play.sm))
+    assert blank.tile(BRITISH, *oracle) is None
+    for at in flood(game_map, (27, 18)):
+        play.screen.avatar_x, play.screen.avatar_y = at
+        blank.note(look(play.sm))
+    assert blank.tile(BRITISH, *oracle) == "floor"
+
+
+def test_a_room_is_learned_by_sight_once_its_door_is_open(blank, play, maps):
+    game_map = maps[0][BRITISH]
+    strolled = flood(game_map, arrival(maps, BRITISH))
+    door = next(
+        (x, y) for x, y in EVERYWHERE
+        if game_map.get_tile(x, y).name == "locked_door" and (x - 1, y) in strolled and (x + 1, y) not in strolled
+    )
+    west, east = (door[0] - 1, door[1]), (door[0] + 1, door[1])
+    blank.enter(BRITISH)
+    assert blank.tile(BRITISH, *door) == "locked_door" and blank.tile(BRITISH, *east) is None
+    assert find(blank, BRITISH, west, [door]) is None
+    unlock(play, BRITISH, door, west)
+    blank.note(look(play.sm))
+    assert find(blank, BRITISH, west, [east]).squares == (door, east)
+
+    blank.enter(BRITISH)  # another visit: the door is locked again, the room not forgotten
+    assert blank.tile(BRITISH, *door) == "locked_door" and blank.tile(BRITISH, *east) is not None
+    assert find(blank, BRITISH, west, [east]) is None
+
+
+# --- what is not land -----------------------------------------------------------
+
+
+def test_a_moongate_is_not_land(blank, assets, play):
+    full = Chart.full(assets)
+    world = play.screen
+    gate = world.game_map.moongates[0]
+    at = gate.x, gate.y
+    play.party.x, play.party.y = (gate.x + 1) % SIZE, gate.y
+    world.moon_phase = gate.phase * 3
+    sight = look(play.sm)
+    assert sight.seen[at] == "moongate"
+    ground = full.tile(SOSARIA, *at)
+    for chart in (blank, full):
+        chart.note(sight)
+    assert blank.tile(SOSARIA, *at) is None and full.tile(SOSARIA, *at) == ground != "moongate"
+    world.moon_phase = (gate.phase + 1) % 8 * 3
+    blank.note(look(play.sm))
+    assert blank.tile(SOSARIA, *at) == ground
+
+
+def test_a_castles_gate_is_land(blank, play, maps):
+    """It stands there always, and is worth knowing of."""
+    gate = next(at for at in EVERYWHERE if maps[0][EXODUS].get_tile(*at).name == "moongate")
+    town(play, EXODUS, (gate[0], gate[1] + 1))
+    blank.note(look(play.sm))
+    assert blank.tile(EXODUS, *gate) == "moongate"
+
+
+def test_a_dropped_chest_is_not_land(blank, assets, play):
+    full = Chart.full(assets)
+    play.party.dynamic_objects = [{"tile": "chest", "x": 46, "y": 20}]
+    sight = look(play.sm)
+    assert sight.seen[46, 20] == "chest"
+    ground = full.tile(SOSARIA, 46, 20)
+    for chart in (blank, full):
+        chart.note(sight)
+    assert blank.tile(SOSARIA, 46, 20) is None and full.tile(SOSARIA, 46, 20) == ground != "chest"
+
+
+def test_people_and_monsters_leave_no_mark(blank, full, play):
+    play.screen.creatures = [{"name": "Orc", "tile": "orc", "tile_name": "orc", "x": 46, "y": 20}]
+    blank.note(look(play.sm))
+    assert blank.tile(SOSARIA, 46, 20) == full.tile(SOSARIA, 46, 20)
+
+
+# --- kept with the game ----------------------------------------------------------
+
+
+def test_a_chart_survives_a_save(blank, assets, play):
+    blank.enter(YEW)
+    blank.note(look(play.sm))
+    back = Chart.from_dict(json.loads(json.dumps(blank.to_dict())), assets)
+    for map_id in range(14):
+        assert [back.tile(map_id, *at) for at in EVERYWHERE] == [blank.tile(map_id, *at) for at in EVERYWHERE]
+    assert known(back, YEW) and known(back, SOSARIA)
+
+
+def test_charts_share_nothing(assets, play):
+    one, other = Chart.blank(assets), Chart.blank(assets)
+    one.note(look(play.sm))
+    assert known(one, SOSARIA) and not known(other, SOSARIA)
+
+
+def test_a_chart_needs_no_assets_given():
+    assert Chart.full().tile(SOSARIA, 45, 18) == "castle"
+    assert Chart.blank().tile(SOSARIA, 45, 18) is None

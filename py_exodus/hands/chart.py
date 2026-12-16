@@ -1,0 +1,160 @@
+"""The map in the head: the land the party knows, square by square. Only what
+stays put is on it, so no people, monsters, dropped chests or moongates.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from py_exodus.assets import AssetManager, TileDef
+from py_exodus.constants import Transport
+from py_exodus.hands.eyes import Sight
+from py_exodus.world.chests import floor_tile
+from py_exodus.world.loader import MapLoader
+from py_exodus.world.map import GameMap
+from py_exodus.world.tile_effects import lets_in
+
+Square = tuple[int, int]
+
+SIZE = 64  # squares each way, on every map a chart can hold
+SOSARIA = 0
+BESIDE = ((0, -1), (-1, 0), (1, 0), (0, 1))
+_AROUND = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+
+
+class Chart:
+    def __init__(self, assets: AssetManager | None = None) -> None:
+        self._loader = MapLoader(assets or AssetManager())
+        self._assets = self._loader.asset_mgr
+        #: By map, the tile on each square, row after row; None: not known.
+        self._lands: dict[int, list[str | None]] = {}
+
+    @classmethod
+    def full(cls, assets: AssetManager | None = None) -> Chart:
+        """Walkthrough: everything is known."""
+        chart = cls(assets)
+        for map_id in chart._assets.map_defs:
+            if chart._holds(map_id):
+                chart._lands[map_id] = _names(chart._load(map_id))
+        return chart
+
+    @classmethod
+    def blank(cls, assets: AssetManager | None = None) -> Chart:
+        """Discovery: nothing is."""
+        return cls(assets)
+
+    # --- learning --------------------------------------------------------------
+
+    def note(self, sight: Sight) -> None:
+        """The squares in sight are known from now on."""
+        for (x, y), name in sight.seen.items():
+            # What these stand on can't be seen. A town's gates never move.
+            if name == "chest" or (name == "moongate" and sight.place == "surface"):
+                continue
+            self._put(sight.map_id, x, y, name)
+
+    def enter(self, map_id: int) -> None:
+        """The party arrives. Where people leave it alone, it knows all it can
+        stroll to. A place is as new at each visit, so on the squares known
+        from before the doors are locked again."""
+        if not self._holds(map_id):
+            return
+        game_map = self._load(map_id)
+        names = _names(game_map)
+        squares = {(i % SIZE, i // SIZE) for i, name in enumerate(self._lands.get(map_id, ())) if name}
+        if self._assets.map_defs[map_id].strolled:
+            squares |= self._strolled(game_map, names)
+        for x, y in squares:
+            self._put(map_id, x, y, names[y * SIZE + x])
+
+    def _strolled(self, game_map: GameMap, names: list[str]) -> set[Square]:
+        """Every square that can be walked to without a key, those around it,
+        and the shopkeepers' across the counters."""
+        place = Chart(self._assets)
+        place._lands[game_map.id] = names
+        gates = self._assets.map_defs[SOSARIA].portals
+        street = place._walks(game_map.id, {(p.start_x, p.start_y) for p in gates if p.dest_map_id == game_map.id})
+        known = {(x + dx, y + dy) for x, y in street for dx, dy in _AROUND}
+        for keeper in (n for n in game_map.npcs if n.vendor):
+            for x, y in place._walks(game_map.id, {(keeper.x, keeper.y)}):
+                for dx, dy in BESIDE:
+                    counter = place.ground(game_map.id, x + dx, y + dy)
+                    if counter and counter.rule == "signs" and (x + 2 * dx, y + 2 * dy) in street:
+                        known.add((keeper.x, keeper.y))
+        return {(x, y) for x, y in known if 0 <= x < SIZE and 0 <= y < SIZE}
+
+    def _walks(self, map_id: int, start: set[Square]) -> set[Square]:
+        """Every square that can be walked to from ``start``."""
+        walked, queue = set(start), list(start)
+        for x, y in queue:
+            if self.takes_away(map_id, x, y):
+                continue
+            for dx, dy in BESIDE:
+                to = x + dx, y + dy
+                if to not in walked and self.open_to(map_id, *to, Transport.FOOT):
+                    walked.add(to)
+                    queue.append(to)
+        return walked
+
+    # --- asking ----------------------------------------------------------------
+
+    def tile(self, map_id: int, x: int, y: int) -> str | None:
+        """The name of the tile there; None: not known."""
+        x, y = self.on_map(map_id, x, y)
+        land = self._lands.get(map_id)
+        return land[y * SIZE + x] if land and 0 <= x < SIZE and 0 <= y < SIZE else None
+
+    def ground(self, map_id: int, x: int, y: int) -> TileDef | None:
+        """The same, with the game's rules for it."""
+        name = self.tile(map_id, x, y)
+        return None if name is None else self._assets.get_tile_by_name(name)
+
+    def wraps(self, map_id: int) -> bool:
+        land = self._assets.map_defs.get(map_id)
+        return land is not None and land.border_behavior == "wrap"
+
+    def on_map(self, map_id: int, x: int, y: int) -> Square:
+        """The square's own name on a map that goes round."""
+        return (x % SIZE, y % SIZE) if self.wraps(map_id) else (x, y)
+
+    def open_to(self, map_id: int, x: int, y: int, craft: Transport) -> bool:
+        """Known, and the game would let the party onto it."""
+        ground = self.ground(map_id, x, y)
+        return ground is not None and lets_in(ground, craft)
+
+    def takes_away(self, map_id: int, x: int, y: int) -> bool:
+        """A step onto it ends somewhere else: a castle's gate, and the edge
+        of a town. The last row and column are still the town."""
+        if not self.wraps(map_id) and not (0 < x < SIZE and 0 < y < SIZE):
+            return True
+        ground = self.ground(map_id, x, y)
+        return ground is not None and ground.throws
+
+    # --- keeping ---------------------------------------------------------------
+
+    def to_dict(self) -> dict[str, Any]:
+        """Tile numbers, as in the map files; None: not known."""
+        numbers = {name: t.index for name, t in self._assets.tile_defs_by_name.items()}
+        return {str(m): [numbers.get(name) for name in land] for m, land in self._lands.items()}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], assets: AssetManager | None = None) -> Chart:
+        chart = cls(assets)
+        names = {t.index: t.name for t in chart._assets.tile_defs.values()}
+        chart._lands = {int(m): [names.get(n) for n in land] for m, land in data.items()}
+        return chart
+
+    def _holds(self, map_id: int) -> bool:
+        land = self._assets.map_defs.get(map_id)
+        return land is not None and land.map_type in ("world", "city")
+
+    def _load(self, map_id: int) -> GameMap:
+        return self._loader.load_map(map_id)
+
+    def _put(self, map_id: int, x: int, y: int, name: str) -> None:
+        self._lands.setdefault(map_id, [None] * (SIZE * SIZE))[y * SIZE + x] = name
+
+
+def _names(game_map: GameMap) -> list[str]:
+    """The map's tiles. A chest is taken for the floor it leaves behind."""
+    floor = floor_tile().name
+    return [floor if t.rule == "chest" else t.name for t in game_map.tiles]
