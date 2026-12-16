@@ -8,7 +8,9 @@ from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Tree
-from py_exodus.quest.view import Member, Spot, View, shortfall
+from py_exodus.quest.view import CARDS, Member, Spot, View, shortfall
+
+POINT = 100  # gold for one point of a stat at a shrine
 
 
 def member(**kw) -> Member:
@@ -48,7 +50,10 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     """The party after errand ``e`` has gone well, as the game would leave it:
     it stands where the errand was, what was paid is gone and what the way
     yields is had. What is sold by the piece is bought up to the errand's
-    ``amount`` as counted at the counter, as far as the gold goes."""
+    ``amount`` as counted at the counter, as far as the gold goes. A trip
+    for stats buys what the gold allows and visits two shrines, those not
+    yet visited first, whose Cards it brings back; a trip for Cards brings
+    all that are missing."""
     way = tree.ways[e.way]
     v = replace(v, at=e.spot or v.at)
     if way.buys:
@@ -68,6 +73,16 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     if way.id in ("hunt", "raid"):
         earned = costs.outcome(way.cost, min(m.level for m in v.members))["gold"]
         return everyone(replace(v, gold=v.gold + earned), ready_to_rise=True)
+    if "stats" in way.yields:
+        points = v.gold // POINT
+        members = []
+        for m in v.members:
+            bought = min(m.stats_short, points)
+            points -= bought
+            members.append(replace(m, stats_short=m.stats_short - bought))
+        spent = v.gold - v.gold % POINT - points * POINT
+        found = [card for card in CARDS if card not in v.cards][:2]
+        return replace(v, members=tuple(members), gold=v.gold - spent, cards=v.cards | set(found))
     if "alive" in way.yields:
         return replace(v, members=tuple(m if m.alive else replace(m, alive=True, hp=1) for m in v.members))
     if "level" in way.yields:

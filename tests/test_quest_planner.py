@@ -52,8 +52,9 @@ def grown(level=9, marks=("kings",), **kw):
 
 
 def seafarer(**kw):
-    """Wants only Ambrosia next: the Cards."""
-    return everyone(grown(level=12, ship=True, **kw), max_hp=1200, hp=1200, exotics=True)
+    """Wants only Ambrosia next: the stats."""
+    v = grown(level=12, marks=MARKS, ship=True, **kw)
+    return everyone(v, max_hp=1200, hp=1200, exotics=True, stats_short=10)
 
 
 def poisoned(v):
@@ -152,7 +153,7 @@ def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
 
 def test_a_death_closes_dungeon_and_sea(p, t, full):
     closed = {w.id for w in t.ways.values() if Ask("alive", 1, "everyone") in w.pack}
-    assert {"raid", "dig", "touch_kings", "ambrosia_cards"} <= closed
+    assert {"raid", "dig", "touch_kings", "ambrosia_cards", "ambrosia_stats"} <= closed
     v = replace(grown(dead=(0,), ship=True), at=Spot(0, 56, 7))
     _, taken = play(p, v, full, 50, after=lambda v: replace(v, gold=0))
     assert len(taken) == 50 and set(taken) == {"hunt"}
@@ -173,18 +174,18 @@ def test_a_death_overseas_can_come_home(p):
 def test_one_total_at_the_door(p, full):
     v = seafarer(gold=6000, keys=0)
     e = p.now(v, full)
-    assert (ways(p), e.set_aside) == (["ambrosia_cards", "buy_keys"], 400)
+    assert (ways(p), e.set_aside) == (["ambrosia_stats", "buy_keys"], 400)
     v = outcome(e, v, p.tree, p.costs)
     p.over("done", v, full, 100)
     assert (v.gold, v.keys) == (5600, 8)
     e = p.now(v, full)
-    assert (e.way, e.out, e.set_aside) == ("ambrosia_cards", True, 4500)
+    assert (e.way, e.out, e.set_aside) == ("ambrosia_stats", True, 4500)
 
 
 def test_the_total_is_what_is_carried_and_what_is_bought(p, full):
     """4,600 gold would do for the shrines, not for the keys as well."""
     e = p.now(seafarer(gold=4600, keys=0), full)
-    assert (e.need, p.errands[-2].way, p.errands[-2].set_aside) == ("gold", "ambrosia_cards", 4900)
+    assert (e.need, p.errands[-2].way, p.errands[-2].set_aside) == ("gold", "ambrosia_stats", 4900)
     p.errands.clear()
     assert p.now(seafarer(gold=4900, keys=0), full).way == "buy_keys"
 
@@ -239,10 +240,10 @@ def test_much_gold_is_raided_for_and_a_little_hunted(p, full):
     """One raid brings 1,073 at level 6 and one hunt 63."""
     v = everyone(seafarer(torches=10), level=6)
     e = p.now(v, full)
-    assert (ways(p), e.amount) == (["ambrosia_cards", "raid"], 4500)
+    assert (ways(p), e.amount) == (["ambrosia_stats", "raid"], 4500)
     assert e.budget == max(200, 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("raid", 6)))  # one outing's
     p.errands.clear()
-    assert p.now(replace(v, gold=4400), full).way == "hunt" and ways(p) == ["ambrosia_cards", "hunt"]
+    assert p.now(replace(v, gold=4400), full).way == "hunt" and ways(p) == ["ambrosia_stats", "hunt"]
 
 
 def test_gold_is_spent_to_earn_more(t, c, full):
@@ -250,7 +251,7 @@ def test_gold_is_spent_to_earn_more(t, c, full):
     p = Planner(t, costing(c, hunt=5000))
     v = seafarer(gold=4400, torches=0)
     e = p.now(v, full)
-    assert (ways(p), e.amount) == (["ambrosia_cards", "raid", "buy_torches"], 10)
+    assert (ways(p), e.amount) == (["ambrosia_stats", "raid", "buy_torches"], 10)
     v = outcome(e, v, t, c)
     p.over("done", v, full, 100)
     assert v.gold == 4340
@@ -259,7 +260,7 @@ def test_gold_is_spent_to_earn_more(t, c, full):
 
 def test_torches_are_not_bought_to_earn_one_hunts_worth(p, full):
     p.now(seafarer(gold=4440, torches=0), full)
-    assert ways(p) == ["ambrosia_cards", "hunt"]
+    assert ways(p) == ["ambrosia_stats", "hunt"]
 
 
 @pytest.mark.parametrize("earned, way", ((61, "buy_torches"), (60, "hunt")))
@@ -300,10 +301,10 @@ def test_an_errand_says_how_much_is_wanted(p, full):
     assert saved(p).errands[-1].amount == 150
 
 
-def rough_walkthrough(t, c, full):
+def rough_walkthrough(t, c, full, stats_short):
     """A whole game in which every errand goes well: walking eats food as
     recorded, and a dungeon burns ten torches. The ways, in order."""
-    p, v, taken = Planner(t, c), view(gold=600), []
+    p, v, taken = Planner(t, c), everyone(view(gold=600), stats_short=stats_short), []
     while len(taken) < 500:
         e = p.now(v, full)
         if e is None:
@@ -316,24 +317,56 @@ def rough_walkthrough(t, c, full):
         v = replace(v, members=tuple(replace(m, max_hp=100 + 50 * m.level) for m in v.members))
         if way.does in ("raid", "touch"):
             v = replace(v, torches=max(0, v.torches - 10))
-        if way.does == "ambrosia":
-            v = replace(v, gold=v.gold - 4500)
         v = replace(v, done=v.done | {n for n in way.yields if t.needs[n].test.measure.startswith("done:")})
         p.over("done", v, full, e.budget // 4)
     raise AssertionError(f"not won in 500 errands: ...{taken[-12:]}")
 
 
-def test_a_rough_walkthrough_is_won_with_raids(t, c, full):
-    taken = rough_walkthrough(t, c, full)
+@pytest.mark.parametrize("stats_short, trips, for_cards", ((10, 1, 1), (20, 2, 0)))
+def test_a_rough_walkthrough_is_won_with_raids(t, c, full, stats_short, trips, for_cards):
+    """One trip buys 45 points and sees two shrines: after two there is no
+    Card left to make a trip for."""
+    taken = rough_walkthrough(t, c, full, stats_short)
     assert taken[-1] == "enter_castle"
-    assert "raid" in taken and {"touch_kings", "dig", "ambrosia_cards", "set_out"} <= set(taken)
+    assert "raid" in taken and {"touch_kings", "dig", "set_out"} <= set(taken)
+    assert (taken.count("ambrosia_stats"), taken.count("ambrosia_cards")) == (trips, for_cards)
+
+
+# --- Ambrosia -------------------------------------------------------------------
+
+
+def test_the_first_trip_to_ambrosia_is_for_the_stats(p, full):
+    """No Card yet, and everything that comes before the stats is done."""
+    v = seafarer(gold=4500)
+    assert not v.cards
+    e = p.now(v, full)
+    assert (e.way, e.need, e.out) == ("ambrosia_stats", "stats", True)
+    v = outcome(e, v, p.tree, p.costs)
+    assert v.gold == 500 and v.cards == {"love", "sol"} and not any(m.stats_short for m in v.members)
+
+
+def test_the_last_cards_need_no_gold(p, full):
+    v = replace(everyone(seafarer(gold=0), level=25, stats_short=0), cards=frozenset({"love", "moons"}))
+    e = p.now(v, full)
+    assert (e.way, e.need, e.out, e.set_aside) == ("ambrosia_cards", "card:sol", True, 0)
+    v = outcome(e, v, p.tree, p.costs)
+    assert v.cards == set(CARDS)
+    p.over("done", v, full, 100)
+    p.now(v, full)
+    assert ways(p) == ["set_out", "hunt"]  # 200 food each
+
+
+def test_the_last_cards_wait_for_level_25(p, full):
+    v = replace(everyone(seafarer(), stats_short=0), cards=frozenset({"love"}))
+    p.now(v, full)
+    assert p.errands[0].need == "level"
 
 
 def test_what_is_packed_is_checked_once(p, full):
     """Once through the door, nothing used up brings the party back."""
     v = seafarer(gold=6000)
     e = p.now(v, full)
-    assert e.way == "ambrosia_cards"
+    assert e.way == "ambrosia_stats"
     used = replace(everyone(v, hp=400, food=40), gold=0, keys=0, at=Spot(AMBROSIA, 30, 30))
     p.tick(50)
     assert p.now(used, full) is e and e.spent == 50
@@ -694,8 +727,8 @@ def test_a_loaded_game_goes_on_with_its_errand(p, full):
     q = saved(p)
     half = replace(v, gold=2000, keys=3, at=Spot(AMBROSIA, 45, 50))
     assert q.now(half, full) == e
-    assert (e.way, e.spent) == ("ambrosia_cards", 300)
-    assert Planner(p.tree, p.costs).now(half, full).way != "ambrosia_cards"
+    assert (e.way, e.spent) == ("ambrosia_stats", 300)
+    assert Planner(p.tree, p.costs).now(half, full).way != "ambrosia_stats"
 
 
 def test_a_game_saved_in_an_emergency_goes_on_serving_it(p, full):

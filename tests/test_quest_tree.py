@@ -10,7 +10,7 @@ from py_exodus.constants import Spell
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, SPOT_KINDS, Book
 from py_exodus.quest.tree import Ask
-from py_exodus.quest.view import Spot, Test, measure
+from py_exodus.quest.view import CARDS, Spot, Test, measure
 from tests.quest_helpers import view
 
 
@@ -33,21 +33,21 @@ def test_the_tree_loads_and_reaches_the_end(t):
     assert t.needs["win"].ways == ("enter_castle",)
 
 
-def test_the_quest_goes_in_the_order_in_use_today(t):
+def test_the_quest_goes_in_this_order(t):
     assert t.ways["enter_castle"].needs == (
         Ask("geared"),
         Ask("level", 5, "all_but_one"),
         Ask("mark:kings"),
         Ask("exotics"),
-        Ask("card:love"),
-        Ask("card:sol"),
-        Ask("card:moons"),
-        Ask("card:death"),
         Ask("mark:fire"),
         Ask("mark:force"),
         Ask("mark:snake"),
         Ask("stats"),
         Ask("level", 25, "everyone"),
+        Ask("card:love"),
+        Ask("card:sol"),
+        Ask("card:moons"),
+        Ask("card:death"),
         Ask("at_castle"),
     )
     assert t.ways["enter_castle"].pack == (Ask("hp", 100, "living"), Ask("mp_pct", 100, "living"))
@@ -63,8 +63,9 @@ DEEP = (
 AMBROSIA = (
     ("ambrosia", "whirlpool", "shrines", "search"),
     (Ask("mark:kings"), Ask("max_hp", 450, "living"), Ask("ship")),
-    (ALIVE, Ask("food", 150, "living"), Ask("gold", 4500), Ask("keys", 8)),
+    (ALIVE, Ask("food", 150, "living"), Ask("keys", 8)),
 )
+FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("food", 150, "living"), Ask("gold", 4500), Ask("keys", 8)))
 
 
 @pytest.mark.parametrize(
@@ -77,7 +78,7 @@ AMBROSIA = (
         ("touch_snake", DEEP),
         ("dig", (("exotics", "dig", "dig_isles"), (Ask("mark:kings"), Ask("ship")), (ALIVE, Ask("food", 100, "living")))),
         ("ambrosia_cards", AMBROSIA),
-        ("ambrosia_stats", AMBROSIA),
+        ("ambrosia_stats", FOR_STATS),
         ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
         ("ask_lord_british", ((), (Ask("level", 5, "any"),), ())),
         ("capture", ((), (LEVEL_5,), (ALIVE,))),
@@ -95,6 +96,15 @@ def test_setting_out_wants_everything(t):
     quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("geared", "at_castle") and a != LEVEL_5]
     assert list(w.needs) == quest + [Ask("ship")]
     assert w.pack == (ALIVE, Ask("food", 200, "living"))
+
+
+def test_the_cards_come_with_the_stats(t):
+    """The trip for Cards alone is for those the stats trips left behind."""
+    cards = tuple(f"card:{c}" for c in CARDS)
+    assert t.ways["ambrosia_stats"].yields == ("stats", *cards)
+    assert t.ways["ambrosia_cards"].yields == cards
+    assert {t.needs[c].ways for c in cards} == {("ambrosia_cards",)}
+    assert t.needs["stats"].ways == ("ambrosia_stats",)
 
 
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):

@@ -89,14 +89,14 @@
   "ambrosia_cards": {
    "label": "Searching Ambrosia's shrines", "does": "ambrosia", "cost": "ambrosia", "spot": "whirlpool", "knows": ["ambrosia", "whirlpool", "shrines", "search"],
    "needs": [["mark:kings"], ["max_hp", 450, "living"], ["ship"]],
-   "pack": [["alive", 1, "everyone"], ["food", 150, "living"], ["gold", 4500], ["keys", 8]],
-   "yields": ["card:love", "card:sol", "card:moons", "card:death", "stats"]
+   "pack": [["alive", 1, "everyone"], ["food", 150, "living"], ["keys", 8]],
+   "yields": ["card:love", "card:sol", "card:moons", "card:death"]
   },
   "ambrosia_stats": {
    "label": "Giving gold at Ambrosia's shrines", "does": "ambrosia", "cost": "ambrosia", "spot": "whirlpool", "knows": ["ambrosia", "whirlpool", "shrines", "search"],
    "needs": [["mark:kings"], ["max_hp", 450, "living"], ["ship"]],
    "pack": [["alive", 1, "everyone"], ["food", 150, "living"], ["gold", 4500], ["keys", 8]],
-   "yields": ["stats"]
+   "yields": ["stats", "card:love", "card:sol", "card:moons", "card:death"]
   },
   "capture": {
    "label": "Capturing a ship", "does": "capture", "cost": "capture",
@@ -106,13 +106,13 @@
   },
   "set_out": {
    "label": "Sailing for the Castle of Death", "does": "set_out", "cost": "set_out", "spot": "castle", "knows": ["snake", "invoke", "evocare"],
-   "needs": [["mark:kings"], ["exotics"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["level", 25, "everyone"], ["ship"]],
+   "needs": [["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["level", 25, "everyone"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["ship"]],
    "pack": [["alive", 1, "everyone"], ["food", 200, "living"]],
    "yields": ["at_castle"]
   },
   "enter_castle": {
    "label": "Entering the Castle of Death", "does": "enter_castle", "cost": "castle", "spot": "castle", "knows": ["insert", "card_order"],
-   "needs": [["geared"], ["level", 5, "all_but_one"], ["mark:kings"], ["exotics"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["level", 25, "everyone"], ["at_castle"]],
+   "needs": [["geared"], ["level", 5, "all_but_one"], ["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["level", 25, "everyone"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["at_castle"]],
    "pack": [["hp", 100, "living"], ["mp_pct", 100, "living"]],
    "yields": ["win"]
   },
