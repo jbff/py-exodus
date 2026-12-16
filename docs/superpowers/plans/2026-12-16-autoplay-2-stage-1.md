@@ -171,6 +171,9 @@ The order of the quest is the order of the `needs` of `enter_castle`, the one wa
 - Ways to learn, for any fact or spot not known: `talk` (an `untalked` town, level 3), `pub_line` (gold 150 kept), `oracle_line` (gold 800 kept), `ask_lord_british` (ready to rise), `explore` (level 3), `search_dungeon` (level 3, alive, torches 4, food 100), `dawn_wizard`.
 - Ways to heal: `fountain` (`near` 60, free), `cast_heal` (heal_mp 10), `rest`, `pay_heal` (200). To cure: `cure_fountain` (`near` 60), `cast_cure` (cure_mp, at the spell's real cost), `pay_cure` (100). To raise: `cast_raise` (raise_mp, at the spell's real cost), `pay_raise` (500). Food: `grocer`. Gold: `raid`, `hunt`, `sell`. Ship: `capture`.
 - A way that is paid for lists the money in `pack`, as gold.
+  - A fixed price is `Ask("gold", N)`. A way that buys a countable good (food, torches, keys, gems) lists `Ask("gold")` with no number: the planner works it out as the price of what is short.
+  - Ways to buy: `buy_gear` (for `geared`, at a `weapons` spot), `buy_torches` and `buy_keys` (at a `guild`), `grocer`.
+  - `capture` needs level 5 (all but one) and packs everyone alive.
 - Emergencies, in the spec's order: `under_fire`, `dying` (off hp 25%, fill 70%), `poisoned`, `starving` (off food 25, fill 100), `no_light`, `death`, `pinned`, `shut_in`. Their own ways: `move_on` (hp 50%), `step_out`, `engage` (hp 70%) under fire; `leave` with no light; `walk_through`, `engage` when pinned; `wait`, `bribe` (gold), `fight` (hp 50%) when shut in. In stage 1 `poisoned` is set off by any poison.
 
 - [ ] **Step 1: Write the failing tests**
