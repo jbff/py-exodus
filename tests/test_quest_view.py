@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from py_exodus.autoplay import batch
@@ -7,7 +9,6 @@ from py_exodus.entities.party import Party
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import Spot, Test, measure, shortfall
 from tests.quest_helpers import member, view
-from dataclasses import replace
 
 
 def test_who_a_test_is_about():
@@ -121,7 +122,7 @@ def test_view_of_a_real_party():
     party.members[1].gold = 60
     for m in party.members[2:]:
         m.gold = 0
-    party.members[1].marks[2] = 1
+    party.members[1].marks[2] = 1  # Snake
     party.members[2].cards[1] = 1
     party.members[3].cards[0] = 1
     v = view_of(party, Spot(0, 44, 20), frozenset({"dark"}))
@@ -130,7 +131,7 @@ def test_view_of_a_real_party():
     assert v.signals == frozenset({"dark"})
     assert [m.poisoned for m in v.members] == [True, False, False, False]
     assert all(m.alive for m in v.members)
-    assert v.members[1].marks == frozenset({"force"})
+    assert v.members[1].marks == frozenset({"snake"})
     assert v.members[0].marks == frozenset()
     assert v.cards == frozenset({"sol", "death"})
     assert not v.ship
@@ -156,3 +157,49 @@ def test_view_of_gear_rise_and_the_dead():
     a.level = 5
     a.exp = 900
     assert not view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise  # needs the Mark of Kings
+
+
+def test_marks_are_read_in_the_games_slot_order():
+    """Kings, Fire, Snake, Force (marks[0..3])."""
+    party = Party([Character(name="A")])
+    for slot, name in enumerate(("kings", "fire", "snake", "force")):
+        party.members[0].marks = [0, 0, 0, 0]
+        party.members[0].marks[slot] = 1
+        assert view_of(party, Spot(0, 1, 1)).members[0].marks == frozenset({name})
+
+
+def test_cards_are_read_in_the_games_slot_order():
+    """Death, Sol, Moons, Love (cards[0..3])."""
+    party = Party([Character(name="A")])
+    for slot, name in enumerate(("death", "sol", "moons", "love")):
+        party.members[0].cards = [0, 0, 0, 0]
+        party.members[0].cards[slot] = 1
+        assert view_of(party, Spot(0, 1, 1)).cards == frozenset({name})
+
+
+def test_exotics_needs_both_weapon_and_armour_readied_or_in_the_pack():
+    def exotics(**kw):
+        c = Character(name="A")
+        party = Party([c])
+        kw.get("setup", lambda c: None)(c)
+        return view_of(party, Spot(0, 1, 1)).members[0].exotics
+
+    assert not exotics(setup=lambda c: setattr(c, "weapon", WeaponType.EXOTIC))
+    assert not exotics(setup=lambda c: c.weapons.__setitem__(WeaponType.EXOTIC, 1))
+    assert not exotics(setup=lambda c: setattr(c, "armor", ArmorType.EXOTIC))
+    assert not exotics(setup=lambda c: c.armors.__setitem__(ArmorType.EXOTIC, 1))
+
+    def both(c):
+        c.weapon, c.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
+
+    def pack(c):
+        c.weapons[WeaponType.EXOTIC] = 1
+        c.armors[ArmorType.EXOTIC] = 1
+
+    def mixed(c):
+        c.weapon = WeaponType.EXOTIC
+        c.armors[ArmorType.EXOTIC] = 1
+
+    assert exotics(setup=both)
+    assert exotics(setup=pack)
+    assert exotics(setup=mixed)

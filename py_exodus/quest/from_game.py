@@ -4,11 +4,11 @@ from __future__ import annotations
 from typing import Any
 
 from py_exodus.constants import ArmorType, Profession, Spell, Transport, WeaponType
-from py_exodus.quest.view import CARDS, MARKS, Member, Spot, View
+from py_exodus.quest.view import CARDS, Member, Spot, View
 
 # Card and mark slots in a Character, in the game's own order.
-_CARD_SLOTS = ("death", "sol", "moons", "love")
-_MARK_SLOTS = MARKS  # kings fire force snake
+_CARD_SLOTS = ("death", "sol", "moons", "love")  # cards[0..3]
+_MARK_SLOTS = ("kings", "fire", "snake", "force")  # marks[0..3]
 
 _MELEE = (Profession.FIGHTER, Profession.BARBARIAN, Profession.PALADIN, Profession.RANGER)
 _DEX_SECOND = (Profession.THIEF, Profession.LARK)
@@ -47,7 +47,10 @@ def _can(c: Any, spell: Spell) -> bool:
 
 
 def _member(c: Any) -> Member:
-    owned_exotic = c.weapon == WeaponType.EXOTIC or c.armor == ArmorType.EXOTIC
+    # Both Exotics, each readied or in the pack (the rule the game's end needs).
+    exotics = (c.weapon == WeaponType.EXOTIC or c.weapons.get(WeaponType.EXOTIC, 0) > 0) and (
+        c.armor == ArmorType.EXOTIC or c.armors.get(ArmorType.EXOTIC, 0) > 0
+    )
     return Member(
         level=int(c.level),
         hp=int(c.hp),
@@ -64,7 +67,7 @@ def _member(c: Any) -> Member:
         can_cure=_can(c, Spell.ALCORT),
         can_raise=_can(c, Spell.SURMANDUM),
         marks=frozenset(n for n, v in zip(_MARK_SLOTS, c.marks) if v),
-        exotics=owned_exotic or bool(c.weapons.get(WeaponType.EXOTIC) or c.armors.get(ArmorType.EXOTIC)),
+        exotics=exotics,
         stats_short=_stats_short(c),
     )
 
