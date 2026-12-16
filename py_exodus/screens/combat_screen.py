@@ -238,6 +238,17 @@ class CombatScreen(BaseScreen):
             "Auto-combat ON." if self.auto_combat else "Auto-combat OFF."
         )
 
+    @property
+    def waiting(self) -> str:
+        state = super().waiting
+        if state == "closed":
+            return state
+        if self.stats_panel.inspect_index is not None:
+            return "view"
+        if self._anim_stage is not None or self.victory_exit_pending:
+            return "playing"
+        return state
+
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
         # (the wheel is never a combat command).
@@ -429,6 +440,7 @@ class CombatScreen(BaseScreen):
         self.text_log.prompt(
             f"{weapon_name(getattr(active, 'weapon', None))} ATTACK DIR-",
             callback=_on_dir, single_char=True,
+            tag="attack:direction",
         )
 
     def _prompt_cast(self) -> None:
@@ -488,7 +500,7 @@ class CombatScreen(BaseScreen):
                         self._execute_action(
                             Action.cast(found_spell, direction=d, cleric_spell=cleric))
 
-                    self.text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True)
+                    self.text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True, tag="cast:direction")
                 elif prompt_spell in TARGETED_MEMBER_SPELLS:
                     def _on_target(target_str: str) -> None:
                         try:
@@ -503,7 +515,8 @@ class CombatScreen(BaseScreen):
                             Action.cast(found_spell, target_member=target_m, cleric_spell=cleric))
 
                     self.text_log.prompt(
-                        TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True)
+                        TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True,
+                        tag="cast:target")
                 else:
                     self._execute_action(Action.cast(found_spell, cleric_spell=cleric))
 
@@ -542,7 +555,7 @@ class CombatScreen(BaseScreen):
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2216-2233)
 
-        self.text_log.prompt("WEAPON-", callback=_on_weap, single_char=True)
+        self.text_log.prompt("WEAPON-", callback=_on_weap, single_char=True, tag="ready:weapon")
 
     def _prompt_wear_armor(self) -> None:
         """Prompt active member to wear armor (A-H)."""
@@ -565,7 +578,7 @@ class CombatScreen(BaseScreen):
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2482-2499)
 
-        self.text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True)
+        self.text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True, tag="wear:armour")
 
     def _execute_action(self, action: Action) -> None:
         """Execute player action in CombatArena and sequence visual FX / monster turns."""

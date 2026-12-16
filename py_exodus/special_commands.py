@@ -241,7 +241,7 @@ def bribe_flow(text_log: TextLog, party: Party, x: int, y: int, game_map, creatu
             if message:
                 text_log.add_message(message)
 
-        text_log.prompt("DIR-", callback=on_dir, single_char=True)  # C64 $634C
+        text_log.prompt("DIR-", callback=on_dir, single_char=True, tag="bribe:direction")  # C64 $634C
 
     _prompt_member(text_log, "BRIBE", on_member)
 
@@ -273,7 +273,7 @@ def steal_flow(text_log: TextLog, party: Party, x: int, y: int, game_map) -> Non
             for line in do_steal(party, member, x, y, direction, game_map):
                 text_log.add_message(line)
 
-        text_log.prompt("DIRECT-", callback=on_dir, single_char=True)  # C64 $65F8
+        text_log.prompt("DIRECT-", callback=on_dir, single_char=True, tag="steal:direction")  # C64 $65F8
 
     _prompt_member(text_log, "STEAL", on_member)
 
@@ -340,7 +340,7 @@ def look_flow(text_log: TextLog, name_at) -> None:
             return
         text_log.add_message(f"->{name_at(direction)}")  # C64 $6024
 
-    text_log.prompt("Look-", callback=on_dir, single_char=True)  # C64 $6018
+    text_log.prompt("Look-", callback=on_dir, single_char=True, tag="look:direction")  # C64 $6018
 
 
 # LairWare Tiles.plist (refs/ultima3/Resources/English.lproj/Strings): the
@@ -397,7 +397,7 @@ def _prompt_member(text_log: TextLog, label: str, callback) -> None:
     """The member question: Steal's ``Plr to steal-`` (C64 $65D7), the
     Other command's ``WHOSE ACTION-`` (C64 $612E)."""
     query = "Plr to steal-" if label == "STEAL" else "WHOSE ACTION-"
-    text_log.prompt(query, callback=callback, single_char=True)
+    text_log.prompt(query, callback=callback, single_char=True, tag=f"{label.lower()}:member")
 
 
 def _is_sosaria_surface(game_map) -> bool:

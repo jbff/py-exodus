@@ -214,10 +214,11 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
                 screen.next_screen = final_scr
                 screen.is_finished = True
 
-        screen.text_log.prompt("D, S, L, M-", callback=_on_card, single_char=True)
+        screen.text_log.prompt("D, S, L, M-", callback=_on_card, single_char=True, tag="insert:card")
 
     screen.text_log.prompt(
-        "WHOSE ACTION-", callback=_on_member, single_char=True
+        "WHOSE ACTION-", callback=_on_member, single_char=True,
+        tag="insert:member",
     )
 
 
@@ -269,6 +270,14 @@ class FinalScreen(BaseScreen):
         self.layout: list[tuple[str, pygame.Rect]] = []
         self._stalactites: pygame.Surface | None = None
         self._stalactites_tried = False
+
+    @property
+    def waiting(self) -> str:
+        """The flicker, flashes and fades swallow keys; the victory page and
+        the epilogue take any key; with no phase the screen is not running."""
+        if super().waiting == "closed" or self.phase in (None, "done"):
+            return "closed"
+        return "view" if self.phase in ("page", "epilogue") else "playing"
 
     def _normalize_card(self, card_name: str) -> str:
         """Normalize card string to standard name."""

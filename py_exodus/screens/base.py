@@ -27,6 +27,8 @@ class BaseScreen(ABC):
     #: in on_enter), so the screen leaves its music as it is.
     covered: bool = False
     overlay_return: bool = False
+    #: The screen's message log and prompt line; None on a screen without one.
+    text_log: Any = None
 
     def __init__(
         self,
@@ -39,6 +41,19 @@ class BaseScreen(ABC):
         self.manager: Any | None = manager
         self.is_finished: bool = False
         self.is_active: bool = True
+
+    @property
+    def waiting(self) -> str:
+        """What the screen is waiting for: ``command``, ``question`` (a
+        prompt is open), ``view`` (any key closes it), ``playing`` (keys are
+        swallowed or only skip) or ``closed`` (no longer the current screen,
+        or takes no more commands). A reading aid: nothing acts on it."""
+        current = getattr(self.manager, "current_screen", self)
+        if self.is_finished or current is not self:
+            return "closed"
+        if self.text_log is not None and self.text_log.is_waiting_for_input:
+            return "question"
+        return "command"
 
     def handle_event(self, event: pygame.event.Event) -> None:
         """Handle an incoming pygame input event."""

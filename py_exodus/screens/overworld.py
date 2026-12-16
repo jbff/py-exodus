@@ -532,6 +532,17 @@ class OverworldScreen(BaseScreen):
             return
         self.play_place_song()
 
+    @property
+    def waiting(self) -> str:
+        state = super().waiting
+        if state == "closed":
+            return state
+        if self.cannon_fx_playing:
+            return "playing"
+        if self.gem_view_active or self.stats_panel.inspect_index is not None:
+            return "view"
+        return state
+
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history. The
         # peer-gem view owns all input, so the wheel neither scrolls nor closes it.
@@ -809,7 +820,7 @@ class OverworldScreen(BaseScreen):
             self._finish_turn(None)  # no standing effect (LW ValidDir)
 
         self.text_log.add_message("GET CHEST!")  # C64 $5AB4
-        self.text_log.prompt("PLR TO SEARCH-", callback=_on_who, single_char=True)
+        self.text_log.prompt("PLR TO SEARCH-", callback=_on_who, single_char=True, tag="get:member")
 
     def _join_gold(self) -> None:
         """JOIN GOLD: prompt a member 1-4 and pool every purse into theirs."""
@@ -817,6 +828,7 @@ class OverworldScreen(BaseScreen):
             "Join gold to-",
             callback=self._pool_to_member,
             single_char=True,
+            tag="join:member",
         )
 
     def _pool_to_member(self, who_str: str) -> None:
@@ -838,7 +850,7 @@ class OverworldScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Peer at gem!\nWHOSE GEM-", "gems",
-            _spent, turn_callback=self._consume_pass_turn,
+            _spent, turn_callback=self._consume_pass_turn, command="peer",
         )
 
     def _exit_transport(self) -> None:
@@ -984,7 +996,7 @@ class OverworldScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
-            _spent, turn_callback=self._consume_pass_turn,
+            _spent, turn_callback=self._consume_pass_turn, command="negate",
         )
 
     def _prompt_other(self) -> None:
@@ -997,7 +1009,7 @@ class OverworldScreen(BaseScreen):
         KISS is NOT in U3 (K is Klimb; the LW menu lacks it too — user ruling
         2026-11-14): it falls through to the generic "Nothing happened.".
         """
-        self.text_log.prompt("Other command! CMD:-", callback=self._run_other)
+        self.text_log.prompt("Other command! CMD:-", callback=self._run_other, tag="other:word")
 
     def _run_other(self, cmd: str) -> None:
         """One Other word (LairWare OtherCommand, UltimaMisc.c:2262-2510);
@@ -1054,9 +1066,10 @@ class OverworldScreen(BaseScreen):
                 "DIRECT-",
                 callback=lambda d_str: self._talk_direction(d_str, member),
                 single_char=True,
+                tag="talk:direction",
             )
 
-        self.text_log.prompt("Who will Transact-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Who will Transact-", callback=_on_member, single_char=True, tag="talk:member")
 
     def _talk_direction(self, d_str: str, speaker) -> None:
         d = Direction.from_name_or_key(d_str)
@@ -1101,9 +1114,10 @@ class OverworldScreen(BaseScreen):
                 "DIRECT-",
                 callback=lambda d_str: self._unlock_direction(d_str, member),
                 single_char=True,
+                tag="unlock:direction",
             )
 
-        self.text_log.prompt("Unlock- WHOSE KEY-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Unlock- WHOSE KEY-", callback=_on_member, single_char=True, tag="unlock:member")
 
     def _unlock_direction(self, d_str: str, member) -> None:
         d = Direction.from_name_or_key(d_str)
@@ -1172,9 +1186,10 @@ class OverworldScreen(BaseScreen):
                 "CMD:-",
                 callback=lambda phrase: self._yell(member, phrase),
                 allow_empty=False,
+                tag="yell:word",
             )
 
-        self.text_log.prompt("Yell, whom?-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Yell, whom?-", callback=_on_member, single_char=True, tag="yell:member")
 
     def _yell(self, member, phrase: str) -> None:
         """LairWare Yell (UltimaMain.c:2544-2590): EVOCARE, with the Mark of
@@ -1241,7 +1256,7 @@ class OverworldScreen(BaseScreen):
                 self.text_log.add_message("NOT HERE!")
                 self.error_tone()  # NotHere, UltimaMain.c:1336
 
-        self.text_log.prompt("Attack-", callback=_on_dir, single_char=True)
+        self.text_log.prompt("Attack-", callback=_on_dir, single_char=True, tag="attack:direction")
 
     def _step_sound(self, tile) -> None:
         """A step's sound in the original ($710A-$7130): two footstep ticks
@@ -1490,7 +1505,7 @@ class OverworldScreen(BaseScreen):
                 return
             self._fire_cannons(d)
 
-        self.text_log.prompt("Fire DIRECT-", callback=_on_dir, single_char=True)
+        self.text_log.prompt("Fire DIRECT-", callback=_on_dir, single_char=True, tag="fire:direction")
 
     def _fire_cannons(self, direction: Direction) -> None:
         """LairWare Fire (UltimaMain.c:1523-1580): the shot flies up to three
@@ -1633,7 +1648,7 @@ class OverworldScreen(BaseScreen):
         from py_exodus.world import shrine
 
         self.text_log.add_message(shrine.MSG_WHO)
-        self.text_log.prompt(shrine.PROMPT_WHO, callback=self._shrine_who, single_char=True)
+        self.text_log.prompt(shrine.PROMPT_WHO, callback=self._shrine_who, single_char=True, tag="shrine:member")
 
     def _shrine_who(self, ch: str) -> None:
         from py_exodus.world import shrine
@@ -1656,6 +1671,7 @@ class OverworldScreen(BaseScreen):
         self.text_log.prompt(
             shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
             on_cancel=self._shrine_close,
+            tag="shrine:offer",
         )
 
     def _shrine_offer(self, ch: str) -> None:
@@ -1665,6 +1681,7 @@ class OverworldScreen(BaseScreen):
             self.text_log.prompt(
                 shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
                 on_cancel=self._shrine_close,
+                tag="shrine:offer",
             )
             return
         member = self.party.get_member(self.shrine_member or 0)
@@ -1684,6 +1701,7 @@ class OverworldScreen(BaseScreen):
             self.text_log.prompt(
                 shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
                 on_cancel=self._shrine_close,
+                tag="shrine:offer",
             )
             return
         self._shrine_close()

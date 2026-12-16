@@ -162,6 +162,17 @@ class DungeonScreen(BaseScreen):
         """A dungeon's song (C64 $8B29, UltimaDngn.c:93)."""
         return sfx.SONG_DUNGEON
 
+    @property
+    def waiting(self) -> str:
+        state = super().waiting
+        if state != "closed" and (
+            self.stats_panel.inspect_index is not None
+            or self.gem_view_active
+            or self._picture == "timelord"
+        ):
+            return "view"
+        return state
+
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
         # (the wheel is never a dungeon command).
@@ -436,7 +447,8 @@ class DungeonScreen(BaseScreen):
             self._ask_fountain()  # goto fountain
 
         self.text_log.prompt(
-            "A FOUNTAIN, WHO WILL DRINK? -", callback=_on_who, single_char=True
+            "A FOUNTAIN, WHO WILL DRINK? -", callback=_on_who, single_char=True,
+            tag="fountain:member",
         )
 
     def _ask_rod(self) -> None:
@@ -481,7 +493,7 @@ class DungeonScreen(BaseScreen):
 
         self.text_log.prompt(
             "A RED HOT ROD IN THE WALL, WHO WILL TOUCH?-",
-            callback=_on_who, single_char=True,
+            callback=_on_who, single_char=True, tag="rod:member",
         )
 
     def _prompt_other(self) -> None:
@@ -492,7 +504,9 @@ class DungeonScreen(BaseScreen):
         noeffectdat message; pray/search/score delegate to the shared
         py_exodus.special_commands flows.
         """
-        self.text_log.prompt("Other command! CMD:-", callback=self._run_other)
+        self.text_log.prompt(
+            "Other command! CMD:-", callback=self._run_other, tag="other:word"
+        )
 
     def _run_other(self, cmd: str) -> None:
         """One Other word in the dungeon (O, or a yelled word)."""
@@ -544,7 +558,7 @@ class DungeonScreen(BaseScreen):
 
         self.text_log.prompt(
             "Join gold to-", callback=_on_member,
-            single_char=True, on_cancel=self._consume_turn,
+            single_char=True, on_cancel=self._consume_turn, tag="join:member",
         )
 
     def _negate_time(self) -> None:
@@ -557,7 +571,7 @@ class DungeonScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
-            _spent, turn_callback=self._consume_turn,
+            _spent, turn_callback=self._consume_turn, command="negate",
         )
 
     def _peer_gem(self) -> None:
@@ -578,7 +592,7 @@ class DungeonScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Peer at a gem!\nWHO'S GEM-", "gems",
-            _spent, turn_callback=_turn,
+            _spent, turn_callback=_turn, command="peer",
         )
 
     def _open_gem_view(self) -> None:
@@ -623,11 +637,13 @@ class DungeonScreen(BaseScreen):
                     self._run_other(word)
                 self._consume_turn()
 
-            self.text_log.prompt("CMD:-", callback=_on_word, on_cancel=self._consume_turn)
+            self.text_log.prompt(
+                "CMD:-", callback=_on_word, on_cancel=self._consume_turn, tag="yell:word"
+            )
 
         self.text_log.prompt(
             "Yell, whom?-", callback=_on_member,
-            single_char=True, on_cancel=self._consume_turn,
+            single_char=True, on_cancel=self._consume_turn, tag="yell:member",
         )
 
     def _consume_turn(self) -> None:
@@ -700,7 +716,7 @@ class DungeonScreen(BaseScreen):
 
         self.text_log.prompt(
             "PLR TO SEARCH-", callback=_on_who, single_char=True,
-            on_cancel=self._consume_turn,
+            on_cancel=self._consume_turn, tag="get:member",
         )
 
     def _finish_dungeon_chest(self, member) -> None:
@@ -784,7 +800,7 @@ class DungeonScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Ignite a torch\nWHOSE TORCH-", "torches",
-            _spent, turn_callback=self._consume_turn,
+            _spent, turn_callback=self._consume_turn, command="ignite",
         )
 
     def _toggle_music(self) -> None:

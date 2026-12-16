@@ -1288,7 +1288,7 @@ def prompt_cast_party(
                             return
                         _dispatch(target_m, cleric=cleric)
 
-                    text_log.prompt(TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True)
+                    text_log.prompt(TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True, tag="cast:target")
                 elif prompt_spell in PROJECTILE_SPELLS:
                     def _on_dir(d_str: str) -> None:
                         d = Direction.from_name_or_key(d_str)
@@ -1297,7 +1297,7 @@ def prompt_cast_party(
                             return
                         _dispatch(direction=d, cleric=cleric)
 
-                    text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True)
+                    text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True, tag="cast:direction")
                 else:
                     _dispatch(None, cleric=cleric)
 
@@ -1314,4 +1314,4 @@ def prompt_cast_party(
             lambda discipline: ask_letter(text_log, discipline, context, _on_spell, _refuse),
         )
 
-    text_log.prompt(CAST_BY_PROMPT, callback=_on_member, single_char=True)
+    text_log.prompt(CAST_BY_PROMPT, callback=_on_member, single_char=True, tag="cast:member")
