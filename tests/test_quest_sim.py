@@ -618,6 +618,21 @@ def test_a_party_near_death_heals_or_finds_the_means_to(mode):
                 assert first.way == ("hunt_hurt" if stranded else "rest_heal")
 
 
+def test_a_party_near_death_casts_what_it_can_before_it_hunts():
+    """Hungry and broke, the Cleric with magic for a few spells."""
+    for level in (5, 25):
+        for seed in range(10):
+            g = sim.Game(seed, False)
+            for m in g.party.members:
+                m.level, m.max_hp, m.hp, m.food = level, 100 * level + 50, 1, 0
+                m.wisdom = m.intelligence = 50
+            for i in (1, 3):
+                g.party.members[i].hp, g.party.members[i].status = 0, Status.DEAD
+            g.party.members[2].mp, g.party.gold = 40, 0
+            g.at = Spot(SOSARIA, 45, 18)
+            assert g.play(1).lines[0].way == "cast_heal"
+
+
 def test_nothing_in_a_game_is_kept_by_an_address():
     """Python gives the address of a thing that is gone to the next one."""
     source = Path(sim.__file__).read_text(encoding="utf-8")

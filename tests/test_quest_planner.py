@@ -3,6 +3,7 @@ import json
 import math
 import random
 from dataclasses import replace
+from itertools import product
 
 import pytest
 
@@ -538,12 +539,79 @@ def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     assert p.now(v, book) and "raid_short" in ways(p)
 
 
-def near_death(level, food, gold, poisoned=False, dead=(1, 3)):
-    """Who lives has 1 HP; the first is the Cleric. The dead carry nothing."""
+def near_death(level, food, gold, poisoned=False, dead=(1, 3), mp=0, cures=False):
+    """Who lives has 1 HP; the first is the Cleric, with ``mp``. The dead
+    carry nothing."""
     v = view(levels=(level,) * 4, dead=dead, gold=gold, at=Spot(0, 45, 18))
-    v = everyone(v, max_hp=100 * level + 50, food=food, geared=True, max_mp=25)
+    v = everyone(v, max_hp=100 * level + 50, food=food, geared=True, max_mp=40)
     members = [replace(m, hp=1 if m.alive else 0, poisoned=poisoned and m.alive, mp=0, food=food * m.alive) for m in v.members]
-    return replace(v, members=(replace(members[0], can_heal=True), *members[1:]))
+    return replace(v, members=(replace(members[0], mp=mp, can_heal=True, can_cure=cures), *members[1:]))
+
+
+@pytest.mark.parametrize("level", (5, 9, 25))
+def test_the_healing_in_hand_goes_before_a_hunt(t, c, level):
+    """With 40 MP, no food and no gold the Cleric casts; it hunted at 1 HP,
+    as that was fewer steps. With the magic out there is only the hunt."""
+    v, book = near_death(level, food=0, gold=0, mp=40), no_fountains()
+    p = Planner(t, c)
+    assert p.now(v, book).way == "cast_heal"
+    v = replace(v, members=(replace(v.members[0], mp=9), *v.members[1:]))
+    p.over("done", v, book, 30)
+    assert p.now(v, book).way == "hunt_hurt"
+
+
+@pytest.mark.parametrize("level", (5, 9, 25))
+@pytest.mark.parametrize(
+    "food, heals, first, then",
+    (
+        (40, True, ("cast_cure", "cast_heal"), "rest_heal"),
+        (0, True, ("cast_cure", "cast_heal"), "hunt_hurt"),
+        (40, False, ("cast_cure",), "rest_heal"),  # no class of the game, but it is not stranded
+    ),
+)
+def test_the_cure_in_hand_goes_before_a_hunt(t, c, level, food, heals, first, then):
+    """With food it can rest once cured, and was never stranded."""
+    v, book = near_death(level, food, gold=0, poisoned=True, mp=40, cures=True), no_fountains()
+    v = replace(v, members=(replace(v.members[0], can_heal=heals), *v.members[1:]))
+    p = Planner(t, c)
+    assert p.now(v, book).way in first
+    v = everyone(v, poisoned=False)
+    v = replace(v, members=(replace(v.members[0], mp=5), *v.members[1:]))
+    p.over("done", v, book, 10)
+    assert p.now(v, book).way == then
+
+
+@pytest.mark.parametrize("walkthrough", (True, False))
+@pytest.mark.parametrize("cures", (True, False))
+def test_who_can_cast_does_not_hunt_near_death(t, c, walkthrough, cures):
+    """A ration or so short of a rest it may still go and sell gear."""
+    for level, food, gold, dead, poisoned in product(
+        (1, 5, 9, 25), (0, 24, 40), (0, 10, 99, 200), ((), (1, 3), (1, 2, 3)), (True, False)
+    ):
+        e = Planner(t, c).now(
+            near_death(level, food, gold, poisoned, dead, mp=40, cures=cures),
+            no_fountains() if walkthrough else discovery_book(),
+        )
+        assert e.emergency in ("dying", "poisoned") and e.out, (level, food, gold, dead)
+        assert e.way not in ("hunt", "hunt_hurt"), (level, food, gold, dead)
+
+
+@pytest.mark.parametrize("walkthrough", (True, False))
+@pytest.mark.parametrize("cures", (True, False))
+@pytest.mark.parametrize("level", (5, 25))
+def test_a_cast_that_fails_leaves_something_to_do(t, c, walkthrough, cures, level):
+    """It fails with the magic still there, so the party is not stranded;
+    and whatever else it tries fails as well, until it hunts. It may try to
+    sell gear in every town, and cast again in each."""
+    v = near_death(level, food=0, gold=0, poisoned=cures, mp=40, cures=cures)
+    book, p, done = no_fountains() if walkthrough else discovery_book(), Planner(t, c), []
+    while "hunt" not in done:
+        e = p.now(v, book)
+        assert e is not None and e.out and len(done) < 20, done
+        done.append(e.way)
+        v = replace(v, at=e.spot or v.at)
+        p.over("failed", v, book, 10)
+    assert {"cast_cure", "cast_heal"} & set(done)
 
 
 @pytest.mark.parametrize("level", (5, 25))
@@ -583,7 +651,8 @@ def no_fountains(book=None):
 def test_a_party_near_death_always_has_something_to_do(t, c, walkthrough, poisoned, dead):
     """Hurt, so no hunt; no rest, for want of food and a cure; no food and no
     cure for want of gold; and gold is hunted for. The way out is the tree's,
-    for the emergency, and not the last resort. Nothing to sell, no fountain."""
+    for the emergency, and not the last resort. Nothing to sell, no fountain,
+    no magic left."""
     gold_ways = tuple(w for w in t.needs["gold"].ways if w != "sell")
     t = replace(t, needs={**t.needs, "gold": replace(t.needs["gold"], ways=gold_ways)})
     for level in (1, 5, 25):

@@ -127,14 +127,19 @@ def share_gain(view: View) -> int:
 #: What a rest wants: this much food each, and nobody poisoned, at this much
 #: gold a cure. (Food costs 1.)
 STRANDED_FOOD, STRANDED_CURE = 25, 100
+#: The magic one heal and one cure take.
+STRANDED_HEAL_MP, STRANDED_CURE_MP = 10, 35
 
 
 def stranded(view: View) -> bool:
-    """The party can neither rest nor pay for what a rest wants, and has no
-    food to share out."""
+    """The party can neither rest nor pay for what a rest wants, has no food
+    to share out and no magic in hand for a heal. A cure it can cast costs it
+    nothing."""
     living = [m for m in view.members if m.alive]
-    fee = sum(max(0, STRANDED_FOOD - m.food) for m in living) + STRANDED_CURE * any(m.poisoned for m in living)
-    return share_gain(view) < SHARE_GAIN and fee > view.gold
+    if share_gain(view) >= SHARE_GAIN or any(m.can_heal and m.mp >= STRANDED_HEAL_MP for m in living):
+        return False
+    pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= STRANDED_CURE_MP for m in living)
+    return sum(max(0, STRANDED_FOOD - m.food) for m in living) + STRANDED_CURE * pays > view.gold
 
 
 # Party measures: view -> units.

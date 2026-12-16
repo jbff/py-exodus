@@ -6,11 +6,11 @@ import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
-from py_exodus.constants import Spell
+from py_exodus.constants import Profession, Spell
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
-from py_exodus.quest.view import CARDS, STRANDED_CURE, STRANDED_FOOD, Spot, Test, measure
+from py_exodus.quest.view import CARDS, STRANDED_CURE, STRANDED_CURE_MP, STRANDED_FOOD, STRANDED_HEAL_MP, Spot, Test, measure
 from tests.quest_helpers import discovery_book, view
 
 
@@ -136,6 +136,27 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
         v = replace(v, members=(replace(v.members[0], poisoned=poisoned), *v.members[1:]))
         assert measure(v, stranded) == is_so, (food, gold, poisoned)
     assert not measure(view(food=(0, 60, 60, 60), gold=0), stranded)  # it shares first
+    assert (STRANDED_HEAL_MP, STRANDED_CURE_MP) == tuple(t.needs[n].test.at_least for n in ("heal_mp", "cure_mp"))
+
+
+def test_who_can_cast_a_heal_or_a_cure_it_needs_is_not_stranded(t):
+    for can, mp, food, poisoned, alive, is_so in (
+        ("can_heal", 10, 0, False, True, False), ("can_heal", 9, 0, False, True, True),
+        ("can_heal", 10, 0, True, True, False), ("can_heal", 99, 0, False, False, True),
+        ("can_cure", 35, 25, True, True, False), ("can_cure", 34, 25, True, True, True),
+        ("can_cure", 35, 0, True, True, True),  # cured, it is hungry still
+        ("can_cure", 99, 25, True, False, True),
+    ):  # fmt: skip
+        v = view(food=(food,) * 4, gold=0)
+        caster = replace(v.members[0], mp=mp, max_mp=99, alive=alive, **{can: True})
+        v = replace(v, members=(caster, replace(v.members[1], poisoned=poisoned), *v.members[2:]))
+        assert measure(v, t.needs["stranded"].test) == is_so, (can, mp, food, poisoned, alive)
+
+
+def test_whoever_can_cure_can_heal_for_less():
+    """So a party with the magic for a cure is never stranded."""
+    assert Spell.SANCTU.cost < Spell.ALCORT.cost
+    assert all(Spell.SANCTU.can_cast(p) for p in Profession if Spell.ALCORT.can_cast(p))
 
 
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
