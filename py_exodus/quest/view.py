@@ -32,8 +32,10 @@ class Member:
     max_mp: int
     food: int
     alive: bool = True
+    ashes: bool = False  # not alive, and past a resurrection
     poisoned: bool = False
     ready_to_rise: bool = False
+    held_back: bool = False  # has earned a level, and wants the Mark of Kings for it
     geared: bool = False
     can_heal: bool = False
     can_cure: bool = False
@@ -93,11 +95,14 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "mp": lambda m, n: m.mp,
     "food": lambda m, n: m.food,
     "alive": lambda m, n: int(m.alive),
+    "body": lambda m, n: int(not m.alive and not m.ashes),
     "cured": lambda m, n: int(not m.poisoned),
     "exotics": lambda m, n: int(m.exotics),
     "geared": lambda m, n: int(m.geared),
     "stats": lambda m, n: int(m.stats_short == 0),
     "rise_seen": lambda m, n: int(m.ready_to_rise),
+    "held_back": lambda m, n: int(m.held_back),
+    "risen": lambda m, n: int(not m.ready_to_rise),
     "can_heal": lambda m, n: int(m.alive and m.can_heal),
     "can_cure": lambda m, n: int(m.alive and m.can_cure),
     "can_raise": lambda m, n: int(m.alive and m.can_raise),

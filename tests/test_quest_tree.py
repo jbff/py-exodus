@@ -8,10 +8,10 @@ from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
 from py_exodus.constants import Spell
 from py_exodus.quest import costs, fill, tree
-from py_exodus.quest.book import FACTS, SPOT_KINDS, Book
+from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, Spot, Test, measure
-from tests.quest_helpers import view
+from tests.quest_helpers import discovery_book, view
 
 
 @pytest.fixture(scope="module")
@@ -35,6 +35,7 @@ def test_the_tree_loads_and_reaches_the_end(t):
 
 def test_the_quest_goes_in_this_order(t):
     assert t.ways["enter_castle"].needs == (
+        Ask("risen"),
         Ask("geared"),
         Ask("level", 5, "all_but_one"),
         Ask("mark:kings"),
@@ -43,7 +44,7 @@ def test_the_quest_goes_in_this_order(t):
         Ask("mark:force"),
         Ask("mark:snake"),
         Ask("stats"),
-        Ask("level", 25, "everyone"),
+        Ask("top_level"),
         Ask("card:love"),
         Ask("card:sol"),
         Ask("card:moons"),
@@ -54,35 +55,45 @@ def test_the_quest_goes_in_this_order(t):
 
 
 ALIVE = Ask("alive", 1, "everyone")
+RISEN = Ask("risen")
 LEVEL_5 = Ask("level", 5, "all_but_one")
 DEEP = (
     ("marks_dungeons",),
     (Ask("mark:kings"), Ask("level", 9, "living")),
-    (ALIVE, Ask("torches", 30), Ask("food", 100, "living"), Ask("hp", 100, "living"), Ask("healers_mp", 20, "living")),
+    (ALIVE, Ask("torches", 30), Ask("hp", 100, "living"), Ask("healers_mp", 20, "living"), Ask("food", 100, "living")),
 )
+BY_SEA = (DEEP[0], (*DEEP[1], Ask("ship")), DEEP[2])  # the only dungeon out of reach on foot
 AMBROSIA = (
     ("ambrosia", "whirlpool", "shrines", "search"),
     (Ask("mark:kings"), Ask("max_hp", 450, "living"), Ask("ship")),
-    (ALIVE, Ask("food", 150, "living"), Ask("keys", 8)),
+    (ALIVE, Ask("keys", 8), Ask("food", 150, "living")),
 )
-FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("food", 150, "living"), Ask("gold", 4500), Ask("keys", 8)))
+FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys", 8), Ask("food", 150, "living")))
 
 
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches", 10), Ask("food", 100, "living"), Ask("hp", 70, "living")))),
+        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches", 10), Ask("hp", 70, "living"), Ask("food", 100, "living")))),
         ("touch_kings", (("mark_kings",), (Ask("geared"), LEVEL_5), (ALIVE, Ask("torches", 10), Ask("food", 100, "living")))),
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
-        ("touch_snake", DEEP),
+        ("touch_snake", BY_SEA),
         ("dig", (("exotics", "dig", "dig_isles"), (Ask("mark:kings"), Ask("ship")), (ALIVE, Ask("food", 100, "living")))),
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", FOR_STATS),
-        ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
-        ("ask_lord_british", ((), (Ask("level", 5, "any"),), ())),
+        ("dawn_wizard", (("dawn",), (RISEN, Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
+        ("ask_lord_british", ((), (Ask("level", 5, "any"), Ask("held_back")), ())),
         ("capture", ((), (LEVEL_5,), (ALIVE,))),
         ("see_lord_british", ((), (Ask("experience"),), ())),
+        ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
+        ("talk", ((), (), ())),
+        ("talk_locked", ((), (Ask("level", 5, "all_but_two"),), (Ask("gold", 100), Ask("keys", 2)))),
+        ("oracle_line", ((), (), (Ask("gold", 800), Ask("keys", 1)))),
+        ("pray", (("pray", "circle"), (), ())),
+        ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
+        ("explore_sea", ((), (RISEN, Ask("ship")), (ALIVE, Ask("food", 100, "living")))),
+        ("search_depths", ((), (RISEN, *DEEP[1][1:]), DEEP[2])),
     ],
 )
 def test_the_gates(t, way, gates):
@@ -93,7 +104,7 @@ def test_the_gates(t, way, gates):
 def test_setting_out_wants_everything(t):
     w = t.ways["set_out"]
     assert w.knows == ("snake", "invoke", "evocare") and w.yields == ("at_castle",)
-    quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("geared", "at_castle") and a != LEVEL_5]
+    quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("risen", "geared", "at_castle") and a != LEVEL_5]
     assert list(w.needs) == quest + [Ask("ship")]
     assert w.pack == (ALIVE, Ask("food", 200, "living"))
 
@@ -110,16 +121,26 @@ def test_the_cards_come_with_the_stats(t):
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
     for w in (
         "raid", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig", "ambrosia_cards",
-        "ambrosia_stats", "search_dungeon", "set_out", "capture", "dawn_wizard",
+        "ambrosia_stats", "search_dungeon", "search_depths", "explore_sea", "set_out", "capture", "dawn_wizard",
     ):
         assert ALIVE in t.ways[w].pack, w
     for w in ("hunt", "pay_raise", "cast_raise", "grocer", "fountain", "rest"):
         assert "alive" not in [a.need for a in t.ways[w].pack], w
 
 
-def test_the_fountains_must_be_near_and_are_free(t):
+def test_earned_levels_are_fetched_before_a_risky_trip_to_find_out_more(t):
+    """The quest is looked at again only when nothing waits. A discovery party
+    that was looking for the dig sites stayed at level 10 for 118,000 steps
+    with the experience for level 60, and died."""
+    risky = {w for w in t.needs["learn"].ways if ALIVE in t.ways[w].pack}
+    assert risky == {"explore_sea", "search_dungeon", "search_depths", "dawn_wizard"}
+    assert {w.id for w in t.ways.values() if RISEN in w.needs} == risky | {"enter_castle"}
+
+
+def test_the_fountains_must_be_near_and_want_a_light(t):
+    """They are in dungeons: without a torch the dark sends the party out again."""
     for w in ("fountain", "cure_fountain"):
-        assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == (60, (Ask("dungeon_open"),), ())
+        assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == (60, (Ask("dungeon_open"),), (Ask("torches", 1),))
     assert [w.id for w in t.ways.values() if w.near is not None] == ["fountain", "cure_fountain"]
 
 
@@ -134,7 +155,7 @@ def test_a_cast_asks_the_spells_real_cost(t):
 
 def test_what_is_bought_is_paid_in_gold(t):
     fixed = {
-        "pay_heal": 200, "pay_cure": 100, "pay_raise": 500, "pub_line": 150, "oracle_line": 800, "bribe": 100,
+        "pay_heal": 200, "pay_cure": 100, "pay_raise": 500, "pay_recall": 900, "pub_line": 150, "oracle_line": 800, "bribe": 100,
     }
     for way, gold in fixed.items():
         assert Ask("gold", gold) in t.ways[way].pack, way
@@ -151,7 +172,7 @@ def test_a_price_by_the_piece_names_the_thing_bought(t):
 
 def test_what_is_met_in_pieces_is_counted_as_the_cost_table_does(t):
     assert {n.id: (n.counted, n.piece) for n in t.needs.values() if n.counted} == {
-        "gold": ("gold", 1), "experience": ("exp", 100),
+        "gold": ("gold", 1), "experience": ("exp", 100), "hp": ("healed", 1),
     }  # fmt: skip
     outcomes = costs.load().outcomes
     for need in t.needs.values():
@@ -251,7 +272,7 @@ def test_the_facts_are_the_notebooks():
 
 
 def test_every_spot_the_walkthrough_fills_has_a_known_kind(full):
-    assert set(full.to_dict()["spots"]) == set(SPOT_KINDS) - {"untalked"}
+    assert set(full.to_dict()["spots"]) == set(SPOT_KINDS) - set(OPEN_KINDS)
 
 
 # --- every need can be reached -------------------------------------------------
@@ -284,15 +305,6 @@ def _reach(t, v, book, need, path=()):
     return None
 
 
-def _discovery_book():
-    book = Book()
-    book.add("town", Spot(0, 45, 18))
-    book.add("lord_british", Spot(1, 32, 15))
-    book.add("town", Spot(0, 46, 19))
-    book.add("untalked", Spot(0, 46, 19))
-    return book
-
-
 PARTIES = {
     "new": dict(gold=600),
     "one dead, no money": dict(dead=(0,), gold=0),
@@ -306,11 +318,11 @@ PARTIES = {
 def test_every_need_can_be_reached(t, full, party, walkthrough):
     """None of these parties has a caster."""
     v = view(**PARTIES[party])
-    book = full if walkthrough else _discovery_book()
+    book = full if walkthrough else discovery_book()
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            assert need.id == "dungeon_open" or not measure(v, need.test), need.id
+            assert need.id in ("dungeon_open", "body") or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id), need.id
 
@@ -333,10 +345,11 @@ def _poisoned(v):
 )
 def test_the_poisoned_and_the_starving_do_not_just_rest(t, full, v, walkthrough):
     """Broke as well, and with no caster."""
-    book = full if walkthrough else _discovery_book()
+    book = full if walkthrough else discovery_book()
     assert _open(t, view(hp=(30,) * 4), book, "rest") == ["rest"]
     chain = _open(t, v, book, "rest")
-    assert chain and chain[-1] == "hunt" and len(chain) > 1
+    # Hunting for the gold, or asking where there is a shop.
+    assert chain and chain[-1] == ("hunt" if walkthrough else "talk") and len(chain) > 1
     for need in t.needs.values():
         if need.ways:
             assert _reach(t, v, book, need.id), need.id
@@ -346,28 +359,48 @@ def test_the_poisoned_and_the_starving_do_not_just_rest(t, full, v, walkthrough)
 def test_a_caster_out_of_mp_rests_then_casts(t, full, craft):
     v = view()
     v = replace(v, members=(replace(v.members[0], max_mp=70, **{f"can_{craft}": True}), *v.members[1:]))
+    if craft == "raise":
+        v = replace(v, members=(*v.members[:3], replace(v.members[3], alive=False)))
     way = t.ways[f"cast_{craft}"]
-    assert [measure(v, t.test_of(a)) for a in way.needs + way.pack] == [True, False]
+    assert [measure(v, t.test_of(a)) for a in way.needs + way.pack] == [True] * len(way.needs) + [False]
     assert _open(t, v, full, way.id) == [way.id, "rest"]
 
 
 def test_the_dead_are_raised_with_hunted_gold(t, full):
     v = view(dead=(0,), gold=0)
-    assert _reach(t, v, full, "alive") == ["pay_raise", "hunt"]
+    chain = _reach(t, v, full, "alive")
+    assert chain[0] == "pay_raise" and chain[-1] == "hunt"
 
 
-def test_a_discovery_party_hunts_until_it_can_look_around(t):
-    v = view(gold=600)
-    assert _reach(t, v, _discovery_book(), "geared")[-1] == "hunt"
-    v = view(levels=(3, 3, 1, 1), gold=600)
-    assert _reach(t, v, _discovery_book(), "geared") == ["buy_gear", "talk"]
+def test_ashes_take_a_recall_which_is_dearer(t):
+    """A resurrection does nothing for ashes; parties cast it and offered
+    the healer its 500 gold for good."""
+    assert t.needs["alive"].ways == ("cast_raise", "pay_raise", "pay_recall")
+    assert Ask("body") in t.ways["cast_raise"].needs and t.ways["pay_raise"].needs == (Ask("body"),)
+    assert t.ways["pay_recall"].needs == () and t.ways["pay_recall"].pack == (Ask("gold", 900),)
+    prices = costs.load().prices
+    assert (prices["raise"], prices["ashes"]) == (500, 900)
+
+
+def test_a_discovery_party_talks_first(t):
+    """In a town it is safe at any level, and that is where the grocers are."""
+    assert _reach(t, view(gold=600), discovery_book(), "geared") == ["buy_gear", "talk"]
+
+
+def test_lord_british_is_asked_by_one_he_turns_down(t):
+    """He names the Mark to a member past level 4 who has earned the next
+    level, and to nobody else."""
+    v = view(levels=(5,) * 4)
+    assert _open(t, v, discovery_book(), "ask_lord_british") == ["ask_lord_british", "hunt"]
+    v = replace(v, members=(replace(v.members[0], held_back=True), *v.members[1:]))
+    assert _open(t, v, discovery_book(), "ask_lord_british") == ["ask_lord_british"]
 
 
 def test_learning_of_the_mark_of_kings_never_waits_on_experience(t):
     """Past level 4 nobody rises without the Mark, so experience (and any
     higher level) can't be had until the party has learned where it is."""
     v = view(levels=(5,) * 4, gold=600)
-    book = _discovery_book()
+    book = discovery_book()
     book.learn("dawn")
     book.add("dawn", Spot(0, 37, 53))
     stuck = replace(t, needs={**t.needs, "experience": replace(t.needs["experience"], ways=())})
@@ -375,13 +408,43 @@ def test_learning_of_the_mark_of_kings_never_waits_on_experience(t):
     def open_ways(tr):
         return {w for w in tr.needs["learn"].ways if _open(tr, v, book, w, ("enter_castle", "touch_kings"))}
 
-    assert open_ways(t) == open_ways(stuck)
+    assert open_ways(t) - {"search_depths"} == open_ways(stuck)  # those are for level 9
     assert {"talk", "explore", "ask_lord_british"} <= open_ways(t)
     assert "dawn_wizard" not in open_ways(t)
 
 
 def test_asking_lord_british_only_teaches(t):
     assert t.ways["ask_lord_british"].yields == ("learn",)
+
+
+def test_the_highest_level_waits_for_the_mark_of_kings(t):
+    """Not experience first: nobody past level 4 can have any without it."""
+    assert t.needs["top_level"].ways == ("rise",) and t.needs["top_level"].test == Test("level", 25, "everyone")
+    assert [a.need for a in t.ways["rise"].needs] == ["mark:kings", "experience"]
+    assert Ask("level", 25, "everyone") not in [a for w in t.ways.values() for a in w.needs]
+
+
+def test_levels_earned_are_fetched(t):
+    test = t.needs["risen"].test
+    for n, met in ((0, True), (1, True), (2, False)):  # one alone is not worth the walk
+        members = tuple(replace(m, ready_to_rise=i < n) for i, m in enumerate(view().members))
+        assert measure(replace(view(), members=members), test) == met
+
+
+def test_food_is_packed_last_where_there_is_more_to_fetch(t):
+    """Every other errand eats it: packed sooner, it is fetched twice."""
+    for w in t.ways.values():
+        needs = [a.need for a in w.pack]
+        if "food" in needs:
+            assert needs[-1] == "food", w.id
+
+
+def test_every_way_to_learn_at_a_place_stops_when_there_is_no_more_to_learn(t):
+    """``explore``, ``search_dungeon`` and the rest are done at kinds of place
+    that are crossed off. The others are crossed off as shops, or are Dawn."""
+    ways = {w: t.ways[w].spot for w in t.needs["learn"].ways}
+    assert {w for w, spot in ways.items() if spot not in OPEN_KINDS} == {"pub_line", "oracle_line", "pray", "dawn_wizard"}
+    assert set(ways.values()) >= set(OPEN_KINDS)
 
 
 # --- what the loader refuses ---------------------------------------------------

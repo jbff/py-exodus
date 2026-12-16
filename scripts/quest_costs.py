@@ -85,7 +85,40 @@ ESTIMATES = {
     "leave": 4, "rest": 40, "search_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150,
     "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "mark": 600,
-    "fight": 12,
+    "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,
+}
+#: What one outing heals, in hundredths of a member's HP, added up over the
+#: members, by band: worked out from the game's rules, not measured. The
+#: healer's magic is taken as 25, 25, 60 and 99, HP as 300, 750, 1400, 2200.
+#: cast_heal: SANCTU (10 magic, 11-30 HP) or SANCTU MANI (50, 21-100) until the
+#: magic is out; its steps are the spells and the turns, one a point, that
+#: bring the magic back. rest_heal: a SANCTU every ten turns, as the magic
+#: comes. A healer's 200 gold heals one member, a fountain all four.
+HEALED = {
+    "cast_heal": (14, 5, 6, 6), "rest_heal": (130, 52, 28, 18), "town": (100,) * 4, "fountain": (400,) * 4,
+}
+#: For the game on paper (py_exodus/quest/sim.py) only. ``hurt`` and ``died``
+#: are by band, per 1000 outings of a ``risky`` key; the rest per 1000 tries.
+PAPER = {
+    "note": "Guesses for the game on paper (py_exodus/quest/sim.py); the planner never reads them. All are "
+    "in 1000. hurt and died, by band: risky outings in which one member loses half to nearly all of the HP, "
+    "or dies; died is the least, where the outcome above says less. In 60 recorded walkthrough games "
+    "(2026-12-09) someone fell below a quarter in 0 to 31 outings in 1000, and died in 0 to 2. road: the same "
+    "for 100 steps of walking (recorded: 0 to 2, and 0 to 0.5). weakened: times as likely with someone dead. follows: each of the others "
+    "dies with the first. fails: tries that come to nothing (talk: one person not reached). castle: the "
+    "last visit, besides its fails, which drive the party back.",
+    "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "search_dungeon"],
+    "hurt": [10, 10, 30, 30],
+    "died": [4, 3, 2, 2],
+    "road_hurt": 5,
+    "road_died": 0.5,
+    "weakened": 3,
+    "follows": 250,
+    "fails": {
+        "ambrosia": 100, "capture": 500, "castle": 250, "dawn": 250, "dawn_found": 900, "dig": 100,
+        "explore": 400, "mark": 100, "raid": 100, "set_out": 150, "talk": 300,
+    },
+    "castle": {"hurt": 500, "died": 200, "wiped": 50},
 }
 KEYS = tuple(sorted({*ESTIMATES, "sell"}))
 OUTCOME_FIELDS = ("gold", "food", "hp", "exp", "poisoned", "died")
@@ -359,7 +392,8 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
                 src = {"steps": 2 * hunt["steps"], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
                 from_disc = False
             else:
-                src = {"steps": ESTIMATES[key], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
+                steps = ESTIMATES[key]
+                src = {"steps": steps if isinstance(steps, int) else steps[b], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
                 from_disc = False
             entry: dict = {"steps": src["steps"], "n": n}
             if n < MIN_SAMPLES:
@@ -367,7 +401,7 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
             if from_disc:
                 entry["from"] = "discovery"
             do.setdefault(key, {})[LABELS[b]] = entry
-            outcome.setdefault(key, {})[LABELS[b]] = dict(src["outcome"])
+            outcome.setdefault(key, {})[LABELS[b]] = {**src["outcome"], "healed": HEALED.get(key, (0,) * 4)[b]}
             rows[(key, b)] = src
     for key in RISKY:  # poisoned and died: discovery's, in every band, as a pair
         good = [b for b in range(len(BANDS)) if n_of(md, key, b) >= MIN_SAMPLES]
@@ -500,6 +534,9 @@ NOTE = (
     "of each stretch between two gains shared among the fights in it and "
     "credited to the outing each was fought in (raid, mark, hunt, explore, "
     "search_dungeon, and the fight itself; towns and the rest get 0); "
+    "healed what one brings to a party that is there to be healed, in "
+    "hundredths of a member's HP summed over the members, worked out from the "
+    "game's rules (HEALED in the script); "
     "poisoned and died are outings in 1000 in which someone was newly "
     "poisoned or died, for hunt, raid and mark taken from discovery games "
     "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
@@ -531,6 +568,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "prices": prices(),
         "gates": gates(),
         "travel": TRAVEL,
+        "paper": PAPER,
     }
     return data, "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
 

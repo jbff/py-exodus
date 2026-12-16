@@ -19,16 +19,26 @@ FACTS = (
     "whirlpool", "shrines", "search", "snake", "invoke", "pray", "circle", "evocare", "insert",
     "card_names", "time_lord", "time_dungeon", "card_order", "dawn_where",
 )
-#: Every kind of spot. ``untalked`` is a town the party knows and has not
-#: talked its way through; ``castle`` is the Castle of Death.
+#: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
+#: of Light.
 SPOT_KINDS = (
-    "town", "untalked", "dungeon", "castle", "dawn", "lord_british", "time_lord",
+    "town", "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
     "shrine:love", "shrine:sol", "shrine:moons", "shrine:death",
     "dig", "serpent", "whirlpool",
+    "untalked", "locked", "unasked", "unseen", "unseen_sea", "unsearched", "undelved",
 )  # fmt: skip
+#: Those where there is still something to find out, each crossed off when
+#: there is not; the walkthrough has none. ``untalked`` is a town the party
+#: knows and has not talked its way through, ``locked`` one where those left
+#: are behind locked doors, ``unasked`` Lord British until the Mark of Kings
+#: is known, whoever tells of it. ``unseen`` is a part of Sosaria not looked
+#: over yet, ``unseen_sea`` the same for what only a ship gets to.
+#: ``unsearched`` is a dungeon whose top three levels have not all been looked
+#: over, ``undelved`` the same of the five below.
+OPEN_KINDS = SPOT_KINDS[SPOT_KINDS.index("untalked"):]
 
 
 class Book:

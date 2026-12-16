@@ -382,7 +382,8 @@ class Planner:
         None if it is closed or costs ``limit`` or more. ``keep`` is the
         spot it already has."""
         look = self._look_at(way)
-        if look is None or way.id in path:
+        # To learn something first in order to learn: that would do by itself.
+        if look is None or way.id in path or (ask.need == LEARN.need and LEARN in look.needs):
             return None
         spot, steps = look.spot, look.steps
         if keep in look.free:

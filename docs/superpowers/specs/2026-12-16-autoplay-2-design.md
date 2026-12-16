@@ -195,6 +195,18 @@ Starting values come from today's numbers. The user expects this to be the hard 
 
 Gates are data in the tree, so changing one means changing a number, and a set of games says whether it helped.
 
+Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
+
+- **What time uses up is packed last:** food after torches, gold, keys, HP and MP. Packed sooner, it is eaten while the rest is fetched, and fetched again.
+- **Every fountain trip packs a torch,** and the Mark of the Snake wants a ship: its dungeon is reached only by sea.
+- **Levels past 5 wait for the Mark of Kings** ("the highest level"), not for experience, which nobody can use without it.
+- **Levels earned are fetched** once two members are ready: first on the quest, and before every risky trip to find out more, since the quest is looked at again only when nothing waits.
+- **Healing is counted by how much one outing heals.** A rest and a spell no longer look as good as a fountain.
+- **Ashes are not a body.** A resurrection, cast or paid for, wants a body; a recall from ashes costs 900 gold.
+- **Lord British is asked about the Mark** once a member past level 4 has earned a level he will not give; he says nothing of it sooner.
+- **Talking in a town has no level gate,** as that is where the grocers are found. Those behind locked doors are a trip of their own: level 5, two keys, 100 gold.
+- **Finding out has an end.** Each place there is something to learn is crossed off when there is no more: towns, locked rooms, Lord British, parts of Sosaria by land and by ship, the top three levels of a dungeon (level 3) and the five below (level 9). Whoever fills the notebook must write these down.
+
 ## 6. The tree file
 
 The tree is one data file. Each node has an id, a label, a sentence about it, what it needs (all of these, any one of those), its sort (earned, packed or learned) and its gates. It starts from the 51 boxes of the published quest tree, plus the strength and supply nodes.

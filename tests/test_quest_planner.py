@@ -12,7 +12,7 @@ from py_exodus.quest.book import FACTS, Book
 from py_exodus.quest.planner import Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
-from tests.quest_helpers import everyone, outcome, play, view
+from tests.quest_helpers import discovery_book, everyone, outcome, play, view
 
 YEW = 4
 FAWN = 7
@@ -59,15 +59,6 @@ def seafarer(**kw):
 
 def poisoned(v):
     return replace(v, members=(replace(v.members[0], poisoned=True), *v.members[1:]))
-
-
-def discovery_book():
-    book = Book()
-    book.add("town", Spot(0, 45, 18))
-    book.add("lord_british", Spot(1, 32, 15))
-    book.add("town", Spot(0, 46, 19))
-    book.add("untalked", Spot(0, 46, 19))
-    return book
 
 
 # --- which need, and which way ------------------------------------------------
@@ -212,10 +203,10 @@ def costing(c, **do):
 def test_a_waiting_errands_gold_is_not_spent_by_another(t, c, full):
     """The keys' 400 are in hand. The rest before the trip, made to want
     torches here, turns out dearer than it was: it may not have them."""
-    fire, rest = t.ways["touch_fire"], t.ways["rest"]
+    fire, rest = t.ways["touch_fire"], t.ways["rest_heal"]
     more = {
         "touch_fire": replace(fire, pack=(*fire.pack, Ask("keys", 8))),
-        "rest": replace(rest, pack=(*rest.pack, Ask("torches", 40))),
+        "rest_heal": replace(rest, pack=(*rest.pack, Ask("torches", 40))),
     }
     p = Planner(replace(t, ways={**t.ways, **more}), costing(c, town=1000))
     v = replace(hurt_by_a_fountain(), at=Spot(0, 49, 34), gold=460, keys=0)
@@ -223,11 +214,11 @@ def test_a_waiting_errands_gold_is_not_spent_by_another(t, c, full):
     for s in book.spots("fountain:heal"):
         book.cross_off("fountain:heal", s)
     p.now(v, book)
-    assert ways(p) == ["touch_fire", "rest", "buy_torches"] and p.errands[0].set_aside == 400
+    assert ways(p) == ["touch_fire", "rest_heal", "buy_torches"] and p.errands[0].set_aside == 400
     v = replace(v, torches=20)
     p.over("done", v, book, 100)
     p.now(v, book)
-    assert ways(p)[:2] == ["touch_fire", "rest"] and p.errands[2].need == "gold"
+    assert ways(p)[:2] == ["touch_fire", "rest_heal"] and p.errands[2].need == "gold"
     # An emergency may spend it.
     e = p.now(everyone(v, food=10), book)
     assert (e.way, e.out, e.emergency) == ("grocer", True, "starving")
@@ -359,7 +350,7 @@ def test_the_last_cards_need_no_gold(p, full):
 def test_the_last_cards_wait_for_level_25(p, full):
     v = replace(everyone(seafarer(), stats_short=0), cards=frozenset({"love"}))
     p.now(v, full)
-    assert p.errands[0].need == "level"
+    assert p.errands[0].need == "top_level"
 
 
 def test_what_is_packed_is_checked_once(p, full):
@@ -370,6 +361,22 @@ def test_what_is_packed_is_checked_once(p, full):
     used = replace(everyone(v, hp=400, food=40), gold=0, keys=0, at=Spot(AMBROSIA, 30, 30))
     p.tick(50)
     assert p.now(used, full) is e and e.spent == 50
+
+
+def ashes(v, *who):
+    return replace(v, members=tuple(replace(m, ashes=i in who) for i, m in enumerate(v.members)))
+
+
+def test_ashes_are_recalled_and_the_dead_raised_first(p, t, c, full):
+    """With 600 gold a body is raised; ashes wait for 900."""
+    at = dict(at=Spot(0, *c.gate(full.spots("healer")[0])))
+    assert p.now(view(dead=(0,), gold=600, **at), full).way == "pay_raise"
+    both = ashes(view(dead=(0, 1), gold=1000, **at), 1)
+    assert Planner(t, c).now(both, full).way == "pay_raise"
+    q = Planner(t, c)
+    q.now(ashes(view(dead=(1,), gold=600, **at), 1), full)
+    assert ways(q) == ["pay_recall", "hunt"]
+    assert Planner(t, c).now(ashes(view(dead=(1,), gold=900, **at), 1), full).way == "pay_recall"
 
 
 # --- failing --------------------------------------------------------------------
@@ -391,18 +398,18 @@ def test_a_failed_way_rests_until_something_changes(t, c):
         p = Planner(t, c)
         assert p.now(v, book).way == "fountain"
         p.over("failed", v, book, 10)
-        assert p.now(v, book).way == "rest"
+        assert p.now(v, book).way == "rest_heal"
         p.tick(steps)
         if learned:
             book.add("town", learned)
         p.errands.clear()
         return p.now(view, book).way
 
-    assert after() == "rest"
-    assert after(steps=159) == "rest"
+    assert after() == "rest_heal"
+    assert after(steps=159) == "rest_heal"
     assert after(steps=160) == "fountain"
     assert after(learned=Spot(0, 1, 1)) == "fountain"
-    assert after(replace(v, gold=499)) == "rest"
+    assert after(replace(v, gold=499)) == "pay_heal"
     assert after(replace(v, gold=500)) == "fountain"
     assert after(everyone(v, level=10)) == "fountain"
 
@@ -561,7 +568,7 @@ def test_a_waiting_way_that_closed_is_not_offered_again_on_the_spot(t, c, full, 
     """The rest before the trip, made to want torches here, costs more than
     it was given, and no gold can be earned. The trip goes on without it, but
     it is open again a step away."""
-    fire, rest = t.ways["touch_fire"], t.ways["rest"]
+    fire, rest = t.ways["touch_fire"], t.ways["rest_heal"]
     more = {
         "touch_fire": replace(fire, pack=(Ask("hp", 100, "living"), Ask("keys", 8))),
         "rest": replace(rest, spot=place, pack=(*rest.pack, Ask("torches", 40))),
@@ -581,14 +588,14 @@ def test_a_waiting_way_that_closed_is_not_offered_again_on_the_spot(t, c, full, 
     p = Planner(replace(t, needs=needs, ways={**t.ways, **more}), c)
     v = replace(hurt_by_a_fountain(), at=Spot(0, 49, 34), gold=gold, keys=0)
     p.now(v, book)
-    assert ways(p) == ["touch_fire", "rest", first]
+    assert ways(p) == ["touch_fire", "rest_heal", first]
     v = replace(v, torches=0, keys=5)
     p.over("done", v, book, 100)
     p.now(v, book)
     assert ways(p) == ["touch_fire", "pay_heal"]
     p.errands.clear()
     p.now(replace(v, at=Spot(0, 49, 35)), book)
-    assert ways(p) == ["touch_fire", "rest", first]
+    assert ways(p) == ["touch_fire", "rest_heal", first]
 
 
 def test_gates_come_before_the_shopping(p, full):
@@ -853,9 +860,10 @@ def test_what_rests_is_saved(p, full):
 
 
 def test_nothing_known_means_finding_out(p, t):
-    e = p.now(view(levels=(3,) * 4, gold=600), Book())
-    assert e.need == "learn" and e.way in t.needs["learn"].ways
-    assert e.way == "explore"  # the others are at places not known either
+    book = Book()
+    book.add("unseen", Spot(0, 40, 24))
+    e = p.now(view(levels=(3,) * 4, gold=600), book)
+    assert (e.need, e.way) == ("learn", "explore")  # the others are at places not known either
 
 
 def test_what_is_found_out_is_used_at_once(p):
@@ -1087,9 +1095,17 @@ def test_a_way_closed_on_one_path_may_be_open_on_another(c):
     assert ways(p) == ["both", "z"]
 
 
-def _by_hand(p, v, book, ask, path, gold):
+def _by_hand(p, v, book, ask, path, gold, seen):
     """(cost, gold to spend, way) of the cheapest open way: the rule as it is
-    written, walking every path and remembering nothing."""
+    written, walking every path. ``seen`` spares it only the very same
+    question, asked with the whole of the same path and the same gold."""
+    key = (ask, path, gold)
+    if key not in seen:
+        seen[key] = _work_out(p, v, book, ask, path, gold, seen)
+    return seen[key]
+
+
+def _work_out(p, v, book, ask, path, gold, seen):
     level = sorted(m.level for m in v.members if m.alive)[1]
     best = None
     counted = p.tree.needs[ask.need].counted
@@ -1110,11 +1126,11 @@ def _by_hand(p, v, book, ask, path, gold):
             if a.need == "gold":
                 units = a.at_least is None and shortfall(v, p.tree.test_of(ask)) * p.costs.price(way.buys)
                 price += units or a.at_least or 0
-        found = [(a, _by_hand(p, v, book, a, path | {name}, gold)) for a in short]
+        found = [(a, _by_hand(p, v, book, a, path | {name}, gold, seen)) for a in short]
         total = price + sum(f[1] for a, f in found if f and a in way.pack)
         if total > gold:
             more = Ask("gold", v.gold + total - gold)
-            found.append((more, _by_hand(p, v, book, more, path | {name}, v.gold)))
+            found.append((more, _by_hand(p, v, book, more, path | {name}, v.gold, seen)))
         if any(f is None for _, f in found):
             continue
         brings = max(1, p.costs.outcome(way.cost, level)[counted]) if counted else 1
@@ -1139,7 +1155,8 @@ def test_remembering_and_cutting_short_change_no_choice(t, c, position, which):
     v, book = POSITIONS[position], books()[which]
     p = Planner(t, c)
     p.now(v, book)  # leaves behind what it remembered
+    seen = {}
     for need in t.needs.values():
         plan = p._choose(Ask(need.id), frozenset(), v.gold)
-        hand = _by_hand(p, v, book, Ask(need.id), frozenset(), v.gold)
+        hand = _by_hand(p, v, book, Ask(need.id), frozenset(), v.gold, seen)
         assert (plan and (plan.cost, plan.spends, plan.way)) == hand, need.id

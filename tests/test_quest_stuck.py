@@ -16,12 +16,12 @@ from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import Book
 from py_exodus.quest.planner import REST_GOLD, REST_STEPS, REST_TIMES, Errand, Planner
 from py_exodus.quest.view import CARDS, MARKS, Spot, View
-from tests.quest_helpers import everyone, outcome, view
+from tests.quest_helpers import discovery_book, everyone, outcome, view
 
 ERRANDS = 200
 FIRES = 17
 MEAL = 20  # steps in the open on which a member eats 1 food
-DUNGEON_WAYS = {"raid", "search_dungeon", "touch_kings", "touch_fire", "touch_force", "touch_snake"}
+DUNGEON_WAYS = {"raid", "search_dungeon", "search_depths", "touch_kings", "touch_fire", "touch_force", "touch_snake"}
 
 #: How an errand comes back: "done", "failed", or "stopped" by something that
 #: has happened to the party on the way; and the party.
@@ -276,7 +276,7 @@ def test_no_frigate_is_no_reason_to_leave_the_rest(p, full):
         return ("failed", v) if e.way == "capture" else ("done", outcome(e, v, p.tree, p.costs))
 
     log = run(p, novice(food=(60,) * 4, at=Spot(0, 51, 57)), full, answer)
-    assert {"touch_fire", "touch_force", "touch_snake"} <= set(ways(log))
+    assert {"touch_fire", "touch_force"} <= set(ways(log)) and "touch_snake" not in ways(log)  # over the sea
     assert log[-1].after.members[0].level == 25
     assert min(m.food for turn in log for m in turn.after.members) > 0
 
@@ -324,6 +324,7 @@ def test_dawn_without_gold(p, full, well):
     for kind in ("town", "lord_british", "dawn", "grocer", "healer", "guild", "pub", "oracle", "dungeon"):
         book.add(kind, full.spots(kind)[0])
     book.add("untalked", full.spots("town")[1])
+    book.add("unseen", discovery_book().spots("unseen")[0])
     v = novice(12, torches=0, at=Spot(0, 37, 52))
 
     def answer(e, v):
@@ -332,8 +333,9 @@ def test_dawn_without_gold(p, full, well):
         return ("failed", v) if e.way == "raid" else well(e, v)
 
     log = run(p, v, book, answer)
-    assert "dawn_wizard" not in ways(log)
-    assert {"talk", "pub_line", "explore", "ask_lord_british"} <= set(ways(log))
+    for turn in log:
+        assert turn.way != "dawn_wizard" or turn.before.gold >= 1000
+    assert {"talk", "pub_line", "explore"} <= set(ways(log))
     # It is the gold: with that in hand, and the rest tried, it goes.
     q, rich = Planner(p.tree, p.costs), replace(v, gold=1000)
     for _ in range(8):
@@ -401,6 +403,7 @@ def test_no_light_and_no_guild_known(p, full, well, learning):
         book.learn(fact)
     for kind in ("town", "lord_british", "grocer", "healer", "rod:fire"):
         book.add(kind, full.spots(kind)[0])
+    book.add("unseen", discovery_book().spots("unseen")[0])
     v = replace(everyone(novice(), exotics=True, stats_short=0), gold=300)
     mark = p.now(v, book)
     assert (mark.way, mark.out) == ("touch_fire", True)
@@ -448,7 +451,7 @@ def test_no_light_and_something_worse(p, full, well, trouble):
             v = replace(v, torches=v.torches - 10)
         if e.way == "leave":
             v = replace(v, at=Spot(0, *p.costs.gate(v.at)))
-        return well(e, v if e.way == "rest" else replace(v, signals=frozenset()))
+        return well(e, v if e.way in ("rest", "rest_heal") else replace(v, signals=frozenset()))
 
     log = run(p, dark, full, answer)
     back = next(n for n, turn in enumerate(log) if turn.way in DUNGEON_WAYS)
@@ -531,13 +534,15 @@ def test_pinned_until_a_try_works(p, full, trouble, gold, fails):
         assert steps == 1 + 11 * fails and "engage" not in done
 
 
-def test_pinned_and_dying_casts_between_the_tries(p, full):
+def test_pinned_and_dying_heals_between_the_tries(p, full):
+    for fountain in full.spots("fountain:heal"):
+        full.cross_off("fountain:heal", fountain)
     v = in_trouble("dying", mp=(30, 0, 0, 0), max_mp=(30, 0, 0, 0))
     v = replace(v, members=(replace(v.members[0], can_heal=True), *v.members[1:]))
     assert free_after(p, v, full, 0) == (["walk_through"], 1)
     done, steps = free_after(Planner(p.tree, p.costs), v, full, 1)
-    assert (done, steps) == (["walk_through", "cast_heal", "engage"], 36)  # 1, 6 and 29
-    assert free_after(Planner(p.tree, p.costs), v, full, 5)[1] == 70
+    assert (done, steps) == (["walk_through", "rest_heal", "walk_through"], 12)  # 1, 10 and 1
+    assert free_after(Planner(p.tree, p.costs), v, full, 5)[1] == 56
 
 
 def test_nobody_can_heal(p, full, well):

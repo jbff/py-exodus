@@ -97,6 +97,7 @@ def everything() -> Book:
             if mid != discovery.DAWN_MAP:
                 book.add(kind, Spot(mid, x, y))
     book.add("lord_british", _lord_british(assets))
+    book.add("circle", Spot(discovery.YEW_MAP, *discovery.YEW_PRAY_TILE))
 
     by_tile = {tile: f"rod:{n}" for n, tile in _RODS.items()}
     by_tile.update({tile: f"fountain:{n}" for n, tile in _FOUNTAINS.items()})

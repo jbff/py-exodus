@@ -227,3 +227,18 @@ def test_a_game_that_ends_inside_leaves_no_outing():
 
 def test_the_castle_is_not_an_outing():
     assert run(s(1, 0), s(2, 2, "CONQUER_EXODUS"), s(12, 2, "CONQUER_EXODUS"), s(13, 0)) == []
+
+
+def test_the_file_holds_what_the_script_has_by_hand():
+    """Figures worked out or guessed at, not measured, need no recording to
+    be checked: the healing, the estimates and the game on paper's."""
+    data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
+    assert data["paper"] == script.PAPER and data["note"] == script.NOTE
+    assert set(data["do"]) == set(data["outcome"]) == set(script.KEYS)
+    for key, bands in data["outcome"].items():
+        healed = script.HEALED.get(key, (0,) * 4)
+        assert [bands[label]["healed"] for label in script.LABELS] == list(healed), key
+    for key in ("cast_heal", "rest_heal"):
+        steps = script.ESTIMATES[key]
+        steps = (steps,) * 4 if isinstance(steps, int) else steps
+        assert [data["do"][key][label]["steps"] for label in script.LABELS] == list(steps), key

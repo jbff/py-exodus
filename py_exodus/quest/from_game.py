@@ -30,16 +30,13 @@ def _targets(profession: Profession) -> dict[str, int]:
 _CAPS = {"strength": "max_str", "dexterity": "max_dex", "intelligence": "max_int", "wisdom": "max_wis"}
 
 
-def _stats_short(c: Any) -> int:
+def stats_short(c: Any) -> dict[str, int]:
     """Shrine points still wanted: per stat, the target (capped by the race)
     less what the member has. A member who is dead or in ashes wants none."""
     if c.is_disabled():
-        return 0
-    short = 0
-    for stat, want in _targets(c.profession).items():
-        want = min(want, getattr(c.race, _CAPS[stat]))
-        short += max(0, want - int(getattr(c, stat)))
-    return short
+        return {}
+    wanted = {stat: min(want, getattr(c.race, _CAPS[stat])) for stat, want in _targets(c.profession).items()}
+    return {stat: max(0, want - int(getattr(c, stat))) for stat, want in wanted.items()}
 
 
 def _can(c: Any, spell: Spell) -> bool:
@@ -59,8 +56,10 @@ def _member(c: Any) -> Member:
         max_mp=int(c.max_mp),
         food=int(c.food),
         alive=not c.is_disabled(),
+        ashes=c.is_disabled() and not c.is_dead(),
         poisoned=c.status.name == "POISONED",
         ready_to_rise=not c.is_disabled() and c.lord_british_refusal() is None,
+        held_back=not c.is_disabled() and c.lord_british_refusal() == "mark",
         # Geared: wearing armour and holding a weapon (better than nothing).
         geared=c.armor != ArmorType.NONE and c.weapon != WeaponType.NONE,
         can_heal=_can(c, Spell.SANCTU),
@@ -68,7 +67,7 @@ def _member(c: Any) -> Member:
         can_raise=_can(c, Spell.SURMANDUM),
         marks=frozenset(n for n, v in zip(_MARK_SLOTS, c.marks) if v),
         exotics=exotics,
-        stats_short=_stats_short(c),
+        stats_short=sum(stats_short(c).values()),
     )
 
 

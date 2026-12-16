@@ -6,7 +6,7 @@ import pytest
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import discovery, services
 from py_exodus.quest import fill
-from py_exodus.quest.book import Book
+from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS, Book
 from py_exodus.quest.view import Spot
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.special_commands import do_search
@@ -19,7 +19,8 @@ KINDS = (
     "fountain:heal fountain:cure fountain:poison fountain:acid "
     "rod:kings rod:fire rod:force rod:snake "
     "shrine:love shrine:sol shrine:moons shrine:death "
-    "dig whirlpool serpent castle time_lord dawn untalked"
+    "dig whirlpool serpent castle time_lord dawn circle "
+    "untalked locked unasked unseen unseen_sea unsearched undelved"
 ).split()
 
 
@@ -87,10 +88,11 @@ def test_a_crossing_off_survives_a_save():
     assert c.add("fountain:poison", s) is False and c.changes == b.changes
 
 
-def test_every_kind_but_untalked_is_filled(full):
+def test_every_kind_is_filled_but_those_for_finding_out(full):
+    assert set(KINDS) == set(SPOT_KINDS)
+    assert OPEN_KINDS == ("untalked", "locked", "unasked", "unseen", "unseen_sea", "unsearched", "undelved")
     for kind in KINDS:
-        if kind != "untalked":
-            assert full.spots(kind), kind
+        assert bool(full.spots(kind)) == (kind not in OPEN_KINDS), kind
 
 
 def test_the_walkthrough_is_the_same_every_time(full):
