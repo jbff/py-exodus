@@ -411,3 +411,14 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
 
 ## 21. The grocer's second question (filed 2026-12-16)
 - **Open, tiny:** asked for more food than a member can hold (9,999), the grocer says "Not enough room!" and asks "How many?-" again. The first time the answer is a typed number; the second time it takes a single digit (`vendor_dialog.py`, the `full` tag). Not checked against the C64 or LairWare yet.
+
+## 22. A guide for tinkerers, and a dev trailer (queued 2026-12-16, user; for 1.0, not now)
+- **The guide:** a separate document for developers and experimenters, linked from the README, which stays an overview. Every tool and how to use it:
+  - running seeds (`autoplay.batch`), with the party kinds and discovery;
+  - traces: what is in them, `scripts/autoplay_atlas.py`, and comparing two sets seed by seed;
+  - playing a moment (`autoplay.moment`), and `--trace` in the live game;
+  - party generators, the save reset, the map and screenshot renderers, the sound and music scripts;
+  - setting up a situation in code and testing it: driving the real game without a window, key by key, and short one-off scripts, with examples that run.
+- **The examples are tested,** so the guide can't go out of date unseen.
+- **A terminal recording:** sample sessions with the scripts and a one-off or two.
+- **A dev trailer** made from it, for YouTube: the tools and what they let us build. Like the other videos it is made in `media/`, which is never committed.
