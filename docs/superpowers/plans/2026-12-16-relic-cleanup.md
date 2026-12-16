@@ -87,8 +87,8 @@ the copy from the old `saves/` folder, saves without a checksum, the party-level
 purse, `submorsels`, the old wind direction, whirlpool spots and guesses, and
 the notes about ignored fields. A damaged or hand-edited save must still be
 refused with a message, not a crash. One thing stays until 1.0: reading the
-whirlpool from among the monsters, where Beta 5 saved it. Starter rosters and `--party-file` lists
-aren't saves: check which of them have no checksum.
+whirlpool from among the monsters, where Beta 5 saved it. Party files made by
+the two party scripts have a checksum too.
 
 ## Not in this cleanup
 

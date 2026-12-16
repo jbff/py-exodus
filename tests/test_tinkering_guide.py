@@ -189,14 +189,11 @@ def test_edit_save_writes_a_changed_copy(saves):
     assert [(m.level, m.max_hp) for m in party.members] == [(10, 1050)] * 4
 
 
-@pytest.mark.parametrize("old_totals", [False, True])
-def test_edit_save_mends_a_party_changed_by_hand(saves, old_totals):
+def test_edit_save_mends_a_party_changed_by_hand(saves):
     from py_exodus.save_system import SaveChecksumError, SaveSystem
 
     save = saves / "party.json"
     doc = json.loads(save.read_text())
-    if old_totals:
-        doc["payload"]["gold"] = sum(m["gold"] for m in doc["payload"]["members"])
     doc["payload"]["members"][0]["gold"] = 500
     save.write_text(json.dumps(doc))
     with pytest.raises(SaveChecksumError):
