@@ -99,6 +99,9 @@ def nothing_repeated_for_nothing(log: list[Turn]) -> None:
     def fed(v: View) -> int:
         return sum(m.food for m in v.members)
 
+    def hungriest(v: View) -> int:
+        return min(m.food for m in v.members if m.alive)
+
     failed: dict[tuple, Turn] = {}
     for n, turn in enumerate(log):
         key = (turn.way, turn.spot or turn.before.at)
@@ -114,6 +117,7 @@ def nothing_repeated_for_nothing(log: list[Turn]) -> None:
             failed[key] = turn
         elif turn.result == "done":
             gained = fed(turn.after) > fed(turn.before) or had(turn.after) != had(turn.before)
+            gained |= hungriest(turn.after) > hungriest(turn.before)
             assert gained or turn.learned, (n, key)
 
 
@@ -286,7 +290,7 @@ def test_healer_and_dig_site(p, full, well, hp):
     """One poisoned survivor with 438 gold took turns, on every step, between
     the healer's ship and the dig site. A curing fountain is nearer, in a
     dungeon 13 steps off, but that is no place for one alone."""
-    v = novice(ship=True, dead=(1, 2, 3), hp=(hp,) * 4, gold=438, at=full.spots("dig")[1])
+    v = novice(ship=True, dead=(1, 2, 3), hp=(hp,) * 4, food=(150, 0, 0, 0), gold=438, at=full.spots("dig")[1])
     v = replace(v, members=(replace(v.members[0], poisoned=True), *v.members[1:]))
     healers = {p.costs.gate(s) for s in full.spots("healer")}
     first = p.now(v, full)
@@ -307,7 +311,7 @@ def test_healer_and_dig_site(p, full, well, hp):
     # Then it hunts beside a healer for what the dead cost, one by one.
     raised = len(log) - ways(log)[::-1].index("pay_raise")
     for turn in log[cured:raised]:
-        assert turn.way in ("pay_cure", "hunt", "pay_raise", "grocer", "rest", "pay_heal", "fountain"), turn
+        assert turn.way in ("pay_cure", "hunt", "pay_raise", "grocer", "rest", "pay_heal", "fountain", "share_food"), turn
         assert turn.way != "hunt" or p.costs.gate(turn.spot) in healers
     for turn in log:
         assert turn.way not in ("fountain", "cure_fountain") or all(m.alive for m in turn.before.members)

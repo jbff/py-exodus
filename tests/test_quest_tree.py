@@ -129,10 +129,19 @@ def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
 
 
 def test_nobody_goes_to_be_healed_without_food(t):
-    """A gate, not a thing on the list: what is free need not wait for the
-    gold the list is paid with."""
+    """Whoever has food shares it first. That is all: an even but hungry party
+    walks straight to the cure, and only a rest, which eats, wants more."""
     for w in ("fountain", "pay_heal"):
-        assert Ask("food", 25, "living") in t.ways[w].needs
+        assert Ask("shared") in t.ways[w].needs
+        assert "food" not in {a.need for a in t.ways[w].needs + t.ways[w].pack}
+    assert Ask("food", 25, "living") in t.ways["rest_heal"].pack
+    assert t.needs["shared"].ways == ("share_food",)
+
+
+def test_shared_is_met_just_when_there_is_nothing_to_share(t):
+    for food in ((24,) * 4, (33, 33, 32, 32), (0, 40, 40, 40), (0, 13, 13, 13), (0, 14, 14, 14), (9, 0, 0, 0)):
+        v = view(food=food)
+        assert measure(v, t.needs["shared"].test) != measure(v, t.needs["uneven_food"].test), food
 
 
 def test_nobody_sails_for_the_castle_without_its_clues(t):
@@ -152,7 +161,7 @@ def test_only_the_grocer_has_a_stock(t):
 
 def test_the_fountains_must_be_near_and_want_a_light(t):
     """They are in dungeons: without a torch the dark sends the party out again."""
-    for w, fed in (("fountain", (Ask("food", 25, "living"),)), ("cure_fountain", ())):
+    for w, fed in (("fountain", (Ask("shared"),)), ("cure_fountain", ())):
         assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == (60, (Ask("dungeon_open"), *fed), (Ask("torches", 1),))
     assert [w.id for w in t.ways.values() if w.near is not None] == ["fountain", "cure_fountain"]
 
@@ -318,6 +327,11 @@ def _reach(t, v, book, need, path=()):
     return None
 
 
+def _nothing_to_share(t, v, need):
+    """The one need whose way is closed just because it is met."""
+    return need.id == "shared" and measure(v, need.test)
+
+
 PARTIES = {
     "new": dict(gold=600),
     "one dead, no money": dict(dead=(0,), gold=0),
@@ -337,7 +351,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
             # No caster: nothing to be done.
             assert need.id in ("dungeon_open", "body", "uneven_food") or not measure(v, need.test), need.id
             continue
-        assert _reach(t, v, book, need.id), need.id
+        assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
 
 
 def test_a_party_with_no_caster_is_never_told_to_cast(t, full):
@@ -365,7 +379,7 @@ def test_the_poisoned_and_the_starving_do_not_just_rest(t, full, v, walkthrough)
     assert chain and chain[-1] == ("hunt" if walkthrough else "talk") and len(chain) > 1
     for need in t.needs.values():
         if need.ways:
-            assert _reach(t, v, book, need.id), need.id
+            assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
 
 
 @pytest.mark.parametrize("craft", ("heal", "cure", "raise"))

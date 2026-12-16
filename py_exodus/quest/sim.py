@@ -116,6 +116,7 @@ class World:
     writing: dict[tuple[int, int], tuple[str, ...]]  # dungeon, level -> facts
     places: tuple[tuple[str, Spot], ...]  # what can be found by exploring
     maps: dict[tuple[int, int], int]  # gate -> map
+    behind: frozenset[Spot]  # shops behind a locked door
 
 
 def facts_in(line: str) -> tuple[str, ...]:
@@ -126,7 +127,9 @@ def facts_in(line: str) -> tuple[str, ...]:
 def world() -> World:
     assets = AssetManager()
     assets.load_definitions()
-    people = {}
+    book = fill.everything()
+    shops = [s for kind in fill._SHOPS for s in book.spots(kind)]
+    people, behind = {}, set()
     for portal in load_map(SOSARIA, assets).portals:
         mid = portal.dest_map_id
         if mid not in discovery.TOWNS or mid == discovery.DAWN_MAP:
@@ -134,6 +137,7 @@ def world() -> World:
         gmap = load_map(mid, assets)
         npcs, gmap.npcs = gmap.npcs, []
         free, all_ = (services._walks(gmap, (portal.start_x, portal.start_y), doors) for doors in (False, True))
+        behind |= {s for s in shops if s.map_id == mid and (s.x, s.y) not in free}
         said = []
         for n in npcs:
             beside = {(n.x + dx, n.y + dy) for dx, dy in services._STEPS}
@@ -153,11 +157,10 @@ def world() -> World:
         for mid in DUNGEONS
         for z, text in enumerate(load_map(mid, assets).level_texts)
     }
-    book = fill.everything()
     found = ("town", "dungeon", "dig", "whirlpool", "castle", "serpent", "dawn")
     places = tuple((kind, s) for kind in found for s in book.spots(kind))
     gates = {(x, y): mid for mid, (x, y, _sea) in costs.load().gates.items()}
-    return World(book, people, lines, writing, places, gates)
+    return World(book, people, lines, writing, places, gates, frozenset(behind))
 
 
 def told() -> set[str]:
@@ -287,6 +290,16 @@ def _thing(kind: str, spot: Spot) -> str:
     return what
 
 
+@dataclass
+class Trip:
+    """An errand the party has set out on, held until it ends."""
+
+    errand: Errand
+    outing: Iterator[int]
+    stood: Spot | None = None  # where it was interrupted
+    there: bool = False  # past the walk there
+
+
 class Game:
     """One game. ``outing`` carries out one errand, a stretch at a time."""
 
@@ -310,7 +323,8 @@ class Game:
         self._heard: dict[str, int] = {"pub": 0, "oracle": 0}  # lines bought
         self._unheard = {mid: list(people) for mid, people in world().people.items()}
         self._levels: set[tuple[int, int]] = set()  # dungeon levels searched
-        self._there: set[int] = set()  # errands past the walk there, by id
+        self._trips: list[Trip] = []
+        self._through: set[int] = set()  # towns whose locked doors it has been through
         self._drips: dict[tuple, float] = defaultdict(float)
         self._isles: list[Spot] = []  # seen, with no clue yet what they are for
         if discovering:
@@ -360,7 +374,7 @@ class Game:
 
     def _eat(self, m: Any, rations: float) -> None:
         if m.food > 0:
-            m.food = max(0, m.food - self._drip((id(m), "food"), rations))
+            m.food = max(0, m.food - self._drip((m.name, "food"), rations))
             m.food_tenths = 9  # what is left of the last ration
 
     def _age(self, steps: int) -> None:
@@ -370,16 +384,16 @@ class Game:
         takes 5 HP."""
         ticks = steps if self.at.map_id == SOSARIA else steps / 4
         for m in self.party.members:
-            m.mp = min(m.max_mp, m.mp + self._drip((id(m), "mp"), ticks))
+            m.mp = min(m.max_mp, m.mp + self._drip((m.name, "mp"), ticks))
             if m.is_disabled():
                 continue
             if m.food <= 0:
-                m.food_tenths -= self._drip((id(m), "starve"), ticks)
+                m.food_tenths -= self._drip((m.name, "starve"), ticks)
                 while m.food_tenths < 0:
                     m.food_tenths += 10
                     if m.apply_damage(5, True) and m.is_disabled():
                         m.food_tenths = 9  # it stands still for the dead
-            poison = self._drip((id(m), "poison"), ticks) if m.status == Status.POISONED else 0
+            poison = self._drip((m.name, "poison"), ticks) if m.status == Status.POISONED else 0
             if poison:  # a blow of nothing would kill a member at 0 HP
                 m.apply_damage(poison, True)
         if self.at.map_id in DUNGEONS:
@@ -440,7 +454,7 @@ class Game:
             share = size / parts
             for m in self._living():
                 self._eat(m, -food / 4 * share)
-                m.award_xp(self._drip((id(m), "exp"), row["exp"] * share * self.rng.uniform(0.5, 1.5)))
+                m.award_xp(self._drip((m.name, "exp"), row["exp"] * share * self.rng.uniform(0.5, 1.5)))
                 change = row["hp"] / 4 * share * self.rng.uniform(0.5, 1.5)
                 m.hp = max(min(m.hp, 1), min(m.max_hp, m.hp + round(change)))
                 if risky and i == 0:
@@ -499,8 +513,8 @@ class Game:
         self._age(steps)
         for m in self._living():
             self._eat(m, -row["food"] / 4 * steps / every)
-            m.hp = min(m.max_hp, m.hp + self._drip((id(m), "hp"), steps / (10 if self.at.map_id == SOSARIA else 40)))
-            m.award_xp(self._drip((id(m), "exp"), row["exp"] * steps / every / 2))
+            m.hp = min(m.max_hp, m.hp + self._drip((m.name, "hp"), steps / (10 if self.at.map_id == SOSARIA else 40)))
+            m.award_xp(self._drip((m.name, "exp"), row["exp"] * steps / every / 2))
         share = steps / 100
         self._risk(self.paper["road_hurt"] * share, self.paper["road_died"] * share, row["poisoned"] * steps / every)
         yield steps
@@ -535,14 +549,17 @@ class Game:
                 self.book.add("undelved", spot)
 
     def _enter(self, mid: int) -> None:
-        """Inside a town its shops are seen. Dawn's are not written down: it
-        is only there at dawn."""
+        """Inside a town the shops one can walk to are seen, and the others
+        once the party has been through its doors. Dawn's are not written
+        down: it is only there at dawn."""
         if mid == discovery.DAWN_MAP:
             return
         if mid == discovery.YEW_MAP and not self.book.knows("evocare"):
             self._found("circle", world().book.spots("circle")[0])
         for kind in fill._SHOPS:
             for spot in world().book.spots(kind):
+                if spot in world().behind and mid not in self._through:
+                    continue
                 if spot.map_id == mid and not (kind in self._heard and self._heard[kind] >= len(world().lines[kind])):
                     self._found(kind, spot)
 
@@ -556,7 +573,7 @@ class Game:
             goal = Spot(SOSARIA, *self.costs.gate(goal))
         if goal and not (yield from self._walk(goal)):
             return "failed"
-        self._there.add(id(e))
+        self._arrived(e)
         if self.at.map_id in world().people:
             self._enter(self.at.map_id)
         done = yield from getattr(self, f"_{way.does}")(e)
@@ -565,6 +582,11 @@ class Game:
         if self.at.map_id not in (SOSARIA, began):
             self.at = Spot(SOSARIA, *self.costs.gate(self.at))
         return "done" if done else "failed"
+
+    def _arrived(self, e: Errand) -> None:
+        """Not in ``outing`` itself, which would then hold the trip it is in."""
+        for trip in self._trips:
+            trip.there |= trip.errand is e
 
     def _go_in(self) -> int:
         """Through the gate the party stands at."""
@@ -898,11 +920,15 @@ class Game:
         if behind:
             self.party.keys -= min(2, self.party.keys)
             self.party.gold -= min(BRIBE, self.party.gold)
+            self._through.add(mid)
+            self._enter(mid)
         for person in [p for p in self._unheard[mid] if p.locked == behind]:
             if not self._fails("talk"):
                 self._learn(person.facts)
                 self._unheard[mid].remove(person)
         left = {p.locked for p in self._unheard[mid]}
+        if mid not in self._through and any(s.map_id == mid for s in world().behind):
+            left.add(True)
         if behind not in left:
             self.book.cross_off("locked" if behind else "untalked", gate)
             if not behind and left:
@@ -997,7 +1023,6 @@ class Game:
     # --- the whole of it ---
     def play(self, max_errands: int) -> Log:
         log = Log()
-        under_way: dict[int, tuple[Errand, Iterator[int], Spot]] = {}
         while len(log.lines) < max_errands:
             if not self._living():
                 log.wiped = True
@@ -1009,15 +1034,14 @@ class Game:
                 break
             why, began, gold, alive, notes = self.planner.why(), self.clock, view.gold, len(self._living()), len(self.notes)
             level = self._level()
-            _, outing, stood = under_way.pop(id(e), (e, None, self.at))
-            if outing is None or (stood.map_id != SOSARIA and self.at.map_id != stood.map_id):
-                self._there.discard(id(e))
-                outing = self.outing(e)
-            elif id(e) in self._there and stood != self.at:
-                outing = _then(self._walk(stood), outing)
-            result = self._carry_out(e, outing)
-            if result == "interrupted":
-                under_way[id(e)] = (e, outing, self.at)
+            trip = next((t for t in self._trips if t.errand is e), None)
+            if trip is None or (trip.stood.map_id != SOSARIA and self.at.map_id != trip.stood.map_id):
+                self._trips = [*(t for t in self._trips if t is not trip), trip := Trip(e, self.outing(e))]
+            elif trip.there and trip.stood != self.at:
+                trip.outing = _then(self._walk(trip.stood), trip.outing)
+            result = self._carry_out(e, trip.outing)
+            trip.stood = self.at
+            self._trips = [t for t in self._trips if any(t.errand is w for w in self.planner.errands)]
             log.lines.append(
                 Line(began, e.way, e.need, why, level, gold, alive, result, e.spot, _name(e.spot),
                      self.clock - began, "; ".join(self.notes[notes:]))

@@ -1,7 +1,9 @@
 """The game on paper: whole games played by the planner with no key pressed."""
 from __future__ import annotations
 
+import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -452,6 +454,47 @@ def test_a_town_is_crossed_off_by_whom_the_party_has_spoken_to():
         g._found("town", spot)
     explored(g, "talk", "untalked")
     assert {sim.world().maps[s.x, s.y] for s in g.book.spots("locked")} == doors
+
+
+def test_a_shop_behind_a_door_is_not_known_before_the_door_is_opened():
+    """On entering, the shops one can walk to are known. The oracle in Lord
+    British's castle is not, until the party has been through the doors."""
+    town = {sim.world().maps[s.x, s.y]: s for s in sim.world().book.spots("town")}
+    castle, yew = town[discovery.CASTLE_MAP], town[discovery.YEW_MAP]
+    g = sim.Game(0, True)
+    for spot in (castle, yew):
+        g._found("town", spot)
+        g.at = spot
+        finish(g.outing(errand("talk", "learn", spot)), g)
+    assert [s.map_id for s in g.book.spots("grocer")] == [discovery.YEW_MAP]
+    assert discovery.CASTLE_MAP in {s.map_id for s in g.book.spots("healer")}
+    assert not g.book.spots("oracle")
+    g.at, g.party.keys, g.party.gold = castle, 8, 500
+    finish(g.outing(errand("talk_locked", "learn", castle)), g)
+    assert [s.map_id for s in g.book.spots("oracle")] == [discovery.CASTLE_MAP]
+    assert sim.Game(0, False).book.spots("oracle")
+
+
+def test_a_town_with_only_a_shop_behind_its_doors_is_locked_too(monkeypatch):
+    yew = next(s for s in sim.world().book.spots("town") if sim.world().maps[s.x, s.y] == discovery.YEW_MAP)
+    grocer = next(s for s in sim.world().book.spots("grocer") if s.map_id == discovery.YEW_MAP)
+    there = replace(sim.world(), behind=frozenset({grocer}))
+    monkeypatch.setattr(sim, "world", lambda: there)
+    g = sim.Game(0, True)
+    g._found("town", yew)
+    g._fails = lambda what: False
+    g.at = yew
+    finish(g.outing(errand("talk", "learn", yew)), g)
+    assert yew in g.book.spots("locked") and grocer not in g.book.spots("grocer")
+    g.at, g.party.keys = yew, 8
+    finish(g.outing(errand("talk_locked", "learn", yew)), g)
+    assert yew not in g.book.spots("locked") and grocer in g.book.spots("grocer")
+
+
+def test_nothing_in_a_game_is_kept_by_an_address():
+    """Python gives the address of a thing that is gone to the next one."""
+    source = Path(sim.__file__).read_text(encoding="utf-8")
+    assert not re.search(r"\bid\(", source)
 
 
 def test_nobody_out_of_reach_is_listened_to():

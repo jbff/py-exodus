@@ -503,6 +503,26 @@ def test_nobody_is_walked_to_be_healed_without_food(t, c, full):
         assert p.now(v, full).emergency == "dying" and p.errands[-1].way != "share_food"
 
 
+@pytest.mark.parametrize("food, gold", ((24, 0), (20, 100), (20, 1000)))
+def test_a_dying_party_goes_straight_to_the_fountain_beside_it(t, c, full, food, gold):
+    """Four steps off, and nothing to share. It left the dungeon to hunt for
+    4 gold, or went to a grocer, and came back."""
+    v = everyone(hurt_by_a_fountain(), hp=25, food=food)
+    p = Planner(t, c)
+    e = p.now(replace(v, gold=gold), full)
+    assert (e.way, e.emergency, len(p.errands)) == ("fountain", "dying", 1)
+
+
+def test_a_dying_party_with_the_fee_pays_the_healer(t, c):
+    """The grocer took all 462, and it hunted for the fee at 12% HP."""
+    book = fill.everything()
+    for s in book.spots("fountain:heal"):
+        book.cross_off("fountain:heal", s)
+    v = everyone(view(levels=(5,) * 4, gold=462), hp=100, max_hp=850, food=10, geared=True)
+    v = replace(v, at=book.spots("healer")[0])
+    assert Planner(t, c).now(v, book).way == "pay_heal"
+
+
 # --- failing --------------------------------------------------------------------
 
 

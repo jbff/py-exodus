@@ -113,6 +113,10 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "mp_pct": lambda m, n: _pct(m.mp, m.max_mp),
 }
 
+#: Food is uneven while an equal share would bring the hungriest this much.
+SHARE_GAIN = 10
+
+
 def share_gain(view: View) -> int:
     """Rations the hungriest of the living would gain if all the party
     carries, the dead included, were shared out evenly."""
@@ -127,7 +131,8 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "keys": lambda v: v.keys,
     "gems": lambda v: v.gems,
     "ship": lambda v: int(v.ship),
-    "share_gain": share_gain,
+    "uneven_food": lambda v: int(share_gain(v) >= SHARE_GAIN),
+    "shared": lambda v: int(share_gain(v) < SHARE_GAIN),
     # With someone dead the party goes into no dungeon, but may be in one.
     "dungeon_open": lambda v: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }
