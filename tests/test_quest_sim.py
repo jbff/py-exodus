@@ -220,6 +220,50 @@ def test_nobody_is_raised_from_ashes_for_the_price_of_the_dead():
         assert g.view().members[1].alive == (ends == "done")
 
 
+def _all_dead_but_one(game, gold):
+    for m in game.party.members[1:]:
+        m.hp, m.status = 0, Status.DEAD
+    game.party.gold = gold
+    return [i for i, m in enumerate(game.view().members) if m.can_heal]
+
+
+def test_whoever_can_heal_by_magic_is_raised_first():
+    """The healer raised by the party's order, and a fighter at 0 HP cannot
+    be healed for nothing. After the healers the order is the party's."""
+    for gold, up in ((500, 1), (1000, 2), (1500, 3)):
+        game = sim.Game(0, False)
+        game.at = game.book.spots("healer")[0]
+        healers = _all_dead_but_one(game, gold)
+        assert healers == [2]  # GURL, the Cleric: not next in the party's order
+        assert finish(game.outing(errand("pay_raise", "alive", game.at)), game) == "done"
+        assert [i for i, m in enumerate(game.view().members) if m.alive] == sorted([0, *[2, 1, 3][:up]])
+
+
+def test_a_spell_raises_whoever_can_heal_first_too(monkeypatch):
+    game = sim.Game(0, False)
+    _all_dead_but_one(game, 0)
+    caster = game.party.members[0]
+    monkeypatch.setattr(game, "_caster", lambda spell: caster if caster.mp >= spell.cost else None)
+    monkeypatch.setattr(game, "_chance", lambda per_thousand: False)
+    caster.max_mp = caster.mp = sim.Spell.SURMANDUM.cost
+    assert finish(game.outing(errand("cast_raise", "alive")), game) == "done"
+    assert [i for i, m in enumerate(game.view().members) if m.alive] == [0, 2]
+
+
+def test_death_and_a_raising_leave_the_magic_as_it_was():
+    """In the game neither touches it, and the dead get theirs back as the
+    living do (Party.age_chars)."""
+    game = sim.Game(0, False)
+    cleric = game.party.members[2]
+    game._living = lambda: [cleric]
+    cleric.mp = 3
+    game._die()
+    assert (cleric.is_dead(), cleric.mp) == (True, 3)
+    game._age(4)
+    assert cleric.mp == 7
+    assert cleric.heal("RESURRECT") and (cleric.hp, cleric.mp) == (0, 7)
+
+
 def test_a_bad_hurt_leaves_its_victim_alive():
     """``died`` is the only figure that kills; so do hunger and poison."""
     g = sim.Game(0, False)

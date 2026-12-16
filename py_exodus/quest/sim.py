@@ -31,7 +31,7 @@ import random
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from functools import cache
-from typing import Any, Iterator, NamedTuple
+from typing import Any, Callable, Iterator, NamedTuple
 
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager
 from py_exodus.autoplay import batch, discovery, services
@@ -695,12 +695,20 @@ class Game:
         self.party.gold += got
         return got > 0
 
+    def _by_turns(self, e: Errand, how_bad: Callable[[Any], float]) -> list[Any]:
+        """Whose turn it is to be helped: the worst off first. The dead are
+        all as badly off: first who can heal the others by magic, then the
+        rest as they stand in the party."""
+        if e.need != "alive":
+            return sorted(self.party.members, key=how_bad)
+        healers = [m.can_heal for m in self.view().members]
+        return [m for able in (True, False) for m, heals in zip(self.party.members, healers) if heals is able]
+
     def _pay_healer(self, e: Errand) -> Iterator[int]:
-        """Each who needs it, the worst off first, while the gold lasts."""
+        """Each who needs it, by turns, while the gold lasts."""
         yield from self._work("town")
         served = 0
-        for i in sorted(range(len(self.party.members)), key=lambda i: self.party.members[i].hp):
-            m = self.party.members[i]
+        for m in self._by_turns(e, lambda m: m.hp):
             if e.need == "alive":
                 kind, price, wants = ("RECALL", "ashes", True) if m.status == Status.ASHES else ("RESURRECT", "raise", m.is_dead())
             elif e.need == "cured":
@@ -717,20 +725,20 @@ class Game:
         return max(able, key=lambda m: m.mp, default=None)
 
     def _cast(self, e: Errand) -> Iterator[int]:
-        """Cast on, on the worst off first, until the need is met or the
+        """Cast on, by turns, until the need is met or the
         magic is out."""
         cast = 0
         spell = {"alive": Spell.SURMANDUM, "cured": Spell.ALCORT}.get(e.need, Spell.SANCTU)
         while True:
             wants = [
-                m for m in self.party.members
+                m for m in self._by_turns(e, lambda m: m.hp / m.max_hp)
                 if (m.is_dead() if e.need == "alive" else m.status == Status.POISONED if e.need == "cured"
                     else not m.is_disabled() and 100 * m.hp // m.max_hp < e.amount)
             ]  # fmt: skip
             caster = self._caster(spell)
             if not wants or not caster:
                 return cast > 0
-            m = min(wants, key=lambda m: m.hp / m.max_hp)
+            m = wants[0]
             strong = spell is Spell.SANCTU and caster.mp >= Spell.SANCTU_MANI.cost and Spell.SANCTU_MANI.can_cast(caster.profession)
             caster.mp -= (Spell.SANCTU_MANI if strong else spell).cost
             if e.need == "alive":
