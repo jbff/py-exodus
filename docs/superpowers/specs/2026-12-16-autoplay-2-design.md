@@ -165,26 +165,6 @@ Below the errand is the part that presses the keys: routes, boarding, moongates,
 - **The way to a healer is never barred by this gate,** so a party that loses someone overseas can still come home.
 - It may still fail. "It's safer than a dungeon excursion" **(user)**.
 
-### 4.6 Emergencies
-
-Only these interrupt **(proposed list)**:
-
-1. **About to die:** a living member's HP is below what the next fight here could take.
-2. **Poisoned,** when the poison would kill before the errand ends.
-3. **Starving:** food will not last to the nearest known grocer.
-4. **No light** in a dungeon, and none to make.
-5. **Someone has died,** when there is a way to raise them that the party can pay for now.
-
-An emergency opens the matching need, and its cheapest way is taken from where the party stands. In the user's example, two floors above the Mark with the healer dry and the weakest member at 40%: go to a known healing fountain on this level or one next to it; otherwise leave and heal outside; then come back for the Mark.
-
-A party that cannot meet the need at all carries on. It walks through the fire rather than starve beside it **(user)**.
-
-### 4.7 Moving and reflexes
-
-Below the errand is the part that takes steps: routes, boarding, moongates, shop counters, firing lanes, chests and traps. It may pick how to take the next step. It may not change the errand. If it cannot get on, the errand fails and the planner chooses again.
-
-**Waiting is a way like the others.** It has a place, a cost and a named end: the moongate opens, Dawn rises, MP reaches 20. There is no other kind of pass.
-
 ## 5. The gates
 
 Starting values come from today's numbers. The user expects this to be the hard part: the right gates at the right times.
