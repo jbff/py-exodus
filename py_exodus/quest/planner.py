@@ -4,7 +4,8 @@ One rule, for every node of the tree: take the first unmet need of the quest
 that has an open way, then its cheapest way, and go down to the first thing
 that way still lacks. The errand being done and those that wait for it are a
 stack. One that has set out is finished; only a higher emergency interrupts
-it, and the party then goes back to it.
+it, and the party then goes back to it. Those that only wait give way when a
+need earlier in the quest can be met.
 
 Everything particular is in the data. No node is named here but the last
 resort, gold, and finding out.
@@ -219,13 +220,20 @@ class Planner:
     def _look_over(self) -> tuple[Ask, _Plan] | None:
         """Look at the errands that wait, from the one all the others are
         for. One whose need is met is dropped and one whose way has closed
-        fails, each with those above it. If all stand, what the last is asked
-        for, and its plan."""
+        fails, each with those above it. All are dropped if the quest has an
+        earlier need with an open way: ``_begin`` then takes that one. If all
+        stand, what the last is asked for, and its plan."""
         base = self._base()
         asks = [a for a in self._quest if self._unmet(a)]
         if self._served:
             emergency, _ = self._served[-1]
             asks = [] if self._passed(emergency) else [self._ask_of(emergency)]
+        for ask in asks:
+            if ask.need == self.errands[base].need:
+                break
+            if self._choose(ask, NO_PATH, self._view.gold):
+                self.errands.clear()
+                return None
         path, gold = NO_PATH, self._view.gold
         for i, errand in enumerate(self.errands[base:], base):
             ask = next((a for a in asks if a.need == errand.need), None)
@@ -383,6 +391,8 @@ class Planner:
         spot it already has."""
         look = self._look_at(way)
         # To learn something first in order to learn: that would do by itself.
+        # So an errand to learn that comes to lack a fact or a place while it
+        # waits is dropped, and the party finds out by the cheapest way.
         if look is None or way.id in path or (ask.need == LEARN.need and LEARN in look.needs):
             return None
         spot, steps = look.spot, look.steps

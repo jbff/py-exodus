@@ -108,7 +108,7 @@ Everything learned adds ways or crosses them off **(user)**:
 
 ### 4.5 Errands
 
-The party chooses only when it has no errand. Then:
+The party chooses when it has no errand, and looks at the quest again whenever an errand ends **(after the game on paper, 2026-12-16)**: if a need earlier in the quest's order than the one the waiting errands are for can be met, those errands are dropped and it chooses afresh. An errand that has set out is always finished. While an emergency is served nobody looks; after it, the same rule holds for the errands that only waited. To choose:
 
 1. Work back from "EXODUS has fallen" and take **the first unmet need, in the order of the tree, that has an open way (user)**.
 2. Take its cheapest known way.
@@ -116,7 +116,7 @@ The party chooses only when it has no errand. Then:
 4. At the door, add up everything that must be packed. What is short becomes **one shopping list with one total in gold**, and the party gets it all before setting out. Gold set aside for an errand may be spent on nothing else, except by an emergency.
 5. Set out, and finish.
 
-An errand ends when its need is met, when its one outing is over, when it fails, or when an emergency interrupts it. After an interruption the party goes back to it. A goal is never weighed again in the middle of one.
+An errand ends when its need is met, when its one outing is over, when it fails, or when an emergency interrupts it. After an interruption the party goes back to it. A goal is never weighed again in the middle of an outing.
 
 **Back at the door (after the build, 2026-12-16).** If the emergency came inside a place, such as a dungeon, a town or Ambrosia, and has taken the party out of it, the errand starts again from its door and is packed again. If the party is still in the place, or was interrupted in the open, it goes on as it was. So half the gold spent in Ambrosia does not send it home, and a ship shot at on the way there does not turn back for the food eaten since.
 
@@ -200,7 +200,9 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **What time uses up is packed last:** food after torches, gold, keys, HP and MP. Packed sooner, it is eaten while the rest is fetched, and fetched again.
 - **Every fountain trip packs a torch,** and the Mark of the Snake wants a ship: its dungeon is reached only by sea.
 - **Levels past 5 wait for the Mark of Kings** ("the highest level"), not for experience, which nobody can use without it.
-- **Levels earned are fetched** once two members are ready: first on the quest, and before every risky trip to find out more, since the quest is looked at again only when nothing waits.
+- **Levels earned are fetched** once two members are ready. It is the first need of the quest, so it is seen whenever an errand ends (4.5), and no other way asks for it.
+- **Finding out never waits for finding out.** A way to learn that lacks a fact or a place itself is closed, also to an errand that came to lack one while it waited. The party then finds out by the cheapest open way.
+- **Nobody sails for the castle without its last two clues,** what to insert and in which order.
 - **Healing is counted by how much one outing heals.** A rest and a spell no longer look as good as a fountain.
 - **Ashes are not a body.** A resurrection, cast or paid for, wants a body; a recall from ashes costs 900 gold.
 - **Lord British is asked about the Mark** once a member past level 4 has earned a level he will not give; he says nothing of it sooner.

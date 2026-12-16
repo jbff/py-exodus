@@ -115,7 +115,7 @@
    "yields": ["ship"]
   },
   "set_out": {
-   "label": "Sailing for the Castle of Death", "does": "set_out", "cost": "set_out", "spot": "castle", "knows": ["snake", "invoke", "evocare"],
+   "label": "Sailing for the Castle of Death", "does": "set_out", "cost": "set_out", "spot": "castle", "knows": ["snake", "invoke", "evocare", "insert", "card_order"],
    "needs": [["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["ship"]],
    "pack": [["alive", 1, "everyone"], ["food", 200, "living"]],
    "yields": ["at_castle"]
@@ -162,25 +162,25 @@
   },
   "explore_sea": {
    "label": "Exploring by ship", "does": "explore", "cost": "explore", "spot": "unseen_sea",
-   "needs": [["risen"], ["ship"]],
+   "needs": [["ship"]],
    "pack": [["alive", 1, "everyone"], ["food", 100, "living"]],
    "yields": ["learn"]
   },
   "search_dungeon": {
    "label": "Searching a dungeon", "does": "search_dungeon", "cost": "search_dungeon", "spot": "unsearched",
-   "needs": [["risen"], ["level", 3, "all_but_two"]],
+   "needs": [["level", 3, "all_but_two"]],
    "pack": [["alive", 1, "everyone"], ["torches", 4], ["food", 100, "living"]],
    "yields": ["learn", "gold", "experience"]
   },
   "search_depths": {
    "label": "Searching the depths of a dungeon", "does": "search_dungeon", "cost": "mark", "spot": "undelved",
-   "needs": [["risen"], ["level", 9, "living"]],
+   "needs": [["level", 9, "living"]],
    "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", 20, "living"], ["food", 100, "living"]],
    "yields": ["learn", "gold", "experience"]
   },
   "dawn_wizard": {
    "label": "Seeking Dawn's wizard", "does": "dawn_wizard", "cost": "dawn", "spot": "dawn", "knows": ["dawn"],
-   "needs": [["risen"], ["mark:kings"], ["level", 12, "all_but_two"]],
+   "needs": [["mark:kings"], ["level", 12, "all_but_two"]],
    "pack": [["alive", 1, "everyone"], ["gold", 1000]],
    "yields": ["learn"]
   },

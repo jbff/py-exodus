@@ -82,7 +82,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys", 8), Ask("food
         ("dig", (("exotics", "dig", "dig_isles"), (Ask("mark:kings"), Ask("ship")), (ALIVE, Ask("food", 100, "living")))),
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", FOR_STATS),
-        ("dawn_wizard", (("dawn",), (RISEN, Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
+        ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
         ("ask_lord_british", ((), (Ask("level", 5, "any"), Ask("held_back")), ())),
         ("capture", ((), (LEVEL_5,), (ALIVE,))),
         ("see_lord_british", ((), (Ask("experience"),), ())),
@@ -92,8 +92,8 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys", 8), Ask("food
         ("oracle_line", ((), (), (Ask("gold", 800), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
-        ("explore_sea", ((), (RISEN, Ask("ship")), (ALIVE, Ask("food", 100, "living")))),
-        ("search_depths", ((), (RISEN, *DEEP[1][1:]), DEEP[2])),
+        ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food", 100, "living")))),
+        ("search_depths", ((), DEEP[1][1:], DEEP[2])),
     ],
 )
 def test_the_gates(t, way, gates):
@@ -103,7 +103,7 @@ def test_the_gates(t, way, gates):
 
 def test_setting_out_wants_everything(t):
     w = t.ways["set_out"]
-    assert w.knows == ("snake", "invoke", "evocare") and w.yields == ("at_castle",)
+    assert w.knows == ("snake", "invoke", "evocare", "insert", "card_order") and w.yields == ("at_castle",)
     quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("risen", "geared", "at_castle") and a != LEVEL_5]
     assert list(w.needs) == quest + [Ask("ship")]
     assert w.pack == (ALIVE, Ask("food", 200, "living"))
@@ -128,13 +128,14 @@ def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
         assert "alive" not in [a.need for a in t.ways[w].pack], w
 
 
-def test_earned_levels_are_fetched_before_a_risky_trip_to_find_out_more(t):
-    """The quest is looked at again only when nothing waits. A discovery party
-    that was looking for the dig sites stayed at level 10 for 118,000 steps
-    with the experience for level 60, and died."""
-    risky = {w for w in t.needs["learn"].ways if ALIVE in t.ways[w].pack}
-    assert risky == {"explore_sea", "search_dungeon", "search_depths", "dawn_wizard"}
-    assert {w.id for w in t.ways.values() if RISEN in w.needs} == risky | {"enter_castle"}
+def test_nobody_sails_for_the_castle_without_its_clues(t):
+    """It went there, and all the way back to ask what the Cards are for."""
+    assert set(t.ways["enter_castle"].knows) < set(t.ways["set_out"].knows)
+
+
+def test_only_the_quest_asks_for_earned_levels(t):
+    """The planner looks at the quest from the top whenever an errand ends."""
+    assert [w.id for w in t.ways.values() if RISEN in w.needs] == ["enter_castle"]
 
 
 def test_the_fountains_must_be_near_and_want_a_light(t):

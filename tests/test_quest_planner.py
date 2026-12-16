@@ -379,6 +379,101 @@ def test_ashes_are_recalled_and_the_dead_raised_first(p, t, c, full):
     assert Planner(t, c).now(ashes(view(dead=(1,), gold=900, **at), 1), full).way == "pay_recall"
 
 
+# --- the quest looked at again --------------------------------------------------
+
+
+def ready(v):
+    return everyone(v, ready_to_rise=True)
+
+
+def searching(level=10):
+    """A discovery party on the way to the Exotics, hunting for the gold to
+    buy a line with. Its notebook has no dig site."""
+    book = fill.everything()
+    for s in book.spots("dig"):
+        book.cross_off("dig", s)
+    return replace(grown(level, ship=True), at=Spot(0, 46, 19)), book
+
+
+def test_a_need_earlier_in_the_quest_is_seen_when_an_errand_ends(t, c):
+    """A party stayed at level 10 for 118,000 steps, with experience for
+    level 60, because the Exotics still waited."""
+    v, book = searching()
+    p = Planner(t, c)
+    e = p.now(v, book)
+    assert p.errands[0].need == "exotics" and len(p.errands) > 1 and e.out
+    assert p.now(ready(v), book) is e  # what is out is finished
+    p.over("done", ready(v), book, 50)
+    e = p.now(ready(v), book)
+    assert (e.way, e.need, len(p.errands)) == ("see_lord_british", "risen", 1)
+
+
+def test_a_need_later_in_the_quest_drops_nothing(t, c):
+    v, book = searching()
+    p = Planner(t, c)
+    p.now(v, book)
+    waiting = p.errands[0]
+    v = everyone(v, stats_short=10)
+    p.over("done", v, book, 50)
+    p.now(v, book)
+    assert p.errands[0] is waiting
+
+
+def test_an_earlier_need_with_no_open_way_drops_nothing(t, c):
+    v, book = searching()
+    p = Planner(t, c)
+    p.now(v, book)
+    waiting = p.errands[0]
+    for s in book.spots("lord_british"):
+        p._rests["see_lord_british", s, False] = (book.changes, 10, 0, 5000)
+    p.over("done", ready(v), book, 50)
+    p.now(ready(v), book)
+    assert p.errands[0] is waiting
+
+
+def test_the_quest_is_looked_at_when_an_emergency_is_over(t, c):
+    """Under one, it is not; after it, the errand that was out goes on, and
+    those that only waited give way."""
+    v, book = searching()
+    for out in (True, False):
+        p = Planner(t, c)
+        e = p.now(v, book)
+        hungry = everyone(ready(v), food=10)
+        if not out:  # the one below it is the last when hunger sets in
+            p.errands.pop()
+            p._look(v, book)
+            p._alarm()
+            assert not p.errands[-1].out
+        food = p.now(replace(hungry, gold=900), book)
+        assert food.emergency == "starving"
+        fed = replace(ready(v), gold=700)
+        p.over("done", fed, book, 50)
+        after = p.now(fed, book)
+        assert (after is e) if out else (after.need == "risen")
+
+
+def test_a_way_to_learn_that_waited_is_dropped_when_it_has_to_learn_first(t, c):
+    """Lord British is asked by one he turns down, so the party hunts. Then
+    the Mark is heard of elsewhere and he is crossed off. Without the rule
+    the errand stayed, behind a search for a place to ask: [touch_kings,
+    ask_lord_british, explore]."""
+    book = discovery_book()
+    for s in book.spots("untalked"):
+        book.cross_off("untalked", s)
+    v = everyone(view(levels=(5,) * 4, torches=30), geared=True)
+    p = Planner(t, c)
+    p.now(v, book)
+    while ways(p) != ["touch_kings", "ask_lord_british", "hunt"]:
+        p.over("failed", v, book, 10)
+        p.now(v, book)
+    book.learn("mark_kings")
+    for s in book.spots("unasked"):
+        book.cross_off("unasked", s)
+    p.over("done", v, book, 50)
+    p.now(v, book)
+    assert ways(p) == ["touch_kings", "explore"]
+
+
 # --- failing --------------------------------------------------------------------
 
 
