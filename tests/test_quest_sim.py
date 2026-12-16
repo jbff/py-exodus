@@ -569,6 +569,32 @@ def test_a_town_with_only_a_shop_behind_its_doors_is_locked_too(monkeypatch):
     assert yew not in g.book.spots("locked") and grocer in g.book.spots("grocer")
 
 
+def test_what_is_over_is_not_interrupted():
+    """A hunt whose last fight poisoned someone was "interrupted", and the
+    party went back to it afterwards, to do nothing: two hunts at one step."""
+    g = sim.Game(0, False)
+    e = g.planner.now(g.view(), g.book)
+    assert e.way == "hunt"
+    g.at = e.spot
+    parts = []
+
+    def last_fight(*chances):
+        parts.append(1)
+        if len(parts) == sim.PARTS:
+            for m in g.party.members:
+                m.status = Status.POISONED
+
+    g._risk = last_fight
+    assert g._carry_out(e, g.outing(e)) == "done"
+    assert e not in g.planner.errands
+
+
+def test_no_outing_is_gone_back_to_for_nothing(games):
+    for game in games.values():
+        for line in game.lines:
+            assert line.took or line.way not in ("hunt", "raid", "raid_short", "grocer"), line
+
+
 def test_nothing_in_a_game_is_kept_by_an_address():
     """Python gives the address of a thing that is gone to the next one."""
     source = Path(sim.__file__).read_text(encoding="utf-8")

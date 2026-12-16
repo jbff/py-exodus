@@ -324,6 +324,7 @@ class Game:
         self._unheard = {mid: list(people) for mid, people in world().people.items()}
         self._levels: set[tuple[int, int]] = set()  # dungeon levels searched
         self._trips: list[Trip] = []
+        self._last = False  # the errand's last stretch: what is left takes no time
         self._through: set[int] = set()  # towns whose locked doors it has been through
         self._drips: dict[tuple, float] = defaultdict(float)
         self._isles: list[Spot] = []  # seen, with no clue yet what they are for
@@ -464,6 +465,7 @@ class Game:
             if risky:
                 died = max(row["died"], self.paper["died"][band])
                 self._risk(self.paper["hurt"][band] / parts, died / parts, row["poisoned"] / parts)
+            self._last = i == parts - 1
             yield here
 
     # --- the road ---
@@ -1070,8 +1072,11 @@ class Game:
         return log
 
     def _carry_out(self, e: Errand, outing: Iterator[int]) -> str:
-        """On with it until it ends or the planner names another."""
+        """On with it until it ends or the planner names another. After its
+        last stretch it is not asked: the errand is over, and would only be
+        gone back to for nothing."""
         while True:
+            self._last = False
             try:
                 steps = next(outing)
             except StopIteration as end:
@@ -1083,7 +1088,7 @@ class Game:
             self.planner.tick(steps)
             if not self._living():
                 return "wiped"
-            if self.planner.now(self.view(), self.book) is not e:
+            if not self._last and self.planner.now(self.view(), self.book) is not e:
                 waits = any(x is e for x in self.planner.errands)
                 return "interrupted" if waits else "failed"
 
