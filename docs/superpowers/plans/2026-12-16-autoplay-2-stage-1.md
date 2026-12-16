@@ -174,6 +174,12 @@ The order of the quest is the order of the `needs` of `enter_castle`, the one wa
   - A fixed price is `Ask("gold", N)`. A way that buys a countable good (food, torches, keys, gems) lists `Ask("gold")` with no number: the planner works it out as the price of what is short.
   - Ways to buy: `buy_gear` (for `geared`, at a `weapons` spot), `buy_torches` and `buy_keys` (at a `guild`), `grocer`.
   - `capture` needs level 5 (all but one) and packs everyone alive.
+- After review (2026-12-16):
+  - `ship` means the party has a ship it can go back to, aboard or moored. `view_of` takes `moored: bool = False`; `View.ship` is true when aboard or moored.
+  - `rest` packs `cured` (living) and food 25 (living): resting while poisoned or starving loses more HP than it gives.
+  - A packed need is sound when it has a way with no `needs` whose every packed need is itself sound, going round no circle. This replaces the rule about gold alone.
+  - `can_heal`, `can_cure`, `can_raise` are measures of the members' own flags (living), not of MP.
+  - `dawn_wizard` needs `mark:kings`, then level 12. `ask_lord_british` is gated on level 5 (any) and yields only `learn`.
 - Emergencies, in the spec's order: `under_fire`, `dying` (off hp 25%, fill 70%), `poisoned`, `starving` (off food 25, fill 100), `no_light`, `death`, `pinned`, `shut_in`. Their own ways: `move_on` (hp 50%), `step_out`, `engage` (hp 70%) under fire; `leave` with no light; `walk_through`, `engage` when pinned; `wait`, `bribe` (gold), `fight` (hp 50%) when shut in. In stage 1 `poisoned` is set off by any poison.
 
 - [ ] **Step 1: Write the failing tests**
@@ -288,6 +294,8 @@ shopping(way): total = gold packed + price of every item short
 - `over("failed")` rests the way at that spot until `book.changes`, the party's level or its gold (up by 500) has moved, or 2,000 steps have passed. `now` fails an errand itself when `spent > budget`; `budget` is four times the estimate, at least 200.
 - `spent` and the clock both come from the `steps` passed to `over`, plus a `tick(steps: int)` for long errands.
 - A way that can be done at the place where a waiting errand stands (the same Sosaria gate as a known spot of the way's kind, by `Costs.gate`) is done there, at the waiting errand's own spot; otherwise at the nearest known spot of its kind. `hunt` has the spot kind `town`, so a party short of the healer's 500 gold hunts beside that healer, and the planner needs no rule about death. With no town known, `hunt` is done where the party stands.
+- An emergency's own ways (`move_on`, `engage`, `bribe` and the like) are open only when their pack is met already. Nobody goes shopping or resting under fire.
+- A way to learn that taught nothing new is reported `failed`, so it rests. Remember results within one choice: walking every path by hand took up to 120,000 visits in discovery.
 - A waiting errand whose way has closed fails, and the one below it chooses again.
 - The emergency being served is part of `to_dict`.
 - `why()`: the labels from the errand up to the quest need: `"Walking to the fountain, to heal, for the Mark of Fire"`.
