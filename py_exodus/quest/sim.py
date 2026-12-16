@@ -174,6 +174,7 @@ def told() -> set[str]:
 
 
 DAWN_LINES = ("<DIG> UP EXOTICS", "<DIG> CAREFULLY", "<DIG> ON ISLES", "AMBROSIA AWAITS", "DAWN, THE CITY OF MYTHS")
+WIZARD = "<DIG> ON ISLES"  # Dawn's
 TIME_LORD = "WAY IS LOVE, SOL, MOONS & DEATH"
 
 
@@ -322,6 +323,7 @@ class Game:
         self._news = 0  # facts and spots new to the party
         self._heard: dict[str, int] = {"pub": 0, "oracle": 0}  # lines bought
         self._unheard = {mid: list(people) for mid, people in world().people.items()}
+        self._untold = list(DAWN_LINES)  # in Dawn
         self._levels: set[tuple[int, int]] = set()  # dungeon levels searched
         self._trips: list[Trip] = []
         self._last = False  # the errand's last stretch: what is left takes no time
@@ -529,6 +531,8 @@ class Game:
                 self.notes.append(f"heard: {discovery.FACT_NOTES[fact]}")
                 if fact == "mark_kings":
                     self.book.cross_off("unasked", world().book.spots("lord_british")[0])
+                if fact == "evocare":
+                    self.book.cross_off("circle", world().book.spots("circle")[0])
                 if fact == "dawn_where":
                     self._found("dawn", world().book.spots("dawn")[0])
                 if fact == "dig_isles":
@@ -991,7 +995,6 @@ class Game:
     def _pray(self, e: Errand) -> Iterator[int]:
         yield from self._work("town")
         self._learn(facts_in("YELL 'EVOCARE'"))
-        self.book.cross_off("circle", e.spot)
         return True
 
     def _explore(self, e: Errand) -> Iterator[int]:
@@ -1032,15 +1035,21 @@ class Game:
 
     def _dawn_wizard(self, e: Errand) -> Iterator[int]:
         """Dawn's free talk, and the wizard in the corner, who takes a fight
-        and the bribes after it."""
+        and the bribes after it, until he has told his line. With every line
+        heard there is nothing more to come for."""
         self._go_in()
         yield from self._work("dawn")
-        for line in DAWN_LINES:
-            if "ISLES" not in line and not self._fails("talk"):
+        for line in [x for x in self._untold if x != WIZARD]:
+            if not self._fails("talk"):
                 self._learn(facts_in(line))
-        self.party.gold -= min(self.party.gold, round(1000 * self.rng.uniform(0.5, 1)))
-        if not self._fails("dawn"):
-            self._learn(facts_in("<DIG> ON ISLES"))
+                self._untold.remove(line)
+        if WIZARD in self._untold:
+            self.party.gold -= min(self.party.gold, round(1000 * self.rng.uniform(0.5, 1)))
+            if not self._fails("dawn"):
+                self._learn(facts_in(WIZARD))
+                self._untold.remove(WIZARD)
+        if not self._untold:
+            self.book.cross_off("dawn", e.spot)
         return True
 
     # --- the whole of it ---

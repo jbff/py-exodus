@@ -668,3 +668,27 @@ def test_the_places_to_be_found_are_the_walkthroughs():
     places = {(kind, spot) for kind, spot in sim.world().places}
     for kind in ("town", "dungeon", "dig", "whirlpool", "castle", "dawn", "serpent"):
         assert {s for k, s in places if k == kind} == set(full.spots(kind)), kind
+
+
+def test_dawn_is_crossed_off_once_it_has_told_all():
+    """The wizard is paid until he has told his line, and no more after; the
+    party comes back while there is someone left to hear."""
+    for seed in range(10):
+        g = sim.Game(seed, True)
+        dawn = sim.world().book.spots("dawn")[0]
+        g.book.add("dawn", dawn)
+        while dawn in g.book.spots("dawn"):
+            told, g.party.gold = g.book.knows("dig_isles"), 5000
+            finish(g.outing(errand("dawn_wizard", "learn", dawn)), g)
+            assert (g.party.gold == 5000) == told
+            g.at = dawn
+        assert g.book.knows("dig_isles", "exotics", "dig", "ambrosia")
+        assert not g.book.add("dawn", dawn)
+
+
+def test_the_circle_is_crossed_off_when_another_has_told_what_to_yell():
+    g = sim.Game(0, True)
+    circle = sim.world().book.spots("circle")[0]
+    g.book.add("circle", circle)
+    g._learn(("evocare",))
+    assert not g.book.spots("circle") and not g.book.add("circle", circle)

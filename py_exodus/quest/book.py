@@ -6,6 +6,14 @@ the party adds to it as it sees things.
 
 Spots are kept in the order they were added, so a book reads the same from
 run to run. A spot crossed off never comes back.
+
+Finding out has an end, and whoever carries the errands out must write it
+down: each of the ``OPEN_KINDS``, and a ``pub``, an ``oracle``, the
+``circle`` and ``dawn``, is crossed off as soon as it has no more to tell.
+Pubs and oracles all sell the same lines, so when the last line is heard
+every one of them is. The ``circle`` is crossed off too when somebody else
+has told what is heard there. The planner goes back to what is not crossed
+off, and pays again.
 """
 from __future__ import annotations
 
