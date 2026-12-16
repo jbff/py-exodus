@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Measure Autoplay 2.0's cost table from recorded walkthrough games.
 
-    uv run python scripts/quest_costs.py TRACE_DIR > assets/data/quest_costs.json
+    uv run python scripts/quest_costs.py TRACE_DIR [--discovery DIR]... > assets/data/quest_costs.json
 
-TRACE_DIR holds ``trace_<n>.jsonl.gz``. What the games do not say (the shop
+TRACE_DIR holds the walkthrough games' ``trace_<n>.jsonl.gz``; each
+``--discovery DIR`` another folder of them from discovery games (weaker
+parties, which die). Both are only read. A check of ``exp`` goes to stderr. What the games do not say (the shop
 prices, where each map opens on Sosaria, which places need a ship or a
 moongate) is read from the game's own data. The same recordings give the
 same file, byte for byte.
@@ -19,7 +21,23 @@ that):
   castle is not measured: the walkthrough only steps in and out of it to heal
   before the one visit that ends the game, so its entries say nothing of that
   visit and ``castle`` is a plain estimate);
-* fight: from the start of a combat to its end.
+* fight: from the start of a combat to its end;
+* the goals only discovery games have: ``talk`` is a town visit entered under
+  CANVASS_TOWN, ``search_dungeon`` a dungeon visit under CLEAR_DUNGEON (also a
+  raid), ``explore`` a stretch on Sosaria under EXPLORE (capped at 300),
+  ``dawn`` a visit to map 11; ``dig`` is a run of records whose sub says
+  DIGGING. ``rest`` and ``capture`` have no clean mark in the recordings and
+  stay estimates;
+* a wiped party's last outing never ends: it counts, as one in which someone
+  died.
+
+``poisoned`` and ``died`` are outings in 1000. For hunt, raid and mark they
+come from the discovery games, in every band, and together. Experience is
+earned in fights: for each stretch between two level gains of a party, the
+points the levels stand for (100 a level a member) are shared among the
+fights since the last gain, and each outing gets the share of the fights
+fought in it (a raid, Mark trip, hunt, explore or search; a town, Ambrosia
+and the rest get 0).
 
 The level is the second-lowest living member's, at the start.
 """
@@ -47,6 +65,14 @@ EXP_PER_LEVEL = 100
 GRIND = "GRIND_AND_LEVEL"
 DUNGEONS = range(14, 21)
 CASTLE, DAWN, AMBROSIA = 2, 11, 13
+EXPLORE, CLEAR, CANVASS = "EXPLORE", "CLEAR_DUNGEON", "CANVASS_TOWN"  # goals only discovery games have
+CAPPED = ("hunt", "explore")
+#: Experience is credited to the outings in which the fights were fought.
+CREDITED = ("raid", "mark", "hunt", "explore", "search_dungeon")
+#: What only discovery games show, by their goal.
+DISC_KEYS = ("talk", "search_dungeon", "dawn", "explore")
+#: Whose poisoned and died come from discovery games.
+RISKY = ("hunt", "raid", "mark")
 START = (44, 20)  # where a new party stands on Sosaria
 TRAVEL = {"sea": 100, "level": 20}
 
@@ -73,9 +99,19 @@ class Outing:
     gold: int
     food: int
     hp: int
-    exp: int
+    exp: float
     poisoned: int
     died: int
+    uid: int = 0  # outings that are one visit share it; so does a fight with none other
+
+
+@dataclass
+class Scan:
+    outings: list[Outing]
+    #: (band of the level before, points a member gained) for each level gain
+    gains: list[tuple[int, float]]
+    #: points of gains with no fight since the last gain, so nobody's
+    lost: float = 0.0
 
 
 def _level(r: dict) -> int:
@@ -92,6 +128,8 @@ class _Open:
     key: str
     ident: tuple
     start: dict
+    uid: int
+    also: str | None = None  # the same visit, counted under a second key
     poisoned: bool = False
     died: bool = False
     fights: int = 0
@@ -100,74 +138,125 @@ class _Open:
         self.poisoned = self.poisoned or _newly(self.start, r, "P")
         self.died = self.died or _newly(self.start, r, "DA")
 
-    def close(self, end: dict) -> Outing:
+    def close(self, end: dict) -> list[Outing]:
         self.watch(end)
         s = self.start
-        return Outing(
-            self.key, _level(s), end["step"] - s["step"], end["gold"] - s["gold"],
-            sum(end["food"]) - sum(s["food"]), sum(end["hp"]) - sum(s["hp"]),
-            (sum(end["lv"]) - sum(s["lv"])) * EXP_PER_LEVEL // len(s["lv"]),
-            int(self.poisoned), int(self.died),
-        )
+        return [
+            Outing(
+                key, _level(s), end["step"] - s["step"], end["gold"] - s["gold"],
+                sum(end["food"]) - sum(s["food"]), sum(end["hp"]) - sum(s["hp"]), 0.0,
+                int(self.poisoned), int(self.died), self.uid,
+            )
+            for key in (self.key, self.also)
+            if key
+        ]
 
 
-def _where(r: dict) -> tuple[str, tuple] | None:
-    """(key, identity of the place) the record is an outing in, if any."""
+def _where(r: dict) -> tuple[str, tuple, str | None] | None:
+    """(key, identity of the place, a second key) the record is an outing
+    in, if any."""
     m = r["map"]
     if m == 0:
-        return ("hunt", ("sosaria",)) if r["goal"] == GRIND else None
+        if r["goal"] == GRIND:
+            return "hunt", ("sosaria", GRIND), None
+        return ("explore", ("sosaria", EXPLORE), None) if r["goal"] == EXPLORE else None
     if m in DUNGEONS:
-        return ("mark" if "MARK" in r["goal"] else "raid"), ("map", m)
+        key = "mark" if "MARK" in r["goal"] else "raid"
+        return key, ("map", m), "search_dungeon" if r["goal"] == CLEAR else None
     if m == DAWN:
-        return "dawn", ("map", m)
+        return "dawn", ("map", m), None
     if m == AMBROSIA:
-        return "ambrosia", ("map", m)
+        return "ambrosia", ("map", m), None
     if 1 <= m <= 12 and m != CASTLE:
-        return "town", ("map", m)
+        return "town", ("map", m), "talk" if r["goal"] == CANVASS else None
     return None
 
 
-def outings(lines: Iterable[str]) -> Iterator[Outing]:
-    """The outings of one game, from its trace lines."""
+def scan(lines: Iterable[str]) -> Scan:
+    """The outings of one game, from its trace lines, and its level gains."""
+    out: list[Outing] = []
+    gains: list[tuple[int, float]] = []
+    lost = 0.0
+    uids = iter(range(1, 1 << 60))
     cur: _Open | None = None
-    capped: tuple | None = None  # the hunt stretch whose 300 steps are spent
+    digging: _Open | None = None
+    capped: tuple | None = None  # the stretch whose 300 steps are spent
     last: dict | None = None
-    fight: tuple[int, dict] | None = None
+    fight: tuple[int, dict, int] | None = None
+    pending: list[tuple[int, ...]] = []  # per fight since the last gain: whose it is
+    credit: dict[int, float] = {}
+
+    def done(old: _Open, end: dict) -> None:
+        if old.key not in ("hunt", "explore") or old.fights or old.key == "explore":
+            out.extend(old.close(end))
+
     for line in lines:
         if line[:8] == '{"t":"s"':
             r = json.loads(line)
+            if last is not None and sum(r["lv"]) > sum(last["lv"]):
+                points = (sum(r["lv"]) - sum(last["lv"])) * EXP_PER_LEVEL / len(r["lv"])
+                gains.append((band_of(_level(last)), points))
+                for owners in pending:
+                    for uid in owners:
+                        credit[uid] = credit.get(uid, 0.0) + points / len(pending)
+                if not pending:
+                    lost += points
+                pending = []
             place = _where(r)
             ident = place[1] if place else None
-            if cur and (ident != cur.ident or (cur.key == "hunt" and r["step"] - cur.start["step"] >= HUNT_CAP)):
-                if ident == cur.ident:
-                    capped = ident
+            if cur and (ident != cur.ident or (cur.key in CAPPED and r["step"] - cur.start["step"] >= HUNT_CAP)):
                 old, cur = cur, None
-                if old.key != "hunt" or old.fights:
-                    yield old.close(r)
+                if ident == old.ident:
+                    capped = ident
+                done(old, r)
             if ident != capped:
                 capped = None
             if cur is None and place and ident != capped:
-                cur = _Open(place[0], ident, r)
+                cur = _Open(place[0], ident, r, next(uids), place[2])
             elif cur:
                 cur.watch(r)
+            if r.get("sub", "").startswith("DIGGING"):
+                digging = digging or _Open("dig", ("dig",), r, next(uids))
+            elif digging:
+                out.extend(digging.close(r))
+                digging = None
             last = r
         elif line[:15] == '{"t":"combat_st' and last is not None:
-            fight = (json.loads(line)["step"], last)
+            step = json.loads(line)["step"]
+            fight = (step, last, next(uids))
+            owners = (fight[2],)
             if cur:
                 cur.fights += 1
+                if cur.key in CREDITED:
+                    owners += (cur.uid,)
+            pending.append(owners)
         elif line[:15] == '{"t":"combat_en' and fight is not None:
             r = json.loads(line)
-            step, before = fight
+            step, before, uid = fight
             fight = None
-            fought = _Open("fight", ("fight",), before)
+            fought = _Open("fight", ("fight",), before, uid)
             fought.watch(r)
-            out = fought.close({**r, "step": r["step"]})
-            out.steps = r["step"] - step
-            yield out
+            (o,) = fought.close(r)
+            o.steps = r["step"] - step
+            out.append(o)
+    if cur and last is not None and not any(c in "GP" for c in last["st"]):
+        done(cur, last)  # a wiped party's last outing never ends
+    for o in out:
+        if o.key in CREDITED or o.key == "fight":
+            o.exp = credit.get(o.uid, 0.0)
+    return Scan(out, gains, lost)
+
+
+def outings(lines: Iterable[str]) -> list[Outing]:
+    return scan(lines).outings
 
 
 def _median(values: list[int]) -> int:
     return round(statistics.median(values))
+
+
+def _per_thousand(count: int, n: int) -> int:
+    return round(1000 * count / n)
 
 
 def _row(os: list[Outing]) -> dict:
@@ -179,8 +268,8 @@ def _row(os: list[Outing]) -> dict:
             "food": _median([o.food for o in os]),
             "hp": _median([o.hp for o in os]),
             "exp": round(sum(o.exp for o in os) / n),
-            "poisoned": round(100 * sum(o.poisoned for o in os) / n),
-            "died": round(100 * sum(o.died for o in os) / n),
+            "poisoned": _per_thousand(sum(o.poisoned for o in os), n),
+            "died": _per_thousand(sum(o.died for o in os), n),
         },
         "n": n,
     }
@@ -190,36 +279,71 @@ def band_of(level: int) -> int:
     return next((i for i, (lo, hi) in enumerate(BANDS) if level <= hi), len(BANDS) - 1)
 
 
-def table(all_outings: Iterable[Outing]) -> dict:
-    """``do``, ``outcome`` and ``gold_per_1000_steps`` from the outings."""
+def _measure(all_outings: Iterable[Outing]) -> dict[tuple[str, int], dict]:
     by: dict[tuple[str, int], list[Outing]] = {}
     for o in all_outings:
         by.setdefault((o.key, band_of(o.level)), []).append(o)
-    measured = {k: _row(v) for k, v in by.items()}
+    return {k: _row(v) for k, v in by.items()}
+
+
+def _nearest(good: Iterable[int], b: int) -> int:
+    """The band in ``good`` nearest ``b``, the lower on a tie."""
+    return min(good, key=lambda g: (abs(g - b), g))
+
+
+def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
+    """``do``, ``outcome``, ``risk`` and ``gold_per_1000_steps`` from the
+    walkthrough's outings and (optional) discovery games'."""
+    mw, md = _measure(walk), _measure(disc)
+
+    def n_of(m: dict, key: str, b: int) -> int:
+        return m.get((key, b), {"n": 0})["n"]
+
     do: dict[str, dict] = {}
     outcome: dict[str, dict] = {}
+    risk: dict[str, dict] = {}
     rows: dict[tuple[str, int], dict] = {}
     for key in KEYS:
-        good = [b for b in range(len(BANDS)) if measured.get((key, b), {"n": 0})["n"] >= MIN_SAMPLES]
+        # steps, gold, food, hp, exp: the walkthrough's, but discovery's for the
+        # keys only it shows, and wherever the walkthrough has too few
+        order = [(True, md)] if key in DISC_KEYS else [(False, mw), (True, md)]
+        # discovery games stand in for the walkthrough in the lowest band only
+        usable = {(flag, b): m[(key, b)] for flag, m in order for b in range(len(BANDS))
+                  if n_of(m, key, b) >= MIN_SAMPLES and (b == 0 or key in DISC_KEYS or not flag)}
         for b in range(len(BANDS)):
-            row = measured.get((key, b))
-            n = row["n"] if row else 0
-            if n >= MIN_SAMPLES:
-                src = row
-            elif good:  # the nearest band with enough samples, the lower on a tie
-                src = measured[(key, min(good, key=lambda g: (abs(g - b), g)))]
+            n = max(n_of(m, key, b) for flag, m in order if b == 0 or key in DISC_KEYS or not flag)
+            band = b
+            if not any((flag, b) in usable for flag, _m in order) and usable:
+                band = _nearest({k[1] for k in usable}, b)  # the lower band on a tie
+            pick = next(((flag, band) for flag, _m in order if (flag, band) in usable), None)
+            if pick:
+                src, from_disc = usable[pick], pick[0]
+                n = src["n"] if band == b else n
             elif key == "sell":
                 hunt = rows[("hunt", b)]
                 src = {"steps": 2 * hunt["steps"], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
+                from_disc = False
             else:
                 src = {"steps": ESTIMATES[key], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
-            rows[(key, b)] = src
-            entry = {"steps": src["steps"], "n": n}
+                from_disc = False
+            entry: dict = {"steps": src["steps"], "n": n}
             if n < MIN_SAMPLES:
                 entry["guess"] = True
+            if from_disc:
+                entry["from"] = "discovery"
             do.setdefault(key, {})[LABELS[b]] = entry
-            outcome.setdefault(key, {})[LABELS[b]] = src["outcome"]
-    return {"do": do, "outcome": outcome, "gold_per_1000_steps": _gold_rates(do, outcome)}
+            outcome.setdefault(key, {})[LABELS[b]] = dict(src["outcome"])
+            rows[(key, b)] = src
+    for key in RISKY:  # poisoned and died: discovery's, in every band, as a pair
+        good = [b for b in range(len(BANDS)) if n_of(md, key, b) >= MIN_SAMPLES]
+        for b in range(len(BANDS)):
+            n = n_of(md, key, b)
+            if good:
+                src = md[(key, _nearest(good, b))]["outcome"]
+                outcome[key][LABELS[b]]["poisoned"] = src["poisoned"]
+                outcome[key][LABELS[b]]["died"] = src["died"]
+            risk.setdefault(key, {})[LABELS[b]] = {"n": n, **({"guess": True} if n < MIN_SAMPLES else {})}
+    return {"do": do, "outcome": outcome, "risk": risk, "gold_per_1000_steps": _gold_rates(do, outcome)}
 
 
 def _gold_rates(do: dict, outcome: dict) -> dict:
@@ -236,7 +360,7 @@ def _gold_rates(do: dict, outcome: dict) -> dict:
             rates[b] = max(found)
     if not rates:
         raise SystemExit("no hunt or raid in the recordings earned any gold")
-    return {label: rates[min(rates, key=lambda g: (abs(g - b), g))] for b, label in enumerate(LABELS)}
+    return {label: rates[_nearest(rates, b)] for b, label in enumerate(LABELS)}
 
 
 def prices() -> dict[str, int]:
@@ -316,29 +440,36 @@ def gates() -> dict[str, dict]:
     return {str(m): {"x": x, "y": y, "sea": sea} for m, (x, y, sea) in sorted(out.items())}
 
 
-def read(trace_dir: Path) -> Iterator[Outing]:
+def read(trace_dir: Path) -> Iterator[Scan]:
     files = sorted(trace_dir.glob("trace_*.jsonl.gz"), key=lambda p: int(re.search(r"\d+", p.stem).group()))
     if not files:
         raise SystemExit(f"no trace_*.jsonl.gz in {trace_dir}")
     for path in files:
         with gzip.open(path, "rt", encoding="utf-8") as f:
-            yield from outings(f)
+            yield scan(f)
 
 
 NOTE = (
     "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by "
-    "scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games). "
-    "Costs are steps. do: the median steps of one outing by level band (the "
-    "second-lowest living member's), n the outings measured; a band with fewer "
-    "than 10 takes the nearest band's figure, or a plain estimate where the "
-    "recordings say nothing, and is marked guess. outcome: the median change in "
-    "gold, food (all four members) and hp per outing; exp a member's mean gain "
-    "at 100 a level; poisoned and died the outings in 100 in which someone was "
-    "newly poisoned or died. gold_per_1000_steps: the best a raid or hunt "
-    "earned in the band. prices: gold for one, from the shopkeepers' lists. "
-    "gates: where a map opens on Sosaria; sea: no walk there from the start, "
-    "so a ship or a moongate. travel: the steps added for a place by sea and "
-    "for each dungeon level."
+    "scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) "
+    "and two sets of discovery games (200). Costs are steps. do: the median "
+    "steps of one outing by level band (the second-lowest living member's), n "
+    "the outings measured; a band with fewer than 10 takes the nearest band's "
+    "figure, or a plain estimate where the recordings say nothing, and is "
+    "marked guess; from: discovery marks a figure measured in discovery games "
+    "(for the keys only they show, and in band 1-4 where the walkthrough has under 10). "
+    "outcome: the median change in gold, food (all four members) and hp per "
+    "outing; exp a member's mean points per outing, 100 a level, the levels "
+    "of each stretch between two gains shared among the fights in it and "
+    "credited to the outing each was fought in (raid, mark, hunt, explore, "
+    "search_dungeon, and the fight itself; towns and the rest get 0); "
+    "poisoned and died are outings in 1000 in which someone was newly "
+    "poisoned or died, for hunt, raid and mark taken from discovery games "
+    "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
+    "a raid or hunt earned in the band. prices: gold for one, from the "
+    "shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk "
+    "there from the start, so a ship or a moongate. travel: the steps added "
+    "for a place by sea and for each dungeon level."
 )
 
 
@@ -351,21 +482,53 @@ def _dump(obj, depth: int = 0) -> str:
     return "{\n" + body + "\n" + " " * depth + "}"
 
 
-def build(trace_dir: Path) -> dict:
-    return {
+def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
+    """The file's data, and the check of ``exp`` against the levels gained."""
+    walk = [g for g in read(walk_dir)]
+    disc = [g for d in disc_dirs for g in read(d)]
+    data = {
         "note": NOTE,
         "bands": list(LABELS),
-        **table(read(trace_dir)),
+        **table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings)),
         "prices": prices(),
         "gates": gates(),
         "travel": TRAVEL,
     }
+    return data, exp_check(walk, "walkthrough") + (exp_check(disc, "discovery") if disc else "")
+
+
+def exp_check(games: list[Scan], name: str) -> str:
+    """Per band, the points a member gained in the games against what the
+    outings' exp (the mean in the file times how many) comes to."""
+    gained = [0.0] * len(BANDS)
+    credited = [0.0] * len(BANDS)
+    lost = 0.0
+    for g in games:
+        lost += g.lost
+        for b, points in g.gains:
+            gained[b] += points
+        for o in g.outings:
+            if o.key in ("raid", "mark", "hunt"):
+                credited[band_of(o.level)] += o.exp
+    lines = [f"exp check, {name} games (points a member gained / credited to raids, marks, hunts):"]
+    for b, label in enumerate(LABELS):
+        lines.append(f"  {label}: gained {gained[b]:.0f}, credited {credited[b]:.0f}")
+    lines.append(f"  gains with no fight before them: {lost:.0f}; in all: gained {sum(gained):.0f}, credited {sum(credited):.0f}")
+    return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str]) -> None:
-    if len(argv) != 2:
+    args = argv[1:]
+    disc: list[Path] = []
+    while "--discovery" in args:
+        i = args.index("--discovery")
+        disc.append(Path(args[i + 1]))
+        del args[i : i + 2]
+    if len(args) != 1:
         raise SystemExit(__doc__)
-    sys.stdout.write(_dump(build(Path(argv[1]))) + "\n")
+    data, check = build(Path(args[0]), disc)
+    sys.stderr.write(check)
+    sys.stdout.write(_dump(data) + "\n")
 
 
 if __name__ == "__main__":

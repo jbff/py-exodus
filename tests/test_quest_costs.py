@@ -131,8 +131,39 @@ def test_prices_match_the_shopkeepers_lists(table, assets):
 
 def test_the_outcome_of_a_raid_has_every_figure_the_simulation_needs(table):
     out = table.outcome("raid", 7)
-    assert out["exp"] >= 0 and 0 <= out["poisoned"] <= 100 and 0 <= out["died"] <= 100
+    assert out["exp"] > 0 and 0 <= out["poisoned"] <= 1000 and 0 <= out["died"] <= 1000
     assert out["food"] < 0  # the party eats
+
+
+def test_experience_is_earned_in_the_fights_not_in_town(table):
+    for level in BANDS:
+        assert table.outcome("town", level)["exp"] == 0
+        assert table.outcome("ambrosia", level)["exp"] == 0
+        assert table.outcome("hunt", level)["exp"] > 0
+    assert table.outcome("raid", 12)["exp"] > table.outcome("hunt", 12)["exp"]
+
+
+def test_poisoned_and_died_are_outings_in_a_thousand_and_small_risks_show():
+    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
+    assert "outings in 1000" in data["note"]
+    deaths = [data["outcome"][k][b]["died"] for k in ("hunt", "raid", "mark") for b in data["bands"]]
+    assert any(0 < d < 10 for d in deaths)  # a risk of a few in a thousand would round to 0 per 100
+    assert max(deaths) < 100
+
+
+def test_the_figures_from_discovery_games_are_marked():
+    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
+    for key in ("talk", "search_dungeon", "dawn", "explore"):
+        assert data["do"][key]["5-9"]["from"] == "discovery", key
+        assert data["do"][key]["5-9"]["n"] >= 10, key
+    assert "from" not in data["do"]["raid"]["5-9"]
+    assert set(data["risk"]) == {"hunt", "raid", "mark"}
+    assert data["risk"]["hunt"]["1-4"]["n"] >= 10
+
+
+def test_digging_is_measured():
+    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
+    assert not data["do"]["dig"]["5-9"].get("guess")
 
 
 def test_the_file_is_the_one_the_script_reads_for_gates_and_prices(table):
