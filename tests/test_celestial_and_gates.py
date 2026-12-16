@@ -178,12 +178,10 @@ def test_overworld_render_passes_slow_phase_for_gate_visibility(asset_mgr, party
     assert all(k.get("moon_phase") == ow.trammel_phase for k in calls)
 
 
-def test_ambrosia_whirlpool_routes_to_sosaria_coast(asset_mgr, party, monkeypatch):
-    """Stepping ONTO the Ambrosia whirlpool portal transports the
-    party to a random Sosaria coast tile (x=48..53, y=0..8) when no engulf
-    spot is recorded. Pressing E there goes to the portal's fixed
-    start (1,1) instead.
-    """
+def test_ambrosia_whirlpool_returns_to_the_engulf_square(asset_mgr, party, monkeypatch):
+    """Stepping ONTO the Ambrosia whirlpool portal takes the party back to
+    the square where the whirlpool took it."""
+    party.whirlpool_return = (50, 4)
     # Ambrosia map 13, whirlpool portal is at (32, 58)
     party.x = 32
     party.y = 57
@@ -197,9 +195,7 @@ def test_ambrosia_whirlpool_routes_to_sosaria_coast(asset_mgr, party, monkeypatc
 
     # Sail onto (32, 58): the step onto the portal is caught.
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
-    # Party should be in Sosaria (map_id 0) at the coast
-    assert 48 <= party.x <= 53
-    assert 0 <= party.y <= 8
+    assert (party.x, party.y) == (50, 4)
     assert ow.map_id == 0
 
 
@@ -222,8 +218,7 @@ def test_ambrosia_whirlpool_ship_sailing_exits_to_sosaria(asset_mgr, party):
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
 
     assert ow.map_id == 0
-    assert 48 <= party.x <= 53
-    assert 0 <= party.y <= 8
+    assert (party.x, party.y) == (1, 1)  # no whirlpool brought it here
 
 
 def test_ambrosia_whirlpool_portal_e_fixed_start(asset_mgr, party):

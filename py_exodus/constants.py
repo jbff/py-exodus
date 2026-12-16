@@ -156,14 +156,6 @@ class Race(str, Enum):
     BOBBIT = "bobbit"
     FUZZY = "fuzzy"
 
-    @classmethod
-    def _missing_(cls, value):
-        """Saves written before 2026-11-22 spell the race "bobit" (an old typo;
-        the game's name is Bobbit). Load them as BOBBIT."""
-        if isinstance(value, str) and value.strip().lower() == "bobit":
-            return cls.BOBBIT
-        return None
-
     @property
     def code(self) -> str:
         codes = {

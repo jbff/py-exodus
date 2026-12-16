@@ -54,9 +54,8 @@ def same_record(a: Any, b: Any) -> bool:
 def number_roster(roster: list[Any], reserved: Any = ()) -> None:
     """Give every roster record its own slot 1..20 (LairWare Player[1..20]).
     A record with a good slot keeps it (the first holder, where two clash);
-    records from saves made before slots existed, and the later of a clash,
-    then take the lowest slot nobody holds, in roster order. ``reserved``
-    slots (a party member's whose record is not in the roster) are never
+    a new record, and the later of a clash, then take the lowest slot nobody
+    holds, in roster order. ``reserved`` slots (a party member's whose record is not in the roster) are never
     given out: two different adventurers with one slot count as the same
     record, and one would overwrite the other."""
     used: set[int] = set()
@@ -73,24 +72,6 @@ def number_roster(roster: list[Any], reserved: Any = ()) -> None:
         slot = next(s for s in range(1, ROSTER_SLOTS * 3 + 1) if s not in taken)
         char.roster_slot = slot
         taken.add(slot)
-
-
-def link_unnumbered_members(members: list[Any], roster: list[Any]) -> None:
-    """A party saved before roster slots existed names its members only:
-    each unnumbered member (a character) takes the slot of the one roster
-    record of its name not already linked (save compatibility for user
-    ruling Q4). Call it after ``number_roster``."""
-    taken = {c.roster_slot for c in members if c.roster_slot}
-    for char in members:
-        if char.roster_slot or any(c is char for c in roster):
-            continue
-        match = [
-            c for c in roster
-            if c.name.upper() == char.name.upper() and c.roster_slot not in taken
-        ]
-        if len(match) == 1:
-            char.roster_slot = match[0].roster_slot
-            taken.add(char.roster_slot)
 
 
 class RosterScreen(BaseScreen):
@@ -128,7 +109,6 @@ class RosterScreen(BaseScreen):
         else:
             self.roster = self._load_initial_roster()
         self._number_roster()
-        self._link_unnumbered_members()
 
         self.selected_roster_idx: int = 0
         self.roster_scroll_offset: int = 0
@@ -156,33 +136,21 @@ class RosterScreen(BaseScreen):
         self._create_note: str = ""
 
     def _load_initial_roster(self) -> list[Character]:
-        """Load characters from the roster file, else start empty.
-
-        A fresh install has an EMPTY roster (assets/data/roster.json ships as an
-        empty JSON roster) and no starter pool: new players create characters
-        with [C].
-        """
+        """The roster file's characters. A fresh install has none: new
+        players create characters with [C]."""
         from py_exodus.save_system import SaveSystem
 
-        candidates = [
-            roster_save_path(),
-            Path("assets/data/roster.json"),
-        ]
-        for c in candidates:
-            if c.exists():
-                try:
-                    loaded = SaveSystem.load_roster(c)
-                    valid = [char for char in loaded if char.name.strip()]
-                    if valid:
-                        return valid
-                except Exception:
-                    from py_exodus.errors import report
+        path = roster_save_path()
+        if not path.exists():
+            return []
+        try:
+            return [char for char in SaveSystem.load_roster(path) if char.name.strip()]
+        except Exception:
+            from py_exodus.errors import report
 
-                    report(f"the roster {c} could not be read:")
-                    if c == candidates[0]:
-                        self._set_aside_unreadable_roster(c)
-
-        return []
+            report(f"the roster {path} could not be read:")
+            self._set_aside_unreadable_roster(path)
+            return []
 
     def _set_aside_unreadable_roster(self, path: Path) -> None:
         """Keep an unreadable roster file under another name, so the next
@@ -206,9 +174,6 @@ class RosterScreen(BaseScreen):
         return {
             getattr(m.character, "roster_slot", 0) for m in self.party.members
         } - {0}
-
-    def _link_unnumbered_members(self) -> None:
-        link_unnumbered_members([m.character for m in self.party.members], self.roster)
 
     def _free_slot(self) -> int:
         """The lowest roster slot no record and no party member holds (a

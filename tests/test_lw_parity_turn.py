@@ -551,28 +551,6 @@ def test_validtrans_autoplay_sails_by_the_same_wind(asset_mgr):
                         wind_direction=Direction.SOUTH) == Direction.NORTH
 
 
-def test_validtrans_old_save_keeps_its_wind(tmp_path):
-    """Save compatibility for Q25: a save written before the naming change
-    stored the way the wind blew to ("NORTH" stopped sailing south). It
-    loads as the same wind under the new name (from the south: "SOUTH"), so
-    the ship it stopped is the same; a new save round-trips unchanged."""
-    from py_exodus.entities.party import headwind
-
-    old = Party().to_dict()
-    old.pop("wind_from", None)
-    old["wind_direction"] = "NORTH"
-    loaded = Party.from_dict(old)
-    assert loaded.wind_direction == Direction.SOUTH
-    assert headwind(loaded.wind_direction) == Direction.SOUTH
-
-    p = Party(wind_direction=Direction.EAST)
-    again = Party.from_dict(p.to_dict())
-    assert again.wind_direction == Direction.EAST
-
-    calm = Party.from_dict({**old, "wind_direction": None})
-    assert calm.wind_direction is None
-
-
 # --- AgeChars ($7470) and EatFood ($761D): user rulings 2026-11-25 ----------
 #
 # UltimaMisc.c:1403-1414 (AgeChars):

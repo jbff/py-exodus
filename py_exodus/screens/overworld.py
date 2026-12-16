@@ -2392,7 +2392,7 @@ class OverworldScreen(BaseScreen):
             if not tile_name:
                 continue
             if tile_name == "whirlpool":
-                # Older saves have it among the monsters.
+                # Where saves up to Beta 5 have it.
                 d = m.get("dir") or (1, 1)
                 self.whirlpool = Whirlpool(int(m["x"]), int(m["y"]), int(d[0]), int(d[1]))
                 continue
@@ -2405,13 +2405,9 @@ class OverworldScreen(BaseScreen):
             }
             if m.get("hp") is not None:
                 creature["hp"] = int(m["hp"])
-            # An old save's spawn "variant" (and its variant name) is
-            # ignored: names come from the party's position (C64).
+            # The plain name: variant names come from the party's position (C64).
             if c_def_name := self._base_creature_name(tile_name):
                 creature["name"] = c_def_name
-            # An old save's "wander" flag (LW HPMON 0x40, after the fall)
-            # is ignored: the game ends when Exodus falls (user ruling
-            # 2026-11-25), so every monster hunts.
             self.creatures.append(creature)
 
     def _base_creature_name(self, tile_name: str) -> str | None:

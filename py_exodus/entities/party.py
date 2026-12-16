@@ -313,8 +313,7 @@ class Party:
         # Beat-Exodus flag (LW Party[16]): set to 1 when the final Exodus
         # card lands (LW UltimaMisc.c:2359). The game ends there (user
         # ruling 2026-11-25), so no rule reads it: it marks the win for
-        # autoplay, batches and the trace. Not saved: old saves that
-        # carry it load as not won.
+        # autoplay, batches and the trace. Not saved.
         self.exodus_defeated = exodus_defeated
 
         # Dynamic overworld delta: up to 24 mutable objects on Sosaria (e.g. docked ships, horses, chests)
@@ -745,9 +744,6 @@ class Party:
             "wind_direction": (
                 self.wind_direction.name if self.wind_direction is not None else None
             ),
-            # Q25: the stored wind names where it blows FROM (LairWare). Saves
-            # without this key stored where it blew TO; from_dict turns them.
-            "wind_from": True,
             "moves": self.moves,
             "age_count": self.age_count,
             "heal_count": self.heal_count,
@@ -771,94 +767,34 @@ class Party:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Party:
         """Instantiate party from dictionary."""
-        # Check if party data is nested under 'party'
-        p_data = data.get("party", data)
-
-        members_raw = p_data.get("members", [])
-        members: list[PartyMember] = []
-        for mr in members_raw:
-            char = Character.from_dict(mr)
-            pm = PartyMember(
-                char,
-                fled=mr.get("fled", False),
-                # An old save's used_free_spell_in_combat is ignored: the
-                # Repond/Pontori try is a per-battle latch (A-02).
-            )
-            members.append(pm)
+        members = [
+            PartyMember(Character.from_dict(m), fled=m.get("fled", False))
+            for m in data.get("members", [])
+        ]
 
         p = cls(
             members=members,
-            # A party.json with no recorded x/y loads at (45, 19), where old
-            # saves began; the fresh-Journey default is (44, 20).
-            x=p_data.get("x", 45),
-            y=p_data.get("y", 19),
-            map_id=p_data.get("map_id", 0),
-            dungeon_level=p_data.get("dungeon_level", 0),
-            transport=p_data.get("transport", Transport.FOOT),
-            wind_direction=_loaded_wind(p_data),
-            # Gold and food live on the member records. Legacy-migration below
-            # handles old saves that kept a party-level wallet.
-            moves=p_data.get("moves", 0),
-            age_count=p_data.get("age_count", 0),
-            heal_count=p_data.get("heal_count", 0),
-            # Integer moon_phase/moon_turns round-trip: an old save without
-            # the keys loads phase 0 — the same integer the screen-side
-            # counter produced before the clock moved onto the party record.
-            moon_phase=p_data.get("moon_phase", 0),
-            moon_turns=p_data.get("moon_turns", 0),
-            torch_duration=p_data.get("torch_duration", 0),
-            active_member_index=p_data.get("active_member_index", 0),
-            # An old save's exodus_cards_status is ignored and loads as 0
-            # (user ruling C-29: card progress lasts one castle visit).
-            # Not read from a save: old ones that carry exodus_defeated = 1
-            # come from LW's play-on era. The game ends when Exodus falls
-            # (user ruling 2026-11-25), so they load as not won and play on
-            # (autoplay too).
-            exodus_defeated=0,
-            dynamic_objects=data.get("dynamic_objects", p_data.get("dynamic_objects", [])),
+            x=data.get("x", 44),
+            y=data.get("y", 20),
+            map_id=data.get("map_id", 0),
+            dungeon_level=data.get("dungeon_level", 0),
+            transport=data.get("transport", Transport.FOOT),
+            wind_direction=data.get("wind_direction", Direction.NORTH),
+            moves=data.get("moves", 0),
+            age_count=data.get("age_count", 0),
+            heal_count=data.get("heal_count", 0),
+            moon_phase=data.get("moon_phase", 0),
+            moon_turns=data.get("moon_turns", 0),
+            torch_duration=data.get("torch_duration", 0),
+            active_member_index=data.get("active_member_index", 0),
+            dynamic_objects=data.get("dynamic_objects", []),
             objects_map_id=data.get("objects_map_id", 0),
             whirlpool_return=data.get("whirlpool_return"),
             sosaria_objects=data.get("sosaria_objects", []),
         )
 
-        # --- Legacy-migration (pre-parity JSON saves) -------------------------
-        # Old saves stored the real wallet at party level ("gold"/"food")
-        # while the per-member fields stayed at their creation defaults. A
-        # save from before 2026-12-16 can also carry the derived sums, so a
-        # *mismatch* with the members' total marks a pre-parity save. On a
-        # mismatch: gather every purse into member 0 and credit the legacy
-        # value on top, so the stored gold is never silently dropped.
-        legacy_gold = p_data.get("gold")
-        legacy_food = p_data.get("food")
-        if p.members:
-            if legacy_gold is not None and legacy_gold != p.gold:
-                # pool_gold(0) leaves the pooled total on member 0; credit
-                # the legacy value on top, clamped to 0..9999, so an
-                # oversized legacy pool clamps instead of corrupting the save.
-                p.pool_gold(0)
-                p.members[0].adjust_gold(legacy_gold)
-            if legacy_food is not None and legacy_food != p.food:
-                food_total = p.food
-                for m in p.members:
-                    m.food = 0
-                # Food stays within 0..999900.
-                p.members[0].food = max(0, min(999900, food_total + legacy_food))
-        p.discovery = p_data.get("discovery", data.get("discovery"))
+        p.discovery = data.get("discovery")
         return p
-
-
-def _loaded_wind(p_data: dict[str, Any]) -> Direction | str | None:
-    """A saved wind under LairWare's naming (Q25). A save written before
-    ``wind_from`` stored the way the wind blew TO, so its direction is turned
-    round: the same wind, stopping the same heading, under its new name."""
-    wind = p_data.get("wind_direction", Direction.NORTH)
-    if wind is None or p_data.get("wind_from"):
-        return wind
-    try:
-        d = wind if isinstance(wind, Direction) else Direction[str(wind).strip().upper()]
-    except KeyError:
-        return wind
-    return d.reverse()
 
 
 def headwind(wind: Direction | None) -> Direction | None:

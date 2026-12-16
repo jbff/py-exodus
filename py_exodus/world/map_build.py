@@ -52,8 +52,8 @@ def build_grid_map(m_def: MapDef, struct: dict, asset_mgr: AssetManager) -> Game
 
     # City NPCs (32 characters placed at 0x1180, 0x11A0, 0x11C0, 0x11E0, 0x1200)
     npcs: list[MapNpc] = []
-    if m_def.map_type.lower() == "city" and struct["npcs"]:
-        texts = struct["conversations"]
+    if m_def.map_type.lower() == "city":
+        texts = struct.get("conversations", ())
 
         # Vendors defined for this map
         vendors = (

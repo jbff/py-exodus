@@ -386,7 +386,6 @@ The party:
 | `dynamic_objects` | Ships, horses and chests left on Sosaria: `{"tile": "chest", "x": 44, "y": 17}`. The tiles are `frigate`, `horse` and `chest`. |
 | `overworld` | `monsters`: each one's `name`, `tile` and square. `whirlpool`: its square, `x` and `y`, and the way it drifts, `dx` and `dy`. |
 | `discovery` | The notebook (`F5`), once begun |
-| `gold`, `food`, `exodus_defeated` | In saves from before 16 December 2026 only. The first two are the members' totals. If you change a member's gold or food by hand, delete them (`--fix` does), or the game adds them on top. |
 | `objects_map_id`, `sosaria_objects`, `whirlpool_return` | Used while the party is on Ambrosia. Leave them alone. |
 
 A character, in either file:
@@ -426,8 +425,8 @@ Sosaria, Ambrosia, the castles and the towns are 64 by 64 grids in `assets/maps/
 | Field | Meaning |
 |---|---|
 | `tiles` | 64 rows of 64 tile numbers, the north row first: the square at x, y is `tiles[y][x]`. The numbers are in [Tiles and tile sets](#tiles-and-tile-sets). |
-| `npcs` | The people and monsters in it |
-| `conversations` | Up to eight lines they can say |
+| `npcs` | The people and monsters in it (not in Sosaria's) |
+| `conversations` | Up to eight lines they can say (not in Sosaria's or Ambrosia's, where nobody talks) |
 
 Most files are named for their place. The odd ones are `lcb.json` (Britain), `british.json` (Lord British's castle), `exodus.json` (the Castle of Death), `death.json` (Death Gulch) and `devil.json` (Devil Guard).
 
@@ -582,7 +581,6 @@ A shop's `x` and `y` must be the square where its merchant starts in the town's 
 | `assets/data/ultima3.txt` | The Book of Lore, plain text. A heading starts a chapter, and `*break` is a blank line. The headings are listed in `py_exodus/screens/book.py`. |
 | `assets/data/c64_font.json` | The C64's font: 96 `glyphs` of eight rows, `#` for ink |
 | `assets/data/lairware_intro.json` | `SGNT` draws Lord British's signature, a step at a time. `DEMO` is the little play under the title: 512 squares, then the 512 tiles to put on them, then the opening scene, 19 by 6. Its tile numbers are doubled. |
-| `assets/data/roster.json` | An empty list. The game starts with no characters. |
 | `assets/fonts/` | Barlow Semi Condensed |
 
 The rest of the game's messages are in the code, beside what they belong to.

@@ -476,10 +476,6 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"Unknown font: {args.font}")
             print("Fonts: " + font_listing())
             sys.exit(0 if args.font.lower() == "list" else 2)
-    from py_exodus.paths import migrate_legacy_saves
-
-    for copied in migrate_legacy_saves():
-        print(f"Copied your save to {copied}")
     # The main menu's Settings (settings.json beside the saves): a flag
     # given here wins for this run, else the saved setting, else the default.
     from py_exodus.settings import resolve_args

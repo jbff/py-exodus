@@ -80,13 +80,14 @@ places have to skip. Give it its own field on the overworld and in the save, and
 take out the skips. The order it moves in and the dice it rolls stay the same.
 Comes before batch 7, so a save from before it can be converted once.
 
-## Batch 7: old saves
+## Batch 7: old saves (done)
 
 Before 1.0, drop what only serves saves from older versions (user, 2026-12-16):
 the copy from the old `saves/` folder, saves without a checksum, the party-level
 purse, `submorsels`, the old wind direction, whirlpool spots and guesses, and
 the notes about ignored fields. A damaged or hand-edited save must still be
-refused with a message, not a crash. Starter rosters and `--party-file` lists
+refused with a message, not a crash. One thing stays until 1.0: reading the
+whirlpool from among the monsters, where Beta 5 saved it. Starter rosters and `--party-file` lists
 aren't saves: check which of them have no checksum.
 
 ## Not in this cleanup

@@ -266,8 +266,7 @@ def test_party_gold_food_and_transport():
 def test_wind_direction_calm_round_trip():
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): None = becalmed/calm
     wind — the becalmed state round-trips through to_dict/from_dict (and
-    therefore through SaveSystem's JSON), while an explicit old-save
-    direction string keeps loading as before."""
+    therefore through SaveSystem's JSON)."""
     p = Party()
     p.wind_direction = None
     d = p.to_dict()
@@ -342,100 +341,6 @@ def test_save_system_full_delta():
     finally:
         if os.path.exists(tmp_name):
             os.remove(tmp_name)
-
-
-def test_legacy_save_pool_migration():
-    """Old saves keep the wallet at party level; loading gathers it
-    into member 0 instead of silently dropping it."""
-    legacy = {
-        "x": 44,
-        "y": 18,
-        "map_id": 0,
-        "dungeon_level": 0,
-        "transport": "FOOT",
-        "ship_hull": 50,
-        "wind_direction": "NORTH",
-        "gold": 500,
-        "food": 800,
-        "moves": 0,
-        "torch_duration": 0,
-        "active_member_index": 0,
-        "exodus_cards_status": 0,
-        "dynamic_objects": [],
-        "members": [
-            {
-                "name": "Hero",
-                "gold": 0,
-                "food": 0,
-            },
-            {
-                "name": "Mage",
-                "gold": 0,
-                "food": 0,
-            },
-        ],
-    }
-
-    loaded = Party.from_dict(legacy)
-
-    # Legacy-migration: the party-level wallet lands on member 0.
-    assert loaded.members[0].gold == 500
-    assert loaded.members[0].food == 800
-    assert loaded.members[1].gold == 0
-    assert loaded.members[1].food == 0
-    assert loaded.gold == 500
-    assert loaded.food == 800
-
-
-def test_legacy_migration_clamps_gold_and_food():
-    """The migration credit is clamped: gold within 0..9999 and food within
-    0..999900. An oversized legacy pool clamps instead of corrupting the
-    save."""
-    legacy = {
-        "x": 44,
-        "y": 18,
-        "map_id": 0,
-        "transport": "FOOT",
-        "gold": 50000,
-        "food": 2000000,
-        "members": [
-            {"name": "Hero", "gold": 120, "food": 300},
-            {"name": "Mage", "gold": 0, "food": 0},
-        ],
-    }
-
-    loaded = Party.from_dict(legacy)
-
-    # Pooled 120 + legacy 50000 clamps at the 9999 cap, not 50120.
-    assert loaded.members[0].gold == 9999
-    assert loaded.gold == 9999
-    # Pooled 300 + legacy 2000000 clamps at 999900, not 2000300.
-    assert loaded.members[0].food == 999900
-    assert loaded.food == 999900
-
-
-def test_legacy_keys_in_modern_saves_do_not_double_credit():
-    """Saves from before 2026-12-16 carry party-level gold/food sums equal to
-    the member purses; loading must not re-gather or double them. Saves no
-    longer write them."""
-    p = Party()
-    c1 = Character(name="Hero", gold=300, food=500)
-    c2 = Character(name="Mage", gold=100, food=200)
-    p.add_member(c1)
-    p.add_member(c2)
-
-    data = p.to_dict()
-    assert "gold" not in data and "food" not in data
-    data.update(gold=400, food=700)
-
-    loaded = Party.from_dict(data)
-
-    assert loaded.members[0].gold == 300
-    assert loaded.members[0].food == 500
-    assert loaded.members[1].gold == 100
-    assert loaded.members[1].food == 200
-    assert loaded.gold == 400
-    assert loaded.food == 700
 
 
 def test_character_factory_and_aliases():
@@ -1017,10 +922,9 @@ def test_journey_onward_empty_saved_monsters_still_spawns_wanderers(
     assert len(ow.creatures) > 1
 
 
-def test_journey_onward_legacy_save_still_reseeds_the_whirlpool(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """A legacy save with NO `overworld` block (pre-amendment party.json)
-    keeps the Task 9 fallback: LairWare's one whirlpool re-seeds at its
-    start (UltimaMisc.c:913-917)."""
+def test_a_save_with_no_overworld_block_loads(pygame_setup, asset_mgr, monkeypatch, tmp_path):
+    """A party just formed has no `overworld` block: the whirlpool is at
+    its start (UltimaMisc.c:913-917)."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -1077,8 +981,7 @@ def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr,
 # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): save integrity envelope
 # (GBC SRAM checksum pattern; ult3.c:1743-1757, menucmd2.c:1137-1139).
 # Every SaveSystem save is written as
-# {"magic": "U3PY", "checksum": int, "payload": ...}; loads accept the
-# legacy (non-envelope) format unchanged for backwards compatibility.
+# {"magic": "U3PY", "checksum": int, "payload": ...}; nothing else loads.
 
 
 def _save_envelope_checksum(payload) -> int:
@@ -1146,28 +1049,6 @@ def test_tampered_party_save_raises_save_checksum_error():
             os.remove(tmp_name)
 
 
-def test_legacy_bare_party_dict_save_loads():
-    """A pre-envelope save (bare party dict JSON) loads exactly as before."""
-    import json
-
-    p = Party()
-    p.add_member(_roster_char("Ariel"))
-    p.gold = 77
-    data = p.to_dict()
-
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
-        tmp_name = f.name
-    try:
-        with open(tmp_name, "w", encoding="utf-8") as fh:
-            json.dump(data, fh)
-        loaded = SaveSystem.load_game(tmp_name)
-        assert loaded.gold == 77
-        assert loaded.members[0].name == "ARIEL"
-    finally:
-        if os.path.exists(tmp_name):
-            os.remove(tmp_name)
-
-
 def test_roster_save_writes_envelope_and_round_trips():
     """save_roster writes {"magic": "U3PY", "checksum", "payload": [...]}."""
     import json
@@ -1215,24 +1096,17 @@ def test_tampered_roster_save_raises_save_checksum_error():
             os.remove(tmp_name)
 
 
-def test_legacy_roster_list_loads():
-    """A pre-envelope roster save (bare JSON array of character records)
-    loads exactly as before."""
+@pytest.mark.parametrize("raw", [[], {}, "x", {"members": []}, {"magic": "U3PY", "checksum": 1}])
+def test_a_file_that_is_no_save_is_refused(raw, tmp_path):
     import json
 
-    roster = [_roster_char("Ariel"), _roster_char("Bors")]
-    data = [c.to_dict() for c in roster]
+    from py_exodus.save_system import SaveChecksumError
 
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
-        tmp_name = f.name
-    try:
-        with open(tmp_name, "w", encoding="utf-8") as fh:
-            json.dump(data, fh)
-        loaded = SaveSystem.load_roster(tmp_name)
-        assert [c.name for c in loaded] == ["ARIEL", "BORS"]
-    finally:
-        if os.path.exists(tmp_name):
-            os.remove(tmp_name)
+    path = tmp_path / "party.json"
+    path.write_text(json.dumps(raw))
+    for load in (SaveSystem.load_game, SaveSystem.load_game_data, SaveSystem.load_roster):
+        with pytest.raises(SaveChecksumError, match="party.json"):
+            load(path)
 
 
 def test_load_game_data_returns_unwrapped_payload():
@@ -1296,33 +1170,6 @@ def test_dynamic_objects_at_or_below_cap_roundtrip_unchanged(tmp_path):
         assert loaded.dynamic_objects == [
             {"tile": "chest", "x": 10 + i, "y": 40} for i in range(n)
         ], n
-
-
-def test_dynamic_objects_legacy_over_cap_load_unchanged(tmp_path):
-    """Backward compat: a save with more than 24 objects loads with every
-    object intact. Simulated by a hand-written save document (loads accept
-    the non-envelope format unchanged) plus a direct from_dict load of the
-    same payload."""
-    import json as _json
-
-    legacy = [
-        {"tile": "frigate" if i % 2 else "chest", "x": 10 + i, "y": 40}
-        for i in range(26)
-    ]
-    party_dict = _party_with_dynamic_objects(0).to_dict()
-    party_dict["dynamic_objects"] = legacy
-    path = tmp_path / "legacy_party.json"
-    path.write_text(_json.dumps(party_dict), encoding="utf-8")
-
-    # Direct from_dict load: the in-memory list is never truncated.
-    p = Party.from_dict(party_dict)
-    assert p.dynamic_objects == legacy
-
-    # Full load path: everything comes back.
-    loaded = SaveSystem.load_game(path)
-    assert loaded.dynamic_objects == legacy
-
-
 
 
 def test_a_save_that_fails_part_way_leaves_the_old_one(tmp_path, monkeypatch):

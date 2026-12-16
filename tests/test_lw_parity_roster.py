@@ -185,25 +185,12 @@ def test_terminatecharacterdialog_refuses_only_the_member_in_the_party(pygame_se
     assert scr.roster == [a]
 
 
-def test_roster_slots_persist_and_old_saves_get_them(pygame_setup, tmp_path):
-    """Save compatibility for Q4: every roster record keeps a slot number
-    (LairWare's Player[1..20] index). A roster saved before slots existed
-    loads, and the roster screen numbers its records 1, 2, ... in order; a
-    new character takes the lowest free slot."""
-    import json
-
+def test_roster_slots_persist(pygame_setup):
+    """Every roster record keeps a slot number (LairWare's Player[1..20]
+    index). The roster screen numbers new records 1, 2, ... in order; a new
+    character takes the lowest free slot."""
     a, b = _two_same_named()
-    legacy = []
-    for c in (a, b):
-        d = c.to_dict()
-        d.pop("roster_slot", None)
-        legacy.append(d)
-    path = tmp_path / "roster.json"
-    path.write_text(json.dumps(legacy))  # a bare pre-envelope roster list
-    old = SaveSystem.load_roster(path)
-    assert [c.roster_slot for c in old] == [0, 0]
-
-    scr = RosterScreen(roster=old, asset_mgr=None)
+    scr = RosterScreen(roster=[a, b], asset_mgr=None)
     assert [c.roster_slot for c in scr.roster] == [1, 2]
     again = Character.from_dict(scr.roster[1].to_dict())
     assert again.roster_slot == 2
@@ -211,26 +198,6 @@ def test_roster_slots_persist_and_old_saves_get_them(pygame_setup, tmp_path):
     scr.roster.pop(0)
     _create(scr, "NEW")
     assert scr.roster[-1].roster_slot == 1
-
-
-def test_old_party_members_link_to_their_records_by_name_once(pygame_setup):
-    """Save compatibility for Q4: a party saved before roster slots has
-    members with no slot; each takes the slot of the one roster record of
-    its name, so it is still that record (and two same-named records are
-    never guessed between)."""
-    from py_exodus.entities.party import Party
-    from py_exodus.screens.roster_screen import same_record
-
-    rec = Character(name="BORS", profession=Profession.FIGHTER)
-    twin_a, twin_b = _two_same_named()
-    party = Party()
-    saved_bors = Character(name="BORS", profession=Profession.FIGHTER, level=3)
-    saved_aria = Character(name="ARIA", profession=Profession.FIGHTER)
-    party.add_member(saved_bors)
-    party.add_member(saved_aria)
-    scr = RosterScreen(party=party, roster=[rec, twin_a, twin_b], asset_mgr=None)
-    assert same_record(saved_bors, rec)
-    assert saved_aria.roster_slot == 0  # ambiguous: left unlinked
 
 
 # --- R-11 (user ruling Q2): forming a party starts a new game -----------------

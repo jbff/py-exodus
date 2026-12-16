@@ -24,9 +24,7 @@ out.add_argument("--out", type=Path, help="write the result to this file")
 out.add_argument("--fix", action="store_true", help="write the result back to the save itself")
 args = ap.parse_args()
 
-save = json.loads(args.save.read_text(encoding="utf-8"))
-if isinstance(save, dict):
-    save = save.get("payload", save)  # take it out of its wrapper
+save = json.loads(args.save.read_text(encoding="utf-8"))["payload"]  # out of its wrapper
 
 party = save if isinstance(save, dict) else None  # a roster is a list of characters
 for m in party["members"] if party else save:
@@ -43,9 +41,6 @@ if party:
     if args.at:
         party["x"], party["y"] = args.at
     print(f"at {party['x']},{party['y']} on turn {party['moves']}")
-    # Older saves hold totals too. Left behind by a change, they would be added on top.
-    party.pop("gold", None)
-    party.pop("food", None)
 
 target = args.save if args.fix else args.out
 if target:

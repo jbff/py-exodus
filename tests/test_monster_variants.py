@@ -88,23 +88,6 @@ def test_overworld_spawn_carries_no_variant(asset_mgr, monkeypatch):
     assert "variant" not in orc and orc["name"] == "Orc"
 
 
-def test_an_old_save_variant_is_ignored(asset_mgr):
-    """Old saves carry a spawn variant and its name; both are dropped."""
-    from py_exodus.entities.character import Character
-    from py_exodus.entities.party import Party
-    from py_exodus.screens.overworld import OverworldScreen
-
-    party = Party()
-    party.add_member(Character("Hero", "M", hp=200, max_hp=200))
-    ow = OverworldScreen(party=party, asset_mgr=asset_mgr, random_encounters=False)
-    ow._restore_world_state({"monsters": [
-        {"name": "Goblin", "tile_name": "orc", "tile": "orc", "x": 5, "y": 6, "variant": 1},
-    ]})
-    orc = next(c for c in ow.creatures if c["tile_name"] == "orc")
-    assert orc["name"] == "Orc" and "variant" not in orc
-    assert all("variant" not in e for e in ow.world_block()["monsters"])
-
-
 def test_tiles_flag_loads_a_lairware_sheet_without_variant_art():
     """--tiles c64: every tile 0-63 comes from the C64 sheet, at our tile
     size; no variant art in any set (user 2026-12-04: a monster draws its

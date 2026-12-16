@@ -73,7 +73,8 @@ class MapLoader:
     def _load_grid_map(self, m_def: MapDef) -> GameMap:
         """Load 2D world or city grid map (64x64)."""
         file_path = self._resolve_json_file(m_def.fname)
-        map_struct = read_map_struct(file_path, "npcs", "conversations")
+        fields = ("npcs",) if m_def.map_type.lower() == "city" else ()
+        map_struct = read_map_struct(file_path, *fields)
         return build_grid_map(m_def, map_struct, self.asset_mgr)
 
     def load_conflict_map(

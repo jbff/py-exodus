@@ -129,16 +129,9 @@ def test_status():
     assert Status.DEAD.value == "D"
 
 
-def test_race_is_spelled_bobbit_and_old_saves_still_load():
+def test_race_is_spelled_bobbit():
     """LairWare's race list (and the original manual) reads Bobbit ("Bobit"
-    was an old typo, user ruling 2026-11-22). Saves written with
-    the old spelling still load."""
+    was an old typo, user ruling 2026-11-22)."""
     from py_exodus.constants import Race
-    from py_exodus.entities.character import Character
 
     assert Race.BOBBIT.value == "bobbit"
-    assert Race("bobit") is Race.BOBBIT
-    assert Character("Old", "F", "bobit").race is Race.BOBBIT
-    assert Character("Old", "F", "BOBIT").race is Race.BOBBIT
-    restored = Character.from_dict(Character("Old", "F", Race.BOBBIT).to_dict() | {"race": "bobit"})
-    assert restored.race is Race.BOBBIT

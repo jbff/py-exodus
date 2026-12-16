@@ -277,7 +277,7 @@ class StartScreen(BaseScreen):
         """Start ``party`` on Sosaria (as saved_journey read it)."""
         self.party = party
         # Journey Onward always resumes on Sosaria: the surface (LW Party[3]
-        # 0). Saves from before the fix could carry a stale dungeon level.
+        # 0).
         self.party.dungeon_level = 0
 
         from py_exodus.screens.overworld import OverworldScreen

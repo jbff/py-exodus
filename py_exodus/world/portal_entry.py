@@ -1,14 +1,11 @@
 """Portal entry shared by every exploration screen: E is available on every
 map including towns. The Ambrosia→Sosaria whirlpool portal has two routes:
 
-- step-in — the party returns to where the whirlpool took it (a random
-  Sosaria coast tile for old saves with no recorded spot);
+- step-in — the party returns to where the whirlpool took it;
 - pressing E at the portal — the party arrives at the
   portal's fixed start, (1, 1) in data/maps.json, with no randomizing.
 """
 from __future__ import annotations
-
-import random
 
 from py_exodus import audio as sfx
 
@@ -39,14 +36,9 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
     # GoWhirlPool returns the party, on its ship, to the Sosaria tile where
     # the whirlpool took it (Party[4]/[5], UltimaMain.c:3043-3046, 3093-3097)
     # and the engulfing whirlpool has been moved off to (2, 62) (WhirlX/Y,
-    # UltimaMain.c:3047-3048). A random coast tile (48-53, 0-8) remains only
-    # for a party with no recorded engulf spot (old saves).
-    ret = getattr(screen.party, "whirlpool_return", None)
-    if ret is not None:
-        dx, dy = ret
-    else:
-        dx = random.randint(48, 53)
-        dy = random.randint(0, 8)
+    # UltimaMain.c:3047-3048). A party set down on Ambrosia some other way
+    # arrives where E at the portal would put it.
+    dx, dy = screen.party.whirlpool_return or (portal.start_x, portal.start_y)
     # The original's siren as Ambrosia's whirlpool takes the party, then
     # the moongate's two warbles on Sosaria's shore ($75DA; $7782 runs
     # into the moongate routine, $778F).
