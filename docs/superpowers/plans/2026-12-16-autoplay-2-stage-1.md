@@ -298,6 +298,7 @@ shopping(way): total = gold packed + price of every item short
 - A way that can be done at the place where a waiting errand stands (the same Sosaria gate as a known spot of the way's kind, by `Costs.gate`) is done there, at the waiting errand's own spot; otherwise at the nearest known spot of its kind. `hunt` has the spot kind `town`, so a party short of the healer's 500 gold hunts beside that healer, and the planner needs no rule about death. With no town known, `hunt` is done where the party stands.
 - An emergency's own ways (`move_on`, `engage`, `bribe` and the like) are open only when their pack is met already. Nobody goes shopping or resting under fire.
 - A way to learn that taught nothing new is reported `failed`, so it rests. Remember results within one choice: walking every path by hand took up to 120,000 visits in discovery.
+- After the build (2026-12-16): a way's steps count once for every outing its need takes (`Need.counted`, the outcome column, and `Need.piece`), so raids win for large sums and hunts for small ones. An errand that earns gold for a waiting one may spend that one's gold on its own pack. `Errand.amount` is how much to buy, made up at the counter. `planner.py` may reach 450 lines.
 - A waiting errand whose way has closed fails, and the one below it chooses again.
 - The emergency being served is part of `to_dict`.
 - `why()`: the labels from the errand up to the quest need: `"Walking to the fountain, to heal, for the Mark of Fire"`.
