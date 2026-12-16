@@ -113,6 +113,7 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "keys": lambda v: v.keys,
     "gems": lambda v: v.gems,
     "ship": lambda v: int(v.ship),
+    "lit": lambda v: int("dark" not in v.signals),
 }
 
 _WHO_SLACK = {"everyone": 0, "living": 0, "all_but_one": 1, "all_but_two": 2}

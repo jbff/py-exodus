@@ -199,10 +199,10 @@ def _check_emergency(tree: Tree, e: Emergency) -> None:
 
 
 def _sound(tree: Tree, need: Need, asked: tuple[str, ...] = ()) -> bool:
-    """It has a way with no ``needs`` whose every packed need is itself
+    """It has a way on which everything asked for, gates and pack, is itself
     sound, without going round in a circle (``asked``: the needs above)."""
     asked = (*asked, need.id)
     return any(
-        not way.needs and all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack)
+        all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.needs + way.pack)
         for way in (tree.ways[w] for w in need.ways)
     )

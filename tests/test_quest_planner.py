@@ -689,15 +689,15 @@ def test_an_interrupted_errand_is_not_weighed_again(p, full):
 
 
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):
-    """Set off under 25 food, over at 100: what is had in between is not
-    enough, and the same 60 alone sets nothing off."""
+    """Set off under 25 food, over at 50: what is had in between is not
+    enough, and the same 40 alone sets nothing off."""
     v = view(food=(10,) * 4, gold=1000)
     e = p.now(v, full)
-    assert (e.way, e.set_aside) == ("grocer", 360)
-    some = everyone(v, food=60)
+    assert (e.way, e.set_aside) == ("grocer", 160)
+    some = everyone(v, food=40)
     p.over("done", some, full, 100)
     assert p.now(some, full).emergency == "starving"
-    enough = everyone(v, food=100)
+    enough = everyone(v, food=50)
     p.over("done", enough, full, 100)
     assert p.now(enough, full).emergency is None
     assert Planner(p.tree, p.costs).now(some, full).emergency is None
@@ -737,7 +737,7 @@ def test_a_game_saved_in_an_emergency_goes_on_serving_it(p, full):
     mark = p.now(v, full)
     hungry = everyone(replace(v, gold=1000), food=10)
     assert p.now(hungry, full).emergency == "starving"
-    some = everyone(hungry, food=60)
+    some = everyone(hungry, food=40)
     p.over("done", some, full, 100)
     q = saved(p)
     e = q.now(some, full)

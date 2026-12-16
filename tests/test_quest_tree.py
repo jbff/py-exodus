@@ -180,12 +180,14 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["dying"].off == Test("hp_pct", 25, "living")
     assert by_id["dying"].fill == Test("hp_pct", 70, "living")
     assert by_id["starving"].off == Test("food", 25, "living")
-    assert by_id["starving"].fill == Test("food", 100, "living")
+    assert by_id["starving"].fill == Test("food", 50, "living")
     assert by_id["under_fire"].ways == ("move_on", "step_out", "engage")
-    assert by_id["no_light"].ways == ("leave",)
+    assert (by_id["no_light"].signal, by_id["no_light"].fill) == ("dark", Test("torches", 10))
     assert by_id["pinned"].ways == ("walk_through", "engage")
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
-    assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]
+    assert [by_id[e].need for e in ("dying", "poisoned", "starving", "no_light", "death")] == [
+        "hp", "cured", "food", "torches", "alive",
+    ]  # fmt: skip
 
 
 def test_emergencies_stop_well_above_where_they_start(t):
@@ -200,6 +202,14 @@ def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
     for e in t.emergencies:
         if e.ways:
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
+
+
+def test_torches_are_bought_by_daylight(t):
+    """In the dark the party first leaves; anywhere else it is no gate."""
+    assert t.ways["buy_torches"].needs == (Ask("lit"),)
+    assert t.needs["lit"].ways == ("leave",) and t.ways["leave"].needs == t.ways["leave"].pack == ()
+    assert measure(view(), t.needs["lit"].test)
+    assert not measure(view(signals=frozenset({"dark"})), t.needs["lit"].test)
 
 
 def test_poison_and_death_set_off_their_emergencies(t):
@@ -458,6 +468,14 @@ def test_a_packed_need_must_come_down_to_a_free_way(slip):
     # Bought ones are sound only while gold has a free way.
     with pytest.raises(ValueError, match="a packed need"):
         slip(_set("needs", "gold", "ways", value=["raid"]))
+
+
+def test_a_gate_on_the_way_must_be_sound_too(slip):
+    """Torches are bought by daylight, and leaving is free. A healer may not
+    be had, and nothing can be done about that."""
+    assert slip(lambda d: None).ways["buy_torches"].needs == (Ask("lit"),)
+    with pytest.raises(ValueError, match="torches: a packed need"):
+        slip(_set("ways", "buy_torches", "needs", value=[["can_heal"]]))
 
 
 def test_packed_needs_that_go_round_in_a_circle_are_refused(slip):
