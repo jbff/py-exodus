@@ -212,7 +212,7 @@ def test_a_typing_slip_names_the_node(tmp_path): ...   # unknown need in "raid":
 **Interfaces:**
 - Consumes: `View`, `Spot`
 - Produces:
-  - `Costs`: `do(key: str, level: int) -> int` (steps); `gold_steps(gold: int, level: int) -> int`; `price(item: str) -> int`; `travel(a: Spot, b: Spot) -> int`; `outcome(key: str, level: int) -> dict[str, int]` (median change in gold, food, hp per outing, for the simulation); `load(path=None) -> Costs`
+  - `Costs`: `do(key: str, level: int) -> int` (steps); `gold_steps(gold: int, level: int) -> int`; `price(item: str) -> int`; `travel(a: Spot, b: Spot) -> int`; `gate(spot: Spot) -> tuple[int, int]` (where its map opens on Sosaria; a spot on Sosaria is its own); `outcome(key: str, level: int) -> dict[str, int]` (median change in gold, food, hp per outing, for the simulation); `load(path=None) -> Costs`
 - `level` is the second-lowest living member's. Bands: 1-4, 5-9, 10-17, 18-25.
 - `travel` in stage 1 is the wrapped distance between the two places' Sosaria gates, plus 100 when either is reached only by sea or moongate, plus 20 a dungeon level. It reads only the two spots and a table in the cost file that gives each map's gate and whether it needs a ship or moongate.
 - Prices of keys, gems, torches and food come from the shopkeepers' own lists (`AssetManager.get_vendors_for_map`), read by `quest_costs.py` and written into the file; `shops.json` holds arms and armour only. The healer's are 100 to cure, 200 to heal, 500 to raise, 900 from ashes.
@@ -284,7 +284,7 @@ shopping(way): total = gold packed + price of every item short
 - A waiting errand's `set_aside` lowers the gold any other errand may count on. Emergencies may spend it.
 - `over("failed")` rests the way at that spot until `book.changes`, the party's level or its gold (up by 500) has moved, or 2,000 steps have passed. `now` fails an errand itself when `spent > budget`; `budget` is four times the estimate, at least 200.
 - `spent` and the clock both come from the `steps` passed to `over`, plus a `tick(steps: int)` for long errands.
-- A way that can be done at the place where a waiting errand stands (same `map_id`, right kind of spot) is done there; otherwise at the nearest known spot of its kind. `hunt` has the spot kind `town`, so a party short of the healer's 500 gold hunts beside that healer, and the planner needs no rule about death. With no town known, `hunt` is done where the party stands.
+- A way that can be done at the place where a waiting errand stands (the same Sosaria gate as a known spot of the way's kind, by `Costs.gate`) is done there, at the waiting errand's own spot; otherwise at the nearest known spot of its kind. `hunt` has the spot kind `town`, so a party short of the healer's 500 gold hunts beside that healer, and the planner needs no rule about death. With no town known, `hunt` is done where the party stands.
 - A waiting errand whose way has closed fails, and the one below it chooses again.
 - The emergency being served is part of `to_dict`.
 - `why()`: the labels from the errand up to the quest need: `"Walking to the fountain, to heal, for the Mark of Fire"`.
