@@ -124,6 +124,19 @@ def share_gain(view: View) -> int:
     return sum(m.food for m in view.members) // len(living) - min(living) if living else 0
 
 
+#: What a rest wants: this much food each, and nobody poisoned, at this much
+#: gold a cure. (Food costs 1.)
+STRANDED_FOOD, STRANDED_CURE = 25, 100
+
+
+def stranded(view: View) -> bool:
+    """The party can neither rest nor pay for what a rest wants, and has no
+    food to share out."""
+    living = [m for m in view.members if m.alive]
+    fee = sum(max(0, STRANDED_FOOD - m.food) for m in living) + STRANDED_CURE * any(m.poisoned for m in living)
+    return share_gain(view) < SHARE_GAIN and fee > view.gold
+
+
 # Party measures: view -> units.
 _PARTY: dict[str, Callable[[View], int]] = {
     "gold": lambda v: v.gold,
@@ -133,6 +146,7 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "ship": lambda v: int(v.ship),
     "uneven_food": lambda v: int(share_gain(v) >= SHARE_GAIN),
     "shared": lambda v: int(share_gain(v) < SHARE_GAIN),
+    "stranded": lambda v: int(stranded(v)),
     # With someone dead the party goes into no dungeon, but may be in one.
     "dungeon_open": lambda v: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }

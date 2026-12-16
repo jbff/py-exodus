@@ -37,16 +37,23 @@
   "food": {"label": "to stock up on food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
   "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
+  "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded"], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
-  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "sell"]},
+  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "sell"]},
   "learn": {"label": "to find out more", "sort": "learned", "test": null, "ways": ["talk", "talk_locked", "pub_line", "oracle_line", "ask_lord_british", "pray", "explore", "explore_sea", "search_dungeon", "search_depths", "dawn_wizard"]}
  },
  "ways": {
   "hunt": {
    "label": "Hunting near a town", "does": "hunt", "cost": "hunt", "spot": "town",
+   "needs": [["hp", 25, "living"]],
    "yields": ["gold", "experience", "held_back"]
+  },
+  "hunt_hurt": {
+   "label": "Hunting though near death", "does": "hunt", "cost": "hunt", "spot": "town",
+   "needs": [["stranded"]],
+   "yields": ["gold"]
   },
   "raid": {
    "label": "Raiding a dungeon", "does": "raid", "cost": "raid", "spot": "dungeon",

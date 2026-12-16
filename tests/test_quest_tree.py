@@ -10,7 +10,7 @@ from py_exodus.constants import Spell
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
-from py_exodus.quest.view import CARDS, Spot, Test, measure
+from py_exodus.quest.view import CARDS, STRANDED_CURE, STRANDED_FOOD, Spot, Test, measure
 from tests.quest_helpers import discovery_book, view
 
 
@@ -29,7 +29,7 @@ def full():
 
 def test_the_tree_loads_and_reaches_the_end(t):
     assert t.root == "win" and "hunt" in t.ways
-    assert t.ways["hunt"].needs == () and t.ways["hunt"].pack == ()
+    assert t.ways["hunt"].needs == (Ask("hp", 25, "living"),) and t.ways["hunt"].pack == ()
     assert t.needs["win"].ways == ("enter_castle",)
 
 
@@ -116,6 +116,26 @@ def test_the_cards_come_with_the_stats(t):
     assert t.ways["ambrosia_cards"].yields == cards
     assert {t.needs[c].ways for c in cards} == {("ambrosia_cards",)}
     assert t.needs["stats"].ways == ("ambrosia_stats",)
+
+
+def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
+    """25% is where "dying" begins. Stranded is who can neither rest nor pay
+    for what a rest wants: the figures here are the tree's and the table's."""
+    dying = next(e for e in t.emergencies if e.id == "dying")
+    assert t.ways["hunt"].needs == (Ask("hp", dying.off.at_least, "living"),)
+    assert t.ways["hunt_hurt"].needs == (Ask("stranded"),) and t.needs["stranded"].ways == ()
+    rest = {a.need: a.at_least for a in t.ways["rest_heal"].pack}
+    cure = next(a.at_least for a in t.ways["pay_cure"].pack if a.need == "gold")
+    assert (rest["food"], cure) == (STRANDED_FOOD, STRANDED_CURE) == (25, costs.load().price("cure"))
+    stranded = t.needs["stranded"].test
+    for food, gold, poisoned, is_so in (
+        (25, 0, False, False), (24, 3, False, True), (24, 4, False, False),
+        (25, 99, True, True), (25, 100, True, False), (24, 103, True, True), (24, 104, True, False),
+    ):  # fmt: skip
+        v = view(food=(food,) * 4, gold=gold)
+        v = replace(v, members=(replace(v.members[0], poisoned=poisoned), *v.members[1:]))
+        assert measure(v, stranded) == is_so, (food, gold, poisoned)
+    assert not measure(view(food=(0, 60, 60, 60), gold=0), stranded)  # it shares first
 
 
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
@@ -361,7 +381,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            assert need.id in ("dungeon_open", "body", "uneven_food") or not measure(v, need.test), need.id
+            assert need.id in ("dungeon_open", "body", "uneven_food", "stranded") or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
 
@@ -387,8 +407,8 @@ def test_the_poisoned_and_the_starving_do_not_just_rest(t, full, v, walkthrough)
     book = full if walkthrough else discovery_book()
     assert _open(t, view(hp=(30,) * 4), book, "rest") == ["rest"]
     chain = _open(t, v, book, "rest")
-    # Hunting for the gold, or asking where there is a shop.
-    assert chain and chain[-1] == ("hunt" if walkthrough else "talk") and len(chain) > 1
+    # Hunting for the gold, near death as it is, or asking where there is a shop.
+    assert chain and chain[-1] == ("hunt_hurt" if walkthrough else "talk") and len(chain) > 1
     for need in t.needs.values():
         if need.ways:
             assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id

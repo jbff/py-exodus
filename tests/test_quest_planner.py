@@ -537,6 +537,72 @@ def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     assert p.now(v, book) and "raid_short" in ways(p)
 
 
+def near_death(level, food, gold, poisoned=False, dead=(1, 3)):
+    """Who lives has 1 HP; the first is the Cleric. The dead carry nothing."""
+    v = view(levels=(level,) * 4, dead=dead, gold=gold, at=Spot(0, 45, 18))
+    v = everyone(v, max_hp=100 * level + 50, food=food, geared=True, max_mp=25)
+    members = [replace(m, hp=1 if m.alive else 0, poisoned=poisoned and m.alive, mp=0, food=food * m.alive) for m in v.members]
+    return replace(v, members=(replace(members[0], can_heal=True), *members[1:]))
+
+
+@pytest.mark.parametrize("level", (5, 25))
+def test_a_party_near_death_heals_before_it_hunts(t, c, level):
+    """It hunted for the healer's 200 at 1 HP, as that was 11 steps cheaper."""
+    v = near_death(level, food=40, gold=10)
+    for hurt in (v, replace(v, members=(v.members[0], *(replace(m, hp=m.max_hp) for m in v.members[1:])))):
+        p = Planner(t, c)
+        assert p.now(hurt, no_fountains()).way == "rest_heal" and p.errands[-1].emergency == "dying"
+
+
+def no_fountains(book=None):
+    book = book or fill.everything()
+    for kind in ("fountain:heal", "fountain:cure"):
+        for s in book.spots(kind):
+            book.cross_off(kind, s)
+    return book
+
+
+@pytest.mark.parametrize("walkthrough", (True, False))
+@pytest.mark.parametrize("poisoned", (True, False))
+@pytest.mark.parametrize("dead", ((), (1, 3), (0,), (0, 1, 2)))
+def test_a_party_near_death_always_has_something_to_do(t, c, walkthrough, poisoned, dead):
+    """Hurt, so no hunt; no rest, for want of food and a cure; no food and no
+    cure for want of gold; and gold is hunted for. The way out is the tree's,
+    for the emergency, and not the last resort. Nothing to sell, no fountain."""
+    gold_ways = tuple(w for w in t.needs["gold"].ways if w != "sell")
+    t = replace(t, needs={**t.needs, "gold": replace(t.needs["gold"], ways=gold_ways)})
+    for level in (1, 5, 25):
+        for food in (0, 10, 24, 25, 40):
+            for gold in (0, 10, 99, 100, 199, 200, 400):
+                p = Planner(t, c)
+                v = near_death(level, food, gold, poisoned, dead)
+                e = p.now(v, no_fountains() if walkthrough else discovery_book())
+                assert e.emergency == "dying" and e.out, (level, food, gold)
+                assert e.way != "hunt", (level, food, gold)
+                lacks = sum(max(0, 25 - m.food) for m in v.members if m.alive) + 100 * poisoned
+                if e.way == "hunt_hurt":
+                    assert lacks > gold, (level, food, gold)
+
+
+def test_it_hunts_near_death_for_no_more_than_it_takes_to_rest(t, c):
+    v = near_death(25, food=20, gold=0)
+    p = Planner(t, c)
+    assert p.now(v, no_fountains()).way == "hunt_hurt"
+    v = replace(v, gold=60)
+    p.over("done", v, no_fountains(), 100)
+    p.now(v, no_fountains())
+    assert ways(p)[-2:] == ["rest_heal", "grocer"]
+
+
+def test_a_party_with_nothing_left_to_find_out_has_the_last_resort(t, c):
+    """It knows no healer, fountain or grocer and has nowhere to ask."""
+    book = Book()
+    for kind in ("town", "lord_british"):
+        book.add(kind, fill.everything().spots(kind)[0])
+    for poisoned in (True, False):
+        assert Planner(t, c).now(near_death(25, 0, 0, poisoned), book) is not None
+
+
 # --- failing --------------------------------------------------------------------
 
 
@@ -1284,7 +1350,13 @@ def _work_out(p, v, book, ask, path, gold, seen):
             if a.need == "gold":
                 units = a.at_least is None and shortfall(v, p.tree.test_of(ask)) * p.costs.price(way.buys)
                 price += units or a.at_least or 0
-        found = [(a, _by_hand(p, v, book, a, path | {name}, gold, seen)) for a in short]
+        found = []
+        for a in short:  # one that is closed closes the way: look no further
+            found.append((a, _by_hand(p, v, book, a, path | {name}, gold, seen)))
+            if found[-1][1] is None:
+                break
+        if found and found[-1][1] is None:
+            continue
         total = price + sum(f[1] for a, f in found if f and a in way.pack)
         if total > gold:
             more = Ask("gold", v.gold + total - gold)

@@ -595,6 +595,29 @@ def test_no_outing_is_gone_back_to_for_nothing(games):
             assert line.took or line.way not in ("hunt", "raid", "raid_short", "grocer"), line
 
 
+@pytest.mark.parametrize("mode", (False, True))
+def test_a_party_near_death_heals_or_finds_the_means_to(mode):
+    """Near Moon's healer. One who is hungry, poisoned and broke, the healer
+    of the party dead, went to sell gear it did not have until it died."""
+    for seed in range(10):
+        for stranded in (False, True):
+            g = sim.Game(seed, mode)
+            for m in g.party.members:
+                m.level, m.max_hp, m.hp, m.food = 25, 2550, 1, 0 if stranded else 40
+            for i in (1, 2, 3) if stranded else (1, 3):
+                g.party.members[i].hp, g.party.members[i].status, g.party.members[i].food = 0, Status.DEAD, 0
+            first = g.party.members[0 if stranded else 2]
+            first.mp, g.party.gold = 0, 0 if stranded else 10
+            if stranded:
+                first.status, first.hp = Status.POISONED, 600  # enough for a while
+            g.at = Spot(SOSARIA, 45, 18)
+            first = g.play(1).lines[0]
+            if mode:  # it may go and ask for a healer: it knows none
+                assert first.way in ("talk", "rest_heal") and "keep someone alive" in first.why
+            else:
+                assert first.way == ("hunt_hurt" if stranded else "rest_heal")
+
+
 def test_nothing_in_a_game_is_kept_by_an_address():
     """Python gives the address of a thing that is gone to the next one."""
     source = Path(sim.__file__).read_text(encoding="utf-8")
