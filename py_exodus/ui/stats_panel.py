@@ -98,7 +98,7 @@ def inspect_rows(
 
     The compact WPN:/ARM:/TORCH:/KEYS: label abbreviations stay — the panel
     width cannot fit the full labels — and the identity line keeps its
-    uppercase compact style. Inventory values carry the XML display names
+    uppercase compact style. Inventory values carry the full names
     ("2-Handed Sword"): standard types always, even 0-count, and EXOTIC only
     when > 0 (see _equipment_rows). EXP rides with the INT/WIS row and
     the inventory packs per_row cells per line so the rows down to the last
@@ -154,7 +154,7 @@ class StatsPanel:
         self.font = font
         self.small_font = small_font
         self.inspect_index: int | None = inspect_index
-        # Optional AssetManager for XML equipment display names in zstats.
+        # Optional AssetManager, for the gear's full names.
         self.asset_mgr = asset_mgr
 
 

@@ -179,12 +179,6 @@ def test_map_queries_and_helpers(asset_mgr):
     assert found_portal == portal
     assert sosaria.get_portal(-99, -99) is None
 
-    # Moongates query by phase and name
-    mg = sosaria.moongates[0]
-    assert sosaria.get_moongate(mg.phase) == mg
-    assert sosaria.get_moongate(mg.name) == mg
-    assert sosaria.get_moongate(999) is None
-
     # Mutate tile on GameMap
     grass_tile = asset_mgr.get_tile_by_index(1)
     sosaria.set_tile(0, 0, grass_tile)

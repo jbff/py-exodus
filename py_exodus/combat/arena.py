@@ -57,8 +57,6 @@ class ActionType(str, Enum):
     PASS = "pass"
     CAST = "cast"
     READY = "ready"
-    WEAR = "wear"
-    USE = "use"
 
 
 @dataclass

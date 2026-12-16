@@ -110,7 +110,6 @@ MUSIC_TRACKS: dict[str, str] = {
     "exodus": "Exodus.ogg",
     "fanfare": "Fanfare.ogg",
     "rule britannia": "Rule Britannia.ogg",
-    "rule brittania": "Rule Brittania.ogg",
     "shopping": "Shopping.ogg",
     "towns": "Towns.ogg",
     "town": "Towns.ogg",

@@ -864,15 +864,6 @@ class RosterScreen(BaseScreen):
     def _in_party(self, char: Character) -> bool:
         return any(same_record(m, char) for m in self.party.members)
 
-    @classmethod
-    def describe(cls, char: Character) -> str:
-        """LairWare's row text: status (when not good), race, class, sex."""
-        st = getattr(char.status, "value", str(char.status))[:1]
-        race = getattr(char.race, "name", str(char.race)).title()
-        prof = getattr(char.profession, "name", str(char.profession)).title()
-        sex = cls._SEX_WORD.get(getattr(char.sex, "value", str(char.sex))[:1], "")
-        return f"{cls._STATUS_WORD.get(st, '')}{race} {prof} {sex}".strip()
-
     def render(self, surface: pygame.Surface) -> None:
         """THE PARTY, or A NEW ADVENTURER while one is being created
         (py_exodus.ui.roster_view draws both)."""

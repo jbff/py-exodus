@@ -15,10 +15,11 @@ rules and dungeon tiles counted against the shipped data.
 2. Work in a separate checkout, one batch per commit.
 3. After every batch: the full suite, then seeds 1-3 before and after. The
    traces must be the same row for row, apart from the start time and the line
-   numbers in `why`. Batches 2, 3 and 5 also run three discovery seeds.
+   numbers in `why`. Three discovery seeds too.
 4. A test that only tests the removed thing goes with it. A test that fails for
    any other reason stops the batch.
-5. Old saves keep loading. The loader's handling of them stays.
+5. A save written by today's game keeps loading. Handling for older ones goes
+   (batch 7; user, 2026-12-16: drop it before 1.0).
 6. Anything that would change play isn't cleanup: it goes in
    `docs/analysis/open-questions.md`.
 
@@ -27,7 +28,7 @@ rules and dungeon tiles counted against the shipped data.
 Unused fields in the data files and saves, the no-attack flag and its random
 walk, the whirlpool's entry among the monsters.
 
-## Batch 1: dead code and scripts (safe)
+## Batch 1: dead code and scripts (done)
 
 - `scripts/convert_maps.py`: can't run any more; both readers it needs are gone.
 - `_parse_bool` and `_parse_int` in `assets.py` (they read XML).
@@ -36,6 +37,9 @@ walk, the whirlpool's entry among the monsters.
 - The rest of the scan's 71 names, each checked by hand. Some are only used by
   tests, some are kept on purpose (`Game.picture` in the examples).
 - Comments that still speak of XML, `.ult` files and decoders.
+- `Rule Brittania.ogg`, a second copy of `Rule Britannia.ogg` under a misspelt
+  name. The song itself is the original's (song 8, Lord British).
+- Kept: `last_fx`, `round_count` and the like, which the tests read.
 
 ## Batch 2: things Ultima III doesn't have
 
@@ -67,11 +71,26 @@ Check a packaged build still finds its files.
   `maps.json` already says the type.
 - `width` and `height` on maps: keep in code, as tests build small ones.
 
+## Batch 6: the whirlpool on its own
+
+LairWare keeps one whirlpool, apart from its 32 monsters, and saves it apart
+too: position and drift, four bytes after the map (`PutSosaria`,
+UltimaMisc.c:844-847). Ours is an entry in the monsters' list that about 20
+places have to skip. Give it its own field on the overworld and in the save, and
+take out the skips. The order it moves in and the dice it rolls stay the same.
+Comes before batch 7, so a save from before it can be converted once.
+
+## Batch 7: old saves
+
+Before 1.0, drop what only serves saves from older versions (user, 2026-12-16):
+the copy from the old `saves/` folder, saves without a checksum, the party-level
+purse, `submorsels`, the old wind direction, whirlpool spots and guesses, and
+the notes about ignored fields. A damaged or hand-edited save must still be
+refused with a message, not a crash. Starter rosters and `--party-file` lists
+aren't saves: check which of them have no checksum.
+
 ## Not in this cleanup
 
-- **The whirlpool in the monsters' list.** About 20 places have to skip it.
-  LairWare keeps it apart. Worth doing, but it touches saves and the current
-  autoplay, which 1.0 leaves alone.
 - **`no_chest`.** LairWare decides by the ground (a monster on water leaves no
   chest), not by the kind of monster. Compare the two before touching it.
 - **The `autoplay-2` branch.** It takes these changes when master is next merged

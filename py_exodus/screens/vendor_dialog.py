@@ -41,7 +41,6 @@ class ConvState(enum.Enum):
     WAIT_PERFORM_SERVICE = enum.auto()
     WAIT_WHO_SERVICE = enum.auto()
     ANYTHING_ELSE = enum.auto()
-    FAREWELL = enum.auto()
     #: The visit is over and its last line printed.
     DONE = enum.auto()
 

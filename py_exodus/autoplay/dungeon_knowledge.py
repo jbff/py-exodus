@@ -219,10 +219,6 @@ def level_peered(nb: dict, map_id: int, z: int) -> bool:
     return [map_id, z] in nb.get("peered", ())
 
 
-def level_cleared(nb: dict, map_id: int, z: int) -> bool:
-    return [map_id, z] in nb.get("dcleared", ())
-
-
 # --- the dungeon as the party knows it -------------------------------------
 
 

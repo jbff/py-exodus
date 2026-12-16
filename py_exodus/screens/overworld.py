@@ -191,8 +191,7 @@ def movement_distance(
 # --- Overworld HUD sky strip ------------------ #
 # The strip shows two moon-phase glyphs (Trammel and Felucca, drawn as
 # circle-with-shadow in EGA colours), the "Wind <direction>" text and the
-# aura label while active. Hull is not shown here: the stats panel's
-# transport row carries "SHIP (HULL:n)".
+# aura label while active.
 # User ruling 2026-11-22: the wind reads "Wind NORTH" etc., no arrow glyph.
 
 # The wind's re-roll and clock live in world/realtime.py (LairWare DoWind).

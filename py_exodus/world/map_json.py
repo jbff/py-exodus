@@ -1,8 +1,7 @@
-"""JSON map reading: load map structs (the same shapes the byte decoders emit).
+"""Reads and checks the map files in ``assets/maps/``.
 
-The JSON assets in ``assets/maps/`` are structural dumps of the original binary
-map files; all load-time transforms (tile remaps, NPC filtering, label
-overrides) stay in loader/builder code, applied identically on both paths.
+What happens to a map at load (tile remaps, leaving out empty townspeople)
+is the loader's and ``map_build``'s work.
 """
 from __future__ import annotations
 
@@ -23,7 +22,7 @@ def _infer_kind(struct: dict) -> str:
 
 
 def read_map_struct(path: Path) -> dict:
-    """Read a JSON map file into a decoder-shaped struct.
+    """Read a JSON map file and check its shape.
 
     Raises FileNotFoundError if the path is missing, ValueError if the shape
     does not match its inferred kind.

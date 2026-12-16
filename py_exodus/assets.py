@@ -115,7 +115,7 @@ MAP_ID_TO_LABEL: dict[int, str] = {
     58: "Shrine of Strength",
 }
 
-# Rule attributes mapping from XML rule string to TileAttrib IntFlag
+# What each tile rule (data/tiles.json) allows
 RULE_ATTRIBS: dict[str, TileAttrib] = {
     "none": TileAttrib.NONE,
     "water": (
@@ -198,30 +198,6 @@ RULE_EFFECTS: dict[str, TileEffect] = {
     "lava": TileEffect.LAVA,
 }
 
-# Tile name to combat map ID mapping
-TILE_COMBAT_MAP_IDS: dict[str, int] = {
-    "water": 41,       # CONFLICT_BOTH_SHIPS
-    "sea": 41,         # CONFLICT_BOTH_SHIPS
-    "horse": 37,       # CONFLICT_GRASS
-    "grass": 37,       # CONFLICT_GRASS
-    "moongate": 37,    # CONFLICT_GRASS
-    "brush": 34,       # CONFLICT_GRASS_BRUSH
-    "shrine": 34,      # CONFLICT_GRASS_BRUSH
-    "forest": 36,      # CONFLICT_GRASS_FOREST
-    "dungeon": 35,     # CONFLICT_BRICK_FLOOR
-    "city": 35,        # CONFLICT_BRICK_FLOOR
-    "castle": 35,      # CONFLICT_BRICK_FLOOR
-    "towne": 35,       # CONFLICT_BRICK_FLOOR
-    "lcb_entrance": 35,# CONFLICT_BRICK_FLOOR
-    "chest": 35,       # CONFLICT_BRICK_FLOOR
-    "floor": 35,       # CONFLICT_BRICK_FLOOR
-    "door": 35,        # CONFLICT_BRICK_FLOOR
-    "secret_door": 35, # CONFLICT_BRICK_FLOOR
-    "locked_door": 35, # CONFLICT_BRICK_FLOOR
-    "energy_field": 35,# CONFLICT_BRICK_FLOOR
-    "lava": 35,        # CONFLICT_BRICK_FLOOR
-}
-
 
 # The flags as plain ints: these tests run millions of times a game under
 # autoplay's path search, where IntFlag's own ``&`` took a quarter of a
@@ -241,13 +217,6 @@ class TileDef:
     name: str
     rule: str = "none"
     attribs: TileAttrib = TileAttrib.NONE
-    combat_map_id: int = 37
-    combat_map_fname: str = "cnflct_g.json"
-
-    @property
-    def combat_map(self) -> int:
-        """Alias for combat_map_id."""
-        return self.combat_map_id
 
     @property
     def walkable(self) -> bool:
@@ -411,23 +380,6 @@ def load_image_surface(path: Path | str) -> pygame.Surface:
         return pygame.image.load(str(path))
 
 
-def _parse_bool(val: str | None, default: bool = False) -> bool:
-    """Parse boolean from XML attribute string."""
-    if val is None:
-        return default
-    return val.strip().lower() in ("true", "1", "yes")
-
-
-def _parse_int(val: str | None, default: int = 0) -> int:
-    """Parse integer from XML attribute string safely."""
-    if val is None or not val.strip():
-        return default
-    try:
-        return int(val.strip())
-    except ValueError:
-        return default
-
-
 class AssetManager:
     """Central asset manager for Ultima III assets, tilesets, and definitions."""
 
@@ -460,7 +412,7 @@ class AssetManager:
         self.tile_defs: dict[int, TileDef] = {}
         self.tile_defs_by_name: dict[str, TileDef] = {}
 
-        # XML entity, equipment, vendor, and map definitions
+        # Creatures, gear, shops and maps
         self.creatures: dict[str, CreatureDef] = CaseInsensitiveDict()
         self.weapons: dict[str, WeaponDef] = CaseInsensitiveDict()
         self.armors: dict[str, ArmorDef] = CaseInsensitiveDict()
@@ -652,17 +604,11 @@ class AssetManager:
             # Derive attributes from rule
             attribs = RULE_ATTRIBS.get(rule.lower(), TileAttrib.NONE)
 
-            # Derive combat map association
-            combat_map_id = TILE_COMBAT_MAP_IDS.get(name.lower(), 37)
-            combat_map_fname = COMBAT_MAPS.get(combat_map_id, "cnflct_g.json")
-
             tile_def = TileDef(
                 index=index,
                 name=name,
                 rule=rule,
                 attribs=attribs,
-                combat_map_id=combat_map_id,
-                combat_map_fname=combat_map_fname,
             )
 
             self.tile_defs[index] = tile_def

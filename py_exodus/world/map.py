@@ -80,7 +80,7 @@ class DungeonTile(Enum):
 
     @classmethod
     def get_tile_by_value(cls, byte_val: int) -> DungeonTile:
-        """Map raw binary byte value from .ult file to DungeonTile."""
+        """The DungeonTile a dungeon map's byte value stands for."""
         mapping = {
             0x00: cls.NOTHING,
             0x01: cls.TIME_LORD,
@@ -109,7 +109,7 @@ class DungeonTile(Enum):
 
 @dataclass
 class MapNpc:
-    """NPC entity in a town or city map loaded from city .ult files."""
+    """One townsperson in a town or castle map."""
 
     tile_index: int
     tile_name: str
@@ -179,20 +179,6 @@ class GameMap:
             if p.x == x and p.y == y:
                 return p
         return None
-
-    def get_moongate(self, phase_or_name: int | str) -> MoongateDef | None:
-        """Find moongate by moon phase index or name."""
-        for m in self.moongates:
-            if isinstance(phase_or_name, int) and m.phase == phase_or_name:
-                return m
-            if (
-                isinstance(phase_or_name, str)
-                and m.name.lower() == phase_or_name.lower()
-            ):
-                return m
-        return None
-
-
 
 @dataclass
 class ConflictMap(GameMap):

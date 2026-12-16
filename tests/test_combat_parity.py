@@ -101,12 +101,11 @@ def water_tile():
     return TileDef(
         index=2, name="water", rule="water",
         attribs=TileAttrib.UNWALKABLE | TileAttrib.SWIMMABLE | TileAttrib.SAILABLE,
-        combat_map_id=41,
     )
 
 
 def brush_tile():
-    return TileDef(index=3, name="brush", rule="brush", combat_map_id=34)
+    return TileDef(index=3, name="brush", rule="brush")
 
 
 from py_exodus.screens.overworld import get_combat_map_id
@@ -1206,7 +1205,7 @@ def test_floor_and_grass_monsters_fight_on_their_own_arena_wherever_the_party_st
     on grass (G), before the party's tile is looked at. A party standing on a
     chest a beaten floor monster left in Castle Exodus fought the next floor
     monster on grass, where it showed (user report 2026-11-25)."""
-    chest = TileDef(index=36, name="chest", rule="chest", combat_map_id=37)
+    chest = TileDef(index=36, name="chest", rule="chest")
     game_map = _StubMap({(10, 10): chest, (11, 10): grass_tile()})
     floor = CreatureDef(id=3, name="Floor", tile="floor")
     grass = CreatureDef(id=1, name="Grass", tile="grass")

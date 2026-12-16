@@ -293,22 +293,6 @@ def place_lines(nb: dict) -> list[tuple[str, str]]:
     return out
 
 
-def learned_lines(nb: dict) -> list[tuple[str, str]]:
-    """(dungeon, what a fixture there turned out to be) for each fountain,
-    mark and wind learned by use, by dungeon and level."""
-    from py_exodus.autoplay import dungeon_knowledge as dk
-    from py_exodus.autoplay.subgoal import place_name
-
-    out = []
-    for mid in dk.DUNGEONS:
-        book = nb.get("dlearned", {}).get(str(mid), {})
-        for key, tile in sorted(book.items(), key=lambda kv: (int(kv[0].split(",")[2]), kv[0])):
-            z = int(key.split(",")[2])
-            text = dk.LEARNED_TEXT.get(tile, tile.lower())
-            out.append((nice(place_name(mid)), f"level {z + 1}: {text}"))
-    return out
-
-
 def summary_lines(nb: dict) -> list[str]:
     from py_exodus.autoplay import discovery
 

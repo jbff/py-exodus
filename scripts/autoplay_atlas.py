@@ -99,7 +99,7 @@ def analyze(rows: list[dict]) -> dict:
                 cause += "@sea"
         elif (last.get("near") or {}).get("pirate", 99) <= 4:
             # No combat screen but a pirate ship in cannon range: shot dead on
-            # a shore, or the ship was sunk (hull 0 kills the party).
+            # a shore.
             cause = "cannon:pirate@" + ("sea" if last.get("transport") == "ship" else "shore")
         elif max(last.get("food") or [0]) == 0:
             cause = "starved"

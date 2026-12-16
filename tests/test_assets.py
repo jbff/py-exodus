@@ -82,33 +82,6 @@ def test_tile_attributes_and_rules():
     forest = am.get_tile_by_index(3)
 
 
-def test_combat_map_associations():
-    pygame.init()
-    pygame.display.set_mode((1, 1), pygame.NOFRAME)
-    am = AssetManager(assets_dir="src/main/resources/assets")
-    am.load_tiles()
-
-    # Water -> conflict map 41 (cnflct_s.json / CONFLICT_BOTH_SHIPS)
-    water = am.get_tile_by_index(0)
-    assert water.combat_map == 41
-    assert "cnflct_s" in water.combat_map_fname
-
-    # Grass -> conflict map 37 (cnflct_g.json / CONFLICT_GRASS)
-    grass = am.get_tile_by_index(1)
-    assert grass.combat_map == 37
-    assert "cnflct_g" in grass.combat_map_fname
-
-    # Brush -> conflict map 34 (cnflct_b.json / CONFLICT_GRASS_BRUSH)
-    brush = am.get_tile_by_index(2)
-    assert brush.combat_map == 34
-    assert "cnflct_b" in brush.combat_map_fname
-
-    # Forest -> conflict map 36 (cnflct_f.json / CONFLICT_GRASS_FOREST)
-    forest = am.get_tile_by_index(3)
-    assert forest.combat_map == 36
-    assert "cnflct_f" in forest.combat_map_fname
-
-
 def test_case_insensitive_path_resolution():
     am = AssetManager(assets_dir="src/main/resources/assets")
 

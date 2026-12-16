@@ -234,8 +234,6 @@ def test_roster_rows_follow_lairware_organize_party(pygame_setup):
     a = Character("Ariel", "F", Race.ELF, Profession.CLERIC)
     b = Character("Bors", "M", Race.DWARF, Profession.FIGHTER)
     b.status = Status.DEAD
-    assert RosterScreen.describe(a) == "Elf Cleric Female"
-    assert RosterScreen.describe(b) == "Dead Dwarf Fighter Male"
     party = Party(members=[])
     party.add_member(a)
     scr = RosterScreen(party=party, roster=[a, b])

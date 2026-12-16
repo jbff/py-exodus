@@ -295,7 +295,6 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `transcode_music.py` | Turns the MIDI soundtrack into OGG files | The MIDI files |
 | `extract_c64_font.py` | Reads the C64's font | A memory dump from your own copy of the game |
 | `extract_lairware_rsrc.py` | Reads the intro's data from LairWare's Mac port | That port's source |
-| `convert_maps.py` | Converted the original's roster and maps to JSON; kept for the record | |
 
 The last five made files that are already in the repository, so you only need them to make those files again. `--help` lists the options of every script that has some.
 
