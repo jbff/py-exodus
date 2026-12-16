@@ -133,8 +133,8 @@
   },
   "ask_lord_british": {
    "label": "Asking Lord British", "does": "see_lord_british", "cost": "town", "spot": "lord_british",
-   "needs": [["experience"]],
-   "yields": ["learn", "level", "max_hp"]
+   "needs": [["level", 5, "any"]],
+   "yields": ["learn"]
   },
   "explore": {
    "label": "Exploring", "does": "explore", "cost": "explore",
@@ -149,7 +149,7 @@
   },
   "dawn_wizard": {
    "label": "Seeking Dawn's wizard", "does": "dawn_wizard", "cost": "dawn", "spot": "dawn", "knows": ["dawn"],
-   "needs": [["level", 12, "all_but_two"]],
+   "needs": [["mark:kings"], ["level", 12, "all_but_two"]],
    "pack": [["alive", 1, "everyone"], ["gold", 1000]],
    "yields": ["learn"]
   },

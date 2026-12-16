@@ -1,5 +1,6 @@
 """The quest tree file: what it holds, and what the loader refuses."""
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -77,7 +78,8 @@ AMBROSIA = (
         ("dig", (("exotics", "dig", "dig_isles"), (Ask("mark:kings"), Ask("ship")), (ALIVE, Ask("food", 100, "living")))),
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", AMBROSIA),
-        ("dawn_wizard", (("dawn",), (Ask("level", 12, "all_but_two"),), (ALIVE, Ask("gold", 1000)))),
+        ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
+        ("ask_lord_british", ((), (Ask("level", 5, "any"),), ())),
         ("capture", ((), (LEVEL_5,), (ALIVE,))),
         ("see_lord_british", ((), (Ask("experience"),), ())),
     ],
@@ -229,10 +231,13 @@ def _open(t, v, book, way_id, path=()):
     short = [a for a in w.needs + w.pack if not measure(v, t.test_of(a))]
     if not book.knows(*w.knows) or (w.spot and not book.spots(w.spot)):
         short.insert(0, Ask("learn"))
-    chains = [_reach(t, v, book, a.need, path) for a in short]
-    if None in chains:
-        return None
-    return [way_id] + (chains[0] if chains else [])
+    first = None
+    for ask in short:
+        chain = _reach(t, v, book, ask.need, path)
+        if chain is None:
+            return None  # one closed need closes the way: look no further
+        first = first or chain
+    return [way_id] + (first or [])
 
 
 def _reach(t, v, book, need, path=()):
@@ -291,6 +296,27 @@ def test_a_discovery_party_hunts_until_it_can_look_around(t):
     assert _reach(t, v, _discovery_book(), "geared")[-1] == "hunt"
     v = view(levels=(3, 3, 1, 1), gold=600)
     assert _reach(t, v, _discovery_book(), "geared") == ["buy_gear", "talk"]
+
+
+def test_learning_of_the_mark_of_kings_never_waits_on_experience(t):
+    """Past level 4 nobody rises without the Mark, so experience (and any
+    higher level) can't be had until the party has learned where it is."""
+    v = view(levels=(5,) * 4, gold=600)
+    book = _discovery_book()
+    book.learn("dawn")
+    book.add("dawn", Spot(0, 37, 53))
+    stuck = replace(t, needs={**t.needs, "experience": replace(t.needs["experience"], ways=())})
+
+    def open_ways(tr):
+        return {w for w in tr.needs["learn"].ways if _open(tr, v, book, w, ("enter_castle", "touch_kings"))}
+
+    assert open_ways(t) == open_ways(stuck)
+    assert {"talk", "explore", "ask_lord_british"} <= open_ways(t)
+    assert "dawn_wizard" not in open_ways(t)
+
+
+def test_asking_lord_british_only_teaches(t):
+    assert t.ways["ask_lord_british"].yields == ("learn",)
 
 
 # --- what the loader refuses ---------------------------------------------------
