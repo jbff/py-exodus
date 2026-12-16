@@ -224,18 +224,13 @@ The planner and the game's screen read it. The published drawing can follow once
 
 ## 7. What is kept, learned and left
 
-**Kept**, because it states facts or does one job: the shop map (`services.py`), route finding (`nav.py`), the trip planner (`trip.py`), gear choices (`equipment.py`), threat tiles (`threats.py`), the clue table and notebook, the note taker, dungeon sight, the tracer, the batch runner and the moments. Combat is untouched. Each is checked on the way in; any that makes decisions gives them up to the planner.
+**Kept**, because it states facts or does one job: the shop map (`services.py`), the clue table, the tracer, the batch runner and the moments. Combat is untouched. Route finding, the trip planner, gear choices, threat tiles, dungeon sight and the note taker are written new ([the Handz design](2026-12-16-autoplay-2-hands-design.md), section 7).
 
 **Learned from, not copied:**
 - The user's rulings, gathered into one short list in the plan: no town fights except Dawn and a prisoner shut in; every dropped chest is picked up short of an emergency; a dungeon visit takes the gold it passes; a healthy party crosses a firing lane and moves on; and so on.
 - Every traced failure, as a small test position the new autoplay must get out of: pinned by a squid, the dungeon door, the frigate that never comes, the healer and the dig site taking turns, Dawn with no gold.
 
-**Borrowed for a while:** the small routines of the old controller that only press keys (walking a planned route, waiting by a moongate, boarding, working a shop counter, getting through a crowd), so the planner can be tried in real games early. The user allows it "if you think it's safe, and won't infect our logic". It is safe only within these walls:
-
-- The big routines are **not** borrowed. `_step_town`, `_step_overworld`, `_step_2d`, `_step_dungeon` and `_destination_for` choose goals as they go. Nor is anything that chooses to fight, flee, heal or spend.
-- Everything borrowed is called from **one file**, by a list of names. A test fails if 2.0 reads the old goals, runs the old controller's step, or calls an old routine not on the list.
-- Each is read before it goes on the list. One that turns out to decide something is rewritten instead.
-- The list only shrinks, and it is empty before the change-over.
+**Nothing is borrowed (user, 2026-12-16).** This design first let the old controller's key-pressing routines stand in for a while. [The Handz design](2026-12-16-autoplay-2-hands-design.md) replaces that: the hands are new from the start.
 
 **Left:** `controller.py` as a whole, the goal ladder in `planner.py`, and `discovery.gate`. The planner is written from this design with those files closed. They are opened afterwards, to ask what was forgotten.
 
@@ -259,10 +254,7 @@ The same seed must still replay the same game.
 Each stage ends with something to look at, and the user decides whether to go on.
 
 1. **On paper.** The tree file, the notebook and the planner, pressing no keys. The recorded games supply the cost table; they hold too little (no torches, gems, experience, stats or notebook) to test the planner. That is done with a small simulation that plays supplies and errands from a new party to the end, in both modes, and with the old stuck positions set up by hand. It must never loop, stall or leave the party without a reason.
-2. **The opening.** It plays real games from a new party to the Mark of Kings, with the borrowed routines. This tests the hunt, the emergencies and what follows a death: 21 of the 31 wipes had nobody above level 5.
-3. **The whole walkthrough.** Three sets.
-4. **Discovery.** The same code with an empty notebook. Three sets.
-5. **The change-over.** When nothing is borrowed any more and the user is content, 2.0 becomes the autoplay and the old one is deleted. Until then the old one stays the default and the new one is an option.
+2. **The hands**, in the eight stages of [the Handz design](2026-12-16-autoplay-2-hands-design.md), section 11: from walking to Lord British to the change-over.
 
 The old autoplay gets bug fixes only while this goes on.
 
@@ -270,7 +262,6 @@ The old autoplay gets bug fixes only while this goes on.
 
 - **The costs could be wrong enough to make silly choices.** Stage 1 shows that before any game is played.
 - **Finishing errands could kill a party that should have turned back.** The emergency list is where that gets settled. It has eight entries and should grow slowly; each is tested by itself.
-- **The borrowed routines could outstay their welcome.** The one file, the test and the shrinking list are there for that.
 - **Searching has no known cost.** Nobody can say how long an unheard clue will take. Searches get a plain estimate and a budget, and the recordings correct them.
 - **The hands are a large part of the old controller:** counters, locked doors, ships, crowds. Rewriting them will take longer than the planner. Simplicity has to be defended there too.
 - **The level 25 and stats gates set the pace.** In the recorded games every quest item was in hand at about half the game. If 2.0 is to be faster, the gain is in how gold and levels are earned, and perhaps in those gates.

@@ -286,6 +286,8 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | Script | What it does | Needs |
 |---|---|---|
 | `autoplay_atlas.py` | Summarizes a folder of traces | |
+| `quest_paper.py` | Plays Autoplay 2.0 on paper, where no key is pressed: one game, or the totals of many | |
+| `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games | Traces of whole games |
 | `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |
 | `reset_new_game.py` | **Deletes your saved game** and puts the standard party on the roster | |
 | `render_maps.py` | Draws every map as a PNG, into `maps_rendered/` | |
@@ -581,6 +583,7 @@ A shop's `x` and `y` must be the square where its merchant starts in the town's 
 | `assets/data/ultima3.txt` | The Book of Lore, plain text. A heading starts a chapter, and `*break` is a blank line. The headings are listed in `py_exodus/screens/book.py`. |
 | `assets/data/c64_font.json` | The C64's font: 96 `glyphs` of eight rows, `#` for ink |
 | `assets/data/lairware_intro.json` | `SGNT` draws Lord British's signature, a step at a time. `DEMO` is the little play under the title: 512 squares, then the 512 tiles to put on them, then the opening scene, 19 by 6. Its tile numbers are doubled. |
+| `assets/data/quest_tree.json`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. In development: the game doesn't play by them yet. |
 | `assets/fonts/` | Barlow Semi Condensed |
 
 The rest of the game's messages are in the code, beside what they belong to.
