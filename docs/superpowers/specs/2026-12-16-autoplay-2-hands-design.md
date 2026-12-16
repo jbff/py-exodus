@@ -81,9 +81,23 @@ seldom on the screen. The hands have what a player has:
 
 | | From | Holds |
 |---|---|---|
-| The map in the head | the notebook | Land, water, towns, dungeons, gates, shops: what does not move. Walkthrough: all of it from the start. Discovery: only squares that have been in sight, and the streets and shops of each town or castle that has been entered. Ambrosia is no town: it is explored by sight, like Sosaria |
+| The map in the head | the notebook | Land, water, towns, dungeons, gates, shops: what does not move. Walkthrough: all of it from the start. Discovery: only squares that have been in sight, and see below |
 | Last seen | the notebook | Our own parked ship or horse: where it was left. It may be gone |
 | Now | the eyes | Monsters, pirates, the whirlpool, people: only while in sight. In both modes |
+
+**How a place is learned in discovery (user, 2026-12-16)**
+
+| Place | Known on entering | Found by exploring |
+|---|---|---|
+| A town, Lord British's castle | Every street and shop that can be walked to | What is behind a locked door, such as the castle's oracle: once the door is opened |
+| Sosaria, Ambrosia, the Castle of Death | Nothing but what is in sight | Everything else |
+
+The line between them: a party can stroll round a place where people leave it alone.
+Which kind a place is stands in the data with the place; the code has no exception
+for it. The Castle of Death measured on its map, without its monsters: 95 steps to
+the panels by the shortest way, about 270 to 450 for a party that knows only what it
+has seen. If that proves too deadly in real games, a gem is the fallback: one more
+way, with a price.
 
 The route is worked out on the map in the head. What is in sight now corrects it
 step by step.
