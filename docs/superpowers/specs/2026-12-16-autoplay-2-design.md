@@ -136,12 +136,19 @@ Only these interrupt **(proposed list)**, in this order. Each is a node: what se
 |---|---|---|---|
 | Under fire | in a lane or beside something dangerous | out of its reach, or it is dead | move on through; step out; engage |
 | About to die | HP below what the next fight here could take | HP filled to a higher line | the ways to heal |
-| Poisoned | the poison would kill before the errand ends | cured | the ways to cure |
-| Starving | food will not last to the nearest known grocer | food for the errand | the ways to get food |
-| No light | in a dungeon, dark, and none to make | light, or outside | leave |
-| Someone has died | a death, outside the final castle | everyone alive | the ways to raise (4.8) |
 | Pinned | every route closed for some turns | a route is open | walk through; engage |
 | Shut in | people block every way out | a way out | wait a few turns; bribe; fight |
+| Poisoned | the poison would kill before the errand ends | cured | the ways to cure |
+| Starving | food under 25 | 50 food each | the ways to get food |
+| No light | in a dungeon, dark, and none to make | outside, with 10 torches | leave; then buy torches; failing that, hunt |
+| Someone has died | a death, outside the final castle | everyone alive | the ways to raise (4.8) |
+
+Changed **(after the build, 2026-12-16)**:
+
+- **Getting free comes before every emergency that needs walking.** A party that cannot move cannot get to a grocer or a healer. About to die stays above it, since a spell or a rest works on the spot. Every way to relief that means walking asks for a free party first.
+- **Starving ends at 50 food, not at food for the errand.** A broke party saved up for the whole amount and starved beside the grocer with 360 gold in hand.
+- **No light ends with torches in hand, not at the door.** The errand it interrupted would go straight back in without them.
+- **A fountain in a dungeon is closed to a party with someone dead,** unless it is in a dungeon already (4.8).
 
 - **Two numbers, never one.** The line that sets it off is well short of the line that ends it, or a party heals one point, walks back in, and is stopped again.
 - **Only an emergency higher on the list may interrupt one lower down.** They cannot take turns.

@@ -68,6 +68,12 @@ def test_selling_is_dearer_than_a_hunt(table):
         assert table.do("sell", level) > table.do("hunt", level)
 
 
+def test_the_last_hunt_is_the_same_hunt_at_ten_times_the_price(table):
+    for level in BANDS:
+        assert table.do("hunt_on", level) == 10 * table.do("hunt", level)
+        assert table.outcome("hunt_on", level) == table.outcome("hunt", level)
+
+
 def test_a_hunt_outing_is_capped_at_300_steps(table):
     assert all(table.do("hunt", level) <= 300 for level in BANDS)
 

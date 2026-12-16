@@ -13,6 +13,8 @@ CARDS = ("love", "sol", "moons", "death")
 #: What the party can notice happening to it (``View.signals``).
 SIGNALS = ("under_fire", "pinned", "shut_in", "dark")
 
+DUNGEONS = range(14, 21)  # their maps
+
 
 class Spot(NamedTuple):
     map_id: int
@@ -113,7 +115,10 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "keys": lambda v: v.keys,
     "gems": lambda v: v.gems,
     "ship": lambda v: int(v.ship),
-    "lit": lambda v: int("dark" not in v.signals),
+    "dark": lambda v: int("dark" in v.signals),
+    "free": lambda v: int("pinned" not in v.signals),
+    # With someone dead the party goes into no dungeon, but may be in one.
+    "dungeon_open": lambda v: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }
 
 _WHO_SLACK = {"everyone": 0, "living": 0, "all_but_one": 1, "all_but_two": 2}

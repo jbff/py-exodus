@@ -62,6 +62,12 @@
    "10-17": {"n": 884, "steps": 103},
    "18-25": {"n": 1277, "steps": 97}
   },
+  "hunt_on": {
+   "1-4": {"guess": true, "n": 0, "steps": 2700},
+   "5-9": {"guess": true, "n": 0, "steps": 1180},
+   "10-17": {"guess": true, "n": 0, "steps": 1030},
+   "18-25": {"guess": true, "n": 0, "steps": 970}
+  },
   "leave": {
    "1-4": {"guess": true, "n": 0, "steps": 4},
    "5-9": {"guess": true, "n": 0, "steps": 4},
@@ -185,6 +191,12 @@
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "hp": 0, "poisoned": 0}
   },
   "hunt": {
+   "1-4": {"died": 4, "exp": 12, "food": -56, "gold": 105, "hp": 8, "poisoned": 2},
+   "5-9": {"died": 3, "exp": 12, "food": -28, "gold": 63, "hp": 8, "poisoned": 30},
+   "10-17": {"died": 1, "exp": 13, "food": -24, "gold": 60, "hp": 9, "poisoned": 69},
+   "18-25": {"died": 4, "exp": 10, "food": -28, "gold": 60, "hp": 16, "poisoned": 60}
+  },
+  "hunt_on": {
    "1-4": {"died": 4, "exp": 12, "food": -56, "gold": 105, "hp": 8, "poisoned": 2},
    "5-9": {"died": 3, "exp": 12, "food": -28, "gold": 63, "hp": 8, "poisoned": 30},
    "10-17": {"died": 1, "exp": 13, "food": -24, "gold": 60, "hp": 9, "poisoned": 69},

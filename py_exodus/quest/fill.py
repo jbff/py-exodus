@@ -12,13 +12,12 @@ from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import discovery, services
 from py_exodus.constants import Transport
 from py_exodus.quest.book import Book
-from py_exodus.quest.view import Spot
+from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.screens.overworld import can_move_to
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
 
 SOSARIA = 0
-DUNGEONS = range(14, 21)
 
 #: Mark rods by DungeonTile (the marks slots are Kings, Fire, Snake, Force).
 _RODS = {

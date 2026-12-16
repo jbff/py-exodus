@@ -62,7 +62,8 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         units = min(short, v.gold // price)
         v = replace(v, gold=v.gold - units * price)
         if e.need != "food":
-            return replace(v, **{e.need: getattr(v, e.need) + units})
+            bought = tree.needs[e.need].test.measure
+            return replace(v, **{bought: getattr(v, bought) + units})
         food = [m.food for m in v.members]
         living = [i for i, m in enumerate(v.members) if m.alive]
         for _ in range(units):
@@ -70,7 +71,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
     if way.does in ("pay_healer", "buy"):
         v = replace(v, gold=v.gold - e.set_aside)
-    if way.id in ("hunt", "raid"):
+    if way.does in ("hunt", "raid"):
         earned = costs.outcome(way.cost, min(m.level for m in v.members))["gold"]
         return everyone(replace(v, gold=v.gold + earned), ready_to_rise=True)
     if "stats" in way.yields:

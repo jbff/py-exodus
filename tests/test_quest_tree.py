@@ -54,6 +54,7 @@ def test_the_quest_goes_in_this_order(t):
 
 
 ALIVE = Ask("alive", 1, "everyone")
+FREE = Ask("free")
 LEVEL_5 = Ask("level", 5, "all_but_one")
 DEEP = (
     ("marks_dungeons",),
@@ -79,8 +80,8 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("food", 150, "living"), Ask("gold", 4500
         ("dig", (("exotics", "dig", "dig_isles"), (Ask("mark:kings"), Ask("ship")), (ALIVE, Ask("food", 100, "living")))),
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", FOR_STATS),
-        ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
-        ("ask_lord_british", ((), (Ask("level", 5, "any"),), ())),
+        ("dawn_wizard", (("dawn",), (FREE, Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
+        ("ask_lord_british", ((), (FREE, Ask("level", 5, "any")), ())),
         ("capture", ((), (LEVEL_5,), (ALIVE,))),
         ("see_lord_british", ((), (Ask("experience"),), ())),
     ],
@@ -119,7 +120,7 @@ def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
 
 def test_the_fountains_must_be_near_and_are_free(t):
     for w in ("fountain", "cure_fountain"):
-        assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == (60, (), ())
+        assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == (60, (Ask("free"), Ask("dungeon_open")), ())
     assert [w.id for w in t.ways.values() if w.near is not None] == ["fountain", "cure_fountain"]
 
 
@@ -174,7 +175,7 @@ def test_gear_costs_the_cheapest_set_for_four(t):
 
 def test_emergencies_in_the_specs_order(t):
     assert [e.id for e in t.emergencies] == [
-        "under_fire", "dying", "poisoned", "starving", "no_light", "death", "pinned", "shut_in",
+        "under_fire", "dying", "pinned", "shut_in", "poisoned", "starving", "no_light", "death",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", 25, "living")
@@ -186,7 +187,7 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["pinned"].ways == ("walk_through", "engage")
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "no_light", "death")] == [
-        "hp", "cured", "food", "torches", "alive",
+        "hp", "cured", "food", "light", "alive",
     ]  # fmt: skip
 
 
@@ -204,12 +205,38 @@ def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
 
 
-def test_torches_are_bought_by_daylight(t):
-    """In the dark the party first leaves; anywhere else it is no gate."""
-    assert t.ways["buy_torches"].needs == (Ask("lit"),)
-    assert t.needs["lit"].ways == ("leave",) and t.ways["leave"].needs == t.ways["leave"].pack == ()
-    assert measure(view(), t.needs["lit"].test)
-    assert not measure(view(signals=frozenset({"dark"})), t.needs["lit"].test)
+def test_leaving_is_for_the_dark_and_the_cheapest_way_to_light(t):
+    """Outside it is closed, and torches are to be bought. With no way to
+    those the party hunts on, which is always open and always the dearest."""
+    assert t.needs["light"].ways == ("leave", "buy_torches", "hunt_on")
+    assert t.ways["leave"].needs == (Ask("in_dark"),) and t.needs["in_dark"].ways == ()
+    assert measure(view(signals=frozenset({"dark"})), t.needs["in_dark"].test)
+    assert not measure(view(), t.needs["in_dark"].test)
+    last = t.ways["hunt_on"]
+    assert (last.spot, last.needs, last.pack, last.knows) == (None, (), (), ())
+    table = costs.load()
+    for level in (1, 5, 10, 25):
+        assert table.do("leave", level) < table.do("town", level) < table.do("hunt_on", level)
+
+
+def test_a_pinned_party_gets_free_before_it_walks_for_relief(t):
+    """Or it would try every healer, grocer and town in turn, and by the time
+    the last had failed the first would be open again."""
+    walked = {w for n in ("hp", "cured", "food", "learn") for w in t.needs[n].ways} - {"cast_heal", "cast_cure", "rest"}
+    assert {w.id for w in t.ways.values() if FREE in w.needs} == walked
+    assert all(t.ways[w].needs[0] == FREE for w in walked)
+    assert t.needs["free"].ways == ("walk_through", "engage")
+    assert measure(view(), t.needs["free"].test)
+    assert not measure(view(signals=frozenset({"pinned"})), t.needs["free"].test)
+
+
+def test_the_dead_keep_the_party_from_the_fountains_of_other_places(t):
+    inside, outside = Spot(17, 3, 3, 1), Spot(0, 49, 34)
+    test = t.needs["dungeon_open"].test
+    assert t.needs["dungeon_open"].ways == ()
+    for at in (outside, inside, Spot(4, 3, 3)):
+        assert measure(view(at=at), test)
+        assert measure(view(at=at, dead=(2,)), test) == (at == inside)
 
 
 def test_poison_and_death_set_off_their_emergencies(t):
@@ -219,9 +246,11 @@ def test_poison_and_death_set_off_their_emergencies(t):
 
 
 def test_resting_wants_no_poison_and_some_food(t):
-    """Poison and hunger take HP faster than rest gives it."""
-    assert t.ways["rest"].needs == ()
-    assert t.ways["rest"].pack == (Ask("cured", 1, "living"), Ask("food", 25, "living"))
+    """Poison and hunger take HP faster than rest gives it. They are gates,
+    not pack: money for a cure is then earned only once the healer can be
+    walked to."""
+    assert t.ways["rest"].needs == (Ask("cured", 1, "living"), Ask("food", 25, "living"))
+    assert t.ways["rest"].pack == ()
 
 
 def test_no_way_is_left_out(t):
@@ -310,7 +339,8 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     book = full if walkthrough else _discovery_book()
     for need in t.needs.values():
         if not need.ways:
-            assert not measure(v, need.test), need.id  # no caster: nothing to be done
+            # No caster and no darkness: nothing to be done.
+            assert need.id == "dungeon_open" or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id), need.id
 
@@ -471,9 +501,9 @@ def test_a_packed_need_must_come_down_to_a_free_way(slip):
 
 
 def test_a_gate_on_the_way_must_be_sound_too(slip):
-    """Torches are bought by daylight, and leaving is free. A healer may not
-    be had, and nothing can be done about that."""
-    assert slip(lambda d: None).ways["buy_torches"].needs == (Ask("lit"),)
+    """Level 5 comes down to hunting. A healer may not be had, and nothing
+    can be done about that."""
+    assert slip(_set("ways", "buy_torches", "needs", value=[["level", 5, "any"]]))
     with pytest.raises(ValueError, match="torches: a packed need"):
         slip(_set("ways", "buy_torches", "needs", value=[["can_heal"]]))
 

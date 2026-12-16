@@ -617,7 +617,8 @@ def test_a_way_out_that_failed_is_open_again_once_the_party_has_moved(p, full):
     dark = view(signals=frozenset({"dark"}), at=Spot(FIRES, 3, 3, 4))
     assert p.now(dark, full).way == "leave"
     p.over("failed", dark, full, 10)
-    assert p.now(dark, full).emergency is None  # not offered again on the spot
+    e = p.now(dark, full)
+    assert (e.way, e.emergency) == ("hunt", "no_light")  # not offered again on the spot
     for at in (Spot(FIRES, 3, 3, 3), Spot(FIRES + 1, 3, 3, 4)):
         p.errands.clear()
         e = p.now(replace(dark, at=at), full)
@@ -657,7 +658,8 @@ def test_only_a_higher_emergency_interrupts(p, full):
     p.now(v, full)
     assert {e.emergency for e in p.errands} == {"starving"}
     p.now(poisoned(v), full)
-    assert [e.emergency for e in p.errands] == ["starving", "starving", "poisoned"]
+    # The cure is to be paid for: no fountain is open with someone dead.
+    assert [e.emergency for e in p.errands] == ["starving", "starving", "poisoned", "poisoned"]
 
 
 def test_a_dry_party_at_level_six_goes_to_the_fountain_then_back(p, full):
