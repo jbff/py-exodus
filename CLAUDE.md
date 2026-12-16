@@ -34,5 +34,6 @@ overview: short, no rule-by-rule detail, no test count, and never a
 - Tags: every tag is frozen except the one in development, which follows
   `master`'s HEAD after each push. Never move a frozen tag or create a new
   tag without asking the user.
-- No tag is in development: `beta5` and `v1.0.0-beta.5` (released
-  2026-12-10) are frozen. Ask the user before starting the next one.
+- `rc1` is in development (user, 2026-12-16): move it to `master`'s HEAD after
+  each push (`git tag -f rc1 HEAD && git push -f origin rc1`) until RC 1 is
+  released. `beta5` and `v1.0.0-beta.5` (released 2026-12-10) are frozen.
