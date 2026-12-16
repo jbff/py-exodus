@@ -124,6 +124,8 @@ An errand ends when its need is met, when its one outing is over, when it fails,
 
 **When no way is known,** finding one out is the errand. That is all curiosity is.
 
+**Ambrosia (user, 2026-12-16).** The Cards are not what the first trips are for. At every shrine the party visits for stats it also searches for that shrine's Card; only near the end is there a trip for Cards alone, to the shrines never visited. In discovery the party finds the shrines by exploring: a shrine seen is written down as a shrine, and which one it is only once visited. It never knows them on arrival. (Peering at a gem is the fallback if exploring is too slow or deadly: it would show where the four are, not which is which.) The way out is across water: a frigate taken there, and a key for the water door. So the party always keeps one key back. Counted on the game's map, the way out included: Strength 1 key, Dexterity 1, Wisdom 3, Intelligence 4, all four 5. The trip packs 8, since doors opened in error cost keys too and keys left over serve the next trip.
+
 **When a game is saved,** its errands are saved with it. Loaded inside Ambrosia with half the gold spent, a party that chose afresh would find itself short and leave.
 
 ### 4.6 Emergencies
@@ -177,7 +179,8 @@ Starting values come from today's numbers. The user expects this to be the hard 
 | Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches, full HP, MP enough to heal with |
 | Digging up the Exotics | Mark of Kings, a ship | everyone alive, food |
 | Dawn's wizard (discovery) | level 12 | 1,000 gold for the guards |
-| Ambrosia | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, 4,500 gold for stats, keys for the shrines and one for the way out |
+| Ambrosia, for stats | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, 4,500 gold, 8 keys |
+| Ambrosia, for Cards still missing | the same | the same without the gold |
 | Setting out for Exodus | level 25 **(user)**, the shrine stats bought | everyone alive, 200 food each |
 | Entering the castle | Marks, Cards, Exotics, the snake passed | full HP and MP **(user)** |
 

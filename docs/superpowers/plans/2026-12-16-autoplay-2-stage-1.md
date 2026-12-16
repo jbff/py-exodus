@@ -336,6 +336,23 @@ def test_why_reads_as_a_sentence():
 
 ---
 
+### Task 5b: The Cards come with the stats (user, 2026-12-16)
+
+**Files:**
+- Modify: `assets/data/quest_tree.json`, `tests/quest_helpers.py`, and the tests that hold the old order (`tests/test_quest_tree.py`, `tests/test_quest_planner.py`)
+
+This table is newer than Task 3's and wins.
+
+- The root's order: `geared`, `level 5 (all_but_one)`, `mark:kings`, `exotics`, `mark:fire, mark:force, mark:snake`, `stats`, `level 25 (everyone)`, `card:love, card:sol, card:moons, card:death`, `at_castle`. The needs of `set_out` and `enter_castle` stay the same set, in the new order.
+- `ambrosia_cards`: no `gold` in its pack; it yields the four Cards and not `stats`. `ambrosia_stats` keeps its pack and yields `stats` and the four Cards. Each Card's ways stay `["ambrosia_cards"]`.
+- In a game on paper (the `play` helper, and Task 7's simulator) a stats trip brings the Cards of the shrines it visited, not all four; a Cards trip brings those still missing.
+
+- [ ] **Step 1: Write the tests.** With everything before the stats done and no Card, the first Ambrosia errand is `ambrosia_stats`. With the stats bought, level 25 and two Cards, the next is `ambrosia_cards`, and 0 gold does not close it when the keys and food are there. With all four Cards from stats trips, no `ambrosia_cards` in a whole game.
+- [ ] **Step 2: Run them, change the data, run** all `tests/test_quest_*.py`. Planner tests that used `ambrosia_cards` as their 4,500-gold errand use `ambrosia_stats`; what each one proves stays.
+- [ ] **Step 3: Commit** `Quest: the Cards come with the stats`
+
+---
+
 ### Task 6: The old stuck positions
 
 **Files:**
