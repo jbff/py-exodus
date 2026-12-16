@@ -31,7 +31,7 @@ for level in (int(n) for n in args.levels.split(",")):
         before = sum(m.hp for m in members)
         fight = CombatScreen(
             party=game.party,
-            combat_map=load_conflict_map("CNFLCT_G.ULT", game.sm.asset_mgr),
+            combat_map=load_conflict_map("cnflct_g.json", game.sm.asset_mgr),
             creature_tile=args.monster,
             asset_mgr=game.sm.asset_mgr,
             monster_count=args.count,

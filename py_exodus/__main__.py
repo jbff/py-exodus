@@ -36,7 +36,7 @@ class GameApp:
 
     def __init__(
         self,
-        assets_dir: str = "src/main/resources/assets",
+        assets_dir: str | Path | None = None,
         scale: int = SCALE,
         headless: bool = False,
         sound_enabled: bool = True,
@@ -79,17 +79,11 @@ class GameApp:
             self.display_surface = pygame.Surface((self.width, self.height))
 
         # Assets and Audio
-        self.assets_dir = Path(assets_dir)
-        if not self.assets_dir.exists():
-            alt = Path("assets")
-            if alt.exists():
-                self.assets_dir = alt
-
         # --dungeon: the dungeon screen's view (Stone or the C64 wireframe);
         # --vignettes: the event pictures (ours or the C64's tile scenes).
         # --font: the message panel's font (ours or the C64's).
         self.asset_mgr = AssetManager(
-            assets_dir=self.assets_dir, tileset=tiles, dungeon_view=dungeon,
+            assets_dir=assets_dir, tileset=tiles, dungeon_view=dungeon,
             vignettes=vignettes, font=font,
         )
         try:

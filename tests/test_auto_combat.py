@@ -18,7 +18,7 @@ from py_exodus.world.map import ConflictMap
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -27,7 +27,7 @@ def asset_mgr():
 @pytest.fixture
 def conflict_map(asset_mgr):
     loader = MapLoader(asset_mgr)
-    return loader.load_conflict_map("CNFLCT_A.ULT")
+    return loader.load_conflict_map("cnflct_a.json")
 
 
 def _open_arena(

@@ -56,7 +56,7 @@ def mock_mixer():
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -78,7 +78,7 @@ def _music_calls(mock_mixer, name: str) -> list:
 
 def test_play_music_stops_previous_track(pygame_setup, mock_mixer):
     """Switching tracks must stop the old stream before starting the new one."""
-    am = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    am = AudioManager(sound_dir="assets/sound", enabled=True)
 
     assert am.play_music("combat") is True
     assert am.play_music("wander") is True
@@ -96,7 +96,7 @@ def test_play_music_stops_previous_track(pygame_setup, mock_mixer):
 
 def test_play_music_same_track_does_not_restart(pygame_setup, mock_mixer):
     """Re-asserting the already-playing track must not restart it."""
-    am = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    am = AudioManager(sound_dir="assets/sound", enabled=True)
 
     assert am.play_music("wander") is True
     stops_before = len(_music_calls(mock_mixer, "stop"))
@@ -112,7 +112,7 @@ def test_play_music_same_track_does_not_restart(pygame_setup, mock_mixer):
 
 def test_play_sfx_never_plays_music_class_track(pygame_setup, mock_mixer):
     """Music-class tracks requested via the SFX path must route to play_music."""
-    am = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    am = AudioManager(sound_dir="assets/sound", enabled=True)
 
     assert am.play_sfx("Fanfare") is True
 
@@ -125,7 +125,7 @@ def test_play_sfx_never_plays_music_class_track(pygame_setup, mock_mixer):
 
 def test_sfx_still_play_over_music(pygame_setup, mock_mixer):
     """SFX via mixer.Sound channels may overlap the running music stream."""
-    am = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    am = AudioManager(sound_dir="assets/sound", enabled=True)
 
     assert am.play_music("combat") is True
     layer = ("load", "stop", "play", "set_volume")
@@ -157,7 +157,7 @@ def test_victory_stops_the_music_for_its_warbles(
     c_map = loader.load_conflict_map("cnflct_g.json")
 
     sm = StateMachine(asset_mgr)
-    audio = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    audio = AudioManager(sound_dir="assets/sound", enabled=True)
     combat = CombatScreen(
         party=sample_party,
         combat_map=c_map,

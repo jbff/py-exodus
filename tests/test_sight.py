@@ -134,7 +134,7 @@ def test_matches_a_straight_transcription_of_drawmap(seed):
 @pytest.fixture(scope="module")
 def asset_mgr() -> AssetManager:
     pygame.init()
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am

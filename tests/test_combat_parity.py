@@ -54,7 +54,7 @@ def build_party(count=1, hp=100, transport=None, **char_kwargs):
     return party
 
 
-def load_combat_map(asset_mgr, fname="CNFLCT_A.ULT"):
+def load_combat_map(asset_mgr, fname="cnflct_a.json"):
     return MapLoader(asset_mgr).load_conflict_map(fname)
 
 
@@ -686,7 +686,7 @@ def test_monsters_converging_cannot_share_a_tile(asset_mgr, monkeypatch):
     monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 99)  # force ADVANCE
     party = build_party()
     arena = CombatArena(
-        party, load_combat_map(asset_mgr, "CNFLCT_G.ULT"),
+        party, load_combat_map(asset_mgr, "cnflct_g.json"),
         asset_mgr=asset_mgr, monster_count=2,
     )
     arena.player_positions[0] = (5, 5)
@@ -709,7 +709,7 @@ def test_dead_member_tile_is_free_for_monsters(asset_mgr):
     dead = Character("Corpse", "M", hp=0, max_hp=100, status=Status.DEAD)
     party.add_member(dead)
 
-    cmap = load_combat_map(asset_mgr, "CNFLCT_G.ULT")
+    cmap = load_combat_map(asset_mgr, "cnflct_g.json")
     arena = CombatArena(party, cmap, asset_mgr=asset_mgr, monster_count=1)
     assert 1 not in arena.player_positions
     corpse_tile = cmap.player_starts[1]
@@ -724,7 +724,7 @@ def test_monster_step_never_lands_on_occupied_tile(asset_mgr, monkeypatch):
     tile."""
     monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 0)
     party = build_party()
-    arena = CombatArena(party, load_combat_map(asset_mgr, "CNFLCT_G.ULT"),
+    arena = CombatArena(party, load_combat_map(asset_mgr, "cnflct_g.json"),
                         asset_mgr=asset_mgr, monster_count=2)
     arena.player_positions[0] = (5, 5)
     arena.monsters[0].x, arena.monsters[0].y = 5, 8

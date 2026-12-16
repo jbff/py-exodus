@@ -13,7 +13,7 @@ from py_exodus.world.map import ConflictMap, DungeonMap, DungeonTile, GameMap
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -211,7 +211,7 @@ def test_dungeon_fountain_typed_by_x_coordinate():
 
     dmap = build_dungeon_map(
         None,
-        {"source": "test.ult", "level_texts": [""], "tiles": tiles},
+        {"level_texts": [""], "tiles": tiles},
         None,
     )
 
@@ -307,7 +307,7 @@ def test_city_npc_dialogues_and_movement(asset_mgr):
     british = loader.load_map(1)
     assert len(british.npcs) > 0
 
-    # In Castle British, check specific NPCs with known dialogues from original .ULT
+    # In Castle British, check specific NPCs with known dialogues from the original
     # NPC 16 (Chuckles): "Chuckles: Welcome all!"
     # NPC 18: "West 8, South 35 and await Dawn!"
     # NPC 20: "Phantom Fighter: The food stinks!"

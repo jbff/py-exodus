@@ -165,7 +165,7 @@ class PlaySession:
     def enter_combat(
         self,
         creature_tile: str = "orc",
-        combat_map_name: str = "CNFLCT_A.ULT",
+        combat_map_name: str = "cnflct_a.json",
         context_map_id: int | None = None,
         monster_count: int | None = None,
         party=None,

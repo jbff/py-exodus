@@ -428,7 +428,6 @@ Sosaria, Ambrosia, the castles and the towns are 64 by 64 grids in `assets/maps/
 | `tiles` | 64 rows of 64 tile numbers, the north row first: the square at x, y is `tiles[y][x]`. The numbers are in [Tiles and tile sets](#tiles-and-tile-sets). |
 | `npcs` | The people and monsters in it |
 | `conversations` | Up to eight lines they can say |
-| `source` | The original file it came from. A note only. |
 
 Most files are named for their place. The odd ones are `lcb.json` (Britain), `british.json` (Lord British's castle), `exodus.json` (the Castle of Death), `death.json` (Death Gulch) and `devil.json` (Devil Guard).
 

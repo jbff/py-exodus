@@ -27,7 +27,7 @@ def _party(transport: Transport) -> Party:
 def _beat_pirate(asset_mgr, transport: Transport, x: int = 21, y: int = 7) -> Party:
     party = _party(transport)
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile="pirate", asset_mgr=asset_mgr, monster_count=1,
         encounter_x=x, encounter_y=y, encounter_tile_walkable=False,
     )
@@ -70,7 +70,7 @@ def test_frigate_and_chest_are_placed_when_the_fight_starts(asset_mgr):
     ruling 2026-12-04: the empty frigate (or the chest) goes down as the
     fight starts, not on a win, and a win adds no second one."""
     party = _party(Transport.FOOT)
-    cmap = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    cmap = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     arena = CombatArena(
         party, cmap, creature_tile="pirate", asset_mgr=asset_mgr, monster_count=1,
         encounter_x=21, encounter_y=7, encounter_tile_walkable=False,
@@ -111,7 +111,7 @@ def test_ship_sails_onto_beaten_pirates_water_tile(asset_mgr):
         if can_move_to(ow.game_map, x, y, transport=Transport.SHIP, party=party)
     )
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile="pirate", asset_mgr=asset_mgr, monster_count=1,
         encounter_x=water[0], encounter_y=water[1], encounter_tile_walkable=False,
         context_map_id=0,
@@ -262,7 +262,7 @@ def test_shoot_flies_over_walls(asset_mgr):
     from py_exodus.combat.arena import Action
     from py_exodus.constants import Direction, WeaponType
 
-    cmap = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    cmap = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     cmap.set_tile(3, 5, asset_mgr.tile_defs_by_name["wall"])
     party = _party(Transport.FOOT)
     hero = party.members[0]
@@ -773,7 +773,7 @@ def _agechars_arena(asset_mgr, transport: Transport):
     party.add_member(wiz)
     party.x, party.y = 44, 20
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile="orc", asset_mgr=asset_mgr, monster_count=1,
     )
     arena._execute_single_monster_ai = lambda m: None  # the orc stands still
@@ -838,7 +838,7 @@ def test_combat_monster_hp_rolls_to_monhpstart(asset_mgr, monkeypatch, tile, cap
 
     party = _party(Transport.FOOT)
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile=tile, asset_mgr=asset_mgr, monster_count=1,
     )
     from py_exodus.combat.arena import CombatMonster
@@ -1014,7 +1014,7 @@ def test_combat_start_tick_death_does_not_take_the_first_turn(asset_mgr):
     party.add_member(strong)
     party.x, party.y = 44, 20
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile="orc", asset_mgr=asset_mgr, monster_count=1,
     )
     assert party.members[0].is_dead()

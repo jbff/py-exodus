@@ -38,7 +38,7 @@ from py_exodus.screens.overworld import OverworldScreen
 def asset_mgr():
     from py_exodus.assets import AssetManager
 
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am

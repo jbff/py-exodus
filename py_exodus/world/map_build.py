@@ -144,7 +144,7 @@ def build_conflict_map(
     m_def: MapDef | None, struct: dict, asset_mgr: AssetManager
 ) -> ConflictMap:
     """Build 11x11 conflict map with player and monster spawn positions."""
-    fname = struct["source"]
+    fname = m_def.fname if m_def else ""
     tiles: list[TileDef] = []
     for tile_row in struct["tiles"]:
         for b in tile_row:
@@ -179,7 +179,7 @@ def build_dungeon_map(
     m_def: MapDef | None, struct: dict, asset_mgr: AssetManager
 ) -> DungeonMap:
     """Build a dungeon map (16x16x8 levels) with text messages."""
-    fname = struct["source"]
+    fname = m_def.fname if m_def else ""
     tiles: list[list[list[DungeonTile]]] = []
     for z in range(8):
         level_grid: list[list[DungeonTile]] = []

@@ -25,7 +25,7 @@ def pygame_setup():
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -115,7 +115,7 @@ def make_weapon_vendor():
     """Windsor Weaponry (Dawn) sells 14 weapons (choices b..o) per vendor.xml."""
     from py_exodus.assets import AssetManager
 
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
     return am.vendors.get("dawn_weapon")
 
@@ -123,7 +123,7 @@ def make_weapon_vendor():
 def make_armor_vendor():
     from py_exodus.assets import AssetManager
 
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
     return am.vendors.get("dawn_armor")
 

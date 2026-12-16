@@ -27,7 +27,7 @@ from py_exodus.screens.dungeon_screen import DungeonScreen
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am

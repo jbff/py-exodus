@@ -11,7 +11,7 @@ from py_exodus.screens.overworld import OverworldScreen
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -373,7 +373,7 @@ class TestSkyStrip:
         from py_exodus.screens.combat_screen import CombatScreen
         from py_exodus.world.loader import MapLoader
 
-        cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+        cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
         assert not hasattr(CombatScreen(party=party, combat_map=cm, asset_mgr=asset_mgr), "sky_info")
 
 
@@ -509,7 +509,7 @@ class TestPanelSkyEverywhere:
 
         ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, start_x=45, start_y=19)
         ow.moon_phase = 10
-        cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+        cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
         cs = CombatScreen(party=party, combat_map=cm, asset_mgr=asset_mgr, return_screen=ow)
         sky = cs._panel_sky(ow)
         assert (sky["trammel"], sky["felucca"]) == (ow.trammel_phase, ow.felucca_phase)
@@ -519,7 +519,7 @@ class TestPanelSkyEverywhere:
         from py_exodus.screens.combat_screen import CombatScreen
         from py_exodus.world.loader import MapLoader
 
-        cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+        cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
         cs = CombatScreen(party=party, combat_map=cm, asset_mgr=asset_mgr)
         sky = cs._panel_sky(cs)
         assert sky is not None and sky["show_wind"] is False

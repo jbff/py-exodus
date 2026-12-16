@@ -32,7 +32,7 @@ from tests.kit_helpers import run_turn
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -41,7 +41,7 @@ def asset_mgr():
 @pytest.fixture
 def conflict_map(asset_mgr):
     loader = MapLoader(asset_mgr)
-    return loader.load_conflict_map("CNFLCT_A.ULT")
+    return loader.load_conflict_map("cnflct_a.json")
 
 
 def test_combat_init_and_turn(asset_mgr, conflict_map):

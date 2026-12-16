@@ -148,7 +148,7 @@ class TestOverworldSmoke:
 
 class TestCombatSmoke:
     def test_combat_c_press_shows_cast_prompt(self, asset_mgr):
-        """Plan row 2: a real CombatScreen (CNFLCT_A.ULT, context_map_id=2 —
+        """Plan row 2: a real CombatScreen (cnflct_a.json, context_map_id=2 —
         the test_combat_parity.py fixture pattern), then C opens the combat
         cast prompt in the transcript; the driver reports the active member."""
         party = Party()

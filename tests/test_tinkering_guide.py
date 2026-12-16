@@ -291,7 +291,7 @@ def test_the_guides_dungeon_numbers_are_the_games():
 
     tiles = [[[0] * 16 for _ in range(16)] for _ in range(8)]
     tiles[0][0][:8] = [2, 2, 2, 2, 5, 5, 5, 5]
-    built = build_dungeon_map(None, {"source": "x", "tiles": tiles, "level_texts": [""] * 8}, None)
+    built = build_dungeon_map(None, {"tiles": tiles, "level_texts": [""] * 8}, None)
     assert built.tiles[0][0][:8] == [
         D.FOUNTAIN_POISON, D.FOUNTAIN_HEAL, D.FOUNTAIN_ACID, D.FOUNTAIN_CURE,
         D.MARK_FORCE, D.MARK_FIRE, D.MARK_SNAKE, D.MARK_KINGS,

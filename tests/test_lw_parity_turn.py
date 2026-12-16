@@ -1115,7 +1115,7 @@ def test_wind_runs_in_towns_not_in_combat_or_dungeons(pygame_setup, asset_mgr, t
 
     party.wind_direction = Direction.NORTH
     party.wind_ctr = 0
-    cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     cs = CombatScreen(party=party, combat_map=cm, creature_tile="orc", asset_mgr=asset_mgr)
     for _ in range(60):
         cs.update(_POLL)
@@ -1342,7 +1342,7 @@ def test_main_loop_idle_pass_in_towns_not_in_combat(pygame_setup, asset_mgr, tow
     assert _passes(tw) == 1
 
     party = _party()
-    cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     cs = CombatScreen(party=party, combat_map=cm, creature_tile="orc", asset_mgr=asset_mgr)
     before = list(cs.text_log.history)
     for _ in range(40):
@@ -1563,7 +1563,7 @@ def _combat(asset_mgr, party=None):
     from py_exodus.screens.combat_screen import CombatScreen
     from py_exodus.world.loader import MapLoader
 
-    cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     return CombatScreen(party=party or _party(_member("A"), _member("B")), combat_map=cm,
                         creature_tile="orc", asset_mgr=asset_mgr, monster_count=1)
 

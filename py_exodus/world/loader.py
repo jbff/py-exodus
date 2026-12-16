@@ -21,9 +21,8 @@ from py_exodus.world.map_json import read_map_struct
 class MapLoader:
     """Loads world, city, combat, and dungeon maps from JSON assets.
 
-    Map names match case-insensitively by stem: legacy-style caller strings
-    such as ``CNFLCT_A.ULT`` or ``perinian.ult`` resolve against the data/maps.json
-    fnames (``cnflct_a.json``, ``perinian.json``) by ``Path(fname).stem``.
+    A map file is asked for by its ``fname`` in data/maps.json, in any case
+    and with or without the ``.json``.
     """
 
     def __init__(self, asset_mgr: AssetManager) -> None:
@@ -74,8 +73,7 @@ class MapLoader:
     def _load_grid_map(self, m_def: MapDef) -> GameMap:
         """Load 2D world or city grid map (64x64)."""
         file_path = self._resolve_json_file(m_def.fname)
-        map_struct = read_map_struct(file_path)
-        map_struct["source"] = m_def.fname
+        map_struct = read_map_struct(file_path, "npcs", "conversations")
         return build_grid_map(m_def, map_struct, self.asset_mgr)
 
     def load_conflict_map(
@@ -99,8 +97,7 @@ class MapLoader:
                         break
 
         file_path = self._resolve_json_file(fname)
-        map_struct = read_map_struct(file_path)
-        map_struct["source"] = fname
+        map_struct = read_map_struct(file_path, "monster_starts", "player_starts")
         return build_conflict_map(m_def, map_struct, self.asset_mgr)
 
     def load_dungeon_map(
@@ -121,8 +118,7 @@ class MapLoader:
                         break
 
         file_path = self._resolve_json_file(fname)
-        map_struct = read_map_struct(file_path)
-        map_struct["source"] = fname
+        map_struct = read_map_struct(file_path, "level_texts")
         return build_dungeon_map(m_def, map_struct, self.asset_mgr)
 
 

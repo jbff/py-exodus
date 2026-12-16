@@ -2694,7 +2694,6 @@ class AutoPlayController:
             return []
         barred = {(p.x, p.y) for p in portals}
         terrain_ok = getattr(screen, "_lw_monster_terrain_ok", None)
-        am = getattr(screen, "asset_mgr", None)
         mons: list[tuple[str, tuple[int, int]]] = []
         for c in getattr(screen, "creatures", ()) or ():
             if "x" not in c or "y" not in c:

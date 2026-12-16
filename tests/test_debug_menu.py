@@ -46,7 +46,7 @@ def cheat_state():
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -377,7 +377,7 @@ class TestSupplies:
             pm.powder = 0
         screen = CombatScreen(
             party=party,
-            combat_map=MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+            combat_map=MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
             creature_tile="orc",
             asset_mgr=asset_mgr,
         )

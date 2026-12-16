@@ -253,7 +253,7 @@ def _small_map(asset_mgr, npcs=()):
     return GameMap(
         id=99,
         name="Small",
-        fname="SMALL.ULT",
+        fname="small.json",
         map_type=MapType.CITY,
         width=32,
         height=32,

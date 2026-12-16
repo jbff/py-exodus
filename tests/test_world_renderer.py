@@ -16,7 +16,7 @@ from py_exodus.world.map import GameMap, MapNpc
 def asset_mgr() -> AssetManager:
     """Fixture providing initialized AssetManager with loaded tiles and XML definitions."""
     pygame.init()
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am

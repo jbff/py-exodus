@@ -9,7 +9,7 @@ from py_exodus.constants import TileAttrib
 def test_asset_manager_tiles():
     pygame.init()
     pygame.display.set_mode((1, 1), pygame.NOFRAME)
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     water_surf = am.get_tile_surface("water", frame=0)
     assert water_surf.get_width() == 16 and water_surf.get_height() == 16
@@ -21,7 +21,7 @@ def test_asset_manager_tiles():
 def test_tile_frames():
     pygame.init()
     pygame.display.set_mode((1, 1), pygame.NOFRAME)
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
 
     # Water scrolls one pixel a frame, LairWare ScrollThings: 16 frames
@@ -53,7 +53,7 @@ def test_tile_frames():
 def test_tile_attributes_and_rules():
     pygame.init()
     pygame.display.set_mode((1, 1), pygame.NOFRAME)
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
 
     # Grass (index 1) - walkable
@@ -79,7 +79,7 @@ def test_tile_attributes_and_rules():
 
 
 def test_case_insensitive_path_resolution():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
 
     # Lowercase requested, file on disk is cnflct_a.json
     resolved = am.resolve_path("maps", "cnflct_a.json")
@@ -93,7 +93,7 @@ def test_case_insensitive_path_resolution():
 
 
 def test_error_handling():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
 
     with pytest.raises(KeyError):
@@ -106,7 +106,7 @@ def test_error_handling():
 def test_entity_colorkey():
     pygame.init()
     pygame.display.set_mode((1, 1), pygame.NOFRAME)
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
 
     # Every set draws sprites solid (user 2026-12-02): no colorkey on map

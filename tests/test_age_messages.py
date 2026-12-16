@@ -190,7 +190,7 @@ def test_combat_round_carries_the_lines(pygame_setup, asset_mgr):
     from py_exodus.world.loader import MapLoader
 
     party = _starving_and_poisoned()
-    combat_map = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    combat_map = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     arena = CombatArena(
         party=party,
         combat_map=combat_map,

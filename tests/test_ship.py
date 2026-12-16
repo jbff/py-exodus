@@ -16,7 +16,7 @@ from py_exodus.screens.overworld import OverworldScreen
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -282,7 +282,7 @@ class TestFrigateNoStacking:
         from py_exodus.combat.arena import CombatArena
         from py_exodus.world.loader import MapLoader
 
-        combat_map = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+        combat_map = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
         sample_party.x, sample_party.y = 46, 18
         sample_party.dynamic_objects.append({"tile": "frigate", "x": 46, "y": 18})
 

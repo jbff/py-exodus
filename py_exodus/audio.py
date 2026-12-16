@@ -217,7 +217,7 @@ class AudioManager:
 
     def __init__(
         self,
-        sound_dir: str | Path = "src/main/resources/assets/sound",
+        sound_dir: str | Path = "assets/sound",
         music_volume: float = 0.5,
         sfx_volume: float = 0.7,
         enabled: bool = True,
@@ -225,10 +225,6 @@ class AudioManager:
         sid_dir: str | Path | None = None,
     ) -> None:
         self.sound_dir = Path(sound_dir)
-        if not self.sound_dir.exists():
-            alt = Path("assets/sound")
-            if alt.exists():
-                self.sound_dir = alt
         # --music: which soundtrack the original's songs sound like. A song
         # the SID soundtrack lacks plays from the MIDI one.
         self.soundtrack = soundtrack.lower() if soundtrack else DEFAULT_SOUNDTRACK

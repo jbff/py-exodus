@@ -7,7 +7,7 @@ from py_exodus.entities.defs import CaseInsensitiveDict
 
 def test_xml_entity_loading():
     """Baseline test specified in SDD plan."""
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
     assert "orc" in am.creatures
     assert am.creatures["orc"].exp > 0
@@ -18,7 +18,7 @@ def test_xml_entity_loading():
 
 
 def test_creatures_parsing():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
 
     # Verify key creatures exist and have correct attributes
@@ -46,7 +46,7 @@ def test_creatures_parsing():
 
 
 def test_weapons_parsing_and_constraints():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
 
     assert "dagger" in am.weapons
@@ -67,7 +67,7 @@ def test_weapons_parsing_and_constraints():
 
 
 def test_armors_parsing_and_constraints():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
 
     assert "cloth" in am.armors
@@ -82,7 +82,7 @@ def test_armors_parsing_and_constraints():
 
 
 def test_maps_parsing():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
 
     # Map 0 is Sosaria overworld
@@ -121,7 +121,7 @@ def test_maps_parsing():
 
 
 def test_vendors_parsing():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
 
     # Look up shops by town and kind, or town and stand
@@ -147,7 +147,7 @@ def test_vendors_parsing():
 
 
 def test_helper_getters_and_query_methods():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
 
     # Case-insensitive entity getters

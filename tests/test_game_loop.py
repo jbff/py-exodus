@@ -52,7 +52,7 @@ def pygame_setup():
 @pytest.fixture
 def asset_mgr():
     """Load AssetManager with standard assets."""
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -266,7 +266,7 @@ def test_state_machine_multi_level_stack_preservation(pygame_setup, asset_mgr):
 
 
 def test_audio_manager_tracks(pygame_setup, mock_mixer):
-    am = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    am = AudioManager(sound_dir="assets/sound", enabled=True)
     assert am.music_volume == 0.5
     assert am.sfx_volume == 0.7
 
@@ -288,7 +288,7 @@ def test_audio_manager_tracks(pygame_setup, mock_mixer):
 
 
 def test_audio_manager_sfx(pygame_setup, mock_mixer):
-    am = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    am = AudioManager(sound_dir="assets/sound", enabled=True)
     mock_sound = MagicMock()
     mock_mixer.Sound.return_value = mock_sound
 
@@ -755,7 +755,7 @@ def test_dungeon_screen_combat_encounter_trigger(pygame_setup, asset_mgr, sample
 
 def test_game_app_loop(pygame_setup):
     app = GameApp(
-        assets_dir="src/main/resources/assets",
+        assets_dir="assets",
         scale=1,
         headless=True,
         sound_enabled=False,
@@ -919,7 +919,7 @@ def test_town_screen_exit_resets_map_id_from_castle_british(pygame_setup, asset_
 
 def test_transact_talk_flow_with_npc_conversation(pygame_setup, asset_mgr, sample_party):
     """Pressing 'T' prompts for party member, then direction, and talking to NPC outputs their dialogue."""
-    # Chuckles is at (32, 44) in british.ult; place avatar south at (32, 45)
+    # Chuckles is at (32, 44) in british.json; place avatar south at (32, 45)
     town = TownScreen(party=sample_party, map_id=1, asset_mgr=asset_mgr, start_x=32, start_y=45)
 
     # Press 'T' for Talk

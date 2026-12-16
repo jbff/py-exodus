@@ -59,13 +59,13 @@ walk, the whirlpool's entry among the monsters.
 `max_mana`/`max_mp`, `torchduration`/`torch_duration`, `active_player`, and the
 `getattr(x, "a") or getattr(x, "b")` guesses they caused. One name each.
 
-## Batch 4: the Java folder layout
+## Batch 4: the Java folder layout (done)
 
 `src/main/resources/assets` is still the default assets path in `assets.py`,
 `audio.py` and `__main__.py`, and in about 30 test files. Make it `assets`.
 Check a packaged build still finds its files.
 
-## Batch 5: map leftovers
+## Batch 5: map leftovers (done)
 
 - `source` in every map file, and the "kind" guessed from which fields are there:
   `maps.json` already says the type.

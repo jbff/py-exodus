@@ -359,7 +359,7 @@ class AssetManager:
 
     @classmethod
     def _resolve_assets_dir(cls, custom_path: str | Path | None = None) -> Path:
-        """Find the root assets directory across repo and runtime layouts."""
+        """Find the root assets directory in the repo or a packaged build."""
         candidates: list[Path] = []
         if custom_path:
             candidates.append(Path(custom_path))
@@ -372,9 +372,7 @@ class AssetManager:
             # the package; never pick up an unrelated assets/ from the cwd.
             candidates.append(repo_root / "assets")
         candidates.extend([
-            cwd / "src/main/resources/assets",
             cwd / "assets",
-            repo_root / "src/main/resources/assets",
             repo_root / "assets",
         ])
 
@@ -383,7 +381,7 @@ class AssetManager:
                 return candidate.resolve()
 
         # Fallback to custom_path or default
-        return Path(custom_path or "src/main/resources/assets").resolve()
+        return Path(custom_path or "assets").resolve()
 
     def resolve_path(self, *parts: str | Path) -> Path:
         """Resolve a path relative to assets_dir case-insensitively and normalized."""

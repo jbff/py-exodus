@@ -830,7 +830,7 @@ def test_journey_onward_ignores_screen_attached_party(pygame_setup, asset_mgr, m
 def _make_weapon_vendor():
     from py_exodus.assets import AssetManager
 
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
     return am.vendors.get("dawn_weapon")
 
