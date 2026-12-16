@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from py_exodus.autoplay import discovery
-from py_exodus.constants import Status
+from py_exodus.constants import Status, WeaponType
 from py_exodus.quest import fill, sim
 from py_exodus.quest.costs import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
@@ -631,6 +631,24 @@ def test_a_party_near_death_casts_what_it_can_before_it_hunts():
             g.party.members[2].mp, g.party.gold = 40, 0
             g.at = Spot(SOSARIA, 45, 18)
             assert g.play(1).lines[0].way == "cast_heal"
+
+
+def test_a_party_near_death_sells_before_it_hunts():
+    """No magic and no gold. Gear on the dead is out of reach: they cannot
+    trade."""
+    for whose, first in ((0, "sell_hurt"), (1, "hunt_hurt")):
+        g = sim.Game(0, False)
+        for i, m in enumerate(g.party.members):
+            m.level, m.max_hp, m.hp, m.food, m.mp = 25, 2550, 600, 0, 0  # enough for a while
+            m.weapons.clear(), m.armors.clear()
+            if i in (1, 3):
+                m.hp, m.status = 0, Status.DEAD
+        g.party.members[whose].weapons[WeaponType.BOW] = 1
+        g.party.gold, g.at = 0, Spot(SOSARIA, 45, 18)
+        assert g.play(1).lines[0].way == first
+        assert g.party.members[1].weapons.get(WeaponType.BOW, 0) == whose
+        if not whose:
+            assert not g.party.members[0].weapons[WeaponType.BOW]
 
 
 def test_nothing_in_a_game_is_kept_by_an_address():

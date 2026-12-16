@@ -698,10 +698,11 @@ class Game:
         return True
 
     def _sell(self, e: Errand) -> Iterator[int]:
-        """The shops pay full price for what nobody has readied."""
+        """The shops pay full price for what nobody has readied. The dead
+        cannot trade."""
         yield from self._work("town")
         got = 0
-        for m in self.party.members:
+        for m in self._living():
             for stack in (m.weapons, m.armors):
                 for kind in [k for k, n in stack.items() if n and k in _worth()]:
                     got += stack[kind] * _worth()[kind]

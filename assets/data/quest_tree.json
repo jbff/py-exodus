@@ -38,10 +38,12 @@
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
   "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
   "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded"], "ways": []},
+  "spares": {"label": "spare gear to sell", "sort": "earned", "test": ["spares"], "ways": []},
+  "sold_out": {"label": "no spare gear left", "sort": "earned", "test": ["sold_out"], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
-  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "sell"]},
+  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "sell", "sell_hurt"]},
   "learn": {"label": "to find out more", "sort": "learned", "test": null, "ways": ["talk", "talk_locked", "pub_line", "oracle_line", "ask_lord_british", "pray", "explore", "explore_sea", "search_dungeon", "search_depths", "dawn_wizard"]}
  },
  "ways": {
@@ -52,7 +54,7 @@
   },
   "hunt_hurt": {
    "label": "Hunting though near death", "does": "hunt", "cost": "hunt", "spot": "town",
-   "needs": [["stranded"]],
+   "needs": [["stranded"], ["sold_out"]],
    "yields": ["gold"]
   },
   "raid": {
@@ -69,6 +71,12 @@
   },
   "sell": {
    "label": "Selling spare gear", "does": "sell", "cost": "sell", "spot": "weapons",
+   "needs": [["hp", 25, "living"], ["spares"]],
+   "yields": ["gold"]
+  },
+  "sell_hurt": {
+   "label": "Selling spare gear though near death", "does": "sell", "cost": "sell", "spot": "weapons",
+   "needs": [["stranded"], ["spares"]],
    "yields": ["gold"]
   },
   "see_lord_british": {

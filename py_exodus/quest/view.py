@@ -37,6 +37,7 @@ class Member:
     ready_to_rise: bool = False
     held_back: bool = False  # has earned a level, and wants the Mark of Kings for it
     geared: bool = False
+    spares: bool = False  # carries gear nobody has readied, which a shop would buy
     can_heal: bool = False
     can_cure: bool = False
     can_raise: bool = False
@@ -142,6 +143,11 @@ def stranded(view: View) -> bool:
     return sum(max(0, STRANDED_FOOD - m.food) for m in living) + STRANDED_CURE * pays > view.gold
 
 
+def spares(view: View) -> bool:
+    """The dead cannot trade."""
+    return any(m.spares for m in view.members if m.alive)
+
+
 # Party measures: view -> units.
 _PARTY: dict[str, Callable[[View], int]] = {
     "gold": lambda v: v.gold,
@@ -152,6 +158,8 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "uneven_food": lambda v: int(share_gain(v) >= SHARE_GAIN),
     "shared": lambda v: int(share_gain(v) < SHARE_GAIN),
     "stranded": lambda v: int(stranded(v)),
+    "spares": lambda v: int(spares(v)),
+    "sold_out": lambda v: int(not spares(v)),
     # With someone dead the party goes into no dungeon, but may be in one.
     "dungeon_open": lambda v: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }

@@ -123,7 +123,11 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
     for what a rest wants: the figures here are the tree's and the table's."""
     dying = next(e for e in t.emergencies if e.id == "dying")
     assert t.ways["hunt"].needs == (Ask("hp", dying.off.at_least, "living"),)
-    assert t.ways["hunt_hurt"].needs == (Ask("stranded"),) and t.needs["stranded"].ways == ()
+    assert t.ways["hunt_hurt"].needs == (Ask("stranded"), Ask("sold_out"))
+    # Selling is closed and open just as the hunt is, but for who has gear.
+    assert t.ways["sell"].needs == (*t.ways["hunt"].needs, Ask("spares"))
+    assert t.ways["sell_hurt"].needs == (Ask("stranded"), Ask("spares"))
+    assert not any(t.needs[n].ways for n in ("stranded", "spares", "sold_out"))
     rest = {a.need: a.at_least for a in t.ways["rest_heal"].pack}
     cure = next(a.at_least for a in t.ways["pay_cure"].pack if a.need == "gold")
     assert (rest["food"], cure) == (STRANDED_FOOD, STRANDED_CURE) == (25, costs.load().price("cure"))
@@ -402,7 +406,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            assert need.id in ("dungeon_open", "body", "uneven_food", "stranded") or not measure(v, need.test), need.id
+            assert need.id in ("dungeon_open", "body", "uneven_food", "stranded", "spares", "sold_out") or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
 
@@ -617,6 +621,14 @@ def test_a_packed_need_must_come_down_to_a_free_way(slip):
         slip(_set("needs", "gold", "ways", value=["raid"]))
 
 
+def test_gold_has_a_free_way_only_in_the_last_resort(slip):
+    """The hunt has a gate, which the last resort passes by. Every other way
+    to gold has one that can be shut."""
+    slip(_set("needs", "gold", "ways", value=["hunt"]))
+    with pytest.raises(ValueError, match="a packed need"):
+        slip(_set("needs", "gold", "ways", value=["raid", "raid_short", "hunt_hurt", "sell", "sell_hurt"]))
+
+
 def test_packed_needs_that_go_round_in_a_circle_are_refused(slip):
     """Food wants gold, gold a hunt, and the hunt food."""
     def circle(d):
@@ -631,3 +643,10 @@ def test_a_packed_need_may_come_down_through_several_others(slip):
     """Keys want torches, torches want gold, gold has a free way."""
     t = slip(_set("ways", "buy_keys", "pack", value=[["torches", 1], ["gold"]]))
     assert t.ways["buy_keys"].pack == (Ask("torches", 1), Ask("gold"))
+
+
+def test_spare_gear_is_what_the_living_carry(t):
+    for i, dead, has in ((0, (), True), (0, (1,), True), (0, (0,), False)):
+        v = view(dead=dead)
+        v = replace(v, members=tuple(replace(m, spares=j == i) for j, m in enumerate(v.members)))
+        assert (measure(v, t.needs["spares"].test), measure(v, t.needs["sold_out"].test)) == (has, not has)

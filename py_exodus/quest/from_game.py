@@ -62,6 +62,8 @@ def _member(c: Any) -> Member:
         held_back=not c.is_disabled() and c.lord_british_refusal() == "mark",
         # Geared: wearing armour and holding a weapon (better than nothing).
         geared=c.armor != ArmorType.NONE and c.weapon != WeaponType.NONE,
+        # No shop deals in Exotics.
+        spares=any(n > 0 and kind.name not in ("NONE", "EXOTIC") for gear in (c.weapons, c.armors) for kind, n in gear.items()),
         can_heal=_can(c, Spell.SANCTU),
         can_cure=_can(c, Spell.ALCORT),
         can_raise=_can(c, Spell.SURMANDUM),

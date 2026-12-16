@@ -18,10 +18,9 @@ from typing import Iterable, NamedTuple
 
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import SOSARIA, Costs
-from py_exodus.quest.tree import Ask, Emergency, Tree, Way
+from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Tree, Way
 from py_exodus.quest.view import Spot, View, heads, measure, shortfall
 
-LAST_RESORT = "hunt"  # when every way is closed
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
 LEARN = Ask("learn")  # what an unknown fact or place comes down to

@@ -15,6 +15,7 @@ from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
 
 SORTS = ("earned", "packed", "learned")
+LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or not
 
 
 @dataclass(frozen=True)
@@ -207,10 +208,12 @@ def _check_emergency(tree: Tree, e: Emergency) -> None:
 
 
 def _sound(tree: Tree, need: Need, asked: tuple[str, ...] = ()) -> bool:
-    """It has a way with no ``needs`` whose every packed need is itself
-    sound, without going round in a circle (``asked``: the needs above)."""
+    """It has a way with no ``needs``, or the last resort, which is taken
+    whatever it needs, whose every packed need is itself sound, without going
+    round in a circle (``asked``: the needs above)."""
     asked = (*asked, need.id)
     return any(
-        not way.needs and all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack)
+        (not way.needs or way.id == LAST_RESORT)
+        and all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack)
         for way in (tree.ways[w] for w in need.ways)
     )

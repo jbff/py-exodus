@@ -176,6 +176,26 @@ def test_view_of_gear_rise_and_the_dead():
     assert not view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise  # needs the Mark of Kings
 
 
+def test_spare_gear_is_what_a_shop_takes_and_nobody_has_readied():
+    party = Party([Character(name="A")])
+    a = party.members[0]
+
+    def spares():
+        return view_of(party, Spot(0, 1, 1)).members[0].spares
+
+    a.weapons.clear(), a.armors.clear()
+    a.weapon, a.armor = WeaponType.DAGGER, ArmorType.CLOTH
+    assert not spares()
+    a.weapons[WeaponType.EXOTIC] = a.armors[ArmorType.EXOTIC] = 1
+    a.weapons[WeaponType.NONE], a.weapons[WeaponType.BOW] = 1, 0
+    assert not spares()
+    a.weapons[WeaponType.BOW] = 1
+    assert spares()
+    a.weapons.clear()
+    a.armors[ArmorType.CLOTH] = 1
+    assert spares()
+
+
 def test_marks_are_read_in_the_games_slot_order():
     """Kings, Fire, Snake, Force (marks[0..3])."""
     party = Party([Character(name="A")])

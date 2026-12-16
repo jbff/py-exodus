@@ -281,7 +281,7 @@ def test_experience_is_counted_in_outings_too(t, c, full):
 def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
     """Selling is recorded as bringing no gold at all."""
     p = Planner(t, c)
-    p.now(seafarer(), full)
+    p.now(everyone(seafarer(), spares=True), full)
     plan = p._plan(t.ways["sell"], Ask("gold", 50), frozenset(), 0)
     assert plan.cost == 50 * p._steps(t.ways["sell"], plan.spot)
 
@@ -539,13 +539,13 @@ def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     assert p.now(v, book) and "raid_short" in ways(p)
 
 
-def near_death(level, food, gold, poisoned=False, dead=(1, 3), mp=0, cures=False):
-    """Who lives has 1 HP; the first is the Cleric, with ``mp``. The dead
-    carry nothing."""
+def near_death(level, food, gold, poisoned=False, dead=(1, 3), mp=0, cures=False, spares=False):
+    """Who lives has 1 HP; the first is the Cleric, with ``mp`` and, if the
+    party has any, the spare gear. The dead carry nothing."""
     v = view(levels=(level,) * 4, dead=dead, gold=gold, at=Spot(0, 45, 18))
     v = everyone(v, max_hp=100 * level + 50, food=food, geared=True, max_mp=40)
     members = [replace(m, hp=1 if m.alive else 0, poisoned=poisoned and m.alive, mp=0, food=food * m.alive) for m in v.members]
-    return replace(v, members=(replace(members[0], mp=mp, can_heal=True, can_cure=cures), *members[1:]))
+    return replace(v, members=(replace(members[0], mp=mp, can_heal=True, can_cure=cures, spares=spares), *members[1:]))
 
 
 @pytest.mark.parametrize("level", (5, 9, 25))
@@ -583,17 +583,54 @@ def test_the_cure_in_hand_goes_before_a_hunt(t, c, level, food, heals, first, th
 
 @pytest.mark.parametrize("walkthrough", (True, False))
 @pytest.mark.parametrize("cures", (True, False))
-def test_who_can_cast_does_not_hunt_near_death(t, c, walkthrough, cures):
-    """A ration or so short of a rest it may still go and sell gear."""
-    for level, food, gold, dead, poisoned in product(
-        (1, 5, 9, 25), (0, 24, 40), (0, 10, 99, 200), ((), (1, 3), (1, 2, 3)), (True, False)
+def test_who_can_cast_neither_hunts_nor_sells_near_death(t, c, walkthrough, cures):
+    """Not for a ration or so either, with gear to sell."""
+    for level, food, gold, dead, poisoned, spares in product(
+        (1, 5, 9, 25), (0, 24, 40), (0, 10, 99, 200), ((), (1, 3), (1, 2, 3)), (True, False), (True, False)
     ):
         e = Planner(t, c).now(
-            near_death(level, food, gold, poisoned, dead, mp=40, cures=cures),
+            near_death(level, food, gold, poisoned, dead, mp=40, cures=cures, spares=spares),
             no_fountains() if walkthrough else discovery_book(),
         )
         assert e.emergency in ("dying", "poisoned") and e.out, (level, food, gold, dead)
-        assert e.way not in ("hunt", "hunt_hurt"), (level, food, gold, dead)
+        assert e.way not in ("hunt", "hunt_hurt", "sell", "sell_hurt"), (level, food, gold, dead)
+
+
+@pytest.mark.parametrize("level", (1, 5, 9, 25))
+@pytest.mark.parametrize("food, gold", ((24, 0), (0, 0), (0, 40)))
+@pytest.mark.parametrize("poisoned", (True, False))
+def test_the_stranded_sell_what_they_can_before_they_hunt(t, c, level, food, gold, poisoned):
+    """No magic, not the gold for a rest, and gear to sell. The gear gone, or
+    none to begin with, there is the hunt."""
+    v, book = near_death(level, food, gold, poisoned, spares=True), no_fountains()
+    p = Planner(t, c)
+    assert p.now(v, book).way == "sell_hurt" and p.errands[0].emergency == "dying"
+    sold = replace(v, members=tuple(replace(m, spares=False) for m in v.members))
+    p.over("done", sold, book, 100)
+    assert p.now(sold, book).way == Planner(t, c).now(sold, book).way == "hunt_hurt"
+
+
+def test_a_sale_that_fails_near_death_leaves_the_hunt(t, c):
+    v, book, p, done = near_death(5, 0, 0, spares=True), no_fountains(), Planner(t, c), []
+    while "hunt" not in done:
+        e = p.now(v, book)
+        assert e.way in ("sell_hurt", "hunt") and len(done) < 20, done
+        done.append(e.way)
+        v = replace(v, at=e.spot or v.at)
+        p.over("failed", v, book, 10)
+
+
+def test_not_near_death_gear_is_sold_as_before(t, c, full):
+    """Dear, and never shut to a party with something to sell."""
+    for hp, spares, is_open in ((38, True, True), (150, True, True), (37, True, False), (150, False, False)):
+        v = everyone(view(hp=(hp,) * 4), spares=spares)
+        p = Planner(t, c)
+        p.now(v, full)
+        plan = p._plan(t.ways["sell"], Ask("gold", 50), frozenset(), 0)
+        assert (plan is not None and not plan.needs) == is_open, (hp, spares)
+        assert p._plan(t.ways["sell_hurt"], Ask("gold", 50), frozenset(), 0) is None
+        if is_open:
+            assert plan.cost == 50 * p._steps(t.ways["sell"], plan.spot)
 
 
 @pytest.mark.parametrize("walkthrough", (True, False))
@@ -601,8 +638,7 @@ def test_who_can_cast_does_not_hunt_near_death(t, c, walkthrough, cures):
 @pytest.mark.parametrize("level", (5, 25))
 def test_a_cast_that_fails_leaves_something_to_do(t, c, walkthrough, cures, level):
     """It fails with the magic still there, so the party is not stranded;
-    and whatever else it tries fails as well, until it hunts. It may try to
-    sell gear in every town, and cast again in each."""
+    and whatever else it tries fails as well, until it hunts."""
     v = near_death(level, food=0, gold=0, poisoned=cures, mp=40, cures=cures)
     book, p, done = no_fountains() if walkthrough else discovery_book(), Planner(t, c), []
     while "hunt" not in done:
@@ -653,8 +689,6 @@ def test_a_party_near_death_always_has_something_to_do(t, c, walkthrough, poison
     cure for want of gold; and gold is hunted for. The way out is the tree's,
     for the emergency, and not the last resort. Nothing to sell, no fountain,
     no magic left."""
-    gold_ways = tuple(w for w in t.needs["gold"].ways if w != "sell")
-    t = replace(t, needs={**t.needs, "gold": replace(t.needs["gold"], ways=gold_ways)})
     for level in (1, 5, 25):
         for food in (0, 10, 24, 25, 40):
             for gold in (0, 10, 99, 100, 199, 200, 400):
