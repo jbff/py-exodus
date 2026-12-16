@@ -247,6 +247,8 @@ class CombatScreen(BaseScreen):
             return "view"
         if self._anim_stage is not None or self.victory_exit_pending:
             return "playing"
+        if self.arena.is_finished:
+            return "view"  # a lost fight: Return, Space or Esc closes it
         return state
 
     def handle_event(self, event: pygame.event.Event) -> None:

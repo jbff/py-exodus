@@ -23,6 +23,8 @@ from py_exodus.screens.final import FinalScreen
 from py_exodus.screens.start import StartScreen
 from py_exodus.world.map import DungeonMap, DungeonTile
 
+from tests.test_game_loop import sample_party  # noqa: F401  (fixture)
+
 PACKAGE = Path(__file__).resolve().parent.parent / "py_exodus"
 NAME = re.compile(r"^[a-z]+:[a-z_]+$")
 
@@ -223,3 +225,30 @@ def test_roster_screen_asks_and_waits():
     assert scr.waiting == "command"
     scr.text_log.prompt("Sex:", callback=lambda s: None, tag="create:sex")
     assert scr.waiting == "question"
+
+
+# --- a lost fight, and the Book ----------------------------------------------
+
+
+def test_a_lost_fight_reads_view_and_return_takes_it_out(asset_mgr, sample_party):
+    from py_exodus.screens.start import StartScreen
+    from tests.test_combat_autoexit import _fight
+
+    sm, ow, combat = _fight(asset_mgr, sample_party)
+    assert combat.waiting == "command"
+    combat.party.kill_all()
+    combat.arena._evaluate_party_status()
+    assert combat.arena.is_defeat and not combat.arena.is_victory
+    assert combat.waiting == "view"
+    sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    assert isinstance(sm.current_screen, StartScreen)
+    assert combat.waiting == "closed"
+
+
+def test_a_screen_under_the_book_reads_closed(asset_mgr, sample_party):
+    from py_exodus.screens.book import BookScreen
+    from tests.test_combat_autoexit import _fight
+
+    sm, ow, combat = _fight(asset_mgr, sample_party)
+    sm.push_screen(BookScreen(asset_mgr=asset_mgr))
+    assert combat.waiting == "closed"

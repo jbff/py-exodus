@@ -45,9 +45,11 @@ class BaseScreen(ABC):
     @property
     def waiting(self) -> str:
         """What the screen is waiting for: ``command``, ``question`` (a
-        prompt is open), ``view`` (any key closes it), ``playing`` (keys are
-        swallowed or only skip) or ``closed`` (no longer the current screen,
-        or takes no more commands). A reading aid: nothing acts on it."""
+        prompt is open), ``view`` (Return closes it: Ztats, a gem or the Time
+        Lord's picture on any key, a lost fight on Return, Space or Esc),
+        ``playing`` (keys are swallowed or only skip) or ``closed`` (no
+        longer the current screen, or takes no more commands). A reading
+        aid: nothing acts on it."""
         current = getattr(self.manager, "current_screen", self)
         if self.is_finished or current is not self:
             return "closed"
