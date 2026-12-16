@@ -105,7 +105,7 @@ class Chart:
     @classmethod
     def blank(cls) -> "Chart"           # discovery
     def note(self, sight: Sight) -> None       # squares in sight are known from now on
-    def enter(self, map_id: int) -> None       # a town's whole ground plan is known on entering
+    def enter(self, map_id: int) -> None       # a town's or castle's whole ground plan is known on entering
     def tile(self, map_id: int, x: int, y: int) -> str | None   # None: not known
     def to_dict / from_dict
 
@@ -116,9 +116,11 @@ class Route:
 
 def find(chart, map_id, start, goals, *, craft="foot", blocked=frozenset(), wary=frozenset()) -> Route | None
 ```
+Ambrosia is not a town (user, 2026-12-16): it is explored by sight, as Sosaria is, and `enter` refuses it. The game draws both with the same screen, so the rule is "a town screen gives its plan, the surface does not".
+
 `blocked` squares are walls for now; `wary` ones cost 10 steps each. Sosaria wraps; towns do not. A locked door is a wall in this stage.
 
-- [ ] **Step 1: Failing tests:** every square `find` walks over can be walked over in the game (`can_move_to`, on Sosaria and in all towns); a route over the edge is found when shorter; a blank chart gives no route through squares never seen; two calls give the same route; `wary` squares are walked around when a way of under 10 more steps exists, and crossed when not.
+- [ ] **Step 1: Failing tests:** every square `find` walks over can be walked over in the game (`can_move_to`, on Sosaria and in all towns); a route over the edge is found when shorter; a blank chart gives no route through squares never seen; entering Yew gives all of Yew; arriving in Ambrosia gives only what is in sight; two calls give the same route; `wary` squares are walked around when a way of under 10 more steps exists, and crossed when not.
 - [ ] **Steps 2-4: fail, implement, pass. Step 5:** across Sosaria in under 20 ms.
 - [ ] **Step 6: Commit** `Hands: the map in the head, and the way`.
 

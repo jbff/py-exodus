@@ -81,7 +81,7 @@ seldom on the screen. The hands have what a player has:
 
 | | From | Holds |
 |---|---|---|
-| The map in the head | the notebook | Land, water, towns, dungeons, gates, shops: what does not move. Walkthrough: all of it from the start. Discovery: only squares that have been in sight, and every shop of each town that has been entered |
+| The map in the head | the notebook | Land, water, towns, dungeons, gates, shops: what does not move. Walkthrough: all of it from the start. Discovery: only squares that have been in sight, and the streets and shops of each town or castle that has been entered. Ambrosia is no town: it is explored by sight, like Sosaria |
 | Last seen | the notebook | Our own parked ship or horse: where it was left. It may be gone |
 | Now | the eyes | Monsters, pirates, the whirlpool, people: only while in sight. In both modes |
 
