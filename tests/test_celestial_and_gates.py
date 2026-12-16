@@ -245,7 +245,7 @@ def test_ambrosia_whirlpool_portal_e_fixed_start(asset_mgr, party):
 class TestSkyStrip:
     """Top strip of the main pane: two moon-phase glyphs (Trammel
     and Felucca, clipped circle-with-shadow), the wind direction, and the
-    aura label when active. Hull stays in the stats panel.
+    TIME STOPPED while it is. Hull stays in the stats panel.
 
     Source rule: the phases are read from this screen's live counters
     (self.trammel_phase / self.felucca_phase — the same properties the
@@ -263,7 +263,6 @@ class TestSkyStrip:
         assert ow13.sky_strip_active is True
 
     def test_strip_texts_wind_and_moons(self, asset_mgr, party):
-        from py_exodus.aura import AuraType
         from py_exodus.screens.overworld import sky_strip_texts
 
         texts = sky_strip_texts(Direction.NORTH, 3, 0)
@@ -275,11 +274,8 @@ class TestSkyStrip:
         assert "EAST WIND" in sky_strip_texts(Direction.EAST, 1, 1)
         assert "WEST WIND" in sky_strip_texts(Direction.WEST, 7, 4)
 
-        # Aura label appears only when an aura is active.
-        assert "QUICKNESS" in sky_strip_texts(Direction.NORTH, 0, 0, aura=AuraType.QUICKNESS)
-        assert not any(
-            "QUICKNESS" in t for t in sky_strip_texts(Direction.NORTH, 0, 0, aura=AuraType.NONE)
-        )
+        assert "TIME STOPPED" in sky_strip_texts(Direction.NORTH, 0, 0, time_stopped=True)
+        assert "TIME STOPPED" not in sky_strip_texts(Direction.NORTH, 0, 0)
 
     def test_strip_reads_live_state_not_copies(self, asset_mgr, party, monkeypatch):
         ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, start_x=45, start_y=19)
@@ -363,16 +359,15 @@ class TestSkyStrip:
         ow = OverworldScreen(party=party, map_id=13, asset_mgr=asset_mgr, start_x=32, start_y=57)
         assert len(self._glyphs(ow, monkeypatch)) == 2
 
-    def test_sky_info_carries_wind_moons_and_aura(self, asset_mgr, party):
-        from py_exodus.aura import AuraType
+    def test_sky_info_carries_wind_moons_and_stopped_time(self, asset_mgr, party):
 
         ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, start_x=45, start_y=19)
         ow.moon_phase = 10
-        party.aura.set(AuraType.QUICKNESS, 10)
+        party.time_stopped = 10
         info = ow.sky_info()
         assert (info["trammel"], info["felucca"]) == (3, 2)
         assert info["wind"] == party.wind_direction
-        assert info["aura"] == AuraType.QUICKNESS
+        assert info["time_stopped"]
 
     def test_no_sky_in_combat(self, asset_mgr, party):
         from py_exodus.screens.combat_screen import CombatScreen
@@ -404,8 +399,8 @@ class TestTownSkyStrip:
 class TestMoveDrivenMoons:
     """Moons advance ONLY on consumed turns — every 4th on the world surface
     maps (the overworld screen: Sosaria AND Ambrosia, the outdoor worlds),
-    every 16th otherwise (towns/dungeons) — and the QUICKNESS (stop-time)
-    aura freezes both the moon advance and food consumption."""
+    every 16th otherwise (towns/dungeons) — and stopped
+    time freezes both the moon advance and food consumption."""
 
 
     def _surface_ow(self, asset_mgr, party):
@@ -422,8 +417,6 @@ class TestMoveDrivenMoons:
         assert ow.moon_phase == 1
 
     def test_moon_phase_wraps_at_24(self, party):
-        from py_exodus.aura import Aura
-        party.aura = Aura()
         party.moon_phase = 23
         for _ in range(4):
             party.advance_moons()
@@ -463,11 +456,10 @@ class TestMoveDrivenMoons:
         """LairWare Routine6E35 (UltimaMisc.c:1357-1360): MoonGateUpdate runs
         before FinishAll, the only reader of gTimeNegate, so stopped time
         does not hold the moons (ledger T-13, user ruling 2026-11-25)."""
-        from py_exodus.aura import AuraType
 
         ow = self._surface_ow(asset_mgr, party)
         ow.moon_phase = 7
-        party.aura.set(AuraType.QUICKNESS, 4)
+        party.time_stopped = 4
         for _ in range(4):
             ow._finish_turn(None)
         assert ow.moon_phase == 8
@@ -475,13 +467,12 @@ class TestMoveDrivenMoons:
     def test_quickness_does_not_freeze_food(self, party):
         """LairWare: AgeChars runs before FinishAll (UltimaMisc.c:1372), so
         stopped time does not stop eating (ledger T-13)."""
-        from py_exodus.aura import AuraType
 
         m = party.members[0]
         m.food_tenths = 0  # the next Sosaria tick opens a ration
         food_before = m.food
 
-        party.aura.set(AuraType.QUICKNESS, 2)
+        party.time_stopped = 2
         party.end_turn(sosaria=True)
         assert m.food_tenths == 9
         assert m.food == food_before - 1

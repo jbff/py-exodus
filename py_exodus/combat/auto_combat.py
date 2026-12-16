@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections import deque
 from typing import TYPE_CHECKING, Any
 
-from py_exodus.aura import AuraType
 from py_exodus.combat.arena import Action
 from py_exodus.combat.resolver import trace_projectile_path
 from py_exodus.constants import Direction, Spell, Status, TileAttrib, WeaponType
@@ -175,12 +174,6 @@ def _is_member_dead(member: Any) -> bool:
     """Return True if ``member`` is dead (handling both method and bool attr)."""
     is_dead_attr = getattr(member, "is_dead", False)
     return is_dead_attr() if callable(is_dead_attr) else bool(is_dead_attr)
-
-
-def _is_magic_negated(arena: CombatArena) -> bool:
-    """Return True if the party is currently under an active NEGATE aura."""
-    aura = getattr(arena.party, "aura", None)
-    return aura is not None and aura.get_type() == AuraType.NEGATE
 
 
 def _can_cast_spell(member: Any, spell: Spell) -> bool:
@@ -562,7 +555,7 @@ def _adjacent_monsters(
 
 
 def _reserved_kills(
-    arena: CombatArena, lag_idx: int, monsters: list[CombatMonster], negated: bool
+    arena: CombatArena, lag_idx: int, monsters: list[CombatMonster]
 ) -> tuple[list[CombatMonster], list[CombatMonster]]:
     """The monsters left to the lagging member this round: those next to
     it, and of them those within its best blow. None while anyone needs a
@@ -578,7 +571,7 @@ def _reserved_kills(
         or getattr(lag, "hp", 0) < NEARLY_DEAD_HP
         or _find_lowest_hp_heal_target(arena.party) is not None
         or getattr(lag, "weapon", WeaponType.NONE) in _RANGED_WEAPON_TYPES
-        or (not negated and _can_cast_spell(lag, Spell.MITTAR))
+        or _can_cast_spell(lag, Spell.MITTAR)
     ):
         return [], []
     _low, high = player_damage_range(lag)
@@ -593,7 +586,6 @@ def _melee_choice(
     px: int,
     py: int,
     visible_monsters: list[CombatMonster],
-    negated: bool,
 ) -> Action | None:
     """The hand-weapon swing at a monster next to the member (N, S, E, W
     first), or ``None`` when none is next to it.
@@ -618,7 +610,7 @@ def _melee_choice(
         return Action.attack(min(adjacent, key=lambda dm: dm[1].hp)[0])
     if member_idx > lag_idx:
         return Action.attack(adjacent[0][0])
-    near, killable = _reserved_kills(arena, lag_idx, visible_monsters, negated)
+    near, killable = _reserved_kills(arena, lag_idx, visible_monsters)
     for spare in (near, killable):
         free = [(d, m) for d, m in adjacent if not any(m is r for r in spare)]
         if free:
@@ -675,16 +667,14 @@ def choose_auto_combat_action(
     if retreat is not None:
         return retreat
 
-    negated = _is_magic_negated(arena)
-    if not negated:
-        spell_action = _try_pre_attack_spell(
-            arena,
-            member,
-            visible_monsters,
-            prefer_low_xp_free_spell=prefer_low_xp_free_spell,
-        )
-        if spell_action is not None:
-            return spell_action
+    spell_action = _try_pre_attack_spell(
+        arena,
+        member,
+        visible_monsters,
+        prefer_low_xp_free_spell=prefer_low_xp_free_spell,
+    )
+    if spell_action is not None:
+        return spell_action
 
     px, py = pos
     visible_positions = {(m.x, m.y) for m in visible_monsters}
@@ -693,8 +683,7 @@ def choose_auto_combat_action(
     # 5+ MP not holding a Bow +2 or +4 never melees; it casts Mittar at the
     # nearest monster lined up with it, at any range, adjacent included.
     can_cast_mittar = (
-        not negated
-        and _can_cast_spell(member, Spell.MITTAR)
+        _can_cast_spell(member, Spell.MITTAR)
         and getattr(member, "weapon", WeaponType.NONE) not in _NO_MITTAR_WEAPONS
     )
     effective_asset_mgr = asset_mgr if asset_mgr is not None else getattr(arena, "asset_mgr", None)
@@ -726,7 +715,7 @@ def choose_auto_combat_action(
             return Action.attack(shot_dir)
     else:
         # Adjacent cardinal melee attack
-        melee = _melee_choice(arena, member_idx, px, py, visible_monsters, negated)
+        melee = _melee_choice(arena, member_idx, px, py, visible_monsters)
         if melee is not None:
             return melee
 

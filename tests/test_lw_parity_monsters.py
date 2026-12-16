@@ -11,7 +11,6 @@ import random
 import pygame
 import pytest
 
-from py_exodus.aura import AuraType
 from py_exodus.constants import Profession, Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
@@ -235,10 +234,10 @@ def test_finishall_stopped_time_freezes_town_people(pygame_setup, asset_mgr):
     follower = MapNpc(tile_index=0, tile_name="cleric", x=x + 3, y=y, start_x=x + 3,
                       start_y=y, movement="FOLLOW_AVATAR")
     gm.npcs = [follower]
-    tw.party.aura.set(AuraType.QUICKNESS, 10)
+    tw.party.time_stopped = 10
     tw._finish_turn(None)
     assert (follower.x, follower.y) == (x + 3, y)
-    tw.party.aura.set(AuraType.NONE, 0)
+    tw.party.time_stopped = 0
     tw._finish_turn(None)
     assert (follower.x, follower.y) == (x + 2, y)
 
@@ -361,7 +360,7 @@ def test_whirlpool_moves_every_4th_call_aboard_ship_and_in_stopped_time(overworl
     assert moves == []
     ow.update(_TICK)  # call 4
     assert len(moves) == 1
-    ow.party.aura.set(AuraType.QUICKNESS, 10)
+    ow.party.time_stopped = 10
     for _ in range(8):
         ow.update(_TICK)
     assert len(moves) == 3
@@ -438,7 +437,7 @@ def test_whirlpool_engulfs_ship_in_stopped_time_and_on_its_own_move(overworld, m
     party.transport = Transport.SHIP
     ow = overworld(48, 18, party=party)
     ow.creatures = [_monster("whirlpool", 47, 17, dir=[1, 1])]
-    ow.party.aura.set(AuraType.QUICKNESS, 10)
+    ow.party.time_stopped = 10
     monkeypatch.setattr(random, "randint", _Rolls({(0, 7): [3]}))
     ow._whirl_ctr = 1
     ow.update(_POLL)

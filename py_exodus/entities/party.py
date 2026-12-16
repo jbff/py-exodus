@@ -13,7 +13,6 @@ from py_exodus.constants import (
 )
 from py_exodus import debug
 from py_exodus.audio import cue
-from py_exodus.aura import Aura
 from py_exodus.entities.character import Character
 from py_exodus import audio as sfx
 
@@ -359,11 +358,11 @@ class Party:
         # The frigate most recently disembarked. Runtime-only. LairWare
         # ships have no hull, so this only tells autoplay which ship is its.
 
-        # The single typed aura the party carries: N (negate time) sets
-        # QUICKNESS (LairWare gTimeNegate = 10, ledger T-13); FinishAll and
-        # the combat round count it down via pass_turn. Runtime-only: it is
-        # not saved.
-        self.aura: Aura = Aura()
+        # Turns time stays stopped (LairWare gTimeNegate, the C64's $4B):
+        # Negate Time gives 10, Altair 20. The monsters' turns count it down
+        # and are skipped; meals, moons, poison and healing carry on (ledger
+        # T-13). Not saved.
+        self.time_stopped: int = 0
 
     # --- Aliases & Properties ---
     @property
@@ -638,7 +637,7 @@ class Party:
         ``sosaria`` is True only on the Sosaria overworld (LW ``Party[3] ==
         0``); towns, castles and Ambrosia pass False. The moons turn only on
         Sosaria (MoonGateUpdate, UltimaMisc.c:1490-1493). Stopped time
-        (QUICKNESS, LW gTimeNegate) is read only by FinishAll, so it stops
+        (LW gTimeNegate) is read only by FinishAll, so it stops
         none of this (ledger T-13). Damage routes through ``apply_damage``:
         a wipe raises ``PartyDeathException`` out of here, which every
         calling screen catches.

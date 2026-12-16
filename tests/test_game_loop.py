@@ -12,7 +12,6 @@ import pygame
 from py_exodus.__main__ import GameApp
 from py_exodus.assets import AssetManager
 from py_exodus.audio import AudioManager
-from py_exodus.aura import AuraType
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.constants import (
     BASE_HEIGHT,
@@ -1548,16 +1547,16 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     ow.text_log.submit_input("N")
     assert not ow.text_log.is_waiting_for_input
 
-    # N - Negate Time — powder → 10-turn QUICKNESS aura
+    # N - Negate Time — powder → time stops for 10 turns
     # (GBC battle2.c:722-733 — amended 2026-11-14; LW UltimaMain.c:2129-2139)
     sample_party.members[0].powder = 2
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_n))
     ow.text_log.submit_input("1")  # whose powder (LW NegateTime)
     assert sample_party.members[0].powder == 1
-    assert sample_party.aura.get_type() == AuraType.QUICKNESS
-    # N ends the turn, which ticks the aura once at the press, so 10
+    assert sample_party.time_stopped
+    # N ends the turn, which counts one at the press, so 10
     # becomes 9 immediately.
-    assert sample_party.aura.get_duration() == 9
+    assert sample_party.time_stopped == 9
     assert any("Negate time!" in msg for msg in ow.text_log.history)
 
     # V - Volume

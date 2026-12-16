@@ -9,7 +9,6 @@ from __future__ import annotations
 import pygame
 import pytest
 
-from py_exodus.aura import AuraType
 from py_exodus.constants import Direction, Profession, Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
@@ -248,7 +247,7 @@ def test_finishall_negated_time_skips_spawn(overworld):
     ow = overworld(10, 10, encounters=True)
     calls: list[int] = []
     ow._spawn_wandering_creature = lambda: calls.append(1)  # type: ignore[method-assign]
-    ow.party.aura.set(AuraType.QUICKNESS, 10)
+    ow.party.time_stopped = 10
     for _ in range(3):
         _key(ow, pygame.K_SPACE)
     assert calls == []
@@ -369,13 +368,13 @@ def test_routine6e35_castle_exodus_bomb(town, monkeypatch):
     rolls = _Rolls(5)
     monkeypatch.setattr(town_module.random, "randint", rolls)
     tw = town(2, 32, 60)
-    tw.party.aura.set(AuraType.QUICKNESS, 10)
+    tw.party.time_stopped = 10
     hp = [m.hp for m in tw.party.members]
     _key(tw, pygame.K_SPACE)
     assert (0, 11) not in rolls.bounds
     assert rolls.bounds[:2] == [(0, 255), (0, 255)]  # x, y: byte % 11
     assert [m.hp for m in tw.party.members] == [h - ((5 & 0x77) + 8) for h in hp]
-    assert tw.party.aura.get_type() != AuraType.QUICKNESS
+    assert not tw.party.time_stopped
 
     # A miss (any tile but the party's) does nothing.
     rolls.value = 4
@@ -658,7 +657,7 @@ def test_agechars_quickness_does_not_stop_meals():
     m = _member()
     party = _party(m)
     m.food_tenths = 0
-    party.aura.set(AuraType.QUICKNESS, 10)
+    party.time_stopped = 10
     _turns(party, 1, sosaria=True)
     assert m.food == 149
 
@@ -830,7 +829,7 @@ def test_moongateupdate_only_on_sosaria():
     phase = party.moon_phase
     _turns(party, 64, sosaria=False)
     assert party.moon_phase == phase
-    party.aura.set(AuraType.QUICKNESS, 10)
+    party.time_stopped = 10
     _turns(party, 4, sosaria=True)
     assert party.moon_phase == (phase + 1) % 24
 
@@ -858,31 +857,31 @@ def test_negatetime_counts_down_only_when_monsters_would_move(overworld):
     (FinishAll): the count drops only on turns past the mounted flip, so
     stopped time lasts 10 turns on foot and 20 on horse or ship."""
     ow = overworld(10, 10)
-    ow.party.aura.set(AuraType.QUICKNESS, 10)
+    ow.party.time_stopped = 10
     for _ in range(9):
         ow._consume_pass_turn()
-    assert ow.party.aura.get_type() == AuraType.QUICKNESS
+    assert ow.party.time_stopped
     ow._consume_pass_turn()
-    assert ow.party.aura.get_type() == AuraType.NONE
+    assert not ow.party.time_stopped
 
     ow.party.transport = Transport.HORSE
-    ow.party.aura.set(AuraType.QUICKNESS, 10)
+    ow.party.time_stopped = 10
     for _ in range(18):  # nine counted turns of the 18 (the flip's phase)
         ow._consume_pass_turn()
-    assert ow.party.aura.get_type() == AuraType.QUICKNESS
+    assert ow.party.time_stopped
     for _ in range(2):
         ow._consume_pass_turn()
-    assert ow.party.aura.get_type() == AuraType.NONE
+    assert not ow.party.time_stopped
 
 
 def test_negatetime_counts_down_in_towns(town):
     """UltimaMisc.c:1120-1123: FinishAll runs from Routine6E35 in towns too,
     so stopped time drops a turn there while the townsfolk stand still."""
     scr = town(1, 10, 10)
-    scr.party.aura.set(AuraType.QUICKNESS, 3)
+    scr.party.time_stopped = 3
     for _ in range(3):
         scr._finish_turn(None)
-    assert scr.party.aura.get_type() == AuraType.NONE
+    assert not scr.party.time_stopped
 
 
 # --- T-05: the force field (user ruling 2026-11-25) --------------------------
@@ -1215,12 +1214,12 @@ def test_finishall_town_negate_time_counts_only_on_mounted_moving_turns(pygame_s
     party = _party()
     party.transport = Transport.HORSE
     tw, follower, x0 = _town_with_follower(asset_mgr, party)
-    party.aura.set(AuraType.QUICKNESS, 10)
+    party.time_stopped = 10
     for _ in range(18):
         tw._finish_turn(None)
-    assert party.aura.get_type() == AuraType.QUICKNESS
+    assert party.time_stopped
     tw._finish_turn(None)  # turn 19: the 10th count
-    assert party.aura.get_type() != AuraType.QUICKNESS
+    assert not party.time_stopped
     assert follower.x == x0
     tw._finish_turn(None)  # turn 20: skipped by the flip
     tw._finish_turn(None)  # turn 21: people move again

@@ -4,7 +4,6 @@ import random as pyrandom
 
 import pytest
 
-from py_exodus.aura import AuraType
 from py_exodus.assets import AssetManager
 from py_exodus.combat.arena import Action, CombatArena
 from py_exodus.combat.magic import SpellResult, cast_spell
@@ -233,7 +232,7 @@ def test_wizard_death_bolt_in_combat(asset_mgr, conflict_map):
 
 
 def test_wizard_stop_time_in_combat(asset_mgr, conflict_map):
-    """ALTAIR (ZOMM) sets the QUICKNESS aura for 20 rounds (GBC menucmd.c:1551
+    """ALTAIR (ZOMM) stops time for 20 rounds (GBC menucmd.c:1551
     — amended 2026-11-14: 20 rounds per LW UltimaSpellCombat.c:238 + NES
     Bank0F.asm:3329 agreement)."""
     party = Party()
@@ -243,10 +242,10 @@ def test_wizard_stop_time_in_combat(asset_mgr, conflict_map):
     arena = CombatArena(party, conflict_map, creature_tile="orc", asset_mgr=asset_mgr, monster_count=2)
     res = cast_spell(Spell.ALTAIR, caster=party.members[0], arena=arena)
     assert res.success
-    assert party.aura.get_type() == AuraType.QUICKNESS
-    assert party.aura.get_duration() == 20
+    assert party.time_stopped
+    assert party.time_stopped == 20
 
-    # Monster turns are skipped while the QUICKNESS aura is live
+    # Monster turns are skipped while time is stopped
     initial_positions = [(m.x, m.y) for m in arena.monsters]
     results = arena.execute_monster_turns()
     assert len(results) == 0

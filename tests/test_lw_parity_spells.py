@@ -291,7 +291,7 @@ def test_spell_altair_stops_monsters_for_20_rounds(asset_mgr):
     arena = _board(asset_mgr)
     moved: list[int] = []
     arena._execute_single_monster_ai = lambda m: moved.append(arena.round_count)
-    arena.party.aura.set(magic.AuraType.QUICKNESS, 20)
+    arena.party.time_stopped = 20
     for _ in range(21):
         arena.execute_monster_turns()
     assert moved == [21]
@@ -301,10 +301,10 @@ def test_victory_ends_stopped_time(asset_mgr):
     """UltimaSpellCombat.c:850 (Victory): `gTimeNegate = gSongCurrent =
     gSongNext = 0;` - stopped time does not outlast a won fight."""
     arena = _board(asset_mgr)
-    arena.party.aura.set(magic.AuraType.QUICKNESS, 15)
+    arena.party.time_stopped = 15
     arena.monsters[0].hp = 0
     arena._handle_victory()
-    assert not arena.party.aura.is_active()
+    assert not arena.party.time_stopped
 
 
 # --- P-11: Dag Acron ----------------------------------------------------------

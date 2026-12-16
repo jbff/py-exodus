@@ -5,7 +5,6 @@ import pygame
 import pytest
 
 from py_exodus.assets import AssetManager
-from py_exodus.aura import AuraType
 from py_exodus.constants import Direction, Profession, Race, Status
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party, PartyDeathException
@@ -1360,11 +1359,11 @@ class TestDungeonMealCadence:
         m = state.party.members[0]
         m.food_tenths = 0
         m.food = 0
-        state.party.aura.set(AuraType.QUICKNESS, 5)
+        state.party.time_stopped = 5
         state._tick_turn()
         assert (m.food, m.food_tenths) == (0, 9)
         assert m.hp == 95
-        assert state.party.aura.get_duration() == 5
+        assert state.party.time_stopped == 5
 
     def test_age_chars_matches_end_turn_without_the_move_counter(
         self,

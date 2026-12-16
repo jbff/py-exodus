@@ -1,9 +1,8 @@
-"""The aura and its combat consumers — NEGATE blocks casting, QUICKNESS
-skips monster turns, and the combat N key."""
+"""Stopped time in a fight (LairWare gTimeNegate): Altair, the N key, and
+what the monsters miss."""
 import pytest
 
 from py_exodus.assets import AssetManager
-from py_exodus.aura import Aura, AuraType
 from py_exodus.combat.arena import Action, CombatArena
 from py_exodus.combat.magic import NO_TURN_SPELLS, cast_spell
 from py_exodus.constants import Profession, Race, Spell, Status
@@ -27,96 +26,6 @@ def conflict_map(asset_mgr):
     return loader.load_conflict_map("CNFLCT_A.ULT")
 
 
-# --- AuraType ---
-
-def test_aura_types():
-    """AuraType carries every value, including HORN."""
-    assert {t.name for t in AuraType} == {
-        "NONE",
-        "HORN",
-        "JINX",
-        "NEGATE",
-        "PROTECTION",
-        "QUICKNESS",
-    }
-
-
-def test_aura_decrements_to_none():
-    aura = Aura()
-    aura.set(AuraType.PROTECTION, 2)
-    aura.pass_turn()
-    assert aura.get_duration() == 1
-    assert aura.get_type() == AuraType.PROTECTION
-    aura.pass_turn()
-    assert aura.get_duration() == 0
-    assert aura.get_type() == AuraType.NONE
-    assert not aura.is_active()
-
-
-# --- NEGATE blocks casting ---
-
-def _negated_cast_setup(asset_mgr, conflict_map):
-    party = Party()
-    cleric = Character("Cleric", "F", Race.BOBBIT, Profession.CLERIC, wisdom=75, mp=50)
-    party.add_member(cleric)
-    return party, party.members[0]
-
-
-def test_negate_blocks_casting_without_spending_mana(asset_mgr, conflict_map):
-    party, caster = _negated_cast_setup(asset_mgr, conflict_map)
-    party.aura.set(AuraType.NEGATE, 3)
-    arena = CombatArena(
-        party=party, combat_map=conflict_map, creature_tile="skeleton",
-        asset_mgr=asset_mgr, monster_count=1,
-    )
-    mp = caster.mp  # after combatstart's AgeChars (+1, LW UltimaSpellCombat.c:920)
-
-    res = cast_spell(Spell.SANCTU, caster=caster, party=party, arena=arena)
-
-    assert not res.success
-    assert res.message == "Spell is negated!"
-    assert caster.mp == mp  # mana is spent only after the NEGATE check
-
-
-def test_negated_free_spell_keeps_the_battle_latch(asset_mgr, conflict_map, monkeypatch):
-    """A negated PONTORI never reaches the spell, so it spends no mana and
-    leaves the battle latch clear (LairWare sets g56E7 inside the spell,
-    UltimaSpellCombat.c:262; A-02)."""
-    import py_exodus.combat.magic as magic
-
-    party, caster = _negated_cast_setup(asset_mgr, conflict_map)
-    arena = CombatArena(party=party, combat_map=conflict_map, creature_tile="skeleton",
-                        asset_mgr=asset_mgr, monster_count=1)
-    party.aura.set(AuraType.NEGATE, 3)
-    mp = caster.mp  # after combatstart's AgeChars (+1, LW UltimaSpellCombat.c:920)
-
-    res = cast_spell(Spell.PONTORI, caster=caster, party=party, arena=arena)
-    assert not res.success
-    assert res.message == "Spell is negated!"
-    assert caster.mp == mp
-    assert arena.pontori_latch is False
-
-    # Aura expiry restores casting: the battle's one try is still there
-    party.aura.set(AuraType.NONE, 0)
-    monkeypatch.setattr(magic.random, "randrange", lambda n: 255)
-    res2 = cast_spell(Spell.PONTORI, caster=caster, party=party, arena=arena)
-    assert res2.success
-    assert arena.pontori_latch is True
-
-
-def test_spell_not_negated_with_plain_aura(asset_mgr, conflict_map, monkeypatch):
-    import py_exodus.combat.magic as magic
-
-    party, caster = _negated_cast_setup(asset_mgr, conflict_map)
-    arena = CombatArena(party=party, combat_map=conflict_map, creature_tile="skeleton",
-                        asset_mgr=asset_mgr, monster_count=1)
-    # Pass the 50% roll: this test pins the aura check, not the roll
-    monkeypatch.setattr(magic.random, "randrange", lambda n: 255)
-    party.aura.set(AuraType.QUICKNESS, 3)
-    res = cast_spell(Spell.PONTORI, caster=caster, party=party, arena=arena)
-    assert res.success
-
-
 def test_free_spell_check_order(asset_mgr, conflict_map, monkeypatch):
     """The free spells (REPOND/PONTORI) cost 0: the mana check passes even
     at 0 MP, and the cast sets the battle latch (LW g5521, A-02)."""
@@ -133,37 +42,36 @@ def test_free_spell_check_order(asset_mgr, conflict_map, monkeypatch):
     assert arena.repond_latch is True
 
 
-# --- QUICKNESS skips monster turns ---
+# --- stopped time skips monster turns ---
 
-def test_quickness_skips_monster_turns_in_combat(asset_mgr, conflict_map):
+def test_stopped_time_skips_monster_turns_in_combat(asset_mgr, conflict_map):
     party = Party()
     wiz = Character("Wiz", "M", Race.FUZZY, Profession.WIZARD, intelligence=75, mp=75)
     party.add_member(wiz)
     arena = CombatArena(party=party, combat_map=conflict_map, creature_tile="orc",
                         asset_mgr=asset_mgr, monster_count=1)
 
-    party.aura.set(AuraType.QUICKNESS, 5)
+    party.time_stopped = 5
     positions_before = [(m.x, m.y) for m in arena.monsters]
     hp_before = [m.hp for m in arena.monsters]
 
-    # aura.passTurn runs once per round, then the QUICKNESS check
     for expected in (4, 3, 2, 1):
         results = arena.execute_monster_turns()
         assert results == []
         assert [(m.x, m.y) for m in arena.monsters] == positions_before
         assert [m.hp for m in arena.monsters] == hp_before
-        assert party.aura.get_duration() == expected
+        assert party.time_stopped == expected
 
-    # 0 expires the type back to NONE — monsters act again
+    # At 0 the monsters act again
     arena.execute_monster_turns()
-    assert party.aura.get_type() == AuraType.NONE
-    assert not party.aura.is_active()
+    assert not party.time_stopped
+    assert not party.time_stopped
 
 
 def test_combat_negate_time_key_consumes_powder(asset_mgr, conflict_map, pygame_setup):
     """CombatScreen N (LW UltimaSpellCombat.c:1057-1060; user ruling
     2026-12-08): the member whose turn it is burns their own powder for
-    QUICKNESS 10, never another member's, and the turn is over either way."""
+    10 stopped turns, never another member's, and the turn is over either way."""
     from py_exodus.screens.combat_screen import CombatScreen
 
     m1 = Character("A", "M", Race.HUMAN, Profession.CLERIC, powder=0)
@@ -174,20 +82,19 @@ def test_combat_negate_time_key_consumes_powder(asset_mgr, conflict_map, pygame_
                           creature_tile="orc", asset_mgr=asset_mgr)
     # A has none: B's powder is not touched, and A's turn is spent.
     assert screen.arena.active_party_member_idx == 0
-    party.aura.set(AuraType.PROTECTION, 2)
     screen._negate_time()
     assert (m1.powder, m2.powder) == (0, 3)
-    assert party.aura.get_type() == AuraType.PROTECTION
+    assert not party.time_stopped
     assert any("NONE LEFT!" in line for line in screen.text_log.lines)
     assert screen.arena.active_party_member_idx == 1
 
     # B burns one of their own, and the turn passes on.
     screen._negate_time()
     assert (m1.powder, m2.powder) == (0, 2)
-    assert party.aura.get_type() == AuraType.QUICKNESS
+    assert party.time_stopped
     # B was the round's last member: the monsters' phase is skipped and
     # counts one off the 10 (UltimaSpellCombat.c:1102-1105).
-    assert party.aura.get_duration() == 9
+    assert party.time_stopped == 9
     assert any("NEGATE TIME!" in line for line in screen.text_log.lines)
     assert screen.arena.active_party_member_idx == 0
 
@@ -203,7 +110,7 @@ def test_combat_negate_time_none_message(asset_mgr, conflict_map, pygame_setup):
     assert any("NONE LEFT!" in line for line in screen.text_log.lines)
 
 
-# --- ALTAIR sets QUICKNESS 5; ALTAIR and DAG LORUM consume the caster's turn ---
+# --- ALTAIR and DAG LORUM consume the caster's turn ---
 
 def test_no_turn_spell_set():
     """LORUM, DAG_ACRON and the dungeon spells do not end the caster's
@@ -236,7 +143,7 @@ def test_dag_lorum_consumes_combat_turn(asset_mgr, conflict_map):
     assert arena.active_party_member_idx != 0
 
 
-def test_altair_consumes_combat_turn_and_sets_aura(asset_mgr, conflict_map):
+def test_altair_consumes_combat_turn_and_stops_time(asset_mgr, conflict_map):
     """LW UltimaSpellCombat.c:238: Altair sets gTimeNegate = 20 and, like
     every cast, ends the caster's turn; the monster phase that follows is
     the first of the 20 stopped ones (1102-1105)."""
@@ -247,20 +154,20 @@ def test_altair_consumes_combat_turn_and_sets_aura(asset_mgr, conflict_map):
                         asset_mgr=asset_mgr, monster_count=1)
     res = run_turn(arena, Action.cast(Spell.ALTAIR))
     assert res.success
-    assert party.aura.get_type() == AuraType.QUICKNESS
+    assert party.time_stopped
     # GBC menucmd.c:1551 — amended 2026-11-14: 20 rounds per LW
     # UltimaSpellCombat.c:238 + NES Bank0F.asm:3329 agreement.
     # The lone caster's turn ended the round; one stopped phase has passed.
-    assert party.aura.get_duration() == 19
+    assert party.time_stopped == 19
     assert arena.round_count == 2
 
 
 # --- Task 17 (GBC parity): stop-time does not work on the EXODUS map ----------
 
-def test_exodus_map_quickness_does_not_skip_monster_turns(asset_mgr, conflict_map, monkeypatch):
+def test_exodus_map_stopped_time_does_not_skip_monster_turns(asset_mgr, conflict_map, monkeypatch):
     """USER-DIRECTED GBC-RULES DEVIATION (ruled item 16, 2026-11-14, both
-    referees): the QUICKNESS (stop-time) aura has NO effect during combat on
-    the EXODUS map — the aura's creature-phase skip does not fire and the
+    referees): stopped time has NO effect during combat on
+    the EXODUS map — the creature-phase skip does not fire and the
     monsters still act (GBC ult3.c:1024-1034; LW UltimaSpellCombat.c:1082,
     1102-1105)."""
     import py_exodus.combat.arena as arena_mod
@@ -278,7 +185,7 @@ def test_exodus_map_quickness_does_not_skip_monster_turns(asset_mgr, conflict_ma
     monster.x, monster.y = min(px + 3, 10), py
     monster.hp = monster.max_hp = 100
 
-    party.aura.set(AuraType.QUICKNESS, 20)
+    party.time_stopped = 20
     arena.execute_monster_turns()
-    # The monster advanced (creature phase ran) despite the live aura
+    # The monster advanced (creature phase ran) though time is stopped
     assert monster.x < px + 3

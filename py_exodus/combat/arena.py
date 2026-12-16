@@ -6,7 +6,6 @@ from enum import Enum
 import random
 from typing import TYPE_CHECKING, Any
 
-from py_exodus.aura import AuraType
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
     ArmorType,
@@ -774,7 +773,7 @@ class CombatArena:
         )
         # Executed-vs-refusal rule (2026-11-14): a refusal BEFORE the spell
         # runs (bad target/direction, out of mana, a used free spell, the
-        # NEGATE aura) never consumes the turn — the caster REMAINS ACTIVE.
+        # bad target) never consumes the turn — the caster REMAINS ACTIVE.
         # But an EXECUTED failure consumes: a Repond or Pontori cast that
         # fails in its effect (wrong monster type, or the per-battle latch's
         # missed 50% roll, LairWare UltimaSpellCombat.c:190-199, 248-265)
@@ -835,26 +834,24 @@ class CombatArena:
     def execute_monster_turns(self) -> list[MonsterTurnResult]:
         """Execute turn for each active monster and check win/loss.
 
-        The aura passes a turn every round and a live QUICKNESS aura skips
-        the monsters' actions entirely, silently. The round ends
+        While time is stopped the monsters' actions are skipped, silently,
+        and the count drops by one a round. The round ends
         back at LairWare's combatstart, AgeChars (``_age_round``).
         """
         if self.is_finished:
             return []
 
-        aura = getattr(self.party, "aura", None)
-        if aura is not None:
+        if self.party.time_stopped:
             # LairWare UltimaSpellCombat.c:1102-1105: `if (gTimeNegate != 0)
             # { gTimeNegate--; goto combatstart; }` - the count is tested
             # before it drops, so a stop of N skips N monster phases.
-            stopped = aura.get_type() == AuraType.QUICKNESS and aura.is_active()
-            aura.pass_turn()
+            self.party.time_stopped -= 1
             # USER-DIRECTED GBC-RULES DEVIATION (ruled item 16, 2026-11-14,
-            # both referees): the QUICKNESS aura has NO effect during combat
-            # on the EXODUS map — stop time does not function on the Castle of
+            # both referees): stopped time has NO effect during combat
+            # on the EXODUS map — it does not function on the Castle of
             # Death, so the creature phase runs (GBC ult3.c:1024-1034; LW
-            # UltimaSpellCombat.c:1082,1102-1105). The aura still ticks down.
-            if stopped and not self._is_exodus_map():
+            # UltimaSpellCombat.c:1082,1102-1105). The count still drops.
+            if not self._is_exodus_map():
                 # The monster phase is skipped outright — no movement, no attack.
                 self._evaluate_party_status()
                 if len(self.monsters) == 0 and not self.is_finished:
@@ -915,11 +912,6 @@ class CombatArena:
         - Otherwise the monster steps toward its target (``monlb``), or
           stays when no member can be reached.
         """
-        aura = getattr(self.party, "aura", None)
-        # A JINX aura leaves no targetable member (batch P owns the spell).
-        if aura is not None and aura.get_type() == AuraType.JINX:
-            return None
-
         from_pos = (monster.x, monster.y)
         target_idx, close, step, heading = self._figure_new_mon_position(monster)
 
@@ -1248,9 +1240,7 @@ class CombatArena:
         self.is_defeat = False
         # LairWare Victory (UltimaSpellCombat.c:850): `gTimeNegate = ... = 0;`
         # stopped time ends with a won fight.
-        aura = getattr(self.party, "aura", None)
-        if aura is not None and aura.get_type() == AuraType.QUICKNESS:
-            aura.set(AuraType.NONE, 0)
+        self.party.time_stopped = 0
 
         # The chest or frigate is placed when the fight starts (C64 $5278,
         # LairWare AttackCode); a fight raised without encounter info

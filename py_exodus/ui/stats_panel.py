@@ -177,7 +177,7 @@ class StatsPanel:
         show_active: bool = False,
     ) -> None:
         """Render party status sidebar to surface. ``sky`` (wind, moons,
-        aura) adds the sky row where the screen shows one; ``subgoal`` is
+        stopped time) adds the sky row where the screen shows one; ``subgoal`` is
         autoplay's (autoplay.subgoal.Subgoal), shown while it is on."""
         w, h = surface.get_width(), surface.get_height()
 

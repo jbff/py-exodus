@@ -15,7 +15,6 @@ Rows covered:
   (l) the combat strings.
 """
 import pytest
-from py_exodus.aura import AuraType
 from py_exodus.combat import arena as arena_mod
 from py_exodus.combat import resolver as resolver_mod
 from py_exodus.combat.arena import (

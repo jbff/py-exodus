@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus import debug
-from py_exodus.aura import AuraType
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
@@ -676,8 +675,8 @@ class TownScreen(BaseScreen):
         castle check is the map alone."""
         if self.map_id != 2:
             return
-        if self.party.aura.get_type() == AuraType.QUICKNESS:
-            self.party.aura.set(AuraType.NONE, 0)  # $4B = 0
+        if self.party.time_stopped:
+            self.party.time_stopped = 0  # $4B = 0
         xs = random.randint(0, 255) % 11
         ys = random.randint(0, 255) % 11
         if (xs, ys) != (5, 5):
@@ -770,8 +769,8 @@ class TownScreen(BaseScreen):
             return
         # While time is stopped (gTimeNegate) nobody moves, and the count
         # drops a turn.
-        if self.party.aura.get_type() == AuraType.QUICKNESS:
-            self.party.aura.pass_turn()
+        if self.party.time_stopped:
+            self.party.time_stopped -= 1
             return
         gm = self.game_map
         if gm is None or not gm.npcs:
@@ -1208,7 +1207,7 @@ class TownScreen(BaseScreen):
         (gTimeNegate = 10)."""
 
         def _spent(_member) -> None:
-            self.party.aura.set(AuraType.QUICKNESS, 10)
+            self.party.time_stopped = 10
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",

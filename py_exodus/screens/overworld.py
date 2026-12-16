@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus import debug
-from py_exodus.aura import AuraType
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
@@ -191,7 +190,7 @@ def movement_distance(
 # --- Overworld HUD sky strip ------------------ #
 # The strip shows two moon-phase glyphs (Trammel and Felucca, drawn as
 # circle-with-shadow in EGA colours), the "Wind <direction>" text and the
-# aura label while active.
+# TIME STOPPED while it is.
 # User ruling 2026-11-22: the wind reads "Wind NORTH" etc., no arrow glyph.
 
 # The wind's re-roll and clock live in world/realtime.py (LairWare DoWind).
@@ -201,15 +200,15 @@ def sky_strip_texts(
     wind_direction: "Direction | None",
     trammel_phase: int,
     felucca_phase: int,
-    aura: "AuraType | None" = None,
+    time_stopped: bool = False,
 ) -> list[str]:
-    """Text lines of the sky strip (wind + moons, plus the aura label first
-    when active). USER-DIRECTED GBC-RULES
+    """Text lines of the sky strip (wind + moons, after TIME STOPPED
+    while it is). USER-DIRECTED GBC-RULES
     DEVIATION (2026-11-14): a None (becalmed) wind displays as "Wind CALM"
     with no arrow."""
     texts: list[str] = []
-    if aura is not None and aura != AuraType.NONE:
-        texts.append(aura.name)
+    if time_stopped:
+        texts.append("TIME STOPPED")
     if wind_direction is None:
         texts.append("CALM WINDS")  # C64 $4CC0
     else:
@@ -264,8 +263,8 @@ def moon_phases(moon_phase: int) -> tuple[int, int]:
 
 
 def sky_info(party: Any, trammel: int | None = None, felucca: int | None = None) -> dict[str, Any]:
-    """What the right panel shows of the sky: the wind, both moons and an
-    active aura. LairWare draws the moons and wind in its frame around the
+    """What the right panel shows of the sky: the wind, both moons and
+    whether time is stopped. LairWare draws the moons and wind in its frame around the
     map (UltimaGraphics.c:89-133; DrawMoonGateStuff, UltimaMisc.c:1510-1550;
     ShowWind, UltimaMain.c:3305-3340), never over it; py-exodus has no frame,
     so they sit in the panel. The moons only turn on Sosaria, so in towns,
@@ -276,7 +275,7 @@ def sky_info(party: Any, trammel: int | None = None, felucca: int | None = None)
         "wind": party.wind_direction,
         "trammel": trammel,
         "felucca": felucca,
-        "aura": party.aura.get_type(),
+        "time_stopped": party.time_stopped > 0,
     }
 
 
@@ -395,7 +394,7 @@ class OverworldScreen(BaseScreen):
             self.party.wind_direction,
             self.trammel_phase,
             self.felucca_phase,
-            aura=self.party.aura.get_type(),
+            time_stopped=self.party.time_stopped > 0,
         )
 
     def sky_info(self) -> dict[str, Any] | None:
@@ -993,7 +992,7 @@ class OverworldScreen(BaseScreen):
         (gTimeNegate = 10)."""
 
         def _spent(_member) -> None:
-            self.party.aura.set(AuraType.QUICKNESS, 10)
+            self.party.time_stopped = 10
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
@@ -1992,8 +1991,8 @@ class OverworldScreen(BaseScreen):
         # FinishAll: while time is stopped (gTimeNegate) neither SpawnMonster
         # nor MoveMonsters runs, and only here does the count drop
         # (UltimaMisc.c:1120-1125): 10 turns on foot, 20 mounted (T-13).
-        if self.party.aura.get_type() == AuraType.QUICKNESS:
-            self.party.aura.pass_turn()
+        if self.party.time_stopped:
+            self.party.time_stopped -= 1
             return
 
         # SpawnMonster then MoveMonsters; the 6/256 gate lives in the spawn

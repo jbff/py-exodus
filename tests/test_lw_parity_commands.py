@@ -351,7 +351,6 @@ def test_negatetime_asks_whose_powder(where, request):
     if (Player[rosNum][39] < 1) { "NONE LEFT!"; return; } Player[rosNum][39]--;
     gTimeNegate = 10;`` -- the chosen member pays (the port took the first
     member holding one)."""
-    from py_exodus.aura import AuraType
 
     a, b = _pm("A"), _pm("B")
     a.powder, b.powder = 3, 3
@@ -360,14 +359,14 @@ def test_negatetime_asks_whose_powder(where, request):
     assert scr.text_log.is_waiting_for_input
     _key(scr, pygame.K_2, "2")
     assert (a.powder, b.powder) == (3, 2)
-    assert scr.party.aura.get_type() == AuraType.QUICKNESS
-    assert scr.party.aura.get_duration() >= 9  # 10, less the turn N takes
+    assert scr.party.time_stopped
+    assert scr.party.time_stopped >= 9  # 10, less the turn N takes
     b.powder = 0
-    scr.party.aura.set(AuraType.NONE, 0)
+    scr.party.time_stopped = 0
     _key(scr, pygame.K_n, "n")
     _key(scr, pygame.K_2, "2")
     assert a.powder == 3
-    assert scr.party.aura.get_type() != AuraType.QUICKNESS
+    assert not scr.party.time_stopped
 
 
 @pytest.mark.parametrize("where", ["overworld", "town"])
@@ -897,17 +896,16 @@ def test_get_chest_lets_monsters_move(overworld):
     """T-28: Get (screens/overworld.py _get_chest) took its turn through
     ``_finish_turn`` alone, so monsters stood still and Negate Time did not
     count down (FinishAll, UltimaMisc.c:1120-1125)."""
-    from py_exodus.aura import AuraType
 
     m = _pm()
     scr = overworld(party=_party(m))
     scr.party.dynamic_objects.append({"tile": "chest", "x": 40, "y": 40})
-    scr.party.aura.set(AuraType.QUICKNESS, 5)
+    scr.party.time_stopped = 5
     calls = _count_calls(scr, "_update_creatures")
     _key(scr, pygame.K_g, "g")
     _key(scr, pygame.K_1, "1")
     assert calls[0] == 1
-    assert scr.party.aura.get_duration() == 4
+    assert scr.party.time_stopped == 4
 
 
 @pytest.mark.parametrize("keys", ["g1", "gx"])

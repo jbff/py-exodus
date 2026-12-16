@@ -257,11 +257,9 @@ class BaseScreen(ABC):
         from py_exodus.ui.stats_panel import _equipment_display_names
         from py_exodus.ui.ztats_view import render_ztats
 
-        from py_exodus.aura import AuraType
         from py_exodus.constants import MapType
 
         asset_mgr = getattr(self, "asset_mgr", None)
-        aura = getattr(party, "aura", None)
         render_ztats(
             surface,
             pygame.Rect(0, 0, pane, pane),
@@ -270,7 +268,6 @@ class BaseScreen(ABC):
             asset_mgr,
             _equipment_display_names(asset_mgr),
             map_type=MapType(self.spell_map_type) if self.spell_map_type else None,
-            negated=aura is not None and aura.get_type() == AuraType.NEGATE,
         )
 
     def _panel_sky(self, src: Any) -> dict | None:
@@ -292,7 +289,7 @@ class BaseScreen(ABC):
             from py_exodus.screens.overworld import sky_info
 
             info = sky_info(party)
-        return {**info, "wind": None, "show_wind": False, "aura": info.get("aura")}
+        return {**info, "wind": None, "show_wind": False}
 
     def on_exit(self) -> None:
         """Hook called when screen transitions away."""

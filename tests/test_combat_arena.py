@@ -683,9 +683,8 @@ def _two_caster_arena(asset_mgr, conflict_map):
 
 def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     """Every refusal before the spell runs (bad target/direction, out of
-    mana, "CAN'T!" used free spell, NEGATE aura) leaves the caster ACTIVE
+    mana, "CAN'T!" used free spell) leaves the caster ACTIVE
     and the monster phase waits."""
-    from py_exodus.aura import AuraType
     from py_exodus.constants import Spell
 
     arena = _two_caster_arena(asset_mgr, conflict_map)
@@ -717,19 +716,6 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     # A second Pontori in the fight (LW g56E7, C64 $5667) is no longer a
     # refusal: it FAILED!s with the turn spent (USER RULING 2026-12-04,
     # P-14); see test_per_battle_latch_failed_cast_consumes_the_turn.
-    arena.active_party_member_idx = 1
-
-    # NEGATE gate: mana stays unspent AND turn unspent
-    # — pre-execution refusal: executed=False
-    arena.party.aura.set(AuraType.NEGATE, 3)
-    res = run_turn(arena, Action.cast(Spell.PONTORI))
-    assert not res.success
-    assert res.message == "Spell is negated!"
-    assert res.spell_res.executed is False
-    assert res.consume_turn is False
-    assert arena.active_party_member_idx == 1
-    assert not arena.is_party_round_done
-    assert arena.party.members[1].mp == 50
 
 
 def test_per_battle_latch_failed_cast_consumes_the_turn(asset_mgr, conflict_map, monkeypatch):

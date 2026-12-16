@@ -1,7 +1,7 @@
 """Overworld/town commands (E, X, J, N, L, U, S, G, T, Y, H).
 
 - E works on every map incl. towns; X dismounts to FOOT and never leaves a
-  town; N burns a powder for QUICKNESS 10 (GBC battle2.c:722-733).
+  town; N burns a powder and stops time for 10 (GBC battle2.c:722-733).
 - T/L/U/S/J/G member and direction flows, single-tile G; Yell's EVOCARE
   replaces the snake only with the Mark of Snake.
 - The whirlpool engulf (4 log lines, transport FOOT, party to Ambrosia
@@ -19,7 +19,6 @@ import pytest
 import pygame
 
 from py_exodus.assets import AssetManager, TileDef
-from py_exodus.aura import Aura, AuraType
 from py_exodus.constants import (
     ArmorType,
     Direction,
@@ -276,7 +275,7 @@ class TestJoinGold:
 
 class TestNegateTime:
     """(d) N asks whose powder (LW NegateTime, UltimaMain.c:2122-2139); that
-    member's powder buys a QUICKNESS aura for 10 turns."""
+    member's powder stops time for 10 turns."""
 
     def test_negate_time_chosen_member_powder(self, ow, sample_party):
         sample_party.members[0].powder = 1
@@ -286,22 +285,22 @@ class TestNegateTime:
         assert any("Negate time!" in m for m in ow.text_log.history)
         assert sample_party.members[0].powder == 1
         assert sample_party.members[1].powder == 1
-        assert sample_party.aura.get_type() == AuraType.QUICKNESS
-        # set 10, then the command's turn ticks aura.passTurn: 9 left.
-        assert sample_party.aura.get_duration() == 9
+        assert sample_party.time_stopped
+        # set 10, then the command's turn counts one: 9 left.
+        assert sample_party.time_stopped == 9
 
     def test_negate_time_none(self, ow, sample_party):
         key(ow, pygame.K_n)
         answer(ow, "1")
         assert any(m == "NONE LEFT!" for m in ow.text_log.history)
-        assert sample_party.aura.get_type() == AuraType.NONE
+        assert not sample_party.time_stopped
 
     def test_town_negate_time_consumes_powder(self, town, sample_party):
         sample_party.members[0].powder = 1
         key(town, pygame.K_n)
         answer(town, "1")
         assert sample_party.members[0].powder == 0
-        assert sample_party.aura.get_type() == AuraType.QUICKNESS
+        assert sample_party.time_stopped
         assert any("Negate time!" in m for m in town.text_log.history)
 
     def test_town_negate_time_none_when_out_of_powder(self, town, sample_party):
@@ -309,28 +308,16 @@ class TestNegateTime:
         answer(town, "1")
         assert any(m == "NONE LEFT!" for m in town.text_log.history)
 
-    def test_aura_pass_turn_decrements(self, sample_party):
-        aura = sample_party.aura
-        assert isinstance(aura, Aura)
-        aura.set(AuraType.QUICKNESS, 2)
-        aura.pass_turn()
-        assert aura.get_duration() == 1
-        assert aura.get_type() == AuraType.QUICKNESS
-        aura.pass_turn()
-        assert aura.get_duration() == 0
-        assert aura.get_type() == AuraType.NONE
-        assert not aura.is_active()
-
     def test_invented_foe_freeze_removed(self, ow):
         """The 15-turn time_stopped_turns freeze must be gone."""
         assert not hasattr(ow, "time_stopped_turns")
 
 
-class TestAuraQuicknessHook:
-    """QUICKNESS skips wandering-creature movement for its duration."""
+class TestStoppedTimeHook:
+    """Stopped time skips wandering-creature movement for its duration."""
 
-    def test_creatures_do_not_advance_during_quickness(self, ow, sample_party):
-        sample_party.aura.set(AuraType.QUICKNESS, 6)
+    def test_creatures_do_not_advance_while_time_is_stopped(self, ow, sample_party):
+        sample_party.time_stopped = 6
         ow.creatures.append({"tile_name": "orc", "tile": "orc", "x": 12, "y": 10})
         ow._update_creatures()
         assert (12, 10) in [(c["x"], c["y"]) for c in ow.creatures]

@@ -234,7 +234,6 @@ def test_dungeon_tick_does_not_count_stopped_time_down(open_dmap, test_party):
     and in combat; a dungeon command runs neither (dungeonmech,
     UltimaDngn.c:183-209), so stopped time keeps its count underground
     (ledger T-13)."""
-    from py_exodus.aura import AuraType
 
     state = DungeonState(
         open_dmap,
@@ -245,10 +244,10 @@ def test_dungeon_tick_does_not_count_stopped_time_down(open_dmap, test_party):
         rng=ZeroRNG(),
         random_encounters=False,
     )
-    test_party.aura.set(AuraType.QUICKNESS, 1)
+    test_party.time_stopped = 1
     state._tick_turn()
-    assert test_party.aura.get_type() == AuraType.QUICKNESS
-    assert test_party.aura.get_duration() == 1
+    assert test_party.time_stopped
+    assert test_party.time_stopped == 1
 
 
 def test_normal_move_no_direct_ambush_roll(open_dmap, test_party):

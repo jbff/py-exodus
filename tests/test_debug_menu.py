@@ -369,7 +369,6 @@ class TestSupplies:
     def test_combat_powder_is_free(
         self, asset_mgr: AssetManager, pygame_setup: Any, cheat_state: Any
     ) -> None:
-        from py_exodus.aura import AuraType
         from py_exodus.screens.combat_screen import CombatScreen
         from py_exodus.world.loader import MapLoader
 
@@ -384,7 +383,7 @@ class TestSupplies:
         )
         debug.CHEATS.supplies = True
         screen._negate_time()
-        assert party.aura.get_type() == AuraType.QUICKNESS
+        assert party.time_stopped
         assert [pm.powder for pm in party.members] == [0, 0]
 
     def test_food_is_never_eaten_and_nobody_starves(self, cheat_state: Any) -> None:
