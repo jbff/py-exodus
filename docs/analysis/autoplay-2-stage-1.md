@@ -4,7 +4,7 @@
 
 Stage 1 is the planner: one quest tree, a notebook of what the party knows, and the rules for choosing the next errand. It presses no keys. To try it, a small simulation plays the errands out: it charges the steps, food, gold and wounds that such errands cost in our recorded games, and rolls dice for the rest.
 
-**A win on paper is not a win in the game.** It shows that the planner always finds something sensible to do and gets to the end. It doesn't show that the party would live through the real thing.
+**A win on paper is not a win in the game.** It shows that in these games the planner always had an errand to send the party on, and that the errands lead to the end. It doesn't show that each one was the right one, or that the party would live through the real thing.
 
 ## The totals
 
@@ -12,10 +12,12 @@ Stage 1 is the planner: one quest tree, a notebook of what the party knows, and 
 
 | | Won | Wiped | Stuck | Median win |
 |---|---|---|---|---|
-| Walkthrough | 191 | 9 | 0 | 83,431 steps |
-| Discovery | 148 | 52 | 0 | 222,064 steps |
+| Walkthrough | 185 | 15 | 0 | 82,266 steps |
+| Discovery | 152 | 48 | 0 | 204,397 steps |
 
 Both modes run the same code. Walkthrough starts with a full notebook, discovery with an empty one.
+
+All the walkthrough losses are in the last castle, where the simulation kills the whole party once in 20 tries, whatever it does. So a few wins more or less are luck.
 
 For scale, the median walkthrough win of today's autoplay, in the real game, was 67,104 steps. The two figures don't measure the same thing, but the paper games are long: in the game below, the shrine stats took 11 trips, and most of the game went on earning gold for them.
 
@@ -31,10 +33,11 @@ For scale, the median walkthrough win of today's autoplay, in the real game, was
 | 25,894 | 12 | First trip to Ambrosia that gets there: 62 points of stats, and the Cards of Love and Sol |
 | 30,456 | 13 | Second trip: 51 points, and the last two Cards |
 | 31,503 | 13 | Raids for gold, then Ambrosia, again and again, to level 25 and full stats |
-| 85,625 | 25 | Enters the Castle of Death and is driven back. Two die on the next try, and are raised |
-| 92,220 | 25 | EXODUS falls |
+| 85,625 | 25 | Enters the Castle of Death and is driven back |
+| 88,702 | 25 | Enters again. Two die, and the others go on |
+| 89,003 | 25 | EXODUS falls |
 
-## A discovery game (seed 0, lost)
+## A discovery game (seed 0, won)
 
 | Step | Level | What it did |
 |---|---|---|
@@ -46,9 +49,12 @@ For scale, the median walkthrough win of today's autoplay, in the real game, was
 | 29,358 | 10 | Looks for where the Exotics are: dungeons, towns, the sea, people behind locked doors |
 | 77,864 | 25 | Dawn's wizard tells it. It digs them up |
 | 78,467 | 25 | Searches dungeon after dungeon for the Mark of Fire. The gold goes on healers, the oracle and Dawn's guards |
-| 119,642 | 25 | Down to one or two alive and no gold, hunting for the healer's fee, it is wiped |
+| 121,960 | 25 | Takes the Marks of Fire and Force, and the Snake's at 141,770 |
+| 144,560 | 25 | Ambrosia, again and again, with hunts and raids between to pay for it. It finds the shrines as it goes |
+| 204,725 | 25 | Enters the Castle of Death. One is badly hurt, and is healed by magic there |
+| 205,473 | 25 | EXODUS falls |
 
-That is how most discovery games are lost: not one bad fight, but a poor party that loses members faster than it can pay to raise them.
+Most discovery games that are lost are not lost in one bad fight. A poor party loses members faster than it can pay to raise them.
 
 ## What changed from the design, and why
 
@@ -65,25 +71,28 @@ The whole list is in the design, sections 4.5, 4.6 and 5. The ones that matter m
 
 ## What the paper can't show
 
+- **Much of the danger never happens on paper.** Being under fire, pinned or shut in never comes up, and the dark hardly does. Only small tests cover what the planner does then.
+- **Getting there always works.** The ship is never lost, and a moored one serves from anywhere. Towns, shops and healers are always reached.
+- **Most of the dice are guesses.** Only the death rates of hunts, raids and Marks are measured. Wounds, deaths on the road, the last castle and how often an errand fails are guesses.
 - **Any poison counts as an emergency.** The design says only poison that would kill. The simulation has no HP turn by turn, so it sees more trips to be cured than there should be.
 - **"Dying" and "starving" are fixed lines** (25% of HP, 25 food), not what the next fight could really do.
 - **Some figures are estimates.** The recordings tell us little about searches, locked rooms or the wizard, and the death rates come from the old autoplay's discovery games.
 - **Ashes cost 900 gold to recall, and the oracle's dearest line costs 900.** A poor party can be held up by either for a long time.
 - **Gear is never bought.** A dagger and cloth count as geared, and the simulation has no gear in chests. So selling spare gear is covered by tests only: no paper party ever had any.
-- **A party can still hunt near death** when its rest has failed and it can't pay a healer. It happened in 21 of the 200 discovery games.
+- **A party can still hunt near death,** either because it has no food or gold to rest and no magic, or because its rest has failed and it can't pay a healer. It happened in 57 of the 200 discovery games, 395 hunts in all, and in one walkthrough game.
 - **The last castle takes no longer in discovery** than with everything known. It should.
 
 ## The size of it
 
 | | Lines |
 |---|---|
-| Planner, notebook, tree reader, costs | 1,351 |
-| The tree itself (data) | 336 |
-| The simulation and its script | 1,176 |
+| Planner, notebook, tree reader, costs | 1,374 |
+| The tree itself (data) | 359 |
+| The simulation and its script | 1,180 |
 | The cost table (data), and the script that measures it from recorded games | 975 |
-| Tests | 4,377 |
+| Tests | 4,666 |
 
-The part that decides, `planner.py`, is 479 lines. The design allowed 1,500.
+The part that decides, `planner.py`, is 480 lines. The design allowed 1,500.
 
 ## What comes next
 

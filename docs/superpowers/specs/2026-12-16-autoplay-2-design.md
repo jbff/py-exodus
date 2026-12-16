@@ -120,15 +120,17 @@ An errand ends when its need is met, when its one outing is over, when it fails,
 
 **Back at the door (after the build, 2026-12-16).** If the emergency came inside a place, such as a dungeon, a town or Ambrosia, and has taken the party out of it, the errand starts again from its door and is packed again. If the party is still in the place, or was interrupted in the open, it goes on as it was. So half the gold spent in Ambrosia does not send it home, and a ship shot at on the way there does not turn back for the food eaten since.
 
-**When a way fails,** it rests until something it depends on changes: more gold, a new clue, a higher level, or a number of steps: ten times the errand's estimate, the walk there included, and at most 2,000 **(after the build, 2026-12-16)**. So a failed push past a squid is tried again after 10 steps, and a failed raid after 2,000. This one rule replaces the many separate cool-downs of today. Every errand also carries a budget of steps, several times its estimate; running past it counts as failing. No loop can outlive that.
+**When a way fails,** it rests until something it depends on changes: more gold, a new clue, a higher level, or a number of steps: ten times the errand's estimate, the walk there included, and at most 2,000 **(after the build, 2026-12-16)**. So a failed push past a squid is tried again after 10 steps, and a failed raid after 2,000. This one rule replaces the many separate cool-downs of today. Every errand also carries a budget of steps, several times its estimate; running past it counts as failing. No loop can outlive that. A failure counts as one step at least, so a party refused at the door cannot try for ever at no cost.
 
-**The last resort is always a hunt** near a known town. It needs nothing, so it is always open. That settles needs that go in a circle (raiding needs food, food needs gold, gold means raiding) and a party whose every other way is resting.
+**An errand is done at a place of its own kind.** A hunt for an errand inside a castle is at the castle's gate, and a raid for a rod begins at the dungeon's. Nobody hunts in a town.
+
+**The last resort is always a hunt** near a known town. It needs nothing, so it is always open. It passes over towns where a hunt has just failed, and when all of them rest the party hunts where it stands, or at the gate if it stands in a town. That settles needs that go in a circle (raiding needs food, food needs gold, gold means raiding) and a party whose every other way is resting.
 
 **When no way is known,** finding one out is the errand. That is all curiosity is.
 
 **Ambrosia (user, 2026-12-16).** The Cards are not what the first trips are for. At every shrine the party visits for stats it also searches for that shrine's Card; only near the end is there a trip for Cards alone, to the shrines never visited. In discovery the party finds the shrines by exploring: a shrine seen is written down as a shrine, and which one it is only once visited. It never knows them on arrival. (Peering at a gem is the fallback if exploring is too slow or deadly: it would show where the four are, not which is which.) The way out is across water: a frigate taken there, and a key for the water door. So the party always keeps one key back. Counted on the game's map, the way out included: Strength 1 key, Dexterity 1, Wisdom 3, Intelligence 4, all four 5. The trip packs 8, since doors opened in error cost keys too and keys left over serve the next trip.
 
-**When a game is saved,** its errands are saved with it. Loaded inside Ambrosia with half the gold spent, a party that chose afresh would find itself short and leave.
+**When a game is saved,** its errands are saved with it. Loaded inside Ambrosia with half the gold spent, a party that chose afresh would find itself short and leave. Loaded into another version, an errand the tree no longer has is dropped, with all that was sent out for it.
 
 ### 4.6 Emergencies
 
@@ -151,6 +153,7 @@ Changed **(after the build, 2026-12-16)**:
 - **Starving ends at 50 food, not at food for the errand.** A broke party saved up for the whole amount and starved beside the grocer with 360 gold in hand.
 - **After the dark the party does not go straight back in.** It packs again at the door (4.5), so it has torches.
 - **A fountain in a dungeon is closed to a party with someone dead,** unless it is in a dungeon already (4.8).
+- **Nothing calls the party out of the final castle (after the final review).** Inside it, "about to die" is met by casting or resting only, poison by casting, and hunger by sharing food; with none of these open the party carries on. A death sets off nothing until it is outside. In the tree an emergency can have gates of its own, and these have "inside" or "outside the Castle of Death".
 
 - **Two numbers, never one.** The line that sets it off is well short of the line that ends it, or a party heals one point, walks back in, and is stopped again.
 - **Only an emergency higher on the list may interrupt one lower down.** They cannot take turns.
@@ -173,7 +176,7 @@ Below the errand is the part that presses the keys: routes, boarding, moongates,
 - **Everyone alive is packed for every dungeon and sea errand.** Until then those doors are closed, raids included **(user)**.
 - **A death inside a dungeon** sets off the emergency: the party leaves.
 - **Short of the gold, the party stays near a town with a healer and hunts for it (user).** The hunt's place is the nearest known healer's town. What it earns is set aside for the raising; only an emergency may spend it.
-- **The way to a healer is never barred by this gate,** so a party that loses someone overseas can still come home.
+- **The way to a healer is never barred by this gate,** so a party that loses someone overseas can still come home. With no ship it may capture one for that, and for nothing else **(after the final review)**.
 - It may still fail. "It's safer than a dungeon excursion" **(user)**.
 
 ## 5. The gates
@@ -214,7 +217,7 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **Ashes are not a body.** A resurrection, cast or paid for, wants a body; a recall from ashes costs 900 gold.
 - **Lord British is asked about the Mark** once a member past level 4 has earned a level he will not give; he says nothing of it sooner.
 - **Talking in a town has no level gate,** as that is where the grocers are found. Those behind locked doors are a trip of their own: level 5, two keys, 100 gold.
-- **Finding out has an end.** Each place there is something to learn is crossed off when there is no more: towns, locked rooms, Lord British, parts of Sosaria by land and by ship, the top three levels of a dungeon (level 3) and the five below (level 9). Whoever fills the notebook must write these down.
+- **Finding out has an end.** Each place there is something to learn is crossed off when there is no more: towns, locked rooms, Lord British, parts of Sosaria by land and by ship, the top three levels of a dungeon (level 3) and the five below (level 9). So are the pubs, the oracles, the Circle of Light and Dawn once they have told everything, or the party pays Dawn's guards again for nothing. Whoever carries out the errands must write these down.
 
 ## 6. The tree file
 
