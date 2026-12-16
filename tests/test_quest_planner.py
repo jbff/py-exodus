@@ -1,6 +1,7 @@
 """The planner: one rule that chooses what the party does (design, 4.5-4.8)."""
 import json
 import math
+import random
 from dataclasses import replace
 
 import pytest
@@ -287,7 +288,7 @@ def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
     p = Planner(t, c)
     p.now(seafarer(), full)
     plan = p._plan(t.ways["sell"], Ask("gold", 50), frozenset(), 0)
-    assert plan.cost == 50 * plan.steps
+    assert plan.cost == 50 * p._steps(t.ways["sell"], plan.spot)
 
 
 def test_an_errand_says_how_much_is_wanted(p, full):
@@ -432,7 +433,54 @@ def test_with_every_way_resting_there_is_still_a_hunt(p):
         p.over("failed", v, book, 10)
 
 
+@pytest.mark.parametrize("result", ("doen", "", None))
+def test_an_errand_ends_done_or_failed_and_nothing_else(p, full, result):
+    v = view(gold=600)
+    e = p.now(v, full)
+    with pytest.raises(ValueError, match="done or failed"):
+        p.over(result, v, full, 100)
+    assert p.errands == [e] and e.spent == 0
+
+
+def test_nothing_is_over_before_it_is_begun(p, full):
+    with pytest.raises(ValueError, match="no errand"):
+        p.over("done", view(), full, 100)
+    assert p.to_dict()["clock"] == 0
+
+
+def test_a_way_with_no_place_rests_where_the_party_stood(p, t, full):
+    """Ships are captured anywhere."""
+    v = everyone(grown(level=9), max_hp=1200, hp=1200)
+    assert p.now(v, full).way == "capture"
+    p.over("failed", v, full, 10)
+    assert p.now(v, full).way != "capture"
+    p.errands.clear()
+    assert p.now(replace(v, at=Spot(0, 30, 20)), full).way == "capture"
+
+
 # --- emergencies ------------------------------------------------------------------
+
+
+def test_a_way_out_that_failed_is_open_again_once_the_party_has_moved(p, full):
+    dark = view(signals=frozenset({"dark"}), at=Spot(FIRES, 3, 3, 4))
+    assert p.now(dark, full).way == "leave"
+    p.over("failed", dark, full, 10)
+    assert p.now(dark, full).emergency is None  # not offered again on the spot
+    for at in (Spot(FIRES, 3, 3, 3), Spot(FIRES + 1, 3, 3, 4)):
+        p.errands.clear()
+        e = p.now(replace(dark, at=at), full)
+        assert (e.way, e.emergency) == ("leave", "no_light")
+
+
+def test_a_way_out_of_one_firing_lane_is_open_in_the_next(p, full):
+    lane = view(signals=frozenset({"under_fire"}), at=Spot(0, 30, 30))
+    tried = []
+    for _ in range(3):
+        tried.append(p.now(lane, full).way)
+        p.over("failed", lane, full, 1)
+    assert tried == ["move_on", "step_out", "engage"]
+    assert p.now(lane, full).emergency is None
+    assert p.now(replace(lane, at=Spot(0, 30, 31)), full).way == "move_on"
 
 
 def test_emergencies_do_not_take_turns(p, full):
@@ -632,6 +680,104 @@ def test_there_is_always_an_errand(t, c, position, which, result):
         q.over(result, v, book, 30)
 
 
+class Capped(Planner):
+    """Fails, where the planner would go round for ever."""
+
+    def now(self, view, book):
+        self.passes = 0
+        return super().now(view, book)
+
+    def _alarm(self):
+        self.passes += 1
+        assert self.passes < 60, [e.way for e in self.errands]
+        return super()._alarm()
+
+
+@pytest.mark.parametrize("gold, food", [(160, 90), (180, 90), (220, 60), (240, 60), (260, 60), (280, 60)])
+def test_a_shop_not_known_is_not_paid_for_with_the_food_money(t, c, full, gold, food):
+    """No guild is known, and a pub sells the line that might tell of one."""
+    book = Book()
+    book.learn("mark_kings")
+    book.add("town", Spot(0, 45, 18))
+    book.add("lord_british", Spot(1, 32, 15))
+    book.add("pub", Spot(3, 17, 16))
+    for kind in ("rod:kings", "grocer"):
+        book.add(kind, full.spots(kind)[0])
+    v = everyone(view(levels=(5,) * 4, gold=gold, food=(food,) * 4), geared=True)
+    p = Capped(t, c)
+    for _ in range(12):
+        assert p.now(v, book).out
+        p.over("failed", v, book, 20)
+
+
+def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
+    """Torches 60, food 40, and 150 for the line."""
+    book = Book()
+    book.learn("mark_kings")
+    book.add("town", Spot(0, 45, 18))
+    book.add("pub", Spot(3, 17, 16))
+    for kind in ("rod:kings", "grocer"):
+        book.add(kind, full.spots(kind)[0])
+    v = everyone(view(levels=(5,) * 4, gold=249, food=(90,) * 4), geared=True)
+    p.tree = replace(p.tree, needs={**p.tree.needs, "learn": replace(p.tree.needs["learn"], ways=("pub_line",))})
+    e = p.now(v, book)
+    assert (e.need, e.amount, ways(p)[0]) == ("gold", 250, "touch_kings")
+    p.errands.clear()
+    p.now(replace(v, gold=250), book)
+    assert ways(p) == ["touch_kings", "buy_torches", "pub_line"]
+    assert [e.set_aside for e in p.errands] == [40, 0, 150]
+
+
+def _random_start(r, full):
+    """A party early in a discovery game, and a notebook with a few things in
+    it; pubs and oracles, which sell lines, more often than the rest."""
+    book = Book()
+    for kind in ("town", "lord_british"):
+        book.add(kind, full.spots(kind)[0])
+    for kind in full.to_dict()["spots"]:
+        if r.random() < (0.7 if kind in ("pub", "oracle", "rod:kings") else 0.3):
+            book.add(kind, r.choice(full.spots(kind)))
+    for fact in FACTS:
+        if r.random() < (0.8 if fact == "mark_kings" else 0.3):
+            book.learn(fact)
+    level = r.choice((3, 5, 5, 5, 6, 9, 12))
+    v = view(levels=(level,) * 4, gold=r.randrange(0, 1000, 20), food=(r.choice((40, 60, 90, 120)),) * 4)
+    v = replace(v, torches=r.choice((0, 0, 5, 30)), ship=r.random() < 0.3)
+    return everyone(v, geared=r.random() < 0.8, marks=frozenset({"kings"} if level > 5 else ())), book
+
+
+@pytest.mark.parametrize("seeds", [range(n, n + 100) for n in range(100, 500, 100)], ids=lambda s: str(s[0]))
+def test_random_discovery_games_never_go_round(t, c, full, seeds):
+    """Errands done and failed, teaching something or nothing. And at every
+    step, of errands chosen afresh, one that ends having changed nothing is
+    chosen again behind the same others: a way is judged alike when it is
+    chosen and when it is looked at again."""
+    for seed in seeds:
+        r = random.Random(seed)
+        v, book = _random_start(r, full)
+        p, fails = Capped(t, c), r.choice((0.1, 0.5, 0.9))
+        for _ in range(25):
+            e = p.now(v, book)
+            if e is None:
+                break
+            q = Capped(t, c)
+            q.from_dict({**p.to_dict(), "errands": [], "served": []})
+            q.now(v, book)
+            chosen = ways(q)
+            q.over("done", v, book, 0)
+            q.now(v, book)
+            assert ways(q) == chosen, (seed, q.why())
+            if r.random() < fails:
+                p.over("failed", v, book, r.choice((5, 20, e.budget)))
+                continue
+            v = outcome(e, v, t, c)
+            if e.need == "learn" and r.random() < 0.7:
+                kind = r.choice(list(full.to_dict()["spots"]))
+                book.add(kind, r.choice(full.spots(kind)))
+                book.learn(r.choice(FACTS))
+            p.over("done", v, book, r.randint(5, 200))
+
+
 def test_a_won_quest_has_no_errand(p, full):
     assert p.now(view(done=frozenset({"win"})), full) is None
 
@@ -668,7 +814,7 @@ def test_a_way_closed_on_one_path_may_be_open_on_another(c):
 
 
 def _by_hand(p, v, book, ask, path, gold):
-    """(cost, gold to carry, way) of the cheapest open way: the rule as it is
+    """(cost, gold to spend, way) of the cheapest open way: the rule as it is
     written, walking every path and remembering nothing."""
     level = sorted(m.level for m in v.members if m.alive)[1]
     best = None
@@ -704,7 +850,8 @@ def _by_hand(p, v, book, ask, path, gold):
         own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(price, level)
         cost = own + sum(f[0] for _, f in found)
         if best is None or cost < best[0]:
-            best = (cost, total, name)
+            gates = sum(f[1] for a, f in found if a == Ask("learn") or a in way.needs)
+            best = (cost, total + gates, name)
     return best
 
 
@@ -721,4 +868,4 @@ def test_remembering_and_cutting_short_change_no_choice(t, c, position, which):
     for need in t.needs.values():
         plan = p._choose(Ask(need.id), frozenset(), v.gold)
         hand = _by_hand(p, v, book, Ask(need.id), frozenset(), v.gold)
-        assert (plan and (plan.cost, plan.gold, plan.way)) == hand, need.id
+        assert (plan and (plan.cost, plan.spends, plan.way)) == hand, need.id

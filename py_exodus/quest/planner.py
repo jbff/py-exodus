@@ -61,9 +61,9 @@ class _Plan(NamedTuple):
 
     way: str
     spot: Spot | None
-    steps: int  # its own, there and done
     cost: int  # of all the outings it takes, with its gold and all it lacks
     gold: int  # it must carry, and pay for what is on its list
+    spends: int  # that, and the gold of its gates
     needs: list[tuple[Ask, "_Plan"]]  # gates unmet, in order
     shop: list[tuple[Ask, "_Plan"]]  # gold if there is too little, then items
 
@@ -75,7 +75,7 @@ class Planner:
         self.errands: list[Errand] = []  # the last is being done
         self._clock = 0
         # Where a way failed: the book's changes, level, gold and clock then.
-        self._rests: dict[tuple[str, Spot | None], tuple[int, int, int, int]] = {}
+        self._rests: dict[tuple[str, Spot], tuple[int, int, int, int]] = {}
         # Emergencies being served, each over a lower one, and how many
         # errands were waiting when it set in.
         self._served: list[tuple[Emergency, int]] = []
@@ -90,7 +90,13 @@ class Planner:
 
     # --- what the caller uses ---
     def now(self, view: View, book: Book) -> Errand | None:
-        """The errand to carry out. None only once the quest is won."""
+        """The errand to carry out. None only once the quest is won.
+
+        The loop must end. A pass that chooses sends out an errand in the
+        same pass, with all that wait for it, and that errand is returned
+        unless a higher emergency sends out its own on top, of which there
+        are only so many. Every other pass takes an errand or an emergency
+        off the stack and puts nothing on."""
         self._look(view, book)
         if not self._unmet(Ask(self.tree.root)):
             return None
@@ -109,9 +115,16 @@ class Planner:
 
     def over(self, result: str, view: View, book: Book, steps: int) -> None:
         """The errand being done has ended, ``steps`` after the last tick."""
+        if result not in ("done", "failed"):
+            raise ValueError(f"an errand ends done or failed, not {result!r}")
+        if not self.errands:
+            raise ValueError("there is no errand to be over")
         self._look(view, book)
         self.tick(steps)
-        {"done": self.errands.pop, "failed": self._fail}[result]()
+        if result == "failed":
+            self._fail()
+        else:
+            self.errands.pop()
 
     def tick(self, steps: int) -> None:
         """Steps gone by in the errand being done."""
@@ -153,7 +166,7 @@ class Planner:
             plan = self._relief(emergency) if self._set_off(emergency) else None
             if plan:
                 self._served.append((emergency, len(self.errands)))
-                self._push(plan, emergency.need or emergency.id)
+                self._send(self._ask_of(emergency), plan)
                 return True
         return False
 
@@ -164,14 +177,14 @@ class Planner:
             emergency, _ = self._served[-1]
             plan = self._relief(emergency)
             if plan:
-                self._push(plan, emergency.need or emergency.id)
+                self._send(self._ask_of(emergency), plan)
             else:
                 self._served.pop()
             return
         for ask in filter(self._unmet, self._quest):
             plan = self._choose(ask, NO_PATH, self._view.gold)
             if plan:
-                self._push(plan, ask.need)
+                self._send(ask, plan)
                 return
         way = self.tree.ways[LAST_RESORT]
         look = self._look_at(way)
@@ -179,10 +192,17 @@ class Planner:
         self.errands.append(Errand(way.id, self.tree.root, spot, self._budget(self._steps(way, spot)), out=True))
 
     def _go_on(self) -> None:
-        """Look over the errands that wait, from the one all the others are
+        """An errand that waited is the last again: it sets out, or sends the
+        party for the next thing it lacks."""
+        waiting = self._look_over()
+        if waiting:
+            self._send(*waiting, self.errands[-1])
+
+    def _look_over(self) -> tuple[Ask, _Plan] | None:
+        """Look at the errands that wait, from the one all the others are
         for. One whose need is met is dropped and one whose way has closed
-        fails, each with those above it. The last sets out, or sends the
-        party for the first thing it lacks."""
+        fails, each with those above it. If all stand, what the last is asked
+        for, and its plan."""
         base = self._base()
         asks = [a for a in self._quest if self._unmet(a)]
         if self._served:
@@ -193,45 +213,53 @@ class Planner:
             ask = next((a for a in asks if a.need == errand.need), None)
             if ask is None:
                 del self.errands[i:]
-                return
-            posts = [e.spot for e in reversed(self.errands[base:i]) if e.spot]
-            plan = self._plan(self.tree.ways[errand.way], ask, path, gold, keep=errand.spot, posts=posts)
+                return None
+            plan = self._plan(self.tree.ways[errand.way], ask, path, gold, keep=errand.spot)
             if plan is None:
                 del self.errands[i + 1 :]
                 self._fail()
-                return
-            test = self.tree.test_of(ask) if ask.need in self.tree.needs else None
-            errand.amount = test.at_least if test else 0
+                return None
             asks = [a for a, _ in plan.needs + plan.shop]
             path |= {errand.way}
             # What earns gold for it may spend the gold it has set aside.
             earns = self.errands[i + 1 : i + 2] and self.errands[i + 1].need == GOLD
             gold = self._view.gold if earns else max(0, gold - errand.set_aside)
-        errand.spot = plan.spot
-        errand.budget = self._budget(plan.steps)
+        return ask, plan
+
+    def _send(self, ask: Ask, plan: _Plan, errand: Errand | None = None) -> None:
+        """Put the plan on the stack (``errand``, if it is there already) and
+        above it the first thing it lacks, down to what lacks nothing, which
+        sets out. All of it is one plan: nothing is judged a second time."""
+        if errand is None:
+            serving = self._served[-1][0].id if self._served else None
+            errand = Errand(plan.way, ask.need, None, 0, emergency=serving)
+            self.errands.append(errand)
+        way = self.tree.ways[plan.way]
+        if errand.spot != plan.spot:
+            errand.spot = self._at_a_post(way) or plan.spot
+        test = self.tree.test_of(ask) if ask.need in self.tree.needs else None
+        errand.amount = test.at_least if test else 0
+        errand.budget = self._budget(self._steps(way, errand.spot))
         errand.out = not plan.needs and not plan.shop
         errand.set_aside = 0 if plan.needs else plan.gold
-        if not errand.out:
-            ask, first = (plan.needs or plan.shop)[0]
-            if plan.shop and not plan.needs and ask.need != GOLD:
-                errand.set_aside -= first.gold  # to be paid for this item
-            self._push(first, ask.need)
-
-    def _push(self, plan: _Plan, need: str) -> None:
-        """The spot is settled when the errand is looked at in its place in
-        the stack (``_go_on``)."""
-        serving = self._served[-1][0].id if self._served else None
-        self.errands.append(Errand(plan.way, need, None, self._budget(plan.steps), emergency=serving))
+        if errand.out:
+            return
+        lack, first = (plan.needs or plan.shop)[0]
+        if not plan.needs and lack.need != GOLD:
+            errand.set_aside -= first.spends  # to be paid for this item
+        self._send(lack, first)
 
     def _fail(self) -> None:
-        """The last errand ends, and its way rests at the spot in the book."""
+        """The last errand ends, and its way rests: at the spot in the book
+        or, if it has none, at the square where the party stands."""
         errand = self.errands.pop()
-        way, spot = self.tree.ways[errand.way], errand.spot
-        if spot and spot not in self._known(way):
+        way, spot = self.tree.ways[errand.way], errand.spot or self._view.at
+        if errand.spot and spot not in self._known(way):
             # Perhaps done inside a place the book knows by its gate.
             gate = Spot(SOSARIA, *self.costs.gate(spot))
             spot = gate if gate in self._known(way) else spot
         self._rests[way.id, spot] = (self._book.changes, self._level, self._view.gold, self._clock)
+        self._rests = {k: rest for k, rest in self._rests.items() if self._clock < rest[3] + REST_STEPS}
         self._look(self._view, self._book)
 
     def _base(self) -> int:
@@ -281,7 +309,7 @@ class Planner:
         look, known = None, self._known(way)
         near = math.inf if way.near is None else way.near
         free = [s for s in known if not self._resting(way, s) and self._travel(s) <= near]
-        if free or (not known and way.near is None):
+        if free or (not known and way.near is None and not self._resting(way, None)):
             spot = self._nearest(free)
             learn = [] if known and self._book.knows(*way.knows) else [LEARN]
             needs = [*learn, *filter(self._unmet, way.needs)]
@@ -329,19 +357,17 @@ class Planner:
 
     def _plan(
         self, way: Way, ask: Ask, path: frozenset[str], gold: int, limit: float = math.inf,
-        keep: Spot | None = None, posts: Iterable[Spot] = (),
+        keep: Spot | None = None,
     ) -> _Plan | None:  # fmt: skip
         """The way as it stands for a party with ``gold`` to count on, or
         None if it is closed or costs ``limit`` or more. ``keep`` is the
-        spot it already has, ``posts`` where those that wait for it are to be
-        done."""
+        spot it already has."""
         look = self._look_at(way)
         if look is None or way.id in path:
             return None
         spot, steps = look.spot, look.steps
-        if keep or posts:
-            spot = keep if keep in look.free else self._at_a_post(look.free, posts) or spot
-            steps = self._steps(way, spot)
+        if keep in look.free:
+            spot, steps = keep, self._steps(way, keep)
         if way.buys:  # by the piece, as many as the party is short of
             price = shortfall(self._view, self.tree.test_of(ask)) * self.costs.price(way.buys)
         else:
@@ -359,7 +385,8 @@ class Planner:
             cost += plan.cost
             plans.append((lack, plan))
         needs, shop = plans[: len(look.needs)], plans[len(look.needs) :]
-        total = price + sum(plan.gold for _, plan in shop)
+        total = price + sum(plan.spends for _, plan in shop)
+        gates = sum(plan.spends for _, plan in needs)
         if ask.need == GOLD and total >= brings:
             return None  # it would earn no more than it spends, round and round
         if total > gold:
@@ -370,7 +397,7 @@ class Planner:
                 return None
             cost += plan.cost
             shop.insert(0, (lack, plan))
-        return _Plan(way.id, spot, steps, cost, total, needs, shop)
+        return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A
@@ -393,11 +420,12 @@ class Planner:
     def _nearest(self, spots: Iterable[Spot | None]) -> Spot | None:
         return min(spots, key=self._travel, default=None)
 
-    def _at_a_post(self, free: list[Spot | None], posts: Iterable[Spot]) -> Spot | None:
+    def _at_a_post(self, way: Way) -> Spot | None:
         """Where a waiting errand is to be done, if this can be done there as
         well. A place known by its gate is the whole of the place, so the
         waiting errand's own square will do; a shop has a square of its own."""
-        for post in posts:
+        free = self._look_at(way).free
+        for post in [e.spot for e in reversed(self.errands[self._base() : -1]) if e.spot]:
             here = self._nearest(s for s in free if s and self.costs.gate(s) == self.costs.gate(post))
             if here:
                 return post if here.map_id == SOSARIA else here
@@ -410,7 +438,8 @@ class Planner:
         return self._travel(spot) + self.costs.do(way.cost, self._level)
 
     def _resting(self, way: Way, spot: Spot | None) -> bool:
-        changes, level, gold, clock = self._rests.get((way.id, spot), (-1, 0, 0, 0))
+        """At ``spot`` or, for a way with none, where the party stands."""
+        changes, level, gold, clock = self._rests.get((way.id, spot or self._view.at), (-1, 0, 0, 0))
         same = (changes, level) == (self._book.changes, self._level)
         return same and self._view.gold < gold + REST_GOLD and self._clock < clock + REST_STEPS
 
