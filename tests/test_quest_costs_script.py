@@ -86,9 +86,68 @@ def test_the_levels_a_band_gained_are_counted_for_the_check():
     assert scan.gains == [(1, 100.0), (1, 50.0)]  # (band of the level before, points a member)
 
 
+def end(outcome, st):
+    return json.dumps({"t": "end", "outcome": outcome, "st": st}, separators=(",", ":"))
+
+
 def test_a_wiped_partys_last_outing_counts_as_one_in_which_someone_died():
     (o,) = run(s(1, 0), s(2, 15), s(9, 15, st="DDDD"))
     assert (o.key, o.died, o.steps) == ("raid", 1, 7)
+
+
+def test_a_wipe_is_read_from_the_end_record_when_the_last_step_still_shows_a_survivor():
+    # the recordings stop inside the fight: the last "s" has one alive, the end record says WIPED
+    lines = [s(1, 0), s(2, 15), s(9, 15, st="DDDG"), FIGHT, end("WIPED@40", "DDDD")]
+    (o,) = run(*lines)
+    assert (o.key, o.died) == ("raid", 1)
+
+
+def test_a_wipe_is_read_from_the_last_fight_when_there_is_no_end_record():
+    lines = [s(1, 0), s(2, 15), FIGHT,
+             json.dumps({"t": "combat_end", "step": 20, "hp": [0] * 4, "st": "DDDD", "lv": [5] * 4,
+                         "food": [100] * 4, "gold": 100}, separators=(",", ":"))]
+    assert [(o.key, o.died) for o in run(*lines) if o.key == "raid"] == [("raid", 1)]
+
+
+def test_a_wipe_after_a_hunt_passed_its_cap_belongs_to_that_hunt():
+    lines = [s(1, 0), FIGHT] + [s(i, 0) for i in range(2, 400, 50)] + [end("WIPED@400", "DDDD")]
+    (o,) = [o for o in run(*lines) if o.key == "hunt"]
+    assert (o.steps, o.died) == (301, 1)
+
+
+def test_a_scan_says_whether_the_game_was_a_wipe():
+    inside = [s(1, 0), s(2, 15), FIGHT]
+    assert script.scan(inside + [end("WIPED@40", "DDDD")]).wiped
+    assert not script.scan(inside + [end("WON@40", "GGGG")]).wiped
+    assert not script.scan(inside).wiped
+
+
+def test_a_game_that_ends_in_a_win_or_at_a_cap_is_not_a_wipe():
+    inside = [s(1, 0), s(2, 15), s(9, 15, st="GGGG"), FIGHT]
+    assert run(*inside, end("WON@40", "GGGG")) == []
+    assert run(*inside, end("CAPPED@40", "GGGG")) == []
+    lines = [s(1, 0), FIGHT] + [s(i, 0) for i in range(2, 400, 50)]
+    assert [o.died for o in run(*lines, end("WON@400", "GPGG")) if o.key == "hunt"] == [0]
+
+
+def test_fights_after_the_last_level_gain_are_unmeasured_not_worth_nothing():
+    lines = [s(1, 0), FIGHT, s(5, 0, lv=(6, 6, 6, 6)), s(9, 0, "OTHER", lv=(6, 6, 6, 6)),
+             s(10, 15, lv=(6, 6, 6, 6)), FIGHT, s(20, 0, "OTHER", lv=(6, 6, 6, 6))]
+    got = {o.key: o.exp for o in run(*lines) if o.key != "fight"}
+    assert got == {"hunt": 100.0, "raid": None}
+
+
+def test_a_mean_leaves_out_the_outings_with_unmeasured_experience():
+    walk = row("raid", 7, 10, exp=30.0) + row("raid", 7, 10, exp=None) + row("hunt", 7, 10)
+    t = script.table(walk)
+    assert t["outcome"]["raid"]["5-9"]["exp"] == 30
+    assert t["do"]["raid"]["5-9"]["n"] == 20  # still counted for every other figure
+
+
+def test_members_who_gain_different_numbers_of_levels_share_the_points_a_member_gains():
+    # 2 + 1 + 0 + 0 = 3 levels among four members: 75 points a member
+    got = run(s(1, 0), FIGHT, s(5, 15, lv=(7, 6, 5, 5)), s(9, 0, lv=(7, 6, 5, 5)))
+    assert [o.exp for o in got if o.key == "hunt"] == [75.0]
 
 
 def test_a_clear_dungeon_visit_is_a_raid_and_a_dungeon_search():

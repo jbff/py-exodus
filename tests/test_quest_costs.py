@@ -104,6 +104,14 @@ def test_the_sea_surcharge_applies_to_a_place_that_needs_a_ship_and_not_to_yew(t
     assert table.travel(Spot(7, 5, 5), here) == far + 100
 
 
+def test_which_places_need_a_ship_is_pinned_by_hand(table):
+    sea = {m: g[2] for m, g in table.gates.items()}
+    assert sea[4] is False  # Yew, on the home continent
+    assert sea[7] is True  # Devil Guard
+    assert sea[12] is True  # Fawn
+    assert sea[1] is False  # Castle British
+
+
 def test_a_dungeon_level_costs_twenty_steps(table, assets):
     here = Spot(0, 44, 20)
     top = table.travel(here, Spot(15, 3, 3, 0))

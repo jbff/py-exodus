@@ -99,7 +99,7 @@ class Outing:
     gold: int
     food: int
     hp: int
-    exp: float
+    exp: float | None  # None: a fight after the party's last gain, not measured
     poisoned: int
     died: int
     uid: int = 0  # outings that are one visit share it; so does a fight with none other
@@ -112,6 +112,8 @@ class Scan:
     gains: list[tuple[int, float]]
     #: points of gains with no fight since the last gain, so nobody's
     lost: float = 0.0
+    wiped: bool = False
+    seed: int | None = None  # the file's number, set by ``read``
 
 
 def _level(r: dict) -> int:
@@ -185,10 +187,15 @@ def scan(lines: Iterable[str]) -> Scan:
     fight: tuple[int, dict, int] | None = None
     pending: list[tuple[int, ...]] = []  # per fight since the last gain: whose it is
     credit: dict[int, float] = {}
+    spent: list[Outing] = []  # the hunt whose 300 steps are spent, while its stretch goes on
+    last_st: str | None = None  # the latest word on who lives, from any record
+    ended: dict | None = None
 
-    def done(old: _Open, end: dict) -> None:
-        if old.key not in ("hunt", "explore") or old.fights or old.key == "explore":
-            out.extend(old.close(end))
+    def done(old: _Open, end: dict) -> list[Outing]:
+        """Close an outing; a hunt that never fought was a walk."""
+        closed = old.close(end) if old.key != "hunt" or old.fights else []
+        out.extend(closed)
+        return closed
 
     for line in lines:
         if line[:8] == '{"t":"s"':
@@ -206,11 +213,11 @@ def scan(lines: Iterable[str]) -> Scan:
             ident = place[1] if place else None
             if cur and (ident != cur.ident or (cur.key in CAPPED and r["step"] - cur.start["step"] >= HUNT_CAP)):
                 old, cur = cur, None
+                spent = done(old, r)
                 if ident == old.ident:
                     capped = ident
-                done(old, r)
             if ident != capped:
-                capped = None
+                capped, spent = None, []
             if cur is None and place and ident != capped:
                 cur = _Open(place[0], ident, r, next(uids), place[2])
             elif cur:
@@ -221,8 +228,10 @@ def scan(lines: Iterable[str]) -> Scan:
                 out.extend(digging.close(r))
                 digging = None
             last = r
+            last_st = r["st"]
         elif line[:15] == '{"t":"combat_st' and last is not None:
-            step = json.loads(line)["step"]
+            c = json.loads(line)
+            step, last_st = c["step"], c.get("st", last_st)
             fight = (step, last, next(uids))
             owners = (fight[2],)
             if cur:
@@ -232,6 +241,7 @@ def scan(lines: Iterable[str]) -> Scan:
             pending.append(owners)
         elif line[:15] == '{"t":"combat_en' and fight is not None:
             r = json.loads(line)
+            last_st = r.get("st", last_st)
             step, before, uid = fight
             fight = None
             fought = _Open("fight", ("fight",), before, uid)
@@ -239,12 +249,30 @@ def scan(lines: Iterable[str]) -> Scan:
             (o,) = fought.close(r)
             o.steps = r["step"] - step
             out.append(o)
-    if cur and last is not None and not any(c in "GP" for c in last["st"]):
-        done(cur, last)  # a wiped party's last outing never ends
+        elif line[:8] == '{"t":"en':
+            ended = json.loads(line)
+            last_st = ended.get("st", last_st)
+    wiped = last is not None and _wiped(ended, last_st)
+    if wiped:
+        # the recordings of a wiped game stop inside the last fight: the end
+        # record, or the last fight's, is what shows it
+        dead = {**last, "st": last_st}
+        if cur:
+            done(cur, dead)  # the outing never ended
+        for o in spent:
+            o.died = 1  # a hunt past its cap: the wipe is still its own
+    unmeasured = {uid for owners in pending for uid in owners}
     for o in out:
         if o.key in CREDITED or o.key == "fight":
-            o.exp = credit.get(o.uid, 0.0)
-    return Scan(out, gains, lost)
+            o.exp = None if o.uid in unmeasured else credit.get(o.uid, 0.0)
+    return Scan(out, gains, lost, wiped)
+
+
+def _wiped(end: dict | None, st: str | None) -> bool:
+    """A game that ends in a win, or stops at a cap, is not a wipe."""
+    if end is not None and "outcome" in end:
+        return str(end["outcome"]).startswith("WIPED")
+    return st is not None and not any(c in "GP" for c in st)
 
 
 def outings(lines: Iterable[str]) -> list[Outing]:
@@ -253,6 +281,13 @@ def outings(lines: Iterable[str]) -> list[Outing]:
 
 def _median(values: list[int]) -> int:
     return round(statistics.median(values))
+
+
+def _mean_exp(os: list[Outing]) -> int:
+    """A member's mean points an outing, over those whose fights are all
+    measured."""
+    known = [o.exp for o in os if o.exp is not None]
+    return round(sum(known) / len(known)) if known else 0
 
 
 def _per_thousand(count: int, n: int) -> int:
@@ -267,7 +302,7 @@ def _row(os: list[Outing]) -> dict:
             "gold": _median([o.gold for o in os]),
             "food": _median([o.food for o in os]),
             "hp": _median([o.hp for o in os]),
-            "exp": round(sum(o.exp for o in os) / n),
+            "exp": _mean_exp(os),
             "poisoned": _per_thousand(sum(o.poisoned for o in os), n),
             "died": _per_thousand(sum(o.died for o in os), n),
         },
@@ -446,7 +481,9 @@ def read(trace_dir: Path) -> Iterator[Scan]:
         raise SystemExit(f"no trace_*.jsonl.gz in {trace_dir}")
     for path in files:
         with gzip.open(path, "rt", encoding="utf-8") as f:
-            yield scan(f)
+            game = scan(f)
+        game.seed = int(re.search(r"\d+", path.stem).group())
+        yield game
 
 
 NOTE = (
@@ -484,8 +521,9 @@ def _dump(obj, depth: int = 0) -> str:
 
 def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
     """The file's data, and the check of ``exp`` against the levels gained."""
-    walk = [g for g in read(walk_dir)]
-    disc = [g for d in disc_dirs for g in read(d)]
+    walk = list(read(walk_dir))
+    discs = [(d, list(read(d))) for d in disc_dirs]
+    disc = [g for _d, games in discs for g in games]
     data = {
         "note": NOTE,
         "bands": list(LABELS),
@@ -494,7 +532,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "gates": gates(),
         "travel": TRAVEL,
     }
-    return data, exp_check(walk, "walkthrough") + (exp_check(disc, "discovery") if disc else "")
+    return data, "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
 
 
 def exp_check(games: list[Scan], name: str) -> str:
@@ -509,11 +547,13 @@ def exp_check(games: list[Scan], name: str) -> str:
             gained[b] += points
         for o in g.outings:
             if o.key in ("raid", "mark", "hunt"):
-                credited[band_of(o.level)] += o.exp
-    lines = [f"exp check, {name} games (points a member gained / credited to raids, marks, hunts):"]
+                credited[band_of(o.level)] += o.exp or 0.0
+    lines = [f"{name}: exp check, games (points a member gained / credited to raids, marks, hunts):"]
     for b, label in enumerate(LABELS):
         lines.append(f"  {label}: gained {gained[b]:.0f}, credited {credited[b]:.0f}")
     lines.append(f"  gains with no fight before them: {lost:.0f}; in all: gained {sum(gained):.0f}, credited {sum(credited):.0f}")
+    wipes = [g.seed for g in games if g.wiped]
+    lines.append(f"  wiped games: {len(wipes)} of {len(games)}, seeds {wipes}")
     return "\n".join(lines) + "\n"
 
 

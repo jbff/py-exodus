@@ -41,9 +41,10 @@ class Costs:
 
     def outcome(self, key: str, level: int) -> dict[str, int]:
         """What it does to the party, as a median: ``gold``, ``food`` (all
-        members) and ``hp`` (all members) changed, ``exp`` a member gains,
-        and of 100 outings how many left someone newly ``poisoned`` or
-        ``died``."""
+        members) and ``hp`` (all members) changed, ``exp`` a member gains, and of 1000 outings how
+        many left someone newly ``poisoned`` or ``died``. ``fight`` and
+        ``search_dungeon`` carry their own ``exp``: do not add it to that of
+        the raid they happened in."""
         return dict(self.outcomes[key][self._band(level)])
 
     def gold_steps(self, gold: int, level: int) -> int:
