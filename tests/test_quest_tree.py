@@ -7,7 +7,7 @@ import pytest
 from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
 from py_exodus.constants import Spell
-from py_exodus.quest import fill, tree
+from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, SPOT_KINDS, Book
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, Test, measure
@@ -130,6 +130,13 @@ def test_what_is_bought_is_paid_in_gold(t):
         assert Ask("gold", gold) in t.ways[way].pack, way
     for way in ("grocer", "buy_torches", "buy_keys"):
         assert t.ways[way].pack == (Ask("gold"),), way
+
+
+def test_a_price_by_the_piece_names_the_thing_bought(t):
+    bought = {w.id: w.buys for w in t.ways.values() if w.buys}
+    assert bought == {"grocer": "food", "buy_torches": "torch", "buy_keys": "key"}
+    prices = costs.load().prices
+    assert set(bought.values()) <= set(prices)
 
 
 def test_gear_costs_the_cheapest_set_for_four(t):
@@ -391,6 +398,8 @@ def _set(*keys, value):
         (_set("ways", "raid", "needs", value=[["level", 5, "evryone"]]), "raid.*evryone"),
         (_set("ways", "raid", "needs", value=[["learn", 5]]), "raid.*learn"),
         (_set("ways", "raid", "pakc", value=[]), "raid.*pakc"),
+        (_set("ways", "grocer", "buys", value=None), "grocer.*buys"),
+        (_set("ways", "pay_heal", "buys", value="food"), "pay_heal.*buys"),
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),

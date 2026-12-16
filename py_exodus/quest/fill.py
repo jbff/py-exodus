@@ -83,7 +83,8 @@ def everything() -> Book:
     assets.load_definitions()
     gates = {p.dest_map_id: Spot(SOSARIA, p.x, p.y) for p in load_map(SOSARIA, assets).portals}
 
-    # Dawn's gate is not a town: the town is only there at dawn.
+    # Dawn's gate is not a town, nor are its shops places to go shopping:
+    # the town is only there at dawn.
     for mid in sorted(services.GATES):
         if mid not in (MAP_NAME_TO_ID["EXODUS"], discovery.DAWN_MAP):
             book.add("town", gates[mid])
@@ -94,7 +95,8 @@ def everything() -> Book:
 
     for kind, table in _SHOPS.items():
         for mid, (x, y) in sorted(table.items()):
-            book.add(kind, Spot(mid, x, y))
+            if mid != discovery.DAWN_MAP:
+                book.add(kind, Spot(mid, x, y))
     book.add("lord_british", _lord_british(assets))
 
     by_tile = {tile: f"rod:{n}" for n, tile in _RODS.items()}

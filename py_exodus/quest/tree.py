@@ -47,6 +47,7 @@ class Way:
     pack: tuple[Ask, ...] = ()  # checked once, at the door
     yields: tuple[str, ...] = ()  # need ids
     near: int | None = None  # steps; farther than this, the way is closed
+    buys: str | None = None  # priced by the piece: its name in the cost table
 
 
 @dataclass(frozen=True)
@@ -173,6 +174,8 @@ def _check_way(tree: Tree, way: Way) -> None:
             _check_test(tree, way.id, test)
         elif ask != Ask(ask.need):
             raise ValueError(f"{way.id}: {ask.need!r} has no test to change")
+    if (way.buys is None) == (Ask("gold") in way.pack):
+        raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
 
 
 def _check_emergency(tree: Tree, e: Emergency) -> None:

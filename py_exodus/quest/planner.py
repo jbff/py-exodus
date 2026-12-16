@@ -1,0 +1,398 @@
+"""The planner: what the party does next, and why.
+
+One rule, for every node of the tree: take the first unmet need of the quest
+that has an open way, then its cheapest way, and go down to the first thing
+that way still lacks. The errand being done and those that wait for it are a
+stack. One that has set out is finished; only a higher emergency interrupts
+it, and the party then goes back to it.
+
+Everything particular is in the data. No node is named here but the last
+resort, gold, and finding out.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import asdict, dataclass
+from typing import Iterable, NamedTuple
+
+from py_exodus.quest.book import Book
+from py_exodus.quest.costs import SOSARIA, Costs
+from py_exodus.quest.tree import Ask, Emergency, Tree, Way
+from py_exodus.quest.view import Spot, View, measure, shortfall
+
+LAST_RESORT = "hunt"  # when every way is closed
+GOLD = "gold"
+NO_PATH: frozenset[str] = frozenset()
+LEARN = Ask("learn")  # what an unknown fact or place comes down to
+
+#: A way that failed rests this many steps, or until this much more gold.
+REST_STEPS, REST_GOLD = 2000, 500
+#: An errand may take this many times its estimate, and never less than this.
+BUDGET_TIMES, BUDGET_LEAST = 4, 200
+
+
+@dataclass
+class Errand:
+    way: str
+    need: str  # or, for an emergency met by ways of its own, the emergency
+    spot: Spot | None
+    budget: int  # steps
+    spent: int = 0
+    set_aside: int = 0  # gold no other errand may count on
+    emergency: str | None = None  # the one it is done for
+    out: bool = False  # it has passed its door
+
+
+class _Look(NamedTuple):
+    """What holds for a way in this choice whatever the path to it."""
+
+    free: list[Spot | None]  # none, though it is open: the place is not known
+    spot: Spot | None  # the nearest
+    steps: int  # there and done
+    needs: list[Ask]  # unmet
+    items: list[Ask]  # short, but for gold
+    gold: list[Ask]
+
+
+class _Plan(NamedTuple):
+    """A way as it stands: open, and what it still lacks, each with the plan
+    that would meet it."""
+
+    way: str
+    spot: Spot | None
+    steps: int  # its own, there and done
+    cost: int  # with its gold and all that it lacks
+    gold: int  # it must carry, and pay for what is on its list
+    needs: list[tuple[Ask, "_Plan"]]  # gates unmet, in order
+    shop: list[tuple[Ask, "_Plan"]]  # gold if there is too little, then items
+
+
+class Planner:
+    def __init__(self, tree: Tree, costs: Costs) -> None:
+        self.tree = tree
+        self.costs = costs
+        self.errands: list[Errand] = []  # the last is being done
+        self._clock = 0
+        # Where a way failed: the book's changes, level, gold and clock then.
+        self._rests: dict[tuple[str, Spot | None], tuple[int, int, int, int]] = {}
+        # Emergencies being served, each over a lower one, and how many
+        # errands were waiting when it set in.
+        self._served: list[tuple[Emergency, int]] = []
+        end = tree.ways[tree.needs[tree.root].ways[0]]
+        self._quest = (*end.needs, Ask(tree.root))
+        self._bought = {n.id for n in tree.needs.values() if any(tree.ways[w].buys for w in n.ways)}
+        # Good for one choice (``_look``).
+        self._looks: dict[str, _Look | None] = {}
+        self._reach: dict[str, frozenset[str]] = {}
+        self._memo: dict[tuple, tuple[_Plan | None, float]] = {}
+
+    # --- what the caller uses ---
+    def now(self, view: View, book: Book) -> Errand | None:
+        """The errand to carry out. None only once the quest is won."""
+        self._look(view, book)
+        if not self._unmet(Ask(self.tree.root)):
+            return None
+        while True:
+            if self._alarm():
+                continue
+            errand = self.errands[-1] if len(self.errands) > self._base() else None
+            if errand is None:
+                self._begin()
+            elif errand.spent > errand.budget:
+                self._fail()
+            elif errand.out:
+                return errand
+            else:
+                self._go_on()
+
+    def over(self, result: str, view: View, book: Book, steps: int) -> None:
+        """The errand being done has ended, ``steps`` after the last tick."""
+        self._look(view, book)
+        self.tick(steps)
+        {"done": self.errands.pop, "failed": self._fail}[result]()
+
+    def tick(self, steps: int) -> None:
+        """Steps gone by in the errand being done."""
+        self._clock += steps
+        if self.errands:
+            self.errands[-1].spent += steps
+
+    def why(self) -> str:
+        """From the errand being done up to the need of the quest."""
+        emergencies = {depth: e.label for e, depth in self._served}
+        said = [self.tree.ways[self.errands[-1].way].label]
+        for i in reversed(range(len(self.errands))):
+            label = emergencies.get(i) or self.tree.needs[self.errands[i].need].label
+            said.append(label if label.startswith("to ") else f"for {label}")
+        return ", ".join(said)
+
+    def to_dict(self) -> dict:
+        return {
+            "errands": [asdict(e) for e in self.errands],
+            "served": [[e.id, depth] for e, depth in self._served],
+            "clock": self._clock,
+            "resting": [[way, spot, *rest] for (way, spot), rest in self._rests.items()],
+        }
+
+    def from_dict(self, d: dict) -> None:
+        self.errands = [Errand(**{**e, "spot": _spot(e["spot"])}) for e in d["errands"]]
+        by_id = {e.id: e for e in self.tree.emergencies}
+        self._served = [(by_id[name], depth) for name, depth in d["served"]]
+        self._clock = d["clock"]
+        self._rests = {(way, _spot(spot)): tuple(rest) for way, spot, *rest in d["resting"]}
+
+    # --- the stack of errands ---
+    def _alarm(self) -> bool:
+        """Serve the highest emergency set off, if it is above the one being
+        served and something can be done about it."""
+        for emergency in self.tree.emergencies:
+            if self._served and emergency is self._served[-1][0]:
+                return False
+            plan = self._relief(emergency) if self._set_off(emergency) else None
+            if plan:
+                self._served.append((emergency, len(self.errands)))
+                self._push(plan, emergency.need or emergency.id)
+                return True
+        return False
+
+    def _begin(self) -> None:
+        """Nothing is being done, for the emergency served or for the quest:
+        choose afresh."""
+        if self._served:
+            emergency, _ = self._served[-1]
+            plan = self._relief(emergency)
+            if plan:
+                self._push(plan, emergency.need or emergency.id)
+            else:
+                self._served.pop()
+            return
+        for ask in filter(self._unmet, self._quest):
+            plan = self._choose(ask, NO_PATH, self._view.gold)
+            if plan:
+                self._push(plan, ask.need)
+                return
+        way = self.tree.ways[LAST_RESORT]
+        look = self._look_at(way)
+        spot = look.spot if look else self._nearest(self._known(way))
+        self.errands.append(Errand(way.id, self.tree.root, spot, self._budget(self._steps(way, spot)), out=True))
+
+    def _go_on(self) -> None:
+        """Look over the errands that wait, from the one all the others are
+        for. One whose need is met is dropped and one whose way has closed
+        fails, each with those above it. The last sets out, or sends the
+        party for the first thing it lacks."""
+        base = self._base()
+        asks = [a for a in self._quest if self._unmet(a)]
+        if self._served:
+            emergency, _ = self._served[-1]
+            asks = [] if self._passed(emergency) else [self._ask_of(emergency)]
+        path, gold = NO_PATH, self._view.gold
+        for i, errand in enumerate(self.errands[base:], base):
+            ask = next((a for a in asks if a.need == errand.need), None)
+            if ask is None:
+                del self.errands[i:]
+                return
+            posts = [e.spot for e in reversed(self.errands[base:i]) if e.spot]
+            plan = self._plan(self.tree.ways[errand.way], ask, path, gold, keep=errand.spot, posts=posts)
+            if plan is None:
+                del self.errands[i + 1 :]
+                self._fail()
+                return
+            asks = [a for a, _ in plan.needs + plan.shop]
+            path |= {errand.way}
+            gold = max(0, gold - errand.set_aside)
+        errand.spot = plan.spot
+        errand.budget = self._budget(plan.steps)
+        errand.out = not plan.needs and not plan.shop
+        errand.set_aside = 0 if plan.needs else plan.gold
+        if not errand.out:
+            ask, first = (plan.needs or plan.shop)[0]
+            if plan.shop and not plan.needs and ask.need != GOLD:
+                errand.set_aside -= first.gold  # to be paid for this item
+            self._push(first, ask.need)
+
+    def _push(self, plan: _Plan, need: str) -> None:
+        """The spot is settled when the errand is looked at in its place in
+        the stack (``_go_on``)."""
+        serving = self._served[-1][0].id if self._served else None
+        self.errands.append(Errand(plan.way, need, None, self._budget(plan.steps), emergency=serving))
+
+    def _fail(self) -> None:
+        """The last errand ends, and its way rests at the spot in the book."""
+        errand = self.errands.pop()
+        way, spot = self.tree.ways[errand.way], errand.spot
+        if spot and spot not in self._known(way):
+            # Perhaps done inside a place the book knows by its gate.
+            gate = Spot(SOSARIA, *self.costs.gate(spot))
+            spot = gate if gate in self._known(way) else spot
+        self._rests[way.id, spot] = (self._book.changes, self._level, self._view.gold, self._clock)
+        self._look(self._view, self._book)
+
+    def _base(self) -> int:
+        """How many errands wait for the emergency being served to be over.
+        It owes them nothing: not their gold, their places or their ways."""
+        return self._served[-1][1] if self._served else 0
+
+    def _budget(self, steps: int) -> int:
+        return max(BUDGET_LEAST, BUDGET_TIMES * steps)
+
+    # --- emergencies ---
+    def _set_off(self, e: Emergency) -> bool:
+        return not measure(self._view, e.off) if e.off else e.signal in self._view.signals
+
+    def _passed(self, e: Emergency) -> bool:
+        return measure(self._view, e.fill) if e.fill else not self._set_off(e)
+
+    def _ask_of(self, e: Emergency) -> Ask:
+        return Ask(e.need or e.id, *((e.fill.at_least, e.fill.who) if e.fill else ()))
+
+    def _relief(self, e: Emergency) -> _Plan | None:
+        """The cheapest open way out; None as well when it is over. Ways of
+        the emergency's own are open only when they lack nothing: nobody goes
+        shopping under fire."""
+        if self._passed(e):
+            return None
+        ask, gold = self._ask_of(e), self._view.gold
+        if e.need:
+            return self._choose(ask, NO_PATH, gold)
+        plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold) for w in e.ways)
+        return min((p for p in plans if p and not p.needs and not p.shop), key=lambda p: p.cost, default=None)
+
+    # --- needs and ways ---
+    def _look(self, view: View, book: Book) -> None:
+        """Start a choice, with nothing remembered from the last."""
+        self._view, self._book = view, book
+        levels = sorted(m.level for m in view.members if m.alive) or [1]
+        self._level = levels[min(1, len(levels) - 1)]  # as the cost table counts it
+        self._looks.clear()
+        self._reach.clear()
+        self._memo.clear()
+
+    def _look_at(self, way: Way) -> _Look | None:
+        """None if it is closed by any path: resting, or too far."""
+        if way.id in self._looks:
+            return self._looks[way.id]
+        look, known = None, self._known(way)
+        near = math.inf if way.near is None else way.near
+        free = [s for s in known if not self._resting(way, s) and self._travel(s) <= near]
+        if free or (not known and way.near is None):
+            spot = self._nearest(free)
+            learn = [] if known and self._book.knows(*way.knows) else [LEARN]
+            needs = [*learn, *filter(self._unmet, way.needs)]
+            items = [a for a in way.pack if a.need != GOLD and self._unmet(a)]
+            gold = [a for a in way.pack if a.need == GOLD]
+            look = _Look(free, spot, self._steps(way, spot), needs, items, gold)
+        self._looks[way.id] = look
+        return look
+
+    def _unmet(self, ask: Ask) -> bool:
+        test = self.tree.test_of(ask)
+        return test is None or not measure(self._view, test)
+
+    def _choose(self, ask: Ask, path: frozenset[str], gold: int, limit: float = math.inf) -> _Plan | None:
+        """The cheapest open way to meet ``ask``, if it costs less than
+        ``limit``; the first in the tree of those that cost the same.
+
+        ``path`` is the ways already being looked at above this need, which
+        are closed to it, so what is remembered must say what the path was.
+        Only the part of it that this need could come down to now can make a
+        difference, and that part is in the key. A way found is the cheapest
+        whatever the limit; none found holds only up to the limit it had."""
+        key = (ask if ask.need in self._bought else ask.need, gold, path & self._reachable(ask.need))
+        found, tried = self._memo.get(key, (None, 0))
+        if found is None and limit > tried:
+            for name in self.tree.needs[ask.need].ways:
+                best = found.cost if found else limit
+                found = self._plan(self.tree.ways[name], ask, path, gold, best) or found
+            self._memo[key] = (found, limit)
+        return found if found and found.cost < limit else None
+
+    def _reachable(self, need: str) -> frozenset[str]:
+        """Every way this need could come down to as things stand."""
+        if need in self._reach:
+            return self._reach[need]
+        found, todo = set(), [need]
+        while todo:
+            for name in self.tree.needs[todo.pop()].ways:
+                look = self._look_at(self.tree.ways[name])
+                if look and name not in found:
+                    found.add(name)
+                    todo += [a.need for a in look.needs + look.items + look.gold]
+        self._reach[need] = frozenset(found)
+        return self._reach[need]
+
+    def _plan(
+        self, way: Way, ask: Ask, path: frozenset[str], gold: int, limit: float = math.inf,
+        keep: Spot | None = None, posts: Iterable[Spot] = (),
+    ) -> _Plan | None:  # fmt: skip
+        """The way as it stands for a party with ``gold`` to count on, or
+        None if it is closed or costs ``limit`` or more. ``keep`` is the
+        spot it already has, ``posts`` where those that wait for it are to be
+        done."""
+        look = self._look_at(way)
+        if look is None or way.id in path:
+            return None
+        spot, steps = look.spot, look.steps
+        if keep or posts:
+            spot = keep if keep in look.free else self._at_a_post(look.free, posts) or spot
+            steps = self._steps(way, spot)
+        if way.buys:  # by the piece, as many as the party is short of
+            price = shortfall(self._view, self.tree.test_of(ask)) * self.costs.price(way.buys)
+        else:
+            price = sum(a.at_least for a in look.gold)
+        cost = steps + self.costs.gold_steps(price, self._level)
+        if cost >= limit:
+            return None
+        below = path | {way.id}
+        plans = []
+        for lack in look.needs + look.items:
+            plan = self._choose(lack, below, gold, limit - cost)
+            if plan is None:
+                return None
+            cost += plan.cost
+            plans.append((lack, plan))
+        needs, shop = plans[: len(look.needs)], plans[len(look.needs) :]
+        total = price + sum(plan.gold for _, plan in shop)
+        if total > gold:
+            plan = self._choose(Ask(GOLD), below, 0, limit - cost)  # all there is is spoken for
+            if plan is None:
+                return None
+            cost += plan.cost
+            shop.insert(0, (Ask(GOLD), plan))
+        return _Plan(way.id, spot, steps, cost, total, needs, shop)
+
+    # --- places ---
+    def _known(self, way: Way) -> tuple[Spot | None, ...]:
+        """Every spot it can be done at. A way with no kind of place has one,
+        None; the last resort, if it knows none, is done on the spot."""
+        if way.spot is None:
+            return (None,)
+        return self._book.spots(way.spot) or ((self._view.at,) if way.id == LAST_RESORT else ())
+
+    def _nearest(self, spots: Iterable[Spot | None]) -> Spot | None:
+        return min(spots, key=self._travel, default=None)
+
+    def _at_a_post(self, free: list[Spot | None], posts: Iterable[Spot]) -> Spot | None:
+        """Where a waiting errand is to be done, if this can be done there as
+        well. A place known by its gate is the whole of the place, so the
+        waiting errand's own square will do; a shop has a square of its own."""
+        for post in posts:
+            here = self._nearest(s for s in free if s and self.costs.gate(s) == self.costs.gate(post))
+            if here:
+                return post if here.map_id == SOSARIA else here
+        return None
+
+    def _travel(self, spot: Spot | None) -> int:
+        return self.costs.travel(self._view.at, spot) if spot else 0
+
+    def _steps(self, way: Way, spot: Spot | None) -> int:
+        return self._travel(spot) + self.costs.do(way.cost, self._level)
+
+    def _resting(self, way: Way, spot: Spot | None) -> bool:
+        changes, level, gold, clock = self._rests.get((way.id, spot), (-1, 0, 0, 0))
+        same = (changes, level) == (self._book.changes, self._level)
+        return same and self._view.gold < gold + REST_GOLD and self._clock < clock + REST_STEPS
+
+
+def _spot(values: Iterable[int] | None) -> Spot | None:
+    return None if values is None else Spot(*values)

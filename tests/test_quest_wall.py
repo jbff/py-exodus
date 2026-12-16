@@ -1,0 +1,58 @@
+"""The wall: the planner's side of Autoplay 2.0 never sees the game's maps,
+its screens or the old autoplay, and the planner knows no node by name."""
+import ast
+from pathlib import Path
+
+import pytest
+
+import py_exodus.quest
+from py_exodus.quest import tree
+
+QUEST = Path(py_exodus.quest.__file__).parent
+WALLED = ("view", "book", "tree", "costs", "planner")
+BARRED = ("py_exodus.world", "py_exodus.screens", "py_exodus.autoplay")
+
+
+def _imports(source: str) -> set[str]:
+    """Every module named, with ``from a import b`` as both a and a.b."""
+    names = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                base = ".".join(["py_exodus.quest".rsplit(".", node.level - 1)[0], base]).rstrip(".")
+            names |= {base} | {f"{base}.{a.name}" for a in node.names}
+    return names
+
+
+def _barred(source: str) -> list[str]:
+    return sorted(n for n in _imports(source) if any(n == b or n.startswith(b + ".") for b in BARRED))
+
+
+@pytest.mark.parametrize("name", WALLED)
+def test_the_wall_holds(name):
+    assert _barred((QUEST / f"{name}.py").read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    (
+        "import py_exodus.world.map",
+        "from py_exodus import screens",
+        "from py_exodus.autoplay.services import HEALERS",
+        "from ..world import loader",
+        "from .. import autoplay",
+    ),
+)
+def test_the_wall_sees_every_form_of_import(line):
+    assert _barred(line)
+
+
+def test_the_planner_names_no_node():
+    t = tree.load()
+    nodes = {*t.needs, *t.ways, *(e.id for e in t.emergencies)} - {"hunt", "gold", "learn", t.root}
+    source = ast.parse((QUEST / "planner.py").read_text(encoding="utf-8"))
+    said = {n.value for n in ast.walk(source) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    assert not said & nodes

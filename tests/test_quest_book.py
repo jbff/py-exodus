@@ -66,8 +66,8 @@ def test_spots_keep_the_order_they_were_added_in():
 def test_the_walkthrough_knows_everything(full):
     b = full
     assert b.knows(*discovery.FACT_NOTES)
-    assert {s.map_id for s in b.spots("healer")} == set(services.HEALERS)
-    assert {s.map_id for s in b.spots("grocer")} == set(services.GROCERS)
+    assert {s.map_id for s in b.spots("healer")} == set(services.HEALERS) - {discovery.DAWN_MAP}
+    assert {s.map_id for s in b.spots("grocer")} == set(services.GROCERS) - {discovery.DAWN_MAP}
     assert {s.map_id for s in b.spots("rod:snake")} == {19}
     assert 17 in {s.map_id for s in b.spots("rod:fire")}
     assert b.spots("untalked") == ()
@@ -99,13 +99,14 @@ def test_the_walkthrough_is_the_same_every_time(full):
 
 
 def test_shops_are_where_the_services_stand(full):
+    """All but Dawn's: that town is only there at dawn."""
     for kind, table in (
         ("guild", services.GUILDS), ("weapons", services.WEAPON_SHOPS),
         ("armour", services.ARMOUR_SHOPS), ("pub", services.PUBS),
         ("oracle", services.ORACLES),
     ):
         assert {(s.map_id, s.x, s.y, s.z) for s in full.spots(kind)} == {
-            (m, x, y, 0) for m, (x, y) in table.items()
+            (m, x, y, 0) for m, (x, y) in table.items() if m != discovery.DAWN_MAP
         }, kind
 
 

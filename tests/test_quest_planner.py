@@ -1,0 +1,618 @@
+"""The planner: one rule that chooses what the party does (design, 4.5-4.8)."""
+import json
+from dataclasses import replace
+
+import pytest
+
+from py_exodus.autoplay import discovery, services
+from py_exodus.quest import costs, fill, tree
+from py_exodus.quest.book import FACTS, Book
+from py_exodus.quest.planner import Planner
+from py_exodus.quest.tree import Ask, Need, Tree, Way
+from py_exodus.quest.view import CARDS, MARKS, Spot, Test, measure, shortfall
+from tests.quest_helpers import everyone, outcome, play, view
+
+YEW = 4
+FAWN = 7
+AMBROSIA = 13
+PERINIAN = 14  # has rods of Kings on its first level
+FIRES = 17  # has a rod of Fire, and a healing fountain on its second level
+
+
+@pytest.fixture(scope="module")
+def t():
+    return tree.load()
+
+
+@pytest.fixture(scope="module")
+def c():
+    return costs.load()
+
+
+@pytest.fixture(scope="module")
+def full():
+    return fill.everything()
+
+
+@pytest.fixture
+def p(t, c):
+    return Planner(t, c)
+
+
+def ways(p):
+    return [e.way for e in p.errands]
+
+
+def grown(level=9, marks=("kings",), **kw):
+    """A geared party at ``level`` with the marks named and a full pack."""
+    kw = {"gold": 0, "torches": 30, "keys": 8, **kw}
+    return everyone(view(levels=(level,) * 4, **kw), geared=True, marks=frozenset(marks))
+
+
+def seafarer(**kw):
+    """Wants only Ambrosia next: the Cards."""
+    return everyone(grown(level=12, ship=True, **kw), max_hp=1200, hp=1200, exotics=True)
+
+
+def poisoned(v):
+    return replace(v, members=(replace(v.members[0], poisoned=True), *v.members[1:]))
+
+
+def discovery_book():
+    book = Book()
+    book.add("town", Spot(0, 45, 18))
+    book.add("lord_british", Spot(1, 32, 15))
+    book.add("town", Spot(0, 46, 19))
+    book.add("untalked", Spot(0, 46, 19))
+    return book
+
+
+# --- which need, and which way ------------------------------------------------
+
+
+def test_a_new_party_buys_gear_then_hunts(p, full):
+    v = view(gold=600)
+    e = p.now(v, full)
+    assert (e.way, e.need, e.out) == ("buy_gear", "geared", True)
+    v = outcome(e, v, p.tree, p.costs)
+    p.over("done", v, full, 100)
+    assert v.gold == 280
+    e = p.now(v, full)
+    assert (e.way, e.need) == ("hunt", "experience")
+    assert [(x.way, x.need) for x in p.errands[:-1]] == [("see_lord_british", "level")]
+
+
+def test_the_tree_picks_the_need_not_the_cost(p, full):
+    """A dig a few steps away, with a ship, is no reason to dig at level 1."""
+    v = view(gold=600, ship=True, at=Spot(0, 33, 4))
+    v, taken = play(p, v, full, 7)
+    assert "dig" not in taken
+    assert taken == ["buy_gear"] + ["hunt", "see_lord_british"] * 3
+
+
+def test_a_near_fountain_beats_the_healer(p, t, c):
+    def choice(*fountains):
+        book = Book()
+        for fact in FACTS:
+            book.learn(fact)
+        book.add("town", Spot(0, 34, 16))
+        book.add("healer", Spot(YEW, 48, 10))
+        book.add("rod:fire", Spot(FIRES, 5, 14, 7))
+        for s in fountains:
+            book.add("fountain:heal", s)
+        q = Planner(t, c)
+        e = q.now(hurt, book)
+        assert ways(q) == ["touch_fire", e.way]
+        return e
+
+    hurt = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, gold=1000, at=Spot(FIRES, 13, 5, 1))
+    hurt = replace(everyone(hurt, exotics=True), cards=frozenset(CARDS))
+    near, far = Spot(FIRES, 8, 10, 1), Spot(FIRES, 1, 1, 4)
+    assert (choice(near).way, choice(near).spot) == ("fountain", near)  # 10 steps
+    assert choice().way in ("rest", "pay_heal")  # none known
+    assert choice(far).way in ("rest", "pay_heal")  # 76 steps, where 60 is near
+    assert choice(far, near).spot == near
+
+
+def test_ties_go_by_the_order_of_the_tree(p, full):
+    """Moving on and stepping out both cost one step."""
+    assert p.now(view(signals=frozenset({"under_fire"})), full).way == "move_on"
+
+
+def test_an_emergencys_own_way_is_open_only_with_its_pack_met(p, full):
+    """Nobody goes off to heal under fire."""
+    e = p.now(view(hp=(60,) * 4, signals=frozenset({"under_fire"})), full)
+    assert (e.way, e.emergency, ways(p)) == ("step_out", "under_fire", ["step_out"])
+
+
+def test_the_planner_never_goes_to_dawn_to_shop(full):
+    """Dawn is a town only at dawn: its shops are in no walkthrough's book."""
+    for kind in ("grocer", "healer", "guild", "weapons", "armour", "pub", "oracle"):
+        assert full.spots(kind) and discovery.DAWN_MAP not in {s.map_id for s in full.spots(kind)}, kind
+
+
+def test_a_starving_party_at_dawns_gate_goes_elsewhere_for_food(p, full):
+    e = p.now(view(food=(10,) * 4, gold=1000, at=Spot(0, 37, 53)), full)
+    assert (e.way, e.emergency) == ("grocer", "starving")
+    assert e.spot.map_id in set(services.GROCERS) - {discovery.DAWN_MAP}
+
+
+# --- someone has died ---------------------------------------------------------
+
+
+def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
+    v = view(dead=(0,), gold=120)
+    e = p.now(v, full)
+    assert e.way == "hunt" and e.spot.map_id in services.HEALERS
+    assert p.errands[-2].set_aside == 500
+    assert e.spot == p.errands[-2].spot
+
+
+def test_a_death_closes_dungeon_and_sea(p, t, full):
+    closed = {w.id for w in t.ways.values() if Ask("alive", 1, "everyone") in w.pack}
+    assert {"raid", "dig", "touch_kings", "ambrosia_cards"} <= closed
+    v = replace(grown(dead=(0,), ship=True), at=Spot(0, 56, 7))
+    _, taken = play(p, v, full, 50, after=lambda v: replace(v, gold=0))
+    assert len(taken) == 50 and set(taken) == {"hunt"}
+
+
+def test_a_death_overseas_can_come_home(p):
+    book = Book()
+    book.add("town", Spot(0, 18, 31))
+    book.add("town", Spot(0, 34, 16))
+    book.add("healer", Spot(YEW, 48, 10))
+    e = p.now(view(dead=(1,), gold=500, at=Spot(FAWN, 42, 33)), book)
+    assert (e.way, e.spot.map_id, e.out) == ("pay_raise", YEW, True)
+
+
+# --- the door: one list, one total --------------------------------------------
+
+
+def test_one_total_at_the_door(p, full):
+    v = seafarer(gold=6000, keys=0)
+    e = p.now(v, full)
+    assert (ways(p), e.set_aside) == (["ambrosia_cards", "buy_keys"], 400)
+    v = outcome(e, v, p.tree, p.costs)
+    p.over("done", v, full, 100)
+    assert (v.gold, v.keys) == (5600, 8)
+    e = p.now(v, full)
+    assert (e.way, e.out, e.set_aside) == ("ambrosia_cards", True, 4500)
+
+
+def test_the_total_is_what_is_carried_and_what_is_bought(p, full):
+    """4,600 gold would do for the shrines, not for the keys as well."""
+    e = p.now(seafarer(gold=4600, keys=0), full)
+    assert (e.need, p.errands[-2].way, p.errands[-2].set_aside) == ("gold", "ambrosia_cards", 4900)
+    p.errands.clear()
+    assert p.now(seafarer(gold=4900, keys=0), full).way == "buy_keys"
+
+
+def test_three_things_are_bought_one_after_another(t, c, full):
+    """With the exact price in hand, down to the last coin."""
+    fire = t.ways["touch_fire"]
+    t = replace(t, ways={**t.ways, "touch_fire": replace(fire, pack=(*fire.pack, Ask("keys", 8)))})
+    p = Planner(t, c)
+    v = grown(marks=("kings", "force", "snake"), torches=0, keys=0, food=(60, 150, 90, 99), gold=30 * 6 + 51 + 8 * 50)
+    v = replace(everyone(v, exotics=True), cards=frozenset(CARDS))
+    short = play(Planner(t, c), replace(v, gold=v.gold - 1), full, 1)[1]
+    assert short[0] in t.needs["gold"].ways  # one coin less, and gold comes first
+    v, taken = play(p, v, full, 3)
+    assert taken == ["buy_torches", "grocer", "buy_keys"] and v.gold == 0
+    assert p.now(v, full).way == "touch_fire" and p.errands[-1].out
+
+
+def test_a_waiting_errands_gold_is_not_spent_by_another(t, c, full):
+    """Hunting made dear, so that a raid is the way to gold if it is open."""
+    c = replace(c, do_={**c.do_, "hunt": (5000,) * 4, "sell": (9000,) * 4})
+    p = Planner(t, c)
+    e = p.now(seafarer(gold=4400, torches=10), full)
+    assert ways(p) == ["ambrosia_cards", "raid"] and e.out
+    p = Planner(t, c)
+    v = seafarer(gold=4400, torches=0)
+    e = p.now(v, full)  # 60 gold for torches is there, but spoken for
+    assert (ways(p), p.errands[0].set_aside) == (["ambrosia_cards", "hunt"], 4500)
+    # An emergency may spend it.
+    e = p.now(everyone(v, food=10), full)
+    assert (e.way, e.out, e.emergency) == ("grocer", True, "starving")
+
+
+def test_gold_set_aside_stays_so_for_an_errand_that_was_already_waiting(t, c, full):
+    """The raid for gold was resting first, and has lost its torches since."""
+    c = replace(c, do_={**c.do_, "hunt": (5000,) * 4, "sell": (9000,) * 4})
+    p = Planner(t, c)
+    v = everyone(seafarer(gold=4400, torches=10), hp=700)
+    p.now(v, full)
+    assert ways(p) == ["ambrosia_cards", "raid", "rest"]
+    v = replace(everyone(v, hp=1200), torches=0)
+    p.over("done", v, full, 40)
+    p.now(v, full)
+    assert ways(p) == ["ambrosia_cards", "raid", "hunt"]
+
+
+def test_what_is_packed_is_checked_once(p, full):
+    """Once through the door, nothing used up brings the party back."""
+    v = seafarer(gold=6000)
+    e = p.now(v, full)
+    assert e.way == "ambrosia_cards"
+    used = replace(everyone(v, hp=400, food=40), gold=0, keys=0, at=Spot(AMBROSIA, 30, 30))
+    p.tick(50)
+    assert p.now(used, full) is e and e.spent == 50
+
+
+# --- failing --------------------------------------------------------------------
+
+
+def hurt_by_a_fountain():
+    """On the way to the Mark of Fire, four steps from a fountain."""
+    v = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, at=Spot(FIRES, 13, 9, 1))
+    return replace(everyone(v, exotics=True), cards=frozenset(CARDS))
+
+
+def test_a_failed_way_rests_until_something_changes(t, c):
+    v = hurt_by_a_fountain()
+
+    def after(view=v, steps=0, learned=None):
+        """The choice after the fountain has failed and then this."""
+        book = fill.everything()
+        p = Planner(t, c)
+        assert p.now(v, book).way == "fountain"
+        p.over("failed", v, book, 10)
+        assert p.now(v, book).way == "rest"
+        p.tick(steps)
+        if learned:
+            book.add("town", learned)
+        p.errands.clear()
+        return p.now(view, book).way
+
+    assert after() == "rest"
+    assert after(steps=1999) == "rest"
+    assert after(steps=2000) == "fountain"
+    assert after(learned=Spot(0, 1, 1)) == "fountain"
+    assert after(replace(v, gold=499)) == "rest"
+    assert after(replace(v, gold=500)) == "fountain"
+    assert after(everyone(v, level=10)) == "fountain"
+
+
+def test_only_the_failed_spot_rests(p, full):
+    v = view(gold=600)
+    e = p.now(v, full)
+    first = e.spot
+    p.over("failed", v, full, 10)
+    e = p.now(v, full)
+    assert e.way == "buy_gear" and e.spot != first
+
+
+def test_a_hunt_that_failed_beside_a_healer_rests_there(p, full):
+    """It was done at the healer's square; the book holds the town's gate."""
+    v = view(dead=(0,), gold=120)
+    first = p.now(v, full)
+    p.over("failed", v, full, 10)
+    e = p.now(v, full)
+    assert e.way == "hunt"
+    assert p.costs.gate(e.spot) != p.costs.gate(first.spot)
+
+
+def test_an_errand_over_its_budget_fails(p, full):
+    v = view(gold=600)
+    e = p.now(v, full)
+    travel = p.costs.travel(v.at, e.spot)
+    assert e.budget == max(200, 4 * (travel + p.costs.do("town", 1)))
+    p.tick(e.budget)
+    assert p.now(v, full) is e
+    p.tick(1)
+    later = p.now(v, full)
+    assert later is not e and (later.way, later.spot) != (e.way, e.spot)
+
+
+def test_a_small_errand_has_two_hundred_steps(p, full):
+    assert p.now(hurt_by_a_fountain(), full).budget == 200
+
+
+def test_a_waiting_errand_whose_way_has_closed_fails(t, c, full):
+    """Gold only by raids: when one dies on it, the buying has no way left,
+    and the party does not stay behind it."""
+    gold = replace(t.needs["gold"], ways=("raid",))
+    p = Planner(replace(t, needs={**t.needs, "gold": gold}), c)
+    v = replace(grown(level=6, marks=(), torches=10), members=view(levels=(6,) * 4).members)
+    p.now(v, full)
+    assert ways(p) == ["buy_gear", "raid"]
+    p.over("failed", v, full, 10)
+    for _ in range(6):  # the other dungeons
+        assert p.now(v, full).way == "raid"
+        p.over("failed", v, full, 10)
+    e = p.now(v, full)
+    assert "buy_gear" not in ways(p) and e.way == "hunt"
+
+
+def test_with_every_way_resting_there_is_still_a_hunt(p):
+    """An empty book at level 1: nothing is open, not even finding out."""
+    v, book = view(), Book()
+    for _ in range(5):
+        e = p.now(v, book)
+        assert (e.way, e.spot, e.out) == ("hunt", v.at, True)
+        p.over("failed", v, book, 10)
+
+
+# --- emergencies ------------------------------------------------------------------
+
+
+def test_emergencies_do_not_take_turns(p, full):
+    v = replace(poisoned(view(food=(10,) * 4)), at=Spot(0, 34, 16))
+    served, taken = [], []
+    for _ in range(20):
+        e = p.now(v, full)
+        if not e.emergency:
+            break
+        served.append(e.emergency)
+        taken.append(e.way)
+        v = outcome(e, v, p.tree, p.costs)
+        p.over("done", v, full, 100)
+    n = served.count("poisoned")
+    assert served == ["poisoned"] * n + ["starving"] * (len(served) - n)
+    assert 0 < n < len(served) < 20
+    assert taken[n - 1] in p.tree.needs["cured"].ways and taken[-1] == "grocer"
+
+
+def test_only_a_higher_emergency_interrupts(p, full):
+    v = view(food=(10,) * 4, dead=(3,))
+    p.now(v, full)
+    assert {e.emergency for e in p.errands} == {"starving"}
+    p.now(poisoned(v), full)
+    assert [e.emergency for e in p.errands] == ["starving", "starving", "poisoned"]
+
+
+def test_a_dry_party_at_level_six_goes_to_the_fountain_then_back(p, full):
+    v = replace(grown(level=6, marks=(), mp=(0,) * 4, max_mp=(30,) * 4), at=Spot(PERINIAN, 4, 3, 1))
+    v = everyone(v, can_heal=True)
+    mark = p.now(v, full)
+    assert (mark.way, mark.out) == ("touch_kings", True)
+    hurt = replace(v, members=(*v.members[:3], replace(v.members[3], hp=30)))
+    e = p.now(hurt, full)
+    assert (e.way, e.spot, e.emergency) == ("fountain", Spot(PERINIAN, 1, 1, 1), "dying")
+    healed = outcome(e, hurt, p.tree, p.costs)
+    p.over("done", healed, full, 20)
+    assert p.now(healed, full) is mark
+
+
+def test_an_interrupted_errand_is_not_weighed_again(p, full):
+    """The emergency leaves it with no gold, torches or food for the trip;
+    it goes on all the same, with the steps it had spent."""
+    v = grown(level=6, marks=(), gold=300)
+    mark = p.now(v, full)
+    p.tick(40)
+    sick = poisoned(v)
+    e = p.now(sick, full)
+    assert (e.emergency, ways(p)) == ("poisoned", ["touch_kings", e.way])
+    v = replace(outcome(e, sick, p.tree, p.costs), gold=0, torches=0)
+    v = everyone(v, food=30, hp=60)
+    p.over("done", v, full, 100)
+    assert p.now(v, full) is mark and mark.spent == 40
+
+
+def test_an_emergency_is_served_up_to_its_fill_line(p, full):
+    """Set off under 25 food, over at 100: what is had in between is not
+    enough, and the same 60 alone sets nothing off."""
+    v = view(food=(10,) * 4, gold=1000)
+    e = p.now(v, full)
+    assert (e.way, e.set_aside) == ("grocer", 360)
+    some = everyone(v, food=60)
+    p.over("done", some, full, 100)
+    assert p.now(some, full).emergency == "starving"
+    enough = everyone(v, food=100)
+    p.over("done", enough, full, 100)
+    assert p.now(enough, full).emergency is None
+    assert Planner(p.tree, p.costs).now(some, full).emergency is None
+
+
+def test_an_emergency_with_no_way_open_is_passed_over(t, c, full):
+    """The party carries on rather than stand there."""
+    p = Planner(replace(t, needs={**t.needs, "cured": replace(t.needs["cured"], ways=("cast_cure",))}), c)
+    e = p.now(poisoned(view(gold=600)), full)
+    assert (e.way, e.emergency) == ("buy_gear", None)
+
+
+# --- saving -------------------------------------------------------------------------
+
+
+def saved(p):
+    q = Planner(p.tree, p.costs)
+    q.from_dict(json.loads(json.dumps(p.to_dict())))
+    assert q.to_dict() == p.to_dict()
+    return q
+
+
+def test_a_loaded_game_goes_on_with_its_errand(p, full):
+    v = seafarer(gold=6000)
+    e = p.now(v, full)
+    p.tick(300)
+    q = saved(p)
+    half = replace(v, gold=2000, keys=3, at=Spot(AMBROSIA, 45, 50))
+    assert q.now(half, full) == e
+    assert (e.way, e.spent) == ("ambrosia_cards", 300)
+    assert Planner(p.tree, p.costs).now(half, full).way != "ambrosia_cards"
+
+
+def test_a_game_saved_in_an_emergency_goes_on_serving_it(p, full):
+    """Saved between two of its errands, when only the planner remembers it."""
+    v = grown(level=6, marks=(), gold=300)
+    mark = p.now(v, full)
+    hungry = everyone(replace(v, gold=1000), food=10)
+    assert p.now(hungry, full).emergency == "starving"
+    some = everyone(hungry, food=60)
+    p.over("done", some, full, 100)
+    q = saved(p)
+    e = q.now(some, full)
+    assert (e.way, e.emergency) == ("grocer", "starving")
+    fed = everyone(hungry, food=100)
+    q.over("done", fed, full, 100)
+    assert q.now(fed, full) == mark
+
+
+def test_what_rests_is_saved(p, full):
+    v = view(gold=600)
+    first = p.now(v, full).spot
+    p.over("failed", v, full, 10)
+    assert saved(p).now(v, full).spot != first
+
+
+# --- finding out ------------------------------------------------------------------------
+
+
+def test_nothing_known_means_finding_out(p, t):
+    e = p.now(view(levels=(3,) * 4, gold=600), Book())
+    assert e.need == "learn" and e.way in t.needs["learn"].ways
+    assert e.way == "explore"  # the others are at places not known either
+
+
+def test_what_is_found_out_is_used_at_once(p):
+    v, book = view(levels=(3,) * 4, gold=600), discovery_book()
+    assert p.now(v, book).need == "learn" and ways(p)[0] == "buy_gear"
+    assert p.errands[0].spot is None
+    shop = Spot(3, 39, 19)
+    book.add("weapons", shop)
+    p.over("done", v, book, 100)
+    e = p.now(v, book)
+    assert (ways(p), e.spot, e.out) == (["buy_gear"], shop, True)
+
+
+# --- saying why ----------------------------------------------------------------------------
+
+
+def test_why_reads_as_a_sentence(p, full):
+    assert p.now(hurt_by_a_fountain(), full).way == "fountain"
+    assert p.why() == "Walking to the fountain, to heal, for the Mark of Fire"
+
+
+def test_why_names_every_errand_that_waits(p, full):
+    v = view(dead=(0,), gold=120)
+    p.now(v, full)
+    assert p.why() == "Hunting near a town, to earn gold, to raise the dead"
+    p = Planner(p.tree, p.costs)
+    p.now(everyone(view(), geared=True), full)
+    assert p.why() == "Hunting near a town, for experience, for a higher level"
+
+
+# --- always the same, never stuck ------------------------------------------------------------
+
+
+POSITIONS = {
+    "new": view(gold=600),
+    "broke": view(),
+    "level 3": view(levels=(3,) * 4, gold=100),
+    "level 6": grown(level=6, marks=(), torches=0, gold=40),
+    "one dead": grown(level=9, dead=(2,), torches=0),
+    "all dead": view(dead=(0, 1, 2, 3)),
+    "poisoned, hungry, broke": poisoned(view(levels=(5,) * 4, food=(0,) * 4, hp=(20,) * 4)),
+    "level 12, poor": grown(level=12, torches=0, keys=0, hp=(60,) * 4, food=(40,) * 4),
+    "at sea": seafarer(gold=3000, keys=0, torches=0),
+    "done but for strength": everyone(seafarer(), marks=frozenset(MARKS), stats_short=20),
+    "every signal": view(signals=frozenset({"under_fire", "pinned", "shut_in", "dark"})),
+}
+
+
+def books():
+    facts = Book()
+    for fact in FACTS:
+        facts.learn(fact)
+    return {"walkthrough": fill.everything(), "discovery": discovery_book(), "empty": Book(), "facts only": facts}
+
+
+@pytest.mark.parametrize("which", ("walkthrough", "discovery", "empty", "facts only"))
+@pytest.mark.parametrize("position", POSITIONS)
+@pytest.mark.parametrize("result", ("done", "failed"))
+def test_there_is_always_an_errand(t, c, position, which, result):
+    """Forty errands that change nothing at all, each with a reason; and a
+    second planner, shown the same, chooses the same."""
+    v, book = POSITIONS[position], books()[which]
+    p, q = Planner(t, c), Planner(t, c)
+    for _ in range(40):
+        e = p.now(v, book)
+        assert e is p.errands[-1] and e.out and p.why()
+        assert q.now(v, book) == e and q.errands == p.errands
+        p.over(result, v, book, 30)
+        q.over(result, v, book, 30)
+
+
+def test_a_won_quest_has_no_errand(p, full):
+    assert p.now(view(done=frozenset({"win"})), full) is None
+
+
+# --- remembering results within one choice ------------------------------------------------------
+
+
+def _small_tree():
+    """C's only way goes through A. Looked at from inside A (A, w, B, x, C)
+    it is closed, as A's way is already on the path; by itself it is open."""
+    def need(name, *ways):
+        return Need(name, name, "earned", Test(f"done:{name}"), ways)
+
+    def way(name, yields, *needs):
+        return Way(name, name, name, "step", needs=tuple(Ask(n) for n in needs), yields=(yields,))
+
+    needs = [need("win", "end"), need("q", "both"), need("A", "w"), need("B", "x", "y"), need("C", "z")]
+    ways = [
+        way("end", "win", "q"), way("both", "q", "A", "C"), way("w", "A", "B"), way("x", "B", "C"),
+        replace(way("y", "B"), cost="castle"), way("z", "C", "A"), way("hunt", "win"),
+    ]  # fmt: skip
+    return Tree({n.id: n for n in needs}, {w.id: w for w in ways}, (), "win")
+
+
+def test_a_way_closed_on_one_path_may_be_open_on_another(c):
+    """Remembering "C is closed" by name alone would close ``both``."""
+    p = Planner(_small_tree(), c)
+    p.now(view(), Book())
+    assert ways(p) == ["both", "w", "y"]
+    v = view(done=frozenset({"A", "B"}))
+    p = Planner(_small_tree(), c)
+    p.now(v, Book())
+    assert ways(p) == ["both", "z"]
+
+
+def _by_hand(p, v, book, ask, path, gold):
+    """(cost, gold to carry, way) of the cheapest open way: the rule as it is
+    written, walking every path and remembering nothing."""
+    level = sorted(m.level for m in v.members if m.alive)[1]
+    best = None
+    for name in p.tree.needs[ask.need].ways:
+        way = p.tree.ways[name]
+        spots = book.spots(way.spot) if way.spot else ()
+        spots = spots or ((v.at,) if name == "hunt" else ())
+        near = [p.costs.travel(v.at, s) for s in spots]
+        near = [n for n in near if way.near is None or n <= way.near]
+        if name in path or (way.near is not None and not near) or (spots and not near):
+            continue
+        short = [a for a in way.needs + way.pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
+        if (way.spot and not spots) or not book.knows(*way.knows):
+            short.insert(0, Ask("learn"))
+        price = 0
+        for a in way.pack:
+            if a.need == "gold":
+                units = a.at_least is None and shortfall(v, p.tree.test_of(ask)) * p.costs.price(way.buys)
+                price += units or a.at_least or 0
+        found = [(a, _by_hand(p, v, book, a, path | {name}, gold)) for a in short]
+        total = price + sum(f[1] for a, f in found if f and a in way.pack)
+        if total > gold:
+            found.append((Ask("gold"), _by_hand(p, v, book, Ask("gold"), path | {name}, 0)))
+        if any(f is None for _, f in found):
+            continue
+        own = min(near, default=0) + p.costs.do(way.cost, level) + p.costs.gold_steps(price, level)
+        cost = own + sum(f[0] for _, f in found)
+        if best is None or cost < best[0]:
+            best = (cost, total, name)
+    return best
+
+
+@pytest.mark.parametrize(
+    "position, which",
+    [(name, "walkthrough") for name in POSITIONS if name != "all dead"]
+    # By hand, the earlier positions of a discovery game take minutes.
+    + [("at sea", "discovery"), ("done but for strength", "discovery")],
+)
+def test_remembering_and_cutting_short_change_no_choice(t, c, position, which):
+    v, book = POSITIONS[position], books()[which]
+    p = Planner(t, c)
+    p.now(v, book)  # leaves behind what it remembered
+    for need in t.needs.values():
+        plan = p._choose(Ask(need.id), frozenset(), v.gold)
+        hand = _by_hand(p, v, book, Ask(need.id), frozenset(), v.gold)
+        assert (plan and (plan.cost, plan.gold, plan.way)) == hand, need.id
