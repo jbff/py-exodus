@@ -1016,6 +1016,43 @@ def test_grind_patrol_widens_when_nothing_shows_up(pygame_setup):
     assert ctrl._grind_quiet == 3
 
 
+def test_a_patrol_pinned_by_a_sea_monster_walks_out(pygame_setup):
+    """Seeds 0-99 at 263c610, truly random 19, 35, 51, 75: the tiles near a
+    squid or a pirate closed every way off a narrow shore, and the party
+    passed 1,000-2,500 turns beside it until it starved. A few turns may
+    pass (the monster moves on); then it walks out through them."""
+    from py_exodus.autoplay.controller import AutoPlayController
+    from py_exodus.screens.overworld import OverworldScreen
+    from py_exodus.state_machine import StateMachine
+
+    am = AssetManager(assets_dir="assets")
+    am.load_tiles()
+    am.load_definitions()
+    party = _make_party(level=1)
+    party.x, party.y = 42, 18
+    ow = OverworldScreen(party=party, asset_mgr=am, start_x=42, start_y=18, random_encounters=False)
+    ow.creatures = []
+    sm = StateMachine(asset_mgr=am, audio=None)
+    sm.set_screen(ow)
+    ctrl = AutoPlayController(enabled=True)
+    living = list(party.members)
+    ring = {(41, 18), (43, 18), (42, 17), (42, 19)}
+
+    ctrl._overworld_avoid = set(ring)
+    keys = [
+        ctrl._grind_local(sm, ow, ow.game_map, party, 42, 18, living)
+        for _ in range(ctrl._PINNED_PASSES + 1)
+    ]
+    assert keys[:-1] == [pygame.K_SPACE] * ctrl._PINNED_PASSES
+    assert keys[-1] != pygame.K_SPACE
+
+    # A way out in between starts the count again.
+    ctrl._overworld_avoid = set()
+    assert ctrl._grind_local(sm, ow, ow.game_map, party, 42, 18, living) != pygame.K_SPACE
+    ctrl._overworld_avoid = set(ring)
+    assert ctrl._grind_local(sm, ow, ow.game_map, party, 42, 18, living) == pygame.K_SPACE
+
+
 def test_resurrection_money_comes_before_food_that_can_wait():
     """Batch 775884a seed 3: the Cleric dead, 490 gold of the 500 to raise
     her, food 74 each: the party bought food, fell further short, and wiped.

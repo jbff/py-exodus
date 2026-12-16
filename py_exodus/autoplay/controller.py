@@ -4827,6 +4827,9 @@ class AutoPlayController:
     # quiet limit: with a free slot SpawnMonster adds one every ~19 turns
     # (7 in 135), and they come on a tile a turn.
     _GRIND_DEAD_LIMIT = 150
+    # Turns a patrol with every way closed waits for one to open.
+    _PINNED_PASSES = 20
+    _pinned = 0
     _GRIND_SIGHT = 8
     _grind_dead = 0
 
@@ -4901,8 +4904,18 @@ class AutoPlayController:
                     continue
                 d = find_2d_step(gmap, (px, py), {target}, Transport.FOOT, party=party, avoid_tiles=self._overworld_avoid)
                 if d is not None:
+                    self._pinned = 0
                     return self._emit_key(state_machine, _DIR_TO_KEY[d])
                 self._patrol_idx += 1
+            # Every way out is closed by the tiles near a sea monster: it may
+            # move on, but a party that waits for that starves beside it
+            # (seeds 0-99 at 263c610, truly random 19, 35, 51, 75: 1,000 to
+            # 2,500 turns passed). _move_toward drops tiles that wall it in.
+            self._pinned += 1
+            if self._pinned > self._PINNED_PASSES:
+                target = next((t for t in patrol if t != (px, py)), None)
+                if target is not None:
+                    return self._move_toward(state_machine, gmap, party, (px, py), {target})
         return self._emit_key(state_machine, pygame.K_SPACE)
 
     def _maybe_feed(self, state_machine: StateMachine, party) -> int | None:
