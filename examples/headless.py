@@ -49,6 +49,7 @@ class Game:
 
     def __init__(self, seed: int = 0, party=None, at: tuple[int, int] | None = None, window: bool = False) -> None:
         if window:
+            pygame.display.quit()  # an earlier Game may have started it with no window
             os.environ.pop("SDL_VIDEODRIVER", None)
             if _VIDEO:
                 os.environ["SDL_VIDEODRIVER"] = _VIDEO

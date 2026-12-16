@@ -76,6 +76,15 @@ def test_the_explorer_walks_the_real_castle():
     assert "It reached the panels" in out
 
 
+def test_a_window_opens_on_the_real_display_after_a_game_without_one():
+    # "offscreen" stands in for a real display: anything but the dummy driver.
+    code = (
+        "from headless import Game; import pygame; Game(); Game(window=True).show(0);"
+        "print(pygame.display.get_driver())"
+    )
+    assert run("-c", code, SDL_VIDEODRIVER="offscreen").split()[-1] == "offscreen"
+
+
 def test_comparing_batches_names_the_seeds_that_changed(tmp_path):
     for seed, before, after in ((1, "WON@100", "WON@140"), (2, "WIPED@5", "WON@90")):
         write_trace(tmp_path / "before", seed, before)
