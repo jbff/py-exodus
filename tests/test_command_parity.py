@@ -329,7 +329,7 @@ class TestUnlock:
     def _place_locked_door(self, map_):
         map_.set_tile(
             11, 10,
-            TileDef(index=100, name="locked_door", rule="locked_door", attribs=TileAttrib.LOCKEDDOOR),
+            TileDef(index=100, name="locked_door", rule="locked_door"),
         )
 
     def test_overworld_u_unlocks_with_key(self, ow, sample_party):
@@ -372,7 +372,7 @@ class TestUnlock:
     def test_town_u_requires_member_key(self, town, sample_party):
         town.game_map.set_tile(
             11, 10,
-            TileDef(index=100, name="locked_door", rule="locked_door", attribs=TileAttrib.LOCKEDDOOR),
+            TileDef(index=100, name="locked_door", rule="locked_door"),
         )
         sample_party.members[0].keys = 2
         key(town, pygame.K_u)
@@ -390,7 +390,7 @@ class TestUnlockConsumesKey:
     def _locked_door(self, map_):
         map_.set_tile(
             11, 10,
-            TileDef(index=100, name="locked_door", rule="locked_door", attribs=TileAttrib.LOCKEDDOOR),
+            TileDef(index=100, name="locked_door", rule="locked_door"),
         )
 
     def test_unit_unlock_with_key_consumes_and_converts(self, ow, sample_party):

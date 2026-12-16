@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pygame
 
-from py_exodus.constants import TILE_SIZE, TileAttrib, TileEffect
+from py_exodus.constants import TILE_SIZE, TileAttrib
 from py_exodus.entities.defs import (
     ArmorDef,
     CaseInsensitiveDict,
@@ -124,78 +124,28 @@ RULE_ATTRIBS: dict[str, TileAttrib] = {
         | TileAttrib.SAILABLE
         | TileAttrib.RANGEATTACKOVER
     ),
-    "shallows": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.SWIMMABLE
-        | TileAttrib.RANGEATTACKOVER
-    ),
-    "swamp": TileAttrib.NONE,
-    "grass": TileAttrib.REPLACEMENT,
+    "grass": TileAttrib.NONE,
     "brush": TileAttrib.NONE,
-    "hills": TileAttrib.NONE,
-    "mountains": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.UNFLYABLE
-        | TileAttrib.CREATUREUNWALKABLE
-    ),
-    "lcb": TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE,
-    "lcb_entrance": TileAttrib.CREATUREUNWALKABLE,
-    "ship": TileAttrib.SHIP | TileAttrib.CREATUREUNWALKABLE,
-    "horse": TileAttrib.HORSE | TileAttrib.CREATUREUNWALKABLE,
-    "floors": TileAttrib.REPLACEMENT,
-    "person": TileAttrib.LIVINGTHING | TileAttrib.UNWALKABLE,
-    "merchant": TileAttrib.LIVINGTHING | TileAttrib.UNWALKABLE,
+    "mountains": TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE,
+    "ship": TileAttrib.CREATUREUNWALKABLE,
+    "horse": TileAttrib.CREATUREUNWALKABLE,
+    "floors": TileAttrib.NONE,
+    "person": TileAttrib.UNWALKABLE,
+    "merchant": TileAttrib.UNWALKABLE,
     "solid": TileAttrib.UNWALKABLE | TileAttrib.RANGEATTACKOVER,
-    "walls": TileAttrib.UNWALKABLE | TileAttrib.UNFLYABLE,
-    "locked_door": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.LOCKEDDOOR
-        | TileAttrib.CREATUREUNWALKABLE
-        | TileAttrib.UNFLYABLE
-    ),
-    "door": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.DOOR
-        | TileAttrib.CREATUREUNWALKABLE
-        | TileAttrib.UNFLYABLE
-    ),
-    "secret_door": (
-        TileAttrib.SECRETDOOR
-        | TileAttrib.CREATUREUNWALKABLE
-        | TileAttrib.UNFLYABLE
-    ),
-    "chest": TileAttrib.CHEST,
-    "poison": TileAttrib.DISPELABLE,
-    "energy": (
-        TileAttrib.DISPELABLE
-        | TileAttrib.UNFLYABLE
-        | TileAttrib.UNWALKABLE
-        | TileAttrib.CREATUREUNWALKABLE
-    ),
-    "fire": TileAttrib.DISPELABLE,
-    "lava": TileAttrib.REPLACEMENT,
-    "signs": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.UNFLYABLE
-        | TileAttrib.RANGEATTACKOVER
-    ),
-    "spacers": TileAttrib.UNWALKABLE | TileAttrib.RANGEATTACKOVER,
+    "walls": TileAttrib.UNWALKABLE,
+    "locked_door": TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE,
+    "chest": TileAttrib.NONE,
+    "energy": TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE,
+    "lava": TileAttrib.NONE,
+    "signs": TileAttrib.UNWALKABLE | TileAttrib.RANGEATTACKOVER,
     "snake": (
         TileAttrib.SNAKE
         | TileAttrib.UNWALKABLE
         | TileAttrib.SWIMMABLE
         | TileAttrib.SAILABLE
     ),
-    "monster": TileAttrib.LIVINGTHING | TileAttrib.UNWALKABLE,
-}
-
-# Rule effects.
-RULE_EFFECTS: dict[str, TileEffect] = {
-    "swamp": TileEffect.POISON,
-    "poison": TileEffect.POISON,
-    "energy": TileEffect.ELECTRICITY,
-    "fire": TileEffect.FIRE,
-    "lava": TileEffect.LAVA,
+    "monster": TileAttrib.UNWALKABLE,
 }
 
 
@@ -203,10 +153,8 @@ RULE_EFFECTS: dict[str, TileEffect] = {
 # autoplay's path search, where IntFlag's own ``&`` took a quarter of a
 # headless batch's time (profile 2026-12-07).
 _UNWALKABLE = int(TileAttrib.UNWALKABLE)
-_LIVINGTHING = int(TileAttrib.LIVINGTHING)
 _SWIMMABLE = int(TileAttrib.SWIMMABLE)
 _SAILABLE = int(TileAttrib.SAILABLE)
-_DISPELABLE = int(TileAttrib.DISPELABLE)
 
 
 @dataclass
@@ -224,35 +172,24 @@ class TileDef:
         return not bool(int(self.attribs) & _UNWALKABLE)
 
     @property
-    def living(self) -> bool:
-        """Check if tile represents a living creature or person."""
-        return bool(int(self.attribs) & _LIVINGTHING)
-
-    @property
     def swimmable(self) -> bool:
         """Check if tile is water/swimmable."""
         return bool(int(self.attribs) & _SWIMMABLE)
+
+    @property
+    def burns(self) -> bool:
+        """Lava: 50 to each living member without the Mark of Fire."""
+        return self.rule == "lava"
 
     @property
     def sailable(self) -> bool:
         """Check if tile can be sailed on with a ship."""
         return bool(int(self.attribs) & _SAILABLE)
 
-    @property
-    def dispelable(self) -> bool:
-        """Check if tile is a field a Mark of Force can open passage through."""
-        return bool(int(self.attribs) & _DISPELABLE)
-
-    @property
-    def effect(self) -> TileEffect:
-        """Rule effect."""
-        return RULE_EFFECTS.get(self.rule, TileEffect.NONE)
-
-
 ENTITY_TILES: set[str] = {
     "fighter", "cleric", "wizard", "thief", "ranger", "guard", "jester", "merchant", "lord_british",
     "orc", "skeleton", "giant", "daemon", "pincher", "dragon", "balron", "pirate", "serpent", "squid",
-    "horse", "frigate", "chest", "whirlpool", "moongate", "corpse", "magic", "fire",
+    "horse", "frigate", "chest", "whirlpool", "moongate", "magic", "fire",
 }
 
 

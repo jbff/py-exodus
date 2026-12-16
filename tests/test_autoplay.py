@@ -2051,7 +2051,7 @@ def _make_stub_grid(width: int, height: int, tiles: dict[tuple[int, int], str], 
             sailable=swimmable,
             walkable=walkable,
             passable=walkable,
-            dispelable=False,
+            rule="none",
             attribs=0,
         )
 

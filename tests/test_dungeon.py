@@ -62,7 +62,7 @@ def empty_dmap():
                 if x == 0 or x == 15 or y == 0 or y == 15:
                     row.append(DungeonTile.WALL)
                 else:
-                    row.append(DungeonTile.FLOOR)
+                    row.append(DungeonTile.NOTHING)
             grid.append(row)
         tiles.append(grid)
     dmap.tiles = tiles
@@ -306,7 +306,6 @@ def test_seven_tiles_ahead_is_out_of_sight():
 _DRAWN_TILES = [
     DungeonTile.WALL,
     DungeonTile.DOOR,
-    DungeonTile.LOCKED_DOOR,
     DungeonTile.SECRET_DOOR,
     DungeonTile.LADDER_UP,
     DungeonTile.LADDER_DOWN,
@@ -328,10 +327,10 @@ def test_every_tile_the_wireframe_drew_is_drawn(empty_dmap, tile):
         box = _diff_box(base, _view(empty_dmap))
         assert box is not None, f"{tile.name} {steps} ahead is not drawn"
         assert box[0] <= 88 <= box[2]
-        empty_dmap.set_tile(5, 5 - steps, 0, DungeonTile.FLOOR)
+        empty_dmap.set_tile(5, 5 - steps, 0, DungeonTile.NOTHING)
 
 
-@pytest.mark.parametrize("tile", _DRAWN_TILES[4:])
+@pytest.mark.parametrize("tile", _DRAWN_TILES[3:])
 def test_floor_features_show_with_and_without_sprites(asset_mgr, empty_dmap, tile):
     cam = DungeonCamera(asset_mgr=asset_mgr)
     base = _view(empty_dmap, cam=cam)
@@ -341,7 +340,7 @@ def test_floor_features_show_with_and_without_sprites(asset_mgr, empty_dmap, til
 
 @pytest.mark.parametrize("tile", [
     DungeonTile.WIND_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS,
-    DungeonTile.ORB, DungeonTile.NOTHING, DungeonTile.PIT_TRAP,
+    DungeonTile.NOTHING, DungeonTile.PIT_TRAP,
 ])
 def test_tiles_the_wireframe_hid_stay_hidden(empty_dmap, tile):
     """The trap (user ruling 2026-12-15), the wind, the gremlins and the
@@ -373,15 +372,12 @@ def test_secret_door_renders_the_same_as_a_wall(empty_dmap, spot):
 
 @pytest.mark.parametrize("spot", [(5, 4), (5, 3), (4, 4), (6, 4)])
 def test_doors_look_like_doors(empty_dmap, spot):
-    """A door and a locked door each differ from plain wall, ahead and on
-    the side walls, and from each other."""
+    """A door differs from plain wall, ahead and on the side walls."""
     pics = {}
-    for tile in (DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.LOCKED_DOOR):
+    for tile in (DungeonTile.WALL, DungeonTile.DOOR):
         empty_dmap.set_tile(*spot, 0, tile)
         pics[tile] = _view(empty_dmap)
     assert _diff_box(pics[DungeonTile.WALL], pics[DungeonTile.DOOR]) is not None
-    assert _diff_box(pics[DungeonTile.WALL], pics[DungeonTile.LOCKED_DOOR]) is not None
-    assert _diff_box(pics[DungeonTile.DOOR], pics[DungeonTile.LOCKED_DOOR]) is not None
 
 
 @pytest.mark.parametrize("tile", [
@@ -402,7 +398,7 @@ def test_view_follows_the_map_when_it_changes(empty_dmap):
     empty_dmap.set_tile(5, 3, 0, DungeonTile.CHEST)
     with_chest = _view(empty_dmap, cam=cam)
     assert _diff_box(base, with_chest) is not None
-    empty_dmap.set_tile(5, 3, 0, DungeonTile.FLOOR)
+    empty_dmap.set_tile(5, 3, 0, DungeonTile.NOTHING)
     assert _diff_box(base, _view(empty_dmap, cam=cam)) is None
     # and a still frame is the same picture again
     assert _diff_box(base, _view(empty_dmap, cam=cam)) is None
@@ -450,12 +446,12 @@ def test_closeup_replaces_the_corridor_only_when_asked(empty_dmap, tile):
     # standing there with no event: a corridor, which the wall ahead changes
     walled = _view(empty_dmap)
     assert _diff_box(north, walled) is not None
-    empty_dmap.set_tile(5, 4, 0, DungeonTile.FLOOR)
+    empty_dmap.set_tile(5, 4, 0, DungeonTile.NOTHING)
     assert _diff_box(walled, _view(empty_dmap)) is not None
 
 
 @pytest.mark.parametrize("tile", [
-    DungeonTile.CHEST, DungeonTile.LADDER_UP, DungeonTile.FLOOR, DungeonTile.PIT_TRAP,
+    DungeonTile.CHEST, DungeonTile.LADDER_UP, DungeonTile.NOTHING, DungeonTile.PIT_TRAP,
 ])
 def test_no_closeup_on_other_tiles_even_when_asked(empty_dmap, tile):
     empty_dmap.set_tile(5, 5, 0, tile)
@@ -785,11 +781,6 @@ def test_fountains(empty_dmap, test_party):
     ev_acid = state.drink_fountain(member_index=0)
     assert ev_acid.type == DungeonEventType.FOUNTAIN
     assert m.hp == hp_prev - 25
-
-    # Plain fountain
-    empty_dmap.set_tile(5, 5, 0, DungeonTile.FOUNTAIN_PLAIN)
-    ev_plain = state.drink_fountain(member_index=0)
-    assert not ev_plain.success
 
 
 def test_fountain_poison_status_only(empty_dmap, test_party):
@@ -1461,7 +1452,7 @@ def test_every_fountain_tile_is_drawn_as_a_fountain(empty_dmap, tile):
     heal = _view(empty_dmap)
     empty_dmap.set_tile(5, 4, 0, tile)
     assert _diff_box(heal, _view(empty_dmap)) is None
-    empty_dmap.set_tile(5, 4, 0, DungeonTile.FLOOR)
+    empty_dmap.set_tile(5, 4, 0, DungeonTile.NOTHING)
     assert _diff_box(heal, _view(empty_dmap)) is not None
 
 

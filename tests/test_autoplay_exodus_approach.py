@@ -40,7 +40,6 @@ from py_exodus.autoplay.trip import Destination, Leg, plan_trip
 from py_exodus.constants import ArmorType, Direction, Transport, WeaponType
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from py_exodus.world import tile_effects
 
 GATE5 = (12, 55)
 POND_FRIGATE = (10, 55)
@@ -51,10 +50,9 @@ def _rng():
     pygame.init()
     if not pygame.font.get_init():
         pygame.font.init()
-    st, tst = random.getstate(), tile_effects._rng.getstate()
+    st = random.getstate()
     yield
     random.setstate(st)
-    tile_effects._rng.setstate(tst)
 
 
 def _ready_party(food: int, gold_each: int = 1556):
@@ -88,7 +86,6 @@ def _ready_party(food: int, gold_each: int = 1556):
 
 def _world(party, seed: int):
     random.seed(seed)
-    tile_effects._rng.seed(seed)
     batch._seed_dungeon_rngs()
     am = batch._assets()
     sm = StateMachine(asset_mgr=am, audio=None)

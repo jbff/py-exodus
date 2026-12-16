@@ -508,7 +508,7 @@ def _dungeon(tile, party, rng=None):
 
     dmap = DungeonMap(id=99, name="T", width=16, height=16, levels=8)
     dmap.tiles = [
-        [[DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.FLOOR
+        [[DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.NOTHING
           for x in range(16)] for y in range(16)]
         for _ in range(8)
     ]
@@ -572,7 +572,7 @@ def test_walking_the_dungeon_is_quiet_and_a_wall_buzzes(pygame_setup):
     $FF ($8CE1)."""
     from py_exodus.screens.dungeon_screen import DungeonScreen
 
-    dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
+    dmap = _dungeon(DungeonTile.NOTHING, _party()).dmap
     rec = Recorder()
     scr = DungeonScreen(party=_party(), dungeon_map=dmap, audio=rec, start_x=5,
                         start_y=5, start_z=0, start_dir=Direction.NORTH)
@@ -1011,7 +1011,7 @@ def test_no_ladder_is_invalid_cmd(pygame_setup):
     """INVALID CMD!: $FF ($8CFA)."""
     from py_exodus.screens.dungeon_screen import DungeonScreen
 
-    dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
+    dmap = _dungeon(DungeonTile.NOTHING, _party()).dmap
     rec = Recorder()
     scr = DungeonScreen(party=_party(), dungeon_map=dmap, audio=rec, start_x=5,
                         start_y=5, start_z=0, start_dir=Direction.NORTH)

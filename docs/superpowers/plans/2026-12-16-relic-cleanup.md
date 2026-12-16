@@ -41,7 +41,7 @@ walk, the whirlpool's entry among the monsters.
   name. The song itself is the original's (song 8, Lord British).
 - Kept: `last_fx`, `round_count` and the like, which the tests read.
 
-## Batch 2: things Ultima III doesn't have
+## Batch 2: things Ultima III doesn't have (done)
 
 - **Auras:** Horn, Jinx, Protection and Negate. Nothing ever sets them, yet
   casting, fights and Auto-Combat check for Jinx or Negate. Only Quickness is

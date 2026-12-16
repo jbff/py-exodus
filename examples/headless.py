@@ -33,7 +33,6 @@ from py_exodus.autoplay.batch import build_party  # noqa: E402
 from py_exodus.constants import BASE_HEIGHT, BASE_WIDTH  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
-from py_exodus.world import tile_effects  # noqa: E402
 
 FRAME = 1 / 60
 SCALE = 3
@@ -59,7 +58,6 @@ class Game:
             self.window = pygame.display.set_mode((BASE_WIDTH * SCALE, BASE_HEIGHT * SCALE))
             pygame.display.set_caption("py-exodus")
         random.seed(seed)
-        tile_effects._rng.seed(seed)  # swamp and lava keep dice of their own
         self.party = party or build_party()
         if at is not None:
             self.party.x, self.party.y = at

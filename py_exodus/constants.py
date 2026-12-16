@@ -93,30 +93,8 @@ class TileAttrib(IntFlag):
     CREATUREUNWALKABLE = 0x000002
     SWIMMABLE = 0x000004
     SAILABLE = 0x000008
-    UNFLYABLE = 0x000010
     RANGEATTACKOVER = 0x000020
-    CHEST = 0x000080
-    DISPELABLE = 0x000100
-    DOOR = 0x000200
-    HORSE = 0x000400
-    SHIP = 0x000800
-    REPLACEMENT = 0x002000
     SNAKE = 0x004000
-    LIVINGTHING = 0x008000
-    LOCKEDDOOR = 0x010000
-    SECRETDOOR = 0x040000
-
-
-class TileEffect(str, Enum):
-    """Tile-rule effects."""
-
-    NONE = "none"
-    FIRE = "fire"
-    POISON = "poison"
-    POISONFIELD = "poisonfield"
-    LAVA = "lava"
-    GREMLINS = "gremlins"
-    ELECTRICITY = "electricity"
 
 
 class Profession(str, Enum):

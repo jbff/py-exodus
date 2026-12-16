@@ -38,7 +38,6 @@ from py_exodus.constants import (
 from py_exodus.entities.defs import CreatureDef
 from py_exodus.entities.party import Party
 from py_exodus.entities.character import Character
-from py_exodus.world import tile_effects
 from py_exodus.world.loader import MapLoader
 from py_exodus.assets import AssetManager, TileDef
 
@@ -678,75 +677,6 @@ def test_advance_blocked_when_no_toward_direction_valid(asset_mgr, conflict_map,
                                             attribs=TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE))
     arena._execute_single_monster_ai(arena.monsters[0])
     assert (arena.monsters[0].x, arena.monsters[0].y) == (5, 8)
-
-# --- combat tile effects on player moves (checkTileAffects port) -------------
-
-
-def test_combat_move_applies_tile_effect_to_mover(asset_mgr, conflict_map, monkeypatch):
-    fire_tile = TileDef(index=8, name="firefield", rule="fire")
-
-    class FakeRng:
-        def randrange(self, n, *a):
-            return 0
-
-    monkeypatch.setattr(tile_effects, "_rng", FakeRng())
-    party = build_party()
-    hero = party.members[0]
-    arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
-    arena.player_positions[0] = (5, 6)
-    conflict_map.set_tile(5, 5, fire_tile)
-
-    res = arena.execute_player_action(0, Action.move(Direction.NORTH))
-    assert res.success
-    assert hero.hp == 100 - 50  # flat 50 (GBC funcs5.c:1287-1310)
-    assert not hero.is_dead()
-
-
-def test_combat_move_tile_effect_rolls_one_in_five_for_poison(asset_mgr, conflict_map, monkeypatch):
-    poison_tile = TileDef(index=9, name="poisonfield", rule="poison")
-
-    class NeverRng:
-        def randrange(self, n, *a):
-            return 1 if n > 1 else 0
-
-    monkeypatch.setattr(tile_effects, "_rng", NeverRng())
-    party = build_party()
-    hero = party.members[0]
-    arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
-    arena.player_positions[0] = (5, 6)
-    conflict_map.set_tile(5, 5, poison_tile)
-
-    res = arena.execute_player_action(0, Action.move(Direction.NORTH))
-    assert res.success
-    assert hero.hp == 100  # the 1-in-5 roll failed: no effect
-    assert hero.status != Status.POISONED
-
-
-def test_combat_tile_effect_wipe_raises_death_exception(asset_mgr, conflict_map, monkeypatch):
-    """A tile-effect wipe mid-move raises PartyDeathException: the burn goes
-    out as non-combat damage and the ARENA itself is aborted mid-move, not
-    marked as an in-combat defeat."""
-    fire_tile = TileDef(index=8, name="firefield", rule="fire")
-
-    class AlwaysRng:
-        def randrange(self, n, *a):
-            return 0
-
-    monkeypatch.setattr(tile_effects, "_rng", AlwaysRng())
-    party = Party()
-    hero = Character("Hero", "M", hp=1, max_hp=1)
-    party.add_member(hero)
-    arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
-    arena.player_positions[0] = (5, 6)
-    arena.monsters[0].x, arena.monsters[0].y = 0, 0  # far away
-    conflict_map.set_tile(5, 5, fire_tile)
-
-    from py_exodus.entities.party import PartyDeathException
-
-    with pytest.raises(PartyDeathException):
-        arena.execute_player_action(0, Action.move(Direction.NORTH))
-    assert hero.status == Status.DEAD
-
 
 # --- fix round 1 (row k): occupancy blocking --------------------------------
 

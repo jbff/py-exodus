@@ -2,7 +2,7 @@
 import pytest
 import pygame
 
-from py_exodus.assets import AssetManager, TileDef
+from py_exodus.assets import AssetManager
 from py_exodus.constants import TileAttrib
 
 
@@ -56,11 +56,10 @@ def test_tile_attributes_and_rules():
     am = AssetManager(assets_dir="src/main/resources/assets")
     am.load_tiles()
 
-    # Grass (index 1) - replacement tile, walkable
+    # Grass (index 1) - walkable
     grass = am.get_tile_by_index(1)
     assert grass.name == "grass"
     assert grass.walkable is True
-    assert TileAttrib.REPLACEMENT in grass.attribs
 
     # Water (index 0) - unwalkable, swimmable, sailable
     water = am.get_tile_by_index(0)
@@ -70,16 +69,13 @@ def test_tile_attributes_and_rules():
     assert TileAttrib.SWIMMABLE in water.attribs
     assert TileAttrib.SAILABLE in water.attribs
 
-    # Mountains (index 4) - unwalkable, unflyable, creature unwalkable, opaque
+    # Mountains (index 4) - unwalkable, to creatures too
     mountains = am.get_tile_by_index(4)
     assert mountains.name == "mountains"
     assert mountains.walkable is False
     assert TileAttrib.UNWALKABLE in mountains.attribs
-    assert TileAttrib.UNFLYABLE in mountains.attribs
     assert TileAttrib.CREATUREUNWALKABLE in mountains.attribs
 
-    # Forest (index 3) - opaque
-    forest = am.get_tile_by_index(3)
 
 
 def test_case_insensitive_path_resolution():

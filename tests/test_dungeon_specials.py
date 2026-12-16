@@ -47,7 +47,7 @@ def open_dmap():
     """16x16x8 dungeon with every tile open FLOOR (no walls)."""
     dmap = DungeonMap(id=98, name="OpenDungeon", width=16, height=16, levels=8)
     dmap.tiles = [
-        [[(DungeonTile.FLOOR) for x in range(16)] for y in range(16)] for z in range(8)
+        [[(DungeonTile.NOTHING) for x in range(16)] for y in range(16)] for z in range(8)
     ]
     return dmap
 
@@ -71,8 +71,8 @@ class ZeroRNG(random.Random):
 # --- Doors passable ---
 
 
-def test_locked_and_secret_doors_passable(open_dmap):
-    for tile in (DungeonTile.LOCKED_DOOR, DungeonTile.SECRET_DOOR):
+def test_secret_doors_passable(open_dmap):
+    for tile in (DungeonTile.DOOR, DungeonTile.SECRET_DOOR):
         open_dmap.set_tile(5, 4, 0, tile)
         state = DungeonState(
             open_dmap,
@@ -85,32 +85,6 @@ def test_locked_and_secret_doors_passable(open_dmap):
         ev = state.move_forward()
         assert ev.type == DungeonEventType.MOVED, tile
         assert state.x == 5 and state.y == 4
-
-
-# --- Orbs removed entirely (Kept-Divergence #2) ---
-
-
-def test_orbs_removed(open_dmap, test_party):
-    state = DungeonState(open_dmap, start_x=5, start_y=5, start_z=0, party=test_party)
-    assert not hasattr(state, "touch_orb")
-    assert "ORB" not in [e.name for e in DungeonEventType]
-
-
-def test_dungeon_orb_tile_never_mentions_orbs(asset_mgr, open_dmap, test_party):
-    """A command on an ORB tile gives no orb prompt or line (S is no longer
-    a dungeon command, LW D-12)."""
-    from py_exodus.screens.dungeon_screen import DungeonScreen
-
-    pygame.init()
-    open_dmap.set_tile(5, 5, 0, DungeonTile.ORB)
-    screen = DungeonScreen(party=test_party, dungeon_map=open_dmap, asset_mgr=asset_mgr)
-    screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s))
-    screen.text_log.handle_event(
-        pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1, unicode="1")
-    )
-    joined = "\n".join(screen.text_log.lines)
-    assert "Magical Orb" not in joined
-    assert "orb" not in joined.lower()
 
 
 # --- Gremlins: USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): gremlins
@@ -279,7 +253,7 @@ def test_open_chest_fallback_message(open_dmap, test_party):
         start_z=0,
         party=test_party,
     )
-    open_dmap.set_tile(5, 5, 0, DungeonTile.FLOOR)
+    open_dmap.set_tile(5, 5, 0, DungeonTile.NOTHING)
     evt = state.open_chest()
     assert evt.message == "NOT HERE!"
     assert not evt.success

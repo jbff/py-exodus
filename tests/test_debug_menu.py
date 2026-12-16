@@ -449,23 +449,17 @@ class TestNohurtPoison:
         import random
 
         from py_exodus.combat import resolver
-        from py_exodus.constants import Status, TileEffect
-        from py_exodus.world import tile_effects
+        from py_exodus.constants import Status
 
         monkeypatch.setattr(random, "randint", lambda a, b: a)
 
         # Sanity: each source poisons without the cheat.
         m = make_party().members[0]
         assert resolver.lw_poison(m) is True and m.status == Status.POISONED
-        m = make_party().members[0]
-        tile_effects.apply_effect_to_member(m, TileEffect.POISON)
-        assert m.status == Status.POISONED
 
         debug.CHEATS.nohurt = True
         m = make_party().members[0]
         assert resolver.lw_poison(m) is False
-        tile_effects.apply_effect_to_member(m, TileEffect.POISON)
-        tile_effects.apply_effect_to_member(m, TileEffect.POISONFIELD)
         assert m.status == Status.GOOD
 
     @pytest.mark.parametrize("trap", [1, 3])  # POISON TRAP!, GAS TRAP!
@@ -587,20 +581,3 @@ class TestCheatsNotInSaveFile:
             setattr(debug.CHEATS, f.name, False)
         SaveSystem.load_game(path)
         assert debug.active_cheats() == []
-
-
-class TestSuppliesNoOtherLoss:
-    """SUPPLIES: food never drops, not even to the surface gremlins or a
-    food-stealing monster (2026-12-02)."""
-
-    def test_surface_gremlins_take_no_food(self, cheat_state: Any) -> None:
-        from py_exodus.constants import TileEffect
-        from py_exodus.world import tile_effects
-
-        hero = make_party().members[0]
-        hero.food = 50
-        tile_effects.apply_effect_to_member(hero, TileEffect.GREMLINS)
-        assert hero.food == 48  # sanity: they eat without the cheat
-        debug.CHEATS.supplies = True
-        tile_effects.apply_effect_to_member(hero, TileEffect.GREMLINS)
-        assert hero.food == 48

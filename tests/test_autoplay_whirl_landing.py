@@ -23,7 +23,6 @@ from py_exodus.constants import ArmorType, Direction, Transport, WeaponType
 from py_exodus.screens import overworld
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from py_exodus.world import tile_effects
 
 SHIP = (31, 3)
 WHIRL = (29, 6)
@@ -128,10 +127,9 @@ TRACE_COURSE = [(1, -1), (1, -1), (0, -1)]
 
 
 def _run(seed, course=None, pin_whirlpool=False, max_steps=600, whirl=WHIRL):
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(seed)
-        tile_effects._rng.seed(seed)
         batch._seed_dungeon_rngs()
         sm, ow, party, ctrl = _seed44_state(whirl)
         if pin_whirlpool:
@@ -169,7 +167,6 @@ def _run(seed, course=None, pin_whirlpool=False, max_steps=600, whirl=WHIRL):
         return steps, landings, party, ow, sunk
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)
 
 
 def test_party_boards_again_when_the_whirlpool_comes_next_to_its_ship():
@@ -262,10 +259,9 @@ def test_failed_reboard_passes_without_driving_the_trip_twice():
     goal's trip in the same step, driving the trip (and its counters) twice."""
     from py_exodus.autoplay.trip import Transition
 
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(44)
-        tile_effects._rng.seed(44)
         sm, ow, party, ctrl = _seed44_state(whirl=(30, 4))
         ow._move_whirlpool = lambda: None
         ctrl._emit_key(sm, pygame.K_x)  # leave the ship at (31, 3)
@@ -286,4 +282,3 @@ def test_failed_reboard_passes_without_driving_the_trip_twice():
         assert drives == ["whirl_reboard"], drives
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)

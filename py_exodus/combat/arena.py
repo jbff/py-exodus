@@ -12,7 +12,6 @@ from py_exodus.constants import (
     Direction,
     Status,
     TileAttrib,
-    TileEffect,
     Transport,
     WeaponType,
 )
@@ -27,7 +26,6 @@ from py_exodus.combat.resolver import (
     try_monster_magic_poke,
 )
 from py_exodus.entities.defs import CreatureDef
-from py_exodus.world.tile_effects import apply_effect_rolled
 from py_exodus.entities.party import PartyDeathException
 
 if TYPE_CHECKING:
@@ -562,36 +560,11 @@ class CombatArena:
         member.x = nx
         member.y = ny
 
-        # The moved-onto tile's rule effect rolls for the MOVER alone.
-        if tile is not None:
-            effect = getattr(tile, "effect", TileEffect.NONE)
-            self._check_tile_affects(member, effect)
-
         return ActionResult(
             success=True,
             action=action,
             message=dir_val.name.capitalize(),  # C64 "North" ($803C-$806E)
         )
-
-    def _check_tile_affects(self, member: PartyMember, effect: TileEffect) -> None:
-        """The moved-onto tile's effect, rolled for the mover alone.
-
-        The roll — LAVA/FIRE/GREMLINS 1-in-2, POISON/POISONFIELD 1-in-5,
-        ELECTRICITY unconditional — lives in
-        ``tile_effects.apply_effect_rolled``; the mover-only roster view routes
-        it to the one member that entered the tile. A wipe raises
-        ``PartyDeathException``; CombatScreen catches and converts it.
-        """
-        if effect == TileEffect.NONE:
-            return
-
-        class _MoverRoster:
-            """View of just the mover, for the apply_effect_rolled roll."""
-
-            def __init__(self, target: PartyMember) -> None:
-                self.members = [target]
-
-        apply_effect_rolled(_MoverRoster(member), effect)
 
     def _handle_player_attack(
         self, member_idx: int, member: PartyMember, cur_pos: tuple[int, int], action: Action

@@ -25,12 +25,12 @@ _CREATUREUNWALKABLE = int(TileAttrib.CREATUREUNWALKABLE)
 _CARDINALS = (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)
 #: The same four with their offsets, for the searches' inner loops.
 _CARDINAL_STEPS = tuple((d, d.dx, d.dy) for d in _CARDINALS)
-_BLOCKED_DUNGEON_TILES = frozenset({DungeonTile.WALL, DungeonTile.FIELD_ENERGY})
+_BLOCKED_DUNGEON_TILES = frozenset({DungeonTile.WALL})
 _LADDER_DOWN_TILES = frozenset({DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN})
 _LADDER_UP_TILES = frozenset({DungeonTile.LADDER_UP, DungeonTile.LADDER_UP_DOWN})
 # No turning on a door or secret door (LairWare Right/Left, UltimaDngn.c:386,
 # 400): there the route may only step on, or back out with DOWN.
-_DOORWAY_TILES = frozenset({DungeonTile.DOOR, DungeonTile.SECRET_DOOR, DungeonTile.LOCKED_DOOR})
+_DOORWAY_TILES = frozenset({DungeonTile.DOOR, DungeonTile.SECRET_DOOR})
 # Stepping onto a strange wind puts the light out (LairWare UltimaDngn.c:
 # 280-283), and the next move off it lights another torch: a route takes
 # a detour up to this many turns long to stay clear of one (user
@@ -64,9 +64,9 @@ def _reference_passable(game_map, x, y, transport, party, allow_locked_doors, ha
     hold the two together."""
     t = game_map.get_tile(x, y)
     tname = str(getattr(t, "name", "")).lower() if t else ""
-    if tname in ("lava", "fire") and not has_fire:
+    if tname == "lava" and not has_fire:
         return False
-    if tname in ("energy_field", "force_field") and not has_force:
+    if tname == "energy_field" and not has_force:
         return False
     # The castle gate tiles are walkable (LairWare ValidDir) but send the
     # party to a random grass tile (HandleMoonStep): never path over one.
@@ -105,7 +105,6 @@ def passable_fn(game_map, transport, party, allow_locked_doors: bool = False):
     # Mark of Force is marks[3]; energy fields pass only when EVERY
     # member carries it (world/tile_effects.py).
     has_force = tile_effects.all_members_mark_of_force(party)
-    any_force = tile_effects.party_has_mark_of_force(party)
     frigates = {
         (obj.get("x"), obj.get("y"))
         for obj in objects_on(party, game_map)
@@ -126,8 +125,8 @@ def passable_fn(game_map, transport, party, allow_locked_doors: bool = False):
         tname = str(getattr(t, "name", "")).lower()
         door = allow_locked_doors and tname == "locked_door"
         if (
-            (tname in ("lava", "fire") and not has_fire)
-            or (tname in ("energy_field", "force_field") and not has_force)
+            (tname == "lava" and not has_fire)
+            or (tname == "energy_field" and not has_force)
             or tname == "moongate"
         ):
             return (t, _NEVER, False)
@@ -137,9 +136,8 @@ def passable_fn(game_map, transport, party, allow_locked_doors: bool = False):
         if horse:
             ok = t.walkable and not int(t.attribs) & _CREATUREUNWALKABLE
             return (t, _UNLESS_NPC if ok else _NEVER, door)
-        if t.dispelable:
-            ok = has_force if t.rule == "energy" else any_force
-            return (t, _ALWAYS if ok else _NEVER, door)
+        if t.rule == "energy":
+            return (t, _ALWAYS if has_force else _NEVER, door)
         return (t, _UNLESS_NPC if t.walkable else _ONLY_ON_FRIGATE, door)
 
     def passable(x: int, y: int) -> bool:

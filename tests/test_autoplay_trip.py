@@ -1351,7 +1351,7 @@ def test_dungeon_route_goes_around_gremlins():
     dmap = DungeonMap(id=99, name="TestDungeon", width=8, height=8, levels=8)
     dmap.tiles = [
         [
-            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.FLOOR for x in range(8)]
+            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.NOTHING for x in range(8)]
             for y in range(8)
         ]
         for _z in range(8)
@@ -1383,7 +1383,7 @@ def test_dungeon_route_steps_around_strange_winds():
     dmap = DungeonMap(id=99, name="TestDungeon", width=8, height=8, levels=8)
     dmap.tiles = [
         [
-            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.FLOOR for x in range(8)]
+            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.NOTHING for x in range(8)]
             for y in range(8)
         ]
         for _z in range(8)
@@ -1408,7 +1408,7 @@ def _room_dungeon(party, x=2, y=2):
     dmap = DungeonMap(id=99, name="TestDungeon", width=8, height=8, levels=8)
     dmap.tiles = [
         [
-            [DungeonTile.WALL if xx in (0, 7) or yy in (0, 7) else DungeonTile.FLOOR for xx in range(8)]
+            [DungeonTile.WALL if xx in (0, 7) or yy in (0, 7) else DungeonTile.NOTHING for xx in range(8)]
             for yy in range(8)
         ]
         for _z in range(8)

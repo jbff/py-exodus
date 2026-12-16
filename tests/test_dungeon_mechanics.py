@@ -29,7 +29,7 @@ def party():
 @pytest.fixture
 def test_dmap():
     dmap = DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8)
-    tiles = [[[DungeonTile.FLOOR for _ in range(16)] for _ in range(16)] for _ in range(8)]
+    tiles = [[[DungeonTile.NOTHING for _ in range(16)] for _ in range(16)] for _ in range(8)]
     dmap.tiles = tiles
     return dmap
 

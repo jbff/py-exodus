@@ -13,7 +13,6 @@ from py_exodus.constants import (
     Direction,
     Status,
     TileAttrib,
-    TileEffect,
     Transport,
 )
 from py_exodus.entities.party import PartyDeathException, headwind, objects_on
@@ -1310,7 +1309,7 @@ class OverworldScreen(BaseScreen):
             self.party.x = nx
             self.party.y = ny
             entered = self.game_map.get_tile(nx, ny)
-            lava = getattr(entered, "effect", None) in (TileEffect.LAVA, TileEffect.FIRE)
+            lava = entered is not None and entered.burns
             if not lava:
                 self._step_sound(entered)
 
@@ -1396,7 +1395,7 @@ class OverworldScreen(BaseScreen):
                 self._clear_gate_sites()
             # The wind does not turn with the turn: LairWare's DoWind runs
             # on its own real-time clock (see update()).
-            tile_effects.apply_rule_effect(self.party, effect_tile)
+            tile_effects.step_onto(self.party, effect_tile)
         except PartyDeathException:
             pass
         self.log_party_messages()  # STARVING!, POISON!

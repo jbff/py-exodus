@@ -111,7 +111,7 @@ def analyze(rows: list[dict]) -> dict:
 
     # Transport oscillation: foot<->ship flips within 6 steps of each other.
     flips = 0
-    prev_t, prev_step, prev_flip = None, 0, -100
+    prev_t, prev_flip = None, -100
     for r in s_rows:
         t = r.get("transport")
         if prev_t is not None and t != prev_t:

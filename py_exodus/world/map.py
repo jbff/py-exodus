@@ -17,61 +17,44 @@ class DungeonTile(Enum):
 
     display_name: str
     tile_name: str
-    creature_walkable: bool
 
-    NOTHING = (0x00, "Nothing", "floor", True)
-    FLOOR = (0x01_00, "Floor", "floor", True)
-    WATER = (0x02_00, "Water", "water", True)
-    CEILING = (0x03_00, "Ceiling", "none", False)
-    LADDER_UP = (0x10, "Ladder Up", "up_ladder", True)
-    LADDER_DOWN = (0x20, "Ladder Down", "down_ladder", True)
-    LADDER_UP_DOWN = (0x30, "Ladder Up & Down", "down_ladder", True)
-    CEILING_HOLE = (0x04_00, "Ceiling Hole", "solid", False)
-    FLOOR_HOLE = (0x05_00, "Floor Hole", "solid", False)
-    ORB = (0x06_00, "Magic Orb", "magic", True)
-    LIGHT = (0x07_00, "Light", "miss_flash", True)
-    MOONGATE = (0x08_00, "Moongate", "moongate", True)
-    ALTAR = (0x09_00, "Altar", "altar", True)
-    CHEST = (0x40, "Treasure Chest", "chest", True)
-    MARK = (0x05, "Mark", "whirlpool", True)
-    MARK_SNAKE = (0x0A_00, "Mark of the Snake", "whirlpool", True)
-    MARK_KINGS = (0x0B_00, "Mark of Kings", "whirlpool", True)
-    MARK_FORCE = (0x0C_00, "Mark of Force", "whirlpool", True)
-    MARK_FIRE = (0x0D_00, "Mark of Fire", "whirlpool", True)
-    WIND_TRAP = (0x03, "Winds/Darkness Trap", "magic", True)
-    GREMLINS = (0x06, "Gremlins", "jester", True)
-    PIT_TRAP = (0x04, "Pit Trap", "fire", True)
-    FOUNTAIN_PLAIN = (0x0E_00, "Plain Fountain", "Z", True)
-    FOUNTAIN_HEAL = (0x02, "Healing Fountain", "H", True)
-    FOUNTAIN_ACID = (0x0F_00, "Acid Fountain", "A", True)
-    FOUNTAIN_CURE = (0x10_00, "Cure Fountain", "C", True)
-    FOUNTAIN_POISON = (0x11_00, "Poison Fountain", "P", True)
+    NOTHING = (0x00, "Nothing", "floor")
+    LADDER_UP = (0x10, "Ladder Up", "up_ladder")
+    LADDER_DOWN = (0x20, "Ladder Down", "down_ladder")
+    LADDER_UP_DOWN = (0x30, "Ladder Up & Down", "down_ladder")
+    CHEST = (0x40, "Treasure Chest", "chest")
+    MARK = (0x05, "Mark", "whirlpool")
+    MARK_SNAKE = (0x0A_00, "Mark of the Snake", "whirlpool")
+    MARK_KINGS = (0x0B_00, "Mark of Kings", "whirlpool")
+    MARK_FORCE = (0x0C_00, "Mark of Force", "whirlpool")
+    MARK_FIRE = (0x0D_00, "Mark of Fire", "whirlpool")
+    WIND_TRAP = (0x03, "Winds/Darkness Trap", "magic")
+    GREMLINS = (0x06, "Gremlins", "jester")
+    PIT_TRAP = (0x04, "Pit Trap", "fire")
+    FOUNTAIN_HEAL = (0x02, "Healing Fountain", "H")
+    FOUNTAIN_ACID = (0x0F_00, "Acid Fountain", "A")
+    FOUNTAIN_CURE = (0x10_00, "Cure Fountain", "C")
+    FOUNTAIN_POISON = (0x11_00, "Poison Fountain", "P")
     #: Untyped raw 0x02 fountain: the loader maps every such byte here and
     #: build_dungeon_map re-types it by x&3 immediately after load, because
     #: the byte alone does not say which fountain it is.
-    FOUNTAIN_UNTYPED = (0x16_00, "Fountain", "Z", True)
-    FIELD_POISON = (0x12_00, "Poison Field", "poison_field", False)
-    FIELD_ENERGY = (0x13_00, "Energy Field", "energy_field", False)
-    FIELD_FIRE = (0x14_00, "Fire Field", "fire_field", False)
-    DOOR = (0xC0, "Door", "door", True)
-    LOCKED_DOOR = (0x15_00, "Locked Door", "locked_door", False)
-    SECRET_DOOR = (0xA0, "Secret Door", "secret_door", False)
-    TIME_LORD = (0x01, "Time Lord", "lord_british", False)
-    MISTY_WRITINGS = (0x08, "Misty Writings", "shrine", True)
-    WALL = (0x80, "Wall", "brick_wall", False)
+    FOUNTAIN_UNTYPED = (0x16_00, "Fountain", "Z")
+    DOOR = (0xC0, "Door", "door")
+    SECRET_DOOR = (0xA0, "Secret Door", "secret_door")
+    TIME_LORD = (0x01, "Time Lord", "lord_british")
+    MISTY_WRITINGS = (0x08, "Misty Writings", "shrine")
+    WALL = (0x80, "Wall", "brick_wall")
 
     def __new__(
         cls,
         val: int,
         display_name: str,
         tile_name: str,
-        creature_walkable: bool,
     ):
         obj = object.__new__(cls)
         obj._value_ = val
         obj.display_name = display_name
         obj.tile_name = tile_name
-        obj.creature_walkable = creature_walkable
         return obj
 
     # Identity hashes a member (see constants.Direction): the dungeon
@@ -103,7 +86,7 @@ class DungeonTile(Enum):
             0xA0: cls.SECRET_DOOR,
             0xC0: cls.DOOR,
         }
-        return mapping.get(byte_val & 0xFF, cls.FLOOR)
+        return mapping.get(byte_val & 0xFF, cls.NOTHING)
 
 
 

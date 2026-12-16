@@ -188,7 +188,7 @@ def test_map_queries_and_helpers(asset_mgr):
 def test_dungeon_tile_methods():
     assert DungeonTile.WALL.value & 0xFF == 0x80
     assert DungeonTile.get_tile_by_value(0x80) == DungeonTile.WALL
-    assert DungeonTile.get_tile_by_value(0xFE) == DungeonTile.FLOOR
+    assert DungeonTile.get_tile_by_value(0xFE) == DungeonTile.NOTHING
 
 
 def test_dungeon_fountain_typed_by_x_coordinate():

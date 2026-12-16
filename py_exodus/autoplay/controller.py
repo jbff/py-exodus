@@ -1548,9 +1548,9 @@ class AutoPlayController:
                                     continue
                                 t = gmap.get_tile(nx, ny)
                                 tname = str(getattr(t, "name", "")).lower() if t else ""
-                                if tname in ("lava", "fire") and not has_fire:
+                                if tname == "lava" and not has_fire:
                                     continue
-                                if tname in ("energy_field", "force_field") and not has_force:
+                                if tname == "energy_field" and not has_force:
                                     continue
                                 if (nx, ny) in hostile_coords or can_move_to(gmap, nx, ny, Transport.FOOT, party=party):
                                     step_d = first_d or cand
@@ -6616,7 +6616,7 @@ class AutoPlayController:
                 there = set() if z is None else {
                     (x, y, z) for y in range(known.height) for x in range(known.width)
                     if dk.is_seen(nb, map_id, x, y, z) and known.get_tile(x, y, z) not in (
-                        DungeonTile.WALL, DungeonTile.FIELD_ENERGY,
+                        DungeonTile.WALL,
                     )
                 }
                 key = go(there) if there and st.z != z else None
@@ -6637,7 +6637,7 @@ class AutoPlayController:
                     there = {
                         (x, y, stuck) for y in range(known.height) for x in range(known.width)
                         if dk.is_seen(nb, map_id, x, y, stuck) and known.get_tile(x, y, stuck) not in (
-                            DungeonTile.WALL, DungeonTile.FIELD_ENERGY,
+                            DungeonTile.WALL,
                         )
                     }
                     key = go(there) if there else None

@@ -12,7 +12,6 @@ from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
     Direction,
-    TileEffect,
     Transport,
 )
 from py_exodus.entities.party import PartyDeathException
@@ -496,7 +495,7 @@ class TownScreen(BaseScreen):
             # first when the marked party walks through one ($7143); onto
             # lava they follow its burn, as in the original.
             entered = self.game_map.get_tile(nx, ny)
-            lava = getattr(entered, "effect", None) in (TileEffect.LAVA, TileEffect.FIRE)
+            lava = entered is not None and entered.burns
             if not lava:
                 self._step_sound(entered)
             # LairWare ValidDir (UltimaMain.c:3194-3207) burns on the step
@@ -618,7 +617,7 @@ class TownScreen(BaseScreen):
         Exodus fireball, then FinishAll's people moves."""
         try:
             self.party.end_turn(sosaria=False)
-            tile_effects.apply_rule_effect(self.party, effect_tile)
+            tile_effects.step_onto(self.party, effect_tile)
             self._moon_step()
             self._exodus_castle_ball()
         except PartyDeathException:
@@ -827,7 +826,7 @@ class TownScreen(BaseScreen):
         (its test at $6E2A already sees the surface). The surface screen
         runs that turn when it is back on top."""
         try:
-            tile_effects.apply_rule_effect(self.party, entered)
+            tile_effects.step_onto(self.party, entered)
         except PartyDeathException:
             pass
         self.log_party_messages()

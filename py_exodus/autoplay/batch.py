@@ -146,11 +146,6 @@ def run_seed(
 
     am = _assets()
     random.seed(seed)
-    # tile_effects keeps its own unseeded die (swamp/lava rolls); seed it so a
-    # batch seed reproduces. Dungeons still make their own random.Random().
-    from py_exodus.world import tile_effects
-
-    tile_effects._rng.seed(seed)
     _seed_dungeon_rngs()
     party = build_party(
         party_file=party_file,

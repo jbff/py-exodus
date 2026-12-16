@@ -27,7 +27,6 @@ from py_exodus.autoplay.controller import AutoPlayController
 from py_exodus.constants import ArmorType, Transport, WeaponType
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from py_exodus.world import tile_effects
 
 PARTY_AT = (44, 21)
 DRAGON_AT = (44, 16)  # five tiles north, as at step 23,783
@@ -79,10 +78,9 @@ def _seed57_state(dragon=DRAGON_AT, pos=PARTY_AT, hp=HP):
 
 def _run(seed, until, max_steps=60, **kw):
     """Drive the real loop from the seed-57 state until ``until(sm, party)``."""
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(seed)
-        tile_effects._rng.seed(seed)
         batch._seed_dungeon_rngs()
         sm, ow, party, ctrl = _seed57_state(**kw)
         steps = 0
@@ -103,7 +101,6 @@ def _run(seed, until, max_steps=60, **kw):
         return sm, ow, party, ctrl, trail
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)
 
 
 def _indoors(sm, _party):
@@ -171,10 +168,9 @@ def test_no_in_and_out_loop_at_the_gate_while_the_dragon_waits():
     the gate, and the dragon stays there (pinned). Coming out it is in the
     lane at once. Without a bound it would step back in, and out, for
     ever. Now it enters once, then fights the dragon on the way out."""
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(57)
-        tile_effects._rng.seed(57)
         batch._seed_dungeon_rngs()
         sm, ow, party, ctrl = _seed57_state(dragon=(44, 15), pos=(44, 20))
         real_step = ow._lw_monster_step
@@ -199,4 +195,3 @@ def test_no_in_and_out_loop_at_the_gate_while_the_dragon_waits():
         assert type(sm.current_screen).__name__ == "CombatScreen", ((party.x, party.y), entries)
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)

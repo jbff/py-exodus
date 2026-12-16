@@ -158,7 +158,7 @@ def _dungeon_screen(party: Party):
     dmap.tiles = [
         [
             [
-                DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.FLOOR
+                DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.NOTHING
                 for x in range(16)
             ]
             for y in range(16)

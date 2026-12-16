@@ -154,7 +154,7 @@ def _map(asset_mgr, border="fixed", size=20, no_los=False):
 
 def test_blockers_are_forest_mountains_and_wall_only(asset_mgr):
     m = _map(asset_mgr)
-    for name in ("brush", "water", "lava", "energy_field", "locked_door", "boulders", "towne"):
+    for name in ("brush", "water", "lava", "energy_field", "locked_door", "towne"):
         m.set_tile(10, 9, asset_mgr.get_tile_by_name(name))
         assert (10, 7) in compute_fov(m, 10, 10), name
     for name in ("forest", "mountains", "wall"):

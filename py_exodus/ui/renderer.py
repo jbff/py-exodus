@@ -84,21 +84,13 @@ def can_move_to(
         if not tile.walkable or int(tile.attribs) & _CREATUREUNWALKABLE:
             return False
     else:  # Transport.FOOT
-        # A dispelable (field) tile passes on foot only with the Mark of
-        # Force (marks[3]). This gate precedes the walkability check, so an
-        # unwalkable energy field opens with the mark and a walkable fire
-        # field still demands it.
-        #
         # LairWare ValidDir (UltimaMain.c:3178-3192), user ruling 2026-11-25
-        # (ledger T-05): the ENERGY (force) field passes only when every
-        # living member carries the mark; the other dispelable fields (fire,
-        # poison) pass when any member carries it. The refused step's 99 to
-        # the first unmarked living member is applied by the move handler
+        # (ledger T-05): the force field passes only when every member
+        # carries the Mark of Force (marks[3]). The refused step's 99 to the
+        # first unmarked member is applied by the move handler
         # (OverworldScreen._apply_force_field_block, the town's equivalent).
-        if tile.dispelable:
-            if tile.rule == "energy":
-                return tile_effects.all_members_mark_of_force(party)
-            return tile_effects.party_has_mark_of_force(party)
+        if tile.rule == "energy":
+            return tile_effects.all_members_mark_of_force(party)
         # An unwalkable (water) tile holding a frigate object is enterable
         # on foot, so the frigate a beaten pirate leaves can be boarded on
         # its own tile. "frigate" is the only ship tile.

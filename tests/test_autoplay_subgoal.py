@@ -154,7 +154,7 @@ class _DMap:
         self.tiles = tiles
 
     def get_tile(self, x, y, z):
-        return self.tiles.get((x, y, z), DungeonTile.FLOOR)
+        return self.tiles.get((x, y, z), DungeonTile.NOTHING)
 
 
 def test_dungeon_descends_to_the_mark(monkeypatch):

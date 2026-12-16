@@ -13,10 +13,9 @@ from typing import TYPE_CHECKING, ClassVar
 import pygame
 
 from py_exodus.audio import cue
-from py_exodus.constants import Direction, Status, TileEffect
+from py_exodus.constants import Direction, Status
 from py_exodus.entities.defs import CreatureDef
 from py_exodus.entities.party import PartyDeathException
-from py_exodus.world import tile_effects
 from py_exodus.world.map import DungeonMap, DungeonTile
 from py_exodus import audio as sfx
 from py_exodus import debug
@@ -71,13 +70,13 @@ class DungeonEvent:
 #: (Tiles.plist 24-30).
 #: Tiles of value >= 0xA0 (secret door 0xA0, door 0xC0): no turning on them
 #: (LairWare Right/Left, UltimaDngn.c:386, 400).
-_DOORWAY_TILES = frozenset({DungeonTile.SECRET_DOOR, DungeonTile.DOOR, DungeonTile.LOCKED_DOOR})
+_DOORWAY_TILES = frozenset({DungeonTile.SECRET_DOOR, DungeonTile.DOOR})
 
 # LairWare dungeonmech's standing fixtures (UltimaDngn.c:211-341): they act
 # after EVERY dungeon command while the party stands on them (the trap and
 # the gremlins clear their tile, so they act once, on the step).
 FOUNTAIN_TILES = frozenset({
-    DungeonTile.FOUNTAIN_PLAIN, DungeonTile.FOUNTAIN_HEAL, DungeonTile.FOUNTAIN_ACID,
+    DungeonTile.FOUNTAIN_HEAL, DungeonTile.FOUNTAIN_ACID,
     DungeonTile.FOUNTAIN_CURE, DungeonTile.FOUNTAIN_POISON, DungeonTile.FOUNTAIN_UNTYPED,
 })
 MARK_TILES = frozenset({
@@ -123,24 +122,22 @@ def get_relative_offsets(d: Direction) -> tuple[tuple[int, int], tuple[int, int]
 
 
 #: Tiles drawn as a full stone block.  A secret door is drawn exactly like a
-#: wall; a door or locked door carries a door on each face.
+#: wall; a door carries a door on each face.
 _SOLID_TILES = frozenset({
-    DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR, DungeonTile.LOCKED_DOOR,
+    DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR,
 })
-_DOOR_FACES = frozenset({DungeonTile.DOOR, DungeonTile.LOCKED_DOOR})
 _LADDER_TILES = frozenset({
     DungeonTile.LADDER_UP, DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN,
 })
 #: The original's dungeon byte for each tile the C64 wireframe view draws
 #: (``--dungeon c64``, py_exodus/ui/dungeon_c64.py): $80 wall, $A0 secret
-#: door, $C0 door, $10/$20/$30 ladders, $40 chest. A locked door is a door;
-#: every other tile (fountains, marks, traps, the Time Lord, writing) draws
+#: door, $C0 door, $10/$20/$30 ladders, $40 chest.
+#: Every other tile (fountains, marks, traps, the Time Lord, writing) draws
 #: as open floor there, as on the C64.
 _C64_CELL_BYTES: dict[DungeonTile, int] = {
     DungeonTile.WALL: 0x80,
     DungeonTile.SECRET_DOOR: 0xA0,
     DungeonTile.DOOR: 0xC0,
-    DungeonTile.LOCKED_DOOR: 0xC0,
     DungeonTile.LADDER_UP: 0x10,
     DungeonTile.LADDER_DOWN: 0x20,
     DungeonTile.LADDER_UP_DOWN: 0x30,
@@ -196,7 +193,7 @@ class DungeonCamera:
     Y down, Z depth.  The tile ``d`` steps ahead is centred on z = d, so its
     near face is at z = d - 0.5 and a wall one step ahead fills the view.
 
-    Every solid tile (wall, door, secret door, locked door) is a full block.
+    Every solid tile (wall, door, secret door) is a full block.
     Blocks and floor features are painted far to near and outside in, so a
     nearer block hides whatever stands behind it and a side opening is a real
     gap.  Light is a rule, not a look: with no torch the corridor is black.
@@ -241,7 +238,6 @@ class DungeonCamera:
     DOOR: ClassVar[_RGB] = (120, 62, 28)
     DOOR_TRIM: ClassVar[_RGB] = (60, 30, 12)
     BRASS: ClassVar[_RGB] = (230, 190, 60)
-    IRON: ClassVar[_RGB] = (70, 70, 78)
 
     def __init__(
         self,
@@ -513,8 +509,8 @@ class DungeonCamera:
             int(colour[2] * self.MORTAR),
         )
         self._draw_bricks(s, q, mortar)
-        if tile in _DOOR_FACES:
-            self._draw_door(s, q, z, locked=tile == DungeonTile.LOCKED_DOOR)
+        if tile == DungeonTile.DOOR:
+            self._draw_door(s, q, z)
 
     @staticmethod
     def _draw_bricks(s: pygame.Surface, q: _Quad, colour: _RGB, rows: int = 4) -> None:
@@ -530,7 +526,7 @@ class DungeonCamera:
                         s, colour, _bilerp(q, u, r / rows), _bilerp(q, u, (r + 1) / rows)
                     )
 
-    def _draw_door(self, s: pygame.Surface, q: _Quad, z: float, locked: bool) -> None:
+    def _draw_door(self, s: pygame.Surface, q: _Quad, z: float) -> None:
         dq = [_bilerp(q, 0.3, 0.28), _bilerp(q, 0.7, 0.28), _bilerp(q, 0.7, 1), _bilerp(q, 0.3, 1)]
         trim = self._shade(self.DOOR_TRIM, z)
         pygame.draw.polygon(s, self._shade(self.DOOR, z), dq)
@@ -539,15 +535,7 @@ class DungeonCamera:
             pygame.draw.line(s, trim, _bilerp(q, u, 0.3), _bilerp(q, u, 1))
         px, py = _bilerp(q, 0.63, 0.66)
         radius = max(1, int(3 / z))
-        if locked:  # iron bands and a lock plate in place of the ring
-            iron = self._shade(self.IRON, z)
-            for v in (0.42, 0.84):
-                pygame.draw.line(s, iron, _bilerp(q, 0.3, v), _bilerp(q, 0.7, v))
-            pygame.draw.rect(
-                s, iron, (int(px) - radius, int(py) - radius, 2 * radius + 1, 2 * radius + 1)
-            )
-        else:
-            pygame.draw.circle(s, self._shade(self.BRASS, z), (int(px), int(py)), radius, 1)
+        pygame.draw.circle(s, self._shade(self.BRASS, z), (int(px), int(py)), radius, 1)
 
     # --- features ------------------------------------------------------------
 
@@ -1055,13 +1043,11 @@ class DungeonState:
     def _execute_move(self, target_x: int, target_y: int) -> DungeonEvent:
         """Validate tile traversability, update position, and apply tile effects.
 
-        The dungeon block set is WALL plus FIELD_ENERGY alone — doors (plain,
-        locked and secret) and the poison/fire fields pass, and the Mark of
-        Force does not open dungeon energy fields.
+        Only a wall blocks; doors, secret ones too, let the party through.
         """
         target_tile = self.dmap.get_tile(target_x, target_y, self.z)
 
-        if target_tile in (DungeonTile.WALL, DungeonTile.FIELD_ENERGY):
+        if target_tile == DungeonTile.WALL:
             # A blocked move still ends in dungeonmech (UltimaDngn.c:348-359,
             # 183-209): the party tick and the encounter roll still apply.
             combat_evt = self._tick_turn()
@@ -1177,22 +1163,6 @@ class DungeonState:
                 ),
                 combat_evt,
             )
-
-        # Poison and fire fields apply POISONFIELD on FIELD_POISON and LAVA
-        # on FIELD_FIRE on entering, to every living member; the tile is
-        # neither consumed nor blocking.
-        if target_tile == DungeonTile.FIELD_POISON:
-            try:
-                tile_effects.apply_effect(
-                    self.party, TileEffect.POISONFIELD, rng=self.rng
-                )
-            except PartyDeathException:
-                pass
-        elif target_tile == DungeonTile.FIELD_FIRE:
-            try:
-                tile_effects.apply_effect(self.party, TileEffect.LAVA, rng=self.rng)
-            except PartyDeathException:
-                pass
 
         # Normal successful step
         combat_evt = self._tick_turn()

@@ -31,7 +31,7 @@ def transcode_file_timidity(mid_path: Path, ogg_path: Path) -> bool:
     """Transcode a MIDI file to OGG using timidity."""
     cmd = ["timidity", "-Ov", str(mid_path), "-o", str(ogg_path)]
     try:
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
         return ogg_path.is_file() and ogg_path.stat().st_size > 0
     except (subprocess.CalledProcessError, FileNotFoundError):
         return False
