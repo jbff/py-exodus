@@ -74,6 +74,8 @@ def test_the_planner_never_names_what_it_has_not_learned(monkeypatch):
                 seen.append(e)
                 spots = [s for spots in book.to_dict()["spots"].values() for s in spots]
                 known = e.spot in map(lambda s: Spot(*s), spots)
+                kind = self.tree.ways[e.way].spot
+                assert e.spot in book.spots(kind) or e.way == LAST_RESORT, (e, kind)
                 assert known or (e.way == LAST_RESORT and e.spot == view.at), e
             return e
 

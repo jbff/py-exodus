@@ -58,9 +58,6 @@ SHRINES_A_TRIP = 2  # for stats; a trip for Cards visits all it can
 #: Reached by ship only, and by moongate only (the clue survey, section 4).
 BY_SHIP = (CASTLE, 10, 12, AMBROSIA, SNAKE)
 BY_GATE = (7, 20)
-#: Kinds of place known by their gate, and the errand starts there, though a
-#: waiting errand may have lent it a square inside.
-BY_THE_GATE = ("town", "untalked", "locked", "dungeon", "unsearched", "undelved")
 #: Keys to a shrine's doors beyond the one for the way out; all four take 4.
 DOORS = {"love": 0, "sol": 0, "death": 2, "moons": 3}
 ALL_DOORS = 4
@@ -575,8 +572,6 @@ class Game:
         again. It yields steps gone by and returns done or failed."""
         way = self.planner.tree.ways[e.way]
         began, news, goal = self.at.map_id, self._news, e.spot
-        if goal and way.spot in BY_THE_GATE:
-            goal = Spot(SOSARIA, *self.costs.gate(goal))
         if goal and not (yield from self._walk(goal)):
             return "failed"
         self._arrived(e)

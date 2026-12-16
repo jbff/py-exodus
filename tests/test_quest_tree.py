@@ -406,7 +406,8 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            assert need.id in ("dungeon_open", "body", "uneven_food", "stranded", "spares", "sold_out") or not measure(v, need.test), need.id
+            closed = ("body", "uneven_food", "stranded", "spares", "sold_out")
+            assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
 
@@ -459,7 +460,7 @@ def test_the_dead_are_raised_with_hunted_gold(t, full):
 def test_ashes_take_a_recall_which_is_dearer(t):
     """A resurrection does nothing for ashes; parties cast it and offered
     the healer its 500 gold for good."""
-    assert t.needs["alive"].ways == ("cast_raise", "pay_raise", "pay_recall")
+    assert t.needs["alive"].ways == ("cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail")
     assert Ask("body") in t.ways["cast_raise"].needs and t.ways["pay_raise"].needs == (Ask("body"),)
     assert t.ways["pay_recall"].needs == () and t.ways["pay_recall"].pack == (Ask("gold", 900),)
     prices = costs.load().prices
@@ -650,3 +651,13 @@ def test_spare_gear_is_what_the_living_carry(t):
         v = view(dead=dead)
         v = replace(v, members=tuple(replace(m, spares=j == i) for j, m in enumerate(v.members)))
         assert (measure(v, t.needs["spares"].test), measure(v, t.needs["sold_out"].test)) == (has, not has)
+
+
+def test_with_someone_dead_a_ship_is_for_the_way_to_a_healer_only(t):
+    assert [n.id for n in t.needs.values() if "capture_hurt" in n.ways] == ["passage"]
+    assert {w.id for w in t.ways.values() if Ask("passage") in w.needs + w.pack} == {"pay_raise_sail", "pay_recall_sail"}
+    assert Ask("alive", 1, "everyone") in t.ways["capture"].pack
+    for way in ("raise", "recall"):  # the same errand, but for the ship
+        there, sail = t.ways[f"pay_{way}"], t.ways[f"pay_{way}_sail"]
+        assert sail.needs == (*there.needs, Ask("passage"))
+        assert (sail.pack, sail.spot, sail.does, sail.cost) == (there.pack, there.spot, there.does, there.cost)

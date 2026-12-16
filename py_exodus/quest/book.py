@@ -102,8 +102,9 @@ class Book:
     @classmethod
     def from_dict(cls, d: dict) -> "Book":
         book = cls()
-        book.facts = set(d["facts"])
-        book._spots = {k: [Spot(*s) for s in v] for k, v in d["spots"].items()}
-        book._crossed = {k: [Spot(*s) for s in v] for k, v in d["crossed"].items()}
-        book.changes = d["changes"]
+        # A book from another version may lack a page.
+        book.facts = set(d.get("facts", ()))
+        book._spots = {k: [Spot(*s) for s in v] for k, v in d.get("spots", {}).items()}
+        book._crossed = {k: [Spot(*s) for s in v] for k, v in d.get("crossed", {}).items()}
+        book.changes = d.get("changes", 0)
         return book

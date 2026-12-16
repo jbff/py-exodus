@@ -21,11 +21,12 @@
   "card:death": {"label": "the Card of Death", "sort": "earned", "test": ["card:death"], "ways": ["ambrosia_cards"]},
   "stats": {"label": "better stats", "sort": "earned", "test": ["stats", 1, "everyone"], "ways": ["ambrosia_stats"]},
   "ship": {"label": "a ship", "sort": "earned", "test": ["ship"], "ways": ["capture"]},
+  "passage": {"label": "a ship to a healer", "sort": "earned", "test": ["ship"], "ways": ["capture_hurt"]},
   "at_castle": {"label": "the way to the Castle of Death", "sort": "earned", "test": ["done:at_castle"], "ways": ["set_out"]},
   "can_heal": {"label": "a member who can heal", "sort": "earned", "test": ["can_heal", 1, "any"], "ways": []},
   "can_cure": {"label": "a member who can cure poison", "sort": "earned", "test": ["can_cure", 1, "any"], "ways": []},
   "can_raise": {"label": "a member who can raise the dead", "sort": "earned", "test": ["can_raise", 1, "any"], "ways": []},
-  "alive": {"label": "to raise the dead", "sort": "packed", "test": ["alive", 1, "everyone"], "ways": ["cast_raise", "pay_raise", "pay_recall"]},
+  "alive": {"label": "to raise the dead", "sort": "packed", "test": ["alive", 1, "everyone"], "ways": ["cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail"]},
   "body": {"label": "someone a resurrection can raise", "sort": "earned", "test": ["body", 1, "any"], "ways": []},
   "cured": {"label": "to cure poison", "sort": "packed", "test": ["cured", 1, "living"], "ways": ["cure_fountain", "cast_cure", "pay_cure"]},
   "hp": {"label": "to heal", "sort": "packed", "test": ["hp_pct", 100, "living"], "counted": "healed", "ways": ["fountain", "cast_heal", "rest_heal", "pay_heal"]},
@@ -136,6 +137,11 @@
    "needs": [["level", 5, "all_but_one"]],
    "pack": [["alive", 1, "everyone"]],
    "yields": ["ship"]
+  },
+  "capture_hurt": {
+   "label": "Capturing a ship though someone is dead", "does": "capture", "cost": "capture",
+   "needs": [["level", 5, "all_but_one"]],
+   "yields": ["passage"]
   },
   "set_out": {
    "label": "Sailing for the Castle of Death", "does": "set_out", "cost": "set_out", "spot": "castle", "knows": ["snake", "invoke", "evocare", "insert", "card_order"],
@@ -262,6 +268,18 @@
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["body"]],
    "pack": [["gold", 500]],
+   "yields": ["alive"]
+  },
+  "pay_raise_sail": {
+   "label": "Sailing to a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
+   "needs": [["body"], ["passage"]],
+   "pack": [["gold", 500]],
+   "yields": ["alive"]
+  },
+  "pay_recall_sail": {
+   "label": "Sailing to a healer for a recall from ashes", "does": "pay_healer", "cost": "town", "spot": "healer",
+   "needs": [["passage"]],
+   "pack": [["gold", 900]],
    "yields": ["alive"]
   },
   "pay_recall": {

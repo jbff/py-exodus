@@ -10,7 +10,7 @@ import pytest
 from py_exodus.autoplay import discovery, services
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
-from py_exodus.quest.planner import Planner
+from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
 from tests.quest_helpers import discovery_book, everyone, outcome, play, view
@@ -138,9 +138,9 @@ def test_a_starving_party_at_dawns_gate_goes_elsewhere_for_food(p, full):
 def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
     v = view(dead=(0,), gold=120)
     e = p.now(v, full)
-    assert e.way == "hunt" and e.spot.map_id in services.HEALERS
+    assert e.way == "hunt" and p.errands[-2].spot.map_id in services.HEALERS
     assert p.errands[-2].set_aside == 500
-    assert e.spot == p.errands[-2].spot
+    assert e.spot == Spot(0, *p.costs.gate(p.errands[-2].spot)) and e.spot in full.spots("town")
 
 
 def test_a_death_closes_dungeon_and_sea(p, t, full):
@@ -969,7 +969,7 @@ def test_the_budget_is_for_the_place_it_is_done_at(p, full):
     book.add("healer", Spot(YEW, 48, 10))
     v = view(dead=(0,), at=Spot(0, 49, 50))
     e = p.now(v, book)
-    assert (e.way, e.spot.map_id) == ("hunt", YEW)
+    assert (e.way, e.spot) == ("hunt", Spot(0, 34, 16))  # Yew's gate
     assert e.budget == 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("hunt", 1))
 
 
@@ -1512,3 +1512,142 @@ def test_remembering_and_cutting_short_change_no_choice(t, c, position, which):
         plan = p._choose(Ask(need.id), frozenset(), v.gold)
         hand = _by_hand(p, v, book, Ask(need.id), frozenset(), v.gold, seen)
         assert (plan and (plan.cost, plan.spends, plan.way)) == hand, need.id
+
+
+# --- an errand is done at a place of its own kind ------------------------------------------
+
+
+def test_a_hunt_for_lord_british_is_outside_his_castle(p, full):
+    v = everyone(view(at=full.spots("lord_british")[0]), geared=True)
+    e = p.now(v, full)
+    assert ways(p) == ["see_lord_british", "hunt"]
+    assert p.errands[0].spot.map_id != 0 and e.spot in full.spots("town")
+    assert p.costs.gate(e.spot) == p.costs.gate(p.errands[0].spot)
+
+
+def test_a_raid_for_a_rod_begins_at_the_dungeons_gate(p, full):
+    rod = full.spots("rod:fire")[0]
+    p.now(grown(at=rod), full)
+    p.errands = [Errand("touch_fire", "mark:fire", rod, 100), Errand("raid", "gold", None, 100)]
+    spot = p._at_a_post(p.tree.ways["raid"])
+    assert spot in full.spots("dungeon") and p.costs.gate(spot) == p.costs.gate(rod)
+
+
+# --- cut off -----------------------------------------------------------------------------
+
+
+def cut_off(p, v, book, reach, turns=60):
+    """Every hunt away from where the party stands fails at once."""
+    spots = []
+    for _ in range(turns):
+        e = p.now(v, book)
+        spots.append(e.spot)
+        p.over("done" if reach(e) else "failed", v, book, 0)
+    return spots
+
+
+def test_the_last_resort_passes_over_towns_that_rest(p, full):
+    """Stranded on an isle, nothing else open: each town once, then on the spot."""
+    isle, book = Spot(0, 33, 3), Book()
+    for town in full.spots("town")[:4]:
+        book.add("town", town)
+    spots = cut_off(p, replace(near_death(9, 0, 0), at=isle), book, lambda e: e.spot == isle, 12)
+    assert isle in spots[:9]
+    tried = spots[: spots.index(isle)]
+    assert set(tried) <= set(book.spots("town"))
+    assert all(tried.count(s) <= 2 for s in tried)  # once for the emergency's hunt, once as the last resort
+
+
+def test_on_the_spot_is_never_inside_a_town(p, full):
+    """With every town's hunt resting, the party in one goes out to its gate."""
+    gate = full.spots("town")[0]
+    book = Book()
+    book.add("town", gate)
+    inside = full.spots("lord_british")[0]
+    assert p.costs.gate(inside) == (gate.x, gate.y)
+    v = replace(near_death(9, 0, 0), at=inside)
+    for _ in range(6):
+        e = p.now(v, book)
+        assert e.way in ("hunt", "hunt_hurt") and e.spot == gate
+        p.over("failed", v, book, 0)
+
+
+def test_a_failure_takes_a_step_at_least(p, full):
+    """Or what rests would never open again for who is refused at the door."""
+    v = view(gold=600)
+    p.now(v, full)
+    p.over("failed", v, full, 0)
+    assert p.to_dict()["clock"] == 1
+    p.now(v, full)
+    p.tick(30)
+    p.over("failed", v, full, 0)
+    assert p.to_dict()["clock"] == 31
+
+
+@pytest.mark.parametrize("at", (Spot(0, 33, 3), Spot(AMBROSIA, 32, 32)))
+@pytest.mark.parametrize("ashes", (True, False))
+def test_a_party_cut_off_with_someone_dead_gets_to_a_healer(p, full, at, ashes):
+    """No ship and no gold, on an isle or in Ambrosia: it earns the gold on
+    the spot and captures a ship, and only the ship for the healer. It hunted
+    by the same town for ever, where it could not get to."""
+    v = everyone(view(levels=(9,) * 4, dead=(0,), at=at), geared=True, marks=frozenset(("kings",)))
+    v = replace(v, members=(replace(v.members[0], ashes=ashes), *v.members[1:]))
+    done = []
+    while not (v.ship and done[-1][0].startswith("pay_")):
+        e = p.now(v, full)
+        assert e.way != "capture" and len(done) < 250, done
+        there = e.spot in (None, at) or v.ship
+        done.append((e.way, e.spot))
+        if e.way == "capture_hurt":
+            v = replace(v, ship=True)
+        elif there and e.way == "hunt":
+            v = replace(v, gold=v.gold + 60)
+        p.over("done" if there else "failed", v, full, 100 if there else 10)
+    assert done[-1][0] == ("pay_recall_sail" if ashes else "pay_raise_sail")
+    assert not any(done.count(x) > 5 for x in done if x[1] not in (None, at)), done
+
+
+# --- in the last castle ------------------------------------------------------------------
+
+
+THRONE = Spot(2, 32, 62)
+
+
+def at_the_end(p, full, **kw):
+    """Inside the last castle, on the errand to end it all."""
+    v = grown(level=25, marks=MARKS, ship=True, at=THRONE, torches=5, gold=3000)
+    v = everyone(v, exotics=True, hp=2550, max_hp=2550)
+    v = replace(v, cards=frozenset(CARDS), done=frozenset(("at_castle",)))
+    e = p.now(v, full)
+    assert (e.way, e.out) == ("enter_castle", True)
+    return e, v
+
+
+# --- saves from another version, and nothing to say ----------------------------------------
+
+
+@pytest.mark.parametrize("slip", (("errands", 0, "way"), ("errands", 1, "way"), ("errands", 1, "need"), ("served", 0, 0)))
+def test_what_the_tree_no_longer_has_is_dropped_on_load(p, full, slip):
+    """The errand and all that was for it; the party then chooses again."""
+    v = grown(level=6, marks=(), gold=300)
+    p.now(v, full)
+    hungry = everyone(replace(v, gold=0), food=10)
+    p.now(hungry, full)
+    d = json.loads(json.dumps(p.to_dict()))
+    assert len(d["served"]) == 1 and d["served"][0][1] == 1 and len(d["errands"]) > 2
+    part, i, key = slip
+    d[part][i][key] = "gone"
+    q = Planner(p.tree, p.costs)
+    q.from_dict(d)
+    left = 0 if slip[:2] == ("errands", 0) else 1
+    assert ways(q) == ways(p)[:left]
+    assert len(q._served) == (left == 1 and part == "errands")
+    assert q.now(hungry, full).emergency == "starving"
+
+
+def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, full):
+    assert p.why() == ""
+    _, v = at_the_end(p, full)
+    won = replace(v, done=frozenset(("win",)))
+    assert p.now(won, full) is None
+    assert p.why() == "" and p.errands == []

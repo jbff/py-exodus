@@ -212,3 +212,10 @@ def test_dawn_is_met_at_its_gate_and_the_whirlpool_where_it_starts(full, assets)
     gates = {p.dest_map_id: (p.x, p.y) for p in load_map(0, assets).portals}
     assert full.spots("dawn") == (Spot(0, *gates[discovery.DAWN_MAP]),)
     assert full.spots("whirlpool") == (Spot(0, *Whirlpool().pos),)
+
+
+def test_a_book_from_another_version_still_opens():
+    """What it does not say is empty."""
+    book = Book.from_dict({"facts": ["dawn"]})
+    assert book.knows("dawn") and book.changes == 0 and not book.spots("town")
+    assert Book.from_dict({}).to_dict() == Book().to_dict()

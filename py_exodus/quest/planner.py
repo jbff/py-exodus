@@ -99,16 +99,15 @@ class Planner:
     def now(self, view: View, book: Book) -> Errand | None:
         """The errand to carry out. None only once the quest is won.
 
-        The loop must end. A pass that chooses sends out an errand in the
-        same pass, with all that wait for it, and that errand is returned
-        unless a higher emergency sends out its own on top, of which there
+        The loop must end. A pass that chooses sends out an errand, which is
+        returned unless a higher emergency puts its own on top, of which there
         are only so many, or it had waited and is over its budget already
-        (ticks between two errands go to the one that waits). An errand is
-        put back at its door once for each time it was interrupted. Every other
-        pass, like the one that ends such an errand, takes an errand or an
-        emergency off the stack and puts nothing on."""
+        (ticks between two errands go to the one that waits). An errand is put
+        back at its door once for each time it was interrupted. Every other
+        pass takes an errand or an emergency off the stack and puts none on."""
         self._look(view, book)
         if not self._unmet(Ask(self.tree.root)):
+            self.errands, self._served = [], []
             return None
         while True:
             if self._alarm():
@@ -137,6 +136,7 @@ class Planner:
         self._look(view, book)
         self.tick(steps)
         if result == "failed":
+            self.tick(int(not self.errands[-1].spent))  # one at least, or what rests might rest for ever
             self._fail()
         else:
             self.errands.pop()
@@ -149,6 +149,8 @@ class Planner:
 
     def why(self) -> str:
         """From the errand being done up to the need of the quest."""
+        if not self.errands:
+            return ""  # before the first, and once the quest is won
         emergencies = {depth: e.label for e, depth in self._served}
         said = [self.tree.ways[self.errands[-1].way].label]
         for i in reversed(range(len(self.errands))):
@@ -165,9 +167,14 @@ class Planner:
         }
 
     def from_dict(self, d: dict) -> None:
-        self.errands = [Errand(**{**e, "spot": _spot(e["spot"])}) for e in d["errands"]]
+        """What this tree does not have is dropped, with every errand above."""
         by_id = {e.id: e for e in self.tree.emergencies}
-        self._served = [(by_id[name], depth) for name, depth in d["served"]]
+        known = self.tree.needs.keys() | by_id.keys()
+        gone = [i for i, e in enumerate(d["errands"]) if e["way"] not in self.tree.ways or e["need"] not in known]
+        gone += [depth for name, depth in d["served"] if name not in by_id]
+        left = min(gone, default=len(d["errands"]))
+        self.errands = [Errand(**{**e, "spot": _spot(e["spot"])}) for e in d["errands"][:left]]
+        self._served = [(by_id[name], depth) for name, depth in d["served"] if name in by_id and depth <= left]
         self._clock = d["clock"]
         self._rests = {(way, _spot(spot), stood): tuple(rest) for way, spot, stood, *rest in d["resting"]}
 
@@ -205,8 +212,9 @@ class Planner:
                 self._send(ask, plan)
                 return
         way = self.tree.ways[LAST_RESORT]
-        look = self._look_at(way)
-        spot = look.spot if look else self._nearest(self._known(way))
+        known, gate = self._known(way), Spot(SOSARIA, *self.costs.gate(self._view.at))
+        here = gate if gate in known else self._view.at  # on the spot, but never inside a town
+        spot = self._nearest(s for s in known if not self._resting(way, s)) or here
         self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
 
     def _go_on(self) -> None:
@@ -280,10 +288,6 @@ class Planner:
         have waited again does not begin that rest again."""
         errand = self.errands.pop()
         way, spot = self.tree.ways[errand.way], errand.spot if errand.out else None
-        if spot and spot not in self._known(way):
-            # Perhaps done inside a place the book knows by its gate.
-            gate = Spot(SOSARIA, *self.costs.gate(spot))
-            spot = gate if gate in self._known(way) else spot
         until = self._clock + min(REST_STEPS, REST_TIMES * errand.steps)
         stand = (self._book.changes, self._level, self._view.gold, until)
         if errand.out or not self._resting(way, None):
@@ -292,8 +296,7 @@ class Planner:
         self._look(self._view, self._book)
 
     def _base(self) -> int:
-        """How many errands wait for the emergency being served to be over.
-        It owes them nothing: not their gold, their places or their ways."""
+        """How many errands wait for the emergency served. It owes them nothing."""
         return self._served[-1][1] if self._served else 0
 
     # --- emergencies ---
@@ -307,9 +310,8 @@ class Planner:
         return Ask(e.need or e.id, *((e.fill.at_least, e.fill.who) if e.fill else ()))
 
     def _relief(self, e: Emergency) -> _Plan | None:
-        """The cheapest open way out; None as well when it is over. Ways of
-        the emergency's own are open only when they lack nothing: nobody goes
-        shopping under fire."""
+        """The cheapest open way out; None as well when it is over. Its own
+        ways are open only when they lack nothing: no shopping under fire."""
         if self._passed(e):
             return None
         ask, gold = self._ask_of(e), self._view.gold
@@ -451,15 +453,11 @@ class Planner:
         return min(spots, key=self._travel, default=None)
 
     def _at_a_post(self, way: Way) -> Spot | None:
-        """Where a waiting errand is to be done, if this can be done there as
-        well. A place known by its gate is the whole of the place, so the
-        waiting errand's own square will do; a shop has a square of its own."""
-        free = self._look_at(way).free
-        for post in [e.spot for e in reversed(self.errands[self._base() : -1]) if e.spot]:
-            here = self._nearest(s for s in free if s and self.costs.gate(s) == self.costs.gate(post))
-            if here:
-                return post if here.map_id == SOSARIA else here
-        return None
+        """A place of this way's own kind by the gate where a waiting errand
+        is to be done, if there is one."""
+        gates = [self.costs.gate(e.spot) for e in reversed(self.errands[self._base() : -1]) if e.spot]
+        near = [s for s in self._look_at(way).free if s and self.costs.gate(s) in gates]
+        return min(near, key=lambda s: (gates.index(self.costs.gate(s)), self._travel(s)), default=None)
 
     def _travel(self, spot: Spot | None) -> int:
         return self.costs.travel(self._view.at, spot) if spot else 0
