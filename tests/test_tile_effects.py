@@ -1,15 +1,4 @@
-"""Tile effects and energy-field passage.
-
-- ``apply_effect`` fans out unconditionally: every living member takes the
-  effect (GREMLINS food −2 clamped, LAVA/FIRE with Mark-of-Fire immunity,
-  POISON sets status). This is what stepping onto a tile uses.
-- The per-member ROLLED form (1-in-2 FIRE/LAVA/GREMLINS, 1-in-5
-  POISON/POISONFIELD) is combat-only: ``apply_effect_rolled``.
-- On foot, ``dispelable`` (field) tiles pass only with the Mark of Force
-  (``marks[3]``).
-- Dungeons block only WALL + FIELD_ENERGY and apply POISONFIELD/LAVA on
-  FIELD_POISON/FIELD_FIRE; see the pit tests below for the pit rules.
-"""
+"""Lava, the force field, the party's tick on a step, and dungeon traps."""
 from __future__ import annotations
 
 import random
@@ -17,13 +6,12 @@ import random
 import pygame
 import pytest
 
-from py_exodus.assets import AssetManager
+from py_exodus.assets import AssetManager, TileDef
 from py_exodus.constants import (
     Direction,
     Profession,
     Race,
     Status,
-    TileEffect,
     Transport,
 )
 from py_exodus.entities.character import Character
@@ -90,25 +78,10 @@ def make_party(n: int = 2, hp: int = 100) -> Party:
 def make_dmap() -> DungeonMap:
     dmap = DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8)
     dmap.tiles = [
-        [[DungeonTile.FLOOR for _ in range(16)] for _ in range(16)] for _ in range(8)
+        [[DungeonTile.NOTHING for _ in range(16)] for _ in range(16)] for _ in range(8)
     ]
     dmap.level_texts = ["" for _ in range(8)]
     return dmap
-
-
-def test_rule_effects_exposed_on_tiles(asset_mgr):
-    """assets.py exposes the effect of each tile rule."""
-    brush = asset_mgr.get_tile_by_name("brush")
-    grass = asset_mgr.get_tile_by_name("grass")
-    energy = asset_mgr.get_tile_by_name("energy_field")
-    lava = asset_mgr.get_tile_by_name("lava")
-    fire = asset_mgr.get_tile_by_name("fire")
-
-    assert brush.effect is TileEffect.NONE
-    assert grass.effect is TileEffect.NONE
-    assert energy.effect is TileEffect.ELECTRICITY
-    assert lava.effect is TileEffect.LAVA
-    assert fire.effect is TileEffect.FIRE
 
 
 # --- Standing tile effect + pass turn ---
@@ -151,18 +124,16 @@ def test_overworld_pass_turn_consumes_turn_without_standing_effect(
 ):
     """The pass key finishes the turn at the party's tile. LairWare applies
     terrain only on the step onto it (ValidDir, UltimaMain.c:3169-3220), so
-    passing on a field does nothing."""
+    passing on lava does nothing."""
     grass = asset_mgr.get_tile_by_name("grass")
-    poison_field = grass.__class__(  # a walkable, rule-"poison" field tile
-        index=200, name="poison_field", rule="poison"
-    )
+    lava = asset_mgr.get_tile_by_name("lava")
     gmap = GameMap(
         id=0,
         name="Sosaria",
         width=2,
         height=1,
         border_behavior="wrap",
-        tiles=[poison_field, grass],
+        tiles=[lava, grass],
     )
 
     party = make_party()
@@ -256,107 +227,37 @@ def test_town_pass_turn_consumes_turn_without_standing_effect(
     assert all(m.hp == 100 for m in party.members)
 
 
-# --- apply_effect (unconditional) and apply_effect_rolled (combat-only) ---
+# --- lava ---
 
 
-def test_lava_effect_flat_50_and_mark_of_fire_immunity():
-    """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): LAVA via the
-    unconditional fan-out is flat 50 damage unless marks[1]
-    (GBC funcs5.c:1287-1310; LW corroborates flat 50)."""
+def _lava():
+    return TileDef(index=33, name="lava", rule="lava")
+
+
+def test_lava_burns_50_unless_the_member_has_the_mark_of_fire():
+    """LairWare ValidDir (UltimaMain.c:3194-3207)."""
     party = make_party()
-    party.members[0].marks[1] = 1  # Mark of Fire
-    party.members[1].marks[1] = 0
-
-    tile_effects.apply_effect(party, TileEffect.LAVA)
-    assert party.members[0].hp == 100
-
-    party = make_party()
-    party.members[0].marks[1] = 0
-    party.members[1].marks[1] = 0
-    tile_effects.apply_effect(party, TileEffect.LAVA)
-    assert all(m.hp == 100 - 50 for m in party.members)
-
-
-def test_lava_effect_100_turns_mark_of_fire_member_untouched():
-    party = make_party(n=1)
     party.members[0].marks[1] = 1
-    for _ in range(100):
-        tile_effects.apply_effect(party, TileEffect.LAVA, rng=RemainderRng(0))
-    assert party.members[0].hp == 100
-    assert party.members[0].status == Status.GOOD
+    tile_effects.step_onto(party, _lava())
+    assert [m.hp for m in party.members] == [100, 100 - 50]
 
 
-def test_lava_effect_wipe_routes_party_death():
-    """LAVA damage routes through apply_damage: a wipe raises the exception."""
+def test_only_lava_burns(asset_mgr):
+    party = make_party()
+    for tile in asset_mgr.tile_defs.values():
+        assert tile.burns == (tile.name == "lava")
+        if not tile.burns:
+            tile_effects.step_onto(party, tile)
+    assert all(m.hp == 100 for m in party.members)
+
+
+def test_lava_wipe_routes_party_death():
+    """The burn goes through apply_damage: a wipe raises the exception."""
     party = make_party(n=1, hp=10)
     with pytest.raises(PartyDeathException):
-        tile_effects.apply_effect(party, TileEffect.LAVA, rng=RemainderRng(0))
+        tile_effects.step_onto(party, _lava())
     assert party.members[0].status == Status.DEAD
     assert party.members[0].hp == 0
-
-
-def test_poison_effect_unconditional_and_hp_unchanged():
-    party = make_party()
-    tile_effects.apply_effect(party, TileEffect.POISONFIELD)
-    assert all(m.status == Status.POISONED for m in party.members)
-    assert all(m.hp == 100 for m in party.members)
-
-
-def test_gremlins_effect_food_minus_two_per_member():
-    party = make_party()
-    party.members[0].food = 5
-    party.members[1].food = 1
-
-    tile_effects.apply_effect(party, TileEffect.GREMLINS)
-    assert party.members[0].food == 3
-    assert party.members[1].food == 0  # floored at 0
-
-
-def test_rolled_form_keeps_its_dice():
-    """Combat-only — 1-in-2 LAVA/GREMLINS, 1-in-5 POISON."""
-    party = make_party()
-    party.members[0].food = 5
-    party.members[1].food = 5
-    # RemainderRng(1): randrange(2) == 1 → the 1-in-2 roll misses everyone.
-    tile_effects.apply_effect_rolled(party, TileEffect.GREMLINS, rng=RemainderRng(1))
-    assert party.members[0].food == 5
-    assert party.members[1].food == 5
-    # randrange(2) == 0 → hits; 5 → −2 food, 1 → floored at 0.
-    party.members[0].food = 5
-    party.members[1].food = 1
-    tile_effects.apply_effect_rolled(party, TileEffect.GREMLINS, rng=RemainderRng(0))
-    assert party.members[0].food == 3
-    assert party.members[1].food == 0
-
-    # 1-in-5 POISONFIELD: RemainderRng(1) misses; RemainderRng(0) hits.
-    party = make_party()
-    tile_effects.apply_effect_rolled(party, TileEffect.POISONFIELD, rng=RemainderRng(1))
-    assert all(m.status == Status.GOOD for m in party.members)
-    tile_effects.apply_effect_rolled(party, TileEffect.POISONFIELD, rng=RemainderRng(0))
-    assert all(m.status == Status.POISONED for m in party.members)
-
-    # LAVA: the mark gate still applies; the miss leaves hp untouched.
-    # The strike, when it lands, is flat 50 (GBC funcs5.c:1287-1310).
-    party = make_party()
-    party.members[0].marks[1] = 1
-    tile_effects.apply_effect_rolled(party, TileEffect.LAVA, rng=RemainderRng(0))
-    assert party.members[0].hp == 100
-    assert party.members[1].hp == 100 - 50
-    party = make_party()
-    tile_effects.apply_effect_rolled(party, TileEffect.LAVA, rng=RemainderRng(1))
-    assert all(m.hp == 100 for m in party.members)
-
-
-def test_none_and_electricity_effects_are_no_ops():
-    party = make_party()
-    party.members[0].food = 7
-    party.members[1].food = 7
-    party.members[0].marks[1] = 0
-    tile_effects.apply_effect(party, TileEffect.NONE)
-    tile_effects.apply_effect(party, TileEffect.ELECTRICITY)
-    assert all(m.hp == 100 for m in party.members)
-    assert all(m.status == Status.GOOD for m in party.members)
-    assert all(m.food == 7 for m in party.members)
 
 
 # --- Energy-field passage ---
@@ -376,20 +277,6 @@ def test_energy_field_passes_only_when_every_member_marked(asset_mgr):
     party.members[0].marks[3] = 1  # one mark of Force
     assert can_move_to(gmap, 1, 0, transport=Transport.FOOT, party=party) is False
     party.members[1].marks[3] = 1  # every member marked
-    assert can_move_to(gmap, 1, 0, transport=Transport.FOOT, party=party) is True
-
-
-def test_fire_field_keeps_any_marked_passage(asset_mgr):
-    """The gate is the rule attribute, not the walkable flag: fire fields
-    (walkable, dispelable) keep the ANY-marked
-    passage; the all-marked refusal is the ENERGY field specifically."""
-    grass = asset_mgr.get_tile_by_name("grass")
-    fire = asset_mgr.get_tile_by_name("fire")
-    gmap = GameMap(id=0, name="T", width=2, height=1, tiles=[grass, fire])
-
-    party = make_party()
-    assert can_move_to(gmap, 1, 0, transport=Transport.FOOT, party=party) is False
-    party.members[0].marks[3] = 1  # any single mark opens a fire field
     assert can_move_to(gmap, 1, 0, transport=Transport.FOOT, party=party) is True
 
 
@@ -513,7 +400,7 @@ def _british_screen(asset_mgr, party):
     )
     energy = tw.game_map.get_tile(42, 17)
     assert tw.game_map is not None and energy is not None
-    assert energy.rule == "energy" and energy.dispelable
+    assert energy.rule == "energy"
     return tw
 
 
@@ -565,16 +452,13 @@ def test_town_force_field_all_marked_passes(pygame_setup, asset_mgr):
     assert all(m.hp == 100 for m in tw.party.members)
 
 
-# --- Dungeon fields, pit traps ---
+# --- Dungeon walls, doors, pit traps ---
 
 
-def test_dungeon_blocks_wall_and_energy_field():
-    """Dungeons block only WALL and FIELD_ENERGY; the Mark of Force does not
-    open dungeon energy fields."""
+def test_dungeon_blocks_only_walls():
     dmap = make_dmap()
-    dmap.set_tile(5, 4, 0, DungeonTile.FIELD_ENERGY)
+    dmap.set_tile(5, 4, 0, DungeonTile.WALL)
     party = make_party()
-    party.members[0].marks[3] = 1
     state = DungeonState(
         dmap,
         start_x=5,
@@ -589,14 +473,9 @@ def test_dungeon_blocks_wall_and_energy_field():
     assert evt.type == DungeonEventType.BLOCKED
     assert (state.x, state.y) == (5, 5)
 
-    dmap.set_tile(5, 4, 0, DungeonTile.WALL)
-    evt = state.move_forward()
-    assert evt.type == DungeonEventType.BLOCKED
-    assert (state.x, state.y) == (5, 5)
 
-
-def test_dungeon_doors_and_fields_are_passable():
-    """DOOR, SECRET_DOOR, LOCKED_DOOR, FIELD_POISON and FIELD_FIRE move."""
+def test_dungeon_doors_are_passable():
+    """Plain and secret doors alike."""
     dmap = make_dmap()
     party = make_party()
     state = DungeonState(
@@ -606,15 +485,12 @@ def test_dungeon_doors_and_fields_are_passable():
         start_z=0,
         start_dir=Direction.NORTH,
         party=party,
-        rng=RemainderRng(1),  # no effect roll ever fires
+        rng=RemainderRng(1),
         random_encounters=False,
     )
     for tile in (
         DungeonTile.DOOR,
         DungeonTile.SECRET_DOOR,
-        DungeonTile.LOCKED_DOOR,
-        DungeonTile.FIELD_POISON,
-        DungeonTile.FIELD_FIRE,
     ):
         dmap.set_tile(5, 4, 0, tile)
         state.x, state.y = 5, 5
@@ -622,56 +498,6 @@ def test_dungeon_doors_and_fields_are_passable():
         assert evt.type == DungeonEventType.MOVED, f"{tile} blocked the move"
         assert (state.x, state.y) == (5, 4)
         state.y = 5
-
-
-def test_dungeon_field_poison_applies_poisonfield():
-    dmap = make_dmap()
-    dmap.set_tile(5, 4, 0, DungeonTile.FIELD_POISON)
-    party = make_party()
-    # Feed both members (Character defaults food to 0; see the overworld
-    # poison-field pass test) so the deviation tick neither starves nor
-    # heals — poison is the only HP change on this turn.
-    for m in party.members:
-        m.food = 400
-    state = DungeonState(
-        dmap,
-        start_x=5,
-        start_y=5,
-        start_z=0,
-        start_dir=Direction.NORTH,
-        party=party,
-        rng=RemainderRng(0),
-        random_encounters=False,
-    )
-    evt = state.move_forward()
-    assert evt.type == DungeonEventType.MOVED
-    assert all(m.status == Status.POISONED for m in party.members)
-    # Original-rules poison tick (deviation 2026-11-10): the field poisons
-    # on entry, then the move's tick runs — a poisoned turn is −1 HP.
-    assert all(m.hp == 99 for m in party.members)
-    assert dmap.get_tile(5, 4, 0) is DungeonTile.FIELD_POISON  # not consumed
-
-
-def test_dungeon_field_fire_applies_lava():
-    dmap = make_dmap()
-    dmap.set_tile(5, 4, 0, DungeonTile.FIELD_FIRE)
-    party = make_party()
-    party.members[0].marks[1] = 1  # Mark of Fire
-    state = DungeonState(
-        dmap,
-        start_x=5,
-        start_y=5,
-        start_z=0,
-        start_dir=Direction.NORTH,
-        party=party,
-        rng=RemainderRng(0),
-        random_encounters=False,
-    )
-    evt = state.move_forward()
-    assert evt.type == DungeonEventType.MOVED
-    assert party.members[0].hp == 100  # immune
-    assert party.members[1].hp == 100 - 50  # flat 50 (GBC funcs5.c:1287-1310)
-    assert dmap.get_tile(5, 4, 0) is DungeonTile.FIELD_FIRE
 
 
 # LairWare trap (UltimaDngn.c:285-294) and BombTrap (UltimaMain.c:1728-1740),

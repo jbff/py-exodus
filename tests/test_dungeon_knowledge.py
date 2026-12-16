@@ -192,7 +192,7 @@ def test_a_visit_with_nothing_left_clears_the_levels_seen():
     _see(nb, dmap, 1, 5, Direction.EAST)
     assert dk.clearable(nb, 15, 1)
     assert dk.finish_visit(nb, 15, 1) == [0]  # level 2 was never reached
-    assert dk.level_cleared(nb, 15, 0) and not dk.clearable(nb, 15, 1)
+    assert not dk.clearable(nb, 15, 1)
     assert dk.clearable(nb, 15, 2)  # stronger, it comes back deeper
     assert not dk.all_cleared(nb)
 

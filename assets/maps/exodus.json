@@ -1,6 +1,4 @@
 {
-  "width": 64,
-  "height": 64,
   "tiles": [
     [
       1,
@@ -4462,6 +4460,5 @@
     "ALL MAY ENTER, NONE SHALL LEAVE",
     "",
     ""
-  ],
-  "source": "exodus.ult"
+  ]
 }

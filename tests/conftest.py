@@ -25,7 +25,7 @@ def pygame_setup():
 @pytest.fixture
 def asset_mgr():
     """Load AssetManager with standard assets."""
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am

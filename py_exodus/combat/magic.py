@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from py_exodus.audio import cue, spell_cast_sounds
 from py_exodus import debug
-from py_exodus.aura import AuraType
 from py_exodus.combat.resolver import (
     c64_rand_below,
     creature_wound_message,
@@ -67,7 +66,7 @@ class SpellResult:
     # wrong monster type, or past its per-battle latch's missed 50% roll,
     # is Failed() and the turn counts as spent). Only cast_spell's gates
     # BEFORE the effect (unknown spell, incapacitation,
-    # profession, missing direction, mana, used free spell, NEGATE aura,
+    # profession, missing direction, mana, used free spell,
     # location, restorative prevalidation) return executed=False — the
     # refusal happened BEFORE anything ran, so the caster stays active.
     executed: bool = True
@@ -341,17 +340,6 @@ def cast_spell(
         return SpellResult(
             success=False,
             message="M.P. TOO LOW!",
-            spell=resolved_spell,
-            executed=False,
-        )
-
-    # 7. NEGATE aura blocks all casting with mana unspent
-    aura = getattr(active_party, "aura", None)
-    if aura is not None and aura.get_type() == AuraType.NEGATE:
-        # REFUSED (Task 4): negation gate fires before the deduct.
-        return SpellResult(
-            success=False,
-            message="Spell is negated!",
             spell=resolved_spell,
             executed=False,
         )
@@ -650,7 +638,7 @@ def _apply_spell_effect(
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): the kill is level-
             # independent; each eligible undead dies on its own 75% roll
             # ((rnd)&0x03 != 0) via lethal damage against its CURRENT hp (the
-            # rolled per-battle HP can exceed basehp). Kills keep the
+            # HP are rolled per battle). Kills keep the
             # established death-pos/EXP path. (GBC battle.c:821-844,
             # 1043-1053,1225-1239; LW UltimaSpellCombat.c:192-268,475-495)
             for m in list(arena.monsters):
@@ -735,9 +723,8 @@ def _apply_spell_effect(
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): stop time lasts 20
         # rounds (GBC menucmd.c:1551 — amended 2026-11-14: 20 rounds per LW
         # UltimaSpellCombat.c:238 + NES Bank0F.asm:3329 agreement).
-        aura = getattr(party, "aura", None)
-        if aura is not None:
-            aura.set(AuraType.QUICKNESS, 20)
+        if party is not None:
+            party.time_stopped = 20
         return SpellResult(
             success=True,
             spell=spell,

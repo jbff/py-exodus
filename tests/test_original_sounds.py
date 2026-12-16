@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus import audio as sfx
 from py_exodus.audio import MUSIC_TRACKS, AudioManager, attack_sound, spell_cast_sounds, spell_sound
 from py_exodus.combat.magic import SpellResult
@@ -508,7 +509,7 @@ def _dungeon(tile, party, rng=None):
 
     dmap = DungeonMap(id=99, name="T", width=16, height=16, levels=8)
     dmap.tiles = [
-        [[DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.FLOOR
+        [[DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.NOTHING
           for x in range(16)] for y in range(16)]
         for _ in range(8)
     ]
@@ -572,7 +573,7 @@ def test_walking_the_dungeon_is_quiet_and_a_wall_buzzes(pygame_setup):
     $FF ($8CE1)."""
     from py_exodus.screens.dungeon_screen import DungeonScreen
 
-    dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
+    dmap = _dungeon(DungeonTile.NOTHING, _party()).dmap
     rec = Recorder()
     scr = DungeonScreen(party=_party(), dungeon_map=dmap, audio=rec, start_x=5,
                         start_y=5, start_z=0, start_dir=Direction.NORTH)
@@ -739,7 +740,7 @@ def test_the_whirlpool_sirens_and_the_far_shore_warbles(overworld):
     scr._play_overworld_music = lambda: None
     scr.autosave = lambda: None
     scr.party.transport = Transport.SHIP
-    scr.creatures = [{"tile_name": "whirlpool", "x": 49, "y": 35}]
+    scr.whirlpool = Whirlpool(49, 35)
     scr._check_whirlpool_engulf()
     assert rec.played == [sfx.SIREN, sfx.MOONGATE]
 
@@ -1011,7 +1012,7 @@ def test_no_ladder_is_invalid_cmd(pygame_setup):
     """INVALID CMD!: $FF ($8CFA)."""
     from py_exodus.screens.dungeon_screen import DungeonScreen
 
-    dmap = _dungeon(DungeonTile.FLOOR, _party()).dmap
+    dmap = _dungeon(DungeonTile.NOTHING, _party()).dmap
     rec = Recorder()
     scr = DungeonScreen(party=_party(), dungeon_map=dmap, audio=rec, start_x=5,
                         start_y=5, start_z=0, start_dir=Direction.NORTH)

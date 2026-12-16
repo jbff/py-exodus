@@ -11,7 +11,7 @@ from py_exodus.screens.overworld import OverworldScreen
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -178,12 +178,10 @@ def test_overworld_render_passes_slow_phase_for_gate_visibility(asset_mgr, party
     assert all(k.get("moon_phase") == ow.trammel_phase for k in calls)
 
 
-def test_ambrosia_whirlpool_routes_to_sosaria_coast(asset_mgr, party, monkeypatch):
-    """Stepping ONTO the Ambrosia whirlpool portal transports the
-    party to a random Sosaria coast tile (x=48..53, y=0..8) when no engulf
-    spot is recorded. Pressing E there goes to the portal's fixed
-    start (1,1) instead.
-    """
+def test_ambrosia_whirlpool_returns_to_the_engulf_square(asset_mgr, party, monkeypatch):
+    """Stepping ONTO the Ambrosia whirlpool portal takes the party back to
+    the square where the whirlpool took it."""
+    party.whirlpool_return = (50, 4)
     # Ambrosia map 13, whirlpool portal is at (32, 58)
     party.x = 32
     party.y = 57
@@ -197,9 +195,7 @@ def test_ambrosia_whirlpool_routes_to_sosaria_coast(asset_mgr, party, monkeypatc
 
     # Sail onto (32, 58): the step onto the portal is caught.
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
-    # Party should be in Sosaria (map_id 0) at the coast
-    assert 48 <= party.x <= 53
-    assert 0 <= party.y <= 8
+    assert (party.x, party.y) == (50, 4)
     assert ow.map_id == 0
 
 
@@ -222,13 +218,12 @@ def test_ambrosia_whirlpool_ship_sailing_exits_to_sosaria(asset_mgr, party):
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, unicode=""))
 
     assert ow.map_id == 0
-    assert 48 <= party.x <= 53
-    assert 0 <= party.y <= 8
+    assert (party.x, party.y) == (1, 1)  # no whirlpool brought it here
 
 
 def test_ambrosia_whirlpool_portal_e_fixed_start(asset_mgr, party):
     """Pressing E at Ambrosia's WHIRLPOOL portal uses the portal's fixed
-    startx/starty (maps.xml startx="1" starty="1")."""
+    start (1, 1)."""
     party.x = 32
     party.y = 58
     ow = OverworldScreen(party=party, map_id=13, asset_mgr=asset_mgr, start_x=32, start_y=58)
@@ -245,7 +240,7 @@ def test_ambrosia_whirlpool_portal_e_fixed_start(asset_mgr, party):
 class TestSkyStrip:
     """Top strip of the main pane: two moon-phase glyphs (Trammel
     and Felucca, clipped circle-with-shadow), the wind direction, and the
-    aura label when active. Hull stays in the stats panel.
+    TIME STOPPED while it is. Hull stays in the stats panel.
 
     Source rule: the phases are read from this screen's live counters
     (self.trammel_phase / self.felucca_phase — the same properties the
@@ -263,7 +258,6 @@ class TestSkyStrip:
         assert ow13.sky_strip_active is True
 
     def test_strip_texts_wind_and_moons(self, asset_mgr, party):
-        from py_exodus.aura import AuraType
         from py_exodus.screens.overworld import sky_strip_texts
 
         texts = sky_strip_texts(Direction.NORTH, 3, 0)
@@ -275,11 +269,8 @@ class TestSkyStrip:
         assert "EAST WIND" in sky_strip_texts(Direction.EAST, 1, 1)
         assert "WEST WIND" in sky_strip_texts(Direction.WEST, 7, 4)
 
-        # Aura label appears only when an aura is active.
-        assert "QUICKNESS" in sky_strip_texts(Direction.NORTH, 0, 0, aura=AuraType.QUICKNESS)
-        assert not any(
-            "QUICKNESS" in t for t in sky_strip_texts(Direction.NORTH, 0, 0, aura=AuraType.NONE)
-        )
+        assert "TIME STOPPED" in sky_strip_texts(Direction.NORTH, 0, 0, time_stopped=True)
+        assert "TIME STOPPED" not in sky_strip_texts(Direction.NORTH, 0, 0)
 
     def test_strip_reads_live_state_not_copies(self, asset_mgr, party, monkeypatch):
         ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, start_x=45, start_y=19)
@@ -363,22 +354,21 @@ class TestSkyStrip:
         ow = OverworldScreen(party=party, map_id=13, asset_mgr=asset_mgr, start_x=32, start_y=57)
         assert len(self._glyphs(ow, monkeypatch)) == 2
 
-    def test_sky_info_carries_wind_moons_and_aura(self, asset_mgr, party):
-        from py_exodus.aura import AuraType
+    def test_sky_info_carries_wind_moons_and_stopped_time(self, asset_mgr, party):
 
         ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, start_x=45, start_y=19)
         ow.moon_phase = 10
-        party.aura.set(AuraType.QUICKNESS, 10)
+        party.time_stopped = 10
         info = ow.sky_info()
         assert (info["trammel"], info["felucca"]) == (3, 2)
         assert info["wind"] == party.wind_direction
-        assert info["aura"] == AuraType.QUICKNESS
+        assert info["time_stopped"]
 
     def test_no_sky_in_combat(self, asset_mgr, party):
         from py_exodus.screens.combat_screen import CombatScreen
         from py_exodus.world.loader import MapLoader
 
-        cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+        cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
         assert not hasattr(CombatScreen(party=party, combat_map=cm, asset_mgr=asset_mgr), "sky_info")
 
 
@@ -404,8 +394,8 @@ class TestTownSkyStrip:
 class TestMoveDrivenMoons:
     """Moons advance ONLY on consumed turns — every 4th on the world surface
     maps (the overworld screen: Sosaria AND Ambrosia, the outdoor worlds),
-    every 16th otherwise (towns/dungeons) — and the QUICKNESS (stop-time)
-    aura freezes both the moon advance and food consumption."""
+    every 16th otherwise (towns/dungeons) — and stopped
+    time freezes both the moon advance and food consumption."""
 
 
     def _surface_ow(self, asset_mgr, party):
@@ -422,8 +412,6 @@ class TestMoveDrivenMoons:
         assert ow.moon_phase == 1
 
     def test_moon_phase_wraps_at_24(self, party):
-        from py_exodus.aura import Aura
-        party.aura = Aura()
         party.moon_phase = 23
         for _ in range(4):
             party.advance_moons()
@@ -463,11 +451,10 @@ class TestMoveDrivenMoons:
         """LairWare Routine6E35 (UltimaMisc.c:1357-1360): MoonGateUpdate runs
         before FinishAll, the only reader of gTimeNegate, so stopped time
         does not hold the moons (ledger T-13, user ruling 2026-11-25)."""
-        from py_exodus.aura import AuraType
 
         ow = self._surface_ow(asset_mgr, party)
         ow.moon_phase = 7
-        party.aura.set(AuraType.QUICKNESS, 4)
+        party.time_stopped = 4
         for _ in range(4):
             ow._finish_turn(None)
         assert ow.moon_phase == 8
@@ -475,13 +462,12 @@ class TestMoveDrivenMoons:
     def test_quickness_does_not_freeze_food(self, party):
         """LairWare: AgeChars runs before FinishAll (UltimaMisc.c:1372), so
         stopped time does not stop eating (ledger T-13)."""
-        from py_exodus.aura import AuraType
 
         m = party.members[0]
         m.food_tenths = 0  # the next Sosaria tick opens a ration
         food_before = m.food
 
-        party.aura.set(AuraType.QUICKNESS, 2)
+        party.time_stopped = 2
         party.end_turn(sosaria=True)
         assert m.food_tenths == 9
         assert m.food == food_before - 1
@@ -518,7 +504,7 @@ class TestPanelSkyEverywhere:
 
         ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr, start_x=45, start_y=19)
         ow.moon_phase = 10
-        cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+        cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
         cs = CombatScreen(party=party, combat_map=cm, asset_mgr=asset_mgr, return_screen=ow)
         sky = cs._panel_sky(ow)
         assert (sky["trammel"], sky["felucca"]) == (ow.trammel_phase, ow.felucca_phase)
@@ -528,7 +514,7 @@ class TestPanelSkyEverywhere:
         from py_exodus.screens.combat_screen import CombatScreen
         from py_exodus.world.loader import MapLoader
 
-        cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+        cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
         cs = CombatScreen(party=party, combat_map=cm, asset_mgr=asset_mgr)
         sky = cs._panel_sky(cs)
         assert sky is not None and sky["show_wind"] is False

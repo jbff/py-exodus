@@ -19,14 +19,12 @@
   {
    "index": 3,
    "name": "forest",
-   "rule": "brush",
-   "opaque": true
+   "rule": "brush"
   },
   {
    "index": 4,
    "name": "mountains",
-   "rule": "mountains",
-   "opaque": true
+   "rule": "mountains"
   },
   {
    "index": 5,
@@ -181,8 +179,7 @@
   {
    "index": 35,
    "name": "wall",
-   "rule": "walls",
-   "opaque": true
+   "rule": "walls"
   },
   {
    "index": 36,
@@ -312,7 +309,7 @@
   {
    "index": 61,
    "name": "fire",
-   "rule": "fire"
+   "rule": "none"
   },
   {
    "index": 62,
@@ -328,21 +325,6 @@
    "index": 100,
    "name": "locked_door",
    "rule": "locked_door"
-  },
-  {
-   "index": 101,
-   "name": "ankh",
-   "rule": "none"
-  },
-  {
-   "index": 102,
-   "name": "boulders",
-   "rule": "mountains"
-  },
-  {
-   "index": 103,
-   "name": "altar",
-   "rule": "none"
   }
  ]
 }

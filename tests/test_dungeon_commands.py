@@ -58,7 +58,7 @@ def make_dmap() -> DungeonMap:
                 if x == 0 or x == 15 or y == 0 or y == 15:
                     row.append(DungeonTile.WALL)
                 else:
-                    row.append(DungeonTile.FLOOR)
+                    row.append(DungeonTile.NOTHING)
             grid.append(row)
         tiles.append(grid)
     dmap.tiles = tiles
@@ -226,7 +226,7 @@ def test_dungeon_down_arrow_backsteps(pygame_setup):
 
 def test_dungeon_down_arrow_backstep_wraps(pygame_setup):
     dmap = make_dmap()
-    dmap.set_tile(15, 5, 0, DungeonTile.FLOOR)  # the wrapped target is open
+    dmap.set_tile(15, 5, 0, DungeonTile.NOTHING)  # the wrapped target is open
     scr = make_screen(dmap=dmap)
     scr.state.x, scr.state.y = 0, 5
     scr.state.z = 0

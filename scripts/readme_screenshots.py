@@ -112,10 +112,8 @@ def _play(am, seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
     from py_exodus.autoplay.controller import AutoPlayController
     from py_exodus.screens.overworld import OverworldScreen
     from py_exodus.state_machine import StateMachine
-    from py_exodus.world import tile_effects
 
     random.seed(seed)
-    tile_effects._rng.seed(seed)
     batch._seed_dungeon_rngs()
     party = batch.build_party()
     sm = StateMachine(asset_mgr=am, audio=None)

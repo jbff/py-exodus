@@ -256,9 +256,9 @@ class _FitSample:
 
 
 # The widest sky row: room for both moons (not drawn), the longest wind
-# and an aura chip.
+# and the Time Stopped chip.
 _FIT_SKY = {"trammel": None, "felucca": None, "wind": SimpleNamespace(name="NORTHWEST"),
-            "aura": SimpleNamespace(name="PROTECTION")}
+            "time_stopped": True}
 
 
 def _fit_key(party, rect) -> tuple:
@@ -612,9 +612,8 @@ class PartyPanel:
             wind = sky_wind_text(sky)
             if wind:
                 fl.text(f_body, wind, INK)
-            aura = sky.get("aura")
-            if aura is not None and getattr(aura, "name", "NONE") != "NONE":
-                fl.chip(f_body, aura.name.title(), GOLDEN)
+            if sky.get("time_stopped"):
+                fl.chip(f_body, "Time Stopped", GOLDEN)
 
     # The autoplay block's rows, on or off, used or not: its box keeps one
     # size, so nothing below it moves as the subgoal changes.

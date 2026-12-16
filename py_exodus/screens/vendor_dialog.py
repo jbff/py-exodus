@@ -41,7 +41,6 @@ class ConvState(enum.Enum):
     WAIT_PERFORM_SERVICE = enum.auto()
     WAIT_WHO_SERVICE = enum.auto()
     ANYTHING_ELSE = enum.auto()
-    FAREWELL = enum.auto()
     #: The visit is over and its last line printed.
     DONE = enum.auto()
 
@@ -123,7 +122,7 @@ class BaseVendorDialog:
 
     def _player(self):
         """The character who pays and receives."""
-        return getattr(self.member, "player", self.member)
+        return getattr(self.member, "character", self.member)
 
     def _note_line(self, kind: str, n: int) -> None:
         """A pub or oracle line bought, for the notebook

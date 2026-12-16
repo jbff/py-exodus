@@ -13,7 +13,7 @@ from py_exodus.world.loader import MapLoader
 
 @pytest.fixture
 def conflict_map(asset_mgr):
-    return MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    return MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
 
 
 class _Parent:

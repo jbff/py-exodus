@@ -15,7 +15,6 @@ Rows covered:
   (l) the combat strings.
 """
 import pytest
-from py_exodus.aura import AuraType
 from py_exodus.combat import arena as arena_mod
 from py_exodus.combat import resolver as resolver_mod
 from py_exodus.combat.arena import (
@@ -39,7 +38,6 @@ from py_exodus.constants import (
 from py_exodus.entities.defs import CreatureDef
 from py_exodus.entities.party import Party
 from py_exodus.entities.character import Character
-from py_exodus.world import tile_effects
 from py_exodus.world.loader import MapLoader
 from py_exodus.assets import AssetManager, TileDef
 
@@ -56,7 +54,7 @@ def build_party(count=1, hp=100, transport=None, **char_kwargs):
     return party
 
 
-def load_combat_map(asset_mgr, fname="CNFLCT_A.ULT"):
+def load_combat_map(asset_mgr, fname="cnflct_a.json"):
     return MapLoader(asset_mgr).load_conflict_map(fname)
 
 
@@ -101,12 +99,11 @@ def water_tile():
     return TileDef(
         index=2, name="water", rule="water",
         attribs=TileAttrib.UNWALKABLE | TileAttrib.SWIMMABLE | TileAttrib.SAILABLE,
-        combat_map_id=41,
     )
 
 
 def brush_tile():
-    return TileDef(index=3, name="brush", rule="brush", combat_map_id=34)
+    return TileDef(index=3, name="brush", rule="brush")
 
 
 from py_exodus.screens.overworld import get_combat_map_id
@@ -189,7 +186,7 @@ def test_monster_melee_poisons_per_gbc_rule(asset_mgr, monkeypatch):
     1-in-4 poison (GBC battle3.c:267-277)."""
     monkeypatch.setattr(resolver_mod, "lw_monster_hits", lambda *a, **k: True)
     monster = CombatMonster(
-        CreatureDef(id=17, name="Pincher", tile="pincher", basehp=48, poisons=True), 0, 0
+        CreatureDef(id=17, name="Pincher", tile="pincher", poisons=True), 0, 0
     )
     poisoned = 0
     for _ in range(200):
@@ -681,75 +678,6 @@ def test_advance_blocked_when_no_toward_direction_valid(asset_mgr, conflict_map,
     arena._execute_single_monster_ai(arena.monsters[0])
     assert (arena.monsters[0].x, arena.monsters[0].y) == (5, 8)
 
-# --- combat tile effects on player moves (checkTileAffects port) -------------
-
-
-def test_combat_move_applies_tile_effect_to_mover(asset_mgr, conflict_map, monkeypatch):
-    fire_tile = TileDef(index=8, name="firefield", rule="fire")
-
-    class FakeRng:
-        def randrange(self, n, *a):
-            return 0
-
-    monkeypatch.setattr(tile_effects, "_rng", FakeRng())
-    party = build_party()
-    hero = party.members[0]
-    arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
-    arena.player_positions[0] = (5, 6)
-    conflict_map.set_tile(5, 5, fire_tile)
-
-    res = arena.execute_player_action(0, Action.move(Direction.NORTH))
-    assert res.success
-    assert hero.hp == 100 - 50  # flat 50 (GBC funcs5.c:1287-1310)
-    assert not hero.is_dead()
-
-
-def test_combat_move_tile_effect_rolls_one_in_five_for_poison(asset_mgr, conflict_map, monkeypatch):
-    poison_tile = TileDef(index=9, name="poisonfield", rule="poison")
-
-    class NeverRng:
-        def randrange(self, n, *a):
-            return 1 if n > 1 else 0
-
-    monkeypatch.setattr(tile_effects, "_rng", NeverRng())
-    party = build_party()
-    hero = party.members[0]
-    arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
-    arena.player_positions[0] = (5, 6)
-    conflict_map.set_tile(5, 5, poison_tile)
-
-    res = arena.execute_player_action(0, Action.move(Direction.NORTH))
-    assert res.success
-    assert hero.hp == 100  # the 1-in-5 roll failed: no effect
-    assert hero.status != Status.POISONED
-
-
-def test_combat_tile_effect_wipe_raises_death_exception(asset_mgr, conflict_map, monkeypatch):
-    """A tile-effect wipe mid-move raises PartyDeathException: the burn goes
-    out as non-combat damage and the ARENA itself is aborted mid-move, not
-    marked as an in-combat defeat."""
-    fire_tile = TileDef(index=8, name="firefield", rule="fire")
-
-    class AlwaysRng:
-        def randrange(self, n, *a):
-            return 0
-
-    monkeypatch.setattr(tile_effects, "_rng", AlwaysRng())
-    party = Party()
-    hero = Character("Hero", "M", hp=1, max_hp=1)
-    party.add_member(hero)
-    arena = CombatArena(party, conflict_map, asset_mgr=asset_mgr, monster_count=1)
-    arena.player_positions[0] = (5, 6)
-    arena.monsters[0].x, arena.monsters[0].y = 0, 0  # far away
-    conflict_map.set_tile(5, 5, fire_tile)
-
-    from py_exodus.entities.party import PartyDeathException
-
-    with pytest.raises(PartyDeathException):
-        arena.execute_player_action(0, Action.move(Direction.NORTH))
-    assert hero.status == Status.DEAD
-
-
 # --- fix round 1 (row k): occupancy blocking --------------------------------
 
 
@@ -758,14 +686,12 @@ def test_monsters_converging_cannot_share_a_tile(asset_mgr, monkeypatch):
     monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 99)  # force ADVANCE
     party = build_party()
     arena = CombatArena(
-        party, load_combat_map(asset_mgr, "CNFLCT_G.ULT"),
+        party, load_combat_map(asset_mgr, "cnflct_g.json"),
         asset_mgr=asset_mgr, monster_count=2,
     )
     arena.player_positions[0] = (5, 5)
     arena.monsters[0].x, arena.monsters[0].y = 3, 5
     arena.monsters[1].x, arena.monsters[1].y = 7, 5
-    for m in arena.monsters:
-        m.basehp = 4  # 0 damage: the hero stays alive on the same tile
 
     for _ in range(4):
         for monster in list(arena.monsters):
@@ -783,7 +709,7 @@ def test_dead_member_tile_is_free_for_monsters(asset_mgr):
     dead = Character("Corpse", "M", hp=0, max_hp=100, status=Status.DEAD)
     party.add_member(dead)
 
-    cmap = load_combat_map(asset_mgr, "CNFLCT_G.ULT")
+    cmap = load_combat_map(asset_mgr, "cnflct_g.json")
     arena = CombatArena(party, cmap, asset_mgr=asset_mgr, monster_count=1)
     assert 1 not in arena.player_positions
     corpse_tile = cmap.player_starts[1]
@@ -798,7 +724,7 @@ def test_monster_step_never_lands_on_occupied_tile(asset_mgr, monkeypatch):
     tile."""
     monkeypatch.setattr(arena_mod.random, "randrange", lambda n: 0)
     party = build_party()
-    arena = CombatArena(party, load_combat_map(asset_mgr, "CNFLCT_G.ULT"),
+    arena = CombatArena(party, load_combat_map(asset_mgr, "cnflct_g.json"),
                         asset_mgr=asset_mgr, monster_count=2)
     arena.player_positions[0] = (5, 5)
     arena.monsters[0].x, arena.monsters[0].y = 5, 8
@@ -817,9 +743,9 @@ def test_monster_step_never_lands_on_occupied_tile(asset_mgr, monkeypatch):
 # attacker and the raw damage number are never printed.
 
 
-def _string_monster(name="Orc", basehp=48, exp=7, **extra):
+def _string_monster(name="Orc", exp=7):
     return CombatMonster(
-        CreatureDef(id=99, name=name, tile="orc", basehp=basehp, exp=exp),
+        CreatureDef(id=99, name=name, tile="orc", exp=exp),
         0,
         0,
     )
@@ -827,7 +753,7 @@ def _string_monster(name="Orc", basehp=48, exp=7, **extra):
 
 def test_hit_line_has_no_wound_levels(monkeypatch):
     """A landed blow prints the name and HIT! at any HP: no wound levels."""
-    m = _string_monster(name="Orc", basehp=48, exp=7)
+    m = _string_monster(name="Orc", exp=7)
     for hp, expected in [
         (48, "ORC\nHIT!"),
         (36, "ORC\nHIT!"),
@@ -847,7 +773,7 @@ def test_player_attack_kill_string(monkeypatch):
     invented)."""
     from py_exodus.combat.resolver import resolve_player_attack
 
-    m = _string_monster(name="Orc", basehp=8, exp=7)
+    m = _string_monster(name="Orc", exp=7)
     m.hp = 3
     hero = Character("Hero", "M", hp=100, max_hp=100)
     hero.dex = 30
@@ -887,7 +813,7 @@ def test_lord_british_is_hit_for_nothing(monkeypatch):
     from py_exodus.combat.resolver import resolve_player_attack
 
     lb = CombatMonster(
-        CreatureDef(id=98, name="Lord British", tile="lord_british", basehp=40, exp=10), 0, 0
+        CreatureDef(id=98, name="Lord British", tile="lord_british", exp=10), 0, 0
     )
     lb.hp = max_hp = 40
     hero = Character("Hero", "M", hp=100, max_hp=100)
@@ -948,7 +874,7 @@ def test_spell_hit_uses_wound_string(monkeypatch, asset_mgr, conflict_map):
 
     arena = CombatArena(build_party(1), conflict_map, asset_mgr=asset_mgr, monster_count=1)
     m = arena.monsters[0]
-    m.definition = CreatureDef(id=97, name="Orc", tile="orc", basehp=8, exp=7)
+    m.definition = CreatureDef(id=97, name="Orc", tile="orc", exp=7)
     m.exp = 7
     # The caster sits one tile below the monster: FULGAR (NORTH) rays it.
     arena.player_positions[0] = (m.x, m.y + 1)
@@ -1078,7 +1004,7 @@ def test_group_damage_spells_emit_per_kill_lines(asset_mgr, conflict_map, monkey
         m.name = f"Skeleton{idx}"
         m.exp = 12 + idx
         m.definition = CreatureDef(
-            id=2, name=f"Skeleton{idx}", tile="skeleton", basehp=48, hp=48, exp=12 + idx, undead=True
+            id=2, name=f"Skeleton{idx}", tile="skeleton", exp=12 + idx, undead=True
         )
     res_pontori = cast_spell(Spell.PONTORI, caster=cleric, arena=arena_p)
     assert res_pontori.success
@@ -1208,7 +1134,7 @@ def test_floor_and_grass_monsters_fight_on_their_own_arena_wherever_the_party_st
     on grass (G), before the party's tile is looked at. A party standing on a
     chest a beaten floor monster left in Castle Exodus fought the next floor
     monster on grass, where it showed (user report 2026-11-25)."""
-    chest = TileDef(index=36, name="chest", rule="chest", combat_map_id=37)
+    chest = TileDef(index=36, name="chest", rule="chest")
     game_map = _StubMap({(10, 10): chest, (11, 10): grass_tile()})
     floor = CreatureDef(id=3, name="Floor", tile="floor")
     grass = CreatureDef(id=1, name="Grass", tile="grass")

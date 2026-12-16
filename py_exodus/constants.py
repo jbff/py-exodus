@@ -93,30 +93,8 @@ class TileAttrib(IntFlag):
     CREATUREUNWALKABLE = 0x000002
     SWIMMABLE = 0x000004
     SAILABLE = 0x000008
-    UNFLYABLE = 0x000010
     RANGEATTACKOVER = 0x000020
-    CHEST = 0x000080
-    DISPELABLE = 0x000100
-    DOOR = 0x000200
-    HORSE = 0x000400
-    SHIP = 0x000800
-    REPLACEMENT = 0x002000
     SNAKE = 0x004000
-    LIVINGTHING = 0x008000
-    LOCKEDDOOR = 0x010000
-    SECRETDOOR = 0x040000
-
-
-class TileEffect(str, Enum):
-    """Tile-rule effects."""
-
-    NONE = "none"
-    FIRE = "fire"
-    POISON = "poison"
-    POISONFIELD = "poisonfield"
-    LAVA = "lava"
-    GREMLINS = "gremlins"
-    ELECTRICITY = "electricity"
 
 
 class Profession(str, Enum):
@@ -177,14 +155,6 @@ class Race(str, Enum):
     DWARF = "dwarf"
     BOBBIT = "bobbit"
     FUZZY = "fuzzy"
-
-    @classmethod
-    def _missing_(cls, value):
-        """Saves written before 2026-11-22 spell the race "bobit" (an old typo;
-        the game's name is Bobbit). Load them as BOBBIT."""
-        if isinstance(value, str) and value.strip().lower() == "bobit":
-            return cls.BOBBIT
-        return None
 
     @property
     def code(self) -> str:
@@ -320,11 +290,6 @@ class Spell(Enum):
         self.spell_type = spell_type
         self.castable_mask = castable_mask
         self.location_mask = location_mask
-
-    @property
-    def mp_cost(self) -> int:
-        """Alias for cost in magic points."""
-        return self.cost
 
     def can_cast(self, profession: Profession) -> bool:
         """Check if the profession can cast this spell."""

@@ -28,7 +28,6 @@ from py_exodus.autoplay.controller import AutoPlayController
 from py_exodus.constants import ArmorType, Transport, WeaponType
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from py_exodus.world import tile_effects
 
 SHIP = (31, 2)
 PIRATE = (32, 2)
@@ -70,7 +69,7 @@ def _seed90_state(pos=PARTY_AT, hp=HP, ship=True, pirate=PIRATE, food=293):
         party.dynamic_objects.append({"tile": "frigate", "x": SHIP[0], "y": SHIP[1]})
     ow.creatures = [
         c for c in ow.creatures
-        if c.get("tile_name") == "whirlpool" or _cheb((c["x"], c["y"]), pos) > 14
+        if _cheb((c["x"], c["y"]), pos) > 14
     ]
     if pirate is not None:
         ow.creatures.append(
@@ -92,10 +91,9 @@ _FRAMES_PER_STEP = 60
 def _run(seed, until, max_steps=80, warmup=None, on_step=None, **kw):
     """Drive the real loop from the seed-90 state until ``until(sm, party)``.
     ``warmup`` (a callable on the controller) runs first."""
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(seed)
-        tile_effects._rng.seed(seed)
         batch._seed_dungeon_rngs()
         sm, ow, party, ctrl = _seed90_state(**kw)
         if warmup is not None:
@@ -123,7 +121,6 @@ def _run(seed, until, max_steps=80, warmup=None, on_step=None, **kw):
         return sm, ow, party, ctrl, trail
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)
 
 
 def _aboard_or_in_town(sm, party):
@@ -273,10 +270,9 @@ def test_the_dash_leaves_a_frigate_the_trip_does_not_board_alone():
     """The dash walked to the nearest frigate (a pond's, (43, 38)) while the
     trip walked to its own at (6, 42); a chest pickup and the trip pulled
     back, ~12,000 steps between (43, 37) and (43, 38) until the party died."""
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(90)
-        tile_effects._rng.seed(90)
         batch._seed_dungeon_rngs()
         sm, ow, party, ctrl = _pond_state()
         trail = []
@@ -295,7 +291,6 @@ def test_the_dash_leaves_a_frigate_the_trip_does_not_board_alone():
             sm.update(batch.FRAME_DT)
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)
     tiles = [(x, y) for scr, x, y in trail if scr == "OverworldScreen"]
     paces = sum(1 for a, b in zip(tiles, tiles[1:]) if {a, b} == {(43, 37), (43, 38)})
     assert paces <= 4, trail

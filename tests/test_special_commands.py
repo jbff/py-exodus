@@ -60,11 +60,11 @@ import py_exodus.special_commands as special_commands
 
 
 FLOOR = TileDef(index=8, name="floor", rule="floors")
-DOOR = TileDef(index=35, name="door", rule="door", attribs=TileAttrib.DOOR)
+DOOR = TileDef(index=35, name="door", rule="door")
 LOCKED_DOOR = TileDef(
-    index=100, name="locked_door", rule="locked_door", attribs=TileAttrib.LOCKEDDOOR
+    index=100, name="locked_door", rule="locked_door"
 )
-CHEST = TileDef(index=9, name="chest", rule="chest", attribs=TileAttrib.CHEST)
+CHEST = TileDef(index=9, name="chest", rule="chest")
 
 
 def make_map(map_type=MapType.CITY, map_id=1, width=64, height=64, npcs=None):
@@ -104,7 +104,7 @@ def make_dungeon():
             [
                 DungeonTile.WALL
                 if x in (0, 7) or y in (0, 7)
-                else DungeonTile.FLOOR
+                else DungeonTile.NOTHING
                 for x in range(8)
             ]
             for y in range(8)

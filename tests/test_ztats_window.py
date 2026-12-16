@@ -139,8 +139,8 @@ def test_spell_chips_lit_dim_and_off():
     assert [s.code for s, _ in spells] == list("ABCDEFGHIJKLMNOP")
 
 
-def _states(m, map_type=None, negated=False):
-    return {s: st for _, spells in zv.spell_books(m, map_type, negated) for s, st in spells}
+def _states(m, map_type=None):
+    return {s: st for _, spells in zv.spell_books(m, map_type) for s, st in spells}
 
 
 def test_pontori_lit_in_combat_not_on_sosaria():
@@ -166,10 +166,6 @@ def test_dead_caster_chips_never_lit(status):
     m.status = status
     for place in (MapType.WORLD, MapType.CITY, MapType.DUNGEON, MapType.COMBAT):
         assert "lit" not in _states(m, place).values()
-
-
-def test_negate_aura_unlights_every_chip():
-    assert "lit" not in _states(cleric(), MapType.COMBAT, negated=True).values()
 
 
 def test_spell_books_by_class():
@@ -304,7 +300,6 @@ def test_screen_passes_its_place_to_the_spell_chips(pygame_setup, asset_mgr, mon
         show_ztats(screen.text_log, screen.stats_panel, screen.party, 1)
         screen.render(pygame.Surface((960, 600)))
         assert seen["map_type"] is place
-        assert seen["negated"] is False
 
 
 def test_autoplay_leaves_an_open_ztats_window(pygame_setup, asset_mgr):

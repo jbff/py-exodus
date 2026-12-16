@@ -403,13 +403,3 @@ class TestScreenTickRouting:
         assert m.mp == 3
 
 
-def test_old_saves_load_their_food_pool_as_tenths():
-    """Saves from before 2026-12-05 held a 396-point pool eaten 40 a tick
-    (`submorsels`); its whole tenths carry over, at most 9."""
-    base = Character(name="Hero").to_dict()
-    assert "food_tenths" in base and "submorsels" not in base
-    del base["food_tenths"]
-    for pool, tenths in ((400, 9), (396, 9), (360, 9), (359, 8), (39, 0), (0, 0)):
-        assert Character.from_dict({**base, "submorsels": pool}).food_tenths == tenths
-    assert Character.from_dict(base).food_tenths == 0
-    assert Character.from_dict({**base, "food_tenths": 4}).food_tenths == 4

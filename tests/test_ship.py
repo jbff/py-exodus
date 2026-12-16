@@ -16,7 +16,7 @@ from py_exodus.screens.overworld import OverworldScreen
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -253,9 +253,8 @@ class TestFrigateRendering:
         rect = pygame.Rect(half * tile_size, half * tile_size, tile_size, tile_size)
         return pygame.image.tobytes(surface.subsurface(rect), "RGBA")
 
-    @pytest.mark.parametrize("heading", list(Direction)[:4])
-    def test_frigate_twiddles_its_flag_whatever_the_heading(
-        self, overworld, sample_party, asset_mgr, monkeypatch, heading
+    def test_frigate_twiddles_its_flag(
+        self, overworld, sample_party, asset_mgr, monkeypatch
     ):
         from py_exodus.ui.renderer import WorldRenderer
 
@@ -270,7 +269,7 @@ class TestFrigateRendering:
             renderer.render_viewport(
                 surf, overworld.game_map, center_x=sample_party.x,
                 center_y=sample_party.y, anim_frame=anim_frame,
-                party=sample_party, heading=heading,
+                party=sample_party,
             )
             shots.append(self._center_tile_bytes(surf))
         assert shots[0] != shots[1] and shots[0] == shots[2]
@@ -283,7 +282,7 @@ class TestFrigateNoStacking:
         from py_exodus.combat.arena import CombatArena
         from py_exodus.world.loader import MapLoader
 
-        combat_map = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+        combat_map = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
         sample_party.x, sample_party.y = 46, 18
         sample_party.dynamic_objects.append({"tile": "frigate", "x": 46, "y": 18})
 

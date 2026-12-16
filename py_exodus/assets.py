@@ -8,12 +8,11 @@ from pathlib import Path
 
 import pygame
 
-from py_exodus.constants import TILE_SIZE, TileAttrib, TileEffect
+from py_exodus.constants import TILE_SIZE, TileAttrib
 from py_exodus.entities.defs import (
     ArmorDef,
     CaseInsensitiveDict,
     CreatureDef,
-    LabelDef,
     MapDef,
     MoongateDef,
     PortalDef,
@@ -116,7 +115,7 @@ MAP_ID_TO_LABEL: dict[int, str] = {
     58: "Shrine of Strength",
 }
 
-# Rule attributes mapping from XML rule string to TileAttrib IntFlag
+# What each tile rule (data/tiles.json) allows
 RULE_ATTRIBS: dict[str, TileAttrib] = {
     "none": TileAttrib.NONE,
     "water": (
@@ -125,102 +124,28 @@ RULE_ATTRIBS: dict[str, TileAttrib] = {
         | TileAttrib.SAILABLE
         | TileAttrib.RANGEATTACKOVER
     ),
-    "shallows": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.SWIMMABLE
-        | TileAttrib.RANGEATTACKOVER
-    ),
-    "swamp": TileAttrib.NONE,
-    "grass": TileAttrib.REPLACEMENT,
+    "grass": TileAttrib.NONE,
     "brush": TileAttrib.NONE,
-    "hills": TileAttrib.NONE,
-    "mountains": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.UNFLYABLE
-        | TileAttrib.CREATUREUNWALKABLE
-    ),
-    "lcb": TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE,
-    "lcb_entrance": TileAttrib.CREATUREUNWALKABLE,
-    "ship": TileAttrib.SHIP | TileAttrib.CREATUREUNWALKABLE,
-    "horse": TileAttrib.HORSE | TileAttrib.CREATUREUNWALKABLE,
-    "floors": TileAttrib.REPLACEMENT,
-    "person": TileAttrib.LIVINGTHING | TileAttrib.UNWALKABLE,
-    "merchant": TileAttrib.LIVINGTHING | TileAttrib.UNWALKABLE,
+    "mountains": TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE,
+    "ship": TileAttrib.CREATUREUNWALKABLE,
+    "horse": TileAttrib.CREATUREUNWALKABLE,
+    "floors": TileAttrib.NONE,
+    "person": TileAttrib.UNWALKABLE,
+    "merchant": TileAttrib.UNWALKABLE,
     "solid": TileAttrib.UNWALKABLE | TileAttrib.RANGEATTACKOVER,
-    "walls": TileAttrib.UNWALKABLE | TileAttrib.UNFLYABLE,
-    "locked_door": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.LOCKEDDOOR
-        | TileAttrib.CREATUREUNWALKABLE
-        | TileAttrib.UNFLYABLE
-    ),
-    "door": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.DOOR
-        | TileAttrib.CREATUREUNWALKABLE
-        | TileAttrib.UNFLYABLE
-    ),
-    "secret_door": (
-        TileAttrib.SECRETDOOR
-        | TileAttrib.CREATUREUNWALKABLE
-        | TileAttrib.UNFLYABLE
-    ),
-    "chest": TileAttrib.CHEST,
-    "poison": TileAttrib.DISPELABLE,
-    "energy": (
-        TileAttrib.DISPELABLE
-        | TileAttrib.UNFLYABLE
-        | TileAttrib.UNWALKABLE
-        | TileAttrib.CREATUREUNWALKABLE
-    ),
-    "fire": TileAttrib.DISPELABLE,
-    "lava": TileAttrib.REPLACEMENT,
-    "signs": (
-        TileAttrib.UNWALKABLE
-        | TileAttrib.UNFLYABLE
-        | TileAttrib.RANGEATTACKOVER
-    ),
-    "spacers": TileAttrib.UNWALKABLE | TileAttrib.RANGEATTACKOVER,
+    "walls": TileAttrib.UNWALKABLE,
+    "locked_door": TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE,
+    "chest": TileAttrib.NONE,
+    "energy": TileAttrib.UNWALKABLE | TileAttrib.CREATUREUNWALKABLE,
+    "lava": TileAttrib.NONE,
+    "signs": TileAttrib.UNWALKABLE | TileAttrib.RANGEATTACKOVER,
     "snake": (
         TileAttrib.SNAKE
         | TileAttrib.UNWALKABLE
         | TileAttrib.SWIMMABLE
         | TileAttrib.SAILABLE
     ),
-    "monster": TileAttrib.LIVINGTHING | TileAttrib.UNWALKABLE,
-}
-
-# Rule effects.
-RULE_EFFECTS: dict[str, TileEffect] = {
-    "swamp": TileEffect.POISON,
-    "poison": TileEffect.POISON,
-    "energy": TileEffect.ELECTRICITY,
-    "fire": TileEffect.FIRE,
-    "lava": TileEffect.LAVA,
-}
-
-# Tile name to combat map ID mapping
-TILE_COMBAT_MAP_IDS: dict[str, int] = {
-    "water": 41,       # CONFLICT_BOTH_SHIPS
-    "sea": 41,         # CONFLICT_BOTH_SHIPS
-    "horse": 37,       # CONFLICT_GRASS
-    "grass": 37,       # CONFLICT_GRASS
-    "moongate": 37,    # CONFLICT_GRASS
-    "brush": 34,       # CONFLICT_GRASS_BRUSH
-    "shrine": 34,      # CONFLICT_GRASS_BRUSH
-    "forest": 36,      # CONFLICT_GRASS_FOREST
-    "dungeon": 35,     # CONFLICT_BRICK_FLOOR
-    "city": 35,        # CONFLICT_BRICK_FLOOR
-    "castle": 35,      # CONFLICT_BRICK_FLOOR
-    "towne": 35,       # CONFLICT_BRICK_FLOOR
-    "lcb_entrance": 35,# CONFLICT_BRICK_FLOOR
-    "chest": 35,       # CONFLICT_BRICK_FLOOR
-    "floor": 35,       # CONFLICT_BRICK_FLOOR
-    "door": 35,        # CONFLICT_BRICK_FLOOR
-    "secret_door": 35, # CONFLICT_BRICK_FLOOR
-    "locked_door": 35, # CONFLICT_BRICK_FLOOR
-    "energy_field": 35,# CONFLICT_BRICK_FLOOR
-    "lava": 35,        # CONFLICT_BRICK_FLOOR
+    "monster": TileAttrib.UNWALKABLE,
 }
 
 
@@ -228,10 +153,8 @@ TILE_COMBAT_MAP_IDS: dict[str, int] = {
 # autoplay's path search, where IntFlag's own ``&`` took a quarter of a
 # headless batch's time (profile 2026-12-07).
 _UNWALKABLE = int(TileAttrib.UNWALKABLE)
-_LIVINGTHING = int(TileAttrib.LIVINGTHING)
 _SWIMMABLE = int(TileAttrib.SWIMMABLE)
 _SAILABLE = int(TileAttrib.SAILABLE)
-_DISPELABLE = int(TileAttrib.DISPELABLE)
 
 
 @dataclass
@@ -241,15 +164,7 @@ class TileDef:
     index: int
     name: str
     rule: str = "none"
-    opaque: bool = False
     attribs: TileAttrib = TileAttrib.NONE
-    combat_map_id: int = 37
-    combat_map_fname: str = "cnflct_g.json"
-
-    @property
-    def combat_map(self) -> int:
-        """Alias for combat_map_id."""
-        return self.combat_map_id
 
     @property
     def walkable(self) -> bool:
@@ -257,35 +172,24 @@ class TileDef:
         return not bool(int(self.attribs) & _UNWALKABLE)
 
     @property
-    def living(self) -> bool:
-        """Check if tile represents a living creature or person."""
-        return bool(int(self.attribs) & _LIVINGTHING)
-
-    @property
     def swimmable(self) -> bool:
         """Check if tile is water/swimmable."""
         return bool(int(self.attribs) & _SWIMMABLE)
+
+    @property
+    def burns(self) -> bool:
+        """Lava: 50 to each living member without the Mark of Fire."""
+        return self.rule == "lava"
 
     @property
     def sailable(self) -> bool:
         """Check if tile can be sailed on with a ship."""
         return bool(int(self.attribs) & _SAILABLE)
 
-    @property
-    def dispelable(self) -> bool:
-        """Check if tile is a field a Mark of Force can open passage through."""
-        return bool(int(self.attribs) & _DISPELABLE)
-
-    @property
-    def effect(self) -> TileEffect:
-        """Rule effect."""
-        return RULE_EFFECTS.get(self.rule, TileEffect.NONE)
-
-
 ENTITY_TILES: set[str] = {
     "fighter", "cleric", "wizard", "thief", "ranger", "guard", "jester", "merchant", "lord_british",
     "orc", "skeleton", "giant", "daemon", "pincher", "dragon", "balron", "pirate", "serpent", "squid",
-    "horse", "frigate", "chest", "whirlpool", "moongate", "corpse", "magic", "fire",
+    "horse", "frigate", "chest", "whirlpool", "moongate", "magic", "fire",
 }
 
 
@@ -413,23 +317,6 @@ def load_image_surface(path: Path | str) -> pygame.Surface:
         return pygame.image.load(str(path))
 
 
-def _parse_bool(val: str | None, default: bool = False) -> bool:
-    """Parse boolean from XML attribute string."""
-    if val is None:
-        return default
-    return val.strip().lower() in ("true", "1", "yes")
-
-
-def _parse_int(val: str | None, default: int = 0) -> int:
-    """Parse integer from XML attribute string safely."""
-    if val is None or not val.strip():
-        return default
-    try:
-        return int(val.strip())
-    except ValueError:
-        return default
-
-
 class AssetManager:
     """Central asset manager for Ultima III assets, tilesets, and definitions."""
 
@@ -457,12 +344,12 @@ class AssetManager:
         # Keyed copies of solid sprites, for views outside the map
         # (overlay_sprite).
         self._overlay: dict[tuple[str, int], pygame.Surface] = {}
-        # Lower-case names of the sprites (ENTITY_TILES and their aliases).
-        self._sprite_names: set[str] = set(ENTITY_TILES) | {"troll", "avatar", "player"}
+        # Lower-case names of the sprites (ENTITY_TILES).
+        self._sprite_names: set[str] = set(ENTITY_TILES)
         self.tile_defs: dict[int, TileDef] = {}
         self.tile_defs_by_name: dict[str, TileDef] = {}
 
-        # XML entity, equipment, vendor, and map definitions
+        # Creatures, gear, shops and maps
         self.creatures: dict[str, CreatureDef] = CaseInsensitiveDict()
         self.weapons: dict[str, WeaponDef] = CaseInsensitiveDict()
         self.armors: dict[str, ArmorDef] = CaseInsensitiveDict()
@@ -472,7 +359,7 @@ class AssetManager:
 
     @classmethod
     def _resolve_assets_dir(cls, custom_path: str | Path | None = None) -> Path:
-        """Find the root assets directory across repo and runtime layouts."""
+        """Find the root assets directory in the repo or a packaged build."""
         candidates: list[Path] = []
         if custom_path:
             candidates.append(Path(custom_path))
@@ -485,9 +372,7 @@ class AssetManager:
             # the package; never pick up an unrelated assets/ from the cwd.
             candidates.append(repo_root / "assets")
         candidates.extend([
-            cwd / "src/main/resources/assets",
             cwd / "assets",
-            repo_root / "src/main/resources/assets",
             repo_root / "assets",
         ])
 
@@ -496,7 +381,7 @@ class AssetManager:
                 return candidate.resolve()
 
         # Fallback to custom_path or default
-        return Path(custom_path or "src/main/resources/assets").resolve()
+        return Path(custom_path or "assets").resolve()
 
     def resolve_path(self, *parts: str | Path) -> Path:
         """Resolve a path relative to assets_dir case-insensitively and normalized."""
@@ -650,23 +535,15 @@ class AssetManager:
             index = int(row["index"])
             name = row.get("name", "")
             rule = row.get("rule", "none")
-            opaque = bool(row.get("opaque", False))
 
             # Derive attributes from rule
             attribs = RULE_ATTRIBS.get(rule.lower(), TileAttrib.NONE)
-
-            # Derive combat map association
-            combat_map_id = TILE_COMBAT_MAP_IDS.get(name.lower(), 37)
-            combat_map_fname = COMBAT_MAPS.get(combat_map_id, "cnflct_g.json")
 
             tile_def = TileDef(
                 index=index,
                 name=name,
                 rule=rule,
-                opaque=opaque,
                 attribs=attribs,
-                combat_map_id=combat_map_id,
-                combat_map_fname=combat_map_fname,
             )
 
             self.tile_defs[index] = tile_def
@@ -678,15 +555,7 @@ class AssetManager:
             self.load_tiles()
 
         if name not in self.tiles:
-            aliases = {
-                "troll": "giant",
-                "avatar": "ranger",
-                "player": "ranger",
-            }
-            if name.lower() in aliases and aliases[name.lower()] in self.tiles:
-                name = aliases[name.lower()]
-            else:
-                raise KeyError(f"Tile name '{name}' not found in loaded texture atlas.")
+            raise KeyError(f"Tile name '{name}' not found in the tile set.")
 
         frames = self.tiles[name]
         if not frames:
@@ -748,13 +617,10 @@ class AssetManager:
                 id=int(row["id"]),
                 name=row.get("name", ""),
                 tile=row.get("tile", ""),
-                basehp=int(row.get("basehp", 48)),
-                hp=int(row.get("hp", row.get("basehp", 48))),
+                hp=int(row.get("hp", 0)),
                 exp=int(row.get("exp", 0)),
-                wont_attack=bool(row.get("wont_attack", False)),
                 no_chest=bool(row.get("no_chest", False)),
                 poisons=bool(row.get("poisons", False)),
-                can_move_onto_avatar=bool(row.get("can_move_onto_avatar", False)),
                 undead=bool(row.get("undead", False)),
                 sails=bool(row.get("sails", False)),
                 swims=bool(row.get("swims", False)),
@@ -792,28 +658,18 @@ class AssetManager:
                 id=int(row["id"]),
                 map_type=row.get("type", "world"),
                 fname=row.get("fname", ""),
-                width=int(row.get("width", 64)),
-                height=int(row.get("height", 64)),
-                levels=int(row.get("levels", 1)),
                 border_behavior=row.get("border_behavior", "exit"),
-                music=row.get("music", ""),
-                no_line_of_sight=bool(row.get("no_line_of_sight", False)),
-                tileset=row.get("tileset", "base"),
                 portals=[
                     PortalDef(
-                        x=p["x"], y=p["y"], dest_map_id=p["dest"], z=p.get("z", 0),
+                        x=p["x"], y=p["y"], dest_map_id=p["dest"],
                         start_x=p.get("start_x", 0), start_y=p.get("start_y", 0),
-                        name=p.get("name"), message=p.get("message"), transport=p.get("transport"),
+                        name=p.get("name"),
                     )
                     for p in row.get("portals", ())
                 ],
                 moongates=[
                     MoongateDef(name=g.get("name", ""), phase=g["phase"], x=g["x"], y=g["y"])
                     for g in row.get("moongates", ())
-                ],
-                labels=[
-                    LabelDef(name=lb.get("name", ""), x=lb["x"], y=lb["y"], z=lb.get("z", 0))
-                    for lb in row.get("labels", ())
                 ],
             )
             self.map_defs[m_def.id] = m_def
@@ -844,7 +700,7 @@ class AssetManager:
             for row in cls["shops"]:
                 v = VendorDef(
                     id=row["town"],
-                    vendor_type=row.get("type", class_type),
+                    vendor_type=class_type,
                     start_x=int(row["x"]),
                     start_y=int(row["y"]),
                     items=[self._shop_item(r, class_type) for r in row["items"]] if "items" in row else list(catalog),

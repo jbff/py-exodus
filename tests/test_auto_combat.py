@@ -6,7 +6,6 @@ import pygame
 import pytest
 
 from py_exodus.assets import AssetManager
-from py_exodus.aura import AuraType
 from py_exodus.combat.arena import ActionType, CombatArena
 from py_exodus.combat.auto_combat import choose_auto_combat_action
 from py_exodus.constants import Direction, Profession, Race, Spell, Status, TileAttrib, WeaponType
@@ -19,7 +18,7 @@ from py_exodus.world.map import ConflictMap
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -28,7 +27,7 @@ def asset_mgr():
 @pytest.fixture
 def conflict_map(asset_mgr):
     loader = MapLoader(asset_mgr)
-    return loader.load_conflict_map("CNFLCT_A.ULT")
+    return loader.load_conflict_map("cnflct_a.json")
 
 
 def _open_arena(
@@ -259,7 +258,7 @@ def _caster_arena(
     return arena
 
 
-def test_wizard_casts_repond_against_orcs_and_respects_free_flag_and_negate():
+def test_wizard_casts_repond_against_orcs_and_respects_the_latch():
     arena = _caster_arena(Profession.WIZARD, mp=0, creature_tile="orc", monster_count=1)
     arena.monsters[0].x = 5
     arena.monsters[0].y = 2
@@ -273,11 +272,6 @@ def test_wizard_casts_repond_against_orcs_and_respects_free_flag_and_negate():
     action = choose_auto_combat_action(arena, 0)
     assert action.spell != Spell.REPOND
 
-    # Latch clear, activate NEGATE aura -> does not cast any spell
-    arena.repond_latch = False
-    arena.party.aura.set(AuraType.NEGATE, 5)
-    action = choose_auto_combat_action(arena, 0)
-    assert action.type != ActionType.CAST
 
 
 def test_cleric_casts_pontori_against_skeletons():

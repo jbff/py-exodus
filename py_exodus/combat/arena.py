@@ -6,14 +6,12 @@ from enum import Enum
 import random
 from typing import TYPE_CHECKING, Any
 
-from py_exodus.aura import AuraType
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
     ArmorType,
     Direction,
     Status,
     TileAttrib,
-    TileEffect,
     Transport,
     WeaponType,
 )
@@ -28,7 +26,6 @@ from py_exodus.combat.resolver import (
     try_monster_magic_poke,
 )
 from py_exodus.entities.defs import CreatureDef
-from py_exodus.world.tile_effects import apply_effect_rolled
 from py_exodus.entities.party import PartyDeathException
 
 if TYPE_CHECKING:
@@ -57,8 +54,6 @@ class ActionType(str, Enum):
     PASS = "pass"
     CAST = "cast"
     READY = "ready"
-    WEAR = "wear"
-    USE = "use"
 
 
 @dataclass
@@ -166,14 +161,12 @@ class CombatMonster:
         self.name = definition.name or definition.tile.capitalize()
         self.tile = definition.tile
         self.variant = 0  # LairWare VARMON: 0 plain, 1/2 named variant
-        self.basehp = definition.basehp if definition.basehp > 0 else 48
         # Per-battle HP, the C64's way ($7F2D-$7F3B): rand(monhpstart[
         # ($4E >> 1) & 0x0F]) | 0x0F, the roll 0..cap-1, so a $20 type tops
         # out at 31 and an orc ($30) at 47 (LairWare's RandNum(0, cap)
-        # reaches 47 and 63; user ruling 2026-12-02), in place of
-        # data/creatures.json basehp (ledger B-10). A fixed hp set explicitly on
-        # the CreatureDef (hp != basehp) is still honored.
-        if definition.hp > 0 and definition.hp != self.basehp:
+        # reaches 47 and 63; user ruling 2026-12-02; ledger B-10). A fixed hp
+        # set on the CreatureDef is honored.
+        if definition.hp > 0:
             self.hp = definition.hp
         else:
             # c64_rand_below draws with randint, not randrange: the
@@ -191,12 +184,6 @@ class CombatMonster:
     @property
     def is_dead(self) -> bool:
         return self.hp <= 0 or self.fled
-
-    @property
-    def nochest(self) -> bool:
-        return self.no_chest
-
-
 
     def take_damage(self, amount: int) -> int:
         self.hp = max(0, self.hp - amount)
@@ -323,7 +310,6 @@ class CombatArena:
             return str(arena.monsters[0].name).upper()
         return str(getattr(arena.creature_def, "name", arena.creature_tile)).upper()
 
-
     # --- Setup & Spawning ---
 
     def _resolve_creature_def(self, creature_tile: str) -> CreatureDef:
@@ -340,8 +326,6 @@ class CombatArena:
                 id=1,
                 name=creature_tile.capitalize(),
                 tile=creature_tile,
-                basehp=48,
-                hp=48,
                 exp=5,
             )
         return c_def
@@ -429,7 +413,6 @@ class CombatArena:
         return True
 
     # --- Player Turn Execution ---
-
 
     def execute_player_action(
         self, member_idx: int, action: Action | ActionType | Direction | str
@@ -569,36 +552,11 @@ class CombatArena:
         member.x = nx
         member.y = ny
 
-        # The moved-onto tile's rule effect rolls for the MOVER alone.
-        if tile is not None:
-            effect = getattr(tile, "effect", TileEffect.NONE)
-            self._check_tile_affects(member, effect)
-
         return ActionResult(
             success=True,
             action=action,
             message=dir_val.name.capitalize(),  # C64 "North" ($803C-$806E)
         )
-
-    def _check_tile_affects(self, member: PartyMember, effect: TileEffect) -> None:
-        """The moved-onto tile's effect, rolled for the mover alone.
-
-        The roll — LAVA/FIRE/GREMLINS 1-in-2, POISON/POISONFIELD 1-in-5,
-        ELECTRICITY unconditional — lives in
-        ``tile_effects.apply_effect_rolled``; the mover-only roster view routes
-        it to the one member that entered the tile. A wipe raises
-        ``PartyDeathException``; CombatScreen catches and converts it.
-        """
-        if effect == TileEffect.NONE:
-            return
-
-        class _MoverRoster:
-            """View of just the mover, for the apply_effect_rolled roll."""
-
-            def __init__(self, target: PartyMember) -> None:
-                self.members = [target]
-
-        apply_effect_rolled(_MoverRoster(member), effect)
 
     def _handle_player_attack(
         self, member_idx: int, member: PartyMember, cur_pos: tuple[int, int], action: Action
@@ -662,7 +620,7 @@ class CombatArena:
                 message = attack_res.message
             elif target_monster is not None:
                 attack_res = resolve_player_attack(
-                    character=member.player,
+                    character=member.character,
                     weapon_def=weapon_def,
                     target_monster=target_monster,
                     distance=dist,
@@ -707,7 +665,7 @@ class CombatArena:
                 message = attack_res.message
             elif target_monster is not None:
                 attack_res = resolve_player_attack(
-                    character=member.player,
+                    character=member.character,
                     weapon_def=weapon_def,
                     target_monster=target_monster,
                     distance=1,
@@ -780,7 +738,7 @@ class CombatArena:
         )
         # Executed-vs-refusal rule (2026-11-14): a refusal BEFORE the spell
         # runs (bad target/direction, out of mana, a used free spell, the
-        # NEGATE aura) never consumes the turn — the caster REMAINS ACTIVE.
+        # bad target) never consumes the turn — the caster REMAINS ACTIVE.
         # But an EXECUTED failure consumes: a Repond or Pontori cast that
         # fails in its effect (wrong monster type, or the per-battle latch's
         # missed 50% roll, LairWare UltimaSpellCombat.c:190-199, 248-265)
@@ -841,26 +799,24 @@ class CombatArena:
     def execute_monster_turns(self) -> list[MonsterTurnResult]:
         """Execute turn for each active monster and check win/loss.
 
-        The aura passes a turn every round and a live QUICKNESS aura skips
-        the monsters' actions entirely, silently. The round ends
+        While time is stopped the monsters' actions are skipped, silently,
+        and the count drops by one a round. The round ends
         back at LairWare's combatstart, AgeChars (``_age_round``).
         """
         if self.is_finished:
             return []
 
-        aura = getattr(self.party, "aura", None)
-        if aura is not None:
+        if self.party.time_stopped:
             # LairWare UltimaSpellCombat.c:1102-1105: `if (gTimeNegate != 0)
             # { gTimeNegate--; goto combatstart; }` - the count is tested
             # before it drops, so a stop of N skips N monster phases.
-            stopped = aura.get_type() == AuraType.QUICKNESS and aura.is_active()
-            aura.pass_turn()
+            self.party.time_stopped -= 1
             # USER-DIRECTED GBC-RULES DEVIATION (ruled item 16, 2026-11-14,
-            # both referees): the QUICKNESS aura has NO effect during combat
-            # on the EXODUS map — stop time does not function on the Castle of
+            # both referees): stopped time has NO effect during combat
+            # on the EXODUS map — it does not function on the Castle of
             # Death, so the creature phase runs (GBC ult3.c:1024-1034; LW
-            # UltimaSpellCombat.c:1082,1102-1105). The aura still ticks down.
-            if stopped and not self._is_exodus_map():
+            # UltimaSpellCombat.c:1082,1102-1105). The count still drops.
+            if not self._is_exodus_map():
                 # The monster phase is skipped outright — no movement, no attack.
                 self._evaluate_party_status()
                 if len(self.monsters) == 0 and not self.is_finished:
@@ -921,11 +877,6 @@ class CombatArena:
         - Otherwise the monster steps toward its target (``monlb``), or
           stays when no member can be reached.
         """
-        aura = getattr(self.party, "aura", None)
-        # A JINX aura leaves no targetable member (batch P owns the spell).
-        if aura is not None and aura.get_type() == AuraType.JINX:
-            return None
-
         from_pos = (monster.x, monster.y)
         target_idx, close, step, heading = self._figure_new_mon_position(monster)
 
@@ -1201,10 +1152,10 @@ class CombatArena:
         1357), so it is there however the fight ends."""
         self._reward_placed = True
         # A battle drops a chest on the ENCOUNTER CREATURE's overworld tile
-        # unless the creature has nochest or that tile's rule is unwalkable; a
+        # unless the creature has no_chest or that tile's rule is unwalkable; a
         # defeated pirate leaves a boardable frigate on the creature's tile
         # instead.
-        is_nochest = getattr(self.creature_def, "no_chest", False) or getattr(self.creature_def, "nochest", False)
+        is_nochest = getattr(self.creature_def, "no_chest", False)
         is_pirate = str(self.creature_tile).lower() == "pirate" or (
             self.creature_def is not None and getattr(self.creature_def, "name", "").lower() == "pirate"
         )
@@ -1254,9 +1205,7 @@ class CombatArena:
         self.is_defeat = False
         # LairWare Victory (UltimaSpellCombat.c:850): `gTimeNegate = ... = 0;`
         # stopped time ends with a won fight.
-        aura = getattr(self.party, "aura", None)
-        if aura is not None and aura.get_type() == AuraType.QUICKNESS:
-            aura.set(AuraType.NONE, 0)
+        self.party.time_stopped = 0
 
         # The chest or frigate is placed when the fight starts (C64 $5278,
         # LairWare AttackCode); a fight raised without encounter info

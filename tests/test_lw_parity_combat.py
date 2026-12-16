@@ -27,7 +27,7 @@ def _party(transport: Transport) -> Party:
 def _beat_pirate(asset_mgr, transport: Transport, x: int = 21, y: int = 7) -> Party:
     party = _party(transport)
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile="pirate", asset_mgr=asset_mgr, monster_count=1,
         encounter_x=x, encounter_y=y, encounter_tile_walkable=False,
     )
@@ -70,7 +70,7 @@ def test_frigate_and_chest_are_placed_when_the_fight_starts(asset_mgr):
     ruling 2026-12-04: the empty frigate (or the chest) goes down as the
     fight starts, not on a win, and a win adds no second one."""
     party = _party(Transport.FOOT)
-    cmap = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    cmap = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     arena = CombatArena(
         party, cmap, creature_tile="pirate", asset_mgr=asset_mgr, monster_count=1,
         encounter_x=21, encounter_y=7, encounter_tile_walkable=False,
@@ -111,7 +111,7 @@ def test_ship_sails_onto_beaten_pirates_water_tile(asset_mgr):
         if can_move_to(ow.game_map, x, y, transport=Transport.SHIP, party=party)
     )
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile="pirate", asset_mgr=asset_mgr, monster_count=1,
         encounter_x=water[0], encounter_y=water[1], encounter_tile_walkable=False,
         context_map_id=0,
@@ -150,7 +150,7 @@ def test_addexp_cap_on_a_combat_kill():
     from py_exodus.combat.resolver import resolve_player_attack
 
     bare = SimpleNamespace(str=99, dex=99, exp=9898)  # no award_xp
-    orc = SimpleNamespace(name="Orc", tile="orc", basehp=48, exp=30, x=0, y=0, hp=1)
+    orc = SimpleNamespace(name="Orc", tile="orc", exp=30, x=0, y=0, hp=1)
     res = resolve_player_attack(bare, None, orc)
     assert res.killed
     assert bare.exp == 9899
@@ -181,7 +181,7 @@ def _scripted(monkeypatch, values):
 def _orc(hp=255):
     from types import SimpleNamespace
 
-    return SimpleNamespace(name="Orc", tile="orc", basehp=48, exp=3, x=0, y=0, hp=hp)
+    return SimpleNamespace(name="Orc", tile="orc", exp=3, x=0, y=0, hp=hp)
 
 
 def test_combatattack_dex_check_misses(monkeypatch):
@@ -262,7 +262,7 @@ def test_shoot_flies_over_walls(asset_mgr):
     from py_exodus.combat.arena import Action
     from py_exodus.constants import Direction, WeaponType
 
-    cmap = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    cmap = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     cmap.set_tile(3, 5, asset_mgr.tile_defs_by_name["wall"])
     party = _party(Transport.FOOT)
     hero = party.members[0]
@@ -657,7 +657,7 @@ def _town_person(tile: str, hp: int):
     from py_exodus.combat.arena import CombatMonster
     from py_exodus.entities.defs import CreatureDef
 
-    m = CombatMonster(CreatureDef(id=98, name=tile.title(), tile=tile, basehp=hp, exp=10), 0, 0)
+    m = CombatMonster(CreatureDef(id=98, name=tile.title(), tile=tile, exp=10), 0, 0)
     m.hp = m.max_hp = hp
     return m
 
@@ -773,7 +773,7 @@ def _agechars_arena(asset_mgr, transport: Transport):
     party.add_member(wiz)
     party.x, party.y = 44, 20
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile="orc", asset_mgr=asset_mgr, monster_count=1,
     )
     arena._execute_single_monster_ai = lambda m: None  # the orc stands still
@@ -826,8 +826,7 @@ def test_combat_monster_hp_rolls_to_monhpstart(asset_mgr, monkeypatch, tile, cap
 
     Each monster's HP is rand(monhpstart[type]) | 0x0F (a pirate fight's
     crew are thieves), the C64's roll ($7F33: byte % cap, so the cap itself
-    is never rolled; user ruling 2026-12-02). It replaces creatures.xml
-    basehp as the cap.
+    is never rolled; user ruling 2026-12-02).
     """
     import random as _random
 
@@ -839,7 +838,7 @@ def test_combat_monster_hp_rolls_to_monhpstart(asset_mgr, monkeypatch, tile, cap
 
     party = _party(Transport.FOOT)
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile=tile, asset_mgr=asset_mgr, monster_count=1,
     )
     from py_exodus.combat.arena import CombatMonster
@@ -872,7 +871,7 @@ def _melee(monkeypatch, tile: str, target, *rolls: int, hits: bool = False):
     from py_exodus.combat.arena import CombatMonster
 
     monkeypatch.setattr(resolver, "lw_monster_hits", lambda *a, **k: hits)
-    mon = CombatMonster(CreatureDef(id=1, name=tile, tile=tile, basehp=48, hp=40), 0, 0)
+    mon = CombatMonster(CreatureDef(id=1, name=tile, tile=tile, hp=40), 0, 0)
     script = _Script(*rolls)
     monkeypatch.setattr(resolver.random, "randint", script)
     return resolver.resolve_monster_melee_attack(mon, target), script
@@ -990,7 +989,7 @@ def test_monmagic_random_slot_good_only(monkeypatch):
     good, sick = _fighter(), _fighter(_S.POISONED)
     for m in (good, sick):
         m.x, m.y = 9, 9
-    mon = CombatMonster(CreatureDef(id=1, name="balron", tile="balron", basehp=48, hp=40), 0, 0)
+    mon = CombatMonster(CreatureDef(id=1, name="balron", tile="balron", hp=40), 0, 0)
     monkeypatch.setattr(resolver, "monster_magic_roll", lambda: True)  # the roll to cast passes
     monkeypatch.setattr(resolver, "lw_monster_hits", lambda *a, **k: False)
     for slot in (1, 2, 3):  # poisoned, empty, empty
@@ -1015,7 +1014,7 @@ def test_combat_start_tick_death_does_not_take_the_first_turn(asset_mgr):
     party.add_member(strong)
     party.x, party.y = 44, 20
     arena = CombatArena(
-        party, MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT"),
+        party, MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
         creature_tile="orc", asset_mgr=asset_mgr, monster_count=1,
     )
     assert party.members[0].is_dead()

@@ -399,7 +399,6 @@ class CombatScreen(BaseScreen):
         powders and time stops for 10 turns; with none of their own the
         log reads NONE LEFT!. Either way the turn is over (``goto
         plrdone``). User ruling 2026-12-08."""
-        from py_exodus.aura import AuraType
 
         pm = self.active_party_member
         if pm is None:
@@ -408,7 +407,7 @@ class CombatScreen(BaseScreen):
             if not debug.CHEATS.supplies:  # SUPPLIES: powder never runs out
                 pm.powder -= 1
             self.text_log.add_message("NEGATE TIME!")  # C64 $8110
-            self.party.aura.set(AuraType.QUICKNESS, 10)
+            self.party.time_stopped = 10
         else:
             self.text_log.add_message("NEGATE TIME!\nNONE LEFT!")  # $8110, $5F74
         self._execute_action(Action.pass_turn())

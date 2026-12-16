@@ -60,17 +60,17 @@ CLEAR_RICH_TORCHES = 40
 CLEAR_RICH_FOOD = 900
 
 _SIGHT_STOPS = frozenset({
-    DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR, DungeonTile.LOCKED_DOOR,
+    DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR,
 })
-_DOORS = frozenset({DungeonTile.DOOR, DungeonTile.SECRET_DOOR, DungeonTile.LOCKED_DOOR})
-_BLOCKED = frozenset({DungeonTile.WALL, DungeonTile.FIELD_ENERGY})
+_DOORS = frozenset({DungeonTile.DOOR, DungeonTile.SECRET_DOOR})
+_BLOCKED = frozenset({DungeonTile.WALL})
 _LAYOUT = frozenset({
-    DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.LOCKED_DOOR, DungeonTile.SECRET_DOOR,
+    DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR,
     DungeonTile.LADDER_UP, DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN,
 })
 _LADDERS_DOWN = frozenset({DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN})
 FOUNTAINS = frozenset({
-    DungeonTile.FOUNTAIN_PLAIN, DungeonTile.FOUNTAIN_HEAL, DungeonTile.FOUNTAIN_ACID,
+    DungeonTile.FOUNTAIN_HEAL, DungeonTile.FOUNTAIN_ACID,
     DungeonTile.FOUNTAIN_CURE, DungeonTile.FOUNTAIN_POISON, DungeonTile.FOUNTAIN_UNTYPED,
 })
 MARKS = frozenset({
@@ -89,7 +89,6 @@ LEARNED_TEXT = {
     "FOUNTAIN_CURE": "a fountain that cures poison",
     "FOUNTAIN_ACID": "a fountain of acid",
     "FOUNTAIN_POISON": "a poisoned fountain",
-    "FOUNTAIN_PLAIN": "a fountain that does nothing",
     "MARK_KINGS": "the Mark of Kings",
     "MARK_FIRE": "the Mark of Fire",
     "MARK_SNAKE": "the Mark of the Snake",
@@ -217,10 +216,6 @@ def learn_traps(nb: dict, map_id: int, state) -> None:
 def level_peered(nb: dict, map_id: int, z: int) -> bool:
     """A gem's Peer on this level (its layout), not a level cleared."""
     return [map_id, z] in nb.get("peered", ())
-
-
-def level_cleared(nb: dict, map_id: int, z: int) -> bool:
-    return [map_id, z] in nb.get("dcleared", ())
 
 
 # --- the dungeon as the party knows it -------------------------------------

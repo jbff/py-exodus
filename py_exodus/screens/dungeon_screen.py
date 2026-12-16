@@ -551,10 +551,9 @@ class DungeonScreen(BaseScreen):
         """LairWare NegateTime (UltimaDngn.c:147; UltimaMain.c:2122-2139):
         whose powder; that member spends one and time stops for 10 turns.
         Nothing in a dungeon waits on stopped time."""
-        from py_exodus.aura import AuraType
 
         def _spent(_member) -> None:
-            self.party.aura.set(AuraType.QUICKNESS, 10)
+            self.party.time_stopped = 10
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",

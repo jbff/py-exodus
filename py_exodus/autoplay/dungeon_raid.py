@@ -53,8 +53,6 @@ RAID_HAZARD_TILES: frozenset[DungeonTile] = frozenset({
     DungeonTile.GREMLINS,
     DungeonTile.FOUNTAIN_POISON,
     DungeonTile.FOUNTAIN_ACID,
-    DungeonTile.FIELD_POISON,
-    DungeonTile.FIELD_FIRE,
 })
 
 #: Dungeon map IDs and their Sosaria overworld portal coordinates.

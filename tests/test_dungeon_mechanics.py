@@ -13,7 +13,7 @@ from py_exodus.world.map import DungeonMap, DungeonTile
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -29,7 +29,7 @@ def party():
 @pytest.fixture
 def test_dmap():
     dmap = DungeonMap(id=99, name="TestDungeon", width=16, height=16, levels=8)
-    tiles = [[[DungeonTile.FLOOR for _ in range(16)] for _ in range(16)] for _ in range(8)]
+    tiles = [[[DungeonTile.NOTHING for _ in range(16)] for _ in range(16)] for _ in range(8)]
     dmap.tiles = tiles
     return dmap
 

@@ -132,7 +132,7 @@ def spell_reference_lines(discipline: str) -> list[str]:
     from py_exodus.screens.quickref import SPELL_EFFECTS, spell_display_name, spell_where
 
     return [
-        f"{s.code} - {spell_display_name(s)} ({s.mp_cost} MP, {spell_where(s)}): {SPELL_EFFECTS[s]}"
+        f"{s.code} - {spell_display_name(s)} ({s.cost} MP, {spell_where(s)}): {SPELL_EFFECTS[s]}"
         for s in Spell
         if s.spell_type == discipline
     ]

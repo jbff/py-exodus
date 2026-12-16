@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import os
-import struct
 import tempfile
 
 import pygame
 import pytest
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.constants import Direction, Profession, Race, Sex, Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party, PartyMember
@@ -266,8 +266,7 @@ def test_party_gold_food_and_transport():
 def test_wind_direction_calm_round_trip():
     """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): None = becalmed/calm
     wind — the becalmed state round-trips through to_dict/from_dict (and
-    therefore through SaveSystem's JSON), while an explicit old-save
-    direction string keeps loading as before."""
+    therefore through SaveSystem's JSON)."""
     p = Party()
     p.wind_direction = None
     d = p.to_dict()
@@ -308,9 +307,9 @@ def test_save_system_full_delta():
     p.moves = 142
 
     # Add dynamic objects (e.g. docked frigate, chest, horse left behind)
-    p.dynamic_objects.append({"tile_id": 16, "x": 10, "y": 15})  # docked frigate
-    p.dynamic_objects.append({"tile_id": 14, "x": 22, "y": 40})  # horse
-    p.dynamic_objects.append({"tile_id": 40, "x": 30, "y": 30})  # chest
+    p.dynamic_objects.append({"tile": "frigate", "x": 10, "y": 15})  # docked frigate
+    p.dynamic_objects.append({"tile": "horse", "x": 22, "y": 40})  # horse
+    p.dynamic_objects.append({"tile": "chest", "x": 30, "y": 30})  # chest
 
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
         tmp_name = f.name
@@ -336,105 +335,12 @@ def test_save_system_full_delta():
 
         # Verify dynamic objects round-trip
         assert len(loaded.dynamic_objects) >= 3
-        assert loaded.dynamic_objects[0]["tile_id"] == 16
+        assert loaded.dynamic_objects[0]["tile"] == "frigate"
         assert loaded.dynamic_objects[0]["x"] == 10
         assert loaded.dynamic_objects[0]["y"] == 15
     finally:
         if os.path.exists(tmp_name):
             os.remove(tmp_name)
-
-
-def test_legacy_save_pool_migration():
-    """Old saves keep the wallet at party level; loading gathers it
-    into member 0 instead of silently dropping it."""
-    legacy = {
-        "x": 44,
-        "y": 18,
-        "map_id": 0,
-        "dungeon_level": 0,
-        "transport": "FOOT",
-        "ship_hull": 50,
-        "wind_direction": "NORTH",
-        "gold": 500,
-        "food": 800,
-        "moves": 0,
-        "torch_duration": 0,
-        "active_member_index": 0,
-        "exodus_cards_status": 0,
-        "dynamic_objects": [],
-        "dynamic_monsters": [],
-        "members": [
-            {
-                "name": "Hero",
-                "gold": 0,
-                "food": 0,
-            },
-            {
-                "name": "Mage",
-                "gold": 0,
-                "food": 0,
-            },
-        ],
-    }
-
-    loaded = Party.from_dict(legacy)
-
-    # Legacy-migration: the party-level wallet lands on member 0.
-    assert loaded.members[0].gold == 500
-    assert loaded.members[0].food == 800
-    assert loaded.members[1].gold == 0
-    assert loaded.members[1].food == 0
-    assert loaded.gold == 500
-    assert loaded.food == 800
-
-
-def test_legacy_migration_clamps_gold_and_food():
-    """The migration credit is clamped: gold within 0..9999 and food within
-    0..999900. An oversized legacy pool clamps instead of corrupting the
-    save."""
-    legacy = {
-        "x": 44,
-        "y": 18,
-        "map_id": 0,
-        "transport": "FOOT",
-        "gold": 50000,
-        "food": 2000000,
-        "members": [
-            {"name": "Hero", "gold": 120, "food": 300},
-            {"name": "Mage", "gold": 0, "food": 0},
-        ],
-    }
-
-    loaded = Party.from_dict(legacy)
-
-    # Pooled 120 + legacy 50000 clamps at the 9999 cap, not 50120.
-    assert loaded.members[0].gold == 9999
-    assert loaded.gold == 9999
-    # Pooled 300 + legacy 2000000 clamps at 999900, not 2000300.
-    assert loaded.members[0].food == 999900
-    assert loaded.food == 999900
-
-
-def test_legacy_keys_in_modern_saves_do_not_double_credit():
-    """A modern save's party-level gold/food are derived sums equal to the
-    member purses; loading must not re-gather or double them."""
-    p = Party()
-    c1 = Character(name="Hero", gold=300, food=500)
-    c2 = Character(name="Mage", gold=100, food=200)
-    p.add_member(c1)
-    p.add_member(c2)
-
-    data = p.to_dict()
-    assert data["gold"] == 400 and data["food"] == 700
-
-    loaded = Party.from_dict(data)
-
-    assert loaded.members[0].gold == 300
-    assert loaded.members[0].food == 500
-    assert loaded.members[1].gold == 100
-    assert loaded.members[1].food == 200
-    assert loaded.gold == 400
-    assert loaded.food == 700
 
 
 def test_character_factory_and_aliases():
@@ -463,16 +369,6 @@ def test_character_factory_and_aliases():
     assert c.int == 16
     c.wisdom = 8
     assert c.wis == 8
-
-    c.health = 120
-    assert c.hp == 120
-    c.max_health = 160
-    assert c.max_hp == 160
-
-    c.mana = 7
-    assert c.mp == 7
-    c.max_mana = 14
-    assert c.max_mp == 14
 
     # Factory validation failure
     with pytest.raises(ValueError):
@@ -840,7 +736,7 @@ def test_journey_onward_ignores_screen_attached_party(pygame_setup, asset_mgr, m
 def _make_weapon_vendor():
     from py_exodus.assets import AssetManager
 
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_definitions()
     return am.vendors.get("dawn_weapon")
 
@@ -880,9 +776,8 @@ def test_probe_weapon_purchase_survives_save_load(pygame_setup, tmp_path):
 def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, monkeypatch, tmp_path):
     """A Sosaria Q-save serializes the per-map dynamic objects (disembarked
     frigates, dropped chests, horses) and the wandering/sea creatures:
-    positions + tile ids. User ruling (2026-11-10 amendment): whirlpools are
-    NOT excluded — creatures save in list order regardless of kind, so
-    whirlpools ride in the block."""
+    positions + tile ids, and the whirlpool beside them, as LairWare keeps
+    it (UltimaMisc.c:844-847)."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -891,14 +786,8 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     party.add_member(_roster_char("Ariel"))
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
 
-    # Sosaria has LairWare's one whirlpool; two stand among the creatures
-    # here (as in an old save) to show that every one is saved.
     ow.creatures.clear()
-    for wx, wy in ((50, 13), (17, 48)):
-        ow.creatures.append({
-            "name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
-            "x": wx, "y": wy, "wontattack": True,
-        })
+    ow.whirlpool = Whirlpool(50, 13, -1, 0)
     # User-visible state: a sea monster where it was, plus a stolen frigate
     # and a dropped chest on the map.
     ow.creatures.append({"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40})
@@ -915,11 +804,8 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     # record + extras live in `payload`.
     payload = data["payload"]
     monsters = payload["overworld"]["monsters"]
-    # Whirlpool fixtures ride in the block like any other creature (the
-    # restore adds the non-engaging fixture flag itself).
+    assert payload["overworld"]["whirlpool"] == {"x": 50, "y": 13, "dx": -1, "dy": 0}
     assert monsters == [
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 50, "y": 13},
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 17, "y": 48},
         {"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40},
         {"name": "Serpent", "tile_name": "serpent", "tile": "serpent", "x": 31, "y": 41},
     ]
@@ -929,48 +815,11 @@ def test_overworld_save_carries_dynamic_world_state(pygame_setup, asset_mgr, mon
     assert {"tile": "chest", "x": 20, "y": 21} in payload["dynamic_objects"]
 
 
-def test_overworld_save_block_holds_creatures_including_whirlpool(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """The block holds the map creatures in list order regardless of kind
-    — the whirlpool among them (user ruling 2026-11-10). Every creature
-    saves (LairWare PutSosaria, UltimaMisc.c:839-857)."""
-    monkeypatch.chdir(tmp_path)
-
-    from py_exodus.screens.overworld import OverworldScreen
-
-    party = Party()
-    party.add_member(_roster_char("Ariel"))
-    ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
-    ow.creatures.clear()
-    ow.creatures.append({"name": "W", "tile_name": "whirlpool", "tile": "whirlpool",
-                         "x": 1, "y": 2, "wontattack": True})
-    for i in range(3):
-        ow.creatures.append({
-            "name": f"P{i}", "tile_name": "pirate", "tile": "pirate", "x": i, "y": 50,
-        })
-
-    ow._save_game()
-
-    import json
-
-    data = json.loads((tmp_path / "saves" / "party.json").read_text())
-    # Task 27: the on-disk document is the integrity envelope; the party
-    # record + extras live in `payload`.
-    payload = data["payload"]
-    monsters = payload["overworld"]["monsters"]
-    assert monsters == [
-        {"name": "W", "tile_name": "whirlpool", "tile": "whirlpool", "x": 1, "y": 2},
-        {"name": "P0", "tile_name": "pirate", "tile": "pirate", "x": 0, "y": 50},
-        {"name": "P1", "tile_name": "pirate", "tile": "pirate", "x": 1, "y": 50},
-        {"name": "P2", "tile_name": "pirate", "tile": "pirate", "x": 2, "y": 50},
-    ]
-
-
 def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mgr, monkeypatch, tmp_path):
     """Full user flow: Q-save on Sosaria with
-    sea monsters + the whirlpool fixtures + disembarked frigate, exit,
-    Journey Onward — the creatures (fixtures included) come back at their
-    saved positions with NO duplicate fixtures, and the frigate is
-    boardable again (user ruling 2026-11-10: the block owns whirlpools)."""
+    sea monsters + the whirlpool + disembarked frigate, exit,
+    Journey Onward — they come back at their saved positions, and the
+    frigate is boardable again."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -980,11 +829,7 @@ def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mg
     party.add_member(_roster_char("Ariel"))
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
     ow.creatures.clear()
-    for wx, wy in ((50, 13), (17, 48)):
-        ow.creatures.append({
-            "name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
-            "x": wx, "y": wy, "wontattack": True,
-        })
+    ow.whirlpool = Whirlpool(50, 13, -1, 0)
     ow.creatures.append({"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40, "hp": 37})
     ow.creatures.append({"name": "Squid", "tile_name": "squid", "tile": "squid", "x": 8, "y": 9})
     party.dynamic_objects.append({"tile": "frigate", "x": 12, "y": 34})
@@ -1003,12 +848,7 @@ def test_journey_onward_restores_sea_monsters_and_objects(pygame_setup, asset_mg
     restored = {p: c for p, c in zip(positions, resumed.creatures)}
     assert restored[(30, 40)]["tile_name"] == "pirate" and restored[(30, 40)]["hp"] == 37
     assert restored[(8, 9)]["tile_name"] == "squid"
-    # The saved whirlpool comes back, none re-seeded on the side. LairWare
-    # has one (UltimaMisc.c:913-917): of this old-style block's two
-    # the first is kept.
-    whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
-    assert sorted((c["x"], c["y"]) for c in whirls) == [(50, 13)]
-    assert all(c.get("wontattack") for c in whirls)
+    assert resumed.whirlpool == Whirlpool(50, 13, -1, 0)
 
     # Map objects: the stolen frigate is still on the map and boardable.
     resumed.party.x, resumed.party.y = 12, 34
@@ -1031,8 +871,6 @@ def test_journey_onward_does_not_spawn_extra_wanderers_over_saved_monsters(
     party.add_member(_roster_char("Ariel"))
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
     ow.creatures = [
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 50, "y": 13, "wontattack": True},
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool", "x": 17, "y": 48, "wontattack": True},
         {"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "x": 30, "y": 40},
         {"name": "Serpent", "tile_name": "serpent", "tile": "serpent", "x": 8, "y": 9},
     ]
@@ -1043,8 +881,7 @@ def test_journey_onward_does_not_spawn_extra_wanderers_over_saved_monsters(
     start._start_journey()
     resumed = start.next_screen
     assert isinstance(resumed, OverworldScreen)
-    # The saved four, less the second whirlpool (LairWare has one).
-    assert len(resumed.creatures) == 3
+    assert len(resumed.creatures) == 2
 
 
 def test_journey_onward_empty_saved_monsters_still_spawns_wanderers(
@@ -1076,20 +913,18 @@ def test_journey_onward_empty_saved_monsters_still_spawns_wanderers(
         random.setstate(state)
 
     # LairWare's one whirlpool (UltimaMisc.c:913-917), nothing else yet
-    whirls = [c for c in ow.creatures if c.get("tile_name") == "whirlpool"]
-    assert sorted((c["x"], c["y"]) for c in whirls) == [(47, 17)]
-    assert len(ow.creatures) == 1
+    assert ow.whirlpool == Whirlpool(47, 17, 1, 1)
+    assert ow.creatures == []
     # ...then wanderers arrive turn by turn (SpawnMonster, UltimaMisc.c:1146)
     random.seed(42)
     for _ in range(400):
         ow._spawn_wandering_creature()
-    assert len(ow.creatures) > 2
+    assert len(ow.creatures) > 1
 
 
-def test_journey_onward_legacy_save_still_reseeds_the_whirlpool(pygame_setup, asset_mgr, monkeypatch, tmp_path):
-    """A legacy save with NO `overworld` block (pre-amendment party.json)
-    keeps the Task 9 fallback: LairWare's one whirlpool re-seeds at its
-    start (UltimaMisc.c:913-917)."""
+def test_a_save_with_no_overworld_block_loads(pygame_setup, asset_mgr, monkeypatch, tmp_path):
+    """A party just formed has no `overworld` block: the whirlpool is at
+    its start (UltimaMisc.c:913-917)."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.overworld import OverworldScreen
@@ -1104,9 +939,7 @@ def test_journey_onward_legacy_save_still_reseeds_the_whirlpool(pygame_setup, as
     resumed = start.next_screen
     assert isinstance(resumed, OverworldScreen)
 
-    whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
-    assert sorted((c["x"], c["y"]) for c in whirls) == [(47, 17)]  # LairWare's one
-    assert all(c.get("wontattack") for c in whirls)
+    assert resumed.whirlpool == Whirlpool(47, 17, 1, 1)  # LairWare's one
 
 
 def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr, monkeypatch, tmp_path):
@@ -1139,8 +972,7 @@ def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr,
     resumed = start.next_screen
     assert isinstance(resumed, OverworldScreen)
 
-    whirls = [c for c in resumed.creatures if c.get("tile_name") == "whirlpool"]
-    assert sorted((c["x"], c["y"]) for c in whirls) == [(47, 17)]
+    assert resumed.whirlpool == Whirlpool(47, 17, 1, 1)
 
 
 # --------------------------------------------------------------------------- #
@@ -1149,8 +981,7 @@ def test_journey_onward_malformed_overworld_block_loads(pygame_setup, asset_mgr,
 # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): save integrity envelope
 # (GBC SRAM checksum pattern; ult3.c:1743-1757, menucmd2.c:1137-1139).
 # Every SaveSystem save is written as
-# {"magic": "U3PY", "checksum": int, "payload": ...}; loads accept the
-# legacy (non-envelope) format unchanged for backwards compatibility.
+# {"magic": "U3PY", "checksum": int, "payload": ...}; nothing else loads.
 
 
 def _save_envelope_checksum(payload) -> int:
@@ -1218,28 +1049,6 @@ def test_tampered_party_save_raises_save_checksum_error():
             os.remove(tmp_name)
 
 
-def test_legacy_bare_party_dict_save_loads():
-    """A pre-envelope save (bare party dict JSON) loads exactly as before."""
-    import json
-
-    p = Party()
-    p.add_member(_roster_char("Ariel"))
-    p.gold = 77
-    data = p.to_dict()
-
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
-        tmp_name = f.name
-    try:
-        with open(tmp_name, "w", encoding="utf-8") as fh:
-            json.dump(data, fh)
-        loaded = SaveSystem.load_game(tmp_name)
-        assert loaded.gold == 77
-        assert loaded.members[0].name == "ARIEL"
-    finally:
-        if os.path.exists(tmp_name):
-            os.remove(tmp_name)
-
-
 def test_roster_save_writes_envelope_and_round_trips():
     """save_roster writes {"magic": "U3PY", "checksum", "payload": [...]}."""
     import json
@@ -1287,24 +1096,17 @@ def test_tampered_roster_save_raises_save_checksum_error():
             os.remove(tmp_name)
 
 
-def test_legacy_roster_list_loads():
-    """A pre-envelope roster save (bare JSON array of character records)
-    loads exactly as before."""
+@pytest.mark.parametrize("raw", [[], {}, "x", {"members": []}, {"magic": "U3PY", "checksum": 1}])
+def test_a_file_that_is_no_save_is_refused(raw, tmp_path):
     import json
 
-    roster = [_roster_char("Ariel"), _roster_char("Bors")]
-    data = [c.to_dict() for c in roster]
+    from py_exodus.save_system import SaveChecksumError
 
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
-        tmp_name = f.name
-    try:
-        with open(tmp_name, "w", encoding="utf-8") as fh:
-            json.dump(data, fh)
-        loaded = SaveSystem.load_roster(tmp_name)
-        assert [c.name for c in loaded] == ["ARIEL", "BORS"]
-    finally:
-        if os.path.exists(tmp_name):
-            os.remove(tmp_name)
+    path = tmp_path / "party.json"
+    path.write_text(json.dumps(raw))
+    for load in (SaveSystem.load_game, SaveSystem.load_game_data, SaveSystem.load_roster):
+        with pytest.raises(SaveChecksumError, match="party.json"):
+            load(path)
 
 
 def test_load_game_data_returns_unwrapped_payload():
@@ -1368,107 +1170,6 @@ def test_dynamic_objects_at_or_below_cap_roundtrip_unchanged(tmp_path):
         assert loaded.dynamic_objects == [
             {"tile": "chest", "x": 10 + i, "y": 40} for i in range(n)
         ], n
-
-
-def test_dynamic_objects_legacy_over_cap_load_unchanged(tmp_path):
-    """Backward compat: a save with more than 24 objects loads with every
-    object intact. Simulated by a hand-written save document (loads accept
-    the non-envelope format unchanged) plus a direct from_dict load of the
-    same payload."""
-    import json as _json
-
-    legacy = [
-        {"tile": "frigate" if i % 2 else "chest", "x": 10 + i, "y": 40}
-        for i in range(26)
-    ]
-    party_dict = _party_with_dynamic_objects(0).to_dict()
-    party_dict["dynamic_objects"] = legacy
-    path = tmp_path / "legacy_party.json"
-    path.write_text(_json.dumps(party_dict), encoding="utf-8")
-
-    # Direct from_dict load: the in-memory list is never truncated.
-    p = Party.from_dict(party_dict)
-    assert p.dynamic_objects == legacy
-
-    # Full load path: everything comes back.
-    loaded = SaveSystem.load_game(path)
-    assert loaded.dynamic_objects == legacy
-
-
-# --- dynamic_monsters save cap (item 25) -----------------------------------
-
-
-def _party_with_dynamic_monsters(n: int) -> Party:
-    p = Party()
-    p.add_member(_roster_char("Ariel"))
-    for i in range(n):
-        p.dynamic_monsters.append({"id": i, "tile": "orc", "x": 10 + i, "y": 40})
-    return p
-
-
-def test_dynamic_monsters_save_capped_at_8_oldest_kept():
-    """The saved dynamic-monster block is capped at 8,
-    keeping the OLDEST (first-appended) monsters and losing the newest.
-
-    Applied as a write-time truncation at the save boundary (party.to_dict)
-    without mutating party.dynamic_monsters in memory."""
-    assert Party.DYNAMIC_MONSTERS_SAVE_CAP == 8
-
-    p = _party_with_dynamic_monsters(12)
-    payload = p.to_dict()
-    monsters = payload["dynamic_monsters"]
-    assert len(monsters) == 8
-    assert [
-        {"id": i, "tile": "orc", "x": 10 + i, "y": 40} for i in range(8)
-    ] == monsters
-
-    # In-memory list untouched: write-time truncation only.
-    assert len(p.dynamic_monsters) == 12
-
-
-def test_dynamic_monsters_save_cap_roundtrip_through_save_system(tmp_path):
-    """A save write then load keeps exactly 8 of 12 monsters (oldest kept)."""
-    p = _party_with_dynamic_monsters(12)
-    path = tmp_path / "party.json"
-    SaveSystem.save_game(p, path)
-    loaded = SaveSystem.load_game(path)
-    assert len(loaded.dynamic_monsters) == 8
-    assert loaded.dynamic_monsters[0] == {"id": 0, "tile": "orc", "x": 10, "y": 40}
-    assert loaded.dynamic_monsters[-1] == {"id": 7, "tile": "orc", "x": 17, "y": 40}
-
-
-def test_dynamic_monsters_at_or_below_cap_roundtrip_unchanged(tmp_path):
-    """Regression: a save at/below the cap round-trips unchanged."""
-    for n in (0, 1, 7, 8):
-        p = _party_with_dynamic_monsters(n)
-        path = tmp_path / f"party_m{n}.json"
-        SaveSystem.save_game(p, path)
-        loaded = SaveSystem.load_game(path)
-        assert loaded.dynamic_monsters == [
-            {"id": i, "tile": "orc", "x": 10 + i, "y": 40} for i in range(n)
-        ], n
-
-
-def test_dynamic_monsters_legacy_over_cap_load_unchanged(tmp_path):
-    """Backward compat: an over-cap save still loads without truncating on
-    Party.from_dict or SaveSystem.load_game (write-time cap only)."""
-    import json as _json
-
-    legacy = [
-        {"id": i, "tile": "orc", "x": 10 + i, "y": 40}
-        for i in range(12)
-    ]
-    party_dict = _party_with_dynamic_monsters(0).to_dict()
-    party_dict["dynamic_monsters"] = legacy
-    path = tmp_path / "legacy_monsters_party.json"
-    path.write_text(_json.dumps(party_dict), encoding="utf-8")
-
-    p = Party.from_dict(party_dict)
-    assert p.dynamic_monsters == legacy
-
-    loaded = SaveSystem.load_game(path)
-    assert loaded.dynamic_monsters == legacy
-
 
 
 def test_a_save_that_fails_part_way_leaves_the_old_one(tmp_path, monkeypatch):

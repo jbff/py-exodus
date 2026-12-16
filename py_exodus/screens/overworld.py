@@ -7,14 +7,12 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus import debug
-from py_exodus.aura import AuraType
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
     Direction,
     Status,
     TileAttrib,
-    TileEffect,
     Transport,
 )
 from py_exodus.entities.party import PartyDeathException, headwind, objects_on
@@ -41,6 +39,7 @@ from py_exodus.ui.text_log import (
     TextLog,
 )
 from py_exodus.world.monster_variants import variant_at
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.world import doors as door_module
 from py_exodus.world import portal_entry
 from py_exodus.world import tile_effects
@@ -120,7 +119,6 @@ def get_combat_map_id(
 # Original U3 monster table size (LairWare UltimaMisc.c:1148, 32 slots).
 MAX_WANDERERS = 32
 
-_DIRECTION_VALUES = (Direction.WEST, Direction.NORTH, Direction.EAST, Direction.SOUTH)
 
 #: Letters with no branch here that LairWare refuses with a beep off the
 #: dungeon: Descend and Klimb are What2 (UltimaMain.c:1391, 2015), Ignite
@@ -189,19 +187,10 @@ def movement_distance(
     return dist
 
 
-def random_valid_direction(mask: int) -> Direction | None:
-    """A random direction among the masked set, value order."""
-    valid = [d for d in _DIRECTION_VALUES if mask & d.mask]
-    if not valid:
-        return None
-    return random.choice(valid)
-
-
 # --- Overworld HUD sky strip ------------------ #
 # The strip shows two moon-phase glyphs (Trammel and Felucca, drawn as
 # circle-with-shadow in EGA colours), the "Wind <direction>" text and the
-# aura label while active. Hull is not shown here: the stats panel's
-# transport row carries "SHIP (HULL:n)".
+# TIME STOPPED while it is.
 # User ruling 2026-11-22: the wind reads "Wind NORTH" etc., no arrow glyph.
 
 # The wind's re-roll and clock live in world/realtime.py (LairWare DoWind).
@@ -211,15 +200,15 @@ def sky_strip_texts(
     wind_direction: "Direction | None",
     trammel_phase: int,
     felucca_phase: int,
-    aura: "AuraType | None" = None,
+    time_stopped: bool = False,
 ) -> list[str]:
-    """Text lines of the sky strip (wind + moons, plus the aura label first
-    when active). USER-DIRECTED GBC-RULES
+    """Text lines of the sky strip (wind + moons, after TIME STOPPED
+    while it is). USER-DIRECTED GBC-RULES
     DEVIATION (2026-11-14): a None (becalmed) wind displays as "Wind CALM"
     with no arrow."""
     texts: list[str] = []
-    if aura is not None and aura != AuraType.NONE:
-        texts.append(aura.name)
+    if time_stopped:
+        texts.append("TIME STOPPED")
     if wind_direction is None:
         texts.append("CALM WINDS")  # C64 $4CC0
     else:
@@ -274,8 +263,8 @@ def moon_phases(moon_phase: int) -> tuple[int, int]:
 
 
 def sky_info(party: Any, trammel: int | None = None, felucca: int | None = None) -> dict[str, Any]:
-    """What the right panel shows of the sky: the wind, both moons and an
-    active aura. LairWare draws the moons and wind in its frame around the
+    """What the right panel shows of the sky: the wind, both moons and
+    whether time is stopped. LairWare draws the moons and wind in its frame around the
     map (UltimaGraphics.c:89-133; DrawMoonGateStuff, UltimaMisc.c:1510-1550;
     ShowWind, UltimaMain.c:3305-3340), never over it; py-exodus has no frame,
     so they sit in the panel. The moons only turn on Sosaria, so in towns,
@@ -286,7 +275,7 @@ def sky_info(party: Any, trammel: int | None = None, felucca: int | None = None)
         "wind": party.wind_direction,
         "trammel": trammel,
         "felucca": felucca,
-        "aura": party.aura.get_type(),
+        "time_stopped": party.time_stopped > 0,
     }
 
 
@@ -320,7 +309,9 @@ class OverworldScreen(BaseScreen):
         # Wandering overland creatures visible on Sosaria (declared before the
         # first map load so _load_world_map can purge stale fixtures)
         self.creatures: list[dict[str, Any]] = []
-        # PushSosaria's copy of Sosaria's monsters and whirlpool while the
+        # LairWare keeps it outside Monsters[]; it counts on Sosaria only.
+        self.whirlpool = Whirlpool()
+        # PushSosaria's copy of Sosaria's monsters while the
         # party is on Ambrosia (UltimaMisc.c:923-968); None otherwise.
         self._sosaria_creatures: list[dict[str, Any]] | None = None
         self._load_world_map()
@@ -405,7 +396,7 @@ class OverworldScreen(BaseScreen):
             self.party.wind_direction,
             self.trammel_phase,
             self.felucca_phase,
-            aura=self.party.aura.get_type(),
+            time_stopped=self.party.time_stopped > 0,
         )
 
     def sky_info(self) -> dict[str, Any] | None:
@@ -415,8 +406,7 @@ class OverworldScreen(BaseScreen):
         return sky_info(self.party, self.trammel_phase, self.felucca_phase)
 
     def _load_world_map(self) -> None:
-        # A map switch drops every standing creature (wanderer or whirlpool
-        # fixture).
+        # A map switch drops every standing monster.
         self.creatures.clear()
         if self.asset_mgr is None:
             return
@@ -443,41 +433,29 @@ class OverworldScreen(BaseScreen):
         if surface_id == 13:
             self._load_ambrosia_monsters()
 
-        # LairWare's Sosaria has ONE whirlpool: LoadUltimaMap reads WhirlX,
-        # WhirlY, WhirlDX, WhirlDY from the four bytes after the map grid
-        # (UltimaMisc.c:913-917); the Sosaria resource (MAPS 420) holds
-        # 47, 17, 1, 1.
         if str(self.map_id) == "0":
             # PullSosaria (UltimaMisc.c:946-968): back from Ambrosia, the
-            # Sosaria monsters and whirlpool are as they were left.
+            # Sosaria monsters are as they were left.
             stash = getattr(self, "_sosaria_creatures", None)
             if stash is not None:
                 self.creatures = stash
                 self._sosaria_creatures = None
                 return
-            self.creatures.append(self._lw_start_whirlpool())
         # A fresh Sosaria has no wanderers (user ruling Q28): LairWare's new
         # game copies the all-zero MONS 420 table (ResetSosaria,
         # UltimaMisc.c:779-786), and monsters arrive only by SpawnMonster's
         # 6-in-134 a turn (C64). Its 500 SpawnMonster calls (UltimaMain.c:
         # 2051-2058) follow only CreateNewMap, the "Kreate" random world.
 
-    @staticmethod
-    def _is_whirlpool(c: dict[str, Any]) -> bool:
-        return str(c.get("tile_name") or c.get("tile") or "").lower() == "whirlpool"
+    @property
+    def whirl_at(self) -> tuple[int, int] | None:
+        """The whirlpool's square; None off Sosaria."""
+        return self.whirlpool.pos if str(self.map_id) == "0" else None
 
-    @staticmethod
-    def _lw_start_whirlpool() -> dict[str, Any]:
-        """The Sosaria whirlpool as the LairWare map resource starts it."""
-        return {
-            "name": "Whirlpool",
-            "tile_name": "whirlpool",
-            "tile": "whirlpool",
-            "x": 47,
-            "y": 17,
-            "dir": [1, 1],
-            "wontattack": True,
-        }
+    def map_creatures(self) -> list[dict[str, Any]]:
+        """Everything that moves about the map, for the map views: the
+        whirlpool, then the monsters."""
+        return ([] if self.whirl_at is None else [self.whirlpool.sprite()]) + self.creatures
 
     # LairWare monster tile index (Tiles.plist) -> data/creatures.json tile key, for
     # the monster table Ambrosia loads with its map.
@@ -501,8 +479,7 @@ class OverworldScreen(BaseScreen):
         off Ambrosia (the whirlpool takes only a ship). The port loaded them
         as frozen town people (Ambrosia is a "city" map in data/maps.json); they
         move to the creature list here. The horses and the jester carry 0xC0
-        too, so they hunt and fight like the rest ("hunts" overrides their
-        data/creatures.json wontattack; user ruling Q29).
+        too, so they hunt and fight like the rest (user ruling Q29).
         """
         if self.game_map is None:
             return
@@ -519,9 +496,6 @@ class OverworldScreen(BaseScreen):
                 "tile": key,
                 "x": npc.x,
                 "y": npc.y,
-                # MONS 421 control byte 0xC0 for every entry (UltimaMisc.c:
-                # 1276-1330 goto moveoutside): close in and attack.
-                "hunts": True,
             })
         self.game_map.npcs = keep
 
@@ -539,12 +513,10 @@ class OverworldScreen(BaseScreen):
         if not self.overlay_return:  # the Book leaves the music as it was
             self._play_overworld_music()
         # Purge any creature at the party's tile to prevent combat re-trigger
-        # loops. Never the whirlpool: LairWare keeps it outside Monsters[]
-        # (WhirlX/WhirlY), where nothing removes it.
+        # loops.
         self.creatures = [
             c for c in self.creatures
-            if self._is_whirlpool(c)
-            or not (c.get("x") == self.party.x and c.get("y") == self.party.y)
+            if (c.get("x"), c.get("y")) != (self.party.x, self.party.y)
         ]
         self._run_pending_turn()
 
@@ -772,7 +744,7 @@ class OverworldScreen(BaseScreen):
         """DAG ACRON never lands on a monster or a parked ship/horse/chest
         (LairWare keeps them in the map, so GetXYVal never matches there;
         UltimaSpellCombat.c:217-222)."""
-        if any(c.get("x") == x and c.get("y") == y for c in self.creatures):
+        if (x, y) == self.whirl_at or any(c.get("x") == x and c.get("y") == y for c in self.creatures):
             return True
         return any(o.get("x") == x and o.get("y") == y for o in self.party.objects_on(self.game_map))
 
@@ -975,7 +947,7 @@ class OverworldScreen(BaseScreen):
             w = self.game_map.width if self.game_map else 64
             h = self.game_map.height if self.game_map else 64
             tx, ty = (self.party.x + d.dx) % w, (self.party.y + d.dy) % h
-            for c in self.creatures:
+            for c in self.map_creatures():
                 if c.get("x") == tx and c.get("y") == ty:
                     tile = c.get("tile_name") or c.get("tile") or "orc"
                     return special_commands.look_monster_name(
@@ -1008,7 +980,7 @@ class OverworldScreen(BaseScreen):
         (gTimeNegate = 10)."""
 
         def _spent(_member) -> None:
-            self.party.aura.set(AuraType.QUICKNESS, 10)
+            self.party.time_stopped = 10
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
@@ -1255,9 +1227,7 @@ class OverworldScreen(BaseScreen):
             found_creature = None
             found_idx = -1
             for idx, c in enumerate(self.creatures):
-                # LairWare Attack: MonsterHere, Monsters[] only
-                # (UltimaMain.c:1329-1340): never the whirlpool.
-                if c["x"] == tx and c["y"] == ty and not self._is_whirlpool(c):
+                if c["x"] == tx and c["y"] == ty:
                     found_creature = c
                     found_idx = idx
                     break
@@ -1326,7 +1296,7 @@ class OverworldScreen(BaseScreen):
             self.party.x = nx
             self.party.y = ny
             entered = self.game_map.get_tile(nx, ny)
-            lava = getattr(entered, "effect", None) in (TileEffect.LAVA, TileEffect.FIRE)
+            lava = entered is not None and entered.burns
             if not lava:
                 self._step_sound(entered)
 
@@ -1412,7 +1382,7 @@ class OverworldScreen(BaseScreen):
                 self._clear_gate_sites()
             # The wind does not turn with the turn: LairWare's DoWind runs
             # on its own real-time clock (see update()).
-            tile_effects.apply_rule_effect(self.party, effect_tile)
+            tile_effects.step_onto(self.party, effect_tile)
         except PartyDeathException:
             pass
         self.log_party_messages()  # STARVING!, POISON!
@@ -1473,8 +1443,7 @@ class OverworldScreen(BaseScreen):
         """Sailing onto a whirlpool tile engulfs the party's ship.
 
         Four log lines, transport set to FOOT (ship and crew lost), and the
-        party ferried to Ambrosia (32, 54). Sosaria has LairWare's one whirlpool
-        (``_lw_start_whirlpool``). Stopped time does not hold it off.
+        party ferried to Ambrosia (32, 54). Stopped time does not hold it off.
         """
         if self.game_map is None:
             return
@@ -1484,43 +1453,33 @@ class OverworldScreen(BaseScreen):
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): whirlpool engulfs
         # ships only on same-tile contact (GBC ult3.c:2418; LW
         # UltimaMain.c:2959-3003 engulf on tile equality).
-        for c in self.creatures:
-            if c.get("tile_name") != "whirlpool":
-                continue
-            wx, wy = c.get("x", -99), c.get("y", -99)
-            if not (0 <= wx < self.game_map.width and 0 <= wy < self.game_map.height):
-                # Never engulf from an off-map position.
-                continue
-            if wx != self.party.x or wy != self.party.y:
-                # Same-tile contact only: no wrap-aware distance ring.
-                continue
-            if self.party.transport == Transport.SHIP:
-                # The original's siren as the whirlpool takes the ship
-                # ($75DA); on the far shore $7782 runs into the moongate's
-                # two warbles ($778F).
-                if self.audio is not None:
-                    self.audio.play_sfx(sfx.SIREN)
-                for line in self.ENGULF_LINES:
-                    self.text_log.add_message(line)
-                if self.audio is not None:
-                    self.audio.play_sfx(sfx.MOONGATE)
-                # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
-                # keeps the map with its monsters for the return
-                # (UltimaMain.c:3047-3053; UltimaMisc.c:923-945).
-                c["x"], c["y"] = 2, 62
-                # Classic AutoSave (UltimaMain.c:3048-3060): the party on its
-                # frigate at the engulf spot, before Ambrosia loads.
-                self.autosave()
-                self.party.transport = Transport.FOOT
-                # LairWare GoWhirlPool saves the engulf spot (Party[4]/[5])
-                # and returns the party there (UltimaMain.c:3043-3046, 3093).
-                self.party.whirlpool_return = (self.party.x, self.party.y)
-                self._sosaria_creatures = list(self.creatures)
-                self.party.x, self.party.y = 32, 54
-                self.map_id = 13
-                self._load_world_map()
-                self._play_overworld_music()
-                return
+        if self.whirl_at != (self.party.x, self.party.y) or self.party.transport != Transport.SHIP:
+            return
+        # The original's siren as the whirlpool takes the ship
+        # ($75DA); on the far shore $7782 runs into the moongate's
+        # two warbles ($778F).
+        if self.audio is not None:
+            self.audio.play_sfx(sfx.SIREN)
+        for line in self.ENGULF_LINES:
+            self.text_log.add_message(line)
+        if self.audio is not None:
+            self.audio.play_sfx(sfx.MOONGATE)
+        # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
+        # keeps the map with its monsters for the return
+        # (UltimaMain.c:3047-3053; UltimaMisc.c:923-945).
+        self.whirlpool.send_away()
+        # Classic AutoSave (UltimaMain.c:3048-3060): the party on its
+        # frigate at the engulf spot, before Ambrosia loads.
+        self.autosave()
+        self.party.transport = Transport.FOOT
+        # LairWare GoWhirlPool saves the engulf spot (Party[4]/[5])
+        # and returns the party there (UltimaMain.c:3043-3046, 3093).
+        self.party.whirlpool_return = (self.party.x, self.party.y)
+        self._sosaria_creatures = list(self.creatures)
+        self.party.x, self.party.y = 32, 54
+        self.map_id = 13
+        self._load_world_map()
+        self._play_overworld_music()
 
     def _prompt_fire_cannons(self) -> None:
         """Fire frigate broadside cannons in a given direction."""
@@ -1554,12 +1513,10 @@ class OverworldScreen(BaseScreen):
             tx = (cx + direction.dx * step) % self.game_map.width
             ty = (cy + direction.dy * step) % self.game_map.height
             path.append((tx, ty))
-            # MonsterHere scans Monsters[] only (UltimaMisc.c:429-442); the
-            # whirlpool (WhirlX/WhirlY) is outside it, so the shot flies on.
             target = next(
                 (
                     c for c in self.creatures
-                    if c.get("x") == tx and c.get("y") == ty and not self._is_whirlpool(c)
+                    if c.get("x") == tx and c.get("y") == ty
                 ),
                 None,
             )
@@ -1742,8 +1699,8 @@ class OverworldScreen(BaseScreen):
         """Enter the portal at the party's tile.
 
         E is available on every map. The Ambrosia→Sosaria WHIRLPOOL portal
-        goes to the portal's fixed startx/starty (data/maps.json ``startx="1"``
-        starty="1"``); stepping onto it instead lands on a random coast — see
+        goes to the portal's fixed start, (1, 1) in data/maps.json; stepping
+        onto it instead lands on a random coast — see
         ``world.portal_entry.step_in_whirlpool_portal``.
         """
         if self.game_map is None:
@@ -1819,7 +1776,7 @@ class OverworldScreen(BaseScreen):
           modulo N). C64 $783F-$7846 ``LDA #$86; JSR $46ED`` is rand(134),
           and a wanderer spawns iff the roll is >= 128 (``_wanderer_due``).
           LairWare's ``if (RandNum(0, 134) < 128) return;`` was 7/135;
-        - population: 32 monster slots (whirlpool fixtures are not slots);
+        - population: 32 monster slots;
         - placement: a RANDOM tile anywhere on the map, never in the party's
           column or row; the tile must show the rolled type's start terrain
           (``_pick_creature_for_tile``). A failed pick moves on to the next
@@ -1839,12 +1796,10 @@ class OverworldScreen(BaseScreen):
         if not self._wanderer_due():
             return
 
-        free_slots = MAX_WANDERERS - sum(
-            1 for c in self.creatures if c.get("tile_name") != "whirlpool"
-        )
+        free_slots = MAX_WANDERERS - len(self.creatures)
         width, height = self.game_map.width, self.game_map.height
         portal_coords = {(p.x, p.y) for p in getattr(self.game_map, "portals", ())}
-        occupied = {(c.get("x"), c.get("y")) for c in self.creatures}
+        occupied = {self.whirl_at, *((c.get("x"), c.get("y")) for c in self.creatures)}
         # A parked ship, horse or dropped chest is a map value of its own in
         # LairWare (0x2C, 0x28, 0x24), never a type's start terrain
         # (UltimaMisc.c:1176-1180).
@@ -2007,8 +1962,8 @@ class OverworldScreen(BaseScreen):
         # FinishAll: while time is stopped (gTimeNegate) neither SpawnMonster
         # nor MoveMonsters runs, and only here does the count drop
         # (UltimaMisc.c:1120-1125): 10 turns on foot, 20 mounted (T-13).
-        if self.party.aura.get_type() == AuraType.QUICKNESS:
-            self.party.aura.pass_turn()
+        if self.party.time_stopped:
+            self.party.time_stopped -= 1
             return
 
         # SpawnMonster then MoveMonsters; the 6/256 gate lives in the spawn
@@ -2029,70 +1984,39 @@ class OverworldScreen(BaseScreen):
         for i, c in enumerate(snapshot):
             tile_name = str(c.get("tile_name", ""))
             cx, cy = c["x"], c["y"]
-            if tile_name == "whirlpool":
-                # Moved by _move_whirlpool above, not by MoveMonsters.
-                survivors.append(c)
-                continue
-
             cr_def = (
                 self.asset_mgr.get_creature(tile_name)
                 if self.asset_mgr is not None
                 else None
             )
-            wontattack = (
-                cr_def.wontattack if cr_def is not None else bool(c.get("wontattack"))
-            ) and not c.get("hunts")  # Ambrosia's 0xC0 horses/jester (Q29)
 
             # 1. Nothing despawns: every monster stays on the map until it
             # dies (original-game spawning, user ruling 2026-11-21).
             dist = movement_distance(width, height, cx, cy, self.party.x, self.party.y)
 
-            # 3. Hostile creatures: engage at distance <= 1.
-            if dist <= 1 and not wontattack:
+            # 3. Engage at distance <= 1.
+            if dist <= 1:
                 encounter_creature = c
                 self.creatures = survivors + snapshot[i + 1:]
                 engaged = True
                 break
 
             # 4. LairWare MoveMonsters (UltimaMisc.c:1191-1236, user ruling
-            # 2026-11-22): a hostile creature tries the diagonal step toward
+            # 2026-11-22): a creature tries the diagonal step toward
             # the party, then the vertical one, then the horizontal one; a
             # diagonal step onto the party starts the fight.
-            if not wontattack:
-                step = self._lw_monster_step(c, cr_def, width, height)
-                if step == "attack":
-                    encounter_creature = c
-                    self.creatures = survivors + snapshot[i + 1:]
-                    engaged = True
-                    break
-                if step is not None:
-                    c["x"], c["y"] = step
-                survivors.append(c)
-                # LairWare moveshoot: pirates fire, dragons breathe. A hunter
-                # (0xC0) still takes this path after Exodus falls
-                # (UltimaMisc.c:1195, 1327-1328), so the shots go on too.
-                if tile_name in self.LW_SHOOTERS:
-                    self._lw_monster_shoot(c)
-                continue
-
-            # Movement inside the valid-moves mask.
-            mask = self._creature_valid_moves_mask(c, cr_def, wontattack)
-            # Only creatures that won't attack get here: a random walk.
-            move_dir = random_valid_direction(mask)
-            if move_dir is None:
-                survivors.append(c)
-                continue
-
-            c["x"] = cx + move_dir.dx
-            c["y"] = cy + move_dir.dy
-            if self.game_map.border_behavior == "wrap":
-                c["x"] %= width
-                c["y"] %= height
-            else:
-                c["x"] = max(0, min(width - 1, c["x"]))
-                c["y"] = max(0, min(height - 1, c["y"]))
-
+            step = self._lw_monster_step(c, cr_def, width, height)
+            if step == "attack":
+                encounter_creature = c
+                self.creatures = survivors + snapshot[i + 1:]
+                engaged = True
+                break
+            if step is not None:
+                c["x"], c["y"] = step
             survivors.append(c)
+            # LairWare moveshoot: pirates fire, dragons breathe.
+            if tile_name in self.LW_SHOOTERS:
+                self._lw_monster_shoot(c)
 
         if not engaged:
             self.creatures = survivors
@@ -2155,8 +2079,7 @@ class OverworldScreen(BaseScreen):
         0x24 of their own in LairWare's grid, so never 0 or 4/8/12/32)."""
         tile = self.game_map.get_tile(tx, ty)
         name = str(getattr(tile, "name", "")).lower()
-        # The whirlpool also moves only onto water (WhirlPool, UltimaMain.c:2973-2978).
-        if kind in self.LW_SEA_MONSTERS or kind == "whirlpool":
+        if kind in self.LW_SEA_MONSTERS:
             if name != "water":
                 return False
         elif name not in self.LW_LAND_TERRAIN:
@@ -2225,42 +2148,36 @@ class OverworldScreen(BaseScreen):
         ship is no map value, so the whirlpool moves onto it (and engulfs)."""
         if self.game_map is None or str(self.map_id) != "0":
             return
-        w, h = self.game_map.width, self.game_map.height
-        for c in self.creatures:
-            if c.get("tile_name") != "whirlpool":
-                continue
-            dx, dy = c.get("dir") or (1, 1)
-            if random.randint(0, 7) != 0:
-                nx, ny = (c["x"] + dx) % w, (c["y"] + dy) % h
-                tile = self.game_map.get_tile(nx, ny)
-                water = str(getattr(tile, "name", "")).lower() == "water"
-                monster = any(
-                    o is not c and o.get("x") == nx and o.get("y") == ny
-                    for o in self.creatures
-                )
-                objs = [
-                    o for o in objects_on(self.party, self.game_map)
-                    if (o.get("x"), o.get("y")) == (nx, ny)
-                ]
-                if water and not monster and not objs:
-                    c["x"], c["y"] = nx, ny
-                    continue
-                if water and not monster and all(
-                    str(o.get("tile", "")).lower() == "frigate" for o in objs
-                ):
-                    for o in objs:
-                        self.party.dynamic_objects.remove(o)
-                    c["x"], c["y"] = nx, ny
+        whirl = self.whirlpool
+        if random.randint(0, 7) != 0:
+            at = (
+                (whirl.x + whirl.dx) % self.game_map.width,
+                (whirl.y + whirl.dy) % self.game_map.height,
+            )
+            tile = self.game_map.get_tile(*at)
+            objs = [
+                o for o in objects_on(self.party, self.game_map)
+                if (o.get("x"), o.get("y")) == at
+            ]
+            if (
+                str(getattr(tile, "name", "")).lower() == "water"
+                and not any((c.get("x"), c.get("y")) == at for c in self.creatures)
+                and all(str(o.get("tile", "")).lower() == "frigate" for o in objs)
+            ):
+                whirl.x, whirl.y = at
+                for o in objs:
+                    self.party.dynamic_objects.remove(o)
+                if objs:
                     if self.audio is not None:
                         self.audio.play_sfx(sfx.SIREN)  # the original's siren ($7503)
                     self.text_log.add_message("A SHIP WAS DESTROYED!")
-                    continue
-            c["dir"] = list(self.WHIRL_HEADINGS[random.randint(0, 7)])
+                return
+        whirl.dx, whirl.dy = self.WHIRL_HEADINGS[random.randint(0, 7)]
 
     def _creature_can_enter(self, c: dict[str, Any], cr_def, tx: int, ty: int) -> bool:
         """One tile of the valid-moves test: terrain (LairWare
-        ValidMonsterDir), no portal, no other creature, not the party's tile
-        unless the creature may step on it."""
+        ValidMonsterDir), no portal, no other creature, not the
+        party's tile."""
         if cr_def is None:
             return False
         if (tx, ty) in {(p.x, p.y) for p in getattr(self.game_map, "portals", ())}:
@@ -2268,58 +2185,12 @@ class OverworldScreen(BaseScreen):
         kind = str(c.get("tile_name", "")).lower()
         if not self._lw_monster_terrain_ok(kind, tx, ty):
             return False
-        if tx == self.party.x and ty == self.party.y and not cr_def.can_move_onto_avatar:
+        if tx == self.party.x and ty == self.party.y:
             return False
-        return not any(
+        return (tx, ty) != self.whirl_at and not any(
             other is not c and other.get("x") == tx and other.get("y") == ty
             for other in self.creatures
         )
-
-    def _creature_valid_moves_mask(self, c: dict[str, Any], cr_def, wontattack: bool) -> int:
-        """The directions a creature may step: each passes the terrain rule for
-        its kind (sailing, swimming, walking), never onto the party's tile
-        unless the creature may, and never onto a tile another creature holds.
-        """
-        # Tiles held by map people are not excluded: the Sosaria creature map
-        # carries no people.
-        mask = 0
-        if self.game_map is None or cr_def is None:
-            return mask
-        wrap = self.game_map.border_behavior == "wrap"
-        portal_coords = {(p.x, p.y) for p in getattr(self.game_map, "portals", ())}
-        for d in _DIRECTION_VALUES:
-            tx = c["x"] + d.dx
-            ty = c["y"] + d.dy
-            if not wrap and not (
-                0 <= tx < self.game_map.width and 0 <= ty < self.game_map.height
-            ):
-                # Off-map: not a step.
-                continue
-            tx %= self.game_map.width
-            ty %= self.game_map.height
-            if (tx, ty) in portal_coords:
-                continue
-            tile = self.game_map.get_tile(tx, ty)
-            if tile is None:
-                continue
-            # LairWare ValidMonsterDir (UltimaMisc.c:263-272).
-            canmove = self._lw_monster_terrain_ok(
-                str(c.get("tile_name", "")).lower(), tx, ty
-            )
-            if (
-                tx == self.party.x
-                and ty == self.party.y
-                and not cr_def.can_move_onto_avatar
-            ):
-                canmove = False
-            if any(
-                other is not c and other.get("x") == tx and other.get("y") == ty
-                for other in self.creatures
-            ):
-                canmove = False
-            if canmove:
-                mask |= d.mask
-        return mask
 
     # LairWare map values 0x3C and 0x74 (UltimaMisc.c:1224, 1242).
     LW_SHOOTERS = ("pirate", "dragon")
@@ -2494,19 +2365,13 @@ class OverworldScreen(BaseScreen):
         self._update_creatures()
 
     def _restore_world_state(self, world_state: dict[str, Any] | None) -> None:
-        """Rebuild the saved wandering/sea creatures onto the Sosaria map.
+        """Put the saved whirlpool and monsters back on the Sosaria map.
 
-        After loading the save, the saved monsters are re-created on the Sosaria
-        map from the saved tile ids/positions (all of them, as LairWare's
-        LoadUltimaMap reloads the whole MONS table). User ruling (2026-11-10):
-        whirlpools are saved too, so a saved block owns the fixtures and the
-        free re-seed from ``_load_world_map`` is dropped here; without a block
-        (legacy saves) the re-seed stays. Mid-session map prepares (Ambrosia
-        round trips) keep re-seeding via ``_load_world_map``. ``on_enter`` then
+        LairWare's LoadUltimaMap reloads the whole monster table and the
+        whirlpool's four bytes (UltimaMisc.c:893-917). ``on_enter`` then
         purges any creature standing on the party's tile (combat re-trigger
-        guard). Saved world state only ever originates from a Sosaria Q-save, so
-        non-Sosaria loads ignore it. A saved creature's ``hp`` is restored too
-        (user ruling 2026-11-10).
+        guard). A save is always Sosaria's, so other maps ignore it. A saved
+        creature's ``hp`` is restored too (user ruling 2026-11-10).
         """
         if not world_state or str(self.map_id) != "0":
             return
@@ -2516,25 +2381,21 @@ class OverworldScreen(BaseScreen):
         if not isinstance(world_state, dict):
             return
         saved_monsters = world_state.get("monsters")
-        if not isinstance(saved_monsters, list) or not saved_monsters:
-            return
-        # The block owns the whirlpool fixtures at load: drop the free
-        # re-seed before restoring, so the saved fixtures replace them
-        # (no duplicates).
-        # The saved block also replaces anything a fresh map started with.
+        if not isinstance(saved_monsters, list):
+            saved_monsters = []
+        whirl = world_state.get("whirlpool")
+        if isinstance(whirl, dict):
+            self.whirlpool = Whirlpool(**{k: int(whirl[k]) for k in ("x", "y", "dx", "dy")})
         self.creatures = []
-        # LairWare PutSosaria/LoadUltimaMap keep the whole 32-slot monster
-        # table and the one whirlpool (UltimaMisc.c:839-857, 893-917). An old
-        # block can hold two whirlpools: the first one is kept.
-        has_whirlpool = False
         for m in saved_monsters:
             tile_name = str(m.get("tile_name", "")).lower()
             if not tile_name:
                 continue
             if tile_name == "whirlpool":
-                if has_whirlpool:
-                    continue
-                has_whirlpool = True
+                # Where saves up to Beta 5 have it.
+                d = m.get("dir") or (1, 1)
+                self.whirlpool = Whirlpool(int(m["x"]), int(m["y"]), int(d[0]), int(d[1]))
+                continue
             creature = {
                 "name": str(m.get("name", "")),
                 "tile_name": tile_name,
@@ -2542,45 +2403,24 @@ class OverworldScreen(BaseScreen):
                 "x": int(m.get("x", 0)),
                 "y": int(m.get("y", 0)),
             }
-            if tile_name == "whirlpool":
-                # Fixture whirlpools carry the wontattack flag for saves
-                # without a data/creatures.json-backed asset manager: they never
-                # attack, only random-walk over water.
-                creature["wontattack"] = True
             if m.get("hp") is not None:
                 creature["hp"] = int(m["hp"])
-            # An old save's spawn "variant" (and its variant name) is
-            # ignored: names come from the party's position (C64).
+            # The plain name: variant names come from the party's position (C64).
             if c_def_name := self._base_creature_name(tile_name):
                 creature["name"] = c_def_name
-            if tile_name == "whirlpool":
-                # WhirlDX/WhirlDY; saves before batch M carry none, so the
-                # map resource's (+1, +1).
-                d = m.get("dir")
-                creature["dir"] = [int(d[0]), int(d[1])] if d else [1, 1]
-            # An old save's "wander" flag (LW HPMON 0x40, after the fall)
-            # is ignored: the game ends when Exodus falls (user ruling
-            # 2026-11-25), so every monster hunts.
             self.creatures.append(creature)
-        if not has_whirlpool:
-            self.creatures.insert(0, self._lw_start_whirlpool())
 
     def _base_creature_name(self, tile_name: str) -> str | None:
         """data/creatures.json's plain name for a tile ("Man-O-War" for squid)."""
         c_def = self.asset_mgr.get_creature(tile_name) if self.asset_mgr else None
         return c_def.name if c_def is not None else None
 
-    @staticmethod
-    def _monster_block(creatures: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """The saved Sosaria monster table.
-
-        Every creature, the whirlpool included (user ruling 2026-11-10:
-        whirlpools save like any other creature). LairWare PutSosaria
-        (UltimaMisc.c:839-857) writes the whole monster table and the
-        whirlpool.
-        """
+    def world_block(self, creatures: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        """Sosaria as a save keeps it: the whole monster table
+        (``creatures``, or the map's) and the whirlpool (LairWare PutSosaria,
+        UltimaMisc.c:839-857)."""
         saved_monsters = []
-        for c in creatures:
+        for c in self.creatures if creatures is None else creatures:
             entry = {
                 "name": c.get("name", ""),
                 "tile_name": c.get("tile_name", ""),
@@ -2590,10 +2430,8 @@ class OverworldScreen(BaseScreen):
             }
             if c.get("hp") is not None:
                 entry["hp"] = int(c["hp"])
-            if c.get("dir"):
-                entry["dir"] = [int(v) for v in c["dir"]]  # WhirlDX/DY
             saved_monsters.append(entry)
-        return saved_monsters
+        return {"monsters": saved_monsters, "whirlpool": self.whirlpool.to_dict()}
 
     def death_autosave(self) -> bool:
         """The autosave at each death and at a wipe, unless Settings -> Save
@@ -2646,7 +2484,7 @@ class OverworldScreen(BaseScreen):
                 extra.update(x=int(ret[0]), y=int(ret[1]))
             extra["transport"] = Transport.SHIP.value
             extra["whirlpool_return"] = None
-        extra["overworld"] = {"monsters": self._monster_block(creatures)}
+        extra["overworld"] = self.world_block(creatures)
         # A Sosaria record is on the surface, even from inside a dungeon.
         extra["dungeon_level"] = 0
         try:
@@ -2666,7 +2504,7 @@ class OverworldScreen(BaseScreen):
 
         The save also holds Sosaria's dynamic state: every map creature in list
         order with position, tile id and current ``hp`` (as LairWare's
-        PutSosaria; user rulings 2026-11-10: whirlpools and hp are saved too),
+        PutSosaria; hp too, user ruling 2026-11-10), the whirlpool,
         and the map objects (frigates, chests), which live in
         ``party.dynamic_objects`` and ride along in the party dict.
         """
@@ -2678,7 +2516,7 @@ class OverworldScreen(BaseScreen):
                 SaveSystem.save_game(
                     self.party,
                     party_save_path(),
-                    extra={"overworld": {"monsters": self._monster_block(self.creatures)}},
+                    extra={"overworld": self.world_block()},
                 )
                 # C64 $6445 "Quit & save...", LairWare QuitSave's
                 # move count (UltimaMain.c:2175-2182).
@@ -2698,7 +2536,6 @@ class OverworldScreen(BaseScreen):
 
         # The moon phase is move-driven — Party.advance_moons runs from
         # _finish_turn per consumed turn (GBC funcs5.c:1272-1279).
-        self.party.moons = self.moons
 
         # The C64 main loop (realtime.CommandWait) calls the whirlpool and
         # the wind; prompts, Ztats and the pictures hold both.
@@ -2818,7 +2655,7 @@ class OverworldScreen(BaseScreen):
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
-                    monsters=self.creatures + self._cannon_ghosts,
+                    monsters=self.map_creatures() + self._cannon_ghosts,
                     # moongate model per refs (GBC funcs5.c:1134-1152; LW
                     # UltimaMisc.c:1511-1560; NES Bank0F MoonGateTbl:734-771):
                     # the kwarg is the SLOW phase — only site[trammel] renders.
@@ -2850,7 +2687,7 @@ class OverworldScreen(BaseScreen):
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
-                    monsters=self.creatures + self._cannon_ghosts,
+                    monsters=self.map_creatures() + self._cannon_ghosts,
                     # Same SLOW-phase gate visibility contract as above.
                     moon_phase=self.trammel_phase,
                 )
@@ -2907,7 +2744,7 @@ class OverworldScreen(BaseScreen):
             self.game_map,
             self.asset_mgr,
             (self.party.x, self.party.y),
-            sprites=peer_sprites(self.game_map, self.party, self.creatures, self.asset_mgr),
+            sprites=peer_sprites(self.game_map, self.party, self.map_creatures(), self.asset_mgr),
             party_tile=party_tile,
             marker_on=marker_visible(self.anim_frame),
         )

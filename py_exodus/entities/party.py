@@ -13,7 +13,6 @@ from py_exodus.constants import (
 )
 from py_exodus import debug
 from py_exodus.audio import cue
-from py_exodus.aura import Aura
 from py_exodus.entities.character import Character
 from py_exodus import audio as sfx
 
@@ -53,11 +52,6 @@ class PartyMember:
         object.__setattr__(self, "party", party)
         object.__setattr__(self, "fled", fled)
         object.__setattr__(self, "combat_map_exit_direction", combat_map_exit_direction)
-
-    @property
-    def player(self) -> Character:
-        """Self-reference, so a member and a bare character read alike."""
-        return self.character
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.character, name)
@@ -125,7 +119,6 @@ class PartyMember:
 
         return True
 
-
     def heal(self, heal_type: object) -> bool:
         """Apply a healer service to this member.
 
@@ -180,7 +173,6 @@ class PartyMember:
 
         return True
 
-
     def to_dict(self) -> dict[str, Any]:
         """Serialize party member state."""
         d = self.character.to_dict()
@@ -193,10 +185,6 @@ class PartyMember:
 
 class Party:
     """Active player party (1-4 members) with coordinates, transport, and pooled resources."""
-
-    # A save keeps at most 8 dynamic monsters, the oldest first
-    # (write-time truncation only).
-    DYNAMIC_MONSTERS_SAVE_CAP = 8
 
     def __init__(
         self,
@@ -222,7 +210,6 @@ class Party:
         exodus_cards_status: int = 0,
         exodus_defeated: int = 0,
         dynamic_objects: list[dict[str, int]] | None = None,
-        dynamic_monsters: list[dict[str, int]] | None = None,
         objects_map_id: int = 0,
         whirlpool_return: tuple[int, int] | None = None,
         sosaria_objects: list[dict[str, int]] | None = None,
@@ -326,8 +313,7 @@ class Party:
         # Beat-Exodus flag (LW Party[16]): set to 1 when the final Exodus
         # card lands (LW UltimaMisc.c:2359). The game ends there (user
         # ruling 2026-11-25), so no rule reads it: it marks the win for
-        # autoplay, batches and the trace. Still saved and loaded, so an
-        # old save won under LW's play-on loads and plays as any other.
+        # autoplay, batches and the trace. Not saved.
         self.exodus_defeated = exodus_defeated
 
         # Dynamic overworld delta: up to 24 mutable objects on Sosaria (e.g. docked ships, horses, chests)
@@ -351,29 +337,17 @@ class Party:
         self.sosaria_objects: list[dict[str, int]] = (
             list(sosaria_objects) if sosaria_objects is not None else []
         )
-        # Dynamic monsters delta: up to 8 active monsters on Sosaria
-        self.dynamic_monsters: list[dict[str, int]] = (
-            list(dynamic_monsters) if dynamic_monsters is not None else []
-        )
 
         # The frigate most recently disembarked. Runtime-only. LairWare
         # ships have no hull, so this only tells autoplay which ship is its.
 
-        # The single typed aura the party carries: N (negate time) sets
-        # QUICKNESS (LairWare gTimeNegate = 10, ledger T-13); FinishAll and
-        # the combat round count it down via pass_turn. Runtime-only: it is
-        # not saved.
-        self.aura: Aura = Aura()
+        # Turns time stays stopped (LairWare gTimeNegate, the C64's $4B):
+        # Negate Time gives 10, Altair 20. The monsters' turns count it down
+        # and are skipped; meals, moons, poison and healing carry on (ledger
+        # T-13). Not saved.
+        self.time_stopped: int = 0
 
-    # --- Aliases & Properties ---
-    @property
-    def moons(self) -> tuple[int, int]:
-        """Return celestial moon phases (trammel, felucca)."""
-        return getattr(self, "_moons", (0, 0))
-
-    @moons.setter
-    def moons(self, val: tuple[int, int]) -> None:
-        self._moons = val
+    # --- Properties ---
 
     @property
     def active_member(self) -> PartyMember | None:
@@ -381,24 +355,6 @@ class Party:
         if 0 <= self.active_member_index < len(self.members):
             return self.members[self.active_member_index]
         return None
-
-    @property
-    def active_player(self) -> int:
-        """Alias for active_member_index."""
-        return self.active_member_index
-
-    @active_player.setter
-    def active_player(self, val: int) -> None:
-        self.active_member_index = val
-
-    @property
-    def torchduration(self) -> int:
-        """Alias for torch_duration."""
-        return self.torch_duration
-
-    @torchduration.setter
-    def torchduration(self, val: int) -> None:
-        self.torch_duration = val
 
     @property
     def torches(self) -> int:
@@ -505,7 +461,6 @@ class Party:
         self.members.append(pm)
         return pm
 
-
     def get_member(self, index: int) -> PartyMember | None:
         """Get party member at index safely."""
         if 0 <= index < len(self.members):
@@ -526,13 +481,11 @@ class Party:
         elif self.active_member_index == p2:
             self.active_member_index = p1
 
-
     @property
     def living_members(self) -> list[PartyMember]:
         """The members who are alive: Good or Poisoned, not the dead or
         ashes (LairWare CheckAlive, UltimaMain.c:2895-2903)."""
         return [m for m in self.members if not m.is_disabled()]
-
 
     # --- Resources & Turn Actions ---
     @property
@@ -638,7 +591,7 @@ class Party:
         ``sosaria`` is True only on the Sosaria overworld (LW ``Party[3] ==
         0``); towns, castles and Ambrosia pass False. The moons turn only on
         Sosaria (MoonGateUpdate, UltimaMisc.c:1490-1493). Stopped time
-        (QUICKNESS, LW gTimeNegate) is read only by FinishAll, so it stops
+        (LW gTimeNegate) is read only by FinishAll, so it stops
         none of this (ledger T-13). Damage routes through ``apply_damage``:
         a wipe raises ``PartyDeathException`` out of here, which every
         calling screen catches.
@@ -745,7 +698,6 @@ class Party:
         """Return True if all party members are dead."""
         return not self.is_anyone_alive()
 
-
     def kill_all(self) -> None:
         """Kill all party members, setting health to 0 and status to DEAD."""
         if debug.CHEATS.nohurt:
@@ -792,11 +744,6 @@ class Party:
             "wind_direction": (
                 self.wind_direction.name if self.wind_direction is not None else None
             ),
-            # Q25: the stored wind names where it blows FROM (LairWare). Saves
-            # without this key stored where it blew TO; from_dict turns them.
-            "wind_from": True,
-            "gold": self.gold,
-            "food": self.food,
             "moves": self.moves,
             "age_count": self.age_count,
             "heal_count": self.heal_count,
@@ -807,16 +754,10 @@ class Party:
             # exodus_cards_status is not saved (user ruling C-29, 2026-11-25):
             # Castle Exodus resets on entry like every town, as LW's lastCard
             # restarts at Love each game (UltimaMain.c:1019).
-            "exodus_defeated": self.exodus_defeated,
             "members": [m.to_dict() for m in self.members],
             # LairWare PutSosaria (UltimaMisc.c:838-843) writes the whole map
             # grid, so every parked ship, horse and chest is saved: no cap.
             "dynamic_objects": list(self.dynamic_objects),
-            # Keep the OLDEST 8 entries at save time without mutating
-            # in-memory state.
-            "dynamic_monsters": list(
-                self.dynamic_monsters[: Party.DYNAMIC_MONSTERS_SAVE_CAP]
-            ),
             "objects_map_id": self.objects_map_id,
             "whirlpool_return": list(self.whirlpool_return) if self.whirlpool_return else None,
             "sosaria_objects": list(self.sosaria_objects),
@@ -826,95 +767,34 @@ class Party:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Party:
         """Instantiate party from dictionary."""
-        # Check if party data is nested under 'party'
-        p_data = data.get("party", data)
-
-        members_raw = p_data.get("members", [])
-        members: list[PartyMember] = []
-        for mr in members_raw:
-            char = Character.from_dict(mr)
-            pm = PartyMember(
-                char,
-                fled=mr.get("fled", False),
-                # An old save's used_free_spell_in_combat is ignored: the
-                # Repond/Pontori try is a per-battle latch (A-02).
-            )
-            members.append(pm)
+        members = [
+            PartyMember(Character.from_dict(m), fled=m.get("fled", False))
+            for m in data.get("members", [])
+        ]
 
         p = cls(
             members=members,
-            # A party.json with no recorded x/y loads at (45, 19), where old
-            # saves began; the fresh-Journey default is (44, 20).
-            x=p_data.get("x", 45),
-            y=p_data.get("y", 19),
-            map_id=p_data.get("map_id", 0),
-            dungeon_level=p_data.get("dungeon_level", 0),
-            transport=p_data.get("transport", Transport.FOOT),
-            wind_direction=_loaded_wind(p_data),
-            # Gold and food live on the member records. Legacy-migration below
-            # handles old saves that kept a party-level wallet.
-            moves=p_data.get("moves", 0),
-            age_count=p_data.get("age_count", 0),
-            heal_count=p_data.get("heal_count", 0),
-            # Integer moon_phase/moon_turns round-trip: an old save without
-            # the keys loads phase 0 — the same integer the screen-side
-            # counter produced before the clock moved onto the party record.
-            moon_phase=p_data.get("moon_phase", 0),
-            moon_turns=p_data.get("moon_turns", 0),
-            torch_duration=p_data.get("torch_duration", 0),
-            active_member_index=p_data.get("active_member_index", 0),
-            # An old save's exodus_cards_status is ignored and loads as 0
-            # (user ruling C-29: card progress lasts one castle visit).
-            # Not read from the save: saves that carry exodus_defeated = 1
-            # come from LW's play-on era. The game ends when Exodus falls
-            # (user ruling 2026-11-25), so they load as not won and play on
-            # (autoplay too).
-            exodus_defeated=0,
-            dynamic_objects=data.get("dynamic_objects", p_data.get("dynamic_objects", [])),
-            dynamic_monsters=data.get("dynamic_monsters", p_data.get("dynamic_monsters", [])),
+            x=data.get("x", 44),
+            y=data.get("y", 20),
+            map_id=data.get("map_id", 0),
+            dungeon_level=data.get("dungeon_level", 0),
+            transport=data.get("transport", Transport.FOOT),
+            wind_direction=data.get("wind_direction", Direction.NORTH),
+            moves=data.get("moves", 0),
+            age_count=data.get("age_count", 0),
+            heal_count=data.get("heal_count", 0),
+            moon_phase=data.get("moon_phase", 0),
+            moon_turns=data.get("moon_turns", 0),
+            torch_duration=data.get("torch_duration", 0),
+            active_member_index=data.get("active_member_index", 0),
+            dynamic_objects=data.get("dynamic_objects", []),
             objects_map_id=data.get("objects_map_id", 0),
             whirlpool_return=data.get("whirlpool_return"),
             sosaria_objects=data.get("sosaria_objects", []),
         )
 
-        # --- Legacy-migration (pre-parity JSON saves) -------------------------
-        # Old saves stored the real wallet at party level ("gold"/"food")
-        # while the per-member fields stayed at their creation defaults. A
-        # modern save writes the derived sums here, so *mismatch* with the
-        # members' derived total is the marker of a pre-parity save. On a
-        # mismatch: gather every purse into member 0 and credit the legacy
-        # value on top, so the stored gold is never silently dropped.
-        legacy_gold = p_data.get("gold")
-        legacy_food = p_data.get("food")
-        if p.members:
-            if legacy_gold is not None and legacy_gold != p.gold:
-                # pool_gold(0) leaves the pooled total on member 0; credit
-                # the legacy value on top, clamped to 0..9999, so an
-                # oversized legacy pool clamps instead of corrupting the save.
-                p.pool_gold(0)
-                p.members[0].adjust_gold(legacy_gold)
-            if legacy_food is not None and legacy_food != p.food:
-                food_total = p.food
-                for m in p.members:
-                    m.food = 0
-                # Food stays within 0..999900.
-                p.members[0].food = max(0, min(999900, food_total + legacy_food))
-        p.discovery = p_data.get("discovery", data.get("discovery"))
+        p.discovery = data.get("discovery")
         return p
-
-
-def _loaded_wind(p_data: dict[str, Any]) -> Direction | str | None:
-    """A saved wind under LairWare's naming (Q25). A save written before
-    ``wind_from`` stored the way the wind blew TO, so its direction is turned
-    round: the same wind, stopping the same heading, under its new name."""
-    wind = p_data.get("wind_direction", Direction.NORTH)
-    if wind is None or p_data.get("wind_from"):
-        return wind
-    try:
-        d = wind if isinstance(wind, Direction) else Direction[str(wind).strip().upper()]
-    except KeyError:
-        return wind
-    return d.reverse()
 
 
 def headwind(wind: Direction | None) -> Direction | None:

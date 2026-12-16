@@ -309,12 +309,11 @@ class TestRosterRemoval:
         assert len(scr.roster) == 4  # appended as a new slot
 
     def test_dispersed_member_overwrites_its_roster_slot(self, pygame_setup, monkeypatch, tmp_path):
-        """The member's own record (matched by slot; a party saved before
-        slots by its one same-named record) takes the party state, not
-        duplicated."""
-        roster_aria = Character(name="Aria", profession=Profession.FIGHTER, level=1)
+        """The member's own record (matched by slot) takes the party state,
+        not duplicated."""
+        roster_aria = Character(name="Aria", profession=Profession.FIGHTER, level=1, roster_slot=1)
         roster = [roster_aria, Character(name="Bob", profession=Profession.THIEF)]
-        party_aria = Character(name="Aria", profession=Profession.FIGHTER, level=3)
+        party_aria = Character(name="Aria", profession=Profession.FIGHTER, level=3, roster_slot=1)
         party = _make_party(party_aria)
         scr = self._screen(roster, party, monkeypatch, tmp_path)
 
@@ -397,7 +396,7 @@ class TestMaxMpLoadSemantics:
     def test_from_dict_ignores_stale_max_mp(self):
         c = Character(name="W", profession=Profession.WIZARD, intelligence=25)
         data = c.to_dict()
-        data["max_mp"] = 999  # stale/wrong value an old save may carry
+        data["max_mp"] = 999  # a wrong value
         loaded = Character.from_dict(data)
         # Recomputed from stats/profession: WIZARD -> intelligence = 25
         assert loaded.max_mp == 25
@@ -427,15 +426,6 @@ class TestDefaultStartPosition:
     def test_roster_screen_default_party_starts_at_44_20(self, pygame_setup):
         scr = RosterScreen(asset_mgr=None)
         assert (scr.party.x, scr.party.y) == (44, 20)
-
-    def test_party_from_dict_without_xy_keeps_the_old_start(self):
-        """The save-load fallback for party.json with no recorded x/y is
-        (45, 19) — a legacy-recovery path,
-        not a new-game spawn; the fresh-Journey default is (44, 20) per the
-        USER-DIRECTED NIT (2026-11-15)."""
-        p = Party.from_dict({"members": []})
-        assert (p.x, p.y) == (45, 19)
-
 
 
 # --------------------------------------------------------------------------- #

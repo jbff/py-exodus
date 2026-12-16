@@ -114,7 +114,7 @@ def _ddrw_hash(x, y, facing):
 @pytest.fixture(scope="module")
 def maps():
     pygame.init()
-    loader = MapLoader(AssetManager(assets_dir="src/main/resources/assets"))
+    loader = MapLoader(AssetManager(assets_dir="assets"))
     return {name: loader.load_dungeon_map(f) for name, f in DUNGEON_FILES.items()}
 
 
@@ -142,7 +142,7 @@ def test_level_bytes_are_the_originals_drawn_bits(maps):
     """The port's tiles go back to the C64 bytes the renderer reads: walls
     and doors whole, ladders and chests by their bits, the specials (the low
     nibble) as floor."""
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     for name, fname in DUNGEON_FILES.items():
         raw = json.loads(Path(am.resolve_path("maps", fname)).read_text())["tiles"]
         for z in range(8):
@@ -203,7 +203,7 @@ def _party():
 
 def _screen(view, x, y, d, lit=True):
     """The Dungeon of Doom's first level (map 18), torch lit or not."""
-    am = AssetManager(assets_dir="src/main/resources/assets", dungeon_view=view)
+    am = AssetManager(assets_dir="assets", dungeon_view=view)
     am.load_tiles()
     am.load_definitions()
     scr = DungeonScreen(

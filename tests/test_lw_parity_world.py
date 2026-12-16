@@ -205,7 +205,7 @@ def test_spawnmonster_never_on_the_gate(overworld, monkeypatch):
 
 def _exodus_party() -> tuple[Party, PartyMember]:
     m = _pm("Carder")
-    m.player.cards = [1, 1, 1, 1]
+    m.character.cards = [1, 1, 1, 1]
     return _party(m), m
 
 
@@ -273,7 +273,7 @@ def _castle_screen_factory(asset_mgr):
 
 def _card_party4() -> Party:
     members = [_pm(n) for n in ("Carder", "B", "C", "D")]
-    members[0].player.cards = [1, 1, 1, 1]
+    members[0].character.cards = [1, 1, 1, 1]
     return _party(*members)
 
 
@@ -359,7 +359,7 @@ def test_insert_card_stays_with_member():
     p, m = _exodus_party()
     scr = FinalScreen(party=p)
     assert scr.insert_card("love", member_idx=0, pos=(30, 12)) is True
-    assert m.player.cards == [1, 1, 1, 1]
+    assert m.character.cards == [1, 1, 1, 1]
     assert p.exodus_cards_status == 0x1
 
 
@@ -430,7 +430,7 @@ def autosaving(pygame_setup, asset_mgr, monkeypatch, tmp_path):
                              start_x=x, start_y=y, random_encounters=False)
         party.x, party.y = x, y
         sm.set_screen(ow)
-        ow.creatures = [ow._lw_start_whirlpool()]
+        ow.creatures = []
         return sm, ow
 
     return make
@@ -462,7 +462,7 @@ def test_autosave_on_entering_a_town_dungeon_or_castle(autosaving, pos, dest):
     data = _saved()
     assert data is not None
     assert (data["x"], data["y"]) == pos
-    assert [m["tile_name"] for m in data["overworld"]["monsters"]] == ["whirlpool"]
+    assert data["overworld"] == {"monsters": [], "whirlpool": ow.whirlpool.to_dict()}
 
 
 def test_no_autosave_on_leaving_a_town_but_on_entering_one(autosaving):
@@ -524,8 +524,7 @@ def test_autosave_on_the_whirlpool_trip_in_but_not_back(autosaving):
     data = _saved()
     assert (data["x"], data["y"]) == (47, 17)
     assert data["transport"] == Transport.SHIP.value
-    wp = [m for m in data["overworld"]["monsters"] if m["tile_name"] == "whirlpool"]
-    assert [(m["x"], m["y"]) for m in wp] == [(2, 62)]
+    assert data["overworld"]["whirlpool"] == {"x": 2, "y": 62, "dx": 1, "dy": 1}
 
     Path("saves/party.json").unlink()
     ow.party.transport = Transport.SHIP
@@ -645,7 +644,6 @@ def test_no_autosave_after_victory(autosaving):
     play_out_ending(sm)
     assert isinstance(sm.current_screen, StartScreen)
     assert Path("saves/party.json").read_text() == before
-    assert _saved()["exodus_defeated"] == 0
 
 
 def test_autosave_never_in_headless_batches_tests_or_autoplay(
@@ -698,11 +696,11 @@ def _slotted_party() -> Party:
     from py_exodus.save_system import SaveSystem
 
     a, b = _pm("A"), _pm("B")
-    a.player.roster_slot, b.player.roster_slot = 1, 2
-    a.player.cards = [1, 1, 1, 1]
+    a.character.roster_slot, b.character.roster_slot = 1, 2
+    a.character.cards = [1, 1, 1, 1]
     p = _party(a, b)
     Path("saves").mkdir(exist_ok=True)
-    SaveSystem.save_roster([Character.from_dict(m.player.to_dict()) for m in p.members],
+    SaveSystem.save_roster([Character.from_dict(m.character.to_dict()) for m in p.members],
                            "saves/roster.json")
     return p
 
@@ -868,7 +866,7 @@ def test_a_death_save_on_ambrosia_mid_combat(autosaving):
     data = _saved()
     assert (data["x"], data["y"]) == (47, 17)
     assert data["transport"] == Transport.SHIP.value
-    assert [(m["x"], m["y"]) for m in data["overworld"]["monsters"]] == [(2, 62)]
+    assert data["overworld"] == {"monsters": [], "whirlpool": {"x": 2, "y": 62, "dx": 1, "dy": 1}}
     start = StartScreen(asset_mgr=ow.asset_mgr)
     start._start_journey()
     loaded = start.next_screen
@@ -888,8 +886,7 @@ def test_an_old_won_save_loads_as_not_won(pygame_setup, asset_mgr, monkeypatch, 
 
     monkeypatch.chdir(tmp_path)
     old = _party(_pm("A"), _pm("B"))
-    old.exodus_defeated = 1
-    SaveSystem.save_game(old, "saves/party.json")
+    SaveSystem.save_game(old, "saves/party.json", extra={"exodus_defeated": 1})
     assert '"exodus_defeated": 1' in (tmp_path / "saves" / "party.json").read_text()
     assert SaveSystem.load_game("saves/party.json").exodus_defeated == 0
 

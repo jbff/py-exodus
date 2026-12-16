@@ -297,21 +297,18 @@ def dungeon_piece(tile: Any) -> int:
     ladder up and down 3, 0x20 ladder down 5, 0x10 ladder up 4, 0x00 empty 6.
     A secret door has its own piece, so the map tells it from a wall.  Every
     other value (fountains, Marks, chests, traps, the Time Lord...) is the
-    one "something here" piece 7.  The port's floor is LairWare's 0x00, and
-    its locked door (no LairWare byte) is shown as a door.
+    one "something here" piece 7.
     """
     from py_exodus.world.map import DungeonTile as T
 
     return {
         T.DOOR: PIECE_DOOR,
-        T.LOCKED_DOOR: PIECE_DOOR,
         T.SECRET_DOOR: PIECE_SECRET_DOOR,
         T.WALL: PIECE_WALL,
         T.LADDER_UP_DOWN: PIECE_LADDER_BOTH,
         T.LADDER_UP: PIECE_LADDER_UP,
         T.LADDER_DOWN: PIECE_LADDER_DOWN,
         T.NOTHING: PIECE_EMPTY,
-        T.FLOOR: PIECE_EMPTY,
     }.get(tile, PIECE_OTHER)
 
 

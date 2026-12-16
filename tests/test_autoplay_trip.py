@@ -39,7 +39,7 @@ def pygame_setup():
 
 @pytest.fixture(scope="module")
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -1351,7 +1351,7 @@ def test_dungeon_route_goes_around_gremlins():
     dmap = DungeonMap(id=99, name="TestDungeon", width=8, height=8, levels=8)
     dmap.tiles = [
         [
-            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.FLOOR for x in range(8)]
+            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.NOTHING for x in range(8)]
             for y in range(8)
         ]
         for _z in range(8)
@@ -1383,7 +1383,7 @@ def test_dungeon_route_steps_around_strange_winds():
     dmap = DungeonMap(id=99, name="TestDungeon", width=8, height=8, levels=8)
     dmap.tiles = [
         [
-            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.FLOOR for x in range(8)]
+            [DungeonTile.WALL if x in (0, 7) or y in (0, 7) else DungeonTile.NOTHING for x in range(8)]
             for y in range(8)
         ]
         for _z in range(8)
@@ -1408,7 +1408,7 @@ def _room_dungeon(party, x=2, y=2):
     dmap = DungeonMap(id=99, name="TestDungeon", width=8, height=8, levels=8)
     dmap.tiles = [
         [
-            [DungeonTile.WALL if xx in (0, 7) or yy in (0, 7) else DungeonTile.FLOOR for xx in range(8)]
+            [DungeonTile.WALL if xx in (0, 7) or yy in (0, 7) else DungeonTile.NOTHING for xx in range(8)]
             for yy in range(8)
         ]
         for _z in range(8)
@@ -2437,30 +2437,6 @@ def test_autoplay_does_not_wait_on_the_rod_while_starving(pygame_setup, monkeypa
     assert all(hp - 50 >= mx // 2 for _n, hp, mx in burns), burns
     assert not party.members[3].marks[1]
     assert positions[-1] != (5, 2, 0)
-
-
-def test_no_whirlpool_never_waits_forever_on_a_guessed_tile(pygame_setup, asset_mgr):
-    """User live trace 2026-11-25 (trace_20261125-184644): once the
-    whirlpool was gone, SAIL_WHIRLPOOL sailed to an old fixed spot (17, 48)
-    and passed there for about 11,000 steps. With no whirlpool in the
-    creature list, autoplay tries each guessed spot in turn and never sits
-    on one."""
-    from py_exodus.autoplay.planner import return_trip_gold
-
-    party = _all_cards_party(keys=20, gold=5391)  # the bulk key stock
-    for m in party.members:
-        m.max_hp = m.hp = 2550
-        m.food = 400
-    _spread_gold(party, return_trip_gold(party))  # the trip's gold
-    party.x, party.y = 17, 48
-    party.transport = Transport.SHIP
-    assert evaluate_goal(party, 0) == Goal.SAIL_WHIRLPOOL
-    sm, ow = _overworld(asset_mgr, party)
-    ow.creatures = []
-    ctrl = AutoPlayController(enabled=True)
-    keys = [ctrl.step(sm) for _ in range(40)]
-    assert (party.x, party.y) != (17, 48)
-    assert keys.count(pygame.K_SPACE) < 20
 
 
 def test_ambrosia_ship_sails_for_the_dexterity_shrine_through_the_water_door(

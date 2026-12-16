@@ -16,6 +16,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.autoplay import batch
 from py_exodus.autoplay import controller as ctl
 from py_exodus.autoplay.controller import AutoPlayController
@@ -23,7 +24,6 @@ from py_exodus.constants import ArmorType, Direction, Transport, WeaponType
 from py_exodus.screens import overworld
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from py_exodus.world import tile_effects
 
 SHIP = (31, 3)
 WHIRL = (29, 6)
@@ -66,12 +66,9 @@ def _seed44_state(whirl=WHIRL):
     # Only the whirlpool near the island, as in the trace at step 12,576.
     ow.creatures = [
         c for c in ow.creatures
-        if c.get("tile_name") != "whirlpool" and _cheb((c["x"], c["y"]), SHIP) > 12
+        if _cheb((c["x"], c["y"]), SHIP) > 12
     ]
-    ow.creatures.append(
-        {"name": "Whirlpool", "tile_name": "whirlpool", "tile": "whirlpool",
-         "x": whirl[0], "y": whirl[1], "dir": [1, -1]}
-    )
+    ow.whirlpool = Whirlpool(*whirl, 1, -1)
     # As in the trace, the first step comes before the whirlpool's next
     # move: under the C64 timing (2026-12-05) the wait's own call comes
     # first, so start its counter (and the wind's) one call further off.
@@ -83,7 +80,7 @@ def _seed44_state(whirl=WHIRL):
 
 
 def _whirl(ow):
-    return next((c["x"], c["y"]) for c in ow.creatures if c.get("tile_name") == "whirlpool")
+    return ow.whirlpool.pos
 
 
 def _exotic_weapons(party):
@@ -107,8 +104,7 @@ def _scripted_whirlpool(ow, course):
             return real()
         if step is None:
             return None
-        c = next(c for c in ow.creatures if c.get("tile_name") == "whirlpool")
-        c["dir"] = list(step)
+        ow.whirlpool.dx, ow.whirlpool.dy = step
         saved = overworld.random.randint
         overworld.random.randint = lambda a, b: 1  # keep the heading
         try:
@@ -128,10 +124,9 @@ TRACE_COURSE = [(1, -1), (1, -1), (0, -1)]
 
 
 def _run(seed, course=None, pin_whirlpool=False, max_steps=600, whirl=WHIRL):
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(seed)
-        tile_effects._rng.seed(seed)
         batch._seed_dungeon_rngs()
         sm, ow, party, ctrl = _seed44_state(whirl)
         if pin_whirlpool:
@@ -169,7 +164,6 @@ def _run(seed, course=None, pin_whirlpool=False, max_steps=600, whirl=WHIRL):
         return steps, landings, party, ow, sunk
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)
 
 
 def test_party_boards_again_when_the_whirlpool_comes_next_to_its_ship():
@@ -262,10 +256,9 @@ def test_failed_reboard_passes_without_driving_the_trip_twice():
     goal's trip in the same step, driving the trip (and its counters) twice."""
     from py_exodus.autoplay.trip import Transition
 
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(44)
-        tile_effects._rng.seed(44)
         sm, ow, party, ctrl = _seed44_state(whirl=(30, 4))
         ow._move_whirlpool = lambda: None
         ctrl._emit_key(sm, pygame.K_x)  # leave the ship at (31, 3)
@@ -286,4 +279,3 @@ def test_failed_reboard_passes_without_driving_the_trip_twice():
         assert drives == ["whirl_reboard"], drives
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)

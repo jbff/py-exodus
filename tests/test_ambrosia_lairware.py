@@ -100,7 +100,6 @@ def test_whirlpool_returns_party_to_engulf_spot(world):
     assert portal_entry.step_in_whirlpool_portal(scr, 32, 58)
     assert (party.x, party.y) == (47, 17)
     assert party.transport == Transport.SHIP
-    wp = sorted((c["x"], c["y"]) for c in scr.creatures if c["tile_name"] == "whirlpool")
-    assert wp == [(2, 62)]
+    assert scr.whirlpool.pos == (2, 62)
     scr._check_whirlpool_engulf()
     assert scr.map_id == 0

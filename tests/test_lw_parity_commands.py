@@ -351,7 +351,6 @@ def test_negatetime_asks_whose_powder(where, request):
     if (Player[rosNum][39] < 1) { "NONE LEFT!"; return; } Player[rosNum][39]--;
     gTimeNegate = 10;`` -- the chosen member pays (the port took the first
     member holding one)."""
-    from py_exodus.aura import AuraType
 
     a, b = _pm("A"), _pm("B")
     a.powder, b.powder = 3, 3
@@ -360,14 +359,14 @@ def test_negatetime_asks_whose_powder(where, request):
     assert scr.text_log.is_waiting_for_input
     _key(scr, pygame.K_2, "2")
     assert (a.powder, b.powder) == (3, 2)
-    assert scr.party.aura.get_type() == AuraType.QUICKNESS
-    assert scr.party.aura.get_duration() >= 9  # 10, less the turn N takes
+    assert scr.party.time_stopped
+    assert scr.party.time_stopped >= 9  # 10, less the turn N takes
     b.powder = 0
-    scr.party.aura.set(AuraType.NONE, 0)
+    scr.party.time_stopped = 0
     _key(scr, pygame.K_n, "n")
     _key(scr, pygame.K_2, "2")
     assert a.powder == 3
-    assert scr.party.aura.get_type() != AuraType.QUICKNESS
+    assert not scr.party.time_stopped
 
 
 @pytest.mark.parametrize("where", ["overworld", "town"])
@@ -700,8 +699,7 @@ def test_leaving_another_town_keeps_nothing_of_exodus(town):
 
 def test_insert_progress_never_saved(tmp_path):
     """User ruling C-29: card progress is not written to a save; an old
-    save that carries it loads as 0. ``exodus_defeated`` is still written but
-    loads as 0 (the game ends when Exodus falls, user ruling 2026-11-25)."""
+    save that carries it loads as 0. ``exodus_defeated`` isn't either (the game ends when Exodus falls, user ruling 2026-11-25)."""
     import json
 
     from py_exodus.save_system import SaveSystem
@@ -898,17 +896,16 @@ def test_get_chest_lets_monsters_move(overworld):
     """T-28: Get (screens/overworld.py _get_chest) took its turn through
     ``_finish_turn`` alone, so monsters stood still and Negate Time did not
     count down (FinishAll, UltimaMisc.c:1120-1125)."""
-    from py_exodus.aura import AuraType
 
     m = _pm()
     scr = overworld(party=_party(m))
     scr.party.dynamic_objects.append({"tile": "chest", "x": 40, "y": 40})
-    scr.party.aura.set(AuraType.QUICKNESS, 5)
+    scr.party.time_stopped = 5
     calls = _count_calls(scr, "_update_creatures")
     _key(scr, pygame.K_g, "g")
     _key(scr, pygame.K_1, "1")
     assert calls[0] == 1
-    assert scr.party.aura.get_duration() == 4
+    assert scr.party.time_stopped == 4
 
 
 @pytest.mark.parametrize("keys", ["g1", "gx"])
@@ -1068,7 +1065,7 @@ def test_search_gives_no_label_items_or_experience(asset_mgr):
     xp = m.exp
     _key(scr, pygame.K_s, "s")
     _key(scr, pygame.K_1, "1")
-    scr.text_log.cancel_prompt()
+    scr.text_log.handle_escape()
     assert m.cards[0] == 0
     assert m.exp == xp
 
@@ -1229,24 +1226,3 @@ def test_enter_shrine_wording(overworld):
     from py_exodus.world import shrine
 
     assert (shrine.MSG_WHO, shrine.PROMPT_WHO) == ("Enter shrine!", "WHO ENTERS?-")
-
-
-def test_bribe_at_the_whirlpool_is_not_here_and_free(asset_mgr):
-    """LairWare Bribe looks only in Monsters[] (``object = MonsterHere(xs,
-    ys); if (object > 127) { NotHere(); return; }``, UltimaMisc.c:2457-2461,
-    in Bribe, 2454-2478;
-    MonsterHere, UltimaMisc.c:429-442). The whirlpool is WhirlX/WhirlY,
-    outside that table (ledger W-22): bribing it is NotHere and costs
-    nothing (the port charged 100 gold for NoEffect)."""
-    from py_exodus import special_commands as sc
-    from py_exodus.constants import Direction
-    from py_exodus.screens.overworld import OverworldScreen
-
-    gm = _lcb(asset_mgr)
-    gm.npcs = []
-    wp = OverworldScreen._lw_start_whirlpool()
-    wp["x"], wp["y"] = 11, 10
-    creatures = [wp]
-    m = _pm(gold=250)
-    assert sc.do_bribe(m, 10, 10, Direction.EAST, gm, creatures) == sc.NOT_HERE
-    assert m.gold == 250 and creatures == [wp]

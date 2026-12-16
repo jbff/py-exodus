@@ -1,6 +1,4 @@
 {
-  "width": 64,
-  "height": 64,
   "tiles": [
     [
       4,
@@ -4452,16 +4450,5 @@
       "y": 0,
       "ctrl": 0
     }
-  ],
-  "conversations": [
-    "IS IT NOT LOVELY",
-    "QUEST YE UNTO LOST AMBROSIA!",
-    "ONLY WITH EXOTIC ARMS CAN YOU WIN",
-    "EXODUS LIES BEYOND THE SILVER SNAKE!",
-    "'DAWN' COMES EACH NEW PAIR!",
-    "DUPRE LAUGHS: DRINK UP!",
-    "ROUND BACK!",
-    "HO! HO!"
-  ],
-  "source": "ambrosia.ult"
+  ]
 }

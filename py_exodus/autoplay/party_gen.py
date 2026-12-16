@@ -288,7 +288,6 @@ def install_new_party(
     from py_exodus.save_system import SaveSystem
     from py_exodus.screens.roster_screen import (
         ROSTER_SLOTS,
-        link_unnumbered_members,
         number_roster,
         same_record,
     )
@@ -306,11 +305,9 @@ def install_new_party(
             members = [m.character for m in SaveSystem.load_game(party_file).members]
         except Exception:
             members = []  # an unreadable party save holds nobody to keep
-    # Number the records as the roster screen does when it opens (a roster
-    # written without slots holds 0s): slots given out before that are
-    # renumbered there, and the party's members then match other records.
+    # Number the records as the roster screen does when it opens, so
+    # the slots given out here stay.
     number_roster(roster, {c.roster_slot for c in members})
-    link_unnumbered_members(members, roster)
 
     def free_slot() -> int:
         used = {c.roster_slot for c in roster}

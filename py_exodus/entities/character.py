@@ -15,14 +15,6 @@ _builtin_int = builtins.int
 EXP_CAP = 9899
 
 
-def _food_tenths_from_save(data: dict[_builtin_str, Any]) -> _builtin_int:
-    """A save's tenths of a ration (0-9). Saves from before 2026-12-05 kept
-    a 396-point pool eaten 40 a tick (`submorsels`, default 400): 40 points
-    are a tenth, so the pool's whole tenths carry over, at most 9."""
-    if "food_tenths" in data:
-        return max(0, min(9, _builtin_int(data["food_tenths"])))
-    return max(0, min(9, _builtin_int(data.get("submorsels", 0)) // 40))
-
 class CharacterMeta(type):
     """Metaclass allowing PartyMember wrappers to pass isinstance(obj, Character)."""
 
@@ -69,9 +61,7 @@ class Character(metaclass=CharacterMeta):
     ) -> None:
         self.name = name
 
-        # Sex resolution: "O" -> Sex.OTHER (see constants.Sex). Unknown strings
-        # keep the historic fallback of FEMALE to avoid changing behavior of
-        # old saves.
+        # "O" is Sex.OTHER (see constants.Sex); an unknown string is FEMALE.
         if isinstance(sex, Sex):
             self.sex = sex
         else:
@@ -188,8 +178,8 @@ class Character(metaclass=CharacterMeta):
         self.food_tenths = food_tenths
         self.portrait_index = portrait_index
         # LairWare names a record by its roster slot, Player[1..20]
-        # (UltimaNew.c:60-79, 157-185); 0 = not numbered yet (old saves,
-        # loose characters). The roster screen numbers records on load.
+        # (UltimaNew.c:60-79, 157-185); 0 = not numbered yet (loose
+        # characters). The roster screen numbers records on load.
         self.roster_slot = roster_slot
 
     # --- Stat properties & aliases ---
@@ -267,22 +257,6 @@ class Character(metaclass=CharacterMeta):
         self._max_hp = val
 
     @property
-    def health(self) -> _builtin_int:
-        return self.hp
-
-    @health.setter
-    def health(self, val: _builtin_int) -> None:
-        self.hp = val
-
-    @property
-    def max_health(self) -> _builtin_int:
-        return self.max_hp
-
-    @max_health.setter
-    def max_health(self, val: _builtin_int) -> None:
-        self.max_hp = val
-
-    @property
     def max_mp(self) -> _builtin_int:
         if self._max_mp is not None:
             return self._max_mp
@@ -291,22 +265,6 @@ class Character(metaclass=CharacterMeta):
     @max_mp.setter
     def max_mp(self, val: _builtin_int | None) -> None:
         self._max_mp = val
-
-    @property
-    def mana(self) -> _builtin_int:
-        return self.mp
-
-    @mana.setter
-    def mana(self, val: _builtin_int) -> None:
-        self.mp = val
-
-    @property
-    def max_mana(self) -> _builtin_int:
-        return self.max_mp
-
-    @max_mana.setter
-    def max_mana(self, val: _builtin_int | None) -> None:
-        self.max_mp = val
 
     def mp_max_parts(self) -> tuple[_builtin_int | None, _builtin_int | None]:
         """The MP max that INT and WIS each give this profession, None where
@@ -642,8 +600,7 @@ class Character(metaclass=CharacterMeta):
     def from_dict(cls, data: dict[_builtin_str, Any]) -> Character:
         """Instantiate character from serialized dictionary."""
         char = cls(
-            # Names are always capitals (user ruling 2026-12-04): an old
-            # save or roster with lower case loads upper case.
+            # Names are always capitals (user ruling 2026-12-04).
             name=str(data.get("name", "") or "").upper(),
             sex=data.get("sex", Sex.MALE),
             race=data.get("race", Race.HUMAN),
@@ -655,9 +612,7 @@ class Character(metaclass=CharacterMeta):
             hp=data.get("hp"),
             max_hp=data.get("max_hp"),
             mp=data.get("mp"),
-            # max_mp is intentionally not read back: it must be recomputed
-            # from the loaded stats/profession, never trusted from the stored
-            # field. Stale "max_mp" keys in old JSON saves are ignored.
+            # max_mp is not saved: it follows from the stats and profession.
             level=data.get("level", 1),
             exp=data.get("exp", 0),
             status=data.get("status", Status.GOOD),
@@ -671,7 +626,7 @@ class Character(metaclass=CharacterMeta):
             powder=data.get("powder", 0),
             food=data.get("food", 150),
             gold=data.get("gold", 150),
-            food_tenths=_food_tenths_from_save(data),
+            food_tenths=data.get("food_tenths", 0),
             portrait_index=data.get("portrait_index", 43),
             roster_slot=data.get("roster_slot", 0),
         )

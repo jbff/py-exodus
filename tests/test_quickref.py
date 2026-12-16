@@ -151,7 +151,7 @@ def _combat(asset_mgr):
     p = Party()
     for n in ("A", "B"):
         p.add_member(Character(name=n, profession=Profession.FIGHTER, hp=200, max_hp=300, food=150))
-    cm = MapLoader(asset_mgr).load_conflict_map("CNFLCT_A.ULT")
+    cm = MapLoader(asset_mgr).load_conflict_map("cnflct_a.json")
     return CombatScreen(party=p, combat_map=cm, creature_tile="orc", asset_mgr=asset_mgr, monster_count=1)
 
 

@@ -23,7 +23,7 @@ from py_exodus.world.map import DungeonMap, DungeonTile
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -402,7 +402,7 @@ def test_dungeon_food_zero_never_starves_without_a_crossing(sm, asset_mgr):
             [
                 DungeonTile.WALL
                 if x == 0 or x == 7 or y == 0 or y == 7
-                else DungeonTile.FLOOR
+                else DungeonTile.NOTHING
                 for x in range(8)
             ]
             for y in range(8)
@@ -446,7 +446,7 @@ def test_dungeon_starvation_crossing_transitions_to_start_screen(sm, asset_mgr):
             [
                 DungeonTile.WALL
                 if x == 0 or x == 7 or y == 0 or y == 7
-                else DungeonTile.FLOOR
+                else DungeonTile.NOTHING
                 for x in range(8)
             ]
             for y in range(8)
@@ -525,7 +525,7 @@ def test_dungeon_pit_trap_wipe_transitions_to_start_screen(sm, asset_mgr):
                 if x == 0 or x == 15 or y == 0 or y == 15:
                     row.append(DungeonTile.WALL)
                 else:
-                    row.append(DungeonTile.FLOOR)
+                    row.append(DungeonTile.NOTHING)
             grid.append(row)
         tiles.append(grid)
     dmap.tiles = tiles
@@ -568,7 +568,7 @@ def test_dungeon_fountain_acid_death_transitions_to_start_screen(sm, asset_mgr):
                 if x == 0 or x == 15 or y == 0 or y == 15:
                     row.append(DungeonTile.WALL)
                 else:
-                    row.append(DungeonTile.FLOOR)
+                    row.append(DungeonTile.NOTHING)
             grid.append(row)
         tiles.append(grid)
     dmap.tiles = tiles
@@ -612,7 +612,7 @@ def test_dungeon_touch_mark_wipe_transitions_to_start_screen(sm, asset_mgr):
                 if x == 0 or x == 15 or y == 0 or y == 15:
                     row.append(DungeonTile.WALL)
                 else:
-                    row.append(DungeonTile.FLOOR)
+                    row.append(DungeonTile.NOTHING)
             grid.append(row)
         tiles.append(grid)
     dmap.tiles = tiles

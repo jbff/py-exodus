@@ -31,7 +31,7 @@ def seeded_random_state(seed):
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -388,7 +388,7 @@ def test_sequitu_exits_with_label_log(cleric_party):
 
 def test_sominae_sets_torchtime_250(cleric_party):
     state = _dungeon(cleric_party, z=2)
-    assert cleric_party.members[0].mp >= Spell.SOMINAE.mp_cost
+    assert cleric_party.members[0].mp >= Spell.SOMINAE.cost
     res = cast_spell(
         spell=Spell.SOMINAE,
         caster=cleric_party.members[0],

@@ -12,7 +12,6 @@ import pygame
 from py_exodus.__main__ import GameApp
 from py_exodus.assets import AssetManager
 from py_exodus.audio import AudioManager
-from py_exodus.aura import AuraType
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.constants import (
     BASE_HEIGHT,
@@ -53,7 +52,7 @@ def pygame_setup():
 @pytest.fixture
 def asset_mgr():
     """Load AssetManager with standard assets."""
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -267,7 +266,7 @@ def test_state_machine_multi_level_stack_preservation(pygame_setup, asset_mgr):
 
 
 def test_audio_manager_tracks(pygame_setup, mock_mixer):
-    am = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    am = AudioManager(sound_dir="assets/sound", enabled=True)
     assert am.music_volume == 0.5
     assert am.sfx_volume == 0.7
 
@@ -289,7 +288,7 @@ def test_audio_manager_tracks(pygame_setup, mock_mixer):
 
 
 def test_audio_manager_sfx(pygame_setup, mock_mixer):
-    am = AudioManager(sound_dir="src/main/resources/assets/sound", enabled=True)
+    am = AudioManager(sound_dir="assets/sound", enabled=True)
     mock_sound = MagicMock()
     mock_mixer.Sound.return_value = mock_sound
 
@@ -742,7 +741,7 @@ def test_dungeon_screen_combat_encounter_trigger(pygame_setup, asset_mgr, sample
     sm.push_screen(dungeon)
 
     # Simulate combat encounter event where creature is CreatureDef
-    c_def = CreatureDef(id=1, name="Orc", tile="orc", basehp=48, hp=48, exp=5)
+    c_def = CreatureDef(id=1, name="Orc", tile="orc", exp=5)
     evt = DungeonEvent(type=DungeonEventType.COMBAT, creature=c_def, message="Ambushed by Orc!")
     dungeon._process_event(evt)
 
@@ -756,7 +755,7 @@ def test_dungeon_screen_combat_encounter_trigger(pygame_setup, asset_mgr, sample
 
 def test_game_app_loop(pygame_setup):
     app = GameApp(
-        assets_dir="src/main/resources/assets",
+        assets_dir="assets",
         scale=1,
         headless=True,
         sound_enabled=False,
@@ -920,7 +919,7 @@ def test_town_screen_exit_resets_map_id_from_castle_british(pygame_setup, asset_
 
 def test_transact_talk_flow_with_npc_conversation(pygame_setup, asset_mgr, sample_party):
     """Pressing 'T' prompts for party member, then direction, and talking to NPC outputs their dialogue."""
-    # Chuckles is at (32, 44) in british.ult; place avatar south at (32, 45)
+    # Chuckles is at (32, 44) in british.json; place avatar south at (32, 45)
     town = TownScreen(party=sample_party, map_id=1, asset_mgr=asset_mgr, start_x=32, start_y=45)
 
     # Press 'T' for Talk
@@ -1138,15 +1137,13 @@ def test_original_spawn_placement_whole_map_off_party_lines(pygame_setup, asset_
 
 
 def test_original_spawn_cap_is_32_slots(pygame_setup, asset_mgr):
-    """32 monster slots (UltimaMisc.c:1148); whirlpool fixtures do not count."""
+    """32 monster slots (UltimaMisc.c:1148); the whirlpool is not one."""
     random.seed(5)
     ow = OverworldScreen(party=_spawn_party(), map_id=0, asset_mgr=asset_mgr, random_encounters=False)
     with _wanderer_due(True):
         for _ in range(2000):
             ow._spawn_wandering_creature()
-    wanderers = [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
-    assert len(wanderers) == 32
-    assert sum(1 for c in ow.creatures if c.get("tile_name") == "whirlpool") == 1
+    assert len(ow.creatures) == 32
 
 
 def test_original_spawn_fresh_map_starts_empty_then_spawns(pygame_setup, asset_mgr):
@@ -1156,11 +1153,10 @@ def test_original_spawn_fresh_map_starts_empty_then_spawns(pygame_setup, asset_m
     random world only. Per-turn spawning still fills the map from there."""
     random.seed(21)
     ow = OverworldScreen(party=_spawn_party(), map_id=0, asset_mgr=asset_mgr)
-    wanderers = [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
-    assert wanderers == []
+    assert ow.creatures == []
     with _wanderer_due(True):
         ow._spawn_wandering_creature()
-    assert [c for c in ow.creatures if c.get("tile_name") != "whirlpool"]
+    assert ow.creatures
 
 
 def test_original_spawn_no_forced_spawn_when_empty(pygame_setup, asset_mgr):
@@ -1176,8 +1172,7 @@ def test_overworld_wanderer_spawn_never_lands_on_occupied_tile(pygame_setup, ass
     """Occupancy guard on the wandering-creature spawn (2026-11-10 robustness
     fix, kept under the 2026-11-21 original-game placement): a spawn re-picks
     until the tile holds no creature and no party. Without the guard a fresh spawn
-    can trample a restored save fixture (e.g. the Sosaria whirlpool at
-    (50,13)) and the Journey Onward restore test flakes. Seeded regression:
+    can trample a restored monster and the Journey Onward restore test flakes. Seeded regression:
     400 spawns against 8 fixed occupants inside the candidate ring."""
     random.seed(1234)
 
@@ -1404,17 +1399,10 @@ def test_overworld_wandering_creatures(pygame_setup, asset_mgr, sample_party):
         asset_mgr=asset_mgr,
     )
 
-    # Verify wandering creatures list exists and can spawn
-    assert hasattr(overworld, "creatures")
-    assert len(overworld.creatures) > 0
-
     # Creature pursuit test: position creature 1 step north of party
     sample_party.x = 20
     sample_party.y = 20
-    c = overworld.creatures[0]
-    c["x"] = 20
-    c["y"] = 19
-    c["tile_name"] = "orc"
+    overworld.creatures = [{"tile_name": "orc", "x": 20, "y": 19}]
 
     # Step party towards creature to trigger encounter
     evt_up = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP)
@@ -1475,11 +1463,11 @@ def test_navigation_arrow_keys_only_no_wasd(pygame_setup, asset_mgr, sample_part
     # WASD keys must NOT move the avatar (they are reserved for Wear, Attack, Steal, Descend)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_w, unicode="w"))
     assert (sample_party.x, sample_party.y) == (start_x, start_y)
-    ow.text_log.cancel_prompt()
+    ow.text_log.handle_escape()
 
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s, unicode="s"))
     assert (sample_party.x, sample_party.y) == (start_x, start_y)
-    ow.text_log.cancel_prompt()
+    ow.text_log.handle_escape()
 
     # Arrow keys DO move the avatar
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN))
@@ -1548,16 +1536,16 @@ def test_all_overland_commands_a_to_z(pygame_setup, asset_mgr, sample_party):
     ow.text_log.submit_input("N")
     assert not ow.text_log.is_waiting_for_input
 
-    # N - Negate Time — powder → 10-turn QUICKNESS aura
+    # N - Negate Time — powder → time stops for 10 turns
     # (GBC battle2.c:722-733 — amended 2026-11-14; LW UltimaMain.c:2129-2139)
     sample_party.members[0].powder = 2
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_n))
     ow.text_log.submit_input("1")  # whose powder (LW NegateTime)
     assert sample_party.members[0].powder == 1
-    assert sample_party.aura.get_type() == AuraType.QUICKNESS
-    # N ends the turn, which ticks the aura once at the press, so 10
+    assert sample_party.time_stopped
+    # N ends the turn, which counts one at the press, so 10
     # becomes 9 immediately.
-    assert sample_party.aura.get_duration() == 9
+    assert sample_party.time_stopped == 9
     assert any("Negate time!" in msg for msg in ow.text_log.history)
 
     # V - Volume

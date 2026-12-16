@@ -13,7 +13,7 @@ from py_exodus.world.map import ConflictMap, DungeonMap, DungeonTile, GameMap
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -77,7 +77,6 @@ def test_load_city_map(asset_mgr):
     assert british.width == 64 and british.height == 64
     assert british.map_type == MapType.CITY
     assert len(british.npcs) == 32
-    assert british.people == british.npcs
     assert british.npcs[0].x == 11 and british.npcs[0].y == 53
     assert british.npcs[0].tile_index == 18
     # Test non-wrapping out of bounds
@@ -179,12 +178,6 @@ def test_map_queries_and_helpers(asset_mgr):
     assert found_portal == portal
     assert sosaria.get_portal(-99, -99) is None
 
-    # Moongates query by phase and name
-    mg = sosaria.moongates[0]
-    assert sosaria.get_moongate(mg.phase) == mg
-    assert sosaria.get_moongate(mg.name) == mg
-    assert sosaria.get_moongate(999) is None
-
     # Mutate tile on GameMap
     grass_tile = asset_mgr.get_tile_by_index(1)
     sosaria.set_tile(0, 0, grass_tile)
@@ -194,7 +187,7 @@ def test_map_queries_and_helpers(asset_mgr):
 def test_dungeon_tile_methods():
     assert DungeonTile.WALL.value & 0xFF == 0x80
     assert DungeonTile.get_tile_by_value(0x80) == DungeonTile.WALL
-    assert DungeonTile.get_tile_by_value(0xFE) == DungeonTile.FLOOR
+    assert DungeonTile.get_tile_by_value(0xFE) == DungeonTile.NOTHING
 
 
 def test_dungeon_fountain_typed_by_x_coordinate():
@@ -218,7 +211,7 @@ def test_dungeon_fountain_typed_by_x_coordinate():
 
     dmap = build_dungeon_map(
         None,
-        {"source": "test.ult", "level_texts": [""], "tiles": tiles},
+        {"level_texts": [""], "tiles": tiles},
         None,
     )
 
@@ -314,7 +307,7 @@ def test_city_npc_dialogues_and_movement(asset_mgr):
     british = loader.load_map(1)
     assert len(british.npcs) > 0
 
-    # In Castle British, check specific NPCs with known dialogues from original .ULT
+    # In Castle British, check specific NPCs with known dialogues from the original
     # NPC 16 (Chuckles): "Chuckles: Welcome all!"
     # NPC 18: "West 8, South 35 and await Dawn!"
     # NPC 20: "Phantom Fighter: The food stinks!"

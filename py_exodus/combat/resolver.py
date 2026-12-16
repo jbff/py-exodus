@@ -189,12 +189,12 @@ LW_TILE_INDEX = {
 
 
 def lw_monhpstart(monster: Any) -> int:
-    """LairWare monhpstart[] for this monster's type (unknown: from basehp)."""
+    """LairWare monhpstart[] for this monster's type (unknown: 48, an orc's)."""
     for attr in ("tile", "tile_name", "name"):
         key = str(getattr(monster, attr, "") or "").lower().replace(" ", "_")
         if key in LW_TILE_INDEX:
             return LW_MONHPSTART[LW_TILE_INDEX[key] & 0x0F]
-    return int(getattr(monster, "basehp", 48) or 48)
+    return 48
 
 
 def _armor_index(target_player: Any) -> int:

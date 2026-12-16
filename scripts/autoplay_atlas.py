@@ -99,7 +99,7 @@ def analyze(rows: list[dict]) -> dict:
                 cause += "@sea"
         elif (last.get("near") or {}).get("pirate", 99) <= 4:
             # No combat screen but a pirate ship in cannon range: shot dead on
-            # a shore, or the ship was sunk (hull 0 kills the party).
+            # a shore.
             cause = "cannon:pirate@" + ("sea" if last.get("transport") == "ship" else "shore")
         elif max(last.get("food") or [0]) == 0:
             cause = "starved"
@@ -111,7 +111,7 @@ def analyze(rows: list[dict]) -> dict:
 
     # Transport oscillation: foot<->ship flips within 6 steps of each other.
     flips = 0
-    prev_t, prev_step, prev_flip = None, 0, -100
+    prev_t, prev_flip = None, -100
     for r in s_rows:
         t = r.get("transport")
         if prev_t is not None and t != prev_t:

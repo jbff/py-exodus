@@ -86,11 +86,7 @@ def do_bribe(
     if npc is None and creatures:
         creature = next(
             (c for c in creatures
-             if int(c.get("x", -1)) == tx and int(c.get("y", -1)) == ty
-             # MonsterHere scans Monsters[] only (UltimaMisc.c:429-442); the
-             # whirlpool (WhirlX/WhirlY) is not there: NotHere, free (W-22;
-             # Bribe's MonsterHere call, UltimaMisc.c:2457).
-             and str(c.get("tile_name") or c.get("tile") or "").lower() != "whirlpool"),
+             if int(c.get("x", -1)) == tx and int(c.get("y", -1)) == ty),
             None,
         )
     if npc is None and creature is None:
@@ -206,7 +202,7 @@ def do_search(member: PartyMember, x: int, y: int, map_id, map_name: str = "") -
     card_index = {(4, 36): 3, (45, 52): 1, (6, 6): 2, (55, 27): 0}.get((x, y))
     if card_index is None:
         return NO_EFFECT
-    player = getattr(member, "player", member)
+    player = getattr(member, "character", member)
     if player.cards[card_index] > 0:
         return None  # already carries the card — GBC markcard |= is idempotent
     player.cards[card_index] = player.cards[card_index] + 1

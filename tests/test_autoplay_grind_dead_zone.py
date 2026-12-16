@@ -29,7 +29,6 @@ from py_exodus.autoplay.planner import Goal, evaluate_goal, stat_cap
 from py_exodus.constants import ArmorType, Transport, WeaponType
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from py_exodus.world import tile_effects
 
 N = getattr(AutoPlayController, "_GRIND_DEAD_LIMIT", 150)
 SNAGGED = (28, 42)
@@ -61,7 +60,7 @@ def _seed61_state():
     sm.set_screen(ow)
     party.x, party.y = 40, 41
     party.transport = Transport.FOOT
-    ow.creatures = [c for c in ow.creatures if c.get("tile_name") == "whirlpool"]
+    ow.creatures = []
     ow.creatures.append(
         {"name": "Orc", "tile_name": "orc", "tile": "orc", "variant": 0,
          "x": SNAGGED[0], "y": SNAGGED[1]}
@@ -77,10 +76,9 @@ def _seed61_state():
 def test_grind_leaves_the_dead_zone():
     """Today the party paces (40, 41)-(40, 42) for good. Now, within N
     turns plus a margin, it has fought or walked well away."""
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(61)
-        tile_effects._rng.seed(61)
         batch._seed_dungeon_rngs()
         sm, ow, party, ctrl = _seed61_state()
         assert evaluate_goal(party, 0) == Goal.GRIND_AND_LEVEL
@@ -109,4 +107,3 @@ def test_grind_leaves_the_dead_zone():
         assert left or type(sm.current_screen).__name__ == "CombatScreen", (steps, sorted(spots))
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)

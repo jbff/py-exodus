@@ -47,15 +47,9 @@ import pygame
 
 # --- Classic EGA 16 Color Palette (RGB tuples) ---
 EGA_BLACK = (0, 0, 0)
-EGA_BLUE = (0, 0, 170)
-EGA_GREEN = (0, 170, 0)
-EGA_CYAN = (0, 170, 170)
-EGA_RED = (170, 0, 0)
-EGA_MAGENTA = (170, 0, 170)
 EGA_BROWN = (170, 85, 0)
 EGA_LIGHT_GRAY = (170, 170, 170)
 EGA_DARK_GRAY = (85, 85, 85)
-EGA_BRIGHT_BLUE = (85, 85, 255)
 EGA_BRIGHT_GREEN = (85, 255, 85)
 EGA_BRIGHT_CYAN = (85, 255, 255)
 EGA_BRIGHT_RED = (255, 85, 85)
@@ -495,10 +489,6 @@ class TextLog:
         self._snap_to_bottom()
         if cancel_cb is not None:
             cancel_cb()
-
-    def cancel_prompt(self) -> None:
-        """Alias for handle_escape."""
-        self.handle_escape()
 
     def submit_input(self, text: str) -> None:
         """Programmatically submit input text for the active prompt."""

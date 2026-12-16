@@ -32,7 +32,7 @@ from tests.kit_helpers import run_turn
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -41,7 +41,7 @@ def asset_mgr():
 @pytest.fixture
 def conflict_map(asset_mgr):
     loader = MapLoader(asset_mgr)
-    return loader.load_conflict_map("CNFLCT_A.ULT")
+    return loader.load_conflict_map("cnflct_a.json")
 
 
 def test_combat_init_and_turn(asset_mgr, conflict_map):
@@ -339,7 +339,7 @@ def test_chest_spawning_rules(asset_mgr, conflict_map):
     # Defeated pirate leaves behind boardable frigate
     assert any(obj.get("tile") == "frigate" for obj in party2.dynamic_objects)
 
-    # 3. Creature with nochest -> No chest spawned
+    # 3. Creature with no_chest -> No chest spawned
     party3 = Party(transport=Transport.FOOT)
     party3.add_member(Character("Hero", "M", Race.HUMAN, Profession.FIGHTER, dexterity=99, strength=50))
     arena3 = CombatArena(party3, conflict_map, creature_tile="orc", asset_mgr=asset_mgr, monster_count=1)
@@ -391,7 +391,7 @@ def test_poisonous_monster_fatal_blow_preserves_dead_status(asset_mgr, monkeypat
     m_def = asset_mgr.get_creature("snake")
     if m_def is None:
         from py_exodus.entities.defs import CreatureDef
-        m_def = CreatureDef(id=99, name="Viper", tile="snake", basehp=48, poisons=True)
+        m_def = CreatureDef(id=99, name="Viper", tile="snake", poisons=True)
     else:
         m_def.poisons = True
 
@@ -534,15 +534,15 @@ def test_monster_hp_rolled_per_battle():
     """Per-battle monster HP is rand(monhpstart[type]) | 0x0F (C64 $7F33,
     the top value excluded): the low nibble is forced, so HP always ends in
     0x0F (floor 15) and tops out at the orc's 47 | 0x0F = 47 (LairWare's
-    RandNum(0, 48) reached 63), whatever creatures.xml says (basehp 32)."""
-    low_cap_def = CreatureDef(id=30, name="Snapper", tile="orc", basehp=32)
+    RandNum(0, 48) reached 63)."""
+    low_cap_def = CreatureDef(id=30, name="Snapper", tile="orc")
     seen: set[int] = set()
     for i in range(200):
         random.seed(7000 + i)
         monster = CombatMonster(low_cap_def, 3, 3)
         assert monster.hp >= 15  # |0x0F floor
         assert monster.hp & 0x0F == 0x0F  # low nibble forced
-        assert monster.hp <= 47  # the orc's monhpstart, not basehp
+        assert monster.hp <= 47  # the orc's monhpstart
         assert monster.max_hp == monster.hp
         seen.add(monster.hp)
     assert 47 in seen
@@ -552,20 +552,19 @@ def test_monster_hp_rolled_per_battle():
 
 def test_monster_hp_roll_cap_is_monhpstart_or_0x0f():
     """For a guard (monhpstart 0xF0) the roll never exceeds 240 | 0x0F."""
-    guard_def = CreatureDef(id=6, name="Guard", tile="guard", basehp=128)
+    guard_def = CreatureDef(id=6, name="Guard", tile="guard")
     seen = set()
     for i in range(200):
         random.seed(8100 + i)
         monster = CombatMonster(guard_def, 3, 3)
         assert 15 <= monster.hp <= 240 | 0x0F
         seen.add(monster.hp)
-    assert max(seen) > 128 | 0x0F  # past the old basehp cap
+    assert max(seen) > 128 | 0x0F
 
 
 def test_monster_hp_explicit_definition_override_kept():
-    """The CreatureDef fixed-hp override path (hp set explicitly, i.e. hp
-    differing from the post_init default hp=basehp) survives the roll."""
-    fixed = CreatureDef(id=31, name="Bound Wisp", tile="wisp", basehp=48, hp=100)
+    """The CreatureDef fixed-hp override path survives the roll."""
+    fixed = CreatureDef(id=31, name="Bound Wisp", tile="wisp", hp=100)
     monster = CombatMonster(fixed, 3, 3)
     assert monster.hp == 100
     assert monster.max_hp == 100
@@ -684,9 +683,8 @@ def _two_caster_arena(asset_mgr, conflict_map):
 
 def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     """Every refusal before the spell runs (bad target/direction, out of
-    mana, "CAN'T!" used free spell, NEGATE aura) leaves the caster ACTIVE
+    mana, "CAN'T!" used free spell) leaves the caster ACTIVE
     and the monster phase waits."""
-    from py_exodus.aura import AuraType
     from py_exodus.constants import Spell
 
     arena = _two_caster_arena(asset_mgr, conflict_map)
@@ -718,19 +716,6 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
     # A second Pontori in the fight (LW g56E7, C64 $5667) is no longer a
     # refusal: it FAILED!s with the turn spent (USER RULING 2026-12-04,
     # P-14); see test_per_battle_latch_failed_cast_consumes_the_turn.
-    arena.active_party_member_idx = 1
-
-    # NEGATE gate: mana stays unspent AND turn unspent
-    # — pre-execution refusal: executed=False
-    arena.party.aura.set(AuraType.NEGATE, 3)
-    res = run_turn(arena, Action.cast(Spell.PONTORI))
-    assert not res.success
-    assert res.message == "Spell is negated!"
-    assert res.spell_res.executed is False
-    assert res.consume_turn is False
-    assert arena.active_party_member_idx == 1
-    assert not arena.is_party_round_done
-    assert arena.party.members[1].mp == 50
 
 
 def test_per_battle_latch_failed_cast_consumes_the_turn(asset_mgr, conflict_map, monkeypatch):

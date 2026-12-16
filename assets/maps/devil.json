@@ -1,6 +1,4 @@
 {
-  "width": 64,
-  "height": 64,
   "tiles": [
     [
       0,
@@ -4462,6 +4460,5 @@
     "SEEK YE THE DUNGEON OF FIRE!",
     "MARK THEE WELL!",
     ""
-  ],
-  "source": "devil.ult"
+  ]
 }

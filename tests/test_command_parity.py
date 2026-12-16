@@ -1,7 +1,7 @@
 """Overworld/town commands (E, X, J, N, L, U, S, G, T, Y, H).
 
 - E works on every map incl. towns; X dismounts to FOOT and never leaves a
-  town; N burns a powder for QUICKNESS 10 (GBC battle2.c:722-733).
+  town; N burns a powder and stops time for 10 (GBC battle2.c:722-733).
 - T/L/U/S/J/G member and direction flows, single-tile G; Yell's EVOCARE
   replaces the snake only with the Mark of Snake.
 - The whirlpool engulf (4 log lines, transport FOOT, party to Ambrosia
@@ -18,8 +18,8 @@ import random
 import pytest
 import pygame
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.assets import AssetManager, TileDef
-from py_exodus.aura import Aura, AuraType
 from py_exodus.constants import (
     ArmorType,
     Direction,
@@ -134,7 +134,7 @@ class TestEnterAndWhirlpool:
         Ambrosia (32,54)."""
         sample_party.transport = Transport.SHIP
         ow.heading = Direction.EAST  # already facing: the press sails
-        ow.creatures.append({"tile_name": "whirlpool", "tile": "whirlpool", "x": 11, "y": 10})
+        ow.whirlpool = Whirlpool(11, 10)
         move(ow, Direction.EAST)
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (32, 54)
@@ -146,7 +146,7 @@ class TestEnterAndWhirlpool:
     def test_whirlpool_too_far_no_engulf(self, ow, sample_party):
         sample_party.transport = Transport.SHIP
         ow.heading = Direction.EAST  # already facing: the press sails
-        ow.creatures.append({"tile_name": "whirlpool", "tile": "whirlpool", "x": 13, "y": 10})
+        ow.whirlpool = Whirlpool(13, 10)
         move(ow, Direction.EAST)
         assert sample_party.transport == Transport.SHIP
         assert (sample_party.x, sample_party.y) == (11, 10)
@@ -156,12 +156,11 @@ class TestEnterAndWhirlpool:
         """LairWare LoadUltimaMap (UltimaMisc.c:913-917): one whirlpool, at
         (47, 17) heading (+1, +1), from the Sosaria map resource."""
         o = ow_factory(0)
-        spots = [(c["x"], c["y"]) for c in o.creatures if c.get("tile_name") == "whirlpool"]
-        assert spots == [(47, 17)]
+        assert o.whirlpool == Whirlpool(47, 17, 1, 1)
 
     def test_ambrosia_whirlpool_portal_e_fixed_start(self, ow_factory, sample_party):
         """E at Ambrosia's WHIRLPOOL portal
-        uses the portal's fixed startx/starty (1,1), not a random coast."""
+        uses the portal's fixed start (1,1), not a random coast."""
         o = ow_factory(13)
         sample_party.x, sample_party.y = 32, 58
         key(o, pygame.K_e)
@@ -179,12 +178,12 @@ class TestEnterAndWhirlpool:
         assert sample_party.moves == moves + 1
 
     def test_whirlpool_never_triggers_combat_or_wanders(self, ow, sample_party):
-        """Whirlpools never start combat (wontattack creature). Inland at
+        """Whirlpools never start combat. Inland at
         (6, 6) its swimmable-only mask is empty, so the random walk
         keeps it in place here."""
-        ow.creatures.append({"tile_name": "whirlpool", "tile": "whirlpool", "x": 6, "y": 6})
+        ow.whirlpool = Whirlpool(6, 6)
         ow._update_creatures()
-        assert (6, 6) in [(c["x"], c["y"]) for c in ow.creatures]
+        assert ow.whirlpool.pos == (6, 6)
 
     def test_whirlpool_fixtures_reseeded_after_ambrosia_round_trip(self, ow, sample_party):
         """Fix round 3: the Sosaria whirlpool is still there after an
@@ -198,16 +197,15 @@ class TestEnterAndWhirlpool:
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (32, 54)
         assert ow.map_id == 13
-        assert not [c for c in ow.creatures if c.get("tile_name") == "whirlpool"]
+        assert ow.whirl_at is None
 
         # Return through Ambrosia's WHIRLPOOL portal (E → fixed (1, 1))
         sample_party.x, sample_party.y = 32, 58
         key(ow, pygame.K_e)
         assert (sample_party.x, sample_party.y) == (1, 1)
-        spots = {(c["x"], c["y"]) for c in ow.creatures if c.get("tile_name") == "whirlpool"}
         # PushSosaria/PullSosaria: the whirlpool waits where GoWhirlPool
         # put it, (2, 62) (UltimaMain.c:3047-3053).
-        assert spots == {(2, 62)}
+        assert ow.whirl_at == (2, 62)
 
         # Round 2: it engulfs again
         sample_party.transport = Transport.SHIP
@@ -276,7 +274,7 @@ class TestJoinGold:
 
 class TestNegateTime:
     """(d) N asks whose powder (LW NegateTime, UltimaMain.c:2122-2139); that
-    member's powder buys a QUICKNESS aura for 10 turns."""
+    member's powder stops time for 10 turns."""
 
     def test_negate_time_chosen_member_powder(self, ow, sample_party):
         sample_party.members[0].powder = 1
@@ -286,22 +284,22 @@ class TestNegateTime:
         assert any("Negate time!" in m for m in ow.text_log.history)
         assert sample_party.members[0].powder == 1
         assert sample_party.members[1].powder == 1
-        assert sample_party.aura.get_type() == AuraType.QUICKNESS
-        # set 10, then the command's turn ticks aura.passTurn: 9 left.
-        assert sample_party.aura.get_duration() == 9
+        assert sample_party.time_stopped
+        # set 10, then the command's turn counts one: 9 left.
+        assert sample_party.time_stopped == 9
 
     def test_negate_time_none(self, ow, sample_party):
         key(ow, pygame.K_n)
         answer(ow, "1")
         assert any(m == "NONE LEFT!" for m in ow.text_log.history)
-        assert sample_party.aura.get_type() == AuraType.NONE
+        assert not sample_party.time_stopped
 
     def test_town_negate_time_consumes_powder(self, town, sample_party):
         sample_party.members[0].powder = 1
         key(town, pygame.K_n)
         answer(town, "1")
         assert sample_party.members[0].powder == 0
-        assert sample_party.aura.get_type() == AuraType.QUICKNESS
+        assert sample_party.time_stopped
         assert any("Negate time!" in m for m in town.text_log.history)
 
     def test_town_negate_time_none_when_out_of_powder(self, town, sample_party):
@@ -309,28 +307,16 @@ class TestNegateTime:
         answer(town, "1")
         assert any(m == "NONE LEFT!" for m in town.text_log.history)
 
-    def test_aura_pass_turn_decrements(self, sample_party):
-        aura = sample_party.aura
-        assert isinstance(aura, Aura)
-        aura.set(AuraType.QUICKNESS, 2)
-        aura.pass_turn()
-        assert aura.get_duration() == 1
-        assert aura.get_type() == AuraType.QUICKNESS
-        aura.pass_turn()
-        assert aura.get_duration() == 0
-        assert aura.get_type() == AuraType.NONE
-        assert not aura.is_active()
-
     def test_invented_foe_freeze_removed(self, ow):
         """The 15-turn time_stopped_turns freeze must be gone."""
         assert not hasattr(ow, "time_stopped_turns")
 
 
-class TestAuraQuicknessHook:
-    """QUICKNESS skips wandering-creature movement for its duration."""
+class TestStoppedTimeHook:
+    """Stopped time skips wandering-creature movement for its duration."""
 
-    def test_creatures_do_not_advance_during_quickness(self, ow, sample_party):
-        sample_party.aura.set(AuraType.QUICKNESS, 6)
+    def test_creatures_do_not_advance_while_time_is_stopped(self, ow, sample_party):
+        sample_party.time_stopped = 6
         ow.creatures.append({"tile_name": "orc", "tile": "orc", "x": 12, "y": 10})
         ow._update_creatures()
         assert (12, 10) in [(c["x"], c["y"]) for c in ow.creatures]
@@ -342,7 +328,7 @@ class TestUnlock:
     def _place_locked_door(self, map_):
         map_.set_tile(
             11, 10,
-            TileDef(index=100, name="locked_door", rule="locked_door", attribs=TileAttrib.LOCKEDDOOR),
+            TileDef(index=100, name="locked_door", rule="locked_door"),
         )
 
     def test_overworld_u_unlocks_with_key(self, ow, sample_party):
@@ -385,7 +371,7 @@ class TestUnlock:
     def test_town_u_requires_member_key(self, town, sample_party):
         town.game_map.set_tile(
             11, 10,
-            TileDef(index=100, name="locked_door", rule="locked_door", attribs=TileAttrib.LOCKEDDOOR),
+            TileDef(index=100, name="locked_door", rule="locked_door"),
         )
         sample_party.members[0].keys = 2
         key(town, pygame.K_u)
@@ -403,7 +389,7 @@ class TestUnlockConsumesKey:
     def _locked_door(self, map_):
         map_.set_tile(
             11, 10,
-            TileDef(index=100, name="locked_door", rule="locked_door", attribs=TileAttrib.LOCKEDDOOR),
+            TileDef(index=100, name="locked_door", rule="locked_door"),
         )
 
     def test_unit_unlock_with_key_consumes_and_converts(self, ow, sample_party):

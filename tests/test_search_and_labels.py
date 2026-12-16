@@ -6,7 +6,6 @@ import pytest
 from py_exodus.assets import AssetManager
 from py_exodus.constants import ArmorType, Direction, Profession, Race, Transport, WeaponType
 from py_exodus.entities.character import Character
-from py_exodus.entities.defs import LabelDef
 from py_exodus.entities.party import Party, PartyMember
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.town import TownScreen
@@ -15,7 +14,7 @@ from py_exodus.world.loader import MapLoader
 
 @pytest.fixture
 def asset_mgr():
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am

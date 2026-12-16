@@ -4,7 +4,7 @@
   same-tile), and engaged creatures are removed.
 - Monsters persist anywhere on the map and keep homing in (LairWare
   MoveMonsters, UltimaMisc.c:1189-; user ruling 2026-11-21).
-- wontattack creatures never battle and random-walk. The whirlpool engulf
+- Every creature hunts, as in LairWare. The whirlpool engulf
   is a USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ships only,
   same-tile contact (GBC ult3.c:2418; LW UltimaMain.c:2959-3003).
 - The valid-moves mask governs legality: sailing creatures need SAILABLE,
@@ -20,6 +20,7 @@ from __future__ import annotations
 import pytest
 import pygame
 
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.assets import TileDef
 from py_exodus.constants import (
     Direction,
@@ -38,7 +39,7 @@ from py_exodus.screens.overworld import OverworldScreen
 def asset_mgr():
     from py_exodus.assets import AssetManager
 
-    am = AssetManager(assets_dir="src/main/resources/assets")
+    am = AssetManager(assets_dir="assets")
     am.load_tiles()
     am.load_definitions()
     return am
@@ -160,13 +161,14 @@ class TestAdjacencyEngagement:
         assert combat_trigger == []
         assert len(ow.creatures) == 1
 
-    def test_wontattack_creature_adjacent_does_not_engage(self, ow, sample_party, combat_trigger):
-        """wontattack creatures never battle."""
+    def test_a_horse_hunts_like_any_monster(self, ow, sample_party, combat_trigger):
+        """LairWare MoveMonsters has no kind that won't attack (Ambrosia's
+        horses and jester, ruling Q29)."""
         ow.creatures = [
-            {"tile_name": "horse", "tile": "horse", "x": 11, "y": 10, "wontattack": True}
+            {"tile_name": "horse", "tile": "horse", "x": 11, "y": 10}
         ]
         ow._update_creatures()
-        assert combat_trigger == []
+        assert [c[0] for c in combat_trigger] == ["horse"]
 
 
 class TestFaithfulBreak:
@@ -219,13 +221,6 @@ class TestNoDistanceDespawn:
         assert len(ow.creatures) == 1
         assert (ow.creatures[0]["x"], ow.creatures[0]["y"]) == (39, 10)
 
-    def test_whirlpool_beyond_max_distance_survives(self, ow):
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 40, "y": 10, "wontattack": True}
-        ]
-        ow._update_creatures()
-        assert len(ow.creatures) == 1
-
 
 class TestShorelineStall:
     """The mask governs movement: a swimming creature
@@ -240,16 +235,12 @@ class TestShorelineStall:
         assert (ow.creatures[0]["x"], ow.creatures[0]["y"]) == (10, 12)
 
     def test_whirlpool_random_walks_water_only(self, ow, sample_party, combat_trigger, asset_mgr):
-        """wontattack creatures random-walk within the
-        mask; the whirlpool is part of that set and stays on water."""
+        """The whirlpool stays on water."""
         ow.game_map.set_tile(10, 12, water_tile(asset_mgr))
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 10, "y": 12, "wontattack": True}
-        ]
-        ow._update_creatures()
-        whirl = ow.creatures[0]
-        assert whirl["tile_name"] == "whirlpool"
-        tile = ow.game_map.get_tile(whirl["x"], whirl["y"])
+        ow.whirlpool = Whirlpool(10, 12)
+        for _ in range(20):
+            ow._move_whirlpool()
+        tile = ow.game_map.get_tile(*ow.whirlpool.pos)
         assert bool(tile.attribs & TileAttrib.SWIMMABLE)
 
 
@@ -260,21 +251,17 @@ class TestWhirlpoolEngulf:
     rule above must not turn the whirlpool into a combat encounter."""
 
     def test_whirlpool_adjacent_is_not_combat(self, ow, sample_party, combat_trigger):
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 11, "y": 10, "wontattack": True}
-        ]
+        ow.whirlpool = Whirlpool(11, 10)
         ow._update_creatures()
         assert combat_trigger == []
-        assert len(ow.creatures) == 1
+        assert ow.whirlpool.pos == (11, 10)
 
     def test_ship_adjacent_no_engulf(self, ow, sample_party):
         """Chebyshev 1 off the whirlpool is close but safe (GBC ult3.c:2418:
         same-tile contact only)."""
         sample_party.transport = Transport.SHIP
         sample_party.x, sample_party.y = 11, 10
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 12, "y": 10, "wontattack": True}
-        ]
+        ow.whirlpool = Whirlpool(12, 10)
         ow._check_whirlpool_engulf()
         assert sample_party.transport == Transport.SHIP
         assert (sample_party.x, sample_party.y) == (11, 10)
@@ -286,9 +273,7 @@ class TestWhirlpoolEngulf:
         unharmed (GBC ruling)."""
         sample_party.transport = Transport.FOOT
         sample_party.x, sample_party.y = 12, 10
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 12, "y": 10, "wontattack": True}
-        ]
+        ow.whirlpool = Whirlpool(12, 10)
         ow._check_whirlpool_engulf()
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (12, 10)
@@ -300,9 +285,7 @@ class TestWhirlpoolEngulf:
         Ambrosia (32, 54), map 13."""
         sample_party.transport = Transport.SHIP
         sample_party.x, sample_party.y = 12, 10
-        ow.creatures = [
-            {"tile_name": "whirlpool", "tile": "whirlpool", "x": 12, "y": 10, "wontattack": True}
-        ]
+        ow.whirlpool = Whirlpool(12, 10)
         ow._check_whirlpool_engulf()
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (32, 54)
@@ -391,7 +374,6 @@ class TestFrigateRenderStatic:
 
 def test_creatures_cannot_step_onto_portal_entrances(asset_mgr):
     """Wandering monsters must not step onto town/castle/dungeon/shrine portal tiles."""
-    from py_exodus.constants import Direction
     from py_exodus.entities.character import Character
     from py_exodus.entities.party import Party
     from py_exodus.screens.overworld import OverworldScreen
@@ -402,5 +384,4 @@ def test_creatures_cannot_step_onto_portal_entrances(asset_mgr):
     # Britain town portal is at (46, 19); place an orc at (46, 20) directly south of it
     orc = {"tile_name": "orc", "tile": "orc", "x": 46, "y": 20}
     cr_def = asset_mgr.get_creature("orc")
-    mask = ow._creature_valid_moves_mask(orc, cr_def, wontattack=False)
-    assert not (mask & Direction.NORTH.mask)
+    assert not ow._creature_can_enter(orc, cr_def, 46, 19)

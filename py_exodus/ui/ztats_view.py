@@ -94,22 +94,22 @@ def gear_chips(counts: dict, enum_cls: type, names: dict, readied: Any) -> list[
 
 
 def spell_books(
-    member: Any, map_type: MapType | None = None, negated: bool = False
+    member: Any, map_type: MapType | None = None
 ) -> list[tuple[str, list[tuple[Spell, str]]]]:
     """Per discipline the member casts: each spell with its state, by the
     cast checks (combat/magic.py cast_spell, spell_menu.letter_resolution):
 
     - "off": beyond this member (over the MP max, or not the class);
     - "faint": not castable here and now: the wrong place for it
-      (``map_type``, "Not Here!"), the caster dead or ashes, or a Negate
-      aura up;
+      (``map_type``, "Not Here!"), or the caster dead or
+      ashes;
     - "dim": needs MP;
     - "lit": castable now.
 
     ``map_type`` None skips the place check."""
     from py_exodus.combat.magic import get_castable_spell_types
 
-    blocked = negated or member.status in (Status.DEAD, Status.ASH)
+    blocked = member.status in (Status.DEAD, Status.ASH)
 
     books = []
     for discipline in get_castable_spell_types(member.profession):
@@ -165,7 +165,6 @@ def render_ztats(
     asset_mgr: Any = None,
     names: tuple[dict, dict] = ({}, {}),
     map_type: MapType | None = None,
-    negated: bool = False,
 ) -> pygame.Rect:
     """Dim the map pane and draw member ``number`` (1-4)'s Ztats window in
     it. Nothing outside ``pane`` is touched. Returns the window rect."""
@@ -183,7 +182,7 @@ def render_ztats(
                          border_radius=max(2, round(4 * k)))
         if pane.width >= 400:
             _render_full(surface, win, member, number, asset_mgr, names, _Fonts(k),
-                         spell_books(member, map_type, negated))
+                         spell_books(member, map_type))
         else:
             _render_small(surface, win, member, number, names)
     finally:

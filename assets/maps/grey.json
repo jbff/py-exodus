@@ -1,6 +1,4 @@
 {
-  "width": 64,
-  "height": 64,
   "tiles": [
     [
       1,
@@ -4462,6 +4460,5 @@
     "DON'T YOU WISH YOU WERE A JESTER!",
     "",
     ""
-  ],
-  "source": "grey.ult"
+  ]
 }

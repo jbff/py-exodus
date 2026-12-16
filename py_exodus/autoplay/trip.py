@@ -143,11 +143,11 @@ class _Terrain:
                     if locked_door_passable(gmap, x, y, SHIP, None):
                         sea.add((x, y))
                     continue
-                if not getattr(t, "walkable", False) and not getattr(t, "dispelable", False):
+                if not getattr(t, "walkable", False) and getattr(t, "rule", "") != "energy":
                     continue
-                if name in ("lava", "fire") and not has_fire:
+                if name == "lava" and not has_fire:
                     continue
-                if name in ("energy_field", "force_field") and not has_force:
+                if name == "energy_field" and not has_force:
                     continue
                 if can_move_to(gmap, x, y, FOOT, party=party):
                     foot.add((x, y))
@@ -222,7 +222,6 @@ def terrain_for(gmap: GameMap, party: Party, map_id: int) -> _Terrain:
         has_key,
         tile_effects.lava_is_safe(party),
         tile_effects.all_members_mark_of_force(party),
-        tile_effects.party_has_mark_of_force(party),
     )
     terr = _TERRAIN_CACHE.get(key)
     if terr is None:

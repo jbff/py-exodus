@@ -7,13 +7,10 @@ Save integrity envelope (Task 27 / D2):
 
 Every party or roster save this module writes is a
 ``{"magic": "U3PY", "checksum": int, "payload": ...}`` document, where
-``payload`` is the party dict (or roster list) exactly as the older bare
-format produced, and ``checksum`` is
+``payload`` is the party dict (or roster list) and ``checksum`` is
 ``zlib.crc32(json.dumps(payload, sort_keys=True, indent=None).encode())``.
-Loads accept BOTH formats: a document carrying the magic is verified and
-raises :class:`SaveChecksumError` (message includes the file path) on a
-checksum mismatch; any other document loads exactly as before, so legacy
-saves written before the envelope keep loading unchanged.
+Anything else, or a checksum that doesn't match, raises
+:class:`SaveChecksumError` (message includes the file path).
 
 The checksum is computed at SAVE time only. The GBC original recomputes it
 at every state mutation because its battery-backed SRAM is mutable in place
@@ -38,7 +35,7 @@ SAVE_MAGIC = "U3PY"
 
 
 class SaveChecksumError(Exception):
-    """Raised when an enveloped save file's checksum does not match its payload.
+    """Raised when a file is no save, or its checksum does not match its payload.
 
     The message includes the save file's path."""
 
@@ -54,24 +51,19 @@ def _wrap_save(payload: Any) -> dict[str, Any]:
 
 
 def _unwrap_save(raw: Any, path: str | Path) -> Any:
-    """Return the payload of an enveloped save, or ``raw`` itself for legacy saves.
+    """Return the payload of a save, raising :class:`SaveChecksumError`
+    (with the path in the message) when there is none or the checksum does
+    not match it."""
+    if not isinstance(raw, dict) or raw.get("magic") != SAVE_MAGIC or "payload" not in raw:
+        raise SaveChecksumError(f"Not a py-exodus save: {path}")
+    expected = _save_checksum(raw["payload"])
+    if raw.get("checksum") != expected:
+        raise SaveChecksumError(
+            f"Save checksum mismatch in {path}: "
+            f"stored {raw.get('checksum')!r}, computed {expected}"
+        )
+    return raw["payload"]
 
-    A document with the U3PY magic is a checksummed envelope: verify and
-    return ``raw["payload"]``, raising :class:`SaveChecksumError` (with the
-    path in the message) on a mismatch or a malformed envelope. Anything
-    else is a legacy (pre-envelope) record and loads exactly as before.
-    """
-    if isinstance(raw, dict) and raw.get("magic") == SAVE_MAGIC:
-        if "payload" not in raw:
-            raise SaveChecksumError(f"Malformed enveloped save (no payload): {path}")
-        expected = _save_checksum(raw["payload"])
-        if raw.get("checksum") != expected:
-            raise SaveChecksumError(
-                f"Save checksum mismatch in {path}: "
-                f"stored {raw.get('checksum')!r}, computed {expected}"
-            )
-        return raw["payload"]
-    return raw
 
 def _write_json(path: Path, document: Any) -> None:
     """Write a save whole or not at all: the document goes to a file beside
@@ -111,8 +103,7 @@ def sync_roster(party: Any, path: str | Path | None = None) -> None:
     """LairWare PutRoster with PutParty (UltimaMisc.c:709-755): write each
     party member into its own roster record (``roster_slot``), as dispersing
     the party does, so the roster never holds a stale copy (a wiped party
-    lies dead there too). Members without a slot (saves from before slots)
-    are left out; nothing is written when no member has one."""
+    lies dead there too). Members without a slot are left out; nothing is written when no member has one."""
     if path is None:
         from py_exodus.paths import roster_save_path
 
@@ -157,15 +148,17 @@ class SaveSystem:
         data = party.to_dict()
         if extra:
             data.update(extra)
-        _write_json(Path(path), _wrap_save(data))
+        cls.save_data(data, path)
+
+    @classmethod
+    def save_data(cls, payload: Any, path: str | Path) -> None:
+        """Write a save's contents (a party's record or a list of
+        characters) with the checksum that goes with them."""
+        _write_json(Path(path), _wrap_save(payload))
 
     @classmethod
     def load_game(cls, path: str | Path) -> Party:
-        """Load party from JSON save file.
-
-        Accepts the enveloped (verified) format and the legacy bare party
-        dict; see the module docstring for the envelope contract.
-        """
+        """Load the party from a save (see the module docstring)."""
         p = Path(path)
         if not p.exists():
             raise FileNotFoundError(f"Save file not found: {path}")
@@ -179,9 +172,7 @@ class SaveSystem:
     def load_game_data(cls, path: str | Path) -> dict[str, Any]:
         """Load the save record: the party dict plus any screen-side
         ``extra`` context (DungeonScreen's dungeon block, OverworldScreen's
-        ``overworld`` block). The integrity envelope (see module docstring),
-        when present, is unwrapped: the returned dict is the payload —
-        i.e. the same document legacy saves stored bare. Callers that need
+        ``overworld`` block), out of its envelope. Callers that need
         the extras (Journey Onward's world-state restore) build the party
         themselves via ``Party.from_dict``.
         """
@@ -205,11 +196,7 @@ class SaveSystem:
 
     @classmethod
     def load_roster(cls, path: str | Path) -> list[Character]:
-        """Load a character roster from a JSON array of character records.
-
-        Accepts the enveloped (verified) format and the legacy bare array;
-        see the module docstring for the envelope contract.
-        """
+        """Load a roster's characters (see the module docstring)."""
         p = Path(path)
         if not p.exists():
             raise FileNotFoundError(f"Roster file not found: {path}")

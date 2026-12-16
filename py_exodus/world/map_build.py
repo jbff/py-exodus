@@ -15,8 +15,8 @@ from py_exodus.world.map import (
 
 def build_grid_map(m_def: MapDef, struct: dict, asset_mgr: AssetManager) -> GameMap:
     """Build 2D world or city grid map (64x64, tile index = byte // 4)."""
-    width = struct["width"]
-    height = struct["height"]
+    height = len(struct["tiles"])
+    width = len(struct["tiles"][0])
     tiles: list[TileDef] = []
     for tile_row in struct["tiles"]:
         for tile_idx in tile_row:
@@ -52,8 +52,8 @@ def build_grid_map(m_def: MapDef, struct: dict, asset_mgr: AssetManager) -> Game
 
     # City NPCs (32 characters placed at 0x1180, 0x11A0, 0x11C0, 0x11E0, 0x1200)
     npcs: list[MapNpc] = []
-    if m_def.map_type.lower() == "city" and struct["npcs"]:
-        texts = struct["conversations"]
+    if m_def.map_type.lower() == "city":
+        texts = struct.get("conversations", ())
 
         # Vendors defined for this map
         vendors = (
@@ -132,15 +132,11 @@ def build_grid_map(m_def: MapDef, struct: dict, asset_mgr: AssetManager) -> Game
         map_type=map_type,
         width=width,
         height=height,
-        levels=m_def.levels,
         border_behavior=m_def.border_behavior,
-        music=m_def.music,
-        no_line_of_sight=m_def.no_line_of_sight,
         tiles=tiles,
         npcs=npcs,
         portals=list(m_def.portals),
         moongates=list(m_def.moongates),
-        labels=list(m_def.labels),
     )
 
 
@@ -148,7 +144,7 @@ def build_conflict_map(
     m_def: MapDef | None, struct: dict, asset_mgr: AssetManager
 ) -> ConflictMap:
     """Build 11x11 conflict map with player and monster spawn positions."""
-    fname = struct["source"]
+    fname = m_def.fname if m_def else ""
     tiles: list[TileDef] = []
     for tile_row in struct["tiles"]:
         for b in tile_row:
@@ -162,7 +158,6 @@ def build_conflict_map(
 
     map_id = m_def.id if m_def else 33
     name = MAP_ID_TO_NAME.get(map_id, fname)
-    music = m_def.music if m_def else "COMBAT"
 
     return ConflictMap(
         id=map_id,
@@ -173,7 +168,6 @@ def build_conflict_map(
         height=11,
         levels=1,
         border_behavior="fixed",
-        music=music,
         no_line_of_sight=True,
         tiles=tiles,
         monster_starts=monster_starts,
@@ -185,7 +179,7 @@ def build_dungeon_map(
     m_def: MapDef | None, struct: dict, asset_mgr: AssetManager
 ) -> DungeonMap:
     """Build a dungeon map (16x16x8 levels) with text messages."""
-    fname = struct["source"]
+    fname = m_def.fname if m_def else ""
     tiles: list[list[list[DungeonTile]]] = []
     for z in range(8):
         level_grid: list[list[DungeonTile]] = []
@@ -202,11 +196,7 @@ def build_dungeon_map(
     # UltimaDngn.c:196, 212-338): a fountain (2) is typed by x & 3
     # (UltimaDngn.c:243: 0 poison, 1 heal, 2 acid, 3 cure; GBC
     # dungfunc.c:1277-1310 agrees) and a mark (5) by x & 3 (UltimaDngn.c:311:
-    # 0 Force, 1 Fire, 2 Snake, 3 Kings). The data/maps.json labels (the 2015
-    # labeler's) no longer retype tiles: one turned the Snake dungeon's
-    # writing at (9, 9, 4) into a fountain and one called the Time
-    # dungeon's Kings mark at (11, 15, 7) Fire. They stay on the map as
-    # data only (LairWare has no Search letter, ledger C-23).
+    # 0 Force, 1 Fire, 2 Snake, 3 Kings).
     fountain_by_x_mod = (
         DungeonTile.FOUNTAIN_POISON,
         DungeonTile.FOUNTAIN_HEAL,
@@ -219,7 +209,6 @@ def build_dungeon_map(
         DungeonTile.MARK_SNAKE,
         DungeonTile.MARK_KINGS,
     )
-    labels = list(m_def.labels) if m_def else []
 
     for level_grid in tiles:
         for row in level_grid:
@@ -233,7 +222,6 @@ def build_dungeon_map(
 
     map_id = m_def.id if m_def else 14
     name = MAP_ID_TO_NAME.get(map_id, fname)
-    music = m_def.music if m_def else "DUNGEON"
 
     return DungeonMap(
         id=map_id,
@@ -244,8 +232,6 @@ def build_dungeon_map(
         height=16,
         levels=8,
         border_behavior="exit",
-        music=music,
         level_texts=level_texts,
-        labels=labels,
         tiles=tiles,
     )

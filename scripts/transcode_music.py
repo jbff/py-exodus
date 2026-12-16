@@ -8,20 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-# The 10 known soundtrack files
-TRACKS = [
-    "Alive.mid",
-    "Castles.mid",
-    "Combat.mid",
-    "Dungeon.mid",
-    "Exodus.mid",
-    "Fanfare.mid",
-    "Rule Britannia.mid",
-    "Shopping.mid",
-    "Towns.mid",
-    "Wander.mid",
-]
-
 
 def find_sound_dir(root: Path | None = None) -> Path:
     """Find the default sound directory containing MIDI files."""
@@ -45,7 +31,7 @@ def transcode_file_timidity(mid_path: Path, ogg_path: Path) -> bool:
     """Transcode a MIDI file to OGG using timidity."""
     cmd = ["timidity", "-Ov", str(mid_path), "-o", str(ogg_path)]
     try:
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
         return ogg_path.is_file() and ogg_path.stat().st_size > 0
     except (subprocess.CalledProcessError, FileNotFoundError):
         return False
@@ -146,15 +132,6 @@ def transcode_all(
 
         if success:
             results.append(ogg_path)
-
-        # Handle "Rule Britannia.ogg" alias for "Rule Brittania.ogg" (common typo in Java codebase)
-        if mid_path.stem == "Rule Britannia":
-            alt_path = output_dir / "Rule Brittania.ogg"
-            if not alt_path.exists() and ogg_path.is_file():
-                try:
-                    shutil.copyfile(ogg_path, alt_path)
-                except OSError:
-                    pass
 
     return results
 

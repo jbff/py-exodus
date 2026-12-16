@@ -36,15 +36,13 @@ CLERIC = 2
 
 @pytest.fixture(autouse=True)
 def _rng():
-    from py_exodus.world import tile_effects
 
     pygame.init()
     if not pygame.font.get_init():
         pygame.font.init()
-    st, tst = random.getstate(), tile_effects._rng.getstate()
+    st = random.getstate()
     yield
     random.setstate(st)
-    tile_effects._rng.setstate(tst)
 
 
 def _screen(sm) -> tuple[str, object]:

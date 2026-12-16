@@ -496,7 +496,7 @@ def make_dungeon_screen(party: Party) -> DungeonScreen:
             [
                 DungeonTile.WALL
                 if x == 0 or x == 7 or y == 0 or y == 7
-                else DungeonTile.FLOOR
+                else DungeonTile.NOTHING
                 for x in range(8)
             ]
             for y in range(8)

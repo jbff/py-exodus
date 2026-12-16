@@ -171,7 +171,7 @@ def test_the_trace_marks_each_key_manual_or_autoplay(pygame_setup):
 
 def test_a_trace_picked_up_mid_game_opens_with_the_game_as_it_stood(pygame_setup):
     """Journey Onward, or tracing turned on during play: a "resumed" row
-    holds the party record and the monsters on the map."""
+    holds the party record and what moves about the map, the whirlpool first."""
     app = GameApp(headless=True, sound_enabled=False)
     app.set_trace(True)
     party = _overworld_game(app, moves=1234)
@@ -183,7 +183,10 @@ def test_a_trace_picked_up_mid_game_opens_with_the_game_as_it_stood(pygame_setup
     res = next(r for r in rows if r["t"] == "resumed")
     assert res["moves"] == 1234 and (res["x"], res["y"]) == (party.x, party.y)
     assert res["party"]["moves"] == 1234
-    assert res["monsters"] == [{"name": "pirate", "tile_name": "frigate", "x": 50, "y": 20}]
+    assert res["monsters"] == [
+        {"name": "Whirlpool", "tile_name": "whirlpool", "x": 47, "y": 17, "dir": [1, 1]},
+        {"name": "pirate", "tile_name": "frigate", "x": 50, "y": 20},
+    ]
 
 
 def test_trace_flag_and_saved_setting():
@@ -299,30 +302,6 @@ def test_new_party_keeps_a_roster_written_without_slots(pygame_setup, asset_mgr)
         idx = next(i for i, r in enumerate(screen.roster) if r.roster_slot == member.character.roster_slot)
         assert screen.roster[idx].name == member.character.name
     assert [c.exp for c in screen.roster[:4]] == [100, 101, 102, 103]
-
-
-def test_new_party_links_a_slotless_party_to_its_slotless_records(pygame_setup, asset_mgr):
-    """A party and roster both saved without slots: the members go back
-    into their own records by name, not into new ones."""
-    from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
-    from py_exodus.entities.party import Party
-
-    old = generate_standard_party()
-    for c in old:
-        c.roster_slot = 0
-    roster_save_path().parent.mkdir(parents=True, exist_ok=True)
-    SaveSystem.save_roster(old, roster_save_path())
-    in_use = generate_standard_party()
-    for c in in_use:
-        c.roster_slot = 0
-    in_use[0].exp = 555
-    SaveSystem.save_game(Party(members=in_use), party_save_path())
-
-    install_new_party(generate_standard_party())
-    loaded = SaveSystem.load_roster(roster_save_path())
-    assert len(loaded) == 8
-    assert [c.roster_slot for c in loaded] == list(range(1, 9))
-    assert loaded[0].exp == 555
 
 
 def test_full_roster_refuses_a_new_party_and_changes_nothing(pygame_setup, asset_mgr):

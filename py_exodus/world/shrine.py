@@ -35,7 +35,7 @@ def offer(party, member, stat: str, amount: int) -> str:
     Returns the message to show."""
     if amount <= 0:
         return MSG_BEGONE
-    char = getattr(member, "player", member)
+    char = getattr(member, "character", member)
     cost = amount * 100
     if getattr(char, "gold", 0) < cost:
         return MSG_CHEAT

@@ -8,7 +8,7 @@ from py_exodus.autoplay import discovery, services
 from py_exodus.quest import fill
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS, Book
 from py_exodus.quest.view import Spot
-from py_exodus.screens.overworld import OverworldScreen
+from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.special_commands import do_search
 from py_exodus.world.dungeon import DungeonState
 from py_exodus.world.loader import load_map
@@ -211,5 +211,4 @@ def test_the_time_lord_stands_in_the_dungeon_of_time(full, assets):
 def test_dawn_is_met_at_its_gate_and_the_whirlpool_where_it_starts(full, assets):
     gates = {p.dest_map_id: (p.x, p.y) for p in load_map(0, assets).portals}
     assert full.spots("dawn") == (Spot(0, *gates[discovery.DAWN_MAP]),)
-    start = OverworldScreen._lw_start_whirlpool()
-    assert full.spots("whirlpool") == (Spot(0, start["x"], start["y"]),)
+    assert full.spots("whirlpool") == (Spot(0, *Whirlpool().pos),)

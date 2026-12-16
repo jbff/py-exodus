@@ -20,17 +20,14 @@ from py_exodus.autoplay.planner import next_shrine_goal
 from py_exodus.constants import ArmorType, Transport, WeaponType
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
-from py_exodus.world import tile_effects
 
 
 def test_pirate_hunt_on_ambrosia_reaches_the_pirate_instead_of_pacing():
     pygame.init()
     pygame.font.init()
     rng = random.getstate()
-    trng = tile_effects._rng.getstate()
     try:
         random.seed(1)
-        tile_effects._rng.seed(1)
         batch._seed_dungeon_rngs()
         am = batch._assets()
         party = readied_party()
@@ -71,7 +68,6 @@ def test_pirate_hunt_on_ambrosia_reaches_the_pirate_instead_of_pacing():
         assert party.transport == Transport.SHIP, (steps, party.x, party.y)
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)
 
 
 def test_open_moongate_is_taken_even_from_a_pirate_lane():
@@ -131,10 +127,8 @@ def test_capture_crosses_lanes_to_a_pinned_pirate_instead_of_pacing():
     pygame.init()
     pygame.font.init()
     rng = random.getstate()
-    trng = tile_effects._rng.getstate()
     try:
         random.seed(1)
-        tile_effects._rng.seed(1)
         batch._seed_dungeon_rngs()
         am = batch._assets()
         party = readied_party()
@@ -154,8 +148,7 @@ def test_capture_crosses_lanes_to_a_pinned_pirate_instead_of_pacing():
         sm = StateMachine(asset_mgr=am, audio=None)
         scr = OverworldScreen(party=party, asset_mgr=am)
         sm.set_screen(scr)
-        pool = next(c for c in scr.creatures if c["tile_name"] == "whirlpool")
-        party.x, party.y = pool["x"], pool["y"]
+        party.x, party.y = scr.whirlpool.pos
         party.transport = Transport.SHIP
         scr._check_whirlpool_engulf()
         assert next_shrine_goal(party)[1] == "intelligence"  # (6,6): by ship
@@ -194,7 +187,6 @@ def test_capture_crosses_lanes_to_a_pinned_pirate_instead_of_pacing():
         assert party.transport == Transport.SHIP, (party.x, party.y)
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)
 
 
 def _shadow_run(cleric_hp: int, steps: int = 40):

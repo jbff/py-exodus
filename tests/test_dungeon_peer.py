@@ -50,7 +50,7 @@ def make_dmap() -> DungeonMap:
     dmap.tiles = [
         [
             [
-                DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.FLOOR
+                DungeonTile.WALL if x in (0, 15) or y in (0, 15) else DungeonTile.NOTHING
                 for x in range(16)
             ]
             for y in range(16)
@@ -303,7 +303,7 @@ def test_pieces_follow_lairware_draw_mini_dng():
     T = DungeonTile
     want = {
         T.DOOR: 0, T.SECRET_DOOR: 1, T.WALL: 2, T.LADDER_UP_DOWN: 3,
-        T.LADDER_UP: 4, T.LADDER_DOWN: 5, T.NOTHING: 6, T.FLOOR: 6,
+        T.LADDER_UP: 4, T.LADDER_DOWN: 5, T.NOTHING: 6,
         T.CHEST: 7, T.FOUNTAIN_HEAL: 7, T.MARK_FIRE: 7, T.PIT_TRAP: 7,
         T.WIND_TRAP: 7, T.GREMLINS: 7, T.TIME_LORD: 7, T.MISTY_WRITINGS: 7,
     }
@@ -448,7 +448,7 @@ def test_time_lord_closeup_stays_with_his_words_until_a_key():
 
 
 def test_time_lord_closeup_never_holds_autoplay():
-    scr, _ahead = _step_onto(DungeonTile.FLOOR)
+    scr, _ahead = _step_onto(DungeonTile.NOTHING)
     scr.state.dmap.set_tile(5, 3, 0, DungeonTile.TIME_LORD)
     scr.manager = MagicMock(autoplay_enabled=True, current_screen=scr)
     press(scr, pygame.K_UP)

@@ -43,7 +43,6 @@ from py_exodus.autoplay.planner import (
 )
 from py_exodus.constants import ArmorType, Transport, WeaponType
 from py_exodus.state_machine import StateMachine
-from py_exodus.world import tile_effects
 from py_exodus.world.chests import chest_booty
 
 GREY = 6
@@ -335,10 +334,9 @@ def test_shrine_offerings_spend_a_budget_spread_over_the_members(am):
     with J between offerings and buys every point."""
     from py_exodus.screens.overworld import OverworldScreen
 
-    rng, trng = random.getstate(), tile_effects._rng.getstate()
+    rng = random.getstate()
     try:
         random.seed(1)
-        tile_effects._rng.seed(1)
         batch._seed_dungeon_rngs()
         party = _party()
         for m in party.members:
@@ -346,7 +344,7 @@ def test_shrine_offerings_spend_a_budget_spread_over_the_members(am):
         sm = StateMachine(asset_mgr=am, audio=None)
         scr = OverworldScreen(party=party, asset_mgr=am)
         sm.set_screen(scr)
-        party.x, party.y = next((c["x"], c["y"]) for c in scr.creatures if c.get("tile_name") == "whirlpool")
+        party.x, party.y = scr.whirlpool.pos
         party.transport = Transport.SHIP
         scr._check_whirlpool_engulf()  # to Ambrosia
         assert scr.game_map.id in (13, "ambrosia")
@@ -378,4 +376,3 @@ def test_shrine_offerings_spend_a_budget_spread_over_the_members(am):
         assert party.gold == start_gold - 6000
     finally:
         random.setstate(rng)
-        tile_effects._rng.setstate(trng)
