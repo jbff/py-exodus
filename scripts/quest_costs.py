@@ -80,7 +80,6 @@ TRAVEL = {"sea": 100, "level": 20}
 #: capturing and the rest are not outings the walkthrough makes; a spell, a
 #: rest or a step is a few keys. ``sell`` is priced dear on purpose (twice a
 #: hunt, see ``table``): the View cannot see whether there is spare gear.
-#: ``hunt_on`` is a hunt priced ten times over, for when nothing else is left.
 ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200, "fountain": 12,
     "leave": 4, "rest": 40, "search_dungeon": 300, "set_out": 400,
@@ -379,8 +378,6 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
                 outcome[key][LABELS[b]]["poisoned"] = src["poisoned"]
                 outcome[key][LABELS[b]]["died"] = src["died"]
             risk.setdefault(key, {})[LABELS[b]] = {"n": n, **({"guess": True} if n < MIN_SAMPLES else {})}
-    do["hunt_on"] = {label: {"steps": 10 * row["steps"], "n": 0, "guess": True} for label, row in do["hunt"].items()}
-    outcome["hunt_on"] = {label: dict(row) for label, row in outcome["hunt"].items()}
     return {"do": do, "outcome": outcome, "risk": risk, "gold_per_1000_steps": _gold_rates(do, outcome)}
 
 

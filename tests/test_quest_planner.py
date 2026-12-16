@@ -11,7 +11,7 @@ from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
 from py_exodus.quest.planner import Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
-from py_exodus.quest.view import CARDS, MARKS, Spot, Test, measure, shortfall
+from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
 from tests.quest_helpers import everyone, outcome, play, view
 
 YEW = 4
@@ -382,6 +382,7 @@ def hurt_by_a_fountain():
 
 
 def test_a_failed_way_rests_until_something_changes(t, c):
+    """Ten times the steps of doing it, and those are 12 here."""
     v = hurt_by_a_fountain()
 
     def after(view=v, steps=0, learned=None):
@@ -398,12 +399,39 @@ def test_a_failed_way_rests_until_something_changes(t, c):
         return p.now(view, book).way
 
     assert after() == "rest"
-    assert after(steps=1999) == "rest"
-    assert after(steps=2000) == "fountain"
+    assert after(steps=119) == "rest"
+    assert after(steps=120) == "fountain"
     assert after(learned=Spot(0, 1, 1)) == "fountain"
     assert after(replace(v, gold=499)) == "rest"
     assert after(replace(v, gold=500)) == "fountain"
     assert after(everyone(v, level=10)) == "fountain"
+
+
+def test_a_long_errand_rests_two_thousand_steps(p, full):
+    v = seafarer(gold=4500)
+    assert p.now(v, full).way == "ambrosia_stats"
+    p.over("failed", v, full, 10)
+    p.tick(1999)
+    assert p.now(v, full).way != "ambrosia_stats"
+    p.errands.clear()
+    p.tick(1)
+    assert p.now(v, full).way == "ambrosia_stats"
+
+
+def test_an_errand_that_failed_again_rests_again(p, full):
+    """It had set out elsewhere, and failed where it once failed before."""
+    here = everyone(grown(level=9), max_hp=1200, hp=1200)
+    there = replace(here, at=Spot(0, 30, 20))
+    assert p.now(here, full).way == "capture"
+    p.over("failed", here, full, 10)
+    assert p.now(there, full).way == "capture"
+    p.over("failed", here, full, 700)
+    p.errands.clear()
+    p.tick(799)
+    assert p.now(here, full).way != "capture"
+    p.errands.clear()
+    p.tick(1)
+    assert p.now(here, full).way == "capture"
 
 
 def test_only_the_failed_spot_rests(p, full):
@@ -617,8 +645,7 @@ def test_a_way_out_that_failed_is_open_again_once_the_party_has_moved(p, full):
     dark = view(signals=frozenset({"dark"}), at=Spot(FIRES, 3, 3, 4))
     assert p.now(dark, full).way == "leave"
     p.over("failed", dark, full, 10)
-    e = p.now(dark, full)
-    assert (e.way, e.emergency) == ("hunt", "no_light")  # not offered again on the spot
+    assert p.now(dark, full).emergency is None  # not offered again on the spot
     for at in (Spot(FIRES, 3, 3, 3), Spot(FIRES + 1, 3, 3, 4)):
         p.errands.clear()
         e = p.now(replace(dark, at=at), full)
@@ -688,6 +715,51 @@ def test_an_interrupted_errand_is_not_weighed_again(p, full):
     v = everyone(v, food=30, hp=60)
     p.over("done", v, full, 100)
     assert p.now(v, full) is mark and mark.spent == 40
+
+
+def test_an_errand_interrupted_in_the_open_is_not_packed_again(p, full):
+    """Shot at on the way to Ambrosia, with food and keys already used. The
+    old autoplay turned back for them, set out, and was shot at again."""
+    v = seafarer(gold=4500)
+    trip = p.now(v, full)
+    v = replace(everyone(v, food=120), keys=5, gold=4000, at=Spot(0, 50, 40))
+    for _ in range(3):
+        assert p.now(replace(v, signals=frozenset({"under_fire"})), full).emergency == "under_fire"
+        p.over("done", v, full, 1)
+        assert p.now(v, full) is trip and trip.out
+
+
+def test_an_errand_interrupted_in_its_place_goes_on_there(p, full):
+    """Half the gold is spent; a member is poisoned and cured on the spot.
+    And later the party comes out, its errand not yet over."""
+    v = seafarer(gold=4500)
+    trip = p.now(v, full)
+    there = replace(everyone(v, food=90, can_cure=True, mp=50, max_mp=50), gold=2000, at=Spot(AMBROSIA, 30, 30))
+    assert p.now(poisoned(there), full).way == "cast_cure"
+    p.over("done", there, full, 6)
+    assert p.now(there, full) is trip and trip.out
+    assert p.now(replace(there, at=Spot(0, 47, 17)), full) is trip and trip.out
+
+
+@pytest.mark.parametrize("load", (False, True))
+def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, load):
+    """Starving in a dungeon, then, at the grocer's, poisoned as well: it is
+    still the dungeon that it was interrupted in."""
+    v = grown(level=6, marks=(), gold=1000)
+    mark = p.now(v, full)
+    p.tick(40)
+    inside = replace(v, torches=0, at=Spot(PERINIAN, 4, 3, 1))
+    e = p.now(everyone(inside, food=10), full)
+    assert (e.way, e.emergency) == ("grocer", "starving")
+    if load:
+        p = saved(p)
+    town = replace(everyone(inside, food=60), at=e.spot)
+    p.over("done", town, full, 100)
+    assert p.now(poisoned(town), full).emergency == "poisoned"
+    p.over("done", town, full, 100)
+    e = p.now(town, full)
+    assert ways(p) == ["touch_kings", e.way] and e.way in ("buy_torches", "grocer")
+    assert (p.errands[0].spot, p.errands[0].spent, p.errands[0].out) == (mark.spot, 40, False)
 
 
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):
@@ -930,6 +1002,33 @@ def test_random_discovery_games_never_go_round(t, c, full, seeds):
                 book.add(kind, r.choice(full.spots(kind)))
                 book.learn(r.choice(FACTS))
             p.over("done", v, book, r.randint(5, 200))
+
+
+def test_random_trouble_never_goes_round(t, c, full):
+    """Emergencies setting in at any step and any place, errands put back at
+    their doors, and the game saved and loaded between."""
+    for seed in range(150):
+        r = random.Random(seed)
+        v, book = _random_start(r, full)
+        p = Capped(t, c)
+        for _ in range(60):
+            members = tuple(
+                replace(m, poisoned=r.random() < 0.05, hp=r.choice((10, 60, 150)), alive=r.random() < 0.98)
+                for m in v.members
+            )
+            signals = frozenset(s for s in SIGNALS if r.random() < 0.08)
+            v = replace(v, members=members, signals=signals, torches=r.choice((0, 30)))
+            if r.random() < 0.3:
+                v = replace(v, at=r.choice((Spot(0, r.randrange(64), r.randrange(64)), Spot(r.randint(1, 20), 3, 3))))
+            e = p.now(v, book)
+            assert e is p.errands[-1] and e.out
+            q = Capped(t, c)
+            q.from_dict(json.loads(json.dumps(p.to_dict())))
+            assert q.now(v, book) == e
+            if r.random() < 0.5:
+                p.tick(r.choice((1, 10, 50)))
+            else:
+                p.over(r.choice(("done", "failed")), v, book, r.choice((1, 20)))
 
 
 def test_a_won_quest_has_no_errand(p, full):

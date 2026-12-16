@@ -115,8 +115,6 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "keys": lambda v: v.keys,
     "gems": lambda v: v.gems,
     "ship": lambda v: int(v.ship),
-    "dark": lambda v: int("dark" in v.signals),
-    "free": lambda v: int("pinned" not in v.signals),
     # With someone dead the party goes into no dungeon, but may be in one.
     "dungeon_open": lambda v: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }

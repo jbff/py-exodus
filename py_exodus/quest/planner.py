@@ -25,8 +25,9 @@ GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
 LEARN = Ask("learn")  # what an unknown fact or place comes down to
 
-#: A way that failed rests this many steps, or until this much more gold.
-REST_STEPS, REST_GOLD = 2000, 500
+#: A way that failed rests this many times the steps of doing it, and never
+#: more than these, or until this much more gold.
+REST_TIMES, REST_STEPS, REST_GOLD = 10, 2000, 500
 #: An errand may take this many times its estimate, and never less than this.
 BUDGET_TIMES, BUDGET_LEAST = 4, 200
 
@@ -42,6 +43,7 @@ class Errand:
     set_aside: int = 0  # gold no other errand may count on
     emergency: str | None = None  # the one it is done for
     out: bool = False  # it has passed its door
+    inside: int | None = None  # the map it was interrupted in, if not Sosaria
 
 
 class _Look(NamedTuple):
@@ -97,7 +99,8 @@ class Planner:
         same pass, with all that wait for it, and that errand is returned
         unless a higher emergency sends out its own on top, of which there
         are only so many, or it had waited and is over its budget already
-        (ticks between two errands go to the one that waits). Every other
+        (ticks between two errands go to the one that waits). An errand is
+        put back at its door once for each time it was interrupted. Every other
         pass, like the one that ends such an errand, takes an errand or an
         emergency off the stack and puts nothing on."""
         self._look(view, book)
@@ -111,7 +114,12 @@ class Planner:
                 self._begin()
             elif errand.spent > errand.budget:
                 self._fail()
+            elif errand.inside not in (None, self._view.at.map_id):
+                # It was interrupted in a place the party has left since: it
+                # waits at its door, and is packed again.
+                errand.out, errand.inside = False, None
             elif errand.out:
+                errand.inside = None
                 return errand
             else:
                 self._go_on()
@@ -168,6 +176,9 @@ class Planner:
                 return False
             plan = self._relief(emergency) if self._set_off(emergency) else None
             if plan:
+                left = self.errands[-1] if self.errands else None
+                if left and left.inside is None and self._view.at.map_id != SOSARIA:
+                    left.inside = self._view.at.map_id
                 self._served.append((emergency, len(self.errands)))
                 self._send(self._ask_of(emergency), plan)
                 return True
@@ -254,8 +265,8 @@ class Planner:
     def _fail(self) -> None:
         """The last errand ends. If it was out, its way rests at the spot in
         the book. If it waited, the place did nothing wrong: like a way with
-        no spot, it rests only while the party stands where it does, and that
-        rest, once begun, is not begun again."""
+        no spot, it rests only while the party stands where it does, and to
+        have waited again does not begin that rest again."""
         errand = self.errands.pop()
         way, spot = self.tree.ways[errand.way], errand.spot if errand.out else None
         if spot and spot not in self._known(way):
@@ -263,7 +274,7 @@ class Planner:
             gate = Spot(SOSARIA, *self.costs.gate(spot))
             spot = gate if gate in self._known(way) else spot
         stand = (self._book.changes, self._level, self._view.gold, self._clock)
-        if spot or not self._resting(way, None):
+        if errand.out or not self._resting(way, None):
             self._rests[way.id, spot or self._view.at, spot is None] = stand
         self._rests = {k: rest for k, rest in self._rests.items() if self._clock < rest[3] + REST_STEPS}
         self._look(self._view, self._book)
@@ -448,7 +459,8 @@ class Planner:
         key = (way.id, spot or self._view.at, spot is None)
         changes, level, gold, clock = self._rests.get(key, (-1, 0, 0, 0))
         same = (changes, level) == (self._book.changes, self._level)
-        return same and self._view.gold < gold + REST_GOLD and self._clock < clock + REST_STEPS
+        steps = min(REST_STEPS, REST_TIMES * self.costs.do(way.cost, self._level))
+        return same and self._view.gold < gold + REST_GOLD and self._clock < clock + steps
 
 
 def _spot(values: Iterable[int] | None) -> Spot | None:

@@ -14,7 +14,7 @@ import pytest
 
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import Book
-from py_exodus.quest.planner import REST_GOLD, REST_STEPS, Errand, Planner
+from py_exodus.quest.planner import REST_GOLD, REST_STEPS, REST_TIMES, Errand, Planner
 from py_exodus.quest.view import CARDS, MARKS, Spot, View
 from tests.quest_helpers import everyone, outcome, view
 
@@ -35,7 +35,9 @@ class Turn(NamedTuple):
     after: View
     result: str
     start: int  # steps gone by
-    book: int  # its changes
+    rest: int  # how long its way is to rest if it failed
+    book: int  # its changes, before
+    learned: bool
 
 
 @pytest.fixture(scope="module")
@@ -73,8 +75,10 @@ def run(p: Planner, v: View, book: Book, answer: Answer, errands: int = ERRANDS)
         meals = math.ceil(walk / MEAL) + eaten if eaten else math.ceil(steps / MEAL)
         there = replace(v, at=e.spot or v.at)
         there = replace(there, members=tuple(replace(m, food=max(0, m.food - meals)) for m in v.members))
+        known = book.changes
         result, after = answer(e, there)
-        log.append(Turn(e.way, e.spot, v, after, result, clock, book.changes))
+        rest = min(REST_STEPS, REST_TIMES * p.costs.do(cost, level))
+        log.append(Turn(e.way, e.spot, v, after, result, clock, rest, known, book.changes > known))
         if result == "stopped":
             p.tick(steps)
         else:
@@ -101,7 +105,7 @@ def nothing_repeated_for_nothing(log: list[Turn]) -> None:
         last = failed.pop(key, None)
         assert (
             last is None
-            or turn.start >= last.start + REST_STEPS
+            or turn.start >= last.start + last.rest
             or turn.before.gold >= last.after.gold + REST_GOLD
             or [m.level for m in turn.before.members] != [m.level for m in last.after.members]
             or turn.book != last.book
@@ -109,7 +113,8 @@ def nothing_repeated_for_nothing(log: list[Turn]) -> None:
         if turn.result == "failed":
             failed[key] = turn
         elif turn.result == "done":
-            assert fed(turn.after) > fed(turn.before) or had(turn.after) != had(turn.before), (n, key)
+            gained = fed(turn.after) > fed(turn.before) or had(turn.after) != had(turn.before)
+            assert gained or turn.learned, (n, key)
 
 
 def ways(log: list[Turn]) -> list[str]:
@@ -389,8 +394,8 @@ def test_no_light(p, full, well, gold):
 
 @pytest.mark.parametrize("learning", (True, False))
 def test_no_light_and_no_guild_known(p, full, well, learning):
-    """Out of the dark first, then to find a guild, or with nothing to be
-    learned a hunt; but never back in without torches."""
+    """Out of the dark first, then to find a guild; but never back in
+    without torches, even when nothing is to be learned."""
     book = Book()
     for fact in ("mark_kings", "marks_dungeons"):
         book.learn(fact)
@@ -406,9 +411,7 @@ def test_no_light_and_no_guild_known(p, full, well, learning):
         if e.way == "leave":
             return "done", replace(v, signals=frozenset(), at=Spot(0, *p.costs.gate(v.at)))
         if e.need == "learn":
-            if learning:
-                book.add("guild", guild)
-            return ("done" if learning else "failed"), replace(v, gems=v.gems + learning)
+            return ("done" if learning and book.add("guild", guild) else "failed"), v
         if e.way in DUNGEON_WAYS:
             assert v.torches >= 10
             v = replace(v, torches=v.torches - 10)
@@ -420,7 +423,37 @@ def test_no_light_and_no_guild_known(p, full, well, learning):
         assert log[1].way in p.tree.needs["learn"].ways and "buy_torches" in ways(log)
         assert "touch_fire" in ways(log)
     else:
-        assert {"explore", "hunt_on"} <= set(ways(log)) and not DUNGEON_WAYS & set(ways(log))
+        assert {"explore", "hunt"} <= set(ways(log)) and not DUNGEON_WAYS & set(ways(log))
+
+
+@pytest.mark.parametrize("trouble", ("hungry", "poisoned", "dying"))
+def test_no_light_and_something_worse(p, full, well, trouble):
+    """That comes first, and takes the party out of the dungeon; but then it
+    does not go back in without torches either."""
+    v = replace(everyone(novice(), exotics=True), gold=600)
+    mark = p.now(v, full)
+    dark = replace(v, torches=0, at=Spot(mark.spot.map_id, 9, 9, 3), signals=frozenset({"dark"}))
+    for kind in ("fountain:heal", "fountain:cure"):
+        for fountain in full.spots(kind):
+            full.cross_off(kind, fountain)
+    if trouble == "hungry":
+        dark = everyone(dark, food=10)
+    else:
+        last = replace(dark.members[3], **({"poisoned": True} if trouble == "poisoned" else {"hp": 20}))
+        dark = replace(dark, members=(*dark.members[:3], last))
+
+    def answer(e, v):
+        if e.way in DUNGEON_WAYS:
+            assert v.torches >= 10
+            v = replace(v, torches=v.torches - 10)
+        if e.way == "leave":
+            v = replace(v, at=Spot(0, *p.costs.gate(v.at)))
+        return well(e, v if e.way == "rest" else replace(v, signals=frozenset()))
+
+    log = run(p, dark, full, answer)
+    back = next(n for n, turn in enumerate(log) if turn.way in DUNGEON_WAYS)
+    assert (log[back].way, log[back].spot) == ("touch_fire", mark.spot)
+    assert "buy_torches" in ways(log)[:back]
 
 
 def test_out_of_the_dark_first_whatever_rests(p, full):
@@ -449,56 +482,62 @@ def pinned(**kw) -> View:
     return replace(v, signals=frozenset({"pinned"}))
 
 
-def free_after(p, v, book) -> tuple[list[str], int]:
-    """What it does up to getting free, and the steps that took. Whatever has
-    to walk there fails, but only once its budget is gone."""
-    done, steps = [], 0
-    while len(done) < 50:
+def free_after(p, v, book, fails) -> tuple[list[str], int]:
+    """What it does up to getting free, and the steps that took, asked again
+    at every step as in the game. The first ``fails`` tries come to nothing;
+    what has to walk there fails after 20 steps."""
+    done, last = [], None
+    for step in range(1, 5000):
         e = p.now(v, book)
-        done.append(e.way)
+        if e is not last:
+            done.append(e.way)
+        last = e
+        p.tick(1)
         if e.way in ("walk_through", "engage"):
-            return done, steps + p.costs.do("step", 9)
-        if e.way in ("cast_heal", "rest"):
-            v, spent = outcome(e, v, p.tree, p.costs), p.costs.do(e.way.removesuffix("_heal"), 9)
-            p.over("done", v, book, spent)
-        else:
-            spent = e.budget + 1
-            p.over("failed", v, book, spent)
-        steps += spent
+            if e.spent >= p.costs.do(p.tree.ways[e.way].cost, 9):
+                if not fails:
+                    return done, step
+                fails -= 1
+                p.over("failed", v, book, 0)
+        elif e.spot:
+            if e.spent >= 20:
+                p.over("failed", v, book, 0)
+        elif e.spent >= p.costs.do(p.tree.ways[e.way].cost, 9):
+            v = replace(outcome(e, v, p.tree, p.costs), signals=v.signals)
+            p.over("done", v, book, 0)
     raise AssertionError(done)
 
 
-def test_pinned_and_starving_gets_free_first(p, full):
-    assert free_after(p, pinned(food=(10,) * 4, gold=1000), full) == (["walk_through"], 1)
-    sick = pinned(gold=1000)
-    sick = replace(sick, members=(replace(sick.members[0], poisoned=True), *sick.members[1:]))
-    assert free_after(p, sick, full) == (["walk_through"], 1)
-
-
-def test_pinned_and_dying_casts_first(p, full):
-    v = pinned(hp=(150, 150, 150, 20), mp=(30, 0, 0, 0), max_mp=(30, 0, 0, 0))
-    v = replace(v, members=(replace(v.members[0], can_heal=True), *v.members[1:]))
-    assert free_after(p, v, full) == (["cast_heal", "walk_through"], 7)
-
-
-@pytest.mark.parametrize("knows", ("everything", "two towns"))
-@pytest.mark.parametrize("trouble", ("hurt", "poisoned", "hungry", "alone"))
-def test_pinned_and_dying_with_no_spell_and_no_gold(p, full, trouble, knows):
-    """It rests first if it can, where it stands: 40 steps. Otherwise it gets
-    free at once, as every way to be healed means walking."""
-    book = full
-    if knows == "two towns":
-        book = Book()
-        for kind in ("town", "lord_british", "untalked"):
-            book.add(kind, (full.spots(kind) or full.spots("town")[1:])[0])
-    v = pinned(hp=(150, 150, 150, 20), food=(10 if trouble == "hungry" else 150,) * 4)
-    if trouble in ("poisoned", "alone"):
+def in_trouble(trouble: str, **kw) -> View:
+    """Pinned as well. The hurt cannot engage."""
+    hp = {"healthy": (150,) * 4, "dying": (150, 150, 150, 20)}.get(trouble, (60,) * 4)
+    v = pinned(hp=hp, food=(10 if trouble == "hungry" else 150,) * 4, **kw)
+    if trouble == "poisoned":
         v = replace(v, members=(*v.members[:3], replace(v.members[3], poisoned=True)))
-    if trouble == "alone":
-        v = replace(v, members=(*(replace(m, alive=False) for m in v.members[:3]), v.members[3]))
-    done, steps = free_after(p, v, book)
-    assert done in (["walk_through"], ["rest", "walk_through"]) and steps <= 41
-    assert done == ["walk_through"] or trouble == "hurt"
+    return v
+
+
+@pytest.mark.parametrize("fails", (0, 1, 2, 5, 10))
+@pytest.mark.parametrize("gold", (0, 1000))
+@pytest.mark.parametrize("trouble", ("healthy", "hurt", "hungry", "poisoned", "dying"))
+def test_pinned_until_a_try_works(p, full, trouble, gold, fails):
+    """A push takes 1 step and rests 10; engaging, for those fit to, takes 29
+    and rests 290. So each failure costs at most 11 steps, but for the one
+    attack."""
+    done, steps = free_after(p, in_trouble(trouble, gold=gold), full, fails)
+    assert done[0] == "walk_through"
+    assert steps <= 1 + 11 * fails + 28
+    if trouble in ("hurt", "hungry", "poisoned"):
+        assert steps == 1 + 11 * fails and "engage" not in done
+
+
+def test_pinned_and_dying_casts_between_the_tries(p, full):
+    v = in_trouble("dying", mp=(30, 0, 0, 0), max_mp=(30, 0, 0, 0))
+    v = replace(v, members=(replace(v.members[0], can_heal=True), *v.members[1:]))
+    assert free_after(p, v, full, 0) == (["walk_through"], 1)
+    done, steps = free_after(Planner(p.tree, p.costs), v, full, 1)
+    assert (done, steps) == (["walk_through", "cast_heal", "engage"], 36)  # 1, 6 and 29
+    assert free_after(Planner(p.tree, p.costs), v, full, 5)[1] == 70
 
 
 def test_nobody_can_heal(p, full, well):
