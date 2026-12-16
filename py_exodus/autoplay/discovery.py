@@ -745,6 +745,8 @@ def _search(party: Party, nb: dict, goal: Goal, dungeon: int, z: int, names: tup
     from py_exodus.autoplay import dungeon_knowledge as dk
     from py_exodus.autoplay.planner import TORCHES_DEEP_TRIP, TORCHES_KINGS_RAID, Goal, needs_heal
 
+    if dk.door_resting(party, nb, dungeon):
+        return curiosity(party, nb)
     if dk.fixtures_found(nb, dungeon, names):
         return goal
     # What ends a search inside (_disc_clear) must not start one outside.
@@ -801,6 +803,15 @@ def gate(party: Party, goal: Goal, map_id: int) -> Goal:
     if nb is None or goal in _free_goals():
         return goal
     in_dungeon = map_id in (14, 15, 16, 17, 18, 19, 20)
+    if in_dungeon and (
+        (goal == Goal.GET_MARK_KINGS and map_id != 15)
+        or (goal == Goal.GET_REMAINING_MARKS and map_id not in (next_mark_dungeon(party), None))
+        or (goal == Goal.CONQUER_EXODUS and map_id != TIME_DUNGEON)
+    ):
+        # An errand for elsewhere: in here the party clears, as it came to do
+        # (seed 12: it sought the Lord of Time in the Dungeon of Doom, left,
+        # and went back in to clear it).
+        goal = Goal.GRIND_AND_LEVEL
 
     if goal == Goal.GRIND_AND_LEVEL:
         if in_dungeon:

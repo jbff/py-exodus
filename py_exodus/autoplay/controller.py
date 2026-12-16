@@ -413,8 +413,8 @@ _PAID_HEAL_TALKS_PER_VISIT = 2
 # Turns after a visit that could not buy the Heal before the party tries
 # again: a pause, so it never walks in and out, not the end of paid Heals.
 _PAID_HEAL_RETRY_MOVES = 300
-# Turns before a search of a dungeon that ended at its door starts again.
-_SEARCH_DOOR_REST = 300
+# Turns a dungeon is left alone once a visit ended at its door.
+_DOOR_REST = 300
 # Goals whose errand comes before a paid Heal.
 _PAID_HEAL_SKIP_GOALS = (
     Goal.BUY_FOOD, Goal.RESURRECT_DEAD, Goal.CURE_POISON, Goal.BUY_KEYS, Goal.BUY_TORCHES,
@@ -810,6 +810,7 @@ class AutoPlayController:
             party_obj.discovery_active = self.discovery
             if self.discovery:
                 self._disc_sub = None
+                self._disc_door(screen, party_obj)
                 self._disc_see(screen, party_obj)
                 self._disc_listen(screen, party_obj)
             elif self.notes is not None:
@@ -6354,6 +6355,27 @@ class AutoPlayController:
         if tile != DungeonTile.WIND_TRAP:  # winds: in the notebook only
             self._disc_toast(party, "Learned", note, where)
 
+    def _disc_door(self, screen, party) -> None:
+        """A visit that ended at the dungeon's door, without a step inside:
+        whatever the reason, that dungeon is left alone for a while. Outside
+        and inside, the planner asks different questions, and wherever the
+        two answers differed the party went in and out for good, no turn
+        passing (2026-12-15: 53562, 98478, 12 and 40, a new reason each
+        time)."""
+        from py_exodus.autoplay import discovery
+
+        map_id, st = self._screen_map_id(screen, party), getattr(screen, "state", None)
+        visit = getattr(self, "_door_visit", None)
+        if map_id in _dk().DUNGEONS and hasattr(st, "dmap"):
+            if visit is None or visit[0] is not st:
+                visit = self._door_visit = [st, map_id, False]
+            visit[2] = visit[2] or (st.x, st.y, st.z) != (1, 1, 0)
+        elif visit is not None and map_id == 0:
+            self._door_visit = None
+            nb = discovery.notebook(party)
+            if nb is not None and not visit[2]:
+                nb.setdefault("door_rest", {})[str(visit[1])] = party.moves + _DOOR_REST
+
     def _disc_spot_known(self, screen, party) -> bool:
         """What stands on the party's tile has been learned (dungeon_knowledge)."""
         from py_exodus.autoplay import discovery
@@ -6576,6 +6598,21 @@ class AutoPlayController:
             if key is not None:
                 self._disc_sub = Subgoal("CLEARING THE DUNGEON", f"Level: {st.z + 1} of {name}")
                 return key
+            if search is not None and any(m.gems > 0 for _i, m in _able(party)):
+                # A level cleared on foot may hide it still: down to the next
+                # one no gem has shown (seed 40: the Time Lord's cell is
+                # closed off, and the search ended on level 1, 6 gems held).
+                z = next((z for z in range(depth + 1) if not dk.level_peered(nb, map_id, z)), None)
+                there = set() if z is None else {
+                    (x, y, z) for y in range(known.height) for x in range(known.width)
+                    if dk.is_seen(nb, map_id, x, y, z) and known.get_tile(x, y, z) not in (
+                        DungeonTile.WALL, DungeonTile.FIELD_ENERGY,
+                    )
+                }
+                key = go(there) if there and st.z != z else None
+                if key is not None:
+                    self._disc_sub = Subgoal("CLEARING THE DUNGEON", f"Down to Level {z + 1} of {name}")
+                    return key
             reach = depth
             stuck = None if reharvest else dk.stuck_level(nb, map_id, depth)
             if stuck is not None:
@@ -6612,11 +6649,6 @@ class AutoPlayController:
         if reharvest and not self._clear_leaving:
             # The visit back is over (done, hurt, hungry...): what it brought.
             dk.reharvest_done(party, nb, map_id, party.gold - self._clear_gold0)
-        if search is not None and not self._clear_leaving and here == (1, 1, 0):
-            # Turned round at the door, whatever for: not straight back in
-            # (2026-12-15: out of torches at the Dungeon of Time, for good).
-            rest = nb.setdefault("search_rest", {})
-            rest[str(map_id)] = max(rest.get(str(map_id), 0), party.moves + _SEARCH_DOOR_REST)
         self._clear_leaving = True
         self._disc_sub = Subgoal("LEAVING THE DUNGEON", f"From: {name}")
         if here == (1, 1, 0):

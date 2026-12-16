@@ -387,6 +387,11 @@ def waits_for_gem(nb: dict, map_id: int) -> bool:
     return z is not None and not level_peered(nb, map_id, z)
 
 
+def door_resting(party: Party, nb: dict, map_id: int) -> bool:
+    """The last visit there ended at the door (controller ``_disc_door``)."""
+    return getattr(party, "moves", 0) < nb.get("door_rest", {}).get(str(map_id), 0)
+
+
 def clear_target(
     party: Party, nb: dict, here: int | None = None, keep: int | None = None,
 ) -> int | None:
@@ -410,7 +415,10 @@ def clear_target(
         # ``peering``: the gem is spent, its view not noted yet.
         gems = gems or nb.get("peering") == here
         return here if clearable(nb, here, depth) and (gems or not waits_for_gem(nb, here)) else None
-    left = [m for m in DUNGEONS if clearable(nb, m, depth) and (gems or not waits_for_gem(nb, m))]
+    left = [
+        m for m in DUNGEONS
+        if clearable(nb, m, depth) and (gems or not waits_for_gem(nb, m)) and not door_resting(party, nb, m)
+    ]
     if not left:
         return None
     if keep in left:
@@ -449,6 +457,7 @@ def reharvest_target(party: Party, nb: dict, keep: int | None = None) -> int | N
     left = [
         m for m in DUNGEONS
         if place_known(nb, m) and reharvest_depth(party, nb, m) >= 0 and dry.get(str(m), 0) <= moves
+        and not door_resting(party, nb, m)
     ]
     if not left:
         return None
@@ -484,6 +493,17 @@ def all_cleared(nb: dict) -> bool:
     return all(exhausted(nb, m) >= LEVELS - 1 for m in DUNGEONS)
 
 
+def cells_seen(nb: dict, map_id: int) -> int:
+    return sum(level_seen_count(nb, map_id, z) for z in range(LEVELS))
+
+
+def note_raid_dry(nb: dict, map_id: int) -> None:
+    """A raid there found no chest the party knows a way to: no raid of it
+    until the party has seen more of it (2026-12-15, seeds 12 and 40: the
+    Mines' shaft known to the bottom, the rest behind secret doors)."""
+    nb.setdefault("raid_dry", {})[str(map_id)] = cells_seen(nb, map_id)
+
+
 def raids_allowed(party: Party, map_id: int | None = None, max_z: int | None = None) -> bool:
     """Dungeon raids (the walkthrough's chest runs), in discovery mode, go
     over known ground only: a dungeon already gone through down to the
@@ -495,7 +515,13 @@ def raids_allowed(party: Party, map_id: int | None = None, max_z: int | None = N
     if not getattr(party, "discovery_active", False):
         return True
     nb = getattr(party, "discovery", None)
-    if nb is None or all_cleared(nb):
+    if nb is None:
+        return True
+    if map_id is not None and party.map_id != map_id and door_resting(party, nb, map_id):
+        return False
+    if map_id is not None and nb.get("raid_dry", {}).get(str(map_id)) == cells_seen(nb, map_id):
+        return False
+    if all_cleared(nb):
         return True
     if map_id is None:
         return False

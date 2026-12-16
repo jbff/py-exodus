@@ -385,6 +385,7 @@ def _raid_max_z_for_visit(ctrl, screen, party: Party, map_id: int) -> int | None
         return getattr(ctrl, "_raid_visit_max_z", None)
     ctrl._raid_visit_state = screen.state
     ctrl._raid_retreating = False
+    ctrl._raid_saw_chest = False
     from py_exodus.autoplay.dungeon_knowledge import raids_allowed
 
     tier = select_raid_tier(party)
@@ -535,6 +536,8 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
     # Route to the nearest safe reachable chest within max_z.
     chests = find_safe_raid_tiles(dmap, here, {DungeonTile.CHEST}, max_z)
     chests.discard(here)
+    if chests or cur_tile == DungeonTile.CHEST:
+        ctrl._raid_saw_chest = True
     if chests:
         key = find_raid_step(dmap, here[0], here[1], here[2], screen.state.dir, chests, max_z)
         if key == pygame.K_d and ctrl._descend_mp_short(party) and ctrl._gave_up_state is not screen.state:
@@ -543,4 +546,9 @@ def step_dungeon_raid(ctrl, state_machine, screen, dmap: DungeonMap, party: Part
             return ctrl._move_lit(state_machine, screen, party, cur_tile, key)
 
     # All safe chests within max_z exhausted: head out cleanly.
+    nb = notebook(party)
+    if nb is not None and here == (1, 1, 0) and not ctrl._raid_saw_chest:
+        from py_exodus.autoplay.dungeon_knowledge import note_raid_dry
+
+        note_raid_dry(nb, map_id)
     return _raid_exit_step(ctrl, state_machine, screen, dmap, party, cur_tile, max_z)

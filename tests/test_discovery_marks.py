@@ -4,6 +4,8 @@ it. It used to count from the real map, and the party stood on the rod
 pressing K and Esc while the poison ran."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from py_exodus.autoplay import discovery
@@ -265,7 +267,8 @@ def test_a_search_buys_its_torches_first():
     assert discovery.gate(party, Goal.GET_MARK_KINGS, 0) == Goal.GRIND_AND_LEVEL
 
 
-def test_a_search_that_turns_round_at_the_door_waits(am):  # noqa: F811
+def test_a_dungeon_left_at_its_door_is_left_alone(am):  # noqa: F811
+    """Whatever the reason (here no light): not straight back in."""
     party, nb = _seeker(20, (1, 1, 1, 1))
     for m in party.members:
         m.torches = m.mp = 0
@@ -275,4 +278,58 @@ def test_a_search_that_turns_round_at_the_door_waits(am):  # noqa: F811
     ctrl.discovery = True
     ctrl._eval_goal = lambda *_a: Goal.SEEK_TIME_LORD
     ctrl.step(sm)
-    assert nb["search_rest"]["20"] > party.moves
+    assert (ds.state.x, ds.state.y, ds.state.z) == (1, 1, 0)
+    party.map_id = 0  # and out
+    ctrl._disc_door(SimpleNamespace(), party)
+    assert dk.door_resting(party, nb, 20)
+    for m in party.members:
+        m.torches = 20
+    nb["facts"].append("time_lord")
+    assert discovery._search(party, nb, Goal.SEEK_TIME_LORD, 20, 7, ("TIME_LORD",)) != Goal.SEEK_TIME_LORD
+    assert dk.clear_target(party, nb) != 20
+    party.moves += 301
+    assert not dk.door_resting(party, nb, 20)
+
+
+def test_an_errand_for_elsewhere_does_not_end_a_visit():
+    party, nb = _seeker(18, (1, 1, 1, 1))
+    assert discovery.gate(party, Goal.CONQUER_EXODUS, 18) == Goal.CLEAR_DUNGEON
+    assert discovery.gate(party, Goal.CONQUER_EXODUS, 20) == Goal.SEEK_TIME_LORD
+
+
+def test_a_search_goes_down_past_levels_cleared_on_foot(am):  # noqa: F811
+    """Seed 40: all eight levels cleared on foot, the Lord of Time not met."""
+    party, nb = _seeker(20, (1, 1, 1, 1))
+    nb["dexhausted"] = {"20": 7}
+    nb["dcleared"] = [[20, z] for z in range(8)]
+    nb["dseen"] = {"20": "ff" * dk._MAP_BYTES}
+    nb["peered"] = [[20, 0]]
+    sm, ds = _dungeon(am, party, 20, (1, 1, 0))
+    ds.state.torchtime = 255
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._eval_goal = lambda *_a: Goal.SEEK_TIME_LORD
+    for _ in range(300):
+        ctrl.step(sm)
+        if ds.state.z == 1:
+            break
+    assert ds.state.z == 1
+
+
+def test_a_dungeon_with_no_chest_they_know_the_way_to_is_not_raided(am):  # noqa: F811
+    """Seeds 12 and 40: they knew the Mines' shaft and no chest. The raid
+    left at the door and the grind sent it back in, 850,000 steps."""
+    from py_exodus.autoplay.dungeon_raid import TIER_LATE
+
+    party, nb = _seeker(16, (1, 1, 1, 1), gems=0)
+    nb["dexhausted"] = {"16": 7}
+    raids = lambda: dk.raids_allowed(party, 16, TIER_LATE.max_z)  # noqa: E731
+    assert raids()
+    sm, ds = _dungeon(am, party, 16, (1, 1, 0))
+    ctrl = AutoPlayController(enabled=True)
+    ctrl.discovery = True
+    ctrl._eval_goal = lambda *_a: Goal.GRIND_AND_LEVEL
+    ctrl.step(sm)
+    assert not raids()
+    nb["dseen"]["16"] = "ff" * dk._MAP_BYTES  # they learn more of it: worth another look
+    assert raids()
