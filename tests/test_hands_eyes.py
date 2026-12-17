@@ -403,11 +403,11 @@ def test_the_members_in_plain_numbers(play):
     m = look(play.sm).members
     assert (m[0].level, m[0].hp, m[0].max_hp, m[0].gold, m[0].food) == (1, 33, 150, 77, 12)
     assert [x.alive for x in m] == [True, False, True, True]
-    assert [x.rising for x in m] == [True, False, False, False]
+    assert [x.ready_to_rise for x in m] == [True, False, False, False]
     c.marks[0] = 1
-    assert look(play.sm).members[2].rising
+    assert look(play.sm).members[2].ready_to_rise
     c.status = Status.ASHES
-    assert not look(play.sm).members[2].rising
+    assert not look(play.sm).members[2].ready_to_rise
 
 
 def test_craft_and_turn(play):

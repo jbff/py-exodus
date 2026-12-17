@@ -7,9 +7,9 @@ import pytest
 
 from py_exodus.constants import Status, Transport
 from py_exodus.entities.character import Character
+from py_exodus.hands.answers import Done, Failed, Press, Wait
 from py_exodus.hands.chart import BESIDE, SIZE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.go import Done, Failed, Press, Wait
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import Order
 from py_exodus.hands.keyboard import press
@@ -63,7 +63,7 @@ def castle(play, at=(32, 17), map_id=BRITISH):
 
 def ordered(chart):
     hands = Hands(chart)
-    hands.give(Order("see_lord_british", SPOT))
+    hands.give(Order("see_lord_british", "level", SPOT))
     return hands
 
 
@@ -134,7 +134,22 @@ def test_shut_in_by_a_guard_it_says_so(play, full):
     game_map.npcs = [guard]
     guard.x, guard.y = 45, 32
     game_map.set_tile(45, 32, game_map.get_tile(44, 32))  # its door has been opened
-    assert run(play, ordered(full)) == (Failed("no way"), ["space"] * 8)
+    assert run(play, ordered(full)) == (Failed("in the way"), ["space"] * 8)
+
+
+def test_he_paces_behind_a_guard_who_plugs_the_corridor(play, full):
+    """Wherever he goes it is one trip, so the party's patience ends."""
+    screen = castle(play, (46, 32))
+    game_map = screen.game_map
+    guard, king = next(n for n in game_map.npcs if n.tile_name == "guard"), he(play)
+    game_map.npcs = [guard, king]
+    guard.x, guard.y, guard.movement = 45, 32, "FIXED"
+    game_map.set_tile(45, 32, game_map.get_tile(44, 32))  # its door has been opened
+
+    def pace(n):
+        king.x, king.y = 42 + play.party.moves % 2, 32
+
+    assert run(play, ordered(full), pace, limit=100) == (Failed("in the way"), ["space"] * 8)
 
 
 def test_from_forty_steps_away(play, full):
@@ -176,6 +191,29 @@ def test_level_five_without_the_mark_of_kings(play, full):
     play.party.members[2].character.level = 4
     end, keys = run(play, ordered(full))
     assert end == Done() and levels(play) == [5, 5, 5, 5] and speakers(keys) == ["3"]
+
+
+@pytest.mark.parametrize("exp", [0, 100])
+def test_sent_to_learn_about_the_mark_it_says_it_cannot(play, full, exp):
+    """Not that it is done: nobody has asked him."""
+    for m in play.party.members:
+        m.character.exp = exp
+    hands = Hands(full)
+    hands.give(Order("see_lord_british", "learn", SPOT))
+    assert run(play, hands) == (Failed("not built"), [])
+
+
+def test_an_order_nobody_knows_is_not_taken(play, full):
+    """The one before it goes on, and no switch is left on."""
+    hands = Hands(full)
+    with pytest.raises(ValueError, match="juggle"):
+        hands.give(Order("juggle", "level", SPOT))
+    hands.step(play.sm)
+    assert not play.sm.autoplay_enabled
+    hands = ordered(full)
+    with pytest.raises(ValueError):
+        hands.give(Order("juggle", "level", SPOT))
+    assert run(play, hands)[0] == Done()
 
 
 def test_he_refuses(play, full, monkeypatch):
@@ -312,7 +350,7 @@ def test_a_saved_and_loaded_order_goes_on(play, assets, monkeypatch):
     raises = Character.meet_lord_british
     monkeypatch.setattr(Character, "meet_lord_british", lambda c: c is not stubborn and raises(c))
     chart = Chart.full(assets)
-    hands, saved = ordered(chart), [Order("see_lord_british", SPOT)]
+    hands, saved = ordered(chart), [Order("see_lord_british", "level", SPOT)]
 
     def load(_):
         nonlocal hands
@@ -442,7 +480,7 @@ def test_a_new_order_leaves_the_chest_only_after_a_stop(play, full, stopped):
         play.sm.update(1 / 60)
     if stopped:
         hands.stop(play.sm)
-    hands.give(Order("see_lord_british", SPOT))
+    hands.give(Order("see_lord_british", "level", SPOT))
     end, keys = run(play, hands)
     assert end == Done() and ("g" in keys) != stopped
 
@@ -510,9 +548,9 @@ def test_stopped_midway_it_leaves_the_game_as_it_was(play, full, was, fighting):
     assert play.sm.autoplay_enabled is was
     assert not fighting or play.screen.auto_combat is was
     before = play.party.moves
-    assert hands.step(play.sm) == Failed("interrupted")  # and presses nothing more
+    assert hands.step(play.sm) == Failed("stopped")  # and presses nothing more
     assert play.party.moves == before and play.sm.autoplay_enabled is was
-    hands.give(Order("see_lord_british", SPOT))
+    hands.give(Order("see_lord_british", "level", SPOT))
     assert run(play, hands)[0] == Done()
     hands.stop(play.sm)
     assert hands.step(play.sm) == Done()  # stopping what has ended changes nothing
@@ -550,7 +588,36 @@ def test_the_chart_hears_of_each_arrival_once(play, full, assets, monkeypatch):
             play.enter_combat("orc", monster_count=1)
 
     assert run(play, ordered(full), interrupt)[0] == Done()
-    assert came == [BRITISH]
+    assert came == [SOSARIA, BRITISH]
+
+
+def opened_door(play):
+    """Beside a door of the castle that has been opened; locked, it is a wall."""
+    screen = castle(play, (46, 32))
+    screen.game_map.set_tile(45, 32, screen.game_map.get_tile(44, 32))
+
+
+def test_first_used_inside_a_town_it_knows_the_streets(play, assets):
+    """In discovery too: the party has come in, whoever held the keys."""
+    castle(play, (32, 60))
+    end, _ = run(play, ordered(Chart.blank(assets)))
+    assert end == Done() and levels(play) == [2, 2, 2, 2]
+
+
+def test_after_a_stop_an_opened_door_may_be_locked_again(play, assets):
+    """The hands can't know what happened meanwhile, such as another visit."""
+    chart = Chart.full(assets)
+    locked = chart.tile(BRITISH, 45, 32)
+    opened_door(play)
+    hands = ordered(chart)
+    hands.step(play.sm)
+    assert chart.tile(BRITISH, 45, 32) != locked
+    hands.stop(play.sm)
+    play.sm.pop_screen()
+    castle(play, (32, 60))
+    hands.give(Order("see_lord_british", "level", SPOT))
+    hands.step(play.sm)
+    assert chart.tile(BRITISH, 45, 32) == locked
 
 
 # --- interruptions -------------------------------------------------------------
@@ -590,13 +657,17 @@ def interrupted(assets, seed):
     return end, keys, levels(play)
 
 
-@pytest.mark.parametrize("seed", range(50))
-def test_whatever_happens_it_ends(assets, seed):
-    end, keys, after = interrupted(assets, seed)
-    if end == Done():
-        assert max(after) > 1
-    else:  # he never refuses here, and the gate is open
-        assert end.why in ("over", "no way", "no headway", "not there")
+def test_whatever_happens_it_ends(assets):
+    """In a death or a failure now and then, but mostly with them raised."""
+    done = 0
+    for seed in range(50):
+        end, _, after = interrupted(assets, seed)
+        if end == Done():
+            done += 1
+            assert max(after) > 1, seed
+        else:  # he never refuses here, and the gate is open
+            assert end.why in ("over", "no way", "in the way", "no headway", "not there"), seed
+    assert done >= 35
 
 
 def test_the_same_game_gives_the_same_keys(assets):

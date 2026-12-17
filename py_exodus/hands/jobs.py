@@ -7,9 +7,10 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.go import KEYS, Done, Failed
+from py_exodus.hands.go import KEYS
 from py_exodus.quest.view import Spot
 
 TRIES = 2  # at what the game may refuse without a word the hands can see
@@ -21,6 +22,7 @@ class Order:
     remember and can't see, as plain data, so it can be saved at any time."""
 
     does: str
+    need: str  # what it is done for, as the quest tree names it
     spot: Spot
     amount: int = 0
     memory: dict[str, Any] = field(default_factory=dict)
@@ -56,7 +58,7 @@ Next = Walk | Do | Done | Failed
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
     """What the job wants done, on a map."""
-    return _JOBS[order.does](order, sight, chart)
+    return JOBS[order.does](order, sight, chart)
 
 
 def count(order: Order, part: Do, sight: Sight, chart: Chart) -> None:
@@ -85,8 +87,10 @@ def not_taken(order: Order, part: Do, end: Done | Failed) -> Failed | None:
 
 def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
     """Everyone he will raise is raised. ``order.spot`` is a square beside him."""
+    if order.need == "learn":  # what he says of the Mark of Kings
+        return Failed("not built")
     # By member and level: one who is raised is asked for afresh.
-    rising = {f"{i}:{m.level}": str(i) for i, m in enumerate(sight.members, 1) if m.rising}
+    rising = {f"{i}:{m.level}": str(i) for i, m in enumerate(sight.members, 1) if m.ready_to_rise}
     if not rising:
         return Done()
     tries = order.memory.get("tries", {})
@@ -123,6 +127,6 @@ def _enter(order: Order, sight: Sight, chart: Chart) -> Next:
     return Walk(SOSARIA, gates)
 
 
-_JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
+JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "see_lord_british": _see_lord_british,
 }

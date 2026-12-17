@@ -3,43 +3,17 @@ can't get there. It only reads the picture and the map in the head.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Set
-from dataclasses import dataclass
+from collections.abc import Collection, Set
 
-from py_exodus.hands.chart import Chart, Square
+from py_exodus.hands.answers import Answer, Done, Failed, Press
+from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.route import find
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
 PATIENCE = 8  # turns to wait for someone in the way
 
-KEYS = {(0, -1): "up", (-1, 0): "left", (1, 0): "right", (0, 1): "down"}
-_REACH = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
-
-
-@dataclass(frozen=True)
-class Press:
-    key: str
-
-
-@dataclass(frozen=True)
-class Wait:
-    """Press nothing now, and look again: the game is busy."""
-
-
-@dataclass(frozen=True)
-class Done:
-    pass
-
-
-@dataclass(frozen=True)
-class Failed:
-    #: "no way", "no headway", "interrupted", "unexpected: <question>"; of a
-    #: job also "refused", "shut", "no question", "not there" and "over" (the game is).
-    why: str
-
-
-Answer = Press | Wait | Done | Failed
+KEYS = dict(zip(BESIDE, ("up", "left", "right", "down")))
 
 
 class Go:
@@ -50,10 +24,13 @@ class Go:
     It keeps to its route while the route is open. When someone is
     in the way it would rather wait than go where it saw someone stand before,
     so people who move about can't send it to and fro. It also waits before a
-    long way around someone, since people move."""
+    long way around someone, since people move.
 
-    def __init__(self, goals: Iterable[Square], map_id: int) -> None:
-        self._goals = tuple(goals)
+    ``goals`` may be changed on the way, for one that moves. That gives it no
+    new patience."""
+
+    def __init__(self, goals: Collection[Square], map_id: int) -> None:
+        self.goals = goals
         self._map_id = map_id
         self._route: tuple[Square, ...] = ()  # the squares still to walk
         self._met: set[Square] = set()  # where people stood when a route was chosen
@@ -67,11 +44,13 @@ class Go:
     def step(self, sight: Sight, chart: Chart) -> Answer:
         """The next key."""
         here = chart.on_map(self._map_id, sight.x, sight.y)
+        goals = {chart.on_map(self._map_id, *goal) for goal in self.goals}
+        if self._route and self._route[-1] not in goals:
+            self._route = ()
         if self._taken_away(sight, chart, here):
             return Done()
         if sight.map_id != self._map_id:
-            return Failed("no way")
-        goals = {chart.on_map(self._map_id, *goal) for goal in self._goals}
+            return Failed("elsewhere")
         if here in goals:
             return Done()
 
@@ -114,7 +93,7 @@ class Go:
             unseen = self._met - sight.seen.keys()
             way = self._way(sight, chart, here, people | unseen)
             if not way:
-                return Failed("no way")
+                return Failed("in the way")
         if at not in self._rounded:
             self._rounded.add(at)
             self._fewest = None
@@ -130,9 +109,9 @@ class Go:
         wary = {
             chart.on_map(self._map_id, f.x + dx, f.y + dy)
             for f in sight.figures if f.hostile
-            for dx, dy in _REACH
+            for dx, dy in AROUND
         }
-        route = find(chart, self._map_id, here, self._goals, craft=sight.craft, blocked=blocked, wary=wary)
+        route = find(chart, self._map_id, here, self.goals, craft=sight.craft, blocked=blocked, wary=wary)
         return route.squares if route else ()
 
     def _headway(self, turn: int) -> bool:

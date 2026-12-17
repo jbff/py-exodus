@@ -2,7 +2,6 @@
 (route.py), held against the game's own maps and its rule for a step."""
 import json
 import random
-import time
 
 import pytest
 
@@ -155,18 +154,17 @@ def test_the_same_question_has_the_same_answer(full):
     assert first == find(full, SOSARIA, (44, 22), goals[::-1]) == find(full, SOSARIA, (44, 22), frozenset(goals))
 
 
-def test_across_sosaria_in_under_20_ms(full, maps):
+def test_across_sosaria_hardly_a_square_is_looked_at_twice(full, maps, monkeypatch):
+    """That is what keeps it fast. Only walls are, from more than one side."""
     reached = flood(maps[0][SOSARIA], (45, 19))
-    far = max(reached, key=reached.get)
-    took = []
-    for goal in (far, (30, 2)):  # the second can't be walked to
-        for _ in range(5):
-            began = time.perf_counter()
-            route = find(full, SOSARIA, (45, 19), [goal])
-            took.append(time.perf_counter() - began)
-            assert (route is None) == (goal not in reached)
+    looked, open_to = [], full.open_to
+    monkeypatch.setattr(full, "open_to", lambda *a: looked.append(a) or open_to(*a))
+    for goal in (max(reached, key=reached.get), (30, 2)):  # the second can't be walked to
+        looked.clear()
+        route = find(full, SOSARIA, (45, 19), [goal])
+        assert (route is None) == (goal not in reached)
+        assert len(looked) < 2 * len(reached)
     assert (30, 2) not in reached
-    assert sorted(took)[len(took) // 2] < 0.020
 
 
 # --- squares to keep off -------------------------------------------------------

@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from py_exodus.hands.answers import Answer, Done, Failed, Press, Wait
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
-from py_exodus.hands.go import Answer, Done, Failed, Go, Press, Wait
-from py_exodus.hands.jobs import Do, Next, Order, Walk, count, not_taken, what_next
+from py_exodus.hands.go import Go
+from py_exodus.hands.jobs import JOBS, Do, Next, Order, Walk, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import find
 
@@ -27,28 +28,31 @@ class Hands:
         # The part at work.
         self._command: Command | None = None
         self._doing: Do | None = None  # what the command is, until its last key
-        self._walk: Walk | None = None
         self._go: Go | None = None
+        self._trip: tuple[int, bool] | None = None  # its map, and whether it is to a chest
         # What has changed since the last look at a map.
-        self._map_id: int | None = None
+        self._map_id: int | None = None  # None: no look yet
         self._fought = False
         self._chests: set[Square] | None = None  # in sight; None: no look yet
         self._dropped: set[Square] = set()  # those to fetch
 
     def give(self, order: Order) -> None:
-        """Do this now, instead of any order before it."""
+        """Do this now, instead of any order before it. The chests of the last
+        fight are still fetched first; only ``stop`` forgets them. ValueError
+        for an order the hands don't know."""
+        if order.does not in JOBS:
+            raise ValueError(f"the hands don't know how to {order.does!r}")
         self._order = order
         self._drop_parts()
 
-    def stop(self, sm: Any, end: Done | Failed = Failed("interrupted")) -> None:
+    def stop(self, sm: Any, end: Done | Failed = Failed("stopped")) -> None:
         """Leave the order, and the game's switches as they were found. What
         happens until the next order is not seen."""
         if self._order is None:
             return
         self._order, self._end = None, end
         self._drop_parts()
-        self._chests, self._fought = None, False
-        self._dropped.clear()
+        self._map_id = None  # so the next look is an arrival
         for owner, switch, was in self._found:
             setattr(owner, switch, was)
         self._found.clear()
@@ -70,7 +74,7 @@ class Hands:
         return answer
 
     def _drop_parts(self) -> None:
-        self._command = self._doing = self._walk = self._go = None
+        self._command = self._doing = self._go = self._trip = None
 
     def _turn_on(self, owner: Any, switch: str) -> None:
         if not any(o is owner and s == switch for o, s, _ in self._found):
@@ -118,12 +122,14 @@ class Hands:
         """The first or next key of a part."""
         if isinstance(part, Do):
             self._command, self._doing = Command(part.key, dict(part.answers)), part
-            self._walk = None  # any trip has got there
+            self._trip = None  # any has got there
             return self._carry_on(order, self._command, sight)
         if not isinstance(part, Walk):
             return part
-        if part != self._walk or self._go is None:
-            self._walk, self._go = part, Go(part.goals, part.map_id)
+        trip = part.map_id, bool(self._dropped)
+        if trip != self._trip or self._go is None:
+            self._trip, self._go = trip, Go(part.goals, part.map_id)
+        self._go.goals = part.goals  # Lord British moves
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
@@ -140,8 +146,7 @@ class Hands:
     def _notice(self, sight: Sight) -> None:
         """On a map: what is new there."""
         if sight.map_id != self._map_id:
-            if self._map_id is not None:  # else it was there before the hands
-                self._chart.enter(sight.map_id)
+            self._chart.enter(sight.map_id)
             self._map_id, self._chests = sight.map_id, None
             self._dropped.clear()
         self._chart.note(sight)

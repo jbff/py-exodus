@@ -35,8 +35,8 @@ from py_exodus.assets import AssetManager  # noqa: E402
 from py_exodus.autoplay.party_gen import generate_standard_party  # noqa: E402
 from py_exodus.constants import BASE_HEIGHT, BASE_WIDTH, ArmorType, WeaponType  # noqa: E402
 from py_exodus.entities.party import Party  # noqa: E402
+from py_exodus.hands.answers import Done, Failed, Press  # noqa: E402
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart  # noqa: E402
-from py_exodus.hands.go import Done, Failed, Press  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.jobs import Order  # noqa: E402
 from py_exodus.hands.route import find  # noqa: E402
@@ -76,7 +76,7 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Calla
     game = Game(seed, (party.x, party.y), shortest=_shortest(chart, party))
     began = time.monotonic()
     hands = Hands(chart)
-    hands.give(Order("see_lord_british", BESIDE_HIM))
+    hands.give(Order("see_lord_british", "level", BESIDE_HIM))
     while game.keys < MAX_KEYS:
         answer = hands.step(sm)
         if isinstance(answer, (Done, Failed)):

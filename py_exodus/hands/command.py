@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from py_exodus.hands.answers import Answer, Done, Failed, Press, Wait
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.go import Answer, Done, Failed, Press, Wait
 
 #: Where the hands give commands. Auto-combat does the fighting.
 _PLACES = ("surface", "town", "dungeon")

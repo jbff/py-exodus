@@ -36,6 +36,7 @@
 
 | File | Holds |
 |---|---|
+| `py_exodus/hands/answers.py` | what the hands answer: a key, wait, done, failed and why |
 | `py_exodus/hands/eyes.py` | `look()` and the picture, `Sight` |
 | `py_exodus/hands/keyboard.py` | sending one key |
 | `py_exodus/hands/chart.py` | the map in the head |
@@ -87,7 +88,7 @@ class Sight:
 def look(sm) -> Sight
 def press(sm, key: str) -> None    # "up", "return", "t", "3"; ValueError if forbidden
 ```
-`Member` here: `level, hp, max_hp, gold, food, alive, rising: bool` (`rising`: Lord British would raise them now).
+`Member` here: `level, hp, max_hp, gold, food, alive, ready_to_rise: bool` (`ready_to_rise`: Lord British would raise them now).
 
 - [ ] **Step 1: Failing tests:** position right on Sosaria, in a town and in a dungeon (where `party.x` is wrong); a monster behind a mountain is not in `figures`; `look` changes nothing and rolls no dice (`random.getstate()` equal before and after); `press` refuses `q`, `v`, `tab`, `f10`; `press("3")` answers a member question.
 - [ ] **Steps 2-4: fail, implement, pass. Step 5:** `look` takes under 1 ms on average on Sosaria; print the figure in the report.
@@ -135,14 +136,14 @@ class Press:  key: str
 @dataclass(frozen=True)
 class Done:   pass
 @dataclass(frozen=True)
-class Failed: why: str          # "no way", "no headway"
+class Failed: why: str          # "no way", "in the way", "no headway", "elsewhere"; all words: answers.py
 Answer = Press | Done | Failed
 
 class Go:                       # one for each trip; its memory is the route and the headway
     def __init__(self, goals, map_id): ...
     def step(self, sight: Sight, chart: Chart) -> Answer
 ```
-Headway: the fewest steps left so far; `NO_HEADWAY = 30` turns without fewer is a failure. A person in the way is `blocked`, and the route is made again only if the next square is blocked or the party is off it. No way around: press Space for at most `PATIENCE = 8` turns, then `Failed("no way")`.
+Headway: the fewest steps left so far; `NO_HEADWAY = 30` turns without fewer is a failure. A person in the way is `blocked`, and the route is made again only if the next square is blocked or the party is off it. No way around: press Space for at most `PATIENCE = 8` turns, then `Failed("in the way")`.
 
 - [ ] **Step 1: Failing tests,** each in the real game: walks from Castle British's gate to Yew's; goes round a person in a corridor two wide; waits for one in a corridor one wide and goes on when they move; fails after 8 turns if they never do; a party pushed off its route goes on from where it is; pushed back each turn, it fails after 30; crosses the edge of Sosaria.
 - [ ] **Steps 2-4: fail, implement, pass. Step 5: Commit** `Hands: going somewhere`.
@@ -170,7 +171,7 @@ It presses `key` when `waiting` is `"command"`, then the answer to the question 
 ```python
 @dataclass
 class Order:
-    does: str; spot: Spot; amount: int = 0
+    does: str; need: str; spot: Spot; amount: int = 0
     memory: dict[str, Any] = field(default_factory=dict)
 
 class Hands:
@@ -178,7 +179,7 @@ class Hands:
     def give(self, order: Order) -> None
     def step(self, sm) -> Answer      # looks, asks the job, presses at most one key
 ```
-The job `see_lord_british`, read from the end: nobody alive is `rising`: done. Beside him: T, the first who is `rising`, his direction. In his castle: go to a square beside where he stands now, or where he was last seen. Otherwise: go to the castle and press E. A member he does not raise after two askings is noted in `memory` and not asked again; if only such are left: `Failed("refused")`.
+The job `see_lord_british`, read from the end: nobody alive is `ready_to_rise`: done. Beside him: T, the first who is `ready_to_rise`, his direction. In his castle: go to a square beside where he stands now, or where he was last seen. Otherwise: go to the castle and press E. A member he does not raise after two askings is noted in `memory` and not asked again; if only such are left: `Failed("refused")`.
 
 In a fight `Hands.step` turns the game's auto-combat on and waits for the end. A chest the fight dropped within 3 steps is fetched before the job goes on (G, the first living member).
 

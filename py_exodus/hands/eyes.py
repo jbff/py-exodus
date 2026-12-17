@@ -52,7 +52,7 @@ class Member:
     gold: int
     food: int
     alive: bool
-    rising: bool  # Lord British would raise them now
+    ready_to_rise: bool  # Lord British would raise them now
 
 
 @dataclass(frozen=True)
@@ -199,5 +199,5 @@ def _member(m: Any) -> Member:
         gold=m.gold,
         food=m.food,
         alive=alive,
-        rising=alive and m.lord_british_refusal() is None,
+        ready_to_rise=alive and m.lord_british_refusal() is None,
     )

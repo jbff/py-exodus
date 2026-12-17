@@ -5,9 +5,9 @@ import random
 import pytest
 
 from py_exodus.constants import Profession, Transport
+from py_exodus.hands.answers import Done, Failed, Press, Wait
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import look
-from py_exodus.hands.go import Done, Failed, Press, Wait
 from py_exodus.hands.keyboard import press
 from py_exodus.screens.book import BookScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen

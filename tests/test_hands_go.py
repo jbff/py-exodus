@@ -5,9 +5,10 @@ import random
 import pytest
 
 from py_exodus.constants import Transport
+from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.go import NO_HEADWAY, PATIENCE, Done, Failed, Go, Press
+from py_exodus.hands.go import NO_HEADWAY, PATIENCE, Go
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import find
 from py_exodus.screens.town import TownScreen
@@ -163,7 +164,7 @@ def test_taken_to_another_map_on_the_way_it_fails(play, full):
     go = Go([(34, 16)], SOSARIA)
     assert isinstance(go.step(look(play.sm), full), Press)
     town(play, BRITISH, (32, 60))
-    assert go.step(look(play.sm), full) == Failed("no way")
+    assert go.step(look(play.sm), full) == Failed("elsewhere")
 
 
 # --- people --------------------------------------------------------------------
@@ -202,7 +203,7 @@ def test_it_waits_afresh_each_time(play, full):
 def test_fails_after_eight_turns_if_they_never_move(play, full):
     town(play, MOON, WEST, [(18, 51)])
     end, keys, _ = walk(play, Go([EAST], MOON), full)
-    assert end == Failed("no way") and keys == ["right"] * 2 + ["space"] * PATIENCE
+    assert end == Failed("in the way") and keys == ["right"] * 2 + ["space"] * PATIENCE
 
 
 def test_pushed_to_someone_else_it_waits_afresh(play, full):
@@ -214,19 +215,19 @@ def test_pushed_to_someone_else_it_waits_afresh(play, full):
             put(play, (19, 51))
 
     end, keys, _ = walk(play, Go([EAST], MOON), full, push)
-    assert end == Failed("no way") and keys == ["right"] + ["space"] * (5 + PATIENCE)
+    assert end == Failed("in the way") and keys == ["right"] + ["space"] * (5 + PATIENCE)
 
 
 def test_someone_stands_on_the_goal(play, full):
     town(play, MOON, WEST, [EAST])
     end, keys, squares = walk(play, Go([EAST], MOON), full)
-    assert end == Failed("no way") and squares[-1] == (21, 51) and keys.count("space") == PATIENCE
+    assert end == Failed("in the way") and squares[-1] == (21, 51) and keys.count("space") == PATIENCE
 
 
 def test_two_ways_both_held_are_each_tried_once(play, full):
     town(play, BRITISH, SOUTH, [(12, 30), (13, 29)])
     end, keys, squares = walk(play, Go([(12, 20)], BRITISH), full)
-    assert end == Failed("no way")
+    assert end == Failed("in the way")
     assert keys.count("space") == PATIENCE and len(set(squares[:-PATIENCE])) == len(squares) - PATIENCE
 
 
@@ -380,11 +381,11 @@ def test_through_a_crowd_that_moves(play, full, map_id, start, goal, seed):
         TownScreen(party=play.party, map_id=map_id, asset_mgr=play.asset_mgr, start_x=start[0], start_y=start[1])
     )
     assert len(play.screen.game_map.npcs) > 20
-    for _ in range(4):  # "no way" is people in the only way; then the same order again
+    for _ in range(4):  # people in the only way; then the same order again
         end, _, _ = walk(play, Go([goal], map_id), full, lambda turn: let_run(play))
         if end == Done():
             return
-        assert end == Failed("no way")
+        assert end == Failed("in the way")
     raise AssertionError("never there")
 
 
@@ -455,6 +456,33 @@ def test_it_keeps_to_one_of_two_equal_ways(play, full):
         person.x, person.y = near[turn % len(near)]
 
     assert walk(play, Go([(12, 33)], BRITAIN), full, flits)[2] == plain
+
+
+# --- a goal that moves -----------------------------------------------------------
+
+
+def test_the_route_is_kept_while_it_ends_at_a_goal(play, full):
+    """Of two ways as good as each other, the first one chosen."""
+    town(play, BRITAIN, (2, 32))
+    go = Go([(12, 32)], BRITAIN)
+    go.step(look(play.sm), full)
+    route = go._route
+    go.goals = [(12, 32), (2, 31)]  # a nearer one, but it has set out
+    go.step(look(play.sm), full)
+    assert go._route == route
+    go.goals = [(2, 31)]
+    assert walk(play, go, full)[:2] == (Done(), ["up"])
+
+
+def test_a_goal_now_here_now_there_is_given_up_on(play, full):
+    town(play, BRITAIN, (6, 32))
+    go = Go([(12, 32)], BRITAIN)
+
+    def moves(turn):
+        go.goals = [(2, 32)] if turn % 2 else [(12, 32)]
+
+    end, keys, _ = walk(play, go, full, moves)
+    assert end == Failed("no headway") and keys == ["right", "left"] * (NO_HEADWAY // 2) + ["right"]
 
 
 # --- pushed ----------------------------------------------------------------------

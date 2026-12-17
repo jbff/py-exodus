@@ -17,8 +17,9 @@ Square = tuple[int, int]
 
 SIZE = 64  # squares each way, on every map a chart can hold
 SOSARIA = 0
+#: The four squares a step leads to, and all around with the middle.
 BESIDE = ((0, -1), (-1, 0), (1, 0), (0, 1))
-_AROUND = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+AROUND = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
 
 
 class Chart:
@@ -73,7 +74,7 @@ class Chart:
         place._lands[game_map.id] = names
         gates = self._assets.map_defs[SOSARIA].portals
         street = place._walks(game_map.id, {(p.start_x, p.start_y) for p in gates if p.dest_map_id == game_map.id})
-        known = {(x + dx, y + dy) for x, y in street for dx, dy in _AROUND}
+        known = {(x + dx, y + dy) for x, y in street for dx, dy in AROUND}
         for keeper in (n for n in game_map.npcs if n.vendor):
             for x, y in place._walks(game_map.id, {(keeper.x, keeper.y)}):
                 for dx, dy in BESIDE:
