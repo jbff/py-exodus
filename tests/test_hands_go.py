@@ -9,6 +9,7 @@ from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.go import NO_HEADWAY, PATIENCE, Done, Failed, Go, Press
 from py_exodus.hands.keyboard import press
+from py_exodus.hands.route import find
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
 from tests.play_driver import PlaySession
@@ -290,6 +291,101 @@ def test_a_horse_left_on_the_road_is_not_in_the_way(play, full):
     play.party.dynamic_objects = [{"tile": "horse", "x": 45, "y": 18}]
     end, keys, _ = walk(play, Go([(45, 18)], SOSARIA), full)
     assert end == Done() and keys == ["up"]
+
+
+# --- where the old autoplay got stuck -------------------------------------------
+
+
+def monsters(play, *them):
+    """These and no others on Sosaria, and they move, shoot and attack."""
+    play.screen.random_encounters_enabled = True
+    play.screen._spawn_wandering_creature = lambda: None
+    play.screen.creatures[:] = [{"name": k, "tile_name": k, "tile": k, "variant": 0, "x": x, "y": y} for k, x, y in them]
+    for m in play.party.members:
+        m.max_hp = m.hp = 1000
+
+
+def hurt(play):
+    return any(m.hp < m.max_hp for m in play.party.members)
+
+
+def let_run(play):
+    """Shots, fights and whatever else is playing come to their end; nobody dies."""
+    for _ in range(60 * 600):
+        sight = look(play.sm)
+        if sight.place == "fight":
+            play.screen.auto_combat = True
+            for m in play.party.members:
+                m.hp = m.max_hp
+        elif sight.waiting == "command":
+            return
+        play.sm.update(1 / 60)
+    raise AssertionError(f"still {sight.waiting} in {sight.place}")
+
+
+@pytest.mark.parametrize("start, gate, pirate", [
+    ((9, 44), (7, 44), (5, 44)),  # in and out of its fire, beside the gate, until it starved
+    ((12, 8), (6, 13), (12, 12)),  # to and fro on two squares for 2,500 turns
+    ((27, 2), (30, 2), (32, 2)),  # held by the party's own ship, it shoots along the road
+    ((45, 21), (45, 18), (48, 18)),  # it waited outside the castle until it starved
+])
+def test_a_pirate_by_the_road_does_not_turn_it_back(play, full, start, gate, pirate):
+    monsters(play, ("pirate", *pirate))
+    play.party.dynamic_objects = [{"tile": "frigate", "x": 31, "y": 2}]
+    play.party.x, play.party.y = start
+    shortest = len(find(full, SOSARIA, start, [gate]).squares)
+    end, keys, _ = walk(play, Go([gate], SOSARIA), full, lambda turn: let_run(play))
+    assert end == Done() and len(keys) == shortest and hurt(play)
+
+
+def test_a_dragon_that_follows_does_not_turn_it_back(play, full):
+    monsters(play, ("dragon", 45, 33))
+    play.party.x, play.party.y = 45, 30
+    end, keys, _ = walk(play, Go([(45, 18)], SOSARIA), full, lambda turn: let_run(play))
+    assert end == Done() and len(keys) == 12 and hurt(play)
+
+
+@pytest.mark.parametrize("monster", ["pirate", "squid", "serpent"])
+def test_a_sea_monster_beside_a_narrow_shore_does_not_shut_it(play, full, monster):
+    """The old one passed up to 2,500 turns next to one. It is one square wide here."""
+    monsters(play, (monster, 52, 38))
+    play.party.x, play.party.y = 53, 41
+    end, keys, _ = walk(play, Go([(53, 37)], SOSARIA), full, lambda turn: let_run(play))
+    assert end == Done() and keys == ["up"] * 4
+
+
+def test_a_moongate_that_opens_underfoot(play, full):
+    """Nothing showed it: the party is thrown across Sosaria, and the trip says so."""
+    play.party.moon_phase, play.party.moon_turns = 2, 3
+    play.party.x, play.party.y = 57, 45
+    assert look(play.sm).seen[57, 46] != "moongate"
+    end, keys, squares = walk(play, Go([(57, 47)], SOSARIA), full)
+    assert end == Failed("no way") and keys == ["down"] and squares[-1] == (36, 58)
+
+
+def test_a_step_the_game_refuses_is_not_tried_for_ever(play, full, monkeypatch):
+    monkeypatch.setattr("py_exodus.screens.overworld.can_move_to", lambda *a, **k: False)
+    end, keys, _ = walk(play, Go([(45, 18)], SOSARIA), full)
+    assert end == Failed("no headway") and keys == ["up"] * NO_HEADWAY
+
+
+@pytest.mark.parametrize("map_id, start, goal", [
+    (6, (1, 32), (33, 21)),  # the guild behind the crowded pub
+    (12, (1, 32), (25, 49)),  # the grocer, four thieves across the only row
+])
+@pytest.mark.parametrize("seed", range(3))
+def test_through_a_crowd_that_moves(play, full, map_id, start, goal, seed):
+    random.seed(seed)
+    play.sm.push_screen(
+        TownScreen(party=play.party, map_id=map_id, asset_mgr=play.asset_mgr, start_x=start[0], start_y=start[1])
+    )
+    assert len(play.screen.game_map.npcs) > 20
+    for _ in range(4):  # "no way" is people in the only way; then the same order again
+        end, _, _ = walk(play, Go([goal], map_id), full, lambda turn: let_run(play))
+        if end == Done():
+            return
+        assert end == Failed("no way")
+    raise AssertionError("never there")
 
 
 # --- never to and fro ----------------------------------------------------------

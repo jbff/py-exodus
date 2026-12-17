@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-from py_exodus.constants import Status
+from py_exodus.constants import Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.hands.chart import BESIDE, SIZE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
@@ -17,9 +17,12 @@ from py_exodus.hands.route import find
 from py_exodus.quest.view import Spot
 from py_exodus.screens.book import BookScreen
 from py_exodus.screens.overworld import OverworldScreen
+from py_exodus.screens.quickref import QuickRefScreen
 from py_exodus.screens.town import TownScreen
+from py_exodus.ui.notebook import NotebookScreen
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
+from tests.test_hands_go import hurt, monsters
 
 BRITISH, BRITAIN = 1, 3
 GATE = (45, 18)
@@ -98,6 +101,40 @@ def test_from_beside_the_castle(play, full):
     end, keys = run(play, ordered(full))
     assert end == Done() and levels(play) == [2, 2, 2, 2]
     assert keys[:2] == ["up", "e"] and speakers(keys) == ["1", "2", "3", "4"]
+
+
+def test_on_horseback(play, full):
+    play.party.transport = Transport.HORSE
+    end, _ = run(play, ordered(full))
+    assert end == Done() and levels(play) == [2, 2, 2, 2] and play.party.transport == Transport.HORSE
+
+
+def test_a_monster_stands_on_the_castles_gate(play, full):
+    play.party.x, play.party.y = 45, 21
+    play.screen.creatures.append({"name": "Orc", "tile_name": "orc", "tile": "orc", "variant": 0, "x": 45, "y": 18})
+    end, _ = run(play, ordered(full))
+    assert end == Done() and levels(play) == [2, 2, 2, 2] and not play.sm.screen_stack[0].creatures
+
+
+def test_under_a_pirates_fire_it_goes_in(play, full):
+    """The old one stepped on and off the gate until it was dead."""
+    play.party.x, play.party.y = 45, 21
+    monsters(play, ("pirate", 48, 18))
+    hits = []
+    end, keys = run(play, ordered(full), lambda n: hits.append(hurt(play)))
+    assert any(hits) and end == Done() and keys[:4] == ["up", "up", "up", "e"]
+
+
+def test_shut_in_by_a_guard_it_says_so(play, full):
+    """He follows the party and stands in the one doorway. Getting out (a
+    bribe, a fight) is the planner's to order."""
+    screen = castle(play, (46, 32))
+    game_map = screen.game_map
+    guard = next(n for n in game_map.npcs if n.tile_name == "guard" and n.movement == "FOLLOW_AVATAR")
+    game_map.npcs = [guard]
+    guard.x, guard.y = 45, 32
+    game_map.set_tile(45, 32, game_map.get_tile(44, 32))  # its door has been opened
+    assert run(play, ordered(full)) == (Failed("no way"), ["space"] * 8)
 
 
 def test_from_forty_steps_away(play, full):
@@ -377,12 +414,37 @@ def test_not_one_far_off_or_seen_before(play, full):
     assert end == Done() and "g" not in keys and old in play.party.dynamic_objects
 
 
+def test_nor_one_close_by_with_a_long_way_to_it(play, full):
+    """Two squares off and twelve steps to walk."""
+    play.party.x, play.party.y = 9, 16
+    end, keys = after_a_fight(play, ordered(full), (9, 18))
+    assert end == Done() and "g" not in keys
+
+
 @pytest.mark.parametrize("odd", [lambda screen: None, riddle])
 def test_a_chest_that_cannot_be_had_is_left(play, full, monkeypatch, odd):
     monkeypatch.setattr(OverworldScreen, "_get_chest", odd)
     play.party.x, play.party.y = 45, 21
     end, keys = after_a_fight(play, ordered(full), (44, 21))
     assert end == Done() and levels(play) == [2, 2, 2, 2] and keys.count("g") == 1
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_new_order_leaves_the_chest_only_after_a_stop(play, full, stopped):
+    """Stopped first is how an emergency's order is given."""
+    play.party.x, play.party.y = 45, 21
+    hands = ordered(full)
+    hands.step(play.sm)
+    play.enter_combat("orc", monster_count=1, context_map_id=BRITISH)
+    play.party.dynamic_objects.append({"tile": "chest", "x": 43, "y": 20})
+    while not hands._dropped:
+        hands.step(play.sm)
+        play.sm.update(1 / 60)
+    if stopped:
+        hands.stop(play.sm)
+    hands.give(Order("see_lord_british", SPOT))
+    end, keys = run(play, hands)
+    assert end == Done() and ("g" in keys) != stopped
 
 
 def test_old_chests_beside_a_fight_it_did_not_see_begin(play, full):
@@ -464,10 +526,12 @@ def test_what_is_open_at_the_start_is_closed(play, full, keys):
     assert run(play, ordered(full))[0] == Done()
 
 
-def test_the_book_is_waited_for(play, full, assets):
+@pytest.mark.parametrize("screen", [BookScreen, QuickRefScreen, NotebookScreen])
+def test_the_book_is_waited_for(play, full, assets, screen):
+    """So are the cards and the notebook."""
     hands = ordered(full)
     hands.step(play.sm)
-    play.sm.push_screen(BookScreen(asset_mgr=assets))
+    play.sm.push_screen(screen(party=play.party, asset_mgr=assets))
     assert [hands.step(play.sm) for _ in range(3)] == [Wait()] * 3
     play.sm.pop_screen()
     assert run(play, hands)[0] == Done()
