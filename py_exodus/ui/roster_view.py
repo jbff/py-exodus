@@ -203,14 +203,15 @@ def _dashed_rect(s: pygame.Surface, r: pygame.Rect, col, dash: int = 6, gap: int
         pygame.draw.line(s, col, (r.right - 1, y), (r.right - 1, e))
 
 
-_SPRITES: dict[tuple[int, str, int], pygame.Surface | None] = {}
+_SPRITES: dict[tuple[int, str | None, str, int], pygame.Surface | None] = {}
 
 
 def sprite(asset_mgr: Any, prof: Any, size: int) -> pygame.Surface | None:
     """The class's map figure (``prof.tile``) at ``size`` pixels, or None."""
     if asset_mgr is None or prof is None:
         return None
-    key = (id(asset_mgr), getattr(prof, "tile", ""), size)
+    # The tile set too: Settings changes it in the same AssetManager.
+    key = (id(asset_mgr), getattr(asset_mgr, "tileset", None), getattr(prof, "tile", ""), size)
     if key not in _SPRITES:
         try:
             img = asset_mgr.overlay_sprite(prof.tile)

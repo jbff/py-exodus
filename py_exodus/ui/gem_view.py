@@ -196,7 +196,8 @@ def _terrain(game_map: Any, asset_mgr: Any, cell: int) -> pygame.Surface:
         for my in range(map_h)
         for mx in range(map_w)
     )
-    key = (id(game_map), id(asset_mgr), id(getattr(asset_mgr, "tiles", None)), cell, map_w, names)
+    # The tile set by name: a change in Settings refills the same tiles dict.
+    key = (id(game_map), id(asset_mgr), getattr(asset_mgr, "tileset", None), cell, map_w, names)
     if _TERRAIN[0] == key:
         return _TERRAIN[1]
     out = pygame.Surface((map_w * cell, map_h * cell))
