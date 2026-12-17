@@ -2,7 +2,7 @@
 
 py-exodus can play itself, thousands of games over, without a window. Everything here grew out of that: tools to play batches of games, see why one failed, step into it at that moment, and try out a question in a few lines of Python.
 
-This guide is for people who want to poke at the code. To play the game, see the [README](../README.md).
+This guide is for people who want to poke at the code. To play the game, see the [README](../README.md). To see the tools at work first, watch the [Tinker's Trailer](https://youtu.be/l9_E0DbpNhw) (4 minutes).
 
 - [Setting up](#setting-up)
 - [Play a hundred games](#play-a-hundred-games)
