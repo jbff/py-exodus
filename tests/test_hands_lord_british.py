@@ -623,9 +623,10 @@ def test_after_a_stop_an_opened_door_may_be_locked_again(play, assets):
 # --- interruptions -------------------------------------------------------------
 
 
-def trouble(play, chart, dice, kinds):
+def trouble(play, chart, dice, kinds, thrown):
     """Something of these ``kinds`` thrown in before one look in fifteen: a
-    fight, somebody moved, the party pushed, a keeper moved off, gold lost."""
+    fight, somebody moved, the party pushed, a keeper moved off, gold lost.
+    What was is added to the list ``thrown``."""
 
     def near(reach):
         sight = look(play.sm)
@@ -658,6 +659,9 @@ def trouble(play, chart, dice, kinds):
         elif what == "gold":
             member = dice.choice(play.party.members)
             member.gold = dice.randrange(member.gold + 1)
+        else:  # nobody here to move
+            return
+        thrown.append(what)
 
     return interrupt
 
@@ -666,7 +670,7 @@ def interrupted(assets, seed):
     """One game with a fight, somebody moved, or the party pushed, now and then."""
     play, chart = new_game(assets, seed), Chart.full(assets)
     dice = random.Random(seed)
-    end, keys = run(play, ordered(chart), trouble(play, chart, dice, ["fight", "person", "push"]))
+    end, keys = run(play, ordered(chart), trouble(play, chart, dice, ["fight", "person", "push"], []))
     return end, keys, levels(play)
 
 

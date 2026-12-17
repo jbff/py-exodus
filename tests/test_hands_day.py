@@ -4,10 +4,12 @@ import importlib.util
 import random
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pygame
 import pytest
 
+from py_exodus.hands import hands
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -15,7 +17,8 @@ from tests.play_driver import PlaySession
 from tests.test_hands_bribe import DOORWAY, bribe, shut_in
 from tests.test_hands_lord_british import new_game, run, trouble
 from tests.test_hands_shops import (
-    ARMOUR, GULCH, HEALERS, WEAPONS, buy, gear, healer, ordered, ready, sell, share, supplies,
+    ARMOUR, CLERIC, GULCH, HEALERS, PALADIN, WEAPONS, WIZARD,
+    bare, buy, gear, healer, ordered, pack, ready, sell, share, supplies, town,
 )
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "watch_hands.py"
@@ -42,6 +45,15 @@ def game(assets, *options):
     return script.day(args.seeds[0], args, assets, shown), sights, said
 
 
+def keys_of(monkeypatch, play):
+    """Every key pressed in the game that ``play`` plays."""
+    keys, press = [], hands.press
+    with monkeypatch.context() as patch:
+        patch.setattr(hands, "press", lambda sm, key: (keys.append(key), press(sm, key)))
+        play()
+    return keys
+
+
 # --- the day -------------------------------------------------------------------
 
 
@@ -62,9 +74,16 @@ def members_fed(sights):
     return [m for s in sights[fed:] for m in s.members]
 
 
-def test_the_same_seed_gives_the_same_day(assets):
-    (first, sights, _), (again, others, _) = (game(assets, "--day", "--seed", "3") for _ in range(2))
-    assert sights == others and first.keys == again.keys
+def test_the_same_seed_presses_the_same_keys(monkeypatch, assets):
+    """Also in the window."""
+    first, again = (keys_of(monkeypatch, lambda: game(assets, "--day", "--seed", "3")) for _ in range(2))
+    assert len(first) > 300 and first == again
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    pygame.display.quit()
+    pygame.display.init()
+    monkeypatch.setattr(pygame.time, "Clock", lambda: SimpleNamespace(tick=lambda rate: None))  # no need to wait
+    args = script.arguments(["--day", "--seed", "3", "--delay", "0"])
+    assert keys_of(monkeypatch, lambda: script.day(3, args, assets, script.window(args.delay))) == first
 
 
 def test_behind_death_gulchs_door(assets):
@@ -125,7 +144,7 @@ ORDERS = [
 
 
 def interrupted(assets, seed):
-    """One order, given at the town's gate to the day's party, and trouble."""
+    """One order, given to the day's party at the town's gate or in a town, and trouble."""
     play, chart = new_game(assets, seed, exp=0), Chart.full(assets)
     script.distress(play.party)
     order = ORDERS[seed % len(ORDERS)]()
@@ -133,19 +152,29 @@ def interrupted(assets, seed):
         shut_in(play, ("guard", DOORWAY, "FOLLOW_AVATAR"), ("guard", (44, 32), "FOLLOW_AVATAR"))
     elif order.shop:
         (play.party.x, play.party.y), = chart.ways_in(order.spot.map_id)
-    kinds = ["fight", "person", "push", "keeper", "gold"]
-    end, keys = run(play, ordered(chart, order), trouble(play, chart, random.Random(seed), kinds))
-    return order.does, end, keys
+    else:
+        town(play)
+    if order.does == "ready":
+        bare(play, PALADIN, CLERIC, WIZARD)
+        pack(play, PALADIN, SWORD=1, PLATE=1)
+        pack(play, CLERIC, MACE=1, CHAIN=1)
+        pack(play, WIZARD, DAGGER=1, CLOTH=1)
+    thrown, kinds = [], ["fight", "person", "push", "keeper", "gold"]
+    end, keys = run(play, ordered(chart, order), trouble(play, chart, random.Random(seed), kinds, thrown))
+    return end, keys, thrown
 
 
 def test_whatever_happens_every_order_ends(assets):
-    """Within the 2,000 keys ``run`` allows."""
-    done = Counter()
+    """Within the 2,000 keys ``run`` allows. Each kind is done now and then,
+    always presses keys, and has something thrown in."""
+    done, troubles = Counter(), Counter()
     for seed in range(50):
         print("seed", seed)  # shown when one fails
-        does, end, _ = interrupted(assets, seed)
-        done[does] += end == Done()
-    assert done.total() >= 25 and min(done.values()) > 0, done
+        end, keys, thrown = interrupted(assets, seed)
+        assert keys
+        done[seed % len(ORDERS)] += end == Done()
+        troubles[seed % len(ORDERS)] += len(thrown)
+    assert done.total() >= 25 and min(done.values()) > 0 and min(troubles.values()) > 0, (done, troubles)
 
 
 def test_the_same_trouble_gives_the_same_keys(assets):

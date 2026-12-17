@@ -99,6 +99,7 @@ class Game:
     levels: str = ""
     shortest: int = 0
     again: int = 0  # errands ordered again
+    before: str = ""  # for the title: the last errand, and how it ended
     keys: int = 0
     secs: float = 0.0
 
@@ -127,25 +128,12 @@ def day(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown)
     distress(party)
     party.members[0].keys = 2 if args.door else 0
     game, hands, shops = Game(seed, (party.x, party.y), "finished"), Hands(chart), everything()
-    say = print if args.talk else lambda *words, **how: None
+    talk = not args.headless or len(args.seeds) == 1
+    say = print if talk else lambda *words, **how: None
     say(f"seed {seed}, from {game.start}")
-    began, before = time.monotonic(), ""
+    began = time.monotonic()
     for errand in (FOOD,) if args.door else DAY:
-        for again in range(1 + AGAIN):
-            spot = _nearest(shops.spots(errand.shop), chart, look(sm))
-            words = f"{errand.words}, in {MAP_ID_TO_LABEL[spot.map_id]}"
-            pygame.display.set_caption(words + before)
-            _tell(sm, errand.words, spot.map_id)
-            say(f"  {words}: ", end="", flush=True)
-            order = Order(errand.does, errand.need, spot, errand.amount, shop=errand.shop)
-            end, keys = carry_out(sm, hands, order, shown)
-            how = "done" if end == Done() else "everyone died" if end == Failed("over") else end.why
-            say(f"{how}, {keys} keys")
-            before = f"   (before: {errand.words}: {how})"
-            game.keys += keys
-            game.again += again > 0
-            if end not in (Failed("in the way"), Failed("no headway")):
-                break
+        end = _run_errand(errand, shops.spots(errand.shop), game, chart, sm, hands, shown, say)
         if end != Done():
             doing = errand.words.lower()
             game.end = f"died: {doing}" if end == Failed("over") else f"stopped: {doing}, {end.why}"
@@ -155,6 +143,29 @@ def day(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown)
     game.secs = time.monotonic() - began
     say(_state(party))
     return game
+
+
+def _run_errand(
+    errand: Errand, shops: tuple[Spot, ...], game: Game, chart: Chart, sm: Any, hands: Hands, shown: Shown,
+    say: Callable[..., None],
+) -> Done | Failed:
+    """One errand, and again if somebody was in the way: how it ended."""
+    for again in range(1 + AGAIN):
+        spot = _nearest(shops, chart, look(sm))
+        words = f"{errand.words}, in {MAP_ID_TO_LABEL[spot.map_id]}"
+        pygame.display.set_caption(words + game.before)
+        _tell(sm, errand.words, spot.map_id)
+        say(f"  {words}: ", end="", flush=True)
+        order = Order(errand.does, errand.need, spot, errand.amount, shop=errand.shop)
+        end, keys = carry_out(sm, hands, order, shown)
+        how = "done" if end == Done() else "everyone died" if end == Failed("over") else end.why
+        say(f"{how}, {keys} keys")
+        game.before = f"   (before: {errand.words}: {how})"
+        game.keys += keys
+        game.again += again > 0
+        if end not in (Failed("in the way"), Failed("no headway")):
+            break
+    return end
 
 
 def _tell(sm: Any, goal: str, map_id: int) -> None:
@@ -323,7 +334,6 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     args = ap.parse_args(given)
     if len(args.exp) != 4 or len(args.start or (0, 0)) != 2:
         ap.error("--exp takes four numbers, --from two")
-    args.talk = not args.headless or len(args.seeds) == 1  # a line for each errand too
     return args
 
 

@@ -306,7 +306,7 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 |---|---|---|
 | `autoplay_atlas.py` | Summarizes a folder of traces | |
 | `quest_paper.py` | Plays Autoplay 2.0 on paper, where no key is pressed: one game, or the totals of many | |
-| `watch_hands.py` | Watches Autoplay 2.0's hands press the keys in the real game: a party walks to Lord British and is raised. `--seeds 0-99 --headless` plays many | |
+| `watch_hands.py` | Watches Autoplay 2.0's hands press the keys in the real game: a party walks to Lord British and is raised. `--day` sends it shopping and to the healer instead, `--door` to a grocer behind a locked door. `--seeds 0-99 --headless` plays many | |
 | `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games | Traces of whole games |
 | `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |
 | `reset_new_game.py` | **Deletes your saved game** and puts the standard party on the roster | |
