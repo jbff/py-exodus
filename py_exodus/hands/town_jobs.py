@@ -1,16 +1,20 @@
-"""The jobs done in towns: buying, selling, the healer, and what the party
-does with its own food and gear."""
+"""The jobs done in towns: buying, selling, the healer, what the party
+does with its own food and gear, and bribing a guard."""
 from __future__ import annotations
 
 from collections.abc import Iterable
+from functools import partial
 
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import Chart
+from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, attempt
-from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, Smith, visit
+from py_exodus.hands.route import find
+from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, Smith, join_gold, visit
 
 _MOST_FOOD = 9999  # that one member can carry
+_BRIBE = 100  # gold
 
 
 def buy(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -150,6 +154,48 @@ def share_food(order: Order, sight: Sight, chart: Chart) -> Next:
     food = str(min(short, over[giver]))
     answers = ("hand:from", str(giver)), ("hand:to", str(hungriest)), ("hand:what", "f"), ("hand:amount", food)
     return attempt(order, Do("h", answers, f"{food} food from {giver} to {hungriest}"))
+
+
+def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
+    """The guard in the way to ``order.spot`` is gone from his square, beside
+    the party. If the spot is on another map, the way is out of the town."""
+    guards = [(f.x, f.y) for f in sight.figures if f.name == "guard"]
+    if "guard" not in order.memory:
+        beside = [(x, y) for x, y in guards if (x - sight.x, y - sight.y) in KEYS]
+        if not beside:
+            return Failed("not there")
+        chosen = _in_our_way(beside, order, sight, chart)
+        if not chosen:
+            return Failed("no way")
+        order.memory["guard"] = list(chosen)
+    x, y = order.memory["guard"]
+    direction = KEYS.get((x - sight.x, y - sight.y))
+    if not direction:  # the party was moved
+        return Failed("not there")
+    if (x, y) not in guards:
+        return Done()
+    if _gold(sight) < _BRIBE:
+        return Failed("no gold")
+    living = _living(sight)
+    speaker = next((i for i, m in living.items() if m.gold >= _BRIBE), min(living))
+    asked = ("other:word", "bribe"), ("bribe:member", str(speaker)), ("bribe:direction", direction)
+    return join_gold(order, sight, speaker, _BRIBE) or attempt(order, Do("o", asked, "bribe"))
+
+
+def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) -> Square | None:
+    """The guard from whose square the way on is shortest, past everyone else
+    in sight; or if there is none, with nobody else there. A way back through
+    the party is none."""
+    spot = order.spot
+    goals = [(spot.x, spot.y)] if spot.map_id == sight.map_id else chart.ways_out()
+    party, people = {(sight.x, sight.y)}, {(f.x, f.y) for f in sight.figures}
+    keys = any(m.keys for m in sight.members)
+    for blocked in (party | people, party):
+        way_on = partial(find, chart, sight.map_id, goals=goals, craft=sight.craft, blocked=blocked, doors=keys)
+        steps = {at: way.steps for at in guards if (way := way_on(at))}
+        if steps:
+            return min(steps, key=steps.__getitem__)
+    return None
 
 
 def _living(sight: Sight) -> dict[int, Member]:

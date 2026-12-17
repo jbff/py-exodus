@@ -1,0 +1,196 @@
+"""Bribing a guard (py_exodus/hands/town_jobs.py), in the real game: the party
+is shut in, in a room of the castle."""
+import pytest
+
+from py_exodus import special_commands
+from py_exodus.constants import Status
+from py_exodus.hands.answers import Done, Failed, Press
+from py_exodus.hands.chart import SOSARIA, Chart
+from py_exodus.hands.order import Order
+from py_exodus.quest.view import Spot
+from tests.play_driver import PlaySession
+from tests.test_hands_lord_british import BRITISH, SPOT, castle, levels, new_game, run
+from tests.test_hands_shops import golds, ordered, run_loading
+
+#: The room's doorway is in the west, and leads nowhere but out.
+DOORWAY, PARTY, INSIDE = (45, 32), (46, 32), (47, 32)
+BRIBE = ["o", *"bribe", "return"]
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture
+def full(assets):
+    return Chart.full(assets)
+
+
+@pytest.fixture
+def play(assets):
+    play = new_game(assets)
+    purses(play, 1000, 0, 0, 0)
+    return play
+
+
+def purses(play, *gold):
+    for m, g in zip(play.party.members, gold):
+        m.gold = g
+
+
+def shut_in(play, *people, at=PARTY, opened=True):
+    """The party in the room, its door opened, and only these people about,
+    each a tile's name, a square and a movement."""
+    game_map = castle(play, at).game_map
+    if opened:
+        game_map.set_tile(*DOORWAY, game_map.get_tile(44, 32))
+    cast = []
+    for name, square, movement in people:
+        person = next(n for n in game_map.npcs if n.tile_name == name and n not in cast)
+        (person.x, person.y), person.movement = square, movement
+        cast.append(person)
+    game_map.npcs = cast
+    return cast
+
+
+def bribe(spot=SPOT):
+    return Order("bribe", "shut_in", spot)
+
+
+def left(play):
+    return [(n.x, n.y) for n in play.screen.game_map.npcs]
+
+
+# --- one guard -----------------------------------------------------------------
+
+
+def test_bribed_he_leaves_and_the_party_gets_out(play, full):
+    shut_in(play, ("guard", DOORWAY, "FOLLOW_AVATAR"), ("lord_british", (32, 14), "FIXED"))
+    hands = ordered(full, bribe())
+    assert run(play, hands) == (Done(), [*BRIBE, "1", "left"])
+    assert left(play) == [(32, 14)] and golds(play) == [900, 0, 0, 0]
+    hands.give(Order("see_lord_british", "level", SPOT))
+    assert run(play, hands)[0] == Done() and levels(play) == [2, 2, 2, 2]
+
+
+def test_the_first_who_lives_and_has_the_gold_pays(play, full):
+    shut_in(play, ("guard", DOORWAY, "FIXED"))
+    purses(play, 500, 99, 100, 300)
+    first = play.party.members[0]
+    first.character.status, first.hp = Status.DEAD, 0
+    assert run(play, ordered(full, bribe())) == (Done(), [*BRIBE, "3", "left"])
+    assert golds(play) == [500, 99, 0, 300]
+
+
+def test_gold_split_four_ways(play, full):
+    shut_in(play, ("guard", DOORWAY, "FIXED"))
+    purses(play, 30, 30, 30, 10)
+    assert run(play, ordered(full, bribe())) == (Done(), ["j", "1", *BRIBE, "1", "left"])
+    assert play.party.gold == 0
+
+
+def test_ninety_nine_gold(play, full):
+    shut_in(play, ("guard", DOORWAY, "FIXED"))
+    purses(play, 99, 0, 0, 0)
+    assert run(play, ordered(full, bribe())) == (Failed("no gold"), [])
+
+
+def test_a_merchant_is_not_bribed(play, full):
+    shut_in(play, ("merchant", DOORWAY, "FIXED"))
+    assert run(play, ordered(full, bribe())) == (Failed("not there"), [])
+
+
+def test_nor_a_guard_who_is_not_beside_the_party(play, full):
+    shut_in(play, ("guard", (44, 32), "FIXED"), ("guard", (47, 31), "FIXED"))
+    assert run(play, ordered(full, bribe())) == (Failed("not there"), [])
+
+
+# --- which of them -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("spot", [SPOT, Spot(SOSARIA, 45, 18)])
+@pytest.mark.parametrize("beyond", [[], [("guard", (44, 32), "FIXED")]])
+def test_of_two_guards_the_one_in_the_doorway(play, full, spot, beyond):
+    """Also with another behind him; and on the way out of the castle."""
+    shut_in(play, ("guard", INSIDE, "FIXED"), ("guard", DOORWAY, "FIXED"), *beyond)
+    assert run(play, ordered(full, bribe(spot))) == (Done(), [*BRIBE, "1", "left"])
+    assert left(play) == [INSIDE, *(square for _, square, _ in beyond)]
+
+
+def test_the_one_whose_way_is_open_now(play, full):
+    """West is nearer, but merchants stand all around that guard. East leads
+    around by the north."""
+    west, east = (44, 37), (46, 37)
+    crowd = [("merchant", square, "FIXED") for square in ((43, 37), (44, 36), (44, 38))]
+    shut_in(play, ("guard", west, "FIXED"), ("guard", east, "FIXED"), *crowd, at=(45, 37))
+    for y in (36, 38):
+        play.screen.game_map.set_tile(45, y, play.asset_mgr.tile_defs_by_name["wall"])
+    assert run(play, ordered(full, bribe(Spot(BRITISH, 42, 37)))) == (Done(), [*BRIBE, "1", "right"])
+    assert west in left(play) and east not in left(play)
+
+
+def test_not_one_who_is_in_nobodys_way(play, full):
+    """A merchant shuts the party in."""
+    shut_in(play, ("guard", INSIDE, "FIXED"), ("merchant", DOORWAY, "FIXED"))
+    assert run(play, ordered(full, bribe())) == (Failed("no way"), [])
+
+
+@pytest.mark.parametrize("keys, end", [(1, Done()), (0, Failed("no way"))])
+def test_one_before_a_locked_door(play, full, keys, end):
+    """It is a way on for a party with a key."""
+    shut_in(play, ("guard", (48, 32), "FIXED"), ("guard", PARTY, "FIXED"), at=INSIDE, opened=False)
+    for m in play.party.members:
+        m.keys = 0
+    play.party.members[0].keys = keys
+    assert run(play, ordered(full, bribe()))[0] == end
+    assert left(play) == [(48, 32), PARTY][: 2 - keys]
+
+
+# --- how often -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("behind, end, spent", [(0, Done(), 100), (1, Done(), 200), (2, Failed("refused"), 200)])
+def test_another_takes_his_square(play, full, behind, end, spent):
+    """They follow the party, the first in the queue moving first. Never more than 200 gold goes."""
+    shut_in(play, *(("guard", (45 - i, 32), "FOLLOW_AVATAR") for i in reversed(range(1 + behind))))
+    assert run(play, ordered(full, bribe()))[0] == end
+    assert play.party.gold == 1000 - spent
+
+
+def test_he_takes_the_gold_and_stays(play, full, monkeypatch):
+    def keeps_it(member, *_, **__):
+        member.gold -= 100
+        return ""
+
+    monkeypatch.setattr(special_commands, "do_bribe", keeps_it)
+    shut_in(play, ("guard", DOORWAY, "FIXED"))
+    purses(play, 100, 400, 0, 0)
+    end, keys = run(play, ordered(full, bribe()))
+    assert end == Failed("refused") and keys == [*BRIBE, "1", "left", *BRIBE, "2", "left"]
+    assert play.party.gold == 300
+
+
+def test_the_party_is_pushed_away_from_him(play, full):
+    """Nor is he done with when he is out of sight."""
+    shut_in(play, ("guard", DOORWAY, "FIXED"))
+    hands = ordered(full, bribe())
+    assert hands.step(play.sm) == Press("o")
+    play.screen.avatar_x, play.screen.avatar_y = 32, 60
+    end, _ = run(play, hands)
+    assert end == Failed("not there") and play.party.gold == 1000
+
+
+def test_a_fight_in_the_middle(play, full):
+    shut_in(play, ("guard", DOORWAY, "FIXED"))
+    hands = ordered(full, bribe())
+    for _ in range(3):
+        hands.step(play.sm)
+    play.enter_combat("orc", monster_count=1)
+    end, _ = run(play, hands)
+    assert end == Done() and left(play) == []
+
+
+def test_a_saved_and_loaded_order_goes_on(play, full):
+    shut_in(play, *(("guard", (45 - i, 32), "FOLLOW_AVATAR") for i in reversed(range(3))))
+    assert run_loading(play, full, bribe())[0] == Failed("refused") and play.party.gold == 800
