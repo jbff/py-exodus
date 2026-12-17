@@ -38,7 +38,7 @@ from py_exodus.entities.party import Party  # noqa: E402
 from py_exodus.hands.answers import Done, Failed, Press  # noqa: E402
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
-from py_exodus.hands.jobs import Order  # noqa: E402
+from py_exodus.hands.order import Order  # noqa: E402
 from py_exodus.hands.route import find  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402

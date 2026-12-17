@@ -34,9 +34,10 @@ class Failed:
       "unexpected: <question>"  the game asked something else
     A job:
       "no question"   the game did not ask what it should
-      "refused"       Lord British would not, though he should
+      "refused"       the game would not, again and again, though it should
       "shut"          the gate did not open
       "not there"     what the party came for is not
+      "no gold"       too little for all that was wanted; what could be had was
       "not built"     the hands can't do this yet
     The whole order:
       "stopped"       by whoever gave it

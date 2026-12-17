@@ -6,7 +6,7 @@ import random
 import pygame
 import pytest
 
-from py_exodus.constants import Direction, Status, Transport
+from py_exodus.constants import ArmorType, Direction, Status, Transport, WeaponType
 from py_exodus.hands.eyes import look
 from py_exodus.hands.keyboard import press
 from py_exodus.screens.book import BookScreen
@@ -421,6 +421,35 @@ def test_the_members_in_plain_numbers(play):
     assert look(play.sm).members[2].ready_to_rise
     c.status = Status.ASHES
     assert not look(play.sm).members[2].ready_to_rise
+
+
+def test_the_members_health_and_packs(play):
+    a, b, c, d = play.party.members
+    for m, status in zip((a, b, c, d), (Status.GOOD, Status.POISONED, Status.DEAD, Status.ASHES)):
+        m.status = status
+    a.keys, a.torches, a.gems = 3, 4, 5
+    a.weapon, a.armor = WeaponType.SWORD, ArmorType.NONE
+    a.weapons.update({WeaponType.DAGGER: 2, WeaponType.AXE: 1, WeaponType.EXOTIC: 1})
+    a.armors.update({ArmorType.CLOTH: 1, ArmorType.PLATE: 1})
+    m = look(play.sm).members
+    assert [x.status for x in m] == ["good", "poisoned", "dead", "ashes"]
+    assert (m[0].keys, m[0].torches, m[0].gems) == (3, 4, 5)
+    assert (m[0].weapon, m[0].weapons, m[0].armour, m[0].armours) == ("g", "bbep", "a", "be")
+
+
+def test_what_a_class_may_use_is_what_the_game_lets_it_ready_and_wear(play):
+    """Every letter tried on every member with the game's own R and W."""
+    play.screen.random_encounters_enabled = False
+    for who, m in enumerate(play.party.members):
+        sight = look(play.sm).members[who]
+        for command, letters, may in (("r", "abcdefghijklmnop", sight.may_ready), ("w", "abcdefgh", sight.may_wear)):
+            m.weapons.update({kind: 2 for kind in WeaponType})
+            m.armors.update({kind: 2 for kind in ArmorType})
+            for letter in letters:
+                for key in (command, str(who + 1), letter):
+                    press(play.sm, key)
+                now = look(play.sm).members[who]
+                assert ((now.weapon if command == "r" else now.armour) == letter) == (letter in may), (who, letter)
 
 
 def test_craft_and_turn(play):

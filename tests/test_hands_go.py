@@ -516,6 +516,27 @@ def test_the_same_game_gives_the_same_keys(play, full, assets):
     assert runs[0] == runs[1] and runs[0][0] == Done()
 
 
+# --- meeting someone ----------------------------------------------------------------
+
+
+def test_waits_at_the_goal_for_someone_but_not_for_ever(play, full):
+    town(play, BRITAIN, (2, 32))
+    end, keys, _ = walk(play, Go([(4, 32)], BRITAIN, meet=True), full)
+    assert end == Failed("not there") and keys == ["right"] * 2 + ["space"] * NO_HEADWAY
+
+
+def test_pushed_off_while_it_waits_it_comes_back(play, full):
+    """That gives it no new patience."""
+    town(play, BRITAIN, (4, 32))
+
+    def push(turn):
+        if turn == 5:
+            put(play, (6, 32))
+
+    end, keys, _ = walk(play, Go([(4, 32)], BRITAIN, meet=True), full, push)
+    assert end == Failed("not there") and keys.count("left") == 2 and len(keys) == NO_HEADWAY
+
+
 # --- strolling over a map that wraps ------------------------------------------------
 
 

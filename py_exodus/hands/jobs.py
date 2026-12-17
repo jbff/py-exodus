@@ -1,49 +1,17 @@
 """The jobs. Each looks at the picture, reads its own list from the end, and
-says what is next. It never says whether that is a good idea.
+says what is next. It never says whether that is a good idea. Those done in
+towns are in town_jobs.py.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
-from typing import Any
 
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import SOSARIA, Chart, Square
+from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.go import KEYS
-from py_exodus.quest.view import Spot
-
-TRIES = 2  # at what the game may refuse without a word the hands can see
-
-
-@dataclass
-class Order:
-    """What the planner wants done. ``memory`` is the job's own: what it must
-    remember and can't see, as plain data, so it can be saved at any time."""
-
-    does: str
-    need: str  # what it is done for, as the quest tree names it
-    spot: Spot
-    amount: int = 0
-    memory: dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "spot": list(self.spot)}
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Order:
-        return cls(**{**data, "spot": Spot(*data["spot"])})
-
-
-@dataclass(frozen=True)
-class Walk:
-    """Go to the nearest of these squares."""
-
-    map_id: int
-    goals: tuple[Square, ...]
-
-
-Next = Walk | Do | Done | Failed
+from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
+from py_exodus.hands.town_jobs import buy, share_food
 
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -87,10 +55,10 @@ def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
     willing = [who for who in rising if tries.get(who, 0) < TRIES]
     if not willing:
         return Failed("refused")
-    if sight.map_id != order.spot.map_id:
+    way = enter(order, sight, chart)
+    if way:
         order.memory.pop("he", None)  # a place is new at each visit
-        return _enter(order, sight, chart)
-    tries.pop("enter", None)
+        return way
 
     he = next(([f.x, f.y] for f in sight.figures if f.lord_british), None)
     if he:
@@ -105,18 +73,8 @@ def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
     return Walk(sight.map_id, tuple((x + dx, y + dy) for dx, dy in KEYS))
 
 
-def _enter(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Into the order's town or castle, from Sosaria or from another one."""
-    if sight.place == "town":
-        return Walk(sight.map_id, chart.ways_out())
-    gates = chart.ways_in(order.spot.map_id)
-    if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
-        if order.memory.get("tries", {}).get("enter", 0) >= TRIES:
-            return Failed("shut")
-        return Do("e", trial="enter")
-    return Walk(SOSARIA, gates)
-
-
 JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "see_lord_british": _see_lord_british,
+    "buy": buy,
+    "share_food": share_food,
 }

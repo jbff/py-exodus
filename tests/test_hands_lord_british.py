@@ -11,8 +11,8 @@ from py_exodus.hands.answers import Done, Failed, Press, Wait
 from py_exodus.hands.chart import BESIDE, SIZE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
-from py_exodus.hands.jobs import Order
 from py_exodus.hands.keyboard import press
+from py_exodus.hands.order import Order
 from py_exodus.hands.route import find
 from py_exodus.quest.view import Spot
 from py_exodus.screens.book import BookScreen

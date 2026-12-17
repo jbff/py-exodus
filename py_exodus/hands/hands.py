@@ -8,8 +8,9 @@ from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
 from py_exodus.hands.go import Go
-from py_exodus.hands.jobs import JOBS, Next, Order, Walk, count, not_taken, what_next
+from py_exodus.hands.jobs import JOBS, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
+from py_exodus.hands.order import Next, Order, Walk
 from py_exodus.hands.route import find
 
 CHEST_STEPS = 3  # a chest dropped in a fight is fetched from this far
@@ -129,7 +130,7 @@ class Hands:
         trip = part.map_id, bool(self._dropped)
         if trip != self._trip or self._go is None:
             self._trip, self._go = trip, Go(part.goals, part.map_id)
-        self._go.goals = part.goals  # Lord British moves
+        self._go.goals, self._go.meet = part.goals, part.meet  # people move
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer

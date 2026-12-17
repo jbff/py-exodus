@@ -3,11 +3,15 @@ from the screen, and nothing more. It remembers nothing and decides nothing.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from enum import Enum
+from string import ascii_lowercase
 from types import MappingProxyType
 from typing import Any, Literal
 
+from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import objects_on
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
@@ -27,6 +31,7 @@ _THINGS = frozenset({"floor", "grass", "chest"})
 #: of those out there are all among the Book of Lore's monsters.
 _HARMLESS = frozenset({"whirlpool", "horse", "jester"})
 _LORD_BRITISH = 19  # his tile
+_STATUS = {Status.GOOD: "good", Status.POISONED: "poisoned", Status.DEAD: "dead", Status.ASHES: "ashes"}
 
 _PLACES: dict[type, Place] = {OverworldScreen: "surface", TownScreen: "town", DungeonScreen: "dungeon"}
 _REACH = 5  # squares drawn each way from the party
@@ -53,6 +58,18 @@ class Member:
     food: int
     alive: bool
     ready_to_rise: bool  # Lord British would raise them now
+    status: str  # "good", "poisoned", "dead", "ashes"
+    keys: int
+    torches: int
+    gems: int
+    # Pieces by their letters, as the game's R and W name them; "a" is bare
+    # hands, or skin. What a class may use, a player has from the manual.
+    weapon: str  # the one readied
+    armour: str  # the one worn
+    weapons: str  # the others in the pack, a letter for each: "bbd"
+    armours: str
+    may_ready: str
+    may_wear: str
 
 
 @dataclass(frozen=True)
@@ -195,6 +212,16 @@ def _add_gate(seen: dict[tuple[int, int], str], game_map: Any, x: int, y: int, p
                 seen[gate.x, gate.y] = "moongate"
 
 
+def _letters(kinds: type[Enum], pieces: Iterable[Any]) -> str:
+    """The letter of each piece, in the game's order."""
+    order = list(kinds)
+    return "".join(sorted(ascii_lowercase[order.index(piece)] for piece in pieces))
+
+
+def _pack(stacks: Mapping[Any, int]) -> list[Any]:
+    return [kind for kind, n in stacks.items() for _ in range(n)]
+
+
 def _member(m: Any) -> Member:
     alive = not m.is_disabled()
     return Member(
@@ -205,4 +232,14 @@ def _member(m: Any) -> Member:
         food=m.food,
         alive=alive,
         ready_to_rise=alive and m.lord_british_refusal() is None,
+        status=_STATUS[m.status],
+        keys=m.keys,
+        torches=m.torches,
+        gems=m.gems,
+        weapon=_letters(WeaponType, [m.weapon]),
+        armour=_letters(ArmorType, [m.armor]),
+        weapons=_letters(WeaponType, _pack(m.weapons)),
+        armours=_letters(ArmorType, _pack(m.armors)),
+        may_ready=_letters(WeaponType, (w for w in WeaponType if can_ready(m.profession, w))),
+        may_wear=_letters(ArmorType, (a for a in ArmorType if can_wear(m.profession, a))),
     )

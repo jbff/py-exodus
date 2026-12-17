@@ -1,0 +1,66 @@
+"""An order, what a job may answer to it, and what every job shares: the
+going in, and giving up on what the game refuses.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+from py_exodus.hands.answers import Do, Done, Failed
+from py_exodus.hands.chart import SOSARIA, Chart, Square
+from py_exodus.hands.eyes import Sight
+from py_exodus.quest.view import Spot
+
+TRIES = 2  # at what the game may refuse without a word the hands can see
+
+
+@dataclass
+class Order:
+    """What the planner wants done. ``memory`` is the job's own: what it must
+    remember and can't see, as plain data, so it can be saved at any time."""
+
+    does: str
+    need: str  # what it is done for, as the quest tree names it
+    spot: Spot
+    amount: int = 0
+    shop: str = ""  # its kind: "grocer", "guild", "weapons", "armour", "healer"
+    memory: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**asdict(self), "spot": list(self.spot)}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Order:
+        return cls(**{**data, "spot": Spot(*data["spot"])})
+
+
+@dataclass(frozen=True)
+class Walk:
+    """Go to the nearest of these squares."""
+
+    map_id: int
+    goals: tuple[Square, ...]
+    meet: bool = False  # wait there for someone
+
+
+Next = Walk | Do | Done | Failed
+
+
+def attempt(order: Order, part: Do, why: str = "refused") -> Do | Failed:
+    """The command; or why not, if it has been tried often enough."""
+    tries = order.memory.get("tries", {})
+    return part if tries.get(part.trial, 0) < TRIES else Failed(why)
+
+
+def enter(order: Order, sight: Sight, chart: Chart) -> Walk | Do | Failed | None:
+    """Into the order's town or castle, from Sosaria or from another one.
+    None: the party is in it."""
+    if sight.map_id == order.spot.map_id:
+        order.memory.get("tries", {}).pop("enter", None)
+        return None
+    if sight.place == "town":
+        return Walk(sight.map_id, chart.ways_out())
+    gates = chart.ways_in(order.spot.map_id)
+    if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
+        return attempt(order, Do("e", trial="enter"), "shut")
+    return Walk(SOSARIA, gates)

@@ -27,10 +27,12 @@ class Go:
     long way around someone, since people move.
 
     ``goals`` may be changed on the way, for one that moves. That gives it no
-    new patience."""
+    new patience. With ``meet`` it waits at the goal for someone, as long as
+    it may go without headway; whoever asks sees them come."""
 
-    def __init__(self, goals: Collection[Square], map_id: int) -> None:
+    def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
         self.goals = goals
+        self.meet = meet
         self._map_id = map_id
         self._route: tuple[Square, ...] = ()  # the squares still to walk
         self._met: set[Square] = set()  # where people stood when a route was chosen
@@ -52,7 +54,7 @@ class Go:
         if sight.map_id != self._map_id:
             return Failed("elsewhere")
         if here in goals:
-            return Done()
+            return self._meet(sight.turn) if self.meet else Done()
 
         people = _in_the_way(sight, goals)
         if here in self._route:
@@ -77,6 +79,10 @@ class Go:
         if not self._headway(sight.turn):
             return Failed("no headway")
         return wait or Press(self._key(chart, here))
+
+    def _meet(self, turn: int) -> Press | Failed:
+        self._route = ()
+        return Press("space") if self._headway(turn) else Failed("not there")
 
     def _around(self, sight: Sight, chart: Chart, here: Square, people: Set[Square]) -> Press | Failed | None:
         """Someone is on the next square. None: there is a way around, now the

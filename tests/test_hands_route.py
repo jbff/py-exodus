@@ -411,6 +411,53 @@ def test_a_room_is_learned_by_sight_once_its_door_is_open(blank, play, maps):
     assert find(blank, BRITISH, west, [east]) is None
 
 
+# --- behind the counters -----------------------------------------------------------
+
+
+def test_every_keeper_is_in_the_pen_of_their_stands(full, maps, assets):
+    """And nobody else's keeper is, nor the street."""
+    served = set()
+    for map_id in STROLLED:
+        game_map = maps[0][map_id]
+        keepers = {(n.x, n.y): n.vendor.vendor_type for n in load_map(map_id, assets).npcs if n.vendor}
+        street = flood(game_map, arrival(maps, map_id)).keys()
+        for keeper, kind in keepers.items():
+            stands = [at for at in full.stands(map_id, keeper) if at in street]
+            for stand in stands:
+                pen = full.pen(map_id, stand)
+                assert keeper in pen and not pen & street, (map_id, keeper)
+                assert {keepers[at] for at in keepers if at in pen} == {kind}, (map_id, keeper)
+                served.add((map_id, kind))
+    grocers, smiths, healers = ({m for m, kind in served if kind in kinds} for kinds in (
+        ["FOOD"], ["WEAPON", "ARMOR"], ["HEALER"]))
+    assert {3, 4, 5, 6, 9} <= grocers and {3, 6, 8, 9} <= smiths and {1, 4, 5} <= healers
+    assert (6, "GUILDITEM") in served
+
+
+def test_whoever_is_across_the_counter_can_be_talked_to(full, play, assets):
+    """By the game's own T, from each stand to each square of a pen."""
+    screen = town(play, YEW, (31, 17))
+    keeper = next(n for n in screen.game_map.npcs if n.vendor and n.vendor.vendor_type == "FOOD")
+    screen.game_map.npcs = [keeper]
+    for at in full.pen(YEW, (31, 17)):
+        for stand in full.stands(YEW, at):
+            keeper.x, keeper.y = at
+            screen.avatar_x, screen.avatar_y = stand
+            dx, dy = at[0] - stand[0], at[1] - stand[1]
+            for key in ("t", "1", {(0, -2): "up", (0, 2): "down", (2, 0): "right", (-2, 0): "left"}[dx, dy]):
+                press(play.sm, key)
+            assert look(play.sm).question == "shop:rations"
+            press(play.sm, "escape")
+
+
+def test_a_sign_in_the_street_has_no_pen_behind_it(full):
+    """Moon's grocer has the counter on one side of the stand and a sign on
+    the other."""
+    assert full.stands(5, (16, 49)) == ((16, 47), (16, 51))
+    assert full.pen(5, (16, 49)) == {(x, 51) for x in range(15, 23)}
+    assert full.pen(5, (16, 47)) == frozenset() == full.pen(5, (40, 40))
+
+
 # --- what is not land -----------------------------------------------------------
 
 
