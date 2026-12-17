@@ -121,6 +121,10 @@ class Chart:
         ground = self.ground(map_id, x, y)
         return ground is not None and lets_in(ground, craft)
 
+    def locked(self, map_id: int, x: int, y: int) -> bool:
+        ground = self.ground(map_id, x, y)
+        return ground is not None and ground.rule == "locked_door"
+
     def takes_away(self, map_id: int, x: int, y: int) -> bool:
         """A step onto it ends somewhere else: a castle's gate, and a town's
         edge, which is row 0, column 0 and all that is off the map. Ambrosia's

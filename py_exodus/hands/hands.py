@@ -46,14 +46,20 @@ class Hands:
         self._order = order
         self._drop_parts()
 
-    def stop(self, sm: Any, end: Done | Failed = Failed("stopped")) -> None:
-        """Leave the order, and the game's switches as they were found. What
-        happens until the next order is not seen."""
-        if self._order is None:
-            return
+    def stop(self, sm: Any) -> None:
+        """Leave the order to somebody else. What happens until the next one
+        is not seen."""
+        if self._order:
+            self._finish(Failed("stopped"))
+        self._map_id = None  # so the next look is an arrival
+
+    def _finish(self, end: Done | Failed) -> None:
+        """The order is over, and the game's switches as they were found. The
+        doors it opened stay open for the next one."""
         self._order, self._end = None, end
         self._drop_parts()
-        self._map_id = None  # so the next look is an arrival
+        self._chests = None
+        self._dropped.clear()
         for owner, switch, was in self._found:
             setattr(owner, switch, was)
         self._found.clear()
@@ -71,7 +77,7 @@ class Hands:
         if isinstance(answer, Press):
             press(sm, answer.key)
         elif isinstance(answer, (Done, Failed)):
-            self.stop(sm, answer)
+            self._finish(answer)
         return answer
 
     def _drop_parts(self) -> None:
@@ -121,12 +127,17 @@ class Hands:
 
     def _do(self, order: Order, part: Next, sight: Sight) -> Answer:
         """The first or next key of a part."""
+        if isinstance(part, Walk):
+            part = self._walk(part, sight)
+        else:
+            self._trip = None  # any has got there
         if isinstance(part, Do):
             self._command, self._doing = Command(part.key, part.answers), part
-            self._trip = None  # any has got there
             return self._carry_on(order, self._command, sight)
-        if not isinstance(part, Walk):
-            return part
+        return part
+
+    def _walk(self, part: Walk, sight: Sight) -> Answer | Do:
+        """The same trip goes on after a door is unlocked, or is not."""
         trip = part.map_id, bool(self._dropped)
         if trip != self._trip or self._go is None:
             self._trip, self._go = trip, Go(part.goals, part.map_id)

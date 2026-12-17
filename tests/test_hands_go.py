@@ -4,9 +4,10 @@ import random
 
 import pytest
 
-from py_exodus.constants import Transport
-from py_exodus.hands.answers import Done, Failed, Press
+from py_exodus.constants import Status, Transport
+from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import SIZE, Chart
+from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import look
 from py_exodus.hands.go import NO_HEADWAY, PATIENCE, Go
 from py_exodus.hands.keyboard import press
@@ -16,7 +17,7 @@ from py_exodus.ui.renderer import can_move_to
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
-SOSARIA, BRITISH, BRITAIN, YEW, MOON, MONTOR = 0, 1, 3, 4, 5, 8
+SOSARIA, BRITISH, BRITAIN, YEW, MOON, MONTOR, GULCH = 0, 1, 3, 4, 5, 8, 10
 #: Lord British's castle has a corridor two wide, columns 12 and 13, with no
 #: other way from one end to the other.
 SOUTH, NORTH = (12, 36), (12, 25)
@@ -64,12 +65,17 @@ def put(play, at):
 
 def walk(play, go, chart, before_each=lambda turn: None, limit=400):
     """Ask and press until it ends: the end, the keys, and every square stood on."""
-    keys, squares = [], []
+    keys, squares, command = [], [], None
     for turn in range(limit):
         before_each(turn)
         sight = look(play.sm)
         squares.append((sight.x, sight.y))
-        answer = go.step(sight, chart)
+        answer = command.step(sight) if command else Done()
+        if isinstance(answer, (Done, Failed)):
+            command, answer = None, go.step(sight, chart)
+        if isinstance(answer, Do):
+            command = Command(answer.key, answer.answers)
+            answer = command.step(sight)
         if not isinstance(answer, Press):
             return answer, keys, squares
         keys.append(answer.key)
@@ -535,6 +541,137 @@ def test_pushed_off_while_it_waits_it_comes_back(play, full):
 
     end, keys, _ = walk(play, Go([(4, 32)], BRITAIN, meet=True), full, push)
     assert end == Failed("not there") and keys.count("left") == 2 and len(keys) == NO_HEADWAY
+
+
+# --- locked doors ------------------------------------------------------------------
+
+#: Death Gulch's way in, its one door that nothing leads around, and a way
+#: in to its grocer. Another door, at (12, 32), only makes the way shorter.
+GATE, DOOR, GROCER = (1, 32), (33, 32), (52, 33)
+BEFORE, BEHIND = (32, 32), (34, 32)
+
+
+def keyring(play, *keys):
+    for m, n in zip(play.party.members, keys):
+        m.character.keys = n
+
+
+def carried(play):
+    return [m.keys for m in play.party.members]
+
+
+def walk_on(play, goal, chart, before_each=lambda turn: None, map_id=GULCH):
+    """As ``walk``, and the chart learns what comes in sight."""
+    def note(turn):
+        before_each(turn)
+        chart.note(look(play.sm))
+
+    return walk(play, Go([goal], map_id), chart, note)
+
+
+@pytest.mark.parametrize("craft", ["foot", "horse"])
+def test_through_two_locked_doors(play, assets, craft):
+    """In Lord British's castle, both from the east."""
+    town(play, BRITISH, (30, 18))
+    play.party.transport = Transport(craft)
+    keyring(play, 0, 1, 1, 0)
+    end, keys, squares = walk_on(play, (24, 9), Chart.full(assets), map_id=BRITISH)
+    assert end == Done() and {(28, 18), (25, 9)} < set(squares) and carried(play) == [0] * 4
+    assert keys[:5] == ["left", "u", "2", "left", "left"] and keys.count("u") == 2 and keys[-5:-2] == ["u", "3", "left"]
+
+
+def test_only_the_door_that_nothing_leads_around_costs_a_key(play, assets):
+    """138 steps with one key, where they could be 118 with two."""
+    town(play, GULCH, GATE)
+    keyring(play, 2, 0, 0, 0)
+    end, keys, squares = walk_on(play, GROCER, Chart.full(assets))
+    assert end == Done() and squares[-1] == GROCER and DOOR in squares and (12, 32) not in squares
+    assert carried(play) == [1, 0, 0, 0] and len(keys) == 138 + 3
+
+
+def test_the_dead_have_keys_too(play, assets):
+    town(play, GULCH, BEFORE)
+    keyring(play, 0, 0, 2, 0)
+    play.party.members[2].character.status = Status.DEAD
+    end, keys, _ = walk_on(play, BEHIND, Chart.full(assets))
+    assert end == Done() and keys == ["u", "3", "right"] + ["right"] * 2 and carried(play) == [0, 0, 1, 0]
+
+
+def test_without_a_key_it_fails_at_once(play, full):
+    town(play, GULCH, GATE)
+    keyring(play, 0, 0, 0, 0)
+    assert walk(play, Go([GROCER], GULCH), full)[:2] == (Failed("no way"), [])
+
+
+def test_a_free_way_is_taken_though_it_is_longer(play, full):
+    """Death Gulch's smith, 35 steps away through a door."""
+    town(play, GULCH, GATE)
+    keyring(play, 2, 0, 0, 0)
+    end, keys, _ = walk(play, Go([(16, 52)], GULCH), full)
+    assert end == Done() and len(keys) == 39 and carried(play) == [2, 0, 0, 0]
+
+
+@pytest.mark.parametrize("goal", [(16, 52), BEHIND])  # one without a door, and one past the other door
+def test_a_crowd_costs_no_key(play, full, goal):
+    """Someone stands where only a door leads around them."""
+    free = find(full, GULCH, GATE, [BEFORE]).squares
+    narrow = next(at for at in free if not find(full, GULCH, GATE, [BEFORE], blocked={at}))
+    town(play, GULCH, GATE, [narrow])
+    keyring(play, 2, 0, 0, 0)
+    end, _, _ = walk(play, Go([goal], GULCH), full)
+    assert end == Failed("in the way") and carried(play) == [2, 0, 0, 0]
+
+
+def test_round_a_person_on_the_way_to_a_door(play, assets):
+    town(play, GULCH, (22, 32), [(26, 32)])
+    keyring(play, 1, 0, 0, 0)
+    end, keys, _ = walk_on(play, BEHIND, Chart.full(assets))
+    assert end == Done() and "space" not in keys and len(keys) == 12 + 2 + 3
+
+
+def test_the_last_key_is_stolen_at_the_door(play, full):
+    town(play, GULCH, (30, 32))
+    keyring(play, 2, 0, 0, 0)
+
+    def steal(turn):
+        if turn == 2:
+            keyring(play, 0, 0, 0, 0)
+
+    end, keys, _ = walk(play, Go([GROCER], GULCH), full, steal)
+    assert end == Failed("no way") and keys == ["right"] * 2
+
+
+def test_a_door_that_never_opens_is_not_tried_for_ever(play, full):
+    """The key is gone between the two questions, again and again."""
+    town(play, GULCH, BEFORE)
+
+    def steal(_):
+        keyring(play, int(look(play.sm).question != "unlock:direction"), 0, 0, 0)
+
+    end, keys, _ = walk(play, Go([GROCER], GULCH), full, steal)
+    assert end == Failed("no headway") and keys == ["u", "1", "right"] * NO_HEADWAY
+
+
+def test_a_free_way_learned_on_the_way_to_the_door_is_taken(play, assets):
+    """A gap in the wall beside it, seen from nearer."""
+    town(play, GULCH, (26, 32))
+    keyring(play, 1, 0, 0, 0)
+    play.screen.game_map.set_tile(33, 31, play.asset_mgr.get_tile_by_name("grass"))
+    end, keys, _ = walk_on(play, BEHIND, Chart.full(assets))
+    assert end == Done() and "u" not in keys and len(keys) == 10 and carried(play) == [1, 0, 0, 0]
+
+
+def test_a_party_that_knows_little_opens_a_door_if_it_knows_what_is_beyond(play, assets):
+    """In discovery: at first the streets on this side of the door, then also
+    what can be seen over it."""
+    chart = Chart.blank(assets)
+    chart.enter(GULCH)
+    town(play, GULCH, BEFORE)
+    keyring(play, 1, 0, 0, 0)
+    assert chart.tile(GULCH, *DOOR) == "locked_door"
+    assert walk(play, Go([BEHIND], GULCH), chart)[:2] == (Failed("no way"), [])
+    end, keys, _ = walk_on(play, BEHIND, chart)
+    assert end == Done() and keys == ["u", "1", "right"] + ["right"] * 2
 
 
 # --- strolling over a map that wraps ------------------------------------------------

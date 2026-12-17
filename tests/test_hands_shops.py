@@ -9,6 +9,7 @@ from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.go import NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES
@@ -156,6 +157,63 @@ def test_first_used_in_the_town_by_a_party_that_knows_little(play, assets):
     town(play, away=15)
     end, _ = run(play, ordered(Chart.blank(assets), buy()))
     assert end == Done() and min(foods(play)) >= 100
+
+
+# --- behind a locked door ------------------------------------------------------
+
+GULCH = Spot(10, 52, 33)  # Death Gulch's grocer
+
+
+def at_the_gulch(play, *keys):
+    party(play, (20,) * 4, (900, 0, 0, 0))
+    carry(play, "keys", *keys)
+    return town(play, GULCH, away=51)
+
+
+def test_food_behind_a_locked_door(play, full):
+    at_the_gulch(play, 0, 1, 0, 0)
+    end, keys = run(play, ordered(full, buy(spot=GULCH)))
+    assert end == Done() and min(foods(play)) >= 100 and keys.count("u") == 1 and holds(play, "keys") == 0
+
+
+def test_the_door_stays_open_for_the_next_order(play, full):
+    """The key is gone, and the way out of the town is the way it came."""
+    at_the_gulch(play, 1, 0, 0, 0)
+    hands = ordered(full, buy(spot=GULCH))
+    assert run(play, hands)[0] == Done()
+    hands.give(healer("cured", HEALERS[0]))
+    member(play, 0).character.status = Status.POISONED
+    for _ in range(3000):
+        answer = hands.step(play.sm)
+        if look(play.sm).place == "surface":
+            return
+        assert not isinstance(answer, (Done, Failed)), answer
+        play.sm.update(1 / 60)
+    raise AssertionError("never out")
+
+
+def test_a_door_that_never_opens(play, full):
+    """The key is gone between the two questions, again and again."""
+    at_the_gulch(play)
+
+    def steal(_):
+        carry(play, "keys", int(look(play.sm).question != "unlock:direction"))
+
+    end, keys = run(play, ordered(full, buy(spot=GULCH)), steal)
+    assert end == Failed("no headway") and NO_HEADWAY <= keys.count("u") <= NO_HEADWAY + 1
+
+
+def test_a_fight_at_the_door(play, full):
+    at_the_gulch(play, 1, 0, 0, 0)
+    fought = []
+
+    def attack(_):
+        if not fought and look(play.sm).question == "unlock:direction":
+            fought.append(1)
+            play.enter_combat("orc", monster_count=1)
+
+    end, _ = run(play, ordered(full, buy(spot=GULCH)), attack)
+    assert fought and end == Done() and holds(play, "keys") == 0
 
 
 # --- the keeper ----------------------------------------------------------------

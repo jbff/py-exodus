@@ -4,11 +4,12 @@ can't get there. It only reads the picture and the map in the head.
 from __future__ import annotations
 
 from collections.abc import Collection, Set
+from functools import partial
 
-from py_exodus.hands.answers import Answer, Done, Failed, Press
+from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.route import find
+from py_exodus.hands.route import DOOR, find
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
 PATIENCE = 8  # turns to wait for someone in the way
@@ -25,6 +26,9 @@ class Go:
     in the way it would rather wait than go where it saw someone stand before,
     so people who move about can't send it to and fro. It also waits before a
     long way around someone, since people move.
+
+    It unlocks a door only when no way without one is known, and somebody has
+    a key. People in the way are no reason to spend one.
 
     ``goals`` may be changed on the way, for one that moves. That gives it no
     new patience. With ``meet`` it waits at the goal for someone, as long as
@@ -43,8 +47,8 @@ class Go:
         self._fewest: int | None = None  # steps left, since the count began
         self._since = 0  # the turn of the last headway
 
-    def step(self, sight: Sight, chart: Chart) -> Answer:
-        """The next key."""
+    def step(self, sight: Sight, chart: Chart) -> Answer | Do:
+        """The next key, or the command that unlocks a door."""
         here = chart.on_map(self._map_id, sight.x, sight.y)
         goals = {chart.on_map(self._map_id, *goal) for goal in self.goals}
         if self._route and self._route[-1] not in goals:
@@ -59,7 +63,8 @@ class Go:
         people = _in_the_way(sight, goals)
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
-        if not self._key(chart, here):  # no route yet, or off it
+        # No route yet, or off it, or at a door: is there still no other way, and a key?
+        if not self._key(chart, here) or chart.locked(self._map_id, *self._route[0]):
             way = self._way(sight, chart, here, people)
             # With no way past the people, or only a long one, go up to them:
             # they may move by then. Not to those it has gone around.
@@ -78,7 +83,13 @@ class Go:
             return wait
         if not self._headway(sight.turn):
             return Failed("no headway")
-        return wait or Press(self._key(chart, here))
+        if wait:
+            return wait
+        key = self._key(chart, here)
+        if chart.locked(self._map_id, *self._route[0]):
+            owner = next(i for i, m in enumerate(sight.members, 1) if m.keys)
+            return Do("u", (("unlock:member", str(owner)), ("unlock:direction", key)))
+        return Press(key)
 
     def _meet(self, turn: int) -> Press | Failed:
         self._route = ()
@@ -117,7 +128,11 @@ class Go:
             for f in sight.figures if f.hostile
             for dx, dy in AROUND
         }
-        route = find(chart, self._map_id, here, self.goals, craft=sight.craft, blocked=blocked, wary=wary)
+        doors = any(m.keys for m in sight.members)
+        look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, doors=doors)
+        route = look_for(blocked=blocked)
+        if route and route.steps // DOOR > look_for().steps // DOOR:
+            return ()  # a door more, only because of the people
         return route.squares if route else ()
 
     def _headway(self, turn: int) -> bool:

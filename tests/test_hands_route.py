@@ -9,7 +9,7 @@ from py_exodus.constants import Transport
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.keyboard import press
-from py_exodus.hands.route import Route, find
+from py_exodus.hands.route import DOOR, Route, find
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
 from py_exodus.world.loader import load_map
@@ -230,6 +230,28 @@ def test_a_force_field_is_a_wall(full, maps):
     assert fields
     for x, y in fields:
         assert find(full, EXODUS, (x, y + 1), [(x, y)]) is None
+
+
+@pytest.mark.parametrize("dx, dy, through", [(1, 0, True), (-1, 0, True), (0, 1, False), (0, -1, False)])
+def test_a_locked_door_is_stepped_onto_only_from_the_west_or_the_east(blank, dx, dy, through):
+    for step, name in ((-1, "grass"), (0, "locked_door"), (1, "grass")):
+        blank._put(BRITAIN, 30 + step * dx, 30 + step * dy, name)
+    start, goal = (30 - dx, 30 - dy), (30 + dx, 30 + dy)
+    assert find(blank, BRITAIN, start, [goal]) is None
+    way = find(blank, BRITAIN, start, [goal], doors=True)
+    assert way == (Route(((30, 30), goal), DOOR + 1) if through else None)
+
+
+def test_a_monster_beside_a_door_makes_it_no_cheaper(blank):
+    for x, name in ((29, "grass"), (30, "locked_door")):
+        blank._put(BRITAIN, x, 30, name)
+    assert find(blank, BRITAIN, (29, 30), [(30, 30)], wary={(30, 30)}, doors=True).steps == DOOR
+
+
+def test_an_open_door_is_left_to_any_side(blank):
+    for x, y, name in ((29, 30, "grass"), (30, 30, "locked_door"), (30, 29, "grass")):
+        blank._put(BRITAIN, x, y, name)
+    assert find(blank, BRITAIN, (29, 30), [(30, 29)], doors=True) == Route(((30, 30), (30, 29)), DOOR + 1)
 
 
 def test_portals_can_be_walked_over(full, play):
