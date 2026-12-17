@@ -11,7 +11,7 @@ from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
-from py_exodus.hands.town_jobs import buy, share_food
+from py_exodus.hands.town_jobs import buy, pay_healer, ready, sell, share_food
 
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -76,5 +76,8 @@ def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
 JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "see_lord_british": _see_lord_british,
     "buy": buy,
+    "sell": sell,
+    "pay_healer": pay_healer,
+    "ready": ready,
     "share_food": share_food,
 }

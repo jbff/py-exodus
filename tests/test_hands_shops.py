@@ -5,21 +5,26 @@ import random
 
 import pytest
 
-from py_exodus.constants import Status
-from py_exodus.hands.answers import Done, Failed, Press
+from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
+from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES
 from py_exodus.quest.view import Spot
 from py_exodus.screens.town import TownScreen
-from py_exodus.screens.vendor_dialog import FoodVendorDialog
+from py_exodus.screens.vendor_dialog import FoodVendorDialog, GuildVendorDialog
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import new_game, run
 
 #: The grocers that can be walked to, each with a stand at the counter.
 GROCERS = [Spot(3, 48, 49), Spot(4, 31, 17), Spot(5, 18, 49), Spot(6, 26, 25), Spot(9, 32, 49)]
 YEW = GROCERS[1]
+GUILD = Spot(6, 33, 21)
+WEAPONS = [Spot(3, 39, 19), Spot(6, 29, 43), Spot(8, 26, 11), Spot(9, 50, 35)]
+ARMOUR = [Spot(3, 50, 20), Spot(6, 35, 44), Spot(8, 35, 12), Spot(9, 51, 28)]
+HEALERS = [Spot(1, 46, 26), Spot(4, 48, 10), Spot(5, 50, 50)]
 
 
 @pytest.fixture(scope="module")
@@ -136,8 +141,13 @@ def test_every_grocer_takes_one_gold_for_a_ration(assets):
     assert prices == {(1, 1)}
 
 
-def test_only_food_so_far(play, full):
-    order = Order("buy", "torches", YEW, 10, shop="guild")
+@pytest.mark.parametrize("does, need, shop", [
+    ("buy", "torches", "grocer"), ("buy", "food", "guild"), ("buy", "powders", "guild"), ("buy", "food", ""),
+    ("buy", "geared", "healer"), ("sell", "gold", "guild"), ("sell", "geared", "weapons"),
+    ("pay_healer", "hp", "guild"), ("pay_healer", "food", "healer"),
+])
+def test_what_the_shop_does_not_do(play, full, does, need, shop):
+    order = Order(does, need, YEW, 10, shop=shop)
     assert run(play, ordered(full, order)) == (Failed("not built"), [])
 
 
@@ -170,7 +180,7 @@ def test_the_keeper_walks_off_before_the_direction(play, full):
 def test_not_for_ever(play, full):
     town(play)
     end, keys = run(play, ordered(full, buy()), walks_off(play, [1] * 50))
-    assert isinstance(end, Failed) and keys.count("t") == 2 and golds(play)[0] == 1000
+    assert end == Failed("no question") and keys.count("t") == 2 and golds(play)[0] == 1000
 
 
 def test_no_keeper(play, full):
@@ -302,27 +312,386 @@ def test_more_food_than_one_can_carry(play, full):
     assert end == Done() and foods(play)[0] >= 9990
 
 
+# --- the guild -------------------------------------------------------------------
+
+
+def supplies(need, amount):
+    return Order("buy", need, GUILD, amount, shop="guild")
+
+
+def holds(play, need):
+    return sum(getattr(m, need) for m in play.party.members)
+
+
+def carry(play, need, *counts):
+    for m, n in zip(play.party.members, counts):
+        setattr(m.character, need, n)
+
+
+def rich(play, *gold):
+    party(play, (150,) * 4, gold)
+
+
+@pytest.mark.parametrize("need, amount, price, said", [
+    ("torches", 10, 60, "tyt"), ("keys", 2, 100, "kyk"), ("gems", 3, 225, "gygyg")
+])
+def test_from_sosaria_to_the_guild(play, full, need, amount, price, said):
+    rich(play, 1000, 0, 0, 0)
+    carry(play, need, 0, 0, 0, 0)
+    end, keys = run(play, ordered(full, supplies(need, amount)))
+    assert end == Done() and holds(play, need) == amount and play.party.gold == 1000 - price
+    assert "".join(keys[keys.index("t"):]) == "t1up" + said + "escape"
+
+
+def test_twelve_torches_wanted_and_three_in_hand(play, full):
+    """The dead carry some of them."""
+    rich(play, 50, 10, 0, 0)
+    play.party.members[3].character.status = Status.DEAD
+    carry(play, "torches", 1, 0, 0, 2)
+    town(play, GUILD, away=2)
+    end, keys = run(play, ordered(full, supplies("torches", 12)))
+    assert end == Done() and holds(play, "torches") == 13 and play.party.gold == 0
+    assert keys.count("y") == 1 and keys.count("j") == 1
+
+
+def test_gold_for_one_lot_of_three(play, full):
+    rich(play, 20, 20, 0, 0)
+    carry(play, "torches", 0, 0, 0, 0)
+    town(play, GUILD, away=2)
+    end, _ = run(play, ordered(full, supplies("torches", 15)))
+    assert end == Failed("no gold") and holds(play, "torches") == 5 and play.party.gold == 10
+
+
+def test_the_richest_has_no_room_for_more(play, full):
+    rich(play, 900, 0, 0, 0)
+    carry(play, "keys", 99, 0, 0, 0)
+    town(play, GUILD, away=2)
+    end, _ = run(play, ordered(full, supplies("keys", 101)))
+    assert end == Done() and holds(play, "keys") == 101
+
+
+def test_more_than_one_can_carry(play, full):
+    """The rest goes to the next."""
+    rich(play, 9000, 0, 0, 0)
+    carry(play, "keys", 0, 0, 0, 0)
+    town(play, GUILD, away=2)
+    end, _ = run(play, ordered(full, supplies("keys", 110)))
+    assert end == Done() and holds(play, "keys") == 110
+
+
+@pytest.mark.parametrize("amount, why", [(397, "refused"), (400, "unexpected: shop:full")])
+def test_nobody_has_room_for_more(play, full, amount, why):
+    rich(play, 900, 0, 0, 0)
+    carry(play, "keys", 99, 99, 99, 99)
+    town(play, GUILD, away=2)
+    end, keys = run(play, ordered(full, supplies("keys", amount)))
+    assert end == Failed(why) and keys.count("t") == 2 and play.party.gold == 900
+
+
+def test_a_guild_that_sells_nothing(play, full, monkeypatch):
+    monkeypatch.setattr(GuildVendorDialog, "set_response", lambda shop, text: shop._end())
+    rich(play, 900, 0, 0, 0)
+    carry(play, "gems", 0, 0, 0, 0)
+    town(play, GUILD, away=2)
+    end, keys = run(play, ordered(full, supplies("gems", 1)))
+    assert end == Failed("refused") and keys.count("t") == 2
+
+
+# --- the smiths, and what is used ---------------------------------------------------
+
+PALADIN, CLERIC, WIZARD, THIEF = range(4)  # as the party is made
+
+
+def gear(shop, spot):
+    return Order("buy", "geared", spot, shop=shop)
+
+
+def sell(shop, spot):
+    return Order("sell", "gold", spot, shop=shop)
+
+
+def ready():
+    return Order("ready", "geared", Spot(0, 0, 0))
+
+
+def bare(play, *who):
+    for i in who:
+        c = member(play, i).character
+        c.weapon, c.armor, c.weapons, c.armors = WeaponType.NONE, ArmorType.NONE, {}, {}
+
+
+def pack(play, i, **pieces):
+    """WEAPON=count and ARMOUR=count into a member's pack."""
+    c = member(play, i).character
+    for name, n in pieces.items():
+        if name in ArmorType.__members__ and name != "EXOTIC":
+            c.armors[ArmorType[name]] = n
+        else:
+            c.weapons[WeaponType[name]] = n
+
+
+def packs(play):
+    """What is left over in all the packs."""
+    stacks = [stack for m in play.party.members for pieces in (m.weapons, m.armors) for stack in pieces.items()]
+    return {kind.name: n for kind, n in stacks if n}
+
+
+def weapons(play):
+    return [m.weapon for m in play.party.members]
+
+
+def armours(play):
+    return [m.armor for m in play.party.members]
+
+
+@pytest.mark.parametrize("shop, spot", [("weapons", s) for s in WEAPONS] + [("armour", s) for s in ARMOUR])
+def test_from_sosaria_to_gear_for_all(play, full, shop, spot):
+    rich(play, 100, 100, 0, 0)
+    bare(play, PALADIN, WIZARD)
+    end, keys = run(play, ordered(full, gear(shop, spot)))
+    assert end == Done() and keys.count("t") == 2
+    if shop == "weapons":
+        assert weapons(play) == [WeaponType.DAGGER, WeaponType.MACE, WeaponType.DAGGER, WeaponType.SLING]
+        assert play.party.gold == 190
+    else:
+        assert armours(play) == [ArmorType.CLOTH, ArmorType.CLOTH, ArmorType.CLOTH, ArmorType.LEATHER]
+        assert play.party.gold == 50
+
+
+def test_what_is_in_the_pack_is_readied_and_nothing_bought(play, full):
+    """Nor is anyone who has a weapon in hand made to change it."""
+    bare(play, PALADIN)
+    pack(play, PALADIN, MACE=1, AXE=1)
+    pack(play, CLERIC, DAGGER=1)
+    pack(play, THIEF, SWORD=1)
+    end, keys = run(play, ordered(full, gear("weapons", WEAPONS[0])))
+    assert end == Done() and keys == ["r", "1", "e"] and weapons(play)[THIEF] == WeaponType.SLING
+
+
+def test_a_wizard_with_only_a_sword_gets_a_dagger(play, full):
+    bare(play, WIZARD)
+    pack(play, WIZARD, SWORD=1)
+    town(play, WEAPONS[0])
+    end, _ = run(play, ordered(full, gear("weapons", WEAPONS[0])))
+    assert end == Done() and weapons(play)[WIZARD] == WeaponType.DAGGER and packs(play) == {"SWORD": 1}
+
+
+def test_gold_for_one_suit_of_two(play, full):
+    rich(play, 50, 50, 0, 0)
+    bare(play, CLERIC, THIEF)
+    town(play, ARMOUR[0])
+    end, _ = run(play, ordered(full, gear("armour", ARMOUR[0])))
+    assert end == Failed("no gold") and play.party.gold == 25
+    assert armours(play)[CLERIC] == ArmorType.CLOTH and armours(play)[THIEF] == ArmorType.NONE
+
+
+def test_the_dead_are_bought_nothing(play, full):
+    bare(play, THIEF)
+    member(play, THIEF).character.status = Status.DEAD
+    assert run(play, ordered(full, gear("weapons", WEAPONS[0]))) == (Done(), [])
+
+
+@pytest.mark.parametrize("shop, spot", [("weapons", s) for s in WEAPONS] + [("armour", s) for s in ARMOUR])
+def test_from_sosaria_to_all_spares_sold(play, full, shop, spot):
+    rich(play, 0, 0, 0, 0)
+    pack(play, CLERIC, DAGGER=2, MACE=1, CLOTH=2)
+    pack(play, WIZARD, SWORD=1, CHAIN=1)
+    end, keys = run(play, ordered(full, sell(shop, spot)))
+    assert end == Done() and keys.count("t") == 2
+    if shop == "weapons":
+        assert play.party.gold == 5 + 5 + 30 + 200 and packs(play) == {"CLOTH": 2, "CHAIN": 1}
+    else:
+        assert play.party.gold == 75 + 75 + 575 and packs(play) == {"DAGGER": 2, "MACE": 1, "SWORD": 1}
+
+
+def test_the_sword_is_readied_and_the_dagger_sold(play, full):
+    rich(play, 0, 0, 0, 0)
+    member(play, THIEF).character.weapon = WeaponType.DAGGER
+    pack(play, THIEF, SWORD=1)
+    town(play, WEAPONS[0])
+    end, _ = run(play, ordered(full, sell("weapons", WEAPONS[0])))
+    assert end == Done() and weapons(play)[THIEF] == WeaponType.SWORD and golds(play) == [0, 0, 0, 5]
+
+
+def test_what_the_smith_does_not_deal_in_is_kept(play, full):
+    """Nor does a dead member sell."""
+    member(play, PALADIN).character.weapon = WeaponType.SWORD_P4
+    member(play, THIEF).character.status = Status.DEAD
+    pack(play, PALADIN, SWORD_P2=1)
+    pack(play, WIZARD, SWORD_P4=1)
+    pack(play, THIEF, AXE=1)
+    assert run(play, ordered(full, sell("weapons", WEAPONS[0]))) == (Done(), [])
+    member(play, WIZARD).character.weapons[WeaponType.EXOTIC] = 2
+    town(play, WEAPONS[0])
+    end, _ = run(play, ordered(full, sell("weapons", WEAPONS[0])))
+    assert end == Done() and weapons(play)[WIZARD] == WeaponType.EXOTIC
+    assert packs(play) == {"SWORD_P2": 1, "SWORD_P4": 1, "EXOTIC": 1, "AXE": 1}
+
+
+def test_the_purse_is_too_full_to_sell(play, full):
+    rich(play, 9950, 0, 0, 0)
+    pack(play, PALADIN, DAGGER=11)
+    town(play, WEAPONS[0])
+    end, _ = run(play, ordered(full, sell("weapons", WEAPONS[0])))
+    assert end == Failed("no question") and golds(play)[0] == 9995 and packs(play) == {"DAGGER": 2}
+
+
+def test_everyone_uses_their_best(play, full):
+    """The Wizard and the Cleric leave what their class may not use."""
+    bare(play, CLERIC)
+    pack(play, PALADIN, SWORD_2H=1, PLATE=1)
+    pack(play, CLERIC, MACE=1, DAGGER=1, SWORD=1, CHAIN=1, PLATE=1)
+    pack(play, WIZARD, SWORD=1, LEATHER=1)
+    end, keys = run(play, ordered(full, ready()))
+    assert end == Done() and len(keys) == 4 * 3
+    assert weapons(play) == [WeaponType.SWORD_2H, WeaponType.MACE, WeaponType.DAGGER, WeaponType.SLING]
+    assert armours(play) == [ArmorType.PLATE, ArmorType.CHAIN, ArmorType.CLOTH, ArmorType.LEATHER]
+    assert run(play, ordered(full, ready())) == (Done(), [])
+
+
+# --- the healer -------------------------------------------------------------------
+
+
+def healer(need, spot=HEALERS[1], amount=0):
+    return Order("pay_healer", need, spot, amount, shop="healer")
+
+
+def struck(play, *states):
+    """A status for each, the dead and the ashes without hit points."""
+    for m, status in zip(play.party.members, states):
+        m.character.status = status
+        if m.is_disabled():
+            m.hp = 0
+
+
+def alive(play):
+    return [not m.is_disabled() for m in play.party.members]
+
+
+@pytest.mark.parametrize("spot", HEALERS)
+def test_from_sosaria_to_all_alive(play, full, spot):
+    """Everyone dead but one."""
+    rich(play, 0, 900, 900, 900)
+    struck(play, Status.DEAD, Status.GOOD, Status.DEAD, Status.ASHES)
+    end, keys = run(play, ordered(full, healer("alive", spot)))
+    assert end == Done() and all(alive(play)) and play.party.gold == 2700 - 1900 and keys.count("t") == 3
+
+
+@pytest.mark.parametrize("spot", HEALERS)
+def test_from_sosaria_to_all_cured(play, full, spot):
+    rich(play, 100, 100, 100, 0)
+    struck(play, Status.POISONED, Status.GOOD, Status.POISONED, Status.GOOD)
+    end, keys = run(play, ordered(full, healer("cured", spot)))
+    assert end == Done() and play.party.gold == 100 and keys.count("t") == 2
+    assert all(m.status == Status.GOOD for m in play.party.members)
+
+
+@pytest.mark.parametrize("spot", HEALERS)
+def test_from_sosaria_to_all_healed(play, full, spot):
+    rich(play, 900, 0, 0, 0)
+    for m, hp in zip(play.party.members, (50, 100, 30, 70)):
+        m.hp = hp
+    end, keys = run(play, ordered(full, healer("hp", spot, 50)))
+    assert end == Done() and play.party.gold == 500 and keys.count("t") == 2
+    assert [m.hp == m.max_hp for m in play.party.members] == [True, True, True, False]
+
+
+def test_the_worst_off_is_healed_first(play, full):
+    """By their share: the Paladin has more hit points than the Wizard, and is worse off."""
+    rich(play, 250, 0, 0, 0)
+    for m, hp in zip(play.party.members, (45, 100, 40, 120)):
+        m.hp = hp
+    town(play, HEALERS[1])
+    end, _ = run(play, ordered(full, healer("hp", amount=100)))
+    assert end == Failed("no gold") and member(play, 0).hp == 150 and member(play, 2).hp < 60
+
+
+def test_one_dead_and_one_in_ashes(play, full):
+    rich(play, 700, 700, 0, 0)
+    struck(play, Status.GOOD, Status.GOOD, Status.ASHES, Status.DEAD)
+    town(play, HEALERS[1])
+    assert run(play, ordered(full, healer("alive")))[0] == Done()
+    assert all(alive(play)) and play.party.gold == 0
+
+
+def test_gold_for_the_dead_but_not_for_the_ashes(play, full):
+    """Who comes first in the party is passed over."""
+    rich(play, 100, 100, 100, 200)
+    struck(play, Status.ASHES, Status.GOOD, Status.GOOD, Status.DEAD)
+    town(play, HEALERS[1])
+    end, keys = run(play, ordered(full, healer("alive")))
+    assert end == Failed("no gold") and alive(play) == [False, True, True, True]
+    assert keys.count("j") == 1 and play.party.gold == 0
+
+
+def test_a_service_without_effect(play, full, monkeypatch):
+    monkeypatch.setattr(type(member(play, 0)), "heal", lambda m, kind: False)
+    struck(play, Status.GOOD, Status.POISONED, Status.POISONED, Status.GOOD)
+    town(play, HEALERS[1])
+    end, keys = run(play, ordered(full, healer("cured")))
+    assert end == Failed("refused") and keys.count("t") == 2 and play.party.gold == 1000
+
+
+# --- the tables -------------------------------------------------------------------
+
+
+def test_the_tables_say_what_the_shops_do(assets):
+    """Dawn's smiths deal in more; the hands don't go there yet."""
+    def items(kind):
+        return [i for v in assets.vendor_classes[kind].vendors for i in v.items if not v.id.startswith("DAWN")]
+
+    named = {"torch": "torches", "key": "keys", "gem": "gems"}
+    sold = {("guild", named[i.guild_item_type]): (i.guild_item_type[0], i.quantity, i.price)
+            for i in items("GUILDITEM") if i.guild_item_type in named}
+    assert sold == {row: (lot.letter, lot.size, lot.price) for row, lot in SUPPLIES.items()}
+
+    for shop, kind, pieces, named in (
+        ("weapons", "WEAPON", WeaponType, "weapon_type"), ("armour", "ARMOR", ArmorType, "armor_type")
+    ):
+        letters = {i.choice: getattr(i, named) for i in items(kind)}
+        order = [piece.name for piece in pieces]
+        assert "".join(sorted(letters)) == SMITHS[shop].deals_in
+        assert all(order["abcdefghijklmnop".index(c)] == name for c, name in letters.items())
+        assert {i.price for i in items(kind) if i.choice == "b"} == {SMITHS[shop].price}
+
+    prices = {i.heal_type: i.price for i in items("HEALER")}
+    rows = {(need, s.number, s.price) for (_, need), services in SERVICES.items() for s in services}
+    assert rows == {("cured", "1", prices["CURE"]), ("hp", "2", prices["FULLHEAL"]),
+                    ("alive", "3", prices["RESURRECT"]), ("alive", "4", prices["RECALL"])}
+
+
 # --- kept, and played again ------------------------------------------------------
 
 
-def test_a_saved_and_loaded_order_goes_on(play, assets):
+def run_loading(play, chart, order):
     """New hands, and the order from a file, before every command."""
-    party(play, (0, 0, 0, 0), (110, 90, 130, 120))
-    chart = Chart.full(assets)
-    hands, saved = ordered(chart, buy()), [buy()]
+    hands = ordered(chart, order)
 
     def load(_):
-        nonlocal hands
+        nonlocal hands, order
         if look(play.sm).waiting == "command":
-            saved.append(Order.from_dict(json.loads(json.dumps(saved[-1].to_dict()))))
-            hands = ordered(chart, saved[-1])
+            order = Order.from_dict(json.loads(json.dumps(order.to_dict())))
+            hands = ordered(chart, order)
 
     class Latest:
         def step(self, sm):
             return hands.step(sm)
 
-    end, keys = run(play, Latest(), load)
-    assert end == Done() and min(foods(play)) >= 100 and keys.count("t") == 1 and saved[-1].shop == "grocer"
+    return run(play, Latest(), load)
+
+
+def test_a_saved_and_loaded_order_goes_on(play, full):
+    party(play, (0, 0, 0, 0), (110, 90, 130, 120))
+    end, keys = run_loading(play, full, buy())
+    assert end == Done() and min(foods(play)) >= 100 and keys.count("t") == 1
+
+
+def test_so_do_the_other_shops(play, full):
+    party(play, (90,) * 4, (900, 900, 900, 900), dead=[2, 3])
+    bare(play, 0, 1)
+    for order in (supplies("torches", 12), gear("weapons", WEAPONS[1]), healer("alive", HEALERS[2])):
+        assert run_loading(play, full, order)[0] == Done()
+    assert holds(play, "torches") == 15 and weapons(play)[:2] == [WeaponType.DAGGER] * 2 and all(alive(play))
 
 
 def test_the_same_seed_gives_the_same_keys(assets, full):

@@ -1,14 +1,86 @@
-"""At a shop's counter. The visit is the same for every shop; what to say
-there comes from the job.
+"""At a shop's counter: what each shop has, as tables, and the visit. That is
+the same for every shop; what to say there comes from the job.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from py_exodus.hands.answers import Do, Failed
 from py_exodus.hands.chart import Chart
-from py_exodus.hands.eyes import Sight
+from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Order, Walk, attempt, enter
 from py_exodus.hands.route import find
+
+
+@dataclass(frozen=True)
+class Lot:
+    """What the guild sells at a time."""
+
+    letter: str
+    size: int
+    price: int
+
+
+#: By shop and need.
+SUPPLIES = {
+    ("guild", "torches"): Lot("t", 5, 30),
+    ("guild", "keys"): Lot("k", 1, 50),
+    ("guild", "gems"): Lot("g", 1, 75),
+}
+
+
+@dataclass(frozen=True)
+class Smith:
+    """A smith's kind of gear: the pieces dealt in, by their letters, and how
+    a member comes to use one."""
+
+    deals_in: str
+    price: int  # of piece "b", which every class may use
+    key: str  # the command to use another piece, and its two questions
+    who: str
+    which: str
+    used: Callable[[Member], str]
+    pack: Callable[[Member], str]
+    allowed: Callable[[Member], str]
+
+    def best(self, m: Member) -> str:
+        """Of all they carry and may use: the highest letter."""
+        return max(piece for piece in self.used(m) + self.pack(m) if piece in self.allowed(m))
+
+
+SMITHS = {
+    "weapons": Smith(
+        "bcdefgh", 5, "r", "ready:member", "ready:weapon",
+        lambda m: m.weapon, lambda m: m.weapons, lambda m: m.may_ready,
+    ),
+    "armour": Smith(
+        "bcde", 75, "w", "wear:member", "wear:armour",
+        lambda m: m.armour, lambda m: m.armours, lambda m: m.may_wear,
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Service:
+    """What the healer does for one member."""
+
+    number: str
+    price: int
+    #: How badly a member needs it, with the order's amount; 0: not at all.
+    lack: Callable[[Member, int], float]
+
+
+#: By shop and need. For "hp" the amount is the percentage wanted.
+SERVICES = {
+    ("healer", "cured"): (Service("1", 100, lambda m, _: m.status == "poisoned"),),
+    ("healer", "hp"): (Service("2", 200, lambda m, percent: max(0, percent / 100 - m.hp / m.max_hp) * m.alive),),
+    ("healer", "alive"): (
+        Service("3", 500, lambda m, _: m.status == "dead"),
+        Service("4", 900, lambda m, _: m.status == "ashes"),
+    ),
+}
 
 
 def join_gold(order: Order, sight: Sight, speaker: int, cost: int) -> Do | Failed | None:
