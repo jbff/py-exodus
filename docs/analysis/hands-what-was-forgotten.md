@@ -16,8 +16,8 @@ go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 
 | The old code deals with | The hands | Verdict |
 |---|---|---|
-| A crowd in the way: Grey's guild behind its pub, Fawn's grocer behind four thieves. It walked out and in again for ever (`_town_step_patient`, 013dd8a) | Go round, or wait 8 turns, then "in the way". 100 walks each: to Grey's guild 91 at the first order, 9 at the second to fourth; to Fawn's grocer all at the first | works: go `test_through_a_crowd_that_moves` |
-| The same order again after "in the way" in a crowd (it waited up to 40 turns) | The hands stop; someone must order again | planner: a failed way rests, then is tried again |
+| A crowd in the way: Grey's guild behind its pub, Fawn's grocer behind four thieves. It walked out and in again for ever (`_town_step_patient`, 013dd8a) | Go round, or wait 8 turns, then "in the way". 100 walks each, from inside the gate: to Grey's guild 91 at the first order, 9 at the second to fourth; to Fawn's grocer all at the first | works: go `test_through_a_crowd_that_moves` |
+| The same order again after "in the way" in a crowd (it waited up to 40 turns) | The hands stop; someone must order again | planner: order again, up to three times, before the way counts as failed and rests |
 | Leaving by the nearest edge, one step past row or column 63 (`_walk_out_of_town`) | The same | works: go `test_out_of_a_town`, route `test_where_the_game_lets_a_party_out_of_a_town` |
 | In and out of a town because the errand changed at the gate (0442fe7, town 12) | One order at a time | planner: an errand that has set out is finished |
 | Keeping to paths rather than grass (`nav.find_2d_step`, `prefer_paths`) | The shortest way | not needed: a step costs a turn on either |
@@ -39,7 +39,8 @@ go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 | Joining more gold than a purse holds | What does not fit stays with the others | works: shops `test_gold_in_full_purses` |
 | Handing gold on from a purse near 9,999, so that a chest's is not lost (`equipment.gold_hand_off`, 851281a) | They join gold, and never split it | later stage: 4, with the raids |
 | How much food: 150, 300 or 400, by the gold in hand | What the order says | planner: the amount, and `stock` of the way "grocer" |
-| 500 gold kept for a raising, before food and gear (81b419a) | They spend what the order takes | planner: gold set aside |
+| 500 gold kept for a raising, before food and gear (81b419a) | They spend what the order takes | planner: a reserve must be added. `Errand.set_aside` keeps gold only for errands that wait |
+| Gems, to look at each level of a raid (`_step_town`, `BUY_GEMS`) | Bought when ordered | works: shops `test_from_sosaria_to_the_guild`. When: planner, later, as no node in the tree asks for gems |
 | Dawn's smiths, with +2 and +4 pieces | Not in the tables | not needed: Dawn is no place to go shopping (user, 2026-11-21) |
 
 ## The healer and the hungry
@@ -49,7 +50,8 @@ go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 | Whether to pay: how big the wound, how near the healer, how much gold is left (`_paid_heal_patient`, 4598a81) | Everyone under the percentage in the order, the worst off first, while the gold lasts | works: shops `test_the_worst_off_is_healed_first`. When: planner, the cost of "pay_heal" |
 | A recall from ashes is 900 gold, not 500 (bf21008) | The right service for each | works: shops `test_one_dead_and_one_in_ashes` |
 | Resting and casting in town, begun at 70 percent of the hit points and ended at 85 (`_town_heal_due`, b92a470) | Never | planner: "rest" and "cast", and two numbers, never one. Casting comes with stage 3 |
-| A member raised without food died of hunger about 30 times, for 5,000 gold. So the dead are fed before the healer raises them (`equipment.food_hand_off`, bacb89c) | Sharing gives the dead nothing. Raised with no food, 30 of 100 died again before they were given any; with 5 food, none | open, 1 |
+| Not resting in Death Gulch, but for a few steps inside its gate (`_UNSAFE_REST_TOWN_MAPS`, `_dg_rest_spot`) | Never rest | planner: where to rest. The tree's "rest" names no place |
+| A member raised without food died of hunger about 30 times, for 5,000 gold. So the dead are fed before the healer raises them (`equipment.food_hand_off`, bacb89c) | Sharing gives the dead nothing. Raised with no food, a member dies again if the pang of hunger falls between the raising and the sharing | open, 1 |
 
 ## Gear
 
@@ -59,6 +61,7 @@ go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 | Buying better: swords, chain, plate (`equipment.best_shop_upgrade`) | "geared" is a dagger and cloth for whoever has nothing | open, 2 |
 | A spare goes to a comrade who can use it, and is sold only if nobody can (`equipment.hand_offer`, `excess_gear`) | A Wizard's sword was sold while the others held daggers | open, 2 |
 | A bow before a sword, as it shoots (`_weapon_score`); a plain bow kept beside the Exotic weapon (42a1142) | The highest letter, which strikes hardest. A Thief with a bow took the sword and sold the bow, and one with the Exotic sold the bow too | open, 3 |
+| Buying that bow, 350 gold, for whoever holds the Exotic and has none (`equipment.spare_bow_purchase`) | "geared" buys only daggers, for bare hands | open, 3 |
 | One piece handed to and fro, or handed on and dug up again (055eb57, 00e9067) | Gear is never handed on | not needed: Exotics go to whoever digs, so each can dig their own |
 | The dead do not sell (b4d210c), and what is in use is not sold | The same | works: shops `test_what_the_smith_does_not_deal_in_is_kept`, `test_the_sword_is_readied_and_the_dagger_sold` |
 | No trip only to sell, and no sale near death (`_sell_spare_gear`) | They sell when ordered | planner: the cost and the gates of "sell" |
@@ -171,7 +174,8 @@ As recommended, by the user, 2026-12-16.
 1. **Food for the dead.** The healer raises a member with 0 hit points, and with no
    food the next pang of hunger can kill again, for another 500 gold. Recommended:
    one more kind of sharing, which gives the dead an equal share too, ordered at the
-   healer's just before the raising. Tried with H by hand: all of 100 lived.
+   healer's just before the raising. Tried with H by hand: all of 100 lived. The order
+   at the healer's, below, then begins with this sharing.
 2. **Better gear.** Nobody hands a spare piece to a comrade, and nothing asks for more
    than a dagger and cloth. Recommended: "ready" also hands a spare to whoever would
    use it (H does that), and selling waits until that is done. Whether the party should
@@ -180,7 +184,9 @@ As recommended, by the user, 2026-12-16.
    bow, but the bow shoots. The old autoplay took the bow until the end of the quest.
    Recommended: the same, unless the first real fights of stage 3 say otherwise.
 4. **A guard hunts, and nobody has 100 gold alone.** Recommended: the planner is told
-   the fullest purse, and does not order a bribe then.
+   the fullest purse of a living member, and orders no bribe if it holds less than 100.
+   Gold on the dead is no help: with 500 there and 20 on each of the others, the hands
+   joined it first and all 10 parties died.
 
 ## What stage 3 must do in the planner
 
@@ -200,21 +206,32 @@ Tried with the planner as it is, beside the hands.
 - **At the healer's: raise, share the food, cure, eat, then heal to 100 percent.** The
   raised have 0 hit points. On the 195 keys from Lord British's castle to Grey's guild,
   hunger took 37 hit points from each, and poison 87. The tree puts only the sharing before
-  the healing. And for a poisoned member the hands stop at 90 percent: the planner would
-  still see a need, and order it again for nothing.
+  the healing. And a poisoned member may stay up to 10 points under what is ordered, so the
+  need can still be unmet after "done": under an order for 70, one at 64 was left so.
+  If open 1 is accepted, the sharing comes before the raising.
+- **An emergency must take the healer it is standing at.** Tried at Yew's healer with 6,000
+  gold, no magic and someone at 20 percent. With a torch the planner walked off to a
+  dungeon's fountain, at every level tried (1, 5, 12 and 20). Without one, and with two
+  hurt and one poisoned, it went to Grey for torches first; at level 1 also with one hurt.
+  It paid the healer only when a single member was hurt, from level 5 or 12 on. The cause
+  is the cost. The way to the fountain and to the torches is counted, but is cheap: about 64 and 210 steps. The healer
+  costs a whole visit to a town, about 150 steps, though the party is at his counter, and
+  his 200 gold for each member hurt is counted as steps to earn it, 516 at level 1 and
+  88 at level 5, though it is in hand. That someone may die on the way is not counted.
 - **Say who is raised first.** The hands take them in party order. The paper game takes
   healers first; the order has no field for it yet.
-- **Order again after "in the way"** or "no headway", before the way counts as failed. Thieves plug the
-  corridor to Grey's guild: 84 of 100 parties got there at the first order, 14 at the
-  second, the last two at the third and fourth. As a failed way Grey rests, and the planner
-  sends the party to the guilds over the sea, out of its reach.
+- **Order again after "in the way"** or "no headway", before the way counts as
+  failed. Thieves plug the corridor to Grey's guild. Of 100 whole errands from Sosaria, 84
+  were done at the first order, 14 at the second, the last two at the third and fourth. (The
+  91 in the table above are for the walk inside the town alone.) As a failed way Grey rests,
+  and the planner sends the party to the guilds over the sea, out of its reach.
 - **Bring a key to a shop behind a door.** Too few keys is "no way". The tree's grocer asks
   for none, and Death Gulch's has a door.
 - **Give a bribe a place:** where the party was going. The tree's way has none.
 - **Watch for poison while an order runs.** A chest's gas trap can poison everyone after the
   curing. On seed 84 of the day one died of it, and a fight killed the rest.
-- **Count the gold set aside.** The hands don't know of it: the healer goes on while there
-  is gold.
+- **Keep gold back.** The hands know of no reserve: the healer goes on while there is gold.
+  The planner sets gold aside only for errands that wait. 500 for a raising must be added.
 
 ## What the planner must take over
 
