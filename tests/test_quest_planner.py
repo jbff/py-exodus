@@ -1360,33 +1360,18 @@ def test_near_death_a_spare_cloth_is_sold_once_to_who_buys_it(t, c):
     assert p.now(v, book).way == "hunt_hurt"
 
 
-def test_the_dead_are_fed_and_then_raised(p, full):
+def test_the_dead_are_fed_as_they_are_raised(p, full):
     v = everyone(view(dead=(1,), gold=600), armed=True, armoured=True)
     v = replace(v, members=tuple(replace(m, food=150 * m.alive) for m in v.members))
     v, taken = play(p, v, full, 1)
-    assert taken == ["feed_dead"] and [m.food for m in v.members] == [113, 113, 112, 112]
-    assert p.now(v, full).way == "pay_raise"
+    assert taken == ["pay_raise"] and [m.food for m in v.members] == [113, 113, 112, 112]
 
 
-def test_the_gold_comes_before_the_dead_are_fed(p, full):
+def test_the_gold_comes_before_the_food_for_the_dead(p, full):
     """The living eat on while they earn it."""
     v = everyone(view(dead=(1,), gold=499), armed=True, armoured=True)
     v = replace(v, members=tuple(replace(m, food=150 * m.alive) for m in v.members))
     assert p.now(v, full).way == "hunt"
-
-
-@pytest.mark.parametrize("dead", ((1,), (1, 2), (1, 2, 3)))
-@pytest.mark.parametrize("food", (0, 10, 24, 30, 50, 60, 100))
-def test_food_does_not_go_to_the_dead_and_back(p, full, dead, food):
-    """What they are given may leave the living starving, who take it back."""
-    v = everyone(view(dead=dead, gold=3000), armed=True, armoured=True, food=food)
-    v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
-    taken = []
-    while not all(m.alive for m in v.members):
-        assert len(taken) < 6, taken
-        v, (way,) = play(p, v, full, 1)
-        taken.append(way)
-    assert taken.count("feed_dead") <= 1
 
 
 @pytest.mark.parametrize("gold", (500, 520, 900, 3000))
@@ -1394,9 +1379,9 @@ def test_food_does_not_go_to_the_dead_and_back(p, full, dead, food):
 @pytest.mark.parametrize("food", (0, 12, 25, 33, 45, 60, 90))
 @pytest.mark.parametrize("eaten", (0, 3))
 @pytest.mark.parametrize("caster", (False, True))
-def test_the_dead_are_never_raised_unfed(p, full, gold, dead, food, eaten, caster):
+def test_there_is_food_for_the_dead_when_they_are_raised(p, full, gold, dead, food, eaten, caster):
     """If there is too little for all, food is bought first. The living eat a
-    little during each errand, and still what the dead were given stays theirs."""
+    little during each errand."""
     v = everyone(view(dead=dead, gold=gold), armed=True, armoured=True, food=food)
     v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
     if caster:
@@ -1407,22 +1392,22 @@ def test_the_dead_are_never_raised_unfed(p, full, gold, dead, food, eaten, caste
         assert len(seen) < 30 and (e.way, v) not in seen, [way for way, _ in seen]
         seen.append((e.way, v))
         if "alive" in p.tree.ways[e.way].yields:
-            assert min(m.food for m in v.members if not m.alive) >= 15
+            assert sum(m.food for m in v.members) >= 100
         if p.tree.ways[e.way].cost != "step":  # on the way
             v = replace(v, members=tuple(replace(m, food=max(0, m.food - eaten)) if m.alive else m for m in v.members))
         v = everyone(outcome(e, v, p.tree, p.costs), ready_to_rise=False, hp=150)
         p.over("done", v, full, 30)
-    taken = [way for way, _ in seen]
     if gold == 3000:
-        assert taken.count("feed_dead") == 1 and "share_food" not in taken[taken.index("feed_dead") :], taken
+        taken = [way for way, _ in seen if way != "share_food"]
+        assert len(taken) <= 3, taken  # to the grocer, for the living and for the dead too, and the raising
 
 
 def test_the_fee_and_no_gold_for_the_food(p, full):
-    """It earns the price of both, then buys, shares and pays."""
+    """It earns the price of both, then buys, and pays."""
     v = everyone(view(dead=(1, 2), gold=500), armed=True, armoured=True, food=45)
     v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
-    v, taken = play(p, v, full, 4, after=lambda v: everyone(v, ready_to_rise=False))
-    assert taken == ["hunt", "grocer", "feed_dead", "pay_raise"]
+    v, taken = play(p, v, full, 3, after=lambda v: everyone(v, ready_to_rise=False))
+    assert taken == ["hunt", "grocer", "pay_raise"]
 
 
 @pytest.mark.parametrize("gold", (0, 500, 3000))

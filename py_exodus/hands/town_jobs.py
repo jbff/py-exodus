@@ -40,10 +40,11 @@ def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
     """The party holds ``order.amount`` in all, the dead included: food to
-    share with those about to be raised."""
+    share with those about to be raised. A tenth more is bought, to be eaten
+    on the way to the healer."""
     if sum(m.food for m in sight.members) >= order.amount:
         return Done()
-    return _visit_grocer(order, sight, chart, order.amount) if _gold(sight) else Failed("no gold")
+    return _visit_grocer(order, sight, chart, order.amount * 11 // 10) if _gold(sight) else Failed("no gold")
 
 
 def _visit_grocer(order: Order, sight: Sight, chart: Chart, wanted: int) -> Next:
@@ -138,7 +139,9 @@ def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
     living = sight.living
     speaker = max(living, key=lambda i: living[i].gold)
     asked = ("shop:item", service.number), ("shop:who", str(who)), ("shop:confirm", "y")
-    return visit(order, sight, chart, speaker, service.price, asked, trials[who, service])
+    serving = visit(order, sight, chart, speaker, service.price, asked, trials[who, service])
+    at_the_counter = isinstance(serving, Do) and serving.key == "t"
+    return (at_the_counter and fed_first(order, sight)) or serving
 
 
 def ready(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -173,20 +176,32 @@ def _use_best(order: Order, members: dict[int, Member], shop: str) -> Do | Faile
 
 def share_food(order: Order, sight: Sight, chart: Chart) -> Next:
     """Nobody living is more than one ration short of an equal share of all
-    the party carries. The dead need none, unless the need is "fed_dead":
-    they are about to be raised."""
+    the party carries, or without any. The dead need none."""
+    return _share_out(order, sight, sight.living) or Done()
+
+
+def fed_first(order: Order, sight: Sight) -> Do | Failed | None:
+    """The last step before someone is raised: an equal share for the dead
+    too, who come back with no hit points and die again of hunger. None: they
+    have it, or nobody is to be raised."""
+    return _share_out(order, sight, dict(enumerate(sight.members, 1))) if order.need == "alive" else None
+
+
+def _share_out(order: Order, sight: Sight, eaters: dict[int, Member]) -> Do | Failed | None:
+    """The next gift towards an equal share for the eaters of all the party
+    carries. None: they have it."""
     members = dict(enumerate(sight.members, 1))
-    eaters = members if order.need == "fed_dead" else sight.living
     share = _equal_share(sight, len(eaters))
     hungriest = min(eaters, key=lambda i: eaters[i].food)
     short = share - eaters[hungriest].food
-    if short <= 1:
-        return Done()
+    if short <= bool(eaters[hungriest].food):
+        return None
     over = {i: m.food - (share if i in eaters else 0) for i, m in members.items()}
     giver = max(over, key=over.__getitem__)
     food = str(min(short, over[giver]))
     answers = ("hand:from", str(giver)), ("hand:to", str(hungriest)), ("hand:what", "f"), ("hand:amount", food)
-    return attempt(order, Do("h", answers, f"{food} food from {giver} to {hungriest}"))
+    trial = f"{food} of {sum(m.food for m in sight.members)} food from {giver} to {hungriest}"
+    return attempt(order, Do("h", answers, trial))
 
 
 def bribe(order: Order, sight: Sight, chart: Chart) -> Next:

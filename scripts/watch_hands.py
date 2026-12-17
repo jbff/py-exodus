@@ -75,11 +75,10 @@ class Errand:
 
 
 FOOD = Errand("Buying food, 100 each", "buy", "food", "grocer", 100)
-#: The raised have no hit points: they are fed at once, and healed. The
-#: poisoned are cured before that.
+#: The raised have no hit points: they are healed soon. The poisoned are cured
+#: before that.
 DAY = (
     Errand("Raising the dead", "pay_healer", "alive", "healer"),
-    Errand("Sharing out the food", "share_food", "food"),
     Errand("Curing the poisoned", "pay_healer", "cured", "healer"),
     Errand("Healing everyone", "pay_healer", "hp", "healer", 100),
     Errand("Selling spare weapons", "sell", "gold", "weapons"),
@@ -203,8 +202,8 @@ def _new_game(
 
 
 def distress(party: Party) -> None:
-    """Something for every errand to mend. The healthy one has no food: the
-    healer raises the dead with no hit points, and hunger would kill again."""
+    """Something for every errand to mend. The healthy one has no food; it is
+    shared out before the dead are raised."""
     for m, food, gold in zip(party.members, (0, 60, 150, 5), (1400, 100, 900, 600)):
         m.food, m.gold = food, gold
         m.character.weapons, m.character.armors = {}, {}

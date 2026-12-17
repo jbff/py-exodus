@@ -143,7 +143,7 @@ Only these interrupt **(proposed list)**, in this order. Each is a node: what se
 | Shut in | people block every way out | a way out | wait a few turns; bribe; fight |
 | About to die | HP below what the next fight here could take | HP filled to a higher line | the ways to heal |
 | Poisoned | the poison would kill before the errand ends | cured | the ways to cure |
-| Starving | food under 25, unless food is kept for the dead | 50 food each | the ways to get food |
+| Starving | food under 25 | 50 food each | the ways to get food |
 | No light | in a dungeon, dark, and none to make | light, or outside | leave |
 | Someone has died | a death, outside the final castle | everyone alive | the ways to raise (4.8) |
 
@@ -223,7 +223,7 @@ Changed **(after the hands, 2026-12-17)**:
 
 - **The best gear is in use first.** It is the first need of the quest, and every purchase and sale of gear asks for it. Pieces are handed to whoever can use them better; what is left over is spare.
 - **Weapons and armour are two needs, each with its own smith,** and cost by the piece: 5 gold for a dagger, 75 for cloth, for each member who has none. Selling is two ways as well, for each smith buys only his own kind. Nobody buys a +2 piece.
-- **The healer raises, then cures, then heals.** Before anyone is raised, by a healer or a spell, the dead are fed an equal share of the food. First comes the gold or the magic, then food from a grocer if there is less than 25 for each, the dead counted, and then the sharing. What the dead were given stays theirs while there is the gold to raise one and the living have 10 each. A party too poor to raise anyone is healed all the same.
+- **The healer raises, then cures, then heals.** Before the party sets out to raise anyone, it has the gold or the magic, and then food: 25 for each, the dead counted, from a grocer if it is short. The raising itself, by a healer or a spell, begins with an equal share of the food for everyone, the dead too. The hands do that at the last moment, so it doesn't matter what was shared or eaten on the way. A party too poor to raise anyone is healed all the same.
 - **The poisoned need ten points less of health,** for the poison takes a point again before the others are served. The line at which "dying" begins is the same for all. A hunt and a sale are simply closed below it.
 - **Gold in hand is free to an emergency.** Only what must still be earned counts as steps. If several are hurt, only the fees that gold pays count, one at least: the worst off is healed where the party stands.
 - **There is no second visit to the town the party is in:** only the counter counts, ten steps. Lord British has no counter: the next level always takes a hunt first.

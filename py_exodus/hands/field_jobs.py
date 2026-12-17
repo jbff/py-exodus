@@ -11,6 +11,7 @@ from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import hurt
+from py_exodus.hands.town_jobs import fed_first
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,7 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
     caster = _caster(sight, spell)
     book = (("cast:discipline", "c"),) if len(members[caster].books) > 1 else ()
     asked = ("cast:member", str(caster)), *book, ("cast:letter", spell.letter), ("cast:target", str(who))
-    return attempt(order, Do("c", asked, trials[who, spell]))
+    return fed_first(order, sight) or attempt(order, Do("c", asked, trials[who, spell]))
 
 
 def _caster(sight: Sight, spell: Prayer) -> int | None:

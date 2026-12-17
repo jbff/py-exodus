@@ -80,7 +80,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         food = sim.shared_out([m.food for m in v.members], living, units)
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
     if way.does == "share_food":
-        living = [i for i, m in enumerate(v.members) if m.alive or e.need == "fed_dead"]
+        living = [i for i, m in enumerate(v.members) if m.alive]
         food = sim.shared_out([m.food for m in v.members], living)
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
     if way.does == "ready":
@@ -99,7 +99,9 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         found = [card for card in CARDS if card not in v.cards][: sim.SHRINES_A_TRIP]
         return replace(v, members=tuple(members), gold=v.gold - sum(given) * sim.POINT, cards=v.cards | set(found))
     if "alive" in way.yields:
-        return replace(v, members=tuple(m if m.alive else replace(m, alive=True, hp=1) for m in v.members))
+        food = sim.shared_out([m.food for m in v.members], list(range(len(v.members))))  # just before
+        fed = [replace(m, food=f) for m, f in zip(v.members, food)]
+        return replace(v, members=tuple(m if m.alive else replace(m, alive=True, hp=1) for m in fed))
     if {"level", "top_level"} & set(way.yields):
         members = (replace(m, level=m.level + 1, ready_to_rise=False) if m.ready_to_rise else m for m in v.members)
         return replace(v, members=tuple(members))

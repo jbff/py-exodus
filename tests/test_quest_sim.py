@@ -315,6 +315,8 @@ def test_hunger_stands_still_for_the_dead():
     g = sim.Game(0, False)
     caster, m = g.party.members[3], g.party.members[0]
     m.hp, m.food, m.food_tenths = 3, 0, 2
+    for other in g.party.members:
+        other.food = 0  # nothing to share with the raised
     g._age(30)
     assert m.is_dead() and m.food_tenths == 9
     caster.wisdom = caster.intelligence = 99
@@ -686,14 +688,18 @@ def test_each_smith_arms_the_bare_and_buys_his_own_kind():
         assert b.weapons[WeaponType.SWORD_P2] == 1  # no smith deals in it
 
 
-def test_the_dead_are_handed_food_before_they_are_raised():
+@pytest.mark.parametrize("way", ("pay_raise", "cast_raise"))
+def test_the_dead_are_handed_food_before_they_are_raised(way):
     g = sim.Game(0, False)
+    g.party.gold = 500
+    g.party.members[2].max_mp = g.party.members[2].mp = 99
     for m in g.party.members:
         m.food = 100
     dead = g.party.members[1]
     dead.hp, dead.status, dead.food = 0, Status.DEAD, 0
-    assert finish(g.outing(errand("feed_dead", "fed_dead")), g) == "done"
-    assert [m.food for m in g.party.members] == [75] * 4
+    assert finish(g.outing(errand(way, "alive", sim.world().book.spots("healer")[0])), g) == "done"
+    food = [m.food for m in g.party.members]
+    assert max(food) - min(food) <= 1 and sum(food) > 280 and not dead.is_dead()  # what was eaten on the way is gone
 
 
 def test_nothing_in_a_game_is_kept_by_an_address():

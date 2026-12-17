@@ -673,10 +673,9 @@ class Game:
             m.food = food
 
     def _share_food(self, e: Errand) -> Iterator[int]:
-        """H, Hand: the party evens out what it carries, and the dead get
-        their share if they are to be raised."""
+        """H, Hand: the living even out what the party carries."""
         yield from self._work("step", 1)
-        self._hand_round(dead_too=e.need == "fed_dead")
+        self._hand_round()
         self.notes.append("food now " + " ".join(str(m.food) for m in self.party.members))
         return True
 
@@ -726,7 +725,8 @@ class Game:
         return [m for able in (True, False) for m, heals in zip(self.party.members, healers) if heals is able]
 
     def _pay_healer(self, e: Errand) -> Iterator[int]:
-        """Each who needs it, by turns, while the gold lasts."""
+        """Each who needs it, by turns, while the gold lasts. The dead get
+        their share of the food before they are raised."""
         yield from self._work("town")
         served = 0
         for m in self._by_turns(e, lambda m: m.hp):
@@ -736,7 +736,11 @@ class Game:
                 kind, price, wants = "CURE", "cure", m.status == Status.POISONED
             else:
                 kind, price, wants = "FULLHEAL", "heal", not m.is_disabled() and 100 * m.hp // m.max_hp < e.amount
-            if wants and self.party.gold >= self.costs.price(price) and m.heal(kind):
+            if not wants or self.party.gold < self.costs.price(price):
+                continue
+            if e.need == "alive":
+                self._hand_round(dead_too=True)
+            if m.heal(kind):
                 self.party.gold -= self.costs.price(price)
                 served += 1
         return served > 0
@@ -746,8 +750,8 @@ class Game:
         return max(able, key=lambda m: m.mp, default=None)
 
     def _cast(self, e: Errand) -> Iterator[int]:
-        """Cast on, by turns, until the need is met or the
-        magic is out."""
+        """Cast on, by turns, until the need is met or the magic is out. The
+        dead get their share of the food before they are raised."""
         cast = 0
         spell = {"alive": Spell.SURMANDUM, "cured": Spell.ALCORT}.get(e.need, Spell.SANCTU)
         while True:
@@ -763,6 +767,7 @@ class Game:
             strong = spell is Spell.SANCTU and caster.mp >= Spell.SANCTU_MANI.cost and Spell.SANCTU_MANI.can_cast(caster.profession)
             caster.mp -= (Spell.SANCTU_MANI if strong else spell).cost
             if e.need == "alive":
+                self._hand_round(dead_too=True)
                 m.status = Status.ASHES if self._chance(250) else Status.GOOD
             elif e.need == "cured":
                 m.status = Status.GOOD

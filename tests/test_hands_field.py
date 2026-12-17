@@ -148,6 +148,14 @@ def test_a_raising_works_or_leaves_ashes(assets, full):
     assert ends == {Done(), Failed("ashes")}
 
 
+def test_the_dead_are_fed_before_the_cast(play, full):
+    magic_of(play, CLERIC, 65)
+    party(play, (0, 80, 0, 0), (0,) * 4, dead=[2])
+    end, keys = run(play, ordered(full, cast("alive")))
+    said = "".join(key if len(key) == 1 else f"<{key}>" for key in keys)
+    assert said == "h21f20<return>h23f19<return>h24f19<return>c2n3"
+
+
 def test_only_ashes_are_left(play, full):
     magic_of(play, CLERIC, 99)
     struck(play, Status.ASHES)

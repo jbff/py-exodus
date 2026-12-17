@@ -395,19 +395,17 @@ def test_more_food_than_one_can_carry(play, full):
     assert end == Done() and foods(play)[0] >= 9990
 
 
-def test_the_dead_get_an_equal_share_before_they_are_raised(play, full):
-    party(play, (200, 0, 41, 0), (0,) * 4, dead=[1, 3])
-    end, keys = run(play, ordered(full, share("fed_dead")))
-    assert end == Done() and min(foods(play)) >= 58 and keys.count("h") <= 3
-    assert run(play, ordered(full, share("fed_dead"))) == (Done(), [])
+def test_nobody_is_left_without_any(play, full):
+    """Even if one ration is all there is for each."""
+    party(play, (5, 0, 0, 0), (0,) * 4, dead=[3])
+    assert run(play, ordered(full, share()))[0] == Done() and min(foods(play)[:3]) == 1
 
 
-def alive_after_a_raising(assets, full, seed, need):
-    """Three dead, the food shared out, all raised at the healer, and 100 turns.
-    Who has no food may be dead again before the healer is done."""
+def alive_after_a_raising(assets, full, seed):
+    """Three dead, all raised at the healer, and 100 turns. Who has no food
+    may be dead again before the healer is done."""
     play = new_game(assets, seed, exp=0)
     party(play, (200, 0, 0, 0), (2000, 0, 0, 0), dead=[1, 2, 3])
-    assert run(play, ordered(full, share(need)))[0] == Done()
     town(play, HEALERS[1])
     end, _ = run(play, ordered(full, healer("alive")))
     for _ in range(100):
@@ -424,10 +422,9 @@ def test_food_for_the_dead_too(play, full):
     party(play, (45, 0, 0, 45), (0, 900, 0, 0), dead=[1, 2])
     town(play)
     end, keys = run(play, ordered(full, rations()))
-    assert end == Done() and 100 <= sum(foods(play)) <= 103 and keys.count("t") == 1
+    assert end == Done() and 108 <= sum(foods(play)) <= 113 and keys.count("t") == 1
     assert sum(golds(play)) >= 900 - 30
     assert run(play, ordered(full, rations())) == (Done(), [])
-    assert run(play, ordered(full, share("fed_dead")))[0] == Done() and min(foods(play)) >= 23
 
 
 def test_food_for_the_dead_as_far_as_the_gold_goes(play, full):
@@ -437,9 +434,8 @@ def test_food_for_the_dead_as_far_as_the_gold_goes(play, full):
     assert end == Failed("no gold") and keys.count("t") == 1 and sum(golds(play)) == 0
 
 
-def test_the_raised_live_on_if_they_were_fed(assets, full):
-    assert all(alive_after_a_raising(assets, full, seed, "fed_dead") for seed in range(20))
-    assert not alive_after_a_raising(assets, full, 0, "shared")
+def test_the_raised_live_on(assets, full):
+    assert all(alive_after_a_raising(assets, full, seed) for seed in range(20))
 
 
 # --- the guild -------------------------------------------------------------------
@@ -872,6 +868,51 @@ def test_gold_for_the_dead_but_not_for_the_ashes(play, full):
     end, keys = run(play, ordered(full, healer("alive")))
     assert end == Failed("no gold") and alive(play) == [False, True, True, True]
     assert keys.count("j") == 1 and play.party.gold == 0
+
+
+def test_the_dead_are_fed_at_the_counter(play, full):
+    """The last thing before the healer is spoken to, the gold in one hand."""
+    party(play, (81, 0, 0, 0), (900, 100, 0, 0), dead=[1, 2])
+    town(play, HEALERS[1], away=1)
+    end, keys = run(play, ordered(full, healer("alive")))
+    said = "".join(key if len(key) == 1 else f"<{key}>" for key in keys)
+    assert end == Done() and said == "h12f20<return>h13f20<return>h14f20<return>t1<up>32yj1t1<up>33y"
+    assert run(play, ordered(full, healer("alive"))) == (Done(), [])
+
+
+def test_no_sharing_at_the_counter_if_it_is_even(play, full):
+    party(play, (21, 20, 20, 21), (500, 0, 0, 0), dead=[1])
+    town(play, HEALERS[1])
+    end, keys = run(play, ordered(full, healer("alive")))
+    assert end == Done() and "h" not in keys
+
+
+def test_with_no_food_they_are_raised_all_the_same(play, full):
+    party(play, (0,) * 4, (500, 0, 0, 0), dead=[1])
+    town(play, HEALERS[1])
+    end, keys = run(play, ordered(full, healer("alive")))
+    assert end == Done() and "h" not in keys
+
+
+def test_food_taken_back_is_shared_again(play, full):
+    party(play, (80, 0, 0, 0), (500, 0, 0, 0), dead=[1])
+    town(play, HEALERS[1])
+    taken = [78, 79, 80]  # one is eaten each time
+
+    def take_back(_):
+        if taken and look(play.sm).waiting == "command" and member(play, 1).food:
+            party(play, (taken.pop(), 0, 0, 0), golds(play))
+
+    end, _ = run(play, ordered(full, healer("alive")), take_back)
+    assert end == Done() and not taken and alive(play)[1] and member(play, 1).food >= 18
+
+
+def test_only_a_raising_feeds_the_dead(play, full):
+    party(play, (80, 0, 0, 0), (500, 0, 0, 0), dead=[3])
+    member(play, 1).character.status = Status.POISONED
+    town(play, HEALERS[1])
+    end, keys = run(play, ordered(full, healer("cured")))
+    assert end == Done() and "h" not in keys
 
 
 def test_a_service_without_effect(play, full, monkeypatch):

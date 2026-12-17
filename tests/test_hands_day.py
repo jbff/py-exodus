@@ -63,8 +63,8 @@ def test_a_whole_day(assets):
     assert played.end == "finished"
     assert all(m.status == "good" and m.weapon != "a" != m.armour and m.food >= 100 for m in members)
     assert any(all(m.hp == m.max_hp for m in sight.members) for sight in sights)
-    assert min(m.food for m in members_fed(sights)) > 0  # nobody starves once the food is shared
-    assert said[1] == ("Sharing out the food", "In Moon") and said[-1] == ("Buying food, 100 each", "In Grey")
+    assert min(m.food for m in members_fed(sights)) > 0  # nobody starves once the dead are raised
+    assert said[1] == ("Curing the poisoned", "In Moon") and said[-1] == ("Buying food, 100 each", "In Grey")
     assert sum(m.torches for m in members) >= 10 and sum(m.keys for m in members) >= 2
 
 
@@ -109,7 +109,7 @@ def a_day_of(monkeypatch, assets, *ends):
 def test_someone_in_the_way_is_tried_again_three_times(monkeypatch, assets):
     way, headway = Failed("in the way"), Failed("no headway")
     played, orders = a_day_of(monkeypatch, assets, way, headway, way)
-    assert played.end.startswith("finished") and played.again == 3 and orders[:6] == ["alive"] * 4 + ["food", "cured"]
+    assert played.end.startswith("finished") and played.again == 3 and orders[:5] == ["alive"] * 4 + ["cured"]
     assert played.keys == 10 * len(orders)
     played, orders = a_day_of(monkeypatch, assets, *[way] * 4)
     assert played.end == "stopped: raising the dead, in the way" and orders == ["alive"] * 4
@@ -117,7 +117,7 @@ def test_someone_in_the_way_is_tried_again_three_times(monkeypatch, assets):
 
 def test_any_other_end_stops_the_day(monkeypatch, assets):
     played, orders = a_day_of(monkeypatch, assets, Done(), Done(), Failed("no gold"))
-    assert played.end == "stopped: curing the poisoned, no gold" and len(orders) == 3 and played.again == 0
+    assert played.end == "stopped: healing everyone, no gold" and len(orders) == 3 and played.again == 0
     played, orders = a_day_of(monkeypatch, assets, Failed("over"))
     assert played.end == "died: raising the dead" and len(orders) == 1
 

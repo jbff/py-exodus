@@ -244,26 +244,12 @@ def test_where_the_party_is_by_map():
             measure(v, Test(bad))
 
 
-def test_the_dead_are_fed_by_an_equal_share():
-    fed = Test("fed_dead")
-    for food, dead, is_so in (
-        ((150, 0, 150, 150), (1,), False), ((113, 113, 112, 112), (1,), True), ((120, 103, 113, 114), (1,), True),
-        ((150, 0, 150, 150), (), True),  # nobody is dead
-        ((33, 0, 33, 33), (1,), False), ((13, 0, 13, 13), (1,), True),  # 24 each, and 9
-    ):  # fmt: skip
-        assert measure(view(food=food, dead=dead), fed) == is_so, food
-
-
 def test_the_rations_of_the_party_are_everyones():
     """The dead's too: to share them with the dead undoes nothing."""
     bar = Test("rations", 100)
     for food, short in (((45, 0, 0, 45), 10), ((25, 25, 25, 25), 0), ((0, 0, 99, 0), 1), ((0, 0, 0, 0), 100)):
         for dead in ((), (1,), (1, 2)):
             assert shortfall(view(food=food, dead=dead), bar) == short
-    # Once the dead have theirs, the living may eat of their own.
-    for food, gold, short in (((10, 24, 24, 12), 500, 0), ((10, 24, 24, 12), 499, 30), ((9, 24, 24, 12), 500, 31), ((10, 23, 24, 12), 500, 31)):
-        assert shortfall(view(food=food, dead=(1, 2), gold=gold), bar) == short
-        assert measure(view(food=food, dead=(1, 2), gold=gold), Test("shared")) == (not short)
 
 
 def test_a_purse_is_one_living_members():

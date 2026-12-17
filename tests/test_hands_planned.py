@@ -12,7 +12,7 @@ from py_exodus.quest.planner import Planner
 from py_exodus.quest.view import Spot
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import new_game
-from tests.test_hands_shops import alive, foods, golds, party, town
+from tests.test_hands_shops import CLERIC, alive, foods, golds, party, town
 
 STANDS = {3: Spot(3, 48, 49), 4: Spot(4, 31, 17)}  # in Moon, and in Yew, which has a healer
 
@@ -22,45 +22,59 @@ def assets():
     return PlaySession().asset_mgr
 
 
-def errands(play, limit=3000):
-    """What the planner sends the party for until everyone is alive, asked
-    again after every key: [way, the food when it set out]."""
-    planner, book, chart = Planner(tree.load(), costs.load()), fill.everything(), Chart.full(play.asset_mgr)
-    hands, orders, sent, errand, keys = Hands(chart), {}, [], None, 0
+class Trip:
+    """What the planner sends the party for until everyone is alive, or it
+    wants gold or nobody is left; it is asked again after every key.
+    ``trouble`` may change the party once an errand has gone on for so many keys."""
 
-    def now():
-        sight = look(play.sm)
-        return view_of(play.party, Spot(sight.map_id, sight.x, sight.y))
-
-    while not all(alive(play)):
-        chosen = planner.now(now(), book)
-        if chosen is not errand:
-            errand, way = chosen, planner.tree.ways[chosen.way]
-            if id(errand) not in orders:
-                orders[id(errand)] = errand, Order(way.does, errand.need, errand.spot, errand.amount, shop=way.spot or "")
-            hands.give(orders[id(errand)][1])
-            sent.append((errand.way, foods(play)))
-        answer = hands.step(play.sm)
-        while not isinstance(answer, (Done, Failed, Press)):
+    def __init__(self, play, way="", after=0, trouble=None, limit=3000):
+        self.play, self.sent, self.unfed, self.keys = play, [], [], 0
+        planner, book, chart = Planner(tree.load(), costs.load()), fill.everything(), Chart.full(play.asset_mgr)
+        hands, orders, errand, here = Hands(chart), {}, None, 0
+        while any(alive(play)) and not all(alive(play)):
+            chosen = planner.now(self.now(), book)
+            if chosen is not errand:
+                errand, does = chosen, planner.tree.ways[chosen.way]
+                self.sent.append((errand.way, foods(play)))
+                if does.does == "hunt":
+                    break
+                if id(errand) not in orders:
+                    orders[id(errand)] = errand, Order(does.does, errand.need, errand.spot, errand.amount, shop=does.spot or "")
+                hands.give(orders[id(errand)][1])
+            before = alive(play), foods(play)
             answer = hands.step(play.sm)
-        if isinstance(answer, Press):
-            keys += 1
-            planner.tick(1)
-            assert keys < limit, sent
-        else:
-            planner.over("done" if answer == Done() else "failed", now(), book, 0)
-            errand = None
-    return sent
+            while not isinstance(answer, (Done, Failed, Press)):
+                answer = hands.step(play.sm)
+            self.unfed += [before[1] for was, is_ in zip(before[0], alive(play)) if is_ and not was and self.hungry(before[1], before[0])]
+            if isinstance(answer, Press):
+                self.keys += 1
+                planner.tick(1)
+                assert self.keys < limit, self.sent
+                here += errand.way == way
+                if trouble and here == after:
+                    trouble(play)
+                    trouble = None
+            else:
+                planner.over("done" if answer == Done() else "failed", self.now(), book, 0)
+                errand = None
+        self.troubled = trouble is None
+        self.ways = [way for way, _ in self.sent]
+
+    def now(self):
+        sight = look(self.play.sm)
+        return view_of(self.play.party, Spot(sight.map_id, sight.x, sight.y))
+
+    @staticmethod
+    def hungry(food, living):
+        """Someone dead had nothing, though there was a ration for each."""
+        return sum(food) >= len(food) and not all(food[i] for i, up in enumerate(living) if not up)
 
 
-def raised(assets, seed, stand, food, dead):
+def start(assets, seed, stand, food, dead, gold=3000):
     play = new_game(assets, seed, exp=0)
-    party(play, food, (3000, 0, 0, 0), dead=dead)
+    party(play, food, (gold, 0, 0, 0), dead=dead)
     town(play, STANDS[stand])
-    sent = errands(play)
-    for _ in range(100):
-        play.press("space")
-    return play, sent
+    return play
 
 
 #: Two dead with the living on 45 each, and three with the last one on 90 or 60.
@@ -72,9 +86,49 @@ POSITIONS = [((45, 0, 0, 45), (1, 2)), ((90, 0, 0, 0), (1, 2, 3)), ((60, 0, 0, 0
 @pytest.mark.parametrize("food, dead", POSITIONS)
 def test_the_dead_are_fed_raised_and_live_on(assets, seed, stand, food, dead):
     """A hundred turns later all are alive, and each was paid for once."""
-    play, sent = raised(assets, seed, stand, food, dead)
-    assert all(alive(play)), sent
-    taken = [way for way, _ in sent]
-    assert taken[:3] == ["grocer", "feed_dead", "pay_raise"] and taken.count("grocer") == taken.count("feed_dead") == 1, sent
-    assert all(min(had) > 0 for way, had in sent if way == "pay_raise"), sent
-    assert sum(golds(play)) >= 3000 - 500 * len(dead) - 150, sent
+    play = start(assets, seed, stand, food, dead)
+    trip = Trip(play)
+    for _ in range(100):
+        play.press("space")
+    assert all(alive(play)) and not trip.unfed, trip.sent
+    assert trip.ways[:2] == ["grocer", "pay_raise"], trip.sent
+    assert sum(golds(play)) >= 3000 - 500 * len(dead) - 150, trip.sent
+
+
+def hurt(play):
+    for m in play.party.members:
+        m.hp = 0 if m.is_disabled() else 15
+
+
+def hungry(play):
+    for m in play.party.members:
+        m.food = m.food if m.is_disabled() else 9
+
+
+def peckish(play):
+    """Enough for the living, until they share it with the dead."""
+    for m in play.party.members:
+        m.food = 0 if m.is_disabled() else 70 // sum(alive(play))
+
+
+@pytest.mark.parametrize("trouble", (hurt, hungry, peckish))
+@pytest.mark.parametrize("gold", (548, 590, 3000))
+@pytest.mark.parametrize("food, dead", POSITIONS)
+@pytest.mark.parametrize("after", (5, 25, 45, 60))
+def test_whatever_cuts_in_the_dead_are_raised_fed(assets, trouble, gold, food, dead, after):
+    """On the way to the counter, or there: the food may be taken back, and
+    is shared again."""
+    play = start(assets, 0, 4, food, dead, gold)
+    trip = Trip(play, "pay_raise", after, trouble)
+    assert not trip.unfed and len(trip.sent) < 20, trip.sent
+    assert all(alive(play)) or (gold < 3000 and any(alive(play))), trip.sent
+
+
+@pytest.mark.parametrize("trouble", (hurt, hungry))
+@pytest.mark.parametrize("after", range(1, 12, 2))
+def test_a_cast_raising_after_an_interruption(assets, trouble, after):
+    play = start(assets, 3, 4, (60, 60, 60, 0), (3,))
+    cleric = play.party.members[CLERIC].character
+    cleric.max_mp = cleric.mp = 99
+    trip = Trip(play, "cast_raise", after, trouble)
+    assert trip.troubled and not trip.unfed and len(trip.sent) < 20 and all(alive(play)), trip.sent
