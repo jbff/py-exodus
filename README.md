@@ -6,7 +6,7 @@
 >
 > **Where it stands (December 17, 2026):**
 > - **Planning:** plays the quest on paper (`scripts/quest_paper.py`), not yet in the real game.
-> - **Hands:** finishing stage 2 of 8. They walk to Lord British and level up, and they spend a day in town: healer, smiths, guild and grocer, locked doors, a bribed guard.
+> - **Hands:** 2 of 8 stages done. They walk to Lord British and level up, and they spend a day in town: healer, smiths, guild and grocer, locked doors, a bribed guard.
 > - **Next:** stage 3, where the two halves play the opening of a real game together.
 >
 > **Watch the hands:** `uv run python scripts/watch_hands.py --day --seed 1`
