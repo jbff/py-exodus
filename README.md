@@ -1,5 +1,16 @@
 # py-exodus
 
+> **This is the `autoplay-2` branch, a workshop.** The released game is on [`master`](https://github.com/jbff/py-exodus/tree/master), which takes only bug fixes for now; they are merged in here.
+>
+> **What it's for:** Autoplay 2.0, a new Full Autoplay written from scratch to be simpler than the old one. It has two halves: one *plans*, with a single tree of quest goals, and the other is the *hands*, which look at the game and press the keys. When it can play a whole game it replaces the old autoplay, and this branch is merged back into `master`. Until then, `F9` here is still the old one.
+>
+> **Where it stands (December 17, 2026):**
+> - **Planning:** plays the quest on paper (`scripts/quest_paper.py`), not yet in the real game.
+> - **Hands:** finishing stage 2 of 8. They walk to Lord British and level up, and they spend a day in town: healer, smiths, guild and grocer, locked doors, a bribed guard.
+> - **Next:** stage 3, where the two halves play the opening of a real game together.
+>
+> **Watch the hands:** `uv run python scripts/watch_hands.py --day --seed 1`
+
 A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richard Garriott and Origin Systems. It plays the whole game, from forming a party to the fall of Exodus, and adds two helpers: **Auto-Combat**, which fights battles for you, and **Full Autoplay**, a watch mode that plays the entire game on its own.
 
 ## What it's based on
