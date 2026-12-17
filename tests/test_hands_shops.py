@@ -192,6 +192,18 @@ def test_the_door_stays_open_for_the_next_order(play, full):
     raise AssertionError("never out")
 
 
+def test_after_a_stop_the_door_is_locked_again(play, full):
+    """Also when the order had ended by itself: somebody else may play then."""
+    at_the_gulch(play, 1, 0, 0, 0)
+    hands = ordered(full, buy(spot=GULCH))
+    assert run(play, hands)[0] == Done() and not full.locked(10, 33, 32)
+    hands.stop(play.sm)
+    play.sm.pop_screen()
+    at_the_gulch(play, 0, 0, 0, 0)
+    hands.give(buy(200, GULCH))
+    assert hands.step(play.sm) == Failed("no way") and full.locked(10, 33, 32)
+
+
 def test_a_door_that_never_opens(play, full):
     """The key is gone between the two questions, again and again."""
     at_the_gulch(play)

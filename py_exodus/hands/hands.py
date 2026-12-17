@@ -47,8 +47,9 @@ class Hands:
         self._drop_parts()
 
     def stop(self, sm: Any) -> None:
-        """Leave the order to somebody else. What happens until the next one
-        is not seen."""
+        """Leave the game to somebody else: what happens until the next order
+        is not seen. It is needed too after an order that ended by itself, if
+        somebody else plays before the next one."""
         if self._order:
             self._finish(Failed("stopped"))
         self._map_id = None  # so the next look is an arrival

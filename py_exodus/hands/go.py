@@ -27,8 +27,8 @@ class Go:
     so people who move about can't send it to and fro. It also waits before a
     long way around someone, since people move.
 
-    It unlocks a door only when no way without one is known, and somebody has
-    a key. People in the way are no reason to spend one.
+    It unlocks a door only when no way without one is known, and the party
+    has a key for each on its way. People in the way are no reason to spend one.
 
     ``goals`` may be changed on the way, for one that moves. That gives it no
     new patience. With ``meet`` it waits at the goal for someone, as long as
@@ -128,11 +128,13 @@ class Go:
             for f in sight.figures if f.hostile
             for dx, dy in AROUND
         }
-        doors = any(m.keys for m in sight.members)
-        look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, doors=doors)
+        keys = sum(m.keys for m in sight.members)
+        look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, doors=keys > 0)
         route = look_for(blocked=blocked)
-        if route and route.steps // DOOR > look_for().steps // DOOR:
-            return ()  # a door more, only because of the people
+        doors = route.steps // DOOR if route else 0
+        # Not with too few keys, nor a door more only because of the people.
+        if doors and (doors > keys or doors > look_for().steps // DOOR):
+            return ()
         return route.squares if route else ()
 
     def _headway(self, turn: int) -> bool:

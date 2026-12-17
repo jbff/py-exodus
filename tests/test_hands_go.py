@@ -580,6 +580,14 @@ def test_through_two_locked_doors(play, assets, craft):
     assert keys[:5] == ["left", "u", "2", "left", "left"] and keys.count("u") == 2 and keys[-5:-2] == ["u", "3", "left"]
 
 
+def test_no_key_is_spent_on_a_way_with_more_doors_than_keys(play, full):
+    """The same two doors."""
+    town(play, BRITISH, (30, 18))
+    keyring(play, 0, 1, 0, 0)
+    assert walk(play, Go([(24, 9)], BRITISH), full)[:2] == (Failed("no way"), [])
+    assert carried(play) == [0, 1, 0, 0]
+
+
 def test_only_the_door_that_nothing_leads_around_costs_a_key(play, assets):
     """138 steps with one key, where they could be 118 with two."""
     town(play, GULCH, GATE)
