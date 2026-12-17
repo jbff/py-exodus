@@ -134,17 +134,56 @@ def test_the_dead_cast_nothing(play, full):
 
 
 def test_a_raising_works_or_leaves_ashes(assets, full):
-    """Ashes are past a raising: nothing more is cast at them."""
+    """Ashes are past a raising: nothing more is cast at them, whatever magic is left."""
     ends = set()
     for seed in range(12):
         play = new_game(assets, seed, exp=0)
-        magic_of(play, CLERIC, 99)
+        magic_of(play, CLERIC, 999, pool=999)
         struck(play, Status.DEAD)
         end, keys = run(play, ordered(full, cast("alive")))
         assert keys == ["c", "2", "n", "1"]
-        assert (end, statuses(play)[0]) in ((Done(), Status.GOOD), (NO_MAGIC, Status.ASHES))
+        assert (end, statuses(play)[0]) in ((Done(), Status.GOOD), (Failed("ashes"), Status.ASHES))
         ends.add(end)
-    assert ends == {Done(), NO_MAGIC}
+    assert ends == {Done(), Failed("ashes")}
+
+
+def test_only_ashes_are_left(play, full):
+    magic_of(play, CLERIC, 99)
+    struck(play, Status.ASHES)
+    assert run(play, ordered(full, cast("alive"))) == (Failed("ashes"), [])
+
+
+@pytest.mark.parametrize("mp, end, raisings", [(99, Failed("ashes"), ["2n4"]), (64, NO_MAGIC, [])])
+def test_one_dead_and_one_in_ashes(play, full, mp, end, raisings):
+    magic_of(play, CLERIC, mp, pool=mp)
+    struck(play, Status.ASHES, Status.GOOD, Status.GOOD, Status.DEAD)
+    ended, keys = run(play, ordered(full, cast("alive")))
+    assert (ended, casts(keys)) == (end, raisings)
+
+
+@pytest.mark.parametrize("need, letter", [("cured", "h"), ("hp", "c")])
+def test_what_worked_is_not_counted_though_it_is_lacking_again(play, full, need, letter):
+    """Two are struck in turn: whoever was served, once the next cast is on."""
+    magic_of(play, CLERIC, 999, pool=999)
+    two, again = (member(play, PALADIN), member(play, THIEF)), [1] * 6
+
+    def strike(m):
+        if need == "cured":
+            m.character.status = Status.POISONED
+        else:
+            m.hp = m.max_hp - 10
+
+    def strike_again(_):
+        if look(play.sm).question == "cast:member":
+            for m in two:
+                if again and m.status == Status.GOOD and (need == "cured" or m.hp == m.max_hp):
+                    again.pop()
+                    strike(m)
+
+    for m in two:
+        strike(m)
+    end, keys = run(play, ordered(full, cast(need, 100)), strike_again)
+    assert end == Done() and not again and sorted(casts(keys)) == [f"2{letter}1"] * 4 + [f"2{letter}4"] * 4
 
 
 @pytest.mark.parametrize("profession", [Profession.DRUID, Profession.RANGER])

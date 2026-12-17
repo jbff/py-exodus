@@ -9,7 +9,7 @@ from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.gear import best_of, hand_on
 from py_exodus.hands.go import KEYS
-from py_exodus.hands.order import Next, Order, attempt
+from py_exodus.hands.order import Next, Order, attempt, forget_served
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
 
@@ -111,6 +111,8 @@ def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
         (i, s): lack
         for i, m in enumerate(sight.members, 1) for s in services if (lack := s.lack(m, order.amount))
     }
+    trials = {(i, s): f"{s.number} for {i}" for i, s in lacks}
+    forget_served(order, trials.values())
     if not lacks:
         return Done()
     paid = [(i, s) for i, s in lacks if s.price <= _gold(sight)]
@@ -120,7 +122,7 @@ def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
     living = sight.living
     speaker = max(living, key=lambda i: living[i].gold)
     asked = ("shop:item", service.number), ("shop:who", str(who)), ("shop:confirm", "y")
-    return visit(order, sight, chart, speaker, service.price, asked, f"{service.number} for {who}")
+    return visit(order, sight, chart, speaker, service.price, asked, trials[who, service])
 
 
 def ready(order: Order, sight: Sight, chart: Chart) -> Next:

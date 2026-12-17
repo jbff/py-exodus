@@ -7,8 +7,8 @@ from dataclasses import dataclass, replace
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.order import Next, Order, attempt
-from py_exodus.hands.shops import SERVICES, hurt
+from py_exodus.hands.order import Next, Order, attempt, forget_served
+from py_exodus.hands.shops import hurt
 
 
 @dataclass(frozen=True)
@@ -36,25 +36,27 @@ SPELLS = {
 
 
 def cast(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Nobody lacks ``order.need``, as the healer would see it. The worst off
-    comes first, of those there is magic for."""
+    """Nobody lacks ``order.need``. The worst off comes first, of those there
+    is magic for. Ashes are past a raising."""
     if order.need not in SPELLS:
         return Failed("not built")
     members = dict(enumerate(sight.members, 1))
-    if not any(s.lack(m, order.amount) for s in SERVICES["healer", order.need] for m in members.values()):
-        return Done()
-    casts = {
-        (i, s): lack
-        for i, m in members.items() for s in SPELLS[order.need]
-        if (lack := s.lack(m, order.amount)) and _caster(sight, s)
+    lacks = {
+        (i, s): lack for i, m in members.items() for s in SPELLS[order.need] if (lack := s.lack(m, order.amount))
     }
+    trials = {(i, s): f"{s.letter} for {i}, lacking {lack}" for (i, s), lack in lacks.items()}
+    forget_served(order, trials.values())
+    if not lacks:
+        ashes = order.need == "alive" and any(m.status == "ashes" for m in sight.members)
+        return Failed("ashes") if ashes else Done()
+    casts = [(i, s) for i, s in lacks if _caster(sight, s)]
     if not casts:
         return Failed("no magic")
-    who, spell = max(casts, key=casts.__getitem__)
+    who, spell = max(casts, key=lacks.__getitem__)
     caster = _caster(sight, spell)
     book = (("cast:discipline", "c"),) if len(members[caster].books) > 1 else ()
     asked = ("cast:member", str(caster)), *book, ("cast:letter", spell.letter), ("cast:target", str(who))
-    return attempt(order, Do("c", asked, f"{spell.letter} for {who}, lacking {casts[who, spell]}"))
+    return attempt(order, Do("c", asked, trials[who, spell]))
 
 
 def _caster(sight: Sight, spell: Prayer) -> int | None:

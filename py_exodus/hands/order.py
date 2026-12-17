@@ -3,6 +3,7 @@ going in, and giving up on what the game refuses.
 """
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -50,6 +51,14 @@ def attempt(order: Order, part: Do, why: str = "refused") -> Do | Failed:
     """The command; or why not, if it has been tried often enough."""
     tries = order.memory.get("tries", {})
     return part if tries.get(part.trial, 0) < TRIES else Failed(why)
+
+
+def forget_served(order: Order, lacking: Collection[str]) -> None:
+    """A trial for a member, "<what> for <whom>", counts no more once what
+    was lacking is not: only those in ``lacking`` are kept."""
+    tries = order.memory.get("tries", {})
+    for trial in [t for t in tries if " for " in t and t not in lacking]:
+        del tries[trial]
 
 
 def enter(order: Order, sight: Sight, chart: Chart) -> Walk | Do | Failed | None:

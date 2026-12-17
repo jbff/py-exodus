@@ -860,6 +860,24 @@ def test_a_service_without_effect(play, full, monkeypatch):
     assert end == Failed("refused") and keys.count("t") == 2 and play.party.gold == 1000
 
 
+def test_a_cure_that_worked_is_not_counted_though_they_are_poisoned_again(play, full):
+    """Two in turn: whoever was served, once the next visit is on."""
+    rich(play, 5000, 0, 0, 0)
+    struck(play, Status.POISONED, Status.POISONED)
+    town(play, HEALERS[1])
+    again = [1] * 6
+
+    def poison(_):
+        if look(play.sm).question == "talk:member":
+            for m in play.party.members[:2]:
+                if again and m.status == Status.GOOD:
+                    again.pop()
+                    m.character.status = Status.POISONED
+
+    end, keys = run(play, ordered(full, healer("cured")), poison)
+    assert end == Done() and not again and keys.count("t") == 8 and play.party.gold == 5000 - 800
+
+
 # --- the tables -------------------------------------------------------------------
 
 
