@@ -5,10 +5,12 @@ import random
 
 import pytest
 
+from py_exodus import special_commands
 from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.gear import BEST, hand_on
 from py_exodus.hands.go import NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
@@ -577,12 +579,14 @@ def test_from_sosaria_to_all_spares_sold(play, full, shop, spot):
     rich(play, 0, 0, 0, 0)
     pack(play, CLERIC, DAGGER=2, MACE=1, CLOTH=2)
     pack(play, WIZARD, SWORD=1, CHAIN=1)
-    end, keys = run(play, ordered(full, sell(shop, spot)))
-    assert end == Done() and keys.count("t") == 2
-    if shop == "weapons":
-        assert play.party.gold == 5 + 5 + 30 + 200 and packs(play) == {"CLOTH": 2, "CHAIN": 1}
-    else:
-        assert play.party.gold == 75 + 75 + 575 and packs(play) == {"DAGGER": 2, "MACE": 1, "SWORD": 1}
+    end, _ = run(play, ordered(full, sell(shop, spot)))
+    assert end == Done()
+    if shop == "weapons":  # the Thief has the sword, and the sling is left
+        assert weapons(play)[THIEF] == WeaponType.SWORD and packs(play) == {"CLOTH": 2, "CHAIN": 1}
+    else:  # the Cleric has the chain, and her cloth is left
+        assert armours(play)[CLERIC] == ArmorType.CHAIN
+        assert packs(play) == {"DAGGER": 2, "MACE": 1, "SWORD": 1}
+    assert play.party.gold == {"weapons": 5 + 5 + 30 + 60, "armour": 75 * 3}[shop]
 
 
 def test_the_sword_is_readied_and_the_dagger_sold(play, full):
@@ -605,8 +609,8 @@ def test_what_the_smith_does_not_deal_in_is_kept(play, full):
     member(play, WIZARD).character.weapons[WeaponType.EXOTIC] = 2
     town(play, WEAPONS[0])
     end, _ = run(play, ordered(full, sell("weapons", WEAPONS[0])))
-    assert end == Done() and weapons(play)[WIZARD] == WeaponType.EXOTIC
-    assert packs(play) == {"SWORD_P2": 1, "SWORD_P4": 1, "EXOTIC": 1, "AXE": 1}
+    assert end == Done() and weapons(play)[CLERIC] == weapons(play)[WIZARD] == WeaponType.EXOTIC
+    assert packs(play) == {"SWORD_P2": 1, "SWORD_P4": 1, "AXE": 1} and play.party.gold == 1000 + 5 + 30
 
 
 def test_the_purse_is_too_full_to_sell(play, full):
@@ -618,16 +622,103 @@ def test_the_purse_is_too_full_to_sell(play, full):
 
 
 def test_everyone_uses_their_best(play, full):
-    """The Wizard and the Cleric leave what their class may not use."""
+    """What their class may not use, the Wizard and the Cleric hand on."""
     bare(play, CLERIC)
     pack(play, PALADIN, SWORD_2H=1, PLATE=1)
     pack(play, CLERIC, MACE=1, DAGGER=1, SWORD=1, CHAIN=1, PLATE=1)
     pack(play, WIZARD, SWORD=1, LEATHER=1)
     end, keys = run(play, ordered(full, ready()))
-    assert end == Done() and len(keys) == 4 * 3
-    assert weapons(play) == [WeaponType.SWORD_2H, WeaponType.MACE, WeaponType.DAGGER, WeaponType.SLING]
+    assert end == Done() and "".join(keys) == "r1h" + "r2c" + "h14wg" + "r4g" + "w1e" + "w2d"
+    assert weapons(play) == [WeaponType.SWORD_2H, WeaponType.MACE, WeaponType.DAGGER, WeaponType.SWORD]
     assert armours(play) == [ArmorType.PLATE, ArmorType.CHAIN, ArmorType.CLOTH, ArmorType.LEATHER]
     assert run(play, ordered(full, ready())) == (Done(), [])
+
+
+# --- the best, and a spare for a friend ---------------------------------------------
+
+
+def all_ready(play, full):
+    """The keys of it. Ordered again, there are none."""
+    end, keys = run(play, ordered(full, ready()))
+    assert end == Done() and run(play, ordered(full, ready())) == (Done(), [])
+    return "".join(keys)
+
+
+def test_the_bows_are_best():
+    assert BEST == {"weapons": "njfpomlkihgedcb", "armour": "hgfedcb"}
+
+
+def test_a_thief_keeps_the_bow_though_a_sword_is_there(play, full):
+    pack(play, THIEF, BOW=1, SWORD=1)
+    assert all_ready(play, full) == "r4f" and packs(play) == {"SLING": 1, "SWORD": 1}
+
+
+def test_a_wizards_sword_goes_to_the_paladin_and_his_dagger_on(play, full):
+    bare(play, CLERIC)
+    member(play, CLERIC).character.armor = ArmorType.CLOTH
+    member(play, PALADIN).character.weapon = WeaponType.DAGGER
+    pack(play, WIZARD, SWORD=1)
+    assert all_ready(play, full) == "h31wg" + "r1g" + "h12wb" + "r2b" and not packs(play)
+
+
+def test_armour_is_handed_on_too(play, full):
+    pack(play, WIZARD, PLATE=1)
+    assert all_ready(play, full) == "h31ae" + "w1e" + "h12ac" + "w2c" and packs(play) == {"CLOTH": 1}
+
+
+def test_what_nobody_can_use_better_is_sold_and_nothing_else(play, full):
+    """On the way to the smith the Thief takes the sword."""
+    rich(play, 0, 0, 0, 0)
+    bare(play, THIEF)
+    pack(play, WIZARD, SWORD=1, DAGGER=2, CHAIN=1)
+    town(play, WEAPONS[0])
+    end, _ = run(play, ordered(full, sell("weapons", WEAPONS[0])))
+    assert end == Done() and weapons(play)[THIEF] == WeaponType.SWORD
+    assert play.party.gold == 5 + 5 and packs(play) == {"CHAIN": 1}
+    assert run(play, ordered(full, sell("weapons", WEAPONS[0]))) == (Done(), [])
+
+
+def test_the_dead_neither_give_nor_take(play, full):
+    bare(play, CLERIC, THIEF)
+    struck(play, Status.GOOD, Status.DEAD, Status.GOOD, Status.ASHES)
+    pack(play, CLERIC, BOW=1, PLATE=1)
+    pack(play, WIZARD, MACE=1)
+    assert all_ready(play, full) == ""
+
+
+def test_only_what_they_do_not_need_is_handed_on(play):
+    """The one bow in the Paladin's pack is for him, not readied as it is."""
+    pack(play, PALADIN, BOW=1)
+    assert hand_on(look(play.sm), "weapons") is None
+    pack(play, PALADIN, BOW=2)
+    assert hand_on(look(play.sm), "weapons") == (1, 4, "f")
+
+
+def test_the_gift_that_helps_most_is_first(play):
+    """The sword is more to a bare Thief than to the Paladin with a dagger."""
+    bare(play, THIEF)
+    member(play, PALADIN).character.weapon = WeaponType.DAGGER
+    pack(play, WIZARD, SWORD=1, MACE=1)
+    assert hand_on(look(play.sm), "weapons") == (3, 4, "g")
+
+
+def test_a_gift_that_never_comes(play, full, monkeypatch):
+    """The piece stays with its giver, again and again."""
+    pack(play, WIZARD, SWORD_P2=1)
+    monkeypatch.setattr(special_commands, "add_item", lambda *taken: pack(play, WIZARD, SWORD_P2=1))
+    end, keys = run(play, ordered(full, ready()))
+    assert end == Failed("refused") and "".join(keys) == "h31wk" * 2
+
+
+def test_gear_never_goes_to_and_fro(assets, full):
+    dice = random.Random(1)
+    for seed in range(40):
+        play = new_game(assets, seed)
+        for i in range(4):
+            pack(play, i, **{kind.name: dice.randrange(3) for kind in dice.sample(list(WeaponType)[1:], 3)})
+            pack(play, i, **{kind.name: dice.randrange(3) for kind in dice.sample(list(ArmorType)[1:7], 2)})
+        struck(play, *dice.choices([Status.GOOD, Status.DEAD], (4, 1), k=3))
+        all_ready(play, full)
 
 
 # --- the healer -------------------------------------------------------------------

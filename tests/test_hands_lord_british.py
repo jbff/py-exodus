@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-from py_exodus.constants import Status, Transport
+from py_exodus.constants import Profession, Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.hands.answers import Done, Failed, Press, Wait
 from py_exodus.hands.chart import BESIDE, SIZE, SOSARIA, Chart
@@ -436,12 +436,23 @@ def after_a_fight(play, hands, *chests):
 
 def test_a_chest_the_fight_dropped_is_fetched(play, full):
     play.party.x, play.party.y = 45, 21
-    first = play.party.members[0]
-    first.character.status, first.hp = Status.DEAD, 0
     end, keys = after_a_fight(play, ordered(full), (44, 21), (43, 20))
     assert end == Done() and play.party.dynamic_objects == []
-    i = keys.index("g")
-    assert keys[i + 1] == "2" and keys.count("g") == 2 and keys.index("e") > i
+    assert keys.count("g") == 2 and keys.index("e") > keys.index("g")
+
+
+@pytest.mark.parametrize("thief, dead, opener", [
+    (3, [], "4"), (1, [], "2"),  # a Thief, though another has more dexterity
+    (None, [], "4"), (3, [3], "1"), (None, [3, 0], "2"),  # else the highest dexterity; of two, the first
+])
+def test_who_opens_a_chest(play, full, thief, dead, opener):
+    play.party.x, play.party.y = 45, 21
+    for i, m in enumerate(play.party.members):
+        m.character.profession = Profession.THIEF if i == thief else Profession.FIGHTER
+        if i in dead:
+            m.character.status, m.hp = Status.DEAD, 0
+    end, keys = after_a_fight(play, ordered(full), (44, 21))
+    assert end == Done() and keys[keys.index("g") + 1] == opener
 
 
 def test_not_one_far_off_or_seen_before(play, full):

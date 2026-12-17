@@ -2,16 +2,16 @@
 does with its own food and gear, and bribing a guard."""
 from __future__ import annotations
 
-from collections.abc import Iterable
 from functools import partial
 
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.gear import best_of, hand_on
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, attempt
 from py_exodus.hands.route import find
-from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, Smith, join_gold, visit
+from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
 
 _MOST_FOOD = 9999  # that one member can carry
 _BRIBE = 100  # gold
@@ -25,7 +25,7 @@ def buy(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
     """Each of the living has ``order.amount``. A ration costs one gold."""
-    living = _living(sight)
+    living = sight.living
     if all(m.food >= order.amount for m in living.values()):
         return Done()
     gold = _gold(sight)
@@ -52,7 +52,7 @@ def _buy_supplies(order: Order, sight: Sight, chart: Chart) -> Next:
     lots = min(-(-lacking // lot.size), _gold(sight) // lot.price)
     if not lots:
         return Failed("no gold")
-    living = _living(sight)
+    living = sight.living
     speaker = min(living, key=lambda i: (held[i], -living[i].gold))  # who has room for it
     asked = (("shop:item", lot.letter), ("shop:more", "y")) * lots
     return visit(order, sight, chart, speaker, lots * lot.price, asked[:-1], f"{lacking} {order.need}")
@@ -62,10 +62,10 @@ def _buy_gear(order: Order, sight: Sight, chart: Chart) -> Next:
     """Each of the living uses something: the best in their pack, or else the
     cheapest piece there is."""
     smith = SMITHS[order.shop]
-    bare = {i: m for i, m in _living(sight).items() if smith.used(m) == "a"}
+    bare = {i: m for i, m in sight.living.items() if smith.used(m) == "a"}
     if not bare:
         return Done()
-    better = _use_best(order, bare, [smith])
+    better = _use_best(order, bare, order.shop)
     if better:
         return better
     if _gold(sight) < smith.price:
@@ -84,15 +84,14 @@ _BUYING = {
 
 def sell(order: Order, sight: Sight, chart: Chart) -> Next:
     """Nobody living has a piece to spare that the smith deals in: they use
-    their best, and sell the others."""
+    their best, hand on what helps another, and sell the others."""
     smith = SMITHS.get(order.shop)
     if not smith or order.need != "gold":
         return Failed("not built")
-    living = _living(sight)
-    better = _use_best(order, living, [smith])
+    better = _use_well(order, sight, order.shop)
     if better:
         return better
-    for i, m in living.items():
+    for i, m in sight.living.items():
         spare = [piece for piece in smith.pack(m) if piece in smith.deals_in]
         if spare:
             first, *others = spare
@@ -118,33 +117,46 @@ def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
     if not paid:
         return Failed("no gold")
     who, service = max(paid, key=lacks.__getitem__)
-    living = _living(sight)
+    living = sight.living
     speaker = max(living, key=lambda i: living[i].gold)
     asked = ("shop:item", service.number), ("shop:who", str(who)), ("shop:confirm", "y")
     return visit(order, sight, chart, speaker, service.price, asked, f"{service.number} for {who}")
 
 
 def ready(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Each of the living uses the best they carry."""
-    return _use_best(order, _living(sight), SMITHS.values()) or Done()
+    """Each of the living uses the best they carry, and nobody has a spare
+    that would help another."""
+    return next((better for shop in SMITHS if (better := _use_well(order, sight, shop))), Done())
 
 
-def _use_best(order: Order, members: dict[int, Member], smiths: Iterable[Smith]) -> Do | Failed | None:
+def _use_well(order: Order, sight: Sight, shop: str) -> Do | Failed | None:
+    """The shop's kind of gear: everyone uses their best, then what helps
+    another is handed on. None: all that is done."""
+    better = _use_best(order, sight.living, shop)
+    gift = hand_on(sight, shop)
+    if better or not gift:
+        return better
+    (giver, taker, piece), smith = gift, SMITHS[shop]
+    asked = ("hand:from", str(giver)), ("hand:to", str(taker)), ("hand:what", smith.kind), (smith.hand_which, piece)
+    return attempt(order, Do("h", asked, f"{smith.hand_which} {piece} from {giver} to {taker}"))
+
+
+def _use_best(order: Order, members: dict[int, Member], shop: str) -> Do | Failed | None:
     """The first of the members who has a better piece than the one in use
     takes it. None: nobody has."""
-    for smith in smiths:
-        for i, m in members.items():
-            best = smith.best(m)
-            if best != smith.used(m):
-                asked = (smith.who, str(i)), (smith.which, best)
-                return attempt(order, Do(smith.key, asked, f"{smith.which} {best} for {i}"))
+    smith = SMITHS[shop]
+    for i, m in members.items():
+        best = best_of(shop, m)
+        if best != smith.used(m):
+            asked = (smith.who, str(i)), (smith.which, best)
+            return attempt(order, Do(smith.key, asked, f"{smith.which} {best} for {i}"))
     return None
 
 
 def share_food(order: Order, sight: Sight, chart: Chart) -> Next:
     """Nobody living is more than one ration short of an equal share of all
     the party carries. The dead need none."""
-    share, living = _equal_share(sight), _living(sight)
+    share, living = _equal_share(sight), sight.living
     hungriest = min(living, key=lambda i: living[i].food)
     short = share - living[hungriest].food
     if short <= 1:
@@ -174,7 +186,7 @@ def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("not there")
     if (x, y) not in guards:
         return Done()
-    living = _living(sight)
+    living = sight.living
     speaker = next((i for i, m in living.items() if m.gold >= _BRIBE), min(living))
     asked = ("other:word", "bribe"), ("bribe:member", str(speaker)), ("bribe:direction", direction)
     bribing = attempt(order, Do("o", asked, "bribe"))
@@ -201,15 +213,10 @@ def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) 
     return None
 
 
-def _living(sight: Sight) -> dict[int, Member]:
-    """By their number in the party."""
-    return {i: m for i, m in enumerate(sight.members, 1) if m.alive}
-
-
 def _gold(sight: Sight) -> int:
     """All the party has, the dead included."""
     return sum(m.gold for m in sight.members)
 
 
 def _equal_share(sight: Sight) -> int:
-    return min(_MOST_FOOD, sum(m.food for m in sight.members) // len(_living(sight)))
+    return min(_MOST_FOOD, sum(m.food for m in sight.members) // len(sight.living))

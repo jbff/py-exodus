@@ -34,29 +34,27 @@ SUPPLIES = {
 @dataclass(frozen=True)
 class Smith:
     """A smith's kind of gear: the pieces dealt in, by their letters, and how
-    a member comes to use one."""
+    a member comes to use one, or hands one on."""
 
     deals_in: str
     price: int  # of piece "b", which every class may use
     key: str  # the command to use another piece, and its two questions
     who: str
     which: str
+    kind: str  # what to hand on, as H names it, and its question which
+    hand_which: str
     used: Callable[[Member], str]
     pack: Callable[[Member], str]
     allowed: Callable[[Member], str]
 
-    def best(self, m: Member) -> str:
-        """Of all they carry and may use: the highest letter."""
-        return max(piece for piece in self.used(m) + self.pack(m) if piece in self.allowed(m))
-
 
 SMITHS = {
     "weapons": Smith(
-        "bcdefgh", 5, "r", "ready:member", "ready:weapon",
+        "bcdefgh", 5, "r", "ready:member", "ready:weapon", "w", "hand:weapon",
         lambda m: m.weapon, lambda m: m.weapons, lambda m: m.may_ready,
     ),
     "armour": Smith(
-        "bcde", 75, "w", "wear:member", "wear:armour",
+        "bcde", 75, "w", "wear:member", "wear:armour", "a", "hand:armour",
         lambda m: m.armour, lambda m: m.armours, lambda m: m.may_wear,
     ),
 }

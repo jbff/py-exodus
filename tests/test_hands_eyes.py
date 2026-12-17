@@ -437,6 +437,13 @@ def test_the_members_health_and_packs(play):
     assert (m[0].weapon, m[0].weapons, m[0].armour, m[0].armours) == ("g", "bbep", "a", "be")
 
 
+def test_the_members_class_and_dexterity(play):
+    """As Ztats shows them."""
+    m = look(play.sm).members
+    assert [x.profession for x in m] == ["Paladin", "Cleric", "Wizard", "Thief"]
+    assert [x.dexterity for x in m] == [15, 14, 14, 25]
+
+
 def test_what_a_class_may_use_is_what_the_game_lets_it_ready_and_wear(play):
     """Every letter tried on every member with the game's own R and W."""
     play.screen.random_encounters_enabled = False

@@ -51,6 +51,8 @@ class Figure:
 
 @dataclass(frozen=True)
 class Member:
+    profession: str  # as Ztats shows it: "Thief"
+    dexterity: int
     level: int
     hp: int
     max_hp: int
@@ -95,6 +97,11 @@ class Sight:
     members: tuple[Member, ...]
     turn: int  # moves outside dungeons
     over: bool  # won, or everyone dead
+
+    @property
+    def living(self) -> dict[int, Member]:
+        """By their number in the party."""
+        return {i: m for i, m in enumerate(self.members, 1) if m.alive}
 
 
 def look(sm: Any) -> Sight:
@@ -212,10 +219,14 @@ def _add_gate(seen: dict[tuple[int, int], str], game_map: Any, x: int, y: int, p
                 seen[gate.x, gate.y] = "moongate"
 
 
+def letter(kinds: type[Enum], piece: Any) -> str:
+    """The piece's, as the game's R and W name it."""
+    return ascii_lowercase[list(kinds).index(piece)]
+
+
 def _letters(kinds: type[Enum], pieces: Iterable[Any]) -> str:
     """The letter of each piece, in the game's order."""
-    order = list(kinds)
-    return "".join(sorted(ascii_lowercase[order.index(piece)] for piece in pieces))
+    return "".join(sorted(letter(kinds, piece) for piece in pieces))
 
 
 def _pack(stacks: Mapping[Any, int]) -> list[Any]:
@@ -225,6 +236,8 @@ def _pack(stacks: Mapping[Any, int]) -> list[Any]:
 def _member(m: Any) -> Member:
     alive = not m.is_disabled()
     return Member(
+        profession=m.profession.value.title(),
+        dexterity=m.dexterity,
         level=m.level,
         hp=m.hp,
         max_hp=m.max_hp,
@@ -236,8 +249,8 @@ def _member(m: Any) -> Member:
         keys=m.keys,
         torches=m.torches,
         gems=m.gems,
-        weapon=_letters(WeaponType, [m.weapon]),
-        armour=_letters(ArmorType, [m.armor]),
+        weapon=letter(WeaponType, m.weapon),
+        armour=letter(ArmorType, m.armor),
         weapons=_letters(WeaponType, _pack(m.weapons)),
         armours=_letters(ArmorType, _pack(m.armors)),
         may_ready=_letters(WeaponType, (w for w in WeaponType if can_ready(m.profession, w))),

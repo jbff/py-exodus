@@ -74,6 +74,34 @@ RANGED_WEAPONS: frozenset[WeaponType] = frozenset(
 LOST_WHEN_THROWN: frozenset[WeaponType] = frozenset({WeaponType.DAGGER})
 MISSILE_RANGE = 16
 
+#: The best first. A bow strikes from afar, so every bow comes before the rest.
+BEST_WEAPONS: tuple[WeaponType, ...] = (
+    WeaponType.BOW_P4,
+    WeaponType.BOW_P2,
+    WeaponType.BOW,
+    WeaponType.EXOTIC,
+    WeaponType.SWORD_P4,
+    WeaponType.AXE_P4,
+    WeaponType.GLOVES,
+    WeaponType.SWORD_P2,
+    WeaponType.AXE_P2,
+    WeaponType.SWORD_2H,
+    WeaponType.SWORD,
+    WeaponType.AXE,
+    WeaponType.SLING,
+    WeaponType.MACE,
+    WeaponType.DAGGER,
+)
+BEST_ARMORS: tuple[ArmorType, ...] = (
+    ArmorType.EXOTIC,
+    ArmorType.PLATE_P2,
+    ArmorType.CHAIN_P2,
+    ArmorType.PLATE,
+    ArmorType.CHAIN,
+    ArmorType.LEATHER,
+    ArmorType.CLOTH,
+)
+
 
 def can_ready(profession: Profession | str, weapon: WeaponType) -> bool:
     if weapon == WeaponType.NONE:

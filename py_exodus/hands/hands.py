@@ -158,8 +158,7 @@ class Hands:
         here = sight.x, sight.y
         if here in self._dropped:
             self._dropped.remove(here)
-            first = next(i for i, m in enumerate(sight.members, 1) if m.alive)
-            return Do("g", (("get:member", str(first)),))
+            return Do("g", (("get:member", str(_opener(sight))),))
         return Walk(sight.map_id, tuple(sorted(self._dropped)))
 
     def _notice(self, sight: Sight) -> None:
@@ -178,3 +177,9 @@ class Hands:
     def _near(self, sight: Sight, at: Square) -> bool:
         way = find(self._chart, sight.map_id, (sight.x, sight.y), [at], craft=sight.craft)
         return way is not None and len(way.squares) <= CHEST_STEPS
+
+
+def _opener(sight: Sight) -> int:
+    """Who is best at evading a chest's trap: a Thief, or else by dexterity."""
+    living = sight.living
+    return max(living, key=lambda i: (living[i].profession == "Thief", living[i].dexterity))
