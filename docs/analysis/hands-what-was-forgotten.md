@@ -57,11 +57,11 @@ go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 
 | The old code deals with | The hands | Verdict |
 |---|---|---|
-| A new party's daggers and cloth lie in the pack (`_maybe_ready_bare_kit`) | "ready" puts them on. So does "geared", before it buys anything | works: shops `test_everyone_uses_their_best`, `test_what_is_in_the_pack_is_readied_and_nothing_bought`. When: planner |
-| Buying better: swords, chain, plate (`equipment.best_shop_upgrade`) | "geared" is a dagger and cloth for whoever has nothing | stage 3, 2 |
+| A new party's daggers and cloth lie in the pack (`_maybe_ready_bare_kit`) | "ready" puts them on. So do "armed" and "armoured", before it buys anything | works: shops `test_everyone_uses_their_best`, `test_what_is_in_the_pack_is_readied_and_nothing_bought`. When: planner |
+| Buying better: swords, chain, plate (`equipment.best_shop_upgrade`) | "armed" is a dagger for whoever has no weapon, "armoured" is cloth | stage 3, 2 |
 | A spare goes to a comrade who can use it, and is sold only if nobody can (`equipment.hand_offer`, `excess_gear`) | A Wizard's sword was sold while the others held daggers | stage 3, 2 |
 | A bow before a sword, as it shoots (`_weapon_score`); a plain bow kept beside the Exotic weapon (42a1142) | The highest letter, which strikes hardest. A Thief with a bow took the sword and sold the bow, and one with the Exotic sold the bow too | stage 3, 3 |
-| Buying that bow, 350 gold, for whoever holds the Exotic and has none (`equipment.spare_bow_purchase`) | "geared" buys only daggers, for bare hands | stage 3, 3 |
+| Buying that bow, 350 gold, for whoever holds the Exotic and has none (`equipment.spare_bow_purchase`) | "armed" buys only daggers, for bare hands | stage 3, 3 |
 | One piece handed to and fro, or handed on and dug up again (055eb57, 00e9067) | Gear is never handed on | not needed: Exotics go to whoever digs, so each can dig their own |
 | The dead do not sell (b4d210c), and what is in use is not sold | The same | works: shops `test_what_the_smith_does_not_deal_in_is_kept`, `test_the_sword_is_readied_and_the_dagger_sold` |
 | No trip only to sell, and no sale near death (`_sell_spare_gear`) | They sell when ordered | planner: the cost and the gates of "sell" |

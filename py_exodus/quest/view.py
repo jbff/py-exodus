@@ -10,6 +10,7 @@ from typing import Callable, NamedTuple
 
 MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
+SMITHS = ("weapons", "armour")  # by the kind of their shop
 #: What the party can notice happening to it (``View.signals``).
 SIGNALS = ("under_fire", "pinned", "shut_in", "dark")
 
@@ -36,8 +37,9 @@ class Member:
     poisoned: bool = False
     ready_to_rise: bool = False
     held_back: bool = False  # has earned a level, and wants the Mark of Kings for it
-    geared: bool = False
-    spares: bool = False  # carries gear nobody has readied, which a shop would buy
+    gold: int = 0
+    armed: bool = False  # holds a weapon
+    armoured: bool = False
     can_heal: bool = False
     can_cure: bool = False
     can_raise: bool = False
@@ -49,7 +51,9 @@ class Member:
 @dataclass(frozen=True)
 class View:
     """``ship``: the party has a ship it can go back to, whether it is aboard
-    or has left it moored."""
+    or has left it moored. ``kitted``: nobody living could use a better piece
+    of what the living carry. ``spares``: the smiths, "weapons" or "armour",
+    who would buy something nobody then wants."""
 
     members: tuple[Member, ...]
     gold: int = 0
@@ -58,6 +62,8 @@ class View:
     gems: int = 0
     cards: frozenset[str] = frozenset()
     ship: bool = False
+    kitted: bool = True
+    spares: frozenset[str] = frozenset()
     at: Spot = Spot(0, 0, 0)
     signals: frozenset[str] = frozenset()
     done: frozenset[str] = frozenset()
@@ -74,6 +80,11 @@ class Test:
 
 def _pct(part: int, whole: int) -> int:
     return 100 if whole <= 0 else 100 * part // whole
+
+
+#: Points of the percentage a poisoned member may be short of it: the poison
+#: takes a hit point again before the others are served.
+POISON = 10
 
 
 def _able(m: Member, can: bool) -> int:
@@ -93,13 +104,16 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "level": lambda m, n: m.level,
     "max_hp": lambda m, n: m.max_hp,
     "hp_pct": lambda m, n: _pct(m.hp, m.max_hp),
+    "heal_pct": lambda m, n: _pct(m.hp, m.max_hp) + POISON * m.poisoned,
     "mp": lambda m, n: m.mp,
     "food": lambda m, n: m.food,
     "alive": lambda m, n: int(m.alive),
     "body": lambda m, n: int(not m.alive and not m.ashes),
     "cured": lambda m, n: int(not m.poisoned),
     "exotics": lambda m, n: int(m.exotics),
-    "geared": lambda m, n: int(m.geared),
+    "armed": lambda m, n: int(m.armed),
+    "armoured": lambda m, n: int(m.armoured),
+    "purse": lambda m, n: m.gold if m.alive else 0,
     "stats": lambda m, n: int(m.stats_short == 0),
     "rise_seen": lambda m, n: int(m.ready_to_rise),
     "held_back": lambda m, n: int(m.held_back),
@@ -125,6 +139,25 @@ def share_gain(view: View) -> int:
     return sum(m.food for m in view.members) // len(living) - min(living) if living else 0
 
 
+#: What the healer takes for a raising, and for a recall from ashes.
+RAISING, RECALL = 500, 900
+
+
+def too_poor(view: View) -> bool:
+    """Someone is dead, and there is not the gold to raise any of them."""
+    fees = [RECALL if m.ashes else RAISING for m in view.members if not m.alive]
+    return bool(fees) and view.gold < min(fees)
+
+
+def fed_dead(view: View) -> bool:
+    """The dead carry about what an equal share for everyone would give them.
+    With less than a rest wants for each there is nothing to give away: the
+    living would go hungry, and take it back."""
+    dead = [m.food for m in view.members if not m.alive]
+    share = sum(m.food for m in view.members) // len(view.members)
+    return not dead or share < STRANDED_FOOD or share - min(dead) < SHARE_GAIN
+
+
 #: What a rest wants: this much food each, and nobody poisoned, at this much
 #: gold a cure. (Food costs 1.)
 STRANDED_FOOD, STRANDED_CURE = 25, 100
@@ -143,11 +176,6 @@ def stranded(view: View) -> bool:
     return sum(max(0, STRANDED_FOOD - m.food) for m in living) + STRANDED_CURE * pays > view.gold
 
 
-def spares(view: View) -> bool:
-    """The dead cannot trade."""
-    return any(m.spares for m in view.members if m.alive)
-
-
 # Party measures: view -> units.
 _PARTY: dict[str, Callable[[View], int]] = {
     "gold": lambda v: v.gold,
@@ -158,8 +186,10 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "uneven_food": lambda v: int(share_gain(v) >= SHARE_GAIN),
     "shared": lambda v: int(share_gain(v) < SHARE_GAIN),
     "stranded": lambda v: int(stranded(v)),
-    "spares": lambda v: int(spares(v)),
-    "sold_out": lambda v: int(not spares(v)),
+    "too_poor": lambda v: int(too_poor(v)),
+    "fed_dead": lambda v: int(fed_dead(v)),
+    "kitted": lambda v: int(v.kitted),
+    "sold_out": lambda v: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.
     "dungeon_open": lambda v: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }
@@ -189,6 +219,10 @@ def _party_value(view: View, name: str) -> int | None:
             if tail not in CARDS:
                 raise KeyError(name)
             return int(tail in view.cards)
+        if head == "spares":
+            if tail not in SMITHS:
+                raise KeyError(name)
+            return int(tail in view.spares)
         if head == "done":
             return int(tail in view.done)
         if head in ("in_map", "off_map") and tail.isdecimal():  # inside that map, or not

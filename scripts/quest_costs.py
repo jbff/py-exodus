@@ -81,12 +81,13 @@ TRAVEL = {"sea": 100, "level": 20}
 
 #: Plain estimates, in steps, for what the recordings do not say. Searching,
 #: capturing and the rest are not outings the walkthrough makes; a spell, a
-#: rest or a step is a few keys. ``sell`` is priced dear on purpose (twice a
+#: rest or a step is a few keys, and so is ``here``, the counter of a shop in
+#: the town the party is in already. ``sell`` is priced dear on purpose (twice a
 #: hunt, see ``table``): the View cannot see whether there is spare gear.
 ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200, "fountain": 12,
     "leave": 4, "rest": 40, "search_dungeon": 300, "set_out": 400,
-    "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150,
+    "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
     "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "raid_short": 400, "mark": 600,
     "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,
 }
@@ -474,6 +475,8 @@ def prices() -> dict[str, int]:
     return {
         "food": one("FOOD", lambda i: i.price // (i.quantity or 1)),
         "torch": guild("torch"), "gem": guild("gem"), "key": guild("key"), "powder": guild("powder"),
+        "dagger": one("WEAPON", lambda i: i.price if i.weapon_type == "DAGGER" else None),
+        "cloth": one("ARMOR", lambda i: i.price if i.armor_type == "CLOTH" else None),
         "cure": healer("CURE"), "heal": healer("FULLHEAL"),
         "raise": healer("RESURRECT"), "ashes": healer("RECALL"),
     }

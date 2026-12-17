@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from py_exodus.constants import ArmorType, Profession, Spell, Transport, WeaponType
+from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, can_ready, can_wear
 from py_exodus.quest.view import CARDS, Member, Spot, View
 
 # Card and mark slots in a Character, in the game's own order.
@@ -60,10 +61,9 @@ def _member(c: Any) -> Member:
         poisoned=c.status.name == "POISONED",
         ready_to_rise=not c.is_disabled() and c.lord_british_refusal() is None,
         held_back=not c.is_disabled() and c.lord_british_refusal() == "mark",
-        # Geared: wearing armour and holding a weapon (better than nothing).
-        geared=c.armor != ArmorType.NONE and c.weapon != WeaponType.NONE,
-        # No shop deals in Exotics.
-        spares=any(n > 0 and kind.name not in ("NONE", "EXOTIC") for gear in (c.weapons, c.armors) for kind, n in gear.items()),
+        gold=int(c.gold),
+        armed=c.weapon != WeaponType.NONE,
+        armoured=c.armor != ArmorType.NONE,
         can_heal=_can(c, Spell.SANCTU),
         can_cure=_can(c, Spell.ALCORT),
         can_raise=_can(c, Spell.SURMANDUM),
@@ -73,11 +73,47 @@ def _member(c: Any) -> Member:
     )
 
 
+#: By smith: the pieces, the best first; those the smith deals in; who may use
+#: one; and where a Character has the one in use and the others.
+_GEAR = {
+    "weapons": (BEST_WEAPONS, SMITHS_WEAPONS, can_ready, "weapon", "weapons"),
+    "armour": (BEST_ARMORS, SMITHS_ARMORS, can_wear, "armor", "armors"),
+}
+
+
+def _gear(living: list[Any], smith: str) -> tuple[bool, bool]:
+    """Whether each uses the best there is for them, and whether the smith
+    would buy something that is left once they do. Each takes the best they
+    carry, and then a piece goes to whoever it helps most."""
+    ranking, deals_in, may_use, used, pack = _GEAR[smith]
+    bare = type(ranking[0]).NONE
+    rank = [*ranking, bare].index
+    best, loose = [], []  # each one's piece, and all the others
+    for c in living:
+        carried = [bare, getattr(c, used), *(kind for kind, n in getattr(c, pack).items() for _ in range(n))]
+        best.append(min((piece for piece in carried if may_use(c.profession, piece)), key=rank))
+        carried.remove(best[-1])
+        loose += carried
+    kitted = all(getattr(c, used) == piece for c, piece in zip(living, best))
+    while True:
+        helps = {
+            (i, piece): rank(best[i]) - rank(piece)
+            for i, c in enumerate(living) for piece in loose if rank(piece) < rank(best[i]) and may_use(c.profession, piece)
+        }  # fmt: skip
+        if not helps:
+            return kitted, any(piece in deals_in for piece in loose)
+        i, piece = max(helps, key=helps.__getitem__)
+        loose.remove(piece)
+        loose.append(best[i])
+        best[i], kitted = piece, False
+
+
 def view_of(
     party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False
 ) -> View:
     """``moored``: the party has left a ship where it can go back to it."""
     members = tuple(party.members)
+    gear = {smith: _gear([m for m in members if not m.is_disabled()], smith) for smith in _GEAR}
     return View(
         members=tuple(_member(m) for m in members),
         gold=int(party.gold),
@@ -86,6 +122,8 @@ def view_of(
         gems=int(party.gems),
         cards=frozenset(n for n in CARDS if any(m.cards[_CARD_SLOTS.index(n)] > 0 for m in members)),
         ship=moored or party.transport == Transport.SHIP,
+        kitted=all(kitted for kitted, _ in gear.values()),
+        spares=frozenset(smith for smith, (_, spare) in gear.items() if spare),
         at=at,
         signals=frozenset(signals),
     )

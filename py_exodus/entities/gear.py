@@ -101,6 +101,19 @@ BEST_ARMORS: tuple[ArmorType, ...] = (
     ArmorType.LEATHER,
     ArmorType.CLOTH,
 )
+#: What the smiths buy and sell.
+SMITHS_WEAPONS: frozenset[WeaponType] = frozenset(
+    {
+        WeaponType.DAGGER,
+        WeaponType.MACE,
+        WeaponType.SLING,
+        WeaponType.AXE,
+        WeaponType.BOW,
+        WeaponType.SWORD,
+        WeaponType.SWORD_2H,
+    }
+)
+SMITHS_ARMORS: frozenset[ArmorType] = frozenset({ArmorType.CLOTH, ArmorType.LEATHER, ArmorType.CHAIN, ArmorType.PLATE})
 
 
 def can_ready(profession: Profession | str, weapon: WeaponType) -> bool:

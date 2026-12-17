@@ -155,7 +155,7 @@ def test_every_grocer_takes_one_gold_for_a_ration(assets):
 
 @pytest.mark.parametrize("does, need, shop", [
     ("buy", "torches", "grocer"), ("buy", "food", "guild"), ("buy", "powders", "guild"), ("buy", "food", ""),
-    ("buy", "geared", "healer"), ("sell", "gold", "guild"), ("sell", "geared", "weapons"),
+    ("buy", "armed", "healer"), ("buy", "armoured", "weapons"), ("buy", "armed", "armour"), ("sell", "gold", "guild"), ("sell", "armed", "weapons"),
     ("pay_healer", "hp", "guild"), ("pay_healer", "food", "healer"),
 ])
 def test_what_the_shop_does_not_do(play, full, does, need, shop):
@@ -511,7 +511,7 @@ PALADIN, CLERIC, WIZARD, THIEF = range(4)  # as the party is made
 
 
 def gear(shop, spot):
-    return Order("buy", "geared", spot, shop=shop)
+    return Order("buy", {"weapons": "armed", "armour": "armoured"}[shop], spot, shop=shop)
 
 
 def sell(shop, spot):
@@ -519,7 +519,7 @@ def sell(shop, spot):
 
 
 def ready():
-    return Order("ready", "geared", Spot(0, 0, 0))
+    return Order("ready", "kitted", Spot(0, 0, 0))
 
 
 def bare(play, *who):
@@ -910,8 +910,8 @@ def test_the_tables_say_what_the_shops_do(assets):
 
 
 @pytest.mark.parametrize("shop, does, need, amount", [
-    ("grocer", "buy", "food", 200), ("guild", "buy", "torches", 10), ("weapons", "buy", "geared", 0),
-    ("armour", "buy", "geared", 0), ("healer", "pay_healer", "cured", 0),
+    ("grocer", "buy", "food", 200), ("guild", "buy", "torches", 10), ("weapons", "buy", "armed", 0),
+    ("armour", "buy", "armoured", 0), ("healer", "pay_healer", "cured", 0),
 ])
 def test_every_shop_of_the_game(assets, shop, does, need, amount):
     """From its town's gate, those over the sea too. Only Death Gulch's grocer

@@ -219,6 +219,17 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **Talking in a town has no level gate,** as that is where the grocers are found. Those behind locked doors are a trip of their own: level 5, two keys, 100 gold.
 - **Finding out has an end.** Each place there is something to learn is crossed off when there is no more: towns, locked rooms, Lord British, parts of Sosaria by land and by ship, the top three levels of a dungeon (level 3) and the five below (level 9). So are the pubs, the oracles, the Circle of Light and Dawn once they have told everything, or the party pays Dawn's guards again for nothing. Whoever carries out the errands must write these down.
 
+Changed **(after the hands, 2026-12-17)**:
+
+- **The best gear is in use first.** It is the first need of the quest, and every purchase and sale of gear asks for it. Pieces are handed to whoever can use them better; what is left over is spare.
+- **Weapons and armour are two needs, each with its own smith,** and cost by the piece: 5 gold for a dagger, 75 for cloth, for each member who has none. Selling is two ways as well, for each smith buys only his own kind. Nobody buys a +2 piece.
+- **The healer raises, then cures, then heals.** The dead are fed an equal share of the food as soon as the gold for the raising is in hand; but not if that would leave less than 25 each, or the living would starve and take it back. A party too poor to raise anyone is healed all the same.
+- **The poisoned need ten points less of health,** for the poison takes a point again before the others are served. The line at which "dying" begins is the same for all. A hunt and a sale are simply closed below it.
+- **Gold in hand is free to an emergency.** Only what must still be earned counts as steps.
+- **There is no second visit to the town the party is in:** only the counter counts, ten steps. Lord British has no counter: the next level always takes a hunt first.
+- **The grocer leaves 500 gold for a raising** when the party stocks up beyond its need.
+- **A bribe comes out of one living member's purse.** Nobody has the time to collect 100 gold.
+
 ## 6. The tree file
 
 The tree is one data file. Each node has an id, a label, a sentence about it, what it needs (all of these, any one of those), its sort (earned, packed or learned) and its gates. It starts from the 51 boxes of the published quest tree, plus the strength and supply nodes.

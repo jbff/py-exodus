@@ -163,11 +163,17 @@ def test_a_moored_ship_is_still_the_partys():
 def test_view_of_gear_rise_and_the_dead():
     party = Party([Character(name="A"), Character(name="B")])
     a, b = party.members
-    assert not view_of(party, Spot(0, 1, 1)).members[0].geared
-    a.weapon, a.armor = WeaponType.DAGGER, ArmorType.CLOTH
+    def has():
+        m = view_of(party, Spot(0, 1, 1)).members[0]
+        return m.armed, m.armoured
+
+    assert has() == (False, False)
+    a.weapon = WeaponType.DAGGER
+    assert has() == (True, False)
+    a.armor = ArmorType.CLOTH
     b.status = Status.DEAD
     v = view_of(party, Spot(0, 1, 1))
-    assert v.members[0].geared
+    assert has() == (True, True)
     assert not v.members[1].alive
     a.exp = 100 * int(a.level)
     assert view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise
@@ -176,24 +182,11 @@ def test_view_of_gear_rise_and_the_dead():
     assert not view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise  # needs the Mark of Kings
 
 
-def test_spare_gear_is_what_a_shop_takes_and_nobody_has_readied():
-    party = Party([Character(name="A")])
-    a = party.members[0]
-
-    def spares():
-        return view_of(party, Spot(0, 1, 1)).members[0].spares
-
-    a.weapons.clear(), a.armors.clear()
-    a.weapon, a.armor = WeaponType.DAGGER, ArmorType.CLOTH
-    assert not spares()
-    a.weapons[WeaponType.EXOTIC] = a.armors[ArmorType.EXOTIC] = 1
-    a.weapons[WeaponType.NONE], a.weapons[WeaponType.BOW] = 1, 0
-    assert not spares()
-    a.weapons[WeaponType.BOW] = 1
-    assert spares()
-    a.weapons.clear()
-    a.armors[ArmorType.CLOTH] = 1
-    assert spares()
+def test_purses_are_each_members_own():
+    party = Party([Character(name="A"), Character(name="B")])
+    party.members[0].gold, party.members[1].gold = 20, 500
+    v = view_of(party, Spot(0, 1, 1))
+    assert [m.gold for m in v.members] == [20, 500] and v.gold == 520
 
 
 def test_marks_are_read_in_the_games_slot_order():
@@ -249,3 +242,24 @@ def test_where_the_party_is_by_map():
     for bad in ("in_map:five", "in_map:", "in_map"):
         with pytest.raises(KeyError):
             measure(v, Test(bad))
+
+
+def test_the_dead_are_fed_by_an_equal_share():
+    fed = Test("fed_dead")
+    for food, dead, is_so in (
+        ((150, 0, 150, 150), (1,), False), ((113, 113, 112, 112), (1,), True), ((120, 103, 113, 114), (1,), True),
+        ((150, 0, 150, 150), (), True),  # nobody is dead
+        ((33, 0, 33, 33), (1,), True), ((34, 0, 33, 33), (1,), False),  # 24 each, which is hunger for all, and 25
+    ):  # fmt: skip
+        assert measure(view(food=food, dead=dead), fed) == is_so, food
+
+
+def test_a_purse_is_one_living_members():
+    v = view(dead=(1,))
+    v = replace(v, members=tuple(replace(m, gold=g) for m, g in zip(v.members, (20, 500, 60, 20))))
+    assert shortfall(v, Test("purse", 100, "any")) == 40
+
+
+def test_there_are_two_smiths():
+    with pytest.raises(KeyError):
+        measure(view(), Test("spares:jewels"))

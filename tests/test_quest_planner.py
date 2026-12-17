@@ -4,12 +4,15 @@ import math
 import random
 from dataclasses import replace
 from itertools import product
+from types import SimpleNamespace
 
 import pytest
 
-from py_exodus.autoplay import discovery, services
+from py_exodus.autoplay import batch, discovery, services
+from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
+from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
@@ -42,6 +45,9 @@ def p(t, c):
     return Planner(t, c)
 
 
+SPARE = frozenset({"weapons"})
+
+
 def ways(p):
     return [e.way for e in p.errands]
 
@@ -49,7 +55,7 @@ def ways(p):
 def grown(level=9, marks=("kings",), **kw):
     """A geared party at ``level`` with the marks named and a full pack."""
     kw = {"gold": 0, "torches": 30, "keys": 8, **kw}
-    return everyone(view(levels=(level,) * 4, **kw), geared=True, marks=frozenset(marks))
+    return everyone(view(levels=(level,) * 4, **kw), armed=True, armoured=True, marks=frozenset(marks))
 
 
 def seafarer(**kw):
@@ -65,13 +71,14 @@ def poisoned(v):
 # --- which need, and which way ------------------------------------------------
 
 
-def test_a_new_party_buys_gear_then_hunts(p, full):
+def test_a_bare_party_buys_gear_then_hunts(p, full):
     v = view(gold=600)
-    e = p.now(v, full)
-    assert (e.way, e.need, e.out) == ("buy_gear", "geared", True)
-    v = outcome(e, v, p.tree, p.costs)
-    p.over("done", v, full, 100)
-    assert v.gold == 280
+    for way, need, left in (("buy_weapons", "armed", 580), ("buy_armour", "armoured", 280)):
+        e = p.now(v, full)
+        assert (e.way, e.need, e.out) == (way, need, True)
+        v = outcome(e, v, p.tree, p.costs)
+        p.over("done", v, full, 100)
+        assert v.gold == left
     e = p.now(v, full)
     assert (e.way, e.need) == ("hunt", "experience")
     assert [(x.way, x.need) for x in p.errands[:-1]] == [("see_lord_british", "level")]
@@ -80,9 +87,9 @@ def test_a_new_party_buys_gear_then_hunts(p, full):
 def test_the_tree_picks_the_need_not_the_cost(p, full):
     """A dig a few steps away, with a ship, is no reason to dig at level 1."""
     v = view(gold=600, ship=True, at=Spot(0, 33, 4))
-    v, taken = play(p, v, full, 7)
+    v, taken = play(p, v, full, 8)
     assert "dig" not in taken
-    assert taken == ["buy_gear"] + ["hunt", "see_lord_british"] * 3
+    assert taken == ["buy_weapons", "buy_armour"] + ["hunt", "see_lord_british"] * 3
 
 
 def test_a_near_fountain_beats_the_healer(p, t, c):
@@ -262,7 +269,7 @@ def test_a_way_to_gold_must_bring_more_than_it_spends(t, c, full, earned, way):
     torches had earned."""
     c = costing(c, hunt=50000, sell=60000)
     raid = tuple({**band, "gold": earned} for band in c.outcomes["raid"])
-    t = replace(t, needs={**t.needs, "gold": replace(t.needs["gold"], ways=("raid", "hunt", "sell"))})
+    t = replace(t, needs={**t.needs, "gold": replace(t.needs["gold"], ways=("raid", "hunt", "sell_weapons"))})
     p = Planner(t, replace(c, outcomes={**c.outcomes, "raid": raid}))
     assert p.now(seafarer(gold=4400, torches=0), full).way == way
 
@@ -281,9 +288,9 @@ def test_experience_is_counted_in_outings_too(t, c, full):
 def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
     """Selling is recorded as bringing no gold at all."""
     p = Planner(t, c)
-    p.now(everyone(seafarer(), spares=True), full)
-    plan = p._plan(t.ways["sell"], Ask("gold", 50), frozenset(), 0)
-    assert plan.cost == 50 * p._steps(t.ways["sell"], plan.spot)
+    p.now(replace(seafarer(), spares=SPARE), full)
+    plan = p._plan(t.ways["sell_weapons"], Ask("gold", 50), frozenset(), 0)
+    assert plan.cost == 50 * p._steps(t.ways["sell_weapons"], plan.spot)
 
 
 def test_an_errand_says_how_much_is_wanted(p, full):
@@ -463,7 +470,7 @@ def test_a_way_to_learn_that_waited_is_dropped_when_it_has_to_learn_first(t, c):
     book = discovery_book()
     for s in book.spots("untalked"):
         book.cross_off("untalked", s)
-    v = everyone(view(levels=(5,) * 4, torches=30), geared=True)
+    v = everyone(view(levels=(5,) * 4, torches=30), armed=True, armoured=True)
     p = Planner(t, c)
     p.now(v, book)
     while ways(p) != ["touch_kings", "ask_lord_british", "hunt"]:
@@ -521,7 +528,7 @@ def test_a_dying_party_with_the_fee_pays_the_healer(t, c):
     book = fill.everything()
     for s in book.spots("fountain:heal"):
         book.cross_off("fountain:heal", s)
-    v = everyone(view(levels=(5,) * 4, gold=462), hp=100, max_hp=850, food=10, geared=True)
+    v = everyone(view(levels=(5,) * 4, gold=462), hp=100, max_hp=850, food=10, armed=True, armoured=True)
     v = replace(v, at=book.spots("healer")[0])
     assert Planner(t, c).now(v, book).way == "pay_heal"
 
@@ -529,7 +536,7 @@ def test_a_dying_party_with_the_fee_pays_the_healer(t, c):
 def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     """At level 25 it hunted for 30,000 steps, as it never held enough to
     pack for a full raid: 400 food and ten torches."""
-    v = everyone(view(levels=(25,) * 4, torches=0, gold=70), food=50, geared=True, marks=frozenset(MARKS), stats_short=10)
+    v = everyone(view(levels=(25,) * 4, torches=0, gold=70), food=50, armed=True, armoured=True, marks=frozenset(MARKS), stats_short=10)
     book = fill.everything()
     for s in book.spots("pub"):
         book.cross_off("pub", s)
@@ -539,13 +546,14 @@ def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     assert p.now(v, book) and "raid_short" in ways(p)
 
 
-def near_death(level, food, gold, poisoned=False, dead=(1, 3), mp=0, cures=False, spares=False):
-    """Who lives has 1 HP; the first is the Cleric, with ``mp`` and, if the
-    party has any, the spare gear. The dead carry nothing."""
+def near_death(level, food, gold, poisoned=False, dead=(1, 3), mp=0, cures=False, spares=frozenset()):
+    """Who lives has 1 HP; the first is the Cleric, with ``mp``. The dead
+    carry nothing."""
     v = view(levels=(level,) * 4, dead=dead, gold=gold, at=Spot(0, 45, 18))
-    v = everyone(v, max_hp=100 * level + 50, food=food, geared=True, max_mp=40)
+    v = everyone(v, max_hp=100 * level + 50, food=food, armed=True, armoured=True, max_mp=40)
     members = [replace(m, hp=1 if m.alive else 0, poisoned=poisoned and m.alive, mp=0, food=food * m.alive) for m in v.members]
-    return replace(v, members=(replace(members[0], mp=mp, can_heal=True, can_cure=cures, spares=spares), *members[1:]))
+    healer = replace(members[0], mp=mp, can_heal=True, can_cure=cures)
+    return replace(v, members=(healer, *members[1:]), spares=spares)
 
 
 @pytest.mark.parametrize("level", (5, 9, 25))
@@ -586,14 +594,14 @@ def test_the_cure_in_hand_goes_before_a_hunt(t, c, level, food, heals, first, th
 def test_who_can_cast_neither_hunts_nor_sells_near_death(t, c, walkthrough, cures):
     """Not for a ration or so either, with gear to sell."""
     for level, food, gold, dead, poisoned, spares in product(
-        (1, 5, 9, 25), (0, 24, 40), (0, 10, 99, 200), ((), (1, 3), (1, 2, 3)), (True, False), (True, False)
+        (1, 5, 9, 25), (0, 24, 40), (0, 10, 99, 200), ((), (1, 3), (1, 2, 3)), (True, False), (SPARE, frozenset())
     ):
         e = Planner(t, c).now(
             near_death(level, food, gold, poisoned, dead, mp=40, cures=cures, spares=spares),
             no_fountains() if walkthrough else discovery_book(),
         )
         assert e.emergency in ("dying", "poisoned") and e.out, (level, food, gold, dead)
-        assert e.way not in ("hunt", "hunt_hurt", "sell", "sell_hurt"), (level, food, gold, dead)
+        assert e.way not in ("hunt", "hunt_hurt", "sell_weapons", "sell_weapons_hurt"), (level, food, gold, dead)
 
 
 @pytest.mark.parametrize("level", (1, 5, 9, 25))
@@ -602,19 +610,19 @@ def test_who_can_cast_neither_hunts_nor_sells_near_death(t, c, walkthrough, cure
 def test_the_stranded_sell_what_they_can_before_they_hunt(t, c, level, food, gold, poisoned):
     """No magic, not the gold for a rest, and gear to sell. The gear gone, or
     none to begin with, there is the hunt."""
-    v, book = near_death(level, food, gold, poisoned, spares=True), no_fountains()
+    v, book = near_death(level, food, gold, poisoned, spares=SPARE), no_fountains()
     p = Planner(t, c)
-    assert p.now(v, book).way == "sell_hurt" and p.errands[0].emergency == "dying"
-    sold = replace(v, members=tuple(replace(m, spares=False) for m in v.members))
+    assert p.now(v, book).way == "sell_weapons_hurt" and p.errands[0].emergency == "dying"
+    sold = replace(v, spares=frozenset())
     p.over("done", sold, book, 100)
     assert p.now(sold, book).way == Planner(t, c).now(sold, book).way == "hunt_hurt"
 
 
 def test_a_sale_that_fails_near_death_leaves_the_hunt(t, c):
-    v, book, p, done = near_death(5, 0, 0, spares=True), no_fountains(), Planner(t, c), []
+    v, book, p, done = near_death(5, 0, 0, spares=SPARE), no_fountains(), Planner(t, c), []
     while "hunt" not in done:
         e = p.now(v, book)
-        assert e.way in ("sell_hurt", "hunt") and len(done) < 20, done
+        assert e.way in ("sell_weapons_hurt", "hunt") and len(done) < 20, done
         done.append(e.way)
         v = replace(v, at=e.spot or v.at)
         p.over("failed", v, book, 10)
@@ -622,15 +630,15 @@ def test_a_sale_that_fails_near_death_leaves_the_hunt(t, c):
 
 def test_not_near_death_gear_is_sold_as_before(t, c, full):
     """Dear, and never shut to a party with something to sell."""
-    for hp, spares, is_open in ((38, True, True), (150, True, True), (37, True, False), (150, False, False)):
-        v = everyone(view(hp=(hp,) * 4), spares=spares)
+    for hp, spares, is_open in ((38, SPARE, True), (150, SPARE, True), (37, SPARE, False), (150, frozenset(), False)):
+        v = view(hp=(hp,) * 4, spares=spares)
         p = Planner(t, c)
         p.now(v, full)
-        plan = p._plan(t.ways["sell"], Ask("gold", 50), frozenset(), 0)
+        plan = p._plan(t.ways["sell_weapons"], Ask("gold", 50), frozenset(), 0)
         assert (plan is not None and not plan.needs) == is_open, (hp, spares)
-        assert p._plan(t.ways["sell_hurt"], Ask("gold", 50), frozenset(), 0) is None
+        assert p._plan(t.ways["sell_weapons_hurt"], Ask("gold", 50), frozenset(), 0) is None
         if is_open:
-            assert plan.cost == 50 * p._steps(t.ways["sell"], plan.spot)
+            assert plan.cost == 50 * p._steps(t.ways["sell_weapons"], plan.spot)
 
 
 @pytest.mark.parametrize("walkthrough", (True, False))
@@ -669,7 +677,7 @@ def test_the_healer_is_one_visit_and_a_fee_for_each(t, c, hurt):
     p.now(v, book)
     plan = p._plan(t.ways["pay_heal"], Ask("hp", 70, "living"), frozenset(), 200)
     visit = min(c.travel(v.at, s) for s in book.spots("healer")) + c.do("town", 25)
-    assert plan.cost == visit + c.gold_steps(200 * hurt, 25)
+    assert plan.cost == visit + c.gold_steps(200 * hurt - 200, 25)  # what is in hand is free
     assert (plan.shop, plan.gold) == ([], 200)
 
 
@@ -810,7 +818,7 @@ def test_only_the_failed_spot_rests(p, full):
     first = e.spot
     p.over("failed", v, full, 10)
     e = p.now(v, full)
-    assert e.way == "buy_gear" and e.spot != first
+    assert e.way == "buy_weapons" and e.spot != first
 
 
 def test_a_hunt_that_failed_beside_a_healer_rests_there(p, full):
@@ -846,13 +854,13 @@ def test_a_waiting_errand_whose_way_has_closed_fails(t, c, full):
     p = Planner(replace(t, needs={**t.needs, "gold": gold}), c)
     v = replace(grown(level=6, marks=(), torches=10), members=view(levels=(6,) * 4).members)
     p.now(v, full)
-    assert ways(p) == ["buy_gear", "raid"]
+    assert ways(p) == ["buy_weapons", "raid"]
     p.over("failed", v, full, 10)
     for _ in range(6):  # the other dungeons
         assert p.now(v, full).way == "raid"
         p.over("failed", v, full, 10)
     e = p.now(v, full)
-    assert "buy_gear" not in ways(p) and e.way == "hunt"
+    assert "buy_weapons" not in ways(p) and e.way == "hunt"
 
 
 def test_with_every_way_resting_there_is_still_a_hunt(p):
@@ -951,12 +959,12 @@ def test_an_errand_keeps_the_place_it_was_given(p, full):
     """A nearer shop is no reason to change it."""
     v = view(gold=0)
     p.now(v, full)
-    assert ways(p) == ["buy_gear", "hunt"]
+    assert ways(p) == ["buy_weapons", "hunt"]
     shop = p.errands[0].spot
     far = replace(v, gold=400, at=Spot(0, *p.costs.gate(Spot(8, 0, 0))))
     p.over("done", far, full, 100)
     e = p.now(far, full)
-    assert (e.way, e.spot) == ("buy_gear", shop)
+    assert (e.way, e.spot) == ("buy_weapons", shop)
     assert Planner(p.tree, p.costs).now(far, full).spot != shop
 
 
@@ -977,7 +985,7 @@ def test_an_emergency_looks_for_no_place_among_the_errands_it_interrupted(p, ful
     """Gear was to be bought in a town with a grocer; the party is at Yew's."""
     p.now(view(), full)
     town = p.errands[0].spot.map_id
-    assert ways(p) == ["buy_gear", "hunt"] and town in services.GROCERS and town != YEW
+    assert ways(p) == ["buy_weapons", "hunt"] and town in services.GROCERS and town != YEW
     e = p.now(view(food=(10,) * 4, gold=1000, at=Spot(0, 34, 16)), full)
     assert (e.way, e.spot.map_id) == ("grocer", YEW)
 
@@ -997,7 +1005,7 @@ def test_steps_counted_on_an_errand_that_waits_cannot_hold_the_party_up(t, c, fu
     within what it had from afar, and over what it has at its door."""
     p, v = Capped(t, c), view()
     p.now(v, full)
-    assert ways(p) == ["buy_gear", "hunt"]
+    assert ways(p) == ["buy_weapons", "hunt"]
     waiting = p.errands[0]
     first = waiting.spot
     near = replace(v, gold=400, at=Spot(0, *c.gate(first)))
@@ -1005,7 +1013,7 @@ def test_steps_counted_on_an_errand_that_waits_cannot_hold_the_party_up(t, c, fu
     p.tick(waiting.budget)
     e = p.now(near, full)
     assert waiting.out and waiting.spent > waiting.budget
-    assert (e.way, e.spent) == ("buy_gear", 0) and e.spot != first
+    assert (e.way, e.spent) == ("buy_weapons", 0) and e.spot != first
 
 
 # --- emergencies ------------------------------------------------------------------
@@ -1151,7 +1159,7 @@ def test_an_emergency_with_no_way_open_is_passed_over(t, c, full):
     """The party carries on rather than stand there."""
     p = Planner(replace(t, needs={**t.needs, "cured": replace(t.needs["cured"], ways=("cast_cure",))}), c)
     e = p.now(poisoned(view(gold=600)), full)
-    assert (e.way, e.emergency) == ("buy_gear", None)
+    assert (e.way, e.emergency) == ("buy_weapons", None)
 
 
 # --- saving -------------------------------------------------------------------------
@@ -1210,13 +1218,184 @@ def test_nothing_known_means_finding_out(p, t):
 
 def test_what_is_found_out_is_used_at_once(p):
     v, book = view(levels=(3,) * 4, gold=600), discovery_book()
-    assert p.now(v, book).need == "learn" and ways(p)[0] == "buy_gear"
+    assert p.now(v, book).need == "learn" and ways(p)[0] == "buy_weapons"
     assert p.errands[0].spot is None
     shop = Spot(3, 39, 19)
     book.add("weapons", shop)
     p.over("done", v, book, 100)
     e = p.now(v, book)
-    assert (ways(p), e.spot, e.out) == (["buy_gear"], shop, True)
+    assert (ways(p), e.spot, e.out) == (["buy_weapons"], shop, True)
+
+
+# --- what the hands taught -----------------------------------------------------------------
+# The positions are from docs/analysis/hands-what-was-forgotten.md.
+
+
+@pytest.mark.parametrize("level", (1, 5, 12, 20))
+@pytest.mark.parametrize("torches", (0, 10))
+@pytest.mark.parametrize("hurt", (1, 2))
+def test_at_the_healers_counter_the_party_is_cured_then_healed_there(p, full, level, torches, hurt):
+    """It walked off to a fountain, or to the guild for torches, with someone
+    at 20 percent and 6,000 gold in hand."""
+    healer = next(s for s in full.spots("healer") if s.map_id == YEW)
+    whole = 100 * level + 50
+    v = view(levels=(level,) * 4, hp=(whole,) * 4, gold=6000, torches=torches, at=healer)
+    v = everyone(v, max_hp=whole, armed=True, armoured=True)
+    low = [replace(m, hp=whole // 5) for m in v.members[:hurt]]
+    v = replace(v, members=(*low, *v.members[hurt:3], replace(v.members[3], poisoned=True)))
+    for way in ("pay_cure", "pay_heal"):
+        e = p.now(v, full)
+        assert (e.way, e.spot, e.out, e.emergency) == (way, healer, True, "dying")
+        v = outcome(e, v, p.tree, p.costs)
+        p.over("done", v, full, 10)
+    assert p.now(v, full).emergency is None
+
+
+def test_gold_in_hand_is_free_to_an_emergency_and_to_nothing_else(p, t, c):
+    v, book = near_death(25, food=40, gold=500, dead=()), no_fountains()
+    p.now(v, book)
+    fees = c.gold_steps(800 - 500, 25)
+    plan = p._plan(t.ways["pay_heal"], Ask("hp", 70, "living"), frozenset(), 500)
+    assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + fees
+    p = Planner(t, c)
+    v = grown(level=25, gold=500, torches=0)
+    p.now(v, book)
+    plan = p._plan(t.ways["buy_torches"], Ask("torches", 10), frozenset(), 500)
+    assert plan.cost == p._steps(t.ways["buy_torches"], plan.spot) + c.gold_steps(60, 25)
+
+
+def test_no_second_visit_to_the_town_the_party_is_in(p, t, c, full):
+    healer = full.spots("healer")[0]
+    for at, key in ((healer, "here"), (Spot(0, *c.gate(healer)), "town")):
+        p.now(view(at=at), full)
+        assert p._steps(t.ways["pay_heal"], healer) == c.travel(at, healer) + c.do(key, 1)
+    inside = Spot(PERINIAN, 1, 1)  # a raid from inside a dungeon is a raid
+    p.now(view(at=inside), full)
+    assert p._steps(t.ways["touch_kings"], inside) == c.do("mark", 1)
+
+
+def test_lord_british_has_no_counter(p, t, c, full):
+    """He raises who has earned it, and the next level takes a hunt. With his
+    visits cheap, hungry parties sought the third level, to go exploring for a
+    grocer, and starved beside Britain with 1,700 gold."""
+    throne = full.spots("lord_british")[0]
+    p.now(view(at=throne), full)
+    assert p._steps(t.ways["see_lord_british"], throne) == c.do("town", 1)
+    v = everyone(view(levels=(1, 1, 1, 2), food=(24,) * 4, gold=1504, at=throne), armed=True, armoured=True)
+    v = replace(v, members=(*v.members[:2], replace(v.members[2], ready_to_rise=True), v.members[3]))
+    book = discovery_book()
+    book.add("untalked", book.spots("town")[0])
+    assert p.now(v, book).way == "talk" and p.errands[-1].emergency == "starving"
+
+
+def test_a_new_party_readies_its_gear_before_anything(p, full):
+    v = view_of(batch.build_party(), Spot(0, 44, 20))
+    assert not v.kitted and v.gold
+    e = p.now(v, full)
+    assert (e.way, e.spot, e.out) == ("ready", None, True)
+    v = replace(outcome(e, v, p.tree, p.costs), members=everyone(v, armed=True, armoured=True).members)
+    p.over("done", v, full, 1)
+    assert p.now(v, full).way == "hunt"
+
+
+def test_better_gear_is_readied_before_any_is_bought_or_sold(p, t, full):
+    v = view(kitted=False, gold=600, spares=frozenset({"weapons", "armour"}))
+    p.now(v, full)
+    for way, ask in (
+        ("buy_weapons", Ask("armed")), ("buy_armour", Ask("armoured")),
+        ("sell_weapons", Ask("gold", 1000)), ("sell_armour", Ask("gold", 1000)),
+    ):  # fmt: skip
+        assert [plan.way for _, plan in p._plan(t.ways[way], ask, frozenset(), 600).needs] == ["ready"]
+
+
+@pytest.mark.parametrize("gold, way", ((499, "pay_heal_poor"), (700, "pay_raise")))
+def test_at_the_healers_the_dead_are_raised_before_the_hurt_are_healed(p, full, gold, way):
+    """The raised have no hit points. But who cannot pay for a raising is not
+    kept from being healed."""
+    healer = next(s for s in full.spots("healer") if s.map_id == YEW)
+    v = everyone(view(dead=(1,), hp=(150, 0, 150, 30), gold=gold, food=(25,) * 4, at=healer), armed=True, armoured=True)
+    e = p.now(v, full)
+    assert (e.way, e.spot, e.emergency) == (way, healer, "dying")
+
+
+@pytest.mark.parametrize("gold, way, amount", ((74, "hunt", 75), (75, "buy_armour", 1)))
+def test_one_cloth_short_asks_for_the_price_of_one(p, full, gold, way, amount):
+    v = everyone(view(gold=gold), armed=True, armoured=True)
+    v = replace(v, members=(replace(v.members[0], armoured=False), *v.members[1:]))
+    e = p.now(v, full)
+    assert (p.errands[0].way, e.way, e.amount) == ("buy_armour", way, amount)
+    assert p.errands[0].set_aside == 75
+
+
+def test_the_dead_are_bought_no_gear(p, full):
+    """They cannot put it on, and the party would be back for it for good."""
+    v = everyone(view(dead=(0,), gold=0), armed=True, armoured=True)
+    p.now(v, full)
+    assert not {"buy_weapons", "buy_armour"} & set(ways(p))
+
+
+def test_near_death_a_spare_cloth_is_sold_once_to_who_buys_it(t, c):
+    v, book, p = near_death(5, 0, 0, spares=frozenset({"armour"})), no_fountains(), Planner(t, c)
+    e = p.now(v, book)
+    assert (e.way, e.emergency) == ("sell_armour_hurt", "dying") and e.spot in book.spots("armour")
+    v = outcome(e, v, t, c)
+    p.over("done", v, book, 100)
+    assert p.now(v, book).way == "hunt_hurt"
+
+
+def test_the_dead_are_fed_and_then_raised(p, full):
+    v = everyone(view(dead=(1,), gold=600), armed=True, armoured=True)
+    v = replace(v, members=tuple(replace(m, food=150 * m.alive) for m in v.members))
+    v, taken = play(p, v, full, 1)
+    assert taken == ["feed_dead"] and [m.food for m in v.members] == [113, 113, 112, 112]
+    assert p.now(v, full).way == "pay_raise"
+
+
+def test_the_gold_comes_before_the_dead_are_fed(p, full):
+    """The living eat on while they earn it."""
+    v = everyone(view(dead=(1,), gold=499), armed=True, armoured=True)
+    v = replace(v, members=tuple(replace(m, food=150 * m.alive) for m in v.members))
+    assert p.now(v, full).way == "hunt"
+
+
+@pytest.mark.parametrize("dead", ((1,), (1, 2), (1, 2, 3)))
+@pytest.mark.parametrize("food", (0, 10, 24, 30, 50, 60, 100))
+def test_food_does_not_go_to_the_dead_and_back(p, full, dead, food):
+    """What they are given may leave the living starving, who take it back."""
+    v = everyone(view(dead=dead, gold=3000), armed=True, armoured=True, food=food)
+    v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
+    taken = []
+    while not all(m.alive for m in v.members):
+        assert len(taken) < 6, taken
+        v, (way,) = play(p, v, full, 1)
+        taken.append(way)
+    assert taken.count("feed_dead") <= 1
+
+
+def test_the_poisoned_need_ten_points_less(p, t, full):
+    """The poison takes a hit point again before the others are served, so the
+    hands heal no one for less."""
+    hp = t.needs["hp"].test
+    for percent, ill, enough in ((91, True, True), (90, True, True), (89, True, False), (91, False, False), (100, False, True)):
+        v = everyone(view(hp=(percent,) * 4), max_hp=100, poisoned=ill)
+        assert measure(v, hp) == enough, (percent, ill)
+        patient = SimpleNamespace(hp=percent, max_hp=100, alive=True, status="poisoned" if ill else "good")
+        assert (not hurt(patient, 100)) == enough, (percent, ill)  # the hands say the same
+    # But no nearer to death for it.
+    v = everyone(view(hp=(20,) * 4, gold=1000), max_hp=100, poisoned=True)
+    assert p.now(v, full).emergency == "dying"
+
+
+@pytest.mark.parametrize("purses, way", (((100, 0, 0, 0), "bribe"), ((99, 99, 99, 99), "wait"), ((20, 500, 20, 20), "wait")))
+def test_a_bribe_comes_out_of_one_living_purse(p, t, c, full, purses, way):
+    """Gold on the dead is no help: in the time it takes to collect it, the
+    guards had killed all ten parties."""
+    v = everyone(view(dead=(1,), gold=sum(purses), signals=frozenset({"shut_in"})), armed=True, armoured=True)
+    v = replace(v, members=tuple(replace(m, gold=g) for m, g in zip(v.members, purses)))
+    assert p.now(v, full).way == "wait"
+    p.over("failed", v, full, 0)
+    e = p.now(v, full)
+    assert (e.way == "bribe") == (way == "bribe"), e
 
 
 # --- saying why ----------------------------------------------------------------------------
@@ -1232,7 +1411,7 @@ def test_why_names_every_errand_that_waits(p, full):
     p.now(v, full)
     assert p.why() == "Hunting near a town, to earn gold, to raise the dead"
     p = Planner(p.tree, p.costs)
-    p.now(everyone(view(), geared=True), full)
+    p.now(everyone(view(), armed=True, armoured=True), full)
     assert p.why() == "Hunting near a town, for experience, for a higher level"
 
 
@@ -1300,7 +1479,7 @@ def test_a_shop_not_known_is_not_paid_for_with_the_food_money(t, c, full, gold, 
     book.add("pub", Spot(3, 17, 16))
     for kind in ("rod:kings", "grocer"):
         book.add(kind, full.spots(kind)[0])
-    v = everyone(view(levels=(5,) * 4, gold=gold, food=(food,) * 4), geared=True)
+    v = everyone(view(levels=(5,) * 4, gold=gold, food=(food,) * 4), armed=True, armoured=True)
     p = Capped(t, c)
     for _ in range(12):
         assert p.now(v, book).out
@@ -1315,7 +1494,7 @@ def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
     book.add("pub", Spot(3, 17, 16))
     for kind in ("rod:kings", "grocer"):
         book.add(kind, full.spots(kind)[0])
-    v = everyone(view(levels=(5,) * 4, gold=249, food=(90,) * 4), geared=True)
+    v = everyone(view(levels=(5,) * 4, gold=249, food=(90,) * 4), armed=True, armoured=True)
     p.tree = replace(p.tree, needs={**p.tree.needs, "learn": replace(p.tree.needs["learn"], ways=("pub_line",))})
     e = p.now(v, book)
     assert (e.need, e.amount, ways(p)[0]) == ("gold", 250, "touch_kings")
@@ -1340,7 +1519,7 @@ def _random_start(r, full):
     level = r.choice((3, 5, 5, 5, 6, 9, 12))
     v = view(levels=(level,) * 4, gold=r.randrange(0, 1000, 20), food=(r.choice((40, 60, 90, 120)),) * 4)
     v = replace(v, torches=r.choice((0, 0, 5, 30)), ship=r.random() < 0.3)
-    return everyone(v, geared=r.random() < 0.8, marks=frozenset({"kings"} if level > 5 else ())), book
+    return everyone(v, armed=r.random() < 0.8, armoured=r.random() < 0.8, marks=frozenset({"kings"} if level > 5 else ())), book
 
 
 @pytest.mark.parametrize("seeds", [range(n, n + 100) for n in range(100, 500, 100)], ids=lambda s: str(s[0]))
@@ -1486,10 +1665,10 @@ def _work_out(p, v, book, ask, path, gold, seen):
             continue
         outings = max(1, math.ceil(short_of / brings)) if counted else 1
         fee = price
-        if name == "pay_heal":  # one visit, and so much for everyone it heals
+        if name.startswith("pay_heal"):  # one visit, and so much for everyone it heals
             bar = p.tree.test_of(ask).at_least
             outings, fee = 1, price * sum(m.alive and 100 * m.hp // m.max_hp < bar for m in v.members)
-        own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(fee, level)
+        own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(fee - p._free, level)
         cost = own + sum(f[0] for _, f in found)
         if best is None or cost < best[0]:
             gates = sum(f[1] for a, f in found if a == Ask("learn") or a in way.needs)
@@ -1518,7 +1697,7 @@ def test_remembering_and_cutting_short_change_no_choice(t, c, position, which):
 
 
 def test_a_hunt_for_lord_british_is_outside_his_castle(p, full):
-    v = everyone(view(at=full.spots("lord_british")[0]), geared=True)
+    v = everyone(view(at=full.spots("lord_british")[0]), armed=True, armoured=True)
     e = p.now(v, full)
     assert ways(p) == ["see_lord_british", "hunt"]
     assert p.errands[0].spot.map_id != 0 and e.spot in full.spots("town")
@@ -1590,7 +1769,7 @@ def test_a_party_cut_off_with_someone_dead_gets_to_a_healer(p, full, at, ashes):
     """No ship and no gold, on an isle or in Ambrosia: it earns the gold on
     the spot and captures a ship, and only the ship for the healer. It hunted
     by the same town for ever, where it could not get to."""
-    v = everyone(view(levels=(9,) * 4, dead=(0,), at=at), geared=True, marks=frozenset(("kings",)))
+    v = everyone(view(levels=(9,) * 4, dead=(0,), at=at), armed=True, armoured=True, marks=frozenset(("kings",)))
     v = replace(v, members=(replace(v.members[0], ashes=ashes), *v.members[1:]))
     done = []
     while not (v.ship and done[-1][0].startswith("pay_")):

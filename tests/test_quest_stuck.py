@@ -129,12 +129,12 @@ def ways(log: list[Turn]) -> list[str]:
 def veteran(level=12, **kw) -> View:
     """Has the Marks and the Exotics; wants the stats next."""
     v = view(levels=(level,) * 4, hp=(1200,) * 4, **{"torches": 30, "keys": 8, **kw})
-    return everyone(v, max_hp=1200, geared=True, marks=frozenset(MARKS), exotics=True, stats_short=10)
+    return everyone(v, max_hp=1200, armed=True, armoured=True, marks=frozenset(MARKS), exotics=True, stats_short=10)
 
 
 def novice(level=9, **kw) -> View:
     """Has the Mark of Kings; wants the Exotics, then the other Marks."""
-    return everyone(view(levels=(level,) * 4, **{"torches": 30, **kw}), geared=True, marks=frozenset({"kings"}))
+    return everyone(view(levels=(level,) * 4, **{"torches": 30, **kw}), armed=True, armoured=True, marks=frozenset({"kings"}))
 
 
 @pytest.fixture
@@ -316,7 +316,7 @@ def test_healer_and_dig_site(p, full, well, hp):
     # Then it hunts beside a healer for what the dead cost, one by one.
     raised = len(log) - ways(log)[::-1].index("pay_raise")
     for turn in log[cured:raised]:
-        assert turn.way in ("pay_cure", "hunt", "pay_raise", "grocer", "rest", "pay_heal", "fountain", "share_food"), turn
+        assert turn.way in ("pay_cure", "hunt", "pay_raise", "grocer", "rest", "rest_heal", "pay_heal", "pay_heal_poor", "fountain", "share_food", "feed_dead"), turn
         assert turn.way != "hunt" or p.costs.gate(turn.spot) in healers
     for turn in log:
         assert turn.way not in ("fountain", "cure_fountain") or all(m.alive for m in turn.before.members)

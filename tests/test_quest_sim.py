@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from py_exodus.autoplay import discovery
-from py_exodus.constants import Status, WeaponType
+from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.quest import fill, sim
 from py_exodus.quest.costs import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
@@ -30,6 +30,13 @@ def finish(outing, game):
             game.clock += next(outing)
         except StopIteration as end:
             return end.value
+
+
+def kitted_game(seed, discovering=False):
+    """A new party that has readied its gear."""
+    g = sim.Game(seed, discovering)
+    finish(g.outing(errand("ready", "kitted")), g)
+    return g
 
 
 def errand(way, need, spot=None, **kw):
@@ -409,9 +416,9 @@ def test_a_rest_that_helps_nobody_has_failed():
 
 def test_a_grocer_sells_the_stock_to_a_party_with_gold_to_spare():
     """Up to 150 each, after what was asked for; but not with the gold that
-    a waiting errand has set aside."""
+    a waiting errand has set aside, nor with the 500 kept for a raising."""
     grocer = sim.world().book.spots("grocer")[0]
-    for gold, aside, food in ((2000, 0, 150), (2000, 1900, 50), (2000, 1600, 100), (100, 0, 25), (300, 0, 75)):
+    for gold, aside, food in ((2000, 0, 150), (2000, 1400, 50), (2000, 1100, 100), (600, 0, 50), (800, 0, 75), (100, 0, 25)):
         g = sim.Game(0, False)
         g.at, g.party.gold = grocer, gold
         waiting = errand("ambrosia_stats", "stats", set_aside=aside)
@@ -574,7 +581,7 @@ def test_a_town_with_only_a_shop_behind_its_doors_is_locked_too(monkeypatch):
 def test_what_is_over_is_not_interrupted():
     """A hunt whose last fight poisoned someone was "interrupted", and the
     party went back to it afterwards, to do nothing: two hunts at one step."""
-    g = sim.Game(0, False)
+    g = kitted_game(0)
     e = g.planner.now(g.view(), g.book)
     assert e.way == "hunt"
     g.at = e.spot
@@ -603,7 +610,7 @@ def test_a_party_near_death_heals_or_finds_the_means_to(mode):
     of the party dead, went to sell gear it did not have until it died."""
     for seed in range(10):
         for stranded in (False, True):
-            g = sim.Game(seed, mode)
+            g = kitted_game(seed, mode)
             for m in g.party.members:
                 m.level, m.max_hp, m.hp, m.food = 25, 2550, 1, 0 if stranded else 40
             for i in (1, 2, 3) if stranded else (1, 3):
@@ -638,19 +645,55 @@ def test_a_party_near_death_casts_what_it_can_before_it_hunts():
 def test_a_party_near_death_sells_before_it_hunts():
     """No magic and no gold. Gear on the dead is out of reach: they cannot
     trade."""
-    for whose, first in ((0, "sell_hurt"), (1, "hunt_hurt")):
-        g = sim.Game(0, False)
+    for whose, first in ((0, "sell_weapons_hurt"), (1, "hunt_hurt")):
+        g = kitted_game(0)
         for i, m in enumerate(g.party.members):
             m.level, m.max_hp, m.hp, m.food, m.mp = 25, 2550, 600, 0, 0  # enough for a while
-            m.weapons.clear(), m.armors.clear()
+            m.weapon = WeaponType.EXOTIC
             if i in (1, 3):
                 m.hp, m.status = 0, Status.DEAD
-        g.party.members[whose].weapons[WeaponType.BOW] = 1
+        g.party.members[whose].weapons[WeaponType.DAGGER] = 1
         g.party.gold, g.at = 0, Spot(SOSARIA, 45, 18)
         assert g.play(1).lines[0].way == first
-        assert g.party.members[1].weapons.get(WeaponType.BOW, 0) == whose
+        assert g.party.members[1].weapons.get(WeaponType.DAGGER, 0) == whose
         if not whose:
-            assert not g.party.members[0].weapons[WeaponType.BOW]
+            assert not g.party.members[0].weapons[WeaponType.DAGGER]
+
+
+def test_a_new_party_readies_its_gear_first():
+    g = sim.Game(0, False)
+    assert {(m.weapon, m.armor) for m in g.party.members} == {(WeaponType.NONE, ArmorType.NONE)}
+    log = g.play(1)
+    assert (log.lines[0].way, log.lines[0].result) == ("ready", "done")
+    assert {(m.weapon, m.armor) for m in g.party.members} == {(WeaponType.DAGGER, ArmorType.CLOTH)}
+
+
+def test_each_smith_arms_the_bare_and_buys_his_own_kind():
+    for smith, buys, need in (("weapons", "buy_weapons", "armed"), ("armour", "buy_armour", "armoured")):
+        g = sim.Game(0, False)
+        shop, (a, b, *_) = sim.world().book.spots(smith)[0], g.party.members
+        for m in g.party.members:
+            m.weapon, m.armor = WeaponType.DAGGER, ArmorType.CLOTH
+            m.weapons, m.armors = {}, {}
+        a.weapon, a.armor, g.at, g.party.gold = WeaponType.NONE, ArmorType.NONE, shop, 100
+        assert finish(g.outing(errand(buys, need, shop, amount=1)), g) == "done"
+        assert (a.weapon, a.armor) == ((WeaponType.DAGGER, ArmorType.NONE) if smith == "weapons" else (WeaponType.NONE, ArmorType.CLOTH))
+        assert g.party.gold == (95 if smith == "weapons" else 25)
+        b.weapons[WeaponType.DAGGER] = b.weapons[WeaponType.SWORD_P2] = b.armors[ArmorType.CLOTH] = 1
+        g.party.gold = 0
+        assert finish(g.outing(errand(f"sell_{smith}", "gold", shop)), g) == "done"
+        assert g.party.gold == (5 if smith == "weapons" else 75)
+        assert b.weapons[WeaponType.SWORD_P2] == 1  # no smith deals in it
+
+
+def test_the_dead_are_handed_food_before_they_are_raised():
+    g = sim.Game(0, False)
+    for m in g.party.members:
+        m.food = 100
+    dead = g.party.members[1]
+    dead.hp, dead.status, dead.food = 0, Status.DEAD, 0
+    assert finish(g.outing(errand("feed_dead", "fed_dead")), g) == "done"
+    assert [m.food for m in g.party.members] == [75] * 4
 
 
 def test_nothing_in_a_game_is_kept_by_an_address():

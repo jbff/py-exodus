@@ -3,7 +3,9 @@
  "root": "win",
  "needs": {
   "win": {"label": "the fall of Exodus", "sort": "earned", "test": ["done:win"], "ways": ["enter_castle"]},
-  "geared": {"label": "a weapon and armour for everyone", "sort": "earned", "test": ["geared", 1, "everyone"], "ways": ["buy_gear"]},
+  "kitted": {"label": "the best gear in use", "sort": "earned", "test": ["kitted"], "ways": ["ready"]},
+  "armed": {"label": "a weapon for everyone", "sort": "earned", "test": ["armed", 1, "living"], "ways": ["buy_weapons"]},
+  "armoured": {"label": "armour for everyone", "sort": "earned", "test": ["armoured", 1, "living"], "ways": ["buy_armour"]},
   "level": {"label": "a higher level", "sort": "earned", "test": ["level", 25, "everyone"], "ways": ["see_lord_british"]},
   "risen": {"label": "the levels it has earned", "sort": "earned", "test": ["risen", 1, "all_but_one"], "ways": ["see_lord_british"]},
   "top_level": {"label": "the highest level", "sort": "earned", "test": ["level", 25, "everyone"], "ways": ["rise"]},
@@ -29,7 +31,7 @@
   "alive": {"label": "to raise the dead", "sort": "packed", "test": ["alive", 1, "everyone"], "ways": ["cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail"]},
   "body": {"label": "someone a resurrection can raise", "sort": "earned", "test": ["body", 1, "any"], "ways": []},
   "cured": {"label": "to cure poison", "sort": "packed", "test": ["cured", 1, "living"], "ways": ["cure_fountain", "cast_cure", "pay_cure"]},
-  "hp": {"label": "to heal", "sort": "packed", "test": ["hp_pct", 100, "living"], "counted": "healed", "ways": ["fountain", "cast_heal", "rest_heal", "pay_heal"]},
+  "hp": {"label": "to heal", "sort": "packed", "test": ["heal_pct", 100, "living"], "counted": "healed", "ways": ["fountain", "cast_heal", "rest_heal", "pay_heal", "pay_heal_poor"]},
   "heal_mp": {"label": "to have the magic to heal", "sort": "packed", "test": ["heal_mp", 10, "any"], "ways": ["rest"]},
   "cure_mp": {"label": "to have the magic to cure", "sort": "packed", "test": ["cure_mp", 35, "any"], "ways": ["rest"]},
   "raise_mp": {"label": "to have the magic to raise the dead", "sort": "packed", "test": ["raise_mp", 65, "any"], "ways": ["rest"]},
@@ -38,21 +40,26 @@
   "food": {"label": "to stock up on food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
   "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
+  "fed_dead": {"label": "to feed the dead before they are raised", "sort": "packed", "test": ["fed_dead"], "ways": ["feed_dead"]},
+  "too_poor": {"label": "too little gold to raise anyone", "sort": "earned", "test": ["too_poor"], "ways": []},
+  "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", 25, "living"], "ways": []},
   "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded"], "ways": []},
-  "spares": {"label": "spare gear to sell", "sort": "earned", "test": ["spares"], "ways": []},
+  "spare_weapons": {"label": "spare weapons to sell", "sort": "earned", "test": ["spares:weapons"], "ways": []},
+  "spare_armour": {"label": "spare armour to sell", "sort": "earned", "test": ["spares:armour"], "ways": []},
   "sold_out": {"label": "no spare gear left", "sort": "earned", "test": ["sold_out"], "ways": []},
+  "purse": {"label": "a member with a bribe in their own purse", "sort": "earned", "test": ["purse", 100, "any"], "ways": []},
   "in_last_castle": {"label": "a party inside the Castle of Death", "sort": "earned", "test": ["in_map:2"], "ways": []},
   "out_of_last_castle": {"label": "a party outside the Castle of Death", "sort": "earned", "test": ["off_map:2"], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
-  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "sell", "sell_hurt"]},
+  "gold": {"label": "to earn gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "sell_weapons", "sell_armour", "sell_weapons_hurt", "sell_armour_hurt"]},
   "learn": {"label": "to find out more", "sort": "learned", "test": null, "ways": ["talk", "talk_locked", "pub_line", "oracle_line", "ask_lord_british", "pray", "explore", "explore_sea", "search_dungeon", "search_depths", "dawn_wizard"]}
  },
  "ways": {
   "hunt": {
    "label": "Hunting near a town", "does": "hunt", "cost": "hunt", "spot": "town",
-   "needs": [["hp", 25, "living"]],
+   "needs": [["not_dying"]],
    "yields": ["gold", "experience", "held_back"]
   },
   "hunt_hurt": {
@@ -72,14 +79,24 @@
    "pack": [["alive", 1, "everyone"], ["torches", 4], ["hp", 70, "living"], ["food", 45, "living"]],
    "yields": ["gold", "experience"]
   },
-  "sell": {
-   "label": "Selling spare gear", "does": "sell", "cost": "sell", "spot": "weapons",
-   "needs": [["hp", 25, "living"], ["spares"]],
+  "sell_weapons": {
+   "label": "Selling spare weapons", "does": "sell", "cost": "sell", "spot": "weapons",
+   "needs": [["not_dying"], ["kitted"], ["spare_weapons"]],
    "yields": ["gold"]
   },
-  "sell_hurt": {
-   "label": "Selling spare gear though near death", "does": "sell", "cost": "sell", "spot": "weapons",
-   "needs": [["stranded"], ["spares"]],
+  "sell_armour": {
+   "label": "Selling spare armour", "does": "sell", "cost": "sell", "spot": "armour",
+   "needs": [["not_dying"], ["kitted"], ["spare_armour"]],
+   "yields": ["gold"]
+  },
+  "sell_weapons_hurt": {
+   "label": "Selling spare weapons though near death", "does": "sell", "cost": "sell", "spot": "weapons",
+   "needs": [["stranded"], ["kitted"], ["spare_weapons"]],
+   "yields": ["gold"]
+  },
+  "sell_armour_hurt": {
+   "label": "Selling spare armour though near death", "does": "sell", "cost": "sell", "spot": "armour",
+   "needs": [["stranded"], ["kitted"], ["spare_armour"]],
    "yields": ["gold"]
   },
   "see_lord_british": {
@@ -94,7 +111,7 @@
   },
   "touch_kings": {
    "label": "Going to the rod of Kings", "does": "touch", "cost": "mark", "spot": "rod:kings", "knows": ["mark_kings"],
-   "needs": [["geared"], ["level", 5, "all_but_one"]],
+   "needs": [["armed"], ["armoured"], ["level", 5, "all_but_one"]],
    "pack": [["alive", 1, "everyone"], ["torches", 10], ["food", 100, "living"]],
    "yields": ["mark:kings"]
   },
@@ -153,7 +170,7 @@
   },
   "enter_castle": {
    "label": "Entering the Castle of Death", "does": "enter_castle", "cost": "castle", "spot": "castle", "knows": ["insert", "card_order"],
-   "needs": [["risen"], ["geared"], ["level", 5, "all_but_one"], ["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["at_castle"]],
+   "needs": [["kitted"], ["risen"], ["armed"], ["armoured"], ["level", 5, "all_but_one"], ["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["at_castle"]],
    "pack": [["hp", 100, "living"], ["mp_pct", 100, "living"]],
    "yields": ["win"]
   },
@@ -239,7 +256,13 @@
   },
   "pay_heal": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
-   "needs": [["shared"]],
+   "needs": [["alive", 1, "everyone"], ["shared"], ["cured", 1, "living"]],
+   "pack": [["gold", 200]], "each": true,
+   "yields": ["hp"]
+  },
+  "pay_heal_poor": {
+   "label": "Paying a healer before the dead can be raised", "does": "pay_healer", "cost": "town", "spot": "healer",
+   "needs": [["too_poor"], ["shared"], ["cured", 1, "living"]],
    "pack": [["gold", 200]], "each": true,
    "yields": ["hp"]
   },
@@ -269,30 +292,41 @@
   "pay_raise": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["body"]],
-   "pack": [["gold", 500]],
+   "pack": [["gold", 500], ["fed_dead"]],
    "yields": ["alive"]
   },
   "pay_raise_sail": {
    "label": "Sailing to a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["body"], ["passage"]],
-   "pack": [["gold", 500]],
+   "pack": [["gold", 500], ["fed_dead"]],
    "yields": ["alive"]
   },
   "pay_recall_sail": {
    "label": "Sailing to a healer for a recall from ashes", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["passage"]],
-   "pack": [["gold", 900]],
+   "pack": [["gold", 900], ["fed_dead"]],
    "yields": ["alive"]
   },
   "pay_recall": {
    "label": "Paying a healer for a recall from ashes", "does": "pay_healer", "cost": "town", "spot": "healer",
-   "pack": [["gold", 900]],
+   "pack": [["gold", 900], ["fed_dead"]],
    "yields": ["alive"]
   },
-  "buy_gear": {
-   "label": "Buying weapons and armour", "does": "buy", "cost": "town", "spot": "weapons",
-   "pack": [["gold", 320]],
-   "yields": ["geared"]
+  "ready": {
+   "label": "Readying its gear", "does": "ready", "cost": "step",
+   "yields": ["kitted"]
+  },
+  "buy_weapons": {
+   "label": "Buying weapons", "does": "buy", "cost": "town", "spot": "weapons",
+   "needs": [["kitted"]],
+   "pack": [["gold"]], "buys": "dagger",
+   "yields": ["armed"]
+  },
+  "buy_armour": {
+   "label": "Buying armour", "does": "buy", "cost": "town", "spot": "armour",
+   "needs": [["kitted"]],
+   "pack": [["gold"]], "buys": "cloth",
+   "yields": ["armoured"]
   },
   "buy_torches": {
    "label": "Buying torches", "does": "buy", "cost": "town", "spot": "guild",
@@ -309,9 +343,13 @@
    "needs": [["uneven_food"]],
    "yields": ["food", "shared"]
   },
+  "feed_dead": {
+   "label": "Sharing the food with the dead", "does": "share_food", "cost": "step",
+   "yields": ["fed_dead"]
+  },
   "grocer": {
    "label": "Visiting a grocer", "does": "buy", "cost": "town", "spot": "grocer",
-   "pack": [["gold"]], "buys": "food", "stock": 150,
+   "pack": [["gold"]], "buys": "food", "stock": 150, "reserve": 500,
    "yields": ["food"]
   },
   "move_on": {
@@ -336,6 +374,7 @@
   },
   "bribe": {
    "label": "Bribing a guard", "does": "bribe", "cost": "step", "knows": ["bribe"],
+   "needs": [["purse"]],
    "pack": [["gold", 100]]
   },
   "fight": {
@@ -347,8 +386,8 @@
   {"id": "under_fire", "label": "to get out of danger", "signal": "under_fire", "ways": ["move_on", "step_out", "engage"]},
   {"id": "pinned", "label": "to get free", "signal": "pinned", "ways": ["walk_through", "engage"]},
   {"id": "shut_in", "label": "to get out", "signal": "shut_in", "ways": ["wait", "bribe", "fight"]},
-  {"id": "dying", "label": "to keep someone alive", "needs": [["out_of_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["hp_pct", 70, "living"], "need": "hp"},
-  {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["hp_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal"]},
+  {"id": "dying", "label": "to keep someone alive", "needs": [["out_of_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["heal_pct", 70, "living"], "need": "hp"},
+  {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["heal_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal"]},
   {"id": "poisoned", "label": "to stop the poison", "needs": [["out_of_last_castle"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_in_castle", "label": "to stop the poison", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
   {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food"},

@@ -130,6 +130,9 @@ def test_prices_match_the_shopkeepers_lists(table, assets):
     assert table.price("torch") == by["torch"][0] // by["torch"][1] == 6
     assert table.price("key") == by["key"][0] == 50
     assert table.price("gem") == by["gem"][0] == 75
+    for item, kind, piece in (("dagger", "WEAPON", "DAGGER"), ("cloth", "ARMOR", "CLOTH")):
+        asked = {i.price for v in assets.vendor_classes[kind].vendors for i in v.items if piece in (i.weapon_type, i.armor_type)}
+        assert asked == {table.price(item)}
     (healer,) = lists("HEALER")
     by = {row[2]: row[0] for row in healer}
     assert [table.price(k) for k in ("cure", "heal", "raise", "ashes")] == [

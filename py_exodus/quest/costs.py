@@ -54,8 +54,8 @@ class Costs:
         return math.ceil(max(0, gold) * 1000 / self.rates[self._band(level)])
 
     def price(self, item: str) -> int:
-        """Gold for one: food, torch, key, gem, powder; cure, heal, raise
-        and ashes at the healer's."""
+        """Gold for one: food, torch, key, gem, powder, dagger, cloth;
+        cure, heal, raise and ashes at the healer's."""
         return self.prices[item]
 
     def gate(self, spot: Spot) -> tuple[int, int]:

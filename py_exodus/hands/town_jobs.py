@@ -78,7 +78,8 @@ def _buy_gear(order: Order, sight: Sight, chart: Chart) -> Next:
 _BUYING = {
     ("grocer", "food"): _buy_food,
     **dict.fromkeys(SUPPLIES, _buy_supplies),
-    **{(shop, "geared"): _buy_gear for shop in SMITHS},
+    ("weapons", "armed"): _buy_gear,
+    ("armour", "armoured"): _buy_gear,
 }
 
 

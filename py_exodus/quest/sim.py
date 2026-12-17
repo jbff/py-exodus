@@ -11,7 +11,6 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
 * a walk takes up to half as many steps again as the map's distance;
 * on the road the party earns half the experience exploring brings, and eats
   at its rate; so it does on errands whose food nobody recorded;
-* the party readies its dagger and cloth at once;
 * Dawn's wizard is paid 500 to 1,000 gold, as far as the purse goes;
 * each risky outing leaves the magic, once, at any figure from none to what it
   was;
@@ -36,6 +35,7 @@ from typing import Any, Callable, Iterator, NamedTuple
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.constants import ArmorType, Spell, Status, WeaponType
+from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS
 from py_exodus.entities.party import Party
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
@@ -307,9 +307,6 @@ class Game:
         self.paper = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))["paper"]
         self.planner = Planner(tree.load(), self.costs)
         self.party: Party = batch.build_party()
-        for m in self.party.members:  # the hands ready the kit before anything else
-            m.ready_weapon(WeaponType.DAGGER)
-            m.wear_armor(ArmorType.CLOTH)
         self.at = Spot(SOSARIA, self.party.x, self.party.y)
         self.clock = 0
         self.ship = self.passed = self.won = False
@@ -651,61 +648,71 @@ class Game:
         if not self._lets_in(e):
             return False
         way, view = self.planner.tree.ways[e.way], self.view()
-        if not way.buys:
-            return self._gear()
         price = self.costs.price(way.buys)
         n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), price)
         self.party.gold -= n * price
         if way.stock:  # more, with gold no waiting errand has set aside
             aside = sum(max(0, w.set_aside) for w in self.planner.errands if w is not e)
             stocked = self.planner.tree.test_of(Ask(e.need, max(e.amount, way.stock)))
-            more = min(max(0, shortfall(view, stocked) - n), max(0, self.party.gold - aside) // price)
+            more = min(max(0, shortfall(view, stocked) - n), max(0, self.party.gold - aside - way.reserve) // price)
             self.party.gold -= more * price
             n += more
         if e.need == "food":
             self._hand_round(n)
+        elif e.need in ("armed", "armoured"):
+            self._put_on(e.need, n)
         else:
             setattr(self.party, e.need, getattr(self.party, e.need) + n)
         self.notes.append(f"bought {n} {way.buys if n == 1 or e.need == 'food' else e.need}")
         return n > 0
 
-    def _hand_round(self, rations: int = 0) -> None:
-        living = [i for i, m in enumerate(self.party.members) if not m.is_disabled()]
-        for m, food in zip(self.party.members, shared_out([m.food for m in self.party.members], living, rations)):
+    def _hand_round(self, rations: int = 0, dead_too: bool = False) -> None:
+        members = self.party.members
+        eaters = [i for i, m in enumerate(members) if dead_too or not m.is_disabled()]
+        for m, food in zip(members, shared_out([m.food for m in members], eaters, rations)):
             m.food = food
 
     def _share_food(self, e: Errand) -> Iterator[int]:
-        """H, Hand: the party evens out what it carries."""
+        """H, Hand: the party evens out what it carries, and the dead get
+        their share if they are to be raised."""
         yield from self._work("step", 1)
-        self._hand_round()
+        self._hand_round(dead_too=e.need == "fed_dead")
         self.notes.append("food now " + " ".join(str(m.food) for m in self.party.members))
         return True
 
-    def _gear(self) -> bool:
-        """A dagger and cloth for whoever has none: the cheapest there is."""
-        prices = _worth()
+    def _put_on(self, need: str, n: int) -> None:
+        """The cheapest there is, for as many of the bare."""
         for m in self._living():
-            for kind, worn, wear in ((WeaponType.DAGGER, m.weapon, m.ready_weapon), (ArmorType.CLOTH, m.armor, m.wear_armor)):
-                stack = m.weapons if isinstance(kind, WeaponType) else m.armors
-                if worn == type(kind).NONE:
-                    if not stack.get(kind, 0):
-                        if self.party.gold < prices[kind]:
-                            return False
-                        self.party.gold -= prices[kind]
-                        stack[kind] = 1
-                    wear(kind)
-        return True
+            bare = m.weapon == WeaponType.NONE if need == "armed" else m.armor == ArmorType.NONE
+            if bare and n:
+                n -= 1
+                if need == "armed":
+                    m.weapon = WeaponType.DAGGER
+                else:
+                    m.armor = ArmorType.CLOTH
+
+    def _ready(self, e: Errand) -> Iterator[int]:
+        """Each uses the best they carry. Nobody has anything here that would
+        help another more."""
+        yield from self._work("step", 1)
+        for m in self._living():
+            for kind in BEST_WEAPONS[::-1]:
+                m.ready_weapon(kind)
+            for kind in BEST_ARMORS[::-1]:
+                m.wear_armor(kind)
+        return self.view().kitted
 
     def _sell(self, e: Errand) -> Iterator[int]:
-        """The shops pay full price for what nobody has readied. The dead
-        cannot trade."""
+        """The smith pays full price for what he deals in and nobody has
+        readied. The dead cannot trade."""
         yield from self._work("town")
+        deals_in = SMITHS_WEAPONS if e.spot in world().book.spots("weapons") else SMITHS_ARMORS
         got = 0
         for m in self._living():
-            for stack in (m.weapons, m.armors):
-                for kind in [k for k, n in stack.items() if n and k in _worth()]:
-                    got += stack[kind] * _worth()[kind]
-                    stack[kind] = 0
+            stack = m.weapons if deals_in is SMITHS_WEAPONS else m.armors
+            for kind in deals_in & stack.keys():
+                got += stack[kind] * _worth()[kind]
+                stack[kind] = 0
         self.party.gold += got
         return got > 0
 

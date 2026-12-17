@@ -24,6 +24,9 @@ from py_exodus.quest.view import Spot, View, heads, measure, shortfall
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
 LEARN = Ask("learn")  # what an unknown fact or place comes down to
+#: Keys in the cost table: a visit to a town, and for a party that is in the
+#: town already, the counter alone.
+VISIT, HERE = "town", "here"
 
 #: A way that failed rests this many times the errand's estimate, and never
 #: more than these steps, or until this much more gold.
@@ -90,6 +93,7 @@ class Planner:
         self._quest = (*end.needs, Ask(tree.root))
         # Needs whose ways cost more the more is asked.
         self._sized = {n.id for n in tree.needs.values() if n.counted or any(tree.ways[w].buys for w in n.ways)}
+        self._free = 0  # gold that counts for no steps: all in hand, in an emergency
         # Good for one choice (``_look``).
         self._looks: dict[str, _Look | None] = {}
         self._reach: dict[str, frozenset[str]] = {}
@@ -206,6 +210,7 @@ class Planner:
             else:
                 self._served.pop()
             return
+        self._free = 0
         for ask in filter(self._unmet, self._quest):
             plan = self._choose(ask, NO_PATH, self._view.gold)
             if plan:
@@ -230,7 +235,7 @@ class Planner:
         fails, each with those above it. All are dropped if the quest has an
         earlier need with an open way: ``_begin`` then takes that one. If all
         stand, what the last is asked for, and its plan."""
-        base = self._base()
+        base, self._free = self._base(), self._view.gold if self._served else 0
         asks = [a for a in self._quest if self._unmet(a)]
         if self._served:
             emergency, _ = self._served[-1]
@@ -318,6 +323,7 @@ class Planner:
         if self._passed(e):
             return None
         ask, gold = self._ask_of(e), self._view.gold
+        self._free = gold
         if not e.ways:
             return self._choose(ask, NO_PATH, gold)
         plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold) for w in e.ways)
@@ -363,7 +369,7 @@ class Planner:
         Only the part of it that this need could come down to now can make a
         difference, and that part is in the key. A way found is the cheapest
         whatever the limit; none found holds only up to the limit it had."""
-        key = (ask if ask.need in self._sized else ask.need, gold, path & self._reachable(ask.need))
+        key = (ask if ask.need in self._sized else ask.need, gold, self._free, path & self._reachable(ask.need))
         found, tried = self._memo.get(key, (None, 0))
         if found is None and limit > tried:
             for name in self.tree.needs[ask.need].ways:
@@ -408,7 +414,7 @@ class Planner:
             price = sum(a.at_least for a in look.gold)
         brings, outings = self._outings(way, ask)
         visits, fees = (1, heads(self._view, self.tree.test_of(ask))) if way.each else (outings, 1)
-        cost = visits * steps + self.costs.gold_steps(price * fees, self._level)
+        cost = visits * steps + self.costs.gold_steps(price * fees - self._free, self._level)
         if cost >= limit:
             return None
         below = path | {way.id}
@@ -466,7 +472,8 @@ class Planner:
         return self.costs.travel(self._view.at, spot) if spot else 0
 
     def _steps(self, way: Way, spot: Spot | None) -> int:
-        return self._travel(spot) + self.costs.do(way.cost, self._level)
+        there = way.cost == VISIT and way.counter and spot and spot.map_id == self._view.at.map_id
+        return self._travel(spot) + self.costs.do(HERE if there else way.cost, self._level)
 
     def _resting(self, way: Way, spot: Spot | None) -> bool:
         """At ``spot`` or, with none, while the party stands where it does."""

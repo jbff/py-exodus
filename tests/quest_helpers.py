@@ -72,16 +72,22 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         price = costs.price(way.buys)
         units = sim.units(v, tree.test_of(Ask(e.need, e.amount)), price)
         v = replace(v, gold=v.gold - units * price)
+        if e.need in ("armed", "armoured"):
+            return everyone(v, **{e.need: True})
         if e.need != "food":
             return replace(v, **{e.need: getattr(v, e.need) + units})
         living = [i for i, m in enumerate(v.members) if m.alive]
         food = sim.shared_out([m.food for m in v.members], living, units)
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
     if way.does == "share_food":
-        living = [i for i, m in enumerate(v.members) if m.alive]
+        living = [i for i, m in enumerate(v.members) if m.alive or e.need == "fed_dead"]
         food = sim.shared_out([m.food for m in v.members], living)
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
-    if way.does in ("pay_healer", "buy"):
+    if way.does == "ready":
+        return replace(v, kitted=True)
+    if way.does == "sell":
+        return replace(v, spares=v.spares - {way.spot})
+    if way.does == "pay_healer":
         v = replace(v, gold=v.gold - e.set_aside)
     if way.does in ("hunt", "raid"):
         earned = costs.outcome(way.cost, min(m.level for m in v.members))["gold"]
@@ -102,7 +108,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         return replace(
             v, members=tuple(replace(m, hp=m.max_hp, mp=m.max_mp if mp else m.mp) if m.alive else m for m in v.members)
         )
-    gains = {"geared": {"geared": True}, "cured": {"poisoned": False}, "exotics": {"exotics": True}}
+    gains = {"cured": {"poisoned": False}, "exotics": {"exotics": True}}
     for need in way.yields:
         if need in gains:
             v = everyone(v, **gains[need])
