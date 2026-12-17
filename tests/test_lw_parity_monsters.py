@@ -507,16 +507,6 @@ def test_putsosaria_saves_every_monster(overworld, monkeypatch, tmp_path):
     assert ow2.whirlpool == ow.whirlpool
 
 
-def test_a_save_with_the_whirlpool_among_its_monsters_loads(overworld):
-    """As saves were until 16 December 2026."""
-    ow = overworld(20, 20, clear=False)
-    ow._restore_world_state({"monsters": [
-        _monster("whirlpool", 50, 13, dir=[-1, 0]), _monster("orc", 49, 36, hp=12),
-    ]})
-    assert ow.whirlpool == Whirlpool(50, 13, -1, 0)
-    assert [(c["tile_name"], c["hp"]) for c in ow.creatures] == [("orc", 12)]
-
-
 # --- M-18 (user ruling Q28): a new game starts with no monsters ---------------
 
 

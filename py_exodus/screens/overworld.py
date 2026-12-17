@@ -2409,11 +2409,6 @@ class OverworldScreen(BaseScreen):
             tile_name = str(m.get("tile_name", "")).lower()
             if not tile_name:
                 continue
-            if tile_name == "whirlpool":
-                # Where saves up to Beta 5 have it.
-                d = m.get("dir") or (1, 1)
-                self.whirlpool = Whirlpool(int(m["x"]), int(m["y"]), int(d[0]), int(d[1]))
-                continue
             creature = {
                 "name": str(m.get("name", "")),
                 "tile_name": tile_name,
