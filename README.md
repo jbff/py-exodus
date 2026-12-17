@@ -199,6 +199,7 @@ Everything else follows full logic audits against LairWare's Mac port and the C6
 ## Credits
 
 - **Original game:** [*Ultima III: Exodus*](https://wiki.ultimacodex.com/wiki/Ultima_III:_Exodus) (1983) by Richard Garriott and Origin Systems.
+- **Code:** written by AI, directed and play-tested by John B. Fleming. GLM and Gemini got the earliest versions running; Claude (Anthropic) built them into 1.0.
 - **Music:** composed by Kenneth W. Arnold for the original game. Both soundtracks, MIDI and C64 SID, play his score.
 - **Versions and research:** gdx-exodus by Paul Antinori, LairWare's Mac port by Leon McNeill, and the c64-u3 research project.
 - **Font:** [Barlow Semi Condensed](https://github.com/jpt/barlow) (SIL Open Font License).
