@@ -1,5 +1,5 @@
 """What the party does where it stands (py_exodus/hands/field_jobs.py):
-casting and resting, in the real game."""
+casting, resting and hunting, in the real game."""
 import json
 import random
 
@@ -15,10 +15,11 @@ from py_exodus.hands.order import Order
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import Spot, Test, measure
 from tests.play_driver import PlaySession
-from tests.test_hands_lord_british import new_game, run
+from tests.test_hands_go import monsters
+from tests.test_hands_lord_british import GATE, castle, new_game, run
 from tests.test_hands_shops import (
     CLERIC, PALADIN, THIEF, WIZARD,
-    foods, member, ordered, party, struck, town,
+    foods, member, ordered, party, run_loading, struck, town,
 )
 
 NO_MAGIC = Failed("no magic")
@@ -321,6 +322,168 @@ def test_a_rest_is_over_when_the_planner_says_so(play, full, need):
         assert (ordered(full, rest(need, amount)).step(play.sm) == Done()) == met
         over.add(met)
     assert over == {True, False}
+
+
+# --- hunting -------------------------------------------------------------------
+
+NOTHING = Failed("nothing came")
+
+
+def hunt(gate=GATE):
+    return Order("hunt", "gold", Spot(0, *gate))
+
+
+def at(play, x, y):
+    play.party.x, play.party.y = x, y
+
+
+def outing(play, full, *them, order=None, before_each=lambda n: None):
+    """With these monsters and no others: the end, the keys, and the squares stood on."""
+    monsters(play, *them)
+    squares = []
+
+    def watch(n):
+        before_each(n)
+        squares.append((play.party.x, play.party.y))
+
+    return *run(play, ordered(full, order or hunt()), watch), squares
+
+
+def steps_off(x, y, gate=GATE):
+    return abs(x - gate[0]) + abs(y - gate[1])
+
+
+def test_one_beside_the_party_is_attacked_and_its_chest_fetched(play, full):
+    at(play, 44, 21)
+    end, keys, _ = outing(play, full, ("orc", 44, 22))
+    assert end == Done() and not play.screen.creatures and not play.party.dynamic_objects
+    assert keys == ["a", "down", "down", "g", str(THIEF + 1)]
+
+
+def test_one_in_sight_is_met(play, full):
+    at(play, 44, 20)
+    end, keys, _ = outing(play, full, ("orc", 39, 19))
+    assert end == Done() and keys[0] == "left" and "space" not in keys
+
+
+def test_over_the_edge_of_sosaria_too(play, full):
+    """West of the gate is the map's other side."""
+    at(play, 1, 1)
+    end, keys, _ = outing(play, full, ("orc", 62, 1), order=hunt((2, 4)))
+    assert end == Done() and keys[0] == "left" and "space" not in keys
+
+
+def test_one_across_the_water_is_not_chased(play, full):
+    """By the western gate of two with water between them."""
+    at(play, 46, 57)
+    end, keys, _ = outing(play, full, ("orc", 49, 57), order=hunt((47, 58)))
+    assert (end, keys) == (NOTHING, ["space"] * 150) and play.screen.creatures
+
+
+def test_a_sea_monster_is_attacked_from_the_shore(play, full):
+    at(play, 53, 38)
+    end, keys, _ = outing(play, full, ("squid", 52, 38), order=hunt((53, 41)))
+    assert end == Done() and keys == ["a", "left"]
+
+
+def test_a_pirate_ship_is_never_attacked(play, full):
+    """Beside the party, it attacks."""
+    at(play, 53, 38)
+    end, keys, _ = outing(play, full, ("pirate", 52, 38), order=hunt((53, 41)))
+    assert end == Done() and keys == ["space"]
+
+
+def test_nor_what_is_harmless_by_its_looks(play, full):
+    at(play, 44, 21)
+    play.party.dynamic_objects = [{"tile": "horse", "x": 44, "y": 22}]
+    end, keys, _ = outing(play, full)
+    assert (end, keys) == (NOTHING, ["space"] * 150)
+
+
+@pytest.mark.parametrize("away", [(4, 0), (-4, 0), (0, 4)])
+def test_one_that_goes_away_is_not_followed_out_of_range(play, full, away):
+    at(play, 44, 20)
+
+    def flee(_):
+        for orc in play.screen.creatures:
+            orc["x"], orc["y"] = play.party.x + away[0], play.party.y + away[1]
+
+    end, keys, squares = outing(play, full, ("orc", 44, 24), before_each=flee)
+    assert end == NOTHING and keys[0] != "space" and max(steps_off(*square) for square in squares) <= 8
+
+
+def test_nor_is_one_met_that_stays_out_of_range(play, full):
+    """It comes by itself, as they all do."""
+    at(play, 42, 21)
+    end, keys, _ = outing(play, full, ("orc", 37, 21))
+    assert end == Done() and keys[0] == "space"
+
+
+def test_the_gate_is_walked_around(play, full):
+    at(play, 43, 18)
+    end, _, squares = outing(play, full, ("orc", 46, 20), order=hunt((44, 18)))
+    assert end == Done() and (44, 18) not in squares
+
+
+@pytest.mark.parametrize("inside", [True, False])
+def test_from_inside_the_castle_or_far_off_it_walks_there_first(play, full, inside):
+    at(play, *(GATE if inside else (30, 20)))
+    monsters(play)
+    if inside:
+        castle(play, at=(32, 60))
+    end, keys = run(play, ordered(full, hunt()))
+    assert end == NOTHING and keys.index("space") == len(keys) - 150
+    assert steps_off(play.party.x, play.party.y) == (0 if inside else 8)
+
+
+def test_where_the_party_stands_will_do(play, full):
+    at(play, 30, 20)
+    assert outing(play, full, order=hunt((30, 20)))[:2] == (NOTHING, ["space"] * 150)
+
+
+def test_a_fight_on_the_way_there_is_the_outings(play, full):
+    at(play, 20, 20)
+    end, keys, _ = outing(play, full, ("orc", 23, 21))
+    assert end == Done() and "a" not in keys and steps_off(play.party.x, play.party.y) > 8
+
+
+def test_interrupted_by_another_order_and_given_again(play, full):
+    """Only its own turns count."""
+    at(play, 44, 21)
+    fed(play)
+    monsters(play)
+    order = hunt()
+    hands = ordered(full, order)
+    for _ in range(100):
+        hands.step(play.sm)
+        play.sm.update(1 / 60)
+    magic_of(play, CLERIC, 0)
+    hands.give(rest("heal_mp", 90))
+    assert run(play, hands)[0] == Done()
+    hands.give(order)
+    end, keys = run(play, hands)
+    assert end == NOTHING and 48 <= len(keys) <= 52
+
+
+def test_interrupted_in_its_fight(play, full):
+    """It is over once the other order is."""
+    at(play, 44, 21)
+    monsters(play, ("orc", 44, 22))
+    order = hunt()
+    hands = ordered(full, order)
+    while look(play.sm).place != "fight" or "fought" not in order.memory:
+        hands.step(play.sm)
+        play.sm.update(1 / 60)
+    hands.give(cast("cured"))
+    assert run(play, hands)[0] == Done()
+    hands.give(order)
+    assert run(play, hands) == (Done(), [])
+
+
+def test_a_saved_and_loaded_hunt_goes_on(play, full):
+    at(play, 44, 21)
+    monsters(play)
+    assert run_loading(play, full, hunt()) == (NOTHING, ["space"] * 150)
 
 
 # --- every order ---------------------------------------------------------------

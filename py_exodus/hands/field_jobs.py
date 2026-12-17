@@ -1,13 +1,15 @@
-"""The jobs done where the party stands: casting and resting."""
+"""The jobs done out of doors or wherever the party is: casting, resting, hunting."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import Chart
+from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.order import Next, Order, attempt, forget_served
+from py_exodus.hands.go import KEYS, in_the_way
+from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
+from py_exodus.hands.route import find
 from py_exodus.hands.shops import hurt
 
 
@@ -98,3 +100,53 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
     # A small pool need only be full.
     "healers_mp": lambda living, mp: all(m.mp >= min(mp, m.max_mp) for m in _casters(living, "hp")),
 }
+
+
+_RANGE = 8  # steps from the hunt's centre
+_PATIENCE = 150  # turns without a fight
+_LET_BE = frozenset({"pirate"})  # monsters that are never attacked
+
+
+def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
+    """One fight, near ``order.spot``: a town's gate or any square of Sosaria.
+    Any fight counts, one on the way there too.
+
+    The party stays in range, counted in steps as if nothing were in the way,
+    and off the spot itself. It goes up to the nearest monster in range that it
+    can walk to, and attacks any beside it, even one in the water. It passes
+    only to wait for one to come."""
+    if order.memory.get("fought"):
+        return Done()
+    way = enter(order, sight, chart)
+    if way:
+        return way
+    here, centre = (sight.x, sight.y), (order.spot.x, order.spot.y)
+    if _steps(here, centre) > _RANGE:
+        return Walk(SOSARIA, (centre,))
+    if order.memory.get("last_turn") != sight.turn:  # those of other orders don't count
+        order.memory["last_turn"] = sight.turn
+        order.memory["hunted"] = order.memory.get("hunted", 0) + 1
+    if order.memory["hunted"] > _PATIENCE:
+        return Failed("nothing came")
+
+    prey = {(f.x, f.y) for f in sight.figures if f.hostile and f.name not in _LET_BE}
+    beside = {chart.on_map(SOSARIA, here[0] + dx, here[1] + dy): key for (dx, dy), key in KEYS.items()}
+    attacked = next((key for at, key in beside.items() if at in prey), None)
+    if attacked:
+        return Do("a", (("attack:direction", attacked),))
+    blocked = (in_the_way(sight, prey) - prey) | _edge(centre) | {centre}
+    route = find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked)
+    # One step, and a new look: they move at every turn.
+    return Do(beside[route.squares[0]]) if route else Do("space")
+
+
+def _steps(a: Square, b: Square) -> int:
+    """Between two squares of Sosaria, which goes round."""
+    return sum(min((p - q) % SIZE, (q - p) % SIZE) for p, q in zip(a, b))
+
+
+def _edge(centre: Square) -> set[Square]:
+    """The squares just out of range."""
+    x, y = centre
+    far = _RANGE + 1
+    return {((x + dx) % SIZE, (y + dy) % SIZE) for dx in range(-far, far + 1) for dy in (abs(dx) - far, far - abs(dx))}

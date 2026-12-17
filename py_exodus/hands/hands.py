@@ -102,6 +102,7 @@ class Hands:
             return Wait()
         if sight.place == "fight":
             self._command, self._doing, self._fought = None, None, True
+            order.memory["fought"] = True
         else:
             self._notice(sight)
         if self._command:

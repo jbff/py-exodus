@@ -18,7 +18,8 @@ TRIES = 2  # at what the game may refuse without a word the hands can see
 @dataclass
 class Order:
     """What the planner wants done. ``memory`` is the job's own: what it must
-    remember and can't see, as plain data, so it can be saved at any time."""
+    remember and can't see, as plain data, so it can be saved at any time.
+    The hands note there that it has ``fought``."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -62,8 +63,8 @@ def forget_served(order: Order, lacking: Collection[str]) -> None:
 
 
 def enter(order: Order, sight: Sight, chart: Chart) -> Walk | Do | Failed | None:
-    """Into the order's town or castle, from Sosaria or from another one.
-    None: the party is in it."""
+    """Into the order's town or castle, from Sosaria or from another one; or
+    out to Sosaria. None: the party is there."""
     if sight.map_id == order.spot.map_id:
         order.memory.get("tries", {}).pop("enter", None)
         return None

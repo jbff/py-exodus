@@ -42,6 +42,7 @@ class Failed:
       "ashes"         nobody is dead any more, but someone is in ashes
       "hungry"        someone has no food left to rest on
       "poisoned"      someone is, and would lose by a rest
+      "nothing came"  no monster did, or none that could be fought
       "not built"     the hands can't do this yet
     The whole order:
       "stopped"       by whoever gave it

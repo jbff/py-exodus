@@ -60,7 +60,7 @@ class Go:
         if here in goals:
             return self._meet(sight.turn) if self.meet else Done()
 
-        people = _in_the_way(sight, goals)
+        people = in_the_way(sight, goals)
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
         # No route yet, or off it, or at a door: is there still no other way, and a key?
@@ -167,7 +167,7 @@ def _much_longer(way: tuple[Square, ...], other: tuple[Square, ...]) -> bool:
     return len(way) > len(other) + PATIENCE
 
 
-def _in_the_way(sight: Sight, goals: Set[Square]) -> Set[Square]:
+def in_the_way(sight: Sight, goals: Set[Square]) -> Set[Square]:
     """The people in sight, and a moongate, which would throw the party far
     away. Out on the surface the game lets a party onto a horse."""
     people = {(f.x, f.y) for f in sight.figures if not (sight.place == "surface" and f.name == "horse")}

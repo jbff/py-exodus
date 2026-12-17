@@ -1,6 +1,6 @@
 """The jobs. Each looks at the picture, reads its own list from the end, and
 says what is next. It never says whether that is a good idea. Those done in
-towns are in town_jobs.py, those done where the party stands in field_jobs.py.
+towns are in town_jobs.py, the others in field_jobs.py.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from collections.abc import Callable
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.field_jobs import cast, rest
+from py_exodus.hands.field_jobs import cast, hunt, rest
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
 from py_exodus.hands.town_jobs import bribe, buy, pay_healer, ready, sell, share_food
@@ -84,4 +84,5 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "bribe": bribe,
     "cast": cast,
     "rest": rest,
+    "hunt": hunt,
 }
