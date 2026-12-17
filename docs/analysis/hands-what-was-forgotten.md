@@ -129,7 +129,7 @@ go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 |---|---|---|
 | Near in a straight line but far to walk: 11,000 steps to and fro (0442fe7) | The walk counts, at most 3 steps | works: british `test_nor_one_close_by_with_a_long_way_to_it` |
 | Between two chests (cab7a2a), or one it gets no closer to (`_chest_stalled`, d098998) | Only chests of the fight just over. If one can't be had, all are left | works: british `test_a_chest_the_fight_dropped_is_fetched`, `test_a_chest_that_cannot_be_had_is_left` |
-| Left in an emergency (326f492) | Stopped, the hands forget the chest; a new order alone does not make them | works: british `test_a_new_order_leaves_the_chest_only_after_a_stop`. planner: it must stop them first |
+| Left in an emergency (326f492) | Left if the order is given with `leave_chests`, and fetched first if not | works: british `test_a_new_order_leaves_the_chest_only_when_told_to`. planner: it must say so with the order |
 | Who opens it, and not at all if a trap could kill (`_chest_opener`, `_chest_too_risky`) | The first living member, always | decided, 2 |
 | Old chests far off, as a way to gold | Never | planner: "take a chest in view", a way to gold |
 
@@ -172,16 +172,18 @@ As recommended, by the user, 2026-12-16.
 ## Open, for the user
 
 1. **Food for the dead.** The healer raises a member with 0 hit points, and with no
-   food the next pang of hunger can kill again, for another 500 gold. Recommended:
-   one more kind of sharing, which gives the dead an equal share too, ordered at the
-   healer's just before the raising. Tried with H by hand: all of 100 lived. The order
-   at the healer's, below, then begins with this sharing.
+   food the next pang of hunger can kill again, for another 500 gold. With no food in
+   the whole party, every member raised died again in all of 40 games: 3,000 gold for
+   three dead, instead of 1,500. Recommended: one more kind of sharing, which gives the
+   dead an equal share too, ordered at the healer's just before the raising. Tried with
+   H by hand: all of 100 lived.
 2. **Better gear.** Nobody hands a spare piece to a comrade, and nothing asks for more
    than a dagger and cloth. Recommended: "ready" also hands a spare to whoever would
    use it (H does that), and selling waits until that is done. Whether the party should
    buy better is for the tree, once stage 3 shows how it fares.
 3. **Bow or sword.** Each letter adds 3 to the damage, so a sword hits for 3 more than a
    bow, but the bow shoots. The old autoplay took the bow until the end of the quest.
+   It also bought a spare bow, 350 gold, for whoever held the Exotic weapon.
    Recommended: the same, unless the first real fights of stage 3 say otherwise.
 4. **A guard hunts, and nobody has 100 gold alone.** Recommended: the planner is told
    the fullest purse of a living member, and orders no bribe if it holds less than 100.
@@ -203,21 +205,27 @@ Tried with the planner as it is, beside the hands.
   "done". Near death and broke, the planner then ordered the same sale for ever.
 - **A sale takes every spare the smith deals in.** The order can't name the pieces, so
   nothing is to be sold that the party wants to keep.
-- **At the healer's: raise, share the food, cure, eat, then heal to 100 percent.** The
+- **A full purse can end a sale too soon.** If the first seller's purse is full, the game
+  cancels the sale, and the order ends in "refused" before the others have sold.
+- **At the healer's: raise, share the food, cure, eat, then heal to 100 percent.** That is
+  the order as things are today; if open 1 is accepted, the sharing comes first. The
   raised have 0 hit points. On the 195 keys from Lord British's castle to Grey's guild,
   hunger took 37 hit points from each, and poison 87. The tree puts only the sharing before
   the healing. And a poisoned member may stay up to 10 points under what is ordered, so the
   need can still be unmet after "done": under an order for 70, one at 64 was left so.
-  If open 1 is accepted, the sharing comes before the raising.
 - **An emergency must take the healer it is standing at.** Tried at Yew's healer with 6,000
   gold, no magic and someone at 20 percent. With a torch the planner walked off to a
   dungeon's fountain, at every level tried (1, 5, 12 and 20). Without one, and with two
-  hurt and one poisoned, it went to Grey for torches first; at level 1 also with one hurt.
-  It paid the healer only when a single member was hurt, from level 5 or 12 on. The cause
-  is the cost. The way to the fountain and to the torches is counted, but is cheap: about 64 and 210 steps. The healer
-  costs a whole visit to a town, about 150 steps, though the party is at his counter, and
-  his 200 gold for each member hurt is counted as steps to earn it, 516 at level 1 and
-  88 at level 5, though it is in hand. That someone may die on the way is not counted.
+  hurt and one poisoned, it went to Grey for torches first; at level 1 also with one hurt
+  and one poisoned. It paid the healer from level 5 on with one hurt and one poisoned, and
+  from 12 on with one hurt alone. The cause: the planner counts each price as steps to earn
+  it, whatever gold is in hand. The 200 gold for each member hurt is 516 steps at level 1
+  and 88 at level 5. The healer also costs a whole visit to a town, about 150 steps, though
+  the party is at his counter. The way to the fountain is about 64 steps, and to the
+  torches 210. That someone may die on the way is not counted.
+- **Order again after "refused" at the healer's.** A member who needs the same service three
+  times within one order, such as one poisoned again after each cure, ends it in a false
+  "refused". The same order given again cures that.
 - **Say who is raised first.** The hands take them in party order. The paper game takes
   healers first; the order has no field for it yet.
 - **Order again after "in the way"** or "no headway", before the way counts as
@@ -239,7 +247,8 @@ Tried with the planner as it is, beside the hands.
 - Watch for "Under fire", "Pinned" and "Shut in" while an order runs, and choose:
   move on, step out, engage, wait, bribe or fight. The hands walk on.
 - Leave a town where the guards hunt.
-- Stop the hands before giving an emergency's order, or they fetch the chest first.
+- Give an emergency's order with `leave_chests`, or they fetch the chest first. Don't stop
+  the hands for it: then they take the doors they opened for locked.
 - Heal, cure, feed and raise, and never set out with too little.
 - Finish an errand that has set out, and don't change it at a gate.
 - Wait for Dawn, by name, before ordering the hands in.

@@ -27,16 +27,16 @@ def find(
     craft: str = "foot",
     blocked: Set[Square] = frozenset(),
     wary: Set[Square] = frozenset(),
-    doors: bool = False,
+    keys: int = 0,
 ) -> Route | None:
     """The cheapest way from ``start`` to the nearest of ``goals``, or None.
 
     A square not known is a wall, and so is a ``blocked`` one. Lava counts as
     ``wary``. A square that takes the party elsewhere is only ever a goal; so
-    is the one past a town's edge, which leaves it. With ``doors`` a locked
-    door can be stepped onto from the west or the east, but any way with fewer
-    of them is better. Of ways as good as each other, the same one is always
-    chosen.
+    is the one past a town's edge, which leaves it. A locked door takes one of
+    the ``keys`` and is stepped onto from the west or the east, but any way with
+    fewer doors is better. Of ways as good as each other, the same one is
+    always chosen.
     """
     transport = Transport(craft)
     start = chart.on_map(map_id, *start)
@@ -47,14 +47,15 @@ def find(
     while queue:
         steps, at = heappop(queue)
         if at in ends:
-            return Route(_back(came, at), steps)
+            # No other way has fewer doors.
+            return Route(_back(came, at), steps) if steps // DOOR <= keys else None
         if steps > best[at]:
             continue
         for dx, dy in BESIDE:
             to = chart.on_map(map_id, at[0] + dx, at[1] + dy)
             if to in blocked or (to in best and best[to] <= steps + 1):
                 continue
-            door = doors and dx and chart.locked(map_id, *to)
+            door = keys and dx and chart.locked(map_id, *to)
             toll = DOOR if door else _toll(chart, map_id, to, transport, to in ends)
             if toll is None:
                 continue

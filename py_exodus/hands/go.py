@@ -129,11 +129,11 @@ class Go:
             for dx, dy in AROUND
         }
         keys = sum(m.keys for m in sight.members)
-        look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, doors=keys > 0)
+        look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, keys=keys)
         route = look_for(blocked=blocked)
         doors = route.steps // DOOR if route else 0
-        # Not with too few keys, nor a door more only because of the people.
-        if doors and (doors > keys or doors > look_for().steps // DOOR):
+        # No door more only because of the people.
+        if doors and doors > look_for().steps // DOOR:
             return ()
         return route.squares if route else ()
 

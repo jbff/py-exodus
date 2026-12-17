@@ -238,20 +238,31 @@ def test_a_locked_door_is_stepped_onto_only_from_the_west_or_the_east(blank, dx,
         blank._put(BRITAIN, 30 + step * dx, 30 + step * dy, name)
     start, goal = (30 - dx, 30 - dy), (30 + dx, 30 + dy)
     assert find(blank, BRITAIN, start, [goal]) is None
-    way = find(blank, BRITAIN, start, [goal], doors=True)
+    way = find(blank, BRITAIN, start, [goal], keys=1)
     assert way == (Route(((30, 30), goal), DOOR + 1) if through else None)
 
 
 def test_a_monster_beside_a_door_makes_it_no_cheaper(blank):
     for x, name in ((29, "grass"), (30, "locked_door")):
         blank._put(BRITAIN, x, 30, name)
-    assert find(blank, BRITAIN, (29, 30), [(30, 30)], wary={(30, 30)}, doors=True).steps == DOOR
+    assert find(blank, BRITAIN, (29, 30), [(30, 30)], wary={(30, 30)}, keys=1).steps == DOOR
+
+
+@pytest.mark.parametrize("keys, around, steps", [(1, False, None), (2, False, 2 * DOOR + 2), (2, True, 6)])
+def test_two_doors_take_two_keys_if_there_is_no_way_around(blank, keys, around, steps):
+    doors = {30: "locked_door", 32: "locked_door"}
+    for x in range(29, 34):
+        blank._put(BRITAIN, x, 30, doors.get(x, "grass"))
+        if around:
+            blank._put(BRITAIN, x, 31, "grass")
+    way = find(blank, BRITAIN, (29, 30), [(33, 30)], keys=keys)
+    assert (way and way.steps) == steps
 
 
 def test_an_open_door_is_left_to_any_side(blank):
     for x, y, name in ((29, 30, "grass"), (30, 30, "locked_door"), (30, 29, "grass")):
         blank._put(BRITAIN, x, y, name)
-    assert find(blank, BRITAIN, (29, 30), [(30, 29)], doors=True) == Route(((30, 30), (30, 29)), DOOR + 1)
+    assert find(blank, BRITAIN, (29, 30), [(30, 29)], keys=1) == Route(((30, 30), (30, 29)), DOOR + 1)
 
 
 def test_portals_can_be_walked_over(full, play):

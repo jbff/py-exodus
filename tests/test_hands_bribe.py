@@ -162,6 +162,15 @@ def test_one_before_a_locked_door(play, full, keys, end):
     assert left(play) == [(48, 32), PARTY][: 2 - keys]
 
 
+def test_no_gold_for_a_way_with_more_doors_than_keys(play, full):
+    """This room's door, and more beyond it."""
+    shut_in(play, ("guard", PARTY, "FIXED"), at=INSIDE, opened=False)
+    for m, keys in zip(play.party.members, (1, 0, 0, 0)):
+        m.keys = keys
+    assert run(play, ordered(full, bribe(Spot(BRITISH, 24, 9)))) == (Failed("no way"), [])
+    assert play.party.gold == 1000
+
+
 # --- how often -----------------------------------------------------------------
 
 
@@ -173,17 +182,19 @@ def test_another_takes_his_square(play, full, behind, end, spent):
     assert play.party.gold == 1000 - spent
 
 
-def test_he_takes_the_gold_and_stays(play, full, monkeypatch):
+@pytest.mark.parametrize("gold", [(100, 400, 0, 0), (100, 100, 0, 0), (150, 150, 50, 0)])
+def test_he_takes_the_gold_and_stays(play, full, monkeypatch, gold):
+    """Refused, whether the gold left is enough, none, or would have to be joined."""
     def keeps_it(member, *_, **__):
         member.gold -= 100
         return ""
 
     monkeypatch.setattr(special_commands, "do_bribe", keeps_it)
     shut_in(play, ("guard", DOORWAY, "FIXED"))
-    purses(play, 100, 400, 0, 0)
+    purses(play, *gold)
     end, keys = run(play, ordered(full, bribe()))
     assert end == Failed("refused") and keys == [*BRIBE, "1", "left", *BRIBE, "2", "left"]
-    assert play.party.gold == 300
+    assert play.party.gold == sum(gold) - 200
 
 
 def test_the_party_is_pushed_away_from_him(play, full):

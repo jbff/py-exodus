@@ -37,19 +37,22 @@ class Hands:
         self._chests: set[Square] | None = None  # in sight; None: no look yet
         self._dropped: set[Square] = set()  # those to fetch
 
-    def give(self, order: Order) -> None:
+    def give(self, order: Order, *, leave_chests: bool = False) -> None:
         """Do this now, instead of any order before it. The chests of the last
-        fight are still fetched first; only ``stop`` forgets them. ValueError
-        for an order the hands don't know."""
+        fight are still fetched first, unless an emergency is to leave them.
+        ValueError for an order the hands don't know."""
         if order.does not in JOBS:
             raise ValueError(f"the hands don't know how to {order.does!r}")
         self._order = order
         self._drop_parts()
+        if leave_chests:
+            self._forget_chests()
 
     def stop(self, sm: Any) -> None:
         """Leave the game to somebody else: what happens until the next order
-        is not seen. It is needed too after an order that ended by itself, if
-        somebody else plays before the next one."""
+        is not seen, so a door the hands opened may be locked again by then. It
+        is needed too after an order that ended by itself, if somebody else
+        plays before the next one; but not between two orders."""
         if self._order:
             self._finish(Failed("stopped"))
         self._map_id = None  # so the next look is an arrival
@@ -59,8 +62,7 @@ class Hands:
         doors it opened stay open for the next one."""
         self._order, self._end = None, end
         self._drop_parts()
-        self._chests = None
-        self._dropped.clear()
+        self._forget_chests()
         for owner, switch, was in self._found:
             setattr(owner, switch, was)
         self._found.clear()
@@ -83,6 +85,10 @@ class Hands:
 
     def _drop_parts(self) -> None:
         self._command = self._doing = self._go = self._trip = None
+
+    def _forget_chests(self) -> None:
+        self._chests = None
+        self._dropped.clear()
 
     def _turn_on(self, owner: Any, switch: str) -> None:
         if not any(o is owner and s == switch for o, s, _ in self._found):
@@ -160,8 +166,8 @@ class Hands:
         """On a map: what is new there."""
         if sight.map_id != self._map_id:
             self._chart.enter(sight.map_id)
-            self._map_id, self._chests = sight.map_id, None
-            self._dropped.clear()
+            self._map_id = sight.map_id
+            self._forget_chests()
         self._chart.note(sight)
         chests = {at for at, name in sight.seen.items() if name == "chest"}
         if self._fought and self._chests is not None:  # else any may be old

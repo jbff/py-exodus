@@ -174,12 +174,15 @@ def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("not there")
     if (x, y) not in guards:
         return Done()
-    if _gold(sight) < _BRIBE:
-        return Failed("no gold")
     living = _living(sight)
     speaker = next((i for i, m in living.items() if m.gold >= _BRIBE), min(living))
     asked = ("other:word", "bribe"), ("bribe:member", str(speaker)), ("bribe:direction", direction)
-    return join_gold(order, sight, speaker, _BRIBE) or attempt(order, Do("o", asked, "bribe"))
+    bribing = attempt(order, Do("o", asked, "bribe"))
+    if isinstance(bribing, Failed):
+        return bribing
+    if _gold(sight) < _BRIBE:
+        return Failed("no gold")
+    return join_gold(order, sight, speaker, _BRIBE) or bribing
 
 
 def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) -> Square | None:
@@ -189,9 +192,9 @@ def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) 
     spot = order.spot
     goals = [(spot.x, spot.y)] if spot.map_id == sight.map_id else chart.ways_out()
     party, people = {(sight.x, sight.y)}, {(f.x, f.y) for f in sight.figures}
-    keys = any(m.keys for m in sight.members)
+    keys = sum(m.keys for m in sight.members)
     for blocked in (party | people, party):
-        way_on = partial(find, chart, sight.map_id, goals=goals, craft=sight.craft, blocked=blocked, doors=keys)
+        way_on = partial(find, chart, sight.map_id, goals=goals, craft=sight.craft, blocked=blocked, keys=keys)
         steps = {at: way.steps for at in guards if (way := way_on(at))}
         if steps:
             return min(steps, key=steps.__getitem__)

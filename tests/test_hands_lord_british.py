@@ -467,9 +467,9 @@ def test_a_chest_that_cannot_be_had_is_left(play, full, monkeypatch, odd):
     assert end == Done() and levels(play) == [2, 2, 2, 2] and keys.count("g") == 1
 
 
-@pytest.mark.parametrize("stopped", [False, True])
-def test_a_new_order_leaves_the_chest_only_after_a_stop(play, full, stopped):
-    """Stopped first is how an emergency's order is given."""
+@pytest.mark.parametrize("leave", [False, True])
+def test_a_new_order_leaves_the_chest_only_when_told_to(play, full, leave):
+    """As an emergency's order does."""
     play.party.x, play.party.y = 45, 21
     hands = ordered(full)
     hands.step(play.sm)
@@ -478,11 +478,9 @@ def test_a_new_order_leaves_the_chest_only_after_a_stop(play, full, stopped):
     while not hands._dropped:
         hands.step(play.sm)
         play.sm.update(1 / 60)
-    if stopped:
-        hands.stop(play.sm)
-    hands.give(Order("see_lord_british", "level", SPOT))
+    hands.give(Order("see_lord_british", "level", SPOT), leave_chests=leave)
     end, keys = run(play, hands)
-    assert end == Done() and ("g" in keys) != stopped
+    assert end == Done() and ("g" in keys) != leave
 
 
 def test_old_chests_beside_a_fight_it_did_not_see_begin(play, full):

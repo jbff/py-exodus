@@ -185,12 +185,14 @@ def test_food_behind_a_locked_door(play, full):
     assert end == Done() and min(foods(play)) >= 100 and keys.count("u") == 1 and holds(play, "keys") == 0
 
 
-def test_the_door_stays_open_for_the_next_order(play, full):
-    """The key is gone, and the way out of the town is the way it came."""
+@pytest.mark.parametrize("leave", [False, True])
+def test_the_door_stays_open_for_the_next_order(play, full, leave):
+    """The key is gone, and the way out of the town is the way it came. An
+    emergency's order leaves the chests, but knows the door."""
     at_the_gulch(play, 1, 0, 0, 0)
     hands = ordered(full, buy(spot=GULCH))
     assert run(play, hands)[0] == Done()
-    hands.give(healer("cured", HEALERS[0]))
+    hands.give(healer("cured", HEALERS[0]), leave_chests=leave)
     member(play, 0).character.status = Status.POISONED
     for _ in range(3000):
         answer = hands.step(play.sm)
