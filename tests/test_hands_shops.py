@@ -606,6 +606,37 @@ def test_the_worst_off_is_healed_first(play, full):
     assert end == Failed("no gold") and member(play, 0).hp == 150 and member(play, 2).hp < 60
 
 
+@pytest.mark.parametrize("poisoned", [1, 2, 3, 4])
+def test_the_poisoned_are_healed_once(play, full, poisoned):
+    """The poison takes a hit point again before the others are served."""
+    rich(play, 5000, 0, 0, 0)
+    struck(play, *[Status.POISONED] * poisoned)
+    for m, hp in zip(play.party.members, (20, 25, 30, 35)):
+        m.hp = hp
+    town(play, HEALERS[1])
+    end, keys = run(play, ordered(full, healer("hp", amount=100)))
+    assert end == Done() and keys.count("t") == 4 and play.party.gold == 5000 - 800
+
+
+def test_who_is_not_poisoned_is_healed_to_the_full(play, full):
+    """The poisoned Cleric, as badly hurt, has enough."""
+    rich(play, 1000, 0, 0, 0)
+    struck(play, Status.GOOD, Status.POISONED)
+    member(play, WIZARD).hp = member(play, CLERIC).hp = 95
+    town(play, HEALERS[1])
+    end, keys = run(play, ordered(full, healer("hp", amount=100)))
+    assert end == Done() and keys.count("t") == 1 and member(play, WIZARD).hp == 100 > member(play, CLERIC).hp
+
+
+def test_the_worst_off_is_first_though_poisoned(play, full):
+    rich(play, 200, 0, 0, 0)
+    struck(play, Status.GOOD, Status.POISONED)
+    member(play, CLERIC).hp, member(play, WIZARD).hp = 30, 35
+    town(play, HEALERS[1])
+    end, _ = run(play, ordered(full, healer("hp", amount=100)))
+    assert end == Failed("no gold") and member(play, CLERIC).hp > 90 and member(play, WIZARD).hp < 40
+
+
 def test_one_dead_and_one_in_ashes(play, full):
     rich(play, 700, 700, 0, 0)
     struck(play, Status.GOOD, Status.GOOD, Status.ASHES, Status.DEAD)

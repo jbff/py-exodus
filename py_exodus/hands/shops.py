@@ -72,10 +72,21 @@ class Service:
     lack: Callable[[Member, int], float]
 
 
+#: Points of the percentage a poisoned member may be short of it: the poison
+#: takes a hit point again before the others are served.
+_POISON = 10
+
+
+def _hurt(m: Member, percent: int) -> float:
+    """The share of hit points gone; 0 for one who has enough."""
+    enough = percent - _POISON * (m.status == "poisoned")
+    return (1 - m.hp / m.max_hp) * (m.alive and 100 * m.hp < enough * m.max_hp)
+
+
 #: By shop and need. For "hp" the amount is the percentage wanted.
 SERVICES = {
     ("healer", "cured"): (Service("1", 100, lambda m, _: m.status == "poisoned"),),
-    ("healer", "hp"): (Service("2", 200, lambda m, percent: max(0, percent / 100 - m.hp / m.max_hp) * m.alive),),
+    ("healer", "hp"): (Service("2", 200, _hurt),),
     ("healer", "alive"): (
         Service("3", 500, lambda m, _: m.status == "dead"),
         Service("4", 900, lambda m, _: m.status == "ashes"),
