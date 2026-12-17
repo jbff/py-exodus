@@ -8,7 +8,7 @@ game.
 
 Verdicts: **works** (and the test that shows it), **planner** (the node or rule
 of the 2.0 design it belongs to), **later stage** (of the hands), **not needed**,
-**decided** and **open** (both at the end). Nothing had to be fixed. Old functions are
+**decided** and **stage 3** (decided too; both at the end). Nothing had to be fixed. Old functions are
 in `controller.py` unless another file is named. Tests are in `tests/test_hands_*.py`:
 go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 
@@ -51,17 +51,17 @@ go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 | A recall from ashes is 900 gold, not 500 (bf21008) | The right service for each | works: shops `test_one_dead_and_one_in_ashes` |
 | Resting and casting in town, begun at 70 percent of the hit points and ended at 85 (`_town_heal_due`, b92a470) | Never | planner: "rest" and "cast", and two numbers, never one. Casting comes with stage 3 |
 | Not resting in Death Gulch, but for a few steps inside its gate (`_UNSAFE_REST_TOWN_MAPS`, `_dg_rest_spot`) | Never rest | planner: where to rest. The tree's "rest" names no place |
-| A member raised without food died of hunger about 30 times, for 5,000 gold. So the dead are fed before the healer raises them (`equipment.food_hand_off`, bacb89c) | Sharing gives the dead nothing. Raised with no food, a member dies again if the pang of hunger falls between the raising and the sharing | open, 1 |
+| A member raised without food died of hunger about 30 times, for 5,000 gold. So the dead are fed before the healer raises them (`equipment.food_hand_off`, bacb89c) | Sharing gives the dead nothing. Raised with no food, a member dies again if the pang of hunger falls between the raising and the sharing | stage 3, 1 |
 
 ## Gear
 
 | The old code deals with | The hands | Verdict |
 |---|---|---|
 | A new party's daggers and cloth lie in the pack (`_maybe_ready_bare_kit`) | "ready" puts them on. So does "geared", before it buys anything | works: shops `test_everyone_uses_their_best`, `test_what_is_in_the_pack_is_readied_and_nothing_bought`. When: planner |
-| Buying better: swords, chain, plate (`equipment.best_shop_upgrade`) | "geared" is a dagger and cloth for whoever has nothing | open, 2 |
-| A spare goes to a comrade who can use it, and is sold only if nobody can (`equipment.hand_offer`, `excess_gear`) | A Wizard's sword was sold while the others held daggers | open, 2 |
-| A bow before a sword, as it shoots (`_weapon_score`); a plain bow kept beside the Exotic weapon (42a1142) | The highest letter, which strikes hardest. A Thief with a bow took the sword and sold the bow, and one with the Exotic sold the bow too | open, 3 |
-| Buying that bow, 350 gold, for whoever holds the Exotic and has none (`equipment.spare_bow_purchase`) | "geared" buys only daggers, for bare hands | open, 3 |
+| Buying better: swords, chain, plate (`equipment.best_shop_upgrade`) | "geared" is a dagger and cloth for whoever has nothing | stage 3, 2 |
+| A spare goes to a comrade who can use it, and is sold only if nobody can (`equipment.hand_offer`, `excess_gear`) | A Wizard's sword was sold while the others held daggers | stage 3, 2 |
+| A bow before a sword, as it shoots (`_weapon_score`); a plain bow kept beside the Exotic weapon (42a1142) | The highest letter, which strikes hardest. A Thief with a bow took the sword and sold the bow, and one with the Exotic sold the bow too | stage 3, 3 |
+| Buying that bow, 350 gold, for whoever holds the Exotic and has none (`equipment.spare_bow_purchase`) | "geared" buys only daggers, for bare hands | stage 3, 3 |
 | One piece handed to and fro, or handed on and dug up again (055eb57, 00e9067) | Gear is never handed on | not needed: Exotics go to whoever digs, so each can dig their own |
 | The dead do not sell (b4d210c), and what is in use is not sold | The same | works: shops `test_what_the_smith_does_not_deal_in_is_kept`, `test_the_sword_is_readied_and_the_dagger_sold` |
 | No trip only to sell, and no sale near death (`_sell_spare_gear`) | They sell when ordered | planner: the cost and the gates of "sell" |
@@ -75,7 +75,7 @@ go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 | Keeping out of reach of hostile people (`_town_danger_parts`, 48d3ed3), yet going past one when there is no other way (3a40b84) | A square beside someone hostile counts as ten; it is no wall | works: go `test_a_monster_by_its_looks_is_given_room`, route `test_wary_squares_are_walked_around_when_it_is_under_ten_steps_more` |
 | Those who look peaceful and attack (Grey's thief, merchants in Devil Guard, Death Gulch and Dawn), read from the map's data | Taken for peaceful until they turn, as a player would | later stage: 7, when the notebook can tell the hands |
 | Guards hunt after a town fight: drop everything, bribe, or walk out (`_flee_town`, `_hold_pocket`) | The order goes on. Eight guards killed the test party within 12 keys | planner: "Under fire" and "Shut in" |
-| Bribing a guard who hunts, but never joining gold first, as he strikes in that turn (`_flee_town`) | With 100 gold in one purse he is gone before he strikes. With it split they join it first: 20 of 20 parties died | works: bribe `test_one_who_hunts_the_party`. Split gold: open, 4 |
+| Bribing a guard who hunts, but never joining gold first, as he strikes in that turn (`_flee_town`) | With 100 gold in one purse he is gone before he strikes. With it split they join it first: 20 of 20 parties died | works: bribe `test_one_who_hunts_the_party`. Split gold: stage 3, 4 |
 | Bribing the guard in the way, and only him (`_disc_bribe_follower`, 2c7813b) | The one from whose square the way on is shortest. Only when ordered | works: bribe `test_of_two_guards_the_one_in_the_doorway`, `test_not_one_who_is_in_nobodys_way` |
 | A corner where Dawn's guards come one at a time, to be bribed (`_hold_pocket`, 88cea7e) | No | later stage: 7, Dawn's wizard |
 | Prisoners let out follow the party and shut it in (`_disc_released`) | They open only the doors on their way | later stage: 7, talking behind doors |
@@ -169,26 +169,26 @@ As recommended, by the user, 2026-12-16.
    a mounted party, so that is 4 of theirs: 3 of 100 mounted parties ended in "in
    the way". It is a safe failure, and the same order again is the cure.
 
-## Open, for the user
+## Decided for stage 3
 
-1. **Food for the dead.** The healer raises a member with 0 hit points, and with no
-   food the next pang of hunger can kill again, for another 500 gold. With no food in
-   the whole party, every member raised died again in all of 40 games: 3,000 gold for
-   three dead, instead of 1,500. Recommended: one more kind of sharing, which gives the
-   dead an equal share too, ordered at the healer's just before the raising. Tried with
-   H by hand: all of 100 lived.
-2. **Better gear.** Nobody hands a spare piece to a comrade, and nothing asks for more
-   than a dagger and cloth. Recommended: "ready" also hands a spare to whoever would
-   use it (H does that), and selling waits until that is done. Whether the party should
-   buy better is for the tree, once stage 3 shows how it fares.
-3. **Bow or sword.** Each letter adds 3 to the damage, so a sword hits for 3 more than a
-   bow, but the bow shoots. The old autoplay took the bow until the end of the quest.
-   It also bought a spare bow, 350 gold, for whoever held the Exotic weapon.
-   Recommended: the same, unless the first real fights of stage 3 say otherwise.
-4. **A guard hunts, and nobody has 100 gold alone.** Recommended: the planner is told
-   the fullest purse of a living member, and orders no bribe if it holds less than 100.
-   Gold on the dead is no help: with 500 there and 20 on each of the others, the hands
-   joined it first and all 10 parties died.
+By the user, 2026-12-17.
+
+1. **Food for the dead.** The dead get an equal share of the food just before the healer
+   raises them. Raised with 0 hit points and no food, every member died again in all of
+   40 games: 3,000 gold for three dead, instead of 1,500. Fed first, all of 100 lived.
+2. **Spare gear goes to whoever can use it better,** and only what nobody can use is sold.
+   Where that happens was left to us: it is a standing need of the planner, "nobody
+   carries a thing that is better than what a comrade has in use", met on the spot when
+   there is no danger. So it follows a chest, a purchase or a fight alike, and selling
+   waits for it. Whether the party should buy better is for the tree, once stage 3 shows
+   how it fares.
+3. **The bow is the best weapon,** as in the old autoplay: it strikes before the enemy is
+   near. A sword hits for 3 more. The old autoplay also kept, or bought for 350 gold, a
+   bow for whoever held the Exotic weapon.
+4. **A guard hunts, and nobody has 100 gold alone** (as recommended; the user was told of
+   it, not asked). The planner is told the fullest purse of a living member, and orders no
+   bribe if it holds less than 100. Gold on the dead is no help: with 500 there and 20 on
+   each of the others, the hands joined it first and all 10 parties died.
 
 ## What stage 3 must do in the planner
 
@@ -208,7 +208,7 @@ Tried with the planner as it is, beside the hands.
 - **A full purse can end a sale too soon.** If the first seller's purse is full, the game
   cancels the sale, and the order ends in "refused" before the others have sold.
 - **At the healer's: raise, share the food, cure, eat, then heal to 100 percent.** That is
-  the order as things are today; if open 1 is accepted, the sharing comes first. The
+  the order as things are today; from stage 3 on the sharing comes first. The
   raised have 0 hit points. On the 195 keys from Lord British's castle to Grey's guild,
   hunger took 37 hit points from each, and poison 87. The tree puts only the sharing before
   the healing. And a poisoned member may stay up to 10 points under what is ordered, so the
