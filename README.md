@@ -15,18 +15,18 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 - **The complete game:** Sosaria and Ambrosia, towns, castles, dungeons, moongates, ships, the whirlpool, the Marks, the Exotics, the Cards and the Castle of Death.
 - **The original's look and sound, or py-exodus's:** the music and sound effects are the original game's, and py-exodus has its own interface, title art, dungeon view and event pictures over the PC EGA tiles. One setting (**Settings → Look and sound**, or `--look`) picks py-exodus's look, the C64 original's (C64 tiles, SID music, wireframe dungeon, scenes and font; `--c64` for short), or Custom, where each of the five is set on its own.
 - **Auto-Combat (`TAB`):** fights battles for you; take back control at any moment.
-- **Full Autoplay (`F9`):** plays the whole game through the real interface, pressing the same keys you would. **`F8`** plays just until the next goal, to skip a dull stretch.
+- **Full Autoplay (`F9`):** plays the whole game through the real interface, pressing the same keys you would, either knowing the way (Walkthrough) or finding it out (Discovery). **`F8`** plays just until the next goal, to skip a dull stretch.
 - **Help in the game:** the Book of Lore (`F1`), a command card (`F3`), spell cards (`F4`) and a notebook that collects your clues and finds (`F5`).
 
 ## Screenshots
 
 | The intro | The View | The main menu |
 |---|---|---|
-| ![The intro: the py-exodus title art, Ultima III by Lord British, the credits and the party facing the dragon](docs/screenshots/intro.png) | ![The View: the title over a strip of Sosaria with castles, a ship and daemons](docs/screenshots/view.png) | ![The main menu, with the version, 1.0 beta 5](docs/screenshots/menu.png) |
+| ![The intro: the py-exodus title art, Ultima III by Lord British, the credits and the party facing the dragon](docs/screenshots/intro.png) | ![The View: the title over a strip of Sosaria with castles, a ship and daemons](docs/screenshots/view.png) | ![The main menu, with the version, 1.0](docs/screenshots/menu.png) |
 
 | Sosaria | A dungeon |
 |---|---|
-| ![Sosaria: the party on the coast by a town, a skeleton to the north, beside the party panel](docs/screenshots/sosaria.png) | ![Dardin's Pit: a torchlit stone corridor with a ladder ahead](docs/screenshots/dungeon.png) |
+| ![Sosaria: the party's ship on a river, a chest on the water beside it, next to the party panel](docs/screenshots/sosaria.png) | ![Dardin's Pit: a torchlit stone corridor with a ladder ahead](docs/screenshots/dungeon.png) |
 
 | Sosaria, C64 original | A dungeon, C64 original |
 |---|---|
@@ -39,6 +39,10 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 | The party and roster | A new adventurer |
 |---|---|
 | ![THE PARTY: four party cards, the roster list and a character sheet](docs/screenshots/roster.png) | ![A NEW ADVENTURER: the step-by-step character creator](docs/screenshots/creation.png) |
+
+| The notebook (`F5`): the quest | The notebook: every clue heard |
+|---|---|
+| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics and Ambrosia, each with where it was heard](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: forty-two clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
 
 | Ztats (`Z`) | Peer at a gem (`P`) |
 |---|---|
@@ -125,13 +129,17 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 **Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid the chests of Dardin's Pit and the Mines of Morinia for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The party panel shows its current goal, what it is doing now, and its route.
 
-**Two modes.** **Walkthrough** (the default, everything above) knows the whole game and goes the shortest way. **Discovery** (experimental, `--autoplay-mode discovery` or the Autoplay screen) starts with what the original's box gave a player: the Book of Lore and the cloth map, which shows the land but marks no town, castle or dungeon. It knows the moongates, finds places by seeing them (exploring by land and sea, and watching the forests for Dawn), and acts only on what it is told: it talks to everyone in each town but the guards (after hearing a prisoner it let out, it leaves; shut in for good, it fights its way out), buys every pub and oracle line, asks Lord British, hears the isles clue from a Dawn wizard (it goes in with the gold to bribe every guard, then holds a dead-end room and bribes each one as it steps up), seeks the Time Lord and prays in Yew's Circle of Light, and only then sails for the Castle of Death. In the dungeons it knows only what it has seen: it clears them level by level, deeper as the party grows, learning each fountain by drinking from it and each mark by touching it; traps, gremlins and strange winds look like floor, and it learns where they are by walking into them, and the Marks lie behind secret doors, so it buys gems, whose Peer shows the doors, and searches until it finds them. Once it has been through a dungeon it may go back for the chests, which come back on every visit. What it learns pops up over the map; **`F5`** opens its notebook, in pages: the quest by topic (the snake, marks, Exotics, Ambrosia and the cards, time), each with what it has learned, where, and what it still wants to know; the places found and how far each is explored; each dungeon's cleared levels and finds; and every clue line as heard. The notebook is kept with the save. It takes two to three times as long as a walkthrough game; in its first test runs it won most of its games.
+**Two modes.** **Walkthrough** (the default, everything above) knows the whole game and goes the shortest way. **Discovery** (`--autoplay-mode discovery` or the Autoplay screen) starts with what the original's box gave a player: the Book of Lore and the cloth map, which shows the land but marks no town, castle or dungeon. It knows the moongates, finds places by seeing them (exploring by land and sea, and watching the forests for Dawn), and acts only on what it is told: it talks to everyone in each town but the guards (after hearing a prisoner it let out, it leaves; shut in for good, it fights its way out), buys every pub and oracle line, asks Lord British, hears the isles clue from a Dawn wizard (it goes in with the gold to bribe every guard, then holds a dead-end room and bribes each one as it steps up), seeks the Time Lord and prays in Yew's Circle of Light, and only then sails for the Castle of Death. In the dungeons it knows only what it has seen: it clears them level by level, deeper as the party grows, learning each fountain by drinking from it and each mark by touching it; traps, gremlins and strange winds look like floor, and it learns where they are by walking into them, and the Marks lie behind secret doors, so it buys gems, whose Peer shows the doors, and searches until it finds them. Once it has been through a dungeon it may go back for the chests, which come back on every visit. What it learns pops up over the map; **`F5`** opens its notebook, in pages: the quest by topic (the snake, marks, Exotics, Ambrosia and the cards, time), each with what it has learned, where, and what it still wants to know; the places found and how far each is explored; each dungeon's cleared levels and finds; and every clue line as heard. The notebook is kept with the save. It takes about twice as long as a walkthrough game.
 
-**Results:** autoplay is tuned and tested with one party, a Thief, a Fighter, a Cleric and a Wizard (`scripts/reset_new_game.py` writes it to the roster); other parties play and are measured less (see below). Over 500 seeds with that party (December 2026, 1.0 beta 5, no cheats) it won **484**, with a median winning game of about 70,300 autoplay steps. Fifteen losses were party wipes in the first 36,000 steps, a weak young party; the sixteenth was a broke, starving party walking in and out of a dungeon, since fixed (that seed now wins).
+**Results**, 100 games each with no cheats (December 2026):
 
-**Other parties**, 500 of each on one seed: random parties built with a sensible mix of classes and each class's best stats won 491. Fully random parties (any race, class and stats) won 208; nearly all of their losses come before level 5, and those that get past the opening win as fast as any other party.
+| Party | Walkthrough won | Discovery won |
+|---|---|---|
+| The standard party: a Thief, a Fighter, a Cleric and a Wizard | 100 (typically about 67,000 autoplay steps) | 97 (about 130,000) |
+| Random, with a sensible mix of classes and good stats | 98 (about 80,000) | 95 (about 134,000) |
+| Fully random (any race, class and stats), with at least one member who can heal | 95 (about 82,000) | 88 (about 149,000) |
 
-Until beta 5 autoplay could also raid Death Gulch for its gold instead of the dungeons. Over the first 200 seeds that mode won fewer games with the standard party and the sensible random parties (187 and 183, against 194 and 195 raiding the dungeons; fully random parties about the same, 84 against 82). It also took longer and needed keys and bribes, and it could strand the party on Death Gulch's side with no ship, so it was removed.
+Most losses are weak young parties, before level 5. Autoplay is tuned with the standard party (`scripts/reset_new_game.py` writes it to the roster). A fully random party with no healer loses more often than not.
 
 **Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--party-file <roster.json>`, `--random-party` (a sensible random party per seed), `--truly-random-party` (any race, class and stats per seed, dealt again until someone can cast Sanctu), or `--party-seed N` to test other parties; `--discovery` plays in discovery mode; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces. With the default workers, 100 seeds take about 11 minutes on a 20-core machine. The [tinkering guide](docs/tinkering.md) has the rest.
 
