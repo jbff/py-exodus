@@ -1,0 +1,317 @@
+"""Going somewhere (py_exodus/hands/go.py): one key at a time, in the real
+game, until the party is there or can't be."""
+import random
+
+import pytest
+
+from py_exodus.constants import Transport
+from py_exodus.hands.chart import SIZE, Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.go import NO_HEADWAY, PATIENCE, Done, Failed, Go, Press
+from py_exodus.hands.keyboard import press
+from py_exodus.screens.town import TownScreen
+from py_exodus.ui.renderer import can_move_to
+from tests.play_driver import PlaySession
+from tests.test_game_loop import _build_test_party
+
+SOSARIA, BRITISH, BRITAIN, MOON, MONTOR = 0, 1, 3, 5, 8
+#: Lord British's castle has a corridor two wide, columns 12 and 13, with no
+#: other way from one end to the other.
+SOUTH, NORTH = (12, 36), (12, 25)
+#: Moon has one a single square wide on row 51, with no other way either.
+WEST, EAST = (15, 51), (22, 51)
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture(scope="module")
+def full(assets):
+    return Chart.full(assets)
+
+
+@pytest.fixture
+def play(assets):
+    random.seed(1)
+    session = PlaySession(assets).start(party=_build_test_party())
+    session.screen.creatures.clear()
+    session.screen.random_encounters_enabled = False
+    return session
+
+
+def town(play, map_id, at, people=()):
+    """In a town with nobody there but ``people``, who stand where they are put."""
+    play.sm.push_screen(
+        TownScreen(party=play.party, map_id=map_id, asset_mgr=play.asset_mgr, start_x=at[0], start_y=at[1])
+    )
+    folk = play.screen.game_map.npcs
+    stay = [n for n in folk if n.tile_name in ("guard", "cleric", "merchant") and not n.vendor][: len(people)]
+    assert len(stay) == len(people)
+    for person, (x, y) in zip(stay, people):
+        person.x, person.y, person.movement = x, y, "FIXED"
+    play.screen.game_map.npcs = stay
+    return stay
+
+
+def put(play, at):
+    """Something moves the party."""
+    play.screen.avatar_x, play.screen.avatar_y = at
+
+
+def walk(play, go, chart, before_each=lambda turn: None, limit=400):
+    """Ask and press until it ends: the end, the keys, and every square stood on."""
+    keys, squares = [], []
+    for turn in range(limit):
+        before_each(turn)
+        sight = look(play.sm)
+        squares.append((sight.x, sight.y))
+        answer = go.step(sight, chart)
+        if not isinstance(answer, Press):
+            return answer, keys, squares
+        keys.append(answer.key)
+        press(play.sm, answer.key)
+        for _ in range(60 if play.screen.is_finished else 0):
+            play.sm.update(1 / 60)
+    raise AssertionError(f"no end after {limit} keys: {squares[-12:]}")
+
+
+# --- there ---------------------------------------------------------------------
+
+
+def test_from_castle_britishs_gate_to_yews(play, full):
+    play.party.x, play.party.y = 45, 18
+    end, keys, squares = walk(play, Go([(34, 16)], SOSARIA), full)
+    assert end == Done() and squares[-1] == (34, 16)
+    assert len(keys) == 25 and "space" not in keys
+
+
+def test_already_there(play, full):
+    assert Go([(1, 1), (45, 19)], SOSARIA).step(look(play.sm), full) == Done()
+
+
+def test_over_the_edge_of_sosaria(play, full):
+    world = play.screen.game_map
+    y = next(y for y in range(SIZE) if all(can_move_to(world, x, y) for x in (0, 63)))
+    x = next(x for x in range(SIZE) if all(can_move_to(world, x, y) for y in (0, 63)))
+    for start, goal, key in (
+        ((0, y), (63, y), "left"), ((63, y), (0, y), "right"),
+        ((x, 0), (x, 63), "up"), ((x, 63), (x, 0), "down"),
+    ):
+        play.party.x, play.party.y = start
+        assert walk(play, Go([goal], SOSARIA), full)[:2] == (Done(), [key])
+
+
+@pytest.mark.parametrize("map_id, start, goal, keys", [
+    (BRITISH, (32, 61), (32, 64), ["down"] * 3),
+    (BRITAIN, (2, 32), (0, 32), ["left"] * 2),
+])
+def test_out_of_a_town(play, full, map_id, start, goal, keys):
+    town(play, map_id, start)
+    assert walk(play, Go([goal], map_id), full)[:2] == (Done(), keys)
+    assert look(play.sm).map_id == SOSARIA
+
+
+def test_through_a_castles_gate(play, full):
+    """It throws the party to some other square of the castle."""
+    town(play, BRITISH, (21, 44))
+    end, keys, squares = walk(play, Go([(20, 43)], BRITISH), full)
+    assert end == Done() and len(keys) == 2 and squares[-1] != (20, 43)
+
+
+# --- no way --------------------------------------------------------------------
+
+
+def test_where_no_way_leads_it_fails_at_once(play, full, assets):
+    sight = look(play.sm)
+    assert Go([(30, 2)], SOSARIA).step(sight, full) == Failed("no way")
+    assert Go([(34, 16)], SOSARIA).step(sight, Chart.blank(assets)) == Failed("no way")
+
+
+def test_taken_to_another_map_on_the_way_it_fails(play, full):
+    go = Go([(34, 16)], SOSARIA)
+    assert isinstance(go.step(look(play.sm), full), Press)
+    town(play, BRITISH, (32, 60))
+    assert go.step(look(play.sm), full) == Failed("no way")
+
+
+# --- people --------------------------------------------------------------------
+
+
+def test_round_a_person_in_a_corridor_two_wide(play, full):
+    town(play, BRITISH, SOUTH, [(12, 30)])
+    end, keys, squares = walk(play, Go([NORTH], BRITISH), full)
+    assert end == Done() and "space" not in keys
+    assert len(keys) == 13 and len(set(squares)) == len(squares)
+
+
+def test_waits_in_a_corridor_one_wide_and_goes_on_when_they_move(play, full):
+    person, = town(play, MOON, WEST, [(18, 51)])
+
+    def leaves(turn):
+        if turn == 6:
+            person.x, person.y = 30, 40
+
+    end, keys, _ = walk(play, Go([EAST], MOON), full, leaves)
+    assert end == Done()
+    assert keys == ["right"] * 2 + ["space"] * 4 + ["right"] * 5
+
+
+def test_it_waits_afresh_each_time(play, full):
+    """A person who goes ahead of the party, six turns to a square."""
+    person, = town(play, MOON, WEST, [(16, 51)])
+
+    def ambles(turn):
+        person.x = 16 + turn // 6
+
+    end, keys, _ = walk(play, Go([(20, 51)], MOON), full, ambles)
+    assert end == Done() and keys.count("space") > 2 * PATIENCE and keys.count("right") == 5
+
+
+def test_fails_after_eight_turns_if_they_never_move(play, full):
+    town(play, MOON, WEST, [(18, 51)])
+    end, keys, _ = walk(play, Go([EAST], MOON), full)
+    assert end == Failed("no way") and keys == ["right"] * 2 + ["space"] * PATIENCE
+
+
+def test_someone_stands_on_the_goal(play, full):
+    town(play, MOON, WEST, [EAST])
+    end, keys, squares = walk(play, Go([EAST], MOON), full)
+    assert end == Failed("no way") and squares[-1] == (21, 51) and keys.count("space") == PATIENCE
+
+
+def test_two_ways_both_held_are_each_tried_once(play, full):
+    town(play, BRITISH, SOUTH, [(12, 30), (13, 29)])
+    end, keys, squares = walk(play, Go([(12, 20)], BRITISH), full)
+    assert end == Failed("no way")
+    assert keys.count("space") == PATIENCE and len(set(squares[:-PATIENCE])) == len(squares) - PATIENCE
+
+
+def test_a_long_way_round_is_headway(play, full):
+    """In Montor, 68 steps around one who stands between two squares."""
+    town(play, MONTOR, (28, 57), [(30, 57)])
+    end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full)
+    assert end == Done() and len(keys) > 2 * NO_HEADWAY and "space" not in keys
+
+
+def test_a_monster_by_its_looks_is_given_room(play, full):
+    person, = town(play, BRITAIN, (6, 32), [(10, 32)])
+    for turned, nearest in ((False, 1), (True, 2)):
+        person.turned = turned
+        put(play, (6, 32))
+        end, _, squares = walk(play, Go([(14, 32)], BRITAIN), full)
+        assert end == Done() and min(max(abs(x - 10), abs(y - 32)) for x, y in squares) == nearest
+
+
+def test_a_horse_left_on_the_road_is_not_in_the_way(play, full):
+    play.party.dynamic_objects = [{"tile": "horse", "x": 45, "y": 18}]
+    end, keys, _ = walk(play, Go([(45, 18)], SOSARIA), full)
+    assert end == Done() and keys == ["up"]
+
+
+# --- never to and fro ----------------------------------------------------------
+
+
+def returns(squares, within=PATIENCE):
+    """Squares left and stood on again within a few turns."""
+    return [
+        at for i, at in enumerate(squares)
+        if at in squares[max(0, i - within):i] and at != squares[i - 1]
+    ]
+
+
+def test_two_people_changing_places_do_not_make_it_dance(play, full):
+    one, other = town(play, BRITISH, SOUTH, [(12, 35), (13, 34)])
+
+    def swap(turn):
+        """The one is always before the party, the other a square further on."""
+        x, y = play.screen.avatar_x, play.screen.avatar_y
+        if turn < 24 and y > 27:
+            one.x, one.y, other.x, other.y = x, y - 1, 25 - x, y - 2
+
+    end, _, squares = walk(play, Go([NORTH], BRITISH), full, swap)
+    assert isinstance(end, Done | Failed) and not returns(squares)
+
+
+@pytest.mark.parametrize("goal", [NORTH, (13, 25)])
+@pytest.mark.parametrize("beat", [1, 2, 3])
+def test_people_crossing_a_corridor_do_not_make_it_dance(play, full, goal, beat):
+    one, other = town(play, BRITISH, SOUTH, [(12, 33), (13, 33)])
+    other.y = 31
+
+    def cross(turn):
+        if (turn // beat) % 2:
+            one.x, other.x = 13, 12
+        else:
+            one.x, other.x = 12, 13
+        for person in (one, other):  # nobody steps onto the party
+            if (person.x, person.y) == (play.screen.avatar_x, play.screen.avatar_y):
+                person.x = 25 - person.x
+
+    end, _, squares = walk(play, Go([goal], BRITISH), full, cross)
+    assert end == Done() and not returns(squares)
+
+
+def test_one_who_always_steps_before_the_party_is_given_up_on(play, full):
+    person, = town(play, BRITISH, SOUTH, [(12, 35)])
+
+    def shadow(turn):
+        person.x, person.y = play.screen.avatar_x, play.screen.avatar_y - 1
+
+    end, keys, squares = walk(play, Go([NORTH], BRITISH), full, shadow)
+    assert isinstance(end, Failed) and len(keys) <= 2 * NO_HEADWAY and not returns(squares)
+
+
+def test_it_keeps_to_one_of_two_equal_ways(play, full):
+    """Someone in sight, but not on the next square, changes nothing."""
+    town(play, BRITAIN, (2, 31), [(40, 40)])
+    plain = walk(play, Go([(12, 33)], BRITAIN), full)[2]
+    person, = play.screen.game_map.npcs
+    put(play, (2, 31))
+
+    def flits(turn):
+        near = [(x, y) for x in range(4, 14) for y in (30, 34)]
+        person.x, person.y = near[turn % len(near)]
+
+    assert walk(play, Go([(12, 33)], BRITAIN), full, flits)[2] == plain
+
+
+# --- pushed ----------------------------------------------------------------------
+
+
+def test_pushed_off_its_route_it_goes_on_from_there(play, full):
+    town(play, BRITAIN, (2, 32))
+
+    def push(turn):
+        if turn == 4:
+            put(play, (9, 36))
+
+    end, keys, _ = walk(play, Go([(12, 32)], BRITAIN), full, push)
+    assert end == Done() and len(keys) == 4 + 7 and "space" not in keys
+
+
+def test_pushed_back_each_turn_it_fails_after_thirty(play, full):
+    town(play, BRITAIN, (2, 32))
+    end, keys, _ = walk(play, Go([(12, 32)], BRITAIN), full, lambda turn: put(play, (2, 32)))
+    assert end == Failed("no headway") and keys == ["right"] * NO_HEADWAY
+
+
+def test_the_same_game_gives_the_same_keys(play, full, assets):
+    runs = []
+    for _ in range(2):
+        random.seed(5)
+        session = PlaySession(assets).start(party=_build_test_party())
+        session.sm.push_screen(TownScreen(
+            party=session.party, map_id=BRITAIN, asset_mgr=assets, start_x=1, start_y=32))
+        runs.append(walk(session, Go([(48, 48)], BRITAIN), full))
+    assert runs[0] == runs[1] and runs[0][0] == Done()
+
+
+# --- strolling over a map that wraps ------------------------------------------------
+
+
+def test_a_stroll_over_a_map_that_wraps_ends(full):
+    walked = full._walks(SOSARIA, {(45, 19)})
+    assert {(45, 18), (34, 16)} <= walked and (30, 2) not in walked
+    assert all(0 <= x < SIZE and 0 <= y < SIZE and full.open_to(SOSARIA, x, y, Transport.FOOT) for x, y in walked)

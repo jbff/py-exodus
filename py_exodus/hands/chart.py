@@ -84,12 +84,13 @@ class Chart:
 
     def _walks(self, map_id: int, start: set[Square]) -> set[Square]:
         """Every square that can be walked to from ``start``."""
-        walked, queue = set(start), list(start)
+        walked = {self.on_map(map_id, *at) for at in start}
+        queue = list(walked)
         for x, y in queue:
             if self.takes_away(map_id, x, y):
                 continue
             for dx, dy in BESIDE:
-                to = x + dx, y + dy
+                to = self.on_map(map_id, x + dx, y + dy)
                 if to not in walked and self.open_to(map_id, *to, Transport.FOOT):
                     walked.add(to)
                     queue.append(to)
@@ -122,8 +123,9 @@ class Chart:
         return ground is not None and lets_in(ground, craft)
 
     def takes_away(self, map_id: int, x: int, y: int) -> bool:
-        """A step onto it ends somewhere else: a castle's gate, and the edge
-        of a town. The last row and column are still the town."""
+        """A step onto it ends somewhere else: a castle's gate, and a town's
+        edge, which is row 0, column 0 and all that is off the map. Ambrosia's
+        edge is taken for one too, though it takes the party nowhere."""
         if not self.wraps(map_id) and not (0 < x < SIZE and 0 < y < SIZE):
             return True
         ground = self.ground(map_id, x, y)
