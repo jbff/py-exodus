@@ -143,6 +143,12 @@ The full description is at the top of `py_exodus/autoplay/tracer.py`.
 
 **Record your own games** with `uv run exodus --trace`, or turn on **Record Game Trace** in the game's Settings.
 
+**Film it.** `examples/film_game.py` plays the same seed again and writes what it sees to a video, from any step to any other. It needs `ffmpeg`, and the same party options as the batch had:
+
+```
+uv run python examples/film_game.py 7 game.mp4 --from 5000 --to 6000
+```
+
 ## Step into a game
 
 ```
@@ -220,6 +226,13 @@ level 4 -> 5    WELCOME MY CHILD / THOU ART GREATER
 level 5 -> 5    WELCOME MY CHILD / EXPERIENCE MORE!
 ```
 
+**Build a scene nobody has seen.** `examples/ambush.py` puts a ring of dragons, balrons and daemons around the party outside Britain, then hands the keys to autoplay. `examples/hello.py` is the first program every programmer writes, in lava, across Sosaria. Both are under 35 lines and open the game's window; Esc closes it. They are the ones in the [Tinker's Trailer](https://youtu.be/l9_E0DbpNhw).
+
+```
+uv run python examples/ambush.py
+uv run python examples/hello.py
+```
+
 **Good to know:**
 - Import `headless` before anything from `py_exodus`. It turns off the window and the sound and points saves at a temporary folder, and that has to happen first.
 - `game.screen` changes as you enter towns and meet monsters. Ask for it again after a key; don't hold on to the old one.
@@ -241,6 +254,12 @@ uv run python examples/fight_odds.py --monster dragon --fights 20 --levels 1,5,1
   level  1: won   5%   HP lost 100% (median)   3.9 dead a fight
   level  5: won 100%   HP lost  35% (median)   0.0 dead a fight
   level 10: won 100%   HP lost  25% (median)   0.0 dead a fight
+```
+
+To see one of those fights instead of counting them, `examples/watch_fight.py` opens the window on it:
+
+```
+uv run python examples/watch_fight.py --monster dragon --level 5
 ```
 
 **How much longer is the way through the Castle of Death if you have never seen it?** `examples/explore_castle.py` never opens the castle in the game at all. It borrows the game's map, its rules for where you can walk and its line of sight, and sends a simple explorer through.
@@ -304,11 +323,15 @@ The examples, with their options under `--help`:
 |---|---|
 | `examples/headless.py` | The helper the others use: a game without a window, played by key |
 | `examples/meet_lord_british.py` | Sets up one scene and plays it |
+| `examples/ambush.py` | Rings the party with monsters and lets autoplay fight its way out |
+| `examples/hello.py` | Writes on Sosaria, in lava |
 | `examples/fight_odds.py` | Fights the same battle many times and counts the wins |
+| `examples/watch_fight.py` | Shows one such battle in the game's window |
 | `examples/explore_castle.py` | Explores the Castle of Death knowing only what it has seen |
 | `examples/watch_castle.py` | Shows that explorer at work, in the terminal or the game's window |
 | `examples/compare_batches.py` | Compares two batches of games, seed by seed |
 | `examples/read_trace.py` | Turns one game's trace into a story |
+| `examples/film_game.py` | Films any part of a batch's game, to an mp4 |
 | `examples/edit_save.py` | Shows a save, changes it, or mends its checksum |
 
 ## File formats

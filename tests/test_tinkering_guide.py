@@ -60,6 +60,46 @@ def test_dragons_are_harder_for_a_young_party():
     assert young < grown
 
 
+def test_a_fight_can_be_watched():
+    out = run(EXAMPLES / "watch_fight.py", "--monster", "orc", "--count", 2, "--level", 10, "--speed", 1000,
+              SDL_VIDEODRIVER="dummy")
+    assert out.splitlines()[-1].startswith("won with [")
+
+
+def look_at(example: str, ending: str) -> str:
+    """An example that opens the window, with nobody to watch it: no waiting,
+    and Esc after 400 pictures."""
+    code = (
+        "import headless, runpy\n"
+        "seen = []\n"
+        "def show(self, seconds=0):\n"
+        "    seen.append(self)\n"
+        "    if len(seen) == 400: raise SystemExit\n"
+        "headless.Game.show = show\n"
+        "try: runpy.run_path({!r}, run_name='__main__')\n"
+        "except SystemExit: pass\n"
+        "game = seen[0]\n"
+    ).format(str(EXAMPLES / example))
+    return run("-c", code + ending, SDL_VIDEODRIVER="dummy")
+
+
+def test_autoplay_fights_its_way_out_of_the_ambush():
+    out = look_at("ambush.py", "print(type(game.screen).__name__, len(seen))")
+    assert out.split()[-2:] == ["CombatScreen", "400"]
+
+
+def test_hello_world_is_written_in_lava():
+    out = look_at("hello.py", "print(sum(t.name == 'lava' for t in game.screen.game_map.tiles))")
+    assert int(out.split()[-1]) > 100
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_a_game_can_be_filmed(tmp_path):
+    out = run(EXAMPLES / "film_game.py", 7, tmp_path / "game.mp4", "--from", 5, "--to", 30)
+    assert "MOMENT" in out
+    assert (tmp_path / "game.mp4").stat().st_size > 10_000
+
+
 def test_the_castle_explorer_gives_the_guides_numbers():
     out = run(EXAMPLES / "explore_castle.py")
     assert re.search(r"^knows the way:.*\nexploring:.*$", GUIDE, re.M).group() in out
