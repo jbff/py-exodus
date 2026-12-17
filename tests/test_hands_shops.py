@@ -13,6 +13,7 @@ from py_exodus.hands.go import NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES
+from py_exodus.quest.fill import everything
 from py_exodus.quest.view import Spot
 from py_exodus.screens.town import TownScreen
 from py_exodus.screens.vendor_dialog import FoodVendorDialog, GuildVendorDialog
@@ -129,6 +130,14 @@ def test_thirty_seven_gold_buys_thirty_seven(play, full):
     end, keys = run(play, ordered(full, buy()))
     assert end == Failed("no gold") and golds(play) == [0] * 4
     assert sum(foods(play)) >= 37 - 4 and min(foods(play)) >= 8 and keys.count("t") == 1
+
+
+def test_gold_in_full_purses(play, full):
+    """One purse holds 9999. What does not fit stays with the others."""
+    party(play, (0,) * 4, (6000, 5000, 3000, 0))
+    town(play)
+    end, keys = run(play, ordered(full, buy(2000)))
+    assert end == Done() and keys.count("j") == 1 and play.party.gold >= 14000 - 8010
 
 
 def test_no_gold_at_all(play, full):
@@ -759,6 +768,36 @@ def test_the_tables_say_what_the_shops_do(assets):
     rows = {(need, s.number, s.price) for (_, need), services in SERVICES.items() for s in services}
     assert rows == {("cured", "1", prices["CURE"]), ("hp", "2", prices["FULLHEAL"]),
                     ("alive", "3", prices["RESURRECT"]), ("alive", "4", prices["RECALL"])}
+
+
+# --- every shop --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("shop, does, need, amount", [
+    ("grocer", "buy", "food", 200), ("guild", "buy", "torches", 10), ("weapons", "buy", "geared", 0),
+    ("armour", "buy", "geared", 0), ("healer", "pay_healer", "cured", 0),
+])
+def test_every_shop_of_the_game(assets, shop, does, need, amount):
+    """From its town's gate, those over the sea too. Only Death Gulch's grocer
+    takes a key. If someone is in the way, as in Grey, the same order again does it."""
+    spots = everything().spots(shop)
+    assert len(spots) >= 3
+    for spot in spots:
+        play, chart = new_game(assets, exp=0), Chart.full(assets)
+        rich(play, 1000, 0, 0, 0)
+        carry(play, "keys", 1, 0, 0, 0)
+        carry(play, "torches", 0, 0, 0, 0)
+        bare(play, PALADIN)
+        struck(play, Status.GOOD, Status.POISONED)
+        (play.party.x, play.party.y), = chart.ways_in(spot.map_id)
+        hands = Hands(chart)
+        for _ in range(3):
+            hands.give(Order(does, need, spot, amount, shop=shop))
+            end, _ = run(play, hands)
+            if end != Failed("in the way"):
+                break
+        assert end == Done(), spot
+        assert holds(play, "keys") == (shop != "grocer" or spot.map_id != GULCH.map_id), spot
 
 
 # --- kept, and played again ------------------------------------------------------

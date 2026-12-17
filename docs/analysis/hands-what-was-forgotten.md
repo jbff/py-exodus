@@ -1,17 +1,16 @@
 # The hands: what the old autoplay knew
 
-2026-12-16. The new hands of Autoplay 2.0 (`py_exodus/hands/`) were built for
-their first stage, on foot in towns and over Sosaria up to Lord British, with
-the old autoplay's files shut. Then those were opened. This is what they had
-learned the hard way, and what the hands do in the same spot, tried in the game.
+The new hands of Autoplay 2.0 (`py_exodus/hands/`) were built with the old
+autoplay's files shut: stage 1, on foot up to Lord British (2026-12-16), and stage
+2, a day in town (2026-12-17). After each stage those files were opened. This is what
+they had learned the hard way, and what the hands do in the same spot, tried in the
+game.
 
 Verdicts: **works** (and the test that shows it), **planner** (the node or rule
 of the 2.0 design it belongs to), **later stage** (of the hands), **not needed**,
-**decided**
-(at the end). Nothing had to be fixed. Old functions are in `controller.py`
-unless another file is named. Tests are in `tests/test_hands_go.py` (go),
-`test_hands_lord_british.py` (british), `test_hands_route.py` (route),
-`test_hands_command.py` (command) and `test_hands_eyes.py` (eyes).
+**decided** and **open** (both at the end). Nothing had to be fixed. Old functions are
+in `controller.py` unless another file is named. Tests are in `tests/test_hands_*.py`:
+go, british (`lord_british`), route, command, eyes, shops, bribe and day.
 
 ## Towns
 
@@ -24,8 +23,45 @@ unless another file is named. Tests are in `tests/test_hands_go.py` (go),
 | Keeping to paths rather than grass (`nav.find_2d_step`, `prefer_paths`) | The shortest way | not needed: a step costs a turn on either |
 | A town is as new at each visit | People's places are forgotten, opened doors are locked again | works: british `test_outside_the_castle_it_forgets_where_he_was`, route `test_lord_britishs_oracle_is_known_once_its_door_is_open_and_it_is_seen` |
 | Dawn's gate is there only at two new moons (`_portal_dest`) | E twice, then "shut" | planner: waiting for Dawn is a way with a named end. Works as far as the hands go: british `test_the_gate_stays_shut` |
-| Keepers who walk along the counter, a counter square that is taken or a dead end (`_shop_spot`, b503ca6, c1ff750) | No counters yet | later stage: 2, a day in town |
-| Resting, paid heals, buying, selling, gold passed over | Not yet | later stage: 2 |
+
+## Shops
+
+| The old code deals with | The hands | Verdict |
+|---|---|---|
+| A list of shops typed by hand, with five missing (`services.py`, a43224c) | The order names the shop. Each of the 26 known to a walkthrough, 20 times from its town's gate: 516 done, 4 "in the way" in Grey | works: shops `test_every_shop_of_the_game` |
+| Nobody behind the counter: keepers walk along it (`_shop_spot`, 89ed0cc) | Up to where one can be served from, and T again if he walks off | works: shops `test_a_keeper_who_wanders`, `test_the_keeper_walks_off_before_the_direction` |
+| Moon's healer, level with a square that is taken (b503ca6; 8,000 steps in and out) | Another square of the counter; he comes along | works: shops `test_someone_stands_where_the_keeper_could_be_served_from` |
+| Talking to a passing guard for ever (`_direction_to_npc`, c1ff750) | Only to a keeper, across his counter | works: shops `test_someone_else_in_the_street_is_no_keeper` |
+| "Anything else?" answered yes: 44 keys for 2,200 gold (516e965) | As often as the order needs, then Escape | works: shops `test_from_sosaria_to_the_guild` |
+| A member with 99 of a thing, asked again and again (`_answer_shop`) | Whoever holds fewest buys | works: shops `test_the_richest_has_no_room_for_more`, `test_nobody_has_room_for_more` |
+| Someone in ashes sent to buy: 44,000 steps (b4d210c) | Only the living speak. The gold of the dead counts | works: shops `test_all_the_gold_with_a_dead_member`, `test_from_sosaria_to_all_alive` |
+| Too little gold for everyone's food (296d7a5, a74a853) | As much as there is gold for, shared evenly | works: shops `test_thirty_seven_gold_buys_thirty_seven` |
+| Joining more gold than a purse holds | What does not fit stays with the others | works: shops `test_gold_in_full_purses` |
+| Handing gold on from a purse near 9,999, so that a chest's is not lost (`equipment.gold_hand_off`, 851281a) | They join gold, and never split it | later stage: 4, with the raids |
+| How much food: 150, 300 or 400, by the gold in hand | What the order says | planner: the amount, and `stock` of the way "grocer" |
+| 500 gold kept for a raising, before food and gear (81b419a) | They spend what the order takes | planner: gold set aside |
+| Dawn's smiths, with +2 and +4 pieces | Not in the tables | not needed: Dawn is no place to go shopping (user, 2026-11-21) |
+
+## The healer and the hungry
+
+| The old code deals with | The hands | Verdict |
+|---|---|---|
+| Whether to pay: how big the wound, how near the healer, how much gold is left (`_paid_heal_patient`, 4598a81) | Everyone under the percentage in the order, the worst off first, while the gold lasts | works: shops `test_the_worst_off_is_healed_first`. When: planner, the cost of "pay_heal" |
+| A recall from ashes is 900 gold, not 500 (bf21008) | The right service for each | works: shops `test_one_dead_and_one_in_ashes` |
+| Resting and casting in town, begun at 70 percent of the hit points and ended at 85 (`_town_heal_due`, b92a470) | Never | planner: "rest" and "cast", and two numbers, never one. Casting comes with stage 3 |
+| A member raised without food died of hunger about 30 times, for 5,000 gold. So the dead are fed before the healer raises them (`equipment.food_hand_off`, bacb89c) | Sharing gives the dead nothing. Raised with no food, 30 of 100 died again before they were given any; with 5 food, none | open, 1 |
+
+## Gear
+
+| The old code deals with | The hands | Verdict |
+|---|---|---|
+| A new party's daggers and cloth lie in the pack (`_maybe_ready_bare_kit`) | "ready" puts them on. So does "geared", before it buys anything | works: shops `test_everyone_uses_their_best`, `test_what_is_in_the_pack_is_readied_and_nothing_bought`. When: planner |
+| Buying better: swords, chain, plate (`equipment.best_shop_upgrade`) | "geared" is a dagger and cloth for whoever has nothing | open, 2 |
+| A spare goes to a comrade who can use it, and is sold only if nobody can (`equipment.hand_offer`, `excess_gear`) | A Wizard's sword was sold while the others held daggers | open, 2 |
+| A bow before a sword, as it shoots (`_weapon_score`); a plain bow kept beside the Exotic weapon (42a1142) | The highest letter, which strikes hardest. A Thief with a bow took the sword and sold the bow, and one with the Exotic sold the bow too | open, 3 |
+| One piece handed to and fro, or handed on and dug up again (055eb57, 00e9067) | Gear is never handed on | not needed: Exotics go to whoever digs, so each can dig their own |
+| The dead do not sell (b4d210c), and what is in use is not sold | The same | works: shops `test_what_the_smith_does_not_deal_in_is_kept`, `test_the_sword_is_readied_and_the_dagger_sold` |
+| No trip only to sell, and no sale near death (`_sell_spare_gear`) | They sell when ordered | planner: the cost and the gates of "sell" |
 
 ## People and guards
 
@@ -35,16 +71,21 @@ unless another file is named. Tests are in `tests/test_hands_go.py` (go),
 | Two people by turns in the way; routes that swap (8126b19) | It keeps its route, and waits rather than go where it saw someone stand | works: go `test_two_people_changing_places_do_not_make_it_dance` |
 | Keeping out of reach of hostile people (`_town_danger_parts`, 48d3ed3), yet going past one when there is no other way (3a40b84) | A square beside someone hostile counts as ten; it is no wall | works: go `test_a_monster_by_its_looks_is_given_room`, route `test_wary_squares_are_walked_around_when_it_is_under_ten_steps_more` |
 | Those who look peaceful and attack (Grey's thief, merchants in Devil Guard, Death Gulch and Dawn), read from the map's data | Taken for peaceful until they turn, as a player would | later stage: 7, when the notebook can tell the hands |
-| Guards hunt after a town fight: drop everything, bribe, or walk out (`_flee_town`, `_hold_pocket`) | The order goes on. Eight guards killed the test party within 12 keys | planner: "Under fire" and "Shut in". Bribing, the way out of "Shut in", comes with the town commands of stage 2 |
-| Shut in by one who follows and never steps aside (`_disc_released`, 9b79742; it starved over 22,000 turns) | 8 turns, then "in the way" | planner: "Shut in" (wait, bribe, fight); bribing comes with the town commands of stage 2. british `test_shut_in_by_a_guard_it_says_so` |
+| Guards hunt after a town fight: drop everything, bribe, or walk out (`_flee_town`, `_hold_pocket`) | The order goes on. Eight guards killed the test party within 12 keys | planner: "Under fire" and "Shut in" |
+| Bribing a guard who hunts, but never joining gold first, as he strikes in that turn (`_flee_town`) | With 100 gold in one purse he is gone before he strikes. With it split they join it first: 20 of 20 parties died | works: bribe `test_one_who_hunts_the_party`. Split gold: open, 4 |
+| Bribing the guard in the way, and only him (`_disc_bribe_follower`, 2c7813b) | The one from whose square the way on is shortest. Only when ordered | works: bribe `test_of_two_guards_the_one_in_the_doorway`, `test_not_one_who_is_in_nobodys_way` |
+| A corner where Dawn's guards come one at a time, to be bribed (`_hold_pocket`, 88cea7e) | No | later stage: 7, Dawn's wizard |
+| Prisoners let out follow the party and shut it in (`_disc_released`) | They open only the doors on their way | later stage: 7, talking behind doors |
+| Shut in by one who follows and never steps aside (`_disc_released`, 9b79742; it starved over 22,000 turns) | 8 turns, then "in the way". Ordered to bribe, they get out | works: british `test_shut_in_by_a_guard_it_says_so`, bribe `test_bribed_he_leaves_and_the_party_gets_out`. When: planner, "Shut in" (wait, bribe, fight) |
 | Never a fight in a town | The hands have no attack | planner: "engage" and "fight", with the user's rule on town fights |
 
 ## Doors
 
 | The old code deals with | The hands | Verdict |
 |---|---|---|
-| Unlocking a door on the way, east or west only (`_step_or_unlock`) | A locked door is a wall; one seen open is a way | later stage: 2, as a step of Go (design, 3.2). Two shops in Death Gulch and Lord British's oracle can't be walked to without it; Ambrosia needs it too, and those who talk behind doors |
-| Routes through doors only with a key in hand | Always without | later stage: 2, with the doors |
+| Unlocking a door on the way, east or west only (`_step_or_unlock`) | U, with the key of any member, the dead too | works: go `test_through_two_locked_doors`, `test_the_dead_have_keys_too`, route `test_a_locked_door_is_stepped_onto_only_from_the_west_or_the_east` |
+| A key and two bribes spent where a free way led round (2c7813b) | A free way first, however long, and no key because of a crowd | works: go `test_a_free_way_is_taken_though_it_is_longer`, `test_a_crowd_costs_no_key` |
+| In and out of Death Gulch 745 times without a key to its grocer (`_can_shop_death_gulch`) | "No way", once they are in the town. The same with more doors than keys, and no key is spent | works: go `test_without_a_key_it_fails_at_once`, `test_no_key_is_spent_on_a_way_with_more_doors_than_keys`. Bringing the key: planner |
 
 ## Sosaria
 
@@ -99,8 +140,8 @@ unless another file is named. Tests are in `tests/test_hands_go.py` (go),
 | The player's Ztats window is left open | It is closed | not needed: only the player opens it, and the hands can't play under it |
 | The game is won or everyone is dead | "Over", and the game's switches are put back | works: british `test_the_party_dies`, eyes `test_over_when_everyone_is_dead_or_exodus_has_fallen` |
 | Two parts that undo each other's steps (`_pingpong_check`, 1d0d365) | One order, one route, and the headway rule | works: british `test_whatever_happens_it_ends` |
-| Healing, curing, feeding and raising on the way | Never | planner: "About to die", "Poisoned", "Starving", "Someone has died"; casting comes with stage 3 |
-| Readying gear, sharing food | Never | planner: ways done on the spot; the commands with stage 2 |
+| Healing, curing, feeding and raising on the way | Never | planner: "About to die", "Poisoned", "Starving", "Someone has died". The healer, the grocer and sharing can be ordered now; casting comes with stage 3 |
+| Readying gear, sharing food | When ordered, on the spot | works: shops `test_everyone_uses_their_best`, `test_sharing_takes_at_most_four`. When: planner |
 | Dungeons, Ambrosia, the Castle of Death | Not yet | later stage: 4 and 6 |
 | Talking to the townspeople, pubs, oracles, exploring | Not yet | later stage: 7, discovery |
 | The title screen, making a party, the speed keys | Not yet | later stage: 8, the change-over |
@@ -125,10 +166,59 @@ As recommended, by the user, 2026-12-16.
    a mounted party, so that is 4 of theirs: 3 of 100 mounted parties ended in "in
    the way". It is a safe failure, and the same order again is the cure.
 
+## Open, for the user
+
+1. **Food for the dead.** The healer raises a member with 0 hit points, and with no
+   food the next pang of hunger can kill again, for another 500 gold. Recommended:
+   one more kind of sharing, which gives the dead an equal share too, ordered at the
+   healer's just before the raising. Tried with H by hand: all of 100 lived.
+2. **Better gear.** Nobody hands a spare piece to a comrade, and nothing asks for more
+   than a dagger and cloth. Recommended: "ready" also hands a spare to whoever would
+   use it (H does that), and selling waits until that is done. Whether the party should
+   buy better is for the tree, once stage 3 shows how it fares.
+3. **Bow or sword.** Each letter adds 3 to the damage, so a sword hits for 3 more than a
+   bow, but the bow shoots. The old autoplay took the bow until the end of the quest.
+   Recommended: the same, unless the first real fights of stage 3 say otherwise.
+4. **A guard hunts, and nobody has 100 gold alone.** Recommended: the planner is told
+   the fullest purse, and does not order a bribe then.
+
+## What stage 3 must do in the planner
+
+Tried with the planner as it is, beside the hands.
+
+- **Name the shop** in each order (`Order.shop`), or it ends in "not built". It is the
+  word the tree already has for the way's place: grocer, guild, weapons, armour, healer.
+- **Gear is two visits,** weapons and armour. The tree sends the party only to the
+  weapon smith, and asks for 320 gold though one cloth, 75 gold, is all it lacks.
+- **Ready what is in the pack first.** The tree has no way for that, so a new party
+  without gold would go hunting with its daggers in the pack.
+- **Selling is two visits too, and one that sold nothing has failed.** The planner
+  counts as spare what that smith does not buy: armour, or a +2 piece. The hands say
+  "done". Near death and broke, the planner then ordered the same sale for ever.
+- **A sale takes every spare the smith deals in.** The order can't name the pieces, so
+  nothing is to be sold that the party wants to keep.
+- **At the healer's: raise, share the food, cure, eat, then heal to 100 percent.** The
+  raised have 0 hit points. On the 195 keys from Lord British's castle to Grey's guild,
+  hunger took 37 hit points from each, and poison 87. The tree puts only the sharing before
+  the healing. And for a poisoned member the hands stop at 90 percent: the planner would
+  still see a need, and order it again for nothing.
+- **Say who is raised first.** The hands take them in party order. The paper game takes
+  healers first; the order has no field for it yet.
+- **Order again after "in the way"** or "no headway", before the way counts as failed. Thieves plug the
+  corridor to Grey's guild: 84 of 100 parties got there at the first order, 14 at the
+  second, the last two at the third and fourth. As a failed way Grey rests, and the planner
+  sends the party to the guilds over the sea, out of its reach.
+- **Bring a key to a shop behind a door.** Too few keys is "no way". The tree's grocer asks
+  for none, and Death Gulch's has a door.
+- **Give a bribe a place:** where the party was going. The tree's way has none.
+- **Watch for poison while an order runs.** A chest's gas trap can poison everyone after the
+  curing. On seed 84 of the day one died of it, and a fight killed the rest.
+- **Count the gold set aside.** The hands don't know of it: the healer goes on while there
+  is gold.
+
 ## What the planner must take over
 
-- Order again after "in the way" and "no headway"; in a crowd it usually works.
-  "No way" is for good, until more is known.
+- "No way" is for good, until more is known or the party has the keys.
 - Watch for "Under fire", "Pinned" and "Shut in" while an order runs, and choose:
   move on, step out, engage, wait, bribe or fight. The hands walk on.
 - Leave a town where the guards hunt.

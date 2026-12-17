@@ -6,6 +6,7 @@ from py_exodus import special_commands
 from py_exodus.constants import Status
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import SOSARIA, Chart
+from py_exodus.hands.eyes import look
 from py_exodus.hands.order import Order
 from py_exodus.quest.view import Spot
 from tests.play_driver import PlaySession
@@ -88,6 +89,20 @@ def test_gold_split_four_ways(play, full):
     purses(play, 30, 30, 30, 10)
     assert run(play, ordered(full, bribe())) == (Done(), ["j", "1", *BRIBE, "1", "left"])
     assert play.party.gold == 0
+
+
+def test_one_who_hunts_the_party(play, full):
+    """He is gone before he strikes, if one purse holds the gold. Joining it
+    first takes the turn he attacks in."""
+    guard, = shut_in(play, ("guard", DOORWAY, "ATTACK_AVATAR"))
+    guard.turned = True
+    fights = []
+
+    def watch(_):
+        fights.append(look(play.sm).place == "fight")
+
+    assert run(play, ordered(full, bribe()), watch) == (Done(), [*BRIBE, "1", "left"])
+    assert not any(fights) and left(play) == []
 
 
 def test_ninety_nine_gold(play, full):
