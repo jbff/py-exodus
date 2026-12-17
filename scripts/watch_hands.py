@@ -9,14 +9,14 @@
 They take the party to Lord British. With ``--day`` a party in a bad way goes
 shopping instead: the healer, the smiths, the guild and the grocer, each time
 the nearest on foot. With ``--door`` it only buys food, behind a locked door in
-Death Gulch. The window's title says what they are doing, and the terminal how
-each errand ended.
+Death Gulch. The window says what they are doing, in its title and its panel,
+and the terminal how each errand ended.
 
 The standard party starts on a square of Sosaria's mainland drawn by the seed.
 A seed plays the same game in the window and without it. Nothing is saved.
 ``--headless`` prints a line a game, then the totals: how they ended, keys,
 seconds. The shortest way to Lord British is the keys it would take with nobody
-about. Esc closes the window.
+about. Esc closes the window; after the last game any key does.
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
@@ -69,14 +70,16 @@ class Errand:
     words: str
     does: str
     need: str
-    shop: str
+    shop: str = ""
     amount: int = 0
 
 
 FOOD = Errand("Buying food, 100 each", "buy", "food", "grocer", 100)
-#: The poisoned are cured before they are healed, and the raised need healing.
+#: The raised have no hit points: they are fed at once, and healed. The
+#: poisoned are cured before that.
 DAY = (
     Errand("Raising the dead", "pay_healer", "alive", "healer"),
+    Errand("Sharing out the food", "share_food", "food"),
     Errand("Curing the poisoned", "pay_healer", "cured", "healer"),
     Errand("Healing everyone", "pay_healer", "hp", "healer", 100),
     Errand("Selling spare weapons", "sell", "gold", "weapons"),
@@ -106,6 +109,7 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown
     party, sm = _new_game(seed, args.start or _square(seed, chart), args.exp, assets)
     game = Game(seed, (party.x, party.y), shortest=_shortest(chart, party))
     began = time.monotonic()
+    _tell(sm, "Seeing Lord British", CASTLE)
     end, game.keys = carry_out(sm, Hands(chart), Order("see_lord_british", "level", BESIDE_HIM), shown)
     game.end = "raised" if end == Done() else "died" if end == Failed("over") else f"failed: {end.why}"
     game.levels = "/".join(str(m.level) if not m.is_disabled() else "dead" for m in party.members)
@@ -131,6 +135,7 @@ def day(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown)
             spot = _nearest(shops.spots(errand.shop), chart, look(sm))
             words = f"{errand.words}, in {MAP_ID_TO_LABEL[spot.map_id]}"
             pygame.display.set_caption(words + before)
+            _tell(sm, errand.words, spot.map_id)
             say(f"  {words}: ", end="", flush=True)
             order = Order(errand.does, errand.need, spot, errand.amount, shop=errand.shop)
             end, keys = carry_out(sm, hands, order, shown)
@@ -150,6 +155,11 @@ def day(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown)
     game.secs = time.monotonic() - began
     say(_state(party))
     return game
+
+
+def _tell(sm: Any, goal: str, map_id: int) -> None:
+    """For the panel beside the map."""
+    sm.autoplay_goal, sm.autoplay_subgoal = goal, SimpleNamespace(label=f"In {MAP_ID_TO_LABEL[map_id]}")
 
 
 def carry_out(sm: Any, hands: Hands, order: Order, shown: Shown) -> tuple[Done | Failed, int]:
@@ -198,11 +208,12 @@ def distress(party: Party) -> None:
 
 def _nearest(shops: tuple[Spot, ...], chart: Chart, sight: Sight) -> Spot:
     """By the steps over land to its town, from a town's own gate. If there is
-    no way to any, the first: the hands will say so."""
+    no way to any, the first: the hands will say so. With no shops, here."""
+    here = Spot(sight.map_id, sight.x, sight.y)
     at = (sight.x, sight.y) if sight.map_id == SOSARIA else chart.ways_in(sight.map_id)[0]
     gates = {chart.ways_in(spot.map_id)[0]: spot for spot in shops}
     way = find(chart, SOSARIA, at, gates)
-    return gates[(at, *way.squares)[-1]] if way else shops[0]
+    return gates[(at, *way.squares)[-1]] if way else (*shops, here)[0]
 
 
 def _state(party: Party) -> str:
@@ -257,6 +268,13 @@ def window(delay: float) -> Shown:
             pygame.time.wait(round(1000 * delay))
 
     return show
+
+
+def stay_open(game: Game) -> None:
+    """The last picture, until a key is pressed or the window is closed."""
+    pygame.display.set_caption(f"Seed {game.seed}: {game.end}   (any key closes the window)")
+    while pygame.event.wait().type not in (pygame.KEYDOWN, pygame.QUIT):
+        pass
 
 
 def line(game: Game) -> str:
@@ -325,6 +343,8 @@ def main() -> None:
         print(line(games[-1]), flush=True)
     if len(games) > 1:
         print(totals(games))
+    if not args.headless:
+        stay_open(games[-1])
 
 
 if __name__ == "__main__":

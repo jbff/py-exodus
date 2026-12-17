@@ -31,6 +31,8 @@ class StateMachine:
         self.autoplay_enabled: bool = False
         self.autoplay_step_interval: float | None = None
         self.autoplay_one_goal: bool = False  # F8: autoplay until the goal changes
+        #: The panel's Goal line, in the words of whoever plays; None: the planner's goal.
+        self.autoplay_goal: str | None = None
         self.autoplay_controller: Any = None
         self.auto_combat_enabled: bool = False
         # LairWare classic AutoSave (user ruling 2026-11-25): only the

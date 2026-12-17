@@ -5,6 +5,7 @@ import random
 from collections import Counter
 from pathlib import Path
 
+import pygame
 import pytest
 
 from py_exodus.hands.answers import Done, Failed
@@ -31,31 +32,43 @@ def assets():
 def game(assets, *options):
     """The first game of the script, and the picture after each of its looks."""
     args = script.arguments(options)
-    sights = []
-    played = script.day(args.seeds[0], args, assets, lambda sm, pressed: sights.append(look(sm)))
-    return played, sights
+    sights, said = [], []
+
+    def shown(sm, pressed):
+        sights.append(look(sm))
+        if (panel := (sm.autoplay_goal, sm.autoplay_subgoal.label)) not in said:
+            said.append(panel)
+
+    return script.day(args.seeds[0], args, assets, shown), sights, said
 
 
 # --- the day -------------------------------------------------------------------
 
 
 def test_a_whole_day(assets):
-    played, sights = game(assets, "--day", "--seed", "1")
+    played, sights, said = game(assets, "--day", "--seed", "1")
     members = sights[-1].members
     assert played.end == "finished"
     assert all(m.status == "good" and m.weapon != "a" != m.armour and m.food >= 100 for m in members)
-    # Some have gone hungry since, for the food comes last.
     assert any(all(m.hp == m.max_hp for m in sight.members) for sight in sights)
+    assert min(m.food for m in members_fed(sights)) > 0  # nobody starves once the food is shared
+    assert said[1] == ("Sharing out the food", "In Moon") and said[-1] == ("Buying food, 100 each", "In Grey")
     assert sum(m.torches for m in members) >= 10 and sum(m.keys for m in members) >= 2
 
 
+def members_fed(sights):
+    """Everyone, at each look once all of them have had some food."""
+    fed = next(i for i, s in enumerate(sights) if all(m.alive and m.food for m in s.members))
+    return [m for s in sights[fed:] for m in s.members]
+
+
 def test_the_same_seed_gives_the_same_day(assets):
-    (first, sights), (again, others) = (game(assets, "--day", "--seed", "3") for _ in range(2))
+    (first, sights, _), (again, others, _) = (game(assets, "--day", "--seed", "3") for _ in range(2))
     assert sights == others and first.keys == again.keys
 
 
 def test_behind_death_gulchs_door(assets):
-    played, sights = game(assets, "--door")
+    played, sights, _ = game(assets, "--door")
     members = sights[-1].members
     assert played.end == "finished, but not all alive" and all(m.food >= 100 for m in members if m.alive)
     assert sights[-1].map_id == GULCH.map_id and [m.keys for m in members] == [1, 0, 0, 0]
@@ -77,17 +90,28 @@ def a_day_of(monkeypatch, assets, *ends):
 def test_someone_in_the_way_is_tried_again_three_times(monkeypatch, assets):
     way, headway = Failed("in the way"), Failed("no headway")
     played, orders = a_day_of(monkeypatch, assets, way, headway, way)
-    assert played.end.startswith("finished") and played.again == 3 and orders[:5] == ["alive"] * 4 + ["cured"]
+    assert played.end.startswith("finished") and played.again == 3 and orders[:6] == ["alive"] * 4 + ["food", "cured"]
     assert played.keys == 10 * len(orders)
     played, orders = a_day_of(monkeypatch, assets, *[way] * 4)
     assert played.end == "stopped: raising the dead, in the way" and orders == ["alive"] * 4
 
 
 def test_any_other_end_stops_the_day(monkeypatch, assets):
-    played, orders = a_day_of(monkeypatch, assets, Done(), Failed("no gold"))
-    assert played.end == "stopped: curing the poisoned, no gold" and len(orders) == 2 and played.again == 0
+    played, orders = a_day_of(monkeypatch, assets, Done(), Done(), Failed("no gold"))
+    assert played.end == "stopped: curing the poisoned, no gold" and len(orders) == 3 and played.again == 0
     played, orders = a_day_of(monkeypatch, assets, Failed("over"))
     assert played.end == "died: raising the dead" and len(orders) == 1
+
+
+def test_the_window_stays_until_a_key(pygame_setup):
+    """A mouse over it does not close it."""
+    pygame.display.set_mode((64, 64))
+    pygame.event.clear()
+    for event in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN, pygame.QUIT):
+        pygame.event.post(pygame.event.Event(event, {"key": pygame.K_SPACE} if event == pygame.KEYDOWN else {}))
+    script.stay_open(script.Game(7, (1, 1), "finished"))
+    assert "finished" in pygame.display.get_caption()[0]
+    assert [e.type for e in pygame.event.get((pygame.KEYDOWN, pygame.QUIT))] == [pygame.QUIT]
 
 
 # --- interruptions -------------------------------------------------------------

@@ -395,6 +395,28 @@ def test_the_autoplay_block_shows_goal_subgoal_and_route(pygame_setup):
     assert "F9" in captured and "TAB" in captured
 
 
+@pytest.mark.parametrize("given, shown", [
+    ("Buying food, 100 each", "Buying food, 100 each"), (None, "buy_food"),
+])
+def test_whoever_plays_may_say_the_goal(pygame_setup, asset_mgr, monkeypatch, given, shown):
+    """The state machine's autoplay_goal, in their words; without one, the planner's."""
+    from py_exodus.autoplay import planner
+    from py_exodus.screens.overworld import OverworldScreen as Ow
+    from py_exodus.state_machine import StateMachine
+    from py_exodus.ui.party_panel import PartyPanel
+
+    goals, render = [], PartyPanel.render
+    monkeypatch.setattr(planner, "goal_for", lambda *_: Goal.BUY_FOOD)
+    monkeypatch.setattr(PartyPanel, "render", lambda *a, **k: (goals.append(k["goal"]), render(*a, **k))[1])
+    sm = StateMachine(asset_mgr=asset_mgr, audio=None)
+    sm.set_screen(Ow(party=readied_party(), asset_mgr=asset_mgr))
+    sm.autoplay_enabled = True
+    assert sm.autoplay_goal is None
+    sm.autoplay_goal = given
+    sm.render(pygame.Surface((960, 720)))
+    assert set(goals) == {shown}
+
+
 @pytest.mark.parametrize("scale", [2, 3, 4])
 def test_the_autoplay_box_keeps_its_size(pygame_setup, scale):
     """On or off, with a route or not, a detail or not, a long detail or
