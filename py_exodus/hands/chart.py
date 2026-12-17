@@ -131,6 +131,15 @@ class Chart:
         ground = self.ground(map_id, x, y)
         return ground is not None and ground.throws
 
+    def ways_in(self, map_id: int) -> tuple[Square, ...]:
+        """The squares of Sosaria where the place is entered, if known."""
+        gates = self._assets.map_defs[SOSARIA].portals
+        return tuple((p.x, p.y) for p in gates if p.dest_map_id == map_id and self.tile(SOSARIA, p.x, p.y))
+
+    def ways_out(self) -> tuple[Square, ...]:
+        """The squares a step onto which leaves a town: its edge."""
+        return tuple(at for i in range(SIZE) for at in ((i, 0), (0, i), (i, SIZE), (SIZE, i)))
+
     # --- keeping ---------------------------------------------------------------
 
     def to_dict(self) -> dict[str, Any]:

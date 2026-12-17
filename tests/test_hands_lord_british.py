@@ -1,0 +1,389 @@
+"""The first whole job (py_exodus/hands/jobs.py and hands.py): to Lord
+British, in the real game, until everyone he will raise is raised."""
+import json
+import random
+
+import pytest
+
+from py_exodus.constants import Status
+from py_exodus.entities.character import Character
+from py_exodus.hands.chart import BESIDE, SIZE, SOSARIA, Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.go import Done, Failed, Press, Wait
+from py_exodus.hands.hands import Hands
+from py_exodus.hands.jobs import Order
+from py_exodus.hands.keyboard import press
+from py_exodus.hands.route import find
+from py_exodus.quest.view import Spot
+from py_exodus.screens.book import BookScreen
+from py_exodus.screens.town import TownScreen
+from tests.play_driver import PlaySession
+from tests.test_game_loop import _build_test_party
+
+BRITISH, BRITAIN = 1, 3
+GATE = (45, 18)
+SPOT = Spot(BRITISH, 32, 15)  # south of him
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture
+def full(assets):
+    return Chart.full(assets)
+
+
+def new_game(assets, seed=1, exp=100):
+    random.seed(seed)
+    play = PlaySession(assets).start(party=_build_test_party())
+    play.screen.creatures.clear()
+    play.screen.random_encounters_enabled = False
+    for m in play.party.members:
+        m.character.exp = exp
+    return play
+
+
+@pytest.fixture
+def play(assets):
+    return new_game(assets)
+
+
+def castle(play, at=(32, 17), map_id=BRITISH):
+    play.sm.push_screen(
+        TownScreen(party=play.party, map_id=map_id, asset_mgr=play.asset_mgr, start_x=at[0], start_y=at[1])
+    )
+    return play.screen
+
+
+def ordered(chart):
+    hands = Hands(chart)
+    hands.give(Order("see_lord_british", SPOT))
+    return hands
+
+
+def run(play, hands, before_each=lambda n: None, limit=2000):
+    """Until the job ends, with a frame of the game's time after each look."""
+    keys = []
+    for n in range(50 * limit):
+        before_each(n)
+        answer = hands.step(play.sm)
+        if isinstance(answer, (Done, Failed)):
+            return answer, keys
+        if isinstance(answer, Press):
+            keys.append(answer.key)
+            assert len(keys) <= limit, keys[-12:]
+        play.sm.update(1 / 60)
+    raise AssertionError(f"no end: {keys[-12:]}")
+
+
+def levels(play):
+    return [m.level for m in play.party.members]
+
+
+def he(play):
+    return next(n for n in play.screen.game_map.npcs if n.tile_name == "lord_british")
+
+
+def speakers(keys):
+    return [keys[i + 1] for i, key in enumerate(keys) if key == "t"]
+
+
+# --- the job -------------------------------------------------------------------
+
+
+def test_from_beside_the_castle(play, full):
+    end, keys = run(play, ordered(full))
+    assert end == Done() and levels(play) == [2, 2, 2, 2]
+    assert keys[:2] == ["up", "e"] and speakers(keys) == ["1", "2", "3", "4"]
+
+
+def test_from_forty_steps_away(play, full):
+    play.party.x, play.party.y = next(
+        (x, y) for y in range(SIZE) for x in range(SIZE)
+        if (way := find(full, SOSARIA, (x, y), [GATE])) and len(way.squares) == 40
+    )
+    end, keys = run(play, ordered(full))
+    assert end == Done() and levels(play) == [2, 2, 2, 2] and keys.index("e") == 40
+
+
+def test_out_of_another_town_first(play, full):
+    castle(play, (5, 32), BRITAIN)
+    end, keys = run(play, ordered(full))
+    assert end == Done() and levels(play) == [2, 2, 2, 2] and keys[:5] == ["left"] * 5
+
+
+def test_three_levels_at_once(play, full):
+    for m in play.party.members[1:]:
+        m.character.exp = 0
+    play.party.members[0].character.exp = 399
+    end, keys = run(play, ordered(full))
+    assert end == Done() and levels(play) == [4, 1, 1, 1] and speakers(keys) == ["1"] * 3
+
+
+@pytest.mark.parametrize("status", [Status.DEAD, Status.ASHES])
+def test_the_dead_do_not_speak(play, full, status):
+    first = play.party.members[0]
+    first.character.status, first.hp = status, 0
+    end, keys = run(play, ordered(full))
+    assert end == Done() and levels(play) == [1, 2, 2, 2] and speakers(keys) == ["2", "3", "4"]
+
+
+def test_level_five_without_the_mark_of_kings(play, full):
+    """He would not raise them, and the party knows it."""
+    for m in play.party.members:
+        m.character.level, m.character.exp = 5, 2000
+    assert run(play, ordered(full)) == (Done(), [])
+    play.party.members[2].character.level = 4
+    end, keys = run(play, ordered(full))
+    assert end == Done() and levels(play) == [5, 5, 5, 5] and speakers(keys) == ["3"]
+
+
+def test_he_refuses(play, full, monkeypatch):
+    """Two askings each, and it is over; the others are still raised."""
+    stubborn = play.party.members[1].character
+    raises = Character.meet_lord_british
+    monkeypatch.setattr(Character, "meet_lord_british", lambda c: c is not stubborn and raises(c))
+    castle(play)
+    end, keys = run(play, ordered(full))
+    assert end == Failed("refused") and levels(play) == [2, 1, 2, 2]
+    assert speakers(keys) == ["1", "2", "2", "3", "4"]
+
+
+# --- where he is ---------------------------------------------------------------
+
+
+def test_he_stands_elsewhere(play, full):
+    castle(play)
+    he(play).x, he(play).y = 34, 18
+    end, keys = run(play, ordered(full))
+    assert end == Done() and levels(play) == [2, 2, 2, 2]
+
+
+def test_he_is_nowhere(play, full):
+    screen = castle(play)
+    screen.game_map.npcs.remove(he(play))
+    end, keys = run(play, ordered(full))
+    assert end == Failed("not there") and speakers(keys) == []
+
+
+def test_where_he_was_last_seen(play, full):
+    """He is shown once, elsewhere than the order says, and then is gone."""
+    castle(play)
+    he(play).x, he(play).y = 34, 20
+    hands = ordered(full)
+    hands.step(play.sm)
+    play.screen.game_map.npcs.remove(he(play))
+    end, _ = run(play, hands)
+    here = look(play.sm)
+    assert end == Failed("not there") and abs(here.x - 34) + abs(here.y - 20) == 1
+
+
+def test_pushed_away_after_many_askings(play, full):
+    """The way back is a new trip: the turns spent talking don't count on it."""
+    for m in play.party.members:
+        m.character.exp = 499
+    screen, pushed = castle(play, (32, 22)), []
+
+    def push(n):
+        if not pushed and sum(levels(play)) == 13 and look(play.sm).waiting == "command":
+            pushed.append(n)
+            play.party.moves += 30
+            screen.avatar_x, screen.avatar_y = 32, 21
+
+    end, _ = run(play, ordered(full), push)
+    assert pushed and end == Done() and levels(play) == [5, 5, 5, 5]
+
+
+# --- saved and loaded ----------------------------------------------------------
+
+
+def test_a_saved_and_loaded_order_goes_on(play, assets, monkeypatch):
+    """New hands, and the order from a file, before every command."""
+    stubborn = play.party.members[0].character
+    raises = Character.meet_lord_british
+    monkeypatch.setattr(Character, "meet_lord_british", lambda c: c is not stubborn and raises(c))
+    chart = Chart.full(assets)
+    hands, saved = ordered(chart), [Order("see_lord_british", SPOT)]
+
+    def load(_):
+        nonlocal hands
+        if look(play.sm).waiting == "command":
+            saved.append(Order.from_dict(json.loads(json.dumps(saved[-1].to_dict()))))
+            hands = Hands(chart)
+            hands.give(saved[-1])
+
+    class Latest:
+        def step(self, sm):
+            return hands.step(sm)
+
+    end, keys = run(play, Latest(), load)
+    assert end == Failed("refused") and levels(play) == [1, 2, 2, 2]
+    assert speakers(keys) == ["1", "1", "2", "3", "4"]
+
+
+# --- fights --------------------------------------------------------------------
+
+
+def test_a_fight_is_auto_combats(play, full):
+    hands = ordered(full)
+    hands.step(play.sm)
+    play.enter_combat("orc", monster_count=1)
+    for m in play.party.members:
+        m.hp = m.max_hp = 150
+    keys, fight = [], play.screen
+    for _ in range(60 * 120):
+        if play.screen is not fight:
+            break
+        answer = hands.step(play.sm)
+        keys += [answer] if answer != Wait() else []
+        play.sm.update(1 / 60)
+    assert keys == [] and play.screen is not fight and fight.arena.is_victory and not play.sm.auto_combat_enabled
+    end, _ = run(play, hands)
+    assert end == Done() and all(level > 1 for level in levels(play))
+
+
+@pytest.mark.parametrize("pressed", [1, 2])
+def test_a_fight_in_the_middle_of_a_command(play, full, pressed):
+    castle(play, (32, 15))
+    hands = ordered(full)
+    for _ in range(pressed):
+        assert isinstance(hands.step(play.sm), Press)
+    play.enter_combat("orc", monster_count=1)
+    end, keys = run(play, hands)
+    assert end == Done() and keys[0] == "escape" and all(level > 1 for level in levels(play))
+
+
+def after_a_fight(play, hands, *chests):
+    """To the job's end, after a fight that dropped chests at these squares."""
+    hands.step(play.sm)
+    play.enter_combat("orc", monster_count=1, context_map_id=BRITISH)  # it drops none of its own
+    play.party.dynamic_objects += [{"tile": "chest", "x": x, "y": y} for x, y in chests]
+    return run(play, hands)
+
+
+def test_a_chest_the_fight_dropped_is_fetched(play, full):
+    play.party.x, play.party.y = 45, 21
+    first = play.party.members[0]
+    first.character.status, first.hp = Status.DEAD, 0
+    end, keys = after_a_fight(play, ordered(full), (44, 21), (43, 20))
+    assert end == Done() and play.party.dynamic_objects == []
+    i = keys.index("g")
+    assert keys[i + 1] == "2" and keys.count("g") == 2 and keys.index("e") > i
+
+
+def test_not_one_far_off_or_seen_before(play, full):
+    play.party.x, play.party.y = 45, 21
+    old = {"tile": "chest", "x": 44, "y": 21}
+    play.party.dynamic_objects = [old]
+    end, keys = after_a_fight(play, ordered(full), (41, 20))
+    assert end == Done() and "g" not in keys and old in play.party.dynamic_objects
+
+
+def test_the_party_dies(play, full):
+    hands = ordered(full)
+    hands.step(play.sm)
+    play.enter_combat("dragon")
+    for m in play.party.members:
+        m.hp = 1
+    end, keys = run(play, hands)
+    assert end == Failed("over") and look(play.sm).over
+    assert not play.sm.autoplay_enabled
+
+
+# --- the game's own clock and screens --------------------------------------------
+
+
+@pytest.mark.parametrize("was", [False, True])
+def test_the_clock_passes_no_turn_while_the_hands_play(play, full, was):
+    play.sm.autoplay_enabled = was
+    hands = ordered(full)
+    hands.step(play.sm)
+    moves = play.party.moves
+    for _ in range(60 * 20):
+        play.sm.update(1 / 60)
+    assert play.party.moves == moves
+    assert run(play, hands)[0] == Done()
+    assert play.sm.autoplay_enabled is was and not play.sm.auto_combat_enabled
+    assert hands.step(play.sm) == Done()  # nothing more to do
+    assert play.sm.autoplay_enabled is was
+
+
+@pytest.mark.parametrize("keys", [("t",), ("t", "1"), ("z", "1")])
+def test_what_is_open_at_the_start_is_closed(play, full, keys):
+    for key in keys:
+        press(play.sm, key)
+    assert look(play.sm).waiting != "command"
+    assert run(play, ordered(full))[0] == Done()
+
+
+def test_the_book_is_waited_for(play, full, assets):
+    hands = ordered(full)
+    hands.step(play.sm)
+    play.sm.push_screen(BookScreen(asset_mgr=assets))
+    assert [hands.step(play.sm) for _ in range(3)] == [Wait()] * 3
+    play.sm.pop_screen()
+    assert run(play, hands)[0] == Done()
+
+
+def test_the_chart_hears_of_each_arrival_once(play, full, assets, monkeypatch):
+    came = []
+    monkeypatch.setattr(full, "enter", came.append)
+
+    def interrupt(n):
+        if n in (1, 20):
+            play.sm.push_screen(BookScreen(asset_mgr=assets))
+        if n in (4, 23):
+            play.sm.pop_screen()
+        if n == 30:
+            play.enter_combat("orc", monster_count=1)
+
+    assert run(play, ordered(full), interrupt)[0] == Done()
+    assert came == [BRITISH]
+
+
+# --- interruptions -------------------------------------------------------------
+
+
+def interrupted(assets, seed):
+    """One game with something thrown in before one look in fifteen: a fight,
+    somebody moved, or the party pushed."""
+    play = new_game(assets, seed)
+    dice = random.Random(seed)
+    chart = Chart.full(assets)
+
+    def near(reach):
+        sight = look(play.sm)
+        squares = [
+            (sight.x + dx, sight.y + dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)
+        ]
+        return dice.choice([at for at in squares if at != (sight.x, sight.y) and chart.open_to(
+            sight.map_id, *at, play.party.transport) and not chart.takes_away(sight.map_id, *at)])
+
+    def interrupt(_):
+        if play.party.is_party_dead() or look(play.sm).place not in ("surface", "town") or dice.random() > 1 / 15:
+            return
+        what = dice.choice(["fight", "person", "push"])
+        if what == "fight":
+            play.enter_combat(dice.choice(["orc", "skeleton", "thief"]))
+        elif what == "push" and look(play.sm).place == "town":
+            play.screen.avatar_x, play.screen.avatar_y = near(3)
+        elif what == "push":
+            play.party.x, play.party.y = near(3)
+        elif look(play.sm).place == "town":
+            person = dice.choice([*play.screen.game_map.npcs, he(play)])
+            person.x, person.y = near(1)
+
+    end, keys = run(play, ordered(chart), interrupt)
+    return end, keys, levels(play)
+
+
+@pytest.mark.parametrize("seed", range(50))
+def test_whatever_happens_it_ends(assets, seed):
+    end, keys, after = interrupted(assets, seed)
+    assert end == Done() and max(after) > 1 or isinstance(end, Failed)
+
+
+def test_the_same_game_gives_the_same_keys(assets):
+    assert interrupted(assets, 3) == interrupted(assets, 3)

@@ -17,8 +17,9 @@ class Command:
 
     Done means that the command is over, not that it worked; the picture tells
     that. The game acts on a key at once, so if it waits for a command again
-    after the key, the command is over. One that takes the party elsewhere ends
-    as any change of place does: Failed("interrupted")."""
+    after the key, the command is over. Nor is Failed proof that nothing happened:
+    one that takes the party elsewhere ends as any change of place does, in
+    Failed("interrupted"), and a fountain asks its own question afterwards."""
 
     def __init__(self, key: str, answers: Mapping[str, str]) -> None:
         self._key = key

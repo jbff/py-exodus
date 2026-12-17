@@ -13,7 +13,7 @@ from py_exodus.hands.route import find
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
 PATIENCE = 8  # turns to wait for someone in the way
 
-_KEYS = {(0, -1): "up", (-1, 0): "left", (1, 0): "right", (0, 1): "down"}
+KEYS = {(0, -1): "up", (-1, 0): "left", (1, 0): "right", (0, 1): "down"}
 _REACH = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
 
 
@@ -34,7 +34,9 @@ class Done:
 
 @dataclass(frozen=True)
 class Failed:
-    why: str  # "no way", "no headway", "interrupted", "unexpected: <question>"
+    #: "no way", "no headway", "interrupted", "unexpected: <question>"; of a
+    #: job also "refused", "not there" and "over" (the game is).
+    why: str
 
 
 Answer = Press | Wait | Done | Failed
@@ -152,7 +154,7 @@ class Go:
 
     def _key(self, chart: Chart, here: Square) -> str:
         """The key onto the route's next square; empty if it isn't beside the party."""
-        for (dx, dy), key in _KEYS.items():
+        for (dx, dy), key in KEYS.items():
             if self._route and chart.on_map(self._map_id, here[0] + dx, here[1] + dy) == self._route[0]:
                 return key
         return ""
