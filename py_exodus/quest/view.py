@@ -134,9 +134,12 @@ SHARE_GAIN = 10
 
 def share_gain(view: View) -> int:
     """Rations the hungriest of the living would gain if all the party
-    carries, the dead included, were shared out evenly."""
+    carries, the dead included, were shared out evenly. None, if the dead are
+    to keep theirs."""
     living = [m.food for m in view.members if m.alive]
-    return sum(m.food for m in view.members) // len(living) - min(living) if living else 0
+    if not living or kept_for_dead(view):
+        return 0
+    return sum(m.food for m in view.members) // len(living) - min(living)
 
 
 #: What the healer takes for a raising, and for a recall from ashes.
@@ -150,12 +153,10 @@ def too_poor(view: View) -> bool:
 
 
 def fed_dead(view: View) -> bool:
-    """The dead carry about what an equal share for everyone would give them.
-    With less than a rest wants for each there is nothing to give away: the
-    living would go hungry, and take it back."""
+    """The dead carry about what an equal share for everyone would give them."""
     dead = [m.food for m in view.members if not m.alive]
     share = sum(m.food for m in view.members) // len(view.members)
-    return not dead or share < STRANDED_FOOD or share - min(dead) < SHARE_GAIN
+    return not dead or share - min(dead) < SHARE_GAIN
 
 
 #: What a rest wants: this much food each, and nobody poisoned, at this much
@@ -163,6 +164,22 @@ def fed_dead(view: View) -> bool:
 STRANDED_FOOD, STRANDED_CURE = 25, 100
 #: The magic one heal and one cure take.
 STRANDED_HEAL_MP, STRANDED_CURE_MP = 10, 35
+
+
+def kept_for_dead(view: View) -> bool:
+    """The dead have been given what a rest wants, or one less, as sharing may
+    leave it, and there is the gold to raise one of them. It is not taken back,
+    and no more is bought for them, while the living have something to eat."""
+    dead = [m.food for m in view.members if not m.alive]
+    given = bool(dead) and min(dead) >= STRANDED_FOOD - 1 and fed_dead(view)
+    return given and not too_poor(view) and min((m.food for m in view.members if m.alive), default=0) >= SHARE_GAIN
+
+
+def rations(view: View) -> int:
+    """What the party carries, the dead included. With food kept for the dead
+    it counts as enough for all, whatever the living have eaten since."""
+    carried = sum(m.food for m in view.members)
+    return max(carried, STRANDED_FOOD * len(view.members)) if kept_for_dead(view) else carried
 
 
 def stranded(view: View) -> bool:
@@ -179,6 +196,7 @@ def stranded(view: View) -> bool:
 # Party measures: view -> units.
 _PARTY: dict[str, Callable[[View], int]] = {
     "gold": lambda v: v.gold,
+    "rations": rations,
     "torches": lambda v: v.torches,
     "keys": lambda v: v.keys,
     "gems": lambda v: v.gems,
@@ -188,6 +206,7 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "stranded": lambda v: int(stranded(v)),
     "too_poor": lambda v: int(too_poor(v)),
     "fed_dead": lambda v: int(fed_dead(v)),
+    "none_kept": lambda v: int(not kept_for_dead(v)),
     "kitted": lambda v: int(v.kitted),
     "sold_out": lambda v: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.

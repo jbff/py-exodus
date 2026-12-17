@@ -657,13 +657,13 @@ class Game:
             more = min(max(0, shortfall(view, stocked) - n), max(0, self.party.gold - aside - way.reserve) // price)
             self.party.gold -= more * price
             n += more
-        if e.need == "food":
+        if way.buys == "food":
             self._hand_round(n)
         elif e.need in ("armed", "armoured"):
             self._put_on(e.need, n)
         else:
             setattr(self.party, e.need, getattr(self.party, e.need) + n)
-        self.notes.append(f"bought {n} {way.buys if n == 1 or e.need == 'food' else e.need}")
+        self.notes.append(f"bought {n} {way.buys if n == 1 or way.buys == 'food' else e.need}")
         return n > 0
 
     def _hand_round(self, rations: int = 0, dead_too: bool = False) -> None:

@@ -415,6 +415,28 @@ def alive_after_a_raising(assets, full, seed, need):
     return end == Done() and all(alive(play))
 
 
+def rations(amount=100, spot=YEW):
+    return Order("buy", "rations", spot, amount, shop="grocer")
+
+
+def test_food_for_the_dead_too(play, full):
+    """The party holds so much in all, whoever carries it."""
+    party(play, (45, 0, 0, 45), (0, 900, 0, 0), dead=[1, 2])
+    town(play)
+    end, keys = run(play, ordered(full, rations()))
+    assert end == Done() and 100 <= sum(foods(play)) <= 103 and keys.count("t") == 1
+    assert sum(golds(play)) >= 900 - 30
+    assert run(play, ordered(full, rations())) == (Done(), [])
+    assert run(play, ordered(full, share("fed_dead")))[0] == Done() and min(foods(play)) >= 23
+
+
+def test_food_for_the_dead_as_far_as_the_gold_goes(play, full):
+    party(play, (45, 0, 0, 0), (7, 0, 0, 0), dead=[1, 2, 3])
+    town(play)
+    end, keys = run(play, ordered(full, rations()))
+    assert end == Failed("no gold") and keys.count("t") == 1 and sum(golds(play)) == 0
+
+
 def test_the_raised_live_on_if_they_were_fed(assets, full):
     assert all(alive_after_a_raising(assets, full, seed, "fed_dead") for seed in range(20))
     assert not alive_after_a_raising(assets, full, 0, "shared")

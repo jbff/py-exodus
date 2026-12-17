@@ -38,9 +38,11 @@
   "healers_mp": {"label": "to rest the healers", "sort": "packed", "test": ["healers_mp", 20, "living"], "ways": ["rest"]},
   "mp_pct": {"label": "to get all magic back", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest"]},
   "food": {"label": "to stock up on food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
+  "rations": {"label": "food to share with the dead", "sort": "packed", "test": ["rations", 100], "ways": ["grocer"]},
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
   "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
   "fed_dead": {"label": "to feed the dead before they are raised", "sort": "packed", "test": ["fed_dead"], "ways": ["feed_dead"]},
+  "none_kept": {"label": "no food kept for the dead", "sort": "earned", "test": ["none_kept"], "ways": []},
   "too_poor": {"label": "too little gold to raise anyone", "sort": "earned", "test": ["too_poor"], "ways": []},
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", 25, "living"], "ways": []},
   "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded"], "ways": []},
@@ -286,30 +288,30 @@
   "cast_raise": {
    "label": "Casting a resurrection", "does": "cast", "cost": "cast",
    "needs": [["can_raise"], ["body"]],
-   "pack": [["raise_mp", 65, "any"]],
+   "pack": [["raise_mp", 65, "any"], ["rations"], ["fed_dead"]],
    "yields": ["alive"]
   },
   "pay_raise": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["body"]],
-   "pack": [["gold", 500], ["fed_dead"]],
+   "pack": [["gold", 500], ["rations"], ["fed_dead"]],
    "yields": ["alive"]
   },
   "pay_raise_sail": {
    "label": "Sailing to a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["body"], ["passage"]],
-   "pack": [["gold", 500], ["fed_dead"]],
+   "pack": [["gold", 500], ["rations"], ["fed_dead"]],
    "yields": ["alive"]
   },
   "pay_recall_sail": {
    "label": "Sailing to a healer for a recall from ashes", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["passage"]],
-   "pack": [["gold", 900], ["fed_dead"]],
+   "pack": [["gold", 900], ["rations"], ["fed_dead"]],
    "yields": ["alive"]
   },
   "pay_recall": {
    "label": "Paying a healer for a recall from ashes", "does": "pay_healer", "cost": "town", "spot": "healer",
-   "pack": [["gold", 900], ["fed_dead"]],
+   "pack": [["gold", 900], ["rations"], ["fed_dead"]],
    "yields": ["alive"]
   },
   "ready": {
@@ -350,7 +352,7 @@
   "grocer": {
    "label": "Visiting a grocer", "does": "buy", "cost": "town", "spot": "grocer",
    "pack": [["gold"]], "buys": "food", "stock": 150, "reserve": 500,
-   "yields": ["food"]
+   "yields": ["food", "rations"]
   },
   "move_on": {
    "label": "Moving on through", "does": "move_on", "cost": "step",
@@ -390,7 +392,7 @@
   {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["heal_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal"]},
   {"id": "poisoned", "label": "to stop the poison", "needs": [["out_of_last_castle"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_in_castle", "label": "to stop the poison", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
-  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food"},
+  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"], ["none_kept"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food"},
   {"id": "starving_in_castle", "label": "to keep from starving", "needs": [["in_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
   {"id": "no_light", "label": "to get out of the dark", "signal": "dark", "ways": ["leave"]},
   {"id": "death", "label": "to raise the dead", "needs": [["out_of_last_castle"]], "off": ["alive", 1, "everyone"], "need": "alive"}

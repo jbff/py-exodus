@@ -35,9 +35,23 @@ def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
             return sharing
         if not gold:
             return Failed("no gold")
-    # One more each: they eat on, and sharing may leave one a ration short.
-    lacking = (order.amount + 1) * len(living) - sum(m.food for m in sight.members)
-    rations = min(lacking, gold)
+    return _visit_grocer(order, sight, chart, order.amount * len(living))
+
+
+def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
+    """The party holds ``order.amount`` in all, the dead included: food to
+    share with those about to be raised."""
+    if sum(m.food for m in sight.members) >= order.amount:
+        return Done()
+    return _visit_grocer(order, sight, chart, order.amount) if _gold(sight) else Failed("no gold")
+
+
+def _visit_grocer(order: Order, sight: Sight, chart: Chart, wanted: int) -> Next:
+    """For what the party lacks of ``wanted`` in all, and one more for each of
+    the living: they eat on, and sharing may leave one a ration short."""
+    living = sight.living
+    lacking = wanted + len(living) - sum(m.food for m in sight.members)
+    rations = min(lacking, _gold(sight))
     speaker = max(living, key=lambda i: living[i].gold)
     return visit(order, sight, chart, speaker, rations, (("shop:rations", str(rations)),), f"{rations} food")
 
@@ -77,6 +91,7 @@ def _buy_gear(order: Order, sight: Sight, chart: Chart) -> Next:
 
 _BUYING = {
     ("grocer", "food"): _buy_food,
+    ("grocer", "rations"): _buy_rations,
     **dict.fromkeys(SUPPLIES, _buy_supplies),
     ("weapons", "armed"): _buy_gear,
     ("armour", "armoured"): _buy_gear,

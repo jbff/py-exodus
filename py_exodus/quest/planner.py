@@ -93,7 +93,7 @@ class Planner:
         self._quest = (*end.needs, Ask(tree.root))
         # Needs whose ways cost more the more is asked.
         self._sized = {n.id for n in tree.needs.values() if n.counted or any(tree.ways[w].buys for w in n.ways)}
-        self._free = 0  # gold that counts for no steps: all in hand, in an emergency
+        self._urgent = False  # in an emergency the gold in hand costs no steps
         # Good for one choice (``_look``).
         self._looks: dict[str, _Look | None] = {}
         self._reach: dict[str, frozenset[str]] = {}
@@ -210,7 +210,7 @@ class Planner:
             else:
                 self._served.pop()
             return
-        self._free = 0
+        self._urgent = False
         for ask in filter(self._unmet, self._quest):
             plan = self._choose(ask, NO_PATH, self._view.gold)
             if plan:
@@ -235,7 +235,7 @@ class Planner:
         fails, each with those above it. All are dropped if the quest has an
         earlier need with an open way: ``_begin`` then takes that one. If all
         stand, what the last is asked for, and its plan."""
-        base, self._free = self._base(), self._view.gold if self._served else 0
+        base, self._urgent = self._base(), bool(self._served)
         asks = [a for a in self._quest if self._unmet(a)]
         if self._served:
             emergency, _ = self._served[-1]
@@ -323,7 +323,7 @@ class Planner:
         if self._passed(e):
             return None
         ask, gold = self._ask_of(e), self._view.gold
-        self._free = gold
+        self._urgent = True
         if not e.ways:
             return self._choose(ask, NO_PATH, gold)
         plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold) for w in e.ways)
@@ -369,7 +369,7 @@ class Planner:
         Only the part of it that this need could come down to now can make a
         difference, and that part is in the key. A way found is the cheapest
         whatever the limit; none found holds only up to the limit it had."""
-        key = (ask if ask.need in self._sized else ask.need, gold, self._free, path & self._reachable(ask.need))
+        key = (ask if ask.need in self._sized else ask.need, gold, self._urgent, path & self._reachable(ask.need))
         found, tried = self._memo.get(key, (None, 0))
         if found is None and limit > tried:
             for name in self.tree.needs[ask.need].ways:
@@ -414,7 +414,11 @@ class Planner:
             price = sum(a.at_least for a in look.gold)
         brings, outings = self._outings(way, ask)
         visits, fees = (1, heads(self._view, self.tree.test_of(ask))) if way.each else (outings, 1)
-        cost = visits * steps + self.costs.gold_steps(price * fees - self._free, self._level)
+        # In an emergency the gold in hand is free, and only the fees it pays
+        # count, one at least. Each way of a chain counts the same gold as free,
+        # which only touches the comparison of costs.
+        owed = price - self._view.gold if self._urgent else price * fees
+        cost = visits * steps + self.costs.gold_steps(owed, self._level)
         if cost >= limit:
             return None
         below = path | {way.id}

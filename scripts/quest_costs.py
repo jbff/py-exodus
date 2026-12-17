@@ -83,7 +83,8 @@ TRAVEL = {"sea": 100, "level": 20}
 #: capturing and the rest are not outings the walkthrough makes; a spell, a
 #: rest or a step is a few keys, and so is ``here``, the counter of a shop in
 #: the town the party is in already. ``sell`` is priced dear on purpose (twice a
-#: hunt, see ``table``): the View cannot see whether there is spare gear.
+#: hunt, see ``table``): the View says that there is spare gear, not what it
+#: brings.
 ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200, "fountain": 12,
     "leave": 4, "rest": 40, "search_dungeon": 300, "set_out": 400,

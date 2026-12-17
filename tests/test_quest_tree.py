@@ -226,11 +226,25 @@ def test_the_stock_leaves_the_price_of_a_raising(t):
     assert {w.id: w.reserve for w in t.ways.values() if w.reserve} == {"grocer": costs.load().price("raise")}
 
 
-def test_who_pays_a_healer_for_the_dead_feeds_them_first(t):
-    """Once the gold is there: the living eat on while they earn it."""
+def test_what_the_dead_were_given_is_not_taken_back(t):
+    starving = next(e for e in t.emergencies if e.id == "starving")
+    assert starving.needs == (Ask("out_of_last_castle"), Ask("none_kept"))
+    open_to = lambda *a, **kw: measure(view(**kw), t.needs["none_kept"].test)
+    assert not open_to(food=(24, 24, 24, 24), dead=(1, 2), gold=500)
+    assert open_to(food=(24, 23, 24, 24), dead=(1, 2), gold=500)  # less than they are to have
+    assert open_to(food=(9, 24, 24, 24), dead=(1, 2), gold=500)  # but nobody starves for it
+    assert open_to(food=(24, 24, 24, 24), dead=(1, 2), gold=499)  # nor is it kept till the gold is earned
+    assert open_to(food=(24, 0, 0, 24), dead=(1, 2), gold=500)
+    assert open_to(food=(24, 24, 24, 24), gold=500)
+
+
+def test_who_raises_the_dead_feeds_them_first(t):
+    """Once the gold or the magic is there: the living eat on until it is.
+    Then comes food enough for all, and then the dead get their share."""
     for way in t.needs["alive"].ways:
-        fed = t.ways[way].does == "pay_healer"
-        assert (t.ways[way].pack[-1] == Ask("fed_dead")) == fed, way
+        first, *others = t.ways[way].pack
+        assert first.need in ("gold", "raise_mp") and others == [Ask("rations"), Ask("fed_dead")], way
+    assert t.needs["rations"].test == Test("rations", 4 * t.ways["rest"].pack[1].at_least)  # what a rest wants for each
 
 
 def test_the_healer_raises_and_cures_before_he_heals(t):
@@ -266,7 +280,7 @@ def test_a_cast_asks_the_spells_real_cost(t):
         ("cast_cure", "cure_mp", Spell.ALCORT),
         ("cast_raise", "raise_mp", Spell.SURMANDUM),
     ):
-        assert t.ways[way].pack == (Ask(need, spell.cost, "any"),)
+        assert t.ways[way].pack[0] == Ask(need, spell.cost, "any")
 
 
 def test_what_is_bought_is_paid_in_gold(t):
@@ -443,7 +457,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle")
+            closed = ("body", "uneven_food", "none_kept", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -485,7 +499,7 @@ def test_a_caster_out_of_mp_rests_then_casts(t, full, craft):
     if craft == "raise":
         v = replace(v, members=(*v.members[:3], replace(v.members[3], alive=False)))
     way = t.ways[f"cast_{craft}"]
-    assert [measure(v, t.test_of(a)) for a in way.needs + way.pack] == [True] * len(way.needs) + [False]
+    assert [measure(v, t.test_of(a)) for a in way.needs + way.pack] == [True] * len(way.needs) + [False] + [True] * (len(way.pack) - 1)
     assert _open(t, v, full, way.id) == [way.id, "rest"]
 
 
@@ -702,7 +716,7 @@ def test_in_the_last_castle_nothing_calls_the_party_out(t):
     the party stands; the others are gated shut there."""
     inside, outside = view(at=Spot(2, 32, 62)), view(at=Spot(0, 10, 53))
     inn = {e.id for e in t.emergencies if e.needs == (Ask("in_last_castle"),)}
-    out = {e.id for e in t.emergencies if e.needs == (Ask("out_of_last_castle"),)}
+    out = {e.id for e in t.emergencies if e.needs[:1] == (Ask("out_of_last_castle"),)}
     assert (inn, out) == (
         {"dying_in_castle", "poisoned_in_castle", "starving_in_castle"}, {"dying", "poisoned", "starving", "death"}
     )  # fmt: skip

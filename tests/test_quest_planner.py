@@ -671,13 +671,13 @@ def test_a_party_near_death_heals_before_it_hunts(t, c, level):
 def test_the_healer_is_one_visit_and_a_fee_for_each(t, c, hurt):
     """Two members hurt were two visits and one fee. The party still sets out
     with one fee: whoever is worst off need not wait for the others'."""
-    v = near_death(25, food=40, gold=200, dead=())
-    v = replace(v, members=tuple(replace(m, hp=m.hp if i < hurt else m.max_hp) for i, m in enumerate(v.members)))
+    v = near_death(25, food=40, gold=200, dead=())  # but not so near that it is an emergency
+    v = replace(v, members=tuple(replace(m, hp=m.max_hp // 2 if i < hurt else m.max_hp) for i, m in enumerate(v.members)))
     p, book = Planner(t, c), no_fountains()
     p.now(v, book)
     plan = p._plan(t.ways["pay_heal"], Ask("hp", 70, "living"), frozenset(), 200)
     visit = min(c.travel(v.at, s) for s in book.spots("healer")) + c.do("town", 25)
-    assert plan.cost == visit + c.gold_steps(200 * hurt - 200, 25)  # what is in hand is free
+    assert plan.cost == visit + c.gold_steps(200 * hurt, 25)
     assert (plan.shop, plan.gold) == ([], 200)
 
 
@@ -1251,12 +1251,29 @@ def test_at_the_healers_counter_the_party_is_cured_then_healed_there(p, full, le
     assert p.now(v, full).emergency is None
 
 
+@pytest.mark.parametrize("level", (1, 3, 5, 12, 20))
+@pytest.mark.parametrize("torches", (0, 10))
+@pytest.mark.parametrize("hurt", (2, 3, 4))
+@pytest.mark.parametrize("gold", (200, 300, 400, 600))
+def test_at_the_counter_the_worst_off_is_healed_with_the_gold_there_is(p, full, level, torches, hurt, gold):
+    """With one fee in hand and two hurt it walked off to a fountain."""
+    healer = next(s for s in full.spots("healer") if s.map_id == YEW)
+    whole = 100 * level + 50
+    v = view(levels=(level,) * 4, hp=(whole,) * 4, gold=gold, torches=torches, at=healer)
+    v = everyone(v, max_hp=whole, armed=True, armoured=True)
+    v = replace(v, members=(*(replace(m, hp=whole // 5) for m in v.members[:hurt]), *v.members[hurt:]))
+    e = p.now(v, full)
+    assert (e.way, e.spot, e.out, e.set_aside, e.emergency) == ("pay_heal", healer, True, 200, "dying")
+
+
 def test_gold_in_hand_is_free_to_an_emergency_and_to_nothing_else(p, t, c):
-    v, book = near_death(25, food=40, gold=500, dead=()), no_fountains()
-    p.now(v, book)
-    fees = c.gold_steps(800 - 500, 25)
-    plan = p._plan(t.ways["pay_heal"], Ask("hp", 70, "living"), frozenset(), 500)
-    assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + fees
+    """As far as it goes, and the first fee beyond it."""
+    for gold, fees in ((0, 200), (150, 50), (200, 0), (500, 0), (800, 0)):
+        p = Planner(t, c)
+        v, book = near_death(25, food=40, gold=gold, dead=()), no_fountains()
+        p.now(v, book)
+        plan = p._plan(t.ways["pay_heal"], Ask("hp", 70, "living"), frozenset(), 1000)
+        assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + c.gold_steps(fees, 25)
     p = Planner(t, c)
     v = grown(level=25, gold=500, torches=0)
     p.now(v, book)
@@ -1370,6 +1387,57 @@ def test_food_does_not_go_to_the_dead_and_back(p, full, dead, food):
         v, (way,) = play(p, v, full, 1)
         taken.append(way)
     assert taken.count("feed_dead") <= 1
+
+
+@pytest.mark.parametrize("gold", (500, 520, 900, 3000))
+@pytest.mark.parametrize("dead", ((1,), (1, 2), (1, 2, 3)))
+@pytest.mark.parametrize("food", (0, 12, 25, 33, 45, 60, 90))
+@pytest.mark.parametrize("eaten", (0, 3))
+@pytest.mark.parametrize("caster", (False, True))
+def test_the_dead_are_never_raised_unfed(p, full, gold, dead, food, eaten, caster):
+    """If there is too little for all, food is bought first. The living eat a
+    little during each errand, and still what the dead were given stays theirs."""
+    v = everyone(view(dead=dead, gold=gold), armed=True, armoured=True, food=food)
+    v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
+    if caster:
+        v = replace(v, members=(replace(v.members[0], mp=99, max_mp=99, can_raise=True), *v.members[1:]))
+    seen = []
+    while not all(m.alive for m in v.members):
+        e = p.now(v, full)
+        assert len(seen) < 30 and (e.way, v) not in seen, [way for way, _ in seen]
+        seen.append((e.way, v))
+        if "alive" in p.tree.ways[e.way].yields:
+            assert min(m.food for m in v.members if not m.alive) >= 15
+        if p.tree.ways[e.way].cost != "step":  # on the way
+            v = replace(v, members=tuple(replace(m, food=max(0, m.food - eaten)) if m.alive else m for m in v.members))
+        v = everyone(outcome(e, v, p.tree, p.costs), ready_to_rise=False, hp=150)
+        p.over("done", v, full, 30)
+    taken = [way for way, _ in seen]
+    if gold == 3000:
+        assert taken.count("feed_dead") == 1 and "share_food" not in taken[taken.index("feed_dead") :], taken
+
+
+def test_the_fee_and_no_gold_for_the_food(p, full):
+    """It earns the price of both, then buys, shares and pays."""
+    v = everyone(view(dead=(1, 2), gold=500), armed=True, armoured=True, food=45)
+    v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
+    v, taken = play(p, v, full, 4, after=lambda v: everyone(v, ready_to_rise=False))
+    assert taken == ["hunt", "grocer", "feed_dead", "pay_raise"]
+
+
+@pytest.mark.parametrize("gold", (0, 500, 3000))
+@pytest.mark.parametrize("food", (0, 24, 45))
+def test_with_no_grocer_known_there_is_something_to_do(p, gold, food):
+    v = everyone(view(dead=(1, 2), gold=gold), armed=True, armoured=True, food=food)
+    v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
+    book = discovery_book()
+    book.add("healer", Spot(YEW, 48, 10))
+    earns = food == 45 and gold < 510  # not starving, so the fee and the food's price come first
+    assert p.now(v, book).way == ("hunt" if earns else "talk")
+    for kind in ("town", "untalked", "unasked", "unseen"):  # and nobody left to ask
+        for s in book.spots(kind):
+            book.cross_off(kind, s)
+    assert p.now(v, book).out
 
 
 def test_the_poisoned_need_ten_points_less(p, t, full):
@@ -1667,8 +1735,9 @@ def _work_out(p, v, book, ask, path, gold, seen):
         fee = price
         if name.startswith("pay_heal"):  # one visit, and so much for everyone it heals
             bar = p.tree.test_of(ask).at_least
-            outings, fee = 1, price * sum(m.alive and 100 * m.hp // m.max_hp < bar for m in v.members)
-        own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(fee - p._free, level)
+            heads = sum(m.alive and 100 * m.hp // m.max_hp < bar for m in v.members)
+            outings, fee = 1, price * (1 if p._urgent else heads)
+        own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(fee - v.gold * p._urgent, level)
         cost = own + sum(f[0] for _, f in found)
         if best is None or cost < best[0]:
             gates = sum(f[1] for a, f in found if a == Ask("learn") or a in way.needs)

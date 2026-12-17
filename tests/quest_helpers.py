@@ -74,7 +74,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         v = replace(v, gold=v.gold - units * price)
         if e.need in ("armed", "armoured"):
             return everyone(v, **{e.need: True})
-        if e.need != "food":
+        if way.buys != "food":
             return replace(v, **{e.need: getattr(v, e.need) + units})
         living = [i for i, m in enumerate(v.members) if m.alive]
         food = sim.shared_out([m.food for m in v.members], living, units)
