@@ -39,11 +39,13 @@ Answer = Press | Done | Failed
 
 class Go:
     """One trip on foot or mounted, to the nearest of ``goals``. A goal just
-    off a town's map is the way out of the town.
+    off a town's map is the way out of the town. It is to be asked only on a
+    map, while ``waiting`` is "command"; it does not check either.
 
     It keeps to its route while the route is open. It would rather wait than
     go where it saw someone stand until it is nearer than that, so people who
-    move about can't send it to and fro."""
+    move about can't send it to and fro. It also waits before a long way
+    around someone, since people move."""
 
     def __init__(self, goals: Iterable[Square], map_id: int) -> None:
         self._goals = tuple(goals)
@@ -52,14 +54,14 @@ class Go:
         #: Where people stood when a route was chosen, and the steps left from there.
         self._met: dict[Square, int] = {}
         self._waiting: int | None = None  # the turn the wait for someone began
+        self._rounded: set[Square] = set()  # where someone was in the way and it went around
         # Headway. The count starts again on a way around, which is longer.
         self._fewest: int | None = None  # steps left, since the count began
         self._nearest: int | None = None  # steps left, on the whole trip
         self._since = 0  # the turn of the last headway
 
     def step(self, sight: Sight, chart: Chart) -> Answer:
-        """The next key. To be asked only on the map, when the game waits for
-        a command."""
+        """The next key."""
         here = chart.on_map(self._map_id, sight.x, sight.y)
         if self._taken_away(sight, chart, here):
             return Done()
@@ -72,10 +74,14 @@ class Go:
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
         if not self._key(chart, here):  # no route yet, or off it
-            # With no way past the people, go up to them: they may move by then.
-            way = self._way(sight, chart, here, people) or self._way(sight, chart, here, frozenset())
-            if not way:
+            way = self._way(sight, chart, here, people)
+            # With no way past the people, or only a long one, go up to them:
+            # they may move by then. Not to those it has gone around.
+            past = self._way(sight, chart, here, people & self._rounded) or self._way(sight, chart, here, frozenset())
+            if not past:
                 return Failed("no way")
+            if not way or _much_longer(way, past):
+                way = past
             self._take(way, here, people)
         wait = None
         if self._route[0] in people:
@@ -91,18 +97,21 @@ class Go:
     def _around(self, sight: Sight, chart: Chart, here: Square, people: Set[Square]) -> Press | Failed | None:
         """Someone is on the next square. None: there is a way around, now the
         route. Otherwise wait for them, but not for ever."""
+        at = self._route[0]
         way = self._way(sight, chart, here, people)
-        if not way or not self._met.keys().isdisjoint(way):
+        long = at not in self._rounded and _much_longer(way, self._route)
+        if not way or long or not self._met.keys().isdisjoint(way):
             if self._waiting is None:
                 self._waiting = sight.turn
             if sight.turn - self._waiting < PATIENCE:
                 return Press("space")
             # Those seen before may have gone, where that can be seen.
-            unseen = {at for at in self._met if at not in sight.seen}
+            unseen = self._met.keys() - sight.seen.keys()
             way = self._way(sight, chart, here, people | unseen)
             if not way:
                 return Failed("no way")
-        if self._route[0] not in self._met:
+        if at not in self._rounded:
+            self._rounded.add(at)
             self._fewest = None
         self._take(way, here, people)
         self._waiting = None
@@ -144,6 +153,11 @@ class Go:
             if self._route and chart.on_map(self._map_id, here[0] + dx, here[1] + dy) == self._route[0]:
                 return key
         return ""
+
+
+def _much_longer(way: tuple[Square, ...], other: tuple[Square, ...]) -> bool:
+    """So much that it is better to wait first."""
+    return len(way) > len(other) + PATIENCE
 
 
 def _apart(one: Square, other: Square) -> int:

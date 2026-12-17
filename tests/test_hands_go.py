@@ -14,7 +14,7 @@ from py_exodus.ui.renderer import can_move_to
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
-SOSARIA, BRITISH, BRITAIN, MOON, MONTOR = 0, 1, 3, 5, 8
+SOSARIA, BRITISH, BRITAIN, YEW, MOON, MONTOR = 0, 1, 3, 4, 5, 8
 #: Lord British's castle has a corridor two wide, columns 12 and 13, with no
 #: other way from one end to the other.
 SOUTH, NORTH = (12, 36), (12, 25)
@@ -188,11 +188,52 @@ def test_two_ways_both_held_are_each_tried_once(play, full):
     assert keys.count("space") == PATIENCE and len(set(squares[:-PATIENCE])) == len(squares) - PATIENCE
 
 
-def test_a_long_way_round_is_headway(play, full):
+@pytest.mark.parametrize("start", [(28, 57), (24, 57)])  # the person in sight from the first, and not
+def test_before_a_long_way_round_it_waits_and_they_step_aside(play, full, start):
     """In Montor, 68 steps around one who stands between two squares."""
+    person, = town(play, MONTOR, start, [(30, 57)])
+    steps = 29 - start[0]
+
+    def steps_aside(turn):
+        if turn == steps + 5:
+            person.x, person.y = 30, 40
+
+    end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full, steps_aside)
+    assert end == Done() and keys == ["right"] * steps + ["space"] * 5 + ["right"] * 2
+
+
+@pytest.mark.parametrize("start", [(28, 57), (24, 57)])
+def test_the_long_way_round_is_taken_if_they_never_do(play, full, start):
+    town(play, MONTOR, start, [(30, 57)])
+    end, keys, squares = walk(play, Go([(31, 57)], MONTOR), full)
+    steps = 29 - start[0]
+    assert end == Done() and squares[-1] == (31, 57)
+    assert keys[: steps + PATIENCE] == ["right"] * steps + ["space"] * PATIENCE
+    assert keys.count("space") == PATIENCE and len(keys) > 2 * NO_HEADWAY
+
+
+def test_on_the_long_way_round_it_does_not_wait_again(play, full):
+    """Not even when it is pushed back to where it waited."""
     town(play, MONTOR, (28, 57), [(30, 57)])
-    end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full)
-    assert end == Done() and len(keys) > 2 * NO_HEADWAY and "space" not in keys
+
+    def push(turn):
+        if turn in (12, 16, 20):
+            put(play, (29, 57))
+
+    end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full, push)
+    assert end == Done() and keys.count("space") == PATIENCE and keys[12] == keys[16] == keys[20] == "left"
+
+
+@pytest.mark.parametrize("map_id, start, spaces", [
+    (BRITAIN, (16, 12), 0),  # 10 steps instead of 2
+    (YEW, (15, 46), PATIENCE),  # 12 instead of 2
+])
+def test_up_to_eight_steps_more_are_taken_at_once(play, full, map_id, start, spaces):
+    x, y = start
+    town(play, map_id, start, [(x + 1, y)])
+    end, keys, _ = walk(play, Go([(x + 2, y)], map_id), full)
+    assert end == Done() and keys == ["space"] * spaces + keys[spaces:]
+    assert len(keys) - spaces == (12 if spaces else 10) and "space" not in keys[spaces:]
 
 
 def test_a_monster_by_its_looks_is_given_room(play, full):
