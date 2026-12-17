@@ -16,6 +16,7 @@ from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import find
 from py_exodus.quest.view import Spot
 from py_exodus.screens.book import BookScreen
+from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.town import TownScreen
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
@@ -151,6 +152,30 @@ def test_he_refuses(play, full, monkeypatch):
     assert speakers(keys) == ["1", "2", "2", "3", "4"]
 
 
+def gate(monkeypatch, *opens):
+    """Whether the castle's gate opens, try by try; then as ever."""
+    tries, enter = list(opens), OverworldScreen._enter_portal
+    monkeypatch.setattr(OverworldScreen, "_enter_portal", lambda s: enter(s) if not tries or tries.pop(0) else None)
+
+
+def test_the_gate_stays_shut(play, full, monkeypatch):
+    gate(monkeypatch, *[False] * 50)
+    assert run(play, ordered(full)) == (Failed("shut"), ["up", "e", "e"])
+
+
+def test_the_tries_at_the_gate_start_again_after_an_arrival(play, full, monkeypatch):
+    gate(monkeypatch, False, True, False, True)
+    thrown = []
+
+    def throw(n):
+        if not thrown and look(play.sm).place == "town" and n > 10:
+            thrown.append(n)
+            play.sm.pop_screen()
+
+    end, keys = run(play, ordered(full), throw)
+    assert thrown and end == Done() and levels(play) == [2, 2, 2, 2] and keys.count("e") == 4
+
+
 # --- where he is ---------------------------------------------------------------
 
 
@@ -178,6 +203,17 @@ def test_where_he_was_last_seen(play, full):
     end, _ = run(play, hands)
     here = look(play.sm)
     assert end == Failed("not there") and abs(here.x - 34) + abs(here.y - 20) == 1
+
+
+def test_outside_the_castle_it_forgets_where_he_was(play, full):
+    """Each visit is as new: he is back in his place."""
+    castle(play, (32, 61))
+    he(play).x, he(play).y = 32, 58
+    hands = ordered(full)
+    hands.step(play.sm)
+    play.sm.pop_screen()
+    end, _ = run(play, hands)
+    assert end == Done() and levels(play) == [2, 2, 2, 2]
 
 
 def test_pushed_away_after_many_askings(play, full):
@@ -255,6 +291,32 @@ def test_a_fight_in_the_middle_of_a_command(play, full, pressed):
     assert end == Done() and keys[0] == "escape" and all(level > 1 for level in levels(play))
 
 
+@pytest.mark.parametrize("pressed", [1, 2])
+def test_an_asking_cut_off_is_no_asking(play, full, pressed):
+    """Three times in a row, before he has been spoken to."""
+    castle(play, (32, 15))
+    hands = ordered(full)
+    for _ in range(3):
+        while len(keys_of_t := open_question(play)) < pressed:
+            hands.step(play.sm)
+        assert keys_of_t
+        play.enter_combat("orc", monster_count=1)
+        fight = play.screen
+        for _ in range(60 * 120):
+            if play.screen is not fight:
+                break
+            hands.step(play.sm)
+            play.sm.update(1 / 60)
+        hands.step(play.sm)  # closes the question
+    end, _ = run(play, hands)
+    assert end == Done() and all(level > 1 for level in levels(play))
+
+
+def open_question(play):
+    """How many of T's keys have been pressed, as far as the screen shows."""
+    return {None: "", "talk:member": "t", "talk:direction": "t1"}[look(play.sm).question]
+
+
 def after_a_fight(play, hands, *chests):
     """To the job's end, after a fight that dropped chests at these squares."""
     hands.step(play.sm)
@@ -279,6 +341,25 @@ def test_not_one_far_off_or_seen_before(play, full):
     play.party.dynamic_objects = [old]
     end, keys = after_a_fight(play, ordered(full), (41, 20))
     assert end == Done() and "g" not in keys and old in play.party.dynamic_objects
+
+
+def test_old_chests_beside_a_fight_it_did_not_see_begin(play, full):
+    """Given an order in the middle of a fight, it can't tell what was dropped."""
+    play.party.dynamic_objects = [{"tile": "chest", "x": 44, "y": 19}]
+    play.enter_combat("orc", monster_count=1, context_map_id=BRITISH)
+    end, keys = run(play, ordered(full))
+    assert end == Done() and "g" not in keys
+
+
+def test_nor_chests_of_a_map_it_had_not_seen(play, full):
+    """From Sosaria into the castle, and a fight before the first look there."""
+    hands = ordered(full)
+    hands.step(play.sm)
+    screen = castle(play)
+    screen.game_map.set_tile(33, 17, play.asset_mgr.tile_defs_by_name["chest"])
+    play.enter_combat("orc", monster_count=1)
+    end, keys = run(play, hands)
+    assert end == Done() and "g" not in keys
 
 
 def test_the_party_dies(play, full):
@@ -308,6 +389,29 @@ def test_the_clock_passes_no_turn_while_the_hands_play(play, full, was):
     assert play.sm.autoplay_enabled is was and not play.sm.auto_combat_enabled
     assert hands.step(play.sm) == Done()  # nothing more to do
     assert play.sm.autoplay_enabled is was
+
+
+@pytest.mark.parametrize("was", [False, True])
+@pytest.mark.parametrize("fighting", [False, True])
+def test_stopped_midway_it_leaves_the_game_as_it_was(play, full, was, fighting):
+    play.sm.autoplay_enabled = was
+    hands = ordered(full)
+    hands.step(play.sm)
+    if fighting:
+        play.enter_combat("orc")
+        play.screen.auto_combat = was
+        hands.step(play.sm)
+        assert play.screen.auto_combat
+    hands.stop(play.sm)
+    assert play.sm.autoplay_enabled is was
+    assert not fighting or play.screen.auto_combat is was
+    before = play.party.moves
+    assert hands.step(play.sm) == Failed("interrupted")  # and presses nothing more
+    assert play.party.moves == before and play.sm.autoplay_enabled is was
+    hands.give(Order("see_lord_british", SPOT))
+    assert run(play, hands)[0] == Done()
+    hands.stop(play.sm)
+    assert hands.step(play.sm) == Done()  # stopping what has ended changes nothing
 
 
 @pytest.mark.parametrize("keys", [("t",), ("t", "1"), ("z", "1")])
@@ -358,7 +462,8 @@ def interrupted(assets, seed):
         squares = [
             (sight.x + dx, sight.y + dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)
         ]
-        return dice.choice([at for at in squares if at != (sight.x, sight.y) and chart.open_to(
+        taken = {(sight.x, sight.y), *((f.x, f.y) for f in sight.figures)}  # one to a square
+        return dice.choice([at for at in squares if at not in taken and chart.open_to(
             sight.map_id, *at, play.party.transport) and not chart.takes_away(sight.map_id, *at)])
 
     def interrupt(_):
@@ -382,7 +487,10 @@ def interrupted(assets, seed):
 @pytest.mark.parametrize("seed", range(50))
 def test_whatever_happens_it_ends(assets, seed):
     end, keys, after = interrupted(assets, seed)
-    assert end == Done() and max(after) > 1 or isinstance(end, Failed)
+    if end == Done():
+        assert max(after) > 1
+    else:  # he never refuses here, and the gate is open
+        assert end.why in ("over", "no way", "no headway", "not there")
 
 
 def test_the_same_game_gives_the_same_keys(assets):

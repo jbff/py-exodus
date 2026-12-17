@@ -29,6 +29,11 @@ class Command:
         self._unexpected: str | None = None  # the first question without an answer
         self._end: Done | Failed | None = None
 
+    @property
+    def given(self) -> bool:
+        """The key and every answer have been given."""
+        return self._pressed and not self._answers
+
     def step(self, sight: Sight) -> Answer:
         """The next key, or the end."""
         if self._end is None:

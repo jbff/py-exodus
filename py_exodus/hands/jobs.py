@@ -8,12 +8,11 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from py_exodus.hands.chart import SOSARIA, Chart, Square
-from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.go import KEYS, Done, Failed
 from py_exodus.quest.view import Spot
 
-ASKINGS = 2  # of Lord British, for one member's next level
+TRIES = 2  # at what the game may refuse without a word the hands can see
 
 
 @dataclass
@@ -42,26 +41,46 @@ class Walk:
     goals: tuple[Square, ...]
 
 
-Next = Walk | Command | Done | Failed
+@dataclass(frozen=True)
+class Do:
+    """Give this command. A ``trial`` is one the game may refuse: the job
+    counts it under that name."""
+
+    key: str
+    answers: tuple[tuple[str, str], ...] = ()
+    trial: str = ""
+
+
+Next = Walk | Do | Done | Failed
 
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
-    """To be asked only on a map, while the game waits for a command and none
-    is running."""
+    """What the job wants done, on a map."""
     return _JOBS[order.does](order, sight, chart)
+
+
+def count(order: Order, part: Do, sight: Sight, chart: Chart) -> None:
+    """The last key of a command is about to be pressed. It counts as tried if
+    the job would still give it: nobody has been moved since its first key."""
+    if part.trial and what_next(order, sight, chart) == part:
+        tries = order.memory.setdefault("tries", {})
+        tries[part.trial] = tries.get(part.trial, 0) + 1
 
 
 def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
     """Everyone he will raise is raised. ``order.spot`` is a square beside him."""
-    rising = {f"{i}:{m.level}": i for i, m in enumerate(sight.members, 1) if m.rising}
+    # By member and level: one who is raised is asked for afresh.
+    rising = {f"{i}:{m.level}": str(i) for i, m in enumerate(sight.members, 1) if m.rising}
     if not rising:
         return Done()
-    asked = order.memory.setdefault("asked", {})  # times, by member and level
-    willing = [who for who in rising if asked.get(who, 0) < ASKINGS]
+    tries = order.memory.get("tries", {})
+    willing = [who for who in rising if tries.get(who, 0) < TRIES]
     if not willing:
         return Failed("refused")
     if sight.map_id != order.spot.map_id:
-        return _enter(order.spot.map_id, sight, chart)
+        order.memory.pop("he", None)  # a place is new at each visit
+        return _enter(order, sight, chart)
+    tries.pop("enter", None)
 
     he = next(([f.x, f.y] for f in sight.figures if f.lord_british), None)
     if he:
@@ -69,21 +88,22 @@ def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
         direction = KEYS.get((he[0] - sight.x, he[1] - sight.y))
         if direction:
             who = willing[0]
-            asked[who] = asked.get(who, 0) + 1
-            return Command("t", {"talk:member": str(rising[who]), "talk:direction": direction})
+            return Do("t", (("talk:member", rising[who]), ("talk:direction", direction)), trial=who)
     if "he" not in order.memory:
         return Walk(sight.map_id, ((order.spot.x, order.spot.y),))
     x, y = order.memory["he"]
     return Walk(sight.map_id, tuple((x + dx, y + dy) for dx, dy in KEYS))
 
 
-def _enter(map_id: int, sight: Sight, chart: Chart) -> Next:
-    """Into a town or castle of Sosaria's, from there or from another one."""
+def _enter(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Into the order's town or castle, from Sosaria or from another one."""
     if sight.place == "town":
         return Walk(sight.map_id, chart.ways_out())
-    gates = chart.ways_in(map_id)
+    gates = chart.ways_in(order.spot.map_id)
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
-        return Command("e", {})
+        if order.memory.get("tries", {}).get("enter", 0) >= TRIES:
+            return Failed("shut")
+        return Do("e", trial="enter")
     return Walk(SOSARIA, gates)
 
 

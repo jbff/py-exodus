@@ -7,7 +7,7 @@ from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
 from py_exodus.hands.go import Answer, Done, Failed, Go, Press, Wait
-from py_exodus.hands.jobs import Next, Order, Walk, what_next
+from py_exodus.hands.jobs import Do, Next, Order, Walk, count, what_next
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import find
 
@@ -22,41 +22,60 @@ class Hands:
         self._chart = chart
         self._order: Order | None = None
         self._end: Done | Failed = Done()  # of the last order
-        #: The game's autoplay switch as it was found: on, no turn passes by
-        #: the clock. It doesn't start the old autoplay.
-        self._found: bool | None = None
+        #: The game's switches that were turned on: whose, which, and how each was found.
+        self._found: list[tuple[Any, str, bool]] = []
         # The part at work.
         self._command: Command | None = None
+        self._doing: Do | None = None  # what the command is, until its last key
         self._walk: Walk | None = None
         self._go: Go | None = None
         # What has changed since the last look at a map.
         self._map_id: int | None = None
         self._fought = False
-        self._chests: set[Square] = set()  # in sight
+        self._chests: set[Square] | None = None  # in sight; None: no look yet
         self._dropped: set[Square] = set()  # those to fetch
 
     def give(self, order: Order) -> None:
         """Do this now, instead of any order before it."""
         self._order = order
-        self._command = self._walk = self._go = None
+        self._drop_parts()
+
+    def stop(self, sm: Any, end: Done | Failed = Failed("interrupted")) -> None:
+        """Leave the order, and the game's switches as they were found. What
+        happens until the next order is not seen."""
+        if self._order is None:
+            return
+        self._order, self._end = None, end
+        self._drop_parts()
+        self._chests, self._fought = None, False
+        self._dropped.clear()
+        for owner, switch, was in self._found:
+            setattr(owner, switch, was)
+        self._found.clear()
 
     def step(self, sm: Any) -> Answer:
         """One look and at most one key. Once the order has ended, its end."""
         if self._order is None:
             return self._end
-        if self._found is None:
-            self._found = sm.autoplay_enabled
-        sm.autoplay_enabled = True
+        # No turn passes by the clock; it doesn't start the old autoplay.
+        self._turn_on(sm, "autoplay_enabled")
         sight = look(sm)
         if sight.place == "fight":
-            sm.current_screen.auto_combat = True
+            self._turn_on(sm.current_screen, "auto_combat")
         answer = self._next(self._order, sight)
         if isinstance(answer, Press):
             press(sm, answer.key)
         elif isinstance(answer, (Done, Failed)):
-            self._order, self._end = None, answer
-            sm.autoplay_enabled, self._found = self._found, None
+            self.stop(sm, answer)
         return answer
+
+    def _drop_parts(self) -> None:
+        self._command = self._doing = self._walk = self._go = None
+
+    def _turn_on(self, owner: Any, switch: str) -> None:
+        if not any(o is owner and s == switch for o, s, _ in self._found):
+            self._found.append((owner, switch, getattr(owner, switch)))
+        setattr(owner, switch, True)
 
     def _next(self, order: Order, sight: Sight) -> Answer:
         if sight.over:
@@ -64,14 +83,14 @@ class Hands:
         if sight.place == "other":  # somebody reads the Book
             return Wait()
         if sight.place == "fight":
-            self._command, self._fought = None, True
+            self._command, self._doing, self._fought = None, None, True
         else:
             self._notice(sight)
         if self._command:
-            answer = self._command.step(sight)
+            answer = self._carry_on(order, self._command, sight)
             if not isinstance(answer, (Done, Failed)):
                 return answer
-            self._command = None  # what came of it is in the picture
+            self._command = self._doing = None  # what came of it is in the picture
         if sight.waiting == "question":
             return Press("escape")
         if sight.waiting == "view":
@@ -79,17 +98,25 @@ class Hands:
         if sight.waiting != "command" or sight.place == "fight":
             return Wait()
         if self._dropped:
-            answer = self._do(self._fetch(sight), sight)
+            answer = self._do(order, self._fetch(sight), sight)
             if not isinstance(answer, Failed):
                 return answer
             self._dropped.clear()
-        return self._do(what_next(order, sight, self._chart), sight)
+        return self._do(order, what_next(order, sight, self._chart), sight)
 
-    def _do(self, part: Next, sight: Sight) -> Answer:
+    def _carry_on(self, order: Order, command: Command, sight: Sight) -> Answer:
+        answer = command.step(sight)
+        if self._doing and command.given:
+            count(order, self._doing, sight, self._chart)
+            self._doing = None
+        return answer
+
+    def _do(self, order: Order, part: Next, sight: Sight) -> Answer:
         """The first or next key of a part."""
-        if isinstance(part, Command):
-            self._command, self._walk = part, None  # any trip has got there
-            return part.step(sight)
+        if isinstance(part, Do):
+            self._command, self._doing = Command(part.key, dict(part.answers)), part
+            self._walk = None  # any trip has got there
+            return self._carry_on(order, self._command, sight)
         if not isinstance(part, Walk):
             return part
         if part != self._walk or self._go is None:
@@ -98,11 +125,11 @@ class Hands:
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
 
-    def _fetch(self, sight: Sight) -> Walk | Command:
+    def _fetch(self, sight: Sight) -> Walk | Do:
         """The chests of the last fight."""
         if (sight.x, sight.y) in self._dropped:
             first = next(i for i, m in enumerate(sight.members, 1) if m.alive)
-            return Command("g", {"get:member": str(first)})
+            return Do("g", (("get:member", str(first)),))
         return Walk(sight.map_id, tuple(sorted(self._dropped)))
 
     def _notice(self, sight: Sight) -> None:
@@ -110,14 +137,13 @@ class Hands:
         if sight.map_id != self._map_id:
             if self._map_id is not None:  # else it was there before the hands
                 self._chart.enter(sight.map_id)
-            self._map_id = sight.map_id
+            self._map_id, self._chests = sight.map_id, None
             self._dropped.clear()
         self._chart.note(sight)
         chests = {at for at, name in sight.seen.items() if name == "chest"}
-        if self._fought:
+        if self._fought and self._chests is not None:  # else any may be old
             self._dropped |= {at for at in chests - self._chests if self._near(sight, at)}
-            self._fought = False
-        self._chests = chests
+        self._chests, self._fought = chests, False
         self._dropped &= chests  # the others are taken, or out of sight
 
     def _near(self, sight: Sight, at: Square) -> bool:
