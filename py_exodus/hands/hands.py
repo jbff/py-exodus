@@ -7,7 +7,7 @@ from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
 from py_exodus.hands.go import Answer, Done, Failed, Go, Press, Wait
-from py_exodus.hands.jobs import Do, Next, Order, Walk, count, what_next
+from py_exodus.hands.jobs import Do, Next, Order, Walk, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import find
 
@@ -90,6 +90,9 @@ class Hands:
             answer = self._carry_on(order, self._command, sight)
             if not isinstance(answer, (Done, Failed)):
                 return answer
+            failed = not_taken(order, self._doing, answer) if self._doing else None
+            if failed:
+                return failed
             self._command = self._doing = None  # what came of it is in the picture
         if sight.waiting == "question":
             return Press("escape")
@@ -126,8 +129,10 @@ class Hands:
         return Failed("not there") if answer == Done() else answer
 
     def _fetch(self, sight: Sight) -> Walk | Do:
-        """The chests of the last fight."""
-        if (sight.x, sight.y) in self._dropped:
+        """The chests of the last fight, each tried once."""
+        here = sight.x, sight.y
+        if here in self._dropped:
+            self._dropped.remove(here)
             first = next(i for i, m in enumerate(sight.members, 1) if m.alive)
             return Do("g", (("get:member", str(first)),))
         return Walk(sight.map_id, tuple(sorted(self._dropped)))

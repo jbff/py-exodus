@@ -35,7 +35,7 @@ class Done:
 @dataclass(frozen=True)
 class Failed:
     #: "no way", "no headway", "interrupted", "unexpected: <question>"; of a
-    #: job also "refused", "shut", "not there" and "over" (the game is).
+    #: job also "refused", "shut", "no question", "not there" and "over" (the game is).
     why: str
 
 

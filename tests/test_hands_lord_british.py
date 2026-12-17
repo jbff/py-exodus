@@ -176,6 +176,40 @@ def test_the_tries_at_the_gate_start_again_after_an_arrival(play, full, monkeypa
     assert thrown and end == Done() and levels(play) == [2, 2, 2, 2] and keys.count("e") == 4
 
 
+def talks(monkeypatch, *odd):
+    """What T does, time by time; None: as ever, and so it goes on."""
+    times, ever = list(odd), TownScreen._prompt_talk
+    monkeypatch.setattr(TownScreen, "_prompt_talk", lambda s: ((times and times.pop(0)) or ever)(s))
+
+
+def riddle(screen):
+    screen.text_log.prompt("WHAT AM I?", tag="talk:riddle")
+
+
+def only_the_member(screen):
+    screen.text_log.prompt("WHO-", callback=lambda _: None, single_char=True, tag="talk:member")
+
+
+@pytest.mark.parametrize("odd, why, keys", [
+    (riddle, "unexpected: talk:riddle", ["t", "escape"]),
+    (lambda screen: None, "no question", ["t"]),
+    (only_the_member, "no question", ["t", "1"]),
+])
+def test_a_command_the_game_does_not_take(play, full, monkeypatch, odd, why, keys):
+    """Every time: it ends, and doesn't say that he refused."""
+    talks(monkeypatch, *[odd] * 50)
+    castle(play, (32, 15))
+    assert run(play, ordered(full)) == (Failed(why), keys * 2)
+
+
+def test_a_command_not_taken_once_and_again(play, full, monkeypatch):
+    """One that goes through starts the count again."""
+    talks(monkeypatch, riddle, None, riddle, None, lambda screen: None, None)
+    castle(play, (32, 15))
+    end, keys = run(play, ordered(full))
+    assert end == Done() and levels(play) == [2, 2, 2, 2] and keys.count("t") == 7
+
+
 # --- where he is ---------------------------------------------------------------
 
 
@@ -341,6 +375,14 @@ def test_not_one_far_off_or_seen_before(play, full):
     play.party.dynamic_objects = [old]
     end, keys = after_a_fight(play, ordered(full), (41, 20))
     assert end == Done() and "g" not in keys and old in play.party.dynamic_objects
+
+
+@pytest.mark.parametrize("odd", [lambda screen: None, riddle])
+def test_a_chest_that_cannot_be_had_is_left(play, full, monkeypatch, odd):
+    monkeypatch.setattr(OverworldScreen, "_get_chest", odd)
+    play.party.x, play.party.y = 45, 21
+    end, keys = after_a_fight(play, ordered(full), (44, 21))
+    assert end == Done() and levels(play) == [2, 2, 2, 2] and keys.count("g") == 1
 
 
 def test_old_chests_beside_a_fight_it_did_not_see_begin(play, full):

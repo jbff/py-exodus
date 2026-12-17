@@ -61,10 +61,26 @@ def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def count(order: Order, part: Do, sight: Sight, chart: Chart) -> None:
     """The last key of a command is about to be pressed. It counts as tried if
-    the job would still give it: nobody has been moved since its first key."""
-    if part.trial and what_next(order, sight, chart) == part:
-        tries = order.memory.setdefault("tries", {})
+    the job would still give it: nobody has been moved since its first key.
+    Asking the job again is harmless: it notes only what this sight shows."""
+    if not part.trial:
+        return
+    tries = order.memory.setdefault("tries", {})
+    tries.pop("not taken", None)
+    if what_next(order, sight, chart) == part:
         tries[part.trial] = tries.get(part.trial, 0) + 1
+
+
+def not_taken(order: Order, part: Do, end: Done | Failed) -> Failed | None:
+    """A command ended before its last key. If the game would not take it, and
+    not for the first time in a row, the job has failed."""
+    if not part.trial or end == Failed("interrupted"):
+        return None
+    tries = order.memory.setdefault("tries", {})
+    tries["not taken"] = tries.get("not taken", 0) + 1
+    if tries["not taken"] < TRIES:
+        return None
+    return end if isinstance(end, Failed) else Failed("no question")
 
 
 def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
