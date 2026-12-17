@@ -15,8 +15,8 @@ from py_exodus.screens.town import TownScreen
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
-BRITISH, MOON, YEW = 1, 5, 4
-TALK = {"talk:member": "2", "talk:direction": "up"}
+BRITISH, MOON, YEW, GREY = 1, 5, 4, 6
+TALK = (("talk:member", "2"), ("talk:direction", "up"))
 INTERRUPTED = Failed("interrupted")
 
 
@@ -49,6 +49,17 @@ def beside_someone(play):
     person.conversation = "HAIL, SECOND!"
     screen.game_map.npcs = [person]
     return screen
+
+
+def beside_a_shop(play, kind):
+    """In Grey, with one shop there: just north of the party."""
+    screen = town(play, GREY)
+    shop = next(n for n in screen.game_map.npcs if n.vendor and n.vendor.vendor_type == kind)
+    shop.x, shop.y, shop.movement = 30, 39, "FIXED"
+    screen.game_map.npcs = [shop]
+    buyer = play.party.members[1]
+    buyer.gold, buyer.food, buyer.torches = 500, 10, 0
+    return buyer
 
 
 def one(play, command):
@@ -91,15 +102,15 @@ def test_speaking_to_the_person_there(play):
 
 def test_a_command_that_asks_nothing(play):
     moves = play.party.moves
-    assert run(play, Command("x", {})) == (Done(), ["x"])
+    assert run(play, Command("x", ())) == (Done(), ["x"])
     assert play.party.moves == moves + 1
 
 
 def test_the_caller_keeps_its_answers(play):
     beside_someone(play)
-    answers = dict(TALK)
+    answers = list(TALK)
     run(play, Command("t", answers))
-    assert answers == TALK
+    assert answers == list(TALK)
 
 
 @pytest.mark.parametrize("place", ["surface", "town", "dungeon"])
@@ -129,7 +140,7 @@ def test_the_game_acts_on_a_command_before_the_next_look(play, place):
 def test_an_unknown_question_is_closed(play):
     screen = beside_someone(play)
     moves = play.party.moves
-    end, keys = run(play, Command("t", {"talk:member": "2"}))
+    end, keys = run(play, Command("t", [TALK[0], ("talk:where", "up")]))
     assert (end, keys) == (Failed("unexpected: talk:direction"), ["t", "2", "escape"])
     assert not screen.text_log.is_waiting_for_input and play.party.moves == moves + 1
 
@@ -140,7 +151,7 @@ def test_a_question_open_before_the_key_is_not_this_commands(play):
     assert run(play, Command("t", TALK)) == (Failed("unexpected: talk:member"), ["escape"])
 
 
-def test_a_question_asked_again_has_had_its_answer(play):
+def test_a_question_asked_again_wants_another_answer(play):
     play.party.members[0].profession = Profession.WIZARD
     play.party.members[0].mp = 50
     press(play.sm, "c")
@@ -150,17 +161,101 @@ def test_a_question_asked_again_has_had_its_answer(play):
     press(play.sm, "z")  # no such spell
     assert look(play.sm).question == letter
     press(play.sm, "escape")
-    end, keys = run(play, Command("c", {member: "1", letter: "z"}))
+    answers = [(member, "1"), (letter, "z"), ("cast:direction", "up")]
+    end, keys = run(play, Command("c", answers))
     assert (end, keys) == (Failed(f"unexpected: {letter}"), ["c", "1", "z", "escape"])
 
 
 def test_it_has_not_failed_while_a_question_is_open(play):
     log = play.screen.text_log
-    command = Command("t", {})
+    command = Command("t", TALK)
     one(play, command)
     log.prompt("SURE?", tag="first:sure", on_cancel=lambda: log.prompt("REALLY?", tag="second:sure"))
     assert run(play, command) == (Failed("unexpected: first:sure"), ["escape", "escape"])
     assert look(play.sm).waiting == "command"
+
+
+# --- the last answer -----------------------------------------------------------
+
+
+def test_a_question_after_the_last_answer_is_closed(play):
+    """That is how a conversation is ended."""
+    log = play.screen.text_log
+    command = Command("z", [("ztats:member", "1")])
+    one(play, command)
+    assert not command.given
+    one(play, command)
+    assert command.given
+    press(play.sm, "return")
+    log.prompt("MORE?", tag="first:more", on_cancel=lambda: log.prompt("REALLY?", tag="second:more"))
+    assert run(play, command) == (Done(), ["escape", "escape"])
+    assert look(play.sm).waiting == "command"
+
+
+# --- answers of more than one key ----------------------------------------------
+
+
+def test_gold_is_handed_over(play):
+    giver, taker = play.party.members[:2]
+    giver.gold, taker.gold = 100, 10
+    answers = [("hand:from", "1"), ("hand:to", "2"), ("hand:what", "g"), ("hand:amount", "25")]
+    command = Command("h", answers)
+    for _ in range(6):
+        one(play, command)
+    assert look(play.sm).typed == "25" and not command.given  # return is its last key
+    assert run(play, command) == (Done(), ["return"]) and command.given
+    assert (giver.gold, taker.gold) == (75, 35)
+
+
+RATIONS = (("talk:member", "2"), ("talk:direction", "up"), ("shop:rations", "120"))
+
+
+def test_rations_are_bought_with_one_command(play):
+    buyer = beside_a_shop(play, "FOOD")
+    moves = play.party.moves
+    end, keys = run(play, Command("t", RATIONS))
+    assert (end, keys) == (Done(), ["t", "2", "up", "1", "2", "0", "return", "escape"])
+    assert (buyer.food, buyer.gold) == (130, 380)
+    assert play.party.moves == moves + 1
+
+
+def test_the_same_question_with_an_answer_each_time(play):
+    buyer = beside_a_shop(play, "GUILDITEM")
+    answers = [*RATIONS[:2], ("shop:item", "t"), ("shop:more", "y"), ("shop:item", "t")]
+    end, keys = run(play, Command("t", answers))
+    assert (end, keys) == (Done(), ["t", "2", "up", "t", "y", "t", "escape"])
+    assert (buyer.torches, buyer.gold) == (10, 440)
+
+
+@pytest.mark.parametrize("typed, keys", [
+    ("7", ["backspace", "1", "2", "0", "return"]),
+    ("13", ["backspace", "2", "0", "return"]),
+    ("1200", ["backspace", "return"]),
+    ("12", ["0", "return"]),
+])
+def test_what_someone_else_typed(play, typed, keys):
+    """It is taken back, unless it is how the answer begins."""
+    buyer = beside_a_shop(play, "FOOD")
+    command = Command("t", RATIONS)
+    for _ in range(3):
+        one(play, command)
+    for char in typed:
+        press(play.sm, char)
+    assert run(play, command) == (Done(), [*keys, "escape"])
+    assert buyer.food == 130
+
+
+def test_no_key_reaches_a_fight_in_the_middle_of_an_answer(play, monkeypatch):
+    buyer = beside_a_shop(play, "FOOD")
+    command = Command("t", RATIONS)
+    for _ in range(5):
+        one(play, command)
+    assert look(play.sm).typed == "12"
+    play.enter_combat()
+    got = []
+    monkeypatch.setattr(play.screen, "handle_event", got.append)
+    assert run(play, command) == (INTERRUPTED, [])
+    assert got == [] and not command.given and buyer.food == 10
 
 
 # --- a change of place ---------------------------------------------------------
@@ -182,7 +277,7 @@ def test_no_key_reaches_a_fight(play, monkeypatch, pressed):
 
 
 def test_nor_after_an_unknown_question(play):
-    command = Command("t", {})
+    command = Command("t", TALK[1:])
     one(play, command)
     assert one(play, command) == Press("escape")
     play.enter_combat()
@@ -202,7 +297,7 @@ def test_another_map_or_screen(play, assets):
 def test_entering_a_castle_is_a_change_of_place(play):
     """The key is pressed once, and the picture tells that it worked."""
     play.party.x, play.party.y = 45, 18
-    assert run(play, Command("e", {})) == (INTERRUPTED, ["e"])
+    assert run(play, Command("e", ())) == (INTERRUPTED, ["e"])
     assert (look(play.sm).place, look(play.sm).map_id) == ("town", BRITISH)
 
 
@@ -211,7 +306,7 @@ def test_entering_a_castle_is_a_change_of_place(play):
 
 def test_a_view_is_closed_after_the_command(play):
     moves = play.party.moves
-    assert run(play, Command("z", {"ztats:member": "1"})) == (Done(), ["z", "1", "return"])
+    assert run(play, Command("z", [("ztats:member", "1")])) == (Done(), ["z", "1", "return"])
     assert look(play.sm).waiting == "command" and play.party.moves == moves + 1
 
 
@@ -225,7 +320,7 @@ def test_a_view_is_closed_before_the_command(play):
 
 def test_a_shot_is_waited_for(play):
     play.party.transport = Transport.SHIP
-    fire = {"fire:direction": "left"}
+    fire = [("fire:direction", "left")]
     command = Command("f", fire)
     assert [one(play, command) for _ in range(3)] == [Press("f"), Press("left"), Wait()]
     assert look(play.sm).waiting == "playing"
@@ -241,7 +336,7 @@ def test_the_wait_before_the_key_ends_if_the_place_changes(play):
     play.party.transport = Transport.SHIP
     press(play.sm, "f")
     press(play.sm, "left")
-    command = Command("x", {})
+    command = Command("x", ())
     assert one(play, command) == Wait()
     town(play)
     assert run(play, command) == (INTERRUPTED, [])

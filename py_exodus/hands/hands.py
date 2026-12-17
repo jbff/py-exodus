@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from py_exodus.hands.answers import Answer, Done, Failed, Press, Wait
+from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
 from py_exodus.hands.go import Go
-from py_exodus.hands.jobs import JOBS, Do, Next, Order, Walk, count, not_taken, what_next
+from py_exodus.hands.jobs import JOBS, Next, Order, Walk, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import find
 
@@ -121,7 +121,7 @@ class Hands:
     def _do(self, order: Order, part: Next, sight: Sight) -> Answer:
         """The first or next key of a part."""
         if isinstance(part, Do):
-            self._command, self._doing = Command(part.key, dict(part.answers)), part
+            self._command, self._doing = Command(part.key, part.answers), part
             self._trip = None  # any has got there
             return self._carry_on(order, self._command, sight)
         if not isinstance(part, Walk):

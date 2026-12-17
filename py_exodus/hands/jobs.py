@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.go import KEYS
@@ -41,16 +41,6 @@ class Walk:
 
     map_id: int
     goals: tuple[Square, ...]
-
-
-@dataclass(frozen=True)
-class Do:
-    """Give this command. A ``trial`` is one the game may refuse: the job
-    counts it under that name."""
-
-    key: str
-    answers: tuple[tuple[str, str], ...] = ()
-    trial: str = ""
 
 
 Next = Walk | Do | Done | Failed

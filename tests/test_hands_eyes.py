@@ -137,6 +137,19 @@ def test_the_open_question_by_name(play):
     assert look(play.sm).question == "talk:direction"
 
 
+def test_what_is_typed_so_far(play):
+    assert look(play.sm).typed is None  # no question
+    for key in "h12g":
+        press(play.sm, key)
+        one_key = look(play.sm).question != "hand:amount"
+        assert look(play.sm).typed == (None if one_key else "")
+    press(play.sm, "2")
+    press(play.sm, "5")
+    assert look(play.sm).typed == "25"
+    press(play.sm, "backspace")
+    assert look(play.sm).typed == "2"
+
+
 # --- the squares in sight ------------------------------------------------------
 
 

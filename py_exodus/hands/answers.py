@@ -1,4 +1,5 @@
-"""What the hands answer at each look: a key, or how it ended."""
+"""What the hands answer at each look: a key, or how it ended; and ``Do``,
+one command to give."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -46,3 +47,13 @@ class Failed:
 
 
 Answer = Press | Wait | Done | Failed
+
+
+@dataclass(frozen=True)
+class Do:
+    """Give this command. A ``trial`` is one the game may refuse: the job
+    counts it under that name."""
+
+    key: str
+    answers: tuple[tuple[str, str], ...] = ()  # (question, answer), in order; a question may come more than once
+    trial: str = ""

@@ -68,6 +68,9 @@ class Sight:
     facing: str | None  # in a dungeon
     waiting: str  # BaseScreen.waiting
     question: str | None  # the open prompt's tag
+    #: What is typed so far at a question that ends with Return; None: it
+    #: takes one key, or there is none.
+    typed: str | None
     figures: tuple[Figure, ...]
     #: Each square in sight and the tile drawn there, whoever stands on it.
     seen: Mapping[tuple[int, int], str]
@@ -86,6 +89,7 @@ def look(sm: Any) -> Sight:
     map_id, x, y, level, facing = _where(under)
     figures, seen = _in_view(screen, x, y) if place in ("surface", "town") else ((), {})
     waiting = "closed" if screen is None else screen.waiting
+    log = screen.text_log if waiting == "question" else None
     return Sight(
         place=place,
         map_id=map_id,
@@ -94,7 +98,8 @@ def look(sm: Any) -> Sight:
         level=level,
         facing=facing,
         waiting=waiting,
-        question=screen.text_log.prompt_tag if waiting == "question" else None,
+        question=log.prompt_tag if log else None,
+        typed=log.input_buffer if log and not log.single_char else None,
         figures=figures,
         seen=MappingProxyType(seen),
         craft="foot" if party is None else party.transport.value,
