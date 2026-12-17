@@ -120,6 +120,35 @@ def test_through_a_castles_gate(play, full):
     assert end == Done() and len(keys) == 2 and squares[-1] != (20, 43)
 
 
+def test_pushed_from_the_last_step_out_of_a_town_it_is_not_done(play, full):
+    """Elsewhere in the same town is not out of it."""
+    town(play, BRITAIN, (1, 32))
+    go = Go([(0, 32)], BRITAIN)
+    assert go.step(look(play.sm), full) == Press("left")
+    put(play, (9, 36))
+    end, keys, _ = walk(play, go, full)
+    assert end == Done() and len(keys) == 13 and look(play.sm).map_id == SOSARIA
+
+
+def test_round_a_moongate(play, full):
+    """It would throw the party across Sosaria."""
+    world = play.screen
+    gate = next(g for g in world.game_map.moongates if (g.x, g.y) == (57, 46))
+    world.moon_phase = gate.phase * 3
+    play.party.x, play.party.y = 56, 46
+    assert look(play.sm).seen[57, 46] == "moongate"
+    end, keys, squares = walk(play, Go([(58, 46)], SOSARIA), full)
+    assert end == Done() and len(keys) == 4 and (57, 46) not in squares
+
+
+def test_into_a_moongate_that_is_the_goal(play, full):
+    world = play.screen
+    gate = next(g for g in world.game_map.moongates if (g.x, g.y) == (57, 46))
+    world.moon_phase = gate.phase * 3
+    play.party.x, play.party.y = 56, 46
+    assert Go([(57, 46)], SOSARIA).step(look(play.sm), full) == Press("right")
+
+
 # --- no way --------------------------------------------------------------------
 
 
@@ -173,6 +202,18 @@ def test_fails_after_eight_turns_if_they_never_move(play, full):
     town(play, MOON, WEST, [(18, 51)])
     end, keys, _ = walk(play, Go([EAST], MOON), full)
     assert end == Failed("no way") and keys == ["right"] * 2 + ["space"] * PATIENCE
+
+
+def test_pushed_to_someone_else_it_waits_afresh(play, full):
+    """From one side of a person to the other, and someone there too."""
+    town(play, MOON, WEST, [(17, 51), (20, 51)])
+
+    def push(turn):
+        if turn == 6:
+            put(play, (19, 51))
+
+    end, keys, _ = walk(play, Go([EAST], MOON), full, push)
+    assert end == Failed("no way") and keys == ["right"] + ["space"] * (5 + PATIENCE)
 
 
 def test_someone_stands_on_the_goal(play, full):
@@ -266,13 +307,14 @@ def test_two_people_changing_places_do_not_make_it_dance(play, full):
     one, other = town(play, BRITISH, SOUTH, [(12, 35), (13, 34)])
 
     def swap(turn):
-        """The one is always before the party, the other a square further on."""
-        x, y = play.screen.avatar_x, play.screen.avatar_y
-        if turn < 24 and y > 27:
-            one.x, one.y, other.x, other.y = x, y - 1, 25 - x, y - 2
+        """Between them they hold both lanes, until they leave."""
+        if turn < 7:
+            (one.x, one.y), (other.x, other.y) = ((12, 35), (13, 34)) if turn % 2 else ((13, 34), (12, 35))
+        else:
+            one.x, other.x = 40, 41
 
-    end, _, squares = walk(play, Go([NORTH], BRITISH), full, swap)
-    assert isinstance(end, Done | Failed) and not returns(squares)
+    end, keys, squares = walk(play, Go([NORTH], BRITISH), full, swap)
+    assert end == Done() and keys == ["space"] * 7 + ["up"] * 11 and not returns(squares)
 
 
 @pytest.mark.parametrize("goal", [NORTH, (13, 25)])
@@ -301,13 +343,14 @@ def test_one_who_always_steps_before_the_party_is_given_up_on(play, full):
         person.x, person.y = play.screen.avatar_x, play.screen.avatar_y - 1
 
     end, keys, squares = walk(play, Go([NORTH], BRITISH), full, shadow)
-    assert isinstance(end, Failed) and len(keys) <= 2 * NO_HEADWAY and not returns(squares)
+    assert end == Failed("no headway") and NO_HEADWAY <= len(keys) <= 2 * NO_HEADWAY and not returns(squares)
 
 
 def test_it_keeps_to_one_of_two_equal_ways(play, full):
     """Someone in sight, but not on the next square, changes nothing."""
     town(play, BRITAIN, (2, 31), [(40, 40)])
-    plain = walk(play, Go([(12, 33)], BRITAIN), full)[2]
+    end, _, plain = walk(play, Go([(12, 33)], BRITAIN), full)
+    assert end == Done()
     person, = play.screen.game_map.npcs
     put(play, (2, 31))
 
