@@ -661,6 +661,7 @@ def test_whatever_happens_it_ends(assets):
     """In a death or a failure now and then, but mostly with them raised."""
     done = 0
     for seed in range(50):
+        print("seed", seed)  # shown when one fails
         end, _, after = interrupted(assets, seed)
         if end == Done():
             done += 1
