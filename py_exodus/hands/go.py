@@ -23,16 +23,21 @@ class Press:
 
 
 @dataclass(frozen=True)
+class Wait:
+    """Press nothing now, and look again: the game is busy."""
+
+
+@dataclass(frozen=True)
 class Done:
     pass
 
 
 @dataclass(frozen=True)
 class Failed:
-    why: str  # "no way", "no headway"
+    why: str  # "no way", "no headway", "interrupted", "unexpected: <question>"
 
 
-Answer = Press | Done | Failed
+Answer = Press | Wait | Done | Failed
 
 
 class Go:
