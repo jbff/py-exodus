@@ -63,9 +63,9 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 ## Videos
 
-- **[Trailer](https://youtu.be/RJ1UJedErpg)** (2½ minutes)
-- **[The whole game, played by Full Autoplay](https://youtu.be/onaR90_jIc4)** (1 h 5 min, with chapters): one complete game with a party rolled at random, from the intro to the fall of Exodus, with no one at the keyboard. The same game in the C64 original's look: **[here](https://youtu.be/GRbeHl31TB8)**.
-- **[The same game as a timelapse](https://youtu.be/zFIQWPly5_8)** (4 minutes), or **[in the C64 look](https://youtu.be/uXXPsL3qsRA)**
+- **[Trailer](https://youtu.be/dP7p3JGvkpU)** (3 minutes)
+- **[A whole game in Discovery mode](https://youtu.be/v4guSsdH9WU)** (2 h 37 min, with chapters): autoplay starts with only the Book of Lore and the cloth map, and finds out the rest. Or **[the same game as a timelapse](https://youtu.be/SLGcpRSfr6Q)** (4 minutes).
+- **[A whole game in Walkthrough mode](https://youtu.be/onaR90_jIc4)** (1 h 5 min, with chapters), with a party rolled at random, recorded on beta 5. The same game **[in the C64 original's look](https://youtu.be/GRbeHl31TB8)**, or as a timelapse **[in py-exodus's look](https://youtu.be/zFIQWPly5_8)** or **[the C64's](https://youtu.be/uXXPsL3qsRA)**.
 - **[The Tinker's Trailer](https://youtu.be/l9_E0DbpNhw)** (4 minutes): taking the game apart, from a lost batch game to its fix, for people who like a terminal. The guide to the tools is [here](docs/tinkering.md).
 
 ## Download
