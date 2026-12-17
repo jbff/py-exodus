@@ -623,12 +623,9 @@ def test_after_a_stop_an_opened_door_may_be_locked_again(play, assets):
 # --- interruptions -------------------------------------------------------------
 
 
-def interrupted(assets, seed):
-    """One game with something thrown in before one look in fifteen: a fight,
-    somebody moved, or the party pushed."""
-    play = new_game(assets, seed)
-    dice = random.Random(seed)
-    chart = Chart.full(assets)
+def trouble(play, chart, dice, kinds):
+    """Something of these ``kinds`` thrown in before one look in fifteen: a
+    fight, somebody moved, the party pushed, a keeper moved off, gold lost."""
 
     def near(reach):
         sight = look(play.sm)
@@ -636,24 +633,40 @@ def interrupted(assets, seed):
             (sight.x + dx, sight.y + dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)
         ]
         taken = {(sight.x, sight.y), *((f.x, f.y) for f in sight.figures)}  # one to a square
-        return dice.choice([at for at in squares if at not in taken and chart.open_to(
-            sight.map_id, *at, play.party.transport) and not chart.takes_away(sight.map_id, *at)])
+        free = [at for at in squares if at not in taken and chart.open_to(
+            sight.map_id, *at, play.party.transport) and not chart.takes_away(sight.map_id, *at)]
+        return dice.choice(free) if free else near(reach + 1)
 
     def interrupt(_):
         if play.party.is_party_dead() or look(play.sm).place not in ("surface", "town") or dice.random() > 1 / 15:
             return
-        what = dice.choice(["fight", "person", "push"])
+        what, town = dice.choice(kinds), look(play.sm).place == "town"
+        people = play.screen.game_map.npcs
         if what == "fight":
             play.enter_combat(dice.choice(["orc", "skeleton", "thief"]))
-        elif what == "push" and look(play.sm).place == "town":
+        elif what == "push" and town:
             play.screen.avatar_x, play.screen.avatar_y = near(3)
         elif what == "push":
             play.party.x, play.party.y = near(3)
-        elif look(play.sm).place == "town":
-            person = dice.choice([*play.screen.game_map.npcs, he(play)])
+        elif what == "person" and town:
+            # Lord British twice as often as the others.
+            person = dice.choice([*people, *(n for n in people if n.tile_name == "lord_british")])
             person.x, person.y = near(1)
+        elif what == "keeper" and (keepers := [n for n in people if n.vendor]):
+            keeper = dice.choice(keepers)
+            keeper.x, keeper.y = near(5)
+        elif what == "gold":
+            member = dice.choice(play.party.members)
+            member.gold = dice.randrange(member.gold + 1)
 
-    end, keys = run(play, ordered(chart), interrupt)
+    return interrupt
+
+
+def interrupted(assets, seed):
+    """One game with a fight, somebody moved, or the party pushed, now and then."""
+    play, chart = new_game(assets, seed), Chart.full(assets)
+    dice = random.Random(seed)
+    end, keys = run(play, ordered(chart), trouble(play, chart, dice, ["fight", "person", "push"]))
     return end, keys, levels(play)
 
 
