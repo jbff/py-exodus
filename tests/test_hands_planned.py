@@ -28,7 +28,7 @@ class Trip:
     ``trouble`` may change the party once an errand has gone on for so many keys."""
 
     def __init__(self, play, way="", after=0, trouble=None, limit=3000):
-        self.play, self.sent, self.unfed, self.keys = play, [], [], 0
+        self.play, self.sent, self.unfed, self.keys, self.refused = play, [], [], 0, []
         planner, book, chart = Planner(tree.load(), costs.load()), fill.everything(), Chart.full(play.asset_mgr)
         hands, orders, errand, here = Hands(chart), {}, None, 0
         while any(alive(play)) and not all(alive(play)):
@@ -55,6 +55,8 @@ class Trip:
                     trouble(play)
                     trouble = None
             else:
+                if answer == Failed("refused") and "alive" in planner.tree.ways[errand.way].yields:
+                    self.refused.append(errand.way)  # nobody in the game refuses a raising
                 planner.over("done" if answer == Done() else "failed", self.now(), book, 0)
                 errand = None
         self.troubled = trouble is None
@@ -90,7 +92,7 @@ def test_the_dead_are_fed_raised_and_live_on(assets, seed, stand, food, dead):
     trip = Trip(play)
     for _ in range(100):
         play.press("space")
-    assert all(alive(play)) and not trip.unfed, trip.sent
+    assert all(alive(play)) and not trip.unfed and not trip.refused, trip.sent
     assert trip.ways[:2] == ["grocer", "pay_raise"], trip.sent
     assert sum(golds(play)) >= 3000 - 500 * len(dead) - 150, trip.sent
 
@@ -120,7 +122,7 @@ def test_whatever_cuts_in_the_dead_are_raised_fed(assets, trouble, gold, food, d
     is shared again."""
     play = start(assets, 0, 4, food, dead, gold)
     trip = Trip(play, "pay_raise", after, trouble)
-    assert not trip.unfed and len(trip.sent) < 20, trip.sent
+    assert not trip.unfed and not trip.refused and len(trip.sent) < 20, trip.sent
     assert all(alive(play)) or (gold < 3000 and any(alive(play))), trip.sent
 
 
@@ -131,4 +133,4 @@ def test_a_cast_raising_after_an_interruption(assets, trouble, after):
     cleric = play.party.members[CLERIC].character
     cleric.max_mp = cleric.mp = 99
     trip = Trip(play, "cast_raise", after, trouble)
-    assert trip.troubled and not trip.unfed and len(trip.sent) < 20 and all(alive(play)), trip.sent
+    assert trip.troubled and not trip.unfed and not trip.refused and len(trip.sent) < 20 and all(alive(play)), trip.sent

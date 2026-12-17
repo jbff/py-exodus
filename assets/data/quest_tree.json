@@ -41,6 +41,7 @@
   "rations": {"label": "food to share with the dead", "sort": "packed", "test": ["rations", 100], "ways": ["grocer"]},
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
   "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
+  "none_kept": {"label": "no food kept for the dead", "sort": "earned", "test": ["none_kept"], "ways": []},
   "too_poor": {"label": "too little gold to raise anyone", "sort": "earned", "test": ["too_poor"], "ways": []},
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", 25, "living"], "ways": []},
   "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded"], "ways": []},
@@ -386,7 +387,7 @@
   {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["heal_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal"]},
   {"id": "poisoned", "label": "to stop the poison", "needs": [["out_of_last_castle"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_in_castle", "label": "to stop the poison", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
-  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food"},
+  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"], ["none_kept"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food"},
   {"id": "starving_in_castle", "label": "to keep from starving", "needs": [["in_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
   {"id": "no_light", "label": "to get out of the dark", "signal": "dark", "ways": ["leave"]},
   {"id": "death", "label": "to raise the dead", "needs": [["out_of_last_castle"]], "off": ["alive", 1, "everyone"], "need": "alive"}

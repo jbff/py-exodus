@@ -244,6 +244,17 @@ def test_where_the_party_is_by_map():
             measure(v, Test(bad))
 
 
+def test_food_is_kept_for_the_dead_while_the_living_can_eat():
+    """They may be sharing it with the dead at this moment, to raise them."""
+    for food, dead, is_so in (
+        ((25, 25, 25, 26), (1, 2), True), ((48, 24, 0, 24), (1, 2), True),  # shared, and half shared
+        ((10, 1, 10, 10), (1,), True), ((9, 25, 25, 25), (1,), False),
+        ((50, 0, 50, 50), (1,), False),  # there is nothing to keep
+        ((25, 25, 25, 25), (), False),  # nobody is dead
+    ):  # fmt: skip
+        assert measure(view(food=food, dead=dead), Test("none_kept")) == (not is_so), food
+
+
 def test_the_rations_of_the_party_are_everyones():
     """The dead's too: to share them with the dead undoes nothing."""
     bar = Test("rations", 100)

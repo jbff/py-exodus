@@ -1059,7 +1059,7 @@ def test_emergencies_do_not_take_turns(p, full):
 
 
 def test_only_a_higher_emergency_interrupts(p, full):
-    v = view(food=(10,) * 4, dead=(3,))
+    v = view(food=(9,) * 4, dead=(3,))
     p.now(v, full)
     assert {e.emergency for e in p.errands} == {"starving"}
     p.now(poisoned(v), full)

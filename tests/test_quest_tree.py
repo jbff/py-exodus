@@ -226,6 +226,12 @@ def test_the_stock_leaves_the_price_of_a_raising(t):
     assert {w.id: w.reserve for w in t.ways.values() if w.reserve} == {"grocer": costs.load().price("raise")}
 
 
+def test_what_the_dead_were_given_is_not_taken_back(t):
+    """Or it would be shared again at the healer's counter, round and round."""
+    starving = next(e for e in t.emergencies if e.id == "starving")
+    assert starving.needs == (Ask("out_of_last_castle"), Ask("none_kept"))
+
+
 def test_who_raises_the_dead_has_food_for_them(t):
     """Once the gold or the magic is there: the living eat on until it is. The
     sharing itself is a part of the raising."""
@@ -445,7 +451,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle")
+            closed = ("body", "uneven_food", "none_kept", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -704,7 +710,7 @@ def test_in_the_last_castle_nothing_calls_the_party_out(t):
     the party stands; the others are gated shut there."""
     inside, outside = view(at=Spot(2, 32, 62)), view(at=Spot(0, 10, 53))
     inn = {e.id for e in t.emergencies if e.needs == (Ask("in_last_castle"),)}
-    out = {e.id for e in t.emergencies if e.needs == (Ask("out_of_last_castle"),)}
+    out = {e.id for e in t.emergencies if e.needs[:1] == (Ask("out_of_last_castle"),)}
     assert (inn, out) == (
         {"dying_in_castle", "poisoned_in_castle", "starving_in_castle"}, {"dying", "poisoned", "starving", "death"}
     )  # fmt: skip
