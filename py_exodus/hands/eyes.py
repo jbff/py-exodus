@@ -10,7 +10,8 @@ from string import ascii_lowercase
 from types import MappingProxyType
 from typing import Any, Literal
 
-from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.combat.magic import get_castable_spell_types
+from py_exodus.constants import ArmorType, Spell, Status, WeaponType
 from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import objects_on
 from py_exodus.screens.combat_screen import CombatScreen
@@ -56,6 +57,8 @@ class Member:
     level: int
     hp: int
     max_hp: int
+    mp: int
+    max_mp: int
     gold: int
     food: int
     alive: bool
@@ -72,6 +75,9 @@ class Member:
     armours: str
     may_ready: str
     may_wear: str
+    # Spells by their letters, whatever they cost: from the manual too.
+    books: str  # "w", "c" or "wc"
+    prayers: str  # those of the Cleric's book that their class may cast
 
 
 @dataclass(frozen=True)
@@ -241,6 +247,8 @@ def _member(m: Any) -> Member:
         level=m.level,
         hp=m.hp,
         max_hp=m.max_hp,
+        mp=m.mp,
+        max_mp=m.max_mp,
         gold=m.gold,
         food=m.food,
         alive=alive,
@@ -255,4 +263,6 @@ def _member(m: Any) -> Member:
         armours=_letters(ArmorType, _pack(m.armors)),
         may_ready=_letters(WeaponType, (w for w in WeaponType if can_ready(m.profession, w))),
         may_wear=_letters(ArmorType, (a for a in ArmorType if can_wear(m.profession, a))),
+        books="".join(book[0] for book in get_castable_spell_types(m.profession)),
+        prayers="".join(s.code.lower() for s in Spell if s.spell_type == "cleric" and s.can_cast(m.profession)),
     )

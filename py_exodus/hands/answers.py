@@ -38,6 +38,9 @@ class Failed:
       "shut"          the gate did not open
       "not there"     what the party came for is not
       "no gold"       too little for all that was wanted; what could be had was
+      "no magic"      the same of magic; or a rest could never bring enough
+      "hungry"        someone has no food left to rest on
+      "poisoned"      someone is, and would lose by a rest
       "not built"     the hands can't do this yet
     The whole order:
       "stopped"       by whoever gave it

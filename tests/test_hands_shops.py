@@ -361,8 +361,8 @@ def test_a_fight_while_the_amount_is_typed(play, full):
 # --- sharing -------------------------------------------------------------------
 
 
-def share():
-    return Order("share_food", "food", Spot(0, 0, 0))
+def share(need="food"):
+    return Order("share_food", need, None)
 
 
 def test_sharing_takes_at_most_four(assets, full):
@@ -393,6 +393,31 @@ def test_more_food_than_one_can_carry(play, full):
     party(play, (100, 9999, 9999, 9999), (0,) * 4, dead=[1, 2, 3])
     end, _ = run(play, ordered(full, share()))
     assert end == Done() and foods(play)[0] >= 9990
+
+
+def test_the_dead_get_an_equal_share_before_they_are_raised(play, full):
+    party(play, (200, 0, 41, 0), (0,) * 4, dead=[1, 3])
+    end, keys = run(play, ordered(full, share("fed_dead")))
+    assert end == Done() and min(foods(play)) >= 58 and keys.count("h") <= 3
+    assert run(play, ordered(full, share("fed_dead"))) == (Done(), [])
+
+
+def alive_after_a_raising(assets, full, seed, need):
+    """Three dead, the food shared out, all raised at the healer, and 100 turns.
+    Who has no food may be dead again before the healer is done."""
+    play = new_game(assets, seed, exp=0)
+    party(play, (200, 0, 0, 0), (2000, 0, 0, 0), dead=[1, 2, 3])
+    assert run(play, ordered(full, share(need)))[0] == Done()
+    town(play, HEALERS[1])
+    end, _ = run(play, ordered(full, healer("alive")))
+    for _ in range(100):
+        play.press("space")
+    return end == Done() and all(alive(play))
+
+
+def test_the_raised_live_on_if_they_were_fed(assets, full):
+    assert all(alive_after_a_raising(assets, full, seed, "fed_dead") for seed in range(20))
+    assert not alive_after_a_raising(assets, full, 0, "shared")
 
 
 # --- the guild -------------------------------------------------------------------

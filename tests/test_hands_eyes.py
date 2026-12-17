@@ -6,7 +6,7 @@ import random
 import pygame
 import pytest
 
-from py_exodus.constants import ArmorType, Direction, Status, Transport, WeaponType
+from py_exodus.constants import ArmorType, Direction, Profession, Status, Transport, WeaponType
 from py_exodus.hands.eyes import look
 from py_exodus.hands.keyboard import press
 from py_exodus.screens.book import BookScreen
@@ -457,6 +457,16 @@ def test_what_a_class_may_use_is_what_the_game_lets_it_ready_and_wear(play):
                     press(play.sm, key)
                 now = look(play.sm).members[who]
                 assert ((now.weapon if command == "r" else now.armour) == letter) == (letter in may), (who, letter)
+
+
+def test_the_members_magic_and_prayers(play):
+    """As Ztats shows them; the letters of the Cleric's book are the manual's."""
+    m = look(play.sm).members
+    assert [(x.mp, x.max_mp) for x in m] == [(7, 7), (24, 24), (25, 25), (0, 0)]
+    assert [x.books for x in m] == ["c", "c", "w", ""]
+    assert [x.prayers for x in m] == ["abcdefghijk", "abcdefghijklmnop", "", ""]
+    play.party.members[0].character.profession = Profession.DRUID
+    assert look(play.sm).members[0].books == "wc"
 
 
 def test_craft_and_turn(play):

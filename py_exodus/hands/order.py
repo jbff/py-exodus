@@ -21,17 +21,17 @@ class Order:
 
     does: str
     need: str  # what it is done for, as the quest tree names it
-    spot: Spot
+    spot: Spot | None  # None: where the party stands
     amount: int = 0
     shop: str = ""  # its kind: "grocer", "guild", "weapons", "armour", "healer"
     memory: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "spot": list(self.spot)}
+        return {**asdict(self), "spot": self.spot and list(self.spot)}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Order:
-        return cls(**{**data, "spot": Spot(*data["spot"])})
+        return cls(**{**data, "spot": data["spot"] and Spot(*data["spot"])})
 
 
 @dataclass(frozen=True)

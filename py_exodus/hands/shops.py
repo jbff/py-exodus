@@ -75,7 +75,7 @@ class Service:
 _POISON = 10
 
 
-def _hurt(m: Member, percent: int) -> float:
+def hurt(m: Member, percent: int) -> float:
     """The share of hit points gone; 0 for one who has enough."""
     enough = percent - _POISON * (m.status == "poisoned")
     return (1 - m.hp / m.max_hp) * (m.alive and 100 * m.hp < enough * m.max_hp)
@@ -84,7 +84,7 @@ def _hurt(m: Member, percent: int) -> float:
 #: By shop and need. For "hp" the amount is the percentage wanted.
 SERVICES = {
     ("healer", "cured"): (Service("1", 100, lambda m, _: m.status == "poisoned"),),
-    ("healer", "hp"): (Service("2", 200, _hurt),),
+    ("healer", "hp"): (Service("2", 200, hurt),),
     ("healer", "alive"): (
         Service("3", 500, lambda m, _: m.status == "dead"),
         Service("4", 900, lambda m, _: m.status == "ashes"),

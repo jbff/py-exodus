@@ -29,7 +29,7 @@ def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
     if all(m.food >= order.amount for m in living.values()):
         return Done()
     gold = _gold(sight)
-    if _equal_share(sight) >= order.amount or not gold:
+    if _equal_share(sight, len(living)) >= order.amount or not gold:
         sharing = share_food(order, sight, chart)
         if sharing != Done():
             return sharing
@@ -155,13 +155,16 @@ def _use_best(order: Order, members: dict[int, Member], shop: str) -> Do | Faile
 
 def share_food(order: Order, sight: Sight, chart: Chart) -> Next:
     """Nobody living is more than one ration short of an equal share of all
-    the party carries. The dead need none."""
-    share, living = _equal_share(sight), sight.living
-    hungriest = min(living, key=lambda i: living[i].food)
-    short = share - living[hungriest].food
+    the party carries. The dead need none, unless the need is "fed_dead":
+    they are about to be raised."""
+    members = dict(enumerate(sight.members, 1))
+    eaters = members if order.need == "fed_dead" else sight.living
+    share = _equal_share(sight, len(eaters))
+    hungriest = min(eaters, key=lambda i: eaters[i].food)
+    short = share - eaters[hungriest].food
     if short <= 1:
         return Done()
-    over = {i: m.food - (share if m.alive else 0) for i, m in enumerate(sight.members, 1)}
+    over = {i: m.food - (share if i in eaters else 0) for i, m in members.items()}
     giver = max(over, key=over.__getitem__)
     food = str(min(short, over[giver]))
     answers = ("hand:from", str(giver)), ("hand:to", str(hungriest)), ("hand:what", "f"), ("hand:amount", food)
@@ -218,5 +221,5 @@ def _gold(sight: Sight) -> int:
     return sum(m.gold for m in sight.members)
 
 
-def _equal_share(sight: Sight) -> int:
-    return min(_MOST_FOOD, sum(m.food for m in sight.members) // len(sight.living))
+def _equal_share(sight: Sight, eaters: int) -> int:
+    return min(_MOST_FOOD, sum(m.food for m in sight.members) // eaters)
