@@ -123,6 +123,10 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
 _RANGE = 8  # steps from the hunt's centre
 _PATIENCE = 150  # turns without a fight
 _LET_BE = frozenset({"pirate"})  # monsters that are never attacked
+#: A round of the hunting ground: north, east, south and west of its centre,
+#: each leg reached at ``_FAR`` steps from the centre or more.
+_LEGS = ((0, -1), (1, 0), (0, 1), (-1, 0))
+_FAR = _RANGE - 3
 
 
 def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -131,9 +135,12 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
 
     The party stays in range, counted in steps as if nothing were in the way,
     and off the spot itself. It goes up to the nearest monster in range that it
-    can walk to, and attacks any beside it, even one in the water. It passes
-    only to wait for one to come. It does not step into a shot's reach; when
-    its only way to them does, it fails: under fire."""
+    can walk to, and attacks any beside it, even one in the water. Else it
+    walks a round of the ground: every monster on Sosaria walks straight at
+    the party, so one that stands still meets only those with a clear way,
+    and those all at once. It passes only where it can walk nowhere and a
+    monster is in sight, to wait for it to come. It does not step into a
+    shot's reach; when its only way does, it fails: under fire."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)
@@ -154,12 +161,29 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if attacked:
         return Do("a", (("attack:direction", attacked),))
     blocked = (in_the_way(sight, prey) - prey) | _edge(centre) | {centre}
-    route = find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked | under_fire(sight))
-    if route:  # one step, and a new look: they move at every turn
-        return Do(beside[route.squares[0]])
-    if find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked):
+    leg = order.memory.get("leg", 0)
+    if here in _leg(centre, leg):  # that leg walked: on to the next
+        leg = order.memory["leg"] = (leg + 1) % len(_LEGS)
+    goals = [prey] + [_leg(centre, (leg + i) % len(_LEGS)) - {here} for i in range(len(_LEGS))]
+    for i, squares in enumerate(goals):
+        route = find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked | under_fire(sight))
+        if route:  # one step, and a new look: they move at every turn
+            if i:  # a leg that can't be walked now is passed over
+                order.memory["leg"] = (leg + i - 1) % len(_LEGS)
+            return Do(beside[route.squares[0]])
+    if any(find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked) for squares in goals):
         return Failed("under fire")
-    return Do("space")
+    return Do("space") if prey else Failed("no way")
+
+
+def _leg(centre: Square, leg: int) -> set[Square]:
+    """The squares of a leg of the round: far out in range, on its side."""
+    (x, y), (ux, uy) = centre, _LEGS[leg]
+    return {
+        ((x + dx) % SIZE, (y + dy) % SIZE)
+        for dx in range(-_RANGE, _RANGE + 1) for dy in range(-_RANGE, _RANGE + 1)
+        if _FAR <= abs(dx) + abs(dy) <= _RANGE and dx * ux + dy * uy >= max(abs(dx * uy), abs(dy * ux))
+    }  # fmt: skip
 
 
 def _steps(a: Square, b: Square) -> int:

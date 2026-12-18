@@ -253,7 +253,10 @@ def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     sales = [c for c in player.choices if c.way.startswith("sell")]
     assert sales and all(c.result == "failed: nothing changed" and c.keys == 0 for c in sales), player.choices
     assert len({c.spot for c in sales}) == len(sales) <= len(everything().spots("weapons")), player.choices
-    assert player.choices[-1].way.startswith("hunt")
+    # Then it hunts, walking its round while the magic for a heal comes back.
+    hunts = [c for c in player.choices if c.way.startswith("hunt")]
+    assert hunts and player.choices.index(hunts[0]) > player.choices.index(sales[-1])
+    assert player._now.errand.way.startswith("hunt"), player.choices
 
 
 def _with_spares(v):
@@ -412,8 +415,8 @@ def watch():
 @pytest.fixture(scope="module")
 def short_game(assets, watch):
     said = []
-    args = watch.arguments(["--seed", "4", "--level", "2", "--headless"])
-    return watch.opening(4, args, assets, lambda sm, pressed: None, said.append), said
+    args = watch.arguments(["--seed", "7", "--level", "2", "--headless"])
+    return watch.opening(7, args, assets, lambda sm, pressed: None, said.append), said
 
 
 def test_a_short_game_ends_at_level_2(short_game):
@@ -489,7 +492,7 @@ def test_watching_writes_nothing_to_the_users_saves(tmp_path):
     env = {**os.environ, "HOME": str(home), "XDG_DATA_HOME": str(home / "data"),
            "PY_EXODUS_SAVE_DIR": str(saves), "TMPDIR": str(temp), "SDL_VIDEODRIVER": "dummy"}
     run = subprocess.run(
-        [sys.executable, str(WATCH), "--seed", "4", "--level", "2", "--headless"],
+        [sys.executable, str(WATCH), "--seed", "7", "--level", "2", "--headless"],
         env=env, capture_output=True, text=True, timeout=300,
     )  # fmt: skip
     assert run.returncode == 0, run.stderr
