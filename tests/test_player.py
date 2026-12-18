@@ -424,10 +424,14 @@ def test_a_short_game_ends_at_level_2(short_game):
     assert len(lines) == len(game.choices)  # a line an errand
     assert "levels" in lines[0] and "gold" in lines[0] and game.choices[0].result in lines[0]
     assert said[-1] == game.state and "KUMPEL" in game.state  # the party at the end
-    assert len(game.outings) == len(game.choices)  # what each errand did
+    # What each errand did: those that ended, and any still open at the end.
+    assert [(o["way"], o["result"]) for o in game.outings[: len(game.choices)]] == [
+        (c.way, c.result) for c in game.choices
+    ]
+    assert all(o["result"] == "over" for o in game.outings[len(game.choices) :])
     ready = game.outings[0]
     assert ready["gold"] == 0 and ready["died"] == 0 and ready["level"] == 1 and ready["keys"] == game.choices[0].keys
-    hunts = [o for c, o in zip(game.choices, game.outings) if c.way == "hunt" and c.result == "done"]
+    hunts = [o for o in game.outings if o["way"] == "hunt" and o["result"] == "done"]
     assert hunts and sum(o["exp"] for o in hunts) > 0
 
 
@@ -497,6 +501,34 @@ def test_watching_writes_nothing_to_the_users_saves(tmp_path):
     assert all(folder.name.startswith("py-exodus-") for folder in temp.iterdir()) and any(temp.iterdir())
 
 
+def test_an_outing_keeps_what_happened_while_it_was_the_order(watch):
+    """An emergency breaks in: what it does is not the hunt's, what the hunt
+    did up to then is, the fall to a quarter too. Then the hunt goes on."""
+    member = SimpleNamespace(level=1, hp=100, max_hp=100, food=50, exp=0, status=SimpleNamespace(name="GOOD"),
+                             is_disabled=lambda: False)
+    party = SimpleNamespace(members=[member], gold=10, moves=0)
+    hunt, heal = (SimpleNamespace(turn=0, errand=SimpleNamespace(way=w, spot=None), view={"at": [1, 1]}, keys=k)
+                  for w, k in (("hunt", 9), ("cast_heal", 1)))
+    player = SimpleNamespace(_now=hunt, _outs=[hunt, heal])
+    outings = watch._Outings(party, player)
+    outings.look()
+    party.moves, party.gold, member.hp, member.exp = 5, 40, 20, 8  # the hunt's fight
+    outings.look()
+    player._now = heal
+    outings.look()
+    party.moves, member.hp = 6, 90  # the emergency's heal
+    outings.look()
+    player._now, player._outs = hunt, [hunt]
+    outings.look()
+    outings.ended(watch.Choice(0, "cast_heal", "hp", None, "", "done", 1, {}))
+    party.moves, party.gold = 9, 30  # and the hunt's own spending
+    outings.over()
+    heal_, hunt_ = outings.done
+    assert (heal_["way"], heal_["turns"], heal_["hp"], heal_["healed"], heal_["hurt"]) == ("cast_heal", 1, 70, 70, 0)
+    assert (hunt_["way"], hunt_["result"], hunt_["keys"]) == ("hunt", "over", 9)
+    assert (hunt_["turns"], hunt_["gold"], hunt_["hp"], hunt_["exp"], hunt_["hurt"]) == (8, 20, -80, 8, 1)
+
+
 def test_the_figures_of_the_opening(short_game):
     """Deaths by cause, and the cost rows of the errands it ran."""
     path = WATCH.parent / "opening_figures.py"
@@ -509,8 +541,9 @@ def test_the_figures_of_the_opening(short_game):
     table = figures.deaths([game, dead]).splitlines()
     assert table[2] == "| a fight: orc | 1 | 1 | 1 | 40 | 30 | 12 | 90 | hunt 1 |"
     rows = figures.rows([game])
-    whole = [o for c, o in zip(game.choices, game.outings) if c.way == "hunt" and c.keys > 0]
-    assert rows["hunt"]["n"] == sum(o["turns"] <= o["keys"] + figures.BROKEN for o in whole) > 0
+    hunts = [o for o in game.outings if o["way"] == "hunt" and o["keys"] > 0 and o["level"] <= figures.TOP]
+    assert rows["hunt"]["n"] == len(hunts) > 0  # those an emergency broke into too
+    assert rows["hunt"]["rate"] == round(1000 * sum(o["gold"] for o in hunts) / sum(o["steps"] for o in figures.outings([game])["hunt"]))
     assert set(rows) <= set(figures.KEYS)
 
 

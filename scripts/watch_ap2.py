@@ -80,7 +80,7 @@ class Game:
     deaths: list[str] = field(default_factory=list)  # what killed each who died
     dead: list[dict] = field(default_factory=list)  # each death as it stood (_Deaths.detail)
     choices: list[Choice] = field(default_factory=list)
-    outings: list[dict] = field(default_factory=list)  # what each Choice did to the party (_Outings)
+    outings: list[dict] = field(default_factory=list)  # what each errand did to the party (_Outings)
     state: str = ""  # the party at the end, as the terminal shows it
     secs: float = 0.0
 
@@ -122,6 +122,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
         if game.end:
             break
     game.turns, game.gold, game.deaths, game.dead = party.moves, party.gold, deaths.causes, deaths.details
+    outings.over()
     game.outings = outings.done
     game.levels = "/".join("dead" if m.is_disabled() else str(m.level) for m in party.members)
     game.choices, game.state = list(player.choices), watch_hands._state(party)
@@ -212,12 +213,15 @@ def _pct(m: Any) -> int:
 
 
 class _Outings:
-    """What each errand did to the party, from when its order was first given
-    to its end (scripts/opening_figures.py measures the costs from them)."""
+    """What each errand did to the party while its order was being done
+    (opening_figures.py measures the costs from them): when another takes
+    over, it stops, keeping what happened, and goes on if its order is given
+    again. One still open when the game ends is kept as "over"."""
 
     def __init__(self, party: Any, player: Any) -> None:
         self.party, self.player, self.done = party, player, []
-        self._open: dict[int, tuple[Any, dict]] = {}  # id of an order -> (it, the party as it set out)
+        self._kept: dict[int, tuple[Any, dict]] = {}  # id of an order -> (it, its record so far)
+        self._now: tuple[Any, dict] | None = None  # the order being done, and the party as it took over
 
     def _party(self) -> dict:
         members = self.party.members
@@ -232,31 +236,51 @@ class _Outings:
 
     def look(self) -> None:
         """At every frame: the worst the errand being done has come to."""
-        out = self.player._now
+        out, now = self.player._now, self._party()
+        if self._now and self._now[0] is not out:
+            self._stop(now)
         if out is None:
             return
-        now = self._party()
-        _, start = self._open.setdefault(id(out), (out, {**now, "least": _least(now), "poison": 0, "death": 0}))
-        start["least"] = min(start["least"], _least(now))
-        start["poison"] |= any(b and not a for a, b in zip(start["poisoned"], now["poisoned"]))
-        start["death"] |= any(a and not b for a, b in zip(start["alive"], now["alive"]))
+        if self._now is None:
+            self._now = out, now
+            sums = dict.fromkeys(("poisoned", "died", "turns", "gold", "food", "hp", "healed", "exp"), 0)
+            self._kept.setdefault(id(out), (out, {**sums, "level": now["level"], "least": 101, "set_out": _least(now)}))
+        r, s = self._kept[id(out)][1], self._now[1]
+        r["least"] = min(r["least"], _least(now))
+        r["poisoned"] |= any(b and not a for a, b in zip(s["poisoned"], now["poisoned"]))
+        r["died"] |= any(a and not b for a, b in zip(s["alive"], now["alive"]))
+
+    def _stop(self, e: dict) -> None:
+        """Another order takes over: what this one's stretch did."""
+        out, s = self._now
+        self._now = None
+        r, alive = self._kept[id(out)][1], s["alive"]
+        r["turns"] += e["turn"] - s["turn"]
+        r["gold"] += e["gold"] - s["gold"]
+        r["food"] += e["food"] - s["food"]
+        r["hp"] += sum(e["hp"]) - sum(s["hp"])
+        r["healed"] += sum(max(0, 100 * (b - a) // m) for a, b, m in zip(s["hp"], e["hp"], e["max"]))
+        r["exp"] += sum(b - a for a, b, live in zip(s["exp"], e["exp"], alive) if live) / max(1, sum(alive))
+        r["died"] |= any(a and not b for a, b in zip(alive, e["alive"]))
 
     def ended(self, c: Choice) -> None:
-        key = next((k for k, (o, _) in self._open.items()
+        key = next((k for k, (o, _) in self._kept.items()
                     if (o.turn, o.errand.way) == (c.turn, c.way) and o not in self.player._outs), None)
-        if key is None:  # never given an order
-            self.done.append({})
-            return
-        _, s = self._open.pop(key)
-        e, alive = self._party(), s["alive"]
-        self.done.append({
-            "level": s["level"], "keys": c.keys, "turns": e["turn"] - s["turn"], "gold": e["gold"] - s["gold"],
-            "food": e["food"] - s["food"], "hp": sum(e["hp"]) - sum(s["hp"]),
-            "healed": sum(max(0, 100 * (b - a) // m) for a, b, m in zip(s["hp"], e["hp"], e["max"])),
-            "exp": sum(b - a for a, b, live in zip(s["exp"], e["exp"], alive) if live) / max(1, sum(alive)),
-            "hurt": int(_least(s) > 25 >= s["least"]),
-            "poisoned": s["poison"], "died": int(s["death"] or any(a and not b for a, b in zip(alive, e["alive"]))),
-        })
+        if key is not None:
+            self._keep(key, c.result, c.keys)
+
+    def over(self) -> None:
+        """The game has ended: the errands still open, as they stand."""
+        for key, (out, _) in list(self._kept.items()):
+            self._keep(key, "over", out.keys)
+
+    def _keep(self, key: int, result: str, keys: int) -> None:
+        if self._now and id(self._now[0]) == key:
+            self._stop(self._party())
+        out, r = self._kept.pop(key)
+        hurt = int(r.pop("set_out") > 25 >= r.pop("least"))
+        self.done.append({**r, "way": out.errand.way, "spot": out.errand.spot, "at": out.view["at"],
+                          "result": result, "keys": keys, "hurt": hurt})
 
 
 def _least(p: dict) -> int:
