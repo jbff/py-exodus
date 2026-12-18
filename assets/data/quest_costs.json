@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, hunt, explore, search_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. prices: gold for one, from the shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and for each dungeon level. from: opening marks a row measured in Autoplay 2.0's own games at levels 1-4 (OPENING in the script).",
+ "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, hunt, explore, search_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. prices: gold for one, from the shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and for each dungeon level.",
  "bands": ["1-4", "5-9", "10-17", "18-25"],
  "do": {
   "ambrosia": {
@@ -21,7 +21,7 @@
    "18-25": {"guess": true, "n": 0, "steps": 6}
   },
   "cast_heal": {
-   "1-4": {"from": "opening", "n": 629, "steps": 7},
+   "1-4": {"guess": true, "n": 0, "steps": 32},
    "5-9": {"guess": true, "n": 0, "steps": 32},
    "10-17": {"guess": true, "n": 0, "steps": 72},
    "18-25": {"guess": true, "n": 0, "steps": 120}
@@ -69,7 +69,7 @@
    "18-25": {"guess": true, "n": 0, "steps": 10}
   },
   "hunt": {
-   "1-4": {"from": "opening", "n": 4808, "steps": 67},
+   "1-4": {"n": 2071, "steps": 270},
    "5-9": {"n": 996, "steps": 118},
    "10-17": {"n": 884, "steps": 103},
    "18-25": {"n": 1277, "steps": 97}
@@ -99,13 +99,13 @@
    "18-25": {"n": 42, "steps": 392}
   },
   "rest": {
-   "1-4": {"from": "opening", "n": 60, "steps": 13},
+   "1-4": {"guess": true, "n": 0, "steps": 40},
    "5-9": {"guess": true, "n": 0, "steps": 40},
    "10-17": {"guess": true, "n": 0, "steps": 40},
    "18-25": {"guess": true, "n": 0, "steps": 40}
   },
   "rest_heal": {
-   "1-4": {"from": "opening", "n": 150, "steps": 160},
+   "1-4": {"guess": true, "n": 0, "steps": 160},
    "5-9": {"guess": true, "n": 0, "steps": 160},
    "10-17": {"guess": true, "n": 0, "steps": 160},
    "18-25": {"guess": true, "n": 0, "steps": 160}
@@ -117,7 +117,7 @@
    "18-25": {"from": "discovery", "n": 2963, "steps": 1944}
   },
   "sell": {
-   "1-4": {"from": "opening", "n": 49, "steps": 58},
+   "1-4": {"guess": true, "n": 0, "steps": 540},
    "5-9": {"guess": true, "n": 0, "steps": 236},
    "10-17": {"guess": true, "n": 0, "steps": 206},
    "18-25": {"guess": true, "n": 0, "steps": 194}
@@ -141,7 +141,7 @@
    "18-25": {"from": "discovery", "n": 669, "steps": 118}
   },
   "town": {
-   "1-4": {"from": "opening", "n": 1764, "steps": 70},
+   "1-4": {"n": 2455, "steps": 136},
    "5-9": {"n": 2348, "steps": 159},
    "10-17": {"n": 2021, "steps": 163},
    "18-25": {"n": 1918, "steps": 158}
@@ -173,7 +173,7 @@
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "cast_heal": {
-   "1-4": {"died": 6, "exp": 0, "food": 0, "gold": 0, "healed": 15, "hp": 33, "poisoned": 2},
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 14, "hp": 0, "poisoned": 0},
    "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 5, "hp": 0, "poisoned": 0},
    "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 6, "hp": 0, "poisoned": 0},
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 6, "hp": 0, "poisoned": 0}
@@ -221,7 +221,7 @@
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "hunt": {
-   "1-4": {"died": 27, "exp": 4, "food": -23, "gold": 33, "healed": 0, "hp": -24, "poisoned": 38},
+   "1-4": {"died": 4, "exp": 12, "food": -56, "gold": 105, "healed": 0, "hp": 8, "poisoned": 2},
    "5-9": {"died": 3, "exp": 12, "food": -28, "gold": 63, "healed": 0, "hp": 8, "poisoned": 30},
    "10-17": {"died": 1, "exp": 13, "food": -24, "gold": 60, "healed": 0, "hp": 9, "poisoned": 69},
    "18-25": {"died": 4, "exp": 10, "food": -28, "gold": 60, "healed": 0, "hp": 16, "poisoned": 60}
@@ -251,13 +251,13 @@
    "18-25": {"died": 0, "exp": 15, "food": -36, "gold": 1058, "healed": 0, "hp": -54, "poisoned": 95}
   },
   "rest": {
-   "1-4": {"died": 17, "exp": 0, "food": -2, "gold": 0, "healed": 0, "hp": -7, "poisoned": 0},
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "rest_heal": {
-   "1-4": {"died": 7, "exp": 0, "food": -14, "gold": 0, "healed": 5, "hp": 10, "poisoned": 2},
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 130, "hp": 0, "poisoned": 0},
    "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 52, "hp": 0, "poisoned": 0},
    "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 28, "hp": 0, "poisoned": 0},
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 18, "hp": 0, "poisoned": 0}
@@ -269,7 +269,7 @@
    "18-25": {"died": 0, "exp": 24, "food": -148, "gold": 2286, "healed": 0, "hp": -189, "poisoned": 816}
   },
   "sell": {
-   "1-4": {"died": 286, "exp": 0, "food": -4, "gold": 0, "healed": 0, "hp": -76, "poisoned": 0},
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
@@ -293,7 +293,7 @@
    "18-25": {"died": 0, "exp": 0, "food": -12, "gold": 0, "healed": 0, "hp": 12, "poisoned": 1}
   },
   "town": {
-   "1-4": {"died": 47, "exp": 0, "food": -9, "gold": 0, "healed": 100, "hp": -21, "poisoned": 20},
+   "1-4": {"died": 0, "exp": 0, "food": -12, "gold": 0, "healed": 100, "hp": 7, "poisoned": 0},
    "5-9": {"died": 0, "exp": 0, "food": -12, "gold": 0, "healed": 100, "hp": 12, "poisoned": 0},
    "10-17": {"died": 0, "exp": 0, "food": -12, "gold": -10, "healed": 100, "hp": 16, "poisoned": 1},
    "18-25": {"died": 0, "exp": 0, "food": -12, "gold": 0, "healed": 100, "hp": 24, "poisoned": 0}
@@ -325,7 +325,7 @@
    "18-25": {"n": 185}
   }
  },
- "gold_per_1000_steps": {"1-4": 495, "10-17": 2456, "18-25": 2425, "5-9": 2292},
+ "gold_per_1000_steps": {"1-4": 388, "10-17": 2456, "18-25": 2425, "5-9": 2292},
  "prices": {"ashes": 900, "cloth": 75, "cure": 100, "dagger": 5, "food": 1, "gem": 75, "heal": 200, "key": 50, "powder": 90, "raise": 500, "torch": 6},
  "gates": {
   "1": {"sea": false, "x": 45, "y": 18},
@@ -360,15 +360,6 @@
   "weakened": 3,
   "follows": 250,
   "fails": {"ambrosia": 100, "capture": 500, "castle": 250, "dawn": 250, "dawn_found": 900, "dig": 100, "explore": 400, "mark": 100, "raid": 100, "set_out": 150, "talk": 300},
-  "castle": {"died": 200, "hurt": 500, "wiped": 50},
-  "opening": {
-   "note": "Measured in the real game at levels 1-4 (OPENING in scripts/quest_costs.py): an outing of these keys in that band is risky with these hurt and died, in 1000, the road there included.",
-   "hunt": {"died": 27, "hurt": 95},
-   "town": {"died": 47, "hurt": 79},
-   "rest": {"died": 17, "hurt": 0},
-   "rest_heal": {"died": 7, "hurt": 0},
-   "cast_heal": {"died": 6, "hurt": 0},
-   "sell": {"died": 286, "hurt": 0}
-  }
+  "castle": {"died": 200, "hurt": 500, "wiped": 50}
  }
 }

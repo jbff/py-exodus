@@ -87,7 +87,7 @@ def test_the_planner_never_names_what_it_has_not_learned(monkeypatch):
             return e
 
     monkeypatch.setattr(sim, "Planner", Watched)
-    for seed in range(8):
+    for seed in range(5):
         sim.play(seed, True)
     assert len(seen) > 500
 
@@ -382,12 +382,12 @@ def test_one_raised_with_no_food_lives_to_be_healed():
             if i:
                 m.hp, m.status = 0, Status.ASHES if i > 1 else Status.DEAD
         g.costs = replace(g.costs, prices={**g.costs.prices, "ashes": 9999})
-        g._risk = lambda *a: None  # what a town visit risks is not what this is about
         assert finish(g.outing(errand("pay_raise", "alive", healer)), g) == "done"
         assert g.party.gold == 54 and g.party.members[1].hp == 0
         assert min(m.food for m in g._living()) >= 25
         then = g.planner.now(g.view(), g.book)
         assert then.way == "rest_heal" and then.spot is None and "keep someone alive" in g.planner.why()
+        g._risk = lambda *a: None
         g._carry_out(then, g.outing(then))
         lived += len(g._living()) == 2 and g.party.members[1].hp > 0
     assert lived == 20
@@ -760,8 +760,6 @@ def test_the_circle_is_crossed_off_when_another_has_told_what_to_yell():
     assert not g.book.spots("circle") and not g.book.add("circle", circle)
 
 
-@pytest.mark.xfail(strict=True, reason="measured risks at levels 1-4 (2026-12-18): no game on paper of these "
-                   "seeds gets past level 4, so none reaches the castle")
 def test_a_wound_in_the_last_castle_is_seen_to_there():
     """Nobody walks out for a healer and back in: a party that leaves has been
     driven back."""

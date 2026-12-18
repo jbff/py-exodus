@@ -64,9 +64,7 @@ def test_an_unknown_key_is_refused(table):
 
 
 def test_selling_is_dearer_than_a_hunt(table):
-    """Where both are guessed. At levels 1-4 both are measured (the script's
-    OPENING): there a sale took fewer steps."""
-    for level in BANDS[1:]:
+    for level in BANDS:
         assert table.do("sell", level) > table.do("hunt", level)
 
 

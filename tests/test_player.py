@@ -250,9 +250,7 @@ def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     sales = [c for c in player.choices if c.way.startswith("sell")]
     assert sales and all(c.result == "failed: nothing changed" and c.keys == 0 for c in sales), player.choices
     assert len({c.spot for c in sales}) == len(sales) <= len(everything().spots("weapons")), player.choices
-    # Then it heals with what magic comes back (cheap, measured), and hunts.
-    assert {c.way for c in player.choices[len(sales):]} <= {"cast_heal", "hunt", "hunt_hurt"}, player.choices
-    assert player._now.errand.way.startswith("hunt") or player.choices[-1].way.startswith("hunt")
+    assert player.choices[-1].way.startswith("hunt")
 
 
 def _with_spares(v):

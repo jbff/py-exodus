@@ -2,7 +2,7 @@
 """Measure Autoplay 2.0's cost table from recorded walkthrough games.
 
     uv run python scripts/quest_costs.py TRACE_DIR [--discovery DIR]... > assets/data/quest_costs.json
-    uv run python scripts/quest_costs.py --apply assets/data/quest_costs.json > new.json
+    uv run python scripts/quest_costs.py --apply assets/data/quest_costs.json > measured.json
 
 TRACE_DIR holds the walkthrough games' ``trace_<n>.jsonl.gz``; each
 ``--discovery DIR`` another folder of them from discovery games (weaker
@@ -103,6 +103,10 @@ ESTIMATES = {
 HEALED = {
     "cast_heal": (14, 5, 6, 6), "rest_heal": (130, 52, 28, 18), "town": (100,) * 4, "fountain": (400,) * 4,
 }
+#: A record, not applied (the user, 2026-12-18): the planner stays on the
+#: guessed table until it has the pieces these figures need (food against a
+#: plan's length, getting well when poor and hurt, "pinned", the risk of
+#: death, outfitting). ``--apply`` prints the table with them in.
 #: Measured in Autoplay 2.0's own games (scripts/opening_figures.py, seeds
 #: 0-99 at 0a4caed), at levels 1-4 only, over what the recordings or the
 #: guesses gave: every outing, one an emergency broke into with what
@@ -158,11 +162,6 @@ PAPER = {
         "explore": 400, "mark": 100, "raid": 100, "set_out": 150, "talk": 300,
     },
     "castle": {"hurt": 500, "died": 200, "wiped": 50},
-    "opening": {
-        "note": "Measured in the real game at levels 1-4 (OPENING in scripts/quest_costs.py): an outing of these "
-        "keys in that band is risky with these hurt and died, in 1000, the road there included.",
-        **{k: {"hurt": OPENING[k]["hurt"], "died": OPENING[k]["died"]} for k in PAPER_OPENING},
-    },
 }
 KEYS = tuple(sorted({*ESTIMATES, "sell"}))
 OUTCOME_FIELDS = ("gold", "food", "hp", "exp", "poisoned", "died")
@@ -465,8 +464,15 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
 
 def opening(data: dict) -> dict:
     """The table with the measured rows of OPENING in band 1-4, and the gold
-    a step earns there as measured: all the hunts' gold over all their steps."""
+    a step earns there as measured: all the hunts' gold over all their steps.
+    A record only: the file the planner reads does not have them."""
     label = LABELS[0]
+    data["note"] = NOTE + OPENING_NOTE
+    data["paper"] = {**data["paper"], "opening": {
+        "note": "Measured in the real game at levels 1-4 (OPENING in scripts/quest_costs.py): an outing of these "
+        "keys in that band is risky with these hurt and died, in 1000, the road there included.",
+        **{k: {"hurt": OPENING[k]["hurt"], "died": OPENING[k]["died"]} for k in PAPER_OPENING},
+    }}
     for key, row in OPENING.items():
         if row["n"] < MIN_SAMPLES:
             continue
@@ -608,8 +614,11 @@ NOTE = (
     "a raid or hunt earned in the band. prices: gold for one, from the "
     "shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk "
     "there from the start, so a ship or a moongate. travel: the steps added "
-    "for a place by sea and for each dungeon level. from: opening marks a row "
-    "measured in Autoplay 2.0's own games at levels 1-4 (OPENING in the script)."
+    "for a place by sea and for each dungeon level."
+)
+OPENING_NOTE = (
+    " from: opening marks a row measured in Autoplay 2.0's own games at "
+    "levels 1-4 (OPENING in the script)."
 )
 
 
@@ -630,7 +639,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
     data = {
         "note": NOTE,
         "bands": list(LABELS),
-        **opening(table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings))),
+        **table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings)),
         "prices": prices(),
         "gates": gates(),
         "travel": TRAVEL,
@@ -663,7 +672,7 @@ def exp_check(games: list[Scan], name: str) -> str:
 
 def main(argv: list[str]) -> None:
     args = argv[1:]
-    if args[:1] == ["--apply"]:  # the recordings are not at hand: OPENING over the table there is
+    if args[:1] == ["--apply"]:  # the record: OPENING over the table there is
         data = json.loads(Path(args[1]).read_text(encoding="utf-8"))
         data["note"], data["paper"] = NOTE, PAPER
         sys.stdout.write(_dump(opening(data)) + "\n")

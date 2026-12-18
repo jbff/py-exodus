@@ -221,3 +221,13 @@ figure of the hunt's put back at a time it stays low (its deaths at 11:
 7/193; its HP at 0: 11/189; the rate at 892: 3/197). No one figure does
 it: the measured rows together bring the paper's opening down to what the
 real game shows, 2 parties in 100 at level 5.
+
+## Fix round 2: back on the guessed table
+
+The user chose (2026-12-18) to keep the measured rows as a record and to
+put the planner back on the guessed table until it has the pieces those
+figures need: food against a plan's length, getting well when poor and
+hurt, "pinned", the risk of death, and outfitting. The rows above stay in
+`scripts/quest_costs.py` (`OPENING`); `quest_costs.py --apply` prints the
+table with them in, but `assets/data/quest_costs.json` holds the guesses
+of b0e3ba6, and the game on paper takes its own risks again.
