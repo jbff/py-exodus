@@ -422,6 +422,11 @@ def test_a_short_game_ends_at_level_2(short_game):
     assert len(lines) == len(game.choices)  # a line an errand
     assert "levels" in lines[0] and "gold" in lines[0] and game.choices[0].result in lines[0]
     assert said[-1] == game.state and "KUMPEL" in game.state  # the party at the end
+    assert len(game.outings) == len(game.choices)  # what each errand did
+    ready = game.outings[0]
+    assert ready["gold"] == 0 and ready["died"] == 0 and ready["level"] == 1 and ready["keys"] == game.choices[0].keys
+    hunts = [o for c, o in zip(game.choices, game.outings) if c.way == "hunt" and c.result == "done"]
+    assert hunts and sum(o["exp"] for o in hunts) > 0
 
 
 def test_the_totals_add_up(assets, watch, short_game):
@@ -488,3 +493,19 @@ def test_watching_writes_nothing_to_the_users_saves(tmp_path):
     told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True, timeout=120)
     assert Path(told.stdout.strip()).parent == temp  # what the game is told
     assert all(folder.name.startswith("py-exodus-") for folder in temp.iterdir()) and any(temp.iterdir())
+
+
+def test_the_figures_of_the_opening(short_game):
+    """Deaths by cause, and the cost rows of the errands it ran."""
+    path = WATCH.parent / "opening_figures.py"
+    spec = importlib.util.spec_from_file_location("opening_figures_script", path)
+    figures = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(figures)
+    game, _ = short_game
+    dead = SimpleNamespace(dead=[{"cause": "orc", "level": 1, "hp_errand": 40, "hp_fight": 30, "healer": 12,
+                                  "gold": 90, "way": "hunt", "emergency": None}])
+    table = figures.deaths([game, dead]).splitlines()
+    assert table[2] == "| a fight: orc | 1 | 1 | 1 | 40 | 30 | 12 | 90 | hunt 1 |"
+    rows = figures.rows([game])
+    assert rows["hunt"]["n"] == sum(c.way == "hunt" and c.keys > 0 for c in game.choices)
+    assert set(rows) <= set(figures.KEYS)

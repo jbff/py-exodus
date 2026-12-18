@@ -45,10 +45,14 @@ import pygame  # noqa: E402
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager  # noqa: E402
 from py_exodus.autoplay.batch import build_party  # noqa: E402
 from py_exodus.hands.answers import Failed, Press  # noqa: E402
+from py_exodus.hands.eyes import _where  # noqa: E402
 from py_exodus.player.player import Choice, Player  # noqa: E402
 from py_exodus.quest.fill import everything  # noqa: E402
+from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.screens.combat_screen import CombatScreen  # noqa: E402
+from py_exodus.screens.dungeon_screen import DungeonScreen  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
+from py_exodus.screens.town import TownScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
 
 FRAME = 1 / 60
@@ -58,6 +62,7 @@ TURNS = 40_000  # a game's most
 STILL = 60 * 60 * 10
 ENDS = ("reached", "dead", "neither")
 HURTING_TRAPS = ("ACID TRAP!", "BOMB TRAP!")  # a chest's, as the game says them
+MAP_SCREENS = (OverworldScreen, TownScreen, DungeonScreen)
 SHOOTERS = OverworldScreen.LW_SHOOTERS  # they fire at the party on the surface
 
 Shown = Callable[[Any, bool], None]
@@ -73,7 +78,9 @@ class Game:
     levels: str = ""
     gold: int = 0
     deaths: list[str] = field(default_factory=list)  # what killed each who died
+    dead: list[dict] = field(default_factory=list)  # each death as it stood (_Deaths.detail)
     choices: list[Choice] = field(default_factory=list)
+    outings: list[dict] = field(default_factory=list)  # what each Choice did to the party (_Outings)
     state: str = ""  # the party at the end, as the terminal shows it
     secs: float = 0.0
 
@@ -87,17 +94,19 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
     player = Player(assets, everything())
     game, began = Game(seed), time.monotonic()
-    said, still, deaths = 0, 0, _Deaths(party)
+    said, still, deaths, outings = 0, 0, _Deaths(party, player), _Outings(party, player)
     say(f"seed {seed}: to level {args.level}, at most {args.turns:,} turns")
     while True:
         answer = player.step(sm)
         sm.update(FRAME)
         deaths.look(sm)
+        outings.look()
         sm.autoplay_goal = player.why()
         pressed = isinstance(answer, Press)
         game.keys += pressed
         still = 0 if pressed else still + 1
         for c in player.choices[said:]:
+            outings.ended(c)
             say(errand_line(c, party))
         said = len(player.choices)
         shown(sm, pressed)
@@ -112,7 +121,8 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
             game.end, game.why = "neither", f"no key in {STILL:,} frames"
         if game.end:
             break
-    game.turns, game.gold, game.deaths = party.moves, party.gold, deaths.causes
+    game.turns, game.gold, game.deaths, game.dead = party.moves, party.gold, deaths.causes, deaths.details
+    game.outings = outings.done
     game.levels = "/".join("dead" if m.is_disabled() else str(m.level) for m in party.members)
     game.choices, game.state = list(player.choices), watch_hands._state(party)
     game.secs = time.monotonic() - began
@@ -125,28 +135,54 @@ class _Deaths:
     """What killed each member who died: the monsters of the fight they died
     in, a trap, hunger or poison; else the game's last words."""
 
-    def __init__(self, party: Any) -> None:
-        self.party, self.causes = party, []
+    def __init__(self, party: Any, player: Any = None) -> None:
+        self.party, self.player, self.causes, self.details = party, player, [], []
+        self._hp_fight: list[int] = []  # each member's health, in 100, as the fight began
         self._alive = [not m.is_disabled() for m in party.members]
         self._poisoned = [False] * len(party.members)
         self._fight: tuple[int, str] | None = None
         self._fighting = False  # at the last look: a wipe ends the fight and the game at once
-        self._place: Any = None  # the last screen with a map: a wipe leaves the game at once
+        self._place: Any = None  # the last screen with a log: a wipe leaves the game at once
+        self._map: Any = None  # the last screen with a map
 
     def look(self, sm: Any) -> None:
         fight = next((s for s in reversed(sm.screen_stack) if isinstance(s, CombatScreen)), None)
         if fight is not None and (self._fight is None or self._fight[0] != id(fight)):
             names = sorted({m.name.lower() for m in fight.arena.monsters}) or [str(fight.creature_tile)]
             self._fight = id(fight), " and ".join(names)
+            self._hp_fight = [_pct(m) for m in self.party.members]
         for i, m in enumerate(self.party.members):
             alive = not m.is_disabled()
             if self._alive[i] and not alive:
-                self.causes.append(self._fight[1] if fight or self._fighting else self._cause(m, i, sm))
+                in_fight = bool(fight or self._fighting)
+                self.causes.append(self._fight[1] if in_fight else self._cause(m, i, sm))
+                self.details.append(self.detail(m, i, in_fight))
             self._alive[i] = alive
             self._poisoned[i] = alive and m.status.name == "POISONED"
         self._fighting = fight is not None
         if hasattr(sm.screen_stack[-1], "text_log"):
             self._place = sm.screen_stack[-1]
+        self._map = next((s for s in reversed(sm.screen_stack) if isinstance(s, MAP_SCREENS)), self._map)
+
+    def detail(self, m: Any, i: int, in_fight: bool) -> dict:
+        """The death as it stood: who, at what level and health (in 100, as
+        the errand set out and, in a fight, as it began), where, how far from
+        the nearest healer in the planner's steps, and the errand that was on."""
+        out = self.player and self.player._now
+        member = out.view["members"][i] if out else None
+        at = Spot(*_where(self._map)[:3]) if self._map else None
+        healers = self.player.book.spots("healer") if self.player else ()
+        costs = self.player.planner.costs if self.player else None
+        return {
+            "cause": self.causes[-1], "level": m.level, "max_hp": m.max_hp, "food": m.food,
+            "class": m.profession.value, "turn": self.party.moves, "gold": self.party.gold,
+            "hp_errand": member and 100 * member["hp"] // max(1, member["max_hp"]),
+            "hp_fight": self._hp_fight[i] if in_fight and self._hp_fight else None,
+            "at": at and tuple(at[:3]),
+            "healer": min((costs.travel(at, h) for h in healers), default=None) if at and costs else None,
+            "way": out.errand.way if out else None, "emergency": out.errand.emergency if out else None,
+            "living": sum(not p.is_disabled() for p in self.party.members),
+        }
 
     def _cause(self, m: Any, i: int, sm: Any) -> str:
         """The game's own words first; a shot is silent."""
@@ -169,6 +205,63 @@ class _Deaths:
         if shooters:
             return f"shot by a {' or a '.join(sorted(shooters))}"
         return f"outside a fight ({said[-1].lower() if said else 'nothing said'})"
+
+
+def _pct(m: Any) -> int:
+    return 0 if m.is_disabled() else 100 * m.hp // max(1, m.max_hp)
+
+
+class _Outings:
+    """What each errand did to the party, from when its order was first given
+    to its end (scripts/opening_figures.py measures the costs from them)."""
+
+    def __init__(self, party: Any, player: Any) -> None:
+        self.party, self.player, self.done = party, player, []
+        self._open: dict[int, tuple[Any, dict]] = {}  # id of an order -> (it, the party as it set out)
+
+    def _party(self) -> dict:
+        members = self.party.members
+        living = sorted(m.level for m in members if not m.is_disabled()) or [1]
+        return {
+            "turn": self.party.moves, "gold": self.party.gold, "food": sum(m.food for m in members),
+            "hp": [0 if m.is_disabled() else m.hp for m in members], "max": [m.max_hp for m in members],
+            "exp": [m.exp for m in members], "alive": [not m.is_disabled() for m in members],
+            "poisoned": [m.status.name == "POISONED" for m in members],
+            "level": living[min(1, len(living) - 1)],  # as the cost table counts it
+        }
+
+    def look(self) -> None:
+        """At every frame: the worst the errand being done has come to."""
+        out = self.player._now
+        if out is None:
+            return
+        now = self._party()
+        _, start = self._open.setdefault(id(out), (out, {**now, "least": _least(now), "poison": 0, "death": 0}))
+        start["least"] = min(start["least"], _least(now))
+        start["poison"] |= any(b and not a for a, b in zip(start["poisoned"], now["poisoned"]))
+        start["death"] |= any(a and not b for a, b in zip(start["alive"], now["alive"]))
+
+    def ended(self, c: Choice) -> None:
+        key = next((k for k, (o, _) in self._open.items()
+                    if (o.turn, o.errand.way) == (c.turn, c.way) and o not in self.player._outs), None)
+        if key is None:  # never given an order
+            self.done.append({})
+            return
+        _, s = self._open.pop(key)
+        e, alive = self._party(), s["alive"]
+        self.done.append({
+            "level": s["level"], "keys": c.keys, "turns": e["turn"] - s["turn"], "gold": e["gold"] - s["gold"],
+            "food": e["food"] - s["food"], "hp": sum(e["hp"]) - sum(s["hp"]),
+            "healed": sum(max(0, 100 * (b - a) // m) for a, b, m in zip(s["hp"], e["hp"], e["max"])),
+            "exp": sum(b - a for a, b, live in zip(s["exp"], e["exp"], alive) if live) / max(1, sum(alive)),
+            "hurt": int(_least(s) > 25 >= s["least"]),
+            "poisoned": s["poison"], "died": int(s["death"] or any(a and not b for a, b in zip(alive, e["alive"]))),
+        })
+
+
+def _least(p: dict) -> int:
+    """The health of the worst off of the living, in 100."""
+    return min((100 * h // m for h, m, a in zip(p["hp"], p["max"], p["alive"]) if a), default=0)
 
 
 def _in_reach(c: dict, party: Any) -> bool:
