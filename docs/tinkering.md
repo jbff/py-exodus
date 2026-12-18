@@ -308,7 +308,8 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `quest_paper.py` | Plays Autoplay 2.0 on paper, where no key is pressed: one game, or the totals of many | |
 | `watch_hands.py` | Watches Autoplay 2.0's hands press the keys in the real game: a party walks to Lord British and is raised. `--day` sends it shopping and to the healer instead, `--door` to a grocer behind a locked door. `--seeds 0-99 --headless` plays many | |
 | `watch_ap2.py` | Watches Autoplay 2.0 play the opening of a real game: the planner chooses each errand and the hands carry it out, until the party reaches level 5 or dies. The panel's Goal says why, the terminal has a line an errand. `--level 2` makes it short; `--seeds 0-99 --headless --workers 8` plays many and prints the totals | |
-| `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games | Traces of whole games |
+| `opening_figures.py` | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4 | |
+| `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games; `--apply` puts the opening's measured rows over the table there is | Traces of whole games |
 | `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |
 | `reset_new_game.py` | **Deletes your saved game** and puts the standard party on the roster | |
 | `render_maps.py` | Draws every map as a PNG, into `maps_rendered/` | |

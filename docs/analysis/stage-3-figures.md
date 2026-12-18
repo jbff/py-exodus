@@ -84,3 +84,59 @@ in 1000 outings). See `scripts/quest_costs.py`'s `OPENING`.
 and keep their guesses. A town's `healed` is the table's rule (a healer's
 fee heals one member), not the median of every town errand, most of which
 are a grocer or Lord British.
+
+## After Task 7
+
+The cost table now has these rows at levels 1-4 (a rest to heal keeps its
+160-turn outing, with 4 hundredths healed, the measured rate; a sale still
+brings no gold, as the planner cannot know what it brings), and the
+`under_fire` emergency is on: within a shot's reach the party steps out of
+it, and a square under fire counts as ten in a route. Two other changes
+were tried and taken back (some food for the gold in hand; one cure to whom
+the poison kills first): neither helped. Seeds 0-99:
+
+| | before (b0e3ba6) | measured costs | and under fire (final) |
+|---|---|---|---|
+| reached | 3 | 0 | 0 |
+| dead | 97 | 100 | 100 |
+| median turns, dead | 5,159 | 4,950 | 5,146 |
+| mean turns, all | 5,837 | 5,592 | 5,978 |
+| deaths | 414 | 436 | 435 |
+| hunger | 52 | 66 | 71 |
+| shot by a pirate | 57 | 58 | 40 |
+| poison | 52 | 55 | 54 |
+| chest traps | 37 | 44 | 48 |
+| highest level reached: 1 / 2 / 3 / 4 / 5 | 27 / 25 / 15 / 17 / 16 | 16 / 20 / 28 / 26 / 10 | 15 / 22 / 29 / 21 / 13 |
+
+Deaths by cause in the final games:
+
+| cause | deaths | games | level (median) | health as the errand set out | health as the fight began | steps to a healer | gold in hand | errands on (commonest) |
+|---|---|---|---|---|---|---|---|---|
+| hunger | 71 | 37 | 2 | 18 | - | 5 | 61 | hunt_hurt (dying) 29, hunt (dying) 21, grocer (dying) 7 |
+| poison | 54 | 33 | 2 | 27 | - | 5 | 159 | hunt (dying) 16, pay_cure (dying) 14, step_out (under_fire) 6 |
+| a fight: thief | 50 | 29 | 2 | 34 | 34 | 7 | 231 | grocer (dying) 16, hunt 6, hunt (dying) 5 |
+| a chest's trap | 48 | 30 | 1 | 39 | - | 6 | 234 | pay_heal (dying) 16, hunt (dying) 8, pay_cure (dying) 6 |
+| shot by a pirate | 40 | 18 | 1 | 30 | - | 9 | 198 | step_out (under_fire) 16, hunt (dying) 10, hunt 3 |
+| a fight: orc | 34 | 22 | 1 | 36 | 58 | 5 | 170 | hunt (dying) 10, hunt 5, grocer (dying) 4 |
+| a fight: giant | 26 | 16 | 2 | 32 | 22 | 4 | 222 | pay_heal (dying) 8, hunt (dying) 6, sell_weapons_hurt (dying) 5 |
+| a fight: fighter | 19 | 5 | 3 | 25 | 26 | 11 | 267 | step_out (under_fire) 4, pay_heal (dying) 4, rest_heal (dying) 4 |
+| a fight: skeleton | 15 | 12 | 2 | 28 | 54 | 6 | 201 | grocer (dying) 3, hunt (dying) 3, pay_heal (dying) 2 |
+| a fight: troll | 13 | 8 | 1 | 52 | 57 | 6 | 140 | hunt (dying) 6, hunt 3, rest_heal (dying) 3 |
+| a fight: goblin | 11 | 6 | 2 | 21 | 28 | 8 | 253 | grocer (dying) 7, hunt_hurt (dying) 1, pay_heal_poor (dying) 1 |
+| a fight: cutpurse | 11 | 8 | 1 | 38 | 38 | 6 | 378 | pay_raise (death) 3, hunt (dying) 2, hunt (death) 2 |
+| a fight: ghoul | 11 | 5 | 1 | 33 | 8 | 5 | 178 | hunt_hurt (dying) 4, hunt 3, hunt (dying) 2 |
+| outside a fight (nothing said) | 10 | 5 | 2 | 19 | - | 7 | 179 | grocer (dying) 4, hunt (dying) 3, pay_heal_poor (dying) 3 |
+| a fight: golem | 6 | 4 | 2 | 42 | 29 | 6 | 110 | hunt (dying) 4, grocer (dying) 1, hunt (death) 1 |
+| a fight: titan | 5 | 3 | 1 | 35 | 11 | 5 | 388 | pay_cure (dying) 2, pay_heal (dying) 2, hunt (death) 1 |
+| a fight: brigand | 3 | 3 | 3 | 62 | 33 | 4 | 31 | hunt_hurt (dying) 1, pay_cure (dying) 1, hunt (dying) 1 |
+| a fight: wizard | 3 | 3 | 5 | 41 | 31 | 25 | 136 | hunt (death) 2, grocer (starving) 1 |
+| a fight: gargoyle | 3 | 2 | 3 | 6 | 1 | 7 | 25 | hunt_hurt (dying) 2, grocer (dying) 1 |
+| outside a fight (and a dagger) | 1 | 1 | 2 | 8 | - | 5 | 349 | pay_heal (dying) 1 |
+| a fight: zombie | 1 | 1 | 1 | 47 | 91 | 1 | 39 | hunt_hurt (dying) 1 |
+
+Most deaths still come in the "dying" emergency, of poverty: no gold for a
+healer, a cure or food, and too little HP to hunt. Two questions for the
+user bear on it (which emergency comes first, dying or starving; who opens
+a chest in an emergency). With starving put before dying, the same 100
+games gave 2 reached, 98 dead, median 6,092 turns; hunger 52 deaths,
+poison 75.
