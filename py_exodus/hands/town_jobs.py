@@ -24,7 +24,10 @@ def buy(order: Order, sight: Sight, chart: Chart) -> Next:
 
 
 def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Each of the living has ``order.amount``. A ration costs one gold."""
+    """Each of the living has ``order.amount``. A ration costs one gold.
+    At the grocer anyway, it stocks up, each to ``order.stock``, with the
+    gold beyond ``order.reserve``; what the amount needs, it buys whatever
+    the reserve."""
     living = sight.living
     if all(m.food >= order.amount for m in living.values()):
         return Done()
@@ -35,7 +38,9 @@ def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
             return sharing
         if not gold:
             return Failed("no gold")
-    return _visit_grocer(order, sight, chart, order.amount * len(living))
+    held = sum(m.food for m in sight.members)
+    stocked = min(order.stock * len(living), held + max(0, gold - order.reserve))
+    return _visit_grocer(order, sight, chart, max(order.amount * len(living), stocked))
 
 
 def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:

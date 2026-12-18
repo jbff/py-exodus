@@ -23,12 +23,12 @@ CLOSED = frozenset({
 def order_for(errand: Errand, way: Way, tree: Tree) -> Order:
     """The errand's need and bar; the kind of place the way is done at names
     the shop. A town's spot is a square of Sosaria at its gate, which is
-    where the hunt has its centre. The tree's starving and near-death lines
-    and the need's spare go with every order."""
+    where the hunt has its centre. The tree's starving and near-death lines,
+    the need's spare and the way's stock and reserve go with every order."""
     need = tree.needs.get(errand.need)
     spare = need.spare if need else 0
     return Order(way.does, errand.need, errand.spot, errand.amount, way.spot or "", starving=tree.starving,
-                 spare=spare, near_death=tree.near_death)
+                 spare=spare, near_death=tree.near_death, stock=way.stock or 0, reserve=way.reserve)
 
 
 def opened(tree: Tree) -> Tree:

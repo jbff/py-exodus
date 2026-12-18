@@ -390,6 +390,25 @@ def test_they_have_as_much_as_each_other(play, full):
     assert run(play, ordered(full, share())) == (Done(), [])
 
 
+@pytest.mark.parametrize("gold, foods_after, gold_after", [
+    (2000, (150, 151), (1620, 1640)),  # rich: each to the stock (and one to eat on)
+    (800, (130, 140), (490, 500)),  # some way to the stock, down to the reserve
+    (300, (100, 101), (120, 140)),  # poor: what each needs, the reserve or not
+])
+def test_at_the_grocer_anyway_it_stocks_up(play, full, gold, foods_after, gold_after):
+    """The user (2026-12-18): it waited until the party had under 100 food,
+    then barely topped up, even when rich. The grocer's stock and reserve
+    are the quest tree's: the reserve is the price of a raising."""
+    party(play, (60,) * 4, (gold, 0, 0, 0))
+    town(play)
+    order = Order("buy", "food", YEW, 100, shop="grocer", stock=TREE.ways["grocer"].stock,
+                  reserve=TREE.ways["grocer"].reserve)
+    end, keys = run(play, ordered(full, order))
+    low, high = foods_after
+    assert end == Done() and keys.count("t") == 1
+    assert all(low <= f <= high for f in foods(play)) and gold_after[0] <= sum(golds(play)) <= gold_after[1]
+
+
 def test_more_food_than_one_can_carry(play, full):
     """A member holds 9999 at most."""
     party(play, (100, 9999, 9999, 9999), (0,) * 4, dead=[1, 2, 3])
