@@ -8,9 +8,10 @@ types that wander Sosaria, in the game's own fights, played by its own
 Auto-Combat. Beside each type: how often the game rolls it at all, and whether
 py-exodus's tier rule lets it spawn for a party of that level.
 
-The tiers (overworld.py, user ruling 2026-12-04): the game rolls a type as the
+The tiers (overworld.py, user ruling 2026-12-18): the game rolls a type as the
 C64 does, rand(0..12) AND rand(0..12), which favours the first types; a type
-worth more experience than 4 + 2 x the party's average level is rolled again.
+worth more experience than 4 + 3 x the party's average level is rolled again,
+so from level 6 every type wanders.
 Variants (Goblin, Troll, ...) are names only and fight as their type.
 """
 import argparse
@@ -36,6 +37,13 @@ args = ap.parse_args()
 
 # How often the C64's roll gives each type, before any tier.
 rolled = Counter(a & b for a in range(13) for b in range(13))
+
+
+def game_party(level: int):
+    party = Game(seed=0).party
+    for m in party.members:
+        m.level = level
+    return party
 
 
 def fight(level: int, monster: str, seed: int) -> tuple[bool, float, int]:
@@ -65,7 +73,7 @@ def fight(level: int, monster: str, seed: int) -> tuple[bool, float, int]:
 
 
 for level in (int(n) for n in args.levels.split(",")):
-    allowance = 4 + 2 * level
+    allowance = OverworldScreen.spawn_xp_allowance(game_party(level))
     open_types = [i for i, xp in enumerate(OverworldScreen.SPAWN_TYPE_XP) if xp <= allowance]
     open_rolls = sum(rolled[i] for i in open_types)
     print(f"\nLevel {level}: {args.count} of each, {args.fights} fights; tier lets in experience <= {allowance}")

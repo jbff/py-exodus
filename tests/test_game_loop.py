@@ -1250,9 +1250,9 @@ _ABOVE_LEVEL_1 = {"fighter", "daemon", "wizard", "pincher", "serpent", "dragon",
 def test_wanderer_level_1_party_meets_only_what_it_is_ready_for(
     pygame_setup, asset_mgr, sample_party
 ):
-    """py-exodus rule (user ruling 2026-12-04): the C64 roll, rolled again
-    while the type's C64 XP ($833E) is over 4 + 2 x the party's average
-    level. At level 1 (allowance 6): Orc, Skeleton, Thief, Pirate, Giant
+    """py-exodus rule (user ruling 2026-12-18): the C64 roll, rolled again
+    while the type's C64 XP ($833E) is over 4 + 3 x the party's average
+    level. At level 1 (allowance 7): Orc, Skeleton, Thief, Pirate, Giant
     only, whatever the HP (LairWare's 150-max-HP gate is not followed)."""
     overworld = OverworldScreen(party=sample_party, map_id=0, asset_mgr=asset_mgr)
     overworld.creatures.clear()
@@ -1265,22 +1265,25 @@ def test_wanderer_level_1_party_meets_only_what_it_is_ready_for(
 
 
 def test_wanderer_allowance_steps_with_the_average_level(sample_party):
-    """4 + 2 x the floored average level of the living members: level 2
-    adds Fighter and Daemon (8), 3 Wizard and Pincher (10), 6 Serpent and
-    Dragon (15), 8 Man-o-War and Balron (20)."""
+    """4 + 3 x the floored average level of the living members: level 2
+    adds Fighter, Daemon, Wizard and Pincher (10), 4 Serpent and Dragon
+    (16), 6 Man-o-War and Balron (22): the tiers end at level 5."""
     from py_exodus.constants import Status
 
     allow = OverworldScreen.spawn_xp_allowance
     _set_all_levels(sample_party, 1)
-    assert allow(sample_party) == 6
+    assert allow(sample_party) == 7
     sample_party.members[0].level = 4  # average (4+1+...)/n floors
     n = len(sample_party.members)
-    assert allow(sample_party) == 4 + 2 * ((4 + (n - 1)) // n)
-    _set_all_levels(sample_party, 8)
-    assert allow(sample_party) == 20
+    assert allow(sample_party) == 4 + 3 * ((4 + (n - 1)) // n)
+    _set_all_levels(sample_party, 6)
+    assert allow(sample_party) == 22 >= max(OverworldScreen.SPAWN_TYPE_XP)
+    _set_all_levels(sample_party, 5)
+    assert allow(sample_party) < max(OverworldScreen.SPAWN_TYPE_XP)
+    _set_all_levels(sample_party, 6)
     sample_party.members[0].level = 1
     sample_party.members[0].status = Status.DEAD  # the dead don't count
-    assert allow(sample_party) == 20
+    assert allow(sample_party) == 22
 
 
 def test_wanderer_level_8_party_meets_every_land_type_at_the_c64_odds(

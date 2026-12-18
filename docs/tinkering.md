@@ -256,6 +256,8 @@ uv run python examples/fight_odds.py --monster dragon --fights 20 --levels 1,5,1
   level 10: won 100%   HP lost  25% (median)   0.0 dead a fight
 ```
 
+`examples/tier_odds.py` does the same for every wandering monster at once, and shows beside each whether the spawn tiers let it meet a party of that level. It is how the tiers were set.
+
 To see one of those fights instead of counting them, `examples/watch_fight.py` opens the window on it:
 
 ```
@@ -331,6 +333,7 @@ The examples, with their options under `--help`:
 | `examples/ambush.py` | Rings the party with monsters and lets autoplay fight its way out |
 | `examples/hello.py` | Writes on Sosaria, in lava |
 | `examples/fight_odds.py` | Fights the same battle many times and counts the wins |
+| `examples/tier_odds.py` | Pits young parties against 8 of every wandering monster, beside the spawn tiers |
 | `examples/watch_fight.py` | Shows one such battle in the game's window |
 | `examples/explore_castle.py` | Explores the Castle of Death knowing only what it has seen |
 | `examples/watch_castle.py` | Shows that explorer at work, in the terminal or the game's window |
