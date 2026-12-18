@@ -400,6 +400,8 @@ class Planner:
         None if it is closed or costs ``limit`` or more. ``keep`` is the
         spot it already has."""
         look = self._look_at(way)
+        if way.in_hand and not self._urgent:
+            return None  # what the gold in hand pays now is worth more only in an emergency
         # To learn something first in order to learn: that would do by itself.
         # So an errand to learn that comes to lack a fact or a place while it
         # waits is dropped, and the party finds out by the cheapest way.
@@ -408,8 +410,9 @@ class Planner:
         spot, steps = look.spot, look.steps
         if keep in look.free:
             spot, steps = keep, self._steps(way, keep)
-        if way.buys:  # by the piece, as many as the party is short of
+        if way.buys:  # by the piece, as many as the party is short of, or as the gold in hand pays
             price = shortfall(self._view, self.tree.test_of(ask)) * self.costs.price(way.buys)
+            price = min(price, self._view.gold) if way.in_hand else price
         else:
             price = sum(a.at_least for a in look.gold)
         brings, outings = self._outings(way, ask)
