@@ -947,24 +947,6 @@ def test_a_cure_that_worked_is_not_counted_though_they_are_poisoned_again(play, 
     assert end == Done() and not again and keys.count("t") == 8 and play.party.gold == 5000 - 800
 
 
-@pytest.mark.parametrize("hps", ((120, 30), (30, 120)))
-def test_one_cure_goes_to_whom_the_poison_kills_first(play, full, hps):
-    """Two poisoned and the gold for one cure: the poison takes a hit point
-    from each at once, so the one with fewer dies first. The other is left,
-    for want of gold."""
-    rich(play, 100, 0, 0, 0)
-    struck(play, Status.POISONED, Status.POISONED)
-    for m, hp in zip(play.party.members, hps):
-        m.hp = hp
-    town(play, HEALERS[1])
-    end, _ = run(play, ordered(full, healer("cured")))
-    weaker = hps.index(min(hps))
-    assert end == Failed("no gold") and play.party.gold == 0
-    assert [m.status for m in play.party.members[:2]] == [
-        Status.GOOD if i == weaker else Status.POISONED for i in range(2)
-    ]
-
-
 # --- the tables -------------------------------------------------------------------
 
 
