@@ -1856,8 +1856,8 @@ class OverworldScreen(BaseScreen):
     # rolls rand(0..12) AND rand(0..12). LairWare adds a gate
     # (UltimaMisc.c:1161-1164): while EVERY member's max HP is <= 150 it
     # rolls RandNum(0,2) instead (Orc/Thief/Skeleton only), and opens every
-    # type at once past that. py-exodus's own rule (user ruling 2026-12-04)
-    # replaces it: a rolled type worth more XP (the C64's own table, $833E)
+    # type at once past that. py-exodus's own rule (user rulings 2026-12-04,
+    # 2026-12-18) replaces it: a rolled type worth more XP (the C64's own table, $833E)
     # than the party is ready for (SPAWN_XP_ALLOWANCE) is rolled again.
     # and the picked tile must already show the type's start terrain
     # (MonBegin): land types only on plain grass, sea types only on water;
@@ -1869,17 +1869,29 @@ class OverworldScreen(BaseScreen):
 
     @staticmethod
     def spawn_xp_allowance(party) -> int:
-        """py-exodus rule (user ruling 2026-12-04), replacing LairWare's
-        150-max-HP limit: a wandering type may spawn only when its C64 XP
-        value is at most 4 + 2 x the party's average level (living members,
-        floored). Level 1 meets Orcs, Skeletons, Thieves, Pirates and
-        Giants; 2 adds Fighters and Daemons; 3 Wizards and Pinchers; 6
-        Serpents and Dragons; 8 Men-o-War and Balrons."""
+        """py-exodus's spawn tiers (user ruling 2026-12-18, replacing 4 + 2 x
+        level of 2026-12-04, which itself replaced LairWare's 150-max-HP
+        limit): a wandering type may spawn only when its C64 XP value ($833E)
+        is at most 4 + 3 x the party's average level (living members,
+        floored).
+
+        The tiers act only on levels 1 to 5; from level 6 every type wanders,
+        as on the C64, which has no tiers at all. Level 1 meets Orcs,
+        Skeletons, Thieves, Pirates and Giants; 2 adds Fighters, Daemons,
+        Wizards and Pinchers; 4 Serpents and Dragons; 6 Men-o-War and
+        Balrons.
+
+        The line was set by simulation (examples/tier_odds.py, 200 fights of
+        8 monsters each, a fresh party in its starting gear): a type is let
+        in at the level where it is won every time at a cost no higher than
+        what the tiers already allowed (Fighters at level 2: about 37 percent
+        of the party's HP). Men-o-War and Balrons are held two levels past
+        that, since real parties start fights hurt and short of magic."""
         living = [m for m in getattr(party, "members", ()) if not m.is_disabled()]
         if not living:
-            return 4 + 2 * 1
+            return 4 + 3 * 1
         avg = sum(int(m.level) for m in living) // len(living)
-        return 4 + 2 * avg
+        return 4 + 3 * avg
 
     _ORIGINAL_SPAWN_TABLE: tuple[tuple[int, bool], ...] = (
         (10, False),  # 0  Orc
