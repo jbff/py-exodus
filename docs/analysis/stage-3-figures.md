@@ -63,27 +63,44 @@ grocer or the healer) and 29 on Sosaria. 197 were cut at their budget of
 hundredths; 6 ended done (median 292 keys, 9 hundredths). The 29 on
 Sosaria healed a median 38 hundredths and all failed, hungry (16) or
 poisoned (13): the fights and the shots find a party resting in the open.
+Magic, too, comes back at a quarter of the rate in a town: a point every
+4 turns, not every turn.
 
 ## The cost table's rows at levels 1-4
 
-Measured from the same games (each errand's keys, the walk there taken off
-by the planner's estimate; medians, `exp` a mean; poisoned, died and hurt
-in 1000 outings). See `scripts/quest_costs.py`'s `OPENING`.
+Measured again in fix round 1, at commit 0a4caed (seeds 0-99): every
+outing counts, one an emergency broke into with what happened while its
+own order was being done (the fall to a quarter, the poison, the death
+too); each errand's keys with the walk there taken off by the planner's
+estimate; means; poisoned, died and hurt in 1000 outings. What is paid at
+a counter and bought there is left out of a town's row (the planner counts
+the price and the need met apart), and gold and experience are only the
+hunt's. These are `scripts/quest_costs.py`'s `OPENING`, as the table has
+them; the table's own `healed` for a town is its rule (a healer's fee heals
+one member).
 
 | key | outings | steps (guess) | steps | gold | food | hp | exp | healed (guess) | healed | poisoned | died | hurt |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| hunt | 3,958 | 270 | 55 | 27 | -16 | 2 | 5 | 0 | 2 | 42 | 18 | 77 |
-| town | 1,515 | 136 | 80 | -104 | 0 | 6 | 3 | 100 | 1 | 18 | 35 | 74 |
-| rest_heal | 232 | 160 | 641 | 0 | -64 | 48 | 2 | 130 | 16 | 56 | 13 | 9 |
-| cast_heal | 449 | 32 | 8 | 0 | 0 | 38 | 0 | 14 | 15 | 0 | 0 | 0 |
-| sell | 35 | 540 | 88 | 150 | 0 | -24 | 9 | 0 | 0 | 29 | 171 | 0 |
-| rest | 4 | 40 | (13) | | | | | | | | | |
+| hunt | 4,808 | 270 | 67 | 33 | -23 | -24 | 4 | 0 | - | 38 | 27 | 95 |
+| town | 1,764 | 136 | 70 | 0 | -9 | -21 | 0 | 100 | 100 | 20 | 47 | 79 |
+| rest_heal | 150 | 160 | 160 | 0 | -14 | 10 | 0 | 130 | 5 | 2 | 7 | 0 |
+| cast_heal | 629 | 32 | 7 | 0 | 0 | 33 | 0 | 14 | 15 | 2 | 6 | 0 |
+| sell | 49 | 540 | 58 | 0 | -4 | -76 | 0 | 0 | - | 0 | 286 | 0 |
+| rest | 60 | 40 | 13 | 0 | -2 | -7 | 0 | 0 | - | 0 | 17 | 0 |
 | cast | 0 | 6 | - | | | | | | | | | |
 
-`rest` (4 outings) and `cast` (none at levels 1-4) are too few to measure
-and keep their guesses. A town's `healed` is the table's rule (a healer's
-fee heals one member), not the median of every town errand, most of which
-are a grocer or Lord British.
+The gold a thousand steps earn at levels 1-4 is all the hunts' gold over
+all their steps: 495 (it was 388 guessed, then 892 as a median over a
+median). A rest to heal is cut at its budget, so it keeps a 160-step
+outing, and what a measured one did (579 steps: 17 hundredths healed, 50
+rations, 7 poisoned and 27 died in 1000) is scaled to it. A sale brought a
+mean 84 gold but stays at none: the planner cannot know what it brings.
+`cast` (none at levels 1-4) keeps its guess. The game on paper takes the
+hurt and died of every row here.
+
+Before fix round 1, the rows left out the outings an emergency broke into,
+and so the ones that went wrong: the hunt read 11 died and 55 hurt in
+1000, against 27 and 95 now.
 
 ## After Task 7
 
@@ -140,3 +157,67 @@ user bear on it (which emergency comes first, dying or starving; who opens
 a chest in an emergency). With starving put before dying, the same 100
 games gave 2 reached, 98 dead, median 6,092 turns; hunger 52 deaths,
 poison 75.
+
+## Fix round 1
+
+Three fixes, then the same 100 games again:
+
+- Out of a shot's reach, the hunt and every trip no longer step into it.
+  Where the only way does, the order fails, "under fire", and the planner
+  chooses what comes next. Inside reach, a trip still leaves by the fewest
+  squares in it.
+- An outing is measured while its order is the one being done, the
+  outings an emergency broke into too (above).
+- The costs at levels 1-4 are the means above, and the gold rate is 495.
+
+| | before (b0e3ba6) | under fire, no step in (0a4caed) | and the costs again (e49cb23) |
+|---|---|---|---|
+| reached | 3 | 0 | 2 |
+| dead | 97 | 100 | 98 |
+| median turns, dead | 5,159 | 5,146 | 6,170 |
+| mean turns, all | 5,837 | 5,757 | 6,579 |
+| deaths | 414 | 434 | 417 |
+| hunger | 52 | 73 | 91 |
+| shot by a pirate | 57 | 33 | 27 |
+| poison | 52 | 50 | 48 |
+| chest traps | 37 | 52 | 45 |
+| highest level reached: 1 / 2 / 3 / 4 / 5 | 27 / 25 / 15 / 17 / 16 | 19 / 19 / 31 / 22 / 9 | 20 / 19 / 20 / 24 / 17 |
+
+Steps out of reach, seeds 0-99. Before (869cde7): 107 in 32 games, seed
+76 alone 30; of the 75 gaps between one and the next in a game, 40 were 2
+turns or less (the hunt walking back in), and seed 76 had a chain of 23.
+After (e49cb23): 49 in 25 games, at most 8 in a game; of 24 gaps, 3 are 2
+turns or less and 19 are over 100 (median 1,038 turns); the longest chain
+is 3. The close ones are a pirate that moves: the party leaves Lord
+British's castle into its reach, steps out, and its next trip fails under
+fire.
+
+At 0a4caed two games (13 and 89) were shut in on a strip of coast by a
+pirate: every trip failed "under fire" at once, and the planner chose the
+next one in the same turn, 3,700 times in all (seed 89 starved there).
+The planner has no way to wait for a shooter to move, or to cross its
+reach on purpose; the design's "pinned" emergency (walk through, engage)
+is that, and it is not built.
+
+Deaths by cause at e49cb23:
+
+| cause | deaths | games | level (median) | health as the errand set out | health as the fight began | steps to a healer | gold in hand | errands on (commonest) |
+|---|---|---|---|---|---|---|---|---|
+| hunger | 91 | 44 | 2 | 20 | - | 5 | 58 | hunt_hurt (dying) 33, hunt (dying) 24, grocer (dying) 11 |
+| poison | 48 | 35 | 2 | 27 | - | 6 | 204 | pay_cure (dying) 22, hunt (dying) 12, sell_weapons_hurt (dying) 4 |
+| a chest's trap | 45 | 26 | 1 | 33 | - | 6 | 270 | pay_heal (dying) 11, hunt (dying) 7, hunt 5 |
+| a fight: orc | 41 | 24 | 1 | 32 | 56 | 6 | 136 | hunt (dying) 10, pay_cure (dying) 6, sell_weapons_hurt (dying) 6 |
+| a fight: thief | 34 | 17 | 1 | 42 | 30 | 8 | 592 | grocer (dying) 6, pay_raise (death) 6, hunt 5 |
+| shot by a pirate | 27 | 11 | 1 | 39 | - | 27 | 185 | step_out (under_fire) 11, rest_heal (dying) 6, hunt (dying) 3 |
+| a fight: giant | 23 | 15 | 2 | 34 | 38 | 6 | 245 | pay_heal (dying) 7, grocer (dying) 7, hunt (dying) 2 |
+| a fight: cutpurse | 17 | 11 | 2 | 34 | 29 | 7 | 178 | hunt (dying) 6, sell_weapons_hurt (dying) 3, pay_heal (dying) 3 |
+| a fight: skeleton | 14 | 10 | 2 | 29 | 38 | 6 | 72 | grocer (dying) 2, hunt_hurt (dying) 2, hunt 2 |
+| others (12 causes) | 77 | | | | | | | |
+
+The game on paper (seeds 0-199) at e49cb23: 3 won, 197 wiped as a
+walkthrough; 0 won, 200 wiped in discovery (b0e3ba6: 177/23 and 156/44).
+With none of the measured risks it is 20/180 and 6/194, and with one
+figure of the hunt's put back at a time it stays low (its deaths at 11:
+7/193; its HP at 0: 11/189; the rate at 892: 3/197). No one figure does
+it: the measured rows together bring the paper's opening down to what the
+real game shows, 2 parties in 100 at level 5.
