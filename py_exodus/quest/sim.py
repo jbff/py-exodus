@@ -35,15 +35,15 @@ from typing import Any, Callable, Iterator, NamedTuple
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.constants import ArmorType, Spell, Status, WeaponType
-from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS
+from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
 from py_exodus.entities.party import Party
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
 from py_exodus.quest.costs import SOSARIA
-from py_exodus.quest.from_game import stats_short, view_of
+from py_exodus.quest.from_game import better, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
-from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, shortfall
+from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
 from py_exodus.special_commands import do_dig, do_search
 from py_exodus.world.loader import load_map
 from py_exodus.world.shrine import offer, shrine_stat
@@ -652,6 +652,8 @@ class Game:
         if not self._lets_in(e):
             return False
         way, view = self.planner.tree.ways[e.way], self.view()
+        if e.need.startswith("outfitted:"):
+            return self._buy_better(way.spot)
         price = self.costs.price(way.buys)
         n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), price)
         spare = self.planner.tree.needs[e.need].spare
@@ -672,6 +674,28 @@ class Game:
             setattr(self.party, e.need, getattr(self.party, e.need) + n)
         self.notes.append(f"bought {n} {way.buys if n == 1 or way.buys == 'food' else e.need}")
         return n > 0
+
+    def _buy_better(self, smith: str) -> bool:
+        """As the hands: the best piece the gold buys, beyond a raising for
+        each of the dead, for whom it betters most, until it buys nobody
+        anything better. It is put on; the old piece goes in the pack."""
+        used, pack = ("weapon", "weapons") if smith == "weapons" else ("armor", "armors")
+        bought = []
+        while True:
+            living = self._living()
+            gold = self.party.gold - kept(self.view().members)
+            pick = better(living, smith, [getattr(c, used) for c in living], gold)
+            if pick is None:
+                break
+            c, piece = living[pick[0]], pick[1]
+            self.party.gold -= smith_prices(smith)[piece]
+            old, stack = getattr(c, used), getattr(c, pack)
+            if old.name != "NONE":
+                stack[old] = stack.get(old, 0) + 1
+            setattr(c, used, piece)
+            bought.append(piece.name.lower())
+        self.notes.append(f"bought {', '.join(bought) or 'nothing'}")
+        return bool(bought)
 
     def _hand_round(self, rations: int = 0, dead_too: bool = False) -> None:
         members = self.party.members

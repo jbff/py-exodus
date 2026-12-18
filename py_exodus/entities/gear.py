@@ -5,6 +5,10 @@ armors.xml, 2026-12-09). Hands and skin are open to every class.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Collection, Mapping
+from functools import cache
+from typing import Any
+
 from py_exodus.constants import ArmorType, Profession, WeaponType
 
 # What each class may ready (Book of Lore, LairWare ReadyWeapon).
@@ -117,6 +121,43 @@ SMITHS_WEAPONS: frozenset[WeaponType] = frozenset(
     }
 )
 SMITHS_ARMORS: frozenset[ArmorType] = frozenset({ArmorType.CLOTH, ArmorType.LEATHER, ArmorType.CHAIN, ArmorType.PLATE})
+
+
+#: The smiths' kinds of gear: their class in data/shops.json, and the pieces.
+_SHOP_CLASSES = {"weapons": ("WEAPON", WeaponType, "weapon_type"), "armour": ("ARMOR", ArmorType, "armor_type")}
+
+
+@cache
+def smith_prices(kind: str) -> dict[WeaponType | ArmorType, int]:
+    """Each piece every smith sells, at its price, for ``kind``, "weapons" or
+    "armour": the game's own shops (data/shops.json), but Dawn's, which is
+    there only at dawn."""
+    from py_exodus.assets import AssetManager
+
+    assets = AssetManager()
+    assets.load_definitions()
+    name, pieces, field = _SHOP_CLASSES[kind]
+    shops = [
+        {pieces[getattr(item, field)]: item.price for item in shop.items}
+        for shop in assets.vendor_classes[name].vendors if shop.id != "DAWN"
+    ]  # fmt: skip
+    return {piece: price for piece, price in shops[0].items() if all(s.get(piece) == price for s in shops)}
+
+
+def to_buy(
+    rank: Callable[[Any], int], prices: Mapping[Any, int], members: Mapping[Any, tuple[Collection, Any]], gold: int
+) -> tuple[Any, Any] | None:
+    """The best piece ``gold`` buys that betters what one of the ``members``
+    has, and for whom: the one with the worst. ``members``: what each may
+    use, and the best they have; ``rank``: 0 is the best piece. None: the
+    gold buys nobody anything better."""
+    options = [
+        (rank(piece), -rank(own), who, piece)
+        for who, (allowed, own) in members.items()
+        for piece, price in prices.items()
+        if price <= gold and piece in allowed and rank(piece) < rank(own)
+    ]
+    return min(options, key=lambda o: o[:2])[2:] if options else None
 
 
 def can_ready(profession: Profession | str, weapon: WeaponType) -> bool:

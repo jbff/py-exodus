@@ -8,6 +8,8 @@
   "kitted": {"label": "the best gear in use", "sort": "earned", "test": ["kitted"], "ways": ["ready"]},
   "armed": {"label": "a weapon for everyone", "sort": "earned", "test": ["armed", 1, "living"], "ways": ["buy_weapons"]},
   "armoured": {"label": "armour for everyone", "sort": "earned", "test": ["armoured", 1, "living"], "ways": ["buy_armour"]},
+  "outfitted:weapons": {"label": "better weapons", "short": "Weapons", "sort": "earned", "test": ["outfitted:weapons"], "ways": ["buy_weapons"]},
+  "outfitted:armour": {"label": "better armour", "short": "Armour", "sort": "earned", "test": ["outfitted:armour"], "ways": ["buy_armour"]},
   "level": {"label": "a higher level", "sort": "earned", "test": ["level", 25, "everyone"], "ways": ["see_lord_british"]},
   "risen": {"label": "the levels it has earned", "sort": "earned", "test": ["risen", 1, "all_but_one"], "ways": ["see_lord_british"]},
   "top_level": {"label": "the highest level", "sort": "earned", "test": ["level", 25, "everyone"], "ways": ["rise"]},
@@ -173,7 +175,7 @@
   },
   "enter_castle": {
    "label": "Entering the Castle of Death", "does": "enter_castle", "cost": "castle", "spot": "castle", "knows": ["insert", "card_order"],
-   "needs": [["kitted"], ["risen"], ["armed"], ["armoured"], ["level", 5, "all_but_one"], ["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["at_castle"]],
+   "needs": [["kitted"], ["risen"], ["armed"], ["armoured"], ["outfitted:weapons"], ["outfitted:armour"], ["level", 5, "all_but_one"], ["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["at_castle"]],
    "pack": [["hp", 100, "living"], ["mp_pct", 100, "living"]],
    "yields": ["win"]
   },
@@ -334,14 +336,14 @@
   "buy_weapons": {
    "label": "Buying weapons", "does": "buy", "cost": "town", "spot": "weapons",
    "needs": [["kitted"]],
-   "pack": [["gold"]], "buys": "dagger",
-   "yields": ["armed"]
+   "pack": [["gold"], ["food", 100, "living"]], "buys": "dagger",
+   "yields": ["armed", "outfitted:weapons"]
   },
   "buy_armour": {
    "label": "Buying armour", "does": "buy", "cost": "town", "spot": "armour",
    "needs": [["kitted"]],
-   "pack": [["gold"]], "buys": "cloth",
-   "yields": ["armoured"]
+   "pack": [["gold"], ["food", 100, "living"]], "buys": "cloth",
+   "yields": ["armoured", "outfitted:armour"]
   },
   "buy_torches": {
    "label": "Buying torches", "does": "buy", "cost": "town", "spot": "guild",

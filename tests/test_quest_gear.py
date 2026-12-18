@@ -15,7 +15,7 @@ from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SMITHS
 from py_exodus.hands.town_jobs import ready
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.view import Spot
+from py_exodus.quest.view import Spot, Test, measure
 
 W, A = WeaponType, ArmorType
 HERE = Spot(0, 1, 1)
@@ -107,3 +107,52 @@ def test_kitted_is_when_the_hands_have_nothing_to_do():
         assert view_of(p, HERE).kitted == done, members
         met += done
     assert 200 < met < 3800
+
+
+# --- what the gold buys: the need "outfitted" ----------------------------------------
+
+
+def buys(p):
+    return view_of(p, HERE).buys
+
+
+def rich(p, gold):
+    p.members[0].gold = gold
+    for c in p.members[1:]:
+        c.gold = 0
+    return p
+
+
+@pytest.mark.parametrize(
+    "members, gold, smiths",
+    (
+        ([(FIGHTER, W.DAGGER, A.CLOTH)], 29, ()),
+        ([(FIGHTER, W.DAGGER, A.CLOTH)], 30, ("weapons",)),  # a mace
+        ([(FIGHTER, W.SLING, A.CLOTH)], 194, ()),
+        ([(FIGHTER, W.SLING, A.CLOTH)], 195, ("armour",)),  # leather
+        ([(FIGHTER, W.SLING, A.LEATHER)], 349, ()),  # a sword or an axe is worse than the sling
+        ([(FIGHTER, W.SLING, A.LEATHER)], 350, ("weapons",)),  # a bow
+        ([(WIZARD, W.DAGGER, A.CLOTH)], 9999, ()),  # nothing better for a Wizard
+        ([(CLERIC, W.DAGGER, A.LEATHER)], 30, ("weapons",)),  # a mace
+        ([(CLERIC, W.MACE, A.CHAIN)], 9999, ()),
+        ([(FIGHTER, W.BOW, A.PLATE)], 9999, ()),
+        ([(FIGHTER, W.SWORD, A.CLOTH, W.BOW)], 0, ()),  # what is carried is used first
+    ),
+)
+def test_what_the_gold_buys(members, gold, smiths):
+    assert buys(rich(party(*members), gold)) == frozenset(smiths)
+
+
+@pytest.mark.parametrize("status, kept", ((Status.DEAD, 500), (Status.ASHES, 900)))
+def test_a_raising_is_kept_back_while_someone_is_dead(status, kept):
+    p = party((FIGHTER, W.DAGGER, A.CLOTH), (FIGHTER, W.DAGGER, A.CLOTH))
+    p.members[1].status = status
+    assert buys(rich(p, kept + 29)) == frozenset()
+    assert buys(rich(p, kept + 30)) == {"weapons"}
+    p.members[1].status = Status.GOOD
+    assert buys(rich(p, 30)) == {"weapons"}  # nothing is kept while all live
+
+
+def test_the_need_is_met_when_the_gold_buys_nothing_better():
+    v = view_of(rich(party((FIGHTER, W.DAGGER, A.CLOTH)), 30), HERE)
+    assert not measure(v, Test("outfitted:weapons")) and measure(v, Test("outfitted:armour"))

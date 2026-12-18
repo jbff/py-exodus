@@ -1348,13 +1348,29 @@ def test_lord_british_has_no_counter(p, t, c, full):
 
 
 def test_a_new_party_readies_its_gear_before_anything(p, full):
+    """Then its 600 gold buys better weapons, before armour and before it
+    hunts."""
     v = view_of(batch.build_party(), Spot(0, 44, 20))
-    assert not v.kitted and v.gold
+    assert not v.kitted and v.gold == 600 and v.buys == {"weapons", "armour"}
     e = p.now(v, full)
     assert (e.way, e.spot, e.out) == ("ready", None, True)
     v = replace(outcome(e, v, p.tree, p.costs), members=everyone(v, armed=True, armoured=True).members)
     p.over("done", v, full, 1)
-    assert p.now(v, full).way == "hunt"
+    e = p.now(v, full)
+    assert (e.way, e.need) == ("buy_weapons", "outfitted:weapons")
+    p.over("done", replace(v, buys=frozenset({"armour"})), full, 1)
+    e = p.now(replace(v, buys=frozenset({"armour"})), full)
+    assert (e.way, e.need) == ("buy_armour", "outfitted:armour")
+    p.over("done", replace(v, buys=frozenset()), full, 1)
+    assert p.now(replace(v, buys=frozenset()), full).way == "hunt"
+
+
+def test_food_comes_before_better_gear(p, full):
+    """The smiths' ways pack food: a party that is short of it goes to the
+    grocer first, and buys with what is left."""
+    v = everyone(view(gold=600, food=(30,) * 4, buys=frozenset({"weapons"})), armed=True, armoured=True)
+    assert p.now(v, full).way == "grocer"
+    assert [(e.way, e.need) for e in p.errands] == [("buy_weapons", "outfitted:weapons"), ("grocer", "food")]
 
 
 def test_better_gear_is_readied_before_any_is_bought_or_sold(p, t, full):

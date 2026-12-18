@@ -4,8 +4,10 @@ from __future__ import annotations
 from typing import Any
 
 from py_exodus.constants import ArmorType, Profession, Spell, Transport, WeaponType
-from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, can_ready, can_wear
-from py_exodus.quest.view import CARDS, Member, Spot, View
+from py_exodus.entities.gear import (
+    BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, can_ready, can_wear, smith_prices, to_buy,
+)
+from py_exodus.quest.view import CARDS, Member, Spot, View, kept
 
 # Card and mark slots in a Character, in the game's own order.
 _CARD_SLOTS = ("death", "sol", "moons", "love")  # cards[0..3]
@@ -81,10 +83,11 @@ _GEAR = {
 }
 
 
-def _gear(living: list[Any], smith: str) -> tuple[bool, bool]:
-    """Whether each uses the best there is for them, and whether the smith
-    would buy something that is left once they do. Each takes the best they
-    carry, and then a piece goes to whoever it helps most."""
+def _gear(living: list[Any], smith: str, gold: int) -> tuple[bool, bool, bool]:
+    """Whether each uses the best there is for them, whether the smith would
+    buy something that is left once they do, and whether ``gold`` buys one
+    of them a better piece from him. Each takes the best they carry, and
+    then a piece goes to whoever it helps most."""
     ranking, deals_in, may_use, used, pack = _GEAR[smith]
     bare = type(ranking[0]).NONE
     rank = [*ranking, bare].index
@@ -101,11 +104,21 @@ def _gear(living: list[Any], smith: str) -> tuple[bool, bool]:
             for i, c in enumerate(living) for piece in loose if rank(piece) < rank(best[i]) and may_use(c.profession, piece)
         }  # fmt: skip
         if not helps:
-            return kitted, any(piece in deals_in for piece in loose)
+            return kitted, any(piece in deals_in for piece in loose), better(living, smith, best, gold) is not None
         i, piece = max(helps, key=helps.__getitem__)
         loose.remove(piece)
         loose.append(best[i])
         best[i], kitted = piece, False
+
+
+def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[int, Any] | None:
+    """What ``gold`` buys from the smith, for whom of the living (an index)
+    and which piece: the best that betters what one has (``best``), for the
+    one with the worst. None: it buys nobody anything better."""
+    ranking, _, may_use, _, _ = _GEAR[smith]
+    rank, prices = [*ranking, type(ranking[0]).NONE].index, smith_prices(smith)
+    members = {i: ({p for p in prices if may_use(c.profession, p)}, own) for i, (c, own) in enumerate(zip(living, best))}
+    return to_buy(rank, prices, members, gold)
 
 
 def view_of(
@@ -113,17 +126,20 @@ def view_of(
 ) -> View:
     """``moored``: the party has left a ship where it can go back to it."""
     members = tuple(party.members)
-    gear = {smith: _gear([m for m in members if not m.is_disabled()], smith) for smith in _GEAR}
+    seen = tuple(_member(m) for m in members)
+    living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
+    gear = {smith: _gear(living, smith, gold) for smith in _GEAR}
     return View(
-        members=tuple(_member(m) for m in members),
+        members=seen,
         gold=int(party.gold),
         torches=int(party.torches),
         keys=int(party.keys),
         gems=int(party.gems),
         cards=frozenset(n for n in CARDS if any(m.cards[_CARD_SLOTS.index(n)] > 0 for m in members)),
         ship=moored or party.transport == Transport.SHIP,
-        kitted=all(kitted for kitted, _ in gear.values()),
-        spares=frozenset(smith for smith, (_, spare) in gear.items() if spare),
+        kitted=all(kitted for kitted, _, _ in gear.values()),
+        spares=frozenset(smith for smith, (_, spare, _) in gear.items() if spare),
+        buys=frozenset(smith for smith, (_, _, buys) in gear.items() if buys),
         at=at,
         signals=frozenset(signals),
     )

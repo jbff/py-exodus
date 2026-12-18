@@ -6,17 +6,19 @@ import random
 import pytest
 
 from py_exodus import special_commands
+from py_exodus.assets import AssetManager
 from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.entities.gear import BEST_WEAPONS
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.gear import BEST, hand_on
+from py_exodus.hands.gear import BEST, hand_on, prices
 from py_exodus.hands.go import NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES
 from py_exodus.quest.fill import everything
+from py_exodus.quest.from_game import view_of
 from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot
 from py_exodus.screens.town import TownScreen
@@ -1077,3 +1079,54 @@ def test_the_same_seed_gives_the_same_keys(assets, full):
         return run(play, ordered(full, buy()))
 
     assert game() == game()
+
+
+# --- better gear, with the gold beyond a raising for each of the dead ----------------
+
+
+def better(shop, spot):
+    return Order("buy", f"outfitted:{shop}", spot, 1, shop=shop)
+
+
+def outfitted(play, shop):
+    """What the planner sees once the hands are done: nothing better to buy."""
+    return shop not in view_of(play.party, Spot(0, 0, 0)).buys
+
+
+def test_the_best_piece_the_gold_buys_goes_to_the_worst_off(play, full):
+    """A bow for the Paladin and his dagger; the 50 left buy nothing better."""
+    rich(play, 400, 0, 0, 0)
+    member(play, PALADIN).character.weapon = WeaponType.DAGGER
+    assert not outfitted(play, "weapons")
+    end, keys = run(play, ordered(full, better("weapons", WEAPONS[0])))
+    assert end == Done() and keys.count("t") == 1
+    assert weapons(play) == [WeaponType.BOW, WeaponType.MACE, WeaponType.DAGGER, WeaponType.SLING]
+    assert play.party.gold == 50 and outfitted(play, "weapons")
+
+
+def test_a_raising_is_kept_for_the_dead(play, full):
+    rich(play, 600, 0, 0, 0)
+    member(play, PALADIN).character.weapon = WeaponType.DAGGER
+    member(play, WIZARD).character.status = Status.DEAD
+    end, _ = run(play, ordered(full, better("weapons", WEAPONS[0])))
+    assert end == Done() and weapons(play)[PALADIN] == WeaponType.SLING
+    assert play.party.gold == 540 and outfitted(play, "weapons")
+
+
+def test_better_armour_for_who_may_wear_it(play, full):
+    """Chain for the Cleric in cloth, not for the Paladin in leather; the
+    Wizard may wear nothing better than cloth."""
+    rich(play, 600, 0, 0, 0)
+    end, _ = run(play, ordered(full, better("armour", ARMOUR[0])))
+    assert end == Done() and outfitted(play, "armour") and play.party.gold == 25
+    assert armours(play) == [ArmorType.LEATHER, ArmorType.CHAIN, ArmorType.CLOTH, ArmorType.LEATHER]
+
+
+def test_the_smiths_letters_are_the_pieces():
+    """What the hands ask for at the counter is the piece they mean."""
+    assets = AssetManager()
+    assets.load_definitions()
+    for shop, name in (("weapons", "WEAPON"), ("armour", "ARMOR")):
+        for smith in assets.vendor_classes[name].vendors:
+            if smith.id != "DAWN":
+                assert {i.choice: i.price for i in smith.items} == prices(shop)

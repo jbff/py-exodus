@@ -39,6 +39,8 @@ def test_the_quest_goes_in_this_order(t):
         Ask("risen"),
         Ask("armed"),
         Ask("armoured"),
+        Ask("outfitted:weapons"),
+        Ask("outfitted:armour"),
         Ask("level", 5, "all_but_one"),
         Ask("mark:kings"),
         Ask("exotics"),
@@ -106,7 +108,7 @@ def test_the_gates(t, way, gates):
 def test_setting_out_wants_everything(t):
     w = t.ways["set_out"]
     assert w.knows == ("snake", "invoke", "evocare", "insert", "card_order") and w.yields == ("at_castle",)
-    quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("kitted", "risen", "armed", "armoured", "at_castle") and a != LEVEL_5]
+    quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("kitted", "risen", "armed", "armoured", "outfitted:weapons", "outfitted:armour", "at_castle") and a != LEVEL_5]
     assert list(w.needs) == quest + [Ask("ship")]
     assert w.pack == (ALIVE, Ask("food", 200, "living"))
 

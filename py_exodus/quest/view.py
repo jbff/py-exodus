@@ -53,7 +53,8 @@ class View:
     """``ship``: the party has a ship it can go back to, whether it is aboard
     or has left it moored. ``kitted``: nobody living could use a better piece
     of what the living carry. ``spares``: the smiths, "weapons" or "armour",
-    who would buy something nobody then wants."""
+    who would buy something nobody then wants. ``buys``: the smiths at whom
+    the gold beyond ``kept`` buys one of the living a better piece."""
 
     members: tuple[Member, ...]
     gold: int = 0
@@ -64,6 +65,7 @@ class View:
     ship: bool = False
     kitted: bool = True
     spares: frozenset[str] = frozenset()
+    buys: frozenset[str] = frozenset()
     at: Spot = Spot(0, 0, 0)
     signals: frozenset[str] = frozenset()
     done: frozenset[str] = frozenset()
@@ -143,6 +145,12 @@ def share_gain(view: View) -> int:
 RAISING, RECALL = 500, 900
 
 
+def kept(members: tuple[Member, ...]) -> int:
+    """The gold that is not spent on gear: a raising for each of the dead,
+    a recall for each in ashes. Nothing while all live."""
+    return sum(RECALL if m.ashes else RAISING for m in members if not m.alive)
+
+
 def too_poor(view: View) -> bool:
     """Someone is dead, and there is not the gold to raise any of them."""
     fees = [RECALL if m.ashes else RAISING for m in view.members if not m.alive]
@@ -210,10 +218,12 @@ def _party_value(view: View, name: str) -> int | None:
             if tail not in CARDS:
                 raise KeyError(name)
             return int(tail in view.cards)
+        if head in ("spares", "outfitted") and tail not in SMITHS:
+            raise KeyError(name)
         if head == "spares":
-            if tail not in SMITHS:
-                raise KeyError(name)
             return int(tail in view.spares)
+        if head == "outfitted":  # the gold buys nobody anything better there
+            return int(tail not in view.buys)
         if head == "done":
             return int(tail in view.done)
         if head in ("in_map", "off_map") and tail.isdecimal():  # inside that map, or not

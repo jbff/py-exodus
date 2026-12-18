@@ -2,8 +2,10 @@
 names the kind of gear: "weapons" or "armour"."""
 from __future__ import annotations
 
+from functools import cache
+
 from py_exodus.constants import ArmorType, WeaponType
-from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS
+from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, smith_prices
 from py_exodus.hands.eyes import Member, Sight, letter
 from py_exodus.hands.shops import SMITHS
 
@@ -12,6 +14,15 @@ BEST = {
     "weapons": "".join(letter(WeaponType, piece) for piece in BEST_WEAPONS),
     "armour": "".join(letter(ArmorType, piece) for piece in BEST_ARMORS),
 }
+
+
+_KINDS = {"weapons": WeaponType, "armour": ArmorType}
+
+
+@cache
+def prices(shop: str) -> dict[str, int]:
+    """What every smith of the kind sells, by letter, at its price."""
+    return {letter(_KINDS[shop], piece): price for piece, price in smith_prices(shop).items()}
 
 
 def best(shop: str, pieces: str, allowed: str) -> str:

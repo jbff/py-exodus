@@ -126,12 +126,14 @@ def test_a_hunt_is_given_at_the_towns_gate_with_the_towns_the_book_knows():
 
 
 @pytest.mark.parametrize("seed", range(2))
-def test_a_new_party_readies_its_gear_then_hunts(assets, seed):
+def test_a_new_party_readies_its_gear_then_buys_better_weapons(assets, seed):
+    """Its 600 gold buys better weapons before armour and before the hunt."""
     sm, _ = opening(assets, seed)
     player = Player(assets, everything())
     given = gives(player)
     play(sm, player, 300)
-    assert [order.does for order, _ in given[:2]] == ["ready", "hunt"], player.choices[:2]
+    assert [order.does for order, _ in given[:2]] == ["ready", "buy"], player.choices[:2]
+    assert (given[1][0].shop, given[1][0].need) == ("weapons", "outfitted:weapons")
     assert player.choices[0].result == "done" and player.choices[0].turn == 0
     assert player.choices[0].view["kitted"] is False
     assert "hunting" in player.why().lower() or player.why()

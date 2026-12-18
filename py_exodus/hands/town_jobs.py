@@ -7,7 +7,8 @@ from functools import partial
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.gear import best_of, hand_on
+from py_exodus.entities.gear import to_buy
+from py_exodus.hands.gear import BEST, best_of, hand_on, prices
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, attempt, forget_served
 from py_exodus.hands.route import find
@@ -96,12 +97,32 @@ def _buy_gear(order: Order, sight: Sight, chart: Chart) -> Next:
     return visit(order, sight, chart, wearer, smith.price, asked, f"{order.shop} for {wearer}")
 
 
+def _buy_better(order: Order, sight: Sight, chart: Chart) -> Next:
+    """The best piece the gold buys, beyond a raising for each of the dead,
+    for whom it betters most; each uses their best first. Done: the gold
+    buys nobody anything better."""
+    better = _use_best(order, sight.living, order.shop)
+    if better:
+        return better
+    smith, rank, sold = SMITHS[order.shop], (BEST[order.shop] + "a").index, prices(order.shop)
+    kept = sum(s.price for m in sight.members for s in SERVICES["healer", "alive"] if s.lack(m, 0))
+    members = {i: (smith.allowed(m), best_of(order.shop, m)) for i, m in sight.living.items()}
+    pick = to_buy(rank, sold, members, _gold(sight) - kept)
+    if pick is None:
+        return Done()
+    who, piece = pick
+    asked = ("shop:list", "n"), ("shop:buy_sell", "b"), ("shop:item", piece)
+    return visit(order, sight, chart, who, sold[piece], asked, f"{piece} for {who}")
+
+
 _BUYING = {
     ("grocer", "food"): _buy_food,
     ("grocer", "rations"): _buy_rations,
     **dict.fromkeys(SUPPLIES, _buy_supplies),
     ("weapons", "armed"): _buy_gear,
     ("armour", "armoured"): _buy_gear,
+    ("weapons", "outfitted:weapons"): _buy_better,
+    ("armour", "outfitted:armour"): _buy_better,
 }
 
 

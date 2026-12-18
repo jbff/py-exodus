@@ -601,6 +601,7 @@ def test_what_is_over_is_not_interrupted():
     """A hunt whose last fight poisoned someone was "interrupted", and the
     party went back to it afterwards, to do nothing: two hunts at one step."""
     g = kitted_game(0)
+    g.party.gold = 20  # too little for a better piece (a mace is 30): it hunts
     e = g.planner.now(g.view(), g.book)
     assert e.way == "hunt"
     g.at = e.spot
