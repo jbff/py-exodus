@@ -10,8 +10,8 @@ each errand and the hands carry it out: it readies its gear, hunts, eats,
 heals and goes to Lord British for its levels. The game ends when all but one
 of the living are at the level (5), when the party is dead, or after 40,000
 turns. The panel's Goal is the planner's sentence; the terminal has a line an
-errand (the turn it began, the levels and gold as it ended, why, where, and
-how it ended), and at the end the party's state.
+errand (the turn it began, why, where, how it ended, and the levels and gold
+after it), and at the end the party's state.
 
 ``--headless`` prints a line a game, then the totals. A seed plays the same
 game in the window and without it. Nothing is saved. Esc closes the window;
@@ -27,7 +27,6 @@ import os
 import random
 import statistics
 import sys
-import tempfile
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -35,13 +34,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
-os.environ["PY_EXODUS_SAVE_DIR"] = tempfile.mkdtemp(prefix="py-exodus-")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# First: it points PY_EXODUS_SAVE_DIR at a new temp folder, before the game
+# is imported. Nothing is saved to the user's own.
+import watch_hands  # noqa: E402, I001
 import pygame  # noqa: E402
-import watch_hands  # noqa: E402
 
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager  # noqa: E402
 from py_exodus.autoplay.batch import build_party  # noqa: E402
@@ -54,7 +53,9 @@ from py_exodus.state_machine import StateMachine  # noqa: E402
 
 FRAME = 1 / 60
 TURNS = 40_000  # a game's most
-STILL = 60 * 60 * 10  # frames without a key (ten minutes of the game's time): stuck
+#: Frames without a key (ten minutes of the game's time): the game ends as
+#: "neither", stuck. A watcher's guard; it has never happened.
+STILL = 60 * 60 * 10
 ENDS = ("reached", "dead", "neither")
 HURTING_TRAPS = ("ACID TRAP!", "BOMB TRAP!")  # a chest's, as the game says them
 SHOOTERS = OverworldScreen.LW_SHOOTERS  # they fire at the party on the surface
@@ -148,28 +149,33 @@ class _Deaths:
             self._place = sm.screen_stack[-1]
 
     def _cause(self, m: Any, i: int, sm: Any) -> str:
+        """The game's own words first; a shot is silent."""
         screen = sm.screen_stack[-1] if hasattr(sm.screen_stack[-1], "text_log") else self._place
         log = getattr(screen, "text_log", None)
-        said = [line.strip() for line in (log.lines[-2:] if log else [])]
-        trap = next((line for line in reversed(said) if line in HURTING_TRAPS), None)
+        said = [line.strip() for line in (log.lines[-4:] if log else [])]
+        trap = next((line for line in reversed(said[-2:]) if line in HURTING_TRAPS), None)
         if trap:
             return trap.rstrip("!").lower()
+        if said[-1:] == ["GET CHEST!"]:  # the trap's line is lost when it ends the game
+            return "a chest's trap"
+        if m.food <= 0 and "STARVING!" in said:
+            return "hunger"
+        if self._poisoned[i] and "POISON!" in said:
+            return "poison"
         shooters = {
             str(c.get("tile_name", "")).lower() for c in getattr(screen, "creatures", ())
-            if str(c.get("tile_name", "")).lower() in SHOOTERS and _near(c, self.party)
+            if str(c.get("tile_name", "")).lower() in SHOOTERS and _in_reach(c, self.party)
         }  # fmt: skip
         if shooters:
             return f"shot by a {' or a '.join(sorted(shooters))}"
-        if m.food <= 0:
-            return "hunger"
-        if self._poisoned[i]:
-            return "poison"
         return f"outside a fight ({said[-1].lower() if said else 'nothing said'})"
 
 
-def _near(c: dict, party: Any) -> bool:
-    """In the view a shot comes from (the overworld's own test)."""
-    return abs(c["x"] - party.x) <= 5 and abs(c["y"] - party.y) <= 5
+def _in_reach(c: dict, party: Any) -> bool:
+    """A shot flies straight or on the diagonal, three squares at most (the
+    overworld's ``_lw_monster_shoot``)."""
+    dx, dy = abs(party.x - c["x"]), abs(party.y - c["y"])
+    return max(dx, dy) <= 3 and (dx == 0 or dy == 0 or dx == dy)
 
 
 def place(c: Choice) -> str:
@@ -180,8 +186,8 @@ def place(c: Choice) -> str:
 
 def errand_line(c: Choice, party: Any) -> str:
     levels = "/".join(str(m.level) for m in party.members)
-    return (f"  turn {c.turn:>6,}  levels {levels}  gold {party.gold:>5}  "
-            f"{c.why}; {place(c)}: {c.result}, {c.keys} keys")
+    return (f"  turn {c.turn:>6,}  {c.why}; {place(c)}: {c.result}, {c.keys} keys"
+            f"  (after: levels {levels}, gold {party.gold})")
 
 
 def line(game: Game) -> str:

@@ -6,6 +6,7 @@ import random
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -439,6 +440,31 @@ def test_the_totals_add_up(assets, watch, short_game):
     shares = [line for line in out if line.startswith("  ") and line.rstrip().endswith(")") and "%" in line]
     assert sum(int(line.rsplit("(", 1)[1].rstrip(")").replace(",", "")) for line in shares) == len(failed)
     assert all(watch.line(g).startswith(f"seed {g.seed:>3}: {g.end}") for g in games)
+
+
+@pytest.mark.parametrize("words, food, poisoned, pirate, cause", [
+    (["Pass", "STARVING!"], 0, False, (2, 2), "hunger"),  # the game's word, though a pirate is in reach
+    (["Pass", "POISON!"], 40, True, (0, 3), "poison"),
+    (["Pass"], 40, False, (3, 0), "shot by a pirate"),
+    (["Pass"], 40, False, (-2, -2), "shot by a pirate"),
+    (["Pass"], 40, False, (2, 1), "outside a fight (pass)"),  # no shot flies there
+    (["Pass"], 40, False, (4, 4), "outside a fight (pass)"),  # out of reach
+    (["GET CHEST!", "BOMB TRAP!"], 40, False, (1, 1), "bomb trap"),
+    (["Pass", "GET CHEST!"], 40, False, None, "a chest's trap"),
+])
+def test_what_killed_a_member_outside_a_fight(watch, words, food, poisoned, pirate, cause):
+    party = build_party()
+    member = party.members[0]
+    deaths = watch._Deaths(party)
+    member.food = food
+    member.character.status = Status.POISONED if poisoned else Status.GOOD
+    pirates = [{"tile_name": "pirate", "x": party.x + pirate[0], "y": party.y + pirate[1]}] if pirate else []
+    screen = SimpleNamespace(text_log=SimpleNamespace(lines=words), creatures=pirates)
+    sm = SimpleNamespace(screen_stack=[screen])
+    deaths.look(sm)
+    member.character.status, member.character.hp = Status.DEAD, 0
+    deaths.look(sm)
+    assert deaths.causes == [cause]
 
 
 def test_watching_writes_nothing_to_the_users_saves(tmp_path):
