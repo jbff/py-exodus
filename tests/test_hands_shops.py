@@ -7,6 +7,7 @@ import pytest
 
 from py_exodus import special_commands
 from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.entities.gear import BEST_WEAPONS
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -645,12 +646,12 @@ def test_from_sosaria_to_all_spares_sold(play, full, shop, spot):
     pack(play, WIZARD, SWORD=1, CHAIN=1)
     end, _ = run(play, ordered(full, sell(shop, spot)))
     assert end == Done()
-    if shop == "weapons":  # the Thief has the sword, and the sling is left
-        assert weapons(play)[THIEF] == WeaponType.SWORD and packs(play) == {"CLOTH": 2, "CHAIN": 1}
+    if shop == "weapons":  # the Thief keeps the sling, and the sword is left
+        assert weapons(play)[THIEF] == WeaponType.SLING and packs(play) == {"CLOTH": 2, "CHAIN": 1}
     else:  # the Cleric has the chain, and her cloth is left
         assert armours(play)[CLERIC] == ArmorType.CHAIN
         assert packs(play) == {"DAGGER": 2, "MACE": 1, "SWORD": 1}
-    assert play.party.gold == {"weapons": 5 + 5 + 30 + 60, "armour": 75 * 3}[shop]
+    assert play.party.gold == {"weapons": 5 + 5 + 30 + 200, "armour": 75 * 3}[shop]
 
 
 def test_the_sword_is_readied_and_the_dagger_sold(play, full):
@@ -686,14 +687,15 @@ def test_the_purse_is_too_full_to_sell(play, full):
 
 
 def test_everyone_uses_their_best(play, full):
-    """What their class may not use, the Wizard and the Cleric hand on."""
+    """Nobody takes the swords: the Thief keeps the sling, which ranks above
+    them, and the Paladin has a two-handed one."""
     bare(play, CLERIC)
     pack(play, PALADIN, SWORD_2H=1, PLATE=1)
     pack(play, CLERIC, MACE=1, DAGGER=1, SWORD=1, CHAIN=1, PLATE=1)
     pack(play, WIZARD, SWORD=1, LEATHER=1)
     end, keys = run(play, ordered(full, ready()))
-    assert end == Done() and "".join(keys) == "r1h" + "r2c" + "h14wg" + "r4g" + "w1e" + "w2d"
-    assert weapons(play) == [WeaponType.SWORD_2H, WeaponType.MACE, WeaponType.DAGGER, WeaponType.SWORD]
+    assert end == Done() and "".join(keys) == "r1h" + "r2c" + "w1e" + "w2d"
+    assert weapons(play) == [WeaponType.SWORD_2H, WeaponType.MACE, WeaponType.DAGGER, WeaponType.SLING]
     assert armours(play) == [ArmorType.PLATE, ArmorType.CHAIN, ArmorType.CLOTH, ArmorType.LEATHER]
     assert run(play, ordered(full, ready())) == (Done(), [])
 
@@ -709,12 +711,21 @@ def all_ready(play, full):
 
 
 def test_the_bows_are_best():
-    assert BEST == {"weapons": "njfpomlkihgedcb", "armour": "hgfedcb"}
+    assert BEST == {"weapons": "njfpdomlkihgecb", "armour": "hgfedcb"}
+
+
+def test_the_sling_is_after_the_bows_and_before_every_sword():
+    """It strikes from afar, as a bow does (user, 2026-12-18)."""
+    sling, W = BEST_WEAPONS.index(WeaponType.SLING), WeaponType
+    assert sling == BEST_WEAPONS.index(W.EXOTIC) + 1
+    melee = (W.SWORD_P4, W.AXE_P4, W.GLOVES, W.SWORD_P2, W.AXE_P2, W.SWORD_2H, W.SWORD, W.AXE, W.MACE)
+    assert all(sling < BEST_WEAPONS.index(w) for w in melee)
 
 
 def test_a_thief_keeps_the_bow_though_a_sword_is_there(play, full):
+    """And the sling it frees goes to the Paladin, above his own weapon."""
     pack(play, THIEF, BOW=1, SWORD=1)
-    assert all_ready(play, full) == "r4f" and packs(play) == {"SLING": 1, "SWORD": 1}
+    assert all_ready(play, full) == "r4f" + "h41wd" + "r1d" and packs(play) == {"SWORD": 1}
 
 
 def test_a_wizards_sword_goes_to_the_paladin_and_his_dagger_on(play, full):

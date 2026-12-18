@@ -74,12 +74,16 @@ RANGED_WEAPONS: frozenset[WeaponType] = frozenset(
 LOST_WHEN_THROWN: frozenset[WeaponType] = frozenset({WeaponType.DAGGER})
 MISSILE_RANGE = 16
 
-#: The best first. A bow strikes from afar, so every bow comes before the rest.
+#: The best first. A bow strikes from afar, so every bow comes before the
+#: rest; the sling too, for the same reason, before every sword and axe (user,
+#: 2026-12-18). A Thief, a Fighter, a Paladin, a Barbarian, a Lark and a
+#: Ranger may ready one.
 BEST_WEAPONS: tuple[WeaponType, ...] = (
     WeaponType.BOW_P4,
     WeaponType.BOW_P2,
     WeaponType.BOW,
     WeaponType.EXOTIC,
+    WeaponType.SLING,
     WeaponType.SWORD_P4,
     WeaponType.AXE_P4,
     WeaponType.GLOVES,
@@ -88,7 +92,6 @@ BEST_WEAPONS: tuple[WeaponType, ...] = (
     WeaponType.SWORD_2H,
     WeaponType.SWORD,
     WeaponType.AXE,
-    WeaponType.SLING,
     WeaponType.MACE,
     WeaponType.DAGGER,
 )
