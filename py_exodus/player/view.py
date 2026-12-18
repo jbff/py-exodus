@@ -11,11 +11,12 @@ from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import Spot, View
 
 
-def view(sight: Sight, party: Any, chart: Chart | None = None) -> View:
+def view(sight: Sight, party: Any, chart: Chart | None = None, *, pinned: bool = False) -> View:
     """Where the party is comes from the picture; the rest from the party.
-    The one signal on yet: ``under_fire``, on Sosaria within the reach of a
-    shot from a pirate or a dragon in sight, or from water out of
-    sight the chart knows of (fire.py)."""
+    The signals: ``under_fire``, on Sosaria within the reach of a shot from
+    a pirate or a dragon in sight, or from water out of sight the chart
+    knows of (fire.py); and ``pinned``, given by whoever heard the hands
+    answer that every way on goes through such a reach."""
     fire = sight.place == "surface" and in_reach(sight, (sight.x, sight.y), chart)
-    signals = frozenset({"under_fire"} if fire else ())
+    signals = frozenset({"under_fire"} if fire else ()) | frozenset({"pinned"} if pinned else ())
     return view_of(party, Spot(sight.map_id, sight.x, sight.y, sight.level), signals)

@@ -19,11 +19,34 @@ from __future__ import annotations
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.screens.overworld import OverworldScreen
+from py_exodus.world.chests import c64_bomb_damage
 from py_exodus.world.field_of_view import SIGHT_BLOCKERS
 
 SHOOTERS = frozenset(OverworldScreen.LW_SHOOTERS)
 BLOCKERS = frozenset(OverworldScreen.LW_SHOT_BLOCKERS)
 REACH = 3  # squares a shot flies
+
+
+class _Roll:
+    def __init__(self, n: int) -> None:
+        self.n = n
+
+    def randint(self, a: int, b: int) -> int:
+        return self.n
+
+
+#: The most a shot takes from each living member (the C64 bomb), and a
+#: shooter fires half its turns.
+SHOT_MOST = max(c64_bomb_damage(0, _Roll(n)) for n in range(256))
+
+
+def kills(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -> bool:
+    """Whether the shots of walking ``route`` could kill one of the living:
+    a turn for each square of it in reach, a hit half of them, each the most
+    a shot takes."""
+    turns = sum(in_reach(sight, at, chart) for at in route)
+    worst = (turns + 1) // 2 * SHOT_MOST
+    return any(m.hp <= worst for m in sight.living.values())
 
 
 def in_reach(sight: Sight, square: Square, chart: Chart | None = None) -> bool:

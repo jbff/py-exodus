@@ -12,6 +12,9 @@ Its rules, and there are no others:
   before the errand has failed. That count is kept beside the order.
 - After ``Done`` the need is looked at again by the planner's own test. If it
   is unmet and nothing changed, the errand has failed.
+- "Under fire", every way on through a shot's reach, is the signal
+  ``pinned`` in the view the planner is told the end with. An errand the
+  planner keeps (an emergency interrupted it) keeps its order.
 - What the hands can't do yet is closed to the planner (orders.py).
 - A fight, the Book and a closing screen are the hands' business.
 
@@ -43,6 +46,7 @@ PASSING = (
     Failed("no headway"),
 )  # what may be gone at the next try
 MAPS = ("surface", "town", "dungeon")  # where the planner is asked
+PINNED = Failed("under fire")  # the hands' answer that is the signal
 
 
 @dataclass(frozen=True)
@@ -139,7 +143,8 @@ class Player:
         if out is None:
             way = self.planner.tree.ways[errand.way]
             numbers = _numbers(self._view(sm, sight))
-            order = order_for(errand, way, self.planner.tree, self.book)
+            waiting = self.planner.errands[: next(i for i, e in enumerate(self.planner.errands) if e is errand)]
+            order = order_for(errand, way, self.planner.tree, self.book, waiting)
             out = _Out(errand, order, sight.turn, self.planner.why(), numbers, sight.map_id)
             self._outs.append(out)
         self._give(out)
@@ -155,7 +160,7 @@ class Player:
             self._give(out)
             return
         sight = look(sm)
-        now = self._view(sm, sight)
+        now = view(sight, _party(sm), self.chart, pinned=answer == PINNED)
         result = "done" if answer == Done() else f"failed: {answer.why}"
         if answer == Done() and self._unmet(out.errand, now) and _same(out.view, _numbers(now)):
             result = "failed: nothing changed"
@@ -164,6 +169,9 @@ class Player:
         if sight.over:
             return
         self.planner.over("done" if result == "done" else "failed", now, self.book, 0)
+        if any(out.errand is e for e in self.planner.errands):  # it waits, and keeps its order
+            out.keys = 0  # those are written down
+            self._outs.append(out)
         if sight.place in MAPS:
             self._ask(sm, sight)
 

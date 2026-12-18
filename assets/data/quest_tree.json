@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), and \"sanctu\", \"alcort\" and \"surmandum\", the magic those spells take. \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), and \"sanctu\", \"alcort\" and \"surmandum\", the magic those spells take. \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way. A way that goes \"toward\" is done toward the place of the errand it serves.",
  "root": "win",
  "starving": 25,
  "near_death": 25,
@@ -373,14 +373,14 @@
    "label": "Stepping out of reach", "short": "Leaving cannon range", "does": "step_out", "cost": "step"
   },
   "engage": {
-   "label": "Attacking", "does": "engage", "cost": "fight",
+   "label": "Attacking", "short": "Attacking a shooter", "does": "engage", "cost": "fight",
    "pack": [["hp", 70, "living"]]
   },
   "leave": {
    "label": "Leaving the dungeon", "does": "leave", "cost": "leave"
   },
   "walk_through": {
-   "label": "Pushing through", "does": "walk_through", "cost": "step"
+   "label": "Pushing through", "short": "Through cannon range", "does": "walk_through", "cost": "step", "toward": true
   },
   "wait": {
    "label": "Waiting for a way out", "does": "wait", "cost": "wait"

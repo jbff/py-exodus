@@ -33,11 +33,14 @@ class Go:
 
     ``goals`` may be changed on the way, for one that moves. That gives it no
     new patience. With ``meet`` it waits at the goal for someone, as long as
-    it may go without headway; whoever asks sees them come."""
+    it may go without headway; whoever asks sees them come. With
+    ``through`` it may go through a shot's reach, as it does when it stands
+    in one: as little as it can."""
 
     def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
         self.goals = goals
         self.meet = meet
+        self.through = False
         self._map_id = map_id
         self._route: tuple[Square, ...] = ()  # the squares still to walk
         self._met: set[Square] = set()  # where people stood when a route was chosen
@@ -67,7 +70,7 @@ class Go:
         fire = under_fire(sight, chart)
         # No route yet, or off it, or at a door, or into a shot's reach: is
         # there still no other way, and a key?
-        into_fire = here not in fire and self._route[:1] and self._route[0] in fire
+        into_fire = here not in fire and not self.through and self._route[:1] and self._route[0] in fire
         if not self._key(chart, here) or chart.locked(self._map_id, *self._route[0]) or into_fire:
             way = self._way(sight, chart, here, people, fire)
             # With no way past the people, or only a long one, go up to them:
@@ -140,7 +143,7 @@ class Go:
             for f in sight.figures if f.hostile
             for dx, dy in AROUND
         } | fire
-        shut = frozenset() if here in fire else fire
+        shut = frozenset() if here in fire or self.through else fire
         keys = sum(m.keys for m in sight.members)
         look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, keys=keys)
         route = look_for(blocked=blocked | shut)

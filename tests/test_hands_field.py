@@ -597,3 +597,59 @@ def test_what_they_cannot_do(play, full, order):
 def test_an_order_for_where_the_party_stands_is_saved_and_loaded():
     order = rest("heal_mp", 20)
     assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
+
+
+# --- pinned: walking through a reach, and fighting the shooter -----------------
+
+
+ISLE_PIRATE = ("pirate", 52, 38)
+
+
+def through(spot):
+    return Order("walk_through", "pinned", Spot(0, *spot))
+
+
+def health(play, *hp):
+    """As the walk begins: monsters() gives everyone 1000."""
+    def set_them(n):
+        if n == 0:
+            for m, points in zip(play.party.members, hp):
+                m.max_hp, m.hp = 150, points
+    return set_them
+
+
+def test_through_a_reach_that_bars_every_other_way(play, full):
+    """The isle's only way north lies in the pirate's reach: a fresh party
+    (150 each) takes the shots of a short walk and gets there."""
+    at(play, 53, 41)
+    end, keys, _ = outing(play, full, ISLE_PIRATE, order=through((53, 39)), before_each=health(play, *(150,) * 4))
+    assert end == Done() and keys and (play.party.x, play.party.y) == (53, 39)
+
+
+def test_not_through_shots_that_could_kill(play, full):
+    """Half the turns in reach a hit, each up to 85: a member at 80 would not
+    live through one."""
+    at(play, 53, 41)
+    end, keys, _ = outing(play, full, ISLE_PIRATE, order=through((53, 39)), before_each=health(play, 150, 150, 80, 150))
+    assert (end, keys) == (Failed("would kill"), [])
+
+
+def test_nothing_to_walk_through_where_no_reach_bars_the_way(play, full):
+    at(play, 44, 21)
+    end, keys, _ = outing(play, full, order=through((42, 21)))
+    assert (end, keys) == (Failed("no reach on the way"), [])
+    end, keys, _ = outing(play, full, order=through((44, 21)))
+    assert (end, keys) == (Failed("no reach on the way"), [])
+
+
+def test_the_pirate_is_fought(play, full):
+    """The party goes beside the ship, through its reach, and attacks it."""
+    at(play, 53, 41)
+    end, keys, _ = outing(play, full, ISLE_PIRATE, order=Order("engage", "pinned", None))
+    assert end == Done() and keys
+
+
+def test_nobody_to_fight(play, full):
+    at(play, 44, 21)
+    end, keys, _ = outing(play, full, order=Order("engage", "pinned", None))
+    assert (end, keys) == (Failed("nobody to fight"), [])

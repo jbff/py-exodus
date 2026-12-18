@@ -283,7 +283,7 @@ def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     for m in game.party.members:
         m.hp = m.max_hp // 5
     real = player_module.view
-    monkeypatch.setattr(player_module, "view", lambda sight, p, chart=None: _with_spares(real(sight, p, chart)))
+    monkeypatch.setattr(player_module, "view", lambda sight, p, chart=None, **how: _with_spares(real(sight, p, chart, **how)))
     player = Player(assets, everything())
     play(game.sm, player, 300, limit=20000)
     sales = [c for c in player.choices if c.way.startswith("sell")]

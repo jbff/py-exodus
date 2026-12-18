@@ -132,7 +132,9 @@ class Planner:
                 self._go_on()
 
     def over(self, result: str, view: View, book: Book, steps: int) -> None:
-        """The errand being done has ended, ``steps`` after the last tick."""
+        """The errand being done has ended, ``steps`` after the last tick. One
+        that failed as a signal came was interrupted by its emergency: it
+        waits."""
         if result not in ("done", "failed"):
             raise ValueError(f"an errand ends done or failed, not {result!r}")
         if not self.errands:
@@ -141,7 +143,8 @@ class Planner:
         self.tick(steps)
         if result == "failed":
             self.tick(int(not self.errands[-1].spent))  # one at least, or what rests might rest for ever
-            self._fail()
+            if not self._alarm(signalled=True):
+                self._fail()
         else:
             self.errands.pop()
 
@@ -185,13 +188,15 @@ class Planner:
         self._rests = {(way, _spot(spot), stood): tuple(rest) for way, spot, stood, *rest in d["resting"]}
 
     # --- the stack of errands ---
-    def _alarm(self) -> bool:
+    def _alarm(self, signalled: bool = False) -> bool:
         """Serve the highest emergency set off, if it is above the one being
-        served and something can be done about it."""
+        served and something can be done about it; ``signalled``: of those a
+        signal sets off."""
         for emergency in self.tree.emergencies:
             if self._served and emergency is self._served[-1][0]:
                 return False
-            plan = self._relief(emergency) if self._set_off(emergency) else None
+            heard = emergency.signal or not signalled
+            plan = self._relief(emergency) if heard and self._set_off(emergency) else None
             if plan:
                 left = self.errands[-1] if self.errands else None
                 if left and left.inside is None and self._view.at.map_id != SOSARIA:

@@ -1575,10 +1575,10 @@ class Capped(Planner):
         self.passes = 0
         return super().now(view, book)
 
-    def _alarm(self):
+    def _alarm(self, signalled=False):
         self.passes += 1
         assert self.passes < 60, [e.way for e in self.errands]
-        return super()._alarm()
+        return super()._alarm(signalled)
 
 
 @pytest.mark.parametrize("gold, food", [(160, 90), (180, 90), (220, 60), (240, 60), (260, 60), (280, 60)])
@@ -1992,3 +1992,20 @@ def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, fu
     won = replace(v, done=frozenset(("win",)))
     assert p.now(won, full) is None
     assert p.why() == "" and p.errands == []
+
+
+def test_an_errand_that_fails_as_an_emergency_sets_in_waits_for_it(p, full):
+    """The hands' "every way on is under fire" is the signal pinned: the hunt
+    is interrupted, not rested, and the party then goes back to the same
+    hunt. A failure with nothing
+    set off rests it as before."""
+    v = everyone(view(at=Spot(0, 34, 16), gold=0), armed=True, armoured=True)
+    hunt = p.now(v, full)
+    assert hunt.way == "hunt" and hunt.spot
+    p.over("failed", replace(v, signals=frozenset({"pinned"})), full, 0)
+    through = p.now(v, full)
+    assert (through.way, through.emergency) == ("walk_through", "pinned") and hunt in p.errands
+    p.over("done", v, full, 5)
+    assert p.now(v, full) is hunt
+    p.over("failed", v, full, 0)
+    assert hunt not in p.errands

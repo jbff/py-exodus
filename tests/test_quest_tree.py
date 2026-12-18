@@ -640,6 +640,8 @@ def _set(*keys, value):
         (_set("ways", "pay_heal", "each", value=2), "pay_heal.*each"),
         (_set("ways", "grocer", "stock", value="150"), "grocer.*stock"),
         (_set("ways", "grocer", "reserve", value="500"), "grocer.*reserve"),
+        (_set("ways", "grocer", "toward", value=True), "grocer.*toward"),
+        (_set("ways", "walk_through", "toward", value=1), "walk_through.*toward"),
         (_set("ways", "buy_keys", "reserve", value=500), "buy_keys.*reserve"),
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
@@ -775,3 +777,13 @@ def test_the_spare_is_a_whole_number(t, slip):
     assert t.needs["rations"].spare == 10 and t.needs["food"].spare == 0
     with pytest.raises(ValueError, match="rations: 'spare' is a whole number"):
         slip(_set("needs", "rations", "spare", value=0.1))
+
+
+def test_pinned_is_met_by_pushing_through_or_a_fight(t):
+    """Never by waiting: a pirate never leaves. Pushing through goes toward
+    the place of the errand it serves; the fight wants the party fit."""
+    pinned = next(e for e in t.emergencies if e.id == "pinned")
+    assert (pinned.signal, pinned.ways) == ("pinned", ("walk_through", "engage"))
+    walk, fight = t.ways["walk_through"], t.ways["engage"]
+    assert walk.toward and walk.spot is None and not walk.pack
+    assert fight.pack == (Ask("hp", 70, "living"),)

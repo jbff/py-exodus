@@ -53,6 +53,7 @@ class Walk:
     map_id: int
     goals: tuple[Square, ...]
     meet: bool = False  # wait there for someone
+    through: bool = False  # through a shot's reach, as little as it can, where no other way is
 
 
 Next = Walk | Do | Done | Failed

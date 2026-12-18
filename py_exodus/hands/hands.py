@@ -149,7 +149,7 @@ class Hands:
         trip = part.map_id, bool(self._dropped)
         if trip != self._trip or self._go is None:
             self._trip, self._go = trip, Go(part.goals, part.map_id)
-        self._go.goals, self._go.meet = part.goals, part.meet  # people move
+        self._go.goals, self._go.meet, self._go.through = part.goals, part.meet, part.through  # people move
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
