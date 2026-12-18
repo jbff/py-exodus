@@ -133,23 +133,34 @@ def test_a_new_party_readies_its_gear_then_hunts(assets, seed):
     assert "hunting" in player.why().lower() or player.why()
 
 
-@pytest.mark.parametrize("sentence, said, why", [
-    ("Hunting near a town, to earn gold, to keep from starving, for experience, for a higher level",
-     [("Need", "Earn gold"), ("Why", "Keep from starving › Experience › Higher level"), ("Now", "Hunting near town")],
-     "Higher level. Now: hunting near a town"),
-    ("Hunting near a town, for experience, for a higher level",
-     [("Need", "Experience"), ("Why", "Higher level"), ("Now", "Hunting near town")],
-     "Higher level. Now: hunting near a town"),
-    ("Walking to the fountain, to heal, for the Mark of Fire",
-     [("Need", "Heal"), ("Why", "Mark of Fire"), ("Now", "Walking to fountain")], "Mark of Fire. Now: walking to the fountain"),
-    ("", [("Need", ""), ("Why", ""), ("Now", "")], ""),
+@pytest.mark.parametrize("way, reasons, said", [
+    # "Paying a healer, to cure poison, to keep someone alive, to stop the
+    # poison, for experience, for a higher level"
+    ("pay_cure", ["cured", "dying", "poisoned", "experience", "level"],
+     [("Goal", "Higher level"), ("Problem", "Someone dying › Poisoned", "alarm"), ("Need", "Cure"),
+      ("Now", "Paying a healer")]),
+    # "Hunting near a town, to earn gold, to raise the dead, for experience, for a higher level"
+    ("hunt", ["gold", "death", "experience", "level"],
+     [("Goal", "Higher level"), ("Problem", "Someone dead", "alarm"), ("Need", "Gold"), ("Now", "Hunting near town")]),
+    ("hunt", ["experience", "level"], [("Goal", "Higher level"), ("Need", "Experience"), ("Now", "Hunting near town")]),
+    # The emergency is the need: no problem row. Poison shows once.
+    ("step_out", ["under_fire", "level"], [("Goal", "Higher level"), ("Need", "Safety"), ("Now", "Leaving cannon range")]),
+    ("pay_cure", ["cured", "poisoned_in_castle", "poisoned", "win"],
+     [("Goal", "Fall of Exodus"), ("Problem", "Poisoned", "alarm"), ("Need", "Cure"), ("Now", "Paying a healer")]),
 ])
-def test_the_panel_has_the_need_why_and_now(assets, sentence, said, why):
-    """The planner's sentence is "<way>, <reason>, ..., <goal>". The user
-    (2026-12-18): Need, Why, Now, in short words."""
+def test_the_panel_has_goal_problem_need_and_now(assets, way, reasons, said):
+    """The user (2026-12-18): from the least changing to the most, in short
+    words; the tree's ``short`` and ``state`` where it has them."""
     player = Player(assets, everything())
-    player.planner.why = lambda: sentence
-    assert (player.said(), player.why()) == (said, why)
+    t = player.planner.tree
+    nodes = {**t.needs, **{e.id: e for e in t.emergencies}}
+    player.planner.reasons = lambda: [nodes[r] for r in reasons]
+    player.planner.errands = [Errand(way=way, need=reasons[0], spot=None, steps=0)]
+    assert player.said() == said
+
+
+def test_the_panel_before_any_errand(assets):
+    assert Player(assets, everything()).said() == [("Goal", ""), ("Need", ""), ("Now", "")]
 
 
 def test_the_same_seed_presses_the_same_keys(assets):

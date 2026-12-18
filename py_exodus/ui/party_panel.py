@@ -652,10 +652,11 @@ class PartyPanel:
             fl.key_hint(f_small, f_body, "F8", "One Goal")
             fl.newline()
             fl.key_hint(f_small, f_body, "TAB", "Auto-Combat")
-        elif getattr(subgoal, "rows", None):  # its own three rows: (label, text)
-            for (label, text), (font, colour) in zip(subgoal.rows, ((f_bold, GOLDEN), (f_body, DIM), (f_bold, WHITE))):
+        elif getattr(subgoal, "rows", None):  # its own rows, four at most: (label, text[, "alarm"])
+            for i, (label, text, *style) in enumerate(subgoal.rows[: self.AUTOPLAY_ROWS - 1]):
+                colour = HP_RED if style == ["alarm"] else GOLDEN if i == 0 else WHITE
                 fl.text(f_body, label, LABEL, tight=True)
-                fl.text_clip(font, text or "—", colour if text else FAINT)
+                fl.text_clip(f_bold, text or "—", colour if text else FAINT)
                 fl.newline()
         else:
             fl.text(f_body, "Goal", LABEL, tight=True)

@@ -40,6 +40,7 @@ class Need:
     counted: str | None = None
     piece: int = 1
     spare: int = 0  # percent bought beyond the bar, to be eaten on the way
+    short: str | None = None  # for the panel, where the label is too long
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class Way:
     stock: int | None = None
     reserve: int = 0  # gold it leaves in the purse when it buys on
     each: bool = False  # one outing does, at its price for every member short
+    short: str | None = None  # for the panel, where the label is too long
 
     @property
     def counter(self) -> bool:
@@ -82,6 +84,8 @@ class Emergency:
     need: str | None = None  # what it wants, if that is a need
     ways: tuple[str, ...] = ()  # its own, or some of the need's; none: all of those
     needs: tuple[Ask, ...] = ()  # gates
+    state: str | None = None  # for the panel: the party's plight, "Poisoned"
+    short: str | None = None  # for the panel: what it wants, "Cure"
 
 
 @dataclass(frozen=True)

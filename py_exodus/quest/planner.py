@@ -18,7 +18,7 @@ from typing import Iterable, NamedTuple
 
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import SOSARIA, Costs
-from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Tree, Way
+from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import Spot, View, heads, measure, shortfall
 
 GOLD = "gold"
@@ -155,12 +155,14 @@ class Planner:
         """From the errand being done up to the need of the quest."""
         if not self.errands:
             return ""  # before the first, and once the quest is won
-        emergencies = {depth: e.label for e, depth in self._served}
         said = [self.tree.ways[self.errands[-1].way].label]
-        for i in reversed(range(len(self.errands))):
-            label = emergencies.get(i) or self.tree.needs[self.errands[i].need].label
-            said.append(label if label.startswith("to ") else f"for {label}")
+        said += [r.label if r.label.startswith("to ") else f"for {r.label}" for r in self.reasons()]
         return ", ".join(said)
+
+    def reasons(self) -> list[Need | Emergency]:
+        """The same: at each errand, the emergency served there or its need."""
+        served = {depth: e for e, depth in self._served}
+        return [served.get(i) or self.tree.needs[self.errands[i].need] for i in reversed(range(len(self.errands)))]
 
     def to_dict(self) -> dict:
         return {

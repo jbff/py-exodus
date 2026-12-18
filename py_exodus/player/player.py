@@ -105,13 +105,19 @@ class Player:
         way, *reasons = self.planner.why().split(", ")
         return f"{_short(reasons[-1])}. Now: {way.lower()}" if reasons else way
 
-    def said(self) -> list[tuple[str, str]]:
-        """For the panel, from the planner's "<way>, <reason>, ..., <goal>":
-        the need the way serves, the reasons above it, and the way."""
-        way, *reasons = self.planner.why().split(", ")
-        words = " ".join(w for w in way.split(" ") if w not in ("a", "the"))
-        need, *why = [_short(r) for r in reasons] or [""]
-        return [("Need", need), ("Why", " › ".join(why)), ("Now", words)]
+    def said(self) -> list[tuple[str, ...]]:
+        """For the panel, from the planner's chain of reasons: the goal; the
+        plights of the emergencies above the first reason, in red; that
+        reason, the need the way serves; and the way. Short words, display
+        only: the tree's ``short`` and ``state`` where it has them."""
+        reasons = self.planner.reasons()
+        if not reasons:
+            return [("Goal", ""), ("Need", ""), ("Now", "")]
+        way = self.planner.tree.ways[self.planner.errands[-1].way]
+        now = way.short or way.label
+        plights = dict.fromkeys(r.state for r in reasons[1:] if getattr(r, "state", None))
+        problem = [("Problem", " › ".join(plights), "alarm")] if plights else []
+        return [("Goal", _short(reasons[-1])), *problem, ("Need", _short(reasons[0])), ("Now", now)]
 
     # --- the errands and their orders ---
     def _ask(self, sm: Any, sight: Sight) -> None:
@@ -234,8 +240,10 @@ def _same(a: dict, b: dict) -> bool:
     return {k: x for k, x in a.items() if k not in _WHERE} == {k: x for k, x in b.items() if k not in _WHERE}
 
 
-def _short(reason: str) -> str:
-    """"for a higher level": "Higher level"."""
+def _short(reason: Any) -> str:
+    """The tree's short word, or its label: "for a higher level", "Higher level"."""
+    if not isinstance(reason, str):
+        return reason.short or _short(reason.label)
     for leads in (("to ", "for "), ("a ", "the ")):
         reason = next((reason.removeprefix(lead) for lead in leads if reason.startswith(lead)), reason)
     return reason[:1].upper() + reason[1:]
