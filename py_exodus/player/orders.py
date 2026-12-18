@@ -16,7 +16,7 @@ CLOSED = frozenset({
     "capture", "dig", "ambrosia",  # ships and moongates
     "set_out", "enter_castle", "dawn_wizard",  # the end of the game
     "talk", "pub_line", "oracle_line", "pray", "explore",  # finding out
-    "move_on", "step_out", "engage", "leave", "walk_through", "wait", "fight",  # the signals' ways
+    "move_on", "engage", "leave", "walk_through", "wait", "fight",  # the signals' ways
 })  # fmt: skip
 
 

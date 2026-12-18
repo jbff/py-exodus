@@ -1,12 +1,15 @@
-"""The jobs done out of doors or wherever the party is: casting, resting, hunting."""
+"""The jobs done out of doors or wherever the party is: casting, resting,
+hunting, and stepping out of a shot's reach."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
+from py_exodus.constants import Transport
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.fire import in_reach
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import find
@@ -151,3 +154,13 @@ def _edge(centre: Square) -> set[Square]:
     x, y = centre
     far = _RANGE + 1
     return {((x + dx) % SIZE, (y + dy) % SIZE) for dx in range(-far, far + 1) for dy in (abs(dx) - far, far - abs(dx))}
+
+
+def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Out of every shot's reach (fire.py): to the nearest square in sight
+    the party can stand on."""
+    if not in_reach(sight, (sight.x, sight.y)):
+        return Done()
+    craft = Transport(sight.craft)
+    out = tuple(at for at in sight.seen if chart.open_to(SOSARIA, *at, craft) and not in_reach(sight, at))
+    return Walk(SOSARIA, out) if out else Failed("no way")

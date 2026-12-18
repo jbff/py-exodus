@@ -513,3 +513,51 @@ def test_the_figures_of_the_opening(short_game):
     assert rows["hunt"]["n"] == sum(o["turns"] <= o["keys"] + figures.BROKEN for o in whole) > 0
     assert set(rows) <= set(figures.KEYS)
 
+
+
+# --- under fire (py_exodus/hands/fire.py) ----------------------------------------
+
+
+@pytest.mark.parametrize("shooter, tiles, hits", [
+    ((0, 3), {}, True),  # three squares straight
+    ((-2, -2), {}, True),  # on the diagonal
+    ((3, -3), {}, True),
+    ((0, 4), {}, False),  # too far
+    ((1, 2), {}, False),  # no shot flies there
+    ((0, 3), {(0, 1): "mountains"}, False),  # the mountain stops it
+    ((3, 3), {(1, 1): None}, False),  # a square the party does not see stops it
+])
+def test_what_a_shot_can_reach(shooter, tiles, hits):
+    from py_exodus.hands.eyes import Figure
+    from py_exodus.hands.fire import in_reach
+
+    here = (40, 40)
+    seen = {(here[0] + dx, here[1] + dy): "grass" for dx in range(-5, 6) for dy in range(-5, 6)}
+    for (dx, dy), tile in tiles.items():
+        if tile is None:
+            del seen[here[0] + dx, here[1] + dy]
+        else:
+            seen[here[0] + dx, here[1] + dy] = tile
+    pirate = Figure("pirate", here[0] + shooter[0], here[1] + shooter[1], hostile=True)
+    sight = SimpleNamespace(figures=(pirate, Figure("orc", 41, 41, hostile=True)), seen=seen)
+    assert in_reach(sight, here) == hits
+
+
+def test_under_fire_the_party_steps_out_of_reach(assets):
+    """On the shore south of Britain with a pirate at sea three squares north:
+    the game's shot reaches it. The planner's first errand is the emergency's,
+    and the hands walk out of every shot's reach."""
+    from py_exodus.hands.fire import in_reach
+
+    sm, party = opening(assets, 3)
+    screen = sm.current_screen
+    screen.random_encounters_enabled = False
+    screen._spawn_wandering_creature = lambda: None  # just this pirate
+    party.x, party.y = 41, 44
+    screen.creatures = [{"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "variant": 0, "x": 41, "y": 41}]
+    assert screen.game_map.get_tile(41, 41).name == "water"
+    player = Player(assets, everything())
+    assert "under_fire" in player._view(sm, look(sm)).signals
+    play(sm, player, 20, limit=3000)
+    first = player.choices[0]
+    assert (first.way, first.result) == ("step_out", "done") and first.keys >= 1

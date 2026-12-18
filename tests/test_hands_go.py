@@ -342,7 +342,9 @@ def test_a_pirate_by_the_road_does_not_turn_it_back(play, full, start, gate, pir
     play.party.x, play.party.y = start
     shortest = len(find(full, SOSARIA, start, [gate]).squares)
     end, keys, _ = walk(play, Go([gate], SOSARIA), full, lambda turn: let_run(play))
-    assert end == Done() and len(keys) == shortest and hurt(play)
+    # A square under fire counts as ten in a route: a short way round is
+    # taken (beside the gate, two steps more), never a turn back.
+    assert end == Done() and len(keys) <= 2 * shortest and hurt(play)
 
 
 def test_a_dragon_that_follows_does_not_turn_it_back(play, full):

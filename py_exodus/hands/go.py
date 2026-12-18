@@ -9,6 +9,7 @@ from functools import partial
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
+from py_exodus.hands.fire import in_reach
 from py_exodus.hands.route import DOOR, find
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
@@ -127,7 +128,7 @@ class Go:
             chart.on_map(self._map_id, f.x + dx, f.y + dy)
             for f in sight.figures if f.hostile
             for dx, dy in AROUND
-        }
+        } | {at for at in sight.seen if in_reach(sight, at)}  # under fire: they cost ten steps each
         keys = sum(m.keys for m in sight.members)
         look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, keys=keys)
         route = look_for(blocked=blocked)
