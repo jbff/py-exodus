@@ -1028,7 +1028,8 @@ class Game:
         for what, spot in hidden(e.spot, kind == "unseen_sea"):
             if not self._fails("dawn_found") if what == "dawn" else covered:
                 self._found(what, spot)
-                self.at = spot
+                if self._passable(spot):  # not what is seen out at sea
+                    self.at = spot
         if covered:
             self.book.cross_off(kind, e.spot)
         return True

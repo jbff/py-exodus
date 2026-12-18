@@ -776,3 +776,16 @@ def test_a_wound_in_the_last_castle_is_seen_to_there():
     for seed in range(12):
         Watched(seed, False).play(3000)
     assert inside and {way for way, _ in inside} <= {"cast_heal", "rest_heal", "cast_cure", "share_food"}
+
+
+def test_a_party_on_foot_sees_the_whirlpool_and_stays_on_land(monkeypatch):
+    """It is seen from the shore, at sea: the party is not put there."""
+    g = sim.Game(0, True)
+    monkeypatch.setattr(g, "_fails", lambda what: False)
+    whirlpool = sim.world().book.spots("whirlpool")[0]
+    region = next(s for s in g.book.spots("unseen") if (s.x // sim.REGION, s.y // sim.REGION) == (
+        whirlpool.x // sim.REGION, whirlpool.y // sim.REGION))
+    g.at = Spot(SOSARIA, *g.costs.gate(region))
+    finish(g.outing(errand("explore", "learn", region)), g)
+    assert whirlpool in g.book.spots("whirlpool") and not g.ship
+    assert g.at != whirlpool and g._passable(g.at)
