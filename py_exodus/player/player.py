@@ -101,18 +101,17 @@ class Player:
         return answer
 
     def why(self) -> str:
-        """The goal, and the way as what is done now."""
-        goal, now, _ = self.said()
-        return f"{goal}. Now: {now.lower()}" if now else goal
-
-    def said(self) -> tuple[str, str, str]:
-        """For the panel, from the planner's "<way>, <reason>, ..., <goal>":
-        the goal, the way, and the reasons between ("" if none)."""
+        """The goal, and the way as what is done now: for the window's title."""
         way, *reasons = self.planner.why().split(", ")
-        if not reasons:
-            return way, "", ""
-        goal = reasons[-1]
-        return f"{goal[0].upper()}{goal[1:]}", way, ", ".join(reasons[:-1])
+        return f"{_short(reasons[-1])}. Now: {way.lower()}" if reasons else way
+
+    def said(self) -> list[tuple[str, str]]:
+        """For the panel, from the planner's "<way>, <reason>, ..., <goal>":
+        the need the way serves, the reasons above it, and the way."""
+        way, *reasons = self.planner.why().split(", ")
+        words = " ".join(w for w in way.split(" ") if w not in ("a", "the"))
+        need, *why = [_short(r) for r in reasons] or [""]
+        return [("Need", need), ("Why", " › ".join(why)), ("Now", words)]
 
     # --- the errands and their orders ---
     def _ask(self, sm: Any, sight: Sight) -> None:
@@ -233,3 +232,10 @@ _WHERE = ("at", "signals")
 def _same(a: dict, b: dict) -> bool:
     """Nothing changed but where the party is."""
     return {k: x for k, x in a.items() if k not in _WHERE} == {k: x for k, x in b.items() if k not in _WHERE}
+
+
+def _short(reason: str) -> str:
+    """"for a higher level": "Higher level"."""
+    for leads in (("to ", "for "), ("a ", "the ")):
+        reason = next((reason.removeprefix(lead) for lead in leads if reason.startswith(lead)), reason)
+    return reason[:1].upper() + reason[1:]

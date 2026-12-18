@@ -111,8 +111,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
         sm.update(FRAME)
         deaths.look(sm)
         outings.look()
-        goal, now, why = player.said()
-        sm.autoplay_goal, sm.autoplay_subgoal = goal, SimpleNamespace(label=now, detail=why and f"Why: {why}")
+        sm.autoplay_goal, sm.autoplay_subgoal = player.why(), SimpleNamespace(rows=player.said())
         game.keys += (pressed := isinstance(answer, Press))
         still = 0 if pressed else still + 1
         for c in player.choices[said:]:
@@ -397,7 +396,7 @@ def main() -> None:
     draw = watch_hands.window(args.delay)
 
     def shown(sm: Any, pressed: bool) -> None:
-        pygame.display.set_caption(f"py-exodus, Autoplay 2.0: {sm.autoplay_goal}. Now: {sm.autoplay_subgoal.label}")
+        pygame.display.set_caption(f"py-exodus, Autoplay 2.0: {sm.autoplay_goal}")
         draw(sm, pressed)
 
     games = [opening(seed, args, assets, shown, print) for seed in args.seeds]

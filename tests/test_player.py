@@ -135,14 +135,18 @@ def test_a_new_party_readies_its_gear_then_hunts(assets, seed):
 
 @pytest.mark.parametrize("sentence, said, why", [
     ("Hunting near a town, to earn gold, to keep from starving, for experience, for a higher level",
-     ("For a higher level", "Hunting near a town", "to earn gold, to keep from starving, for experience"),
-     "For a higher level. Now: hunting near a town"),
-    ("Hunting near a town, for a higher level", ("For a higher level", "Hunting near a town", ""),
-     "For a higher level. Now: hunting near a town"),
-    ("", ("", "", ""), ""),
+     [("Need", "Earn gold"), ("Why", "Keep from starving › Experience › Higher level"), ("Now", "Hunting near town")],
+     "Higher level. Now: hunting near a town"),
+    ("Hunting near a town, for experience, for a higher level",
+     [("Need", "Experience"), ("Why", "Higher level"), ("Now", "Hunting near town")],
+     "Higher level. Now: hunting near a town"),
+    ("Walking to the fountain, to heal, for the Mark of Fire",
+     [("Need", "Heal"), ("Why", "Mark of Fire"), ("Now", "Walking to fountain")], "Mark of Fire. Now: walking to the fountain"),
+    ("", [("Need", ""), ("Why", ""), ("Now", "")], ""),
 ])
-def test_the_panel_has_the_goal_the_way_and_why(assets, sentence, said, why):
-    """The planner's sentence is "<way>, <reason>, ..., <goal>"."""
+def test_the_panel_has_the_need_why_and_now(assets, sentence, said, why):
+    """The planner's sentence is "<way>, <reason>, ..., <goal>". The user
+    (2026-12-18): Need, Why, Now, in short words."""
     player = Player(assets, everything())
     player.planner.why = lambda: sentence
     assert (player.said(), player.why()) == (said, why)

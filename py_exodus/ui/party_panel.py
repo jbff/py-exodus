@@ -625,8 +625,9 @@ class PartyPanel:
         the goal, the subgoal (what this step is for), its detail ("For:
         The Exotics", the tag dimmed) and a planned trip's route as chips
         with the current leg lit; "· 1 goal" after ON in F8's one-goal
-        mode. Off: ON/OFF, the goal autoplay would take up next, and the
-        keys."""
+        mode. A subgoal with ``rows`` has those in place of the goal, the
+        subgoal and its detail. Off: ON/OFF, the goal autoplay would take up
+        next, and the keys."""
         top = fl.y
         fl.text(f_body, "Autoplay", INK, tight=True)
         if autoplay:
@@ -651,6 +652,11 @@ class PartyPanel:
             fl.key_hint(f_small, f_body, "F8", "One Goal")
             fl.newline()
             fl.key_hint(f_small, f_body, "TAB", "Auto-Combat")
+        elif getattr(subgoal, "rows", None):  # its own three rows: (label, text)
+            for (label, text), (font, colour) in zip(subgoal.rows, ((f_bold, GOLDEN), (f_body, DIM), (f_bold, WHITE))):
+                fl.text(f_body, label, LABEL, tight=True)
+                fl.text_clip(font, text or "—", colour if text else FAINT)
+                fl.newline()
         else:
             fl.text(f_body, "Goal", LABEL, tight=True)
             fl.text_clip(f_bold, goal_text or "—", GOLDEN)
