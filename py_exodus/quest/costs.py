@@ -69,14 +69,18 @@ class Costs:
         """Steps between two spots: inside one map the walk and the dungeon
         levels between; otherwise the wrapped distance between their gates,
         plus the sea surcharge if either place is reached only by ship or
-        moongate, plus the levels down to each."""
-        if a.map_id == b.map_id:
-            if a.map_id == SOSARIA:
-                return _wrapped(a, b)
+        moongate, plus the levels down to each. A place's gate square on
+        Sosaria is reached as the place is; from it to the place is no trip."""
+        if a.map_id == b.map_id != SOSARIA:
             return abs(a.x - b.x) + abs(a.y - b.y) + self.per_level * abs(a.z - b.z)
-        by_sea = any(self.gates[s.map_id][2] for s in (a, b) if s.map_id != SOSARIA)
         steps = _wrapped(Spot(SOSARIA, *self.gate(a)), Spot(SOSARIA, *self.gate(b)))
+        by_sea = self.gate(a) != self.gate(b) and (self._by_sea(a) or self._by_sea(b))
         return steps + (self.sea if by_sea else 0) + self.per_level * (a.z + b.z)
+
+    def _by_sea(self, spot: Spot) -> bool:
+        if spot.map_id != SOSARIA:
+            return self.gates[spot.map_id][2]
+        return any(sea and (x, y) == spot[1:3] for x, y, sea in self.gates.values())
 
 
 def _wrapped(a: Spot, b: Spot) -> int:
