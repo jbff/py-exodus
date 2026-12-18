@@ -715,15 +715,16 @@ def all_ready(play, full):
 
 
 def test_the_bows_are_best():
-    assert BEST == {"weapons": "njfpdomlkihgecb", "armour": "hgfedcb"}
+    assert BEST == {"weapons": "njfpomlkidhgecb", "armour": "hgfedcb"}
 
 
-def test_the_sling_is_after_the_bows_and_before_every_sword():
-    """It strikes from afar, as a bow does (user, 2026-12-18)."""
-    sling, W = BEST_WEAPONS.index(WeaponType.SLING), WeaponType
-    assert sling == BEST_WEAPONS.index(W.EXOTIC) + 1
-    melee = (W.SWORD_P4, W.AXE_P4, W.GLOVES, W.SWORD_P2, W.AXE_P2, W.SWORD_2H, W.SWORD, W.AXE, W.MACE)
-    assert all(sling < BEST_WEAPONS.index(w) for w in melee)
+def test_the_weapons_rank_as_the_old_autoplay_had_them():
+    """The user (2026-12-18): the bows, the plain bow above the Exotic, the
+    +4 blades, the gloves, the +2 blades, then the sling before the plain
+    blades."""
+    W = WeaponType
+    assert BEST_WEAPONS == (W.BOW_P4, W.BOW_P2, W.BOW, W.EXOTIC, W.SWORD_P4, W.AXE_P4, W.GLOVES, W.SWORD_P2,
+                            W.AXE_P2, W.SLING, W.SWORD_2H, W.SWORD, W.AXE, W.MACE, W.DAGGER)
 
 
 def test_a_thief_keeps_the_bow_though_a_sword_is_there(play, full):
