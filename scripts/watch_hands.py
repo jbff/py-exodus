@@ -50,6 +50,7 @@ from py_exodus.hands.eyes import Sight, look  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.order import Order  # noqa: E402
 from py_exodus.hands.route import find  # noqa: E402
+from py_exodus.player.player import AGAIN, PASSING  # noqa: E402  (the player's rule)
 from py_exodus.quest.fill import everything  # noqa: E402
 from py_exodus.quest.tree import load  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
@@ -62,7 +63,6 @@ GULCH_GATE = 56, 31
 STARVING = load().starving  # the tree's line: the hungry raise nobody
 BESIDE_HIM = Spot(CASTLE, 32, 15)
 MAX_KEYS = 5000  # an order
-AGAIN = 3  # times an errand is ordered again
 
 Shown = Callable[[Any, bool], None]
 
@@ -164,7 +164,7 @@ def _run_errand(
         game.before = f"   (before: {errand.words}: {how})"
         game.keys += keys
         game.again += again > 0
-        if end not in (Failed("in the way"), Failed("no headway")):
+        if end not in PASSING:
             break
     return end
 

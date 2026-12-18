@@ -1,6 +1,11 @@
 """The player: the planner and the hands play together, in the real game."""
+import importlib.util
 import json
+import os
 import random
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -385,3 +390,75 @@ def test_random_trouble(assets, seed):
     suite plays four, for time."""
     player, pressed, over = troubled_game(assets, seed)
     assert player.choices and (pressed == 3000 or over)
+
+
+# --- the opening, to watch (scripts/watch_ap2.py) -------------------------------
+
+WATCH = Path(__file__).resolve().parent.parent / "scripts" / "watch_ap2.py"
+
+
+@pytest.fixture(scope="module")
+def watch():
+    spec = importlib.util.spec_from_file_location("watch_ap2_script", WATCH)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    return script
+
+
+@pytest.fixture(scope="module")
+def short_game(assets, watch):
+    said = []
+    args = watch.arguments(["--seed", "1", "--level", "2", "--headless"])
+    return watch.opening(1, args, assets, lambda sm, pressed: None, said.append), said
+
+
+def test_a_short_game_ends_at_level_2(short_game):
+    game, said = short_game
+    living = [level for level in game.levels.split("/") if level != "dead"]
+    assert game.end == "reached" and sum(int(level) >= 2 for level in living) >= 3
+    assert game.choices[0].way == "ready" and any(c.way == "see_lord_british" for c in game.choices)
+    lines = [line for line in said if line.startswith("  turn")]
+    assert len(lines) == len(game.choices)  # a line an errand
+    assert "levels" in lines[0] and "gold" in lines[0] and game.choices[0].result in lines[0]
+    assert said[-1] == game.state and "KUMPEL" in game.state  # the party at the end
+
+
+def test_the_totals_add_up(assets, watch, short_game):
+    game, _ = short_game
+    args = watch.arguments(["--seed", "2", "--turns", "300", "--headless"])
+    cut_short = watch.opening(2, args, assets, lambda sm, pressed: None)
+    assert cut_short.end == "neither" and cut_short.turns >= 300
+    dead = watch.Game(9, "dead", turns=500, deaths=["orc", "orc", "hunger", "acid trap"])
+    games = [game, cut_short, dead]
+    out = watch.totals(games).splitlines()
+    assert out[0] == "3 games: 1 reached, 1 dead, 1 neither"
+    assert "deaths: 4" in out and "     2 orc" in out
+    choices = [c for g in games for c in g.choices]
+    assert f"errands: {len(choices):,}, the commonest:" in out
+    failed = [c for c in choices if c.result.startswith("failed")]
+    shares = [line for line in out if line.startswith("  ") and line.rstrip().endswith(")") and "%" in line]
+    assert sum(int(line.rsplit("(", 1)[1].rstrip(")").replace(",", "")) for line in shares) == len(failed)
+    assert all(watch.line(g).startswith(f"seed {g.seed:>3}: {g.end}") for g in games)
+
+
+def test_watching_writes_nothing_to_the_users_saves(tmp_path):
+    """The saves folder is one made for the run, under the temp folder; the
+    user's own (``PY_EXODUS_SAVE_DIR``, or the one in the home folder) is
+    never touched."""
+    home, saves, temp = tmp_path / "home", tmp_path / "saves", tmp_path / "temp"
+    for folder in (home, saves, temp):
+        folder.mkdir()
+    env = {**os.environ, "HOME": str(home), "XDG_DATA_HOME": str(home / "data"),
+           "PY_EXODUS_SAVE_DIR": str(saves), "TMPDIR": str(temp), "SDL_VIDEODRIVER": "dummy"}
+    run = subprocess.run(
+        [sys.executable, str(WATCH), "--seed", "1", "--level", "2", "--headless"],
+        env=env, capture_output=True, text=True, timeout=300,
+    )  # fmt: skip
+    assert run.returncode == 0, run.stderr
+    assert "1 reached" in run.stdout
+    assert not any(home.rglob("*")) and not any(saves.rglob("*"))
+    load = f"import importlib.util as u, os; s = u.spec_from_file_location('w', {str(WATCH)!r}); " \
+        "s.loader.exec_module(u.module_from_spec(s)); print(os.environ['PY_EXODUS_SAVE_DIR'])"
+    told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True, timeout=120)
+    assert Path(told.stdout.strip()).parent == temp  # what the game is told
+    assert all(folder.name.startswith("py-exodus-") for folder in temp.iterdir()) and any(temp.iterdir())

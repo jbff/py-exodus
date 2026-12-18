@@ -10,6 +10,8 @@
 > - **Next:** stage 3, where the two halves play the opening of a real game together.
 >
 > **Watch the hands:** `uv run python scripts/watch_hands.py --day --seed 1`
+>
+> **Watch the opening:** `uv run python scripts/watch_ap2.py --seed 1`
 
 A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richard Garriott and Origin Systems. It plays the whole game, from forming a party to the fall of Exodus, and adds two helpers: **Auto-Combat**, which fights battles for you, and **Full Autoplay**, a watch mode that plays the entire game on its own.
 
