@@ -72,6 +72,20 @@ def _caster(sight: Sight, spell: Prayer) -> int | None:
 
 
 def rest(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Outside: out of a town first, as the game ages the party at every turn
+    on Sosaria and only at every 4th anywhere else."""
+    end = _rest(order, sight)
+    return Walk(sight.map_id, chart.ways_out()) if isinstance(end, Do) and sight.place == "town" else end
+
+
+def rest_in(order: Order, sight: Sight, chart: Chart) -> Next:
+    """In a town or castle, where no monster comes and no shot flies, and
+    healing is four times as slow."""
+    end = _rest(order, sight)
+    return Failed("not in a town") if isinstance(end, Do) and sight.place != "town" else end
+
+
+def _rest(order: Order, sight: Sight) -> Next:
     """Passes turns until the living have ``order.amount`` of ``order.need``."""
     rested = _RESTED.get(order.need)
     if not rested:

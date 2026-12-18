@@ -779,7 +779,7 @@ def test_a_wound_in_the_last_castle_is_seen_to_there():
 
     for seed in range(12):
         Watched(seed, False).play(3000)
-    assert inside and {way for way, _ in inside} <= {"cast_heal", "rest_heal", "cast_cure", "share_food"}
+    assert inside and {way for way, _ in inside} <= {"cast_heal", "rest_heal_town", "cast_cure", "share_food"}
 
 
 def test_a_party_on_foot_sees_the_whirlpool_and_stays_on_land(monkeypatch):

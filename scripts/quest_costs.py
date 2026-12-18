@@ -92,6 +92,7 @@ ESTIMATES = {
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
     "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "raid_short": 400, "mark": 600,
     "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,
+    "rest_town": 160, "rest_heal_town": 640,
 }
 #: What one outing heals, in hundredths of a member's HP, added up over the
 #: members, by band: worked out from the game's rules, not measured. The
@@ -99,9 +100,12 @@ ESTIMATES = {
 #: cast_heal: SANCTU (10 magic, 11-30 HP) or SANCTU MANI (50, 21-100) until the
 #: magic is out; its steps are the spells and the turns, one a point, that
 #: bring the magic back. rest_heal: a SANCTU every ten turns, as the magic
-#: comes. A healer's 200 gold heals one member, a fountain all four.
+#: comes. A healer's 200 gold heals one member, a fountain all four. A rest
+#: in a town (rest_town, rest_heal_town) does what one outside does in four
+#: times the turns: off Sosaria the game ages the party only every 4th turn.
 HEALED = {
     "cast_heal": (14, 5, 6, 6), "rest_heal": (130, 52, 28, 18), "town": (100,) * 4, "fountain": (400,) * 4,
+    "rest_heal_town": (130, 52, 28, 18),
 }
 #: A record, not applied (the user, 2026-12-18): the planner stays on the
 #: guessed table until it has the pieces these figures need (food against a

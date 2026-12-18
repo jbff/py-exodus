@@ -671,6 +671,25 @@ def test_a_party_near_death_heals_before_it_hunts(t, c, level):
         assert p.now(hurt, no_fountains()).way == "rest_heal" and p.errands[-1].emergency == "dying"
 
 
+def test_a_rest_outside_or_in_a_town(t, c):
+    """Off Sosaria the game ages the party only every 4th turn, so a rest
+    in a town takes four times the turns of one outside. In a town the
+    party chooses to walk out and rest; if that has failed, a rest where it
+    is stays open. On Sosaria there is no town rest where it stands."""
+    v, book, hp = near_death(5, food=40, gold=10), no_fountains(), Ask("hp", 70, "living")
+    p = Planner(t, c)
+    assert p.now(v, book).way == "rest_heal" and p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0) is None
+    town = replace(v, at=book.spots("healer")[0])
+    p = Planner(t, c)
+    assert p.now(town, book).way == "rest_heal"
+    out, inside = (p._plan(t.ways[w], hp, frozenset(), 0) for w in ("rest_heal", "rest_heal_town"))
+    assert inside.cost == 4 * out.cost
+    p.over("failed", town, book, 10)
+    p.now(town, book)
+    assert p._plan(t.ways["rest_heal"], hp, frozenset(), 0) is None  # it rests after failing
+    assert p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0).cost == inside.cost
+
+
 @pytest.mark.parametrize("hurt", (1, 2, 3, 4))
 def test_the_healer_is_one_visit_and_a_fee_for_each(t, c, hurt):
     """Two members hurt were two visits and one fee. The party still sets out
@@ -1891,8 +1910,9 @@ def test_the_badly_hurt_heal_where_they_stand_in_the_last_castle(p, full):
     e, v = at_the_end(p, full)
     hurt = replace(v, members=(replace(v.members[0], hp=100), *v.members[1:]))
     rest = p.now(hurt, full)
-    assert (rest.way, rest.need, rest.amount, rest.spot) == ("rest_heal", "hp", 70, None)
-    assert p.why().startswith("Resting until healed, to ")
+    # Off Sosaria: a rest in the castle, at the town's slow rate.
+    assert (rest.way, rest.need, rest.amount, rest.spot) == ("rest_heal_town", "hp", 70, None)
+    assert p.why().startswith("Resting in a town until healed, to ")
     p.over("done", v, full, 100)
     assert p.now(v, full) is e
     caster = replace(hurt.members[3], can_heal=True, mp=40, max_mp=40)
@@ -1921,7 +1941,7 @@ def test_food_in_the_last_castle_is_shared_out_but_not_fetched(p, full):
 def test_a_rest_that_fails_in_the_last_castle_is_no_loop(p, full):
     e, v = at_the_end(p, full)
     hurt = everyone(v, hp=100)
-    assert p.now(hurt, full).way == "rest_heal"
+    assert p.now(hurt, full).way == "rest_heal_town"
     p.over("failed", hurt, full, 10)
     assert p.now(hurt, full) is e
 

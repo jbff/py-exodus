@@ -301,6 +301,33 @@ def test_a_rest_that_can_never_be_met(play, full, need, amount):
     assert run(play, ordered(full, rest(need, amount))) == (NO_MAGIC, [])
 
 
+def test_a_rest_outside_leaves_the_town_first(play, full):
+    """On Sosaria the game ages the party at every turn, in a town at every
+    4th: the magic comes four times as fast outside."""
+    fed(play)
+    magic_of(play, CLERIC, 5)
+    castle(play)
+    end, keys = run(play, ordered(full, rest("heal_mp", 60)))
+    assert end == Done() and look(play.sm).place == "surface" and member(play, CLERIC).mp == 60
+    passed = keys.index("space")  # out of the castle, then the turns
+    assert passed > 20 and set(keys[passed:]) == {"space"} and len(keys) - passed < 55 - passed // 4
+
+
+def test_a_rest_in_a_town_stays_there(play, full):
+    fed(play)
+    magic_of(play, CLERIC, 5)
+    castle(play)
+    end, keys = run(play, ordered(full, Order("rest_in", "heal_mp", None, 20)))
+    assert end == Done() and look(play.sm).place == "town" and member(play, CLERIC).mp == 20
+    assert set(keys) == {"space"} and 4 * 14 <= len(keys) <= 4 * 15  # a point every 4th turn, 15 outside
+
+
+def test_a_rest_in_a_town_is_not_taken_outside(play, full):
+    fed(play)
+    magic_of(play, CLERIC, 5)
+    assert run(play, ordered(full, Order("rest_in", "heal_mp", None, 20))) == (Failed("not in a town"), [])
+
+
 def test_a_fight_in_the_middle_of_a_rest(play, full):
     fed(play)
     magic_of(play, CLERIC, 5)

@@ -33,12 +33,12 @@
   "alive": {"label": "to raise the dead", "sort": "packed", "test": ["alive", 1, "everyone"], "ways": ["cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail"]},
   "body": {"label": "someone a resurrection can raise", "sort": "earned", "test": ["body", 1, "any"], "ways": []},
   "cured": {"label": "to cure poison", "sort": "packed", "test": ["cured", 1, "living"], "ways": ["cure_fountain", "cast_cure", "pay_cure"]},
-  "hp": {"label": "to heal", "sort": "packed", "test": ["heal_pct", 100, "living"], "counted": "healed", "ways": ["fountain", "cast_heal", "rest_heal", "pay_heal", "pay_heal_poor"]},
-  "heal_mp": {"label": "to have the magic to heal", "sort": "packed", "test": ["heal_mp", 10, "any"], "ways": ["rest"]},
-  "cure_mp": {"label": "to have the magic to cure", "sort": "packed", "test": ["cure_mp", 35, "any"], "ways": ["rest"]},
-  "raise_mp": {"label": "to have the magic to raise the dead", "sort": "packed", "test": ["raise_mp", 65, "any"], "ways": ["rest"]},
-  "healers_mp": {"label": "to rest the healers", "sort": "packed", "test": ["healers_mp", 20, "living"], "ways": ["rest"]},
-  "mp_pct": {"label": "to get all magic back", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest"]},
+  "hp": {"label": "to heal", "sort": "packed", "test": ["heal_pct", 100, "living"], "counted": "healed", "ways": ["fountain", "cast_heal", "rest_heal", "rest_heal_town", "pay_heal", "pay_heal_poor"]},
+  "heal_mp": {"label": "to have the magic to heal", "sort": "packed", "test": ["heal_mp", 10, "any"], "ways": ["rest", "rest_town"]},
+  "cure_mp": {"label": "to have the magic to cure", "sort": "packed", "test": ["cure_mp", 35, "any"], "ways": ["rest", "rest_town"]},
+  "raise_mp": {"label": "to have the magic to raise the dead", "sort": "packed", "test": ["raise_mp", 65, "any"], "ways": ["rest", "rest_town"]},
+  "healers_mp": {"label": "to rest the healers", "sort": "packed", "test": ["healers_mp", 20, "living"], "ways": ["rest", "rest_town"]},
+  "mp_pct": {"label": "to get all magic back", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest", "rest_town"]},
   "food": {"label": "to stock up on food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
   "rations": {"label": "food to share with the dead", "sort": "packed", "test": ["rations", 100], "ways": ["grocer"], "spare": 10},
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
@@ -46,6 +46,7 @@
   "too_poor": {"label": "too little gold to raise anyone", "sort": "earned", "test": ["too_poor"], "ways": []},
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", "near_death", "living"], "ways": []},
   "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded"], "ways": []},
+  "indoors": {"label": "a party off Sosaria, where the game ages it every 4th turn", "sort": "earned", "test": ["off_map:0"], "ways": []},
   "spare_weapons": {"label": "spare weapons to sell", "sort": "earned", "test": ["spares:weapons"], "ways": []},
   "spare_armour": {"label": "spare armour to sell", "sort": "earned", "test": ["spares:armour"], "ways": []},
   "sold_out": {"label": "no spare gear left", "sort": "earned", "test": ["sold_out"], "ways": []},
@@ -247,12 +248,24 @@
    "yields": ["hp"]
   },
   "rest": {
-   "label": "Resting", "does": "rest", "cost": "rest",
+   "label": "Resting outside", "does": "rest", "cost": "rest",
+   "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
+   "yields": ["heal_mp", "cure_mp", "raise_mp", "healers_mp", "mp_pct"]
+  },
+  "rest_town": {
+   "label": "Resting in a town", "does": "rest_in", "cost": "rest_town",
+   "needs": [["indoors"]],
    "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
    "yields": ["heal_mp", "cure_mp", "raise_mp", "healers_mp", "mp_pct"]
   },
   "rest_heal": {
-   "label": "Resting until healed", "does": "rest", "cost": "rest_heal",
+   "label": "Resting outside until healed", "does": "rest", "cost": "rest_heal",
+   "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
+   "yields": ["hp"]
+  },
+  "rest_heal_town": {
+   "label": "Resting in a town until healed", "does": "rest_in", "cost": "rest_heal_town",
+   "needs": [["indoors"]],
    "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
    "yields": ["hp"]
   },
@@ -387,7 +400,7 @@
   {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food"},
   {"id": "starving_in_castle", "label": "to keep from starving", "needs": [["in_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
   {"id": "dying", "label": "to keep someone alive", "needs": [["out_of_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", 70, "living"], "need": "hp"},
-  {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal"]},
+  {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal_town"]},
   {"id": "poisoned", "label": "to stop the poison", "needs": [["out_of_last_castle"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_in_castle", "label": "to stop the poison", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
   {"id": "no_light", "label": "to get out of the dark", "signal": "dark", "ways": ["leave"]},

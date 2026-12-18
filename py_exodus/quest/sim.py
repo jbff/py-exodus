@@ -506,15 +506,19 @@ class Game:
 
     def _road(self, steps: int) -> Steps:
         """``steps`` on the way, or at rest: they eat, and heal a little (one
-        HP in ten turns), and something may happen."""
+        HP in ten turns), and something may happen. Off Sosaria the game ages
+        the party only every 4th turn, so they eat and heal four times as
+        slowly; in a town or castle nothing happens to them."""
         row, every = self.costs.outcome("explore", self._level()), self.costs.do("explore", self._level())
+        slow = 1 if self.at.map_id == SOSARIA else 4
         self._age(steps)
         for m in self._living():
-            self._eat(m, -row["food"] / 4 * steps / every)
-            m.hp = min(m.max_hp, m.hp + self._drip((m.name, "hp"), steps / (10 if self.at.map_id == SOSARIA else 40)))
+            self._eat(m, -row["food"] / 4 * steps / every / slow)
+            m.hp = min(m.max_hp, m.hp + self._drip((m.name, "hp"), steps / (10 * slow)))
             m.award_xp(self._drip((m.name, "exp"), row["exp"] * steps / every / 2))
         share = steps / 100
-        self._risk(self.paper["road_hurt"] * share, self.paper["road_died"] * share, row["poisoned"] * steps / every)
+        if self.at.map_id not in world().people:
+            self._risk(self.paper["road_hurt"] * share, self.paper["road_died"] * share, row["poisoned"] * steps / every)
         yield steps
 
     # --- the notebook ---
@@ -791,6 +795,12 @@ class Game:
             yield self.costs.do("cast", self._level())
 
     def _rest(self, e: Errand) -> Iterator[int]:
+        """Outside: out of a town first (to its gate), then as ``_rest_in``."""
+        if self.at.map_id != SOSARIA:
+            self.at = Spot(SOSARIA, *self.costs.gate(self.at))
+        return (yield from self._rest_in(e))
+
+    def _rest_in(self, e: Errand) -> Iterator[int]:
         """Until the need is met, or three times as long as it was thought to
         take; not in less, if it is for magic. A healer who rests to heal
         spends the magic as it comes back."""

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.field_jobs import cast, hunt, rest, step_out
+from py_exodus.hands.field_jobs import cast, hunt, rest, rest_in, step_out
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
 from py_exodus.hands.town_jobs import bribe, buy, pay_healer, ready, sell, share_food
@@ -84,6 +84,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "bribe": bribe,
     "cast": cast,
     "rest": rest,
+    "rest_in": rest_in,
     "hunt": hunt,
     "step_out": step_out,
 }
