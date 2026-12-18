@@ -9,13 +9,16 @@ from py_exodus.quest import fill
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS, Book
 from py_exodus.quest.view import Spot
 from py_exodus.world.whirlpool import Whirlpool
+from py_exodus.world import grounds
+from py_exodus.hands.chart import Chart
+from py_exodus.constants import Transport
 from py_exodus.special_commands import do_search
 from py_exodus.world.dungeon import DungeonState
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
 
 KINDS = (
-    "town dungeon grocer healer guild weapons armour pub oracle lord_british "
+    "town ground dungeon grocer healer guild weapons armour pub oracle lord_british "
     "fountain:heal fountain:cure fountain:poison fountain:acid "
     "rod:kings rod:fire rod:force rod:snake "
     "shrine:love shrine:sol shrine:moons shrine:death "
@@ -119,6 +122,30 @@ def test_towns_and_dungeons_are_the_gates_on_sosaria(full, assets):
     assert {s for s in full.spots("dungeon")} == {Spot(0, *gates[m]) for m in range(14, 21)}
     assert full.spots("castle") == (Spot(0, *gates[MAP_NAME_TO_ID["EXODUS"]]),)
     assert Spot(0, 10, 53) in full.spots("castle")
+
+
+def test_towns_that_share_a_hunting_ground_have_one(full, assets):
+    """Lord British's castle, Britain and Yew have one ground, Montor East and
+    West one; Death Gulch, all coast, has none. Each is at the gate of the
+    first of its towns."""
+    names = {(p.x, p.y): p.dest_map_id for p in load_map(0, assets).portals}
+    held = [names[s.x, s.y] for s in full.spots("ground")]
+    towns = [names[s.x, s.y] for s in full.spots("town")]
+    by = MAP_NAME_TO_ID
+    assert len(held) == len(set(held)) and set(held) <= set(towns)
+    assert sum(m in held for m in (by["BRITISH"], by["LCB"], by["YEW"])) == 1
+    assert sum(m in held for m in (by["MONTOR_E"], by["MONTOR_W"])) == 1
+    assert by["DEATH"] not in held and by["DEVIL"] in held
+    assert held == [m for m in towns if m in held]  # in the towns' order
+
+
+def test_the_cloth_map_is_the_hands_chart_of_sosaria(assets):
+    land, chart = grounds.Sosaria(assets), Chart.full(assets)
+    for y in range(64):
+        for x in range(64):
+            assert land.tile(0, x, y) == chart.tile(0, x, y)
+            assert land.open_to(0, x, y, Transport.FOOT) == chart.open_to(0, x, y, Transport.FOOT)
+            assert land.takes_away(0, x, y) == chart.takes_away(0, x, y)
 
 
 def test_the_castle_is_not_a_town(full):

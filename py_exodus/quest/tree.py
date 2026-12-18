@@ -64,6 +64,7 @@ class Way:
     stock: int | None = None
     each: bool = False  # one outing does, at its price for every member short
     toward: bool = False  # done toward the place of the errand it serves
+    places: str | None = None  # the kind whose spots go with the order
     short: str | None = None  # for the panel, where the label is too long
 
     @property
@@ -234,6 +235,8 @@ def _check_asks(tree: Tree, node: str, asks: Iterable[Ask]) -> None:
 def _check_way(tree: Tree, way: Way) -> None:
     if way.spot is not None:
         _known(way.id, "spot kind", [way.spot], SPOT_KINDS)
+    if way.places is not None:
+        _known(way.id, "spot kind", [way.places], SPOT_KINDS)
     _known(way.id, "fact", way.knows, FACTS)
     _known(way.id, "need", way.yields, tree.needs)
     _check_asks(tree, way.id, way.needs + way.pack)

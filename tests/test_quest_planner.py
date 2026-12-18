@@ -16,7 +16,7 @@ from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
-from tests.quest_helpers import discovery_book, everyone, outcome, play, view
+from tests.quest_helpers import discovery_book, everyone, outcome, play, view, with_grounds
 
 YEW = 4
 FAWN = 7
@@ -1004,6 +1004,7 @@ def test_the_budget_is_for_the_place_it_is_done_at(p, full):
     book.add("town", Spot(0, 49, 58))
     book.add("town", Spot(0, 34, 16))
     book.add("healer", Spot(YEW, 48, 10))
+    with_grounds(book)
     v = view(dead=(0,), at=Spot(0, 49, 50))
     e = p.now(v, book)
     assert (e.way, e.spot) == ("hunt", Spot(0, 34, 16))  # Yew's gate
@@ -1855,6 +1856,7 @@ def test_on_the_spot_is_never_inside_a_town(p, full):
     gate = full.spots("town")[0]
     book = Book()
     book.add("town", gate)
+    with_grounds(book)
     inside = full.spots("lord_british")[0]
     assert p.costs.gate(inside) == (gate.x, gate.y)
     v = replace(near_death(9, 0, 0), at=inside)
@@ -2009,3 +2011,15 @@ def test_an_errand_that_fails_as_an_emergency_sets_in_waits_for_it(p, full):
     assert p.now(v, full) is hunt
     p.over("failed", v, full, 0)
     assert hunt not in p.errands
+
+
+def test_one_ground_is_one_hunt(p, full):
+    """Lord British's castle, Britain and Yew share one hunting ground: when
+    nothing came there, none of the three is tried next."""
+    shared = {(45, 18), (46, 19), (34, 16)}
+    v = everyone(view(at=Spot(0, 34, 16), gold=0), armed=True, armoured=True)
+    first = p.now(v, full)
+    assert first.way == "hunt" and (first.spot.x, first.spot.y) in shared
+    p.over("failed", v, full, 150)
+    then = p.now(v, full)
+    assert then.way != "hunt" or (then.spot.x, then.spot.y) not in shared

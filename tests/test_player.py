@@ -103,7 +103,9 @@ def test_an_order_carries_the_trees_starving_line_and_spare():
     raising, book = Errand("pay_raise", "alive", GULCH, 10, amount=1), everything()
     order = order_for(raising, t.ways["pay_raise"], t, book)
     assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0,
-                         near_death=t.near_death, places=book.spots("healer"))
+                         near_death=t.near_death)
+    hunt = order_for(Errand("hunt", "gold", book.spots("ground")[0], 10), t.ways["hunt"], t, book)
+    assert (hunt.shop, hunt.places) == ("ground", book.spots("town"))  # the towns its ground is near
     rations = Errand("grocer", "rations", GULCH, 10, amount=100)
     assert order_for(rations, t.ways["grocer"], t, book).spare == t.needs["rations"].spare == 10
     assert t.starving == 25

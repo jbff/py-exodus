@@ -23,8 +23,8 @@ CLOSED = frozenset({
 
 def order_for(errand: Errand, way: Way, tree: Tree, book: Book, waiting: list[Errand] = ()) -> Order:
     """The errand's need and bar; the kind of place the way is done at names
-    the shop, and the book's places of that kind go with it. A town's spot is
-    a square of Sosaria at its gate, where the hunt's ground begins. A way
+    the shop; the book's places of the way's ``places`` kind go with it. A
+    hunting ground's spot is a square of Sosaria at a town's gate. A way
     done "toward" has the place of the nearest of the ``waiting`` errands
     that has one. The
     tree's starving and near-death lines, the need's spare and the way's
@@ -34,7 +34,7 @@ def order_for(errand: Errand, way: Way, tree: Tree, book: Book, waiting: list[Er
     spot = next((e.spot for e in reversed(waiting) if e.spot), None) if way.toward else errand.spot
     return Order(way.does, errand.need, spot, errand.amount, way.spot or "", starving=tree.starving,
                  spare=spare, near_death=tree.near_death, stock=way.stock or 0,
-                 places=book.spots(way.spot) if way.spot else ())
+                 places=book.spots(way.places) if way.places else ())
 
 
 def opened(tree: Tree) -> Tree:

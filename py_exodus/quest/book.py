@@ -28,9 +28,11 @@ FACTS = (
     "card_names", "time_lord", "time_dungeon", "card_order", "dawn_where",
 )
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
-#: of Light.
+#: of Light. A ``ground`` is a hunting ground: the land near towns out of
+#: every pirate's reach (world/grounds.py), one for the towns that share it,
+#: at the gate of the first of them.
 SPOT_KINDS = (
-    "town", "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
+    "town", "ground", "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
