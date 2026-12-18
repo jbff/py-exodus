@@ -225,8 +225,7 @@ class Planner:
                 return
         way = self.tree.ways[LAST_RESORT]
         known, gate = self._known(way), Spot(SOSARIA, *self.costs.gate(self._view.at))
-        gates = self._book.spots(way.places) if way.places else known
-        here = gate if gate in gates else self._view.at  # on the spot, but never inside a town
+        here = gate if gate in known else self._view.at  # on the spot, but never inside a town
         spot = self._nearest(s for s in known if not self._resting(way, s)) or here
         self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
 

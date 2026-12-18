@@ -14,7 +14,6 @@ from py_exodus.constants import Transport
 from py_exodus.quest.book import Book
 from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.screens.overworld import can_move_to
-from py_exodus.world import grounds
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
 
@@ -74,13 +73,6 @@ def _lord_british(assets: AssetManager) -> Spot:
     raise LookupError("Lord British has no open square beside him")
 
 
-def add_grounds(book: Book, land: grounds.Land) -> None:
-    """The hunting grounds of the towns in the book."""
-    towns = tuple((s.x, s.y) for s in book.spots("town") if s.map_id == SOSARIA)
-    for x, y in grounds.spots(land, towns):
-        book.add("ground", Spot(SOSARIA, x, y))
-
-
 def everything() -> Book:
     book = Book()
     for fact in discovery.FACT_NOTES:
@@ -95,7 +87,6 @@ def everything() -> Book:
     for mid in sorted(services.GATES):
         if mid not in (MAP_NAME_TO_ID["EXODUS"], discovery.DAWN_MAP):
             book.add("town", gates[mid])
-    add_grounds(book, grounds.Sosaria(assets))
     for mid in DUNGEONS:
         book.add("dungeon", gates[mid])
     book.add("castle", gates[MAP_NAME_TO_ID["EXODUS"]])

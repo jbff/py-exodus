@@ -11,11 +11,8 @@ from __future__ import annotations
 from functools import cache
 from typing import Protocol
 
-from py_exodus.assets import AssetManager, TileDef
 from py_exodus.constants import Transport
-from py_exodus.world.loader import load_map
 from py_exodus.world.map import SIZE, SOSARIA
-from py_exodus.world.tile_effects import lets_in
 
 Square = tuple[int, int]
 
@@ -38,26 +35,6 @@ class Land(Protocol):
     def takes_away(self, map_id: int, x: int, y: int) -> bool: ...
 
 
-class Sosaria:
-    """The whole land, as the cloth map shows it. Where the hands' chart knows
-    Sosaria, it knows the same."""
-
-    def __init__(self, assets: AssetManager) -> None:
-        self._tiles = load_map(SOSARIA, assets).tiles
-
-    def _at(self, x: int, y: int) -> TileDef:
-        return self._tiles[(y % SIZE) * SIZE + x % SIZE]
-
-    def tile(self, map_id: int, x: int, y: int) -> str | None:
-        return self._at(x, y).name
-
-    def open_to(self, map_id: int, x: int, y: int, craft: Transport) -> bool:
-        return lets_in(self._at(x, y), craft)
-
-    def takes_away(self, map_id: int, x: int, y: int) -> bool:
-        return self._at(x, y).throws
-
-
 def ashore(land: Land, square: Square) -> bool:
     """No water on any line within a shot's flight: out of every pirate's
     reach, wherever one comes. A square not known may be water."""
@@ -69,27 +46,9 @@ def ashore(land: Land, square: Square) -> bool:
 
 def gates(spot: Square, places: tuple[Square, ...]) -> tuple[Square, ...]:
     """The spot, and the gates among ``places`` of the towns that share its
-    ground: those whose ranges meet its own, or those of one that does."""
-    near, edge = {spot}, [spot]
-    while edge:
-        at = edge.pop()
-        new = {place for place in places if place not in near and steps(at, place) <= LINK}
-        near |= new
-        edge += new
-    return spot, *sorted(near - {spot})
-
-
-def spots(land: Land, towns: tuple[Square, ...]) -> list[Square]:
-    """A hunting ground's spot for each ground there is land on: the first of
-    its towns, in the order given. Towns that share one have one."""
-    found, shared = [], set()
-    for town in towns:
-        if town not in shared:
-            near = gates(town, towns)
-            shared |= set(near)
-            if ground(land, near):
-                found.append(town)
-    return found
+    ground."""
+    near = {place for place in places if 0 < steps(spot, place) <= LINK}
+    return spot, *sorted(near)
 
 
 def ground(land: Land, gates: tuple[Square, ...]) -> list[Square]:

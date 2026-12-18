@@ -46,7 +46,6 @@ from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
 from py_exodus.special_commands import do_dig, do_search
-from py_exodus.world import grounds
 from py_exodus.world.loader import load_map
 from py_exodus.world.shrine import offer, shrine_stat
 
@@ -116,7 +115,6 @@ class World:
     places: tuple[tuple[str, Spot], ...]  # what can be found by exploring
     maps: dict[tuple[int, int], int]  # gate -> map
     behind: frozenset[Spot]  # shops behind a locked door
-    land: grounds.Sosaria  # as the cloth map shows it
 
 
 def facts_in(line: str) -> tuple[str, ...]:
@@ -160,7 +158,7 @@ def world() -> World:
     found = ("town", "dungeon", "dig", "whirlpool", "castle", "serpent", "dawn")
     places = tuple((kind, s) for kind in found for s in book.spots(kind))
     gates = {(x, y): mid for mid, (x, y, _sea) in costs.load().gates.items()}
-    return World(book, people, lines, writing, places, gates, frozenset(behind), grounds.Sosaria(assets))
+    return World(book, people, lines, writing, places, gates, frozenset(behind))
 
 
 def told() -> set[str]:
@@ -551,7 +549,6 @@ class Game:
             self.notes.append(f"found {_thing(kind, spot)}")
             if kind == "town":
                 self.book.add("untalked", spot)
-                fill.add_grounds(self.book, world().land)
             if kind == "dungeon":
                 self.book.add("unsearched", spot)
                 self.book.add("undelved", spot)

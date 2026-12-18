@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from py_exodus.quest import fill, sim
+from py_exodus.quest import sim
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
@@ -45,12 +45,6 @@ def everyone(v: View, **kw) -> View:
     return replace(v, members=tuple(replace(m, **kw) if m.alive else m for m in v.members))
 
 
-def with_grounds(book: Book) -> Book:
-    """The book with the hunting grounds of its towns, as the game has them."""
-    fill.add_grounds(book, sim.world().land)
-    return book
-
-
 def discovery_book() -> Book:
     """Two towns, one of them not talked through, Lord British and a part of
     Sosaria not looked over yet."""
@@ -60,7 +54,6 @@ def discovery_book() -> Book:
     book.add("unasked", Spot(1, 32, 15))
     book.add("town", Spot(0, 46, 19))
     book.add("untalked", Spot(0, 46, 19))
-    book.add("ground", Spot(0, 45, 18))  # the two share one (fill.add_grounds)
     book.add("unseen", Spot(0, 40, 24))
     return book
 
