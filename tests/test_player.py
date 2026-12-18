@@ -550,7 +550,7 @@ def test_an_outing_keeps_what_happened_while_it_was_the_order(watch):
     party = SimpleNamespace(members=[member], gold=10, moves=0)
     hunt, heal = (SimpleNamespace(turn=0, errand=SimpleNamespace(way=w, spot=None), view={"at": [1, 1]}, keys=k)
                   for w, k in (("hunt", 9), ("cast_heal", 1)))
-    player = SimpleNamespace(_now=hunt, _outs=[hunt, heal])
+    player = SimpleNamespace(_now=hunt, _outs=[hunt, heal], planner=SimpleNamespace(tree=tree.load()))
     outings = watch._Outings(party, player)
     outings.look()
     party.moves, party.gold, member.hp, member.exp = 5, 40, 20, 8  # the hunt's fight
