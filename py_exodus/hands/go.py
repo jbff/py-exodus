@@ -64,7 +64,7 @@ class Go:
         people = in_the_way(sight, goals)
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
-        fire = under_fire(sight)
+        fire = under_fire(sight, chart)
         # No route yet, or off it, or at a door, or into a shot's reach: is
         # there still no other way, and a key?
         into_fire = here not in fire and self._route[:1] and self._route[0] in fire

@@ -637,8 +637,13 @@ def test_a_pirate_out_of_sight_still_counts(assets):
     play(sm, player, 20, limit=3000)
     first = player.choices[0]
     assert (first.way, first.result) == ("step_out", "done") and first.keys >= 1
-    dx, dy = party.x - 40, party.y - 59  # no longer on a shot's line from that water
-    assert max(abs(dx), abs(dy)) > 3 or (dx and dy and abs(dx) != abs(dy))
+    # The game's shot from that water no longer gets there: off its lines, or
+    # stopped at a square the party does not see.
+    dx, dy = party.x - 40, party.y - 59
+    seen = compute_fov(screen.game_map, party.x, party.y, occupied=[(40, 59)])
+    on_line = max(abs(dx), abs(dy)) <= 3 and not (dx and dy and abs(dx) != abs(dy))
+    sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
+    assert not on_line or any((40 + k * sx, 59 + k * sy) not in seen for k in range(1, max(abs(dx), abs(dy))))
 
 
 def test_watching_keeps_the_window_unless_headless(tmp_path):

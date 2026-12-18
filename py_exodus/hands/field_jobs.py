@@ -166,7 +166,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
         leg = order.memory["leg"] = (leg + 1) % len(_LEGS)
     goals = [prey] + [_leg(centre, (leg + i) % len(_LEGS)) - {here} for i in range(len(_LEGS))]
     for i, squares in enumerate(goals):
-        route = find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked | under_fire(sight))
+        route = find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked | under_fire(sight, chart))
         if route:  # one step, and a new look: they move at every turn
             if i:  # a leg that can't be walked now is passed over
                 order.memory["leg"] = (leg + i - 1) % len(_LEGS)
