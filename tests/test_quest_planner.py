@@ -1059,12 +1059,21 @@ def test_emergencies_do_not_take_turns(p, full):
 
 
 def test_only_a_higher_emergency_interrupts(p, full):
-    v = view(food=(9,) * 4, dead=(3,))
+    v = view(food=(10,) * 4, dead=(3,))
     p.now(v, full)
     assert {e.emergency for e in p.errands} == {"starving"}
     p.now(poisoned(v), full)
     # The cure is to be paid for: no fountain is open with someone dead.
     assert [e.emergency for e in p.errands] == ["starving", "starving", "poisoned", "poisoned"]
+
+
+@pytest.mark.parametrize("carried", (1, 24, 60, 150))
+def test_the_living_go_for_food_whatever_the_dead_carry(p, full, carried):
+    """Someone died with their rations, or a scrap of them: under 25 the
+    living starve all the same."""
+    v = view(food=(24, 24, 24, carried), dead=(3,), gold=600)
+    errand = p.now(v, full)
+    assert errand.emergency == "starving" and "food" in p.tree.ways[errand.way].yields, errand
 
 
 def test_a_dry_party_at_level_six_goes_to_the_fountain_then_back(p, full):

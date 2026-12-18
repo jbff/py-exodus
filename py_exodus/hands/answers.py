@@ -41,6 +41,7 @@ class Failed:
       "no magic"      the same of magic; or a rest could never bring enough
       "ashes"         nobody is dead any more, but someone is in ashes
       "hungry"        someone has no food left to rest on
+      "too little food"  to raise anyone: a share with the dead would starve the living
       "poisoned"      someone is, and would lose by a rest
       "nothing came"  no monster did, or none that could be fought
       "not built"     the hands can't do this yet

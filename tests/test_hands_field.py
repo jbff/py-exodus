@@ -150,10 +150,18 @@ def test_a_raising_works_or_leaves_ashes(assets, full):
 
 def test_the_dead_are_fed_before_the_cast(play, full):
     magic_of(play, CLERIC, 65)
-    party(play, (0, 80, 0, 0), (0,) * 4, dead=[2])
+    party(play, (0, 120, 0, 0), (0,) * 4, dead=[2])
     end, keys = run(play, ordered(full, cast("alive")))
     said = "".join(key if len(key) == 1 else f"<{key}>" for key in keys)
-    assert said == "h21f20<return>h23f19<return>h24f19<return>c2n3"
+    assert said == "h21f30<return>h23f29<return>h24f29<return>c2n3"
+
+
+@pytest.mark.parametrize("food", [(0, 99, 0, 0), (0,) * 4, (33, 33, 0, 33)])
+def test_the_hungry_cast_no_raising(play, full, food):
+    """A share with the dead would leave the living starving."""
+    magic_of(play, CLERIC, 65)
+    party(play, food, (0,) * 4, dead=[2])
+    assert run(play, ordered(full, cast("alive"))) == (Failed("too little food"), [])
 
 
 def test_only_ashes_are_left(play, full):

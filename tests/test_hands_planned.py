@@ -28,7 +28,7 @@ class Trip:
     ``trouble`` may change the party once an errand has gone on for so many keys."""
 
     def __init__(self, play, way="", after=0, trouble=None, limit=3000):
-        self.play, self.sent, self.unfed, self.keys, self.refused = play, [], [], 0, []
+        self.play, self.sent, self.unfed, self.keys, self.refused, self.short = play, [], [], 0, [], []
         planner, book, chart = Planner(tree.load(), costs.load()), fill.everything(), Chart.full(play.asset_mgr)
         hands, orders, errand, here = Hands(chart), {}, None, 0
         while any(alive(play)) and not all(alive(play)):
@@ -57,6 +57,8 @@ class Trip:
             else:
                 if answer == Failed("refused") and "alive" in planner.tree.ways[errand.way].yields:
                     self.refused.append(errand.way)  # nobody in the game refuses a raising
+                if answer == Failed("too little food"):
+                    self.short.append(len(self.sent))  # where the next errand will be
                 planner.over("done" if answer == Done() else "failed", self.now(), book, 0)
                 errand = None
         self.troubled = trouble is None
@@ -119,11 +121,21 @@ def peckish(play):
 @pytest.mark.parametrize("after", (5, 25, 45, 60))
 def test_whatever_cuts_in_the_dead_are_raised_fed(assets, trouble, gold, food, dead, after):
     """On the way to the counter, or there: the food may be taken back, and
-    is shared again."""
+    is shared again; or there is too little, and more is bought first."""
     play = start(assets, 0, 4, food, dead, gold)
     trip = Trip(play, "pay_raise", after, trouble)
     assert not trip.unfed and not trip.refused and len(trip.sent) < 20, trip.sent
     assert all(alive(play)) or (gold < 3000 and any(alive(play))), trip.sent
+
+
+@pytest.mark.parametrize("food, dead", POSITIONS)
+@pytest.mark.parametrize("after", (5, 45))
+def test_the_hungry_raise_nobody_until_they_have_bought_food(assets, food, dead, after):
+    """The raising ends for too little food; then the grocer, then the healer."""
+    play = start(assets, 0, 4, food, dead)
+    trip = Trip(play, "pay_raise", after, peckish)
+    assert trip.short and all(trip.ways[i] == "grocer" and trip.ways[i + 1].startswith("pay_") for i in trip.short), trip.sent
+    assert len(trip.short) <= 2 and all(alive(play)) and not trip.unfed and not trip.refused, trip.sent
 
 
 @pytest.mark.parametrize("trouble", (hurt, hungry))

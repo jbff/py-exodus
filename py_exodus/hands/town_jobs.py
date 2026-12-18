@@ -15,6 +15,7 @@ from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
 
 _MOST_FOOD = 9999  # that one member can carry
 _BRIBE = 100  # gold
+_STARVING = 25  # food each: under it the living go for food before anything
 
 
 def buy(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -182,9 +183,13 @@ def share_food(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def fed_first(order: Order, sight: Sight) -> Do | Failed | None:
     """The last step before someone is raised: an equal share for the dead
-    too, who come back with no hit points and die again of hunger. None: they
-    have it, or nobody is to be raised."""
-    return _share_out(order, sight, dict(enumerate(sight.members, 1))) if order.need == "alive" else None
+    too, who come back with no hit points and die again of hunger. The hungry
+    raise nobody: the share would leave them starving. None: the dead have
+    theirs, or nobody is to be raised."""
+    if order.need != "alive":
+        return None
+    everyone = dict(enumerate(sight.members, 1))
+    return Failed("too little food") if _equal_share(sight, len(everyone)) < _STARVING else _share_out(order, sight, everyone)
 
 
 def _share_out(order: Order, sight: Sight, eaters: dict[int, Member]) -> Do | Failed | None:

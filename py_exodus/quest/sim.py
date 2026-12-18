@@ -54,6 +54,7 @@ PARTS = 4  # an outing is looked at as often
 BRIBE = 100  # gold a guard takes (special_commands.do_bribe)
 TORCH = 255  # turns a torch burns (dungeon_screen._use_torch)
 POINT = 100  # gold for one point of a stat at a shrine
+STARVING = 25  # food each: under it the living go for food, and raise nobody
 SHRINES_A_TRIP = 2  # for stats; a trip for Cards visits all it can
 #: Reached by ship only, and by moongate only (the clue survey, section 4).
 BY_SHIP = (CASTLE, 10, 12, AMBROSIA, SNAKE)
@@ -650,6 +651,8 @@ class Game:
         way, view = self.planner.tree.ways[e.way], self.view()
         price = self.costs.price(way.buys)
         n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), price)
+        if e.need == "rations" and n:  # as the hands: a tenth more, and one for each of the living
+            n = min(n + e.amount // 10 + len(self._living()), self.party.gold // price)
         self.party.gold -= n * price
         if way.stock:  # more, with gold no waiting errand has set aside
             aside = sum(max(0, w.set_aside) for w in self.planner.errands if w is not e)
@@ -671,6 +674,15 @@ class Game:
         eaters = [i for i, m in enumerate(members) if dead_too or not m.is_disabled()]
         for m, food in zip(members, shared_out([m.food for m in members], eaters, rations)):
             m.food = food
+
+    def _feed_dead(self) -> bool:
+        """An equal share for everyone, the dead too. Not from the hungry: it
+        would leave the living starving, and they raise nobody."""
+        members = self.party.members
+        if sum(m.food for m in members) // len(members) < STARVING:
+            return False
+        self._hand_round(dead_too=True)
+        return True
 
     def _share_food(self, e: Errand) -> Iterator[int]:
         """H, Hand: the living even out what the party carries."""
@@ -738,8 +750,8 @@ class Game:
                 kind, price, wants = "FULLHEAL", "heal", not m.is_disabled() and 100 * m.hp // m.max_hp < e.amount
             if not wants or self.party.gold < self.costs.price(price):
                 continue
-            if e.need == "alive":
-                self._hand_round(dead_too=True)
+            if e.need == "alive" and not self._feed_dead():
+                break
             if m.heal(kind):
                 self.party.gold -= self.costs.price(price)
                 served += 1
@@ -764,10 +776,11 @@ class Game:
             if not wants or not caster:
                 return cast > 0
             m = wants[0]
+            if e.need == "alive" and not self._feed_dead():
+                return cast > 0
             strong = spell is Spell.SANCTU and caster.mp >= Spell.SANCTU_MANI.cost and Spell.SANCTU_MANI.can_cast(caster.profession)
             caster.mp -= (Spell.SANCTU_MANI if strong else spell).cost
             if e.need == "alive":
-                self._hand_round(dead_too=True)
                 m.status = Status.ASHES if self._chance(250) else Status.GOOD
             elif e.need == "cured":
                 m.status = Status.GOOD

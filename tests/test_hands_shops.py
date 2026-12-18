@@ -872,39 +872,43 @@ def test_gold_for_the_dead_but_not_for_the_ashes(play, full):
 
 def test_the_dead_are_fed_at_the_counter(play, full):
     """The last thing before the healer is spoken to, the gold in one hand."""
-    party(play, (81, 0, 0, 0), (900, 100, 0, 0), dead=[1, 2])
+    party(play, (121, 0, 0, 0), (900, 100, 0, 0), dead=[1, 2])
     town(play, HEALERS[1], away=1)
     end, keys = run(play, ordered(full, healer("alive")))
     said = "".join(key if len(key) == 1 else f"<{key}>" for key in keys)
-    assert end == Done() and said == "h12f20<return>h13f20<return>h14f20<return>t1<up>32yj1t1<up>33y"
+    assert end == Done() and said == "h12f30<return>h13f30<return>h14f30<return>t1<up>32yj1t1<up>33y"
     assert run(play, ordered(full, healer("alive"))) == (Done(), [])
 
 
 def test_no_sharing_at_the_counter_if_it_is_even(play, full):
-    party(play, (21, 20, 20, 21), (500, 0, 0, 0), dead=[1])
+    party(play, (31, 30, 30, 31), (500, 0, 0, 0), dead=[1])
     town(play, HEALERS[1])
     end, keys = run(play, ordered(full, healer("alive")))
     assert end == Done() and "h" not in keys
 
 
-def test_with_no_food_they_are_raised_all_the_same(play, full):
-    party(play, (0,) * 4, (500, 0, 0, 0), dead=[1])
+@pytest.mark.parametrize("food", [(0,) * 4, (99, 0, 0, 0), (33, 0, 33, 33), (25, 24, 25, 25)])
+def test_the_hungry_raise_nobody(play, full, food):
+    """A share with the dead would leave the living under 25 each, starving:
+    nothing is handed over, and nothing paid."""
+    party(play, food, (500, 0, 0, 0), dead=[1])
     town(play, HEALERS[1])
     end, keys = run(play, ordered(full, healer("alive")))
-    assert end == Done() and "h" not in keys
+    assert end == Failed("too little food") and not {"h", "t"} & set(keys)
+    assert foods(play)[1] == food[1] and golds(play)[0] == 500 and not alive(play)[1]
 
 
 def test_food_taken_back_is_shared_again(play, full):
-    party(play, (80, 0, 0, 0), (500, 0, 0, 0), dead=[1])
+    party(play, (120, 0, 0, 0), (500, 0, 0, 0), dead=[1])
     town(play, HEALERS[1])
-    taken = [78, 79, 80]  # one is eaten each time
+    taken = [118, 119, 120]  # one is eaten each time
 
     def take_back(_):
         if taken and look(play.sm).waiting == "command" and member(play, 1).food:
             party(play, (taken.pop(), 0, 0, 0), golds(play))
 
     end, _ = run(play, ordered(full, healer("alive")), take_back)
-    assert end == Done() and not taken and alive(play)[1] and member(play, 1).food >= 18
+    assert end == Done() and not taken and alive(play)[1] and member(play, 1).food >= 28
 
 
 def test_only_a_raising_feeds_the_dead(play, full):

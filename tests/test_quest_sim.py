@@ -316,7 +316,7 @@ def test_hunger_stands_still_for_the_dead():
     caster, m = g.party.members[3], g.party.members[0]
     m.hp, m.food, m.food_tenths = 3, 0, 2
     for other in g.party.members:
-        other.food = 0  # nothing to share with the raised
+        other.food = 0 if other is m else 34  # a share for the raised, and no more
     g._age(30)
     assert m.is_dead() and m.food_tenths == 9
     caster.wisdom = caster.intelligence = 99
@@ -325,8 +325,26 @@ def test_hunger_stands_still_for_the_dead():
     g._chance = lambda n: False
     had = g.clock
     end = finish(g.outing(errand("cast_raise", "alive")), g)
-    assert end == "done" and not m.is_disabled() and m.food_tenths == 8
+    assert end == "done" and not m.is_disabled() and m.food >= 25
     assert g.clock - had == g.costs.do("cast", 1)
+
+
+@pytest.mark.parametrize("way", ("cast_raise", "pay_raise"))
+def test_the_hungry_raise_nobody(way):
+    """A share with the dead would leave the living starving: no gold or
+    magic is spent."""
+    g = sim.Game(0, False)
+    healer = next(s for s in sim.world().book.spots("healer") if s.map_id == 4)
+    g.at, g.party.gold = healer, 600
+    caster, m = g.party.members[3], g.party.members[0]
+    m.hp, m.status = 0, Status.DEAD
+    caster.wisdom = caster.intelligence = 99
+    caster.mp = 99
+    for other in g.party.members:
+        other.food = 0 if other is m else 30
+    g._caster = lambda spell: caster
+    assert finish(g.outing(errand(way, "alive", healer if way == "pay_raise" else None)), g) == "failed"
+    assert m.is_dead() and not m.food and g.party.gold == 600 and caster.mp == 99
 
 
 def test_food_is_shared_out_evenly():
@@ -352,26 +370,23 @@ def test_food_is_shared_out_evenly():
 
 def test_one_raised_with_no_food_lives_to_be_healed():
     """The commonest death after a resurrection was hunger, before the
-    planner was asked: one at 0 HP, whatever the turn. Now the food is shared
-    where they stand, and no walk comes before the healing."""
+    planner was asked: one at 0 HP, whatever the turn. Now nobody is raised
+    without a share of the food, and no walk comes before the healing."""
     healer = next(s for s in sim.world().book.spots("healer") if s.map_id == 4)
     lived = 0
     for seed in range(20):
         g = sim.Game(seed, False)
         g.at, g.party.gold = healer, 554
         for i, m in enumerate(g.party.members):
-            m.food, m.mp = 60 if i == 0 else 0, 0
+            m.food, m.mp = 110 if i == 0 else 0, 0
             if i:
                 m.hp, m.status = 0, Status.ASHES if i > 1 else Status.DEAD
         g.costs = replace(g.costs, prices={**g.costs.prices, "ashes": 9999})
         assert finish(g.outing(errand("pay_raise", "alive", healer)), g) == "done"
         assert g.party.gold == 54 and g.party.members[1].hp == 0
-        first = g.planner.now(g.view(), g.book)
-        assert first.way == "share_food" and "keep someone alive" in g.planner.why()
-        assert g._carry_out(first, g.outing(first)) == "done"
         assert min(m.food for m in g._living()) >= 25
         then = g.planner.now(g.view(), g.book)
-        assert then.way == "rest_heal" and then.spot is None
+        assert then.way == "rest_heal" and then.spot is None and "keep someone alive" in g.planner.why()
         g._risk = lambda *a: None
         g._carry_out(then, g.outing(then))
         lived += len(g._living()) == 2 and g.party.members[1].hp > 0

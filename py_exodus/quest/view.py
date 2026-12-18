@@ -156,13 +156,6 @@ STRANDED_FOOD, STRANDED_CURE = 25, 100
 STRANDED_HEAL_MP, STRANDED_CURE_MP = 10, 35
 
 
-def kept_for_dead(view: View) -> bool:
-    """The dead carry food, and the living still have some to eat. The raising
-    may be sharing at this moment: what was taken back would be shared again."""
-    given = any(m.food for m in view.members if not m.alive)
-    return given and all(m.food >= SHARE_GAIN for m in view.members if m.alive)
-
-
 def stranded(view: View) -> bool:
     """The party can neither rest nor pay for what a rest wants, has no food
     to share out and no magic in hand for a heal. A cure it can cast costs it
@@ -186,7 +179,6 @@ _PARTY: dict[str, Callable[[View], int]] = {
     "shared": lambda v: int(share_gain(v) < SHARE_GAIN),
     "stranded": lambda v: int(stranded(v)),
     "too_poor": lambda v: int(too_poor(v)),
-    "none_kept": lambda v: int(not kept_for_dead(v)),
     "kitted": lambda v: int(v.kitted),
     "sold_out": lambda v: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.
