@@ -10,13 +10,10 @@ from py_exodus.constants import Transport
 from py_exodus.hands.eyes import Sight
 from py_exodus.world.chests import floor_tile
 from py_exodus.world.loader import MapLoader
-from py_exodus.world.map import GameMap
+from py_exodus.world.map import SIZE, SOSARIA, GameMap
 from py_exodus.world.tile_effects import lets_in
 
 Square = tuple[int, int]
-
-SIZE = 64  # squares each way, on every map a chart can hold
-SOSARIA = 0
 #: The four squares a step leads to, and all around with the middle.
 BESIDE = ((0, -1), (-1, 0), (1, 0), (0, 1))
 AROUND = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))

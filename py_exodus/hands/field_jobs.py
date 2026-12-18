@@ -5,18 +5,18 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from functools import cache
 
 from py_exodus.constants import Spell, Transport
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
+from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import SHOOTERS, ashore, in_reach, kills, under_fire
+from py_exodus.hands.fire import SHOOTERS, in_reach, kills, under_fire
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import hurt
 from py_exodus.hands.town_jobs import fed_first
+from py_exodus.world import grounds
 
 
 @dataclass(frozen=True)
@@ -130,14 +130,8 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
 }
 
 
-_RANGE = 8  # steps from a town's gate: near enough to duck in
-_LINK = 2 * _RANGE  # two towns whose ranges meet share their ground
 _PATIENCE = 150  # turns without a fight
 _LET_BE = frozenset({"pirate"})  # monsters that are never attacked
-#: The round of the hunting ground: its edge north, east, south and west of
-#: the towns' middle, ``_RIM`` steps deep.
-_LEGS = ((0, -1), (1, 0), (0, 1), (-1, 0))
-_RIM = 2
 
 
 def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -145,7 +139,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     Any fight counts, one on the way there too.
 
     Its ground is the land in range of the spot and of the towns of
-    ``order.places`` that share it, that no pirate can reach (fire.py). The
+    ``order.places`` that share it, that no pirate can reach (world/grounds.py). The
     party stays in range, counted in steps as if nothing were in the way,
     and off the gates. It goes up to the nearest monster in range that it
     can walk to, and attacks any beside it, even one in the water. Else it
@@ -162,7 +156,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
         return way
     here, gates = (sight.x, sight.y), _gates(order)
     ground = _ground(order, chart, gates)
-    if min(_steps(here, gate) for gate in gates) > _RANGE:
+    if min(grounds.steps(here, gate) for gate in gates) > grounds.RANGE:
         return Walk(SOSARIA, tuple(sorted(ground))) if ground else Failed("no ground")
     if order.memory.get("last_turn") != sight.turn:  # those of other orders don't count
         order.memory["last_turn"] = sight.turn
@@ -175,19 +169,19 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     attacked = next((key for at, key in beside.items() if at in prey), None)
     if attacked:
         return Do("a", (("attack:direction", attacked),))
-    blocked = (in_the_way(sight, prey) - prey) | _edge(gates) | set(gates)
-    coast = _in_range(gates) - ground
-    legs = _legs(gates, ground)
+    blocked = (in_the_way(sight, prey) - prey) | grounds.edge(gates) | set(gates)
+    coast = grounds.in_range(gates) - ground
+    legs = grounds.legs(gates, ground)
     leg = order.memory.get("leg", 0)
     if here in legs[leg]:  # that leg walked: on to the next
-        leg = order.memory["leg"] = (leg + 1) % len(_LEGS)
-    goals = [prey] + [legs[(leg + i) % len(_LEGS)] - {here} for i in range(len(_LEGS))]
+        leg = order.memory["leg"] = (leg + 1) % len(grounds.LEGS)
+    goals = [prey] + [legs[(leg + i) % len(grounds.LEGS)] - {here} for i in range(len(grounds.LEGS))]
     for i, squares in enumerate(goals):
         route = find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked | under_fire(sight, chart),
                      wary=coast)
         if route:  # one step, and a new look: they move at every turn
             if i:  # a leg that can't be walked now is passed over
-                order.memory["leg"] = (leg + i - 1) % len(_LEGS)
+                order.memory["leg"] = (leg + i - 1) % len(grounds.LEGS)
             return Do(beside[route.squares[0]])
     if any(find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked) for squares in goals):
         return Failed("under fire")
@@ -196,65 +190,15 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def _gates(order: Order) -> tuple[Square, ...]:
     """The spot, and the gates of the towns that share its ground."""
-    spot = (order.spot.x, order.spot.y)
-    near = {(p.x, p.y) for p in order.places if p.map_id == SOSARIA and 0 < _steps(spot, (p.x, p.y)) <= _LINK}
-    return spot, *sorted(near)
+    places = tuple((p.x, p.y) for p in order.places if p.map_id == SOSARIA)
+    return grounds.gates((order.spot.x, order.spot.y), places)
 
 
 def _ground(order: Order, chart: Chart, gates: tuple[Square, ...]) -> set[Square]:
-    """The land in range out of every pirate's reach, as the chart had it
-    when the hunt began."""
+    """The ground, as the chart had it when the hunt began."""
     if "ground" not in order.memory:
-        order.memory["ground"] = sorted(
-            at for at in _in_range(gates)
-            if chart.open_to(SOSARIA, *at, Transport.FOOT) and not chart.takes_away(SOSARIA, *at) and ashore(chart, at)
-        )  # fmt: skip
+        order.memory["ground"] = grounds.ground(chart, gates)
     return {tuple(at) for at in order.memory["ground"]}
-
-
-def _legs(gates: tuple[Square, ...], ground: set[Square]) -> list[set[Square]]:
-    """The ground's edge on each side of the towns' middle."""
-    offsets = [_offset(gates[0], gate) for gate in gates]
-    middle = tuple((p + round(sum(d) / len(gates))) % SIZE for p, d in zip(gates[0], zip(*offsets)))
-    legs = []
-    for ux, uy in _LEGS:
-        side = {
-            at: _steps(middle, at) for at in ground
-            if (d := _offset(middle, at)) and d[0] * ux + d[1] * uy >= max(abs(d[0] * uy), abs(d[1] * ux))
-        }  # fmt: skip
-        far = max(side.values(), default=0)
-        legs.append({at for at, steps in side.items() if steps >= far - _RIM})
-    return legs
-
-
-def _offset(a: Square, b: Square) -> Square:
-    """From ``a`` to ``b`` the short way, on Sosaria, which goes round."""
-    return ((b[0] - a[0] + SIZE // 2) % SIZE - SIZE // 2, (b[1] - a[1] + SIZE // 2) % SIZE - SIZE // 2)
-
-
-def _steps(a: Square, b: Square) -> int:
-    """Between two squares of Sosaria, as if nothing were in the way."""
-    return sum(map(abs, _offset(a, b)))
-
-
-@cache
-def _in_range(gates: tuple[Square, ...]) -> frozenset[Square]:
-    return frozenset(
-        ((gx + dx) % SIZE, (gy + dy) % SIZE)
-        for gx, gy in gates for dx in range(-_RANGE, _RANGE + 1) for dy in range(-_RANGE, _RANGE + 1)
-        if abs(dx) + abs(dy) <= _RANGE
-    )  # fmt: skip
-
-
-@cache
-def _edge(gates: tuple[Square, ...]) -> frozenset[Square]:
-    """The squares just out of range."""
-    far = _RANGE + 1
-    ring = {
-        ((gx + dx) % SIZE, (gy + dy) % SIZE)
-        for gx, gy in gates for dx in range(-far, far + 1) for dy in (abs(dx) - far, far - abs(dx))
-    }  # fmt: skip
-    return frozenset(ring - _in_range(gates))
 
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:

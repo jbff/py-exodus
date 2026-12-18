@@ -9,10 +9,9 @@ still fires: on water behind a forest beside the party's line, as the forest
 hides what lies beyond it (field_of_view.py) and lets a shot through. The
 map says where that is, wherever the party stands, so every walk and step
 out judges it the same; the game's monsters out of sight are never read.
-One that reaches the party hurts every living member. Land with no water
-within a shot's flight on any line is out of every pirate's reach. These
-are facts of the world, as the map is: nobody here decides anything about
-them.
+One that reaches the party hurts every living member. The land out of every
+pirate's reach is in world/grounds.py. These are facts of the world, as the
+map is: nobody here decides anything about them.
 """
 from __future__ import annotations
 
@@ -21,10 +20,10 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.world.chests import c64_bomb_damage
 from py_exodus.world.field_of_view import SIGHT_BLOCKERS
+from py_exodus.world.grounds import REACH
 
 SHOOTERS = frozenset(OverworldScreen.LW_SHOOTERS)
 BLOCKERS = frozenset(OverworldScreen.LW_SHOT_BLOCKERS)
-REACH = 3  # squares a shot flies
 
 
 class _Roll:
@@ -54,16 +53,6 @@ def in_reach(sight: Sight, square: Square, chart: Chart | None = None) -> bool:
     with a chart, a pirate out of sight behind a forest."""
     seen = any(_hits(sight, (f.x, f.y), square) for f in sight.figures if f.name in SHOOTERS)
     return seen or bool(chart and _behind_a_forest(square, chart))
-
-
-def ashore(chart: Chart, square: Square) -> bool:
-    """No water on any line within a shot's flight: out of every pirate's
-    reach, wherever one comes, as a pirate keeps to the water. A square the
-    chart does not know may be water."""
-    return all(
-        chart.tile(SOSARIA, square[0] + k * sx, square[1] + k * sy) not in (None, "water")
-        for sx in (-1, 0, 1) for sy in (-1, 0, 1) if sx or sy for k in range(1, REACH + 1)
-    )  # fmt: skip
 
 
 def under_fire(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:

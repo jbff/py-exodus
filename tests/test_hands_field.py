@@ -11,12 +11,12 @@ from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
-from py_exodus.hands.fire import ashore
 from py_exodus.hands.order import Order
 from py_exodus.quest.fill import everything
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot, Test, measure
+from py_exodus.world.grounds import ashore
 from tests.play_driver import PlaySession
 from tests.test_hands_go import monsters
 from tests.test_hands_lord_british import GATE, castle, new_game, run
