@@ -119,8 +119,8 @@ class Hands:
             return Press("return")
         if sight.waiting != "command" or sight.place == "fight":
             return Wait()
-        if self._dropped:
-            answer = self._do(order, self._fetch(sight), sight)
+        if self._dropped and _opener(sight, order.near_death):  # else the chests wait
+            answer = self._do(order, self._fetch(sight, order.near_death), sight)
             if not isinstance(answer, Failed):
                 return answer
             self._dropped.clear()
@@ -154,12 +154,12 @@ class Hands:
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
 
-    def _fetch(self, sight: Sight) -> Walk | Do:
+    def _fetch(self, sight: Sight, near_death: int) -> Walk | Do:
         """The chests of the last fight, each tried once."""
         here = sight.x, sight.y
         if here in self._dropped:
             self._dropped.remove(here)
-            return Do("g", (("get:member", str(_opener(sight))),))
+            return Do("g", (("get:member", str(_opener(sight, near_death))),))
         return Walk(sight.map_id, tuple(sorted(self._dropped)))
 
     def _notice(self, sight: Sight) -> None:
@@ -180,7 +180,9 @@ class Hands:
         return way is not None and len(way.squares) <= CHEST_STEPS
 
 
-def _opener(sight: Sight) -> int:
-    """Who is best at evading a chest's trap: a Thief, or else by dexterity."""
-    living = sight.living
-    return max(living, key=lambda i: (living[i].profession == "Thief", living[i].dexterity))
+def _opener(sight: Sight, near_death: int) -> int | None:
+    """Who is best at evading a chest's trap, of the living not near death
+    (under ``near_death`` percent of their HP): a Thief, or else by dexterity.
+    None: everyone is near death, and the chests wait."""
+    fit = {i: m for i, m in sight.living.items() if 100 * m.hp >= near_death * m.max_hp}
+    return max(fit, key=lambda i: (fit[i].profession == "Thief", fit[i].dexterity), default=None)

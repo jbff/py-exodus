@@ -102,7 +102,8 @@ def test_an_order_carries_the_trees_starving_line_and_spare():
     t = tree.load()
     raising = Errand("pay_raise", "alive", GULCH, 10, amount=1)
     order = order_for(raising, t.ways["pay_raise"], t)
-    assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0)
+    assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0,
+                         near_death=t.near_death)
     rations = Errand("grocer", "rations", GULCH, 10, amount=100)
     assert order_for(rations, t.ways["grocer"], t).spare == t.needs["rations"].spare == 10
     assert t.starving == 25

@@ -91,6 +91,7 @@ class Tree:
     emergencies: tuple[Emergency, ...]  # highest first
     root: str
     starving: int = 0  # food each: under it the living starve
+    near_death: int = 0  # percent of a member's HP: under it they are near death
 
     def test_of(self, ask: Ask) -> Test | None:
         """The need's own test, with what the ask says in its place."""
@@ -108,13 +109,13 @@ def load(path: Path | None = None) -> Tree:
     """Read and check the tree; ValueError names the node with a slip."""
     path = path or AssetManager().resolve_path("data", "quest_tree.json")
     data = json.loads(path.read_text(encoding="utf-8"))
-    starving = data.get("starving", 0)
+    lines = {name: data.get(name, 0) for name in LINES}
     tree = Tree(
-        needs={i: _node(Need, i, d, starving) for i, d in data["needs"].items()},
-        ways={i: _node(Way, i, d, starving) for i, d in data["ways"].items()},
-        emergencies=tuple(_node(Emergency, d.get("id"), d, starving) for d in data["emergencies"]),
+        needs={i: _node(Need, i, d, lines) for i, d in data["needs"].items()},
+        ways={i: _node(Way, i, d, lines) for i, d in data["ways"].items()},
+        emergencies=tuple(_node(Emergency, d.get("id"), d, lines) for d in data["emergencies"]),
         root=data["root"],
-        starving=starving,
+        **lines,
     )
     _known("root", "need", [tree.root], tree.needs)
     for need in tree.needs.values():
@@ -149,20 +150,21 @@ _READ = {
 
 
 _BARRED = ("test", "off", "fill", "needs", "pack")  # the fields with bars
+LINES = ("starving", "near_death")  # bars the tree names once
 
 
-def _bars(v: Any, starving: int) -> Any:
-    """A test, or a list of asks, with each bar written "starving" made that number."""
+def _bars(v: Any, lines: dict[str, int]) -> Any:
+    """A test, or a list of asks, with each bar written with a line's name made that number."""
     if not isinstance(v, list):
         return v
     if v and isinstance(v[0], list):
-        return [_bars(a, starving) for a in v]
-    return [starving if i == 1 and x == "starving" else x for i, x in enumerate(v)]
+        return [_bars(a, lines) for a in v]
+    return [lines.get(x, x) if i == 1 and isinstance(x, str) else x for i, x in enumerate(v)]
 
 
-def _node(cls: type, node: str, fields: dict[str, Any], starving: int = 0) -> Any:
+def _node(cls: type, node: str, fields: dict[str, Any], lines: dict[str, int] | None = None) -> Any:
     try:
-        fields = {k: _bars(v, starving) if k in _BARRED else v for k, v in fields.items()}
+        fields = {k: _bars(v, lines or {}) if k in _BARRED else v for k, v in fields.items()}
         read = {k: _READ[k](v) if k in _READ else v for k, v in fields.items()}
         return cls(**{**read, "id": node})
     except TypeError as e:  # a field unknown, missing or of the wrong shape

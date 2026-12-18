@@ -314,7 +314,8 @@ def test_emergencies_in_the_specs_order(t):
         "starving", "starving_in_castle", "no_light", "death",
     ]
     by_id = {e.id: e for e in t.emergencies}
-    assert by_id["dying"].off == Test("hp_pct", 25, "living")
+    assert by_id["dying"].off == Test("hp_pct", 25, "living") == t.needs["not_dying"].test
+    assert by_id["dying_in_castle"].off == by_id["dying"].off and t.near_death == 25  # near death: one line
     assert by_id["dying"].fill == Test("heal_pct", 70, "living")
     assert by_id["starving"].off == Test("food", 25, "living")
     assert by_id["starving"].fill == Test("food", 50, "living")

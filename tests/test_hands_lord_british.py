@@ -14,6 +14,7 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Order
 from py_exodus.hands.route import find
+from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot
 from py_exodus.screens.book import BookScreen
 from py_exodus.screens.overworld import OverworldScreen
@@ -453,6 +454,29 @@ def test_who_opens_a_chest(play, full, thief, dead, opener):
             m.character.status, m.hp = Status.DEAD, 0
     end, keys = after_a_fight(play, ordered(full), (44, 21))
     assert end == Done() and keys[keys.index("g") + 1] == opener
+
+
+@pytest.mark.parametrize("hp, opener", [
+    ((150, 150, 150, 30), "3"),  # the Thief is near death: the most dexterous of the others
+    ((30, 150, 30, 30), "2"),
+    ((30, 30, 30, 30), None),  # everyone is: the chest waits
+])
+def test_nobody_near_death_opens_a_chest(play, full, hp, opener):
+    """Near death is the tree's line, under a quarter of the HP; a trap
+    would kill. The chest is not opened, and stays where it fell."""
+    play.party.x, play.party.y = 45, 21
+    for i, (m, points) in enumerate(zip(play.party.members, hp)):
+        m.character.profession = Profession.THIEF if i == 3 else Profession.FIGHTER
+        m.character.dexterity = (10, 20, 30, 40)[i]
+        m.max_hp, m.hp = 150, points
+    hands = Hands(full)
+    hands.give(Order("see_lord_british", "level", SPOT, near_death=load().near_death))
+    end, keys = after_a_fight(play, hands, (44, 21))
+    assert end == Done() and load().near_death == 25
+    if opener:
+        assert keys[keys.index("g") + 1] == opener and not play.party.dynamic_objects
+    else:
+        assert "g" not in keys and {"tile": "chest", "x": 44, "y": 21} in play.party.dynamic_objects
 
 
 def test_not_one_far_off_or_seen_before(play, full):
