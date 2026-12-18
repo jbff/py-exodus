@@ -63,6 +63,7 @@ WEAPON_ORDER = list(WeaponType)
 ARMOR_ORDER = list(ArmorType)
 
 _ITEM_CAP = 99  # LairWare AddItem (UltimaMisc.c:504-508)
+BRIBE = 100  # gold a bribe costs, paid before the guard test (UltimaMisc.c:2462-2474)
 
 
 def do_bribe(
@@ -92,10 +93,10 @@ def do_bribe(
     if npc is None and creature is None:
         cue(sfx.ERROR)
         return NOT_HERE  # MonsterHere > 127: NotHere (UltimaMisc.c:2457-2461)
-    if getattr(member, "gold", 0) < 100:
+    if getattr(member, "gold", 0) < BRIBE:
         cue(sfx.ERROR)
         return CANNOT_PAY  # UltimaMisc.c:2462-2467
-    member.gold -= 100  # paid before the guard test (UltimaMisc.c:2468-2474)
+    member.gold -= BRIBE  # paid before the guard test (UltimaMisc.c:2468-2474)
     if npc is not None:
         if str(getattr(npc, "tile_name", "")).lower() != "guard":
             return NO_EFFECT

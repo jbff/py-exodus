@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), and \"sanctu\", \"alcort\" and \"surmandum\", the magic those spells take. \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way. A way that goes \"toward\" is done toward the place of the errand it serves.",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\" and \"surmandum\", the magic those spells take, \"two_heals\" the magic of two minor heals, and \"bribe\", what a guard takes (a locked-door trip may need one). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way. A way that goes \"toward\" is done toward the place of the errand it serves.",
  "root": "win",
  "starving": 25,
  "near_death": 25,
@@ -39,7 +39,7 @@
   "heal_mp": {"label": "to have the magic to heal", "short": "Magic", "sort": "packed", "test": ["heal_mp", "sanctu", "any"], "ways": ["rest", "rest_town"]},
   "cure_mp": {"label": "to have the magic to cure", "short": "Magic", "sort": "packed", "test": ["cure_mp", "alcort", "any"], "ways": ["rest", "rest_town"]},
   "raise_mp": {"label": "to have the magic to raise the dead", "short": "Magic", "sort": "packed", "test": ["raise_mp", "surmandum", "any"], "ways": ["rest", "rest_town"]},
-  "healers_mp": {"label": "to rest the healers", "short": "Magic", "sort": "packed", "test": ["healers_mp", 20, "living"], "ways": ["rest", "rest_town"]},
+  "healers_mp": {"label": "to rest the healers", "short": "Magic", "sort": "packed", "test": ["healers_mp", "two_heals", "living"], "ways": ["rest", "rest_town"]},
   "mp_pct": {"label": "to get all magic back", "short": "Magic", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest", "rest_town"]},
   "food": {"label": "to stock up on food", "short": "Food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
   "rations": {"label": "food to share with the dead", "short": "Food", "sort": "packed", "test": ["rations", 100], "ways": ["grocer"], "spare": 10},
@@ -52,7 +52,7 @@
   "spare_weapons": {"label": "spare weapons to sell", "sort": "earned", "test": ["spares:weapons"], "ways": []},
   "spare_armour": {"label": "spare armour to sell", "sort": "earned", "test": ["spares:armour"], "ways": []},
   "sold_out": {"label": "no spare gear left", "sort": "earned", "test": ["sold_out"], "ways": []},
-  "purse": {"label": "a member with a bribe in their own purse", "sort": "earned", "test": ["purse", 100, "any"], "ways": []},
+  "purse": {"label": "a member with a bribe in their own purse", "sort": "earned", "test": ["purse", "bribe", "any"], "ways": []},
   "in_last_castle": {"label": "a party inside the Castle of Death", "sort": "earned", "test": ["in_map:2"], "ways": []},
   "out_of_last_castle": {"label": "a party outside the Castle of Death", "sort": "earned", "test": ["off_map:2"], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
@@ -123,19 +123,19 @@
   "touch_fire": {
    "label": "Going to the rod of Fire", "does": "touch", "cost": "mark", "spot": "rod:fire", "knows": ["marks_dungeons"],
    "needs": [["mark:kings"], ["level", 9, "living"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", 20, "living"], ["food", 100, "living"]],
+   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", "two_heals", "living"], ["food", 100, "living"]],
    "yields": ["mark:fire"]
   },
   "touch_force": {
    "label": "Going to the rod of Force", "does": "touch", "cost": "mark", "spot": "rod:force", "knows": ["marks_dungeons"],
    "needs": [["mark:kings"], ["level", 9, "living"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", 20, "living"], ["food", 100, "living"]],
+   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", "two_heals", "living"], ["food", 100, "living"]],
    "yields": ["mark:force"]
   },
   "touch_snake": {
    "label": "Going to the rod of the Snake", "does": "touch", "cost": "mark", "spot": "rod:snake", "knows": ["marks_dungeons"],
    "needs": [["mark:kings"], ["level", 9, "living"], ["ship"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", 20, "living"], ["food", 100, "living"]],
+   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", "two_heals", "living"], ["food", 100, "living"]],
    "yields": ["mark:snake"]
   },
   "dig": {
@@ -186,7 +186,7 @@
   "talk_locked": {
    "label": "Talking to those behind locked doors", "does": "talk", "cost": "talk", "spot": "locked",
    "needs": [["level", 5, "all_but_two"]],
-   "pack": [["gold", 100], ["keys", 2]],
+   "pack": [["gold", "bribe"], ["keys", 2]],
    "yields": ["learn"]
   },
   "pub_line": {
@@ -228,7 +228,7 @@
   "search_depths": {
    "label": "Searching the depths of a dungeon", "does": "search_dungeon", "cost": "mark", "spot": "undelved",
    "needs": [["level", 9, "living"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", 20, "living"], ["food", 100, "living"]],
+   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", "two_heals", "living"], ["food", 100, "living"]],
    "yields": ["learn", "gold", "experience"]
   },
   "dawn_wizard": {
@@ -388,7 +388,7 @@
   "bribe": {
    "label": "Bribing a guard", "does": "bribe", "cost": "step", "knows": ["bribe"],
    "needs": [["purse"]],
-   "pack": [["gold", 100]]
+   "pack": [["gold", "bribe"]]
   },
   "fight": {
    "label": "Fighting a way out", "does": "fight", "cost": "fight",

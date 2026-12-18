@@ -34,6 +34,7 @@ from typing import Any, Callable, Iterator, NamedTuple
 
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager
 from py_exodus.autoplay import batch, discovery, services
+from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
 from py_exodus.constants import ArmorType, Spell, Status, WeaponType
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
 from py_exodus.entities.party import Party
@@ -45,14 +46,13 @@ from py_exodus.quest.from_game import better, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
-from py_exodus.special_commands import do_dig, do_search
+from py_exodus.special_commands import BRIBE, do_dig, do_search
 from py_exodus.world.loader import load_map
 from py_exodus.world.shrine import offer, shrine_stat
 
 CASTLE, AMBROSIA, SNAKE = 2, 13, 19
 LEG = 30  # squares walked between two looks at the party
 PARTS = 4  # an outing is looked at as often
-BRIBE = 100  # gold a guard takes (special_commands.do_bribe)
 TORCH = 255  # turns a torch burns (dungeon_screen._use_torch)
 POINT = 100  # gold for one point of a stat at a shrine
 SHRINES_A_TRIP = 2  # for stats; a trip for Cards visits all it can
@@ -816,7 +816,7 @@ class Game:
             elif e.need == "cured":
                 m.status = Status.GOOD
             else:
-                m.hp = min(m.max_hp, m.hp + (self.rng.randint(21, 100) if strong else self.rng.randint(11, 30)))
+                m.hp = min(m.max_hp, m.hp + (self.rng.randint(*SANCTU_MANI_HEAL) if strong else self.rng.randint(*SANCTU_HEAL)))
             cast += 1
             self._age(1)  # one turn, whatever the keys
             yield self.costs.do("cast", self._level())
@@ -847,7 +847,7 @@ class Game:
             if healer and hurt:
                 healer.mp -= Spell.SANCTU.cost
                 m = min(hurt, key=lambda m: m.hp / m.max_hp)
-                m.hp = min(m.max_hp, m.hp + self.rng.randint(11, 30))
+                m.hp = min(m.max_hp, m.hp + self.rng.randint(*SANCTU_HEAL))
             yield from self._road(10)
         return not shortfall(self.view(), test) or short() < before
 

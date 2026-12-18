@@ -15,6 +15,7 @@ from py_exodus.constants import Spell
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices
 from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
+from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
 LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or not
@@ -163,12 +164,14 @@ LINES = ("starving", "near_death")  # bars the tree names once
 
 def game_bars() -> dict[str, int]:
     """Bars the game has already, by the names the tree writes them with:
-    the healer's prices and the magic of the healing spells."""
+    the healer's prices, the magic of the healing spells and a bribe."""
     prices = healer_prices()
     spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM}
     return {
         "cure": prices[CURE], "heal": prices[HEAL], "raise": prices[RAISE], "recall": prices[RECALL],
         **{name: spell.cost for name, spell in spells.items()},
+        "two_heals": 2 * Spell.SANCTU.cost,  # a healer rested enough for two
+        "bribe": BRIBE,
     }
 
 

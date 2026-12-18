@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
+from py_exodus.combat.magic import SANCTU_HEAL
 from py_exodus.constants import Spell, Transport
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
@@ -37,13 +38,12 @@ class Prayer:
         return self.spell.cost
 
 
-_SMALL_HEAL = 30  # hit points at most
 
 #: By need; of two that would do, the first is cast. The big heal, dear for what
 #: it gives, is for those who lack more than the small one can give.
 SPELLS = {
     "hp": (
-        Prayer(Spell.SANCTU_MANI, lambda m, percent: hurt(m, percent) * (m.max_hp - m.hp > _SMALL_HEAL)),
+        Prayer(Spell.SANCTU_MANI, lambda m, percent: hurt(m, percent) * (m.max_hp - m.hp > SANCTU_HEAL[1])),
         Prayer(Spell.SANCTU, hurt),
     ),
     "cured": (Prayer(Spell.ALCORT, lambda m, _: m.status == "poisoned"),),

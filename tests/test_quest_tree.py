@@ -12,6 +12,7 @@ from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
 from py_exodus.entities.upkeep import healer_prices
 from py_exodus.quest.view import CARDS, Spot, Test, measure
+from py_exodus.special_commands import BRIBE
 from tests.quest_helpers import discovery_book, everyone, view
 
 
@@ -239,6 +240,10 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     assert magic == {"heal_mp": Spell.SANCTU.cost, "cure_mp": Spell.ALCORT.cost, "raise_mp": Spell.SURMANDUM.cost}
     raw = json.loads(AssetManager().resolve_path("data", "quest_tree.json").read_text(encoding="utf-8"))
     assert raw["ways"]["pay_raise"]["pack"][0] == ["gold", "raise"]  # by name, not a copy of the number
+    assert t.needs["healers_mp"].test.at_least == 2 * Spell.SANCTU.cost
+    bribes = {t.needs["purse"].test.at_least, *(next(a.at_least for a in t.ways[w].pack if a.need == "gold")
+                                                  for w in ("bribe", "talk_locked"))}
+    assert bribes == {BRIBE}
 
 
 def test_who_raises_the_dead_has_food_for_them(t):

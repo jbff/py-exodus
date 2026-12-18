@@ -14,9 +14,9 @@ from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, attempt, forget_served
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
+from py_exodus.special_commands import BRIBE
 
 _MOST_FOOD = 9999  # that one member can carry
-_BRIBE = 100  # gold
 
 
 def buy(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -254,14 +254,14 @@ def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
     if (x, y) not in guards:
         return Done()
     living = sight.living
-    speaker = next((i for i, m in living.items() if m.gold >= _BRIBE), min(living))
+    speaker = next((i for i, m in living.items() if m.gold >= BRIBE), min(living))
     asked = ("other:word", "bribe"), ("bribe:member", str(speaker)), ("bribe:direction", direction)
     bribing = attempt(order, Do("o", asked, "bribe"))
     if isinstance(bribing, Failed):
         return bribing
-    if _gold(sight) < _BRIBE:
+    if _gold(sight) < BRIBE:
         return Failed("no gold")
-    return join_gold(order, sight, speaker, _BRIBE) or bribing
+    return join_gold(order, sight, speaker, BRIBE) or bribing
 
 
 def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) -> Square | None:

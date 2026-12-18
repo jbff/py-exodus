@@ -76,6 +76,12 @@ class SpellResult:
     struck: list[tuple[int, int]] = field(default_factory=list)
 
 
+#: The hit points the healing prayers give, least and most (C64 $5668 and
+#: $571F; user rulings 2026-12-05).
+SANCTU_HEAL = (11, 30)
+SANCTU_MANI_HEAL = (21, 100)
+
+
 # Spell name and synonym lookup table
 SPELL_ALIASES: dict[str, Spell] = {
     # Cleric spells & aliases
@@ -551,7 +557,8 @@ def _apply_spell_effect(
         # 11-30 (user ruling 2026-12-05, replacing LairWare's 10-30), clamped
         # at missing HP. The roll is the C64's byte modulo 20 (user ruling
         # 2026-12-08), a little low on average.
-        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(20) + 11)
+        least, most = SANCTU_HEAL
+        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(most - least + 1) + least)
         target_char.hp += amount
         return SpellResult(
             success=True,
@@ -574,7 +581,8 @@ def _apply_spell_effect(
         # capped at max HP. The C64's BCD conversion turns a heal of 100 into
         # 0; py-exodus heals the full 100. The roll is the C64's byte
         # modulo 80 (user ruling 2026-12-08), a little low on average.
-        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(80) + 21)
+        least, most = SANCTU_MANI_HEAL
+        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(most - least + 1) + least)
         target_char.hp += amount
         return SpellResult(
             success=True,
