@@ -9,7 +9,7 @@ from py_exodus.constants import Transport
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import in_reach
+from py_exodus.hands.fire import in_reach, under_fire
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import find
@@ -118,7 +118,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     The party stays in range, counted in steps as if nothing were in the way,
     and off the spot itself. It goes up to the nearest monster in range that it
     can walk to, and attacks any beside it, even one in the water. It passes
-    only to wait for one to come."""
+    only to wait for one to come. It does not step into a shot's reach; when
+    its only way to them does, it fails: under fire."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)
@@ -139,9 +140,12 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if attacked:
         return Do("a", (("attack:direction", attacked),))
     blocked = (in_the_way(sight, prey) - prey) | _edge(centre) | {centre}
-    route = find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked)
-    # One step, and a new look: they move at every turn.
-    return Do(beside[route.squares[0]]) if route else Do("space")
+    route = find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked | under_fire(sight))
+    if route:  # one step, and a new look: they move at every turn
+        return Do(beside[route.squares[0]])
+    if find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked):
+        return Failed("under fire")
+    return Do("space")
 
 
 def _steps(a: Square, b: Square) -> int:

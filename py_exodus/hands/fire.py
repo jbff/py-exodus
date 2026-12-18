@@ -23,6 +23,13 @@ def in_reach(sight: Sight, square: Square) -> bool:
     return any(_hits(sight, (f.x, f.y), square) for f in sight.figures if f.name in SHOOTERS)
 
 
+def under_fire(sight: Sight) -> frozenset[Square]:
+    """The squares in sight a shot can reach. Only Sosaria's shooters fire."""
+    if sight.place != "surface":
+        return frozenset()
+    return frozenset(at for at in sight.seen if in_reach(sight, at))
+
+
 def _hits(sight: Sight, shooter: Square, target: Square) -> bool:
     dx, dy = target[0] - shooter[0], target[1] - shooter[1]  # the game does not go round
     far = max(abs(dx), abs(dy))

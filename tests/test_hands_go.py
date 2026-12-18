@@ -330,21 +330,20 @@ def let_run(play):
     raise AssertionError(f"still {sight.waiting} in {sight.place}")
 
 
-@pytest.mark.parametrize("start, gate, pirate", [
-    ((9, 44), (7, 44), (5, 44)),  # in and out of its fire, beside the gate, until it starved
-    ((12, 8), (6, 13), (12, 12)),  # to and fro on two squares for 2,500 turns
-    ((27, 2), (30, 2), (32, 2)),  # held by the party's own ship, it shoots along the road
-    ((45, 21), (45, 18), (48, 18)),  # it waited outside the castle until it starved
+@pytest.mark.parametrize("start, gate, pirate, keys", [
+    ((9, 44), (7, 44), (5, 44), 0),  # in and out of its fire, beside the gate, until it starved
+    ((12, 8), (6, 13), (12, 12), 0),  # to and fro on two squares for 2,500 turns
+    ((27, 2), (30, 2), (32, 2), 0),  # held by the party's own ship, it shoots along the road
+    ((45, 21), (45, 18), (48, 18), 7),  # it waited outside the castle until it starved
 ])
-def test_a_pirate_by_the_road_does_not_turn_it_back(play, full, start, gate, pirate):
+def test_a_pirate_by_the_road_does_not_draw_it_into_fire(play, full, start, gate, pirate, keys):
+    """Out of a shot's reach, the party does not step into it. Where the only
+    way does, the trip fails and says why: what comes next is not its to say."""
     monsters(play, ("pirate", *pirate))
     play.party.dynamic_objects = [{"tile": "frigate", "x": 31, "y": 2}]
     play.party.x, play.party.y = start
-    shortest = len(find(full, SOSARIA, start, [gate]).squares)
-    end, keys, _ = walk(play, Go([gate], SOSARIA), full, lambda turn: let_run(play))
-    # A square under fire counts as ten in a route: a short way round is
-    # taken (beside the gate, two steps more), never a turn back.
-    assert end == Done() and len(keys) <= 2 * shortest and hurt(play)
+    end, taken, _ = walk(play, Go([gate], SOSARIA), full, lambda turn: let_run(play))
+    assert end == (Done() if keys else Failed("under fire")) and len(taken) == keys and not hurt(play)
 
 
 def test_a_dragon_that_follows_does_not_turn_it_back(play, full):
@@ -356,11 +355,15 @@ def test_a_dragon_that_follows_does_not_turn_it_back(play, full):
 
 @pytest.mark.parametrize("monster", ["pirate", "squid", "serpent"])
 def test_a_sea_monster_beside_a_narrow_shore_does_not_shut_it(play, full, monster):
-    """The old one passed up to 2,500 turns next to one. It is one square wide here."""
+    """The old one passed up to 2,500 turns next to one. It is one square wide
+    here, and a pirate's shots reach all of it."""
     monsters(play, (monster, 52, 38))
     play.party.x, play.party.y = 53, 41
     end, keys, _ = walk(play, Go([(53, 37)], SOSARIA), full, lambda turn: let_run(play))
-    assert end == Done() and keys == ["up"] * 4
+    if monster == "pirate":
+        assert end == Failed("under fire") and keys == []
+    else:
+        assert end == Done() and keys == ["up"] * 4
 
 
 def test_a_moongate_that_opens_underfoot(play, full):

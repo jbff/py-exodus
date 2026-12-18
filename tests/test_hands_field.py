@@ -410,6 +410,18 @@ def test_a_pirate_ship_is_never_attacked(play, full):
     assert end == Done() and keys == ["space"]
 
 
+@pytest.mark.parametrize("ship", ["pirate", "squid"])
+def test_it_does_not_walk_into_a_shots_reach(play, full, ship):
+    """On a small isle, the only way to the orc lies in a pirate's reach: the
+    hunt fails, and says why. A squid does not shoot."""
+    at(play, 53, 41)
+    end, keys, _ = outing(play, full, (ship, 52, 38), ("orc", 54, 37), order=hunt((53, 41)))
+    if ship == "pirate":
+        assert (end, keys) == (Failed("under fire"), [])
+    else:
+        assert end == Done() and keys[0] == "up"
+
+
 def test_nor_what_is_harmless_by_its_looks(play, full):
     at(play, 44, 21)
     play.party.dynamic_objects = [{"tile": "horse", "x": 44, "y": 22}]

@@ -22,7 +22,7 @@ from py_exodus.screens.town import TownScreen
 from py_exodus.ui.notebook import NotebookScreen
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
-from tests.test_hands_go import hurt, monsters
+from tests.test_hands_go import monsters
 
 BRITISH, BRITAIN = 1, 3
 GATE = (45, 18)
@@ -117,12 +117,12 @@ def test_a_monster_stands_on_the_castles_gate(play, full):
 
 
 def test_under_a_pirates_fire_it_goes_in(play, full):
-    """The old one stepped on and off the gate until it was dead."""
+    """The old one stepped on and off the gate until it was dead. This one
+    goes round its reach as it stands, and in."""
     play.party.x, play.party.y = 45, 21
     monsters(play, ("pirate", 48, 18))
-    hits = []
-    end, keys = run(play, ordered(full), lambda n: hits.append(hurt(play)))
-    assert any(hits) and end == Done() and keys[:4] == ["up", "up", "up", "e"]
+    end, keys = run(play, ordered(full))
+    assert end == Done() and keys[:8] == ["up", "left", "left", "up", "up", "right", "right", "e"]
 
 
 def test_shut_in_by_a_guard_it_says_so(play, full):
