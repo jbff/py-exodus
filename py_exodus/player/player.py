@@ -101,10 +101,18 @@ class Player:
         return answer
 
     def why(self) -> str:
-        """For the panel: the goal, and the way as what is done now."""
-        said = self.planner.why()
-        way, _, goal = said.partition(", ")
-        return f"{goal[0].upper()}{goal[1:]}. Now: {way.lower()}" if goal else said
+        """The goal, and the way as what is done now."""
+        goal, now, _ = self.said()
+        return f"{goal}. Now: {now.lower()}" if now else goal
+
+    def said(self) -> tuple[str, str, str]:
+        """For the panel, from the planner's "<way>, <reason>, ..., <goal>":
+        the goal, the way, and the reasons between ("" if none)."""
+        way, *reasons = self.planner.why().split(", ")
+        if not reasons:
+            return way, "", ""
+        goal = reasons[-1]
+        return f"{goal[0].upper()}{goal[1:]}", way, ", ".join(reasons[:-1])
 
     # --- the errands and their orders ---
     def _ask(self, sm: Any, sight: Sight) -> None:

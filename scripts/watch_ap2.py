@@ -32,6 +32,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -110,9 +111,9 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
         sm.update(FRAME)
         deaths.look(sm)
         outings.look()
-        sm.autoplay_goal = player.why()
-        pressed = isinstance(answer, Press)
-        game.keys += pressed
+        goal, now, why = player.said()
+        sm.autoplay_goal, sm.autoplay_subgoal = goal, SimpleNamespace(label=now, detail=why and f"Why: {why}")
+        game.keys += (pressed := isinstance(answer, Press))
         still = 0 if pressed else still + 1
         for c in player.choices[said:]:
             outings.ended(c)
@@ -148,8 +149,7 @@ class _Deaths:
     def __init__(self, party: Any, player: Any = None) -> None:
         self.party, self.player, self.causes, self.details = party, player, [], []
         self._hp_fight: list[int] = []  # each member's health, in 100, as the fight began
-        self._alive = [not m.is_disabled() for m in party.members]
-        self._poisoned = [False] * len(party.members)
+        self._alive, self._poisoned = [not m.is_disabled() for m in party.members], [False] * len(party.members)
         self._fight: tuple[int, str] | None = None
         self._fighting = False  # at the last look: a wipe ends the fight and the game at once
         self._place: Any = None  # the last screen with a log: a wipe leaves the game at once
@@ -397,7 +397,7 @@ def main() -> None:
     draw = watch_hands.window(args.delay)
 
     def shown(sm: Any, pressed: bool) -> None:
-        pygame.display.set_caption(f"py-exodus, Autoplay 2.0: {sm.autoplay_goal}")
+        pygame.display.set_caption(f"py-exodus, Autoplay 2.0: {sm.autoplay_goal}. Now: {sm.autoplay_subgoal.label}")
         draw(sm, pressed)
 
     games = [opening(seed, args, assets, shown, print) for seed in args.seeds]

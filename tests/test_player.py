@@ -133,6 +133,21 @@ def test_a_new_party_readies_its_gear_then_hunts(assets, seed):
     assert "hunting" in player.why().lower() or player.why()
 
 
+@pytest.mark.parametrize("sentence, said, why", [
+    ("Hunting near a town, to earn gold, to keep from starving, for experience, for a higher level",
+     ("For a higher level", "Hunting near a town", "to earn gold, to keep from starving, for experience"),
+     "For a higher level. Now: hunting near a town"),
+    ("Hunting near a town, for a higher level", ("For a higher level", "Hunting near a town", ""),
+     "For a higher level. Now: hunting near a town"),
+    ("", ("", "", ""), ""),
+])
+def test_the_panel_has_the_goal_the_way_and_why(assets, sentence, said, why):
+    """The planner's sentence is "<way>, <reason>, ..., <goal>"."""
+    player = Player(assets, everything())
+    player.planner.why = lambda: sentence
+    assert (player.said(), player.why()) == (said, why)
+
+
 def test_the_same_seed_presses_the_same_keys(assets):
     runs = []
     for _ in range(2):
