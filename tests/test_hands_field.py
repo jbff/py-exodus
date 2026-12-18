@@ -649,6 +649,15 @@ def test_the_pirate_is_fought(play, full):
     assert end == Done() and keys
 
 
+def test_not_to_a_pirate_through_shots_that_could_kill(play, full):
+    """The same check as the walk through: a member at 80 would not live
+    through a hit on the way to the ship."""
+    at(play, 53, 41)
+    end, keys, _ = outing(play, full, ISLE_PIRATE, order=Order("engage", "pinned", None),
+                          before_each=health(play, 150, 150, 80, 150))
+    assert (end, keys) == (Failed("would kill"), [])
+
+
 def test_nobody_to_fight(play, full):
     at(play, 44, 21)
     end, keys, _ = outing(play, full, order=Order("engage", "pinned", None))

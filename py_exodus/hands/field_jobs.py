@@ -14,7 +14,7 @@ from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.fire import SHOOTERS, in_reach, kills, under_fire
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
-from py_exodus.hands.route import find
+from py_exodus.hands.route import Route, find
 from py_exodus.hands.shops import hurt
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
@@ -224,21 +224,20 @@ def walk_through(order: Order, sight: Sight, chart: Chart) -> Next:
     goals = [(spot.x, spot.y)] if spot.map_id == SOSARIA else list(chart.ways_in(spot.map_id))
     if here in goals:
         return Done() if set_out else Failed("no reach on the way")
-    route = find(chart, SOSARIA, here, goals, craft=sight.craft, wary=under_fire(sight, chart))
-    if route is None:
-        return Failed("no way")
+    route = _through(sight, chart, goals)
+    if isinstance(route, Failed):
+        return route
     if not set_out and not any(in_reach(sight, at, chart) for at in route.squares):
         return Failed("no reach on the way")
-    if kills(sight, route.squares, chart):
-        return Failed("would kill")
     order.memory["through"] = True
     return Walk(SOSARIA, tuple(goals), through=True)
 
 
 def engage(order: Order, sight: Sight, chart: Chart) -> Next:
     """One fight with a shooter in sight (a pirate, or a dragon): the party
-    goes beside it, through its reach, and attacks it. One that comes beside
-    the party starts the fight itself."""
+    goes beside it, through its reach, and attacks it, unless the shots on
+    the way could kill (as walk_through). One that comes beside the party
+    starts the fight itself."""
     if order.memory.get("fought"):
         return Done()
     shooters = {(f.x, f.y) for f in sight.figures if f.name in SHOOTERS}
@@ -254,4 +253,14 @@ def engage(order: Order, sight: Sight, chart: Chart) -> Next:
         at for x, y in shooters for dx, dy in KEYS
         if chart.open_to(SOSARIA, *(at := chart.on_map(SOSARIA, x + dx, y + dy)), craft)
     }  # fmt: skip
-    return Walk(SOSARIA, tuple(sorted(goals)), through=True) if goals else Failed("no way")
+    route = _through(sight, chart, goals) if goals else Failed("no way")
+    return route if isinstance(route, Failed) else Walk(SOSARIA, tuple(sorted(goals)), through=True)
+
+
+def _through(sight: Sight, chart: Chart, goals: Iterable[Square]) -> Route | Failed:
+    """The way to the nearest of the goals with the fewest squares in a
+    shot's reach, if their shots (fire.kills) kill nobody."""
+    route = find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, wary=under_fire(sight, chart))
+    if route is None:
+        return Failed("no way")
+    return Failed("would kill") if kills(sight, route.squares, chart) else route
