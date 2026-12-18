@@ -15,6 +15,8 @@ map is: nobody here decides anything about them.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.screens.overworld import OverworldScreen
@@ -53,6 +55,20 @@ def in_reach(sight: Sight, square: Square, chart: Chart | None = None) -> bool:
     with a chart, a pirate out of sight behind a forest."""
     seen = any(_hits(sight, (f.x, f.y), square) for f in sight.figures if f.name in SHOOTERS)
     return seen or bool(chart and _behind_a_forest(square, chart))
+
+
+#: Every way on goes through the reach of a shooter in sight: the hands'
+#: answer that is the signal pinned.
+UNDER_FIRE = "under fire"
+#: Only through reach judged from the map (a pirate behind a forest, or out
+#: of sight): it shapes the way, but nobody seen pins the party.
+UNSEEN_FIRE = "under unseen fire"
+
+
+def barred_by(sight: Sight, open_with: Callable[[frozenset[Square]], bool]) -> str:
+    """Why the way on is barred by shots, ``open_with`` telling whether it
+    is open with the given squares in reach shut."""
+    return UNSEEN_FIRE if open_with(under_fire(sight)) else UNDER_FIRE
 
 
 def under_fire(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:

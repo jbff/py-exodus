@@ -11,7 +11,7 @@ from py_exodus.constants import Spell, Transport
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import SHOOTERS, in_reach, kills, under_fire
+from py_exodus.hands.fire import SHOOTERS, barred_by, in_reach, kills, under_fire
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -184,7 +184,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
                 order.memory["leg"] = (leg + i - 1) % len(grounds.LEGS)
             return Do(beside[route.squares[0]])
     if any(find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked) for squares in goals):
-        return Failed("under fire")
+        return Failed(barred_by(sight, lambda shut: any(
+            find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked | shut) for squares in goals)))
     return Do("space") if prey else Failed("no way" if ground else "no ground")
 
 

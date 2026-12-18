@@ -9,7 +9,7 @@ from functools import partial
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.fire import under_fire
+from py_exodus.hands.fire import barred_by, under_fire
 from py_exodus.hands.route import DOOR, find
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
@@ -79,7 +79,9 @@ class Go:
                 sight, chart, here, frozenset(), fire
             )
             if not past:
-                return Failed("under fire" if fire and self._way(sight, chart, here, frozenset()) else "no way")
+                if not fire or not self._way(sight, chart, here, frozenset()):
+                    return Failed("no way")
+                return Failed(barred_by(sight, lambda shut: bool(self._way(sight, chart, here, frozenset(), shut))))
             if not way or _much_longer(way, past):
                 way = past
             self._take(way, people)

@@ -668,6 +668,21 @@ def test_a_pirate_out_of_sight_still_counts(assets):
     assert not on_line or any((40 + k * sx, 59 + k * sy) not in seen for k in range(1, max(abs(dx), abs(dy))))
 
 
+@pytest.mark.parametrize("pirate, why", [(True, "under fire"), (False, "under unseen fire")])
+def test_only_a_shooter_in_sight_pins(pirate, why):
+    """User ruling 2026-12-18: reach judged from the map shapes the way, but a
+    pirate nobody sees never pins the party."""
+    from py_exodus.hands.eyes import Figure
+    from py_exodus.hands.fire import barred_by
+
+    here = (40, 40)
+    seen = {(here[0] + dx, here[1] + dy): "grass" for dx in range(-5, 6) for dy in range(-5, 6)}
+    figures = (Figure("pirate", 40, 37, hostile=True),) if pirate else ()
+    sight = SimpleNamespace(figures=figures, seen=seen, place="surface")
+    # The way on is open only while no square is shut.
+    assert barred_by(sight, lambda shut: not shut) == why
+
+
 def test_watching_keeps_the_window_unless_headless(tmp_path):
     """Loading the script leaves the video driver as it found it: batch.py's
     own "no window" must not turn the watcher's window off."""

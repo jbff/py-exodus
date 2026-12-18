@@ -30,6 +30,7 @@ from py_exodus.assets import AssetManager
 from py_exodus.hands.answers import Answer, Done, Failed, Press, Wait
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight, look
+from py_exodus.hands.fire import UNDER_FIRE
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.player.orders import opened, order_for
@@ -46,7 +47,7 @@ PASSING = (
     Failed("no headway"),
 )  # what may be gone at the next try
 MAPS = ("surface", "town", "dungeon")  # where the planner is asked
-PINNED = Failed("under fire")  # the hands' answer that is the signal
+PINNED = Failed(UNDER_FIRE)  # the hands' answer that is the signal
 
 
 @dataclass(frozen=True)
