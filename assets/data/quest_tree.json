@@ -1,6 +1,7 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\".",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve; a bar written \"starving\" is that number. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
  "root": "win",
+ "starving": 25,
  "needs": {
   "win": {"label": "the fall of Exodus", "sort": "earned", "test": ["done:win"], "ways": ["enter_castle"]},
   "kitted": {"label": "the best gear in use", "sort": "earned", "test": ["kitted"], "ways": ["ready"]},
@@ -38,7 +39,7 @@
   "healers_mp": {"label": "to rest the healers", "sort": "packed", "test": ["healers_mp", 20, "living"], "ways": ["rest"]},
   "mp_pct": {"label": "to get all magic back", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest"]},
   "food": {"label": "to stock up on food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
-  "rations": {"label": "food to share with the dead", "sort": "packed", "test": ["rations", 100], "ways": ["grocer"]},
+  "rations": {"label": "food to share with the dead", "sort": "packed", "test": ["rations", 100], "ways": ["grocer"], "spare": 10},
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
   "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
   "too_poor": {"label": "too little gold to raise anyone", "sort": "earned", "test": ["too_poor"], "ways": []},
@@ -246,12 +247,12 @@
   },
   "rest": {
    "label": "Resting", "does": "rest", "cost": "rest",
-   "pack": [["cured", 1, "living"], ["food", 25, "living"]],
+   "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
    "yields": ["heal_mp", "cure_mp", "raise_mp", "healers_mp", "mp_pct"]
   },
   "rest_heal": {
    "label": "Resting until healed", "does": "rest", "cost": "rest_heal",
-   "pack": [["cured", 1, "living"], ["food", 25, "living"]],
+   "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
    "yields": ["hp"]
   },
   "pay_heal": {
@@ -386,8 +387,8 @@
   {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", 25, "living"], "fill": ["heal_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal"]},
   {"id": "poisoned", "label": "to stop the poison", "needs": [["out_of_last_castle"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_in_castle", "label": "to stop the poison", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
-  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food"},
-  {"id": "starving_in_castle", "label": "to keep from starving", "needs": [["in_last_castle"]], "off": ["food", 25, "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
+  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food"},
+  {"id": "starving_in_castle", "label": "to keep from starving", "needs": [["in_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
   {"id": "no_light", "label": "to get out of the dark", "signal": "dark", "ways": ["leave"]},
   {"id": "death", "label": "to raise the dead", "needs": [["out_of_last_castle"]], "off": ["alive", 1, "everyone"], "need": "alive"}
  ]

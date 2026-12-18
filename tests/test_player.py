@@ -1,0 +1,387 @@
+"""The player: the planner and the hands play together, in the real game."""
+import json
+import random
+
+import pytest
+
+from py_exodus.autoplay.batch import build_party
+from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.hands.answers import Done, Failed, Press
+from py_exodus.hands.eyes import look
+from py_exodus.hands.jobs import JOBS
+from py_exodus.hands.order import Order
+from py_exodus.hands.town_jobs import ready
+from py_exodus.player import player as player_module
+from py_exodus.player.orders import CLOSED, opened, order_for
+from py_exodus.player.player import AGAIN, MAPS, Player
+from py_exodus.player.view import view
+from py_exodus.quest import tree
+from py_exodus.quest.fill import everything
+from py_exodus.quest.planner import Errand
+from py_exodus.quest.view import Spot
+from py_exodus.screens.overworld import OverworldScreen
+from py_exodus.state_machine import StateMachine
+from tests.play_driver import PlaySession
+from tests.test_hands_lord_british import new_game
+from tests.test_hands_shops import CLERIC, WEAPONS, carry, party, town
+
+FRAME = 1 / 60
+GULCH = Spot(10, 52, 33)  # Death Gulch's grocer, behind a locked door
+GULCH_DOOR_X = 33
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+def opening(assets, seed):
+    """A new party beside Lord British's castle, monsters about."""
+    random.seed(seed)
+    party = build_party(world_seed=seed)
+    sm = StateMachine(asset_mgr=assets, audio=None)
+    sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
+    return sm, party
+
+
+def play(sm, player, keys, trouble=lambda sight: None, limit=None):
+    """Until so many keys, or the game is over. ``trouble`` sees every look."""
+    pressed = []
+    for _ in range(limit or 60 * keys):
+        trouble(look(sm))
+        answer = player.step(sm)
+        sm.update(FRAME)
+        if isinstance(answer, Press):
+            pressed.append(answer.key)
+        if len(pressed) == keys or answer == Failed("over"):
+            break
+    return pressed
+
+
+def gives(player):
+    """Every order the hands are given, and whether it leaves the chests."""
+    given, give = [], player.hands.give
+
+    def logged(order, *, leave_chests=False):
+        given.append((order, leave_chests))
+        give(order, leave_chests=leave_chests)
+
+    player.hands.give = logged
+    return given
+
+
+def ways(player):
+    return [c.way for c in player.choices]
+
+
+# --- what the tree may ask of the hands ----------------------------------------
+
+
+def test_every_way_has_a_job_or_is_closed():
+    t = tree.load()
+    does = {w.does for w in t.ways.values()}
+    assert does <= set(JOBS) | CLOSED
+    assert not CLOSED & set(JOBS)
+    assert CLOSED <= does  # nothing closed that the tree doesn't have
+
+
+def test_the_closed_ways_are_never_chosen():
+    t = opened(tree.load())
+    planner_tree = tree.load()
+    assert {i for i, w in t.ways.items() if w.near == -1} == {i for i, w in planner_tree.ways.items() if w.does in CLOSED}
+    assert all(w == planner_tree.ways[i] for i, w in t.ways.items() if w.does not in CLOSED)
+
+
+def test_an_order_carries_the_trees_starving_line_and_spare():
+    t = tree.load()
+    raising = Errand("pay_raise", "alive", GULCH, 10, amount=1)
+    order = order_for(raising, t.ways["pay_raise"], t)
+    assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0)
+    rations = Errand("grocer", "rations", GULCH, 10, amount=100)
+    assert order_for(rations, t.ways["grocer"], t).spare == t.needs["rations"].spare == 10
+    assert t.starving == 25
+    starving = next(e for e in t.emergencies if e.id == "starving")
+    assert starving.off.at_least == t.starving and ("food", t.starving, "living") in [
+        (a.need, a.at_least, a.who) for a in t.ways["rest"].pack
+    ]
+
+
+def test_a_hunt_is_given_at_the_towns_gate():
+    t = tree.load()
+    hunt = Errand("hunt", "experience", Spot(0, 45, 18), 10)
+    assert order_for(hunt, t.ways["hunt"], t).spot == Spot(0, 45, 18)
+
+
+# --- a new party ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("seed", range(2))
+def test_a_new_party_readies_its_gear_then_hunts(assets, seed):
+    sm, _ = opening(assets, seed)
+    player = Player(assets, everything())
+    play(sm, player, 300)
+    assert ways(player)[:2] == ["ready", "hunt"], player.choices[:2]
+    assert player.choices[0].result == "done" and player.choices[0].turn == 0
+    assert player.choices[0].view["kitted"] is False
+    assert "hunting" in player.why().lower() or player.why()
+
+
+def test_the_same_seed_presses_the_same_keys(assets):
+    runs = []
+    for _ in range(2):
+        sm, _ = opening(assets, 3)
+        runs.append(play(sm, Player(assets, everything()), 1500))
+    assert runs[0] == runs[1] and len(runs[0]) == 1500
+
+
+@pytest.mark.parametrize("seed, at", [(0, 150), (1, 400), (2, 777)])
+def test_saved_and_loaded_the_same_keys_follow(assets, seed, at):
+    sm, _ = opening(assets, seed)
+    whole = play(sm, Player(assets, everything()), at + 600)
+    sm, _ = opening(assets, seed)
+    player = Player(assets, everything())
+    first = play(sm, player, at)
+    assert player._now is not None  # in the middle of an order
+    saved = json.loads(json.dumps(player.to_dict()))
+    loaded = Player.from_dict(saved, assets)
+    assert json.loads(json.dumps(loaded.to_dict())) == saved
+    assert first + play(sm, loaded, 600) == whole
+
+
+# --- an emergency in the middle of an errand -----------------------------------
+
+
+def bare_in_moon(assets):
+    """Everyone uses a weapon but the Wizard, who has none to use: the
+    planner sends them to Moon's smith for one."""
+    game = new_game(assets, 1, exp=0)
+    party(game, (150,) * 4, (400, 0, 0, 0))
+    for i, m in enumerate(game.party.members):
+        m.character.weapon = WeaponType.NONE if i == 3 else WeaponType.DAGGER
+        m.character.armor = ArmorType.CLOTH
+        m.character.weapons.clear()
+        m.character.armors.clear()
+    cleric = game.party.members[CLERIC].character
+    cleric.max_mp = cleric.mp = 99  # cures on the spot
+    town(game, WEAPONS[0], away=6)
+    return game
+
+
+def poison(game):
+    game.party.members[0].character.status = Status.POISONED
+
+
+def at_the_counter(game, struck):
+    """Two squares from the keeper, with the counter between."""
+    def trouble(sight):
+        keepers = [f for f in sight.figures if f.shop]
+        near = any(max(abs(f.x - sight.x), abs(f.y - sight.y)) == 2 for f in keepers)
+        if not struck and sight.waiting == "command" and sight.place == "town" and near:
+            struck.append(1)
+            poison(game)
+    return trouble
+
+
+def in_a_question(game, struck):
+    def trouble(sight):
+        if not struck and sight.waiting == "question" and sight.place == "town":
+            struck.append(1)
+            poison(game)
+    return trouble
+
+
+@pytest.mark.parametrize("when", [at_the_counter, in_a_question])
+def test_an_emergency_at_the_smiths_and_the_errand_is_gone_back_to(assets, when):
+    game = bare_in_moon(assets)
+    player = Player(assets, everything())
+    given, struck = gives(player), []
+    play(game.sm, player, 400, when(game, struck), limit=20000)
+    assert struck and ways(player)[:2] == ["cast_cure", "buy_weapons"], player.choices
+    assert [c.result for c in player.choices[:2]] == ["done", "done"]
+    buy = given[0][0]
+    assert buy.does == "buy" and given[1][0].does == "cast" and given[1][1] is True  # leaves the chests
+    assert given[2][0] is buy and given[0][1] is False  # its order back, memory and all
+    assert game.party.members[3].character.weapon != WeaponType.NONE
+
+
+def test_an_emergency_behind_a_door_and_the_errand_is_gone_back_to(assets):
+    game = new_game(assets, 1, exp=0)
+    party(game, (20,) * 4, (900, 0, 0, 0))
+    carry(game, "keys", 1, 0, 0, 0)
+    cleric = game.party.members[CLERIC].character
+    cleric.max_mp = cleric.mp = 99
+    town(game, GULCH, away=51)
+    player = Player(assets, everything())
+    given, struck = gives(player), []
+
+    def trouble(sight):
+        if not struck and sight.map_id == GULCH.map_id and sight.x > GULCH_DOOR_X and sight.waiting == "command":
+            struck.append(1)
+            poison(game)
+
+    play(game.sm, player, 400, trouble, limit=20000)
+    assert struck and ways(player)[:2] == ["cast_cure", "grocer"], player.choices
+    assert given[2][0] is given[0][0] and given[0][1] is True  # the grocer for starving: an emergency too
+    assert [c.result for c in player.choices[:2]] == ["done", "done"]
+
+
+# --- what the player decides on its own: nothing but these ---------------------
+
+
+def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
+    """Near death, broke and stranded, and the planner believes there is a
+    spare to sell; the hands find none. Each smith is tried once, for no key:
+    the failed way rests there, as every failed way does."""
+    game = bare_in_moon(assets)
+    party(game, (10,) * 4, (0, 0, 0, 0))
+    game.party.members[CLERIC].character.mp = 0
+    for m in game.party.members:
+        m.hp = m.max_hp // 5
+    real = player_module.view
+    monkeypatch.setattr(player_module, "view", lambda sight, p: _with_spares(real(sight, p)))
+    player = Player(assets, everything())
+    play(game.sm, player, 300, limit=20000)
+    sales = [c for c in player.choices if c.way.startswith("sell")]
+    assert sales and all(c.result == "failed: nothing changed" and c.keys == 0 for c in sales), player.choices
+    assert len({c.spot for c in sales}) == len(sales) <= len(everything().spots("weapons")), player.choices
+    assert player.choices[-1].way.startswith("hunt")
+
+
+def _with_spares(v):
+    from dataclasses import replace
+
+    return replace(v, spares=frozenset({"weapons"}))
+
+
+class Barred:
+    """Hands whose way is always barred."""
+
+    def __init__(self, why):
+        self.why, self.given = why, []
+
+    def give(self, order, *, leave_chests=False):
+        self.given.append(order)
+
+    def step(self, sm):
+        return Failed(self.why)
+
+    def stop(self, sm):
+        pass
+
+
+@pytest.mark.parametrize("why", ["in the way", "no headway", "shut"])
+def test_a_barred_way_is_ordered_again_three_times(assets, why):
+    sm, _ = opening(assets, 0)
+    player = Player(assets, everything())
+    player.hands = Barred(why)
+    for _ in range(AGAIN + 1):
+        player.step(sm)
+    again = AGAIN if why != "shut" else 0
+    first = player.choices[0]
+    assert first.result == f"failed: {why}" and player.hands.given[: again + 1] == [player.hands.given[0]] * (again + 1)
+    assert player.hands.given[again + 1] is not player.hands.given[0]  # a new errand's order
+
+
+def test_kitted_agrees_with_the_hands_ready(assets):
+    """The planner orders "ready" exactly while the hands would do something."""
+    r, met = random.Random(5), 0
+    weapons, armours = list(WeaponType), list(ArmorType)
+    for _ in range(60):
+        game = new_game(assets, 1, exp=0)
+        for m in game.party.members:
+            c = m.character
+            c.weapons.clear()
+            c.armors.clear()
+            c.weapon, c.armor = WeaponType.DAGGER, ArmorType.CLOTH
+            if r.random() < 0.2:
+                c.weapon, c.armor = r.choice(weapons), r.choice(armours)
+            if r.random() < 0.2:
+                c.weapons[r.choice(weapons[1:])] = 1
+            if r.random() < 0.2:
+                c.armors[r.choice(armours[1:])] = 1
+        sight = look(game.sm)
+        done = ready(Order("ready", "kitted", None), sight, None) == Done()
+        assert view(sight, game.party).kitted == done
+        met += done
+    assert 5 < met < 55
+
+
+# --- random trouble ------------------------------------------------------------
+
+
+def _state(party, sight):
+    return (sight.map_id, sight.x, sight.y) + tuple((m.hp, m.mp, m.food, m.gold, m.exp) for m in party.members)
+
+
+def troubled_game(assets, seed, keys=3000):
+    """Fights, people moved, gold stolen, poison and a death at random. No
+    exception; never 500 turns without a change; the planner is asked only
+    on a map."""
+    sm, party = opening(assets, seed)
+    player = Player(assets, everything())
+    r = random.Random(seed)
+    asked = player.planner.now
+
+    def now(*args):
+        assert look(sm).place in MAPS
+        return asked(*args)
+
+    player.planner.now = now
+    state, since, pressed, sight = None, 0, 0, look(sm)
+    for _ in range(60 * keys):
+        sight = look(sm)
+        if sight.over:
+            break
+        if _state(party, sight) != state:
+            state, since = _state(party, sight), sight.turn
+        assert sight.turn - since < 500, (seed, player.choices[-5:])
+        if r.random() < TROUBLE:
+            _trouble(r, sm, party, sight)
+        answer = player.step(sm)
+        if isinstance(answer, Press):
+            pressed += 1
+            if pressed == keys:
+                break
+        sm.update(FRAME)
+    return player, pressed, sight.over
+
+
+TROUBLE = 0.001  # a chance at each look: some three times in a thousand keys
+#: What comes, as often as it is named.
+KINDS = (0, 0, 0, 1, 1, 1, 2, 3, 3, 4)
+
+
+def _trouble(r, sm, party, sight):
+    members = party.members
+    kind = r.choice(KINDS)
+    if kind == 0 and sight.place == "surface" and sight.waiting == "command":
+        PlaySession.enter_combat(_Session(sm, party), r.choice(["orc", "goblin", "skeleton"]), monster_count=r.randint(1, 3))
+    elif kind == 1 and sight.place == "town":
+        for p in sm.current_screen.game_map.npcs:
+            p.x, p.y = p.x + r.choice((-1, 0, 1)), p.y + r.choice((-1, 0, 1))
+    elif kind == 2:
+        for m in members:
+            m.gold = 0
+    elif kind == 3:
+        r.choice([m for m in members if not m.is_disabled()] or members).character.status = Status.POISONED
+    elif kind == 4 and sum(not m.is_disabled() for m in members) > 1:
+        m = r.choice([m for m in members if not m.is_disabled()])
+        m.character.status, m.hp = Status.DEAD, 0
+
+
+class _Session:
+    """What ``PlaySession.enter_combat`` needs of a session."""
+
+    def __init__(self, sm, party):
+        self.sm, self.party, self.asset_mgr = sm, party, sm.asset_mgr
+
+    def _drain(self, screen=None):
+        pass
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_random_trouble(assets, seed):
+    """Fifty games of 3,000 keys were run once (see the task's report); the
+    suite plays four, for time."""
+    player, pressed, over = troubled_game(assets, seed)
+    assert player.choices and (pressed == 3000 or over)

@@ -51,6 +51,7 @@ from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.order import Order  # noqa: E402
 from py_exodus.hands.route import find  # noqa: E402
 from py_exodus.quest.fill import everything  # noqa: E402
+from py_exodus.quest.tree import load  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
@@ -58,6 +59,7 @@ from py_exodus.state_machine import StateMachine  # noqa: E402
 FRAME = 1 / 60
 CASTLE, GATE, INSIDE = 1, (45, 18), (32, 62)
 GULCH_GATE = 56, 31
+STARVING = load().starving  # the tree's line: the hungry raise nobody
 BESIDE_HIM = Spot(CASTLE, 32, 15)
 MAX_KEYS = 5000  # an order
 AGAIN = 3  # times an errand is ordered again
@@ -155,7 +157,7 @@ def _run_errand(
         pygame.display.set_caption(words + game.before)
         _tell(sm, errand.words, spot.map_id)
         say(f"  {words}: ", end="", flush=True)
-        order = Order(errand.does, errand.need, spot, errand.amount, shop=errand.shop)
+        order = Order(errand.does, errand.need, spot, errand.amount, shop=errand.shop, starving=STARVING)
         end, keys = carry_out(sm, hands, order, shown)
         how = "done" if end == Done() else "everyone died" if end == Failed("over") else end.why
         say(f"{how}, {keys} keys")

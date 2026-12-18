@@ -15,7 +15,6 @@ from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
 
 _MOST_FOOD = 9999  # that one member can carry
 _BRIBE = 100  # gold
-_STARVING = 25  # food each: under it the living go for food before anything
 
 
 def buy(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -41,11 +40,12 @@ def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
     """The party holds ``order.amount`` in all, the dead included: food to
-    share with those about to be raised. A tenth more is bought, to be eaten
-    on the way to the healer."""
+    share with those about to be raised. The order's spare is bought too, to
+    be eaten on the way to the healer."""
     if sum(m.food for m in sight.members) >= order.amount:
         return Done()
-    return _visit_grocer(order, sight, chart, order.amount * 11 // 10) if _gold(sight) else Failed("no gold")
+    wanted = order.amount * (100 + order.spare) // 100
+    return _visit_grocer(order, sight, chart, wanted) if _gold(sight) else Failed("no gold")
 
 
 def _visit_grocer(order: Order, sight: Sight, chart: Chart, wanted: int) -> Next:
@@ -184,12 +184,13 @@ def share_food(order: Order, sight: Sight, chart: Chart) -> Next:
 def fed_first(order: Order, sight: Sight) -> Do | Failed | None:
     """The last step before someone is raised: an equal share for the dead
     too, who come back with no hit points and die again of hunger. The hungry
-    raise nobody: the share would leave them starving. None: the dead have
-    theirs, or nobody is to be raised."""
+    raise nobody: the share would leave them under the order's starving
+    line. None: the dead have theirs, or nobody is to be raised."""
     if order.need != "alive":
         return None
     everyone = dict(enumerate(sight.members, 1))
-    return Failed("too little food") if _equal_share(sight, len(everyone)) < _STARVING else _share_out(order, sight, everyone)
+    starving = _equal_share(sight, len(everyone)) < order.starving
+    return Failed("too little food") if starving else _share_out(order, sight, everyone)
 
 
 def _share_out(order: Order, sight: Sight, eaters: dict[int, Member]) -> Do | Failed | None:

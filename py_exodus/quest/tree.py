@@ -39,6 +39,7 @@ class Need:
     # of the test.
     counted: str | None = None
     piece: int = 1
+    spare: int = 0  # percent bought beyond the bar, to be eaten on the way
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ class Tree:
     ways: dict[str, Way]
     emergencies: tuple[Emergency, ...]  # highest first
     root: str
+    starving: int = 0  # food each: under it the living starve
 
     def test_of(self, ask: Ask) -> Test | None:
         """The need's own test, with what the ask says in its place."""
@@ -106,11 +108,13 @@ def load(path: Path | None = None) -> Tree:
     """Read and check the tree; ValueError names the node with a slip."""
     path = path or AssetManager().resolve_path("data", "quest_tree.json")
     data = json.loads(path.read_text(encoding="utf-8"))
+    starving = data.get("starving", 0)
     tree = Tree(
-        needs={i: _node(Need, i, d) for i, d in data["needs"].items()},
-        ways={i: _node(Way, i, d) for i, d in data["ways"].items()},
-        emergencies=tuple(_node(Emergency, d.get("id"), d) for d in data["emergencies"]),
+        needs={i: _node(Need, i, d, starving) for i, d in data["needs"].items()},
+        ways={i: _node(Way, i, d, starving) for i, d in data["ways"].items()},
+        emergencies=tuple(_node(Emergency, d.get("id"), d, starving) for d in data["emergencies"]),
         root=data["root"],
+        starving=starving,
     )
     _known("root", "need", [tree.root], tree.needs)
     for need in tree.needs.values():
@@ -144,8 +148,21 @@ _READ = {
 }
 
 
-def _node(cls: type, node: str, fields: dict[str, Any]) -> Any:
+_BARRED = ("test", "off", "fill", "needs", "pack")  # the fields with bars
+
+
+def _bars(v: Any, starving: int) -> Any:
+    """A test, or a list of asks, with each bar written "starving" made that number."""
+    if not isinstance(v, list):
+        return v
+    if v and isinstance(v[0], list):
+        return [_bars(a, starving) for a in v]
+    return [starving if i == 1 and x == "starving" else x for i, x in enumerate(v)]
+
+
+def _node(cls: type, node: str, fields: dict[str, Any], starving: int = 0) -> Any:
     try:
+        fields = {k: _bars(v, starving) if k in _BARRED else v for k, v in fields.items()}
         read = {k: _READ[k](v) if k in _READ else v for k, v in fields.items()}
         return cls(**{**read, "id": node})
     except TypeError as e:  # a field unknown, missing or of the wrong shape
@@ -179,6 +196,8 @@ def _check_need(tree: Tree, need: Need) -> None:
         raise ValueError(f"{need.id}: only a learned need has no test")
     if need.test:
         _check_test(tree, need.id, need.test)
+    if type(need.spare) is not int:
+        raise ValueError(f"{need.id}: 'spare' is a whole number")
 
 
 def _check_asks(tree: Tree, node: str, asks: Iterable[Ask]) -> None:

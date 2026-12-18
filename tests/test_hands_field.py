@@ -13,6 +13,7 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
 from py_exodus.hands.order import Order
 from py_exodus.quest.from_game import view_of
+from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot, Test, measure
 from tests.play_driver import PlaySession
 from tests.test_hands_go import monsters
@@ -41,7 +42,7 @@ def play(assets):
 
 
 def cast(need, amount=0):
-    return Order("cast", need, None, amount)
+    return Order("cast", need, None, amount, starving=load().starving)
 
 
 def rest(need, amount):

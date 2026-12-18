@@ -19,7 +19,8 @@ TRIES = 2  # at what the game may refuse without a word the hands can see
 class Order:
     """What the planner wants done. ``memory`` is the job's own: what it must
     remember and can't see, as plain data, so it can be saved at any time.
-    The hands note there that it has ``fought``."""
+    The hands note there that it has ``fought``. ``starving`` and ``spare``
+    are the quest tree's, for the jobs that need them."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -27,6 +28,8 @@ class Order:
     amount: int = 0
     shop: str = ""  # its kind: "grocer", "guild", "weapons", "armour", "healer"
     memory: dict[str, Any] = field(default_factory=dict)
+    starving: int = 0  # food each: under it the living starve
+    spare: int = 0  # percent bought beyond the amount, to be eaten on the way
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "spot": self.spot and list(self.spot)}

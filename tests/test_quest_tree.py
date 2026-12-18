@@ -136,7 +136,7 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
     assert not any(t.needs[n].ways for n in ("not_dying", "stranded", "sold_out"))
     rest = {a.need: a.at_least for a in t.ways["rest_heal"].pack}
     cure = next(a.at_least for a in t.ways["pay_cure"].pack if a.need == "gold")
-    assert (rest["food"], cure) == (STRANDED_FOOD, STRANDED_CURE) == (25, costs.load().price("cure"))
+    assert (rest["food"], cure) == (STRANDED_FOOD, STRANDED_CURE) == (t.starving, costs.load().price("cure"))
     stranded = t.needs["stranded"].test
     for food, gold, poisoned, is_so in (
         (25, 0, False, False), (24, 3, False, True), (24, 4, False, False),
@@ -735,3 +735,26 @@ def test_with_someone_dead_a_ship_is_for_the_way_to_a_healer_only(t):
         there, sail = t.ways[f"pay_{way}"], t.ways[f"pay_{way}_sail"]
         assert sail.needs == (*there.needs, Ask("passage"))
         assert (sail.pack, sail.spot, sail.does, sail.cost) == (there.pack, there.spot, there.does, there.cost)
+
+
+# --- the starving line and the spare ----------------------------------------------------
+
+
+def test_the_starving_line_is_written_once(slip):
+    """Every bar written "starving" is the tree's line, wherever it is."""
+    t = slip(_set("starving", value=30))
+    by_id = {e.id: e for e in t.emergencies}
+    assert t.starving == 30 and by_id["starving"].off == Test("food", 30, "living")
+    assert Ask("food", 30, "living") in t.ways["rest"].pack and Ask("food", 30, "living") in t.ways["rest_heal"].pack
+    assert by_id["starving"].fill == Test("food", 50, "living")  # only the line moves
+
+
+def test_a_bar_must_be_a_number_or_the_line(slip):
+    with pytest.raises(ValueError, match="hunt: 'hungry' is not a whole number"):
+        slip(_set("ways", "hunt", "needs", value=[["not_dying", "hungry"]]))
+
+
+def test_the_spare_is_a_whole_number(t, slip):
+    assert t.needs["rations"].spare == 10 and t.needs["food"].spare == 0
+    with pytest.raises(ValueError, match="rations: 'spare' is a whole number"):
+        slip(_set("needs", "rations", "spare", value=0.1))

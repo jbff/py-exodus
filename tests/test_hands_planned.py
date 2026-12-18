@@ -5,7 +5,7 @@ from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
-from py_exodus.hands.order import Order
+from py_exodus.player.orders import order_for
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import Planner
@@ -39,7 +39,7 @@ class Trip:
                 if does.does == "hunt":
                     break
                 if id(errand) not in orders:
-                    orders[id(errand)] = errand, Order(does.does, errand.need, errand.spot, errand.amount, shop=does.spot or "")
+                    orders[id(errand)] = errand, order_for(errand, does, planner.tree)
                 hands.give(orders[id(errand)][1])
             before = alive(play), foods(play)
             answer = hands.step(play.sm)

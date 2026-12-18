@@ -16,6 +16,7 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES
 from py_exodus.quest.fill import everything
+from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot
 from py_exodus.screens.town import TownScreen
 from py_exodus.screens.vendor_dialog import FoodVendorDialog, GuildVendorDialog
@@ -29,6 +30,7 @@ GUILD = Spot(6, 33, 21)
 WEAPONS = [Spot(3, 39, 19), Spot(6, 29, 43), Spot(8, 26, 11), Spot(9, 50, 35)]
 ARMOUR = [Spot(3, 50, 20), Spot(6, 35, 44), Spot(8, 35, 12), Spot(9, 51, 28)]
 HEALERS = [Spot(1, 46, 26), Spot(4, 48, 10), Spot(5, 50, 50)]
+TREE = load()  # its starving line and spare go with the orders
 
 
 @pytest.fixture(scope="module")
@@ -414,7 +416,7 @@ def alive_after_a_raising(assets, full, seed):
 
 
 def rations(amount=100, spot=YEW):
-    return Order("buy", "rations", spot, amount, shop="grocer")
+    return Order("buy", "rations", spot, amount, shop="grocer", spare=TREE.needs["rations"].spare)
 
 
 def test_food_for_the_dead_too(play, full):
@@ -768,7 +770,7 @@ def test_gear_never_goes_to_and_fro(assets, full):
 
 
 def healer(need, spot=HEALERS[1], amount=0):
-    return Order("pay_healer", need, spot, amount, shop="healer")
+    return Order("pay_healer", need, spot, amount, shop="healer", starving=TREE.starving)
 
 
 def struck(play, *states):

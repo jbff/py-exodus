@@ -54,7 +54,6 @@ PARTS = 4  # an outing is looked at as often
 BRIBE = 100  # gold a guard takes (special_commands.do_bribe)
 TORCH = 255  # turns a torch burns (dungeon_screen._use_torch)
 POINT = 100  # gold for one point of a stat at a shrine
-STARVING = 25  # food each: under it the living go for food, and raise nobody
 SHRINES_A_TRIP = 2  # for stats; a trip for Cards visits all it can
 #: Reached by ship only, and by moongate only (the clue survey, section 4).
 BY_SHIP = (CASTLE, 10, 12, AMBROSIA, SNAKE)
@@ -651,8 +650,9 @@ class Game:
         way, view = self.planner.tree.ways[e.way], self.view()
         price = self.costs.price(way.buys)
         n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), price)
-        if e.need == "rations" and n:  # as the hands: a tenth more, and one for each of the living
-            n = min(n + e.amount // 10 + len(self._living()), self.party.gold // price)
+        spare = self.planner.tree.needs[e.need].spare
+        if spare and n:  # as the hands: the spare, and one for each of the living
+            n = min(n + e.amount * spare // 100 + len(self._living()), self.party.gold // price)
         self.party.gold -= n * price
         if way.stock:  # more, with gold no waiting errand has set aside
             aside = sum(max(0, w.set_aside) for w in self.planner.errands if w is not e)
@@ -679,7 +679,7 @@ class Game:
         """An equal share for everyone, the dead too. Not from the hungry: it
         would leave the living starving, and they raise nobody."""
         members = self.party.members
-        if sum(m.food for m in members) // len(members) < STARVING:
+        if sum(m.food for m in members) // len(members) < self.planner.tree.starving:
             return False
         self._hand_round(dead_too=True)
         return True
