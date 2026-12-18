@@ -60,7 +60,6 @@ class Way:
     stock: int | None = None
     reserve: int = 0  # gold it leaves in the purse when it buys on
     each: bool = False  # one outing does, at its price for every member short
-    in_hand: bool = False  # in an emergency only: it buys what the gold in hand pays, if that is less
 
     @property
     def counter(self) -> bool:
@@ -223,8 +222,6 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
     if type(way.reserve) is not int or way.reserve and way.stock is None:
         raise ValueError(f"{way.id}: 'reserve' is a whole number, for a way with a 'stock'")
-    if way.in_hand is not False and (way.in_hand is not True or way.buys is None):
-        raise ValueError(f"{way.id}: 'in_hand' is true or left out, for what is bought by the piece")
     if way.each and (way.each is not True or not any(a.need == "gold" and a.at_least for a in way.pack)):
         raise ValueError(f"{way.id}: 'each' is true or left out, for a way with a price of its own")
 

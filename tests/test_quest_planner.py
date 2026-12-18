@@ -612,10 +612,6 @@ def test_the_stranded_sell_what_they_can_before_they_hunt(t, c, level, food, gol
     none to begin with, there is the hunt."""
     v, book = near_death(level, food, gold, poisoned, spares=SPARE), no_fountains()
     p = Planner(t, c)
-    if p.now(v, book).way == "grocer_in_hand":  # some food beats none: the 40 gold buys 40 rations
-        assert gold and not poisoned
-        v = replace(v, gold=0, members=tuple(replace(m, food=m.food + 20 * m.alive) for m in v.members))
-        p.over("done", v, book, 100)
     assert p.now(v, book).way == "sell_weapons_hurt" and p.errands[0].emergency == "dying"
     sold = replace(v, spares=frozenset())
     p.over("done", sold, book, 100)
@@ -1945,35 +1941,3 @@ def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, fu
     won = replace(v, done=frozenset(("win",)))
     assert p.now(won, full) is None
     assert p.why() == "" and p.errands == []
-
-
-# --- some food beats none --------------------------------------------------------
-
-
-@pytest.mark.parametrize("gold, way", ((40, "grocer_in_hand"), (600, "grocer"), (0, "hunt")))
-def test_a_starving_party_buys_what_its_gold_pays(p, full, gold, way):
-    """Four at no food, 200 short of the bar: with 40 gold it buys 40 rations
-    now, rather than hunt for the 200 first; with enough it buys them all; with
-    none it can only earn some."""
-    v = everyone(view(gold=gold, at=Spot(0, 45, 18)), food=0, armed=True, armoured=True)
-    e = p.now(v, full)
-    assert p.errands[0].emergency == "starving"
-    assert e.way == way or ways(p)[-1] == way, ways(p)
-    if way == "grocer_in_hand":
-        assert (e.out, e.amount, e.set_aside) == (True, 50, 40)
-
-
-def test_a_party_near_death_with_a_little_gold_buys_food_before_it_hunts(t, c):
-    """Seed 9 of the first hundred games: two at 20 HP of 150, no food, 56
-    gold, the Cleric out of magic. It hunted near death and starved."""
-    v = near_death(1, food=0, gold=56, dead=())
-    p = Planner(t, c)
-    e = p.now(v, no_fountains())
-    assert e.way == "grocer_in_hand" and e.out, ways(p)
-    assert sim_units(v, e, p) == 56
-
-
-def sim_units(v, e, p):
-    from py_exodus.quest.sim import units
-
-    return units(v, p.tree.test_of(Ask(e.need, e.amount, "living")), p.costs.price("food"))

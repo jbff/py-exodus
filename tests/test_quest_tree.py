@@ -283,7 +283,7 @@ def test_what_is_bought_is_paid_in_gold(t):
 
 def test_a_price_by_the_piece_names_the_thing_bought(t):
     bought = {w.id: w.buys for w in t.ways.values() if w.buys}
-    assert bought == {"grocer": "food", "grocer_in_hand": "food", "buy_torches": "torch", "buy_keys": "key", "buy_weapons": "dagger", "buy_armour": "cloth"}
+    assert bought == {"grocer": "food", "buy_torches": "torch", "buy_keys": "key", "buy_weapons": "dagger", "buy_armour": "cloth"}
     prices = costs.load().prices
     assert set(bought.values()) <= set(prices)
 
@@ -445,7 +445,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "coins", "out_of_last_castle")
+            closed = ("body", "uneven_food", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
