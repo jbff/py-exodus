@@ -10,7 +10,7 @@ from py_exodus.constants import Profession, Spell
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
-from py_exodus.entities.upkeep import healer_prices
+from py_exodus.entities.upkeep import healer_prices, piece_prices
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
 from tests.quest_helpers import discovery_book, everyone, view
@@ -57,35 +57,35 @@ def test_the_quest_goes_in_this_order(t):
         Ask("card:death"),
         Ask("at_castle"),
     )
-    assert t.ways["enter_castle"].pack == (Ask("hp", 100, "living"), Ask("mp_pct", 100, "living"))
+    assert t.ways["enter_castle"].pack == (Ask("hp"), Ask("mp_pct"))
 
 
-ALIVE = Ask("alive", 1, "everyone")
+ALIVE = Ask("alive")
 RISEN = Ask("risen")
 LEVEL_5 = Ask("level", 5, "all_but_one")
 DEEP = (
     ("marks_dungeons",),
     (Ask("mark:kings"), Ask("level", 9, "living")),
-    (ALIVE, Ask("torches", 30), Ask("hp", 100, "living"), Ask("healers_mp", 20, "living"), Ask("food", 100, "living")),
+    (ALIVE, Ask("torches", 30), Ask("hp"), Ask("healers_mp"), Ask("food")),
 )
 BY_SEA = (DEEP[0], (*DEEP[1], Ask("ship")), DEEP[2])  # the only dungeon out of reach on foot
 AMBROSIA = (
     ("ambrosia", "whirlpool", "shrines", "search"),
-    (Ask("mark:kings"), Ask("max_hp", 450, "living"), Ask("ship")),
-    (ALIVE, Ask("keys", 8), Ask("food", 150, "living")),
+    (Ask("mark:kings"), Ask("max_hp"), Ask("ship")),
+    (ALIVE, Ask("keys"), Ask("food", 150, "living")),
 )
-FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys", 8), Ask("food", 150, "living")))
+FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 150, "living")))
 
 
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches", 10), Ask("hp", 70, "living"), Ask("food", 100, "living")))),
-        ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), (ALIVE, Ask("torches", 10), Ask("food", 100, "living")))),
+        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches"), Ask("hp", 70, "living"), Ask("food")))),
+        ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), (ALIVE, Ask("torches"), Ask("food")))),
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
         ("touch_snake", BY_SEA),
-        ("dig", (("exotics", "dig", "dig_isles"), (Ask("mark:kings"), Ask("ship")), (ALIVE, Ask("food", 100, "living")))),
+        ("dig", (("exotics", "dig", "dig_isles"), (Ask("mark:kings"), Ask("ship")), (ALIVE, Ask("food")))),
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", FOR_STATS),
         ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
@@ -98,7 +98,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys", 8), Ask("food
         ("oracle_line", ((), (), (Ask("gold", 800), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
-        ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food", 100, "living")))),
+        ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
         ("search_depths", ((), DEEP[1][1:], DEEP[2])),
     ],
 )
@@ -257,7 +257,7 @@ def test_who_raises_the_dead_has_food_for_them(t):
 
 def test_the_healer_raises_and_cures_before_he_heals(t):
     heal, poor = t.ways["pay_heal"], t.ways["pay_heal_poor"]
-    assert heal.needs == (ALIVE, Ask("shared"), Ask("cured", 1, "living"))
+    assert heal.needs == (ALIVE, Ask("shared"), Ask("cured"))
     # The same, but for a party that cannot pay for a raising.
     assert poor.needs == (Ask("too_poor"), *heal.needs[1:])
     assert replace(poor, id=heal.id, label=heal.label, needs=heal.needs) == heal
@@ -287,7 +287,7 @@ def test_a_cast_asks_the_spells_real_cost(t):
         ("cast_cure", "cure_mp", Spell.ALCORT),
         ("cast_raise", "raise_mp", Spell.SURMANDUM),
     ):
-        assert t.ways[way].pack[0] == Ask(need, spell.cost, "any")
+        assert t.ways[way].pack[0] == Ask(need) and t.test_of(Ask(need)) == Test(need, spell.cost, "any")
 
 
 def test_what_is_bought_is_paid_in_gold(t):
@@ -303,8 +303,7 @@ def test_what_is_bought_is_paid_in_gold(t):
 def test_a_price_by_the_piece_names_the_thing_bought(t):
     bought = {w.id: w.buys for w in t.ways.values() if w.buys}
     assert bought == {"grocer": "food", "buy_torches": "torch", "buy_keys": "key", "buy_weapons": "dagger", "buy_armour": "cloth"}
-    prices = costs.load().prices
-    assert set(bought.values()) <= set(prices)
+    assert set(bought.values()) <= set(piece_prices())
 
 
 def test_what_is_met_in_pieces_is_counted_as_the_cost_table_does(t):
@@ -320,7 +319,7 @@ def test_what_is_met_in_pieces_is_counted_as_the_cost_table_does(t):
 def test_the_gear_bought_is_the_cheapest_there_is(t):
     assets = AssetManager()
     assets.load_definitions()
-    prices = costs.load().prices
+    prices = piece_prices()
     for way, kind in (("buy_weapons", "WEAPON"), ("buy_armour", "ARMOR")):
         vendors = [v for town in range(1, 13) for v in assets.get_vendors_for_map(town) if v.vendor_type == kind]
         assert prices[t.ways[way].buys] == min(i.price for v in vendors for i in v.items)
@@ -381,7 +380,7 @@ def test_poison_and_death_set_off_their_emergencies(t):
 def test_resting_wants_no_poison_and_some_food(t):
     """Poison and hunger take HP faster than rest gives it."""
     assert t.ways["rest"].needs == ()
-    assert t.ways["rest"].pack == (Ask("cured", 1, "living"), Ask("food", 25, "living"))
+    assert t.ways["rest"].pack == (Ask("cured"), Ask("food", 25, "living"))
 
 
 def test_no_way_is_left_out(t):
@@ -525,8 +524,8 @@ def test_ashes_take_a_recall_which_is_dearer(t):
     assert t.needs["alive"].ways == ("cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail")
     assert Ask("body") in t.ways["cast_raise"].needs and t.ways["pay_raise"].needs == (Ask("body"),)
     assert t.ways["pay_recall"].needs == () and t.ways["pay_recall"].pack[0] == Ask("gold", 900)
-    prices = costs.load().prices
-    assert (prices["raise"], prices["ashes"]) == (500, 900)
+    prices = healer_prices()
+    assert (prices["RESURRECT"], prices["RECALL"]) == (500, 900)
 
 
 def test_a_discovery_party_talks_first(t):
@@ -568,7 +567,7 @@ def test_the_highest_level_waits_for_the_mark_of_kings(t):
     """Not experience first: nobody past level 4 can have any without it."""
     assert t.needs["top_level"].ways == ("rise",) and t.needs["top_level"].test == Test("level", 25, "everyone")
     assert [a.need for a in t.ways["rise"].needs] == ["mark:kings", "experience"]
-    assert Ask("level", 25, "everyone") not in [a for w in t.ways.values() for a in w.needs]
+    assert Ask("level") not in [a for w in t.ways.values() for a in w.needs]
 
 
 def test_levels_earned_are_fetched(t):
@@ -754,7 +753,7 @@ def test_an_emergencys_own_ways_are_ways_to_its_need(slip):
 def test_with_someone_dead_a_ship_is_for_the_way_to_a_healer_only(t):
     assert [n.id for n in t.needs.values() if "capture_hurt" in n.ways] == ["passage"]
     assert {w.id for w in t.ways.values() if Ask("passage") in w.needs + w.pack} == {"pay_raise_sail", "pay_recall_sail"}
-    assert Ask("alive", 1, "everyone") in t.ways["capture"].pack
+    assert Ask("alive") in t.ways["capture"].pack
     for way in ("raise", "recall"):  # the same errand, but for the ship
         there, sail = t.ways[f"pay_{way}"], t.ways[f"pay_{way}_sail"]
         assert sail.needs == (*there.needs, Ask("passage"))

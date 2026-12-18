@@ -151,7 +151,7 @@ def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
 
 
 def test_a_death_closes_dungeon_and_sea(p, t, full):
-    closed = {w.id for w in t.ways.values() if Ask("alive", 1, "everyone") in w.pack}
+    closed = {w.id for w in t.ways.values() if Ask("alive") in w.pack}
     assert {"raid", "dig", "touch_kings", "ambrosia_cards", "ambrosia_stats"} <= closed
     v = replace(grown(dead=(0,), ship=True), at=Spot(0, 56, 7))
     _, taken = play(p, v, full, 50, after=lambda v: replace(v, gold=0))
@@ -949,7 +949,7 @@ def test_a_waiting_way_that_closed_is_not_offered_again_on_the_spot(t, c, full, 
     it is open again a step away."""
     fire, rest = t.ways["touch_fire"], t.ways["rest_heal"]
     more = {
-        "touch_fire": replace(fire, pack=(Ask("hp", 100, "living"), Ask("keys", 8))),
+        "touch_fire": replace(fire, pack=(Ask("hp"), Ask("keys", 8))),
         "rest": replace(rest, spot=place, pack=(*rest.pack, Ask("torches", 40))),
         "pay_heal": replace(t.ways["pay_heal"], cost="ambrosia"),  # the dearer way
     }

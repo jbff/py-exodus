@@ -13,7 +13,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from py_exodus.combat.magic import get_castable_spell_types
-from py_exodus.constants import Profession, Spell, Status
+from py_exodus.constants import STAT_MOST, Profession, Spell, Status
+from py_exodus.entities.stat_targets import (
+    CASTER_DEX,
+    MELEE_DEX,
+    MELEE_STR,
+    SECOND_DEX,
+    SECOND_STR,
+)
 from py_exodus.world.chests import disarm_factor
 
 if TYPE_CHECKING:
@@ -340,12 +347,12 @@ class PartyPolicy:
                     add(alcort_idx, stat, cap_attr, target)
             opener_idx = self._best_potential_opener_idx(party)
             if opener_idx is not None:
-                add(opener_idx, "dexterity", "max_dex", 99)
+                add(opener_idx, "dexterity", "max_dex", STAT_MOST)
 
         # 3. Full Cleric WIS to cap (and ALCORT if THIEF_OPENS_RAID_CHESTS is False)
         for i in living_idx:
             if party.members[i].profession == Profession.CLERIC:
-                add(i, "wisdom", "max_wis", 99)
+                add(i, "wisdom", "max_wis", STAT_MOST)
         if not planner.THIEF_OPENS_RAID_CHESTS and alcort is not None:
             _gap, alcort_idx, steps = alcort
             if party.members[alcort_idx].profession != Profession.CLERIC:
@@ -362,7 +369,7 @@ class PartyPolicy:
         ):
             for i in living_idx:
                 if party.members[i].profession in group:
-                    add(i, "dexterity", "max_dex", 40)
+                    add(i, "dexterity", "max_dex", CASTER_DEX)
 
         # 5. Full Wizard AoE thresholds (NOXUM 50, UNSPEAKABLE 75)
         for target in (50, 75):
@@ -373,30 +380,30 @@ class PartyPolicy:
         # 6. Combat offense sweet spot (STR 66/55, DEX 74/60; hybrids prioritize combat)
         for i in living_idx:
             if party.members[i].profession in _MELEE_FIRST:
-                add(i, "strength", "max_str", 66)
+                add(i, "strength", "max_str", MELEE_STR)
         for i in living_idx:
             if party.members[i].profession in _DEX_SECOND + _CASTER_HYBRIDS:
-                add(i, "strength", "max_str", 55)
+                add(i, "strength", "max_str", SECOND_STR)
         for i in living_idx:
             if party.members[i].profession in _MELEE_FIRST:
-                add(i, "dexterity", "max_dex", 74)
+                add(i, "dexterity", "max_dex", MELEE_DEX)
         for i in living_idx:
             if party.members[i].profession in _DEX_SECOND + _CASTER_HYBRIDS:
-                add(i, "dexterity", "max_dex", 60)
+                add(i, "dexterity", "max_dex", SECOND_DEX)
 
         # 7. Full Wizard INT cap
         for i in living_idx:
             if party.members[i].profession == Profession.WIZARD:
-                add(i, "intelligence", "max_int", 99)
+                add(i, "intelligence", "max_int", STAT_MOST)
 
         return_cutoff = len(plan)
 
         # 8. Leftover-gold steps: STR to cap for everyone, then DEX 74 for non-pure-casters
         for i in living_idx:
-            add(i, "strength", "max_str", 99)
+            add(i, "strength", "max_str", STAT_MOST)
         for i in living_idx:
             if party.members[i].profession not in _PURE_CASTERS:
-                add(i, "dexterity", "max_dex", 74)
+                add(i, "dexterity", "max_dex", MELEE_DEX)
 
         return tuple(plan), return_cutoff
 

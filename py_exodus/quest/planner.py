@@ -16,8 +16,9 @@ import math
 from dataclasses import asdict, dataclass
 from typing import Iterable, NamedTuple
 
+from py_exodus.constants import SOSARIA
 from py_exodus.quest.book import Book
-from py_exodus.quest.costs import SOSARIA, Costs
+from py_exodus.quest.costs import Costs
 from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import Spot, View, heads, measure, shortfall
 

@@ -11,8 +11,7 @@ from __future__ import annotations
 from functools import cache
 from typing import Protocol
 
-from py_exodus.constants import Transport
-from py_exodus.world.map import SIZE, SOSARIA
+from py_exodus.constants import SIZE, SOSARIA, Transport
 
 Square = tuple[int, int]
 

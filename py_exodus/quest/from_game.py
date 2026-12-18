@@ -3,9 +3,30 @@ from __future__ import annotations
 
 from typing import Any
 
-from py_exodus.constants import ArmorType, Profession, Spell, Transport, WeaponType
+from py_exodus.constants import (
+    STAT_MOST,
+    ArmorType,
+    Profession,
+    Spell,
+    Transport,
+    WeaponType,
+)
 from py_exodus.entities.gear import (
-    BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, can_ready, can_wear, smith_prices, to_buy,
+    BEST_ARMORS,
+    BEST_WEAPONS,
+    SMITHS_ARMORS,
+    SMITHS_WEAPONS,
+    can_ready,
+    can_wear,
+    smith_prices,
+    to_buy,
+)
+from py_exodus.entities.stat_targets import (
+    CASTER_DEX,
+    MELEE_DEX,
+    MELEE_STR,
+    SECOND_DEX,
+    SECOND_STR,
 )
 from py_exodus.quest.view import CARDS, Member, Spot, View, kept
 
@@ -22,12 +43,12 @@ def _targets(profession: Profession) -> dict[str, int]:
     """Shrine stat targets (the combat sweet spot and the casters' stat)
     as (stat -> wanted), before the race cap."""
     if profession in _MELEE:
-        return {"strength": 66, "dexterity": 74}
+        return {"strength": MELEE_STR, "dexterity": MELEE_DEX}
     if profession in _DEX_SECOND + _HYBRIDS:
-        return {"strength": 55, "dexterity": 60}
+        return {"strength": SECOND_STR, "dexterity": SECOND_DEX}
     if profession == Profession.CLERIC:
-        return {"strength": 55, "dexterity": 40, "wisdom": 99}
-    return {"strength": 55, "dexterity": 40, "intelligence": 99}  # Wizard
+        return {"strength": SECOND_STR, "dexterity": CASTER_DEX, "wisdom": STAT_MOST}
+    return {"strength": SECOND_STR, "dexterity": CASTER_DEX, "intelligence": STAT_MOST}  # Wizard
 
 
 _CAPS = {"strength": "max_str", "dexterity": "max_dex", "intelligence": "max_int", "wisdom": "max_wis"}

@@ -16,6 +16,13 @@ COMBAT_WIDTH = 11
 COMBAT_HEIGHT = 11
 
 MAX_PARTY_MEMBERS = 4
+MOST_GOLD = 9999  # a member's purse holds no more
+MOST_FOOD = 9999  # a member carries no more food
+TORCH_TURNS = 255  # moves a fresh torch lights
+TOP_LEVEL = 25  # Lord British raises nobody past it
+STAT_MOST = 99  # a stat goes no higher (UltimaMisc.c:1071-1093)
+SOSARIA = 0  # the map id of the land itself
+SIZE = 64  # squares each way of Sosaria, a town and a castle; Sosaria wraps
 
 
 class Direction(Enum):

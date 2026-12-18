@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\" and \"surmandum\", the magic those spells take, \"two_heals\" the magic of two minor heals, and \"bribe\", what a guard takes (a locked-door trip may need one). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way. A way that goes \"toward\" is done toward the place of the errand it serves.",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\" and \"surmandum\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, and \"bribe\", what a guard takes (a locked-door trip may need one). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way. A way that goes \"toward\" is done toward the place of the errand it serves.",
  "root": "win",
  "starving": 25,
  "near_death": 25,
@@ -10,9 +10,9 @@
   "armoured": {"label": "armour for everyone", "sort": "earned", "test": ["armoured", 1, "living"], "ways": ["buy_armour"]},
   "outfitted:weapons": {"label": "better weapons", "short": "Weapons", "sort": "earned", "test": ["outfitted:weapons"], "ways": ["buy_weapons"]},
   "outfitted:armour": {"label": "better armour", "short": "Armour", "sort": "earned", "test": ["outfitted:armour"], "ways": ["buy_armour"]},
-  "level": {"label": "a higher level", "sort": "earned", "test": ["level", 25, "everyone"], "ways": ["see_lord_british"]},
+  "level": {"label": "a higher level", "sort": "earned", "test": ["level", "top_level", "everyone"], "ways": ["see_lord_british"]},
   "risen": {"label": "the levels it has earned", "sort": "earned", "test": ["risen", 1, "all_but_one"], "ways": ["see_lord_british"]},
-  "top_level": {"label": "the highest level", "sort": "earned", "test": ["level", 25, "everyone"], "ways": ["rise"]},
+  "top_level": {"label": "the highest level", "sort": "earned", "test": ["level", "top_level", "everyone"], "ways": ["rise"]},
   "experience": {"label": "experience", "sort": "earned", "test": ["rise_seen", 1, "any"], "counted": "exp", "piece": 100, "ways": ["raid", "hunt"]},
   "held_back": {"label": "experience", "sort": "earned", "test": ["held_back", 1, "any"], "ways": ["hunt"]},
   "max_hp": {"label": "the strength for sea fights", "sort": "earned", "test": ["max_hp", 450, "living"], "ways": ["see_lord_british"]},
@@ -42,7 +42,7 @@
   "healers_mp": {"label": "to rest the healers", "short": "Magic", "sort": "packed", "test": ["healers_mp", "two_heals", "living"], "ways": ["rest", "rest_town"]},
   "mp_pct": {"label": "to get all magic back", "short": "Magic", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest", "rest_town"]},
   "food": {"label": "to stock up on food", "short": "Food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
-  "rations": {"label": "food to share with the dead", "short": "Food", "sort": "packed", "test": ["rations", 100], "ways": ["grocer"], "spare": 10},
+  "rations": {"label": "food to share with the dead", "short": "Food", "sort": "packed", "test": ["rations", "starving_all"], "ways": ["grocer"], "spare": 10},
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
   "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
   "too_poor": {"label": "too little gold to raise anyone", "sort": "earned", "test": ["too_poor"], "ways": []},
@@ -75,13 +75,13 @@
   "raid": {
    "label": "Raiding a dungeon", "does": "raid", "cost": "raid", "spot": "dungeon",
    "needs": [["level", 5, "all_but_one"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 10], ["hp", 70, "living"], ["food", 100, "living"]],
+   "pack": [["alive"], ["torches"], ["hp", 70, "living"], ["food"]],
    "yields": ["gold", "experience"]
   },
   "raid_short": {
    "label": "Raiding the top of a dungeon", "does": "raid", "cost": "raid_short", "spot": "dungeon",
    "needs": [["level", 5, "all_but_one"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 4], ["hp", 70, "living"], ["food", 45, "living"]],
+   "pack": [["alive"], ["torches", 4], ["hp", 70, "living"], ["food", 45, "living"]],
    "yields": ["gold", "experience"]
   },
   "sell_weapons": {
@@ -117,49 +117,49 @@
   "touch_kings": {
    "label": "Going to the rod of Kings", "does": "touch", "cost": "mark", "spot": "rod:kings", "knows": ["mark_kings"],
    "needs": [["armed"], ["armoured"], ["level", 5, "all_but_one"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 10], ["food", 100, "living"]],
+   "pack": [["alive"], ["torches"], ["food"]],
    "yields": ["mark:kings"]
   },
   "touch_fire": {
    "label": "Going to the rod of Fire", "does": "touch", "cost": "mark", "spot": "rod:fire", "knows": ["marks_dungeons"],
    "needs": [["mark:kings"], ["level", 9, "living"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", "two_heals", "living"], ["food", 100, "living"]],
+   "pack": [["alive"], ["torches", 30], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["mark:fire"]
   },
   "touch_force": {
    "label": "Going to the rod of Force", "does": "touch", "cost": "mark", "spot": "rod:force", "knows": ["marks_dungeons"],
    "needs": [["mark:kings"], ["level", 9, "living"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", "two_heals", "living"], ["food", 100, "living"]],
+   "pack": [["alive"], ["torches", 30], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["mark:force"]
   },
   "touch_snake": {
    "label": "Going to the rod of the Snake", "does": "touch", "cost": "mark", "spot": "rod:snake", "knows": ["marks_dungeons"],
    "needs": [["mark:kings"], ["level", 9, "living"], ["ship"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", "two_heals", "living"], ["food", 100, "living"]],
+   "pack": [["alive"], ["torches", 30], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["mark:snake"]
   },
   "dig": {
    "label": "Digging on the isles", "does": "dig", "cost": "dig", "spot": "dig", "knows": ["exotics", "dig", "dig_isles"],
    "needs": [["mark:kings"], ["ship"]],
-   "pack": [["alive", 1, "everyone"], ["food", 100, "living"]],
+   "pack": [["alive"], ["food"]],
    "yields": ["exotics"]
   },
   "ambrosia_cards": {
    "label": "Searching Ambrosia's shrines", "does": "ambrosia", "cost": "ambrosia", "spot": "whirlpool", "knows": ["ambrosia", "whirlpool", "shrines", "search"],
-   "needs": [["mark:kings"], ["max_hp", 450, "living"], ["ship"]],
-   "pack": [["alive", 1, "everyone"], ["keys", 8], ["food", 150, "living"]],
+   "needs": [["mark:kings"], ["max_hp"], ["ship"]],
+   "pack": [["alive"], ["keys"], ["food", 150, "living"]],
    "yields": ["card:love", "card:sol", "card:moons", "card:death"]
   },
   "ambrosia_stats": {
    "label": "Giving gold at Ambrosia's shrines", "does": "ambrosia", "cost": "ambrosia", "spot": "whirlpool", "knows": ["ambrosia", "whirlpool", "shrines", "search"],
-   "needs": [["mark:kings"], ["max_hp", 450, "living"], ["ship"]],
-   "pack": [["alive", 1, "everyone"], ["gold", 4500], ["keys", 8], ["food", 150, "living"]],
+   "needs": [["mark:kings"], ["max_hp"], ["ship"]],
+   "pack": [["alive"], ["gold", 4500], ["keys"], ["food", 150, "living"]],
    "yields": ["stats", "card:love", "card:sol", "card:moons", "card:death"]
   },
   "capture": {
    "label": "Capturing a ship", "does": "capture", "cost": "capture",
    "needs": [["level", 5, "all_but_one"]],
-   "pack": [["alive", 1, "everyone"]],
+   "pack": [["alive"]],
    "yields": ["ship"]
   },
   "capture_hurt": {
@@ -170,13 +170,13 @@
   "set_out": {
    "label": "Sailing for the Castle of Death", "does": "set_out", "cost": "set_out", "spot": "castle", "knows": ["snake", "invoke", "evocare", "insert", "card_order"],
    "needs": [["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["ship"]],
-   "pack": [["alive", 1, "everyone"], ["food", 200, "living"]],
+   "pack": [["alive"], ["food", 200, "living"]],
    "yields": ["at_castle"]
   },
   "enter_castle": {
    "label": "Entering the Castle of Death", "does": "enter_castle", "cost": "castle", "spot": "castle", "knows": ["insert", "card_order"],
    "needs": [["kitted"], ["risen"], ["armed"], ["armoured"], ["outfitted:weapons"], ["outfitted:armour"], ["level", 5, "all_but_one"], ["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["at_castle"]],
-   "pack": [["hp", 100, "living"], ["mp_pct", 100, "living"]],
+   "pack": [["hp"], ["mp_pct"]],
    "yields": ["win"]
   },
   "talk": {
@@ -216,25 +216,25 @@
   "explore_sea": {
    "label": "Exploring by ship", "does": "explore", "cost": "explore", "spot": "unseen_sea",
    "needs": [["ship"]],
-   "pack": [["alive", 1, "everyone"], ["food", 100, "living"]],
+   "pack": [["alive"], ["food"]],
    "yields": ["learn"]
   },
   "search_dungeon": {
    "label": "Searching a dungeon", "does": "search_dungeon", "cost": "search_dungeon", "spot": "unsearched",
    "needs": [["level", 3, "all_but_two"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 4], ["food", 100, "living"]],
+   "pack": [["alive"], ["torches", 4], ["food"]],
    "yields": ["learn", "gold", "experience"]
   },
   "search_depths": {
    "label": "Searching the depths of a dungeon", "does": "search_dungeon", "cost": "mark", "spot": "undelved",
    "needs": [["level", 9, "living"]],
-   "pack": [["alive", 1, "everyone"], ["torches", 30], ["hp", 100, "living"], ["healers_mp", "two_heals", "living"], ["food", 100, "living"]],
+   "pack": [["alive"], ["torches", 30], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["learn", "gold", "experience"]
   },
   "dawn_wizard": {
    "label": "Seeking Dawn's wizard", "does": "dawn_wizard", "cost": "dawn", "spot": "dawn", "knows": ["dawn"],
    "needs": [["mark:kings"], ["level", 12, "all_but_two"]],
-   "pack": [["alive", 1, "everyone"], ["gold", 1000]],
+   "pack": [["alive"], ["gold", 1000]],
    "yields": ["learn"]
   },
   "fountain": {
@@ -246,40 +246,40 @@
   "cast_heal": {
    "label": "Casting healing spells", "does": "cast", "cost": "cast_heal",
    "needs": [["can_heal"]],
-   "pack": [["heal_mp", "sanctu", "any"]],
+   "pack": [["heal_mp"]],
    "yields": ["hp"]
   },
   "rest": {
    "label": "Resting outside", "does": "rest", "cost": "rest",
-   "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
+   "pack": [["cured"], ["food", "starving", "living"]],
    "yields": ["heal_mp", "cure_mp", "raise_mp", "healers_mp", "mp_pct"]
   },
   "rest_town": {
    "label": "Resting in a town", "does": "rest_in", "cost": "rest_town",
    "needs": [["indoors"]],
-   "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
+   "pack": [["cured"], ["food", "starving", "living"]],
    "yields": ["heal_mp", "cure_mp", "raise_mp", "healers_mp", "mp_pct"]
   },
   "rest_heal": {
    "label": "Resting outside until healed", "does": "rest", "cost": "rest_heal",
-   "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
+   "pack": [["cured"], ["food", "starving", "living"]],
    "yields": ["hp"]
   },
   "rest_heal_town": {
    "label": "Resting in a town until healed", "does": "rest_in", "cost": "rest_heal_town",
    "needs": [["indoors"]],
-   "pack": [["cured", 1, "living"], ["food", "starving", "living"]],
+   "pack": [["cured"], ["food", "starving", "living"]],
    "yields": ["hp"]
   },
   "pay_heal": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
-   "needs": [["alive", 1, "everyone"], ["shared"], ["cured", 1, "living"]],
+   "needs": [["alive"], ["shared"], ["cured"]],
    "pack": [["gold", "heal"]], "each": true,
    "yields": ["hp"]
   },
   "pay_heal_poor": {
    "label": "Paying a healer before the dead can be raised", "does": "pay_healer", "cost": "town", "spot": "healer",
-   "needs": [["too_poor"], ["shared"], ["cured", 1, "living"]],
+   "needs": [["too_poor"], ["shared"], ["cured"]],
    "pack": [["gold", "heal"]], "each": true,
    "yields": ["hp"]
   },
@@ -292,7 +292,7 @@
   "cast_cure": {
    "label": "Casting a cure", "does": "cast", "cost": "cast",
    "needs": [["can_cure"]],
-   "pack": [["cure_mp", "alcort", "any"]],
+   "pack": [["cure_mp"]],
    "yields": ["cured"]
   },
   "pay_cure": {
@@ -303,7 +303,7 @@
   "cast_raise": {
    "label": "Casting a resurrection", "does": "cast", "cost": "cast",
    "needs": [["can_raise"], ["body"]],
-   "pack": [["raise_mp", "surmandum", "any"], ["rations"]],
+   "pack": [["raise_mp"], ["rations"]],
    "yields": ["alive"]
   },
   "pay_raise": {
@@ -336,13 +336,13 @@
   "buy_weapons": {
    "label": "Buying weapons", "does": "buy", "cost": "town", "spot": "weapons",
    "needs": [["kitted"]],
-   "pack": [["gold"], ["food", 100, "living"]], "buys": "dagger",
+   "pack": [["gold"], ["food"]], "buys": "dagger",
    "yields": ["armed", "outfitted:weapons"]
   },
   "buy_armour": {
    "label": "Buying armour", "does": "buy", "cost": "town", "spot": "armour",
    "needs": [["kitted"]],
-   "pack": [["gold"], ["food", 100, "living"]], "buys": "cloth",
+   "pack": [["gold"], ["food"]], "buys": "cloth",
    "yields": ["armoured", "outfitted:armour"]
   },
   "buy_torches": {

@@ -7,6 +7,7 @@ The prices are the game's own (data/shops.json). Neither half of Autoplay
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from functools import cache
 
 #: The healer's services, as data/shops.json names them.
@@ -47,11 +48,37 @@ def guild_lots() -> dict[str, tuple[int, int]]:
     return _one_price("GUILDITEM")
 
 
-def kept_for_the_dead(dead: int, ashes: int) -> int:
-    """The gold not spent on anything else: a raising for each of the dead,
-    a recall for each in ashes. Nothing while all live."""
-    prices = healer_prices()
-    return dead * prices[RAISE] + ashes * prices[RECALL]
+@cache
+def piece_prices() -> dict[str, int]:
+    """Gold for one of what is bought by the piece: food, torch, key, gem,
+    powder, and the cheapest weapon and armour (dagger, cloth)."""
+    from py_exodus.constants import ArmorType, WeaponType
+    from py_exodus.entities.gear import smith_prices
+
+    food = {price // quantity for shop in _shops("FOOD") for quantity, price in shop.values()}
+    if len(food) != 1:
+        raise ValueError(f"the grocers differ: {sorted(food)}")
+    each = {}
+    for name, (quantity, price) in guild_lots().items():
+        if price % quantity:
+            raise ValueError(f"{name}: {price} gold for {quantity} does not divide")
+        each[name] = price // quantity
+    return {
+        "food": food.pop(), **each,
+        "dagger": smith_prices("weapons")[WeaponType.DAGGER], "cloth": smith_prices("armour")[ArmorType.CLOTH],
+    }
+
+
+def fee(status: str) -> int:
+    """What bringing a member back costs at a healer: a raising for one who is
+    "dead", a recall for one in "ashes"; nothing for the living."""
+    return healer_prices()[RAISE] if status == "dead" else healer_prices()[RECALL] if status == "ashes" else 0
+
+
+def kept_for_the_dead(statuses: Iterable[str]) -> int:
+    """The gold not spent on anything else: the fee of each member's status.
+    Nothing while all live."""
+    return sum(map(fee, statuses))
 
 
 def with_spare(amount: int, spare: int) -> int:

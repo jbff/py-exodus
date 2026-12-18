@@ -35,6 +35,8 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from py_exodus.autoplay import services
+from py_exodus.constants import SIZE
+from py_exodus.special_commands import BRIBE
 
 if TYPE_CHECKING:
     from py_exodus.autoplay.planner import Goal
@@ -184,7 +186,7 @@ PLACES: dict[int, tuple[int, int]] = {
     14: (56, 6), 15: (46, 7), 16: (9, 28), 17: (49, 34),
     18: (19, 57), 19: (58, 44), 20: (58, 30),
 }
-SOSARIA_SIZE = 64
+SOSARIA_SIZE = SIZE
 #: Curiosity explores from this level (the second-best member's).
 EXPLORE_LEVEL = 3
 #: Turns a forest post is watched for Dawn: one full turn of both moons
@@ -228,10 +230,10 @@ DAWN_LEVEL = 5
 #: dungeon clearing), so the fight waits for a much stronger party than
 #: the talking does. The clue is wanted only for the late dig.
 DAWN_FIGHT_LEVEL = 12
-#: Gold the fight waits for (user 2026-12-14): a bribe (100) for each of
+#: Gold the fight waits for (user 2026-12-14): a bribe for each of
 #: Dawn's eight guards, and some over. The guards are bribed one at a time
 #: from a pocket the party holds (controller._flee_town).
-DAWN_BRIBE_GOLD = 8 * 100 + 200
+DAWN_BRIBE_GOLD = 8 * BRIBE + 200
 #: But not forever: a party that has been ready for the fight this many
 #: moves without the gold goes in anyway, as before the bribes (batch
 #: 1ef9999 seeds 7, 16, 60: level 25, never over 900 gold after step

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import partial
 
+from py_exodus.constants import MOST_FOOD
 from py_exodus.entities.gear import to_buy
 from py_exodus.entities.upkeep import kept_for_the_dead, rations_to_buy, with_spare
 from py_exodus.hands.answers import Do, Done, Failed
@@ -15,8 +16,6 @@ from py_exodus.hands.order import Next, Order, attempt, forget_served
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
 from py_exodus.special_commands import BRIBE
-
-_MOST_FOOD = 9999  # that one member can carry
 
 
 def buy(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -286,9 +285,8 @@ def _gold(sight: Sight) -> int:
 
 
 def _kept(sight: Sight) -> int:
-    statuses = [m.status for m in sight.members]
-    return kept_for_the_dead(statuses.count("dead"), statuses.count("ashes"))
+    return kept_for_the_dead(m.status for m in sight.members)
 
 
 def _equal_share(sight: Sight, eaters: int) -> int:
-    return min(_MOST_FOOD, sum(m.food for m in sight.members) // eaters)
+    return min(MOST_FOOD, sum(m.food for m in sight.members) // eaters)

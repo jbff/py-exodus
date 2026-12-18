@@ -20,6 +20,7 @@ from collections import Counter
 
 from headless import Game
 
+from py_exodus.entities.character import max_hp_at
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.world.loader import load_conflict_map
@@ -50,7 +51,7 @@ def fight(level: int, monster: str, seed: int) -> tuple[bool, float, int]:
     game = Game(seed=seed)
     members = game.party.members
     for m in members:
-        m.level, m.max_hp = level, 100 * level + 50
+        m.level, m.max_hp = level, max_hp_at(level)
         m.hp, m.mp = m.max_hp, m.max_mp
     before = sum(m.hp for m in members)
     screen = CombatScreen(

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from py_exodus.assets import AssetManager
-from py_exodus.constants import Spell
+from py_exodus.constants import MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices
 from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
@@ -118,7 +118,8 @@ def load(path: Path | None = None) -> Tree:
     path = path or AssetManager().resolve_path("data", "quest_tree.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     lines = {name: data.get(name, 0) for name in LINES}
-    bars = {**lines, **game_bars()}
+    # The food the whole party holds when each has the starving line.
+    bars = {**lines, "starving_all": lines["starving"] * MAX_PARTY_MEMBERS, **game_bars()}
     tree = Tree(
         needs={i: _node(Need, i, d, bars) for i, d in data["needs"].items()},
         ways={i: _node(Way, i, d, bars) for i, d in data["ways"].items()},
@@ -172,6 +173,7 @@ def game_bars() -> dict[str, int]:
         **{name: spell.cost for name, spell in spells.items()},
         "two_heals": 2 * Spell.SANCTU.cost,  # a healer rested enough for two
         "bribe": BRIBE,
+        "top_level": TOP_LEVEL,
     }
 
 

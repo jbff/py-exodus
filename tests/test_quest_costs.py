@@ -133,11 +133,6 @@ def test_prices_match_the_shopkeepers_lists(table, assets):
     for item, kind, piece in (("dagger", "WEAPON", "DAGGER"), ("cloth", "ARMOR", "CLOTH")):
         asked = {i.price for v in assets.vendor_classes[kind].vendors for i in v.items if piece in (i.weapon_type, i.armor_type)}
         assert asked == {table.price(item)}
-    (healer,) = lists("HEALER")
-    by = {row[2]: row[0] for row in healer}
-    assert [table.price(k) for k in ("cure", "heal", "raise", "ashes")] == [
-        by["CURE"], by["FULLHEAL"], by["RESURRECT"], by["RECALL"]
-    ] == [100, 200, 500, 900]
 
 
 def test_the_outcome_of_a_raid_has_every_figure_the_simulation_needs(table):
@@ -183,7 +178,7 @@ def test_the_file_is_the_one_the_script_reads_for_gates_and_prices(table):
     spec.loader.exec_module(script)
     data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
     assert data["gates"] == script.gates()
-    assert data["prices"] == script.prices()
+    assert "prices" not in data  # entities/upkeep.py reads them from the shops
 
 
 def _portals(assets):

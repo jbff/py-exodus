@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, ClassVar
 import pygame
 
 from py_exodus.audio import cue
-from py_exodus.constants import Direction, Status
+from py_exodus.constants import TORCH_TURNS, Direction, Status
 from py_exodus.entities.defs import CreatureDef
 from py_exodus.entities.party import PartyDeathException
 from py_exodus.world.map import DungeonMap, DungeonTile
@@ -861,7 +861,7 @@ class DungeonState:
     @is_torch_on.setter
     def is_torch_on(self, value: bool) -> None:
         """True lights a fresh torch (255), False kills the counter outright."""
-        self.torchtime = 255 if value else 0
+        self.torchtime = TORCH_TURNS if value else 0
 
     # --- Spell-utility routing ---
 

@@ -80,6 +80,7 @@ from py_exodus.autoplay.trip import (
 )
 from py_exodus.autoplay.policy import POLICY
 from py_exodus.constants import (
+    SOSARIA,
     ArmorType,
     Direction,
     Spell,
@@ -239,7 +240,7 @@ def _takes_broadsides(party, n: int = 2) -> bool:
     return bool(living) and all(m.hp > n * _BROADSIDE_MAX for m in living)
 
 
-_MAP_SOSARIA = 0
+_MAP_SOSARIA = SOSARIA
 _DRAGON_CHASE_LEVEL = 8  # the grind leaves dragons alone below this
 # A party this strong walks up to pirates and fights them from land.
 _PIRATE_HUNT_MIN_LEVEL = 8

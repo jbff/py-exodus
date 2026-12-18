@@ -6,11 +6,11 @@ from __future__ import annotations
 from typing import Any
 
 from py_exodus.assets import AssetManager, TileDef
-from py_exodus.constants import Transport
+from py_exodus.constants import SIZE, SOSARIA, Transport
 from py_exodus.hands.eyes import Sight
 from py_exodus.world.chests import floor_tile
 from py_exodus.world.loader import MapLoader
-from py_exodus.world.map import SIZE, SOSARIA, GameMap
+from py_exodus.world.map import GameMap
 from py_exodus.world.tile_effects import lets_in
 
 Square = tuple[int, int]

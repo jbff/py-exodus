@@ -10,7 +10,7 @@ import pytest
 from py_exodus.autoplay import discovery
 from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.quest import fill, sim
-from py_exodus.quest.costs import SOSARIA
+from py_exodus.constants import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
 from py_exodus.quest.view import CARDS, Spot, share_gain
 
@@ -383,7 +383,6 @@ def test_one_raised_with_no_food_lives_to_be_healed():
             m.food, m.mp = 110 if i == 0 else 0, 0
             if i:
                 m.hp, m.status = 0, Status.ASHES if i > 1 else Status.DEAD
-        g.costs = replace(g.costs, prices={**g.costs.prices, "ashes": 9999})
         assert finish(g.outing(errand("pay_raise", "alive", healer)), g) == "done"
         assert g.party.gold == 54 and g.party.members[1].hp == 0
         assert min(m.food for m in g._living()) >= 25

@@ -4,7 +4,16 @@ from __future__ import annotations
 import builtins
 from typing import Any
 
-from py_exodus.constants import ArmorType, Profession, Race, Sex, Status, WeaponType
+from py_exodus.constants import (
+    MOST_GOLD,
+    TOP_LEVEL,
+    ArmorType,
+    Profession,
+    Race,
+    Sex,
+    Status,
+    WeaponType,
+)
 
 _builtin_str = builtins.str
 _builtin_int = builtins.int
@@ -14,6 +23,12 @@ _builtin_int = builtins.int
 #: LairWare AddExp (UltimaMisc.c:475-477): experience stops at 9899.
 EXP_CAP = 9899
 
+
+
+def max_hp_at(level: int) -> int:
+    """A member's max HP at a level: the level is the max HP's hundreds
+    (LairWare Transact, UltimaMain.c:2345-2386)."""
+    return level * 100 + 50
 
 class CharacterMeta(type):
     """Metaclass allowing PartyMember wrappers to pass isinstance(obj, Character)."""
@@ -137,7 +152,7 @@ class Character(metaclass=CharacterMeta):
         elif hp is not None:
             self._max_hp = hp
         else:
-            self._max_hp = self.level * 100 + 50
+            self._max_hp = max_hp_at(self.level)
 
         self.hp = hp if hp is not None else self._max_hp
 
@@ -318,7 +333,7 @@ class Character(metaclass=CharacterMeta):
         vendor purchases, chest loot, and shrine donations all debit or credit
         a member's own purse.
         """
-        self.gold = max(0, min(9999, self.gold + pts))
+        self.gold = max(0, min(MOST_GOLD, self.gold + pts))
         return self.gold
 
     def lord_british_refusal(self) -> str | None:
@@ -331,7 +346,7 @@ class Character(metaclass=CharacterMeta):
         hp_level = int(self.level)
         if self.exp // 100 < hp_level:
             return "experience"
-        if hp_level >= 25:
+        if hp_level >= TOP_LEVEL:
             return "no_more"
         if hp_level > 4 and (not self.marks or self.marks[0] == 0):
             return "mark"
@@ -350,7 +365,7 @@ class Character(metaclass=CharacterMeta):
             return False
         hp_level = int(self.level)
         self.level = min(99, hp_level + 1)
-        self.max_hp = min(9950, self.level * 100 + 50)
+        self.max_hp = max_hp_at(self.level)
 
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): no random stat gains on level-up — stats increase only at shrines (ruling; GBC/NES/LW all agree no gains; LW UltimaMisc.c:442-456)
 

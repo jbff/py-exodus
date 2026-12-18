@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 from py_exodus.constants import (
     MAX_PARTY_MEMBERS,
+    MOST_GOLD,
     Direction,
     Profession,
     Status,
@@ -561,7 +562,7 @@ class Party:
         for i, m in enumerate(self.members):
             if i == target_index:
                 continue
-            transfer = min(m.gold, 9999 - total)
+            transfer = min(m.gold, MOST_GOLD - total)
             if transfer > 0:
                 total += transfer
                 m.gold -= transfer

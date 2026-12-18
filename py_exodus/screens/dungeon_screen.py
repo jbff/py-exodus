@@ -8,6 +8,7 @@ import pygame
 from py_exodus import debug
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
+    TORCH_TURNS,
     Direction,
 )
 from py_exodus.entities.party import PartyDeathException
@@ -795,7 +796,7 @@ class DungeonScreen(BaseScreen):
 
         def _spent(_member) -> None:
             # User rule 2026-11-25 (P-18): light never shortens.
-            self.state.torchtime = max(self.state.torchtime, 255)
+            self.state.torchtime = max(self.state.torchtime, TORCH_TURNS)
             # UltimaMain.c:1972's TorchIgnite dropped (user ruling 2026-12-01).
 
         prompt_whose_item(

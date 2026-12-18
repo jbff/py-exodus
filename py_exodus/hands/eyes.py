@@ -31,7 +31,6 @@ _THINGS = frozenset({"floor", "grass", "chest"})
 #: What roams the surface and looks as peaceful as it does in a town. The rest
 #: of those out there are all among the Book of Lore's monsters.
 _HARMLESS = frozenset({"whirlpool", "horse", "jester"})
-_LORD_BRITISH = 19  # his tile
 _STATUS = {Status.GOOD: "good", Status.POISONED: "poisoned", Status.DEAD: "dead", Status.ASHES: "ashes"}
 
 _PLACES: dict[type, Place] = {OverworldScreen: "surface", TownScreen: "town", DungeonScreen: "dungeon"}
@@ -209,7 +208,7 @@ def _person(p: Any) -> Figure:
         p.y,
         hostile=p.turned or p.tile_name in MONSTERS,
         shop=p.vendor is not None,
-        lord_british=p.tile_index == _LORD_BRITISH,
+        lord_british=p.tile_name == "lord_british",
     )
 
 

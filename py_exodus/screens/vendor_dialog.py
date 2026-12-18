@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from py_exodus import audio as sfx
 from py_exodus.audio import cue
+from py_exodus.constants import MOST_FOOD
 
 if TYPE_CHECKING:
     from py_exodus.entities.defs import VendorDef, VendorItemDef
@@ -196,7 +197,6 @@ def _packed(rows: list[str], per: int = 3) -> list[str]:
 
 
 #: LairWare keeps food in two base-100 bytes (UltimaMisc.c:1668): 9999 at most.
-_FOOD_MAX = 9999
 #: LairWare's stacks (weapons, armour, gems, keys, powders, torches) hold 99
 #: (UltimaMisc.c:1835, 1938, 2036; AddItem/GuildGive cap at 99).
 _ITEM_MAX = 99
@@ -251,7 +251,7 @@ class FoodVendorDialog(BaseVendorDialog):
         if self.state == ConvState.WAIT_BUY_HOW_MANY:
             count = _number(input)
             player = self._player()
-            if count * self.food_item.quantity > _FOOD_MAX - player.food:
+            if count * self.food_item.quantity > MOST_FOOD - player.food:
                 # LairWare UltimaMisc.c:1668-1673: past 9999 food -> message
                 # 260 and the question again.
                 self._room_full()

@@ -13,11 +13,10 @@ from pathlib import Path
 from typing import Any
 
 from py_exodus.assets import AssetManager
+from py_exodus.constants import SIZE, SOSARIA
+from py_exodus.entities.upkeep import piece_prices
 from py_exodus.quest.view import Spot
 
-SOSARIA = 0
-#: Sosaria wraps at its edges: 64 squares each way.
-SIZE = 64
 DEFAULT_PATH = AssetManager().resolve_path("data", "quest_costs.json")
 
 
@@ -27,7 +26,6 @@ class Costs:
     do_: dict[str, tuple[int, ...]]  # key -> steps of an outing, by band
     outcomes: dict[str, tuple[dict[str, int], ...]]
     rates: tuple[int, ...]  # gold per 1000 steps, by band
-    prices: dict[str, int]
     gates: dict[int, tuple[int, int, bool]]  # map -> (x, y, by sea)
     sea: int  # added to a trip to or from a place by sea
     per_level: int  # added for each dungeon level
@@ -54,9 +52,8 @@ class Costs:
         return math.ceil(max(0, gold) * 1000 / self.rates[self._band(level)])
 
     def price(self, item: str) -> int:
-        """Gold for one: food, torch, key, gem, powder, dagger, cloth;
-        cure, heal, raise and ashes at the healer's."""
-        return self.prices[item]
+        """Gold for one of what is bought by the piece (entities/upkeep.py)."""
+        return piece_prices()[item]
 
     def gate(self, spot: Spot) -> tuple[int, int]:
         """Where the spot's map opens on Sosaria; a Sosaria spot is its own."""
@@ -91,7 +88,6 @@ def load(path: Path | None = None) -> Costs:
         do_={k: tuple(rows[b]["steps"] for b in bands) for k, rows in data["do"].items()},
         outcomes={k: tuple(rows[b] for b in bands) for k, rows in data["outcome"].items()},
         rates=tuple(data["gold_per_1000_steps"][b] for b in bands),
-        prices=dict(data["prices"]),
         gates={int(m): (g["x"], g["y"], g["sea"]) for m, g in data["gates"].items()},
         sea=data["travel"]["sea"],
         per_level=data["travel"]["level"],

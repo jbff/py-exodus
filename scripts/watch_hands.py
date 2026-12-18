@@ -29,6 +29,7 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -42,7 +43,14 @@ import pygame  # noqa: E402
 
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager  # noqa: E402
 from py_exodus.autoplay.party_gen import generate_standard_party  # noqa: E402
-from py_exodus.constants import BASE_HEIGHT, BASE_WIDTH, ArmorType, Status, Transport, WeaponType  # noqa: E402
+from py_exodus.constants import (  # noqa: E402
+    BASE_HEIGHT,
+    BASE_WIDTH,
+    ArmorType,
+    Status,
+    Transport,
+    WeaponType,
+)
 from py_exodus.entities.party import Party  # noqa: E402
 from py_exodus.hands.answers import Done, Failed, Press  # noqa: E402
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart  # noqa: E402
@@ -255,10 +263,19 @@ def _steps(chart: Chart, map_id: int, start: tuple[int, int], goal: tuple[int, i
     return len(way.squares) if way else 0
 
 
+def _lord_british_levels(member: Any) -> int:
+    """The levels he would give the member now, one visit at a time: the
+    game's own rule, on a copy."""
+    copy, given = deepcopy(getattr(member, "character", member)), 0
+    while copy.meet_lord_british():
+        given += 1
+    return given
+
+
 def _shortest(chart: Chart, party: Party) -> int:
     """To the gate, E, to him, and T, member and direction for each level."""
     inside = _steps(chart, CASTLE, INSIDE, BESIDE_HIM[1:3])
-    levels = sum(max(0, min(5, m.exp // 100 + 1) - m.level) for m in party.members)
+    levels = sum(map(_lord_british_levels, party.members))
     return _steps(chart, SOSARIA, (party.x, party.y), GATE) + 1 + inside + 3 * levels
 
 

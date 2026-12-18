@@ -9,6 +9,7 @@ import statistics
 
 from headless import Game
 
+from py_exodus.entities.character import max_hp_at
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.world.loader import load_conflict_map
 
@@ -26,7 +27,7 @@ for level in (int(n) for n in args.levels.split(",")):
         game = Game(seed=seed)
         members = game.party.members
         for m in members:
-            m.level, m.max_hp = level, 100 * level + 50
+            m.level, m.max_hp = level, max_hp_at(level)
             m.hp, m.mp = m.max_hp, m.max_mp
         before = sum(m.hp for m in members)
         fight = CombatScreen(

@@ -11,9 +11,6 @@ if TYPE_CHECKING:
     from py_exodus.assets import TileDef
     from py_exodus.entities.defs import MoongateDef, PortalDef
 
-SOSARIA = 0  # the map id of the land itself
-SIZE = 64  # squares each way of Sosaria, a town and a castle
-
 
 class DungeonTile(Enum):
     """Tiles and features appearing inside 3D dungeons."""

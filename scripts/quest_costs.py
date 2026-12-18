@@ -6,9 +6,10 @@
 
 TRACE_DIR holds the walkthrough games' ``trace_<n>.jsonl.gz``; each
 ``--discovery DIR`` another folder of them from discovery games (weaker
-parties, which die). Both are only read. A check of ``exp`` goes to stderr. What the games do not say (the shop
-prices, where each map opens on Sosaria, which places need a ship or a
-moongate) is read from the game's own data. The same recordings give the
+parties, which die). Both are only read. A check of ``exp`` goes to stderr. What the games do not say (where
+each map opens on Sosaria, which places need a ship or a moongate) is read
+from the game's own data; the shop prices are not written here at all
+(entities/upkeep.py reads them). The same recordings give the
 same file, byte for byte.
 
 An outing is what one trip costs, the walking there left out (``travel`` has
@@ -504,47 +505,6 @@ def _gold_rates(do: dict, outcome: dict) -> dict:
     return {label: rates[_nearest(rates, b)] for b, label in enumerate(LABELS)}
 
 
-def prices() -> dict[str, int]:
-    """Gold for one of each, from the shopkeepers' own lists."""
-    from py_exodus.assets import AssetManager
-
-    assets = AssetManager()
-    assets.load_definitions()
-
-    def one(kind: str, pick) -> int:
-        found = {
-            pick(i)
-            for v in assets.vendor_classes[kind].vendors
-            for i in v.items
-            if pick(i) is not None
-        }
-        if len(found) != 1:
-            raise SystemExit(f"the {kind} lists disagree: {sorted(found)}")
-        return found.pop()
-
-    def guild(what: str) -> int:
-        def pick(i):
-            if i.guild_item_type != what:
-                return None
-            if i.price % (i.quantity or 1):
-                raise SystemExit(f"{what}: {i.price} gold for {i.quantity} does not divide")
-            return i.price // (i.quantity or 1)
-
-        return one("GUILDITEM", pick)
-
-    def healer(what: str) -> int:
-        return one("HEALER", lambda i: i.price if i.heal_type == what else None)
-
-    return {
-        "food": one("FOOD", lambda i: i.price // (i.quantity or 1)),
-        "torch": guild("torch"), "gem": guild("gem"), "key": guild("key"), "powder": guild("powder"),
-        "dagger": one("WEAPON", lambda i: i.price if i.weapon_type == "DAGGER" else None),
-        "cloth": one("ARMOR", lambda i: i.price if i.armor_type == "CLOTH" else None),
-        "cure": healer("CURE"), "heal": healer("FULLHEAL"),
-        "raise": healer("RESURRECT"), "ashes": healer("RECALL"),
-    }
-
-
 def gates() -> dict[str, dict]:
     """Where each map opens on Sosaria, and whether the way there is by sea
     (no walk on foot from where a new party starts: a ship or a moongate)."""
@@ -615,8 +575,7 @@ NOTE = (
     "poisoned and died are outings in 1000 in which someone was newly "
     "poisoned or died, for hunt, raid and mark taken from discovery games "
     "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
-    "a raid or hunt earned in the band. prices: gold for one, from the "
-    "shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk "
+    "a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk "
     "there from the start, so a ship or a moongate. travel: the steps added "
     "for a place by sea and for each dungeon level."
 )
@@ -644,7 +603,6 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "note": NOTE,
         "bands": list(LABELS),
         **table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings)),
-        "prices": prices(),
         "gates": gates(),
         "travel": TRAVEL,
         "paper": PAPER,

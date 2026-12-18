@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Callable, NamedTuple
 
 from py_exodus.constants import Spell
-from py_exodus.entities.upkeep import CURE, POISON, RAISE, RECALL, healer_prices, kept_for_the_dead
+from py_exodus.entities.upkeep import CURE, POISON, fee, healer_prices, kept_for_the_dead
 
 MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
@@ -141,14 +141,17 @@ def share_gain(view: View) -> int:
 
 def kept(members: tuple[Member, ...]) -> int:
     """The gold that is not spent on gear or stock: ``kept_for_the_dead``."""
-    dead = [m for m in members if not m.alive]
-    return kept_for_the_dead(sum(not m.ashes for m in dead), sum(m.ashes for m in dead))
+    return kept_for_the_dead(map(_status, members))
+
+
+def _status(m: Member) -> str:
+    """As the game names it, where it is the healer's business."""
+    return "ashes" if m.ashes else "dead" if not m.alive else "good"
 
 
 def too_poor(view: View) -> bool:
     """Someone is dead, and there is not the gold to raise any of them."""
-    prices = healer_prices()
-    fees = [prices[RECALL if m.ashes else RAISE] for m in view.members if not m.alive]
+    fees = [fee(_status(m)) for m in view.members if not m.alive]
     return bool(fees) and view.gold < min(fees)
 
 

@@ -32,33 +32,30 @@ from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any, Callable, Iterator, NamedTuple
 
-from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager
+from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
-from py_exodus.constants import ArmorType, Spell, Status, WeaponType
+from py_exodus.constants import SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
 from py_exodus.entities.party import Party
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
-from py_exodus.quest.costs import SOSARIA
 from py_exodus.quest.from_game import better, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
 from py_exodus.special_commands import BRIBE, do_dig, do_search
 from py_exodus.world.loader import load_map
-from py_exodus.world.shrine import offer, shrine_stat
+from py_exodus.world.shrine import POINT, offer, shrine_stat
 
-CASTLE, AMBROSIA, SNAKE = 2, 13, 19
+CASTLE, AMBROSIA, SNAKE = (MAP_NAME_TO_ID[n] for n in ("EXODUS", "AMBROSIA", "SNAKE"))
 LEG = 30  # squares walked between two looks at the party
 PARTS = 4  # an outing is looked at as often
-TORCH = 255  # turns a torch burns (dungeon_screen._use_torch)
-POINT = 100  # gold for one point of a stat at a shrine
 SHRINES_A_TRIP = 2  # for stats; a trip for Cards visits all it can
 #: Reached by ship only, and by moongate only (the clue survey, section 4).
-BY_SHIP = (CASTLE, 10, 12, AMBROSIA, SNAKE)
-BY_GATE = (7, 20)
+BY_SHIP = (CASTLE, MAP_NAME_TO_ID["DEATH"], MAP_NAME_TO_ID["FAWN"], AMBROSIA, SNAKE)
+BY_GATE = (MAP_NAME_TO_ID["DEVIL"], MAP_NAME_TO_ID["TIME"])
 #: Keys to a shrine's doors beyond the one for the way out; all four take 4.
 DOORS = {"love": 0, "sol": 0, "death": 2, "moons": 3}
 ALL_DOORS = 4
@@ -221,9 +218,9 @@ def _toward(at: Spot, x: int, y: int, squares: int) -> Spot:
     """As many squares from ``at`` to (x, y), the short way round."""
     place = [at.x, at.y]
     for i, goal in enumerate((x, y)):
-        gap = (goal - place[i] + costs.SIZE // 2) % costs.SIZE - costs.SIZE // 2
+        gap = (goal - place[i] + SIZE // 2) % SIZE - SIZE // 2
         step = max(-squares, min(squares, gap))
-        place[i] = (place[i] + step) % costs.SIZE
+        place[i] = (place[i] + step) % SIZE
         squares -= abs(step)
     return Spot(SOSARIA, *place)
 
@@ -333,8 +330,8 @@ class Game:
                 self._found(kind, world().book.spots("lord_british")[0])
             # The cloth map shows how big the land is, not what is where: every
             # part may hold something, on foot or by ship.
-            for x in range(REGION // 2, costs.SIZE, REGION):
-                for y in range(REGION // 2, costs.SIZE, REGION):
+            for x in range(REGION // 2, SIZE, REGION):
+                for y in range(REGION // 2, SIZE, REGION):
                     spot = Spot(SOSARIA, x, y)
                     self.book.add("unseen", spot)
                     self.book.add("unseen_sea", spot)
@@ -398,7 +395,7 @@ class Game:
             self.light -= steps
             while self.light < 0 and self.party.torches:
                 self.party.torches -= 1
-                self.light += TORCH
+                self.light += TORCH_TURNS
 
     def _hurt(self) -> None:
         """One member comes out of a fight with little left, but alive:
