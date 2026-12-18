@@ -507,16 +507,18 @@ def test_nobody_is_walked_to_be_healed_without_food(t, c, full):
         v = replace(v, members=(raised, *(replace(m, food=40) for m in v.members[1:])))
         p = Planner(t, c)
         e = p.now(v, full)
-        assert (e.way, e.emergency, p._served[-1][0].id) == ("share_food", "dying", "dying")
+        # Food first: starving ranks before dying.
+        assert (e.way, e.emergency, p._served[-1][0].id) == ("share_food", "starving", "starving")
         v, _ = play(p, v, full, 1)
         assert [m.food for m in v.members] == [30] * 4
         assert p.now(v, full).emergency == "dying" and p.errands[-1].way != "share_food"
 
 
-@pytest.mark.parametrize("food, gold", ((24, 0), (20, 100), (20, 1000)))
+@pytest.mark.parametrize("food, gold", ((25, 0), (30, 100), (30, 1000)))
 def test_a_dying_party_goes_straight_to_the_fountain_beside_it(t, c, full, food, gold):
     """Four steps off, and nothing to share. It left the dungeon to hunt for
-    4 gold, or went to a grocer, and came back."""
+    4 gold, or went to a grocer, and came back. (Under the starving line the
+    food comes first.)"""
     v = everyone(hurt_by_a_fountain(), hp=25, food=food)
     p = Planner(t, c)
     e = p.now(replace(v, gold=gold), full)
@@ -528,7 +530,7 @@ def test_a_dying_party_with_the_fee_pays_the_healer(t, c):
     book = fill.everything()
     for s in book.spots("fountain:heal"):
         book.cross_off("fountain:heal", s)
-    v = everyone(view(levels=(5,) * 4, gold=462), hp=100, max_hp=850, food=10, armed=True, armoured=True)
+    v = everyone(view(levels=(5,) * 4, gold=462), hp=100, max_hp=850, food=30, armed=True, armoured=True)
     v = replace(v, at=book.spots("healer")[0])
     assert Planner(t, c).now(v, book).way == "pay_heal"
 
@@ -600,7 +602,9 @@ def test_who_can_cast_neither_hunts_nor_sells_near_death(t, c, walkthrough, cure
             near_death(level, food, gold, poisoned, dead, mp=40, cures=cures, spares=spares),
             no_fountains() if walkthrough else discovery_book(),
         )
-        assert e.emergency in ("dying", "poisoned") and e.out, (level, food, gold, dead)
+        # Food first, where something can be done for it.
+        served = ("dying", "poisoned", *(("starving",) if food < t.starving else ()))
+        assert e.emergency in served and e.out, (level, food, gold, dead)
         assert e.way not in ("hunt", "hunt_hurt", "sell_weapons", "sell_weapons_hurt"), (level, food, gold, dead)
 
 
@@ -612,7 +616,7 @@ def test_the_stranded_sell_what_they_can_before_they_hunt(t, c, level, food, gol
     none to begin with, there is the hunt."""
     v, book = near_death(level, food, gold, poisoned, spares=SPARE), no_fountains()
     p = Planner(t, c)
-    assert p.now(v, book).way == "sell_weapons_hurt" and p.errands[0].emergency == "dying"
+    assert p.now(v, book).way == "sell_weapons_hurt" and p.errands[0].emergency == "starving"  # food first
     sold = replace(v, spares=frozenset())
     p.over("done", sold, book, 100)
     assert p.now(sold, book).way == Planner(t, c).now(sold, book).way == "hunt_hurt"
@@ -703,7 +707,8 @@ def test_a_party_near_death_always_has_something_to_do(t, c, walkthrough, poison
                 p = Planner(t, c)
                 v = near_death(level, food, gold, poisoned, dead)
                 e = p.now(v, no_fountains() if walkthrough else discovery_book())
-                assert e.emergency == "dying" and e.out, (level, food, gold)
+                served = ("dying", *(("starving",) if food < t.starving else ()))  # food first, if it can be had
+                assert e.emergency in served and e.out, (level, food, gold)
                 assert e.way != "hunt", (level, food, gold)
                 lacks = sum(max(0, 25 - m.food) for m in v.members if m.alive) + 100 * poisoned
                 if e.way == "hunt_hurt":
@@ -716,8 +721,10 @@ def test_it_hunts_near_death_for_no_more_than_it_takes_to_rest(t, c):
     assert p.now(v, no_fountains()).way == "hunt_hurt"
     v = replace(v, gold=60)
     p.over("done", v, no_fountains(), 100)
-    p.now(v, no_fountains())
-    assert ways(p)[-2:] == ["rest_heal", "grocer"]
+    e = p.now(v, no_fountains())
+    # Food first: under the starving line the grocer is the starving
+    # emergency's errand, not a rest's packing (the user, 2026-12-18).
+    assert ways(p)[-1:] == ["grocer"] and e.emergency == "starving"
 
 
 def test_a_party_with_nothing_left_to_find_out_has_the_last_resort(t, c):
@@ -1052,19 +1059,25 @@ def test_emergencies_do_not_take_turns(p, full):
         taken.append(e.way)
         v = outcome(e, v, p.tree, p.costs)
         p.over("done", v, full, 100)
-    n = served.count("poisoned")
-    assert served == ["poisoned"] * n + ["starving"] * (len(served) - n)
+    n = served.count("starving")  # food first
+    assert served == ["starving"] * n + ["poisoned"] * (len(served) - n)
     assert 0 < n < len(served) < 20
-    assert taken[n - 1] in p.tree.needs["cured"].ways and taken[-1] == "grocer"
+    assert taken[n - 1] == "grocer" and taken[-1] in p.tree.needs["cured"].ways
 
 
 def test_only_a_higher_emergency_interrupts(p, full):
-    v = view(food=(10,) * 4, dead=(3,))
+    v = poisoned(view(food=(40,) * 4, dead=(3,)))
     p.now(v, full)
-    assert {e.emergency for e in p.errands} == {"starving"}
-    p.now(poisoned(v), full)
     # The cure is to be paid for: no fountain is open with someone dead.
-    assert [e.emergency for e in p.errands] == ["starving", "starving", "poisoned", "poisoned"]
+    assert {e.emergency for e in p.errands} == {"poisoned"}
+    p.now(everyone(v, food=10), full)
+    served = [e.emergency for e in p.errands]  # food first: starving is the higher
+    n = served.count("poisoned")
+    assert n and served == ["poisoned"] * n + ["starving"] * (len(served) - n) and len(served) > n
+    p2 = Planner(p.tree, p.costs)
+    p2.now(everyone(v, food=10), full)
+    p2.now(v, full)  # fed again in between: the poison is lower, and waits
+    assert {e.emergency for e in p2.errands} == {"starving"}
 
 
 @pytest.mark.parametrize("carried", (1, 24, 60, 150))
@@ -1363,7 +1376,7 @@ def test_the_dead_are_bought_no_gear(p, full):
 def test_near_death_a_spare_cloth_is_sold_once_to_who_buys_it(t, c):
     v, book, p = near_death(5, 0, 0, spares=frozenset({"armour"})), no_fountains(), Planner(t, c)
     e = p.now(v, book)
-    assert (e.way, e.emergency) == ("sell_armour_hurt", "dying") and e.spot in book.spots("armour")
+    assert (e.way, e.emergency) == ("sell_armour_hurt", "starving") and e.spot in book.spots("armour")
     v = outcome(e, v, t, c)
     p.over("done", v, book, 100)
     assert p.now(v, book).way == "hunt_hurt"

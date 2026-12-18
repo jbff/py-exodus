@@ -384,12 +384,12 @@
   {"id": "under_fire", "label": "to get out of danger", "signal": "under_fire", "ways": ["move_on", "step_out", "engage"]},
   {"id": "pinned", "label": "to get free", "signal": "pinned", "ways": ["walk_through", "engage"]},
   {"id": "shut_in", "label": "to get out", "signal": "shut_in", "ways": ["wait", "bribe", "fight"]},
+  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food"},
+  {"id": "starving_in_castle", "label": "to keep from starving", "needs": [["in_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
   {"id": "dying", "label": "to keep someone alive", "needs": [["out_of_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", 70, "living"], "need": "hp"},
   {"id": "dying_in_castle", "label": "to keep someone alive", "needs": [["in_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal"]},
   {"id": "poisoned", "label": "to stop the poison", "needs": [["out_of_last_castle"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_in_castle", "label": "to stop the poison", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
-  {"id": "starving", "label": "to keep from starving", "needs": [["out_of_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food"},
-  {"id": "starving_in_castle", "label": "to keep from starving", "needs": [["in_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
   {"id": "no_light", "label": "to get out of the dark", "signal": "dark", "ways": ["leave"]},
   {"id": "death", "label": "to raise the dead", "needs": [["out_of_last_castle"]], "off": ["alive", 1, "everyone"], "need": "alive"}
  ]

@@ -71,13 +71,15 @@ def test_the_same_seed_plays_the_same_game(games):
 
 
 def test_the_planner_never_names_what_it_has_not_learned(monkeypatch):
-    """Discovery: every errand's spot was in the planner's own book."""
+    """Discovery: every errand's spot was in the planner's own book when it
+    was chosen. (One taken up again after an emergency may find its place
+    crossed off meanwhile, as the emergency's own talk can do.)"""
     seen = []
 
     class Watched(Planner):
         def now(self, view, book):
             e = super().now(view, book)
-            if e and e.spot and not (seen and seen[-1] is e):
+            if e and e.spot and not any(s is e for s in seen):
                 seen.append(e)
                 spots = [s for spots in book.to_dict()["spots"].values() for s in spots]
                 known = e.spot in map(lambda s: Spot(*s), spots)
@@ -639,7 +641,9 @@ def test_a_party_near_death_heals_or_finds_the_means_to(mode):
             g.at = Spot(SOSARIA, 45, 18)
             first = g.play(1).lines[0]
             if mode:  # it may go and ask for a healer: it knows none
-                assert first.way in ("talk", "rest_heal") and "keep someone alive" in first.why
+                # Food first: with none, it is for the starving.
+                assert first.way in ("talk", "rest_heal")
+                assert ("keep from starving" if stranded else "keep someone alive") in first.why
             else:
                 assert first.way == ("hunt_hurt" if stranded else "rest_heal")
 
