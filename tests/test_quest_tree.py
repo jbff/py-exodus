@@ -309,10 +309,11 @@ def test_the_gear_bought_is_the_cheapest_there_is(t):
 
 
 def test_emergencies_in_the_specs_order(t):
-    """Food first: starving before dying (the user, 2026-12-18)."""
+    """Poison first, as it takes 1 HP a turn and hunger 5 every 10; then food
+    before wounds: starving before dying (the user, 2026-12-18)."""
     assert [e.id for e in t.emergencies] == [
-        "under_fire", "pinned", "shut_in", "starving", "starving_in_castle", "dying", "dying_in_castle",
-        "poisoned", "poisoned_in_castle", "no_light", "death",
+        "under_fire", "pinned", "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
+        "dying", "dying_in_castle", "no_light", "death",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", 25, "living") == t.needs["not_dying"].test
@@ -629,7 +630,7 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 5, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("emergencies", 7, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
         (_set("emergencies", 2, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
@@ -638,13 +639,13 @@ def _set(*keys, value):
         (_set("needs", "food", "test", value=None), "food.*test"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
-        (_set("emergencies", 5, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 5, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 5, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 7, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 7, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 7, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
         (_set("emergencies", 0, "ways", value=["mvoe_on"]), "under_fire.*mvoe_on"),
         (_set("emergencies", 0, "signal", value="under_fier"), "under_fire.*under_fier"),
         (_set("emergencies", 0, "signal", value=None), "under_fire"),
-        (_set("emergencies", 5, "need", value=None), "dying"),
+        (_set("emergencies", 7, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
     ],
 )

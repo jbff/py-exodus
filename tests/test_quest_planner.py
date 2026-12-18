@@ -616,7 +616,9 @@ def test_the_stranded_sell_what_they_can_before_they_hunt(t, c, level, food, gol
     none to begin with, there is the hunt."""
     v, book = near_death(level, food, gold, poisoned, spares=SPARE), no_fountains()
     p = Planner(t, c)
-    assert p.now(v, book).way == "sell_weapons_hurt" and p.errands[0].emergency == "starving"  # food first
+    # Poison first, then food.
+    assert p.now(v, book).way == "sell_weapons_hurt"
+    assert p.errands[0].emergency == ("poisoned" if poisoned else "starving")
     sold = replace(v, spares=frozenset())
     p.over("done", sold, book, 100)
     assert p.now(sold, book).way == Planner(t, c).now(sold, book).way == "hunt_hurt"
@@ -726,7 +728,8 @@ def test_a_party_near_death_always_has_something_to_do(t, c, walkthrough, poison
                 p = Planner(t, c)
                 v = near_death(level, food, gold, poisoned, dead)
                 e = p.now(v, no_fountains() if walkthrough else discovery_book())
-                served = ("dying", *(("starving",) if food < t.starving else ()))  # food first, if it can be had
+                # Poison first; then food, if it can be had.
+                served = ("poisoned",) if poisoned else ("dying", *(("starving",) if food < t.starving else ()))
                 assert e.emergency in served and e.out, (level, food, gold)
                 assert e.way != "hunt", (level, food, gold)
                 lacks = sum(max(0, 25 - m.food) for m in v.members if m.alive) + 100 * poisoned
@@ -1078,25 +1081,23 @@ def test_emergencies_do_not_take_turns(p, full):
         taken.append(e.way)
         v = outcome(e, v, p.tree, p.costs)
         p.over("done", v, full, 100)
-    n = served.count("starving")  # food first
-    assert served == ["starving"] * n + ["poisoned"] * (len(served) - n)
+    n = served.count("poisoned")  # poison first, then food
+    assert served == ["poisoned"] * n + ["starving"] * (len(served) - n)
     assert 0 < n < len(served) < 20
-    assert taken[n - 1] == "grocer" and taken[-1] in p.tree.needs["cured"].ways
+    assert taken[n - 1] in p.tree.needs["cured"].ways and taken[-1] == "grocer"
 
 
 def test_only_a_higher_emergency_interrupts(p, full):
-    v = poisoned(view(food=(40,) * 4, dead=(3,)))
+    v = view(food=(10,) * 4, dead=(3,))
     p.now(v, full)
+    assert {e.emergency for e in p.errands} == {"starving"}
+    p.now(poisoned(v), full)  # poison first: the higher
     # The cure is to be paid for: no fountain is open with someone dead.
-    assert {e.emergency for e in p.errands} == {"poisoned"}
-    p.now(everyone(v, food=10), full)
-    served = [e.emergency for e in p.errands]  # food first: starving is the higher
-    n = served.count("poisoned")
-    assert n and served == ["poisoned"] * n + ["starving"] * (len(served) - n) and len(served) > n
+    assert [e.emergency for e in p.errands] == ["starving", "starving", "poisoned", "poisoned"]
     p2 = Planner(p.tree, p.costs)
-    p2.now(everyone(v, food=10), full)
-    p2.now(v, full)  # fed again in between: the poison is lower, and waits
-    assert {e.emergency for e in p2.errands} == {"starving"}
+    p2.now(poisoned(v), full)
+    p2.now(v, full)  # cured in between: the food is lower, and waits
+    assert {e.emergency for e in p2.errands} == {"poisoned"}
 
 
 @pytest.mark.parametrize("carried", (1, 24, 60, 150))
@@ -1284,9 +1285,9 @@ def test_at_the_healers_counter_the_party_is_cured_then_healed_there(p, full, le
     v = everyone(v, max_hp=whole, armed=True, armoured=True)
     low = [replace(m, hp=whole // 5) for m in v.members[:hurt]]
     v = replace(v, members=(*low, *v.members[hurt:3], replace(v.members[3], poisoned=True)))
-    for way in ("pay_cure", "pay_heal"):
+    for way, emergency in (("pay_cure", "poisoned"), ("pay_heal", "dying")):
         e = p.now(v, full)
-        assert (e.way, e.spot, e.out, e.emergency) == (way, healer, True, "dying")
+        assert (e.way, e.spot, e.out, e.emergency) == (way, healer, True, emergency)
         v = outcome(e, v, p.tree, p.costs)
         p.over("done", v, full, 10)
     assert p.now(v, full).emergency is None
@@ -1476,8 +1477,9 @@ def test_the_poisoned_need_ten_points_less(p, t, full):
         patient = SimpleNamespace(hp=percent, max_hp=100, alive=True, status="poisoned" if ill else "good")
         assert (not hurt(patient, 100)) == enough, (percent, ill)  # the hands say the same
     # But no nearer to death for it.
-    v = everyone(view(hp=(20,) * 4, gold=1000), max_hp=100, poisoned=True)
-    assert p.now(v, full).emergency == "dying"
+    for percent, near in ((20, True), (30, False)):
+        v = everyone(view(hp=(percent,) * 4, gold=1000), max_hp=100, poisoned=True)
+        assert measure(v, t.needs["not_dying"].test) != near, percent
 
 
 @pytest.mark.parametrize("purses, way", (((100, 0, 0, 0), "bribe"), ((99, 99, 99, 99), "wait"), ((20, 500, 20, 20), "wait")))

@@ -641,9 +641,9 @@ def test_a_party_near_death_heals_or_finds_the_means_to(mode):
             g.at = Spot(SOSARIA, 45, 18)
             first = g.play(1).lines[0]
             if mode:  # it may go and ask for a healer: it knows none
-                # Food first: with none, it is for the starving.
+                # Poison first: the stranded one is poisoned.
                 assert first.way in ("talk", "rest_heal")
-                assert ("keep from starving" if stranded else "keep someone alive") in first.why
+                assert ("stop the poison" if stranded else "keep someone alive") in first.why
             else:
                 assert first.way == ("hunt_hurt" if stranded else "rest_heal")
 
