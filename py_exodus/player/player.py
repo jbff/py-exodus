@@ -77,7 +77,8 @@ class Player:
     def __init__(self, assets: AssetManager, book: Book) -> None:
         self.book = book
         self.planner = Planner(opened(tree.load()), costs.load())
-        self.hands = Hands(Chart.full(assets))
+        self.chart = Chart.full(assets)
+        self.hands = Hands(self.chart)
         self.choices: list[Choice] = []
         self._outs: list[_Out] = []  # those the planner still has
         self._now: _Out | None = None
@@ -165,7 +166,7 @@ class Player:
         return test is not None and not measure(now, test)
 
     def _view(self, sm: Any, sight: Sight) -> View:
-        return view(sight, _party(sm))
+        return view(sight, _party(sm), self.chart)
 
     # --- saving ---
     def to_dict(self) -> dict:

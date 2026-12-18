@@ -201,8 +201,8 @@ def _edge(centre: Square) -> set[Square]:
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     """Out of every shot's reach (fire.py): to the nearest square in sight
     the party can stand on."""
-    if not in_reach(sight, (sight.x, sight.y)):
+    if not in_reach(sight, (sight.x, sight.y), chart):
         return Done()
     craft = Transport(sight.craft)
-    out = tuple(at for at in sight.seen if chart.open_to(SOSARIA, *at, craft) and not in_reach(sight, at))
+    out = tuple(at for at in sight.seen if chart.open_to(SOSARIA, *at, craft) and not in_reach(sight, at, chart))
     return Walk(SOSARIA, out) if out else Failed("no way")

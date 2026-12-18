@@ -247,7 +247,7 @@ def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     for m in game.party.members:
         m.hp = m.max_hp // 5
     real = player_module.view
-    monkeypatch.setattr(player_module, "view", lambda sight, p: _with_spares(real(sight, p)))
+    monkeypatch.setattr(player_module, "view", lambda sight, p, chart=None: _with_spares(real(sight, p, chart)))
     player = Player(assets, everything())
     play(game.sm, player, 300, limit=20000)
     sales = [c for c in player.choices if c.way.startswith("sell")]
@@ -598,6 +598,32 @@ def test_under_fire_the_party_steps_out_of_reach(assets):
     play(sm, player, 20, limit=3000)
     first = player.choices[0]
     assert (first.way, first.result) == ("step_out", "done") and first.keys >= 1
+
+
+def test_a_pirate_out_of_sight_still_counts(assets):
+    """Seed 1's end: in the forest by Moon's coast, two squares from water
+    the forest hides. A pirate there is out of sight, but the game's shot
+    skips the square it stands on and flies over the forest the party sees.
+    The party never reads where the game's monsters are: the chart knows
+    the water, and that is enough to step out."""
+    from py_exodus.world.field_of_view import compute_fov
+
+    sm, party = opening(assets, 1)
+    screen = sm.current_screen
+    screen.random_encounters_enabled = False
+    screen._spawn_wandering_creature = lambda: None
+    party.x, party.y = 40, 57
+    screen.creatures = [{"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "variant": 0, "x": 40, "y": 59}]
+    seen = compute_fov(screen.game_map, 40, 57, occupied=[(40, 59)])
+    assert (40, 59) not in seen and (40, 58) in seen and screen.game_map.get_tile(40, 59).name == "water"
+    player = Player(assets, everything())
+    sight = look(sm)
+    assert not sight.figures and "under_fire" in player._view(sm, sight).signals
+    play(sm, player, 20, limit=3000)
+    first = player.choices[0]
+    assert (first.way, first.result) == ("step_out", "done") and first.keys >= 1
+    dx, dy = party.x - 40, party.y - 59  # no longer on a shot's line from that water
+    assert max(abs(dx), abs(dy)) > 3 or (dx and dy and abs(dx) != abs(dy))
 
 
 def test_watching_keeps_the_window_unless_headless(tmp_path):
