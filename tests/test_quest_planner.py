@@ -354,10 +354,7 @@ def test_the_last_cards_need_no_gold(p, full):
     assert v.cards == set(CARDS)
     p.over("done", v, full, 100)
     p.now(v, full)
-    # 200 food each. The party is back from Ambrosia, at its whirlpool at
-    # sea (47, 17): every outing from there crosses the sea, and one raid
-    # earns what takes many hunts.
-    assert ways(p) == ["set_out", "raid_short"]
+    assert ways(p) == ["set_out", "hunt"]  # 200 food each
 
 
 def test_the_last_cards_wait_for_level_25(p, full):

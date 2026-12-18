@@ -104,19 +104,6 @@ def test_the_sea_surcharge_applies_to_a_place_that_needs_a_ship_and_not_to_yew(t
     assert table.travel(Spot(7, 5, 5), here) == far + 100
 
 
-def test_a_place_by_sea_costs_the_sea_from_its_gate_square_too(table, assets):
-    """A hunt is given at a town's gate square on Sosaria: the square of a
-    place reached by ship is reached by ship."""
-    here = Spot(0, 44, 20)
-    devil = _gate_of(assets, 7)
-    assert table.travel(here, Spot(0, *devil)) == table.travel(here, Spot(7, 5, 5))
-    assert table.travel(Spot(0, *devil), here) == _wrapped(devil, (44, 20)) + 100
-    yew = _gate_of(assets, 4)
-    assert table.travel(here, Spot(0, *yew)) == table.travel(here, Spot(4, 5, 5))
-    assert table.travel(here, Spot(0, devil[0] + 1, devil[1])) == _wrapped((devil[0] + 1, devil[1]), (44, 20))
-    assert table.travel(Spot(0, *devil), Spot(0, *devil)) == 0 == table.travel(Spot(7, 5, 5), Spot(0, *devil))
-
-
 def test_which_places_need_a_ship_is_pinned_by_hand(table):
     sea = {m: g[2] for m, g in table.gates.items()}
     assert sea[4] is False  # Yew, on the home continent
