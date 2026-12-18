@@ -262,14 +262,26 @@ def _shortest(chart: Chart, party: Party) -> int:
     return _steps(chart, SOSARIA, (party.x, party.y), GATE) + 1 + inside + 3 * levels
 
 
+def frames_per_picture(delay: float) -> int:
+    """How many of the game's frames go by for each one drawn while no key
+    is pressed (fights, walks): 1 at the default 0.05, more as the delay
+    shrinks, at most 8. The game plays the same; it is only shown faster."""
+    return 8 if delay <= 0 else max(1, min(8, round(0.05 / delay)))
+
+
 def window(delay: float) -> Shown:
     """Draws the game after each look, and stays a moment after each key,
-    the game's time standing still."""
+    the game's time standing still. A shorter delay also skips pictures
+    between keys, so fights go faster too."""
     surface = pygame.display.set_mode((BASE_WIDTH * 3, BASE_HEIGHT * 3))
     pygame.display.set_caption("py-exodus: the hands")
     clock = pygame.time.Clock()
+    skip, frames = frames_per_picture(delay), [0]
 
     def show(sm: Any, pressed: bool) -> None:
+        frames[0] += 1
+        if not pressed and frames[0] % skip:
+            return
         sm.render(surface)
         pygame.display.flip()
         for event in pygame.event.get():

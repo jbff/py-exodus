@@ -179,3 +179,13 @@ def test_whatever_happens_every_order_ends(assets):
 
 def test_the_same_trouble_gives_the_same_keys(assets):
     assert interrupted(assets, 0) == interrupted(assets, 0)
+
+
+def test_a_shorter_delay_shows_fewer_pictures_between_keys():
+    """The default draws every frame; a shorter delay skips pictures between
+    keys (fights go faster), never more than 8 to one."""
+    assert script.frames_per_picture(0.05) == 1
+    assert script.frames_per_picture(0.1) == 1
+    assert script.frames_per_picture(0.02) == 2
+    assert script.frames_per_picture(0.01) == 5
+    assert script.frames_per_picture(0) == 8
