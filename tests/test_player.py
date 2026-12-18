@@ -211,7 +211,9 @@ def test_an_emergency_at_the_smiths_and_the_errand_is_gone_back_to(assets, when)
     assert game.party.members[3].character.weapon != WeaponType.NONE
 
 
-def test_an_emergency_behind_a_door_and_the_errand_is_gone_back_to(assets):
+def test_poison_behind_a_door_waits_for_the_food(assets):
+    """Food first (the user, 2026-12-18): the grocer for the starving goes
+    on behind its door, and the poison that strikes there is seen to after."""
     game = new_game(assets, 1, exp=0)
     party(game, (20,) * 4, (900, 0, 0, 0))
     carry(game, "keys", 1, 0, 0, 0)
@@ -227,8 +229,8 @@ def test_an_emergency_behind_a_door_and_the_errand_is_gone_back_to(assets):
             poison(game)
 
     play(game.sm, player, 400, trouble, limit=20000)
-    assert struck and ways(player)[:2] == ["cast_cure", "grocer"], player.choices
-    assert given[2][0] is given[0][0] and given[0][1] is True  # the grocer for starving: an emergency too
+    assert struck and ways(player)[:2] == ["grocer", "cast_cure"], player.choices
+    assert given[0][1] is True and given[1][0].does == "cast"  # the grocer for starving: an emergency too
     assert [c.result for c in player.choices[:2]] == ["done", "done"]
 
 
@@ -410,8 +412,8 @@ def watch():
 @pytest.fixture(scope="module")
 def short_game(assets, watch):
     said = []
-    args = watch.arguments(["--seed", "1", "--level", "2", "--headless"])
-    return watch.opening(1, args, assets, lambda sm, pressed: None, said.append), said
+    args = watch.arguments(["--seed", "4", "--level", "2", "--headless"])
+    return watch.opening(4, args, assets, lambda sm, pressed: None, said.append), said
 
 
 def test_a_short_game_ends_at_level_2(short_game):
@@ -487,7 +489,7 @@ def test_watching_writes_nothing_to_the_users_saves(tmp_path):
     env = {**os.environ, "HOME": str(home), "XDG_DATA_HOME": str(home / "data"),
            "PY_EXODUS_SAVE_DIR": str(saves), "TMPDIR": str(temp), "SDL_VIDEODRIVER": "dummy"}
     run = subprocess.run(
-        [sys.executable, str(WATCH), "--seed", "1", "--level", "2", "--headless"],
+        [sys.executable, str(WATCH), "--seed", "4", "--level", "2", "--headless"],
         env=env, capture_output=True, text=True, timeout=300,
     )  # fmt: skip
     assert run.returncode == 0, run.stderr
