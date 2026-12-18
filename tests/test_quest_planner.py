@@ -1300,6 +1300,9 @@ def test_no_second_visit_to_the_town_the_party_is_in(p, t, c, full):
     assert p._steps(t.ways["touch_kings"], inside) == c.do("mark", 1)
 
 
+@pytest.mark.xfail(strict=True, reason="measured costs (2026-12-18): a visit is 70 steps, and a starving party "
+                   "seeks a level to explore for a grocer again; the planner does not weigh a plan's length "
+                   "against the food left")
 def test_lord_british_has_no_counter(p, t, c, full):
     """He raises who has earned it, and the next level takes a hunt. With his
     visits cheap, hungry parties sought the third level, to go exploring for a

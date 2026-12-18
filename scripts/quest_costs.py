@@ -104,31 +104,36 @@ HEALED = {
     "cast_heal": (14, 5, 6, 6), "rest_heal": (130, 52, 28, 18), "town": (100,) * 4, "fountain": (400,) * 4,
 }
 #: Measured in Autoplay 2.0's own games (scripts/opening_figures.py, seeds
-#: 0-99 at 4c50b4d), at levels 1-4 only, over what the recordings or the
-#: guesses gave: the errands no emergency broke into, their keys with the
-#: walk there taken off, medians, experience only where CREDITED (a fight
-#: on the way to a town, or in a rest, is not the town's or the rest's),
-#: ``exp`` a mean, ``poisoned`` and ``died`` outings in 1000; ``healed``
-#: where it is given (the rest keep the rule in HEALED); ``hurt`` (someone fell
-#: to a quarter of the HP or less) and ``died`` go to the game on paper too.
-#: Fewer than MIN_SAMPLES outings (``rest``, ``cast``) and the guess stays.
-#: A rest to heal is cut at its budget (four outings), so its outing is not
-#: measured: it stays 160 turns, and what a measured rest did (641 turns:
-#: 16 hundredths healed, 64 rations eaten, 56 poisoned and 13 died in 1000)
-#: is scaled to it. The game on paper takes only the hunt's risks: a town's
-#: and a sale's deaths came on the road, which it counts as road, and it
-#: plays a rest and a spell by the game's rules.
-#: A sale brought a median 150 gold, but it stays at none: the View says that
+#: 0-99 at 0a4caed), at levels 1-4 only, over what the recordings or the
+#: guesses gave: every outing, one an emergency broke into with what
+#: happened while it was its own order; its keys with the walk there taken
+#: off; means, leaving out what is paid at a counter and bought there (the
+#: price and the need met are counted apart); gold and experience only
+#: where CREDITED (a fight on the way to a town, or in a rest, is not the
+#: town's or the rest's); ``poisoned`` and ``died`` outings in 1000; ``healed``
+#: where it is given (the rest keep the rule in HEALED). ``hurt`` (someone
+#: fell to a quarter of the HP or less) and ``died`` go to the game on
+#: paper too, for every key here. ``rate``: the hunt's gold a thousand
+#: steps, all its gold over all its steps; it is the band's
+#: ``gold_per_1000_steps``. Fewer than MIN_SAMPLES outings and the guess
+#: stays. A rest to heal is cut at its budget (four outings), so its outing
+#: is not measured: it stays 160 turns, and what a measured rest did (579
+#: turns: 17 hundredths healed, 50 rations eaten, 7 poisoned and 27 died
+#: in 1000) is scaled to it.
+#: A sale brought a mean 84 gold, but it stays at none: the View says that
 #: there is spare gear, not what it brings (see ESTIMATES).
-PAPER_OPENING = ("hunt",)
+PAPER_OPENING = ("hunt", "town", "rest", "rest_heal", "cast_heal", "sell")
 OPENING = {
-    "hunt": {"n": 3267, "steps": 56, "gold": 50, "food": -16, "hp": 0, "exp": 4, "poisoned": 9, "died": 11, "hurt": 55},
-    "town": {"n": 1425, "steps": 81, "gold": -104, "food": 0, "hp": 6, "exp": 0, "poisoned": 9, "died": 29, "hurt": 44},
-    "rest_heal": {"n": 232, "steps": 160, "gold": 0, "food": -16, "hp": 12, "exp": 0, "poisoned": 14, "died": 3,
-                  "hurt": 2, "healed": 4},
-    "cast_heal": {"n": 449, "steps": 8, "gold": 0, "food": 0, "hp": 38, "exp": 0, "poisoned": 0, "died": 0, "hurt": 0,
+    "hunt": {"n": 4808, "steps": 67, "gold": 33, "food": -23, "hp": -24, "exp": 4, "poisoned": 38, "died": 27,
+             "hurt": 95, "rate": 495},
+    "town": {"n": 1764, "steps": 70, "gold": 0, "food": -9, "hp": -21, "exp": 0, "poisoned": 20, "died": 47,
+             "hurt": 79},
+    "rest": {"n": 60, "steps": 13, "gold": 0, "food": -2, "hp": -7, "exp": 0, "poisoned": 0, "died": 17, "hurt": 0},
+    "rest_heal": {"n": 150, "steps": 160, "gold": 0, "food": -14, "hp": 10, "exp": 0, "poisoned": 2, "died": 7,
+                  "hurt": 0, "healed": 5},
+    "cast_heal": {"n": 629, "steps": 7, "gold": 0, "food": 0, "hp": 33, "exp": 0, "poisoned": 2, "died": 6, "hurt": 0,
                   "healed": 15},
-    "sell": {"n": 35, "steps": 88, "gold": 0, "food": 0, "hp": -24, "exp": 0, "poisoned": 29, "died": 171, "hurt": 0},
+    "sell": {"n": 49, "steps": 58, "gold": 0, "food": -4, "hp": -76, "exp": 0, "poisoned": 0, "died": 286, "hurt": 0},
 }
 #: For the game on paper (py_exodus/quest/sim.py) only. ``hurt`` and ``died``
 #: are by band, per 1000 outings of a ``risky`` key; the rest per 1000 tries.
@@ -155,8 +160,7 @@ PAPER = {
     "castle": {"hurt": 500, "died": 200, "wiped": 50},
     "opening": {
         "note": "Measured in the real game at levels 1-4 (OPENING in scripts/quest_costs.py): an outing of these "
-        "keys in that band is risky with these hurt and died, in 1000. Town visits and sales are not: their deaths "
-        "came on the road.",
+        "keys in that band is risky with these hurt and died, in 1000, the road there included.",
         **{k: {"hurt": OPENING[k]["hurt"], "died": OPENING[k]["died"]} for k in PAPER_OPENING},
     },
 }
@@ -461,7 +465,7 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
 
 def opening(data: dict) -> dict:
     """The table with the measured rows of OPENING in band 1-4, and the gold
-    a step earns worked out again."""
+    a step earns there as measured: all the hunts' gold over all their steps."""
     label = LABELS[0]
     for key, row in OPENING.items():
         if row["n"] < MIN_SAMPLES:
@@ -469,7 +473,7 @@ def opening(data: dict) -> dict:
         data["do"][key][label] = {"steps": row["steps"], "n": row["n"], "from": "opening"}
         fields = (*OUTCOME_FIELDS, *(("healed",) if "healed" in row else ()))
         data["outcome"][key][label] = {**data["outcome"][key][label], **{f: row[f] for f in fields}}
-    data["gold_per_1000_steps"] = _gold_rates(data["do"], data["outcome"])
+    data["gold_per_1000_steps"] = {**_gold_rates(data["do"], data["outcome"]), label: OPENING["hunt"]["rate"]}
     return data
 
 

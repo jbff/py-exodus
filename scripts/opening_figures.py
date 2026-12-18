@@ -13,7 +13,8 @@ run saved) and prints two things:
 * the cost table's rows for the opening's keys, at levels 1-4, as
   ``scripts/quest_costs.py`` writes them (its ``OPENING``): the mean keys of
   an outing, the walk there taken off (by the planner's own estimate); the
-  mean change in gold, food and HP, the mean experience a member earned,
+  mean change in gold, food and HP (not what is paid at a counter or
+  bought there), the mean experience a member earned,
   ``healed`` the mean HP healed in hundredths of a member's, ``poisoned``
   and ``died`` outings in 1000 in which someone was newly poisoned or died,
   and ``hurt`` those in which someone fell to a quarter of the HP or less.
@@ -105,13 +106,25 @@ def outings(games: list) -> dict[str, list[dict]]:
     return by
 
 
+def _own(way: str, field: str) -> bool:
+    """Whether the outing's change in ``field`` is its own. What a way pays
+    at a counter, and what it buys there, the planner counts apart: the
+    price, and the need it meets."""
+    w = tree.load().ways[way]
+    return not w.counter or (field != "gold" and field not in w.yields)
+
+
+def _mean(values: list[float]) -> int:
+    return round(statistics.mean(values)) if values else 0
+
+
 def rows(games: list) -> dict[str, dict]:
     """The cost table's rows, as quest_costs.py's OPENING holds them."""
     out = {}
     for key, os_ in sorted(outings(games).items()):
-        mean = {k: round(statistics.mean(o[k] for o in os_)) for k in ("steps", "gold", "food", "hp", "exp", "healed")}
         out[key] = {
-            **mean,
+            "steps": round(statistics.mean(o["steps"] for o in os_)),
+            **{k: _mean([o[k] for o in os_ if _own(o["way"], k)]) for k in ("gold", "food", "hp", "exp", "healed")},
             "poisoned": _per_1000([o["poisoned"] for o in os_]), "died": _per_1000([o["died"] for o in os_]),
             "hurt": _per_1000([o["hurt"] for o in os_]), "n": len(os_),
             "rate": round(1000 * sum(o["gold"] for o in os_) / sum(o["steps"] for o in os_)),

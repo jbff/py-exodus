@@ -266,5 +266,7 @@ def test_the_opening_is_measured_at_levels_1_to_4():
         assert data["paper"]["opening"].get(key) == ({"hurt": row["hurt"], "died": row["died"]}
                                                      if key in script.PAPER_OPENING else None)
         assert data["do"][key]["5-9"].get("from") != "opening"
-    assert data["do"]["rest"]["1-4"]["guess"] and data["do"]["cast"]["1-4"]["guess"]
+    assert data["do"]["cast"]["1-4"]["guess"]  # too few outings
+    # The gold a step earns there: all the hunts' gold over all their steps.
+    assert data["gold_per_1000_steps"]["1-4"] == script.OPENING["hunt"]["rate"]
     assert script.opening(json.loads(json.dumps(data))) == data  # applied once is applied
