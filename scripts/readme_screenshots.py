@@ -42,7 +42,7 @@ import pygame  # noqa: E402
 
 from py_exodus.constants import SCREEN_HEIGHT, SCREEN_WIDTH  # noqa: E402
 
-SIZE = (SCREEN_WIDTH, SCREEN_HEIGHT)  # the game's window, 960x720
+WINDOW = (SCREEN_WIDTH, SCREEN_HEIGHT)  # the game's window, 960x720
 #: The Book spread shown: the start of "Combat".
 BOOK_CHAPTER = 7
 OUT = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
@@ -52,7 +52,7 @@ def _intro_frame(am, view_only: bool, seconds: float) -> pygame.Surface:
     from py_exodus.screens.intro import IntroScreen
 
     screen = IntroScreen(asset_mgr=am, audio=None, view_only=view_only)
-    surf = pygame.Surface(SIZE)
+    surf = pygame.Surface(WINDOW)
     for _ in range(int(seconds * 60)):
         screen.render(surf)
         screen.update(1 / 60)
@@ -63,7 +63,7 @@ def _intro_frame(am, view_only: bool, seconds: float) -> pygame.Surface:
 def _menu(am) -> pygame.Surface:
     from py_exodus.screens.start import StartScreen
 
-    surf = pygame.Surface(SIZE)
+    surf = pygame.Surface(WINDOW)
     StartScreen(asset_mgr=am, audio=None, party=None, manager=None).render(surf)
     return surf
 
@@ -154,7 +154,7 @@ def _moment(screen, sm) -> str | None:
 
 
 def _shot(render) -> pygame.Surface:
-    surf = pygame.Surface(SIZE)
+    surf = pygame.Surface(WINDOW)
     render(surf)
     return surf
 
@@ -273,7 +273,7 @@ def _book(am, chapter: int | None) -> pygame.Surface:
     from py_exodus.screens.book import BookScreen
 
     book = BookScreen(asset_mgr=am)
-    book.render(pygame.Surface(SIZE))  # lays the book out for this size
+    book.render(pygame.Surface(WINDOW))  # lays the book out for this size
     if chapter is not None:
         book.open_chapter(chapter)
     return _shot(book.render)
@@ -288,7 +288,7 @@ def main() -> None:
     args = ap.parse_args()
 
     pygame.init()
-    pygame.display.set_mode(SIZE)
+    pygame.display.set_mode(WINDOW)
     from py_exodus.autoplay import batch
 
     am = batch._assets()

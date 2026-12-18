@@ -47,6 +47,7 @@ from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
 from py_exodus.special_commands import BRIBE, do_dig, do_search
 from py_exodus.world.loader import load_map
+from py_exodus.world.map import DungeonMap
 from py_exodus.world.shrine import POINT, offer, shrine_stat
 
 CASTLE, AMBROSIA, SNAKE = (MAP_NAME_TO_ID[n] for n in ("EXODUS", "AMBROSIA", "SNAKE"))
@@ -60,7 +61,7 @@ BY_GATE = (MAP_NAME_TO_ID["DEVIL"], MAP_NAME_TO_ID["TIME"])
 DOORS = {"love": 0, "sol": 0, "death": 2, "moons": 3}
 ALL_DOORS = 4
 TOP = 3  # dungeon levels of ``unsearched``; the rest are ``undelved``
-LEVELS = 8
+LEVELS = DungeonMap.levels
 #: How deep a raid goes, by band: where the party is when it is interrupted.
 RAIDED = (0, 1, 3, 7)
 REGION = 16  # squares across each part of Sosaria the party looks over

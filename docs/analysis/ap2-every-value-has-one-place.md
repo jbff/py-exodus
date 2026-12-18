@@ -12,36 +12,62 @@
 
 | value | its one home | who reads it |
 |---|---|---|
-| The healer's prices: cure, heal, raise, recall | data/shops.json, via `entities/upkeep.healer_prices` | quest/view, quest/tree (bars `cure`, `heal`, `raise`, `recall`), hands/shops, quest/sim |
-| What bringing a member back costs; the gold kept for the dead | `entities/upkeep.fee`, `kept_for_the_dead` | quest/view (`kept`, `too_poor`), hands/town_jobs, quest/sim, quest/from_game |
-| Prices by the piece: food, torch, key, gem, powder, dagger, cloth | data/shops.json, via `entities/upkeep.piece_prices` | quest/costs (`price`), and through it the planner and the sim |
+| The healer's prices: cure, heal, raise, recall | data/shops.json, via `entities/upkeep.healer_prices` | quest/view, quest/tree (bars cure, heal, raise, recall), hands/shops, quest/sim |
+| What bringing a member back costs; the gold kept for the dead | `entities/upkeep.fee`, `kept_for_the_dead` | quest/view (kept, too_poor), hands/town_jobs, quest/sim, quest/from_game |
+| Prices by the piece: food, torch, key, gem, powder, dagger, cloth | data/shops.json, via `entities/upkeep.piece_prices` | quest/costs (price), and through it the planner and the sim |
 | A guild's lots | data/shops.json, via `entities/upkeep.guild_lots` | hands/shops |
-| The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `rations_to_buy`; the percent is a need's `spare` in the tree | hands/town_jobs, quest/sim |
-| How far a poisoned member counts as hurt | `entities/upkeep.POISON` | quest/view, hands/shops |
-| The starving line | quest_tree.json `starving` | the tree's bars, `Order.starving` (hands), quest/sim |
-| The near-death line | quest_tree.json `near_death` | the tree's bars, `Order.near_death` (hands), scripts/watch_ap2 |
-| Food for a full party at the starving line | quest/tree.py `load`: the bar `starving_all`, which is `starving` × `MAX_PARTY_MEMBERS` | the tree's `rations` need |
+| The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `rations_to_buy`; the percent is a need's spare in the tree | hands/town_jobs, quest/sim |
+| How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, hands/shops |
+| The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
+| The near-death line | quest_tree.json "near_death" | the tree's bars, Order.near_death (hands), scripts/watch_ap2 |
+| Food for a full party at the starving line | `quest/tree.load`: the bar "starving_all", starving × MAX_PARTY_MEMBERS | the tree's rations need |
 | Members in a party | `constants.MAX_PARTY_MEMBERS` | entities/party, quest/tree |
-| A spell's magic | `constants.Spell` | quest/tree (bars `sanctu`, `alcort`, `surmandum`, `two_heals`), hands/field_jobs, quest/sim |
+| A spell's magic | `constants.Spell` | quest/tree (bars sanctu, alcort, surmandum, two_heals), hands/field_jobs, quest/sim |
 | What the healing prayers heal, least and most | `combat/magic.SANCTU_HEAL`, `SANCTU_MANI_HEAL` | the spells, hands/field_jobs (the small heal), quest/sim |
-| A bribe | `special_commands.BRIBE` | `do_bribe`, hands/town_jobs, quest/sim, quest/tree (bar `bribe`), autoplay/discovery |
-| The top level | `constants.TOP_LEVEL` | entities/character, quest/tree (bar `top_level`), autoplay/planner |
+| A bribe | `special_commands.BRIBE` | do_bribe, hands/town_jobs, quest/sim, quest/tree (bar bribe), autoplay/discovery |
+| The top level | `constants.TOP_LEVEL` | entities/character, quest/tree (bar top_level), autoplay/planner |
 | Max HP at a level | `entities/character.max_hp_at` | entities/character, autoplay/planner, examples/tier_odds, examples/fight_odds |
-| The levels Lord British gives | `Character.meet_lord_british` | scripts/watch_hands |
+| The levels Lord British gives | `entities/character.Character` (meet_lord_british) | scripts/watch_hands |
 | The most gold a member holds | `constants.MOST_GOLD` | entities/character, entities/party |
 | The most food a member carries | `constants.MOST_FOOD` | screens/vendor_dialog, hands/town_jobs |
 | How long a fresh torch lasts | `constants.TORCH_TURNS` | world/dungeon, screens/dungeon_screen, quest/sim |
 | A stat's most | `constants.STAT_MOST` | world/shrine, autoplay/policy, quest/from_game |
 | Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, quest/sim |
-| The stats autoplay buys at shrines | `entities/stat_targets` | autoplay/policy, quest/from_game |
+| The stats autoplay buys at shrines | `entities/stat_targets.MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | autoplay/policy, quest/from_game |
 | Sosaria's map id and size | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay |
+| The squares on screen | `constants.VIEWPORT_TILES` | hands/eyes |
+| A dungeon's size and levels | `world/map.DungeonMap` (width, levels) | autoplay/dungeon_knowledge, quest/sim |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim |
-| Lord British's tile | its name, `lord_british`, in the game's data | hands/eyes, quest/fill |
-| A shot's reach, and the hunt's range, link, legs and rim | `world/grounds` | hands/fire, hands/field_jobs |
-| The most a shot hurts | `world/chests.c64_bomb_damage`, as `hands/fire.SHOT_MOST` | hands/fire (`kills`) |
-| The hands' "under fire" answers | `hands/fire.UNDER_FIRE`, `UNSEEN_FIRE` | hands/go, hands/field_jobs, player (the `pinned` signal) |
-| A need's own test | the need, in quest_tree.json. A way's entry that names only the need (`["food"]`) is that test | quest/tree, the planner |
+| Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
+| A shot's reach, and the hunt's range, link, legs and rim | `world/grounds.REACH`, `RANGE`, `LINK`, `LEGS`, `RIM` | hands/fire, hands/field_jobs |
+| The most a shot hurts | `world/chests.c64_bomb_damage`, as `hands/fire.SHOT_MOST` | hands/fire (kills) |
+| The hands' "under fire" answers | `hands/fire.UNDER_FIRE`, `UNSEEN_FIRE` | hands/go, hands/field_jobs, player (the pinned signal) |
+| A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
+
+tests/test_one_place.py reads this table. Each name in backquotes is defined
+in its home only (the first one names the module; the ones after it in the
+same row live there too). Any module-level number in quest, hands, player,
+world/grounds or scripts/watch_* that has a listed name or a listed value
+fails it, unless it is listed below.
+
+## Same number or name, different value
+
+These equal a listed value's number or name by chance. Each means something else.
+
+| number | where | what it is | what it is not |
+|---|---|---|---|
+| 2 | `hands/order.TRIES` | tries at what the game may refuse silently | the rim |
+| 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | the rim |
+| 3 | `quest/sim.TOP` | dungeon levels of "unsearched" | a shot's reach |
+| 3 | `player/player.AGAIN` | times an errand is ordered again | a shot's reach |
+| 3 | `hands/hands.CHEST_STEPS` | how far a fight's chest is fetched | a shot's reach |
+| 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
+| 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
+| 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |
+| 10 | `quest/view.SHARE_GAIN` | food an even share must bring the hungriest | a poisoned member's slack |
+| 8 | `hands/go.PATIENCE` | turns to wait for someone in the way | the hunt's range |
+| 16 | `autoplay/dungeon_knowledge.SIZE` | a dungeon's width (DungeonMap's) | Sosaria's size |
 
 Each value in quest_tree.json that is written once, such as a way's own
 gate ("level 5") or a pub line's gold, has the tree as its home. Each value
