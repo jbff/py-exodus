@@ -250,7 +250,9 @@ def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     sales = [c for c in player.choices if c.way.startswith("sell")]
     assert sales and all(c.result == "failed: nothing changed" and c.keys == 0 for c in sales), player.choices
     assert len({c.spot for c in sales}) == len(sales) <= len(everything().spots("weapons")), player.choices
-    assert player.choices[-1].way.startswith("hunt")
+    # Then it heals with what magic comes back (cheap, measured), and hunts.
+    assert {c.way for c in player.choices[len(sales):]} <= {"cast_heal", "hunt", "hunt_hurt"}, player.choices
+    assert player._now.errand.way.startswith("hunt") or player.choices[-1].way.startswith("hunt")
 
 
 def _with_spares(v):
@@ -507,5 +509,7 @@ def test_the_figures_of_the_opening(short_game):
     table = figures.deaths([game, dead]).splitlines()
     assert table[2] == "| a fight: orc | 1 | 1 | 1 | 40 | 30 | 12 | 90 | hunt 1 |"
     rows = figures.rows([game])
-    assert rows["hunt"]["n"] == sum(c.way == "hunt" and c.keys > 0 for c in game.choices)
+    whole = [o for c, o in zip(game.choices, game.outings) if c.way == "hunt" and c.keys > 0]
+    assert rows["hunt"]["n"] == sum(o["turns"] <= o["keys"] + figures.BROKEN for o in whole) > 0
     assert set(rows) <= set(figures.KEYS)
+
