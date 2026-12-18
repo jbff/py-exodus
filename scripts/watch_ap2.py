@@ -286,7 +286,7 @@ class _Outings:
         if self._now and id(self._now[0]) == key:
             self._stop(self._party())
         out, r = self._kept.pop(key)
-        hurt = int(r.pop("set_out") > 25 >= r.pop("least"))
+        hurt = int(r.pop("set_out") > self.player.planner.tree.near_death >= r.pop("least"))
         self.done.append({**r, "way": out.errand.way, "spot": out.errand.spot, "at": out.view["at"],
                           "result": result, "keys": keys, "hurt": hurt})
 
