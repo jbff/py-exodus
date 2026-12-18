@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from functools import partial
 
+from py_exodus.entities.gear import to_buy
+from py_exodus.entities.upkeep import kept_for_the_dead, rations_to_buy, with_spare
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.entities.gear import to_buy
 from py_exodus.hands.gear import BEST, best_of, hand_on, prices
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, attempt, forget_served
@@ -27,8 +28,8 @@ def buy(order: Order, sight: Sight, chart: Chart) -> Next:
 def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
     """Each of the living has ``order.amount``. A ration costs one gold.
     At the grocer anyway, it stocks up, each to ``order.stock``, with the
-    gold beyond ``order.reserve``; what the amount needs, it buys whatever
-    the reserve."""
+    gold beyond what is kept for the dead; what the amount needs, it buys
+    whatever is kept."""
     living = sight.living
     if all(m.food >= order.amount for m in living.values()):
         return Done()
@@ -40,7 +41,7 @@ def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
         if not gold:
             return Failed("no gold")
     held = sum(m.food for m in sight.members)
-    stocked = min(order.stock * len(living), held + max(0, gold - order.reserve))
+    stocked = min(order.stock * len(living), held + max(0, gold - _kept(sight)))
     return _visit_grocer(order, sight, chart, max(order.amount * len(living), stocked))
 
 
@@ -50,16 +51,14 @@ def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
     be eaten on the way to the healer."""
     if sum(m.food for m in sight.members) >= order.amount:
         return Done()
-    wanted = order.amount * (100 + order.spare) // 100
+    wanted = with_spare(order.amount, order.spare)
     return _visit_grocer(order, sight, chart, wanted) if _gold(sight) else Failed("no gold")
 
 
 def _visit_grocer(order: Order, sight: Sight, chart: Chart, wanted: int) -> Next:
-    """For what the party lacks of ``wanted`` in all, and one more for each of
-    the living: they eat on, and sharing may leave one a ration short."""
+    """For what the party lacks of ``wanted`` in all (``rations_to_buy``)."""
     living = sight.living
-    lacking = wanted + len(living) - sum(m.food for m in sight.members)
-    rations = min(lacking, _gold(sight))
+    rations = min(rations_to_buy(wanted, sum(m.food for m in sight.members), len(living)), _gold(sight))
     speaker = max(living, key=lambda i: living[i].gold)
     return visit(order, sight, chart, speaker, rations, (("shop:rations", str(rations)),), f"{rations} food")
 
@@ -90,24 +89,24 @@ def _buy_gear(order: Order, sight: Sight, chart: Chart) -> Next:
     better = _use_best(order, bare, order.shop)
     if better:
         return better
-    if _gold(sight) < smith.price:
+    price = prices(order.shop)["b"]
+    if _gold(sight) < price:
         return Failed("no gold")
     wearer = min(bare)
     asked = ("shop:list", "n"), ("shop:buy_sell", "b"), ("shop:item", "b")
-    return visit(order, sight, chart, wearer, smith.price, asked, f"{order.shop} for {wearer}")
+    return visit(order, sight, chart, wearer, price, asked, f"{order.shop} for {wearer}")
 
 
 def _buy_better(order: Order, sight: Sight, chart: Chart) -> Next:
-    """The best piece the gold buys, beyond a raising for each of the dead,
+    """The best piece the gold buys, beyond what is kept for the dead,
     for whom it betters most; each uses their best first. Done: the gold
     buys nobody anything better."""
     better = _use_best(order, sight.living, order.shop)
     if better:
         return better
     smith, rank, sold = SMITHS[order.shop], (BEST[order.shop] + "a").index, prices(order.shop)
-    kept = sum(s.price for m in sight.members for s in SERVICES["healer", "alive"] if s.lack(m, 0))
     members = {i: (smith.allowed(m), best_of(order.shop, m)) for i, m in sight.living.items()}
-    pick = to_buy(rank, sold, members, _gold(sight) - kept)
+    pick = to_buy(rank, sold, members, _gold(sight) - _kept(sight))
     if pick is None:
         return Done()
     who, piece = pick
@@ -284,6 +283,11 @@ def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) 
 def _gold(sight: Sight) -> int:
     """All the party has, the dead included."""
     return sum(m.gold for m in sight.members)
+
+
+def _kept(sight: Sight) -> int:
+    statuses = [m.status for m in sight.members]
+    return kept_for_the_dead(statuses.count("dead"), statuses.count("ashes"))
 
 
 def _equal_share(sight: Sight, eaters: int) -> int:

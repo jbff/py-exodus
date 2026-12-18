@@ -452,8 +452,8 @@ def watch():
 def short_game(assets, watch):
     """Any seed whose game reaches level 2 will do; it changes as play does."""
     said = []
-    args = watch.arguments(["--seed", "12", "--level", "2", "--headless"])
-    return watch.opening(12, args, assets, lambda sm, pressed: None, said.append), said
+    args = watch.arguments(["--seed", "7", "--level", "2", "--headless"])
+    return watch.opening(7, args, assets, lambda sm, pressed: None, said.append), said
 
 
 def test_a_short_game_ends_at_level_2(short_game):

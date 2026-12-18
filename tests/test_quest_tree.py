@@ -10,7 +10,8 @@ from py_exodus.constants import Profession, Spell
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
-from py_exodus.quest.view import CARDS, RAISING, RECALL, STRANDED_CURE, STRANDED_CURE_MP, STRANDED_FOOD, STRANDED_HEAL_MP, Spot, Test, measure
+from py_exodus.entities.upkeep import healer_prices
+from py_exodus.quest.view import CARDS, Spot, Test, measure
 from tests.quest_helpers import discovery_book, everyone, view
 
 
@@ -138,8 +139,9 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
     assert not any(t.needs[n].ways for n in ("not_dying", "stranded", "sold_out"))
     rest = {a.need: a.at_least for a in t.ways["rest_heal"].pack}
     cure = next(a.at_least for a in t.ways["pay_cure"].pack if a.need == "gold")
-    assert (rest["food"], cure) == (STRANDED_FOOD, STRANDED_CURE) == (t.starving, costs.load().price("cure"))
     stranded = t.needs["stranded"].test
+    # What a rest wants: the starving line each, and a cure at the healer's price.
+    assert rest["food"] == stranded.at_least == t.starving and cure == healer_prices()["CURE"] == 100
     for food, gold, poisoned, is_so in (
         (25, 0, False, False), (24, 3, False, True), (24, 4, False, False),
         (25, 99, True, True), (25, 100, True, False), (24, 103, True, True), (24, 104, True, False),
@@ -148,7 +150,7 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
         v = replace(v, members=(replace(v.members[0], poisoned=poisoned), *v.members[1:]))
         assert measure(v, stranded) == is_so, (food, gold, poisoned)
     assert not measure(view(food=(0, 60, 60, 60), gold=0), stranded)  # it shares first
-    assert (STRANDED_HEAL_MP, STRANDED_CURE_MP) == tuple(t.needs[n].test.at_least for n in ("heal_mp", "cure_mp"))
+    assert (Spell.SANCTU.cost, Spell.ALCORT.cost) == tuple(t.needs[n].test.at_least for n in ("heal_mp", "cure_mp"))
 
 
 def test_who_can_cast_a_heal_or_a_cure_it_needs_is_not_stranded(t):
@@ -224,8 +226,19 @@ def test_only_the_grocer_has_a_stock(t):
     assert {w.id: w.stock for w in t.ways.values() if w.stock} == {"grocer": 150}
 
 
-def test_the_stock_leaves_the_price_of_a_raising(t):
-    assert {w.id: w.reserve for w in t.ways.values() if w.reserve} == {"grocer": costs.load().price("raise")}
+def test_the_bars_the_game_has_are_read_from_it(t):
+    """The healer's prices and the healing spells' magic are written by name
+    in the tree, and are the game's own figures."""
+    prices = healer_prices()
+    paid = {w: next(a.at_least for a in t.ways[w].pack if a.need == "gold")
+            for w in ("pay_cure", "pay_heal", "pay_heal_poor", "pay_raise", "pay_raise_sail", "pay_recall", "pay_recall_sail")}
+    assert paid == {"pay_cure": prices["CURE"], "pay_heal": prices["FULLHEAL"], "pay_heal_poor": prices["FULLHEAL"],
+                    "pay_raise": prices["RESURRECT"], "pay_raise_sail": prices["RESURRECT"],
+                    "pay_recall": prices["RECALL"], "pay_recall_sail": prices["RECALL"]}
+    magic = {n: t.needs[n].test.at_least for n in ("heal_mp", "cure_mp", "raise_mp")}
+    assert magic == {"heal_mp": Spell.SANCTU.cost, "cure_mp": Spell.ALCORT.cost, "raise_mp": Spell.SURMANDUM.cost}
+    raw = json.loads(AssetManager().resolve_path("data", "quest_tree.json").read_text(encoding="utf-8"))
+    assert raw["ways"]["pay_raise"]["pack"][0] == ["gold", "raise"]  # by name, not a copy of the number
 
 
 def test_who_raises_the_dead_has_food_for_them(t):
@@ -246,8 +259,7 @@ def test_the_healer_raises_and_cures_before_he_heals(t):
 
 
 def test_too_poor_is_who_can_raise_none_of_the_dead(t):
-    prices = costs.load().prices
-    assert (RAISING, RECALL) == (prices["raise"], prices["ashes"])
+    assert (healer_prices()["RESURRECT"], healer_prices()["RECALL"]) == (500, 900)
     for dead, ashes, gold, is_so in (
         ((), (), 0, False), ((1,), (), 499, True), ((1,), (), 500, False),
         ((1,), (1,), 899, True), ((1,), (1,), 900, False), ((1, 2), (1,), 500, False),

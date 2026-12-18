@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from functools import cache
 
-from py_exodus.constants import Transport
+from py_exodus.constants import Spell, Transport
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -20,12 +20,20 @@ from py_exodus.hands.town_jobs import fed_first
 
 @dataclass(frozen=True)
 class Prayer:
-    """A spell of the Cleric's book, cast on one member."""
+    """A spell of the Cleric's book, cast on one member: its letter and its
+    magic are the game's."""
 
-    letter: str
-    cost: int  # in MP
+    spell: Spell
     #: How badly a member needs it, with the order's amount; 0: not at all.
     lack: Callable[[Member, int], float]
+
+    @property
+    def letter(self) -> str:
+        return self.spell.code.lower()
+
+    @property
+    def cost(self) -> int:
+        return self.spell.cost
 
 
 _SMALL_HEAL = 30  # hit points at most
@@ -34,11 +42,11 @@ _SMALL_HEAL = 30  # hit points at most
 #: it gives, is for those who lack more than the small one can give.
 SPELLS = {
     "hp": (
-        Prayer("k", 50, lambda m, percent: hurt(m, percent) * (m.max_hp - m.hp > _SMALL_HEAL)),
-        Prayer("c", 10, hurt),
+        Prayer(Spell.SANCTU_MANI, lambda m, percent: hurt(m, percent) * (m.max_hp - m.hp > _SMALL_HEAL)),
+        Prayer(Spell.SANCTU, hurt),
     ),
-    "cured": (Prayer("h", 35, lambda m, _: m.status == "poisoned"),),
-    "alive": (Prayer("n", 65, lambda m, _: m.status == "dead"),),
+    "cured": (Prayer(Spell.ALCORT, lambda m, _: m.status == "poisoned"),),
+    "alive": (Prayer(Spell.SURMANDUM, lambda m, _: m.status == "dead"),),
 }
 
 

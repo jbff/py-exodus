@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from py_exodus.entities.upkeep import CURE, HEAL, POISON, RAISE, RECALL, guild_lots, healer_prices
 from py_exodus.hands.answers import Do, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Member, Sight
@@ -23,11 +24,10 @@ class Lot:
     price: int
 
 
-#: By shop and need.
+#: By shop and need; the lots are the game's.
 SUPPLIES = {
-    ("guild", "torches"): Lot("t", 5, 30),
-    ("guild", "keys"): Lot("k", 1, 50),
-    ("guild", "gems"): Lot("g", 1, 75),
+    ("guild", need): Lot(name[0], *guild_lots()[name])
+    for need, name in (("torches", "torch"), ("keys", "key"), ("gems", "gem"))
 }
 
 
@@ -36,8 +36,7 @@ class Smith:
     """A smith's kind of gear: the pieces dealt in, by their letters, and how
     a member comes to use one, or hands one on."""
 
-    deals_in: str
-    price: int  # of piece "b", which every class may use
+    deals_in: str  # piece "b" every class may use
     key: str  # the command to use another piece, and its two questions
     who: str
     which: str
@@ -50,11 +49,11 @@ class Smith:
 
 SMITHS = {
     "weapons": Smith(
-        "bcdefgh", 5, "r", "ready:member", "ready:weapon", "w", "hand:weapon",
+        "bcdefgh", "r", "ready:member", "ready:weapon", "w", "hand:weapon",
         lambda m: m.weapon, lambda m: m.weapons, lambda m: m.may_ready,
     ),
     "armour": Smith(
-        "bcde", 75, "w", "wear:member", "wear:armour", "a", "hand:armour",
+        "bcde", "w", "wear:member", "wear:armour", "a", "hand:armour",
         lambda m: m.armour, lambda m: m.armours, lambda m: m.may_wear,
     ),
 }
@@ -70,24 +69,21 @@ class Service:
     lack: Callable[[Member, int], float]
 
 
-#: Points of the percentage a poisoned member may be short of it: the poison
-#: takes a hit point again before the others are served.
-_POISON = 10
-
-
 def hurt(m: Member, percent: int) -> float:
     """The share of hit points gone; 0 for one who has enough."""
-    enough = percent - _POISON * (m.status == "poisoned")
+    enough = percent - POISON * (m.status == "poisoned")
     return (1 - m.hp / m.max_hp) * (m.alive and 100 * m.hp < enough * m.max_hp)
 
 
-#: By shop and need. For "hp" the amount is the percentage wanted.
+#: By shop and need. For "hp" the amount is the percentage wanted. The
+#: prices are the game's.
+_PRICE = healer_prices()
 SERVICES = {
-    ("healer", "cured"): (Service("1", 100, lambda m, _: m.status == "poisoned"),),
-    ("healer", "hp"): (Service("2", 200, hurt),),
+    ("healer", "cured"): (Service("1", _PRICE[CURE], lambda m, _: m.status == "poisoned"),),
+    ("healer", "hp"): (Service("2", _PRICE[HEAL], hurt),),
     ("healer", "alive"): (
-        Service("3", 500, lambda m, _: m.status == "dead"),
-        Service("4", 900, lambda m, _: m.status == "ashes"),
+        Service("3", _PRICE[RAISE], lambda m, _: m.status == "dead"),
+        Service("4", _PRICE[RECALL], lambda m, _: m.status == "ashes"),
     ),
 }
 

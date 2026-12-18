@@ -8,6 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, NamedTuple
 
+from py_exodus.constants import Spell
+from py_exodus.entities.upkeep import CURE, POISON, RAISE, RECALL, healer_prices, kept_for_the_dead
+
 MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
 SMITHS = ("weapons", "armour")  # by the kind of their shop
@@ -84,11 +87,6 @@ def _pct(part: int, whole: int) -> int:
     return 100 if whole <= 0 else 100 * part // whole
 
 
-#: Points of the percentage a poisoned member may be short of it: the poison
-#: takes a hit point again before the others are served.
-POISON = 10
-
-
 def _able(m: Member, can: bool) -> int:
     return m.mp if m.alive and can else 0
 
@@ -141,56 +139,46 @@ def share_gain(view: View) -> int:
     return sum(m.food for m in view.members) // len(living) - min(living) if living else 0
 
 
-#: What the healer takes for a raising, and for a recall from ashes.
-RAISING, RECALL = 500, 900
-
-
 def kept(members: tuple[Member, ...]) -> int:
-    """The gold that is not spent on gear: a raising for each of the dead,
-    a recall for each in ashes. Nothing while all live."""
-    return sum(RECALL if m.ashes else RAISING for m in members if not m.alive)
+    """The gold that is not spent on gear or stock: ``kept_for_the_dead``."""
+    dead = [m for m in members if not m.alive]
+    return kept_for_the_dead(sum(not m.ashes for m in dead), sum(m.ashes for m in dead))
 
 
 def too_poor(view: View) -> bool:
     """Someone is dead, and there is not the gold to raise any of them."""
-    fees = [RECALL if m.ashes else RAISING for m in view.members if not m.alive]
+    prices = healer_prices()
+    fees = [prices[RECALL if m.ashes else RAISE] for m in view.members if not m.alive]
     return bool(fees) and view.gold < min(fees)
 
 
-#: What a rest wants: this much food each, and nobody poisoned, at this much
-#: gold a cure. (Food costs 1.)
-STRANDED_FOOD, STRANDED_CURE = 25, 100
-#: The magic one heal and one cure take.
-STRANDED_HEAL_MP, STRANDED_CURE_MP = 10, 35
-
-
-def stranded(view: View) -> bool:
-    """The party can neither rest nor pay for what a rest wants, has no food
-    to share out and no magic in hand for a heal. A cure it can cast costs it
-    nothing."""
+def stranded(view: View, food: int) -> bool:
+    """The party can neither rest nor pay for what a rest wants (``food``
+    each, and nobody poisoned), has no food to share out and no magic in hand
+    for a heal. A cure it can cast costs it nothing. (Food costs 1.)"""
     living = [m for m in view.members if m.alive]
-    if share_gain(view) >= SHARE_GAIN or any(m.can_heal and m.mp >= STRANDED_HEAL_MP for m in living):
+    if share_gain(view) >= SHARE_GAIN or any(m.can_heal and m.mp >= Spell.SANCTU.cost for m in living):
         return False
-    pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= STRANDED_CURE_MP for m in living)
-    return sum(max(0, STRANDED_FOOD - m.food) for m in living) + STRANDED_CURE * pays > view.gold
+    pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= Spell.ALCORT.cost for m in living)
+    return sum(max(0, food - m.food) for m in living) + healer_prices()[CURE] * pays > view.gold
 
 
-# Party measures: view -> units.
-_PARTY: dict[str, Callable[[View], int]] = {
-    "gold": lambda v: v.gold,
-    "rations": lambda v: sum(m.food for m in v.members),  # the dead's too
-    "torches": lambda v: v.torches,
-    "keys": lambda v: v.keys,
-    "gems": lambda v: v.gems,
-    "ship": lambda v: int(v.ship),
-    "uneven_food": lambda v: int(share_gain(v) >= SHARE_GAIN),
-    "shared": lambda v: int(share_gain(v) < SHARE_GAIN),
-    "stranded": lambda v: int(stranded(v)),
-    "too_poor": lambda v: int(too_poor(v)),
-    "kitted": lambda v: int(v.kitted),
-    "sold_out": lambda v: int(not v.spares),
+# Party measures: (view, at_least) -> units.
+_PARTY: dict[str, Callable[[View, int], int]] = {
+    "gold": lambda v, n: v.gold,
+    "rations": lambda v, n: sum(m.food for m in v.members),  # the dead's too
+    "torches": lambda v, n: v.torches,
+    "keys": lambda v, n: v.keys,
+    "gems": lambda v, n: v.gems,
+    "ship": lambda v, n: int(v.ship),
+    "uneven_food": lambda v, n: int(share_gain(v) >= SHARE_GAIN),
+    "shared": lambda v, n: int(share_gain(v) < SHARE_GAIN),
+    "stranded": lambda v, n: n * stranded(v, n),  # the bar is the food a rest wants
+    "too_poor": lambda v, n: int(too_poor(v)),
+    "kitted": lambda v, n: int(v.kitted),
+    "sold_out": lambda v, n: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.
-    "dungeon_open": lambda v: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
+    "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }
 
 _WHO_SLACK = {"everyone": 0, "living": 0, "all_but_one": 1, "all_but_two": 2}
@@ -210,7 +198,7 @@ def _member_value(m: Member, name: str, at_least: int) -> int:
     return _MEMBER[name](m, at_least)
 
 
-def _party_value(view: View, name: str) -> int | None:
+def _party_value(view: View, name: str, at_least: int) -> int | None:
     pre = _prefixed(name)
     if pre:
         head, tail = pre
@@ -229,7 +217,7 @@ def _party_value(view: View, name: str) -> int | None:
         if head in ("in_map", "off_map") and tail.isdecimal():  # inside that map, or not
             return int((view.at.map_id == int(tail)) == (head == "in_map"))
     if name in _PARTY:
-        return _PARTY[name](view)
+        return _PARTY[name](view, at_least)
     return None
 
 
@@ -242,7 +230,7 @@ def shortfall(view: View, test: Test) -> int:
     over members; ``all_but_N`` leaves out the N furthest behind; ``any``
     takes the member closest to the bar."""
     if not _is_member_measure(test.measure):
-        value = _party_value(view, test.measure)
+        value = _party_value(view, test.measure, test.at_least)
         if value is None:
             raise KeyError(test.measure)
         return max(0, test.at_least - value)

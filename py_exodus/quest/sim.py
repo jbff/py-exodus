@@ -37,6 +37,7 @@ from py_exodus.autoplay import batch, discovery, services
 from py_exodus.constants import ArmorType, Spell, Status, WeaponType
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
 from py_exodus.entities.party import Party
+from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
 from py_exodus.quest.costs import SOSARIA
@@ -658,12 +659,13 @@ class Game:
         n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), price)
         spare = self.planner.tree.needs[e.need].spare
         if spare and n:  # as the hands: the spare, and one for each of the living
-            n = min(n + e.amount * spare // 100 + len(self._living()), self.party.gold // price)
+            held = sum(m.food for m in self.party.members)
+            n = min(rations_to_buy(with_spare(e.amount, spare), held, len(self._living())), self.party.gold // price)
         self.party.gold -= n * price
         if way.stock:  # more, with gold no waiting errand has set aside
             aside = sum(max(0, w.set_aside) for w in self.planner.errands if w is not e)
             stocked = self.planner.tree.test_of(Ask(e.need, max(e.amount, way.stock)))
-            more = min(max(0, shortfall(view, stocked) - n), max(0, self.party.gold - aside - way.reserve) // price)
+            more = min(max(0, shortfall(view, stocked) - n), max(0, self.party.gold - aside - kept(view.members)) // price)
             self.party.gold -= more * price
             n += more
         if way.buys == "food":
@@ -771,17 +773,18 @@ class Game:
         served = 0
         for m in self._by_turns(e, lambda m: m.hp):
             if e.need == "alive":
-                kind, price, wants = ("RECALL", "ashes", True) if m.status == Status.ASHES else ("RESURRECT", "raise", m.is_dead())
+                kind, wants = (RECALL, True) if m.status == Status.ASHES else (RAISE, m.is_dead())
             elif e.need == "cured":
-                kind, price, wants = "CURE", "cure", m.status == Status.POISONED
+                kind, wants = CURE, m.status == Status.POISONED
             else:
-                kind, price, wants = "FULLHEAL", "heal", not m.is_disabled() and 100 * m.hp // m.max_hp < e.amount
-            if not wants or self.party.gold < self.costs.price(price):
+                kind, wants = HEAL, not m.is_disabled() and 100 * m.hp // m.max_hp < e.amount
+            price = healer_prices()[kind]
+            if not wants or self.party.gold < price:
                 continue
             if e.need == "alive" and not self._feed_dead():
                 break
             if m.heal(kind):
-                self.party.gold -= self.costs.price(price)
+                self.party.gold -= price
                 served += 1
         return served > 0
 

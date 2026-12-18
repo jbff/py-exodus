@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from py_exodus.assets import AssetManager
+from py_exodus.constants import Spell
+from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices
 from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
 
@@ -56,10 +58,10 @@ class Way:
     yields: tuple[str, ...] = ()  # need ids
     near: int | None = None  # steps; farther than this, the way is closed
     buys: str | None = None  # priced by the piece: its name in the cost table
-    # A party at the counter with gold to spare buys on, up to this. For the
-    # routine that carries it out: no choice depends on it.
+    # A party at the counter with gold to spare buys on, up to this, keeping
+    # the gold for the dead (entities/upkeep.py). For the routine that
+    # carries it out: no choice depends on it.
     stock: int | None = None
-    reserve: int = 0  # gold it leaves in the purse when it buys on
     each: bool = False  # one outing does, at its price for every member short
     short: str | None = None  # for the panel, where the label is too long
 
@@ -114,10 +116,11 @@ def load(path: Path | None = None) -> Tree:
     path = path or AssetManager().resolve_path("data", "quest_tree.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     lines = {name: data.get(name, 0) for name in LINES}
+    bars = {**lines, **game_bars()}
     tree = Tree(
-        needs={i: _node(Need, i, d, lines) for i, d in data["needs"].items()},
-        ways={i: _node(Way, i, d, lines) for i, d in data["ways"].items()},
-        emergencies=tuple(_node(Emergency, d.get("id"), d, lines) for d in data["emergencies"]),
+        needs={i: _node(Need, i, d, bars) for i, d in data["needs"].items()},
+        ways={i: _node(Way, i, d, bars) for i, d in data["ways"].items()},
+        emergencies=tuple(_node(Emergency, d.get("id"), d, bars) for d in data["emergencies"]),
         root=data["root"],
         **lines,
     )
@@ -155,6 +158,17 @@ _READ = {
 
 _BARRED = ("test", "off", "fill", "needs", "pack")  # the fields with bars
 LINES = ("starving", "near_death")  # bars the tree names once
+
+
+def game_bars() -> dict[str, int]:
+    """Bars the game has already, by the names the tree writes them with:
+    the healer's prices and the magic of the healing spells."""
+    prices = healer_prices()
+    spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM}
+    return {
+        "cure": prices[CURE], "heal": prices[HEAL], "raise": prices[RAISE], "recall": prices[RECALL],
+        **{name: spell.cost for name, spell in spells.items()},
+    }
 
 
 def _bars(v: Any, lines: dict[str, int]) -> Any:
@@ -226,8 +240,6 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
     if way.stock is not None and (way.buys is None or type(way.stock) is not int):
         raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
-    if type(way.reserve) is not int or way.reserve and way.stock is None:
-        raise ValueError(f"{way.id}: 'reserve' is a whole number, for a way with a 'stock'")
     if way.each and (way.each is not True or not any(a.need == "gold" and a.at_least for a in way.pack)):
         raise ValueError(f"{way.id}: 'each' is true or left out, for a way with a price of its own")
 

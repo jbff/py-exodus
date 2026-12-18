@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), and \"sanctu\", \"alcort\" and \"surmandum\", the magic those spells take. \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
  "root": "win",
  "starving": 25,
  "near_death": 25,
@@ -36,9 +36,9 @@
   "body": {"label": "someone a resurrection can raise", "sort": "earned", "test": ["body", 1, "any"], "ways": []},
   "cured": {"label": "to cure poison", "short": "Cure", "sort": "packed", "test": ["cured", 1, "living"], "ways": ["cure_fountain", "cast_cure", "pay_cure"]},
   "hp": {"label": "to heal", "short": "Healing", "sort": "packed", "test": ["heal_pct", 100, "living"], "counted": "healed", "ways": ["fountain", "cast_heal", "rest_heal", "rest_heal_town", "pay_heal", "pay_heal_poor"]},
-  "heal_mp": {"label": "to have the magic to heal", "short": "Magic", "sort": "packed", "test": ["heal_mp", 10, "any"], "ways": ["rest", "rest_town"]},
-  "cure_mp": {"label": "to have the magic to cure", "short": "Magic", "sort": "packed", "test": ["cure_mp", 35, "any"], "ways": ["rest", "rest_town"]},
-  "raise_mp": {"label": "to have the magic to raise the dead", "short": "Magic", "sort": "packed", "test": ["raise_mp", 65, "any"], "ways": ["rest", "rest_town"]},
+  "heal_mp": {"label": "to have the magic to heal", "short": "Magic", "sort": "packed", "test": ["heal_mp", "sanctu", "any"], "ways": ["rest", "rest_town"]},
+  "cure_mp": {"label": "to have the magic to cure", "short": "Magic", "sort": "packed", "test": ["cure_mp", "alcort", "any"], "ways": ["rest", "rest_town"]},
+  "raise_mp": {"label": "to have the magic to raise the dead", "short": "Magic", "sort": "packed", "test": ["raise_mp", "surmandum", "any"], "ways": ["rest", "rest_town"]},
   "healers_mp": {"label": "to rest the healers", "short": "Magic", "sort": "packed", "test": ["healers_mp", 20, "living"], "ways": ["rest", "rest_town"]},
   "mp_pct": {"label": "to get all magic back", "short": "Magic", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest", "rest_town"]},
   "food": {"label": "to stock up on food", "short": "Food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
@@ -47,7 +47,7 @@
   "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
   "too_poor": {"label": "too little gold to raise anyone", "sort": "earned", "test": ["too_poor"], "ways": []},
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", "near_death", "living"], "ways": []},
-  "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded"], "ways": []},
+  "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded", "starving"], "ways": []},
   "indoors": {"label": "a party off Sosaria, where the game ages it every 4th turn", "sort": "earned", "test": ["off_map:0"], "ways": []},
   "spare_weapons": {"label": "spare weapons to sell", "sort": "earned", "test": ["spares:weapons"], "ways": []},
   "spare_armour": {"label": "spare armour to sell", "sort": "earned", "test": ["spares:armour"], "ways": []},
@@ -246,7 +246,7 @@
   "cast_heal": {
    "label": "Casting healing spells", "does": "cast", "cost": "cast_heal",
    "needs": [["can_heal"]],
-   "pack": [["heal_mp", 10, "any"]],
+   "pack": [["heal_mp", "sanctu", "any"]],
    "yields": ["hp"]
   },
   "rest": {
@@ -274,13 +274,13 @@
   "pay_heal": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["alive", 1, "everyone"], ["shared"], ["cured", 1, "living"]],
-   "pack": [["gold", 200]], "each": true,
+   "pack": [["gold", "heal"]], "each": true,
    "yields": ["hp"]
   },
   "pay_heal_poor": {
    "label": "Paying a healer before the dead can be raised", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["too_poor"], ["shared"], ["cured", 1, "living"]],
-   "pack": [["gold", 200]], "each": true,
+   "pack": [["gold", "heal"]], "each": true,
    "yields": ["hp"]
   },
   "cure_fountain": {
@@ -292,41 +292,41 @@
   "cast_cure": {
    "label": "Casting a cure", "does": "cast", "cost": "cast",
    "needs": [["can_cure"]],
-   "pack": [["cure_mp", 35, "any"]],
+   "pack": [["cure_mp", "alcort", "any"]],
    "yields": ["cured"]
   },
   "pay_cure": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
-   "pack": [["gold", 100]],
+   "pack": [["gold", "cure"]],
    "yields": ["cured"]
   },
   "cast_raise": {
    "label": "Casting a resurrection", "does": "cast", "cost": "cast",
    "needs": [["can_raise"], ["body"]],
-   "pack": [["raise_mp", 65, "any"], ["rations"]],
+   "pack": [["raise_mp", "surmandum", "any"], ["rations"]],
    "yields": ["alive"]
   },
   "pay_raise": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["body"]],
-   "pack": [["gold", 500], ["rations"]],
+   "pack": [["gold", "raise"], ["rations"]],
    "yields": ["alive"]
   },
   "pay_raise_sail": {
    "label": "Sailing to a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["body"], ["passage"]],
-   "pack": [["gold", 500], ["rations"]],
+   "pack": [["gold", "raise"], ["rations"]],
    "yields": ["alive"]
   },
   "pay_recall_sail": {
    "label": "Sailing to a healer for a recall from ashes", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["passage"]],
-   "pack": [["gold", 900], ["rations"]],
+   "pack": [["gold", "recall"], ["rations"]],
    "yields": ["alive"]
   },
   "pay_recall": {
    "label": "Paying a healer for a recall from ashes", "does": "pay_healer", "cost": "town", "spot": "healer",
-   "pack": [["gold", 900], ["rations"]],
+   "pack": [["gold", "recall"], ["rations"]],
    "yields": ["alive"]
   },
   "ready": {
@@ -362,7 +362,7 @@
   },
   "grocer": {
    "label": "Visiting a grocer", "does": "buy", "cost": "town", "spot": "grocer",
-   "pack": [["gold"]], "buys": "food", "stock": 150, "reserve": 500,
+   "pack": [["gold"]], "buys": "food", "stock": 150,
    "yields": ["food", "rations"]
   },
   "move_on": {

@@ -393,23 +393,25 @@ def test_they_have_as_much_as_each_other(play, full):
     assert run(play, ordered(full, share())) == (Done(), [])
 
 
-@pytest.mark.parametrize("gold, foods_after, gold_after", [
-    (2000, (150, 151), (1620, 1640)),  # rich: each to the stock (and one to eat on)
-    (800, (130, 140), (490, 500)),  # some way to the stock, down to the reserve
-    (300, (100, 101), (120, 140)),  # poor: what each needs, the reserve or not
+@pytest.mark.parametrize("gold, dead, food_after, gold_after", [
+    (2000, (), 604, 1632),  # rich: each to the stock (and one to eat on)
+    (800, (), 604, 432),  # nobody dead: nothing is kept back
+    (800, (1,), 453, 584),  # down to a raising for the dead
+    (300, (), 536, 0),  # poor: as far as the gold goes
+    (300, (1,), 303, 234),  # poor, someone dead: what each needs, kept or not
 ])
-def test_at_the_grocer_anyway_it_stocks_up(play, full, gold, foods_after, gold_after):
+def test_at_the_grocer_anyway_it_stocks_up(play, full, gold, dead, food_after, gold_after):
     """The user (2026-12-18): it waited until the party had under 100 food,
-    then barely topped up, even when rich. The grocer's stock and reserve
-    are the quest tree's: the reserve is the price of a raising."""
-    party(play, (60,) * 4, (gold, 0, 0, 0))
+    then barely topped up, even when rich. The stock is the quest tree's;
+    the gold kept back is a raising for each of the dead, the healer's price,
+    and nothing while all live."""
+    party(play, (60,) * 4, (gold, 0, 0, 0), dead=dead)
     town(play)
-    order = Order("buy", "food", YEW, 100, shop="grocer", stock=TREE.ways["grocer"].stock,
-                  reserve=TREE.ways["grocer"].reserve)
+    order = Order("buy", "food", YEW, 100, shop="grocer", stock=TREE.ways["grocer"].stock)
     end, keys = run(play, ordered(full, order))
-    low, high = foods_after
-    assert end == Done() and keys.count("t") == 1
-    assert all(low <= f <= high for f in foods(play)) and gold_after[0] <= sum(golds(play)) <= gold_after[1]
+    living = [f for i, f in enumerate(foods(play)) if i not in dead]
+    assert end == Done() and keys.count("t") == 1 and min(living) >= 100
+    assert (sum(foods(play)), sum(golds(play))) == (food_after, gold_after)
 
 
 def test_more_food_than_one_can_carry(play, full):
@@ -999,12 +1001,12 @@ def test_the_tables_say_what_the_shops_do(assets):
         order = [piece.name for piece in pieces]
         assert "".join(sorted(letters)) == SMITHS[shop].deals_in
         assert all(order["abcdefghijklmnop".index(c)] == name for c, name in letters.items())
-        assert {i.price for i in items(kind) if i.choice == "b"} == {SMITHS[shop].price}
+        assert {i.price for i in items(kind) if i.choice == "b"} == {prices(shop)["b"]}
 
-    prices = {i.heal_type: i.price for i in items("HEALER")}
+    healer = {i.heal_type: i.price for i in items("HEALER")}
     rows = {(need, s.number, s.price) for (_, need), services in SERVICES.items() for s in services}
-    assert rows == {("cured", "1", prices["CURE"]), ("hp", "2", prices["FULLHEAL"]),
-                    ("alive", "3", prices["RESURRECT"]), ("alive", "4", prices["RECALL"])}
+    assert rows == {("cured", "1", healer["CURE"]), ("hp", "2", healer["FULLHEAL"]),
+                    ("alive", "3", healer["RESURRECT"]), ("alive", "4", healer["RECALL"])}
 
 
 # --- every shop --------------------------------------------------------------------
