@@ -39,7 +39,7 @@ exe = EXE(
     exclude_binaries=True,
     name="py-exodus",
     console=False,
-    icon=str(ROOT / "packaging" / "icon.png"),
+    icon=str(ROOT / "assets" / "graphics" / "icon.png"),
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="py-exodus")
 
@@ -47,7 +47,7 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name="py-exodus.app",
-        icon=str(ROOT / "packaging" / "icon.png"),
+        icon=str(ROOT / "assets" / "graphics" / "icon.png"),
         bundle_identifier="io.github.jbff.py-exodus",
         version=__version__,
         info_plist={

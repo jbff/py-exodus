@@ -70,6 +70,10 @@ class GameApp:
         self.internal_surface = pygame.Surface((BASE_WIDTH, BASE_HEIGHT))
         if not self.headless:
             try:
+                # The castle of the desktop builds, not pygame's snake.
+                icon = AssetManager._resolve_assets_dir() / "graphics" / "icon.png"
+                if icon.is_file():
+                    pygame.display.set_icon(pygame.image.load(str(icon)))
                 self.display_surface = pygame.display.set_mode((self.width, self.height))
                 pygame.display.set_caption("Ultima III: Exodus")
             except (pygame.error, Exception):
