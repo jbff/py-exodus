@@ -43,7 +43,16 @@ import watch_hands  # noqa: E402, I001
 import pygame  # noqa: E402
 
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager  # noqa: E402
+
+# batch.py turns the window off for its own batches when it is imported; the
+# window here is this script's choice (--headless), so its driver is put back.
+_DRIVER = os.environ.get("SDL_VIDEODRIVER")
 from py_exodus.autoplay.batch import build_party  # noqa: E402
+
+if _DRIVER is None:
+    os.environ.pop("SDL_VIDEODRIVER", None)
+else:
+    os.environ["SDL_VIDEODRIVER"] = _DRIVER
 from py_exodus.hands.answers import Failed, Press  # noqa: E402
 from py_exodus.hands.eyes import _where  # noqa: E402
 from py_exodus.player.player import Choice, Player  # noqa: E402

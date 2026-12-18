@@ -594,3 +594,15 @@ def test_under_fire_the_party_steps_out_of_reach(assets):
     play(sm, player, 20, limit=3000)
     first = player.choices[0]
     assert (first.way, first.result) == ("step_out", "done") and first.keys >= 1
+
+
+def test_watching_keeps_the_window_unless_headless(tmp_path):
+    """Loading the script leaves the video driver as it found it: batch.py's
+    own "no window" must not turn the watcher's window off."""
+    env = {k: v for k, v in os.environ.items() if k != "SDL_VIDEODRIVER"}
+    env["PY_EXODUS_SAVE_DIR"] = str(tmp_path)
+    load = f"import importlib.util as u, os; s = u.spec_from_file_location('w', {str(WATCH)!r}); " \
+        "s.loader.exec_module(u.module_from_spec(s)); print(os.environ.get('SDL_VIDEODRIVER'))"
+    told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True, timeout=120)
+    assert told.returncode == 0, told.stderr
+    assert told.stdout.strip().splitlines()[-1] == "None"
