@@ -329,7 +329,7 @@ def test_a_rough_walkthrough_is_won_with_raids(t, c, full, stats_short, trips, f
     Card left to make a trip for."""
     taken = rough_walkthrough(t, c, full, stats_short)
     assert taken[-1] == "enter_castle"
-    assert "raid" in taken and {"touch_kings", "dig", "set_out"} <= set(taken)
+    assert {"raid", "raid_short"} & set(taken) and {"touch_kings", "dig", "set_out"} <= set(taken)
     assert (taken.count("ambrosia_stats"), taken.count("ambrosia_cards")) == (trips, for_cards)
 
 

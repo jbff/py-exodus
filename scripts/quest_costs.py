@@ -2,6 +2,7 @@
 """Measure Autoplay 2.0's cost table from recorded walkthrough games.
 
     uv run python scripts/quest_costs.py TRACE_DIR [--discovery DIR]... > assets/data/quest_costs.json
+    uv run python scripts/quest_costs.py --apply assets/data/quest_costs.json > new.json
 
 TRACE_DIR holds the walkthrough games' ``trace_<n>.jsonl.gz``; each
 ``--discovery DIR`` another folder of them from discovery games (weaker
@@ -102,6 +103,33 @@ ESTIMATES = {
 HEALED = {
     "cast_heal": (14, 5, 6, 6), "rest_heal": (130, 52, 28, 18), "town": (100,) * 4, "fountain": (400,) * 4,
 }
+#: Measured in Autoplay 2.0's own games (scripts/opening_figures.py, seeds
+#: 0-99 at 4c50b4d), at levels 1-4 only, over what the recordings or the
+#: guesses gave: the errands no emergency broke into, their keys with the
+#: walk there taken off, medians, experience only where CREDITED (a fight
+#: on the way to a town, or in a rest, is not the town's or the rest's),
+#: ``exp`` a mean, ``poisoned`` and ``died`` outings in 1000; ``healed``
+#: where it is given (the rest keep the rule in HEALED); ``hurt`` (someone fell
+#: to a quarter of the HP or less) and ``died`` go to the game on paper too.
+#: Fewer than MIN_SAMPLES outings (``rest``, ``cast``) and the guess stays.
+#: A rest to heal is cut at its budget (four outings), so its outing is not
+#: measured: it stays 160 turns, and what a measured rest did (641 turns:
+#: 16 hundredths healed, 64 rations eaten, 56 poisoned and 13 died in 1000)
+#: is scaled to it. The game on paper takes only the hunt's risks: a town's
+#: and a sale's deaths came on the road, which it counts as road, and it
+#: plays a rest and a spell by the game's rules.
+#: A sale brought a median 150 gold, but it stays at none: the View says that
+#: there is spare gear, not what it brings (see ESTIMATES).
+PAPER_OPENING = ("hunt",)
+OPENING = {
+    "hunt": {"n": 3267, "steps": 56, "gold": 50, "food": -16, "hp": 0, "exp": 4, "poisoned": 9, "died": 11, "hurt": 55},
+    "town": {"n": 1425, "steps": 81, "gold": -104, "food": 0, "hp": 6, "exp": 0, "poisoned": 9, "died": 29, "hurt": 44},
+    "rest_heal": {"n": 232, "steps": 160, "gold": 0, "food": -16, "hp": 12, "exp": 0, "poisoned": 14, "died": 3,
+                  "hurt": 2, "healed": 4},
+    "cast_heal": {"n": 449, "steps": 8, "gold": 0, "food": 0, "hp": 38, "exp": 0, "poisoned": 0, "died": 0, "hurt": 0,
+                  "healed": 15},
+    "sell": {"n": 35, "steps": 88, "gold": 0, "food": 0, "hp": -24, "exp": 0, "poisoned": 29, "died": 171, "hurt": 0},
+}
 #: For the game on paper (py_exodus/quest/sim.py) only. ``hurt`` and ``died``
 #: are by band, per 1000 outings of a ``risky`` key; the rest per 1000 tries.
 PAPER = {
@@ -125,6 +153,12 @@ PAPER = {
         "explore": 400, "mark": 100, "raid": 100, "set_out": 150, "talk": 300,
     },
     "castle": {"hurt": 500, "died": 200, "wiped": 50},
+    "opening": {
+        "note": "Measured in the real game at levels 1-4 (OPENING in scripts/quest_costs.py): an outing of these "
+        "keys in that band is risky with these hurt and died, in 1000. Town visits and sales are not: their deaths "
+        "came on the road.",
+        **{k: {"hurt": OPENING[k]["hurt"], "died": OPENING[k]["died"]} for k in PAPER_OPENING},
+    },
 }
 KEYS = tuple(sorted({*ESTIMATES, "sell"}))
 OUTCOME_FIELDS = ("gold", "food", "hp", "exp", "poisoned", "died")
@@ -425,6 +459,20 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
     return {"do": do, "outcome": outcome, "risk": risk, "gold_per_1000_steps": _gold_rates(do, outcome)}
 
 
+def opening(data: dict) -> dict:
+    """The table with the measured rows of OPENING in band 1-4, and the gold
+    a step earns worked out again."""
+    label = LABELS[0]
+    for key, row in OPENING.items():
+        if row["n"] < MIN_SAMPLES:
+            continue
+        data["do"][key][label] = {"steps": row["steps"], "n": row["n"], "from": "opening"}
+        fields = (*OUTCOME_FIELDS, *(("healed",) if "healed" in row else ()))
+        data["outcome"][key][label] = {**data["outcome"][key][label], **{f: row[f] for f in fields}}
+    data["gold_per_1000_steps"] = _gold_rates(data["do"], data["outcome"])
+    return data
+
+
 def _gold_rates(do: dict, outcome: dict) -> dict:
     """The best gold a step earns in each band, from measured raids and hunts
     only; a band with none takes the nearest band's."""
@@ -556,7 +604,8 @@ NOTE = (
     "a raid or hunt earned in the band. prices: gold for one, from the "
     "shopkeepers' lists. gates: where a map opens on Sosaria; sea: no walk "
     "there from the start, so a ship or a moongate. travel: the steps added "
-    "for a place by sea and for each dungeon level."
+    "for a place by sea and for each dungeon level. from: opening marks a row "
+    "measured in Autoplay 2.0's own games at levels 1-4 (OPENING in the script)."
 )
 
 
@@ -577,7 +626,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
     data = {
         "note": NOTE,
         "bands": list(LABELS),
-        **table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings)),
+        **opening(table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings))),
         "prices": prices(),
         "gates": gates(),
         "travel": TRAVEL,
@@ -610,6 +659,11 @@ def exp_check(games: list[Scan], name: str) -> str:
 
 def main(argv: list[str]) -> None:
     args = argv[1:]
+    if args[:1] == ["--apply"]:  # the recordings are not at hand: OPENING over the table there is
+        data = json.loads(Path(args[1]).read_text(encoding="utf-8"))
+        data["note"], data["paper"] = NOTE, PAPER
+        sys.stdout.write(_dump(opening(data)) + "\n")
+        return
     disc: list[Path] = []
     while "--discovery" in args:
         i = args.index("--discovery")

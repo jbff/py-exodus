@@ -244,9 +244,27 @@ def test_the_file_holds_what_the_script_has_by_hand():
     assert data["paper"] == script.PAPER and data["note"] == script.NOTE
     assert set(data["do"]) == set(data["outcome"]) == set(script.KEYS)
     for key, bands in data["outcome"].items():
-        healed = script.HEALED.get(key, (0,) * 4)
-        assert [bands[label]["healed"] for label in script.LABELS] == list(healed), key
+        healed = list(script.HEALED.get(key, (0,) * 4))
+        if "healed" in script.OPENING.get(key, {}):
+            healed[0] = script.OPENING[key]["healed"]
+        assert [bands[label]["healed"] for label in script.LABELS] == healed, key
     for key in ("cast_heal", "rest_heal"):
         steps = script.ESTIMATES[key]
-        steps = (steps,) * 4 if isinstance(steps, int) else steps
-        assert [data["do"][key][label]["steps"] for label in script.LABELS] == list(steps), key
+        steps = [*((steps,) * 4 if isinstance(steps, int) else steps)]
+        steps[0] = script.OPENING[key]["steps"]
+        assert [data["do"][key][label]["steps"] for label in script.LABELS] == steps, key
+
+
+def test_the_opening_is_measured_at_levels_1_to_4():
+    """What Autoplay 2.0's own games showed stands in band 1-4, and goes to
+    the game on paper; a row with too few outings keeps its guess."""
+    data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
+    for key, row in script.OPENING.items():
+        assert row["n"] >= script.MIN_SAMPLES, key
+        assert data["do"][key]["1-4"] == {"steps": row["steps"], "n": row["n"], "from": "opening"}
+        assert all(data["outcome"][key]["1-4"][f] == row[f] for f in script.OUTCOME_FIELDS), key
+        assert data["paper"]["opening"].get(key) == ({"hurt": row["hurt"], "died": row["died"]}
+                                                     if key in script.PAPER_OPENING else None)
+        assert data["do"][key]["5-9"].get("from") != "opening"
+    assert data["do"]["rest"]["1-4"]["guess"] and data["do"]["cast"]["1-4"]["guess"]
+    assert script.opening(json.loads(json.dumps(data))) == data  # applied once is applied

@@ -444,6 +444,10 @@ class Game:
         parts = min(parts, steps)
         row, band = self.costs.outcome(key, self._level()), self._band()
         risky = key in self.paper["risky"]
+        hurt, died = self.paper["hurt"][band], max(row["died"], self.paper["died"][band])
+        measured = self.paper["opening"].get(key) if band == 0 else None
+        if measured:  # the real game's figures at levels 1-4
+            hurt, died = measured["hurt"], measured["died"]
         food = self._ration(key)
         for i in range(parts):
             here = steps * (i + 1) // parts - steps * i // parts
@@ -458,9 +462,8 @@ class Game:
                     m.mp = self.rng.randint(0, m.mp)
             if pays:
                 self.party.gold += max(0, round(row["gold"] * share))
-            if risky:
-                died = max(row["died"], self.paper["died"][band])
-                self._risk(self.paper["hurt"][band] / parts, died / parts, row["poisoned"] / parts)
+            if risky or measured:
+                self._risk(hurt / parts, died / parts, row["poisoned"] / parts)
             self._last = i == parts - 1
             yield here
 

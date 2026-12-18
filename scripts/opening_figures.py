@@ -17,7 +17,8 @@ run saved) and prints two things:
   earned, ``healed`` the median HP healed in hundredths of a member's,
   ``poisoned`` and ``died`` outings in 1000 in which someone was newly
   poisoned or died, and ``hurt`` those in which someone fell to a quarter of
-  the HP or less. ``n`` is how many outings.
+  the HP or less. ``n`` is how many outings. An errand an emergency broke
+  into is left out: the emergency's keys and spending are not its own.
 """
 from __future__ import annotations
 
@@ -43,6 +44,9 @@ from py_exodus.quest.view import Spot  # noqa: E402
 #: The keys the opening measures, and the levels it measures them at.
 KEYS = ("hunt", "town", "rest", "rest_heal", "cast", "cast_heal", "sell")
 TOP = 4
+#: An errand whose turns outrun its keys by more than this was broken into
+#: by an emergency, whose keys and spending are not its own: it is left out.
+BROKEN = 2
 
 
 def _median(values: list[float]) -> int:
@@ -87,14 +91,14 @@ def _kind(cause: str) -> str:
 
 
 def outings(games: list) -> dict[str, list[dict]]:
-    """Each errand's outing at levels 1-4, by the cost key of its way, with
-    the walk there taken off."""
+    """Each errand's outing at levels 1-4 that no emergency broke into, by
+    the cost key of its way, with the walk there taken off."""
     ways, costs = tree.load().ways, cost_table.load()
     by: dict[str, list[dict]] = defaultdict(list)
     for g in games:
         for c, o in zip(g.choices, g.outings):
             key = ways[c.way].cost
-            if not o or o["level"] > TOP or key not in KEYS or c.keys == 0:
+            if not o or o["level"] > TOP or key not in KEYS or c.keys == 0 or o["turns"] > o["keys"] + BROKEN:
                 continue
             walk = costs.travel(Spot(*c.view["at"]), c.spot) if c.spot else 0
             by[key].append({**o, "steps": max(1, o["keys"] - walk), "result": c.result})
