@@ -34,13 +34,17 @@ class Order:
     near_death: int = 0  # percent of a member's HP: under it they are near death
     stock: int = 0  # what each is stocked up to, when the shop is visited anyway
     reserve: int = 0  # gold left in the purse for that
+    #: The places the planner knows of the kind the order is done at: the
+    #: hunt shares its ground with the towns near its own.
+    places: tuple[Spot, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "spot": self.spot and list(self.spot)}
+        return {**asdict(self), "spot": self.spot and list(self.spot), "places": [list(p) for p in self.places]}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Order:
-        return cls(**{**data, "spot": data["spot"] and Spot(*data["spot"])})
+        places = tuple(Spot(*p) for p in data.get("places", ()))
+        return cls(**{**data, "spot": data["spot"] and Spot(*data["spot"]), "places": places})
 
 
 @dataclass(frozen=True)

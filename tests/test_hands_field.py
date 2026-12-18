@@ -11,7 +11,9 @@ from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
+from py_exodus.hands.fire import ashore
 from py_exodus.hands.order import Order
+from py_exodus.quest.fill import everything
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot, Test, measure
@@ -371,6 +373,7 @@ def test_a_rest_is_over_when_the_planner_says_so(play, full, need):
 # --- hunting -------------------------------------------------------------------
 
 NOTHING = Failed("nothing came")
+BRITAIN, YEW = (46, 19), (34, 16)  # their gates
 
 
 def hunt(gate=GATE):
@@ -418,10 +421,12 @@ def test_over_the_edge_of_sosaria_too(play, full):
 
 
 def test_one_across_the_water_is_not_chased(play, full):
-    """By the western gate of two with water between them."""
+    """By the western gate of two with water between them. Its ground out of
+    the pirates' reach is one square: there the round can go no further."""
     at(play, 46, 57)
     end, keys, _ = outing(play, full, ("orc", 49, 57), order=hunt((47, 58)))
-    assert end == NOTHING and len(keys) == 150 and "space" not in keys and play.screen.creatures
+    assert end == Failed("no way") and "space" not in keys and play.screen.creatures
+    assert (play.party.x, play.party.y) == (42, 55)
 
 
 def test_a_sea_monster_is_attacked_from_the_shore(play, full):
@@ -431,10 +436,11 @@ def test_a_sea_monster_is_attacked_from_the_shore(play, full):
 
 
 def test_a_pirate_ship_is_never_attacked(play, full):
-    """Nor walked past: every way from beside it lies in its reach."""
+    """On a small isle that is all in a pirate's reach, wherever one comes:
+    with nothing else to go up to, the hunt has no ground."""
     at(play, 53, 38)
     end, keys, _ = outing(play, full, ("pirate", 52, 38), order=hunt((53, 41)))
-    assert (end, keys) == (Failed("under fire"), [])
+    assert (end, keys) == (Failed("no ground"), [])
 
 
 @pytest.mark.parametrize("ship", ["pirate", "squid"])
@@ -475,17 +481,33 @@ def test_nor_is_one_met_that_stays_out_of_range(play, full):
     assert end == Done() and "space" not in keys and max(steps_off(*square) for square in squares) <= 8
 
 
-def test_with_nothing_in_sight_it_walks_a_round(play, full):
+TOWNS = (GATE, BRITAIN, YEW)
+
+
+def test_the_ground_is_out_of_every_pirates_reach(full):
+    """No water within three squares on any line. Britain's and the castle's
+    gates touch the sea; a few steps inland is out of reach, and all round Yew."""
+    assert not any(ashore(full, gate) for gate in (GATE, BRITAIN))
+    assert ashore(full, (46, 23)) and not ashore(full, (47, 22)) and ashore(full, (41, 18))
+    assert all(ashore(full, at) for at in ((30, 16), (34, 20), (38, 12), (34, 11)))
+
+
+def test_with_nothing_in_sight_it_walks_a_round_between_towns(play, full):
     """Never in place: every monster on Sosaria walks at the party, and one
-    that stands still meets only those with a clear way, all at once. North,
-    east, south and west of the gate, far out in range, and back again."""
+    that stands still meets only those with a clear way, all at once. Its
+    ground is the land near Lord British's castle, Britain and Yew that no
+    pirate can reach; it walks the edge of it north, east, south and west of
+    the three, never out of range of a town."""
     at(play, 44, 21)
-    end, keys, squares = outing(play, full)
+    order = Order("hunt", "gold", Spot(0, *GATE), places=everything().spots("town"))
+    end, keys, squares = outing(play, full, order=order)
     assert end == NOTHING and len(keys) == 150 and "space" not in keys
-    assert max(steps_off(*square) for square in squares) <= 8 and GATE not in squares
-    sides = [(x - GATE[0], y - GATE[1]) for x, y in squares if steps_off(x, y) >= 5]
-    assert {(dx > 0) - (dx < 0) for dx, dy in sides if abs(dx) >= abs(dy)} == {-1, 1}
-    assert {(dy > 0) - (dy < 0) for dx, dy in sides if abs(dy) >= abs(dx)} == {-1, 1}
+    assert all(min(steps_off(*square, gate=town) for town in TOWNS) <= 8 for square in squares)
+    assert not set(TOWNS) & set(squares)
+    on = squares[next(i for i, square in enumerate(squares) if ashore(full, square)):]
+    assert all(ashore(full, square) for square in on)  # once on its ground, it stays there
+    assert min(x for x, y in on) <= 28 and max(x for x, y in on) >= 47  # west of Yew, east of Britain's gate
+    assert min(y for x, y in on) <= 10 and max(y for x, y in on) >= 24
 
 
 def test_with_a_shooter_in_sight_the_round_keeps_out_of_its_reach(play, full):

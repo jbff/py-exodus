@@ -39,7 +39,7 @@ class Trip:
                 if does.does == "hunt":
                     break
                 if id(errand) not in orders:
-                    orders[id(errand)] = errand, order_for(errand, does, planner.tree)
+                    orders[id(errand)] = errand, order_for(errand, does, planner.tree, book)
                 hands.give(orders[id(errand)][1])
             before = alive(play), foods(play)
             answer = hands.step(play.sm)

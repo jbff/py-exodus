@@ -100,12 +100,12 @@ def test_the_closed_ways_are_never_chosen():
 
 def test_an_order_carries_the_trees_starving_line_and_spare():
     t = tree.load()
-    raising = Errand("pay_raise", "alive", GULCH, 10, amount=1)
-    order = order_for(raising, t.ways["pay_raise"], t)
+    raising, book = Errand("pay_raise", "alive", GULCH, 10, amount=1), everything()
+    order = order_for(raising, t.ways["pay_raise"], t, book)
     assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0,
-                         near_death=t.near_death)
+                         near_death=t.near_death, places=book.spots("healer"))
     rations = Errand("grocer", "rations", GULCH, 10, amount=100)
-    assert order_for(rations, t.ways["grocer"], t).spare == t.needs["rations"].spare == 10
+    assert order_for(rations, t.ways["grocer"], t, book).spare == t.needs["rations"].spare == 10
     assert t.starving == 25
     starving = next(e for e in t.emergencies if e.id == "starving")
     assert starving.off.at_least == t.starving and ("food", t.starving, "living") in [
@@ -113,10 +113,13 @@ def test_an_order_carries_the_trees_starving_line_and_spare():
     ]
 
 
-def test_a_hunt_is_given_at_the_towns_gate():
-    t = tree.load()
+def test_a_hunt_is_given_at_the_towns_gate_with_the_towns_the_book_knows():
+    """The other towns: those near share its ground (field_jobs.py)."""
+    t, book = tree.load(), everything()
     hunt = Errand("hunt", "experience", Spot(0, 45, 18), 10)
-    assert order_for(hunt, t.ways["hunt"], t).spot == Spot(0, 45, 18)
+    order = order_for(hunt, t.ways["hunt"], t, book)
+    assert order.spot == Spot(0, 45, 18) and order.places == book.spots("town")
+    assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
 
 
 # --- a new party ---------------------------------------------------------------
@@ -126,8 +129,9 @@ def test_a_hunt_is_given_at_the_towns_gate():
 def test_a_new_party_readies_its_gear_then_hunts(assets, seed):
     sm, _ = opening(assets, seed)
     player = Player(assets, everything())
+    given = gives(player)
     play(sm, player, 300)
-    assert ways(player)[:2] == ["ready", "hunt"], player.choices[:2]
+    assert [order.does for order, _ in given[:2]] == ["ready", "hunt"], player.choices[:2]
     assert player.choices[0].result == "done" and player.choices[0].turn == 0
     assert player.choices[0].view["kitted"] is False
     assert "hunting" in player.why().lower() or player.why()
@@ -444,9 +448,10 @@ def watch():
 
 @pytest.fixture(scope="module")
 def short_game(assets, watch):
+    """Any seed whose game reaches level 2 will do; it changes as play does."""
     said = []
-    args = watch.arguments(["--seed", "7", "--level", "2", "--headless"])
-    return watch.opening(7, args, assets, lambda sm, pressed: None, said.append), said
+    args = watch.arguments(["--seed", "12", "--level", "2", "--headless"])
+    return watch.opening(12, args, assets, lambda sm, pressed: None, said.append), said
 
 
 def test_a_short_game_ends_at_level_2(short_game):
@@ -522,7 +527,7 @@ def test_watching_writes_nothing_to_the_users_saves(tmp_path):
     env = {**os.environ, "HOME": str(home), "XDG_DATA_HOME": str(home / "data"),
            "PY_EXODUS_SAVE_DIR": str(saves), "TMPDIR": str(temp), "SDL_VIDEODRIVER": "dummy"}
     run = subprocess.run(
-        [sys.executable, str(WATCH), "--seed", "7", "--level", "2", "--headless"],
+        [sys.executable, str(WATCH), "--seed", "12", "--level", "2", "--headless"],
         env=env, capture_output=True, text=True, timeout=300,
     )  # fmt: skip
     assert run.returncode == 0, run.stderr
