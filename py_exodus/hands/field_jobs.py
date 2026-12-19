@@ -191,7 +191,7 @@ def _leg(
     round has no two squares to walk between."""
     if len(set().union(*legs)) < 2:
         return None
-    leg = order.memory.get("leg", 0)
+    leg = order.memory.get("leg", 0) % len(legs)  # a hunt saved before the round had these legs
     if here in legs[leg]:  # that leg walked: on to the next
         leg += 1
     order.memory["leg"] = next(k % len(legs) for k in range(leg, leg + len(legs)) if legs[k % len(legs)] - {here})
