@@ -139,6 +139,14 @@ HEALED = {
 #: in 1000) is scaled to it.
 #: A sale brought a mean 84 gold, but it stays at none: the View says that
 #: there is spare gear, not what it brings (see ESTIMATES).
+#: The hunt's outing at levels 1-4 in the table the planner reads: the steps
+#: from a hunt's start to its first fight, the walk there taken off, the
+#: median of those that ended in one (2,173 of 2,232 hunts), measured in
+#: Autoplay 2.0's own games (scripts/opening_figures.py, its ``done``, seeds
+#: 0-31 at 471209c). The hunt has no patience of its own (list B, 2026-12-19):
+#: its budget, a few times this, ends one where nothing comes. The band's
+#: gold a step stays as the recordings give it.
+HUNT_FIRST_FIGHT = {"steps": 48, "n": 2173}
 PAPER_OPENING = ("hunt", "town", "rest", "rest_heal", "cast_heal", "sell")
 OPENING = {
     "hunt": {"n": 4808, "steps": 67, "gold": 33, "food": -23, "hp": -24, "exp": 4, "poisoned": 38, "died": 27,
@@ -585,7 +593,9 @@ NOTE = (
     "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
     "a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk "
     "there from the start, so a ship or a moongate. travel: the steps added "
-    "for a place by sea and for each dungeon level."
+    "for a place by sea and for each dungeon level. from: ap2 marks the hunt "
+    "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
+    "(HUNT_FIRST_FIGHT in the script)."
 )
 OPENING_NOTE = (
     " from: opening marks a row measured in Autoplay 2.0's own games at "
@@ -615,6 +625,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "travel": TRAVEL,
         "paper": PAPER,
     }
+    data["do"]["hunt"][LABELS[0]] = {**HUNT_FIRST_FIGHT, "from": "ap2"}  # after the gold rates
     return data, "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
 
 
