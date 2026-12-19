@@ -25,12 +25,12 @@ def order_for(errand: Errand, way: Way, tree: Tree, book: Book) -> Order:
     """The errand's need and bar; the kind of place the way is done at names
     the shop, and the book's places of that kind go with it. A town's spot is
     a square of Sosaria at its gate, where the hunt's ground begins. The
-    tree's starving and near-death lines, the need's spare and the way's
-    stock go with every order."""
+    tree's starving line, the need's spare and the way's stock go with
+    every order."""
     need = tree.needs.get(errand.need)
     spare = need.spare if need else 0
     return Order(way.does, errand.need, errand.spot, errand.amount, way.spot or "", starving=tree.starving,
-                 spare=spare, near_death=tree.near_death, stock=way.stock or 0,
+                 spare=spare, stock=way.stock or 0,
                  places=book.spots(way.spot) if way.spot else ())
 
 

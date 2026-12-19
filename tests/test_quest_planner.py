@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from py_exodus.autoplay import batch, discovery, services
+from py_exodus.constants import Spell
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
@@ -16,6 +17,7 @@ from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
+from py_exodus.world.shots import SURFACE_MOST
 from tests.quest_helpers import discovery_book, everyone, outcome, play, view
 
 YEW = 4
@@ -1061,6 +1063,68 @@ def test_a_fight_that_failed_here_is_tried_again_elsewhere(p, full):
     p.over("failed", lane, full, 1)
     assert p.now(lane, full).emergency is None
     assert p.now(replace(lane, at=Spot(0, 30, 31)), full).way == "engage"
+
+
+def chest_in_sight(**kw):
+    """A chest in sight, on Sosaria out of every shot's reach."""
+    return everyone(view(signals=frozenset({"chest"}), at=Spot(0, 30, 30)), **kw)
+
+
+def test_a_chest_in_sight_is_opened_with_the_spell(p, full):
+    v = chest_in_sight(can_open=True, mp=5, max_mp=20)
+    e = p.now(v, full)
+    assert (e.way, e.emergency) == ("cast_open", "chest")
+
+
+def test_for_the_spell_the_party_rests_first(p, full):
+    """A pass with a named end: the spell's magic."""
+    v = chest_in_sight(can_open=True, mp=0, max_mp=20)
+    e = p.now(v, full)
+    assert (e.way, e.need, e.emergency, ways(p)) == ("rest", "open_mp", "chest", ["cast_open", "rest"])
+    assert e.amount == Spell.APPAR_UNEM.cost
+
+
+def test_never_a_rest_for_it_in_a_shots_reach(p, full):
+    v = replace(chest_in_sight(can_open=True, mp=0, max_mp=20), signals=frozenset({"chest", "in_reach"}))
+    p.now(v, full)
+    assert ways(p) == ["cast_open", "rest", "step_out"]
+
+
+@pytest.mark.parametrize("hp, opened", [(86, True), (85, False)])
+def test_by_hand_only_with_no_caster_and_no_member_a_bomb_can_kill(p, full, hp, opened):
+    """A bomb takes up to 85 from every living member (the game's)."""
+    v = chest_in_sight(bomb_proof=hp > SURFACE_MOST)
+    e = p.now(v, full)
+    assert SURFACE_MOST == 85 and (e.way == "open_by_hand") == opened
+    if not opened:
+        assert e.emergency is None  # not opened, and nothing waits for it
+
+
+def test_never_by_hand_while_someone_living_can_cast_it(p, full):
+    v = chest_in_sight(bomb_proof=True)
+    v = replace(v, members=(replace(v.members[0], can_open=True, max_mp=20), *v.members[1:]))
+    assert p.now(v, full).way != "open_by_hand"
+    dead = replace(v, members=(replace(v.members[0], alive=False), *v.members[1:]))
+    assert p.now(dead, full).way != "cast_open"
+
+
+def test_a_shooter_in_sight_comes_before_a_chest(p, full):
+    v = replace(chest_in_sight(can_open=True, mp=5, max_mp=20), signals=frozenset({"chest", "shooter"}))
+    assert p.now(v, full).emergency == "shooter"
+
+
+def test_a_chest_spell_that_failed_is_cast_again(p, full):
+    """One time in four the spell fails and the chest stays: the same need
+    is met again, the cast or a rest for it, with nothing counted."""
+    v = chest_in_sight(can_open=True, mp=10, max_mp=20)
+    assert p.now(v, full).way == "cast_open"
+    v = everyone(v, mp=5)
+    p.over("done", v, full, 1)
+    assert p.now(v, full).way == "cast_open"
+    v = everyone(v, mp=0)
+    p.over("done", v, full, 1)
+    p.now(v, full)
+    assert ways(p) == ["cast_open", "rest"]
 
 
 def test_emergencies_do_not_take_turns(p, full):

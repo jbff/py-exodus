@@ -329,10 +329,11 @@ def test_the_gear_bought_is_the_cheapest_there_is(t):
 def test_emergencies_in_the_specs_order(t):
     """Poison first, as it takes 1 HP a turn and hunger 5 every 10; then food
     before wounds: starving before dying (the user, 2026-12-18). A shooter in
-    sight is fought below every emergency, above every errand."""
+    sight is fought below every emergency, above every errand; a chest in
+    sight is opened below that (round 4)."""
     assert [e.id for e in t.emergencies] == [
         "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
-        "dying", "dying_in_castle", "no_light", "death", "shooter",
+        "dying", "dying_in_castle", "no_light", "death", "shooter", "chest",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", 25, "living") == t.needs["not_dying"].test
@@ -448,7 +449,10 @@ def _reach(t, v, book, need, path=()):
 
 
 def _nothing_to_share(t, v, need):
-    """The one need whose way is closed just because it is met."""
+    """The one need whose way is closed just because it is met; and a chest,
+    left by a party with no caster that a bomb could kill someone of."""
+    if need.id == "opened":
+        return not measure(v, t.needs["bomb_proof"].test)
     return need.id == "shared" and measure(v, need.test)
 
 
@@ -469,7 +473,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle")
+            closed = ("body", "uneven_food", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -790,3 +794,19 @@ def test_a_shooter_in_sight_is_fought_with_nothing_packed(t):
     way is the signal's own check (field_jobs.to_a_shooter), so the fight
     asks for nothing more."""
     assert t.ways["engage"].pack == () and t.ways["engage"].needs == ()
+
+
+def test_a_chest_in_sight_is_opened_by_the_spell_else_by_hand(t):
+    """User decisions 2026-12-18. The chest spell when someone living can
+    cast it, a rest for its magic first if need be (the rests' own packs keep
+    it out of every shot's reach); by hand only when nobody living ever can,
+    and only when a bomb can kill nobody. Its magic is the game's."""
+    chest = next(e for e in t.emergencies if e.id == "chest")
+    assert (chest.signal, chest.need, chest.ways) == ("chest", "opened", ())
+    assert t.needs["opened"].ways == ("cast_open", "open_by_hand")
+    assert t.ways["cast_open"].needs == (Ask("can_open"),) and t.ways["cast_open"].pack == (Ask("open_mp"),)
+    assert t.needs["open_mp"].test == Test("open_mp", Spell.APPAR_UNEM.cost, "any")
+    assert t.needs["open_mp"].ways == ("rest", "rest_town")
+    assert Ask("out_of_reach") in t.ways["rest"].pack
+    assert t.ways["open_by_hand"].needs == (Ask("no_chest_spell"), Ask("bomb_proof"))
+    assert t.ways["open_by_hand"].pack == ()

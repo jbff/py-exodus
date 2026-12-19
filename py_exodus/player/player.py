@@ -4,8 +4,7 @@ is on, gives the hands its order, and tells the planner how the order ended.
 Its rules, and there are no others:
 
 - The planner is asked when an order has ended, and at every look on a map
-  while one is running: only an emergency changes the answer. An order given
-  for an emergency leaves the chests of the last fight.
+  while one is running: only an emergency changes the answer.
 - An errand taken up again gets its order back, memory and all, if the party
   is on the map where it last was.
 - "In the way" and "no headway" are ordered again up to ``AGAIN`` times
@@ -148,7 +147,7 @@ class Player:
 
     def _give(self, out: _Out) -> None:
         self._now = out
-        self.hands.give(out.order, leave_chests=out.errand.emergency is not None)
+        self.hands.give(out.order)
 
     def _ended(self, answer: Done | Failed, sm: Any) -> None:
         out = self._now

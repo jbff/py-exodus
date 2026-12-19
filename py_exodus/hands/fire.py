@@ -25,10 +25,8 @@ from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Figure, Sight
 from py_exodus.world.field_of_view import SIGHT_BLOCKERS
 from py_exodus.world.monster_step import step, terrain_ok
-from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, SURFACE_HITS
+from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, SURFACE_HITS, SURFACE_MOST
 
-#: The most a shot takes from each living member (the C64 bomb).
-SHOT_MOST = max(SURFACE_HITS)
 #: What a square in reach costs a walk: a step for each hit point a member
 #: may expect to lose there, a turn's shot on average (hit points as steps).
 SHOT_COST = round(sum(SURFACE_HITS) / ROLLS * FIRES / ROLLS)
@@ -39,7 +37,7 @@ def kills(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -
     a turn for each square of it in reach, a hit on the turns a shooter fires,
     each the most a shot takes."""
     turns = sum(in_reach(sight, at, chart) for at in route)
-    worst = -(-turns * FIRES // ROLLS) * SHOT_MOST  # the hits, rounded up
+    worst = -(-turns * FIRES // ROLLS) * SURFACE_MOST  # the hits, rounded up
     return any(m.hp <= worst for m in sight.living.values())
 
 

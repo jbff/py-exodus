@@ -4,7 +4,7 @@ going in, and giving up on what the game refuses.
 from __future__ import annotations
 
 from collections.abc import Collection
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
 from py_exodus.hands.answers import Do, Done, Failed
@@ -19,7 +19,7 @@ TRIES = 2  # at what the game may refuse without a word the hands can see
 class Order:
     """What the planner wants done. ``memory`` is the job's own: what it must
     remember and can't see, as plain data, so it can be saved at any time.
-    The hands note there that it has ``fought``. ``starving``, ``near_death``,
+    The hands note there that it has ``fought``. ``starving``,
     ``spare`` and ``stock`` are the quest tree's, for the jobs that need
     them."""
 
@@ -31,7 +31,6 @@ class Order:
     memory: dict[str, Any] = field(default_factory=dict)
     starving: int = 0  # food each: under it the living starve
     spare: int = 0  # percent bought beyond the amount, to be eaten on the way
-    near_death: int = 0  # percent of a member's HP: under it they are near death
     stock: int = 0  # what each is stocked up to, when the shop is visited anyway
     #: The places the planner knows of the kind the order is done at: the
     #: hunt shares its ground with the towns near its own.
@@ -42,8 +41,10 @@ class Order:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Order:
+        """What an order no longer has is dropped."""
         places = tuple(Spot(*p) for p in data.get("places", ()))
-        return cls(**{**data, "spot": data["spot"] and Spot(*data["spot"]), "places": places})
+        kept = {k: v for k, v in data.items() if k in {f.name for f in fields(cls)}}
+        return cls(**{**kept, "spot": data["spot"] and Spot(*data["spot"]), "places": places})
 
 
 @dataclass(frozen=True)

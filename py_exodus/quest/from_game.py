@@ -29,6 +29,7 @@ from py_exodus.entities.stat_targets import (
     SECOND_STR,
 )
 from py_exodus.quest.view import CARDS, Member, Spot, View, kept
+from py_exodus.world.shots import SURFACE_MOST
 
 # Card and mark slots in a Character, in the game's own order.
 _CARD_SLOTS = ("death", "sol", "moons", "love")  # cards[0..3]
@@ -90,6 +91,8 @@ def _member(c: Any) -> Member:
         can_heal=_can(c, Spell.SANCTU),
         can_cure=_can(c, Spell.ALCORT),
         can_raise=_can(c, Spell.SURMANDUM),
+        can_open=_can(c, Spell.APPAR_UNEM),
+        bomb_proof=not c.is_disabled() and int(c.hp) > SURFACE_MOST,
         marks=frozenset(n for n, v in zip(_MARK_SLOTS, c.marks) if v),
         exotics=exotics,
         stats_short=sum(stats_short(c).values()),

@@ -15,7 +15,7 @@ MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
 SMITHS = ("weapons", "armour")  # by the kind of their shop
 #: What the party can notice happening to it (``View.signals``).
-SIGNALS = ("shooter", "in_reach", "shut_in", "dark")
+SIGNALS = ("shooter", "chest", "in_reach", "shut_in", "dark")
 
 DUNGEONS = range(14, 21)  # their maps
 
@@ -46,6 +46,8 @@ class Member:
     can_heal: bool = False
     can_cure: bool = False
     can_raise: bool = False
+    can_open: bool = False  # can cast the chest spell, APPAR UNEM, once rested
+    bomb_proof: bool = False  # alive, with more HP than a chest's bomb on Sosaria takes at most
     marks: frozenset[str] = frozenset()
     exotics: bool = False
     stats_short: int = 0
@@ -124,6 +126,10 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "heal_mp": lambda m, n: _able(m, m.can_heal),
     "cure_mp": lambda m, n: _able(m, m.can_cure),
     "raise_mp": lambda m, n: _able(m, m.can_raise),
+    "can_open": lambda m, n: int(m.alive and m.can_open),
+    "open_mp": lambda m, n: _able(m, m.can_open),
+    "no_chest_spell": lambda m, n: int(not m.can_open),
+    "bomb_proof": lambda m, n: int(m.bomb_proof),
     "healers_mp": _healers_mp,
     "mp_pct": lambda m, n: _pct(m.mp, m.max_mp),
 }
@@ -182,6 +188,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "sold_out": lambda v, n: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.
     "out_of_reach": lambda v, n: int("in_reach" not in v.signals),
+    "opened": lambda v, n: int("chest" not in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }
 

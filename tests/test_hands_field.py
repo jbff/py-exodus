@@ -249,7 +249,7 @@ def test_a_spell_without_effect(play, full, monkeypatch, need, states):
 
 def test_the_spells_are_the_games():
     names = {("hp", "c"): Spell.SANCTU, ("hp", "k"): Spell.SANCTU_MANI, ("cured", "h"): Spell.ALCORT,
-             ("alive", "n"): Spell.SURMANDUM}
+             ("alive", "n"): Spell.SURMANDUM, ("opened", "b"): Spell.APPAR_UNEM}
     table = {(need, s.letter): s.cost for need, spells in SPELLS.items() for s in spells}
     assert table == {key: spell.cost for key, spell in names.items()}
     assert all(s.code.lower() == letter and s.spell_type == "cleric" for (_, letter), s in names.items())
@@ -400,11 +400,11 @@ def steps_off(x, y, gate=GATE):
     return abs(x - gate[0]) + abs(y - gate[1])
 
 
-def test_one_beside_the_party_is_attacked_and_its_chest_fetched(play, full):
+def test_one_beside_the_party_is_attacked_and_its_chest_left_to_the_planner(play, full):
     at(play, 44, 21)
     end, keys, _ = outing(play, full, ("orc", 44, 22))
-    assert end == Done() and not play.screen.creatures and not play.party.dynamic_objects
-    assert keys == ["a", "down", "down", "g", str(THIEF + 1)]
+    assert end == Done() and not play.screen.creatures and lying(play)
+    assert keys == ["a", "down"]
 
 
 def test_one_in_sight_is_met(play, full):
@@ -643,3 +643,77 @@ def test_nobody_to_fight(play, full):
     at(play, 44, 21)
     end, keys, _ = outing(play, full, order=Order("engage", "shooter", None))
     assert (end, keys) == (Failed("nobody to fight"), [])
+
+
+# --- opening a chest ---------------------------------------------------------
+
+
+def chests(play, *squares):
+    play.party.dynamic_objects[:] = [{"tile": "chest", "x": x, "y": y} for x, y in squares]
+
+
+def lying(play):
+    return {(o["x"], o["y"]) for o in play.party.dynamic_objects if o.get("tile") == "chest"}
+
+
+class Rolls:
+    """The spell's own roll, fixed: 0 fails it (one time in four)."""
+
+    def __init__(self, roll):
+        self.roll = roll
+
+    def randrange(self, n):
+        return self.roll
+
+
+@pytest.mark.parametrize("roll, left", [(1, set()), (0, {(42, 21)})])
+def test_the_spell_on_the_nearest_chest_once(play, full, monkeypatch, roll, left):
+    """Two steps west, then C, the caster, B: one cast, whatever came of it.
+    A failed one leaves the chest, for the planner to order again."""
+    at(play, 44, 21)
+    chests(play, (42, 21), (47, 21))
+    magic_of(play, PALADIN, 0)
+    magic_of(play, CLERIC, 20)
+    monkeypatch.setattr(magic, "random", Rolls(roll))
+    end, keys, _ = outing(play, full, order=Order("open_cast", "opened", None))
+    assert end == Done() and keys == ["left", "left", "c", str(CLERIC + 1), "b"]
+    assert lying(play) == left | {(47, 21)} and play.screen.text_log.lines.count("APPAR UNEM") == 1
+
+
+def test_no_spell_without_its_magic(play, full):
+    at(play, 44, 21)
+    chests(play, (42, 21))
+    magic_of(play, PALADIN, 0)
+    magic_of(play, CLERIC, Spell.APPAR_UNEM.cost - 1)
+    assert outing(play, full, order=Order("open_cast", "opened", None))[:2] == (NO_MAGIC, [])
+
+
+@pytest.mark.parametrize("dead, dexterity, opener", [
+    ((), 99, THIEF),  # the Thief's bonus is more than any dexterity
+    ((THIEF,), 99, CLERIC),
+    ((THIEF,), 0, PALADIN),  # of the others, the most dexterous
+])
+def test_by_hand_by_who_best_dodges_a_trap(play, full, monkeypatch, dead, dexterity, opener):
+    """The game's own measure, world/chests.disarm_factor."""
+    at(play, 44, 21)
+    chests(play, (44, 22))
+    struck(play, *(Status.DEAD if i in dead else Status.GOOD for i in range(4)))
+    member(play, CLERIC).character.dexterity = dexterity
+    end, keys, _ = outing(play, full, order=Order("open_hand", "opened", None))
+    assert end == Done() and keys == ["down", "g", str(opener + 1)] and not lying(play)
+
+
+def test_a_chest_in_a_town_is_the_towns(play, full):
+    screen = castle(play)
+    screen.game_map.set_tile(33, 17, play.asset_mgr.tile_defs_by_name["chest"])
+    assert run(play, ordered(full, Order("open_hand", "opened", None))) == (Done(), [])
+
+
+def test_no_chest_through_shots_that_could_kill(play, full):
+    """The chest lies in the pirate's reach, and a member at 80 could die
+    of the shots on the way: the same check as the way to a shooter."""
+    at(play, 54, 41)
+    chests(play, (52, 41))
+    end, keys, _ = outing(play, full, ("pirate", 51, 41), order=Order("open_hand", "opened", None),
+                          before_each=health(play, 150, 150, 80, 150))
+    assert (end, keys) == (Done(), []) and lying(play) == {(52, 41)}

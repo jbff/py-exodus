@@ -19,10 +19,10 @@
 | The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `rations_to_buy`; the percent is a need's spare in the tree | hands/town_jobs, quest/sim |
 | How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, hands/shops |
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
-| The near-death line | quest_tree.json "near_death" | the tree's bars, Order.near_death (hands), scripts/watch_ap2 |
+| The near-death line | quest_tree.json "near_death" | the tree's bars, scripts/watch_ap2 |
 | Food for a full party at the starving line | `quest/tree.load`: the bar "starving_all", starving × MAX_PARTY_MEMBERS | the tree's rations need |
 | Members in a party | `constants.MAX_PARTY_MEMBERS` | entities/party, quest/tree |
-| A spell's magic | `constants.Spell` | quest/tree (bars sanctu, alcort, surmandum, two_heals), hands/field_jobs, quest/sim |
+| A spell's magic | `constants.Spell` | quest/tree (bars sanctu, alcort, surmandum, appar_unem, two_heals), hands/field_jobs, quest/sim |
 | What the healing prayers heal, least and most | `combat/magic.SANCTU_HEAL`, `SANCTU_MANI_HEAL` | the spells, hands/field_jobs (the small heal), quest/sim |
 | A bribe | `special_commands.BRIBE` | do_bribe, hands/town_jobs, quest/sim, quest/tree (bar bribe), autoplay/discovery |
 | The top level | `constants.TOP_LEVEL` | entities/character, quest/tree (bar top_level), autoplay/planner |
@@ -42,8 +42,9 @@
 | The hunt's range, link, legs and rim | `world/grounds.RANGE`, `LINK`, `LEGS`, `RIM` | hands/field_jobs |
 | Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), the roll and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `ROLLS`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), world/grounds, scripts/watch_ap2 |
 | A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from) |
-| What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_MOST`, `SHOT_COST`) |
-| The most a shot hurts | `hands/fire.SHOT_MOST`, the most of SURFACE_HITS | hands/fire (kills: may the party fight a shooter in sight) |
+| What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_COST`) |
+| The most a hit takes on Sosaria: a shot, or a chest's bomb | `world/shots.SURFACE_MOST`, the most of SURFACE_HITS | hands/fire (kills: may the party walk up to a shooter or a chest in sight), quest/from_game (bomb_proof: may a chest be opened by hand) |
+| How well a member dodges a chest's trap | `world/chests.disarm_factor` | the game, hands/eyes (Member.disarm: who opens a chest by hand) |
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST` | hands/route (and so hands/go, the hunt and the fight) |
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
@@ -66,7 +67,6 @@ These equal a listed value's number or name by chance. Each means something else
 | 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | the rim |
 | 3 | `quest/sim.TOP` | dungeon levels of "unsearched" | a shot's reach |
 | 3 | `player/player.AGAIN` | times an errand is ordered again | a shot's reach |
-| 3 | `hands/hands.CHEST_STEPS` | how far a fight's chest is fetched | a shot's reach |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |

@@ -290,7 +290,7 @@ they wait for the user (list near the end).
 | Spare gear goes to whoever can use it better (stage 3, 2) | Built in the hands' gear (5a3b97d) and the tree's need `kitted` |
 | The bow is the best weapon (stage 3, 3) | Built (5a3b97d). Buying a bow for the holder of the Exotic waits for stage 6 |
 | A bribe from one purse (stage 3, 4) | Built: the tree's need `purse` |
-| Who opens a dropped chest (decided, 2) | Built: the best trap-avoider not near death, or the chest waits (46eb726). APPAR UNEM is not built: see "Chests" below |
+| Who opens a dropped chest (decided, 2) | Rebuilt in stage 3 round 4: a chest in sight on Sosaria is the signal `chest`, an emergency below `shooter`. APPAR UNEM when a living member can cast it (a rest for its magic first); by hand, by the highest disarm_factor, only when nobody living ever can and nobody living could die of a bomb; otherwise left. The hands no longer fetch a fight's chests |
 | Squares under fire (decided, 1) | Built: they count ten in a route, the hunt and Go never step into them and fail "under fire" if that is the only way, and a pirate hidden behind a forest is judged from the map (869cde7, db8949c, e60d7ae) |
 | Whether to dodge, run or fight | `step_out` built; `move_on`, `engage` and the whole `pinned` emergency are still closed. That is the first finding below |
 | Resting and casting, 70 and 85 percent | Casting built (cde4608). Two rests, outside and in a town, the planner chooses (6e5d7b5) |

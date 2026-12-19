@@ -18,6 +18,7 @@ from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.town import TownScreen
+from py_exodus.world.chests import disarm_factor
 from py_exodus.world.dungeon import DUNGEON_MONSTERS
 from py_exodus.world.field_of_view import in_sight
 
@@ -77,6 +78,9 @@ class Member:
     # Spells by their letters, whatever they cost: from the manual too.
     books: str  # "w", "c" or "wc"
     prayers: str  # those of the Cleric's book that their class may cast
+    #: A chest's trap is dodged on a roll of 0-255 under it: DEX and the
+    #: class, from Ztats and the manual (world/chests.disarm_factor).
+    disarm: int
 
 
 @dataclass(frozen=True)
@@ -264,4 +268,5 @@ def _member(m: Any) -> Member:
         may_wear=_letters(ArmorType, (a for a in ArmorType if can_wear(m.profession, a))),
         books="".join(book[0] for book in get_castable_spell_types(m.profession)),
         prayers="".join(s.code.lower() for s in Spell if s.spell_type == "cleric" and s.can_cast(m.profession)),
+        disarm=disarm_factor(m),
     )

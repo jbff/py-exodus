@@ -65,12 +65,12 @@ def play(sm, player, keys, trouble=lambda sight: None, limit=None):
 
 
 def gives(player):
-    """Every order the hands are given, and whether it leaves the chests."""
+    """Every order the hands are given."""
     given, give = [], player.hands.give
 
-    def logged(order, *, leave_chests=False):
-        given.append((order, leave_chests))
-        give(order, leave_chests=leave_chests)
+    def logged(order):
+        given.append(order)
+        give(order)
 
     player.hands.give = logged
     return given
@@ -103,7 +103,7 @@ def test_an_order_carries_the_trees_starving_line_and_spare():
     raising, book = Errand("pay_raise", "alive", GULCH, 10, amount=1), everything()
     order = order_for(raising, t.ways["pay_raise"], t, book)
     assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0,
-                         near_death=t.near_death, places=book.spots("healer"))
+                         places=book.spots("healer"))
     rations = Errand("grocer", "rations", GULCH, 10, amount=100)
     assert order_for(rations, t.ways["grocer"], t, book).spare == t.needs["rations"].spare == 10
     assert t.starving == 25
@@ -132,8 +132,8 @@ def test_a_new_party_readies_its_gear_then_buys_better_weapons(assets, seed):
     player = Player(assets, everything())
     given = gives(player)
     play(sm, player, 300)
-    assert [order.does for order, _ in given[:2]] == ["ready", "buy"], player.choices[:2]
-    assert (given[1][0].shop, given[1][0].need) == ("weapons", "outfitted:weapons")
+    assert [order.does for order in given[:2]] == ["ready", "buy"], player.choices[:2]
+    assert (given[1].shop, given[1].need) == ("weapons", "outfitted:weapons")
     assert player.choices[0].result == "done" and player.choices[0].turn == 0
     assert player.choices[0].view["kitted"] is False
     assert "hunting" in player.why().lower() or player.why()
@@ -241,9 +241,9 @@ def test_an_emergency_at_the_smiths_and_the_errand_is_gone_back_to(assets, when)
     play(game.sm, player, 400, when(game, struck), limit=20000)
     assert struck and ways(player)[:2] == ["cast_cure", "buy_weapons"], player.choices
     assert [c.result for c in player.choices[:2]] == ["done", "done"]
-    buy = given[0][0]
-    assert buy.does == "buy" and given[1][0].does == "cast" and given[1][1] is True  # leaves the chests
-    assert given[2][0] is buy and given[0][1] is False  # its order back, memory and all
+    buy = given[0]
+    assert buy.does == "buy" and given[1].does == "cast"
+    assert given[2] is buy  # its order back, memory and all
     assert game.party.members[3].character.weapon != WeaponType.NONE
 
 
@@ -266,7 +266,7 @@ def test_poison_behind_a_door_and_the_food_is_gone_back_to(assets):
 
     play(game.sm, player, 400, trouble, limit=20000)
     assert struck and ways(player)[:2] == ["cast_cure", "grocer"], player.choices
-    assert given[2][0] is given[0][0] and given[0][1] is True  # the grocer for starving: an emergency too
+    assert given[2] is given[0]  # the grocer for starving: an emergency too
     assert [c.result for c in player.choices[:2]] == ["done", "done"]
 
 
@@ -307,7 +307,7 @@ class Barred:
     def __init__(self, why):
         self.why, self.given = why, []
 
-    def give(self, order, *, leave_chests=False):
+    def give(self, order):
         self.given.append(order)
 
     def step(self, sm):
@@ -716,3 +716,34 @@ def test_watching_keeps_the_window_unless_headless(tmp_path):
     told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True, timeout=120)
     assert told.returncode == 0, told.stderr
     assert told.stdout.strip().splitlines()[-1] == "None"
+
+
+def _chest_by(assets, mp):
+    """A new party beside Lord British's castle, a chest two squares off and
+    no monster about; each member with ``mp`` magic, if they have a pool."""
+    sm, party = opening(assets, 3)
+    screen = sm.current_screen
+    screen.random_encounters_enabled = False
+    screen._spawn_wandering_creature = lambda: None
+    screen.creatures = []
+    party.dynamic_objects[:] = [{"tile": "chest", "x": party.x - 2, "y": party.y}]
+    for m in party.members:
+        m.mp = min(mp, m.max_mp)
+        m.character.weapons.clear()  # nothing to ready first
+        m.character.armors.clear()
+    return sm, party
+
+
+@pytest.mark.parametrize("mp", [99, 0])
+def test_a_chest_in_sight_is_opened_with_the_spell(assets, mp):
+    """With no magic, a rest for the spell's comes first: a pass with a named end."""
+    sm, party = _chest_by(assets, mp)
+    player = Player(assets, everything())
+    assert "chest" in player._view(sm, look(sm)).signals
+    keys = []
+    for _ in range(40):
+        keys += play(sm, player, 10)
+        if not party.dynamic_objects:
+            break
+    assert not party.dynamic_objects and "b" in keys and "g" not in keys
+    assert set(ways(player)) <= {"rest", "cast_open"} and ("rest" in ways(player)) == (mp == 0)

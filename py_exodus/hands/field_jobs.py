@@ -1,5 +1,6 @@
 """The jobs done out of doors or wherever the party is: casting, resting,
-hunting, stepping out of a shot's reach to rest, and fighting a shooter."""
+hunting, stepping out of a shot's reach to rest, fighting a shooter and
+opening a chest."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -37,6 +38,9 @@ class Prayer:
         return self.spell.cost
 
 
+#: The chest spell: it opens the chest under the caster with no trap, and
+#: fails one time in four, its magic spent and the chest left.
+CHEST_SPELL = Prayer(Spell.APPAR_UNEM, lambda m, _: 0)
 
 #: By need; of two that would do, the first is cast. The big heal, dear for what
 #: it gives, is for those who lack more than the small one can give.
@@ -47,6 +51,7 @@ SPELLS = {
     ),
     "cured": (Prayer(Spell.ALCORT, lambda m, _: m.status == "poisoned"),),
     "alive": (Prayer(Spell.SURMANDUM, lambda m, _: m.status == "dead"),),
+    "opened": (CHEST_SPELL,),  # cast on no member: open_cast
 }
 
 
@@ -127,6 +132,7 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
     "heal_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "hp")),
     "cure_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "cured")),
     "raise_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "alive")),
+    "open_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "opened")),
     # A small pool need only be full.
     "healers_mp": lambda living, mp: all(m.mp >= min(mp, m.max_mp) for m in _casters(living, "hp")),
 }
@@ -243,6 +249,18 @@ def to_a_shooter(sight: Sight, chart: Chart) -> Route | None:
         at for x, y in _shooters(sight) for dx, dy in KEYS
         if chart.open_to(SOSARIA, *(at := chart.on_map(SOSARIA, x + dx, y + dy)), craft)
     }  # fmt: skip
+    return _unhurt(sight, chart, goals)
+
+
+def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
+    """The cheapest way onto a chest lying on Sosaria in sight, if the shots
+    on it kill nobody. A chest in a town is the town's."""
+    chests = {at for at, name in sight.seen.items() if name == "chest"} if sight.place == "surface" else set()
+    return _unhurt(sight, chart, chests)
+
+
+def _unhurt(sight: Sight, chart: Chart, goals: set[Square]) -> Route | None:
+    """The cheapest way to one of ``goals``, if the shots on it kill nobody."""
     if (sight.x, sight.y) in goals:
         return Route((), 0)
     route = goals and find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, fire=under_fire(sight, chart))
@@ -251,3 +269,38 @@ def to_a_shooter(sight: Sight, chart: Chart) -> Route | None:
 
 def _shooters(sight: Sight) -> set[Square]:
     return {(f.x, f.y) for f in sight.figures if f.name in SHOOTERS} if sight.map_id == SOSARIA else set()
+
+
+_OPEN = "open"  # the trial of the one try at a chest
+
+
+def open_cast(order: Order, sight: Sight, chart: Chart) -> Next:
+    """APPAR UNEM on the nearest chest it can reach (``to_a_chest``), cast
+    by whoever has the most magic of those who can cast it now."""
+    caster = _caster(sight, CHEST_SPELL)
+    if caster is None:
+        return _open(order, sight, chart, Failed("no magic"))
+    book = (("cast:discipline", "c"),) if len(sight.members[caster - 1].books) > 1 else ()
+    asked = ("cast:member", str(caster)), *book, ("cast:letter", CHEST_SPELL.letter)
+    return _open(order, sight, chart, Do("c", asked, _OPEN))
+
+
+def open_hand(order: Order, sight: Sight, chart: Chart) -> Next:
+    """G on the nearest chest it can reach, by the living member best at
+    dodging its trap (``Member.disarm``)."""
+    opener = max(sight.living, key=lambda i: sight.living[i].disarm, default=None)
+    opening = Do("g", (("get:member", str(opener)),), _OPEN) if opener else Failed("over")
+    return _open(order, sight, chart, opening)
+
+
+def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Next:
+    """One try at a chest: then it is done, whatever came of it, and the
+    planner looks again. Done too when no chest in sight can be reached."""
+    if order.memory.get("tries", {}).get(_OPEN):
+        return Done()
+    route = to_a_chest(sight, chart)
+    if route is None:
+        return Done()
+    if isinstance(opening, Failed) or not route.squares:
+        return opening
+    return Walk(SOSARIA, route.squares[-1:])

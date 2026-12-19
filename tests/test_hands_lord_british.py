@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-from py_exodus.constants import Profession, Status, Transport
+from py_exodus.constants import Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.hands.answers import Done, Failed, Press, Wait
 from py_exodus.hands.chart import BESIDE, SIZE, SOSARIA, Chart
@@ -14,7 +14,6 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Order
 from py_exodus.hands.route import find
-from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot
 from py_exodus.screens.book import BookScreen
 from py_exodus.screens.overworld import OverworldScreen
@@ -428,114 +427,16 @@ def open_question(play):
     return {None: "", "talk:member": "t", "talk:direction": "t1"}[look(play.sm).question]
 
 
-def after_a_fight(play, hands, *chests):
-    """To the job's end, after a fight that dropped chests at these squares."""
-    hands.step(play.sm)
-    play.enter_combat("orc", monster_count=1, context_map_id=BRITISH)  # it drops none of its own
-    play.party.dynamic_objects += [{"tile": "chest", "x": x, "y": y} for x, y in chests]
-    return run(play, hands)
-
-
-def test_a_chest_the_fight_dropped_is_fetched(play, full):
-    play.party.x, play.party.y = 45, 21
-    end, keys = after_a_fight(play, ordered(full), (44, 21), (43, 20))
-    assert end == Done() and play.party.dynamic_objects == []
-    assert keys.count("g") == 2 and keys.index("e") > keys.index("g")
-
-
-@pytest.mark.parametrize("thief, dead, opener", [
-    (3, [], "4"), (1, [], "2"),  # a Thief, though another has more dexterity
-    (None, [], "4"), (3, [3], "1"), (None, [3, 0], "2"),  # else the highest dexterity; of two, the first
-])
-def test_who_opens_a_chest(play, full, thief, dead, opener):
-    play.party.x, play.party.y = 45, 21
-    for i, m in enumerate(play.party.members):
-        m.character.profession = Profession.THIEF if i == thief else Profession.FIGHTER
-        if i in dead:
-            m.character.status, m.hp = Status.DEAD, 0
-    end, keys = after_a_fight(play, ordered(full), (44, 21))
-    assert end == Done() and keys[keys.index("g") + 1] == opener
-
-
-@pytest.mark.parametrize("hp, opener", [
-    ((150, 150, 150, 30), "3"),  # the Thief is near death: the most dexterous of the others
-    ((30, 150, 30, 30), "2"),
-    ((30, 30, 30, 30), None),  # everyone is: the chest waits
-])
-def test_nobody_near_death_opens_a_chest(play, full, hp, opener):
-    """Near death is the tree's line, under a quarter of the HP; a trap
-    would kill. The chest is not opened, and stays where it fell."""
-    play.party.x, play.party.y = 45, 21
-    for i, (m, points) in enumerate(zip(play.party.members, hp)):
-        m.character.profession = Profession.THIEF if i == 3 else Profession.FIGHTER
-        m.character.dexterity = (10, 20, 30, 40)[i]
-        m.max_hp, m.hp = 150, points
-    hands = Hands(full)
-    hands.give(Order("see_lord_british", "level", SPOT, near_death=load().near_death))
-    end, keys = after_a_fight(play, hands, (44, 21))
-    assert end == Done() and load().near_death == 25
-    if opener:
-        assert keys[keys.index("g") + 1] == opener and not play.party.dynamic_objects
-    else:
-        assert "g" not in keys and {"tile": "chest", "x": 44, "y": 21} in play.party.dynamic_objects
-
-
-def test_not_one_far_off_or_seen_before(play, full):
-    play.party.x, play.party.y = 45, 21
-    old = {"tile": "chest", "x": 44, "y": 21}
-    play.party.dynamic_objects = [old]
-    end, keys = after_a_fight(play, ordered(full), (41, 20))
-    assert end == Done() and "g" not in keys and old in play.party.dynamic_objects
-
-
-def test_nor_one_close_by_with_a_long_way_to_it(play, full):
-    """Two squares off and twelve steps to walk."""
-    play.party.x, play.party.y = 9, 16
-    end, keys = after_a_fight(play, ordered(full), (9, 18))
-    assert end == Done() and "g" not in keys
-
-
-@pytest.mark.parametrize("odd", [lambda screen: None, riddle])
-def test_a_chest_that_cannot_be_had_is_left(play, full, monkeypatch, odd):
-    monkeypatch.setattr(OverworldScreen, "_get_chest", odd)
-    play.party.x, play.party.y = 45, 21
-    end, keys = after_a_fight(play, ordered(full), (44, 21))
-    assert end == Done() and levels(play) == [2, 2, 2, 2] and keys.count("g") == 1
-
-
-@pytest.mark.parametrize("leave", [False, True])
-def test_a_new_order_leaves_the_chest_only_when_told_to(play, full, leave):
-    """As an emergency's order does."""
+def test_no_order_but_a_chests_opens_a_chest(play, full):
+    """A chest is the planner's to order opened (the chest signal), never
+    the hands' on the way: not one the fight just dropped beside the party."""
     play.party.x, play.party.y = 45, 21
     hands = ordered(full)
     hands.step(play.sm)
     play.enter_combat("orc", monster_count=1, context_map_id=BRITISH)
-    play.party.dynamic_objects.append({"tile": "chest", "x": 43, "y": 20})
-    while not hands._dropped:
-        hands.step(play.sm)
-        play.sm.update(1 / 60)
-    hands.give(Order("see_lord_british", "level", SPOT), leave_chests=leave)
+    play.party.dynamic_objects.append({"tile": "chest", "x": 44, "y": 21})
     end, keys = run(play, hands)
-    assert end == Done() and ("g" in keys) != leave
-
-
-def test_old_chests_beside_a_fight_it_did_not_see_begin(play, full):
-    """Given an order in the middle of a fight, it can't tell what was dropped."""
-    play.party.dynamic_objects = [{"tile": "chest", "x": 44, "y": 19}]
-    play.enter_combat("orc", monster_count=1, context_map_id=BRITISH)
-    end, keys = run(play, ordered(full))
-    assert end == Done() and "g" not in keys
-
-
-def test_nor_chests_of_a_map_it_had_not_seen(play, full):
-    """From Sosaria into the castle, and a fight before the first look there."""
-    hands = ordered(full)
-    hands.step(play.sm)
-    screen = castle(play)
-    screen.game_map.set_tile(33, 17, play.asset_mgr.tile_defs_by_name["chest"])
-    play.enter_combat("orc", monster_count=1)
-    end, keys = run(play, hands)
-    assert end == Done() and "g" not in keys
+    assert end == Done() and "g" not in keys and play.party.dynamic_objects
 
 
 def test_the_party_dies(play, full):

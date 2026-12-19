@@ -25,3 +25,5 @@ ROLLS = 256  # a roll of 0-255
 FIRES = 128
 #: What a hit takes from each living member, one for each roll (8 to 85).
 SURFACE_HITS = tuple(c64_bomb(0, roll) for roll in range(ROLLS))
+#: The most a hit takes from each living member: a shot, or a chest's bomb on Sosaria.
+SURFACE_MOST = max(SURFACE_HITS)

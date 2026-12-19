@@ -164,9 +164,9 @@ LINES = ("starving", "near_death")  # bars the tree names once
 
 def game_bars() -> dict[str, int]:
     """Bars the game has already, by the names the tree writes them with:
-    the healer's prices, the magic of the healing spells and a bribe."""
+    the healer's prices, the magic of the healing and chest spells and a bribe."""
     prices = healer_prices()
-    spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM}
+    spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM, "appar_unem": Spell.APPAR_UNEM}
     return {
         "cure": prices[CURE], "heal": prices[HEAL], "raise": prices[RAISE], "recall": prices[RECALL],
         **{name: spell.cost for name, spell in spells.items()},
