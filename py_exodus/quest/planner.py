@@ -20,7 +20,7 @@ from py_exodus.constants import SOSARIA
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
-from py_exodus.quest.view import Spot, View, heads, measure, shortfall
+from py_exodus.quest.view import Spot, View, heads, kept, measure, shortfall
 
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
@@ -282,6 +282,9 @@ class Planner:
         errand.out = not plan.needs and not plan.shop
         errand.reserved = 0 if plan.needs else plan.gold
         if errand.out:
+            if way.buys:  # with the gold no other errand has reserved
+                free = self._view.gold - sum(e.reserved for e in self.errands if e is not errand)
+                errand.amount = self._stocked(way, ask, free)
             return
         lack, first = (plan.needs or plan.shop)[0]
         if not plan.needs and lack.need != GOLD:
@@ -447,6 +450,23 @@ class Planner:
             cost += plan.cost
             shop.insert(0, (lack, plan))
         return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
+
+    def _stocked(self, way: Way, ask: Ask, gold: int) -> int:
+        """The bar a way that buys by the piece buys up to, as it sets out:
+        the need's, and up to the way's stock as far as ``gold`` goes beyond
+        what is kept for the dead. Stocking up costs no steps, and spends
+        only gold nothing else waits for."""
+        need = self.tree.test_of(ask).at_least
+        free, unit = gold - kept(self._view.members), self.costs.price(way.buys)
+
+        def affords(bar: int) -> bool:
+            return shortfall(self._view, self.tree.test_of(Ask(ask.need, bar, ask.who))) * unit <= free
+
+        low, high = need, max(need, way.stock or 0)
+        while low < high:  # the highest bar the gold reaches
+            mid = (low + high + 1) // 2
+            low, high = (mid, high) if affords(mid) else (low, mid - 1)
+        return low
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A

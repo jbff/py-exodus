@@ -436,27 +436,20 @@ def test_a_rest_that_helps_nobody_has_failed():
     assert finish(g.outing(errand("rest_heal", "hp", amount=tree.load().fit)), g) == "done"
 
 
-def test_a_grocer_sells_the_stock_to_a_party_with_gold_to_spare():
-    """Up to 150 each, after what was asked for; but not with the gold that
-    a waiting errand has set aside, nor with the 500 kept for a raising of
-    the dead. Nothing is kept while all live."""
+@pytest.mark.parametrize("amount", [50, 150])
+def test_a_grocer_sells_what_the_errand_says(amount):
+    """As far as its amount, which the planner sets; never more, however
+    rich the party."""
     grocer = sim.world().book.spots("grocer")[0]
-    for gold, aside, dead, food in (
-        (2000, 0, False, 150), (2000, 1400, False, 150), (2000, 1700, False, 75), (600, 0, False, 150),
-        (100, 0, False, 25), (2000, 0, True, 150), (650, 0, True, 50), (90, 0, True, 30),
-    ):  # fmt: skip
-        g = sim.Game(0, False)
-        g.at, g.party.gold = grocer, gold
-        if dead:
-            g.party.members[3].status, g.party.members[3].hp = Status.DEAD, 0
-        waiting = errand("ambrosia_stats", "stats", reserved=aside)
-        buying = errand("grocer", "food", grocer, amount=50)
-        g.planner.errands = [waiting, buying]
-        for m in g.party.members:
-            m.food, m.food_tenths = 0, 0
-        g._eat = lambda *a: None
-        finish(g.outing(buying), g)
-        assert [m.food for m in g.party.members][: 3 if dead else 4] == [food] * (3 if dead else 4), (gold, aside, dead)
+    g = sim.Game(0, False)
+    g.at, g.party.gold = grocer, 2000
+    buying = errand("grocer", "food", grocer, amount=amount)
+    g.planner.errands = [buying]
+    for m in g.party.members:
+        m.food, m.food_tenths = 0, 0
+    g._eat = lambda *a: None
+    finish(g.outing(buying), g)
+    assert [m.food for m in g.party.members] == [amount] * 4 and g.party.gold == 2000 - 4 * amount
 
 
 def test_a_wipe_ends_the_game():

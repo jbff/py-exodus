@@ -659,12 +659,6 @@ class Game:
             held = sum(m.food for m in self.party.members)
             n = min(rations_to_buy(with_spare(e.amount, spare), held, len(self._living())), self.party.gold // price)
         self.party.gold -= n * price
-        if way.stock:  # more, with gold no waiting errand has reserved
-            aside = sum(max(0, w.reserved) for w in self.planner.errands if w is not e)
-            stocked = self.planner.tree.test_of(Ask(e.need, max(e.amount, way.stock)))
-            more = min(max(0, shortfall(view, stocked) - n), max(0, self.party.gold - aside - kept(view.members)) // price)
-            self.party.gold -= more * price
-            n += more
         if way.buys == "food":
             self._hand_round(n)
         elif e.need in ("armed", "armoured"):

@@ -20,9 +20,8 @@ class Order:
     """What the planner wants done. ``memory`` is the job's own: what it must
     remember and can't see, as plain data, so it can be saved at any time.
     The hands note there that it has ``fought``, and the cast job that it
-    has ``cast``. ``starving``,
-    ``spare`` and ``stock`` are the quest tree's, for the jobs that need
-    them."""
+    has ``cast``. ``starving`` and ``spare`` are the quest tree's, for the
+    jobs that need them."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -32,7 +31,6 @@ class Order:
     memory: dict[str, Any] = field(default_factory=dict)
     starving: int = 0  # food each: under it the living starve
     spare: int = 0  # percent bought beyond the amount, to be eaten on the way
-    stock: int = 0  # what each is stocked up to, when the shop is visited anyway
     #: The places the planner knows of the kind the order is done at: the
     #: hunt shares its ground with the towns near its own.
     places: tuple[Spot, ...] = ()

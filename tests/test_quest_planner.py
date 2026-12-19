@@ -331,7 +331,7 @@ def test_a_rough_walkthrough_is_won_with_raids(t, c, full, stats_short, trips, f
     Card left to make a trip for."""
     taken = rough_walkthrough(t, c, full, stats_short)
     assert taken[-1] == "enter_castle"
-    assert "raid" in taken and {"touch_kings", "dig", "set_out"} <= set(taken)
+    assert {"raid", "raid_short"} & set(taken) and {"touch_kings", "dig", "set_out"} <= set(taken)
     assert (taken.count("ambrosia_stats"), taken.count("ambrosia_cards")) == (trips, for_cards)
 
 
@@ -1287,12 +1287,36 @@ def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, lo
     assert (p.errands[0].spot, p.errands[0].spent, p.errands[0].out) == (mark.spot, 40, False)
 
 
+@pytest.mark.parametrize("gold, dead, amount", [
+    (1000, (), 150),  # each to the stock
+    (1000, (3,), 150),  # and the raising kept
+    (700, (3,), 76),  # as far as the gold beyond the raising goes
+    (100, (), 50),  # short: the emergency's own bar, and gold first
+])
+def test_the_planner_says_how_much_food_the_grocer_sells(p, full, gold, dead, amount):
+    """The hands spend no gold of their own choosing (the user, 2026-12-19):
+    as the errand sets out, its amount is the need's bar, and up to the
+    stock as far as the gold no other errand has reserved goes, the dead's
+    raising kept."""
+    p.now(everyone(view(food=(10,) * 4, gold=gold, dead=dead), armed=True, armoured=True), full)
+    assert (p.errands[0].way, p.errands[0].amount) == ("grocer", amount)
+
+
+def test_food_stocked_leaves_the_gold_another_errand_has_reserved(p, full):
+    """The stats at Ambrosia wait for 4,740 gold, and a raid will earn it:
+    the raid's food is bought to its bar, 100, and no further, though the
+    100 gold in hand would stock each to 115."""
+    p.now(seafarer(gold=100, food=(90,) * 4), full)
+    assert ways(p) == ["ambrosia_stats", "raid", "grocer"] and p.errands[0].reserved == 4740
+    assert (p.errands[-1].amount, p.errands[-1].out) == (100, True)
+
+
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):
     """Set off under 25 food, over at 50: what is had in between is not
     enough, and the same 40 alone sets nothing off."""
     v = view(food=(10,) * 4, gold=1000)
     e = p.now(v, full)
-    assert (e.way, e.reserved) == ("grocer", 160)
+    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 160)  # stocked up as it sets out
     some = everyone(v, food=40)
     p.over("done", some, full, 100)
     assert p.now(some, full).emergency == "starving"

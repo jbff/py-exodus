@@ -396,24 +396,15 @@ def test_they_have_as_much_as_each_other(play, full):
     assert run(play, ordered(full, share())) == (Done(), [])
 
 
-@pytest.mark.parametrize("gold, dead, food_after, gold_after", [
-    (2000, (), 604, 1632),  # rich: each to the stock (and one to eat on)
-    (800, (), 604, 432),  # nobody dead: nothing is kept back
-    (800, (1,), 453, 584),  # down to a raising for the dead
-    (300, (), 536, 0),  # poor: as far as the gold goes
-    (300, (1,), 303, 234),  # poor, someone dead: what each needs, kept or not
-])
-def test_at_the_grocer_anyway_it_stocks_up(play, full, gold, dead, food_after, gold_after):
-    """The user (2026-12-18): it waited until the party had under 100 food,
-    then barely topped up, even when rich. The stock is the quest tree's;
-    the gold kept back is a raising for each of the dead, the healer's price,
-    and nothing while all live."""
-    party(play, (60,) * 4, (gold, 0, 0, 0), dead=dead)
+@pytest.mark.parametrize("amount", [100, 150])
+def test_at_the_grocer_it_buys_what_the_order_says(play, full, amount):
+    """However rich: how much is the planner's to say (the user,
+    2026-12-19: all the gold went on food, and the armour was never bought)."""
+    party(play, (60,) * 4, (2000, 0, 0, 0))
     town(play)
-    order = Order("buy", "food", YEW, 100, shop="grocer", stock=TREE.ways["grocer"].stock)
-    end, keys = run(play, ordered(full, order))
+    end, keys = run(play, ordered(full, Order("buy", "food", YEW, amount, shop="grocer")))
     assert end == Done() and keys.count("t") == 1
-    assert (sum(foods(play)), sum(golds(play))) == (food_after, gold_after)
+    assert 4 * amount <= sum(foods(play)) <= 4 * amount + 4 and 2000 - sum(golds(play)) < 4 * amount - 200
 
 
 def test_more_food_than_one_can_carry(play, full):
