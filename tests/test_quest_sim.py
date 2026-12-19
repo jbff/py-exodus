@@ -9,7 +9,7 @@ import pytest
 
 from py_exodus.autoplay import discovery
 from py_exodus.constants import ArmorType, Status, WeaponType
-from py_exodus.quest import fill, sim
+from py_exodus.quest import fill, sim, tree
 from py_exodus.constants import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
 from py_exodus.quest.view import CARDS, Spot, share_gain
@@ -426,10 +426,10 @@ def test_a_rest_that_helps_nobody_has_failed():
     for m in g.party.members:
         m.level, m.max_hp, m.hp, m.mp, m.food = 20, 2050, 100, 0, 200
         m.wisdom = m.intelligence = 0
-    assert finish(g.outing(errand("rest_heal", "hp", amount=70)), g) == "failed"
+    assert finish(g.outing(errand("rest_heal", "hp", amount=tree.load().fit)), g) == "failed"
     for m in g.party.members:
         m.hp = m.max_hp - 20
-    assert finish(g.outing(errand("rest_heal", "hp", amount=70)), g) == "done"
+    assert finish(g.outing(errand("rest_heal", "hp", amount=tree.load().fit)), g) == "done"
 
 
 def test_a_grocer_sells_the_stock_to_a_party_with_gold_to_spare():

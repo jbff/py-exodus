@@ -729,7 +729,7 @@ def test_a_rest_outside_or_in_a_town(t, c):
     in a town takes four times the turns of one outside. In a town the
     party chooses to walk out and rest; if that has failed, a rest where it
     is stays open. On Sosaria there is no town rest where it stands."""
-    v, book, hp = near_death(5, food=40, gold=10), no_fountains(), Ask("hp", 70, "living")
+    v, book, hp = near_death(5, food=40, gold=10), no_fountains(), Ask("hp", t.fit, "living")
     p = Planner(t, c)
     assert p.now(v, book).way == "rest_heal" and p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0) is None
     town = replace(v, at=book.spots("healer")[0])
@@ -751,7 +751,7 @@ def test_the_healer_is_one_visit_and_a_fee_for_each(t, c, hurt):
     v = replace(v, members=tuple(replace(m, hp=m.max_hp // 2 if i < hurt else m.max_hp) for i, m in enumerate(v.members)))
     p, book = Planner(t, c), no_fountains()
     p.now(v, book)
-    plan = p._plan(t.ways["pay_heal"], Ask("hp", 70, "living"), frozenset(), 200)
+    plan = p._plan(t.ways["pay_heal"], Ask("hp", t.fit, "living"), frozenset(), 200)
     visit = min(c.travel(v.at, s) for s in book.spots("healer")) + c.do("town", 25)
     assert plan.cost == visit + c.gold_steps(200 * hurt, 25)
     assert (plan.shop, plan.gold) == ([], 200)
@@ -1424,7 +1424,7 @@ def test_gold_in_hand_is_free_to_an_emergency_and_to_nothing_else(p, t, c):
         p = Planner(t, c)
         v, book = near_death(25, food=40, gold=gold, dead=()), no_fountains()
         p.now(v, book)
-        plan = p._plan(t.ways["pay_heal"], Ask("hp", 70, "living"), frozenset(), 1000)
+        plan = p._plan(t.ways["pay_heal"], Ask("hp", p.tree.fit, "living"), frozenset(), 1000)
         assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + c.gold_steps(fees, 25)
     p = Planner(t, c)
     v = grown(level=25, gold=500, torches=0)
@@ -2039,7 +2039,7 @@ def test_the_badly_hurt_heal_where_they_stand_in_the_last_castle(p, full):
     hurt = replace(v, members=(replace(v.members[0], hp=100), *v.members[1:]))
     rest = p.now(hurt, full)
     # Off Sosaria: a rest in the castle, at the town's slow rate.
-    assert (rest.way, rest.need, rest.amount, rest.spot) == ("rest_heal_town", "hp", 70, None)
+    assert (rest.way, rest.need, rest.amount, rest.spot) == ("rest_heal_town", "hp", p.tree.fit, None)
     assert p.why().startswith("Resting in a town until healed, to ")
     p.over("done", v, full, 100)
     assert p.now(v, full) is e

@@ -67,6 +67,8 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
         (i, s): lack for i, m in members.items() for s in SPELLS[order.need] if (lack := s.lack(m, order.amount))
     }
     trials = {(i, s): f"{s.letter} for {i}, lacking {lack}" for (i, s), lack in lacks.items()}
+    if any(" for " in trial for trial in order.memory.get("tries", {})):
+        order.memory["cast"] = True  # a spell's last key was taken: the magic in hand is going to it
     forget_served(order, trials.values())
     if not lacks:
         ashes = order.need == "alive" and any(m.status == "ashes" for m in sight.members)
@@ -78,10 +80,7 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
     caster = _caster(sight, spell)
     book = (("cast:discipline", "c"),) if len(members[caster].books) > 1 else ()
     asked = ("cast:member", str(caster)), *book, ("cast:letter", spell.letter), ("cast:target", str(who))
-    fed = fed_first(order, sight)
-    if fed is None:
-        order.memory["cast"] = True  # the magic in hand is going to it
-    return fed or attempt(order, Do("c", asked, trials[who, spell]))
+    return fed_first(order, sight) or attempt(order, Do("c", asked, trials[who, spell]))
 
 
 def _caster(sight: Sight, spell: Prayer) -> int | None:

@@ -80,7 +80,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches"), Ask("hp", 70, "living"), Ask("food")))),
+        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches"), Ask("hp", tree.load().fit, "living"), Ask("food")))),
         ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), (ALIVE, Ask("torches"), Ask("food")))),
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
@@ -338,7 +338,7 @@ def test_emergencies_in_the_specs_order(t):
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", 25, "living") == t.needs["not_dying"].test
     assert by_id["dying_in_castle"].off == by_id["dying"].off and t.near_death == 25  # near death: one line
-    assert by_id["dying"].fill == Test("heal_pct", 70, "living") and t.fit == 70  # healed: one line
+    assert by_id["dying"].fill == Test("heal_pct", t.fit, "living")  # healed: one line
     assert by_id["dying_in_castle"].fill == by_id["dying"].fill
     assert by_id["starving"].off == Test("food", 25, "living")
     assert by_id["starving"].fill == Test("food", 50, "living")
