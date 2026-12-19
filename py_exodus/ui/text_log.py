@@ -16,9 +16,9 @@ the overworld, town, dungeon and combat screens scrolls back:
 - Any key OTHER than a scroll key that gets consumed by an active prompt
   returns the view to the bottom FIRST, so an answer is never given
   against a scrolled-away view.
-- No pagination pauses inside vendor prompts or dialogue streams: they
-  would conflict with the letter-input prompt state. Scroll-back covers
-  review instead.
+- A long list (a shop's wares, a member's weapons) prints one entry to a
+  row and waits for a key between pages (``add_paged``), as the C64 did.
+  Nothing else pauses; scroll-back covers review.
 - A small "▲ N" indicator is drawn in the log corner while the view is
   scrolled away from the bottom.
 
@@ -210,6 +210,45 @@ class TextLog:
                     self._append_line(w)
             else:
                 self._append_line(raw)
+
+    #: The tag of the wait between a long list's pages (``add_paged``).
+    PAGE_TAG = "page"
+
+    def page_rows(self) -> int:
+        """Rows of a list that show at once above a one-row prompt."""
+        rows = self.visible_rows if self.visible_rows > 1 else self.TALL_ROWS
+        return max(1, rows - 1)
+
+    def add_paged(
+        self,
+        rows: list[str],
+        then: Callable[[], None] | None = None,
+        answers: bool = False,
+    ) -> None:
+        """Print a list one entry to a row, a panel's worth at a time, as
+        the C64 paged its long lists: a key shows the next page, and
+        ``then`` runs after the last. With ``answers``, ``then`` opens the
+        prompt the list is for, and a letter or digit typed at a page break
+        is that prompt's answer (the pages left are not shown)."""
+        size = self.page_rows()
+        for row in rows[:size]:
+            self.add_message(row)
+        rest = rows[size:]
+        if not rest:
+            if then is not None:
+                then()
+            return
+
+        def _next(key: str = "") -> None:
+            key = key.strip()
+            if answers and key and then is not None:
+                then()
+                if self.is_waiting_for_input:
+                    self.submit_input(key)
+                return
+            self.add_paged(rest, then, answers)
+
+        self.prompt("", callback=_next, single_char=True, on_cancel=_next, tag=self.PAGE_TAG)
 
     #: The log's text width in pixels at 3x (the 528px pane less its 4px
     #: margins) and the size it is measured at (the size render picks).

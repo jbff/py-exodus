@@ -854,6 +854,10 @@ class AutoPlayController:
         if self._key_queue and screen_name == "CombatScreen" and self._queue_screen != "CombatScreen":
             self._key_queue.clear()
 
+        # A long list waits for a key between its pages (TextLog.add_paged).
+        if getattr(getattr(screen, "text_log", None), "prompt_tag", None) == "page":
+            return self._emit_key(state_machine, pygame.K_SPACE)
+
         if self._key_queue:
             return self._emit_key(state_machine, self._key_queue.popleft())
 

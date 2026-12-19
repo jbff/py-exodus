@@ -43,27 +43,27 @@ def _prompt_lines(text_log: TextLog, query: str, **kwargs) -> None:
     text_log.prompt(last, **kwargs)
 
 
-def list_owned_weapons(text_log: TextLog, m) -> None:
-    """Port affordance (kept ours): the member's weapons by letter on one
-    or two lines, so WEAPON- can be answered without the Ztats page."""
-    parts = []
+def owned_weapon_rows(m) -> list[str]:
+    """Port affordance (kept ours): the member's weapons by letter, one to
+    a row, so WEAPON- can be answered without the Ztats page."""
+    rows = []
     for idx, wt in enumerate(WeaponType):
         cnt = m.weapons.get(wt, 0)
         if wt == WeaponType.NONE or cnt > 0 or m.weapon == wt:
             mark = "*" if m.weapon == wt else (f"({cnt})" if wt != WeaponType.NONE else "")
-            parts.append(f"{chr(ord('A') + idx)}-{weapon_name(wt)}{mark}")
-    text_log.add_message("  ".join(parts))
+            rows.append(f"{chr(ord('A') + idx)}-{weapon_name(wt)}{mark}")
+    return rows
 
 
-def list_owned_armour(text_log: TextLog, m) -> None:
+def owned_armour_rows(m) -> list[str]:
     """Port affordance (kept ours): the member's armour by letter."""
-    parts = []
+    rows = []
     for idx, at in enumerate(ArmorType):
         cnt = m.armors.get(at, 0)
         if at == ArmorType.NONE or cnt > 0 or m.armor == at:
             mark = "*" if m.armor == at else (f"({cnt})" if at != ArmorType.NONE else "")
-            parts.append(f"{chr(ord('A') + idx)}-{armour_name(at)}{mark}")
-    text_log.add_message("  ".join(parts))
+            rows.append(f"{chr(ord('A') + idx)}-{armour_name(at)}{mark}")
+    return rows
 
 
 def _allowed(m, kind, getter: str, asset_mgr) -> bool:
@@ -123,7 +123,6 @@ def prompt_ready_weapon(
             cue(sfx.ERROR)  # No such player, UltimaMain.c:2201
             turn_callback()  # the turn passes
             return
-        list_owned_weapons(text_log, m)
 
         def _on_weap(w_code: str) -> None:
             c = w_code.strip().upper()
@@ -134,7 +133,11 @@ def prompt_ready_weapon(
                     cue(sfx.ERROR)  # Not owned / not allowed, UltimaMain.c:2216-2233
             turn_callback()  # every key ends the turn
 
-        text_log.prompt("WEAPON-", callback=_on_weap, single_char=True)  # C64 $6548
+        text_log.add_paged(
+            owned_weapon_rows(m),
+            lambda: text_log.prompt("WEAPON-", callback=_on_weap, single_char=True),  # C64 $6548
+            answers=True,
+        )
 
     text_log.prompt("Ready for # - ", callback=_on_member, single_char=True)  # C64 $6512
 
@@ -158,7 +161,6 @@ def prompt_wear_armor(
             cue(sfx.ERROR)  # No such player, UltimaMain.c:2467
             turn_callback()  # the turn passes
             return
-        list_owned_armour(text_log, m)
 
         def _on_arm(a_code: str) -> None:
             c = a_code.strip().upper()
@@ -169,7 +171,11 @@ def prompt_wear_armor(
                     cue(sfx.ERROR)  # Not owned / not allowed, UltimaMain.c:2482-2499
             turn_callback()  # every key ends the turn
 
-        text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True)  # C64 $68A5
+        text_log.add_paged(
+            owned_armour_rows(m),
+            lambda: text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True),  # C64 $68A5
+            answers=True,
+        )
 
     text_log.prompt("Wear for # - ", callback=_on_member, single_char=True)  # C64 $6884
 

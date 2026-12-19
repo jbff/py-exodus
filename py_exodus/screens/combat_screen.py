@@ -20,8 +20,8 @@ from py_exodus.combat.magic import (
 )
 from py_exodus.c64_text import weapon_name
 from py_exodus.screens.member_prompts import (
-    list_owned_armour,
-    list_owned_weapons,
+    owned_armour_rows,
+    owned_weapon_rows,
     ready_answer,
     wear_answer,
 )
@@ -529,7 +529,6 @@ class CombatScreen(BaseScreen):
         # C64 $8128 READY A WEAPON!, then $6548 WEAPON- for the active
         # member (LairWare combat R: ReadyWeapon(chnum, 0)).
         self.text_log.add_message("READY A WEAPON!")
-        list_owned_weapons(self.text_log, active)
 
         def _on_weap(w_code: str) -> None:
             c = w_code.strip().upper()
@@ -542,7 +541,11 @@ class CombatScreen(BaseScreen):
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2216-2233)
 
-        self.text_log.prompt("WEAPON-", callback=_on_weap, single_char=True)
+        self.text_log.add_paged(
+            owned_weapon_rows(active),
+            lambda: self.text_log.prompt("WEAPON-", callback=_on_weap, single_char=True),
+            answers=True,
+        )
 
     def _prompt_wear_armor(self) -> None:
         """Prompt active member to wear armor (A-H)."""
@@ -552,7 +555,6 @@ class CombatScreen(BaseScreen):
 
         # The C64 has no W in battle (NOT USABLE CMD!); the port keeps it,
         # in the overworld's words ($68A5 ARMOUR-).
-        list_owned_armour(self.text_log, active)
 
         def _on_arm(a_code: str) -> None:
             c = a_code.strip().upper()
@@ -565,7 +567,11 @@ class CombatScreen(BaseScreen):
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2482-2499)
 
-        self.text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True)
+        self.text_log.add_paged(
+            owned_armour_rows(active),
+            lambda: self.text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True),
+            answers=True,
+        )
 
     def _execute_action(self, action: Action) -> None:
         """Execute player action in CombatArena and sequence visual FX / monster turns."""
