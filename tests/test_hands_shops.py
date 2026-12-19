@@ -85,6 +85,12 @@ def foods(play):
     return [m.food for m in play.party.members]
 
 
+def bought(play, each=100):
+    """The party holds ``each`` for each of the living, in one pack or more:
+    the buy order only buys, and sharing is the planner's (share_food)."""
+    return sum(foods(play)) >= each * sum(not m.is_disabled() for m in play.party.members)
+
+
 def golds(play):
     return [m.gold for m in play.party.members]
 
@@ -99,8 +105,8 @@ def member(play, i):
 @pytest.mark.parametrize("spot", GROCERS)
 def test_from_sosaria_to_a_hundred_each(play, full, spot):
     end, keys = run(play, ordered(full, buy(spot=spot)))
-    assert end == Done() and min(foods(play)) >= 100 and max(foods(play)) < 110
-    assert keys.count("t") == 1 and "j" not in keys and keys.count("h") <= 4
+    assert end == Done() and bought(play) and sum(foods(play)) < 4 * 110
+    assert keys.count("t") == 1 and "j" not in keys and "h" not in keys
     assert golds(play)[0] > 1000 - 400 + 75 - 40  # what is carried is not bought again, only what was eaten
 
 
@@ -110,24 +116,23 @@ def test_they_have_enough(play, full):
 
 
 def test_what_they_carry_would_do(play, full):
-    """They share it where they are, and buy nothing."""
-    party(play, (450, 0, 0, 0), (50, 0, 0, 0))
-    end, keys = run(play, ordered(full, buy()))
-    assert end == Done() and min(foods(play)) >= 100 and len(keys) == 3 * 8 and play.party.gold == 50
+    """Nothing is bought, nor shared: a share is the planner's way."""
+    party(play, (450, 0, 0, 0), (0, 0, 0, 0))
+    assert run(play, ordered(full, buy())) == (Done(), []) and foods(play) == [450, 0, 0, 0]
 
 
 def test_gold_split_four_ways(play, full):
     party(play, (0, 0, 0, 0), (110, 90, 130, 120))
     town(play)
     end, keys = run(play, ordered(full, buy()))
-    assert end == Done() and min(foods(play)) >= 100 and keys.count("j") == 1 and keys.count("t") == 1
+    assert end == Done() and bought(play) and keys.count("j") == 1 and keys.count("t") == 1
 
 
 def test_all_the_gold_with_a_dead_member(play, full):
     party(play, (0, 0, 0, 40), (0, 0, 0, 900), dead=[3])
     town(play)
     end, keys = run(play, ordered(full, buy()))
-    assert end == Done() and min(foods(play)[:3]) >= 100 and foods(play)[3] == 0
+    assert end == Done() and bought(play) and foods(play)[3] == 40  # the dead keep theirs: nothing is shared
     assert keys.count("j") == 1 and keys.count("t") == 1
 
 
@@ -136,7 +141,7 @@ def test_thirty_seven_gold_buys_thirty_seven(play, full):
     town(play)
     end, keys = run(play, ordered(full, buy()))
     assert end == Failed("no gold") and golds(play) == [0] * 4
-    assert sum(foods(play)) >= 37 - 4 and min(foods(play)) >= 8 and keys.count("t") == 1
+    assert sum(foods(play)) == 37 and keys.count("t") == 1
 
 
 def test_gold_in_full_purses(play, full):
@@ -172,7 +177,7 @@ def test_first_used_in_the_town_by_a_party_that_knows_little(play, assets):
     """In discovery: the streets, and behind the counter only the keeper."""
     town(play, away=15)
     end, _ = run(play, ordered(Chart.blank(assets), buy()))
-    assert end == Done() and min(foods(play)) >= 100
+    assert end == Done() and bought(play)
 
 
 # --- behind a locked door ------------------------------------------------------
@@ -189,7 +194,7 @@ def at_the_gulch(play, *keys):
 def test_food_behind_a_locked_door(play, full):
     at_the_gulch(play, 0, 1, 0, 0)
     end, keys = run(play, ordered(full, buy(spot=GULCH)))
-    assert end == Done() and min(foods(play)) >= 100 and keys.count("u") == 1 and holds(play, "keys") == 0
+    assert end == Done() and bought(play) and keys.count("u") == 1 and holds(play, "keys") == 0
 
 
 def test_the_door_stays_open_for_the_next_order(play, full):
@@ -260,7 +265,7 @@ def walks_off(play, times):
 def test_the_keeper_walks_off_before_the_direction(play, full):
     town(play)
     end, keys = run(play, ordered(full, buy()), walks_off(play, [1]))
-    assert end == Done() and min(foods(play)) >= 100 and keys.count("t") == 2
+    assert end == Done() and bought(play) and keys.count("t") == 2
 
 
 def test_not_for_ever(play, full):
@@ -287,7 +292,7 @@ def test_he_comes_while_the_party_waits(play, full):
             keeper.y = 15
 
     end, keys = run(play, ordered(full, buy()), come)
-    assert end == Done() and min(foods(play)) >= 100 and keys.count("space") > 5
+    assert end == Done() and bought(play) and keys.count("space") > 5
 
 
 @pytest.mark.parametrize("spot", GROCERS)
@@ -358,7 +363,7 @@ def test_a_fight_while_the_amount_is_typed(play, full):
             play.enter_combat("orc", monster_count=1)
 
     end, _ = run(play, ordered(full, buy()), attack)
-    assert fought and end == Done() and 100 <= min(foods(play)) <= max(foods(play)) < 110
+    assert fought and end == Done() and bought(play) and sum(foods(play)) < 4 * 110
 
 
 # --- sharing -------------------------------------------------------------------
@@ -407,8 +412,7 @@ def test_at_the_grocer_anyway_it_stocks_up(play, full, gold, dead, food_after, g
     town(play)
     order = Order("buy", "food", YEW, 100, shop="grocer", stock=TREE.ways["grocer"].stock)
     end, keys = run(play, ordered(full, order))
-    living = [f for i, f in enumerate(foods(play)) if i not in dead]
-    assert end == Done() and keys.count("t") == 1 and min(living) >= 100
+    assert end == Done() and keys.count("t") == 1
     assert (sum(foods(play)), sum(golds(play))) == (food_after, gold_after)
 
 
@@ -1061,7 +1065,7 @@ def run_loading(play, chart, order, **how):
 def test_a_saved_and_loaded_order_goes_on(play, full):
     party(play, (0, 0, 0, 0), (110, 90, 130, 120))
     end, keys = run_loading(play, full, buy())
-    assert end == Done() and min(foods(play)) >= 100 and keys.count("t") == 1
+    assert end == Done() and bought(play) and keys.count("t") == 1
 
 
 def test_so_do_the_other_shops(play, full):

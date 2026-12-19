@@ -25,23 +25,18 @@ def buy(order: Order, sight: Sight, chart: Chart) -> Next:
 
 
 def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Each of the living has ``order.amount``. A ration costs one gold.
-    At the grocer anyway, it stocks up, each to ``order.stock``, with the
-    gold beyond what is kept for the dead; what the amount needs, it buys
-    whatever is kept."""
+    """The party holds ``order.amount`` for each of the living, or each has
+    it. A ration costs one gold. At the grocer anyway, it stocks up, each to
+    ``order.stock``, with the gold beyond what is kept for the dead; what the
+    amount needs, it buys whatever is kept. It only buys: what it bought is
+    in one pack, and sharing it out is a way of the planner's (share_food)."""
     living = sight.living
-    if all(m.food >= order.amount for m in living.values()):
-        return Done()
-    gold = _gold(sight)
-    if _equal_share(sight, len(living)) >= order.amount or not gold:
-        sharing = share_food(order, sight, chart)
-        if sharing != Done():
-            return sharing
-        if not gold:
-            return Failed("no gold")
-    held = sum(m.food for m in sight.members)
+    gold, held = _gold(sight), sum(m.food for m in sight.members)
     stocked = min(order.stock * len(living), held + max(0, gold - _kept(sight)))
-    return _visit_grocer(order, sight, chart, max(order.amount * len(living), stocked))
+    wanted = max(order.amount * len(living), stocked)
+    if all(m.food >= order.amount for m in living.values()) or held >= wanted:
+        return Done()
+    return _visit_grocer(order, sight, chart, wanted) if gold else Failed("no gold")
 
 
 def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:

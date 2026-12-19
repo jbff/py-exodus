@@ -64,7 +64,8 @@ def test_a_whole_day(assets):
     assert all(m.status == "good" and m.weapon != "a" != m.armour and m.food >= 100 for m in members)
     assert any(all(m.hp == m.max_hp for m in sight.members) for sight in sights)
     assert min(m.food for m in members_fed(sights)) > 0  # nobody starves once the dead are raised
-    assert said[1] == ("Curing the poisoned", "In Moon") and said[-1] == ("Buying food, 100 each", "In Grey")
+    assert said[1] == ("Curing the poisoned", "In Moon")
+    assert said[-2:] == [("Buying food, 100 each", "In Grey"), ("Sharing out the food", "In Grey")]
     assert sum(m.torches for m in members) >= 10 and sum(m.keys for m in members) >= 2
 
 

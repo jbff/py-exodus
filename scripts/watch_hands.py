@@ -88,6 +88,7 @@ class Errand:
 
 
 FOOD = Errand("Buying food, 100 each", "buy", "food", "grocer", 100)
+SHARE = Errand("Sharing out the food", "share_food", "food")
 #: The raised have no hit points: they are healed soon. The poisoned are cured
 #: before that.
 DAY = (
@@ -100,6 +101,7 @@ DAY = (
     Errand("Buying torches, 10 in all", "buy", "torches", "guild", 10),
     Errand("Buying keys, 2 in all", "buy", "keys", "guild", 2),
     FOOD,
+    SHARE,
 )
 
 
@@ -142,7 +144,7 @@ def day(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown)
     say = print if talk else lambda *words, **how: None
     say(f"seed {seed}, from {game.start}")
     began = time.monotonic()
-    for errand in (FOOD,) if args.door else DAY:
+    for errand in (FOOD, SHARE) if args.door else DAY:
         end = _run_errand(errand, shops.spots(errand.shop), game, chart, sm, hands, shown, say)
         if end != Done():
             doing = errand.words.lower()
