@@ -298,14 +298,13 @@ class Planner:
     def _fail(self) -> None:
         """The last errand ends. If it was out, its way rests at the spot in
         the book. If it waited, the place did nothing wrong: like a way with
-        no spot, it rests only while the party stands where it does, and to
-        have waited again does not begin that rest again."""
+        no spot, it rests only while the party stands where it does. Each
+        failure begins its rest afresh."""
         errand = self.errands.pop()
         way, spot = self.tree.ways[errand.way], errand.spot if errand.out else None
         until = self._clock + min(REST_STEPS, REST_TIMES * errand.steps)
         stand = (self._book.changes, self._level, self._view.gold, until)
-        if errand.out or not self._resting(way, None):
-            self._rests[way.id, spot or self._view.at, spot is None] = stand
+        self._rests[way.id, spot or self._view.at, spot is None] = stand
         self._rests = {k: rest for k, rest in self._rests.items() if self._clock < rest[3]}
         self._look(self._view, self._book)
 
