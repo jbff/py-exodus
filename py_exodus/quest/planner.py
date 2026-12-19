@@ -454,12 +454,13 @@ class Planner:
     def _stocked(self, way: Way, ask: Ask, gold: int) -> int:
         """The bar a way that buys by the piece buys up to, as it sets out:
         the need's, and up to the way's stock as far as ``gold`` goes beyond
-        what is kept for the dead, and beyond what the outing eats on the way
-        (the cost table's) and one each, as the hands buy (rations_to_buy).
+        what is kept for the dead, and beyond what the outing uses up of what
+        it buys on the way (the cost table's) and one each, as the hands buy
+        (rations_to_buy).
         Stocking up costs no steps, and spends only gold nothing else waits
         for."""
         need = self.tree.test_of(ask).at_least
-        eaten = sum(m.alive for m in self._view.members) - self.costs.outcome(way.cost, self._level)["food"]
+        eaten = sum(m.alive for m in self._view.members) - self.costs.outcome(way.cost, self._level).get(way.buys, 0)
         free, unit = gold - kept(self._view.members), self.costs.price(way.buys)
 
         def affords(bar: int) -> bool:
