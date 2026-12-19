@@ -5,8 +5,8 @@
 > **What it's for:** Autoplay 2.0, a new Full Autoplay written from scratch to be simpler than the old one. It has two halves: one *plans*, with a single tree of quest goals, and the other is the *hands*, which look at the game and press the keys. When it can play a whole game it replaces the old autoplay, and this branch is merged back into `master`. Until then, `F9` here is still the old one.
 >
 > **Where it stands (December 19, 2026):**
-> - **3 of 8 stages done.** The two halves now play the opening of real games together: a new party plays itself until three of its four members reach level 5. It did so in 100 of 100 games, and in 399 of 400 on seeds it was never tuned on.
-> - **What it does:** hunts on a round between towns, heals with the Cleric's magic, opens chests by spell or by hand, eats, outfits itself at the smiths, has its dead raised and visits Lord British for each level. Cannon fire is a cost on a route, never a wall.
+> - **3 of 8 stages done.** The two halves now play the opening of real games together: a new party plays itself until three of its four members reach level 5. It does so in about 98 games of 100.
+> - **What it does:** hunts on a round between towns, heals with the Cleric's magic, opens chests by spell or by hand, eats, outfits itself at the smiths, has its dead raised and visits Lord British for each level. Pirates and dragons are monsters like any other; cannon fire is a cost on a route, never a wall.
 > - **Next:** stage 4, dungeons: food and torches for the trip, the risk of death weighed in the plan, raids, fountains and the Mark of Kings.
 >
 > **Watch the hands:** `uv run python scripts/watch_hands.py --day --seed 1`
