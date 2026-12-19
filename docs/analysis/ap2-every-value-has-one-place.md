@@ -13,7 +13,7 @@
 | value | its one home | who reads it |
 |---|---|---|
 | The healer's prices: cure, heal, raise, recall | data/shops.json, via `entities/upkeep.healer_prices` | quest/view, quest/tree (bars cure, heal, raise, recall), hands/shops, quest/sim |
-| What bringing a member back costs; the gold kept for the dead | `entities/upkeep.fee`, `kept_for_the_dead` | quest/view (kept, too_poor), hands/town_jobs, quest/sim, quest/from_game |
+| What bringing a member back costs; the gold kept for the dead | `entities/upkeep.fee`, `kept_for_the_dead` | quest/view (kept, too_poor), hands/town_jobs, quest/sim |
 | Prices by the piece: food, torch, key, gem, powder, dagger, cloth | data/shops.json, via `entities/upkeep.piece_prices` | quest/costs (price), and through it the planner and the sim |
 | A guild's lots | data/shops.json, via `entities/upkeep.guild_lots` | hands/shops |
 | The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `rations_to_buy`; the percent is a need's spare in the tree | hands/town_jobs, quest/sim |
@@ -39,17 +39,21 @@
 | A dungeon's size and levels | `world/map.DungeonMap` (width, levels) | autoplay/dungeon_knowledge, quest/sim |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
-| A shot's reach, and the hunt's range, link, legs and rim | `world/grounds.REACH`, `RANGE`, `LINK`, `LEGS`, `RIM` | hands/fire, hands/field_jobs |
-| The most a shot hurts | `world/chests.c64_bomb_damage`, as `hands/fire.SHOT_MOST` | hands/fire (kills: may the party fight a shooter in sight) |
+| The hunt's range, link, legs and rim | `world/grounds.RANGE`, `LINK`, `LEGS`, `RIM` | hands/field_jobs |
+| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), the roll and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `ROLLS`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), world/grounds, scripts/watch_ap2 |
+| What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_MOST`, `SHOT_COST`) |
+| The most a shot hurts | `hands/fire.SHOT_MOST`, the most of SURFACE_HITS | hands/fire (kills: may the party fight a shooter in sight) |
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST` | hands/route (and so hands/go, the hunt and the fight) |
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
 
 tests/test_one_place.py reads this table. Each name in backquotes is defined
 in its home only (the first one names the module; the ones after it in the
-same row live there too). Any module-level number in quest, hands, player,
-world/grounds or scripts/watch_* that has a listed name or a listed value
-fails it, unless it is listed below.
+same row live there too). Any module-level number, or tuple of numbers,
+in quest, hands, player, world/grounds or scripts/watch_* that has a listed
+name or a listed value fails it, unless it is listed below. A number written
+inside a function, or a value computed from others, is out of the test's
+reach: there this table is the rule, and the reviewer checks it.
 
 ## Same number or name, different value
 

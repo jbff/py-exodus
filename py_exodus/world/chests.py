@@ -182,10 +182,15 @@ def c64_bomb_damage(level: int, rng: Any = None) -> int:
     surface), whose bytes $08 $10 $18 .. $40 read as BCD are 8, 10, 18,
     20, 28, 30, 38, 40. LairWare read both as binary (0-119 plus
     (level + 1) * 8); user ruling 2026-12-02: the C64 wins."""
+    roll = rng.randint(0, 255) if rng is not None else random.randrange(256)
+    return c64_bomb(level, roll)
+
+
+def c64_bomb(level: int, roll: int) -> int:
+    """The bomb's share for one roll of 0-255 (:func:`c64_bomb_damage`)."""
     from py_exodus.combat.resolver import from_bcd
 
     level_byte = ((int(level) + 1) << 3) & 0xFF
-    roll = rng.randint(0, 255) if rng is not None else random.randrange(256)
     return from_bcd(roll & 0x77) + from_bcd(level_byte)
 
 

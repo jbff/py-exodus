@@ -2,7 +2,7 @@
 reach, as the cloth map shows it. These are facts of the world, as the map
 is: nobody here decides anything about them.
 
-A shot flies ``REACH`` squares along a row, a column or a diagonal. A pirate
+A shot flies ``SHOT_RANGE`` squares (world/shots.py) along a row, a column or a diagonal. A pirate
 keeps to the water, so land with no water within a shot's flight on any line
 is out of every pirate's reach (dragons, which shoot from land, are prey).
 """
@@ -12,10 +12,10 @@ from functools import cache
 from typing import Protocol
 
 from py_exodus.constants import SIZE, SOSARIA, Transport
+from py_exodus.world.shots import SHOT_RANGE
 
 Square = tuple[int, int]
 
-REACH = 3  # squares a shot flies
 RANGE = 8  # steps from a town's gate: near enough to duck in
 LINK = 2 * RANGE  # two towns whose ranges meet share their ground
 #: The round of the hunting ground: its edge north, east, south and west of
@@ -39,7 +39,7 @@ def ashore(land: Land, square: Square) -> bool:
     reach, wherever one comes. A square not known may be water."""
     return all(
         land.tile(SOSARIA, square[0] + k * sx, square[1] + k * sy) not in (None, "water")
-        for sx in (-1, 0, 1) for sy in (-1, 0, 1) if sx or sy for k in range(1, REACH + 1)
+        for sx in (-1, 0, 1) for sy in (-1, 0, 1) if sx or sy for k in range(1, SHOT_RANGE + 1)
     )  # fmt: skip
 
 

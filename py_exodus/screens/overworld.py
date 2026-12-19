@@ -44,6 +44,7 @@ from py_exodus.world import doors as door_module
 from py_exodus.world import portal_entry
 from py_exodus.world import tile_effects
 from py_exodus.world import realtime
+from py_exodus.world import shots
 from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
@@ -2222,10 +2223,9 @@ class OverworldScreen(BaseScreen):
             for other in self.creatures
         )
 
-    # LairWare map values 0x3C and 0x74 (UltimaMisc.c:1224, 1242).
-    LW_SHOOTERS = ("pirate", "dragon")
-    # GetXY values 0x08, 0x46, 0x48 stop the shot (screen tiles, tile * 2).
-    LW_SHOT_BLOCKERS = ("mountains", "wall", "blank")
+    # The shot's values live in world/shots.py, read here.
+    LW_SHOOTERS = shots.SHOOTERS
+    LW_SHOT_BLOCKERS = shots.BLOCKERS
 
     def _lw_monster_shoot(self, c: dict[str, Any]) -> None:
         """LairWare moveshoot (UltimaMisc.c:1245-1278): half the time a pirate
@@ -2235,10 +2235,10 @@ class OverworldScreen(BaseScreen):
         see. Reaching the party is
         BombTrap (UltimaMain.c:1728): every living member loses
         (rand & 0x77) + 8 hit points."""
-        if random.randint(0, 255) > 127:
+        if random.randint(0, shots.ROLLS - 1) >= shots.FIRES:
             return
         rx, ry = self.party.x - c["x"], self.party.y - c["y"]
-        if abs(rx) > 5 or abs(ry) > 5:  # off the 11x11 screen
+        if abs(rx) > shots.SHOT_VIEW or abs(ry) > shots.SHOT_VIEW:  # off the 11x11 screen
             return
         dx, dy = (rx > 0) - (rx < 0), (ry > 0) - (ry < 0)
         from py_exodus.combat import fx
@@ -2272,9 +2272,9 @@ class OverworldScreen(BaseScreen):
         path: list[tuple[int, int]] = []
         struck: list[int] = []
         reached = False
-        for _ in range(3):
+        for _ in range(shots.SHOT_RANGE):
             x, y = x + dx, y + dy
-            if abs(self.party.x - x) > 5 or abs(self.party.y - y) > 5:
+            if abs(self.party.x - x) > shots.SHOT_VIEW or abs(self.party.y - y) > shots.SHOT_VIEW:
                 break
             tile = self.game_map.get_tile(x % w, y % h)
             if getattr(tile, "name", tile) in self.LW_SHOT_BLOCKERS:

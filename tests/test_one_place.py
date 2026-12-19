@@ -4,6 +4,10 @@ The doc's table names each value's home. A value is defined there and
 nowhere else, and no module of Autoplay 2.0 writes a listed value's number
 again under a name of its own, unless the doc lists that number as a
 different value.
+
+What it reads: names given a number, or a tuple of numbers, at a module's
+top level. A number written inside a function, or a value computed from
+others, is out of its reach: the doc is the rule there.
 """
 from __future__ import annotations
 
@@ -61,7 +65,11 @@ def _module_level(path: Path) -> dict[str, ast.AST]:
     return defined
 
 
-def _number(node: ast.AST) -> int | float | None:
+def _number(node: ast.AST | None) -> int | float | tuple | None:
+    """A number written as one, or a tuple of them, such as ``(11, 30)``."""
+    if isinstance(node, ast.Tuple):
+        items = [_number(item) for item in node.elts]
+        return tuple(items) if items and None not in items else None
     ok = isinstance(node, ast.Constant) and type(node.value) in (int, float)
     return node.value if ok else None
 
@@ -91,20 +99,32 @@ def test_each_constant_is_defined_in_one_place_only():
     assert not again, again
 
 
-def test_no_number_repeats_a_listed_value():
-    listed: dict[int | float, str] = {}
+def _repeats(paths: list[Path]) -> list[str]:
+    """Each number (or tuple of them) in ``paths`` that writes a listed
+    value again, or takes a listed name."""
+    listed: dict[int | float | tuple, str] = {}
     for m, name in HOMES:
         value = _number(_module_level(m).get(name))
         if value is not None:
             listed.setdefault(value, f"{m.relative_to(ROOT)}: {name}")
     names = {name for _, name in HOMES}
-    repeats = [
-        f"{path.relative_to(ROOT)}: {name} = {value} repeats {listed.get(value, name)}"
-        for path in SCANNED
+    return [
+        f"{path.name}: {name} = {value} repeats {listed.get(value, name)}"
+        for path in paths
         for name, node in _module_level(path).items()
         if (value := _number(node)) is not None
         and (path, name) not in HOMES
         and (path, name) not in SAME_BY_CHANCE
         and (value in listed or name in names)
     ]
+
+
+def test_no_number_repeats_a_listed_value():
+    repeats = _repeats(SCANNED)
     assert not repeats, repeats
+
+
+def test_a_copy_in_a_tuple_is_caught(tmp_path):
+    copy = tmp_path / "copy.py"
+    copy.write_text("_HEALS = (11, 30)\n_SPAN = (1, 2, 3, 4, 5, 6, 7)\n", encoding="utf-8")
+    assert [r.split(" =")[0] for r in _repeats([copy])] == ["copy.py: _HEALS"]

@@ -64,6 +64,7 @@ from py_exodus.screens.dungeon_screen import DungeonScreen  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.screens.town import TownScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
+from py_exodus.world.shots import SHOOTERS, SHOT_RANGE  # noqa: E402
 
 FRAME = 1 / 60
 TURNS = 40_000  # a game's most
@@ -73,7 +74,6 @@ STILL = 60 * 60 * 10
 ENDS = ("reached", "dead", "neither")
 HURTING_TRAPS = ("ACID TRAP!", "BOMB TRAP!")  # a chest's, as the game says them
 MAP_SCREENS = (OverworldScreen, TownScreen, DungeonScreen)
-SHOOTERS = OverworldScreen.LW_SHOOTERS  # they fire at the party on the surface
 
 Shown = Callable[[Any, bool], None]
 
@@ -300,7 +300,7 @@ def _in_reach(c: dict, party: Any) -> bool:
     """A shot flies straight or on the diagonal, three squares at most (the
     overworld's ``_lw_monster_shoot``)."""
     dx, dy = abs(party.x - c["x"]), abs(party.y - c["y"])
-    return max(dx, dy) <= 3 and (dx == 0 or dy == 0 or dx == dy)
+    return max(dx, dy) <= SHOT_RANGE and (dx == 0 or dy == 0 or dx == dy)
 
 
 def place(c: Choice) -> str:
