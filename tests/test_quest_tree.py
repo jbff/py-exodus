@@ -31,7 +31,7 @@ def full():
 
 def test_the_tree_loads_and_reaches_the_end(t):
     assert t.root == "win" and "hunt" in t.ways
-    assert t.ways["hunt"].needs == (Ask("not_dying"),) and t.ways["hunt"].pack == ()
+    assert t.ways["hunt"].needs == (Ask("not_dying"),) and t.ways["hunt"].pack == (Ask("hp", t.fit, "living"),)
     assert t.needs["win"].ways == ("enter_castle",)
 
 
@@ -338,7 +338,8 @@ def test_emergencies_in_the_specs_order(t):
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", 25, "living") == t.needs["not_dying"].test
     assert by_id["dying_in_castle"].off == by_id["dying"].off and t.near_death == 25  # near death: one line
-    assert by_id["dying"].fill == Test("heal_pct", 70, "living")
+    assert by_id["dying"].fill == Test("heal_pct", 70, "living") and t.fit == 70  # healed: one line
+    assert by_id["dying_in_castle"].fill == by_id["dying"].fill
     assert by_id["starving"].off == Test("food", 25, "living")
     assert by_id["starving"].fill == Test("food", 50, "living")
     assert by_id["no_light"].ways == ("leave",) and by_id["no_light"].fill is None
@@ -701,13 +702,34 @@ def test_gold_has_a_free_way_only_in_the_last_resort(slip):
 
 
 def test_packed_needs_that_go_round_in_a_circle_are_refused(slip):
-    """Food wants gold, gold a hunt, and the hunt food."""
+    """Keys want torches, and torches keys."""
+    def circle(d):
+        d["ways"]["buy_keys"]["pack"] = [["torches", 1], ["gold"]]
+        d["ways"]["buy_torches"]["pack"] = [["keys", 1], ["gold"]]
+
+    with pytest.raises(ValueError, match="a packed need"):
+        slip(circle)
+
+
+def test_the_last_resort_settles_a_circle(slip):
+    """Food wants gold, gold a hunt, and the hunt food: the last resort is
+    taken whatever it packs (the design: it needs nothing, so it is always
+    open), as the planner takes it."""
     def circle(d):
         d["needs"]["gold"]["ways"] = ["hunt"]
         d["ways"]["hunt"]["pack"] = [["food", 25, "living"]]
 
-    with pytest.raises(ValueError, match="a packed need"):
-        slip(circle)
+    assert slip(circle).ways["hunt"].pack == (Ask("food", 25, "living"),)
+
+
+def test_the_hunt_packs_health_to_the_fit_line(t):
+    """Round 5: the hunt sets out healed to the fit line, the line a party
+    near death is healed up to. Casting is one of the ways."""
+    assert t.ways["hunt"].pack == (Ask("hp", t.fit, "living"),)
+    assert "cast_heal" in t.needs["hp"].ways
+    assert t.ways["raid"].pack[2] == t.ways["raid_short"].pack[2] == Ask("hp", t.fit, "living")
+    by_id = {e.id: e for e in t.emergencies}
+    assert by_id["dying"].fill == Test("heal_pct", t.fit, "living")
 
 
 def test_a_packed_need_may_come_down_through_several_others(slip):

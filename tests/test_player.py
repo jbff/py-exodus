@@ -275,8 +275,11 @@ def test_poison_behind_a_door_and_the_food_is_gone_back_to(assets):
 
 def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     """Near death, broke and stranded, and the planner believes there is a
-    spare to sell; the hands find none. Each smith is tried once, for no key:
-    the failed way rests there, as every failed way does."""
+    spare to sell; the hands find none. Each smith is tried once by each way
+    to a sale, for no key: the failed way rests there, as every failed way
+    does. (Once healed by spell out of near death, the sale that is not
+    "though near death" is another way, cheaper than a hunt that must heal
+    first.)"""
     game = bare_in_moon(assets)
     party(game, (10,) * 4, (0, 0, 0, 0))
     game.party.members[CLERIC].character.mp = 0
@@ -288,10 +291,12 @@ def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     play(game.sm, player, 300, limit=20000)
     sales = [c for c in player.choices if c.way.startswith("sell")]
     assert sales and all(c.result == "failed: nothing changed" and c.keys == 0 for c in sales), player.choices
-    assert len({c.spot for c in sales}) == len(sales) <= len(everything().spots("weapons")), player.choices
-    # Then it hunts, walking its round while the magic for a heal comes back.
-    hunts = [c for c in player.choices if c.way.startswith("hunt")]
-    assert hunts and player.choices.index(hunts[0]) > player.choices.index(sales[-1])
+    tried = {(c.way, c.spot) for c in sales}
+    assert len(tried) == len(sales) <= 2 * len(everything().spots("weapons")), player.choices
+    # Then it hunts, walking its round, and heals as the magic for a heal
+    # comes back.
+    after = player.choices[player.choices.index(sales[-1]) + 1 :]
+    assert after and {c.way for c in after} == {"cast_heal"}, player.choices
     assert player._now.errand.way.startswith("hunt"), player.choices
 
 
@@ -747,3 +752,28 @@ def test_a_chest_in_sight_is_opened_with_the_spell(assets, mp):
             break
     assert not party.dynamic_objects and "b" in keys and "g" not in keys
     assert set(ways(player)) <= {"rest", "cast_open"} and ("rest" in ways(player)) == (mp == 0)
+
+
+def test_a_hurt_party_heals_by_spell_before_it_hunts(assets):
+    """Round 5: under the fit line, the Cleric's magic heals the party up to
+    it before the hunt sets out, and no further than it. (No gold: nothing
+    to buy first.)"""
+    sm, party = opening(assets, 3)
+    screen = sm.current_screen
+    screen.random_encounters_enabled = False
+    screen._spawn_wandering_creature = lambda: None
+    screen.creatures = []
+    party.gold = 0
+    fit = tree.load().fit
+    for m in party.members:
+        m.hp, m.mp = m.max_hp * (fit - 15) // 100, m.max_mp
+    player = Player(assets, everything())
+    for _ in range(40):
+        play(sm, player, 5)
+        if player._now and player._now.errand.way == "hunt":
+            break
+    done = ways(player)  # the rests are for the small heal's magic
+    assert player._now.errand.way == "hunt" and done[:2] == ["ready", "cast_heal"]
+    assert set(done[1:]) == {"cast_heal", "rest"} and done[-1] == "cast_heal"
+    assert all(100 * m.hp >= fit * m.max_hp for m in party.members)
+    assert any(m.hp < m.max_hp for m in party.members)  # not all the way

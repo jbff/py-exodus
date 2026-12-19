@@ -686,6 +686,44 @@ def test_a_party_near_death_heals_before_it_hunts(t, c, level):
         assert p.now(hurt, no_fountains()).way == "rest_heal" and p.errands[-1].emergency == "dying"
 
 
+def scratched(hp, mp, gold=0):
+    """A geared party at level 1, nobody near death, the first a Cleric with
+    ``mp`` of 25; ``hp`` each, of 150."""
+    v = everyone(view(gold=gold, hp=hp, at=Spot(0, 45, 18)), armed=True, armoured=True, max_mp=25)
+    return replace(v, members=(replace(v.members[0], mp=mp, can_heal=True), *v.members[1:]))
+
+
+def test_the_hunt_sets_out_healed_by_the_clerics_magic(t, c, full):
+    """Round 5: hurt below the fit line, the party heals by spell before it
+    hunts, up to the fit line and no further; then it hunts."""
+    hurt = scratched(hp=(150, 90, 150, 150), mp=20)
+    p = Planner(t, c)
+    e = p.now(hurt, full)
+    assert (e.way, e.need, e.amount, e.emergency) == ("cast_heal", "hp", t.fit, None)
+    assert ways(p)[-2:] == ["hunt", "cast_heal"]
+    healed = replace(hurt, members=(replace(hurt.members[0], mp=10), replace(hurt.members[1], hp=110), *hurt.members[2:]))
+    p.over("done", healed, full, 2)
+    assert p.now(healed, full).way == "hunt"
+
+
+def test_a_party_at_the_fit_line_hunts_at_once(t, c, full):
+    p = Planner(t, c)
+    fit = 150 * t.fit // 100
+    assert p.now(scratched(hp=(150, fit, fit, 150), mp=25), full).way == "hunt"
+
+
+def test_with_the_magic_out_the_cleric_rests_for_one_heal(t, c, full):
+    """A rest for the small heal's magic, and no longer; then the cast."""
+    hurt = scratched(hp=(150, 90, 150, 150), mp=0)
+    p = Planner(t, c)
+    e = p.now(hurt, full)
+    assert (e.way, e.need, e.amount) == ("rest", "heal_mp", Spell.SANCTU.cost)
+    assert ways(p)[-3:] == ["hunt", "cast_heal", "rest"]
+    rested = replace(hurt, members=(replace(hurt.members[0], mp=Spell.SANCTU.cost), *hurt.members[1:]))
+    p.over("done", rested, full, Spell.SANCTU.cost)
+    assert p.now(rested, full).way == "cast_heal"
+
+
 def test_a_rest_outside_or_in_a_town(t, c):
     """Off Sosaria the game ages the party only every 4th turn, so a rest
     in a town takes four times the turns of one outside. In a town the

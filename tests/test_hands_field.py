@@ -77,10 +77,11 @@ def casts(keys):
 
 
 def test_two_heals_on_the_two_worst_off(play, full):
+    """The magic in hand spent, the order is done: the planner looks again."""
     magic_of(play, CLERIC, 25, pool=25)
     hps(play, 75, 100, 30, 30)  # of 150, 100, 100 and 120
     end, keys = run(play, ordered(full, cast("hp", 80)))
-    assert end == NO_MAGIC and casts(keys) == ["2c4", "2c3"] and len(keys) == 8
+    assert end == Done() and casts(keys) == ["2c4", "2c3"] and len(keys) == 8
     assert member(play, WIZARD).hp > 40 and member(play, THIEF).hp > 40 and member(play, PALADIN).hp == 75
 
 
@@ -128,7 +129,13 @@ def test_a_cure_for_one_of_two(play, full):
     magic_of(play, CLERIC, 40, pool=40)
     struck(play, Status.POISONED, Status.GOOD, Status.POISONED, Status.GOOD)
     end, keys = run(play, ordered(full, cast("cured")))
-    assert end == NO_MAGIC and casts(keys) == ["2h1"] and statuses(play).count(Status.POISONED) == 1
+    assert end == Done() and casts(keys) == ["2h1"] and statuses(play).count(Status.POISONED) == 1
+
+
+def test_no_magic_to_spend_at_all_fails(play, full):
+    magic_of(play, CLERIC, 9, pool=25)
+    hps(play, 75, 100, 30, 30)
+    assert run(play, ordered(full, cast("hp", 80))) == (NO_MAGIC, [])
 
 
 def test_the_dead_cast_nothing(play, full):

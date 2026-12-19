@@ -102,6 +102,7 @@ class Tree:
     root: str
     starving: int = 0  # food each: under it the living starve
     near_death: int = 0  # percent of a member's HP: under it they are near death
+    fit: int = 0  # percent of a member's HP: healed up to it before a fight, and after near death
 
     def test_of(self, ask: Ask) -> Test | None:
         """The need's own test, with what the ask says in its place."""
@@ -162,7 +163,7 @@ _READ = {
 
 
 _BARRED = ("test", "off", "fill", "needs", "pack", "brings")  # the fields with bars
-LINES = ("starving", "near_death")  # bars the tree names once
+LINES = ("starving", "near_death", "fit")  # bars the tree names once
 
 
 def game_bars() -> dict[str, int]:
@@ -281,12 +282,13 @@ def _check_emergency(tree: Tree, e: Emergency) -> None:
 
 
 def _sound(tree: Tree, need: Need, asked: tuple[str, ...] = ()) -> bool:
-    """It has a way with no ``needs``, or the last resort, which is taken
-    whatever it needs, whose every packed need is itself sound, without going
-    round in a circle (``asked``: the needs above)."""
+    """It has the last resort, which is taken whatever it needs or packs (it
+    settles needs that go in a circle), or a way with no ``needs`` whose
+    every packed need is itself sound, without going round in a circle
+    (``asked``: the needs above)."""
     asked = (*asked, need.id)
     return any(
-        (not way.needs or way.id == LAST_RESORT)
-        and all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack)
+        way.id == LAST_RESORT
+        or (not way.needs and all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack))
         for way in (tree.ways[w] for w in need.ways)
     )

@@ -1,8 +1,9 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\", \"surmandum\" and \"appar_unem\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, and \"bribe\", what a guard takes (a locked-door trip may need one). A way's \"brings\" is what one outing brings of a counted need, where the game says it: \"chest_gold_spell\" and \"chest_gold_hand\", the gold a chest brings opened by the spell or by hand (entities/upkeep). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death, \"fit\" the percent of a member's HP a party heals up to before it sets out to fight and once it was near death; a bar written with any of these names is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\", \"surmandum\" and \"appar_unem\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, and \"bribe\", what a guard takes (a locked-door trip may need one). A way's \"brings\" is what one outing brings of a counted need, where the game says it: \"chest_gold_spell\" and \"chest_gold_hand\", the gold a chest brings opened by the spell or by hand (entities/upkeep). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
  "root": "win",
  "starving": 25,
  "near_death": 25,
+ "fit": 70,
  "needs": {
   "win": {"label": "the fall of Exodus", "sort": "earned", "test": ["done:win"], "ways": ["enter_castle"]},
   "kitted": {"label": "the best gear in use", "sort": "earned", "test": ["kitted"], "ways": ["ready"]},
@@ -72,6 +73,7 @@
   "hunt": {
    "label": "Hunting near a town", "short": "Hunting near town", "does": "hunt", "cost": "hunt", "spot": "town",
    "needs": [["not_dying"]],
+   "pack": [["hp", "fit", "living"]],
    "yields": ["gold", "experience", "held_back"]
   },
   "hunt_hurt": {
@@ -82,13 +84,13 @@
   "raid": {
    "label": "Raiding a dungeon", "does": "raid", "cost": "raid", "spot": "dungeon",
    "needs": [["level", 5, "all_but_one"]],
-   "pack": [["alive"], ["torches"], ["hp", 70, "living"], ["food"]],
+   "pack": [["alive"], ["torches"], ["hp", "fit", "living"], ["food"]],
    "yields": ["gold", "experience"]
   },
   "raid_short": {
    "label": "Raiding the top of a dungeon", "does": "raid", "cost": "raid_short", "spot": "dungeon",
    "needs": [["level", 5, "all_but_one"]],
-   "pack": [["alive"], ["torches", 4], ["hp", 70, "living"], ["food", 45, "living"]],
+   "pack": [["alive"], ["torches", 4], ["hp", "fit", "living"], ["food", 45, "living"]],
    "yields": ["gold", "experience"]
   },
   "sell_weapons": {
@@ -412,8 +414,8 @@
   {"id": "poisoned_in_castle", "label": "to stop the poison", "state": "Poisoned", "short": "Cure", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
   {"id": "starving", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["out_of_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food"},
   {"id": "starving_in_castle", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["in_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
-  {"id": "dying", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["out_of_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", 70, "living"], "need": "hp"},
-  {"id": "dying_in_castle", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["in_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", 70, "living"], "need": "hp", "ways": ["cast_heal", "rest_heal_town"]},
+  {"id": "dying", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["out_of_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", "fit", "living"], "need": "hp"},
+  {"id": "dying_in_castle", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["in_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", "fit", "living"], "need": "hp", "ways": ["cast_heal", "rest_heal_town"]},
   {"id": "no_light", "label": "to get out of the dark", "state": "In the dark", "short": "Light", "signal": "dark", "ways": ["leave"]},
   {"id": "death", "label": "to raise the dead", "state": "Someone dead", "short": "Raising", "needs": [["out_of_last_castle"]], "off": ["alive", 1, "everyone"], "need": "alive"},
   {"id": "shooter", "label": "to fight the shooter in sight", "state": "Shooter in sight", "short": "Shooter", "signal": "shooter", "ways": ["engage"]},

@@ -57,7 +57,9 @@ SPELLS = {
 
 def cast(order: Order, sight: Sight, chart: Chart) -> Next:
     """Nobody lacks ``order.need``. The worst off comes first, of those there
-    is magic for. Ashes are past a raising."""
+    is magic for. Ashes are past a raising. With the magic in hand spent on
+    it, the order is done: the planner looks again (a rest for the magic, or
+    another way). With none to spend at all, it fails."""
     if order.need not in SPELLS:
         return Failed("not built")
     members = dict(enumerate(sight.members, 1))
@@ -71,12 +73,15 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("ashes") if ashes else Done()
     casts = [(i, s) for i, s in lacks if _caster(sight, s)]
     if not casts:
-        return Failed("no magic")
+        return Done() if order.memory.get("cast") else Failed("no magic")
     who, spell = max(casts, key=lacks.__getitem__)
     caster = _caster(sight, spell)
     book = (("cast:discipline", "c"),) if len(members[caster].books) > 1 else ()
     asked = ("cast:member", str(caster)), *book, ("cast:letter", spell.letter), ("cast:target", str(who))
-    return fed_first(order, sight) or attempt(order, Do("c", asked, trials[who, spell]))
+    fed = fed_first(order, sight)
+    if fed is None:
+        order.memory["cast"] = True  # the magic in hand is going to it
+    return fed or attempt(order, Do("c", asked, trials[who, spell]))
 
 
 def _caster(sight: Sight, spell: Prayer) -> int | None:

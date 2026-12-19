@@ -20,6 +20,7 @@
 | How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, hands/shops |
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
 | The near-death line | quest_tree.json "near_death" | the tree's bars, scripts/watch_ap2 |
+| The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_in_castle) |
 | Food for a full party at the starving line | `quest/tree.load`: the bar "starving_all", starving × MAX_PARTY_MEMBERS | the tree's rations need |
 | Members in a party | `constants.MAX_PARTY_MEMBERS` | entities/party, quest/tree |
 | A spell's magic | `constants.Spell` | quest/tree (bars sanctu, alcort, surmandum, appar_unem, two_heals), hands/field_jobs, quest/sim |

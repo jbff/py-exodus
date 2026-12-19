@@ -19,7 +19,8 @@ TRIES = 2  # at what the game may refuse without a word the hands can see
 class Order:
     """What the planner wants done. ``memory`` is the job's own: what it must
     remember and can't see, as plain data, so it can be saved at any time.
-    The hands note there that it has ``fought``. ``starving``,
+    The hands note there that it has ``fought``, and the cast job that it
+    has ``cast``. ``starving``,
     ``spare`` and ``stock`` are the quest tree's, for the jobs that need
     them."""
 
