@@ -21,8 +21,10 @@ about. Esc closes the window; after the last game any key does.
 from __future__ import annotations
 
 import argparse
+import atexit
 import os
 import random
+import shutil
 import statistics
 import sys
 import tempfile
@@ -36,7 +38,9 @@ from types import SimpleNamespace
 from typing import Any
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+# A temp folder for the saves, gone when the run ends.
 os.environ["PY_EXODUS_SAVE_DIR"] = tempfile.mkdtemp(prefix="py-exodus-")
+atexit.register(shutil.rmtree, os.environ["PY_EXODUS_SAVE_DIR"], True)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pygame  # noqa: E402

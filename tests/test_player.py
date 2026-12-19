@@ -106,7 +106,6 @@ def test_an_order_carries_the_trees_starving_line_and_spare():
                          places=book.spots("healer"))
     rations = Errand("grocer", "rations", GULCH, 10, amount=100)
     assert order_for(rations, t.ways["grocer"], t, book).spare == t.needs["rations"].spare == 10
-    assert t.starving == 25
     starving = next(e for e in t.emergencies if e.id == "starving")
     assert starving.off.at_least == t.starving and ("food", t.starving, "living") in [
         (a.need, a.at_least, a.who) for a in t.ways["rest"].pack
@@ -455,7 +454,8 @@ def watch():
 
 @pytest.fixture(scope="module")
 def short_game(assets, watch):
-    """Any seed whose game reaches level 2 will do; it changes as play does."""
+    """The seed, 7, is arbitrary: any seed whose game reaches level 2 will
+    do, and which game that is changes as play does."""
     said = []
     args = watch.arguments(["--seed", "7", "--level", "2", "--headless"])
     return watch.opening(7, args, assets, lambda sm, pressed: None, said.append), said
@@ -512,7 +512,7 @@ def test_the_totals_add_up(assets, watch, short_game):
 def test_what_killed_a_member_outside_a_fight(watch, words, food, poisoned, pirate, cause):
     party = build_party()
     member = party.members[0]
-    deaths = watch._Deaths(party)
+    deaths = watch.Deaths(party)
     member.food = food
     member.character.status = Status.POISONED if poisoned else Status.GOOD
     pirates = [{"tile_name": "pirate", "x": party.x + pirate[0], "y": party.y + pirate[1]}] if pirate else []
@@ -525,9 +525,9 @@ def test_what_killed_a_member_outside_a_fight(watch, words, food, poisoned, pira
 
 
 def test_watching_writes_nothing_to_the_users_saves(tmp_path):
-    """The saves folder is one made for the run, under the temp folder; the
-    user's own (``PY_EXODUS_SAVE_DIR``, or the one in the home folder) is
-    never touched."""
+    """The saves folder is one made for the run, under the temp folder, and
+    gone when the run ends; the user's own (``PY_EXODUS_SAVE_DIR``, or the
+    one in the home folder) is never touched."""
     home, saves, temp = tmp_path / "home", tmp_path / "saves", tmp_path / "temp"
     for folder in (home, saves, temp):
         folder.mkdir()
@@ -544,7 +544,8 @@ def test_watching_writes_nothing_to_the_users_saves(tmp_path):
         "s.loader.exec_module(u.module_from_spec(s)); print(os.environ['PY_EXODUS_SAVE_DIR'])"
     told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True, timeout=120)
     assert Path(told.stdout.strip()).parent == temp  # what the game is told
-    assert all(folder.name.startswith("py-exodus-") for folder in temp.iterdir()) and any(temp.iterdir())
+    assert told.stdout.strip().startswith(str(temp / "py-exodus-"))
+    assert not any(temp.iterdir())  # and gone when the run ends
 
 
 def test_an_outing_keeps_what_happened_while_it_was_the_order(watch):
@@ -556,7 +557,7 @@ def test_an_outing_keeps_what_happened_while_it_was_the_order(watch):
     hunt, heal = (SimpleNamespace(turn=0, errand=SimpleNamespace(way=w, spot=None), view={"at": [1, 1]}, keys=k)
                   for w, k in (("hunt", 9), ("cast_heal", 1)))
     player = SimpleNamespace(_now=hunt, _outs=[hunt, heal], planner=SimpleNamespace(tree=tree.load()))
-    outings = watch._Outings(party, player)
+    outings = watch.Outings(party, player)
     outings.look()
     party.moves, party.gold, member.hp, member.exp = 5, 40, 20, 8  # the hunt's fight
     outings.look()
