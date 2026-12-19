@@ -188,23 +188,26 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     route = prey and find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked, wary=coast, fire=fire)
     if route:  # one step, and a new look: they move at every turn
         return Do(beside[route.squares[0]])
-    leg = ground and _leg(order, here, grounds.legs(gates, ground))
-    if not leg:
-        return Failed("no way" if ground else "no ground")
-    return Walk(SOSARIA, leg, off=off, wary=frozenset(coast), trip=f"leg {order.memory['leg']}")
+    return _leg(order, sight, chart, ground and grounds.legs(gates, ground), off, frozenset(coast)) or Failed(
+        "no way" if ground else "no ground"
+    )
 
 
-def _leg(order: Order, here: Square, legs: list[set[Square]]) -> tuple[Square, ...]:
-    """The squares of the leg of the round being walked; once the party
-    stands on one, the next leg's. A side with no ground is no leg."""
-    leg = order.memory.get("leg", 0)
-    if here in legs[leg]:  # that leg walked: on to the next
+def _leg(
+    order: Order, sight: Sight, chart: Chart, legs: list[set[Square]], off: frozenset[Square], coast: frozenset[Square]
+) -> Walk | None:
+    """The walk to the leg of the round that is next: once the party stands
+    on one, the one after it. A leg that can't be walked now is passed over.
+    None: none can."""
+    here, leg = (sight.x, sight.y), order.memory.get("leg", 0)
+    if legs and here in legs[leg]:  # that leg walked: on to the next
         leg += 1
-    leg = next((k % len(legs) for k in range(leg, leg + len(legs)) if legs[k % len(legs)] - {here}), None)
-    if leg is None:
-        return ()
-    order.memory["leg"] = leg
-    return tuple(sorted(legs[leg] - {here}))
+    for k in (k % len(legs) for k in range(leg, leg + len(legs))):
+        goals = legs[k] - {here}
+        if goals and find(chart, SOSARIA, here, goals, craft=sight.craft, blocked=off, wary=coast):
+            order.memory["leg"] = k
+            return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=coast, trip=f"leg {k}")
+    return None
 
 
 def _gates(order: Order) -> tuple[Square, ...]:
