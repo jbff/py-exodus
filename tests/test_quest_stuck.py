@@ -314,7 +314,7 @@ def test_dawn_without_gold(p, full, well):
 
     def answer(e, v):
         if e.need == "learn":
-            return "failed", replace(v, gold=v.gold - e.set_aside)
+            return "failed", replace(v, gold=v.gold - e.reserved)
         return ("failed", v) if e.way in RAIDS else well(e, v)
 
     log = run(p, v, book, answer)
@@ -328,7 +328,7 @@ def test_dawn_without_gold(p, full, well):
         if e.way == "dawn_wizard":
             break
         q.over("failed", rich, book, 10)
-    assert e.way == "dawn_wizard" and e.set_aside == 1000
+    assert e.way == "dawn_wizard" and e.reserved == 1000
 
 
 @pytest.mark.parametrize("food", (150, 120))

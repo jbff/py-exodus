@@ -659,8 +659,8 @@ class Game:
             held = sum(m.food for m in self.party.members)
             n = min(rations_to_buy(with_spare(e.amount, spare), held, len(self._living())), self.party.gold // price)
         self.party.gold -= n * price
-        if way.stock:  # more, with gold no waiting errand has set aside
-            aside = sum(max(0, w.set_aside) for w in self.planner.errands if w is not e)
+        if way.stock:  # more, with gold no waiting errand has reserved
+            aside = sum(max(0, w.reserved) for w in self.planner.errands if w is not e)
             stocked = self.planner.tree.test_of(Ask(e.need, max(e.amount, way.stock)))
             more = min(max(0, shortfall(view, stocked) - n), max(0, self.party.gold - aside - kept(view.members)) // price)
             self.party.gold -= more * price
@@ -1021,15 +1021,15 @@ class Game:
         return True
 
     def _buy_lines(self, kind: str, e: Errand) -> Iterator[int]:
-        """The next lines, in order, as far as the gold set aside goes; all
+        """The next lines, in order, as far as the gold reserved goes; all
         of them heard, there is no more to be had anywhere."""
         yield from self._work("town")
         if not self._lets_in(e):
             return False
-        lines, left = world().lines[kind], max(e.set_aside, 0)
+        lines, left = world().lines[kind], max(e.reserved, 0)
         while self._heard[kind] < len(lines):
             price, facts = lines[self._heard[kind]]
-            if price > (left if left < e.set_aside else self.party.gold):
+            if price > (left if left < e.reserved else self.party.gold):
                 break
             left -= price
             self.party.gold -= price

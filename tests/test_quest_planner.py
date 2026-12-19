@@ -148,7 +148,7 @@ def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
     v = view(dead=(0,), gold=120)
     e = p.now(v, full)
     assert e.way == "hunt" and p.errands[-2].spot.map_id in services.HEALERS
-    assert p.errands[-2].set_aside == healer_prices()[RAISE]
+    assert p.errands[-2].reserved == healer_prices()[RAISE]
     assert e.spot == Spot(0, *p.costs.gate(p.errands[-2].spot)) and e.spot in full.spots("town")
 
 
@@ -175,18 +175,18 @@ def test_a_death_overseas_can_come_home(p):
 def test_one_total_at_the_door(p, full):
     v = seafarer(gold=6000, keys=0)
     e = p.now(v, full)
-    assert (ways(p), e.set_aside) == (["ambrosia_stats", "buy_keys"], 400)
+    assert (ways(p), e.reserved) == (["ambrosia_stats", "buy_keys"], 400)
     v = outcome(e, v, p.tree, p.costs)
     p.over("done", v, full, 100)
     assert (v.gold, v.keys) == (5600, 8)
     e = p.now(v, full)
-    assert (e.way, e.out, e.set_aside) == ("ambrosia_stats", True, 4500)
+    assert (e.way, e.out, e.reserved) == ("ambrosia_stats", True, 4500)
 
 
 def test_the_total_is_what_is_carried_and_what_is_bought(p, full):
     """4,600 gold would do for the shrines, not for the keys as well."""
     e = p.now(seafarer(gold=4600, keys=0), full)
-    assert (e.need, p.errands[-2].way, p.errands[-2].set_aside) == ("gold", "ambrosia_stats", 4900)
+    assert (e.need, p.errands[-2].way, p.errands[-2].reserved) == ("gold", "ambrosia_stats", 4900)
     p.errands.clear()
     assert p.now(seafarer(gold=4900, keys=0), full).way == "buy_keys"
 
@@ -225,7 +225,7 @@ def test_a_waiting_errands_gold_is_not_spent_by_another(t, c, full):
     for s in book.spots("fountain:heal"):
         book.cross_off("fountain:heal", s)
     p.now(v, book)
-    assert ways(p) == ["touch_fire", "rest_heal", "buy_torches"] and p.errands[0].set_aside == 400
+    assert ways(p) == ["touch_fire", "rest_heal", "buy_torches"] and p.errands[0].reserved == 400
     v = replace(v, torches=20)
     p.over("done", v, book, 100)
     p.now(v, book)
@@ -257,7 +257,7 @@ def test_gold_is_spent_to_earn_more(t, c, full):
     v = outcome(e, v, t, c)
     p.over("done", v, full, 100)
     assert v.gold == 4376
-    assert p.now(v, full).way == "raid_short" and p.errands[0].set_aside == 4500
+    assert p.now(v, full).way == "raid_short" and p.errands[0].reserved == 4500
 
 
 def test_torches_are_not_bought_to_earn_one_hunts_worth(p, full):
@@ -298,7 +298,7 @@ def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
 def test_an_errand_says_how_much_is_wanted(p, full):
     v = seafarer(gold=6000, food=(140,) * 4)
     e = p.now(v, full)
-    assert (e.way, e.amount, e.set_aside) == ("grocer", 150, 40)
+    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 40)
     v = outcome(e, everyone(v, food=137), p.tree, p.costs)  # the walk there was hungry work
     assert {m.food for m in v.members} == {150} and v.gold == 5948
     assert saved(p).errands[-1].amount == 150
@@ -351,7 +351,7 @@ def test_the_first_trip_to_ambrosia_is_for_the_stats(p, full):
 def test_the_last_cards_need_no_gold(p, full):
     v = replace(everyone(seafarer(gold=0), level=TOP_LEVEL, stats_short=0), cards=frozenset({"love", "moons"}))
     e = p.now(v, full)
-    assert (e.way, e.need, e.out, e.set_aside) == ("ambrosia_cards", "card:sol", True, 0)
+    assert (e.way, e.need, e.out, e.reserved) == ("ambrosia_cards", "card:sol", True, 0)
     v = outcome(e, v, p.tree, p.costs)
     assert v.cards == set(CARDS)
     p.over("done", v, full, 100)
@@ -1292,7 +1292,7 @@ def test_an_emergency_is_served_up_to_its_fill_line(p, full):
     enough, and the same 40 alone sets nothing off."""
     v = view(food=(10,) * 4, gold=1000)
     e = p.now(v, full)
-    assert (e.way, e.set_aside) == ("grocer", 160)
+    assert (e.way, e.reserved) == ("grocer", 160)
     some = everyone(v, food=40)
     p.over("done", some, full, 100)
     assert p.now(some, full).emergency == "starving"
@@ -1410,7 +1410,7 @@ def test_at_the_counter_the_worst_off_is_healed_with_the_gold_there_is(p, full, 
     v = everyone(v, max_hp=whole, armed=True, armoured=True)
     v = replace(v, members=(*(replace(m, hp=whole // 5) for m in v.members[:hurt]), *v.members[hurt:]))
     e = p.now(v, full)
-    assert (e.way, e.spot, e.out, e.set_aside, e.emergency) == ("pay_heal", healer, True, FEE, "dying")
+    assert (e.way, e.spot, e.out, e.reserved, e.emergency) == ("pay_heal", healer, True, FEE, "dying")
 
 
 def test_gold_in_hand_is_free_to_an_emergency_and_to_nothing_else(p, t, c):
@@ -1504,7 +1504,7 @@ def test_one_cloth_short_asks_for_the_price_of_one(p, full, gold, way, amount):
     v = replace(v, members=(replace(v.members[0], armoured=False), *v.members[1:]))
     e = p.now(v, full)
     assert (p.errands[0].way, e.way, e.amount) == ("buy_armour", way, amount)
-    assert p.errands[0].set_aside == 75
+    assert p.errands[0].reserved == 75
 
 
 def test_the_dead_are_bought_no_gear(p, full):
@@ -1718,7 +1718,7 @@ def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
     p.errands.clear()
     p.now(replace(v, gold=250), book)
     assert ways(p) == ["touch_kings", "buy_torches", "pub_line"]
-    assert [e.set_aside for e in p.errands] == [40, 0, 150]
+    assert [e.reserved for e in p.errands] == [40, 0, 150]
 
 
 def _random_start(r, full):

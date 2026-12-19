@@ -449,7 +449,7 @@ def test_a_grocer_sells_the_stock_to_a_party_with_gold_to_spare():
         g.at, g.party.gold = grocer, gold
         if dead:
             g.party.members[3].status, g.party.members[3].hp = Status.DEAD, 0
-        waiting = errand("ambrosia_stats", "stats", set_aside=aside)
+        waiting = errand("ambrosia_stats", "stats", reserved=aside)
         buying = errand("grocer", "food", grocer, amount=50)
         g.planner.errands = [waiting, buying]
         for m in g.party.members:
@@ -583,7 +583,7 @@ def test_a_shop_behind_a_door_takes_a_key(way, need):
             g.notes.clear()
             g._heard = dict.fromkeys(g._heard, 0)
             opens = keys or spot != behind
-            end = finish(g.outing(errand(way, need, spot, amount=100, set_aside=900)), g)
+            end = finish(g.outing(errand(way, need, spot, amount=100, reserved=900)), g)
             assert need == "learn" or (end == "done") == bool(opens), (spot, keys)
             assert (g.party.gold < 900) == bool(opens)
             assert g.party.keys == keys - (1 if keys and spot == behind else 0)

@@ -45,7 +45,7 @@ class Errand:
     steps: int  # this one outing's estimate, there and done
     amount: int = 0  # the bar its need has to reach: buy up to this
     spent: int = 0
-    set_aside: int = 0  # gold no other errand may count on
+    reserved: int = 0  # gold no other errand may count on
     emergency: str | None = None  # the one it is done for
     out: bool = False  # it has passed its door
     inside: int | None = None  # the map it was interrupted in, if not Sosaria
@@ -261,9 +261,9 @@ class Planner:
                 return None
             asks = [a for a, _ in plan.needs + plan.shop]
             path |= {errand.way}
-            # What earns gold for it may spend the gold it has set aside.
+            # What earns gold for it may spend the gold reserved for it.
             earns = self.errands[i + 1 : i + 2] and self.errands[i + 1].need == GOLD
-            gold = self._view.gold if earns else max(0, gold - errand.set_aside)
+            gold = self._view.gold if earns else max(0, gold - errand.reserved)
         return ask, plan
 
     def _send(self, ask: Ask, plan: _Plan, errand: Errand | None = None) -> None:
@@ -280,12 +280,12 @@ class Planner:
         errand.amount = test.at_least if test else 0
         errand.steps = self._steps(way, errand.spot)
         errand.out = not plan.needs and not plan.shop
-        errand.set_aside = 0 if plan.needs else plan.gold
+        errand.reserved = 0 if plan.needs else plan.gold
         if errand.out:
             return
         lack, first = (plan.needs or plan.shop)[0]
         if not plan.needs and lack.need != GOLD:
-            errand.set_aside -= first.spends  # to be paid for this item
+            errand.reserved -= first.spends  # to be paid for this item
         self._send(lack, first)
 
     def _fail(self) -> None:

@@ -89,7 +89,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     if way.does == "sell":
         return replace(v, spares=v.spares - {way.spot})
     if way.does == "pay_healer":
-        v = replace(v, gold=v.gold - e.set_aside)
+        v = replace(v, gold=v.gold - e.reserved)
     if way.does in ("hunt", "raid"):
         earned = costs.outcome(way.cost, min(m.level for m in v.members))["gold"]
         v = replace(v, gold=v.gold + earned)

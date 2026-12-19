@@ -113,7 +113,7 @@ The party chooses when it has no errand, and looks at the quest again whenever a
 1. Work back from "EXODUS has fallen" and take **the first unmet need, in the order of the tree, that has an open way (user)**.
 2. Take its cheapest known way.
 3. If that way has unmet needs, the first of them becomes the errand, and so on down.
-4. At the door, add up everything that must be packed. What is short becomes **one shopping list with one total in gold**, and the party gets it all before setting out. Gold set aside for an errand may be spent on nothing else, except by an emergency.
+4. At the door, add up everything that must be packed. What is short becomes **one shopping list with one total in gold**, and the party gets it all before setting out. Gold reserved for an errand (`Errand.reserved`) may be spent on nothing else, except by an emergency.
 5. Set out, and finish.
 
 An errand ends when its need is met, when its one outing is over, when it fails, or when an emergency interrupts it. After an interruption the party goes back to it. A goal is never weighed again in the middle of an outing.
@@ -182,7 +182,7 @@ Below the errand is the part that presses the keys: routes, boarding, moongates,
 
 - **Everyone alive is packed for every dungeon and sea errand.** Until then those doors are closed, raids included **(user)**.
 - **A death inside a dungeon** sets off the emergency: the party leaves.
-- **Short of the gold, the party stays near a town with a healer and hunts for it (user).** The hunt's place is the nearest known healer's town. What it earns is set aside for the raising; only an emergency may spend it.
+- **Short of the gold, the party stays near a town with a healer and hunts for it (user).** The hunt's place is the nearest known healer's town. What it earns is reserved for the raising; only an emergency may spend it.
 - **The way to a healer is never barred by this gate,** so a party that loses someone overseas can still come home. With no ship it may capture one for that, and for nothing else **(after the final review)**.
 - It may still fail. "It's safer than a dungeon excursion" **(user)**.
 
@@ -212,7 +212,7 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **Levels past 5 wait for the Mark of Kings** ("the highest level"), not for experience, which nobody can use without it.
 - **Levels earned are fetched** once two members are ready. It is the first need of the quest, so it is seen whenever an errand ends (4.5), and no other way asks for it.
 - **Finding out never waits for finding out.** A way to learn that lacks a fact or a place itself is closed, also to an errand that came to lack one while it waited. The party then finds out by the cheapest open way.
-- **Food is shared out** (H, Hand), free and on the spot: all the party carries, the dead included, in equal shares for the living. The way is open while the hungriest would gain the tree's share_gain (10) or more, whether or not that is enough; a hunt or a sale near death waits for it too; then the grocer is next. He only sells: what he sells is in one pack, and the planner shares it out the same way (list B, 2026-12-19). With gold no waiting errand has set aside the party buys on, up to 150 each.
+- **Food is shared out** (H, Hand), free and on the spot: all the party carries, the dead included, in equal shares for the living. The way is open while the hungriest would gain the tree's share_gain (10) or more, whether or not that is enough; a hunt or a sale near death waits for it too; then the grocer is next. He only sells: what he sells is in one pack, and the planner shares it out the same way (list B, 2026-12-19). With gold no waiting errand has reserved the party buys on, up to 150 each.
 - **A short raid:** the top three levels of a dungeon, which the recordings tell from a full raid by what the party said on the way in. It has its own row of costs and a light pack (4 torches, 45 food each), so that a poor party need not hunt for what a full raid wants.
 - **Nobody hunts near death:** a hunt wants a quarter of the HP from every living member, the mark at which "dying" begins, so the party heals first, for free if it can. One hunt stays open near death, to a stranded party: it cannot rest (too little food, or poison), has not the gold to put that right, and has no magic in hand for a heal. Whoever can cast uses that first and is stranded only when the magic is out; a cure it can cast is not counted among what it must pay for.
 - **Nobody sells near death either, but the stranded:** selling gear has the same gate and the same opening as the hunt. A stranded party with gear to sell sells it, and hunts only when nothing is left to sell. At any time, only a party that carries gear nobody has readied, which a shop would buy, sets out to sell. If the sale fails and every way to gold is closed, the hunt is still the last resort.
@@ -293,4 +293,4 @@ Names and file layout, the form of the tree file, how turn costs are first estim
 
 ## 12. What the review changed
 
-An independent reviewer read the first draft against the code and the recordings on 2026-12-16. Its verdict: build it, with changes. Taken from it: cost in steps instead of turns; the order of the tree, not cost, picks the need; fight-or-flee choices as emergency nodes; one shopping total with gold set aside; everyone alive as a gate; one outing per errand; a fixed gold price by level; two numbers for each emergency; errands saved with the game; a simulation for stage 1; and better targets.
+An independent reviewer read the first draft against the code and the recordings on 2026-12-16. Its verdict: build it, with changes. Taken from it: cost in steps instead of turns; the order of the tree, not cost, picks the need; fight-or-flee choices as emergency nodes; one shopping total with gold reserved; everyone alive as a gate; one outing per errand; a fixed gold price by level; two numbers for each emergency; errands saved with the game; a simulation for stage 1; and better targets.
