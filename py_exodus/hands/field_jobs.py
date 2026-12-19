@@ -142,9 +142,6 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
 }
 
 
-_PATIENCE = 150  # turns without a fight
-
-
 def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     """One fight, near ``order.spot``: a town's gate or any square of Sosaria
     the party can stand on. Any fight counts, one on the way there too.
@@ -163,7 +160,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     still meets only those with a clear way, and those all at once. Prey in
     sight with no way to it is passed by: the hunt walks on, and something
     else will come along (the user, 2026-12-19). A town with no ground
-    fails: no ground."""
+    fails: no ground. Where nothing comes, the hunt does not end by itself:
+    the planner's budget for the errand ends it."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)
@@ -173,12 +171,6 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     ground = _ground(order, chart, gates)
     if min(grounds.steps(here, gate) for gate in gates) > grounds.RANGE:
         return Walk(SOSARIA, tuple(sorted(ground))) if ground else Failed("no ground")
-    if order.memory.get("last_turn") != sight.turn:  # those of other orders don't count
-        order.memory["last_turn"] = sight.turn
-        order.memory["hunted"] = order.memory.get("hunted", 0) + 1
-    if order.memory["hunted"] > _PATIENCE:
-        return Failed("nothing came")
-
     prey = {(f.x, f.y) for f in sight.figures if f.hostile}
     attacked = _attack(sight, chart, prey)
     if attacked:

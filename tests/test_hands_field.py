@@ -379,7 +379,7 @@ def test_a_rest_is_over_when_the_planner_says_so(play, full, need):
 
 # --- hunting -------------------------------------------------------------------
 
-NOTHING = Failed("nothing came")
+WALKS = 150  # keys a hunt with nothing coming is watched for: it never ends by itself
 BRITAIN, YEW = (46, 19), (34, 16)  # their gates
 
 
@@ -391,8 +391,9 @@ def at(play, x, y):
     play.party.x, play.party.y = x, y
 
 
-def outing(play, full, *them, order=None, before_each=lambda n: None):
-    """With these monsters and no others: the end, the keys, and the squares stood on."""
+def outing(play, full, *them, order=None, before_each=lambda n: None, upto=None):
+    """With these monsters and no others: the end, the keys, and the squares
+    stood on. ``upto``: so many keys at most (no end yet: None)."""
     monsters(play, *them)
     squares = []
 
@@ -400,7 +401,7 @@ def outing(play, full, *them, order=None, before_each=lambda n: None):
         before_each(n)
         squares.append((play.party.x, play.party.y))
 
-    return *run(play, ordered(full, order or hunt()), watch), squares
+    return *run(play, ordered(full, order or hunt()), watch, upto=upto), squares
 
 
 def steps_off(x, y, gate=GATE):
@@ -463,8 +464,8 @@ def test_a_shots_reach_is_walked_through_where_no_other_way_is(play, full, ship)
 def test_nor_what_is_harmless_by_its_looks(play, full):
     at(play, 44, 21)
     play.party.dynamic_objects = [{"tile": "horse", "x": 44, "y": 22}]
-    end, keys, _ = outing(play, full)
-    assert end == NOTHING and len(keys) == 150 and "a" not in keys
+    end, keys, _ = outing(play, full, upto=WALKS)
+    assert end is None and "a" not in keys
 
 
 @pytest.mark.parametrize("away", [(4, 0), (-4, 0), (0, 4)])
@@ -475,8 +476,8 @@ def test_one_that_goes_away_is_not_followed_out_of_range(play, full, away):
         for orc in play.screen.creatures:
             orc["x"], orc["y"] = play.party.x + away[0], play.party.y + away[1]
 
-    end, keys, squares = outing(play, full, ("orc", 44, 24), before_each=flee)
-    assert end == NOTHING and keys[0] != "space" and max(steps_off(*square) for square in squares) <= 8
+    end, keys, squares = outing(play, full, ("orc", 44, 24), before_each=flee, upto=WALKS)
+    assert end is None and keys[0] != "space" and max(steps_off(*square) for square in squares) <= 8
 
 
 def test_nor_is_one_met_that_stays_out_of_range(play, full):
@@ -505,8 +506,8 @@ def test_with_nothing_in_sight_it_walks_a_round_between_towns(play, full):
     the three, never out of range of a town."""
     at(play, 44, 21)
     order = Order("hunt", "gold", Spot(0, *GATE), places=everything().spots("town"))
-    end, keys, squares = outing(play, full, order=order)
-    assert end == NOTHING and len(keys) == 150 and "space" not in keys
+    end, keys, squares = outing(play, full, order=order, upto=WALKS)
+    assert end is None and "space" not in keys
     assert all(min(steps_off(*square, gate=town) for town in TOWNS) <= 8 for square in squares)
     assert not set(TOWNS) & set(squares)
     on = squares[next(i for i, square in enumerate(squares) if ashore(full, square)):]
@@ -519,7 +520,7 @@ def test_with_a_shooter_out_of_range_the_round_keeps_out_of_its_reach(play, full
     """It stands past the hunt's range, so it is passed by, and its reach
     costs the round's walk."""
     at(play, 44, 21)
-    end, keys, squares = outing(play, full, ("pirate", 40, 25))
+    end, keys, squares = outing(play, full, ("pirate", 40, 25), upto=WALKS)
     reach = {(40 + k * dx, 25 + k * dy) for k in (1, 2, 3) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
     assert "space" not in keys and not reach & set(squares[1:])
 
@@ -565,14 +566,14 @@ def test_from_inside_the_castle_or_far_off_it_walks_there_first(play, full, insi
     monsters(play)
     if inside:
         castle(play, at=(32, 60))
-    end, keys = run(play, ordered(full, hunt()))
-    assert end == NOTHING and "space" not in keys and steps_off(play.party.x, play.party.y) <= 8
+    end, keys = run(play, ordered(full, hunt()), upto=WALKS)
+    assert end is None and "space" not in keys and steps_off(play.party.x, play.party.y) <= 8
 
 
 def test_where_the_party_stands_will_do(play, full):
     at(play, 30, 20)
-    end, keys, squares = outing(play, full, order=hunt((30, 20)))
-    assert end == NOTHING and "space" not in keys and max(steps_off(*q, gate=(30, 20)) for q in squares) <= 8
+    end, keys, squares = outing(play, full, order=hunt((30, 20)), upto=WALKS)
+    assert end is None and "space" not in keys and max(steps_off(*q, gate=(30, 20)) for q in squares) <= 8
 
 
 def test_a_fight_on_the_way_there_is_the_outings(play, full):
@@ -582,7 +583,7 @@ def test_a_fight_on_the_way_there_is_the_outings(play, full):
 
 
 def test_interrupted_by_another_order_and_given_again(play, full):
-    """Only its own turns count."""
+    """It goes on walking its round."""
     at(play, 44, 21)
     fed(play)
     monsters(play)
@@ -595,8 +596,8 @@ def test_interrupted_by_another_order_and_given_again(play, full):
     hands.give(rest("heal_mp", 90))
     assert run(play, hands)[0] == Done()
     hands.give(order)
-    end, keys = run(play, hands)
-    assert end == NOTHING and 48 <= len(keys) <= 52
+    end, keys = run(play, hands, upto=WALKS)
+    assert end is None and "space" not in keys
 
 
 def test_interrupted_in_its_fight(play, full):
@@ -617,9 +618,9 @@ def test_interrupted_in_its_fight(play, full):
 def test_a_saved_and_loaded_hunt_goes_on(play, full):
     at(play, 44, 21)
     monsters(play)
-    loaded = run_loading(play, full, hunt())
+    loaded = run_loading(play, full, hunt(), upto=WALKS)
     at(play, 44, 21)
-    assert loaded == run(play, ordered(full, hunt())) and loaded[0] == NOTHING  # the round goes on as it was
+    assert loaded == run(play, ordered(full, hunt()), upto=WALKS)  # the round goes on as it was
 
 
 # --- every order ---------------------------------------------------------------

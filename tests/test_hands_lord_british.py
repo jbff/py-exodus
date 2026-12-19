@@ -68,8 +68,9 @@ def ordered(chart):
     return hands
 
 
-def run(play, hands, before_each=lambda n: None, limit=2000):
-    """Until the job ends, with a frame of the game's time after each look."""
+def run(play, hands, before_each=lambda n: None, limit=2000, upto=None):
+    """Until the job ends, with a frame of the game's time after each look;
+    or, given ``upto``, until it has pressed that many keys (the end: None)."""
     keys = []
     for n in range(50 * limit):
         before_each(n)
@@ -78,6 +79,8 @@ def run(play, hands, before_each=lambda n: None, limit=2000):
             return answer, keys
         if isinstance(answer, Press):
             keys.append(answer.key)
+            if len(keys) == upto:
+                return None, keys
             assert len(keys) <= limit, keys[-12:]
         play.sm.update(1 / 60)
     raise AssertionError(f"no end: {keys[-12:]}")

@@ -1041,7 +1041,7 @@ def test_every_shop_of_the_game(assets, shop, does, need, amount):
 # --- kept, and played again ------------------------------------------------------
 
 
-def run_loading(play, chart, order):
+def run_loading(play, chart, order, **how):
     """New hands, and the order from a file, before every command."""
     hands = ordered(chart, order)
 
@@ -1055,7 +1055,7 @@ def run_loading(play, chart, order):
         def step(self, sm):
             return hands.step(sm)
 
-    return run(play, Latest(), load)
+    return run(play, Latest(), load, **how)
 
 
 def test_a_saved_and_loaded_order_goes_on(play, full):
