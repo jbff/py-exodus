@@ -700,6 +700,6 @@ def test_a_party_that_knows_little_opens_a_door_if_it_knows_what_is_beyond(play,
 
 
 def test_a_stroll_over_a_map_that_wraps_ends(full):
-    walked = full._walks(SOSARIA, {(45, 19)})
+    walked = full.walks(SOSARIA, {(45, 19)})
     assert {(45, 18), (34, 16)} <= walked and (30, 2) not in walked
     assert all(0 <= x < SIZE and 0 <= y < SIZE and full.open_to(SOSARIA, x, y, Transport.FOOT) for x, y in walked)

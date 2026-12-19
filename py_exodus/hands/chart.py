@@ -70,15 +70,15 @@ class Chart:
         place = Chart(self._assets)
         place._lands[game_map.id] = names
         gates = self._assets.map_defs[SOSARIA].portals
-        street = place._walks(game_map.id, {(p.start_x, p.start_y) for p in gates if p.dest_map_id == game_map.id})
+        street = place.walks(game_map.id, {(p.start_x, p.start_y) for p in gates if p.dest_map_id == game_map.id})
         known = {(x + dx, y + dy) for x, y in street for dx, dy in AROUND}
         for keeper in ((n.x, n.y) for n in game_map.npcs if n.vendor):
-            pen = place._walks(game_map.id, {keeper})
+            pen = place.walks(game_map.id, {keeper})
             if any(not street.isdisjoint(place.stands(game_map.id, at)) for at in pen):
                 known.add(keeper)
         return {(x, y) for x, y in known if 0 <= x < SIZE and 0 <= y < SIZE}
 
-    def _walks(self, map_id: int, start: set[Square]) -> set[Square]:
+    def walks(self, map_id: int, start: set[Square]) -> set[Square]:
         """Every square that can be walked to from ``start``."""
         walked = {self.on_map(map_id, *at) for at in start}
         queue = list(walked)
@@ -145,7 +145,7 @@ class Chart:
     def pen(self, map_id: int, stand: Square) -> frozenset[Square]:
         """Where the keeper across the counter from ``stand`` can walk. Ground
         that also leads to the stand is not a pen, but street behind a sign."""
-        walks = [self._walks(map_id, {at}) for at in self.stands(map_id, stand)]
+        walks = [self.walks(map_id, {at}) for at in self.stands(map_id, stand)]
         return frozenset().union(*(walk for walk in walks if stand not in walk))
 
     def ways_in(self, map_id: int) -> tuple[Square, ...]:

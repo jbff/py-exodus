@@ -32,7 +32,8 @@ class Order:
     starving: int = 0  # food each: under it the living starve
     spare: int = 0  # percent bought beyond the amount, to be eaten on the way
     #: The places the planner knows of the kind the order is done at: the
-    #: hunt shares its ground with the towns near its own.
+    #: hunt shares its ground with the towns near its own, and its round
+    #: goes on to the others'.
     places: tuple[Spot, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:

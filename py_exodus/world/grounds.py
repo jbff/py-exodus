@@ -1,6 +1,7 @@
 """Hunting grounds on Sosaria: the land near a town that no pirate's shot can
-reach, as the cloth map shows it. These are facts of the world, as the map
-is: nobody here decides anything about them.
+reach, as the cloth map shows it, and the round that links them, from town
+to town across the land the party can walk. These are facts of the world, as
+the map is: nobody here decides anything about them.
 
 A shot flies ``SHOT_RANGE`` squares (world/shots.py) along a row, a column or a diagonal. A pirate
 keeps to the water, so land with no water within a shot's flight on any line
@@ -11,7 +12,7 @@ from __future__ import annotations
 from functools import cache
 from typing import Protocol
 
-from py_exodus.constants import SIZE, SOSARIA, Transport
+from py_exodus.constants import SIZE, SOSARIA
 from py_exodus.world.shots import SHOT_RANGE
 
 Square = tuple[int, int]
@@ -29,9 +30,9 @@ class Land(Protocol):
 
     def tile(self, map_id: int, x: int, y: int) -> str | None: ...
 
-    def open_to(self, map_id: int, x: int, y: int, craft: Transport) -> bool: ...
-
     def takes_away(self, map_id: int, x: int, y: int) -> bool: ...
+
+    def walks(self, map_id: int, start: set[Square]) -> set[Square]: ...
 
 
 def ashore(land: Land, square: Square) -> bool:
@@ -50,12 +51,55 @@ def gates(spot: Square, places: tuple[Square, ...]) -> tuple[Square, ...]:
     return spot, *sorted(near)
 
 
-def ground(land: Land, gates: tuple[Square, ...]) -> list[Square]:
-    """The land in range of the gates out of every pirate's reach."""
-    return sorted(
-        at for at in in_range(gates)
-        if land.open_to(SOSARIA, *at, Transport.FOOT) and not land.takes_away(SOSARIA, *at) and ashore(land, at)
-    )  # fmt: skip
+def landmass(land: Land, spot: Square) -> frozenset[Square]:
+    """Every square of Sosaria that can be walked to from ``spot``."""
+    return frozenset(land.walks(SOSARIA, {spot}))
+
+
+def shore(land: Land, mass: frozenset[Square]) -> list[Square]:
+    """The land of ``mass`` a pirate may reach."""
+    return sorted(at for at in mass if not ashore(land, at))
+
+
+def round_(
+    land: Land, spot: Square, places: tuple[Square, ...], wet: list[Square] | None = None
+) -> list[list[Square]]:
+    """The hunting round from ``spot``, a leg after another: the edge of its
+    own ground on each side, then of the ground of each town of ``places``
+    that can be walked to from it with no step in a pirate's reach, from town
+    to town, the nearest next. A ground is the land in range of the gates
+    that share it, out of every pirate's reach, that can be walked to.
+
+    Every monster walks straight at the party and stops at the first water
+    or mountains; the round across the land comes by where they stand.
+    ``wet`` is the landmass's shore, if the caller has it."""
+    mass = landmass(land, spot)
+    wet = shore(land, mass) if wet is None else wet
+    dry = {at for at in mass - set(wet) if not land.takes_away(SOSARIA, *at)}
+    inland = _walked(in_range(gates(spot, places)) & dry, dry)
+    towns, left = [spot], {place for place in places if place in mass} - {spot}
+    while left:
+        towns.append(min(sorted(left), key=lambda place: steps(towns[-1], place)))
+        left.remove(towns[-1])
+    grounds, round_ = [], []
+    for town in towns:
+        shared = gates(town, tuple(towns))
+        if set(shared) not in grounds:  # towns that share a ground are one stop
+            grounds.append(set(shared))
+            round_ += [sorted(leg) for leg in legs(shared, in_range(shared) & inland) if leg]
+    return round_
+
+
+def _walked(start: set[Square], over: set[Square]) -> set[Square]:
+    """The squares of ``over`` that can be walked to from ``start`` on it."""
+    walked, queue = set(start), list(start)
+    for x, y in queue:
+        for dx, dy in LEGS:
+            to = ((x + dx) % SIZE, (y + dy) % SIZE)
+            if to in over and to not in walked:
+                walked.add(to)
+                queue.append(to)
+    return walked
 
 
 def legs(gates: tuple[Square, ...], ground: set[Square]) -> list[set[Square]]:
@@ -90,14 +134,3 @@ def in_range(gates: tuple[Square, ...]) -> frozenset[Square]:
         for gx, gy in gates for dx in range(-RANGE, RANGE + 1) for dy in range(-RANGE, RANGE + 1)
         if abs(dx) + abs(dy) <= RANGE
     )  # fmt: skip
-
-
-@cache
-def edge(gates: tuple[Square, ...]) -> frozenset[Square]:
-    """The squares just out of range."""
-    far = RANGE + 1
-    ring = {
-        ((gx + dx) % SIZE, (gy + dy) % SIZE)
-        for gx, gy in gates for dx in range(-far, far + 1) for dy in (abs(dx) - far, far - abs(dx))
-    }  # fmt: skip
-    return frozenset(ring - in_range(gates))

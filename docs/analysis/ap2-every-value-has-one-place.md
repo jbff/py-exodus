@@ -52,7 +52,7 @@
 | A dungeon's size and levels | `world/map.DungeonMap` (width, levels) | autoplay/dungeon_knowledge, quest/sim |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
-| The hunt's range, link, legs and rim | `world/grounds.RANGE`, `LINK`, `LEGS`, `RIM` | hands/field_jobs |
+| The hunt's range, link, legs and rim; its round, from town to town over the land out of a pirate's reach | `world/grounds.RANGE`, `LINK`, `LEGS`, `RIM`; `round_`, from the game's map and a shot's flight (world/shots) | hands/field_jobs |
 | Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), world/grounds, scripts/watch_ap2 |
 | The game's roll of a byte, 0-255 | `world/chests.ROLLS` | world/chests (its dice), world/shots, hands/fire, entities/upkeep (a chest's gold) |
 | A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from) |
@@ -126,8 +126,8 @@ that file as its home.
 - **hands/**: what a player sees and the keys it presses: walking, shops,
   fights, shots in sight. It never chooses an errand.
 - **player/**: the join of the two halves: views, orders and signals.
-- **world/grounds.py**: what the cloth map shows of where to hunt and what
-  a shot can reach.
+- **world/grounds.py**: what the cloth map shows of where to hunt, the round
+  between the towns' grounds, and what a shot can reach.
 - **world/shots.py, world/monster_step.py**: the game's shot and the
   monsters' step, as pure facts the game and the hands both read.
 - **quest/sim.py**: the paper game. It reads every game value from its

@@ -11,10 +11,13 @@ from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
+from py_exodus.hands.field_jobs import hunt as hunting
 from py_exodus.hands.fire import in_reach
-from py_exodus.hands.order import Order
+from py_exodus.hands.order import Order, Walk
+from py_exodus.quest.costs import load as load_costs
 from py_exodus.quest.fill import everything
 from py_exodus.quest.from_game import view_of
+from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot, Test, measure
 from py_exodus.world.grounds import ashore
@@ -441,12 +444,22 @@ def test_over_the_edge_of_sosaria_too(play, full):
 
 
 def test_one_across_the_water_is_not_chased(play, full):
-    """By the western gate of two with water between them. Its ground out of
-    the pirates' reach is one square: there the round can go no further."""
+    """An orc by Death Gulch, which no walk leads to, two squares off across
+    the water: the party walks on, round its ground."""
+    at(play, 53, 31)
+    monsters(play, ("orc", 55, 31))
+    order = Order("hunt", "gold", Spot(0, *GATE), places=everything().spots("town"))
+    walk = hunting(order, look(play.sm), full)
+    assert isinstance(walk, Walk) and walk.trip.startswith("leg")
+
+
+def test_a_ground_of_one_square_is_no_ground(play, full):
+    """The same gate, with no other town known: the land by it out of the
+    pirates' reach is one square. The hunt never passes in place, so there
+    is no round to walk."""
     at(play, 46, 57)
-    end, keys, _ = outing(play, full, ("orc", 49, 57), order=hunt((47, 58)))
-    assert end == Failed("no way") and "space" not in keys and play.screen.creatures
-    assert (play.party.x, play.party.y) == (42, 55)
+    end, keys, _ = outing(play, full, order=hunt((47, 58)))
+    assert end == Failed("no ground") and keys == []
 
 
 def test_a_sea_monster_is_attacked_from_the_shore(play, full):
@@ -480,26 +493,15 @@ def test_nor_what_is_harmless_by_its_looks(play, full):
     assert end is None and "a" not in keys
 
 
-@pytest.mark.parametrize("away", [(4, 0), (-4, 0), (0, 4)])
-def test_one_that_goes_away_is_not_followed_out_of_range(play, full, away):
-    at(play, 44, 20)
-
-    def flee(_):
-        for orc in play.screen.creatures:
-            orc["x"], orc["y"] = play.party.x + away[0], play.party.y + away[1]
-
-    end, keys, squares = outing(play, full, ("orc", 44, 24), before_each=flee, upto=WALKS)
-    assert end is None and keys[0] != "space" and max(steps_off(*square) for square in squares) <= 8
-
-
-def test_nor_is_one_met_that_stays_out_of_range(play, full):
-    """It comes by itself, as they all do, while the party walks its round."""
+def test_one_at_the_edge_of_sight_is_met(play, full):
     at(play, 42, 21)
-    end, keys, squares = outing(play, full, ("orc", 37, 21))
-    assert end == Done() and "space" not in keys and max(steps_off(*square) for square in squares) <= 8
+    end, keys, _ = outing(play, full, ("orc", 37, 21))
+    assert end == Done() and "space" not in keys
 
 
 TOWNS = (GATE, BRITAIN, YEW)
+OTHERS = ((7, 44), (47, 58))  # Grey and Montor West: gates it can walk to out of the pirates' reach
+ROUND = 300  # keys: the round across the land and back takes some 250
 
 
 def test_the_ground_is_out_of_every_pirates_reach(full):
@@ -512,28 +514,62 @@ def test_the_ground_is_out_of_every_pirates_reach(full):
 
 def test_with_nothing_in_sight_it_walks_a_round_between_towns(play, full):
     """Never in place: every monster on Sosaria walks at the party, and one
-    that stands still meets only those with a clear way, all at once. Its
-    ground is the land near Lord British's castle, Britain and Yew that no
-    pirate can reach; it walks the edge of it north, east, south and west of
-    the three, never out of range of a town."""
+    that stands still meets only those with a clear way, all at once. It
+    walks first round the ground it begins on, the land near Lord British's
+    castle, Britain and Yew that no pirate can reach: its edge north, east,
+    south and west of the three. Then on to the ground of each town it can
+    walk to with no step in a pirate's reach, Grey and Montor, and back;
+    never onto a gate."""
     at(play, 44, 21)
-    order = Order("hunt", "gold", Spot(0, *GATE), places=everything().spots("town"))
-    end, keys, squares = outing(play, full, order=order, upto=WALKS)
+    towns = everything().spots("town")
+    order = Order("hunt", "gold", Spot(0, *GATE), places=towns)
+    end, keys, squares = outing(play, full, order=order, upto=ROUND)
     assert end is None and "space" not in keys
-    assert all(min(steps_off(*square, gate=town) for town in TOWNS) <= 8 for square in squares)
-    assert not set(TOWNS) & set(squares)
-    on = squares[next(i for i, square in enumerate(squares) if ashore(full, square)):]
-    assert all(ashore(full, square) for square in on)  # once on its ground, it stays there
+    assert not {(town.x, town.y) for town in towns} & set(squares)
+    by = [next(i for i, square in enumerate(squares) if steps_off(*square, gate=town) <= 8) for town in OTHERS]
+    assert by[0] < by[1]
+    on = [square for square in squares[: by[0]] if ashore(full, square)]
     assert min(x for x, y in on) <= 28 and max(x for x, y in on) >= 47  # west of Yew, east of Britain's gate
     assert min(y for x, y in on) <= 10 and max(y for x, y in on) >= 24
+    assert squares[-1] in on  # round, and back
+
+
+#: Seed 25 at turn 10,000, the party at (47, 23) after 10,000 turns of hunting
+#: by Britain: every one of the game's 32 monsters, none of which could step.
+STUCK = (
+    ("thief", 20, 7), ("orc", 55, 31), ("orc", 50, 59), ("orc", 23, 28), ("orc", 7, 26), ("giant", 49, 56),
+    ("skeleton", 46, 59), ("orc", 19, 8), ("orc", 58, 57), ("orc", 35, 59), ("pirate", 32, 41), ("orc", 21, 27),
+    ("skeleton", 49, 57), ("daemon", 45, 59), ("pirate", 14, 16), ("skeleton", 59, 57), ("skeleton", 38, 59),
+    ("thief", 55, 32), ("thief", 39, 59), ("skeleton", 46, 58), ("orc", 44, 59), ("giant", 36, 59),
+    ("skeleton", 5, 8), ("fighter", 25, 29), ("orc", 37, 59), ("fighter", 56, 32), ("pincher", 55, 33),
+    ("orc", 7, 27), ("orc", 6, 8), ("orc", 27, 30), ("orc", 43, 41), ("orc", 47, 40),
+)  # fmt: skip
+
+
+def test_a_hunt_on_a_full_board_meets_stuck_monsters(play, full):
+    """The game keeps its 32 monsters until they die, and each walks straight
+    at the party until water or mountains stop it. With every slot taken by
+    one that is stuck, nothing new comes: the round goes on to the next town,
+    and meets them, within what the planner gives a hunt."""
+    at(play, 47, 23)
+    order = Order("hunt", "gold", Spot(0, *GATE), places=everything().spots("town"))
+    budget = Errand("hunt", "gold", order.spot, load_costs().do("hunt", 1)).budget
+    end, keys, _ = outing(play, full, *STUCK, order=order, upto=budget)
+    assert end == Done() and "space" not in keys
+
+
+def test_a_town_with_no_ground_fails_at_once(play, full):
+    """Fawn stands on an islet. Its hunt used to walk to the one square of
+    the mainland 8 steps across the water and fail there: no way."""
+    at(play, 33, 12)
+    order = Order("hunt", "gold", Spot(0, 30, 2), places=everything().spots("town"))
+    end, keys, _ = outing(play, full, order=order)
+    assert end == Failed("no ground") and keys == []
 
 
 def test_every_prey_in_sight_is_a_goal_of_one_walk(play, full):
     """So that two prey can't send it to and fro: Go keeps the way it
     chose while they move (the user, 2026-12-19)."""
-    from py_exodus.hands.field_jobs import hunt as hunting
-    from py_exodus.hands.order import Walk
-
     at(play, 44, 21)
     monsters(play, ("orc", 41, 21), ("orc", 47, 21))
     walk = hunting(hunt(), look(play.sm), full)

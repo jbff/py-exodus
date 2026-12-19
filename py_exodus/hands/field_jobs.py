@@ -145,72 +145,71 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     """One fight, near ``order.spot``: a town's gate or any square of Sosaria
     the party can stand on. Any fight counts, one on the way there too.
 
-    Its ground is the land in range of the spot and of the towns of
-    ``order.places`` that share it, that no pirate can reach (world/grounds.py). The
-    party stays in range, counted in steps as if nothing were in the way,
-    and off the gates. Its prey is every hostile monster in sight, a pirate
-    or a dragon as any other (the user, 2026-12-19). It attacks any beside
-    it, even one in the water. Else Go walks it beside the nearest prey, all
-    of them its goals in one walk, so it keeps the way it chose while they
-    move, unless the shots on the way could kill (fire.kills). Off the ground a
-    step counts ten, and in a shot's reach what the shots may take (fire.py).
-    Else it walks a round of the ground, from town to town, a leg at a time:
-    every monster on Sosaria walks straight at the party, so one that stands
-    still meets only those with a clear way, and those all at once. Prey in
-    sight with no way to it is passed by: the hunt walks on, and something
-    else will come along (the user, 2026-12-19). A town with no ground
-    fails: no ground. Where nothing comes, the hunt does not end by itself:
-    the planner's budget for the errand ends it."""
+    Its prey is every hostile monster in sight, a pirate or a dragon as any
+    other (the user, 2026-12-19). It attacks any beside it, even one in the
+    water. Else Go walks it beside the nearest prey, all of them its goals in
+    one walk, so it keeps the way it chose while they move, unless the shots
+    on the way could kill (fire.kills). Prey in sight with no way to it is
+    passed by: the hunt walks on, and something else will come along (the
+    user, 2026-12-19).
+
+    Else it walks its round (world/grounds.py), a leg at a time, and never
+    passes in place: round the spot's own ground, the land in range of it
+    and of the towns that share it that no pirate can reach; then on to the
+    ground of each town it can walk to with no step in a pirate's reach
+    (the user, 2026-12-18: patrol away from the coast), and back. Every
+    monster on Sosaria walks straight at the party and stops at the first
+    water or mountains, and the game keeps it until it dies: a party that
+    stayed by one town would meet only those with a clear way, and in the
+    end none. On the way a step in a pirate's reach counts ten, and one in a
+    shot's reach what the shots may take (fire.py); no step is onto a gate.
+    A spot with no ground to walk fails: no ground. Where nothing comes, the
+    hunt does not end by itself: the planner's budget for the errand ends it,
+    and the next begins by the town nearest to where the round has come."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)
     if way:
         return way
-    here, gates = (sight.x, sight.y), _gates(order)
-    ground = _ground(order, chart, gates)
-    if min(grounds.steps(here, gate) for gate in gates) > grounds.RANGE:
-        return Walk(SOSARIA, tuple(sorted(ground))) if ground else Failed("no ground")
+    legs, shore = _round(order, chart)
+    off = frozenset({(p.x, p.y) for p in (order.spot, *order.places) if p.map_id == SOSARIA})  # into a town
     prey = {(f.x, f.y) for f in sight.figures if f.hostile}
     attacked = _attack(sight, chart, prey)
     if attacked:
         return attacked
-    off = grounds.edge(gates) | set(gates)  # out of range, and into a town
-    coast = grounds.in_range(gates) - ground
     goals = _beside(sight, chart, prey) - off
     if _unhurt(sight, chart, goals, off):
-        return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=frozenset(coast), trip="prey")
-    legs = ground and grounds.legs(gates, ground)
-    return _leg(order, here, legs, off, frozenset(coast)) or Failed("no way" if ground else "no ground")
+        return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, trip="prey")
+    return _leg(order, (sight.x, sight.y), legs, off, shore) or Failed("no ground")
 
 
 def _leg(
-    order: Order, here: Square, legs: list[set[Square]], off: frozenset[Square], coast: frozenset[Square]
+    order: Order, here: Square, legs: list[set[Square]], off: frozenset[Square], shore: frozenset[Square]
 ) -> Walk | None:
     """The walk to the leg of the round that is next: once the party stands
-    on one, the one after it. Go answers whether it can be walked. None: no
-    leg has a square to go to."""
+    on one, the one after it. Go answers whether it can be walked. None: the
+    round has no two squares to walk between."""
+    if len(set().union(*legs)) < 2:
+        return None
     leg = order.memory.get("leg", 0)
-    if legs and here in legs[leg]:  # that leg walked: on to the next
+    if here in legs[leg]:  # that leg walked: on to the next
         leg += 1
-    for k in (k % len(legs) for k in range(leg, leg + len(legs))):
-        if legs[k] - {here}:
-            order.memory["leg"] = k
-            # trip: only so that each leg has a Go of its own (hands.py).
-            return Walk(SOSARIA, tuple(sorted(legs[k] - {here})), off=off, wary=coast, trip=f"leg {k}")
-    return None
+    order.memory["leg"] = next(k % len(legs) for k in range(leg, leg + len(legs)) if legs[k % len(legs)] - {here})
+    goals = legs[order.memory["leg"]] - {here}
+    # trip: only so that each leg has a Go of its own (hands.py).
+    return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, trip=f"leg {order.memory['leg']}")
 
 
-def _gates(order: Order) -> tuple[Square, ...]:
-    """The spot, and the gates of the towns that share its ground."""
-    places = tuple((p.x, p.y) for p in order.places if p.map_id == SOSARIA)
-    return grounds.gates((order.spot.x, order.spot.y), places)
-
-
-def _ground(order: Order, chart: Chart, gates: tuple[Square, ...]) -> set[Square]:
-    """The ground, as the chart had it when the hunt began."""
-    if "ground" not in order.memory:
-        order.memory["ground"] = grounds.ground(chart, gates)
-    return {tuple(at) for at in order.memory["ground"]}
+def _round(order: Order, chart: Chart) -> tuple[list[set[Square]], frozenset[Square]]:
+    """The round's legs and the land in a pirate's reach, as the chart had
+    them when the hunt began."""
+    if "round" not in order.memory:
+        spot = (order.spot.x, order.spot.y)
+        places = tuple((p.x, p.y) for p in order.places if p.map_id == SOSARIA)
+        order.memory["shore"] = grounds.shore(chart, grounds.landmass(chart, spot))
+        order.memory["round"] = grounds.round_(chart, spot, places, order.memory["shore"])
+    legs = [{tuple(at) for at in leg} for leg in order.memory["round"]]
+    return legs, frozenset(tuple(at) for at in order.memory["shore"])
 
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
