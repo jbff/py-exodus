@@ -55,6 +55,20 @@
 - [ ] **Step 6: Commit** each piece by name.
 - [ ] **Step 7: Controller**: 100 real games (seeds 0-99) against f222fd8 (98/2/0); trace the lost; review (sonnet); full suite; push.
 
+### Task 1b: The monster wall (user, 2026-12-20: option a, with b's fix)
+
+The game keeps 32 monsters until they die and spawns only into free slots; monsters stuck at water or mountains away from the hunt fill the slots, and by about turn 9,000 nothing comes (Task 1's trace, seeds 9 and 25). The game's spawning stays as the original's.
+
+**Files:**
+- Modify: `py_exodus/world/grounds.py` (the hunting round), `py_exodus/hands/field_jobs.py` (the hunt walks the round), the tree/notebook if the round's spots live there
+- Test: `tests/test_hands_field.py`, `tests/test_grounds.py` (or where grounds are tested)
+
+- [ ] **Step 1: Failing tests**: `test_the_hunting_round_links_towns_across_the_landmass` (Britain's round reaches where Task 1's trace found monsters stuck, the south coast y 56-59, within the landmass); `test_every_ground_has_a_way` (no ground with a spot like (30, 2) that is "no way"); `test_a_hunt_on_a_full_board_meets_stuck_monsters` (32 slots full of stuck land monsters on the party's landmass: the hunt fights within its estimate).
+- [ ] **Step 2: Run**, expected FAIL.
+- [ ] **Step 3: Build**: the round is map data, read from the game's maps; no memory of monsters, no gate or counter. The planner's hunt cost reads the round's length.
+- [ ] **Step 4: Run**, expected PASS; seeds 9 and 25 with the wall measured (monsters killed after turn 9,000); seeds 0-15.
+- [ ] **Step 5: Commit**; controller: 100 games, trace, review, suite, push.
+
 ### Task 2: Risk in the costs
 
 **Files:**
