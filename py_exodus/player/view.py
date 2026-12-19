@@ -16,9 +16,9 @@ def view(sight: Sight, party: Any, chart: Chart | None = None) -> View:
     """Where the party is comes from the picture; the rest from the party.
     The signals: ``chest``, a chest lying on Sosaria in sight that the
     party can walk onto without shots that could kill (field_jobs.to_a_chest);
-    and ``in_reach``, the party's square within a shot's reach (fire.py):
-    the party is being fired on. A shooter out of reach is no signal: the
-    hunt fights it as any monster."""
+    and ``in_reach``, the party's square within a shot's reach (fire.py),
+    where no turn is passed. A shooter is no emergency: the hunt fights it as
+    any monster, and its reach is a cost on every walk."""
     surface = sight.place == "surface"
     chest = surface and chart is not None and to_a_chest(sight, chart) is not None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)

@@ -1114,14 +1114,6 @@ def test_a_way_out_that_failed_is_open_again_once_the_party_has_moved(p, full):
         assert (e.way, e.emergency) == ("leave", "no_light")
 
 
-def test_a_fight_that_failed_here_is_tried_again_elsewhere(p, full):
-    lane = view(signals=frozenset({"in_reach"}), at=Spot(0, 30, 30))
-    assert p.now(lane, full).way == "engage"
-    p.over("failed", lane, full, 1)
-    assert p.now(lane, full).emergency is None
-    assert p.now(replace(lane, at=Spot(0, 30, 31)), full).way == "engage"
-
-
 def chest_in_sight(**kw):
     """A chest in sight, on Sosaria out of every shot's reach."""
     return everyone(view(signals=frozenset({"chest"}), at=Spot(0, 30, 30)), **kw)
@@ -1142,11 +1134,9 @@ def test_for_the_spell_the_party_rests_first(p, full):
 
 
 def test_never_a_rest_for_it_in_a_shots_reach(p, full):
-    """Under fire the shooter comes first; with nobody to fight, the rest
-    for the spell steps out of reach first."""
+    """No emergency for the shooter: the rest for the spell steps out of
+    reach first."""
     v = replace(chest_in_sight(can_open=True, mp=0, max_mp=20), signals=frozenset({"chest", "in_reach"}))
-    assert p.now(v, full).way == "engage"
-    p.over("failed", v, full, 0)
     p.now(v, full)
     assert ways(p) == ["cast_open", "rest", "step_out"]
 
@@ -1167,11 +1157,6 @@ def test_never_by_hand_while_someone_living_can_cast_it(p, full):
     assert p.now(v, full).way != "open_by_hand"
     dead = replace(v, members=(replace(v.members[0], alive=False), *v.members[1:]))
     assert p.now(dead, full).way != "cast_open"
-
-
-def test_being_fired_on_comes_before_a_chest(p, full):
-    v = replace(chest_in_sight(can_open=True, mp=5, max_mp=20), signals=frozenset({"chest", "in_reach"}))
-    assert p.now(v, full).emergency == "shooter"
 
 
 def test_a_chest_spell_that_failed_is_cast_again(p, full):
@@ -1256,13 +1241,15 @@ def test_an_interrupted_errand_is_not_weighed_again(p, full):
 
 
 def test_an_errand_interrupted_in_the_open_is_not_packed_again(p, full):
-    """Shot at on the way to Ambrosia, with food and keys already used. The
-    old autoplay turned back for them, set out, and was shot at again."""
+    """A chest in sight on the way to Ambrosia, with food and keys already
+    used. The old autoplay turned back for them when it was shot at, set
+    out, and was shot at again."""
     v = seafarer(gold=4500)
     trip = p.now(v, full)
     v = replace(everyone(v, food=120), keys=5, gold=4000, at=Spot(0, 50, 40))
+    chest = replace(everyone(v, bomb_proof=True), signals=frozenset({"chest"}))
     for _ in range(3):
-        assert p.now(replace(v, signals=frozenset({"in_reach"})), full).emergency == "shooter"
+        assert p.now(chest, full).emergency == "chest"
         p.over("done", v, full, 1)
         assert p.now(v, full) is trip and trip.out
 
@@ -1693,10 +1680,10 @@ class Capped(Planner):
         self.passes = 0
         return super().now(view, book)
 
-    def _alarm(self, signalled=False):
+    def _alarm(self):
         self.passes += 1
         assert self.passes < 60, [e.way for e in self.errands]
-        return super()._alarm(signalled)
+        return super()._alarm()
 
 
 @pytest.mark.parametrize("gold, food", [(160, 90), (180, 90), (220, 60), (240, 60), (260, 60), (280, 60)])
@@ -2112,17 +2099,3 @@ def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, fu
     assert p.why() == "" and p.errands == []
 
 
-def test_an_errand_that_fails_as_an_emergency_sets_in_waits_for_it(p, full):
-    """A hunt that fails as a shot comes within reach is interrupted, not
-    rested: the party fights, then goes back to the same hunt. A failure
-    with nothing set off sets it aside as before."""
-    v = everyone(view(at=Spot(0, 34, 16), gold=0), armed=True, armoured=True)
-    hunt = p.now(v, full)
-    assert hunt.way == "hunt" and hunt.spot
-    p.over("failed", replace(v, signals=frozenset({"in_reach"})), full, 0)
-    fight = p.now(v, full)
-    assert (fight.way, fight.emergency) == ("engage", "shooter") and hunt in p.errands
-    p.over("done", v, full, 5)
-    assert p.now(v, full) is hunt
-    p.over("failed", v, full, 0)
-    assert hunt not in p.errands

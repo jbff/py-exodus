@@ -36,7 +36,7 @@ class Go:
 
     ``goals`` may be changed on the way, for one that moves. With ``meet`` it
     waits at the goal for someone, as long as it may go without headway;
-    whoever asks sees them come. A shot's reach is a cost on the way, not a
+    whoever asks sees them come, but never in a shot's reach. A shot's reach is a cost on the way, not a
     wall (fire.py). Whoever sends it may keep it ``off`` some squares, and
     make it ``wary`` of others."""
 
@@ -61,6 +61,8 @@ class Go:
         if sight.map_id != self._map_id:
             return Failed("elsewhere")
         if here in goals:
+            if self.meet and here in under_fire(sight, chart):
+                return Failed("in reach")  # never a turn passed in a shot's reach
             return self._meet(sight.turn) if self.meet else Done()
 
         people = in_the_way(sight)

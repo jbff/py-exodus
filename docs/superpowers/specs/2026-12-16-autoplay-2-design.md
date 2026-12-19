@@ -162,8 +162,8 @@ Changed **(after the build, 2026-12-16)**:
 Changed **(stage 3, the opening, 2026-12-18 and 2026-12-19)**:
 
 - **Under fire and Pinned are gone.** A shot's reach is a cost on every walk, never a wall: a walk goes around it where that is cheaper and through it where it is not (user, 2026-12-18). Rests outside pack "out of every shot's reach", met by stepping out. No ways move on through or walk through.
-- **Shooter** (changed 2026-12-19, user): pirates and dragons are monsters like any other: the hunt fights them as it fights what it sees, unless the shots on the way could kill. The emergency is set off only when the party is being fired on, its square in a shot's reach; its way is engage (fight the shooter, unless the shots on the way could kill). A shooter out of reach is no danger. It ranks below every emergency above and above every errand.
-- **Chest in sight**: a dropped chest in sight is opened on the spot, by the chest spell or by the best trap-avoider's hand. It ranks last, below the shooter.
+- **No shooter emergency** (user, 2026-12-19, second ruling that day): pirates and dragons are monsters like any other: the hunt fights them as it fights what it sees, unless the shots on the way could kill. Cannon fire is only a cost on every walk, and a refusal to pass a turn in reach: every pass the hands make checks first and fails "in reach", and the planner chooses something else.
+- **Chest in sight**: a dropped chest in sight is opened on the spot, by the chest spell or by the best trap-avoider's hand. It ranks last.
 - Poisoned ranks above starving, and starving above dying (user, 2026-12-18).
 
 In the user's example, two floors above the Mark with the healer dry and the weakest member at 40%: go to a known healing fountain on this level or one next to it; otherwise leave and heal outside; then come back for the Mark.

@@ -642,39 +642,6 @@ def health(play, *hp):
     return set_them
 
 
-def test_the_pirate_is_fought(play, full):
-    """The party goes beside the ship, through its reach, and attacks it."""
-    at(play, 53, 41)
-    end, keys, _ = outing(play, full, ISLE_PIRATE, order=Order("engage", "shooter", None))
-    assert end == Done() and keys
-
-
-def test_not_to_a_pirate_through_shots_that_could_kill(play, full):
-    """Half the turns in reach a hit, each up to 85: a member at 80 would
-    not live through one on the way to the ship. The first step west draws
-    the ship east beside the party, and it fires from there."""
-    at(play, 54, 41)
-    end, keys, _ = outing(play, full, ("pirate", 51, 41), order=Order("engage", "shooter", None),
-                          before_each=health(play, 150, 150, 80, 150))
-    assert (end, keys) == (Failed("would kill"), [])
-
-
-def test_a_ship_met_beside_fights_and_does_not_fire(play, full):
-    """The last step of the walk is beside the ship: the game starts the
-    fight there (``_update_creatures``), and no shot flies. Two steps north,
-    where the ship can't follow over the land: no shot on the way."""
-    at(play, 53, 41)
-    end, keys, _ = outing(play, full, ISLE_PIRATE, order=Order("engage", "shooter", None),
-                          before_each=health(play, 150, 150, 80, 150))
-    assert end == Done() and keys[:2] == ["up", "up"]
-
-
-def test_nobody_to_fight(play, full):
-    at(play, 44, 21)
-    end, keys, _ = outing(play, full, order=Order("engage", "shooter", None))
-    assert (end, keys) == (Failed("nobody to fight"), [])
-
-
 # --- opening a chest ---------------------------------------------------------
 
 

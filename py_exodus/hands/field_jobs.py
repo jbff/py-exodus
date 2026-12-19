@@ -1,6 +1,5 @@
 """The jobs done out of doors or wherever the party is: casting, resting,
-hunting, stepping out of a shot's reach, fighting the shooter whose reach
-the party is in, and opening a chest."""
+hunting, stepping out of a shot's reach, and opening a chest."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -11,7 +10,7 @@ from py_exodus.constants import Spell, Transport
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import SHOOTERS, in_reach, kills, under_fire
+from py_exodus.hands.fire import in_reach, kills, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -224,25 +223,6 @@ def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     return Walk(SOSARIA, out) if out else Failed("no way")
 
 
-def engage(order: Order, sight: Sight, chart: Chart) -> Next:
-    """One fight with a shooter in sight (a pirate or a dragon): the party
-    goes beside one, through its reach, and attacks it, unless the shots on
-    the way could kill (fire.kills). Every square beside one is a goal of
-    the one walk, so Go keeps the way it chose. One that comes beside the
-    party starts the fight itself. Fought, it is gone for good: no monster
-    ever leaves."""
-    if order.memory.get("fought"):
-        return Done()
-    shooters = _shooters(sight)
-    if not shooters:
-        return Failed("nobody to fight")
-    attacked = _attack(sight, chart, shooters)
-    if attacked:
-        return attacked
-    goals = _beside(sight, chart, shooters)
-    return Walk(SOSARIA, tuple(sorted(goals))) if _unhurt(sight, chart, goals) else Failed("would kill")
-
-
 def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
     """The attack on prey beside the party, if there is any."""
     here = (sight.x, sight.y)
@@ -275,10 +255,6 @@ def _unhurt(sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Squar
     fire = under_fire(sight, chart)
     route = goals and find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, blocked=off, fire=fire)
     return route if route and not kills(sight, route.squares, chart) else None
-
-
-def _shooters(sight: Sight) -> set[Square]:
-    return {(f.x, f.y) for f in sight.figures if f.name in SHOOTERS} if sight.map_id == SOSARIA else set()
 
 
 _OPEN = "open"  # the trial of the one try at a chest

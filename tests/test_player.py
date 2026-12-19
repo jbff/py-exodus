@@ -148,8 +148,7 @@ def test_a_new_party_readies_its_gear_then_buys_better_weapons(assets, seed):
     ("hunt", ["gold", "death", "experience", "level"],
      [("Goal", "Higher level"), ("Problem", "Someone dead", "alarm"), ("Need", "Gold"), ("Now", "Hunting near town")]),
     ("hunt", ["experience", "level"], [("Goal", "Higher level"), ("Need", "Experience"), ("Now", "Hunting near town")]),
-    # The emergency is the need: no problem row. Poison shows once.
-    ("engage", ["shooter", "level"], [("Goal", "Higher level"), ("Need", "Shooter"), ("Now", "Attacking a shooter")]),
+    # Poison shows once.
     ("pay_cure", ["cured", "poisoned_in_castle", "poisoned", "win"],
      [("Goal", "Fall of Exodus"), ("Problem", "Poisoned", "alarm"), ("Need", "Cure"), ("Now", "Paying a healer")]),
 ])
@@ -663,19 +662,6 @@ def _shooter_by(assets, seed, at, shooter, hp, mp=None):
 
 
 MOVES = {"up", "down", "left", "right"}
-
-
-def test_a_shooter_firing_on_the_party_is_fought_first(assets):
-    """User 2026-12-18 and 2026-12-19: on the shore south of Britain with a
-    pirate at sea three squares north, the party in its reach and able to
-    take the shots on the way, the first errand is the fight, and its first
-    key a move or the attack."""
-    sm, party = _shooter_by(assets, 3, (41, 44), ("pirate", 41, 41), 150)
-    assert sm.current_screen.game_map.get_tile(41, 41).name == "water"
-    player = Player(assets, everything())
-    assert "in_reach" in player._view(sm, look(sm)).signals
-    keys = play(sm, player, 1, limit=3000)
-    assert player.planner.errands[-1].way == "engage" and keys[0] in MOVES | {"a"}
 
 
 @pytest.mark.parametrize("seed, at, shooter, hp", [

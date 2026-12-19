@@ -16,7 +16,13 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import TOP_LEVEL
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import Book
-from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_STEPS, ASIDE_TIMES, Errand, Planner
+from py_exodus.quest.planner import (
+    ASIDE_GOLD,
+    ASIDE_STEPS,
+    ASIDE_TIMES,
+    Errand,
+    Planner,
+)
 from py_exodus.quest.view import CARDS, MARKS, Spot, View, measure
 from tests.quest_helpers import discovery_book, everyone, outcome, view
 
@@ -151,24 +157,6 @@ def well(t, c) -> Answer:
 
 
 # --- the positions --------------------------------------------------------------
-
-
-def test_a_shooter_firing_on_the_party_is_fought_and_the_quest_goes_on(p, full, well):
-    """On a narrow shore in a pirate's reach: the party passed 1,000 to
-    2,500 turns there. Now the pirate is fought first (user redesign
-    2026-12-18, 2026-12-19), and what the party was doing goes on."""
-    shore = everyone(novice(ship=True, hp=(150,) * 4, at=Spot(0, 49, 34)), exotics=True)
-    seen = replace(shore, signals=frozenset({"in_reach"}))
-
-    def answer(e, v):
-        return ("done", replace(v, signals=frozenset())) if e.way == "engage" else well(e, v)
-
-    first = p.now(shore, full)
-    log = run(p, seen, full, answer)
-    assert ways(log)[:1] == ["engage"]
-    assert not any(turn.before.signals for turn in log[1:])
-    assert (log[1].way, log[1].spot) == (first.way, first.spot)
-    assert all(m.marks == set(MARKS) for m in log[-1].after.members)
 
 
 @pytest.mark.parametrize("dungeons", (1, 3, 7))

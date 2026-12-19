@@ -36,6 +36,7 @@ from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, View, measure
 
+
 @dataclass(frozen=True)
 class Choice:
     """An errand's order and what came of it (the hands' design, section 9)."""
