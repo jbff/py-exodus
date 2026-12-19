@@ -57,7 +57,7 @@ class Walk:
     meet: bool = False  # wait there for someone
     off: frozenset[Square] = frozenset()  # never stepped on
     wary: frozenset[Square] = frozenset()  # a step counts ten
-    trip: str = ""  # another is a new walk, with new patience
+    trip: str = ""  # only so a walk can be another with the same goals: a new Go, new patience
 
 
 Next = Walk | Do | Done | Failed

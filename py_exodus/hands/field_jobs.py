@@ -159,8 +159,10 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     step counts ten, and in a shot's reach what the shots may take (fire.py).
     Else it walks a round of the ground, from town to town, a leg at a time:
     every monster on Sosaria walks straight at the party, so one that stands
-    still meets only those with a clear way, and those all at once. A town
-    with no ground fails: no ground."""
+    still meets only those with a clear way, and those all at once. Prey in
+    sight with no way to it is passed by: the hunt walks on, and something
+    else will come along (the user, 2026-12-19). A town with no ground
+    fails: no ground."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)
@@ -188,25 +190,24 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     route = prey and find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked, wary=coast, fire=fire)
     if route:  # one step, and a new look: they move at every turn
         return Do(beside[route.squares[0]])
-    return _leg(order, sight, chart, ground and grounds.legs(gates, ground), off, frozenset(coast)) or Failed(
-        "no way" if ground else "no ground"
-    )
+    legs = ground and grounds.legs(gates, ground)
+    return _leg(order, here, legs, off, frozenset(coast)) or Failed("no way" if ground else "no ground")
 
 
 def _leg(
-    order: Order, sight: Sight, chart: Chart, legs: list[set[Square]], off: frozenset[Square], coast: frozenset[Square]
+    order: Order, here: Square, legs: list[set[Square]], off: frozenset[Square], coast: frozenset[Square]
 ) -> Walk | None:
     """The walk to the leg of the round that is next: once the party stands
-    on one, the one after it. A leg that can't be walked now is passed over.
-    None: none can."""
-    here, leg = (sight.x, sight.y), order.memory.get("leg", 0)
+    on one, the one after it. Go answers whether it can be walked. None: no
+    leg has a square to go to."""
+    leg = order.memory.get("leg", 0)
     if legs and here in legs[leg]:  # that leg walked: on to the next
         leg += 1
     for k in (k % len(legs) for k in range(leg, leg + len(legs))):
-        goals = legs[k] - {here}
-        if goals and find(chart, SOSARIA, here, goals, craft=sight.craft, blocked=off, wary=coast):
+        if legs[k] - {here}:
             order.memory["leg"] = k
-            return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=coast, trip=f"leg {k}")
+            # trip: only so that each leg has a Go of its own (hands.py).
+            return Walk(SOSARIA, tuple(sorted(legs[k] - {here})), off=off, wary=coast, trip=f"leg {k}")
     return None
 
 
