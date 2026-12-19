@@ -11,7 +11,7 @@ from typing import Callable, NamedTuple
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Spell
 from py_exodus.entities.gear import SMITH_KINDS
-from py_exodus.entities.upkeep import CURE, POISON, fee, healer_prices, kept_for_the_dead
+from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, kept_for_the_dead
 
 MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
@@ -75,6 +75,14 @@ class View:
     at: Spot = Spot(0, 0, 0)
     signals: frozenset[str] = frozenset()
     done: frozenset[str] = frozenset()
+    #: Rations a visit to the nearest grocer uses up till the party holds what
+    #: it buys there: part of the grocer's bill. The planner's figure, set as
+    #: it looks (quest/costs ``used``).
+    food_used: int = 0
+
+    @property
+    def living(self) -> int:
+        return sum(m.alive for m in self.members)
 
 
 @dataclass(frozen=True)
@@ -161,13 +169,15 @@ def too_poor(view: View) -> bool:
 def stranded(view: View, food: int) -> bool:
     """The party can neither rest nor pay for what a rest wants (``food``
     each, and nobody poisoned), and has no magic in hand for a heal. A cure
-    it can cast costs it nothing. (Food costs 1.) Food to share out first is
-    the tree's gate, ``shared``."""
+    it can cast costs it nothing. The food costs the grocer's bill
+    (entities/upkeep ``bill``). Food to share out first is the tree's gate,
+    ``shared``."""
     living = [m for m in view.members if m.alive]
     if any(m.can_heal and m.mp >= Spell.SANCTU.cost for m in living):
         return False
     pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= Spell.ALCORT.cost for m in living)
-    return sum(max(0, food - m.food) for m in living) + healer_prices()[CURE] * pays > view.gold
+    short = sum(max(0, food - m.food) for m in living)
+    return (bill(FOOD, short, view.food_used) if short else 0) + healer_prices()[CURE] * pays > view.gold
 
 
 # Party measures: (view, at_least) -> units.

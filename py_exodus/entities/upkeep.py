@@ -90,6 +90,13 @@ def with_spare(amount: int, spare: int) -> int:
     return amount * (100 + spare) // 100
 
 
+def bill(item: str, short: int, used: int) -> int:
+    """Gold for ``short`` of ``item``, bought by the piece by a party that
+    uses up ``used`` of it before it holds what it bought: those are paid
+    for too, or it comes home short."""
+    return (short + used) * piece_prices()[item]
+
+
 def spare_rations(living: int) -> int:
     """Rations asked for beyond what is lacking: one for each of the living,
     who eat on, and whom sharing may leave a ration short."""

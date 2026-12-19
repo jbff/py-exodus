@@ -13,7 +13,7 @@ from typing import Any, Iterable
 from py_exodus.assets import AssetManager
 from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
 from py_exodus.entities.upkeep import (
-    CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
+    CURE, FOOD, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
 from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
@@ -133,6 +133,11 @@ class Tree:
             return ask
         bar = self.starving + rations_eaten(walk, steps) if ask.outing == TRIP else rations_eaten(walk + steps)
         return replace(ask, at_least=bar)
+
+    @property
+    def grocer(self) -> Way | None:
+        """The way that sells food."""
+        return next((w for w in self.ways.values() if w.buys == FOOD), None)
 
     def alike(self, way: Way) -> frozenset[str]:
         """The ways that do what ``way`` does, itself among them: none of

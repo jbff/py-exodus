@@ -197,11 +197,14 @@ def test_three_things_are_bought_one_after_another(t, c, full):
     t = replace(t, ways={**t.ways, "touch_fire": replace(fire, pack=(*fire.pack, Ask("keys", 8)))})
     p = Planner(t, c)
     v = grown(marks=("kings", "force", "snake"), torches=0, keys=0, food=(87, 87, 87, 88), gold=30 * 6 + 51 + 8 * 50)
-    v = replace(everyone(v, exotics=True), cards=frozenset(CARDS))
+    # In the guild's town: what it eats on the way to a grocer depends on where it stands.
+    v = replace(everyone(v, exotics=True), cards=frozenset(CARDS), at=full.spots("guild")[0])
+    extra = grocers_extra(p, v, full)  # the food it uses up till it has bought is paid for too
+    v = replace(v, gold=v.gold + extra)
     short = play(Planner(t, c), replace(v, gold=v.gold - 1), full, 1)[1]
     assert short[0] in t.needs["gold"].ways  # one coin less, and gold comes first
     v, taken = play(p, v, full, 3)
-    assert taken == ["buy_torches", "grocer", "buy_keys"] and v.gold == 0
+    assert taken == ["buy_torches", "grocer", "buy_keys"] and v.gold == extra  # here nothing was eaten on the way
     assert p.now(v, full).way == "touch_fire" and p.errands[-1].out
 
 
@@ -298,7 +301,7 @@ def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
 def test_an_errand_says_how_much_is_wanted(p, full):
     v = seafarer(gold=6000, food=(140,) * 4)
     e = p.now(v, full)
-    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 40)
+    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 40 + grocers_extra(p, v, full))
     v = outcome(e, everyone(v, food=137), p.tree, p.costs)  # the walk there was hungry work
     assert {m.food for m in v.members} == {150} and v.gold == 5948
     assert saved(p).errands[-1].amount == 150
@@ -565,6 +568,17 @@ def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     assert p.now(v, book) and "raid_short" in ways(p)
 
 
+def grocers_extra(p, v, book):
+    """What a party seen as ``v`` uses up till it holds what it buys at the
+    nearest grocer, which its bill counts. Worked out apart from the
+    planner: the rations the walk eats, by playing its turns; the town
+    visit's food in the cost table; and the one each the hands ask for."""
+    living = [m for m in v.members if m.alive]
+    walk = min((p.costs.travel(v.at, s) for s in book.spots("grocer")), default=0)
+    level = sorted(m.level for m in living)[min(1, len(living) - 1)]
+    return len(living) * (eaten(walk) + 1) - p.costs.outcome("town", level)["food"]
+
+
 def near_death(level, food, gold, poisoned=False, dead=(1, 3), mp=0, cures=False, spares=frozenset()):
     """Who lives has 1 HP; the first is the Cleric, with ``mp``. The dead
     carry nothing."""
@@ -797,12 +811,14 @@ def test_a_party_near_death_always_has_something_to_do(t, c, walkthrough, poison
             for gold in (0, 10, 99, 100, 199, 200, 400):
                 p = Planner(t, c)
                 v = near_death(level, food, gold, poisoned, dead)
-                e = p.now(v, no_fountains() if walkthrough else discovery_book())
+                book = no_fountains() if walkthrough else discovery_book()
+                e = p.now(v, book)
                 # Poison first; then food, if it can be had.
                 served = ("poisoned",) if poisoned else ("dying", *(("starving",) if food < t.starving else ()))
                 assert e.emergency in served and e.out, (level, food, gold)
                 assert e.way != "hunt", (level, food, gold)
-                lacks = sum(max(0, 25 - m.food) for m in v.members if m.alive) + 100 * poisoned
+                short = sum(max(0, 25 - m.food) for m in v.members if m.alive)
+                lacks = (short + grocers_extra(p, v, book)) * bool(short) + 100 * poisoned
                 if e.way == "hunt_hurt":
                     assert lacks > gold, (level, food, gold)
 
@@ -1332,7 +1348,7 @@ def test_an_emergency_is_served_up_to_its_fill_line(p, full):
     enough, and the same 40 alone sets nothing off."""
     v = view(food=(10,) * 4, gold=1000)
     e = p.now(v, full)
-    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 160)  # stocked up as it sets out
+    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 160 + grocers_extra(p, v, full))  # stocked up as it sets out
     some = everyone(v, food=40)
     p.over("done", some, full, 100)
     assert p.now(some, full).emergency == "starving"
@@ -1744,7 +1760,8 @@ def test_a_shop_not_known_is_not_paid_for_with_the_food_money(t, c, full, gold, 
 
 
 def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
-    """Torches 60, food 40, and 150 for the line."""
+    """Torches 60, food 40 and what the party uses up till it has bought
+    it, and 150 for the line."""
     book = Book()
     book.learn("mark_kings")
     book.add("town", Spot(0, 45, 18))
@@ -1754,11 +1771,12 @@ def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
     v = everyone(view(levels=(5,) * 4, gold=249, food=(90,) * 4), armed=True, armoured=True)
     p.tree = replace(p.tree, needs={**p.tree.needs, "learn": replace(p.tree.needs["learn"], ways=("pub_line",))})
     e = p.now(v, book)
-    assert (e.need, e.amount, ways(p)[0]) == ("gold", 250, "touch_kings")
+    extra = grocers_extra(p, v, book)
+    assert (e.need, e.amount, ways(p)[0]) == ("gold", 250 + extra, "touch_kings")
     p.errands.clear()
-    p.now(replace(v, gold=250), book)
+    p.now(replace(v, gold=250 + extra), book)
     assert ways(p) == ["touch_kings", "buy_torches", "pub_line"]
-    assert [e.reserved for e in p.errands] == [40, 60, 150]  # each errand's gold, the waiting one's too
+    assert [e.reserved for e in p.errands] == [40 + extra, 60, 150]  # each errand's gold, the waiting one's too
 
 
 def _random_start(r, full):
@@ -1903,7 +1921,9 @@ def _work_out(p, v, book, ask, path, gold, seen):
         price = 0
         for a in pack:
             if a.need == "gold":
-                units = a.at_least is None and shortfall(v, p.tree.test_of(ask)) * p.costs.price(way.buys)
+                living = sum(m.alive for m in v.members)
+                used = p.costs.used(way.cost, way.buys, level, living, min(near, default=0))
+                units = a.at_least is None and (shortfall(v, p.tree.test_of(ask)) + used) * p.costs.price(way.buys)
                 price += units or a.at_least or 0
         found = []
         for a in short:  # one that is closed closes the way: look no further
@@ -2203,7 +2223,7 @@ def test_a_poor_hungry_party_earns_before_it_starves(p, full):
 
 @pytest.mark.parametrize("gold, food, way", [
     (99, 24, "hunt"),  # the food lasts a hunt for the 21 gold it is short of
-    (99, 4, "grocer"),  # seed 9, turn 8,788 and on: it starved with 99 gold in its purse
+    (119, 4, "grocer"),  # seed 9, turn 8,788 and on: it starved with gold in its purse that reached the starving line
     (147, 0, "grocer"),  # seed 9, turn 3,111: at no food it hunted on for the whole bill
     (60, 0, "hunt_hurt"),  # stranded: not the gold for the starving line each, and a fight is no longer than the walk
     (15, 0, "hunt"),  # 15 gold do not buy the food a hunt packs: it hunts with what it has
@@ -2221,6 +2241,26 @@ def test_a_starving_party_buys_what_its_gold_reaches(p, full, gold, food, way):
         assert e.emergency == "starving" and food < e.amount < p.tree.fed
         after = outcome(e, v, p.tree, p.costs)
         assert all(m.food >= e.amount for m in after.members) and after.gold >= 0
+
+
+def test_the_grocers_bill_counts_what_is_eaten_till_the_purchase(p, full):
+    """Seed 9, turn 1,701: it hunted until its gold, 179, reached the bill
+    for the 176 rations it was short of, walked to the grocer, ate 16 on
+    the way, bought 179 where the hands now wanted 196, and failed for want
+    of gold. The bill is for what it is short of and what it uses up till
+    it has bought: with less it earns the rest first, and with the bill in
+    hand the hands' own count at the counter comes to no more."""
+    v = everyone(view(gold=179, food=(6,) * 4), armed=True, armoured=True)
+    extra = grocers_extra(p, v, full)
+    assert extra > 3
+    e = p.now(v, full)
+    assert (ways(p), e.emergency, p.errands[0].reserved) == (["grocer", "hunt"], "starving", 176 + extra)
+    p.errands.clear()
+    paid = replace(v, gold=176 + extra)
+    e = p.now(paid, full)
+    assert (e.way, e.amount, e.out) == ("grocer", p.tree.fed, True)
+    held = sum(m.food for m in paid.members) - (extra - len(paid.members))  # at the counter
+    assert rations_to_buy(e.amount * len(paid.members), held, len(paid.members)) == paid.gold
 
 
 def test_an_outing_that_runs_long_starves_into_the_emergency(p, full):

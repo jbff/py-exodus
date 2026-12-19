@@ -182,6 +182,17 @@ def test_who_can_cast_a_heal_or_a_cure_it_needs_is_not_stranded(t):
         assert measure(v, t.needs["stranded"].test) == is_so, (can, mp, food, poisoned, alive)
 
 
+def test_the_stranded_cannot_pay_the_grocers_bill(t):
+    """What a rest wants costs the grocer's bill, with what the party uses
+    up till it has bought (the planner's figure in the view): 4 rations
+    short and 20 used up on the way are 24 gold."""
+    stranded = t.needs["stranded"].test
+    v = replace(view(food=(24,) * 4, gold=10), food_used=20)
+    assert measure(v, stranded) and not measure(replace(v, food_used=0), stranded)
+    assert not measure(replace(v, gold=24), stranded) and measure(replace(v, gold=23), stranded)
+    assert not measure(everyone(replace(v, gold=0), food=25), stranded)  # short of nothing: no walk, no bill
+
+
 def test_whoever_can_cure_can_heal_for_less():
     """So a party with the magic for a cure is never stranded."""
     assert Spell.SANCTU.cost < Spell.ALCORT.cost

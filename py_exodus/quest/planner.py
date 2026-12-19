@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
+from py_exodus.entities.upkeep import bill
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
@@ -340,9 +341,10 @@ class Planner:
         self._view, self._book = view, book
         levels = sorted(m.level for m in view.members if m.alive) or [1]
         self._level = levels[min(1, len(levels) - 1)]  # as the cost table counts it
-        self._looks.clear()
-        self._reach.clear()
-        self._memo.clear()
+        for memo in (self._looks, self._reach, self._memo):
+            memo.clear()
+        shop = self.tree.grocer  # what a visit to it uses up is in its bill, which a measure may ask
+        self._view = replace(view, food_used=self._used(shop, self._nearest(self._known(shop))) if shop else 0)
 
     def _look_at(self, way: Way) -> _Look | None:
         """None if it is closed by any path: set aside, or too far."""
@@ -417,9 +419,9 @@ class Planner:
         spot, steps = look.spot, look.steps
         if keep in look.free:
             spot, steps = keep, self._steps(way, keep)
-        if way.buys:  # by the piece, as many as the party is short of
+        if way.buys:  # by the piece: as many as the party is short of, and those it uses up till then
             unit, used = self.costs.price(way.buys), self._used(way, spot)
-            price = shortfall(self._view, self.tree.test_of(ask)) * unit
+            price = bill(way.buys, shortfall(self._view, self.tree.test_of(ask)), used)
         else:
             price = sum(a.at_least for a in look.gold)
         brings, outings = self._outings(way, ask)
@@ -452,7 +454,7 @@ class Planner:
                 test, rest = self.tree.test_of(ask), total - price
                 bar = bar_reached(self._view, test, 0, test.at_least, (gold - rest) // unit - used)
                 short = shortfall(self._view, replace(test, at_least=bar))
-                total = rest + short * unit
+                total = rest + bill(way.buys, short, used)
                 return _Plan(way.id, spot, cost, total, total + gates, needs, shop) if short else None
             if plan is None:
                 return None
@@ -461,16 +463,14 @@ class Planner:
         return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
 
     def _stocked(self, way: Way, ask: Ask, spot: Spot | None, gold: int, paid: int) -> int:
-        """The bar a way that buys by the piece buys up to as it sets out: what its plan pays for, and
-        from the need's bar on up to its stock as far as ``gold`` goes beyond what is kept for the dead."""
+        """The bar it buys up to as it sets out: what its plan pays for, and on up to its stock while spare gold lasts."""
         test, unit, used = self.tree.test_of(ask), self.costs.price(way.buys), self._used(way, spot)
-        bar = bar_reached(self._view, test, 0, test.at_least, paid // unit)
+        bar = bar_reached(self._view, test, 0, test.at_least, paid // unit - used)
         top = max(bar, way.stock or 0) if bar == test.at_least else bar
         return bar_reached(self._view, test, bar, top, (gold - kept(self._view.members)) // unit - used)
 
     def _used(self, way: Way, spot: Spot | None) -> int:  # of what it sells, till the party holds what it bought
-        living = sum(m.alive for m in self._view.members)
-        return self.costs.used(way.cost, way.buys, self._level, living, self._travel(spot))
+        return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._travel(spot))
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A
