@@ -30,8 +30,8 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.player.orders import opened, order_for
 from py_exodus.player.view import view
-from py_exodus.quest import costs, tree
-from py_exodus.quest.book import Book
+from py_exodus.quest import costs, fill, tree
+from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, View, measure
@@ -191,7 +191,10 @@ class Player:
     @classmethod
     def from_dict(cls, data: dict, assets: AssetManager) -> Player:
         """An order the planner no longer has is dropped with its errand."""
-        player = cls(assets, Book.from_dict(data["book"]))
+        book = Book.from_dict(data["book"])
+        for ground in fill.new().spots(GROUND):  # a book saved before there were hunting grounds
+            book.add(GROUND, ground)
+        player = cls(assets, book)
         player.planner.from_dict(data["planner"])
         errands = player.planner.errands
         player.choices = [Choice(**{**c, "spot": c["spot"] and Spot(*c["spot"])}) for c in data["choices"]]

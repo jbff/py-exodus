@@ -18,7 +18,7 @@ from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import bill
-from py_exodus.quest.book import Book
+from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.costs import HERE, VISIT, Costs
 from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall
@@ -201,8 +201,7 @@ class Planner:
         return False
 
     def _begin(self) -> None:
-        """Nothing is being done, for the emergency served or for the quest:
-        choose afresh."""
+        """Nothing is being done, for the emergency served or for the quest: choose afresh."""
         if self._served:
             emergency, _ = self._served[-1]
             plan = self._relief(emergency)
@@ -217,9 +216,9 @@ class Planner:
                 self._send(ask, plan)
                 return
         way = self.tree.ways[LAST_RESORT]
-        known, gate = self._known(way), Spot(SOSARIA, *self.costs.gate(self._view.at))
-        here = gate if gate in known else self._view.at  # on the spot, but never inside a town
-        spot = self._nearest(s for s in known if not self._is_aside(way, s)) or here
+        gate = Spot(SOSARIA, *self.costs.gate(self._view.at))  # on the spot, but never inside a town
+        here = gate if gate in self._book.spots(VISIT) else self._view.at
+        spot = self._nearest(s for s in self._known(way) if not self._is_aside(way, s)) or here
         self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
 
     def _go_on(self) -> None:
@@ -275,6 +274,7 @@ class Planner:
             self.errands.append(errand)
         way = self.tree.ways[plan.way]
         errand.spot = self._at_a_post(way) or plan.spot
+        self._aside.pop((way.id, errand.spot, False), None)  # taken up again there: no longer set aside
         test = self.tree.test_of(ask) if ask.need in self.tree.needs else None
         errand.amount = test.at_least if test else 0
         errand.steps = self._steps(way, errand.spot)
@@ -485,11 +485,8 @@ class Planner:
 
     # --- places ---
     def _known(self, way: Way) -> tuple[Spot | None, ...]:
-        """Every spot it can be done at. A way with no kind of place has one,
-        None; the last resort, if it knows none, is done on the spot."""
-        if way.spot is None:
-            return (None,)
-        return self._book.spots(way.spot) or ((self._view.at,) if way.id == LAST_RESORT else ())
+        """Every spot it can be done at. A way with no kind of place has one, None."""
+        return (None,) if way.spot is None else self._book.spots(way.spot)
 
     def _nearest(self, spots: Iterable[Spot | None]) -> Spot | None:
         return min(spots, key=self._travel, default=None)
@@ -498,7 +495,10 @@ class Planner:
         """A place of this way's own kind by the gate where a waiting errand
         is to be done, if there is one."""
         gates = [self.costs.gate(e.spot) for e in reversed(self.errands[self._base() : -1]) if e.spot]
-        near = [s for s in self._look_at(way).free if s and self.costs.gate(s) in gates]
+        free = [s for s in self._look_at(way).free if s]
+        if way.spot == GROUND and gates:  # no hunting ground is at a gate: the one nearest it
+            return min(free, key=lambda s: self.costs.travel(Spot(SOSARIA, *gates[0]), s), default=None)
+        near = [s for s in free if self.costs.gate(s) in gates]
         return min(near, key=lambda s: (gates.index(self.costs.gate(s)), self._travel(s)), default=None)
 
     def _travel(self, spot: Spot | None) -> int:

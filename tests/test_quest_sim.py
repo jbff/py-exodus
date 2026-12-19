@@ -100,6 +100,7 @@ def test_a_discovery_game_starts_with_what_can_be_seen():
     assert not book.facts
     assert {k: len(v) for k, v in book.to_dict()["spots"].items()} == {
         "town": 2, "untalked": 2, "lord_british": 1, "unasked": 1, "unseen": 16, "unseen_sea": 16,
+        "ground": len(fill.new().spots("ground")),  # where to hunt is no secret
     }  # fmt: skip
 
 

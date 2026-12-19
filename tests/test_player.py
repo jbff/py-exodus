@@ -111,10 +111,10 @@ def test_an_order_carries_the_trees_starving_line_and_spare():
     ]
 
 
-def test_a_hunt_is_given_at_the_towns_gate():
-    t = tree.load()
-    order = order_for(Errand("hunt", "experience", Spot(0, 45, 18), 10), t.ways["hunt"], t)
-    assert order.spot == Spot(0, 45, 18)
+def test_a_hunt_is_given_where_its_circuit_begins():
+    t, ground = tree.load(), everything().spots("ground")[0]
+    order = order_for(Errand("hunt", "experience", ground, 10), t.ways["hunt"], t)
+    assert order.spot == ground
     assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
 
 

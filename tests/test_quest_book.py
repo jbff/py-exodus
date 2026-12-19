@@ -15,7 +15,7 @@ from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
 
 KINDS = (
-    "town dungeon grocer healer guild weapons armour pub oracle lord_british "
+    "town ground dungeon grocer healer guild weapons armour pub oracle lord_british "
     "fountain:heal fountain:cure fountain:poison fountain:acid "
     "rod:kings rod:fire rod:force rod:snake "
     "shrine:love shrine:sol shrine:moons shrine:death "

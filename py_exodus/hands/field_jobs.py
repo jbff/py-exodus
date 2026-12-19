@@ -142,8 +142,10 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
 
 
 def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
-    """One fight, near ``order.spot``: a town's gate or any square of Sosaria
-    the party can stand on. Any fight counts, one on the way there too.
+    """One fight, on the hunting circuit ``order.spot`` names: the square it
+    begins at, as the planner picked it from the book, or else any square of
+    Sosaria, which stands for the circuit nearest to it. Any fight counts,
+    one on the way there too.
 
     Its prey is every hostile monster in sight, a pirate or a dragon as any
     other (the user, 2026-12-19). It attacks any beside it, even one in the
@@ -161,7 +163,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     pirate's reach counts ten, and one in a shot's reach what the shots may
     take (fire.py); no step is onto a gate. Where nothing comes, the hunt
     does not end by itself: the planner's budget for the errand ends it, and
-    the planner sets the hunt aside at that town: the next is by another."""
+    the planner sets the hunt aside on that circuit: the next is on another."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)

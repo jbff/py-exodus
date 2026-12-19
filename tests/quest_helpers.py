@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from py_exodus.constants import MARK_LEVEL, TOP_LEVEL
-from py_exodus.quest import sim
+from py_exodus.quest import fill, sim
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
@@ -48,8 +48,8 @@ def everyone(v: View, **kw) -> View:
 
 def discovery_book() -> Book:
     """Two towns, one of them not talked through, Lord British and a part of
-    Sosaria not looked over yet."""
-    book = Book()
+    Sosaria not looked over yet; and the hunting grounds, as in every game."""
+    book = fill.new()
     book.add("town", Spot(0, 45, 18))
     book.add("lord_british", Spot(1, 32, 15))
     book.add("unasked", Spot(1, 32, 15))
@@ -152,3 +152,9 @@ def eaten(outside: int, inside: int = 0) -> int:
         party.age_chars(sosaria=turn < outside)
     return start - party.members[0].food
 
+
+
+def nearest_ground(p, book: Book, spot: Spot) -> Spot:
+    """The hunting ground nearest ``spot``: where a hunt for what is done
+    there goes."""
+    return min(book.spots("ground"), key=lambda ground: p.costs.travel(Spot(0, *p.costs.gate(spot)), ground))

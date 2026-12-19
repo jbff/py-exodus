@@ -24,7 +24,7 @@ from py_exodus.quest.planner import (
     Planner,
 )
 from py_exodus.quest.view import CARDS, MARKS, Spot, View, measure
-from tests.quest_helpers import discovery_book, everyone, outcome, view
+from tests.quest_helpers import discovery_book, everyone, nearest_ground, outcome, view
 
 ERRANDS = 200
 FIRE = MAP_NAME_TO_ID["FIRE"]
@@ -289,11 +289,12 @@ def test_healer_and_dig_site(p, full, well, hp):
     log = run(p, v, full, well)
     cured = ways(log).index("pay_cure")
     assert set(ways(log)[:cured]) <= {"pay_heal"}
-    # Then it hunts beside a healer for what the dead cost, one by one.
+    # Then it hunts on the ground nearest a healer for what the dead cost, one by one.
+    by_a_healer = {nearest_ground(p, full, Spot(0, *gate)) for gate in healers}
     raised = len(log) - ways(log)[::-1].index("pay_raise")
     for turn in log[cured:raised]:
         assert turn.way in ("pay_cure", "hunt", "pay_raise", "grocer", "rest", "rest_heal", "pay_heal", "pay_heal_poor", "fountain", "share_food"), turn
-        assert turn.way != "hunt" or p.costs.gate(turn.spot) in healers
+        assert turn.way != "hunt" or turn.spot in by_a_healer
     for turn in log:
         assert turn.way not in ("fountain", "cure_fountain") or all(m.alive for m in turn.before.members)
     assert all(m.alive for m in log[-1].after.members)

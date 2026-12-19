@@ -26,8 +26,8 @@ NOWHERE = -1
 
 def order_for(errand: Errand, way: Way, tree: Tree) -> Order:
     """The errand's need and bar; the kind of place the way is done at names
-    the shop. A town's spot is a square of Sosaria at its gate: a hunt
-    walks the circuit nearest to it (world/grounds.py). The tree's
+    the shop. A hunt's spot is the square of Sosaria where its circuit
+    begins (world/grounds.py). The tree's
     starving line and the need's spare go with every order."""
     need = tree.needs.get(errand.need)
     spare = need.spare if need else 0

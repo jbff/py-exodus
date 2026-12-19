@@ -1,7 +1,7 @@
 """The walkthrough's notebook: everything, read from the game's own data.
 
 Towns, dungeons, the castle and Dawn's gate come from the portals of the
-Sosaria map; shops from ``autoplay.services`` (read from the town maps);
+Sosaria map; the hunting circuits from ``world.grounds``; shops from ``autoplay.services`` (read from the town maps);
 rods and fountains from a scan of dungeons 14 to 20; the Time Lord from
 dungeon 20; the shrines, the digs and the whirlpool are fixed places the
 game's code names (see the constants).
@@ -11,9 +11,10 @@ from __future__ import annotations
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import discovery, services
 from py_exodus.constants import SOSARIA, Transport
-from py_exodus.quest.book import Book
+from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.screens.overworld import can_move_to
+from py_exodus.world.grounds import circuits
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
 
@@ -72,8 +73,18 @@ def _lord_british(assets: AssetManager) -> Spot:
     raise LookupError("Lord British has no open square beside him")
 
 
-def everything() -> Book:
+def new() -> Book:
+    """The book a game begins with when nothing is known: only the hunting
+    circuits, each at its first waypoint. Where monsters pile up is no secret
+    of the game's."""
     book = Book()
+    for ground in circuits():
+        book.add(GROUND, Spot(SOSARIA, *ground.start))
+    return book
+
+
+def everything() -> Book:
+    book = new()
     for fact in discovery.FACT_NOTES:
         book.learn(fact)
 

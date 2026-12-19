@@ -1,8 +1,9 @@
 """The party's notebook: what it knows and where, and nothing else.
 
 The planner can only do what the notebook holds. A walkthrough game starts
-with it full (``fill.everything``); a discovery game starts almost empty and
-the party adds to it as it sees things.
+with it full (``fill.everything``); a discovery game starts almost empty
+(``fill.new``: only where to hunt, which is no secret of the game's) and the
+party adds to it as it sees things.
 
 Spots are kept in the order they were added, so a book reads the same from
 run to run. A spot crossed off never comes back.
@@ -28,9 +29,9 @@ FACTS = (
     "card_names", "time_lord", "time_dungeon", "card_order", "dawn_where",
 )
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
-#: of Light.
+#: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint.
 SPOT_KINDS = (
-    "town", "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
+    "town", "ground", "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
@@ -47,6 +48,9 @@ SPOT_KINDS = (
 #: ``unsearched`` is a dungeon whose top three levels have not all been looked
 #: over, ``undelved`` the same of the five below.
 OPEN_KINDS = SPOT_KINDS[SPOT_KINDS.index("untalked"):]
+
+
+GROUND = "ground"
 
 
 class Book:

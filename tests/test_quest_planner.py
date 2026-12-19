@@ -16,11 +16,12 @@ from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.planner import BUDGET_LEAST, Errand, Planner
+from py_exodus.quest.planner import ASIDE_GOLD, BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
+from py_exodus.world.grounds import circuits
 from py_exodus.world.shots import SURFACE_MOST
-from tests.quest_helpers import discovery_book, eaten, everyone, outcome, play, view
+from tests.quest_helpers import discovery_book, eaten, everyone, nearest_ground, outcome, play, view
 
 #: PERINIAN has rods of Kings on its first level; FIRE a rod of Fire, and a
 #: healing fountain on its second level.
@@ -149,7 +150,7 @@ def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
     e = p.now(v, full)
     assert e.way == "hunt" and p.errands[-2].spot.map_id in services.HEALERS
     assert p.errands[-2].reserved == healer_prices()[RAISE]
-    assert e.spot == Spot(0, *p.costs.gate(p.errands[-2].spot)) and e.spot in full.spots("town")
+    assert e.spot == nearest_ground(p, full, p.errands[-2].spot)  # the hunting ground nearest that healer
 
 
 def test_a_death_closes_dungeon_and_sea(p, t, full):
@@ -359,7 +360,9 @@ def test_the_last_cards_need_no_gold(p, full):
     assert v.cards == set(CARDS)
     p.over("done", v, full, 100)
     p.now(v, full)
-    assert ways(p) == ["set_out", "hunt"]  # 200 food each
+    # 200 food each, to be earned: a short raid, since the hunting ground
+    # nearest the Castle of Death is farther off than a town's gate was.
+    assert ways(p)[0] == "set_out" and ways(p)[1] in p.tree.needs["gold"].ways and p.errands[1].need == "gold"
 
 
 def test_the_last_cards_wait_for_level_25(p, full):
@@ -981,11 +984,13 @@ def test_a_waiting_errand_whose_way_has_closed_fails(t, c, full):
 
 
 def test_with_every_way_set_aside_there_is_still_a_hunt(p):
-    """An empty book at level 1: nothing is open, not even finding out."""
-    v, book = view(), Book()
-    for _ in range(5):
+    """A new game's book at level 1: nothing is open, not even finding out.
+    Each hunting ground once, the nearest first; then on the spot."""
+    v, book = view(), fill.new()
+    grounds = sorted(book.spots("ground"), key=lambda ground: p.costs.travel(v.at, ground))
+    for spot in (*grounds, v.at, v.at):
         e = p.now(v, book)
-        assert (e.way, e.spot, e.out) == ("hunt", v.at, True)
+        assert (e.way, e.spot, e.out) == ("hunt", spot, True)
         p.over("failed", v, book, 10)
 
 
@@ -1086,15 +1091,16 @@ def test_an_errand_keeps_the_place_it_was_given(p, full):
 
 
 def test_the_budget_is_for_the_place_it_is_done_at(p, full):
-    """The hunt beside the healer, from the far side of the land: not the
-    nearest town's."""
-    book = Book()
+    """The hunt on the ground nearest the healer, from the far side of the
+    land: not the ground nearest the party."""
+    book = fill.new()
     book.add("town", Spot(0, 49, 58))
     book.add("town", Spot(0, 34, 16))
     book.add("healer", Spot(YEW, 48, 10))
     v = view(dead=(0,), at=Spot(0, 49, 50))
     e = p.now(v, book)
-    assert (e.way, e.spot) == ("hunt", Spot(0, 34, 16))  # Yew's gate
+    assert (e.way, e.spot) == ("hunt", nearest_ground(p, book, Spot(0, 34, 16)))  # by Yew's gate
+    assert e.spot != min(book.spots("ground"), key=lambda ground: p.costs.travel(v.at, ground))
     assert e.budget == 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("hunt", 1))
 
 
@@ -1764,7 +1770,7 @@ def test_a_shop_not_known_is_not_paid_for_with_the_food_money(t, c, full, gold, 
 def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
     """Torches 60, food 40 and what the party uses up till it has bought
     it, and 150 for the line."""
-    book = Book()
+    book = fill.new()
     book.learn("mark_kings")
     book.add("town", Spot(0, 45, 18))
     book.add("pub", Spot(3, 17, 16))
@@ -1978,12 +1984,46 @@ def test_remembering_and_cutting_short_change_no_choice(t, c, position, which):
 # --- an errand is done at a place of its own kind ------------------------------------------
 
 
+def test_a_dry_hunt_is_set_aside_on_its_circuit_and_the_next_is_taken(p, full):
+    """The default first, by Britain and Yew; nobody showing up there, the
+    inlet south of Britain; then Grey's plains."""
+    v = everyone(view(), armed=True, armoured=True)
+    went = []
+    for _ in circuits():
+        e = p.now(v, full)
+        assert e.way == "hunt"
+        went.append(e.spot)
+        p.over("failed", v, full, e.budget)  # nothing came
+    assert went == [Spot(0, *ground.start) for ground in circuits()]
+
+
+def test_a_way_taken_up_again_is_no_longer_set_aside(p, full):
+    """More gold lifts a way that was set aside. Once it is taken up again
+    there and waits for another errand, the gold may be spent (a grocer's
+    bill): the old failure does not close it a second time. (It did, and it
+    was then set aside where the party stood: a paper game went between the
+    grocer and a hunt for ever.)"""
+    v = everyone(view(at=full.spots("lord_british")[0]), armed=True, armoured=True)
+    p.now(v, full)
+    assert ways(p) == ["see_lord_british", "hunt"]
+    p.errands.clear()
+    p._aside["see_lord_british", v.at, False] = (full.changes, p._level, v.gold, 10**6)  # it failed there
+    p.now(v, full)
+    assert "see_lord_british" not in ways(p)
+    p.errands.clear()
+    p.now(replace(v, gold=v.gold + ASIDE_GOLD), full)
+    assert ways(p) == ["see_lord_british", "hunt"]
+    p.over("done", v, full, 10)  # the errand it waited for is over, and the gold spent
+    p.now(v, full)
+    assert ways(p) == ["see_lord_british", "hunt"]
+
+
 def test_a_hunt_for_lord_british_is_outside_his_castle(p, full):
     v = everyone(view(at=full.spots("lord_british")[0]), armed=True, armoured=True)
     e = p.now(v, full)
     assert ways(p) == ["see_lord_british", "hunt"]
-    assert p.errands[0].spot.map_id != 0 and e.spot in full.spots("town")
-    assert p.costs.gate(e.spot) == p.costs.gate(p.errands[0].spot)
+    assert p.errands[0].spot.map_id != 0 and e.spot.map_id == 0
+    assert e.spot == nearest_ground(p, full, p.errands[0].spot)  # the ground nearest his castle's gate
 
 
 def test_a_raid_for_a_rod_begins_at_the_dungeons_gate(p, full):
@@ -2008,29 +2048,30 @@ def cut_off(p, v, book, reach, turns=60):
 
 
 def test_the_last_resort_passes_over_towns_set_aside(p, full):
-    """Stranded on an isle, nothing else open: each town once, then on the spot."""
-    isle, book = Spot(0, 33, 3), Book()
-    for town in full.spots("town")[:4]:
-        book.add("town", town)
+    """Stranded on an isle, nothing else open: each hunting ground once, then on the spot."""
+    isle, book = Spot(0, 33, 3), fill.new()
     spots = cut_off(p, replace(near_death(9, 0, 0), at=isle), book, lambda e: e.spot == isle, 12)
     assert isle in spots[:9]
     tried = spots[: spots.index(isle)]
-    assert set(tried) <= set(book.spots("town"))
+    assert set(tried) <= set(book.spots("ground"))
     assert all(tried.count(s) <= 2 for s in tried)  # once for the emergency's hunt, once as the last resort
 
 
 def test_on_the_spot_is_never_inside_a_town(p, full):
-    """With every town's hunt set aside, the party in one goes out to its gate."""
+    """With the hunt set aside on every ground, the party in a town goes out to its gate."""
     gate = full.spots("town")[0]
-    book = Book()
+    book = fill.new()
     book.add("town", gate)
     inside = full.spots("lord_british")[0]
     assert p.costs.gate(inside) == (gate.x, gate.y)
     v = replace(near_death(9, 0, 0), at=inside)
-    for _ in range(6):
+    spots = []
+    for _ in range(12):
         e = p.now(v, book)
-        assert e.way in ("hunt", "hunt_hurt") and e.spot == gate
+        assert e.way in ("hunt", "hunt_hurt") and e.spot.map_id == 0
+        spots.append(e.spot)
         p.over("failed", v, book, 0)
+    assert set(spots) == {gate, *book.spots("ground")} and spots[-1] == gate
 
 
 def test_a_failure_takes_a_step_at_least(p, full):
@@ -2220,8 +2261,8 @@ def test_a_poor_hungry_party_earns_before_it_starves(p, full):
     assert p.errands[0].amount == p.tree.fed
     out = everyone(hungry, food=trip_food(p, "hunt", hungry, False) - 1)
     p.over("failed", out, full, 150)  # nothing came
-    e = p.now(out, full)
-    assert (ways(p), e.out, e.emergency) == (["grocer", "hunt"], True, "starving")
+    e = p.now(out, full)  # the nearest ground set aside, the next too far for its food: it hunts all the same
+    assert (ways(p)[0], p.tree.ways[e.way].does, e.out, e.emergency) == ("grocer", "hunt", True, "starving")
 
 
 @pytest.mark.parametrize("gold, food, way", [

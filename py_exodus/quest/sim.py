@@ -310,7 +310,7 @@ class Game:
         self.ship = self.passed = self.won = False
         self.light = 0  # turns left of the torch in hand; below 0 it is dark
         self.keys_to_leave_failed = 0
-        self.book = Book() if discovering else fill.everything()
+        self.book = fill.new() if discovering else fill.everything()
         self.notes: list[str] = []  # what the party has learned or lost, in order
         self._news = 0  # facts and spots new to the party
         self._heard: dict[str, int] = {"pub": 0, "oracle": 0}  # lines bought

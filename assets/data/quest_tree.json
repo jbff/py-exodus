@@ -78,13 +78,13 @@
  },
  "ways": {
   "hunt": {
-   "label": "Hunting near a town", "short": "Hunting near town", "does": "hunt", "cost": "hunt", "spot": "town",
+   "label": "Hunting near a town", "short": "Hunting near town", "does": "hunt", "cost": "hunt", "spot": "ground",
    "needs": [["not_dying"]],
    "pack": [["hp", "fit", "living"], ["food", "steps", "living"]],
    "yields": ["gold", "experience", "held_back"]
   },
   "hunt_hurt": {
-   "label": "Hunting though near death", "does": "hunt", "cost": "hunt", "spot": "town",
+   "label": "Hunting though near death", "does": "hunt", "cost": "hunt", "spot": "ground",
    "needs": [["stranded"], ["shared"], ["sold_out"]],
    "yields": ["gold"]
   },
