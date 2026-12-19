@@ -262,12 +262,14 @@ def test_the_opening_is_a_record_not_applied():
     measured = script.opening(json.loads(json.dumps(data)))
     for key, row in script.OPENING.items():
         assert row["n"] >= script.MIN_SAMPLES, key
-        assert measured["do"][key]["1-4"] == {"steps": row["steps"], "n": row["n"], "from": "opening"}
+        hunt = {**script.HUNT_FIRST_FIGHT, "from": "ap2"}  # its one home, applied or not
+        assert measured["do"][key]["1-4"] == (hunt if key == "hunt" else {"steps": row["steps"], "n": row["n"], "from": "opening"})
         assert all(measured["outcome"][key]["1-4"][f] == row[f] for f in script.OUTCOME_FIELDS), key
         assert measured["paper"]["opening"].get(key) == ({"hurt": row["hurt"], "died": row["died"]}
                                                          if key in script.PAPER_OPENING else None)
         assert measured["do"][key]["5-9"] == data["do"][key]["5-9"]
     assert measured["do"]["cast"]["1-4"]["guess"]  # too few outings
+    assert data["do"]["hunt"]["1-4"] == {**script.HUNT_FIRST_FIGHT, "from": "ap2"}
     # The gold a step earns there: all the hunts' gold over all their steps.
     assert measured["gold_per_1000_steps"]["1-4"] == script.OPENING["hunt"]["rate"]
     assert script.opening(json.loads(json.dumps(measured))) == measured  # applied once is applied

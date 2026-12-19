@@ -116,6 +116,18 @@ HEALED = {
     "cast_heal": (14, 5, 6, 6), "rest_heal": (130, 52, 28, 18), "town": (100,) * 4, "fountain": (400,) * 4,
     "rest_heal_town": (130, 52, 28, 18),
 }
+#: The hunt's outing at levels 1-4, its one home, in the table the planner
+#: reads and in the record (``--apply``) alike: the steps
+#: from a hunt's start to its first fight, the walk there taken off, the
+#: median of those that ended in one (2,173 of 2,232 hunts), measured in
+#: Autoplay 2.0's own games (scripts/opening_figures.py, its ``done``, seeds
+#: 0-31 at 471209c). The hunt has no patience of its own (list B, 2026-12-19):
+#: its budget, a few times this, ends one where nothing comes. The band's
+#: gold a step stays as the recordings give it. A median, where the other
+#: rows of band 1-4 are medians of all outings (the recordings) or means
+#: (OPENING).
+HUNT_FIRST_FIGHT = {"steps": 48, "n": 2173}
+
 #: A record, not applied (the user, 2026-12-18): the planner stays on the
 #: guessed table until it has the pieces these figures need (food against a
 #: plan's length, getting well when poor and hurt, the risk of death,
@@ -138,18 +150,12 @@ HEALED = {
 #: turns: 17 hundredths healed, 50 rations eaten, 7 poisoned and 27 died
 #: in 1000) is scaled to it.
 #: A sale brought a mean 84 gold, but it stays at none: the View says that
-#: there is spare gear, not what it brings (see ESTIMATES).
-#: The hunt's outing at levels 1-4 in the table the planner reads: the steps
-#: from a hunt's start to its first fight, the walk there taken off, the
-#: median of those that ended in one (2,173 of 2,232 hunts), measured in
-#: Autoplay 2.0's own games (scripts/opening_figures.py, its ``done``, seeds
-#: 0-31 at 471209c). The hunt has no patience of its own (list B, 2026-12-19):
-#: its budget, a few times this, ends one where nothing comes. The band's
-#: gold a step stays as the recordings give it.
-HUNT_FIRST_FIGHT = {"steps": 48, "n": 2173}
+#: there is spare gear, not what it brings (see ESTIMATES). The hunt's row
+#: has no steps here: its one home is HUNT_FIRST_FIGHT (a median of the
+#: hunts that found a fight, where these rows are means of all outings).
 PAPER_OPENING = ("hunt", "town", "rest", "rest_heal", "cast_heal", "sell")
 OPENING = {
-    "hunt": {"n": 4808, "steps": 67, "gold": 33, "food": -23, "hp": -24, "exp": 4, "poisoned": 38, "died": 27,
+    "hunt": {"n": 4808, "gold": 33, "food": -23, "hp": -24, "exp": 4, "poisoned": 38, "died": 27,
              "hurt": 95, "rate": 495},
     "town": {"n": 1764, "steps": 70, "gold": 0, "food": -9, "hp": -21, "exp": 0, "poisoned": 20, "died": 47,
              "hurt": 79},
@@ -497,7 +503,8 @@ def opening(data: dict) -> dict:
     for key, row in OPENING.items():
         if row["n"] < MIN_SAMPLES:
             continue
-        data["do"][key][label] = {"steps": row["steps"], "n": row["n"], "from": "opening"}
+        if "steps" in row:  # the hunt's have one home: HUNT_FIRST_FIGHT
+            data["do"][key][label] = {"steps": row["steps"], "n": row["n"], "from": "opening"}
         fields = (*OUTCOME_FIELDS, *(("healed",) if "healed" in row else ()))
         data["outcome"][key][label] = {**data["outcome"][key][label], **{f: row[f] for f in fields}}
     data["gold_per_1000_steps"] = {**_gold_rates(data["do"], data["outcome"]), label: OPENING["hunt"]["rate"]}
