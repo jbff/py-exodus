@@ -44,7 +44,7 @@ from py_exodus.world import doors as door_module
 from py_exodus.world import portal_entry
 from py_exodus.world import tile_effects
 from py_exodus.world import realtime
-from py_exodus.world import shots
+from py_exodus.world import monster_step, shots
 from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
@@ -2063,57 +2063,23 @@ class OverworldScreen(BaseScreen):
                 )
 
     def _lw_monster_step(self, c: dict[str, Any], cr_def, width: int, height: int):
-        """LairWare GetMonsterDir + MoveMonsters: the step toward the party
-        (shortest way over the wrap seams, as LW's byte-wrapped delta * 4
-        sign gives), trying (dx, dy), then (0, dy), then (dx, 0). Returns
+        """LairWare GetMonsterDir + MoveMonsters (world/monster_step.py):
         "attack" when the first step lands on the party, the new (x, y), or
         None (stays put)."""
-        wrap = self.game_map.border_behavior == "wrap"
-
-        def heading(delta: int, span: int) -> int:
-            if wrap:
-                delta = ((delta + span // 2) % span) - span // 2
-            return (delta > 0) - (delta < 0)
-
-        cx, cy = c["x"], c["y"]
-        dx = heading(self.party.x - cx, width)
-        dy = heading(self.party.y - cy, height)
-
-        def norm(x: int, y: int) -> tuple[int, int]:
-            if wrap:
-                return x % width, y % height
-            return max(0, min(width - 1, x)), max(0, min(height - 1, y))
-
-        first = norm(cx + dx, cy + dy)
-        if first == (self.party.x, self.party.y):
-            return "attack"
-        for sx, sy in ((dx, dy), (0, dy), (dx, 0)):
-            if sx == 0 and sy == 0:
-                continue
-            tx, ty = norm(cx + sx, cy + sy)
-            if (tx, ty) == (cx, cy) or (tx, ty) == (self.party.x, self.party.y):
-                continue
-            if self._creature_can_enter(c, cr_def, tx, ty):
-                return (tx, ty)
-        return None
-
-    # LairWare ValidMonsterDir (UltimaMisc.c:263-272): map values 0x29..0x3F
-    # (serpent 0x34, Man-O-War 0x38, pirate 0x3C) move only onto water (0);
-    # every other monster only onto grass, brush, forest or floor (4, 8, 12,
-    # 32). Lava, snakes, shrines and the like are closed to them.
-    LW_SEA_MONSTERS = frozenset({"serpent", "squid", "pirate"})
-    LW_LAND_TERRAIN = frozenset({"grass", "brush", "forest", "floor"})
+        return monster_step.step(
+            (c["x"], c["y"]), (self.party.x, self.party.y), (width, height),
+            self.game_map.border_behavior == "wrap",
+            lambda tx, ty: self._creature_can_enter(c, cr_def, tx, ty),
+        )
 
     def _lw_monster_terrain_ok(self, kind: str, tx: int, ty: int) -> bool:
-        """ValidMonsterDir on the port's map: the terrain test above, and no
+        """ValidMonsterDir on the port's map: the terrain test
+        (world/monster_step.py), and no
         parked ship, horse or dropped chest there (map values 0x2C, 0x28 and
         0x24 of their own in LairWare's grid, so never 0 or 4/8/12/32)."""
         tile = self.game_map.get_tile(tx, ty)
         name = str(getattr(tile, "name", "")).lower()
-        if kind in self.LW_SEA_MONSTERS:
-            if name != "water":
-                return False
-        elif name not in self.LW_LAND_TERRAIN:
+        if not monster_step.terrain_ok(kind, name):
             return False
         if (tx, ty) in self._lw_moon_tiles():
             return False

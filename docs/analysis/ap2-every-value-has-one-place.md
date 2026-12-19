@@ -41,6 +41,7 @@
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunt's range, link, legs and rim | `world/grounds.RANGE`, `LINK`, `LEGS`, `RIM` | hands/field_jobs |
 | Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), the roll and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `ROLLS`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), world/grounds, scripts/watch_ap2 |
+| A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from) |
 | What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_MOST`, `SHOT_COST`) |
 | The most a shot hurts | `hands/fire.SHOT_MOST`, the most of SURFACE_HITS | hands/fire (kills: may the party fight a shooter in sight) |
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST` | hands/route (and so hands/go, the hunt and the fight) |
@@ -87,6 +88,8 @@ that file as its home.
 - **player/**: the join of the two halves: views, orders and signals.
 - **world/grounds.py**: what the cloth map shows of where to hunt and what
   a shot can reach.
+- **world/shots.py, world/monster_step.py**: the game's shot and the
+  monsters' step, as pure facts the game and the hands both read.
 - **quest/sim.py**: the paper game. It reads every game value from its
   home; only its model of chance is its own.
 - **quest_tree.json**: the tree's choices: needs, ways, gates and lines. It

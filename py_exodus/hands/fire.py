@@ -1,7 +1,9 @@
 """Shots on Sosaria: the squares a pirate or a dragon can hit.
 
-The game's rule (``OverworldScreen._lw_monster_shoot``): half the time, on
-its turn, a shooter fires toward the party, a square at a time on each axis,
+The game's rule (``OverworldScreen._update_creatures``): at every turn of
+the monsters, a pass included, each one first steps toward the party
+(world/monster_step.py); one whose step meets the party fights instead.
+Then, half the time, a shooter fires toward the party (world/shots.py), a square at a time on each axis,
 three squares at most, so only along a row, a column or a diagonal. The shot
 stops at mountains, walls and the void, and at any square the party does not
 see, but not at the shooter's own square. So a pirate the party can't see
@@ -20,9 +22,10 @@ through where it is not, or where there is no other way.
 from __future__ import annotations
 
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
-from py_exodus.hands.eyes import Sight
+from py_exodus.hands.eyes import Figure, Sight
 from py_exodus.world.field_of_view import SIGHT_BLOCKERS
-from py_exodus.world.shots import FIRES, ROLLS, SHOOTERS, BLOCKERS, SHOT_RANGE, SURFACE_HITS
+from py_exodus.world.monster_step import step, terrain_ok
+from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, SURFACE_HITS
 
 #: The most a shot takes from each living member (the C64 bomb).
 SHOT_MOST = max(SURFACE_HITS)
@@ -41,12 +44,28 @@ def kills(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -
 
 
 def in_reach(sight: Sight, square: Square, chart: Chart | None = None) -> bool:
-    """Whether a shooter in sight could hit ``square`` from where it is, or,
-    with a chart, a pirate out of sight behind a forest. With a chart, a
-    square out of sight is judged by the map, as the party will see it
-    when it stands there."""
-    seen = any(_hits(sight, (f.x, f.y), square, chart) for f in sight.figures if f.name in SHOOTERS)
+    """Whether a shooter in sight could hit the party on ``square``, from
+    where it will stand once it has stepped toward it; or, with a chart, a
+    pirate out of sight behind a forest. With a chart, a square out of sight
+    is judged by the map, as the party will see it when it stands there."""
+    stood = (_stepped(sight, f, square, chart) for f in sight.figures if f.name in SHOOTERS)
+    seen = any(at and _hits(sight, at, square, chart) for at in stood)
     return seen or bool(chart and _behind_a_forest(square, chart))
+
+
+def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) -> Square | None:
+    """Where ``shooter`` stands when it may fire at the party on ``party``:
+    after its step toward it, onto ground it may enter that nobody holds.
+    None: its step meets the party, and it fights instead."""
+    taken = {(f.x, f.y) for f in sight.figures}
+
+    def may_enter(x: int, y: int) -> bool:
+        tile = sight.seen.get((x, y)) or (chart.tile(SOSARIA, x, y) if chart else None)
+        return (x, y) not in taken and terrain_ok(shooter.name, tile)
+
+    at = (shooter.x, shooter.y)
+    to = step(at, party, (SIZE, SIZE), True, may_enter)
+    return None if to == "attack" else to or at
 
 
 def under_fire(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:

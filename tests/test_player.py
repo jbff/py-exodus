@@ -617,6 +617,28 @@ def test_what_a_shot_can_reach(shooter, tiles, hits):
     assert in_reach(sight, here) == hits
 
 
+@pytest.mark.parametrize("shooter, hits", [
+    ((0, -4), True),  # it steps to three squares off, then fires
+    ((1, -4), True),  # a diagonal step brings it into line
+    ((2, -5), False),  # one step is not enough
+    ((1, -2), True),  # it steps beside the party and fires from there
+    ((1, -1), False),  # beside the party, it fights instead
+    ((0, -1), False),
+])
+def test_a_shooter_steps_before_it_fires(shooter, hits):
+    """The game moves each monster toward the party before a pirate fires
+    (``_update_creatures``), a pass included: the shore runs east and west
+    through the party's square, the sea to the north."""
+    from py_exodus.hands.eyes import Figure
+    from py_exodus.hands.fire import in_reach
+
+    here = (40, 40)
+    seen = {(here[0] + dx, here[1] + dy): "water" if dy < 0 else "grass" for dx in range(-5, 6) for dy in range(-5, 6)}
+    pirate = Figure("pirate", here[0] + shooter[0], here[1] + shooter[1], hostile=True)
+    sight = SimpleNamespace(figures=(pirate,), seen=seen)
+    assert in_reach(sight, here) == hits
+
+
 def _shooter_by(assets, seed, at, shooter, hp, mp=None):
     """A party on Sosaria with one shooter about and no other monster."""
     sm, party = opening(assets, seed)
