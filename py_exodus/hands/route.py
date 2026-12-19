@@ -11,6 +11,9 @@ from py_exodus.hands.fire import SHOT_COST
 
 _WARY = 10  # steps that a square to keep off counts for
 DOOR = 10_000  # and a locked door: more than any way around it
+#: Turns someone in the way is expected to stand there: what a step onto
+#: their square costs. People move, so they are a wait, not a wall.
+IN_THE_WAY = 8
 
 
 @dataclass(frozen=True)
@@ -29,14 +32,16 @@ def find(
     blocked: Set[Square] = frozenset(),
     wary: Set[Square] = frozenset(),
     fire: Set[Square] = frozenset(),
+    people: Set[Square] = frozenset(),
     keys: int = 0,
 ) -> Route | None:
     """The cheapest way from ``start`` to the nearest of ``goals``, or None.
 
     A square not known is a wall, and so is a ``blocked`` one. Lava counts as
     ``wary``. A square in ``fire`` costs a step and the shots
-    (fire.SHOT_COST). A square that takes the party elsewhere is only ever a goal; so
-    is the one past a town's edge, which leaves it. A locked door takes one of
+    (fire.SHOT_COST), and one with ``people`` on it a wait (IN_THE_WAY). A
+    square that takes the party elsewhere is only ever a goal; so is the one
+    past a town's edge, which leaves it. A locked door takes one of
     the ``keys`` and is stepped onto from the west or the east, but any way with
     fewer doors is better. Of ways as good as each other, the same one is
     always chosen.
@@ -63,6 +68,7 @@ def find(
             if toll is None:
                 continue
             total = steps + (max(toll, _WARY) if to in wary else toll) + (SHOT_COST if to in fire else 0)
+            total += IN_THE_WAY if to in people else 0
             if to not in best or total < best[to]:
                 best[to], came[to] = total, at
                 heappush(queue, (total, to))

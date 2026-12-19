@@ -10,9 +10,9 @@ from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import look
-from py_exodus.hands.go import NO_HEADWAY, PATIENCE, Go
+from py_exodus.hands.go import NO_HEADWAY, Go
 from py_exodus.hands.keyboard import press
-from py_exodus.hands.route import find
+from py_exodus.hands.route import IN_THE_WAY, find
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
 from tests.play_driver import PlaySession
@@ -204,13 +204,19 @@ def test_it_waits_afresh_each_time(play, full):
         person.x = 16 + turn // 6
 
     end, keys, _ = walk(play, Go([(20, 51)], MOON), full, ambles)
-    assert end == Done() and keys.count("space") > 2 * PATIENCE and keys.count("right") == 5
+    assert end == Done() and keys.count("space") > 2 * IN_THE_WAY and keys.count("right") == 5
 
 
-def test_fails_after_eight_turns_if_they_never_move(play, full):
+def waited(keys):
+    """Keys pressed while it waited."""
+    return keys.count("space")
+
+
+def test_with_no_way_around_it_waits_until_its_headway_ends(play, full):
+    """Someone who never moves: there is no other end to a wait."""
     town(play, MOON, WEST, [(18, 51)])
     end, keys, _ = walk(play, Go([EAST], MOON), full)
-    assert end == Failed("in the way") and keys == ["right"] * 2 + ["space"] * PATIENCE
+    assert end == Failed("no headway") and keys[:2] == ["right"] * 2 and waited(keys) == len(keys) - 2 >= IN_THE_WAY
 
 
 def test_pushed_to_someone_else_it_waits_afresh(play, full):
@@ -222,20 +228,19 @@ def test_pushed_to_someone_else_it_waits_afresh(play, full):
             put(play, (19, 51))
 
     end, keys, _ = walk(play, Go([EAST], MOON), full, push)
-    assert end == Failed("in the way") and keys == ["right"] + ["space"] * (5 + PATIENCE)
+    assert end == Failed("no headway") and keys[0] == "right" and set(keys[1:]) == {"space"}
 
 
 def test_someone_stands_on_the_goal(play, full):
     town(play, MOON, WEST, [EAST])
     end, keys, squares = walk(play, Go([EAST], MOON), full)
-    assert end == Failed("in the way") and squares[-1] == (21, 51) and keys.count("space") == PATIENCE
+    assert end == Failed("no headway") and squares[-1] == (21, 51) and waited(keys) >= IN_THE_WAY
 
 
-def test_two_ways_both_held_are_each_tried_once(play, full):
+def test_two_ways_both_held(play, full):
     town(play, BRITISH, SOUTH, [(12, 30), (13, 29)])
     end, keys, squares = walk(play, Go([(12, 20)], BRITISH), full)
-    assert end == Failed("in the way")
-    assert keys.count("space") == PATIENCE and len(set(squares[:-PATIENCE])) == len(squares) - PATIENCE
+    assert end == Failed("no headway") and waited(keys) >= IN_THE_WAY
 
 
 @pytest.mark.parametrize("start", [(28, 57), (24, 57)])  # the person in sight from the first, and not
@@ -253,37 +258,24 @@ def test_before_a_long_way_round_it_waits_and_they_step_aside(play, full, start)
 
 
 @pytest.mark.parametrize("start", [(28, 57), (24, 57)])
-def test_the_long_way_round_is_taken_if_they_never_do(play, full, start):
+def test_a_long_way_round_costs_more_than_a_wait(play, full, start):
+    """68 steps around one who never moves: it waits, and its headway ends it."""
     town(play, MONTOR, start, [(30, 57)])
-    end, keys, squares = walk(play, Go([(31, 57)], MONTOR), full)
+    end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full)
     steps = 29 - start[0]
-    assert end == Done() and squares[-1] == (31, 57)
-    assert keys[: steps + PATIENCE] == ["right"] * steps + ["space"] * PATIENCE
-    assert keys.count("space") == PATIENCE and len(keys) > 2 * NO_HEADWAY
+    assert end == Failed("no headway") and keys[:steps] == ["right"] * steps and set(keys[steps:]) == {"space"}
 
 
-def test_on_the_long_way_round_it_does_not_wait_again(play, full):
-    """Not even when it is pushed back to where it waited."""
-    town(play, MONTOR, (28, 57), [(30, 57)])
-
-    def push(turn):
-        if turn in (12, 16, 20):
-            put(play, (29, 57))
-
-    end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full, push)
-    assert end == Done() and keys.count("space") == PATIENCE and keys[12] == keys[16] == keys[20] == "left"
-
-
-@pytest.mark.parametrize("map_id, start, spaces", [
-    (BRITAIN, (16, 12), 0),  # 10 steps instead of 2
-    (YEW, (15, 46), PATIENCE),  # 12 instead of 2
+@pytest.mark.parametrize("map_id, start, around", [
+    (BRITAIN, (16, 12), 10),  # 10 steps instead of 2: 8 more, as dear as the wait
+    (YEW, (15, 46), 12),  # 12 instead of 2: dearer
 ])
-def test_up_to_eight_steps_more_are_taken_at_once(play, full, map_id, start, spaces):
+def test_a_way_round_no_cheaper_than_the_wait_is_not_taken(play, full, map_id, start, around):
+    """Of two as dear, the way first found: the straight one."""
     x, y = start
     town(play, map_id, start, [(x + 1, y)])
     end, keys, _ = walk(play, Go([(x + 2, y)], map_id), full)
-    assert end == Done() and keys == ["space"] * spaces + keys[spaces:]
-    assert len(keys) - spaces == (12 if spaces else 10) and "space" not in keys[spaces:]
+    assert around - 2 >= IN_THE_WAY and end == Failed("no headway") and set(keys) == {"space"}
 
 
 def test_a_monster_by_its_looks_is_given_room(play, full):
@@ -391,18 +383,14 @@ def test_through_a_crowd_that_moves(play, full, map_id, start, goal, seed):
         TownScreen(party=play.party, map_id=map_id, asset_mgr=play.asset_mgr, start_x=start[0], start_y=start[1])
     )
     assert len(play.screen.game_map.npcs) > 20
-    for _ in range(4):  # people in the only way; then the same order again
-        end, _, _ = walk(play, Go([goal], map_id), full, lambda turn: let_run(play))
-        if end == Done():
-            return
-        assert end == Failed("in the way")
-    raise AssertionError("never there")
+    end, _, _ = walk(play, Go([goal], map_id), full, lambda turn: let_run(play))
+    assert end == Done()
 
 
 # --- never to and fro ----------------------------------------------------------
 
 
-def returns(squares, within=PATIENCE):
+def returns(squares, within=8):
     """Squares left and stood on again within a few turns."""
     return [
         at for i, at in enumerate(squares)
@@ -426,7 +414,8 @@ def test_two_people_changing_places_do_not_make_it_dance(play, full):
 
 @pytest.mark.parametrize("goal", [NORTH, (13, 25)])
 @pytest.mark.parametrize("beat", [1, 2, 3])
-def test_people_crossing_a_corridor_do_not_make_it_dance(play, full, goal, beat):
+def test_people_crossing_a_corridor_hold_it_up_no_longer_than_its_headway(play, full, goal, beat):
+    """It may step to and fro as they cross: each time the cheaper way."""
     one, other = town(play, BRITISH, SOUTH, [(12, 33), (13, 33)])
     other.y = 31
 
@@ -439,8 +428,8 @@ def test_people_crossing_a_corridor_do_not_make_it_dance(play, full, goal, beat)
             if (person.x, person.y) == (play.screen.avatar_x, play.screen.avatar_y):
                 person.x = 25 - person.x
 
-    end, _, squares = walk(play, Go([goal], BRITISH), full, cross)
-    assert end == Done() and not returns(squares)
+    end, keys, _ = walk(play, Go([goal], BRITISH), full, cross)
+    assert end in (Done(), Failed("no headway")) and len(keys) < 2 * NO_HEADWAY
 
 
 def test_one_who_always_steps_before_the_party_is_given_up_on(play, full):
@@ -449,8 +438,8 @@ def test_one_who_always_steps_before_the_party_is_given_up_on(play, full):
     def shadow(turn):
         person.x, person.y = play.screen.avatar_x, play.screen.avatar_y - 1
 
-    end, keys, squares = walk(play, Go([NORTH], BRITISH), full, shadow)
-    assert end == Failed("no headway") and NO_HEADWAY <= len(keys) <= 2 * NO_HEADWAY and not returns(squares)
+    end, keys, _ = walk(play, Go([NORTH], BRITISH), full, shadow)
+    assert end == Failed("no headway") and NO_HEADWAY <= len(keys) <= 2 * NO_HEADWAY
 
 
 def test_it_keeps_to_one_of_two_equal_ways(play, full):
@@ -631,7 +620,7 @@ def test_a_crowd_costs_no_key(play, full, goal):
     town(play, GULCH, GATE, [narrow])
     keyring(play, 2, 0, 0, 0)
     end, _, _ = walk(play, Go([goal], GULCH), full)
-    assert end == Failed("in the way") and carried(play) == [2, 0, 0, 0]
+    assert end == Failed("no headway") and carried(play) == [2, 0, 0, 0]
 
 
 def test_round_a_person_on_the_way_to_a_door(play, assets):

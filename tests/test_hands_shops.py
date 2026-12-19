@@ -1033,11 +1033,8 @@ def test_every_shop_of_the_game(assets, shop, does, need, amount):
         struck(play, Status.GOOD, Status.POISONED)
         (play.party.x, play.party.y), = chart.ways_in(spot.map_id)
         hands = Hands(chart)
-        for _ in range(3):
-            hands.give(Order(does, need, spot, amount, shop=shop))
-            end, _ = run(play, hands)
-            if end != Failed("in the way"):
-                break
+        hands.give(Order(does, need, spot, amount, shop=shop))
+        end, _ = run(play, hands)
         assert end == Done(), spot
         assert holds(play, "keys") == (shop != "grocer" or spot.map_id != GULCH.map_id), spot
 

@@ -11,6 +11,7 @@ from py_exodus.entities.character import Character
 from py_exodus.hands.answers import Done, Failed, Press, Wait
 from py_exodus.hands.chart import BESIDE, SIZE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.go import NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Order
@@ -139,11 +140,11 @@ def test_shut_in_by_a_guard_it_says_so(play, full):
     game_map.npcs = [guard]
     guard.x, guard.y = 45, 32
     game_map.set_tile(45, 32, game_map.get_tile(44, 32))  # its door has been opened
-    assert run(play, ordered(full)) == (Failed("in the way"), ["space"] * 8)
+    assert run(play, ordered(full)) == (Failed("no headway"), ["space"] * NO_HEADWAY)
 
 
 def test_he_paces_behind_a_guard_who_plugs_the_corridor(play, full):
-    """Wherever he goes it is one trip, so the party's patience ends."""
+    """Wherever he goes it is one trip, so the party's headway ends."""
     screen = castle(play, (46, 32))
     game_map = screen.game_map
     guard, king = next(n for n in game_map.npcs if n.tile_name == "guard"), he(play)
@@ -154,7 +155,7 @@ def test_he_paces_behind_a_guard_who_plugs_the_corridor(play, full):
     def pace(n):
         king.x, king.y = 42 + play.party.moves % 2, 32
 
-    assert run(play, ordered(full), pace, limit=100) == (Failed("in the way"), ["space"] * 8)
+    assert run(play, ordered(full), pace, limit=100) == (Failed("no headway"), ["space"] * NO_HEADWAY)
 
 
 def test_from_forty_steps_away(play, full):
