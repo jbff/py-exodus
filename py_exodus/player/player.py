@@ -7,8 +7,6 @@ Its rules, and there are no others:
   while one is running: only an emergency changes the answer.
 - An errand taken up again gets its order back, memory and all, if the party
   is on the map where it last was.
-- "In the way" and "no headway" are ordered again up to ``AGAIN`` times
-  before the errand has failed. That count is kept beside the order.
 - After ``Done`` the need is looked at again by the planner's own test. If it
   is unmet and nothing changed, the errand has failed.
 - An errand the planner keeps when its order ends (an emergency
@@ -38,13 +36,6 @@ from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, View, measure
 
-AGAIN = 3  # times an errand is ordered again when the way was barred
-PASSING = (
-    Failed("in the way"),
-    Failed("no headway"),
-)  # what may be gone at the next try
-
-
 @dataclass(frozen=True)
 class Choice:
     """An errand's order and what came of it (the hands' design, section 9)."""
@@ -70,7 +61,6 @@ class _Out:
     view: dict  # as it was given
     map_id: int  # where the party last was while it was being done
     keys: int = 0
-    again: int = 0
 
 
 class Player:
@@ -150,10 +140,6 @@ class Player:
 
     def _ended(self, answer: Done | Failed, sm: Any) -> None:
         out = self._now
-        if answer in PASSING and out.again < AGAIN:
-            out.again += 1
-            self._give(out)
-            return
         sight = look(sm)
         now = view(sight, _party(sm), self.chart)
         result = "done" if answer == Done() else f"failed: {answer.why}"

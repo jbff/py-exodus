@@ -106,18 +106,11 @@ def a_day_of(monkeypatch, assets, *ends):
     return script.day(0, args, assets, lambda sm, pressed: None), orders
 
 
-def test_someone_in_the_way_is_tried_again_three_times(monkeypatch, assets):
-    way, headway = Failed("in the way"), Failed("no headway")
-    played, orders = a_day_of(monkeypatch, assets, way, headway, way)
-    assert played.end.startswith("finished") and played.again == 3 and orders[:5] == ["alive"] * 4 + ["cured"]
-    assert played.keys == 10 * len(orders)
-    played, orders = a_day_of(monkeypatch, assets, *[way] * 4)
-    assert played.end == "stopped: raising the dead, in the way" and orders == ["alive"] * 4
-
-
-def test_any_other_end_stops_the_day(monkeypatch, assets):
+def test_any_end_but_done_stops_the_day(monkeypatch, assets):
+    played, orders = a_day_of(monkeypatch, assets, Failed("in the way"))
+    assert played.end == "stopped: raising the dead, in the way" and orders == ["alive"]
     played, orders = a_day_of(monkeypatch, assets, Done(), Done(), Failed("no gold"))
-    assert played.end == "stopped: healing everyone, no gold" and len(orders) == 3 and played.again == 0
+    assert played.end == "stopped: healing everyone, no gold" and len(orders) == 3 and played.keys == 30
     played, orders = a_day_of(monkeypatch, assets, Failed("over"))
     assert played.end == "died: raising the dead" and len(orders) == 1
 

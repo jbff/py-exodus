@@ -62,7 +62,6 @@ from py_exodus.hands.eyes import Sight, look  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.order import Order  # noqa: E402
 from py_exodus.hands.route import find  # noqa: E402
-from py_exodus.player.player import AGAIN, PASSING  # noqa: E402  (the player's rule)
 from py_exodus.quest.fill import everything  # noqa: E402
 from py_exodus.quest.tree import load  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
@@ -111,7 +110,6 @@ class Game:
     end: str = ""
     levels: str = ""
     shortest: int = 0
-    again: int = 0  # errands ordered again
     before: str = ""  # for the title: the last errand, and how it ended
     keys: int = 0
     secs: float = 0.0
@@ -133,8 +131,7 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown
 
 def day(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown) -> Game:
     """The errands, one after the other. This is the planner's work, done in
-    the simplest way: always the nearest shop, and the same errand again if
-    somebody was in the way."""
+    the simplest way: always the nearest shop."""
     chart = Chart.full(assets)
     start = args.start or (GULCH_GATE if args.door else _square(seed, chart, land=True))
     party, sm = _new_game(seed, start, args.exp, assets)
@@ -162,22 +159,18 @@ def _run_errand(
     errand: Errand, shops: tuple[Spot, ...], game: Game, chart: Chart, sm: Any, hands: Hands, shown: Shown,
     say: Callable[..., None],
 ) -> Done | Failed:
-    """One errand, and again if somebody was in the way: how it ended."""
-    for again in range(1 + AGAIN):
-        spot = _nearest(shops, chart, look(sm))
-        words = f"{errand.words}, in {MAP_ID_TO_LABEL[spot.map_id]}"
-        pygame.display.set_caption(words + game.before)
-        _tell(sm, errand.words, spot.map_id)
-        say(f"  {words}: ", end="", flush=True)
-        order = Order(errand.does, errand.need, spot, errand.amount, shop=errand.shop, starving=STARVING)
-        end, keys = carry_out(sm, hands, order, shown)
-        how = "done" if end == Done() else "everyone died" if end == Failed("over") else end.why
-        say(f"{how}, {keys} keys")
-        game.before = f"   (before: {errand.words}: {how})"
-        game.keys += keys
-        game.again += again > 0
-        if end not in PASSING:
-            break
+    """One errand: how it ended."""
+    spot = _nearest(shops, chart, look(sm))
+    words = f"{errand.words}, in {MAP_ID_TO_LABEL[spot.map_id]}"
+    pygame.display.set_caption(words + game.before)
+    _tell(sm, errand.words, spot.map_id)
+    say(f"  {words}: ", end="", flush=True)
+    order = Order(errand.does, errand.need, spot, errand.amount, shop=errand.shop, starving=STARVING)
+    end, keys = carry_out(sm, hands, order, shown)
+    how = "done" if end == Done() else "everyone died" if end == Failed("over") else end.why
+    say(f"{how}, {keys} keys")
+    game.before = f"   (before: {errand.words}: {how})"
+    game.keys += keys
     return end
 
 
@@ -326,7 +319,7 @@ def line(game: Game) -> str:
     if game.levels:
         how = f"levels {game.levels}, {game.keys} keys (shortest {game.shortest})"
     else:
-        how = f"{game.again} ordered again, {game.keys} keys"
+        how = f"{game.keys} keys"
     return f"seed {game.seed:>3} from {game.start}: {game.end}, {how}, {game.secs:.1f} s"
 
 
@@ -340,8 +333,7 @@ def totals(games: list[Game]) -> str:
         out.append(f"raised, median: {keys:.0f} keys, shortest way {shortest:.0f}, {more:.0f} more than its own shortest")
     finished = [g.keys for g in games if g.end.startswith("finished")]
     if finished:
-        again = sum(g.again for g in games)
-        out.append(f"finished, median: {statistics.median(finished):.0f} keys; {again} errands ordered again")
+        out.append(f"finished, median: {statistics.median(finished):.0f} keys")
     out.append(f"{sum(g.keys for g in games):,} keys in {sum(g.secs for g in games):.0f} s")
     return "\n".join(out)
 

@@ -84,7 +84,6 @@ These equal a listed value's number or name by chance. Each means something else
 | 2 | `hands/order.TRIES` | tries at what the game may refuse silently | the rim |
 | 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | the rim |
 | 3 | `quest/sim.TOP` | dungeon levels of "unsearched" | a shot's reach |
-| 3 | `player/player.AGAIN` | times an errand is ordered again | a shot's reach |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |

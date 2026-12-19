@@ -19,7 +19,7 @@ from py_exodus.hands.order import Order
 from py_exodus.hands.town_jobs import ready
 from py_exodus.player import player as player_module
 from py_exodus.player.orders import CLOSED, opened, order_for
-from py_exodus.player.player import AGAIN, MAPS, Player
+from py_exodus.player.player import MAPS, Player
 from py_exodus.player.view import view
 from py_exodus.quest import tree
 from py_exodus.quest.fill import everything
@@ -322,16 +322,15 @@ class Barred:
 
 
 @pytest.mark.parametrize("why", ["in the way", "no headway", "shut"])
-def test_a_barred_way_is_ordered_again_three_times(assets, why):
+def test_a_barred_way_has_failed_at_once(assets, why):
+    """The hands' tries and Go's headway are the only counts: the player
+    orders nothing again, and the planner chooses afresh."""
     sm, _ = opening(assets, 0)
     player = Player(assets, everything())
     player.hands = Barred(why)
-    for _ in range(AGAIN + 1):
-        player.step(sm)
-    again = AGAIN if why != "shut" else 0
-    first = player.choices[0]
-    assert first.result == f"failed: {why}" and player.hands.given[: again + 1] == [player.hands.given[0]] * (again + 1)
-    assert player.hands.given[again + 1] is not player.hands.given[0]  # a new errand's order
+    player.step(sm)
+    assert player.choices[0].result == f"failed: {why}"
+    assert player.hands.given[1] is not player.hands.given[0]  # a new errand's order
 
 
 def test_kitted_agrees_with_the_hands_ready(assets):
