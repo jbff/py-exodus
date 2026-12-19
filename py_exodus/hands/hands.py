@@ -27,7 +27,7 @@ class Hands:
         self._command: Command | None = None
         self._doing: Do | None = None  # what the command is, until its last key
         self._go: Go | None = None
-        self._trip: int | None = None  # the map of its walk
+        self._trip: tuple[int, str] | None = None  # the map of its walk, and which trip
         # What has changed since the last look at a map.
         self._map_id: int | None = None  # None: no look yet
 
@@ -126,10 +126,12 @@ class Hands:
         return part
 
     def _walk(self, part: Walk, sight: Sight) -> Answer | Do:
-        """The same trip goes on after a door is unlocked, or is not."""
-        if part.map_id != self._trip or self._go is None:
-            self._trip, self._go = part.map_id, Go(part.goals, part.map_id)
+        """The same trip goes on after a door is unlocked, or is not; a walk
+        with another ``trip`` is a new one."""
+        if (part.map_id, part.trip) != self._trip or self._go is None:
+            self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
+        self._go.off, self._go.wary = part.off, part.wary
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer

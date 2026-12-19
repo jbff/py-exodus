@@ -146,22 +146,21 @@ _PATIENCE = 150  # turns without a fight
 
 
 def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
-    """One fight, near ``order.spot``: a town's gate or any square of Sosaria.
-    Any fight counts, one on the way there too.
+    """One fight, near ``order.spot``: a town's gate or any square of Sosaria
+    the party can stand on. Any fight counts, one on the way there too.
 
     Its ground is the land in range of the spot and of the towns of
     ``order.places`` that share it, that no pirate can reach (world/grounds.py). The
     party stays in range, counted in steps as if nothing were in the way,
-    and off the gates. Its prey is every hostile monster but a shooter, which
-    is the planner's (its ``shooter`` emergency). It goes up to the nearest
-    prey in range that it can walk to, and attacks any beside it, even one
-    in the water. Else it
-    walks a round of the ground, from town to town: every monster on Sosaria walks straight at the party, so one that
-    stands still meets only those with a clear way, and those all at once.
-    Off the ground a step counts ten, and in a shot's reach what the shots
-    may take (fire.py). It passes only where it can walk nowhere and a
-    monster is in sight, to wait for it to come, never in a shot's reach. With nothing to go up to, a
-    town with no ground fails: no ground."""
+    and off the gates. Its prey is every hostile monster but a shooter: a
+    shooter is the planner's (its ``shooter`` emergency). It goes up to the
+    nearest prey in range that it can walk to, a step at a time, and attacks
+    any beside it, even one in the water. Off the ground a step counts ten,
+    and in a shot's reach what the shots may take (fire.py). Else it walks a
+    round of the ground, from town to town, a leg at a time: every monster
+    on Sosaria walks straight at the party, so one that stands still meets
+    only those with a clear way, and those all at once. A town with no
+    ground fails: no ground."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)
@@ -182,27 +181,30 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     attacked = next((key for at, key in beside.items() if at in prey), None)
     if attacked:
         return Do("a", (("attack:direction", attacked),))
-    blocked = (in_the_way(sight, prey) - prey) | grounds.edge(gates) | set(gates)
+    off = grounds.edge(gates) | set(gates)  # out of range, and into a town
     coast = grounds.in_range(gates) - ground
-    legs = grounds.legs(gates, ground)
+    blocked = off | (in_the_way(sight, prey) - prey)
+    fire = under_fire(sight, chart)
+    route = prey and find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked, wary=coast, fire=fire)
+    if route:  # one step, and a new look: they move at every turn
+        return Do(beside[route.squares[0]])
+    leg = ground and _leg(order, here, grounds.legs(gates, ground))
+    if not leg:
+        return Failed("no way" if ground else "no ground")
+    return Walk(SOSARIA, leg, off=off, wary=frozenset(coast), trip=f"leg {order.memory['leg']}")
+
+
+def _leg(order: Order, here: Square, legs: list[set[Square]]) -> tuple[Square, ...]:
+    """The squares of the leg of the round being walked; once the party
+    stands on one, the next leg's. A side with no ground is no leg."""
     leg = order.memory.get("leg", 0)
     if here in legs[leg]:  # that leg walked: on to the next
-        leg = order.memory["leg"] = (leg + 1) % len(grounds.LEGS)
-    goals = [prey] + [legs[(leg + i) % len(grounds.LEGS)] - {here} for i in range(len(grounds.LEGS))]
-    fire = under_fire(sight, chart)
-    for i, squares in enumerate(goals):
-        kept = [tuple(at) for at in order.memory.get("path", ())]
-        if i and kept and kept[0] in beside and kept[0] not in blocked and kept[-1] in squares:
-            order.memory["path"] = kept[1:]  # the way chosen to a leg is kept as the shooters move
-            return Do(beside[kept[0]])
-        route = find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked, wary=coast, fire=fire)
-        if route:  # one step, and a new look: they move at every turn
-            if i:  # a leg that can't be walked now is passed over
-                order.memory["leg"] = (leg + i - 1) % len(grounds.LEGS)
-            order.memory["path"] = route.squares[1:] if i else ()
-            return Do(beside[route.squares[0]])
-    waits = prey and here not in fire  # never a turn passed in a shot's reach
-    return Do("space") if waits else Failed("no way" if ground else "no ground")
+        leg += 1
+    leg = next((k % len(legs) for k in range(leg, leg + len(legs)) if legs[k % len(legs)] - {here}), None)
+    if leg is None:
+        return ()
+    order.memory["leg"] = leg
+    return tuple(sorted(legs[leg] - {here}))
 
 
 def _gates(order: Order) -> tuple[Square, ...]:

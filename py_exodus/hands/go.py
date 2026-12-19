@@ -23,10 +23,12 @@ class Go:
     off a town's map is the way out of the town. It is to be asked only on a
     map, while ``waiting`` is "command"; it does not check either.
 
-    It keeps to its route while the route is open. When someone is
-    in the way it would rather wait than go where it saw someone stand before,
-    so people who move about can't send it to and fro. It also waits before a
-    long way around someone, since people move.
+    It keeps the one route it chose, and takes a new one only when it is
+    pushed off it or the way is blocked: a locked door, or someone on the
+    next square. When someone is in the way it would rather wait than go
+    where it saw someone stand before, so people who move about can't send
+    it to and fro. It also waits before a long way around someone, since
+    people move.
 
     It unlocks a door only when no way without one is known, and the party
     has a key for each on its way. People in the way are no reason to spend one.
@@ -34,11 +36,14 @@ class Go:
     ``goals`` may be changed on the way, for one that moves. That gives it no
     new patience. With ``meet`` it waits at the goal for someone, as long as
     it may go without headway; whoever asks sees them come. A shot's reach
-    is a cost on the way, not a wall (fire.py)."""
+    is a cost on the way, not a wall (fire.py). Whoever sends it may keep it
+    ``off`` some squares, and make it ``wary`` of others."""
 
     def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
         self.goals = goals
         self.meet = meet
+        self.off: Set[Square] = frozenset()  # squares never to step on
+        self.wary: Set[Square] = frozenset()  # squares a step counts ten on
         self._map_id = map_id
         self._route: tuple[Square, ...] = ()  # the squares still to walk
         self._met: set[Square] = set()  # where people stood when a route was chosen
@@ -66,9 +71,9 @@ class Go:
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
         fire = under_fire(sight, chart)
-        # No route yet, or off it, or at a door: is there still no other way,
-        # and a key? A route is kept as the shooters move: their reach
-        # weighed when it was chosen, and the party does not dither.
+        # The route chosen is kept. A new one only with no route yet, when
+        # pushed off it, or blocked by a door: is there still no other way,
+        # and a key? (Someone on the next square: _around.)
         if not self._key(chart, here) or chart.locked(self._map_id, *self._route[0]):
             way = self._way(sight, chart, here, people, fire)
             # With no way past the people, or only a long one, go up to them:
@@ -137,9 +142,10 @@ class Go:
     def _way(
         self, sight: Sight, chart: Chart, here: Square, blocked: Set[Square], fire: Set[Square] = frozenset()
     ) -> tuple[Square, ...]:
-        """The cheapest way: a square beside a monster counts ten steps, and
-        one in a shot's reach what the shots there may take (fire.py)."""
-        wary = {
+        """The cheapest way: a square beside a monster or ``wary`` counts ten
+        steps, and one in a shot's reach what the shots there may take
+        (fire.py)."""
+        wary = self.wary | {
             chart.on_map(self._map_id, f.x + dx, f.y + dy)
             for f in sight.figures if f.hostile
             for dx, dy in AROUND
@@ -147,10 +153,10 @@ class Go:
         keys = sum(m.keys for m in sight.members)
         look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, fire=fire,
                            keys=keys)
-        route = look_for(blocked=blocked)
+        route = look_for(blocked=blocked | self.off)
         doors = route.steps // DOOR if route else 0
         # No door more only because of the people.
-        if doors and doors > look_for().steps // DOOR:
+        if doors and doors > look_for(blocked=self.off).steps // DOOR:
             return ()
         return route.squares if route else ()
 

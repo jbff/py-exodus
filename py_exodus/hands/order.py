@@ -55,6 +55,9 @@ class Walk:
     map_id: int
     goals: tuple[Square, ...]
     meet: bool = False  # wait there for someone
+    off: frozenset[Square] = frozenset()  # never stepped on
+    wary: frozenset[Square] = frozenset()  # a step counts ten
+    trip: str = ""  # another is a new walk, with new patience
 
 
 Next = Walk | Do | Done | Failed
