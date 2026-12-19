@@ -10,7 +10,7 @@ from py_exodus.constants import Profession, Spell
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
-from py_exodus.entities.upkeep import chest_gold, healer_prices, piece_prices
+from py_exodus.entities.upkeep import chest_gold_hand, chest_gold_spell, healer_prices, piece_prices
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
 from tests.quest_helpers import discovery_book, everyone, view
@@ -816,17 +816,23 @@ def test_a_chest_in_sight_is_opened_by_the_spell_else_by_hand(t):
 def test_a_chest_in_sight_is_a_way_to_gold(t):
     """User 2026-12-18: "What are they hunting for? Gold." Beside the hunt,
     wherever gold is sought; one outing brings a chest's expected gold, the
-    game's (entities/upkeep.chest_gold), not the cost table's median."""
+    game's (entities/upkeep), not the cost table's median: all of it by the
+    spell, which springs no trap, less a bomb's share by hand."""
     assert {"cast_open", "open_by_hand"} <= set(t.needs["gold"].ways)
-    for way in ("cast_open", "open_by_hand"):
-        assert t.ways[way].brings == {"gold": chest_gold()} and "gold" in t.ways[way].yields
+    assert t.ways["cast_open"].brings == {"gold": chest_gold_spell()}
+    assert t.ways["open_by_hand"].brings == {"gold": chest_gold_hand()}
+    assert all("gold" in t.ways[way].yields for way in ("cast_open", "open_by_hand"))
 
 
 def test_a_chests_gold_is_the_games():
-    """The booty roll's mean, less the share a bomb leaves none of."""
+    """Each figure is the gold of every outcome of the game's own rolls,
+    trap or none, kind and booty, on average (world/chests.py)."""
     from py_exodus.world import chests
 
     rolls = range(256)
-    mean = sum(chests.booty_gold(r) for r in rolls) / 256
-    assert 12 <= min(map(chests.booty_gold, rolls)) and max(map(chests.booty_gold, rolls)) <= 63
-    assert chest_gold() == round(mean * (1 - 3 / 16 / 2)) == 41
+    booty = [chests.booty_gold(r) for r in rolls]
+    kinds = [chests.trap_kind(a, b) for a in rolls for b in rolls]
+    bombed = kinds.count(chests.BOMB) / len(kinds) / chests.TRAPPED  # a trap, and a bomb
+    assert chest_gold_spell() == round(sum(booty) / len(booty))
+    assert chest_gold_hand() == round(sum(booty) / len(booty) * (1 - bombed))
+    assert chest_gold_hand() < chest_gold_spell()

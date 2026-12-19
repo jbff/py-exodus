@@ -12,7 +12,7 @@ from typing import Any, Iterable
 
 from py_exodus.assets import AssetManager
 from py_exodus.constants import MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
-from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, chest_gold, healer_prices
+from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices
 from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
 from py_exodus.special_commands import BRIBE
@@ -168,7 +168,7 @@ LINES = ("starving", "near_death")  # bars the tree names once
 def game_bars() -> dict[str, int]:
     """Bars the game has already, by the names the tree writes them with:
     the healer's prices, the magic of the healing and chest spells, a bribe
-    and a chest's gold."""
+    and a chest's gold, by the spell and by hand."""
     prices = healer_prices()
     spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM, "appar_unem": Spell.APPAR_UNEM}
     return {
@@ -177,7 +177,8 @@ def game_bars() -> dict[str, int]:
         "two_heals": 2 * Spell.SANCTU.cost,  # a healer rested enough for two
         "bribe": BRIBE,
         "top_level": TOP_LEVEL,
-        "chest_gold": chest_gold(),
+        "chest_gold_spell": chest_gold_spell(),
+        "chest_gold_hand": chest_gold_hand(),
     }
 
 

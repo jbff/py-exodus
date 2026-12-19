@@ -45,8 +45,8 @@
 | What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_COST`) |
 | The most a hit takes on Sosaria: a shot, or a chest's bomb | `world/shots.SURFACE_MOST`, the most of SURFACE_HITS | hands/fire (kills: may the party walk up to a shooter or a chest in sight), quest/from_game (bomb_proof: may a chest be opened by hand) |
 | How well a member dodges a chest's trap | `world/chests.disarm_factor` | the game, hands/eyes (Member.disarm: who opens a chest by hand) |
-| A chest's gold roll, and its trap odds: one in TRAPPED, of kind trap_kind (the bomb leaves no booty) | `world/chests.booty_gold`, `TRAPPED`, `TRAPS`, `BOMB`, `trap_kind` | the game (chest_booty, _chest_trap), entities/upkeep.chest_gold |
-| The gold a chest brings, expected (41) | `entities/upkeep.chest_gold`, from the booty roll less the bomb's share | quest/tree (bar chest_gold: what cast_open and open_by_hand bring of gold) |
+| A chest's gold roll, and its trap odds: one in TRAPPED, of kind trap_kind (the bomb leaves no booty) | `world/chests.booty_gold`, `TRAPPED`, `TRAPS`, `BOMB`, `trap_kind` | the game (chest_booty, _chest_trap), entities/upkeep (chest_gold_spell, chest_gold_hand) |
+| The gold a chest brings, expected: opened by the spell (45), all its booty; by hand (41), less the bomb's share | `entities/upkeep.chest_gold_spell`, `chest_gold_hand` | quest/tree (bars chest_gold_spell, what cast_open brings of gold, and chest_gold_hand, what open_by_hand brings) |
 | The walk to a chest in sight, at most half the screen across | scripts/quest_costs.py `_CHEST_WALK`, VIEWPORT_TILES // 2 | quest_costs.json, the guessed steps of open_cast and open_hand |
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST` | hands/route (and so hands/go, the hunt and the fight) |
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |

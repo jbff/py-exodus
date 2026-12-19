@@ -95,13 +95,29 @@ def rations_to_buy(wanted: int, held: int, living: int) -> int:
 
 
 @cache
-def chest_gold() -> int:
-    """The gold a chest brings, as an expectation, from the game's own rolls
-    (world/chests.py): its booty, less what a bomb leaves none of. The dodge
-    and the chest spell, which spring no trap, are not counted."""
-    from py_exodus.world.chests import BOMB, TRAPPED, booty_gold, trap_kind
+def _booty() -> float:
+    """A chest's gold as the game rolls it (world/chests.booty_gold), on
+    average over its rolls."""
+    from py_exodus.world.chests import booty_gold
 
     rolls = range(256)
-    booty = sum(booty_gold(r) for r in rolls) / len(rolls)
+    return sum(booty_gold(r) for r in rolls) / len(rolls)
+
+
+@cache
+def chest_gold_spell() -> int:
+    """The gold a chest opened by the chest spell brings, expected: all its
+    booty, as the spell springs no trap."""
+    return round(_booty())
+
+
+@cache
+def chest_gold_hand() -> int:
+    """The gold a chest opened by hand brings, expected: its booty, less
+    what a bomb leaves none of (world/chests.py's trap odds). The dodge is
+    not counted."""
+    from py_exodus.world.chests import BOMB, TRAPPED, trap_kind
+
+    rolls = range(256)
     bombs = sum(trap_kind(a, b) == BOMB for a in rolls for b in rolls) / len(rolls) ** 2
-    return round(booty * (1 - bombs / TRAPPED))
+    return round(_booty() * (1 - bombs / TRAPPED))
