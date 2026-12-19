@@ -1,6 +1,6 @@
 """The jobs done out of doors or wherever the party is: casting, resting,
-hunting, stepping out of a shot's reach to rest, fighting a shooter and
-opening a chest."""
+hunting, stepping out of a shot's reach, fighting the shooter whose reach
+the party is in, and opening a chest."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -12,7 +12,7 @@ from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.fire import SHOOTERS, in_reach, kills, under_fire
-from py_exodus.hands.go import KEYS, in_the_way
+from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
 from py_exodus.hands.shops import hurt
@@ -143,7 +143,6 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
 
 
 _PATIENCE = 150  # turns without a fight
-_LET_BE = frozenset({"pirate"})  # monsters that are never attacked
 
 
 def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -153,9 +152,11 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     Its ground is the land in range of the spot and of the towns of
     ``order.places`` that share it, that no pirate can reach (world/grounds.py). The
     party stays in range, counted in steps as if nothing were in the way,
-    and off the gates. Its prey is every hostile monster but a pirate. It
-    goes up to the nearest prey in range that it can walk to, a step at a
-    time, and attacks any beside it, even one in the water. Off the ground a
+    and off the gates. Its prey is every hostile monster in sight, a pirate
+    or a dragon as any other (the user, 2026-12-19). It attacks any beside
+    it, even one in the water. Else Go walks it beside the nearest prey, all
+    of them its goals in one walk, so it keeps the way it chose while they
+    move, unless the shots on the way could kill (fire.kills). Off the ground a
     step counts ten, and in a shot's reach what the shots may take (fire.py).
     Else it walks a round of the ground, from town to town, a leg at a time:
     every monster on Sosaria walks straight at the party, so one that stands
@@ -178,18 +179,15 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if order.memory["hunted"] > _PATIENCE:
         return Failed("nothing came")
 
-    prey = {(f.x, f.y) for f in sight.figures if f.hostile and f.name not in _LET_BE}
-    beside = {chart.on_map(SOSARIA, here[0] + dx, here[1] + dy): key for (dx, dy), key in KEYS.items()}
-    attacked = next((key for at, key in beside.items() if at in prey), None)
+    prey = {(f.x, f.y) for f in sight.figures if f.hostile}
+    attacked = _attack(sight, chart, prey)
     if attacked:
-        return Do("a", (("attack:direction", attacked),))
+        return attacked
     off = grounds.edge(gates) | set(gates)  # out of range, and into a town
     coast = grounds.in_range(gates) - ground
-    blocked = off | (in_the_way(sight, prey) - prey)
-    fire = under_fire(sight, chart)
-    route = prey and find(chart, SOSARIA, here, prey, craft=sight.craft, blocked=blocked, wary=coast, fire=fire)
-    if route:  # one step, and a new look: they move at every turn
-        return Do(beside[route.squares[0]])
+    goals = _beside(sight, chart, prey) - off
+    if _unhurt(sight, chart, goals, off):
+        return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=frozenset(coast), trip="prey")
     legs = ground and grounds.legs(gates, ground)
     return _leg(order, here, legs, off, frozenset(coast)) or Failed("no way" if ground else "no ground")
 
@@ -236,31 +234,38 @@ def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def engage(order: Order, sight: Sight, chart: Chart) -> Next:
     """One fight with a shooter in sight (a pirate or a dragon): the party
-    goes beside it, through its reach, and attacks it, unless the shots on
-    the way could kill (fire.kills). One that comes beside the party starts
-    the fight itself. Fought, it is gone for good: no monster ever leaves."""
+    goes beside one, through its reach, and attacks it, unless the shots on
+    the way could kill (fire.kills). Every square beside one is a goal of
+    the one walk, so Go keeps the way it chose. One that comes beside the
+    party starts the fight itself. Fought, it is gone for good: no monster
+    ever leaves."""
     if order.memory.get("fought"):
         return Done()
     shooters = _shooters(sight)
     if not shooters:
         return Failed("nobody to fight")
+    attacked = _attack(sight, chart, shooters)
+    if attacked:
+        return attacked
+    goals = _beside(sight, chart, shooters)
+    return Walk(SOSARIA, tuple(sorted(goals))) if _unhurt(sight, chart, goals) else Failed("would kill")
+
+
+def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
+    """The attack on prey beside the party, if there is any."""
     here = (sight.x, sight.y)
     beside = {chart.on_map(SOSARIA, here[0] + dx, here[1] + dy): key for (dx, dy), key in KEYS.items()}
-    attacked = next((key for at, key in beside.items() if at in shooters), None)
-    if attacked:
-        return Do("a", (("attack:direction", attacked),))
-    route = to_a_shooter(sight, chart)
-    return Walk(SOSARIA, route.squares[-1:]) if route else Failed("would kill")
+    attacked = next((key for at, key in beside.items() if at in prey), None)
+    return Do("a", (("attack:direction", attacked),)) if attacked else None
 
 
-def to_a_shooter(sight: Sight, chart: Chart) -> Route | None:
-    """The cheapest way beside a shooter in sight, if its shots kill nobody."""
+def _beside(sight: Sight, chart: Chart, prey: set[Square]) -> set[Square]:
+    """The squares the party can stand on to attack any of ``prey``."""
     craft = Transport(sight.craft)
-    goals = {
-        at for x, y in _shooters(sight) for dx, dy in KEYS
+    return {
+        at for x, y in prey for dx, dy in KEYS
         if chart.open_to(SOSARIA, *(at := chart.on_map(SOSARIA, x + dx, y + dy)), craft)
     }  # fmt: skip
-    return _unhurt(sight, chart, goals)
 
 
 def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
@@ -270,11 +275,13 @@ def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
     return _unhurt(sight, chart, chests)
 
 
-def _unhurt(sight: Sight, chart: Chart, goals: set[Square]) -> Route | None:
-    """The cheapest way to one of ``goals``, if the shots on it kill nobody."""
+def _unhurt(sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset()) -> Route | None:
+    """The cheapest way to one of ``goals``, never on ``off``, if the shots
+    on it kill nobody."""
     if (sight.x, sight.y) in goals:
         return Route((), 0)
-    route = goals and find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, fire=under_fire(sight, chart))
+    fire = under_fire(sight, chart)
+    route = goals and find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, blocked=off, fire=fire)
     return route if route and not kills(sight, route.squares, chart) else None
 
 

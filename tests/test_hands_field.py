@@ -442,12 +442,12 @@ def test_a_sea_monster_is_attacked_from_the_shore(play, full):
     assert end == Done() and keys == ["a", "left"]
 
 
-def test_a_pirate_ship_is_never_attacked(play, full):
-    """On a small isle that is all in a pirate's reach, wherever one comes:
-    with nothing else to go up to, the hunt has no ground."""
+def test_a_pirate_ship_beside_is_attacked_as_any_monster(play, full):
+    """Pirates and dragons are monsters like any other (the user,
+    2026-12-19): one beside the party is attacked, even in the water."""
     at(play, 53, 38)
     end, keys, _ = outing(play, full, ("pirate", 52, 38), order=hunt((53, 41)))
-    assert (end, keys) == (Failed("no ground"), [])
+    assert end == Done() and keys[0] == "a"
 
 
 @pytest.mark.parametrize("ship", ["pirate", "squid"])
@@ -515,11 +515,42 @@ def test_with_nothing_in_sight_it_walks_a_round_between_towns(play, full):
     assert min(y for x, y in on) <= 10 and max(y for x, y in on) >= 24
 
 
-def test_with_a_shooter_in_sight_the_round_keeps_out_of_its_reach(play, full):
+def test_with_a_shooter_out_of_range_the_round_keeps_out_of_its_reach(play, full):
+    """It stands past the hunt's range, so it is passed by, and its reach
+    costs the round's walk."""
     at(play, 44, 21)
     end, keys, squares = outing(play, full, ("pirate", 40, 25))
     reach = {(40 + k * dx, 25 + k * dy) for k in (1, 2, 3) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
     assert "space" not in keys and not reach & set(squares[1:])
+
+
+def test_every_prey_in_sight_is_a_goal_of_one_walk(play, full):
+    """So that two prey can't send it to and fro: Go keeps the way it
+    chose while they move (the user, 2026-12-19)."""
+    from py_exodus.hands.field_jobs import hunt as hunting
+    from py_exodus.hands.order import Walk
+
+    at(play, 44, 21)
+    monsters(play, ("orc", 41, 21), ("orc", 47, 21))
+    walk = hunting(hunt(), look(play.sm), full)
+    assert isinstance(walk, Walk) and walk.trip == "prey"
+    assert {(42, 21), (46, 21)} <= set(walk.goals)
+
+
+def test_a_pirate_in_sight_is_hunted(play, full):
+    """The party goes beside the ship, through its reach, and fights it."""
+    at(play, 53, 41)
+    end, keys, _ = outing(play, full, ISLE_PIRATE, order=hunt((53, 41)))
+    assert end == Done() and keys
+
+
+def test_a_pirate_whose_shots_could_kill_on_the_way_is_passed_by(play, full):
+    """The usual check (fire.kills): a member at 80 would not live through
+    a hit on the way to it."""
+    at(play, 54, 41)
+    end, keys, _ = outing(play, full, ("pirate", 51, 41), order=hunt((54, 41)),
+                          before_each=health(play, 150, 150, 80, 150))
+    assert end != Done() and "a" not in keys
 
 
 def test_the_gate_is_walked_around(play, full):

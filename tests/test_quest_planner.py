@@ -1115,7 +1115,7 @@ def test_a_way_out_that_failed_is_open_again_once_the_party_has_moved(p, full):
 
 
 def test_a_fight_that_failed_here_is_tried_again_elsewhere(p, full):
-    lane = view(signals=frozenset({"shooter"}), at=Spot(0, 30, 30))
+    lane = view(signals=frozenset({"in_reach"}), at=Spot(0, 30, 30))
     assert p.now(lane, full).way == "engage"
     p.over("failed", lane, full, 1)
     assert p.now(lane, full).emergency is None
@@ -1142,7 +1142,11 @@ def test_for_the_spell_the_party_rests_first(p, full):
 
 
 def test_never_a_rest_for_it_in_a_shots_reach(p, full):
+    """Under fire the shooter comes first; with nobody to fight, the rest
+    for the spell steps out of reach first."""
     v = replace(chest_in_sight(can_open=True, mp=0, max_mp=20), signals=frozenset({"chest", "in_reach"}))
+    assert p.now(v, full).way == "engage"
+    p.over("failed", v, full, 0)
     p.now(v, full)
     assert ways(p) == ["cast_open", "rest", "step_out"]
 
@@ -1165,8 +1169,8 @@ def test_never_by_hand_while_someone_living_can_cast_it(p, full):
     assert p.now(dead, full).way != "cast_open"
 
 
-def test_a_shooter_in_sight_comes_before_a_chest(p, full):
-    v = replace(chest_in_sight(can_open=True, mp=5, max_mp=20), signals=frozenset({"chest", "shooter"}))
+def test_being_fired_on_comes_before_a_chest(p, full):
+    v = replace(chest_in_sight(can_open=True, mp=5, max_mp=20), signals=frozenset({"chest", "in_reach"}))
     assert p.now(v, full).emergency == "shooter"
 
 
@@ -1258,7 +1262,7 @@ def test_an_errand_interrupted_in_the_open_is_not_packed_again(p, full):
     trip = p.now(v, full)
     v = replace(everyone(v, food=120), keys=5, gold=4000, at=Spot(0, 50, 40))
     for _ in range(3):
-        assert p.now(replace(v, signals=frozenset({"shooter"})), full).emergency == "shooter"
+        assert p.now(replace(v, signals=frozenset({"in_reach"})), full).emergency == "shooter"
         p.over("done", v, full, 1)
         assert p.now(v, full) is trip and trip.out
 
@@ -1655,7 +1659,7 @@ POSITIONS = {
     "level 12, poor": grown(level=12, torches=0, keys=0, hp=(60,) * 4, food=(40,) * 4),
     "at sea": seafarer(gold=3000, keys=0, torches=0),
     "done but for strength": everyone(seafarer(), marks=frozenset(MARKS), stats_short=20),
-    "every signal": view(signals=frozenset({"shooter", "in_reach", "shut_in", "dark"})),
+    "every signal": view(signals=frozenset({"chest", "in_reach", "shut_in", "dark"})),
 }
 
 
@@ -2109,13 +2113,13 @@ def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, fu
 
 
 def test_an_errand_that_fails_as_an_emergency_sets_in_waits_for_it(p, full):
-    """A hunt that fails as a shooter comes in sight is interrupted, not
+    """A hunt that fails as a shot comes within reach is interrupted, not
     rested: the party fights, then goes back to the same hunt. A failure
     with nothing set off rests it as before."""
     v = everyone(view(at=Spot(0, 34, 16), gold=0), armed=True, armoured=True)
     hunt = p.now(v, full)
     assert hunt.way == "hunt" and hunt.spot
-    p.over("failed", replace(v, signals=frozenset({"shooter"})), full, 0)
+    p.over("failed", replace(v, signals=frozenset({"in_reach"})), full, 0)
     fight = p.now(v, full)
     assert (fight.way, fight.emergency) == ("engage", "shooter") and hunt in p.errands
     p.over("done", v, full, 5)

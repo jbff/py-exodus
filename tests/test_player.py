@@ -666,15 +666,15 @@ def _shooter_by(assets, seed, at, shooter, hp, mp=None):
 MOVES = {"up", "down", "left", "right"}
 
 
-def test_a_shooter_in_sight_is_fought_first(assets):
-    """User redesign 2026-12-18: on the shore south of Britain with a pirate
-    at sea three squares north, and the party able to take the shots on the
-    way, the first errand is the fight, and its first key a move or the
-    attack."""
+def test_a_shooter_firing_on_the_party_is_fought_first(assets):
+    """User 2026-12-18 and 2026-12-19: on the shore south of Britain with a
+    pirate at sea three squares north, the party in its reach and able to
+    take the shots on the way, the first errand is the fight, and its first
+    key a move or the attack."""
     sm, party = _shooter_by(assets, 3, (41, 44), ("pirate", 41, 41), 150)
     assert sm.current_screen.game_map.get_tile(41, 41).name == "water"
     player = Player(assets, everything())
-    assert {"shooter", "in_reach"} <= player._view(sm, look(sm)).signals
+    assert "in_reach" in player._view(sm, look(sm)).signals
     keys = play(sm, player, 1, limit=3000)
     assert player.planner.errands[-1].way == "engage" and keys[0] in MOVES | {"a"}
 

@@ -333,9 +333,10 @@ def test_the_gear_bought_is_the_cheapest_there_is(t):
 
 def test_emergencies_in_the_specs_order(t):
     """Poison first, as it takes 1 HP a turn and hunger 5 every 10; then food
-    before wounds: starving before dying (the user, 2026-12-18). A shooter in
-    sight is fought below every emergency, above every errand; a chest in
-    sight is opened below that (round 4)."""
+    before wounds: starving before dying (the user, 2026-12-18). A shooter
+    firing on the party (its square in reach) is fought below every
+    emergency, above every errand; a shooter out of reach is the hunt's prey
+    (the user, 2026-12-19). A chest in sight is opened below that (round 4)."""
     assert [e.id for e in t.emergencies] == [
         "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
         "dying", "dying_in_castle", "no_light", "death", "shooter", "chest",
@@ -348,7 +349,7 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["starving"].off == Test("food", t.starving, "living")
     assert by_id["starving"].fill == Test("food", t.fed, "living") and t.fed > t.starving
     assert by_id["no_light"].ways == ("leave",) and by_id["no_light"].fill is None
-    assert (by_id["shooter"].signal, by_id["shooter"].ways) == ("shooter", ("engage",))
+    assert (by_id["shooter"].signal, by_id["shooter"].ways) == ("in_reach", ("engage",))
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]
 
@@ -816,10 +817,9 @@ def test_the_spare_is_a_whole_number(t, slip):
 
 
 
-def test_a_shooter_in_sight_is_fought_with_nothing_packed(t):
-    """User redesign 2026-12-18: whether the party can take the shots on the
-    way is the signal's own check (field_jobs.to_a_shooter), so the fight
-    asks for nothing more."""
+def test_a_shooter_firing_on_the_party_is_fought_with_nothing_packed(t):
+    """Whether the party can take the shots on the way is engage's own check
+    (fire.kills), so the fight asks for nothing more."""
     assert t.ways["engage"].pack == () and t.ways["engage"].needs == ()
 
 

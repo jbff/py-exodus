@@ -153,12 +153,12 @@ def well(t, c) -> Answer:
 # --- the positions --------------------------------------------------------------
 
 
-def test_a_shooter_in_sight_is_fought_and_the_quest_goes_on(p, full, well):
-    """On a narrow shore with a pirate in sight: the party passed 1,000 to
+def test_a_shooter_firing_on_the_party_is_fought_and_the_quest_goes_on(p, full, well):
+    """On a narrow shore in a pirate's reach: the party passed 1,000 to
     2,500 turns there. Now the pirate is fought first (user redesign
-    2026-12-18), and what the party was doing goes on."""
+    2026-12-18, 2026-12-19), and what the party was doing goes on."""
     shore = everyone(novice(ship=True, hp=(150,) * 4, at=Spot(0, 49, 34)), exotics=True)
-    seen = replace(shore, signals=frozenset({"shooter"}))
+    seen = replace(shore, signals=frozenset({"in_reach"}))
 
     def answer(e, v):
         return ("done", replace(v, signals=frozenset())) if e.way == "engage" else well(e, v)

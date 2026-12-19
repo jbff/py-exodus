@@ -424,7 +424,7 @@
   {"id": "dying_in_castle", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["in_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", "fit", "living"], "need": "hp", "ways": ["cast_heal", "rest_heal_town"]},
   {"id": "no_light", "label": "to get out of the dark", "state": "In the dark", "short": "Light", "signal": "dark", "ways": ["leave"]},
   {"id": "death", "label": "to raise the dead", "state": "Someone dead", "short": "Raising", "needs": [["out_of_last_castle"]], "off": ["alive", 1, "everyone"], "need": "alive"},
-  {"id": "shooter", "label": "to fight the shooter in sight", "state": "Shooter in sight", "short": "Shooter", "signal": "shooter", "ways": ["engage"]},
+  {"id": "shooter", "label": "to get out of the shots", "state": "Under fire", "short": "Shooter", "signal": "in_reach", "ways": ["engage"]},
   {"id": "chest", "label": "to open the chest in sight", "state": "Chest in sight", "short": "Chest", "signal": "chest", "need": "opened"}
  ]
 }

@@ -16,7 +16,7 @@ from py_exodus.entities.upkeep import CURE, POISON, fee, healer_prices, kept_for
 MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
 #: What the party can notice happening to it (``View.signals``).
-SIGNALS = ("shooter", "chest", "in_reach", "shut_in", "dark")
+SIGNALS = ("chest", "in_reach", "shut_in", "dark")
 
 DUNGEONS = range(MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["TIME"] + 1)  # their maps
 
