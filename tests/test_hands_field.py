@@ -11,6 +11,7 @@ from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
+from py_exodus.hands.fire import in_reach
 from py_exodus.hands.order import Order
 from py_exodus.quest.fill import everything
 from py_exodus.quest.from_game import view_of
@@ -335,6 +336,17 @@ def test_a_rest_in_a_town_is_not_taken_outside(play, full):
     fed(play)
     magic_of(play, CLERIC, 5)
     assert run(play, ordered(full, Order("rest_in", "heal_mp", None, 20))) == (Failed("not in a town"), [])
+
+
+@pytest.mark.parametrize("job, end", [("rest", Failed("in reach")), ("rest_in", Failed("not in a town"))])
+def test_no_rest_passes_a_turn_in_a_shots_reach(play, full, job, end):
+    """On a shore a pirate's shots reach: no turn passed."""
+    fed(play)
+    magic_of(play, CLERIC, 5)
+    monsters(play, ("pirate", 52, 38))
+    at(play, 48, 37)
+    assert in_reach(look(play.sm), (48, 37), full)
+    assert run(play, ordered(full, Order(job, "heal_mp", None, 20))) == (end, [])
 
 
 def test_a_fight_in_the_middle_of_a_rest(play, full):
