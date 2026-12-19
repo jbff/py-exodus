@@ -60,6 +60,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Iterator
 
+from py_exodus.constants import VIEWPORT_TILES
+
 BANDS = ((1, 4), (5, 9), (10, 17), (18, 25))
 LABELS = tuple(f"{lo}-{hi}" for lo, hi in BANDS)
 MIN_SAMPLES = 10
@@ -95,6 +97,10 @@ ESTIMATES = {
     "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,
     "rest_town": 160, "rest_heal_town": 640,
 }
+#: A chest in sight: the walk to it, at most half the screen across, and the
+#: spell or the G.
+_CHEST_WALK = VIEWPORT_TILES // 2
+ESTIMATES |= {"open_cast": ESTIMATES["cast"] + _CHEST_WALK, "open_hand": ESTIMATES["step"] + _CHEST_WALK}
 #: What one outing heals, in hundredths of a member's HP, added up over the
 #: members, by band: worked out from the game's rules, not measured. The
 #: healer's magic is taken as 25, 25, 60 and 99, HP as 300, 750, 1400, 2200.

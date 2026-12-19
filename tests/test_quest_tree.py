@@ -10,7 +10,7 @@ from py_exodus.constants import Profession, Spell
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
-from py_exodus.entities.upkeep import healer_prices, piece_prices
+from py_exodus.entities.upkeep import chest_gold, healer_prices, piece_prices
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
 from tests.quest_helpers import discovery_book, everyone, view
@@ -804,9 +804,29 @@ def test_a_chest_in_sight_is_opened_by_the_spell_else_by_hand(t):
     chest = next(e for e in t.emergencies if e.id == "chest")
     assert (chest.signal, chest.need, chest.ways) == ("chest", "opened", ())
     assert t.needs["opened"].ways == ("cast_open", "open_by_hand")
-    assert t.ways["cast_open"].needs == (Ask("can_open"),) and t.ways["cast_open"].pack == (Ask("open_mp"),)
+    seen = Ask("chest_seen")
+    assert t.ways["cast_open"].needs == (seen, Ask("can_open")) and t.ways["cast_open"].pack == (Ask("open_mp"),)
     assert t.needs["open_mp"].test == Test("open_mp", Spell.APPAR_UNEM.cost, "any")
     assert t.needs["open_mp"].ways == ("rest", "rest_town")
     assert Ask("out_of_reach") in t.ways["rest"].pack
-    assert t.ways["open_by_hand"].needs == (Ask("no_chest_spell"), Ask("bomb_proof"))
+    assert t.ways["open_by_hand"].needs == (seen, Ask("no_chest_spell"), Ask("bomb_proof"))
     assert t.ways["open_by_hand"].pack == ()
+
+
+def test_a_chest_in_sight_is_a_way_to_gold(t):
+    """User 2026-12-18: "What are they hunting for? Gold." Beside the hunt,
+    wherever gold is sought; one outing brings a chest's expected gold, the
+    game's (entities/upkeep.chest_gold), not the cost table's median."""
+    assert {"cast_open", "open_by_hand"} <= set(t.needs["gold"].ways)
+    for way in ("cast_open", "open_by_hand"):
+        assert t.ways[way].brings == {"gold": chest_gold()} and "gold" in t.ways[way].yields
+
+
+def test_a_chests_gold_is_the_games():
+    """The booty roll's mean, less the share a bomb leaves none of."""
+    from py_exodus.world import chests
+
+    rolls = range(256)
+    mean = sum(chests.booty_gold(r) for r in rolls) / 256
+    assert 12 <= min(map(chests.booty_gold, rolls)) and max(map(chests.booty_gold, rolls)) <= 63
+    assert chest_gold() == round(mean * (1 - 3 / 16 / 2)) == 41

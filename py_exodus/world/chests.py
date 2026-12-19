@@ -111,9 +111,7 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     if lines is None:
         lines = ChestOpenResult()
     # GetChestBooty's Creak dropped (user ruling 2026-12-01).
-    gold = (random.randrange(256) % 100) | 0x30  # C64 $46ED, ORA #$30
-    if gold > 100:  # $7037: the hundreds drop out
-        gold -= 100
+    gold = booty_gold(random.randrange(256))
     if member.gold + gold > 9999:
         cue(sfx.ERROR)  # AddGold overflowing, UltimaMain.c:1695-1698
     member.gold = max(0, min(9999, member.gold + gold))
@@ -123,6 +121,25 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     lines.item_lines = _chest_item_drops(member)
     lines.extend(lines.item_lines)
     return gold
+
+
+def booty_gold(roll: int) -> int:
+    """A chest's gold for one roll of 0-255: the C64's ``rand(100) | $30``
+    ($46ED), less 100 when over 100 ($7037: the hundreds drop out)."""
+    gold = (roll % 100) | 0x30
+    return gold - 100 if gold > 100 else gold
+
+
+#: A chest is trapped one time in this many; the trap's kind, of TRAPS, is
+#: ``trap_kind`` of two rolls of 0-255.
+TRAPPED = 2
+TRAPS = ("ACID TRAP!", "POISON TRAP!", "BOMB TRAP!", "GAS TRAP!")
+BOMB = TRAPS.index("BOMB TRAP!")  # it leaves no booty
+
+
+def trap_kind(a: int, b: int) -> int:
+    """The C64's ``(rand & rand) & 3``: acid 9/16, poison 3/16, bomb 3/16, gas 1/16."""
+    return (a & b) & 0x03
 
 
 def _chest_item_drops(member: PartyMember) -> list[str]:
@@ -212,11 +229,11 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
                 not ($5BA0-$5BA6)
       3 Gas   — every living member is poisoned, no damage     ($5BEC)
     """
-    if random.randrange(2) != 0:  # hasTrap = rand.nextInt(2) == 0
+    if random.randrange(TRAPPED) != 0:  # hasTrap = rand.nextInt(2) == 0
         return [], False
 
-    which_trap = (random.randrange(256) & random.randrange(256)) & 0x03
-    name = ("ACID TRAP!", "POISON TRAP!", "BOMB TRAP!", "GAS TRAP!")[which_trap]
+    which_trap = trap_kind(random.randrange(256), random.randrange(256))
+    name = TRAPS[which_trap]
 
     if not steal_disarm_fails(member):  # C64 $5C19 -> $7425
         cue(sfx.FAIL)  # the $FA chirp, $5C32
@@ -228,7 +245,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         cue(sfx.HIT)  # $F7, $5B7D
         return [name], False  # C64 $5B66
 
-    if which_trap == 2:  # BOMB ($5BA9)
+    if which_trap == BOMB:  # $5BA9
         # Party-wide through the apply_damage chokepoint, living members only
         # ($7410); a wipe raises PartyDeathException out of open_chest for
         # the calling screen's try/except, mirroring the Gas branch's shape

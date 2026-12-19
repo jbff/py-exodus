@@ -569,6 +569,21 @@ def test_the_healing_in_hand_goes_before_a_hunt(t, c, level):
 
 
 @pytest.mark.parametrize("level", (5, 9, 25))
+def test_a_chest_in_sight_is_gold_before_a_hunt(t, c, level):
+    """User 2026-12-18: "What are they hunting for? Gold." Near death,
+    starving and broke, the chest in sight is opened for its gold, with no
+    fight; with none in sight it is the hunt again."""
+    v, book = near_death(level, food=0, gold=0, mp=9), no_fountains()
+    v = replace(v, members=(replace(v.members[0], can_open=True), *v.members[1:]))
+    chest = replace(v, signals=frozenset({"chest"}))
+    p = Planner(t, c)
+    e = p.now(chest, book)
+    assert (e.way, e.need) == ("cast_open", "gold") and e.emergency != "chest"
+    p.over("done", v, book, 6)
+    assert p.now(v, book).way == "hunt_hurt"
+
+
+@pytest.mark.parametrize("level", (5, 9, 25))
 @pytest.mark.parametrize(
     "food, heals, first, then",
     (

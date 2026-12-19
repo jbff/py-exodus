@@ -86,6 +86,18 @@
    "10-17": {"n": 163, "steps": 658},
    "18-25": {"guess": true, "n": 0, "steps": 658}
   },
+  "open_cast": {
+   "1-4": {"guess": true, "n": 0, "steps": 11},
+   "5-9": {"guess": true, "n": 0, "steps": 11},
+   "10-17": {"guess": true, "n": 0, "steps": 11},
+   "18-25": {"guess": true, "n": 0, "steps": 11}
+  },
+  "open_hand": {
+   "1-4": {"guess": true, "n": 0, "steps": 6},
+   "5-9": {"guess": true, "n": 0, "steps": 6},
+   "10-17": {"guess": true, "n": 0, "steps": 6},
+   "18-25": {"guess": true, "n": 0, "steps": 6}
+  },
   "raid": {
    "1-4": {"guess": true, "n": 0, "steps": 468},
    "5-9": {"n": 1242, "steps": 468},
@@ -249,6 +261,18 @@
    "5-9": {"died": 0, "exp": 28, "food": -72, "gold": 1052, "healed": 0, "hp": -128, "poisoned": 0},
    "10-17": {"died": 2, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 880},
    "18-25": {"died": 0, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 870}
+  },
+  "open_cast": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
+  },
+  "open_hand": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "raid": {
    "1-4": {"died": 0, "exp": 15, "food": -36, "gold": 1073, "healed": 0, "hp": -38, "poisoned": 101},

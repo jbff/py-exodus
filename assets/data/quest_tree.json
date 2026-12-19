@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\", \"surmandum\" and \"appar_unem\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, and \"bribe\", what a guard takes (a locked-door trip may need one). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death; a bar written with either name is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\", \"surmandum\" and \"appar_unem\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, and \"bribe\", what a guard takes (a locked-door trip may need one). A way's \"brings\" is what one outing brings of a counted need, where the game says it: \"chest_gold\", the gold a chest brings (entities/upkeep.chest_gold). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
  "root": "win",
  "starving": 25,
  "near_death": 25,
@@ -35,6 +35,7 @@
   "can_open": {"label": "a member who can cast the chest spell", "sort": "earned", "test": ["can_open", 1, "any"], "ways": []},
   "no_chest_spell": {"label": "nobody living who can cast the chest spell", "sort": "earned", "test": ["no_chest_spell", 1, "living"], "ways": []},
   "bomb_proof": {"label": "a party a chest's bomb can kill nobody of", "sort": "earned", "test": ["bomb_proof", 1, "living"], "ways": []},
+  "chest_seen": {"label": "a chest in sight", "sort": "earned", "test": ["chest_seen"], "ways": []},
   "opened": {"label": "the chest in sight opened", "short": "Chest", "sort": "earned", "test": ["opened"], "ways": ["cast_open", "open_by_hand"]},
   "alive": {"label": "to raise the dead", "short": "Raising", "sort": "packed", "test": ["alive", 1, "everyone"], "ways": ["cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail"]},
   "body": {"label": "someone a resurrection can raise", "sort": "earned", "test": ["body", 1, "any"], "ways": []},
@@ -64,7 +65,7 @@
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
-  "gold": {"label": "to earn gold", "short": "Gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "sell_weapons", "sell_armour", "sell_weapons_hurt", "sell_armour_hurt"]},
+  "gold": {"label": "to earn gold", "short": "Gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "cast_open", "open_by_hand", "sell_weapons", "sell_armour", "sell_weapons_hurt", "sell_armour_hurt"]},
   "learn": {"label": "to find out more", "sort": "learned", "test": null, "ways": ["talk", "talk_locked", "pub_line", "oracle_line", "ask_lord_british", "pray", "explore", "explore_sea", "search_dungeon", "search_depths", "dawn_wizard"]}
  },
  "ways": {
@@ -379,15 +380,15 @@
    "label": "Attacking", "short": "Attacking a shooter", "does": "engage", "cost": "fight"
   },
   "cast_open": {
-   "label": "Casting the chest spell", "short": "Chest spell", "does": "open_cast", "cost": "cast",
-   "needs": [["can_open"]],
+   "label": "Casting the chest spell", "short": "Chest spell", "does": "open_cast", "cost": "open_cast",
+   "needs": [["chest_seen"], ["can_open"]],
    "pack": [["open_mp"]],
-   "yields": ["opened"]
+   "yields": ["opened", "gold"], "brings": {"gold": "chest_gold"}
   },
   "open_by_hand": {
-   "label": "Opening a chest by hand", "short": "Opening a chest", "does": "open_hand", "cost": "step",
-   "needs": [["no_chest_spell"], ["bomb_proof"]],
-   "yields": ["opened"]
+   "label": "Opening a chest by hand", "short": "Opening a chest", "does": "open_hand", "cost": "open_hand",
+   "needs": [["chest_seen"], ["no_chest_spell"], ["bomb_proof"]],
+   "yields": ["opened", "gold"], "brings": {"gold": "chest_gold"}
   },
   "leave": {
    "label": "Leaving the dungeon", "does": "leave", "cost": "leave"

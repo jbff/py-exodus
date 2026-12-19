@@ -1,6 +1,7 @@
 """What keeping the party costs, said once for the planner, the hands and
 the paper game: the healer's prices, the gold kept back for the dead, the
-food bought at a grocer, and how a poisoned member counts as hurt.
+food bought at a grocer, how a poisoned member counts as hurt, and the gold
+a chest brings.
 
 The prices are the game's own (data/shops.json). Neither half of Autoplay
 2.0 imports the other; both read these.
@@ -91,3 +92,16 @@ def rations_to_buy(wanted: int, held: int, living: int) -> int:
     lacking, and one more for each of the living, who eat on, and whom
     sharing may leave a ration short."""
     return wanted + living - held
+
+
+@cache
+def chest_gold() -> int:
+    """The gold a chest brings, as an expectation, from the game's own rolls
+    (world/chests.py): its booty, less what a bomb leaves none of. The dodge
+    and the chest spell, which spring no trap, are not counted."""
+    from py_exodus.world.chests import BOMB, TRAPPED, booty_gold, trap_kind
+
+    rolls = range(256)
+    booty = sum(booty_gold(r) for r in rolls) / len(rolls)
+    bombs = sum(trap_kind(a, b) == BOMB for a in rolls for b in rolls) / len(rolls) ** 2
+    return round(booty * (1 - bombs / TRAPPED))

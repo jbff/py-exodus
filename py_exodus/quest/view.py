@@ -189,6 +189,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     # With someone dead the party goes into no dungeon, but may be in one.
     "out_of_reach": lambda v, n: int("in_reach" not in v.signals),
     "opened": lambda v, n: int("chest" not in v.signals),
+    "chest_seen": lambda v, n: int("chest" in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }
 

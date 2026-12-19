@@ -458,7 +458,8 @@ class Planner:
         need = self.tree.needs.get(ask.need)
         if need is None or need.counted is None:
             return 1, 1
-        brings = max(1, self.costs.outcome(way.cost, self._level)[need.counted])
+        brings = (way.brings or {}).get(need.id) or self.costs.outcome(way.cost, self._level)[need.counted]
+        brings = max(1, brings)
         short = shortfall(self._view, self.tree.test_of(ask)) * need.piece
         return brings, max(1, math.ceil(short / brings))
 

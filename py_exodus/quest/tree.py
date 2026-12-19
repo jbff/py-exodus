@@ -12,7 +12,7 @@ from typing import Any, Iterable
 
 from py_exodus.assets import AssetManager
 from py_exodus.constants import MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
-from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices
+from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, chest_gold, healer_prices
 from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
 from py_exodus.special_commands import BRIBE
@@ -64,6 +64,9 @@ class Way:
     # carries it out: no choice depends on it.
     stock: int | None = None
     each: bool = False  # one outing does, at its price for every member short
+    #: What one outing brings of a counted need it yields, where the game says
+    #: it, in the place of the cost table's median (a chest's gold).
+    brings: dict[str, int] | None = None
     short: str | None = None  # for the panel, where the label is too long
 
     @property
@@ -158,13 +161,14 @@ _READ = {
 }
 
 
-_BARRED = ("test", "off", "fill", "needs", "pack")  # the fields with bars
+_BARRED = ("test", "off", "fill", "needs", "pack", "brings")  # the fields with bars
 LINES = ("starving", "near_death")  # bars the tree names once
 
 
 def game_bars() -> dict[str, int]:
     """Bars the game has already, by the names the tree writes them with:
-    the healer's prices, the magic of the healing and chest spells and a bribe."""
+    the healer's prices, the magic of the healing and chest spells, a bribe
+    and a chest's gold."""
     prices = healer_prices()
     spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM, "appar_unem": Spell.APPAR_UNEM}
     return {
@@ -173,11 +177,15 @@ def game_bars() -> dict[str, int]:
         "two_heals": 2 * Spell.SANCTU.cost,  # a healer rested enough for two
         "bribe": BRIBE,
         "top_level": TOP_LEVEL,
+        "chest_gold": chest_gold(),
     }
 
 
 def _bars(v: Any, lines: dict[str, int]) -> Any:
-    """A test, or a list of asks, with each bar written with a line's name made that number."""
+    """A test, or a list of asks, with each bar written with a line's name
+    made that number; or what a way brings, by need."""
+    if isinstance(v, dict):
+        return {need: lines.get(x, x) for need, x in v.items()}
     if not isinstance(v, list):
         return v
     if v and isinstance(v[0], list):
@@ -245,6 +253,9 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
     if way.stock is not None and (way.buys is None or type(way.stock) is not int):
         raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
+    for need, amount in (way.brings or {}).items():
+        if need not in way.yields or tree.needs[need].counted is None or type(amount) is not int:
+            raise ValueError(f"{way.id}: it brings a whole number of a counted need it yields, not {need!r}")
     if way.each and (way.each is not True or not any(a.need == "gold" and a.at_least for a in way.pack)):
         raise ValueError(f"{way.id}: 'each' is true or left out, for a way with a price of its own")
 
