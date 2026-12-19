@@ -17,6 +17,10 @@ from py_exodus.constants import SIZE, SOSARIA
 from py_exodus.entities.upkeep import FOOD, piece_prices, rations_eaten, spare_rations
 from py_exodus.quest.view import Spot
 
+#: Keys in the table: a visit to a town, and for a party that is in the town
+#: already, the counter alone.
+VISIT, HERE = "town", "here"
+
 DEFAULT_PATH = AssetManager().resolve_path("data", "quest_costs.json")
 
 
@@ -55,12 +59,19 @@ class Costs:
         """Gold for one of what is bought by the piece (entities/upkeep.py)."""
         return piece_prices()[item]
 
-    def used(self, key: str, item: str, level: int, living: int, walk: int) -> int:
-        """How many of ``item`` a party uses up that goes ``walk`` steps to buy
-        it on an outing of ``key``: those the outing uses (its outcome), and
-        of food what the walk eats and the grocer's one each (entities/upkeep)."""
-        used = -self.outcome(key, level).get(item, 0)
-        return used + (living * rations_eaten(walk) + spare_rations(living) if item == FOOD else 0)
+    def used(self, key: str, item: str, level: int, living: int, at: Spot, spot: Spot | None) -> int:
+        """How many of ``item`` a party at ``at`` uses up that goes to buy it
+        at ``spot`` on an outing of ``key``: those the outing uses (its
+        outcome), and of food what the walk eats and the grocer's one each
+        (entities/upkeep). A party in the shop's town already makes no visit
+        to a town: it uses what the counter alone does, and its walk is the
+        town's, where one turn in four counts."""
+        there = key == VISIT and spot is not None and spot.map_id == at.map_id
+        used = -self.outcome(HERE if there else key, level).get(item, 0)
+        if item != FOOD:
+            return used
+        walk = self.travel(at, spot) if spot else 0
+        return used + living * rations_eaten(*((0, walk) if there else (walk,))) + spare_rations(living)
 
     def gate(self, spot: Spot) -> tuple[int, int]:
         """Where the spot's map opens on Sosaria; a Sosaria spot is its own."""

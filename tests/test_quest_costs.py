@@ -194,3 +194,23 @@ def _gate_of(assets, map_id):
 
 def _wrapped(a, b):
     return sum(min(abs(i - j), 64 - abs(i - j)) for i, j in zip(a, b))
+
+
+def test_what_a_visit_to_the_grocer_uses_up(table):
+    """Till the party holds what it bought: the one ration each the hands
+    ask for, the food of the visit to the town, and what the walk eats, a
+    ration in 10 steps. A party in the grocer's town already makes no visit
+    to a town and walks in the town, where a ration lasts 40 steps: it is
+    not charged the visit (the controller, 2026-12-19)."""
+    grocer = Spot(4, 31, 17)
+    gate = Spot(0, *table.gate(grocer))
+    visit = -table.outcome(costs.VISIT, 1)["food"]
+    assert visit > 0 and table.outcome(costs.HERE, 1)["food"] == 0
+    by_the_gate = Spot(0, gate.x + 1, gate.y)
+    walk = table.travel(by_the_gate, grocer)
+    assert table.used(costs.VISIT, "food", 1, 4, by_the_gate, grocer) == 4 + visit + 4 * -(-walk // 10)
+    inside = Spot(4, 31, 30)  # 13 steps from the counter, in its town
+    assert table.used(costs.VISIT, "food", 1, 4, inside, grocer) == 4 + 4 * 1
+    assert table.used(costs.VISIT, "food", 1, 3, grocer, grocer) == 3  # at the counter: one each
+    assert table.used(costs.VISIT, "torch", 1, 4, by_the_gate, grocer) == 0  # nothing but food is eaten
+

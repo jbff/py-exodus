@@ -193,6 +193,21 @@ def test_the_stranded_cannot_pay_the_grocers_bill(t):
     assert not measure(everyone(replace(v, gold=0), food=25), stranded)  # short of nothing: no walk, no bill
 
 
+def test_who_can_buy_the_food_to_last_a_hunt_is_not_stranded(t):
+    """Seed 9: under the starving line with 99 gold, which do not pay for
+    the starving line each (84 short and 20 used up: 104). They do pay for
+    the 6 each a hunt eats, and the hunt earns the rest: the party is not
+    stranded, and buys what its gold reaches. Stranded is who cannot even
+    buy that; and who may not hunt (the planner then gives no figure), or
+    has the hunt's food and still cannot pay for a rest."""
+    stranded = t.needs["stranded"].test
+    v = replace(view(food=(4,) * 4, gold=99), food_used=20, hunt_food=6)
+    assert not measure(v, stranded)
+    assert measure(replace(v, gold=27), stranded) and not measure(replace(v, gold=28), stranded)  # 8 short, 20 used up
+    assert measure(replace(v, hunt_food=0), stranded)
+    assert measure(everyone(replace(v, gold=90), food=6), stranded)  # 76 short of a rest's food, 20 used up
+
+
 def test_whoever_can_cure_can_heal_for_less():
     """So a party with the magic for a cure is never stranded."""
     assert Spell.SANCTU.cost < Spell.ALCORT.cost

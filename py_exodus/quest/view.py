@@ -79,6 +79,10 @@ class View:
     #: it buys there: part of the grocer's bill. The planner's figure, set as
     #: it looks (quest/costs ``used``).
     food_used: int = 0
+    #: Food each to last the hunt that earns gold when nothing else does: the
+    #: planner's figure too (the pack of the last resort that may be lacking);
+    #: 0 for a party that may not hunt, near death.
+    hunt_food: int = 0
 
     @property
     def living(self) -> int:
@@ -170,14 +174,19 @@ def stranded(view: View, food: int) -> bool:
     """The party can neither rest nor pay for what a rest wants (``food``
     each, and nobody poisoned), and has no magic in hand for a heal. A cure
     it can cast costs it nothing. The food costs the grocer's bill
-    (entities/upkeep ``bill``). Food to share out first is the tree's gate,
-    ``shared``."""
+    (entities/upkeep ``bill``). A party short of the food to last a hunt
+    whose gold reaches that much is not stranded either: it buys what its
+    gold reaches, and hunts for the rest. Food to share out first is the
+    tree's gate, ``shared``."""
     living = [m for m in view.members if m.alive]
     if any(m.can_heal and m.mp >= Spell.SANCTU.cost for m in living):
         return False
     pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= Spell.ALCORT.cost for m in living)
-    short = sum(max(0, food - m.food) for m in living)
-    return (bill(FOOD, short, view.food_used) if short else 0) + healer_prices()[CURE] * pays > view.gold
+    short, cure = sum(max(0, food - m.food) for m in living), healer_prices()[CURE] * pays
+    if (bill(FOOD, short, view.food_used) if short else 0) + cure <= view.gold:
+        return False
+    hunt = sum(max(0, view.hunt_food - m.food) for m in living)
+    return not hunt or bill(FOOD, hunt, view.food_used) > view.gold
 
 
 # Party measures: (view, at_least) -> units.

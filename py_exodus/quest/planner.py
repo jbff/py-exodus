@@ -19,16 +19,13 @@ from typing import Iterable, NamedTuple
 from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import bill
 from py_exodus.quest.book import Book
-from py_exodus.quest.costs import Costs
+from py_exodus.quest.costs import HERE, VISIT, Costs
 from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall
 
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
 LEARN = Ask("learn")  # what an unknown fact or place comes down to
-#: Keys in the cost table: a visit to a town, and for a party that is in the
-#: town already, the counter alone.
-VISIT, HERE = "town", "here"
 
 #: A way that failed is set aside this many times the errand's estimate, and
 #: never more than these steps, or until this much more gold (500: the
@@ -343,8 +340,11 @@ class Planner:
         self._level = levels[min(1, len(levels) - 1)]  # as the cost table counts it
         for memo in (self._looks, self._reach, self._memo):
             memo.clear()
-        shop = self.tree.grocer  # what a visit to it uses up is in its bill, which a measure may ask
-        self._view = replace(view, food_used=self._used(shop, self._nearest(self._known(shop))) if shop else 0)
+        shop, hunt = self.tree.grocer, self.tree.ways[LAST_RESORT]  # the two figures a measure asks the bill with
+        used = self._used(shop, self._nearest(self._known(shop))) if shop else 0
+        steps = self._steps(hunt, self._nearest(self._known(hunt)))  # only who may hunt at all buys food for it
+        food = 0 if any(map(self._unmet, hunt.needs)) else self.tree.food_for(hunt, steps)
+        self._view = replace(view, food_used=used, hunt_food=food)
 
     def _look_at(self, way: Way) -> _Look | None:
         """None if it is closed by any path: set aside, or too far."""
@@ -463,14 +463,14 @@ class Planner:
         return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
 
     def _stocked(self, way: Way, ask: Ask, spot: Spot | None, gold: int, paid: int) -> int:
-        """The bar it buys up to as it sets out: what its plan pays for, and on up to its stock while spare gold lasts."""
+        """The bar it buys up to as it sets out: what its plan pays for, and on up to its stock with gold to spare."""
         test, unit, used = self.tree.test_of(ask), self.costs.price(way.buys), self._used(way, spot)
         bar = bar_reached(self._view, test, 0, test.at_least, paid // unit - used)
         top = max(bar, way.stock or 0) if bar == test.at_least else bar
         return bar_reached(self._view, test, bar, top, (gold - kept(self._view.members)) // unit - used)
 
     def _used(self, way: Way, spot: Spot | None) -> int:  # of what it sells, till the party holds what it bought
-        return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._travel(spot))
+        return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._view.at, spot)
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A

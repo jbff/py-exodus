@@ -574,7 +574,9 @@ def grocers_extra(p, v, book):
     planner: the rations the walk eats, by playing its turns; the town
     visit's food in the cost table; and the one each the hands ask for."""
     living = [m for m in v.members if m.alive]
-    walk = min((p.costs.travel(v.at, s) for s in book.spots("grocer")), default=0)
+    walk, spot = min(((p.costs.travel(v.at, s), s) for s in book.spots("grocer")), default=(0, None))
+    if spot and spot.map_id == v.at.map_id:  # in the grocer's town: no visit to a town, and its turns count one in four
+        return len(living) * (eaten(0, walk) + 1)
     level = sorted(m.level for m in living)[min(1, len(living) - 1)]
     return len(living) * (eaten(walk) + 1) - p.costs.outcome("town", level)["food"]
 
@@ -1922,7 +1924,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         for a in pack:
             if a.need == "gold":
                 living = sum(m.alive for m in v.members)
-                used = p.costs.used(way.cost, way.buys, level, living, min(near, default=0))
+                nearest = min(spots, key=lambda spot: p.costs.travel(v.at, spot), default=None)
+                used = p.costs.used(way.cost, way.buys, level, living, v.at, nearest)
                 units = a.at_least is None and (shortfall(v, p.tree.test_of(ask)) + used) * p.costs.price(way.buys)
                 price += units or a.at_least or 0
         found = []
@@ -2223,9 +2226,9 @@ def test_a_poor_hungry_party_earns_before_it_starves(p, full):
 
 @pytest.mark.parametrize("gold, food, way", [
     (99, 24, "hunt"),  # the food lasts a hunt for the 21 gold it is short of
-    (119, 4, "grocer"),  # seed 9, turn 8,788 and on: it starved with gold in its purse that reached the starving line
+    (99, 4, "grocer"),  # seed 9, turn 8,788 and on: it starved with 99 gold in its purse
     (147, 0, "grocer"),  # seed 9, turn 3,111: at no food it hunted on for the whole bill
-    (60, 0, "hunt_hurt"),  # stranded: not the gold for the starving line each, and a fight is no longer than the walk
+    (60, 0, "grocer"),  # not the gold for the starving line each, but for the food to last a hunt: that is bought
     (15, 0, "hunt"),  # 15 gold do not buy the food a hunt packs: it hunts with what it has
 ])
 def test_a_starving_party_buys_what_its_gold_reaches(p, full, gold, food, way):

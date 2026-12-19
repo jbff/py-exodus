@@ -134,6 +134,11 @@ class Tree:
         bar = self.starving + rations_eaten(walk, steps) if ask.outing == TRIP else rations_eaten(walk + steps)
         return replace(ask, at_least=bar)
 
+    def food_for(self, way: Way, steps: int) -> int:
+        """The food each that ``way`` packs but may lack, for an outing of
+        ``steps`` in all on Sosaria; 0 if it packs none such."""
+        return max((self.packed(a, steps, 0).at_least for a in way.pack if a.may_lack), default=0)
+
     @property
     def grocer(self) -> Way | None:
         """The way that sells food."""
