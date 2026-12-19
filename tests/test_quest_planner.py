@@ -291,7 +291,7 @@ def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
     """Selling is recorded as bringing no gold at all."""
     p = Planner(t, c)
     p.now(replace(seafarer(), spares=SPARE), full)
-    plan = p._plan(t.ways["sell_weapons"], Ask("gold", 50), frozenset(), 0)
+    plan = p._plan(t.ways["sell_weapons"], Ask("gold", 50), frozenset(), 0, False)
     assert plan.cost == 50 * p._steps(t.ways["sell_weapons"], plan.spot)
 
 
@@ -657,9 +657,9 @@ def test_not_near_death_gear_is_sold_as_before(t, c, full):
         v = view(hp=(hp,) * 4, spares=spares)
         p = Planner(t, c)
         p.now(v, full)
-        plan = p._plan(t.ways["sell_weapons"], Ask("gold", 50), frozenset(), 0)
+        plan = p._plan(t.ways["sell_weapons"], Ask("gold", 50), frozenset(), 0, False)
         assert (plan is not None and not plan.needs) == is_open, (hp, spares)
-        assert p._plan(t.ways["sell_weapons_hurt"], Ask("gold", 50), frozenset(), 0) is None
+        assert p._plan(t.ways["sell_weapons_hurt"], Ask("gold", 50), frozenset(), 0, False) is None
         if is_open:
             assert plan.cost == 50 * p._steps(t.ways["sell_weapons"], plan.spot)
 
@@ -735,16 +735,16 @@ def test_a_rest_outside_or_in_a_town(t, c):
     is stays open. On Sosaria there is no town rest where it stands."""
     v, book, hp = near_death(5, food=40, gold=10), no_fountains(), Ask("hp", t.fit, "living")
     p = Planner(t, c)
-    assert p.now(v, book).way == "rest_heal" and p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0) is None
+    assert p.now(v, book).way == "rest_heal" and p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0, False) is None
     town = replace(v, at=book.spots("healer")[0])
     p = Planner(t, c)
     assert p.now(town, book).way == "rest_heal"
-    out, inside = (p._plan(t.ways[w], hp, frozenset(), 0) for w in ("rest_heal", "rest_heal_town"))
+    out, inside = (p._plan(t.ways[w], hp, frozenset(), 0, False) for w in ("rest_heal", "rest_heal_town"))
     assert inside.cost == 4 * out.cost
     p.over("failed", town, book, 10)
     p.now(town, book)
-    assert p._plan(t.ways["rest_heal"], hp, frozenset(), 0) is None  # it rests after failing
-    assert p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0).cost == inside.cost
+    assert p._plan(t.ways["rest_heal"], hp, frozenset(), 0, False) is None  # set aside after failing
+    assert p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0, False).cost == inside.cost
 
 
 @pytest.mark.parametrize("hurt", (1, 2, 3, 4))
@@ -755,7 +755,7 @@ def test_the_healer_is_one_visit_and_a_fee_for_each(t, c, hurt):
     v = replace(v, members=tuple(replace(m, hp=m.max_hp // 2 if i < hurt else m.max_hp) for i, m in enumerate(v.members)))
     p, book = Planner(t, c), no_fountains()
     p.now(v, book)
-    plan = p._plan(t.ways["pay_heal"], Ask("hp", t.fit, "living"), frozenset(), FEE)
+    plan = p._plan(t.ways["pay_heal"], Ask("hp", t.fit, "living"), frozenset(), FEE, False)
     visit = min(c.travel(v.at, s) for s in book.spots("healer")) + c.do("town", TOP_LEVEL)
     assert plan.cost == visit + c.gold_steps(FEE * hurt, TOP_LEVEL)
     assert (plan.shop, plan.gold) == ([], FEE)
@@ -1432,12 +1432,12 @@ def test_gold_in_hand_is_free_to_an_emergency_and_to_nothing_else(p, t, c):
         p = Planner(t, c)
         v, book = near_death(TOP_LEVEL, food=40, gold=gold, dead=()), no_fountains()
         p.now(v, book)
-        plan = p._plan(t.ways["pay_heal"], Ask("hp", p.tree.fit, "living"), frozenset(), 1000)
+        plan = p._plan(t.ways["pay_heal"], Ask("hp", p.tree.fit, "living"), frozenset(), 1000, True)
         assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + c.gold_steps(fees, TOP_LEVEL)
     p = Planner(t, c)
     v = grown(level=TOP_LEVEL, gold=500, torches=0)
     p.now(v, book)
-    plan = p._plan(t.ways["buy_torches"], Ask("torches", 10), frozenset(), 500)
+    plan = p._plan(t.ways["buy_torches"], Ask("torches", 10), frozenset(), 500, False)
     assert plan.cost == p._steps(t.ways["buy_torches"], plan.spot) + c.gold_steps(60, TOP_LEVEL)
 
 
@@ -1498,7 +1498,7 @@ def test_better_gear_is_readied_before_any_is_bought_or_sold(p, t, full):
         ("buy_weapons", Ask("armed")), ("buy_armour", Ask("armoured")),
         ("sell_weapons", Ask("gold", 1000)), ("sell_armour", Ask("gold", 1000)),
     ):  # fmt: skip
-        assert [plan.way for _, plan in p._plan(t.ways[way], ask, frozenset(), 600).needs] == ["ready"]
+        assert [plan.way for _, plan in p._plan(t.ways[way], ask, frozenset(), 600, False).needs] == ["ready"]
 
 
 @pytest.mark.parametrize("gold, way", ((499, "pay_heal_poor"), (700, "pay_raise")))
@@ -1898,8 +1898,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         if name.startswith("pay_heal"):  # one visit, and so much for everyone it heals
             bar = p.tree.test_of(ask).at_least
             heads = sum(m.alive and 100 * m.hp // m.max_hp < bar for m in v.members)
-            outings, fee = 1, price * (1 if p._urgent else heads)
-        own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(fee - v.gold * p._urgent, level)
+            outings, fee = 1, price * heads  # not urgent: the gold in hand is not free
+        own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(fee, level)
         cost = own + sum(f[0] for _, f in found)
         if best is None or cost < best[0]:
             gates = sum(f[1] for a, f in found if a == Ask("learn") or a in way.needs)
@@ -1919,7 +1919,7 @@ def test_remembering_and_cutting_short_change_no_choice(t, c, position, which):
     p.now(v, book)  # leaves behind what it remembered
     seen = {}
     for need in t.needs.values():
-        plan = p._choose(Ask(need.id), frozenset(), v.gold)
+        plan = p._choose(Ask(need.id), frozenset(), v.gold, False)
         hand = _by_hand(p, v, book, Ask(need.id), frozenset(), v.gold, seen)
         assert (plan and (plan.cost, plan.spends, plan.way)) == hand, need.id
 
