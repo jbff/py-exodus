@@ -1,7 +1,7 @@
 """What keeping the party costs, said once for the planner, the hands and
 the paper game: the healer's prices, the gold kept back for the dead, the
-food bought at a grocer, how a poisoned member counts as hurt, and the gold
-a chest brings.
+food bought at a grocer and eaten on the way, how a poisoned member counts
+as hurt, and the gold a chest brings.
 
 The prices are the game's own (data/shops.json). Neither half of Autoplay
 2.0 imports the other; both read these.
@@ -92,6 +92,17 @@ def rations_to_buy(wanted: int, held: int, living: int) -> int:
     lacking, and one more for each of the living, who eat on, and whom
     sharing may leave a ration short."""
     return wanted + living - held
+
+
+def rations_eaten(outside: int, inside: int = 0) -> int:
+    """Rations a living member eats in ``outside`` turns on Sosaria and
+    ``inside`` turns anywhere else, rounded up: the game's rates
+    (Party.age_chars), a tenth of a ration a turn on Sosaria and on every
+    4th turn off it."""
+    from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
+
+    tenths = outside * AGE_EVERY_OFF_SOSARIA + inside
+    return -(-tenths // (FOOD_TENTHS_PER_RATION * AGE_EVERY_OFF_SOSARIA))
 
 
 @cache

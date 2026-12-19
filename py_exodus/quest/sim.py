@@ -37,7 +37,7 @@ from py_exodus.autoplay import batch, discovery, services
 from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
 from py_exodus.constants import SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
-from py_exodus.entities.party import Party
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, Party
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
@@ -377,7 +377,7 @@ class Game:
         anywhere but on Sosaria. Food is left to the cost table: a step is a
         key, and not every key is a turn. With none left, every tenth turn
         takes 5 HP."""
-        ticks = steps if self.at.map_id == SOSARIA else steps / 4
+        ticks = steps if self.at.map_id == SOSARIA else steps / AGE_EVERY_OFF_SOSARIA
         for m in self.party.members:
             m.mp = min(m.max_mp, m.mp + self._drip((m.name, "mp"), ticks))
             if m.is_disabled():
@@ -508,7 +508,7 @@ class Game:
         the party only every 4th turn, so they eat and heal four times as
         slowly; in a town or castle nothing happens to them."""
         row, every = self.costs.outcome("explore", self._level()), self.costs.do("explore", self._level())
-        slow = 1 if self.at.map_id == SOSARIA else 4
+        slow = 1 if self.at.map_id == SOSARIA else AGE_EVERY_OFF_SOSARIA
         self._age(steps)
         for m in self._living():
             self._eat(m, -row["food"] / 4 * steps / every / slow)

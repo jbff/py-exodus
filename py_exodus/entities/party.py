@@ -23,6 +23,8 @@ from py_exodus import audio as sfx
 # byte's tens digit: exactly 10 ticks a ration, nothing carried (user ruling
 # 2026-12-05, replacing LairWare's 9.9).
 FOOD_TENTHS_PER_RATION = 10
+#: Off Sosaria the party ages (eats, heals, starves) on every 4th turn only.
+AGE_EVERY_OFF_SOSARIA = 4
 
 class PartyDeathException(Exception):
     """Raised when non-combat damage leaves every party member dead.
@@ -637,7 +639,7 @@ class Party:
             self.age_count -= 1
             if self.age_count > 0:
                 return
-            self.age_count = 4
+            self.age_count = AGE_EVERY_OFF_SOSARIA
         self.heal_count -= 1
         if self.heal_count < 0:
             self.heal_count = 9
