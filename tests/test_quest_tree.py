@@ -548,7 +548,7 @@ def test_a_discovery_party_talks_first(t):
 def test_lord_british_is_asked_by_one_he_turns_down(t):
     """He names the Mark to a member past level 4 who has earned the next
     level, and to nobody else."""
-    v = view(levels=(5,) * 4)
+    v = view(levels=(MARK_LEVEL,) * 4)
     assert _open(t, v, discovery_book(), "ask_lord_british") == ["ask_lord_british", "hunt"]
     v = replace(v, members=(replace(v.members[0], held_back=True), *v.members[1:]))
     assert _open(t, v, discovery_book(), "ask_lord_british") == ["ask_lord_british"]
@@ -557,7 +557,7 @@ def test_lord_british_is_asked_by_one_he_turns_down(t):
 def test_learning_of_the_mark_of_kings_never_waits_on_experience(t):
     """Past level 4 nobody rises without the Mark, so experience (and any
     higher level) can't be had until the party has learned where it is."""
-    v = view(levels=(5,) * 4, gold=600)
+    v = view(levels=(MARK_LEVEL,) * 4, gold=600)
     book = discovery_book()
     book.learn("dawn")
     book.add("dawn", Spot(0, 37, 53))

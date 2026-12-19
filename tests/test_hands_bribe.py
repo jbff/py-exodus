@@ -9,6 +9,7 @@ from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.order import Order
 from py_exodus.quest.view import Spot
+from py_exodus.special_commands import BRIBE
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import BRITISH, SPOT, castle, levels, new_game, run
 from tests.test_hands_shops import golds, ordered, run_loading
@@ -194,7 +195,7 @@ def test_he_takes_the_gold_and_stays(play, full, monkeypatch, gold):
     purses(play, *gold)
     end, keys = run(play, ordered(full, bribe()))
     assert end == Failed("refused") and keys == [*BRIBE_KEYS, "1", "left", *BRIBE_KEYS, "2", "left"]
-    assert play.party.gold == sum(gold) - 200
+    assert play.party.gold == sum(gold) - 2 * BRIBE
 
 
 def test_the_party_is_pushed_away_from_him(play, full):

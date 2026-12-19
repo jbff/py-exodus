@@ -9,6 +9,7 @@ import pytest
 
 from py_exodus.autoplay import discovery
 from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices
 from py_exodus.quest import fill, sim, tree
 from py_exodus.constants import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
@@ -223,7 +224,10 @@ def test_an_outing_by_sea_fails_without_a_ship():
 
 def test_nobody_is_raised_from_ashes_for_the_price_of_the_dead():
     healer = sim.world().book.spots("healer")[0]
-    for status, gold, ends in ((Status.ASHES, 899, "failed"), (Status.ASHES, 900, "done"), (Status.DEAD, 500, "done")):
+    recall, raising = healer_prices()[RECALL], healer_prices()[RAISE]
+    for status, gold, ends in (
+        (Status.ASHES, recall - 1, "failed"), (Status.ASHES, recall, "done"), (Status.DEAD, raising, "done"),
+    ):  # fmt: skip
         g = sim.Game(0, False)
         g.party.members[1].hp, g.party.members[1].status, g.party.gold = 0, status, gold
         assert g.view().members[1].ashes == (status == Status.ASHES)
@@ -327,7 +331,7 @@ def test_hunger_stands_still_for_the_dead():
     g._chance = lambda n: False
     had = g.clock
     end = finish(g.outing(errand("cast_raise", "alive")), g)
-    assert end == "done" and not m.is_disabled() and m.food >= 25
+    assert end == "done" and not m.is_disabled() and m.food >= g.planner.tree.starving
     assert g.clock - had == g.costs.do("cast", 1)
 
 
@@ -378,14 +382,14 @@ def test_one_raised_with_no_food_lives_to_be_healed():
     lived = 0
     for seed in range(20):
         g = sim.Game(seed, False)
-        g.at, g.party.gold = healer, 554
+        g.at, g.party.gold = healer, healer_prices()[RAISE] + 54
         for i, m in enumerate(g.party.members):
             m.food, m.mp = 110 if i == 0 else 0, 0
             if i:
                 m.hp, m.status = 0, Status.ASHES if i > 1 else Status.DEAD
         assert finish(g.outing(errand("pay_raise", "alive", healer)), g) == "done"
         assert g.party.gold == 54 and g.party.members[1].hp == 0
-        assert min(m.food for m in g._living()) >= 25
+        assert min(m.food for m in g._living()) >= g.planner.tree.starving
         then = g.planner.now(g.view(), g.book)
         assert then.way == "rest_heal" and then.spot is None and "keep someone alive" in g.planner.why()
         g._risk = lambda *a: None

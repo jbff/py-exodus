@@ -13,10 +13,11 @@ from typing import Callable, NamedTuple
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import TOP_LEVEL
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import Book
 from py_exodus.quest.planner import REST_GOLD, REST_STEPS, REST_TIMES, Errand, Planner
-from py_exodus.quest.view import CARDS, MARKS, Spot, View
+from py_exodus.quest.view import CARDS, MARKS, Spot, View, measure
 from tests.quest_helpers import discovery_book, everyone, outcome, view
 
 ERRANDS = 200
@@ -244,7 +245,7 @@ def test_no_frigate_comes(p, full, well, gold, food):
     """On a spit by Death Gulch, with every Mark and Card: 8,600 steps up and
     down for a ship, until the party starved. Here it hunts and eats, and is
     still there to sail when one comes."""
-    v = replace(veteran(25, gold=gold, food=(food,) * 4, at=Spot(0, 51, 57)), cards=frozenset(CARDS))
+    v = replace(veteran(TOP_LEVEL, gold=gold, food=(food,) * 4, at=Spot(0, 51, 57)), cards=frozenset(CARDS))
     v = everyone(v, stats_short=0)
 
     def answer(e, v):
@@ -273,7 +274,7 @@ def test_no_frigate_is_no_reason_to_leave_the_rest(p, full):
 
     log = run(p, novice(food=(60,) * 4, at=Spot(0, 51, 57)), full, answer)
     assert {"touch_fire", "touch_force"} <= set(ways(log)) and "touch_snake" not in ways(log)  # over the sea
-    assert log[-1].after.members[0].level == 25
+    assert log[-1].after.members[0].level == TOP_LEVEL
     assert min(m.food for turn in log for m in turn.after.members) > 0
 
 
@@ -489,7 +490,7 @@ def test_nobody_can_heal(p, full, well):
     assert log[0].way in healing
     assert "cast_heal" not in ways(log)
     for turn in log:
-        if min(m.hp for m in turn.before.members) < 150 * 25 // 100:
-            hungry = min(m.food for m in turn.before.members) < 25
+        if not measure(turn.before, p.tree.needs["not_dying"].test):
+            hungry = min(m.food for m in turn.before.members) < p.tree.starving
             assert turn.way in healing or (hungry and turn.way == "grocer"), turn
     assert healing & set(ways(log)[1:]) and "hunt" in ways(log)

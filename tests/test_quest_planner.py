@@ -10,12 +10,13 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch, discovery, services
-from py_exodus.constants import Spell
+from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Spell
+from py_exodus.entities.upkeep import HEAL, RAISE, healer_prices
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.planner import Errand, Planner
+from py_exodus.quest.planner import BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
 from py_exodus.world.shots import SURFACE_MOST
@@ -47,6 +48,10 @@ def p(t, c):
 
 
 SPARE = frozenset({"weapons"})
+#: The levels at which the tree's gates change: the Mark of Kings', the
+#: depths', the top.
+GATES = (MARK_LEVEL, tree.load().depths_level, TOP_LEVEL)
+FEE = healer_prices()[HEAL]  # the healer's, for one member
 
 
 def ways(p):
@@ -143,7 +148,7 @@ def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
     v = view(dead=(0,), gold=120)
     e = p.now(v, full)
     assert e.way == "hunt" and p.errands[-2].spot.map_id in services.HEALERS
-    assert p.errands[-2].set_aside == 500
+    assert p.errands[-2].set_aside == healer_prices()[RAISE]
     assert e.spot == Spot(0, *p.costs.gate(p.errands[-2].spot)) and e.spot in full.spots("town")
 
 
@@ -344,7 +349,7 @@ def test_the_first_trip_to_ambrosia_is_for_the_stats(p, full):
 
 
 def test_the_last_cards_need_no_gold(p, full):
-    v = replace(everyone(seafarer(gold=0), level=25, stats_short=0), cards=frozenset({"love", "moons"}))
+    v = replace(everyone(seafarer(gold=0), level=TOP_LEVEL, stats_short=0), cards=frozenset({"love", "moons"}))
     e = p.now(v, full)
     assert (e.way, e.need, e.out, e.set_aside) == ("ambrosia_cards", "card:sol", True, 0)
     v = outcome(e, v, p.tree, p.costs)
@@ -467,7 +472,7 @@ def test_a_way_to_learn_that_waited_is_dropped_when_it_has_to_learn_first(t, c):
     book = discovery_book()
     for s in book.spots("untalked"):
         book.cross_off("untalked", s)
-    v = everyone(view(levels=(5,) * 4, torches=30), armed=True, armoured=True)
+    v = everyone(view(levels=(MARK_LEVEL,) * 4, torches=t.depths_torches), armed=True, armoured=True)
     p = Planner(t, c)
     p.now(v, book)
     while ways(p) != ["touch_kings", "ask_lord_british", "hunt"]:
@@ -527,7 +532,7 @@ def test_a_dying_party_with_the_fee_pays_the_healer(t, c):
     book = fill.everything()
     for s in book.spots("fountain:heal"):
         book.cross_off("fountain:heal", s)
-    v = everyone(view(levels=(5,) * 4, gold=462), hp=100, max_hp=850, food=30, armed=True, armoured=True)
+    v = everyone(view(levels=(MARK_LEVEL,) * 4, gold=462), hp=100, max_hp=850, food=30, armed=True, armoured=True)
     v = replace(v, at=book.spots("healer")[0])
     assert Planner(t, c).now(v, book).way == "pay_heal"
 
@@ -535,7 +540,7 @@ def test_a_dying_party_with_the_fee_pays_the_healer(t, c):
 def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     """At level 25 it hunted for 30,000 steps, as it never held enough to
     pack for a full raid: 400 food and ten torches."""
-    v = everyone(view(levels=(25,) * 4, torches=0, gold=70), food=50, armed=True, armoured=True, marks=frozenset(MARKS), stats_short=10)
+    v = everyone(view(levels=(TOP_LEVEL,) * 4, torches=0, gold=70), food=50, armed=True, armoured=True, marks=frozenset(MARKS), stats_short=10)
     book = fill.everything()
     for s in book.spots("pub"):
         book.cross_off("pub", s)
@@ -555,7 +560,7 @@ def near_death(level, food, gold, poisoned=False, dead=(1, 3), mp=0, cures=False
     return replace(v, members=(healer, *members[1:]), spares=spares)
 
 
-@pytest.mark.parametrize("level", (5, 9, 25))
+@pytest.mark.parametrize("level", GATES)
 def test_the_healing_in_hand_goes_before_a_hunt(t, c, level):
     """With 40 MP, no food and no gold the Cleric casts; it hunted at 1 HP,
     as that was fewer steps. With the magic out there is only the hunt."""
@@ -567,7 +572,7 @@ def test_the_healing_in_hand_goes_before_a_hunt(t, c, level):
     assert p.now(v, book).way == "hunt_hurt"
 
 
-@pytest.mark.parametrize("level", (5, 9, 25))
+@pytest.mark.parametrize("level", GATES)
 def test_a_chest_in_sight_is_gold_before_a_hunt(t, c, level):
     """User 2026-12-18: "What are they hunting for? Gold." Near death,
     starving and broke, the chest in sight is opened for its gold, with no
@@ -582,7 +587,7 @@ def test_a_chest_in_sight_is_gold_before_a_hunt(t, c, level):
     assert p.now(v, book).way == "hunt_hurt"
 
 
-@pytest.mark.parametrize("level", (5, 9, 25))
+@pytest.mark.parametrize("level", GATES)
 @pytest.mark.parametrize(
     "food, heals, first, then",
     (
@@ -620,7 +625,7 @@ def test_who_can_cast_neither_hunts_nor_sells_near_death(t, c, walkthrough, cure
         assert e.way not in ("hunt", "hunt_hurt", "sell_weapons", "sell_weapons_hurt"), (level, food, gold, dead)
 
 
-@pytest.mark.parametrize("level", (1, 5, 9, 25))
+@pytest.mark.parametrize("level", (1, *GATES))
 @pytest.mark.parametrize("food, gold", ((24, 0), (0, 0), (0, 40)))
 @pytest.mark.parametrize("poisoned", (True, False))
 def test_the_stranded_sell_what_they_can_before_they_hunt(t, c, level, food, gold, poisoned):
@@ -661,7 +666,7 @@ def test_not_near_death_gear_is_sold_as_before(t, c, full):
 
 @pytest.mark.parametrize("walkthrough", (True, False))
 @pytest.mark.parametrize("cures", (True, False))
-@pytest.mark.parametrize("level", (5, 25))
+@pytest.mark.parametrize("level", (MARK_LEVEL, TOP_LEVEL))
 def test_a_cast_that_fails_leaves_something_to_do(t, c, walkthrough, cures, level):
     """It fails with the magic still there, so the party is not stranded;
     and whatever else it tries fails as well, until it hunts."""
@@ -676,7 +681,7 @@ def test_a_cast_that_fails_leaves_something_to_do(t, c, walkthrough, cures, leve
     assert {"cast_cure", "cast_heal"} & set(done)
 
 
-@pytest.mark.parametrize("level", (5, 25))
+@pytest.mark.parametrize("level", (MARK_LEVEL, TOP_LEVEL))
 def test_a_party_near_death_heals_before_it_hunts(t, c, level):
     """It hunted for the healer's 200 at 1 HP, as that was 11 steps cheaper."""
     v = near_death(level, food=40, gold=10)
@@ -746,14 +751,14 @@ def test_a_rest_outside_or_in_a_town(t, c):
 def test_the_healer_is_one_visit_and_a_fee_for_each(t, c, hurt):
     """Two members hurt were two visits and one fee. The party still sets out
     with one fee: whoever is worst off need not wait for the others'."""
-    v = near_death(25, food=40, gold=200, dead=())  # but not so near that it is an emergency
+    v = near_death(TOP_LEVEL, food=40, gold=FEE, dead=())  # but not so near that it is an emergency
     v = replace(v, members=tuple(replace(m, hp=m.max_hp // 2 if i < hurt else m.max_hp) for i, m in enumerate(v.members)))
     p, book = Planner(t, c), no_fountains()
     p.now(v, book)
-    plan = p._plan(t.ways["pay_heal"], Ask("hp", t.fit, "living"), frozenset(), 200)
-    visit = min(c.travel(v.at, s) for s in book.spots("healer")) + c.do("town", 25)
-    assert plan.cost == visit + c.gold_steps(200 * hurt, 25)
-    assert (plan.shop, plan.gold) == ([], 200)
+    plan = p._plan(t.ways["pay_heal"], Ask("hp", t.fit, "living"), frozenset(), FEE)
+    visit = min(c.travel(v.at, s) for s in book.spots("healer")) + c.do("town", TOP_LEVEL)
+    assert plan.cost == visit + c.gold_steps(FEE * hurt, TOP_LEVEL)
+    assert (plan.shop, plan.gold) == ([], FEE)
 
 
 def no_fountains(book=None):
@@ -772,7 +777,7 @@ def test_a_party_near_death_always_has_something_to_do(t, c, walkthrough, poison
     cure for want of gold; and gold is hunted for. The way out is the tree's,
     for the emergency, and not the last resort. Nothing to sell, no fountain,
     no magic left."""
-    for level in (1, 5, 25):
+    for level in (1, MARK_LEVEL, TOP_LEVEL):
         for food in (0, 10, 24, 25, 40):
             for gold in (0, 10, 99, 100, 199, 200, 400):
                 p = Planner(t, c)
@@ -923,7 +928,7 @@ def test_an_errand_over_its_budget_fails(p, full):
 
 
 def test_a_small_errand_has_two_hundred_steps(p, full):
-    assert p.now(hurt_by_a_fountain(), full).budget == 200
+    assert p.now(hurt_by_a_fountain(), full).budget == BUDGET_LEAST
 
 
 def test_a_waiting_errand_whose_way_has_closed_fails(t, c, full):
@@ -1414,22 +1419,22 @@ def test_at_the_counter_the_worst_off_is_healed_with_the_gold_there_is(p, full, 
     v = everyone(v, max_hp=whole, armed=True, armoured=True)
     v = replace(v, members=(*(replace(m, hp=whole // 5) for m in v.members[:hurt]), *v.members[hurt:]))
     e = p.now(v, full)
-    assert (e.way, e.spot, e.out, e.set_aside, e.emergency) == ("pay_heal", healer, True, 200, "dying")
+    assert (e.way, e.spot, e.out, e.set_aside, e.emergency) == ("pay_heal", healer, True, FEE, "dying")
 
 
 def test_gold_in_hand_is_free_to_an_emergency_and_to_nothing_else(p, t, c):
     """As far as it goes, and the first fee beyond it."""
-    for gold, fees in ((0, 200), (150, 50), (200, 0), (500, 0), (800, 0)):
+    for gold, fees in ((0, FEE), (FEE - 50, 50), (FEE, 0), (500, 0), (800, 0)):
         p = Planner(t, c)
-        v, book = near_death(25, food=40, gold=gold, dead=()), no_fountains()
+        v, book = near_death(TOP_LEVEL, food=40, gold=gold, dead=()), no_fountains()
         p.now(v, book)
         plan = p._plan(t.ways["pay_heal"], Ask("hp", p.tree.fit, "living"), frozenset(), 1000)
-        assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + c.gold_steps(fees, 25)
+        assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + c.gold_steps(fees, TOP_LEVEL)
     p = Planner(t, c)
-    v = grown(level=25, gold=500, torches=0)
+    v = grown(level=TOP_LEVEL, gold=500, torches=0)
     p.now(v, book)
     plan = p._plan(t.ways["buy_torches"], Ask("torches", 10), frozenset(), 500)
-    assert plan.cost == p._steps(t.ways["buy_torches"], plan.spot) + c.gold_steps(60, 25)
+    assert plan.cost == p._steps(t.ways["buy_torches"], plan.spot) + c.gold_steps(60, TOP_LEVEL)
 
 
 def test_no_second_visit_to_the_town_the_party_is_in(p, t, c, full):
