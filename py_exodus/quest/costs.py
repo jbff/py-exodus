@@ -14,7 +14,7 @@ from typing import Any
 
 from py_exodus.assets import AssetManager
 from py_exodus.constants import SIZE, SOSARIA
-from py_exodus.entities.upkeep import piece_prices, rations_to_buy
+from py_exodus.entities.upkeep import FOOD, piece_prices, rations_eaten, spare_rations
 from py_exodus.quest.view import Spot
 
 DEFAULT_PATH = AssetManager().resolve_path("data", "quest_costs.json")
@@ -55,12 +55,12 @@ class Costs:
         """Gold for one of what is bought by the piece (entities/upkeep.py)."""
         return piece_prices()[item]
 
-    def pieces(self, key: str, item: str, level: int, gold: int, living: int) -> int:
-        """How many of ``item`` ``gold`` leaves a party with that buys it by
-        the piece on an outing of ``key``: not those the outing uses (its
-        outcome), nor the hands' extra (rations_to_buy)."""
-        used = rations_to_buy(0, 0, living) - self.outcome(key, level).get(item, 0)
-        return gold // self.price(item) - used
+    def used(self, key: str, item: str, level: int, living: int, walk: int) -> int:
+        """How many of ``item`` a party uses up that goes ``walk`` steps to buy
+        it on an outing of ``key``: those the outing uses (its outcome), and
+        of food what the walk eats and the grocer's one each (entities/upkeep)."""
+        used = -self.outcome(key, level).get(item, 0)
+        return used + (living * rations_eaten(walk) + spare_rations(living) if item == FOOD else 0)
 
     def gate(self, spot: Spot) -> tuple[int, int]:
         """Where the spot's map opens on Sosaria; a Sosaria spot is its own."""

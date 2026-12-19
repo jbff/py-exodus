@@ -35,7 +35,7 @@ from typing import Any, Callable, Iterator, NamedTuple
 from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
-from py_exodus.constants import SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType
+from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, Party
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
@@ -448,9 +448,9 @@ class Game:
             self._age(here)
             share = size / parts
             for m in self._living():
-                self._eat(m, -food / 4 * share)
+                self._eat(m, -food / MAX_PARTY_MEMBERS * share)
                 m.award_xp(self._drip((m.name, "exp"), row["exp"] * share * self.rng.uniform(0.5, 1.5)))
-                change = row["hp"] / 4 * share * self.rng.uniform(0.5, 1.5)
+                change = row["hp"] / MAX_PARTY_MEMBERS * share * self.rng.uniform(0.5, 1.5)
                 m.hp = max(min(m.hp, 1), min(m.max_hp, m.hp + round(change)))
                 if risky and i == 0:
                     m.mp = self.rng.randint(0, m.mp)
@@ -511,7 +511,7 @@ class Game:
         slow = 1 if self.at.map_id == SOSARIA else AGE_EVERY_OFF_SOSARIA
         self._age(steps)
         for m in self._living():
-            self._eat(m, -row["food"] / 4 * steps / every / slow)
+            self._eat(m, -row["food"] / MAX_PARTY_MEMBERS * steps / every / slow)
             m.hp = min(m.max_hp, m.hp + self._drip((m.name, "hp"), steps / (10 * slow)))
             m.award_xp(self._drip((m.name, "exp"), row["exp"] * steps / every / 2))
         share = steps / 100

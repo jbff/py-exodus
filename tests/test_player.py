@@ -292,12 +292,10 @@ def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     tried = {(c.way, c.spot) for c in sales}
     assert len(tried) == len(sales) <= 2 * len(everything().spots("weapons")), player.choices
     # Then it hunts, walking its round, and heals as the magic for a heal
-    # comes back. Its food no longer lasts a hunt, and it has nothing to buy
-    # any with: the hunt is the last resort's, begun anew when its budget
-    # ends with nothing met.
+    # comes back. (Its food does not last a hunt and it has nothing to buy any
+    # with: it hunts with the food it has, healed first all the same.)
     after = player.choices[player.choices.index(sales[-1]) + 1 :]
-    assert after and {c.way for c in after} <= {"cast_heal", "hunt"}, player.choices
-    assert all(c.result == "dropped" for c in after if c.way == "hunt"), player.choices
+    assert after and {c.way for c in after} == {"cast_heal"}, player.choices
     assert player._now.errand.way.startswith("hunt"), player.choices
 
 

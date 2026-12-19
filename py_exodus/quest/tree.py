@@ -6,7 +6,7 @@ and refuses a slip, naming the node it is in.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -22,8 +22,9 @@ from py_exodus.special_commands import BRIBE
 SORTS = ("earned", "packed", "learned")
 LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or not
 #: A pack's bar, of food each, for an outing. "steps": the rations its steps
-#: eat, for one that stays by a town. "trip": those and the starving line, to
-#: come back over it, for one into a place, where one turn in four counts.
+#: eat, for one that stays by a town; a party with no way to that food but
+#: the like of the outing goes with what it has. "trip": those and the starving line, to come back over
+#: it, for one into a place, where one turn in four counts.
 STEPS, TRIP = "steps", "trip"
 
 
@@ -34,7 +35,12 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    trip: str | None = None  # STEPS or TRIP: its bar is the food for the outing (Tree.packed)
+    outing: str | None = None  # STEPS or TRIP: its bar is the food for the outing (Tree.packed)
+
+    @property
+    def may_lack(self) -> bool:
+        """The way sets out without it if nothing but its like leads to it."""
+        return self.outing == STEPS
 
 
 @dataclass(frozen=True)
@@ -123,10 +129,15 @@ class Tree:
         """The ask as a way packs it that is ``walk`` steps off and takes
         ``steps``: the food for an outing is what those steps eat
         (entities/upkeep), and for a trip into a place the starving line too."""
-        if ask.trip is None:
+        if ask.outing is None:
             return ask
-        bar = self.starving + rations_eaten(walk, steps) if ask.trip == TRIP else rations_eaten(walk + steps)
-        return Ask(ask.need, bar, ask.who)
+        bar = self.starving + rations_eaten(walk, steps) if ask.outing == TRIP else rations_eaten(walk + steps)
+        return replace(ask, at_least=bar)
+
+    def alike(self, way: Way) -> frozenset[str]:
+        """The ways that do what ``way`` does, itself among them: none of
+        them leads to what it may lack (to hunt for the food to hunt with)."""
+        return frozenset(w.id for w in self.ways.values() if w.does == way.does)
 
     def test_of(self, ask: Ask) -> Test | None:
         """The need's own test, with what the ask says in its place."""
@@ -173,13 +184,24 @@ def load(path: Path | None = None) -> Tree:
     return tree
 
 
+def _packed(entry: list) -> Ask:
+    """A pack's entry. Its bar may be the word for an outing's food; the lines'
+    names are numbers by now, so any other word is misspelt."""
+    bar = entry[1] if len(entry) > 1 else None
+    if not isinstance(bar, str):
+        return Ask(*entry)
+    if bar not in (STEPS, TRIP):
+        raise TypeError(f"unknown bar {bar!r} in the pack")
+    return Ask(entry[0], None, *entry[2:], outing=bar)
+
+
 # How a field is read, where JSON's own value will not do.
 _READ = {
     "test": lambda v: v and Test(*v),
     "off": lambda v: v and Test(*v),
     "fill": lambda v: v and Test(*v),
     "needs": lambda v: tuple(Ask(*a) for a in v),
-    "pack": lambda v: tuple(Ask(a[0], None, *a[2:], trip=a[1]) if a[1:2] in ([STEPS], [TRIP]) else Ask(*a) for a in v),
+    "pack": lambda v: tuple(map(_packed, v)),
     "ways": tuple,
     "knows": tuple,
     "yields": tuple,

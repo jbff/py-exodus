@@ -134,3 +134,21 @@ def play(p: Planner, v: View, book: Book, errands: int, *, after=lambda v: v) ->
         v = after(outcome(e, v, p.tree, p.costs))
         p.over("done", v, book, 100)
     return v, ways
+
+
+def eaten(outside: int, inside: int = 0) -> int:
+    """Rations the game takes from a member in ``outside`` turns on Sosaria
+    and then ``inside`` turns off it, counted by playing them
+    (Party.age_chars): one whose last ration is used up, in a party whose
+    next turn off Sosaria counts."""
+    from py_exodus.constants import Profession
+    from py_exodus.entities.character import Character
+    from py_exodus.entities.party import Party
+
+    party, start = Party(), 1000
+    party.add_member(Character(name="Ann", profession=Profession.FIGHTER, hp=100, max_hp=100, food=start))
+    party.members[0].food_tenths, party.age_count = 0, 1
+    for turn in range(outside + inside):
+        party.age_chars(sosaria=turn < outside)
+    return start - party.members[0].food
+

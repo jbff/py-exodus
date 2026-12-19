@@ -16,7 +16,7 @@
 | What bringing a member back costs; the gold kept for the dead | `entities/upkeep.fee`, `kept_for_the_dead` | quest/view (kept, too_poor), hands/town_jobs, quest/sim |
 | Prices by the piece: food, torch, key, gem, powder, dagger, cloth | data/shops.json, via `entities/upkeep.piece_prices` | quest/costs (price), and through it the planner and the sim |
 | A guild's lots | data/shops.json, via `entities/upkeep.guild_lots` | hands/shops |
-| The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `rations_to_buy`; the percent is a need's spare in the tree | hands/town_jobs, quest/sim, quest/costs (`pieces`: what the gold leaves the party with) |
+| The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `spare_rations`, `rations_to_buy`; the percent is a need's spare in the tree | hands/town_jobs, quest/sim, quest/costs (`used`: what a party uses up till it holds what it bought, which the planner's bill and amount count) |
 | How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, hands/shops |
 | How fast the party eats: the turns a ration lasts on Sosaria (10 tenths, one a turn), and off Sosaria only every 4th turn counts | `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` | entities/party (age_chars), entities/upkeep (`rations_eaten`: what an outing's steps eat), quest/sim |
 | The food an outing packs: what its steps eat, and for a trip into a place the starving line too | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.json; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
@@ -89,6 +89,7 @@ These equal a listed value's number or name by chance. Each means something else
 | 3 | `quest/sim.TOP` | dungeon levels of "unsearched" | a shot's reach |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
+| 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
 | 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |
 | 16 | `autoplay/dungeon_knowledge.SIZE` | a dungeon's width (DungeonMap's) | Sosaria's size |
 | 0 | `audio.SONG_SILENCE`, `ui/gem_view.PIECE_DOOR` | a song's number; a piece of the gem view | Sosaria's map id |

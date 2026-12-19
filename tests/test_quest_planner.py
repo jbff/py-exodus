@@ -11,7 +11,7 @@ import pytest
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Spell
-from py_exodus.entities.upkeep import HEAL, RAISE, healer_prices, rations_eaten
+from py_exodus.entities.upkeep import HEAL, RAISE, healer_prices, rations_to_buy
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
@@ -20,7 +20,7 @@ from py_exodus.quest.planner import BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
 from py_exodus.world.shots import SURFACE_MOST
-from tests.quest_helpers import discovery_book, everyone, outcome, play, view
+from tests.quest_helpers import discovery_book, eaten, everyone, outcome, play, view
 
 #: PERINIAN has rods of Kings on its first level; FIRE a rod of Fire, and a
 #: healing fountain on its second level.
@@ -499,23 +499,36 @@ def test_food_is_evened_out_before_any_is_bought(p, t, c, full):
     assert Planner(t, c).now(dead, full).way == "share_food"
 
 
+def raised_without_food(v):
+    """The first member just raised, at 0 HP with no food; the others have 40."""
+    raised = replace(v.members[0], hp=0, food=0)
+    return replace(v, members=(raised, *(replace(m, food=40) for m in v.members[1:])))
+
+
+def fed_first(t, c, full, v):
+    """Food first: starving ranks before dying. The planner, after the share."""
+    p = Planner(t, c)
+    e = p.now(v, full)
+    assert (e.way, e.emergency, p._served[-1][0].id) == ("share_food", "starving", "starving")
+    v, _ = play(p, v, full, 1)
+    assert [m.food for m in v.members] == [30] * 4
+    return p, v
+
+
 def test_nobody_is_walked_to_be_healed_without_food(t, c, full):
     """666 raised in 200 games died again at once, all but a few of them of
     hunger: at 0 HP and with no food they were taken to a fountain, or hunting
     for the healer's fee, and the others had food."""
-    by_a_fountain = hurt_by_a_fountain()
-    for v, then in ((by_a_fountain, "dying"), (view(gold=54, hp=(150, 150, 150, 150)), "starving")):
-        raised = replace(v.members[0], hp=0, food=0)
-        v = replace(v, members=(raised, *(replace(m, food=40) for m in v.members[1:])))
-        p = Planner(t, c)
-        e = p.now(v, full)
-        # Food first: starving ranks before dying.
-        assert (e.way, e.emergency, p._served[-1][0].id) == ("share_food", "starving", "starving")
-        v, _ = play(p, v, full, 1)
-        assert [m.food for m in v.members] == [30] * 4
-        # No way to earn the rest of the bill: the 54 gold buy what they reach. Food first still.
-        assert p.now(v, full).emergency == then and p.errands[-1].way != "share_food"
-        assert (p.errands[-1].way == "grocer") == (then == "starving")
+    p, v = fed_first(t, c, full, raised_without_food(hurt_by_a_fountain()))
+    assert p.now(v, full).emergency == "dying" and p.errands[-1].way not in ("share_food", "grocer")
+
+
+def test_the_raised_one_is_fed_before_a_healer_is_paid(t, c, full):
+    """The same with 54 gold and no fountain: shared out, each has 30 food,
+    over the starving line but not fed. The gold buys food first, what it
+    reaches, with no way to earn the rest of the bill."""
+    p, v = fed_first(t, c, full, raised_without_food(view(gold=54, hp=(150, 150, 150, 150))))
+    assert (p.now(v, full).emergency, p.errands[-1].way) == ("starving", "grocer")
 
 
 @pytest.mark.parametrize("food, gold", ((25, 0), (30, 100), (30, 1000)))
@@ -1292,7 +1305,7 @@ def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, lo
 @pytest.mark.parametrize("gold, dead, amount", [
     (1000, (), 150),  # each to the stock
     (1000, (3,), 150),  # and the raising kept
-    (700, (3,), 71),  # as far as the gold beyond the raising, the walk and one each goes
+    (700, (3,), 70),  # as far as the gold beyond the raising, what the walk and the visit eat and one each goes
     (100, (), 50),  # short: the emergency's own bar, and gold first
 ])
 def test_the_planner_says_how_much_food_the_grocer_sells(p, full, gold, dead, amount):
@@ -1311,8 +1324,7 @@ def test_a_reserved_errand_keeps_its_gold_through_a_food_pack(p, full):
     v = seafarer(gold=100, food=(36,) * 4)
     p.now(v, full)
     assert ways(p) == ["ambrosia_stats", "raid_short", "grocer"] and p.errands[0].reserved > 4500
-    assert (p.errands[-1].amount, p.errands[-1].out) == (trip_food(p, "raid_short", v), True)
-    assert p.errands[-1].amount == 38
+    assert (p.errands[-1].amount, p.errands[-1].out) == (38, True)
 
 
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):
@@ -2133,23 +2145,26 @@ def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, fu
 # --- food for the trip --------------------------------------------------------
 
 
-def trip_food(p, way, v):
-    """The food each that ``way`` packs for a party seen as ``v``: what the
-    steps of the outing eat, and for a raid, whose turns in the dungeon
-    count one in four, the starving line too."""
+def trip_food(p, way, v, over_the_line):
+    """The food each that ``way`` should pack for a party seen as ``v``,
+    counted by playing the turns of its estimate in the game (the walk on
+    Sosaria; a raid's own steps in the dungeon, a hunt's on Sosaria); for a
+    raid ``over_the_line``, on top of the starving line."""
     p._look(v, fill.everything())
     w = p.tree.ways[way]
     walk, steps = p._travel(p._look_at(w).spot), p.costs.do(w.cost, p._level)
-    return p.tree.starving + rations_eaten(walk, steps) if w.does == "raid" else rations_eaten(walk + steps)
+    return p.tree.starving + eaten(walk, steps) if over_the_line else eaten(walk + steps)
 
 
-@pytest.mark.parametrize("way, v", [("hunt", view(gold=0)), ("raid", grown(level=6)), ("raid_short", grown(level=6))])
-def test_an_outing_packs_food_for_its_length(p, full, way, v):
+@pytest.mark.parametrize("way, v, over_the_line", [
+    ("hunt", view(gold=0), False), ("raid", grown(level=6), True), ("raid_short", grown(level=6), True),
+])
+def test_an_outing_packs_food_for_its_length(p, full, way, v, over_the_line):
     """A hunt or a raid asks each of the living for the food its estimated
     steps eat: with one ration less it is the grocer's turn first, with
     that much it sets out. A raid's is on top of the starving line."""
     fit = everyone(replace(v, gold=1000), armed=True, armoured=True)
-    bar = trip_food(p, way, fit)
+    bar = trip_food(p, way, fit, over_the_line)
     assert bar > (p.tree.starving if way != "hunt" else 0) + 1
     p._look(everyone(fit, food=bar - 1), full)
     ask = next(a for a in p._look_at(p.tree.ways[way]).items if a.need == "food")
@@ -2164,7 +2179,7 @@ def test_no_last_gold_on_food_past_the_outing(p, full):
     """A poor party whose food lasts the hunt hunts: its 60 gold stay in its
     purse, though the grocer would take them."""
     v = everyone(view(gold=60, food=(26,) * 4), armed=True, armoured=True)
-    assert trip_food(p, "hunt", v) <= 26
+    assert trip_food(p, "hunt", v, False) <= 26
     e = p.now(v, full)
     assert (ways(p), e.out) == (["see_lord_british", "hunt"], True)
 
@@ -2172,16 +2187,18 @@ def test_no_last_gold_on_food_past_the_outing(p, full):
 def test_a_poor_hungry_party_earns_before_it_starves(p, full):
     """Seeds 9 and 25: almost no gold and the food low. Under the starving
     line it hunts for the grocer's bill while its food lasts a hunt. When
-    it does not, 3 gold buy nothing worth the walk: it hunts all the same,
-    as the stranded do (hunt_hurt, which packs nothing)."""
+    it does not, 3 gold buy none of the food the hunt packs and nothing
+    else leads to it: the pack does not close the hunt that earns its
+    price, and the party hunts with the food it has (the controller,
+    2026-12-19)."""
     hungry = everyone(view(gold=3, food=(20,) * 4), armed=True, armoured=True)
     e = p.now(hungry, full)
     assert (ways(p), e.out, e.emergency) == (["grocer", "hunt"], True, "starving")
     assert p.errands[0].amount == p.tree.fed
-    out = everyone(hungry, food=trip_food(p, "hunt", hungry) - 1)
+    out = everyone(hungry, food=trip_food(p, "hunt", hungry, False) - 1)
     p.over("failed", out, full, 150)  # nothing came
     e = p.now(out, full)
-    assert (ways(p), e.out, e.emergency) == (["grocer", "hunt_hurt"], True, "starving")
+    assert (ways(p), e.out, e.emergency) == (["grocer", "hunt"], True, "starving")
 
 
 @pytest.mark.parametrize("gold, food, way", [
@@ -2189,7 +2206,7 @@ def test_a_poor_hungry_party_earns_before_it_starves(p, full):
     (99, 4, "grocer"),  # seed 9, turn 8,788 and on: it starved with 99 gold in its purse
     (147, 0, "grocer"),  # seed 9, turn 3,111: at no food it hunted on for the whole bill
     (60, 0, "hunt_hurt"),  # stranded: not the gold for the starving line each, and a fight is no longer than the walk
-    (15, 0, "hunt_hurt"),
+    (15, 0, "hunt"),  # 15 gold do not buy the food a hunt packs: it hunts with what it has
 ])
 def test_a_starving_party_buys_what_its_gold_reaches(p, full, gold, food, way):
     """Never nothing for want of the whole bill (the controller, 2026-12-19).

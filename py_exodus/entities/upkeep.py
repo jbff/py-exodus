@@ -14,6 +14,9 @@ from functools import cache
 #: The healer's services, as data/shops.json names them.
 CURE, HEAL, RAISE, RECALL = "CURE", "FULLHEAL", "RESURRECT", "RECALL"
 
+#: Food, as piece_prices and the cost table's outcomes name it.
+FOOD = "food"
+
 #: Points of the percentage a poisoned member may be short of it: the poison
 #: takes a hit point again before the others are served.
 POISON = 10
@@ -65,7 +68,7 @@ def piece_prices() -> dict[str, int]:
             raise ValueError(f"{name}: {price} gold for {quantity} does not divide")
         each[name] = price // quantity
     return {
-        "food": food.pop(), **each,
+        FOOD: food.pop(), **each,
         "dagger": smith_prices("weapons")[WeaponType.DAGGER], "cloth": smith_prices("armour")[ArmorType.CLOTH],
     }
 
@@ -87,11 +90,16 @@ def with_spare(amount: int, spare: int) -> int:
     return amount * (100 + spare) // 100
 
 
+def spare_rations(living: int) -> int:
+    """Rations asked for beyond what is lacking: one for each of the living,
+    who eat on, and whom sharing may leave a ration short."""
+    return living
+
+
 def rations_to_buy(wanted: int, held: int, living: int) -> int:
     """Rations the grocer is asked for, for ``wanted`` in all: what is
-    lacking, and one more for each of the living, who eat on, and whom
-    sharing may leave a ration short."""
-    return wanted + living - held
+    lacking, and the spare ones."""
+    return wanted + spare_rations(living) - held
 
 
 def rations_eaten(outside: int, inside: int = 0) -> int:
@@ -99,6 +107,7 @@ def rations_eaten(outside: int, inside: int = 0) -> int:
     ``inside`` turns anywhere else, rounded up: the game's rates
     (Party.age_chars), a tenth of a ration a turn on Sosaria and on every
     4th turn off it."""
+    # Read here, not at the top: entities.party reads this module as it loads.
     from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
 
     tenths = outside * AGE_EVERY_OFF_SOSARIA + inside

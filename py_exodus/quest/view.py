@@ -265,7 +265,7 @@ def shortfall(view: View, test: Test) -> int:
     return sum(gaps[: max(0, len(gaps) - slack)])
 
 
-def reach(view: View, test: Test, low: int, high: int, units: int) -> int:
+def bar_reached(view: View, test: Test, low: int, high: int, units: int) -> int:
     """The highest bar from ``low`` to ``high`` that ``units`` more would
     bring the party to; ``low`` if not even that."""
     while low < high:
