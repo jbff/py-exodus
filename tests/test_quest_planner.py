@@ -1290,7 +1290,7 @@ def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, lo
 @pytest.mark.parametrize("gold, dead, amount", [
     (1000, (), 150),  # each to the stock
     (1000, (3,), 150),  # and the raising kept
-    (700, (3,), 76),  # as far as the gold beyond the raising goes
+    (700, (3,), 71),  # as far as the gold beyond the raising, the walk and one each goes
     (100, (), 50),  # short: the emergency's own bar, and gold first
 ])
 def test_the_planner_says_how_much_food_the_grocer_sells(p, full, gold, dead, amount):
