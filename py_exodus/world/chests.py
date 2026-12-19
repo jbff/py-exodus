@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from py_exodus.c64_text import armour_name, weapon_name
 from py_exodus.audio import cue
 from py_exodus import debug, special_commands
-from py_exodus.constants import Status
+from py_exodus.constants import MOST_GOLD, Status
 from py_exodus.entities.party import PartyDeathException
 from py_exodus import audio as sfx
 
@@ -104,7 +104,7 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     Gold is the C64's ``rand(100) | $30`` made BCD by $7037 ($5C43-$5C4A),
     which the GBC writes as ``make_rnd(0x64) | 0x30``, less 100 when over
     100 (menucmd.c:1156-1158, dungfun2.c:651-652): 48-63 or 12-27 (user
-    ruling 2026-12-02; LairWare's 30-100). Added with AddGold's 9999 cap. Then ``RandNum(0, 255) > 63`` ends it (75%);
+    ruling 2026-12-02; LairWare's 30-100). Added with AddGold's cap (MOST_GOLD). Then ``RandNum(0, 255) > 63`` ends it (75%);
     otherwise a weapon roll ``w = RandNum(0, 255)``: when ``w < 128`` the
     weapon is ``(RandNum(0, 255) & w) & 7`` and a nonzero one is the find
     (Dagger..2-Handed Sword). With no weapon, the armour roll works the same
@@ -115,9 +115,9 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
         lines = ChestOpenResult()
     # GetChestBooty's Creak dropped (user ruling 2026-12-01).
     gold = booty_gold(random.randrange(ROLLS))
-    if member.gold + gold > 9999:
+    if member.gold + gold > MOST_GOLD:
         cue(sfx.ERROR)  # AddGold overflowing, UltimaMain.c:1695-1698
-    member.gold = max(0, min(9999, member.gold + gold))
+    member.gold = max(0, min(MOST_GOLD, member.gold + gold))
     lines.append(f"GOLD+{gold}")  # C64 $5C3A
     lines.gold = gold
 
@@ -202,7 +202,7 @@ def c64_bomb_damage(level: int, rng: Any = None) -> int:
     surface), whose bytes $08 $10 $18 .. $40 read as BCD are 8, 10, 18,
     20, 28, 30, 38, 40. LairWare read both as binary (0-119 plus
     (level + 1) * 8); user ruling 2026-12-02: the C64 wins."""
-    roll = rng.randint(0, 255) if rng is not None else random.randrange(ROLLS)
+    roll = rng.randint(0, ROLLS - 1) if rng is not None else random.randrange(ROLLS)
     return c64_bomb(level, roll)
 
 
