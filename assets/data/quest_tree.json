@@ -352,13 +352,13 @@
   "buy_weapons": {
    "label": "Buying weapons", "does": "buy", "cost": "town", "spot": "weapons",
    "needs": [["kitted"]],
-   "pack": [["gold"], ["food"]], "buys": "dagger",
+   "pack": [["gold"]], "buys": "dagger",
    "yields": ["armed", "outfitted:weapons"]
   },
   "buy_armour": {
    "label": "Buying armour", "does": "buy", "cost": "town", "spot": "armour",
    "needs": [["kitted"]],
-   "pack": [["gold"], ["food"]], "buys": "cloth",
+   "pack": [["gold"]], "buys": "cloth",
    "yields": ["armoured", "outfitted:armour"]
   },
   "buy_torches": {

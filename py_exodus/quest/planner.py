@@ -281,7 +281,7 @@ class Planner:
         errand.amount = test.at_least if test else 0
         errand.steps = self._steps(way, errand.spot)
         errand.out = not plan.needs and not plan.shop
-        errand.reserved = 0 if plan.needs else plan.gold
+        errand.reserved = plan.gold  # before its gates and its pack are seen to
         if errand.out:
             if way.buys:  # with the gold no other errand has reserved
                 free = self._view.gold - sum(e.reserved for e in self.errands if e is not errand)
@@ -431,13 +431,14 @@ class Planner:
             return None
         below = path | {way.id}
         plans = []
-        for lack in look.needs + look.items:
-            plan = self._choose(lack, below, gold, urgent, limit - cost)
+        for lack in look.items + look.needs:  # the gates count only on gold beyond the way's and its pack's
+            spoken = price + sum(p.spends for _, p in plans[: len(look.items)]) if lack in look.needs else 0
+            plan = self._choose(lack, below, max(0, gold - spoken), urgent, limit - cost)
             if plan is None:
                 return None
             cost += plan.cost
             plans.append((lack, plan))
-        needs, shop = plans[: len(look.needs)], plans[len(look.needs) :]
+        shop, needs = plans[: len(look.items)], plans[len(look.items) :]
         total = price + sum(plan.spends for _, plan in shop)
         gates = sum(plan.spends for _, plan in needs)
         if ask.need == GOLD and total >= brings:
@@ -453,11 +454,10 @@ class Planner:
         return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
 
     def _stocked(self, way: Way, ask: Ask, gold: int) -> int:
-        """The bar a way that buys by the piece buys up to, as it sets out:
-        the need's, and up to the way's stock as far as ``gold`` goes beyond
-        what is kept for the dead, what the outing uses up of what it buys
-        (the cost table's) and the hands' extra (rations_to_buy). Stocking
-        up costs no steps, and spends only gold nothing else waits for."""
+        """The bar a way that buys by the piece buys up to as it sets out: the
+        need's, and up to its stock as far as ``gold`` goes beyond what is kept
+        for the dead, what the outing uses of what it buys (the cost table's)
+        and the hands' extra (rations_to_buy). It costs no steps."""
         need = self.tree.test_of(ask).at_least
         living = sum(m.alive for m in self._view.members)
         eaten = rations_to_buy(0, 0, living) - self.costs.outcome(way.cost, self._level).get(way.buys, 0)

@@ -207,6 +207,8 @@ Gates are data in the tree, so changing one means changing a number, and a set o
 
 Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 
+- **Food is packed only for outings that leave a town for a while** (raids, hunts, the rods, digging, exploring, searching), never for a shop errand (user, 2026-12-19).
+- **A way's gold is reserved before its gates and its pack are seen to** (the rule that gold set aside for one errand is never counted on by another): what a pack stocks up with is only gold beyond it.
 - **What time uses up is packed last:** food after torches, gold, keys, HP and MP. Packed sooner, it is eaten while the rest is fetched, and fetched again.
 - **Every fountain trip packs a torch,** and the Mark of the Snake wants a ship: its dungeon is reached only by sea.
 - **Levels past 5 wait for the Mark of Kings** ("the highest level"), not for experience, which nobody can use without it.

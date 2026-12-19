@@ -1494,12 +1494,12 @@ def test_a_new_party_readies_its_gear_before_anything(p, full):
     assert p.now(replace(v, buys=frozenset()), full).way == "hunt"
 
 
-def test_food_comes_before_better_gear(p, full):
-    """The smiths' ways pack food: a party that is short of it goes to the
-    grocer first, and buys with what is left."""
+def test_a_shop_errand_packs_no_food(p, t, full):
+    """Food is packed for outings that leave a town for a while, never for a
+    shop (the user, 2026-12-19): short of it, the party buys better gear."""
+    assert not any(a.need == "food" for w in ("buy_weapons", "buy_armour") for a in t.ways[w].pack)
     v = everyone(view(gold=600, food=(30,) * 4, buys=frozenset({"weapons"})), armed=True, armoured=True)
-    assert p.now(v, full).way == "grocer"
-    assert [(e.way, e.need) for e in p.errands] == [("buy_weapons", "outfitted:weapons"), ("grocer", "food")]
+    assert p.now(v, full).way == "buy_weapons"
 
 
 def test_better_gear_is_readied_before_any_is_bought_or_sold(p, t, full):
@@ -1742,7 +1742,7 @@ def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
     p.errands.clear()
     p.now(replace(v, gold=250), book)
     assert ways(p) == ["touch_kings", "buy_torches", "pub_line"]
-    assert [e.reserved for e in p.errands] == [40, 0, 150]
+    assert [e.reserved for e in p.errands] == [40, 60, 150]  # each errand's gold, the waiting one's too
 
 
 def _random_start(r, full):
