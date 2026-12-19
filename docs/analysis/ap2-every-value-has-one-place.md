@@ -50,7 +50,7 @@
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunt's range, link, legs and rim | `world/grounds.RANGE`, `LINK`, `LEGS`, `RIM` | hands/field_jobs |
-| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), hands/field_jobs (prey: no shooter), world/grounds, scripts/watch_ap2 |
+| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), hands/field_jobs (engage: the shooters in sight), world/grounds, scripts/watch_ap2 |
 | The game's roll of a byte, 0-255 | `world/chests.ROLLS` | world/chests (its dice), world/shots, hands/fire, entities/upkeep (a chest's gold) |
 | A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from) |
 | What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_COST`) |
