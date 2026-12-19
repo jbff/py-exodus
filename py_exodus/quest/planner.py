@@ -264,7 +264,8 @@ class Planner:
             path |= {errand.way}
             # What earns gold for it may spend the gold reserved for it.
             earns = self.errands[i + 1 : i + 2] and self.errands[i + 1].need == GOLD
-            gold = self._view.gold if earns else max(0, gold - errand.reserved)
+            # A gate is planned with the gold its way has reserved, as when chosen.
+            gold = self._view.gold if earns else max(0, gold - (0 if plan.needs else errand.reserved))
         return ask, plan
 
     def _send(self, ask: Ask, plan: _Plan, errand: Errand | None = None) -> None:
@@ -281,7 +282,7 @@ class Planner:
         errand.amount = test.at_least if test else 0
         errand.steps = self._steps(way, errand.spot)
         errand.out = not plan.needs and not plan.shop
-        errand.reserved = plan.gold  # before its gates and its pack are seen to
+        errand.reserved = plan.gold  # from the start, also while its gates are seen to
         if errand.out:
             if way.buys:  # with the gold no other errand has reserved
                 free = self._view.gold - sum(e.reserved for e in self.errands if e is not errand)
@@ -431,14 +432,13 @@ class Planner:
             return None
         below = path | {way.id}
         plans = []
-        for lack in look.items + look.needs:  # the gates count only on gold beyond the way's and its pack's
-            spoken = price + sum(p.spends for _, p in plans[: len(look.items)]) if lack in look.needs else 0
-            plan = self._choose(lack, below, max(0, gold - spoken), urgent, limit - cost)
+        for lack in look.needs + look.items:
+            plan = self._choose(lack, below, gold, urgent, limit - cost)
             if plan is None:
                 return None
             cost += plan.cost
             plans.append((lack, plan))
-        shop, needs = plans[: len(look.items)], plans[len(look.items) :]
+        needs, shop = plans[: len(look.needs)], plans[len(look.needs) :]
         total = price + sum(plan.spends for _, plan in shop)
         gates = sum(plan.spends for _, plan in needs)
         if ask.need == GOLD and total >= brings:
