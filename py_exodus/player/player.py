@@ -130,7 +130,7 @@ class Player:
         if out is None:
             way = self.planner.tree.ways[errand.way]
             numbers = _numbers(self._view(sm, sight))
-            order = order_for(errand, way, self.planner.tree, self.book)
+            order = order_for(errand, way, self.planner.tree)
             out = _Out(errand, order, sight.turn, self.planner.why(), numbers, sight.map_id)
             self._outs.append(out)
         self._give(out)

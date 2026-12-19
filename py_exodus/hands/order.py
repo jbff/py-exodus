@@ -31,20 +31,15 @@ class Order:
     memory: dict[str, Any] = field(default_factory=dict)
     starving: int = 0  # food each: under it the living starve
     spare: int = 0  # percent bought beyond the amount, to be eaten on the way
-    #: The places the planner knows of the kind the order is done at: the
-    #: hunt shares its ground with the towns near its own, and its round
-    #: goes on to the others'.
-    places: tuple[Spot, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "spot": self.spot and list(self.spot), "places": [list(p) for p in self.places]}
+        return {**asdict(self), "spot": self.spot and list(self.spot)}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Order:
         """What an order no longer has is dropped."""
-        places = tuple(Spot(*p) for p in data.get("places", ()))
         kept = {k: v for k, v in data.items() if k in {f.name for f in fields(cls)}}
-        return cls(**{**kept, "spot": data["spot"] and Spot(*data["spot"]), "places": places})
+        return cls(**{**kept, "spot": data["spot"] and Spot(*data["spot"])})
 
 
 @dataclass(frozen=True)

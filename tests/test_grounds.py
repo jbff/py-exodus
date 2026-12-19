@@ -1,79 +1,42 @@
-"""The hunting round (py_exodus/world/grounds.py), read from the game's map."""
+"""The hunting circuits of Sosaria (world/grounds.py, assets/data/hunting_circuits.json)."""
+from __future__ import annotations
+
 import pytest
 
-from py_exodus.constants import VIEWPORT_TILES
 from py_exodus.hands.chart import Chart
-from py_exodus.hands.route import find
-from py_exodus.quest.fill import everything
 from py_exodus.world import grounds
-from tests.play_driver import PlaySession
 
-BRITAIN, YEW, MOON, GREY, MONTOR, FAWN = (46, 19), (34, 16), (6, 13), (7, 44), (47, 58), (30, 2)  # their gates
-#: Where monsters stood stuck while the party hunted by Britain: the south
-#: coast, in seed 25 at turn 10,000.
-SOUTH_COAST = ((38, 59), (44, 59), (46, 58))
+START = (44, 20)  # where a new party stands
 
 
 @pytest.fixture(scope="module")
-def full():
-    return Chart.full(PlaySession().asset_mgr)
+def full() -> Chart:
+    return Chart.full()
 
 
-@pytest.fixture(scope="module")
-def towns():
-    return tuple((spot.x, spot.y) for spot in everything().spots("town"))
+def test_every_ground_has_a_way(full):
+    """Every waypoint of every circuit is land the party can walk to from
+    where it begins, and no gate. (A hunt by Fawn once walked to the one
+    square of its "ground", across the water from the town, and failed
+    there: no way.)"""
+    mass = grounds.landmass(full, START)
+    gates = set(grounds.gates(full, mass))
+    for ground in grounds.circuits():
+        assert len(set(ground.waypoints)) > 1, ground.name
+        assert set(ground.waypoints) <= mass - gates, ground.name
 
 
-def squares(legs):
-    return set().union(*legs)
+def test_the_default_circuit_is_the_one_by_britain_and_yew():
+    """The first, and the nearest to Lord British's castle, Britain and Yew."""
+    default = grounds.circuits()[0]
+    assert {"Britain", "Yew"} <= set(default.towns)
+    for gate in ((45, 18), (46, 19), (34, 16)):
+        assert grounds.circuit(gate) == default
 
 
-def test_the_hunting_round_links_towns_across_the_landmass(full, towns):
-    """Britain's round is on land the party can walk to. It goes by Yew, Grey
-    and Montor, and comes in sight of the south coast."""
-    round_ = squares(grounds.round_(full, BRITAIN, towns))
-    assert round_ <= grounds.landmass(full, BRITAIN)
-    assert all(min(grounds.steps(town, at) for at in round_) <= grounds.RANGE for town in (YEW, GREY, MONTOR))
-    sight = VIEWPORT_TILES // 2
-    for stuck in SOUTH_COAST:
-        assert any(max(map(abs, grounds.offset(at, stuck))) <= sight for at in round_)
-
-
-def test_the_round_keeps_away_from_the_coast(full, towns):
-    """Patrol away from the coast (the user, 2026-12-18). The only walk to
-    Moon is along the shore, in the pirates' reach, and one square within 8
-    steps' walk of its gate is out of it: Britain's round leaves Moon out,
-    and Moon has no round. The reach is the game's (world/shots.py)."""
-    round_ = squares(grounds.round_(full, BRITAIN, towns))
-    assert min(grounds.steps(MOON, at) for at in round_) > grounds.LINK
-    assert all(grounds.ashore(full, at) for at in round_)
-    assert grounds.round_(full, MOON, towns) == []
-
-
-def test_a_ground_is_counted_by_walking_from_the_gate(full, towns):
-    """Never across water or mountains: each square of a town's own round
-    is within 8 steps' walk of a gate that shares its ground."""
-    for town in (BRITAIN, YEW, GREY, MONTOR):
-        shared = grounds.gates(town, towns)
-        own = [leg for leg in grounds.round_(full, town, towns) if min(grounds.steps(leg[0], g) for g in shared) <= 8]
-        assert own
-        for at in squares(own):
-            assert any(find(full, 0, gate, {at}).steps <= grounds.RANGE for gate in shared)
-
-
-def test_the_round_begins_on_the_spots_own_ground(full, towns):
-    shared = grounds.gates(BRITAIN, towns)
-    first = grounds.round_(full, BRITAIN, towns)[0]
-    assert all(min(grounds.steps(at, gate) for gate in shared) <= grounds.RANGE for at in first)
-
-
-def test_every_ground_has_a_way(full, towns):
-    """A town's ground is land the party can walk to from its gate: never,
-    as Fawn's was, a square of the mainland across the water. A town whose
-    land holds no round has no ground at all: Fawn on its islet, Death Gulch
-    in its pocket. Every other round has two squares at least to walk
-    between."""
-    for town in towns:
-        round_ = squares(grounds.round_(full, town, towns))
-        assert round_ <= grounds.landmass(full, town) and len(round_) != 1
-    assert grounds.round_(full, FAWN, towns) == [] and grounds.round_(full, (56, 31), towns) == []
+def test_every_circuit_is_the_nearest_to_some_town():
+    """Grey's plains to Grey; the inlet to Death Gulch, the town the planner
+    comes to once it has set the hunt aside by the three nearer ones."""
+    by = {gate: grounds.circuit(gate).name for gate in ((7, 44), (56, 31), (45, 18))}
+    assert by[7, 44] == "Grey's plains" and by[56, 31] == "The inlet"
+    assert set(by.values()) == {ground.name for ground in grounds.circuits()}

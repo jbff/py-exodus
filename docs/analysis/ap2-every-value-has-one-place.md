@@ -53,7 +53,7 @@
 | A dungeon's size and levels | `world/map.DungeonMap` (width, levels) | autoplay/dungeon_knowledge, quest/sim |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
-| The hunt's range, link, legs and rim; its round, from town to town over the land out of a pirate's reach | `world/grounds.RANGE`, `LINK`, `LEGS`, `RIM`; `round_`, from the game's map and a shot's flight (world/shots) | hands/field_jobs |
+| The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | hands/field_jobs (the hunt walks the one nearest its spot), examples/monster_heat (its table) |
 | Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), world/grounds, scripts/watch_ap2 |
 | The game's roll of a byte, 0-255 | `world/chests.ROLLS` | world/chests (its dice), world/shots, hands/fire, entities/upkeep (a chest's gold) |
 | A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from) |
@@ -85,8 +85,8 @@ These equal a listed value's number or name by chance. Each means something else
 
 | number | where | what it is | what it is not |
 |---|---|---|---|
-| 2 | `hands/order.TRIES` | tries at what the game may refuse silently | the rim |
-| 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | the rim |
+| 2 | `hands/order.TRIES` | tries at what the game may refuse silently | a chest's trap odds |
+| 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | a chest's trap odds |
 | 3 | `quest/sim.TOP` | dungeon levels of "unsearched" | a shot's reach |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
@@ -94,11 +94,10 @@ These equal a listed value's number or name by chance. Each means something else
 | 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |
 | 16 | `autoplay/dungeon_knowledge.SIZE` | a dungeon's width (DungeonMap's) | Sosaria's size |
 | 0 | `audio.SONG_SILENCE`, `ui/gem_view.PIECE_DOOR` | a song's number; a piece of the gem view | Sosaria's map id |
-| 2 | `audio.SONG_TOWNS`, `combat/auto_combat.LAG_LEVELS`, `screens/final.FADE_IN_TICKS`, `ui/gem_view.PIECE_WALL`, `tests/test_sight.GRASS`, `tests/test_autoplay_card_holder_and_horse_battle.CLERIC` | a song; levels of lag; ticks; a gem view piece; a tile; a member's place | the rim |
+| 2 | `audio.SONG_TOWNS`, `combat/auto_combat.LAG_LEVELS`, `screens/final.FADE_IN_TICKS`, `ui/gem_view.PIECE_WALL`, `tests/test_sight.GRASS`, `tests/test_autoplay_card_holder_and_horse_battle.CLERIC` | a song; levels of lag; ticks; a gem view piece; a tile; a member's place | a chest's trap odds |
 | 3 | `audio.SONG_CASTLES`, `constants.SCALE`, `ui/gem_view.PIECE_LADDER_BOTH`, `scripts/render_sid_music.ONE_SHOT_TAIL` | a song; the window's scale; a gem view piece; seconds of sound | a shot's reach |
 | 4 | `audio.SONG_DUNGEON`, `quest/planner.BUDGET_TIMES`, `ui/gem_view.PIECE_LADDER_UP`, `world/realtime.WHIRL_CTR_RESET`, `scripts/opening_figures.TOP` | a song; an errand's budget, in estimates; a gem view piece; the whirlpool's clock; the levels a figure is taken at | members in a party |
 | 5 | `audio.SONG_COMBAT`, `screens/final.CARD_FLICKERS`, `screens/roster_screen.CREATION_MIN_STAT`, `ui/gem_view.PIECE_LADDER_DOWN` | a song; flickers; a new member's least stat; a gem view piece | the Mark of Kings' level |
-| 8 | `audio.SONG_LORD_BRITISH`, `screens/quickref._SPELL_ROWS`, `world/realtime.WIND_CTR_RESET`, `tests/test_sight.MOUNTAINS`, `tests/test_hands_go.A_FEW` | a song; rows; the wind's clock; a tile; turns that are "soon again" to the eye | the hunt's range |
 | 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `quest/planner.ASIDE_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; how long a failed way is set aside, in estimates; ticks; rows; samples | a poisoned member's slack |
 | 11 | `audio.SONG_AMBROSIA`, `constants.COMBAT_WIDTH`, `COMBAT_HEIGHT` | a song; the fight's arena | the squares on screen |
 | 25 | `screens/roster_screen.CREATION_MAX_STAT` | a new member's most stat | the top level |
@@ -128,8 +127,8 @@ that file as its home.
 - **hands/**: what a player sees and the keys it presses: walking, shops,
   fights, shots in sight. It never chooses an errand.
 - **player/**: the join of the two halves: views, orders and signals.
-- **world/grounds.py**: what the cloth map shows of where to hunt, the round
-  between the towns' grounds, and what a shot can reach.
+- **world/grounds.py**: the hunting circuits, read from their data, and what
+  a shot can reach.
 - **world/shots.py, world/monster_step.py**: the game's shot and the
   monsters' step, as pure facts the game and the hands both read.
 - **quest/sim.py**: the paper game. It reads every game value from its

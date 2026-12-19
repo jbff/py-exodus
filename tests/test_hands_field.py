@@ -20,7 +20,7 @@ from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot, Test, measure
-from py_exodus.world.grounds import ashore
+from py_exodus.world.grounds import ashore, circuit, circuits
 from tests.play_driver import PlaySession
 from tests.test_hands_go import monsters
 from tests.test_hands_lord_british import GATE, castle, new_game, run
@@ -445,21 +445,11 @@ def test_over_the_edge_of_sosaria_too(play, full):
 
 def test_one_across_the_water_is_not_chased(play, full):
     """An orc by Death Gulch, which no walk leads to, two squares off across
-    the water: the party walks on, round its ground."""
+    the water: the party walks on, round its circuit."""
     at(play, 53, 31)
     monsters(play, ("orc", 55, 31))
-    order = Order("hunt", "gold", Spot(0, *GATE), places=everything().spots("town"))
-    walk = hunting(order, look(play.sm), full)
+    walk = hunting(hunt(), look(play.sm), full)
     assert isinstance(walk, Walk) and walk.trip.startswith("leg")
-
-
-def test_a_ground_of_one_square_is_no_ground(play, full):
-    """The same gate, with no other town known: the land by it out of the
-    pirates' reach is one square. The hunt never passes in place, so there
-    is no round to walk."""
-    at(play, 46, 57)
-    end, keys, _ = outing(play, full, order=hunt((47, 58)))
-    assert end == Failed("no ground") and keys == []
 
 
 def test_a_sea_monster_is_attacked_from_the_shore(play, full):
@@ -499,12 +489,10 @@ def test_one_at_the_edge_of_sight_is_met(play, full):
     assert end == Done() and "space" not in keys
 
 
-TOWNS = (GATE, BRITAIN, YEW)
-OTHERS = ((7, 44), (47, 58))  # Grey and Montor West: gates it can walk to out of the pirates' reach
-ROUND = 300  # keys: the round across the land and back takes some 250
+ROUND = 200  # keys: the default circuit is 74 steps, and the walk to it
 
 
-def test_the_ground_is_out_of_every_pirates_reach(full):
+def test_the_land_out_of_every_pirates_reach(full):
     """No water within three squares on any line. Britain's and the castle's
     gates touch the sea; a few steps inland is out of reach, and all round Yew."""
     assert not any(ashore(full, gate) for gate in (GATE, BRITAIN))
@@ -512,26 +500,32 @@ def test_the_ground_is_out_of_every_pirates_reach(full):
     assert all(ashore(full, at) for at in ((30, 16), (34, 20), (38, 12), (34, 11)))
 
 
-def test_with_nothing_in_sight_it_walks_a_round_between_towns(play, full):
-    """Never in place: every monster on Sosaria walks at the party, and one
-    that stands still meets only those with a clear way, all at once. It
-    walks first round the ground it begins on, the land near Lord British's
-    castle, Britain and Yew that no pirate can reach: its edge north, east,
-    south and west of the three. Then on to the ground of each town it can
-    walk to with no step in a pirate's reach, Grey and Montor, and back;
-    never onto a gate."""
+def test_with_nothing_in_sight_it_walks_its_circuit(play, full):
+    """Never in place: every monster on Sosaria walks at the party and stops
+    at the first water or mountains. A circuit goes by where they stop: from
+    Lord British's castle the default one, round Yew's mountains, from a
+    waypoint to the next, and round again; never onto a gate."""
     at(play, 44, 21)
-    towns = everything().spots("town")
-    order = Order("hunt", "gold", Spot(0, *GATE), places=towns)
-    end, keys, squares = outing(play, full, order=order, upto=ROUND)
+    default = circuits()[0]
+    end, keys, squares = outing(play, full, upto=ROUND)
     assert end is None and "space" not in keys
-    assert not {(town.x, town.y) for town in towns} & set(squares)
-    by = [next(i for i, square in enumerate(squares) if steps_off(*square, gate=town) <= 8) for town in OTHERS]
-    assert by[0] < by[1]
-    on = [square for square in squares[: by[0]] if ashore(full, square)]
-    assert min(x for x, y in on) <= 28 and max(x for x, y in on) >= 47  # west of Yew, east of Britain's gate
-    assert min(y for x, y in on) <= 16 and max(y for x, y in on) >= 24
-    assert squares[-1] in on  # round, and back
+    assert not {(town.x, town.y) for town in everything().spots("town")} & set(squares)
+    first = [squares.index(waypoint) for waypoint in default.waypoints]
+    assert first == sorted(first)  # each in its turn
+    assert default.start in squares[first[-1] :]  # and round again
+
+
+@pytest.mark.parametrize("gate", [GATE, (56, 31), (7, 44)], ids=["Lord British", "Death Gulch", "Grey"])
+def test_the_circuit_is_the_one_nearest_the_spot(play, full, gate):
+    waypoints = circuit(gate).waypoints
+    at(play, *waypoints[-1])
+    monsters(play)
+    order = hunt(gate)
+    walk = hunting(order, look(play.sm), full)
+    assert isinstance(walk, Walk) and walk.goals == (waypoints[0],)
+    order.memory["leg"] = len(waypoints) - 1  # on the last: round again
+    walk = hunting(order, look(play.sm), full)
+    assert isinstance(walk, Walk) and walk.goals == (waypoints[0],) and order.memory["leg"] == 0
 
 
 #: Seed 25 at turn 10,000, the party at (47, 23) after 10,000 turns of hunting
@@ -549,22 +543,13 @@ STUCK = (
 def test_a_hunt_on_a_full_board_meets_stuck_monsters(play, full):
     """The game keeps its 32 monsters until they die, and each walks straight
     at the party until water or mountains stop it. With every slot taken by
-    one that is stuck, nothing new comes: the round goes on to the next town,
-    and meets them, within what the planner gives a hunt."""
+    one that is stuck, nothing new comes: the circuit goes by where they
+    stand, and meets them, within what the planner gives a hunt."""
     at(play, 47, 23)
-    order = Order("hunt", "gold", Spot(0, *GATE), places=everything().spots("town"))
+    order = hunt()
     budget = Errand("hunt", "gold", order.spot, load_costs().do("hunt", 1)).budget
     end, keys, _ = outing(play, full, *STUCK, order=order, upto=budget)
     assert end == Done() and "space" not in keys
-
-
-def test_a_town_with_no_ground_fails_at_once(play, full):
-    """Fawn stands on an islet. Its hunt used to walk to the one square of
-    the mainland 8 steps across the water and fail there: no way."""
-    at(play, 33, 12)
-    order = Order("hunt", "gold", Spot(0, 30, 2), places=everything().spots("town"))
-    end, keys, _ = outing(play, full, order=order)
-    assert end == Failed("no ground") and keys == []
 
 
 def test_every_prey_in_sight_is_a_goal_of_one_walk(play, full):
@@ -605,14 +590,9 @@ def test_from_inside_the_castle_or_far_off_it_walks_there_first(play, full, insi
     monsters(play)
     if inside:
         castle(play, at=(32, 60))
-    end, keys = run(play, ordered(full, hunt()), upto=WALKS)
-    assert end is None and "space" not in keys and steps_off(play.party.x, play.party.y) <= 8
-
-
-def test_where_the_party_stands_will_do(play, full):
-    at(play, 30, 20)
-    end, keys, squares = outing(play, full, order=hunt((30, 20)), upto=WALKS)
-    assert end is None and "space" not in keys and max(steps_off(*q, gate=(30, 20)) for q in squares) <= 8
+    squares = []
+    end, keys = run(play, ordered(full, hunt()), lambda n: squares.append((play.party.x, play.party.y)), upto=WALKS)
+    assert end is None and "space" not in keys and circuits()[0].start in squares
 
 
 def test_a_fight_on_the_way_there_is_the_outings(play, full):

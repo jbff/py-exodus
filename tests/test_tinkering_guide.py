@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from py_exodus.world.grounds import circuits
+
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = (ROOT / "docs" / "tinkering.md").read_text(encoding="utf-8")
 EXAMPLES = ROOT / "examples"
@@ -58,6 +60,16 @@ def test_dragons_are_harder_for_a_young_party():
     out = run(EXAMPLES / "fight_odds.py", "--monster", "dragon", "--fights", 3, "--levels", "1,10")
     young, grown = (int(n) for n in re.findall(r"won +(\d+)%", out))
     assert young < grown
+
+
+def test_the_monster_heat_map_is_drawn(tmp_path):
+    """A tiny case: the three maps, a line for every hunting circuit, and
+    the picture where it was asked for."""
+    picture = tmp_path / "heat.png"
+    out = run(EXAMPLES / "monster_heat.py", "--runs", 8, "--turns", 60, "--workers", 2, "--picture", picture)
+    assert all(f"\n{layer}: " in out for layer in ("land", "pirates", "sea"))
+    assert all(re.search(rf"^{re.escape(c.name)} +\d+ ", out, re.M) for c in circuits())
+    assert picture.read_bytes().startswith(b"\x89PNG")
 
 
 def test_a_fight_can_be_watched():

@@ -6,7 +6,6 @@ from __future__ import annotations
 from dataclasses import replace
 
 from py_exodus.hands.order import Order
-from py_exodus.quest.book import Book
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import Tree, Way
 
@@ -25,15 +24,14 @@ CLOSED = frozenset({
 NOWHERE = -1
 
 
-def order_for(errand: Errand, way: Way, tree: Tree, book: Book) -> Order:
+def order_for(errand: Errand, way: Way, tree: Tree) -> Order:
     """The errand's need and bar; the kind of place the way is done at names
-    the shop, and the book's places of that kind go with it. A town's spot is
-    a square of Sosaria at its gate, where the hunt's ground begins. The
-    tree's starving line and the need's spare go with every order."""
+    the shop. A town's spot is a square of Sosaria at its gate: a hunt
+    walks the circuit nearest to it (world/grounds.py). The tree's
+    starving line and the need's spare go with every order."""
     need = tree.needs.get(errand.need)
     spare = need.spare if need else 0
-    return Order(way.does, errand.need, errand.spot, errand.amount, way.spot or "", starving=tree.starving,
-                 spare=spare, places=book.spots(way.spot) if way.spot else ())
+    return Order(way.does, errand.need, errand.spot, errand.amount, way.spot or "", starving=tree.starving, spare=spare)
 
 
 def opened(tree: Tree) -> Tree:

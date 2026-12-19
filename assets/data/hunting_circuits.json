@@ -1,0 +1,23 @@
+{
+ "about": "The hunting circuits of Sosaria's mainland: closed walks by the squares where monsters that walk at the party stop. Chosen with examples/monster_heat.py, which plays the game's own spawning and stepping and counts where monsters end stuck. The first is the default. A circuit begins at its first waypoint, which is its place in the book.",
+ "circuits": [
+  {
+   "name": "Yew and Britain",
+   "towns": ["Britain", "Lord British", "Yew"],
+   "why": "Round Yew's mountains, where monsters from every side stop; Britain's bay is where pirates come.",
+   "waypoints": [[48, 23], [45, 26], [27, 16], [34, 10]]
+  },
+  {
+   "name": "The inlet",
+   "towns": ["Britain"],
+   "why": "Monsters of the whole south walk north at the party and stop on the inlet's south shore: the largest pile on the mainland. The walk goes round the inlet's west end to that shore and back.",
+   "waypoints": [[46, 28], [40, 37], [41, 42], [48, 42], [41, 42], [40, 37]]
+  },
+  {
+   "name": "Grey's plains",
+   "towns": ["Grey"],
+   "why": "West of the western mountains and along the west coast: what walks east at a party by Yew stops there.",
+   "waypoints": [[10, 39], [7, 31], [12, 31], [17, 37]]
+  }
+ ]
+}

@@ -258,6 +258,14 @@ uv run python examples/fight_odds.py --monster dragon --fights 20 --levels 1,5,1
 
 `examples/tier_odds.py` does the same for every wandering monster at once, and shows beside each whether the spawn tiers let it meet a party of that level. It is how the tiers were set.
 
+**Where do the monsters go?** The game keeps a wandering monster until it dies, 32 at most, and each walks straight at the party until water or mountains stop it. `examples/monster_heat.py` plays the game's own spawning and stepping thousands of times, with the party all over the mainland, and counts where they end stuck: land monsters, pirates and other sea monsters apart.
+
+```
+uv run python examples/monster_heat.py --runs 20000 --picture heat.png
+```
+
+It prints Sosaria with the piles on it and saves the same as a picture. Autoplay 2.0's hunting circuits (`assets/data/hunting_circuits.json`) were drawn from it: the table at the end says how many stuck monsters each circuit's walk brings on screen.
+
 To see one of those fights instead of counting them, `examples/watch_fight.py` opens the window on it:
 
 ```
@@ -335,6 +343,7 @@ The examples, with their options under `--help`:
 | `examples/hello.py` | Writes on Sosaria, in lava |
 | `examples/fight_odds.py` | Fights the same battle many times and counts the wins |
 | `examples/tier_odds.py` | Pits young parties against 8 of every wandering monster, beside the spawn tiers |
+| `examples/monster_heat.py` | Counts where wandering monsters get stuck, and draws the heat map |
 | `examples/watch_fight.py` | Shows one such battle in the game's window |
 | `examples/explore_castle.py` | Explores the Castle of Death knowing only what it has seen |
 | `examples/watch_castle.py` | Shows that explorer at work, in the terminal or the game's window |
@@ -615,6 +624,7 @@ A shop's `x` and `y` must be the square where its merchant starts in the town's 
 | `assets/data/c64_font.json` | The C64's font: 96 `glyphs` of eight rows, `#` for ink |
 | `assets/data/lairware_intro.json` | `SGNT` draws Lord British's signature, a step at a time. `DEMO` is the little play under the title: 512 squares, then the 512 tiles to put on them, then the opening scene, 19 by 6. Its tile numbers are doubled. |
 | `assets/data/quest_tree.json`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. In development: the game doesn't play by them yet. |
+| `assets/data/hunting_circuits.json` | Autoplay 2.0's hunting circuits: closed walks by where monsters pile up, each a list of `waypoints` with a `name`, the `towns` near and `why`. Drawn from `examples/monster_heat.py`. |
 | `assets/fonts/` | Barlow Semi Condensed |
 
 The rest of the game's messages are in the code, beside what they belong to.

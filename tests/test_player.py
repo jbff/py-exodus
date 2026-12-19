@@ -100,24 +100,21 @@ def test_the_closed_ways_are_never_chosen():
 
 def test_an_order_carries_the_trees_starving_line_and_spare():
     t = tree.load()
-    raising, book = Errand("pay_raise", "alive", GULCH, 10, amount=1), everything()
-    order = order_for(raising, t.ways["pay_raise"], t, book)
-    assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0,
-                         places=book.spots("healer"))
+    raising = Errand("pay_raise", "alive", GULCH, 10, amount=1)
+    order = order_for(raising, t.ways["pay_raise"], t)
+    assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0)
     rations = Errand("grocer", "rations", GULCH, 10, amount=100)
-    assert order_for(rations, t.ways["grocer"], t, book).spare == t.needs["rations"].spare == 10
+    assert order_for(rations, t.ways["grocer"], t).spare == t.needs["rations"].spare == 10
     starving = next(e for e in t.emergencies if e.id == "starving")
     assert starving.off.at_least == t.starving and ("food", t.starving, "living") in [
         (a.need, a.at_least, a.who) for a in t.ways["rest"].pack
     ]
 
 
-def test_a_hunt_is_given_at_the_towns_gate_with_the_towns_the_book_knows():
-    """The other towns: those near share its ground (field_jobs.py)."""
-    t, book = tree.load(), everything()
-    hunt = Errand("hunt", "experience", Spot(0, 45, 18), 10)
-    order = order_for(hunt, t.ways["hunt"], t, book)
-    assert order.spot == Spot(0, 45, 18) and order.places == book.spots("town")
+def test_a_hunt_is_given_at_the_towns_gate():
+    t = tree.load()
+    order = order_for(Errand("hunt", "experience", Spot(0, 45, 18), 10), t.ways["hunt"], t)
+    assert order.spot == Spot(0, 45, 18)
     assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
 
 
