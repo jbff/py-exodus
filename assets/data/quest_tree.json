@@ -1,9 +1,15 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in quest_costs.json's prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (100 experience, one level). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death, \"fit\" the percent of a member's HP a party heals up to before it sets out to fight and once it was near death; a bar written with any of these names is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\", \"surmandum\" and \"appar_unem\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, and \"bribe\", what a guard takes (a locked-door trip may need one). A way's \"brings\" is what one outing brings of a counted need, where the game says it: \"chest_gold_spell\" and \"chest_gold_hand\", the gold a chest brings opened by the spell or by hand (entities/upkeep). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; a measure that names a map (in_map, off_map) names it as assets.MAP_NAME_TO_ID does; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in entities/upkeep.piece_prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (\"exp_a_level\", the experience a level takes). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death, \"fit\" the percent of a member's HP a party heals up to before it sets out to fight and once it was near death, \"fed\" the food each that ends starving, \"depths_level\" and \"depths_torches\" the level and the torches a trip into a dungeon's depths wants, \"top_torches\" the torches a trip to the top of a dungeon wants, \"ambrosia_food\" the food each a trip to Ambrosia wants, \"fountain_near\" the most steps a fountain is walked to; a bar written with any of these names is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\", \"surmandum\" and \"appar_unem\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, \"mark_level\", the one past which he raises nobody without the Mark of Kings, and \"bribe\", what a guard takes (a locked-door trip may need one). A way's \"brings\" is what one outing brings of a counted need, where the game says it: \"chest_gold_spell\" and \"chest_gold_hand\", the gold a chest brings opened by the spell or by hand (entities/upkeep). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
  "root": "win",
  "starving": 25,
  "near_death": 25,
  "fit": 70,
+ "fed": 50,
+ "depths_level": 9,
+ "depths_torches": 30,
+ "top_torches": 4,
+ "ambrosia_food": 150,
+ "fountain_near": 60,
  "needs": {
   "win": {"label": "the fall of Exodus", "sort": "earned", "test": ["done:win"], "ways": ["enter_castle"]},
   "kitted": {"label": "the best gear in use", "sort": "earned", "test": ["kitted"], "ways": ["ready"]},
@@ -14,7 +20,7 @@
   "level": {"label": "a higher level", "sort": "earned", "test": ["level", "top_level", "everyone"], "ways": ["see_lord_british"]},
   "risen": {"label": "the levels it has earned", "sort": "earned", "test": ["risen", 1, "all_but_one"], "ways": ["see_lord_british"]},
   "top_level": {"label": "the highest level", "sort": "earned", "test": ["level", "top_level", "everyone"], "ways": ["rise"]},
-  "experience": {"label": "experience", "sort": "earned", "test": ["rise_seen", 1, "any"], "counted": "exp", "piece": 100, "ways": ["raid", "hunt"]},
+  "experience": {"label": "experience", "sort": "earned", "test": ["rise_seen", 1, "any"], "counted": "exp", "piece": "exp_a_level", "ways": ["raid", "hunt"]},
   "held_back": {"label": "experience", "sort": "earned", "test": ["held_back", 1, "any"], "ways": ["hunt"]},
   "max_hp": {"label": "the strength for sea fights", "sort": "earned", "test": ["max_hp", 450, "living"], "ways": ["see_lord_british"]},
   "mark:kings": {"label": "the Mark of Kings", "sort": "earned", "test": ["mark:kings", 1, "everyone"], "ways": ["touch_kings"]},
@@ -56,13 +62,13 @@
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", "near_death", "living"], "ways": []},
   "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded", "starving"], "ways": []},
   "out_of_reach": {"label": "a party out of every shot's reach, where a rest may pass turns", "sort": "packed", "test": ["out_of_reach"], "ways": ["step_out"]},
-  "indoors": {"label": "a party off Sosaria, where the game ages it every 4th turn", "sort": "earned", "test": ["off_map:0"], "ways": []},
+  "indoors": {"label": "a party off Sosaria, where the game ages it every 4th turn", "sort": "earned", "test": ["off_map:SOSARIA"], "ways": []},
   "spare_weapons": {"label": "spare weapons to sell", "sort": "earned", "test": ["spares:weapons"], "ways": []},
   "spare_armour": {"label": "spare armour to sell", "sort": "earned", "test": ["spares:armour"], "ways": []},
   "sold_out": {"label": "no spare gear left", "sort": "earned", "test": ["sold_out"], "ways": []},
   "purse": {"label": "a member with a bribe in their own purse", "sort": "earned", "test": ["purse", "bribe", "any"], "ways": []},
-  "in_last_castle": {"label": "a party inside the Castle of Death", "sort": "earned", "test": ["in_map:2"], "ways": []},
-  "out_of_last_castle": {"label": "a party outside the Castle of Death", "sort": "earned", "test": ["off_map:2"], "ways": []},
+  "in_last_castle": {"label": "a party inside the Castle of Death", "sort": "earned", "test": ["in_map:EXODUS"], "ways": []},
+  "out_of_last_castle": {"label": "a party outside the Castle of Death", "sort": "earned", "test": ["off_map:EXODUS"], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
@@ -83,14 +89,14 @@
   },
   "raid": {
    "label": "Raiding a dungeon", "does": "raid", "cost": "raid", "spot": "dungeon",
-   "needs": [["level", 5, "all_but_one"]],
+   "needs": [["level", "mark_level", "all_but_one"]],
    "pack": [["alive"], ["torches"], ["hp", "fit", "living"], ["food"]],
    "yields": ["gold", "experience"]
   },
   "raid_short": {
    "label": "Raiding the top of a dungeon", "does": "raid", "cost": "raid_short", "spot": "dungeon",
-   "needs": [["level", 5, "all_but_one"]],
-   "pack": [["alive"], ["torches", 4], ["hp", "fit", "living"], ["food", 45, "living"]],
+   "needs": [["level", "mark_level", "all_but_one"]],
+   "pack": [["alive"], ["torches", "top_torches"], ["hp", "fit", "living"], ["food", 45, "living"]],
    "yields": ["gold", "experience"]
   },
   "sell_weapons": {
@@ -125,26 +131,26 @@
   },
   "touch_kings": {
    "label": "Going to the rod of Kings", "does": "touch", "cost": "mark", "spot": "rod:kings", "knows": ["mark_kings"],
-   "needs": [["armed"], ["armoured"], ["level", 5, "all_but_one"]],
+   "needs": [["armed"], ["armoured"], ["level", "mark_level", "all_but_one"]],
    "pack": [["alive"], ["torches"], ["food"]],
    "yields": ["mark:kings"]
   },
   "touch_fire": {
    "label": "Going to the rod of Fire", "does": "touch", "cost": "mark", "spot": "rod:fire", "knows": ["marks_dungeons"],
-   "needs": [["mark:kings"], ["level", 9, "living"]],
-   "pack": [["alive"], ["torches", 30], ["hp"], ["healers_mp"], ["food"]],
+   "needs": [["mark:kings"], ["level", "depths_level", "living"]],
+   "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["mark:fire"]
   },
   "touch_force": {
    "label": "Going to the rod of Force", "does": "touch", "cost": "mark", "spot": "rod:force", "knows": ["marks_dungeons"],
-   "needs": [["mark:kings"], ["level", 9, "living"]],
-   "pack": [["alive"], ["torches", 30], ["hp"], ["healers_mp"], ["food"]],
+   "needs": [["mark:kings"], ["level", "depths_level", "living"]],
+   "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["mark:force"]
   },
   "touch_snake": {
    "label": "Going to the rod of the Snake", "does": "touch", "cost": "mark", "spot": "rod:snake", "knows": ["marks_dungeons"],
-   "needs": [["mark:kings"], ["level", 9, "living"], ["ship"]],
-   "pack": [["alive"], ["torches", 30], ["hp"], ["healers_mp"], ["food"]],
+   "needs": [["mark:kings"], ["level", "depths_level", "living"], ["ship"]],
+   "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["mark:snake"]
   },
   "dig": {
@@ -156,24 +162,24 @@
   "ambrosia_cards": {
    "label": "Searching Ambrosia's shrines", "does": "ambrosia", "cost": "ambrosia", "spot": "whirlpool", "knows": ["ambrosia", "whirlpool", "shrines", "search"],
    "needs": [["mark:kings"], ["max_hp"], ["ship"]],
-   "pack": [["alive"], ["keys"], ["food", 150, "living"]],
+   "pack": [["alive"], ["keys"], ["food", "ambrosia_food", "living"]],
    "yields": ["card:love", "card:sol", "card:moons", "card:death"]
   },
   "ambrosia_stats": {
    "label": "Giving gold at Ambrosia's shrines", "does": "ambrosia", "cost": "ambrosia", "spot": "whirlpool", "knows": ["ambrosia", "whirlpool", "shrines", "search"],
    "needs": [["mark:kings"], ["max_hp"], ["ship"]],
-   "pack": [["alive"], ["gold", 4500], ["keys"], ["food", 150, "living"]],
+   "pack": [["alive"], ["gold", 4500], ["keys"], ["food", "ambrosia_food", "living"]],
    "yields": ["stats", "card:love", "card:sol", "card:moons", "card:death"]
   },
   "capture": {
    "label": "Capturing a ship", "does": "capture", "cost": "capture",
-   "needs": [["level", 5, "all_but_one"]],
+   "needs": [["level", "mark_level", "all_but_one"]],
    "pack": [["alive"]],
    "yields": ["ship"]
   },
   "capture_hurt": {
    "label": "Capturing a ship though someone is dead", "does": "capture", "cost": "capture",
-   "needs": [["level", 5, "all_but_one"]],
+   "needs": [["level", "mark_level", "all_but_one"]],
    "yields": ["passage"]
   },
   "set_out": {
@@ -184,7 +190,7 @@
   },
   "enter_castle": {
    "label": "Entering the Castle of Death", "does": "enter_castle", "cost": "castle", "spot": "castle", "knows": ["insert", "card_order"],
-   "needs": [["kitted"], ["risen"], ["armed"], ["armoured"], ["outfitted:weapons"], ["outfitted:armour"], ["level", 5, "all_but_one"], ["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["at_castle"]],
+   "needs": [["kitted"], ["risen"], ["armed"], ["armoured"], ["outfitted:weapons"], ["outfitted:armour"], ["level", "mark_level", "all_but_one"], ["mark:kings"], ["exotics"], ["mark:fire"], ["mark:force"], ["mark:snake"], ["stats"], ["top_level"], ["card:love"], ["card:sol"], ["card:moons"], ["card:death"], ["at_castle"]],
    "pack": [["hp"], ["mp_pct"]],
    "yields": ["win"]
   },
@@ -194,7 +200,7 @@
   },
   "talk_locked": {
    "label": "Talking to those behind locked doors", "does": "talk", "cost": "talk", "spot": "locked",
-   "needs": [["level", 5, "all_but_two"]],
+   "needs": [["level", "mark_level", "all_but_two"]],
    "pack": [["gold", "bribe"], ["keys", 2]],
    "yields": ["learn"]
   },
@@ -210,7 +216,7 @@
   },
   "ask_lord_british": {
    "label": "Asking Lord British", "does": "see_lord_british", "cost": "town", "spot": "unasked",
-   "needs": [["level", 5, "any"], ["held_back"]],
+   "needs": [["level", "mark_level", "any"], ["held_back"]],
    "yields": ["learn"]
   },
   "pray": {
@@ -231,13 +237,13 @@
   "search_dungeon": {
    "label": "Searching a dungeon", "does": "search_dungeon", "cost": "search_dungeon", "spot": "unsearched",
    "needs": [["level", 3, "all_but_two"]],
-   "pack": [["alive"], ["torches", 4], ["food"]],
+   "pack": [["alive"], ["torches", "top_torches"], ["food"]],
    "yields": ["learn", "gold", "experience"]
   },
   "search_depths": {
    "label": "Searching the depths of a dungeon", "does": "search_dungeon", "cost": "mark", "spot": "undelved",
-   "needs": [["level", 9, "living"]],
-   "pack": [["alive"], ["torches", 30], ["hp"], ["healers_mp"], ["food"]],
+   "needs": [["level", "depths_level", "living"]],
+   "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["learn", "gold", "experience"]
   },
   "dawn_wizard": {
@@ -247,7 +253,7 @@
    "yields": ["learn"]
   },
   "fountain": {
-   "label": "Walking to the fountain", "does": "drink", "cost": "fountain", "spot": "fountain:heal", "near": 60,
+   "label": "Walking to the fountain", "does": "drink", "cost": "fountain", "spot": "fountain:heal", "near": "fountain_near",
    "needs": [["dungeon_open"], ["shared"]],
    "pack": [["torches", 1]],
    "yields": ["hp"]
@@ -293,7 +299,7 @@
    "yields": ["hp"]
   },
   "cure_fountain": {
-   "label": "Walking to the curing fountain", "does": "drink", "cost": "fountain", "spot": "fountain:cure", "near": 60,
+   "label": "Walking to the curing fountain", "does": "drink", "cost": "fountain", "spot": "fountain:cure", "near": "fountain_near",
    "needs": [["dungeon_open"]],
    "pack": [["torches", 1]],
    "yields": ["cured"]
@@ -412,8 +418,8 @@
   {"id": "shut_in", "label": "to get out", "state": "Shut in", "short": "Way out", "signal": "shut_in", "ways": ["wait", "bribe", "fight"]},
   {"id": "poisoned", "label": "to stop the poison", "state": "Poisoned", "short": "Cure", "needs": [["out_of_last_castle"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_in_castle", "label": "to stop the poison", "state": "Poisoned", "short": "Cure", "needs": [["in_last_castle"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
-  {"id": "starving", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["out_of_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food"},
-  {"id": "starving_in_castle", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["in_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", 50, "living"], "need": "food", "ways": ["share_food"]},
+  {"id": "starving", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["out_of_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", "fed", "living"], "need": "food"},
+  {"id": "starving_in_castle", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["in_last_castle"]], "off": ["food", "starving", "living"], "fill": ["food", "fed", "living"], "need": "food", "ways": ["share_food"]},
   {"id": "dying", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["out_of_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", "fit", "living"], "need": "hp"},
   {"id": "dying_in_castle", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["in_last_castle"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", "fit", "living"], "need": "hp", "ways": ["cast_heal", "rest_heal_town"]},
   {"id": "no_light", "label": "to get out of the dark", "state": "In the dark", "short": "Light", "signal": "dark", "ways": ["leave"]},

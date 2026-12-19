@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.constants import Spell
 from py_exodus.hands.shops import hurt
@@ -20,11 +21,9 @@ from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, sho
 from py_exodus.world.shots import SURFACE_MOST
 from tests.quest_helpers import discovery_book, everyone, outcome, play, view
 
-YEW = 4
-FAWN = 7
-AMBROSIA = 13
-PERINIAN = 14  # has rods of Kings on its first level
-FIRES = 17  # has a rod of Fire, and a healing fountain on its second level
+#: PERINIAN has rods of Kings on its first level; FIRE a rod of Fire, and a
+#: healing fountain on its second level.
+YEW, DEVIL, AMBROSIA, PERINIAN, FIRE = (MAP_NAME_TO_ID[name] for name in ("YEW", "DEVIL", "AMBROSIA", "PERINIAN", "FIRE"))
 
 
 @pytest.fixture(scope="module")
@@ -101,7 +100,7 @@ def test_a_near_fountain_beats_the_healer(p, t, c):
             book.learn(fact)
         book.add("town", Spot(0, 34, 16))
         book.add("healer", Spot(YEW, 48, 10))
-        book.add("rod:fire", Spot(FIRES, 5, 14, 7))
+        book.add("rod:fire", Spot(FIRE, 5, 14, 7))
         for s in fountains:
             book.add("fountain:heal", s)
         q = Planner(t, c)
@@ -109,9 +108,9 @@ def test_a_near_fountain_beats_the_healer(p, t, c):
         assert ways(q) == ["touch_fire", e.way]
         return e
 
-    hurt = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, gold=1000, at=Spot(FIRES, 13, 5, 1))
+    hurt = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, gold=1000, at=Spot(FIRE, 13, 5, 1))
     hurt = replace(everyone(hurt, exotics=True), cards=frozenset(CARDS))
-    near, far = Spot(FIRES, 8, 10, 1), Spot(FIRES, 1, 1, 4)
+    near, far = Spot(FIRE, 8, 10, 1), Spot(FIRE, 1, 1, 4)
     assert (choice(near).way, choice(near).spot) == ("fountain", near)  # 10 steps
     assert choice().way in ("rest", "pay_heal")  # none known
     assert choice(far).way in ("rest", "pay_heal")  # 76 steps, where 60 is near
@@ -161,7 +160,7 @@ def test_a_death_overseas_can_come_home(p):
     book.add("town", Spot(0, 18, 31))
     book.add("town", Spot(0, 34, 16))
     book.add("healer", Spot(YEW, 48, 10))
-    e = p.now(view(dead=(1,), gold=500, at=Spot(FAWN, 42, 33)), book)
+    e = p.now(view(dead=(1,), gold=500, at=Spot(DEVIL, 42, 33)), book)
     assert (e.way, e.spot.map_id, e.out) == ("pay_raise", YEW, True)
 
 
@@ -814,7 +813,7 @@ def test_a_party_with_nothing_left_to_find_out_has_the_last_resort(t, c):
 
 def hurt_by_a_fountain():
     """On the way to the Mark of Fire, four steps from a fountain."""
-    v = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, at=Spot(FIRES, 13, 9, 1))
+    v = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, at=Spot(FIRE, 13, 9, 1))
     return replace(everyone(v, exotics=True), cards=frozenset(CARDS))
 
 
@@ -1100,11 +1099,11 @@ def test_steps_counted_on_an_errand_that_waits_cannot_hold_the_party_up(t, c, fu
 
 
 def test_a_way_out_that_failed_is_open_again_once_the_party_has_moved(p, full):
-    dark = view(signals=frozenset({"dark"}), at=Spot(FIRES, 3, 3, 4))
+    dark = view(signals=frozenset({"dark"}), at=Spot(FIRE, 3, 3, 4))
     assert p.now(dark, full).way == "leave"
     p.over("failed", dark, full, 10)
     assert p.now(dark, full).emergency is None  # not offered again on the spot
-    for at in (Spot(FIRES, 3, 3, 3), Spot(FIRES + 1, 3, 3, 4)):
+    for at in (Spot(FIRE, 3, 3, 3), Spot(FIRE + 1, 3, 3, 4)):
         p.errands.clear()
         e = p.now(replace(dark, at=at), full)
         assert (e.way, e.emergency) == ("leave", "no_light")

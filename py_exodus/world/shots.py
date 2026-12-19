@@ -11,7 +11,7 @@ surface, one of ``SURFACE_HITS``.
 from __future__ import annotations
 
 from py_exodus.constants import VIEWPORT_TILES
-from py_exodus.world.chests import c64_bomb
+from py_exodus.world.chests import ROLLS, c64_bomb
 
 # LairWare map values 0x3C and 0x74 (UltimaMisc.c:1224, 1242).
 SHOOTERS = ("pirate", "dragon")
@@ -20,7 +20,6 @@ BLOCKERS = ("mountains", "wall", "blank")
 SHOT_RANGE = 3  # squares a shot flies
 #: Squares each way of the party: a shooter fires only from the 11x11 screen.
 SHOT_VIEW = VIEWPORT_TILES // 2
-ROLLS = 256  # a roll of 0-255
 #: Rolls of ``ROLLS`` on which a shooter fires: half its turns.
 FIRES = 128
 #: What a hit takes from each living member, one for each roll (8 to 85).

@@ -5,6 +5,8 @@ import builtins
 from typing import Any
 
 from py_exodus.constants import (
+    EXP_A_LEVEL,
+    MARK_LEVEL,
     MOST_GOLD,
     TOP_LEVEL,
     ArmorType,
@@ -344,11 +346,11 @@ class Character(metaclass=CharacterMeta):
         when Exodus falls (user ruling 2026-11-25)."""
         # The port keeps LW's max-HP level as ``level`` (max HP = level * 100 + 50).
         hp_level = int(self.level)
-        if self.exp // 100 < hp_level:
+        if self.exp // EXP_A_LEVEL < hp_level:
             return "experience"
         if hp_level >= TOP_LEVEL:
             return "no_more"
-        if hp_level > 4 and (not self.marks or self.marks[0] == 0):
+        if hp_level >= MARK_LEVEL and (not self.marks or self.marks[0] == 0):
             return "mark"
         return None
 

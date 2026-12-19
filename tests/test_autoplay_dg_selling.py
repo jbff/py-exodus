@@ -16,6 +16,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch
 from py_exodus.autoplay import controller as controller_mod
 from py_exodus.autoplay.controller import AutoPlayController
@@ -26,7 +27,7 @@ from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.state_machine import StateMachine
 from py_exodus.world import portal_entry
 
-DG = 10
+DG = MAP_NAME_TO_ID["DEATH"]
 WEP_STAND, ARM_STAND = (16, 11), (16, 52)
 
 

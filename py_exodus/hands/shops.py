@@ -6,10 +6,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from py_exodus.entities.gear import SMITH_GEAR, SMITH_KINDS
 from py_exodus.entities.upkeep import CURE, HEAL, POISON, RAISE, RECALL, guild_lots, healer_prices
 from py_exodus.hands.answers import Do, Failed
 from py_exodus.hands.chart import Chart
-from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.eyes import Member, Sight, letter
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Order, Walk, attempt, enter
 from py_exodus.hands.route import find
@@ -33,10 +34,10 @@ SUPPLIES = {
 
 @dataclass(frozen=True)
 class Smith:
-    """A smith's kind of gear: the pieces dealt in, by their letters, and how
-    a member comes to use one, or hands one on."""
+    """A smith's kind of gear: the pieces dealt in, by their letters
+    (entities/gear.py), and how a member comes to use one, or hands one on."""
 
-    deals_in: str  # piece "b" every class may use
+    deals_in: str
     key: str  # the command to use another piece, and its two questions
     who: str
     which: str
@@ -48,15 +49,21 @@ class Smith:
 
 
 SMITHS = {
-    "weapons": Smith(
-        "bcdefgh", "r", "ready:member", "ready:weapon", "w", "hand:weapon",
-        lambda m: m.weapon, lambda m: m.weapons, lambda m: m.may_ready,
-    ),
-    "armour": Smith(
-        "bcde", "w", "wear:member", "wear:armour", "a", "hand:armour",
-        lambda m: m.armour, lambda m: m.armours, lambda m: m.may_wear,
-    ),
-}
+    kind: Smith("".join(sorted(letter(SMITH_GEAR[kind].pieces, piece) for piece in SMITH_GEAR[kind].sold)), *how)
+    for kind, how in zip(
+        SMITH_KINDS,
+        (
+            (
+                "r", "ready:member", "ready:weapon", "w", "hand:weapon",
+                lambda m: m.weapon, lambda m: m.weapons, lambda m: m.may_ready,
+            ),
+            (
+                "w", "wear:member", "wear:armour", "a", "hand:armour",
+                lambda m: m.armour, lambda m: m.armours, lambda m: m.may_wear,
+            ),
+        ),
+    )
+}  # fmt: skip
 
 
 @dataclass(frozen=True)

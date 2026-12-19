@@ -12,6 +12,7 @@ from typing import Callable, NamedTuple
 
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import Book
 from py_exodus.quest.planner import REST_GOLD, REST_STEPS, REST_TIMES, Errand, Planner
@@ -19,7 +20,7 @@ from py_exodus.quest.view import CARDS, MARKS, Spot, View
 from tests.quest_helpers import discovery_book, everyone, outcome, view
 
 ERRANDS = 200
-FIRES = 17
+FIRE = MAP_NAME_TO_ID["FIRE"]
 MEAL = 20  # steps in the open on which a member eats 1 food
 RAIDS = ("raid", "raid_short")
 DUNGEON_WAYS = {*RAIDS, "search_dungeon", "search_depths", "touch_kings", "touch_fire", "touch_force", "touch_snake"}
@@ -456,7 +457,7 @@ def test_no_light_and_something_worse(p, full, well, trouble):
 
 def test_out_of_the_dark_first_whatever_rests(p, full):
     """Every other way of every need has failed on this very square."""
-    dark = replace(novice(torches=0, at=Spot(FIRES, 1, 1, 3)), signals=frozenset({"dark"}))
+    dark = replace(novice(torches=0, at=Spot(FIRE, 1, 1, 3)), signals=frozenset({"dark"}))
     p.now(dark, full)
     for way in p.tree.ways.values():
         for spot in full.spots(way.spot) if way.spot else ():

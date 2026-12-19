@@ -35,6 +35,7 @@ _HARMLESS = frozenset({"whirlpool", "horse", "jester"})
 _STATUS = {Status.GOOD: "good", Status.POISONED: "poisoned", Status.DEAD: "dead", Status.ASHES: "ashes"}
 
 _PLACES: dict[type, Place] = {OverworldScreen: "surface", TownScreen: "town", DungeonScreen: "dungeon"}
+MAPS = tuple(_PLACES.values())  # the places that are maps
 _REACH = VIEWPORT_TILES // 2  # squares drawn each way from the party
 
 

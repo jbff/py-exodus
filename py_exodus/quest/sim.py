@@ -41,7 +41,7 @@ from py_exodus.entities.party import Party
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
-from py_exodus.quest.from_game import better, stats_short, view_of
+from py_exodus.quest.from_game import MARK_SLOTS, better, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
@@ -65,7 +65,6 @@ LEVELS = DungeonMap.levels
 #: How deep a raid goes, by band: where the party is when it is interrupted.
 RAIDED = (0, 1, 3, 7)
 REGION = 16  # squares across each part of Sosaria the party looks over
-MARK_SLOTS = ("kings", "fire", "snake", "force")  # as in Character.marks
 
 Steps = Iterator[int]  # an outing under way: steps gone by; it returns how it ended
 

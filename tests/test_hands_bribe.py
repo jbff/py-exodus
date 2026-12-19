@@ -15,7 +15,7 @@ from tests.test_hands_shops import golds, ordered, run_loading
 
 #: The room's doorway is in the west, and leads nowhere but out.
 DOORWAY, PARTY, INSIDE = (45, 32), (46, 32), (47, 32)
-BRIBE = ["o", *"bribe", "return"]
+BRIBE_KEYS = ["o", *"bribe", "return"]
 
 
 @pytest.fixture(scope="module")
@@ -69,7 +69,7 @@ def left(play):
 def test_bribed_he_leaves_and_the_party_gets_out(play, full):
     shut_in(play, ("guard", DOORWAY, "FOLLOW_AVATAR"), ("lord_british", (32, 14), "FIXED"))
     hands = ordered(full, bribe())
-    assert run(play, hands) == (Done(), [*BRIBE, "1", "left"])
+    assert run(play, hands) == (Done(), [*BRIBE_KEYS, "1", "left"])
     assert left(play) == [(32, 14)] and golds(play) == [900, 0, 0, 0]
     hands.give(Order("see_lord_british", "level", SPOT))
     assert run(play, hands)[0] == Done() and levels(play) == [2, 2, 2, 2]
@@ -80,14 +80,14 @@ def test_the_first_who_lives_and_has_the_gold_pays(play, full):
     purses(play, 500, 99, 100, 300)
     first = play.party.members[0]
     first.character.status, first.hp = Status.DEAD, 0
-    assert run(play, ordered(full, bribe())) == (Done(), [*BRIBE, "3", "left"])
+    assert run(play, ordered(full, bribe())) == (Done(), [*BRIBE_KEYS, "3", "left"])
     assert golds(play) == [500, 99, 0, 300]
 
 
 def test_gold_split_four_ways(play, full):
     shut_in(play, ("guard", DOORWAY, "FIXED"))
     purses(play, 30, 30, 30, 10)
-    assert run(play, ordered(full, bribe())) == (Done(), ["j", "1", *BRIBE, "1", "left"])
+    assert run(play, ordered(full, bribe())) == (Done(), ["j", "1", *BRIBE_KEYS, "1", "left"])
     assert play.party.gold == 0
 
 
@@ -101,7 +101,7 @@ def test_one_who_hunts_the_party(play, full):
     def watch(_):
         fights.append(look(play.sm).place == "fight")
 
-    assert run(play, ordered(full, bribe()), watch) == (Done(), [*BRIBE, "1", "left"])
+    assert run(play, ordered(full, bribe()), watch) == (Done(), [*BRIBE_KEYS, "1", "left"])
     assert not any(fights) and left(play) == []
 
 
@@ -129,7 +129,7 @@ def test_nor_a_guard_who_is_not_beside_the_party(play, full):
 def test_of_two_guards_the_one_in_the_doorway(play, full, spot, beyond):
     """Also with another behind him; and on the way out of the castle."""
     shut_in(play, ("guard", INSIDE, "FIXED"), ("guard", DOORWAY, "FIXED"), *beyond)
-    assert run(play, ordered(full, bribe(spot))) == (Done(), [*BRIBE, "1", "left"])
+    assert run(play, ordered(full, bribe(spot))) == (Done(), [*BRIBE_KEYS, "1", "left"])
     assert left(play) == [INSIDE, *(square for _, square, _ in beyond)]
 
 
@@ -141,7 +141,7 @@ def test_the_one_whose_way_is_open_now(play, full):
     shut_in(play, ("guard", west, "FIXED"), ("guard", east, "FIXED"), *crowd, at=(45, 37))
     for y in (36, 38):
         play.screen.game_map.set_tile(45, y, play.asset_mgr.tile_defs_by_name["wall"])
-    assert run(play, ordered(full, bribe(Spot(BRITISH, 42, 37)))) == (Done(), [*BRIBE, "1", "right"])
+    assert run(play, ordered(full, bribe(Spot(BRITISH, 42, 37)))) == (Done(), [*BRIBE_KEYS, "1", "right"])
     assert west in left(play) and east not in left(play)
 
 
@@ -193,7 +193,7 @@ def test_he_takes_the_gold_and_stays(play, full, monkeypatch, gold):
     shut_in(play, ("guard", DOORWAY, "FIXED"))
     purses(play, *gold)
     end, keys = run(play, ordered(full, bribe()))
-    assert end == Failed("refused") and keys == [*BRIBE, "1", "left", *BRIBE, "2", "left"]
+    assert end == Failed("refused") and keys == [*BRIBE_KEYS, "1", "left", *BRIBE_KEYS, "2", "left"]
     assert play.party.gold == sum(gold) - 200
 
 

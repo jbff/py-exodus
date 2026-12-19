@@ -27,7 +27,7 @@ from typing import Any
 from py_exodus.assets import AssetManager
 from py_exodus.hands.answers import Answer, Done, Failed, Press, Wait
 from py_exodus.hands.chart import Chart
-from py_exodus.hands.eyes import Sight, look
+from py_exodus.hands.eyes import MAPS, Sight, look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.player.orders import opened, order_for
@@ -43,7 +43,6 @@ PASSING = (
     Failed("in the way"),
     Failed("no headway"),
 )  # what may be gone at the next try
-MAPS = ("surface", "town", "dungeon")  # where the planner is asked
 
 
 @dataclass(frozen=True)
@@ -55,7 +54,7 @@ class Choice:
     need: str
     spot: Spot | None
     why: str  # the planner's sentence
-    result: str  # "done", "dropped" (by the planner), or "failed: " and why
+    result: str  # "done", "dropped" (by the planner), "dropped: another place", or "failed: " and why
     keys: int
     view: dict  # the party as the planner saw it then
 
@@ -135,7 +134,7 @@ class Player:
             return
         out = next((o for o in self._outs if o.errand is errand), None)
         if out and out.map_id != sight.map_id:  # its memory is of another place
-            self._drop(out, "dropped")
+            self._drop(out, "dropped: another place")
             out = None
         if out is None:
             way = self.planner.tree.ways[errand.way]

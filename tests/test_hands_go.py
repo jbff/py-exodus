@@ -4,7 +4,8 @@ import random
 
 import pytest
 
-from py_exodus.constants import Status, Transport
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import SOSARIA, Status, Transport
 from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.command import Command
@@ -17,7 +18,7 @@ from py_exodus.ui.renderer import can_move_to
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
-SOSARIA, BRITISH, BRITAIN, YEW, MOON, MONTOR, GULCH = 0, 1, 3, 4, 5, 8, 10
+BRITISH, BRITAIN, YEW, MOON, MONTOR, GULCH = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "LCB", "YEW", "MOON", "MONTOR_E", "DEATH"))
 #: Lord British's castle has a corridor two wide, columns 12 and 13, with no
 #: other way from one end to the other.
 SOUTH, NORTH = (12, 36), (12, 25)

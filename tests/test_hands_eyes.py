@@ -6,6 +6,7 @@ import random
 import pygame
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import ArmorType, Direction, Profession, Status, Transport, WeaponType
 from py_exodus.hands.eyes import look
 from py_exodus.hands.keyboard import press
@@ -18,7 +19,7 @@ from py_exodus.state_machine import StateMachine
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
-BRITISH, EXODUS, MOON, GREY, DEVIL, DEATH_GULCH, DAWN = 1, 2, 5, 6, 7, 10, 11
+BRITISH, EXODUS, MOON, GREY, DEVIL, DEATH_GULCH, DAWN = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "EXODUS", "MOON", "GREY", "DEVIL", "DEATH", "DAWN"))
 OPEN = ("grass", "brush", "floor")
 
 

@@ -5,6 +5,7 @@ import random
 
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Status, Transport
 from py_exodus.entities.character import Character
 from py_exodus.hands.answers import Done, Failed, Press, Wait
@@ -24,7 +25,7 @@ from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 from tests.test_hands_go import monsters
 
-BRITISH, BRITAIN = 1, 3
+BRITISH, BRITAIN = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "LCB"))
 GATE = (45, 18)
 SPOT = Spot(BRITISH, 32, 15)  # south of him
 

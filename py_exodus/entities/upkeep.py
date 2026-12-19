@@ -98,9 +98,9 @@ def rations_to_buy(wanted: int, held: int, living: int) -> int:
 def _booty() -> float:
     """A chest's gold as the game rolls it (world/chests.booty_gold), on
     average over its rolls."""
-    from py_exodus.world.chests import booty_gold
+    from py_exodus.world.chests import ROLLS, booty_gold
 
-    rolls = range(256)
+    rolls = range(ROLLS)
     return sum(booty_gold(r) for r in rolls) / len(rolls)
 
 
@@ -116,8 +116,8 @@ def chest_gold_hand() -> int:
     """The gold a chest opened by hand brings, expected: its booty, less
     what a bomb leaves none of (world/chests.py's trap odds). The dodge is
     not counted."""
-    from py_exodus.world.chests import BOMB, TRAPPED, trap_kind
+    from py_exodus.world.chests import BOMB, ROLLS, TRAPPED, trap_kind
 
-    rolls = range(256)
+    rolls = range(ROLLS)
     bombs = sum(trap_kind(a, b) == BOMB for a in rolls for b in rolls) / len(rolls) ** 2
     return round(_booty() * (1 - bombs / TRAPPED))

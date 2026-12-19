@@ -12,10 +12,8 @@ from py_exodus.constants import (
     WeaponType,
 )
 from py_exodus.entities.gear import (
-    BEST_ARMORS,
-    BEST_WEAPONS,
-    SMITHS_ARMORS,
-    SMITHS_WEAPONS,
+    SMITH_GEAR,
+    SMITH_KINDS,
     can_ready,
     can_wear,
     smith_prices,
@@ -33,7 +31,7 @@ from py_exodus.world.shots import SURFACE_MOST
 
 # Card and mark slots in a Character, in the game's own order.
 _CARD_SLOTS = ("death", "sol", "moons", "love")  # cards[0..3]
-_MARK_SLOTS = ("kings", "fire", "snake", "force")  # marks[0..3]
+MARK_SLOTS = ("kings", "fire", "snake", "force")  # marks[0..3]
 
 _MELEE = (Profession.FIGHTER, Profession.BARBARIAN, Profession.PALADIN, Profession.RANGER)
 _DEX_SECOND = (Profession.THIEF, Profession.LARK)
@@ -93,18 +91,15 @@ def _member(c: Any) -> Member:
         can_raise=_can(c, Spell.SURMANDUM),
         can_open=_can(c, Spell.APPAR_UNEM),
         bomb_proof=not c.is_disabled() and int(c.hp) > SURFACE_MOST,
-        marks=frozenset(n for n, v in zip(_MARK_SLOTS, c.marks) if v),
+        marks=frozenset(n for n, v in zip(MARK_SLOTS, c.marks) if v),
         exotics=exotics,
         stats_short=sum(stats_short(c).values()),
     )
 
 
-#: By smith: the pieces, the best first; those the smith deals in; who may use
-#: one; and where a Character has the one in use and the others.
-_GEAR = {
-    "weapons": (BEST_WEAPONS, SMITHS_WEAPONS, can_ready, "weapon", "weapons"),
-    "armour": (BEST_ARMORS, SMITHS_ARMORS, can_wear, "armor", "armors"),
-}
+#: By smith: who may use a piece, and where a Character has the one in use
+#: and the others.
+_HELD = dict(zip(SMITH_KINDS, ((can_ready, "weapon", "weapons"), (can_wear, "armor", "armors"))))
 
 
 def _gear(living: list[Any], smith: str, gold: int) -> tuple[bool, bool, bool]:
@@ -112,7 +107,7 @@ def _gear(living: list[Any], smith: str, gold: int) -> tuple[bool, bool, bool]:
     buy something that is left once they do, and whether ``gold`` buys one
     of them a better piece from him. Each takes the best they carry, and
     then a piece goes to whoever it helps most."""
-    ranking, deals_in, may_use, used, pack = _GEAR[smith]
+    ranking, deals_in, (may_use, used, pack) = SMITH_GEAR[smith].best, SMITH_GEAR[smith].sold, _HELD[smith]
     bare = type(ranking[0]).NONE
     rank = [*ranking, bare].index
     best, loose = [], []  # each one's piece, and all the others
@@ -139,7 +134,7 @@ def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[i
     """What ``gold`` buys from the smith, for whom of the living (an index)
     and which piece: the best that betters what one has (``best``), for the
     one with the worst. None: it buys nobody anything better."""
-    ranking, _, may_use, _, _ = _GEAR[smith]
+    ranking, may_use = SMITH_GEAR[smith].best, _HELD[smith][0]
     rank, prices = [*ranking, type(ranking[0]).NONE].index, smith_prices(smith)
     members = {i: ({p for p in prices if may_use(c.profession, p)}, own) for i, (c, own) in enumerate(zip(living, best))}
     return to_buy(rank, prices, members, gold)
@@ -152,7 +147,7 @@ def view_of(
     members = tuple(party.members)
     seen = tuple(_member(m) for m in members)
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
-    gear = {smith: _gear(living, smith, gold) for smith in _GEAR}
+    gear = {smith: _gear(living, smith, gold) for smith in SMITH_KINDS}
     return View(
         members=seen,
         gold=int(party.gold),

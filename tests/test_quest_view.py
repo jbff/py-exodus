@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch
 from py_exodus.constants import ArmorType, Status, Transport, WeaponType
 from py_exodus.entities.character import Character
@@ -236,10 +237,11 @@ def test_exotics_needs_both_weapon_and_armour_readied_or_in_the_pack():
 
 
 def test_where_the_party_is_by_map():
-    v = view(at=Spot(5, 1, 1))
-    assert measure(v, Test("in_map:5")) and not measure(v, Test("off_map:5"))
-    assert measure(v, Test("off_map:6")) and not measure(v, Test("in_map:6"))
-    for bad in ("in_map:five", "in_map:", "in_map"):
+    """A map by its name, as assets.MAP_NAME_TO_ID has it."""
+    v = view(at=Spot(MAP_NAME_TO_ID["MOON"], 1, 1))
+    assert measure(v, Test("in_map:MOON")) and not measure(v, Test("off_map:MOON"))
+    assert measure(v, Test("off_map:GREY")) and not measure(v, Test("in_map:GREY"))
+    for bad in ("in_map:five", "in_map:5", "in_map:", "in_map"):
         with pytest.raises(KeyError):
             measure(v, Test(bad))
 

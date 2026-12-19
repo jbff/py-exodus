@@ -88,11 +88,11 @@ def _buy_gear(order: Order, sight: Sight, chart: Chart) -> Next:
     better = _use_best(order, bare, order.shop)
     if better:
         return better
-    price = prices(order.shop)["b"]
+    piece, price = min(prices(order.shop).items(), key=lambda sold: sold[1])  # one every class may use
     if _gold(sight) < price:
         return Failed("no gold")
     wearer = min(bare)
-    asked = ("shop:list", "n"), ("shop:buy_sell", "b"), ("shop:item", "b")
+    asked = ("shop:list", "n"), ("shop:buy_sell", "b"), ("shop:item", piece)
     return visit(order, sight, chart, wearer, price, asked, f"{order.shop} for {wearer}")
 
 

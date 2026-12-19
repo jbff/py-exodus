@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from py_exodus.entities.party import Party, PartyMember
 
 
+ROLLS = 256  # the game's roll of a byte, 0-255
+
+
 class ChestNotFound(Exception):
     """Raised when a Get (G) finds no chest where it looked; callers log "NOT HERE!"."""
 
@@ -111,7 +114,7 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     if lines is None:
         lines = ChestOpenResult()
     # GetChestBooty's Creak dropped (user ruling 2026-12-01).
-    gold = booty_gold(random.randrange(256))
+    gold = booty_gold(random.randrange(ROLLS))
     if member.gold + gold > 9999:
         cue(sfx.ERROR)  # AddGold overflowing, UltimaMain.c:1695-1698
     member.gold = max(0, min(9999, member.gold + gold))
@@ -144,18 +147,18 @@ def trap_kind(a: int, b: int) -> int:
 
 def _chest_item_drops(member: PartyMember) -> list[str]:
     """LairWare GetChestBooty's item rolls (UltimaMain.c:1702-1726)."""
-    if random.randrange(256) > 63:
+    if random.randrange(ROLLS) > 63:
         return []
-    wpn = random.randrange(256)
+    wpn = random.randrange(ROLLS)
     if wpn < 128:
-        wpn = (random.randrange(256) & wpn) & 0x07
+        wpn = (random.randrange(ROLLS) & wpn) & 0x07
         if wpn != 0:
             weapon = special_commands.WEAPON_ORDER[wpn]
             special_commands.add_item(member.weapons, weapon, getattr(member, "weapon", None))
             return [f"AND A {weapon_name(weapon)}"]  # C64 $5C78
-    arm = random.randrange(256)
+    arm = random.randrange(ROLLS)
     if arm < 128:
-        arm = (random.randrange(256) & arm) & 0x03
+        arm = (random.randrange(ROLLS) & arm) & 0x03
         if arm != 0:
             armor = special_commands.ARMOR_ORDER[arm]
             special_commands.add_item(member.armors, armor, getattr(member, "armor", None))
@@ -188,7 +191,7 @@ def steal_disarm_fails(member: Any) -> bool:
     """The C64 $7425 check: the trap goes off unless ``rand < factor``
     (``CMP $53; BCS`` fails). A 25-DEX Thief dodges 154 in 256, a 25-DEX
     Fighter 25 in 256."""
-    return random.randrange(256) >= disarm_factor(member)
+    return random.randrange(ROLLS) >= disarm_factor(member)
 
 
 def c64_bomb_damage(level: int, rng: Any = None) -> int:
@@ -199,7 +202,7 @@ def c64_bomb_damage(level: int, rng: Any = None) -> int:
     surface), whose bytes $08 $10 $18 .. $40 read as BCD are 8, 10, 18,
     20, 28, 30, 38, 40. LairWare read both as binary (0-119 plus
     (level + 1) * 8); user ruling 2026-12-02: the C64 wins."""
-    roll = rng.randint(0, 255) if rng is not None else random.randrange(256)
+    roll = rng.randint(0, 255) if rng is not None else random.randrange(ROLLS)
     return c64_bomb(level, roll)
 
 
@@ -232,7 +235,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
     if random.randrange(TRAPPED) != 0:  # hasTrap = rand.nextInt(2) == 0
         return [], False
 
-    which_trap = trap_kind(random.randrange(256), random.randrange(256))
+    which_trap = trap_kind(random.randrange(ROLLS), random.randrange(ROLLS))
     name = TRAPS[which_trap]
 
     if not steal_disarm_fails(member):  # C64 $5C19 -> $7425
@@ -286,6 +289,6 @@ def _apply_fire_lava(member: PartyMember) -> None:
     if member.is_disabled():
         return
     try:
-        member.apply_damage(from_bcd(random.randrange(256) & 0x37))
+        member.apply_damage(from_bcd(random.randrange(ROLLS) & 0x37))
     except PartyDeathException:
         pass

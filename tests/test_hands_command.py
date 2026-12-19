@@ -4,6 +4,7 @@ import random
 
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Profession, Transport
 from py_exodus.hands.answers import Done, Failed, Press, Wait
 from py_exodus.hands.command import Command
@@ -15,7 +16,7 @@ from py_exodus.screens.town import TownScreen
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
-BRITISH, MOON, YEW, GREY = 1, 5, 4, 6
+BRITISH, MOON, YEW, GREY = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "MOON", "YEW", "GREY"))
 TALK = (("talk:member", "2"), ("talk:direction", "up"))
 INTERRUPTED = Failed("interrupted")
 

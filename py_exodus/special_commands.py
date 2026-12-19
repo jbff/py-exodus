@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from py_exodus.audio import cue
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
+    MOST_ITEMS,
     ArmorType,
     Direction,
     MapType,
@@ -62,7 +63,6 @@ _STEAL_PLUS_64: tuple[Profession, ...] = (
 WEAPON_ORDER = list(WeaponType)
 ARMOR_ORDER = list(ArmorType)
 
-_ITEM_CAP = 99  # LairWare AddItem (UltimaMisc.c:504-508)
 BRIBE = 100  # gold a bribe costs, paid before the guard test (UltimaMisc.c:2462-2474)
 
 
@@ -440,5 +440,5 @@ def add_item(stacks: dict, kind, equipped=None) -> None:
     LW counts the readied weapon / worn armour in its stack; the port keeps
     it out of ``stacks``, so the cap leaves room for it.
     """
-    cap = _ITEM_CAP - (1 if equipped == kind else 0)
+    cap = MOST_ITEMS - (1 if equipped == kind else 0)
     stacks[kind] = min(cap, int(stacks.get(kind, 0)) + 1)

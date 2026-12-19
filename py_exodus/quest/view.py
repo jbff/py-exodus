@@ -8,16 +8,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, NamedTuple
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Spell
+from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.upkeep import CURE, POISON, fee, healer_prices, kept_for_the_dead
 
 MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
-SMITHS = ("weapons", "armour")  # by the kind of their shop
 #: What the party can notice happening to it (``View.signals``).
 SIGNALS = ("shooter", "chest", "in_reach", "shut_in", "dark")
 
-DUNGEONS = range(14, 21)  # their maps
+DUNGEONS = range(MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["TIME"] + 1)  # their maps
 
 
 class Spot(NamedTuple):
@@ -193,7 +194,8 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }
 
-_WHO_SLACK = {"everyone": 0, "living": 0, "all_but_one": 1, "all_but_two": 2}
+#: Who of the members a test asks for: how many may fall short.
+WHO_SLACK = {"everyone": 0, "living": 0, "all_but_one": 1, "all_but_two": 2}
 
 
 def _prefixed(name: str) -> tuple[str, str] | None:
@@ -218,7 +220,7 @@ def _party_value(view: View, name: str, at_least: int) -> int | None:
             if tail not in CARDS:
                 raise KeyError(name)
             return int(tail in view.cards)
-        if head in ("spares", "outfitted") and tail not in SMITHS:
+        if head in ("spares", "outfitted") and tail not in SMITH_KINDS:
             raise KeyError(name)
         if head == "spares":
             return int(tail in view.spares)
@@ -226,8 +228,10 @@ def _party_value(view: View, name: str, at_least: int) -> int | None:
             return int(tail not in view.buys)
         if head == "done":
             return int(tail in view.done)
-        if head in ("in_map", "off_map") and tail.isdecimal():  # inside that map, or not
-            return int((view.at.map_id == int(tail)) == (head == "in_map"))
+        if head in ("in_map", "off_map"):  # inside that map, by its name, or not
+            if tail not in MAP_NAME_TO_ID:
+                raise KeyError(name)
+            return int((view.at.map_id == MAP_NAME_TO_ID[tail]) == (head == "in_map"))
     if name in _PARTY:
         return _PARTY[name](view, at_least)
     return None
@@ -248,7 +252,7 @@ def shortfall(view: View, test: Test) -> int:
         return max(0, test.at_least - value)
     if test.who == "party":
         raise ValueError(f"{test.measure!r} is per member: say who")
-    if test.who not in _WHO_SLACK and test.who != "any":
+    if test.who not in WHO_SLACK and test.who != "any":
         raise ValueError(f"unknown who {test.who!r}")
     members = view.members
     if test.who == "living":
@@ -258,7 +262,7 @@ def shortfall(view: View, test: Test) -> int:
     )
     if test.who == "any":
         return gaps[0] if gaps else test.at_least
-    slack = _WHO_SLACK[test.who]
+    slack = WHO_SLACK[test.who]
     return sum(gaps[: max(0, len(gaps) - slack)])
 
 

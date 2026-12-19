@@ -18,8 +18,13 @@ COMBAT_HEIGHT = 11
 MAX_PARTY_MEMBERS = 4
 MOST_GOLD = 9999  # a member's purse holds no more
 MOST_FOOD = 9999  # a member carries no more food
+#: A stack (weapons, armour, gems, keys, powders, torches) holds no more:
+#: LairWare's AddItem and GuildGive (UltimaMisc.c:504-508, 1835, 1938, 2036).
+MOST_ITEMS = 99
 TORCH_TURNS = 255  # moves a fresh torch lights
 TOP_LEVEL = 25  # Lord British raises nobody past it
+MARK_LEVEL = 5  # nor anybody past this one who lacks the Mark of Kings
+EXP_A_LEVEL = 100  # experience each level takes
 STAT_MOST = 99  # a stat goes no higher (UltimaMisc.c:1071-1093)
 SOSARIA = 0  # the map id of the land itself
 SIZE = 64  # squares each way of Sosaria, a town and a castle; Sosaria wraps

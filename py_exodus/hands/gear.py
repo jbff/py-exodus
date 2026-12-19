@@ -4,25 +4,18 @@ from __future__ import annotations
 
 from functools import cache
 
-from py_exodus.constants import ArmorType, WeaponType
-from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, smith_prices
+from py_exodus.entities.gear import SMITH_GEAR, smith_prices
 from py_exodus.hands.eyes import Member, Sight, letter
 from py_exodus.hands.shops import SMITHS
 
 #: By shop: the pieces by their letters, the best first.
-BEST = {
-    "weapons": "".join(letter(WeaponType, piece) for piece in BEST_WEAPONS),
-    "armour": "".join(letter(ArmorType, piece) for piece in BEST_ARMORS),
-}
-
-
-_KINDS = {"weapons": WeaponType, "armour": ArmorType}
+BEST = {kind: "".join(letter(gear.pieces, piece) for piece in gear.best) for kind, gear in SMITH_GEAR.items()}
 
 
 @cache
 def prices(shop: str) -> dict[str, int]:
     """What every smith of the kind sells, by letter, at its price."""
-    return {letter(_KINDS[shop], piece): price for piece, price in smith_prices(shop).items()}
+    return {letter(SMITH_GEAR[shop].pieces, piece): price for piece, price in smith_prices(shop).items()}
 
 
 def best(shop: str, pieces: str, allowed: str) -> str:

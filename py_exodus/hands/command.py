@@ -4,10 +4,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from py_exodus.hands.answers import Answer, Done, Failed, Press, Wait
-from py_exodus.hands.eyes import Sight
+from py_exodus.hands.eyes import MAPS, Sight
 
-#: Where the hands give commands. Auto-combat does the fighting.
-_PLACES = ("surface", "town", "dungeon")
 
 
 class Command:
@@ -48,7 +46,7 @@ class Command:
     def _next(self, sight: Sight) -> Answer:
         at = sight.place, sight.map_id
         self._at = self._at or at
-        if at != self._at or sight.place not in _PLACES:
+        if at != self._at or sight.place not in MAPS:  # commands are given on maps; auto-combat fights
             return Failed("interrupted")
         if sight.waiting == "view":
             return Press("return")

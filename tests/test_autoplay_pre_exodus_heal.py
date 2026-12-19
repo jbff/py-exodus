@@ -12,6 +12,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import services
 from py_exodus.autoplay import batch
 from py_exodus.autoplay.controller import AutoPlayController
@@ -30,7 +31,7 @@ from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.town import TownScreen
 from py_exodus.state_machine import StateMachine
 
-YEW = 4
+YEW = MAP_NAME_TO_ID["YEW"]
 YEW_HEALER = (48, 10)
 
 

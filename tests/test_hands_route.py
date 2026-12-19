@@ -5,7 +5,8 @@ import random
 
 import pytest
 
-from py_exodus.constants import Transport
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import SOSARIA, Transport
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.keyboard import press
@@ -16,8 +17,8 @@ from py_exodus.world.loader import load_map
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
-SOSARIA, BRITISH, EXODUS, BRITAIN, YEW, AMBROSIA = 0, 1, 2, 3, 4, 13
-TOWNS = range(1, 13)
+BRITISH, EXODUS, BRITAIN, YEW, AMBROSIA, FAWN = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "EXODUS", "LCB", "YEW", "AMBROSIA", "FAWN"))
+TOWNS = range(BRITISH, FAWN + 1)
 EXPLORED = (SOSARIA, EXODUS, AMBROSIA)
 STROLLED = [m for m in TOWNS if m != EXODUS]
 BESIDE = ((0, -1), (-1, 0), (1, 0), (0, 1))

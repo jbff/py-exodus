@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from py_exodus.assets import AssetManager
-from py_exodus.constants import MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
+from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices
 from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
@@ -103,6 +103,12 @@ class Tree:
     starving: int = 0  # food each: under it the living starve
     near_death: int = 0  # percent of a member's HP: under it they are near death
     fit: int = 0  # percent of a member's HP: healed up to it before a fight, and after near death
+    fed: int = 0  # food each: starving ends there
+    depths_level: int = 0  # the level a trip into a dungeon's depths wants
+    depths_torches: int = 0  # and its torches
+    top_torches: int = 0  # the torches a trip to the top of a dungeon wants
+    ambrosia_food: int = 0  # food each a trip to Ambrosia wants
+    fountain_near: int = 0  # the most steps a fountain is walked to
 
     def test_of(self, ask: Ask) -> Test | None:
         """The need's own test, with what the ask says in its place."""
@@ -162,14 +168,19 @@ _READ = {
 }
 
 
-_BARRED = ("test", "off", "fill", "needs", "pack", "brings")  # the fields with bars
-LINES = ("starving", "near_death", "fit")  # bars the tree names once
+_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near")  # the fields with bars
+#: Bars the tree names once.
+LINES = (
+    "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "ambrosia_food",
+    "fountain_near",
+)
 
 
 def game_bars() -> dict[str, int]:
     """Bars the game has already, by the names the tree writes them with:
-    the healer's prices, the magic of the healing and chest spells, a bribe
-    and a chest's gold, by the spell and by hand."""
+    the healer's prices, the magic of the healing and chest spells, a bribe,
+    the levels Lord British stops at, the experience a level takes and a
+    chest's gold, by the spell and by hand."""
     prices = healer_prices()
     spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM, "appar_unem": Spell.APPAR_UNEM}
     return {
@@ -178,6 +189,8 @@ def game_bars() -> dict[str, int]:
         "two_heals": 2 * Spell.SANCTU.cost,  # a healer rested enough for two
         "bribe": BRIBE,
         "top_level": TOP_LEVEL,
+        "mark_level": MARK_LEVEL,
+        "exp_a_level": EXP_A_LEVEL,
         "chest_gold_spell": chest_gold_spell(),
         "chest_gold_hand": chest_gold_hand(),
     }
@@ -186,6 +199,8 @@ def game_bars() -> dict[str, int]:
 def _bars(v: Any, lines: dict[str, int]) -> Any:
     """A test, or a list of asks, with each bar written with a line's name
     made that number; or what a way brings, by need."""
+    if isinstance(v, str):  # a need's piece, a way's near
+        return lines.get(v, v)
     if isinstance(v, dict):
         return {need: lines.get(x, x) for need, x in v.items()}
     if not isinstance(v, list):
@@ -233,6 +248,8 @@ def _check_need(tree: Tree, need: Need) -> None:
         _check_test(tree, need.id, need.test)
     if type(need.spare) is not int:
         raise ValueError(f"{need.id}: 'spare' is a whole number")
+    if type(need.piece) is not int:
+        raise ValueError(f"{need.id}: 'piece' is a whole number")
 
 
 def _check_asks(tree: Tree, node: str, asks: Iterable[Ask]) -> None:
@@ -253,6 +270,8 @@ def _check_way(tree: Tree, way: Way) -> None:
     _check_asks(tree, way.id, way.needs + way.pack)
     if (way.buys is None) == (Ask("gold") in way.pack):
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
+    if way.near is not None and type(way.near) is not int:
+        raise ValueError(f"{way.id}: 'near' is a whole number")
     if way.stock is not None and (way.buys is None or type(way.stock) is not int):
         raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
     for need, amount in (way.brings or {}).items():

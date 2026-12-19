@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping
 from functools import cache
-from typing import Any
+from typing import Any, NamedTuple
 
 from py_exodus.constants import ArmorType, Profession, WeaponType
 
@@ -125,8 +125,31 @@ SMITHS_WEAPONS: frozenset[WeaponType] = frozenset(
 SMITHS_ARMORS: frozenset[ArmorType] = frozenset({ArmorType.CLOTH, ArmorType.LEATHER, ArmorType.CHAIN, ArmorType.PLATE})
 
 
-#: The smiths' kinds of gear: their class in data/shops.json, and the pieces.
-_SHOP_CLASSES = {"weapons": ("WEAPON", WeaponType, "weapon_type"), "armour": ("ARMOR", ArmorType, "armor_type")}
+#: The smiths' kinds of gear, as their shops are named.
+SMITH_KINDS = ("weapons", "armour")
+
+
+class Gear(NamedTuple):
+    """One kind of gear: its pieces, the best first, what the smiths deal
+    in, and its class and an item's field in data/shops.json."""
+
+    pieces: type[WeaponType] | type[ArmorType]
+    best: tuple[Any, ...]
+    sold: frozenset[Any]
+    vendor: str
+    field: str
+
+
+#: By the smiths' kind.
+SMITH_GEAR = dict(
+    zip(
+        SMITH_KINDS,
+        (
+            Gear(WeaponType, BEST_WEAPONS, SMITHS_WEAPONS, "WEAPON", "weapon_type"),
+            Gear(ArmorType, BEST_ARMORS, SMITHS_ARMORS, "ARMOR", "armor_type"),
+        ),
+    )
+)
 
 
 @cache
@@ -138,10 +161,10 @@ def smith_prices(kind: str) -> dict[WeaponType | ArmorType, int]:
 
     assets = AssetManager()
     assets.load_definitions()
-    name, pieces, field = _SHOP_CLASSES[kind]
+    gear = SMITH_GEAR[kind]
     shops = [
-        {pieces[getattr(item, field)]: item.price for item in shop.items}
-        for shop in assets.vendor_classes[name].vendors if shop.id != "DAWN"
+        {gear.pieces[getattr(item, gear.field)]: item.price for item in shop.items}
+        for shop in assets.vendor_classes[gear.vendor].vendors if shop.id != "DAWN"
     ]  # fmt: skip
     return {piece: price for piece, price in shops[0].items() if all(s.get(piece) == price for s in shops)}
 

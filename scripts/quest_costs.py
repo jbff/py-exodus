@@ -60,16 +60,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Iterator
 
-from py_exodus.constants import VIEWPORT_TILES
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import EXP_A_LEVEL, SOSARIA, VIEWPORT_TILES
+from py_exodus.quest.view import DUNGEONS
 
 BANDS = ((1, 4), (5, 9), (10, 17), (18, 25))
 LABELS = tuple(f"{lo}-{hi}" for lo, hi in BANDS)
 MIN_SAMPLES = 10
 HUNT_CAP = 300
-EXP_PER_LEVEL = 100
 GRIND = "GRIND_AND_LEVEL"
-DUNGEONS = range(14, 21)
-CASTLE, DAWN, AMBROSIA = 2, 11, 13
+CASTLE, DAWN, AMBROSIA = (MAP_NAME_TO_ID[name] for name in ("EXODUS", "DAWN", "AMBROSIA"))
+#: The towns and castles, by their maps: from Lord British's castle to Fawn.
+TOWNS = range(MAP_NAME_TO_ID["BRITISH"], MAP_NAME_TO_ID["FAWN"] + 1)
 EXPLORE, CLEAR, CANVASS = "EXPLORE", "CLEAR_DUNGEON", "CANVASS_TOWN"  # goals only discovery games have
 CAPPED = ("hunt", "explore")
 #: Experience is credited to the outings in which the fights were fought.
@@ -116,8 +118,8 @@ HEALED = {
 }
 #: A record, not applied (the user, 2026-12-18): the planner stays on the
 #: guessed table until it has the pieces these figures need (food against a
-#: plan's length, getting well when poor and hurt, "pinned", the risk of
-#: death, outfitting). ``--apply`` prints the table with them in.
+#: plan's length, getting well when poor and hurt, the risk of death,
+#: outfitting). ``--apply`` prints the table with them in.
 #: Measured in Autoplay 2.0's own games (scripts/opening_figures.py, seeds
 #: 0-99 at 0a4caed), at levels 1-4 only, over what the recordings or the
 #: guesses gave: every outing, one an emergency broke into with what
@@ -248,7 +250,7 @@ def _where(r: dict) -> tuple[str, tuple, str | None] | None:
     """(key, identity of the place, a second key) the record is an outing
     in, if any."""
     m = r["map"]
-    if m == 0:
+    if m == SOSARIA:
         if r["goal"] == GRIND:
             return "hunt", ("sosaria", GRIND), None
         return ("explore", ("sosaria", EXPLORE), None) if r["goal"] == EXPLORE else None
@@ -259,7 +261,7 @@ def _where(r: dict) -> tuple[str, tuple, str | None] | None:
         return "dawn", ("map", m), None
     if m == AMBROSIA:
         return "ambrosia", ("map", m), None
-    if 1 <= m <= 12 and m != CASTLE:
+    if m in TOWNS and m != CASTLE:
         return "town", ("map", m), "talk" if r["goal"] == CANVASS else None
     return None
 
@@ -291,7 +293,7 @@ def scan(lines: Iterable[str]) -> Scan:
         if line[:8] == '{"t":"s"':
             r = json.loads(line)
             if last is not None and sum(r["lv"]) > sum(last["lv"]):
-                points = (sum(r["lv"]) - sum(last["lv"])) * EXP_PER_LEVEL / len(r["lv"])
+                points = (sum(r["lv"]) - sum(last["lv"])) * EXP_A_LEVEL / len(r["lv"])
                 gains.append((band_of(_level(last)), points))
                 for owners in pending:
                     for uid in owners:
@@ -542,7 +544,7 @@ def gates() -> dict[str, dict]:
     out = {
         p.dest_map_id: (p.x, p.y, by_sea(p.x, p.y))
         for p in sosaria.portals
-        if p.dest_map_id in range(1, 13) or p.dest_map_id in DUNGEONS
+        if p.dest_map_id in TOWNS or p.dest_map_id in DUNGEONS
     }
     whirl = fill.everything().spots("whirlpool")[0]
     out[AMBROSIA] = (whirl.x, whirl.y, True)
