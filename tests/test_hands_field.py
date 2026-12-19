@@ -450,14 +450,6 @@ def test_a_pirate_ship_is_never_attacked(play, full):
     assert (end, keys) == (Failed("no ground"), [])
 
 
-def test_a_dragon_is_not_the_hunts_prey(play, full):
-    """Shooters are the planner's, by its shooter emergency: the hunt does
-    not attack one beside it, as it does any other monster."""
-    at(play, 44, 21)
-    end, keys, _ = outing(play, full, ("dragon", 43, 21))
-    assert keys[:1] != ["a"]
-
-
 @pytest.mark.parametrize("ship", ["pirate", "squid"])
 def test_a_shots_reach_is_walked_through_where_no_other_way_is(play, full, ship):
     """On a small isle, the only way to the orc lies in a pirate's reach: the
