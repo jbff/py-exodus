@@ -310,6 +310,7 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `quest_paper.py` | Plays Autoplay 2.0 on paper, where no key is pressed: one game, or the totals of many | |
 | `watch_hands.py` | Watches Autoplay 2.0's hands press the keys in the real game: a party walks to Lord British and is raised. `--day` sends it shopping and to the healer instead, `--door` to a grocer behind a locked door. `--seeds 0-99 --headless` plays many | |
 | `watch_ap2.py` | Watches Autoplay 2.0 play the opening of a real game: the planner chooses each errand and the hands carry it out, until the party reaches level 5 or dies. The panel's Goal says why, the terminal has a line an errand. `--level 2` makes it short; `--seeds 0-99 --headless --workers 8` plays many and prints the totals | |
+| `ap2_records.py` | Not run on its own: `watch_ap2.py`'s records of a game, each death as it stood and what each outing brought | |
 | `opening_figures.py` | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4 | |
 | `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games; `--apply` prints it with the opening's measured rows in, a record the planner does not use yet | Traces of whole games |
 | `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |
