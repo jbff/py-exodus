@@ -16,7 +16,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import TOP_LEVEL
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import Book
-from py_exodus.quest.planner import REST_GOLD, REST_STEPS, REST_TIMES, Errand, Planner
+from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_STEPS, ASIDE_TIMES, Errand, Planner
 from py_exodus.quest.view import CARDS, MARKS, Spot, View, measure
 from tests.quest_helpers import discovery_book, everyone, outcome, view
 
@@ -38,7 +38,7 @@ class Turn(NamedTuple):
     after: View
     result: str
     start: int  # steps gone by
-    rest: int  # how long its way is to rest if it failed
+    aside: int  # how long its way is to be set aside if it failed
     book: int  # its changes, before
     learned: bool
 
@@ -80,8 +80,8 @@ def run(p: Planner, v: View, book: Book, answer: Answer, errands: int = ERRANDS)
         there = replace(there, members=tuple(replace(m, food=max(0, m.food - meals)) for m in v.members))
         known = book.changes
         result, after = answer(e, there)
-        rest = min(REST_STEPS, REST_TIMES * steps)
-        log.append(Turn(e.way, e.spot, v, after, result, clock, rest, known, book.changes > known))
+        aside = min(ASIDE_STEPS, ASIDE_TIMES * steps)
+        log.append(Turn(e.way, e.spot, v, after, result, clock, aside, known, book.changes > known))
         if result == "stopped":
             p.tick(steps)
         else:
@@ -111,8 +111,8 @@ def nothing_repeated_for_nothing(log: list[Turn]) -> None:
         last = failed.pop(key, None)
         assert (
             last is None
-            or turn.start >= last.start + last.rest
-            or turn.before.gold >= last.after.gold + REST_GOLD
+            or turn.start >= last.start + last.aside
+            or turn.before.gold >= last.after.gold + ASIDE_GOLD
             or [m.level for m in turn.before.members] != [m.level for m in last.after.members]
             or turn.book != last.book
         ), (n, key)
@@ -177,7 +177,7 @@ def test_the_dungeon_door(p, full, well, dungeons):
     reached, and the party was sent in again at once, to the step cap. This
     guards that a door that failed is left alone, and not for good. The food
     and the gold a raid wants space the tries out as well, so the length of
-    the rest has a test of its own, below."""
+    the time it is set aside has a test of its own, below."""
     book = fill.everything()
     for door in book.spots("dungeon")[dungeons:]:
         book.cross_off("dungeon", door)
@@ -192,8 +192,8 @@ def test_the_dungeon_door(p, full, well, dungeons):
         if turn.way in RAIDS:
             door = (turn.way, turn.spot)
             if was := last.get(door):  # 500 gold more opens it early
-                rested = turn.start >= was.start + REST_STEPS
-                assert rested or turn.before.gold >= was.after.gold + REST_GOLD
+                back = turn.start >= was.start + ASIDE_STEPS
+                assert back or turn.before.gold >= was.after.gold + ASIDE_GOLD
             last[door] = turn
     assert len({spot for _, spot in last}) > 1 or dungeons == 1
     assert sum(w in RAIDS for w in ways(log)) > len(last)  # and it does try again
@@ -203,7 +203,7 @@ def test_the_dungeon_door(p, full, well, dungeons):
     assert min(m.food for turn in log for m in turn.after.members) > 0
 
 
-def test_the_dungeon_door_rests_for_all_its_steps(p, full):
+def test_the_dungeon_door_is_set_aside_for_all_its_steps(p, full):
     """One dungeon, and a party that stays as it is, so that nothing but the
     steps can open the door again."""
     for door in full.spots("dungeon")[1:]:
@@ -221,7 +221,7 @@ def test_the_dungeon_door_rests_for_all_its_steps(p, full):
 def test_the_dungeon_door_is_tried_again(p, full, well, dungeons):
     """Each door open again after the first try. The 500 gold that open the
     raid go on food for it, which closes it while it waits at the grocer's:
-    its rest there runs from the first time, not anew from each."""
+    each failure sets it aside afresh, and it is still tried again soon."""
     for door in full.spots("dungeon")[dungeons:]:
         full.cross_off("dungeon", door)
     tried = set()
@@ -236,7 +236,7 @@ def test_the_dungeon_door_is_tried_again(p, full, well, dungeons):
     raids = [turn for turn in log if turn.way in RAIDS]
     again = next(turn for turn in raids if turn.result == "done")
     assert len({turn.spot for turn in raids[: raids.index(again)]}) == dungeons
-    assert again.start < 3 * REST_STEPS
+    assert again.start < 3 * ASIDE_STEPS
     assert "ambrosia_stats" in ways(log)
 
 
@@ -257,7 +257,7 @@ def test_no_frigate_comes(p, full, well, gold, food):
     assert not [n for n in range(1, ERRANDS) if ways(log)[n - 1] == ways(log)[n] == "capture"]
     assert min(m.food for turn in log for m in turn.after.members) > 0
     v = log[-1].after
-    for _ in range(30):  # now there is one to be had, once the trip has rested
+    for _ in range(30):  # now there is one to be had, once the trip is back
         e = p.now(v, full)
         if e.way == "set_out":
             break
@@ -456,15 +456,15 @@ def test_no_light_and_something_worse(p, full, well, trouble):
     assert "buy_torches" in ways(log)[:back]
 
 
-def test_out_of_the_dark_first_whatever_rests(p, full):
+def test_out_of_the_dark_first_whatever_is_set_aside(p, full):
     """Every other way of every need has failed on this very square."""
     dark = replace(novice(torches=0, at=Spot(FIRE, 1, 1, 3)), signals=frozenset({"dark"}))
     p.now(dark, full)
     for way in p.tree.ways.values():
         for spot in full.spots(way.spot) if way.spot else ():
-            p._rests[way.id, spot, False] = (full.changes, 9, 0, 0)
+            p._aside[way.id, spot, False] = (full.changes, 9, 0, 0)
         if way.id != "leave":
-            p._rests[way.id, dark.at, True] = (full.changes, 9, 0, 0)
+            p._aside[way.id, dark.at, True] = (full.changes, 9, 0, 0)
     p.errands.clear()
     p._served.clear()
     for book in (full, Book()):

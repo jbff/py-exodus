@@ -158,7 +158,7 @@ searched. Nothing else, and no other part may read it.
 |---|---|---|
 | Going | A key was pressed | The planner is asked only whether an emergency is on |
 | Done | The game shows it | The planner chooses again |
-| Failed, and why | The game refused, the way is shut, or no headway | That way rests, and the planner chooses again |
+| Failed, and why | The game refused, the way is shut, or no headway | That way is set aside, and the planner chooses again |
 
 **One rule for getting stuck.** *Go* counts the steps left **along its route**,
 not in a straight line, so walking around a mountain counts as getting closer. It

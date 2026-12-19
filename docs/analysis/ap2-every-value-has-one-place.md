@@ -96,12 +96,12 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `audio.SONG_DUNGEON`, `quest/planner.BUDGET_TIMES`, `ui/gem_view.PIECE_LADDER_UP`, `world/realtime.WHIRL_CTR_RESET`, `scripts/opening_figures.TOP` | a song; an errand's budget, in estimates; a gem view piece; the whirlpool's clock; the levels a figure is taken at | members in a party |
 | 5 | `audio.SONG_COMBAT`, `screens/final.CARD_FLICKERS`, `screens/roster_screen.CREATION_MIN_STAT`, `ui/gem_view.PIECE_LADDER_DOWN` | a song; flickers; a new member's least stat; a gem view piece | the Mark of Kings' level |
 | 8 | `audio.SONG_LORD_BRITISH`, `screens/quickref._SPELL_ROWS`, `world/realtime.WIND_CTR_RESET`, `tests/test_sight.MOUNTAINS` | a song; rows; the wind's clock; a tile | the hunt's range |
-| 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `entities/party.FOOD_TENTHS_PER_RATION`, `quest/planner.REST_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; tenths of a ration; a failed way's rest, in estimates; ticks; rows; samples | a poisoned member's slack |
+| 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `entities/party.FOOD_TENTHS_PER_RATION`, `quest/planner.ASIDE_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; tenths of a ration; how long a failed way is set aside, in estimates; ticks; rows; samples | a poisoned member's slack |
 | 11 | `audio.SONG_AMBROSIA`, `constants.COMBAT_WIDTH`, `COMBAT_HEIGHT` | a song; the fight's arena | the squares on screen |
 | 25 | `screens/roster_screen.CREATION_MAX_STAT` | a new member's most stat | the top level |
 | 60 | `tests/test_autoplay_fawn_pace._FRAMES_PER_STEP` | frames a step | a second stat's dexterity |
 | 100 | `ui/party_panel.FOOD_LOW_BELOW` | food the panel shows as low | a bribe |
-| 500 | `quest/planner.REST_GOLD` | more gold that wakes a failed way | a raising's price |
+| 500 | `quest/planner.ASIDE_GOLD` | more gold that brings back a way set aside | a raising's price |
 
 ## Same bar in the tree
 
@@ -115,7 +115,7 @@ of 1 is "at least one", a yes, and no line.
 
 Each value in quest_tree.json that is written once, such as a way's own
 gate ("level 12" for Dawn) or a pub line's gold, has the tree as its home. Each value
-in the planner (its rests and budgets) or in the sim's model of a game has
+in the planner (how long a failed way is set aside, and its budgets) or in the sim's model of a game has
 that file as its home.
 
 ## What belongs where

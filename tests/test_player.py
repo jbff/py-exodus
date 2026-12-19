@@ -275,8 +275,8 @@ def test_poison_behind_a_door_and_the_food_is_gone_back_to(assets):
 def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     """Near death, broke and stranded, and the planner believes there is a
     spare to sell; the hands find none. Each smith is tried once by each way
-    to a sale, for no key: the failed way rests there, as every failed way
-    does. (Once healed by spell out of near death, the sale that is not
+    to a sale, for no key: the failed way is set aside there, as every failed
+    way is. (Once healed by spell out of near death, the sale that is not
     "though near death" is another way, cheaper than a hunt that must heal
     first.)"""
     game = bare_in_moon(assets)

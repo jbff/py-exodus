@@ -437,7 +437,7 @@ def test_an_earlier_need_with_no_open_way_drops_nothing(t, c):
     p.now(v, book)
     waiting = p.errands[0]
     for s in book.spots("lord_british"):
-        p._rests["see_lord_british", s, False] = (book.changes, 10, 0, 5000)
+        p._aside["see_lord_british", s, False] = (book.changes, 10, 0, 5000)
     p.over("done", ready(v), book, 50)
     p.now(ready(v), book)
     assert p.errands[0] is waiting
@@ -822,7 +822,7 @@ def hurt_by_a_fountain():
     return replace(everyone(v, exotics=True), cards=frozenset(CARDS))
 
 
-def test_a_failed_way_rests_until_something_changes(t, c):
+def test_a_failed_way_is_set_aside_until_something_changes(t, c):
     """Ten times the estimate: the fountain is 4 steps off, and takes 12."""
     v = hurt_by_a_fountain()
 
@@ -848,7 +848,7 @@ def test_a_failed_way_rests_until_something_changes(t, c):
     assert after(everyone(v, level=10)) == "fountain"
 
 
-def test_a_long_errand_rests_two_thousand_steps(p, full):
+def test_a_long_errand_is_set_aside_two_thousand_steps(p, full):
     v = seafarer(gold=4500)
     assert p.now(v, full).way == "ambrosia_stats"
     p.over("failed", v, full, 10)
@@ -864,7 +864,7 @@ def test_a_long_errand_rests_two_thousand_steps(p, full):
     [(Spot(0, 19, 44), 0, 40), (Spot(0, 19, 14), 30, 340), (Spot(18, 1, 1, 7), 153, 1570)],
     ids=("there", "a walk away", "deep in a dungeon"),
 )
-def test_a_place_far_off_rests_the_longer(p, full, at, walk, rest):
+def test_a_place_far_off_is_set_aside_the_longer(p, full, at, walk, rest):
     """Ten times the errand's estimate, the walk there included. A dig itself
     takes 4 steps. One isle is known."""
     isle, other = Spot(0, 19, 44), Spot(0, 33, 3)
@@ -880,7 +880,7 @@ def test_a_place_far_off_rests_the_longer(p, full, at, walk, rest):
     assert p.now(v, full).way == "dig"
 
 
-def test_an_errand_that_failed_again_rests_again(p, full):
+def test_an_errand_that_failed_again_is_set_aside_again(p, full):
     """It had set out elsewhere, and failed where it once failed before."""
     here = everyone(grown(level=9), max_hp=1200, hp=1200)
     there = replace(here, at=Spot(0, 30, 20))
@@ -896,7 +896,7 @@ def test_an_errand_that_failed_again_rests_again(p, full):
     assert p.now(here, full).way == "capture"
 
 
-def test_only_the_failed_spot_rests(p, full):
+def test_only_the_failed_spot_is_set_aside(p, full):
     v = view(gold=600)
     e = p.now(v, full)
     first = e.spot
@@ -905,7 +905,7 @@ def test_only_the_failed_spot_rests(p, full):
     assert e.way == "buy_weapons" and e.spot != first
 
 
-def test_a_hunt_that_failed_beside_a_healer_rests_there(p, full):
+def test_a_hunt_that_failed_beside_a_healer_is_set_aside_there(p, full):
     """It was done at the healer's square; the book holds the town's gate."""
     v = view(dead=(0,), gold=120)
     first = p.now(v, full)
@@ -947,7 +947,7 @@ def test_a_waiting_errand_whose_way_has_closed_fails(t, c, full):
     assert "buy_weapons" not in ways(p) and e.way == "hunt"
 
 
-def test_with_every_way_resting_there_is_still_a_hunt(p):
+def test_with_every_way_set_aside_there_is_still_a_hunt(p):
     """An empty book at level 1: nothing is open, not even finding out."""
     v, book = view(), Book()
     for _ in range(5):
@@ -971,7 +971,7 @@ def test_nothing_is_over_before_it_is_begun(p, full):
     assert p.to_dict()["clock"] == 0
 
 
-def test_a_way_with_no_place_rests_where_the_party_stood(p, t, full):
+def test_a_way_with_no_place_is_set_aside_where_the_party_stood(p, t, full):
     """Ships are captured anywhere."""
     v = everyone(grown(level=9), max_hp=1200, hp=1200)
     assert p.now(v, full).way == "capture"
@@ -1074,14 +1074,14 @@ def test_an_emergency_looks_for_no_place_among_the_errands_it_interrupted(p, ful
     assert (e.way, e.spot.map_id) == ("grocer", YEW)
 
 
-def test_old_rests_are_forgotten(p, full):
+def test_old_set_asides_are_forgotten(p, full):
     v = view(gold=600)
     p.now(v, full)
     p.over("failed", v, full, 10)
     p.now(v, full)
-    assert len(p.to_dict()["resting"]) == 1
+    assert len(p.to_dict()["aside"]) == 1
     p.over("failed", v, full, 2000)
-    assert len(p.to_dict()["resting"]) == 1
+    assert len(p.to_dict()["aside"]) == 1
 
 
 def test_steps_counted_on_an_errand_that_waits_cannot_hold_the_party_up(t, c, full):
@@ -1359,7 +1359,7 @@ def test_a_game_saved_in_an_emergency_goes_on_serving_it(p, full):
     assert q.now(fed, full) == mark
 
 
-def test_what_rests_is_saved(p, full):
+def test_what_is_set_aside_is_saved(p, full):
     v = view(gold=600)
     first = p.now(v, full).spot
     p.over("failed", v, full, 10)
@@ -1956,7 +1956,7 @@ def cut_off(p, v, book, reach, turns=60):
     return spots
 
 
-def test_the_last_resort_passes_over_towns_that_rest(p, full):
+def test_the_last_resort_passes_over_towns_set_aside(p, full):
     """Stranded on an isle, nothing else open: each town once, then on the spot."""
     isle, book = Spot(0, 33, 3), Book()
     for town in full.spots("town")[:4]:
@@ -1969,7 +1969,7 @@ def test_the_last_resort_passes_over_towns_that_rest(p, full):
 
 
 def test_on_the_spot_is_never_inside_a_town(p, full):
-    """With every town's hunt resting, the party in one goes out to its gate."""
+    """With every town's hunt set aside, the party in one goes out to its gate."""
     gate = full.spots("town")[0]
     book = Book()
     book.add("town", gate)
@@ -1983,7 +1983,7 @@ def test_on_the_spot_is_never_inside_a_town(p, full):
 
 
 def test_a_failure_takes_a_step_at_least(p, full):
-    """Or what rests would never open again for who is refused at the door."""
+    """Or what is set aside would never open again for who is refused at the door."""
     v = view(gold=600)
     p.now(v, full)
     p.over("failed", v, full, 0)
@@ -2115,7 +2115,7 @@ def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, fu
 def test_an_errand_that_fails_as_an_emergency_sets_in_waits_for_it(p, full):
     """A hunt that fails as a shot comes within reach is interrupted, not
     rested: the party fights, then goes back to the same hunt. A failure
-    with nothing set off rests it as before."""
+    with nothing set off sets it aside as before."""
     v = everyone(view(at=Spot(0, 34, 16), gold=0), armed=True, armoured=True)
     hunt = p.now(v, full)
     assert hunt.way == "hunt" and hunt.spot

@@ -29,10 +29,10 @@ LEARN = Ask("learn")  # what an unknown fact or place comes down to
 #: town already, the counter alone.
 VISIT, HERE = "town", "here"
 
-#: A way that failed rests this many times the errand's estimate, and never
-#: more than these steps, or until this much more gold (500: the planner's
-#: own figure, the same as a raising's price only by chance).
-REST_TIMES, REST_STEPS, REST_GOLD = 10, 2000, 500
+#: A way that failed is set aside this many times the errand's estimate, and
+#: never more than these steps, or until this much more gold (500: the
+#: planner's own figure, the same as a raising's price only by chance).
+ASIDE_TIMES, ASIDE_STEPS, ASIDE_GOLD = 10, 2000, 500
 #: An errand may take this many times its estimate, and never less than this.
 BUDGET_TIMES, BUDGET_LEAST = 4, 200
 
@@ -86,8 +86,8 @@ class Planner:
         self.errands: list[Errand] = []  # the last is being done
         self._clock = 0
         # (way, spot, whether that is only where the party stood) -> the book's
-        # changes, level and gold when it failed, and the clock when it has rested.
-        self._rests: dict[tuple[str, Spot, bool], tuple[int, int, int, int]] = {}
+        # changes, level and gold when it failed, and the clock when it is back.
+        self._aside: dict[tuple[str, Spot, bool], tuple[int, int, int, int]] = {}
         # Emergencies being served, each over a lower one, and how many
         # errands were waiting when it set in.
         self._served: list[tuple[Emergency, int]] = []
@@ -144,7 +144,7 @@ class Planner:
         self._look(view, book)
         self.tick(steps)
         if result == "failed":
-            self.tick(int(not self.errands[-1].spent))  # one at least, or what rests might rest for ever
+            self.tick(int(not self.errands[-1].spent))  # one at least, or what is set aside might stay so for ever
             if not self._alarm(signalled=True):
                 self._fail()
         else:
@@ -174,7 +174,7 @@ class Planner:
             "errands": [asdict(e) for e in self.errands],
             "served": [[e.id, depth] for e, depth in self._served],
             "clock": self._clock,
-            "resting": [[*key, *rest] for key, rest in self._rests.items()],
+            "aside": [[*key, *aside] for key, aside in self._aside.items()],
         }
 
     def from_dict(self, d: dict) -> None:
@@ -187,7 +187,7 @@ class Planner:
         self.errands = [Errand(**{**e, "spot": _spot(e["spot"])}) for e in d["errands"][:left]]
         self._served = [(by_id[name], depth) for name, depth in d["served"] if name in by_id and depth <= left]
         self._clock = d["clock"]
-        self._rests = {(way, _spot(spot), stood): tuple(rest) for way, spot, stood, *rest in d["resting"]}
+        self._aside = {(way, _spot(spot), stood): tuple(aside) for way, spot, stood, *aside in d["aside"]}
 
     # --- the stack of errands ---
     def _alarm(self, signalled: bool = False) -> bool:
@@ -228,7 +228,7 @@ class Planner:
         way = self.tree.ways[LAST_RESORT]
         known, gate = self._known(way), Spot(SOSARIA, *self.costs.gate(self._view.at))
         here = gate if gate in known else self._view.at  # on the spot, but never inside a town
-        spot = self._nearest(s for s in known if not self._resting(way, s)) or here
+        spot = self._nearest(s for s in known if not self._is_aside(way, s)) or here
         self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
 
     def _go_on(self) -> None:
@@ -296,16 +296,16 @@ class Planner:
         self._send(lack, first)
 
     def _fail(self) -> None:
-        """The last errand ends. If it was out, its way rests at the spot in
-        the book. If it waited, the place did nothing wrong: like a way with
-        no spot, it rests only while the party stands where it does. Each
-        failure begins its rest afresh."""
+        """The last errand ends. If it was out, its way is set aside at the
+        spot in the book. If it waited, the place did nothing wrong: like a
+        way with no spot, it is set aside only while the party stands where
+        it does. Each failure sets it aside afresh."""
         errand = self.errands.pop()
         way, spot = self.tree.ways[errand.way], errand.spot if errand.out else None
-        until = self._clock + min(REST_STEPS, REST_TIMES * errand.steps)
+        until = self._clock + min(ASIDE_STEPS, ASIDE_TIMES * errand.steps)
         stand = (self._book.changes, self._level, self._view.gold, until)
-        self._rests[way.id, spot or self._view.at, spot is None] = stand
-        self._rests = {k: rest for k, rest in self._rests.items() if self._clock < rest[3]}
+        self._aside[way.id, spot or self._view.at, spot is None] = stand
+        self._aside = {k: aside for k, aside in self._aside.items() if self._clock < aside[3]}
         self._look(self._view, self._book)
 
     def _base(self) -> int:
@@ -349,13 +349,13 @@ class Planner:
         self._memo.clear()
 
     def _look_at(self, way: Way) -> _Look | None:
-        """None if it is closed by any path: resting, or too far."""
+        """None if it is closed by any path: set aside, or too far."""
         if way.id in self._looks:
             return self._looks[way.id]
         look, known = None, self._known(way)
         near = math.inf if way.near is None else way.near
-        free = [s for s in known if not self._resting(way, s) and self._travel(s) <= near]
-        if not self._resting(way, None) and (free or (not known and way.near is None)):
+        free = [s for s in known if not self._is_aside(way, s) and self._travel(s) <= near]
+        if not self._is_aside(way, None) and (free or (not known and way.near is None)):
             spot = self._nearest(free)
             learn = [] if known and self._book.knows(*way.knows) else [LEARN]
             needs = [*learn, *filter(self._unmet, way.needs)]
@@ -489,12 +489,12 @@ class Planner:
         there = way.cost == VISIT and way.counter and spot and spot.map_id == self._view.at.map_id
         return self._travel(spot) + self.costs.do(HERE if there else way.cost, self._level)
 
-    def _resting(self, way: Way, spot: Spot | None) -> bool:
+    def _is_aside(self, way: Way, spot: Spot | None) -> bool:
         """At ``spot`` or, with none, while the party stands where it does."""
         key = (way.id, spot or self._view.at, spot is None)
-        changes, level, gold, until = self._rests.get(key, (-1, 0, 0, 0))
+        changes, level, gold, until = self._aside.get(key, (-1, 0, 0, 0))
         same = (changes, level) == (self._book.changes, self._level)
-        return same and self._view.gold < gold + REST_GOLD and self._clock < until
+        return same and self._view.gold < gold + ASIDE_GOLD and self._clock < until
 
 
 def _spot(values: Iterable[int] | None) -> Spot | None:
