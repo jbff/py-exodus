@@ -7,6 +7,7 @@ from heapq import heappop, heappush
 
 from py_exodus.constants import Transport
 from py_exodus.hands.chart import BESIDE, SIZE, Chart, Square
+from py_exodus.hands.fire import SHOT_COST
 
 _WARY = 10  # steps that a square to keep off counts for
 DOOR = 10_000  # and a locked door: more than any way around it
@@ -27,12 +28,14 @@ def find(
     craft: str = "foot",
     blocked: Set[Square] = frozenset(),
     wary: Set[Square] = frozenset(),
+    fire: Set[Square] = frozenset(),
     keys: int = 0,
 ) -> Route | None:
     """The cheapest way from ``start`` to the nearest of ``goals``, or None.
 
     A square not known is a wall, and so is a ``blocked`` one. Lava counts as
-    ``wary``. A square that takes the party elsewhere is only ever a goal; so
+    ``wary``. A square in ``fire`` costs a step and the shots
+    (fire.SHOT_COST). A square that takes the party elsewhere is only ever a goal; so
     is the one past a town's edge, which leaves it. A locked door takes one of
     the ``keys`` and is stepped onto from the west or the east, but any way with
     fewer doors is better. Of ways as good as each other, the same one is
@@ -59,7 +62,7 @@ def find(
             toll = DOOR if door else _toll(chart, map_id, to, transport, to in ends)
             if toll is None:
                 continue
-            total = steps + (max(toll, _WARY) if to in wary else toll)
+            total = steps + (max(toll, _WARY) if to in wary else toll) + (SHOT_COST if to in fire else 0)
             if to not in best or total < best[to]:
                 best[to], came[to] = total, at
                 heappush(queue, (total, to))

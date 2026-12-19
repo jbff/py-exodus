@@ -330,20 +330,21 @@ def let_run(play):
     raise AssertionError(f"still {sight.waiting} in {sight.place}")
 
 
-@pytest.mark.parametrize("start, gate, pirate, keys", [
-    ((9, 44), (7, 44), (5, 44), 0),  # in and out of its fire, beside the gate, until it starved
-    ((12, 8), (6, 13), (12, 12), 0),  # to and fro on two squares for 2,500 turns
-    ((27, 2), (30, 2), (32, 2), 0),  # held by the party's own ship, it shoots along the road
-    ((45, 21), (45, 18), (48, 18), 7),  # it waited outside the castle until it starved
+@pytest.mark.parametrize("start, gate, pirate", [
+    ((9, 44), (7, 44), (5, 44)),  # in and out of its fire, beside the gate, until it starved
+    ((12, 8), (6, 13), (12, 12)),  # to and fro on two squares for 2,500 turns
+    ((27, 2), (30, 2), (32, 2)),  # held by the party's own ship, it shoots along the road
+    ((45, 21), (45, 18), (48, 18)),  # it waited outside the castle until it starved
 ])
-def test_a_pirate_by_the_road_does_not_draw_it_into_fire(play, full, start, gate, pirate, keys):
-    """Out of a shot's reach, the party does not step into it. Where the only
-    way does, the trip fails and says why: what comes next is not its to say."""
+def test_a_pirate_by_the_road_does_not_stop_the_trip(play, full, start, gate, pirate):
+    """A shot's reach is a cost, not a wall: the party takes the cheapest way,
+    through the reach where that is it, and gets there without a turn passed
+    (user redesign 2026-12-18). The route is kept as the pirate moves."""
     monsters(play, ("pirate", *pirate))
     play.party.dynamic_objects = [{"tile": "frigate", "x": 31, "y": 2}]
     play.party.x, play.party.y = start
     end, taken, _ = walk(play, Go([gate], SOSARIA), full, lambda turn: let_run(play))
-    assert end == (Done() if keys else Failed("under fire")) and len(taken) == keys and not hurt(play)
+    assert end == Done() and taken and "space" not in taken
 
 
 def test_a_dragon_that_follows_does_not_turn_it_back(play, full):
@@ -360,10 +361,7 @@ def test_a_sea_monster_beside_a_narrow_shore_does_not_shut_it(play, full, monste
     monsters(play, (monster, 52, 38))
     play.party.x, play.party.y = 53, 41
     end, keys, _ = walk(play, Go([(53, 37)], SOSARIA), full, lambda turn: let_run(play))
-    if monster == "pirate":
-        assert end == Failed("under fire") and keys == []
-    else:
-        assert end == Done() and keys == ["up"] * 4
+    assert end == Done() and keys == ["up"] * 4  # through the pirate's reach: no other way
 
 
 def test_a_moongate_that_opens_underfoot(play, full):

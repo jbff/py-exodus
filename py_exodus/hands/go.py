@@ -9,7 +9,7 @@ from functools import partial
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.fire import barred_by, under_fire
+from py_exodus.hands.fire import under_fire
 from py_exodus.hands.route import DOOR, find
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
@@ -33,14 +33,12 @@ class Go:
 
     ``goals`` may be changed on the way, for one that moves. That gives it no
     new patience. With ``meet`` it waits at the goal for someone, as long as
-    it may go without headway; whoever asks sees them come. With
-    ``through`` it may go through a shot's reach, as it does when it stands
-    in one: as little as it can."""
+    it may go without headway; whoever asks sees them come. A shot's reach
+    is a cost on the way, not a wall (fire.py)."""
 
     def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
         self.goals = goals
         self.meet = meet
-        self.through = False
         self._map_id = map_id
         self._route: tuple[Square, ...] = ()  # the squares still to walk
         self._met: set[Square] = set()  # where people stood when a route was chosen
@@ -68,10 +66,10 @@ class Go:
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
         fire = under_fire(sight, chart)
-        # No route yet, or off it, or at a door, or into a shot's reach: is
-        # there still no other way, and a key?
-        into_fire = here not in fire and not self.through and self._route[:1] and self._route[0] in fire
-        if not self._key(chart, here) or chart.locked(self._map_id, *self._route[0]) or into_fire:
+        # No route yet, or off it, or at a door: is there still no other way,
+        # and a key? A route is kept as the shooters move: their reach
+        # weighed when it was chosen, and the party does not dither.
+        if not self._key(chart, here) or chart.locked(self._map_id, *self._route[0]):
             way = self._way(sight, chart, here, people, fire)
             # With no way past the people, or only a long one, go up to them:
             # they may move by then. Not to those it has gone around.
@@ -79,9 +77,7 @@ class Go:
                 sight, chart, here, frozenset(), fire
             )
             if not past:
-                if not fire or not self._way(sight, chart, here, frozenset()):
-                    return Failed("no way")
-                return Failed(barred_by(sight, lambda shut: bool(self._way(sight, chart, here, frozenset(), shut))))
+                return Failed("no way")
             if not way or _much_longer(way, past):
                 way = past
             self._take(way, people)
@@ -110,11 +106,14 @@ class Go:
         self, sight: Sight, chart: Chart, here: Square, people: Set[Square], fire: Set[Square]
     ) -> Press | Failed | None:
         """Someone is on the next square. None: there is a way around, now the
-        route. Otherwise wait for them, but not for ever."""
+        route. Otherwise wait for them, but not for ever, and never in a
+        shot's reach: there any way around is taken."""
         at = self._route[0]
         way = self._way(sight, chart, here, people, fire)
         long = at not in self._rounded and _much_longer(way, self._route)
-        if not way or long or not self._met.isdisjoint(way):
+        if here in fire and not way:
+            return Failed("in the way")
+        if here not in fire and (not way or long or not self._met.isdisjoint(way)):
             if self._waiting is None or self._waiting[0] != at:
                 self._waiting = at, sight.turn
             if sight.turn - self._waiting[1] < PATIENCE:
@@ -138,20 +137,20 @@ class Go:
     def _way(
         self, sight: Sight, chart: Chart, here: Square, blocked: Set[Square], fire: Set[Square] = frozenset()
     ) -> tuple[Square, ...]:
-        """Out of a shot's reach, the way does not step into it. In reach, it
-        goes through it as little as it can: ten steps a square."""
+        """The cheapest way: a square beside a monster counts ten steps, and
+        one in a shot's reach what the shots there may take (fire.py)."""
         wary = {
             chart.on_map(self._map_id, f.x + dx, f.y + dy)
             for f in sight.figures if f.hostile
             for dx, dy in AROUND
-        } | fire
-        shut = frozenset() if here in fire or self.through else fire
+        }
         keys = sum(m.keys for m in sight.members)
-        look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, keys=keys)
-        route = look_for(blocked=blocked | shut)
+        look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, fire=fire,
+                           keys=keys)
+        route = look_for(blocked=blocked)
         doors = route.steps // DOOR if route else 0
         # No door more only because of the people.
-        if doors and doors > look_for(blocked=shut).steps // DOOR:
+        if doors and doors > look_for().steps // DOOR:
             return ()
         return route.squares if route else ()
 

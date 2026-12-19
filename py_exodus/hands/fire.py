@@ -12,10 +12,12 @@ out judges it the same; the game's monsters out of sight are never read.
 One that reaches the party hurts every living member. The land out of every
 pirate's reach is in world/grounds.py. These are facts of the world, as the
 map is: nobody here decides anything about them.
+
+A shot is no wall. A square in reach costs a walk what a member may expect
+to lose there (``SHOT_COST``): ways go around where that is cheaper, and
+through where it is not, or where there is no other way.
 """
 from __future__ import annotations
-
-from collections.abc import Callable
 
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
@@ -39,6 +41,9 @@ class _Roll:
 #: The most a shot takes from each living member (the C64 bomb), and a
 #: shooter fires half its turns.
 SHOT_MOST = max(c64_bomb_damage(0, _Roll(n)) for n in range(256))
+#: What a square in reach costs a walk: a step for each hit point a member
+#: may expect to lose there, half a turn's shot on average.
+SHOT_COST = round(sum(c64_bomb_damage(0, _Roll(n)) for n in range(256)) / 256 / 2)
 
 
 def kills(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -> bool:
@@ -52,23 +57,11 @@ def kills(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -
 
 def in_reach(sight: Sight, square: Square, chart: Chart | None = None) -> bool:
     """Whether a shooter in sight could hit ``square`` from where it is, or,
-    with a chart, a pirate out of sight behind a forest."""
-    seen = any(_hits(sight, (f.x, f.y), square) for f in sight.figures if f.name in SHOOTERS)
+    with a chart, a pirate out of sight behind a forest. With a chart, a
+    square out of sight is judged by the map, as the party will see it
+    when it stands there."""
+    seen = any(_hits(sight, (f.x, f.y), square, chart) for f in sight.figures if f.name in SHOOTERS)
     return seen or bool(chart and _behind_a_forest(square, chart))
-
-
-#: Every way on goes through the reach of a shooter in sight: the hands'
-#: answer that is the signal pinned.
-UNDER_FIRE = "under fire"
-#: Only through reach judged from the map (a pirate behind a forest, or out
-#: of sight): it shapes the way, but nobody seen pins the party.
-UNSEEN_FIRE = "under unseen fire"
-
-
-def barred_by(sight: Sight, open_with: Callable[[frozenset[Square]], bool]) -> str:
-    """Why the way on is barred by shots, ``open_with`` telling whether it
-    is open with the given squares in reach shut."""
-    return UNSEEN_FIRE if open_with(under_fire(sight)) else UNDER_FIRE
 
 
 def under_fire(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:
@@ -90,14 +83,15 @@ def _behind_a_forest(square: Square, chart: Chart) -> bool:
     return False
 
 
-def _hits(sight: Sight, shooter: Square, target: Square) -> bool:
+def _hits(sight: Sight, shooter: Square, target: Square, chart: Chart | None = None) -> bool:
     dx, dy = target[0] - shooter[0], target[1] - shooter[1]  # the game does not go round
     far = max(abs(dx), abs(dy))
     if not 0 < far <= REACH or (dx and dy and abs(dx) != abs(dy)):
         return False
     sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
     for k in range(1, far + 1):
-        tile = sight.seen.get(((shooter[0] + k * sx) % SIZE, (shooter[1] + k * sy) % SIZE))
+        at = ((shooter[0] + k * sx) % SIZE, (shooter[1] + k * sy) % SIZE)
+        tile = sight.seen.get(at) or (chart.tile(SOSARIA, *at) if chart else None)
         if tile is None or tile in BLOCKERS:
             return False
     return True

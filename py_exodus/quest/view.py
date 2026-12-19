@@ -15,7 +15,7 @@ MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
 SMITHS = ("weapons", "armour")  # by the kind of their shop
 #: What the party can notice happening to it (``View.signals``).
-SIGNALS = ("under_fire", "pinned", "shut_in", "dark")
+SIGNALS = ("shooter", "in_reach", "shut_in", "dark")
 
 DUNGEONS = range(14, 21)  # their maps
 
@@ -181,6 +181,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "kitted": lambda v, n: int(v.kitted),
     "sold_out": lambda v, n: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.
+    "out_of_reach": lambda v, n: int("in_reach" not in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
 }
 

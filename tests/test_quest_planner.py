@@ -116,15 +116,11 @@ def test_a_near_fountain_beats_the_healer(p, t, c):
     assert choice(far, near).spot == near
 
 
-def test_ties_go_by_the_order_of_the_tree(p, full):
-    """Moving on and stepping out both cost one step."""
-    assert p.now(view(signals=frozenset({"under_fire"})), full).way == "move_on"
-
-
 def test_an_emergencys_own_way_is_open_only_with_its_pack_met(p, full):
-    """Nobody goes off to heal under fire."""
-    e = p.now(view(hp=(60,) * 4, signals=frozenset({"under_fire"})), full)
-    assert (e.way, e.emergency, ways(p)) == ("step_out", "under_fire", ["step_out"])
+    """Shut in, with no gold for a bribe and too hurt to fight: nobody goes
+    off to heal or to earn first. It waits."""
+    e = p.now(view(hp=(40,) * 4, gold=0, signals=frozenset({"shut_in"})), full)
+    assert (e.way, e.emergency, ways(p)) == ("wait", "shut_in", ["wait"])
 
 
 def test_the_planner_never_goes_to_dawn_to_shop(full):
@@ -1059,15 +1055,12 @@ def test_a_way_out_that_failed_is_open_again_once_the_party_has_moved(p, full):
         assert (e.way, e.emergency) == ("leave", "no_light")
 
 
-def test_a_way_out_of_one_firing_lane_is_open_in_the_next(p, full):
-    lane = view(signals=frozenset({"under_fire"}), at=Spot(0, 30, 30))
-    tried = []
-    for _ in range(3):
-        tried.append(p.now(lane, full).way)
-        p.over("failed", lane, full, 1)
-    assert tried == ["move_on", "step_out", "engage"]
+def test_a_fight_that_failed_here_is_tried_again_elsewhere(p, full):
+    lane = view(signals=frozenset({"shooter"}), at=Spot(0, 30, 30))
+    assert p.now(lane, full).way == "engage"
+    p.over("failed", lane, full, 1)
     assert p.now(lane, full).emergency is None
-    assert p.now(replace(lane, at=Spot(0, 30, 31)), full).way == "move_on"
+    assert p.now(replace(lane, at=Spot(0, 30, 31)), full).way == "engage"
 
 
 def test_emergencies_do_not_take_turns(p, full):
@@ -1144,7 +1137,7 @@ def test_an_errand_interrupted_in_the_open_is_not_packed_again(p, full):
     trip = p.now(v, full)
     v = replace(everyone(v, food=120), keys=5, gold=4000, at=Spot(0, 50, 40))
     for _ in range(3):
-        assert p.now(replace(v, signals=frozenset({"under_fire"})), full).emergency == "under_fire"
+        assert p.now(replace(v, signals=frozenset({"shooter"})), full).emergency == "shooter"
         p.over("done", v, full, 1)
         assert p.now(v, full) is trip and trip.out
 
@@ -1541,7 +1534,7 @@ POSITIONS = {
     "level 12, poor": grown(level=12, torches=0, keys=0, hp=(60,) * 4, food=(40,) * 4),
     "at sea": seafarer(gold=3000, keys=0, torches=0),
     "done but for strength": everyone(seafarer(), marks=frozenset(MARKS), stats_short=20),
-    "every signal": view(signals=frozenset({"under_fire", "pinned", "shut_in", "dark"})),
+    "every signal": view(signals=frozenset({"shooter", "in_reach", "shut_in", "dark"})),
 }
 
 
@@ -1995,16 +1988,15 @@ def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, fu
 
 
 def test_an_errand_that_fails_as_an_emergency_sets_in_waits_for_it(p, full):
-    """The hands' "every way on is under fire" is the signal pinned: the hunt
-    is interrupted, not rested, and the party then goes back to the same
-    hunt. A failure with nothing
-    set off rests it as before."""
+    """A hunt that fails as a shooter comes in sight is interrupted, not
+    rested: the party fights, then goes back to the same hunt. A failure
+    with nothing set off rests it as before."""
     v = everyone(view(at=Spot(0, 34, 16), gold=0), armed=True, armoured=True)
     hunt = p.now(v, full)
     assert hunt.way == "hunt" and hunt.spot
-    p.over("failed", replace(v, signals=frozenset({"pinned"})), full, 0)
-    through = p.now(v, full)
-    assert (through.way, through.emergency) == ("walk_through", "pinned") and hunt in p.errands
+    p.over("failed", replace(v, signals=frozenset({"shooter"})), full, 0)
+    fight = p.now(v, full)
+    assert (fight.way, fight.emergency) == ("engage", "shooter") and hunt in p.errands
     p.over("done", v, full, 5)
     assert p.now(v, full) is hunt
     p.over("failed", v, full, 0)

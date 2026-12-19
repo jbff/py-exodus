@@ -40,8 +40,8 @@
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | A shot's reach, and the hunt's range, link, legs and rim | `world/grounds.REACH`, `RANGE`, `LINK`, `LEGS`, `RIM` | hands/fire, hands/field_jobs |
-| The most a shot hurts | `world/chests.c64_bomb_damage`, as `hands/fire.SHOT_MOST` | hands/fire (kills) |
-| The hands' "under fire" answers | `hands/fire.UNDER_FIRE`, `UNSEEN_FIRE` | hands/go, hands/field_jobs, player (the pinned signal) |
+| The most a shot hurts | `world/chests.c64_bomb_damage`, as `hands/fire.SHOT_MOST` | hands/fire (kills: may the party fight a shooter in sight) |
+| What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST` | hands/route (and so hands/go, the hunt and the fight) |
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
 

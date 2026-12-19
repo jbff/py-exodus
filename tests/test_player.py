@@ -150,7 +150,7 @@ def test_a_new_party_readies_its_gear_then_buys_better_weapons(assets, seed):
      [("Goal", "Higher level"), ("Problem", "Someone dead", "alarm"), ("Need", "Gold"), ("Now", "Hunting near town")]),
     ("hunt", ["experience", "level"], [("Goal", "Higher level"), ("Need", "Experience"), ("Now", "Hunting near town")]),
     # The emergency is the need: no problem row. Poison shows once.
-    ("step_out", ["under_fire", "level"], [("Goal", "Higher level"), ("Need", "Safety"), ("Now", "Leaving cannon range")]),
+    ("engage", ["shooter", "level"], [("Goal", "Higher level"), ("Need", "Shooter"), ("Now", "Attacking a shooter")]),
     ("pay_cure", ["cured", "poisoned_in_castle", "poisoned", "win"],
      [("Goal", "Fall of Exodus"), ("Problem", "Poisoned", "alarm"), ("Need", "Cure"), ("Now", "Paying a healer")]),
 ])
@@ -617,70 +617,71 @@ def test_what_a_shot_can_reach(shooter, tiles, hits):
     assert in_reach(sight, here) == hits
 
 
-def test_under_fire_the_party_steps_out_of_reach(assets):
-    """On the shore south of Britain with a pirate at sea three squares north:
-    the game's shot reaches it. The planner's first errand is the emergency's,
-    and the hands walk out of every shot's reach."""
-    from py_exodus.hands.fire import in_reach
-
-    sm, party = opening(assets, 3)
-    screen = sm.current_screen
-    screen.random_encounters_enabled = False
-    screen._spawn_wandering_creature = lambda: None  # just this pirate
-    party.x, party.y = 41, 44
-    screen.creatures = [{"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "variant": 0, "x": 41, "y": 41}]
-    assert screen.game_map.get_tile(41, 41).name == "water"
-    player = Player(assets, everything())
-    assert "under_fire" in player._view(sm, look(sm)).signals
-    play(sm, player, 20, limit=3000)
-    first = player.choices[0]
-    assert (first.way, first.result) == ("step_out", "done") and first.keys >= 1
-
-
-def test_a_pirate_out_of_sight_still_counts(assets):
-    """Seed 1's end: in the forest by Moon's coast, two squares from water
-    the forest hides. A pirate there is out of sight, but the game's shot
-    skips the square it stands on and flies over the forest the party sees.
-    The party never reads where the game's monsters are: the chart knows
-    the water, and that is enough to step out."""
-    from py_exodus.world.field_of_view import compute_fov
-
-    sm, party = opening(assets, 1)
+def _shooter_by(assets, seed, at, shooter, hp, mp=None):
+    """A party on Sosaria with one shooter about and no other monster."""
+    sm, party = opening(assets, seed)
     screen = sm.current_screen
     screen.random_encounters_enabled = False
     screen._spawn_wandering_creature = lambda: None
-    party.x, party.y = 40, 57
-    screen.creatures = [{"name": "Pirate", "tile_name": "pirate", "tile": "pirate", "variant": 0, "x": 40, "y": 59}]
-    seen = compute_fov(screen.game_map, 40, 57, occupied=[(40, 59)])
-    assert (40, 59) not in seen and (40, 58) in seen and screen.game_map.get_tile(40, 59).name == "water"
+    party.x, party.y = at
+    name, x, y = shooter
+    screen.creatures = [{"name": name.title(), "tile_name": name, "tile": name, "variant": 0, "x": x, "y": y}]
+    for m in party.members:
+        m.max_hp, m.hp = 150, hp
+        m.mp = m.mp if mp is None else mp
+        m.character.weapons.clear()  # nothing to ready first
+        m.character.armors.clear()
+        m.gold = 0  # nothing to buy: a hurt party would rest
+    return sm, party
+
+
+MOVES = {"up", "down", "left", "right"}
+
+
+def test_a_shooter_in_sight_is_fought_first(assets):
+    """User redesign 2026-12-18: on the shore south of Britain with a pirate
+    at sea three squares north, and the party able to take the shots on the
+    way, the first errand is the fight, and its first key a move or the
+    attack."""
+    sm, party = _shooter_by(assets, 3, (41, 44), ("pirate", 41, 41), 150)
+    assert sm.current_screen.game_map.get_tile(41, 41).name == "water"
     player = Player(assets, everything())
-    sight = look(sm)
-    assert not sight.figures and "under_fire" in player._view(sm, sight).signals
-    play(sm, player, 20, limit=3000)
-    first = player.choices[0]
-    assert (first.way, first.result) == ("step_out", "done") and first.keys >= 1
-    # The game's shot from that water no longer gets there: off its lines, or
-    # stopped at a square the party does not see.
-    dx, dy = party.x - 40, party.y - 59
-    seen = compute_fov(screen.game_map, party.x, party.y, occupied=[(40, 59)])
-    on_line = max(abs(dx), abs(dy)) <= 3 and not (dx and dy and abs(dx) != abs(dy))
-    sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
-    assert not on_line or any((40 + k * sx, 59 + k * sy) not in seen for k in range(1, max(abs(dx), abs(dy))))
+    assert {"shooter", "in_reach"} <= player._view(sm, look(sm)).signals
+    keys = play(sm, player, 1, limit=3000)
+    assert player.planner.errands[-1].way == "engage" and keys[0] in MOVES | {"a"}
 
 
-@pytest.mark.parametrize("pirate, why", [(True, "under fire"), (False, "under unseen fire")])
-def test_only_a_shooter_in_sight_pins(pirate, why):
-    """User ruling 2026-12-18: reach judged from the map shapes the way, but a
-    pirate nobody sees never pins the party."""
-    from py_exodus.hands.eyes import Figure
-    from py_exodus.hands.fire import barred_by
+@pytest.mark.parametrize("seed, at, shooter, hp", [
+    (3, (41, 44), ("pirate", 41, 41), 150),  # a fight it can afford
+    (3, (41, 44), ("pirate", 41, 41), 80),  # one it can't: a hit could kill
+    (3, (41, 44), ("pirate", 41, 41), 30),  # near death: out of reach, then the rest
+    (3, (41, 44), ("dragon", 41, 41), 80),  # a dragon is a shooter as a pirate is
+    (1, (40, 57), ("pirate", 40, 59), 30),  # out of sight behind a forest: its shot still flies
+])
+def test_in_a_shooters_reach_no_turn_is_passed(assets, seed, at, shooter, hp):
+    """User 2026-12-18: every monster steps toward the party at every turn
+    or stays put, so waiting never helps. A hurt party with no magic would
+    rest; in a shot's reach it never passes, and its first key moves or
+    fights. It rests only once out of every reach."""
+    from py_exodus.hands.fire import in_reach
 
-    here = (40, 40)
-    seen = {(here[0] + dx, here[1] + dy): "grass" for dx in range(-5, 6) for dy in range(-5, 6)}
-    figures = (Figure("pirate", 40, 37, hostile=True),) if pirate else ()
-    sight = SimpleNamespace(figures=figures, seen=seen, place="surface")
-    # The way on is open only while no square is shut.
-    assert barred_by(sight, lambda shut: not shut) == why
+    sm, party = _shooter_by(assets, seed, at, shooter, hp, mp=0)
+    player = Player(assets, everything())
+    assert "in_reach" in player._view(sm, look(sm)).signals
+    pressed, step = [], player.step
+
+    def stepped(sm):
+        sight = look(sm)
+        answer = step(sm)
+        if isinstance(answer, Press):
+            reach = sight.place == "surface" and in_reach(sight, (sight.x, sight.y), player.chart)
+            pressed.append((answer.key, reach))
+        return answer
+
+    player.step = stepped
+    play(sm, player, 30, limit=6000)
+    assert pressed[0][0] in MOVES | {"a"}
+    assert ("space", True) not in pressed
 
 
 def test_watching_keeps_the_window_unless_headless(tmp_path):

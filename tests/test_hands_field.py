@@ -444,15 +444,13 @@ def test_a_pirate_ship_is_never_attacked(play, full):
 
 
 @pytest.mark.parametrize("ship", ["pirate", "squid"])
-def test_it_does_not_walk_into_a_shots_reach(play, full, ship):
+def test_a_shots_reach_is_walked_through_where_no_other_way_is(play, full, ship):
     """On a small isle, the only way to the orc lies in a pirate's reach: the
-    hunt fails, and says why. A squid does not shoot."""
+    reach is a cost, not a wall, so the hunt goes through it as it does past
+    a squid, which does not shoot (user redesign 2026-12-18)."""
     at(play, 53, 41)
     end, keys, _ = outing(play, full, (ship, 52, 38), ("orc", 54, 37), order=hunt((53, 41)))
-    if ship == "pirate":
-        assert (end, keys) == (Failed("under fire"), [])
-    else:
-        assert end == Done() and keys[0] == "up"
+    assert end == Done() and keys[0] == "up"
 
 
 def test_nor_what_is_harmless_by_its_looks(play, full):
@@ -599,14 +597,10 @@ def test_an_order_for_where_the_party_stands_is_saved_and_loaded():
     assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
 
 
-# --- pinned: walking through a reach, and fighting the shooter -----------------
+# --- a shooter in sight: fighting it ---------------------------------------------
 
 
 ISLE_PIRATE = ("pirate", 52, 38)
-
-
-def through(spot):
-    return Order("walk_through", "pinned", Spot(0, *spot))
 
 
 def health(play, *hp):
@@ -618,47 +612,23 @@ def health(play, *hp):
     return set_them
 
 
-def test_through_a_reach_that_bars_every_other_way(play, full):
-    """The isle's only way north lies in the pirate's reach: a fresh party
-    (150 each) takes the shots of a short walk and gets there."""
-    at(play, 53, 41)
-    end, keys, _ = outing(play, full, ISLE_PIRATE, order=through((53, 39)), before_each=health(play, *(150,) * 4))
-    assert end == Done() and keys and (play.party.x, play.party.y) == (53, 39)
-
-
-def test_not_through_shots_that_could_kill(play, full):
-    """Half the turns in reach a hit, each up to 85: a member at 80 would not
-    live through one."""
-    at(play, 53, 41)
-    end, keys, _ = outing(play, full, ISLE_PIRATE, order=through((53, 39)), before_each=health(play, 150, 150, 80, 150))
-    assert (end, keys) == (Failed("would kill"), [])
-
-
-def test_nothing_to_walk_through_where_no_reach_bars_the_way(play, full):
-    at(play, 44, 21)
-    end, keys, _ = outing(play, full, order=through((42, 21)))
-    assert (end, keys) == (Failed("no reach on the way"), [])
-    end, keys, _ = outing(play, full, order=through((44, 21)))
-    assert (end, keys) == (Failed("no reach on the way"), [])
-
-
 def test_the_pirate_is_fought(play, full):
     """The party goes beside the ship, through its reach, and attacks it."""
     at(play, 53, 41)
-    end, keys, _ = outing(play, full, ISLE_PIRATE, order=Order("engage", "pinned", None))
+    end, keys, _ = outing(play, full, ISLE_PIRATE, order=Order("engage", "shooter", None))
     assert end == Done() and keys
 
 
 def test_not_to_a_pirate_through_shots_that_could_kill(play, full):
-    """The same check as the walk through: a member at 80 would not live
-    through a hit on the way to the ship."""
+    """Half the turns in reach a hit, each up to 85: a member at 80 would
+    not live through one on the way to the ship."""
     at(play, 53, 41)
-    end, keys, _ = outing(play, full, ISLE_PIRATE, order=Order("engage", "pinned", None),
+    end, keys, _ = outing(play, full, ISLE_PIRATE, order=Order("engage", "shooter", None),
                           before_each=health(play, 150, 150, 80, 150))
     assert (end, keys) == (Failed("would kill"), [])
 
 
 def test_nobody_to_fight(play, full):
     at(play, 44, 21)
-    end, keys, _ = outing(play, full, order=Order("engage", "pinned", None))
+    end, keys, _ = outing(play, full, order=Order("engage", "shooter", None))
     assert (end, keys) == (Failed("nobody to fight"), [])

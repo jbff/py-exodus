@@ -1,6 +1,5 @@
 """The jobs done out of doors or wherever the party is: casting, resting,
-hunting, stepping out of a shot's reach, walking through one, and fighting
-a shooter."""
+hunting, stepping out of a shot's reach to rest, and fighting a shooter."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -11,7 +10,7 @@ from py_exodus.constants import Spell, Transport
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import SHOOTERS, barred_by, in_reach, kills, under_fire
+from py_exodus.hands.fire import SHOOTERS, in_reach, kills, under_fire
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -83,7 +82,10 @@ def _caster(sight: Sight, spell: Prayer) -> int | None:
 
 def rest(order: Order, sight: Sight, chart: Chart) -> Next:
     """Outside: out of a town first, as the game ages the party at every turn
-    on Sosaria and only at every 4th anywhere else."""
+    on Sosaria and only at every 4th anywhere else. Never a turn passed in a
+    shot's reach: the shooters close in at every turn, and never leave."""
+    if sight.place == "surface" and in_reach(sight, (sight.x, sight.y), chart):
+        return Failed("in reach")
     end = _rest(order, sight)
     return Walk(sight.map_id, chart.ways_out()) if isinstance(end, Do) and sight.place == "town" else end
 
@@ -145,10 +147,10 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     can walk to, and attacks any beside it, even one in the water. Else it
     walks a round of the ground, from town to town: every monster on Sosaria walks straight at the party, so one that
     stands still meets only those with a clear way, and those all at once.
-    Off the ground a step counts ten. It passes only where it can walk
-    nowhere and a monster is in sight, to wait for it to come. With nothing
-    to go up to, a town with no ground fails: no ground. It does not step
-    into a shot's reach; when its only way does, it fails: under fire."""
+    Off the ground a step counts ten, and in a shot's reach what the shots
+    may take (fire.py). It passes only where it can walk nowhere and a
+    monster is in sight, to wait for it to come, never in a shot's reach. With nothing to go up to, a
+    town with no ground fails: no ground."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)
@@ -176,17 +178,20 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if here in legs[leg]:  # that leg walked: on to the next
         leg = order.memory["leg"] = (leg + 1) % len(grounds.LEGS)
     goals = [prey] + [legs[(leg + i) % len(grounds.LEGS)] - {here} for i in range(len(grounds.LEGS))]
+    fire = under_fire(sight, chart)
     for i, squares in enumerate(goals):
-        route = find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked | under_fire(sight, chart),
-                     wary=coast)
+        kept = [tuple(at) for at in order.memory.get("path", ())]
+        if i and kept and kept[0] in beside and kept[0] not in blocked and kept[-1] in squares:
+            order.memory["path"] = kept[1:]  # the way chosen to a leg is kept as the shooters move
+            return Do(beside[kept[0]])
+        route = find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked, wary=coast, fire=fire)
         if route:  # one step, and a new look: they move at every turn
             if i:  # a leg that can't be walked now is passed over
                 order.memory["leg"] = (leg + i - 1) % len(grounds.LEGS)
+            order.memory["path"] = route.squares[1:] if i else ()
             return Do(beside[route.squares[0]])
-    if any(find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked) for squares in goals):
-        return Failed(barred_by(sight, lambda shut: any(
-            find(chart, SOSARIA, here, squares, craft=sight.craft, blocked=blocked | shut) for squares in goals)))
-    return Do("space") if prey else Failed("no way" if ground else "no ground")
+    waits = prey and here not in fire  # never a turn passed in a shot's reach
+    return Do("space") if waits else Failed("no way" if ground else "no ground")
 
 
 def _gates(order: Order) -> tuple[Square, ...]:
@@ -204,7 +209,7 @@ def _ground(order: Order, chart: Chart, gates: tuple[Square, ...]) -> set[Square
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     """Out of every shot's reach (fire.py): to the nearest square in sight
-    the party can stand on."""
+    the party can stand on, where a rest may pass turns."""
     if not in_reach(sight, (sight.x, sight.y), chart):
         return Done()
     craft = Transport(sight.craft)
@@ -212,56 +217,37 @@ def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     return Walk(SOSARIA, out) if out else Failed("no way")
 
 
-def walk_through(order: Order, sight: Sight, chart: Chart) -> Next:
-    """To ``order.spot``, the place of the errand it serves (its square on
-    Sosaria, or its town's gates), through the reach of shots that bars every
-    other way, as little as it can. Before each step it checks that the
-    shots of the rest of the way kill nobody: else it fails, would kill.
-    With no reach on the way as it sets out, there is nothing to walk
-    through."""
-    spot, here, set_out = order.spot, (sight.x, sight.y), order.memory.get("through", False)
-    if spot is None or sight.map_id != SOSARIA:  # once on its way, a gate took it in
-        return Done() if set_out else Failed("elsewhere")
-    goals = [(spot.x, spot.y)] if spot.map_id == SOSARIA else list(chart.ways_in(spot.map_id))
-    if here in goals:
-        return Done() if set_out else Failed("no reach on the way")
-    route = _through(sight, chart, goals)
-    if isinstance(route, Failed):
-        return route
-    if not set_out and not any(in_reach(sight, at, chart) for at in route.squares):
-        return Failed("no reach on the way")
-    order.memory["through"] = True
-    return Walk(SOSARIA, tuple(goals), through=True)
-
-
 def engage(order: Order, sight: Sight, chart: Chart) -> Next:
-    """One fight with a shooter in sight (a pirate, or a dragon): the party
+    """One fight with a shooter in sight (a pirate or a dragon): the party
     goes beside it, through its reach, and attacks it, unless the shots on
-    the way could kill (as walk_through). One that comes beside the party
-    starts the fight itself."""
+    the way could kill (fire.kills). One that comes beside the party starts
+    the fight itself. Fought, it is gone for good: no monster ever leaves."""
     if order.memory.get("fought"):
         return Done()
-    shooters = {(f.x, f.y) for f in sight.figures if f.name in SHOOTERS}
-    if sight.map_id != SOSARIA or not shooters:
+    shooters = _shooters(sight)
+    if not shooters:
         return Failed("nobody to fight")
     here = (sight.x, sight.y)
     beside = {chart.on_map(SOSARIA, here[0] + dx, here[1] + dy): key for (dx, dy), key in KEYS.items()}
     attacked = next((key for at, key in beside.items() if at in shooters), None)
     if attacked:
         return Do("a", (("attack:direction", attacked),))
+    route = to_a_shooter(sight, chart)
+    return Walk(SOSARIA, route.squares[-1:]) if route else Failed("would kill")
+
+
+def to_a_shooter(sight: Sight, chart: Chart) -> Route | None:
+    """The cheapest way beside a shooter in sight, if its shots kill nobody."""
     craft = Transport(sight.craft)
     goals = {
-        at for x, y in shooters for dx, dy in KEYS
+        at for x, y in _shooters(sight) for dx, dy in KEYS
         if chart.open_to(SOSARIA, *(at := chart.on_map(SOSARIA, x + dx, y + dy)), craft)
     }  # fmt: skip
-    route = _through(sight, chart, goals) if goals else Failed("no way")
-    return route if isinstance(route, Failed) else Walk(SOSARIA, tuple(sorted(goals)), through=True)
+    if (sight.x, sight.y) in goals:
+        return Route((), 0)
+    route = goals and find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, fire=under_fire(sight, chart))
+    return route if route and not kills(sight, route.squares, chart) else None
 
 
-def _through(sight: Sight, chart: Chart, goals: Iterable[Square]) -> Route | Failed:
-    """The way to the nearest of the goals with the fewest squares in a
-    shot's reach, if their shots (fire.kills) kill nobody."""
-    route = find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, wary=under_fire(sight, chart))
-    if route is None:
-        return Failed("no way")
-    return Failed("would kill") if kills(sight, route.squares, chart) else route
+def _shooters(sight: Sight) -> set[Square]:
+    return {(f.x, f.y) for f in sight.figures if f.name in SHOOTERS} if sight.map_id == SOSARIA else set()

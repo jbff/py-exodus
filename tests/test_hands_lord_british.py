@@ -119,11 +119,12 @@ def test_a_monster_stands_on_the_castles_gate(play, full):
 
 def test_under_a_pirates_fire_it_goes_in(play, full):
     """The old one stepped on and off the gate until it was dead. This one
-    goes round its reach as it stands, and in."""
+    takes the shots of the short way and goes in (user redesign 2026-12-18:
+    a shot's reach is a cost, and here the way round costs more)."""
     play.party.x, play.party.y = 45, 21
     monsters(play, ("pirate", 48, 18))
     end, keys = run(play, ordered(full))
-    assert end == Done() and keys[:8] == ["up", "left", "left", "up", "up", "right", "right", "e"]
+    assert end == Done() and keys[:4] == ["up", "up", "up", "e"]
 
 
 def test_shut_in_by_a_guard_it_says_so(play, full):

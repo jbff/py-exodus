@@ -252,7 +252,7 @@ def test_who_raises_the_dead_has_food_for_them(t):
     for way in t.needs["alive"].ways:
         first, *others = t.ways[way].pack
         assert first.need in ("gold", "raise_mp") and others == [Ask("rations")], way
-    assert t.needs["rations"].test == Test("rations", 4 * t.ways["rest"].pack[1].at_least)  # what a rest wants for each
+    assert t.needs["rations"].test == Test("rations", 4 * t.ways["rest"].pack[-1].at_least)  # what a rest wants for each
 
 
 def test_the_healer_raises_and_cures_before_he_heals(t):
@@ -328,10 +328,11 @@ def test_the_gear_bought_is_the_cheapest_there_is(t):
 
 def test_emergencies_in_the_specs_order(t):
     """Poison first, as it takes 1 HP a turn and hunger 5 every 10; then food
-    before wounds: starving before dying (the user, 2026-12-18)."""
+    before wounds: starving before dying (the user, 2026-12-18). A shooter in
+    sight is fought below every emergency, above every errand."""
     assert [e.id for e in t.emergencies] == [
-        "under_fire", "pinned", "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
-        "dying", "dying_in_castle", "no_light", "death",
+        "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
+        "dying", "dying_in_castle", "no_light", "death", "shooter",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", 25, "living") == t.needs["not_dying"].test
@@ -339,9 +340,8 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["dying"].fill == Test("heal_pct", 70, "living")
     assert by_id["starving"].off == Test("food", 25, "living")
     assert by_id["starving"].fill == Test("food", 50, "living")
-    assert by_id["under_fire"].ways == ("move_on", "step_out", "engage")
     assert by_id["no_light"].ways == ("leave",) and by_id["no_light"].fill is None
-    assert by_id["pinned"].ways == ("walk_through", "engage")
+    assert (by_id["shooter"].signal, by_id["shooter"].ways) == ("shooter", ("engage",))
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]
 
@@ -378,9 +378,12 @@ def test_poison_and_death_set_off_their_emergencies(t):
 
 
 def test_resting_wants_no_poison_and_some_food(t):
-    """Poison and hunger take HP faster than rest gives it."""
+    """Poison and hunger take HP faster than rest gives it. Outside, no turn
+    is passed in a shot's reach: the party steps out of it first."""
     assert t.ways["rest"].needs == ()
-    assert t.ways["rest"].pack == (Ask("cured"), Ask("food", 25, "living"))
+    assert t.ways["rest"].pack == (Ask("cured"), Ask("out_of_reach"), Ask("food", 25, "living"))
+    assert t.ways["rest_heal"].pack == t.ways["rest"].pack
+    assert t.needs["out_of_reach"].ways == ("step_out",)
 
 
 def test_no_way_is_left_out(t):
@@ -644,13 +647,11 @@ def _set(*keys, value):
         (_set("ways", "pay_heal", "each", value=2), "pay_heal.*each"),
         (_set("ways", "grocer", "stock", value="150"), "grocer.*stock"),
         (_set("ways", "grocer", "reserve", value="500"), "grocer.*reserve"),
-        (_set("ways", "grocer", "toward", value=True), "grocer.*toward"),
-        (_set("ways", "walk_through", "toward", value=1), "walk_through.*toward"),
         (_set("ways", "buy_keys", "reserve", value=500), "buy_keys.*reserve"),
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 7, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("emergencies", 5, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
         (_set("emergencies", 2, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
@@ -659,13 +660,13 @@ def _set(*keys, value):
         (_set("needs", "food", "test", value=None), "food.*test"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
-        (_set("emergencies", 7, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 7, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 7, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 0, "ways", value=["mvoe_on"]), "under_fire.*mvoe_on"),
-        (_set("emergencies", 0, "signal", value="under_fier"), "under_fire.*under_fier"),
-        (_set("emergencies", 0, "signal", value=None), "under_fire"),
-        (_set("emergencies", 7, "need", value=None), "dying"),
+        (_set("emergencies", 5, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 5, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 5, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
+        (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
+        (_set("emergencies", 0, "signal", value=None), "shut_in"),
+        (_set("emergencies", 5, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
     ],
 )
@@ -783,11 +784,9 @@ def test_the_spare_is_a_whole_number(t, slip):
         slip(_set("needs", "rations", "spare", value=0.1))
 
 
-def test_pinned_is_met_by_pushing_through_or_a_fight(t):
-    """Never by waiting: a pirate never leaves. Pushing through goes toward
-    the place of the errand it serves; the fight wants the party fit."""
-    pinned = next(e for e in t.emergencies if e.id == "pinned")
-    assert (pinned.signal, pinned.ways) == ("pinned", ("walk_through", "engage"))
-    walk, fight = t.ways["walk_through"], t.ways["engage"]
-    assert walk.toward and walk.spot is None and not walk.pack
-    assert fight.pack == (Ask("hp", 70, "living"),)
+
+def test_a_shooter_in_sight_is_fought_with_nothing_packed(t):
+    """User redesign 2026-12-18: whether the party can take the shots on the
+    way is the signal's own check (field_jobs.to_a_shooter), so the fight
+    asks for nothing more."""
+    assert t.ways["engage"].pack == () and t.ways["engage"].needs == ()

@@ -64,7 +64,6 @@ class Way:
     # carries it out: no choice depends on it.
     stock: int | None = None
     each: bool = False  # one outing does, at its price for every member short
-    toward: bool = False  # done toward the place of the errand it serves
     short: str | None = None  # for the panel, where the label is too long
 
     @property
@@ -246,8 +245,6 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
     if way.stock is not None and (way.buys is None or type(way.stock) is not int):
         raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
-    if type(way.toward) is not bool or way.toward and way.spot is not None:
-        raise ValueError(f"{way.id}: 'toward' is true or left out, for a way with no place of its own")
     if way.each and (way.each is not True or not any(a.need == "gold" and a.at_least for a in way.pack)):
         raise ValueError(f"{way.id}: 'each' is true or left out, for a way with a price of its own")
 

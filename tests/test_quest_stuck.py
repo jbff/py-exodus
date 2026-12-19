@@ -151,35 +151,21 @@ def well(t, c) -> Answer:
 # --- the positions --------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "hp, walks, out",
-    [
-        (150, True, ["walk_through"]),
-        (60, True, ["walk_through"]),  # too hurt to engage
-        (150, False, ["walk_through", "engage"]),
-    ],
-    ids=("healthy", "hurt", "the walk fails"),
-)
-def test_pinned_by_a_squid(p, full, well, hp, walks, out):
-    """On a narrow shore, every way off it beside the squid: the party passed
-    1,000 to 2,500 turns there. It had set out for the Mark of Fire."""
-    shore = novice(ship=True, hp=(hp,) * 4, at=Spot(0, 49, 34))
-    shore = everyone(shore, exotics=True)
-    pinned = replace(shore, signals=frozenset({"pinned"}))
+def test_a_shooter_in_sight_is_fought_and_the_quest_goes_on(p, full, well):
+    """On a narrow shore with a pirate in sight: the party passed 1,000 to
+    2,500 turns there. Now the pirate is fought first (user redesign
+    2026-12-18), and what the party was doing goes on."""
+    shore = everyone(novice(ship=True, hp=(150,) * 4, at=Spot(0, 49, 34)), exotics=True)
+    seen = replace(shore, signals=frozenset({"shooter"}))
 
     def answer(e, v):
-        if e.way == "walk_through" and not walks:
-            return "failed", v
-        if e.way in ("walk_through", "engage"):
-            return "done", replace(v, signals=frozenset())
-        return ("failed", pinned) if v.signals else well(e, v)  # no route
+        return ("done", replace(v, signals=frozenset())) if e.way == "engage" else well(e, v)
 
     first = p.now(shore, full)
-    log = run(p, pinned, full, answer)
-    assert ways(log)[: len(out)] == out
-    assert not any(turn.before.signals for turn in log[len(out) :])
-    # What it was doing goes on, and the quest with it.
-    assert (log[len(out)].way, log[len(out)].spot) == (first.way, first.spot)
+    log = run(p, seen, full, answer)
+    assert ways(log)[:1] == ["engage"]
+    assert not any(turn.before.signals for turn in log[1:])
+    assert (log[1].way, log[1].spot) == (first.way, first.spot)
     assert all(m.marks == set(MARKS) for m in log[-1].after.members)
 
 
@@ -484,74 +470,6 @@ def test_out_of_the_dark_first_whatever_rests(p, full):
         assert (e.way, e.emergency, e.out) == ("leave", "no_light", True)
         p.errands.clear()
         p._served.clear()
-
-
-# --- pinned and something worse ---------------------------------------------------
-
-
-def pinned(**kw) -> View:
-    v = novice(gold=kw.pop("gold", 0), at=Spot(0, 49, 34), **kw)
-    return replace(v, signals=frozenset({"pinned"}))
-
-
-def free_after(p, v, book, fails) -> tuple[list[str], int]:
-    """What it does up to getting free, and the steps that took, asked again
-    at every step as in the game. The first ``fails`` tries come to nothing;
-    what has to walk there fails after 20 steps."""
-    done, last = [], None
-    for step in range(1, 5000):
-        e = p.now(v, book)
-        if e is not last:
-            done.append(e.way)
-        last = e
-        p.tick(1)
-        if e.way in ("walk_through", "engage"):
-            if e.spent >= p.costs.do(p.tree.ways[e.way].cost, 9):
-                if not fails:
-                    return done, step
-                fails -= 1
-                p.over("failed", v, book, 0)
-        elif e.spot:
-            if e.spent >= 20:
-                p.over("failed", v, book, 0)
-        elif e.spent >= p.costs.do(p.tree.ways[e.way].cost, 9):
-            v = replace(outcome(e, v, p.tree, p.costs), signals=v.signals)
-            p.over("done", v, book, 0)
-    raise AssertionError(done)
-
-
-def in_trouble(trouble: str, **kw) -> View:
-    """Pinned as well. The hurt cannot engage."""
-    hp = {"healthy": (150,) * 4, "dying": (150, 150, 150, 20)}.get(trouble, (60,) * 4)
-    v = pinned(hp=hp, food=(10 if trouble == "hungry" else 150,) * 4, **kw)
-    if trouble == "poisoned":
-        v = replace(v, members=(*v.members[:3], replace(v.members[3], poisoned=True)))
-    return v
-
-
-@pytest.mark.parametrize("fails", (0, 1, 2, 5, 10))
-@pytest.mark.parametrize("gold", (0, 1000))
-@pytest.mark.parametrize("trouble", ("healthy", "hurt", "hungry", "poisoned", "dying"))
-def test_pinned_until_a_try_works(p, full, trouble, gold, fails):
-    """A push takes 1 step and rests 10; engaging, for those fit to, takes 29
-    and rests 290. So each failure costs at most 11 steps, but for the one
-    attack."""
-    done, steps = free_after(p, in_trouble(trouble, gold=gold), full, fails)
-    assert done[0] == "walk_through"
-    assert steps <= 1 + 11 * fails + 28
-    if trouble in ("hurt", "hungry", "poisoned"):
-        assert steps == 1 + 11 * fails and "engage" not in done
-
-
-def test_pinned_and_dying_heals_between_the_tries(p, full):
-    for fountain in full.spots("fountain:heal"):
-        full.cross_off("fountain:heal", fountain)
-    v = in_trouble("dying", mp=(30, 0, 0, 0), max_mp=(30, 0, 0, 0))
-    v = replace(v, members=(replace(v.members[0], can_heal=True), *v.members[1:]))
-    assert free_after(p, v, full, 0) == (["walk_through"], 1)
-    done, steps = free_after(Planner(p.tree, p.costs), v, full, 1)
-    assert (done, steps) == (["walk_through", "rest_heal", "walk_through"], 12)  # 1, 10 and 1
-    assert free_after(Planner(p.tree, p.costs), v, full, 5)[1] == 56
 
 
 def test_nobody_can_heal(p, full, well):
