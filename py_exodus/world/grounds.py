@@ -4,7 +4,8 @@ is: nobody here decides anything about them.
 
 A shot flies ``SHOT_RANGE`` squares (world/shots.py) along a row, a column or a diagonal. A pirate
 keeps to the water, so land with no water within a shot's flight on any line
-is out of every pirate's reach (dragons, which shoot from land, are prey).
+is out of every pirate's reach (a dragon, which shoots from land, the
+planner meets as a shooter).
 """
 from __future__ import annotations
 

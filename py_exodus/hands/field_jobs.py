@@ -143,7 +143,6 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
 
 
 _PATIENCE = 150  # turns without a fight
-_LET_BE = frozenset({"pirate"})  # monsters that are never attacked
 
 
 def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -153,8 +152,10 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     Its ground is the land in range of the spot and of the towns of
     ``order.places`` that share it, that no pirate can reach (world/grounds.py). The
     party stays in range, counted in steps as if nothing were in the way,
-    and off the gates. It goes up to the nearest monster in range that it
-    can walk to, and attacks any beside it, even one in the water. Else it
+    and off the gates. Its prey is every hostile monster but a shooter, which
+    is the planner's (its ``shooter`` emergency). It goes up to the nearest
+    prey in range that it can walk to, and attacks any beside it, even one
+    in the water. Else it
     walks a round of the ground, from town to town: every monster on Sosaria walks straight at the party, so one that
     stands still meets only those with a clear way, and those all at once.
     Off the ground a step counts ten, and in a shot's reach what the shots
@@ -176,7 +177,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if order.memory["hunted"] > _PATIENCE:
         return Failed("nothing came")
 
-    prey = {(f.x, f.y) for f in sight.figures if f.hostile and f.name not in _LET_BE}
+    prey = {(f.x, f.y) for f in sight.figures if f.hostile and f.name not in SHOOTERS}
     beside = {chart.on_map(SOSARIA, here[0] + dx, here[1] + dy): key for (dx, dy), key in KEYS.items()}
     attacked = next((key for at, key in beside.items() if at in prey), None)
     if attacked:
