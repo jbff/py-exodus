@@ -30,7 +30,8 @@ LEARN = Ask("learn")  # what an unknown fact or place comes down to
 VISIT, HERE = "town", "here"
 
 #: A way that failed rests this many times the errand's estimate, and never
-#: more than these steps, or until this much more gold.
+#: more than these steps, or until this much more gold (500: the planner's
+#: own figure, the same as a raising's price only by chance).
 REST_TIMES, REST_STEPS, REST_GOLD = 10, 2000, 500
 #: An errand may take this many times its estimate, and never less than this.
 BUDGET_TIMES, BUDGET_LEAST = 4, 200
@@ -327,7 +328,8 @@ class Planner:
 
     def _relief(self, e: Emergency) -> _Plan | None:
         """The cheapest open way out; None as well when it is over. Its own
-        ways are open only when they lack nothing: no shopping under fire."""
+        ways are open only when they lack nothing: none sends the party
+        shopping in an emergency."""
         if self._passed(e):
             return None
         ask, gold = self._ask_of(e), self._view.gold

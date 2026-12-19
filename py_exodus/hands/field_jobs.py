@@ -299,7 +299,7 @@ def open_hand(order: Order, sight: Sight, chart: Chart) -> Next:
     """G on the nearest chest it can reach, by the living member best at
     dodging its trap (``Member.disarm``)."""
     opener = max(sight.living, key=lambda i: sight.living[i].disarm, default=None)
-    opening = Do("g", (("get:member", str(opener)),), _OPEN) if opener else Failed("over")
+    opening = Do("g", (("get:member", str(opener)),), _OPEN) if opener else Failed("nobody living")
     return _open(order, sight, chart, opening)
 
 

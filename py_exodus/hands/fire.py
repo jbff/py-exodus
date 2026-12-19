@@ -54,7 +54,10 @@ def in_reach(sight: Sight, square: Square, chart: Chart | None = None) -> bool:
 def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) -> Square | None:
     """Where ``shooter`` stands when it may fire at the party on ``party``:
     after its step toward it, onto ground it may enter that nobody holds.
-    None: its step meets the party, and it fights instead."""
+    None: its step meets the party, and it fights instead. It errs toward
+    caution twice: the game skips the monsters' turn every other turn while
+    the party is mounted or at sea, and it refuses moon tiles, ships and
+    chests too, which are not known here."""
     taken = {(f.x, f.y) for f in sight.figures}
 
     def may_enter(x: int, y: int) -> bool:

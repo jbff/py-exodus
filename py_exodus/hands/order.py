@@ -70,8 +70,9 @@ def attempt(order: Order, part: Do, why: str = "refused") -> Do | Failed:
 
 
 def forget_served(order: Order, lacking: Collection[str]) -> None:
-    """A trial for a member, "<what> for <whom>", counts no more once what
-    was lacking is not: only those in ``lacking`` are kept."""
+    """A trial for a member counts no more once what was lacking is not:
+    only those in ``lacking`` are kept. A trial is for a member when its
+    name has " for " in it ("<what> for <whom>"); the others are left."""
     tries = order.memory.get("tries", {})
     for trial in [t for t in tries if " for " in t and t not in lacking]:
         del tries[trial]

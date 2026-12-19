@@ -159,6 +159,13 @@ Changed **(after the build, 2026-12-16)**:
 - **Only an emergency higher on the list may interrupt one lower down.** They cannot take turns.
 - The ways have gates like any others. Engaging needs the HP to take the blow; a healthy party moves on through and a hurt one steps out **(user's rulings of December, now nodes)**.
 
+Changed **(stage 3, the opening, 2026-12-18 and 2026-12-19)**:
+
+- **Under fire and Pinned are gone.** A shot's reach is a cost on every walk, never a wall: a walk goes around it where that is cheaper and through it where it is not (user, 2026-12-18). Rests outside pack "out of every shot's reach", met by stepping out. No ways move on through or walk through.
+- **Shooter in sight**: a pirate or a dragon in sight that the party can walk up to without the shots killing anyone is fought (engage). It ranks below every emergency above and above every errand. The hunt leaves shooters to it (2026-12-19).
+- **Chest in sight**: a dropped chest in sight is opened on the spot, by the chest spell or by the best trap-avoider's hand. It ranks last, below the shooter.
+- Poisoned ranks above starving, and starving above dying (user, 2026-12-18).
+
 In the user's example, two floors above the Mark with the healer dry and the weakest member at 40%: go to a known healing fountain on this level or one next to it; otherwise leave and heal outside; then come back for the Mark.
 
 A party that cannot meet the need at all carries on. It walks through the fire rather than starve beside it **(user)**.

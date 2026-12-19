@@ -19,6 +19,10 @@ CLOSED = frozenset({
     "talk", "pub_line", "oracle_line", "pray", "explore",  # finding out
     "leave", "wait", "fight",  # the signals' ways
 })  # fmt: skip
+# Nothing sets the signals shut_in and dark in a real game yet (player/view.py):
+# their ways are closed, and dungeons are not built.
+#: A way's ``near`` that no place is near enough for: the way is closed.
+NOWHERE = -1
 
 
 def order_for(errand: Errand, way: Way, tree: Tree, book: Book) -> Order:
@@ -37,5 +41,5 @@ def order_for(errand: Errand, way: Way, tree: Tree, book: Book) -> Order:
 def opened(tree: Tree) -> Tree:
     """The tree with every way the hands can't do yet closed: no place is
     near enough for it."""
-    ways = {i: replace(w, near=-1) if w.does in CLOSED else w for i, w in tree.ways.items()}
+    ways = {i: replace(w, near=NOWHERE) if w.does in CLOSED else w for i, w in tree.ways.items()}
     return replace(tree, ways=ways)

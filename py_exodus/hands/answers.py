@@ -44,6 +44,12 @@ class Failed:
       "too little food"  to raise anyone: a share with the dead would starve the living
       "poisoned"      someone is, and would lose by a rest
       "nothing came"  no monster did, or none that could be fought
+      "no ground"     the hunt's town has no land out of every pirate's reach
+      "in reach"      a rest outside would pass turns in a shot's reach
+      "not in a town" a rest in a town, with the party outside one
+      "nobody to fight"  no shooter is in sight
+      "would kill"    the shots on the way to it could kill someone
+      "nobody living" to do it
       "not built"     the hands can't do this yet
     The whole order:
       "stopped"       by whoever gave it
