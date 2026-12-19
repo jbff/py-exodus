@@ -99,18 +99,17 @@ def _generator():
 
 
 def test_the_sound_effects_are_the_generators_and_nothing_else():
-    """assets/sound holds the music, the generator's WAVs and the C64's
-    recorded title dissolves, no other."""
+    """assets/sound holds the music and the generator's WAVs, no other: the
+    title's dissolves are made as they play (LIVE_SOUNDS), with no file."""
     generated = {s.name for s in _generator().catalogue() if s.shipped}
-    assert not generated & sfx.RECORDED_SOUNDS
-    shipped = generated | sfx.RECORDED_SOUNDS
-    assert shipped == set(sfx.SOUND_EFFECTS)
+    assert not generated & sfx.LIVE_SOUNDS
+    assert generated | sfx.LIVE_SOUNDS == set(sfx.SOUND_EFFECTS)
     wavs = {p.stem for p in SOUND_DIR.glob("*.wav")}
-    assert wavs == shipped
+    assert wavs == generated
     oggs = {p.stem for p in SOUND_DIR.glob("*.ogg")}
     assert oggs == {Path(v).stem for v in MUSIC_TRACKS.values()}
     am = AudioManager(enabled=False)
-    assert all(am.resolve_sound_file(n) == SOUND_DIR / f"{n}.wav" for n in sfx.SOUND_EFFECTS)
+    assert all(am.resolve_sound_file(n) == SOUND_DIR / f"{n}.wav" for n in generated)
 
 
 def test_the_old_sound_effects_are_gone():
@@ -149,15 +148,43 @@ def test_the_committed_wavs_regenerate_exactly():
     assert gen.flips_for(gen.catalogue()[6]) == first
 
 
-@pytest.mark.parametrize("name, seconds", [("u3_intro_dissolve1", 6.620), ("u3_intro_dissolve2", 5.630)])
-def test_the_recorded_dissolves_are_the_c64s(name, seconds):
-    """The c64-u3 renders of EXOD $84D5, one per logo: the same format as
-    the generator's, and the C64 routine's length (+25 ms pad)."""
-    assert name in sfx.RECORDED_SOUNDS
-    with wave.open(str(SOUND_DIR / f"{name}.wav")) as w:
-        assert (w.getframerate(), w.getsampwidth(), w.getnchannels()) == (44100, 2, 1)
-        assert w.getnframes() / w.getframerate() == pytest.approx(seconds, abs=0.001)
-    assert name not in sfx.PLAY_IF_IDLE  # one sound for the whole dissolve, never skipped
+def test_the_title_dissolves_are_made_as_they_play():
+    """One sound each for the whole dissolve, never skipped, and no file."""
+    assert sfx.LIVE_SOUNDS == {sfx.INTRO_DISSOLVE_1, sfx.INTRO_DISSOLVE_2}
+    for name in sfx.LIVE_SOUNDS:
+        assert not (SOUND_DIR / f"{name}.wav").exists()
+        assert name not in sfx.PLAY_IF_IDLE
+
+
+def test_a_sound_made_as_it_plays_keeps_the_one_at_a_time_rules(mixer):
+    import numpy as np
+
+    am = mixer.am
+    am._make_sound = lambda name, samples: _Snd(mixer.log, name)
+    am.play_sfx(sfx.HIT)
+    assert am.play_samples(sfx.INTRO_DISSOLVE_1, np.zeros(100, dtype=np.int16))
+    assert mixer.played() == [sfx.HIT]  # waits its turn
+    mixer.tick(0.2)
+    assert mixer.played() == [sfx.HIT, sfx.INTRO_DISSOLVE_1]
+    am.sfx_on = False
+    assert not am.play_samples(sfx.INTRO_DISSOLVE_2, np.zeros(100, dtype=np.int16))
+
+
+def test_samples_become_a_sound_of_their_length():
+    import numpy as np
+
+    from py_exodus.speaker import SAMPLE_RATE
+
+    try:
+        pygame.mixer.init()
+    except pygame.error:
+        pytest.skip("no audio device")
+    try:
+        am = AudioManager(enabled=False)
+        snd = am._make_sound("x", np.zeros(SAMPLE_RATE // 2, dtype=np.int16))
+        assert snd.get_length() == pytest.approx(0.5, abs=0.01)
+    finally:
+        pygame.mixer.quit()
 
 
 @pytest.mark.parametrize("name, flips, ms", [
@@ -478,6 +505,7 @@ def test_skipping_the_intro_stops_its_dissolve(pygame_setup, asset_mgr, mixer):
     from py_exodus.screens.intro import IntroScreen
     from py_exodus.state_machine import StateMachine
 
+    mixer.am._make_sound = lambda name, samples: _Snd(mixer.log, name)
     sm = StateMachine(asset_mgr=asset_mgr, audio=mixer.am)
     intro = IntroScreen(asset_mgr=asset_mgr, audio=mixer.am)
     sm.set_screen(intro)

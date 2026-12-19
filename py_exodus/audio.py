@@ -746,6 +746,30 @@ class AudioManager:
 
         return False
 
+    def play_samples(self, name: str, samples: Any, volume: float | None = None) -> bool:
+        """A sound made as it plays (``LIVE_SOUNDS``: the title's dissolves):
+        16-bit mono samples at speaker.SAMPLE_RATE, under the same rules as
+        ``play_sfx`` (none with sound effects off, one at a time)."""
+        if not self.enabled or not self._sfx_on or not self._ensure_mixer():
+            return False
+        snd = self._make_sound(name, samples)
+        if snd is None:
+            return False
+        vol = self.sfx_volume if volume is None else max(0.0, min(1.0, volume))
+        return self._request_sfx(name, snd, vol)
+
+    def _make_sound(self, name: str, samples: Any) -> Any:
+        """The samples as a mixer Sound (through a WAV, so the mixer converts
+        them to its own rate and channels); None if the mixer refuses."""
+        import io
+
+        from py_exodus.speaker import wav_bytes
+
+        try:
+            return pygame.mixer.Sound(file=io.BytesIO(wav_bytes(samples)))
+        except (NotImplementedError, AttributeError, pygame.error, Exception):
+            return None
+
     #: How long a sound may wait for the one playing before it is too late
     #: to belong to its moment, and is dropped (seconds).
     SFX_WINDOW = 0.4
@@ -894,8 +918,9 @@ class AudioManager:
 # Every sound effect is the original game's: its 1-bit speaker sounds,
 # regenerated from their algorithms by scripts/gen_original_sfx.py into
 # assets/sound/u3_*.wav, played at the original's triggers (user ruling
-# 2026-12-01). The title's two dissolves (RECORDED_SOUNDS) are instead the
-# c64-u3 research project's cycle-exact renders of the C64 routine. Each constant names the original routine. The screens play
+# 2026-12-01). The title's two dissolves (LIVE_SOUNDS) are made as they
+# play: the C64's dissolve routine run on py-exodus's own title art, a click
+# per strip drawn (title_dissolve). Each constant names the original routine. The screens play
 # theirs through their own ``audio``; game logic below them (damage,
 # chests, traps, combat turns) sends its cues through ``cue``, which plays
 # on the sink the game registers (its AudioManager) and does nothing when
@@ -921,14 +946,13 @@ MONSTER_SPELL = "u3_monster_spell"  # $FD($40,$40): a monster casts
 HEAL = "u3_heal"  # $FD($C0,$80): a temple's healing (LairWare: "was Whine(0xC0,0x80)")
 SIREN = "u3_siren"  # $75E0: a whirlpool takes a ship
 INTRO_STATIC = "u3_intro_static"  # the title's static burst
-INTRO_DISSOLVE_1 = "u3_intro_dissolve1"  # EXOD $84D5: the first logo's whole dissolve
-INTRO_DISSOLVE_2 = "u3_intro_dissolve2"  # EXOD $84D5: the second logo's whole dissolve
+INTRO_DISSOLVE_1 = "u3_intro_dissolve1"  # EXOD $84D5: the first logo's dissolve, made as it plays
+INTRO_DISSOLVE_2 = "u3_intro_dissolve2"  # EXOD $84D5: the second logo's dissolve, made as it plays
 
-#: Sounds not built by scripts/gen_original_sfx.py: the C64 title's
-#: dissolves, a click per byte drawn over thousands of bytes, rendered
-#: cycle-exactly from the C64 routine by the c64-u3 research project
-#: (sfx_wav/26_intro_84D5_dissolve_1.wav and 27_..._dissolve_2.wav).
-RECORDED_SOUNDS: frozenset[str] = frozenset({INTRO_DISSOLVE_1, INTRO_DISSOLVE_2})
+#: Sounds with no file: made as they play (AudioManager.play_samples), the
+#: title's dissolves, a click per strip of the picture drawn
+#: (title_dissolve; screens/intro.py).
+LIVE_SOUNDS: frozenset[str] = frozenset({INTRO_DISSOLVE_1, INTRO_DISSOLVE_2})
 
 _SPELL_LETTERS = "ABCDEFGHIJKLMNOP"
 

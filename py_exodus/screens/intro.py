@@ -348,38 +348,59 @@ class IntroScreen(BaseScreen):
         except KeyError:
             return None
 
-    #: Each dissolve's sound and its length in seconds, should its WAV be
-    #: missing: the C64's routine, a click per byte drawn ($84D5), 6.620 s
-    #: for the first logo and 5.630 s for the second (c64-u3 SFX_CATALOG).
-    DISSOLVE_SOUNDS = {TITLE_ART: (sfx.INTRO_DISSOLVE_1, 6.620), ULTIMA_ART: (sfx.INTRO_DISSOLVE_2, 5.630)}
-    #: The passes of a dissolve: its chance rises 1536 a pass.
-    DISSOLVE_PASSES = len(range(-32767, 32768, 1536))
+    #: Each logo's dissolve: its sound's name and how far the C64's
+    #: threshold rises a pass (EXOD $8343: 8, 32 passes; $8385: 4, 64).
+    DISSOLVES = {TITLE_ART: (sfx.INTRO_DISSOLVE_1, 8), ULTIMA_ART: (sfx.INTRO_DISSOLVE_2, 4)}
 
-    def _dissolve(self, name: str, rect: pygame.Rect, chunk: int) -> Iterator[float]:
-        """FadeOnExodusUltima: each pass copies each chunk of the picture
-        with chance (pass + 32767) / 65535, pass rising by 1536.
+    def _roll_dissolves(self) -> None:
+        """Roll both logos' dissolves (fresh dice every showing) and, with
+        sound on, render their clicks on a thread while the intro starts."""
+        import threading
 
-        The C64's dissolve sound plays once from the first pass, and the
-        passes are paced to its length, so the picture and the sound end
-        together."""
         import numpy as np
 
-        sound, fallback = self.DISSOLVE_SOUNDS[name]
-        seconds = sfx.sound_length(sound) or fallback
-        ticks = seconds / TICK / self.DISSOLVE_PASSES
-        img = pygame.surfarray.array3d(self._scaled(name, rect.size))
+        from py_exodus import title_dissolve
+        from py_exodus.speaker import render
+
         rng = np.random.default_rng()
+        self._plans = {name: title_dissolve.plan(title_dissolve.strips(title_dissolve.lit_pixels(self._image(name))),
+                                                 step, rng)
+                       for name, (_, step) in self.DISSOLVES.items()}
+        self._sounds: dict[str, Any] = {}
+        self._sound_thread = None
+        if self.audio is not None and getattr(self.audio, "enabled", False):
+            def work() -> None:
+                for name, d in self._plans.items():
+                    self._sounds[name] = render(d.flips, d.length)
+
+            self._sound_thread = threading.Thread(target=work, daemon=True)
+            self._sound_thread.start()
+
+    def _dissolve(self, name: str, rect: pygame.Rect) -> Iterator[float]:
+        """EXOD $844A (title_dissolve): each pass draws the strips its roll
+        drew and blacks out the rest, lasting the cycles those strips cost;
+        the sound is the render of that same roll's clicks, so the picture
+        and the sound end together."""
+        import numpy as np
+
+        from py_exodus.title_dissolve import STRIP
+
+        sound, _ = self.DISSOLVES[name]
+        d = self._plans[name]
+        if self._sound_thread is not None:
+            self._sound_thread.join()  # started at the intro's start: long done
+            if self.audio is not None and getattr(self.audio, "enabled", False):
+                self.audio.play_samples(sound, self._sounds[name])
+        img = pygame.surfarray.array3d(self._scaled(name, rect.size))
         w, h = rect.size
-        cw = (w + chunk - 1) // chunk
-        self._sfx(sound)
-        p = -32767
-        while p < 32768:
-            keep = rng.integers(-32767, 32768, size=(cw, h)) < p
-            mask = np.repeat(keep, chunk, axis=0)[:w]
+        aw, ah = self._image(name).get_size()
+        xs = (np.arange(w) * aw // w) // STRIP
+        ys = np.arange(h) * ah // h
+        for drawn, seconds in zip(d.passes, d.seconds):
+            mask = drawn[np.ix_(ys, xs)].T
             frame = np.where(mask[..., None], img, 0).astype(np.uint8)
             self.canvas.blit(pygame.surfarray.make_surface(frame), rect)
-            yield ticks
-            p += 1536
+            yield seconds / TICK
         self._draw(name, rect)
 
     def _sfx(self, name: str) -> None:
@@ -391,10 +412,11 @@ class IntroScreen(BaseScreen):
         self.canvas.fill((0, 0, 0))
         self._draw(STALACTITES_ART, self._rect(1, 19, 39, 21.125))
         self._fighters(2, -25)
+        self._roll_dissolves()
         yield 80
-        yield from self._dissolve(TITLE_ART, self._rect(5.25, 1.25, 34.75, 9.625), 8)
+        yield from self._dissolve(TITLE_ART, self._rect(5.25, 1.25, 34.75, 9.625))
         yield 60
-        yield from self._dissolve(ULTIMA_ART, self._rect(7.25, 9.9375, 32.75, 15.5625), 4)
+        yield from self._dissolve(ULTIMA_ART, self._rect(7.25, 9.9375, 32.75, 15.5625))
         yield 120
         self._draw("intro/by.png", self._rect(11.25, 15.75, 12.875, 17.1875))
         yield 10

@@ -129,6 +129,12 @@ class FakeAudio:
         self.log.append(("sfx", name))
         return True
 
+    def play_samples(self, name, samples, volume=None):
+        self.log.append(("sfx", name))
+        self.samples = getattr(self, "samples", {})
+        self.samples[name] = samples
+        return True
+
 
 def _run(scr, seconds):
     for _ in range(round(seconds * 60)):
@@ -168,27 +174,36 @@ def test_the_intro_plays_the_originals_title_sounds(am):
     assert names == [sfx.INTRO_DISSOLVE_1, sfx.INTRO_DISSOLVE_2, sfx.INTRO_STATIC]
     # The static comes with the breath, after the second picture is done.
     gap = (frames[sfx.INTRO_STATIC] - frames[sfx.INTRO_DISSOLVE_2]) / 60
-    assert gap > sfx.sound_length(sfx.INTRO_DISSOLVE_2)
+    assert gap > sum(scr._plans[intro_mod.ULTIMA_ART].seconds)
 
 
-@pytest.mark.parametrize("art, sound, seconds", [
-    (intro_mod.TITLE_ART, "u3_intro_dissolve1", 6.620),
-    (intro_mod.ULTIMA_ART, "u3_intro_dissolve2", 5.630),
-])
-def test_each_dissolve_lasts_as_long_as_its_sound(am, art, sound, seconds):
-    """The C64's dissolves run 6.620 s and 5.630 s (c64-u3 SFX_CATALOG,
-    EXOD $84D5); the passes are paced to fit, so picture and sound end
-    together."""
-    from py_exodus import audio as sfx
+@pytest.mark.parametrize("art, sound", [(intro_mod.TITLE_ART, "u3_intro_dissolve1"),
+                                        (intro_mod.ULTIMA_ART, "u3_intro_dissolve2")])
+def test_each_dissolve_draws_and_clicks_from_one_roll(am, art, sound):
+    """The C64's dissolve (title_dissolve) on our own art: each pass lasts
+    the cycles its strips cost, and the sound played is the render of that
+    same roll's clicks, so picture and sound end together."""
+    from py_exodus.speaker import CLOCK_HZ, SAMPLE_RATE, TAIL_S
 
-    assert sfx.sound_length(sound) == pytest.approx(seconds, abs=0.001)
     audio = FakeAudio()
     scr = IntroScreen(asset_mgr=am, audio=audio)
     scr.render(pygame.Surface((960, 600)))
-    waits = list(scr._dissolve(art, scr._rect(5, 1, 30, 9), 8))
-    assert len(waits) == IntroScreen.DISSOLVE_PASSES
-    assert sum(waits) * intro_mod.TICK == pytest.approx(seconds, abs=0.001)
+    scr._roll_dissolves()
+    d = scr._plans[art]
+    waits = list(scr._dissolve(art, scr._rect(5, 1, 30, 9)))
+    assert len(waits) == len(d.passes)
+    assert sum(waits) * intro_mod.TICK == pytest.approx(d.length / CLOCK_HZ)
     assert audio.log == [("sfx", sound)]
+    seconds = len(audio.samples[sound]) / SAMPLE_RATE
+    assert seconds == pytest.approx(d.length / CLOCK_HZ + TAIL_S, abs=0.001)
+
+
+def test_every_showing_rolls_fresh_dice(am):
+    a = IntroScreen(asset_mgr=am, audio=None)
+    b = IntroScreen(asset_mgr=am, audio=None)
+    a._roll_dissolves()
+    b._roll_dissolves()
+    assert a._plans[intro_mod.TITLE_ART].flips != b._plans[intro_mod.TITLE_ART].flips
 
 
 def test_the_intro_is_silent_with_sound_off(am):
