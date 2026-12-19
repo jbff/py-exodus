@@ -489,13 +489,15 @@ def panel_goal(screen) -> str | None:
 
 
 def _safe_stop(screen) -> bool:
-    """Back on a map screen with nothing pending: no prompt, no shot's
-    playback, no gem view or Ztats window."""
+    """Back on a map screen with nothing pending: no prompt, no shot's or
+    moongate's playback, no gem view or Ztats window."""
     if type(screen).__name__ not in _MAP_SCREENS:
         return False
     if getattr(getattr(screen, "text_log", None), "is_waiting_for_input", False):
         return False
     if getattr(screen, "cannon_fx_playing", False) or getattr(screen, "gem_view_active", False):
+        return False
+    if getattr(getattr(screen, "moongate_fx", None), "playing", False):
         return False
     if getattr(screen, "is_finished", False):
         return False

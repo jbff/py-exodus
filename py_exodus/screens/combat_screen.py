@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
+from py_exodus.ui.invert import invert
 
 from py_exodus import debug
-from py_exodus import audio as audio_mod
 from py_exodus.combat import fx
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.combat.auto_combat import choose_auto_combat_action
@@ -631,33 +631,14 @@ class CombatScreen(BaseScreen):
     def _fx_budget(self) -> float | None:
         """Autoplay never waits on a sound (user 2026-12-02): a timeline
         squeezes into one autoplay step; otherwise it takes its own time."""
-        from py_exodus.world import realtime
-
-        if not realtime.autoplay_on(self):
-            return None
-        step = getattr(self.manager, "autoplay_step_interval", None)
-        return float(step) if step else float(self.auto_combat_interval)
+        return fx.autoplay_budget(self, float(self.auto_combat_interval))
 
     def _fx_sound_on(self) -> bool:
-        """Whether the steps wait for their sounds (LairWare's synchronous
-        PlaySoundFile): not without sound or with sound effects off, and
-        never under autoplay."""
-        from py_exodus.world import realtime
-
-        if self.audio is None or not getattr(self.audio, "enabled", True):
-            return False
-        if not getattr(self.audio, "sfx_audible", True):
-            return False
-        return not realtime.autoplay_on(self)
+        """Whether the steps wait for their sounds (fx.waits_for_sound)."""
+        return fx.waits_for_sound(self)
 
     def _sound_length(self, name: str) -> float:
-        length_of = getattr(self.audio, "sfx_length", None)
-        if callable(length_of):
-            try:
-                return float(length_of(name))
-            except Exception:
-                return 0.0
-        return audio_mod.sound_length(name)
+        return fx.sound_length_of(self.audio, name)
 
     def _start_fx(self, steps: list[fx.FxStep], stage: str) -> bool:
         """Play ``steps``; the stage ("player" or "monsters") goes on when
@@ -682,7 +663,7 @@ class CombatScreen(BaseScreen):
         for step in started:
             if step.kind == "log" and step.text:
                 self.text_log.add_message(step.text)
-            if step.sound and self.audio is not None:
+            if step.sound and step.starts and self.audio is not None:
                 self.audio.play_sfx(step.sound)
         for step in finished:
             if step.kind == "burst" and step.pos is not None:
@@ -1044,10 +1025,7 @@ class CombatScreen(BaseScreen):
     def _apply_flash_invert(self, surface: pygame.Surface) -> None:
         """Invert viewport colors for classic spellcasting screen flash."""
         if self.flash_active:
-            inv = pygame.Surface(surface.get_size())
-            inv.fill((255, 255, 255))
-            inv.blit(surface, (0, 0), special_flags=pygame.BLEND_SUB)
-            surface.blit(inv, (0, 0))
+            invert(surface)
 
     def _render_monsters(self, surface: pygame.Surface) -> None:
         font = get_hud_font(size=12)

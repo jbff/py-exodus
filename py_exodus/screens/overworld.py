@@ -30,6 +30,8 @@ from py_exodus.screens.final import (
     prompt_insert_card,
 )
 from py_exodus.ui.renderer import WorldRenderer, can_move_to
+from py_exodus.ui.invert import invert
+from py_exodus.ui.moongate_fx import MoongateFx
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
     shared_history,
@@ -349,6 +351,8 @@ class OverworldScreen(BaseScreen):
         self.last_cannon_fx: list[Any] = []
         self._cannon_timeline: Any = None
         self._cannon_ghosts: list[dict[str, Any]] = []
+        # A moongate's two inverted maps (HandleMoonStep, $778F).
+        self.moongate_fx = MoongateFx(self)
         # LairWare shrine (world.shrine): the member at the shrine while its
         # picture is up, and the picture itself (loaded on first use).
         self.shrine_member: int | None = None
@@ -504,6 +508,7 @@ class OverworldScreen(BaseScreen):
         # A shot still playing when a screen went over this one (a fight
         # the same turn) ends with its lines logged, silently.
         self.flush_cannon_fx(sound=False)
+        self.moongate_fx.flush(sound=False)
         # Classic AutoSave at each death and at a wipe, wherever the party
         # is (towns, dungeons and fights sit above this screen).
         self.party.autosave_hook = self.death_autosave
@@ -545,6 +550,13 @@ class OverworldScreen(BaseScreen):
         # Any key ends the main loop's wait (C64 $50A3); the next wait
         # begins with its own call and counts its 36 ticks afresh.
         self._wait.reset()
+
+        # Keys wait for a moongate's two maps (HandleMoonStep is
+        # synchronous); autoplay never waits: its key ends them and acts.
+        if self.moongate_fx.playing:
+            if not realtime.autoplay_on(self):
+                return
+            self.moongate_fx.flush()
 
         # A key during a cannon shot's playback skips it, and is swallowed
         # (as combat's skip): it never also moves the ship or fires again.
@@ -1554,27 +1566,20 @@ class OverworldScreen(BaseScreen):
     def _cannon_budget(self) -> float | None:
         """Autoplay never waits on a shot: it squeezes into one autoplay
         step (as combat's _fx_budget); otherwise it takes its own time."""
-        if not realtime.autoplay_on(self):
-            return None
-        step = getattr(self.manager, "autoplay_step_interval", None)
-        return float(step) if step else 0.0
+        from py_exodus.combat import fx
+
+        return fx.autoplay_budget(self)
 
     def _cannon_sound_on(self) -> bool:
-        """Whether the steps wait for their sounds (LairWare's synchronous
-        PlaySoundFile): not without sound, and never under autoplay."""
-        if self.audio is None or not getattr(self.audio, "sfx_audible",
-                                             getattr(self.audio, "enabled", True)):
-            return False
-        return not realtime.autoplay_on(self)
+        """Whether the steps wait for their sounds (fx.waits_for_sound)."""
+        from py_exodus.combat import fx
+
+        return fx.waits_for_sound(self)
 
     def _cannon_sound_length(self, name: str) -> float:
-        length_of = getattr(self.audio, "sfx_length", None)
-        if callable(length_of):
-            try:
-                return float(length_of(name))
-            except Exception:
-                return 0.0
-        return sfx.sound_length(name)
+        from py_exodus.combat import fx
+
+        return fx.sound_length_of(self.audio, name)
 
     def _play_cannon_fx(self, steps: list[Any]) -> None:
         """Play a shot's steps; a second shot in the same turn (a pirate
@@ -1611,7 +1616,7 @@ class OverworldScreen(BaseScreen):
                         g for g in self._cannon_ghosts
                         if (g.get("x"), g.get("y")) != tuple(step.pos)
                     ]
-            if sound and step.sound and self.audio is not None:
+            if sound and step.sound and step.starts and self.audio is not None:
                 self.audio.play_sfx(step.sound)
 
     def _end_cannon_fx(self) -> None:
@@ -1750,12 +1755,14 @@ class OverworldScreen(BaseScreen):
             if dest_gate is None or dest_gate is active_gate:
                 return
 
+            gate = (self.party.x, self.party.y)
             self.party.x = dest_gate.x
             self.party.y = dest_gate.y
-            # The original's moongate ($6DCD -> $778F): $FD($C0,$20), the
-            # party moves by the moon's phase, $FD($C0,$20).
-            if self.audio is not None:
-                self.audio.play_sfx(sfx.MOONGATE)
+            # The original's moongate ($6DCD -> $778F; LairWare
+            # HandleMoonStep): the map at the gate inverted under
+            # $FD($C0,$20), then the map at the destination inverted under
+            # $FD($C0,$20) again.
+            self.moongate_fx.start(gate, (dest_gate.x, dest_gate.y))
 
     @staticmethod
     def _wanderer_due() -> bool:
@@ -2548,6 +2555,7 @@ class OverworldScreen(BaseScreen):
         # the wind; prompts, Ztats and the pictures hold both.
         self._main_loop_polls(dt)
 
+        self.moongate_fx.advance(dt)
         if self._cannon_timeline is not None and getattr(self, "_cannon_map", self.map_id) != self.map_id:
             self.flush_cannon_fx(sound=False)  # the map changed under it
         if self._cannon_timeline is not None:
@@ -2602,6 +2610,7 @@ class OverworldScreen(BaseScreen):
             # LairWare's shot is synchronous: the wait starts once it ends
             # (autoplay's own pace is never held: realtime.autoplay_on).
             and not (self.cannon_fx_playing and not realtime.autoplay_on(self))
+            and not (self.moongate_fx.playing and not realtime.autoplay_on(self))
         )
 
     def _render_cannon_fx(self, surface: pygame.Surface) -> None:
@@ -2650,6 +2659,8 @@ class OverworldScreen(BaseScreen):
 
         scale = 3 if w >= 640 else 1
         v_size = 176 * scale
+        # A moongate shows the map at the gate, then at the destination.
+        view_x, view_y = self.moongate_fx.view((self.party.x, self.party.y))
 
         if scale > 1:
             temp_v = pygame.Surface((176, 176))
@@ -2657,8 +2668,8 @@ class OverworldScreen(BaseScreen):
                 self.world_renderer.render_viewport(
                     temp_v,
                     self.game_map,
-                    center_x=self.party.x,
-                    center_y=self.party.y,
+                    center_x=view_x,
+                    center_y=view_y,
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
@@ -2669,6 +2680,8 @@ class OverworldScreen(BaseScreen):
                     moon_phase=self.trammel_phase,
                 )
             self._render_cannon_fx(temp_v)
+            if self.moongate_fx.inverted:
+                invert(temp_v)
             scaled_v = pygame.transform.scale(temp_v, (v_size, v_size))
             surface.blit(scaled_v, (0, 0))
 
@@ -2689,8 +2702,8 @@ class OverworldScreen(BaseScreen):
                 self.world_renderer.render_viewport(
                     surface,
                     self.game_map,
-                    center_x=self.party.x,
-                    center_y=self.party.y,
+                    center_x=view_x,
+                    center_y=view_y,
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
@@ -2699,6 +2712,8 @@ class OverworldScreen(BaseScreen):
                     moon_phase=self.trammel_phase,
                 )
             self._render_cannon_fx(surface)
+            if self.moongate_fx.inverted:
+                invert(surface.subsurface(pygame.Rect(0, 0, 176, 176)))
             self._render_stats_panel(
                 surface,
                 pygame.Rect(176, 0, w - 176, h),

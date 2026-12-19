@@ -32,6 +32,8 @@ from py_exodus.screens.final import (
 from py_exodus.screens.vendor_dialog import start_vendor_dialog
 from py_exodus import special_commands
 from py_exodus.ui.renderer import WorldRenderer, can_move_to
+from py_exodus.ui.invert import invert
+from py_exodus.ui.moongate_fx import MoongateFx
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
     shared_history,
@@ -121,6 +123,8 @@ class TownScreen(BaseScreen):
         # party) while it shows (_exodus_castle_ball).
         self.ball_flash: tuple[int, int] | None = None
         self._ball_flash_left = 0.0
+        # A gate's two inverted maps (HandleMoonStep, _moon_step).
+        self.moongate_fx = MoongateFx(self)
         # Peer Gem (P) view state (see gem_view).
         self.gem_view_active = False
         # The C64 main loop's key wait (realtime.CommandWait): ~121 ms
@@ -169,6 +173,7 @@ class TownScreen(BaseScreen):
         # Back from another screen (the Book, a fight): a fresh command
         # wait (C64 $5092).
         self._wait.reset()
+        self.moongate_fx.flush(sound=False)
         if not self.overlay_return:  # the Book leaves the music as it was
             self._play_town_music()
         # Back from a fight inside the castle: redraw the panels this visit
@@ -270,6 +275,13 @@ class TownScreen(BaseScreen):
             return
         # Any key ends the main loop's wait (C64 $50A3).
         self._wait.reset()
+
+        # Keys wait for a gate's two maps (HandleMoonStep is synchronous);
+        # autoplay never waits: its key ends them and acts.
+        if self.moongate_fx.playing:
+            if not realtime.autoplay_on(self):
+                return
+            self.moongate_fx.flush()
 
         # The gem view owns all input; any key closes it and restores the
         # timer with no turn passing.
@@ -649,11 +661,12 @@ class TownScreen(BaseScreen):
             if any(n.x == x and n.y == y for n in gm.npcs):
                 continue
             break
+        gate = (self.avatar_x, self.avatar_y)
         self.avatar_x, self.avatar_y = x, y
-        # The original's moongate warbles ($778F; LairWare HandleMoonStep,
-        # UltimaMisc.c:1590, "was 0xF1").
-        if self.audio is not None:
-            self.audio.play_sfx(sfx.MOONGATE)
+        # HandleMoonStep (UltimaMisc.c:1587-1596): the map at the gate
+        # inverted under the first warble, then at the new spot under the
+        # second ("was 0xF1").
+        self.moongate_fx.start(gate, (x, y))
 
     #: How long the Castle of Death's ball shows on its tile (the C64
     #: draws it, plays $F7 and redraws, $6E05-$6E11).
@@ -1370,6 +1383,7 @@ class TownScreen(BaseScreen):
         self.avatar_y = oy
 
     def update(self, dt: float) -> None:
+        self.moongate_fx.advance(dt)
         self._main_loop_polls(dt)
         if self.ball_flash is not None:
             self._ball_flash_left -= dt
@@ -1395,6 +1409,7 @@ class TownScreen(BaseScreen):
             and not self.text_log.is_waiting_for_input
             and not self.is_finished
             and self.party.is_anyone_alive()
+            and not (self.moongate_fx.playing and not realtime.autoplay_on(self))
         )
         if not waiting:
             self._wait.reset()
@@ -1419,6 +1434,8 @@ class TownScreen(BaseScreen):
 
         scale = 3 if w >= 640 else 1
         v_size = 176 * scale
+        # A gate shows the map at the gate, then at the new spot.
+        view_x, view_y = self.moongate_fx.view((self.avatar_x, self.avatar_y))
 
         if scale > 1:
             temp_v = pygame.Surface((176, 176))
@@ -1426,8 +1443,8 @@ class TownScreen(BaseScreen):
                 self.world_renderer.render_viewport(
                     temp_v,
                     self.game_map,
-                    center_x=self.avatar_x,
-                    center_y=self.avatar_y,
+                    center_x=view_x,
+                    center_y=view_y,
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
@@ -1435,6 +1452,8 @@ class TownScreen(BaseScreen):
                     monsters=self.creatures,
                 )
             self._render_ball(temp_v)
+            if self.moongate_fx.inverted:
+                invert(temp_v)
             scaled_v = pygame.transform.scale(temp_v, (v_size, v_size))
             surface.blit(scaled_v, (0, 0))
 
@@ -1455,8 +1474,8 @@ class TownScreen(BaseScreen):
                 self.world_renderer.render_viewport(
                     surface,
                     self.game_map,
-                    center_x=self.avatar_x,
-                    center_y=self.avatar_y,
+                    center_x=view_x,
+                    center_y=view_y,
                     anim_frame=self.anim_frame,
                     party=self.party,
                     dest_pos=(0, 0),
@@ -1464,6 +1483,8 @@ class TownScreen(BaseScreen):
                     monsters=self.creatures,
                 )
             self._render_ball(surface)
+            if self.moongate_fx.inverted:
+                invert(surface.subsurface(pygame.Rect(0, 0, 176, 176)))
 
             self._render_stats_panel(
                 surface,
