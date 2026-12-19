@@ -9,6 +9,7 @@ from py_exodus.constants import ArmorType, Profession, Status, WeaponType
 from py_exodus.entities.character import Character
 from py_exodus.entities.gear import SMITHS_ARMORS, SMITHS_WEAPONS, can_ready, can_wear
 from py_exodus.entities.party import Party
+from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices
 from py_exodus.hands.answers import Done
 from py_exodus.hands.eyes import _letters, _member
 from py_exodus.hands.order import Order
@@ -143,8 +144,9 @@ def test_what_the_gold_buys(members, gold, smiths):
     assert buys(rich(party(*members), gold)) == frozenset(smiths)
 
 
-@pytest.mark.parametrize("status, kept", ((Status.DEAD, 500), (Status.ASHES, 900)))
-def test_a_raising_is_kept_back_while_someone_is_dead(status, kept):
+@pytest.mark.parametrize("status, price", ((Status.DEAD, RAISE), (Status.ASHES, RECALL)))
+def test_a_raising_is_kept_back_while_someone_is_dead(status, price):
+    kept = healer_prices()[price]
     p = party((FIGHTER, W.DAGGER, A.CLOTH), (FIGHTER, W.DAGGER, A.CLOTH))
     p.members[1].status = status
     assert buys(rich(p, kept + 29)) == frozenset()

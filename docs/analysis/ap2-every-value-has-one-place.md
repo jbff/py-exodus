@@ -21,16 +21,25 @@
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
 | The near-death line | quest_tree.json "near_death" | the tree's bars, scripts/watch_ap2 |
 | The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_in_castle) |
+| The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fills of starving and starving_in_castle) |
+| The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, search_depths) |
+| The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, search_dungeon) |
+| The most steps a fountain is walked to | quest_tree.json "fountain_near" | the tree's ways fountain and cure_fountain (near) |
+| The food each a trip to Ambrosia wants | quest_tree.json "ambrosia_food" | the tree's bars (ambrosia_cards, ambrosia_stats) |
 | Food for a full party at the starving line | `quest/tree.load`: the bar "starving_all", starving × MAX_PARTY_MEMBERS | the tree's rations need |
 | Members in a party | `constants.MAX_PARTY_MEMBERS` | entities/party, quest/tree |
 | A spell's magic | `constants.Spell` | quest/tree (bars sanctu, alcort, surmandum, appar_unem, two_heals), hands/field_jobs, quest/sim |
 | What the healing prayers heal, least and most | `combat/magic.SANCTU_HEAL`, `SANCTU_MANI_HEAL` | the spells, hands/field_jobs (the small heal), quest/sim |
 | A bribe | `special_commands.BRIBE` | do_bribe, hands/town_jobs, quest/sim, quest/tree (bar bribe), autoplay/discovery |
 | The top level | `constants.TOP_LEVEL` | entities/character, quest/tree (bar top_level), autoplay/planner |
+| The level past which Lord British raises nobody without the Mark of Kings | `constants.MARK_LEVEL` | entities/character, quest/tree (bar mark_level: the eight gates at level 5), scripts/watch_ap2 (`--level`) |
+| The experience a level takes | `constants.EXP_A_LEVEL` | entities/character, quest/tree (bar exp_a_level: experience's piece), scripts/quest_costs |
 | Max HP at a level | `entities/character.max_hp_at` | entities/character, autoplay/planner, examples/tier_odds, examples/fight_odds |
 | The levels Lord British gives | `entities/character.Character` (meet_lord_british) | scripts/watch_hands |
 | The most gold a member holds | `constants.MOST_GOLD` | entities/character, entities/party |
 | The most food a member carries | `constants.MOST_FOOD` | screens/vendor_dialog, hands/town_jobs |
+| The most a stack of gear or supplies holds | `constants.MOST_ITEMS` | special_commands (add_item), screens/vendor_dialog |
+| The places that are maps (where the hands give commands, and the planner is asked) | `hands/eyes.MAPS` | hands/command, player/player |
 | How long a fresh torch lasts | `constants.TORCH_TURNS` | world/dungeon, screens/dungeon_screen, quest/sim |
 | A stat's most | `constants.STAT_MOST` | world/shrine, autoplay/policy, quest/from_game |
 | Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, quest/sim |
@@ -38,10 +47,11 @@
 | Sosaria's map id and size | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay |
 | The squares on screen | `constants.VIEWPORT_TILES` | hands/eyes |
 | A dungeon's size and levels | `world/map.DungeonMap` (width, levels) | autoplay/dungeon_knowledge, quest/sim |
-| Map ids | `assets.MAP_NAME_TO_ID` | quest/sim |
+| Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunt's range, link, legs and rim | `world/grounds.RANGE`, `LINK`, `LEGS`, `RIM` | hands/field_jobs |
-| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), the roll and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `ROLLS`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), world/grounds, scripts/watch_ap2 |
+| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), hands/field_jobs (prey: no shooter), world/grounds, scripts/watch_ap2 |
+| The game's roll of a byte, 0-255 | `world/chests.ROLLS` | world/chests (its dice), world/shots, hands/fire, entities/upkeep (a chest's gold) |
 | A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from) |
 | What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_COST`) |
 | The most a hit takes on Sosaria: a shot, or a chest's bomb | `world/shots.SURFACE_MOST`, the most of SURFACE_HITS | hands/fire (kills: may the party walk up to a shooter or a chest in sight), quest/from_game (bomb_proof: may a chest be opened by hand) |
@@ -52,14 +62,18 @@
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST` | hands/route (and so hands/go, the hunt and the fight) |
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
+| The smiths' kinds of gear ("weapons", "armour"), and by kind its pieces, their order, what the smiths deal in and its class in data/shops.json | `entities/gear.SMITH_KINDS`, `SMITH_GEAR` | quest/view, quest/from_game, hands/shops (deals_in), hands/gear |
+| The order of the marks in a Character | `quest/from_game.MARK_SLOTS` | quest/from_game, quest/sim |
+| The dungeons' maps | `quest/view.DUNGEONS`, from assets.MAP_NAME_TO_ID | quest/view, quest/fill, quest/sim, scripts/quest_costs |
 
 tests/test_one_place.py reads this table. Each name in backquotes is defined
 in its home only (the first one names the module; the ones after it in the
-same row live there too). Any module-level number, or tuple of numbers,
-in quest, hands, player, world/grounds or scripts/watch_* that has a listed
-name or a listed value fails it, unless it is listed below. A number written
-inside a function, or a value computed from others, is out of the test's
-reach: there this table is the rule, and the reviewer checks it.
+same row live there too). Any module-level number, or tuple of numbers or
+of words, in py_exodus (the old autoplay left out), scripts or tests that
+has a listed name or a listed value fails it, unless it is listed below; and
+so does a tuple of words written in two places. A number written inside a
+function, or a value computed from others, is out of the test's reach:
+there this table is the rule, and the reviewer checks it.
 
 ## Same number or name, different value
 
@@ -77,9 +91,31 @@ These equal a listed value's number or name by chance. Each means something else
 | 10 | `quest/view.SHARE_GAIN` | food an even share must bring the hungriest | a poisoned member's slack |
 | 8 | `hands/go.PATIENCE` | turns to wait for someone in the way | the hunt's range |
 | 16 | `autoplay/dungeon_knowledge.SIZE` | a dungeon's width (DungeonMap's) | Sosaria's size |
+| 0 | `audio.SONG_SILENCE`, `ui/gem_view.PIECE_DOOR` | a song's number; a piece of the gem view | Sosaria's map id |
+| 2 | `audio.SONG_TOWNS`, `combat/auto_combat.LAG_LEVELS`, `screens/final.FADE_IN_TICKS`, `ui/gem_view.PIECE_WALL`, `tests/test_sight.GRASS`, `tests/test_autoplay_card_holder_and_horse_battle.CLERIC` | a song; levels of lag; ticks; a gem view piece; a tile; a member's place | the rim |
+| 3 | `audio.SONG_CASTLES`, `constants.SCALE`, `ui/gem_view.PIECE_LADDER_BOTH`, `scripts/render_sid_music.ONE_SHOT_TAIL` | a song; the window's scale; a gem view piece; seconds of sound | a shot's reach |
+| 4 | `audio.SONG_DUNGEON`, `quest/planner.BUDGET_TIMES`, `ui/gem_view.PIECE_LADDER_UP`, `world/realtime.WHIRL_CTR_RESET`, `scripts/opening_figures.TOP` | a song; an errand's budget, in estimates; a gem view piece; the whirlpool's clock; the levels a figure is taken at | members in a party |
+| 5 | `audio.SONG_COMBAT`, `screens/final.CARD_FLICKERS`, `screens/roster_screen.CREATION_MIN_STAT`, `ui/gem_view.PIECE_LADDER_DOWN` | a song; flickers; a new member's least stat; a gem view piece | the Mark of Kings' level |
+| 8 | `audio.SONG_LORD_BRITISH`, `screens/quickref._SPELL_ROWS`, `world/realtime.WIND_CTR_RESET`, `tests/test_sight.MOUNTAINS` | a song; rows; the wind's clock; a tile | the hunt's range |
+| 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `entities/party.FOOD_TENTHS_PER_RATION`, `quest/planner.REST_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; tenths of a ration; a failed way's rest, in estimates; ticks; rows; samples | a poisoned member's slack |
+| 11 | `audio.SONG_AMBROSIA`, `constants.COMBAT_WIDTH`, `COMBAT_HEIGHT` | a song; the fight's arena | the squares on screen |
+| 25 | `screens/roster_screen.CREATION_MAX_STAT` | a new member's most stat | the top level |
+| 60 | `tests/test_autoplay_fawn_pace._FRAMES_PER_STEP` | frames a step | a second stat's dexterity |
+| 100 | `ui/party_panel.FOOD_LOW_BELOW` | food the panel shows as low | a bribe |
+| 500 | `quest/planner.REST_GOLD` | more gold that wakes a failed way | a raising's price |
+
+## Same bar in the tree
+
+A number the tree writes as the same bar in two or more nodes is one value,
+and a line at the tree's top (tree.LINES), unless it is listed here. A bar
+of 1 is "at least one", a yes, and no line.
+
+| bar | nodes | what each is |
+|---|---|---|
+| `level` 3 | `explore`, `search_dungeon` | a party strong enough to roam Sosaria, and one strong enough for a dungeon's top |
 
 Each value in quest_tree.json that is written once, such as a way's own
-gate ("level 5") or a pub line's gold, has the tree as its home. Each value
+gate ("level 12" for Dawn) or a pub line's gold, has the tree as its home. Each value
 in the planner (its rests and budgets) or in the sim's model of a game has
 that file as its home.
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from py_exodus.constants import MARK_LEVEL, TOP_LEVEL
 from py_exodus.quest import sim
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
@@ -92,7 +93,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     if way.does in ("hunt", "raid"):
         earned = costs.outcome(way.cost, min(m.level for m in v.members))["gold"]
         v = replace(v, gold=v.gold + earned)
-        return replace(v, members=tuple(replace(m, ready_to_rise=m.alive and m.level < 25, held_back=m.alive and m.level > 4 and "kings" not in m.marks) for m in v.members))
+        return replace(v, members=tuple(replace(m, ready_to_rise=m.alive and m.level < TOP_LEVEL, held_back=m.alive and m.level >= MARK_LEVEL and "kings" not in m.marks) for m in v.members))
     if "stats" in way.yields:
         given = sim.points_given([m.stats_short for m in v.members], v.gold // sim.POINT)
         members = [replace(m, stats_short=m.stats_short - n) for m, n in zip(v.members, given)]

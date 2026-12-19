@@ -1,6 +1,7 @@
 """The planner's errands done by the hands, in the real game."""
 import pytest
 
+from py_exodus.entities.upkeep import RAISE, healer_prices
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -96,7 +97,7 @@ def test_the_dead_are_fed_raised_and_live_on(assets, seed, stand, food, dead):
         play.press("space")
     assert all(alive(play)) and not trip.unfed and not trip.refused, trip.sent
     assert trip.ways[:2] == ["grocer", "pay_raise"], trip.sent
-    assert sum(golds(play)) >= 3000 - 500 * len(dead) - 150, trip.sent
+    assert sum(golds(play)) >= 3000 - healer_prices()[RAISE] * len(dead) - 150, trip.sent
 
 
 def hurt(play):

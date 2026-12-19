@@ -6,11 +6,13 @@ import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
-from py_exodus.constants import Profession, Spell
+from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Profession, Spell
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
-from py_exodus.entities.upkeep import chest_gold_hand, chest_gold_spell, healer_prices, piece_prices
+from py_exodus.entities.upkeep import (
+    CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices,
+)
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
 from tests.quest_helpers import discovery_book, everyone, view
@@ -43,7 +45,7 @@ def test_the_quest_goes_in_this_order(t):
         Ask("armoured"),
         Ask("outfitted:weapons"),
         Ask("outfitted:armour"),
-        Ask("level", 5, "all_but_one"),
+        Ask("level", MARK_LEVEL, "all_but_one"),
         Ask("mark:kings"),
         Ask("exotics"),
         Ask("mark:fire"),
@@ -60,27 +62,28 @@ def test_the_quest_goes_in_this_order(t):
     assert t.ways["enter_castle"].pack == (Ask("hp"), Ask("mp_pct"))
 
 
+T = tree.load()
 ALIVE = Ask("alive")
 RISEN = Ask("risen")
-LEVEL_5 = Ask("level", 5, "all_but_one")
+LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
 DEEP = (
     ("marks_dungeons",),
-    (Ask("mark:kings"), Ask("level", 9, "living")),
-    (ALIVE, Ask("torches", 30), Ask("hp"), Ask("healers_mp"), Ask("food")),
+    (Ask("mark:kings"), Ask("level", T.depths_level, "living")),
+    (ALIVE, Ask("torches", T.depths_torches), Ask("hp"), Ask("healers_mp"), Ask("food")),
 )
 BY_SEA = (DEEP[0], (*DEEP[1], Ask("ship")), DEEP[2])  # the only dungeon out of reach on foot
 AMBROSIA = (
     ("ambrosia", "whirlpool", "shrines", "search"),
     (Ask("mark:kings"), Ask("max_hp"), Ask("ship")),
-    (ALIVE, Ask("keys"), Ask("food", 150, "living")),
+    (ALIVE, Ask("keys"), Ask("food", T.ambrosia_food, "living")),
 )
-FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 150, "living")))
+FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", T.ambrosia_food, "living")))
 
 
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches"), Ask("hp", tree.load().fit, "living"), Ask("food")))),
+        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), Ask("food")))),
         ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), (ALIVE, Ask("torches"), Ask("food")))),
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
@@ -89,12 +92,12 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", FOR_STATS),
         ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
-        ("ask_lord_british", ((), (Ask("level", 5, "any"), Ask("held_back")), ())),
+        ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
         ("capture", ((), (LEVEL_5,), (ALIVE,))),
         ("see_lord_british", ((), (Ask("experience"),), ())),
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
         ("talk", ((), (), ())),
-        ("talk_locked", ((), (Ask("level", 5, "all_but_two"),), (Ask("gold", 100), Ask("keys", 2)))),
+        ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", BRIBE), Ask("keys", 2)))),
         ("oracle_line", ((), (), (Ask("gold", 800), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
@@ -142,10 +145,12 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
     cure = next(a.at_least for a in t.ways["pay_cure"].pack if a.need == "gold")
     stranded = t.needs["stranded"].test
     # What a rest wants: the starving line each, and a cure at the healer's price.
-    assert rest["food"] == stranded.at_least == t.starving and cure == healer_prices()["CURE"] == 100
+    assert rest["food"] == stranded.at_least == t.starving and cure == healer_prices()[CURE]
+    fed, short = t.starving, t.starving - 1  # four rations short, at 4 gold
     for food, gold, poisoned, is_so in (
-        (25, 0, False, False), (24, 3, False, True), (24, 4, False, False),
-        (25, 99, True, True), (25, 100, True, False), (24, 103, True, True), (24, 104, True, False),
+        (fed, 0, False, False), (short, 3, False, True), (short, 4, False, False),
+        (fed, cure - 1, True, True), (fed, cure, True, False),
+        (short, cure + 3, True, True), (short, cure + 4, True, False),
     ):  # fmt: skip
         v = view(food=(food,) * 4, gold=gold)
         v = replace(v, members=(replace(v.members[0], poisoned=poisoned), *v.members[1:]))
@@ -190,7 +195,7 @@ def test_nobody_goes_to_be_healed_without_food(t):
     for w in ("fountain", "pay_heal"):
         assert Ask("shared") in t.ways[w].needs
         assert "food" not in {a.need for a in t.ways[w].needs + t.ways[w].pack}
-    assert Ask("food", 25, "living") in t.ways["rest_heal"].pack
+    assert Ask("food", t.starving, "living") in t.ways["rest_heal"].pack
     assert t.needs["shared"].ways == ("share_food",)
 
 
@@ -218,13 +223,13 @@ def test_a_short_raid_packs_what_it_uses(t):
     starving = next(e for e in t.emergencies if e.id == "starving")
     assert (w.does, w.cost, w.spot, w.needs, w.yields) == ("raid", "raid_short", full.spot, full.needs, full.yields)
     packed = {a.need: a.at_least for a in w.pack}
-    assert packed["torches"] == 4 and packed["food"] == starving.off.at_least + 20
+    assert packed["torches"] == t.top_torches and packed["food"] == starving.off.at_least + 20
     assert {a.need for a in w.pack} == {a.need for a in full.pack}
 
 
 def test_only_the_grocer_has_a_stock(t):
     """More than ends starving, for a party that is there with gold to spare."""
-    assert {w.id: w.stock for w in t.ways.values() if w.stock} == {"grocer": 150}
+    assert [w.id for w in t.ways.values() if w.stock] == ["grocer"] and t.ways["grocer"].stock > t.fed
 
 
 def test_the_bars_the_game_has_are_read_from_it(t):
@@ -264,10 +269,10 @@ def test_the_healer_raises_and_cures_before_he_heals(t):
 
 
 def test_too_poor_is_who_can_raise_none_of_the_dead(t):
-    assert (healer_prices()["RESURRECT"], healer_prices()["RECALL"]) == (500, 900)
+    raising, recall = healer_prices()[RAISE], healer_prices()[RECALL]
     for dead, ashes, gold, is_so in (
-        ((), (), 0, False), ((1,), (), 499, True), ((1,), (), 500, False),
-        ((1,), (1,), 899, True), ((1,), (1,), 900, False), ((1, 2), (1,), 500, False),
+        ((), (), 0, False), ((1,), (), raising - 1, True), ((1,), (), raising, False),
+        ((1,), (1,), recall - 1, True), ((1,), (1,), recall, False), ((1, 2), (1,), raising, False),
     ):  # fmt: skip
         v = view(dead=dead, gold=gold)
         v = replace(v, members=tuple(replace(m, ashes=i in ashes) for i, m in enumerate(v.members)))
@@ -277,7 +282,8 @@ def test_too_poor_is_who_can_raise_none_of_the_dead(t):
 def test_the_fountains_must_be_near_and_want_a_light(t):
     """They are in dungeons: without a torch the dark sends the party out again."""
     for w, fed in (("fountain", (Ask("shared"),)), ("cure_fountain", ())):
-        assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == (60, (Ask("dungeon_open"), *fed), (Ask("torches", 1),))
+        gates = (t.fountain_near, (Ask("dungeon_open"), *fed), (Ask("torches", 1),))
+        assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == gates
     assert [w.id for w in t.ways.values() if w.near is not None] == ["fountain", "cure_fountain"]
 
 
@@ -291,11 +297,10 @@ def test_a_cast_asks_the_spells_real_cost(t):
 
 
 def test_what_is_bought_is_paid_in_gold(t):
-    fixed = {
-        "pay_heal": 200, "pay_cure": 100, "pay_raise": 500, "pay_recall": 900, "pub_line": 150, "oracle_line": 800, "bribe": 100,
-    }
-    for way, gold in fixed.items():
-        assert Ask("gold", gold) in t.ways[way].pack, way
+    """At a price of its own (the game's, where it has one: the bars test
+    reads them), or at the price of what it buys."""
+    for way in ("pay_heal", "pay_cure", "pay_raise", "pay_recall", "pub_line", "oracle_line", "bribe"):
+        assert any(a.need == "gold" and a.at_least > 0 for a in t.ways[way].pack), way
     for way in ("grocer", "buy_torches", "buy_keys"):
         assert t.ways[way].pack == (Ask("gold"),), way
 
@@ -336,12 +341,12 @@ def test_emergencies_in_the_specs_order(t):
         "dying", "dying_in_castle", "no_light", "death", "shooter", "chest",
     ]
     by_id = {e.id: e for e in t.emergencies}
-    assert by_id["dying"].off == Test("hp_pct", 25, "living") == t.needs["not_dying"].test
-    assert by_id["dying_in_castle"].off == by_id["dying"].off and t.near_death == 25  # near death: one line
+    assert by_id["dying"].off == Test("hp_pct", t.near_death, "living") == t.needs["not_dying"].test
+    assert by_id["dying_in_castle"].off == by_id["dying"].off  # near death: one line
     assert by_id["dying"].fill == Test("heal_pct", t.fit, "living")  # healed: one line
     assert by_id["dying_in_castle"].fill == by_id["dying"].fill
-    assert by_id["starving"].off == Test("food", 25, "living")
-    assert by_id["starving"].fill == Test("food", 50, "living")
+    assert by_id["starving"].off == Test("food", t.starving, "living")
+    assert by_id["starving"].fill == Test("food", t.fed, "living") and t.fed > t.starving
     assert by_id["no_light"].ways == ("leave",) and by_id["no_light"].fill is None
     assert (by_id["shooter"].signal, by_id["shooter"].ways) == ("shooter", ("engage",))
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
@@ -383,7 +388,7 @@ def test_resting_wants_no_poison_and_some_food(t):
     """Poison and hunger take HP faster than rest gives it. Outside, no turn
     is passed in a shot's reach: the party steps out of it first."""
     assert t.ways["rest"].needs == ()
-    assert t.ways["rest"].pack == (Ask("cured"), Ask("out_of_reach"), Ask("food", 25, "living"))
+    assert t.ways["rest"].pack == (Ask("cured"), Ask("out_of_reach"), Ask("food", t.starving, "living"))
     assert t.ways["rest_heal"].pack == t.ways["rest"].pack
     assert t.needs["out_of_reach"].ways == ("step_out",)
 
@@ -528,12 +533,11 @@ def test_the_dead_are_raised_with_hunted_gold(t, full):
 
 def test_ashes_take_a_recall_which_is_dearer(t):
     """A resurrection does nothing for ashes; parties cast it and offered
-    the healer its 500 gold for good."""
+    the healer its price for good."""
     assert t.needs["alive"].ways == ("cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail")
     assert Ask("body") in t.ways["cast_raise"].needs and t.ways["pay_raise"].needs == (Ask("body"),)
-    assert t.ways["pay_recall"].needs == () and t.ways["pay_recall"].pack[0] == Ask("gold", 900)
-    prices = healer_prices()
-    assert (prices["RESURRECT"], prices["RECALL"]) == (500, 900)
+    assert t.ways["pay_recall"].needs == () and t.ways["pay_recall"].pack[0] == Ask("gold", healer_prices()[RECALL])
+    assert healer_prices()[RECALL] > healer_prices()[RAISE]
 
 
 def test_a_discovery_party_talks_first(t):
@@ -572,8 +576,9 @@ def test_asking_lord_british_only_teaches(t):
 
 
 def test_the_highest_level_waits_for_the_mark_of_kings(t):
-    """Not experience first: nobody past level 4 can have any without it."""
-    assert t.needs["top_level"].ways == ("rise",) and t.needs["top_level"].test == Test("level", 25, "everyone")
+    """Not experience first: nobody past the Mark of Kings' level can have
+    any without it."""
+    assert t.needs["top_level"].ways == ("rise",) and t.needs["top_level"].test == Test("level", TOP_LEVEL, "everyone")
     assert [a.need for a in t.ways["rise"].needs] == ["mark:kings", "experience"]
     assert Ask("level") not in [a for w in t.ways.values() for a in w.needs]
 
@@ -717,9 +722,9 @@ def test_the_last_resort_settles_a_circle(slip):
     open), as the planner takes it."""
     def circle(d):
         d["needs"]["gold"]["ways"] = ["hunt"]
-        d["ways"]["hunt"]["pack"] = [["food", 25, "living"]]
+        d["ways"]["hunt"]["pack"] = [["food", "starving", "living"]]
 
-    assert slip(circle).ways["hunt"].pack == (Ask("food", 25, "living"),)
+    assert slip(circle).ways["hunt"].pack == (Ask("food", slip(circle).starving, "living"),)
 
 
 def test_the_hunt_packs_health_to_the_fit_line(t):
@@ -796,7 +801,7 @@ def test_the_starving_line_is_written_once(slip):
     by_id = {e.id: e for e in t.emergencies}
     assert t.starving == 30 and by_id["starving"].off == Test("food", 30, "living")
     assert Ask("food", 30, "living") in t.ways["rest"].pack and Ask("food", 30, "living") in t.ways["rest_heal"].pack
-    assert by_id["starving"].fill == Test("food", 50, "living")  # only the line moves
+    assert by_id["starving"].fill == Test("food", T.fed, "living")  # only the line moves
 
 
 def test_a_bar_must_be_a_number_or_the_line(slip):
@@ -846,15 +851,7 @@ def test_a_chest_in_sight_is_a_way_to_gold(t):
     assert all("gold" in t.ways[way].yields for way in ("cast_open", "open_by_hand"))
 
 
-def test_a_chests_gold_is_the_games():
-    """Each figure is the gold of every outcome of the game's own rolls,
-    trap or none, kind and booty, on average (world/chests.py)."""
-    from py_exodus.world import chests
-
-    rolls = range(256)
-    booty = [chests.booty_gold(r) for r in rolls]
-    kinds = [chests.trap_kind(a, b) for a in rolls for b in rolls]
-    bombed = kinds.count(chests.BOMB) / len(kinds) / chests.TRAPPED  # a trap, and a bomb
-    assert chest_gold_spell() == round(sum(booty) / len(booty))
-    assert chest_gold_hand() == round(sum(booty) / len(booty) * (1 - bombed))
-    assert chest_gold_hand() < chest_gold_spell()
+def test_a_chest_brings_less_by_hand_than_by_the_spell():
+    """By hand, a bomb now and then leaves no booty (world/chests.py); the
+    figures themselves are pinned once, in test_one_place.py."""
+    assert 0 < chest_gold_hand() < chest_gold_spell()
