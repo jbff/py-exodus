@@ -72,7 +72,8 @@ class Go:
         # The route chosen is kept. A new one only with no route yet, when
         # pushed off it, or blocked: a locked door (is there still no other
         # way, and a key?) or someone on the next square.
-        if (self._route and self._route[0] in people) or not self._key(chart, here) or chart.locked(self._map_id, *self._route[0]):
+        off_or_locked = not self._key(chart, here) or chart.locked(self._map_id, *self._route[0])
+        if off_or_locked or self._route[0] in people:
             self._route = self._way(sight, chart, here, gates, people, fire)
             if not self._route:
                 return Failed("no way")

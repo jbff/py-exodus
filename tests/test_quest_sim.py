@@ -13,7 +13,7 @@ from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices
 from py_exodus.quest import fill, sim, tree
 from py_exodus.constants import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
-from py_exodus.quest.view import CARDS, Spot, share_gain
+from py_exodus.quest.view import CARDS, Spot, share_would_bring
 
 SEEDS = range(20)  # scripts/quest_paper.py plays 0-199
 
@@ -364,7 +364,7 @@ def test_food_is_shared_out_evenly():
         assert sum(sim.shared_out([food, 7, 0, 3], [0, 2, 3], 5)) == food + 15
     even = sim.Game(0, False).view()
     even = replace(even, members=tuple(replace(m, food=f) for m, f in zip(even.members, whole)))
-    assert share_gain(even) == 0  # so the way is closed
+    assert share_would_bring(even) == 0  # so the way is closed
     g = sim.Game(0, False)
     for m, food in zip(g.party.members, (10, 80, 0, 0)):
         m.food = food

@@ -135,7 +135,7 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "mp_pct": lambda m, n: _pct(m.mp, m.max_mp),
 }
 
-def share_gain(view: View) -> int:
+def share_would_bring(view: View) -> int:
     """Rations the hungriest of the living would gain if all the party
     carries, the dead included, were shared out evenly."""
     living = [m.food for m in view.members if m.alive]
@@ -180,8 +180,8 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "ship": lambda v, n: int(v.ship),
     # The bar is the tree's line share_gain: food is uneven while an equal
     # share would bring the hungriest that much.
-    "uneven_food": lambda v, n: share_gain(v),
-    "shared": lambda v, n: n * (share_gain(v) < n),
+    "uneven_food": lambda v, n: share_would_bring(v),
+    "shared": lambda v, n: n * (share_would_bring(v) < n),
     "stranded": lambda v, n: n * stranded(v, n),  # the bar is the food a rest wants
     "too_poor": lambda v, n: int(too_poor(v)),
     "kitted": lambda v, n: int(v.kitted),
