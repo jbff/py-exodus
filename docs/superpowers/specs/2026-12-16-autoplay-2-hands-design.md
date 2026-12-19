@@ -117,10 +117,11 @@ locked door, into and out of towns.
   Dangerous squares cost more; they are not walls.
 - It keeps to its route while the route is open, and looks for another when it
   is not. So it can't swing between two routes as good as each other.
-- People move. One standing on the next square is a cost, a wait, not a wall
-  (list B, 2026-12-19): the party walks around or waits a turn, whichever is
-  cheaper, and its headway ends a wait that goes on. In a shot's reach it
-  never waits: people are walls there.
+- People move, so they are no wall to the route chosen. With someone on the
+  next square it takes any way around them at once, however long, and waits
+  a turn only when there is none (fix round 1, 2026-12-19). Its headway ends
+  a wait that goes on. In a shot's reach it never waits: with no way around
+  it fails "in the way".
 - It may wait only for something with a name: the wind, the moon, a person.
 
 ### 3.3 Command

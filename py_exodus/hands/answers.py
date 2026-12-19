@@ -26,7 +26,7 @@ class Failed:
 
     Going somewhere:
       "no way"        no way there is known
-      "in the way"    someone is, and would not move
+      "in the way"    someone is, with no way around, in a shot's reach
       "no headway"    the party got no closer for too long
       "elsewhere"     it was taken to another map
     A command:
@@ -46,7 +46,6 @@ class Failed:
       "no ground"     the hunt's town has no land out of every pirate's reach
       "in reach"      a pass, a rest or a wait, would be a turn in a shot's reach
       "not in a town" a rest in a town, with the party outside one
-      "would kill"    the shots on the way to it could kill someone
       "nobody living" to do it
       "not built"     the hands can't do this yet
     The whole order:

@@ -24,21 +24,22 @@ class Go:
 
     It keeps the one route it chose, and takes a new one only when it is
     pushed off it or the way is blocked: a locked door, or someone on the
-    next square. Someone in the way is a cost on a route, a wait
-    (route.IN_THE_WAY), not a wall: blocked, it costs the ways again and
-    walks around or waits a turn, whichever is cheaper. Its headway is the
-    one end to waiting. In a shot's reach it never waits: there people are
-    walls, and with no way around it fails "in the way". A moongate is a
-    wall: it would throw the party far away.
+    next square. It takes any way around the people in sight, however long,
+    and a way through them only when there is none: then it walks up to
+    them, as they may move, and waits a turn with someone on the next
+    square. Its headway is the one end to
+    waiting. In a shot's reach it never waits: with no way around it fails
+    "in the way". A moongate is a wall: it would throw the party far away.
 
     It unlocks a door only when no way without one is known, and the party
-    has a key for each on its way. People in the way are no reason to spend one.
+    has a key for each on its way. People in the way are no reason to spend
+    one.
 
-    ``goals`` may be changed on the way, for one that moves. With ``meet`` it
-    waits at the goal for someone, as long as it may go without headway;
-    whoever asks sees them come, but never in a shot's reach. A shot's reach is a cost on the way, not a
-    wall (fire.py). Whoever sends it may keep it ``off`` some squares, and
-    make it ``wary`` of others."""
+    ``goals`` may be changed on the way, for one that moves. With ``meet``
+    (in a town) it waits at the goal for someone, as long as it may go
+    without headway, and whoever asks sees them come. A shot's reach is a
+    cost on the way, not a wall (fire.py). Whoever sends it may keep it
+    ``off`` some squares, and make it ``wary`` of others."""
 
     def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
         self.goals = goals
@@ -61,8 +62,6 @@ class Go:
         if sight.map_id != self._map_id:
             return Failed("elsewhere")
         if here in goals:
-            if self.meet and here in under_fire(sight, chart):
-                return Failed("in reach")  # never a turn passed in a shot's reach
             return self._meet(sight.turn) if self.meet else Done()
 
         people = in_the_way(sight)
@@ -71,19 +70,17 @@ class Go:
             self._route = self._route[self._route.index(here) + 1 :]
         fire = under_fire(sight, chart)
         # The route chosen is kept. A new one only with no route yet, when
-        # pushed off it, or blocked: a door (is there still no other way, and
-        # a key?) or someone on the next square.
-        if not self._key(chart, here) or chart.locked(self._map_id, *self._route[0]) or self._route[0] in people:
+        # pushed off it, or blocked: a locked door (is there still no other
+        # way, and a key?) or someone on the next square.
+        if (self._route and self._route[0] in people) or not self._key(chart, here) or chart.locked(self._map_id, *self._route[0]):
             self._route = self._way(sight, chart, here, gates, people, fire)
             if not self._route:
                 return Failed("no way")
-        if here in fire and self._route[0] in people:  # never a wait in a shot's reach
-            self._route = self._way(sight, chart, here, gates | people, frozenset(), fire)
-            if not self._route:
-                return Failed("in the way")
+        if self._route[0] in people and here in fire:  # never a wait in a shot's reach
+            return Failed("in the way")
         if not self._headway(sight.turn):
             return Failed("no headway")
-        if self._route[0] in people:  # waiting is cheaper than any way around
+        if self._route[0] in people:  # no way around at all
             return Press("space")
         key = self._key(chart, here)
         if chart.locked(self._map_id, *self._route[0]):
@@ -99,22 +96,24 @@ class Go:
         self, sight: Sight, chart: Chart, here: Square, blocked: Set[Square], people: Set[Square],
         fire: Set[Square],
     ) -> tuple[Square, ...]:
-        """The cheapest way: a square beside a monster or ``wary`` counts ten
-        steps, one in a shot's reach what the shots there may take (fire.py),
-        and one with someone on it a wait (route.IN_THE_WAY)."""
+        """The cheapest way around ``people``, if there is any; else the
+        cheapest through them, to wait for them. A square beside a monster
+        or ``wary`` counts ten steps, one in a shot's reach what the shots
+        there may take (fire.py). People are no reason for a door more."""
         wary = self.wary | {
             chart.on_map(self._map_id, f.x + dx, f.y + dy)
             for f in sight.figures if f.hostile
             for dx, dy in AROUND
         }
         keys = sum(m.keys for m in sight.members)
-        look_for = partial(find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, fire=fire,
-                           keys=keys)
-        route = look_for(blocked=blocked | self.off, people=people)
-        doors = route.steps // DOOR if route else 0
-        # No door more only because of the people.
-        if doors and doors > look_for(blocked=(blocked - people) | self.off).steps // DOOR:
-            return ()
+        look_for = partial(
+            find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, fire=fire, keys=keys
+        )
+        through = look_for(blocked=blocked | self.off)
+        around = look_for(blocked=blocked | people | self.off)
+        if around and through and around.steps // DOOR > through.steps // DOOR:
+            around = None
+        route = around or through
         return route.squares if route else ()
 
     def _headway(self, turn: int) -> bool:

@@ -10,9 +10,10 @@ from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import look
-from py_exodus.hands.go import NO_HEADWAY, Go
+from py_exodus.hands.fire import under_fire
+from py_exodus.hands.go import KEYS, NO_HEADWAY, Go
 from py_exodus.hands.keyboard import press
-from py_exodus.hands.route import IN_THE_WAY, find
+from py_exodus.hands.route import find
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
 from tests.play_driver import PlaySession
@@ -197,14 +198,15 @@ def test_waits_in_a_corridor_one_wide_and_goes_on_when_they_move(play, full):
 
 
 def test_it_waits_afresh_each_time(play, full):
-    """A person who goes ahead of the party, six turns to a square."""
+    """A person who goes ahead of the party, eight turns to a square: more
+    waiting in all than one headway."""
     person, = town(play, MOON, WEST, [(16, 51)])
 
     def ambles(turn):
-        person.x = 16 + turn // 6
+        person.x = 16 + turn // 8
 
     end, keys, _ = walk(play, Go([(20, 51)], MOON), full, ambles)
-    assert end == Done() and keys.count("space") > 2 * IN_THE_WAY and keys.count("right") == 5
+    assert end == Done() and keys.count("space") > NO_HEADWAY and keys.count("right") == 5
 
 
 def waited(keys):
@@ -216,7 +218,7 @@ def test_with_no_way_around_it_waits_until_its_headway_ends(play, full):
     """Someone who never moves: there is no other end to a wait."""
     town(play, MOON, WEST, [(18, 51)])
     end, keys, _ = walk(play, Go([EAST], MOON), full)
-    assert end == Failed("no headway") and keys[:2] == ["right"] * 2 and waited(keys) == len(keys) - 2 >= IN_THE_WAY
+    assert end == Failed("no headway") and keys == ["right"] * 2 + ["space"] * NO_HEADWAY
 
 
 def test_pushed_to_someone_else_it_waits_afresh(play, full):
@@ -234,48 +236,38 @@ def test_pushed_to_someone_else_it_waits_afresh(play, full):
 def test_someone_stands_on_the_goal(play, full):
     town(play, MOON, WEST, [EAST])
     end, keys, squares = walk(play, Go([EAST], MOON), full)
-    assert end == Failed("no headway") and squares[-1] == (21, 51) and waited(keys) >= IN_THE_WAY
+    assert end == Failed("no headway") and squares[-1] == (21, 51) and waited(keys) == NO_HEADWAY
 
 
 def test_two_ways_both_held(play, full):
     town(play, BRITISH, SOUTH, [(12, 30), (13, 29)])
     end, keys, squares = walk(play, Go([(12, 20)], BRITISH), full)
-    assert end == Failed("no headway") and waited(keys) >= IN_THE_WAY
+    assert end == Failed("no headway") and waited(keys) == NO_HEADWAY
 
 
-@pytest.mark.parametrize("start", [(28, 57), (24, 57)])  # the person in sight from the first, and not
-def test_before_a_long_way_round_it_waits_and_they_step_aside(play, full, start):
-    """In Montor, 68 steps around one who stands between two squares."""
-    person, = town(play, MONTOR, start, [(30, 57)])
-    steps = 29 - start[0]
-
-    def steps_aside(turn):
-        if turn == steps + 5:
-            person.x, person.y = 30, 40
-
-    end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full, steps_aside)
-    assert end == Done() and keys == ["right"] * steps + ["space"] * 5 + ["right"] * 2
+def test_one_in_sight_from_the_start_it_goes_around_at_once_however_long(play, full):
+    """In Montor, the long way round one who stands between two squares,
+    chosen at the first step: no wait."""
+    town(play, MONTOR, (28, 57), [(30, 57)])
+    end, keys, squares = walk(play, Go([(31, 57)], MONTOR), full)
+    assert end == Done() and "space" not in keys and len(keys) > 60 and (30, 57) not in squares
 
 
-@pytest.mark.parametrize("start", [(28, 57), (24, 57)])
-def test_a_long_way_round_costs_more_than_a_wait(play, full, start):
-    """68 steps around one who never moves: it waits, and its headway ends it."""
-    town(play, MONTOR, start, [(30, 57)])
+def test_a_way_round_longer_than_its_headway_from_the_next_square_fails(play, full):
+    """Met only on the next square, the same one: the way round leads away
+    for longer than its headway (controller, 2026-12-19: headway is the
+    fewest steps left so far, one meaning)."""
+    town(play, MONTOR, (24, 57), [(30, 57)])
     end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full)
-    steps = 29 - start[0]
-    assert end == Failed("no headway") and keys[:steps] == ["right"] * steps and set(keys[steps:]) == {"space"}
+    assert end == Failed("no headway") and keys[:5] == ["right"] * 5 and "space" not in keys
 
 
-@pytest.mark.parametrize("map_id, start, around", [
-    (BRITAIN, (16, 12), 10),  # 10 steps instead of 2: 8 more, as dear as the wait
-    (YEW, (15, 46), 12),  # 12 instead of 2: dearer
-])
-def test_a_way_round_no_cheaper_than_the_wait_is_not_taken(play, full, map_id, start, around):
-    """Of two as dear, the way first found: the straight one."""
+@pytest.mark.parametrize("map_id, start, around", [(BRITAIN, (16, 12), 10), (YEW, (15, 46), 12)])
+def test_a_short_way_round_is_taken_at_once(play, full, map_id, start, around):
     x, y = start
     town(play, map_id, start, [(x + 1, y)])
     end, keys, _ = walk(play, Go([(x + 2, y)], map_id), full)
-    assert around - 2 >= IN_THE_WAY and end == Failed("no headway") and set(keys) == {"space"}
+    assert end == Done() and "space" not in keys and len(keys) == around
 
 
 def test_a_monster_by_its_looks_is_given_room(play, full):
@@ -357,6 +349,32 @@ def test_a_sea_monster_beside_a_narrow_shore_does_not_shut_it(play, full, monste
     assert end == Done() and keys == ["up"] * 4  # through the pirate's reach: no other way
 
 
+def test_in_a_shots_reach_it_never_waits_on_someone_in_the_way(play, full):
+    """A strip of shore in a pirate's reach, and an orc on the next square:
+    no way around, so it fails rather than pass a turn."""
+    monsters(play, ("pirate", 52, 38), ("orc", 47, 37))
+    play.party.x, play.party.y = 48, 37
+    sight = look(play.sm)
+    assert (48, 37) in under_fire(sight, full)
+    assert Go([(44, 37)], SOSARIA).step(sight, full) == Failed("in the way")
+
+
+def test_in_a_shots_reach_it_goes_around_someone_in_the_way(play, full):
+    monsters(play, ("pirate", 48, 18), ("orc", 45, 20))
+    play.party.x, play.party.y = 45, 21
+    sight = look(play.sm)
+    assert (45, 21) in under_fire(sight, full)
+    answer = Go([(45, 18)], SOSARIA).step(sight, full)
+    assert isinstance(answer, Press) and answer.key in KEYS.values()
+
+
+def test_round_a_few_people_one_after_another(play, full):
+    """Three in the corridor two wide: around each, and its headway holds."""
+    town(play, BRITISH, SOUTH, [(12, 33), (13, 30), (12, 27)])
+    end, keys, _ = walk(play, Go([NORTH], BRITISH), full)
+    assert end == Done() and "space" not in keys
+
+
 def test_a_moongate_that_opens_underfoot(play, full):
     """Nothing showed it: the party is thrown across Sosaria, and the trip says so."""
     play.party.moon_phase, play.party.moon_turns = 2, 3
@@ -390,7 +408,10 @@ def test_through_a_crowd_that_moves(play, full, map_id, start, goal, seed):
 # --- never to and fro ----------------------------------------------------------
 
 
-def returns(squares, within=8):
+A_FEW = 8  # turns: what "soon again" means to the eye watching it
+
+
+def returns(squares, within=A_FEW):
     """Squares left and stood on again within a few turns."""
     return [
         at for i, at in enumerate(squares)

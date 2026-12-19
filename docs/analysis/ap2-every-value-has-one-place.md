@@ -88,7 +88,6 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |
-| 8 | `hands/route.IN_THE_WAY` | turns someone in the way is expected to stand there: what a step onto them costs a route | the hunt's range |
 | 16 | `autoplay/dungeon_knowledge.SIZE` | a dungeon's width (DungeonMap's) | Sosaria's size |
 | 0 | `audio.SONG_SILENCE`, `ui/gem_view.PIECE_DOOR` | a song's number; a piece of the gem view | Sosaria's map id |
 | 2 | `audio.SONG_TOWNS`, `combat/auto_combat.LAG_LEVELS`, `screens/final.FADE_IN_TICKS`, `ui/gem_view.PIECE_WALL`, `tests/test_sight.GRASS`, `tests/test_autoplay_card_holder_and_horse_battle.CLERIC` | a song; levels of lag; ticks; a gem view piece; a tile; a member's place | the rim |
