@@ -12,13 +12,19 @@ from typing import Any, Iterable
 
 from py_exodus.assets import AssetManager
 from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
-from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices
+from py_exodus.entities.upkeep import (
+    CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
+)  # fmt: skip
 from py_exodus.quest.book import FACTS, SPOT_KINDS
 from py_exodus.quest.view import SIGNALS, Test, check
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
 LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or not
+#: A pack's bar, of food each, for an outing. "steps": the rations its steps
+#: eat, for one that stays by a town. "trip": those and the starving line, to
+#: come back over it, for one into a place, where one turn in four counts.
+STEPS, TRIP = "steps", "trip"
 
 
 @dataclass(frozen=True)
@@ -28,6 +34,7 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
+    trip: str | None = None  # STEPS or TRIP: its bar is the food for the outing (Tree.packed)
 
 
 @dataclass(frozen=True)
@@ -59,9 +66,10 @@ class Way:
     yields: tuple[str, ...] = ()  # need ids
     near: int | None = None  # steps; farther than this, the way is closed
     buys: str | None = None  # priced by the piece: its name in the cost table
-    # A party at the counter with gold to spare buys on, up to this, keeping
-    # the gold for the dead (entities/upkeep.py). For the routine that
-    # carries it out: no choice depends on it.
+    # What it sells is worth having whatever the bar. A party at the counter
+    # with gold to spare buys on, up to this, keeping the gold for the dead
+    # (entities/upkeep.py); in an emergency one with too little, and no way
+    # to earn the rest, buys what its gold reaches.
     stock: int | None = None
     each: bool = False  # one outing does, at its price for every member short
     #: What one outing brings of a counted need it yields, where the game says
@@ -110,6 +118,15 @@ class Tree:
     ambrosia_food: int = 0  # food each a trip to Ambrosia wants
     fountain_near: int = 0  # the most steps a fountain is walked to
     share_gain: int = 0  # food uneven: an equal share would bring the hungriest this much
+
+    def packed(self, ask: Ask, walk: int, steps: int) -> Ask:
+        """The ask as a way packs it that is ``walk`` steps off and takes
+        ``steps``: the food for an outing is what those steps eat
+        (entities/upkeep), and for a trip into a place the starving line too."""
+        if ask.trip is None:
+            return ask
+        bar = self.starving + rations_eaten(walk, steps) if ask.trip == TRIP else rations_eaten(walk + steps)
+        return Ask(ask.need, bar, ask.who)
 
     def test_of(self, ask: Ask) -> Test | None:
         """The need's own test, with what the ask says in its place."""
@@ -162,7 +179,7 @@ _READ = {
     "off": lambda v: v and Test(*v),
     "fill": lambda v: v and Test(*v),
     "needs": lambda v: tuple(Ask(*a) for a in v),
-    "pack": lambda v: tuple(Ask(*a) for a in v),
+    "pack": lambda v: tuple(Ask(a[0], None, *a[2:], trip=a[1]) if a[1:2] in ([STEPS], [TRIP]) else Ask(*a) for a in v),
     "ways": tuple,
     "knows": tuple,
     "yields": tuple,

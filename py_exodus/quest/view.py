@@ -265,6 +265,16 @@ def shortfall(view: View, test: Test) -> int:
     return sum(gaps[: max(0, len(gaps) - slack)])
 
 
+def reach(view: View, test: Test, low: int, high: int, units: int) -> int:
+    """The highest bar from ``low`` to ``high`` that ``units`` more would
+    bring the party to; ``low`` if not even that."""
+    while low < high:
+        mid = (low + high + 1) // 2
+        short = shortfall(view, Test(test.measure, mid, test.who))
+        low, high = (mid, high) if short <= units else (low, mid - 1)
+    return low
+
+
 def heads(view: View, test: Test) -> int:
     """How many of the living fall short of the bar."""
     return sum(m.alive and _member_value(m, test.measure, test.at_least) < test.at_least for m in view.members)

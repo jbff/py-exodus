@@ -13,15 +13,14 @@ resort, gold, and finding out.
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
-from py_exodus.entities.upkeep import rations_to_buy
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
-from py_exodus.quest.view import Spot, View, heads, kept, measure, shortfall
+from py_exodus.quest.view import Spot, View, heads, kept, measure, reach, shortfall
 
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
@@ -286,7 +285,7 @@ class Planner:
         if errand.out:
             if way.buys:  # with the gold no other errand has reserved
                 free = self._view.gold - sum(e.reserved for e in self.errands if e is not errand)
-                errand.amount = self._stocked(way, ask, free)
+                errand.amount = self._stocked(way, ask, free, plan.gold)
             return
         lack, first = (plan.needs or plan.shop)[0]
         if not plan.needs and lack.need != GOLD:
@@ -356,9 +355,10 @@ class Planner:
             spot = self._nearest(free)
             learn = [] if known and self._book.knows(*way.knows) else [LEARN]
             needs = [*learn, *filter(self._unmet, way.needs)]
-            items = [a for a in way.pack if a.need != GOLD and self._unmet(a)]
-            gold = [a for a in way.pack if a.need == GOLD]
-            look = _Look(free, spot, self._steps(way, spot), needs, items, gold)
+            steps = self._steps(way, spot)
+            pack = [self.tree.packed(a, self._travel(spot), steps - self._travel(spot)) for a in way.pack]
+            items = [a for a in pack if a.need != GOLD and self._unmet(a)]
+            look = _Look(free, spot, steps, needs, items, [a for a in pack if a.need == GOLD])
         self._looks[way.id] = look
         return look
 
@@ -447,30 +447,30 @@ class Planner:
             # In all, with what is spoken for; but to earn it, all may be spent.
             lack = Ask(GOLD, self._view.gold + total - gold)
             plan = self._choose(lack, below, self._view.gold, urgent, limit - cost)
+            if plan is None and urgent and way.stock:  # no way to the rest: what the gold reaches is bought
+                test, rest = self.tree.test_of(ask), total - price
+                some = replace(test, at_least=reach(self._view, test, 0, test.at_least, self._pieces(way, gold - rest)))
+                price = shortfall(self._view, some) * self.costs.price(way.buys)
+                return _Plan(way.id, spot, cost, rest + price, rest + price + gates, needs, shop) if price else None
             if plan is None:
                 return None
             cost += plan.cost
             shop.insert(0, (lack, plan))
         return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
 
-    def _stocked(self, way: Way, ask: Ask, gold: int) -> int:
-        """The bar a way that buys by the piece buys up to as it sets out: the
-        need's, and up to its stock as far as ``gold`` goes beyond what is kept
-        for the dead, what the outing uses of what it buys (the cost table's)
-        and the hands' extra (rations_to_buy). It costs no steps."""
-        need = self.tree.test_of(ask).at_least
-        living = sum(m.alive for m in self._view.members)
-        eaten = rations_to_buy(0, 0, living) - self.costs.outcome(way.cost, self._level).get(way.buys, 0)
-        free, unit = gold - kept(self._view.members), self.costs.price(way.buys)
+    def _stocked(self, way: Way, ask: Ask, gold: int, paid: int) -> int:
+        """The bar a way that buys by the piece buys up to as it sets out: what
+        its plan pays for (the need's bar, or in an emergency what the gold
+        reached of it), and from the need's bar on up to its stock as far as
+        ``gold`` goes beyond what is kept for the dead. It costs no steps."""
+        test = self.tree.test_of(ask)
+        bar = reach(self._view, test, 0, test.at_least, paid // self.costs.price(way.buys))
+        top = max(bar, way.stock or 0) if bar == test.at_least else bar
+        return reach(self._view, test, bar, top, self._pieces(way, gold - kept(self._view.members)))
 
-        def affords(bar: int) -> bool:
-            return (shortfall(self._view, self.tree.test_of(Ask(ask.need, bar, ask.who))) + eaten) * unit <= free
-
-        low, high = need, max(need, way.stock or 0)
-        while low < high:  # the highest bar the gold reaches
-            mid = (low + high + 1) // 2
-            low, high = (mid, high) if affords(mid) else (low, mid - 1)
-        return low
+    def _pieces(self, way: Way, gold: int) -> int:
+        """How many of what the way sells ``gold`` leaves the party with."""
+        return self.costs.pieces(way.cost, way.buys, self._level, gold, sum(m.alive for m in self._view.members))
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A

@@ -16,8 +16,10 @@
 | What bringing a member back costs; the gold kept for the dead | `entities/upkeep.fee`, `kept_for_the_dead` | quest/view (kept, too_poor), hands/town_jobs, quest/sim |
 | Prices by the piece: food, torch, key, gem, powder, dagger, cloth | data/shops.json, via `entities/upkeep.piece_prices` | quest/costs (price), and through it the planner and the sim |
 | A guild's lots | data/shops.json, via `entities/upkeep.guild_lots` | hands/shops |
-| The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `rations_to_buy`; the percent is a need's spare in the tree | hands/town_jobs, quest/sim |
+| The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `rations_to_buy`; the percent is a need's spare in the tree | hands/town_jobs, quest/sim, quest/costs (`pieces`: what the gold leaves the party with) |
 | How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, hands/shops |
+| How fast the party eats: the turns a ration lasts on Sosaria (10 tenths, one a turn), and off Sosaria only every 4th turn counts | `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` | entities/party (age_chars), entities/upkeep (`rations_eaten`: what an outing's steps eat), quest/sim |
+| The food an outing packs: what its steps eat, and for a trip into a place the starving line too | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.json; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
 | The near-death line | quest_tree.json "near_death" | the tree's bars, scripts/watch_ap2 |
 | The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_in_castle) |
@@ -95,7 +97,7 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `audio.SONG_DUNGEON`, `quest/planner.BUDGET_TIMES`, `ui/gem_view.PIECE_LADDER_UP`, `world/realtime.WHIRL_CTR_RESET`, `scripts/opening_figures.TOP` | a song; an errand's budget, in estimates; a gem view piece; the whirlpool's clock; the levels a figure is taken at | members in a party |
 | 5 | `audio.SONG_COMBAT`, `screens/final.CARD_FLICKERS`, `screens/roster_screen.CREATION_MIN_STAT`, `ui/gem_view.PIECE_LADDER_DOWN` | a song; flickers; a new member's least stat; a gem view piece | the Mark of Kings' level |
 | 8 | `audio.SONG_LORD_BRITISH`, `screens/quickref._SPELL_ROWS`, `world/realtime.WIND_CTR_RESET`, `tests/test_sight.MOUNTAINS`, `tests/test_hands_go.A_FEW` | a song; rows; the wind's clock; a tile; turns that are "soon again" to the eye | the hunt's range |
-| 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `entities/party.FOOD_TENTHS_PER_RATION`, `quest/planner.ASIDE_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; tenths of a ration; how long a failed way is set aside, in estimates; ticks; rows; samples | a poisoned member's slack |
+| 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `quest/planner.ASIDE_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; how long a failed way is set aside, in estimates; ticks; rows; samples | a poisoned member's slack |
 | 11 | `audio.SONG_AMBROSIA`, `constants.COMBAT_WIDTH`, `COMBAT_HEIGHT` | a song; the fight's arena | the squares on screen |
 | 25 | `screens/roster_screen.CREATION_MAX_STAT` | a new member's most stat | the top level |
 | 60 | `tests/test_autoplay_fawn_pace._FRAMES_PER_STEP` | frames a step | a second stat's dexterity |

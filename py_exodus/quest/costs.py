@@ -14,7 +14,7 @@ from typing import Any
 
 from py_exodus.assets import AssetManager
 from py_exodus.constants import SIZE, SOSARIA
-from py_exodus.entities.upkeep import piece_prices
+from py_exodus.entities.upkeep import piece_prices, rations_to_buy
 from py_exodus.quest.view import Spot
 
 DEFAULT_PATH = AssetManager().resolve_path("data", "quest_costs.json")
@@ -54,6 +54,13 @@ class Costs:
     def price(self, item: str) -> int:
         """Gold for one of what is bought by the piece (entities/upkeep.py)."""
         return piece_prices()[item]
+
+    def pieces(self, key: str, item: str, level: int, gold: int, living: int) -> int:
+        """How many of ``item`` ``gold`` leaves a party with that buys it by
+        the piece on an outing of ``key``: not those the outing uses (its
+        outcome), nor the hands' extra (rations_to_buy)."""
+        used = rations_to_buy(0, 0, living) - self.outcome(key, level).get(item, 0)
+        return gold // self.price(item) - used
 
     def gate(self, spot: Spot) -> tuple[int, int]:
         """Where the spot's map opens on Sosaria; a Sosaria spot is its own."""

@@ -11,7 +11,7 @@ from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
 from py_exodus.entities.upkeep import (
-    CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices,
+    CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
 )
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
@@ -24,6 +24,11 @@ def t():
 
 
 @pytest.fixture(scope="module")
+def c():
+    return costs.load()
+
+
+@pytest.fixture(scope="module")
 def full():
     return fill.everything()
 
@@ -33,7 +38,7 @@ def full():
 
 def test_the_tree_loads_and_reaches_the_end(t):
     assert t.root == "win" and "hunt" in t.ways
-    assert t.ways["hunt"].needs == (Ask("not_dying"),) and t.ways["hunt"].pack == (Ask("hp", t.fit, "living"),)
+    assert t.ways["hunt"].needs == (Ask("not_dying"),) and t.ways["hunt"].pack == (Ask("hp", t.fit, "living"), STEPS_FOOD)
     assert t.needs["win"].ways == ("enter_castle",)
 
 
@@ -64,6 +69,8 @@ def test_the_quest_goes_in_this_order(t):
 
 T = tree.load()
 ALIVE = Ask("alive")
+#: Food for an outing: its bar is what the outing's steps eat; a trip into a dungeon's, over the starving line.
+STEPS_FOOD, TRIP_FOOD = (Ask("food", None, "living", trip=word) for word in (tree.STEPS, tree.TRIP))
 RISEN = Ask("risen")
 LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
 DEEP = (
@@ -83,7 +90,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), Ask("food")))),
+        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), TRIP_FOOD))),
         ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), (ALIVE, Ask("torches"), Ask("food")))),
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
@@ -217,15 +224,21 @@ def test_only_the_quest_asks_for_earned_levels(t):
     assert [w.id for w in t.ways.values() if RISEN in w.needs] == ["enter_castle"]
 
 
-def test_a_short_raid_packs_what_it_uses(t):
+def test_a_short_raid_packs_what_it_uses(t, c):
     """Recorded (1,861 short raids): 19 food a member at most in 95 of 100,
-    and 903 steps, which is four torches. The food is that over the line at
-    which starving would call it off."""
+    and 903 steps, which is four torches. The food is the food for the trip:
+    what its steps eat, a dungeon's turns counting one in four, over the
+    line at which starving would call it off. That is within a few rations
+    of the 19 recorded, whatever the level."""
     w, full = t.ways["raid_short"], t.ways["raid"]
     starving = next(e for e in t.emergencies if e.id == "starving")
     assert (w.does, w.cost, w.spot, w.needs, w.yields) == ("raid", "raid_short", full.spot, full.needs, full.yields)
     packed = {a.need: a.at_least for a in w.pack}
-    assert packed["torches"] == t.top_torches and packed["food"] == starving.off.at_least + 20
+    assert packed["torches"] == t.top_torches and TRIP_FOOD in w.pack and TRIP_FOOD in full.pack
+    for level in (MARK_LEVEL, 12, TOP_LEVEL):
+        walk, inside = 40, c.do("raid_short", level)  # a walk of 40 steps to the dungeon
+        food = t.packed(TRIP_FOOD, walk, inside).at_least
+        assert food == starving.off.at_least + rations_eaten(walk, inside) and 12 <= food - t.starving <= 19
     assert {a.need for a in w.pack} == {a.need for a in full.pack}
 
 
@@ -732,11 +745,28 @@ def test_the_last_resort_settles_a_circle(slip):
 def test_the_hunt_packs_health_to_the_fit_line(t):
     """Round 5: the hunt sets out healed to the fit line, the line a party
     near death is healed up to. Casting is one of the ways."""
-    assert t.ways["hunt"].pack == (Ask("hp", t.fit, "living"),)
+    assert t.ways["hunt"].pack[0] == Ask("hp", t.fit, "living")
     assert "cast_heal" in t.needs["hp"].ways
     assert t.ways["raid"].pack[2] == t.ways["raid_short"].pack[2] == Ask("hp", t.fit, "living")
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].fill == Test("heal_pct", t.fit, "living")
+
+
+def test_food_for_the_trip_is_a_packs_bar(t, slip):
+    """An outing that leaves the towns a while packs it: the hunt and the
+    raids. Its bar is what the steps eat, 10 turns a ration on Sosaria and
+    40 anywhere else (Party.age_chars); a raid's, on top of the starving
+    line, to come back over it. The hunt stays by a town: under the line it
+    still hunts for the grocer's bill while its food lasts. It is no gate,
+    and no shop errand packs it (the user, 2026-12-19)."""
+    assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt"]
+    assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == ["raid", "raid_short"]
+    assert t.packed(STEPS_FOOD, 5, 48) == Ask("food", 6, "living")
+    assert t.packed(TRIP_FOOD, 41, 400) == Ask("food", t.starving + 15, "living")
+    assert t.packed(Ask("food"), 50, 0) == Ask("food")
+    assert not any(a.trip for w in t.ways.values() for a in w.needs)
+    with pytest.raises(ValueError, match="hunt"):
+        slip(_set("ways", "hunt", "needs", value=[["food", "steps", "living"]]))
 
 
 def test_a_packed_need_may_come_down_through_several_others(slip):
