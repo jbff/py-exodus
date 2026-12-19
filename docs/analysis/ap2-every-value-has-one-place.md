@@ -25,6 +25,7 @@
 | The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, search_depths) |
 | The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, search_dungeon) |
 | The most steps a fountain is walked to | quest_tree.json "fountain_near" | the tree's ways fountain and cure_fountain (near) |
+| The share gain: the food an equal share must bring the hungriest for the food to be uneven | quest_tree.json "share_gain" | the tree's bars (uneven_food, shared), read by quest/view's measures |
 | The food each a trip to Ambrosia wants | quest_tree.json "ambrosia_food" | the tree's bars (ambrosia_cards, ambrosia_stats) |
 | Food for a full party at the starving line | `quest/tree.load`: the bar "starving_all", starving × MAX_PARTY_MEMBERS | the tree's rations need |
 | Members in a party | `constants.MAX_PARTY_MEMBERS` | entities/party, quest/tree |
@@ -87,7 +88,6 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |
-| 10 | `quest/view.SHARE_GAIN` | food an even share must bring the hungriest | a poisoned member's slack |
 | 8 | `hands/route.IN_THE_WAY` | turns someone in the way is expected to stand there: what a step onto them costs a route | the hunt's range |
 | 16 | `autoplay/dungeon_knowledge.SIZE` | a dungeon's width (DungeonMap's) | Sosaria's size |
 | 0 | `audio.SONG_SILENCE`, `ui/gem_view.PIECE_DOOR` | a song's number; a piece of the gem view | Sosaria's map id |

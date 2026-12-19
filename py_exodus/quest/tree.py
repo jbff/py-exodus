@@ -109,6 +109,7 @@ class Tree:
     top_torches: int = 0  # the torches a trip to the top of a dungeon wants
     ambrosia_food: int = 0  # food each a trip to Ambrosia wants
     fountain_near: int = 0  # the most steps a fountain is walked to
+    share_gain: int = 0  # food uneven: an equal share would bring the hungriest this much
 
     def test_of(self, ask: Ask) -> Test | None:
         """The need's own test, with what the ask says in its place."""
@@ -172,7 +173,7 @@ _BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near")  #
 #: Bars the tree names once.
 LINES = (
     "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "ambrosia_food",
-    "fountain_near",
+    "fountain_near", "share_gain",
 )
 
 

@@ -135,10 +135,6 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "mp_pct": lambda m, n: _pct(m.mp, m.max_mp),
 }
 
-#: Food is uneven while an equal share would bring the hungriest this much.
-SHARE_GAIN = 10
-
-
 def share_gain(view: View) -> int:
     """Rations the hungriest of the living would gain if all the party
     carries, the dead included, were shared out evenly."""
@@ -164,10 +160,11 @@ def too_poor(view: View) -> bool:
 
 def stranded(view: View, food: int) -> bool:
     """The party can neither rest nor pay for what a rest wants (``food``
-    each, and nobody poisoned), has no food to share out and no magic in hand
-    for a heal. A cure it can cast costs it nothing. (Food costs 1.)"""
+    each, and nobody poisoned), and has no magic in hand for a heal. A cure
+    it can cast costs it nothing. (Food costs 1.) Food to share out first is
+    the tree's gate, ``shared``."""
     living = [m for m in view.members if m.alive]
-    if share_gain(view) >= SHARE_GAIN or any(m.can_heal and m.mp >= Spell.SANCTU.cost for m in living):
+    if any(m.can_heal and m.mp >= Spell.SANCTU.cost for m in living):
         return False
     pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= Spell.ALCORT.cost for m in living)
     return sum(max(0, food - m.food) for m in living) + healer_prices()[CURE] * pays > view.gold
@@ -181,8 +178,10 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "keys": lambda v, n: v.keys,
     "gems": lambda v, n: v.gems,
     "ship": lambda v, n: int(v.ship),
-    "uneven_food": lambda v, n: int(share_gain(v) >= SHARE_GAIN),
-    "shared": lambda v, n: int(share_gain(v) < SHARE_GAIN),
+    # The bar is the tree's line share_gain: food is uneven while an equal
+    # share would bring the hungriest that much.
+    "uneven_food": lambda v, n: share_gain(v),
+    "shared": lambda v, n: n * (share_gain(v) < n),
     "stranded": lambda v, n: n * stranded(v, n),  # the bar is the food a rest wants
     "too_poor": lambda v, n: int(too_poor(v)),
     "kitted": lambda v, n: int(v.kitted),

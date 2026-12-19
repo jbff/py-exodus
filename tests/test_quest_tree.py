@@ -132,12 +132,12 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
     for what a rest wants: the figures here are the tree's and the table's."""
     dying = next(e for e in t.emergencies if e.id == "dying")
     assert t.ways["hunt"].needs == (Ask("not_dying"),) and t.needs["not_dying"].test == dying.off
-    assert t.ways["hunt_hurt"].needs == (Ask("stranded"), Ask("sold_out"))
+    assert t.ways["hunt_hurt"].needs == (Ask("stranded"), Ask("shared"), Ask("sold_out"))
     # Selling is closed and open just as the hunt is, but for who has gear.
     for smith in ("weapons", "armour"):
         spare = Ask(f"spare_{smith}")
         assert t.ways[f"sell_{smith}"].needs == (*t.ways["hunt"].needs, Ask("kitted"), spare)
-        assert t.ways[f"sell_{smith}_hurt"].needs == (Ask("stranded"), Ask("kitted"), spare)
+        assert t.ways[f"sell_{smith}_hurt"].needs == (Ask("stranded"), Ask("shared"), Ask("kitted"), spare)
         assert t.ways[f"sell_{smith}"].spot == t.ways[f"sell_{smith}_hurt"].spot == smith
         assert not t.needs[spare.need].ways
     assert not any(t.needs[n].ways for n in ("not_dying", "stranded", "sold_out"))
@@ -155,7 +155,9 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
         v = view(food=(food,) * 4, gold=gold)
         v = replace(v, members=(replace(v.members[0], poisoned=poisoned), *v.members[1:]))
         assert measure(v, stranded) == is_so, (food, gold, poisoned)
-    assert not measure(view(food=(0, 60, 60, 60), gold=0), stranded)  # it shares first
+    uneven = view(food=(0, 60, 60, 60), gold=0)
+    assert measure(uneven, stranded) and not measure(uneven, t.needs["shared"].test)  # it shares first
+    assert t.needs["shared"].test.at_least == t.needs["uneven_food"].test.at_least == t.share_gain
     assert (Spell.SANCTU.cost, Spell.ALCORT.cost) == tuple(t.needs[n].test.at_least for n in ("heal_mp", "cure_mp"))
 
 

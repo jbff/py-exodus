@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; a measure that names a map (in_map, off_map) names it as assets.MAP_NAME_TO_ID does; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in entities/upkeep.piece_prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (\"exp_a_level\", the experience a level takes). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death, \"fit\" the percent of a member's HP a party heals up to before it sets out to fight and once it was near death, \"fed\" the food each that ends starving, \"depths_level\" and \"depths_torches\" the level and the torches a trip into a dungeon's depths wants, \"top_torches\" the torches a trip to the top of a dungeon wants, \"ambrosia_food\" the food each a trip to Ambrosia wants, \"fountain_near\" the most steps a fountain is walked to; a bar written with any of these names is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\", \"surmandum\" and \"appar_unem\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, \"mark_level\", the one past which he raises nobody without the Mark of Kings, and \"bribe\", what a guard takes (a locked-door trip may need one). A way's \"brings\" is what one outing brings of a counted need, where the game says it: \"chest_gold_spell\" and \"chest_gold_hand\", the gold a chest brings opened by the spell or by hand (entities/upkeep). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
+ "note": "Autoplay 2.0's quest tree (py_exodus/quest/tree.py). A test is [measure, at least, who]; a measure that names a map (in_map, off_map) names it as assets.MAP_NAME_TO_ID does; an entry of a way's needs or pack is [need, at least, who], where what is left out is the need's own test. Needs are earned gates, in order; pack is checked once, as the errand sets out. A bare [\"gold\"] is the price of whatever is short, of the thing the way \"buys\" (its name in entities/upkeep.piece_prices). The order of the quest is the order of enter_castle's needs. A need with no ways (can_heal, can_cure, can_raise, dungeon_open) closes the ways that ask for it while it is unmet. A need met over several outings is \"counted\" by a column of quest_costs.json's outcomes, \"piece\" of which make one unit of its test (\"exp_a_level\", the experience a level takes). Labels join up: way, need, quest need (\"Walking to the fountain, to heal, for the Mark of Fire\"); a need is \"to do something\" or a thing that takes \"for\". \"starving\" is the food each under which the living starve, \"near_death\" the percent of a member's HP under which they are near death, \"fit\" the percent of a member's HP a party heals up to before it sets out to fight and once it was near death, \"fed\" the food each that ends starving, \"depths_level\" and \"depths_torches\" the level and the torches a trip into a dungeon's depths wants, \"top_torches\" the torches a trip to the top of a dungeon wants, \"ambrosia_food\" the food each a trip to Ambrosia wants, \"fountain_near\" the most steps a fountain is walked to, \"share_gain\" the food an equal share must bring the hungriest for the food to be uneven; a bar written with any of these names is that number, and \"starving_all\" is the starving line for each of a full party. So is a bar written with a figure the game has: \"cure\", \"heal\", \"raise\" and \"recall\", the healer's prices (data/shops.json), \"sanctu\", \"alcort\", \"surmandum\" and \"appar_unem\", the magic those spells take, \"two_heals\" the magic of two minor heals, \"top_level\", the level past which Lord British raises nobody, \"mark_level\", the one past which he raises nobody without the Mark of Kings, and \"bribe\", what a guard takes (a locked-door trip may need one). A way's \"brings\" is what one outing brings of a counted need, where the game says it: \"chest_gold_spell\" and \"chest_gold_hand\", the gold a chest brings opened by the spell or by hand (entities/upkeep). \"stranded\"'s bar is the food each a rest wants. A need's \"spare\" is the percent bought beyond its bar, to be eaten on the way.",
  "root": "win",
  "starving": 25,
  "near_death": 25,
@@ -10,6 +10,7 @@
  "top_torches": 4,
  "ambrosia_food": 150,
  "fountain_near": 60,
+ "share_gain": 10,
  "needs": {
   "win": {"label": "the fall of Exodus", "sort": "earned", "test": ["done:win"], "ways": ["enter_castle"]},
   "kitted": {"label": "the best gear in use", "sort": "earned", "test": ["kitted"], "ways": ["ready"]},
@@ -56,8 +57,8 @@
   "mp_pct": {"label": "to get all magic back", "short": "Magic", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest", "rest_town"]},
   "food": {"label": "to stock up on food", "short": "Food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
   "rations": {"label": "food to share with the dead", "short": "Food", "sort": "packed", "test": ["rations", "starving_all"], "ways": ["grocer"], "spare": 10},
-  "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food"], "ways": []},
-  "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared"], "ways": ["share_food"]},
+  "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food", "share_gain"], "ways": []},
+  "shared": {"label": "to feed the hungriest", "sort": "earned", "test": ["shared", "share_gain"], "ways": ["share_food"]},
   "too_poor": {"label": "too little gold to raise anyone", "sort": "earned", "test": ["too_poor"], "ways": []},
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", "near_death", "living"], "ways": []},
   "stranded": {"label": "no means to rest", "sort": "earned", "test": ["stranded", "starving"], "ways": []},
@@ -84,7 +85,7 @@
   },
   "hunt_hurt": {
    "label": "Hunting though near death", "does": "hunt", "cost": "hunt", "spot": "town",
-   "needs": [["stranded"], ["sold_out"]],
+   "needs": [["stranded"], ["shared"], ["sold_out"]],
    "yields": ["gold"]
   },
   "raid": {
@@ -111,12 +112,12 @@
   },
   "sell_weapons_hurt": {
    "label": "Selling spare weapons though near death", "does": "sell", "cost": "sell", "spot": "weapons",
-   "needs": [["stranded"], ["kitted"], ["spare_weapons"]],
+   "needs": [["stranded"], ["shared"], ["kitted"], ["spare_weapons"]],
    "yields": ["gold"]
   },
   "sell_armour_hurt": {
    "label": "Selling spare armour though near death", "does": "sell", "cost": "sell", "spot": "armour",
-   "needs": [["stranded"], ["kitted"], ["spare_armour"]],
+   "needs": [["stranded"], ["shared"], ["kitted"], ["spare_armour"]],
    "yields": ["gold"]
   },
   "see_lord_british": {
