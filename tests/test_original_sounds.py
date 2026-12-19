@@ -760,9 +760,9 @@ def test_the_broadside_fires_with_the_falling_sweep(overworld):
     assert rec.played[:1] == [sfx.CANNON]
 
 
-def test_the_whirlpool_sirens_and_the_far_shore_warbles(overworld):
-    """A whirlpool takes the ship: the siren ($75DA), then YOU MADE IT!'s
-    two warbles on the far shore ($7782)."""
+def test_the_whirlpool_sirens(overworld):
+    """A whirlpool takes the ship: the siren ($75DA). The far shore has no
+    moongate: $7782 draws the map and returns before $778F."""
     scr, rec = overworld(49, 35)
     scr._load_world_map = lambda: None
     scr._play_overworld_music = lambda: None
@@ -770,7 +770,7 @@ def test_the_whirlpool_sirens_and_the_far_shore_warbles(overworld):
     scr.party.transport = Transport.SHIP
     scr.whirlpool = Whirlpool(49, 35)
     scr._check_whirlpool_engulf()
-    assert rec.played == [sfx.SIREN, sfx.MOONGATE]
+    assert rec.played == [sfx.SIREN]
 
 
 def test_a_moongate_warbles(pygame_setup, asset_mgr, monkeypatch):

@@ -1455,15 +1455,15 @@ class OverworldScreen(BaseScreen):
         # UltimaMain.c:2959-3003 engulf on tile equality).
         if self.whirl_at != (self.party.x, self.party.y) or self.party.transport != Transport.SHIP:
             return
-        # The original's siren as the whirlpool takes the ship
-        # ($75DA); on the far shore $7782 runs into the moongate's
-        # two warbles ($778F).
+        # The original's siren as the whirlpool takes the ship ($75DA).
+        # No moongate on the far shore: the C64's $7782 draws the map and
+        # returns ($778E RTS; the moongate's $778F is a separate routine,
+        # called only from $6DCD), and LairWare's GoWhirlPool plays no
+        # Moongate sound (UltimaMain.c:3042-3085).
         if self.audio is not None:
             self.audio.play_sfx(sfx.SIREN)
         for line in self.ENGULF_LINES:
             self.text_log.add_message(line)
-        if self.audio is not None:
-            self.audio.play_sfx(sfx.MOONGATE)
         # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
         # keeps the map with its monsters for the return
         # (UltimaMain.c:3047-3053; UltimaMisc.c:923-945).
