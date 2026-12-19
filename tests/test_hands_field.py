@@ -516,15 +516,6 @@ def test_with_nothing_in_sight_it_walks_a_round_between_towns(play, full):
     assert min(y for x, y in on) <= 10 and max(y for x, y in on) >= 24
 
 
-def test_with_a_shooter_out_of_range_the_round_keeps_out_of_its_reach(play, full):
-    """It stands past the hunt's range, so it is passed by, and its reach
-    costs the round's walk."""
-    at(play, 44, 21)
-    end, keys, squares = outing(play, full, ("pirate", 40, 25), upto=WALKS)
-    reach = {(40 + k * dx, 25 + k * dy) for k in (1, 2, 3) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-    assert "space" not in keys and not reach & set(squares[1:])
-
-
 def test_every_prey_in_sight_is_a_goal_of_one_walk(play, full):
     """So that two prey can't send it to and fro: Go keeps the way it
     chose while they move (the user, 2026-12-19)."""

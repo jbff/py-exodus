@@ -12,7 +12,6 @@ from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import Spot, View
 
 
-
 def view(sight: Sight, party: Any, chart: Chart | None = None) -> View:
     """Where the party is comes from the picture; the rest from the party.
     The signals: ``chest``, a chest lying on Sosaria in sight that the
