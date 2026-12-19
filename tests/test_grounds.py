@@ -3,6 +3,7 @@ import pytest
 
 from py_exodus.constants import VIEWPORT_TILES
 from py_exodus.hands.chart import Chart
+from py_exodus.hands.route import find
 from py_exodus.quest.fill import everything
 from py_exodus.world import grounds
 from tests.play_driver import PlaySession
@@ -40,14 +41,24 @@ def test_the_hunting_round_links_towns_across_the_landmass(full, towns):
 
 def test_the_round_keeps_away_from_the_coast(full, towns):
     """Patrol away from the coast (the user, 2026-12-18). The only walk to
-    Moon's ground is along the shore, in the pirates' reach: Britain's round
-    leaves it out, and Moon's round is its own ground alone. The reach is
-    the game's (world/shots.py)."""
+    Moon is along the shore, in the pirates' reach, and one square within 8
+    steps' walk of its gate is out of it: Britain's round leaves Moon out,
+    and Moon has no round. The reach is the game's (world/shots.py)."""
     round_ = squares(grounds.round_(full, BRITAIN, towns))
     assert min(grounds.steps(MOON, at) for at in round_) > grounds.LINK
-    own = squares(grounds.round_(full, MOON, towns))
-    assert own and all(grounds.steps(MOON, at) <= grounds.RANGE for at in own)
-    assert all(grounds.ashore(full, at) for at in round_ | own)
+    assert all(grounds.ashore(full, at) for at in round_)
+    assert grounds.round_(full, MOON, towns) == []
+
+
+def test_a_ground_is_counted_by_walking_from_the_gate(full, towns):
+    """Never across water or mountains: each square of a town's own round
+    is within 8 steps' walk of a gate that shares its ground."""
+    for town in (BRITAIN, YEW, GREY, MONTOR):
+        shared = grounds.gates(town, towns)
+        own = [leg for leg in grounds.round_(full, town, towns) if min(grounds.steps(leg[0], g) for g in shared) <= 8]
+        assert own
+        for at in squares(own):
+            assert any(find(full, 0, gate, {at}).steps <= grounds.RANGE for gate in shared)
 
 
 def test_the_round_begins_on_the_spots_own_ground(full, towns):
@@ -58,8 +69,11 @@ def test_the_round_begins_on_the_spots_own_ground(full, towns):
 
 def test_every_ground_has_a_way(full, towns):
     """A town's ground is land the party can walk to from its gate: never,
-    as Fawn's was, a square of the mainland across the water. Fawn, on its
-    islet, has none."""
+    as Fawn's was, a square of the mainland across the water. A town whose
+    land holds no round has no ground at all: Fawn on its islet, Death Gulch
+    in its pocket. Every other round has two squares at least to walk
+    between."""
     for town in towns:
-        assert squares(grounds.round_(full, town, towns)) <= grounds.landmass(full, town)
-    assert grounds.round_(full, FAWN, towns) == []
+        round_ = squares(grounds.round_(full, town, towns))
+        assert round_ <= grounds.landmass(full, town) and len(round_) != 1
+    assert grounds.round_(full, FAWN, towns) == [] and grounds.round_(full, (56, 31), towns) == []

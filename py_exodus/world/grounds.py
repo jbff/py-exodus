@@ -9,7 +9,7 @@ is out of every pirate's reach (dragons, which shoot from land, are prey).
 """
 from __future__ import annotations
 
-from functools import cache
+from collections.abc import Set
 from typing import Protocol
 
 from py_exodus.constants import SIZE, SOSARIA
@@ -61,14 +61,22 @@ def shore(land: Land, mass: frozenset[Square]) -> list[Square]:
     return sorted(at for at in mass if not ashore(land, at))
 
 
+def ground(gates: tuple[Square, ...], dry: set[Square], mass: frozenset[Square]) -> set[Square]:
+    """The gates' ground: the land of ``dry`` within ``RANGE`` steps of one
+    of them, walked over ``mass``, never counted across water."""
+    return _walked(set(gates), mass, RANGE) & dry
+
+
 def round_(
     land: Land, spot: Square, places: tuple[Square, ...], wet: list[Square] | None = None
 ) -> list[list[Square]]:
     """The hunting round from ``spot``, a leg after another: the edge of its
     own ground on each side, then of the ground of each town of ``places``
     that can be walked to from it with no step in a pirate's reach, from town
-    to town, the nearest next. A ground is the land in range of the gates
-    that share it, out of every pirate's reach, that can be walked to.
+    to town, the nearest next. A ground is the land out of every pirate's
+    reach within ``RANGE`` steps' walk of the gates that share it. A round of
+    fewer than two squares can't be walked: there is none, as for a town on
+    an islet or a shore with no such land.
 
     Every monster walks straight at the party and stops at the first water
     or mountains; the round across the land comes by where they stand.
@@ -76,29 +84,31 @@ def round_(
     mass = landmass(land, spot)
     wet = shore(land, mass) if wet is None else wet
     dry = {at for at in mass - set(wet) if not land.takes_away(SOSARIA, *at)}
-    inland = _walked(in_range(gates(spot, places)) & dry, dry)
     towns, left = [spot], {place for place in places if place in mass} - {spot}
     while left:
         towns.append(min(sorted(left), key=lambda place: steps(towns[-1], place)))
         left.remove(towns[-1])
+    inland = _walked(ground(gates(spot, tuple(towns)), dry, mass), dry)
     grounds, round_ = [], []
     for town in towns:
         shared = gates(town, tuple(towns))
         if set(shared) not in grounds:  # towns that share a ground are one stop
             grounds.append(set(shared))
-            round_ += [sorted(leg) for leg in legs(shared, in_range(shared) & inland) if leg]
-    return round_
+            round_ += [sorted(leg) for leg in legs(shared, ground(shared, dry, mass) & inland) if leg]
+    return round_ if len(set().union(*round_)) > 1 else []
 
 
-def _walked(start: set[Square], over: set[Square]) -> set[Square]:
-    """The squares of ``over`` that can be walked to from ``start`` on it."""
-    walked, queue = set(start), list(start)
-    for x, y in queue:
-        for dx, dy in LEGS:
-            to = ((x + dx) % SIZE, (y + dy) % SIZE)
-            if to in over and to not in walked:
-                walked.add(to)
-                queue.append(to)
+def _walked(start: set[Square], over: Set[Square], far: int = SIZE * SIZE) -> set[Square]:
+    """The squares of ``over`` within ``far`` steps' walk on it from ``start``."""
+    walked, edge = set(start), set(start)
+    for _ in range(far):
+        edge = {
+            to for x, y in edge for dx, dy in LEGS
+            if (to := ((x + dx) % SIZE, (y + dy) % SIZE)) in over and to not in walked
+        }  # fmt: skip
+        if not edge:
+            break
+        walked |= edge
     return walked
 
 
@@ -125,12 +135,3 @@ def offset(a: Square, b: Square) -> Square:
 def steps(a: Square, b: Square) -> int:
     """Between two squares of Sosaria, as if nothing were in the way."""
     return sum(map(abs, offset(a, b)))
-
-
-@cache
-def in_range(gates: tuple[Square, ...]) -> frozenset[Square]:
-    return frozenset(
-        ((gx + dx) % SIZE, (gy + dy) % SIZE)
-        for gx, gy in gates for dx in range(-RANGE, RANGE + 1) for dy in range(-RANGE, RANGE + 1)
-        if abs(dx) + abs(dy) <= RANGE
-    )  # fmt: skip

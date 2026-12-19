@@ -187,9 +187,9 @@ def _leg(
     order: Order, here: Square, legs: list[set[Square]], off: frozenset[Square], shore: frozenset[Square]
 ) -> Walk | None:
     """The walk to the leg of the round that is next: once the party stands
-    on one, the one after it. Go answers whether it can be walked. None: the
-    round has no two squares to walk between."""
-    if len(set().union(*legs)) < 2:
+    on one, the one after it. Go answers whether it can be walked. None:
+    there is no round."""
+    if not legs:
         return None
     leg = order.memory.get("leg", 0) % len(legs)  # a hunt saved before the round had these legs
     if here in legs[leg]:  # that leg walked: on to the next

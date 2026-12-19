@@ -530,7 +530,7 @@ def test_with_nothing_in_sight_it_walks_a_round_between_towns(play, full):
     assert by[0] < by[1]
     on = [square for square in squares[: by[0]] if ashore(full, square)]
     assert min(x for x, y in on) <= 28 and max(x for x, y in on) >= 47  # west of Yew, east of Britain's gate
-    assert min(y for x, y in on) <= 10 and max(y for x, y in on) >= 24
+    assert min(y for x, y in on) <= 16 and max(y for x, y in on) >= 24
     assert squares[-1] in on  # round, and back
 
 
