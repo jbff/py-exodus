@@ -32,6 +32,20 @@ def test_a_wipe_costs_far_more_than_its_raisings():
     assert alone == (1 + risk.LOST_IN_RAISINGS) * RAISING // 2
 
 
+def test_sure_deaths_cost_their_fees_and_a_wipe_the_game():
+    assert risk.sure(2 * RAISING, False) == 2 * RAISING
+    assert risk.sure(4 * RAISING, True) == (4 + risk.LOST_IN_RAISINGS) * RAISING
+
+
+def test_a_long_line_of_fire_is_priced_at_once():
+    """Thirty turns in reach, for a party it may or may not kill: no wait in the middle of a step."""
+    import time
+
+    start = time.perf_counter()
+    assert risk.shots([1400, 900, 1500, 1200], 30) > 0
+    assert time.perf_counter() - start < 0.5
+
+
 def test_more_turns_and_fewer_hit_points_cost_more():
     tolls = [risk.shots([hp] * 4, turns) for turns in (1, 2, 3) for hp in (150, 100, 50)]
     assert [risk.shots([150] * 4, turns) for turns in (1, 2, 3, 4)] == sorted({risk.shots([150] * 4, t) for t in (1, 2, 3, 4)})

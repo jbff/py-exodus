@@ -17,12 +17,11 @@ from dataclasses import asdict, dataclass, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
-from py_exodus.entities.risk import worth
 from py_exodus.entities.upkeep import bill
 from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.costs import HERE, VISIT, Costs
 from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
-from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall, toll
+from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall, unmet, worth
 
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
@@ -212,7 +211,7 @@ class Planner:
                 self._served.pop()
             return
         for ask in filter(self._unmet, self._quest):
-            plan = self._choose(ask, NO_PATH, self._view.gold, False)
+            plan = self._choose(ask, NO_PATH, self._view.gold, None)
             if plan:
                 self._send(ask, plan)
                 return
@@ -235,7 +234,7 @@ class Planner:
         fails, each with those above it. All are dropped if the quest has an
         earlier need with an open way: ``_begin`` then takes that one. If all
         stand, what the last is asked for, and its plan."""
-        base, urgent = self._base(), bool(self._served)
+        base, urgent = self._base(), self._served[-1][0] if self._served else None
         asks = [a for a in self._quest if self._unmet(a)]
         if self._served:
             emergency, _ = self._served[-1]
@@ -327,8 +326,8 @@ class Planner:
             return None
         ask, gold = self._ask_of(e), self._view.gold
         if not e.ways:
-            return self._choose(ask, NO_PATH, gold, True)
-        plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold, True) for w in e.ways)
+            return self._choose(ask, NO_PATH, gold, e)
+        plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold, e) for w in e.ways)
         return min((p for p in plans if p and not p.needs and not p.shop), key=lambda p: p.cost, default=None)
 
     # --- needs and ways ---
@@ -368,7 +367,7 @@ class Planner:
         return test is None or not measure(self._view, test)
 
     def _choose(
-        self, ask: Ask, path: frozenset[str], gold: int, urgent: bool, limit: float = math.inf
+        self, ask: Ask, path: frozenset[str], gold: int, urgent: Emergency | None, limit: float = math.inf
     ) -> _Plan | None:
         """The cheapest open way to meet ``ask``, if it costs less than
         ``limit``; the first in the tree of those that cost the same.
@@ -402,20 +401,21 @@ class Planner:
         return self._reach[need]
 
     def _plan(
-        self, way: Way, ask: Ask, path: frozenset[str], gold: int, urgent: bool, limit: float = math.inf,
+        self, way: Way, ask: Ask, path: frozenset[str], gold: int, urgent: Emergency | None, limit: float = math.inf,
         keep: Spot | None = None,
     ) -> _Plan | None:  # fmt: skip
         """The way as it stands for a party with ``gold`` to count on, or
         None if it is closed or costs ``limit`` or more. ``urgent``: in an
-        emergency the gold in hand costs no steps. ``keep``: the spot it has."""
+        emergency, this one, the gold in hand costs no steps. ``keep``: the spot it has."""
         look = self._look_at(way)
         # To learn something first in order to learn: that would do by itself.
         # So an errand to learn that comes to lack a fact or a place while it
         # waits is dropped, and the party finds out by the cheapest way.
         if look is None or way.id in path or (ask.need == LEARN.need and LEARN in look.needs):
             return None
-        if way.risks and not (urgent and ask.need == GOLD or worth(toll(self._view, way.risks), way.brings[GOLD])):
-            return None  # its risks may cost more gold than it brings, and no danger needs that gold
+        danger = urgent.off if urgent and ask.need == GOLD else None  # one that needs its gold
+        if way.risks and not worth(self._view, way.risks, unmet(self._view, danger) if danger else way.brings[GOLD]):
+            return None  # its risks may cost more than the gold it brings, or than the danger left unmet
         spot, steps = look.spot, look.steps
         if keep in look.free:
             spot, steps = keep, self._steps(way, keep)

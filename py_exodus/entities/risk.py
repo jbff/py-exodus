@@ -12,7 +12,7 @@ The dangers priced: the shots of a walk through a shooter's reach
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from functools import cache
 from math import ceil, comb, prod
@@ -25,8 +25,15 @@ LOST_IN_RAISINGS = 10
 
 
 def worth(toll: int, brings: int) -> bool:
-    """Whether a danger priced at ``toll`` is worth what brings ``brings`` gold."""
+    """Whether a danger priced at ``toll`` is worth what brings ``brings``
+    gold, or what keeps the party from a loss of ``brings`` (``sure``)."""
     return toll < brings
+
+
+def sure(fees: int, wiped: bool) -> int:
+    """What deaths that are sure cost, by the same prices: ``fees`` to bring
+    the dead back, and the game if nobody is left (``wiped``)."""
+    return fees + wiped * _lost()
 
 
 def shots(hps: Sequence[int], turns: int) -> int:
@@ -49,7 +56,9 @@ def trap(hps: Sequence[int], opener: int, disarm: int) -> int:
     (chests.disarm_factor): one chest in ``TRAPPED`` has a trap, of a kind
     as ``trap_kind`` rolls it. The bomb takes one of ``SURFACE_HITS`` from
     everyone and the acid its own from the opener; poison wants a cure for
-    the opener, and gas one for everyone."""
+    the opener, and gas one for everyone. The booty a bomb leaves none of is
+    not counted here: it is out of what the chest brings
+    (upkeep.chest_gold_hand)."""
     from py_exodus.world.chests import BOMB, ROLLS, TRAP_ACID, TRAP_GAS, TRAP_POISON, acid
     from py_exodus.world.shots import SURFACE_HITS
 
@@ -74,8 +83,12 @@ def _traps() -> dict[int, float]:
 def _loss(falls: Sequence[float]) -> float:
     """Gold for one blow that kills each of the living with these chances,
     each by its own roll: a raising for each, and the game if all die."""
-    raising = fee("dead")
-    return sum(falls) * raising + prod(falls) * LOST_IN_RAISINGS * raising
+    return sum(falls) * fee("dead") + prod(falls) * _lost()
+
+
+def _lost() -> int:
+    """A lost game, in gold."""
+    return LOST_IN_RAISINGS * fee("dead")
 
 
 def _struck(hp: int, rolls: Sequence[int]) -> float:
@@ -83,10 +96,17 @@ def _struck(hp: int, rolls: Sequence[int]) -> float:
     return sum(roll >= hp for roll in rolls) / len(rolls)
 
 
+@cache
 def _taken(hits: int, hp: int) -> float:
-    """The chance that ``hits`` shots take ``hp`` or more in all."""
-    sums = _sums(hits)
-    return sum(chance for taken, chance in sums.items() if taken >= hp)
+    """The chance that ``hits`` shots take ``hp`` or more in all. The sums
+    are worked out only where they can fall on either side of ``hp``."""
+    from py_exodus.world.shots import SURFACE_HITS, SURFACE_MOST
+
+    if hp > hits * SURFACE_MOST:
+        return 0.0
+    if hp <= hits * min(SURFACE_HITS):
+        return 1.0
+    return sum(chance for taken, chance in _sums(hits).items() if taken >= hp)
 
 
 @cache
@@ -96,8 +116,9 @@ def _sums(hits: int) -> dict[int, float]:
 
     if not hits:
         return {0: 1.0}
+    one = Counter(SURFACE_HITS)  # each hit a shot may take, and on how many rolls
     sums: dict[int, float] = defaultdict(float)
     for taken, chance in _sums(hits - 1).items():
-        for hit in SURFACE_HITS:
-            sums[taken + hit] += chance / len(SURFACE_HITS)
+        for hit, rolls in one.items():
+            sums[taken + hit] += chance * rolls / len(SURFACE_HITS)
     return dict(sums)

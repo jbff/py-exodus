@@ -81,14 +81,14 @@
 ### Task 6: The planner's side (data first)
 
 **Files:**
-- Modify: `assets/data/quest_tree.json` (`no_light` → `["light_torch", "leave"]`; new way `light_torch`; line `top_levels` 3; a depth on `raid`, `raid_short`, `explore_dungeon`, `explore_depths`; `touch_kings`'s pack: each living member above the rod's hurt, torches by the walk, not ten), `py_exodus/quest/tree.py` (the depth field), `py_exodus/quest/sim.py` and `quest/book.py` (read `top_levels`), `py_exodus/quest/from_game.py` (`bomb_proof` by the level the party is on), `assets/data/quest_costs.json` / `scripts/quest_costs.py` (`light_torch`; Mark trip and fountain costs re-measured when the jobs run), `py_exodus/player/view.py` (signals `dark`, `chest` below ground), `py_exodus/player/orders.py` (CLOSED loses `raid`, `explore_dungeon`, `touch`, `drink`, `leave`; the depth into the order)
+- Modify: `assets/data/quest_tree.json` (`no_light` → `["light_torch", "leave"]`; new way `light_torch`; line `top_levels` 3; a depth on `raid`, `raid_short`, `explore_dungeon`, `explore_depths`; `touch_kings`'s pack: each living member above the rod's hurt, torches by the walk, not ten), `py_exodus/quest/tree.py` (the depth field), `py_exodus/quest/sim.py` and `quest/book.py` (read `top_levels`), `py_exodus/entities/risk.py` and `py_exodus/player/view.py` (the trap's toll, `risk.trap`, by the bomb of the level the party is on; `bomb_proof` is gone since stage 4's Task 2), `assets/data/quest_costs.json` / `scripts/quest_costs.py` (`light_torch`; Mark trip and fountain costs re-measured when the jobs run), `py_exodus/player/view.py` (signals `dark`, `chest` below ground), `py_exodus/player/orders.py` (CLOSED loses `raid`, `explore_dungeon`, `touch`, `drink`, `leave`; the depth into the order)
 - Test: `tests/test_quest_tree.py`, `tests/test_quest_planner.py`, `tests/test_player_orders.py` (or where orders are tested)
 
 **Interfaces:**
 - Consumes: Task 5's jobs.
 - Produces: the planner choosing the Mark of Kings (Perinian, rod at (15, 11) level 1, door (56, 6)) and raids at a level-5 party; `rest` never chosen below ground except the chest spell's wait.
 
-- [ ] **Step 1: Failing tests**: `test_dark_with_a_torch_lights`, `test_dark_without_one_leaves`; `test_top_levels_has_one_home`; `test_the_raid_carries_its_depth_into_the_order`; `test_kings_picked_cheapest_at_perinian`; `test_touch_pack_heals_above_the_rod`; `test_bomb_proof_reads_the_party_s_level`; `test_rest_below_ground_walks_out_first`; `test_closed_lost_the_dungeon_ways`.
+- [ ] **Step 1: Failing tests**: `test_dark_with_a_torch_lights`, `test_dark_without_one_leaves`; `test_top_levels_has_one_home`; `test_the_raid_carries_its_depth_into_the_order`; `test_kings_picked_cheapest_at_perinian`; `test_touch_pack_heals_above_the_rod`; `test_the_trap_toll_reads_the_party_s_level`; `test_rest_below_ground_walks_out_first`; `test_closed_lost_the_dungeon_ways`.
 - [ ] **Step 2: Run**, expected FAIL.
 - [ ] **Step 3: Build**, tree first; the planner names no node, stays within 520 lines.
 - [ ] **Step 4: Run**, expected PASS; seeds 0-3.

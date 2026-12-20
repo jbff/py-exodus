@@ -6,7 +6,7 @@
 >
 > **Where it stands (December 19, 2026):**
 > - **3 of 8 stages done.** The two halves now play the opening of real games together: a new party plays itself until three of its four members reach level 5. It does so in about 98 games of 100.
-> - **What it does:** hunts on circuits that pass where monsters pile up, heals with the Cleric's magic, opens chests by spell or by hand, eats, outfits itself at the smiths, has its dead raised and visits Lord British for each level. Pirates and dragons are monsters like any other; cannon fire is a cost on a route, never a wall. A chest's trap and a walk under fire are weighed by the game's own odds against the gold they are for, and taken anyway when the party would die without that gold.
+> - **What it does:** hunts on circuits that pass where monsters pile up, heals with the Cleric's magic, opens chests by spell or by hand, eats, outfits itself at the smiths, has its dead raised and visits Lord British for each level. Pirates and dragons are monsters like any other; cannon fire is a cost on a route, never a wall. A chest's trap and a walk under fire are weighed by the game's own odds against the gold they are for, or, when a danger needs that gold, against what the danger would cost if left alone.
 > - **Next:** stage 4, dungeons: food and torches for the trip, raids, fountains and the Mark of Kings.
 >
 > **Watch the hands:** `uv run python scripts/watch_hands.py --day --seed 1`

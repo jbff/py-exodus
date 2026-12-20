@@ -10,6 +10,7 @@ from typing import Callable, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Spell
+from py_exodus.entities import risk
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, kept_for_the_dead
 
@@ -157,9 +158,20 @@ def share_would_bring(view: View) -> int:
     return sum(m.food for m in view.members) // len(living) - min(living) if living else 0
 
 
-def toll(view: View, risks: tuple[str, ...]) -> int:
-    """What the dangers named may cost the party in all, in gold."""
-    return sum(view.tolls.get(risk, 0) for risk in risks)
+def worth(view: View, risks: tuple[str, ...], stake: int) -> bool:
+    """Whether the dangers named, at what they may cost the party in all,
+    are worth ``stake`` gold: the risk rule (entities/risk.py)."""
+    return risk.worth(sum(view.tolls.get(name, 0) for name in risks), stake)
+
+
+def unmet(view: View, danger: Test) -> int:
+    """What a danger costs, in gold, if nothing is done about it: every
+    member short of its test dies, or stays dead. The risk rule's prices: a
+    raising or a recall for each, and the game if no living member is left."""
+    short = [m for m in view.members if _member_value(m, danger.measure, danger.at_least) < danger.at_least]
+    short = [m for m in short if m.alive or danger.who != "living"]
+    left = sum(m.alive for m in view.members) - sum(m.alive for m in short)
+    return risk.sure(sum(fee(_status(m)) if not m.alive else fee("dead") for m in short), not left)
 
 
 def kept(members: tuple[Member, ...]) -> int:

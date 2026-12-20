@@ -19,9 +19,9 @@ A shot is no wall. A square in reach costs a walk what a member may expect
 to lose there (``SHOT_COST``): ways go around where that is cheaper, and
 through where it is not, or where there is no other way. There is no way
 around a shooter the walk goes up to, to fight it: it turns with the party
-at every step, so its reach is no cost on that walk (``under_fire``). What the shots
-of a walk may cost in all, deaths counted, is ``toll``: whoever sends the
-walk weighs it (entities/risk.py).
+at every step, so its reach is no cost on that walk (``under_fire``). What
+the shots of a walk may cost in all, deaths counted, is ``toll``: whoever
+sends the walk weighs it (entities/risk.py).
 """
 from __future__ import annotations
 

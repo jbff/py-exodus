@@ -329,8 +329,10 @@ walks the party out. Lord British then raises past level 5.
    `hands/order.py`, `player/orders.py`), not a rule.
 5. The touch ways' pack: each living member has more HP than the rod takes (a bar
    named from the game, as `cure` and `bribe` are).
-6. `bomb_proof` reads the bomb of the level the party is on (`world/chests.c64_bomb`),
-   not Sosaria's alone. The value is in `quest/from_game.py`; the tree does not change.
+6. The trap's toll (`entities/risk.trap`, the risk rule that took `bomb_proof`'s place
+   in stage 4's Task 2) reads the bomb of the level the party is on
+   (`world/chests.c64_bomb`), not Sosaria's alone. `player/view.py` passes the level;
+   the tree does not change.
 7. `player/orders.CLOSED` loses `raid`, `search_dungeon`, `touch`, `drink`, `leave`.
 
 Asked of the user below, not assumed: `raid`'s gate, and where a rest may be taken.

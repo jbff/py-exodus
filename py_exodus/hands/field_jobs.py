@@ -21,6 +21,10 @@ from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
 
 
+#: What a walk up to prey is worth, in gold: a fight leaves a chest.
+PREY_WORTH = chest_gold_spell
+
+
 @dataclass(frozen=True)
 class Prayer:
     """A spell of the Cleric's book, cast on one member: its letter and its
@@ -154,7 +158,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     water. Else Go walks it beside the nearest prey, all of them its goals in
     one walk, so it keeps the way it chose while they move. The shots on the
     way are weighed as any risk (entities/risk.py): what they may cost
-    (fire.toll) against the gold of the chest a fight leaves. Prey not worth
+    (fire.toll) against the gold of the chest a fight leaves (``PREY_WORTH``). Prey not worth
     its shots, or with no way to it, is passed by: the hunt walks on, and
     something else will come along (the user, 2026-12-19).
 
@@ -179,7 +183,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
         return attacked
     goals = _beside(sight, chart, prey) - off
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
-    if route and risk.worth(toll(sight, route.squares, chart), chest_gold_spell()):
+    if route and risk.worth(toll(sight, route.squares, chart), PREY_WORTH()):
         return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
     return _leg(order, (sight.x, sight.y), off, shore)
 
