@@ -323,17 +323,25 @@ def _render_full(s, win, m, number, asset_mgr, names, f: _Fonts, books) -> None:
     y = _section(s, left, y, full, head("QUEST"), quest, line + 2)
 
     tiny_line = f.tiny.get_linesize() + 7
+    foot = f.tiny.render(FOOTER, True, pp.FAINT)
+    foot_top = win.bottom - foot.get_height() - 6
     if len(books) == 1:
         discipline, spells = books[0]
         from py_exodus.screens.quickref import spell_display_name
 
-        def book(fl):
-            for spell, state in spells:
-                _spell_chip(fl, f.tiny, f"{spell.code} {spell_display_name(spell)} {spell.cost}",
-                            state)
+        def book(names: bool):
+            def body(fl):
+                for spell, state in spells:
+                    text = f"{spell.code} {spell_display_name(spell)} {spell.cost}" if names else spell.code
+                    _spell_chip(fl, f.tiny, text, state)
+            return body
 
-        _section(s, left, y, full, head(f"{BOOK_TITLE[discipline]}  {SPELL_LEGEND}"),
-                 book, tiny_line, 6)
+        title = head(f"{BOOK_TITLE[discipline]}  {SPELL_LEGEND}")
+        # A member with many kinds of weapon leaves the book less room:
+        # measured first, and lettered chips (as for two books) where the
+        # named ones would run over the footer.
+        fits = _section(s.copy(), left, y, full, title, book(True), tiny_line, 6) <= foot_top
+        _section(s, left, y, full, title, book(fits), tiny_line, 6)
     elif books:
         # Druids and Rangers cast both: a row of lettered chips per book
         # (MP is 5 a letter from A at 0; names are on the F4 cards).
@@ -346,8 +354,7 @@ def _render_full(s, win, m, number, asset_mgr, names, f: _Fonts, books) -> None:
 
         _section(s, left, y, full, head(f"SPELLS  {SPELL_LEGEND}"), both, tiny_line + 2, 5)
 
-    foot = f.tiny.render(FOOTER, True, pp.FAINT)
-    s.blit(foot, (win.centerx - foot.get_width() // 2, win.bottom - foot.get_height() - 6))
+    s.blit(foot, (win.centerx - foot.get_width() // 2, foot_top))
 
 
 def _render_small(s, win, m, number, names) -> None:

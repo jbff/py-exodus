@@ -536,14 +536,12 @@ def test_spell_wizard_i_is_dag_lorum():
     place test, so it casts anywhere, and in a fight it spends the turn like
     any cast.
     """
-    from py_exodus.combat.magic import NO_TURN_SPELLS
     from py_exodus.world.dungeon import DungeonState
     from py_exodus.world.map import DungeonMap
 
     spell = Spell["DAG_LORUM"]
     assert spell.code == "I" and spell.spell_type == "wizard" and spell.cost == 40
     assert "PABULUM" not in Spell.__members__
-    assert spell not in NO_TURN_SPELLS
 
     dmap = DungeonMap(id=1, name="D", width=16, height=16, levels=8)
     state = DungeonState(dmap, start_x=1, start_y=1, start_z=0)
@@ -717,9 +715,6 @@ def test_fal_divi_mp_too_low_for_the_cleric_spell():
 def test_fal_divi_in_combat_spends_the_turn(asset_mgr):
     """In combat Fal Divi is case 9 of Spell(), an ordinary cast: the
     combat loop goes on to plrdone and the caster's turn is spent."""
-    from py_exodus.combat.magic import NO_TURN_SPELLS
-
-    assert Spell.FAL_DIVI not in NO_TURN_SPELLS
     arena = _board(asset_mgr)
     mage = arena.party.members[0]
     mage.hp = 100

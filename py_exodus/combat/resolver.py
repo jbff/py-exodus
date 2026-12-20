@@ -345,7 +345,12 @@ def try_monster_magic_poke(
     if not monster_has_magic_attribute(monster):
         return None
     party = list(members or [])
-    living = [m for m in party if not _member_is_dead(m)]
+    # The dead and the ashes are off the board: an old square of theirs
+    # stops no cast.
+    living = [
+        m for m in party
+        if not (m.is_disabled() if callable(getattr(m, "is_disabled", None)) else _member_is_dead(m))
+    ]
     if not living or any(member_is_adjacent_to_monster(m, monster) for m in living):
         return None
     if not monster_magic_roll():

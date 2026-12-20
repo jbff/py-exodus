@@ -491,6 +491,7 @@ def test_dungeon_fixtures_play_the_vision_song():
                           add_message=lambda m: None)
     scr = _screen(DungeonScreen, audio=audio, text_log=log, is_finished=False, manager=None,
                   _picture=None, gem_view_active=False, _idle_time=0.0,
+                  cast_flash=SimpleNamespace(holding=False, playing=False),
                   stats_panel=SimpleNamespace(inspect_index=None))
     assert scr.place_song() == 4
     scr._show_time_lord(SimpleNamespace(tile=DungeonTile.TIME_LORD))

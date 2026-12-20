@@ -156,7 +156,7 @@ class StartScreen(BaseScreen):
         if self.exodus_image is not None:
             y = blit_pixel_art(self.exodus_image, 3, y)
         else:
-            t = get_hud_font(size=px(48), font_name="ultima.ttf").render(
+            t = get_hud_font(size=px(48), font_name="BarlowSemiCondensed-SemiBold.ttf").render(
                 "ULTIMA III: EXODUS", True, EGA_YELLOW)
             surface.blit(t, ((w - t.get_width()) // 2, y))
             y += t.get_height()
@@ -226,7 +226,7 @@ class StartScreen(BaseScreen):
         would be a dead party). Save missing, unreadable, or its first member
         unnamed → the roster screen. There is no default party on this path.
         """
-        party, world_state, unreadable = self.saved_journey()
+        party, world_state, unreadable = self.saved_journey(self.asset_mgr)
         if party is None:
             self._new_game(
                 "The saved game could not be read. Form a party to start anew."
@@ -235,12 +235,52 @@ class StartScreen(BaseScreen):
             return
         self.journey_onward(party, world_state)
 
-    @staticmethod
-    def saved_journey() -> tuple[Party | None, dict[str, Any] | None, bool]:
+    #: A member's whole-number fields, as a save holds them.
+    _MEMBER_NUMBERS = (
+        "strength", "dexterity", "intelligence", "wisdom", "hp", "max_hp", "mp",
+        "level", "exp", "keys", "gems", "torches", "powder", "food", "gold", "food_tenths",
+    )
+
+    @classmethod
+    def _check_save(cls, party: Party, world_state: Any, asset_mgr: Any) -> None:
+        """Raise ValueError for a save the game cannot play: a member's
+        number that is no number, or a Sosaria block the surface
+        cannot rebuild (a whirlpool without its four numbers, a monster
+        without a place or of a kind the game does not have, as saves from
+        before 1.0 hold). A block that is no dict counts as none."""
+        def whole(v: Any) -> bool:
+            return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+        for m in party.members:
+            char = getattr(m, "character", m)
+            if not all(whole(getattr(char, f, 0)) for f in cls._MEMBER_NUMBERS):
+                raise ValueError("a member's number is not a number")
+        if not isinstance(world_state, dict):
+            return
+        whirl = world_state.get("whirlpool")
+        if whirl is not None and not (
+            isinstance(whirl, dict) and all(whole(whirl.get(k)) for k in ("x", "y", "dx", "dy"))
+        ):
+            raise ValueError("the whirlpool is not four numbers")
+        monsters = world_state.get("monsters")
+        for mon in monsters if isinstance(monsters, list) else ():
+            if not isinstance(mon, dict):
+                raise ValueError("a monster is not a record")
+            tile = str(mon.get("tile_name", "")).lower()
+            if not tile:
+                continue  # skipped on load
+            if not (whole(mon.get("x", 0)) and whole(mon.get("y", 0)) and whole(mon.get("hp", 0) or 0)):
+                raise ValueError("a monster's numbers are not numbers")
+            if asset_mgr is not None and asset_mgr.get_creature(tile) is None:
+                raise ValueError(f"no such monster: {tile}")
+
+    @classmethod
+    def saved_journey(cls, asset_mgr: Any = None) -> tuple[Party | None, dict[str, Any] | None, bool]:
         """The saved party Journey Onward would start, with its Sosaria
         state, and whether the save was unreadable. The party is None when
         there is none to start: no save, an unreadable one, the first member
-        unnamed, or every member dead (a wiped save is never resumed)."""
+        unnamed, or every member dead (a wiped save is never resumed).
+        ``asset_mgr`` lets the check know the game's monsters."""
         party = None
         world_state: dict[str, Any] | None = None
         unreadable = False
@@ -257,6 +297,7 @@ class StartScreen(BaseScreen):
                 data = SaveSystem.load_game_data(json_p)
                 party = Party.from_dict(data)
                 world_state = data.get("overworld")
+                cls._check_save(party, world_state, asset_mgr)
         except Exception:
             party = None
             unreadable = True

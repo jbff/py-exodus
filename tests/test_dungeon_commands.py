@@ -101,13 +101,16 @@ def test_dungeon_r_ready_weapon(pygame_setup):
     ticks = turn_meter(party)
     press(scr, pygame.K_r)
     # LairWare: one dungeonmech pass per command (UltimaDngn.c:151, 183),
-    # taken at the R press.
+    # taken once the questions are over (1.0.1: a fight the turn rolled
+    # used to start under the open question).
     assert party.moves == moves_before
-    assert ticks() == 98
+    assert ticks() == 99
     assert scr.text_log.is_waiting_for_input
     scr.text_log.submit_input("1")
     assert any("Ready for #" in m for m in scr.text_log.history)
+    assert ticks() == 99
     scr.text_log.submit_input("B")  # B = DAGGER (2nd WeaponType entry)
+    assert ticks() == 98
     assert party.members[0].weapon == WeaponType.DAGGER
     assert any(m == "DAGGER READY" for m in scr.text_log.history)  # C64 $65C0
     # No second tick after the letter (batch D fix round 1).
@@ -199,7 +202,7 @@ def test_dungeon_q_is_an_unhandled_pass_key(pygame_setup, monkeypatch, tmp_path)
     moves_before = party.moves
     ticks = turn_meter(party)
     press(scr, pygame.K_q)
-    assert scr.text_log.history[-1] == "NOT A DNG CMD!"
+    assert "NOT A DNG CMD!" in scr.text_log.history[-2:]
     # An unhandled key ends the turn — a turn is consumed.
     assert ticks() == 98
     assert party.moves == moves_before
@@ -342,7 +345,8 @@ def test_dungeon_unhandled_keys_pass_and_consume_turn(pygame_setup):
 
     # U and T are NotDngCmd in LairWare (UltimaDngn.c:153-154, 492-495).
     press(scr, pygame.K_u)
-    assert scr.text_log.history[-1] == "NOT A DNG CMD!"
+    # No torch burns: IT'S DARK! follows at the next command wait (1.0.1).
+    assert scr.text_log.history[-2:] == ["NOT A DNG CMD!", "IT'S DARK!"]
     assert ticks() == 98
 
     press(scr, pygame.K_t)
@@ -539,4 +543,7 @@ def test_dungeon_g_c_s_press_consumes_turn(pygame_setup):
     assert ticks() == 98
     ticks = turn_meter(scr.party)
     press(scr, pygame.K_c)
-    assert ticks() == 98
+    # C's turn waits for its questions (1.0.1); cancelled, it is still taken.
+    assert scr.text_log.is_waiting_for_input and ticks() == 99
+    press(scr, pygame.K_ESCAPE)
+    assert not scr.text_log.is_waiting_for_input and ticks() == 98

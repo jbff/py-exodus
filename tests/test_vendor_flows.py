@@ -618,3 +618,16 @@ def test_dispatch_keyed_on_vendor_type():
                  make_weapon_vendor, make_armor_vendor, make_guild_vendor, make_healer_vendor):
         assert create_vendor_dialog(make(), None, None) is not None
     assert create_vendor_dialog(VendorDef(id="x", vendor_type="GUILD"), None, None) is None
+
+
+def test_esc_in_the_sell_loop_gets_the_shops_goodbye():
+    """Played by hand (user, 2026-12-20): after a sale the shop asks for the
+    next item; Esc ended the visit with no word that it had."""
+    town, member = _drive(
+        make_weapon_vendor(), ["n", "s", "c"], gold=0,
+        setup=lambda m: m.weapons.__setitem__(WeaponType.MACE, 2),
+    )
+    assert town.text_log.prompt_tag == "shop:sell_again"
+    town.text_log.handle_escape()
+    assert not town.text_log.is_waiting_for_input
+    assert town.text_log.history[-1] == "very well, then."  # C64 SHP3 $94DD

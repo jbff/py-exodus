@@ -8,7 +8,7 @@ import pygame
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.invert import invert
 
-from py_exodus import debug
+from py_exodus import c64_text, debug
 from py_exodus.combat import fx
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.combat.auto_combat import choose_auto_combat_action
@@ -229,10 +229,19 @@ class CombatScreen(BaseScreen):
         if self.audio is not None and not self.covered:  # the Book keeps it
             self.audio.stop_music()
 
+    def _opening(self) -> bool:
+        """The opening sound is still playing and is waited for: no member
+        is marked and no command is taken (update ends the wait)."""
+        from py_exodus.world import realtime
+
+        return bool(self._await_start_sfx) and not realtime.autoplay_on(self)
+
     def _toggle_auto_combat(self) -> None:
         self.auto_combat = not self.auto_combat
         self._auto_combat_timer = 0.05
-        if self.manager is not None:
+        # The player's choice is kept for the fights to come; Full
+        # Autoplay's own Tab is for this fight only.
+        if self.manager is not None and not getattr(self.manager, "autoplay_enabled", False):
             self.manager.auto_combat_enabled = self.auto_combat
         self.text_log.add_message(
             "Auto-combat ON." if self.auto_combat else "Auto-combat OFF."
@@ -274,6 +283,12 @@ class CombatScreen(BaseScreen):
             self._toggle_auto_combat()
             return
 
+        # The fight's opening warbles are played to their end before the
+        # first key is read (C64 $7F59-$7F68, then the key wait): no
+        # command until then. Full Autoplay never waits on a sound.
+        if self._opening():
+            return
+
         # LairWare DoStats (UltimaMacIF.c:1385-1395): Ztats is modal; the
         # key that ends it, any key, is swallowed.
         if self.stats_panel.inspect_index is not None:
@@ -283,7 +298,7 @@ class CombatScreen(BaseScreen):
                 # (UltimaSpellCombat.c:1066-1069).
                 self._ztats_pass_pending = False
                 try:
-                    self._execute_action(Action.pass_turn())
+                    self._execute_action(Action.end_turn())
                 except PartyDeathException:
                     self.check_party_death()
             return
@@ -401,9 +416,11 @@ class CombatScreen(BaseScreen):
         elif event.key == pygame.K_w:  # Wear armor
             self._prompt_wear_armor()
         elif pygame.K_a <= event.key <= pygame.K_z and event.key != pygame.K_v:
-            # Any other letter: "NOT USABLE CMD!" and the WHAT? beep ($FE)
-            # (UltimaSpellCombat.c:1070-1072); the member keeps the turn.
-            # (V is LairWare's Volume, which the port's combat lacks.)
+            # Any other letter: "NOT USABLE CMD!" and the WHAT? beep ($FE),
+            # and the member keeps the turn (C64 $8157-$8171, back to the
+            # same member's key wait at $7FCB; UltimaSpellCombat.c:1070-1072).
+            # (V is the Volume toggle there, which py-exodus's combat lacks.)
+            self.text_log.add_message(c64_text.NOT_USABLE_CMD)
             self.what_tone()
 
     def _negate_time(self) -> None:
@@ -423,7 +440,7 @@ class CombatScreen(BaseScreen):
             self.party.time_stopped = 10
         else:
             self.text_log.add_message("NEGATE TIME!\nNONE LEFT!")  # $8110, $5F74
-        self._execute_action(Action.pass_turn())
+        self._execute_action(Action.end_turn())
 
     def _prompt_attack(self) -> None:
         """Prompt active member for attack direction."""
@@ -552,7 +569,7 @@ class CombatScreen(BaseScreen):
             ok, line = ready_answer(active, c, self.asset_mgr)
             self.text_log.add_message(line)
             if ok:
-                self._execute_action(Action.pass_turn())
+                self._execute_action(Action.end_turn())
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2216-2233)
 
@@ -578,7 +595,7 @@ class CombatScreen(BaseScreen):
             ok, line = wear_answer(active, c, self.asset_mgr)
             self.text_log.add_message(line)
             if ok:
-                self._execute_action(Action.pass_turn())
+                self._execute_action(Action.end_turn())
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2482-2499)
 
@@ -928,12 +945,17 @@ class CombatScreen(BaseScreen):
         46 polls of 5/60 s (about 3.8 s of game time) with no key and the
         active member passes (user ruling 2026-11-25, ledger B-22). Never
         inside a prompt (direction, spell, target, ready/wear), under Ztats,
-        during an animation, with auto-combat or under autoplay."""
+        during an animation or the fight's opening sound, with auto-combat
+        or under autoplay."""
         from py_exodus.world import realtime
 
         idx = self.arena.active_party_member_idx
         waiting = (
             self._anim_stage is None
+            # The fight's opening warbles come first (C64 $7F59-$7F68, played
+            # before the first key wait): the count starts when they end, so
+            # the first member's turn is not gone by then.
+            and not self._await_start_sfx
             and not self.arena.is_finished
             and not self.text_log.is_waiting_for_input
             and self.stats_panel.inspect_index is None
@@ -1119,7 +1141,15 @@ class CombatScreen(BaseScreen):
                 continue
             screen_x = px * TILE_SIZE
             screen_y = py * TILE_SIZE
-            is_active = (p_idx == self.arena.active_party_member_idx)
+            # The turn's marker shows only while that member can act: not
+            # while a blow, a spell or the monsters' moves play out, so its
+            # coming back says "your move" (user, 2026-12-20).
+            is_active = (
+                p_idx == self.arena.active_party_member_idx
+                and self._anim_stage is None
+                and not self._opening()
+                and not self.arena.is_finished
+            )
             if is_active and self._c64_tiles() and self._c64_turn_blink(p_idx):
                 continue  # the tile under the member shows for this pass
 

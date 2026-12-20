@@ -327,7 +327,7 @@ def test_the_time_lord_is_known_by_his_words(assets, play):
     lord = (TIME, play.screen.state.z, *ahead(play.screen))
     keys(play, chart, "up")
     assert here(play) == lord and chart.levels.tile(*lord) == DungeonTile.NOTHING  # seen once
-    assert "".join(chart.levels.words[lord]).replace(" ", "").startswith(SAYS[DungeonTile.TIME_LORD].replace(" ", ""))
+    assert "".join("".join(chart.levels.words[lord]).split()).startswith("".join(SAYS[DungeonTile.TIME_LORD].split()))
     chart.enter(TIME)
     assert chart.levels.tile(*lord) == DungeonTile.TIME_LORD
 

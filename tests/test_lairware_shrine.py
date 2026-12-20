@@ -53,7 +53,7 @@ def test_each_shrine_raises_its_stat_by_the_offering(amb, stat):
     setattr(hero, stat, 20)
     _visit(amb, stat, amount="5")
     assert getattr(hero, stat) == 25 and hero.gold == 1500
-    assert f"WELCOME TO THE SHRINE OF {stat.upper()}" in amb.text_log.history
+    assert f"WELCOME TO THE SHRINE OF {stat.upper()}" in " ".join(amb.text_log.history)
     assert "SHAZAM!" in amb.text_log.history
     # The C64 asks again (JMP $94BD, SHNE $957E); 0 leaves.
     assert amb.text_log.current_prompt == shrine.PROMPT_OFFER

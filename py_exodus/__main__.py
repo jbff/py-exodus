@@ -17,7 +17,7 @@ from py_exodus.constants import (
     BASE_WIDTH,
     SCALE,
 )
-from py_exodus.state_machine import StateMachine
+from py_exodus.state_machine import MODIFIER_KEYS, StateMachine
 
 
 # The longest frame the game clocks may see. Wind, the whirlpool and the idle
@@ -70,13 +70,18 @@ class GameApp:
         self.internal_surface = pygame.Surface((BASE_WIDTH, BASE_HEIGHT))
         if not self.headless:
             try:
-                # The castle of the desktop builds, not pygame's snake.
-                icon = AssetManager._resolve_assets_dir() / "graphics" / "icon.png"
+                # The castle of the desktop builds, not pygame's snake. A
+                # picture that will not load leaves pygame's own icon.
+                icon = AssetManager._resolve_assets_dir(assets_dir) / "graphics" / "icon.png"
                 if icon.is_file():
                     pygame.display.set_icon(pygame.image.load(str(icon)))
+            except Exception:
+                pass
+            try:
                 self.display_surface = pygame.display.set_mode((self.width, self.height))
                 pygame.display.set_caption("Ultima III: Exodus")
-            except (pygame.error, Exception):
+            except (pygame.error, Exception) as exc:
+                print(f"No window could be opened ({exc}); running without one.", file=sys.stderr)
                 self.headless = True
                 self.display_surface = pygame.Surface((self.width, self.height))
         else:
@@ -204,17 +209,10 @@ class GameApp:
         self.tracer.arm()
         self.autoplay.tracer = self.tracer
 
-    #: Keys that are only modifiers: not actions, not traced.
-    _MODIFIER_KEYS = frozenset({
-        pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LCTRL, pygame.K_RCTRL,
-        pygame.K_LALT, pygame.K_RALT, pygame.K_LMETA, pygame.K_RMETA,
-        pygame.K_CAPSLOCK, pygame.K_NUMLOCK, pygame.K_MODE,
-    })
-
     def _trace_manual_key(self, event: Any) -> None:
         """A key the player pressed goes in the trace (src "M") with the
         state they saw, before the game acts on it."""
-        if event.key in self._MODIFIER_KEYS:
+        if event.key in MODIFIER_KEYS:
             return
         self.tracer.record_manual(self.state_machine, event.key, getattr(event, "unicode", "") or "")
 
@@ -271,10 +269,13 @@ class GameApp:
                                 "Auto-combat ON." if sm.auto_combat_enabled else "Auto-combat OFF."
                             )
                         continue
-                    if self.autoplay.enabled and event.key == pygame.K_LEFTBRACKET:
+                    # By the character too: on AltGr layouts (German, Nordic,
+                    # French...) the brackets have another key's code.
+                    typed = getattr(event, "unicode", "")
+                    if self.autoplay.enabled and (event.key == pygame.K_LEFTBRACKET or typed == "["):
                         self.autoplay.adjust_speed(faster=False)
                         continue
-                    if self.autoplay.enabled and event.key == pygame.K_RIGHTBRACKET:
+                    if self.autoplay.enabled and (event.key == pygame.K_RIGHTBRACKET or typed == "]"):
                         self.autoplay.adjust_speed(faster=True)
                         continue
                 if event.type == pygame.KEYDOWN and self.tracer is not None:

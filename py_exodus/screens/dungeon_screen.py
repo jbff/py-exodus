@@ -1,11 +1,12 @@
 """Dungeon exploration screen: the first-person view (Stone, or the C64 wireframe), HUD, and combat triggers."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import pygame
 
-from py_exodus import debug
+from py_exodus import c64_text, debug
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
     TORCH_TURNS,
@@ -22,6 +23,8 @@ from py_exodus.screens.member_prompts import (
     prompt_ready_weapon,
     prompt_wear_armor,
 )
+from py_exodus.ui.cast_flash import CastFlash
+from py_exodus.ui.invert import invert
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
     shared_history,
@@ -36,6 +39,7 @@ from py_exodus.world.dungeon import (
     DungeonEvent,
     DungeonEventType,
     DungeonState,
+    TIME_LORD_VISION,
 )
 from py_exodus import audio as sfx
 
@@ -121,6 +125,7 @@ class DungeonScreen(BaseScreen):
             max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None),
             history=shared_history(self.party),
         )
+        self.text_log.on_settled = self._take_owed_turn
         # DungeonStart's idle wait (UltimaDngn.c:110-121), in game seconds.
         self._idle_time = 0.0
         # The level map (LairWare DrawMiniDng): up after a Peer (P) or a
@@ -134,6 +139,10 @@ class DungeonScreen(BaseScreen):
         # ImageGoAway, UltimaDngn.c:212-318): "fountain" and "rod" for the
         # length of their question, "timelord" until a key or a click.
         self._picture: str | None = None
+        # A command that asked first owes its turn (_ask_then_turn).
+        self._turn_owed = False
+        # A spell's flash: the view inverted under its sound (ui.cast_flash).
+        self.cast_flash = CastFlash(self)
 
         # LairWare Enter (UltimaMain.c:1424-1434): "Enter " (Messages 32)
         # then "dungeon!" (33), nothing more (user ruling 2026-11-25).
@@ -159,6 +168,23 @@ class DungeonScreen(BaseScreen):
         self._idle_time = 0.0
         if self.audio is not None and not self.overlay_return:
             self.play_place_song()  # (the Book leaves the music as it was)
+        if not self.overlay_return:
+            self._dark_line()  # on entry, and back from a fight
+
+    def _dark_line(self) -> None:
+        """``IT'S DARK!`` (C64 $8B3D; LairWare message 150 at dungstart,
+        UltimaDngn.c:102-105): at each command wait while no torch burns.
+        The view was black with no word why."""
+        pushed = self.manager is not None and self.manager.current_screen is not self
+        if (
+            self.state.torchtime == 0
+            and not self.is_finished
+            and not pushed
+            and not self.text_log.is_waiting_for_input
+            and not self.gem_view_active
+            and self.party.is_anyone_alive()
+        ):
+            self.text_log.add_message(c64_text.ITS_DARK)
 
     def place_song(self) -> int | None:
         """A dungeon's song (C64 $8B29, UltimaDngn.c:93)."""
@@ -204,6 +230,14 @@ class DungeonScreen(BaseScreen):
         # Any key ends DungeonStart's wait; the next one sets nextPassTime
         # afresh (UltimaDngn.c:110, 126-127).
         self._idle_time = 0.0
+        # Keys wait for a spell's flash (Flashriek is synchronous); autoplay
+        # never waits: its key ends it and acts.
+        if self.cast_flash.holding:
+            from py_exodus.world import realtime as _rt
+
+            if not _rt.autoplay_on(self):
+                return
+            self.cast_flash.flush()
 
         # LairWare DoStats (UltimaMacIF.c:1385-1395): Ztats waits in its own
         # loop (``while (gStatsActive) { GetKeyMouse(1); if (gKeyPress)
@@ -233,6 +267,7 @@ class DungeonScreen(BaseScreen):
             if not self.text_log.is_waiting_for_input:
                 self._picture = None  # the question is over: ImageGoAway
             self._run_fixture()
+            self._dark_line()
             return
 
         # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
@@ -244,6 +279,7 @@ class DungeonScreen(BaseScreen):
 
         self._dispatch_command(event)
         self._run_fixture()
+        self._dark_line()
 
     def _dispatch_command(self, event: pygame.event.Event) -> None:
         """One dungeon command (LairWare DungeonStart's switch,
@@ -287,10 +323,8 @@ class DungeonScreen(BaseScreen):
         elif event.key == pygame.K_i:
             self._use_torch()
         elif event.key == pygame.K_h:
-            # LairWare HandEquip (UltimaDngn.c:141); the turn is taken at the
-            # press (dungeonmech follows the command).
-            self._consume_turn()
-            prompt_hand(self.text_log, self.party)
+            # LairWare HandEquip (UltimaDngn.c:141), then dungeonmech.
+            self._ask_then_turn(lambda: prompt_hand(self.text_log, self.party))
         elif event.key == pygame.K_j:
             self._join_gold()
         elif event.key == pygame.K_n:
@@ -309,27 +343,24 @@ class DungeonScreen(BaseScreen):
                 self.text_log, self.party, turn_callback=self._consume_turn,
             )
         elif event.key == pygame.K_r:
-            # R/W/C/O take their one dungeonmech pass (UltimaDngn.c:183) at
-            # the press, so a cancelled prompt still takes it; the prompt
-            # flow adds none.
-            self._consume_turn()
-            prompt_ready_weapon(self.text_log, self.party, self.asset_mgr)
+            # R/W/C/O/H take their one dungeonmech pass (UltimaDngn.c:183)
+            # once their questions are over, answered or cancelled, as
+            # LairWare and the C64 do: the command first, then the turn (a
+            # fight the turn rolls no longer starts under the question).
+            self._ask_then_turn(lambda: prompt_ready_weapon(self.text_log, self.party, self.asset_mgr))
         elif event.key == pygame.K_w:
-            self._consume_turn()
-            prompt_wear_armor(self.text_log, self.party, self.asset_mgr)
+            self._ask_then_turn(lambda: prompt_wear_armor(self.text_log, self.party, self.asset_mgr))
         elif event.key == pygame.K_c:
-            self._consume_turn()
-            self._cast_spell()
+            self._ask_then_turn(self._cast_spell)
         elif event.key == pygame.K_o:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): functional
             # Other command (GBC menucmd3.c:1019-1236; menucmd2.c:1440-1540)
             # — GBC's bribe/steal/dig are only offered OUTSIDE, so from a
             # dungeon they take the GBC noeffectdat refusal; pray/search/
             # score still run through the shared special_commands flows.
-            # Like the other dungeon command prompts, the press consumes a
-            # turn before the prompt opens.
-            self._consume_turn()
-            self._prompt_other()
+            # Like the other dungeon command prompts, the turn follows
+            # the prompt.
+            self._ask_then_turn(self._prompt_other)
         elif event.key == pygame.K_g:
             self._get_chest()
         elif event.key == pygame.K_z:
@@ -448,9 +479,11 @@ class DungeonScreen(BaseScreen):
                     return
             self._ask_fountain()  # goto fountain
 
+        # Esc leaves like any key that names no member (the vision song
+        # played on for the rest of the walk).
         self.text_log.prompt(
             "A FOUNTAIN, WHO WILL DRINK? -", callback=_on_who, single_char=True,
-            tag="fountain:member",
+            on_cancel=lambda: _on_who(""), tag="fountain:member",
         )
 
     def _ask_rod(self) -> None:
@@ -495,7 +528,8 @@ class DungeonScreen(BaseScreen):
 
         self.text_log.prompt(
             "A RED HOT ROD IN THE WALL, WHO WILL TOUCH?-",
-            callback=_on_who, single_char=True, tag="rod:member",
+            callback=_on_who, single_char=True, on_cancel=lambda: _on_who(""),
+            tag="rod:member",
         )
 
     def _prompt_other(self) -> None:
@@ -609,6 +643,7 @@ class DungeonScreen(BaseScreen):
         if self._gem_turn_pending:
             self._gem_turn_pending = False
             self._consume_turn()
+        self._take_owed_turn()
         self._run_fixture()
 
     def _prompt_yell(self) -> None:
@@ -648,6 +683,23 @@ class DungeonScreen(BaseScreen):
             single_char=True, on_cancel=self._consume_turn, tag="yell:member",
         )
 
+    def _ask_then_turn(self, ask: Callable[[], None]) -> None:
+        """A command that asks first: its one turn is taken when its
+        questions are over (at once when it asks none)."""
+        ask()
+        self._turn_owed = True
+        if not self.text_log.is_waiting_for_input:
+            self._take_owed_turn()
+
+    def _take_owed_turn(self) -> None:
+        # A spell's map view waits in its own loop first (LairWare
+        # DrawMiniDng): the turn comes when it closes.
+        # (And a spell's flash: the turn comes when it ends.)
+        if self._turn_owed and not self.gem_view_active and not self.cast_flash.holding:
+            self._turn_owed = False
+            if not self.is_finished:  # a spell that left the dungeon
+                self._consume_turn()
+
     def _consume_turn(self) -> None:
         """End the turn for keys with no handler of their own. The encounter
         roll can raise a fight here too."""
@@ -660,12 +712,16 @@ class DungeonScreen(BaseScreen):
     def _process_event(self, evt: DungeonEvent) -> None:
         # Pit traps, fountains, and marks apply damage before the
         # event surfaces — a wiped party routes to the start screen.
+        if evt.word:
+            self.text_log.add_message(evt.word)  # Advance or Retreat, first (C64 $8C01)
         if self.party is not None and self.party.is_party_dead():
             self.log_party_messages()  # the STARVING! or POISON! that did it
         if self.check_party_death():
             return
 
-        if evt.message:
+        if evt.message == TIME_LORD_VISION:
+            self.text_log.add_message(self.text_log.laid_out(evt.message))
+        elif evt.message:
             self.text_log.add_message(evt.message)
         # AgeChars' STARVING! and POISON! (dungeonmech, after the command).
         self.log_party_messages()
@@ -675,7 +731,7 @@ class DungeonScreen(BaseScreen):
         # UltimaDngn.c:353-354, UltimaMain.c:3280) and a missing ladder
         # (InvalCmd's ErrorTone) are the original's error buzz ($FF). The trap, gremlins,
         # fountains, marks and chests sound from the dungeon state (cue).
-        if self.audio is not None and evt.type == DungeonEventType.BLOCKED:
+        if self.audio is not None and (evt.type == DungeonEventType.BLOCKED or evt.refused):
             self.audio.play_sfx(sfx.ERROR)
 
         if evt.type == DungeonEventType.EXIT_DUNGEON:
@@ -711,7 +767,8 @@ class DungeonScreen(BaseScreen):
                 self.error_tone()  # Incap, UltimaSpellCombat.c:178
             else:
                 self._finish_dungeon_chest(member)
-            self.check_party_death()
+            if self.check_party_death():
+                return  # the trap ended the game: no turn follows
             # GetChest then dungeonmech (UltimaDngn.c:140, 161, 183-209): one
             # turn tick after the chest, answered or not.
             self._consume_turn()
@@ -813,6 +870,8 @@ class DungeonScreen(BaseScreen):
                 self.play_place_song()
             else:
                 self.audio.stop_music()
+            # The surface's and the towns' words (one routine on the C64).
+            self.text_log.add_message("Volume ON!" if self.audio.enabled else "Volume OFF!")
         self._consume_turn()
 
     def exit_screen(self) -> None:
@@ -833,7 +892,13 @@ class DungeonScreen(BaseScreen):
             audio=self.audio,
             exit_callback=self.exit_screen,
             view_callback=self._open_gem_view,
+            flash=self._cast_flash,
         )
+
+    def _cast_flash(self, sounds: list[str], then: Callable[[], None]) -> None:
+        """The view inverted under the spell's sound; its line, a view or
+        the way out, and then the command's turn, when it ends."""
+        self.cast_flash.start(sounds, then, self._take_owed_turn)
 
     def update(self, dt: float) -> None:
         """The C64's dungeon key wait ($8B54-$8B73; user ruling 2026-12-05):
@@ -845,10 +910,12 @@ class DungeonScreen(BaseScreen):
         autoplay holds it (realtime.autoplay_on)."""
         from py_exodus.world import realtime
 
+        self.cast_flash.advance(dt)
         if self.gem_view_active:
             self._gem_view_time += max(0.0, dt)  # the party box blinks
         waiting = (
             not self.text_log.is_waiting_for_input
+            and not self.cast_flash.holding
             and self.stats_panel.inspect_index is None
             and not self.gem_view_active
             and self._picture is None
@@ -899,6 +966,8 @@ class DungeonScreen(BaseScreen):
             closeup=self._picture is not None,
             closeup_tile=_TIME_LORD_TILE if self._picture == "timelord" else None,
         )
+        if self.cast_flash.playing:
+            invert(view)  # a spell's flash (Flashriek)
         if scale > 1:
             view = pygame.transform.scale(view, (v_size, v_size))
         surface.blit(view, (0, 0))

@@ -225,7 +225,15 @@ def wants_dungeon_raid(
     # but below a deeper tier's food floor, avoiding a dead zone.
     min_member_food = min(m.food for m in living)
     if min_member_food < tier.min_food:
-        if min_member_food >= TIER_SHALLOW.min_food:
+        # (Discovery: only where the notebook allows a raid, as
+        # select_raid_tier checks for the tier it picks; unchecked, the
+        # party stepped into Dardin's Pit, was refused and stepped out
+        # again with no turn passing.)
+        from py_exodus.autoplay.dungeon_knowledge import raids_allowed
+
+        if min_member_food >= TIER_SHALLOW.min_food and raids_allowed(
+            party, TIER_SHALLOW.dungeon_id, TIER_SHALLOW.max_z
+        ):
             tier = TIER_SHALLOW
         else:
             return None

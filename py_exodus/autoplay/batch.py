@@ -28,17 +28,9 @@ from typing import Any, Callable
 
 FRAME_DT = 1.0 / 60.0
 
-#: Canonical autoplay party: (name, sex, race, profession, str, dex, int, wis).
-# The one party autoplay is tested and tuned with (README), shared with
-# scripts/reset_new_game.py so batches and live runs start alike. 50 points
-# each, LairWare's creation budget (UltimaMacIF.c:2373); the batches used
-# 60-point characters until 2026-11-22.
-PARTY_SETUP = (
-    ("KUMPEL", "F", "ELF", "THIEF", 15, 25, 5, 5),
-    ("BUMBLEBEE", "O", "DWARF", "FIGHTER", 25, 15, 5, 5),
-    ("GURL", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
-    ("CUBICAIR", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
-)
+# The canonical party lives in party_gen (the live game reads it there:
+# importing this module points SDL at the dummy drivers, for batches only).
+from py_exodus.autoplay.party_gen import PARTY_SETUP  # noqa: E402,F401
 
 _ASSETS = None
 
@@ -48,7 +40,7 @@ def _assets():
     if _ASSETS is None:
         from py_exodus.assets import AssetManager
 
-        am = AssetManager(assets_dir=Path("assets"))
+        am = AssetManager()  # the game's own folder, wherever the batch is started
         am.load_tiles()
         am.load_definitions()
         _ASSETS = am
@@ -247,7 +239,9 @@ def main(argv: list[str] | None = None) -> int:
         for s in seeds:
             print(_job_wrapper((s, args)), flush=True)
         return 0
-    with mp.get_context("fork").Pool(args.workers, maxtasksperchild=1) as pool:
+    # Windows has no fork: spawn there (the job is a module-level function).
+    start = "fork" if "fork" in mp.get_all_start_methods() else "spawn"
+    with mp.get_context(start).Pool(args.workers, maxtasksperchild=1) as pool:
         for res in pool.imap_unordered(_job_wrapper, [(s, args) for s in seeds]):
             print(res, flush=True)
     return 0

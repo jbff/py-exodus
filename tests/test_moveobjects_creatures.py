@@ -290,7 +290,9 @@ class TestWhirlpoolEngulf:
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (32, 54)
         assert ow.map_id == 13
-        joined = " ".join(ow.text_log.history)
+        while ow.text_log.prompt_tag == ow.text_log.PAGE_TAG:
+            ow.text_log.handle_char(" ")
+        joined = " ".join(" ".join(ow.text_log.history).split())
         for line in ENGULF_LINES:
             assert line in joined
 

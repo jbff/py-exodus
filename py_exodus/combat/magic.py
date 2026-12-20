@@ -157,26 +157,8 @@ DIRECTIONAL_SPELLS = {
 # direction (USER RULING 2026-11-11).
 PROJECTILE_SPELLS = {Spell.MITTAR, Spell.FULGAR, Spell.MENTAR, Spell.DECORP, Spell.EXCUUN}
 
-# Spells that do not end the caster's turn — the caster acts again:
-# dungeon/surface/dungeon-screen spells.
-# FAL_DIVI is not here: LairWare's case 9 casts a cleric spell and the
-# combat loop goes on to plrdone, spending the turn (ledger P-20). DAG_LORUM
-# is not here: LairWare's case 8 is an ordinary cast that spends the turn.
-# ALTAIR is not here: LairWare's Altair (UltimaSpellCombat.c:238) is an
-# ordinary cast and the combat loop goes on to plrdone, spending the turn.
-NO_TURN_SPELLS = {
-    Spell.LORUM,
-    Spell.DAG_ACRON,
-    Spell.REC_SU,
-    Spell.REC_DU,
-    Spell.SUR_ACRON,
-    Spell.DOR_ACRON,
-    Spell.LIB_REC,
-    Spell.SEQUITU,
-    Spell.VIEDA,
-    Spell.LUMINAE,
-    Spell.SOMINAE,
-}
+# Every cast in a fight spends the turn, the spells barred there too (their
+# MP goes and they print FAILED!): C64, user ruling 2026-12-04, ledger P-14.
 
 TARGETED_MEMBER_SPELLS = {
     Spell.SANCTU,
@@ -1171,8 +1153,13 @@ def prompt_cast_party(
     exit_callback: Any | None = None,
     position: tuple[int, int] | None = None,
     occupied: Callable[[int, int], bool] | None = None,
+    flash: Callable[[list[str], Callable[[], None]], None] | None = None,
 ) -> None:
     """The C64 cast flow off the battlefield (overworld, town, dungeon):
+
+    ``flash(sounds, then)`` is the screen's cast flash (ui.cast_flash): the
+    view inverted under the spell's own sound, the spell's line and what
+    follows it (``then``) when that ends.
 
     1. ``Cast by whom?-`` a member 1-4; one in ashes or dead:
        ``INCAPACITATED!``; one with no spell book: ``NOT A MAGE!``.
@@ -1268,15 +1255,27 @@ def prompt_cast_party(
                     cleric_spell=cleric,
                     misplaced=misplaced,
                 )
-                if res.message:
-                    text_log.add_message(res.message)
+                def _after() -> None:
+                    if res.message:
+                        text_log.add_message(res.message)
+                    if res.success and res.open_gem_view and view_callback is not None:
+                        view_callback()
+                    if res.success and getattr(res, "exit_dungeon", False) and exit_callback is not None:
+                        exit_callback()
+
                 if audio is not None:
                     for name in spell_cast_sounds(res, found_spell):
                         audio.play_sfx(name)
-                if res.success and res.open_gem_view and view_callback is not None:
-                    view_callback()
-                if res.success and getattr(res, "exit_dungeon", False) and exit_callback is not None:
-                    exit_callback()
+                # Flashriek ($5885): a cast that ran inverts the view under
+                # the spell's own sound (Fal Divi's, then the cleric
+                # spell's); a refusal or a wrong place has no flash.
+                ran = getattr(res, "executed", True) and getattr(res, "cast_fx", True)
+                if flash is not None and ran:
+                    named = getattr(res, "spell", None) or found_spell
+                    own = [sfx.spell_sound(s) for s in dict.fromkeys((found_spell, named))]
+                    flash([s for s in own if s], _after)
+                else:
+                    _after()
 
             def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
                 """The target or direction the (cleric) spell needs."""

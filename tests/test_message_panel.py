@@ -11,19 +11,18 @@ import pytest
 from py_exodus.constants import BASE_HEIGHT, BASE_WIDTH, SCALE
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.ui.text_log import TextLog, get_hud_font
+from py_exodus.world.dungeon import TIME_LORD_VISION
 
 pygame.init()
 
 #: The panel under the 528px map in the 960x720 window.
 PANEL = pygame.Rect(0, 528, 528, BASE_HEIGHT * SCALE - 528)
 
-#: Messages meant to be read together, as the game prints them.
+#: Messages meant to be read together, as the game prints them: each of
+#: the whirlpool's passages waits for a key before the next.
 LONGEST = {
-    "whirlpool": list(OverworldScreen.ENGULF_LINES),
-    "time lord": [
-        "YOU SEE A VISION OF THE TIME LORD. HE TELLS YOU THE ONE "
-        "WAY IS LOVE, SOL, MOONS & DEATH, ALL ELSE FAILS."
-    ],
+    **{f"whirlpool {i}": [p] for i, p in enumerate(OverworldScreen.ENGULF_LINES, 1)},
+    "time lord": [TIME_LORD_VISION],
 }
 
 
@@ -38,7 +37,8 @@ def test_the_longest_messages_fit_the_panel(name):
         log.add_message(msg)
     surf = pygame.Surface((960, 720))
     log.render(surf, rect=PANEL)
-    assert len(log.history) <= log.visible_rows, (name, log.history)
+    # With a row to spare for the wait or the next command's prompt.
+    assert len(log.history) <= log.visible_rows - 1, (name, log.history)
     assert log.visible_line_texts() == log.history
 
 
@@ -49,12 +49,32 @@ def test_the_panel_has_eight_rows_with_a_prompt_row_free():
 
 
 def test_capitals_wrap_to_the_panel_width():
-    """The whirlpool line was cut off by the old 64-character wrap."""
+    """A long line wraps to the left half of the panel (user 2026-12-19:
+    the width of the C64's sixteen columns)."""
     log = TextLog(wrap_width=64)
-    log.add_message(OverworldScreen.ENGULF_LINES[0])
+    log.add_message(" ".join(OverworldScreen.ENGULF_LINES[0].split()))
     font = get_hud_font(size=TextLog.WRAP_FONT_SIZE)
-    assert len(log.history) == 2
+    assert TextLog.WRAP_PX == 260 and len(log.history) > 2
     assert all(font.size(line)[0] <= TextLog.WRAP_PX for line in log.history)
+
+
+def test_the_whirlpool_keeps_the_c64_rows_in_the_c64_face():
+    c64, ours = TextLog(wrap_width=64, face="c64"), TextLog(wrap_width=64)
+    first = OverworldScreen.ENGULF_LINES[0]
+    assert all(len(row) <= TextLog.C64_COLS for p in OverworldScreen.ENGULF_LINES for row in p.split("\n"))
+    assert c64.laid_out(first) == first
+    assert ours.laid_out(first).split("\n")[1:3] == ["--WHIRLPOOL--", "ENGULFS YOU"]
+
+
+def test_passages_wait_for_a_key_and_leave_no_line():
+    log = TextLog(wrap_width=64)
+    done = []
+    log.add_passages(["ONE", "TWO"], lambda: done.append(1))
+    assert log.history == ["ONE"] and log.current_prompt == TextLog.PAGE_PROMPT
+    log.handle_char(" ")
+    assert log.history == ["ONE", "TWO"] and log.prompt_tag == TextLog.PAGE_TAG and not done
+    log.handle_escape()
+    assert log.history == ["ONE", "TWO"] and done == [1] and not log.is_waiting_for_input
 
 
 def test_the_short_window_keeps_three_rows():

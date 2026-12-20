@@ -138,6 +138,18 @@ def inspect_row_color(row: str) -> tuple[int, int, int]:
     return EGA_WHITE
 
 
+def autoplay_mode_name(manager: object | None) -> str | None:
+    """Which autoplay is playing, for the panel while it is on (user,
+    2026-12-20): the mode as Autoplay Settings names it."""
+    ctrl = getattr(manager, "autoplay_controller", None)
+    if ctrl is None:
+        return None
+    from py_exodus.settings import DISPLAY_NAMES
+
+    mode = "discovery" if getattr(ctrl, "discovery", False) else "walkthrough"
+    return DISPLAY_NAMES["autoplay_mode"][mode]
+
+
 class StatsPanel:
     """Renders the party sidebar with member stats, status conditions, active transport,
 
@@ -257,6 +269,7 @@ class StatsPanel:
                     step_interval=step_interval, location_text=location_text, goal=goal,
                     sky=sky, subgoal=subgoal if autoplay else None,
                     one_goal=bool(one_goal and autoplay), show_active=show_active,
+                    mode=autoplay_mode_name(manager) if autoplay else None,
                 )
                 # Taller than the fit measured (a long gear name wrapped):
                 # one size down, drawn again.
@@ -389,6 +402,9 @@ class StatsPanel:
                     f"AUTOPLAY:   {'ON' if autoplay else 'OFF'}{speed_txt}",
                     EGA_BRIGHT_GREEN if autoplay else EGA_LIGHT_GRAY,
                 )
+                mode = autoplay_mode_name(manager) if autoplay else None
+                if mode and target_rect.bottom - curr_y >= line_h * 3 + 6:
+                    draw_line(f"MODE:       {mode.upper()}", EGA_BRIGHT_GREEN)
                 draw_line(
                     f"AUTOCOMBAT: {'ON' if eff_auto_combat else 'OFF'}",
                     EGA_BRIGHT_GREEN if eff_auto_combat else EGA_LIGHT_GRAY,

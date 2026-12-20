@@ -30,9 +30,9 @@ showed 3.
 
 C64 FACE (``--font c64``, ``face="c64"``): the log is drawn in the C64
 original's 8x8 font (py_exodus/ui/pixel_font.py ``c64_font``), wrapped at
-``C64_COLS`` characters and drawn in capitals, as the C64 prints, at the
-largest whole-pixel scale that fits those columns in the panel (2 at
-960x720), with one font pixel between rows. A prompt longer than a row
+``C64_COLS`` characters (the C64's sixteen) and drawn in capitals, as the
+C64 prints, at the largest whole-pixel scale that fits ``C64_SIZE_COLS``
+in the panel (2 at 960x720), with one font pixel between rows. A prompt longer than a row
 wraps onto the rows above its last.
 """
 from __future__ import annotations
@@ -195,6 +195,10 @@ class TextLog:
         self.font_size: int = 13
         # Rows the waiting prompt takes (the c64 face wraps a long one).
         self.prompt_rows: int = 1
+        # Whether the answered prompt is added to the log (``prompt``).
+        self._echo: bool = True
+        #: Called when a prompt is answered or cancelled and none follows.
+        self.on_settled: Callable[[], None] | None = None
 
     def add_message(self, msg: str) -> None:
         """Add a message to the scrolling log, wrapping text if wrap_width is set."""
@@ -211,8 +215,19 @@ class TextLog:
             else:
                 self._append_line(raw)
 
+    def laid_out(self, text: str) -> str:
+        """A text in the C64's own sixteen-column layout (its line breaks
+        and the spaces that centre its rows): as it is in the c64 face;
+        the spacing dropped in a proportional one, where it centres
+        nothing."""
+        if self.c64:
+            return text
+        return "\n".join(" ".join(row.split()) for row in text.split("\n"))
+
     #: The tag of the wait between a long list's pages (``add_paged``).
     PAGE_TAG = "page"
+    #: What the wait shows (user 2026-12-14).
+    PAGE_PROMPT = "(more)"
 
     def page_rows(self) -> int:
         """Rows of a list that show at once above a one-row prompt."""
@@ -248,15 +263,34 @@ class TextLog:
                 return
             self.add_paged(rest, then, answers)
 
-        self.prompt("", callback=_next, single_char=True, on_cancel=_next, tag=self.PAGE_TAG)
+        self._wait_page(_next)
 
-    #: The log's text width in pixels at 3x (the 528px pane less its 4px
-    #: margins) and the size it is measured at (the size render picks).
-    WRAP_PX = 520
+    def add_passages(self, passages: list[str], then: Callable[[], None] | None = None) -> None:
+        """Print passages that are read one at a time (the whirlpool's
+        three): each waits for a key before the next, and ``then`` runs
+        after the key that follows the last."""
+        self.add_message(passages[0])
+        self._wait_page(lambda _="": self.add_passages(passages[1:], then) if passages[1:] else (then and then()))
+
+    def _wait_page(self, go: Callable[[str], None]) -> None:
+        """Wait for any key at ``PAGE_PROMPT``; the wait leaves no line."""
+        self.prompt(
+            self.PAGE_PROMPT, callback=go, single_char=True,
+            on_cancel=lambda: go(""), tag=self.PAGE_TAG, echo=False,
+        )
+
+    #: The log's text width in pixels at 3x and the size it is measured at
+    #: (the size render picks): the left half of the 528px pane (less its
+    #: 4px margins), the width of the C64's sixteen columns (user
+    #: 2026-12-19: the wide pane is never filled).
+    WRAP_PX = 260
     WRAP_FONT_SIZE = 18
-    #: The c64 face's columns: 32 eight-pixel characters at scale 2 fill the
-    #: 960x720 panel's 520px.
-    C64_COLS = 32
+    #: The c64 face's columns: the C64 text window's sixteen, which its
+    #: words are laid out for.
+    C64_COLS = 16
+    #: The columns that set the c64 face's size: 32 eight-pixel characters
+    #: at scale 2 fill the 960x720 panel's 520px.
+    C64_SIZE_COLS = 32
 
     @property
     def c64(self) -> bool:
@@ -315,7 +349,8 @@ class TextLog:
         if self.scroll_offset:
             # A scrolled-up view stays pinned to the same history content;
             # only a bottom-stuck view (offset 0) rides along with arrivals.
-            self.scroll_offset += 1
+            # Never past the oldest line kept (the history is trimmed).
+            self.scroll_offset = min(self.scroll_offset + 1, max(0, len(self.history) - 1))
 
     # --- Scroll-back (module docstring rules) ---
 
@@ -393,7 +428,11 @@ class TextLog:
 
     def scroll_indicator_text(self) -> str:
         """Corner indicator while the viewport is scrolled off the bottom."""
-        return f"▲ {self.scroll_offset}" if self.scroll_offset > 0 else ""
+        return f"{self.SCROLL_MARK} {self.scroll_offset}" if self.scroll_offset > 0 else ""
+
+    #: The indicator's triangle. The c64 face draws it; Barlow has no such
+    #: glyph, so the TTF path draws a triangle in its place.
+    SCROLL_MARK = "\u25b2"
 
     def prompt(
         self,
@@ -403,8 +442,11 @@ class TextLog:
         on_cancel: Callable[[], None] | None = None,
         allow_empty: bool = True,
         tag: str | None = None,
+        echo: bool = True,
     ) -> None:
-        """Initiate an interactive prompt stream query (e.g. 'Direction?', 'Buy what?')."""
+        """Initiate an interactive prompt stream query (e.g. 'Direction?', 'Buy what?').
+        ``echo`` off keeps the answered prompt out of the log."""
+        self._echo = echo
         self.is_waiting_for_input = True
         self.current_prompt = query
         self.prompt_tag = tag
@@ -501,7 +543,7 @@ class TextLog:
         self._snap_to_bottom()
 
         # Add the completed prompt + input line to message log
-        if prompt_str:
+        if prompt_str and self._echo:
             if val:
                 self.add_message(f"{prompt_str} {val}")
             else:
@@ -510,6 +552,7 @@ class TextLog:
         # Trigger callback with captured input
         if cb is not None:
             cb(val)
+        self._settled()
 
     def handle_escape(self) -> None:
         """Cancel the active prompt without executing the input callback."""
@@ -528,6 +571,13 @@ class TextLog:
         self._snap_to_bottom()
         if cancel_cb is not None:
             cancel_cb()
+        self._settled()
+
+    def _settled(self) -> None:
+        """A prompt closed and no other opened: tell the screen
+        (``on_settled``), whose command's questions are over."""
+        if self.on_settled is not None and not self.is_waiting_for_input:
+            self.on_settled()
 
     def submit_input(self, text: str) -> None:
         """Programmatically submit input text for the active prompt."""
@@ -659,36 +709,58 @@ class TextLog:
         # Viewport window over the full history (scroll-back ruling: offset 0
         # shows the newest lines; offset N ends N lines above the newest;
         # while waiting the prompt keeps the last row pinned).
-        rows_hist = max_renderable - 1 if self.is_waiting_for_input else max_renderable
+        # The prompt wraps like the log's lines (a long typed answer ran on
+        # over the party panel); wrapped with its cursor always there, so
+        # it never changes rows as the cursor blinks.
+        prompt: list[str] = []
+        if self.is_waiting_for_input:
+            limit = target_rect.width - 8
+            if target_rect.width >= 500:
+                limit = min(limit, self.WRAP_PX)
+            prompt = self._wrap_words(
+                f"{self.current_prompt} {self.input_buffer}_",
+                lambda t: f.size(t)[0] <= limit,
+            )
+            if not cursor_visible:
+                prompt[-1] = prompt[-1][:-1]
+            prompt = prompt[-max(1, max_renderable - 1):]  # a history row stays
+        self.prompt_rows = max(1, len(prompt))
+        rows_hist = max(1, max_renderable - len(prompt))
         visible_history = self.visible_line_texts(rows_hist)
 
         lines_to_draw: list[tuple[str, tuple[int, int, int]]] = [
             (line, text_color) for line in visible_history
         ]
-        if self.is_waiting_for_input:
-            cursor = "_" if cursor_visible else ""
-            prompt_line = f"{self.current_prompt} {self.input_buffer}{cursor}"
-            lines_to_draw.append((prompt_line, prompt_color))
+        lines_to_draw += [(line, prompt_color) for line in prompt]
 
+        # Nothing is drawn outside the panel (one word wider than a row).
+        old_clip = surface.get_clip()
+        surface.set_clip(target_rect.clip(old_clip))
         draw_x = target_rect.x + 4
         draw_y = target_rect.y + 2
         for idx, (text, col) in enumerate(lines_to_draw):
             line_surf = f.render(text, True, col)
             surface.blit(line_surf, (draw_x, draw_y + idx * line_height))
 
-        indicator = self.scroll_indicator_text()
-        if indicator:
-            ind_surf = f.render(indicator, True, EGA_YELLOW)
-            surface.blit(
-                ind_surf,
-                (target_rect.right - ind_surf.get_width() - 3, target_rect.y + 2),
+        if self.scroll_offset > 0:
+            # Barlow has no triangle glyph: one is drawn beside the count.
+            ind_surf = f.render(str(self.scroll_offset), True, EGA_YELLOW)
+            ix = target_rect.right - ind_surf.get_width() - 3
+            surface.blit(ind_surf, (ix, target_rect.y + 2))
+            size = max(6, ind_surf.get_height() // 2)
+            top = target_rect.y + 2 + (ind_surf.get_height() - size) // 2
+            left = ix - size - 4
+            pygame.draw.polygon(
+                surface, EGA_YELLOW,
+                [(left + size // 2, top), (left, top + size), (left + size, top + size)],
             )
+        surface.set_clip(old_clip)
 
     @classmethod
     def c64_scale(cls, width: int) -> int:
         """The c64 face's whole-pixel scale: the largest that fits
         ``C64_COLS`` characters in ``width`` less the 4px margins."""
-        return max(1, (width - 8) // (cls.C64_COLS * 8))
+        return max(1, (width - 8) // (cls.C64_SIZE_COLS * 8))
 
     def _render_c64(
         self,

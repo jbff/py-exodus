@@ -115,7 +115,11 @@ def nearby_creatures(screen, party, radius: int = 8) -> dict[str, int]:
         tile = str(c.get("tile_name") or c.get("tile") or "").lower()
         if not tile or "x" not in c or "y" not in c:
             continue
-        d = abs(c["x"] - px) + abs(c["y"] - py)
+        dx, dy = abs(c["x"] - px), abs(c["y"] - py)
+        gmap = getattr(screen, "game_map", None)
+        if getattr(gmap, "border_behavior", None) == "wrap":  # Sosaria's seam
+            dx, dy = min(dx, gmap.width - dx), min(dy, gmap.height - dy)
+        d = dx + dy
         if d <= radius and d < best.get(tile, 10**9):
             best[tile] = d
     return dict(sorted(best.items(), key=lambda kv: kv[1])[:5])
@@ -151,7 +155,6 @@ class RunTracer:
         self._path: Path | None = None
         self._last_sig: tuple | None = None
         self._prev_screen = ""
-        self._combat_gold: int | None = None
         self._moves = 0
         self._party_sig: tuple | None = None
         self._warned = False
@@ -239,7 +242,6 @@ class RunTracer:
         self._rep, self._rep_n = None, 0
         self._last_sig = None
         self._prev_screen = ""
-        self._combat_gold = None
         self._party_sig = None
         self._game_who = None
         self._game_party = None
@@ -337,6 +339,11 @@ class RunTracer:
         char: str = "",
     ) -> None:
         manual = src == "M"
+        if (
+            not self.enabled and self._armed and self._file is None  # _ready would open it
+            and not getattr(getattr(state_machine.current_screen, "party", None), "members", None)
+        ):
+            return  # no game on screen yet (the intro, the menu): no file
         if not self._ready():
             return
         self.steps += 1
@@ -365,15 +372,12 @@ class RunTracer:
                 "n": len(mons),
                 **party_snapshot(party),
             })
-            self._combat_gold = party.gold
         elif kind != "CombatScreen" and self._prev_screen == "CombatScreen":
             self._emit({
                 "t": "combat_end",
                 "step": self.steps,
-                "gold_delta": party.gold - (self._combat_gold or party.gold),
                 **party_snapshot(party),
             })
-            self._combat_gold = None
         self._prev_screen = kind
         if kind == "CombatScreen":
             if manual:

@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
-from py_exodus import debug
-from py_exodus.c64_text import INVALID_MOVE
+from py_exodus import c64_text, debug
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
@@ -31,6 +30,7 @@ from py_exodus.screens.final import (
     prompt_insert_card,
 )
 from py_exodus.ui.renderer import WorldRenderer, can_move_to
+from py_exodus.ui.cast_flash import CastFlash
 from py_exodus.ui.invert import invert
 from py_exodus.ui.moongate_fx import MoongateFx
 from py_exodus.ui.stats_panel import StatsPanel
@@ -353,8 +353,14 @@ class OverworldScreen(BaseScreen):
         self.last_cannon_fx: list[Any] = []
         self._cannon_timeline: Any = None
         self._cannon_ghosts: list[dict[str, Any]] = []
+        # The map view while the whirlpool's passages are read: the sea as
+        # the whirlpool took the ship (a picture of it), then dark.
+        self._engulf_view: pygame.Surface | None = None
+        self._engulf_dark = False
         # A moongate's two inverted maps (HandleMoonStep, $778F).
         self.moongate_fx = MoongateFx(self)
+        # A spell's flash: the view inverted under its sound (ui.cast_flash).
+        self.cast_flash = CastFlash(self)
         # LairWare shrine (world.shrine): the member at the shrine while its
         # picture is up, and the picture itself (loaded on first use).
         self.shrine_member: int | None = None
@@ -570,6 +576,11 @@ class OverworldScreen(BaseScreen):
             if not realtime.autoplay_on(self):
                 return
             self.moongate_fx.flush()
+        # Keys wait for a spell's flash too (Flashriek is synchronous).
+        if self.cast_flash.holding:
+            if not realtime.autoplay_on(self):
+                return
+            self.cast_flash.flush()
 
         # A key during a cannon shot's playback skips it, and is swallowed
         # (as combat's skip): it never also moves the ship or fires again.
@@ -708,6 +719,8 @@ class OverworldScreen(BaseScreen):
         mark = getattr(self, "_letter_turn", None)
         if mark is None or self.text_log.is_waiting_for_input:
             return
+        if self.cast_flash.holding:
+            return  # a spell's flash: the turn comes when it ends
         if self.stats_panel.inspect_index is not None:
             return  # Ztats is up: the turn waits for the key that closes it
         self._letter_turn = None
@@ -763,7 +776,13 @@ class OverworldScreen(BaseScreen):
             audio=self.audio,
             view_callback=self._show_vieda_view,
             occupied=self._dag_acron_taken,
+            flash=self._cast_flash,
         )
+
+    def _cast_flash(self, sounds: list[str], then: Callable[[], None]) -> None:
+        """The view inverted under the spell's sound; its line and view,
+        and then the command's turn, when it ends."""
+        self.cast_flash.start(sounds, then, self._settle_letter_turn)
 
     def _dag_acron_taken(self, x: int, y: int) -> bool:
         """DAG ACRON never lands on a monster or a parked ship/horse/chest
@@ -1300,13 +1319,13 @@ class OverworldScreen(BaseScreen):
         if self.party.transport == Transport.SHIP:
             wind = self.party.wind_direction
             if wind is None:
-                self.text_log.add_message(INVALID_MOVE)
+                self.text_log.add_message(c64_text.INVALID_MOVE)
                 self._refused_step_turn()
                 return
             # LairWare ValidTrans (UltimaMain.c:3229): a NORTH wind blows
             # from the north and stops sailing north (user ruling Q25).
             if direction == headwind(wind):
-                self.text_log.add_message(INVALID_MOVE)
+                self.text_log.add_message(c64_text.INVALID_MOVE)
                 self._refused_step_turn()
                 return
 
@@ -1314,12 +1333,29 @@ class OverworldScreen(BaseScreen):
         ny = (self.party.y + direction.dy) % self.game_map.height
 
         # The step onto Ambrosia's WHIRLPOOL portal is caught before the
-        # walkability checks and ferries the party to a random Sosaria coast
-        # tile.
-        if portal_entry.step_in_whirlpool_portal(self, nx, ny):
+        # walkability checks and ferries the party back to where the
+        # whirlpool took it. The step is a turn like any other (LairWare
+        # Routine6E35, UltimaMisc.c:1357-1401: IncMoves and AgeChars, then
+        # GoWhirlPool, then FinishAll, by then on Sosaria; user 2026-12-19).
+        if portal_entry.whirlpool_portal_at(self, nx, ny) is not None:
+            self._finish_turn(None)
+            if self.party.is_party_dead() or str(self.map_id) != "13":
+                return
+            portal_entry.step_in_whirlpool_portal(self, nx, ny)
+            self._update_creatures()
             return
 
-        if can_move_to(self.game_map, nx, ny, transport=self.party.transport, party=self.party):
+        # A monster's tile is no place to step (C64 $5111-$5122: the tile
+        # ahead, the monster's own in the C64's map, fails $70E1 and the
+        # step is INVALID MOVE!, $51F5; LairWare ValidDir on the same map
+        # value). The turn is still used, so the monster attacks from where
+        # it stands and its chest lands there, not under the party (user,
+        # 2026-12-20). py-exodus keeps monsters in a list of their own, and
+        # only the terrain was tested.
+        monster_there = any(c.get("x") == nx and c.get("y") == ny for c in self.creatures)
+        if not monster_there and can_move_to(
+            self.game_map, nx, ny, transport=self.party.transport, party=self.party
+        ):
             # Exploration movement is never slowed: no speed roll on the 2D
             # move paths.
             self.party.x = nx
@@ -1376,12 +1412,11 @@ class OverworldScreen(BaseScreen):
         """
         if self.game_map is None:
             return
+        # Every refused step says so (C64 $51F5, LairWare NoGo), a mountain
+        # or the sea on foot as much as a force field: it only buzzed.
+        self.text_log.add_message(c64_text.INVALID_MOVE)
         try:
-            tile_effects.apply_force_field_strike(
-                self.party,
-                self.game_map.get_tile(nx, ny),
-                self.text_log.add_message,
-            )
+            tile_effects.apply_force_field_strike(self.party, self.game_map.get_tile(nx, ny))
         except PartyDeathException:
             pass
         self.check_party_death()
@@ -1462,10 +1497,10 @@ class OverworldScreen(BaseScreen):
             self._update_creatures()
 
     ENGULF_LINES = (
-        # C64 $7572, $7652, $76BB, their 16-column breaks reflowed.
-        "A HUGE SWIRLING --WHIRLPOOL-- ENGULFS YOU AND YOUR SHIP DRAGGING BOTH TO A WATERY GRAVE!",
-        "AS THE WATER ENTERS YOUR LUNGS YOU PASS INTO DARKNESS!",
-        "YOU AWAKEN ON THE SHORES OF A FORGOTTEN LAND. YOUR SHIP AND CREW LOST TO THE SEA!",
+        # C64 $7572, $7652, $76BB, as the C64 lays them out.
+        "A HUGE SWIRLING\n --WHIRLPOOL--\n  ENGULFS YOU\n AND YOUR SHIP\n DRAGGING BOTH\n     TO A\n WATERY GRAVE!",
+        " AS THE WATER\n ENTERS  YOUR\nLUNGS YOU PASS\nINTO DARKNESS!",
+        " YOU AWAKEN ON\n THE SHORES OF\n  A FORGOTTEN\nLAND. YOUR SHIP\n AND CREW LOST\n  TO THE SEA!",
     )
 
     def _check_whirlpool_engulf(self) -> None:
@@ -1491,8 +1526,25 @@ class OverworldScreen(BaseScreen):
         # Moongate sound (UltimaMain.c:3042-3085).
         if self.audio is not None:
             self.audio.play_sfx(sfx.SIREN)
-        for line in self.ENGULF_LINES:
-            self.text_log.add_message(line)
+        # The three passages are read one at a time, a key between them
+        # (user 2026-12-14): the first over the sea where the whirlpool
+        # took the ship, the second with the view dark (LairWare
+        # ClearTiles, UltimaMain.c:3057), the third on the shore. The game
+        # itself does not wait: the party is on Ambrosia from here on, and
+        # the sea shown is a picture taken now.
+        engulfed, drowning, shore = (self.text_log.laid_out(p) for p in self.ENGULF_LINES)
+        self._engulf_view = self._map_view_picture()
+        self._engulf_dark = self._engulf_view is None
+
+        def _darken() -> None:
+            self._engulf_view, self._engulf_dark = None, True
+            self.text_log.add_passages([drowning], _wake)
+
+        def _wake() -> None:
+            self._engulf_dark = False
+            self.text_log.add_message(shore)
+
+        self.text_log.add_passages([engulfed], _darken)
         # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
         # keeps the map with its monsters for the return
         # (UltimaMain.c:3047-3053; UltimaMisc.c:923-945).
@@ -1509,6 +1561,24 @@ class OverworldScreen(BaseScreen):
         self.map_id = 13
         self._load_world_map()
         self._play_overworld_music()
+
+    def _map_view_picture(self) -> pygame.Surface | None:
+        """The map view as it is now, 176x176; None with nothing to draw."""
+        if self.world_renderer is None or self.game_map is None:
+            return None
+        picture = pygame.Surface((176, 176))
+        self.world_renderer.render_viewport(
+            picture,
+            self.game_map,
+            center_x=self.party.x,
+            center_y=self.party.y,
+            anim_frame=self.anim_frame,
+            party=self.party,
+            dest_pos=(0, 0),
+            monsters=self.map_creatures(),
+            moon_phase=self.trammel_phase,
+        )
+        return picture
 
     def _prompt_fire_cannons(self) -> None:
         """Fire frigate broadside cannons in a given direction."""
@@ -1684,7 +1754,7 @@ class OverworldScreen(BaseScreen):
     def _shrine_offer(self, ch: str) -> None:
         from py_exodus.world import shrine
 
-        if not ch.isdigit():  # LairWare waits for a digit
+        if not (ch.isascii() and ch.isdigit()):  # LairWare waits for a digit
             self.text_log.prompt(
                 shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
                 on_cancel=self._shrine_close,
@@ -1986,6 +2056,10 @@ class OverworldScreen(BaseScreen):
         4. Creatures that won't attack random-walk inside their valid-moves
            mask. The whirlpool moves on its own clock (``_whirlpool_poll``).
         """
+        # The game is over: no monster moves on, and none starts a fight
+        # over the title (a member dead of poison beside an orc).
+        if self.party.is_party_dead():
+            return
         # Counted for the letter-command turn (T-28): FinishAll once a turn.
         self._finish_all_count += 1
         # The whirlpool is not moved here: LairWare WhirlPool runs from the
@@ -2056,6 +2130,10 @@ class OverworldScreen(BaseScreen):
             # LairWare moveshoot: pirates fire, dragons breathe.
             if tile_name in self.LW_SHOOTERS:
                 self._lw_monster_shoot(c)
+                if self.party.is_party_dead():
+                    # The shot ended the game: the rest stay where they are.
+                    self.creatures = survivors + snapshot[i + 1:]
+                    return
 
         if not engaged:
             self.creatures = survivors
@@ -2387,6 +2465,8 @@ class OverworldScreen(BaseScreen):
         saved_monsters = world_state.get("monsters")
         if not isinstance(saved_monsters, list):
             saved_monsters = []
+        # StartScreen.saved_journey has checked the block (world_block_ok):
+        # a save with a block this cannot read is not started.
         whirl = world_state.get("whirlpool")
         if isinstance(whirl, dict):
             self.whirlpool = Whirlpool(**{k: int(whirl[k]) for k in ("x", "y", "dx", "dy")})
@@ -2510,13 +2590,16 @@ class OverworldScreen(BaseScreen):
         if getattr(self.game_map, "id", None) == 0:
             try:
                 from py_exodus.paths import party_save_path
-                from py_exodus.save_system import SaveSystem
+                from py_exodus.save_system import SaveSystem, sync_roster
 
                 SaveSystem.save_game(
                     self.party,
                     party_save_path(),
                     extra={"overworld": self.world_block()},
                 )
+                # PutRoster goes with PutParty (LairWare QuitSave), as in
+                # every autosave: the roster never holds a stale copy.
+                sync_roster(self.party)
                 # C64 $6445 "Quit & save...", LairWare QuitSave's
                 # move count (UltimaMain.c:2175-2182).
                 self.text_log.add_message(f"Quit & save...\n{self.party.moves} MOVES")
@@ -2541,6 +2624,7 @@ class OverworldScreen(BaseScreen):
         self._main_loop_polls(dt)
 
         self.moongate_fx.advance(dt)
+        self.cast_flash.advance(dt)
         if self._cannon_timeline is not None and getattr(self, "_cannon_map", self.map_id) != self.map_id:
             self.flush_cannon_fx(sound=False)  # the map changed under it
         if self._cannon_timeline is not None:
@@ -2596,6 +2680,7 @@ class OverworldScreen(BaseScreen):
             # (autoplay's own pace is never held: realtime.autoplay_on).
             and not (self.cannon_fx_playing and not realtime.autoplay_on(self))
             and not (self.moongate_fx.playing and not realtime.autoplay_on(self))
+            and not self.cast_flash.holding  # nor a spell's flash
         )
 
     def _render_cannon_fx(self, surface: pygame.Surface) -> None:
@@ -2605,6 +2690,10 @@ class OverworldScreen(BaseScreen):
         timeline = self._cannon_timeline
         step = timeline.current if timeline is not None else None
         if step is None or self.game_map is None:
+            return
+        if self.moongate_fx.playing:
+            # The view is the gate's surroundings, not the party's: a ball
+            # placed from the party's tile would fly where no ship is.
             return
         if step.kind == "missile" and step.path:
             i = min(len(step.path) - 1, int(timeline.progress() * len(step.path)))
@@ -2665,8 +2754,12 @@ class OverworldScreen(BaseScreen):
                     moon_phase=self.trammel_phase,
                 )
             self._render_cannon_fx(temp_v)
-            if self.moongate_fx.inverted:
+            if self.moongate_fx.inverted or self.cast_flash.playing:
                 invert(temp_v)
+            if self._engulf_view is not None:
+                temp_v.blit(self._engulf_view, (0, 0))
+            elif self._engulf_dark:
+                temp_v.fill(EGA_BLACK)
             scaled_v = pygame.transform.scale(temp_v, (v_size, v_size))
             surface.blit(scaled_v, (0, 0))
 
@@ -2697,8 +2790,12 @@ class OverworldScreen(BaseScreen):
                     moon_phase=self.trammel_phase,
                 )
             self._render_cannon_fx(surface)
-            if self.moongate_fx.inverted:
+            if self.moongate_fx.inverted or self.cast_flash.playing:
                 invert(surface.subsurface(pygame.Rect(0, 0, 176, 176)))
+            if self._engulf_view is not None:
+                surface.blit(self._engulf_view, (0, 0))
+            elif self._engulf_dark:
+                surface.fill(EGA_BLACK, pygame.Rect(0, 0, 176, 176))
             self._render_stats_panel(
                 surface,
                 pygame.Rect(176, 0, w - 176, h),

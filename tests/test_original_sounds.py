@@ -1055,6 +1055,10 @@ def test_an_unusable_combat_letter_beeps_what(pygame_setup, asset_mgr):
     scr = _combat(asset_mgr, rec)
     scr.on_enter()
     rec.played.clear()
+    scr._await_start_sfx = True  # the opening sound still plays:
+    _press(scr, pygame.K_b, "b")
+    assert rec.played == []  # no command is taken (user, 2026-12-20)
+    scr._await_start_sfx = False
     _press(scr, pygame.K_b, "b")
     assert rec.played == [sfx.WHAT]
 

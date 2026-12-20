@@ -34,6 +34,15 @@ def test_standard_party_plan():
     assert POLICY.ambrosia_trip_gold(p) == 4900
     assert POLICY.raid_gold_target(p, 9000) == 9000
     assert POLICY.return_trip_cost(p) == 43200
+    # A new party's casters start with full MP (user ruling 2026-12-20), so
+    # on the first turn the policy already gives the answers it gives a
+    # party with MP; 1.0 gave them a few turns later, once the MP had come
+    # back. With no MP the answers are the ones pinned in 2026-12-07.
+    assert POLICY.chest_opener(p, raid=True) == ("cast", 3)
+    assert POLICY.chest_opener(p, raid=False) == ("cast", 3)
+    assert POLICY.dungeon_light_caster(p) == (4, "4c")
+    for m in p.members:
+        m.mp = 0
     assert POLICY.chest_opener(p, raid=True) is None
     assert POLICY.chest_opener(p, raid=False) is None
     assert POLICY.dungeon_light_caster(p) is None

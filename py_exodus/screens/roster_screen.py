@@ -486,6 +486,11 @@ class RosterScreen(BaseScreen):
         user ruling 2026-12-04). Stat
         validation is delegated to ``Character.validate_creation``.
         """
+        # A full roster says so before the five steps, not after them
+        # (LairWare refuses before its dialog).
+        if len(self.roster) >= ROSTER_SLOTS:
+            self.text_log.add_message("The roster is full (20 adventurers)!")
+            return
         self._new_char_data = {}
         self._create_note = ""
         self._prompt_name()
@@ -757,7 +762,8 @@ class RosterScreen(BaseScreen):
         # Starting record: health/food/gold = 150, plus the C64's starting
         # kit: one Dagger and one Cloth, owned but not readied (user ruling
         # 2026-12-04; LairWare readies both, UltimaMain.c:814-817). Max MP is
-        # derived from profession/stats, not chosen here.
+        # derived from profession/stats, not chosen here; a caster starts
+        # with it full (Character.start_out).
         new_char = Character(
             name=name,
             sex=sex,
@@ -776,11 +782,7 @@ class RosterScreen(BaseScreen):
             # save compatibility but the creation wizard never asks for it
             # and no UI renders it (user ruling, see _step_profession).
         )
-        # Starting spell points, as the C64 original: a caster starts with
-        # spell points equal to its computed max, so a casting profession
-        # starts full and a non-caster (capability 0) starts at 0.
-        new_char.mp = new_char.compute_max_mp()
-        new_char.give_starting_kit()
+        new_char.start_out()  # the kit and full MP (Character.start_out)
         self.roster.append(new_char)
         self.selected_roster_idx = len(self.roster) - 1
         self._follow_selection()

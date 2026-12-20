@@ -202,8 +202,10 @@ class Levels:
 
 def _says(lines: tuple[str, ...], text: str) -> bool:
     """Whether the log's ``lines`` begin with ``text``, whole line by whole
-    line: a long one is broken over several."""
-    return any(" ".join(lines[:n]) == text for n in range(1, len(lines) + 1))
+    line: a long one is broken over several, where the game breaks it or
+    where the log does."""
+    want = text.split()
+    return any(" ".join(lines[:n]).split() == want for n in range(1, len(lines) + 1))
 
 
 def _tile(name: str) -> DungeonTile:

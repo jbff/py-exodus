@@ -158,7 +158,7 @@ class BaseVendorDialog:
             query,
             callback=self._on_input,
             single_char=self._single_char(),
-            on_cancel=self._finish,
+            on_cancel=self._cancel,
             tag=f"shop:{self._tag}",
         )
 
@@ -190,6 +190,10 @@ class BaseVendorDialog:
         self.display("Not enough room!")
         cue(sfx.ERROR)
         self._again = True
+
+    def _cancel(self) -> None:
+        """Esc at a question: the visit ends."""
+        self._finish()
 
     def _finish(self) -> None:
         self._flush_question()
@@ -231,6 +235,12 @@ class FoodVendorDialog(BaseVendorDialog):
         for item in self.vendor.items:
             if (item.item_type or "").upper() == "FOOD":
                 self.food_item = item
+
+    def _single_char(self) -> bool:
+        # How many?- is a typed number each time it is asked, after
+        # "Not enough room!" too (its tag is then "full", which autoplay
+        # reads; one key used to be the whole order).
+        return self.state != ConvState.WAIT_BUY_HOW_MANY and super()._single_char()
 
     def next_dialog(self) -> bool:
         if self.state == ConvState.WAIT_BUY_HOW_MANY:
@@ -353,7 +363,7 @@ class OracleVendorDialog(BaseVendorDialog):
         if self.state == ConvState.WAIT_BUY_INPUT:
             # C64 SHP6 $943D: a digit; any other key is no answer.
             key = (input or "").strip()[:1]
-            if not key.isdigit():
+            if not (key.isascii() and key.isdigit()):
                 return
             amt = int(key) * 100
             if amt > self._player().gold:
@@ -412,6 +422,15 @@ class HorseVendorDialog(BaseVendorDialog):
         self._player().adjust_gold(-self._price(item))
         self._end("May you ride\nfast and true!")  # C64 SHP7 $94A2
         if self.screen is not None:
+            from py_exodus.constants import Transport
+
+            party = getattr(self.screen, "party", None)
+            if party is not None and party.transport != Transport.FOOT:
+                # Already riding: LairWare just sets the transport
+                # (UltimaMisc.c:2150). Boarding was refused with
+                # "Board <-WHAT?" and left a spare horse on the tile.
+                party.transport = Transport.HORSE
+                return
             x, y = self.screen.get_current_map_coords()
             self.screen.add_creature({"tile": "horse", "tile_name": "horse", "x": x, "y": y})
             self.screen.board(x, y)
@@ -525,6 +544,15 @@ class BuySellVendorDialog(BaseVendorDialog):
             self._buy(self.vendor.get_item(inp[:1]) if inp else None)
         elif self.state == ConvState.WAIT_SELL_INPUT:
             self._sell(self.vendor.get_item(inp[:1]) if inp else None)
+
+    def _cancel(self) -> None:
+        """Esc at the item question is the answer that names no item: the
+        shop says its goodbye (the C64's "very well, then."), so the end of
+        the exchange shows. It ended without a word."""
+        if self.state in (ConvState.WAIT_BUY_INPUT, ConvState.WAIT_SELL_INPUT) and self._done_line:
+            self._question = None
+            self.display(self._done_line)
+        self._finish()
 
     def _buy(self, item: VendorItemDef | None) -> None:
         if item is None:

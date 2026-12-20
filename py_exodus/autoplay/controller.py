@@ -801,6 +801,7 @@ class AutoPlayController:
         self._screen_name = screen_name
         party_obj = getattr(screen, "party", None)
         if party_obj is not None and hasattr(party_obj, "members"):
+            self._note_game(party_obj)
             # Discovery mode (autoplay/discovery.py): the planner gates on
             # the party's notebook while this is on.
             party_obj.discovery_active = self.discovery
@@ -859,6 +860,12 @@ class AutoPlayController:
         if getattr(getattr(screen, "text_log", None), "prompt_tag", None) == "page":
             return self._emit_key(state_machine, pygame.K_SPACE)
 
+        # A gem's map left open by the player when autoplay was switched on
+        # swallows a key: it gets one of its own, not the first of a queued
+        # command (whose other keys were then read as commands).
+        if self._key_queue and getattr(screen, "gem_view_active", False):
+            return self._emit_key(state_machine, pygame.K_SPACE)
+
         if self._key_queue:
             return self._emit_key(state_machine, self._key_queue.popleft())
 
@@ -880,6 +887,30 @@ class AutoPlayController:
 
         return None
 
+    _game_serial: int | None = None
+
+    def _note_game(self, party) -> None:
+        """One controller lives for the whole program, so a second game in
+        it (a new party after a wipe or a win, Watch a new party) must not
+        inherit the first one's deadlines and latches: they were counted in
+        that game's moves and turns. A dragon's refuge was refused for
+        thousands of moves, and Stop Before Castle of Death no longer
+        stopped. The first party seen changes nothing."""
+        if not getattr(party, "members", None):
+            return
+        serial = obj_serial(party)
+        if serial == self._game_serial:
+            return
+        first, self._game_serial = self._game_serial is None, serial
+        if first:
+            return
+        self._refuge_until = 0
+        self._blocked_tiles = {}
+        self._raid_cooldown_until = 0
+        self._capture_shun_until = -1
+        self._whirl_reboard_until = 0
+        self._stopped_before_exodus = False
+
     def _step_start(self, state_machine: StateMachine) -> int:
         from py_exodus.paths import party_save_path
 
@@ -893,7 +924,7 @@ class AutoPlayController:
             prompt = (getattr(screen.text_log, "current_prompt", "") or "").lower()
             # An empty roster gets the one tested party, the same four that
             # scripts/reset_new_game.py writes (user 2026-11-22).
-            from py_exodus.autoplay.batch import PARTY_SETUP
+            from py_exodus.autoplay.party_gen import PARTY_SETUP
 
             name, sex, race, prof, st, dx, it, ws = PARTY_SETUP[len(screen.roster) % len(PARTY_SETUP)]
             if "name" in prompt:
@@ -918,11 +949,26 @@ class AutoPlayController:
                 return self._emit_key(state_machine, self._key_queue.popleft())
             return None
 
+        if getattr(screen, "party_formed", False):
+            # A party in use is neither changed nor embarked from here (E
+            # and A were refused for ever). A dead one ends autoplay, as on
+            # every game screen; a living one is resumed from the menu.
+            if screen.party.is_party_dead():
+                self._key_queue.clear()
+                self.enabled = False
+                state_machine.autoplay_enabled = False
+                return None
+            return self._emit_key(state_machine, pygame.K_ESCAPE)
+
         if len(screen.party.members) < 4:
             if len(screen.roster) > len(screen.party.members):
                 char = screen.roster[screen.selected_roster_idx]
                 in_party = any(m.character is char for m in screen.party.members)
                 if in_party:
+                    if getattr(screen, "focus_panel", "roster") != "roster":
+                        # Down moves the roster's row only with the focus
+                        # on it (the player left it on the party panel).
+                        return self._emit_key(state_machine, pygame.K_TAB)
                     return self._emit_key(state_machine, pygame.K_DOWN)
                 return self._emit_key(state_machine, pygame.K_a)
             return self._emit_key(state_machine, pygame.K_c)
@@ -1976,7 +2022,10 @@ class AutoPlayController:
             and (n.start_x, n.start_y) not in spoken and (n.start_x, n.start_y) not in given_up
         ]
         if unheard:
-            self._disc_target = (unheard[0].start_x, unheard[0].start_y)  # the canvass hears him next
+            who = (unheard[0].start_x, unheard[0].start_y)  # the canvass hears him next
+            if who != self._disc_target:
+                self._disc_chase = 0  # his own chase, not the last man's
+            self._disc_target = who
             return None
         name = discovery.TOWNS.get(map_id, ((0, 0), "town"))[1]
         self._disc_sub = Subgoal(f"LEAVING {name.upper()}", "Why: Prisoners Let Out")
@@ -5411,7 +5460,6 @@ class AutoPlayController:
             and wind is not None
             and party.food >= 100
             and start not in (avoid or ())
-            and not getattr(self, "_ship_threat_near", False)
             and not committed
         ):
             free_d, free_cost = find_2d_step_and_cost(
@@ -5861,7 +5909,6 @@ class AutoPlayController:
     _disc_visit: int | None = None
     _disc_target: tuple[int, int] | None = None
     _disc_chase = 0
-    _disc_pending_talk: tuple[int, tuple[int, int]] | None = None
     _disc_last_dig: tuple[int, int, int, bool, bool] | None = None
     _disc_isles = None
     # A person who moves, chased this many steps without a word, is left
@@ -5892,12 +5939,6 @@ class AutoPlayController:
         text = " ".join(hist.since(start))
         where = place_name(self._screen_map_id(screen, party))
         new = discovery.learn(nb, f"{tail} {text}", where)
-        if self._disc_pending_talk is not None and discovery._NOT_HERE in text.upper():
-            mid, who = self._disc_pending_talk
-            spoken = discovery.talked(nb, mid)
-            if list(who) in spoken:
-                spoken.remove(list(who))
-        self._disc_pending_talk = None
         if self._disc_last_dig is not None and discovery._DIG_FOUND in text.upper():
             x, y, idx, had_w, had_a = self._disc_last_dig
             m = party.members[idx - 1]
@@ -5947,7 +5988,6 @@ class AutoPlayController:
         if (px, py) in spots:
             self._shop_member_idx = speaker_idx
             self._talk_dir_key = _DIR_TO_KEY[spots[(px, py)]]
-            self._disc_pending_talk = (map_id, (npc.start_x, npc.start_y))
             return self._emit_key(sm, pygame.K_t)
         goals = set(spots) - {(n.x, n.y) for n in gmap.npcs}
         if not goals:

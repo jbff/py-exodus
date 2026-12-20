@@ -381,8 +381,13 @@ class AssetManager:
             repo_root / "assets",
         ])
 
+        # A folder that only happens to be called assets (another project's,
+        # in the folder the game was started from) is passed over: the
+        # game's own holds data/tiles.json. A folder asked for by name is
+        # taken as it is.
         for candidate in candidates:
-            if candidate.is_dir():
+            named = bool(custom_path) and candidate == Path(custom_path)
+            if candidate.is_dir() and (named or (candidate / "data" / "tiles.json").is_file()):
                 return candidate.resolve()
 
         # Fallback to custom_path or default
@@ -572,7 +577,7 @@ class AssetManager:
     def overlay_sprite(self, name: str, frame: int = 0) -> pygame.Surface:
         """A sprite with black see-through, whatever the set's rule: for a
         figure drawn off the map and combat views (the roster and Ztats
-        portraits, the dungeon's 3D view, the title demo). Terrain comes
+        portraits, the dungeon's 3D view). Terrain comes
         back as it is."""
         surf = self.get_tile_surface(name, frame)
         if surf.get_colorkey() is not None or name.lower() not in self._sprite_names:

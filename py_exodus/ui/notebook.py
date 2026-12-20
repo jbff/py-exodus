@@ -13,6 +13,7 @@ from typing import Any
 import pygame
 
 from py_exodus.screens.base import BaseScreen
+from py_exodus.state_machine import MODIFIER_KEYS
 from py_exodus.ui.text_log import (
     EGA_BLACK,
     EGA_BRIGHT_CYAN,
@@ -25,7 +26,7 @@ from py_exodus.ui.text_log import (
 )
 
 TOAST_MS = 4000
-HINT = "Left/Right or 1-4: page · Up/Down: more · F5 or any other key closes · game paused"
+HINT = "Left/Right or 1-4: page · Up/Down: more · F5 or Esc closes · game paused"
 
 _FRAME_BG = (28, 24, 16)
 _FRAME_EDGE = (200, 160, 40)
@@ -313,7 +314,8 @@ def summary_lines(nb: dict) -> list[str]:
 class NotebookScreen(BaseScreen):
     """The notebook over the game, in pages: the quest by topic, places,
     dungeons, and the log of every clue heard. Left/Right (or 1-4) turn the
-    page, Up/Down (PgUp/PgDn) show more of a long one; any other key closes."""
+    page, Up/Down (PgUp/PgDn) show more of a long one; F5, Esc or any key that is
+    not a function key closes."""
 
     is_overlay = True
     _NAV = {
@@ -331,10 +333,7 @@ class NotebookScreen(BaseScreen):
         self._backdrop: pygame.Surface | None = None
 
     def handle_event(self, event: pygame.event.Event) -> None:
-        if event.type != pygame.KEYDOWN or event.key in (
-            pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LCTRL, pygame.K_RCTRL,
-            pygame.K_LALT, pygame.K_RALT, pygame.K_LGUI, pygame.K_RGUI,
-        ):
+        if event.type != pygame.KEYDOWN or event.key in MODIFIER_KEYS:
             return
         nav = self._NAV.get(event.key)
         if nav is None:

@@ -222,7 +222,7 @@ class SubgoalTracker:
 
     def __init__(self) -> None:
         self.current: Subgoal | None = None
-        self._plan_id: int | None = None
+        self._plan: Any = None
         self._route: tuple[tuple[Transport, str], ...] = ()
 
     # -- trips ----------------------------------------------------------
@@ -255,8 +255,8 @@ class SubgoalTracker:
         return f"MOONGATE TO {place_name(best[1])}" if best else "MOONGATE"
 
     def _route_of(self, plan) -> tuple[tuple[str, ...], int]:
-        if id(plan) != self._plan_id:
-            self._plan_id = id(plan)
+        if plan is not self._plan:  # the plan itself: an id() can be reused
+            self._plan = plan
             self._route = tuple((leg.mode, leg.action) for leg in plan.legs)
         steps = []
         for mode, action in self._route:
@@ -377,8 +377,6 @@ class SubgoalTracker:
             return Subgoal("SEARCHING FOR A CARD")
         if "_shrine" in chain:
             return Subgoal("OFFERING AT SHRINE")
-        if "_next_guess" in chain:
-            return Subgoal("LOOKING FOR WHIRLPOOL")
         if "_enter" in chain:
             here = next(
                 (p.dest_map_id for p in getattr(gmap, "portals", ()) or ()

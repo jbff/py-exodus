@@ -38,10 +38,10 @@ def reset_new_game(saves_dir: Path | None = None) -> None:
         )
         for slot, (name, sex, race, prof, st, dx, it, ws) in enumerate(PARTY_SETUP, start=1)
     ]
-    # The C64's kit, as the roster screen gives (user ruling 2026-12-04): a
-    # Dagger and Cloth owned but not readied.
+    # As the roster screen starts a character: the C64's kit (a Dagger and
+    # Cloth owned but not readied) and full MP.
     for c in roster:
-        c.give_starting_kit()
+        c.start_out()
     roster_file = target_dir / "roster.json"
     SaveSystem.save_roster(roster, roster_file)
     print(f"Restored optimal L1 roster to {roster_file}:")

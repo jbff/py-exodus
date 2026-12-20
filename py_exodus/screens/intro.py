@@ -368,10 +368,18 @@ class IntroScreen(BaseScreen):
                        for name, (_, step) in self.DISSOLVES.items()}
         self._sounds: dict[str, Any] = {}
         self._sound_thread = None
-        if self.audio is not None and getattr(self.audio, "enabled", False):
+        # Only where the sounds will play; the thread keeps this roll's own
+        # plans and sounds (a second roll starts its own).
+        if (
+            self.audio is not None
+            and getattr(self.audio, "enabled", False)
+            and getattr(self.audio, "sfx_on", True)
+        ):
+            plans, sounds = self._plans, self._sounds
+
             def work() -> None:
-                for name, d in self._plans.items():
-                    self._sounds[name] = render(d.flips, d.length)
+                for name, d in plans.items():
+                    sounds[name] = render(d.flips, d.length)
 
             self._sound_thread = threading.Thread(target=work, daemon=True)
             self._sound_thread.start()
@@ -388,8 +396,11 @@ class IntroScreen(BaseScreen):
         sound, _ = self.DISSOLVES[name]
         d = self._plans[name]
         if self._sound_thread is not None:
-            self._sound_thread.join()  # started at the intro's start: long done
-            if self.audio is not None and getattr(self.audio, "enabled", False):
+            # Started at the intro's start and long done; on a machine
+            # far too slow for that (two seconds more) the dissolve plays silent rather than
+            # freeze the title while the sound is still being made.
+            self._sound_thread.join(timeout=2.0)
+            if self.audio is not None and getattr(self.audio, "enabled", False) and name in self._sounds:
                 self.audio.play_samples(sound, self._sounds[name])
         img = pygame.surfarray.array3d(self._scaled(name, rect.size))
         w, h = rect.size
@@ -499,7 +510,11 @@ class IntroScreen(BaseScreen):
         if name is None:
             return None
         try:
-            return self.asset_mgr.overlay_sprite(name, self.anim)
+            # The set's own rule, as on the map: a figure replaces the tile
+            # it stands on where the set's figures are solid, and shows it
+            # through only where the set's figures do (it showed the town
+            # or castle through every figure; user 2026-12-20).
+            return self.asset_mgr.get_tile_surface(name, self.anim)
         except KeyError:
             return None
 

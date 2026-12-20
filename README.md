@@ -111,7 +111,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | Flag | Effect |
 |---|---|
 | `--autoplay` | Start in Full Autoplay. |
-| `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. |
+| `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. It stops there once in each game; `F9` then sends it in. |
 | `--autoplay-mode NAME` | `walkthrough` (default) or `discovery` (see Autoplay below). |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
 | `--c64` | Short for `--look c64`. |
@@ -122,7 +122,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from). |
 
-`NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
+For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
 
 ## Controls
 
@@ -134,7 +134,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 - **`F5`:** the notebook, kept for you in every game: the clues you have heard, by topic, the places you have found, and what you have learned of the dungeons. New entries pop up over the map, except while Walkthrough autoplay is playing.
 - **`F10`**: cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.
 
-**Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save at a death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Nothing is saved while autoplay is on.
+**Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save at a death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Autoplay never saves on its own, so a watched run leaves your save alone; `Q` still saves if you press it, and a party autoplay forms for you is written to the roster.
 
 ## Autoplay
 
@@ -148,9 +148,9 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 | Party | Walkthrough won | Discovery won |
 |---|---|---|
-| The standard party: a Thief, a Fighter, a Cleric and a Wizard | 100 (typically about 67,000 autoplay steps) | 97 (about 130,000) |
-| Random, with a sensible mix of classes and good stats | 98 (about 80,000) | 95 (about 134,000) |
-| Fully random (any race, class and stats), with at least one member who can heal | 95 (about 82,000) | 88 (about 149,000) |
+| The standard party: a Thief, a Fighter, a Cleric and a Wizard | 98 (typically about 66,000 autoplay steps) | 98 (about 134,000) |
+| Random, with a sensible mix of classes and good stats | 98 (about 78,000) | 92 (about 132,000) |
+| Fully random (any race, class and stats), with at least one member who can heal | 97 (about 79,000) | 86 (about 149,000) |
 
 Most losses are weak young parties, before level 5. Autoplay is tuned with the standard party (`scripts/reset_new_game.py` writes it to the roster). A fully random party with no healer loses more often than not.
 
@@ -180,12 +180,12 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Druids regain 2 MP per tick | The Book of Lore |
 | New characters own a Dagger and Cloth armour but must ready and wear them | C64 (LairWare readies them) |
 | Names have up to 13 letters, always in capitals | The Book of Lore (LairWare allows 12) |
-| Casters start with full MP | py-exodus choice (LairWare starts at 0) |
+| Casters start with full MP | py-exodus choice (the C64 and LairWare start at 0) |
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |
 | Wandering monsters come at the C64's chance (6 in 256 a turn) and odds, among the monsters the party's average level is ready for, measured by the original's XP values; from level 6 every type wanders | py-exodus rule (LairWare limits a weak party to Orcs, Thieves and Skeletons); a new game starts with none, as in LairWare |
 | Monster names (Brigand, Goblin, Devil and the rest) follow the C64: chosen when printed, by the party's position; a pirate ship's crew are Thieves | C64 (LairWare rolls the name when the monster appears) |
 | The dungeon's encounter and monster rolls | C64 (LairWare's dice each run one higher) |
-| Wandering monsters, dungeon encounters and monster spells roll as the C64 does, a random byte reduced to the roll's range: 6 in 256 a turn on Sosaria, 3 to 10 in 256 a step in a dungeon, and a spell 1 time in 4 | C64 |
+| Wandering monsters, dungeon encounters and monster spells roll as the C64 does, a random byte reduced to the roll's range: 6 in 256 a turn on Sosaria, 2 to 9 in 256 a step in a dungeon, and a spell 1 time in 4 | C64 |
 | The Time Lord and the misty writing are seen once | C64 (LairWare repeats them) |
 | The wind's roll can bring the same wind (or calm) again | C64 (LairWare always changes it) |
 | The wind and the whirlpool keep the C64's time: called once a command and about 8 times a second while waiting (the wind rolls every 9th call, the whirlpool moves every 4th; no wind in fights); an idle party passes after about 4.7 s, 17 s in a dungeon | C64 (LairWare's wind rolls about a third as often) |

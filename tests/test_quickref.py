@@ -158,14 +158,14 @@ def _combat(asset_mgr):
 def test_combat_flags_match_real_key_presses(pygame_setup, asset_mgr):
     """Each letter pressed in a real fight: a combat command answers (a
     line, a prompt, Ztats or the next member's turn); any other letter
-    does nothing at all."""
+    gets NOT USABLE CMD! (C64 $8157) and nothing else."""
     for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         cs = _combat(asset_mgr)
         before = list(cs.text_log.history)
         member = cs.arena.active_party_member_idx
         _key(cs, getattr(pygame, f"K_{ch.lower()}"), ch.lower())
         acted = (
-            cs.text_log.history != before
+            cs.text_log.history not in (before, before + ["NOT USABLE CMD!"])
             or cs.text_log.is_waiting_for_input
             or cs.stats_panel.inspect_index is not None
             or cs.arena.active_party_member_idx != member

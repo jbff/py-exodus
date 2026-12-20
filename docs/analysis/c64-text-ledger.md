@@ -59,6 +59,7 @@ C64 addresses are in the `ULT3`/`SUBS` binary unless a file is named (`SHNE`, `E
 | (none) | `Cannonball barrage!`, `Pirate cannonfire hits X (-n).` | `PLR-n-HIT!` per member hit | resolver.py |
 | (none) | `Last One!` (a thrown dagger) | dropped | arena.py |
 | `INVALID MOVE!` $808A | `X is blocked by terrain.` / `by an ally.` / `by Orc.` | `INVALID MOVE!` | arena.py |
+| `NOT USABLE CMD!` $8157 | (nothing: only the beep) | `NOT USABLE CMD!`, the WHAT? beep, the member keeps the turn (1.0.1) | combat_screen.py |
 | `North` ... $803C | `X moves north.` | `North` / `South` / `East` / `West` | arena.py |
 | ` ATTACK / DIR-` $8188 | `Direction? (N,S,E,W):` | `DAGGER ATTACK DIR-` (the readied weapon's name) | combat_screen.py `_prompt_attack` |
 | `NEGATE TIME!` $8110, `NONE LEFT!` | `Stop time with a powder!`, `None!` | `NEGATE TIME!`, `NEGATE TIME!` / `NONE LEFT!` | combat_screen.py |
@@ -119,6 +120,8 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 | whirlpool $7572, $7652, $76BB | `A huge swirling Whirlpool engulfs you ...` (4 lines) | the C64's three, reflowed | overworld.py `ENGULF_LINES` |
 | `INVALID MOVE!` $51F5 | `The ship is becalmed!`, `Headwinds block thy ship!` | `INVALID MOVE!` (LairWare NoGo) | overworld.py |
 | `INVALID MOVE!` $51F5 (force field, $713C-$7178) | `FORCE FIELD!` | `INVALID MOVE!` (2026-12-04) | world/tile_effects.py |
+| `INVALID MOVE!` $51F5 (any refused step) | (nothing: only the buzz) | `INVALID MOVE!` on the surface and in towns (1.0.1) | overworld.py, town.py |
+| `INVALID MOVE!` $51F5 (a step onto a monster, $5111-$5122 with $70E1) | the step was taken and the fight began on the party's tile | refused, the turn used; the monster attacks from its own tile and its chest lands there (1.0.1) | overworld.py |
 | `STARVING!` $748B, `POISON!` $73E6 (AgeChars) | (nothing: the hit sound and the HP only) | C64, one line for each member hit, every tick the hunger or the poison bites, on every screen the turn passes (2026-12-05); the gremlins' own `STARVING!` unchanged | entities/party.py `age_chars`; overworld.py, town.py, dungeon_screen.py, combat/arena.py |
 | wind display $4CC0-$4D18 | `Wind CALM`, `Wind NORTH` (sky strip) | `CALM WINDS`, `NORTH WIND` | overworld.py |
 | (none) | `Entering Sosaria!`, `The wind is calm.` / `North wind.` | dropped | overworld.py |
@@ -136,6 +139,9 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 |-----|-----|-----|-------|
 | `Advance` $8C01, `Turn right` $8C76, `Turn left` $8CA2 | `Moved forward.`, `Turned right, now facing EAST.` | C64 | world/dungeon.py |
 | `INVALID MOVE!` $8CCD | `Blocked! You bump into a wall.` | C64 | world/dungeon.py |
+| `IT'S DARK!` $8B3D | (nothing) | `IT'S DARK!` at each command wait while no torch burns (LairWare message 150, UltimaDngn.c:102-105; 1.0.1) | dungeon_screen.py |
+| `Retreat` $8C3B | `Advance` | `Retreat` for a backward step (1.0.1) | world/dungeon.py |
+| `Advance` / `Retreat`, then `INVALID MOVE!` ($8C01, $8C3B, $8CCD) | `INVALID MOVE!` alone | the step's word first, before a wall's refusal, a trap or anything else the step meets (1.0.1) | world/dungeon.py `DungeonEvent.word` |
 | `INVALID CMD!` $8CE7 | `No ladder up here!`, `No ladder down here!` | C64 | world/dungeon.py |
 | `Klimb` $8D46, `Descend` $8D1B | `Climbed up to level N.`, `Climbed down to level N.` | C64 | world/dungeon.py |
 | `MISTY WRITING:` $8E5E | `Misty Writings: X` | `MISTY WRITING:` / the line | world/dungeon.py |
@@ -157,7 +163,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 
 ## Shops
 
-The shops follow the C64's flow and say only the C64's words (SHP0-SHP7; words 2026-12-02, flow 2026-12-09: "no gdx special addition text"), with LairWare's prices and rules. The Java dialogs' extra steps and lines are gone (listed under "Dropped" below). The Java shop and owner names are gone from the data (data/shops.json keeps town, stand, prices and stock): the C64 names the shop kind only. Long lists go three to a line (the C64 paged them; Dawn's fourteen weapons fit the panel's eight rows only packed). The keys are the C64's: `K`/`T`/`P`/`G` at the guild, `1`-`4` at the healer, the list letters at the weapon and armour shops.
+The shops follow the C64's flow and say only the C64's words (SHP0-SHP7; words 2026-12-02, flow 2026-12-09: "no gdx special addition text"), with LairWare's prices and rules. The Java dialogs' extra steps and lines are gone (listed under "Dropped" below). The Java shop and owner names are gone from the data (data/shops.json keeps town, stand, prices and stock): the C64 names the shop kind only. Long lists go one entry to a row, a page at a time, a key at "(more)" between pages, as the C64 paged them (2026-12-19; until then they were packed three to a line). The keys are the C64's: `K`/`T`/`P`/`G` at the guild, `1`-`4` at the healer, the list letters at the weapon and armour shops.
 
 The flow, shop by shop:
 
@@ -237,5 +243,7 @@ Dropped 2026-12-09 (the Java dialogs' own lines, no C64 twin): the openers `May 
 - The Ztats window, the party panel, the roster and the creator are our own screens and keep their own words. Their gear names are the C64's in title case ("Bow · Leather", "2-H Sword", user 2026-12-09); the messages keep the C64's capitals ("BOW READY").
 
 ## The message panel
+
+**Changed 2026-12-19 (user):** the log wraps at the C64's sixteen columns at the same text size (half the panel's width, 260px, in the Barlow font), so the right half stays empty; the whirlpool and Time Lord texts keep the C64's own rows; the whirlpool's three passages wait for a key at "(more)"; the Ready, Wear and shop lists go one entry to a row, a page at a time. The widths and row counts below are from before that.
 
 The window grows from 960x600 to 960x720 (`BASE_HEIGHT` 200 to 240). The map stays 528x528; the panel under it grows from 528x72 (3 rows) to 528x192 (8 rows at the same font size, 18). Lines now wrap to the panel's pixel width (520px) instead of 64 characters, since the C64's capitals ran past the edge (the whirlpool's first line was cut off). The longest messages meant to be read together, measured: the whirlpool's three texts 5 rows, a group spell killing eight 9 rows with the spell's name (11 with the `CAST SPELL!` and prompt echoes), the full Ready list 6 rows with its prompts, a chest with its trap and find 4 rows, the Time Lord 2. The roster and the creator are letterboxed at 960x600 inside the taller window; every `--tiles` set gets the same 8 rows.

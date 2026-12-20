@@ -7,6 +7,8 @@ from itertools import product
 import pygame
 import pytest
 
+from py_exodus.c64_text import ITS_DARK
+
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import TORCH_TURNS, ArmorType, Direction, Profession, Status, Transport, WeaponType
 from py_exodus.hands.eyes import SOMETHING, look
@@ -663,7 +665,7 @@ def test_the_log_lines_are_read(play, tile, map_id, keys):
     lines = said(play, *keys)
     text = SAYS[tile]
     assert any(line and text.startswith(line) for line in lines)  # its first line, as the log breaks it
-    assert text.replace(" ", "") in "".join(lines).replace(" ", "")
+    assert "".join(text.split()) in "".join("".join(lines).split())
     if tile == DungeonTile.MISTY_WRITINGS:
         assert screen.dungeon_map.level_texts[screen.state.z] in lines
     if tile == DungeonTile.WIND_TRAP:
@@ -698,7 +700,7 @@ def test_nothing_is_said_without_an_earlier_picture(play):
     assert s.said == () and s.heard == len(play.screen.text_log.history)
     assert look(play.sm, s.heard).said == ()
     press(play.sm, "space")
-    assert look(play.sm, s.heard).said == ("Pass",)
+    assert look(play.sm, s.heard).said == ("Pass", ITS_DARK)  # no torch burns
 
 
 # --- looking is free -----------------------------------------------------------

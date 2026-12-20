@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
-from py_exodus import debug
+from py_exodus import c64_text, debug
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
@@ -32,6 +32,7 @@ from py_exodus.screens.final import (
 from py_exodus.screens.vendor_dialog import start_vendor_dialog
 from py_exodus import special_commands
 from py_exodus.ui.renderer import WorldRenderer, can_move_to
+from py_exodus.ui.cast_flash import CastFlash
 from py_exodus.ui.invert import invert
 from py_exodus.ui.moongate_fx import MoongateFx
 from py_exodus.ui.stats_panel import StatsPanel
@@ -125,6 +126,8 @@ class TownScreen(BaseScreen):
         self._ball_flash_left = 0.0
         # A gate's two inverted maps (HandleMoonStep, _moon_step).
         self.moongate_fx = MoongateFx(self)
+        # A spell's flash: the view inverted under its sound (ui.cast_flash).
+        self.cast_flash = CastFlash(self)
         # Peer Gem (P) view state (see gem_view).
         self.gem_view_active = False
         # The C64 main loop's key wait (realtime.CommandWait): ~121 ms
@@ -291,6 +294,11 @@ class TownScreen(BaseScreen):
             if not realtime.autoplay_on(self):
                 return
             self.moongate_fx.flush()
+        # Keys wait for a spell's flash too (Flashriek is synchronous).
+        if self.cast_flash.holding:
+            if not realtime.autoplay_on(self):
+                return
+            self.cast_flash.flush()
 
         # The gem view owns all input; any key closes it and restores the
         # timer with no turn passing.
@@ -400,6 +408,12 @@ class TownScreen(BaseScreen):
         elif event.key == pygame.K_v:
             if self.audio is not None:
                 self.audio.enabled = not self.audio.enabled
+                # The song stops and comes back with the sound, as on the
+                # surface (it played on, and followed the party out).
+                if self.audio.enabled:
+                    self._play_town_music()
+                else:
+                    self.audio.stop_music()
                 self.text_log.add_message("Volume ON!" if self.audio.enabled else "Volume OFF!")
             # V consumes a turn.
             self._consume_pass_turn()
@@ -431,6 +445,8 @@ class TownScreen(BaseScreen):
         mark = getattr(self, "_letter_turn", None)
         if mark is None or self.text_log.is_waiting_for_input:
             return
+        if self.cast_flash.holding:
+            return  # a spell's flash: the turn comes when it ends
         if self.stats_panel.inspect_index is not None:
             return  # Ztats is up: the turn waits for the key that closes it
         self._letter_turn = None
@@ -537,12 +553,11 @@ class TownScreen(BaseScreen):
             # fires in ANY context, so the town-blocked energy-field entry
             # strikes too (british/exodus/death carry energy cells); a wipe
             # routes through check_party_death like _finish_turn.
+            # Every refused step says so (C64 $51F5, LairWare NoGo): a wall
+            # or a townsperson as much as a force field.
+            self.text_log.add_message(c64_text.INVALID_MOVE)
             try:
-                tile_effects.apply_force_field_strike(
-                    self.party,
-                    self.game_map.get_tile(nx, ny),
-                    self.text_log.add_message,
-                )
+                tile_effects.apply_force_field_strike(self.party, self.game_map.get_tile(nx, ny))
             except PartyDeathException:
                 pass
             if self.check_party_death():
@@ -881,7 +896,8 @@ class TownScreen(BaseScreen):
     def _prompt_talk(self) -> None:
         def _on_member(m_str: str) -> None:
             s = m_str.strip()
-            if not s or not s.isdigit():
+            # An ASCII digit: "²" is a digit to str.isdigit and not to int.
+            if not (s.isascii() and s.isdigit()):
                 self.text_log.add_message("NO SUCH PLAYER!")
                 return
             idx = int(s) - 1
@@ -1154,7 +1170,8 @@ class TownScreen(BaseScreen):
                     self.text_log.add_message(line)
             except PartyDeathException:
                 pass
-            self.check_party_death()
+            if self.check_party_death():
+                return  # the trap ended the game: no turn follows
             self._finish_turn(None)  # no standing effect (LW ValidDir)
 
         self.text_log.add_message("GET CHEST!")  # C64 $5AB4
@@ -1185,7 +1202,13 @@ class TownScreen(BaseScreen):
             # The town tile under the avatar (APPAR UNEM opens the chest
             # there); party.x/y still hold the overworld entrance.
             position=(self.avatar_x, self.avatar_y),
+            flash=self._cast_flash,
         )
+
+    def _cast_flash(self, sounds: list[str], then: Callable[[], None]) -> None:
+        """The view inverted under the spell's sound; its line and view,
+        and then the command's turn, when it ends."""
+        self.cast_flash.start(sounds, then, self._settle_letter_turn)
 
     def _show_vieda_view(self) -> None:
         """USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): VIEDA renders the
@@ -1397,6 +1420,7 @@ class TownScreen(BaseScreen):
 
     def update(self, dt: float) -> None:
         self.moongate_fx.advance(dt)
+        self.cast_flash.advance(dt)
         self._main_loop_polls(dt)
         if self.ball_flash is not None:
             self._ball_flash_left -= dt
@@ -1423,6 +1447,7 @@ class TownScreen(BaseScreen):
             and not self.is_finished
             and self.party.is_anyone_alive()
             and not (self.moongate_fx.playing and not realtime.autoplay_on(self))
+            and not self.cast_flash.holding  # nor a spell's flash
         )
         if not waiting:
             self._wait.reset()
@@ -1465,7 +1490,7 @@ class TownScreen(BaseScreen):
                     monsters=self.creatures,
                 )
             self._render_ball(temp_v)
-            if self.moongate_fx.inverted:
+            if self.moongate_fx.inverted or self.cast_flash.playing:
                 invert(temp_v)
             scaled_v = pygame.transform.scale(temp_v, (v_size, v_size))
             surface.blit(scaled_v, (0, 0))
@@ -1496,7 +1521,7 @@ class TownScreen(BaseScreen):
                     monsters=self.creatures,
                 )
             self._render_ball(surface)
-            if self.moongate_fx.inverted:
+            if self.moongate_fx.inverted or self.cast_flash.playing:
                 invert(surface.subsurface(pygame.Rect(0, 0, 176, 176)))
 
             self._render_stats_panel(

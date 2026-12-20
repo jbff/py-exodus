@@ -256,6 +256,7 @@ def test_vieda_in_a_dungeon_shows_the_map_and_charges_its_mp():
     scr.text_log.handle_char("2")
     assert "CLERIC SPELL-" in scr.text_log.current_prompt
     scr.text_log.handle_char("L")
+    scr.cast_flash.flush()  # the cast's flash ends (its sound is waited for)
     assert "NOT HERE!" not in "\n".join(scr.text_log.history)
     assert scr.gem_view_active is True
     assert cleric.mp == 60 - Spell.VIEDA.cost

@@ -299,8 +299,9 @@ def test_combat_screen_f_key_is_dead(asset_mgr, conflict_map, monkeypatch):
     )
     before = list(combat.text_log.history)
     combat.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_f))
-    # The unknown key performs no action and leaves no residue.
-    assert combat.text_log.history == before
+    # The unknown key performs no action: the C64's line ($8157) and the
+    # same member's turn.
+    assert combat.text_log.history == before + ["NOT USABLE CMD!"]
     assert not combat.text_log.is_waiting_for_input
 
 

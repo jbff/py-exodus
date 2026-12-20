@@ -9,6 +9,18 @@ from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import Profession, Race, Sex, Spell
 from py_exodus.entities.character import Character
 
+#: Canonical autoplay party: (name, sex, race, profession, str, dex, int, wis).
+# The one party autoplay is tested and tuned with (README), shared with
+# scripts/reset_new_game.py so batches and live runs start alike. 50 points
+# each, LairWare's creation budget (UltimaMacIF.c:2373); the batches used
+# 60-point characters until 2026-11-22.
+PARTY_SETUP = (
+    ("KUMPEL", "F", "ELF", "THIEF", 15, 25, 5, 5),
+    ("BUMBLEBEE", "O", "DWARF", "FIGHTER", 25, 15, 5, 5),
+    ("GURL", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
+    ("CUBICAIR", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
+)
+
 TOTAL_POINTS = 50
 MIN_STAT = 5
 MAX_STAT = 25
@@ -174,15 +186,13 @@ def generate_random_party(
             gold=150,
             roster_slot=i + 1,
         )
-        c.give_starting_kit()
+        c.start_out()
         roster.append(c)
     return roster
 
 
 def generate_standard_party() -> list[Character]:
     """Build the canonical Level 1 starter party (Thief/Fighter/Cleric/Wizard)."""
-    from py_exodus.autoplay.batch import PARTY_SETUP
-
     roster: list[Character] = []
     for slot, (name, sex, race, prof, st, dx, it, ws) in enumerate(PARTY_SETUP, start=1):
         c = Character(
@@ -197,7 +207,7 @@ def generate_standard_party() -> list[Character]:
             gold=150,
             roster_slot=slot,
         )
-        c.give_starting_kit()
+        c.start_out()
         roster.append(c)
     return roster
 
@@ -260,7 +270,7 @@ def generate_truly_random_party(rng: random.Random) -> list[Character]:
             gold=150,
             roster_slot=slot,
         )
-        c.give_starting_kit()
+        c.start_out()
         roster.append(c)
     return roster
 
@@ -310,7 +320,10 @@ def install_new_party(
     number_roster(roster, {c.roster_slot for c in members})
 
     def free_slot() -> int:
-        used = {c.roster_slot for c in roster}
+        # No record's slot and no old member's: a member whose record is
+        # missing keeps its slot, and a record given that slot would be
+        # taken for it and overwritten (RosterScreen._free_slot).
+        used = {c.roster_slot for c in roster} | {c.roster_slot for c in members}
         return next(s for s in range(1, ROSTER_SLOTS * 3 + 1) if s not in used)
 
     homeless = [
