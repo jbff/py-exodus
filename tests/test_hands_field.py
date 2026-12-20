@@ -354,6 +354,20 @@ def test_no_rest_passes_a_turn_in_a_shots_reach(play, full, job, end):
     assert run(play, ordered(full, Order(job, "heal_mp", None, 20))) == (end, [])
 
 
+@pytest.mark.parametrize("need, status", [("hp", Status.GOOD), ("cured", Status.POISONED), ("alive", Status.DEAD)])
+def test_no_spell_is_cast_in_a_shots_reach(play, full, need, status):
+    """A cast is a turn where the party stands, as a pass is: none in a
+    shot's reach, whoever lacks it (seeds 78 and 96: a heal cast there, and
+    the next shot killed)."""
+    magic_of(play, CLERIC, 99)
+    monsters(play, ("pirate", 52, 38))  # everyone at 1000 HP
+    hps(play, 1000, 1000, 40, 1000)
+    struck(play, Status.GOOD, Status.GOOD, status)
+    at(play, 48, 37)
+    assert in_reach(look(play.sm), (48, 37), full)
+    assert run(play, ordered(full, cast(need, 60))) == (Failed("in reach"), [])
+
+
 def test_a_fight_in_the_middle_of_a_rest(play, full):
     fed(play)
     magic_of(play, CLERIC, 5)

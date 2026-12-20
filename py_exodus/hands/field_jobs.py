@@ -69,7 +69,8 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
     """Nobody lacks ``order.need``. The worst off comes first, of those there
     is magic for. Ashes are past a raising. With the magic in hand spent on
     it, the order is done: the planner looks again (a rest for the magic, or
-    another way). With none to spend at all, it fails."""
+    another way). With none to spend at all, it fails. A cast is a turn where
+    the party stands: none in a shot's reach (``shot_at``)."""
     if order.need not in SPELLS:
         return Failed("not built")
     members = dict(enumerate(sight.members, 1))
@@ -90,7 +91,7 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
     caster = _caster(sight, spell)
     book = (("cast:discipline", "c"),) if len(members[caster].books) > 1 else ()
     asked = ("cast:member", str(caster)), *book, ("cast:letter", spell.letter), ("cast:target", str(who))
-    return fed_first(order, sight) or attempt(order, Do("c", asked, trials[who, spell]))
+    return shot_at(sight, chart) or fed_first(order, sight) or attempt(order, Do("c", asked, trials[who, spell]))
 
 
 def _caster(sight: Sight, spell: Prayer) -> int | None:
@@ -103,14 +104,21 @@ def rest(order: Order, sight: Sight, chart: Chart) -> Next:
     """Outside: out of a town or a dungeon first, as the game ages the party
     at every turn on Sosaria and only at every 4th anywhere else; but for
     ``CHEST_WAIT``, taken where the party stands below ground. Never a turn
-    passed in a shot's reach: the shooters close in at every turn, and
-    never leave."""
-    if sight.place == "surface" and in_reach(sight, (sight.x, sight.y), chart):
-        return Failed("in reach")
+    passed in a shot's reach (``shot_at``)."""
+    shot = shot_at(sight, chart)
+    if shot:
+        return shot
     end = _rest(order, sight)
     if isinstance(end, Do) and sight.place == "dungeon" and order.need != CHEST_WAIT:
         return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
     return Walk(sight.map_id, chart.ways_out()) if isinstance(end, Do) and sight.place == "town" else end
+
+
+def shot_at(sight: Sight, chart: Chart) -> Failed | None:
+    """A turn taken where the party stands, a pass or a cast, is never taken
+    in a shot's reach: the shooters close in at every turn, and never leave.
+    The tree's ways that take one pack ``out_of_reach``: the party steps out first."""
+    return Failed("in reach") if sight.place == "surface" and in_reach(sight, (sight.x, sight.y), chart) else None
 
 
 def rest_in(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -258,9 +266,11 @@ def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
 
 def shots_on_the_way(sight: Sight, chart: Chart, goals: set[Square], fire: frozenset[Square]) -> int:
     """What the shots on the cheapest way over Sosaria to one of ``goals``
-    may cost the living (fire.toll), as the hands would walk it; 0 with no
-    way, or nothing in sight that fires. ``fire``: ``under_fire(sight,
-    chart)``, worked out once for all the walks from where the party stands."""
+    may cost the living (fire.toll), as the hands would walk it. ``fire``:
+    ``under_fire(sight, chart)``, worked out once for all the walks from
+    where the party stands. 0 with no way, or with no square in sight under
+    fire: no shooter in sight, nor water behind a forest. Else every square
+    of the way is judged, those out of sight by the map."""
     if sight.place != "surface" or not fire:
         return 0
     route = _way(sight, chart, goals, fire=fire)

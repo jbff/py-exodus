@@ -309,7 +309,8 @@ def test_who_raises_the_dead_has_food_for_them(t):
     sharing itself is a part of the raising."""
     for way in t.needs["alive"].ways:
         first, *others = t.ways[way].pack
-        assert first.need in ("gold", "raise_mp") and others == [Ask("rations")], way
+        assert first.need in ("gold", "raise_mp") and others[0] == Ask("rations"), way
+        assert others[1:] == ([Ask("out_of_reach")] if t.ways[way].does == "cast" else []), way
     assert t.needs["rations"].test == Test("rations", 4 * t.ways["rest"].pack[-1].at_least)  # what a rest wants for each
 
 
@@ -449,6 +450,14 @@ def test_resting_wants_no_poison_and_some_food(t):
     assert t.ways["rest"].pack == (Ask("cured"), Ask("out_of_reach"), Ask("food", t.starving, "living"))
     assert t.ways["rest_heal"].pack == t.ways["rest"].pack
     assert t.needs["out_of_reach"].ways == ("step_out",)
+
+
+def test_no_spell_is_cast_in_a_shots_reach(t):
+    """A cast outside a fight is a turn where the party stands, as a rest
+    is: the party steps out of every shot's reach first (seeds 78 and 96)."""
+    casts = [w for w in t.ways.values() if w.does == "cast"]
+    assert {w.id for w in casts} == {"cast_heal", "cast_cure", "cast_raise"}
+    assert all(w.pack[-1] == Ask("out_of_reach") for w in casts)
 
 
 def test_no_way_is_left_out(t):

@@ -262,7 +262,7 @@
   "cast_heal": {
    "label": "Casting healing spells", "does": "cast", "cost": "cast_heal",
    "needs": [["can_heal"]],
-   "pack": [["heal_mp"]],
+   "pack": [["heal_mp"], ["out_of_reach"]],
    "yields": ["hp"]
   },
   "rest": {
@@ -307,7 +307,7 @@
   "cast_cure": {
    "label": "Casting a cure", "does": "cast", "cost": "cast",
    "needs": [["can_cure"]],
-   "pack": [["cure_mp"]],
+   "pack": [["cure_mp"], ["out_of_reach"]],
    "yields": ["cured"]
   },
   "pay_cure": {
@@ -318,7 +318,7 @@
   "cast_raise": {
    "label": "Casting a resurrection", "does": "cast", "cost": "cast",
    "needs": [["can_raise"], ["body"]],
-   "pack": [["raise_mp"], ["rations"]],
+   "pack": [["raise_mp"], ["rations"], ["out_of_reach"]],
    "yields": ["alive"]
   },
   "pay_raise": {
