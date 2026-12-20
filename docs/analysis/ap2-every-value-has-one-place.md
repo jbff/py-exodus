@@ -20,7 +20,9 @@
 | The grocer's bill: what is short and what is used up till it is bought, by the piece | `entities/upkeep.bill`; what is used up is the cost table's (quest/costs), which the planner puts in the view as it looks | quest/planner (the price of a way that buys), quest/view (stranded) |
 | How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, hands/shops |
 | How fast the party eats: the turns a ration lasts on Sosaria (10 tenths, one a turn), and off Sosaria only every 4th turn counts | `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` | entities/party (age_chars), entities/upkeep (`rations_eaten`: what an outing's steps eat), quest/sim |
-| How fast the party heals at rest: a point of HP every 10th turn of aging (magic: one a turn) | `entities/party.HEAL_EVERY` | entities/party (age_chars), quest/view (`rest_turns`: a rest's length, and so its food), quest/sim |
+| How fast the party heals at rest: a point of HP every 10th turn of aging | `entities/party.HEAL_EVERY` | entities/party (age_chars), quest/view (`rest_turns`: a rest's length, and so its food, budget and planner cost), quest/sim |
+| What one member lacks of a bar of their own ("this member has the food"): each eats and starves on what they hold | `entities/upkeep.lacking` | quest/view (`gap`, summed by `shortfall`), hands/town_jobs (the grocer buys it for each who is short) |
+| Magic a member regains a turn of aging: two for a Druid, one for the rest | `entities/party.mana_a_tick` | entities/party (age_chars), quest/from_game (`Member.mp_a_turn`), quest/view (`rest_turns`) |
 | The food an outing packs: what its steps eat, and for a trip into a place the starving line too | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.json; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
 | The near-death line | quest_tree.json "near_death" | the tree's bars, scripts/watch_ap2 |

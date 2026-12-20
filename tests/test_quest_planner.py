@@ -227,7 +227,7 @@ def test_a_waiting_errands_gold_is_not_spent_by_another(t, c, full):
         "pay_heal": replace(t.ways["pay_heal"], cost="ambrosia"),  # the dearer way
     }
     p = Planner(replace(t, ways={**t.ways, **more}), costing(c, town=1000, ambrosia=9000))
-    v = replace(hurt_by_a_fountain(), at=Spot(0, 49, 34), gold=460, keys=0)
+    v = replace(hurt_by_a_fountain(1), at=Spot(0, 49, 34), gold=460, keys=0)
     book = fill.everything()
     for s in book.spots("fountain:heal"):
         book.cross_off("fountain:heal", s)
@@ -628,7 +628,7 @@ def test_a_chest_in_sight_is_gold_before_a_hunt(t, c, level):
 @pytest.mark.parametrize(
     "food, heals, first, then",
     (
-        (40, True, ("cast_cure", "cast_heal"), "rest_heal"),
+        (40, True, ("cast_cure", "cast_heal"), "rest"),  # for the magic of a heal: ten turns, where a rest to heal is thousands
         (0, True, ("cast_cure", "cast_heal"), "hunt_hurt"),
         (40, False, ("cast_cure",), "rest_heal"),  # no class of the game, but it is not stranded
     ),
@@ -720,11 +720,13 @@ def test_a_cast_that_fails_leaves_something_to_do(t, c, walkthrough, cures, leve
 
 @pytest.mark.parametrize("level", (MARK_LEVEL, TOP_LEVEL))
 def test_a_party_near_death_heals_before_it_hunts(t, c, level):
-    """It hunted for the healer's 200 at 1 HP, as that was 11 steps cheaper."""
+    """It hunted for the healer's 200 at 1 HP, as that was 11 steps cheaper.
+    A rest for the Cleric's magic, to cast, is far shorter than a rest to heal."""
     v = near_death(level, food=40, gold=10)
     for hurt in (v, replace(v, members=(v.members[0], *(replace(m, hp=m.max_hp) for m in v.members[1:])))):
         p = Planner(t, c)
-        assert p.now(hurt, no_fountains()).way == "rest_heal" and p.errands[-1].emergency == "dying"
+        assert p.now(hurt, no_fountains()).way == "rest" and ways(p)[-2:] == ["cast_heal", "rest"]
+        assert p.errands[-1].emergency == "dying"
 
 
 def scratched(hp, mp, gold=0):
@@ -771,6 +773,7 @@ def test_a_rest_outside_or_in_a_town(t, c):
     party chooses to walk out and rest; if that has failed, a rest where it
     is stays open. On Sosaria there is no town rest where it stands."""
     v, book, hp = near_death(5, food=40, gold=10), no_fountains(), Ask("hp", t.fit, "living")
+    v = replace(v, members=(replace(v.members[0], can_heal=False), *v.members[1:]))  # no casting
     p = Planner(t, c)
     assert p.now(v, book).way == "rest_heal" and p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0, None) is None
     town = replace(v, at=book.spots("healer")[0])
@@ -830,16 +833,22 @@ def test_with_no_way_to_its_food_a_rest_eats_what_there_is(t, c):
 
 @pytest.mark.parametrize("hurt", (1, 2, 3, 4))
 def test_the_healer_is_one_visit_and_a_fee_for_each(t, c, hurt):
-    """Two members hurt were two visits and one fee. The party still sets out
-    with one fee: whoever is worst off need not wait for the others'."""
+    """Two members hurt were two visits and one fee. It sets out with the fee
+    of everyone it heals: with one, the hands paid for one and failed, "no
+    gold", at the next (seed 0, round 3b: 400 gold gone, the dead never
+    raised)."""
     v = near_death(TOP_LEVEL, food=40, gold=FEE, dead=())  # but not so near that it is an emergency
     v = replace(v, members=tuple(replace(m, hp=m.max_hp // 2 if i < hurt else m.max_hp) for i, m in enumerate(v.members)))
     p, book = Planner(t, c), no_fountains()
     p.now(v, book)
     plan = p._plan(t.ways["pay_heal"], Ask("hp", t.fit, "living"), frozenset(), FEE, None)
     visit = min(c.travel(v.at, s) for s in book.spots("healer")) + c.do("town", TOP_LEVEL)
-    assert plan.cost == visit + c.gold_steps(FEE * hurt, TOP_LEVEL)
-    assert (plan.shop, plan.gold) == ([], FEE)
+    assert plan.gold == FEE * hurt
+    if hurt == 1:
+        assert plan.cost == visit + c.gold_steps(FEE, TOP_LEVEL) and plan.shop == []
+    else:  # the gold for the others first
+        assert [a for a, _ in plan.shop] == [Ask("gold", FEE * hurt)]
+        assert plan.cost == visit + c.gold_steps(FEE * hurt, TOP_LEVEL) + plan.shop[0][1].cost
 
 
 def no_fountains(book=None):
@@ -899,16 +908,17 @@ def test_a_party_with_nothing_left_to_find_out_has_the_last_resort(t, c):
 # --- failing --------------------------------------------------------------------
 
 
-def hurt_by_a_fountain():
-    """On the way to the Mark of Fire, four steps from a fountain."""
-    v = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, at=Spot(FIRE, 13, 9, 1))
+def hurt_by_a_fountain(hurt=4):
+    """On the way to the Mark of Fire, four steps from a fountain; ``hurt``
+    of them at 90 HP. One hurt: a healer's visit is one fee (each head pays)."""
+    v = grown(marks=("kings", "force", "snake"), hp=(90,) * hurt + (150,) * (4 - hurt), at=Spot(FIRE, 13, 9, 1))
     return replace(everyone(v, exotics=True), cards=frozenset(CARDS))
 
 
 def test_a_failed_way_is_set_aside_until_something_changes(t, c):
     """Ten times the estimate: the fountain is 4 steps off, and takes what
     the cost table says a fountain takes."""
-    v = hurt_by_a_fountain()
+    v = hurt_by_a_fountain(1)
     aside = ASIDE_TIMES * (4 + c.do("fountain", v.members[0].level))
 
     def after(view=v, steps=0, learned=None):
@@ -1122,7 +1132,7 @@ def test_a_waiting_way_that_closed_is_not_offered_again_on_the_spot(t, c, full, 
     for kind in ("town", "rod:fire", "healer", "guild", "pub"):
         book.add(kind, full.spots(kind)[0])
     p = Planner(replace(t, needs=needs, ways={**t.ways, **more}), costing(c, ambrosia=9000))
-    v = replace(hurt_by_a_fountain(), at=Spot(0, 49, 34), gold=gold, keys=0)
+    v = replace(hurt_by_a_fountain(1), at=Spot(0, 49, 34), gold=gold, keys=0)
     p.now(v, book)
     assert ways(p) == ["touch_fire", "rest_heal", first]
     v = replace(v, torches=0, keys=5)
@@ -2086,7 +2096,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
             continue
         if way.risks and sum(v.tolls.get(r, 0) for r in way.risks) >= way.brings["gold"]:
             continue  # not urgent: its risks are weighed against the gold it brings
-        pack = tuple(p.tree.packed(a, min(near, default=0), p.costs.do(way.cost, level)) for a in way.pack)
+        length = p.tree.rest_length(way, v, ask) if way.rests else p.costs.do(way.cost, level)  # a rest's: its own
+        pack = tuple(p.tree.packed(a, min(near, default=0), length) for a in way.pack)
         pack = tuple(p.tree.rested(a, v, ask) for a in pack)  # a rest's food: for what it is asked
         short = [a for a in way.needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):
@@ -2108,23 +2119,25 @@ def _work_out(p, v, book, ask, path, gold, seen):
                 break
         if found and found[-1][1] is None:
             continue
-        total = price + sum(f[1] for a, f in found if f and a in pack)
+        bar = p.tree.test_of(ask).at_least if way.each else None  # one visit, and so much for everyone it heals
+        heads = sum(m.alive and 100 * m.hp // m.max_hp < bar for m in v.members) if way.each else 1
+        total = price * heads + sum(f[1] for a, f in found if f and a in pack)
         if total > gold:
             more = Ask("gold", v.gold + total - gold)
             found.append((more, _by_hand(p, v, book, more, path | {name}, v.gold, seen)))
         if any(f is None for _, f in found):
             continue
-        brings = max(1, (way.brings or {}).get(ask.need) or p.costs.outcome(way.cost, level)[counted]) if counted else 1
+        piece = counted and not way.rests  # a rest goes on till it is met
+        brings = max(1, (way.brings or {}).get(ask.need) or p.costs.outcome(way.cost, level)[counted]) if piece else 1
         if ask.need == "gold" and total >= brings:
             continue
-        outings = max(1, math.ceil(short_of / brings)) if counted else 1
-        fee = price
-        if name.startswith("pay_heal"):  # one visit, and so much for everyone it heals
-            bar = p.tree.test_of(ask).at_least
-            heads = sum(m.alive and 100 * m.hp // m.max_hp < bar for m in v.members)
-            outings, fee = 1, price * heads  # not urgent: the gold in hand is not free
-        own = outings * (min(near, default=0) + p.costs.do(way.cost, level)) + p.costs.gold_steps(fee, level)
+        outings = max(1, math.ceil(short_of / brings)) if piece else 1
+        fee = price * heads  # not urgent: the gold in hand is not free
+        outings = 1 if way.each else outings
+        own = outings * (min(near, default=0) + length) + p.costs.gold_steps(fee, level)
         cost = own + sum(f[0] for _, f in found)
+        if cost == math.inf:
+            continue  # a rest that never meets it (view.rest_turns)
         if best is None or cost < best[0]:
             gates = sum(f[1] for a, f in found if a == Ask("learn") or a in way.needs)
             best = (cost, total + gates, name)

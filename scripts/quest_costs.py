@@ -98,12 +98,15 @@ TRAVEL = {"sea": 100, "level": 20}
 #: brings.
 ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200,
-    "rest": 40, "explore_dungeon": 300, "set_out": 400,
+    "explore_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
     "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400,
-    "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,
-    "rest_town": 160, "rest_heal_town": 640,
+    "fight": 12, "cast_heal": (32, 32, 72, 120),
 }
+#: The rests: their length, and so what they heal, is the game's (quest/tree
+#: rest_length, from quest/view rest_turns), never the table's. They keep an
+#: outcome (what may happen meanwhile), and no steps.
+RESTS = ("rest", "rest_heal", "rest_heal_town", "rest_town")
 ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items()}  # as Autoplay 2.0 makes them
 #: A chest in sight: the walk to it, at most half the screen across, and the
 #: spell or the G.
@@ -114,14 +117,9 @@ ESTIMATES |= {"open_cast": ESTIMATES["cast"] + _CHEST_WALK, "open_hand": ESTIMAT
 #: healer's magic is taken as 25, 25, 60 and 99, HP as 300, 750, 1400, 2200.
 #: cast_heal: SANCTU (10 magic, 11-30 HP) or SANCTU MANI (50, 21-100) until the
 #: magic is out; its steps are the spells and the turns, one a point, that
-#: bring the magic back. rest_heal: a SANCTU every ten turns, as the magic
-#: comes. A healer's 200 gold heals one member, a fountain all four. A rest
-#: in a town (rest_town, rest_heal_town) does what one outside does in four
-#: times the turns: off Sosaria the game ages the party only every 4th turn.
-HEALED = {
-    "cast_heal": (14, 5, 6, 6), "rest_heal": (130, 52, 28, 18), "town": (100,) * 4, "fountain": (400,) * 4,
-    "rest_heal_town": (130, 52, 28, 18),
-}
+#: bring the magic back. A healer's 200 gold heals one member, a fountain all
+#: four. A rest heals all it is asked for (RESTS).
+HEALED = {"cast_heal": (14, 5, 6, 6), "town": (100,) * 4, "fountain": (400,) * 4}
 #: The hunt's outing at levels 1-4, its one home, in the table the planner
 #: reads and in the record (``--apply``) alike: the steps
 #: from a hunt's start to its first fight, the walk there taken off, the
@@ -151,10 +149,9 @@ HUNT_FIRST_FIGHT = {"steps": 48, "n": 2173}
 #: paper too, for every key here. ``rate``: the hunt's gold a thousand
 #: steps, all its gold over all its steps; it is the band's
 #: ``gold_per_1000_steps``. Fewer than MIN_SAMPLES outings and the guess
-#: stays. A rest to heal is cut at its budget (four outings), so its outing
-#: is not measured: it stays 160 turns, and what a measured rest did (579
-#: turns: 17 hundredths healed, 50 rations eaten, 7 poisoned and 27 died
-#: in 1000) is scaled to it.
+#: stays. A rest's length is the game's (RESTS): what a measured rest did
+#: (579 turns: 17 hundredths healed, 50 rations eaten, 7 poisoned and 27
+#: died in 1000) is a record here, not its length.
 #: A sale brought a mean 84 gold, but it stays at none: the View says that
 #: there is spare gear, not what it brings (see ESTIMATES). The hunt's row
 #: has no steps here: its one home is HUNT_FIRST_FIGHT (a median of the
@@ -196,7 +193,7 @@ PAPER = {
     },
     "castle": {"hurt": 500, "died": 200, "wiped": 50},
 }
-KEYS = tuple(sorted({*ESTIMATES, "sell"}))
+KEYS = tuple(sorted({*ESTIMATES, "sell", *RESTS}))
 OUTCOME_FIELDS = ("gold", "food", "hp", "exp", "poisoned", "died")
 
 
@@ -472,7 +469,7 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
                 src = {"steps": 2 * hunt["steps"], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
                 from_disc = False
             else:
-                steps = ESTIMATES[key]
+                steps = ESTIMATES.get(key, 0)  # none for a rest: it keeps no steps
                 src = {"steps": steps if isinstance(steps, int) else steps[b], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
                 from_disc = False
             entry: dict = {"steps": src["steps"], "n": n}
@@ -480,7 +477,8 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
                 entry["guess"] = True
             if from_disc:
                 entry["from"] = "discovery"
-            do.setdefault(key, {})[LABELS[b]] = entry
+            if key not in RESTS:
+                do.setdefault(key, {})[LABELS[b]] = entry
             outcome.setdefault(key, {})[LABELS[b]] = {**src["outcome"], "healed": HEALED.get(key, (0,) * 4)[b]}
             rows[(key, b)] = src
     for key in RISKY:  # poisoned and died: discovery's, in every band, as a pair
@@ -509,7 +507,7 @@ def opening(data: dict) -> dict:
     for key, row in OPENING.items():
         if row["n"] < MIN_SAMPLES:
             continue
-        if "steps" in row:  # the hunt's have one home: HUNT_FIRST_FIGHT
+        if "steps" in row and key not in RESTS:  # the hunt's have one home: HUNT_FIRST_FIGHT
             data["do"][key][label] = {"steps": row["steps"], "n": row["n"], "from": "opening"}
         fields = (*OUTCOME_FIELDS, *(("healed",) if "healed" in row else ()))
         data["outcome"][key][label] = {**data["outcome"][key][label], **{f: row[f] for f in fields}}

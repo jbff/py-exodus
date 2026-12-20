@@ -242,11 +242,11 @@ def test_the_file_holds_what_the_script_has_by_hand():
     be checked: the healing, the estimates and the game on paper's."""
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     assert data["paper"] == script.PAPER and data["note"] == script.NOTE
-    assert set(data["do"]) == set(data["outcome"]) == set(script.KEYS)
+    assert set(data["outcome"]) == set(script.KEYS) and set(data["do"]) == set(script.KEYS) - set(script.RESTS)
     for key, bands in data["outcome"].items():
         healed = script.HEALED.get(key, (0,) * 4)
         assert [bands[label]["healed"] for label in script.LABELS] == list(healed), key
-    for key in ("cast_heal", "rest_heal"):
+    for key in ("cast_heal",):
         steps = script.ESTIMATES[key]
         steps = (steps,) * 4 if isinstance(steps, int) else steps
         assert [data["do"][key][label]["steps"] for label in script.LABELS] == list(steps), key
@@ -263,11 +263,14 @@ def test_the_opening_is_a_record_not_applied():
     for key, row in script.OPENING.items():
         assert row["n"] >= script.MIN_SAMPLES, key
         hunt = {**script.HUNT_FIRST_FIGHT, "from": "ap2"}  # its one home, applied or not
-        assert measured["do"][key]["1-4"] == (hunt if key == "hunt" else {"steps": row["steps"], "n": row["n"], "from": "opening"})
+        if key in script.RESTS:  # a rest's steps are never the table's
+            assert key not in measured["do"]
+        else:
+            assert measured["do"][key]["1-4"] == (hunt if key == "hunt" else {"steps": row["steps"], "n": row["n"], "from": "opening"})
         assert all(measured["outcome"][key]["1-4"][f] == row[f] for f in script.OUTCOME_FIELDS), key
         assert measured["paper"]["opening"].get(key) == ({"hurt": row["hurt"], "died": row["died"]}
                                                          if key in script.PAPER_OPENING else None)
-        assert measured["do"][key]["5-9"] == data["do"][key]["5-9"]
+        assert key in script.RESTS or measured["do"][key]["5-9"] == data["do"][key]["5-9"]
     assert measured["do"]["cast"]["1-4"]["guess"]  # too few outings
     assert data["do"]["hunt"]["1-4"] == {**script.HUNT_FIRST_FIGHT, "from": "ap2"}
     # The gold a step earns there: all the hunts' gold over all their steps.

@@ -5,17 +5,19 @@ A ``Test`` names one measure and a bar to reach; ``measure`` says whether a
 """
 from __future__ import annotations
 
+import math
 from bisect import bisect_left
 from dataclasses import dataclass, field, replace
-from typing import Callable, NamedTuple
+from typing import Any, Callable, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Spell
+from py_exodus.combat.magic import SANCTU_HEAL
 from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.party import HEAL_EVERY
-from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, kept_for_the_dead
+from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, kept_for_the_dead, lacking
 
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
@@ -60,6 +62,7 @@ class Member:
     can_cure: bool = False
     can_raise: bool = False
     can_open: bool = False  # can cast the chest spell, APPAR UNEM, once rested
+    mp_a_turn: int = 1  # magic regained a turn of rest (entities/party mana_a_tick)
     marks: frozenset[str] = frozenset()
     exotics: bool = False
     stats_short: int = 0
@@ -310,6 +313,11 @@ def _is_member_measure(name: str) -> bool:
     return name in _MEMBER or name.startswith("mark:")
 
 
+def gap(member: Any, test: Test) -> int:
+    """What one member lacks of a per-member bar (entities/upkeep ``lacking``)."""
+    return lacking(_member_value(member, test.measure, test.at_least), test.at_least)
+
+
 def shortfall(view: View, test: Test) -> int:
     """Units still missing. For ``everyone`` and ``living`` they are summed
     over members; ``all_but_N`` leaves out the N furthest behind; ``any``
@@ -326,9 +334,7 @@ def shortfall(view: View, test: Test) -> int:
     members = view.members
     if test.who == "living":
         members = tuple(m for m in members if m.alive)
-    gaps = sorted(
-        max(0, test.at_least - _member_value(m, test.measure, test.at_least)) for m in members
-    )
+    gaps = sorted(gap(m, test) for m in members)
     if test.who == "any":
         return gaps[0] if gaps else test.at_least
     slack = WHO_SLACK[test.who]
@@ -354,22 +360,36 @@ def measure(view: View, test: Test) -> bool:
     return shortfall(view, test) == 0
 
 
-def rest_turns(view: View, test: Test) -> int:
+def rest_turns(view: View, test: Test) -> float:
     """Turns on Sosaria a rest takes till ``test`` is met, at the game's
     rates (Party.age_chars): the living heal a point of HP every
-    ``HEAL_EVERY`` turns and gain a point of magic every turn (a Druid's two
-    counted as one). Off Sosaria the turns are four times as many and eat
-    the same food. No turns, if even the longest rest would not meet it: the
-    rest is refused at once (hands/field_jobs, "no magic")."""
+    ``HEAL_EVERY`` turns and gain ``mp_a_turn`` magic every turn. Off
+    Sosaria the turns are four times as many and eat the same food. No end
+    of them, if even the longest rest would not meet it: the hands refuse
+    that rest at once (hands/field_jobs, "no magic")."""
     def rested(turns: int) -> View:
         def grown(m: Member) -> Member:
-            return replace(m, hp=min(m.max_hp, m.hp + turns // HEAL_EVERY), mp=min(m.max_mp, m.mp + turns))
+            hp, mp = m.hp + turns // HEAL_EVERY, m.mp + turns * m.mp_a_turn
+            return replace(m, hp=min(m.max_hp, hp), mp=min(m.max_mp, mp))
 
         return replace(view, members=tuple(grown(m) if m.alive else m for m in view.members))
 
     longest = max((HEAL_EVERY * m.max_hp + m.max_mp for m in view.members if m.alive), default=0)
     turns = bisect_left(range(longest + 1), True, key=lambda turns: measure(rested(turns), test))
-    return turns if turns <= longest else 0
+    return turns if turns <= longest else math.inf
+
+
+def heal_magic(view: View, test: Test) -> int:
+    """The magic a cast that heals packs for ``test``, a percent of the living's
+    HP: while a healer holds one SANCTU, what it holds (it casts what it can);
+    else the heals' that bring them there (average rolls), up to the best's cap."""
+    living = [m for m in view.members if m.alive]
+    hp = sum(max(0, -(-test.at_least * m.max_hp // 100) - m.hp) for m in living)
+    heals = max(1, math.ceil(2 * hp / sum(SANCTU_HEAL)))
+    healers = [m for m in living if m.can_heal]
+    top, now = max((m.max_mp for m in healers), default=0), max((m.mp for m in healers), default=0)
+    bar = min(heals * Spell.SANCTU.cost, top)
+    return max(Spell.SANCTU.cost, min(bar, now) if now >= Spell.SANCTU.cost else bar)
 
 
 def check(test: Test) -> None:

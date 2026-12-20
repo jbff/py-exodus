@@ -41,11 +41,17 @@ def test_travel_wraps_round_the_world():
 
 
 def test_every_cost_key_in_the_tree_has_a_row_for_every_band(table):
-    keys = {way.cost for way in tree.load().ways.values()}
-    assert {"sell", "hunt", "raid", "mark", "wait", "leave"} <= keys
-    for key in keys:
+    """A rest has an outcome and no steps: its length is the game's (quest/tree rest_length)."""
+    ways = tree.load().ways.values()
+    keys, rests = {w.cost for w in ways if not w.rests}, {w.cost for w in ways if w.rests}
+    assert {"sell", "hunt", "raid", "mark", "wait", "leave"} <= keys and rests
+    for key in keys | rests:
         for level in BANDS:
-            assert table.do(key, level) > 0, (key, level)
+            if key in rests:
+                with pytest.raises(KeyError):
+                    table.do(key, level)
+            else:
+                assert table.do(key, level) > 0, (key, level)
             out = table.outcome(key, level)
             assert set(out) == {"gold", "food", "hp", "exp", "poisoned", "died", "healed"}, (key, level)
 

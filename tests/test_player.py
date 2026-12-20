@@ -832,8 +832,8 @@ def test_a_hurt_party_heals_by_spell_before_it_hunts(assets):
         play(sm, player, 5)
         if player._now and player._now.errand.way == "hunt":
             break
-    done = ways(player)  # the rests are for the small heal's magic
+    done = ways(player)  # the rests are for the heals' magic; the last few HP may be rested for
     assert player._now.errand.way == "hunt" and done[:2] == ["ready", "cast_heal"]
-    assert set(done[1:]) == {"cast_heal", "rest"} and done[-1] == "cast_heal"
+    assert {"cast_heal", "rest"} <= set(done[1:]) <= {"cast_heal", "rest", "rest_heal"}
     assert all(100 * m.hp >= fit * m.max_hp for m in party.members)
     assert any(m.hp < m.max_hp for m in party.members)  # not all the way

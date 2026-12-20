@@ -29,6 +29,13 @@ AGE_EVERY_OFF_SOSARIA = 4
 #: A member heals a point of HP on every 10th tick of aging (``heal_count``).
 HEAL_EVERY = 10
 
+
+def mana_a_tick(profession: Profession) -> int:
+    """Magic a member regains a tick of aging, up to the class cap: two for
+    a Druid, the Book of Lore's "Druids regain two points per turn" (user
+    ruling 2026-11-25), one for every other class."""
+    return 2 if profession == Profession.DRUID else 1
+
 class PartyDeathException(Exception):
     """Raised when non-combat damage leaves every party member dead.
 
@@ -649,8 +656,7 @@ class Party:
         for m in reversed(self.members):  # LW: for (x = 3; x >= 0; x--)
             cap = m.max_mp
             if m.mp < cap:
-                gain = 2 if m.profession == Profession.DRUID else 1
-                m.mp = min(cap, m.mp + gain)
+                m.mp = min(cap, m.mp + mana_a_tick(m.profession))
             if m.is_disabled():
                 continue
             if m.food_tenths > 0:

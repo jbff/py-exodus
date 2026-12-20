@@ -503,9 +503,14 @@ def make_dungeon_screen(party: Party) -> DungeonScreen:
         ]
         for z in range(8)
     ]
-    return DungeonScreen(
+    screen = DungeonScreen(
         party=party, dungeon_map=dmap, start_x=2, start_y=2, start_z=0
     )
+    # The turn G takes rolls the game's encounter (unseeded here); a fight
+    # puts a chest on the party's tile (LairWare dungeonmech), two rolls in
+    # 256: these tests look at G alone.
+    screen.state.random_encounters_enabled = False
+    return screen
 
 
 def press_and_answer(screen: DungeonScreen, answers: list[str]) -> None:

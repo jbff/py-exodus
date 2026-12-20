@@ -13,6 +13,7 @@ from py_exodus.constants import (
     WeaponType,
 )
 from py_exodus.entities.character import MARK_SLOTS
+from py_exodus.entities.party import mana_a_tick
 from py_exodus.entities.gear import (
     SMITH_GEAR,
     SMITH_KINDS,
@@ -90,6 +91,7 @@ def _member(c: Any) -> Member:
         can_cure=_can(c, Spell.ALCORT),
         can_raise=_can(c, Spell.SURMANDUM),
         can_open=_can(c, Spell.APPAR_UNEM),
+        mp_a_turn=mana_a_tick(c.profession),
         marks=frozenset(n for n, v in zip(MARK_SLOTS, c.marks) if v),
         exotics=exotics,
         stats_short=sum(stats_short(c).values()),

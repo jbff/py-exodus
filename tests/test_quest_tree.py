@@ -353,7 +353,8 @@ def test_a_cast_asks_the_spells_real_cost(t):
         ("cast_cure", "cure_mp", Spell.ALCORT),
         ("cast_raise", "raise_mp", Spell.SURMANDUM),
     ):
-        assert t.ways[way].pack[0] == Ask(need) and t.test_of(Ask(need)) == Test(need, spell.cost, "any")
+        heals = "heals" if way == "cast_heal" else None  # its bar: the heals it is asked for (view.heal_magic)
+        assert t.ways[way].pack[0] == Ask(need, outing=heals) and t.test_of(Ask(need)) == Test(need, spell.cost, "any")
 
 
 def test_what_is_bought_is_paid_in_gold(t):

@@ -20,7 +20,7 @@ from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import bill
 from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.costs import HERE, VISIT, Costs
-from py_exodus.quest.tree import LAST_RESORT, REST, Ask, Emergency, Need, Tree, Way
+from py_exodus.quest.tree import LAST_RESORT, PER_ASK, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall, unmet, worth
 
 GOLD = "gold"
@@ -58,9 +58,8 @@ class _Look(NamedTuple):
 
     free: list[Spot | None]  # none, though it is open: the place is not known
     spot: Spot | None  # the nearest
-    steps: int  # there and done
     needs: list[Ask]  # unmet
-    items: list[Ask]  # short, but for gold; and a rest's food, short or not as it is asked
+    items: list[Ask]  # short, but for gold; and a bar sized per ask (tree.PER_ASK), short or not
     gold: list[Ask]
 
 
@@ -273,7 +272,7 @@ class Planner:
         self._aside.pop((way.id, errand.spot, False), None)  # taken up again there: no longer set aside
         test = self.tree.test_of(ask) if ask.need in self.tree.needs else None
         errand.amount = test.at_least if test else 0
-        errand.steps = self._steps(way, errand.spot)
+        errand.steps = self._steps(way, errand.spot, ask)
         errand.out = not plan.needs and not plan.shop
         errand.reserved = plan.gold  # from the start, also while its gates are seen to
         if errand.out:
@@ -353,8 +352,8 @@ class Planner:
             needs = [*learn, *filter(self._unmet, way.needs)]
             steps = self._steps(way, spot)
             pack = [self.tree.packed(a, self._travel(spot), steps - self._travel(spot)) for a in way.pack]
-            items = [a for a in pack if a.need != GOLD and (a.outing == REST or self._unmet(a))]
-            look = _Look(free, spot, steps, needs, items, [a for a in pack if a.need == GOLD])
+            items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]
+            look = _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
         self._looks[way.id] = look
         return look
 
@@ -412,9 +411,8 @@ class Planner:
         danger = urgent.off if urgent and ask.need == GOLD else None  # one that needs its gold
         if way.risks and not worth(self._view, way.risks, unmet(self._view, danger) if danger else way.brings[GOLD]):
             return None  # its risks may cost more than the gold it brings, or than the danger left unmet
-        spot, steps = look.spot, look.steps
-        if keep in look.free:
-            spot, steps = keep, self._steps(way, keep)
+        spot = keep if keep in look.free else look.spot
+        steps = self._steps(way, spot, ask)
         if way.buys:  # by the piece: as many as the party is short of, and those it uses up till then
             unit, used = self.costs.price(way.buys), self._used(way, spot)
             price = bill(way.buys, shortfall(self._view, self.tree.test_of(ask)), used)
@@ -439,7 +437,7 @@ class Planner:
             cost += plan.cost if plan else 0
             plans += [(lack, plan)] if plan else []
         needs, shop = plans[: len(look.needs)], plans[len(look.needs) :]
-        total = price + sum(plan.spends for _, plan in shop)
+        total = price * (1 if urgent else fees) + sum(plan.spends for _, plan in shop)  # by the head: every head
         gates = sum(plan.spends for _, plan in needs)
         if ask.need == GOLD and total >= brings:
             return None  # it would earn no more than it spends, round and round
@@ -473,7 +471,7 @@ class Planner:
         """What one outing brings of what is asked, and how many it takes. A
         way that brings none of it is dear, not closed."""
         need = self.tree.needs.get(ask.need)
-        if need is None or need.counted is None:
+        if need is None or need.counted is None or way.rests:  # a rest goes on till it is met
             return 1, 1
         brings = (way.brings or {}).get(need.id) or self.costs.outcome(way.cost, self._level)[need.counted]
         brings = max(1, brings)
@@ -504,14 +502,15 @@ class Planner:
     def _travel(self, spot: Spot | None) -> int:
         return self.costs.travel(self._view.at, spot) if spot else 0
 
-    def _steps(self, way: Way, spot: Spot | None) -> int:
+    def _steps(self, way: Way, spot: Spot | None, ask: Ask | None = None) -> float:
+        if way.rests:  # its own length, for what it is asked (no ask yet: none)
+            return self.tree.rest_length(way, self._view, ask) if ask else 0
         there = way.cost == VISIT and way.counter and spot and spot.map_id == self._view.at.map_id
         return self._travel(spot) + self.costs.do(HERE if there else way.cost, self._level)
 
     def _is_aside(self, way: Way, spot: Spot | None) -> bool:
         """At ``spot`` or, with none, while the party stands where it does."""
-        key = (way.id, spot or self._view.at, spot is None)
-        changes, level, gold, until = self._aside.get(key, (-1, 0, 0, 0))
+        changes, level, gold, until = self._aside.get((way.id, spot or self._view.at, spot is None), (-1, 0, 0, 0))
         same = (changes, level) == (self._book.changes, self._level)
         return same and self._view.gold < gold + ASIDE_GOLD and self._clock < until
 

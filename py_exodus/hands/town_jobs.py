@@ -6,7 +6,7 @@ from functools import partial
 
 from py_exodus.constants import MOST_FOOD
 from py_exodus.entities.gear import to_buy
-from py_exodus.entities.upkeep import kept_for_the_dead, rations_to_buy, with_spare
+from py_exodus.entities.upkeep import kept_for_the_dead, lacking, rations_to_buy, with_spare
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -25,14 +25,18 @@ def buy(order: Order, sight: Sight, chart: Chart) -> Next:
 
 
 def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
-    """The party holds ``order.amount`` for each of the living, or each has
-    it: the planner sets how much, from the gold it may spend. A ration
-    costs one gold. It only buys: what it bought is in one pack, and sharing
-    it out is a way of the planner's (share_food)."""
-    wanted = order.amount * len(sight.living)
-    if all(m.food >= order.amount for m in sight.living.values()) or sum(m.food for m in sight.members) >= wanted:
+    """Each of the living holds ``order.amount``, as the planner measures it
+    (entities/upkeep ``lacking``): the planner sets how much, from the gold it may
+    spend. Who is short buys what they lack and a spare ration, through
+    themselves (a ration costs one gold); the dead cannot trade."""
+    short = {i: lack for i, m in sight.living.items() if (lack := lacking(m.food, order.amount))}
+    if not short:
         return Done()
-    return _visit_grocer(order, sight, chart, wanted) if _gold(sight) else Failed("no gold")
+    if not _gold(sight):
+        return Failed("no gold")
+    who = min(short, key=lambda i: sight.living[i].food)  # the hungriest first
+    rations = min(rations_to_buy(short[who], 0, 1), _gold(sight))  # and a spare: they eat on
+    return visit(order, sight, chart, who, rations, (("shop:rations", str(rations)),), f"{rations} food for {who}")
 
 
 def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:

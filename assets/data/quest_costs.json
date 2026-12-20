@@ -116,30 +116,6 @@
    "10-17": {"from": "ap2 rig", "guess": true, "n": 0, "steps": 174},
    "18-25": {"from": "ap2 rig", "guess": true, "n": 0, "steps": 174}
   },
-  "rest": {
-   "1-4": {"guess": true, "n": 0, "steps": 40},
-   "5-9": {"guess": true, "n": 0, "steps": 40},
-   "10-17": {"guess": true, "n": 0, "steps": 40},
-   "18-25": {"guess": true, "n": 0, "steps": 40}
-  },
-  "rest_heal": {
-   "1-4": {"guess": true, "n": 0, "steps": 160},
-   "5-9": {"guess": true, "n": 0, "steps": 160},
-   "10-17": {"guess": true, "n": 0, "steps": 160},
-   "18-25": {"guess": true, "n": 0, "steps": 160}
-  },
-  "rest_heal_town": {
-   "1-4": {"guess": true, "n": 0, "steps": 640},
-   "5-9": {"guess": true, "n": 0, "steps": 640},
-   "10-17": {"guess": true, "n": 0, "steps": 640},
-   "18-25": {"guess": true, "n": 0, "steps": 640}
-  },
-  "rest_town": {
-   "1-4": {"guess": true, "n": 0, "steps": 160},
-   "5-9": {"guess": true, "n": 0, "steps": 160},
-   "10-17": {"guess": true, "n": 0, "steps": 160},
-   "18-25": {"guess": true, "n": 0, "steps": 160}
-  },
   "explore_dungeon": {
    "1-4": {"from": "discovery", "guess": true, "n": 0, "steps": 80},
    "5-9": {"from": "discovery", "n": 1480, "steps": 80},
@@ -305,16 +281,16 @@
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "rest_heal": {
-   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 130, "hp": 0, "poisoned": 0},
-   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 52, "hp": 0, "poisoned": 0},
-   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 28, "hp": 0, "poisoned": 0},
-   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 18, "hp": 0, "poisoned": 0}
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "rest_heal_town": {
-   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 130, "hp": 0, "poisoned": 0},
-   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 52, "hp": 0, "poisoned": 0},
-   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 28, "hp": 0, "poisoned": 0},
-   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 18, "hp": 0, "poisoned": 0}
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "rest_town": {
    "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},

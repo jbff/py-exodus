@@ -6,17 +6,18 @@ and refuses a slip, naming the node it is in.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from py_exodus.assets import AssetManager
 from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
     CURE, FOOD, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
-from py_exodus.quest.book import FACTS, SPOT_KINDS
-from py_exodus.quest.view import SIGNALS, TOLLS, Test, View, check, rest_turns
+from py_exodus.quest.view import Test, View, heal_magic, rest_turns
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
@@ -27,6 +28,11 @@ LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or 
 #: it, for one into a place, where one turn in four counts. "rest": a rest's
 #: own, the rations its turns eat and the starving line, to end over it.
 STEPS, TRIP, REST = "steps", "trip", "rest"
+#: A pack's bar of magic for a cast that heals: that of the heals it is asked for.
+HEALS = "heals"
+#: The bars sized for what the way is asked (Tree.rested), not by the way alone.
+PER_ASK = (REST, HEALS)
+INDOORS = "indoors"  # the need of a rest in a town, where one turn in four counts
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,7 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # STEPS, TRIP or REST: its bar is the food for the outing (packed, rested)
+    outing: str | None = None  # a bar's word: STEPS, TRIP (packed), REST or HEALS (rested)
 
     @property
     def may_lack(self) -> bool:
@@ -91,10 +97,16 @@ class Way:
     short: str | None = None  # for the panel, where the label is too long
 
     @property
+    def rests(self) -> bool:
+        """It is a rest: it packs the food of its own turns, and its length
+        is theirs (Tree.rest_length), not the cost table's."""
+        return any(a.outing == REST for a in self.pack)
+
+    @property
     def sized(self) -> bool:
-        """It costs more the more is asked of it: it buys by the piece, or it
-        is a rest, which packs the food of its turns."""
-        return bool(self.buys) or any(a.outing == REST for a in self.pack)
+        """It costs more the more is asked of it: it buys by the piece, or
+        packs a bar sized for the ask."""
+        return bool(self.buys) or any(a.outing in PER_ASK for a in self.pack)
 
     @property
     def counter(self) -> bool:
@@ -150,12 +162,25 @@ class Tree:
         return replace(ask, at_least=bar)
 
     def rested(self, ask: Ask, view: View, asked: Ask) -> Ask:
-        """The ask as a rest packs it that is ``asked`` for: the food of the
-        turns it takes the party to meet that (quest/view ``rest_turns``),
-        and the starving line, to end over it."""
+        """The ask as a way packs it that is ``asked`` for. A rest: the food
+        of the turns it takes the party to meet that (quest/view
+        ``rest_turns``), and the starving line, to end over it. A cast that
+        heals: the magic of the heals (quest/view ``heal_magic``)."""
+        if ask.outing == HEALS:
+            return replace(ask, at_least=heal_magic(view, self.test_of(asked)))
         if ask.outing != REST:
             return ask
-        return replace(ask, at_least=self.starving + rations_eaten(rest_turns(view, self.test_of(asked))))
+        turns = rest_turns(view, self.test_of(asked))
+        if turns == math.inf:  # a rest that never meets it is closed by its length
+            return ask
+        return replace(ask, at_least=self.starving + rations_eaten(int(turns)))
+
+    def rest_length(self, way: Way, view: View, asked: Ask) -> float:
+        """The turns ``way``, a rest, takes for ``asked``: the game's
+        (quest/view ``rest_turns``), four times as many in a town, where one
+        turn in four counts; no end of them if it never meets it."""
+        indoors = Ask(INDOORS) in way.needs
+        return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if indoors else 1)
 
     def food_for(self, way: Way, steps: int) -> int:
         """The food each that ``way`` packs for an outing by a town
@@ -187,6 +212,8 @@ class Tree:
 
 def load(path: Path | None = None) -> Tree:
     """Read and check the tree; ValueError names the node with a slip."""
+    from py_exodus.quest.tree_check import check_tree  # it reads the tree's own kinds
+
     path = path or AssetManager().resolve_path("data", "quest_tree.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     lines = {name: data.get(name, 0) for name in LINES}
@@ -199,22 +226,7 @@ def load(path: Path | None = None) -> Tree:
         root=data["root"],
         **lines,
     )
-    _known("root", "need", [tree.root], tree.needs)
-    for need in tree.needs.values():
-        _check_need(tree, need)
-    for way in tree.ways.values():
-        _check_way(tree, way)
-    ids = [e.id for e in tree.emergencies]
-    for emergency in tree.emergencies:
-        if ids.count(emergency.id) > 1:
-            raise ValueError(f"{emergency.id}: an emergency listed twice")
-        _check_emergency(tree, emergency)
-    for need in tree.needs.values():
-        for way in need.ways:
-            if need.id not in tree.ways[way].yields:
-                raise ValueError(f"{need.id}: its way {way!r} does not yield it")
-        if need.sort == "packed" and not _sound(tree, need):
-            raise ValueError(f"{need.id}: a packed need that comes down to no free way")
+    check_tree(tree)
     return tree
 
 
@@ -224,7 +236,7 @@ def _packed(entry: list) -> Ask:
     bar = entry[1] if len(entry) > 1 else None
     if not isinstance(bar, str):
         return Ask(*entry)
-    if bar not in (STEPS, TRIP, REST):
+    if bar not in (STEPS, TRIP, *PER_ASK):
         raise TypeError(f"unknown bar {bar!r} in the pack")
     return Ask(entry[0], None, *entry[2:], outing=bar)
 
@@ -292,102 +304,3 @@ def _node(cls: type, node: str, fields: dict[str, Any], lines: dict[str, int] | 
         return cls(**{**read, "id": node})
     except TypeError as e:  # a field unknown, missing or of the wrong shape
         raise ValueError(f"{node}: {e}") from e
-
-
-def _known(node: str, what: str, names: Iterable[str], known: Iterable[str]) -> None:
-    for name in names:
-        if name not in known:
-            raise ValueError(f"{node}: unknown {what} {name!r}")
-
-
-def _check_test(tree: Tree, node: str, test: Test) -> None:
-    if type(test.at_least) is not int:
-        raise ValueError(f"{node}: {test.at_least!r} is not a whole number")
-    try:
-        check(test)
-    except KeyError as e:
-        raise ValueError(f"{node}: unknown measure {test.measure!r}") from e
-    except ValueError as e:
-        raise ValueError(f"{node}: {e}") from e
-    head, _, done = test.measure.partition(":")
-    if head == "done":
-        _known(node, "need", [done], tree.needs)
-
-
-def _check_need(tree: Tree, need: Need) -> None:
-    _known(need.id, "sort", [need.sort], SORTS)
-    _known(need.id, "way", need.ways, tree.ways)
-    if (need.test is None) != (need.sort == "learned"):
-        raise ValueError(f"{need.id}: only a learned need has no test")
-    if need.test:
-        _check_test(tree, need.id, need.test)
-    if type(need.spare) is not int:
-        raise ValueError(f"{need.id}: 'spare' is a whole number")
-    if type(need.piece) is not int:
-        raise ValueError(f"{need.id}: 'piece' is a whole number")
-
-
-def _check_asks(tree: Tree, node: str, asks: Iterable[Ask]) -> None:
-    for ask in asks:
-        _known(node, "need", [ask.need], tree.needs)
-        test = tree.test_of(ask)
-        if test:
-            _check_test(tree, node, test)
-        elif ask != Ask(ask.need):
-            raise ValueError(f"{node}: {ask.need!r} has no test to change")
-
-
-def _check_way(tree: Tree, way: Way) -> None:
-    if way.spot is not None:
-        _known(way.id, "spot kind", [way.spot], SPOT_KINDS)
-    _known(way.id, "fact", way.knows, FACTS)
-    _known(way.id, "need", way.yields, tree.needs)
-    _check_asks(tree, way.id, way.needs + way.pack)
-    if (way.buys is None) == (Ask("gold") in way.pack):
-        raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
-    if way.near is not None and type(way.near) is not int:
-        raise ValueError(f"{way.id}: 'near' is a whole number")
-    if way.depth is not None and (type(way.depth) is not int or way.depth < 1):
-        raise ValueError(f"{way.id}: 'depth' is a whole number of levels")
-    if way.stock is not None and (way.buys is None or type(way.stock) is not int):
-        raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
-    for need, amount in (way.brings or {}).items():
-        if need not in way.yields or tree.needs[need].counted is None or type(amount) is not int:
-            raise ValueError(f"{way.id}: it brings a whole number of a counted need it yields, not {need!r}")
-    _known(way.id, "toll", way.risks, TOLLS)
-    if way.risks and "gold" not in (way.brings or {}):
-        raise ValueError(f"{way.id}: a way with risks says the gold it brings")
-    if way.each and (way.each is not True or not any(a.need == "gold" and a.at_least for a in way.pack)):
-        raise ValueError(f"{way.id}: 'each' is true or left out, for a way with a price of its own")
-
-
-def _check_emergency(tree: Tree, e: Emergency) -> None:
-    if (e.signal is None) == (e.off is None):
-        raise ValueError(f"{e.id}: set off by a signal or by a test, one of the two")
-    if e.need is None and not e.ways:
-        raise ValueError(f"{e.id}: met by a need, by ways of its own, or by some of the need's")
-    if e.signal is not None:
-        _known(e.id, "signal", [e.signal], SIGNALS)
-    if e.need is not None:
-        _known(e.id, "need", [e.need], tree.needs)
-    _known(e.id, "way", e.ways, tree.ways)
-    for way in e.ways:
-        if e.need and e.need not in tree.ways[way].yields:
-            raise ValueError(f"{e.id}: its way {way!r} does not yield {e.need!r}")
-    _check_asks(tree, e.id, e.needs)
-    for test in (e.off, e.fill):
-        if test:
-            _check_test(tree, e.id, test)
-
-
-def _sound(tree: Tree, need: Need, asked: tuple[str, ...] = ()) -> bool:
-    """It has the last resort, which is taken whatever it needs or packs (it
-    settles needs that go in a circle), or a way with no ``needs`` whose
-    every packed need is itself sound, without going round in a circle
-    (``asked``: the needs above)."""
-    asked = (*asked, need.id)
-    return any(
-        way.id == LAST_RESORT
-        or (not way.needs and all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack))
-        for way in (tree.ways[w] for w in need.ways)
-    )

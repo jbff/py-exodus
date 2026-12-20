@@ -1,3 +1,4 @@
+import math
 from dataclasses import replace
 
 import pytest
@@ -275,39 +276,46 @@ def test_there_are_two_smiths():
         measure(view(), Test("spares:jewels"))
 
 
-def _rested_in_the_game(hp: int, max_hp: int, mp: int, max_mp: int, bar: Test) -> tuple[int, int]:
+def _rested_in_the_game(ann: Character, bar: Test) -> tuple[int, int, View]:
     """Turns of rest on Sosaria the game takes (Party.age_chars) till one
-    member meets ``bar``, and the rations they eat meanwhile."""
-    from py_exodus.constants import Profession
+    member meets ``bar``, the rations they eat meanwhile, and the member as
+    the planner saw them first (quest/from_game)."""
+    from py_exodus.quest.from_game import _member
 
     party = Party()
-    party.add_member(Character(name="Ann", profession=Profession.CLERIC, hp=hp, max_hp=max_hp, food=900))
-    ann = party.members[0]
-    ann.mp, ann.max_mp = mp, max_mp
+    party.add_member(ann)
+    first = View(members=(_member(party.members[0]),))
     turns = 0
-    while not measure(View(members=(member(hp=ann.hp, max_hp=ann.max_hp, mp=ann.mp, max_mp=ann.max_mp),)), bar):
+    while not measure(View(members=(_member(party.members[0]),)), bar):
         party.age_chars(sosaria=True)
         turns += 1
-    return turns, 900 - ann.food
+    return turns, 900 - party.members[0].food, first
 
 
 @pytest.mark.parametrize(
-    "hp, mp, bar",
-    [(30, 0, Test("heal_pct", 70, "living")), (1, 0, Test("heal_pct", 100, "living")), (150, 3, Test("mp_pct", 100, "living"))],
+    "who, hp, mp, bar",
+    [
+        ("CLERIC", 30, 0, Test("heal_pct", 70, "living")),
+        ("CLERIC", 1, 0, Test("heal_pct", 100, "living")),
+        ("CLERIC", 150, 3, Test("mp_pct", 100, "living")),
+        ("DRUID", 150, 3, Test("mp_pct", 100, "living")),  # two a turn (Book of Lore)
+    ],
 )
-def test_a_rest_takes_the_turns_the_game_takes(hp, mp, bar):
+def test_a_rest_takes_the_turns_the_game_takes(who, hp, mp, bar):
     """``rest_turns`` is the game's own count: the turns a rest takes, and so
     the rations it eats (one in ten HP healed, a ration a member)."""
+    from py_exodus.constants import Profession
     from py_exodus.entities.upkeep import rations_eaten
 
-    turns, rations = _rested_in_the_game(hp, 150, mp, 25, bar)
-    one = View(members=(member(hp=hp, mp=mp, max_mp=25),))
+    ann = Character(name="Ann", profession=Profession[who], hp=hp, max_hp=150, food=900)
+    ann.mp, ann.max_mp = mp, 25
+    turns, rations, one = _rested_in_the_game(ann, bar)
     assert rest_turns(one, bar) == turns
     assert rations_eaten(rest_turns(one, bar)) == rations
 
 
-def test_a_rest_that_could_never_do_it_takes_no_turns():
-    """Nobody who can heal: a rest for the healer's magic is refused at once
-    (hands/field_jobs, "no magic"), and eats nothing."""
-    assert rest_turns(view(), Test("heal_mp", 10, "any")) == 0
+def test_a_rest_that_could_never_do_it_never_ends():
+    """Nobody who can heal: a rest for the healer's magic never ends, so the
+    planner never chooses it (the hands refuse it at once, "no magic")."""
+    assert rest_turns(view(), Test("heal_mp", 10, "any")) == math.inf
     assert rest_turns(view(), Test("heal_pct", 100, "living")) == 0  # already healed

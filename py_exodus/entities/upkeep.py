@@ -97,6 +97,13 @@ def bill(item: str, short: int, used: int) -> int:
     return (short + used) * piece_prices()[item]
 
 
+def lacking(held: int, each: int) -> int:
+    """What one member lacks of a bar of their own: each eats, starves and
+    heals on what they hold (the planner sums it, quest/view ``gap``; the
+    hands' grocer asks it member by member)."""
+    return max(0, each - held)
+
+
 def spare_rations(living: int) -> int:
     """Rations asked for beyond what is lacking: one for each of the living,
     who eat on, and whom sharing may leave a ration short."""

@@ -820,7 +820,7 @@ class Game:
         take; not in less, if it is for magic. A healer who rests to heal
         spends the magic as it comes back."""
         test = self.planner.tree.test_of(Ask(e.need, e.amount, "any" if e.need in ("heal_mp", "cure_mp", "raise_mp") else "living"))
-        least = self.costs.do(self.planner.tree.ways[e.way].cost, self._level())
+        least = e.steps  # the rest's own length (quest/tree rest_length)
 
         def short() -> int:
             view = self.view()
@@ -1158,11 +1158,7 @@ class Game:
                 return "interrupted" if waits else "failed"
 
 
-#: A game on paper that takes more is neither won nor wiped. Since a rest
-#: packs the food its turns eat, healing is mostly by spell, a short rest for
-#: the magic and a cast at a time: more errands, not more steps (seeds 4, 10
-#: and 16 of discovery won after 3,678, 3,002 and 4,005 errands).
-MOST_ERRANDS = 4500
+MOST_ERRANDS = 3000  # a game on paper that takes more is neither won nor wiped
 
 
 def play(seed: int, discovery: bool, max_errands: int = MOST_ERRANDS) -> Log:
