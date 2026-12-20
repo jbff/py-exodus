@@ -13,6 +13,7 @@ from typing import Any
 import pygame
 
 from py_exodus.screens.base import BaseScreen
+from py_exodus.state_machine import MODIFIER_KEYS
 from py_exodus.ui.text_log import (
     EGA_BLACK,
     EGA_BRIGHT_CYAN,
@@ -331,10 +332,7 @@ class NotebookScreen(BaseScreen):
         self._backdrop: pygame.Surface | None = None
 
     def handle_event(self, event: pygame.event.Event) -> None:
-        if event.type != pygame.KEYDOWN or event.key in (
-            pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LCTRL, pygame.K_RCTRL,
-            pygame.K_LALT, pygame.K_RALT, pygame.K_LGUI, pygame.K_RGUI,
-        ):
+        if event.type != pygame.KEYDOWN or event.key in MODIFIER_KEYS:
             return
         nav = self._NAV.get(event.key)
         if nav is None:

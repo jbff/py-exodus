@@ -310,7 +310,10 @@ def install_new_party(
     number_roster(roster, {c.roster_slot for c in members})
 
     def free_slot() -> int:
-        used = {c.roster_slot for c in roster}
+        # No record's slot and no old member's: a member whose record is
+        # missing keeps its slot, and a record given that slot would be
+        # taken for it and overwritten (RosterScreen._free_slot).
+        used = {c.roster_slot for c in roster} | {c.roster_slot for c in members}
         return next(s for s in range(1, ROSTER_SLOTS * 3 + 1) if s not in used)
 
     homeless = [

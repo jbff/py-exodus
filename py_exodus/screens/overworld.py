@@ -1705,7 +1705,7 @@ class OverworldScreen(BaseScreen):
     def _shrine_offer(self, ch: str) -> None:
         from py_exodus.world import shrine
 
-        if not ch.isdigit():  # LairWare waits for a digit
+        if not (ch.isascii() and ch.isdigit()):  # LairWare waits for a digit
             self.text_log.prompt(
                 shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
                 on_cancel=self._shrine_close,
@@ -2005,6 +2005,10 @@ class OverworldScreen(BaseScreen):
         4. Creatures that won't attack random-walk inside their valid-moves
            mask. The whirlpool moves on its own clock (``_whirlpool_poll``).
         """
+        # The game is over: no monster moves on, and none starts a fight
+        # over the title (a member dead of poison beside an orc).
+        if self.party.is_party_dead():
+            return
         # Counted for the letter-command turn (T-28): FinishAll once a turn.
         self._finish_all_count += 1
         # The whirlpool is not moved here: LairWare WhirlPool runs from the
@@ -2075,6 +2079,10 @@ class OverworldScreen(BaseScreen):
             # LairWare moveshoot: pirates fire, dragons breathe.
             if tile_name in self.LW_SHOOTERS:
                 self._lw_monster_shoot(c)
+                if self.party.is_party_dead():
+                    # The shot ended the game: the rest stay where they are.
+                    self.creatures = survivors + snapshot[i + 1:]
+                    return
 
         if not engaged:
             self.creatures = survivors
@@ -2441,6 +2449,8 @@ class OverworldScreen(BaseScreen):
         saved_monsters = world_state.get("monsters")
         if not isinstance(saved_monsters, list):
             saved_monsters = []
+        # StartScreen.saved_journey has checked the block (world_block_ok):
+        # a save with a block this cannot read is not started.
         whirl = world_state.get("whirlpool")
         if isinstance(whirl, dict):
             self.whirlpool = Whirlpool(**{k: int(whirl[k]) for k in ("x", "y", "dx", "dy")})
@@ -2564,13 +2574,16 @@ class OverworldScreen(BaseScreen):
         if getattr(self.game_map, "id", None) == 0:
             try:
                 from py_exodus.paths import party_save_path
-                from py_exodus.save_system import SaveSystem
+                from py_exodus.save_system import SaveSystem, sync_roster
 
                 SaveSystem.save_game(
                     self.party,
                     party_save_path(),
                     extra={"overworld": self.world_block()},
                 )
+                # PutRoster goes with PutParty (LairWare QuitSave), as in
+                # every autosave: the roster never holds a stale copy.
+                sync_roster(self.party)
                 # C64 $6445 "Quit & save...", LairWare QuitSave's
                 # move count (UltimaMain.c:2175-2182).
                 self.text_log.add_message(f"Quit & save...\n{self.party.moves} MOVES")

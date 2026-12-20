@@ -13,6 +13,16 @@ if TYPE_CHECKING:
     from py_exodus.entities.party import Party
 
 
+#: Keys that are only modifiers or locks (held for a chord): never an
+#: action, never traced, never a card's "any key".
+MODIFIER_KEYS = frozenset((
+    pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LCTRL, pygame.K_RCTRL,
+    pygame.K_LALT, pygame.K_RALT, pygame.K_LMETA, pygame.K_RMETA,
+    pygame.K_LGUI, pygame.K_RGUI, pygame.K_CAPSLOCK, pygame.K_NUMLOCK,
+    pygame.K_SCROLLOCK, pygame.K_MODE,
+))
+
+
 class StateMachine:
     """Manages active screen, screen stack transitions, event routing, updates, and rendering."""
 
@@ -126,6 +136,10 @@ class StateMachine:
         """Route input event to active screen and process any triggered transitions."""
         cur = self.current_screen
         if cur is None:
+            return
+        # A modifier or lock key alone is no key to the game: Shift before a
+        # letter, or Alt+Tab away, passed a turn on the map screens.
+        if event.type == pygame.KEYDOWN and event.key in MODIFIER_KEYS:
             return
 
         # F1 is bound globally so the Book of Lore can be opened from the

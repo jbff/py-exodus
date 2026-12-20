@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus import settings as cfg
+from py_exodus.save_system import SaveChecksumError
 from py_exodus.screens.base import BaseScreen
 from py_exodus.ui.text_log import (
     EGA_BLACK,
@@ -179,7 +180,7 @@ class AutoplaySettingsScreen(BaseScreen):
         from py_exodus.screens.start import StartScreen
 
         if action_id == "watch_current":
-            party, world_state, _unreadable = StartScreen.saved_journey()
+            party, world_state, _unreadable = StartScreen.saved_journey(self.asset_mgr)
             if party is None:
                 self.status_message = "No party to watch."
                 self.status_detail = "Form one in New Game / Roster, or watch a new party."
@@ -188,14 +189,14 @@ class AutoplaySettingsScreen(BaseScreen):
         kind = action_id.removeprefix("watch_")
         if kind not in _KIND_LABELS:
             raise ValueError(f"Unknown autoplay action: {action_id!r}")
-        if not confirmed and StartScreen.saved_journey()[0] is not None:
+        if not confirmed and StartScreen.saved_journey(self.asset_mgr)[0] is not None:
             self.pending = (action_id, rng)
             self.status_message = f"Start a new game with a {_KIND_LABELS[kind]}?"
             self.status_detail = "Your party goes back to the roster.   Y: yes   N: no"
             return False
         if not self.create_party(kind, rng):
             return False
-        party, world_state, _unreadable = StartScreen.saved_journey()
+        party, world_state, _unreadable = StartScreen.saved_journey(self.asset_mgr)
         if party is None:  # the save just written can't be read back
             self.status_message = "The new party could not be started."
             self.status_detail = ""
@@ -251,6 +252,12 @@ class AutoplaySettingsScreen(BaseScreen):
         except RosterFull as exc:
             self.status_message = f"No {kind_label} created."
             self.status_detail = str(exc)
+            return []
+        except (SaveChecksumError, OSError, ValueError):
+            # A roster file that cannot be read is left as it is (the
+            # roster screen sets it aside); one that cannot be written too.
+            self.status_message = f"No {kind_label} created."
+            self.status_detail = "The roster file could not be read or written."
             return []
         # Clear any stale in-memory party on the StartScreen so Roster / Journey
         # Onward reads the freshly written saves.

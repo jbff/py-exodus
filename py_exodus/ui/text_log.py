@@ -197,6 +197,8 @@ class TextLog:
         self.prompt_rows: int = 1
         # Whether the answered prompt is added to the log (``prompt``).
         self._echo: bool = True
+        #: Called when a prompt is answered or cancelled and none follows.
+        self.on_settled: Callable[[], None] | None = None
 
     def add_message(self, msg: str) -> None:
         """Add a message to the scrolling log, wrapping text if wrap_width is set."""
@@ -545,6 +547,7 @@ class TextLog:
         # Trigger callback with captured input
         if cb is not None:
             cb(val)
+        self._settled()
 
     def handle_escape(self) -> None:
         """Cancel the active prompt without executing the input callback."""
@@ -563,6 +566,13 @@ class TextLog:
         self._snap_to_bottom()
         if cancel_cb is not None:
             cancel_cb()
+        self._settled()
+
+    def _settled(self) -> None:
+        """A prompt closed and no other opened: tell the screen
+        (``on_settled``), whose command's questions are over."""
+        if self.on_settled is not None and not self.is_waiting_for_input:
+            self.on_settled()
 
     def submit_input(self, text: str) -> None:
         """Programmatically submit input text for the active prompt."""

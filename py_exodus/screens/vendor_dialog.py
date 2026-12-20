@@ -355,7 +355,7 @@ class OracleVendorDialog(BaseVendorDialog):
         if self.state == ConvState.WAIT_BUY_INPUT:
             # C64 SHP6 $943D: a digit; any other key is no answer.
             key = (input or "").strip()[:1]
-            if not key.isdigit():
+            if not (key.isascii() and key.isdigit()):
                 return
             amt = int(key) * 100
             if amt > self._player().gold:

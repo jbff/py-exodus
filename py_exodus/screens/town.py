@@ -391,6 +391,12 @@ class TownScreen(BaseScreen):
         elif event.key == pygame.K_v:
             if self.audio is not None:
                 self.audio.enabled = not self.audio.enabled
+                # The song stops and comes back with the sound, as on the
+                # surface (it played on, and followed the party out).
+                if self.audio.enabled:
+                    self._play_town_music()
+                else:
+                    self.audio.stop_music()
                 self.text_log.add_message("Volume ON!" if self.audio.enabled else "Volume OFF!")
             # V consumes a turn.
             self._consume_pass_turn()
@@ -871,7 +877,8 @@ class TownScreen(BaseScreen):
     def _prompt_talk(self) -> None:
         def _on_member(m_str: str) -> None:
             s = m_str.strip()
-            if not s or not s.isdigit():
+            # An ASCII digit: "²" is a digit to str.isdigit and not to int.
+            if not (s.isascii() and s.isdigit()):
                 self.text_log.add_message("NO SUCH PLAYER!")
                 return
             idx = int(s) - 1

@@ -1,6 +1,7 @@
 """Dungeon exploration screen: the first-person view (Stone, or the C64 wireframe), HUD, and combat triggers."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import pygame
@@ -120,6 +121,7 @@ class DungeonScreen(BaseScreen):
             max_lines=5, wrap_width=64, face=getattr(asset_mgr, "ui_font", None),
             history=shared_history(self.party),
         )
+        self.text_log.on_settled = self._take_owed_turn
         # DungeonStart's idle wait (UltimaDngn.c:110-121), in game seconds.
         self._idle_time = 0.0
         # The level map (LairWare DrawMiniDng): up after a Peer (P) or a
@@ -133,6 +135,8 @@ class DungeonScreen(BaseScreen):
         # ImageGoAway, UltimaDngn.c:212-318): "fountain" and "rod" for the
         # length of their question, "timelord" until a key or a click.
         self._picture: str | None = None
+        # A command that asked first owes its turn (_ask_then_turn).
+        self._turn_owed = False
 
         # LairWare Enter (UltimaMain.c:1424-1434): "Enter " (Messages 32)
         # then "dungeon!" (33), nothing more (user ruling 2026-11-25).
@@ -275,10 +279,8 @@ class DungeonScreen(BaseScreen):
         elif event.key == pygame.K_i:
             self._use_torch()
         elif event.key == pygame.K_h:
-            # LairWare HandEquip (UltimaDngn.c:141); the turn is taken at the
-            # press (dungeonmech follows the command).
-            self._consume_turn()
-            prompt_hand(self.text_log, self.party)
+            # LairWare HandEquip (UltimaDngn.c:141), then dungeonmech.
+            self._ask_then_turn(lambda: prompt_hand(self.text_log, self.party))
         elif event.key == pygame.K_j:
             self._join_gold()
         elif event.key == pygame.K_n:
@@ -297,27 +299,24 @@ class DungeonScreen(BaseScreen):
                 self.text_log, self.party, turn_callback=self._consume_turn,
             )
         elif event.key == pygame.K_r:
-            # R/W/C/O take their one dungeonmech pass (UltimaDngn.c:183) at
-            # the press, so a cancelled prompt still takes it; the prompt
-            # flow adds none.
-            self._consume_turn()
-            prompt_ready_weapon(self.text_log, self.party, self.asset_mgr)
+            # R/W/C/O/H take their one dungeonmech pass (UltimaDngn.c:183)
+            # once their questions are over, answered or cancelled, as
+            # LairWare and the C64 do: the command first, then the turn (a
+            # fight the turn rolls no longer starts under the question).
+            self._ask_then_turn(lambda: prompt_ready_weapon(self.text_log, self.party, self.asset_mgr))
         elif event.key == pygame.K_w:
-            self._consume_turn()
-            prompt_wear_armor(self.text_log, self.party, self.asset_mgr)
+            self._ask_then_turn(lambda: prompt_wear_armor(self.text_log, self.party, self.asset_mgr))
         elif event.key == pygame.K_c:
-            self._consume_turn()
-            self._cast_spell()
+            self._ask_then_turn(self._cast_spell)
         elif event.key == pygame.K_o:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): functional
             # Other command (GBC menucmd3.c:1019-1236; menucmd2.c:1440-1540)
             # — GBC's bribe/steal/dig are only offered OUTSIDE, so from a
             # dungeon they take the GBC noeffectdat refusal; pray/search/
             # score still run through the shared special_commands flows.
-            # Like the other dungeon command prompts, the press consumes a
-            # turn before the prompt opens.
-            self._consume_turn()
-            self._prompt_other()
+            # Like the other dungeon command prompts, the turn follows
+            # the prompt.
+            self._ask_then_turn(self._prompt_other)
         elif event.key == pygame.K_g:
             self._get_chest()
         elif event.key == pygame.K_z:
@@ -631,6 +630,20 @@ class DungeonScreen(BaseScreen):
             single_char=True, on_cancel=self._consume_turn,
         )
 
+    def _ask_then_turn(self, ask: Callable[[], None]) -> None:
+        """A command that asks first: its one turn is taken when its
+        questions are over (at once when it asks none)."""
+        ask()
+        self._turn_owed = True
+        if not self.text_log.is_waiting_for_input:
+            self._take_owed_turn()
+
+    def _take_owed_turn(self) -> None:
+        if self._turn_owed:
+            self._turn_owed = False
+            if not self.is_finished:  # a spell that left the dungeon
+                self._consume_turn()
+
     def _consume_turn(self) -> None:
         """End the turn for keys with no handler of their own. The encounter
         roll can raise a fight here too."""
@@ -798,6 +811,8 @@ class DungeonScreen(BaseScreen):
                 self.play_place_song()
             else:
                 self.audio.stop_music()
+            # The surface's and the towns' words (one routine on the C64).
+            self.text_log.add_message("Volume ON!" if self.audio.enabled else "Volume OFF!")
         self._consume_turn()
 
     def exit_screen(self) -> None:

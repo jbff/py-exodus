@@ -19,6 +19,7 @@ import pygame
 
 from py_exodus.constants import Spell
 from py_exodus.screens.base import BaseScreen
+from py_exodus.state_machine import MODIFIER_KEYS
 from py_exodus.ui.text_log import (
     EGA_BLACK,
     EGA_BRIGHT_CYAN,
@@ -160,12 +161,7 @@ SPELLS_HINT = (
 )
 
 #: Keys that never close the card (held for a chord, or lock keys).
-_IGNORED_KEYS = frozenset((
-    pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LCTRL, pygame.K_RCTRL,
-    pygame.K_LALT, pygame.K_RALT, pygame.K_LMETA, pygame.K_RMETA,
-    pygame.K_LGUI, pygame.K_RGUI, pygame.K_CAPSLOCK, pygame.K_NUMLOCK,
-    pygame.K_SCROLLOCK, pygame.K_MODE,
-))
+_IGNORED_KEYS = MODIFIER_KEYS
 
 _FRAME_BG = (24, 20, 16)
 _FRAME_EDGE = (200, 160, 40)
