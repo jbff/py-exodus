@@ -97,6 +97,12 @@ def bill(item: str, short: int, used: int) -> int:
     return (short + used) * piece_prices()[item]
 
 
+def hp_at(percent: int, max_hp: int, poisoned: int = 0) -> int:
+    """The hit points that make ``percent`` of ``max_hp``, the poison's share
+    (``POISON``) taken off the bar: what a heal must bring a member to."""
+    return -(-(percent - POISON * poisoned) * max_hp // 100)
+
+
 def lacking(held: int, each: int) -> int:
     """What one member lacks of a bar of their own: each eats, starves and
     heals on what they hold (the planner sums it, quest/view ``gap``; the
@@ -108,6 +114,12 @@ def spare_rations(living: int) -> int:
     """Rations asked for beyond what is lacking: one for each of the living,
     who eat on, and whom sharing may leave a ration short."""
     return living
+
+
+def spare_for_each(short: int) -> int:
+    """Rations asked for one member who lacks ``short``: what is lacking, and
+    their spare (``spare_rations`` of one)."""
+    return rations_to_buy(short, 0, 1)
 
 
 def rations_to_buy(wanted: int, held: int, living: int) -> int:

@@ -170,6 +170,8 @@ class Tree:
             return replace(ask, at_least=heal_magic(view, self.test_of(asked)))
         if ask.outing != REST:
             return ask
+        # The raw turns on Sosaria, on purpose: rest_length's x4 indoors is
+        # only the clock, and the food eaten is the same.
         turns = rest_turns(view, self.test_of(asked))
         if turns == math.inf:  # a rest that never meets it is closed by its length
             return ask

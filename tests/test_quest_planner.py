@@ -22,7 +22,7 @@ from py_exodus.quest.book import FACTS, Book
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_TIMES, BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
-from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall, unmet
+from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, rest_turns, shortfall, unmet
 from py_exodus.world.grounds import circuits
 from tests.quest_helpers import discovery_book, eaten, everyone, nearest_ground, outcome, play, view
 
@@ -2569,3 +2569,15 @@ def test_a_trip_with_no_way_is_not_a_way_there(t, c, full):
     assert chain == ["buy_weapons", "raid_short"] and e.spot in full.spots("dungeon") and e.spot != nearest
     e, chain = planned(lambda way, spot: math.inf if way == "raid_short" else 0)
     assert "raid_short" not in chain and e.way == "hunt"
+
+
+@pytest.mark.parametrize("limit", (math.inf, 10**6))
+def test_a_rest_that_could_never_meet_its_ask_is_never_chosen(t, c, full, limit):
+    """Nobody can heal, so no rest brings the healer's magic: it costs no end
+    of steps (view.rest_turns), and no limit, finite or not, lets it through."""
+    only = {**t.needs, "heal_mp": replace(t.needs["heal_mp"], ways=("rest",))}
+    p = Planner(replace(t, needs=only), c)
+    p.now(view(), full)  # the planner looks at this party
+    assert rest_turns(p._view, p.tree.test_of(Ask("heal_mp", Spell.SANCTU.cost))) == math.inf
+    ask = Ask("heal_mp", Spell.SANCTU.cost)
+    assert p._choose(ask, frozenset(), 0, None, limit) is None

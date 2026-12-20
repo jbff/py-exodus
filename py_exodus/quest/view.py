@@ -17,7 +17,7 @@ from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.party import HEAL_EVERY
-from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, kept_for_the_dead, lacking
+from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, hp_at, kept_for_the_dead, lacking
 
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
@@ -384,7 +384,7 @@ def heal_magic(view: View, test: Test) -> int:
     HP: while a healer holds one SANCTU, what it holds (it casts what it can);
     else the heals' that bring them there (average rolls), up to the best's cap."""
     living = [m for m in view.members if m.alive]
-    hp = sum(max(0, -(-test.at_least * m.max_hp // 100) - m.hp) for m in living)
+    hp = sum(max(0, hp_at(test.at_least, m.max_hp, m.poisoned) - m.hp) for m in living)
     heals = max(1, math.ceil(2 * hp / sum(SANCTU_HEAL)))
     healers = [m for m in living if m.can_heal]
     top, now = max((m.max_mp for m in healers), default=0), max((m.mp for m in healers), default=0)

@@ -6,7 +6,7 @@ from functools import partial
 
 from py_exodus.constants import MOST_FOOD
 from py_exodus.entities.gear import to_buy
-from py_exodus.entities.upkeep import kept_for_the_dead, lacking, rations_to_buy, with_spare
+from py_exodus.entities.upkeep import kept_for_the_dead, lacking, rations_to_buy, spare_for_each, with_spare
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -35,7 +35,7 @@ def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
     if not _gold(sight):
         return Failed("no gold")
     who = min(short, key=lambda i: sight.living[i].food)  # the hungriest first
-    rations = min(rations_to_buy(short[who], 0, 1), _gold(sight))  # and a spare: they eat on
+    rations = min(spare_for_each(short[who]), _gold(sight))  # and a spare: they eat on
     return visit(order, sight, chart, who, rations, (("shop:rations", str(rations)),), f"{rations} food for {who}")
 
 
