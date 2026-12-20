@@ -1545,3 +1545,19 @@ def test_the_turn_clock_counts_every_command_and_no_rule_reads_it(empty_dmap, te
     first, events = play(0)
     assert first.turns == 4
     assert play(1000)[1] == events
+
+
+def test_a_seeded_game_rolls_the_same_dice_below_ground():
+    """The dungeon's dice come from the seeded stream (a seed replays a
+    whole game, dungeons included)."""
+    import random
+
+    from py_exodus.world.dungeon import DungeonState
+    from py_exodus.world.map import DungeonMap
+
+    def rolls() -> list[int]:
+        random.seed(1234)
+        state = DungeonState(dmap=DungeonMap(id=14, width=16, height=16, levels=8, name="Dungeon", fname="perinian.json"))
+        return [state.rng.randint(0, 255) for _ in range(8)]
+
+    assert rolls() == rolls()

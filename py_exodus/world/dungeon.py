@@ -916,7 +916,9 @@ class DungeonState:
         self.dir = start_dir
         self.party = party
         self.asset_manager = asset_manager
-        self.rng = rng or random.Random()
+        # Drawn from the seeded stream, so a seeded game replays below ground
+        # too; unseeded play is as random as ever.
+        self.rng = rng or random.Random(random.getrandbits(64))
         # Traps sprung this visit, (x, y, z): how the notebook finds out
         # where they are (dungeon_knowledge.learn_traps).
         self.sprung: list[tuple[int, int, int]] = []
