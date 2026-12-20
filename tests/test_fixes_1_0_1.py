@@ -270,3 +270,26 @@ def test_the_idle_pass_waits_for_the_fights_opening_sound(asset_mgr, pygame_setu
     for _ in range(600):
         scr._combat_idle(1 / 60)
     assert scr.arena.active_party_member_idx != who or "Pass" in scr.text_log.history[-3:]
+
+
+def test_the_turn_marker_shows_only_while_the_member_can_act(asset_mgr, pygame_setup):
+    """User, 2026-12-20: no yellow box on a member while the monsters'
+    moves (or any action) play out; it comes back with the turn."""
+    from py_exodus.screens.combat_screen import EGA_YELLOW, TILE_SIZE, CombatScreen
+    from py_exodus.world.loader import MapLoader
+
+    scr = CombatScreen(party=make_party((1, 1)), creature_tile="orc", asset_mgr=asset_mgr,
+                       combat_map=MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"))
+    scr._c64_tiles = lambda: False
+    x, y = scr.arena.player_positions[scr.arena.active_party_member_idx]
+
+    def boxed():
+        surf = pygame.Surface((11 * TILE_SIZE, 11 * TILE_SIZE))
+        scr._render_players(surf)
+        return surf.get_at((x * TILE_SIZE, y * TILE_SIZE))[:3] == tuple(EGA_YELLOW)[:3]
+
+    assert boxed()
+    scr._anim_stage = object()  # something is playing out
+    assert not boxed()
+    scr._anim_stage = None
+    assert boxed()

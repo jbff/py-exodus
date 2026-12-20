@@ -1113,7 +1113,14 @@ class CombatScreen(BaseScreen):
                 continue
             screen_x = px * TILE_SIZE
             screen_y = py * TILE_SIZE
-            is_active = (p_idx == self.arena.active_party_member_idx)
+            # The turn's marker shows only while that member can act: not
+            # while a blow, a spell or the monsters' moves play out, so its
+            # coming back says "your move" (user, 2026-12-20).
+            is_active = (
+                p_idx == self.arena.active_party_member_idx
+                and self._anim_stage is None
+                and not self.arena.is_finished
+            )
             if is_active and self._c64_tiles() and self._c64_turn_blink(p_idx):
                 continue  # the tile under the member shows for this pass
 
