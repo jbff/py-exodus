@@ -28,10 +28,12 @@ FACTS = (
     "whirlpool", "shrines", "search", "snake", "invoke", "pray", "circle", "evocare", "insert",
     "card_names", "time_lord", "time_dungeon", "card_order", "dawn_where",
 )
+#: The kind of spot that is a hunting circuit.
+GROUND = "ground"
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint.
 SPOT_KINDS = (
-    "town", "ground", "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
+    "town", GROUND, "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
@@ -49,8 +51,6 @@ SPOT_KINDS = (
 #: over, ``undelved`` the same of the five below.
 OPEN_KINDS = SPOT_KINDS[SPOT_KINDS.index("untalked"):]
 
-
-GROUND = "ground"
 
 
 class Book:

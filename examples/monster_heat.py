@@ -34,14 +34,13 @@ from pathlib import Path
 from headless import Game
 
 from py_exodus import debug
-from py_exodus.constants import SIZE, VIEWPORT_TILES, Transport
+from py_exodus.constants import SIZE, START, VIEWPORT_TILES, Transport
 from py_exodus.screens.overworld import can_move_to
 from py_exodus.world.grounds import Circuit, circuits
 from py_exodus.world.monster_step import SEA_KINDS
 
 Square = tuple[int, int]
 LAYERS = ("land", "pirates", "sea")
-START = (44, 20)  # where a new party stands: the mainland is what it can walk to
 BLOCK = 8  # the party's place is kept by blocks of this many squares
 VIEW = VIEWPORT_TILES // 2  # squares on screen each way from the party
 BESIDE = ((0, -1), (-1, 0), (1, 0), (0, 1))

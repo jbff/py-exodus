@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import pytest
 
+from py_exodus.constants import START
 from py_exodus.hands.chart import Chart
 from py_exodus.world import grounds
 
-START = (44, 20)  # where a new party stands
 
 
 @pytest.fixture(scope="module")

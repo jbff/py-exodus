@@ -19,7 +19,7 @@ from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import Spot, Test, measure
 
 W, A = WeaponType, ArmorType
-HERE = Spot(0, 1, 1)
+AT = Spot(0, 1, 1)
 
 
 def party(*members):
@@ -36,7 +36,7 @@ def party(*members):
 
 
 def seen(p):
-    v = view_of(p, HERE)
+    v = view_of(p, AT)
     return v.kitted, v.spares
 
 
@@ -104,8 +104,8 @@ def test_kitted_is_when_the_hands_have_nothing_to_do():
         p = _random_party(r)
         members = tuple(map(_member, p.members))
         sight = SimpleNamespace(members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})
-        done = ready(Order("ready", "kitted", HERE), sight, None) == Done()
-        assert view_of(p, HERE).kitted == done, members
+        done = ready(Order("ready", "kitted", AT), sight, None) == Done()
+        assert view_of(p, AT).kitted == done, members
         met += done
     assert 200 < met < 3800
 
@@ -114,7 +114,7 @@ def test_kitted_is_when_the_hands_have_nothing_to_do():
 
 
 def buys(p):
-    return view_of(p, HERE).buys
+    return view_of(p, AT).buys
 
 
 def rich(p, gold):
@@ -156,5 +156,5 @@ def test_a_raising_is_kept_back_while_someone_is_dead(status, price):
 
 
 def test_the_need_is_met_when_the_gold_buys_nothing_better():
-    v = view_of(rich(party((FIGHTER, W.DAGGER, A.CLOTH)), 30), HERE)
+    v = view_of(rich(party((FIGHTER, W.DAGGER, A.CLOTH)), 30), AT)
     assert not measure(v, Test("outfitted:weapons")) and measure(v, Test("outfitted:armour"))

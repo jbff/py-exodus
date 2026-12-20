@@ -61,7 +61,7 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import EXP_A_LEVEL, SOSARIA, VIEWPORT_TILES
+from py_exodus.constants import EXP_A_LEVEL, SOSARIA, START, VIEWPORT_TILES
 from py_exodus.quest.view import DUNGEONS
 
 BANDS = ((1, 4), (5, 9), (10, 17), (18, 25))
@@ -82,7 +82,6 @@ DISC_KEYS = ("talk", "search_dungeon", "dawn", "explore")
 RISKY = ("hunt", "raid", "mark")
 #: What a short raid says it is doing, and any raid.
 RAID_PLAN, SHORT = re.compile(r"Levels: 1 to \d+"), "Levels: 1 to 3"
-START = (44, 20)  # where a new party stands on Sosaria
 TRAVEL = {"sea": 100, "level": 20}
 
 #: Plain estimates, in steps, for what the recordings do not say. Searching,

@@ -27,6 +27,7 @@ MARK_LEVEL = 5  # nor anybody past this one who lacks the Mark of Kings
 EXP_A_LEVEL = 100  # experience each level takes
 STAT_MOST = 99  # a stat goes no higher (UltimaMisc.c:1071-1093)
 SOSARIA = 0  # the map id of the land itself
+START = (44, 20)  # where a new party stands on Sosaria, beside Lord British's castle
 SIZE = 64  # squares each way of Sosaria, a town and a castle; Sosaria wraps
 
 

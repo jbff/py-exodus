@@ -7,6 +7,7 @@ from typing import Any, Callable
 from py_exodus.constants import (
     MAX_PARTY_MEMBERS,
     MOST_GOLD,
+    START,
     Direction,
     Profession,
     Status,
@@ -195,8 +196,8 @@ class Party:
         # Fresh Journeys start at (44, 20), one south and one west of the grass
         # tile below the Castle British entrance (USER-DIRECTED NIT,
         # 2026-11-15).
-        x: int = 44,
-        y: int = 20,
+        x: int = START[0],
+        y: int = START[1],
         map_id: int = 0,
         dungeon_level: int = 0,
         transport: Transport | str = Transport.FOOT,

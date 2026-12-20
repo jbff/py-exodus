@@ -196,7 +196,9 @@ def _land(order: Order, chart: Chart) -> tuple[frozenset[Square], frozenset[Squa
     if "shore" not in order.memory or "gates" not in order.memory:
         mass = grounds.landmass(chart, (order.spot.x, order.spot.y))
         order.memory["shore"], order.memory["gates"] = grounds.shore(chart, mass), grounds.gates(chart, mass)
-    return (frozenset(tuple(at) for at in order.memory[key]) for key in ("gates", "shore"))  # type: ignore[return-value]
+    gates = frozenset((x, y) for x, y in order.memory["gates"])
+    shore = frozenset((x, y) for x, y in order.memory["shore"])
+    return gates, shore
 
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:

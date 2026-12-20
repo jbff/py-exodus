@@ -362,7 +362,7 @@ def test_the_last_cards_need_no_gold(p, full):
     p.now(v, full)
     # 200 food each, to be earned: a short raid, since the hunting ground
     # nearest the Castle of Death is farther off than a town's gate was.
-    assert ways(p)[0] == "set_out" and ways(p)[1] in p.tree.needs["gold"].ways and p.errands[1].need == "gold"
+    assert ways(p) == ["set_out", "raid_short"] and p.errands[1].need == "gold"
 
 
 def test_the_last_cards_wait_for_level_25(p, full):
@@ -2262,7 +2262,7 @@ def test_a_poor_hungry_party_earns_before_it_starves(p, full):
     out = everyone(hungry, food=trip_food(p, "hunt", hungry, False) - 1)
     p.over("failed", out, full, 150)  # nothing came
     e = p.now(out, full)  # the nearest ground set aside, the next too far for its food: it hunts all the same
-    assert (ways(p)[0], p.tree.ways[e.way].does, e.out, e.emergency) == ("grocer", "hunt", True, "starving")
+    assert (ways(p), p.tree.ways[e.way].does, e.out, e.emergency) == (["grocer", "hunt_hurt"], "hunt", True, "starving")
 
 
 @pytest.mark.parametrize("gold, food, way", [
