@@ -30,6 +30,7 @@ from py_exodus.screens.final import (
     prompt_insert_card,
 )
 from py_exodus.ui.renderer import WorldRenderer, can_move_to
+from py_exodus.ui.cast_flash import CastFlash
 from py_exodus.ui.invert import invert
 from py_exodus.ui.moongate_fx import MoongateFx
 from py_exodus.ui.stats_panel import StatsPanel
@@ -357,6 +358,8 @@ class OverworldScreen(BaseScreen):
         self._engulf_dark = False
         # A moongate's two inverted maps (HandleMoonStep, $778F).
         self.moongate_fx = MoongateFx(self)
+        # A spell's flash: the view inverted under its sound (ui.cast_flash).
+        self.cast_flash = CastFlash(self)
         # LairWare shrine (world.shrine): the member at the shrine while its
         # picture is up, and the picture itself (loaded on first use).
         self.shrine_member: int | None = None
@@ -561,6 +564,11 @@ class OverworldScreen(BaseScreen):
             if not realtime.autoplay_on(self):
                 return
             self.moongate_fx.flush()
+        # Keys wait for a spell's flash too (Flashriek is synchronous).
+        if self.cast_flash.holding:
+            if not realtime.autoplay_on(self):
+                return
+            self.cast_flash.flush()
 
         # A key during a cannon shot's playback skips it, and is swallowed
         # (as combat's skip): it never also moves the ship or fires again.
@@ -699,6 +707,8 @@ class OverworldScreen(BaseScreen):
         mark = getattr(self, "_letter_turn", None)
         if mark is None or self.text_log.is_waiting_for_input:
             return
+        if self.cast_flash.holding:
+            return  # a spell's flash: the turn comes when it ends
         if self.stats_panel.inspect_index is not None:
             return  # Ztats is up: the turn waits for the key that closes it
         self._letter_turn = None
@@ -754,7 +764,13 @@ class OverworldScreen(BaseScreen):
             audio=self.audio,
             view_callback=self._show_vieda_view,
             occupied=self._dag_acron_taken,
+            flash=self._cast_flash,
         )
+
+    def _cast_flash(self, sounds: list[str], then: Callable[[], None]) -> None:
+        """The view inverted under the spell's sound; its line and view,
+        and then the command's turn, when it ends."""
+        self.cast_flash.start(sounds, then, self._settle_letter_turn)
 
     def _dag_acron_taken(self, x: int, y: int) -> bool:
         """DAG ACRON never lands on a monster or a parked ship/horse/chest
@@ -2624,6 +2640,7 @@ class OverworldScreen(BaseScreen):
         self._main_loop_polls(dt)
 
         self.moongate_fx.advance(dt)
+        self.cast_flash.advance(dt)
         if self._cannon_timeline is not None and getattr(self, "_cannon_map", self.map_id) != self.map_id:
             self.flush_cannon_fx(sound=False)  # the map changed under it
         if self._cannon_timeline is not None:
@@ -2679,6 +2696,7 @@ class OverworldScreen(BaseScreen):
             # (autoplay's own pace is never held: realtime.autoplay_on).
             and not (self.cannon_fx_playing and not realtime.autoplay_on(self))
             and not (self.moongate_fx.playing and not realtime.autoplay_on(self))
+            and not self.cast_flash.holding  # nor a spell's flash
         )
 
     def _render_cannon_fx(self, surface: pygame.Surface) -> None:
@@ -2752,7 +2770,7 @@ class OverworldScreen(BaseScreen):
                     moon_phase=self.trammel_phase,
                 )
             self._render_cannon_fx(temp_v)
-            if self.moongate_fx.inverted:
+            if self.moongate_fx.inverted or self.cast_flash.playing:
                 invert(temp_v)
             if self._engulf_view is not None:
                 temp_v.blit(self._engulf_view, (0, 0))
@@ -2788,7 +2806,7 @@ class OverworldScreen(BaseScreen):
                     moon_phase=self.trammel_phase,
                 )
             self._render_cannon_fx(surface)
-            if self.moongate_fx.inverted:
+            if self.moongate_fx.inverted or self.cast_flash.playing:
                 invert(surface.subsurface(pygame.Rect(0, 0, 176, 176)))
             if self._engulf_view is not None:
                 surface.blit(self._engulf_view, (0, 0))

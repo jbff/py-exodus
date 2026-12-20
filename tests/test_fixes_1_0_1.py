@@ -311,3 +311,62 @@ def test_a_step_onto_a_monster_is_refused_and_the_chest_lands_where_it_stood(wor
     assert (party.x, party.y) == here and party.moves == moves + 1
     assert "INVALID MOVE!" in scr.text_log.history[-3:]
     assert fights == [there]  # it attacks from where it stands
+
+
+class _SoundingAudio:
+    """Sound effects on, each two seconds long: a cast is waited for."""
+    enabled = True
+    sfx_audible = True
+
+    def __init__(self):
+        self.played = []
+
+    def play_sfx(self, name):
+        self.played.append(name)
+        return True
+
+    def sfx_length(self, name):
+        return 2.0
+
+    def __getattr__(self, name):  # songs and the rest: nothing
+        return lambda *a, **k: None
+
+
+def _cast_appar_unem(scr):
+    _key(scr, pygame.K_c, "c")
+    scr.text_log.handle_char("3")  # the Cleric
+    scr.text_log.handle_char("B")  # APPAR UNEM
+
+
+def test_a_spell_off_the_battlefield_flashes_and_waits_for_its_sound(world):
+    """User, 2026-12-20 (Flashriek, C64 $5885): the view is inverted under
+    the cast's sound; the spell's line and the turn come when it ends, and
+    no key moves the party meanwhile."""
+    scr, party = world
+    scr.audio = _SoundingAudio()
+    here, moves = (party.x, party.y), party.moves
+    before = len(scr.text_log.history)
+    _cast_appar_unem(scr)
+    assert scr.cast_flash.playing and scr.cast_flash.holding
+    said = scr.text_log.history[before:]
+    assert not any("FAILED" in line or "NOT HERE" in line for line in said)  # the line waits
+    assert party.moves == moves  # and so does the turn
+    _key(scr, pygame.K_UP)
+    assert (party.x, party.y) == here  # keys wait
+    scr.update(2.5)
+    assert not scr.cast_flash.playing
+    assert party.moves == moves + 1
+    assert len(scr.text_log.history) > before + len(said)
+
+
+def test_under_autoplay_the_flash_shows_and_nothing_waits(world, monkeypatch):
+    from py_exodus.world import realtime
+
+    scr, party = world
+    scr.audio = _SoundingAudio()
+    monkeypatch.setattr(realtime, "autoplay_on", lambda screen: True)
+    moves = party.moves
+    _cast_appar_unem(scr)
+    assert scr.cast_flash.playing and not scr.cast_flash.holding
+    scr._settle_letter_turn()  # as the screen does once the prompts close
+    assert party.moves == moves + 1  # the turn was not held

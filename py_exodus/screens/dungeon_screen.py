@@ -22,6 +22,8 @@ from py_exodus.screens.member_prompts import (
     prompt_ready_weapon,
     prompt_wear_armor,
 )
+from py_exodus.ui.cast_flash import CastFlash
+from py_exodus.ui.invert import invert
 from py_exodus.ui.stats_panel import StatsPanel
 from py_exodus.ui.text_log import (
     shared_history,
@@ -137,6 +139,8 @@ class DungeonScreen(BaseScreen):
         self._picture: str | None = None
         # A command that asked first owes its turn (_ask_then_turn).
         self._turn_owed = False
+        # A spell's flash: the view inverted under its sound (ui.cast_flash).
+        self.cast_flash = CastFlash(self)
 
         # LairWare Enter (UltimaMain.c:1424-1434): "Enter " (Messages 32)
         # then "dungeon!" (33), nothing more (user ruling 2026-11-25).
@@ -213,6 +217,14 @@ class DungeonScreen(BaseScreen):
         # Any key ends DungeonStart's wait; the next one sets nextPassTime
         # afresh (UltimaDngn.c:110, 126-127).
         self._idle_time = 0.0
+        # Keys wait for a spell's flash (Flashriek is synchronous); autoplay
+        # never waits: its key ends it and acts.
+        if self.cast_flash.holding:
+            from py_exodus.world import realtime as _rt
+
+            if not _rt.autoplay_on(self):
+                return
+            self.cast_flash.flush()
 
         # LairWare DoStats (UltimaMacIF.c:1385-1395): Ztats waits in its own
         # loop (``while (gStatsActive) { GetKeyMouse(1); if (gKeyPress)
@@ -664,7 +676,8 @@ class DungeonScreen(BaseScreen):
     def _take_owed_turn(self) -> None:
         # A spell's map view waits in its own loop first (LairWare
         # DrawMiniDng): the turn comes when it closes.
-        if self._turn_owed and not self.gem_view_active:
+        # (And a spell's flash: the turn comes when it ends.)
+        if self._turn_owed and not self.gem_view_active and not self.cast_flash.holding:
             self._turn_owed = False
             if not self.is_finished:  # a spell that left the dungeon
                 self._consume_turn()
@@ -861,7 +874,13 @@ class DungeonScreen(BaseScreen):
             audio=self.audio,
             exit_callback=self.exit_screen,
             view_callback=self._open_gem_view,
+            flash=self._cast_flash,
         )
+
+    def _cast_flash(self, sounds: list[str], then: Callable[[], None]) -> None:
+        """The view inverted under the spell's sound; its line, a view or
+        the way out, and then the command's turn, when it ends."""
+        self.cast_flash.start(sounds, then, self._take_owed_turn)
 
     def update(self, dt: float) -> None:
         """The C64's dungeon key wait ($8B54-$8B73; user ruling 2026-12-05):
@@ -873,10 +892,12 @@ class DungeonScreen(BaseScreen):
         autoplay holds it (realtime.autoplay_on)."""
         from py_exodus.world import realtime
 
+        self.cast_flash.advance(dt)
         if self.gem_view_active:
             self._gem_view_time += max(0.0, dt)  # the party box blinks
         waiting = (
             not self.text_log.is_waiting_for_input
+            and not self.cast_flash.holding
             and self.stats_panel.inspect_index is None
             and not self.gem_view_active
             and self._picture is None
@@ -927,6 +948,8 @@ class DungeonScreen(BaseScreen):
             closeup=self._picture is not None,
             closeup_tile=_TIME_LORD_TILE if self._picture == "timelord" else None,
         )
+        if self.cast_flash.playing:
+            invert(view)  # a spell's flash (Flashriek)
         if scale > 1:
             view = pygame.transform.scale(view, (v_size, v_size))
         surface.blit(view, (0, 0))
