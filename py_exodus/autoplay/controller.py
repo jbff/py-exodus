@@ -800,6 +800,7 @@ class AutoPlayController:
         self._screen_name = screen_name
         party_obj = getattr(screen, "party", None)
         if party_obj is not None and hasattr(party_obj, "members"):
+            self._note_game(party_obj)
             # Discovery mode (autoplay/discovery.py): the planner gates on
             # the party's notebook while this is on.
             party_obj.discovery_active = self.discovery
@@ -879,6 +880,30 @@ class AutoPlayController:
 
         return None
 
+    _game_serial: int | None = None
+
+    def _note_game(self, party) -> None:
+        """One controller lives for the whole program, so a second game in
+        it (a new party after a wipe or a win, Watch a new party) must not
+        inherit the first one's deadlines and latches: they were counted in
+        that game's moves and turns. A dragon's refuge was refused for
+        thousands of moves, and Stop Before Castle of Death no longer
+        stopped. The first party seen changes nothing."""
+        if not getattr(party, "members", None):
+            return
+        serial = obj_serial(party)
+        if serial == self._game_serial:
+            return
+        first, self._game_serial = self._game_serial is None, serial
+        if first:
+            return
+        self._refuge_until = 0
+        self._blocked_tiles = {}
+        self._raid_cooldown_until = 0
+        self._capture_shun_until = -1
+        self._whirl_reboard_until = 0
+        self._stopped_before_exodus = False
+
     def _step_start(self, state_machine: StateMachine) -> int:
         from py_exodus.paths import party_save_path
 
@@ -917,11 +942,26 @@ class AutoPlayController:
                 return self._emit_key(state_machine, self._key_queue.popleft())
             return None
 
+        if getattr(screen, "party_formed", False):
+            # A party in use is neither changed nor embarked from here (E
+            # and A were refused for ever). A dead one ends autoplay, as on
+            # every game screen; a living one is resumed from the menu.
+            if screen.party.is_party_dead():
+                self._key_queue.clear()
+                self.enabled = False
+                state_machine.autoplay_enabled = False
+                return None
+            return self._emit_key(state_machine, pygame.K_ESCAPE)
+
         if len(screen.party.members) < 4:
             if len(screen.roster) > len(screen.party.members):
                 char = screen.roster[screen.selected_roster_idx]
                 in_party = any(m.character is char for m in screen.party.members)
                 if in_party:
+                    if getattr(screen, "focus_panel", "roster") != "roster":
+                        # Down moves the roster's row only with the focus
+                        # on it (the player left it on the party panel).
+                        return self._emit_key(state_machine, pygame.K_TAB)
                     return self._emit_key(state_machine, pygame.K_DOWN)
                 return self._emit_key(state_machine, pygame.K_a)
             return self._emit_key(state_machine, pygame.K_c)

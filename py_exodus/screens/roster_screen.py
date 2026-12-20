@@ -758,7 +758,8 @@ class RosterScreen(BaseScreen):
         # Starting record: health/food/gold = 150, plus the C64's starting
         # kit: one Dagger and one Cloth, owned but not readied (user ruling
         # 2026-12-04; LairWare readies both, UltimaMain.c:814-817). Max MP is
-        # derived from profession/stats, not chosen here.
+        # derived from profession/stats, not chosen here; a caster starts
+        # with it full (Character.start_out).
         new_char = Character(
             name=name,
             sex=sex,
@@ -777,13 +778,7 @@ class RosterScreen(BaseScreen):
             # save compatibility but the creation wizard never asks for it
             # and no UI renders it (user ruling, see _step_profession).
         )
-        # Starting spell points, a py-exodus choice (README, Rules
-        # decisions): a caster starts full. The C64 and LairWare both start
-        # at 0 (the C64 zeroes the record at BOOT $19BB-$19C5 and never
-        # writes MP, +$19, at $1CE4-$1D17); autoplay's generated parties
-        # start at 0 as well. Filed for the user, open-questions section 23.
-        new_char.mp = new_char.compute_max_mp()
-        new_char.give_starting_kit()
+        new_char.start_out()  # the kit and full MP (Character.start_out)
         self.roster.append(new_char)
         self.selected_roster_idx = len(self.roster) - 1
         self._follow_selection()

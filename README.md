@@ -98,7 +98,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | Flag | Effect |
 |---|---|
 | `--autoplay` | Start in Full Autoplay. |
-| `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. It stops there once, the first time it arrives after the program starts. |
+| `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. It stops there once in each game; `F9` then sends it in. |
 | `--autoplay-mode NAME` | `walkthrough` (default) or `discovery` (see Autoplay below). |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
 | `--c64` | Short for `--look c64`. |
@@ -167,7 +167,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Druids regain 2 MP per tick | The Book of Lore |
 | New characters own a Dagger and Cloth armour but must ready and wear them | C64 (LairWare readies them) |
 | Names have up to 13 letters, always in capitals | The Book of Lore (LairWare allows 12) |
-| Casters you create start with full MP | py-exodus choice (the C64 and LairWare start at 0, as the parties autoplay forms do) |
+| Casters start with full MP | py-exodus choice (the C64 and LairWare start at 0) |
 | Eight guards answer a fight in town | The original; other townsfolk come alone, as in LairWare |
 | Wandering monsters come at the C64's chance (6 in 256 a turn) and odds, among the monsters the party's average level is ready for, measured by the original's XP values; from level 6 every type wanders | py-exodus rule (LairWare limits a weak party to Orcs, Thieves and Skeletons); a new game starts with none, as in LairWare |
 | Monster names (Brigand, Goblin, Devil and the rest) follow the C64: chosen when printed, by the party's position; a pirate ship's crew are Thieves | C64 (LairWare rolls the name when the monster appears) |

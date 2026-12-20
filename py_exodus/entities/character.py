@@ -283,6 +283,18 @@ class Character(metaclass=CharacterMeta):
             return self.intelligence // 2, self.wisdom // 2
         return None, None
 
+    def start_out(self) -> None:
+        """What every new character starts with beyond its record, however
+        it is made (the roster's creator, the parties autoplay forms, the
+        reset script): the starting kit and full MP.
+
+        Full MP is py-exodus's rule (user ruling, confirmed 2026-12-20): a
+        new adventurer is an adult with full HP, so a caster starts with
+        full MP too. The C64 and LairWare start at 0 (the C64 zeroes the
+        record at BOOT $19BB-$19C5 and never writes MP, +$19)."""
+        self.mp = self.compute_max_mp()
+        self.give_starting_kit()
+
     def give_starting_kit(self) -> None:
         """A new character's kit, the C64's (user ruling 2026-12-04): one
         Dagger and one Cloth armour, owned but not readied or worn (the C64

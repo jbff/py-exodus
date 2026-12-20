@@ -178,3 +178,45 @@ def test_buying_horses_while_riding_leaves_no_spare_horse():
     assert party.transport == Transport.HORSE and len(town.creatures) == creatures
     assert "Board <-WHAT?" not in logtext(town)
     assert party.members[0].gold < 1000
+
+
+def test_every_new_character_starts_with_full_mp():
+    """User ruling 2026-12-20: one rule for the creator and for the parties
+    autoplay forms (which started casters at 0)."""
+    import random
+
+    from py_exodus.autoplay import party_gen
+
+    parties = [
+        party_gen.generate_standard_party(),
+        party_gen.generate_random_party(random.Random(3)),
+        party_gen.generate_truly_random_party(random.Random(3)),
+    ]
+    for roster in parties:
+        for c in roster:
+            assert c.mp == c.compute_max_mp()
+    assert any(c.mp > 0 for c in parties[0])
+
+
+# --- autoplay ----------------------------------------------------------------
+
+def test_perinian_depths_is_off_the_surface_for_the_planner():
+    from py_exodus.autoplay import dungeon_knowledge, planner
+
+    assert set(dungeon_knowledge.DUNGEONS) <= set(planner._OFF_SURFACE)
+    assert 13 in planner._OFF_SURFACE and 14 in planner._OFF_SURFACE
+
+
+def test_a_second_game_does_not_inherit_the_firsts_deadlines():
+    from py_exodus.autoplay.controller import AutoPlayController
+
+    ctrl = AutoPlayController()
+    first, second = make_party((1, 1)), make_party((1, 1))
+    ctrl._note_game(first)
+    ctrl._refuge_until, ctrl._stopped_before_exodus = 9000, True
+    ctrl._blocked_tiles[(3, 3)] = 9000
+    ctrl._note_game(first)  # the same game: nothing is touched
+    assert ctrl._refuge_until == 9000 and ctrl._stopped_before_exodus
+    ctrl._note_game(second)
+    assert ctrl._refuge_until == 0 and not ctrl._stopped_before_exodus
+    assert ctrl._blocked_tiles == {}

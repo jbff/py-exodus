@@ -186,7 +186,7 @@ def generate_random_party(
             gold=150,
             roster_slot=i + 1,
         )
-        c.give_starting_kit()
+        c.start_out()
         roster.append(c)
     return roster
 
@@ -207,7 +207,7 @@ def generate_standard_party() -> list[Character]:
             gold=150,
             roster_slot=slot,
         )
-        c.give_starting_kit()
+        c.start_out()
         roster.append(c)
     return roster
 
@@ -270,7 +270,7 @@ def generate_truly_random_party(rng: random.Random) -> list[Character]:
             gold=150,
             roster_slot=slot,
         )
-        c.give_starting_kit()
+        c.start_out()
         roster.append(c)
     return roster
 

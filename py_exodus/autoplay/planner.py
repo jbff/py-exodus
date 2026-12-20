@@ -4,7 +4,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from py_exodus.autoplay import services
+from py_exodus.autoplay import dungeon_knowledge, services
 from py_exodus.autoplay.equipment import (
     all_own_exotics,
     best_owned_armor,
@@ -603,6 +603,12 @@ MARK_LEVEL = {0: 1, 1: 7, 2: 7, 3: 7}
 # max HP byte) | 1) + 1`` plus 10 in a dungeon
 # (UltimaSpellCombat.c:1221-1226; the C64's BCD location bonus, $85B0,
 # combat/resolver.py).
+#: Ambrosia and the seven dungeons: the errands of the surface (food,
+#: torches, healing in town) wait while the party is in one. Perinian
+#: Depths (14) was missing from six tests that spelled the list out, so a
+#: Discovery party clearing it kept climbing out to shop.
+_OFF_SURFACE = (13, *dungeon_knowledge.DUNGEONS)
+
 _DUNGEON_MONSTERS = ("orc", "skeleton", "giant", "daemon", "pincher", "dragon", "balron")
 # The gate: a front member takes about 8 hits in a worst fight (eight
 # monsters, ~6 rounds, a third of the swings landing on exotic armour, two
@@ -1015,7 +1021,7 @@ def _walkthrough_goal(party: Party, map_id: int | str | None = None) -> Goal:
     living_has_exotics = all_own_exotics(living)
 
     if (
-        cur_map_id not in (13, 15, 16, 17, 18, 19, 20)
+        cur_map_id not in _OFF_SURFACE
         and needs_food(party)
         and not (at_exotic_island and not living_has_exotics and party.food >= 100)
         and party.gold >= 30
@@ -1024,7 +1030,7 @@ def _walkthrough_goal(party: Party, map_id: int | str | None = None) -> Goal:
         return Goal.BUY_FOOD
 
     if (
-        cur_map_id not in (13, 15, 16, 17, 18, 19, 20)
+        cur_map_id not in _OFF_SURFACE
         and not (at_exotic_island and not living_has_exotics and party.food >= 100)
         and any(m.is_disabled() for m in party.members)
     ):
@@ -1046,7 +1052,7 @@ def _walkthrough_goal(party: Party, map_id: int | str | None = None) -> Goal:
         return Goal.GRIND_AND_LEVEL
 
     if (
-        cur_map_id not in (13, 15, 16, 17, 18, 19, 20)
+        cur_map_id not in _OFF_SURFACE
         and not (at_exotic_island and not living_has_exotics and party.food >= 100)
         and any(m.status == Status.POISONED for m in living)
         and party.gold >= 100
@@ -1102,7 +1108,7 @@ def _walkthrough_goal(party: Party, map_id: int | str | None = None) -> Goal:
         return Goal.GRIND_AND_LEVEL
 
     if not all(m.marks[0] > 0 for m in party.members):
-        if cur_map_id not in (13, 15, 16, 17, 18, 19, 20):
+        if cur_map_id not in _OFF_SURFACE:
             # No gems: peering a gem on every dungeon level was a conceit,
             # removed (user 2026-11-23); navigation never needed it.
             if wants_torches(party, TORCHES_KINGS_RAID):
@@ -1130,7 +1136,7 @@ def _walkthrough_goal(party: Party, map_id: int | str | None = None) -> Goal:
             return trip_goal
 
     if not has_remaining_marks:
-        if cur_map_id not in (13, 15, 16, 17, 18, 19, 20):
+        if cur_map_id not in _OFF_SURFACE:
             if wants_torches(party, TORCHES_DEEP_TRIP):
                 return Goal.BUY_TORCHES
             # A member with no food turns a dungeon round at the door (it
@@ -1209,7 +1215,7 @@ def _walkthrough_goal(party: Party, map_id: int | str | None = None) -> Goal:
     )
     if (
         not in_enclosure
-        and cur_map_id not in (13, 15, 16, 17, 18, 19, 20)
+        and cur_map_id not in _OFF_SURFACE
         and party.gold >= EXODUS_FOOD_RUN_GOLD
         and any(m.food < EXODUS_ENTRY_FOOD for m in living)
     ):
