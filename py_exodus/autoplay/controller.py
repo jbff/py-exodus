@@ -859,6 +859,12 @@ class AutoPlayController:
         if getattr(getattr(screen, "text_log", None), "prompt_tag", None) == "page":
             return self._emit_key(state_machine, pygame.K_SPACE)
 
+        # A gem's map left open by the player when autoplay was switched on
+        # swallows a key: it gets one of its own, not the first of a queued
+        # command (whose other keys were then read as commands).
+        if self._key_queue and getattr(screen, "gem_view_active", False):
+            return self._emit_key(state_machine, pygame.K_SPACE)
+
         if self._key_queue:
             return self._emit_key(state_machine, self._key_queue.popleft())
 
@@ -2015,7 +2021,10 @@ class AutoPlayController:
             and (n.start_x, n.start_y) not in spoken and (n.start_x, n.start_y) not in given_up
         ]
         if unheard:
-            self._disc_target = (unheard[0].start_x, unheard[0].start_y)  # the canvass hears him next
+            who = (unheard[0].start_x, unheard[0].start_y)  # the canvass hears him next
+            if who != self._disc_target:
+                self._disc_chase = 0  # his own chase, not the last man's
+            self._disc_target = who
             return None
         name = discovery.TOWNS.get(map_id, ((0, 0), "town"))[1]
         self._disc_sub = Subgoal(f"LEAVING {name.upper()}", "Why: Prisoners Let Out")
@@ -5450,7 +5459,6 @@ class AutoPlayController:
             and wind is not None
             and party.food >= 100
             and start not in (avoid or ())
-            and not getattr(self, "_ship_threat_near", False)
             and not committed
         ):
             free_d, free_cost = find_2d_step_and_cost(
@@ -5900,7 +5908,6 @@ class AutoPlayController:
     _disc_visit: int | None = None
     _disc_target: tuple[int, int] | None = None
     _disc_chase = 0
-    _disc_pending_talk: tuple[int, tuple[int, int]] | None = None
     _disc_last_dig: tuple[int, int, int, bool, bool] | None = None
     _disc_isles = None
     # A person who moves, chased this many steps without a word, is left
@@ -5931,12 +5938,6 @@ class AutoPlayController:
         text = " ".join(hist.since(start))
         where = place_name(self._screen_map_id(screen, party))
         new = discovery.learn(nb, f"{tail} {text}", where)
-        if self._disc_pending_talk is not None and discovery._NOT_HERE in text.upper():
-            mid, who = self._disc_pending_talk
-            spoken = discovery.talked(nb, mid)
-            if list(who) in spoken:
-                spoken.remove(list(who))
-        self._disc_pending_talk = None
         if self._disc_last_dig is not None and discovery._DIG_FOUND in text.upper():
             x, y, idx, had_w, had_a = self._disc_last_dig
             m = party.members[idx - 1]
@@ -5986,7 +5987,6 @@ class AutoPlayController:
         if (px, py) in spots:
             self._shop_member_idx = speaker_idx
             self._talk_dir_key = _DIR_TO_KEY[spots[(px, py)]]
-            self._disc_pending_talk = (map_id, (npc.start_x, npc.start_y))
             return self._emit_key(sm, pygame.K_t)
         goals = set(spots) - {(n.x, n.y) for n in gmap.npcs}
         if not goals:

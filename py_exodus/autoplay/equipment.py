@@ -375,7 +375,12 @@ def best_shop_upgrade(
                 continue
             r = WEAPON_RANK.get(wt, 0)
             if r > cur_w_rank and spendable_gold >= price:
-                if any(cnt > 0 and WEAPON_RANK.get(ow, 0) >= r for ow, cnt in m.weapons.items()):
+                # (Owned and usable: loot the member's class cannot use, a
+                # Thief's Chain from a chest, is no reason to go without.)
+                if any(
+                    cnt > 0 and WEAPON_RANK.get(ow, 0) >= r and can_use_weapon(m, ow)
+                    for ow, cnt in m.weapons.items()
+                ):
                     continue
                 # The ladder is in price order, not rank order (the Sling
                 # outranks both swords): keep the best-ranked one.
@@ -403,7 +408,10 @@ def best_shop_upgrade(
                 continue
             r = ARMOR_RANK.get(at, 0)
             if r > cur_a_rank and spendable_gold >= price:
-                if any(cnt > 0 and ARMOR_RANK.get(oa, 0) >= r for oa, cnt in m.armors.items()):
+                if any(
+                    cnt > 0 and ARMOR_RANK.get(oa, 0) >= r and can_use_armor(m, oa)
+                    for oa, cnt in m.armors.items()
+                ):
                     continue
                 best_a = ShopUpgrade(
                     member_idx=idx,

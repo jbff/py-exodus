@@ -396,7 +396,10 @@ class IntroScreen(BaseScreen):
         sound, _ = self.DISSOLVES[name]
         d = self._plans[name]
         if self._sound_thread is not None:
-            self._sound_thread.join()  # started at the intro's start: long done
+            # Started at the intro's start and long done; on a machine
+            # far too slow for that (two seconds more) the dissolve plays silent rather than
+            # freeze the title while the sound is still being made.
+            self._sound_thread.join(timeout=2.0)
             if self.audio is not None and getattr(self.audio, "enabled", False) and name in self._sounds:
                 self.audio.play_samples(sound, self._sounds[name])
         img = pygame.surfarray.array3d(self._scaled(name, rect.size))

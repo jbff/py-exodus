@@ -240,7 +240,9 @@ DAWN_GOLD_WAIT_MOVES = 15000
 
 
 def dawn_gold_ok(party: Party, nb: dict) -> bool:
-    """The gold for Dawn's guards is in hand, or waited for long enough."""
+    """The gold for Dawn's guards is in hand, or waited for long enough.
+    The wait is counted once, from the first shortfall of the game: once
+    it has run out, a later shortfall does not start another."""
     if party.gold >= DAWN_BRIBE_GOLD:
         return True
     since = nb.setdefault("dawn_gold_since", getattr(party, "moves", 0))
@@ -417,12 +419,14 @@ def frontier(nb: dict, terr, gates=()) -> frozenset[tuple[int, int]]:
     yet seen, and the moongates (known, user decision 2026-12-08) not yet
     seen, which a gate trip reaches: where an explorer goes next. Cached
     until more is seen."""
-    key = (nb.get("seen"), id(terr), tuple(gates))
-    if _frontier_cache["key"] == key:
+    # The terrain is kept and compared by identity: an ``id()`` in the key
+    # could match a new object at a freed one's address.
+    key = (nb.get("seen"), tuple(gates))
+    if _frontier_cache["key"] == key and _frontier_cache.get("terr") is terr:
         return _frontier_cache["out"]
     bits = seen_bits(nb)
     out = frozenset(_frontier(nb, terr) | {g for g in gates if not is_seen(bits, *g)})
-    _frontier_cache.update(key=key, out=out)
+    _frontier_cache.update(key=key, terr=terr, out=out)
     return out
 
 

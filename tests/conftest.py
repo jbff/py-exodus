@@ -12,6 +12,19 @@ def _saves_stay_in_the_test_dir(monkeypatch, tmp_path):
     monkeypatch.setenv("PY_EXODUS_SAVE_DIR", str(tmp_path / "saves"))
 
 
+@pytest.fixture(autouse=True)
+def _dungeon_random_is_put_back():
+    """A batch run swaps ``world.dungeon.random`` for a proxy that seeds
+    each dungeon from the global stream (batch._seed_dungeon_rngs) and
+    leaves it there: put the module's own back, so no test's dice depend
+    on which tests ran before it."""
+    from py_exodus.world import dungeon
+
+    real = dungeon.random
+    yield
+    dungeon.random = real
+
+
 @pytest.fixture(scope="module")
 def pygame_setup():
     """Ensure pygame is initialized once for test session."""

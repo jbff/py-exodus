@@ -1061,7 +1061,11 @@ def _refusal_sounds(res: Any, spell: Any) -> list[str]:
         return [ERROR]
     if "direction" in message or "cancel" in message or "unknown spell" in message:
         return []
-    if "incapacitated" in message or " cannot cast " in f" {message}":
+    from py_exodus.spell_menu import NOT_A_MAGE
+
+    # (The class gate's line is NOT A MAGE!; the test looked for a
+    # "cannot cast" that nothing prints, so it chirped FAILED! instead.)
+    if "incapacitated" in message or NOT_A_MAGE.lower() in message:
         return [ERROR]
     if getattr(spell, "name", None) in _TARGET_CHECKED:
         return [s for s in (spell_sound(spell),) if s] + [FAIL]

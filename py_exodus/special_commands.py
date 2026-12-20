@@ -134,7 +134,10 @@ def do_steal(
         target = (x + 3 * direction.dx, y + 3 * direction.dy)
         far = game_map.get_tile(*target)
         if (
-            counter is not None and 37 <= getattr(counter, "index", -1) <= 57
+            # A shop counter is a tile of the ``signs`` rule, as Transact
+            # reads it (the one test, in the tile data; this one spelled
+            # out LairWare's 37-57, a tile short of the rule's range).
+            counter is not None and getattr(counter, "rule", "") == "signs"
             and far is not None and getattr(far, "rule", "") == "chest"
         ):
             chest = target

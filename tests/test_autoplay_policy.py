@@ -35,8 +35,9 @@ def test_standard_party_plan():
     assert POLICY.raid_gold_target(p, 9000) == 9000
     assert POLICY.return_trip_cost(p) == 43200
     # A new party's casters start with full MP (user ruling 2026-12-20), so
-    # the Wizard opens chests and lights dungeons by spell from the start;
-    # with the MP spent the answers are the ones pinned in 2026-12-07.
+    # on the first turn the policy already gives the answers it gives a
+    # party with MP; 1.0 gave them a few turns later, once the MP had come
+    # back. With no MP the answers are the ones pinned in 2026-12-07.
     assert POLICY.chest_opener(p, raid=True) == ("cast", 3)
     assert POLICY.chest_opener(p, raid=False) == ("cast", 3)
     assert POLICY.dungeon_light_caster(p) == (4, "4c")
