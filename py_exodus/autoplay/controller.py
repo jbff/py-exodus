@@ -6073,9 +6073,12 @@ class AutoPlayController:
         from py_exodus.autoplay import discovery
 
         errand = goal == Goal.BUY_CLUES
+        # A food run outranks outfitting in the planner but leaves the gear
+        # still due: the lines wait through it too (a long canvass in
+        # Britain ran the food low, and the pub took the armour's gold).
         if (
             not errand and map_id in _SHOP_TOWNS
-            and (goal == Goal.OUTFIT or map_id == 11)
+            and (goal in (Goal.OUTFIT, Goal.BUY_FOOD) or map_id == 11)
             and best_shop_upgrade(party, include_wizard_dagger=True, include_dawn=(map_id == 11)) is not None
         ):
             return None  # gear first, the shop's own block buys it; spare gold for lines after (user 2026-12-14)
