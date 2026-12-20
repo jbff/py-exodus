@@ -34,7 +34,7 @@ class Spot(NamedTuple):
 
 
 def no_trips(way: str, spot: Spot | None) -> float:
-    """Nothing is known of any way below ground: none costs anything."""
+    """Nothing is known of any trip: none costs anything."""
     return 0
 
 
@@ -86,9 +86,10 @@ class View:
     #: What each danger in sight (``TOLLS``) may cost the party, in gold, by
     #: the game's odds as it stands now (entities/risk.py); none: nothing.
     tolls: dict[str, int] = field(default_factory=dict)
-    #: What a way's trip to ``spot`` below ground may cost the party, in
-    #: gold, by the same rule: the traps and gremlins on the way there, as
-    #: far as the party knows it. No end of gold: it knows no way there. It
+    #: What a way's trip to ``spot`` may cost the party, in gold, by the
+    #: same rule: the shots on the walk over Sosaria, and below ground the
+    #: traps and gremlins on the way there, as far as the party knows it.
+    #: No end of gold: it knows no way there. It
     #: is asked for, not held: only whoever walks knows the way.
     trips: Callable[[str, Spot | None], float] = field(default=no_trips, compare=False)
     done: frozenset[str] = frozenset()

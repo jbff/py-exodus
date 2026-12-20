@@ -29,7 +29,8 @@ def view(
     for the planner to weigh (entities/risk.py): what the shots on the way
     to that chest may cost, and its trap, opened by hand by whoever the
     hands would have open it, with the bomb of the level the party is on.
-    ``trips``: what a trip below ground may cost (trips.py)."""
+    ``trips``: what a way's trip may cost, its walk over Sosaria and its
+    way below ground (trips.py)."""
     surface, below = sight.place == "surface", sight.place == "dungeon"
     route = to_a_chest(sight, chart) if (surface or below) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
