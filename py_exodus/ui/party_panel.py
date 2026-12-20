@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pygame
 
 from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.ui.text_log import get_hud_font
 
 BOLD_FONT = "BarlowSemiCondensed-SemiBold.ttf"
@@ -73,7 +74,7 @@ STATUS_LOOK = {
     Status.ASH: ((150, 150, 150), "ASHES", (70, 70, 70), (230, 230, 230)),
 }
 
-MARKS = (("Kings", 0), ("Fire", 1), ("Snake", 2), ("Force", 3))
+MARKS = tuple((name.title(), slot) for slot, name in enumerate(MARK_SLOTS))
 CARDS = (("Love", 3), ("Sol", 1), ("Moons", 2), ("Death", 0))
 MARK_ON, CARD_ON, EXOTIC_ON = (224, 176, 64), (127, 200, 255), (200, 139, 255)
 

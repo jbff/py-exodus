@@ -14,6 +14,7 @@ import pygame
 
 from py_exodus.audio import cue
 from py_exodus.constants import TORCH_TURNS, Direction, Status
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.defs import CreatureDef
 from py_exodus.entities.party import PartyDeathException
 from py_exodus.world.map import DungeonMap, DungeonTile
@@ -88,6 +89,11 @@ FIXTURE_TILES = FOUNTAIN_TILES | MARK_TILES | frozenset({
 })
 
 DUNGEON_MONSTERS = ("orc", "skeleton", "giant", "daemon", "pincher", "dragon", "balron")
+
+#: What the game says to a step into a wall, and to K or D with no such
+#: ladder underfoot: the party stays where it is.
+NO_STEP = "INVALID MOVE!"
+NO_LADDER = "INVALID CMD!"
 
 #: What the red-hot rod takes from the member who touches it (LairWare
 #: HPSubtract 50, UltimaDngn.c:313).
@@ -1129,7 +1135,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.BLOCKED,
-                    message="INVALID MOVE!",  # C64 $8CCD
+                    message=NO_STEP,  # C64 $8CCD
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1423,7 +1429,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.BLOCKED,
-                    message="INVALID CMD!",  # C64 $8CE7
+                    message=NO_LADDER,  # C64 $8CE7
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1476,7 +1482,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.BLOCKED,
-                    message="INVALID CMD!",
+                    message=NO_LADDER,
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1494,7 +1500,7 @@ class DungeonState:
             return self._with_combat(
                 DungeonEvent(
                     type=DungeonEventType.BLOCKED,
-                    message="INVALID CMD!",
+                    message=NO_LADDER,
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1636,14 +1642,7 @@ class DungeonState:
     def touch_mark(self, member_index: int = 0) -> DungeonEvent:
         """Touch and receive a mystical Mark (Kings, Fire, Snake, Force)."""
         tile = self.current_tile
-        mark_tiles = (
-            DungeonTile.MARK,
-            DungeonTile.MARK_KINGS,
-            DungeonTile.MARK_FIRE,
-            DungeonTile.MARK_SNAKE,
-            DungeonTile.MARK_FORCE,
-        )
-        if tile not in mark_tiles:
+        if tile not in MARK_TILES:
             return DungeonEvent(
                 type=DungeonEventType.BLOCKED,
                 message="NOT HERE!",  # C64 $521E
@@ -1654,22 +1653,14 @@ class DungeonState:
                 success=False,
             )
 
-        if tile == DungeonTile.MARK_KINGS:
-            mark_idx = 0
-        elif tile == DungeonTile.MARK_FIRE:
-            mark_idx = 1
-        elif tile == DungeonTile.MARK_SNAKE:
-            mark_idx = 2
-        elif tile == DungeonTile.MARK_FORCE:
-            mark_idx = 3
-        else:
+        if tile == DungeonTile.MARK:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): mark type by tile x&3 (GBC
             # dungfunc.c:1355-1371; LW UltimaDngn.c:311 bits[(xpos&3)+4])
-            # in GBC order 0=Force, 1=Fire, 2=Snake, 3=Kings —
-            # mark_idx maps onto the party's marks array
-            # (0=Kings, 1=Fire, 2=Snake, 3=Force) shared with the
-            # specialized branches above.
-            mark_idx = (3, 1, 2, 0)[self.x & 3]
+            # in GBC order 0=Force, 1=Fire, 2=Snake, 3=Kings.
+            mark = ("force", "fire", "snake", "kings")[self.x & 3]
+        else:
+            mark = tile.name.removeprefix("MARK_").lower()
+        mark_idx = MARK_SLOTS.index(mark)  # its place in the party's marks
 
         damage = ROD_HURT
         member = self.party.get_member(member_index) if self.party else None

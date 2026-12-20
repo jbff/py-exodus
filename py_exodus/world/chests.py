@@ -209,8 +209,9 @@ def c64_bomb_damage(level: int, rng: Any = None) -> int:
 
 @cache
 def bomb_hits(level: int) -> tuple[int, ...]:
-    """What the bomb takes from each member on dungeon level ``level`` (0 on
-    the surface), one for each roll."""
+    """What the bomb takes from each member on dungeon level ``level``,
+    counted from 0 as the game's z is (the top level and the surface are
+    both 0), one for each roll."""
     return tuple(c64_bomb(level, roll) for roll in range(ROLLS))
 
 
