@@ -135,9 +135,9 @@ For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choic
 
 | Party | Walkthrough won | Discovery won |
 |---|---|---|
-| The standard party: a Thief, a Fighter, a Cleric and a Wizard | 100 (typically about 67,000 autoplay steps) | 97 (about 130,000) |
-| Random, with a sensible mix of classes and good stats | 98 (about 80,000) | 95 (about 134,000) |
-| Fully random (any race, class and stats), with at least one member who can heal | 95 (about 82,000) | 88 (about 149,000) |
+| The standard party: a Thief, a Fighter, a Cleric and a Wizard | 98 (typically about 66,000 autoplay steps) | 98 (about 134,000) |
+| Random, with a sensible mix of classes and good stats | 98 (about 78,000) | 92 (about 132,000) |
+| Fully random (any race, class and stats), with at least one member who can heal | 97 (about 79,000) | 86 (about 149,000) |
 
 Most losses are weak young parties, before level 5. Autoplay is tuned with the standard party (`scripts/reset_new_game.py` writes it to the roster). A fully random party with no healer loses more often than not.
 

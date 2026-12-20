@@ -97,6 +97,18 @@ Standing rules for settling rules questions:
     - *Pinned by a sea monster (fixed, both modes):* the tiles near a squid or pirate closed every way off a narrow shore, and the patrol passed 1,000 to 2,500 turns beside it. Four games, all lost: walkthrough truly random 75, discovery truly random 19, 35, 51. After 20 such turns the party now walks out through those tiles. All four win. Only a party on foot that has passed 20 turns this way can play differently, and no walkthrough winner in the sets did; 41 walkthrough winners replayed end on the same step.
     - *Also seen, not touched:* seven winning games passed 1,400 to 2,500 turns in a row aboard ship at [7,51] late in the game, in both modes. No harm done, but nothing names what they wait for.
     - The other late losses (42, 70, 18, 72, canonical 91) also win on replay, on another path since the door fixes. Their causes are not fixed: errands taking turns, the frigate that never comes, and Dawn without gold are for the redesign.
+  - **The 1.0.1 check: six sets on seeds 0-99 at 9391220, 2026-12-20: 569 of 600 won** (573 in the baselines above), 29 wiped, 2 step caps, no crashes. Run after the review's fixes, among them the refused step onto a monster, which changes every game's dice from its first fight.
+
+    | Party | Walkthrough won | Discovery won |
+    |---|---|---|
+    | Canonical | 98 (median 66,290 steps; baseline 100) | 98 (median 134,390; baseline 97) |
+    | Randomish | 98 (median 78,452; baseline 98) | 92 (median 131,893; baseline 95) |
+    | Truly random, with a Sanctu caster | 97 (median 79,161; baseline 95) | 86 (median 149,038; baseline 88) |
+
+    - *Not won:* walkthrough canonical 66, 94; randomish 40, 75; truly random 18, 20, 40. Discovery canonical 50, 88; randomish 1, 21, 41, 56, 60, 73, 91, 94; truly random 13, 16, 22, 31, 32, 44, 49, 55, 60, 81, 88, 96, and 43 and 83 at the step cap.
+    - *The walkthrough flips* (six winners lost) were traced and accepted by the user as luck (see section 23): weak or broke young parties, and seed 94's two-tile rocking under dragon fire.
+    - *The two step caps* were level-25 parties holding every Mark, Card and Exotic, not stuck on a tile: 43 had just set out for the Castle of Death, 83 was still clearing dungeons while waiting on a clue. The slowest win of the set took 189,315 steps.
+    - *Checked for the refused step:* no game pressed into a monster more than two steps running.
   - **Discovery again on seeds 0-99 at 31a112e, 2026-12-16: 280 of 300 won** (273 in the sets above), 20 wiped, no step caps, no crashes.
 
     | Party | Won | Before | Median win |
@@ -428,3 +440,5 @@ Places where LairWare and the C64 differ, where the C64 could not be read from t
 - **A step onto a monster. Decided 2026-12-20 (user, played by hand; the C64 agrees), built.** The party could walk onto a monster's tile on the surface, and the fight's chest then landed under the party. The C64 keeps a monster in the map itself, so the step's tile test ($5111-$5122, $70E1: any tile from $18 up) refuses it with `INVALID MOVE!`; the turn is used, the monster attacks from where it stands and its chest lands there. LairWare tests the same map value. py-exodus keeps monsters in a list of their own and tested only the terrain; a monster's tile now refuses the step.
 
 Settled in the same review, for the record: every refused step on the surface and in towns now prints `INVALID MOVE!` ($51F5); `IT'S DARK!` ($8B3D) is printed at each dungeon command wait while no torch burns; a spell barred in battle costs the turn (user, 2026-12-20, the C64); the way back from Ambrosia takes its turn before the whirlpool (user, 2026-12-20; LairWare Routine6E35).
+
+- **Open (left for later, user 2026-12-20: no retuning of this autoplay): a weak party rocks between two tiles under dragon fire.** In the 1.0.1 check (9391220, walkthrough, standard party) seed 94 stood on foot at the Exotic armour's dig site, (19,44), with three dragons in range. The fire dodge stepped it to (18,44) and back for 25 turns until all four died. The guard against this (fight instead, batch dbeb0c9 seed 159) holds only for a party strong enough for the dragons; this one (levels 5/5/3/5) was not. Seed 66 of the same set was lost to the known weak-party pattern: the level-1 Cleric died early and the party never had 500 gold to raise her. Both seeds won before 1.0.1; the refused step onto a monster changed their dice. The user accepted both flips. Seed 40 of the randomish set went the same way as 66 (its Cleric dead from step 2,837, gold never near 500). In the truly random set seeds 18, 20 and 40 were new losses, all early fights lost by low-level parties (levels 1-5), the same luck; seeds 0, 13, 28, 75 and 90, lost in the baseline, won.
