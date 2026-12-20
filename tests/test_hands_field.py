@@ -795,6 +795,21 @@ def test_a_chest_in_a_town_is_the_towns(play, full):
     assert run(play, ordered(full, Order("open_hand", "opened", None))) == (Done(), [])
 
 
+def test_a_chest_out_of_sight_on_the_way_is_still_the_one_opened(play, full):
+    """From (33,16) the chest at (35,15) is in sight; the first step of the
+    way to it, onto (33,15), hides it. The order is to open the chest that
+    was seen: the hands walk on to it, and do not end the order on the
+    way, with nothing changed (seed 11 at level 6 did so for 87 orders)."""
+    at(play, 33, 16)
+    chests(play, (35, 15))
+    play.party.x, play.party.y = 33, 15
+    assert look(play.sm).seen.get((35, 15)) != "chest"  # the walk's first square hides it
+    at(play, 33, 16)
+    end, keys, squares = outing(play, full, order=Order("open_hand", "opened", None))
+    assert end == Done() and keys[-2] == "g" and not lying(play)
+    assert (33, 15) in squares and (play.party.x, play.party.y) == (35, 15)
+
+
 def test_a_chest_in_a_shooters_reach_is_walked_to_when_ordered(play, full):
     """Whether its shots are worth the chest is the planner's to weigh
     (tests/test_player.py); the hands walk where they are sent."""

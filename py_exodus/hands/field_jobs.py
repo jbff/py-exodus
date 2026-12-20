@@ -319,14 +319,19 @@ def opener_of(sight: Sight) -> int | None:
 def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Next:
     """One try at a chest: then it is done, whatever came of it, and the
     planner looks again. Done too when there is no way to a chest in sight.
-    Below ground in the dark none can be seen, and it fails "dark"."""
+    Below ground in the dark none can be seen, and it fails "dark". The
+    chest it walks to is the one ordered opened: one the way hides is still
+    there (chests never leave Sosaria), so it walks on to where it saw it,
+    and is done there only if none lies there."""
     if order.memory.get("tries", {}).get(_OPEN):
         return Done()
     if sight.place == "dungeon" and not sight.lit:
         return Failed("dark")
-    route = to_a_chest(sight, chart)
-    if route is None:
+    route, seen = to_a_chest(sight, chart), order.memory.get("chest")
+    if route is None and (not seen or sight.place != "surface" or [sight.x, sight.y] == seen):
         return Done()
-    if isinstance(opening, Failed) or not route.squares:
+    if isinstance(opening, Failed) or (route and not route.squares):
         return opening
-    return Walk(SOSARIA, route.squares[-1:])
+    goal = route.squares[-1] if route else tuple(seen)
+    order.memory["chest"] = list(goal)  # plain data, so the order can be saved
+    return Walk(SOSARIA, (goal,))
