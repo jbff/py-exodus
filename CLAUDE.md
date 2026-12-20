@@ -40,6 +40,11 @@ overview: short, no rule-by-rule detail, no test count, and never a
   job inside a memory-capped scope, so a runaway game takes down only
   itself and not the machine (it shares RAM with other services):
   `systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=4G -- uv run python -m ...`
-  Normal batch workers use about 100 MB each. If a job hits the cap, it
+  A run from a snapshot (a `git archive` copy, as batches on a branch
+  worktree are) keeps its own command after the `--`: that worktree's
+  `.venv/bin/python`, with `PYTHONPATH` set to the snapshot, never
+  `uv run` (it would build a new environment in the snapshot). The cap
+  covers the whole job, all its workers together, and the full suite under
+  `-n 16` too. Normal batch workers use about 100 MB each. If a job hits the cap, it
   is a bug to investigate (a run that grows to 10+ GB), not a reason to
   raise the cap.
