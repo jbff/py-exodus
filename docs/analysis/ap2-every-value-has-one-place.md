@@ -59,6 +59,7 @@
 | The line that tells what a dungeon square is: a trap, gremlins, a wind, a writing, the Time Lord, each kind of fountain | `world/dungeon.SAYS` | world/dungeon (its messages), hands/levels (the notes) |
 | The dungeon tiles that are gone for the visit once stood on; the ladders K and D take; the doorways, where no turn is made | `world/dungeon.ONCE_TILES`, `LADDERS_UP`, `LADDERS_DOWN`, `DOORWAY_TILES` | world/dungeon, hands/levels |
 | The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean, by the first member's chance to fail the dodge) |
+| What a step in a dungeon costs a route: a trap, gremlins | `hands/levels.Levels` (step_cost) | the dungeon walk (stage 4b, Task 4) |
 | The turns taken in a dungeon visit (the dungeon clock; a reading aid no rule reads) | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock) |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |

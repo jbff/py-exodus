@@ -12,15 +12,19 @@ from typing import Any, Literal
 
 from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import VIEWPORT_TILES, ArmorType, Spell, Status, WeaponType
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import objects_on
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.town import TownScreen
+from py_exodus.ui.gem_view import PIECE_OTHER, dungeon_piece
+from py_exodus.ui.text_log import shared_history
 from py_exodus.world.chests import disarm_factor
-from py_exodus.world.dungeon import DUNGEON_MONSTERS
+from py_exodus.world.dungeon import DUNGEON_MONSTERS, in_view
 from py_exodus.world.field_of_view import in_sight
+from py_exodus.world.map import DungeonTile
 
 Place = Literal["surface", "town", "dungeon", "fight", "other"]
 
@@ -37,6 +41,9 @@ _STATUS = {Status.GOOD: "good", Status.POISONED: "poisoned", Status.DEAD: "dead"
 _PLACES: dict[type, Place] = {OverworldScreen: "surface", TownScreen: "town", DungeonScreen: "dungeon"}
 MAPS = tuple(_PLACES.values())  # the places that are maps
 _REACH = VIEWPORT_TILES // 2  # squares drawn each way from the party
+#: What a dungeon's question shows under the party, lit or not: its picture.
+_ASKED = {"fountain:member": DungeonTile.FOUNTAIN_UNTYPED, "rod:member": DungeonTile.MARK}
+SOMETHING = "something"  # on a gem's plan: all it does not tell apart
 
 
 @dataclass(frozen=True)
@@ -82,12 +89,18 @@ class Member:
     #: A chest's trap is dodged on a roll of 0-255 under it: DEX and the
     #: class, from Ztats and the manual (world/chests.disarm_factor).
     disarm: int
+    marks: frozenset[str]  # as Ztats shows them: "kings"
 
 
 @dataclass(frozen=True)
 class Sight:
     """In a fight, and under the Book, the position is that of the map
-    beneath; with no map beneath, ``map_id`` is -1."""
+    beneath; with no map beneath, ``map_id`` is -1.
+
+    In a dungeon a square is named as the game names what is drawn there
+    (world/dungeon.drawn_as), in small letters: "wall", "door", "nothing"
+    for bare floor, "ladder_up", "chest", "fountain_untyped", "mark" for a
+    rod. What a square is behind its look is not in the picture."""
 
     place: Place
     map_id: int
@@ -102,11 +115,25 @@ class Sight:
     typed: str | None
     figures: tuple[Figure, ...]
     #: Each square in sight and the tile drawn there, whoever stands on it.
+    #: In a dungeon: lit only, and but for the party's own.
     seen: Mapping[tuple[int, int], str]
     craft: str  # "foot", "horse", "ship"
     members: tuple[Member, ...]
     turn: int  # moves outside dungeons
     over: bool  # won, or everyone dead
+    # In a dungeon only.
+    lit: bool = False  # the view is not black
+    #: What is drawn at the party's feet when lit, or shown by a fountain's
+    #: or a rod's question; None: it can't be seen.
+    underfoot: str | None = None
+    #: The level's plan while a gem shows it: every square, as ``seen``,
+    #: with ``SOMETHING`` for all that is neither floor, wall, door nor ladder.
+    plan: Mapping[tuple[int, int], str] = MappingProxyType({})
+    clock: int = 0  # turns taken in this visit, for a player who counts keys
+    # Everywhere.
+    #: The log's lines since it had ``look``'s ``heard`` lines; none without one.
+    said: tuple[str, ...] = ()
+    heard: int = 0  # lines the log has had in all
 
     @property
     def living(self) -> dict[int, Member]:
@@ -114,8 +141,9 @@ class Sight:
         return {i: m for i, m in enumerate(self.members, 1) if m.alive}
 
 
-def look(sm: Any) -> Sight:
-    """The picture of the game as it is now. It changes nothing."""
+def look(sm: Any, heard: int | None = None) -> Sight:
+    """The picture of the game as it is now. It changes nothing. ``heard``
+    is an earlier picture's: the log's lines since then are in this one."""
     screen = sm.current_screen
     place = _place(screen)
     under = next((s for s in reversed(sm.screen_stack) if _place(s) in _PLACES.values()), None)
@@ -124,6 +152,8 @@ def look(sm: Any) -> Sight:
     figures, seen = _in_view(screen, x, y) if place in ("surface", "town") else ((), {})
     waiting = "closed" if screen is None else screen.waiting
     log = screen.text_log if waiting == "question" else None
+    history = shared_history(party)
+    below = _below(screen, log.prompt_tag if log else None) if place == "dungeon" else {}
     return Sight(
         place=place,
         map_id=map_id,
@@ -135,12 +165,15 @@ def look(sm: Any) -> Sight:
         question=log.prompt_tag if log else None,
         typed=log.input_buffer if log and not log.single_char else None,
         figures=figures,
-        seen=MappingProxyType(seen),
+        seen=MappingProxyType(below.pop("seen", seen)),
         craft="foot" if party is None else party.transport.value,
         members=() if party is None else tuple(_member(m) for m in party.members),
         turn=0 if party is None else party.moves,
         over=party is not None
         and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
+        said=() if heard is None or party is None else tuple(history.since(heard)),
+        heard=0 if party is None else history.total,
+        **below,
     )
 
 
@@ -163,6 +196,31 @@ def _where(screen: Any) -> tuple[int, int, int, int, str | None]:
     if isinstance(screen, TownScreen):
         return map_id, screen.avatar_x, screen.avatar_y, 0, None
     return map_id, screen.party.x, screen.party.y, 0, None
+
+
+def _below(screen: Any, question: str | None) -> dict[str, Any]:
+    """What a dungeon's screen shows: the corridor when lit; or in its
+    place, lit or not, the picture of the fountain or the rod that asks, or
+    the level's plan."""
+    at = screen.state
+    here = at.x, at.y
+    if screen.gem_view_active:
+        squares = ((x, y, at.dmap.get_tile(x, y, at.z)) for y in range(at.dmap.height) for x in range(at.dmap.width))
+        plan = {(x, y): _name(tile, dungeon_piece(tile) == PIECE_OTHER) for x, y, tile in squares}
+        return {"plan": MappingProxyType(plan), "clock": at.turns, "lit": at.is_torch_on}
+    asked = _ASKED.get(question)
+    drawn = {} if asked or not at.is_torch_on else in_view(at.dmap, *here, at.z, at.dir)
+    underfoot = asked or drawn.pop(here, None)
+    return {
+        "seen": {square: _name(tile) for square, tile in drawn.items()},
+        "underfoot": underfoot and _name(underfoot),
+        "lit": at.is_torch_on,
+        "clock": at.turns,
+    }
+
+
+def _name(tile: DungeonTile, other: bool = False) -> str:
+    return SOMETHING if other else tile.name.lower()
 
 
 def _in_view(screen: Any, x: int, y: int) -> tuple[tuple[Figure, ...], dict[tuple[int, int], str]]:
@@ -270,4 +328,5 @@ def _member(m: Any) -> Member:
         books="".join(book[0] for book in get_castable_spell_types(m.profession)),
         prayers="".join(s.code.lower() for s in Spell if s.spell_type == "cleric" and s.can_cast(m.profession)),
         disarm=disarm_factor(m),
+        marks=frozenset(name for name, has in zip(MARK_SLOTS, m.marks) if has),
     )

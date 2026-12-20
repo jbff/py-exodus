@@ -2,13 +2,14 @@
 player can tell from the screen and nothing more."""
 import copy
 import random
+from itertools import product
 
 import pygame
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import ArmorType, Direction, Profession, Status, Transport, WeaponType
-from py_exodus.hands.eyes import look
+from py_exodus.constants import TORCH_TURNS, ArmorType, Direction, Profession, Status, Transport, WeaponType
+from py_exodus.hands.eyes import SOMETHING, look
 from py_exodus.hands.keyboard import press
 from py_exodus.screens.book import BookScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
@@ -16,10 +17,13 @@ from py_exodus.screens.final import FinalScreen
 from py_exodus.screens.roster_screen import RosterScreen
 from py_exodus.screens.town import TownScreen
 from py_exodus.state_machine import StateMachine
+from py_exodus.world.dungeon import ROD_HURT, SAYS
+from py_exodus.world.map import DungeonTile
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
 BRITISH, EXODUS, MOON, GREY, DEVIL, DEATH_GULCH, DAWN = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "EXODUS", "MOON", "GREY", "DEVIL", "DEATH", "DAWN"))
+PERINIAN, DARDIN, TIME = (MAP_NAME_TO_ID[name] for name in ("PERINIAN", "DARDIN", "TIME"))
 OPEN = ("grass", "brush", "floor")
 
 
@@ -488,6 +492,213 @@ def test_over_when_everyone_is_dead_or_exodus_has_fallen(play):
     play.screen.check_party_death()  # on to the title screen
     s = look(play.sm)
     assert (s.place, s.over) == ("other", True)
+
+
+# --- in a dungeon ----------------------------------------------------------------
+
+
+def below(play, map_id=PERINIAN, seed=1):
+    """As E leaves the party: on level 1 at (1, 1), facing east, in the dark.
+    The dungeon's dice are set, so the same fights come every time."""
+    screen = dungeon(play, map_id)
+    screen.state.rng = random.Random(seed)
+    return screen
+
+
+def light(play):
+    play.party.members[0].torches += 1
+    press(play.sm, "i")
+    press(play.sm, "1")
+
+
+def beside(play, tile, map_id=PERINIAN, lit=True, level=None):
+    """The party on bare floor next to the dungeon's first ``tile`` (of
+    ``level``, from 0), facing it, as if it had walked there."""
+    screen = below(play, map_id)
+    dmap, state = screen.dungeon_map, screen.state
+    levels = range(dmap.levels) if level is None else [level]
+    for z, y, x, facing in product(levels, range(dmap.height), range(dmap.width), Direction):
+        back = (x - facing.dx) % dmap.width, (y - facing.dy) % dmap.height
+        if dmap.get_tile(x, y, z) == tile and dmap.get_tile(*back, z) == DungeonTile.NOTHING:
+            state.x, state.y, state.z, state.dir = *back, z, facing
+            play.party.dungeon_level = z
+            state.torchtime = TORCH_TURNS if lit else 0
+            return screen
+    raise AssertionError(tile)
+
+
+def said(play, *keys):
+    """The log's lines since the first of the keys."""
+    heard = look(play.sm).heard
+    for key in keys:
+        press(play.sm, key)
+    return look(play.sm, heard).said
+
+
+def test_picture_in_a_dungeon_dark(play):
+    below(play)
+    s = look(play.sm)
+    assert (s.place, s.map_id, s.level, s.facing, s.x, s.y) == ("dungeon", PERINIAN, 0, "east", 1, 1)
+    assert (s.lit, s.underfoot, dict(s.seen), s.figures, s.clock, dict(s.plan)) == (False, None, {}, (), 0, {})
+
+
+def test_picture_in_a_dungeon_lit(play):
+    below(play)
+    light(play)
+    s = look(play.sm)
+    assert (s.level, s.facing, s.x, s.y, s.lit, s.underfoot, s.clock) == (0, "east", 1, 1, True, "ladder_up", 1)
+    # East of the ladder: three squares to a wall, and the square on each
+    # side of each. The writings at (2, 1) and (1, 2) look like bare floor.
+    wall, floor = "wall", "nothing"
+    assert dict(s.seen) == {
+        (1, 0): wall, (2, 0): wall, (3, 0): wall, (4, 0): wall, (5, 0): wall,
+        (2, 1): floor, (3, 1): floor, (4, 1): floor, (5, 1): wall,
+        (1, 2): floor, (2, 2): wall, (3, 2): wall, (4, 2): floor, (5, 2): wall,
+    }  # fmt: skip
+    assert not s.figures
+
+
+def ahead(screen):
+    at = screen.state
+    return (at.x + at.dir.dx) % 16, (at.y + at.dir.dy) % 16
+
+
+def test_a_secret_door_looks_like_a_wall_and_a_chest_like_one(play):
+    screen = beside(play, DungeonTile.SECRET_DOOR)
+    s = look(play.sm)
+    assert s.seen[ahead(screen)] == "wall" and "secret_door" not in s.seen.values()
+    screen = beside(play, DungeonTile.CHEST)
+    assert look(play.sm).seen[ahead(screen)] == "chest"
+    press(play.sm, "up")
+    assert look(play.sm).underfoot == "chest"
+
+
+def test_the_view_ends_at_a_door_and_goes_round_the_edge(play):
+    below(play)
+    light(play)
+    state = play.screen.state
+    state.x, state.y, state.dir = 13, 11, Direction.EAST  # two squares west of a rod, at the level's east edge
+    s = look(play.sm)
+    assert s.seen[15, 11] == "mark" and s.seen[0, 11] == "wall"  # round the edge, and no further
+    assert (1, 11) not in s.seen
+    assert {square[0] for square in s.seen} == {13, 14, 15, 0}
+
+
+def test_a_fountain_and_a_rod_show_by_their_question_lit_or_not(play):
+    beside(play, DungeonTile.MARK_KINGS, lit=False)
+    press(play.sm, "up")
+    s = look(play.sm)
+    assert (s.question, s.underfoot, s.lit, dict(s.seen)) == ("rod:member", "mark", False, {})
+    press(play.sm, "escape")
+    assert look(play.sm).underfoot is None  # dark, and nothing asked
+    beside(play, DungeonTile.FOUNTAIN_CURE)
+    press(play.sm, "up")
+    s = look(play.sm)
+    assert (s.question, s.underfoot, dict(s.seen)) == ("fountain:member", "fountain_untyped", {})  # its picture is up
+    press(play.sm, "escape")
+    s = look(play.sm)
+    assert s.underfoot == "nothing" and s.seen  # a fountain is not drawn at the party's feet
+
+
+def test_a_rod_leaves_its_mark_on_who_touches_it(play):
+    beside(play, DungeonTile.MARK_KINGS)
+    assert all(not m.marks for m in look(play.sm).members)
+    lines = said(play, "up", "2")
+    s = look(play.sm)
+    assert "IT LEFT A MARK!" in lines
+    assert [m.marks for m in s.members] == [frozenset(), frozenset({"kings"}), frozenset(), frozenset()]
+    assert s.members[1].hp == s.members[1].max_hp - ROD_HURT
+
+
+def test_the_gems_plan(play):
+    screen = below(play)
+    play.party.members[1].gems = 1
+    press(play.sm, "p")
+    press(play.sm, "2")
+    s = look(play.sm)
+    assert (s.waiting, len(s.plan), dict(s.seen)) == ("view", 16 * 16, {})
+    level = screen.dungeon_map.tiles[0]
+    told = {"nothing", "wall", "door", "secret_door", "ladder_up", "ladder_down", "ladder_up_down"}
+    for (x, y), name in s.plan.items():
+        tile = level[y][x].name.lower()
+        assert name == (tile if tile in told else SOMETHING)
+    assert s.plan[5, 6] == "secret_door" and s.plan[15, 11] == SOMETHING  # told from a wall; a rod is not told
+    press(play.sm, "return")
+    assert not look(play.sm).plan
+
+
+def test_the_clock_counts_every_command_and_no_other_key(play):
+    below(play)
+    press(play.sm, "left")  # north, to the wall
+    press(play.sm, "up")  # refused
+    press(play.sm, "d")  # no ladder down
+    assert look(play.sm).clock == 3
+    press(play.sm, "i")
+    assert look(play.sm).clock == 3  # the question is open
+    press(play.sm, "escape")
+    assert look(play.sm).clock == 4
+    assert look(play.sm).turn == play.party.moves == 0  # the game's own counter stands still
+
+
+def lines_of(tile, map_id=PERINIAN, keys=("up",)):
+    return pytest.param(tile, map_id, keys, id=tile.name.lower())
+
+
+@pytest.mark.parametrize(
+    "tile, map_id, keys",
+    [
+        lines_of(DungeonTile.GREMLINS),
+        lines_of(DungeonTile.WIND_TRAP),
+        lines_of(DungeonTile.MISTY_WRITINGS),
+        lines_of(DungeonTile.TIME_LORD, TIME),
+        lines_of(DungeonTile.FOUNTAIN_HEAL, keys=("up", "1")),
+        lines_of(DungeonTile.FOUNTAIN_CURE, keys=("up", "1")),
+        lines_of(DungeonTile.FOUNTAIN_POISON, keys=("up", "1")),
+        lines_of(DungeonTile.FOUNTAIN_ACID, DARDIN, ("up", "1")),
+    ],
+)
+def test_the_log_lines_are_read(play, tile, map_id, keys):
+    """What looked like floor says what it was, and a fountain its kind."""
+    screen = beside(play, tile, map_id)
+    lines = said(play, *keys)
+    text = SAYS[tile]
+    assert any(line and text.startswith(line) for line in lines)  # its first line, as the log breaks it
+    assert text.replace(" ", "") in "".join(lines).replace(" ", "")
+    if tile == DungeonTile.MISTY_WRITINGS:
+        assert screen.dungeon_map.level_texts[screen.state.z] in lines
+    if tile == DungeonTile.WIND_TRAP:
+        assert not look(play.sm).lit
+
+
+@pytest.mark.parametrize("dodged", [True, False])
+def test_a_trap_is_read_sprung_or_evaded(play, dodged):
+    screen = beside(play, DungeonTile.PIT_TRAP)
+    dodge = look(play.sm).members[0].disarm
+    seed = next(n for n in range(99) if (random.Random(n).randint(0, 255) < dodge) == dodged)
+    screen.state.rng = random.Random(seed)
+    lines = said(play, "up")
+    assert SAYS[DungeonTile.PIT_TRAP] in lines and ("EVADED!!" in lines) == dodged
+
+
+def test_the_refusals_are_read(play):
+    below(play)
+    assert "INVALID CMD!" in said(play, "d")  # the way in is a ladder up only
+    assert "INVALID MOVE!" in said(play, "left", "up")  # north of it is a wall
+    assert "NONE LEFT!" in said(play, "i", "1")
+    play.party.members[0].torches = 0
+    beside(play, DungeonTile.DOOR)
+    assert "NOT HERE!" in said(play, "up", "left")  # no turning in a doorway
+    assert look(play.sm).facing == play.screen.state.dir.name.lower()
+
+
+def test_nothing_is_said_without_an_earlier_picture(play):
+    below(play)
+    press(play.sm, "space")
+    s = look(play.sm)
+    assert s.said == () and s.heard == len(play.screen.text_log.history)
+    assert look(play.sm, s.heard).said == ()
+    press(play.sm, "space")
+    assert look(play.sm, s.heard).said == ("Pass",)
 
 
 # --- looking is free -----------------------------------------------------------

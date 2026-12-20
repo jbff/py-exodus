@@ -8,6 +8,7 @@ from typing import Any
 from py_exodus.assets import AssetManager, TileDef
 from py_exodus.constants import SIZE, SOSARIA, Transport
 from py_exodus.hands.eyes import Sight
+from py_exodus.hands.levels import Levels
 from py_exodus.world.chests import floor_tile
 from py_exodus.world.loader import MapLoader
 from py_exodus.world.map import GameMap
@@ -25,6 +26,7 @@ class Chart:
         self._assets = self._loader.asset_mgr
         #: By map, the tile on each square, row after row; None: not known.
         self._lands: dict[int, list[str | None]] = {}
+        self.levels = Levels(self._assets)  # the dungeons
 
     @classmethod
     def full(cls, assets: AssetManager | None = None) -> Chart:
@@ -33,6 +35,7 @@ class Chart:
         for map_id in chart._assets.map_defs:
             if chart._holds(map_id):
                 chart._lands[map_id] = _names(chart._load(map_id))
+        chart.levels.fill()
         return chart
 
     @classmethod
@@ -44,6 +47,8 @@ class Chart:
 
     def note(self, sight: Sight) -> None:
         """The squares in sight are known from now on."""
+        if sight.place == "dungeon":
+            return self.levels.note(sight)
         for (x, y), name in sight.seen.items():
             # What these stand on can't be seen. A town's gates never move.
             if name == "chest" or (name == "moongate" and sight.place == "surface"):
@@ -53,7 +58,8 @@ class Chart:
     def enter(self, map_id: int) -> None:
         """The party arrives. Where people leave it alone, it knows all it can
         stroll to. A place is as new at each visit, so on the squares known
-        from before the doors are locked again."""
+        from before the doors are locked again, and a dungeon is as it was."""
+        self.levels.enter()
         if not self._holds(map_id):
             return
         game_map = self._load(map_id)

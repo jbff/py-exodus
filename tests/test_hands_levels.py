@@ -1,0 +1,315 @@
+"""The levels in the head (py_exodus/hands/levels.py): what the party knows
+of each dungeon, from the game's maps or from what the eyes have seen."""
+import random
+import re
+from pathlib import Path
+
+import pytest
+
+from py_exodus.constants import MapType, Status
+from py_exodus.entities.party import FOOD_TENTHS_PER_RATION
+from py_exodus.hands.answers import Done
+from py_exodus.hands.chart import Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.hands import Hands
+from py_exodus.hands.keyboard import press
+from py_exodus.hands.order import Order
+from py_exodus.quest.tree import load as load_tree
+from py_exodus.world.chests import ROLLS, bomb_hits
+from py_exodus.world.dungeon import GREMLINS_TAKE, SAYS, drawn_as
+from py_exodus.world.loader import MapLoader
+from py_exodus.world.map import DungeonMap, DungeonTile
+from tests.play_driver import PlaySession
+from tests.test_game_loop import _build_test_party
+from tests.test_hands_eyes import DARDIN, PERINIAN, TIME, ahead, below, beside, light
+from tests.test_hands_lord_british import run
+
+ROOT = Path(__file__).resolve().parents[1]
+ROD = (PERINIAN, 0, 15, 11)  # a rod of Kings on Perinian's level 1
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture
+def play(assets):
+    random.seed(1)
+    session = PlaySession(assets).start(party=_build_test_party())
+    session.screen.creatures.clear()
+    return session
+
+
+def keys(play, chart, *pressed):
+    """Each key as the hands press it: a look, the key, a look, a note."""
+    for key in pressed:
+        heard = look(play.sm).heard
+        press(play.sm, key)
+        chart.note(look(play.sm, heard))
+
+
+def here(play):
+    at = play.screen.state
+    return play.screen.dungeon_map.id, at.z, at.x, at.y
+
+
+def squares(dmap):
+    return [(z, x, y) for z in range(dmap.levels) for y in range(dmap.height) for x in range(dmap.width)]
+
+
+# --- walkthrough: the game's maps ------------------------------------------------
+
+
+def test_levels_filled_from_the_maps_in_walkthrough(assets):
+    levels = Chart.full(assets).levels
+    dungeons = [m for m, land in assets.map_defs.items() if land.map_type == MapType.DUNGEON]
+    assert len(dungeons) == 7
+    for map_id in dungeons:
+        dmap = MapLoader(assets).load_map(map_id)
+        assert all(levels.tile(map_id, z, x, y) == dmap.get_tile(x, y, z) for z, x, y in squares(dmap))
+        assert all(levels.plan_known(map_id, z) for z in range(dmap.levels))
+        assert (1, 1) in levels.way_out(map_id)  # where E puts the party
+
+
+def test_nothing_is_known_in_discovery(assets):
+    levels = Chart.blank(assets).levels
+    assert levels.tile(*ROD) is None and not levels.may_step(*ROD)
+    assert levels.way_out(PERINIAN) == () and not levels.plan_known(PERINIAN, 0)
+
+
+def test_what_the_route_asks(assets):
+    levels = Chart.full(assets).levels
+    assert levels.may_step(PERINIAN, 0, 2, 1) and not levels.may_step(PERINIAN, 0, 0, 0)  # floor; a wall
+    assert levels.may_step(PERINIAN, 0, 5, 6) and levels.is_door(PERINIAN, 0, 5, 6)  # a secret door is walked through
+    assert levels.is_door(PERINIAN, 0, 12, 1) and not levels.is_door(PERINIAN, 0, 2, 1)
+    assert [levels.ladder(PERINIAN, 0, *at) for at in ((1, 1), (15, 1), (2, 1))] == ["up", "down", ""]
+    assert levels.tile(PERINIAN, 0, 16 + 15, 11 - 16) == levels.tile(*ROD)  # a level goes round
+    assert levels.way_out(PERINIAN) == ((1, 1),)
+    both = next(at for at in squares(MapLoader(assets).load_map(PERINIAN)) if levels.tile(PERINIAN, *at) == DungeonTile.LADDER_UP_DOWN)
+    assert levels.ladder(PERINIAN, *both) == "updown"
+
+
+def test_a_step_costs_what_the_square_may_take(assets, play):
+    levels = Chart.full(assets).levels
+    dmap = MapLoader(assets).load_map(PERINIAN)
+    members = look(play.sm).members
+    assert levels.step_cost(PERINIAN, 0, 3, 1, members) == 1
+    assert levels.step_cost(*ROD, members) == 1  # a rod or a fountain walked over is harmless
+    z, x, y = next(at for at in squares(dmap) if dmap.get_tile(at[1], at[2], at[0]) == DungeonTile.PIT_TRAP)
+    mean = sum(bomb_hits(z)) / ROLLS
+    assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + round(mean * (ROLLS - members[0].disarm) / ROLLS)
+    deeper = next(at for at in squares(dmap) if at[0] > z and dmap.get_tile(at[1], at[2], at[0]) == DungeonTile.PIT_TRAP)
+    assert levels.step_cost(PERINIAN, *deeper, members) > levels.step_cost(PERINIAN, z, x, y, members)
+    z, x, y = next(at for at in squares(dmap) if dmap.get_tile(at[1], at[2], at[0]) == DungeonTile.GREMLINS)
+    assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + GREMLINS_TAKE * FOOD_TENTHS_PER_RATION // len(members)
+    play.party.members[3].hp, play.party.members[3].status = 0, Status.DEAD
+    fewer = look(play.sm).members
+    assert levels.step_cost(PERINIAN, z, x, y, fewer) < levels.step_cost(PERINIAN, z, x, y, members)
+
+
+# --- a visit -------------------------------------------------------------------
+
+
+def test_going_in_puts_back_a_visit(assets, play):
+    chart = Chart.full(assets)
+    screen = beside(play, DungeonTile.CHEST)
+    chart.enter(PERINIAN)
+    keys(play, chart, "up")
+    chest = here(play)
+    assert chart.levels.tile(*chest) == DungeonTile.CHEST
+    keys(play, chart, "g", "1")
+    assert screen.dungeon_map.get_tile(*chest[2:], chest[1]) == DungeonTile.NOTHING  # taken
+    assert chart.levels.tile(*chest) == DungeonTile.NOTHING
+
+    screen = beside(play, DungeonTile.PIT_TRAP)
+    trap = (PERINIAN, screen.state.z, *ahead(screen))
+    assert chart.levels.tile(*trap) == DungeonTile.PIT_TRAP
+    keys(play, chart, "up")
+    assert here(play) == trap and chart.levels.tile(*trap) == DungeonTile.NOTHING  # sprung
+
+    below(play)  # E loads the dungeon anew
+    chart.enter(PERINIAN)
+    assert chart.levels.tile(*chest) == DungeonTile.CHEST and chart.levels.tile(*trap) == DungeonTile.PIT_TRAP
+
+
+def test_what_is_met_once_is_gone_for_the_visit_in_the_dark_too(assets, play):
+    chart = Chart.full(assets)
+    for tile in (DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS, DungeonTile.PIT_TRAP):
+        screen = beside(play, tile, lit=False)
+        keys(play, chart, "up")
+        assert chart.levels.tile(*here(play)) == screen.state.current_tile == DungeonTile.NOTHING
+    screen = beside(play, DungeonTile.WIND_TRAP)
+    keys(play, chart, "up")
+    assert chart.levels.tile(*here(play)) == screen.state.current_tile == DungeonTile.WIND_TRAP  # a wind stays
+
+
+def test_a_fights_chest_is_a_chest(assets, play):
+    chart = Chart.full(assets)
+    screen = below(play)
+    light(play)
+    keys(play, chart, "up", "up")
+    assert chart.levels.tile(*here(play)) == DungeonTile.NOTHING
+    # As a fight leaves it (DungeonState._encounter_roll), whatever its end.
+    screen.dungeon_map.set_tile(screen.state.x, screen.state.y, 0, DungeonTile.CHEST)
+    chart.note(look(play.sm))
+    assert chart.levels.tile(*here(play)) == DungeonTile.CHEST
+    chart.enter(PERINIAN)
+    assert chart.levels.tile(*here(play)) == DungeonTile.NOTHING
+
+
+# --- discovery: what the eyes have seen --------------------------------------------
+
+
+def test_a_blank_head_learns_what_it_sees_as_it_looks(assets, play):
+    chart = Chart.blank(assets)
+    screen = below(play)
+    chart.note(look(play.sm))
+    assert chart.levels.tile(PERINIAN, 0, 1, 1) is None  # dark
+    light(play)
+    sight = look(play.sm)
+    chart.note(sight)
+    levels, dmap = chart.levels, screen.dungeon_map
+    assert levels.tile(PERINIAN, 0, 1, 1) == DungeonTile.LADDER_UP and levels.way_out(PERINIAN) == ((1, 1),)
+    for x, y in sight.seen:
+        assert levels.tile(PERINIAN, 0, x, y) == drawn_as(dmap.get_tile(x, y, 0))
+    assert levels.tile(PERINIAN, 0, 2, 1) == DungeonTile.NOTHING  # a writing looks like floor
+    assert levels.tile(PERINIAN, 0, 6, 1) is None and not levels.plan_known(PERINIAN, 0)
+
+
+def test_what_looked_like_floor_is_told_by_its_line(assets, play):
+    chart = Chart.blank(assets)
+    below(play)
+    light(play)
+    keys(play, chart, "up")  # onto the writing at (2, 1)
+    assert chart.levels.words[PERINIAN, 0, 2, 1][:2] == ("MISTY WRITING:", "PERINIAN DEPTHS")
+    assert chart.levels.tile(PERINIAN, 0, 2, 1) == DungeonTile.NOTHING  # read, and gone
+    chart.enter(PERINIAN)
+    assert chart.levels.tile(PERINIAN, 0, 2, 1) == DungeonTile.MISTY_WRITINGS  # back at the next visit
+    for tile in (DungeonTile.PIT_TRAP, DungeonTile.GREMLINS, DungeonTile.WIND_TRAP):
+        beside(play, tile)
+        keys(play, chart, "up")
+        chart.enter(PERINIAN)
+        assert chart.levels.tile(*here(play)) == tile
+
+
+def test_a_writing_that_says_gremlins_is_a_writing(assets, play):
+    """Dardin's Pit, level 5, reads "GREMLINS!", which is also the gremlins' line."""
+    chart = Chart.blank(assets)
+    line = SAYS[DungeonTile.GREMLINS]
+    z = MapLoader(assets).load_map(DARDIN).level_texts.index(line)
+    beside(play, DungeonTile.MISTY_WRITINGS, DARDIN, level=z)
+    keys(play, chart, "up")
+    assert chart.levels.words[here(play)][:2] == (SAYS[DungeonTile.MISTY_WRITINGS], line)
+    chart.enter(DARDIN)
+    assert chart.levels.tile(*here(play)) == DungeonTile.MISTY_WRITINGS
+
+
+@pytest.mark.parametrize(
+    "tile, map_id",
+    [
+        (DungeonTile.FOUNTAIN_HEAL, PERINIAN), (DungeonTile.FOUNTAIN_CURE, PERINIAN),
+        (DungeonTile.FOUNTAIN_POISON, PERINIAN), (DungeonTile.FOUNTAIN_ACID, DARDIN),
+    ],
+)  # fmt: skip
+def test_a_fountain_is_known_by_drinking(assets, play, tile, map_id):
+    chart = Chart.blank(assets)
+    beside(play, tile, map_id)
+    chart.note(look(play.sm))
+    fountain = (map_id, play.screen.state.z, *ahead(play.screen))
+    assert chart.levels.tile(*fountain) == DungeonTile.FOUNTAIN_UNTYPED  # they all look alike
+    keys(play, chart, "up")
+    assert chart.levels.tile(*fountain) == DungeonTile.FOUNTAIN_UNTYPED
+    keys(play, chart, "1", "escape")
+    assert chart.levels.tile(*fountain) == tile
+
+
+def test_a_rod_is_known_by_the_mark_it_leaves(assets, play):
+    chart = Chart.blank(assets)
+    beside(play, DungeonTile.MARK_KINGS)
+    chart.note(look(play.sm))
+    rod = (PERINIAN, play.screen.state.z, *ahead(play.screen))
+    assert chart.levels.tile(*rod) == DungeonTile.MARK
+    keys(play, chart, "up", "3")
+    assert chart.levels.tile(*rod) == DungeonTile.MARK_KINGS
+    keys(play, chart, "space", "escape")
+    assert chart.levels.tile(*rod) == DungeonTile.MARK_KINGS
+
+
+def test_a_gem_shows_the_levels_plan_and_its_secret_doors(assets, play):
+    chart = Chart.blank(assets)
+    screen = below(play)
+    play.party.members[0].gems = 1
+    keys(play, chart, "p", "1")
+    levels, level = chart.levels, screen.dungeon_map.tiles[0]
+    assert levels.plan_known(PERINIAN, 0) and not levels.plan_known(PERINIAN, 1)
+    plain = (DungeonTile.NOTHING, DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR)
+    for y, row in enumerate(level):
+        for x, tile in enumerate(row):
+            ladder = bool(levels.ladder(PERINIAN, 0, x, y))
+            assert levels.tile(PERINIAN, 0, x, y) == (tile if tile in plain or ladder else None)
+    assert levels.is_door(PERINIAN, 0, 5, 6) and levels.tile(PERINIAN, 0, 5, 6) == DungeonTile.SECRET_DOOR
+    assert levels.tile(*ROD) is None  # "something here": not known what
+
+
+def test_a_secret_door_seen_as_a_wall_is_a_door_once_a_gem_shows_it(assets, play):
+    chart = Chart.blank(assets)
+    screen = beside(play, DungeonTile.SECRET_DOOR)
+    secret = (PERINIAN, screen.state.z, *ahead(screen))
+    chart.note(look(play.sm))
+    assert chart.levels.tile(*secret) == DungeonTile.WALL and not chart.levels.may_step(*secret)
+    play.party.members[0].gems = 1
+    keys(play, chart, "p", "1", "return")
+    chart.enter(PERINIAN)
+    assert chart.levels.tile(*secret) == DungeonTile.SECRET_DOOR and chart.levels.may_step(*secret)
+
+
+# --- the rename ------------------------------------------------------------------
+
+
+def test_no_search_dungeon_left():
+    """The user's rename, 2026-12-20: exploring a dungeon is ``explore_dungeon``,
+    ``explore_depths`` and the spot ``unexplored``. The old autoplay is left
+    as it is."""
+    old = re.compile("search_" + "dungeon|search_" + "depths|un" + "searched")
+    files = [
+        *(ROOT / "py_exodus").rglob("*.py"), *(ROOT / "scripts").glob("*.py"), *(ROOT / "tests").glob("*.py"),
+        *(ROOT / "assets" / "data").glob("quest_*.json"),
+    ]  # fmt: skip
+    mine = (ROOT / "py_exodus" / "autoplay", Path(__file__))  # the old autoplay; this test's own name
+    left = [
+        str(f.relative_to(ROOT)) for f in files
+        if f not in mine and mine[0] not in f.parents and old.search(f.read_text(encoding="utf-8"))
+    ]  # fmt: skip
+    assert not left, left
+
+
+def test_the_levels_are_the_games_size():
+    assert (DungeonMap.width, DungeonMap.height, DungeonMap.levels) == (16, 16, 8)
+
+
+def test_the_time_lord_is_known_by_his_words(assets, play):
+    chart = Chart.blank(assets)
+    beside(play, DungeonTile.TIME_LORD, TIME)
+    lord = (TIME, play.screen.state.z, *ahead(play.screen))
+    keys(play, chart, "up")
+    assert here(play) == lord and chart.levels.tile(*lord) == DungeonTile.NOTHING  # seen once
+    assert "".join(chart.levels.words[lord]).replace(" ", "").startswith(SAYS[DungeonTile.TIME_LORD].replace(" ", ""))
+    chart.enter(TIME)
+    assert chart.levels.tile(*lord) == DungeonTile.TIME_LORD
+
+
+def test_the_hands_note_a_dungeon_whatever_the_job(assets, play):
+    """Noting is the hands' own part: here under a heal cast below ground,
+    with nothing known of the dungeon before."""
+    chart = Chart.blank(assets)
+    below(play)
+    light(play)
+    play.party.members[0].hp -= 20
+    hands = Hands(chart)
+    hands.give(Order("cast", "hp", None, play.party.members[0].max_hp, starving=load_tree().starving))
+    end, pressed = run(play, hands)
+    assert end == Done() and pressed[0] == "c" and play.party.members[0].hp > play.party.members[0].max_hp - 20
+    levels = chart.levels
+    assert levels.tile(PERINIAN, 0, 1, 1) == DungeonTile.LADDER_UP and levels.tile(PERINIAN, 0, 5, 1) == DungeonTile.WALL
+    assert levels.way_out(PERINIAN) == ((1, 1),)

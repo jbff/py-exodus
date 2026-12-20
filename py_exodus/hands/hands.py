@@ -30,6 +30,7 @@ class Hands:
         self._trip: tuple[int, str] | None = None  # the map of its walk, and which trip
         # What has changed since the last look at a map.
         self._map_id: int | None = None  # None: no look yet
+        self._heard: int | None = None  # the log's lines before the last key
 
     def give(self, order: Order) -> None:
         """Do this now, instead of any order before it. ValueError for an
@@ -46,7 +47,7 @@ class Hands:
         plays before the next one; but not between two orders."""
         if self._order:
             self._finish(Failed("stopped"))
-        self._map_id = None  # so the next look is an arrival
+        self._map_id = self._heard = None  # so the next look is an arrival
 
     def _finish(self, end: Done | Failed) -> None:
         """The order is over, and the game's switches as they were found. The
@@ -63,11 +64,12 @@ class Hands:
             return self._end
         # No turn passes by the clock; it doesn't start the old autoplay.
         self._turn_on(sm, "autoplay_enabled")
-        sight = look(sm)
+        sight = look(sm, self._heard)
         if sight.place == "fight":
             self._turn_on(sm.current_screen, "auto_combat")
         answer = self._next(self._order, sight)
         if isinstance(answer, Press):
+            self._heard = sight.heard  # what the log says from here on is this key's
             press(sm, answer.key)
         elif isinstance(answer, (Done, Failed)):
             self._finish(answer)
