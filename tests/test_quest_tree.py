@@ -109,7 +109,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
         ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
-        ("search_depths", ((), DEEP[1][1:], DEEP[2])),
+        ("explore_depths", ((), DEEP[1][1:], DEEP[2])),
     ],
 )
 def test_the_gates(t, way, gates):
@@ -217,7 +217,7 @@ def test_whoever_can_cure_can_heal_for_less():
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
     for w in (
         "raid", "raid_short", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig", "ambrosia_cards",
-        "ambrosia_stats", "search_dungeon", "search_depths", "explore_sea", "set_out", "capture", "dawn_wizard",
+        "ambrosia_stats", "explore_dungeon", "explore_depths", "explore_sea", "set_out", "capture", "dawn_wizard",
     ):
         assert ALIVE in t.ways[w].pack, w
     for w in ("hunt", "pay_raise", "cast_raise", "grocer", "fountain", "rest"):
@@ -607,7 +607,7 @@ def test_learning_of_the_mark_of_kings_never_waits_on_experience(t):
     def open_ways(tr):
         return {w for w in tr.needs["learn"].ways if _open(tr, v, book, w, ("enter_castle", "touch_kings"))}
 
-    assert open_ways(t) - {"search_depths"} == open_ways(stuck)  # those are for level 9
+    assert open_ways(t) - {"explore_depths"} == open_ways(stuck)  # those are for level 9
     assert {"talk", "explore", "ask_lord_british"} <= open_ways(t)
     assert "dawn_wizard" not in open_ways(t)
 
@@ -640,7 +640,7 @@ def test_food_is_packed_last_where_there_is_more_to_fetch(t):
 
 
 def test_every_way_to_learn_at_a_place_stops_when_there_is_no_more_to_learn(t):
-    """``explore``, ``search_dungeon`` and the rest are done at kinds of place
+    """``explore``, ``explore_dungeon`` and the rest are done at kinds of place
     that are crossed off. The others are crossed off as shops, or are Dawn."""
     ways = {w: t.ways[w].spot for w in t.needs["learn"].ways}
     assert {w for w, spot in ways.items() if spot not in OPEN_KINDS} == {"pub_line", "oracle_line", "pray", "dawn_wizard"}

@@ -30,7 +30,7 @@ ERRANDS = 200
 FIRE = MAP_NAME_TO_ID["FIRE"]
 MEAL = 20  # steps in the open on which a member eats 1 food
 RAIDS = ("raid", "raid_short")
-DUNGEON_WAYS = {*RAIDS, "search_dungeon", "search_depths", "touch_kings", "touch_fire", "touch_force", "touch_snake"}
+DUNGEON_WAYS = {*RAIDS, "explore_dungeon", "explore_depths", "touch_kings", "touch_fire", "touch_force", "touch_snake"}
 
 #: How an errand comes back: "done", "failed", or "stopped" by something that
 #: has happened to the party on the way; and the party.

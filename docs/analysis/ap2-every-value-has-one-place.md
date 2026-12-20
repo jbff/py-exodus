@@ -25,8 +25,8 @@
 | The near-death line | quest_tree.json "near_death" | the tree's bars, scripts/watch_ap2 |
 | The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_in_castle) |
 | The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fills of starving and starving_in_castle) |
-| The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, search_depths) |
-| The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, search_dungeon) |
+| The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, explore_depths) |
+| The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, explore_dungeon) |
 | The most steps a fountain is walked to | quest_tree.json "fountain_near" | the tree's ways fountain and cure_fountain (near) |
 | The share gain: the food an equal share must bring the hungriest for the food to be uneven | quest_tree.json "share_gain" | the tree's bars (uneven_food, shared), read by quest/view's measures |
 | The food each a trip to Ambrosia wants | quest_tree.json "ambrosia_food" | the tree's bars (ambrosia_cards, ambrosia_stats) |
@@ -103,7 +103,7 @@ These equal a listed value's number or name by chance. Each means something else
 | 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | a chest's trap odds |
 | 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |
 | 60 | `title_dissolve.ROW_HEAD` | cycles each row of the title's dissolve costs before and after its strips | the second stat target's dexterity |
-| 3 | `quest/sim.TOP` | dungeon levels of "unsearched" | a shot's reach |
+| 3 | `quest/sim.TOP` | dungeon levels of "unexplored" | a shot's reach |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
@@ -130,7 +130,7 @@ of 1 is "at least one", a yes, and no line.
 
 | bar | nodes | what each is |
 |---|---|---|
-| `level` 3 | `explore`, `search_dungeon` | a party strong enough to roam Sosaria, and one strong enough for a dungeon's top |
+| `level` 3 | `explore`, `explore_dungeon` | a party strong enough to roam Sosaria, and one strong enough for a dungeon's top |
 
 Each value in quest_tree.json that is written once, such as a way's own
 gate ("level 12" for Dawn) or a pub line's gold, has the tree as its home. Each value

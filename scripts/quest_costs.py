@@ -26,7 +26,7 @@ that):
   visit and ``castle`` is a plain estimate);
 * fight: from the start of a combat to its end;
 * the goals only discovery games have: ``talk`` is a town visit entered under
-  CANVASS_TOWN, ``search_dungeon`` a dungeon visit under CLEAR_DUNGEON (also a
+  CANVASS_TOWN, ``explore_dungeon`` a dungeon visit under CLEAR_DUNGEON (also a
   raid), ``explore`` a stretch on Sosaria under EXPLORE (capped at 300),
   ``dawn`` a visit to map 11; ``dig`` is a run of records whose sub says
   DIGGING. ``rest`` and ``capture`` have no clean mark in the recordings and
@@ -75,9 +75,9 @@ TOWNS = range(MAP_NAME_TO_ID["BRITISH"], MAP_NAME_TO_ID["FAWN"] + 1)
 EXPLORE, CLEAR, CANVASS = "EXPLORE", "CLEAR_DUNGEON", "CANVASS_TOWN"  # goals only discovery games have
 CAPPED = ("hunt", "explore")
 #: Experience is credited to the outings in which the fights were fought.
-CREDITED = ("raid", "raid_short", "mark", "hunt", "explore", "search_dungeon")
+CREDITED = ("raid", "raid_short", "mark", "hunt", "explore", "explore_dungeon")
 #: What only discovery games show, by their goal.
-DISC_KEYS = ("talk", "search_dungeon", "dawn", "explore")
+DISC_KEYS = ("talk", "explore_dungeon", "dawn", "explore")
 #: Whose poisoned and died come from discovery games.
 RISKY = ("hunt", "raid", "mark")
 #: What a short raid says it is doing, and any raid.
@@ -92,7 +92,7 @@ TRAVEL = {"sea": 100, "level": 20}
 #: brings.
 ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200, "fountain": 12,
-    "leave": 4, "rest": 40, "search_dungeon": 300, "set_out": 400,
+    "leave": 4, "rest": 40, "explore_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
     "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "raid_short": 400, "mark": 600,
     "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,
@@ -176,7 +176,7 @@ PAPER = {
     "dies with the first. fails: tries that come to nothing (talk: one person not reached; explore: that part of "
     "Sosaria not looked over). castle: the "
     "last visit, besides its fails, which drive the party back.",
-    "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "raid_short", "search_dungeon"],
+    "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "raid_short", "explore_dungeon"],
     "hurt": [10, 10, 30, 30],
     "died": [4, 3, 2, 2],
     "road_hurt": 5,
@@ -269,7 +269,7 @@ def _where(r: dict) -> tuple[str, tuple, str | None] | None:
         return ("explore", ("sosaria", EXPLORE), None) if r["goal"] == EXPLORE else None
     if m in DUNGEONS:
         key = "mark" if "MARK" in r["goal"] else "raid"
-        return key, ("map", m), "search_dungeon" if r["goal"] == CLEAR else None
+        return key, ("map", m), "explore_dungeon" if r["goal"] == CLEAR else None
     if m == DAWN:
         return "dawn", ("map", m), None
     if m == AMBROSIA:
@@ -590,7 +590,7 @@ NOTE = (
     "outing; exp a member's mean points per outing, 100 a level, the levels "
     "of each stretch between two gains shared among the fights in it and "
     "credited to the outing each was fought in (raid, mark, hunt, explore, "
-    "search_dungeon, and the fight itself; towns and the rest get 0); "
+    "explore_dungeon, and the fight itself; towns and the rest get 0); "
     "healed what one brings to a party that is there to be healed, in "
     "hundredths of a member's HP summed over the members, worked out from the "
     "game's rules (HEALED in the script); "

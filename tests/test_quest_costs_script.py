@@ -158,9 +158,9 @@ def test_members_who_gain_different_numbers_of_levels_share_the_points_a_member_
     assert [o.exp for o in got if o.key == "hunt"] == [75.0]
 
 
-def test_a_clear_dungeon_visit_is_a_raid_and_a_dungeon_search():
+def test_a_clear_dungeon_visit_is_a_raid_and_a_dungeon_exploring():
     got = run(s(1, 0), s(2, 15, "CLEAR_DUNGEON"), s(9, 0))
-    assert sorted(o.key for o in got) == ["raid", "search_dungeon"]
+    assert sorted(o.key for o in got) == ["explore_dungeon", "raid"]
 
 
 def test_a_canvass_visit_is_a_town_errand_and_a_talk():

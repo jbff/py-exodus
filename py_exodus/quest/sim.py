@@ -61,7 +61,7 @@ BY_GATE = (MAP_NAME_TO_ID["DEVIL"], MAP_NAME_TO_ID["TIME"])
 #: Keys to a shrine's doors beyond the one for the way out; all four take 4.
 DOORS = {"love": 0, "sol": 0, "death": 2, "moons": 3}
 ALL_DOORS = 4
-TOP = 3  # dungeon levels of ``unsearched``; the rest are ``undelved``
+TOP = 3  # dungeon levels of ``unexplored``; the rest are ``undelved``
 LEVELS = DungeonMap.levels
 #: How deep a raid goes, by band: where the party is when it is interrupted.
 RAIDED = (0, 1, 3, 7)
@@ -548,7 +548,7 @@ class Game:
             if kind == "town":
                 self.book.add("untalked", spot)
             if kind == "dungeon":
-                self.book.add("unsearched", spot)
+                self.book.add("unexplored", spot)
                 self.book.add("undelved", spot)
 
     def _enter(self, mid: int) -> None:
@@ -611,7 +611,7 @@ class Game:
         short = cost == "raid_short"
         self._go_in(TOP - 1 if short else LEVELS - 1)
         if self._fails("raid"):
-            yield from self._work(cost if short else "search_dungeon", pays=False)
+            yield from self._work(cost if short else "explore_dungeon", pays=False)
             return False
         yield from self._work(cost)
         return True
@@ -1063,11 +1063,11 @@ class Game:
             self.book.cross_off(kind, e.spot)
         return True
 
-    def _search_dungeon(self, e: Errand) -> Iterator[int]:
+    def _explore_dungeon(self, e: Errand) -> Iterator[int]:
         """One level of the top three, or two of those below."""
         way, gate = self.planner.tree.ways[e.way], self.at
         mid = self._go_in()
-        levels, n = (range(TOP), 1) if way.spot == "unsearched" else (range(TOP, LEVELS), 2)
+        levels, n = (range(TOP), 1) if way.spot == "unexplored" else (range(TOP, LEVELS), 2)
         left = [z for z in levels if (mid, z) not in self._levels]
         self.at = Spot(mid, 1, 1, left[0])
         yield from self._work(way.cost)

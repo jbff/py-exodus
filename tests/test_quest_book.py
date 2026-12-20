@@ -20,7 +20,7 @@ KINDS = (
     "rod:kings rod:fire rod:force rod:snake "
     "shrine:love shrine:sol shrine:moons shrine:death "
     "dig whirlpool serpent castle time_lord dawn circle "
-    "untalked locked unasked unseen unseen_sea unsearched undelved"
+    "untalked locked unasked unseen unseen_sea unexplored undelved"
 ).split()
 
 
@@ -90,7 +90,7 @@ def test_a_crossing_off_survives_a_save():
 
 def test_every_kind_is_filled_but_those_for_finding_out(full):
     assert set(KINDS) == set(SPOT_KINDS)
-    assert OPEN_KINDS == ("untalked", "locked", "unasked", "unseen", "unseen_sea", "unsearched", "undelved")
+    assert OPEN_KINDS == ("untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved")
     for kind in KINDS:
         assert bool(full.spots(kind)) == (kind not in OPEN_KINDS), kind
 

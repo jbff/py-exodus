@@ -105,7 +105,7 @@ parts.
 | The map in the head | Sosaria, towns | The levels: by dungeon and level, the tile on each square, or not known (section 5) |
 | Go | One walk on a flat map | The same walk over squares, levels and facings (section 6) |
 | Command, keyboard | As they are | Nothing. The keys above are all on the keyboard already |
-| Jobs | Town and field jobs | `ignite`, `peer`, `touch`, `drink`, `raid`, `search_dungeon`, `leave`; the chest jobs and the way in and out learn dungeons (section 7) |
+| Jobs | Town and field jobs | `ignite`, `peer`, `touch`, `drink`, `raid`, `explore_dungeon`, `leave`; the chest jobs and the way in and out learn dungeons (section 7) |
 | The fight | Auto-combat, one door | Nothing |
 
 Size: the hands are about 2,070 lines of their 3,000. The dungeon parts must fit in
@@ -213,7 +213,7 @@ is what a place and a step are.
    refuse without the hands seeing why. Used for: going in (E), lighting, peering,
    drinking and touching for a member, the one try at a chest.
 
-**No third count is needed.** The raid and the search remember which squares they have
+**No third count is needed.** The raid and the exploration remember which squares they have
 stood on: a set of squares in the order's memory, which the hands' design allows
 ("which squares it has searched"). It is not a count, and nothing gives up on it. If
 the builder finds a place where only a third count would do: **NEEDS USER**.
@@ -247,7 +247,7 @@ needs none.
 | `touch` | Every living member has the order's Mark? Done. On the rod's square: the first living member without it who has more HP than the rod takes. In the dungeon: walk to the rod. Else go in | Space, then the member at `rod:member`; one member a command | All the living have the Mark | "too hurt": only members the rod would kill are left. "not there": the square has no rod. "refused". The walk's reasons |
 | `drink` | Nobody living lacks what the order is for (health up to its amount, or no poison)? Done. On the order's fountain: every living member who lacks it drinks, in one command. In the dungeon: walk there. Else go in | Space, then a member at each `fountain:member`; Escape ends it | As the first line | "not there": no fountain on the square. "refused": they drank and still lack it. The walk's reasons |
 | `raid` | On Sosaria, having been in? Done. In the dungeon: walk to the nearest chest square on the order's levels not stood on in this visit; none left, walk out. Else go in | The walk's | Out again, after a visit | "no way": not even the way out is known. The walk's reasons |
-| `search_dungeon` | As the raid, but its goals are the squares of the order's levels from which something not yet seen can be seen, and each chest, fountain and rod square not stood on | The walk's | Out again, with nothing left to look at that the party knows a way to | As the raid |
+| `explore_dungeon` | As the raid, but its goals are the squares of the order's levels from which something not yet seen can be seen, and each chest, fountain and rod square not stood on | The walk's | Out again, with nothing left to look at that the party knows a way to | As the raid |
 | `leave` | On Sosaria? Done. Else walk to the way out and K. It works in the dark | The walk's, K | The party is on Sosaria | "no way". "no headway" |
 | `open_cast`, `open_hand` (existing) | Below ground the chest in reach is the one underfoot. The rest is as on Sosaria: one try, by the caster with the most magic, or by the member with the best `disarm` | C and the cast questions; G and `get:member` | As today | As today |
 | `cast`, `ready`, `share_food` (existing) | Work where the party stands; the same keys and questions below ground | As today | As today | As today |
@@ -269,7 +269,7 @@ Notes on them:
   planner's, through the pack.
 - **Whose torch, whose gem, who opens:** by a number the eyes have (torches held, gems
   held, `disarm`), never by class **(user, 2026-12-19)**.
-- **What the raid and the search remember:** the squares stood on, in the order's
+- **What the raid and the exploration remember:** the squares stood on, in the order's
   memory, so an order taken up again after an emergency goes on where it was. A chest
   the planner chose to leave is passed by: its square has been stood on.
 
@@ -280,14 +280,14 @@ are in the list already.
 
 `player/orders.py` builds the order from the errand and the way, as today. The spot
 the planner chose goes with it: a rod or a fountain by its square and level, a raid or
-a search by the dungeon's door on Sosaria.
+an exploration by the dungeon's door on Sosaria.
 
 | Way | Order | What ends it |
 |---|---|---|
 | `touch_kings` (and later `touch_fire`, `touch_force`, `touch_snake`) | `touch`, the need's Mark, the rod's spot | All the living marked. The party stays at the rod: the next errand walks it out |
 | `fountain`, `cure_fountain` | `drink`, need `hp` or `cured`, the fountain's spot | Nobody lacks it |
 | `raid`, `raid_short` | `raid`, the dungeon's door, the way's depth | Out again |
-| `search_dungeon`, `search_depths` | `search_dungeon`, the door, the way's depth. Walkthrough has no such spots, so it is never chosen there | Out again |
+| `explore_dungeon`, `explore_depths` | `explore_dungeon`, the door, the way's depth. Walkthrough has no such spots, so it is never chosen there | Out again |
 | `leave` | `leave` | On Sosaria |
 | `light_torch` (new) | `ignite` | Lit |
 | `cast_open`, `open_by_hand` | As today; below ground the chest underfoot | As today |
@@ -323,7 +323,7 @@ walks the party out. Lord British then raises past level 5.
    ways of its own, as `can_heal` is), a small cost of its own in the cost table.
 3. A line `top_levels` (3): how deep "the top of a dungeon" goes. Today it is
    `quest/sim.TOP` and a sentence in `quest/book.py`; the line becomes its one home.
-4. A depth on each of `raid`, `raid_short`, `search_dungeon`, `search_depths`:
+4. A depth on each of `raid`, `raid_short`, `explore_dungeon`, `explore_depths`:
    `top_levels`, or every level (`DungeonMap.levels`). It goes into the order. This
    needs a field on the way and on the order to carry it (`quest/tree.py`,
    `hands/order.py`, `player/orders.py`), not a rule.
@@ -333,7 +333,7 @@ walks the party out. Lord British then raises past level 5.
    in stage 4's Task 2) reads the bomb of the level the party is on
    (`world/chests.c64_bomb`), not Sosaria's alone. `player/view.py` passes the level;
    the tree does not change.
-7. `player/orders.CLOSED` loses `raid`, `search_dungeon`, `touch`, `drink`, `leave`.
+7. `player/orders.CLOSED` loses `raid`, `explore_dungeon`, `touch`, `drink`, `leave`.
 
 Asked of the user below, not assumed: `raid`'s gate, and where a rest may be taken.
 
@@ -389,7 +389,7 @@ inside a dungeon; there is no such save. `PY_EXODUS_SAVE_DIR` is a temp folder.
 | 19 | A walk through a stretch of strange wind, torches held | `leave` | Done. The light is out on the far side; the walk did not light one |
 | 20 | Perinian, level 1, the map of that level empty; member 2 holds a gem | `peer` | Done. The level's plan is known, secret doors as doors; one gem less |
 | 21 | The same, nobody holds a gem | `peer` | Failed "no gem" |
-| 22 | Sosaria, beside Perinian's door; the dungeon's map empty | `search_dungeon`, depth 1 | Done, on Sosaria. Every square of level 1 reached without a secret door has been seen; what was noted agrees with the game's map, look for look |
+| 22 | Sosaria, beside Perinian's door; the dungeon's map empty | `explore_dungeon`, depth 1 | Done, on Sosaria. Every square of level 1 reached without a secret door has been seen; what was noted agrees with the game's map, look for look |
 | 23 | Perinian, level 1; the order's spot is the grocer of a town | `buy` | The party walks out first, then goes on as on the surface |
 | 24 | Every trial above, with fights thrown in at random between keys | - | Each still ends done or failed with a true reason |
 
@@ -429,7 +429,7 @@ or emergency. Nothing of its code, counters or thresholds is taken.
 | 22 | Fountains and rods are known by use; a trap by springing it, a wind by standing on it, gremlins by being robbed (user, 2026-12-15) | The eyes' notes, for stage 7 |
 | 23 | Traps and gremlins are gone once met and back at the next visit; chests come back each visit | Game fact: the levels in the head are put back on going in |
 | 24 | A gem shows a level's layout and secret doors, and "something here" for the rest; it is wanted when no way down is found | `peer`; in stage 7 a need (the level's plan) with the gem as its way |
-| 25 | Clearing a dungeon level by level, deeper as the party levels | Stage 7: `search_dungeon` and `search_depths` with their gates. AP1's formula is not taken |
+| 25 | Clearing a dungeon level by level, deeper as the party levels | Stage 7: `explore_dungeon` and `explore_depths` with their gates. AP1's formula is not taken |
 | 26 | A poor party went back over cleared levels for the chests; a visit that brought little rested that dungeon 3,000 moves | **Tangle: needs user, at stage 7.** In walkthrough chests always come back. The rest is a tracker; the planner's set-aside may cover it |
 | 27 | A raid that found no chest it knew a way to was not tried again until more was seen (seeds 12 and 40, 2026-12-15) | Stage 7. Here `raid` with nothing to fetch ends done with nothing changed, which the player already counts as failed |
 | 28 | A rich party stocked 40 torches and 900 food (user, 2026-12-14) | Packs, and the food for the trip of round 1. Not the hands' |
@@ -453,7 +453,7 @@ or emergency. Nothing of its code, counters or thresholds is taken.
    real raids run (paper for numbers, real games for rules).
 5. **Position after a spell that drops the party at random** is not known to a player.
    Harmless now; it must be faced when such spells become ways.
-6. **`search_dungeon` is the least proven part:** it is never chosen in walkthrough, so
+6. **`explore_dungeon` is the least proven part:** it is never chosen in walkthrough, so
    only the dungeon day runs it.
 
 ## 12. Open questions for the user
@@ -482,7 +482,7 @@ Ranked. Each has the writer's pick.
    pays best. Picked: leave it for now, and bring it back with real raid figures.
 6. **The wind's 8 turns** (your figure of 2026-12-01 for AP1): keep it as the route's
    cost here? Picked: yes.
-7. **`search_dungeon` now or at stage 7?** It is only reachable in discovery. Picked:
+7. **`explore_dungeon` now or at stage 7?** It is only reachable in discovery. Picked:
    build the job and its day trial now, since it shares the raid's list, and judge it
    on real games at stage 7.
 
@@ -514,7 +514,7 @@ out of this task. None of it was changed. Each is as read on 2026-12-19; those m
    is ever "near" by the planner's sums was not checked further.
 6. **`leave` costs 4 steps** in every band, a guess, plus 20 a level. From Perinian's
    rod it is 24 squares and the turns.
-7. **A search opens before a raid of the same levels.** `search_dungeon` needs level 3
+7. **An exploration opens before a raid of the same levels.** `explore_dungeon` needs level 3
    (all but two), `raid_short` level 5 (all but one); both walk the top three levels
    and meet the same fights. The one-place list records the 3 as meant; it is listed
    here because the two gates still disagree about how strong the top levels need a
@@ -572,7 +572,7 @@ out of this task. None of it was changed. Each is as read on 2026-12-19; those m
 
 ## The controller's calls after the builder check (2026-12-20)
 
-The document's own picks on its open questions are accepted (the planner lights torches; a raid is one visit and deep raids open at `depths_level`; a trap is a cost, never a wall; only the chest spell's wait rests in place; the nearest dungeon by cost; the wind's 8 turns a cost; search built now). Then:
+The document's own picks on its open questions are accepted (the planner lights torches; a raid is one visit and deep raids open at `depths_level`; a trap is a cost, never a wall; only the chest spell's wait rests in place; the nearest dungeon by cost; the wind's 8 turns a cost; exploration built now). Then:
 
 1. **A raid cut short.** If an emergency takes the party out, the raid starts again from its door as a new visit (spec 4.5, "back at the door"), its memory fresh: the dungeon reset, so its chests and traps are new. The errand's budget ends a raid that keeps being cut short; no new count.
 2. **When stage 4b is done.** All 24 dungeon-day trials end as written; then 100 real games from a new party in which parties take the Mark of Kings and raid. A drop is traced, never chased (user rule).

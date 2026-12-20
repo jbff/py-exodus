@@ -73,7 +73,7 @@
   "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
   "gold": {"label": "to earn gold", "short": "Gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "cast_open", "open_by_hand", "sell_weapons", "sell_armour", "sell_weapons_hurt", "sell_armour_hurt"]},
-  "learn": {"label": "to find out more", "sort": "learned", "test": null, "ways": ["talk", "talk_locked", "pub_line", "oracle_line", "ask_lord_british", "pray", "explore", "explore_sea", "search_dungeon", "search_depths", "dawn_wizard"]}
+  "learn": {"label": "to find out more", "sort": "learned", "test": null, "ways": ["talk", "talk_locked", "pub_line", "oracle_line", "ask_lord_british", "pray", "explore", "explore_sea", "explore_dungeon", "explore_depths", "dawn_wizard"]}
  },
  "ways": {
   "hunt": {
@@ -234,14 +234,14 @@
    "pack": [["alive"], ["food"]],
    "yields": ["learn"]
   },
-  "search_dungeon": {
-   "label": "Searching a dungeon", "does": "search_dungeon", "cost": "search_dungeon", "spot": "unsearched",
+  "explore_dungeon": {
+   "label": "Exploring a dungeon", "does": "explore_dungeon", "cost": "explore_dungeon", "spot": "unexplored",
    "needs": [["level", 3, "all_but_two"]],
    "pack": [["alive"], ["torches", "top_torches"], ["food"]],
    "yields": ["learn", "gold", "experience"]
   },
-  "search_depths": {
-   "label": "Searching the depths of a dungeon", "does": "search_dungeon", "cost": "mark", "spot": "undelved",
+  "explore_depths": {
+   "label": "Exploring the depths of a dungeon", "does": "explore_dungeon", "cost": "mark", "spot": "undelved",
    "needs": [["level", "depths_level", "living"]],
    "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["learn", "gold", "experience"]

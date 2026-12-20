@@ -496,8 +496,8 @@ def test_there_is_an_end_to_finding_out():
     g._learn(("dig_isles",))
     for kind in ("town", "dungeon", "dig", "whirlpool", "castle", "serpent"):
         assert set(book.spots(kind)) == set(full.spots(kind)), kind
-    explored(g, "search_dungeon", "unsearched")
-    explored(g, "search_depths", "undelved")
+    explored(g, "explore_dungeon", "unexplored")
+    explored(g, "explore_depths", "undelved")
     for kind in ("rod:kings", "rod:fire", "rod:force", "rod:snake", "fountain:heal", "fountain:cure", "time_lord"):
         assert set(book.spots(kind)) == set(full.spots(kind)), kind
     explored(g, "talk", "untalked")

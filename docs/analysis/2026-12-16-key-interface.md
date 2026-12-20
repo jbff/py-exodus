@@ -313,7 +313,7 @@ Kings: many, the shallowest at Perinian level 0 (15,11) and (11,15); I did not c
 | `oracle_line` | Oracle: one digit | the same | "BE OFF!" |
 | `pray` | Yew, walk to (48,48), O, `PRAY`, Return | "YELL 'EVOCARE'" | "NO EFFECT!" |
 | `explore` | Walk or sail to the edge of what is seen; E on what is found | more tiles seen | no way through |
-| `search_dungeon` | As `raid`, covering levels | more tiles seen | as `raid` |
+| `explore_dungeon` | As `raid`, covering levels | more tiles seen | as `raid` |
 | `dawn_wizard` | Be at (37,53) when both moons are 0; pass turns nearby; E; talk | `TownScreen`, map 11 | "<-WHAT?" |
 | `drink` | Reach the fountain; a digit for each who needs it; Esc | `hp` full, or `status` GOOD | "CAN'T!" for the dead |
 | `cast` | C, caster, (W or C), letter, member | `hp` or `status`; MP down | "FAILED!", "M.P. TOO LOW!" |

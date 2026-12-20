@@ -12,7 +12,7 @@ from py_exodus.quest.tree import Tree, Way
 #: What the hands can't do yet, by ``does``: later stages build each. Ways
 #: that do these are closed to the planner.
 CLOSED = frozenset({
-    "raid", "search_dungeon", "touch", "drink",  # dungeons
+    "raid", "explore_dungeon", "touch", "drink",  # dungeons
     "capture", "dig", "ambrosia",  # ships and moongates
     "set_out", "enter_castle", "dawn_wizard",  # the end of the game
     "talk", "pub_line", "oracle_line", "pray", "explore",  # finding out
