@@ -376,8 +376,13 @@ class AssetManager:
             repo_root / "assets",
         ])
 
+        # A folder that only happens to be called assets (another project's,
+        # in the folder the game was started from) is passed over: the
+        # game's own holds data/tiles.json. A folder asked for by name is
+        # taken as it is.
         for candidate in candidates:
-            if candidate.is_dir():
+            named = bool(custom_path) and candidate == Path(custom_path)
+            if candidate.is_dir() and (named or (candidate / "data" / "tiles.json").is_file()):
                 return candidate.resolve()
 
         # Fallback to custom_path or default

@@ -9,6 +9,18 @@ from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import Profession, Race, Sex, Spell
 from py_exodus.entities.character import Character
 
+#: Canonical autoplay party: (name, sex, race, profession, str, dex, int, wis).
+# The one party autoplay is tested and tuned with (README), shared with
+# scripts/reset_new_game.py so batches and live runs start alike. 50 points
+# each, LairWare's creation budget (UltimaMacIF.c:2373); the batches used
+# 60-point characters until 2026-11-22.
+PARTY_SETUP = (
+    ("KUMPEL", "F", "ELF", "THIEF", 15, 25, 5, 5),
+    ("BUMBLEBEE", "O", "DWARF", "FIGHTER", 25, 15, 5, 5),
+    ("GURL", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
+    ("CUBICAIR", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
+)
+
 TOTAL_POINTS = 50
 MIN_STAT = 5
 MAX_STAT = 25
@@ -181,8 +193,6 @@ def generate_random_party(
 
 def generate_standard_party() -> list[Character]:
     """Build the canonical Level 1 starter party (Thief/Fighter/Cleric/Wizard)."""
-    from py_exodus.autoplay.batch import PARTY_SETUP
-
     roster: list[Character] = []
     for slot, (name, sex, race, prof, st, dx, it, ws) in enumerate(PARTY_SETUP, start=1):
         c = Character(

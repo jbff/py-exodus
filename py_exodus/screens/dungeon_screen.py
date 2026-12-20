@@ -596,6 +596,7 @@ class DungeonScreen(BaseScreen):
         if self._gem_turn_pending:
             self._gem_turn_pending = False
             self._consume_turn()
+        self._take_owed_turn()
         self._run_fixture()
 
     def _prompt_yell(self) -> None:
@@ -642,7 +643,9 @@ class DungeonScreen(BaseScreen):
             self._take_owed_turn()
 
     def _take_owed_turn(self) -> None:
-        if self._turn_owed:
+        # A spell's map view waits in its own loop first (LairWare
+        # DrawMiniDng): the turn comes when it closes.
+        if self._turn_owed and not self.gem_view_active:
             self._turn_owed = False
             if not self.is_finished:  # a spell that left the dungeon
                 self._consume_turn()
@@ -676,7 +679,7 @@ class DungeonScreen(BaseScreen):
         # UltimaDngn.c:353-354, UltimaMain.c:3280) and a missing ladder
         # (InvalCmd's ErrorTone) are the original's error buzz ($FF). The trap, gremlins,
         # fountains, marks and chests sound from the dungeon state (cue).
-        if self.audio is not None and evt.type == DungeonEventType.BLOCKED:
+        if self.audio is not None and (evt.type == DungeonEventType.BLOCKED or evt.refused):
             self.audio.play_sfx(sfx.ERROR)
 
         if evt.type == DungeonEventType.EXIT_DUNGEON:

@@ -736,7 +736,7 @@ class AudioManager:
             if snd is not None:
                 return self._request_sfx(name, snd, vol)
 
-        if _HAVE_SOUNDDEVICE:
+        if _HAVE_SOUNDDEVICE and not self._fallback_song_plays():
             try:
                 data, fs = sf.read(str(file_path))
                 sd.play(data * vol, fs)
@@ -746,12 +746,37 @@ class AudioManager:
 
         return False
 
+    def _fallback_song_plays(self) -> bool:
+        """Without a mixer, sounddevice plays one sound at a time: an effect
+        would end the song for good (nothing restarts it), so while a song
+        plays there the effects are left out."""
+        return (
+            not self._mixer_initialized
+            and self._fallback_until is not None
+            and time.monotonic() < self._fallback_until
+        )
+
     def play_samples(self, name: str, samples: Any, volume: float | None = None) -> bool:
         """A sound made as it plays (``LIVE_SOUNDS``: the title's dissolves):
         16-bit mono samples at speaker.SAMPLE_RATE, under the same rules as
         ``play_sfx`` (none with sound effects off, one at a time)."""
-        if not self.enabled or not self._sfx_on or not self._ensure_mixer():
+        if not self.enabled or not self._sfx_on:
             return False
+        if not self._ensure_mixer():
+            # No mixer: through sounddevice, as play_sfx's files go.
+            if not _HAVE_SOUNDDEVICE or self._fallback_song_plays():
+                return False
+            try:
+                import io
+
+                from py_exodus.speaker import wav_bytes
+
+                data, fs = sf.read(io.BytesIO(wav_bytes(samples)))
+                vol = self.sfx_volume if volume is None else max(0.0, min(1.0, volume))
+                sd.play(data * vol, fs)
+                return True
+            except Exception:
+                return False
         snd = self._make_sound(name, samples)
         if snd is None:
             return False

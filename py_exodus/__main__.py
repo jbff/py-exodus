@@ -72,7 +72,7 @@ class GameApp:
             try:
                 # The castle of the desktop builds, not pygame's snake. A
                 # picture that will not load leaves pygame's own icon.
-                icon = AssetManager._resolve_assets_dir() / "graphics" / "icon.png"
+                icon = AssetManager._resolve_assets_dir(assets_dir) / "graphics" / "icon.png"
                 if icon.is_file():
                     pygame.display.set_icon(pygame.image.load(str(icon)))
             except Exception:
@@ -269,10 +269,13 @@ class GameApp:
                                 "Auto-combat ON." if sm.auto_combat_enabled else "Auto-combat OFF."
                             )
                         continue
-                    if self.autoplay.enabled and event.key == pygame.K_LEFTBRACKET:
+                    # By the character too: on AltGr layouts (German, Nordic,
+                    # French...) the brackets have another key's code.
+                    typed = getattr(event, "unicode", "")
+                    if self.autoplay.enabled and (event.key == pygame.K_LEFTBRACKET or typed == "["):
                         self.autoplay.adjust_speed(faster=False)
                         continue
-                    if self.autoplay.enabled and event.key == pygame.K_RIGHTBRACKET:
+                    if self.autoplay.enabled and (event.key == pygame.K_RIGHTBRACKET or typed == "]"):
                         self.autoplay.adjust_speed(faster=True)
                         continue
                 if event.type == pygame.KEYDOWN and self.tracer is not None:

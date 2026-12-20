@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
-from py_exodus import debug
+from py_exodus import c64_text, debug
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
@@ -534,12 +534,11 @@ class TownScreen(BaseScreen):
             # fires in ANY context, so the town-blocked energy-field entry
             # strikes too (british/exodus/death carry energy cells); a wipe
             # routes through check_party_death like _finish_turn.
+            # Every refused step says so (C64 $51F5, LairWare NoGo): a wall
+            # or a townsperson as much as a force field.
+            self.text_log.add_message(c64_text.INVALID_MOVE)
             try:
-                tile_effects.apply_force_field_strike(
-                    self.party,
-                    self.game_map.get_tile(nx, ny),
-                    self.text_log.add_message,
-                )
+                tile_effects.apply_force_field_strike(self.party, self.game_map.get_tile(nx, ny))
             except PartyDeathException:
                 pass
             if self.check_party_death():

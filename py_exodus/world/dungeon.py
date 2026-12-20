@@ -63,6 +63,9 @@ class DungeonEvent:
     tile: DungeonTile | None = None
     success: bool = True
     moved: bool = False
+    #: A refused move or ladder whose turn rolled a fight (the type is then
+    #: the fight's): its error buzz still sounds.
+    refused: bool = False
 
 
 #: LairWare dungeon monsters (UltimaDngn.c:201-205): gMonType
@@ -1034,7 +1037,7 @@ class DungeonState:
         fwd, _, _ = get_relative_offsets(self.dir)
         target_x = (self.x - fwd[0]) % self.dmap.width
         target_y = (self.y - fwd[1]) % self.dmap.height
-        return self._execute_move(target_x, target_y)
+        return self._execute_move(target_x, target_y, word="Retreat")  # C64 $8C3B
 
     def step(self, dir: Direction) -> DungeonEvent:
         """Step in the given direction (forward if matching, or turning and moving)."""
@@ -1046,10 +1049,11 @@ class DungeonState:
         self.dir = dir
         return self.move_forward()
 
-    def _execute_move(self, target_x: int, target_y: int) -> DungeonEvent:
+    def _execute_move(self, target_x: int, target_y: int, word: str = "Advance") -> DungeonEvent:
         """Validate tile traversability, update position, and apply tile effects.
 
         Only a wall blocks; doors, secret ones too, let the party through.
+        ``word`` is the step's own line: Advance (C64 $8C01) or Retreat.
         """
         target_tile = self.dmap.get_tile(target_x, target_y, self.z)
 
@@ -1170,19 +1174,20 @@ class DungeonState:
                 combat_evt,
             )
 
-        # Normal successful step
+        # Normal successful step: its word is logged when the turn rolls a
+        # fight too, as a turn's is.
         combat_evt = self._tick_turn()
-        if combat_evt is not None:
-            return combat_evt
-
-        return DungeonEvent(
-            type=DungeonEventType.MOVED,
-            message="Advance",  # C64 $8C01
-            x=self.x,
-            y=self.y,
-            z=self.z,
-            tile=target_tile,
-            moved=True,
+        return self._with_combat(
+            DungeonEvent(
+                type=DungeonEventType.MOVED,
+                message=word,
+                x=self.x,
+                y=self.y,
+                z=self.z,
+                tile=target_tile,
+                moved=True,
+            ),
+            combat_evt,
         )
 
     @staticmethod
@@ -1193,6 +1198,7 @@ class DungeonState:
         move's message is kept while the event becomes the combat trigger."""
         if combat_evt is None:
             return evt
+        evt.refused = evt.type == DungeonEventType.BLOCKED
         evt.type = combat_evt.type
         evt.creature = combat_evt.creature
         return evt

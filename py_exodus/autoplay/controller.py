@@ -892,7 +892,7 @@ class AutoPlayController:
             prompt = (getattr(screen.text_log, "current_prompt", "") or "").lower()
             # An empty roster gets the one tested party, the same four that
             # scripts/reset_new_game.py writes (user 2026-11-22).
-            from py_exodus.autoplay.batch import PARTY_SETUP
+            from py_exodus.autoplay.party_gen import PARTY_SETUP
 
             name, sex, race, prof, st, dx, it, ws = PARTY_SETUP[len(screen.roster) % len(PARTY_SETUP)]
             if "name" in prompt:
