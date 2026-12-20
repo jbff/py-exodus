@@ -293,3 +293,21 @@ def test_the_turn_marker_shows_only_while_the_member_can_act(asset_mgr, pygame_s
     assert not boxed()
     scr._anim_stage = None
     assert boxed()
+
+
+def test_a_step_onto_a_monster_is_refused_and_the_chest_lands_where_it_stood(world, monkeypatch):
+    """C64 $5111-$5122 (user, 2026-12-20): the step is INVALID MOVE!, the
+    turn is used, the monster attacks from its own tile."""
+    scr, party = world
+    fights = []
+    monkeypatch.setattr(scr, "_trigger_combat", lambda name, c=None: fights.append((c["x"], c["y"])))
+    scr.random_encounters_enabled = True  # the monsters take their turn
+    monkeypatch.setattr(scr, "_spawn_wandering_creature", lambda: None)
+    here = (party.x, party.y)
+    there = (party.x, (party.y - 1) % scr.game_map.height)
+    scr.creatures[:] = [{"tile": "orc", "tile_name": "orc", "x": there[0], "y": there[1]}]
+    moves = party.moves
+    _key(scr, pygame.K_UP)
+    assert (party.x, party.y) == here and party.moves == moves + 1
+    assert "INVALID MOVE!" in scr.text_log.history[-3:]
+    assert fights == [there]  # it attacks from where it stands

@@ -121,6 +121,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 | `INVALID MOVE!` $51F5 | `The ship is becalmed!`, `Headwinds block thy ship!` | `INVALID MOVE!` (LairWare NoGo) | overworld.py |
 | `INVALID MOVE!` $51F5 (force field, $713C-$7178) | `FORCE FIELD!` | `INVALID MOVE!` (2026-12-04) | world/tile_effects.py |
 | `INVALID MOVE!` $51F5 (any refused step) | (nothing: only the buzz) | `INVALID MOVE!` on the surface and in towns (1.0.1) | overworld.py, town.py |
+| `INVALID MOVE!` $51F5 (a step onto a monster, $5111-$5122 with $70E1) | the step was taken and the fight began on the party's tile | refused, the turn used; the monster attacks from its own tile and its chest lands there (1.0.1) | overworld.py |
 | `STARVING!` $748B, `POISON!` $73E6 (AgeChars) | (nothing: the hit sound and the HP only) | C64, one line for each member hit, every tick the hunger or the poison bites, on every screen the turn passes (2026-12-05); the gremlins' own `STARVING!` unchanged | entities/party.py `age_chars`; overworld.py, town.py, dungeon_screen.py, combat/arena.py |
 | wind display $4CC0-$4D18 | `Wind CALM`, `Wind NORTH` (sky strip) | `CALM WINDS`, `NORTH WIND` | overworld.py |
 | (none) | `Entering Sosaria!`, `The wind is calm.` / `North wind.` | dropped | overworld.py |

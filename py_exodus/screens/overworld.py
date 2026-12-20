@@ -1313,7 +1313,17 @@ class OverworldScreen(BaseScreen):
             self._update_creatures()
             return
 
-        if can_move_to(self.game_map, nx, ny, transport=self.party.transport, party=self.party):
+        # A monster's tile is no place to step (C64 $5111-$5122: the tile
+        # ahead, the monster's own in the C64's map, fails $70E1 and the
+        # step is INVALID MOVE!, $51F5; LairWare ValidDir on the same map
+        # value). The turn is still used, so the monster attacks from where
+        # it stands and its chest lands there, not under the party (user,
+        # 2026-12-20). py-exodus keeps monsters in a list of their own, and
+        # only the terrain was tested.
+        monster_there = any(c.get("x") == nx and c.get("y") == ny for c in self.creatures)
+        if not monster_there and can_move_to(
+            self.game_map, nx, ny, transport=self.party.transport, party=self.party
+        ):
             # Exploration movement is never slowed: no speed roll on the 2D
             # move paths.
             self.party.x = nx
