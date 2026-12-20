@@ -278,6 +278,29 @@ Notes on them:
 New words for `Failed`: "strange wind", "no torch", "no gem", "too hurt". The others
 are in the list already.
 
+As built (stage 4b, Task 5, `hands/dungeon_jobs.py`):
+
+- **A raid's and an exploration's memory** is the squares stood on in this visit and
+  the one goal walked to: the nearest the party knows a way to, kept until stood on.
+  With none left the goal is the way out, and the order is done once outside. Found
+  outside before that, the visit was cut short: the memory is dropped and the next
+  visit begins at the door.
+- **The walk's memory** (`walk` in the order's memory, written by the hands): the
+  route and the headway, as the turns since the party last got closer. An order given
+  again in the same visit goes on with both if the party stands on that route still,
+  or before its next key; the turns another order took are not counted. It is dropped
+  when the party arrives on another map.
+- **A new goal is a new walk:** when the route Go holds ends on no goal of the walk,
+  its headway starts again.
+- **What an exploration does to see:** the lit view shows ahead and to both sides. On
+  a square with a neighbour not known (it is behind the party) it turns once; in a
+  doorway, where no turn is made, it steps back onto it. It also walks to the foot of
+  each ladder down within its depth. In the dark it sees nothing and turns nowhere:
+  light is the planner's.
+- **"not there"** is said from the map in the head: the order's square is known and
+  holds no rod, or no fountain. A square not known is walked to and asked.
+- **A drink that changes nobody** counts as a try; after the two tries it is "refused".
+
 ## 8. The planner's ways, and the orders
 
 `player/orders.py` builds the order from the errand and the way, as today. The spot

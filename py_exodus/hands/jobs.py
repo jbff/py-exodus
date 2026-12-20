@@ -1,6 +1,7 @@
 """The jobs. Each looks at the picture, reads its own list from the end, and
 says what is next. It never says whether that is a good idea. Those done in
-towns are in town_jobs.py, the others in field_jobs.py.
+towns are in town_jobs.py, those below ground in dungeon_jobs.py, the others
+in field_jobs.py.
 """
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from collections.abc import Callable
 
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
+from py_exodus.hands.dungeon_jobs import drink, explore_dungeon, ignite, leave, peer, raid, touch
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import cast, hunt, open_cast, open_hand, rest, rest_in, step_out
 from py_exodus.hands.go import KEYS
@@ -89,4 +91,11 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "step_out": step_out,
     "open_cast": open_cast,
     "open_hand": open_hand,
+    "ignite": ignite,
+    "peer": peer,
+    "touch": touch,
+    "drink": drink,
+    "raid": raid,
+    "explore_dungeon": explore_dungeon,
+    "leave": leave,
 }

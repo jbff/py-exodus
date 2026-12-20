@@ -239,7 +239,10 @@ def _beside(sight: Sight, chart: Chart, prey: set[Square]) -> set[Square]:
 def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
     """The cheapest way onto a chest lying on Sosaria in sight. A chest in a
     town is the town's. Whether its shots are worth the chest is the
-    planner's to weigh (fire.toll)."""
+    planner's to weigh (fire.toll). Below ground the chest in reach is the
+    one seen underfoot: G and the chest spell open no other."""
+    if sight.place == "dungeon":
+        return Route((), 0) if sight.underfoot == "chest" else None
     chests = {at for at, name in sight.seen.items() if name == "chest"} if sight.place == "surface" else set()
     return _way(sight, chart, chests)
 

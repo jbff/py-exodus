@@ -87,7 +87,8 @@ def test_every_way_has_a_job_or_is_closed():
     t = tree.load()
     does = {w.does for w in t.ways.values()}
     assert does <= set(JOBS) | CLOSED
-    assert not CLOSED & set(JOBS)
+    # Built, and closed until the planner's side knows them (stage 4b, Task 6).
+    assert CLOSED & set(JOBS) == {"raid", "explore_dungeon", "touch", "drink", "leave"}
     assert CLOSED <= does  # nothing closed that the tree doesn't have
 
 

@@ -47,6 +47,10 @@ class Failed:
       "in reach"      a pass, a rest or a wait, would be a turn in a shot's reach
       "not in a town" a rest in a town, with the party outside one
       "nobody living" to do it
+      "strange wind"  a torch lit on one would not last the turn
+      "no torch"      nobody holds one to light
+      "no gem"        nobody holds one to peer at
+      "too hurt"      only members the rod would kill are left to touch it
       "not built"     the hands can't do this yet
     The whole order:
       "stopped"       by whoever gave it

@@ -160,6 +160,11 @@ class Chart:
         gates = self._assets.map_defs[SOSARIA].portals
         return tuple((p.x, p.y) for p in gates if p.dest_map_id == map_id and self.tile(SOSARIA, p.x, p.y))
 
+    def leads_to(self, x: int, y: int) -> int | None:
+        """The place entered from that square of Sosaria; None: none is."""
+        gates = self._assets.map_defs[SOSARIA].portals
+        return next((p.dest_map_id for p in gates if (p.x, p.y) == (x, y)), None)
+
     def ways_out(self) -> tuple[Square, ...]:
         """The squares a step onto which leaves a town: its edge."""
         return tuple(at for i in range(SIZE) for at in ((i, 0), (0, i), (i, SIZE), (SIZE, i)))

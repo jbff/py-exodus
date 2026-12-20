@@ -12,6 +12,7 @@ from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.quest.view import Spot
+from py_exodus.world.map import DungeonMap
 
 TRIES = 2  # at what the game may refuse without a word the hands can see
 
@@ -20,9 +21,11 @@ TRIES = 2  # at what the game may refuse without a word the hands can see
 class Order:
     """What the planner wants done. ``memory`` is the job's own: what it must
     remember and can't see, as plain data, so it can be saved at any time.
-    The hands note there that it has ``fought``, and the cast job that it
-    has ``cast``. ``starving`` and ``spare`` are the quest tree's, for the
-    jobs that need them."""
+    The hands note there that it has ``fought``, the cast job that it has
+    ``cast``, and below ground the ``walk`` it was on: its route and its
+    headway, to go on with after another order in the same visit.
+    ``starving``, ``spare`` and ``depth`` are the quest tree's, for the jobs
+    that need them."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -32,6 +35,7 @@ class Order:
     memory: dict[str, Any] = field(default_factory=dict)
     starving: int = 0  # food each: under it the living starve
     spare: int = 0  # percent bought beyond the amount, to be eaten on the way
+    depth: int = DungeonMap.levels  # the levels of a dungeon a raid or an exploration walks, from the top
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "spot": self.spot and list(self.spot)}
@@ -74,17 +78,18 @@ def forget_served(order: Order, lacking: Collection[str]) -> None:
         del tries[trial]
 
 
-def enter(order: Order, sight: Sight, chart: Chart) -> Walk | Do | Failed | None:
-    """Into the order's town, castle or dungeon, from Sosaria or from another
-    one; or out to Sosaria. None: the party is there."""
-    if sight.map_id == order.spot.map_id:
+def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) -> Walk | Do | Failed | None:
+    """Into the order's town, castle or dungeon (or the map ``place``), from
+    Sosaria or from another one; or out to Sosaria. None: the party is there."""
+    place = order.spot.map_id if place is None else place
+    if sight.map_id == place:
         order.memory.get("tries", {}).pop("enter", None)
         return None
     if sight.place == "town":
         return Walk(sight.map_id, chart.ways_out())
     if sight.place == "dungeon":
         return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
-    gates = chart.ways_in(order.spot.map_id)
+    gates = chart.ways_in(place)
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
         return attempt(order, Do("e", trial="enter"), "shut")
     return Walk(SOSARIA, gates)

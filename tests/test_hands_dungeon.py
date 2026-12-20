@@ -1,0 +1,413 @@
+"""The jobs done below ground (py_exodus/hands/dungeon_jobs.py), in the real
+game, under the hands: every start is one the party could have walked to."""
+import random
+
+import pytest
+
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import SOSARIA, Direction, Status, Transport
+from py_exodus.hands import below
+from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.chart import Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.field_jobs import CHEST_SPELL
+from py_exodus.hands.go import KEYS, NO_HEADWAY
+from py_exodus.hands.hands import Hands
+from py_exodus.hands.jobs import JOBS
+from py_exodus.hands.levels import Levels
+from py_exodus.hands.order import Order, Walk
+from py_exodus.quest.view import Spot
+from py_exodus.screens.dungeon_screen import DungeonScreen
+from py_exodus.world.dungeon import DOORWAY_TILES, FOUNTAIN_TILES, ROD_HURT, SAYS, drawn_as
+from py_exodus.world.map import DungeonMap, DungeonTile
+from tests.play_driver import PlaySession
+from tests.test_hands_below import Dice, play, spoken, stand  # noqa: F401 (play: a fixture)
+from tests.test_hands_eyes import DARDIN, PERINIAN, light
+from tests.test_hands_lord_british import run
+
+FIRE = MAP_NAME_TO_ID["FIRE"]
+DOOR = Spot(SOSARIA, 56, 6)  # Perinian's, on Sosaria
+ROD = Spot(PERINIAN, 15, 11, 0)  # a rod of Kings on level 1
+HEALS = Spot(PERINIAN, 1, 1, 1)  # the healing fountain, on level 2
+CURES = Spot(PERINIAN, 15, 15, 0)  # a curing one, on level 1
+POISONS = (8, 12, 0)  # a poison fountain of level 1
+CHESTS = [[5, 5, 0], [9, 9, 0], [14, 15, 0], [15, 14, 0]]  # level 1's
+GUST = (11, 1, 0)  # a strange wind, in the Dungeon of Fire
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture
+def chart(assets):
+    return Chart.full(assets)
+
+
+def outside(play, chart):
+    """On Sosaria, beside Perinian's door; the dungeon's dice will start no fight."""
+    play.party.x, play.party.y = next(
+        (DOOR.x + dx, DOOR.y + dy) for dx, dy in KEYS if chart.open_to(SOSARIA, DOOR.x + dx, DOOR.y + dy, Transport.FOOT)
+    )
+
+
+def quiet(play, fights=()):
+    """Before each look: the dungeon's dice start a fight at these turns of its clock, and no other."""
+
+    def before(n):
+        screen = play.screen
+        if isinstance(screen, DungeonScreen):
+            if not isinstance(screen.state.rng, Dice):
+                screen.state.rng = Dice()
+            screen.state.rng.roll = 129 if screen.state.turns in fights else 0
+
+    return before
+
+
+def given(chart, order):
+    hands = Hands(chart)
+    hands.give(order)
+    return hands
+
+
+def at(play):
+    s = look(play.sm)
+    return s.map_id, s.x, s.y, s.level
+
+
+def marks(play):
+    return [sorted(m.marks) for m in look(play.sm).members]
+
+
+# --- light and the gem ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("dead", [False, True])
+def test_ignite_lights_from_who_holds_most(play, chart, dead):
+    """Member 3 holds the only torches; the game lights a dead member's too."""
+    stand(play, (1, 1, 0))
+    play.party.members[2].torches = 2
+    if dead:
+        play.party.members[2].hp, play.party.members[2].status = 0, Status.DEAD
+    end, keys = run(play, given(chart, Order("ignite", "", None)))
+    assert end == Done() and keys == ["i", "3"]
+    assert look(play.sm).lit and [m.torches for m in play.party.members] == [0, 0, 1, 0]
+    assert run(play, given(chart, Order("ignite", "", None))) == (Done(), [])  # lit: nothing to do
+
+
+def test_ignite_on_a_wind_fails(play, chart):
+    """A light would not last the turn there: no torch is spent."""
+    screen = stand(play, (1, 1, 0))
+    play.sm.pop_screen()
+    play.sm.push_screen(DungeonScreen(party=play.party, map_id=FIRE, asset_mgr=play.asset_mgr))
+    state = play.screen.state
+    state.x, state.y, state.z, state.rng = *GUST, Dice()
+    assert screen is not play.screen and state.current_tile == DungeonTile.WIND_TRAP
+    for member in play.party.members:
+        member.torches = 3
+    end, keys = run(play, given(chart, Order("ignite", "", None)))
+    assert end == Failed("strange wind") and keys == []
+    assert [m.torches for m in play.party.members] == [3] * 4
+
+
+def test_ignite_no_torch_fails(play, chart):
+    stand(play, (1, 1, 0))
+    assert run(play, given(chart, Order("ignite", "", None))) == (Failed("no torch"), [])
+    assert not look(play.sm).lit
+
+
+def unmapped(assets):
+    """Sosaria known, the dungeons not: as a party that has been in none."""
+    chart = Chart.full(assets)
+    chart.levels = Levels(assets)
+    return chart
+
+
+def test_peer_notes_the_plan(play, assets):
+    """Member 2 holds the only gem. The plan tells a secret door from a wall."""
+    chart = unmapped(assets)
+    stand(play, (1, 1, 0))
+    play.party.members[1].gems = 1
+    assert not chart.levels.plan_known(PERINIAN, 0)
+    end, keys = run(play, given(chart, Order("peer", "", None)))
+    assert end == Done() and keys == ["p", "2", "return"] and play.party.members[1].gems == 0
+    assert chart.levels.plan_known(PERINIAN, 0) and not chart.levels.plan_known(PERINIAN, 1)
+    dmap = play.screen.dungeon_map
+    for y in range(DungeonMap.height):
+        for x in range(DungeonMap.width):
+            real = dmap.get_tile(x, y, 0)
+            if real in DOORWAY_TILES | {DungeonTile.WALL, DungeonTile.LADDER_UP, DungeonTile.LADDER_DOWN}:
+                assert chart.levels.tile(PERINIAN, 0, x, y) == real
+    assert chart.levels.tile(PERINIAN, 0, 6, 5) == DungeonTile.SECRET_DOOR
+    assert run(play, given(chart, Order("peer", "", None))) == (Done(), [])  # known: no gem asked for
+
+
+def test_peer_no_gem(play, assets):
+    stand(play, (1, 1, 0))
+    assert run(play, given(unmapped(assets), Order("peer", "", None))) == (Failed("no gem"), [])
+
+
+# --- the rod -------------------------------------------------------------------
+
+
+def test_touch_marks_each_who_lives_through_it(play, chart):
+    """From Sosaria: in by the door, to the rod in the dark, and each of the
+    living touches it in turn, one a command. The dead one is not asked."""
+    outside(play, chart)
+    play.party.members[3].hp, play.party.members[3].status = 0, Status.DEAD
+    hp = [m.hp for m in play.party.members]
+    end, keys = run(play, given(chart, Order("touch", "mark:kings", ROD)), quiet(play))
+    assert end == Done() and at(play) == ROD
+    assert marks(play) == [["kings"]] * 3 + [[]]
+    assert [m.hp for m in play.party.members] == [h - ROD_HURT for h in hp[:3]] + [0]
+    assert keys[-7:] == ["escape", "space", "1", "space", "2", "space", "3"] and keys.count("e") == 1
+    assert not {"i"} & set(keys) and keys.count("space") == 3
+
+
+def test_touch_too_hurt(play, chart):
+    """A member whom the rod would kill is not touched: the others are, and
+    then the order has failed."""
+    stand(play, (14, 11, 0))
+    play.party.members[1].hp = ROD_HURT
+    end, keys = run(play, given(chart, Order("touch", "mark:kings", ROD)), quiet(play))
+    assert end == Failed("too hurt") and keys == ["up", "escape", "space", "1", "space", "3", "space", "4"]
+    assert marks(play) == [["kings"], [], ["kings"], ["kings"]]
+    assert play.party.members[1].hp == ROD_HURT
+    # A square that holds no rod, as far as is known: nothing is pressed.
+    assert run(play, given(chart, Order("touch", "mark:kings", Spot(PERINIAN, 14, 11, 0)))) == (Failed("not there"), [])
+
+
+# --- fountains -----------------------------------------------------------------
+
+
+def test_drink_only_at_the_orders_fountain(play, chart):
+    """Two are hurt: down to the healing fountain of level 2, and both drink
+    in one command. Then one is poisoned: to the curing fountain."""
+    stand(play, (1, 1, 0))
+    play.party.members[1].hp, play.party.members[3].hp = 20, 30
+    end, keys = run(play, given(chart, Order("drink", "hp", HEALS, 100)), quiet(play))
+    assert end == Done() and at(play) == HEALS
+    assert all(m.hp == m.max_hp for m in play.party.members)
+    assert keys[-5:] == ["escape", "space", "2", "4", "escape"] and keys.count("space") == 1
+    assert run(play, given(chart, Order("drink", "hp", HEALS, 100))) == (Done(), [])  # nobody lacks it
+    play.party.members[0].status = Status.POISONED
+    end, keys = run(play, given(chart, Order("drink", "cured", CURES)), quiet(play))
+    assert end == Done() and at(play) == CURES and play.party.members[0].status == Status.GOOD
+    assert keys[-4:] == ["escape", "space", "1", "escape"] and keys.count("space") == 1
+
+
+def test_a_bad_fountain_is_closed(play, chart):
+    """The cheapest way out crosses a poison fountain: its question is
+    closed, and nobody drinks. Nor at the order's spot, if it has none."""
+    stand(play, (8, 13, 0), "north")
+    route = below.find(chart.levels, PERINIAN, (8, 13, 0, "north"), below.way_out(chart.levels, PERINIAN), ())
+    assert POISONS in [place[:3] for place in route.squares]
+    play.party.members[0].hp = 20
+    end, keys = run(play, given(chart, Order("leave", "", None)), quiet(play))
+    assert end == Done() and look(play.sm).place == "surface"
+    # Asked after each command made on it: the step onto it, and the turn there.
+    assert keys[:4] == ["up", "escape", "right", "escape"] and keys.count("escape") == 2
+    assert not {"space", "1", "2", "3", "4"} & set(keys)
+    assert all(m.status == Status.GOOD for m in play.party.members)
+    assert not {SAYS[tile] for tile in FOUNTAIN_TILES & set(SAYS)} & set(spoken(play))
+    stand(play, (8, 13, 0), "north")
+    assert run(play, given(chart, Order("drink", "hp", Spot(PERINIAN, 8, 13, 0), 100))) == (Failed("not there"), [])
+
+
+# --- the raid and the exploration ----------------------------------------------
+
+
+def test_raid_stands_on_each_chest_square_then_out(play, chart):
+    """One visit: in, onto the four chest squares of level 1, and out. The
+    chests are another order's. The third and the fourth are each farther
+    than the walk before them got near: every goal is a walk of its own."""
+    outside(play, chart)
+    order = Order("raid", "gold", DOOR, depth=1)
+    end, keys = run(play, given(chart, order), quiet(play))
+    assert end == Done() and look(play.sm).place == "surface"
+    assert sorted(at for at in order.memory["stood"] if at in CHESTS) == CHESTS
+    assert keys.count("e") == 1 and keys[-1] == "k" and not {"g", "c", "i", "space"} & set(keys)
+    assert all(at[2] == 0 for at in order.memory["stood"])  # no deeper than the order's depth
+
+
+def test_raid_a_chest_then_a_farther_chest(play, chart, monkeypatch):
+    """One Go, two goals in a row with no command between: the second,
+    farther than the headway is long, is a new walk."""
+    near, far = ROD[1:], HEALS[1:]
+
+    def two(order, sight, chart):
+        here = sight.x, sight.y, sight.level
+        order.memory["got"] = order.memory.get("got") or here == near
+        return Done() if here == far else Walk(PERINIAN, (far if order.memory["got"] else near,))
+
+    monkeypatch.setitem(JOBS, "two", two)
+    stand(play, (1, 1, 0))
+    assert below.find(chart.levels, PERINIAN, (*near, "south"), [far], ()).steps > NO_HEADWAY
+    end, keys = run(play, given(chart, Order("two", "", None)), quiet(play))
+    assert end == Done() and at(play) == (PERINIAN, *far)
+
+
+def test_raid_cut_short_starts_fresh_at_the_door(play, chart):
+    """An emergency takes the party out after the first chest: the raid
+    begins again at the door, a new visit with nothing remembered."""
+    outside(play, chart)
+    order = Order("raid", "gold", DOOR, depth=1)
+    hands = given(chart, order)
+    end, keys = run(play, hands, quiet(play), upto=20)
+    assert end is None and [5, 5, 0] in order.memory["stood"] and order.memory["to"] != [5, 5, 0]
+    hands.give(Order("leave", "", None))
+    assert run(play, hands, quiet(play))[0] == Done() and look(play.sm).place == "surface"
+    hands.give(order)
+    end, keys = run(play, hands, quiet(play), upto=2)
+    assert keys[0] == "e" and order.memory["stood"] == [[1, 1, 0]] and order.memory["walk"]["fewest"] > 10
+    end, keys = run(play, hands, quiet(play))
+    assert end == Done() and look(play.sm).place == "surface"
+    assert sorted(at for at in order.memory["stood"] if at in CHESTS) == CHESTS
+
+
+def with_light(play, hands, order, before, limit=3000):
+    """As the planner will have it: in the dark, a torch first; then the order again."""
+    hands.give(order)
+    now, keys = order, []
+    for n in range(50 * limit):
+        before(n)
+        s = look(play.sm)
+        if now is order and s.place == "dungeon" and not s.lit and s.waiting == "command":
+            play.party.members[0].torches += 1
+            now = Order("ignite", "", None)
+            hands.give(now)
+        answer = hands.step(play.sm)
+        if isinstance(answer, (Done, Failed)):
+            if now is order:
+                return answer, keys
+            assert answer == Done()
+            now = order
+            hands.give(order)
+        elif hasattr(answer, "key"):
+            keys.append(answer.key)
+            assert len(keys) <= limit, keys[-12:]
+        play.sm.update(1 / 60)
+    raise AssertionError("no end")
+
+
+def test_explore_sees_what_it_can_reach(play, assets):
+    """Perinian's level 1 with nothing known of it: every square that can
+    be reached without a secret door has been seen, as the game's map has
+    it, look for look; and the party is out again."""
+    chart = unmapped(assets)
+    outside(play, chart)
+    order = Order("explore_dungeon", "learn", DOOR, depth=1)
+    seen = {}
+
+    def before(n):
+        quiet(play)(n)
+        if isinstance(play.screen, DungeonScreen):
+            seen["map"] = play.screen.dungeon_map
+
+    end, keys = with_light(play, Hands(chart), order, before)
+    assert end == Done() and look(play.sm).place == "surface"
+    dmap, levels = seen["map"], chart.levels
+    reached, queue = {(1, 1)}, [(1, 1)]
+    for x, y in queue:
+        for dx, dy in KEYS:
+            to = (x + dx) % DungeonMap.width, (y + dy) % DungeonMap.height
+            if to not in reached and dmap.get_tile(*to, 0) not in (DungeonTile.WALL, DungeonTile.SECRET_DOOR):
+                reached.add(to)
+                queue.append(to)
+    assert len(reached) > 100
+    chart.levels.enter()  # as the visit began: the writings read are back
+    for x, y in reached:
+        assert levels.tile(PERINIAN, 0, x, y) is not None, (x, y)
+        assert drawn_as(levels.tile(PERINIAN, 0, x, y)) == drawn_as(dmap.get_tile(x, y, 0)), (x, y)
+    assert not any(levels.tile(PERINIAN, 1, x, y) for x in range(16) for y in range(16))  # depth 1: no deeper
+    assert "space" not in keys and not {"1", "2", "3", "4"} & {k for i, k in enumerate(keys) if keys[i - 1] != "i"}
+
+
+# --- leaving, fights, and orders for elsewhere ---------------------------------
+
+
+def test_leave_in_the_dark_without_a_torch_never_passes(play, chart):
+    """At the healing fountain of level 2, dark, no torch in the party."""
+    stand(play, HEALS[1:])
+    assert not any(m.torches for m in play.party.members)
+    end, keys = run(play, given(chart, Order("leave", "", None)), quiet(play))
+    assert end == Done() and look(play.sm).place == "surface"
+    assert set(keys) <= {"up", "down", "left", "right", "k", "escape"} and keys.count("k") == 2
+    assert not look(play.sm).lit
+
+
+@pytest.mark.parametrize(
+    "order",
+    [Order("touch", "mark:kings", ROD), Order("drink", "hp", HEALS, 100), Order("raid", "gold", DOOR, depth=1),
+     Order("leave", "", None)],
+    ids=lambda order: order.does,
+)  # fmt: skip
+def test_a_fight_mid_job_goes_on(play, chart, order):
+    """A fight between two keys of a job: the job goes on from where the
+    party stands, and ends as it would have."""
+    stand(play, (1, 1, 0) if order.does != "leave" else ROD[1:])
+    play.party.members[1].hp -= 10
+    end, keys = run(play, given(chart, order), quiet(play, fights=(4, 9, 21)))
+    assert end == Done() and order.memory["fought"]
+    if order.does == "touch":
+        assert marks(play) == [["kings"]] * 4 and at(play) == ROD
+    if order.does == "drink":
+        assert all(m.hp == m.max_hp for m in play.party.members)
+    if order.does == "raid":
+        assert sorted(at for at in order.memory["stood"] if at in CHESTS) == CHESTS
+    if order.does in ("raid", "leave"):
+        assert look(play.sm).place == "surface"
+
+
+def test_an_outside_order_walks_out_first(play, chart):
+    """An order for a rod of another dungeon, given in Perinian: out by the
+    way out first, and then on over Sosaria."""
+    stand(play, ROD[1:])
+    out = below.find(chart.levels, PERINIAN, (*ROD[1:], "east"), below.way_out(chart.levels, PERINIAN), ())
+    hands = given(chart, Order("touch", "mark:kings", Spot(DARDIN, 11, 3, 1)))
+    end, keys = run(play, hands, quiet(play), upto=out.steps + 5)
+    walked = [key for key in keys if key != "escape"]  # the rod's question, closed
+    assert end is None and walked[out.steps - 1] == "k" and "k" not in walked[: out.steps - 1]
+    assert look(play.sm).place == "surface" and "space" not in keys and keys[-1] in KEYS.values()
+
+
+def test_a_walk_left_for_a_torch_is_taken_up_where_it_was(play, chart):
+    """Another order in the same visit, and the first again: its walk goes
+    on with the route and the headway it had. Something puts the party
+    back before every key, so the headway runs out: a turn to light a torch
+    in the middle takes none of it."""
+    screen = stand(play, (3, 3, 0))
+    play.party.members[0].torches = 1
+
+    def back(n):
+        screen.state.x, screen.state.y = 3, 3
+
+    order = Order("touch", "mark:kings", ROD)
+    hands = given(chart, order)
+    end, keys = run(play, hands, back, upto=20)
+    kept = dict(order.memory["walk"])
+    hands.give(Order("ignite", "", None))
+    assert run(play, hands, back) == (Done(), ["i", "1"])
+    hands.give(order)
+    end, more = run(play, hands, back)
+    assert end == Failed("no headway") and len(keys + more) == NO_HEADWAY and set(keys + more) == {"up"}
+    assert order.memory["walk"]["route"] == kept["route"] and order.memory["walk"]["fewest"] == kept["fewest"]
+
+
+# --- a chest underfoot ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("does, first", [("open_hand", "g"), ("open_cast", "c")])
+def test_the_chest_underfoot_is_opened(play, chart, does, first):
+    """Below ground the chest in reach is the one seen under the party: one try."""
+    screen = stand(play, (5, 5, 0))
+    assert run(play, given(chart, Order(does, "opened", None)), quiet(play)) == (Done(), [])  # dark: none is seen
+    light(play)
+    random.seed(3)  # the spell works three times in four
+    gold = sum(m.gold for m in play.party.members)
+    end, keys = run(play, given(chart, Order(does, "opened", None)), quiet(play))
+    assert end == Done() and keys[0] == first and keys.count(first) == 1
+    assert screen.state.current_tile == DungeonTile.NOTHING and sum(m.gold for m in play.party.members) > gold
+    assert chart.levels.tile(PERINIAN, 0, 5, 5) == DungeonTile.NOTHING  # seen gone
+    assert CHEST_SPELL.letter in keys or does == "open_hand"

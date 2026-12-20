@@ -51,12 +51,14 @@
 | Sosaria's map id and size | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay |
 | Where a new party stands on Sosaria | `constants.START` | entities/party (its default square), examples/monster_heat, tests/test_grounds |
 | The squares on screen | `constants.VIEWPORT_TILES` | hands/eyes |
-| A dungeon's size and levels | `world/map.DungeonMap` (width, height, levels) | hands/levels, autoplay/dungeon_knowledge, quest/sim |
+| A dungeon's size and levels | `world/map.DungeonMap` (width, height, levels) | hands/levels, hands/order (Order.depth: every level, when an order names none), hands/dungeon_jobs, autoplay/dungeon_knowledge, quest/sim |
 | What a lit dungeon view shows: how far (`MAX_DEPTH`), which squares, and what each tile is drawn as | `world/dungeon.DungeonCamera`, `in_view`, `drawn_as` | hands/eyes (Sight.seen, underfoot), hands/levels (what is known against what is seen) |
 | What a gem's plan tells apart | `ui/gem_view.dungeon_piece` | the gem's drawing, hands/eyes (Sight.plan; the rest is `hands/eyes.SOMETHING`) |
-| What a red-hot rod takes from who touches it (50) | `world/dungeon.ROD_HURT` | world/dungeon (touch_mark) |
+| What a red-hot rod takes from who touches it (50) | `world/dungeon.ROD_HURT` | world/dungeon (touch_mark), hands/dungeon_jobs (touch: nobody it would kill) |
 | The food gremlins take (100) | `world/dungeon.GREMLINS_TAKE` | world/dungeon, hands/levels (step_cost) |
-| What the game says to a step into a wall, and to K or D with no such ladder | `world/dungeon.NO_STEP`, `NO_LADDER` | world/dungeon (its messages), hands/levels (a wrong map, put right) |
+| "INVALID MOVE!", the game's line for a step it refuses, anywhere | `c64_text.INVALID_MOVE` | world/dungeon (NO_STEP, a step into a wall), combat/arena, screens/overworld, world/tile_effects; through NO_STEP hands/levels (a wrong map, put right) |
+| What the game says to K or D with no such ladder | `world/dungeon.NO_LADDER` | world/dungeon (its message), hands/levels (a wrong map, put right) |
+| How badly a member lacks health, by a percent wanted | `hands/shops.hurt` | hands/shops (the healer), hands/field_jobs (the spells), hands/dungeon_jobs (THIRST: who drinks at a fountain) |
 | The line that tells what a dungeon square is: a trap, gremlins, a wind, a writing, the Time Lord, each kind of fountain | `world/dungeon.SAYS` | world/dungeon (its messages), hands/levels (the notes) |
 | The dungeon tiles that are gone for the visit once stood on; the ladders K and D take; the doorways, where no turn is made | `world/dungeon.ONCE_TILES`, `LADDERS_UP`, `LADDERS_DOWN`, `DOORWAY_TILES` | world/dungeon, hands/levels |
 | The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean from each living member, by the first member's chance to fail the dodge) |
@@ -66,7 +68,7 @@
 | What a strange wind costs a route: turns, once for each stretch of wind entered (8) | `hands/below.WIND` | hands/below |
 | The level K leaves a dungeon's top level for: Sosaria | `hands/below.ABOVE` | hands/below (the way out as a goal), hands/go |
 | The dungeon keys that step and those that take a ladder | `hands/levels.STEP_KEYS`, `LADDER_KEYS` | hands/levels (which square a refusal was about), hands/below (the route's steps) |
-| The turns taken in a dungeon visit (the dungeon clock; a reading aid no rule reads) | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock), and through it hands/go (the headway below ground) |
+| The turns taken in a dungeon visit (the dungeon clock): no rule of the game reads it; the hands' headway below ground does | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock), hands/go (the headway, and what is kept of a walk) |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | quest/fill (the "ground" spots every game's book begins with, one a circuit at its first waypoint, and so the planner, which picks one), hands/field_jobs (the hunt walks the one its spot names), examples/monster_heat (its table) |
