@@ -917,12 +917,17 @@ class CombatScreen(BaseScreen):
         46 polls of 5/60 s (about 3.8 s of game time) with no key and the
         active member passes (user ruling 2026-11-25, ledger B-22). Never
         inside a prompt (direction, spell, target, ready/wear), under Ztats,
-        during an animation, with auto-combat or under autoplay."""
+        during an animation or the fight's opening sound, with auto-combat
+        or under autoplay."""
         from py_exodus.world import realtime
 
         idx = self.arena.active_party_member_idx
         waiting = (
             self._anim_stage is None
+            # The fight's opening warbles come first (C64 $7F59-$7F68, played
+            # before the first key wait): the count starts when they end, so
+            # the first member's turn is not gone by then.
+            and not self._await_start_sfx
             and not self.arena.is_finished
             and not self.text_log.is_waiting_for_input
             and self.stats_panel.inspect_index is None

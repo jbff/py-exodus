@@ -251,3 +251,22 @@ def test_a_letter_that_is_no_command_in_a_fight_says_so_and_keeps_the_turn(asset
     _key(scr, pygame.K_x, "x")
     assert scr.text_log.history[-1] == "NOT USABLE CMD!"
     assert scr.arena.active_party_member_idx == who
+
+
+def test_the_idle_pass_waits_for_the_fights_opening_sound(asset_mgr, pygame_setup):
+    """Played by hand: the first member's turn was passed while the
+    opening warbles were still sounding (found by the user, 2026-12-20)."""
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.loader import MapLoader
+
+    scr = CombatScreen(party=make_party((1, 1)), creature_tile="orc", asset_mgr=asset_mgr,
+                       combat_map=MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"))
+    who = scr.arena.active_party_member_idx
+    scr._await_start_sfx = True  # the warbles are playing
+    for _ in range(600):  # ten seconds of frames
+        scr._combat_idle(1 / 60)
+    assert scr.arena.active_party_member_idx == who and scr._idle_polls == 0
+    scr._await_start_sfx = False  # they have ended: the count starts now
+    for _ in range(600):
+        scr._combat_idle(1 / 60)
+    assert scr.arena.active_party_member_idx != who or "Pass" in scr.text_log.history[-3:]
