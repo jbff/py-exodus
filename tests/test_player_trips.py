@@ -197,3 +197,36 @@ def test_a_walk_through_a_shooters_reach_is_priced_by_the_risk_rule(assets, char
     assert trips.toll(sight, "hunt", Spot(SOSARIA, 26, 8)) == risk.shots([hp] * 4, 2)
     assert trips.toll(sight, "hunt", Spot(SOSARIA, 26, 13)) == 0
     assert (risk.shots([hp] * 4, 2) > 0) == (hp == 100)
+
+
+def test_the_squares_under_fire_are_worked_out_once_a_look(assets, chart, t, monkeypatch):
+    """The squares in sight under fire are the same for every walk from where
+    the party stands: worked out once a look, however many spots are priced,
+    and anew for a new look. Each walk is found once a look too."""
+    from tests.test_player import _shooter_by
+
+    counted = {"under_fire": 0, "shots_on_the_way": 0}
+
+    def counting(name):
+        real = getattr(trips_module, name)
+
+        def count(*args, **kwargs):
+            counted[name] += 1
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(trips_module, name, count)
+
+    counting("under_fire")
+    counting("shots_on_the_way")
+    sm, _ = _shooter_by(assets, 3, (26, 10), ("pirate", 26, 6), 100)
+    trips = Trips(chart, t)
+    spots = [Spot(SOSARIA, 26, 8), Spot(SOSARIA, 26, 13), Spot(SOSARIA, 24, 10), Spot(SOSARIA, 26, 8)]
+    sight = look(sm)
+    for spot in spots:
+        trips.toll(sight, "hunt", spot)
+    trips.toll(sight, "fountain", spots[0])  # another way to the same square: the same walk
+    assert counted == {"under_fire": 1, "shots_on_the_way": 3}
+    again = look(sm)
+    for spot in spots:
+        trips.toll(again, "hunt", spot)
+    assert counted == {"under_fire": 2, "shots_on_the_way": 6}

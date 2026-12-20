@@ -4,8 +4,11 @@ planner weighs it; the hands walk as they did.
 
 Every trip that starts on Sosaria first walks there, or to its way in: the
 shots on the hands' way, for the living as they are (fire.toll, by the
-risk rule). Only what is in sight fires; a walk from a town is not priced
-until the party is out.
+risk rule). Each square of the way is judged as fire.py says, by the
+shooters in sight and, past them, by the map's water behind a forest. The
+walk is priced only when some square in sight is under fire, of either
+kind: with none, it costs nothing, wherever it goes. A walk from a town is
+not priced until the party is out.
 
 Below ground, a trip is the walk to a spot inside a dungeon (a rod, a fountain), or a
 visit through a dungeon's door on Sosaria to all that its job walks to (a
