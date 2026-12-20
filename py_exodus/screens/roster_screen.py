@@ -777,9 +777,11 @@ class RosterScreen(BaseScreen):
             # save compatibility but the creation wizard never asks for it
             # and no UI renders it (user ruling, see _step_profession).
         )
-        # Starting spell points, as the C64 original: a caster starts with
-        # spell points equal to its computed max, so a casting profession
-        # starts full and a non-caster (capability 0) starts at 0.
+        # Starting spell points, a py-exodus choice (README, Rules
+        # decisions): a caster starts full. The C64 and LairWare both start
+        # at 0 (the C64 zeroes the record at BOOT $19BB-$19C5 and never
+        # writes MP, +$19, at $1CE4-$1D17); autoplay's generated parties
+        # start at 0 as well. Filed for the user, open-questions section 23.
         new_char.mp = new_char.compute_max_mp()
         new_char.give_starting_kit()
         self.roster.append(new_char)
