@@ -39,14 +39,10 @@ from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, 
 SHOT_COST = round(sum(SURFACE_HITS) / ROLLS * FIRES / ROLLS * risk.STEPS_A_HIT_POINT)
 
 
-def toll(
-    sight: Sight, route: tuple[Square, ...], chart: Chart | None = None, fire: Collection[Square] | None = None
-) -> int:  # fmt: skip
+def toll(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -> int:
     """What the shots of walking ``route`` may cost the living, in gold
-    (risk.shots): a turn for each square of it in reach; or, given the
-    squares in sight under ``fire`` (worked out once for many walks), for
-    each of it among those."""
-    turns = sum(at in fire if fire is not None else in_reach(sight, at, chart) for at in route)
+    (risk.shots): a turn for each square of it in reach."""
+    turns = sum(in_reach(sight, at, chart) for at in route)
     return risk.shots([m.hp for m in sight.living.values()], turns)
 
 

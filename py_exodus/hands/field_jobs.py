@@ -264,7 +264,7 @@ def shots_on_the_way(sight: Sight, chart: Chart, goals: set[Square], fire: froze
     if sight.place != "surface" or not fire:
         return 0
     route = _way(sight, chart, goals, fire=fire)
-    return toll(sight, route.squares, chart, fire) if route else 0
+    return toll(sight, route.squares, chart) if route else 0
 
 
 def _way(
