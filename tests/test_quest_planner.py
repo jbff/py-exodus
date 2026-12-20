@@ -12,7 +12,10 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Spell
 from py_exodus.entities import risk
-from py_exodus.entities.upkeep import CURE, HEAL, RAISE, chest_gold_hand, healer_prices, piece_prices, rations_to_buy
+from py_exodus.entities.party import HEAL_EVERY
+from py_exodus.entities.upkeep import (
+    CURE, HEAL, RAISE, chest_gold_hand, healer_prices, piece_prices, rations_eaten, rations_to_buy,
+)
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
@@ -779,6 +782,50 @@ def test_a_rest_outside_or_in_a_town(t, c):
     p.now(town, book)
     assert p._plan(t.ways["rest_heal"], hp, frozenset(), 0, None) is None  # set aside after failing
     assert p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0, None).cost == inside.cost
+
+
+def _cut(food, gold):
+    """One member at 30 of 150 HP, near death; nobody can heal."""
+    return view(hp=(30, 150, 150, 150), food=(food,) * 4, gold=gold, at=Spot(0, 45, 18))
+
+
+def test_a_rest_packs_the_food_it_eats(t):
+    """Seed 65, level 6: a rest set out with 50 food each, as the pack asked
+    only the starving line; its 260 turns ate it down to 24, and the starving
+    emergency walked the party through shots. A rest packs what its own
+    turns eat, at the game's rates (a point of HP every 10 turns, a ration
+    every 10), and the starving line, to end over it."""
+    fit = Ask("hp", t.fit, "living")
+    turns = HEAL_EVERY * (150 * t.fit // 100 - 30)
+    for way in ("rest_heal", "rest_heal_town"):
+        food = next(a for a in t.ways[way].pack if a.outing)
+        assert t.rested(food, _cut(50, 0), fit) == Ask("food", t.starving + rations_eaten(turns), "living", food.outing)
+    assert t.starving + rations_eaten(turns) == 100
+
+
+def test_a_party_without_the_food_for_its_rest_buys_it_or_heals_another_way(t, c):
+    """With 50 food each the rest is not set out (it was, before): with 150
+    gold, less than a healer's fee, the grocer first, for what the gold
+    reaches of the rest's own food; with 1,000 the healer. With the food it
+    rests at once."""
+    book = no_fountains()
+    p = Planner(t, c)
+    e = p.now(_cut(50, 150), book)
+    assert (ways(p), e.need, e.emergency) == (["rest_heal", "grocer"], "food", "dying") and e.amount > 50
+    p = Planner(t, c)
+    assert p.now(_cut(50, 1000), book).way == "pay_heal"
+    p = Planner(t, c)
+    assert p.now(_cut(100, 0), book).way == "rest_heal"
+
+
+def test_with_no_way_to_its_food_a_rest_eats_what_there_is(t, c):
+    """No gold, nothing to sell, nobody fit to hunt: the rest goes on the
+    food there is, as the hunt does, above the starving line."""
+    p = Planner(t, c)
+    e = p.now(_cut(50, 0), no_fountains())
+    assert (e.way, e.emergency, e.out) == ("rest_heal", "dying", True)
+    p = Planner(t, c)
+    assert p.now(_cut(t.starving - 1, 0), no_fountains()).emergency == "starving"
 
 
 @pytest.mark.parametrize("hurt", (1, 2, 3, 4))
@@ -2040,6 +2087,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
         if way.risks and sum(v.tolls.get(r, 0) for r in way.risks) >= way.brings["gold"]:
             continue  # not urgent: its risks are weighed against the gold it brings
         pack = tuple(p.tree.packed(a, min(near, default=0), p.costs.do(way.cost, level)) for a in way.pack)
+        pack = tuple(p.tree.rested(a, v, ask) for a in pack)  # a rest's food: for what it is asked
         short = [a for a in way.needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):
             short.insert(0, Ask("learn"))
@@ -2054,7 +2102,9 @@ def _work_out(p, v, book, ask, path, gold, seen):
         found = []
         for a in short:  # one that is closed closes the way: look no further
             found.append((a, _by_hand(p, v, book, a, path | {name}, gold, seen)))
-            if found[-1][1] is None:
+            if found[-1][1] is None and a.may_lack:
+                found.pop()  # with no way to it at all, it goes without
+            elif found[-1][1] is None:
                 break
         if found and found[-1][1] is None:
             continue
@@ -2251,9 +2301,16 @@ def test_a_death_in_the_last_castle_does_not_call_the_party_out(p, full):
     assert p.now(beaten, full).emergency == "death"
 
 
+def rest_food(p, v, ask):
+    """The food each a rest packs that is asked ``ask``."""
+    return p.tree.rested(next(a for a in p.tree.ways["rest_heal"].pack if a.outing), v, ask).at_least
+
+
 def test_the_badly_hurt_heal_where_they_stand_in_the_last_castle(p, full):
+    """With the food the rest eats: a party in the last castle buys none."""
     e, v = at_the_end(p, full)
     hurt = replace(v, members=(replace(v.members[0], hp=100), *v.members[1:]))
+    hurt = everyone(hurt, food=rest_food(p, hurt, Ask("hp", p.tree.fit, "living")))
     rest = p.now(hurt, full)
     # Off Sosaria: a rest in the castle, at the town's slow rate.
     assert (rest.way, rest.need, rest.amount, rest.spot) == ("rest_heal_town", "hp", p.tree.fit, None)
@@ -2283,9 +2340,18 @@ def test_food_in_the_last_castle_is_shared_out_but_not_fetched(p, full):
     assert p.now(v, full).way == "share_food"
 
 
+def test_without_the_food_for_its_rest_the_party_carries_on_in_the_last_castle(p, full):
+    """150 food each heals 150 of 2,550 HP: no rest that the food lasts."""
+    e, v = at_the_end(p, full)
+    hurt = replace(v, members=(replace(v.members[0], hp=100), *v.members[1:]))
+    assert rest_food(p, hurt, Ask("hp", p.tree.fit, "living")) > hurt.members[0].food
+    assert p.now(hurt, full) is e
+
+
 def test_a_rest_that_fails_in_the_last_castle_is_no_loop(p, full):
     e, v = at_the_end(p, full)
     hurt = everyone(v, hp=100)
+    hurt = everyone(hurt, food=rest_food(p, hurt, Ask("hp", p.tree.fit, "living")))
     assert p.now(hurt, full).way == "rest_heal_town"
     p.over("failed", hurt, full, 10)
     assert p.now(hurt, full) is e

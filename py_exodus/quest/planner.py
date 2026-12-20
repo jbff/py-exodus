@@ -20,7 +20,7 @@ from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import bill
 from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.costs import HERE, VISIT, Costs
-from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
+from py_exodus.quest.tree import LAST_RESORT, REST, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall, unmet, worth
 
 GOLD = "gold"
@@ -60,7 +60,7 @@ class _Look(NamedTuple):
     spot: Spot | None  # the nearest
     steps: int  # there and done
     needs: list[Ask]  # unmet
-    items: list[Ask]  # short, but for gold
+    items: list[Ask]  # short, but for gold; and a rest's food, short or not as it is asked
     gold: list[Ask]
 
 
@@ -92,7 +92,7 @@ class Planner:
         end = tree.ways[tree.needs[tree.root].ways[0]]
         self._quest = (*end.needs, Ask(tree.root))
         # Needs whose ways cost more the more is asked.
-        self._sized = {n.id for n in tree.needs.values() if n.counted or any(tree.ways[w].buys for w in n.ways)}
+        self._sized = {n.id for n in tree.needs.values() if n.counted or any(tree.ways[w].sized for w in n.ways)}
         # Good for one choice (``_look``).
         self._looks: dict[str, _Look | None] = {}
         self._reach: dict[str, frozenset[str]] = {}
@@ -333,8 +333,7 @@ class Planner:
         self._view, self._book = view, book
         levels = sorted(m.level for m in view.members if m.alive) or [1]
         self._level = levels[min(1, len(levels) - 1)]  # as the cost table counts it
-        for memo in (self._looks, self._reach, self._memo):
-            memo.clear()
+        self._looks, self._reach, self._memo = {}, {}, {}
         shop, hunt = self.tree.grocer, self.tree.ways[LAST_RESORT]  # the two figures a measure asks the bill with
         used = self._used(shop, self._nearest(shop, self._known(shop))) if shop else 0
         steps = self._steps(hunt, self._nearest(hunt, self._known(hunt)))  # only who may hunt at all buys food for it
@@ -354,7 +353,7 @@ class Planner:
             needs = [*learn, *filter(self._unmet, way.needs)]
             steps = self._steps(way, spot)
             pack = [self.tree.packed(a, self._travel(spot), steps - self._travel(spot)) for a in way.pack]
-            items = [a for a in pack if a.need != GOLD and self._unmet(a)]
+            items = [a for a in pack if a.need != GOLD and (a.outing == REST or self._unmet(a))]
             look = _Look(free, spot, steps, needs, items, [a for a in pack if a.need == GOLD])
         self._looks[way.id] = look
         return look
@@ -432,7 +431,8 @@ class Planner:
             return None
         below = path | {way.id}
         plans = []
-        for lack in look.needs + look.items:
+        items = [i for i in (self.tree.rested(a, self._view, ask) for a in look.items) if self._unmet(i)]
+        for lack in look.needs + items:
             plan = self._choose(lack, below, gold, urgent, limit - cost)
             if plan is None and (not lack.may_lack or self._choose(lack, self.tree.alike(way), gold, urgent)):
                 return None  # but what may be lacking, with no way to it but the like, is gone without

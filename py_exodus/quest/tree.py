@@ -16,7 +16,7 @@ from py_exodus.entities.upkeep import (
     CURE, FOOD, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
 from py_exodus.quest.book import FACTS, SPOT_KINDS
-from py_exodus.quest.view import SIGNALS, TOLLS, Test, check
+from py_exodus.quest.view import SIGNALS, TOLLS, Test, View, check, rest_turns
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
@@ -24,8 +24,9 @@ LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or 
 #: A pack's bar, of food each, for an outing. "steps": the rations its steps
 #: eat, for one that stays by a town; a party with no way to that food but
 #: the like of the outing goes with what it has. "trip": those and the starving line, to come back over
-#: it, for one into a place, where one turn in four counts.
-STEPS, TRIP = "steps", "trip"
+#: it, for one into a place, where one turn in four counts. "rest": a rest's
+#: own, the rations its turns eat and the starving line, to end over it.
+STEPS, TRIP, REST = "steps", "trip", "rest"
 
 
 @dataclass(frozen=True)
@@ -35,12 +36,13 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # STEPS or TRIP: its bar is the food for the outing (Tree.packed)
+    outing: str | None = None  # STEPS, TRIP or REST: its bar is the food for the outing (packed, rested)
 
     @property
     def may_lack(self) -> bool:
-        """The way sets out without it if nothing but its like leads to it."""
-        return self.outing == STEPS
+        """The way sets out without it if nothing but its like leads to it:
+        an outing by a town, or a rest, eats what there is."""
+        return self.outing in (STEPS, REST)
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,12 @@ class Way:
     short: str | None = None  # for the panel, where the label is too long
 
     @property
+    def sized(self) -> bool:
+        """It costs more the more is asked of it: it buys by the piece, or it
+        is a rest, which packs the food of its turns."""
+        return bool(self.buys) or any(a.outing == REST for a in self.pack)
+
+    @property
     def counter(self) -> bool:
         """There is something to pay for."""
         return any(a.need == "gold" for a in self.pack)
@@ -134,16 +142,25 @@ class Tree:
     def packed(self, ask: Ask, walk: int, steps: int) -> Ask:
         """The ask as a way packs it that is ``walk`` steps off and takes
         ``steps``: the food for an outing is what those steps eat
-        (entities/upkeep), and for a trip into a place the starving line too."""
-        if ask.outing is None:
+        (entities/upkeep), and for a trip into a place the starving line too.
+        A rest's food is sized for what it is asked (``rested``)."""
+        if ask.outing not in (STEPS, TRIP):
             return ask
         bar = self.starving + rations_eaten(walk, steps) if ask.outing == TRIP else rations_eaten(walk + steps)
         return replace(ask, at_least=bar)
 
+    def rested(self, ask: Ask, view: View, asked: Ask) -> Ask:
+        """The ask as a rest packs it that is ``asked`` for: the food of the
+        turns it takes the party to meet that (quest/view ``rest_turns``),
+        and the starving line, to end over it."""
+        if ask.outing != REST:
+            return ask
+        return replace(ask, at_least=self.starving + rations_eaten(rest_turns(view, self.test_of(asked))))
+
     def food_for(self, way: Way, steps: int) -> int:
-        """The food each that ``way`` packs but may lack, for an outing of
-        ``steps`` in all on Sosaria; 0 if it packs none such."""
-        return max((self.packed(a, steps, 0).at_least for a in way.pack if a.may_lack), default=0)
+        """The food each that ``way`` packs for an outing by a town
+        ("steps") of ``steps`` in all on Sosaria; 0 if it packs none such."""
+        return max((self.packed(a, steps, 0).at_least for a in way.pack if a.outing == STEPS), default=0)
 
     @property
     def grocer(self) -> Way | None:
@@ -151,9 +168,10 @@ class Tree:
         return next((w for w in self.ways.values() if w.buys == FOOD), None)
 
     def alike(self, way: Way) -> frozenset[str]:
-        """The ways that do what ``way`` does, itself among them: none of
-        them leads to what it may lack (to hunt for the food to hunt with)."""
-        return frozenset(w.id for w in self.ways.values() if w.does == way.does)
+        """The ways that do what ``way`` does, itself among them, and every
+        way that may go without what it packs: none of them leads to what
+        ``way`` may lack (to hunt for the food to hunt with, or to rest for it)."""
+        return frozenset(w.id for w in self.ways.values() if w.does == way.does or any(a.may_lack for a in w.pack))
 
     def test_of(self, ask: Ask) -> Test | None:
         """The need's own test, with what the ask says in its place."""
@@ -206,7 +224,7 @@ def _packed(entry: list) -> Ask:
     bar = entry[1] if len(entry) > 1 else None
     if not isinstance(bar, str):
         return Ask(*entry)
-    if bar not in (STEPS, TRIP):
+    if bar not in (STEPS, TRIP, REST):
         raise TypeError(f"unknown bar {bar!r} in the pack")
     return Ask(entry[0], None, *entry[2:], outing=bar)
 

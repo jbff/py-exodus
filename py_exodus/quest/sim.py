@@ -38,7 +38,7 @@ from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
-from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, Party
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, HEAL_EVERY, Party
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
@@ -509,7 +509,7 @@ class Game:
         self._age(steps)
         for m in self._living():
             self._eat(m, -row["food"] / MAX_PARTY_MEMBERS * steps / every / slow)
-            m.hp = min(m.max_hp, m.hp + self._drip((m.name, "hp"), steps / (10 * slow)))
+            m.hp = min(m.max_hp, m.hp + self._drip((m.name, "hp"), steps / (HEAL_EVERY * slow)))
             m.award_xp(self._drip((m.name, "exp"), row["exp"] * steps / every / 2))
         share = steps / 100
         if self.at.map_id not in world().people:
@@ -1158,7 +1158,11 @@ class Game:
                 return "interrupted" if waits else "failed"
 
 
-MOST_ERRANDS = 3000  # a game on paper that takes more is neither won nor wiped
+#: A game on paper that takes more is neither won nor wiped. Since a rest
+#: packs the food its turns eat, healing is mostly by spell, a short rest for
+#: the magic and a cast at a time: more errands, not more steps (seeds 4, 10
+#: and 16 of discovery won after 3,678, 3,002 and 4,005 errands).
+MOST_ERRANDS = 4500
 
 
 def play(seed: int, discovery: bool, max_errands: int = MOST_ERRANDS) -> Log:

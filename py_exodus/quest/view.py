@@ -5,7 +5,8 @@ A ``Test`` names one measure and a bar to reach; ``measure`` says whether a
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from bisect import bisect_left
+from dataclasses import dataclass, field, replace
 from typing import Callable, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
@@ -13,6 +14,7 @@ from py_exodus.constants import SOSARIA, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
+from py_exodus.entities.party import HEAL_EVERY
 from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, kept_for_the_dead
 
 MARKS = MARK_SLOTS  # their names
@@ -350,6 +352,24 @@ def heads(view: View, test: Test) -> int:
 
 def measure(view: View, test: Test) -> bool:
     return shortfall(view, test) == 0
+
+
+def rest_turns(view: View, test: Test) -> int:
+    """Turns on Sosaria a rest takes till ``test`` is met, at the game's
+    rates (Party.age_chars): the living heal a point of HP every
+    ``HEAL_EVERY`` turns and gain a point of magic every turn (a Druid's two
+    counted as one). Off Sosaria the turns are four times as many and eat
+    the same food. No turns, if even the longest rest would not meet it: the
+    rest is refused at once (hands/field_jobs, "no magic")."""
+    def rested(turns: int) -> View:
+        def grown(m: Member) -> Member:
+            return replace(m, hp=min(m.max_hp, m.hp + turns // HEAL_EVERY), mp=min(m.max_mp, m.mp + turns))
+
+        return replace(view, members=tuple(grown(m) if m.alive else m for m in view.members))
+
+    longest = max((HEAL_EVERY * m.max_hp + m.max_mp for m in view.members if m.alive), default=0)
+    turns = bisect_left(range(longest + 1), True, key=lambda turns: measure(rested(turns), test))
+    return turns if turns <= longest else 0
 
 
 def check(test: Test) -> None:

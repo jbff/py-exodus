@@ -9,7 +9,7 @@ from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.quest import tree
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.view import Spot, Test, measure, shortfall
+from py_exodus.quest.view import Spot, Test, View, measure, rest_turns, shortfall
 from tests.quest_helpers import member, view
 
 
@@ -273,3 +273,41 @@ def test_a_purse_is_one_living_members():
 def test_there_are_two_smiths():
     with pytest.raises(KeyError):
         measure(view(), Test("spares:jewels"))
+
+
+def _rested_in_the_game(hp: int, max_hp: int, mp: int, max_mp: int, bar: Test) -> tuple[int, int]:
+    """Turns of rest on Sosaria the game takes (Party.age_chars) till one
+    member meets ``bar``, and the rations they eat meanwhile."""
+    from py_exodus.constants import Profession
+
+    party = Party()
+    party.add_member(Character(name="Ann", profession=Profession.CLERIC, hp=hp, max_hp=max_hp, food=900))
+    ann = party.members[0]
+    ann.mp, ann.max_mp = mp, max_mp
+    turns = 0
+    while not measure(View(members=(member(hp=ann.hp, max_hp=ann.max_hp, mp=ann.mp, max_mp=ann.max_mp),)), bar):
+        party.age_chars(sosaria=True)
+        turns += 1
+    return turns, 900 - ann.food
+
+
+@pytest.mark.parametrize(
+    "hp, mp, bar",
+    [(30, 0, Test("heal_pct", 70, "living")), (1, 0, Test("heal_pct", 100, "living")), (150, 3, Test("mp_pct", 100, "living"))],
+)
+def test_a_rest_takes_the_turns_the_game_takes(hp, mp, bar):
+    """``rest_turns`` is the game's own count: the turns a rest takes, and so
+    the rations it eats (one in ten HP healed, a ration a member)."""
+    from py_exodus.entities.upkeep import rations_eaten
+
+    turns, rations = _rested_in_the_game(hp, 150, mp, 25, bar)
+    one = View(members=(member(hp=hp, mp=mp, max_mp=25),))
+    assert rest_turns(one, bar) == turns
+    assert rations_eaten(rest_turns(one, bar)) == rations
+
+
+def test_a_rest_that_could_never_do_it_takes_no_turns():
+    """Nobody who can heal: a rest for the healer's magic is refused at once
+    (hands/field_jobs, "no magic"), and eats nothing."""
+    assert rest_turns(view(), Test("heal_mp", 10, "any")) == 0
+    assert rest_turns(view(), Test("heal_pct", 100, "living")) == 0  # already healed

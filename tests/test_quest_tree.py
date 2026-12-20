@@ -12,7 +12,7 @@ from py_exodus.entities.character import max_hp_at
 from py_exodus.quest import costs, fill, sim, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.planner import Errand
-from py_exodus.quest.tree import Ask
+from py_exodus.quest.tree import REST, Ask
 from py_exodus.entities.upkeep import (
     CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
 )
@@ -157,10 +157,11 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
         assert t.ways[f"sell_{smith}"].spot == t.ways[f"sell_{smith}_hurt"].spot == smith
         assert not t.needs[spare.need].ways
     assert not any(t.needs[n].ways for n in ("not_dying", "stranded", "sold_out"))
-    rest = {a.need: a.at_least for a in t.ways["rest_heal"].pack}
+    rest = {a.need: a.at_least for a in t.ways["rest_heal"].pack if a.outing is None}
     cure = next(a.at_least for a in t.ways["pay_cure"].pack if a.need == "gold")
     stranded = t.needs["stranded"].test
-    # What a rest wants: the starving line each, and a cure at the healer's price.
+    # What a rest wants at the least: the starving line each, and a cure at
+    # the healer's price. (Its own food it goes without if nothing leads to it.)
     assert rest["food"] == stranded.at_least == t.starving and cure == healer_prices()[CURE]
     fed, short = t.starving, t.starving - 1  # four rations short, at 4 gold
     for food, gold, poisoned, is_so in (
@@ -240,6 +241,7 @@ def test_nobody_goes_to_be_healed_without_food(t):
         assert Ask("shared") in t.ways[w].needs
         assert "food" not in {a.need for a in t.ways[w].needs + t.ways[w].pack}
     assert Ask("food", t.starving, "living") in t.ways["rest_heal"].pack
+    assert Ask("food", None, "living", REST) in t.ways["rest_heal"].pack  # and the food the rest eats
     assert t.needs["shared"].ways == ("share_food",)
 
 
@@ -311,7 +313,7 @@ def test_who_raises_the_dead_has_food_for_them(t):
         first, *others = t.ways[way].pack
         assert first.need in ("gold", "raise_mp") and others[0] == Ask("rations"), way
         assert others[1:] == ([Ask("out_of_reach")] if t.ways[way].does == "cast" else []), way
-    assert t.needs["rations"].test == Test("rations", 4 * t.ways["rest"].pack[-1].at_least)  # what a rest wants for each
+    assert t.needs["rations"].test == Test("rations", 4 * t.starving)  # what a rest wants for each at the least
 
 
 def test_the_healer_raises_and_cures_before_he_heals(t):
@@ -447,7 +449,8 @@ def test_resting_wants_no_poison_and_some_food(t):
     """Poison and hunger take HP faster than rest gives it. Outside, no turn
     is passed in a shot's reach: the party steps out of it first."""
     assert t.ways["rest"].needs == ()
-    assert t.ways["rest"].pack == (Ask("cured"), Ask("out_of_reach"), Ask("food", t.starving, "living"))
+    food = (Ask("food", t.starving, "living"), Ask("food", None, "living", REST))  # the line, and what it eats
+    assert t.ways["rest"].pack == (Ask("cured"), Ask("out_of_reach"), *food)
     assert t.ways["rest_heal"].pack == t.ways["rest"].pack
     assert t.needs["out_of_reach"].ways == ("step_out",)
 
@@ -900,6 +903,8 @@ def test_the_starving_line_is_written_once(slip):
     by_id = {e.id: e for e in t.emergencies}
     assert t.starving == 30 and by_id["starving"].off == Test("food", 30, "living")
     assert Ask("food", 30, "living") in t.ways["rest"].pack and Ask("food", 30, "living") in t.ways["rest_heal"].pack
+    for way in ("rest", "rest_heal"):  # and a rest of no turns packs the line
+        assert t.rested(t.ways[way].pack[-1], view(), Ask("hp", 100, "living")) == Ask("food", 30, "living", REST)
     assert by_id["starving"].fill == Test("food", T.fed, "living")  # only the line moves
 
 

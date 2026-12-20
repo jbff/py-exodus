@@ -26,6 +26,8 @@ from py_exodus import audio as sfx
 FOOD_TENTHS_PER_RATION = 10
 #: Off Sosaria the party ages (eats, heals, starves) on every 4th turn only.
 AGE_EVERY_OFF_SOSARIA = 4
+#: A member heals a point of HP on every 10th tick of aging (``heal_count``).
+HEAL_EVERY = 10
 
 class PartyDeathException(Exception):
     """Raised when non-combat damage leaves every party member dead.
@@ -643,7 +645,7 @@ class Party:
             self.age_count = AGE_EVERY_OFF_SOSARIA
         self.heal_count -= 1
         if self.heal_count < 0:
-            self.heal_count = 9
+            self.heal_count = HEAL_EVERY - 1
         for m in reversed(self.members):  # LW: for (x = 3; x >= 0; x--)
             cap = m.max_mp
             if m.mp < cap:

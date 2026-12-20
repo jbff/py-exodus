@@ -378,7 +378,9 @@ def test_food_is_shared_out_evenly():
 def test_one_raised_with_no_food_lives_to_be_healed():
     """The commonest death after a resurrection was hunger, before the
     planner was asked: one at 0 HP, whatever the turn. Now nobody is raised
-    without a share of the food, and no walk comes before the healing."""
+    without a share of the food. The rest packs the food it eats (round 3 of
+    Task 8's fixes): the ashes' share first, then what the gold left buys
+    at the nearest grocer, and the walk there comes before the healing."""
     healer = next(s for s in sim.world().book.spots("healer") if s.map_id == 4)
     lived = 0
     for seed in range(20):
@@ -391,9 +393,12 @@ def test_one_raised_with_no_food_lives_to_be_healed():
         assert finish(g.outing(errand("pay_raise", "alive", healer)), g) == "done"
         assert g.party.gold == 54 and g.party.members[1].hp == 0
         assert min(m.food for m in g._living()) >= g.planner.tree.starving
-        then = g.planner.now(g.view(), g.book)
-        assert then.way == "rest_heal" and then.spot is None and "keep someone alive" in g.planner.why()
         g._risk = lambda *a: None
+        then = g.planner.now(g.view(), g.book)
+        while then.way in ("share_food", "grocer"):
+            g._carry_out(then, g.outing(then))
+            then = g.planner.now(g.view(), g.book)
+        assert then.way == "rest_heal" and then.spot is None and "keep someone alive" in g.planner.why()
         g._carry_out(then, g.outing(then))
         lived += len(g._living()) == 2 and g.party.members[1].hp > 0
     assert lived == 20
