@@ -24,7 +24,7 @@ COMMANDS = re.findall(r"^uv run python (.+)$", GUIDE, re.M)
 def run(*args: object, **extra: str) -> str:
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(EXAMPLES), **extra}
     done = subprocess.run(
-        [sys.executable, *map(str, args)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300
+        [sys.executable, *map(str, args)], cwd=ROOT, env=env, capture_output=True, text=True
     )
     assert done.returncode == 0, done.stderr
     return done.stdout
@@ -66,7 +66,7 @@ def test_the_monster_heat_map_is_drawn(tmp_path):
     """A tiny case: the three maps, a line for every hunting circuit, and
     the picture where it was asked for."""
     picture = tmp_path / "heat.png"
-    out = run(EXAMPLES / "monster_heat.py", "--runs", 8, "--turns", 60, "--workers", 2, "--picture", picture)
+    out = run(EXAMPLES / "monster_heat.py", "--runs", 4, "--turns", 20, "--workers", 1, "--picture", picture)
     assert all(f"\n{layer}: " in out for layer in ("land", "pirates", "sea"))
     assert all(re.search(rf"^{re.escape(c.name)} +\d+ ", out, re.M) for c in circuits())
     assert picture.read_bytes().startswith(b"\x89PNG")

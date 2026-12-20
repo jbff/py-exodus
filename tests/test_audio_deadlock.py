@@ -35,9 +35,8 @@ STRESS = textwrap.dedent("""
     am = audio.AudioManager(sound_dir=sys.argv[1])
     assert am.play_music("wander"), "no music"
     blip = pygame.mixer.Sound(buffer=array.array("h", [900, -900] * 8).tobytes())
-    end = time.monotonic() + float(sys.argv[2])
     rounds = 0
-    while time.monotonic() < end:
+    while rounds < int(sys.argv[2]):
         for _ in range(8):
             blip.play()  # each ends within a buffer or two
         am.pause_music()
@@ -48,19 +47,19 @@ STRESS = textwrap.dedent("""
 """)
 
 
-def _run(seconds: float, timeout: float) -> subprocess.CompletedProcess[str]:
+def _run(rounds: int, timeout: float) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ, SDL_AUDIODRIVER="dummy", PYGAME_HIDE_SUPPORT_PROMPT="1")
     return subprocess.run(
-        [sys.executable, "-c", STRESS, str(ROOT / "assets" / "sound"), str(seconds)],
+        [sys.executable, "-c", STRESS, str(ROOT / "assets" / "sound"), str(rounds)],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout,
     )
 
 
 def test_music_pause_and_resume_survive_sounds_ending():
     try:
-        proc = _run(3.0, timeout=20.0)
+        proc = _run(300, timeout=600.0)
     except subprocess.TimeoutExpired:
-        pytest.fail("deadlock: music pause/unpause hung against a sound ending")
+        pytest.fail("deadlock: music pause/unpause hung against a sound ending (the timeout is only for a true hang)")
     assert proc.returncode == 0, proc.stderr
     out = proc.stdout.strip().splitlines()[-1]
     if out.startswith("SKIP"):

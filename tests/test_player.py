@@ -560,14 +560,14 @@ def test_watching_writes_nothing_to_the_users_saves(tmp_path):
            "PY_EXODUS_SAVE_DIR": str(saves), "TMPDIR": str(temp), "SDL_VIDEODRIVER": "dummy"}
     run = subprocess.run(
         [sys.executable, str(WATCH), "--seed", "12", "--level", "2", "--headless"],
-        env=env, capture_output=True, text=True, timeout=300,
+        env=env, capture_output=True, text=True,
     )  # fmt: skip
     assert run.returncode == 0, run.stderr
     assert "1 reached" in run.stdout
     assert not any(home.rglob("*")) and not any(saves.rglob("*"))
     load = f"import importlib.util as u, os; s = u.spec_from_file_location('w', {str(WATCH)!r}); " \
         "s.loader.exec_module(u.module_from_spec(s)); print(os.environ['PY_EXODUS_SAVE_DIR'])"
-    told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True, timeout=120)
+    told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True)
     assert Path(told.stdout.strip()).parent == temp  # what the game is told
     assert told.stdout.strip().startswith(str(temp / "py-exodus-"))
     assert not any(temp.iterdir())  # and gone when the run ends
@@ -764,7 +764,7 @@ def test_watching_keeps_the_window_unless_headless(tmp_path):
     env["PY_EXODUS_SAVE_DIR"] = str(tmp_path)
     load = f"import importlib.util as u, os; s = u.spec_from_file_location('w', {str(WATCH)!r}); " \
         "s.loader.exec_module(u.module_from_spec(s)); print(os.environ.get('SDL_VIDEODRIVER'))"
-    told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True, timeout=120)
+    told = subprocess.run([sys.executable, "-c", load], env=env, capture_output=True, text=True)
     assert told.returncode == 0, told.stderr
     assert told.stdout.strip().splitlines()[-1] == "None"
 

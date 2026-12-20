@@ -39,6 +39,7 @@ py-exodus = "py_exodus.__main__:main"
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
+    "pytest-xdist>=3.5.0",
 ]
 
 [tool.pytest.ini_options]
