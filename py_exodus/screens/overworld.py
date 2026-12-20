@@ -351,6 +351,8 @@ class OverworldScreen(BaseScreen):
         self.last_cannon_fx: list[Any] = []
         self._cannon_timeline: Any = None
         self._cannon_ghosts: list[dict[str, Any]] = []
+        # The map view is dark while the whirlpool's passages are read.
+        self._engulf_dark = False
         # A moongate's two inverted maps (HandleMoonStep, $778F).
         self.moongate_fx = MoongateFx(self)
         # LairWare shrine (world.shrine): the member at the shrine while its
@@ -1445,10 +1447,10 @@ class OverworldScreen(BaseScreen):
             self._update_creatures()
 
     ENGULF_LINES = (
-        # C64 $7572, $7652, $76BB, their 16-column breaks reflowed.
-        "A HUGE SWIRLING --WHIRLPOOL-- ENGULFS YOU AND YOUR SHIP DRAGGING BOTH TO A WATERY GRAVE!",
-        "AS THE WATER ENTERS YOUR LUNGS YOU PASS INTO DARKNESS!",
-        "YOU AWAKEN ON THE SHORES OF A FORGOTTEN LAND. YOUR SHIP AND CREW LOST TO THE SEA!",
+        # C64 $7572, $7652, $76BB, as the C64 lays them out.
+        "A HUGE SWIRLING\n --WHIRLPOOL--\n  ENGULFS YOU\n AND YOUR SHIP\n DRAGGING BOTH\n     TO A\n WATERY GRAVE!",
+        " AS THE WATER\n ENTERS  YOUR\nLUNGS YOU PASS\nINTO DARKNESS!",
+        " YOU AWAKEN ON\n THE SHORES OF\n  A FORGOTTEN\nLAND. YOUR SHIP\n AND CREW LOST\n  TO THE SEA!",
     )
 
     def _check_whirlpool_engulf(self) -> None:
@@ -1474,8 +1476,18 @@ class OverworldScreen(BaseScreen):
         # Moongate sound (UltimaMain.c:3042-3085).
         if self.audio is not None:
             self.audio.play_sfx(sfx.SIREN)
-        for line in self.ENGULF_LINES:
-            self.text_log.add_message(line)
+        # The three passages are read one at a time, a key between them
+        # (user 2026-12-14), the view dark until the party wakes on the
+        # shore (LairWare ClearTiles, UltimaMain.c:3057). The game itself
+        # does not wait: the party is on Ambrosia from here on.
+        *sinking, shore = (self.text_log.laid_out(p) for p in self.ENGULF_LINES)
+        self._engulf_dark = True
+
+        def _wake() -> None:
+            self._engulf_dark = False
+            self.text_log.add_message(shore)
+
+        self.text_log.add_passages(sinking, _wake)
         # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
         # keeps the map with its monsters for the return
         # (UltimaMain.c:3047-3053; UltimaMisc.c:923-945).
@@ -2682,6 +2694,8 @@ class OverworldScreen(BaseScreen):
             self._render_cannon_fx(temp_v)
             if self.moongate_fx.inverted:
                 invert(temp_v)
+            if self._engulf_dark:
+                temp_v.fill(EGA_BLACK)
             scaled_v = pygame.transform.scale(temp_v, (v_size, v_size))
             surface.blit(scaled_v, (0, 0))
 
@@ -2714,6 +2728,8 @@ class OverworldScreen(BaseScreen):
             self._render_cannon_fx(surface)
             if self.moongate_fx.inverted:
                 invert(surface.subsurface(pygame.Rect(0, 0, 176, 176)))
+            if self._engulf_dark:
+                surface.fill(EGA_BLACK, pygame.Rect(0, 0, 176, 176))
             self._render_stats_panel(
                 surface,
                 pygame.Rect(176, 0, w - 176, h),

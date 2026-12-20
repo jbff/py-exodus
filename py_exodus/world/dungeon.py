@@ -87,6 +87,12 @@ FIXTURE_TILES = FOUNTAIN_TILES | MARK_TILES | frozenset({
     DungeonTile.TIME_LORD, DungeonTile.WIND_TRAP, DungeonTile.MISTY_WRITINGS,
 })
 
+#: C64 $8EA0, as the C64 lays it out.
+TIME_LORD_VISION = (
+    "YOU SEE A VISION\nOF THE TIME LORD\n  HE TELLS YOU\n THE ONE WAY IS\n"
+    "   LOVE, SOL,\n MOONS & DEATH,\n ALL ELSE FAILS."
+)
+
 DUNGEON_MONSTERS = ("orc", "skeleton", "giant", "daemon", "pincher", "dragon", "balron")
 
 
@@ -1259,11 +1265,7 @@ class DungeonState:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
             return DungeonEvent(
                 type=DungeonEventType.MESSAGE,
-                message=(
-                    # C64 $8EA0, its 16-column breaks reflowed
-                    "YOU SEE A VISION OF THE TIME LORD. HE TELLS YOU THE ONE "
-                    "WAY IS LOVE, SOL, MOONS & DEATH, ALL ELSE FAILS."
-                ),
+                message=TIME_LORD_VISION,
                 **here,
             )
         if tile == DungeonTile.MISTY_WRITINGS:

@@ -168,8 +168,9 @@ def test_the_longest_messages_fit_in_c64(size, name):
     for msg in LONGEST[name]:
         log.add_message(msg)
     surf, panel = _drawn(log, size)
-    assert len(log.history) <= log.visible_rows, (name, log.history)
+    assert len(log.history) <= log.visible_rows - 1, (name, log.history)
     assert log.visible_line_texts() == log.history
+    assert all(len(ln) <= TextLog.C64_COLS for ln in log.history)
     scale = TextLog.c64_scale(panel.width)
     assert all(c64_font().width(ln) * scale <= panel.width - 8 for ln in log.history)
     # Nothing is drawn right of or above the panel.
@@ -184,8 +185,8 @@ def test_a_long_prompt_wraps_inside_the_panel(size):
         log.add_message(f"LINE {i}")
     log.prompt(SHOP_PROMPT, callback=lambda _v: None)
     surf, panel = _drawn(log, size)
-    assert log.prompt_rows == 2
-    assert log.visible_line_texts(log.visible_rows - 2)[-1] == "LINE 19"
+    assert log.prompt_rows == 3  # sixteen columns
+    assert log.visible_line_texts(log.visible_rows - 3)[-1] == "LINE 19"
     assert _untouched(surf, pygame.Rect(panel.right, 0, size[0] - panel.right, size[1]))
 
 
@@ -200,7 +201,7 @@ def test_the_c64_panel_keeps_the_rows_of_ours():
 def test_a_long_word_is_cut_at_the_columns():
     log = TextLog(wrap_width=64, face="c64")
     log.add_message("X" * 40)
-    assert log.history == ["X" * 32, "X" * 8]
+    assert log.history == ["X" * 16, "X" * 16, "X" * 8]
 
 
 def test_c64_flag_sets_every_c64_option():

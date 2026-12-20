@@ -73,8 +73,9 @@ def _speakers(am) -> dict[str, set]:
             add(text, mid)
     add(town._LB_REFUSALS["mark"], "lord_british")
     add(special_commands.VISION, "yew_prayer")
-    src = (ROOT / "py_exodus/world/dungeon.py").read_text()
-    add(" ".join(src.split('"YOU SEE A VISION OF THE TIME LORD')[1].split('"')[0:3]), "time_lord")
+    from py_exodus.world.dungeon import TIME_LORD_VISION
+
+    add(TIME_LORD_VISION, "time_lord")
     return found
 
 

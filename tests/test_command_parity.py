@@ -139,9 +139,18 @@ class TestEnterAndWhirlpool:
         assert sample_party.transport == Transport.FOOT
         assert (sample_party.x, sample_party.y) == (32, 54)
         assert ow.map_id == 13
-        joined = " ".join(ow.text_log.history)
+        # The passages are read one at a time, the view dark, a key between.
+        log = ow.text_log
+        assert "WATERY GRAVE!" in " ".join(log.history) and "LUNGS" not in " ".join(log.history)
+        assert log.prompt_tag == log.PAGE_TAG and ow._engulf_dark
+        key(ow, pygame.K_SPACE)
+        assert "INTO DARKNESS!" in " ".join(log.history) and ow._engulf_dark
+        key(ow, pygame.K_SPACE)
+        assert not log.is_waiting_for_input and not ow._engulf_dark
+        joined = " ".join(" ".join(log.history).split())
         for line in ENGULF_LINES:
             assert line in joined
+        assert not any(log.PAGE_PROMPT in row for row in log.history)
 
     def test_whirlpool_too_far_no_engulf(self, ow, sample_party):
         sample_party.transport = Transport.SHIP
@@ -198,6 +207,9 @@ class TestEnterAndWhirlpool:
         assert (sample_party.x, sample_party.y) == (32, 54)
         assert ow.map_id == 13
         assert ow.whirl_at is None
+        key(ow, pygame.K_SPACE)  # the passages' two waits
+        key(ow, pygame.K_SPACE)
+        assert (sample_party.x, sample_party.y) == (32, 54)  # no turn passed
 
         # Return through Ambrosia's WHIRLPOOL portal (E → fixed (1, 1))
         sample_party.x, sample_party.y = 32, 58

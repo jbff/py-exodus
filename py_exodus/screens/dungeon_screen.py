@@ -34,6 +34,7 @@ from py_exodus.world.dungeon import (
     DungeonEvent,
     DungeonEventType,
     DungeonState,
+    TIME_LORD_VISION,
 )
 from py_exodus import audio as sfx
 
@@ -647,7 +648,9 @@ class DungeonScreen(BaseScreen):
         if self.check_party_death():
             return
 
-        if evt.message:
+        if evt.message == TIME_LORD_VISION:
+            self.text_log.add_message(self.text_log.laid_out(evt.message))
+        elif evt.message:
             self.text_log.add_message(evt.message)
         # AgeChars' STARVING! and POISON! (dungeonmech, after the command).
         self.log_party_messages()

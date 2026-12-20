@@ -30,9 +30,9 @@ showed 3.
 
 C64 FACE (``--font c64``, ``face="c64"``): the log is drawn in the C64
 original's 8x8 font (py_exodus/ui/pixel_font.py ``c64_font``), wrapped at
-``C64_COLS`` characters and drawn in capitals, as the C64 prints, at the
-largest whole-pixel scale that fits those columns in the panel (2 at
-960x720), with one font pixel between rows. A prompt longer than a row
+``C64_COLS`` characters (the C64's sixteen) and drawn in capitals, as the
+C64 prints, at the largest whole-pixel scale that fits ``C64_SIZE_COLS``
+in the panel (2 at 960x720), with one font pixel between rows. A prompt longer than a row
 wraps onto the rows above its last.
 """
 from __future__ import annotations
@@ -195,6 +195,8 @@ class TextLog:
         self.font_size: int = 13
         # Rows the waiting prompt takes (the c64 face wraps a long one).
         self.prompt_rows: int = 1
+        # Whether the answered prompt is added to the log (``prompt``).
+        self._echo: bool = True
 
     def add_message(self, msg: str) -> None:
         """Add a message to the scrolling log, wrapping text if wrap_width is set."""
@@ -211,8 +213,19 @@ class TextLog:
             else:
                 self._append_line(raw)
 
+    def laid_out(self, text: str) -> str:
+        """A text in the C64's own sixteen-column layout (its line breaks
+        and the spaces that centre its rows): as it is in the c64 face;
+        the spacing dropped in a proportional one, where it centres
+        nothing."""
+        if self.c64:
+            return text
+        return "\n".join(" ".join(row.split()) for row in text.split("\n"))
+
     #: The tag of the wait between a long list's pages (``add_paged``).
     PAGE_TAG = "page"
+    #: What the wait shows (user 2026-12-14).
+    PAGE_PROMPT = "(more)"
 
     def page_rows(self) -> int:
         """Rows of a list that show at once above a one-row prompt."""
@@ -248,15 +261,34 @@ class TextLog:
                 return
             self.add_paged(rest, then, answers)
 
-        self.prompt("", callback=_next, single_char=True, on_cancel=_next, tag=self.PAGE_TAG)
+        self._wait_page(_next)
 
-    #: The log's text width in pixels at 3x (the 528px pane less its 4px
-    #: margins) and the size it is measured at (the size render picks).
-    WRAP_PX = 520
+    def add_passages(self, passages: list[str], then: Callable[[], None] | None = None) -> None:
+        """Print passages that are read one at a time (the whirlpool's
+        three): each waits for a key before the next, and ``then`` runs
+        after the key that follows the last."""
+        self.add_message(passages[0])
+        self._wait_page(lambda _="": self.add_passages(passages[1:], then) if passages[1:] else (then and then()))
+
+    def _wait_page(self, go: Callable[[str], None]) -> None:
+        """Wait for any key at ``PAGE_PROMPT``; the wait leaves no line."""
+        self.prompt(
+            self.PAGE_PROMPT, callback=go, single_char=True,
+            on_cancel=lambda: go(""), tag=self.PAGE_TAG, echo=False,
+        )
+
+    #: The log's text width in pixels at 3x and the size it is measured at
+    #: (the size render picks): the left half of the 528px pane (less its
+    #: 4px margins), the width of the C64's sixteen columns (user
+    #: 2026-12-19: the wide pane is never filled).
+    WRAP_PX = 260
     WRAP_FONT_SIZE = 18
-    #: The c64 face's columns: 32 eight-pixel characters at scale 2 fill the
-    #: 960x720 panel's 520px.
-    C64_COLS = 32
+    #: The c64 face's columns: the C64 text window's sixteen, which its
+    #: words are laid out for.
+    C64_COLS = 16
+    #: The columns that set the c64 face's size: 32 eight-pixel characters
+    #: at scale 2 fill the 960x720 panel's 520px.
+    C64_SIZE_COLS = 32
 
     @property
     def c64(self) -> bool:
@@ -403,8 +435,11 @@ class TextLog:
         on_cancel: Callable[[], None] | None = None,
         allow_empty: bool = True,
         tag: str | None = None,
+        echo: bool = True,
     ) -> None:
-        """Initiate an interactive prompt stream query (e.g. 'Direction?', 'Buy what?')."""
+        """Initiate an interactive prompt stream query (e.g. 'Direction?', 'Buy what?').
+        ``echo`` off keeps the answered prompt out of the log."""
+        self._echo = echo
         self.is_waiting_for_input = True
         self.current_prompt = query
         self.prompt_tag = tag
@@ -501,7 +536,7 @@ class TextLog:
         self._snap_to_bottom()
 
         # Add the completed prompt + input line to message log
-        if prompt_str:
+        if prompt_str and self._echo:
             if val:
                 self.add_message(f"{prompt_str} {val}")
             else:
@@ -688,7 +723,7 @@ class TextLog:
     def c64_scale(cls, width: int) -> int:
         """The c64 face's whole-pixel scale: the largest that fits
         ``C64_COLS`` characters in ``width`` less the 4px margins."""
-        return max(1, (width - 8) // (cls.C64_COLS * 8))
+        return max(1, (width - 8) // (cls.C64_SIZE_COLS * 8))
 
     def _render_c64(
         self,
