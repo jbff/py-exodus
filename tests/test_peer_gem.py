@@ -215,6 +215,7 @@ def test_peer_terrain_recomposes_when_a_tile_changes(asset_mgr):
 def test_peer_shrunk_tile_cache_is_weak():
     import gc
 
+    gc.collect()  # earlier tests' dead surfaces leave first, so only src's entry can go below
     src = pygame.Surface((16, 16))
     gem_view._shrunk(src, 8)
     assert src in gem_view._SHRUNK
