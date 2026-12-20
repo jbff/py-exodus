@@ -229,6 +229,13 @@ class CombatScreen(BaseScreen):
         if self.audio is not None and not self.covered:  # the Book keeps it
             self.audio.stop_music()
 
+    def _opening(self) -> bool:
+        """The opening sound is still playing and is waited for: no member
+        is marked and no command is taken (update ends the wait)."""
+        from py_exodus.world import realtime
+
+        return bool(self._await_start_sfx) and not realtime.autoplay_on(self)
+
     def _toggle_auto_combat(self) -> None:
         self.auto_combat = not self.auto_combat
         self._auto_combat_timer = 0.05
@@ -261,6 +268,12 @@ class CombatScreen(BaseScreen):
             self.manager, "autoplay_enabled", False
         ):
             self._toggle_auto_combat()
+            return
+
+        # The fight's opening warbles are played to their end before the
+        # first key is read (C64 $7F59-$7F68, then the key wait): no
+        # command until then. Full Autoplay never waits on a sound.
+        if self._opening():
             return
 
         # LairWare DoStats (UltimaMacIF.c:1385-1395): Ztats is modal; the
@@ -1119,6 +1132,7 @@ class CombatScreen(BaseScreen):
             is_active = (
                 p_idx == self.arena.active_party_member_idx
                 and self._anim_stage is None
+                and not self._opening()
                 and not self.arena.is_finished
             )
             if is_active and self._c64_tiles() and self._c64_turn_blink(p_idx):
