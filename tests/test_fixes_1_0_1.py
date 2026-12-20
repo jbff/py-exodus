@@ -220,3 +220,34 @@ def test_a_second_game_does_not_inherit_the_firsts_deadlines():
     ctrl._note_game(second)
     assert ctrl._refuge_until == 0 and not ctrl._stopped_before_exodus
     assert ctrl._blocked_tiles == {}
+
+
+# --- the C64's lines, read from its code 2026-12-20 --------------------------
+
+def test_a_refused_dungeon_step_prints_its_word_first():
+    scr = _dungeon()
+    st = scr.state
+    st.torchtime = 50
+    st.random_encounters_enabled = False
+    from py_exodus.world.map import DungeonTile
+
+    w, h = st.dmap.width, st.dmap.height
+    for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        st.dmap.set_tile((st.x + dx) % w, (st.y + dy) % h, st.z, DungeonTile.WALL)
+    before = len(scr.text_log.history)
+    _key(scr, pygame.K_UP)
+    _key(scr, pygame.K_DOWN)
+    assert scr.text_log.history[before:] == ["Advance", "INVALID MOVE!", "Retreat", "INVALID MOVE!"]
+
+
+def test_a_letter_that_is_no_command_in_a_fight_says_so_and_keeps_the_turn(asset_mgr, pygame_setup):
+    from py_exodus.screens.combat_screen import CombatScreen
+    from py_exodus.world.loader import MapLoader
+
+    party = make_party((1, 1))
+    scr = CombatScreen(party=party, combat_map=MapLoader(asset_mgr).load_conflict_map("cnflct_a.json"),
+                       creature_tile="orc", asset_mgr=asset_mgr)
+    who = scr.arena.active_party_member_idx
+    _key(scr, pygame.K_x, "x")
+    assert scr.text_log.history[-1] == "NOT USABLE CMD!"
+    assert scr.arena.active_party_member_idx == who

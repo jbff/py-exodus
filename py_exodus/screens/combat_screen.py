@@ -8,7 +8,7 @@ import pygame
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.invert import invert
 
-from py_exodus import debug
+from py_exodus import c64_text, debug
 from py_exodus.combat import fx
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.combat.auto_combat import choose_auto_combat_action
@@ -390,9 +390,11 @@ class CombatScreen(BaseScreen):
         elif event.key == pygame.K_w:  # Wear armor
             self._prompt_wear_armor()
         elif pygame.K_a <= event.key <= pygame.K_z and event.key != pygame.K_v:
-            # Any other letter: "NOT USABLE CMD!" and the WHAT? beep ($FE)
-            # (UltimaSpellCombat.c:1070-1072); the member keeps the turn.
-            # (V is LairWare's Volume, which the port's combat lacks.)
+            # Any other letter: "NOT USABLE CMD!" and the WHAT? beep ($FE),
+            # and the member keeps the turn (C64 $8157-$8171, back to the
+            # same member's key wait at $7FCB; UltimaSpellCombat.c:1070-1072).
+            # (V is the Volume toggle there, which py-exodus's combat lacks.)
+            self.text_log.add_message(c64_text.NOT_USABLE_CMD)
             self.what_tone()
 
     def _negate_time(self) -> None:

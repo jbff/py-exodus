@@ -59,6 +59,7 @@ C64 addresses are in the `ULT3`/`SUBS` binary unless a file is named (`SHNE`, `E
 | (none) | `Cannonball barrage!`, `Pirate cannonfire hits X (-n).` | `PLR-n-HIT!` per member hit | resolver.py |
 | (none) | `Last One!` (a thrown dagger) | dropped | arena.py |
 | `INVALID MOVE!` $808A | `X is blocked by terrain.` / `by an ally.` / `by Orc.` | `INVALID MOVE!` | arena.py |
+| `NOT USABLE CMD!` $8157 | (nothing: only the beep) | `NOT USABLE CMD!`, the WHAT? beep, the member keeps the turn (1.0.1) | combat_screen.py |
 | `North` ... $803C | `X moves north.` | `North` / `South` / `East` / `West` | arena.py |
 | ` ATTACK / DIR-` $8188 | `Direction? (N,S,E,W):` | `DAGGER ATTACK DIR-` (the readied weapon's name) | combat_screen.py `_prompt_attack` |
 | `NEGATE TIME!` $8110, `NONE LEFT!` | `Stop time with a powder!`, `None!` | `NEGATE TIME!`, `NEGATE TIME!` / `NONE LEFT!` | combat_screen.py |
@@ -139,6 +140,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 | `INVALID MOVE!` $8CCD | `Blocked! You bump into a wall.` | C64 | world/dungeon.py |
 | `IT'S DARK!` $8B3D | (nothing) | `IT'S DARK!` at each command wait while no torch burns (LairWare message 150, UltimaDngn.c:102-105; 1.0.1) | dungeon_screen.py |
 | `Retreat` $8C3B | `Advance` | `Retreat` for a backward step (1.0.1) | world/dungeon.py |
+| `Advance` / `Retreat`, then `INVALID MOVE!` ($8C01, $8C3B, $8CCD) | `INVALID MOVE!` alone | the step's word first, before a wall's refusal, a trap or anything else the step meets (1.0.1) | world/dungeon.py `DungeonEvent.word` |
 | `INVALID CMD!` $8CE7 | `No ladder up here!`, `No ladder down here!` | C64 | world/dungeon.py |
 | `Klimb` $8D46, `Descend` $8D1B | `Climbed up to level N.`, `Climbed down to level N.` | C64 | world/dungeon.py |
 | `MISTY WRITING:` $8E5E | `Misty Writings: X` | `MISTY WRITING:` / the line | world/dungeon.py |

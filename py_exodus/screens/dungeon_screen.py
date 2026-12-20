@@ -681,6 +681,8 @@ class DungeonScreen(BaseScreen):
     def _process_event(self, evt: DungeonEvent) -> None:
         # Pit traps, fountains, and marks apply damage before the
         # event surfaces — a wiped party routes to the start screen.
+        if evt.word:
+            self.text_log.add_message(evt.word)  # Advance or Retreat, first (C64 $8C01)
         if self.party is not None and self.party.is_party_dead():
             self.log_party_messages()  # the STARVING! or POISON! that did it
         if self.check_party_death():

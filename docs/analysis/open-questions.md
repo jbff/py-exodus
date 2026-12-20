@@ -11,7 +11,7 @@ Standing rules for settling rules questions:
 
 **Rules**
 - None open from before 1.0: known-differences.md is gone through and its three open entries are ruled and built (section 8).
-- **Open, from the review before 1.0.1 (section 23):** the line for a letter that is no command in a fight, and whether a refused dungeon step prints its step word.
+- The three questions from the review before 1.0.1 are decided and built (section 23).
 
 **Autoplay**
 - **Done 2026-12-09 (user): the Death Gulch raid mode is removed.** It won fewer games (canonical 187 of 200 to 194, random-ish 183 to 195), took longer, needed keys and bribes and could strand the party on the strip. Gone: `--raid-strategy` (game and batch), the Autoplay Settings row (a settings file that names it still loads), the raid in Death Gulch, its wait at the gate for MP, its key stock and its key and gold floors. Kept: Death Gulch as the stranded party's refuge, rest spot and food run, and selling there on such a visit. The planner keeps one key stock, the trip's 8 (what dungeon mode already kept), and the Kings trip's 10 torches. Dungeon-mode games are unchanged: canonical seeds 101, 112, 130, 150, 177 and 199 replay their batch games step for step; seeds 25 and 45, which raided Death Gulch while stranded there, still win (69,142 and 80,912 steps, from 60,257 and 72,347), and seed 76, which went in without a raid, is unchanged. The items below about Death Gulch mode are history.
@@ -419,11 +419,10 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
 
 ## 23. From the review before 1.0.1 (filed 2026-12-20)
 
-Places where LairWare and the C64 differ, where the C64 could not be read from the text catalog alone, or where a standing decision rested on a reading of the C64 that turned out wrong. The first two are open and unchanged in 1.0.1; the third is decided.
+Places where LairWare and the C64 differ, where the C64 could not be read from the text catalog alone, or where a standing decision rested on a reading of the C64 that turned out wrong. All three are decided (user, 2026-12-20) and built.
 
-- **A letter that is no command in a fight.** LairWare prints `NOT USABLE CMD!` with the WHAT? beep and the member keeps the turn (UltimaSpellCombat.c:1070-1072; the string is in LairWare's Messages.plist). The C64 text catalog has no such string. py-exodus beeps and prints nothing. Open: print LairWare's line, or keep the silence until the C64's own handling of such a key is read from its code.
-- **A refused step in a dungeon.** py-exodus prints `INVALID MOVE!` alone ($8CCD); a step that is taken prints `Advance` ($8C01) or `Retreat` ($8C3B). Open: whether the C64 prints the step word before `INVALID MOVE!` as well (its print order at $8C01-$8CCD has not been read).
-
+- **A letter that is no command in a fight. Decided 2026-12-20 (user: what the C64 does), built.** The C64 prints `NOT USABLE CMD!` ($8157), plays the WHAT? beep ($FE) and goes back to the same member's key wait ($7FCB), so the member keeps the turn; LairWare does the same (UltimaSpellCombat.c:1070-1072). The string is in the game's memory at $815A; the text catalog had missed it. py-exodus beeped and printed nothing; it prints the line now.
+- **A refused step in a dungeon. Decided 2026-12-20 (user: what the C64 does), built.** The C64 prints the step's word before it looks at the tile: `Advance` at $8C01 and `Retreat` at $8C3B, then a wall jumps to `INVALID MOVE!` and the error buzz at $8CCD. py-exodus printed `INVALID MOVE!` alone; the word now comes first, as it does before a trap, gremlins or anything else the step meets.
 - **A new caster's MP. Decided 2026-12-20 (user): full MP, for every new character.** The roster's creator started a caster with full MP, ruled earlier as the original's rule, while the parties autoplay forms started at 0. The C64 starts at 0: creation zeroes the whole 64-byte record (BOOT $19BB-$19C5) and then writes status, HP 150, max HP 150, food 150, gold 150, a Dagger and a Cloth ($1CE4-$1D17), never MP (+$19); LairWare starts at 0 too (ledger R-06). The user's ruling: a new party are adults with full HP, so full MP as well; one rule, in the code, the docs and the decisions table. Built: `Character.start_out` gives the kit and full MP to every new character (the creator, autoplay's parties, the reset script).
 
 Settled in the same review, for the record: every refused step on the surface and in towns now prints `INVALID MOVE!` ($51F5); `IT'S DARK!` ($8B3D) is printed at each dungeon command wait while no torch burns; a spell barred in battle costs the turn (user, 2026-12-20, the C64); the way back from Ambrosia takes its turn before the whirlpool (user, 2026-12-20; LairWare Routine6E35).

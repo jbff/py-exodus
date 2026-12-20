@@ -66,6 +66,10 @@ class DungeonEvent:
     #: A refused move or ladder whose turn rolled a fight (the type is then
     #: the fight's): its error buzz still sounds.
     refused: bool = False
+    #: The step's own word, Advance or Retreat, when the message is
+    #: something else: the C64 prints it before anything the step meets
+    #: ($8C01, $8C3B), a wall's INVALID MOVE! ($8CCD) included.
+    word: str = ""
 
 
 #: LairWare dungeon monsters (UltimaDngn.c:201-205): gMonType
@@ -1030,14 +1034,20 @@ class DungeonState:
         fwd, _, _ = get_relative_offsets(self.dir)
         target_x = (self.x + fwd[0]) % self.dmap.width
         target_y = (self.y + fwd[1]) % self.dmap.height
-        return self._execute_move(target_x, target_y)
+        return self._worded(self._execute_move(target_x, target_y), "Advance")
+
+    @staticmethod
+    def _worded(evt: DungeonEvent, word: str) -> DungeonEvent:
+        if evt.message != word:
+            evt.word = word
+        return evt
 
     def move_backward(self) -> DungeonEvent:
         """Step one tile backward without changing facing direction."""
         fwd, _, _ = get_relative_offsets(self.dir)
         target_x = (self.x - fwd[0]) % self.dmap.width
         target_y = (self.y - fwd[1]) % self.dmap.height
-        return self._execute_move(target_x, target_y, word="Retreat")  # C64 $8C3B
+        return self._worded(self._execute_move(target_x, target_y, word="Retreat"), "Retreat")  # C64 $8C3B
 
     def step(self, dir: Direction) -> DungeonEvent:
         """Step in the given direction (forward if matching, or turning and moving)."""
