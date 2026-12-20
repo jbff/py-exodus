@@ -36,3 +36,10 @@ overview: short, no rule-by-rule detail, no test count, and never a
   tag without asking the user.
 - No tag is in development now. `v1.0.0` (the 1.0 release, 2026-12-17), `rc1`,
   `beta5` and `v1.0.0-beta.5` are all frozen; don't move any tag after a push.
+- Memory cap: run every batch, seed check, atlas run or other long Python
+  job inside a memory-capped scope, so a runaway game takes down only
+  itself and not the machine (it shares RAM with other services):
+  `systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=4G -- uv run python -m ...`
+  Normal batch workers use about 100 MB each. If a job hits the cap, it
+  is a bug to investigate (a run that grows to 10+ GB), not a reason to
+  raise the cap.
