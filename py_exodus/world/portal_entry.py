@@ -39,13 +39,13 @@ def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
     # UltimaMain.c:3047-3048). A party set down on Ambrosia some other way
     # arrives where E at the portal would put it.
     dx, dy = screen.party.whirlpool_return or (portal.start_x, portal.start_y)
-    # The original's siren as Ambrosia's whirlpool takes the party, then
-    # the moongate's two warbles on Sosaria's shore ($75DA; $7782 runs
-    # into the moongate routine, $778F).
+    # The original's siren as Ambrosia's whirlpool takes the party ($75DA).
+    # No moongate on Sosaria's shore: $7782 draws the map and returns
+    # before the moongate's $778F, and LairWare's GoWhirlPool plays no
+    # Moongate sound.
     audio = getattr(screen, "audio", None)
     if audio is not None:
         audio.play_sfx(sfx.SIREN)
-        audio.play_sfx(sfx.MOONGATE)
     screen.map_id = 0
     screen._load_world_map()
     _place_song(screen)

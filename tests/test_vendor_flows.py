@@ -414,7 +414,13 @@ def test_weapons_list_buy_one_a_letter():
     assert "Welcome to the WEAPONS SHOP! list (Y/N)?-" in logtext(town)
     assert town.text_log.prompt_tag == "shop:list"
     town.text_log.submit_input("y")
-    assert "AVAILABLE: B:DAGGERS-5g" in logtext(town)
+    # One ware to a row, a page at a time: a key shows the next page.
+    log = town.text_log
+    assert log.history[-log.page_rows():][:2] == ["AVAILABLE:", "B:DAGGERS-5g"]
+    assert all(len(row.split()) == 1 for row in log.history[-log.page_rows() + 1:])
+    assert "O:+4 SWDS-4550g" not in logtext(town)
+    while log.prompt_tag == log.PAGE_TAG:
+        log.handle_char(" ")
     assert "O:+4 SWDS-4550g" in logtext(town)
     assert logtext(town).endswith("Buy or Sell?-")
     town.text_log.submit_input("b")

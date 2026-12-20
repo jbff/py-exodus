@@ -78,6 +78,8 @@ class BaseVendorDialog:
         # is no answer, or a full stack).
         self._again = False
         self._greeted = False
+        # A list the answer asked for, shown before the next question.
+        self._list_rows: list[str] | None = None
 
     def display(self, s: str) -> None:
         self._flush_question()
@@ -166,7 +168,13 @@ class BaseVendorDialog:
             self._finish()
             return
         self.set_response(value)
-        self._ask()
+        rows, self._list_rows = self._list_rows, None
+        if rows:
+            # A list goes one entry to a row, a page at a time.
+            self._flush_question()
+            self.text_log.add_paged(rows, self._ask)
+        else:
+            self._ask()
 
     # Room left on the prompt row for the typed answer and the cursor.
     _ANSWER_ROOM = 7
@@ -187,13 +195,6 @@ class BaseVendorDialog:
         self._flush_question()
         if self.on_end is not None:
             self.on_end()
-
-
-def _packed(rows: list[str], per: int = 3) -> list[str]:
-    """List rows three to a line. The C64 paged its long lists (LairWare
-    WeaponList waits after rows 5, 7 and 11); the panel's eight rows take
-    Dawn's fourteen weapons only packed."""
-    return ["  ".join(rows[i:i + per]) for i in range(0, len(rows), per)]
 
 
 # Food is held up to MOST_FOOD (LairWare's two base-100 bytes, UltimaMisc.c:1668),
@@ -515,8 +516,7 @@ class BuySellVendorDialog(BaseVendorDialog):
         if self.state == ConvState.ASK_LIST:
             if _yes(inp):
                 # C64 $95C2 "AVAILABLE:" and its rows
-                rows = ["AVAILABLE:"] + _packed([self._list_row(item) for item in self.vendor.items])
-                self.display("\n".join(rows))
+                self._list_rows = ["AVAILABLE:"] + [self._list_row(item) for item in self.vendor.items]
             self.state = ConvState.ASK_BUY_SELL
         elif self.state == ConvState.ASK_BUY_SELL:
             self.current_count = 0

@@ -24,14 +24,6 @@ LONGEST = {
         "YOU SEE A VISION OF THE TIME LORD. HE TELLS YOU THE ONE "
         "WAY IS LOVE, SOL, MOONS & DEATH, ALL ELSE FAILS."
     ],
-    "ready list": [
-        "Ready for # - 1",
-        "A-HANDS  B-DAGGER(2)  C-MACE(1)  D-SLING(1)  E-AXE*  F-BOW(1)  G-SWORD(1)  "
-        "H-2-H-SWD(1)  I-+2 AXE(1)  J-+2 BOW(1)  K-+2 SWD(1)  L-GLOVES(1)  "
-        "M-+4 AXE(1)  N-+4 BOW(1)  O-+4 SWD(1)  P-EXOTIC(1)",
-        "WEAPON- I",
-        "+2 AXE READY",
-    ],
 }
 
 
@@ -89,3 +81,51 @@ def test_arrow_keys_answer_the_c64_direction_prompts(prompt):
     log.prompt(prompt, got.append)
     log.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP, unicode=""))
     assert got == ["NORTH"]
+
+
+def _all_weapons_member():
+    from types import SimpleNamespace
+
+    from py_exodus.constants import WeaponType
+
+    weapons = {wt: 1 for wt in WeaponType if wt != WeaponType.NONE}
+    return SimpleNamespace(weapons=weapons, weapon=WeaponType.AXE)
+
+
+def test_a_ready_list_is_one_weapon_to_a_row_a_page_at_a_time():
+    """User 2026-12-19: a list reads down the panel, never across it."""
+    from py_exodus.screens.member_prompts import owned_weapon_rows
+
+    rows = owned_weapon_rows(_all_weapons_member())
+    assert rows[:2] == ["A-HANDS", "B-DAGGER(1)"] and len(rows) == 16
+    log = TextLog(wrap_width=64)
+    log.render(pygame.Surface((960, 720)), rect=PANEL)
+    opened = []
+    log.add_paged(rows, lambda: (opened.append(1), log.prompt("WEAPON-", single_char=True)), answers=True)
+    # The first page fills the panel above the waiting row and waits.
+    assert log.history == rows[:log.page_rows()] and log.prompt_tag == log.PAGE_TAG
+    assert log.visible_line_texts(log.visible_rows - 1) == log.history
+    log.handle_char(" ")
+    assert log.history == rows[:2 * log.page_rows()] and not opened
+    while log.prompt_tag == log.PAGE_TAG:
+        log.handle_char(" ")
+    assert log.history == rows and log.current_prompt == "WEAPON-"
+
+
+def test_a_letter_at_a_page_break_answers_the_prompt():
+    from py_exodus.screens.member_prompts import owned_weapon_rows
+
+    rows = owned_weapon_rows(_all_weapons_member())
+    log = TextLog(wrap_width=64)
+    got = []
+    log.add_paged(rows, lambda: log.prompt("WEAPON-", callback=got.append, single_char=True), answers=True)
+    log.handle_char("C")
+    assert got == ["C"] and not log.is_waiting_for_input
+    assert log.history == rows[:log.page_rows()] + ["WEAPON- C"]
+
+
+def test_a_short_list_does_not_wait():
+    log = TextLog(wrap_width=64)
+    done = []
+    log.add_paged(["A-HANDS", "B-DAGGER(1)"], lambda: done.append(1))
+    assert done == [1] and log.history == ["A-HANDS", "B-DAGGER(1)"] and not log.is_waiting_for_input

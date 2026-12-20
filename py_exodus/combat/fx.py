@@ -65,7 +65,9 @@ class FxStep:
       - ``sound``: play ``sound``; with ``wait`` the step lasts as long as it
         (LairWare's synchronous PlaySoundFile), else it takes no time.
       - ``flash``: the board inverted while ``sound`` plays (Flashriek,
-        monmagic's InverseTiles).
+        monmagic's InverseTiles); ``share`` of it, when the sound runs on
+        into the next step. ``pos`` (a moongate's) is the square the map
+        shows centred on.
       - ``missile``: ``tile``'s ball one square of ``path`` at a time.
       - ``burst``: ``tile`` drawn on ``pos`` while ``sound`` plays (None for
         a miss), then DrawMapPause.
@@ -79,6 +81,25 @@ class FxStep:
     pos: tuple[int, int] | None = None
     tile: str = FIRE_TILE
     text: str = ""
+    #: The part of ``sound`` the step lasts (a flash).
+    share: float = 1.0
+    #: Whether the step starts ``sound``; False: it goes on under the sound
+    #: the step before it started.
+    starts: bool = True
+
+
+def moongate_steps(gate: tuple[int, int], dest: tuple[int, int]) -> list[FxStep]:
+    """Stepping into a moongate (LairWare HandleMoonStep, UltimaMisc.c:
+    1587-1596; the C64's $778F): the map at the gate, inverted, under the
+    first warble; then the map at the destination, inverted, under the
+    second. The u3_moongate asset holds both warbles, the same $FD($C0,$20)
+    twice with the inverts' gap between them (scripts/gen_original_sfx.py),
+    so each map shows for half of it, the halfway point in that gap."""
+    half = 1 / 2
+    return [
+        FxStep("flash", sound=sfx.MOONGATE, pos=tuple(gate), share=half),
+        FxStep("flash", sound=sfx.MOONGATE, pos=tuple(dest), share=half, starts=False),
+    ]
 
 
 def sound_step(name: str | None, wait: bool = True) -> list[FxStep]:
@@ -175,6 +196,45 @@ def monster_steps(result: Any) -> list[FxStep]:
     return steps
 
 
+def waits_for_sound(screen: Any) -> bool:
+    """Whether a screen's steps wait for their sounds (LairWare's
+    synchronous PlaySoundFile): not without sound or with sound effects
+    off, and never under autoplay, which never waits on a sound (user
+    2026-12-02)."""
+    from py_exodus.world import realtime
+
+    audio = getattr(screen, "audio", None)
+    if audio is None or not getattr(audio, "enabled", True):
+        return False
+    if not getattr(audio, "sfx_audible", True):
+        return False
+    return not realtime.autoplay_on(screen)
+
+
+def autoplay_budget(screen: Any, fallback: float = 0.0) -> float | None:
+    """Under autoplay a timeline squeezes into one autoplay step (its
+    manager's ``autoplay_step_interval``, else ``fallback``); otherwise None,
+    and it takes its own time."""
+    from py_exodus.world import realtime
+
+    if not realtime.autoplay_on(screen):
+        return None
+    step = getattr(getattr(screen, "manager", None), "autoplay_step_interval", None)
+    return float(step) if step else float(fallback)
+
+
+def sound_length_of(audio: Any, name: str) -> float:
+    """Seconds sound ``name`` plays on ``audio`` (its own sound folder),
+    else the shipped asset's."""
+    length_of = getattr(audio, "sfx_length", None)
+    if callable(length_of):
+        try:
+            return float(length_of(name))
+        except Exception:
+            return 0.0
+    return sfx.sound_length(name)
+
+
 class FxTimeline:
     """Plays a list of ``FxStep`` in game time.
 
@@ -226,7 +286,7 @@ class FxTimeline:
         if step.kind == "sound":
             return length if step.wait else 0.0
         if step.kind == "flash":
-            return length if sound_on else SILENT_FLASH
+            return length * step.share if sound_on else SILENT_FLASH
         if step.kind == "missile":
             return MISSILE_STEP * len(step.path)
         if step.kind == "burst":

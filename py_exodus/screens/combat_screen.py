@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
+from py_exodus.ui.invert import invert
 
 from py_exodus import debug
-from py_exodus import audio as audio_mod
 from py_exodus.combat import fx
 from py_exodus.combat.arena import Action, ActionType, CombatArena
 from py_exodus.combat.auto_combat import choose_auto_combat_action
@@ -20,8 +20,8 @@ from py_exodus.combat.magic import (
 )
 from py_exodus.c64_text import weapon_name
 from py_exodus.screens.member_prompts import (
-    list_owned_armour,
-    list_owned_weapons,
+    owned_armour_rows,
+    owned_weapon_rows,
     ready_answer,
     wear_answer,
 )
@@ -544,7 +544,6 @@ class CombatScreen(BaseScreen):
         # C64 $8128 READY A WEAPON!, then $6548 WEAPON- for the active
         # member (LairWare combat R: ReadyWeapon(chnum, 0)).
         self.text_log.add_message("READY A WEAPON!")
-        list_owned_weapons(self.text_log, active)
 
         def _on_weap(w_code: str) -> None:
             c = w_code.strip().upper()
@@ -557,7 +556,11 @@ class CombatScreen(BaseScreen):
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2216-2233)
 
-        self.text_log.prompt("WEAPON-", callback=_on_weap, single_char=True, tag="ready:weapon")
+        self.text_log.add_paged(
+            owned_weapon_rows(active),
+            lambda: self.text_log.prompt("WEAPON-", callback=_on_weap, single_char=True, tag="ready:weapon"),
+            answers=True,
+        )
 
     def _prompt_wear_armor(self) -> None:
         """Prompt active member to wear armor (A-H)."""
@@ -567,7 +570,6 @@ class CombatScreen(BaseScreen):
 
         # The C64 has no W in battle (NOT USABLE CMD!); the port keeps it,
         # in the overworld's words ($68A5 ARMOUR-).
-        list_owned_armour(self.text_log, active)
 
         def _on_arm(a_code: str) -> None:
             c = a_code.strip().upper()
@@ -580,7 +582,11 @@ class CombatScreen(BaseScreen):
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2482-2499)
 
-        self.text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True, tag="wear:armour")
+        self.text_log.add_paged(
+            owned_armour_rows(active),
+            lambda: self.text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True, tag="wear:armour"),
+            answers=True,
+        )
 
     def _execute_action(self, action: Action) -> None:
         """Execute player action in CombatArena and sequence visual FX / monster turns."""
@@ -646,33 +652,14 @@ class CombatScreen(BaseScreen):
     def _fx_budget(self) -> float | None:
         """Autoplay never waits on a sound (user 2026-12-02): a timeline
         squeezes into one autoplay step; otherwise it takes its own time."""
-        from py_exodus.world import realtime
-
-        if not realtime.autoplay_on(self):
-            return None
-        step = getattr(self.manager, "autoplay_step_interval", None)
-        return float(step) if step else float(self.auto_combat_interval)
+        return fx.autoplay_budget(self, float(self.auto_combat_interval))
 
     def _fx_sound_on(self) -> bool:
-        """Whether the steps wait for their sounds (LairWare's synchronous
-        PlaySoundFile): not without sound or with sound effects off, and
-        never under autoplay."""
-        from py_exodus.world import realtime
-
-        if self.audio is None or not getattr(self.audio, "enabled", True):
-            return False
-        if not getattr(self.audio, "sfx_audible", True):
-            return False
-        return not realtime.autoplay_on(self)
+        """Whether the steps wait for their sounds (fx.waits_for_sound)."""
+        return fx.waits_for_sound(self)
 
     def _sound_length(self, name: str) -> float:
-        length_of = getattr(self.audio, "sfx_length", None)
-        if callable(length_of):
-            try:
-                return float(length_of(name))
-            except Exception:
-                return 0.0
-        return audio_mod.sound_length(name)
+        return fx.sound_length_of(self.audio, name)
 
     def _start_fx(self, steps: list[fx.FxStep], stage: str) -> bool:
         """Play ``steps``; the stage ("player" or "monsters") goes on when
@@ -697,7 +684,7 @@ class CombatScreen(BaseScreen):
         for step in started:
             if step.kind == "log" and step.text:
                 self.text_log.add_message(step.text)
-            if step.sound and self.audio is not None:
+            if step.sound and step.starts and self.audio is not None:
                 self.audio.play_sfx(step.sound)
         for step in finished:
             if step.kind == "burst" and step.pos is not None:
@@ -1059,10 +1046,7 @@ class CombatScreen(BaseScreen):
     def _apply_flash_invert(self, surface: pygame.Surface) -> None:
         """Invert viewport colors for classic spellcasting screen flash."""
         if self.flash_active:
-            inv = pygame.Surface(surface.get_size())
-            inv.fill((255, 255, 255))
-            inv.blit(surface, (0, 0), special_flags=pygame.BLEND_SUB)
-            surface.blit(inv, (0, 0))
+            invert(surface)
 
     def _render_monsters(self, surface: pygame.Surface) -> None:
         font = get_hud_font(size=12)

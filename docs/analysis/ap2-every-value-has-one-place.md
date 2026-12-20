@@ -87,6 +87,8 @@ These equal a listed value's number or name by chance. Each means something else
 |---|---|---|---|
 | 2 | `hands/order.TRIES` | tries at what the game may refuse silently | a chest's trap odds |
 | 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | a chest's trap odds |
+| 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |
+| 60 | `title_dissolve.ROW_HEAD` | cycles each row of the title's dissolve costs before and after its strips | the second stat target's dexterity |
 | 3 | `quest/sim.TOP` | dungeon levels of "unsearched" | a shot's reach |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
