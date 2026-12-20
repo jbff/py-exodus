@@ -26,7 +26,6 @@ from __future__ import annotations
 import argparse
 import os
 import random
-import re
 import statistics
 import sys
 import time
@@ -56,20 +55,19 @@ from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.jobs import JOBS  # noqa: E402
 from py_exodus.hands.levels import Levels  # noqa: E402
 from py_exodus.hands.order import Next, Order, Walk, enter  # noqa: E402
+from py_exodus.world.dungeon import ROD_HURT  # noqa: E402
 from py_exodus.quest import tree  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.screens.dungeon_screen import DungeonScreen  # noqa: E402
 from py_exodus.ui.text_log import shared_history  # noqa: E402
 
-from dungeon_trials import NONE, ONCE, PERINIAN, REAL, THROWN, TRIALS, Trial, said  # noqa: E402
+from dungeon_trials import ENDED, NONE, ONCE, PERINIAN, REAL, THROWN, TOO_HURT, TRIALS, WITH_FIGHTS, Trial, said  # noqa: E402
 
 #: A roll that starts a fight on any level (DungeonState._encounter_roll).
 FIGHT = 129
 #: Fights thrown in (dungeon_trials.ONCE, THROWN): one some turns into the
 #: visit; one in ``RATE`` keys.
 RATE, SOME_TURNS = 20, 6
-#: The reasons the hands give, from their own list (answers.Failed).
-REASONS = frozenset(re.findall(r'^\s+"([^"<]+)"', Failed.__doc__, re.M))
 TO = "to"  # the job that walks a party to where a trial begins
 
 
@@ -277,17 +275,23 @@ def play(trial: Trial, day: Day) -> Result:
 
 
 def thrown(trials: Sequence[Trial], last: Trial, seed: int, assets: AssetManager, shown: watch_hands.Shown) -> Result:
-    """Trial 24: each of the others with fights thrown in. Every order
-    ends done, or failed with a reason of the hands' own list."""
+    """Trial 24: each of the others with fights thrown in. Its end is
+    judged against its row as without them (the trial's own judgement of
+    the end; what else the row claims, a fight may change). In its place
+    only: an end listed for the trial (``WITH_FIGHTS``, ``TOO_HURT``), and
+    "over" with nobody left alive."""
     began, got, problems, keys = time.monotonic(), [], [], 0
     for trial in trials:
         day = Day(seed, assets, shown, thrown=True)
-        trial.play(day)
+        ended = [p for p in trial.play(day) if p.startswith(ENDED)]
         ends = [end for game in day.games for end in game.ends]
         keys += sum(len(game.sights) for game in day.games)
         fights = sum(game.fights for game in day.games)
         got.append(f"{trial.n}: {', '.join(map(said, ends))} ({fights} fights)")
-        problems += [f"{trial.n} ended {said(e)}" for e in ends if e != Done() and e.why not in REASONS]
+        wiped = any(all(m.is_disabled() for m in game.members) for game in day.games)
+        hurt = any(not m.is_disabled() and m.hp <= ROD_HURT for game in day.games for m in game.members)
+        may = [*WITH_FIGHTS.get(trial.n, ()), *[Failed("over")] * wiped, *[Failed("too hurt")] * (hurt and trial.n in TOO_HURT)]
+        problems += [f"{trial.n} {p}" for p in ended if p not in [f"{ENDED}{said(end)}" for end in may]]
         problems += [f"{trial.n} gave no order"] * (not ends)
     return Result(last.n, last.does, last.start, "; ".join(got), tuple(problems), keys, time.monotonic() - began)
 

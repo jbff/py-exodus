@@ -13,7 +13,7 @@ from the game's own data; the shop prices are not written here at all
 (entities/upkeep.py reads them). The same recordings give the
 same file, byte for byte. ``--below`` reads no recording: it prints the
 table there is with the trips below ground as Autoplay 2.0 makes them
-(``BELOW``), which the recordings do not show.
+(``scripts/costs_below.py``), which the recordings do not show.
 
 An outing is what one trip costs, the walking there left out (``travel`` has
 that):
@@ -67,6 +67,9 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import EXP_A_LEVEL, SOSARIA, START, VIEWPORT_TILES
 from py_exodus.quest.view import DUNGEONS
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import costs_below  # noqa: E402
+
 BANDS = ((1, 4), (5, 9), (10, 17), (18, 25))
 LABELS = tuple(f"{lo}-{hi}" for lo, hi in BANDS)
 MIN_SAMPLES = 10
@@ -101,40 +104,7 @@ ESTIMATES = {
     "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,
     "rest_town": 160, "rest_heal_town": 640,
 }
-#: The trips below ground as Autoplay 2.0 itself makes them, their one
-#: home: measured on 2026-12-20 with a party at the Mark of Kings' level
-#: (band 5-9), in the table the planner reads. The recordings' raids and
-#: Mark trips were the old autoplay's: they went deep for a short raid's
-#: chests, and raided on the way to a rod.
-#: ``mark``: a visit to a dungeon under the errand of the Mark of Kings,
-#: from going in to coming out, the torch, the rod and a drink at the
-#: fountain on the way out in it; the median of 98 visits in 48 real games
-#: (scripts/opening_figures.py --seeds 0-47 --level 6). Only up to band 5-9:
-#: the bands above keep the recordings' trips to the rods of the depths.
-#: ``raid_short``: a raid kept to the tree's top levels, in Perinian (the
-#: dungeon nearest the start: five chests have a way within them), with the
-#: dice's fights, a torch lit in the dark and every chest underfoot opened;
-#: the median of 30 visits (scripts/watch_dungeon.py --raids 0-29). No real
-#: game of the 48 made one.
-#: ``light_torch``, ``fountain``: the errand's own keys in the same 48
-#: games, for the fountain with the planner's walk there taken off; 174
-#: and 145 errands. What a fountain heals stays HEALED's.
-#: ``leave``: no real game left a dungeon in the dark. The median of the
-#: five walks out of the dungeon day (scripts/watch_dungeon.py, trials 7,
-#: 8, 9, 12 and 19: 29, 44, 20, 27 and 20 keys); too few to be more than a
-#: guess.
-#: The deep raid and the exploration are not here: no party of these games
-#: was strong enough for the first, and walkthrough never explores.
-BELOW = {
-    "mark": {"steps": 87, "n": 98, "gold": 0, "food": -8, "hp": 3, "exp": 2, "poisoned": 0, "died": 0},
-    "raid_short": {"steps": 174, "n": 30, "gold": 288, "food": -20, "hp": -45, "exp": 6, "poisoned": 0, "died": 0},
-    "light_torch": {"steps": 2, "n": 174},
-    "fountain": {"steps": 54, "n": 145},
-    "leave": {"steps": 27, "n": 5},
-}
-BELOW_BAND = LABELS.index("5-9")  # the band they were measured in
-BELOW_UP_TO = {"mark": BELOW_BAND}  # the last band a row is put in; the others: every band
-ESTIMATES |= {key: row["steps"] for key, row in BELOW.items()}
+ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items()}  # as Autoplay 2.0 makes them
 #: A chest in sight: the walk to it, at most half the screen across, and the
 #: spell or the G.
 _CHEST_WALK = VIEWPORT_TILES // 2
@@ -525,19 +495,6 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
     return {"do": do, "outcome": outcome, "risk": risk, "gold_per_1000_steps": _gold_rates(do, outcome)}
 
 
-def below(data: dict) -> dict:
-    """The table with BELOW's rows in: measured in band 5-9, and a guess
-    from there in the others, where the walk is the same."""
-    for key, row in BELOW.items():
-        for b, label in enumerate(LABELS[: BELOW_UP_TO.get(key, len(LABELS)) + 1]):
-            n = row["n"] if b == BELOW_BAND else 0
-            guess = {"guess": True} if n < MIN_SAMPLES else {}
-            data["do"][key][label] = {"steps": row["steps"], "n": n, "from": "ap2", **guess}
-            own = {f: row[f] for f in OUTCOME_FIELDS if f in row}
-            data["outcome"][key][label] = {**data["outcome"][key][label], **own}
-    return data
-
-
 def opening(data: dict) -> dict:
     """The table with the measured rows of OPENING in band 1-4, and the gold
     a step earns there as measured: all the hunts' gold over all their steps.
@@ -651,10 +608,12 @@ NOTE = (
     "there from the start, so a ship or a moongate. travel: the steps added "
     "for a place by sea and for each dungeon level. from: ap2 marks the hunt "
     "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
-    "(HUNT_FIRST_FIGHT in the script), and the trips below ground as Autoplay "
-    "2.0 makes them (BELOW in the script: the Mark of Kings, the short raid, "
-    "lighting a torch, a fountain, leaving), measured in band 5-9 and a guess "
-    "from there in the others."
+    "(HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig and ap2 trials "
+    "mark the trips below ground as Autoplay 2.0 makes them (the Mark of Kings, "
+    "the short raid, lighting a torch, a fountain, leaving), measured in band "
+    "5-9 in its real games, with the dungeon day's party, or in the day's "
+    "trials, and a guess from there in the other bands (scripts/costs_below.py); "
+    "what such a row brings is marked in risk, with how many outings it is from."
 )
 OPENING_NOTE = (
     " from: opening marks a row measured in Autoplay 2.0's own games at "
@@ -685,7 +644,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "paper": PAPER,
     }
     data["do"]["hunt"][LABELS[0]] = {**HUNT_FIRST_FIGHT, "from": "ap2"}  # after the gold rates
-    return below(data), "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
+    return costs_below.below(data, MIN_SAMPLES), "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
 
 
 def exp_check(games: list[Scan], name: str) -> str:
@@ -715,7 +674,7 @@ def main(argv: list[str]) -> None:
     if args[:1] == ["--below"]:  # the table there is, with BELOW's rows in: no recording is read
         data = json.loads(Path(args[1]).read_text(encoding="utf-8"))
         data["note"] = NOTE
-        sys.stdout.write(_dump(below(data)) + "\n")
+        sys.stdout.write(_dump(costs_below.below(data, MIN_SAMPLES)) + "\n")
         return
     if args[:1] == ["--apply"]:  # the record: OPENING over the table there is
         data = json.loads(Path(args[1]).read_text(encoding="utf-8"))

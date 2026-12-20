@@ -126,8 +126,8 @@ def below(games: list) -> dict[str, dict]:
     by: dict[tuple[str, int], list[dict]] = defaultdict(list)
     for g in games:
         for v in g.visits:
-            key = next((ways[w].cost for w in v["ways"] if ways[w].cost in BY_VISIT), None)
-            if key:
+            key = ways[v["way"]].cost if v["way"] else None  # the errand's own way, not one waiting under it
+            if key in BY_VISIT:
                 by[key, v["level"]].append({**v, "steps": v["keys"]})
         walked: dict[tuple, dict] = {}  # an errand given again inside the dungeon: its walk to the door
         for o in g.outings:

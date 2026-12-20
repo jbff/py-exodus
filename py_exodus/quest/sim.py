@@ -1158,6 +1158,9 @@ class Game:
                 return "interrupted" if waits else "failed"
 
 
-def play(seed: int, discovery: bool, max_errands: int = 3000) -> Log:
+MOST_ERRANDS = 3000  # a game on paper that takes more is neither won nor wiped
+
+
+def play(seed: int, discovery: bool, max_errands: int = MOST_ERRANDS) -> Log:
     """One game to its end: won, wiped, or neither after ``max_errands``."""
     return Game(seed, discovery).play(max_errands)

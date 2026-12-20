@@ -39,12 +39,23 @@ def test_sure_deaths_cost_their_fees_and_a_wipe_the_game():
 
 
 def test_a_long_line_of_fire_is_priced_at_once():
-    """Thirty turns in reach, for a party it may or may not kill: no wait in the middle of a step."""
-    import time
-
-    start = time.perf_counter()
-    assert risk.shots([1400, 900, 1500, 1200], 30) > 0
-    assert time.perf_counter() - start < 0.5
+    """Thirty turns in reach, for a party it may or may not kill: no wait in
+    the middle of a step. What keeps it short, counted and not timed: the
+    sums of each number of shots are worked out once, from those of one shot
+    fewer; shots that take the same in all are one sum, so there are no more
+    sums than totals; and no sums are worked out for a number of shots that
+    cannot kill, or cannot fail to."""
+    turns, hps = 30, [1400, 900, 1500, 1200]
+    for cached in (risk._sums, risk._taken):
+        cached.cache_clear()
+    assert risk.shots(hps, turns) > 0
+    worked = risk._sums.cache_info()
+    assert worked.misses == worked.currsize <= turns + 1  # each number of shots once, however often it is asked
+    assert worked.hits > 0  # and it was asked more than once
+    assert all(len(risk._sums(hits)) <= hits * SURFACE_MOST + 1 for hits in range(turns + 1))
+    risk._sums.cache_clear()
+    assert risk._taken.__wrapped__(1, 2 * SURFACE_MOST) == 0.0 and risk._taken.__wrapped__(turns, min(SURFACE_HITS)) == 1.0
+    assert risk._sums.cache_info().misses == 0  # neither needed a sum
 
 
 def test_more_turns_and_fewer_hit_points_cost_more():

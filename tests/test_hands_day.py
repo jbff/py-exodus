@@ -206,37 +206,49 @@ TRIALS = dungeon.TRIALS
 
 
 def design_rows():
-    """Section 9's table: each row's number and its order's jobs."""
+    """Section 9's table: each row's number, its start and its order's jobs."""
     text = DESIGN.read_text(encoding="utf-8")
     table = text[text.index("## 9. The dungeon day") : text.index("## 10.")]
     rows = re.findall(r"^\| (\d+) \| (.*?) \| (.*?) \| (.*?) \|$", table, re.M)
-    return [(int(n), re.findall(r"`(\w+)`", order)) for n, _, order, _ in rows]
+    return [(int(n), start, re.findall(r"`(\w+)`", order)) for n, start, order, _ in rows]
 
 
 def test_the_days_trials_are_the_designs():
-    """As many, by the same numbers, each with its row's order (the last has none)."""
+    """As many, by the same numbers, each with its row's start, word for
+    word, and its row's order (the last has none)."""
     rows = design_rows()
-    assert len(rows) == len(TRIALS) == 24 and [n for n, _ in rows] == [t.n for t in TRIALS] == list(range(1, 25))
-    for (n, named), trial in zip(rows, TRIALS):
+    assert len(rows) == len(TRIALS) == 24 and [n for n, _, _ in rows] == [t.n for t in TRIALS] == list(range(1, 25))
+    for (n, start, named), trial in zip(rows, TRIALS):
+        assert trial.start == start, n
         assert trial.does in named or (not named and not trial.does), n
         assert trial.does in jobs.JOBS or trial is TRIALS[-1]
     assert TRIALS[-1].play is None and all(t.play for t in TRIALS[:-1])
 
 
+@pytest.mark.parametrize("seed", (0, 1))
 @pytest.mark.parametrize("trial", TRIALS[:-1], ids=lambda t: f"{t.n}-{t.does}")
-def test_a_trial_ends_as_its_row_says(assets, trial):
-    result = dungeon.play(trial, dungeon.Day(0, assets, lambda sm, pressed: None))
+def test_a_trial_ends_as_its_row_says(assets, trial, seed):
+    result = dungeon.play(trial, dungeon.Day(seed, assets, lambda sm, pressed: None))
     assert not result.wrong, dungeon.line(result)
     assert dungeon.TO not in jobs.JOBS  # the walk to the start is no job of the hands
 
 
-def test_with_fights_thrown_in_every_trial_still_ends(assets):
-    """Trial 24: done, or failed with one of the hands' own reasons; and fights were fought."""
-    (result,) = dungeon.the_day([24], 0, assets, lambda sm, pressed: None)
+@pytest.mark.parametrize("seed", (0, 2))
+def test_with_fights_thrown_in_every_trial_ends_as_its_row_says(assets, seed):
+    """Trial 24: each end is its row's, or one a fight may rightly bring
+    (listed by trial; "over" only with nobody left alive: seed 2 has two
+    such); and fights were fought."""
+    (result,) = dungeon.the_day([24], seed, assets, lambda sm, pressed: None)
     assert not result.wrong, dungeon.line(result)
     assert sum(int(n) for n in re.findall(r"\((\d+) fights\)", result.got)) > 20
-    assert {"over", "no torch", "too hurt", "dark", "strange wind"} <= dungeon.REASONS
-    assert not any("<" in why or "no end" in why for why in dungeon.REASONS)
+    assert ("failed: over" in result.got) == (seed == 2)
+
+
+def test_over_with_someone_alive_is_not_as_the_row_says(assets, monkeypatch):
+    """What trial 24 is for: an end that is not the row's and not listed is said."""
+    monkeypatch.setattr(dungeon, "WITH_FIGHTS", {})
+    (result,) = dungeon.the_day([24], 8, assets, lambda sm, pressed: None)  # seed 8: trial 5 ends done
+    assert result.wrong == ("5 ended done",)
 
 
 def test_the_dungeon_day_is_the_seeds(assets):

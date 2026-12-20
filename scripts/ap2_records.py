@@ -162,9 +162,10 @@ class Outings:
 
 class Visits:
     """Each visit to a dungeon, from going in to coming out, as the cost
-    table counts a raid and a Mark trip (scripts/quest_costs.py): the ways
-    the planner had on as the party went in, the keys pressed inside, and
-    what the visit did to the party. One the game ends in is kept too."""
+    table counts a raid and a Mark trip (scripts/quest_costs.py): the way
+    of the errand the party went in on (its own, not one waiting under
+    it), the keys pressed inside, and what the visit did to the party. One
+    the game ends in is kept too."""
 
     def __init__(self, party: Any, player: Any) -> None:
         self.party, self.player, self.done = party, player, []
@@ -173,8 +174,8 @@ class Visits:
     def look(self, sm: Any, keys: int) -> None:
         inside = next((s for s in sm.screen_stack if isinstance(s, DungeonScreen)), None)
         if inside is not None and self._in is None:
-            ways = [e.way for e in self.player.planner.errands]
-            self._in = {"map": inside.map_id, "ways": ways}, keys, _party(self.party)
+            errands = self.player.planner.errands
+            self._in = {"map": inside.map_id, "way": errands[-1].way if errands else None}, keys, _party(self.party)
         elif inside is None and self._in is not None:
             self.over(keys)
 

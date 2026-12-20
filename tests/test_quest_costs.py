@@ -163,7 +163,8 @@ def test_the_figures_from_discovery_games_are_marked():
         assert data["do"][key]["5-9"]["from"] == "discovery", key
         assert data["do"][key]["5-9"]["n"] >= 10, key
     assert "from" not in data["do"]["raid"]["5-9"]
-    assert set(data["risk"]) == {"hunt", "raid", "mark"}
+    # and the short raid's, from Autoplay 2.0's own (scripts/costs_below.py): a guess outside its band
+    assert set(data["risk"]) == {"hunt", "raid", "mark", "raid_short"}
     assert data["risk"]["hunt"]["1-4"]["n"] >= 10
 
 

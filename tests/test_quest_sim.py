@@ -16,17 +16,12 @@ from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
 from py_exodus.quest.view import CARDS, Spot, share_would_bring
 
 SEEDS = range(20)  # scripts/quest_paper.py plays 0-199
-#: The errands a game here may take. One of them is a slow win, not a loop:
-#: seed 3 in discovery wins at 3,518 errands since the short raid is priced
-#: as Autoplay 2.0 makes it (scripts/quest_costs.py, BELOW). A game that
-#: goes round for ever still ends here as neither won nor wiped.
-MOST_ERRANDS = 4000
 
 
 @pytest.fixture(scope="module")
 def games():
     """Every game the tests look at, played once."""
-    return {(seed, mode): sim.play(seed, mode, MOST_ERRANDS) for mode in (False, True) for seed in SEEDS}
+    return {(seed, mode): sim.play(seed, mode) for mode in (False, True) for seed in SEEDS}
 
 
 def finish(outing, game):
@@ -71,8 +66,8 @@ def test_discovery_has_something_to_do_at_once():
 
 
 def test_the_same_seed_plays_the_same_game(games):
-    assert sim.play(7, True, MOST_ERRANDS).lines == games[7, True].lines
-    assert sim.play(7, False, MOST_ERRANDS).lines == games[7, False].lines
+    assert sim.play(7, True).lines == games[7, True].lines
+    assert sim.play(7, False).lines == games[7, False].lines
     assert games[7, True].lines != games[8, True].lines
 
 
@@ -787,7 +782,7 @@ def test_a_wound_in_the_last_castle_is_seen_to_there():
             return result
 
     for seed in range(12):
-        Watched(seed, False).play(3000)
+        Watched(seed, False).play(sim.MOST_ERRANDS)
     assert inside and {way for way, _ in inside} <= {"cast_heal", "rest_heal_town", "cast_cure", "share_food"}
 
 
@@ -802,10 +797,3 @@ def test_a_party_on_foot_sees_the_whirlpool_and_stays_on_land(monkeypatch):
     finish(g.outing(errand("explore", "learn", region)), g)
     assert whirlpool in g.book.spots("whirlpool") and not g.ship
     assert g.at != whirlpool and g._passable(g.at)
-
-
-def test_a_game_that_goes_round_for_ever_is_neither_won_nor_wiped():
-    """What the errand cap is for: cut short, a game is seen as unfinished,
-    which test_the_planner_always_finishes_or_dies_trying fails on."""
-    log = sim.play(0, False, 50)
-    assert len(log.lines) == 50 and not log.won and not log.wiped

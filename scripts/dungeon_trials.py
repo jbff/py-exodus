@@ -27,7 +27,7 @@ from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Order
 from py_exodus.quest.fill import everything
 from py_exodus.quest.view import Spot
-from py_exodus.world.dungeon import ROD_HURT, SAYS, drawn_as
+from py_exodus.world.dungeon import ENTRY_FACING, ROD_HURT, SAYS, drawn_as
 from py_exodus.world.loader import MapLoader
 from py_exodus.world.map import DungeonMap, DungeonTile
 
@@ -70,7 +70,16 @@ class Trial:
 def wrong(end: Done | Failed, want: Done | Failed | tuple[Done | Failed, ...], **claims: bool) -> list[str]:
     """What is not as the row says: the end, and each claim that is not true."""
     wants = want if isinstance(want, tuple) else (want,)
-    return [f"ended {said(end)}"] * (end not in wants) + [name.replace("_", " ") for name, ok in claims.items() if not ok]
+    return [f"{ENDED}{said(end)}"] * (end not in wants) + [name.replace("_", " ") for name, ok in claims.items() if not ok]
+
+
+ENDED = "ended "  # how what is wrong begins when it is the end
+#: Trial 24: the ends a thrown fight may rightly bring in place of the row's.
+#: Any trial may also end "over", if the fights left nobody alive.
+WITH_FIGHTS = {
+    5: (Done(),),  # the fights' turns heal the hurt member past the rod's line (one hit point every fourth turn)
+}
+TOO_HURT = (4, 6, 16, 17)  # a touch: "too hurt", if a fight has left one of the living at the rod's hurt or less
 
 
 def said(end: Done | Failed) -> str:
@@ -172,12 +181,12 @@ def over_a_trap(day: Any) -> list[str]:
     """Not Perinian's level 8, as the row has it: its rods have ways clear
     of every trap. The Snake's rod of Kings has none."""
     g = day.game(SNAKE)
-    crossed = _crosses(g, (*g.entry, "east"), [tuple(SNAKE_ROD[1:])], DungeonTile.PIT_TRAP, g.sight().members)
+    start = (*g.entry, ENTRY_FACING.name.lower())
+    crossed = _crosses(g, start, [tuple(SNAKE_ROD[1:])], DungeonTile.PIT_TRAP, g.sight().members)
     end, keys = g.run(Order("touch", KINGS, SNAKE_ROD))
     sprung = g.dmap.get_tile(*SNAKE_TRAP) == DungeonTile.NOTHING and SAYS[DungeonTile.PIT_TRAP] in g.said()
-    there = end == Failed("over") or (all(_marked(g)) and _at(g) == tuple(SNAKE_ROD))
-    return wrong(end, (Done(), Failed("over")), the_way_crosses_a_trap=crossed, the_walk_went_through=sprung,
-                 marked_at_the_rod=there)  # fmt: skip
+    return wrong(end, Done(), the_way_crosses_a_trap=crossed, the_walk_went_through=sprung,
+                 marked_at_the_rod=all(_marked(g)) and _at(g) == tuple(SNAKE_ROD))  # fmt: skip
 
 
 
@@ -358,30 +367,29 @@ def explore(day: Any) -> list[str]:
                  the_notes_agree_with_the_map=agree, nobody_drank_or_touched="space" not in keys)  # fmt: skip
 
 
-TRIALS = (
-    Trial(1, "ignite", "Perinian, the entry ladder, dark; member 3 holds the only torch", ignite),
-    Trial(2, "ignite", "the same, nobody holds a torch", no_torch),
-    Trial(3, "ignite", "on a strange wind (the Dungeon of Fire, level 1), dark, torches held", on_a_wind),
-    Trial(4, "touch", "Sosaria, beside Perinian's door; all alive, full health", touch),
-    Trial(5, "touch", "as 4, one member at the rod's hurt or less", too_hurt),
-    Trial(6, "touch", "as 4, one member dead", one_dead),
-    Trial(7, "leave", "Perinian, the rod's square, lit", leave_lit),
-    Trial(8, "leave", "Perinian, level 2, at the healing fountain; dark, no torch in the party", leave_dark),
-    Trial(9, "leave", "Perinian, level 1, on a door, facing the way the route does not go", leave_a_doorway),
-    Trial(10, "drink", "Perinian, the entry; two members hurt", drink_health),
-    Trial(11, "drink", "Perinian, the entry; one member poisoned", drink_cure),
-    Trial(12, "leave", "Perinian, level 1; the cheapest way out crosses a poison fountain", past_a_poison_fountain),
-    Trial(13, "raid", "Sosaria, beside Perinian's door; four torches", raid),
-    Trial(14, "open_hand", "Perinian, on a chest of level 1, lit", open_by_hand),
-    Trial(15, "open_cast", "the same, a caster with the magic", open_by_spell),
-    Trial(16, "touch", "the walk of trial 4, a fight started between two of its keys", a_fight_on_the_way),
-    Trial(17, "touch", "the Snake's door; every way to its rod of Kings (level 8) crosses a trap", over_a_trap),
-    Trial(18, "leave", "the Snake, level 1, gremlins on the shortest way out; then Dardin's Pit, chests behind gremlins",
-          round_gremlins_then_through),  # fmt: skip
-    Trial(19, "leave", "the Dungeon of Fire, past a stretch of strange wind, lit", through_a_wind),
-    Trial(20, "peer", "Perinian, level 1, its map empty; member 2 holds a gem", peer),
-    Trial(21, "peer", "the same, nobody holds a gem", no_gem),
-    Trial(22, "explore_dungeon", "Sosaria, beside Perinian's door; the dungeon's map empty", explore),
-    Trial(23, "buy", "Perinian, level 1; the order's spot is the grocer of a town", walks_out_first),
-    Trial(24, "", "every trial above, with fights thrown in at random between keys", None),
+TRIALS = (  # each start is its row's in the design (section 9), word for word: tests/test_hands_day.py
+    Trial(1, "ignite", "Perinian, the entry ladder, dark; member 3 holds the only torch", ignite),  # fmt: skip
+    Trial(2, "ignite", "The same, nobody holds a torch", no_torch),  # fmt: skip
+    Trial(3, "ignite", "On a strange wind (the Dungeon of Fire, level 1), dark, torches held", on_a_wind),  # fmt: skip
+    Trial(4, "touch", "Sosaria, beside Perinian's door; all alive, full health", touch),  # fmt: skip
+    Trial(5, "touch", "As 4, one member at 50 HP or less", too_hurt),  # fmt: skip
+    Trial(6, "touch", "As 4, one member dead", one_dead),  # fmt: skip
+    Trial(7, "leave", "Perinian, the rod's square, lit", leave_lit),  # fmt: skip
+    Trial(8, "leave", "Perinian, level 2, at the healing fountain; dark, no torch in the party", leave_dark),  # fmt: skip
+    Trial(9, "leave", "Perinian, level 1, standing on a door, facing the way the route does not go", leave_a_doorway),  # fmt: skip
+    Trial(10, "drink", "Perinian, the entry; two members hurt", drink_health),  # fmt: skip
+    Trial(11, "drink", "Perinian, the entry; one member poisoned", drink_cure),  # fmt: skip
+    Trial(12, "leave", "Perinian, level 1, a start from which the cheapest way out crosses a poison fountain", past_a_poison_fountain),  # fmt: skip
+    Trial(13, "raid", "Sosaria, beside Perinian's door; four torches", raid),  # fmt: skip
+    Trial(14, "open_hand", "Perinian, standing on a chest of level 1, lit (in the dark the chest jobs fail \"dark\")", open_by_hand),  # fmt: skip
+    Trial(15, "open_cast", "The same, lit, a caster with the magic", open_by_spell),  # fmt: skip
+    Trial(16, "touch", "A walk of trial 4 with a fight started between two of its keys", a_fight_on_the_way),  # fmt: skip
+    Trial(17, "touch", "Sosaria, beside the door of the Dungeon of the Snake: every way to its rod of Kings (level 8) crosses the trap at (15, 14) on level 5", over_a_trap),  # fmt: skip
+    Trial(18, "leave", "The Snake, level 1, at (14, 11): the shortest way out crosses gremlins, a way 11 keys longer goes round. Then Dardin's Pit from its door: two chests of level 1 have no way but over gremlins", round_gremlins_then_through),  # fmt: skip
+    Trial(19, "leave", "A walk through a stretch of strange wind, torches held", through_a_wind),  # fmt: skip
+    Trial(20, "peer", "Perinian, level 1, the map of that level empty; member 2 holds a gem", peer),  # fmt: skip
+    Trial(21, "peer", "The same, nobody holds a gem", no_gem),  # fmt: skip
+    Trial(22, "explore_dungeon", "Sosaria, beside Perinian's door; the dungeon's map empty; torches held, one lit whenever it is dark, as the planner will have it", explore),  # fmt: skip
+    Trial(23, "buy", "Perinian, level 1; the order's spot is the grocer of a town", walks_out_first),  # fmt: skip
+    Trial(24, "", "Every trial above, with fights thrown in at random between keys", None),  # fmt: skip
 )

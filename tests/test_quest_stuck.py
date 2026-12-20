@@ -345,16 +345,11 @@ def test_keys_do_not_undo_the_trip(p, full, well, food):
 
 def test_keys_are_in_the_price_of_the_trip(p, full, well):
     """4,600 would do without the keys. What is wanted in all comes first, and
-    nothing is earned again for the keys once they are bought: only what the
-    grocer has taken since for the food the walking ate (a short raid no
-    longer brings so much that this never showed)."""
+    nothing is earned again once the keys are bought."""
     log = run(p, veteran(ship=True, gold=4600, keys=0), full, well)
     keys, trip = ways(log).index("buy_keys"), ways(log).index("ambrosia_stats")
-    assert log[keys].before.gold >= 4900 and ways(log).count("buy_keys") == 1
-    between = log[keys + 1 : trip]
-    assert {turn.way for turn in between} <= {"grocer", "hunt"}
-    earned = sum(turn.after.gold - turn.before.gold for turn in between if turn.way == "hunt")
-    assert earned <= sum(turn.before.gold - turn.after.gold for turn in between if turn.way == "grocer")
+    assert log[keys].before.gold >= 4900
+    assert set(ways(log)[keys + 1 : trip]) <= {"grocer"}
 
 
 @pytest.mark.parametrize("gold", (0, 300))

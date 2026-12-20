@@ -276,20 +276,28 @@ def test_the_opening_is_a_record_not_applied():
 
 
 def test_the_trips_below_ground_are_autoplay_2s_own():
-    """BELOW is their one home: the file has its rows, measured in band 5-9
-    and a guess from there elsewhere; the Mark only up to there, the bands
-    above keep the recordings' trips to the deep rods. The estimates the
-    script falls back on are the same figures."""
+    """scripts/costs_below.py is their one home: the file has its rows,
+    each saying where it came from, measured in band 5-9 and a guess
+    elsewhere, in what it takes and in what it brings; the Mark only up to
+    there, the bands above keep the recordings' trips to the deep rods. The
+    estimates the script falls back on are the same figures."""
+    home = script.costs_below
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
-    assert script.below(json.loads(json.dumps(data))) == data  # applied once is applied
-    assert set(script.BELOW) == {"mark", "raid_short", "light_torch", "fountain", "leave"}
-    for key, row in script.BELOW.items():
+    assert home.below(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
+    assert set(home.BELOW) == {"mark", "raid_short", "light_torch", "fountain", "leave"}
+    assert {row["from"] for row in home.BELOW.values()} == {"games", "rig", "trials"}
+    for key, row in home.BELOW.items():
         assert script.ESTIMATES[key] == row["steps"]
-        measured = data["do"][key]["5-9"]
-        assert (measured["steps"], measured["n"], measured["from"]) == (row["steps"], row["n"], "ap2")
-        assert measured.get("guess", False) == (row["n"] < script.MIN_SAMPLES)
-        assert data["do"][key]["1-4"] == {"steps": row["steps"], "n": 0, "from": "ap2", "guess": True}
-        assert all(data["outcome"][key]["5-9"][f] == x for f, x in row.items() if f in script.OUTCOME_FIELDS)
-    assert "from" not in data["do"]["mark"]["10-17"] and data["do"]["raid_short"]["18-25"]["from"] == "ap2"
+        measured, few = data["do"][key][home.MEASURED_IN], row["n"] < script.MIN_SAMPLES
+        assert (measured["steps"], measured["n"], measured["from"]) == (row["steps"], row["n"], f"ap2 {row['from']}")
+        assert measured.get("guess", False) == few
+        assert data["do"][key]["1-4"] == {"steps": row["steps"], "n": 0, "from": measured["from"], "guess": True}
+        brings = {f: x for f, x in row.items() if f in script.OUTCOME_FIELDS}
+        assert all(data["outcome"][key][home.MEASURED_IN][f] == x for f, x in brings.items())
+        if brings:  # what it brings is a guess wherever what it takes is
+            assert data["risk"][key][home.MEASURED_IN] == {"n": row["n"], **({"guess": True} if few else {})}
+            assert data["risk"][key]["1-4"] == {"n": 0, "guess": True}
+    assert "from" not in data["do"]["mark"]["10-17"] and "guess" not in data["risk"]["mark"]["10-17"]
+    assert data["do"]["raid_short"]["18-25"]["guess"] and data["risk"]["raid_short"]["18-25"] == {"n": 0, "guess": True}
     assert "from" not in data["do"]["raid"]["5-9"]  # the deep raid: no party of AP2's has made one
     assert data["outcome"]["fountain"]["5-9"]["healed"] == script.HEALED["fountain"][1]
