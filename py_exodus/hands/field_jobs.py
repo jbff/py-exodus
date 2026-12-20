@@ -178,9 +178,9 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if attacked:
         return attacked
     goals = _beside(sight, chart, prey) - off
-    route = _way(sight, chart, goals, off, shore)
+    route = _way(sight, chart, goals, off, shore, frozenset(prey))
     if route and risk.worth(toll(sight, route.squares, chart), chest_gold_spell()):
-        return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, trip="prey")
+        return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
     return _leg(order, (sight.x, sight.y), off, shore)
 
 
@@ -242,12 +242,13 @@ def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
 
 def _way(
     sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset(),
-    wary: frozenset[Square] = frozenset(),
+    wary: frozenset[Square] = frozenset(), prey: frozenset[Square] = frozenset(),
 ) -> Route | None:  # fmt: skip
-    """The cheapest way to one of ``goals``, never on ``off``, as Go counts it."""
+    """The cheapest way to one of ``goals``, never on ``off``, as Go counts
+    it for a walk up to the monsters on ``prey``."""
     if (sight.x, sight.y) in goals:
         return Route((), 0)
-    here, fire = (sight.x, sight.y), under_fire(sight, chart, goals)
+    here, fire = (sight.x, sight.y), under_fire(sight, chart, prey)
     return find(chart, SOSARIA, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire) if goals else None
 
 

@@ -577,7 +577,7 @@ BAY_PIRATE, UNDER_THE_BAY = ("pirate", 26, 6), (26, 10)
 
 
 def test_a_walk_to_a_pirate_goes_straight_at_it(play, full):
-    """No way goes round a shooter the walk is going to: it turns with the
+    """No way goes round a shooter the walk goes up to: it turns with the
     party at every step. Its reach is no cost on that walk, so the party
     walks up the shore and fights; it used to step left and right under the
     bay until it had made no headway (117 times in 100 games)."""
@@ -617,12 +617,12 @@ def test_a_strong_party_walks_through_fire_to_its_goal(play, full, hp):
 
 
 def test_other_shooters_on_the_way_are_still_a_cost(play, full):
-    """Only the shooter the walk ends beside is left out of its reach."""
+    """Only the shooters the walk goes up to are left out of its reach."""
     at(play, *UNDER_THE_BAY)
     monsters(play, BAY_PIRATE)
     sight = look(play.sm)
-    assert (26, 8) in under_fire(sight, full) and (26, 8) not in under_fire(sight, full, {(26, 7)})
-    assert (26, 8) in under_fire(sight, full, {(30, 10)})
+    assert (26, 8) in under_fire(sight, full) and (26, 8) not in under_fire(sight, full, {(26, 6)})
+    assert (26, 8) in under_fire(sight, full, {(30, 6)})
 
 
 def test_the_gate_is_walked_around(play, full):

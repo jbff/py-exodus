@@ -131,7 +131,7 @@ class Hands:
         if (part.map_id, part.trip) != self._trip or self._go is None:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
-        self._go.off, self._go.wary = part.off, part.wary
+        self._go.off, self._go.wary, self._go.prey = part.off, part.wary, part.prey
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
