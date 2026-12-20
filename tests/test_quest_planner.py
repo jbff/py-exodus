@@ -943,6 +943,20 @@ def test_only_the_failed_spot_is_set_aside(p, full):
     assert e.way == "buy_weapons" and e.spot != first
 
 
+def test_a_failure_where_the_party_stands_sets_no_spot_aside(p, full):
+    """Seeds 8 and 12: "in the way" is about the party's square (a monster
+    on the next one, in a shot's reach), not the goal. The way is set aside
+    while the party stands there, and every spot is open once it has moved."""
+    v = view(gold=600)
+    first = p.now(v, full)
+    p.over("failed", v, full, 10, here=True)
+    e = p.now(v, full)
+    assert e.way != "buy_weapons"  # not again from the same square
+    p.errands.clear()
+    moved = p.now(replace(v, at=Spot(0, v.at.x + 1, v.at.y)), full)
+    assert (moved.way, moved.spot) == ("buy_weapons", first.spot)
+
+
 def test_a_hunt_that_failed_beside_a_healer_is_set_aside_there(p, full):
     """It was done at the healer's square; the book holds the town's gate."""
     v = view(dead=(0,), gold=120)

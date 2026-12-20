@@ -61,6 +61,10 @@ class Failed:
     why: str
 
 
+#: Of those words, the ones about the square the party stands on, not the
+#: place it was going to: a step away, the same order may well be done.
+STANDING = frozenset({"in the way", "in reach"})
+
 Answer = Press | Wait | Done | Failed
 
 

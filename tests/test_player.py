@@ -359,6 +359,20 @@ def test_a_barred_way_has_failed_at_once(assets, why):
     assert player.hands.given[1] is not player.hands.given[0]  # a new errand's order
 
 
+@pytest.mark.parametrize("why, here", [("in the way", True), ("no way", False)])
+def test_a_failure_where_the_party_stands_is_told_as_such(assets, why, here):
+    """Seeds 8 and 12: a monster on the next square in a shot's reach is no
+    fault of the place the errand went to, so no spot is set aside for it."""
+    sm, _ = opening(assets, 0)
+    player = Player(assets, everything())
+    player.hands = Barred(why)
+    while not any(c.spot for c in player.choices):
+        player.step(sm)
+    went = next(c for c in player.choices if c.spot)
+    stood = {way: stood for way, spot, stood, *_ in player.planner.to_dict()["aside"]}
+    assert stood[went.way] == here
+
+
 def test_kitted_agrees_with_the_hands_ready(assets):
     """The planner orders "ready" exactly while the hands would do something."""
     r, met = random.Random(5), 0

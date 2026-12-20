@@ -7,6 +7,8 @@ Its rules, and there are no others:
   while one is running: only an emergency changes the answer.
 - An errand taken up again gets its order back, memory and all, if the party
   is on the map where it last was.
+- A failure about where the party stands (answers.STANDING) is told as such:
+  the place it went to is not to blame.
 - After ``Done`` the need is looked at again by the planner's own test. If it
   is unmet and nothing changed, the errand has failed.
 - An errand the planner keeps when its order ends (an emergency
@@ -24,7 +26,7 @@ from functools import partial
 from typing import Any
 
 from py_exodus.assets import AssetManager
-from py_exodus.hands.answers import Answer, Done, Failed, Press, Wait
+from py_exodus.hands.answers import STANDING, Answer, Done, Failed, Press, Wait
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import MAPS, Sight, look
 from py_exodus.hands.hands import Hands
@@ -153,7 +155,8 @@ class Player:
         self._now = None
         if sight.over:
             return
-        self.planner.over("done" if result == "done" else "failed", now, self.book, 0)
+        here = isinstance(answer, Failed) and answer.why in STANDING
+        self.planner.over("done" if result == "done" else "failed", now, self.book, 0, here=here)
         if any(out.errand is e for e in self.planner.errands):  # it waits, and keeps its order
             out.keys = 0  # those are written down
             self._outs.append(out)

@@ -129,8 +129,8 @@ class Planner:
             else:
                 self._go_on()
 
-    def over(self, result: str, view: View, book: Book, steps: int) -> None:
-        """The errand being done has ended, ``steps`` after the last tick."""
+    def over(self, result: str, view: View, book: Book, steps: int, here: bool = False) -> None:
+        """The errand being done has ended, ``steps`` after the last tick (``here``: failed for where it stands)."""
         if result not in ("done", "failed"):
             raise ValueError(f"an errand ends done or failed, not {result!r}")
         if not self.errands:
@@ -139,7 +139,7 @@ class Planner:
         self.tick(steps)
         if result == "failed":
             self.tick(int(not self.errands[-1].spent))  # one at least, or what is set aside might stay so for ever
-            self._fail()
+            self._fail(here)
         else:
             self.errands.pop()
 
@@ -286,12 +286,12 @@ class Planner:
             errand.reserved -= first.spends  # to be paid for this item
         self._send(lack, first)
 
-    def _fail(self) -> None:
+    def _fail(self, here: bool = False) -> None:
         """The last errand ends. If it was out, its way is set aside at the
-        spot in the book. If it waited, the place did nothing wrong: like a way
-        with no spot, it is set aside only while the party stands where it does."""
+        spot in the book. If it waited, or failed ``here``, the place did nothing
+        wrong: it is set aside only while the party stands where it does."""
         errand = self.errands.pop()
-        way, spot = self.tree.ways[errand.way], errand.spot if errand.out else None
+        way, spot = self.tree.ways[errand.way], errand.spot if errand.out and not here else None
         until = self._clock + min(ASIDE_STEPS, ASIDE_TIMES * errand.steps)
         stand = (self._book.changes, self._level, self._view.gold, until)
         self._aside[way.id, spot or self._view.at, spot is None] = stand
