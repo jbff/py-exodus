@@ -133,7 +133,7 @@ def _someone_else_can_fight(arena: CombatArena, member_idx: int) -> bool:
     every member under 50 HP and monsters that never close in, all of them
     used to pass forever (review 2026-11-25)."""
     return any(
-        i != member_idx and not _is_member_dead(m) and getattr(m, "hp", 0) >= NEARLY_DEAD_HP
+        i != member_idx and not _is_member_out(m) and getattr(m, "hp", 0) >= NEARLY_DEAD_HP
         for i, m in enumerate(arena.party.members)
     )
 
@@ -225,6 +225,12 @@ def _find_lowest_hp_heal_target(party: Any) -> Any | None:
     return lowest if lowest.hp < SANCTU_BELOW_HP else None
 
 
+def _is_member_out(member: Any) -> bool:
+    """Dead or in ashes: not on the board, whatever HP a healer left it."""
+    disabled = getattr(member, "is_disabled", None)
+    return bool(disabled()) if callable(disabled) else _is_member_dead(member)
+
+
 _TRAINING_SPELLS = (Spell.UNSPEAKABLE, Spell.ZXKUQYB, Spell.NECORP, Spell.DAG_MENTAR, Spell.NOXUM)
 
 
@@ -233,7 +239,7 @@ def _caster_in_training(party: Any, member: Any) -> bool:
     if getattr(member, "level", 25) >= 25:
         return False
     return any(
-        m is not member and not _is_member_dead(m) and getattr(m, "level", 0) >= 25
+        m is not member and not _is_member_out(m) and getattr(m, "level", 0) >= 25
         for m in getattr(party, "members", ())
     )
 

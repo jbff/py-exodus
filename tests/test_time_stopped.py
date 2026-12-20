@@ -4,7 +4,7 @@ import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.combat.arena import Action, CombatArena
-from py_exodus.combat.magic import NO_TURN_SPELLS, cast_spell
+from py_exodus.combat.magic import cast_spell
 from py_exodus.constants import Profession, Race, Spell, Status
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party, PartyMember
@@ -112,19 +112,25 @@ def test_combat_negate_time_none_message(asset_mgr, conflict_map, pygame_setup):
 
 # --- ALTAIR and DAG LORUM consume the caster's turn ---
 
-def test_no_turn_spell_set():
-    """LORUM, DAG_ACRON and the dungeon spells do not end the caster's
-    turn; the SOMINAE no-op likewise. Wizard I is LairWare's DAG LORUM
-    (user ruling Q21), an ordinary cast that spends the turn, and so is
-    FAL_DIVI (LairWare case 9 casts a cleric spell; ledger P-20)."""
-    assert Spell.DAG_LORUM not in NO_TURN_SPELLS
-    # LW Altair (UltimaSpellCombat.c:238) spends the caster's turn.
-    assert Spell.ALTAIR not in NO_TURN_SPELLS
-    assert Spell.FAL_DIVI not in NO_TURN_SPELLS
-    for s in (Spell.LORUM, Spell.DAG_ACRON, Spell.REC_SU, Spell.REC_DU,
-              Spell.SUR_ACRON, Spell.DOR_ACRON, Spell.LIB_REC, Spell.SEQUITU,
-              Spell.VIEDA, Spell.LUMINAE, Spell.SOMINAE):
-        assert s in NO_TURN_SPELLS
+@pytest.mark.parametrize("spell", [
+    Spell.LORUM, Spell.DAG_ACRON, Spell.REC_SU, Spell.REC_DU, Spell.SUR_ACRON, Spell.DOR_ACRON,
+    Spell.LIB_REC, Spell.SEQUITU, Spell.VIEDA, Spell.LUMINAE, Spell.SOMINAE,
+], ids=lambda s: s.name)
+def test_a_spell_barred_in_battle_spends_the_turn(asset_mgr, conflict_map, spell):
+    """A spell barred in battle spends its MP and the turn and prints
+    FAILED! (C64; user ruling 2026-12-04, ledger P-14). Until 1.0.1 these
+    eleven left the caster the turn."""
+    party = Party()
+    prof = Profession.WIZARD if spell.spell_type == "wizard" else Profession.CLERIC
+    wiz = Character("Wiz", "M", Race.FUZZY, prof, intelligence=99, wisdom=99, mp=99)
+    party.add_member(wiz)
+    party.add_member(Character("Two", "M", Race.HUMAN, Profession.FIGHTER))
+    arena = CombatArena(party=party, combat_map=conflict_map, creature_tile="orc",
+                        asset_mgr=asset_mgr, monster_count=1)
+    res = run_turn(arena, Action.cast(spell))
+    assert not res.success and "FAILED!" in res.message
+    assert wiz.mp == 99 - spell.cost
+    assert arena.active_party_member_idx != 0
 
 
 def test_dag_lorum_consumes_combat_turn(asset_mgr, conflict_map):

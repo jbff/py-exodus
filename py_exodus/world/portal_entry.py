@@ -17,19 +17,26 @@ def set_coords(screen, x: int, y: int) -> None:
         screen.party.x, screen.party.y = x, y
 
 
+def whirlpool_portal_at(screen, x: int, y: int):
+    """Ambrosia's WHIRLPOOL portal at ``(x, y)``, or None."""
+    if not hasattr(screen, "_load_world_map"):
+        return None
+    map_id = getattr(screen, "map_id", None)
+    game_map = getattr(screen, "game_map", None)
+    if game_map is None or map_id != 13:
+        return None
+    portal = game_map.get_portal(x, y)
+    if portal is None or str(getattr(portal, "name", "") or "").upper() != "WHIRLPOOL":
+        return None
+    return portal
+
+
 def step_in_whirlpool_portal(screen, x: int, y: int) -> bool:
     """On Ambrosia, stepping onto the WHIRLPOOL portal tile ferries the party
     back to Sosaria. Returns True when the intercept happened (the move is
     complete)."""
-    if not hasattr(screen, "_load_world_map"):
-        return False
-    map_id = getattr(screen, "map_id", None)
-    game_map = getattr(screen, "game_map", None)
-    if game_map is None or map_id != 13:
-        return False
-
-    portal = game_map.get_portal(x, y)
-    if portal is None or str(getattr(portal, "name", "") or "").upper() != "WHIRLPOOL":
+    portal = whirlpool_portal_at(screen, x, y)
+    if portal is None:
         return False
 
     # USER-DIRECTED (2026-11-21, LairWare is the correct implementation):

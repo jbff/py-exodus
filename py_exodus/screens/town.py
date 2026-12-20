@@ -1150,7 +1150,8 @@ class TownScreen(BaseScreen):
                     self.text_log.add_message(line)
             except PartyDeathException:
                 pass
-            self.check_party_death()
+            if self.check_party_death():
+                return  # the trap ended the game: no turn follows
             self._finish_turn(None)  # no standing effect (LW ValidDir)
 
         self.text_log.add_message("GET CHEST!")  # C64 $5AB4

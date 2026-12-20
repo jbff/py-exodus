@@ -234,6 +234,12 @@ class FoodVendorDialog(BaseVendorDialog):
             if (item.item_type or "").upper() == "FOOD":
                 self.food_item = item
 
+    def _single_char(self) -> bool:
+        # How many?- is a typed number each time it is asked, after
+        # "Not enough room!" too (its tag is then "full", which autoplay
+        # reads; one key used to be the whole order).
+        return self.state != ConvState.WAIT_BUY_HOW_MANY and super()._single_char()
+
     def next_dialog(self) -> bool:
         if self.state == ConvState.WAIT_BUY_HOW_MANY:
             self._greet("YE LOCAL GROCER")  # C64 SHP1 $9400

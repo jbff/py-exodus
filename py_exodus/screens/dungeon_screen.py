@@ -435,8 +435,11 @@ class DungeonScreen(BaseScreen):
                     return
             self._ask_fountain()  # goto fountain
 
+        # Esc leaves like any key that names no member (the vision song
+        # played on for the rest of the walk).
         self.text_log.prompt(
-            "A FOUNTAIN, WHO WILL DRINK? -", callback=_on_who, single_char=True
+            "A FOUNTAIN, WHO WILL DRINK? -", callback=_on_who, single_char=True,
+            on_cancel=lambda: _on_who(""),
         )
 
     def _ask_rod(self) -> None:
@@ -481,7 +484,7 @@ class DungeonScreen(BaseScreen):
 
         self.text_log.prompt(
             "A RED HOT ROD IN THE WALL, WHO WILL TOUCH?-",
-            callback=_on_who, single_char=True,
+            callback=_on_who, single_char=True, on_cancel=lambda: _on_who(""),
         )
 
     def _prompt_other(self) -> None:
@@ -709,7 +712,8 @@ class DungeonScreen(BaseScreen):
                 self.error_tone()  # Incap, UltimaSpellCombat.c:178
             else:
                 self._finish_dungeon_chest(member)
-            self.check_party_death()
+            if self.check_party_death():
+                return  # the trap ended the game: no turn follows
             # GetChest then dungeonmech (UltimaDngn.c:140, 161, 183-209): one
             # turn tick after the chest, answered or not.
             self._consume_turn()

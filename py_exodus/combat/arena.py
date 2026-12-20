@@ -116,9 +116,8 @@ class ActionResult:
     message: str = ""
     attack_res: AttackResolution | None = None
     spell_res: Any | None = None
-    # LORUM, DAG_ACRON and the dungeon spells do not end the turn: in combat
-    # the caster acts again. The turn is consumed by every other successful
-    # combat spell; a refused cast never consumes it.
+    # Every cast that is carried out spends the turn, a spell barred in
+    # battle included (its MP goes, FAILED!); a refused cast never does.
     consume_turn: bool = True
     # True when the turn was an attack refused by the EXODUS non-exotic-weapon
     # rule — the screen then plays
@@ -478,8 +477,7 @@ class CombatArena:
             self._evaluate_party_status()
             return res
 
-        # A refused cast leaves the caster active, as do LORUM/DAG_ACRON
-        # and the dungeon spells.
+        # A refused cast leaves the caster active.
         if res.consume_turn:
             self._advance_player_turn(member_idx)
 
@@ -722,7 +720,7 @@ class CombatArena:
     def _handle_player_cast(
         self, member_idx: int, member: PartyMember, action: Action
     ) -> ActionResult:
-        from py_exodus.combat.magic import NO_TURN_SPELLS, cast_spell, resolve_spell
+        from py_exodus.combat.magic import cast_spell, resolve_spell
 
         resolved = resolve_spell(action.spell, caster=member)
         if resolved is None:
@@ -742,11 +740,11 @@ class CombatArena:
         # But an EXECUTED failure consumes: a Repond or Pontori cast that
         # fails in its effect (wrong monster type, or the per-battle latch's
         # missed 50% roll, LairWare UltimaSpellCombat.c:190-199, 248-265)
-        # still spends the turn. On success the turn is consumed unless the
-        # spell is a NO_TURN spell.
+        # still spends the turn, and so does a spell barred in battle
+        # (FAILED!, its MP gone: C64, user ruling 2026-12-04, ledger P-14).
         # FAL_DIVI spends the turn (LairWare case 9 casts its cleric spell
         # and goes on to plrdone; ledger P-20).
-        consumes = bool(spell_res.executed and resolved not in NO_TURN_SPELLS)
+        consumes = bool(spell_res.executed)
         return ActionResult(
             success=spell_res.success,
             action=action,
@@ -894,6 +892,9 @@ class CombatArena:
         # UltimaSpellCombat.c:1125-1140, 1145-1153 (monmagic): a caster
         # that passes the roll to cast (the C64's 64 in 256) attacks a
         # random party slot, only a Good member (else it moves; ledger B-14).
+        # Who stands where before the blow: a member the spell kills is off
+        # the board after it, and still gets PLR-n-HIT! and KILLED!!!.
+        standing = dict(self._board_positions())
         poke_res = try_monster_magic_poke(
             monster, list(self.party.members), context_map_id=self.context_map_id
         )
@@ -901,12 +902,11 @@ class CombatArena:
             # monmagic (UltimaSpellCombat.c:1145-1153): the monster-spell
             # warble $FD($40,$40) ($847E) under the inverted board, then
             # afternext; the screen plays them (combat.fx.monster_steps).
-            poke_member = (
-                self._member_at(*poke_res.target_pos)
-                if poke_res.target_pos is not None
-                else None
+            poke_idx = next(
+                (i for i, pos in standing.items() if pos == poke_res.target_pos), None
             )
-            poke_pos = self._member_pos(poke_member) or poke_res.target_pos
+            poke_member = self.party.members[poke_idx] if poke_idx is not None else None
+            poke_pos = poke_res.target_pos
             return MonsterTurnResult(
                 action_type="ranged",
                 from_pos=from_pos,

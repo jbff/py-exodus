@@ -232,7 +232,9 @@ class CombatScreen(BaseScreen):
     def _toggle_auto_combat(self) -> None:
         self.auto_combat = not self.auto_combat
         self._auto_combat_timer = 0.05
-        if self.manager is not None:
+        # The player's choice is kept for the fights to come; Full
+        # Autoplay's own Tab is for this fight only.
+        if self.manager is not None and not getattr(self.manager, "autoplay_enabled", False):
             self.manager.auto_combat_enabled = self.auto_combat
         self.text_log.add_message(
             "Auto-combat ON." if self.auto_combat else "Auto-combat OFF."

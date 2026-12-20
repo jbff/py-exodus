@@ -1301,9 +1301,16 @@ class OverworldScreen(BaseScreen):
         ny = (self.party.y + direction.dy) % self.game_map.height
 
         # The step onto Ambrosia's WHIRLPOOL portal is caught before the
-        # walkability checks and ferries the party to a random Sosaria coast
-        # tile.
-        if portal_entry.step_in_whirlpool_portal(self, nx, ny):
+        # walkability checks and ferries the party back to where the
+        # whirlpool took it. The step is a turn like any other (LairWare
+        # Routine6E35, UltimaMisc.c:1357-1401: IncMoves and AgeChars, then
+        # GoWhirlPool, then FinishAll, by then on Sosaria; user 2026-12-19).
+        if portal_entry.whirlpool_portal_at(self, nx, ny) is not None:
+            self._finish_turn(None)
+            if self.party.is_party_dead() or str(self.map_id) != "13":
+                return
+            portal_entry.step_in_whirlpool_portal(self, nx, ny)
+            self._update_creatures()
             return
 
         if can_move_to(self.game_map, nx, ny, transport=self.party.transport, party=self.party):

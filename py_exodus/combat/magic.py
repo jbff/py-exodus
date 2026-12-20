@@ -151,26 +151,8 @@ DIRECTIONAL_SPELLS = {
 # direction (USER RULING 2026-11-11).
 PROJECTILE_SPELLS = {Spell.MITTAR, Spell.FULGAR, Spell.MENTAR, Spell.DECORP, Spell.EXCUUN}
 
-# Spells that do not end the caster's turn — the caster acts again:
-# dungeon/surface/dungeon-screen spells.
-# FAL_DIVI is not here: LairWare's case 9 casts a cleric spell and the
-# combat loop goes on to plrdone, spending the turn (ledger P-20). DAG_LORUM
-# is not here: LairWare's case 8 is an ordinary cast that spends the turn.
-# ALTAIR is not here: LairWare's Altair (UltimaSpellCombat.c:238) is an
-# ordinary cast and the combat loop goes on to plrdone, spending the turn.
-NO_TURN_SPELLS = {
-    Spell.LORUM,
-    Spell.DAG_ACRON,
-    Spell.REC_SU,
-    Spell.REC_DU,
-    Spell.SUR_ACRON,
-    Spell.DOR_ACRON,
-    Spell.LIB_REC,
-    Spell.SEQUITU,
-    Spell.VIEDA,
-    Spell.LUMINAE,
-    Spell.SOMINAE,
-}
+# Every cast in a fight spends the turn, the spells barred there too (their
+# MP goes and they print FAILED!): C64, user ruling 2026-12-04, ledger P-14.
 
 TARGETED_MEMBER_SPELLS = {
     Spell.SANCTU,
