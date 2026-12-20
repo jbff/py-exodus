@@ -256,25 +256,26 @@ def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
     return _way(sight, chart, chests)
 
 
-def shots_on_the_way(sight: Sight, chart: Chart, goals: set[Square]) -> int:
+def shots_on_the_way(sight: Sight, chart: Chart, goals: set[Square], fire: frozenset[Square]) -> int:
     """What the shots on the cheapest way over Sosaria to one of ``goals``
     may cost the living (fire.toll), as the hands would walk it; 0 with no
-    way, or nothing in sight that fires."""
-    if sight.place != "surface" or not under_fire(sight, chart):
+    way, or nothing in sight that fires. ``fire``: ``under_fire(sight,
+    chart)``, worked out once for all the walks from where the party stands."""
+    if sight.place != "surface" or not fire:
         return 0
-    route = _way(sight, chart, goals)
-    return toll(sight, route.squares, chart) if route else 0
+    route = _way(sight, chart, goals, fire=fire)
+    return toll(sight, route.squares, chart, fire) if route else 0
 
 
 def _way(
     sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset(),
-    wary: frozenset[Square] = frozenset(), prey: frozenset[Square] = frozenset(),
+    wary: frozenset[Square] = frozenset(), prey: frozenset[Square] = frozenset(), fire: frozenset[Square] | None = None,
 ) -> Route | None:  # fmt: skip
     """The cheapest way to one of ``goals``, never on ``off``, as Go counts
-    it for a walk up to the monsters on ``prey``."""
+    it for a walk up to the monsters on ``prey`` (whose ``fire`` it may be given)."""
     if (sight.x, sight.y) in goals:
         return Route((), 0)
-    here, fire = (sight.x, sight.y), under_fire(sight, chart, prey)
+    here, fire = (sight.x, sight.y), under_fire(sight, chart, prey) if fire is None else fire
     return find(chart, SOSARIA, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire) if goals else None
 
 

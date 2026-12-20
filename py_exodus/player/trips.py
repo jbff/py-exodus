@@ -32,6 +32,7 @@ from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.dungeon_jobs import VISITS
 from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.field_jobs import shots_on_the_way
+from py_exodus.hands.fire import under_fire
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
 from py_exodus.quest.tree import Tree, Way
@@ -57,11 +58,12 @@ class Trips:
         self._tolls: dict[tuple[str, Spot | None], float] = {}
         self._here: dict[int, Crossed] = {}  # by depth
         self._walks: dict[tuple, int] = {}  # by the squares walked to on Sosaria
+        self._fire: frozenset | None = None  # the squares in sight a shot can reach
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
         """What ``way``'s trip to ``spot`` may cost the party in ``sight``."""
         if sight is not self._sight:
-            self._sight, self._tolls, self._here, self._walks = sight, {}, {}, {}
+            self._sight, self._tolls, self._here, self._walks, self._fire = sight, {}, {}, {}, None
         if (way, spot) not in self._tolls:
             self._tolls[way, spot] = self._toll(sight, self._tree.ways[way], spot)
         return self._tolls[way, spot]
@@ -74,8 +76,10 @@ class Trips:
     def _shots(self, sight: Sight, spot: Spot) -> int:
         """The walk over Sosaria to the spot, or to its way in."""
         goals = ((spot.x, spot.y),) if spot.map_id == SOSARIA else self._chart.ways_in(spot.map_id)
+        if self._fire is None:
+            self._fire = under_fire(sight, self._chart)
         if goals not in self._walks:
-            self._walks[goals] = shots_on_the_way(sight, self._chart, set(goals))
+            self._walks[goals] = shots_on_the_way(sight, self._chart, set(goals), self._fire)
         return self._walks[goals]
 
     def _below(self, sight: Sight, way: Way, spot: Spot) -> float:
