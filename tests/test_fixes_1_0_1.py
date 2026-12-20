@@ -370,3 +370,26 @@ def test_under_autoplay_the_flash_shows_and_nothing_waits(world, monkeypatch):
     assert scr.cast_flash.playing and not scr.cast_flash.holding
     scr._settle_letter_turn()  # as the screen does once the prompts close
     assert party.moves == moves + 1  # the turn was not held
+
+
+@pytest.mark.parametrize("discovery, word", [(False, "WALKTHROUGH"), (True, "DISCOVERY")])
+def test_the_panel_names_autoplays_mode_while_it_is_on(world, discovery, word):
+    """User, 2026-12-20: with autoplay on, the panel says which mode plays."""
+    from types import SimpleNamespace
+
+    from py_exodus.ui.stats_panel import autoplay_mode_name
+
+    scr, party = world
+    manager = SimpleNamespace(autoplay_controller=SimpleNamespace(discovery=discovery))
+    assert autoplay_mode_name(manager).upper() == word
+    shots = []
+    for on in (False, True):
+        surface = pygame.Surface((1280, 800))
+        scr.stats_panel.render(
+            surface, party, rect=pygame.Rect(900, 0, 380, 800), autoplay=on, manager=manager,
+        )
+        shots.append(surface)
+    # One more line is drawn while autoplay is on: the lines under it move.
+    off = pygame.Surface((1280, 800))
+    scr.stats_panel.render(off, party, rect=pygame.Rect(900, 0, 380, 800), autoplay=True, manager=None)
+    assert pygame.image.tobytes(shots[1], "RGB") != pygame.image.tobytes(off, "RGB")

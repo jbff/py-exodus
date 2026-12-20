@@ -359,7 +359,7 @@ class PartyPanel:
     def render(self, surface, party, rect, *, autoplay=False, auto_combat=False,
                step_interval=None, location_text=None, goal=None, sky=None,
                subgoal=None, scale=None, spread=None, one_goal=False,
-               show_active=False) -> int:
+               show_active=False, mode=None) -> int:
         """Draw the panel; returns the y below its last block. ``goal`` is
         the planner's goal (shown as the next goal while autoplay is off),
         ``subgoal`` autoplay's (autoplay.subgoal.Subgoal), ``one_goal``
@@ -396,7 +396,7 @@ class PartyPanel:
         # Autoplay: on or off, the goal, what it does now, the trip's route
         y = self._section(surface, inner, y, None, f_small, lambda fl: self._autoplay(
             fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
-            goal, subgoal, one_goal), line_h)
+            goal, subgoal, one_goal, mode), line_h)
         return y - self._px(6, 3) - spread
 
     # -- pieces ---------------------------------------------------------
@@ -620,18 +620,20 @@ class PartyPanel:
     AUTOPLAY_ROWS = 5
 
     def _autoplay(self, fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
-                  goal, subgoal, one_goal=False):
+                  goal, subgoal, one_goal=False, mode=None):
         """Five rows, each one line (cut, never wrapped). Autoplay on: ON/OFF,
         the goal, the subgoal (what this step is for), its detail ("For:
         The Exotics", the tag dimmed) and a planned trip's route as chips
         with the current leg lit; "· 1 goal" after ON in F8's one-goal
-        mode. Off: ON/OFF, the goal autoplay would take up next, and the
+        mode, and which autoplay plays (``mode``: Walkthrough or Discovery). Off: ON/OFF, the goal autoplay would take up next, and the
         keys."""
         top = fl.y
         fl.text(f_body, "Autoplay", INK, tight=True)
         if autoplay:
             speed = f" ({step_interval:.2f}s)" if step_interval is not None else ""
-            fl.text(f_bold, f"ON{speed}", ON_GREEN, tight=one_goal)
+            fl.text(f_bold, f"ON{speed}", ON_GREEN, tight=bool(one_goal or mode))
+            if mode:
+                fl.text(f_body, f"· {mode}", ON_GREEN, tight=one_goal)
             if one_goal:
                 fl.text(f_body, "· 1 goal", GOLDEN)
         else:
