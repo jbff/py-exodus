@@ -16,7 +16,7 @@ from py_exodus.hands.fire import in_reach, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
-from py_exodus.hands.shops import hurt
+from py_exodus.hands.shops import hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
 
@@ -54,7 +54,7 @@ SPELLS = {
         Prayer(Spell.SANCTU_MANI, lambda m, percent: hurt(m, percent) * (m.max_hp - m.hp > SANCTU_HEAL[1])),
         Prayer(Spell.SANCTU, hurt),
     ),
-    "cured": (Prayer(Spell.ALCORT, lambda m, _: m.status == "poisoned"),),
+    "cured": (Prayer(Spell.ALCORT, poisoned),),
     "alive": (Prayer(Spell.SURMANDUM, lambda m, _: m.status == "dead"),),
     "opened": (CHEST_SPELL,),  # cast on no member: open_cast
 }
@@ -123,7 +123,7 @@ def _rest(order: Order, sight: Sight) -> Next:
         return Failed("no magic")  # not even after the longest rest
     if not all(m.food for m in living):
         return Failed("hungry")
-    if any(m.status == "poisoned" for m in living):
+    if any(poisoned(m) for m in living):
         return Failed("poisoned")
     return Do("space")
 
@@ -288,9 +288,12 @@ def opener_of(sight: Sight) -> int | None:
 
 def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Next:
     """One try at a chest: then it is done, whatever came of it, and the
-    planner looks again. Done too when there is no way to a chest in sight."""
+    planner looks again. Done too when there is no way to a chest in sight.
+    Below ground in the dark none can be seen, and it fails "dark"."""
     if order.memory.get("tries", {}).get(_OPEN):
         return Done()
+    if sight.place == "dungeon" and not sight.lit:
+        return Failed("dark")
     route = to_a_chest(sight, chart)
     if route is None:
         return Done()

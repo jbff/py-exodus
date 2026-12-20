@@ -58,7 +58,7 @@
 | The food gremlins take (100) | `world/dungeon.GREMLINS_TAKE` | world/dungeon, hands/levels (step_cost) |
 | "INVALID MOVE!", the game's line for a step it refuses, anywhere | `c64_text.INVALID_MOVE` | world/dungeon (NO_STEP, a step into a wall), combat/arena, screens/overworld, world/tile_effects; through NO_STEP hands/levels (a wrong map, put right) |
 | What the game says to K or D with no such ladder | `world/dungeon.NO_LADDER` | world/dungeon (its message), hands/levels (a wrong map, put right) |
-| How badly a member lacks health, by a percent wanted | `hands/shops.hurt` | hands/shops (the healer), hands/field_jobs (the spells), hands/dungeon_jobs (THIRST: who drinks at a fountain) |
+| How badly a member lacks health, by a percent wanted; and whether a member is poisoned | `hands/shops.hurt`, `poisoned`, by need in `hands/shops.LACKS` | hands/shops (the healer), hands/field_jobs (the spells, the rest), hands/dungeon_jobs (who drinks at a fountain) |
 | The line that tells what a dungeon square is: a trap, gremlins, a wind, a writing, the Time Lord, each kind of fountain | `world/dungeon.SAYS` | world/dungeon (its messages), hands/levels (the notes) |
 | The dungeon tiles that are gone for the visit once stood on; the ladders K and D take; the doorways, where no turn is made | `world/dungeon.ONCE_TILES`, `LADDERS_UP`, `LADDERS_DOWN`, `DOORWAY_TILES` | world/dungeon, hands/levels |
 | The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean from each living member, by the first member's chance to fail the dodge) |
@@ -68,7 +68,7 @@
 | What a strange wind costs a route: turns, once for each stretch of wind entered (8) | `hands/below.WIND` | hands/below |
 | The level K leaves a dungeon's top level for: Sosaria | `hands/below.ABOVE` | hands/below (the way out as a goal), hands/go |
 | The dungeon keys that step and those that take a ladder | `hands/levels.STEP_KEYS`, `LADDER_KEYS` | hands/levels (which square a refusal was about), hands/below (the route's steps) |
-| The turns taken in a dungeon visit (the dungeon clock): no rule of the game reads it; the hands' headway below ground does | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock), hands/go (the headway, and what is kept of a walk) |
+| The turns taken in a dungeon visit (the dungeon clock): no rule of the game reads it; the hands' headway below ground does | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock), hands/go (the headway) |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | quest/fill (the "ground" spots every game's book begins with, one a circuit at its first waypoint, and so the planner, which picks one), hands/field_jobs (the hunt walks the one its spot names), examples/monster_heat (its table) |

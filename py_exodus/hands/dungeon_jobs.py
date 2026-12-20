@@ -13,16 +13,13 @@ from itertools import product
 from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import BESIDE, Chart
-from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.eyes import Sight
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
-from py_exodus.hands.shops import hurt
+from py_exodus.hands.shops import LACKS
 from py_exodus.world.dungeon import FOUNTAIN_TILES, LADDERS_DOWN, MARK_TILES, ROD_HURT
 from py_exodus.world.map import DungeonMap, DungeonTile
 
-#: By need: how badly a member lacks what the order's fountain gives, with
-#: the order's amount; 0: not at all.
-THIRST: dict[str, Callable[[Member, int], float]] = {"hp": hurt, "cured": lambda m, _: m.status == "poisoned"}
 #: What an exploration stands on, to learn what it is.
 _TO_TRY = FOUNTAIN_TILES | MARK_TILES | {DungeonTile.CHEST}
 
@@ -59,25 +56,29 @@ def _holder(sight: Sight, things: str) -> int | None:
 
 
 def touch(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Every living member has the Mark the order is for, from the rod on
-    ``order.spot``: one member a command, and none whom the rod would kill.
-    Whether to heal them first is the planner's."""
-    mark = order.need.removeprefix("mark:")
+    """Every living member has the Mark the order's need names after its
+    colon ("mark:kings"), from the rod on ``order.spot``: one member a
+    command, and none whom the rod would kill. With only such members left
+    it has failed, wherever the party is. Whether to heal them first is
+    the planner's."""
+    mark = order.need.rpartition(":")[2]
     unmarked = [i for i, m in sight.living.items() if mark not in m.marks]
-    way = _to_spot(order, sight, chart, MARK_TILES) if unmarked else Done()
-    if way:
-        return way
+    if not unmarked:
+        return Done()
     who = next((i for i in unmarked if sight.living[i].hp > ROD_HURT), None)
-    return attempt(order, Do("space", (("rod:member", str(who)),), f"touch for {who}")) if who else Failed("too hurt")
+    if who is None:
+        return Failed("too hurt")
+    way = _to_spot(order, sight, chart, MARK_TILES)
+    return way or attempt(order, Do("space", (("rod:member", str(who)),), f"touch for {who}"))
 
 
 def drink(order: Order, sight: Sight, chart: Chart) -> Next:
     """Nobody living lacks what the order is for: health up to its amount,
     or being rid of poison. On the fountain of ``order.spot`` everyone who
     lacks it drinks, in one command; the game asks again after each."""
-    if order.need not in THIRST:
+    if order.need not in LACKS:
         return Failed("not built")
-    thirsty = [i for i, m in sight.living.items() if THIRST[order.need](m, order.amount)]
+    thirsty = [i for i, m in sight.living.items() if LACKS[order.need](m, order.amount)]
     way = _to_spot(order, sight, chart, FOUNTAIN_TILES) if thirsty else Done()
     return way or attempt(order, Do("space", tuple(("fountain:member", str(i)) for i in thirsty), "drink"))
 

@@ -35,7 +35,6 @@ if TYPE_CHECKING:
     from py_exodus.world.map import ConflictMap
 
 
-
 #: The Castle of Death. Creature attacks auto-hit non-EXOTIC defenders there
 #: and non-EXOTIC player attacks always miss.
 EXODUS_MAP_ID = MAP_NAME_TO_ID["EXODUS"]

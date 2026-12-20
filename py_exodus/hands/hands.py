@@ -120,7 +120,7 @@ class Hands:
     def _do(self, order: Order, part: Next, sight: Sight) -> Answer:
         """The first or next key of a part."""
         if isinstance(part, Walk):
-            part = self._walk(order, part, sight)
+            part = self._walk(part, sight)
         else:
             self._trip = None  # any has got there
         if isinstance(part, Do):
@@ -128,22 +128,14 @@ class Hands:
             return self._carry_on(order, self._command, sight)
         return part
 
-    def _walk(self, order: Order, part: Walk, sight: Sight) -> Answer | Do:
+    def _walk(self, part: Walk, sight: Sight) -> Answer | Do:
         """The same trip goes on after a door is unlocked, or is not; a walk
-        with another ``trip`` is a new one. Below ground the walk is kept in
-        the order's memory, and one left for another order in the same
-        visit (the dark, a chest) is taken up where it was."""
-        deep = self._chart.levels.holds(part.map_id)
+        with another ``trip`` is a new one."""
         if (part.map_id, part.trip) != self._trip or self._go is None:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
-            kept = order.memory.get("walk")
-            if deep and kept and kept["trip"] == list(self._trip):
-                self._go.take_up(kept, sight, self._chart.levels)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey = part.off, part.wary, part.prey
         answer = self._go.step(sight, self._chart)
-        if deep:
-            order.memory["walk"] = {"trip": list(self._trip), **self._go.kept(sight.clock)}
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
 
@@ -152,5 +144,4 @@ class Hands:
         if sight.map_id != self._map_id:
             self._chart.enter(sight.map_id)
             self._map_id = sight.map_id
-            self._order.memory.pop("walk", None)  # a walk below ground was another visit's
         self._chart.note(sight, self._key)

@@ -76,18 +76,28 @@ class Service:
     lack: Callable[[Member, int], float]
 
 
+def poisoned(m: Member, _: int = 0) -> bool:
+    return m.status == "poisoned"
+
+
 def hurt(m: Member, percent: int) -> float:
     """The share of hit points gone; 0 for one who has enough."""
-    enough = percent - POISON * (m.status == "poisoned")
+    enough = percent - POISON * poisoned(m)
     return (1 - m.hp / m.max_hp) * (m.alive and 100 * m.hp < enough * m.max_hp)
+
+
+#: By need: how badly a member lacks it, with the order's amount; 0: not at
+#: all. For "hp" the amount is the percentage wanted. The healer, the
+#: spells and the fountains all ask it here.
+LACKS: dict[str, Callable[[Member, int], float]] = {"hp": hurt, "cured": poisoned}
 
 
 #: By shop and need. For "hp" the amount is the percentage wanted. The
 #: prices are the game's.
 _PRICE = healer_prices()
 SERVICES = {
-    ("healer", "cured"): (Service("1", _PRICE[CURE], lambda m, _: m.status == "poisoned"),),
-    ("healer", "hp"): (Service("2", _PRICE[HEAL], hurt),),
+    ("healer", "cured"): (Service("1", _PRICE[CURE], LACKS["cured"]),),
+    ("healer", "hp"): (Service("2", _PRICE[HEAL], LACKS["hp"]),),
     ("healer", "alive"): (
         Service("3", _PRICE[RAISE], lambda m, _: m.status == "dead"),
         Service("4", _PRICE[RECALL], lambda m, _: m.status == "ashes"),

@@ -13,9 +13,8 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import CHEST_SPELL
 from py_exodus.hands.go import KEYS, NO_HEADWAY
 from py_exodus.hands.hands import Hands
-from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.levels import Levels
-from py_exodus.hands.order import Order, Walk
+from py_exodus.hands.order import Order
 from py_exodus.quest.view import Spot
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.world.dungeon import DOORWAY_TILES, FOUNTAIN_TILES, ROD_HURT, SAYS, drawn_as
@@ -174,6 +173,10 @@ def test_touch_too_hurt(play, chart):
     assert end == Failed("too hurt") and keys == ["up", "escape", "space", "1", "space", "3", "space", "4"]
     assert marks(play) == [["kings"], [], ["kings"], ["kings"]]
     assert play.party.members[1].hp == ROD_HURT
+    # From afar too, once only such members are unmarked: no walk to the rod first.
+    stand(play, (1, 1, 0))
+    assert run(play, given(chart, Order("touch", "mark:kings", ROD))) == (Failed("too hurt"), [])
+    play.party.members[1].hp += 1
     # A square that holds no rod, as far as is known: nothing is pressed.
     assert run(play, given(chart, Order("touch", "mark:kings", Spot(PERINIAN, 14, 11, 0)))) == (Failed("not there"), [])
 
@@ -231,21 +234,24 @@ def test_raid_stands_on_each_chest_square_then_out(play, chart):
     assert all(at[2] == 0 for at in order.memory["stood"])  # no deeper than the order's depth
 
 
-def test_raid_a_chest_then_a_farther_chest(play, chart, monkeypatch):
-    """One Go, two goals in a row with no command between: the second,
-    farther than the headway is long, is a new walk."""
-    near, far = ROD[1:], HEALS[1:]
-
-    def two(order, sight, chart):
-        here = sight.x, sight.y, sight.level
-        order.memory["got"] = order.memory.get("got") or here == near
-        return Done() if here == far else Walk(PERINIAN, (far if order.memory["got"] else near,))
-
-    monkeypatch.setitem(JOBS, "two", two)
+def test_raid_a_chest_then_a_farther_chest(play, chart):
+    """The raid's goals come one after another under one Go, no command
+    between: each is a walk of its own. After the first chest the party
+    walks longer than the headway lasts without ever getting nearer than
+    that walk got, and it does not fail."""
     stand(play, (1, 1, 0))
-    assert below.find(chart.levels, PERINIAN, (*near, "south"), [far], ()).steps > NO_HEADWAY
-    end, keys = run(play, given(chart, Order("two", "", None)), quiet(play))
-    assert end == Done() and at(play) == (PERINIAN, *far)
+    order = Order("raid", "gold", DOOR, depth=1)
+    hands, firsts = given(chart, order), []
+
+    def before(n):
+        quiet(play)(n)
+        firsts.append(order.memory.get("to"))
+
+    end, keys = run(play, hands, before)
+    assert end == Done() and look(play.sm).place == "surface"
+    goals = [to for i, to in enumerate(firsts) if to and to != firsts[i - 1]]
+    assert goals == [[5, 5, 0], [15, 14, 0], [14, 15, 0], [9, 9, 0]]
+    assert len(keys) - firsts.index([15, 14, 0]) > 2 * NO_HEADWAY
 
 
 def test_raid_cut_short_starts_fresh_at_the_door(play, chart):
@@ -260,7 +266,7 @@ def test_raid_cut_short_starts_fresh_at_the_door(play, chart):
     assert run(play, hands, quiet(play))[0] == Done() and look(play.sm).place == "surface"
     hands.give(order)
     end, keys = run(play, hands, quiet(play), upto=2)
-    assert keys[0] == "e" and order.memory["stood"] == [[1, 1, 0]] and order.memory["walk"]["fewest"] > 10
+    assert keys[0] == "e" and order.memory["stood"] == [[1, 1, 0]] and order.memory["to"] == [5, 5, 0]
     end, keys = run(play, hands, quiet(play))
     assert end == Done() and look(play.sm).place == "surface"
     assert sorted(at for at in order.memory["stood"] if at in CHESTS) == CHESTS
@@ -372,29 +378,6 @@ def test_an_outside_order_walks_out_first(play, chart):
     assert look(play.sm).place == "surface" and "space" not in keys and keys[-1] in KEYS.values()
 
 
-def test_a_walk_left_for_a_torch_is_taken_up_where_it_was(play, chart):
-    """Another order in the same visit, and the first again: its walk goes
-    on with the route and the headway it had. Something puts the party
-    back before every key, so the headway runs out: a turn to light a torch
-    in the middle takes none of it."""
-    screen = stand(play, (3, 3, 0))
-    play.party.members[0].torches = 1
-
-    def back(n):
-        screen.state.x, screen.state.y = 3, 3
-
-    order = Order("touch", "mark:kings", ROD)
-    hands = given(chart, order)
-    end, keys = run(play, hands, back, upto=20)
-    kept = dict(order.memory["walk"])
-    hands.give(Order("ignite", "", None))
-    assert run(play, hands, back) == (Done(), ["i", "1"])
-    hands.give(order)
-    end, more = run(play, hands, back)
-    assert end == Failed("no headway") and len(keys + more) == NO_HEADWAY and set(keys + more) == {"up"}
-    assert order.memory["walk"]["route"] == kept["route"] and order.memory["walk"]["fewest"] == kept["fewest"]
-
-
 # --- a chest underfoot ---------------------------------------------------------
 
 
@@ -402,7 +385,7 @@ def test_a_walk_left_for_a_torch_is_taken_up_where_it_was(play, chart):
 def test_the_chest_underfoot_is_opened(play, chart, does, first):
     """Below ground the chest in reach is the one seen under the party: one try."""
     screen = stand(play, (5, 5, 0))
-    assert run(play, given(chart, Order(does, "opened", None)), quiet(play)) == (Done(), [])  # dark: none is seen
+    assert run(play, given(chart, Order(does, "opened", None)), quiet(play)) == (Failed("dark"), [])  # none is seen
     light(play)
     random.seed(3)  # the spell works three times in four
     gold = sum(m.gold for m in play.party.members)

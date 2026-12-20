@@ -51,6 +51,7 @@ class Failed:
       "no torch"      nobody holds one to light
       "no gem"        nobody holds one to peer at
       "too hurt"      only members the rod would kill are left to touch it
+      "dark"          below ground with no light, a chest underfoot can't be seen
       "not built"     the hands can't do this yet
     The whole order:
       "stopped"       by whoever gave it

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from collections.abc import Collection, Set
 from functools import partial
-from typing import Any
 
 from py_exodus.hands import below
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
@@ -51,9 +50,7 @@ class Go:
     (square, level and facing), a key each; nobody stands in the way, so it
     never waits; and its headway is read on the dungeon's clock, which a
     fight does not move. It never lights a torch: it walks as well in the
-    dark. A goal there that is another than the route led to is a new walk.
-    A walk left for another order can be taken up where it was (``kept``,
-    ``take_up``)."""
+    dark. A goal there that is another than the route led to is a new walk."""
 
     def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
         self.goals = goals
@@ -111,7 +108,9 @@ class Go:
         on it, or has not moved (a fight): it is taken anew when its next
         key is not one the game would take, by what is known now. A route
         that ends on no goal was to another: this is a new walk, with its
-        own headway."""
+        own headway. So whoever sends it must hold a goal steady until the
+        party stands on it, as every job below ground does: goals that
+        changed at every step would never run out of headway."""
         if sight.map_id != self._map_id:
             # The last key was K on the way out, and it took the party out.
             out = len(self._route) == 1 and self._route[0][2] == below.ABOVE
@@ -131,21 +130,6 @@ class Go:
         if not self._headway(sight.clock):
             return Failed("no headway")
         return Press(below.key(levels, self._map_id, here, self._route[0]))
-
-    def kept(self, clock: int) -> dict[str, Any]:
-        """The walk below ground as plain data: its route, and its headway
-        as the turns since it last got closer, the key it presses now
-        counted: a key is a turn there."""
-        waited = clock - self._since + 1
-        return {"route": [list(to) for to in self._route], "fewest": self._fewest, "waited": waited}
-
-    def take_up(self, kept: dict[str, Any], sight: Sight, levels: Levels) -> None:
-        """Go on with a walk that was left (``kept``), if the party stands
-        on its route still, or before its next key."""
-        route = tuple((x, y, z, facing) for x, y, z, facing in kept["route"])
-        here = sight.x, sight.y, sight.level, sight.facing
-        if route and (here in route or below.key(levels, self._map_id, here, route[0])):
-            self._route, self._fewest, self._since = route, kept["fewest"], sight.clock - kept["waited"]
 
     def _meet(self, turn: int) -> Press | Failed:
         self._route = ()

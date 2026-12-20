@@ -285,13 +285,9 @@ As built (stage 4b, Task 5, `hands/dungeon_jobs.py`):
   With none left the goal is the way out, and the order is done once outside. Found
   outside before that, the visit was cut short: the memory is dropped and the next
   visit begins at the door.
-- **The walk's memory** (`walk` in the order's memory, written by the hands): the
-  route and the headway, as the turns since the party last got closer. An order given
-  again in the same visit goes on with both if the party stands on that route still,
-  or before its next key; the turns another order took are not counted. It is dropped
-  when the party arrives on another map.
 - **A new goal is a new walk:** when the route Go holds ends on no goal of the walk,
-  its headway starts again.
+  its headway starts again. Whoever sends a walk holds its goal steady until the
+  party stands on it.
 - **What an exploration does to see:** the lit view shows ahead and to both sides. On
   a square with a neighbour not known (it is behind the party) it turns once; in a
   doorway, where no turn is made, it steps back onto it. It also walks to the foot of
@@ -299,6 +295,9 @@ As built (stage 4b, Task 5, `hands/dungeon_jobs.py`):
   light is the planner's.
 - **"not there"** is said from the map in the head: the order's square is known and
   holds no rod, or no fountain. A square not known is walked to and asked.
+- **`touch` fails "too hurt" before any walk** when only members the rod would kill
+  lack the Mark. **The chest jobs fail "dark"** below ground with no light: the chest
+  underfoot cannot be seen.
 - **A drink that changes nobody** counts as a try; after the two tries it is "refused".
 
 ## 8. The planner's ways, and the orders
@@ -603,5 +602,5 @@ The document's own picks on its open questions are accepted (the planner lights 
 2. **When stage 4b is done.** All 24 dungeon-day trials end as written; then 100 real games from a new party in which parties take the Mark of Kings and raid. A drop is traced, never chased (user rule).
 3. **A failure inside a dungeon.** The planner chooses next as anywhere else; any order whose place is outside the dungeon begins by walking out, as an order for another place begins by leaving a town.
 4. **The trap's cost.** HP is turned into steps by the same rate `fire.SHOT_COST` uses: one exchange rate, one home.
-5. **An interruption inside one visit** (the dark, a chest) keeps the walk's route and headway in the order's memory; it is taken up where it was.
+5. **An interruption inside one visit** (the dark, a chest): withdrawn by the controller, 2026-12-20. The walk's route and headway are not kept: an order taken up again walks again, a new walk. A memory kept so that another order cannot reset the walk's patience would be a patch between two parts. What a raid and an exploration keep is their own goal memory: the squares stood on.
 6. **Stage 4b's touches.** The Mark of Kings only; Fire, Force and Snake come with later stages.
