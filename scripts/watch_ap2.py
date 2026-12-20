@@ -63,7 +63,7 @@ from py_exodus.quest.view import WHO_SLACK  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
 
-from ap2_records import Deaths, Outings  # noqa: E402
+from ap2_records import Deaths, Outings, Visits  # noqa: E402
 
 FRAME = 1 / 60
 TURNS = 40_000  # a game's most
@@ -88,6 +88,7 @@ class Game:
     dead: list[dict] = field(default_factory=list)  # each death as it stood (Deaths.detail)
     choices: list[Choice] = field(default_factory=list)
     outings: list[dict] = field(default_factory=list)  # what each errand did to the party (Outings)
+    visits: list[dict] = field(default_factory=list)  # each visit to a dungeon (Visits)
     state: str = ""  # the party at the end, as the terminal shows it
     secs: float = 0.0
 
@@ -102,6 +103,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     player = Player(assets, everything())
     game, began = Game(seed), time.monotonic()
     said, still, deaths, outings = 0, 0, Deaths(party, player), Outings(party, player)
+    visits = Visits(party, player)
     say(f"seed {seed}: to level {args.level}, at most {args.turns:,} turns")
     while True:
         answer = player.step(sm)
@@ -110,6 +112,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
         outings.look()
         sm.autoplay_goal, sm.autoplay_subgoal = player.why(), SimpleNamespace(rows=player.said())
         game.keys += (pressed := isinstance(answer, Press))
+        visits.look(sm, game.keys)
         still = 0 if pressed else still + 1
         for c in player.choices[said:]:
             outings.ended(c)
@@ -129,7 +132,8 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
             break
     game.turns, game.gold, game.deaths, game.dead = party.moves, party.gold, deaths.causes, deaths.details
     outings.over()
-    game.outings = outings.done
+    visits.over(game.keys)
+    game.outings, game.visits = outings.done, visits.done
     game.levels = "/".join("dead" if m.is_disabled() else str(m.level) for m in party.members)
     game.choices, game.state = list(player.choices), watch_hands._state(party)
     game.secs = time.monotonic() - began

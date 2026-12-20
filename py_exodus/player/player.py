@@ -19,7 +19,7 @@ Each order that ends is written down as a ``Choice``.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields
 from functools import partial
 from typing import Any
 
@@ -36,7 +36,7 @@ from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
-from py_exodus.quest.view import Spot, View, measure, no_trips
+from py_exodus.quest.view import Spot, View, measure
 
 
 @dataclass(frozen=True)
@@ -222,12 +222,11 @@ def _numbers(v: View) -> dict:
     is no part of it: that is asked for, not held."""
 
     def plain(x: Any) -> Any:
-        return sorted(x) if isinstance(x, frozenset) else x
+        return sorted(x) if isinstance(x, frozenset) else dict(x) if isinstance(x, dict) else x
 
-    d = asdict(replace(v, trips=no_trips))
-    del d["trips"]
-    d["members"] = [{k: plain(x) for k, x in m.items()} for m in d["members"]]
-    return {k: list(x) if k == "at" else plain(x) for k, x in d.items()}
+    d = {f.name: plain(getattr(v, f.name)) for f in fields(v) if f.name != "trips"}
+    d["members"] = [{k: plain(x) for k, x in asdict(m).items()} for m in v.members]
+    return {**d, "at": list(v.at)}
 
 
 _WHERE = ("at", "signals", "tolls")

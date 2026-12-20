@@ -22,6 +22,13 @@ run saved) and prints two things:
   gold over all their steps) and ``done`` the median steps of those done.
   An errand an emergency broke into counts what happened while its order
   was the one being done, up to the worst.
+
+With ``--level 6`` the games go on past the Mark of Kings, and a third thing
+is printed, the rows of the trips below ground (``BELOW`` in
+``scripts/quest_costs.py``), by level band: a visit to a dungeon, from going
+in to coming out, under the Mark's errand or a raid's (the median keys and
+changes, as the table counts a raid); and the own keys of lighting a
+torch, leaving, and a walk to a fountain, the walk there taken off.
 """
 from __future__ import annotations
 
@@ -106,6 +113,52 @@ def outings(games: list) -> dict[str, list[dict]]:
     return by
 
 
+#: The cost keys of the trips below ground: those counted by the visit, and
+#: those by the errand's own keys.
+BY_VISIT = ("mark", "raid_short", "raid", "explore_dungeon")
+BY_ERRAND = ("light_torch", "leave", "fountain")
+
+
+def below(games: list) -> dict[str, dict]:
+    """The rows of the trips below ground, by cost key and level band."""
+    ways, costs = tree.load().ways, cost_table.load()
+    bands = json.loads(cost_table.DEFAULT_PATH.read_text(encoding="utf-8"))["bands"]
+    by: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    for g in games:
+        for v in g.visits:
+            key = next((ways[w].cost for w in v["ways"] if ways[w].cost in BY_VISIT), None)
+            if key:
+                by[key, v["level"]].append({**v, "steps": v["keys"]})
+        walked: dict[tuple, dict] = {}  # an errand given again inside the dungeon: its walk to the door
+        for o in g.outings:
+            if ways[o["way"]].cost not in BY_ERRAND:
+                continue
+            same = o["way"], o["spot"]
+            first = walked.pop(same, o)
+            keys = o["keys"] + (first["keys"] if first is not o else 0)
+            if o["result"] == "dropped: another place":
+                walked[same] = {**first, "keys": keys}
+            elif keys:
+                walk = costs.travel(Spot(*first["at"]), o["spot"]) if o["spot"] else 0
+                by[ways[o["way"]].cost, o["level"]].append({**o, "steps": max(1, keys - walk)})
+    rows: dict[str, dict] = defaultdict(dict)
+    for (key, level), os_ in sorted(by.items()):
+        band = bands[costs._band(level)]
+        rows[key].setdefault(band, []).extend(os_)
+    return {
+        key: {
+            band: {
+                "steps": _median([o["steps"] for o in os_]),
+                **{k: _median([o[k] for o in os_]) for k in ("gold", "food", "hp")},
+                "exp": _mean([o["exp"] for o in os_]), "poisoned": _per_1000([o["poisoned"] for o in os_]),
+                "died": _per_1000([o["died"] for o in os_]), "n": len(os_),
+            }
+            for band, os_ in in_band.items()
+        }
+        for key, in_band in rows.items()
+    }  # fmt: skip
+
+
 def _own(way: str, field: str) -> bool:
     """Whether the outing's change in ``field`` is its own. What a way pays
     at a counter, and what it buys there, the planner counts apart: the
@@ -137,6 +190,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seeds", type=watch_ap2.watch_hands._seeds, default=range(100))
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--level", type=int, help="play to this level (the Mark of Kings' level)")
     ap.add_argument("--save", type=Path, help="keep the games in this file")
     ap.add_argument("--load", type=Path, help="read the games from this file and play none")
     args = ap.parse_args()
@@ -144,7 +198,7 @@ def main() -> None:
         games = pickle.loads(args.load.read_bytes())
     else:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
-        game_args = watch_ap2.arguments(["--headless"])
+        game_args = watch_ap2.arguments(["--headless", *(["--level", str(args.level)] if args.level else [])])
         game_args.seeds = args.seeds  # more than one: each game plays without a word
         one = functools.partial(watch_ap2._headless, args=game_args)
         with multiprocessing.Pool(args.workers) as pool:
@@ -154,6 +208,8 @@ def main() -> None:
         print(watch_ap2.totals(games))
     print(deaths(games))
     print(json.dumps(rows(games), indent=1))
+    if any(g.visits for g in games):
+        print(json.dumps(below(games), indent=1))
 
 
 if __name__ == "__main__":

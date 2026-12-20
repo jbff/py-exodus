@@ -2,6 +2,8 @@
 after the other; and each of them alone, with trouble thrown in."""
 import importlib.util
 import random
+import re
+import sys
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,7 +11,7 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
-from py_exodus.hands import hands
+from py_exodus.hands import hands, jobs
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -183,3 +185,65 @@ def test_a_shorter_delay_shows_fewer_pictures_between_keys():
     assert script.frames_per_picture(0.02) == 2
     assert script.frames_per_picture(0.01) == 5
     assert script.frames_per_picture(0) == 8
+
+
+# --- the dungeon day (scripts/watch_dungeon.py) --------------------------------
+
+SCRIPTS = SCRIPT.parent
+DESIGN = SCRIPTS.parent / "docs" / "superpowers" / "specs" / "2026-12-20-ap2-dungeon-hands-design.md"
+
+
+def _script(name):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # its dataclasses look their module up
+    spec.loader.exec_module(module)
+    return module
+
+
+dungeon = _script("watch_dungeon")
+TRIALS = dungeon.TRIALS
+
+
+def design_rows():
+    """Section 9's table: each row's number and its order's jobs."""
+    text = DESIGN.read_text(encoding="utf-8")
+    table = text[text.index("## 9. The dungeon day") : text.index("## 10.")]
+    rows = re.findall(r"^\| (\d+) \| (.*?) \| (.*?) \| (.*?) \|$", table, re.M)
+    return [(int(n), re.findall(r"`(\w+)`", order)) for n, _, order, _ in rows]
+
+
+def test_the_days_trials_are_the_designs():
+    """As many, by the same numbers, each with its row's order (the last has none)."""
+    rows = design_rows()
+    assert len(rows) == len(TRIALS) == 24 and [n for n, _ in rows] == [t.n for t in TRIALS] == list(range(1, 25))
+    for (n, named), trial in zip(rows, TRIALS):
+        assert trial.does in named or (not named and not trial.does), n
+        assert trial.does in jobs.JOBS or trial is TRIALS[-1]
+    assert TRIALS[-1].play is None and all(t.play for t in TRIALS[:-1])
+
+
+@pytest.mark.parametrize("trial", TRIALS[:-1], ids=lambda t: f"{t.n}-{t.does}")
+def test_a_trial_ends_as_its_row_says(assets, trial):
+    result = dungeon.play(trial, dungeon.Day(0, assets, lambda sm, pressed: None))
+    assert not result.wrong, dungeon.line(result)
+    assert dungeon.TO not in jobs.JOBS  # the walk to the start is no job of the hands
+
+
+def test_with_fights_thrown_in_every_trial_still_ends(assets):
+    """Trial 24: done, or failed with one of the hands' own reasons; and fights were fought."""
+    (result,) = dungeon.the_day([24], 0, assets, lambda sm, pressed: None)
+    assert not result.wrong, dungeon.line(result)
+    assert sum(int(n) for n in re.findall(r"\((\d+) fights\)", result.got)) > 20
+    assert {"over", "no torch", "too hurt", "dark", "strange wind"} <= dungeon.REASONS
+    assert not any("<" in why or "no end" in why for why in dungeon.REASONS)
+
+
+def test_the_dungeon_day_is_the_seeds(assets):
+    """The same seed gives the same fights and the same keys."""
+    raid = next(t for t in TRIALS if t.does == "raid")
+    days = [dungeon.Day(3, assets, lambda sm, pressed: None, thrown=True) for _ in range(2)]
+    for day in days:
+        raid.play(day)
+    first, again = ([(g.ends, [(s.x, s.y, s.level) for s in g.sights], g.fights) for g in day.games] for day in days)
+    assert first == again and first[0][2] > 0

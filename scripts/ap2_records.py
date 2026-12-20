@@ -1,5 +1,6 @@
 """What watch_ap2.py records of a game as it is played: what killed each
-member who died, and what each errand did to the party."""
+member who died, what each errand did to the party, and each visit to a
+dungeon."""
 from __future__ import annotations
 
 from typing import Any
@@ -108,15 +109,7 @@ class Outings:
         self._now: tuple[Any, dict] | None = None  # the order being done, and the party as it took over
 
     def _party(self) -> dict:
-        members = self.party.members
-        living = sorted(m.level for m in members if not m.is_disabled()) or [1]
-        return {
-            "turn": self.party.moves, "gold": self.party.gold, "food": sum(m.food for m in members),
-            "hp": [0 if m.is_disabled() else m.hp for m in members], "max": [m.max_hp for m in members],
-            "exp": [m.exp for m in members], "alive": [not m.is_disabled() for m in members],
-            "poisoned": [m.status.name == "POISONED" for m in members],
-            "level": living[min(1, len(living) - 1)],  # as the cost table counts it
-        }
+        return _party(self.party)
 
     def look(self) -> None:
         """At every frame: the worst the errand being done has come to."""
@@ -165,6 +158,51 @@ class Outings:
         hurt = int(r.pop("set_out") > self.player.planner.tree.near_death >= r.pop("least"))
         self.done.append({**r, "way": out.errand.way, "spot": out.errand.spot, "at": out.view["at"],
                           "result": result, "keys": keys, "hurt": hurt})
+
+
+class Visits:
+    """Each visit to a dungeon, from going in to coming out, as the cost
+    table counts a raid and a Mark trip (scripts/quest_costs.py): the ways
+    the planner had on as the party went in, the keys pressed inside, and
+    what the visit did to the party. One the game ends in is kept too."""
+
+    def __init__(self, party: Any, player: Any) -> None:
+        self.party, self.player, self.done = party, player, []
+        self._in: tuple[dict, int, dict] | None = None  # the visit, the keys as it began, the party then
+
+    def look(self, sm: Any, keys: int) -> None:
+        inside = next((s for s in sm.screen_stack if isinstance(s, DungeonScreen)), None)
+        if inside is not None and self._in is None:
+            ways = [e.way for e in self.player.planner.errands]
+            self._in = {"map": inside.map_id, "ways": ways}, keys, _party(self.party)
+        elif inside is None and self._in is not None:
+            self.over(keys)
+
+    def over(self, keys: int) -> None:
+        if self._in is None:
+            return
+        visit, began, s = self._in
+        e, self._in = _party(self.party), None
+        alive = s["alive"]
+        self.done.append({
+            **visit, "level": s["level"], "keys": keys - began, "gold": e["gold"] - s["gold"],
+            "food": e["food"] - s["food"], "hp": sum(e["hp"]) - sum(s["hp"]),
+            "exp": sum(b - a for a, b, live in zip(s["exp"], e["exp"], alive) if live) / max(1, sum(alive)),
+            "poisoned": int(any(b and not a for a, b in zip(s["poisoned"], e["poisoned"]))),
+            "died": int(any(a and not b for a, b in zip(alive, e["alive"]))),
+        })  # fmt: skip
+
+
+def _party(party: Any) -> dict:
+    members = party.members
+    living = sorted(m.level for m in members if not m.is_disabled()) or [1]
+    return {
+        "turn": party.moves, "gold": party.gold, "food": sum(m.food for m in members),
+        "hp": [0 if m.is_disabled() else m.hp for m in members], "max": [m.max_hp for m in members],
+        "exp": [m.exp for m in members], "alive": [not m.is_disabled() for m in members],
+        "poisoned": [m.status.name == "POISONED" for m in members],
+        "level": living[min(1, len(living) - 1)],  # as the cost table counts it
+    }
 
 
 def _least(p: dict) -> int:

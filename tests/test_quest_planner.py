@@ -17,7 +17,7 @@ from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.planner import ASIDE_GOLD, BUDGET_LEAST, Errand, Planner
+from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_TIMES, BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall, unmet
 from py_exodus.world.grounds import circuits
@@ -243,13 +243,13 @@ def test_a_waiting_errands_gold_is_not_spent_by_another(t, c, full):
 
 
 def test_much_gold_is_raided_for_and_a_little_hunted(p, full):
-    """One raid, a short one, brings 1,072 at level 6 and one hunt 63."""
+    """One raid, a short one, brings 288 at level 6 and one hunt 63."""
     v = everyone(seafarer(torches=10), level=6)
     e = p.now(v, full)
     assert (ways(p), e.amount) == (["ambrosia_stats", "raid_short"], 4500)
     assert e.budget == max(200, 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("raid_short", 6)))  # one outing's
     p.errands.clear()
-    assert p.now(replace(v, gold=4400), full).way == "hunt" and ways(p) == ["ambrosia_stats", "hunt"]
+    assert p.now(replace(v, gold=4440), full).way == "hunt" and ways(p) == ["ambrosia_stats", "hunt"]
 
 
 def test_gold_is_spent_to_earn_more(t, c, full):
@@ -568,7 +568,7 @@ def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     p = Planner(t, c)
     v = replace(v, at=Spot(0, 45, 18), ship=True)
     v = everyone(v, exotics=True, max_hp=2500, hp=2500)
-    assert p.now(v, book) and "raid_short" in ways(p)
+    assert p.now(v, book) and ways(p)[1] in ("raid", "raid_short") and "hunt" not in ways(p)
 
 
 def grocers_extra(p, v, book):
@@ -859,8 +859,10 @@ def hurt_by_a_fountain():
 
 
 def test_a_failed_way_is_set_aside_until_something_changes(t, c):
-    """Ten times the estimate: the fountain is 4 steps off, and takes 12."""
+    """Ten times the estimate: the fountain is 4 steps off, and takes what
+    the cost table says a fountain takes."""
     v = hurt_by_a_fountain()
+    aside = ASIDE_TIMES * (4 + c.do("fountain", v.members[0].level))
 
     def after(view=v, steps=0, learned=None):
         """The choice after the fountain has failed and then this."""
@@ -876,8 +878,8 @@ def test_a_failed_way_is_set_aside_until_something_changes(t, c):
         return p.now(view, book).way
 
     assert after() == "rest_heal"
-    assert after(steps=159) == "rest_heal"
-    assert after(steps=160) == "fountain"
+    assert after(steps=aside - 1) == "rest_heal"
+    assert after(steps=aside) == "fountain"
     assert after(learned=Spot(0, 1, 1)) == "fountain"
     assert after(replace(v, gold=499)) == "pay_heal"
     assert after(replace(v, gold=500)) == "fountain"
@@ -963,8 +965,9 @@ def test_an_errand_over_its_budget_fails(p, full):
     assert later is not e and (later.way, later.spot) != (e.way, e.spot)
 
 
-def test_a_small_errand_has_two_hundred_steps(p, full):
-    assert p.now(hurt_by_a_fountain(), full).budget == BUDGET_LEAST
+def test_a_small_errand_has_two_hundred_steps(t, c, full):
+    e = Planner(t, costing(c, fountain=12)).now(hurt_by_a_fountain(), full)
+    assert (e.way, e.steps, e.budget) == ("fountain", 16, BUDGET_LEAST)
 
 
 def test_a_waiting_errand_whose_way_has_closed_fails(t, c, full):
@@ -1439,12 +1442,12 @@ def test_the_planner_says_how_much_food_the_grocer_sells(p, full, gold, dead, am
 
 def test_a_reserved_errand_keeps_its_gold_through_a_food_pack(p, full):
     """The stats at Ambrosia wait for 4,740 gold, and a raid will earn it:
-    the raid's food is bought to its bar, the food for the trip (38), and no
+    the raid's food is bought to its bar, the food for the trip (39), and no
     further, though the 100 gold in hand would stock each to 57."""
     v = seafarer(gold=100, food=(36,) * 4)
     p.now(v, full)
-    assert ways(p) == ["ambrosia_stats", "raid_short", "grocer"] and p.errands[0].reserved > 4500
-    assert (p.errands[-1].amount, p.errands[-1].out) == (38, True)
+    assert ways(p) == ["ambrosia_stats", "raid", "grocer"] and p.errands[0].reserved > 4500
+    assert (p.errands[-1].amount, p.errands[-1].out) == (39, True)
 
 
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):

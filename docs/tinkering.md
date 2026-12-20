@@ -317,10 +317,12 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `autoplay_atlas.py` | Summarizes a folder of traces | |
 | `quest_paper.py` | Plays Autoplay 2.0 on paper, where no key is pressed: one game, or the totals of many | |
 | `watch_hands.py` | Watches Autoplay 2.0's hands press the keys in the real game: a party walks to Lord British and is raised. `--day` sends it shopping and to the healer instead, `--door` to a grocer behind a locked door. `--seeds 0-99 --headless` plays many | |
+| `watch_dungeon.py` | The dungeon day: the 24 trials of the hands below ground (lighting a torch, the rod of Kings, fountains, a raid, chests, traps, gremlins, strange winds, a gem, exploring, leaving), each from a party walked to its start, and the last with fights thrown in. `--trial 4` shows one in the window, `--headless` plays the day and says which ended as written; `--raids 0-29` measures a short raid for the cost table instead | |
+| `dungeon_trials.py` | Not run on its own: the trials of `watch_dungeon.py` | |
 | `watch_ap2.py` | Watches Autoplay 2.0 play the opening of a real game: the planner chooses each errand and the hands carry it out, until the party reaches level 5 or dies. The panel's Goal says why, the terminal has a line an errand. `--level 2` makes it short; `--seeds 0-99 --headless --workers 8` plays many and prints the totals | |
-| `ap2_records.py` | Not run on its own: `watch_ap2.py`'s records of a game, each death as it stood and what each outing brought | |
-| `opening_figures.py` | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4 | |
-| `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games; `--apply` prints it with the opening's measured rows in, a record the planner does not use yet | Traces of whole games |
+| `ap2_records.py` | Not run on its own: `watch_ap2.py`'s records of a game: each death as it stood, what each outing brought, and each visit to a dungeon | |
+| `opening_figures.py` | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4; with `--level 6` also the rows of the trips below ground | |
+| `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games; `--apply` prints it with the opening's measured rows in, a record the planner does not use yet; `--below` prints it with the trips below ground as Autoplay 2.0 makes them, which needs no recording | Traces of whole games |
 | `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |
 | `reset_new_game.py` | **Deletes your saved game** and puts the standard party on the roster | |
 | `render_maps.py` | Draws every map as a PNG, into `maps_rendered/` | |

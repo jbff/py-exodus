@@ -76,7 +76,10 @@ class Levels:
         self._marks = ()  # the party may be another by now
 
     def anew(self) -> Levels:
-        """The levels as the next visit finds them, whatever this one changed."""
+        """The levels as the next visit finds them, whatever this one
+        changed. For reading only: it shares what is known (the tiles, the
+        plans, the words) with these levels, and a note written on it
+        would be written on both."""
         fresh = copy(self)
         fresh._visit = {}
         return fresh

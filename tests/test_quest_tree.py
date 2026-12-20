@@ -1,6 +1,5 @@
 """The quest tree file: what it holds, and what the loader refuses."""
 import json
-import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,8 +9,9 @@ from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
 from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Profession, Spell
 from py_exodus.entities.character import max_hp_at
-from py_exodus.quest import costs, fill, tree
+from py_exodus.quest import costs, fill, sim, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
+from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import Ask
 from py_exodus.entities.upkeep import (
     CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
@@ -263,8 +263,9 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     """Recorded (1,861 short raids): 19 food a member at most in 95 of 100,
     and 903 steps, which is four torches. The food is the food for the trip:
     what its steps eat, a dungeon's turns counting one in four, over the
-    line at which starving would call it off. That is within a few rations
-    of the 19 recorded, whatever the level."""
+    line at which starving would call it off. Autoplay 2.0's own short raid
+    is shorter (scripts/quest_costs.py, BELOW): its food is no more than the
+    19 recorded, and no less than the visit itself was seen to eat."""
     w, full = t.ways["raid_short"], t.ways["raid"]
     starving = next(e for e in t.emergencies if e.id == "starving")
     assert (w.does, w.cost, w.spot, w.yields) == ("raid", "raid_short", full.spot, full.yields)
@@ -275,7 +276,7 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     for level in (MARK_LEVEL, 12, TOP_LEVEL):
         walk, inside = 40, c.do("raid_short", level)  # a walk of 40 steps to the dungeon
         food = t.packed(TRIP_FOOD, walk, inside).at_least
-        assert food == starving.off.at_least + eaten(walk, inside) and 12 <= food - t.starving <= 19
+        assert food == starving.off.at_least + eaten(walk, inside) and -c.outcome("raid_short", level)["food"] // 4 <= food - t.starving <= 19
     assert {a.need for a in w.pack} == {a.need for a in full.pack}
 
 
@@ -946,16 +947,25 @@ def test_a_chest_brings_less_by_hand_than_by_the_spell():
 # --- the dungeon ways (stage 4b) -----------------------------------------------
 
 
-def test_top_levels_has_one_home(t):
+def test_top_levels_has_one_home(t, slip):
     """How many levels the top of a dungeon is: the tree's line. The short
-    raid and the exploration of the top carry it as their depth; the paper
-    game and the notebook's "unexplored" read it there, and name no figure."""
+    raid and the exploration of the top carry it as their depth, and the
+    paper game explores by it: with another figure on that one line, each
+    of them has the other figure."""
     assert t.top_levels == 3
     assert {i for i, w in t.ways.items() if w.depth is not None} == {"raid_short", "explore_dungeon"}
-    assert t.ways["raid_short"].depth == t.ways["explore_dungeon"].depth == t.top_levels
-    for module in ("sim", "book", "planner", "costs", "view"):
-        source = (ROOT / "py_exodus" / "quest" / f"{module}.py").read_text(encoding="utf-8")
-        assert not re.search(r"^TOP\b|top_levels\s*=\s*\d", source, re.M), module
+    other = slip(lambda d: d.update(top_levels=2))
+    for tree_ in (t, other):
+        assert tree_.ways["raid_short"].depth == tree_.ways["explore_dungeon"].depth == tree_.top_levels
+    assert other.top_levels == 2
+    game = sim.Game(0, False)
+    game.planner.tree = other
+    dungeon = game.book.spots("dungeon")[0]
+    for _ in range(other.top_levels):
+        game.at = dungeon
+        for _ in game._explore_dungeon(Errand("explore_dungeon", "learn", dungeon, 100, out=True)):
+            pass
+    assert {z for _, z in game._levels} == set(range(other.top_levels))  # the top looked over: two levels, not three
 
 
 @pytest.mark.parametrize("bad", [0, -1, "deep", 1.5])

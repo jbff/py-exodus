@@ -31,6 +31,7 @@ from py_exodus.ui.text_log import (
     get_hud_font,
 )
 from py_exodus.world.dungeon import (
+    ENTRY_FACING,
     DungeonCamera,
     DungeonEvent,
     DungeonEventType,
@@ -79,7 +80,7 @@ class DungeonScreen(BaseScreen):
         start_z: int = 0,
         # LairWare Enter (UltimaMain.c:1430-1433): level 1, (1, 1), heading
         # 1 (east).
-        start_dir: Direction = Direction.EAST,
+        start_dir: Direction = ENTRY_FACING,
         **kwargs: Any,
     ) -> None:
         super().__init__(return_screen=return_screen, **kwargs)

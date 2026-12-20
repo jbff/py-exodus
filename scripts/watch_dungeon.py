@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""Watch Autoplay 2.0's hands below ground: the dungeon day.
+
+    uv run python scripts/watch_dungeon.py --trial 4
+    uv run python scripts/watch_dungeon.py --headless
+    uv run python scripts/watch_dungeon.py --trial 24 --seed 3 --headless
+
+The 24 trials of the dungeon hands' design (section 9), in
+``dungeon_trials.py``. Each starts a party at the Mark of Kings' level on Sosaria beside a
+dungeon's door, walks it to where the trial begins with the hands' own
+keys, gives the one order, and says whether it ended as its row says.
+Trial 24 is every other trial again, with fights thrown in at random
+between the keys: each must still end done, or failed with one of the
+hands' own reasons.
+
+The dungeon's dice are the seed's. Until the trial's order is given they
+start no fight; then as the trial says. Nothing is saved. With no
+``--trial`` the whole day is played; ``--headless`` plays without the
+window. Esc closes the window.
+
+``--raids 0-19`` plays no trial: it measures a short raid for the cost
+table, a seed each.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import random
+import re
+import statistics
+import sys
+import time
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# First: it points PY_EXODUS_SAVE_DIR at a new temp folder, before the game
+# is imported. Nothing is saved to the user's own.
+import watch_hands  # noqa: E402, I001
+import pygame  # noqa: E402
+
+from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager  # noqa: E402
+from py_exodus.constants import MARK_LEVEL, SOSARIA, Transport  # noqa: E402
+from py_exodus.entities.character import max_hp_at  # noqa: E402
+from py_exodus.hands.answers import Do, Done, Failed, Press  # noqa: E402
+from py_exodus.hands.chart import Chart  # noqa: E402
+from py_exodus.hands.eyes import Sight, look  # noqa: E402
+from py_exodus.hands.field_jobs import CHEST_SPELL  # noqa: E402
+from py_exodus.hands.go import KEYS  # noqa: E402
+from py_exodus.hands.hands import Hands  # noqa: E402
+from py_exodus.hands.jobs import JOBS  # noqa: E402
+from py_exodus.hands.levels import Levels  # noqa: E402
+from py_exodus.hands.order import Next, Order, Walk, enter  # noqa: E402
+from py_exodus.quest import tree  # noqa: E402
+from py_exodus.quest.view import Spot  # noqa: E402
+from py_exodus.screens.dungeon_screen import DungeonScreen  # noqa: E402
+from py_exodus.ui.text_log import shared_history  # noqa: E402
+
+from dungeon_trials import NONE, ONCE, PERINIAN, REAL, THROWN, TRIALS, Trial, said  # noqa: E402
+
+#: A roll that starts a fight on any level (DungeonState._encounter_roll).
+FIGHT = 129
+#: Fights thrown in (dungeon_trials.ONCE, THROWN): one some turns into the
+#: visit; one in ``RATE`` keys.
+RATE, SOME_TURNS = 20, 6
+#: The reasons the hands give, from their own list (answers.Failed).
+REASONS = frozenset(re.findall(r'^\s+"([^"<]+)"', Failed.__doc__, re.M))
+TO = "to"  # the job that walks a party to where a trial begins
+
+
+class Dice(random.Random):
+    """The dungeon's dice, by the seed. With ``throw`` up, the next roll
+    of a byte is one that starts a fight."""
+
+    throw = False
+
+    def randint(self, a: int, b: int) -> int:
+        if self.throw and (a, b) == (0, 255):
+            self.throw = False
+            return FIGHT
+        return super().randint(a, b)
+
+
+def _to(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Be on the order's spot below ground, facing as its memory says."""
+    way = enter(order, sight, chart)
+    if way or sight.place != "dungeon":
+        return way or Done()
+    if (sight.x, sight.y, sight.level) != tuple(order.spot[1:]):
+        return Walk(order.spot.map_id, (tuple(order.spot[1:]),))
+    return Done() if order.memory.get("facing", sight.facing) == sight.facing else Do("left")
+
+
+@contextmanager
+def _walking() -> Iterator[None]:
+    """The hands know ``TO`` only while a party is walked to its start."""
+    JOBS[TO] = _to
+    try:
+        yield
+    finally:
+        del JOBS[TO]
+
+
+class Game:
+    """One party, from beside a dungeon's door. ``run`` gives the trial's
+    order; the walk before it is ``to``, ``go_in`` and ``light``."""
+
+    def __init__(self, day: Day, dungeon: int, mapped: bool = True) -> None:
+        self.day, self.dungeon = day, dungeon
+        self.chart = Chart.full(day.assets)
+        #: Where E leaves the party: the foot of the ladder out, on level 1.
+        self.entry = (*self.chart.levels.way_out(dungeon)[0], 0)
+        if not mapped:  # Sosaria known, the dungeons not
+            self.chart.levels = Levels(day.assets)
+        door = self.chart.ways_in(dungeon)[0]
+        self.door = Spot(SOSARIA, *door)
+        beside = next(
+            (door[0] + dx, door[1] + dy) for dx, dy in KEYS
+            if self.chart.open_to(SOSARIA, door[0] + dx, door[1] + dy, Transport.FOOT)
+        )  # fmt: skip
+        self.party, self.sm = watch_hands._new_game(day.seed, beside, (0,) * 4, day.assets)
+        for member in self.party.members:
+            c = member.character
+            c.level, c.max_hp, c.torches = MARK_LEVEL, max_hp_at(MARK_LEVEL), 0
+            member.hp, member.mp, member.gold = c.max_hp, 0, 500
+        self.hands = Hands(self.chart)
+        self.dice, self._chance = Dice(day.seed), random.Random(day.seed)
+        self._turn = -1  # the dungeon turn the last throw was decided at
+        self.dmap: Any = None  # the game's map of the dungeon last seen
+        self.sights: list[Sight] = []  # the picture before each key of ``run``
+        self.ends: list[Done | Failed] = []  # of each order ``run`` gave
+        self.fights = 0  # fought under the orders of ``run``
+        self._heard = 0
+
+    # --- what a trial reads ---
+    @property
+    def members(self) -> list[Any]:
+        return self.party.members
+
+    def sight(self) -> Sight:
+        return look(self.sm)
+
+    def said(self) -> list[str]:
+        """The log's lines since the last order of ``run`` was given."""
+        return shared_history(self.party).since(self._heard)
+
+    def held(self, things: str) -> list[int]:
+        return [getattr(m, things) for m in self.members]
+
+    # --- the walk to where a trial begins: no fight comes ---
+    def to(self, x: int, y: int, z: int, facing: str | None = None) -> None:
+        memory = {"facing": facing} if facing else {}
+        with _walking():
+            self._must(Order(TO, "", Spot(self.dungeon, x, y, z), memory=memory))
+
+    def go_in(self) -> None:
+        """As E leaves the party: at the foot of the ladder, in the dark."""
+        self.to(*self.entry)
+
+    def light(self) -> None:
+        self.members[0].torches += 1
+        self._must(Order("ignite", "", None))
+
+    def _must(self, order: Order) -> None:
+        end, _ = self._carry_out(order, NONE)
+        if end != Done():
+            raise RuntimeError(f"the party could not be walked to the trial's start: {order.does}, {end}")
+
+    # --- the trial's order ---
+    def run(self, order: Order, fights: str = NONE, planner: bool = False) -> tuple[Done | Failed, list[str]]:
+        """Its end and its keys. With ``planner``, two of the planner's
+        calls are made for it (``_first``)."""
+        self._heard = shared_history(self.party).total
+        end, keys = self._carry_out(order, THROWN if self.day.thrown else fights, planner, self.sights)
+        self.ends.append(end)
+        return end, keys
+
+    def _carry_out(
+        self, order: Order, fights: str, planner: bool = False, sights: list[Sight] | None = None
+    ) -> tuple[Done | Failed, list[str]]:  # fmt: skip
+        self.hands.give(order)
+        now, keys, left = order, [], set()
+        while len(keys) < watch_hands.MAX_KEYS:
+            sight, before = self.sight(), self.sm.current_screen
+            self._roll(order, fights)
+            first = self._first(sight, left) if planner and now is order else None
+            if first:
+                now = first
+                self.hands.give(now)
+            answer = self.hands.step(self.sm)
+            if isinstance(answer, (Done, Failed)):
+                if now is order:
+                    return answer, keys
+                if answer != Done():  # it could not be: the order goes on without
+                    left.add((now.does, sight.x, sight.y, sight.level))
+                now = order
+                self.hands.give(order)
+            elif isinstance(answer, Press):
+                keys.append(answer.key)
+                if sights is not None:
+                    sights.append(sight)
+            self.sm.update(watch_hands.FRAME)
+            self.day.shown(self.sm, isinstance(answer, Press))
+            if sights is not None and sight.place != "fight" and self.sight().place == "fight":
+                self.fights += self.sm.current_screen is not before
+        return Failed(f"no end in {watch_hands.MAX_KEYS} keys"), keys
+
+    @staticmethod
+    def _first(sight: Sight, left: set[tuple]) -> Order | None:
+        """As the planner will have it below ground: in the dark a torch
+        is lit, if one is held; a chest seen underfoot is opened, by the
+        spell if someone has the magic for it, else by hand. Not what
+        failed on this square before."""
+        if sight.place != "dungeon" or sight.waiting != "command":
+            return None
+        if not sight.lit:
+            does = "ignite" if any(m.torches for m in sight.members) else ""
+        elif sight.underfoot == "chest":
+            able = any(CHEST_SPELL.letter in m.prayers and m.mp >= CHEST_SPELL.cost for m in sight.living.values())
+            does = "open_cast" if able else "open_hand"
+        else:
+            return None
+        return Order(does, "opened", None) if does and (does, sight.x, sight.y, sight.level) not in left else None
+
+    def _roll(self, order: Order, fights: str) -> None:
+        """Before each look below ground: the dice are the seed's, and
+        throw a fight in as ``fights`` says, decided once a turn."""
+        screen = self.sm.current_screen
+        if not isinstance(screen, DungeonScreen):
+            return
+        state, self.dmap = screen.state, screen.dungeon_map
+        state.rng = self.dice
+        if state.turns != self._turn:
+            self._turn = state.turns
+            once = fights == ONCE and state.turns >= SOME_TURNS and not order.memory.get("fought")
+            self.dice.throw = once or (fights == THROWN and not self._chance.randrange(RATE))
+        state.random_encounters_enabled = fights in (REAL, THROWN) or self.dice.throw
+
+
+@dataclass
+class Day:
+    seed: int
+    assets: AssetManager
+    shown: watch_hands.Shown
+    thrown: bool = False  # trial 24: fights are thrown into every order
+    games: list[Game] = field(default_factory=list)
+
+    def game(self, dungeon: int, mapped: bool = True) -> Game:
+        self.games.append(Game(self, dungeon, mapped))
+        pygame.display.set_caption(f"py-exodus, the dungeon day: {MAP_ID_TO_LABEL[dungeon]}")
+        return self.games[-1]
+
+
+@dataclass(frozen=True)
+class Result:
+    n: int
+    does: str
+    start: str
+    got: str  # how it ended
+    wrong: tuple[str, ...]  # what was not as the row says; none: it was
+    keys: int
+    secs: float
+
+
+def play(trial: Trial, day: Day) -> Result:
+    """One trial of 1 to 23, as its row says."""
+    began = time.monotonic()
+    problems = trial.play(day)
+    ends = [end for game in day.games for end in game.ends]
+    keys = sum(len(game.sights) for game in day.games)
+    return Result(trial.n, trial.does, trial.start, ", ".join(map(said, ends)), tuple(problems), keys, time.monotonic() - began)
+
+
+def thrown(trials: Sequence[Trial], last: Trial, seed: int, assets: AssetManager, shown: watch_hands.Shown) -> Result:
+    """Trial 24: each of the others with fights thrown in. Every order
+    ends done, or failed with a reason of the hands' own list."""
+    began, got, problems, keys = time.monotonic(), [], [], 0
+    for trial in trials:
+        day = Day(seed, assets, shown, thrown=True)
+        trial.play(day)
+        ends = [end for game in day.games for end in game.ends]
+        keys += sum(len(game.sights) for game in day.games)
+        fights = sum(game.fights for game in day.games)
+        got.append(f"{trial.n}: {', '.join(map(said, ends))} ({fights} fights)")
+        problems += [f"{trial.n} ended {said(e)}" for e in ends if e != Done() and e.why not in REASONS]
+        problems += [f"{trial.n} gave no order"] * (not ends)
+    return Result(last.n, last.does, last.start, "; ".join(got), tuple(problems), keys, time.monotonic() - began)
+
+
+def the_day(numbers: Sequence[int], seed: int, assets: AssetManager, shown: watch_hands.Shown) -> Iterator[Result]:
+    *trials, last = TRIALS
+    for trial in TRIALS:
+        if trial.n in numbers:
+            yield thrown(trials, last, seed, assets, shown) if trial is last else play(trial, Day(seed, assets, shown))
+
+
+def raids(seeds: Sequence[int], assets: AssetManager, shown: watch_hands.Shown) -> str:
+    """A raid of the top levels of the dungeon nearest the start, as the
+    cost table counts one (scripts/quest_costs.py, BELOW): from going in
+    to coming out, with the dice's fights, a torch lit in the dark and
+    each chest underfoot opened. A line a seed, then the medians."""
+    top, rows = tree.load().top_levels, []
+    for seed in seeds:
+        g = Day(seed, assets, shown).game(PERINIAN)
+        for member in g.members:
+            member.mp, member.torches = member.max_mp, 1
+        was = [sum(g.held(what)) for what in ("gold", "food", "hp", "exp")]
+        order = Order("raid", "gold", g.door, depth=top)
+        end, keys = g.run(order, REAL, planner=True)
+        gold, food, hp, exp = (sum(g.held(what)) - before for what, before in zip(("gold", "food", "hp", "exp"), was))
+        opened = sum(key in "gc" for key in keys)
+        rows.append({"steps": len(keys), "gold": gold, "food": food, "hp": hp, "exp": exp / len(g.members)})
+        print(f"seed {seed:>3}: {said(end)}, {len(keys)} keys, {g.fights} fights, {opened} tries at a chest, "
+              f"gold {gold:+}, food {food:+}, hp {hp:+}, exp {exp / len(g.members):+.1f} each")  # fmt: skip
+    return f"medians of {len(rows)}: " + ", ".join(f"{k} {statistics.median(r[k] for r in rows):.0f}" for k in rows[0])
+
+
+def line(r: Result) -> str:
+    how = "as its row says" if not r.wrong else "NOT as its row says: " + "; ".join(r.wrong)
+    return f"{r.n:>2}  {r.does or '-':15} {r.start}\n      {r.got}: {how} ({r.keys} keys, {r.secs:.1f} s)"
+
+
+def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--trial", type=watch_hands._seeds, default=range(1, 25), help="7, or 1-23 (all 24)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--raids", type=watch_hands._seeds, metavar="SEEDS", help="instead: short raids, 0-19, measured")
+    ap.add_argument("--headless", action="store_true", help="no window")
+    ap.add_argument("--delay", type=float, default=0.08, help="seconds between keys in the window")
+    return ap.parse_args(given)
+
+
+def main() -> None:
+    args = arguments()
+    if args.headless:
+        os.environ["SDL_VIDEODRIVER"] = "dummy"
+    pygame.init()
+    assets = AssetManager()
+    assets.load_tiles()
+    assets.load_definitions()
+    shown = (lambda sm, pressed: None) if args.headless else watch_hands.window(args.delay)
+    if args.raids:
+        print(raids(args.raids, assets, shown))
+        return
+    results = []
+    for result in the_day(args.trial, args.seed, assets, shown):
+        results.append(result)
+        print(line(result), flush=True)
+    bad = [r.n for r in results if r.wrong]
+    print(f"{len(results)} trials: {len(results) - len(bad)} as their rows say" + (f"; not: {bad}" if bad else ""))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

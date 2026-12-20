@@ -426,6 +426,20 @@ As built (stage 4b, Task 6):
 - **The paper game** (`quest/sim.py`) no longer lights torches by itself: it carries
   out `light_torch` when the planner chooses it, as the real game does.
 
+As built (stage 4b, Task 7, after Task 6's review):
+
+- **A visit with nothing left to walk to** is priced as the walk out from where the
+  party stands, as `leave` would walk it (the traps and gremlins on that way), not as
+  nothing: `player/trips.py`.
+- **The costs of the trips below ground are AP2's own** (`scripts/quest_costs.py`,
+  `BELOW`, in the table the planner reads): the Mark of Kings' visit 87 steps (it was
+  the old autoplay's 830), a short raid 174 steps and 288 gold (467 and 1,072),
+  lighting a torch 2, a fountain 54 beyond the walk the planner counts (a guess of
+  12), leaving 27 (a guess of 4). The deep raid and the exploration keep their old
+  figures: no party of AP2's has made either.
+- **A trip from outside begins as the game begins it,** facing east
+  (`world/dungeon.ENTRY_FACING`).
+
 ## 9. The dungeon day
 
 As stage 2's town day: `scripts/watch_hands.py` gets a dungeon day. Each trial starts a
@@ -449,17 +463,43 @@ inside a dungeon; there is no such save. `PY_EXODUS_SAVE_DIR` is a temp folder.
 | 11 | Perinian, the entry; one member poisoned | `drink`, `cured`, the cure fountain at (15, 15) level 1 | Done. Nobody poisoned |
 | 12 | Perinian, level 1, a start from which the cheapest way out crosses a poison fountain | `leave` | Done. Its question was closed; nobody drank; nobody poisoned |
 | 13 | Sosaria, beside Perinian's door; four torches | `raid`, depth 1 | Done, on Sosaria. The four chest squares of level 1 stood on; fights fought as they came |
-| 14 | Perinian, standing on a chest of level 1; no caster of the chest spell | `open_hand` | Done. The chest is gone; one G |
-| 15 | The same, a caster with the magic | `open_cast` | Done. One cast (it may fail: one try) |
+| 14 | Perinian, standing on a chest of level 1, lit (in the dark the chest jobs fail "dark") | `open_hand` | Done. The chest is gone; one G |
+| 15 | The same, lit, a caster with the magic | `open_cast` | Done. One cast (it may fail: one try) |
 | 16 | A walk of trial 4 with a fight started between two of its keys | `touch` | Done as in 4. A chest lies where the fight was; the order's memory says `fought` |
-| 17 | A square from which the only way to the goal crosses a trap (Perinian, level 8) | a walk to the goal (`touch` or `leave`) | Done, or "over" if everyone died. The walk goes through; it never fails for the trap |
-| 18 | A level with gremlins and a way round them that costs less than they do; then one where it costs more | `leave` | Round them the first time, through them the second |
+| 17 | Sosaria, beside the door of the Dungeon of the Snake: every way to its rod of Kings (level 8) crosses the trap at (15, 14) on level 5 | a walk to the goal (`touch`) | Done, or "over" if everyone died. The walk goes through; it never fails for the trap |
+| 18 | The Snake, level 1, at (14, 11): the shortest way out crosses gremlins, a way 11 keys longer goes round. Then Dardin's Pit from its door: two chests of level 1 have no way but over gremlins | `leave`; then `raid`, depth 1 | Round them the first time, through them the second |
 | 19 | A walk through a stretch of strange wind, torches held | `leave` | Done. The light is out on the far side; the walk did not light one |
 | 20 | Perinian, level 1, the map of that level empty; member 2 holds a gem | `peer` | Done. The level's plan is known, secret doors as doors; one gem less |
 | 21 | The same, nobody holds a gem | `peer` | Failed "no gem" |
-| 22 | Sosaria, beside Perinian's door; the dungeon's map empty | `explore_dungeon`, depth 1 | Done, on Sosaria. Every square of level 1 reached without a secret door has been seen; what was noted agrees with the game's map, look for look |
+| 22 | Sosaria, beside Perinian's door; the dungeon's map empty; torches held, one lit whenever it is dark, as the planner will have it | `explore_dungeon`, depth 1 | Done, on Sosaria. Every square of level 1 reached without a secret door has been seen; what was noted agrees with the game's map, look for look |
 | 23 | Perinian, level 1; the order's spot is the grocer of a town | `buy` | The party walks out first, then goes on as on the surface |
 | 24 | Every trial above, with fights thrown in at random between keys | - | Each still ends done or failed with a true reason |
+
+As built (stage 4b, Task 7: `scripts/watch_dungeon.py`, the trials in
+`scripts/dungeon_trials.py`):
+
+- **The party** is a standard one at level 5, set down on Sosaria beside the dungeon's
+  door. It is walked to where a row begins by the hands' own keys (a job of the
+  script's that only walks, known to the hands for that walk alone), with the game's
+  switch for fights off. The dungeon's dice are the seed's: the game itself takes them
+  from the clock (see "Makes no sense" in the task's report), so a real game below
+  ground does not replay.
+- **Fights:** off in every trial but 13 (as the dice fall), 16 (one thrown in six
+  turns into the visit) and 24 (one thrown in at one key in twenty, by a roll the
+  game's own fight roll reads). In 24 an order must end done, or failed with one of
+  the words of `hands/answers.Failed`; a dead party ("over") is one of them.
+- **Rows changed since they were written.** 14, 15: the party is lit, since the chest
+  jobs fail "dark". 22: the rename, and a torch lit in the dark as the planner will
+  have it (an exploration sees nothing in the dark). 4, 16: the rod's 50 less a hit
+  point, which the turns of touching give back.
+- **Rows that could not be played as written.** A trap and gremlins are gone once
+  stepped on, dodged or not: a party that walked in over them cannot walk out over
+  them. 17: Perinian's level 8 has no rod or fountain behind a trap (every one has
+  a way clear of them; its traps guard chests only), so the row is played at the
+  Snake's rod of Kings, by `touch`. 18: the second half is a raid to chests
+  behind gremlins, not a `leave`.
+- **13** is the hands alone: they walk the raid in the dark and leave the chests,
+  which are the planner's.
 
 Also, as tests of the eyes alone: the picture at a set square and facing, lit and dark,
 against the list in section 4; and a test of the maps that every down ladder lands on

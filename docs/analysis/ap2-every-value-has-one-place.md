@@ -65,6 +65,7 @@
 | What a gem's plan tells apart | `ui/gem_view.dungeon_piece` | the gem's drawing, hands/eyes (Sight.plan; the rest is `hands/eyes.SOMETHING`) |
 | What a red-hot rod takes from who touches it (50) | `world/dungeon.ROD_HURT` | world/dungeon (touch_mark), hands/dungeon_jobs (touch: nobody it would kill). The tree's touch_kings packs the fit line, which is over it for any member (max_hp_at(1) × fit / 100; tests/test_quest_tree checks it) |
 | The food gremlins take (100) | `world/dungeon.GREMLINS_TAKE` | world/dungeon, hands/levels (step_cost), entities/risk (crossing: the food as the grocer sells it) |
+| The way a party faces as it comes into a dungeon (east) | `world/dungeon.ENTRY_FACING` | screens/dungeon_screen (the party as E leaves it), player/trips (where a trip from outside begins) |
 | "INVALID MOVE!", the game's line for a step it refuses, anywhere | `c64_text.INVALID_MOVE` | world/dungeon (NO_STEP, a step into a wall), combat/arena, screens/overworld, world/tile_effects; through NO_STEP hands/levels (a wrong map, put right) |
 | What the game says to K or D with no such ladder | `world/dungeon.NO_LADDER` | world/dungeon (its message), hands/levels (a wrong map, put right) |
 | How badly a member lacks health, by a percent wanted; and whether a member is poisoned | `hands/shops.hurt`, `poisoned`, by need in `hands/shops.LACKS` | hands/shops (the healer), hands/field_jobs (the spells, the rest), hands/dungeon_jobs (who drinks at a fountain) |
@@ -95,6 +96,8 @@
 | The gold a chest brings, expected: opened by the spell (45), all its booty; by hand (41), less the bomb's share | `entities/upkeep.chest_gold_spell`, `chest_gold_hand` | quest/tree (bars chest_gold_spell, what cast_open brings of gold, and chest_gold_hand, what open_by_hand brings) |
 | The walk to a chest in sight, at most half the screen across | scripts/quest_costs.py `_CHEST_WALK`, VIEWPORT_TILES // 2 | quest_costs.json, the guessed steps of open_cast and open_hand |
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST`, at `entities/risk.STEPS_A_HIT_POINT` | hands/route (and so hands/go, the hunt and the fight) |
+| What a trip below ground costs as Autoplay 2.0 makes it: the Mark of Kings, the short raid, lighting a torch, a fountain, leaving (steps, and for the two visits what they bring) | scripts/quest_costs.py `BELOW`, measured in AP2's own play | quest_costs.json (the rows marked "from": "ap2", `--below` puts them in), the script's ESTIMATES for the same keys |
+| The cost table's level bands | quest_costs.json "bands" | quest/costs (Costs.uppers), scripts/opening_figures (the rows below ground by band); scripts/quest_costs BANDS writes the file |
 | The cost table's keys for a visit to a town and for a party already in the town (its counter alone) | `quest/costs.VISIT`, `HERE` ("town", "here", the keys in quest_costs.json) | quest/costs (`used`), tests/test_quest_costs |
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |

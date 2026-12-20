@@ -11,10 +11,10 @@ the risk rule's (entities/risk.py), for the traps and gremlins on the
 cheapest way to each of its goals, as the route counts it (hands/below.py).
 
 A trip none of whose goals the party knows a way to costs no end of gold:
-it is no way there. A visit the party is in the middle of is not one of
-those when nothing is left of it: it ends by the way out. A trip into a
-dungeon whose way in is not known yet costs nothing: nothing is known
-against it.
+it is no way there. A visit the party is in the middle of, with nothing
+left to walk to, is the walk out: it costs what lies on the hands' way
+out from where the party stands, as ``leave`` would. A trip into a dungeon
+whose way in is not known yet costs nothing: nothing is known against it.
 """
 
 from __future__ import annotations
@@ -30,12 +30,11 @@ from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
 from py_exodus.quest.tree import Tree, Way
 from py_exodus.quest.view import Spot
+from py_exodus.world.dungeon import ENTRY_FACING
 from py_exodus.world.map import DungeonTile
 
 NO_WAY = math.inf
 _DANGERS = (DungeonTile.PIT_TRAP, DungeonTile.GREMLINS)  # those the risk rule prices (risk.crossing)
-#: A facing to come in with: whichever it is, the dangers on the way are the same.
-_FACING = "north"
 #: By each square that has a way to it: the traps and gremlins on that way.
 Crossed = dict[below.Goal, frozenset[below.Goal]]
 
@@ -77,18 +76,25 @@ class Trips:
             return 0
         goals = VISITS[way.does](levels, dungeon, depth) if door else [(spot.x, spot.y, spot.z)]
         met = [crossed[at] for at in goals if at in crossed]
-        if not met:  # a visit the party is on, with nothing left to walk to, is over: only the way out
-            return 0 if door and inside else NO_WAY
+        if not met and door and inside:  # nothing left of the visit but the walk out, as the hands walk it
+            out = below.find(levels, dungeon, self._place(sight), below.way_out(levels, dungeon), sight.members)
+            met = [frozenset(at[:3] for at in out.squares)] if out else []
+        if not met:
+            return NO_WAY
         tiles = [(levels.tile(dungeon, z, x, y), z) for x, y, z in frozenset().union(*met)]
+        tiles = [(tile, z) for tile, z in tiles if tile in _DANGERS]
         traps = [z for tile, z in tiles if tile == DungeonTile.PIT_TRAP]
         hps = [m.hp for m in sight.living.values()]
         return risk.crossing(hps, sight.members[0].disarm, traps, len(tiles) - len(traps), len(sight.members))
 
     def _from_here(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed:
         if depth not in self._here:
-            start = (sight.x, sight.y, sight.level, sight.facing)
-            self._here[depth] = _crossed(levels, dungeon, start, sight.members, depth)
+            self._here[depth] = _crossed(levels, dungeon, self._place(sight), sight.members, depth)
         return self._here[depth]
+
+    @staticmethod
+    def _place(sight: Sight) -> below.Place:
+        return sight.x, sight.y, sight.level, sight.facing
 
     def _from_the_door(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed | None:
         """None: the way in is not known."""
@@ -98,7 +104,7 @@ class Trips:
         # All a step's cost asks of the party (levels.step_cost).
         walkers = (sum(m.alive for m in sight.members), len(sight.members), sight.members[0].disarm)
         if self._kept.get((dungeon, depth), (None,))[0] != (levels.changes, walkers):
-            start = (*foot[0], 0, _FACING)
+            start = (*foot[0], 0, ENTRY_FACING.name.lower())
             crossed = _crossed(levels, dungeon, start, sight.members, depth)
             self._kept[dungeon, depth] = (levels.changes, walkers), crossed
         return self._kept[dungeon, depth][1]

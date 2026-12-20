@@ -9,6 +9,7 @@ import pytest
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA
 from py_exodus.entities import risk
+from py_exodus.hands import below
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.player import trips as trips_module
@@ -27,6 +28,7 @@ from tests.test_hands_eyes import below as underground
 MINE = MAP_NAME_TO_ID["MINE"]
 ROD = Spot(PERINIAN, 15, 11, 0)  # a rod of Kings on Perinian's level 1
 DEEP_ROD = Spot(DARDIN, 3, 3, 7)  # one on the bottom of Dardin's Pit, past twelve traps
+BEHIND_GREMLINS = (12, 4, 1)  # a chest square of the Dungeon of Time's level 2: gremlins on every way out
 SHUT_ROD = Spot(MINE, 3, 5, 2)  # one of the Mines, walled in
 
 
@@ -92,11 +94,29 @@ def test_a_visit_with_no_chest_it_can_walk_to_is_no_way(play, chart, t):
     assert Trips(chart, shallow).toll(sight, "raid_short", door(chart, TIME)) == NO_WAY == math.inf
     assert Trips(chart, shallow).toll(sight, "raid_short", door(chart, PERINIAN)) == 0
     assert Trips(chart, t).toll(sight, "raid_short", door(chart, TIME)) < NO_WAY
-    # In the middle of a visit, nothing left to walk to is its end, not a way closed.
-    underground(play, TIME)
+
+
+def test_a_visit_with_nothing_left_is_priced_as_the_walk_out(play, chart, t):
+    """In the middle of a visit, with nothing left to walk to, the trip is
+    the way out from where the party stands, as ``leave`` would walk it:
+    from the ladder it crosses nothing; from behind the gremlins of the
+    Dungeon of Time's level 2 it crosses them."""
+    shallow = replace(t, ways={**t.ways, "raid_short": replace(t.ways["raid_short"], depth=1)})
+    state = underground(play, TIME).state
     inside = look(play.sm)
     assert inside.place == "dungeon" and Trips(chart, shallow).toll(inside, "raid_short", door(chart, TIME)) == 0
     assert Trips(chart, shallow).toll(inside, "raid_short", door(chart, PERINIAN)) == 0  # another's: from its door
+    state.x, state.y, state.z = BEHIND_GREMLINS
+    play.party.dungeon_level = state.z
+    behind, hps, disarm = hurt(play, 100)
+    out = below.find(chart.levels, TIME, (*BEHIND_GREMLINS, behind.facing), below.way_out(chart.levels, TIME), behind.members)
+    assert [chart.levels.tile(TIME, z, x, y) for x, y, z, _ in out.squares].count(DungeonTile.GREMLINS) == 1
+    assert Trips(chart, shallow).toll(behind, "raid_short", door(chart, TIME)) == risk.crossing(hps, disarm, [], 1, 4) > 0
+    # With no way out known either, it is no way.
+    blind = Chart.full(play.asset_mgr)
+    for x, y in blind.levels.way_out(TIME):
+        blind.levels._learn((TIME, 0, x, y), DungeonTile.NOTHING)
+    assert Trips(blind, shallow).toll(behind, "raid_short", door(chart, TIME)) == NO_WAY
 
 
 def test_a_rod_with_no_way_to_it_is_no_way(play, chart, t):

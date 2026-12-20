@@ -273,3 +273,23 @@ def test_the_opening_is_a_record_not_applied():
     # The gold a step earns there: all the hunts' gold over all their steps.
     assert measured["gold_per_1000_steps"]["1-4"] == script.OPENING["hunt"]["rate"]
     assert script.opening(json.loads(json.dumps(measured))) == measured  # applied once is applied
+
+
+def test_the_trips_below_ground_are_autoplay_2s_own():
+    """BELOW is their one home: the file has its rows, measured in band 5-9
+    and a guess from there elsewhere; the Mark only up to there, the bands
+    above keep the recordings' trips to the deep rods. The estimates the
+    script falls back on are the same figures."""
+    data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
+    assert script.below(json.loads(json.dumps(data))) == data  # applied once is applied
+    assert set(script.BELOW) == {"mark", "raid_short", "light_torch", "fountain", "leave"}
+    for key, row in script.BELOW.items():
+        assert script.ESTIMATES[key] == row["steps"]
+        measured = data["do"][key]["5-9"]
+        assert (measured["steps"], measured["n"], measured["from"]) == (row["steps"], row["n"], "ap2")
+        assert measured.get("guess", False) == (row["n"] < script.MIN_SAMPLES)
+        assert data["do"][key]["1-4"] == {"steps": row["steps"], "n": 0, "from": "ap2", "guess": True}
+        assert all(data["outcome"][key]["5-9"][f] == x for f, x in row.items() if f in script.OUTCOME_FIELDS)
+    assert "from" not in data["do"]["mark"]["10-17"] and data["do"]["raid_short"]["18-25"]["from"] == "ap2"
+    assert "from" not in data["do"]["raid"]["5-9"]  # the deep raid: no party of AP2's has made one
+    assert data["outcome"]["fountain"]["5-9"]["healed"] == script.HEALED["fountain"][1]

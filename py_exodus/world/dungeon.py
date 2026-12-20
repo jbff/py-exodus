@@ -105,6 +105,8 @@ _UNTYPED_ROD_BY_X = ("force", "fire", "snake", "kings")
 ROD_HURT = 50
 #: The food gremlins take from one member (C64 $90DF: the hundreds byte).
 GREMLINS_TAKE = 100
+#: The way the party faces as it comes in by a dungeon's door.
+ENTRY_FACING = Direction.EAST
 
 #: The line that tells what the square under the party is, or was: what
 #: looks like floor says so when it is met, and a fountain when it is drunk
