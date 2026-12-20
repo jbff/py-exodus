@@ -70,7 +70,7 @@ class DungeonEvent:
 #: (Tiles.plist 24-30).
 #: Tiles of value >= 0xA0 (secret door 0xA0, door 0xC0): no turning on them
 #: (LairWare Right/Left, UltimaDngn.c:386, 400).
-_DOORWAY_TILES = frozenset({DungeonTile.SECRET_DOOR, DungeonTile.DOOR})
+DOORWAY_TILES = frozenset({DungeonTile.SECRET_DOOR, DungeonTile.DOOR})
 
 # LairWare dungeonmech's standing fixtures (UltimaDngn.c:211-341): they act
 # after EVERY dungeon command while the party stands on them (the trap and
@@ -88,6 +88,31 @@ FIXTURE_TILES = FOUNTAIN_TILES | MARK_TILES | frozenset({
 })
 
 DUNGEON_MONSTERS = ("orc", "skeleton", "giant", "daemon", "pincher", "dragon", "balron")
+
+#: What the red-hot rod takes from the member who touches it (LairWare
+#: HPSubtract 50, UltimaDngn.c:313).
+ROD_HURT = 50
+#: The food gremlins take from one member (C64 $90DF: the hundreds byte).
+GREMLINS_TAKE = 100
+
+#: The line that tells what the square under the party is, or was: what
+#: looks like floor says so when it is met, and a fountain when it is drunk
+#: from (C64 $8F45, $910D, $90C6, $8E5E, $8EA0, $9079, $900E, $9092, $9041).
+SAYS: dict[DungeonTile, str] = {
+    DungeonTile.PIT_TRAP: "ARGH!! A TRAP!!",
+    DungeonTile.GREMLINS: "GREMLINS!",
+    DungeonTile.WIND_TRAP: "STRANGE WIND!",
+    DungeonTile.MISTY_WRITINGS: "MISTY WRITING:",
+    # Its 16-column breaks reflowed.
+    DungeonTile.TIME_LORD: (
+        "YOU SEE A VISION OF THE TIME LORD. HE TELLS YOU THE ONE "
+        "WAY IS LOVE, SOL, MOONS & DEATH, ALL ELSE FAILS."
+    ),
+    DungeonTile.FOUNTAIN_HEAL: "HOW WONDERFUL!",
+    DungeonTile.FOUNTAIN_CURE: "AH! THAT'S NICE!",
+    DungeonTile.FOUNTAIN_ACID: "ARGH! BLAH! YUK!",
+    DungeonTile.FOUNTAIN_POISON: "YUCK! HORRIBLE!",
+}
 
 
 _TURN_LEFT = {
@@ -126,9 +151,12 @@ def get_relative_offsets(d: Direction) -> tuple[tuple[int, int], tuple[int, int]
 _SOLID_TILES = frozenset({
     DungeonTile.WALL, DungeonTile.DOOR, DungeonTile.SECRET_DOOR,
 })
-_LADDER_TILES = frozenset({
-    DungeonTile.LADDER_UP, DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN,
-})
+#: The ladders K climbs, and those D goes down.
+LADDERS_UP = frozenset({DungeonTile.LADDER_UP, DungeonTile.LADDER_UP_DOWN})
+LADDERS_DOWN = frozenset({DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN})
+_LADDER_TILES = LADDERS_UP | LADDERS_DOWN
+#: Drawn at the party's feet when lit; anything else there shows bare floor.
+_AT_FEET = _LADDER_TILES | {DungeonTile.CHEST, DungeonTile.TIME_LORD}
 #: The original's dungeon byte for each tile the C64 wireframe view draws
 #: (``--dungeon c64``, py_exodus/ui/dungeon_c64.py): $80 wall, $A0 secret
 #: door, $C0 door, $10/$20/$30 ladders, $40 chest.
@@ -182,6 +210,49 @@ def _bilerp(q: _Quad, u: float, v: float) -> _Point:
     top = (tl[0] + (tr[0] - tl[0]) * u, tl[1] + (tr[1] - tl[1]) * u)
     bot = (bl[0] + (br[0] - bl[0]) * u, bl[1] + (br[1] - bl[1]) * u)
     return (top[0] + (bot[0] - top[0]) * v, top[1] + (bot[1] - top[1]) * v)
+
+
+#: Gone for the visit once the party has stood there: a trap is sprung,
+#: gremlins are met, a writing is read, the Time Lord seen.
+ONCE_TILES = frozenset({
+    DungeonTile.PIT_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS, DungeonTile.TIME_LORD,
+})
+_HIDDEN = frozenset({
+    DungeonTile.PIT_TRAP, DungeonTile.WIND_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS,
+})
+
+
+def drawn_as(tile: DungeonTile, underfoot: bool = False) -> DungeonTile:
+    """The plain tile the lit view shows for ``tile``: a secret door is a
+    wall, what hides is bare floor, every fountain is a fountain and every
+    rod a rod. At the party's feet only ladders, a chest and the Time Lord
+    are drawn."""
+    if tile in _HIDDEN or (underfoot and tile not in _AT_FEET):
+        return DungeonTile.NOTHING
+    if tile == DungeonTile.SECRET_DOOR:
+        return DungeonTile.WALL
+    if tile in FOUNTAIN_TILES:
+        return DungeonTile.FOUNTAIN_UNTYPED
+    return DungeonTile.MARK if tile in MARK_TILES else tile
+
+
+def in_view(dmap: DungeonMap, x: int, y: int, z: int, facing: Direction) -> dict[tuple[int, int], DungeonTile]:
+    """Each square the lit view shows from (x, y) on level ``z``, and what
+    is drawn there (``drawn_as``): the party's own, those straight ahead up
+    to ``DungeonCamera.MAX_DEPTH`` and the one on each side of each, ending
+    at the first wall, door or secret door (user ruling 2026-12-12). The
+    drawing itself paints further to the sides (``MAX_LATERAL``)."""
+    wide, high = dmap.width, dmap.height
+    right = turn_right_dir(facing)
+    seen = {(x % wide, y % high): drawn_as(dmap.get_tile(x % wide, y % high, z), underfoot=True)}
+    for depth in range(DungeonCamera.MAX_DEPTH + 1):
+        cx, cy = (x + facing.dx * depth) % wide, (y + facing.dy * depth) % high
+        for side in (-1, 0, 1):
+            at = (cx + right.dx * side) % wide, (cy + right.dy * side) % high
+            seen.setdefault(at, drawn_as(dmap.get_tile(*at, z)))
+        if depth and dmap.get_tile(cx, cy, z) in _SOLID_TILES:
+            break
+    return seen
 
 
 class DungeonCamera:
@@ -473,7 +544,7 @@ class DungeonCamera:
         own = grid[(0, 0)]
         if own in _LADDER_TILES:
             self._draw_feature(s, own, 0, self.OWN_TILE_LADDER_Z)
-        elif own in (DungeonTile.CHEST, DungeonTile.TIME_LORD):
+        elif own in _AT_FEET:
             self._draw_feature(s, own, 0, self.OWN_TILE_Z)
 
     def _floor_and_ceiling(self) -> pygame.Surface:
@@ -585,8 +656,8 @@ class DungeonCamera:
                 )
                 pygame.draw.rect(s, sh(self.BRASS), (int(fx) - 1, box.top + box.h // 3, 2, 2))
         elif tile in _LADDER_TILES:
-            up = tile in (DungeonTile.LADDER_UP, DungeonTile.LADDER_UP_DOWN)
-            down = tile in (DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN)
+            up = tile in LADDERS_UP
+            down = tile in LADDERS_DOWN
             w = u * 0.32
             if up:
                 pygame.draw.ellipse(s, COLOR_BLACK, (fx - w * 0.9, cy - u * 0.05, w * 1.8, u * 0.16))
@@ -850,6 +921,10 @@ class DungeonState:
         # on a standing fixture; the screen runs it once the command's own
         # prompts are done (``take_fixture``).
         self.fixture_due: bool = False
+        #: Turns taken in this visit: every command, a refused one too. A
+        #: reading aid for autoplay's eyes (the party's move counter stands
+        #: still below ground): no rule reads it.
+        self.turns: int = 0
 
     # --- Torch counter (GBC torchtime; user-directed 2026-11-14 deviation) ---
 
@@ -994,7 +1069,7 @@ class DungeonState:
         Either way the command ends in dungeonmech (UltimaDngn.c:172-177,
         183-209): the turn tick and the encounter roll follow."""
         tile = self.current_tile
-        if tile in _DOORWAY_TILES:
+        if tile in DOORWAY_TILES:
             evt = DungeonEvent(
                 type=DungeonEventType.BLOCKED,
                 message="NOT HERE!",
@@ -1079,7 +1154,7 @@ class DungeonState:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
             self.sprung.append((self.x, self.y, self.z))
             cue(sfx.STEP)  # ARGH!! A TRAP!!: one tick ($F6, $8F5B)
-            trap_message = "ARGH!! A TRAP!!"  # C64 $8F45
+            trap_message = SAYS[DungeonTile.PIT_TRAP]
             try:
                 if self.party is not None and self.party.members:
                     from py_exodus.world.chests import c64_bomb_damage, disarm_factor
@@ -1135,8 +1210,8 @@ class DungeonState:
                     self.gremlins_met.append((self.x, self.y, self.z))
                     if debug.CHEATS.supplies:
                         pass
-                    elif victim.food >= 100:
-                        victim.food -= 100
+                    elif victim.food >= GREMLINS_TAKE:
+                        victim.food -= GREMLINS_TAKE
                     else:
                         # $7481 zeroes the hundreds and ones bytes and
                         # leaves the fraction (+$22) as it was.
@@ -1148,7 +1223,7 @@ class DungeonState:
                         except PartyDeathException:
                             pass
                     cue(sfx.FAIL)
-                    lines.append("GREMLINS!")  # C64 $910D
+                    lines.append(SAYS[DungeonTile.GREMLINS])
             # LW: no fight roll on the gremlins' pass (UltimaDngn.c:319-333).
             combat_evt = self._tick_turn(roll_encounter=False)
             return self._with_combat(
@@ -1220,6 +1295,7 @@ class DungeonState:
         of which a dungeon step runs. A wipe lands in the catch below and
         routes through the screen's post-move ``check_party_death()``.
         """
+        self.turns += 1
         if self.torchtime > 0:
             self.torchtime -= 1
         if self.party is not None:
@@ -1259,11 +1335,7 @@ class DungeonState:
             self.dmap.set_tile(self.x, self.y, self.z, DungeonTile.NOTHING)
             return DungeonEvent(
                 type=DungeonEventType.MESSAGE,
-                message=(
-                    # C64 $8EA0, its 16-column breaks reflowed
-                    "YOU SEE A VISION OF THE TIME LORD. HE TELLS YOU THE ONE "
-                    "WAY IS LOVE, SOL, MOONS & DEATH, ALL ELSE FAILS."
-                ),
+                message=SAYS[tile],
                 **here,
             )
         if tile == DungeonTile.MISTY_WRITINGS:
@@ -1277,7 +1349,7 @@ class DungeonState:
             )
             return DungeonEvent(
                 type=DungeonEventType.MESSAGE,
-                message=f"MISTY WRITING:\n{inscription}",  # C64 $8E5E
+                message=f"{SAYS[tile]}\n{inscription}",
                 **here,
             )
         if tile == DungeonTile.WIND_TRAP:
@@ -1285,7 +1357,7 @@ class DungeonState:
             self.torchtime = 0
             return DungeonEvent(
                 type=DungeonEventType.WIND_TRAP,
-                message="STRANGE WIND!",  # C64 $90C6
+                message=SAYS[tile],
                 **here,
             )
         if tile in FOUNTAIN_TILES:
@@ -1345,7 +1417,7 @@ class DungeonState:
         unchanged — a map transition, not a consumed move.
         """
         tile = self.current_tile
-        if tile not in (DungeonTile.LADDER_UP, DungeonTile.LADDER_UP_DOWN):
+        if tile not in LADDERS_UP:
             # LW InvalCmd still ends in dungeonmech (UltimaDngn.c:410-438,
             # 183-209): one turn tick.
             return self._with_combat(
@@ -1398,7 +1470,7 @@ class DungeonState:
         standing on the ladder).
         """
         tile = self.current_tile
-        if tile not in (DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN):
+        if tile not in LADDERS_DOWN:
             # LW InvalCmd still ends in dungeonmech (UltimaDngn.c:410-438,
             # 183-209): one turn tick.
             return self._with_combat(
@@ -1481,7 +1553,7 @@ class DungeonState:
                 member.hp = member.max_hp
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
-                message="HOW WONDERFUL!",  # C64 $9079 (heal)
+                message=SAYS[tile],  # heal
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1493,7 +1565,7 @@ class DungeonState:
                 member.status = Status.GOOD
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
-                message="AH! THAT'S NICE!",  # C64 $900E (cure)
+                message=SAYS[tile],  # cure
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1517,7 +1589,7 @@ class DungeonState:
                     member.apply_damage(25)
             return DungeonEvent(
                 type=DungeonEventType.FOUNTAIN,
-                message="ARGH! BLAH! YUK!",  # C64 $9092 (acid)
+                message=SAYS[tile],  # acid
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1534,7 +1606,7 @@ class DungeonState:
                 member.status = Status.POISONED
                 return DungeonEvent(
                     type=DungeonEventType.FOUNTAIN,
-                    message="YUCK! HORRIBLE!",  # C64 $9041 (poison)
+                    message=SAYS[tile],  # poison
                     x=self.x,
                     y=self.y,
                     z=self.z,
@@ -1599,7 +1671,7 @@ class DungeonState:
             # specialized branches above.
             mark_idx = (3, 1, 2, 0)[self.x & 3]
 
-        damage = 50
+        damage = ROD_HURT
         member = self.party.get_member(member_index) if self.party else None
         if member is not None and member.is_disabled():
             # USER-DIRECTED DEVIATION (ruling 2026-11-25; ledger D-26): LW's

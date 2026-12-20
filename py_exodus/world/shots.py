@@ -11,7 +11,7 @@ surface, one of ``SURFACE_HITS``.
 from __future__ import annotations
 
 from py_exodus.constants import VIEWPORT_TILES
-from py_exodus.world.chests import ROLLS, c64_bomb
+from py_exodus.world.chests import ROLLS, bomb_hits
 
 # LairWare map values 0x3C and 0x74 (UltimaMisc.c:1224, 1242).
 SHOOTERS = ("pirate", "dragon")
@@ -23,6 +23,6 @@ SHOT_VIEW = VIEWPORT_TILES // 2
 #: Rolls of ``ROLLS`` on which a shooter fires: half its turns.
 FIRES = 128
 #: What a hit takes from each living member, one for each roll (8 to 85).
-SURFACE_HITS = tuple(c64_bomb(0, roll) for roll in range(ROLLS))
+SURFACE_HITS = bomb_hits(0)
 #: The most a hit takes from each living member: a shot, or a chest's bomb on Sosaria.
 SURFACE_MOST = max(SURFACE_HITS)

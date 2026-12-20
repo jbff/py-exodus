@@ -11,6 +11,7 @@ from py_exodus.constants import (
     Transport,
     WeaponType,
 )
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import (
     SMITH_GEAR,
     SMITH_KINDS,
@@ -28,9 +29,8 @@ from py_exodus.entities.stat_targets import (
 )
 from py_exodus.quest.view import CARDS, Member, Spot, View, kept
 
-# Card and mark slots in a Character, in the game's own order.
+# Card slots in a Character, in the game's own order.
 _CARD_SLOTS = ("death", "sol", "moons", "love")  # cards[0..3]
-MARK_SLOTS = ("kings", "fire", "snake", "force")  # marks[0..3]
 
 _MELEE = (Profession.FIGHTER, Profession.BARBARIAN, Profession.PALADIN, Profession.RANGER)
 _DEX_SECOND = (Profession.THIEF, Profession.LARK)

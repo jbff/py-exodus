@@ -11,10 +11,11 @@ from typing import Callable, NamedTuple
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Spell
 from py_exodus.entities import risk
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, kept_for_the_dead
 
-MARKS = ("kings", "fire", "force", "snake")
+MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
 #: What the party can notice happening to it (``View.signals``).
 SIGNALS = ("chest", "in_reach", "shut_in", "dark")

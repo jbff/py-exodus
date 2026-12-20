@@ -36,12 +36,13 @@ from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, Party
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
-from py_exodus.quest.from_game import MARK_SLOTS, better, stats_short, view_of
+from py_exodus.quest.from_game import better, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
@@ -316,7 +317,7 @@ class Game:
         self._heard: dict[str, int] = {"pub": 0, "oracle": 0}  # lines bought
         self._unheard = {mid: list(people) for mid, people in world().people.items()}
         self._untold = list(DAWN_LINES)  # in Dawn
-        self._levels: set[tuple[int, int]] = set()  # dungeon levels searched
+        self._levels: set[tuple[int, int]] = set()  # dungeon levels explored
         self._trips: list[Trip] = []
         self._last = False  # the errand's last stretch: what is left takes no time
         self._through: set[int] = set()  # towns whose locked doors it has been through
@@ -605,7 +606,7 @@ class Game:
 
     def _raid(self, e: Errand) -> Iterator[int]:
         """Down to where the band raids, or the top levels only. A failed one
-        costs what a search or, if it was short, the raid itself does."""
+        costs what an exploring or, if it was short, the raid itself does."""
         cost = self.planner.tree.ways[e.way].cost
         short = cost == "raid_short"
         self._go_in(TOP - 1 if short else LEVELS - 1)

@@ -51,7 +51,15 @@
 | Sosaria's map id and size | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay |
 | Where a new party stands on Sosaria | `constants.START` | entities/party (its default square), examples/monster_heat, tests/test_grounds |
 | The squares on screen | `constants.VIEWPORT_TILES` | hands/eyes |
-| A dungeon's size and levels | `world/map.DungeonMap` (width, levels) | autoplay/dungeon_knowledge, quest/sim |
+| A dungeon's size and levels | `world/map.DungeonMap` (width, height, levels) | hands/levels, autoplay/dungeon_knowledge, quest/sim |
+| What a lit dungeon view shows: how far (`MAX_DEPTH`), which squares, and what each tile is drawn as | `world/dungeon.DungeonCamera`, `in_view`, `drawn_as` | hands/eyes (Sight.seen, underfoot), hands/levels (what is known against what is seen) |
+| What a gem's plan tells apart | `ui/gem_view.dungeon_piece` | the gem's drawing, hands/eyes (Sight.plan; the rest is `hands/eyes.SOMETHING`) |
+| What a red-hot rod takes from who touches it (50) | `world/dungeon.ROD_HURT` | world/dungeon (touch_mark) |
+| The food gremlins take (100) | `world/dungeon.GREMLINS_TAKE` | world/dungeon, hands/levels (step_cost) |
+| The line that tells what a dungeon square is: a trap, gremlins, a wind, a writing, the Time Lord, each kind of fountain | `world/dungeon.SAYS` | world/dungeon (its messages), hands/levels (the notes) |
+| The dungeon tiles that are gone for the visit once stood on; the ladders K and D take; the doorways, where no turn is made | `world/dungeon.ONCE_TILES`, `LADDERS_UP`, `LADDERS_DOWN`, `DOORWAY_TILES` | world/dungeon, hands/levels |
+| The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean, by the first member's chance to fail the dodge) |
+| The turns taken in a dungeon visit (the dungeon clock; a reading aid no rule reads) | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock) |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | quest/fill (the "ground" spots every game's book begins with, one a circuit at its first waypoint, and so the planner, which picks one), hands/field_jobs (the hunt walks the one its spot names), examples/monster_heat (its table) |
@@ -73,7 +81,7 @@
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
 | The smiths' kinds of gear ("weapons", "armour"), and by kind its pieces, their order, what the smiths deal in and its class in data/shops.json | `entities/gear.SMITH_KINDS`, `SMITH_GEAR` | quest/view, quest/from_game, hands/shops (deals_in), hands/gear |
-| The order of the marks in a Character | `quest/from_game.MARK_SLOTS` | quest/from_game, quest/sim |
+| The order of the Marks in a Character | `entities/character.MARK_SLOTS` | hands/eyes (Member.marks), quest/view (MARKS, their names), quest/from_game, quest/sim |
 | The dungeons' maps | `quest/view.DUNGEONS`, from assets.MAP_NAME_TO_ID | quest/view, quest/fill, quest/sim, scripts/quest_costs |
 
 tests/test_one_place.py reads this table. Each name in backquotes is defined
@@ -109,8 +117,9 @@ These equal a listed value's number or name by chance. Each means something else
 | 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `entities/risk.LOST_IN_RAISINGS`, `quest/planner.ASIDE_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; a lost game, in raisings; how long a failed way is set aside, in estimates; ticks; rows; samples | a poisoned member's slack |
 | 11 | `audio.SONG_AMBROSIA`, `constants.COMBAT_WIDTH`, `COMBAT_HEIGHT` | a song; the fight's arena | the squares on screen |
 | 25 | `screens/roster_screen.CREATION_MAX_STAT` | a new member's most stat | the top level |
+| 50 | `combat/auto_combat.NEARLY_DEAD_HP`, `screens/roster_screen.CREATION_MAX_POINTS` | the health under which auto-combat takes a member for nearly dead; the points a new member's stats share | what a rod takes |
 | 60 | `tests/test_autoplay_fawn_pace._FRAMES_PER_STEP` | frames a step | a second stat's dexterity |
-| 100 | `ui/party_panel.FOOD_LOW_BELOW` | food the panel shows as low | a bribe |
+| 100 | `ui/party_panel.FOOD_LOW_BELOW`, `world/dungeon.GREMLINS_TAKE` | food the panel shows as low; the food gremlins take | a bribe |
 | 500 | `quest/planner.ASIDE_GOLD` | more gold that brings back a way set aside | a raising's price |
 
 ## Same bar in the tree

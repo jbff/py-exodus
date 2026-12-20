@@ -8,6 +8,7 @@ order, damage and evade follow the C64 ($5B15-$5C37, $7425; user ruling
 from __future__ import annotations
 
 import random
+from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from py_exodus.c64_text import armour_name, weapon_name
@@ -204,6 +205,13 @@ def c64_bomb_damage(level: int, rng: Any = None) -> int:
     (level + 1) * 8); user ruling 2026-12-02: the C64 wins."""
     roll = rng.randint(0, ROLLS - 1) if rng is not None else random.randrange(ROLLS)
     return c64_bomb(level, roll)
+
+
+@cache
+def bomb_hits(level: int) -> tuple[int, ...]:
+    """What the bomb takes from each member on dungeon level ``level`` (0 on
+    the surface), one for each roll."""
+    return tuple(c64_bomb(level, roll) for roll in range(ROLLS))
 
 
 def c64_bomb(level: int, roll: int) -> int:
