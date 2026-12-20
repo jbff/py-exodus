@@ -28,6 +28,7 @@ class HangWatch:
         self.path: Path | None = None
         self._file: IO[str] | None = None
         self._armed_at = 0.0
+        self._failed = False
 
     def beat(self) -> None:
         """One frame went by: push the deadline back."""
@@ -35,10 +36,19 @@ class HangWatch:
         if self._file is not None and now - self._armed_at < _REARM_EVERY:
             return
         if self._file is None:
-            self.out_dir.mkdir(parents=True, exist_ok=True)
-            stamp = time.strftime("%Y%m%d-%H%M%S")
-            self.path = self.out_dir / f"hang_{stamp}.txt"
-            self._file = open(self.path, "w", encoding="utf-8")
+            if self._failed:
+                return
+            # A folder that cannot be written (full disk, read-only) leaves
+            # the watch off: a diagnostic never ends the game.
+            try:
+                self.out_dir.mkdir(parents=True, exist_ok=True)
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                self.path = self.out_dir / f"hang_{stamp}.txt"
+                self._file = open(self.path, "w", encoding="utf-8")
+            except OSError:
+                self._failed = True
+                self.path = None
+                return
             faulthandler.enable(file=self._file, all_threads=True)
         faulthandler.dump_traceback_later(self.timeout, repeat=True, file=self._file)
         self._armed_at = now

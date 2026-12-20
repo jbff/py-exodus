@@ -2679,6 +2679,10 @@ class OverworldScreen(BaseScreen):
         step = timeline.current if timeline is not None else None
         if step is None or self.game_map is None:
             return
+        if self.moongate_fx.playing:
+            # The view is the gate's surroundings, not the party's: a ball
+            # placed from the party's tile would fly where no ship is.
+            return
         if step.kind == "missile" and step.path:
             i = min(len(step.path) - 1, int(timeline.progress() * len(step.path)))
             self._blit_cannon_ball(surface, step.path[i], step.tile)

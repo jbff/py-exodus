@@ -349,7 +349,8 @@ class TextLog:
         if self.scroll_offset:
             # A scrolled-up view stays pinned to the same history content;
             # only a bottom-stuck view (offset 0) rides along with arrivals.
-            self.scroll_offset += 1
+            # Never past the oldest line kept (the history is trimmed).
+            self.scroll_offset = min(self.scroll_offset + 1, max(0, len(self.history) - 1))
 
     # --- Scroll-back (module docstring rules) ---
 
@@ -427,7 +428,11 @@ class TextLog:
 
     def scroll_indicator_text(self) -> str:
         """Corner indicator while the viewport is scrolled off the bottom."""
-        return f"▲ {self.scroll_offset}" if self.scroll_offset > 0 else ""
+        return f"{self.SCROLL_MARK} {self.scroll_offset}" if self.scroll_offset > 0 else ""
+
+    #: The indicator's triangle. The c64 face draws it; Barlow has no such
+    #: glyph, so the TTF path draws a triangle in its place.
+    SCROLL_MARK = "\u25b2"
 
     def prompt(
         self,
@@ -704,30 +709,52 @@ class TextLog:
         # Viewport window over the full history (scroll-back ruling: offset 0
         # shows the newest lines; offset N ends N lines above the newest;
         # while waiting the prompt keeps the last row pinned).
-        rows_hist = max_renderable - 1 if self.is_waiting_for_input else max_renderable
+        # The prompt wraps like the log's lines (a long typed answer ran on
+        # over the party panel); wrapped with its cursor always there, so
+        # it never changes rows as the cursor blinks.
+        prompt: list[str] = []
+        if self.is_waiting_for_input:
+            limit = target_rect.width - 8
+            if target_rect.width >= 500:
+                limit = min(limit, self.WRAP_PX)
+            prompt = self._wrap_words(
+                f"{self.current_prompt} {self.input_buffer}_",
+                lambda t: f.size(t)[0] <= limit,
+            )
+            if not cursor_visible:
+                prompt[-1] = prompt[-1][:-1]
+            prompt = prompt[-max(1, max_renderable - 1):]  # a history row stays
+        self.prompt_rows = max(1, len(prompt))
+        rows_hist = max(1, max_renderable - len(prompt))
         visible_history = self.visible_line_texts(rows_hist)
 
         lines_to_draw: list[tuple[str, tuple[int, int, int]]] = [
             (line, text_color) for line in visible_history
         ]
-        if self.is_waiting_for_input:
-            cursor = "_" if cursor_visible else ""
-            prompt_line = f"{self.current_prompt} {self.input_buffer}{cursor}"
-            lines_to_draw.append((prompt_line, prompt_color))
+        lines_to_draw += [(line, prompt_color) for line in prompt]
 
+        # Nothing is drawn outside the panel (one word wider than a row).
+        old_clip = surface.get_clip()
+        surface.set_clip(target_rect.clip(old_clip))
         draw_x = target_rect.x + 4
         draw_y = target_rect.y + 2
         for idx, (text, col) in enumerate(lines_to_draw):
             line_surf = f.render(text, True, col)
             surface.blit(line_surf, (draw_x, draw_y + idx * line_height))
 
-        indicator = self.scroll_indicator_text()
-        if indicator:
-            ind_surf = f.render(indicator, True, EGA_YELLOW)
-            surface.blit(
-                ind_surf,
-                (target_rect.right - ind_surf.get_width() - 3, target_rect.y + 2),
+        if self.scroll_offset > 0:
+            # Barlow has no triangle glyph: one is drawn beside the count.
+            ind_surf = f.render(str(self.scroll_offset), True, EGA_YELLOW)
+            ix = target_rect.right - ind_surf.get_width() - 3
+            surface.blit(ind_surf, (ix, target_rect.y + 2))
+            size = max(6, ind_surf.get_height() // 2)
+            top = target_rect.y + 2 + (ind_surf.get_height() - size) // 2
+            left = ix - size - 4
+            pygame.draw.polygon(
+                surface, EGA_YELLOW,
+                [(left + size // 2, top), (left, top + size), (left + size, top + size)],
             )
+        surface.set_clip(old_clip)
 
     @classmethod
     def c64_scale(cls, width: int) -> int:

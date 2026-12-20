@@ -10,7 +10,8 @@ Standing rules for settling rules questions:
 ## Open now
 
 **Rules**
-- None open: known-differences.md is gone through and its three open entries are ruled and built (section 8).
+- None open from before 1.0: known-differences.md is gone through and its three open entries are ruled and built (section 8).
+- **Open, from the review before 1.0.1 (section 23):** the line for a letter that is no command in a fight, and whether a refused dungeon step prints its step word.
 
 **Autoplay**
 - **Done 2026-12-09 (user): the Death Gulch raid mode is removed.** It won fewer games (canonical 187 of 200 to 194, random-ish 183 to 195), took longer, needed keys and bribes and could strand the party on the strip. Gone: `--raid-strategy` (game and batch), the Autoplay Settings row (a settings file that names it still loads), the raid in Death Gulch, its wait at the gate for MP, its key stock and its key and gold floors. Kept: Death Gulch as the stranded party's refuge, rest spot and food run, and selling there on such a visit. The planner keeps one key stock, the trip's 8 (what dungeon mode already kept), and the Kings trip's 10 torches. Dungeon-mode games are unchanged: canonical seeds 101, 112, 130, 150, 177 and 199 replay their batch games step for step; seeds 25 and 45, which raided Death Gulch while stranded there, still win (69,142 and 80,912 steps, from 60,257 and 72,347), and seed 76, which went in without a raid, is unchanged. The items below about Death Gulch mode are history.
@@ -192,7 +193,7 @@ Standing rules for settling rules questions:
 - **Source:** c64-u3 AI_AND_LOS.md ($7857): the C64 rolls any of the 13 types from the first turn. LairWare limits a party whose every member has 150 max HP or less to Orcs, Thieves and Skeletons.
 - **Now:** the C64 rule (2026-12-04, commit b0e1958).
 - **100-seed result (seeds 1-100, 2026-12-04, with the other C64 changes of that day):** 70 won against beta 4's 87; wipes before 15,000 steps rose from 8 to 25. Weak parties fought 144 Wizard, 121 Giant, 58 Fighter, 31 Daemon, 12 Balron and 8 Dragon groups; seed 41 was burned out by three Dragons at step 255. Recommended: put LairWare's limit back, keep the C64's 6-in-134 chance, and say so in the README.
-- **Decided 2026-12-04 (user-approved design), a py-exodus rule:** the C64's chance and roll, but a type worth more XP (the C64's own table, $833E) than 4 + 2 x the party's floored average level is rolled again: level 1 meets Orcs, Skeletons, Thieves, Pirates and Giants; 2 adds Fighters and Daemons; 3 Wizards and Pinchers; 6 Serpents and Dragons; 8 Men-o-War and Balrons. **Done** (see the commit of that day).
+- **Decided 2026-12-04 (user-approved design), a py-exodus rule:** the C64's chance and roll, but a type worth more XP (the C64's own table, $833E) than 4 + 2 x the party's floored average level is rolled again: level 1 meets Orcs, Skeletons, Thieves, Pirates and Giants; 2 adds Fighters and Daemons; 3 Wizards and Pinchers; 6 Serpents and Dragons; 8 Men-o-War and Balrons. **Done** (see the commit of that day). **Changed 2026-12-18 (user ruling, aa015f9):** the line is 4 + 3 x the level: 2 adds Fighters, Daemons, Wizards and Pinchers; 4 Serpents and Dragons; 6 Men-o-War and Balrons, and from level 6 every type wanders.
 - **100-seed check (seeds 1-100 at 31014eb, with every 2026-12-04 ruling):** 90 won (beta 4: 87; plain C64 spawning: 70); median win 69,375 steps (beta 4: 69,216). No wipe before 9,000 steps (beta 4 had 6). The ten wipes come at 9,000-23,000 steps with the party around level 5 and the Cleric at 2-3: seven with pirate ships near (DODGING FIRE, then a Thief crew), four broke and starving.
 
 ## 2. Three spell rolls one lower
@@ -415,3 +416,12 @@ Read area by area: `py_exodus/combat`, `entities`, `world`, `screens`, then `ui`
 ## 22. A guide for tinkerers, and a dev trailer (queued 2026-12-16, user; for 1.0)
 - **The guide (written 2026-12-16):** `docs/tinkering.md`, linked from the README, with working scripts in `examples/`. `tests/test_tinkering_guide.py` runs them and checks the guide's commands, so it can't go out of date unseen. 1.0's tools only.
 - **Still to do: a terminal recording** of sample sessions, and **a dev trailer** made from it for YouTube. The plan is with the user. Like the other videos they are made in `media/`, which is never committed.
+
+## 23. From the review before 1.0.1 (filed 2026-12-20)
+
+Two places where LairWare and the C64 differ, or where the C64 could not be read from the text catalog alone. Neither is changed in 1.0.1.
+
+- **A letter that is no command in a fight.** LairWare prints `NOT USABLE CMD!` with the WHAT? beep and the member keeps the turn (UltimaSpellCombat.c:1070-1072; the string is in LairWare's Messages.plist). The C64 text catalog has no such string. py-exodus beeps and prints nothing. Open: print LairWare's line, or keep the silence until the C64's own handling of such a key is read from its code.
+- **A refused step in a dungeon.** py-exodus prints `INVALID MOVE!` alone ($8CCD); a step that is taken prints `Advance` ($8C01) or `Retreat` ($8C3B). Open: whether the C64 prints the step word before `INVALID MOVE!` as well (its print order at $8C01-$8CCD has not been read).
+
+Settled in the same review, for the record: every refused step on the surface and in towns now prints `INVALID MOVE!` ($51F5); `IT'S DARK!` ($8B3D) is printed at each dungeon command wait while no torch burns; a spell barred in battle costs the turn (user, 2026-12-20, the C64); the way back from Ambrosia takes its turn before the whirlpool (user, 2026-12-20; LairWare Routine6E35).

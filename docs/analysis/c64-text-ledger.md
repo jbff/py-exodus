@@ -119,6 +119,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 | whirlpool $7572, $7652, $76BB | `A huge swirling Whirlpool engulfs you ...` (4 lines) | the C64's three, reflowed | overworld.py `ENGULF_LINES` |
 | `INVALID MOVE!` $51F5 | `The ship is becalmed!`, `Headwinds block thy ship!` | `INVALID MOVE!` (LairWare NoGo) | overworld.py |
 | `INVALID MOVE!` $51F5 (force field, $713C-$7178) | `FORCE FIELD!` | `INVALID MOVE!` (2026-12-04) | world/tile_effects.py |
+| `INVALID MOVE!` $51F5 (any refused step) | (nothing: only the buzz) | `INVALID MOVE!` on the surface and in towns (1.0.1) | overworld.py, town.py |
 | `STARVING!` $748B, `POISON!` $73E6 (AgeChars) | (nothing: the hit sound and the HP only) | C64, one line for each member hit, every tick the hunger or the poison bites, on every screen the turn passes (2026-12-05); the gremlins' own `STARVING!` unchanged | entities/party.py `age_chars`; overworld.py, town.py, dungeon_screen.py, combat/arena.py |
 | wind display $4CC0-$4D18 | `Wind CALM`, `Wind NORTH` (sky strip) | `CALM WINDS`, `NORTH WIND` | overworld.py |
 | (none) | `Entering Sosaria!`, `The wind is calm.` / `North wind.` | dropped | overworld.py |
@@ -136,6 +137,8 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 |-----|-----|-----|-------|
 | `Advance` $8C01, `Turn right` $8C76, `Turn left` $8CA2 | `Moved forward.`, `Turned right, now facing EAST.` | C64 | world/dungeon.py |
 | `INVALID MOVE!` $8CCD | `Blocked! You bump into a wall.` | C64 | world/dungeon.py |
+| `IT'S DARK!` $8B3D | (nothing) | `IT'S DARK!` at each command wait while no torch burns (LairWare message 150, UltimaDngn.c:102-105; 1.0.1) | dungeon_screen.py |
+| `Retreat` $8C3B | `Advance` | `Retreat` for a backward step (1.0.1) | world/dungeon.py |
 | `INVALID CMD!` $8CE7 | `No ladder up here!`, `No ladder down here!` | C64 | world/dungeon.py |
 | `Klimb` $8D46, `Descend` $8D1B | `Climbed up to level N.`, `Climbed down to level N.` | C64 | world/dungeon.py |
 | `MISTY WRITING:` $8E5E | `Misty Writings: X` | `MISTY WRITING:` / the line | world/dungeon.py |

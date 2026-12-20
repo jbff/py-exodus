@@ -156,7 +156,7 @@ class StartScreen(BaseScreen):
         if self.exodus_image is not None:
             y = blit_pixel_art(self.exodus_image, 3, y)
         else:
-            t = get_hud_font(size=px(48), font_name="ultima.ttf").render(
+            t = get_hud_font(size=px(48), font_name="BarlowSemiCondensed-SemiBold.ttf").render(
                 "ULTIMA III: EXODUS", True, EGA_YELLOW)
             surface.blit(t, ((w - t.get_width()) // 2, y))
             y += t.get_height()

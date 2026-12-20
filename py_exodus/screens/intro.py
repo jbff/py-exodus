@@ -368,10 +368,18 @@ class IntroScreen(BaseScreen):
                        for name, (_, step) in self.DISSOLVES.items()}
         self._sounds: dict[str, Any] = {}
         self._sound_thread = None
-        if self.audio is not None and getattr(self.audio, "enabled", False):
+        # Only where the sounds will play; the thread keeps this roll's own
+        # plans and sounds (a second roll starts its own).
+        if (
+            self.audio is not None
+            and getattr(self.audio, "enabled", False)
+            and getattr(self.audio, "sfx_on", True)
+        ):
+            plans, sounds = self._plans, self._sounds
+
             def work() -> None:
-                for name, d in self._plans.items():
-                    self._sounds[name] = render(d.flips, d.length)
+                for name, d in plans.items():
+                    sounds[name] = render(d.flips, d.length)
 
             self._sound_thread = threading.Thread(target=work, daemon=True)
             self._sound_thread.start()
@@ -389,7 +397,7 @@ class IntroScreen(BaseScreen):
         d = self._plans[name]
         if self._sound_thread is not None:
             self._sound_thread.join()  # started at the intro's start: long done
-            if self.audio is not None and getattr(self.audio, "enabled", False):
+            if self.audio is not None and getattr(self.audio, "enabled", False) and name in self._sounds:
                 self.audio.play_samples(sound, self._sounds[name])
         img = pygame.surfarray.array3d(self._scaled(name, rect.size))
         w, h = rect.size
