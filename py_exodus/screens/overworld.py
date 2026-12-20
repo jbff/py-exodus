@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from py_exodus import debug
+from py_exodus.c64_text import INVALID_MOVE
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     TILE_SIZE,
@@ -1299,13 +1300,13 @@ class OverworldScreen(BaseScreen):
         if self.party.transport == Transport.SHIP:
             wind = self.party.wind_direction
             if wind is None:
-                self.text_log.add_message("INVALID MOVE!")
+                self.text_log.add_message(INVALID_MOVE)
                 self._refused_step_turn()
                 return
             # LairWare ValidTrans (UltimaMain.c:3229): a NORTH wind blows
             # from the north and stops sailing north (user ruling Q25).
             if direction == headwind(wind):
-                self.text_log.add_message("INVALID MOVE!")
+                self.text_log.add_message(INVALID_MOVE)
                 self._refused_step_turn()
                 return
 

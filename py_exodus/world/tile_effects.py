@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from py_exodus.audio import cue
+from py_exodus.c64_text import INVALID_MOVE
 from py_exodus import audio as sfx
 from py_exodus.constants import TileAttrib, Transport
 
@@ -95,7 +96,7 @@ def apply_force_field_strike(party: Party | None, tile, message_logger=None) -> 
     if not unmarked:
         return False
     if message_logger is not None:
-        message_logger("INVALID MOVE!")  # the move fails (C64 $7136 -> $51F5)
+        message_logger(INVALID_MOVE)  # the move fails (C64 $7136 -> $51F5)
     cue(sfx.FORCE_FIELD)  # UltimaMain.c:3180
     cue(sfx.HIT)  # UltimaMain.c:3185, the member struck
     unmarked[0].apply_damage(99, False)

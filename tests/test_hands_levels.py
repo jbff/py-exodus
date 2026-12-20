@@ -110,7 +110,8 @@ def test_a_step_costs_what_the_square_may_take(assets, play):
     assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + fed // len(members) == 1001
     play.party.members[3].hp, play.party.members[3].status = 0, Status.DEAD
     fewer = look(play.sm).members
-    assert levels.step_cost(PERINIAN, z, x, y, fewer) < levels.step_cost(PERINIAN, z, x, y, members)
+    # The dead eat nothing: fewer are picked alive, and fewer eat on a way round.
+    assert levels.step_cost(PERINIAN, z, x, y, fewer) == levels.step_cost(PERINIAN, z, x, y, members)
 
 
 # --- a visit -------------------------------------------------------------------

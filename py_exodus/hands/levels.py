@@ -159,17 +159,17 @@ class Levels:
         by the chance that the first member does not dodge it
         (risk.undodged), as steps (risk.STEPS_A_HIT_POINT). Gremlins: the
         food they take, by the chance that the member they pick lives, as
-        the dungeon turns it would have fed the party, which eats there
-        only every ``AGE_EVERY_OFF_SOSARIA``th turn."""
+        the dungeon turns it would have fed the living (the dead eat
+        nothing), who eat there only every ``AGE_EVERY_OFF_SOSARIA``th
+        turn: the same however many live."""
         tile = self.tile(map_id, z, x, y)
         living = sum(m.alive for m in members)
         if tile == DungeonTile.PIT_TRAP and members:
             hits = bomb_hits(z)
             lost = sum(hits) / len(hits) * living * risk.undodged(members[0].disarm)
             return 1 + round(lost * risk.STEPS_A_HIT_POINT)
-        if tile == DungeonTile.GREMLINS and members:
-            fed = GREMLINS_TAKE * FOOD_TENTHS_PER_RATION * AGE_EVERY_OFF_SOSARIA
-            return 1 + fed * living // len(members) ** 2
+        if tile == DungeonTile.GREMLINS and living:
+            return 1 + GREMLINS_TAKE * FOOD_TENTHS_PER_RATION * AGE_EVERY_OFF_SOSARIA // len(members)
         return 1
 
     def way_out(self, map_id: int) -> tuple[Square, ...]:
