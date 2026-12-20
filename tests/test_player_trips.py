@@ -179,3 +179,21 @@ def test_a_dungeon_is_walked_over_once_until_it_is_known_better(play, chart, t, 
     assert look(play.sm).place == "surface" and len(look(play.sm).living) == 3
     trips.toll(look(play.sm), "raid_short", at)
     assert len(walked) == 5
+
+
+@pytest.mark.parametrize("hp", [100, 300])
+def test_a_walk_through_a_shooters_reach_is_priced_by_the_risk_rule(assets, chart, t, hp):
+    """Seeds 39, 54 and 96: a hurt cleric walked a line of pirate fire to a
+    fountain and was shot dead; only a chest's walk was weighed. Every walk
+    over Sosaria to a way's spot is priced as the chest's is: the turns of
+    the hands' way there in a shot's reach, by the game's odds for these
+    living (risk.shots). The bay north of Yew: from (26, 10), two squares up
+    the shore in the reach of the pirate at (26, 6); none the other way."""
+    from tests.test_player import _shooter_by
+
+    sm, _ = _shooter_by(assets, 3, (26, 10), ("pirate", 26, 6), hp)
+    sight = look(sm)
+    trips = Trips(chart, t)
+    assert trips.toll(sight, "hunt", Spot(SOSARIA, 26, 8)) == risk.shots([hp] * 4, 2)
+    assert trips.toll(sight, "hunt", Spot(SOSARIA, 26, 13)) == 0
+    assert (risk.shots([hp] * 4, 2) > 0) == (hp == 100)

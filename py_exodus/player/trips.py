@@ -1,8 +1,13 @@
-"""What a trip below ground may cost the party: for the planner
-(``View.trips``), from the levels in the head and the hands' own way over
-them. The planner weighs it; the hands walk as they did.
+"""What a trip may cost the party: for the planner (``View.trips``), from
+the map and the levels in the head and the hands' own way over them. The
+planner weighs it; the hands walk as they did.
 
-A trip is the walk to a spot inside a dungeon (a rod, a fountain), or a
+Every trip that starts on Sosaria first walks there, or to its way in: the
+shots on the hands' way, for the living as they are (fire.toll, by the
+risk rule). Only what is in sight fires; a walk from a town is not priced
+until the party is out.
+
+Below ground, a trip is the walk to a spot inside a dungeon (a rod, a fountain), or a
 visit through a dungeon's door on Sosaria to all that its job walks to (a
 raid: the chests down to the way's depth, by ways that keep to it). It starts where the party
 stands, if that is in the dungeon, and else where it comes in: at the foot
@@ -26,6 +31,7 @@ from py_exodus.hands import below
 from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.dungeon_jobs import VISITS
 from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.field_jobs import shots_on_the_way
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
 from py_exodus.quest.tree import Tree, Way
@@ -50,19 +56,30 @@ class Trips:
         self._sight: Sight | None = None
         self._tolls: dict[tuple[str, Spot | None], float] = {}
         self._here: dict[int, Crossed] = {}  # by depth
+        self._walks: dict[tuple, int] = {}  # by the squares walked to on Sosaria
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
         """What ``way``'s trip to ``spot`` may cost the party in ``sight``."""
         if sight is not self._sight:
-            self._sight, self._tolls, self._here = sight, {}, {}
+            self._sight, self._tolls, self._here, self._walks = sight, {}, {}, {}
         if (way, spot) not in self._tolls:
             self._tolls[way, spot] = self._toll(sight, self._tree.ways[way], spot)
         return self._tolls[way, spot]
 
     def _toll(self, sight: Sight, way: Way, spot: Spot | None) -> float:
-        levels = self._chart.levels
         if spot is None:
             return 0
+        return self._shots(sight, spot) + self._below(sight, way, spot)
+
+    def _shots(self, sight: Sight, spot: Spot) -> int:
+        """The walk over Sosaria to the spot, or to its way in."""
+        goals = ((spot.x, spot.y),) if spot.map_id == SOSARIA else self._chart.ways_in(spot.map_id)
+        if goals not in self._walks:
+            self._walks[goals] = shots_on_the_way(sight, self._chart, set(goals))
+        return self._walks[goals]
+
+    def _below(self, sight: Sight, way: Way, spot: Spot) -> float:
+        levels = self._chart.levels
         door = spot.map_id == SOSARIA and way.does in VISITS
         dungeon = self._chart.leads_to(spot.x, spot.y) if door else spot.map_id
         if dungeon is None or not levels.holds(dungeon):
