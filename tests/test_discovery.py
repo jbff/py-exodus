@@ -478,10 +478,17 @@ def test_each_new_entry_pops_up_in_turn(am):
     assert notebook._toast["shown"] is None
 
 
-def test_britain_outfits_before_the_pub(am):
-    """Gear first, then spare gold for the pub's lines (user 2026-12-14)."""
+@pytest.mark.parametrize("seed", [0, 7, 13, 26, 33])
+def test_britain_outfits_before_the_pub(am, seed):
+    """Gear first, then spare gold for the pub's lines (user 2026-12-14).
+    The town's walkers roll the global dice, so the seed is pinned; on some
+    rolls the canvass runs long, the food runs low and the food run (which
+    outranks outfitting) once let the pub take the armour's gold."""
+    import random
+
     from py_exodus.constants import ArmorType
 
+    random.seed(seed)
     party = _party()
     bare = party.members[1]
     bare.armor = ArmorType.NONE
