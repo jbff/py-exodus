@@ -157,7 +157,7 @@ class BaseVendorDialog:
             query,
             callback=self._on_input,
             single_char=self._single_char(),
-            on_cancel=self._finish,
+            on_cancel=self._cancel,
             tag=f"shop:{self._tag}",
         )
 
@@ -189,6 +189,10 @@ class BaseVendorDialog:
         self.display("Not enough room!")
         cue(sfx.ERROR)
         self._again = True
+
+    def _cancel(self) -> None:
+        """Esc at a question: the visit ends."""
+        self._finish()
 
     def _finish(self) -> None:
         self._flush_question()
@@ -542,6 +546,15 @@ class BuySellVendorDialog(BaseVendorDialog):
             self._buy(self.vendor.get_item(inp[:1]) if inp else None)
         elif self.state == ConvState.WAIT_SELL_INPUT:
             self._sell(self.vendor.get_item(inp[:1]) if inp else None)
+
+    def _cancel(self) -> None:
+        """Esc at the item question is the answer that names no item: the
+        shop says its goodbye (the C64's "very well, then."), so the end of
+        the exchange shows. It ended without a word."""
+        if self.state in (ConvState.WAIT_BUY_INPUT, ConvState.WAIT_SELL_INPUT) and self._done_line:
+            self._question = None
+            self.display(self._done_line)
+        self._finish()
 
     def _buy(self, item: VendorItemDef | None) -> None:
         if item is None:
