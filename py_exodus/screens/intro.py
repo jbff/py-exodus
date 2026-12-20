@@ -510,7 +510,11 @@ class IntroScreen(BaseScreen):
         if name is None:
             return None
         try:
-            return self.asset_mgr.overlay_sprite(name, self.anim)
+            # The set's own rule, as on the map: a figure replaces the tile
+            # it stands on where the set's figures are solid, and shows it
+            # through only where the set's figures do (it showed the town
+            # or castle through every figure; user 2026-12-20).
+            return self.asset_mgr.get_tile_surface(name, self.anim)
         except KeyError:
             return None
 
