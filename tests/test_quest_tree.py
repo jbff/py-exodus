@@ -892,7 +892,7 @@ def test_the_spare_is_a_whole_number(t, slip):
 def test_a_chest_in_sight_is_opened_by_the_spell_else_by_hand(t):
     """User decisions 2026-12-18. The chest spell when someone living can
     cast it, a rest for its magic first if need be (the rests' own packs keep
-    it out of every shot's reach); by hand only when nobody living ever can.
+    it out of every shot's reach); by hand only when nobody living can, now or after a rest it can afford.
     Each is weighed against its risks: the shots on the walk to the chest,
     and by hand its trap (entities/risk.py). Its magic is the game's."""
     chest = next(e for e in t.emergencies if e.id == "chest")

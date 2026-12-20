@@ -1216,6 +1216,22 @@ def test_a_starving_party_opens_a_chest_by_hand_though_hurt(p, full):
     assert (e.way, e.need, e.emergency) == ("open_by_hand", "gold", "starving")
 
 
+def test_a_starving_party_with_a_spent_caster_opens_by_hand(p, full):
+    """The spell wants a rest for its magic and a rest wants food: with
+    neither, nor the gold for the food, the best at it opens the chest by
+    hand (the user, watching seed 1080: "the best g-etter should be taking
+    the risk since we're starving to death"). Fed, or with the magic, or
+    with the gold for the food, it is the spell's."""
+    spent = chest_in_sight(hp=40, food=0, can_open=True, mp=0, max_mp=20)
+    spent = replace(spent, tolls=trap(spent))
+    e = p.now(spent, full)
+    assert (e.way, e.need, e.emergency) == ("open_by_hand", "gold", "starving")
+    for other in (everyone(spent, food=150), everyone(spent, mp=20), replace(spent, gold=600)):
+        q = Planner(p.tree, p.costs)
+        q.now(other, full)
+        assert "open_by_hand" not in ways(q), ways(q)
+
+
 @pytest.mark.parametrize("danger", ("starving", "poisoned", "death"))
 @pytest.mark.parametrize("way, caster", [("open_by_hand", False), ("cast_open", True)])
 def test_a_chest_gold_needed_by_a_danger_is_not_left(p, full, danger, way, caster):

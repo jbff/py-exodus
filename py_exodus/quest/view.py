@@ -146,7 +146,6 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "raise_mp": lambda m, n: _able(m, m.can_raise),
     "can_open": lambda m, n: int(m.alive and m.can_open),
     "open_mp": lambda m, n: _able(m, m.can_open),
-    "no_chest_spell": lambda m, n: int(not m.can_open),
     "healers_mp": _healers_mp,
     "mp_pct": lambda m, n: _pct(m.mp, m.max_mp),
 }
@@ -188,14 +187,29 @@ def stranded(view: View, food: int) -> bool:
     gold reaches, and hunts for the rest. Food to share out first is the
     tree's gate, ``shared``."""
     living = [m for m in view.members if m.alive]
-    if any(m.can_heal and m.mp >= Spell.SANCTU.cost for m in living):
-        return False
-    pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= Spell.ALCORT.cost for m in living)
-    short, cure = sum(max(0, food - m.food) for m in living), healer_prices()[CURE] * pays
-    if (bill(FOOD, short, view.food_used) if short else 0) + cure <= view.gold:
+    if any(m.can_heal and m.mp >= Spell.SANCTU.cost for m in living) or _rest_bill(view, food) <= view.gold:
         return False
     hunt = sum(max(0, view.hunt_food - m.food) for m in living)
     return not hunt or bill(FOOD, hunt, view.food_used) > view.gold
+
+
+def _rest_bill(view: View, food: int) -> int:
+    """Gold for what a rest wants and the party lacks: ``food`` each, and a
+    cure it cannot cast."""
+    living = [m for m in view.members if m.alive]
+    pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= Spell.ALCORT.cost for m in living)
+    short = sum(max(0, food - m.food) for m in living)
+    return (bill(FOOD, short, view.food_used) if short else 0) + healer_prices()[CURE] * pays
+
+
+def no_chest_spell(view: View, food: int) -> bool:
+    """Nobody living can cast the chest spell now, nor after a rest the
+    party can afford (``food`` each, and nobody poisoned): nobody ever can,
+    or the casters are out of magic and the rest is out of reach (the user,
+    2026-12-19: starving, the best at it opens the chest by hand)."""
+    casters = [m for m in view.members if m.alive and m.can_open]
+    spent = not any(m.mp >= Spell.APPAR_UNEM.cost for m in casters)
+    return spent and (not casters or _rest_bill(view, food) > view.gold)
 
 
 # Party measures: (view, at_least) -> units.
@@ -211,6 +225,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "uneven_food": lambda v, n: share_would_bring(v),
     "shared": lambda v, n: n * (share_would_bring(v) < n),
     "stranded": lambda v, n: n * stranded(v, n),  # the bar is the food a rest wants
+    "no_chest_spell": lambda v, n: n * no_chest_spell(v, n),  # the bar is the food a rest wants
     "too_poor": lambda v, n: int(too_poor(v)),
     "kitted": lambda v, n: int(v.kitted),
     "sold_out": lambda v, n: int(not v.spares),
