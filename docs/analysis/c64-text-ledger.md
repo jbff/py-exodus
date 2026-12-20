@@ -157,7 +157,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 
 ## Shops
 
-The shops follow the C64's flow and say only the C64's words (SHP0-SHP7; words 2026-12-02, flow 2026-12-09: "no gdx special addition text"), with LairWare's prices and rules. The Java dialogs' extra steps and lines are gone (listed under "Dropped" below). The Java shop and owner names are gone from the data (data/shops.json keeps town, stand, prices and stock): the C64 names the shop kind only. Long lists go three to a line (the C64 paged them; Dawn's fourteen weapons fit the panel's eight rows only packed). The keys are the C64's: `K`/`T`/`P`/`G` at the guild, `1`-`4` at the healer, the list letters at the weapon and armour shops.
+The shops follow the C64's flow and say only the C64's words (SHP0-SHP7; words 2026-12-02, flow 2026-12-09: "no gdx special addition text"), with LairWare's prices and rules. The Java dialogs' extra steps and lines are gone (listed under "Dropped" below). The Java shop and owner names are gone from the data (data/shops.json keeps town, stand, prices and stock): the C64 names the shop kind only. Long lists go one entry to a row, a page at a time, a key at "(more)" between pages, as the C64 paged them (2026-12-19; until then they were packed three to a line). The keys are the C64's: `K`/`T`/`P`/`G` at the guild, `1`-`4` at the healer, the list letters at the weapon and armour shops.
 
 The flow, shop by shop:
 
@@ -237,5 +237,7 @@ Dropped 2026-12-09 (the Java dialogs' own lines, no C64 twin): the openers `May 
 - The Ztats window, the party panel, the roster and the creator are our own screens and keep their own words. Their gear names are the C64's in title case ("Bow · Leather", "2-H Sword", user 2026-12-09); the messages keep the C64's capitals ("BOW READY").
 
 ## The message panel
+
+**Changed 2026-12-19 (user):** the log wraps at the C64's sixteen columns at the same text size (half the panel's width, 260px, in the Barlow font), so the right half stays empty; the whirlpool and Time Lord texts keep the C64's own rows; the whirlpool's three passages wait for a key at "(more)"; the Ready, Wear and shop lists go one entry to a row, a page at a time. The widths and row counts below are from before that.
 
 The window grows from 960x600 to 960x720 (`BASE_HEIGHT` 200 to 240). The map stays 528x528; the panel under it grows from 528x72 (3 rows) to 528x192 (8 rows at the same font size, 18). Lines now wrap to the panel's pixel width (520px) instead of 64 characters, since the C64's capitals ran past the edge (the whirlpool's first line was cut off). The longest messages meant to be read together, measured: the whirlpool's three texts 5 rows, a group spell killing eight 9 rows with the spell's name (11 with the `CAST SPELL!` and prompt echoes), the full Ready list 6 rows with its prompts, a chest with its trap and find 4 rows, the Time Lord 2. The roster and the creator are letterboxed at 960x600 inside the taller window; every `--tiles` set gets the same 8 rows.
