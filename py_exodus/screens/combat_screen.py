@@ -272,7 +272,7 @@ class CombatScreen(BaseScreen):
                 # (UltimaSpellCombat.c:1066-1069).
                 self._ztats_pass_pending = False
                 try:
-                    self._execute_action(Action.pass_turn())
+                    self._execute_action(Action.end_turn())
                 except PartyDeathException:
                     self.check_party_death()
             return
@@ -412,7 +412,7 @@ class CombatScreen(BaseScreen):
             self.party.time_stopped = 10
         else:
             self.text_log.add_message("NEGATE TIME!\nNONE LEFT!")  # $8110, $5F74
-        self._execute_action(Action.pass_turn())
+        self._execute_action(Action.end_turn())
 
     def _prompt_attack(self) -> None:
         """Prompt active member for attack direction."""
@@ -539,7 +539,7 @@ class CombatScreen(BaseScreen):
             ok, line = ready_answer(active, c, self.asset_mgr)
             self.text_log.add_message(line)
             if ok:
-                self._execute_action(Action.pass_turn())
+                self._execute_action(Action.end_turn())
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2216-2233)
 
@@ -565,7 +565,7 @@ class CombatScreen(BaseScreen):
             ok, line = wear_answer(active, c, self.asset_mgr)
             self.text_log.add_message(line)
             if ok:
-                self._execute_action(Action.pass_turn())
+                self._execute_action(Action.end_turn())
             else:
                 self.error_tone()  # Not owned / not allowed (UltimaMain.c:2482-2499)
 

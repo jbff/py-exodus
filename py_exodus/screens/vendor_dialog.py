@@ -420,6 +420,15 @@ class HorseVendorDialog(BaseVendorDialog):
         self._player().adjust_gold(-self._price(item))
         self._end("May you ride\nfast and true!")  # C64 SHP7 $94A2
         if self.screen is not None:
+            from py_exodus.constants import Transport
+
+            party = getattr(self.screen, "party", None)
+            if party is not None and party.transport != Transport.FOOT:
+                # Already riding: LairWare just sets the transport
+                # (UltimaMisc.c:2150). Boarding was refused with
+                # "Board <-WHAT?" and left a spare horse on the tile.
+                party.transport = Transport.HORSE
+                return
             x, y = self.screen.get_current_map_coords()
             self.screen.add_creature({"tile": "horse", "tile_name": "horse", "x": x, "y": y})
             self.screen.board(x, y)

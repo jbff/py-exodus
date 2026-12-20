@@ -113,3 +113,68 @@ def test_q_writes_the_roster_with_the_party(world, tmp_path, monkeypatch):
     assert "Quit & save..." in " ".join(scr.text_log.history)
     roster = SaveSystem.load_roster(tmp_path / "roster.json")
     assert [c.gold for c in roster if c.roster_slot == 1] == [4321]
+
+
+# --- the small ones ---------------------------------------------------------
+
+def _dungeon(party=None):
+    from tests.test_dungeon_commands import make_party as dparty, make_screen
+
+    return make_screen(party or dparty())
+
+
+def test_its_dark_is_said_at_each_command_wait_with_no_torch():
+    scr = _dungeon()
+    scr.state.torchtime = 0
+    _key(scr, pygame.K_SPACE, " ")
+    assert scr.text_log.history[-1] == "IT'S DARK!"
+    scr.state.torchtime = 50
+    _key(scr, pygame.K_SPACE, " ")
+    assert scr.text_log.history[-1] != "IT'S DARK!"
+
+
+def test_a_backward_step_is_a_retreat():
+    scr = _dungeon()
+    scr.state.torchtime = 50
+    scr.state.random_encounters_enabled = False
+    evt = scr.state.move_backward()
+    assert evt.message in ("Retreat", "INVALID MOVE!")
+    assert scr.state.move_forward().message in ("Advance", "INVALID MOVE!")
+
+
+def test_modify_order_cancelled_takes_its_turn():
+    from py_exodus.screens.member_prompts import prompt_modify_order
+    from py_exodus.ui.text_log import TextLog
+
+    turns = []
+    log = TextLog()
+    prompt_modify_order(log, make_party((1, 1)), turn_callback=lambda: turns.append(1))
+    log.handle_escape()
+    assert turns == [1] and not log.is_waiting_for_input
+
+
+def test_a_refused_step_on_the_surface_says_invalid_move(world, monkeypatch):
+    from py_exodus.screens import overworld as overworld_module
+
+    scr, party = world
+    monkeypatch.setattr(overworld_module, "can_move_to", lambda *a, **k: False)
+    moves = party.moves
+    _key(scr, pygame.K_UP)
+    assert scr.text_log.history[-1] == "INVALID MOVE!" and party.moves == moves + 1
+
+
+def test_buying_horses_while_riding_leaves_no_spare_horse():
+    from tests.test_vendor_flows import make_horse_vendor
+
+    def riding(member):
+        pass
+
+    party = make_party((1000,))
+    party.transport = Transport.HORSE
+    town = TownScreen(party=party, map_id=1)
+    creatures = len(town.creatures)
+    town._start_vendor_shopping(make_horse_vendor(price=100), buyer=party.members[0])
+    town.text_log.submit_input("y")
+    assert party.transport == Transport.HORSE and len(town.creatures) == creatures
+    assert "Board <-WHAT?" not in logtext(town)
+    assert party.members[0].gold < 1000

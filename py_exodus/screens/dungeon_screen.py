@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
-from py_exodus import debug
+from py_exodus import c64_text, debug
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
     Direction,
@@ -162,6 +162,23 @@ class DungeonScreen(BaseScreen):
         self._idle_time = 0.0
         if self.audio is not None and not self.overlay_return:
             self.play_place_song()  # (the Book leaves the music as it was)
+        if not self.overlay_return:
+            self._dark_line()  # on entry, and back from a fight
+
+    def _dark_line(self) -> None:
+        """``IT'S DARK!`` (C64 $8B3D; LairWare message 150 at dungstart,
+        UltimaDngn.c:102-105): at each command wait while no torch burns.
+        The view was black with no word why."""
+        pushed = self.manager is not None and self.manager.current_screen is not self
+        if (
+            self.state.torchtime == 0
+            and not self.is_finished
+            and not pushed
+            and not self.text_log.is_waiting_for_input
+            and not self.gem_view_active
+            and self.party.is_anyone_alive()
+        ):
+            self.text_log.add_message(c64_text.ITS_DARK)
 
     def place_song(self) -> int | None:
         """A dungeon's song (C64 $8B29, UltimaDngn.c:93)."""
@@ -225,6 +242,7 @@ class DungeonScreen(BaseScreen):
             if not self.text_log.is_waiting_for_input:
                 self._picture = None  # the question is over: ImageGoAway
             self._run_fixture()
+            self._dark_line()
             return
 
         # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
@@ -236,6 +254,7 @@ class DungeonScreen(BaseScreen):
 
         self._dispatch_command(event)
         self._run_fixture()
+        self._dark_line()
 
     def _dispatch_command(self, event: pygame.event.Event) -> None:
         """One dungeon command (LairWare DungeonStart's switch,

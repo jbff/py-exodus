@@ -71,6 +71,9 @@ class Action:
     target_member: Any | None = None
     # FAL_DIVI's ClericChoose letter (LairWare case 9, ledger P-20).
     cleric_spell: Any | None = None
+    # A pass that says nothing: the turn's end after a command that has
+    # already printed its own line (Ready, Wear, Negate time, Ztats).
+    quiet: bool = False
 
     @classmethod
     def move(cls, direction: Direction | str) -> Action:
@@ -85,6 +88,12 @@ class Action:
     @classmethod
     def pass_turn(cls) -> Action:
         return cls(ActionType.PASS)
+
+    @classmethod
+    def end_turn(cls) -> Action:
+        """The turn's end with no ``Pass`` line (the C64 and LairWare print
+        it for SPACE only)."""
+        return cls(ActionType.PASS, quiet=True)
 
     @classmethod
     def ready(cls, weapon: WeaponType) -> Action:
@@ -452,7 +461,7 @@ class CombatArena:
             res = ActionResult(success=ok, action=act, message=msg)
         elif act.type == ActionType.PASS:
             # SPACE logs "Pass": no member named, no turn summary.
-            res = ActionResult(success=True, action=act, message="Pass")
+            res = ActionResult(success=True, action=act, message="" if act.quiet else "Pass")
         else:
             # Other actions (READY, WEAR, USE) run through the screen's own
             # prompts; this is only a fallback.

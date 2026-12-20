@@ -225,15 +225,18 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
 
     if which_trap == 2:  # BOMB ($5BA9)
         # Party-wide through the apply_damage chokepoint, living members only
-        # ($7410); a wipe raises PartyDeathException out of open_chest for
-        # the calling screen's try/except, mirroring the Gas branch's shape
-        # (no internal catch). $5BA6 jumps past the booty: gold and item
-        # drops never follow a sprung bomb.
-        for m in party.members:
-            if m.is_disabled():  # Good or Poisoned only: ashes stay ashes
-                continue
-            cue(sfx.HIT)  # $F7, $5BB7
-            m.apply_damage(c64_bomb_damage(party.dungeon_level))
+        # ($7410). A wipe is caught here, as the acid trap's is, so BOMB
+        # TRAP! still reaches the log (the death had no named cause); the
+        # calling screen's death check ends the game. $5BA6 jumps past the
+        # booty: gold and item drops never follow a sprung bomb.
+        try:
+            for m in party.members:
+                if m.is_disabled():  # Good or Poisoned only: ashes stay ashes
+                    continue
+                cue(sfx.HIT)  # $F7, $5BB7
+                m.apply_damage(c64_bomb_damage(party.dungeon_level))
+        except PartyDeathException:
+            pass
         return [name], True  # C64 $5B91
 
     if which_trap == 3:  # GAS: poisons the whole party, no damage

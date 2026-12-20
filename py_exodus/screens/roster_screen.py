@@ -486,6 +486,11 @@ class RosterScreen(BaseScreen):
         user ruling 2026-12-04). Stat
         validation is delegated to ``Character.validate_creation``.
         """
+        # A full roster says so before the five steps, not after them
+        # (LairWare refuses before its dialog).
+        if len(self.roster) >= ROSTER_SLOTS:
+            self.text_log.add_message("The roster is full (20 adventurers)!")
+            return
         self._new_char_data = {}
         self._create_note = ""
         self._prompt_name()

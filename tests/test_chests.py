@@ -372,17 +372,17 @@ def test_bomb_trap_dungeon_band_includes_level_term(monkeypatch):
 
 
 def test_bomb_trap_wipes_through_apply_damage(monkeypatch):
-    """A Bomb big enough to kill the whole party raises PartyDeathException
-    out of open_chest through the apply_damage chokepoint (the screen layer
-    catches it; DungeonScreen._finish_dungeon_chest has the try/except)."""
+    """A Bomb big enough to kill the whole party goes through the
+    apply_damage chokepoint, and BOMB TRAP! still reaches the log (1.0.1:
+    the wipe used to leave open_chest as an exception, the line lost); the
+    screen's death check ends the game."""
     member = make_member("Fighter", hp=10)
     party = make_party([member])
 
     # Blast at level 0: $77 (77) + 8 = 85 > 10 hp.
     monkeypatch.setattr(chests, "random", ScriptedRNG([0, 2, 2, 99, 0x77]))
 
-    with pytest.raises(PartyDeathException):
-        open_chest(party, member, dungeon=False)
+    assert open_chest(party, member, dungeon=False) == ["BOMB TRAP!"]
 
     assert member.status == Status.DEAD
     assert member.hp == 0

@@ -212,9 +212,11 @@ def prompt_modify_order(
             text_log.add_message("EXCHANGED!")  # C64 $60C6
             _done()
 
-        text_log.prompt("PLR:-", callback=_on_second, single_char=True)  # C64 $6065
+        # Esc takes the turn like any answer (ledger D-03: every dungeon
+        # command takes one, cancelled or not).
+        text_log.prompt("PLR:-", callback=_on_second, single_char=True, on_cancel=_done)  # C64 $6065
 
-    text_log.prompt("PLR:-", callback=_on_first, single_char=True)
+    text_log.prompt("PLR:-", callback=_on_first, single_char=True, on_cancel=_done)
 
 
 def prompt_whose_item(
