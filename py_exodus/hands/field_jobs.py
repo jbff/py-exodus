@@ -7,10 +7,12 @@ from dataclasses import dataclass, replace
 
 from py_exodus.combat.magic import SANCTU_HEAL
 from py_exodus.constants import Spell, Transport
+from py_exodus.entities import risk
+from py_exodus.entities.upkeep import chest_gold_spell
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import in_reach, kills, under_fire
+from py_exodus.hands.fire import in_reach, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -150,10 +152,11 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     Its prey is every hostile monster in sight, a pirate or a dragon as any
     other (the user, 2026-12-19). It attacks any beside it, even one in the
     water. Else Go walks it beside the nearest prey, all of them its goals in
-    one walk, so it keeps the way it chose while they move, unless the shots
-    on the way could kill (fire.kills). Prey in sight with no way to it is
-    passed by: the hunt walks on, and something else will come along (the
-    user, 2026-12-19).
+    one walk, so it keeps the way it chose while they move. The shots on the
+    way are weighed as any risk (entities/risk.py): what they may cost
+    (fire.toll) against the gold of the chest a fight leaves. Prey not worth
+    its shots, or with no way to it, is passed by: the hunt walks on, and
+    something else will come along (the user, 2026-12-19).
 
     Else it walks the hunting circuit that begins nearest the spot
     (world/grounds.py), from a waypoint to the next and round again, and
@@ -175,7 +178,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if attacked:
         return attacked
     goals = _beside(sight, chart, prey) - off
-    if _unhurt(sight, chart, goals, off):
+    route = _way(sight, chart, goals, off, shore)
+    if route and risk.worth(toll(sight, route.squares, chart), chest_gold_spell()):
         return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, trip="prey")
     return _leg(order, (sight.x, sight.y), off, shore)
 
@@ -229,27 +233,29 @@ def _beside(sight: Sight, chart: Chart, prey: set[Square]) -> set[Square]:
 
 
 def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
-    """The cheapest way onto a chest lying on Sosaria in sight, if the shots
-    on it kill nobody. A chest in a town is the town's."""
+    """The cheapest way onto a chest lying on Sosaria in sight. A chest in a
+    town is the town's. Whether its shots are worth the chest is the
+    planner's to weigh (fire.toll)."""
     chests = {at for at, name in sight.seen.items() if name == "chest"} if sight.place == "surface" else set()
-    return _unhurt(sight, chart, chests)
+    return _way(sight, chart, chests)
 
 
-def _unhurt(sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset()) -> Route | None:
-    """The cheapest way to one of ``goals``, never on ``off``, if the shots
-    on it kill nobody."""
+def _way(
+    sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset(),
+    wary: frozenset[Square] = frozenset(),
+) -> Route | None:  # fmt: skip
+    """The cheapest way to one of ``goals``, never on ``off``, as Go counts it."""
     if (sight.x, sight.y) in goals:
         return Route((), 0)
-    fire = under_fire(sight, chart)
-    route = goals and find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, blocked=off, fire=fire)
-    return route if route and not kills(sight, route.squares, chart) else None
+    here, fire = (sight.x, sight.y), under_fire(sight, chart, goals)
+    return find(chart, SOSARIA, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire) if goals else None
 
 
 _OPEN = "open"  # the trial of the one try at a chest
 
 
 def open_cast(order: Order, sight: Sight, chart: Chart) -> Next:
-    """APPAR UNEM on the nearest chest it can reach (``to_a_chest``), cast
+    """APPAR UNEM on the nearest chest it has a way to (``to_a_chest``), cast
     by whoever has the most magic of those who can cast it now."""
     caster = _caster(sight, CHEST_SPELL)
     if caster is None:
@@ -260,16 +266,21 @@ def open_cast(order: Order, sight: Sight, chart: Chart) -> Next:
 
 
 def open_hand(order: Order, sight: Sight, chart: Chart) -> Next:
-    """G on the nearest chest it can reach, by the living member best at
-    dodging its trap (``Member.disarm``)."""
-    opener = max(sight.living, key=lambda i: sight.living[i].disarm, default=None)
+    """G on the nearest chest it has a way to, by ``opener``."""
+    opener = opener_of(sight)
     opening = Do("g", (("get:member", str(opener)),), _OPEN) if opener else Failed("nobody living")
     return _open(order, sight, chart, opening)
 
 
+def opener_of(sight: Sight) -> int | None:
+    """Who opens a chest by hand: the living member best at dodging its trap
+    (``Member.disarm``, the game's own factor)."""
+    return max(sight.living, key=lambda i: sight.living[i].disarm, default=None)
+
+
 def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Next:
     """One try at a chest: then it is done, whatever came of it, and the
-    planner looks again. Done too when no chest in sight can be reached."""
+    planner looks again. Done too when there is no way to a chest in sight."""
     if order.memory.get("tries", {}).get(_OPEN):
         return Done()
     route = to_a_chest(sight, chart)

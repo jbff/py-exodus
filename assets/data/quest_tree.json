@@ -42,7 +42,6 @@
   "can_raise": {"label": "a member who can raise the dead", "sort": "earned", "test": ["can_raise", 1, "any"], "ways": []},
   "can_open": {"label": "a member who can cast the chest spell", "sort": "earned", "test": ["can_open", 1, "any"], "ways": []},
   "no_chest_spell": {"label": "nobody living who can cast the chest spell", "sort": "earned", "test": ["no_chest_spell", 1, "living"], "ways": []},
-  "bomb_proof": {"label": "a party a chest's bomb can kill nobody of", "sort": "earned", "test": ["bomb_proof", 1, "living"], "ways": []},
   "chest_seen": {"label": "a chest in sight", "sort": "earned", "test": ["chest_seen"], "ways": []},
   "opened": {"label": "the chest in sight opened", "short": "Chest", "sort": "earned", "test": ["opened"], "ways": ["cast_open", "open_by_hand"]},
   "alive": {"label": "to raise the dead", "short": "Raising", "sort": "packed", "test": ["alive", 1, "everyone"], "ways": ["cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail"]},
@@ -389,12 +388,12 @@
    "label": "Casting the chest spell", "short": "Chest spell", "does": "open_cast", "cost": "open_cast",
    "needs": [["chest_seen"], ["can_open"]],
    "pack": [["open_mp"]],
-   "yields": ["opened", "gold"], "brings": {"gold": "chest_gold_spell"}
+   "yields": ["opened", "gold"], "brings": {"gold": "chest_gold_spell"}, "risks": ["chest_walk"]
   },
   "open_by_hand": {
    "label": "Opening a chest by hand", "short": "Opening a chest", "does": "open_hand", "cost": "open_hand",
-   "needs": [["chest_seen"], ["no_chest_spell"], ["bomb_proof"]],
-   "yields": ["opened", "gold"], "brings": {"gold": "chest_gold_hand"}
+   "needs": [["chest_seen"], ["no_chest_spell"]],
+   "yields": ["opened", "gold"], "brings": {"gold": "chest_gold_hand"}, "risks": ["chest_walk", "chest_trap"]
   },
   "leave": {
    "label": "Leaving the dungeon", "does": "leave", "cost": "leave"

@@ -16,7 +16,7 @@ from py_exodus.entities.upkeep import (
     CURE, FOOD, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
 from py_exodus.quest.book import FACTS, SPOT_KINDS
-from py_exodus.quest.view import SIGNALS, Test, check
+from py_exodus.quest.view import SIGNALS, TOLLS, Test, check
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
@@ -81,6 +81,10 @@ class Way:
     #: What one outing brings of a counted need it yields, where the game says
     #: it, in the place of the cost table's median (a chest's gold).
     brings: dict[str, int] | None = None
+    #: The dangers it runs into, of the view's tolls. It is worth them for
+    #: the gold it brings (entities/risk.py), and whatever they cost when a
+    #: danger needs that gold: a chance of death beats a sure one.
+    risks: tuple[str, ...] = ()
     short: str | None = None  # for the panel, where the label is too long
 
     @property
@@ -214,6 +218,7 @@ _READ = {
     "pack": lambda v: tuple(map(_packed, v)),
     "ways": tuple,
     "knows": tuple,
+    "risks": tuple,
     "yields": tuple,
 }
 
@@ -327,6 +332,9 @@ def _check_way(tree: Tree, way: Way) -> None:
     for need, amount in (way.brings or {}).items():
         if need not in way.yields or tree.needs[need].counted is None or type(amount) is not int:
             raise ValueError(f"{way.id}: it brings a whole number of a counted need it yields, not {need!r}")
+    _known(way.id, "toll", way.risks, TOLLS)
+    if way.risks and "gold" not in (way.brings or {}):
+        raise ValueError(f"{way.id}: a way with risks says the gold it brings")
     if way.each and (way.each is not True or not any(a.need == "gold" and a.at_least for a in way.pack)):
         raise ValueError(f"{way.id}: 'each' is true or left out, for a way with a price of its own")
 

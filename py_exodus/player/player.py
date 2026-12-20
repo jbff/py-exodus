@@ -225,11 +225,11 @@ def _numbers(v: View) -> dict:
     return {k: list(x) if k == "at" else plain(x) for k, x in d.items()}
 
 
-_WHERE = ("at", "signals")
+_WHERE = ("at", "signals", "tolls")
 
 
 def _same(a: dict, b: dict) -> bool:
-    """Nothing changed but where the party is."""
+    """Nothing changed but where the party is, and what it sees there."""
     return {k: x for k, x in a.items() if k not in _WHERE} == {k: x for k, x in b.items() if k not in _WHERE}
 
 

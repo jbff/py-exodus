@@ -496,10 +496,10 @@ def _reach(t, v, book, need, path=()):
 
 
 def _nothing_to_share(t, v, need):
-    """The one need whose way is closed just because it is met; and a chest,
-    left by a party with no caster that a bomb could kill someone of."""
+    """The one need whose way is closed just because it is met; and a chest
+    to open, with none in sight."""
     if need.id == "opened":
-        return not measure(v, t.needs["bomb_proof"].test)
+        return not measure(v, t.needs["chest_seen"].test)
     return need.id == "shared" and measure(v, need.test)
 
 
@@ -892,8 +892,9 @@ def test_the_spare_is_a_whole_number(t, slip):
 def test_a_chest_in_sight_is_opened_by_the_spell_else_by_hand(t):
     """User decisions 2026-12-18. The chest spell when someone living can
     cast it, a rest for its magic first if need be (the rests' own packs keep
-    it out of every shot's reach); by hand only when nobody living ever can,
-    and only when a bomb can kill nobody. Its magic is the game's."""
+    it out of every shot's reach); by hand only when nobody living ever can.
+    Each is weighed against its risks: the shots on the walk to the chest,
+    and by hand its trap (entities/risk.py). Its magic is the game's."""
     chest = next(e for e in t.emergencies if e.id == "chest")
     assert (chest.signal, chest.need, chest.ways) == ("chest", "opened", ())
     assert t.needs["opened"].ways == ("cast_open", "open_by_hand")
@@ -902,8 +903,11 @@ def test_a_chest_in_sight_is_opened_by_the_spell_else_by_hand(t):
     assert t.needs["open_mp"].test == Test("open_mp", Spell.APPAR_UNEM.cost, "any")
     assert t.needs["open_mp"].ways == ("rest", "rest_town")
     assert Ask("out_of_reach") in t.ways["rest"].pack
-    assert t.ways["open_by_hand"].needs == (seen, Ask("no_chest_spell"), Ask("bomb_proof"))
+    assert t.ways["open_by_hand"].needs == (seen, Ask("no_chest_spell"))
     assert t.ways["open_by_hand"].pack == ()
+    assert t.ways["cast_open"].risks == ("chest_walk",)
+    assert t.ways["open_by_hand"].risks == ("chest_walk", "chest_trap")
+    assert "bomb_proof" not in t.needs
 
 
 def test_a_chest_in_sight_is_a_way_to_gold(t):

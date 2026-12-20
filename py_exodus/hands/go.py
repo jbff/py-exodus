@@ -38,7 +38,8 @@ class Go:
     ``goals`` may be changed on the way, for one that moves. With ``meet``
     (in a town) it waits at the goal for someone, as long as it may go
     without headway, and whoever asks sees them come. A shot's reach is a
-    cost on the way, not a wall (fire.py). Whoever sends it may keep it
+    cost on the way, not a wall; that of a shooter the walk is going to is
+    not even a cost, as no way goes round it (fire.py). Whoever sends it may keep it
     ``off`` some squares, and make it ``wary`` of others."""
 
     def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
@@ -68,7 +69,7 @@ class Go:
         gates = moongates(sight, goals)
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
-        fire = under_fire(sight, chart)
+        fire = under_fire(sight, chart, goals)
         # The route chosen is kept. A new one only with no route yet, when
         # pushed off it, or blocked: a locked door (is there still no other
         # way, and a key?) or someone on the next square.

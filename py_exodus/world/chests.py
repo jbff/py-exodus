@@ -137,7 +137,7 @@ def booty_gold(roll: int) -> int:
 #: ``trap_kind`` of two rolls of 0-255.
 TRAPPED = 2
 TRAPS = ("ACID TRAP!", "POISON TRAP!", "BOMB TRAP!", "GAS TRAP!")
-BOMB = TRAPS.index("BOMB TRAP!")  # it leaves no booty
+TRAP_ACID, TRAP_POISON, BOMB, TRAP_GAS = range(len(TRAPS))  # the bomb leaves no booty
 
 
 def trap_kind(a: int, b: int) -> int:
@@ -242,7 +242,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
         cue(sfx.FAIL)  # the $FA chirp, $5C32
         return [name, "TRAP EVADED!"], False  # C64 $5C1F
 
-    if which_trap == 1:  # POISON
+    if which_trap == TRAP_POISON:
         if member.status != Status.POISONED and not debug.blocks_poison():
             member.status = Status.POISONED
         cue(sfx.HIT)  # $F7, $5B7D
@@ -261,7 +261,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
             m.apply_damage(c64_bomb_damage(party.dungeon_level))
         return [name], True  # C64 $5B91
 
-    if which_trap == 3:  # GAS: poisons the whole party, no damage
+    if which_trap == TRAP_GAS:  # poisons the whole party, no damage
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): Gas trap poisons every living member (GBC menucmd.c:1077-1147; LW UltimaMain.c:1665-1681 case 3)
         # Same status write as the POISON branch above — a party-wide loop
         # instead of the opener alone, skipping dead members.
@@ -284,11 +284,16 @@ def _apply_fire_lava(member: PartyMember) -> None:
     the BCD subtract at $7049, so 0-7, 10-17, 20-27 or 30-37 HP (32
     values, mean 18.5) on the opener; LairWare read it as binary, 0-55.
     No Mark of Fire immunity."""
-    from py_exodus.combat.resolver import from_bcd
-
     if member.is_disabled():
         return
     try:
-        member.apply_damage(from_bcd(random.randrange(ROLLS) & 0x37))
+        member.apply_damage(acid(random.randrange(ROLLS)))
     except PartyDeathException:
         pass
+
+
+def acid(roll: int) -> int:
+    """The acid's share for one roll of 0-255 (:func:`_apply_fire_lava`)."""
+    from py_exodus.combat.resolver import from_bcd
+
+    return from_bcd(roll & 0x37)

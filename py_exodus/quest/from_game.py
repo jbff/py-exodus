@@ -27,7 +27,6 @@ from py_exodus.entities.stat_targets import (
     SECOND_STR,
 )
 from py_exodus.quest.view import CARDS, Member, Spot, View, kept
-from py_exodus.world.shots import SURFACE_MOST
 
 # Card and mark slots in a Character, in the game's own order.
 _CARD_SLOTS = ("death", "sol", "moons", "love")  # cards[0..3]
@@ -90,7 +89,6 @@ def _member(c: Any) -> Member:
         can_cure=_can(c, Spell.ALCORT),
         can_raise=_can(c, Spell.SURMANDUM),
         can_open=_can(c, Spell.APPAR_UNEM),
-        bomb_proof=not c.is_disabled() and int(c.hp) > SURFACE_MOST,
         marks=frozenset(n for n, v in zip(MARK_SLOTS, c.marks) if v),
         exotics=exotics,
         stats_short=sum(stats_short(c).values()),
@@ -141,9 +139,11 @@ def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[i
 
 
 def view_of(
-    party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False
-) -> View:
-    """``moored``: the party has left a ship where it can go back to it."""
+    party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False,
+    tolls: dict[str, int] | None = None,
+) -> View:  # fmt: skip
+    """``moored``: the party has left a ship where it can go back to it.
+    ``tolls``: what the dangers in sight may cost (View.tolls)."""
     members = tuple(party.members)
     seen = tuple(_member(m) for m in members)
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
@@ -161,4 +161,5 @@ def view_of(
         buys=frozenset(smith for smith, (_, _, buys) in gear.items() if buys),
         at=at,
         signals=frozenset(signals),
+        tolls=tolls or {},
     )

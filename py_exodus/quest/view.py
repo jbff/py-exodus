@@ -5,7 +5,7 @@ A ``Test`` names one measure and a bar to reach; ``measure`` says whether a
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
@@ -17,6 +17,9 @@ MARKS = ("kings", "fire", "force", "snake")
 CARDS = ("love", "sol", "moons", "death")
 #: What the party can notice happening to it (``View.signals``).
 SIGNALS = ("chest", "in_reach", "shut_in", "dark")
+#: The dangers in sight a way may run into (``View.tolls``): the shots on
+#: the walk to the chest in sight, and the trap of that chest opened by hand.
+TOLLS = ("chest_walk", "chest_trap")
 
 DUNGEONS = range(MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["TIME"] + 1)  # their maps
 
@@ -48,7 +51,6 @@ class Member:
     can_cure: bool = False
     can_raise: bool = False
     can_open: bool = False  # can cast the chest spell, APPAR UNEM, once rested
-    bomb_proof: bool = False  # alive, with more HP than a chest's bomb on Sosaria takes at most
     marks: frozenset[str] = frozenset()
     exotics: bool = False
     stats_short: int = 0
@@ -74,6 +76,9 @@ class View:
     buys: frozenset[str] = frozenset()
     at: Spot = Spot(0, 0, 0)
     signals: frozenset[str] = frozenset()
+    #: What each danger in sight (``TOLLS``) may cost the party, in gold, by
+    #: the game's odds as it stands now (entities/risk.py); none: nothing.
+    tolls: dict[str, int] = field(default_factory=dict)
     done: frozenset[str] = frozenset()
     #: Rations a visit to the nearest grocer uses up till the party holds what
     #: it buys there: part of the grocer's bill. The planner's figure, set as
@@ -142,7 +147,6 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "can_open": lambda m, n: int(m.alive and m.can_open),
     "open_mp": lambda m, n: _able(m, m.can_open),
     "no_chest_spell": lambda m, n: int(not m.can_open),
-    "bomb_proof": lambda m, n: int(m.bomb_proof),
     "healers_mp": _healers_mp,
     "mp_pct": lambda m, n: _pct(m.mp, m.max_mp),
 }
@@ -152,6 +156,11 @@ def share_would_bring(view: View) -> int:
     carries, the dead included, were shared out evenly."""
     living = [m.food for m in view.members if m.alive]
     return sum(m.food for m in view.members) // len(living) - min(living) if living else 0
+
+
+def toll(view: View, risks: tuple[str, ...]) -> int:
+    """What the dangers named may cost the party in all, in gold."""
+    return sum(view.tolls.get(risk, 0) for risk in risks)
 
 
 def kept(members: tuple[Member, ...]) -> int:

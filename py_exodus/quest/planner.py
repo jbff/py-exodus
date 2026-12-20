@@ -17,11 +17,12 @@ from dataclasses import asdict, dataclass, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
+from py_exodus.entities.risk import worth
 from py_exodus.entities.upkeep import bill
 from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.costs import HERE, VISIT, Costs
 from py_exodus.quest.tree import LAST_RESORT, Ask, Emergency, Need, Tree, Way
-from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall
+from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall, toll
 
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
@@ -266,8 +267,7 @@ class Planner:
 
     def _send(self, ask: Ask, plan: _Plan, errand: Errand | None = None) -> None:
         """Put the plan on the stack (``errand``, if it is there already) and
-        above it the first thing it lacks, down to what lacks nothing, which
-        sets out. All of it is one plan: nothing is judged a second time."""
+        above it the first thing it lacks, down to what lacks nothing, which sets out."""
         if errand is None:
             serving = self._served[-1][0].id if self._served else None
             errand = Errand(plan.way, ask.need, None, 0, emergency=serving)
@@ -292,9 +292,8 @@ class Planner:
 
     def _fail(self) -> None:
         """The last errand ends. If it was out, its way is set aside at the
-        spot in the book. If it waited, the place did nothing wrong: like a
-        way with no spot, it is set aside only while the party stands where
-        it does. Each failure sets it aside afresh."""
+        spot in the book. If it waited, the place did nothing wrong: like a way
+        with no spot, it is set aside only while the party stands where it does."""
         errand = self.errands.pop()
         way, spot = self.tree.ways[errand.way], errand.spot if errand.out else None
         until = self._clock + min(ASIDE_STEPS, ASIDE_TIMES * errand.steps)
@@ -408,14 +407,15 @@ class Planner:
     ) -> _Plan | None:  # fmt: skip
         """The way as it stands for a party with ``gold`` to count on, or
         None if it is closed or costs ``limit`` or more. ``urgent``: in an
-        emergency the gold in hand costs no steps. ``keep`` is the spot it
-        already has."""
+        emergency the gold in hand costs no steps. ``keep``: the spot it has."""
         look = self._look_at(way)
         # To learn something first in order to learn: that would do by itself.
         # So an errand to learn that comes to lack a fact or a place while it
         # waits is dropped, and the party finds out by the cheapest way.
         if look is None or way.id in path or (ask.need == LEARN.need and LEARN in look.needs):
             return None
+        if way.risks and not (urgent and ask.need == GOLD or worth(toll(self._view, way.risks), way.brings[GOLD])):
+            return None  # its risks may cost more gold than it brings, and no danger needs that gold
         spot, steps = look.spot, look.steps
         if keep in look.free:
             spot, steps = keep, self._steps(way, keep)

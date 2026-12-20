@@ -11,7 +11,8 @@ import pytest
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Spell
-from py_exodus.entities.upkeep import HEAL, RAISE, healer_prices, rations_to_buy
+from py_exodus.entities import risk
+from py_exodus.entities.upkeep import CURE, HEAL, RAISE, chest_gold_hand, healer_prices, rations_to_buy
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
@@ -20,7 +21,6 @@ from py_exodus.quest.planner import ASIDE_GOLD, BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, shortfall
 from py_exodus.world.grounds import circuits
-from py_exodus.world.shots import SURFACE_MOST
 from tests.quest_helpers import discovery_book, eaten, everyone, nearest_ground, outcome, play, view
 
 #: PERINIAN has rods of Kings on its first level; FIRE a rod of Fire, and a
@@ -1153,9 +1153,16 @@ def test_a_way_out_that_failed_is_open_again_once_the_party_has_moved(p, full):
         assert (e.way, e.emergency) == ("leave", "no_light")
 
 
-def chest_in_sight(**kw):
-    """A chest in sight, on Sosaria out of every shot's reach."""
-    return everyone(view(signals=frozenset({"chest"}), at=Spot(0, 30, 30)), **kw)
+def chest_in_sight(tolls=None, **kw):
+    """A chest in sight on Sosaria, out of every shot's reach unless
+    ``tolls`` say what it may cost."""
+    return everyone(view(signals=frozenset({"chest"}), at=Spot(0, 30, 30), tolls=tolls or {}), **kw)
+
+
+def trap(v, disarm=20):
+    """The chest's trap as the game's odds price it for the living of ``v``,
+    opened by the first of them, who dodges ``disarm`` times in 256."""
+    return {"chest_trap": risk.trap([m.hp for m in v.members if m.alive], 0, disarm)}
 
 
 def test_a_chest_in_sight_is_opened_with_the_spell(p, full):
@@ -1180,18 +1187,63 @@ def test_never_a_rest_for_it_in_a_shots_reach(p, full):
     assert ways(p) == ["cast_open", "rest", "step_out"]
 
 
-@pytest.mark.parametrize("hp, opened", [(86, True), (85, False)])
-def test_by_hand_only_with_no_caster_and_no_member_a_bomb_can_kill(p, full, hp, opened):
-    """A bomb takes up to 85 from every living member (the game's)."""
-    v = chest_in_sight(bomb_proof=hp > SURFACE_MOST)
+@pytest.mark.parametrize("hp, opened", [(150, True), (86, True), (80, True), (60, False), (40, False)])
+def test_by_hand_with_no_caster_when_the_trap_may_cost_less_than_the_chest_brings(p, full, hp, opened):
+    """Weighed, not walled: the trap's toll by the game's odds, against the
+    gold a chest opened by hand brings."""
+    v = chest_in_sight(hp=hp)
+    v = replace(v, tolls=trap(v))
     e = p.now(v, full)
-    assert SURFACE_MOST == 85 and (e.way == "open_by_hand") == opened
+    assert (v.tolls["chest_trap"] < chest_gold_hand()) == opened and (e.way == "open_by_hand") == opened
     if not opened:
         assert e.emergency is None  # not opened, and nothing waits for it
 
 
+def test_a_fed_hurt_party_leaves_the_chest(p, full):
+    """No need of its gold: the bomb's chance is not worth it."""
+    v = chest_in_sight(hp=40)
+    e = p.now(replace(v, tolls=trap(v)), full)
+    assert e.emergency is None and "open_by_hand" not in ways(p)
+
+
+def test_a_starving_party_opens_a_chest_by_hand_though_hurt(p, full):
+    """Opening it could kill everybody; not opening it will, by starvation
+    (the user). Nobody is above the bomb's most, and there is no gold for food."""
+    v = chest_in_sight(hp=40, food=0)
+    v = replace(v, tolls=trap(v))
+    assert not risk.worth(v.tolls["chest_trap"], chest_gold_hand())
+    e = p.now(v, full)
+    assert (e.way, e.need, e.emergency) == ("open_by_hand", "gold", "starving")
+
+
+@pytest.mark.parametrize("danger", ("starving", "poisoned", "death"))
+@pytest.mark.parametrize("way, caster", [("open_by_hand", False), ("cast_open", True)])
+def test_a_chest_gold_needed_by_a_danger_is_not_left(p, full, danger, way, caster):
+    """A chest waits only for real danger, and not even then when its gold
+    is what the danger needs (the user, 2026-12-19): here it lies across a
+    shooter's line, which a party in no danger does not walk for it."""
+    calm = chest_in_sight(tolls={"chest_walk": 400}, can_open=caster, mp=20, max_mp=20)
+    assert not {"cast_open", "open_by_hand"} & {p.now(calm, full).way, *ways(p)}
+    plights = {
+        "starving": everyone(calm, food=0),
+        "poisoned": poisoned(calm),
+        "death": replace(calm, members=(*calm.members[:3], replace(calm.members[3], alive=False))),
+    }
+    q = Planner(p.tree, p.costs)
+    e = q.now(plights[danger], full)
+    assert (e.way, e.need, e.emergency) == (way, "gold", danger)
+    assert healer_prices()[CURE] > calm.gold
+
+
+def test_a_danger_that_does_not_need_its_gold_leaves_a_dear_chest(p, full):
+    """Poisoned, with the gold for the cure: the chest across the line waits."""
+    v = replace(poisoned(chest_in_sight(tolls={"chest_walk": 400})), gold=healer_prices()[CURE])
+    e = p.now(v, full)
+    assert e.emergency == "poisoned" and not {"cast_open", "open_by_hand"} & set(ways(p))
+
+
 def test_never_by_hand_while_someone_living_can_cast_it(p, full):
-    v = chest_in_sight(bomb_proof=True)
+    v = chest_in_sight()
     v = replace(v, members=(replace(v.members[0], can_open=True, max_mp=20), *v.members[1:]))
     assert p.now(v, full).way != "open_by_hand"
     dead = replace(v, members=(replace(v.members[0], alive=False), *v.members[1:]))
@@ -1286,7 +1338,7 @@ def test_an_errand_interrupted_in_the_open_is_not_packed_again(p, full):
     v = seafarer(gold=4500)
     trip = p.now(v, full)
     v = replace(everyone(v, food=120), keys=5, gold=4000, at=Spot(0, 50, 40))
-    chest = replace(everyone(v, bomb_proof=True), signals=frozenset({"chest"}))
+    chest = replace(v, signals=frozenset({"chest"}))
     for _ in range(3):
         assert p.now(chest, full).emergency == "chest"
         p.over("done", v, full, 1)
@@ -1922,6 +1974,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         near = [n for n in near if way.near is None or n <= way.near]
         if name in path or (way.near is not None and not near) or (spots and not near):
             continue
+        if way.risks and sum(v.tolls.get(r, 0) for r in way.risks) >= way.brings["gold"]:
+            continue  # not urgent: its risks are weighed against the gold it brings
         pack = tuple(p.tree.packed(a, min(near, default=0), p.costs.do(way.cost, level)) for a in way.pack)
         short = [a for a in way.needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):
@@ -1947,7 +2001,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
             found.append((more, _by_hand(p, v, book, more, path | {name}, v.gold, seen)))
         if any(f is None for _, f in found):
             continue
-        brings = max(1, p.costs.outcome(way.cost, level)[counted]) if counted else 1
+        brings = max(1, (way.brings or {}).get(ask.need) or p.costs.outcome(way.cost, level)[counted]) if counted else 1
         if ask.need == "gold" and total >= brings:
             continue
         outings = max(1, math.ceil(short_of / brings)) if counted else 1

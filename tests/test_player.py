@@ -659,6 +659,39 @@ def _shooter_by(assets, seed, at, shooter, hp, mp=None):
     return sm, party
 
 
+CHEST_WAYS = {"cast_open", "open_by_hand"}
+
+
+@pytest.mark.parametrize("hp, food, taken", [
+    (300, 150, True),  # the shots can kill nobody: a chest is a chest
+    (100, 150, False),  # two turns in reach may cost more than its gold: it waits
+    (100, 0, True),  # but not when the danger needs its gold: starving, it is walked to
+])
+def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken):
+    """Under the bay north of Yew, a chest two squares up the shore, both in
+    the reach of the pirate at (26, 6). The view prices the walk and the
+    trap by the game's odds (entities/risk.py); the planner weighs them
+    against the chest's gold, and in an emergency that needs the gold goes
+    all the same (the user: a chance of death beats a sure one)."""
+    from py_exodus.entities import risk
+    from py_exodus.entities.upkeep import chest_gold_hand
+
+    sm, party = _shooter_by(assets, 3, (26, 10), ("pirate", 26, 6), hp, mp=20)  # magic for the chest spell
+    party.dynamic_objects[:] = [{"tile": "chest", "x": 26, "y": 8}]
+    for m in party.members:
+        m.max_hp, m.food = 300, food
+    player = Player(assets, everything())
+    seen = player._view(sm, look(sm))
+    assert "chest" in seen.signals and set(seen.tolls) == {"chest_walk", "chest_trap"}
+    assert seen.tolls["chest_walk"] == risk.shots([hp] * 4, 2)
+    assert risk.worth(sum(seen.tolls.values()), chest_gold_hand()) == (hp == 300)
+    player.step(sm)
+    ways = {e.way for e in player.planner.errands}
+    assert bool(ways & CHEST_WAYS) == taken, ways
+    if food == 0:
+        assert {e.emergency for e in player.planner.errands} == {"starving"}
+
+
 MOVES = {"up", "down", "left", "right"}
 
 

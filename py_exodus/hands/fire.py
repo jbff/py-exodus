@@ -17,38 +17,49 @@ map is: nobody here decides anything about them.
 
 A shot is no wall. A square in reach costs a walk what a member may expect
 to lose there (``SHOT_COST``): ways go around where that is cheaper, and
-through where it is not, or where there is no other way.
+through where it is not, or where there is no other way. There is no way
+around a shooter the walk is going to: it turns with the party at every
+step, so its reach is no cost on that walk (``under_fire``). What the shots
+of a walk may cost in all, deaths counted, is ``toll``: whoever sends the
+walk weighs it (entities/risk.py).
 """
 from __future__ import annotations
 
-from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
+from collections.abc import Collection
+
+from py_exodus.entities import risk
+from py_exodus.hands.chart import BESIDE, SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Figure, Sight
 from py_exodus.world.field_of_view import SIGHT_BLOCKERS
 from py_exodus.world.monster_step import step, terrain_ok
-from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, SURFACE_HITS, SURFACE_MOST
+from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, SURFACE_HITS
 
 #: What a square in reach costs a walk: a step for each hit point a member
 #: may expect to lose there, a turn's shot on average (hit points as steps).
 SHOT_COST = round(sum(SURFACE_HITS) / ROLLS * FIRES / ROLLS)
 
 
-def kills(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -> bool:
-    """Whether the shots of walking ``route`` could kill one of the living:
-    a turn for each square of it in reach, a hit on the turns a shooter fires,
-    each the most a shot takes."""
+def toll(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -> int:
+    """What the shots of walking ``route`` may cost the living, in gold
+    (risk.shots): a turn for each square of it in reach."""
     turns = sum(in_reach(sight, at, chart) for at in route)
-    worst = -(-turns * FIRES // ROLLS) * SURFACE_MOST  # the hits, rounded up
-    return any(m.hp <= worst for m in sight.living.values())
+    return risk.shots([m.hp for m in sight.living.values()], turns)
 
 
-def in_reach(sight: Sight, square: Square, chart: Chart | None = None) -> bool:
+def in_reach(sight: Sight, square: Square, chart: Chart | None = None, goals: Collection[Square] = ()) -> bool:
     """Whether a shooter in sight could hit the party on ``square``, from
     where it will stand once it has stepped toward it; or, with a chart, a
     pirate out of sight behind a forest. With a chart, a square out of sight
-    is judged by the map, as the party will see it when it stands there."""
-    stood = (_stepped(sight, f, square, chart) for f in sight.figures if f.name in SHOOTERS)
+    is judged by the map, as the party will see it when it stands there.
+    A shooter beside one of ``goals`` is left out."""
+    shooters = (f for f in sight.figures if f.name in SHOOTERS and not _beside(f, goals))
+    stood = (_stepped(sight, f, square, chart) for f in shooters)
     seen = any(at and _hits(sight, at, square, chart) for at in stood)
     return seen or bool(chart and _behind_a_forest(square, chart))
+
+
+def _beside(shooter: Figure, goals: Collection[Square]) -> bool:
+    return any(((shooter.x + dx) % SIZE, (shooter.y + dy) % SIZE) in goals for dx, dy in BESIDE)
 
 
 def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) -> Square | None:
@@ -69,11 +80,13 @@ def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) 
     return None if to == "attack" else to or at
 
 
-def under_fire(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:
-    """The squares in sight a shot can reach. Only Sosaria's shooters fire."""
+def under_fire(sight: Sight, chart: Chart | None = None, goals: Collection[Square] = ()) -> frozenset[Square]:
+    """The squares in sight a shot can reach, as a walk to ``goals`` counts
+    them: but for the shots of a shooter beside one of them, which the walk
+    ends beside whichever way it goes. Only Sosaria's shooters fire."""
     if sight.place != "surface":
         return frozenset()
-    return frozenset(at for at in sight.seen if in_reach(sight, at, chart))
+    return frozenset(at for at in sight.seen if in_reach(sight, at, chart, goals))
 
 
 def _behind_a_forest(square: Square, chart: Chart) -> bool:

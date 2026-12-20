@@ -55,13 +55,16 @@
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | quest/fill (the "ground" spots every game's book begins with, one a circuit at its first waypoint, and so the planner, which picks one), hands/field_jobs (the hunt walks the one its spot names), examples/monster_heat (its table) |
-| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, kills, the reach cost), world/grounds, scripts/watch_ap2 |
-| The game's roll of a byte, 0-255 | `world/chests.ROLLS` | world/chests (its dice), world/shots, hands/fire, entities/upkeep (a chest's gold) |
+| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, the reach cost), entities/risk (the shots' toll), world/grounds, scripts/watch_ap2 |
+| The game's roll of a byte, 0-255 | `world/chests.ROLLS` | world/chests (its dice), world/shots, hands/fire, entities/upkeep (a chest's gold), entities/risk |
 | A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from) |
-| What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_COST`) |
-| The most a hit takes on Sosaria: a shot, or a chest's bomb | `world/shots.SURFACE_MOST`, the most of SURFACE_HITS | hands/fire (kills: may the party walk up to a shooter or a chest in sight), quest/from_game (bomb_proof: may a chest be opened by hand) |
-| How well a member dodges a chest's trap | `world/chests.disarm_factor` | the game, hands/eyes (Member.disarm: who opens a chest by hand) |
-| A chest's gold roll, and its trap odds: one in TRAPPED, of kind trap_kind (the bomb leaves no booty) | `world/chests.booty_gold`, `TRAPPED`, `TRAPS`, `BOMB`, `trap_kind` | the game (chest_booty, _chest_trap), entities/upkeep (chest_gold_spell, chest_gold_hand) |
+| What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_COST`), entities/risk (who a shot or a bomb may kill) |
+| The most a hit takes on Sosaria: a shot, or a chest's bomb | `world/shots.SURFACE_MOST`, the most of SURFACE_HITS | tests/test_risk (over it, no single hit kills) |
+| How well a member dodges a chest's trap | `world/chests.disarm_factor` | the game, hands/eyes (Member.disarm: who opens a chest by hand, `hands/field_jobs.opener_of`), player/view (the trap's toll for that opener) |
+| A chest's gold roll, and its trap odds: one in TRAPPED, of kind trap_kind (the bomb leaves no booty), and what the acid takes, roll by roll | `world/chests.booty_gold`, `TRAPPED`, `TRAPS`, `TRAP_ACID`, `TRAP_POISON`, `BOMB`, `TRAP_GAS`, `trap_kind`, `acid` | the game (chest_booty, _chest_trap), entities/upkeep (chest_gold_spell, chest_gold_hand), entities/risk (the trap's toll) |
+| The risk rule: what a danger may cost, in gold (each thing it may do, by its chance: a raising for a death, a cure for a poisoning, the game for a wipe), and that it is worth taking for what brings more gold | `entities/risk.shots`, `trap`, `worth` | hands/fire (`toll`: a walk's shots), hands/field_jobs (the hunt's walk to prey, against a chest's gold), player/view (the tolls of the chest in sight), quest/planner (a way's `risks`, against the gold it brings) |
+| What a lost game counts for: so many raisings | `entities/risk.LOST_IN_RAISINGS` | entities/risk |
+| The dangers in sight a way may name as its risks | `quest/view.TOLLS` | quest/tree (a way's `risks`), player/view (which fills View.tolls), quest/view (`toll`) |
 | The gold a chest brings, expected: opened by the spell (45), all its booty; by hand (41), less the bomb's share | `entities/upkeep.chest_gold_spell`, `chest_gold_hand` | quest/tree (bars chest_gold_spell, what cast_open brings of gold, and chest_gold_hand, what open_by_hand brings) |
 | The walk to a chest in sight, at most half the screen across | scripts/quest_costs.py `_CHEST_WALK`, VIEWPORT_TILES // 2 | quest_costs.json, the guessed steps of open_cast and open_hand |
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST` | hands/route (and so hands/go, the hunt and the fight) |
@@ -102,7 +105,7 @@ These equal a listed value's number or name by chance. Each means something else
 | 3 | `audio.SONG_CASTLES`, `constants.SCALE`, `ui/gem_view.PIECE_LADDER_BOTH`, `scripts/render_sid_music.ONE_SHOT_TAIL` | a song; the window's scale; a gem view piece; seconds of sound | a shot's reach |
 | 4 | `audio.SONG_DUNGEON`, `quest/planner.BUDGET_TIMES`, `ui/gem_view.PIECE_LADDER_UP`, `world/realtime.WHIRL_CTR_RESET`, `scripts/opening_figures.TOP` | a song; an errand's budget, in estimates; a gem view piece; the whirlpool's clock; the levels a figure is taken at | members in a party |
 | 5 | `audio.SONG_COMBAT`, `screens/final.CARD_FLICKERS`, `screens/roster_screen.CREATION_MIN_STAT`, `ui/gem_view.PIECE_LADDER_DOWN` | a song; flickers; a new member's least stat; a gem view piece | the Mark of Kings' level |
-| 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `quest/planner.ASIDE_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; how long a failed way is set aside, in estimates; ticks; rows; samples | a poisoned member's slack |
+| 10 | `audio.SONG_SHRINE`, `combat/resolver.DUNGEON_HIT_BONUS`, `entities/risk.LOST_IN_RAISINGS`, `quest/planner.ASIDE_TIMES`, `screens/final.FLASH_TICKS`, `ui/roster_view.VISIBLE_ROWS`, `scripts/quest_costs.MIN_SAMPLES` | a song; a to-hit bonus; a lost game, in raisings; how long a failed way is set aside, in estimates; ticks; rows; samples | a poisoned member's slack |
 | 11 | `audio.SONG_AMBROSIA`, `constants.COMBAT_WIDTH`, `COMBAT_HEIGHT` | a song; the fight's arena | the squares on screen |
 | 25 | `screens/roster_screen.CREATION_MAX_STAT` | a new member's most stat | the top level |
 | 60 | `tests/test_autoplay_fawn_pace._FRAMES_PER_STEP` | frames a step | a second stat's dexterity |
@@ -133,6 +136,8 @@ that file as its home.
 - **player/**: the join of the two halves: views, orders and signals.
 - **world/grounds.py**: the hunting circuits, read from their data, and what
   a shot can reach.
+- **entities/risk.py**: the risk rule, for the planner and the hands alike:
+  what a danger may cost by the game's odds, and when it is worth it.
 - **world/shots.py, world/monster_step.py**: the game's shot and the
   monsters' step, as pure facts the game and the hands both read.
 - **quest/sim.py**: the paper game. It reads every game value from its

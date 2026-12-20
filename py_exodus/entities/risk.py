@@ -1,0 +1,103 @@
+"""Risk: what a danger may cost the party, in gold, from the game's own odds.
+
+One rule, read by the planner (a way with a risk) and by the hands (a walk
+under fire): a danger is priced as the chance of each thing it may do, times
+what that takes: a raising for a member who dies, a cure for one poisoned,
+and the game when nobody is left. It is worth taking for what brings more
+gold than that. A danger that must be met to live is not weighed here: a
+chance of death beats a sure one, and whoever asks knows which it is.
+
+The dangers priced: the shots of a walk through a shooter's reach
+(world/shots.py), and the trap of a chest opened by hand (world/chests.py).
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Sequence
+from functools import cache
+from math import ceil, comb, prod
+
+from py_exodus.entities.upkeep import CURE, fee, healer_prices
+
+#: A lost game, in raisings: far more than raising everyone, as nobody is
+#: left to pay for it. The rule's own figure.
+LOST_IN_RAISINGS = 10
+
+
+def worth(toll: int, brings: int) -> bool:
+    """Whether a danger priced at ``toll`` is worth what brings ``brings`` gold."""
+    return toll < brings
+
+
+def shots(hps: Sequence[int], turns: int) -> int:
+    """The toll of ``turns`` turns in a shooter's reach for living members
+    with these hit points: on each a shot is fired ``FIRES`` times in
+    ``ROLLS``, and a shot takes one of ``SURFACE_HITS`` from each of them."""
+    from py_exodus.world.shots import FIRES, ROLLS
+
+    fired = FIRES / ROLLS
+    cases = (
+        comb(turns, hits) * fired**hits * (1 - fired) ** (turns - hits) * _loss([_taken(hits, hp) for hp in hps])
+        for hits in range(1, turns + 1)
+    )
+    return ceil(sum(cases))
+
+
+def trap(hps: Sequence[int], opener: int, disarm: int) -> int:
+    """The toll of a chest opened by hand by the member at ``opener`` of
+    these living, who dodges a trap ``disarm`` times in ``ROLLS``
+    (chests.disarm_factor): one chest in ``TRAPPED`` has a trap, of a kind
+    as ``trap_kind`` rolls it. The bomb takes one of ``SURFACE_HITS`` from
+    everyone and the acid its own from the opener; poison wants a cure for
+    the opener, and gas one for everyone."""
+    from py_exodus.world.chests import BOMB, ROLLS, TRAP_ACID, TRAP_GAS, TRAP_POISON, acid
+    from py_exodus.world.shots import SURFACE_HITS
+
+    sprung = {kind: chance * (1 - min(disarm, ROLLS) / ROLLS) for kind, chance in _traps().items()}
+    burnt = [_struck(hp, tuple(map(acid, range(ROLLS)))) if i == opener else 0 for i, hp in enumerate(hps)]
+    cure = healer_prices()[CURE]
+    return ceil(
+        sprung[BOMB] * _loss([_struck(hp, SURFACE_HITS) for hp in hps]) + sprung[TRAP_ACID] * _loss(burnt)
+        + sprung[TRAP_POISON] * cure + sprung[TRAP_GAS] * cure * len(hps)
+    )  # fmt: skip
+
+
+@cache
+def _traps() -> dict[int, float]:
+    """The chance that a chest has a trap of each kind."""
+    from py_exodus.world.chests import ROLLS, TRAPPED, trap_kind
+
+    kinds = [trap_kind(a, b) for a in range(ROLLS) for b in range(ROLLS)]
+    return {kind: kinds.count(kind) / len(kinds) / TRAPPED for kind in set(kinds)}
+
+
+def _loss(falls: Sequence[float]) -> float:
+    """Gold for one blow that kills each of the living with these chances,
+    each by its own roll: a raising for each, and the game if all die."""
+    raising = fee("dead")
+    return sum(falls) * raising + prod(falls) * LOST_IN_RAISINGS * raising
+
+
+def _struck(hp: int, rolls: Sequence[int]) -> float:
+    """The chance that one blow, which takes one of ``rolls``, takes ``hp`` or more."""
+    return sum(roll >= hp for roll in rolls) / len(rolls)
+
+
+def _taken(hits: int, hp: int) -> float:
+    """The chance that ``hits`` shots take ``hp`` or more in all."""
+    sums = _sums(hits)
+    return sum(chance for taken, chance in sums.items() if taken >= hp)
+
+
+@cache
+def _sums(hits: int) -> dict[int, float]:
+    """What ``hits`` shots take in all, each sum with its chance."""
+    from py_exodus.world.shots import SURFACE_HITS
+
+    if not hits:
+        return {0: 1.0}
+    sums: dict[int, float] = defaultdict(float)
+    for taken, chance in _sums(hits - 1).items():
+        for hit in SURFACE_HITS:
+            sums[taken + hit] += chance / len(SURFACE_HITS)
+    return dict(sums)

@@ -7,12 +7,14 @@ import pytest
 
 from py_exodus.combat import magic
 from py_exodus.constants import Profession, Spell, Status
+from py_exodus.entities import risk
+from py_exodus.entities.upkeep import chest_gold_spell
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
 from py_exodus.hands.field_jobs import hunt as hunting
-from py_exodus.hands.fire import in_reach
+from py_exodus.hands.fire import in_reach, toll, under_fire
 from py_exodus.hands.order import Order, Walk
 from py_exodus.quest.costs import load as load_costs
 from py_exodus.quest.fill import everything
@@ -569,13 +571,58 @@ def test_a_pirate_in_sight_is_hunted(play, full):
     assert end == Done() and keys
 
 
-def test_a_pirate_whose_shots_could_kill_on_the_way_is_passed_by(play, full):
-    """The usual check (fire.kills): a member at 80 would not live through
-    a hit on the way to it."""
-    at(play, 54, 41)
-    end, keys, _ = outing(play, full, ("pirate", 51, 41), order=hunt((54, 41)),
-                          before_each=health(play, 150, 150, 80, 150))
-    assert end != Done() and "a" not in keys
+#: The bay north of Yew's mountains: a pirate that comes at the party stops
+#: at (26, 6), and the shore under it is three squares deep.
+BAY_PIRATE, UNDER_THE_BAY = ("pirate", 26, 6), (26, 10)
+
+
+def test_a_walk_to_a_pirate_goes_straight_at_it(play, full):
+    """No way goes round a shooter the walk is going to: it turns with the
+    party at every step. Its reach is no cost on that walk, so the party
+    walks up the shore and fights; it used to step left and right under the
+    bay until it had made no headway (117 times in 100 games)."""
+    at(play, *UNDER_THE_BAY)
+    end, keys, squares = outing(play, full, BAY_PIRATE, order=hunt())
+    assert end == Done() and keys == ["up", "up", "up"] and squares[-1] == (26, 7)
+
+
+def test_a_weak_party_does_not_walk_a_line_that_likely_kills(play, full):
+    """Two turns in the pirate's reach, and members a second hit would
+    kill: the shots may cost more than the chest a fight leaves
+    (entities/risk.py). The pirate is passed by, and the hunt walks its
+    circuit."""
+    at(play, *UNDER_THE_BAY)
+    monsters(play, BAY_PIRATE)
+    hps(play, 117, 106, 144, 131)  # seed 17, turn 1364: two of them died on this line
+    sight = look(play.sm)
+    way = [(26, 9), (26, 8), (26, 7)]
+    assert [in_reach(sight, square, full) for square in way] == [True, True, False]
+    assert not risk.worth(toll(sight, tuple(way), full), chest_gold_spell())
+    walk = hunting(hunt(), sight, full)
+    assert isinstance(walk, Walk) and walk.trip.startswith("leg")
+
+
+@pytest.mark.parametrize("hp", (150, 300))
+def test_a_strong_party_walks_through_fire_to_its_goal(play, full, hp):
+    """A new party's 150 each stand two turns of shots well enough for a
+    fight's chest; at 300 the line costs nothing at all."""
+    at(play, *UNDER_THE_BAY)
+    monsters(play, BAY_PIRATE)
+    hps(play, hp, hp, hp, hp)
+    sight = look(play.sm)
+    cost = toll(sight, ((26, 9), (26, 8), (26, 7)), full)
+    assert risk.worth(cost, chest_gold_spell()) and (cost == 0) == (hp == 300)
+    walk = hunting(hunt(), sight, full)
+    assert isinstance(walk, Walk) and (walk.trip, walk.goals) == ("prey", ((26, 7),))
+
+
+def test_other_shooters_on_the_way_are_still_a_cost(play, full):
+    """Only the shooter the walk ends beside is left out of its reach."""
+    at(play, *UNDER_THE_BAY)
+    monsters(play, BAY_PIRATE)
+    sight = look(play.sm)
+    assert (26, 8) in under_fire(sight, full) and (26, 8) not in under_fire(sight, full, {(26, 7)})
+    assert (26, 8) in under_fire(sight, full, {(30, 10)})
 
 
 def test_the_gate_is_walked_around(play, full):
@@ -734,11 +781,10 @@ def test_a_chest_in_a_town_is_the_towns(play, full):
     assert run(play, ordered(full, Order("open_hand", "opened", None))) == (Done(), [])
 
 
-def test_no_chest_through_shots_that_could_kill(play, full):
-    """The chest lies in the pirate's reach, and a member at 80 could die
-    of the shots on the way: the same check as the way to a shooter."""
-    at(play, 54, 41)
-    chests(play, (52, 41))
-    end, keys, _ = outing(play, full, ("pirate", 51, 41), order=Order("open_hand", "opened", None),
-                          before_each=health(play, 150, 150, 80, 150))
-    assert (end, keys) == (Done(), []) and lying(play) == {(52, 41)}
+def test_a_chest_in_a_shooters_reach_is_walked_to_when_ordered(play, full):
+    """Whether its shots are worth the chest is the planner's to weigh
+    (tests/test_player.py); the hands walk where they are sent."""
+    at(play, *UNDER_THE_BAY)
+    chests(play, (26, 8))
+    end, keys, _ = outing(play, full, BAY_PIRATE, order=Order("open_hand", "opened", None))
+    assert end == Done() and keys[:3] == ["up", "up", "g"] and not lying(play)
