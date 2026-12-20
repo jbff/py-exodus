@@ -92,7 +92,7 @@ TRAVEL = {"sea": 100, "level": 20}
 #: brings.
 ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200, "fountain": 12,
-    "leave": 4, "rest": 40, "explore_dungeon": 300, "set_out": 400,
+    "leave": 4, "light_torch": 1, "rest": 40, "explore_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
     "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "raid_short": 400, "mark": 600,
     "fight": 12, "cast_heal": (32, 32, 72, 120), "rest_heal": 160,

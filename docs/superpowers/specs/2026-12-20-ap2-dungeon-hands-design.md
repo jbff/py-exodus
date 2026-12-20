@@ -382,6 +382,50 @@ Asked of the user below, not assumed: `raid`'s gate, and where a rest may be tak
 Every new home is added to `docs/analysis/ap2-every-value-has-one-place.md` by the
 builder.
 
+As built (stage 4b, Task 6):
+
+- **The touch pack** (tree change 5) is the fit line (`["hp", "fit", "living"]`), not a
+  bar of the rod's 50: the `hp` need is a percent, so a bar in hit points would be a
+  second healing need for the rest, the spells and the healer to learn. The fit line is
+  what `raid_short` packs for the same walk's fights, and it leaves any member more
+  than the rod takes (`max_hp_at(1)` × fit / 100 is over `ROD_HURT`; a test holds the
+  two together). Its torches are `top_torches`.
+- **`raid`'s gate** is `depths_level` for every living member (open question 2's pick);
+  `raid_short` keeps level 5.
+- **A visit keeps to its depth** (the controller, 2026-12-20). The cheapest way to 24 of
+  the 29 chests on Perinian's top three levels is through level 8 (Doom: 10 of 15, Time:
+  31 of 44, through level 4). A raid or an exploration takes no ladder below its
+  order's depth: the depth goes from the order to the walk (`Walk.depth`) and to the
+  route (`hands/below.py`). A chest with no way within the depth is passed by.
+  Perinian's short raid is five chests.
+- **A trip's risk is part of its cost** (the controller's call on Task 6).
+  `player/trips.py` prices a trip below ground for the planner: the traps (by level)
+  and the gremlins on the hands' own cheapest way to each goal, by the risk rule
+  (`entities/risk.crossing`, death-aware as a chest's trap is). The view carries it as
+  something to ask (`View.trips(way, spot)`, in gold); the planner adds it to a way's
+  cost as the steps that gold takes to earn, and chooses a way's spot by travel and
+  risk together. The hands' step costs are as they were. Each trap is weighed at the
+  hit points the party has now; what an earlier trap took is not taken off first.
+- **No way, no trip.** A trip none of whose goals has a way (a raid whose depth holds
+  no chest the party can walk to, a rod walled in) costs no end of gold, and the
+  planner leaves that spot out. It is read from the levels in the head. A dungeon
+  never seen costs nothing: nothing is known against it.
+- **Rest below ground.** `rest` walks out first, as out of a town; the wait for the
+  chest spell's magic (`hands/field_jobs.CHEST_WAIT`) is taken where the party stands.
+  The need `indoors` (the town rests) is now "in a town or a castle" (the measure
+  `in_town`): off Sosaria used to be enough, which a dungeon is too.
+- **Closed for later.** `touch_fire`, `touch_force` and `touch_snake` stay closed by
+  way (`player/orders.LATER`), as `touch` itself is open for the rod of Kings.
+- **A fountain is for a party that holds a torch** (the controller, 2026-12-20). The
+  two fountain ways ask for the way-less need `torch` and pack nothing; they used to
+  pack one torch, which sent a starving party and a poisoned one to a far guild for it
+  (seeds 0 and 13, both lost on the way). The general cause is open, not fixed: an
+  emergency's way is chosen by its steps, without the harm each step does while the
+  emergency lasts (poison a hit point a turn, hunger), so a long plan for a poisoned or
+  starving party can be the cheapest on paper and deadly.
+- **The paper game** (`quest/sim.py`) no longer lights torches by itself: it carries
+  out `light_torch` when the planner chooses it, as the real game does.
+
 ## 9. The dungeon day
 
 As stage 2's town day: `scripts/watch_hands.py` gets a dungeon day. Each trial starts a

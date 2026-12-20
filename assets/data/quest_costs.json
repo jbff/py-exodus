@@ -80,6 +80,12 @@
    "10-17": {"guess": true, "n": 0, "steps": 4},
    "18-25": {"guess": true, "n": 0, "steps": 4}
   },
+  "light_torch": {
+   "1-4": {"guess": true, "n": 0, "steps": 1},
+   "5-9": {"guess": true, "n": 0, "steps": 1},
+   "10-17": {"guess": true, "n": 0, "steps": 1},
+   "18-25": {"guess": true, "n": 0, "steps": 1}
+  },
   "mark": {
    "1-4": {"guess": true, "n": 0, "steps": 830},
    "5-9": {"n": 139, "steps": 830},
@@ -251,6 +257,12 @@
    "18-25": {"died": 4, "exp": 10, "food": -28, "gold": 60, "healed": 0, "hp": 16, "poisoned": 60}
   },
   "leave": {
+   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
+  },
+  "light_torch": {
    "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
    "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},

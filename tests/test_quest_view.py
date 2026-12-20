@@ -7,6 +7,7 @@ from py_exodus.autoplay import batch
 from py_exodus.constants import ArmorType, Status, Transport, WeaponType
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
+from py_exodus.quest import tree
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import Spot, Test, measure, shortfall
 from tests.quest_helpers import member, view
@@ -244,6 +245,15 @@ def test_where_the_party_is_by_map():
     for bad in ("in_map:five", "in_map:5", "in_map:", "in_map"):
         with pytest.raises(KeyError):
             measure(v, Test(bad))
+
+
+def test_in_a_town_is_neither_sosaria_nor_a_dungeon():
+    """A rest in a town is for a party in one: off Sosaria it may be below
+    ground, where there is no such rest."""
+    where = {name: measure(view(at=Spot(MAP_NAME_TO_ID[name], 1, 1)), Test("in_town")) for name in ("MOON", "BRITISH", "PERINIAN", "FIRE")}
+    assert where == {"MOON": 1, "BRITISH": 1, "PERINIAN": 0, "FIRE": 0}
+    assert not measure(view(at=Spot(0, 42, 20)), Test("in_town"))
+    assert tree.load().needs["indoors"].test == Test("in_town")
 
 
 def test_the_rations_of_the_party_are_everyones():

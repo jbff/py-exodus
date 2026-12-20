@@ -10,7 +10,8 @@ from py_exodus.hands import below
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.field_jobs import CHEST_SPELL
+from py_exodus.hands.dungeon_jobs import VISITS
+from py_exodus.hands.field_jobs import CHEST_SPELL, CHEST_WAIT
 from py_exodus.hands.go import KEYS, NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.levels import Levels
@@ -394,3 +395,64 @@ def test_the_chest_underfoot_is_opened(play, chart, does, first):
     assert screen.state.current_tile == DungeonTile.NOTHING and sum(m.gold for m in play.party.members) > gold
     assert chart.levels.tile(PERINIAN, 0, 5, 5) == DungeonTile.NOTHING  # seen gone
     assert CHEST_SPELL.letter in keys or does == "open_hand"
+
+
+# --- a visit keeps to its levels; a rest goes out (stage 4b, Task 6) -----------
+
+
+def test_a_raid_keeps_to_its_levels(play, chart):
+    """Perinian's top three levels hold 29 chests, and the cheapest way to 24
+    of them is through level 8. A raid of three levels takes no ladder
+    below them: it stands on the five it has a way to within them, and out."""
+    outside(play, chart)
+    members = look(play.sm).members
+    chests = [at for at in VISITS["raid"](chart.levels, PERINIAN, 3)]
+    start = (*chart.levels.way_out(PERINIAN)[0], 0, "east")
+    within = [list(at) for at in chests if below.find(chart.levels, PERINIAN, start, [at], members, 3)]
+    assert (len(chests), len(within)) == (29, 5)
+    assert all(below.find(chart.levels, PERINIAN, start, [at], members) for at in chests)  # with every level, all of them
+    order = Order("raid", "gold", DOOR, depth=3)
+    end, keys = run(play, given(chart, order), quiet(play), limit=4000)
+    assert end == Done() and look(play.sm).place == "surface"
+    stood = order.memory["stood"]
+    assert sorted(at for at in stood if tuple(at) in chests) == sorted(within)
+    assert max(at[2] for at in stood) == max(at[2] for at in within) == 1  # four on level 1, one on level 2
+
+
+def test_a_walk_keeps_to_its_depth_only_when_told(play, chart):
+    """A chest of Perinian's level 3: the only way to it dips to level 8,
+    and kept to three levels there is none. One of level 2 is the same walk
+    either way, and kept to one level there is none to it."""
+    members, start = look(play.sm).members, (1, 1, 0, "east")
+    third = next(at for at in VISITS["raid"](chart.levels, PERINIAN, 3) if at[2] == 2)
+    deep = below.find(chart.levels, PERINIAN, start, [third], members)
+    assert max(at[2] for at in deep.squares) == 7
+    assert below.find(chart.levels, PERINIAN, start, [third], members, 3) is None
+    second = next(at for at in VISITS["raid"](chart.levels, PERINIAN, 3) if at[2] == 1)
+    assert below.find(chart.levels, PERINIAN, start, [second], members, 2) == below.find(
+        chart.levels, PERINIAN, start, [second], members
+    )
+    assert below.find(chart.levels, PERINIAN, start, [second], members, 1) is None
+    reached = {at[:3] for _, at, _ in below.spread(chart.levels, PERINIAN, start, members, 3)}
+    assert second in reached and third not in reached and max(z for _, _, z in reached) == 2
+
+
+@pytest.mark.parametrize("need", ["hp", CHEST_WAIT])
+def test_rest_below_ground_walks_out_first(play, chart, need):
+    """The game ages the party at every 4th turn below ground: a rest is
+    taken outside. But the wait for the chest spell's magic, with the chest
+    underfoot, is taken where the party stands."""
+    stand(play, ROD[1:])
+    for member in play.party.members:
+        member.mp = 0
+    play.party.members[1].hp = play.party.members[1].max_hp - 10
+    amount = 100 if need == "hp" else CHEST_SPELL.cost
+    end, keys = run(play, given(chart, Order("rest", need, None, amount)), quiet(play))
+    assert end == Done() and "space" in keys
+    if need == CHEST_WAIT:
+        assert set(keys) <= {"space", "escape"} and at(play) == ROD  # escape: past what the log said
+        assert any(m.mp >= CHEST_SPELL.cost for m in play.party.members)
+    else:
+        out = keys.index("k")
+        assert "space" not in keys[:out] and set(keys[out + 1 :]) == {"space"} and look(play.sm).place == "surface"
+        assert all(m.hp == m.max_hp for m in play.party.members)

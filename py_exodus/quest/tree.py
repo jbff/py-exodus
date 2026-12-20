@@ -71,6 +71,7 @@ class Way:
     pack: tuple[Ask, ...] = ()  # checked once, at the door
     yields: tuple[str, ...] = ()  # need ids
     near: int | None = None  # steps; farther than this, the way is closed
+    depth: int | None = None  # the levels of a dungeon its visit walks, from the top; none: all of them
     buys: str | None = None  # priced by the piece: its name in the cost table
     # What it sells is worth having whatever the bar. A party at the counter
     # with gold to spare buys on, up to this, keeping the gold for the dead
@@ -125,6 +126,7 @@ class Tree:
     depths_level: int = 0  # the level a trip into a dungeon's depths wants
     depths_torches: int = 0  # and its torches
     top_torches: int = 0  # the torches a trip to the top of a dungeon wants
+    top_levels: int = 0  # how many levels the top of a dungeon is
     ambrosia_food: int = 0  # food each a trip to Ambrosia wants
     fountain_near: int = 0  # the most steps a fountain is walked to
     share_gain: int = 0  # food uneven: an equal share would bring the hungriest this much
@@ -223,11 +225,11 @@ _READ = {
 }
 
 
-_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near")  # the fields with bars
+_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "depth")  # the fields with bars
 #: Bars the tree names once.
 LINES = (
-    "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "ambrosia_food",
-    "fountain_near", "share_gain",
+    "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "top_levels",
+    "ambrosia_food", "fountain_near", "share_gain",
 )
 
 
@@ -254,7 +256,7 @@ def game_bars() -> dict[str, int]:
 def _bars(v: Any, lines: dict[str, int]) -> Any:
     """A test, or a list of asks, with each bar written with a line's name
     made that number; or what a way brings, by need."""
-    if isinstance(v, str):  # a need's piece, a way's near
+    if isinstance(v, str):  # a need's piece, a way's near or depth
         return lines.get(v, v)
     if isinstance(v, dict):
         return {need: lines.get(x, x) for need, x in v.items()}
@@ -327,6 +329,8 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
     if way.near is not None and type(way.near) is not int:
         raise ValueError(f"{way.id}: 'near' is a whole number")
+    if way.depth is not None and (type(way.depth) is not int or way.depth < 1):
+        raise ValueError(f"{way.id}: 'depth' is a whole number of levels")
     if way.stock is not None and (way.buys is None or type(way.stock) is not int):
         raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
     for need, amount in (way.brings or {}).items():

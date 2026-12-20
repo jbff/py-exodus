@@ -33,8 +33,9 @@ def way_out(levels: Levels, map_id: int) -> tuple[Goal, ...]:
     return tuple((x, y, ABOVE) for x, y in levels.way_out(map_id))
 
 
-def steps(levels: Levels, map_id: int, at: Place) -> Iterator[tuple[str, Place]]:
-    """Each key the game takes at ``at``, as far as is known, and where it leads."""
+def steps(levels: Levels, map_id: int, at: Place, depth: int = DungeonMap.levels) -> Iterator[tuple[str, Place]]:
+    """Each key the game takes at ``at``, as far as is known, and where it
+    leads; none down a ladder out of the top ``depth`` levels."""
     x, y, z, facing = at
     if z == ABOVE:
         return
@@ -48,36 +49,49 @@ def steps(levels: Levels, map_id: int, at: Place) -> Iterator[tuple[str, Place]]
             yield key, (x, y, z, turn(way).name.lower())
     for key, rung in LADDER_KEYS.items():
         to = z + (1 if rung == "down" else -1)
-        if rung in levels.ladder(map_id, z, x, y) and to < DungeonMap.levels:
+        if rung in levels.ladder(map_id, z, x, y) and to < depth:
             yield key, (x, y, to, facing)
 
 
-def key(levels: Levels, map_id: int, at: Place, to: Place | None) -> str:
+def key(levels: Levels, map_id: int, at: Place, to: Place | None, depth: int = DungeonMap.levels) -> str:
     """The key that takes the party from ``at`` to ``to``; empty: none does."""
-    return next((key for key, place in steps(levels, map_id, at) if place == to), "")
+    return next((key for key, place in steps(levels, map_id, at, depth) if place == to), "")
 
 
 def find(
-    levels: Levels, map_id: int, start: Place, goals: Collection[Goal], members: tuple[Member, ...]
-) -> Route | None:
+    levels: Levels, map_id: int, start: Place, goals: Collection[Goal], members: tuple[Member, ...],
+    depth: int = DungeonMap.levels,
+) -> Route | None:  # fmt: skip
     """The cheapest way from ``start`` to the nearest of ``goals``, whichever
-    way the party faces there, or None. Its cost is in turns. Of ways as
-    good as each other, the same one is always chosen."""
+    way the party faces there, or None; a way that keeps to the top
+    ``depth`` levels. Its cost is in turns. Of ways as good as each other,
+    the same one is always chosen."""
+    for cost, at, came in spread(levels, map_id, start, members, depth):
+        if at[:3] in goals:
+            return Route(_back(came, at), cost)
+    return None
+
+
+def spread(
+    levels: Levels, map_id: int, start: Place, members: tuple[Member, ...], depth: int = DungeonMap.levels
+) -> Iterator[tuple[int, Place, dict[Place, Place]]]:  # fmt: skip
+    """Each place that has a way from ``start`` within the top ``depth``
+    levels, the nearest first: what
+    the cheapest way to it costs, the place, and where each place so far
+    was come to from."""
     came: dict[Place, Place] = {}
     best = {start: 0}
     queue = [(0, start)]
     while queue:
         cost, at = heappop(queue)
-        if at[:3] in goals:
-            return Route(_back(came, at), cost)
         if cost > best[at]:
             continue
-        for _, to in steps(levels, map_id, at):
+        yield cost, at, came
+        for _, to in steps(levels, map_id, at, depth):
             total = cost + _toll(levels, map_id, at, to, members)
             if to not in best or total < best[to]:
                 best[to], came[to] = total, at
                 heappush(queue, (total, to))
-    return None
 
 
 def _toll(levels: Levels, map_id: int, at: Place, to: Place, members: tuple[Member, ...]) -> int:

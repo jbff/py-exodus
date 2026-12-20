@@ -51,9 +51,11 @@ class Costs:
         the raid they happened in."""
         return dict(self.outcomes[key][self._band(level)])
 
-    def gold_steps(self, gold: int, level: int) -> int:
-        """Steps to earn ``gold``, at the best a raid or a hunt pays there."""
-        return math.ceil(max(0, gold) * 1000 / self.rates[self._band(level)])
+    def gold_steps(self, gold: float, level: int) -> float:
+        """Steps to earn ``gold``, at the best a raid or a hunt pays there;
+        no end of them for no end of gold."""
+        steps = max(0, gold) * 1000 / self.rates[self._band(level)]
+        return math.ceil(steps) if steps < math.inf else math.inf
 
     def price(self, item: str) -> int:
         """Gold for one of what is bought by the piece (entities/upkeep.py)."""

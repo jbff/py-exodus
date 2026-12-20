@@ -5,8 +5,9 @@ import random
 import pytest
 
 from py_exodus.entities import risk
-from py_exodus.entities.upkeep import CURE, chest_gold_hand, fee, healer_prices
+from py_exodus.entities.upkeep import CURE, FOOD, chest_gold_hand, fee, healer_prices, piece_prices
 from py_exodus.world import chests
+from py_exodus.world.dungeon import GREMLINS_TAKE
 from py_exodus.world.shots import FIRES, SURFACE_HITS, SURFACE_MOST
 
 RAISING = fee("dead")
@@ -90,3 +91,40 @@ def test_a_new_party_opens_its_chests_and_a_hurt_one_does_not():
     assert risk.worth(risk.trap([150] * 4, 0, 20), chest_gold_hand())
     assert not risk.worth(risk.trap([40] * 4, 0, 20), chest_gold_hand())
     assert not risk.worth(41, 41) and risk.worth(40, 41)
+
+
+# --- below ground -------------------------------------------------------------
+
+
+def test_the_bomb_of_a_chest_is_its_levels():
+    """On Sosaria and on a dungeon's first level the bomb is the same; deeper
+    it takes more, and a party it could not kill up there it may kill."""
+    assert chests.bomb_hits(0) == SURFACE_HITS
+    hps = [max(chests.bomb_hits(0)) + 1] * 4
+    assert risk.trap(hps, 0, 20) == risk.trap(hps, 0, 20, 0) < risk.trap(hps, 0, 20, 3) < risk.trap(hps, 0, 20, 7)
+
+
+def test_a_way_that_crosses_nothing_costs_nothing():
+    assert risk.crossing([1, 1, 1, 1], 0, [], 0, 4) == 0
+
+
+def test_a_trap_on_the_way_is_the_bomb_of_its_level():
+    """Dodged for everyone by the first member, or taken by each of the
+    living: nothing over the bomb's most, a raising where it must kill."""
+    most = max(chests.bomb_hits(7))
+    assert risk.crossing([most + 1] * 4, 0, [7], 0, 4) == 0
+    assert risk.crossing([most + 1] * 4, 0, [7, 7, 7], 0, 4) == 0  # each weighed at the hit points they have now
+    assert risk.crossing([1, 500, 500, 500], 0, [0], 0, 4) == RAISING  # never dodged, and any hit kills the one
+    assert risk.crossing([1, 500, 500, 500], chests.ROLLS // 2, [0], 0, 4) == RAISING // 2
+    assert risk.crossing([1, 500, 500, 500], chests.ROLLS, [0], 0, 4) == 0  # always dodged
+    one, two = (risk.crossing([20] * 4, 20, [0] * n, 0, 4) for n in (1, 2))
+    assert 0 < one and two == pytest.approx(2 * one, abs=1)
+    assert risk.crossing([20] * 4, 20, [0], 0, 4) < risk.crossing([20] * 4, 20, [5], 0, 4)
+
+
+def test_gremlins_cost_the_food_they_take_at_the_grocers():
+    """From one member of them all: a dead one's share is not lost."""
+    food = piece_prices()[FOOD]
+    assert risk.crossing([100] * 4, 0, [], 1, 4) == GREMLINS_TAKE * food
+    assert risk.crossing([100] * 4, 0, [], 3, 4) == 3 * GREMLINS_TAKE * food
+    assert risk.crossing([100] * 2, 0, [], 1, 4) == GREMLINS_TAKE * food // 2

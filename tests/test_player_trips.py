@@ -1,0 +1,161 @@
+"""What a trip below ground may cost the party (py_exodus/player/trips.py):
+the risk rule over the hands' own way, from the levels in the head. Every
+picture is the real game's."""
+import math
+from dataclasses import replace
+
+import pytest
+
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import SOSARIA
+from py_exodus.entities import risk
+from py_exodus.hands.chart import Chart
+from py_exodus.hands.eyes import look
+from py_exodus.player import trips as trips_module
+from py_exodus.player.trips import NO_WAY, Trips
+from py_exodus.quest import tree
+from py_exodus.quest.fill import everything
+from py_exodus.quest.view import Spot, no_trips
+from py_exodus.world.chests import bomb_hits
+from py_exodus.world.dungeon import NO_STEP
+from py_exodus.world.map import DungeonTile
+from tests.play_driver import PlaySession
+from tests.test_hands_below import play  # noqa: F401 (a fixture)
+from tests.test_hands_eyes import DARDIN, PERINIAN, TIME
+from tests.test_hands_eyes import below as underground
+
+MINE = MAP_NAME_TO_ID["MINE"]
+ROD = Spot(PERINIAN, 15, 11, 0)  # a rod of Kings on Perinian's level 1
+DEEP_ROD = Spot(DARDIN, 3, 3, 7)  # one on the bottom of Dardin's Pit, past twelve traps
+SHUT_ROD = Spot(MINE, 3, 5, 2)  # one of the Mines, walled in
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture(scope="module")
+def t():
+    return tree.load()
+
+
+@pytest.fixture
+def chart(assets):
+    return Chart.full(assets)
+
+
+def door(chart, dungeon):
+    return Spot(SOSARIA, *chart.ways_in(dungeon)[0])
+
+
+def hurt(play, hp):
+    for member in play.party.members:
+        member.hp = hp
+    sight = look(play.sm)
+    return sight, [m.hp for m in sight.living.values()], sight.members[0].disarm
+
+
+def test_the_way_to_perinians_rod_crosses_nothing(play, chart, t):
+    """The Mark of Kings' trip of stage 4: no trap, no gremlins, however hurt."""
+    sight, _, _ = hurt(play, 1)
+    assert sight.place == "surface" and Trips(chart, t).toll(sight, "touch_kings", ROD) == 0
+
+
+def test_a_short_raid_is_priced_by_what_its_ways_cross(play, chart, t):
+    """Dardin's Pit, the top three levels: the ways to its chests cross one
+    trap, on level 2, and one square of gremlins. A fit party pays the
+    gremlins' food; one the bomb could kill pays for that too."""
+    trips = Trips(chart, t)
+    sight, hps, disarm = hurt(play, max(bomb_hits(1)) + 1)
+    assert trips.toll(sight, "raid_short", door(chart, DARDIN)) == risk.crossing(hps, disarm, [], 1, 4) > 0
+    sight, hps, disarm = hurt(play, 20)
+    toll = trips.toll(sight, "raid_short", door(chart, DARDIN))
+    assert toll == risk.crossing(hps, disarm, [1], 1, 4) > risk.crossing(hps, disarm, [], 1, 4)
+    # Perinian's five chests within its top three levels: nothing on the way.
+    assert trips.toll(sight, "raid_short", door(chart, PERINIAN)) == 0
+
+
+def test_a_raid_to_the_bottom_crosses_more(play, chart, t):
+    sight, hps, disarm = hurt(play, 60)
+    trips = Trips(chart, t)
+    short, deep = (trips.toll(sight, way, door(chart, PERINIAN)) for way in ("raid_short", "raid"))
+    assert short == 0 and deep == risk.crossing(hps, disarm, [6] * 8 + [7] * 4, 4, 4) > 0
+
+
+def test_a_visit_with_no_chest_it_can_walk_to_is_no_way(play, chart, t):
+    """The Dungeon of Time has no chest on its first level: a raid of one
+    level has nothing to walk to there, and of three it has. Read from the
+    levels, whatever the dungeon is called."""
+    sight = look(play.sm)
+    shallow = replace(t, ways={**t.ways, "raid_short": replace(t.ways["raid_short"], depth=1)})
+    assert Trips(chart, shallow).toll(sight, "raid_short", door(chart, TIME)) == NO_WAY == math.inf
+    assert Trips(chart, shallow).toll(sight, "raid_short", door(chart, PERINIAN)) == 0
+    assert Trips(chart, t).toll(sight, "raid_short", door(chart, TIME)) < NO_WAY
+    # In the middle of a visit, nothing left to walk to is its end, not a way closed.
+    underground(play, TIME)
+    inside = look(play.sm)
+    assert inside.place == "dungeon" and Trips(chart, shallow).toll(inside, "raid_short", door(chart, TIME)) == 0
+    assert Trips(chart, shallow).toll(inside, "raid_short", door(chart, PERINIAN)) == 0  # another's: from its door
+
+
+def test_a_rod_with_no_way_to_it_is_no_way(play, chart, t):
+    assert chart.levels.tile(SHUT_ROD.map_id, SHUT_ROD.z, SHUT_ROD.x, SHUT_ROD.y) == DungeonTile.MARK_KINGS
+    assert Trips(chart, t).toll(look(play.sm), "touch_kings", SHUT_ROD) == NO_WAY
+
+
+def test_nothing_is_known_against_a_dungeon_never_seen(play, assets, chart, t):
+    """Discovery: with no level in the head there is nothing to weigh."""
+    blank, sight = Trips(Chart.blank(assets), t), look(play.sm)
+    assert blank.toll(sight, "raid_short", door(chart, DARDIN)) == 0
+    assert blank.toll(sight, "touch_kings", DEEP_ROD) == 0
+
+
+def test_only_trips_below_ground_are_priced(play, chart, t):
+    sight, book = look(play.sm), everything()
+    trips = Trips(chart, t)
+    assert trips.toll(sight, "hunt", book.spots("ground")[0]) == 0
+    assert trips.toll(sight, "grocer", book.spots("grocer")[0]) == 0
+    assert trips.toll(sight, "rest", None) == 0
+    assert trips.toll(sight, "hunt", door(chart, DARDIN)) == 0  # a walk to a door is not a visit
+    assert no_trips("raid", door(chart, DARDIN)) == 0  # what a view has when nobody prices trips
+
+
+def test_inside_the_trip_starts_where_the_party_stands(play, chart, t):
+    """From Sosaria the way to the rod at the bottom of Dardin's Pit crosses
+    twelve traps of level 8; standing on it, none."""
+    sight, hps, disarm = hurt(play, 60)
+    outside = Trips(chart, t).toll(sight, "touch_kings", DEEP_ROD)
+    assert outside == risk.crossing(hps, disarm, [7] * 12, 0, 4) > 0
+    state = underground(play, DARDIN).state
+    state.x, state.y, state.z = DEEP_ROD.x, DEEP_ROD.y, DEEP_ROD.z
+    play.party.dungeon_level = state.z
+    sight = look(play.sm)
+    assert (sight.place, sight.map_id, sight.level) == ("dungeon", DARDIN, DEEP_ROD.z)
+    assert Trips(chart, t).toll(sight, "touch_kings", DEEP_ROD) == 0
+    assert Trips(chart, t).toll(sight, "touch_kings", ROD) == 0  # another dungeon's: from its door
+
+
+def test_a_dungeon_is_walked_over_once_until_it_is_known_better(play, chart, t, monkeypatch):
+    """Asked at every look: the ways from a dungeon's door are worked out
+    anew only when the levels are known better, or another party walks."""
+    walked, real = [], trips_module._crossed
+    monkeypatch.setattr(trips_module, "_crossed", lambda *a: walked.append(a[1:3]) or real(*a))
+    trips, at = Trips(chart, t), door(chart, DARDIN)
+    first = trips.toll(look(play.sm), "raid_short", at)
+    for _ in range(3):
+        assert trips.toll(look(play.sm), "raid_short", at) == first
+    assert len(walked) == 1
+    trips.toll(look(play.sm), "raid", at)  # another depth: another walk
+    trips.toll(look(play.sm), "raid_short", door(chart, PERINIAN))
+    assert len(walked) == 3
+    underground(play)  # at (1, 1) of Perinian, facing east
+    chart.note(replace(look(play.sm), said=(NO_STEP,)), "up")  # a wall where the map had floor
+    play.sm.pop_screen()
+    trips.toll(look(play.sm), "raid_short", at)
+    assert len(walked) == 4
+    play.party.members[3].hp = 0
+    play.party.members[3].status = play.party.members[3].status.__class__.DEAD
+    assert look(play.sm).place == "surface" and len(look(play.sm).living) == 3
+    trips.toll(look(play.sm), "raid_short", at)
+    assert len(walked) == 5

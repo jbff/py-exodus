@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Callable, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import Spell
+from py_exodus.constants import SOSARIA, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
@@ -31,6 +31,11 @@ class Spot(NamedTuple):
     x: int
     y: int
     z: int = 0
+
+
+def no_trips(way: str, spot: Spot | None) -> float:
+    """Nothing is known of any way below ground: none costs anything."""
+    return 0
 
 
 @dataclass(frozen=True)
@@ -81,6 +86,11 @@ class View:
     #: What each danger in sight (``TOLLS``) may cost the party, in gold, by
     #: the game's odds as it stands now (entities/risk.py); none: nothing.
     tolls: dict[str, int] = field(default_factory=dict)
+    #: What a way's trip to ``spot`` below ground may cost the party, in
+    #: gold, by the same rule: the traps and gremlins on the way there, as
+    #: far as the party knows it. No end of gold: it knows no way there. It
+    #: is asked for, not held: only whoever walks knows the way.
+    trips: Callable[[str, Spot | None], float] = field(default=no_trips, compare=False)
     done: frozenset[str] = frozenset()
     #: Rations a visit to the nearest grocer uses up till the party holds what
     #: it buys there: part of the grocer's bill. The planner's figure, set as
@@ -247,6 +257,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "opened": lambda v, n: int("chest" not in v.signals),
     "chest_seen": lambda v, n: int("chest" in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
+    "in_town": lambda v, n: int(v.at.map_id != SOSARIA and v.at.map_id not in DUNGEONS),  # or a castle
 }
 
 #: Who of the members a test asks for: how many may fall short.

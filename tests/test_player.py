@@ -18,7 +18,7 @@ from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order
 from py_exodus.hands.town_jobs import ready
 from py_exodus.player import player as player_module
-from py_exodus.player.orders import CLOSED, opened, order_for
+from py_exodus.player.orders import CLOSED, LATER, opened, order_for
 from py_exodus.player.player import MAPS, Player
 from py_exodus.player.view import view
 from py_exodus.quest import tree
@@ -26,6 +26,7 @@ from py_exodus.quest.fill import everything
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.view import Spot
 from py_exodus.screens.overworld import OverworldScreen
+from py_exodus.world.map import DungeonMap
 from py_exodus.state_machine import StateMachine
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import new_game
@@ -87,16 +88,43 @@ def test_every_way_has_a_job_or_is_closed():
     t = tree.load()
     does = {w.does for w in t.ways.values()}
     assert does <= set(JOBS) | CLOSED
-    # Built, and closed until the planner's side knows them (stage 4b, Task 6).
-    assert CLOSED & set(JOBS) == {"raid", "explore_dungeon", "touch", "drink", "leave"}
     assert CLOSED <= does  # nothing closed that the tree doesn't have
+
+
+def test_closed_lost_the_dungeon_ways():
+    """Stage 4b: the planner's side knows the dungeon ways, and no job the
+    hands have is closed. Of the rods, only the rod of Kings: the others
+    are closed by their ways, till the stage of the depths."""
+    t = tree.load()
+    assert not CLOSED & set(JOBS)
+    assert not CLOSED & {"raid", "explore_dungeon", "touch", "drink", "leave", "ignite"}
+    assert LATER == {i for i, w in t.ways.items() if w.does == "touch"} - {"touch_kings"}
+    open_now = {i for i, w in opened(t).ways.items() if w.near != -1}
+    assert {"touch_kings", "raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
+    assert {i for i, w in t.ways.items() if w.does == "drink"} <= open_now and not LATER & open_now
 
 
 def test_the_closed_ways_are_never_chosen():
     t = opened(tree.load())
     planner_tree = tree.load()
-    assert {i for i, w in t.ways.items() if w.near == -1} == {i for i, w in planner_tree.ways.items() if w.does in CLOSED}
-    assert all(w == planner_tree.ways[i] for i, w in t.ways.items() if w.does not in CLOSED)
+    shut = {i for i, w in planner_tree.ways.items() if w.does in CLOSED} | LATER
+    assert {i for i, w in t.ways.items() if w.near == -1} == shut
+    assert all(w == planner_tree.ways[i] for i, w in t.ways.items() if i not in shut)
+
+
+def test_the_raid_carries_its_depth_into_the_order():
+    """The short raid and the exploration of the top keep to the tree's top
+    levels; a way with no depth has every level, the order's own."""
+    t, at = tree.load(), everything().spots("dungeon")[0]
+    depths = {
+        way: order_for(Errand(way, "gold", at, 10), t.ways[way], t).depth
+        for way in ("raid_short", "explore_dungeon", "raid", "touch_kings", "hunt")
+    }
+    assert depths == {"raid_short": t.top_levels, "explore_dungeon": t.top_levels, "raid": 8, "touch_kings": 8, "hunt": 8}
+    assert Order.depth == DungeonMap.levels == 8
+    order = order_for(Errand("raid_short", "gold", at, 10), t.ways["raid_short"], t)
+    assert (order.does, order.starving) == ("raid", t.starving)
+    assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
 
 
 def test_an_order_carries_the_trees_starving_line_and_spare():
@@ -282,7 +310,7 @@ def test_a_sale_that_sells_nothing_is_not_ordered_again(assets, monkeypatch):
     for m in game.party.members:
         m.hp = m.max_hp // 5
     real = player_module.view
-    monkeypatch.setattr(player_module, "view", lambda sight, p, chart=None, **how: _with_spares(real(sight, p, chart, **how)))
+    monkeypatch.setattr(player_module, "view", lambda sight, p, *how: _with_spares(real(sight, p, *how)))
     player = Player(assets, everything())
     play(game.sm, player, 300, limit=20000)
     sales = [c for c in player.choices if c.way.startswith("sell")]

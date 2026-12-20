@@ -19,7 +19,8 @@ Each order that ends is written down as a ``Choice``.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
+from functools import partial
 from typing import Any
 
 from py_exodus.assets import AssetManager
@@ -29,12 +30,13 @@ from py_exodus.hands.eyes import MAPS, Sight, look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.player.orders import opened, order_for
+from py_exodus.player.trips import Trips
 from py_exodus.player.view import view
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
-from py_exodus.quest.view import Spot, View, measure
+from py_exodus.quest.view import Spot, View, measure, no_trips
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,7 @@ class Player:
         self.planner = Planner(opened(tree.load()), costs.load())
         self.chart = Chart.full(assets)
         self.hands = Hands(self.chart)
+        self.trips = Trips(self.chart, self.planner.tree)
         self.choices: list[Choice] = []
         self._outs: list[_Out] = []  # those the planner still has
         self._now: _Out | None = None
@@ -142,7 +145,7 @@ class Player:
     def _ended(self, answer: Done | Failed, sm: Any) -> None:
         out = self._now
         sight = look(sm)
-        now = view(sight, _party(sm), self.chart)
+        now = self._view(sm, sight)
         result = "done" if answer == Done() else f"failed: {answer.why}"
         if answer == Done() and self._unmet(out.errand, now) and _same(out.view, _numbers(now)):
             result = "failed: nothing changed"
@@ -169,7 +172,7 @@ class Player:
         return test is not None and not measure(now, test)
 
     def _view(self, sm: Any, sight: Sight) -> View:
-        return view(sight, _party(sm), self.chart)
+        return view(sight, _party(sm), self.chart, partial(self.trips.toll, sight))
 
     # --- saving ---
     def to_dict(self) -> dict:
@@ -215,12 +218,14 @@ def _party(sm: Any) -> Any:
 
 
 def _numbers(v: View) -> dict:
-    """The view as plain data, sets as sorted lists."""
+    """The view as plain data, sets as sorted lists. What a trip may cost
+    is no part of it: that is asked for, not held."""
 
     def plain(x: Any) -> Any:
         return sorted(x) if isinstance(x, frozenset) else x
 
-    d = asdict(v)
+    d = asdict(replace(v, trips=no_trips))
+    del d["trips"]
     d["members"] = [{k: plain(x) for k, x in m.items()} for m in d["members"]]
     return {k: list(x) if k == "at" else plain(x) for k, x in d.items()}
 

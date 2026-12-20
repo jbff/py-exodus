@@ -6,6 +6,7 @@ pictures are written down, by ``note``; no job writes here.
 """
 from __future__ import annotations
 
+from copy import copy
 from typing import Any
 
 from py_exodus.assets import AssetManager
@@ -46,6 +47,7 @@ class Levels:
         #: chest a fight left.
         self._visit: dict[Place, DungeonTile] = {}
         self._plans: set[tuple[int, int]] = set()  # dungeon and level: its plan is known
+        self.changes = 0  # how often what a visit begins with has been known better
         #: What a writing or the Time Lord said, by its square: the log from
         #: its first line to the next key.
         self.words: dict[Place, tuple[str, ...]] = {}
@@ -58,6 +60,7 @@ class Levels:
             for z, level in enumerate(loader.load_map(map_id).tiles):
                 self._plans.add((map_id, z))
                 self._tiles.update({(map_id, z, x, y): t for y, row in enumerate(level) for x, t in enumerate(row)})
+        self.changes += 1
 
     def holds(self, map_id: int) -> bool:
         """The map is a dungeon's."""
@@ -71,6 +74,16 @@ class Levels:
         the Time Lord are all back."""
         self._visit.clear()
         self._marks = ()  # the party may be another by now
+
+    def anew(self) -> Levels:
+        """The levels as the next visit finds them, whatever this one changed."""
+        fresh = copy(self)
+        fresh._visit = {}
+        return fresh
+
+    def _learn(self, place: Place, tile: DungeonTile) -> None:
+        self.changes += self._tiles.get(place) != tile
+        self._tiles[place] = tile
 
     def note(self, sight: Sight, key: str = "") -> None:
         """What a picture taken in a dungeon tells; ``key`` is the one that
@@ -100,7 +113,7 @@ class Levels:
         if {known, shown} == {DungeonTile.CHEST, DungeonTile.NOTHING}:
             self._visit[place] = shown
         else:
-            self._tiles[place] = shown
+            self._learn(place, shown)
             self._visit.pop(place, None)
 
     def _told(self, sight: Sight, here: Place, key: str) -> None:
@@ -111,21 +124,21 @@ class Levels:
         for i, line in enumerate(sight.said):
             if line == NO_STEP and key in STEP_KEYS:
                 way, by = Direction[sight.facing.upper()], STEP_KEYS[key]
-                self._tiles[self._on(here[0], here[1], here[2] + by * way.dx, here[3] + by * way.dy)] = DungeonTile.WALL
+                self._learn(self._on(here[0], here[1], here[2] + by * way.dx, here[3] + by * way.dy), DungeonTile.WALL)
             if line == NO_LADDER and LADDER_KEYS.get(key, "none") in self.ladder(*here):
-                self._tiles[here] = _LADDERS[self.ladder(*here).replace(LADDER_KEYS[key], "")]
+                self._learn(here, _LADDERS[self.ladder(*here).replace(LADDER_KEYS[key], "")])
             # The first such line is the game's; what a writing says comes
             # after, and is never taken for a line of the game's.
             tile = next((t for t, text in SAYS.items() if _says(sight.said[i:], text)), None)
             if tile:
-                self._tiles[here] = tile
+                self._learn(here, tile)
                 if tile in (DungeonTile.MISTY_WRITINGS, DungeonTile.TIME_LORD):
                     self.words[here] = sight.said[i:]
                 break
         marks = tuple(m.marks for m in sight.members)
         for before, now in zip(self._marks, marks):
             for mark in now - before:
-                self._tiles[here] = DungeonTile[f"MARK_{mark.upper()}"]
+                self._learn(here, DungeonTile[f"MARK_{mark.upper()}"])
         self._marks = marks
 
     # --- asking ----------------------------------------------------------------

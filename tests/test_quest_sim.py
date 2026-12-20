@@ -410,7 +410,7 @@ def test_a_short_raid_stays_in_the_top_levels():
         levels = set()
         for _ in out:
             levels |= {g.at.z} if g.at.map_id != SOSARIA else set()
-        assert (max(levels) >= sim.TOP) == deep
+        assert (max(levels) >= g.planner.tree.top_levels) == deep
 
 
 def test_a_failed_raid_pays_nothing():

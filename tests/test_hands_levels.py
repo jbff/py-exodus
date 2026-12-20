@@ -134,9 +134,36 @@ def test_going_in_puts_back_a_visit(assets, play):
     keys(play, chart, "up")
     assert here(play) == trap and chart.levels.tile(*trap) == DungeonTile.NOTHING  # sprung
 
+    # As the next visit will find them, asked before it begins; this visit's levels are not touched.
+    anew = chart.levels.anew()
+    assert anew.tile(*chest) == DungeonTile.CHEST and anew.tile(*trap) == DungeonTile.PIT_TRAP
+    assert chart.levels.tile(*chest) == chart.levels.tile(*trap) == DungeonTile.NOTHING
     below(play)  # E loads the dungeon anew
     chart.enter(PERINIAN)
     assert chart.levels.tile(*chest) == DungeonTile.CHEST and chart.levels.tile(*trap) == DungeonTile.PIT_TRAP
+
+
+def test_changes_counts_what_is_learned_of_a_dungeon_not_what_a_visit_takes(assets, play):
+    """A chest taken changes this visit only; a wall found where the map in
+    the head had floor changes what every visit begins with."""
+    chart = Chart.full(assets)
+    known = chart.levels.changes
+    assert known > Chart.blank(assets).levels.changes == 0
+    beside(play, DungeonTile.CHEST)
+    chart.enter(PERINIAN)
+    keys(play, chart, "up", "g", "1")
+    assert chart.levels.tile(*here(play)) == DungeonTile.NOTHING and chart.levels.changes == known
+    below(play)  # at (1, 1), facing east: floor ahead
+    told(play, chart, "up", NO_STEP)
+    assert chart.levels.changes == known + 1
+    told(play, chart, "up", NO_STEP)  # the same again: nothing new
+    assert chart.levels.changes == known + 1
+    blank = Chart.blank(assets)
+    blank.note(look(play.sm))
+    assert blank.levels.changes == 0  # in the dark: nothing seen
+    light(play)
+    blank.note(look(play.sm))
+    assert blank.levels.changes > 0  # every square seen for the first time
 
 
 def test_what_is_met_once_is_gone_for_the_visit_in_the_dark_too(assets, play):

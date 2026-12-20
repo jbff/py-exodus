@@ -9,6 +9,7 @@ from py_exodus.combat.magic import SANCTU_HEAL
 from py_exodus.constants import Spell, Transport
 from py_exodus.entities import risk
 from py_exodus.entities.upkeep import chest_gold_spell
+from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -23,6 +24,10 @@ from py_exodus.world import grounds
 
 #: What a walk up to prey is worth, in gold: a fight leaves a chest.
 PREY_WORTH = chest_gold_spell
+#: The one rest taken below ground: for the chest spell's magic, where the
+#: chest lies. No fight starts on a chest's square, and the chest is gone
+#: for whoever leaves.
+CHEST_WAIT = "open_mp"
 
 
 @dataclass(frozen=True)
@@ -95,12 +100,16 @@ def _caster(sight: Sight, spell: Prayer) -> int | None:
 
 
 def rest(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Outside: out of a town first, as the game ages the party at every turn
-    on Sosaria and only at every 4th anywhere else. Never a turn passed in a
-    shot's reach: the shooters close in at every turn, and never leave."""
+    """Outside: out of a town or a dungeon first, as the game ages the party
+    at every turn on Sosaria and only at every 4th anywhere else; but for
+    ``CHEST_WAIT``, taken where the party stands below ground. Never a turn
+    passed in a shot's reach: the shooters close in at every turn, and
+    never leave."""
     if sight.place == "surface" and in_reach(sight, (sight.x, sight.y), chart):
         return Failed("in reach")
     end = _rest(order, sight)
+    if isinstance(end, Do) and sight.place == "dungeon" and order.need != CHEST_WAIT:
+        return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
     return Walk(sight.map_id, chart.ways_out()) if isinstance(end, Do) and sight.place == "town" else end
 
 
@@ -141,7 +150,7 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
     "heal_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "hp")),
     "cure_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "cured")),
     "raise_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "alive")),
-    "open_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "opened")),
+    CHEST_WAIT: lambda living, mp: any(m.mp >= mp for m in _casters(living, "opened")),
     # A small pool need only be full.
     "healers_mp": lambda living, mp: all(m.mp >= min(mp, m.max_mp) for m in _casters(living, "hp")),
 }

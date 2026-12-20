@@ -121,8 +121,7 @@ class Planner:
             elif errand.spent > errand.budget:
                 self._fail()
             elif errand.inside not in (None, self._view.at.map_id):
-                # It was interrupted in a place the party has left since: it
-                # waits at its door, and is packed again.
+                # Interrupted in a place the party has left since: it waits at its door, and is packed again.
                 errand.out, errand.inside = False, None
             elif errand.out:
                 errand.inside = None
@@ -166,8 +165,7 @@ class Planner:
     def to_dict(self) -> dict:
         return {
             "errands": [asdict(e) for e in self.errands],
-            "served": [[e.id, depth] for e, depth in self._served],
-            "clock": self._clock,
+            "served": [[e.id, depth] for e, depth in self._served], "clock": self._clock,
             "aside": [[*key, *aside] for key, aside in self._aside.items()],
         }
 
@@ -218,14 +216,13 @@ class Planner:
         way = self.tree.ways[LAST_RESORT]
         gate = Spot(SOSARIA, *self.costs.gate(self._view.at))  # on the spot, but never inside a town
         here = gate if gate in self._book.spots(VISIT) else self._view.at
-        spot = self._nearest(s for s in self._known(way) if not self._is_aside(way, s)) or here
+        spot = self._nearest(way, (s for s in self._known(way) if not self._is_aside(way, s))) or here
         self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
 
     def _go_on(self) -> None:
         """An errand that waited is the last again: it sets out, or sends the
         party for the next thing it lacks."""
-        waiting = self._look_over()
-        if waiting:
+        if waiting := self._look_over():
             self._send(*waiting, self.errands[-1])
 
     def _look_over(self) -> tuple[Ask, _Plan] | None:
@@ -339,8 +336,8 @@ class Planner:
         for memo in (self._looks, self._reach, self._memo):
             memo.clear()
         shop, hunt = self.tree.grocer, self.tree.ways[LAST_RESORT]  # the two figures a measure asks the bill with
-        used = self._used(shop, self._nearest(self._known(shop))) if shop else 0
-        steps = self._steps(hunt, self._nearest(self._known(hunt)))  # only who may hunt at all buys food for it
+        used = self._used(shop, self._nearest(shop, self._known(shop))) if shop else 0
+        steps = self._steps(hunt, self._nearest(hunt, self._known(hunt)))  # only who may hunt at all buys food for it
         food = 0 if any(map(self._unmet, hunt.needs)) else self.tree.food_for(hunt, steps)
         self._view = replace(view, food_used=used, hunt_food=food)
 
@@ -348,11 +345,11 @@ class Planner:
         """None if it is closed by any path: set aside, or too far."""
         if way.id in self._looks:
             return self._looks[way.id]
-        look, known = None, self._known(way)
-        near = math.inf if way.near is None else way.near
+        look, known, near = None, self._known(way), math.inf if way.near is None else way.near
         free = [s for s in known if not self._is_aside(way, s) and self._travel(s) <= near]
+        free = [s for s in free if self._risk(way, s) < math.inf]  # those it knows a way to
         if not self._is_aside(way, None) and (free or (not known and way.near is None)):
-            spot = self._nearest(free)
+            spot = self._nearest(way, free)
             learn = [] if known and self._book.knows(*way.knows) else [LEARN]
             needs = [*learn, *filter(self._unmet, way.needs)]
             steps = self._steps(way, spot)
@@ -430,7 +427,7 @@ class Planner:
         # count, one at least. Each way of a chain counts the same gold as free,
         # which only touches the comparison of costs.
         owed = price - self._view.gold if urgent else price * fees
-        cost = visits * steps + self.costs.gold_steps(owed, self._level)
+        cost = visits * (steps + self._risk(way, spot)) + self.costs.gold_steps(owed, self._level)
         if cost >= limit:
             return None
         below = path | {way.id}
@@ -488,8 +485,11 @@ class Planner:
         """Every spot it can be done at. A way with no kind of place has one, None."""
         return (None,) if way.spot is None else self._book.spots(way.spot)
 
-    def _nearest(self, spots: Iterable[Spot | None]) -> Spot | None:
-        return min(spots, key=self._travel, default=None)
+    def _nearest(self, way: Way, spots: Iterable[Spot | None]) -> Spot | None:
+        return min(spots, key=lambda s: self._travel(s) + self._risk(way, s), default=None)
+
+    def _risk(self, way: Way, spot: Spot | None) -> float:  # of the trip there (View.trips), as steps; no end: no way
+        return self.costs.gold_steps(self._view.trips(way.id, spot), self._level)
 
     def _at_a_post(self, way: Way) -> Spot | None:
         """A place of this way's own kind by the gate where a waiting errand

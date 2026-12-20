@@ -47,8 +47,9 @@ SPOT_KINDS = (
 #: are behind locked doors, ``unasked`` Lord British until the Mark of Kings
 #: is known, whoever tells of it. ``unseen`` is a part of Sosaria not looked
 #: over yet, ``unseen_sea`` the same for what only a ship gets to.
-#: ``unexplored`` is a dungeon whose top three levels have not all been looked
-#: over, ``undelved`` the same of the five below.
+#: ``unexplored`` is a dungeon whose top levels (the tree's line
+#: ``top_levels``) have not all been looked over, ``undelved`` the same of
+#: those below.
 OPEN_KINDS = SPOT_KINDS[SPOT_KINDS.index("untalked"):]
 
 

@@ -61,7 +61,6 @@ BY_GATE = (MAP_NAME_TO_ID["DEVIL"], MAP_NAME_TO_ID["TIME"])
 #: Keys to a shrine's doors beyond the one for the way out; all four take 4.
 DOORS = {"love": 0, "sol": 0, "death": 2, "moons": 3}
 ALL_DOORS = 4
-TOP = 3  # dungeon levels of ``unexplored``; the rest are ``undelved``
 LEVELS = DungeonMap.levels
 #: How deep a raid goes, by band: where the party is when it is interrupted.
 RAIDED = (0, 1, 3, 7)
@@ -394,9 +393,6 @@ class Game:
                 m.apply_damage(poison, True)
         if self.at.map_id in DUNGEONS:
             self.light -= steps
-            while self.light < 0 and self.party.torches:
-                self.party.torches -= 1
-                self.light += TORCH_TURNS
 
     def _hurt(self) -> None:
         """One member comes out of a fight with little left, but alive:
@@ -607,9 +603,9 @@ class Game:
     def _raid(self, e: Errand) -> Iterator[int]:
         """Down to where the band raids, or the top levels only. A failed one
         costs what an exploring or, if it was short, the raid itself does."""
-        cost = self.planner.tree.ways[e.way].cost
-        short = cost == "raid_short"
-        self._go_in(TOP - 1 if short else LEVELS - 1)
+        way = self.planner.tree.ways[e.way]
+        cost, short = way.cost, way.depth is not None
+        self._go_in((way.depth or LEVELS) - 1)
         if self._fails("raid"):
             yield from self._work(cost if short else "explore_dungeon", pays=False)
             return False
@@ -852,6 +848,14 @@ class Game:
                 m.hp = m.max_hp
         return True
 
+    def _ignite(self, e: Errand) -> Iterator[int]:
+        steps = self.costs.do(self.planner.tree.ways[e.way].cost, self._level())
+        self._age(steps)
+        yield steps
+        self.party.torches -= 1
+        self.light = TORCH_TURNS
+        return True
+
     def _leave(self, e: Errand) -> Iterator[int]:
         steps = self.costs.do("leave", self._level()) + self.costs.per_level * self.at.z
         self._age(steps)
@@ -1067,7 +1071,8 @@ class Game:
         """One level of the top three, or two of those below."""
         way, gate = self.planner.tree.ways[e.way], self.at
         mid = self._go_in()
-        levels, n = (range(TOP), 1) if way.spot == "unexplored" else (range(TOP, LEVELS), 2)
+        top = self.planner.tree.top_levels  # those of ``unexplored``; the rest are ``undelved``
+        levels, n = (range(top), 1) if way.spot == "unexplored" else (range(top, LEVELS), 2)
         left = [z for z in levels if (mid, z) not in self._levels]
         self.at = Spot(mid, 1, 1, left[0])
         yield from self._work(way.cost)

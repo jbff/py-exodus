@@ -1,12 +1,15 @@
 """The quest tree file: what it holds, and what the loader refuses."""
 import json
+import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
 from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Profession, Spell
+from py_exodus.entities.character import max_hp_at
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.tree import Ask
@@ -15,7 +18,10 @@ from py_exodus.entities.upkeep import (
 )
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
+from py_exodus.world.dungeon import ROD_HURT
 from tests.quest_helpers import discovery_book, eaten, everyone, view
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
@@ -78,6 +84,8 @@ DEEP = (
     (Ask("mark:kings"), Ask("level", T.depths_level, "living")),
     (ALIVE, Ask("torches", T.depths_torches), Ask("hp"), Ask("healers_mp"), Ask("food")),
 )
+#: The walk to the rod of Kings: torches for the top of a dungeon, and fit for its fights.
+TOUCH_PACK = (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), Ask("food"))
 BY_SEA = (DEEP[0], (*DEEP[1], Ask("ship")), DEEP[2])  # the only dungeon out of reach on foot
 AMBROSIA = (
     ("ambrosia", "whirlpool", "shrines", "search"),
@@ -90,8 +98,9 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), (LEVEL_5,), (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), TRIP_FOOD))),
-        ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), (ALIVE, Ask("torches"), Ask("food")))),
+        ("raid", ((), DEEP[1][1:], (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), TRIP_FOOD))),
+        ("raid_short", ((), (LEVEL_5,), (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), TRIP_FOOD))),
+        ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), TOUCH_PACK)),
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
         ("touch_snake", BY_SEA),
@@ -258,7 +267,9 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     of the 19 recorded, whatever the level."""
     w, full = t.ways["raid_short"], t.ways["raid"]
     starving = next(e for e in t.emergencies if e.id == "starving")
-    assert (w.does, w.cost, w.spot, w.needs, w.yields) == ("raid", "raid_short", full.spot, full.needs, full.yields)
+    assert (w.does, w.cost, w.spot, w.yields) == ("raid", "raid_short", full.spot, full.yields)
+    assert (w.needs, full.needs) == ((LEVEL_5,), DEEP[1][1:])  # the raid to the bottom opens with the depths
+    assert (w.depth, full.depth) == (t.top_levels, None)  # with none: every level
     packed = {a.need: a.at_least for a in w.pack}
     assert packed["torches"] == t.top_torches and TRIP_FOOD in w.pack and TRIP_FOOD in full.pack
     for level in (MARK_LEVEL, 12, TOP_LEVEL):
@@ -321,10 +332,14 @@ def test_too_poor_is_who_can_raise_none_of_the_dead(t):
 
 
 def test_the_fountains_must_be_near_and_want_a_light(t):
-    """They are in dungeons: without a torch the dark sends the party out again."""
+    """They are in dungeons: without a torch the dark sends the party out
+    again. A fountain is for a party that is near and holds a torch: none
+    is bought for it, as the guild may be far, and the party is hurt or
+    poisoned all the way there."""
     for w, fed in (("fountain", (Ask("shared"),)), ("cure_fountain", ())):
-        gates = (t.fountain_near, (Ask("dungeon_open"), *fed), (Ask("torches", 1),))
+        gates = (t.fountain_near, (Ask("dungeon_open"), *fed, Ask("torch")), ())
         assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == gates
+    assert t.needs["torch"].ways == ()  # no way to one: the way is closed without
     assert [w.id for w in t.ways.values() if w.near is not None] == ["fountain", "cure_fountain"]
 
 
@@ -388,7 +403,8 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["dying_in_castle"].fill == by_id["dying"].fill
     assert by_id["starving"].off == Test("food", t.starving, "living")
     assert by_id["starving"].fill == Test("food", t.fed, "living") and t.fed > t.starving
-    assert by_id["no_light"].ways == ("leave",) and by_id["no_light"].fill is None
+    assert by_id["no_light"].ways == ("light_torch", "leave") and by_id["no_light"].fill is None
+    assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
     assert "shooter" not in by_id  # cannon fire is a cost, never an emergency (user, 2026-12-19)
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]
@@ -925,3 +941,45 @@ def test_a_chest_brings_less_by_hand_than_by_the_spell():
     """By hand, a bomb now and then leaves no booty (world/chests.py); the
     figures themselves are pinned once, in test_one_place.py."""
     assert 0 < chest_gold_hand() < chest_gold_spell()
+
+
+# --- the dungeon ways (stage 4b) -----------------------------------------------
+
+
+def test_top_levels_has_one_home(t):
+    """How many levels the top of a dungeon is: the tree's line. The short
+    raid and the exploration of the top carry it as their depth; the paper
+    game and the notebook's "unexplored" read it there, and name no figure."""
+    assert t.top_levels == 3
+    assert {i for i, w in t.ways.items() if w.depth is not None} == {"raid_short", "explore_dungeon"}
+    assert t.ways["raid_short"].depth == t.ways["explore_dungeon"].depth == t.top_levels
+    for module in ("sim", "book", "planner", "costs", "view"):
+        source = (ROOT / "py_exodus" / "quest" / f"{module}.py").read_text(encoding="utf-8")
+        assert not re.search(r"^TOP\b|top_levels\s*=\s*\d", source, re.M), module
+
+
+@pytest.mark.parametrize("bad", [0, -1, "deep", 1.5])
+def test_a_ways_depth_is_a_count_of_levels(slip, bad):
+    with pytest.raises(ValueError, match="raid_short.*depth"):
+        slip(lambda d: d["ways"]["raid_short"].update(depth=bad))
+
+
+def test_touch_pack_heals_above_the_rod(t):
+    """The rod takes ROD_HURT from whoever touches it, and nobody touches it
+    who would die of it (the hands' touch). The walk's pack is the fit line,
+    as a short raid's: that leaves even a member of the least HP there is
+    more than the rod takes."""
+    pack = {a.need: a for a in t.ways["touch_kings"].pack}
+    assert pack["hp"] == Ask("hp", t.fit, "living") and pack["hp"] in t.ways["raid_short"].pack
+    assert max_hp_at(1) * t.fit // 100 > ROD_HURT
+    assert pack["torches"].at_least == t.top_torches  # the rod is at the top: not the ten of a raid to the bottom
+
+
+def test_in_the_dark_a_torch_or_the_way_out(t):
+    """Lighting is the first way; it wants a torch, which nothing on the spot
+    gets: without one the only way is out."""
+    dark = next(e for e in t.emergencies if e.id == "no_light")
+    assert dark.ways == ("light_torch", "leave")
+    light = t.ways["light_torch"]
+    assert (light.does, light.cost, light.needs, light.pack) == ("ignite", "light_torch", (Ask("torch"),), ())
+    assert t.needs["torch"].test == Test("torches", 1) and t.needs["torch"].ways == ()

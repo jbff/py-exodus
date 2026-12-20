@@ -26,7 +26,16 @@
 | The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_in_castle) |
 | The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fills of starving and starving_in_castle) |
 | The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, explore_depths) |
-| The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, explore_dungeon) |
+| The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, explore_dungeon, touch_kings) |
+| How many levels the top of a dungeon is (3) | quest_tree.json "top_levels" (Tree.top_levels) | the tree's ways raid_short and explore_dungeon (their "depth", which player/orders puts in the order and player/trips prices), quest/sim (the short raid, the exploration of the top), quest/book ("unexplored") |
+| The levels a visit to a dungeon keeps to | a way's "depth" in quest_tree.json; with none, every level (`hands/order.Order` depth, from DungeonMap.levels) | player/orders (the order), hands/dungeon_jobs (the goals of a raid and an exploration, and their walk: `Walk.depth`), hands/go and hands/below (no ladder taken below it), player/trips |
+| What a visit to a dungeon walks to, by job: the chests (raid), what is to be seen (explore_dungeon) | `hands/dungeon_jobs.VISITS` | hands/dungeon_jobs (the visit), player/trips (what a visit's trip is priced to) |
+| The need whose rest is taken where the party stands below ground: the magic for the chest spell | `hands/field_jobs.CHEST_WAIT` (the tree's need open_mp) | hands/field_jobs (rest, and its test of rested) |
+| How well a dungeon is known, for whoever keeps something worked out from it: a count that goes up when what a visit begins with is known better | `hands/levels.Levels` (changes) | player/trips |
+| The levels as the next visit will find them | `hands/levels.Levels` (anew) | player/trips (a trip priced from outside) |
+| What a trip below ground may cost: the traps and gremlins on the hands' way to its goals, by the risk rule; no end of gold where no goal has a way | `player/trips.Trips` (toll), `NO_WAY`; from `entities/risk.crossing` over `hands/below.spread` | the planner, through `quest/view.View` (trips): a way's cost and the choice of its spot (`Planner._risk`) |
+| The rods the hands could go to that stay closed till the stage of the depths | `player/orders.LATER` | player/orders (opened) |
+| Whether the party is in a town or a castle: off Sosaria and not below ground | quest/view's measure "in_town" | the tree's need indoors (rest_town, rest_heal_town) |
 | The most steps a fountain is walked to | quest_tree.json "fountain_near" | the tree's ways fountain and cure_fountain (near) |
 | The share gain: the food an equal share must bring the hungriest for the food to be uneven | quest_tree.json "share_gain" | the tree's bars (uneven_food, shared), read by quest/view's measures |
 | The food each a trip to Ambrosia wants | quest_tree.json "ambrosia_food" | the tree's bars (ambrosia_cards, ambrosia_stats) |
@@ -54,14 +63,14 @@
 | A dungeon's size and levels | `world/map.DungeonMap` (width, height, levels) | hands/levels, hands/order (Order.depth: every level, when an order names none), hands/dungeon_jobs, autoplay/dungeon_knowledge, quest/sim |
 | What a lit dungeon view shows: how far (`MAX_DEPTH`), which squares, and what each tile is drawn as | `world/dungeon.DungeonCamera`, `in_view`, `drawn_as` | hands/eyes (Sight.seen, underfoot), hands/levels (what is known against what is seen) |
 | What a gem's plan tells apart | `ui/gem_view.dungeon_piece` | the gem's drawing, hands/eyes (Sight.plan; the rest is `hands/eyes.SOMETHING`) |
-| What a red-hot rod takes from who touches it (50) | `world/dungeon.ROD_HURT` | world/dungeon (touch_mark), hands/dungeon_jobs (touch: nobody it would kill) |
-| The food gremlins take (100) | `world/dungeon.GREMLINS_TAKE` | world/dungeon, hands/levels (step_cost) |
+| What a red-hot rod takes from who touches it (50) | `world/dungeon.ROD_HURT` | world/dungeon (touch_mark), hands/dungeon_jobs (touch: nobody it would kill). The tree's touch_kings packs the fit line, which is over it for any member (max_hp_at(1) × fit / 100; tests/test_quest_tree checks it) |
+| The food gremlins take (100) | `world/dungeon.GREMLINS_TAKE` | world/dungeon, hands/levels (step_cost), entities/risk (crossing: the food as the grocer sells it) |
 | "INVALID MOVE!", the game's line for a step it refuses, anywhere | `c64_text.INVALID_MOVE` | world/dungeon (NO_STEP, a step into a wall), combat/arena, screens/overworld, world/tile_effects; through NO_STEP hands/levels (a wrong map, put right) |
 | What the game says to K or D with no such ladder | `world/dungeon.NO_LADDER` | world/dungeon (its message), hands/levels (a wrong map, put right) |
 | How badly a member lacks health, by a percent wanted; and whether a member is poisoned | `hands/shops.hurt`, `poisoned`, by need in `hands/shops.LACKS` | hands/shops (the healer), hands/field_jobs (the spells, the rest), hands/dungeon_jobs (who drinks at a fountain) |
 | The line that tells what a dungeon square is: a trap, gremlins, a wind, a writing, the Time Lord, each kind of fountain | `world/dungeon.SAYS` | world/dungeon (its messages), hands/levels (the notes) |
 | The dungeon tiles that are gone for the visit once stood on; the ladders K and D take; the doorways, where no turn is made | `world/dungeon.ONCE_TILES`, `LADDERS_UP`, `LADDERS_DOWN`, `DOORWAY_TILES` | world/dungeon, hands/levels |
-| The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean from each living member, by the first member's chance to fail the dodge) |
+| The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean from each living member, by the first member's chance to fail the dodge), entities/risk (who the bomb of a chest or of a trap on that level may kill: `trap`, `crossing`) |
 | What a step in a dungeon costs a route, in dungeon turns: a trap, gremlins | `hands/levels.Levels` (step_cost) | hands/below (the dungeon route) |
 | What a hit point the party may expect to lose counts for on a route, in steps | `entities/risk.STEPS_A_HIT_POINT` | hands/fire (`SHOT_COST`), hands/levels (a trap's cost) |
 | The chance that a trap is not dodged | `entities/risk.undodged`, from `world/chests.ROLLS` | entities/risk (a chest's trap), hands/levels (a dungeon's trap) |
@@ -79,7 +88,7 @@
 | The most a hit takes on Sosaria: a shot, or a chest's bomb | `world/shots.SURFACE_MOST`, the most of SURFACE_HITS | entities/risk (over it no hit kills: the sums of shots are worked out only where they may) |
 | How well a member dodges a chest's trap | `world/chests.disarm_factor` | the game, hands/eyes (Member.disarm: who opens a chest by hand, `hands/field_jobs.opener_of`), player/view (the trap's toll for that opener) |
 | A chest's gold roll, and its trap odds: one in TRAPPED, of kind trap_kind (the bomb leaves no booty), and what the acid takes, roll by roll | `world/chests.booty_gold`, `TRAPPED`, `TRAPS`, `TRAP_ACID`, `TRAP_POISON`, `BOMB`, `TRAP_GAS`, `trap_kind`, `acid` | the game (chest_booty, _chest_trap), entities/upkeep (chest_gold_spell, chest_gold_hand), entities/risk (the trap's toll) |
-| The risk rule: what a danger may cost, in gold (each thing it may do, by its chance: a raising for a death, a cure for a poisoning, the game for a wipe), and that it is worth taking for what brings more gold | `entities/risk.shots`, `trap`, `worth`, `sure` | hands/fire (`toll`: a walk's shots), hands/field_jobs (the hunt's walk to prey), player/view (the tolls of the chest in sight), quest/view (`worth`, and `unmet`: what a danger costs if nothing is done), and through it quest/planner (a way's `risks`, against the gold it brings, or in an emergency that needs that gold against the emergency unmet) |
+| The risk rule: what a danger may cost, in gold (each thing it may do, by its chance: a raising for a death, a cure for a poisoning, the game for a wipe), and that it is worth taking for what brings more gold | `entities/risk.shots`, `trap`, `crossing`, `worth`, `sure` | hands/fire (`toll`: a walk's shots), hands/field_jobs (the hunt's walk to prey), player/view (the tolls of the chest in sight, its trap by the level it lies on), player/trips (what a trip below ground crosses), quest/view (`worth`, and `unmet`: what a danger costs if nothing is done), and through it quest/planner (a way's `risks`, against the gold it brings, or in an emergency that needs that gold against the emergency unmet) |
 | What a walk up to prey is worth: the chest a fight leaves | `hands/field_jobs.PREY_WORTH`, which is `entities/upkeep.chest_gold_spell` | hands/field_jobs (the hunt) |
 | What a lost game counts for: so many raisings | `entities/risk.LOST_IN_RAISINGS` | entities/risk |
 | The dangers in sight a way may name as its risks | `quest/view.TOLLS` | quest/tree (a way's `risks`), player/view (which fills View.tolls), quest/view (`worth`) |
@@ -114,7 +123,6 @@ These equal a listed value's number or name by chance. Each means something else
 | 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | a chest's trap odds |
 | 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |
 | 60 | `title_dissolve.ROW_HEAD` | cycles each row of the title's dissolve costs before and after its strips | the second stat target's dexterity |
-| 3 | `quest/sim.TOP` | dungeon levels of "unexplored" | a shot's reach |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |

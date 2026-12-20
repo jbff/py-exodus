@@ -3,12 +3,14 @@
 One rule, read by the planner (a way with a risk) and by the hands (a walk
 under fire): a danger is priced as the chance of each thing it may do, times
 what that takes: a raising for a member who dies, a cure for one poisoned,
-and the game when nobody is left. It is worth taking for what brings more
+its price at the grocer's for food lost, and the game when nobody is left.
+It is worth taking for what brings more
 gold than that. A danger that must be met to live is not weighed here: a
 chance of death beats a sure one, and whoever asks knows which it is.
 
 The dangers priced: the shots of a walk through a shooter's reach
-(world/shots.py), and the trap of a chest opened by hand (world/chests.py).
+(world/shots.py), the trap of a chest opened by hand (world/chests.py), and
+the traps and gremlins a way below ground crosses (world/dungeon.py).
 
 A route has its own, smaller sum for a square that may hurt (a shot's reach,
 a dungeon's trap): the hit points the party may expect to lose there, as
@@ -21,7 +23,7 @@ from collections.abc import Sequence
 from functools import cache
 from math import ceil, comb, prod
 
-from py_exodus.entities.upkeep import CURE, fee, healer_prices
+from py_exodus.entities.upkeep import CURE, FOOD, fee, healer_prices, piece_prices
 
 #: What a hit point the party may expect to lose on a square counts for on
 #: a route, in steps: the one rate of every walk, above ground and below.
@@ -66,25 +68,48 @@ def shots(hps: Sequence[int], turns: int) -> int:
     return ceil(sum(cases))
 
 
-def trap(hps: Sequence[int], opener: int, disarm: int) -> int:
+def trap(hps: Sequence[int], opener: int, disarm: int, level: int = 0) -> int:
     """The toll of a chest opened by hand by the member at ``opener`` of
     these living, who dodges a trap ``disarm`` times in ``ROLLS``
     (chests.disarm_factor): one chest in ``TRAPPED`` has a trap, of a kind
-    as ``trap_kind`` rolls it. The bomb takes one of ``SURFACE_HITS`` from
-    everyone and the acid its own from the opener; poison wants a cure for
-    the opener, and gas one for everyone. The booty a bomb leaves none of is
+    as ``trap_kind`` rolls it. The bomb takes one of its hits on the
+    dungeon level ``level`` (``bomb_hits``; 0 on Sosaria too) from everyone
+    and the acid its own from the opener; poison wants a cure for the
+    opener, and gas one for everyone. The booty a bomb leaves none of is
     not counted here: it is out of what the chest brings
     (upkeep.chest_gold_hand)."""
     from py_exodus.world.chests import BOMB, ROLLS, TRAP_ACID, TRAP_GAS, TRAP_POISON, acid
-    from py_exodus.world.shots import SURFACE_HITS
 
     sprung = {kind: chance * undodged(disarm) for kind, chance in _traps().items()}
     burnt = [_struck(hp, tuple(map(acid, range(ROLLS)))) if i == opener else 0 for i, hp in enumerate(hps)]
     cure = healer_prices()[CURE]
     return ceil(
-        sprung[BOMB] * _loss([_struck(hp, SURFACE_HITS) for hp in hps]) + sprung[TRAP_ACID] * _loss(burnt)
+        sprung[BOMB] * _bombed(hps, level) + sprung[TRAP_ACID] * _loss(burnt)
         + sprung[TRAP_POISON] * cure + sprung[TRAP_GAS] * cure * len(hps)
     )  # fmt: skip
+
+
+def crossing(hps: Sequence[int], disarm: int, traps: Sequence[int], gremlins: int, members: int) -> int:
+    """The toll of a way below ground that crosses a trap on each of the
+    levels ``traps`` (counted from 0) and ``gremlins`` squares of gremlins,
+    for these living of a party of ``members``. A trap is dodged for
+    everyone ``disarm`` times in ``ROLLS`` by the first member, or takes
+    the bomb of its level from each of the living. Each is weighed as a
+    chest's bomb is, at the hit points they have now: what one trap takes
+    is not taken off before the next. Gremlins take their food from one
+    member picked among them all, and nothing from a dead one: it is
+    priced as the grocer sells it."""
+    from py_exodus.world.dungeon import GREMLINS_TAKE
+
+    bombs = sum(undodged(disarm) * _bombed(hps, level) for level in traps)
+    return ceil(bombs + gremlins * GREMLINS_TAKE * piece_prices()[FOOD] * len(hps) / max(1, members))
+
+
+def _bombed(hps: Sequence[int], level: int) -> float:
+    """Gold for a bomb on dungeon level ``level`` among these living."""
+    from py_exodus.world.chests import bomb_hits
+
+    return _loss([_struck(hp, bomb_hits(level)) for hp in hps])
 
 
 @cache

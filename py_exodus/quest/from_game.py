@@ -1,6 +1,7 @@
 """The one place the quest planner reads a real Party."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from py_exodus.constants import (
@@ -27,7 +28,7 @@ from py_exodus.entities.stat_targets import (
     SECOND_DEX,
     SECOND_STR,
 )
-from py_exodus.quest.view import CARDS, Member, Spot, View, kept
+from py_exodus.quest.view import CARDS, Member, Spot, View, kept, no_trips
 
 # Card slots in a Character, in the game's own order.
 _CARD_SLOTS = ("death", "sol", "moons", "love")  # cards[0..3]
@@ -140,10 +141,11 @@ def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[i
 
 def view_of(
     party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False,
-    tolls: dict[str, int] | None = None,
+    tolls: dict[str, int] | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
 ) -> View:  # fmt: skip
     """``moored``: the party has left a ship where it can go back to it.
-    ``tolls``: what the dangers in sight may cost (View.tolls)."""
+    ``tolls``: what the dangers in sight may cost (View.tolls). ``trips``:
+    what a trip below ground may (View.trips)."""
     members = tuple(party.members)
     seen = tuple(_member(m) for m in members)
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
@@ -162,4 +164,5 @@ def view_of(
         at=at,
         signals=frozenset(signals),
         tolls=tolls or {},
+        trips=trips,
     )

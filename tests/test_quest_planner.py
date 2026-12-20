@@ -12,7 +12,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Spell
 from py_exodus.entities import risk
-from py_exodus.entities.upkeep import CURE, HEAL, RAISE, chest_gold_hand, healer_prices, rations_to_buy
+from py_exodus.entities.upkeep import CURE, HEAL, RAISE, chest_gold_hand, healer_prices, piece_prices, rations_to_buy
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import FACTS, Book
@@ -970,14 +970,14 @@ def test_a_small_errand_has_two_hundred_steps(p, full):
 def test_a_waiting_errand_whose_way_has_closed_fails(t, c, full):
     """Gold only by raids: when one dies on it, the buying has no way left,
     and the party does not stay behind it."""
-    gold = replace(t.needs["gold"], ways=("raid",))
+    gold = replace(t.needs["gold"], ways=("raid_short",))
     p = Planner(replace(t, needs={**t.needs, "gold": gold}), c)
     v = replace(grown(level=6, marks=(), torches=10), members=view(levels=(6,) * 4).members)
     p.now(v, full)
-    assert ways(p) == ["buy_weapons", "raid"]
+    assert ways(p) == ["buy_weapons", "raid_short"]
     p.over("failed", v, full, 10)
     for _ in range(6):  # the other dungeons
-        assert p.now(v, full).way == "raid"
+        assert p.now(v, full).way == "raid_short"
         p.over("failed", v, full, 10)
     e = p.now(v, full)
     assert "buy_weapons" not in ways(p) and e.way == "hunt"
@@ -1865,23 +1865,24 @@ def test_a_shop_not_known_is_not_paid_for_with_the_food_money(t, c, full, gold, 
 
 
 def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
-    """Torches 60, food 40 and what the party uses up till it has bought
-    it, and 150 for the line."""
+    """Torches 24 (four, for the top of a dungeon), food 40 and what the
+    party uses up till it has bought it, and 150 for the line."""
     book = fill.new()
     book.learn("mark_kings")
     book.add("town", Spot(0, 45, 18))
     book.add("pub", Spot(3, 17, 16))
     for kind in ("rod:kings", "grocer"):
         book.add(kind, full.spots(kind)[0])
-    v = everyone(view(levels=(5,) * 4, gold=249, food=(90,) * 4), armed=True, armoured=True)
+    v = everyone(view(levels=(5,) * 4, gold=213, food=(90,) * 4), armed=True, armoured=True)
     p.tree = replace(p.tree, needs={**p.tree.needs, "learn": replace(p.tree.needs["learn"], ways=("pub_line",))})
     e = p.now(v, book)
     extra = grocers_extra(p, v, book)
-    assert (e.need, e.amount, ways(p)[0]) == ("gold", 250 + extra, "touch_kings")
+    torches = p.tree.top_torches * piece_prices()["torch"]
+    assert (e.need, e.amount, ways(p)[0]) == ("gold", 190 + torches + extra, "touch_kings")
     p.errands.clear()
-    p.now(replace(v, gold=250 + extra), book)
+    p.now(replace(v, gold=190 + torches + extra), book)
     assert ways(p) == ["touch_kings", "buy_torches", "pub_line"]
-    assert [e.reserved for e in p.errands] == [40 + extra, 60, 150]  # each errand's gold, the waiting one's too
+    assert [e.reserved for e in p.errands] == [40 + extra, torches, 150]  # each errand's gold, the waiting one's too
 
 
 def _random_start(r, full):
@@ -2419,3 +2420,56 @@ def test_an_outing_that_runs_long_starves_into_the_emergency(p, full):
     e = p.now(late, full)
     assert (e.way, e.emergency) == ("grocer", "starving")
     assert hunt in p.errands  # it waits, and is gone back to
+
+
+# --- trips below ground (stage 4b) -------------------------------------------------
+
+
+def unmarked(**kw):
+    """At level 5, geared, fit and packed: the Mark of Kings is all its next rise wants."""
+    v = view(levels=(MARK_LEVEL,) * 4, gold=0, torches=4, **kw)
+    return everyone(v, armed=True, armoured=True, hp=550, max_hp=550)
+
+
+def test_kings_picked_cheapest_at_perinian(p, full):
+    """Of the eleven rods of Kings, the nearest: on Perinian's first level,
+    behind the door at (56, 6)."""
+    e = p.now(unmarked(), full)
+    assert (e.way, e.need, e.spot) == ("touch_kings", "mark:kings", Spot(PERINIAN, 15, 11, 0))
+    assert p.costs.gate(e.spot) == (56, 6)
+    assert e.spot == min(full.spots("rod:kings"), key=lambda rod: p.costs.travel(unmarked().at, rod))
+
+
+def test_a_trips_risk_is_part_of_its_cost(p, full):
+    """What the way to a rod may take (View.trips, in gold) counts as the
+    steps that gold takes to earn: a rod behind a trap that could kill is
+    passed over for one a little farther. With no trip priced, nothing changes."""
+    first = p.now(unmarked(), full)
+    again = Planner(p.tree, p.costs).now(unmarked(trips=lambda way, spot: 0), full)
+    assert (again.spot, again.steps) == (first.spot, first.steps)
+    behind_a_trap = lambda way, spot: 5000 if way == "touch_kings" and spot == first.spot else 0  # noqa: E731
+    other = Planner(p.tree, p.costs).now(unmarked(trips=behind_a_trap), full)
+    assert other.way == "touch_kings" and other.spot == Spot(PERINIAN, 11, 15, 0)  # the level's other rod
+    whole_dungeon = lambda way, spot: 5000 if spot and spot.map_id == PERINIAN else 0  # noqa: E731
+    e = Planner(p.tree, p.costs).now(unmarked(trips=whole_dungeon), full)
+    assert e.way == "touch_kings" and e.spot.map_id != PERINIAN
+
+
+def test_a_trip_with_no_way_is_not_a_way_there(t, c, full):
+    """Gold only by short raids. A dungeon whose top holds no chest the party
+    knows a way to (a trip of no end of gold) is no place for one: the next
+    dungeon is; with none left the raid is no way at all."""
+    gold = replace(t.needs["gold"], ways=("raid_short",))
+
+    def planned(trips):
+        p = Planner(replace(t, needs={**t.needs, "gold": gold}), c)
+        v = replace(grown(level=6, marks=(), torches=10, trips=trips), members=view(levels=(6,) * 4).members)
+        return p.now(v, full), ways(p)
+
+    e, chain = planned(lambda way, spot: 0)
+    assert chain == ["buy_weapons", "raid_short"]
+    nearest = e.spot
+    e, chain = planned(lambda way, spot: math.inf if (way, spot) == ("raid_short", nearest) else 0)
+    assert chain == ["buy_weapons", "raid_short"] and e.spot in full.spots("dungeon") and e.spot != nearest
+    e, chain = planned(lambda way, spot: math.inf if way == "raid_short" else 0)
+    assert "raid_short" not in chain and e.way == "hunt"

@@ -70,4 +70,4 @@ def test_the_check_sees_every_form_of_import(line, package, barred):
 
 
 def test_both_halves_are_looked_at():
-    assert {p.parent.name for p in HALVES} == {"quest", "hands"} and len(PLAYER) == 4
+    assert {p.parent.name for p in HALVES} == {"quest", "hands"} and len(PLAYER) == 5

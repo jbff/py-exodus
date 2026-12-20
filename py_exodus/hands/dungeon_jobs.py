@@ -7,7 +7,7 @@ its question after every command made on its square: only ``drink`` and
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Collection, Iterator
 from itertools import product
 
 from py_exodus.hands import below
@@ -103,9 +103,10 @@ def leave(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def raid(order: Order, sight: Sight, chart: Chart) -> Next:
     """One visit to the dungeon behind the door ``order.spot``: onto each
-    chest square of its top ``order.depth`` levels, then out. Opening a
-    chest is another order's: one the planner left is passed by."""
-    return _visit(order, sight, chart, _chests)
+    chest square of its top ``order.depth`` levels that has a way within
+    them, then out. Opening a chest is another order's: one the planner
+    left is passed by."""
+    return _visit(order, sight, chart)
 
 
 def explore_dungeon(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -117,16 +118,15 @@ def explore_dungeon(order: Order, sight: Sight, chart: Chart) -> Next:
     levels, here = chart.levels, (sight.x, sight.y, sight.level)
     if sight.place == "dungeon" and sight.lit and _unseen_beside(levels, sight.map_id, *here):
         return Do("down" if levels.is_door(sight.map_id, here[2], *here[:2]) else "left")
-    return _visit(order, sight, chart, _to_see)
+    return _visit(order, sight, chart)
 
 
-def _visit(
-    order: Order, sight: Sight, chart: Chart, goals: Callable[[Levels, int, int], Iterator[below.Goal]]
-) -> Next:  # fmt: skip
+def _visit(order: Order, sight: Sight, chart: Chart) -> Next:
     """In, to each goal in turn, and out. The memory holds the squares
     ``stood`` on in this visit, and the goal it walks ``to``: the nearest it
     knows a way to, kept until stood on; None once none is left, and the
-    way is out. A visit cut short is over: the next begins at the door,
+    way is out. It keeps to the order's levels: a goal with no way within
+    them is passed by. A visit cut short is over: the next begins at the door,
     with nothing remembered, as the dungeon is new."""
     memory, levels = order.memory, chart.levels
     dungeon = chart.leads_to(order.spot.x, order.spot.y)
@@ -142,12 +142,12 @@ def _visit(
     if here not in stood:
         stood.append(here)
     if memory.get("to", here) in stood:
-        left = [at for at in goals(levels, dungeon, order.depth) if list(at) not in stood]
-        found = left and below.find(levels, dungeon, (*here, sight.facing), left, sight.members)
+        left = [at for at in VISITS[order.does](levels, dungeon, order.depth) if list(at) not in stood]
+        found = left and below.find(levels, dungeon, (*here, sight.facing), left, sight.members, order.depth)
         memory["to"] = list(found.squares[-1][:3]) if found else None
     if memory["to"] is None:
         return Walk(dungeon, below.way_out(levels, dungeon))
-    return Walk(dungeon, (tuple(memory["to"]),))
+    return Walk(dungeon, (tuple(memory["to"]),), depth=order.depth)
 
 
 def _known(levels: Levels, map_id: int, depth: int) -> Iterator[tuple[below.Goal, DungeonTile]]:
@@ -171,6 +171,10 @@ def _to_see(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
             yield x, y, z
         if tile in LADDERS_DOWN and z + 1 < depth and levels.tile(map_id, z + 1, x, y) is None:
             yield x, y, z + 1
+
+
+#: By job: what a visit walks to.
+VISITS = {"raid": _chests, "explore_dungeon": _to_see}
 
 
 def _unseen_beside(levels: Levels, map_id: int, x: int, y: int, z: int) -> bool:

@@ -13,6 +13,7 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.hands.fire import under_fire
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import DOOR, find
+from py_exodus.world.map import DungeonMap
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
 
@@ -58,6 +59,7 @@ class Go:
         self.off: Set[Square] = frozenset()  # squares never to step on
         self.wary: Set[Square] = frozenset()  # squares a step counts ten on
         self.prey: Set[Square] = frozenset()  # where the monsters it goes up to stand
+        self.depth = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
         self._map_id = map_id
         self._route: tuple[Square, ...] = ()  # the squares still to walk
         self._fewest: int | None = None  # steps left, the fewest so far
@@ -122,14 +124,14 @@ class Go:
             self._route, self._fewest = (), None
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
-        if not below.key(levels, self._map_id, here, self._route[0] if self._route else None):
-            found = below.find(levels, self._map_id, here, self.goals, sight.members)
+        if not below.key(levels, self._map_id, here, self._route[0] if self._route else None, self.depth):
+            found = below.find(levels, self._map_id, here, self.goals, sight.members, self.depth)
             if not found:
                 return Failed("no way")
             self._route = found.squares
         if not self._headway(sight.clock):
             return Failed("no headway")
-        return Press(below.key(levels, self._map_id, here, self._route[0]))
+        return Press(below.key(levels, self._map_id, here, self._route[0], self.depth))
 
     def _meet(self, turn: int) -> Press | Failed:
         self._route = ()
