@@ -351,7 +351,9 @@ class OverworldScreen(BaseScreen):
         self.last_cannon_fx: list[Any] = []
         self._cannon_timeline: Any = None
         self._cannon_ghosts: list[dict[str, Any]] = []
-        # The map view is dark while the whirlpool's passages are read.
+        # The map view while the whirlpool's passages are read: the sea as
+        # the whirlpool took the ship (a picture of it), then dark.
+        self._engulf_view: pygame.Surface | None = None
         self._engulf_dark = False
         # A moongate's two inverted maps (HandleMoonStep, $778F).
         self.moongate_fx = MoongateFx(self)
@@ -1477,17 +1479,24 @@ class OverworldScreen(BaseScreen):
         if self.audio is not None:
             self.audio.play_sfx(sfx.SIREN)
         # The three passages are read one at a time, a key between them
-        # (user 2026-12-14), the view dark until the party wakes on the
-        # shore (LairWare ClearTiles, UltimaMain.c:3057). The game itself
-        # does not wait: the party is on Ambrosia from here on.
-        *sinking, shore = (self.text_log.laid_out(p) for p in self.ENGULF_LINES)
-        self._engulf_dark = True
+        # (user 2026-12-14): the first over the sea where the whirlpool
+        # took the ship, the second with the view dark (LairWare
+        # ClearTiles, UltimaMain.c:3057), the third on the shore. The game
+        # itself does not wait: the party is on Ambrosia from here on, and
+        # the sea shown is a picture taken now.
+        engulfed, drowning, shore = (self.text_log.laid_out(p) for p in self.ENGULF_LINES)
+        self._engulf_view = self._map_view_picture()
+        self._engulf_dark = self._engulf_view is None
+
+        def _darken() -> None:
+            self._engulf_view, self._engulf_dark = None, True
+            self.text_log.add_passages([drowning], _wake)
 
         def _wake() -> None:
             self._engulf_dark = False
             self.text_log.add_message(shore)
 
-        self.text_log.add_passages(sinking, _wake)
+        self.text_log.add_passages([engulfed], _darken)
         # GoWhirlPool moves the whirlpool to (2, 62) and PushSosaria
         # keeps the map with its monsters for the return
         # (UltimaMain.c:3047-3053; UltimaMisc.c:923-945).
@@ -1504,6 +1513,24 @@ class OverworldScreen(BaseScreen):
         self.map_id = 13
         self._load_world_map()
         self._play_overworld_music()
+
+    def _map_view_picture(self) -> pygame.Surface | None:
+        """The map view as it is now, 176x176; None with nothing to draw."""
+        if self.world_renderer is None or self.game_map is None:
+            return None
+        picture = pygame.Surface((176, 176))
+        self.world_renderer.render_viewport(
+            picture,
+            self.game_map,
+            center_x=self.party.x,
+            center_y=self.party.y,
+            anim_frame=self.anim_frame,
+            party=self.party,
+            dest_pos=(0, 0),
+            monsters=self.map_creatures(),
+            moon_phase=self.trammel_phase,
+        )
+        return picture
 
     def _prompt_fire_cannons(self) -> None:
         """Fire frigate broadside cannons in a given direction."""
@@ -2694,7 +2721,9 @@ class OverworldScreen(BaseScreen):
             self._render_cannon_fx(temp_v)
             if self.moongate_fx.inverted:
                 invert(temp_v)
-            if self._engulf_dark:
+            if self._engulf_view is not None:
+                temp_v.blit(self._engulf_view, (0, 0))
+            elif self._engulf_dark:
                 temp_v.fill(EGA_BLACK)
             scaled_v = pygame.transform.scale(temp_v, (v_size, v_size))
             surface.blit(scaled_v, (0, 0))
@@ -2728,7 +2757,9 @@ class OverworldScreen(BaseScreen):
             self._render_cannon_fx(surface)
             if self.moongate_fx.inverted:
                 invert(surface.subsurface(pygame.Rect(0, 0, 176, 176)))
-            if self._engulf_dark:
+            if self._engulf_view is not None:
+                surface.blit(self._engulf_view, (0, 0))
+            elif self._engulf_dark:
                 surface.fill(EGA_BLACK, pygame.Rect(0, 0, 176, 176))
             self._render_stats_panel(
                 surface,

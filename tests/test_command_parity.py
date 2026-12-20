@@ -142,8 +142,11 @@ class TestEnterAndWhirlpool:
         # The passages are read one at a time, the view dark, a key between.
         log = ow.text_log
         assert "WATERY GRAVE!" in " ".join(log.history) and "LUNGS" not in " ".join(log.history)
-        assert log.prompt_tag == log.PAGE_TAG and ow._engulf_dark
+        # First over the sea where the ship went down, then dark.
+        assert log.prompt_tag == log.PAGE_TAG
+        assert (ow._engulf_view is not None) != ow._engulf_dark
         key(ow, pygame.K_SPACE)
+        assert ow._engulf_view is None
         assert "INTO DARKNESS!" in " ".join(log.history) and ow._engulf_dark
         key(ow, pygame.K_SPACE)
         assert not log.is_waiting_for_input and not ow._engulf_dark
