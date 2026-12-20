@@ -7,13 +7,16 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Transport
+from py_exodus.hands import below
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import DOOR, Route, find
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
+from py_exodus.world.dungeon import FOUNTAIN_TILES, MARK_TILES
 from py_exodus.world.loader import load_map
+from py_exodus.world.map import DungeonMap, DungeonTile
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
@@ -559,3 +562,164 @@ def test_charts_share_nothing(assets, play):
 def test_a_chart_needs_no_assets_given():
     assert Chart.full().tile(SOSARIA, 45, 18) == "castle"
     assert Chart.blank().tile(SOSARIA, 45, 18) is None
+
+
+# --- below ground (below.py) -------------------------------------------------------
+
+PERINIAN, DARDIN = MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["DARDIN"]
+ENTRY = (1, 1, 0, "east")  # where E leaves the party, level 1 counted from 0
+
+
+@pytest.fixture
+def members(play):
+    return look(play.sm).members
+
+
+def keyed(levels, map_id, start, route):
+    """The key of each step of the route."""
+    places = (start, *route.squares)
+    return [below.key(levels, map_id, at, to) for at, to in zip(places, places[1:])]
+
+
+def crossed(levels, map_id, route, tile):
+    """The squares of that tile the route steps onto."""
+    return {(x, y) for x, y, z, _ in route.squares if levels.tile(map_id, z, x, y) == tile}
+
+
+def cost(levels, map_id, start, route, members):
+    """A key a turn, what each square stepped onto may take, and the wind's
+    turns once for each stretch of wind entered."""
+    places = (start, *route.squares)
+    turns = 0
+    for at, to in zip(places, places[1:]):
+        turns += 1
+        if at[:2] != to[:2]:
+            turns += levels.step_cost(map_id, to[2], to[0], to[1], members) - 1
+            wind = [levels.tile(map_id, to[2], *p[:2]) == DungeonTile.WIND_TRAP for p in (at, to)]
+            turns += below.WIND * (wind == [False, True])
+    return turns
+
+
+def test_a_step_below_is_one_key_and_one_turn(full, members):
+    """Forward, backward, a turn; only a wall is shut; a level goes round."""
+    levels = full.levels
+    assert dict(below.steps(levels, PERINIAN, ENTRY)) == {
+        "up": (2, 1, 0, "east"), "left": (1, 1, 0, "north"), "right": (1, 1, 0, "south"), "k": (1, 1, below.ABOVE, "east"),
+    }  # fmt: skip
+    assert dict(below.steps(levels, PERINIAN, (15, 1, 0, "south")))["up"] == (15, 2, 0, "south")
+    assert "up" not in dict(below.steps(levels, PERINIAN, (15, 11, 0, "east")))  # a wall
+    assert dict(below.steps(levels, DARDIN, (3, 0, 3, "north")))["up"] == (3, 15, 3, "north")  # round the edge
+    assert dict(below.steps(levels, PERINIAN, (2, 1, 0, "west")))["down"] == (3, 1, 0, "west")  # backward, facing kept
+    assert not list(below.steps(levels, PERINIAN, (1, 1, below.ABOVE, "east")))  # out: Sosaria
+    rod = below.find(levels, PERINIAN, ENTRY, [(15, 11, 0)], members)
+    assert rod.steps == len(rod.squares) == 29 and rod.squares[-1][:3] == (15, 11, 0)  # 24 squares and the turns
+    assert below.find(levels, PERINIAN, ENTRY, [(0, 0, 0)], members) is None  # inside a wall
+    assert below.find(levels, PERINIAN, ENTRY, [(15, 11, 0)], members) == rod  # the same one every time
+
+
+def test_no_turn_planned_on_a_door(full, members):
+    """To every rod and fountain of every dungeon, from its entry."""
+    levels, doors = full.levels, 0
+    for map_id in range(PERINIAN, PERINIAN + 7):
+        goals = [
+            (x, y, z) for z in range(DungeonMap.levels) for y in range(DungeonMap.height) for x in range(DungeonMap.width)
+            if levels.tile(map_id, z, x, y) in MARK_TILES | FOUNTAIN_TILES
+        ]  # fmt: skip
+        for goal in goals:
+            route = below.find(levels, map_id, ENTRY, [goal], members)
+            if route is None:
+                continue
+            places = (ENTRY, *route.squares)
+            for at, key in zip(places, keyed(levels, map_id, ENTRY, route)):
+                on_door = levels.is_door(map_id, at[2], *at[:2])
+                doors += on_door
+                assert key and not (on_door and key in ("left", "right")), (map_id, goal, at)
+    assert doors > 100
+    # On a door, whichever way the party came onto it: no turn there; it
+    # steps on through, or backs out.
+    door = (12, 1, 0)
+    assert levels.is_door(PERINIAN, 0, 12, 1)
+    first = {}
+    for facing in ("east", "west"):
+        assert {key for key, _ in below.steps(levels, PERINIAN, (*door, facing))} == {"up", "down"}
+        route = below.find(levels, PERINIAN, (*door, facing), [(15, 11, 0)], members)
+        first[facing] = keyed(levels, PERINIAN, (*door, facing), route)[0]
+    assert first == {"east": "up", "west": "down"}
+
+
+def test_ladders_join_levels(full, members):
+    """D on a ladder down, K on one up, on the same square of the next level."""
+    levels = full.levels
+    fountain = (1, 1, 1)  # the healing one, on level 2
+    down = below.find(levels, PERINIAN, ENTRY, [fountain], members)
+    keys = keyed(levels, PERINIAN, ENTRY, down)
+    assert keys.count("d") == 1 and "k" not in keys and down.steps == len(keys)
+    at, to = next((at, to) for at, to in zip((ENTRY, *down.squares), down.squares) if at[2] != to[2])
+    assert at[:2] == to[:2] and (at[2], to[2]) == (0, 1) and "down" in levels.ladder(PERINIAN, 0, *at[:2])
+    up = below.find(levels, PERINIAN, (*fountain, "east"), [(15, 11, 0)], members)
+    assert keyed(levels, PERINIAN, (*fountain, "east"), up).count("k") == 1
+    # The way out: K on an up ladder of the top level, to one level above it.
+    assert below.way_out(levels, PERINIAN) == ((1, 1, below.ABOVE),)
+    out = below.find(levels, PERINIAN, (*fountain, "east"), below.way_out(levels, PERINIAN), members)
+    assert keyed(levels, PERINIAN, (*fountain, "east"), out)[-1] == "k" and out.squares[-2][:3] == (1, 1, 0)
+    assert below.find(levels, PERINIAN, ENTRY, below.way_out(levels, PERINIAN), members).squares == ((1, 1, below.ABOVE, "east"),)
+    # No ladder leads below the last level.
+    assert all(z < DungeonMap.levels for route in (down, up, out) for _, _, z, _ in route.squares)
+    # In discovery nothing is known: no way, not even out.
+    assert below.find(Chart.blank().levels, PERINIAN, ENTRY, [fountain], members) is None
+    assert below.way_out(Chart.blank().levels, PERINIAN) == ()
+
+
+def test_a_trap_costs_and_is_never_a_wall(full, members):
+    levels, trap = full.levels, DungeonTile.PIT_TRAP
+    # Perinian's level 8: a way round two traps is four keys longer, and taken.
+    start, goal = (3, 1, 7, "east"), (7, 15, 7)
+    round_them = below.find(levels, PERINIAN, start, [goal], members)
+    assert not crossed(levels, PERINIAN, round_them, trap) and round_them.steps == len(round_them.squares) == 24
+    # Its level 4: the only way crosses three, and the route goes through.
+    start, goal = (6, 1, 3, "east"), (6, 15, 3)
+    through = below.find(levels, PERINIAN, start, [goal], members)
+    assert len(crossed(levels, PERINIAN, through, trap)) == 3
+    assert through.steps == cost(levels, PERINIAN, start, through, members) > 3 * levels.step_cost(PERINIAN, 3, 5, 1, members)
+    # A sprung trap is floor for the visit, and costs a turn.
+    assert levels.step_cost(PERINIAN, 3, 5, 1, members) > 100
+    for x, y in crossed(levels, PERINIAN, through, trap):
+        levels._visit[PERINIAN, 3, x, y] = DungeonTile.NOTHING
+    again = below.find(levels, PERINIAN, start, [goal], members)
+    levels.enter()
+    assert again.squares == through.squares and again.steps < through.steps - 300
+
+
+def test_gremlins_round_when_cheaper_through_when_not(full, members):
+    levels, gremlins = full.levels, DungeonTile.GREMLINS
+    # Dardin's level 1: two keys more go round two of them.
+    start, goal = (11, 5, 0, "east"), (6, 11, 0)
+    around = below.find(levels, DARDIN, start, [goal], members)
+    assert not crossed(levels, DARDIN, around, gremlins) and around.steps == len(around.squares) == 16
+    # Perinian's level 4: no way but through three, which cost more than any walk round would.
+    start, goal = (10, 1, 3, "east"), (6, 1, 3)
+    through = below.find(levels, PERINIAN, start, [goal], members)
+    assert crossed(levels, PERINIAN, through, gremlins) == {(10, 2), (10, 3), (10, 4)}
+    assert through.steps == cost(levels, PERINIAN, start, through, members) > 3 * 1000
+    # As few as can be: each costs what a thousand turns eat.
+    assert levels.step_cost(PERINIAN, 3, 10, 2, members) == 1001
+
+
+def test_a_wind_costs_eight_turns_once_a_stretch(full, members):
+    levels, wind = full.levels, DungeonTile.WIND_TRAP
+    assert below.WIND == 8
+    # Dardin's level 4: round one wind is ten keys more; through it, eight turns.
+    start, goal = (3, 0, 3, "east"), (14, 13, 3)
+    through = below.find(levels, DARDIN, start, [goal], members)
+    assert crossed(levels, DARDIN, through, wind) == {(13, 15)}
+    assert (len(through.squares), through.steps) == (16, 16 + below.WIND)
+    # Perinian's level 8: five keys more keep clear of two winds apart.
+    start, goal = (9, 3, 7, "east"), (9, 11, 7)
+    around = below.find(levels, PERINIAN, start, [goal], members)
+    assert not crossed(levels, PERINIAN, around, wind) and around.steps == len(around.squares) == 18
+    # Its level 4: three squares of wind in a row are one stretch.
+    start, goal = (6, 1, 3, "east"), (6, 15, 3)
+    long = below.find(levels, PERINIAN, start, [goal], members)
+    assert crossed(levels, PERINIAN, long, wind) == {(5, 13), (5, 14), (5, 15)}
+    hazards = sum(levels.step_cost(PERINIAN, z, x, y, members) - 1 for x, y, z in {p[:3] for p in long.squares})
+    assert long.steps == cost(levels, PERINIAN, start, long, members) == len(long.squares) + hazards + below.WIND

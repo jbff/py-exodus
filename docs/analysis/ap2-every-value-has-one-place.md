@@ -56,11 +56,17 @@
 | What a gem's plan tells apart | `ui/gem_view.dungeon_piece` | the gem's drawing, hands/eyes (Sight.plan; the rest is `hands/eyes.SOMETHING`) |
 | What a red-hot rod takes from who touches it (50) | `world/dungeon.ROD_HURT` | world/dungeon (touch_mark) |
 | The food gremlins take (100) | `world/dungeon.GREMLINS_TAKE` | world/dungeon, hands/levels (step_cost) |
+| What the game says to a step into a wall, and to K or D with no such ladder | `world/dungeon.NO_STEP`, `NO_LADDER` | world/dungeon (its messages), hands/levels (a wrong map, put right) |
 | The line that tells what a dungeon square is: a trap, gremlins, a wind, a writing, the Time Lord, each kind of fountain | `world/dungeon.SAYS` | world/dungeon (its messages), hands/levels (the notes) |
 | The dungeon tiles that are gone for the visit once stood on; the ladders K and D take; the doorways, where no turn is made | `world/dungeon.ONCE_TILES`, `LADDERS_UP`, `LADDERS_DOWN`, `DOORWAY_TILES` | world/dungeon, hands/levels |
-| The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean, by the first member's chance to fail the dodge) |
-| What a step in a dungeon costs a route: a trap, gremlins | `hands/levels.Levels` (step_cost) | the dungeon walk (stage 4b, Task 4) |
-| The turns taken in a dungeon visit (the dungeon clock; a reading aid no rule reads) | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock) |
+| The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean from each living member, by the first member's chance to fail the dodge) |
+| What a step in a dungeon costs a route, in dungeon turns: a trap, gremlins | `hands/levels.Levels` (step_cost) | hands/below (the dungeon route) |
+| What a hit point the party may expect to lose counts for on a route, in steps | `entities/risk.STEPS_A_HIT_POINT` | hands/fire (`SHOT_COST`), hands/levels (a trap's cost) |
+| The chance that a trap is not dodged | `entities/risk.undodged`, from `world/chests.ROLLS` | entities/risk (a chest's trap), hands/levels (a dungeon's trap) |
+| What a strange wind costs a route: turns, once for each stretch of wind entered (8) | `hands/below.WIND` | hands/below |
+| The level K leaves a dungeon's top level for: Sosaria | `hands/below.ABOVE` | hands/below (the way out as a goal), hands/go |
+| The dungeon keys that step and those that take a ladder | `hands/levels.STEP_KEYS`, `LADDER_KEYS` | hands/levels (which square a refusal was about), hands/below (the route's steps) |
+| The turns taken in a dungeon visit (the dungeon clock; a reading aid no rule reads) | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock), and through it hands/go (the headway below ground) |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), scripts/quest_costs |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | quest/fill (the "ground" spots every game's book begins with, one a circuit at its first waypoint, and so the planner, which picks one), hands/field_jobs (the hunt walks the one its spot names), examples/monster_heat (its table) |
@@ -77,12 +83,12 @@
 | The dangers in sight a way may name as its risks | `quest/view.TOLLS` | quest/tree (a way's `risks`), player/view (which fills View.tolls), quest/view (`worth`) |
 | The gold a chest brings, expected: opened by the spell (45), all its booty; by hand (41), less the bomb's share | `entities/upkeep.chest_gold_spell`, `chest_gold_hand` | quest/tree (bars chest_gold_spell, what cast_open brings of gold, and chest_gold_hand, what open_by_hand brings) |
 | The walk to a chest in sight, at most half the screen across | scripts/quest_costs.py `_CHEST_WALK`, VIEWPORT_TILES // 2 | quest_costs.json, the guessed steps of open_cast and open_hand |
-| What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST` | hands/route (and so hands/go, the hunt and the fight) |
+| What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST`, at `entities/risk.STEPS_A_HIT_POINT` | hands/route (and so hands/go, the hunt and the fight) |
 | The cost table's keys for a visit to a town and for a party already in the town (its counter alone) | `quest/costs.VISIT`, `HERE` ("town", "here", the keys in quest_costs.json) | quest/costs (`used`), tests/test_quest_costs |
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
 | The smiths' kinds of gear ("weapons", "armour"), and by kind its pieces, their order, what the smiths deal in and its class in data/shops.json | `entities/gear.SMITH_KINDS`, `SMITH_GEAR` | quest/view, quest/from_game, hands/shops (deals_in), hands/gear |
-| The order of the Marks in a Character | `entities/character.MARK_SLOTS` | hands/eyes (Member.marks), quest/view (MARKS, their names), quest/from_game, quest/sim |
+| The order of the Marks in a Character | `entities/character.MARK_SLOTS` | world/dungeon (touch_mark), ui/party_panel (MARKS), hands/eyes (Member.marks), quest/view (MARKS, their names), quest/from_game, quest/sim |
 | The dungeons' maps | `quest/view.DUNGEONS`, from assets.MAP_NAME_TO_ID | quest/view, quest/fill, quest/sim, scripts/quest_costs |
 
 tests/test_one_place.py reads this table. Each name in backquotes is defined
@@ -100,6 +106,8 @@ These equal a listed value's number or name by chance. Each means something else
 
 | number | where | what it is | what it is not |
 |---|---|---|---|
+| 1 | `audio.SONG_SOSARIA`, `hangwatch._REARM_EVERY`, `screens/final.FADE_OUT_TICKS`, `ui/gem_view.PIECE_SECRET_DOOR`, `scripts/watch_hands.CASTLE`, `tests/test_discovery_prisoners.LB_CASTLE`, `tests/test_one_place.YES` | a song; seconds; ticks; a gem view piece; a map's id (twice); a bar that is a yes | the steps a hit point counts for on a route |
+| 8 | `audio.SONG_LORD_BRITISH`, `screens/quickref._SPELL_ROWS`, `title_dissolve.STRIP`, `world/realtime.WIND_CTR_RESET`, `tests/test_hands_go.A_FEW`, `tests/test_sight.MOUNTAINS` | a song; rows; a strip of the title's dissolve; the clock of Sosaria's wind; a few turns; a tile | a strange wind's cost on a route |
 | 2 | `hands/order.TRIES` | tries at what the game may refuse silently | a chest's trap odds |
 | 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | a chest's trap odds |
 | 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |

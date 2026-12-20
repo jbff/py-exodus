@@ -7,6 +7,7 @@ from collections.abc import Collection
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
+from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
@@ -47,7 +48,7 @@ class Walk:
     """Go to the nearest of these squares."""
 
     map_id: int
-    goals: tuple[Square, ...]
+    goals: tuple[Square, ...] | tuple[below.Goal, ...]  # in a dungeon each with its level
     meet: bool = False  # wait there for someone
     off: frozenset[Square] = frozenset()  # never stepped on
     wary: frozenset[Square] = frozenset()  # a step counts ten
@@ -74,13 +75,15 @@ def forget_served(order: Order, lacking: Collection[str]) -> None:
 
 
 def enter(order: Order, sight: Sight, chart: Chart) -> Walk | Do | Failed | None:
-    """Into the order's town or castle, from Sosaria or from another one; or
-    out to Sosaria. None: the party is there."""
+    """Into the order's town, castle or dungeon, from Sosaria or from another
+    one; or out to Sosaria. None: the party is there."""
     if sight.map_id == order.spot.map_id:
         order.memory.get("tries", {}).pop("enter", None)
         return None
     if sight.place == "town":
         return Walk(sight.map_id, chart.ways_out())
+    if sight.place == "dungeon":
+        return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
     gates = chart.ways_in(order.spot.map_id)
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
         return attempt(order, Do("e", trial="enter"), "shut")

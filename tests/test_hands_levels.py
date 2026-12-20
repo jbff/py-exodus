@@ -2,12 +2,14 @@
 of each dungeon, from the game's maps or from what the eyes have seen."""
 import random
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from py_exodus.constants import MapType, Status
-from py_exodus.entities.party import FOOD_TENTHS_PER_RATION
+from py_exodus.entities import risk
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
 from py_exodus.hands.answers import Done
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -16,7 +18,7 @@ from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Order
 from py_exodus.quest.tree import load as load_tree
 from py_exodus.world.chests import ROLLS, bomb_hits
-from py_exodus.world.dungeon import GREMLINS_TAKE, SAYS, drawn_as
+from py_exodus.world.dungeon import GREMLINS_TAKE, NO_LADDER, NO_STEP, SAYS, drawn_as
 from py_exodus.world.loader import MapLoader
 from py_exodus.world.map import DungeonMap, DungeonTile
 from tests.play_driver import PlaySession
@@ -98,11 +100,14 @@ def test_a_step_costs_what_the_square_may_take(assets, play):
     assert levels.step_cost(*ROD, members) == 1  # a rod or a fountain walked over is harmless
     z, x, y = next(at for at in squares(dmap) if dmap.get_tile(at[1], at[2], at[0]) == DungeonTile.PIT_TRAP)
     mean = sum(bomb_hits(z)) / ROLLS
-    assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + round(mean * (ROLLS - members[0].disarm) / ROLLS)
+    # The bomb hits every living member, when the first one fails the dodge.
+    assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + round(mean * 4 * risk.undodged(members[0].disarm) * risk.STEPS_A_HIT_POINT)
     deeper = next(at for at in squares(dmap) if at[0] > z and dmap.get_tile(at[1], at[2], at[0]) == DungeonTile.PIT_TRAP)
     assert levels.step_cost(PERINIAN, *deeper, members) > levels.step_cost(PERINIAN, z, x, y, members)
     z, x, y = next(at for at in squares(dmap) if dmap.get_tile(at[1], at[2], at[0]) == DungeonTile.GREMLINS)
-    assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + GREMLINS_TAKE * FOOD_TENTHS_PER_RATION // len(members)
+    # In dungeon turns: below ground the party eats only every 4th.
+    fed = GREMLINS_TAKE * FOOD_TENTHS_PER_RATION * AGE_EVERY_OFF_SOSARIA
+    assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + fed // len(members) == 1001
     play.party.members[3].hp, play.party.members[3].status = 0, Status.DEAD
     fewer = look(play.sm).members
     assert levels.step_cost(PERINIAN, z, x, y, fewer) < levels.step_cost(PERINIAN, z, x, y, members)
@@ -313,3 +318,56 @@ def test_the_hands_note_a_dungeon_whatever_the_job(assets, play):
     levels = chart.levels
     assert levels.tile(PERINIAN, 0, 1, 1) == DungeonTile.LADDER_UP and levels.tile(PERINIAN, 0, 5, 1) == DungeonTile.WALL
     assert levels.way_out(PERINIAN) == ((1, 1),)
+
+
+# --- the lines, whole ------------------------------------------------------------
+
+
+def told(play, chart, key, *said):
+    """A picture as the game is now, with these as the log's lines since ``key``."""
+    chart.note(replace(look(play.sm), said=said), key)
+
+
+def test_a_line_is_matched_whole(assets, play):
+    """A word that begins one of the game's lines is not that line."""
+    chart = Chart.blank(assets)
+    below(play)
+    for words in ("AH!", "ARGH!!", "YOU", "HOW", "GREMLINS"):
+        told(play, chart, "up", words)
+    assert chart.levels.tile(PERINIAN, 0, 1, 1) is None
+    told(play, chart, "up", "Advance", SAYS[DungeonTile.FOUNTAIN_CURE])
+    assert chart.levels.tile(PERINIAN, 0, 1, 1) == DungeonTile.FOUNTAIN_CURE
+
+
+def test_a_refusal_marks_the_map_only_for_the_key_that_met_it(assets, play):
+    chart = Chart.full(assets)
+    below(play)  # at (1, 1), facing east: (2, 1) ahead, a wall behind
+    ahead, entry = (PERINIAN, 0, 2, 1), (PERINIAN, 0, 1, 1)
+    was = chart.levels.tile(*ahead)
+    # A writing may say anything: what comes after its line is its words.
+    fooled = Chart.full(assets)
+    told(play, fooled, "up", SAYS[DungeonTile.MISTY_WRITINGS], NO_STEP)
+    told(play, fooled, "k", SAYS[DungeonTile.MISTY_WRITINGS], NO_LADDER)
+    assert fooled.levels.tile(*ahead) == was and fooled.levels.words[entry] == (SAYS[DungeonTile.MISTY_WRITINGS], NO_LADDER)
+    # Another key's line: a turn was not a step, a G is no K.
+    told(play, chart, "left", NO_STEP)
+    told(play, chart, "g", NO_LADDER)
+    told(play, chart, "d", NO_LADDER)  # no ladder down was known there
+    assert chart.levels.tile(*ahead) == was and chart.levels.ladder(*entry) == "up"
+    told(play, chart, "up", NO_STEP)
+    assert chart.levels.tile(*ahead) == DungeonTile.WALL
+    told(play, chart, "down", NO_STEP)
+    assert chart.levels.tile(PERINIAN, 0, 0, 1) == DungeonTile.WALL
+    told(play, chart, "k", NO_LADDER)
+    assert chart.levels.ladder(*entry) == "" and chart.levels.way_out(PERINIAN) == ()
+
+
+def test_the_marks_seen_are_forgotten_on_going_in(assets, play):
+    """Another party, or one raised since: no rod is noted for a Mark got elsewhere."""
+    chart = Chart.blank(assets)
+    below(play)
+    chart.note(look(play.sm))
+    play.party.members[0].marks[0] = 1  # between two visits
+    chart.enter(PERINIAN)
+    chart.note(look(play.sm))
+    assert chart.levels.tile(PERINIAN, 0, 1, 1) is None

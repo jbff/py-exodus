@@ -34,9 +34,9 @@ from py_exodus.world.field_of_view import SIGHT_BLOCKERS
 from py_exodus.world.monster_step import step, terrain_ok
 from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, SURFACE_HITS
 
-#: What a square in reach costs a walk: a step for each hit point a member
-#: may expect to lose there, a turn's shot on average (hit points as steps).
-SHOT_COST = round(sum(SURFACE_HITS) / ROLLS * FIRES / ROLLS)
+#: What a square in reach costs a walk: what a member may expect to lose
+#: there, a turn's shot on average, as steps (risk.STEPS_A_HIT_POINT).
+SHOT_COST = round(sum(SURFACE_HITS) / ROLLS * FIRES / ROLLS * risk.STEPS_A_HIT_POINT)
 
 
 def toll(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -> int:

@@ -9,15 +9,18 @@ from __future__ import annotations
 from typing import Any
 
 from py_exodus.assets import AssetManager
-from py_exodus.constants import MapType
-from py_exodus.entities.party import FOOD_TENTHS_PER_RATION
+from py_exodus.constants import Direction, MapType
+from py_exodus.entities import risk
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
 from py_exodus.hands.eyes import SOMETHING, Member, Sight
-from py_exodus.world.chests import ROLLS, bomb_hits
+from py_exodus.world.chests import bomb_hits
 from py_exodus.world.dungeon import (
     DOORWAY_TILES,
     GREMLINS_TAKE,
     LADDERS_DOWN,
     LADDERS_UP,
+    NO_LADDER,
+    NO_STEP,
     ONCE_TILES,
     SAYS,
     drawn_as,
@@ -27,6 +30,11 @@ from py_exodus.world.map import DungeonMap, DungeonTile
 
 Square = tuple[int, int]
 Place = tuple[int, int, int, int]  # dungeon, level from 0, x, y
+#: The keys that step, each with its way by the facing; and those that take
+#: a ladder, each with the ladder it wants.
+STEP_KEYS = {"up": 1, "down": -1}
+LADDER_KEYS = {"k": "up", "d": "down"}
+_LADDERS = {"": DungeonTile.NOTHING, "up": DungeonTile.LADDER_UP, "down": DungeonTile.LADDER_DOWN}
 
 
 class Levels:
@@ -46,12 +54,15 @@ class Levels:
     def fill(self) -> None:
         """Walkthrough: every level is known, from the game's maps."""
         loader = MapLoader(self._assets)
-        for map_id, land in self._assets.map_defs.items():
-            if land.map_type != MapType.DUNGEON:
-                continue
+        for map_id in filter(self.holds, self._assets.map_defs):
             for z, level in enumerate(loader.load_map(map_id).tiles):
                 self._plans.add((map_id, z))
                 self._tiles.update({(map_id, z, x, y): t for y, row in enumerate(level) for x, t in enumerate(row)})
+
+    def holds(self, map_id: int) -> bool:
+        """The map is a dungeon's."""
+        land = self._assets.map_defs.get(map_id)
+        return land is not None and land.map_type == MapType.DUNGEON
 
     # --- learning --------------------------------------------------------------
 
@@ -59,9 +70,11 @@ class Levels:
         """A visit is new every time: chests, traps, gremlins, writings and
         the Time Lord are all back."""
         self._visit.clear()
+        self._marks = ()  # the party may be another by now
 
-    def note(self, sight: Sight) -> None:
-        """What a picture taken in a dungeon tells."""
+    def note(self, sight: Sight, key: str = "") -> None:
+        """What a picture taken in a dungeon tells; ``key`` is the one that
+        brought what the log said."""
         level = sight.map_id, sight.level
         here = (*level, sight.x, sight.y)
         for at, name in sight.seen.items():
@@ -73,7 +86,7 @@ class Levels:
                 self._see((*level, *at), _tile(name), lambda tile: tile)
         if sight.plan:
             self._plans.add(level)
-        self._told(sight, here)
+        self._told(sight, here, key)
         if self.tile(*here) in ONCE_TILES:
             self._visit[here] = DungeonTile.NOTHING
 
@@ -90,12 +103,20 @@ class Levels:
             self._tiles[place] = shown
             self._visit.pop(place, None)
 
-    def _told(self, sight: Sight, here: Place) -> None:
+    def _told(self, sight: Sight, here: Place, key: str) -> None:
         """What the square under the party turned out to be: by the line the
-        game gave for it, and a rod by the Mark a member has got."""
+        game gave for it, and a rod by the Mark a member has got. And a map
+        that was wrong: a step the game refused was into a wall, a K or a D
+        it refused had no such ladder."""
         for i, line in enumerate(sight.said):
-            # The first such line is the game's; what a writing says comes after.
-            tile = next((t for t, text in SAYS.items() if line and f"{text} ".startswith(f"{line} ")), None)
+            if line == NO_STEP and key in STEP_KEYS:
+                way, by = Direction[sight.facing.upper()], STEP_KEYS[key]
+                self._tiles[self._on(here[0], here[1], here[2] + by * way.dx, here[3] + by * way.dy)] = DungeonTile.WALL
+            if line == NO_LADDER and LADDER_KEYS.get(key, "none") in self.ladder(*here):
+                self._tiles[here] = _LADDERS[self.ladder(*here).replace(LADDER_KEYS[key], "")]
+            # The first such line is the game's; what a writing says comes
+            # after, and is never taken for a line of the game's.
+            tile = next((t for t, text in SAYS.items() if _says(sight.said[i:], text)), None)
             if tile:
                 self._tiles[here] = tile
                 if tile in (DungeonTile.MISTY_WRITINGS, DungeonTile.TIME_LORD):
@@ -111,8 +132,12 @@ class Levels:
 
     def tile(self, map_id: int, z: int, x: int, y: int) -> DungeonTile | None:
         """What is there now; None: not known. A level goes round at its edges."""
-        place = map_id, z, x % DungeonMap.width, y % DungeonMap.height
+        place = self._on(map_id, z, x, y)
         return self._visit.get(place, self._tiles.get(place))
+
+    @staticmethod
+    def _on(map_id: int, z: int, x: int, y: int) -> Place:
+        return map_id, z, x % DungeonMap.width, y % DungeonMap.height
 
     def may_step(self, map_id: int, z: int, x: int, y: int) -> bool:
         """Only a wall stops a step; a square not known is one."""
@@ -128,19 +153,23 @@ class Levels:
         return ("up" if tile in LADDERS_UP else "") + ("down" if tile in LADDERS_DOWN else "")
 
     def step_cost(self, map_id: int, z: int, x: int, y: int, members: tuple[Member, ...]) -> int:
-        """What a step onto the square counts for, in steps: one, and what
-        the party may expect to lose there. A trap: the bomb of that level,
-        on average, by the chance that the first member does not dodge it,
-        a step for a hit point. Gremlins: the food they take, by the chance
-        that the member they pick lives, as the steps on Sosaria it would
-        have fed the party."""
+        """What a step onto the square counts for, in dungeon turns (a key
+        is a turn): one, and what the party may expect to lose there. A
+        trap: the bomb of that level, on average, from each living member,
+        by the chance that the first member does not dodge it
+        (risk.undodged), as steps (risk.STEPS_A_HIT_POINT). Gremlins: the
+        food they take, by the chance that the member they pick lives, as
+        the dungeon turns it would have fed the party, which eats there
+        only every ``AGE_EVERY_OFF_SOSARIA``th turn."""
         tile = self.tile(map_id, z, x, y)
+        living = sum(m.alive for m in members)
         if tile == DungeonTile.PIT_TRAP and members:
             hits = bomb_hits(z)
-            return 1 + round(sum(hits) / len(hits) * max(0, ROLLS - members[0].disarm) / ROLLS)
+            lost = sum(hits) / len(hits) * living * risk.undodged(members[0].disarm)
+            return 1 + round(lost * risk.STEPS_A_HIT_POINT)
         if tile == DungeonTile.GREMLINS and members:
-            living = sum(m.alive for m in members)
-            return 1 + GREMLINS_TAKE * FOOD_TENTHS_PER_RATION * living // len(members) ** 2
+            fed = GREMLINS_TAKE * FOOD_TENTHS_PER_RATION * AGE_EVERY_OFF_SOSARIA
+            return 1 + fed * living // len(members) ** 2
         return 1
 
     def way_out(self, map_id: int) -> tuple[Square, ...]:
@@ -153,6 +182,12 @@ class Levels:
     def plan_known(self, map_id: int, z: int) -> bool:
         """The level's layout is known whole: from the maps, or from a gem."""
         return (map_id, z) in self._plans
+
+
+def _says(lines: tuple[str, ...], text: str) -> bool:
+    """Whether the log's ``lines`` begin with ``text``, whole line by whole
+    line: a long one is broken over several."""
+    return any(" ".join(lines[:n]) == text for n in range(1, len(lines) + 1))
 
 
 def _tile(name: str) -> DungeonTile:

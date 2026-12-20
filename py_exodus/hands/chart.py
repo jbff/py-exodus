@@ -45,10 +45,11 @@ class Chart:
 
     # --- learning --------------------------------------------------------------
 
-    def note(self, sight: Sight) -> None:
-        """The squares in sight are known from now on."""
+    def note(self, sight: Sight, key: str = "") -> None:
+        """The squares in sight are known from now on. ``key`` is the last
+        one pressed: below ground, what the log said was its answer."""
         if sight.place == "dungeon":
-            return self.levels.note(sight)
+            return self.levels.note(sight, key)
         for (x, y), name in sight.seen.items():
             # What these stand on can't be seen. A town's gates never move.
             if name == "chest" or (name == "moongate" and sight.place == "surface"):

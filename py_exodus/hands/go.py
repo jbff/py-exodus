@@ -6,10 +6,12 @@ from __future__ import annotations
 from collections.abc import Collection, Set
 from functools import partial
 
+from py_exodus.hands import below
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.fire import under_fire
+from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import DOOR, find
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
@@ -41,7 +43,14 @@ class Go:
     cost on the way, not a wall (fire.py). Whoever sends it may keep it
     ``off`` some squares, and make it ``wary`` of others; and name the
     ``prey`` it goes up to, whose shots are no cost on the way: no way goes
-    round them."""
+    round them.
+
+    In a dungeon a goal is a square and a level (below.Goal), and the way
+    out is a goal one level above the top. There the route is of places
+    (square, level and facing), a key each; nobody stands in the way, so it
+    never waits; and its headway is read on the dungeon's clock, which a
+    fight does not move. It never lights a torch: it walks as well in the
+    dark."""
 
     def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
         self.goals = goals
@@ -56,6 +65,8 @@ class Go:
 
     def step(self, sight: Sight, chart: Chart) -> Answer | Do:
         """The next key, or the command that unlocks a door."""
+        if chart.levels.holds(self._map_id):
+            return self._descend(sight, chart.levels)
         here = chart.on_map(self._map_id, sight.x, sight.y)
         goals = {chart.on_map(self._map_id, *goal) for goal in self.goals}
         if self._route and self._route[-1] not in goals:
@@ -91,6 +102,27 @@ class Go:
             owner = next(i for i, m in enumerate(sight.members, 1) if m.keys)
             return Do("u", (("unlock:member", str(owner)), ("unlock:direction", key)))
         return Press(key)
+
+    def _descend(self, sight: Sight, levels: Levels) -> Answer:
+        """The next key below ground. The route is taken anew when the party
+        is off it, or when its next key is one the game would refuse, by
+        what is known now."""
+        if sight.map_id != self._map_id:
+            # The last key was K on the way out, and it took the party out.
+            return Done() if [to[2] for to in self._route] == [below.ABOVE] else Failed("elsewhere")
+        here = sight.x, sight.y, sight.level, sight.facing
+        if here[:3] in self.goals:
+            return Done()
+        on = self._route and self._route[-1][:3] in self.goals and here in self._route
+        self._route = self._route[self._route.index(here) + 1 :] if on else ()
+        if not below.key(levels, self._map_id, here, self._route[0] if self._route else None):
+            found = below.find(levels, self._map_id, here, self.goals, sight.members)
+            if not found:
+                return Failed("no way")
+            self._route = found.squares
+        if not self._headway(sight.clock):
+            return Failed("no headway")
+        return Press(below.key(levels, self._map_id, here, self._route[0]))
 
     def _meet(self, turn: int) -> Press | Failed:
         self._route = ()

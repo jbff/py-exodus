@@ -9,6 +9,10 @@ chance of death beats a sure one, and whoever asks knows which it is.
 
 The dangers priced: the shots of a walk through a shooter's reach
 (world/shots.py), and the trap of a chest opened by hand (world/chests.py).
+
+A route has its own, smaller sum for a square that may hurt (a shot's reach,
+a dungeon's trap): the hit points the party may expect to lose there, as
+steps, at ``STEPS_A_HIT_POINT``.
 """
 from __future__ import annotations
 
@@ -18,6 +22,10 @@ from functools import cache
 from math import ceil, comb, prod
 
 from py_exodus.entities.upkeep import CURE, fee, healer_prices
+
+#: What a hit point the party may expect to lose on a square counts for on
+#: a route, in steps: the one rate of every walk, above ground and below.
+STEPS_A_HIT_POINT = 1
 
 #: A lost game, in raisings: far more than raising everyone, as nobody is
 #: left to pay for it. The rule's own figure.
@@ -34,6 +42,14 @@ def sure(fees: int, wiped: bool) -> int:
     """What deaths that are sure cost, by the same prices: ``fees`` to bring
     the dead back, and the game if nobody is left (``wiped``)."""
     return fees + wiped * _lost()
+
+
+def undodged(disarm: int) -> float:
+    """The chance that a trap is not dodged by a member who dodges it
+    ``disarm`` times in ``ROLLS`` (chests.disarm_factor)."""
+    from py_exodus.world.chests import ROLLS
+
+    return 1 - min(disarm, ROLLS) / ROLLS
 
 
 def shots(hps: Sequence[int], turns: int) -> int:
@@ -62,7 +78,7 @@ def trap(hps: Sequence[int], opener: int, disarm: int) -> int:
     from py_exodus.world.chests import BOMB, ROLLS, TRAP_ACID, TRAP_GAS, TRAP_POISON, acid
     from py_exodus.world.shots import SURFACE_HITS
 
-    sprung = {kind: chance * (1 - min(disarm, ROLLS) / ROLLS) for kind, chance in _traps().items()}
+    sprung = {kind: chance * undodged(disarm) for kind, chance in _traps().items()}
     burnt = [_struck(hp, tuple(map(acid, range(ROLLS)))) if i == opener else 0 for i, hp in enumerate(hps)]
     cure = healer_prices()[CURE]
     return ceil(

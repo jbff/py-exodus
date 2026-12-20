@@ -1,0 +1,98 @@
+"""The way below ground, over the levels in the head. A place there is a
+square, its level and the way the party faces; a step is one key and one
+turn: forward, backward, a turn left or right, K up a ladder, D down one.
+
+Only a wall is shut. A door is walked through, and no turn is made on one.
+What may hurt costs, and is never a wall: a trap and gremlins by what the
+party may expect to lose (levels.step_cost), a strange wind ``WIND``. The
+dark is nobody's business here.
+"""
+from __future__ import annotations
+
+from collections.abc import Collection, Iterator
+from heapq import heappop, heappush
+
+from py_exodus.constants import Direction
+from py_exodus.hands.eyes import Member
+from py_exodus.hands.levels import LADDER_KEYS, STEP_KEYS, Levels
+from py_exodus.hands.route import Route
+from py_exodus.world.dungeon import turn_left_dir, turn_right_dir
+from py_exodus.world.map import DungeonMap, DungeonTile
+
+Goal = tuple[int, int, int]  # x, y, level from 0: a goal
+Place = tuple[int, int, int, str]  # x, y, level, facing as the eyes name it
+ABOVE = -1  # the level K leaves the top level for: Sosaria
+#: Turns a way may be longer to stay clear of a strange wind, which puts the
+#: light out; counted once for each stretch of wind entered (user, 2026-12-01).
+WIND = 8
+_TURNS = {"left": turn_left_dir, "right": turn_right_dir}
+
+
+def way_out(levels: Levels, map_id: int) -> tuple[Goal, ...]:
+    """The goals that leave the dungeon: up from each ladder of the top level."""
+    return tuple((x, y, ABOVE) for x, y in levels.way_out(map_id))
+
+
+def steps(levels: Levels, map_id: int, at: Place) -> Iterator[tuple[str, Place]]:
+    """Each key the game takes at ``at``, as far as is known, and where it leads."""
+    x, y, z, facing = at
+    if z == ABOVE:
+        return
+    way = Direction[facing.upper()]
+    for key, by in STEP_KEYS.items():
+        to = (x + by * way.dx) % DungeonMap.width, (y + by * way.dy) % DungeonMap.height
+        if levels.may_step(map_id, z, *to):
+            yield key, (*to, z, facing)
+    if not levels.is_door(map_id, z, x, y):
+        for key, turn in _TURNS.items():
+            yield key, (x, y, z, turn(way).name.lower())
+    for key, rung in LADDER_KEYS.items():
+        to = z + (1 if rung == "down" else -1)
+        if rung in levels.ladder(map_id, z, x, y) and to < DungeonMap.levels:
+            yield key, (x, y, to, facing)
+
+
+def key(levels: Levels, map_id: int, at: Place, to: Place | None) -> str:
+    """The key that takes the party from ``at`` to ``to``; empty: none does."""
+    return next((key for key, place in steps(levels, map_id, at) if place == to), "")
+
+
+def find(
+    levels: Levels, map_id: int, start: Place, goals: Collection[Goal], members: tuple[Member, ...]
+) -> Route | None:
+    """The cheapest way from ``start`` to the nearest of ``goals``, whichever
+    way the party faces there, or None. Its cost is in turns. Of ways as
+    good as each other, the same one is always chosen."""
+    came: dict[Place, Place] = {}
+    best = {start: 0}
+    queue = [(0, start)]
+    while queue:
+        cost, at = heappop(queue)
+        if at[:3] in goals:
+            return Route(_back(came, at), cost)
+        if cost > best[at]:
+            continue
+        for _, to in steps(levels, map_id, at):
+            total = cost + _toll(levels, map_id, at, to, members)
+            if to not in best or total < best[to]:
+                best[to], came[to] = total, at
+                heappush(queue, (total, to))
+    return None
+
+
+def _toll(levels: Levels, map_id: int, at: Place, to: Place, members: tuple[Member, ...]) -> int:
+    """What the key from ``at`` to ``to`` counts for: a turn, and for a step
+    onto another square of the level what that square may take."""
+    if to[:2] == at[:2]:  # a turn, a ladder
+        return 1
+    x, y, z, _ = to
+    into_wind = levels.tile(map_id, z, x, y) == DungeonTile.WIND_TRAP != levels.tile(map_id, z, *at[:2])
+    return levels.step_cost(map_id, z, x, y, members) + WIND * into_wind
+
+
+def _back(came: dict[Place, Place], at: Place) -> tuple[Place, ...]:
+    places = []
+    while at in came:
+        places.append(at)
+        at = came[at]
+    return tuple(reversed(places))

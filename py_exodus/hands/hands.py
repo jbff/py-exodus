@@ -31,6 +31,7 @@ class Hands:
         # What has changed since the last look at a map.
         self._map_id: int | None = None  # None: no look yet
         self._heard: int | None = None  # the log's lines before the last key
+        self._key = ""  # that key
 
     def give(self, order: Order) -> None:
         """Do this now, instead of any order before it. ValueError for an
@@ -47,7 +48,7 @@ class Hands:
         plays before the next one; but not between two orders."""
         if self._order:
             self._finish(Failed("stopped"))
-        self._map_id = self._heard = None  # so the next look is an arrival
+        self._map_id, self._heard, self._key = None, None, ""  # so the next look is an arrival
 
     def _finish(self, end: Done | Failed) -> None:
         """The order is over, and the game's switches as they were found. The
@@ -69,7 +70,7 @@ class Hands:
             self._turn_on(sm.current_screen, "auto_combat")
         answer = self._next(self._order, sight)
         if isinstance(answer, Press):
-            self._heard = sight.heard  # what the log says from here on is this key's
+            self._heard, self._key = sight.heard, answer.key  # what the log says from here on is this key's
             press(sm, answer.key)
         elif isinstance(answer, (Done, Failed)):
             self._finish(answer)
@@ -143,4 +144,4 @@ class Hands:
         if sight.map_id != self._map_id:
             self._chart.enter(sight.map_id)
             self._map_id = sight.map_id
-        self._chart.note(sight)
+        self._chart.note(sight, self._key)

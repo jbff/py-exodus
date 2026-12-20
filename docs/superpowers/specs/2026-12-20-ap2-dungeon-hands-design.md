@@ -120,7 +120,7 @@ One picture before every key, as everywhere. In a dungeon it holds:
 | Level, facing | The status line ("LVL: 3 DIR: EAST") | Fact |
 | x, y | Counted by the player: every step is answered ("Advance", "INVALID MOVE!"), and the start is known. Read from the game, as a player who counts never loses it | Fact, **except** after a spell that drops the party at random: then not known until a gem is peered at. Stage 4 casts none; the eyes say so when it happens later |
 | Lit | The view is black, or not | Fact. How long the light will last is not seen, and not guessed |
-| The tile underfoot | The view draws a ladder (up, down, both) or a chest at the party's feet; a fountain or rod shows by its question | Fact when lit, or when asked. In the dark, the map |
+| The tile underfoot | The view draws a ladder (up, down, both) or a chest at the party's feet; a fountain or rod shows by its question | Fact when lit, or when asked. In the dark the eyes do not know it: it is the map's, through the levels in the head (section 5), and a head that knows nothing of the square does not know what it stands on |
 | Squares in view | Lit only: straight ahead up to `DungeonCamera.MAX_DEPTH` squares, and the square on each side of each, ending at the first wall, door or secret door (the user's rule for discovery, 2026-12-12) | Fact for what is drawn: wall, door, floor, ladders, chest, "a fountain", "a rod", the Time Lord |
 | Looks | A secret door is drawn as a wall. A trap, a wind, gremlins and writing are drawn as floor. All fountains look alike, and all rods | What a square **is** behind its look is a guess until the map or the game says |
 | What the log said | The new lines since the last key: "ARGH!! A TRAP!!", "EVADED!!", "GREMLINS!", "STRANGE WIND!", "MISTY WRITING:" and its text, the Time Lord's words, "HOW WONDERFUL!", "AH! THAT'S NICE!", "YUCK! HORRIBLE!", "ARGH! BLAH! YUK!", "IT LEFT A MARK!", "INVALID MOVE!", "INVALID CMD!", "NOT HERE!", "NONE LEFT!" | Fact. This is how a player learns what looked like floor, and which fountain it was |
@@ -185,9 +185,9 @@ is what a place and a step are.
 
 | Square | Costs a route | Home of the number |
 |---|---|---|
-| Trap | What a member may expect to lose, in hit points as steps, as `fire.SHOT_COST` does: the bomb's mean on that level, times the chance the first member fails to dodge | `world/chests.c64_bomb`, `disarm_factor`, `ROLLS`; the cost is computed in one place in the hands |
-| Gremlins | The food they take, as the steps it would have fed the party | The 100 is a bare number in `world/dungeon.py` today: it gets a name there. `entities/party.FOOD_TENTHS_PER_RATION` |
-| Strange wind | 8 turns, once for each stretch of wind entered (user, 2026-12-01: a detour of up to that many turns to stay clear of one) | One name in the hands' dungeon route. See the open questions |
+| Trap | What the party may expect to lose, in hit points as steps at the one rate `fire.SHOT_COST` uses (`entities/risk.STEPS_A_HIT_POINT`): the bomb's mean on that level from each living member, times the chance the first member fails to dodge (`risk.undodged`) | `world/chests.bomb_hits`, `disarm_factor`, `ROLLS`; the cost is computed in one place, `hands/levels.Levels.step_cost` |
+| Gremlins | The food they take, as the dungeon turns it would have fed the party (a route's cost below ground is in dungeon turns, and the party eats there every 4th): 1,000 for four living | `world/dungeon.GREMLINS_TAKE`, `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` |
+| Strange wind | 8 turns, once for each stretch of wind entered (user, 2026-12-01: a detour of up to that many turns to stay clear of one) | `hands/below.WIND` |
 | Poison or acid fountain | Nothing: walking over one is harmless. Its question is closed with Escape, as the hands already close any question no command asked for | - |
 | Writing, the Time Lord | Nothing. They are read on the way, and noted | - |
 
@@ -199,8 +199,10 @@ is what a place and a step are.
 - **The dark.** The walk does not stop for it and does not light a torch. In
   walkthrough the party knows the way, as a player with the map on the table does.
   Light is the planner's, through the dark's emergency (section 8).
-- **A wrong map** (stage 7, or a bug): "INVALID MOVE!" marks the square ahead a wall;
-  "INVALID CMD!" marks the square as no such ladder; the route is found again.
+- **A wrong map** (stage 7, or a bug): "INVALID MOVE!" marks the square ahead a wall
+  (behind, for a step backward); "INVALID CMD!" marks the square as no such ladder; the
+  route is found again. The note-taking part writes both, from the line and the key
+  that met it; a writing's words are never taken for either line.
 
 ### The two counts
 
