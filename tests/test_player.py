@@ -94,14 +94,14 @@ def test_every_way_has_a_job_or_is_closed():
 
 def test_closed_lost_the_dungeon_ways():
     """Stage 4b: the planner's side knows the dungeon ways, and no job the
-    hands have is closed. Of the rods, only the rod of Kings: the others
-    are closed by their ways, till the stage of the depths."""
+    hands have is closed. Of the rods, only the Snake's is closed by its
+    way, till the party sails there."""
     t = tree.load()
     assert not CLOSED & set(JOBS)
     assert not CLOSED & {"raid", "explore_dungeon", "touch", "drink", "leave", "ignite"}
-    assert LATER == {i for i, w in t.ways.items() if w.does == "touch"} - {"touch_kings"}
+    assert LATER == {"touch_snake"} < {i for i, w in t.ways.items() if w.does == "touch"}
     open_now = {i for i, w in opened(t).ways.items() if w.near != -1}
-    assert {"touch_kings", "raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
+    assert {"touch_kings", "touch_fire", "touch_force", "raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
     assert {i for i, w in t.ways.items() if w.does == "drink"} <= open_now and not LATER & open_now
 
 
@@ -596,7 +596,7 @@ def test_an_outing_keeps_what_happened_while_it_was_the_order(watch):
     party = SimpleNamespace(members=[member], gold=10, moves=0)
     hunt, heal = (SimpleNamespace(turn=0, errand=SimpleNamespace(way=w, spot=None), view={"at": [1, 1]}, keys=k)
                   for w, k in (("hunt", 9), ("cast_heal", 1)))
-    player = SimpleNamespace(_now=hunt, _outs=[hunt, heal], planner=SimpleNamespace(tree=tree.load()))
+    player = SimpleNamespace(_now=hunt, _outs=[hunt, heal], planner=SimpleNamespace(tree=tree.load(), _travel=lambda spot: 0))
     outings = watch.Outings(party, player)
     outings.look()
     party.moves, party.gold, member.hp, member.exp = 5, 40, 20, 8  # the hunt's fight

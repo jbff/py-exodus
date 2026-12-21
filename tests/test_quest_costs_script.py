@@ -288,8 +288,8 @@ def test_the_trips_below_ground_are_autoplay_2s_own():
     home = script.costs_below
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     assert home.below(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
-    assert set(home.BELOW) == {"mark_kings", "raid_short", "light_torch", "fountain", "leave"}
-    assert {row["from"] for row in home.BELOW.values()} == {"games", "rig", "trials"}
+    assert set(home.BELOW) == {"mark_kings", "mark", "raid_short", "light_torch", "fountain", "leave"}
+    assert {row["from"] for row in home.BELOW.values()} == {"games", "rig", "rods", "trials"}
     for key, row in home.BELOW.items():
         assert script.ESTIMATES[key] == row["steps"]
         measured, few = data["do"][key][home.MEASURED_IN], row["n"] < script.MIN_SAMPLES
@@ -323,17 +323,18 @@ def test_the_ships_a_hunt_brings_are_autoplay_2s_own_count():
         assert others == {"capture"}
 
 
-def test_the_rods_of_the_depths_are_not_priced_as_the_rod_of_kings():
-    """The recordings measured the trips to them at levels 10-17 alone;
-    below that they are a guess, and the exploration of the depths, which
-    nobody measured, is one in every band: a trip into the same depths."""
+def test_a_touch_is_priced_without_its_way_and_a_visit_with_it():
+    """The planner counts the way in to a rod by the hands' route: the
+    table's row for a touch, of either depth, is what it takes besides, less
+    than the shortest way in. The exploration of the depths is a whole visit
+    into them, which nobody measured: a guess in every band."""
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
-    do, kings = data["do"], data["do"]["mark_kings"]["5-9"]["steps"]
-    assert not do["mark"]["10-17"].get("guess") and do["mark"]["10-17"]["n"] >= script.MIN_SAMPLES
+    do, whole = data["do"], script.costs_below.GUESS["explore_depths"]["steps"]
     for label in script.LABELS:
-        assert do["mark"][label]["steps"] > 5 * kings
-        assert bool(do["mark"][label].get("guess")) == (label != "10-17")
-        assert do["explore_depths"][label] == {"steps": do["mark"][label]["steps"], "n": 0, "guess": True}
+        for touch in ("mark", "mark_kings"):
+            assert 8 <= do[touch][label]["steps"] < 27  # two keys a member; the Mines' shaft to the rod of Kings
+            assert bool(do[touch][label].get("guess")) == (label != "5-9")
+        assert do["explore_depths"][label] == {"steps": whole, "n": 0, "guess": True} and whole > do["raid"][label]["steps"]
         assert data["risk"]["explore_depths"][label] == {"n": 0, "guess": True}
     ways = tree.load().ways
     assert ways["touch_kings"].cost == "mark_kings" and ways["explore_depths"].cost == "explore_depths"

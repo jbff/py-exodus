@@ -122,7 +122,10 @@ class Outings:
         if self._now is None:
             self._now = out, now
             sums = dict.fromkeys(("poisoned", "died", "turns", "gold", "food", "hp", "healed", "exp"), 0)
-            self._kept.setdefault(id(out), (out, {**sums, "level": now["level"], "least": 101, "set_out": _least(now)}))
+            walk = self.player.planner._travel(out.errand.spot)  # as the planner has just counted it
+            self._kept.setdefault(
+                id(out), (out, {**sums, "level": now["level"], "least": 101, "set_out": _least(now), "walk": walk})
+            )
         r, s = self._kept[id(out)][1], self._now[1]
         r["least"] = min(r["least"], _least(now))
         r["poisoned"] |= any(b and not a for a, b in zip(s["poisoned"], now["poisoned"]))

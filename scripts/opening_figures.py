@@ -26,9 +26,10 @@ run saved) and prints two things:
 With ``--level 6`` the games go on past the Mark of Kings, and a third thing
 is printed, the rows of the trips below ground (``BELOW`` in
 ``scripts/quest_costs.py``), by level band: a visit to a dungeon, from going
-in to coming out, under the Mark's errand or a raid's (the median keys and
-changes, as the table counts a raid); and the own keys of lighting a
-torch, leaving, and a walk to a fountain, the walk there taken off.
+in to coming out, under a raid's errand (the median keys and changes, as
+the table counts a raid); and the own keys of lighting a torch, leaving, a
+drink at a fountain and a touch of a rod, the planner's walk there taken off,
+the way below ground with it.
 """
 from __future__ import annotations
 
@@ -49,7 +50,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import watch_ap2  # noqa: E402, I001  (it points the saves at a temp folder)
 
 from py_exodus.quest import costs as cost_table, tree  # noqa: E402
-from py_exodus.quest.view import Spot  # noqa: E402
 
 #: The keys the opening measures, and the levels it measures them at: the
 #: cost table's first band.
@@ -102,22 +102,22 @@ def outings(games: list) -> dict[str, list[dict]]:
     """Each errand's outing at levels 1-4, by the cost key of its way, with
     the walk there taken off. One an emergency broke into counts what
     happened while it was its own order, the worst too."""
-    ways, costs = tree.load().ways, cost_table.load()
+    ways = tree.load().ways
     by: dict[str, list[dict]] = defaultdict(list)
     for g in games:
         for o in g.outings:
             key = ways[o["way"]].cost
             if o["level"] > TOP or key not in KEYS or o["keys"] == 0:
                 continue
-            walk = costs.travel(Spot(*o["at"]), o["spot"]) if o["spot"] else 0
-            by[key].append({**o, "steps": max(1, o["keys"] - walk)})
+            by[key].append({**o, "steps": max(1, o["keys"] - o["walk"])})
     return by
 
 
 #: The cost keys of the trips below ground: those counted by the visit, and
-#: those by the errand's own keys.
-BY_VISIT = ("mark_kings", "mark", "raid_short", "raid", "explore_dungeon", "explore_depths")
-BY_ERRAND = ("light_torch", "leave", "fountain")
+#: those by the errand's own keys, less the planner's walk there, the way
+#: below ground included.
+BY_VISIT = ("raid_short", "raid", "explore_dungeon", "explore_depths")
+BY_ERRAND = ("light_torch", "leave", "fountain", "mark_kings", "mark")
 
 
 def below(games: list) -> dict[str, dict]:
@@ -140,8 +140,7 @@ def below(games: list) -> dict[str, dict]:
             if o["result"] == "dropped: another place":
                 walked[same] = {**first, "keys": keys}
             elif keys:
-                walk = costs.travel(Spot(*first["at"]), o["spot"]) if o["spot"] else 0
-                by[ways[o["way"]].cost, o["level"]].append({**o, "steps": max(1, keys - walk)})
+                by[ways[o["way"]].cost, o["level"]].append({**o, "steps": max(1, keys - first["walk"])})
     rows: dict[str, dict] = defaultdict(dict)
     for (key, level), os_ in sorted(by.items()):
         band = bands[costs._band(level)]

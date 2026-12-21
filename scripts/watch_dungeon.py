@@ -19,7 +19,10 @@ start no fight; then as the trial says. Nothing is saved. With no
 window. Esc closes the window.
 
 ``--raids 0-19`` plays no trial: it measures a short raid for the cost
-table, a seed each.
+table, a seed each. ``--rods 0-9`` measures the trips to the rods of Fire,
+Force and the Snake and back (``depths_trials.py``), the whole of Autoplay 2.0
+playing, one visit each (``--on``: till it has the Mark); ``--kings`` with it those to the Mark of Kings; ``--trace`` says what
+each did. ``--drinks 0-9``: visits to a fountain, for the table.
 """
 from __future__ import annotations
 
@@ -29,7 +32,7 @@ import random
 import statistics
 import sys
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -61,6 +64,7 @@ from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.screens.dungeon_screen import DungeonScreen  # noqa: E402
 from py_exodus.ui.text_log import shared_history  # noqa: E402
 
+import depths_trials  # noqa: E402
 from dungeon_trials import ENDED, NONE, ONCE, PERINIAN, REAL, THROWN, TOO_HURT, TRIALS, WITH_FIGHTS, Trial, said  # noqa: E402
 
 #: A roll that starts a fight on any level (DungeonState._encounter_roll).
@@ -324,6 +328,20 @@ def raids(seeds: Sequence[int], assets: AssetManager, shown: watch_hands.Shown) 
     return f"medians of {len(rows)}: " + ", ".join(f"{k} {statistics.median(r[k] for r in rows):.0f}" for k in rows[0])
 
 
+def rods(args: argparse.Namespace, assets: AssetManager, shown: watch_hands.Shown) -> None:
+    """The trips to the rods and back: a line a seed, then a rod's medians."""
+    every = []
+    for rod in depths_trials.KINGS if args.kings else depths_trials.rods(args.level):
+        if args.mark in (None, rod.mark):
+            trips = []
+            for seed in args.rods:
+                trips.append(depths_trials.play(rod, seed, assets, shown, Dice, args.on))
+                print("\n".join([depths_trials.line(trips[-1]), *(trips[-1].log if args.trace else ())]), flush=True)
+            every += trips
+            print(depths_trials.summary(trips), flush=True)
+    print(f"All: {depths_trials.summary(every)}")
+
+
 def line(r: Result) -> str:
     how = "as its row says" if not r.wrong else "NOT as its row says: " + "; ".join(r.wrong)
     return f"{r.n:>2}  {r.does or '-':15} {r.start}\n      {r.got}: {how} ({r.keys} keys, {r.secs:.1f} s)"
@@ -334,6 +352,13 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--trial", type=watch_hands._seeds, default=range(1, 25), help="7, or 1-23 (all 24)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--raids", type=watch_hands._seeds, metavar="SEEDS", help="instead: short raids, 0-19, measured")
+    ap.add_argument("--drinks", type=watch_hands._seeds, metavar="SEEDS", help="instead: visits to a fountain, measured")
+    ap.add_argument("--rods", type=watch_hands._seeds, metavar="SEEDS", help="instead: trips to the rods, 0-9, measured")
+    ap.add_argument("--mark", help="with --rods: this one only (fire, force, snake)")
+    ap.add_argument("--level", type=int, default=tree.load().depths_level, help="with --rods: the party's level")
+    ap.add_argument("--kings", action="store_true", help="with --rods: the Mark of Kings instead, at its level")
+    ap.add_argument("--on", action="store_true", help="with --rods: till it is out with the Mark, not one visit")
+    ap.add_argument("--trace", action="store_true", help="with --rods: each errand and fight")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--delay", type=float, default=0.08, help="seconds between keys in the window")
     return ap.parse_args(given)
@@ -350,6 +375,13 @@ def main() -> None:
     shown = (lambda sm, pressed: None) if args.headless else watch_hands.window(args.delay)
     if args.raids:
         print(raids(args.raids, assets, shown))
+        return
+    if args.drinks:
+        beyond = [n for seed in args.drinks for n in depths_trials.drinks(Day(seed, assets, shown), REAL)]
+        print(f"a fountain's visit, beyond the walk in: median {statistics.median(beyond):.0f} of {len(beyond)}: {sorted(beyond)}")
+    if args.rods:
+        rods(args, assets, shown)
+    if args.rods or args.drinks:
         return
     results = []
     for result in the_day(args.trial, args.seed, assets, shown):

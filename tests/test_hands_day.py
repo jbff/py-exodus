@@ -15,6 +15,7 @@ from py_exodus.hands import hands, jobs
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
+from py_exodus.quest import costs
 from tests.play_driver import PlaySession
 from tests.test_hands_bribe import DOORWAY, bribe, shut_in
 from tests.test_hands_lord_british import new_game, run, trouble
@@ -259,3 +260,15 @@ def test_the_dungeon_day_is_the_seeds(assets):
         raid.play(day)
     first, again = ([(g.ends, [(s.x, s.y, s.level) for s in g.sights], g.fights) for g in day.games] for day in days)
     assert first == again and first[0][2] > 0
+
+
+@pytest.mark.parametrize("mark, seed", (("fire", 7), ("force", 9)))
+def test_autoplay_2_fetches_a_mark_from_the_depths(assets, mark, seed):
+    """The planner and the hands together, level 9, one visit to level 8 and
+    back, on seeds whose dice start no fight: the way in is the way in the
+    planner counts, and the touch takes what the cost table has."""
+    trials = dungeon.depths_trials
+    rod = next(rod for rod in trials.rods(9) if rod.mark == mark)
+    trip = trials.play(rod, seed, assets, lambda sm, pressed: None, dungeon.Dice)
+    assert (trip.end, trip.fights, trip.dead) == ("out with the Mark", [], [])
+    assert 0 < trip.beyond <= costs.load().do("mark", 9)

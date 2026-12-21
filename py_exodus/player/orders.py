@@ -17,12 +17,11 @@ from py_exodus.quest.tree import NOWHERE, Tree, Way
 CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys()
 # Nothing sets the signal shut_in in a real game yet (player/view.py): its
 # ways are closed.
-#: Ways the hands could carry out, closed until their stage: of the rods,
-#: stage 4 goes to the rod of Kings only. The stage of the depths (the
-#: Marks of Fire, Force and the Snake) opens these. The ways to capture a
-#: ship, and to a healer by one, are closed in the tree itself, for the
-#: paper game too (its "nowhere").
-LATER = frozenset({"touch_fire", "touch_force", "touch_snake"})
+#: Ways the hands could carry out, closed until the round that opens them:
+#: the rod of the Snake is on an isle, and waits for the ship. The ways to
+#: capture a ship, and to a healer by one, are closed in the tree itself, for
+#: the paper game too (its "nowhere").
+LATER = frozenset({"touch_snake"})
 
 
 def order_for(errand: Errand, way: Way, tree: Tree) -> Order:

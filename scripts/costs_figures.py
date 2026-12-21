@@ -22,7 +22,7 @@ ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200,
     "explore_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
-    "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "mark": 600,
+    "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400,
     "fight": 12,
 }
 #: The rests: their length, and so what they heal, is the game's (quest/tree
@@ -30,7 +30,7 @@ ESTIMATES = {
 #: outcome (what may happen meanwhile), and no steps.
 RESTS = ("rest", "rest_heal", "rest_heal_town", "rest_town")
 ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items()}  # as Autoplay 2.0 makes them
-ESTIMATES |= {key: ESTIMATES[other] for key, other in costs_below.LIKE.items()}
+ESTIMATES |= {key: row["steps"] for key, row in costs_below.GUESS.items()}
 #: A chest in sight: the walk to it, at most half the screen across, and the
 #: spell or the G.
 _CHEST_WALK = VIEWPORT_TILES // 2
@@ -161,17 +161,22 @@ NOTE = (
     "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
     "a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk "
     "there from the start, so a ship or a moongate. travel: the steps added "
-    "for a place by sea and for each dungeon level. from: ap2 marks the hunt "
+    "for a place by sea and, where the way below ground is not known (on paper, or in "
+    "a dungeon not yet seen), for each dungeon level; where it is, the planner counts "
+    "the hands' own way in place of that. from: ap2 marks the hunt "
     "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
-    "(HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig and ap2 trials "
-    "mark the trips below ground as Autoplay 2.0 makes them (the Mark of Kings, "
+    "(HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig, ap2 rods and ap2 trials "
+    "mark the trips below ground as Autoplay 2.0 makes them (the Marks, "
     "the short raid, lighting a torch, a fountain, leaving), measured in band "
     "5-9 in its real games, with the dungeon day's party, or in the day's "
     "trials, and a guess from there in the other bands (scripts/costs_below.py); "
     "what such a row brings is marked in risk, with how many outings it is from. "
     "mark is the trips to the rods of the depths, mark_kings the one to the rod of "
-    "Kings. Nobody has measured explore_depths, the levels below a dungeon's top: it "
-    "takes mark's figures, a guess in every band. ship: of 1000 outings, how many leave a ship the party can "
+    "Kings: the steps they take beyond the way in, which is counted apart, as a "
+    "fountain's are. A raid's and an exploration's are the whole visit's. Nobody has "
+    "measured explore_depths, the levels below a dungeon's top: it has the old autoplay's "
+    "whole trips to the rods of the depths, a guess in every band. "
+    "ship: of 1000 outings, how many leave a ship the party can "
     "walk to and board: a hunt's from the 122 pirates fought in 48 real games of Autoplay 2.0, with ships saying how many "
     "fights that is by band (at levels 1-4 measured, with a guess in it: that a hunt's turns bring as "
     "many pirates as any others; past them the same rate, a guess); a capture's a guess (scripts/costs_ships.py)."
