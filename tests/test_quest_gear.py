@@ -102,7 +102,7 @@ def test_kitted_is_when_the_hands_have_nothing_to_do():
     r, met = random.Random(1), 0
     for _ in range(4000):
         p = _random_party(r)
-        members = tuple(_member(c, {}) for c in p.members)
+        members = tuple(_member(c, {}, {}) for c in p.members)
         sight = SimpleNamespace(members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})
         done = ready(Order("ready", "kitted", AT), sight, None) == Done()
         assert view_of(p, AT).kitted == done, members
@@ -181,6 +181,6 @@ def test_the_paper_party_readies_and_hands_on_as_the_hands_do():
         for smith in SMITH_KINDS:
             equip(living, smith, settled(ranked(smith), holders(living, smith)))
         assert view_of(p, AT).kitted
-        members = tuple(_member(c, {}) for c in p.members)
+        members = tuple(_member(c, {}, {}) for c in p.members)
         sight = SimpleNamespace(members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})
         assert ready(Order("ready", "kitted", AT), sight, None) == Done()
