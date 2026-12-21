@@ -178,18 +178,18 @@ def _ground_of(
 ) -> _Ground:
     """Worked out once for ``land``, the map as it is known. A map that does
     not go round has the squares just past its edge too."""
-    steps, away, doors = {}, set(), set()
-    for at in _beside(chart.wraps(map_id), craft):
-        if chart.takes_away(map_id, *at):
-            away.add(at)
-            if not (0 <= at[0] < SIZE and 0 <= at[1] < SIZE) or at in chart.exits(map_id):
-                steps[at] = 1  # out of the town, or by the way the game's data names
-                continue
-        if chart.locked(map_id, *at):
-            doors.add(at)
-        elif chart.open_to(map_id, *at, craft, marks):
-            steps[at] = _WARY if chart.ground(map_id, *at).burns and "fire" not in marks else 1
-    return _Ground(steps, away, doors)
+    squares = [((i % SIZE, i // SIZE), name) for i, name in enumerate(land) if name]
+    kinds = {name: at for at, name in squares}  # one of each: the ground is alike wherever a tile is
+    tolls = {
+        name: _WARY if chart.ground(map_id, *at).burns and "fire" not in marks else 1
+        for name, at in kinds.items() if chart.open_to(map_id, *at, craft, marks)
+    }  # fmt: skip
+    locked = {name for name, at in kinds.items() if chart.locked(map_id, *at)}
+    steps = {at: tolls[name] for at, name in squares if name in tolls}
+    away = {at for at in _beside(chart.wraps(map_id), craft) if chart.takes_away(map_id, *at)}
+    # Out of the town, or by the way the game's data names.
+    out = (at for at in away if not (0 <= at[0] < SIZE and 0 <= at[1] < SIZE) or at in chart.exits(map_id))
+    return _Ground(steps | dict.fromkeys(out, 1), away, {at for at, name in squares if name in locked})
 
 
 @cache
