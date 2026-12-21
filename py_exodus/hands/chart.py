@@ -3,12 +3,14 @@ stays put is on it, so no people, monsters, dropped chests or moongates.
 """
 from __future__ import annotations
 
+from collections.abc import Set
 from typing import Any
 
 from py_exodus.assets import AssetManager, TileDef
-from py_exodus.constants import SIZE, SOSARIA, Transport
+from py_exodus.constants import EVOCARE_ROWS, SIZE, SOSARIA, Transport
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.levels import Levels
+from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH
 from py_exodus.world.chests import floor_tile
 from py_exodus.world.loader import MapLoader
 from py_exodus.world.map import GameMap
@@ -124,10 +126,23 @@ class Chart:
         """The square's own name on a map that goes round."""
         return (x % SIZE, y % SIZE) if self.wraps(map_id) else (x, y)
 
-    def open_to(self, map_id: int, x: int, y: int, craft: Transport) -> bool:
-        """Known, and the game would let the party onto it."""
+    def open_to(self, map_id: int, x: int, y: int, craft: Transport, marks: Set[str] = frozenset()) -> bool:
+        """Known, and the game would let the party onto it: a force field
+        with the Mark of Force among its ``marks`` (Sight.marks)."""
         ground = self.ground(map_id, x, y)
-        return ground is not None and lets_in(ground, craft)
+        if ground is None:
+            return False
+        return craft == Transport.FOOT and ground.rule == "energy" and "force" in marks or lets_in(ground, craft)
+
+    def yells(self, map_id: int) -> dict[Square, Square]:
+        """By each square beside the Great Earth Serpent, where a yell there
+        carries the party: past it (OverworldScreen._yell)."""
+        beside = {self._assets.tile_defs[SNAKE_NORTH].name: -1, self._assets.tile_defs[SNAKE_SOUTH].name: 1}
+        found = {}
+        for x, y, side in ((i % SIZE, i // SIZE, beside[n]) for i, n in enumerate(self._lands.get(map_id, ())) if n in beside):
+            start = self.on_map(map_id, x, y + side)
+            found[start] = self.on_map(map_id, x, start[1] - side * EVOCARE_ROWS)
+        return found
 
     def locked(self, map_id: int, x: int, y: int) -> bool:
         ground = self.ground(map_id, x, y)

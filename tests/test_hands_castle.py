@@ -1,0 +1,282 @@
+"""The end of the game: past the serpent, into the Castle of Death, and the
+four Cards into its machine (py_exodus/hands/castle_jobs.py, go.py, route.py),
+in the real game."""
+import pytest
+
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import SOSARIA, Direction, Status, Transport
+from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
+from py_exodus.entities.gear import ArmorType, WeaponType
+from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.chart import Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.go import Go
+from py_exodus.hands.order import Order
+from py_exodus.hands.route import find, price
+from py_exodus.player.view import view
+from py_exodus.quest.book import Book
+from py_exodus.quest.fill import everything
+from py_exodus.quest.view import Spot, Test, measure
+from py_exodus.screens.town import TownScreen
+from tests.quest_helpers import gate
+from tests.test_hands_go import assets, full, play, walk  # noqa: F401
+from tests.test_hands_lord_british import run
+from tests.test_hands_shops import ordered
+
+CASTLE = MAP_NAME_TO_ID["EXODUS"]
+DOOR = gate("EXODUS")
+SPOT = Spot(SOSARIA, *DOOR)
+NORTH, SOUTH = (10, 56), (10, 59)  # beside the serpent
+SEA = (10, 62)  # south of it
+INSIDE = (32, 62)  # where E leaves the party
+PANELS = [(30, 12), (31, 12), (32, 12), (33, 12)]
+YELL = ["y", "{}", *"evocare", "return"]
+ALL = frozenset(("force", "fire", "snake"))
+
+
+@pytest.fixture
+def ready(play):  # noqa: F811
+    """Everything the way wants, but for what a test takes away."""
+    for m in play.party.members:
+        c = m.character
+        c.marks, c.cards = [1] * 4, [1] * 4
+        c.weapon, c.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
+        c.max_hp = m.hp = 2000
+        m.food = 500
+    play.party.wind_direction = Direction.EAST
+    play.screen.whirlpool.x, play.screen.whirlpool.y = 40, 10
+    return play
+
+
+@pytest.fixture
+def calm(monkeypatch):
+    """No ball falls in the Castle."""
+    monkeypatch.setattr(TownScreen, "_exodus_castle_ball", lambda self: None)
+
+
+def aboard(play, at):  # noqa: F811
+    play.party.transport, play.party.dynamic_objects = Transport.SHIP, []
+    play.party.x, play.party.y = at
+
+
+def inside(play, at=INSIDE):  # noqa: F811
+    """In the Castle, with nobody else there."""
+    screen = TownScreen(party=play.party, map_id=CASTLE, asset_mgr=play.asset_mgr, start_x=at[0], start_y=at[1])
+    screen.game_map.npcs = []
+    play.sm.push_screen(screen)
+    return screen
+
+
+def kill(play, i):  # noqa: F811
+    play.party.members[i].status, play.party.members[i].hp = Status.DEAD, 0
+
+
+def unmark(play, i, mark):  # noqa: F811
+    play.party.members[i].character.marks[MARK_SLOTS.index(mark)] = 0
+
+
+def sail(play, chart, goal):  # noqa: F811
+    return walk(play, Go([goal], SOSARIA), chart)
+
+
+# --- which Marks work ------------------------------------------------------------
+
+
+def test_all_marks_work_when_all_have_them(ready):
+    assert look(ready.sm).marks == ALL
+
+
+@pytest.mark.parametrize("mark, dead, works", [
+    ("force", False, False), ("force", True, False),  # the dead count
+    ("fire", False, False), ("fire", True, True),
+    ("snake", False, True), ("snake", True, True),
+])  # fmt: skip
+def test_a_mark_one_member_lacks(ready, mark, dead, works):
+    unmark(ready, 1, mark)
+    if dead:
+        kill(ready, 1)
+    assert (mark in look(ready.sm).marks) == works
+
+
+# --- the field and the lava --------------------------------------------------------
+
+
+def test_a_field_is_open_ground_with_the_mark(full):  # noqa: F811
+    field = _tiles(full, "energy_field")[0]
+    assert not full.open_to(CASTLE, *field, Transport.FOOT)
+    assert full.open_to(CASTLE, *field, Transport.FOOT, {"force"})
+    assert not full.open_to(CASTLE, *field, Transport.HORSE, {"force"})
+
+
+def test_lava_is_a_plain_step_with_the_mark(full):  # noqa: F811
+    x, y = next((x, y) for x, y in _tiles(full, "lava") if full.tile(CASTLE, x + 1, y) == "lava")
+    burnt, safe = (find(full, CASTLE, (x, y), [(x + 1, y)], marks=marks) for marks in (frozenset(), {"fire"}))
+    assert (burnt.steps, safe.steps) == (10, 1)
+    assert price(full, CASTLE, safe.squares, marks={"fire"}) == 1
+
+
+def test_the_machine_is_reached_only_with_the_mark_of_force(full):  # noqa: F811
+    keys = 9
+    assert find(full, CASTLE, INSIDE, PANELS, keys=keys) is None
+    assert find(full, CASTLE, INSIDE, PANELS, marks=ALL).steps < 100
+
+
+def _tiles(chart, name):
+    return [(i % 64, i // 64) for i, n in enumerate(chart.land(CASTLE)) if n == name]
+
+
+# --- the yell --------------------------------------------------------------------
+
+
+def test_where_a_yell_carries_the_party(full):  # noqa: F811
+    assert full.yells(SOSARIA) == {NORTH: SOUTH, SOUTH: NORTH}
+    assert full.yells(CASTLE) == {}
+    assert {(s.x, s.y) for s in everything().spots("serpent")} == {NORTH, SOUTH}
+
+
+@pytest.mark.parametrize("start, goal", [(SEA, (10, 55)), ((10, 55), SEA)])
+def test_the_yell_both_ways(ready, full, start, goal):  # noqa: F811
+    aboard(ready, start)
+    end, keys, squares = sail(ready, full, goal)
+    assert end == Done() and keys.count("y") == 1
+    at = keys.index("y")
+    assert keys[at : at + len(YELL)] == [k.format(1) for k in YELL]
+    assert {NORTH, SOUTH} <= set(squares)
+
+
+def test_a_calm_does_not_stop_the_yell(ready, full):  # noqa: F811
+    aboard(ready, SOUTH)
+    ready.party.wind_direction = None
+    assert sail(ready, full, NORTH)[:2] == (Done(), [k.format(1) for k in YELL])
+
+
+def test_the_living_bearer_yells(ready, full):  # noqa: F811
+    aboard(ready, SOUTH)
+    kill(ready, 0)
+    unmark(ready, 1, "snake")
+    assert sail(ready, full, NORTH)[:2] == (Done(), [k.format(3) for k in YELL])
+
+
+def test_no_yell_with_the_snakes_bearer_dead(ready, full):  # noqa: F811
+    for i in (0, 1, 3):
+        unmark(ready, i, "snake")
+    aboard(ready, SEA)
+    kill(ready, 2)
+    assert sail(ready, full, (10, 55))[:2] == (Failed("no way"), [])
+
+
+def test_the_bearer_dies_on_the_way(ready, full):  # noqa: F811
+    for i in (0, 1, 3):
+        unmark(ready, i, "snake")
+    aboard(ready, SEA)
+
+    def dies(turn):
+        if (ready.party.x, ready.party.y) == SOUTH:
+            kill(ready, 2)
+
+    end, keys, _ = walk(ready, Go([(10, 55)], SOSARIA), full, dies)
+    assert end == Failed("no way") and "y" not in keys
+
+
+def test_the_yell_is_no_moongate(ready):
+    """The party goes three rows in a turn, and learns of no site by it."""
+    aboard(ready, SOUTH)
+    hands = ordered(Chart.full(ready.asset_mgr), Order("set_out", "at_castle", SPOT))
+    hands._book = book = Book()
+    run(ready, hands, upto=len(YELL) + 1)
+    assert ready.party.y < SOUTH[1] and book.gates() == {}
+
+
+# --- into the Castle ----------------------------------------------------------------
+
+
+def test_set_out_ends_inside(ready, full):  # noqa: F811
+    aboard(ready, SEA)
+    book = everything()
+    hands = ordered(full, Order("set_out", "at_castle", SPOT))
+    assert run(ready, hands)[0] == Done()
+    sight = look(ready.sm)
+    assert (sight.map_id, sight.x, sight.y) == (CASTLE, *INSIDE)
+    assert measure(view(sight, ready.party, full, book=book), Test("done:at_castle"))
+
+
+def test_outside_nothing_is_done(ready, full):  # noqa: F811
+    v = view(look(ready.sm), ready.party, full, book=everything())
+    assert not measure(v, Test("done:at_castle")) and not measure(v, Test("done:win"))
+
+
+# --- the Cards ------------------------------------------------------------------------
+
+
+def cards(full):  # noqa: F811
+    return ordered(full, Order("enter_castle", "win", SPOT))
+
+
+def inserted(keys):
+    """Who put in which Card: the two answers after each "insert"."""
+    typed = "".join(k if len(k) == 1 else "|" for k in keys)
+    return [part[:2] for part in typed.split("oinsert|")[1:]]
+
+
+def test_the_cards_go_in_in_the_machines_order(ready, full, calm):  # noqa: F811
+    inside(ready)
+    end, keys = run(ready, cards(full))
+    assert inserted(keys) == ["1l", "1s", "1m", "1d"]
+    assert end == Failed("over") and ready.party.exodus_defeated
+    assert all(m.hp == 2000 for m in ready.party.members)  # none at a wrong panel; no field, no lava
+    v = view(look(ready.sm), ready.party, full, book=everything())
+    assert measure(v, Test("done:win"))
+
+
+def test_the_first_panel_not_done(ready, full, calm):  # noqa: F811
+    screen = inside(ready, PANELS[1])
+    ready.party.exodus_cards_status = 0x1
+    screen.game_map.set_tile(30, 11, ready.asset_mgr.get_tile_by_name("floor"))
+    assert inserted(run(ready, cards(full))[1]) == ["1s", "1m", "1d"]
+
+
+def test_a_dead_holder_leaves_it_to_a_living_one(ready, full, calm):  # noqa: F811
+    inside(ready, PANELS[0])
+    kill(ready, 0)
+    ready.party.members[1].character.cards[CARD_SLOTS.index("sol")] = 0
+    assert inserted(run(ready, cards(full))[1]) == ["2l", "3s", "2m", "2d"]
+    assert ready.party.exodus_defeated
+
+
+def test_a_card_only_the_dead_hold(ready, full, calm):  # noqa: F811
+    inside(ready, PANELS[0])
+    for m in ready.party.members[1:]:
+        m.character.cards[CARD_SLOTS.index("love")] = 0
+    kill(ready, 0)
+    assert run(ready, cards(full)) == (Failed("nobody living"), [])
+
+
+def test_the_ball_does_not_stop_the_walk(ready, full, monkeypatch):  # noqa: F811
+    """It hits at every turn, and kills one: the party goes on."""
+    monkeypatch.setattr("py_exodus.world.chests.c64_bomb_damage", lambda *a, **how: 10)
+    real = TownScreen._exodus_castle_ball
+
+    def hits(self):
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr("py_exodus.screens.town.random.randint", lambda a, b: 5)
+            real(self)
+
+    monkeypatch.setattr(TownScreen, "_exodus_castle_ball", hits)
+    ready.party.members[0].hp = 25
+    inside(ready)
+    end, keys = run(ready, cards(full))
+    assert end == Failed("over") and ready.party.exodus_defeated
+    assert ready.party.members[0].is_disabled() and "space" not in keys
+    assert inserted(keys) == ["2l", "2s", "2m", "2d"]
+
+
+def test_from_the_sea_to_the_win(ready, full, calm):  # noqa: F811
+    """With the Castle's own monsters, on parties no blow can kill."""
+    aboard(ready, SEA)
+
+    def whole(n):
+        for m in ready.party.members:
+            m.character.max_hp = m.hp = 9999
+
+    assert run(ready, cards(full), whole)[0] == Failed("over")
+    assert ready.party.exodus_defeated

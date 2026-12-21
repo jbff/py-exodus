@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import VIEWPORT_TILES, ArmorType, Spell, WeaponType
-from py_exodus.entities.character import MARK_SLOTS
+from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import headwind, objects_on
 from py_exodus.entities.upkeep import STATUS_WORDS
@@ -91,6 +91,7 @@ class Member:
     #: class, from Ztats and the manual (world/chests.disarm_factor).
     disarm: int
     marks: frozenset[str]  # as Ztats shows them: "kings"
+    cards: frozenset[str]  # the same: "love"
 
 
 @dataclass(frozen=True)
@@ -145,6 +146,16 @@ class Sight:
     def living(self) -> dict[int, Member]:
         """By their number in the party."""
         return {i: m for i, m in enumerate(self.members, 1) if m.alive}
+
+    @property
+    def marks(self) -> frozenset[str]:
+        """Those that work for the party as it is: Force, for its fields, when
+        every member has it, the dead too; Fire, for its lava, when every
+        living one has; the Snake's when one of the living has, who yells."""
+        living = [m.marks for m in self.living.values()]
+        works = {"force": all("force" in m.marks for m in self.members), "fire": all("fire" in m for m in living),
+                 "snake": any("snake" in m for m in living)}  # fmt: skip
+        return frozenset(mark for mark, does in works.items() if living and does)
 
 
 def look(sm: Any, heard: int | None = None) -> Sight:
@@ -337,4 +348,5 @@ def _member(m: Any) -> Member:
         prayers="".join(s.code.lower() for s in Spell if s.spell_type == "cleric" and s.can_cast(m.profession)),
         disarm=disarm_factor(m),
         marks=frozenset(name for name, has in zip(MARK_SLOTS, m.marks) if has),
+        cards=frozenset(name for name, has in zip(CARD_SLOTS, m.cards) if has),
     )

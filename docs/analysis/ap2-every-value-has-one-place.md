@@ -61,6 +61,9 @@
 | A stat's most | `constants.STAT_MOST` | world/shrine, autoplay/policy, quest/from_game |
 | Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, quest/sim |
 | The stats autoplay buys at shrines | `entities/stat_targets.MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | autoplay/policy, quest/from_game |
+| How far a yell carries the party past the Great Earth Serpent | `constants.EVOCARE_ROWS` | screens/overworld, screens/town, hands/chart (`yells`), scripts/watch_castle |
+| The Castle's machine: the Cards' order, their panels and letters | `screens/final.CARD_PANELS`, `PANEL_Y`, `CARD_LETTER_TO_NAME` | screens/final, hands/castle_jobs |
+| Which Marks work for the party as it is (all have Force, the living Fire, one living the Snake's) | `hands/eyes.Sight.marks` | hands/go, hands/gates (`way_over`), and through them hands/route |
 | Sosaria's map id; the size of Sosaria, a town and a castle | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay |
 | Where a new party stands on Sosaria | `constants.START` | entities/party (its default square), examples/monster_heat, tests/test_grounds, scripts/quest_costs (`gates`: what is walked to from the start) |
 | The squares on screen | `constants.VIEWPORT_TILES` | hands/eyes |

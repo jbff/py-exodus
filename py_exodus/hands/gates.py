@@ -46,7 +46,7 @@ def note(sight: Sight, book: Book, was: Sight | None = None) -> None:
         book.add_gate(trammel, Spot(SOSARIA, *at))
     if was is not None and (was.place, was.map_id) == ("surface", SOSARIA) and sight.turn - was.turn <= 1:
         gone = max(min(abs(a - b), SIZE - abs(a - b)) for a, b in ((sight.x, was.x), (sight.y, was.y)))
-        if gone > 1:  # nothing else takes a party further than a step
+        if gone > 1 and sight.craft != Transport.SHIP:  # but for the yell past the serpent, aboard, nothing else does
             book.add_gate(felucca, Spot(SOSARIA, sight.x, sight.y))
 
 
@@ -110,7 +110,7 @@ def way_over(
     chart)``, worked out once for all the walks from where the party stands."""
 
     def look(start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None) -> Route | None:
-        return find(chart, SOSARIA, start, goals, craft=sight.craft, blocked=off, fire=fire, ships=ships)
+        return find(chart, SOSARIA, start, goals, craft=sight.craft, blocked=off, fire=fire, ships=ships, marks=sight.marks)
 
     aboard, phase = sight.craft == Transport.SHIP, moons.celestial(*sight.moons)
     return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
