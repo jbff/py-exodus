@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
+from py_exodus.hands import sea
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
@@ -11,14 +12,16 @@ from py_exodus.hands.go import Go
 from py_exodus.hands.jobs import JOBS, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Next, Order, Walk
+from py_exodus.quest.book import Book
 
 
 class Hands:
     """They carry out one order at a time. The game's time must be let run
     between the steps."""
 
-    def __init__(self, chart: Chart) -> None:
+    def __init__(self, chart: Chart, book: Book | None = None) -> None:
         self._chart = chart
+        self._book = book or Book()
         self._order: Order | None = None
         self._end: Done | Failed = Done()  # of the last order
         #: The game's switches that were turned on: whose, which, and how each was found.
@@ -135,6 +138,7 @@ class Hands:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
+        self._go.ships = {(s.x, s.y) for s in self._book.ships(part.map_id)}
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
@@ -145,3 +149,4 @@ class Hands:
             self._chart.enter(sight.map_id)
             self._map_id = sight.map_id
         self._chart.note(sight, self._key)
+        sea.note(sight, self._book)
