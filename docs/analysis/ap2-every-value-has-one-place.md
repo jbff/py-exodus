@@ -62,6 +62,7 @@
 | Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, quest/sim |
 | The stats autoplay buys at shrines | `entities/stat_targets.MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | autoplay/policy, entities/stat_targets |
 | Whether the cure is still to be learnt: nobody has ALCORT's magic, and somebody will once their stats are bought | `entities/stat_targets.cure_to_come` | quest/from_game (`View.done`, "cure_learnt": the tree's need of that name) |
+| The points that bring the cure the soonest: whose, and of which stats | `entities/stat_targets.cure_points` | hands/eyes (Member.cure), and through it hands/ambrosia_jobs (the trip for the cure), quest/sim (`_cures`) |
 | Who buys which stat, how far, how much they are short, and the order the shrines are visited in | `entities/stat_targets.targets`, `stats_short`, `BUYING_ORDER` | quest/from_game, quest/sim, hands/eyes, hands/ambrosia_jobs |
 | How far a yell carries the party past the Great Earth Serpent | `constants.EVOCARE_ROWS` | screens/overworld, screens/town, hands/chart (`yells`), scripts/watch_castle |
 | The Castle's machine: the Cards' order, their panels and letters | `screens/final.CARD_PANELS`, `PANEL_Y`, `CARD_LETTER_TO_NAME` | screens/final, hands/castle_jobs |

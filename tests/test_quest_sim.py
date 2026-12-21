@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from py_exodus.autoplay import discovery
-from py_exodus.constants import ArmorType, Profession, Status, WeaponType
+from py_exodus.constants import ArmorType, Profession, Race, Status, WeaponType
 from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices, piece_prices, rations_eaten, spare_for_each
 from py_exodus.quest import fill, sim, tree
@@ -233,6 +233,22 @@ def test_a_trip_for_stats_buys_in_order_and_brings_the_cards_of_the_shrines_it_v
     v = g.view()
     assert v.cards == {"death"}
     assert before - sum(m.stats_short for m in v.members) == (4900 - v.gold) // sim.POINT > 0
+
+
+def test_the_trip_for_the_cure_buys_it_first(monkeypatch):
+    """As the hands do: an Elf Druid's Intelligence before the Wizard's."""
+    monkeypatch.setattr(sim.Game, "_fails", lambda self, what: False)
+
+    def bought(need):
+        g = sim.Game(1, False)
+        g.ship, g.party.gold, g.party.keys = True, 4500, 8
+        druid, wizard = g.party.members[2:]
+        druid.profession, druid.race, druid.wisdom, druid.intelligence = Profession.DRUID, Race.ELF, 10, 10
+        before = druid.intelligence, wizard.intelligence
+        assert finish(g.outing(errand("ambrosia_stats", need, Spot(SOSARIA, 47, 17))), g) == "done"
+        return druid.intelligence - before[0], wizard.intelligence - before[1]
+
+    assert bought("cure_learnt") == (45, 0) and bought("stats") == (0, 45)
 
 
 def test_an_outing_by_sea_fails_without_a_ship():

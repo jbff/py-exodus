@@ -52,7 +52,7 @@ from py_exodus.entities.party import (
     Party,
     mana_a_tick,
 )
-from py_exodus.entities.stat_targets import BUYING_ORDER
+from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
 from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
 from py_exodus.quest import costs, fill, tree
@@ -935,7 +935,7 @@ class Game:
         if self._fails("ambrosia"):
             yield from self._road(50)
             return False
-        stats = not e.need.startswith("card:")
+        stats, cure = not e.need.startswith("card:"), e.need == "cure_learnt"
         gives = self.party.gold // POINT if stats else 0
         visited: list[str] = []
         worked = self._work("ambrosia")
@@ -948,7 +948,7 @@ class Game:
             steps = next(worked, None)
             if steps:
                 yield steps
-            card = self._next_shrine(visited, stats)
+            card = self._next_shrine(visited, stats, cure)
             if card is None:
                 found = yield from self._look_for_a_shrine(visited)
                 if found is None:
@@ -960,7 +960,7 @@ class Game:
             self.at = spot
             self._found(f"shrine:{card}", spot)
             if gives:
-                n = self._give(card, gives)
+                n = self._give(card, gives, visited, cure)
                 gives, spent = gives - n, spent + n
             for m in self._living():
                 do_search(m, spot.x, spot.y, AMBROSIA)
@@ -984,18 +984,23 @@ class Game:
         stat = self._stat(card)
         return [short.get(stat, 0) for short in stats_short(self.party.members)]
 
+    def _cures(self, card: str) -> list[int]:
+        """Of those, the points that bring the cure the soonest."""
+        return [cure.get(self._stat(card), 0) for cure in cure_points(self.party.members)]
+
     def _opens(self, visited: list[str], card: str) -> bool:
         return self.party.keys - (_doors(visited + [card]) - _doors(visited)) >= 1
 
-    def _next_shrine(self, visited: list[str], stats: bool) -> str | None:
-        """The next shrine the party knows and wants, in the buying order."""
+    def _next_shrine(self, visited: list[str], stats: bool, cure: bool) -> str | None:
+        """The next shrine the party knows and wants, in the buying order; on
+        the trip for the cure, those that bring it first."""
         cards = self.view().cards
         want = [
             c for c in CARDS
             if c not in visited and self.book.spots(f"shrine:{c}") and self._opens(visited, c)
             and (any(self._short(c)) if stats else c not in cards)
         ]  # fmt: skip
-        return min(want, key=lambda c: BUYING_ORDER.index(self._stat(c)), default=None)
+        return min(want, key=lambda c: (not (cure and any(self._cures(c))), BUYING_ORDER.index(self._stat(c))), default=None)
 
     def _look_for_a_shrine(self, visited: list[str]) -> Iterator[int]:
         """Through the unknown: it costs steps, and keys on wrong doors."""
@@ -1007,8 +1012,16 @@ class Game:
         card = self.rng.choice(unseen)
         return card if self._chance(600) and self._opens(visited, card) else None
 
-    def _give(self, card: str, points: int) -> int:
-        given = points_given(self._short(card), points)
+    def _give(self, card: str, points: int, visited: list[str], cure: bool) -> int:
+        """As hands/ambrosia_jobs ``_give``: the cure first, and nothing for
+        anybody else while it wants gold at a shrine still to come."""
+        spent = self._offer(card, points_given(self._cures(card), points)) if cure else 0
+        after = self._next_shrine(visited, True, cure)
+        if cure and after and any(self._cures(after)):
+            return spent
+        return spent + self._offer(card, points_given(self._short(card), points - spent))
+
+    def _offer(self, card: str, given: list[int]) -> int:
         for m, n in zip(self.party.members, given):
             while n:  # one digit at a time, from the purse of the one who gives
                 part = min(n, 9)
