@@ -15,8 +15,13 @@ Pubs and oracles all sell the same lines, so when the last line is heard
 every one of them is. The ``circle`` is crossed off too when somebody else
 has told what is heard there. The planner goes back to what is not crossed
 off, and pays again.
+
+The ships the party has seen lying empty are kept by map. A ship may be back
+where one was struck out, so they are no kind of spot.
 """
 from __future__ import annotations
+
+from collections.abc import Collection
 
 from py_exodus.quest.view import Spot
 
@@ -62,6 +67,7 @@ class Book:
         self.changes = 0
         self._spots: dict[str, list[Spot]] = {}
         self._crossed: dict[str, list[Spot]] = {}
+        self._ships: dict[int, list[Spot]] = {}  # by map
 
     def knows(self, *facts: str) -> bool:
         return all(f in self.facts for f in facts)
@@ -98,12 +104,28 @@ class Book:
             held.remove(spot)
         self.changes += 1
 
+    def ships(self, map_id: int) -> tuple[Spot, ...]:
+        """Where the party last saw an empty frigate on that map."""
+        return tuple(self._ships.get(map_id, ()))
+
+    def note_ships(
+        self, map_id: int, seen: Collection[tuple[int, int]], frigates: Collection[tuple[int, int]]
+    ) -> None:
+        """Of the squares in sight, ``frigates`` have one: those are held,
+        and one held on another of them is gone. It is not counted among the
+        ``changes``: at each of those the planner takes up again what failed,
+        and the party's own ship comes and goes as it is left and boarded."""
+        kept = [s for s in self._ships.get(map_id, ()) if (s.x, s.y) not in seen or (s.x, s.y) in frigates]
+        new = {Spot(map_id, *at) for at in frigates}.difference(kept)
+        self._ships[map_id] = [*kept, *sorted(new)]
+
     def to_dict(self) -> dict:
         return {
             "facts": sorted(self.facts),
             "changes": self.changes,
             "spots": {k: [list(s) for s in v] for k, v in sorted(self._spots.items()) if v},
             "crossed": {k: [list(s) for s in v] for k, v in sorted(self._crossed.items()) if v},
+            "ships": [list(s) for _, ships in sorted(self._ships.items()) for s in ships],
         }
 
     @classmethod
@@ -113,5 +135,7 @@ class Book:
         book.facts = set(d.get("facts", ()))
         book._spots = {k: [Spot(*s) for s in v] for k, v in d.get("spots", {}).items()}
         book._crossed = {k: [Spot(*s) for s in v] for k, v in d.get("crossed", {}).items()}
+        for ship in d.get("ships", ()):
+            book._ships.setdefault(ship[0], []).append(Spot(*ship))
         book.changes = d.get("changes", 0)
         return book
