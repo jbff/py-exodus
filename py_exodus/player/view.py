@@ -7,16 +7,19 @@ from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.entities import risk
+from py_exodus.hands import sea
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import opener_of, to_a_chest
 from py_exodus.hands.fire import in_reach, toll
+from py_exodus.quest.book import Book
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import DUNGEONS, SIGNALS, TOLLS, Spot, View, no_trips
 
 
 def view(
-    sight: Sight, party: Any, chart: Chart | None = None, trips: Callable[[str, Spot | None], float] = no_trips
+    sight: Sight, party: Any, chart: Chart | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
+    book: Book | None = None,
 ) -> View:  # fmt: skip
     """Where the party is comes from the picture; the rest from the party.
     The signals: ``chest``, a chest lying on Sosaria in sight with a way to
@@ -31,7 +34,8 @@ def view(
     to that chest may cost, and its trap, opened by hand by whoever the
     hands would have open it, with the bomb of the level the party is on.
     ``trips``: what a way's trip may cost, its walk over Sosaria and its
-    way below ground (trips.py)."""
+    way below ground (trips.py). ``book``: the ships the party knows of
+    (hands/sea.py)."""
     surface, below = sight.place == "surface", sight.place == "dungeon"
     route = to_a_chest(sight, chart) if (surface or below) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
@@ -50,4 +54,6 @@ def view(
             trap: risk.trap(hps, list(living).index(opener), living[opener].disarm, sight.level),
         }
     signals = frozenset(name for name, up in said.items() if up)
-    return view_of(party, Spot(sight.map_id, sight.x, sight.y, sight.level), signals, tolls=tolls, trips=trips)
+    at = Spot(sight.map_id, sight.x, sight.y, sight.level)
+    ship = chart is not None and book is not None and sea.has_ship(sight, chart, book)
+    return view_of(party, at, signals, moored=ship, tolls=tolls, trips=trips)

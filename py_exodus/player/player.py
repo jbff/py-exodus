@@ -26,6 +26,7 @@ from functools import partial
 from typing import Any
 
 from py_exodus.assets import AssetManager
+from py_exodus.hands import sea
 from py_exodus.hands.answers import STANDING, Answer, Done, Failed, Press, Wait
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import MAPS, Sight, look
@@ -73,7 +74,7 @@ class Player:
         self.book = book
         self.planner = Planner(opened(tree.load()), costs.load())
         self.chart = Chart.full(assets)
-        self.hands = Hands(self.chart)
+        self.hands = Hands(self.chart, book)
         self.trips = Trips(self.chart, self.planner.tree)
         self.choices: list[Choice] = []
         self._outs: list[_Out] = []  # those the planner still has
@@ -175,7 +176,8 @@ class Player:
         return test is not None and not measure(now, test)
 
     def _view(self, sm: Any, sight: Sight) -> View:
-        return view(sight, _party(sm), self.chart, partial(self.trips.toll, sight))
+        sea.note(sight, self.book)  # a ship in sight counts at once
+        return view(sight, _party(sm), self.chart, partial(self.trips.toll, sight), self.book)
 
     # --- saving ---
     def to_dict(self) -> dict:
