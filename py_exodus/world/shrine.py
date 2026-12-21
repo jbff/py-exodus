@@ -4,11 +4,9 @@ then "Offering*100-" a digit 0-9; the stat is set by the shrine's x position
 (x & 3: Strength, Dexterity, Intelligence, Wisdom)."""
 from __future__ import annotations
 
-from py_exodus.constants import STAT_MOST
+from py_exodus.constants import RACE_CAPS, STAT_MOST
 
 SHRINE_STATS: tuple[str, ...] = ("strength", "dexterity", "intelligence", "wisdom")
-_RACE_CAP = {"strength": "max_str", "dexterity": "max_dex",
-             "intelligence": "max_int", "wisdom": "max_wis"}
 
 MSG_WHO = "Enter shrine!"
 PROMPT_WHO = "WHO ENTERS?-"  # C64 $5992
@@ -44,7 +42,7 @@ def offer(party, member, stat: str, amount: int) -> str:
         return MSG_CHEAT
     char.adjust_gold(-cost)
     value = min(STAT_MOST, getattr(char, stat) + amount)
-    cap = getattr(char.race, _RACE_CAP[stat])
+    cap = getattr(char.race, RACE_CAPS[stat])
     value = min(value, cap)
     setattr(char, stat, value)
     return MSG_SHAZAM

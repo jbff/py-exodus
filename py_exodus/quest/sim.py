@@ -973,7 +973,7 @@ class Game:
     def _short(self, card: str) -> list[int]:
         """Points each member still wants at that shrine."""
         stat = shrine_stat(world().book.spots(f"shrine:{card}")[0].x)
-        return [stats_short(m).get(stat, 0) for m in self.party.members]
+        return [short.get(stat, 0) for short in stats_short(self.party.members)]
 
     def _opens(self, visited: list[str], card: str) -> bool:
         return self.party.keys - (_doors(visited + [card]) - _doors(visited)) >= 1

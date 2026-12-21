@@ -26,6 +26,8 @@ TOP_LEVEL = 25  # Lord British raises nobody past it
 MARK_LEVEL = 5  # nor anybody past this one who lacks the Mark of Kings
 EXP_A_LEVEL = 100  # experience each level takes
 STAT_MOST = 99  # a stat goes no higher (UltimaMisc.c:1071-1093)
+#: The most of each stat a race may have, by the name of its number in ``Race``.
+RACE_CAPS = {"strength": "max_str", "dexterity": "max_dex", "intelligence": "max_int", "wisdom": "max_wis"}
 SOSARIA = 0  # the map id of the land itself
 START = (44, 20)  # where a new party stands on Sosaria, beside Lord British's castle
 MOON_FACES = 8  # of Trammel and of Felucca each, and as many moongates (world/moons.py)

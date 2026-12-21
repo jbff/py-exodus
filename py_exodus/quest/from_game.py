@@ -5,14 +5,7 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
-from py_exodus.constants import (
-    STAT_MOST,
-    ArmorType,
-    Profession,
-    Spell,
-    Transport,
-    WeaponType,
-)
+from py_exodus.constants import ArmorType, Spell, Transport, WeaponType
 from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.entities.party import mana_a_tick
 from py_exodus.entities.gear import (
@@ -25,49 +18,15 @@ from py_exodus.entities.gear import (
     smith_prices,
     to_buy,
 )
-from py_exodus.entities.stat_targets import (
-    CASTER_DEX,
-    MELEE_DEX,
-    MELEE_STR,
-    SECOND_DEX,
-    SECOND_STR,
-)
+from py_exodus.entities.stat_targets import stats_short
 from py_exodus.quest.view import CARDS, EXOTIC_KINDS, Member, Spot, View, kept, no_trips
-
-_MELEE = (Profession.FIGHTER, Profession.BARBARIAN, Profession.PALADIN, Profession.RANGER)
-_DEX_SECOND = (Profession.THIEF, Profession.LARK)
-_HYBRIDS = (Profession.DRUID, Profession.ILLUSIONIST, Profession.ALCHEMIST)
-
-
-def _targets(profession: Profession) -> dict[str, int]:
-    """Shrine stat targets (the combat sweet spot and the casters' stat)
-    as (stat -> wanted), before the race cap."""
-    if profession in _MELEE:
-        return {"strength": MELEE_STR, "dexterity": MELEE_DEX}
-    if profession in _DEX_SECOND + _HYBRIDS:
-        return {"strength": SECOND_STR, "dexterity": SECOND_DEX}
-    if profession == Profession.CLERIC:
-        return {"strength": SECOND_STR, "dexterity": CASTER_DEX, "wisdom": STAT_MOST}
-    return {"strength": SECOND_STR, "dexterity": CASTER_DEX, "intelligence": STAT_MOST}  # Wizard
-
-
-_CAPS = {"strength": "max_str", "dexterity": "max_dex", "intelligence": "max_int", "wisdom": "max_wis"}
-
-
-def stats_short(c: Any) -> dict[str, int]:
-    """Shrine points still wanted: per stat, the target (capped by the race)
-    less what the member has. A member who is dead or in ashes wants none."""
-    if c.is_disabled():
-        return {}
-    wanted = {stat: min(want, getattr(c.race, _CAPS[stat])) for stat, want in _targets(c.profession).items()}
-    return {stat: max(0, want - int(getattr(c, stat))) for stat, want in wanted.items()}
 
 
 def _can(c: Any, spell: Spell) -> bool:
     return spell.castable_with(c.profession, int(c.max_mp))
 
 
-def _member(c: Any) -> Member:
+def _member(c: Any, short: dict[str, int]) -> Member:
     # Each Exotic readied or in the pack (the rule the game's end needs).
     exotics = (
         c.weapon == WeaponType.EXOTIC or c.weapons.get(WeaponType.EXOTIC, 0) > 0,
@@ -96,7 +55,7 @@ def _member(c: Any) -> Member:
         mp_a_turn=mana_a_tick(c.profession),
         marks=frozenset(n for n, v in zip(MARK_SLOTS, c.marks) if v),
         exotics=frozenset(name for name, has in zip(EXOTIC_KINDS, exotics) if has),
-        stats_short=sum(stats_short(c).values()),
+        stats_short=sum(short.values()),
     )
 
 
@@ -163,7 +122,7 @@ def view_of(
     there below ground (View.below). ``over``: those of a walk over Sosaria
     by moongate (View.over)."""
     members = tuple(party.members)
-    seen = tuple(_member(m) for m in members)
+    seen = tuple(map(_member, members, stats_short(members)))
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
     gear = {smith: _gear(living, smith, gold) for smith in SMITH_KINDS}
     return View(
@@ -172,7 +131,7 @@ def view_of(
         torches=int(party.torches),
         keys=int(party.keys),
         gems=int(party.gems),
-        cards=frozenset(n for n in CARDS if any(m.cards[CARD_SLOTS.index(n)] > 0 for m in members)),
+        cards=frozenset(n for n in CARDS if any(m.cards[CARD_SLOTS.index(n)] > 0 for m in living)),
         ship=moored or party.transport == Transport.SHIP,
         kitted=all(kitted for kitted, _, _ in gear.values()),
         spares=frozenset(smith for smith, (_, spare, _) in gear.items() if spare),

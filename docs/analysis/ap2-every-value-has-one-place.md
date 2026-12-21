@@ -58,9 +58,11 @@
 | The most a stack of gear or supplies holds | `constants.MOST_ITEMS` | special_commands (add_item), screens/vendor_dialog |
 | The places that are maps (where the hands give commands, and the planner is asked) | `hands/eyes.MAPS` | hands/command, player/player |
 | How long a fresh torch lasts | `constants.TORCH_TURNS` | world/dungeon, screens/dungeon_screen, quest/sim |
-| A stat's most | `constants.STAT_MOST` | world/shrine, autoplay/policy, quest/from_game |
+| A stat's most | `constants.STAT_MOST` | world/shrine, autoplay/policy, entities/stat_targets |
+| The most of each stat a race may have | `constants.Race` (max_str, max_dex, max_int, max_wis); by the stat's name: `constants.RACE_CAPS` | world/shrine, entities/stat_targets |
 | Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, quest/sim |
-| The stats autoplay buys at shrines | `entities/stat_targets.MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | autoplay/policy, quest/from_game |
+| The stats autoplay buys at shrines | `entities/stat_targets.MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | autoplay/policy, entities/stat_targets |
+| Who buys which stat, how far, how much they are short, and the order the shrines are visited in | `entities/stat_targets.targets`, `stats_short`, `BUYING_ORDER` | quest/from_game, quest/sim, hands/eyes, hands/ambrosia_jobs |
 | Sosaria's map id; the size of Sosaria, a town and a castle | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay |
 | Where a new party stands on Sosaria | `constants.START` | entities/party (its default square), examples/monster_heat, tests/test_grounds, scripts/quest_costs (`gates`: what is walked to from the start) |
 | The squares on screen | `constants.VIEWPORT_TILES` | hands/eyes |
