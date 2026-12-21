@@ -28,6 +28,7 @@ class Chart:
         self._assets = self._loader.asset_mgr
         #: By map, the tile on each square, row after row; None: not known.
         self._lands: dict[int, list[str | None]] = {}
+        self._exits: dict[int | None, tuple[Square, ...]] = {}
         self.levels = Levels(self._assets)  # the dungeons
 
     @classmethod
@@ -193,8 +194,10 @@ class Chart:
     def exits(self, map_id: int | None) -> tuple[Square, ...]:
         """The squares of the map that lead to Sosaria, by its portals. The
         game takes the party off them before it asks what the ground allows."""
-        land = self._assets.map_defs.get(map_id)
-        return () if land is None else tuple((p.x, p.y) for p in land.portals if p.dest_map_id == SOSARIA)
+        if map_id not in self._exits:  # asked for every square a route looks at
+            land = self._assets.map_defs.get(map_id)
+            self._exits[map_id] = tuple((p.x, p.y) for p in land.portals if p.dest_map_id == SOSARIA) if land else ()
+        return self._exits[map_id]
 
     # --- keeping ---------------------------------------------------------------
 

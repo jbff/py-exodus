@@ -201,6 +201,17 @@ def test_marks_are_read_in_the_games_slot_order():
         assert view_of(party, Spot(0, 1, 1)).members[0].marks == frozenset({name})
 
 
+def test_a_card_held_by_the_dead_does_not_count():
+    """Only the living can insert it."""
+    party = Party([Character(name="A"), Character(name="B")])
+    a, b = party.members
+    a.cards[0] = 1
+    a.status, a.hp = Status.DEAD, 0
+    assert view_of(party, Spot(0, 1, 1)).cards == frozenset()
+    b.cards[0] = 1
+    assert view_of(party, Spot(0, 1, 1)).cards == {"death"}
+
+
 def test_cards_are_read_in_the_games_slot_order():
     """Death, Sol, Moons, Love (cards[0..3])."""
     party = Party([Character(name="A")])
@@ -270,13 +281,11 @@ def _rested_in_the_game(ann: Character, bar: Test) -> tuple[int, int, View]:
     """Turns of rest on Sosaria the game takes (Party.age_chars) till one
     member meets ``bar``, the rations they eat meanwhile, and the member as
     the planner saw them first (quest/from_game)."""
-    from py_exodus.quest.from_game import _member
-
     party = Party()
     party.add_member(ann)
-    first = View(members=(_member(party.members[0]),))
+    first = view_of(party, Spot(0, 1, 1))
     turns = 0
-    while not measure(View(members=(_member(party.members[0]),)), bar):
+    while not measure(view_of(party, Spot(0, 1, 1)), bar):
         party.age_chars(sosaria=True)
         turns += 1
     return turns, 900 - party.members[0].food, first

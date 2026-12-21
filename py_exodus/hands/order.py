@@ -59,6 +59,7 @@ class Walk:
     trip: str = ""  # only so a walk can be another with the same goals: a new Go, new patience
     depth: int = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
     waits: bool = False  # with no way there, it takes its turns where it stands: what it is after comes to it
+    skips: tuple[str, ...] = ()  # with no way there, the job passes these over: its memory has them as "passed"
 
 
 Next = Walk | Do | Done | Failed

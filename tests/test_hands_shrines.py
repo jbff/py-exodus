@@ -1,0 +1,315 @@
+"""The visit to Ambrosia (py_exodus/hands/ambrosia_jobs.py), in the real
+game: the party is put on the map, with a frigate where one is needed."""
+import json
+
+import pytest
+
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.autoplay.batch import build_party
+from py_exodus.constants import Status, Transport
+from py_exodus.entities.character import CARD_SLOTS
+from py_exodus.entities.stat_targets import stats_short
+from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.chart import BESIDE, Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.hands import Hands
+from py_exodus.hands.order import Order
+from py_exodus.player.orders import opened
+from py_exodus.quest import tree
+from py_exodus.quest.book import Book
+from py_exodus.quest.tree import NOWHERE
+from py_exodus.screens.overworld import AMBROSIA_LANDING
+from py_exodus.special_commands import CARD_SQUARES
+from py_exodus.world.shrine import POINT, shrine_stat
+from tests.play_driver import PlaySession
+from tests.test_hands_lord_british import run
+
+AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
+SHRINES = dict(zip(CARD_SLOTS, CARD_SQUARES))
+STATS = {card: shrine_stat(x) for card, (x, _) in SHRINES.items()}
+WEST_LAKE, NORTH_BAY = (18, 56), (35, 10)  # where a pirate leaves its frigate
+WEST_SHORE, NORTH_SHORE = (18, 55), (36, 10)  # beside them
+SEARCH = ["o", *"search", "return"]
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture
+def full(assets):
+    return Chart.full(assets)
+
+
+@pytest.fixture
+def play(assets):
+    """The standard party at the landing, no gold, 8 keys, and no monster."""
+    play = PlaySession(assets).start(party=build_party())
+    screen = play.screen
+    screen.map_id = AMBROSIA
+    screen._load_world_map()
+    screen.creatures.clear()
+    screen.random_encounters_enabled = False
+    for m in play.party.members:
+        m.gold, m.food = 0, 500
+    play.party.members[0].character.keys = 8
+    return put(play, AMBROSIA_LANDING)
+
+
+def put(play, at):
+    play.party.x, play.party.y = at
+    return play
+
+
+def purses(play, *gold):
+    for m, n in zip(play.party.members, gold):
+        m.gold = n
+
+
+def visit(play, chart, need="stats", ship=None, before=lambda n: None):
+    """The job to its end, and its keys."""
+    book = Book()
+    if ship:
+        play.party.dynamic_objects.append({"tile": "frigate", "x": ship[0], "y": ship[1]})
+        book.note_ships(AMBROSIA, (), {ship})
+    hands = Hands(chart, book)
+    hands.give(Order("ambrosia", need, None))
+    return run(play, hands, before)
+
+
+def beside(chart, card):
+    x, y = SHRINES[card]
+    return next((x + dx, y + dy) for dx, dy in BESIDE if chart.open_to(AMBROSIA, x + dx, y + dy, Transport.FOOT))
+
+
+def holders(play, card):
+    return [i for i, m in enumerate(play.party.members, 1) if m.cards[CARD_SLOTS.index(card)]]
+
+
+def searches(*who):
+    return [key for i in who for key in (*SEARCH, str(i))]
+
+
+def stat(play, name):
+    return [getattr(m, name) for m in play.party.members]
+
+
+def bought_out(play, *but):
+    """Nobody is short of any stat, ``but`` those."""
+    for m, short in zip(play.party.members, stats_short(play.party.members)):
+        for name, n in short.items():
+            if name not in but:
+                setattr(m, name, getattr(m, name) + n)
+
+
+def visited(play, before=None):
+    """What notes each shrine the party stands on, in order."""
+    stood = []
+
+    def note(n):
+        at = play.party.x, play.party.y
+        card = next((c for c, square in SHRINES.items() if square == at), None)
+        if card and stood[-1:] != [card]:
+            stood.append(card)
+
+    return stood, note
+
+
+# --- the Cards ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("card", CARD_SLOTS)
+def test_every_living_member_searches(play, full, card):
+    """From the square beside each shrine; the others' Cards are held."""
+    for m in play.party.members[1:2]:
+        m.character.cards = [int(c != card) for c in CARD_SLOTS]
+    put(play, beside(full, card))
+    end, keys = visit(play, full, f"card:{card}")
+    assert end == Done() and keys[1:] == searches(1, 2, 3, 4) and holders(play, card) == [1, 2, 3, 4]
+
+
+def test_who_has_it_does_not_search_nor_do_the_dead(play, full):
+    first, second = (m.character for m in play.party.members[:2])
+    first.cards = [1, 1, 1, 0]
+    second.status, second.hp = Status.DEAD, 0
+    third = play.party.members[2].character
+    put(play, SHRINES["love"])
+    third.cards = [0, 0, 0, 1]
+    assert visit(play, full, "card:love") == (Done(), searches(1, 4))
+
+
+def test_a_card_held_by_the_dead_does_not_count(play, full):
+    """A living member searches again."""
+    for m in play.party.members[:2]:
+        m.character.cards = [1, 1, 1, 0]
+    dead = play.party.members[3].character
+    dead.cards, dead.status, dead.hp = [1, 1, 1, 1], Status.DEAD, 0
+    put(play, beside(full, "love"))
+    end, _ = visit(play, full, "card:love")
+    assert end == Done() and holders(play, "love") == [1, 2, 3, 4]
+
+
+def test_for_cards_the_nearest_first_and_no_gold_is_given(play, full):
+    """The shrine with no way, for want of a ship, is passed over."""
+    purses(play, 500, 500, 500, 500)
+    stood, note = visited(play)
+    end, _ = visit(play, full, "card:moons", before=note)
+    assert end == Done() and stood == ["love", "death"]
+    assert holders(play, "sol") == holders(play, "moons") == [] and play.party.gold == 2000
+
+
+def test_a_card_the_party_holds_is_not_gone_for(play, full):
+    play.party.members[0].character.cards = [1, 1, 1, 1]
+    assert visit(play, full, "card:love") == (Done(), [])
+
+
+# --- the stats ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("card, start, ship", [
+    ("love", AMBROSIA_LANDING, None),
+    ("death", AMBROSIA_LANDING, None),
+    ("sol", WEST_SHORE, WEST_LAKE),
+    ("moons", NORTH_SHORE, NORTH_BAY),
+])  # fmt: skip
+def test_gold_becomes_points_at_each_shrine(play, full, card, start, ship):
+    """Forty points, to whoever is furthest short first: from the landing,
+    or from the shore a ship lies by."""
+    name = STATS[card]
+    put(play, start)
+    bought_out(play, name)
+    purses(play, 1000, 1000, 1000, 1040)
+    before, short = stat(play, name), [s.get(name, 0) for s in stats_short(play.party.members)]
+    end, _ = visit(play, full, ship=ship)
+    given = [now - was for now, was in zip(stat(play, name), before)]
+    first = short.index(max(short))
+    assert end == Done() and sum(given) == 40 and given[first] == min(40, short[first])
+    assert play.party.gold == 40 and holders(play, card) == [1, 2, 3, 4]
+
+
+def test_no_offering_above_what_is_short(play, full):
+    """The game keeps the rest. Three points short, and one, with gold for
+    plenty, and one who is short of nothing."""
+    bought_out(play)
+    for m, less in zip(play.party.members, (3, 1, 0, 12)):
+        m.strength -= less
+    purses(play, 5000, 0, 0, 0)
+    put(play, SHRINES["love"])
+    end, keys = visit(play, full)
+    assert end == Done() and stat(play, "strength") == [55, 66, 55, 25] and play.party.gold == 5000 - 16 * POINT
+    assert keys == [*searches(1, 2, 3, 4), "j", "4", "e", "4", "9", "3", "escape", "j", "1", "e", "1", "3", "escape",
+                    "j", "2", "e", "2", "1", "escape"]  # fmt: skip
+
+
+def test_under_a_hundred_gold_is_no_point(play, full):
+    """250 gold in four purses is two points; what is left buys nothing."""
+    bought_out(play, "strength")
+    purses(play, 70, 60, 60, 60)
+    put(play, SHRINES["love"])
+    end, keys = visit(play, full)
+    assert end == Done() and keys[-6:] == ["j", "2", "e", "2", "2", "escape"]
+    assert play.party.gold == 50 and stat(play, "strength")[1] == 27
+
+
+def test_the_dead_buy_nothing_but_their_gold_is_joined(play, full):
+    bought_out(play, "strength")
+    dead = play.party.members[1]
+    dead.status, dead.hp = Status.DEAD, 0
+    purses(play, 0, 300, 0, 0)
+    put(play, SHRINES["love"])
+    assert visit(play, full)[0] == Done()
+    assert stat(play, "strength") == [18, 25, 15, 15] and play.party.gold == 0
+
+
+def test_magic_first(play, full):
+    """Wisdom, though Strength is nearer; then no gold is left, and it is done."""
+    purses(play, 1000, 1000, 1000, 1000)
+    stood, note = visited(play)
+    end, _ = visit(play, full, before=note)
+    assert end == Done() and stood == ["death"] and stat(play, "wisdom") == [5, 5, 65, 5]
+
+
+def test_a_shrine_with_no_way_is_passed_over(play, full):
+    """On foot, with no ship: Wisdom, then not Intelligence nor Dexterity,
+    but Strength, until nobody is short of either."""
+    purses(play, 9999, 9999, 9999, 0)
+    stood, note = visited(play)
+    end, _ = visit(play, full, before=note)
+    assert end == Done() and stood == ["death", "love"]
+    assert {name for s in stats_short(play.party.members) for name in s} == {"intelligence", "dexterity"}
+
+
+def test_with_no_way_to_any_it_says_so(play, full):
+    bought_out(play, "intelligence", "dexterity")
+    purses(play, 1000)
+    assert visit(play, full) == (Failed("no way"), [])
+
+
+def test_a_shrine_nobody_has_seen_is_no_way(play, assets):
+    purses(play, 1000)
+    assert visit(play, Chart.blank(assets)) == (Failed("no way"), [])
+
+
+def test_with_no_gold_it_says_so(play, full):
+    purses(play, 40, 40)
+    assert visit(play, full) == (Failed("no gold"), [])
+
+
+def test_nobody_is_short(play, full):
+    bought_out(play)
+    purses(play, 1000)
+    assert visit(play, full) == (Done(), [])
+
+
+def test_a_fight_in_the_middle(play, full):
+    """It goes on from where it was, and no gold is lost."""
+    bought_out(play, "strength")
+    purses(play, 5000)
+    x, y = SHRINES["love"]
+    put(play, (x, y))
+    before, fights = sum(stat(play, "strength")), []
+
+    def ambush(n):
+        if look(play.sm).place == "fight":
+            fights.append(n)
+        elif not fights and holders(play, "love") == [1, 2]:
+            for m in play.party.members:
+                m.hp = m.character.max_hp = 5000
+            play.screen._trigger_combat("orc", {"tile_name": "orc", "x": x, "y": y + 1})
+
+    end, _ = visit(play, full, before=ambush)
+    points = sum(stat(play, "strength")) - before
+    assert fights and end == Done() and holders(play, "love") == [1, 2, 3, 4]
+    assert points == 50
+
+
+# --- the order ------------------------------------------------------------------
+
+
+def test_the_job_is_not_on_sosaria_yet(assets, full):
+    play = PlaySession(assets).start(party=build_party())
+    assert visit(play, full) == (Failed("not built"), [])
+
+
+def test_what_it_remembers_can_be_saved(play, full):
+    purses(play, 9999)
+    order = Order("ambrosia", "stats", None)
+    hands = Hands(full, Book())
+    hands.give(order)
+    assert run(play, hands, upto=3)[0] is None
+    assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
+
+
+def test_the_ways_to_ambrosia_stay_closed():
+    ways = opened(tree.load()).ways
+    assert {i for i, w in ways.items() if w.does == "ambrosia" and w.near == NOWHERE} == {"ambrosia_stats", "ambrosia_cards"}
+
+
+def test_the_picture_shows_the_cards_and_the_points_short(play):
+    dead, other = play.party.members[0], play.party.members[1]
+    dead.character.cards, other.character.cards = [1, 0, 0, 1], [0, 1, 1, 0]
+    dead.status, dead.hp = Status.DEAD, 0
+    seen = look(play.sm).members
+    assert [m.cards for m in seen] == [{"death", "love"}, {"sol", "moons"}, frozenset(), frozenset()]
+    assert [dict(m.short) for m in seen] == stats_short(play.party.members) and not seen[0].short and seen[1].short

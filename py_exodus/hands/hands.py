@@ -124,7 +124,10 @@ class Hands:
     def _do(self, order: Order, part: Next, sight: Sight) -> Answer:
         """The first or next key of a part."""
         if isinstance(part, Walk):
-            part = self._walk(part, sight)
+            walk, part = part, self._walk(part, sight)
+            if walk.skips and part == Failed("no way"):  # the job may have something else to do
+                order.memory.setdefault("passed", []).extend(walk.skips)
+                return self._do(order, what_next(order, sight, self._chart), sight)
         else:
             self._trip = None  # any has got there
         if isinstance(part, Do):

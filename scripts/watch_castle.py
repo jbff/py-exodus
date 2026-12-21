@@ -40,13 +40,13 @@ import pygame  # noqa: E402
 from py_exodus.assets import AssetManager  # noqa: E402
 from py_exodus.constants import EVOCARE_ROWS, TOP_LEVEL, ArmorType, Status, Transport, WeaponType  # noqa: E402
 from py_exodus.entities.character import max_hp_at  # noqa: E402
+from py_exodus.entities.stat_targets import stats_short  # noqa: E402
 from py_exodus.hands.answers import Done, Failed, Press  # noqa: E402
 from py_exodus.hands.chart import Chart  # noqa: E402
 from py_exodus.hands.eyes import look  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.order import Order  # noqa: E402
 from py_exodus.quest.fill import everything  # noqa: E402
-from py_exodus.quest.from_game import stats_short  # noqa: E402
 from py_exodus.quest.tree import load  # noqa: E402
 from py_exodus.screens.town import TownScreen  # noqa: E402
 
@@ -74,14 +74,15 @@ class Game:
 def ready(party: Any, stats: str, dead: int) -> None:
     """What the quest asks of a party before it sets out."""
     food = next(ask.at_least for ask in load().ways["set_out"].pack if ask.need == "food")
+    short = stats_short(party.members)
     for i, member in enumerate(party.members):
         c = member.character
         c.level, c.max_hp = TOP_LEVEL, max_hp_at(TOP_LEVEL)
         c.weapon, c.armor, c.food = WeaponType.EXOTIC, ArmorType.EXOTIC, food
         c.marks, c.cards = [1] * 4, [1] * 4
         if stats == "bought":
-            for stat, short in stats_short(member).items():
-                setattr(c, stat, getattr(c, stat) + short)
+            for stat, points in short[i].items():
+                setattr(c, stat, getattr(c, stat) + points)
         c.hp, c.mp = c.max_hp, c.max_mp
         if i < dead:
             c.status, c.hp = Status.DEAD, 0
