@@ -14,7 +14,7 @@ from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import VIEWPORT_TILES, ArmorType, Spell, WeaponType
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import can_ready, can_wear
-from py_exodus.entities.party import objects_on
+from py_exodus.entities.party import headwind, objects_on
 from py_exodus.entities.upkeep import STATUS_WORDS
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
@@ -121,6 +121,9 @@ class Sight:
     members: tuple[Member, ...]
     turn: int  # moves outside dungeons
     over: bool  # won, or everyone dead
+    #: The heading a ship can't sail in, by the panel's wind: "north"; None:
+    #: a calm, in which it sails nowhere.
+    wind: str | None = None
     # In a dungeon only.
     lit: bool = False  # the view is not black
     #: What is drawn at the party's feet when lit, or shown by a fountain's
@@ -153,6 +156,7 @@ def look(sm: Any, heard: int | None = None) -> Sight:
     waiting = "closed" if screen is None else screen.waiting
     log = screen.text_log if waiting == "question" else None
     history = shared_history(party)
+    refused = None if party is None else headwind(party.wind_direction)
     below = _below(screen, log.prompt_tag if log else None) if place == "dungeon" else {}
     return Sight(
         place=place,
@@ -171,6 +175,7 @@ def look(sm: Any, heard: int | None = None) -> Sight:
         turn=0 if party is None else party.moves,
         over=party is not None
         and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
+        wind=refused and refused.name.lower(),
         said=() if heard is None or party is None else tuple(history.since(heard)),
         heard=0 if party is None else history.total,
         **below,
