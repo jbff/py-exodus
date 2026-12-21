@@ -22,7 +22,7 @@ from py_exodus.quest.view import Test, View, heal_magic, measure, rest_turns
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
-NOWHERE = -1  # a way's ``near`` that no place is near enough for ("nowhere"): the way is closed
+NOWHERE = -1  # a way's ``near`` that no place is near enough for: the way is closed (player/orders)
 LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or not
 #: A pack's bar, of food each, for an outing: the rations its steps eat and
 #: the starving line, to come back over it. "steps": for one that stays on
@@ -161,7 +161,6 @@ class Tree:
     depths_torches: int = 0  # and its torches
     top_torches: int = 0  # the torches a trip to the top of a dungeon wants
     top_levels: int = 0  # how many levels the top of a dungeon is
-    ambrosia_food: int = 0  # food each a trip to Ambrosia wants
     fountain_near: int = 0  # the most steps a fountain is walked to
     share_gain: int = 0  # food uneven: an equal share would bring the hungriest this much
 
@@ -232,7 +231,7 @@ def load(path: Path | None = None) -> Tree:
     data = json.loads(path.read_text(encoding="utf-8"))
     lines = {name: data.get(name, 0) for name in LINES}
     # The food the whole party holds when each has the starving line.
-    bars = {**lines, "starving_all": lines["starving"] * MAX_PARTY_MEMBERS, "nowhere": NOWHERE, **game_bars()}
+    bars = {**lines, "starving_all": lines["starving"] * MAX_PARTY_MEMBERS, **game_bars()}
     tree = Tree(
         needs={i: _node(Need, i, d, bars) for i, d in data["needs"].items()},
         ways={i: _node(Way, i, d, bars) for i, d in data["ways"].items()},
@@ -273,7 +272,7 @@ _BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "d
 #: Bars the tree names once.
 LINES = (
     "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "top_levels",
-    "ambrosia_food", "fountain_near", "share_gain",
+    "fountain_near", "share_gain",
 )
 
 

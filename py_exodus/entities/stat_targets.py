@@ -44,6 +44,18 @@ def stats_short(party: Sequence[Character]) -> list[dict[str, int]]:
     ]
 
 
+def cure_to_come(party: Sequence[Character]) -> bool:
+    """Nobody has the magic for ALCORT, and somebody will, once they have
+    the stats they are to buy. The dead count here too."""
+    if any(Spell.ALCORT.castable_with(c.profession, int(c.max_mp)) for c in party):
+        return False
+    grown = (
+        _with(c.profession, *(max(getattr(c, stat), w.get(stat, 0)) for stat in ("intelligence", "wisdom")))
+        for c, w in zip(party, targets(party))
+    )
+    return any(Spell.ALCORT.castable_with(c.profession, c.compute_max_mp()) for c in grown)
+
+
 def _cap(race: Race, stat: str) -> int:
     return getattr(race, RACE_CAPS[stat])
 

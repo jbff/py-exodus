@@ -87,9 +87,12 @@ class Player:
         on_a_map = sight.place in MAPS and not sight.over
         if on_a_map:
             self._ask(sm, sight)
+        over = Done() if sight.over and _party(sm).exodus_defeated else Failed("over")
         if self._now is None:
-            return Failed("over") if sight.over else Done() if on_a_map else Wait()
+            return over if sight.over else Done() if on_a_map else Wait()
         answer = self.hands.step(sm)
+        if answer == Failed("over"):  # the hands can't tell a win from a dead party
+            answer = over
         if isinstance(answer, Press):
             self._now.keys += 1
             self.planner.tick(1)

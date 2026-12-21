@@ -1,23 +1,23 @@
 """The visit to Ambrosia (py_exodus/hands/ambrosia_jobs.py), in the real
 game: the party is put on the map, with a frigate where one is needed."""
 import json
+from dataclasses import replace
 
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay.batch import build_party
-from py_exodus.constants import Status, Transport
+from py_exodus.constants import Spell, Status, Transport
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.entities.stat_targets import stats_short
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import BESIDE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
-from py_exodus.hands.order import Order
-from py_exodus.player.orders import opened
-from py_exodus.quest import tree
+from py_exodus.hands.jobs import JOBS
+from py_exodus.hands.order import Order, Walk
+from py_exodus.hands.sea_jobs import to_the_whirlpool
 from py_exodus.quest.book import Book
-from py_exodus.quest.tree import NOWHERE
 from py_exodus.screens.overworld import AMBROSIA_LANDING
 from py_exodus.special_commands import CARD_SQUARES
 from py_exodus.world.shrine import POINT, shrine_stat
@@ -287,9 +287,23 @@ def test_a_fight_in_the_middle(play, full):
 # --- the order ------------------------------------------------------------------
 
 
-def test_the_job_is_not_on_sosaria_yet(assets, full):
+def test_on_sosaria_the_job_is_the_way_there(assets, full):
+    """Out of a town first, and then by the whirlpool, which takes a ship."""
     play = PlaySession(assets).start(party=build_party())
-    assert visit(play, full) == (Failed("not built"), [])
+    order = Order("ambrosia", "stats", None)
+    sight = look(play.sm)
+    assert JOBS["ambrosia"](order, sight, full) == to_the_whirlpool(Order("ambrosia", "stats", None), sight, full)
+    assert visit(play, full)[0] == Failed("no way")
+    indoors = replace(sight, place="town", map_id=MAP_NAME_TO_ID["LCB"])
+    assert JOBS["ambrosia"](order, indoors, full) == Walk(indoors.map_id, full.ways_out())
+
+
+def test_the_trip_for_the_cure_is_one_for_stats(play, full):
+    """The buying order has Wisdom first: the healer's."""
+    purses(play, 4500)
+    assert visit(play, full, "cure_learnt")[0] == Done()
+    healer = max(play.party.members, key=lambda m: m.wisdom)
+    assert play.party.gold == 0 and Spell.ALCORT.castable_with(healer.profession, healer.max_mp)
 
 
 def test_what_it_remembers_can_be_saved(play, full):
@@ -299,11 +313,6 @@ def test_what_it_remembers_can_be_saved(play, full):
     hands.give(order)
     assert run(play, hands, upto=3)[0] is None
     assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
-
-
-def test_the_ways_to_ambrosia_stay_closed():
-    ways = opened(tree.load()).ways
-    assert {i for i, w in ways.items() if w.does == "ambrosia" and w.near == NOWHERE} == {"ambrosia_stats", "ambrosia_cards"}
 
 
 def test_the_picture_shows_the_cards_and_the_points_short(play):

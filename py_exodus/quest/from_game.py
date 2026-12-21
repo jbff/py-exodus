@@ -19,7 +19,7 @@ from py_exodus.entities.gear import (
     smith_prices,
     to_buy,
 )
-from py_exodus.entities.stat_targets import stats_short
+from py_exodus.entities.stat_targets import cure_to_come, stats_short
 from py_exodus.quest.view import CARDS, EXOTIC_KINDS, Member, Spot, View, kept, no_trips
 
 _CASTLE = MAP_NAME_TO_ID["EXODUS"]  # the Castle of Death
@@ -128,6 +128,7 @@ def view_of(
     seen = tuple(map(_member, members, stats_short(members)))
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
     gear = {smith: _gear(living, smith, gold) for smith in SMITH_KINDS}
+    done = {"win": party.exodus_defeated, "at_castle": at.map_id == _CASTLE, "cure_learnt": not cure_to_come(members)}
     return View(
         members=seen,
         gold=int(party.gold),
@@ -145,5 +146,5 @@ def view_of(
         trips=trips,
         below=below,
         over=over,
-        done=frozenset(name for name, so in (("win", party.exodus_defeated), ("at_castle", at.map_id == _CASTLE)) if so),
+        done=frozenset(name for name, so in done.items() if so),
     )

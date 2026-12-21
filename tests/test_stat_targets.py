@@ -8,7 +8,7 @@ from py_exodus.autoplay.batch import build_party
 from py_exodus.constants import Profession, Race, Spell, Status
 from py_exodus.entities import stat_targets
 from py_exodus.entities.character import Character
-from py_exodus.entities.stat_targets import BUYING_ORDER, stats_short, targets
+from py_exodus.entities.stat_targets import BUYING_ORDER, cure_to_come, stats_short, targets
 from py_exodus.quest import from_game
 from py_exodus.quest.view import Spot
 from py_exodus.world.shrine import SHRINE_STATS
@@ -101,6 +101,25 @@ def test_the_planner_reads_the_same():
     members = build_party()
     view = from_game.view_of(members, Spot(0, 1, 1))
     assert [m.stats_short for m in view.members] == [sum(s.values()) for s in stats_short(members.members)]
+
+
+def test_the_cure_is_to_come_till_somebody_has_its_magic():
+    """The dead count: they are raised again."""
+    c = party("dwarf fighter", "bobbit cleric")
+    c[1].wisdom = 25
+    assert cure_to_come(c)
+    c[1].status = Status.DEAD
+    assert cure_to_come(c)
+    c[1].wisdom = Spell.ALCORT.cost - 1
+    assert cure_to_come(c)
+    c[1].wisdom = Spell.ALCORT.cost
+    assert not cure_to_come(c)
+
+
+@pytest.mark.parametrize("names", (("dwarf fighter",) * 4, ("fuzzy wizard",) * 4, ("elf paladin", "dwarf fighter")))
+def test_no_cure_is_to_come_where_nobody_will_ever_cast_it(names):
+    """The Elf's Wisdom stops at 50, and gives a Paladin half of that."""
+    assert not cure_to_come(party(*names))
 
 
 def test_the_order_of_buying_names_every_stat():

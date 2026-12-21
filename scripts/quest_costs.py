@@ -34,8 +34,8 @@ that):
   CANVASS_TOWN, ``explore_dungeon`` a dungeon visit under CLEAR_DUNGEON (also a
   raid), ``explore`` a stretch on Sosaria under EXPLORE (capped at 300),
   ``dawn`` a visit to map 11; ``dig`` is a run of records whose sub says
-  DIGGING. ``rest`` and ``capture`` have no clean mark in the recordings and
-  stay estimates;
+  DIGGING. ``rest`` has no clean mark in the recordings and
+  stays an estimate;
 * a wiped party's last outing never ends: it counts, as one in which someone
   died.
 

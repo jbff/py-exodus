@@ -2,7 +2,7 @@
 """Watch Autoplay 2.0's hands on Ambrosia: the Ambrosia day.
 
     uv run python scripts/watch_ambrosia.py --job home --ship --seeds 0-9 --headless
-    uv run python scripts/watch_ambrosia.py --job shrine:wisdom --seeds 3
+    uv run python scripts/watch_ambrosia.py --job cards --seeds 3
     uv run python scripts/watch_ambrosia.py --job stats --ship --seeds 0-9 --headless
 
 A level-9 party with both Exotics, 8 keys and 9,000 gold is set down at the
@@ -14,9 +14,7 @@ is the walk's own business (``--job`` says what is asked):
     home            be on Sosaria, by the way the game's data names
     stats           the visit, for the stats, then home
     cards           the visit, for the Cards, then home
-    shrine:<stat>   the visit to one shrine, then home
 
-The visit is ``JOBS["ambrosia"]``; until it is built those jobs say so.
 Nothing is saved. ``--headless`` plays without the window; Esc closes it.
 """
 from __future__ import annotations
@@ -44,7 +42,7 @@ from py_exodus.hands.eyes import look  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.jobs import JOBS  # noqa: E402
 from py_exodus.hands.order import Order, enter  # noqa: E402
-from py_exodus.quest.book import Book  # noqa: E402
+from py_exodus.quest.fill import everything  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.screens.overworld import AMBROSIA_LANDING  # noqa: E402
 
@@ -52,6 +50,8 @@ AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
 LEVEL, KEYS, GOLD = 9, 8, 9_000
 POND = (32, 55)  # the water beside the landing, where --ship puts the frigate
 HOME = "home"  # the job of the day for the way back
+#: What the visit is for, by the job: a Card's trip goes to every shrine whose Card is not held.
+NEEDS = {"stats": "stats", "cards": "card:love"}
 
 
 def _home(order: Order, sight, chart) -> Done | Failed:
@@ -83,8 +83,7 @@ def _orders(job: str) -> list[Order]:
     home = Order(HOME, "", Spot(SOSARIA, *START))
     if job == "home":
         return [home]
-    need, _, stat = job.partition(":")
-    return [Order("ambrosia", f"{need}:{stat}" if stat else need, Spot(AMBROSIA, *AMBROSIA_LANDING)), home]
+    return [Order("ambrosia", NEEDS[job], Spot(AMBROSIA, *AMBROSIA_LANDING)), home]
 
 
 def said(end: Done | Failed) -> str:
@@ -94,7 +93,7 @@ def said(end: Done | Failed) -> str:
 def play(seed: int, job: str, ship: bool, assets: AssetManager, shown: watch_hands.Shown) -> tuple[bool, str]:
     """One game: whether every order of the job was done, and the line."""
     party, sm, world = _party(seed, assets)
-    book = Book()
+    book = everything()  # where the pirates are too
     if ship:
         party.dynamic_objects.append({"tile": "frigate", "x": POND[0], "y": POND[1]})
         book.note_ships(AMBROSIA, (), {POND})
@@ -124,7 +123,7 @@ def play(seed: int, job: str, ship: bool, assets: AssetManager, shown: watch_han
 
 def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--job", default="home", help="home, stats, cards or shrine:<stat>")
+    ap.add_argument("--job", default="home", choices=(HOME, *NEEDS), help="home, stats or cards")
     ap.add_argument("--seeds", type=watch_hands._seeds, default=range(0, 10), metavar="A-B")
     ap.add_argument("--ship", action="store_true", help="a frigate in the pond beside the landing")
     ap.add_argument("--headless", action="store_true", help="no window")
@@ -141,13 +140,6 @@ def main() -> None:
     assets.load_tiles()
     assets.load_definitions()
     JOBS[HOME] = _home
-    if args.job != "home":
-        try:
-            from py_exodus.hands import ambrosia_jobs  # noqa: F401
-        except ImportError:
-            sys.exit(f"the job {args.job!r} needs the visit to Ambrosia, which is not built yet")
-        if "ambrosia" not in JOBS:
-            sys.exit(f"the job {args.job!r} needs JOBS['ambrosia'], which is not built yet")
     shown = (lambda sm, pressed: None) if args.headless else watch_hands.window(args.delay)
     results = []
     for seed in args.seeds:

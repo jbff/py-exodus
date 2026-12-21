@@ -1,4 +1,4 @@
-"""One visit to Ambrosia: from shrine to shrine, for the Cards and the stats.
+"""One trip to Ambrosia: into the whirlpool, and from shrine to shrine, for the Cards and the stats.
 The way to each, over land and sea, is Go's."""
 from __future__ import annotations
 
@@ -6,9 +6,10 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.entities.stat_targets import BUYING_ORDER
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import Chart
+from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.order import Next, Order, Walk, attempt
+from py_exodus.hands.order import Next, Order, Walk, attempt, enter
+from py_exodus.hands.sea_jobs import to_the_whirlpool
 from py_exodus.hands.shops import join_gold
 from py_exodus.special_commands import CARD_SQUARES
 from py_exodus.world.shrine import POINT, shrine_stat
@@ -21,14 +22,15 @@ _DIGIT = 9  # the most a shrine takes at a time, in hundreds of gold
 
 
 def visit(order: Order, sight: Sight, chart: Chart) -> Next:
-    """For the need "stats", to the shrines where one of the living is short
-    of points, in the buying order, while there is gold for one. For a Card,
-    to each whose Card none of the living holds, the nearest first. At a
-    shrine every living member without its Card searches, and then the gold
-    is given. One with no way there is passed over. Done when nothing is left
-    that it can do; if it did nothing, it says why."""
+    """There first, by the whirlpool. Then, for any need but a Card, to the
+    shrines where one of the living is short of points, in the buying order,
+    while there is gold for one. For a Card, to each whose Card none of the
+    living holds, the nearest first. At a shrine every living member without
+    its Card searches, and then the gold is given. One with no way there is
+    passed over. Done when nothing is left that it can do; if it did nothing,
+    it says why."""
     if sight.map_id != AMBROSIA:
-        return Failed("not built")
+        return enter(order, sight, chart, SOSARIA) or to_the_whirlpool(order, sight, chart)
     here = next((card for card, at in _SQUARES.items() if at == (sight.x, sight.y)), None)
     todo = here and (_search(order, sight, here) or _give(order, sight, here))
     if todo:
@@ -43,13 +45,17 @@ def visit(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("no gold")
     if not left:
         return Failed("no way")
-    goals = tuple(left[:1] if order.need == "stats" else left)
+    goals = tuple(left[:1] if _for_stats(order) else left)
     return Walk(sight.map_id, tuple(_SQUARES[card] for card in goals), trip=" ".join(goals), skips=goals)
+
+
+def _for_stats(order: Order) -> bool:
+    return not order.need.startswith("card:")
 
 
 def _wanted(order: Order, sight: Sight) -> list[str]:
     """The shrines there is something to do at, in order, by their Cards."""
-    if order.need == "stats":
+    if _for_stats(order):
         short = {stat for m in sight.living.values() for stat in m.short}
         return sorted((c for c in _STATS if _STATS[c] in short), key=lambda c: BUYING_ORDER.index(_STATS[c]))
     return [card for card in _SQUARES if not any(card in m.cards for m in sight.living.values())]
@@ -57,7 +63,7 @@ def _wanted(order: Order, sight: Sight) -> list[str]:
 
 def _affords(order: Order, sight: Sight) -> bool:
     """There is gold for a point, if that is what it came for."""
-    return order.need != "stats" or _points(sight) > 0
+    return not _for_stats(order) or _points(sight) > 0
 
 
 def _points(sight: Sight) -> int:
@@ -75,7 +81,7 @@ def _give(order: Order, sight: Sight, card: str) -> Do | Failed | None:
     gives it in one visit: a digit at a time, as it asks again after each. No
     more than they are short: the shrine keeps what the race can't use.
     None: nobody is short, or there is no gold for a point."""
-    if order.need != "stats":
+    if not _for_stats(order):
         return None
     stat = _STATS[card]
     short = {i: m.short.get(stat, 0) for i, m in sight.living.items()}

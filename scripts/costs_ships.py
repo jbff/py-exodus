@@ -18,21 +18,17 @@ for a turn; and, past level 4, that they come as often as below it.
 """
 from __future__ import annotations
 
-from costs_figures import PAPER
-
 TURNS, BOARDED = 376_857, 119
 FIGHTS = {"1-4": 118, "5-9": 4}  # by band; none in the others
 
 
 def ships(data: dict, least: int) -> dict:
     """The table with the column in every row, and in ``ships`` how many
-    fights each band's figure is from: with fewer than ``least``, a guess.
-    A capture is as sure as the game on paper has it, a guess."""
-    captured = 1000 - PAPER["fails"]["capture"]
+    fights each band's figure is from: with fewer than ``least``, a guess."""
     for key, rows in data["outcome"].items():
         for label, row in rows.items():
             hunted = round(1000 * data["do"]["hunt"][label]["steps"] * BOARDED / TURNS)
-            row["ship"] = {"hunt": hunted, "capture": captured}.get(key, 0)
+            row["ship"] = hunted if key == "hunt" else 0
     counts = {label: FIGHTS.get(label, 0) for label in data["bands"]}
     data["ships"] = {label: {"n": n, **({"guess": True} if n < least else {})} for label, n in counts.items()}
     return data

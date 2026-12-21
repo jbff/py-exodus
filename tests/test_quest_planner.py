@@ -400,9 +400,10 @@ def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
 
 
 def test_an_errand_says_how_much_is_wanted(p, full):
-    v = seafarer(gold=6000, food=(140,) * 4)
+    v = seafarer(gold=6000, food=(30,) * 4)
+    short = trip_food(p, "ambrosia_stats", v, True) - 30
     e = p.now(v, full)
-    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 40 + grocers_extra(p, v, full))
+    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 4 * short + grocers_extra(p, v, full))
     v = outcome(e, everyone(v, food=137), p.tree, p.costs)  # the walk there was hungry work
     assert {m.food for m in v.members} == {150} and v.gold == 5948
     assert saved(p).errands[-1].amount == 150
@@ -429,10 +430,11 @@ def rough_walkthrough(t, c, full, stats_short):
     raise AssertionError(f"not won in 500 errands: ...{taken[-12:]}")
 
 
-@pytest.mark.parametrize("stats_short, trips, for_cards", ((10, 1, 1), (20, 2, 0)))
+@pytest.mark.parametrize("stats_short, trips, for_cards", ((10, 1, 1), (45, 4, 1)))
 def test_a_rough_walkthrough_is_won_with_raids(t, c, full, stats_short, trips, for_cards):
-    """One trip buys 45 points and sees two shrines: after two there is no
-    Card left to make a trip for."""
+    """One trip buys 45 points and sees one shrine. The last Cards take a
+    trip of their own; with stats still to buy it comes while the party is
+    too poor to set out for their gold."""
     taken = rough_walkthrough(t, c, full, stats_short)
     assert taken[-1] == "enter_castle"
     assert {"raid", "raid_short"} & set(taken) and {"touch_kings", "dig_weapon", "dig_armour", "set_out"} <= set(taken)
@@ -449,7 +451,7 @@ def test_the_first_trip_to_ambrosia_is_for_the_stats(p, full):
     e = p.now(v, full)
     assert (e.way, e.need, e.out) == ("ambrosia_stats", "stats", True)
     v = outcome(e, v, p.tree, p.costs)
-    assert v.gold == 500 and v.cards == {"love", "sol"} and not any(m.stats_short for m in v.members)
+    assert v.gold == 500 and v.cards == {"love"} and not any(m.stats_short for m in v.members)
 
 
 def test_the_last_cards_need_no_gold(p, full):
@@ -1129,7 +1131,7 @@ def test_an_errand_that_failed_again_is_set_aside_again(t, c, full):
     assert p.now(there, full).way == "capture"
     p.over("failed", here, full, 700)
     p.errands.clear()
-    p.tick(799)
+    p.tick(min(2000, 10 * c.do("dig", DEPTHS_LEVEL)) - 1)
     assert p.now(here, full).way != "capture"
     p.errands.clear()
     p.tick(1)
@@ -2440,29 +2442,21 @@ def test_a_failure_takes_a_step_at_least(p, full):
     assert p.to_dict()["clock"] == 31
 
 
-@pytest.mark.parametrize("at", (Spot(0, 33, 3), Spot(AMBROSIA, 32, 32)))
 @pytest.mark.parametrize("ashes", (True, False))
-def test_a_party_cut_off_with_someone_dead_gets_to_a_healer(t, c, full, at, ashes):
-    """No ship and no gold, on an isle or in Ambrosia: it earns the gold on
-    the spot and captures a ship, and only the ship for the healer. It hunted
-    by the same town for ever, where it could not get to. (With captures
-    opened: until stage 6 they are closed.)"""
-    p = Planner(capturing(t), c)
-    v = everyone(view(levels=(DEPTHS_LEVEL,) * 4, dead=(0,), at=at), armed=True, armoured=True, marks=frozenset(("kings",)))
+def test_on_ambrosia_with_someone_dead_it_goes_to_a_healer_of_sosaria(p, full, ashes):
+    """With no ship and no gold. It earns the gold on Sosaria first; no
+    errand is for a ship, as the walk there wins one (hands/sea)."""
+    v = view(levels=(DEPTHS_LEVEL,) * 4, dead=(0,), at=Spot(AMBROSIA, 32, 32))
+    v = everyone(v, armed=True, armoured=True, marks=frozenset(("kings",)))
     v = replace(v, members=(replace(v.members[0], ashes=ashes), *v.members[1:]))
     done = []
-    while not (v.ship and done[-1][0].startswith("pay_")):
+    while not (done and done[-1].way.startswith("pay_")):
         e = p.now(v, full)
-        assert e.way != "capture" and len(done) < 250, done
-        there = e.spot in (None, at) or v.ship
-        done.append((e.way, e.spot))
-        if e.way == "capture_hurt":
-            v = replace(v, ship=True)
-        elif there and e.way == "hunt":
-            v = replace(v, gold=v.gold + 60)
-        p.over("done" if there else "failed", v, full, 100 if there else 10)
-    assert done[-1][0] == ("pay_recall_sail" if ashes else "pay_raise_sail")
-    assert not any(done.count(x) > 5 for x in done if x[1] not in (None, at)), done
+        done.append(e)
+        assert e.emergency == "death" and e.need != "ship" and e.spot.map_id != AMBROSIA and len(done) < 100
+        v = replace(v, at=e.spot, gold=v.gold + 60 * (e.way == "hunt"))
+        p.over("done", v, full, 100)
+    assert done[-1].way == ("pay_recall" if ashes else "pay_raise")
 
 
 # --- in the last castle ------------------------------------------------------------------
@@ -2475,7 +2469,7 @@ def at_the_end(p, full, **kw):
     """Inside the last castle, on the errand to end it all."""
     v = grown(level=25, marks=MARKS, ship=True, at=THRONE, torches=5, gold=3000)
     v = everyone(v, exotics=ARMS, hp=2550, max_hp=2550)
-    v = replace(v, cards=frozenset(CARDS), done=frozenset(("at_castle",)))
+    v = replace(v, cards=frozenset(CARDS), done=v.done | {"at_castle"})
     e = p.now(v, full)
     assert (e.way, e.out) == ("enter_castle", True)
     return e, v
@@ -2490,25 +2484,27 @@ def test_a_death_in_the_last_castle_does_not_call_the_party_out(p, full):
     assert p.now(beaten, full).emergency == "death"
 
 
-def rest_food(p, v, ask):
-    """The food each a rest packs that is asked ``ask``."""
-    return p.tree.rested(next(a for a in p.tree.ways["rest_heal"].pack if a.outing), v, ask, p.tree.ways["rest_heal"]).at_least
-
-
-def test_the_badly_hurt_heal_where_they_stand_in_the_last_castle(p, full):
-    """With the food the rest eats: a party in the last castle buys none."""
+def test_the_badly_hurt_are_healed_by_spells_alone_in_the_last_castle(p, full):
+    """The user, 2026-12-21. A rest there loses more than it heals: with no
+    magic in hand the party carries on, whatever its food."""
     e, v = at_the_end(p, full)
     hurt = replace(v, members=(replace(v.members[0], hp=100), *v.members[1:]))
-    hurt = everyone(hurt, food=rest_food(p, hurt, Ask("hp", p.tree.fit, "living")))
-    rest = p.now(hurt, full)
-    # Off Sosaria: a rest in the castle, at the town's slow rate.
-    assert (rest.way, rest.need, rest.amount, rest.spot) == ("rest_heal_town", "hp", p.tree.fit, None)
-    assert p.why().startswith("Resting in a town until healed, to ")
-    p.over("done", v, full, 100)
-    assert p.now(v, full) is e
+    assert p.now(everyone(hurt, food=9999), full) is e
     caster = replace(hurt.members[3], can_heal=True, mp=40, max_mp=40)
-    ill = replace(hurt, members=(replace(hurt.members[0], poisoned=True), *hurt.members[1:3], caster))
-    assert p.now(ill, full).way == "cast_heal"  # poison lets nobody rest
+    assert p.now(replace(hurt, members=(*hurt.members[:3], caster)), full).way == "cast_heal"
+    spent = replace(caster, mp=0)
+    p.over("done", replace(hurt, members=(*hurt.members[:3], spent)), full, 10)
+    assert p.now(replace(hurt, members=(*hurt.members[:3], spent)), full) is e
+
+
+def test_a_party_in_the_last_castle_wants_nothing_from_outside(p, full):
+    """Set out with full HP and magic, it is worn on the way in, and has eaten:
+    on arriving it goes on, and buys and rests for nothing."""
+    e, v = at_the_end(p, full)
+    p.errands.clear()
+    caster = replace(v.members[3], can_heal=True, mp=5, max_mp=99, hp=1500)
+    worn = everyone(replace(v, members=(*v.members[:3], caster), gold=0), food=60)
+    assert (p.now(worn, full).way, p.now(worn, full).out) == ("enter_castle", True)
 
 
 @pytest.mark.parametrize("ill", (dict(hp=100, food=0), dict(hp=100, poisoned=True), dict(poisoned=True), dict(food=0)))
@@ -2527,23 +2523,6 @@ def test_food_in_the_last_castle_is_shared_out_but_not_fetched(p, full):
     e, v = at_the_end(p, full)
     v = replace(v, members=(replace(v.members[0], food=0), *v.members[1:]))
     assert p.now(v, full).way == "share_food"
-
-
-def test_without_the_food_for_its_rest_the_party_carries_on_in_the_last_castle(p, full):
-    """150 food each heals 150 of 2,550 HP: no rest that the food lasts."""
-    e, v = at_the_end(p, full)
-    hurt = replace(v, members=(replace(v.members[0], hp=100), *v.members[1:]))
-    assert rest_food(p, hurt, Ask("hp", p.tree.fit, "living")) > hurt.members[0].food
-    assert p.now(hurt, full) is e
-
-
-def test_a_rest_that_fails_in_the_last_castle_is_no_loop(p, full):
-    e, v = at_the_end(p, full)
-    hurt = everyone(v, hp=100)
-    hurt = everyone(hurt, food=rest_food(p, hurt, Ask("hp", p.tree.fit, "living")))
-    assert p.now(hurt, full).way == "rest_heal_town"
-    p.over("failed", hurt, full, 10)
-    assert p.now(hurt, full) is e
 
 
 # --- saves from another version, and nothing to say ----------------------------------------

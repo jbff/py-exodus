@@ -52,6 +52,7 @@ from py_exodus.entities.party import (
     Party,
     mana_a_tick,
 )
+from py_exodus.entities.stat_targets import BUYING_ORDER
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
 from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
 from py_exodus.quest import costs, fill, tree
@@ -70,7 +71,6 @@ from py_exodus.world.shrine import POINT, offer, shrine_stat
 CASTLE, AMBROSIA, SNAKE, DAWN, YEW = (MAP_NAME_TO_ID[n] for n in ("EXODUS", "AMBROSIA", "SNAKE", "DAWN", "YEW"))
 LEG = 30  # squares walked between two looks at the party
 PARTS = 4  # an outing is looked at as often
-SHRINES_A_TRIP = 2  # for stats; a trip for Cards visits all it can
 #: Of the places reached by sea (the cost table's by_sea), those a moongate
 #: leads to (the clue survey, section 4); the rest take a ship.
 BY_GATE = (MAP_NAME_TO_ID["DEVIL"], MAP_NAME_TO_ID["TIME"], SNAKE)
@@ -206,11 +206,11 @@ def shared_out(food: list[int], living: list[int], rations: int = 0) -> list[int
 
 
 def points_given(short: list[int], points: int) -> list[int]:
-    """Points bought for each who is short of some, in order."""
-    given = []
-    for s in short:
-        given.append(min(s, points))
-        points -= given[-1]
+    """Points bought for each who is short of some, the furthest short first."""
+    given = [0] * len(short)
+    for i in sorted(range(len(short)), key=lambda i: -short[i]):
+        given[i] = min(short[i], points)
+        points -= given[i]
     return given
 
 
@@ -372,8 +372,8 @@ class Game:
     def view(self) -> View:
         dark = self.at.map_id in DUNGEONS and self.light < 0
         view = view_of(self.party, self.at, frozenset(("dark",) if dark else ()), moored=self.ship)
-        done = {"win"} if self.won else {"at_castle"} if self.passed and self._at_castle() else ()
-        return replace(view, done=frozenset(done))
+        done = {"win"} if self.won else {"at_castle"} if self.passed and self._at_castle() else set()
+        return replace(view, done=view.done | done)
 
     def _living(self) -> list[Any]:
         return [m for m in self.party.members if not m.is_disabled()]
@@ -926,18 +926,21 @@ class Game:
 
     # --- Ambrosia ---
     def _ambrosia(self, e: Errand) -> Iterator[int]:
-        """To the shrines, giving gold if that is what it is for, and
-        searching for the Card at each. One key is kept for the way out."""
+        """To the shrines and searching for the Card at each: for the Cards,
+        to all it can; for anything else to give gold, while there is any
+        (hands/ambrosia_jobs.visit). One key is kept for the way out."""
         if self._fails("ambrosia"):
             yield from self._road(50)
             return False
-        stats = e.need == "stats"
+        stats = not e.need.startswith("card:")
         gives = self.party.gold // POINT if stats else 0
         visited: list[str] = []
-        worked = self._work("ambrosia", SHRINES_A_TRIP)
+        worked = self._work("ambrosia")
         cards = set(self.view().cards)
         spent = 0
-        for turn in range(SHRINES_A_TRIP if stats else len(CARDS)):
+        for _ in CARDS:
+            if stats and visited and not gives:
+                break
             self.at = Spot(AMBROSIA, *AMBROSIA_LANDING) if not visited else self.at
             steps = next(worked, None)
             if steps:
@@ -953,9 +956,8 @@ class Game:
             spot = world().book.spots(f"shrine:{card}")[0]
             self.at = spot
             self._found(f"shrine:{card}", spot)
-            left = SHRINES_A_TRIP - turn
             if gives:
-                n = self._give(card, (gives + left - 1) // left)
+                n = self._give(card, gives)
                 gives, spent = gives - n, spent + n
             for m in self._living():
                 do_search(m, spot.x, spot.y, AMBROSIA)
@@ -970,24 +972,27 @@ class Game:
             self.notes.append("Cards: " + ", ".join(new))
         return spent > 0 if stats else bool(new)
 
+    def _stat(self, card: str) -> str:
+        """The one sold at that shrine."""
+        return shrine_stat(world().book.spots(f"shrine:{card}")[0].x)
+
     def _short(self, card: str) -> list[int]:
         """Points each member still wants at that shrine."""
-        stat = shrine_stat(world().book.spots(f"shrine:{card}")[0].x)
+        stat = self._stat(card)
         return [short.get(stat, 0) for short in stats_short(self.party.members)]
 
     def _opens(self, visited: list[str], card: str) -> bool:
         return self.party.keys - (_doors(visited + [card]) - _doors(visited)) >= 1
 
     def _next_shrine(self, visited: list[str], stats: bool) -> str | None:
-        """A shrine the party knows and wants: for the Card it lacks first,
-        then where most points are missing."""
+        """The next shrine the party knows and wants, in the buying order."""
         cards = self.view().cards
         want = [
             c for c in CARDS
             if c not in visited and self.book.spots(f"shrine:{c}") and self._opens(visited, c)
             and (any(self._short(c)) if stats else c not in cards)
         ]  # fmt: skip
-        return max(want, key=lambda c: (c not in cards, sum(self._short(c))), default=None)
+        return min(want, key=lambda c: BUYING_ORDER.index(self._stat(c)), default=None)
 
     def _look_for_a_shrine(self, visited: list[str]) -> Iterator[int]:
         """Through the unknown: it costs steps, and keys on wrong doors."""
@@ -1000,14 +1005,13 @@ class Game:
         return card if self._chance(600) and self._opens(visited, card) else None
 
     def _give(self, card: str, points: int) -> int:
-        spot = world().book.spots(f"shrine:{card}")[0]
         given = points_given(self._short(card), points)
         for m, n in zip(self.party.members, given):
             while n:  # one digit at a time, from the purse of the one who gives
                 part = min(n, 9)
                 purse = m.gold
                 m.gold = part * POINT
-                offer(self.party, m, shrine_stat(spot.x), part)
+                offer(self.party, m, self._stat(card), part)
                 m.gold = purse
                 self.party.gold -= part * POINT
                 n -= part
