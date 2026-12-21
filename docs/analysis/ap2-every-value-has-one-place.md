@@ -12,15 +12,15 @@
 
 | value | its one home | who reads it |
 |---|---|---|
-| The healer's prices: cure, heal, raise, recall | data/shops.json, via `entities/upkeep.healer_prices` | quest/view, quest/tree (bars cure, heal, raise, recall), hands/shops, quest/sim |
+| The healer's prices: cure, heal, raise, recall | data/shops.json, via `entities/upkeep.healer_prices` | quest/tree (bars cure, heal, raise, recall), hands/shops, quest/sim |
 | What bringing a member back costs; the gold kept for the dead | `entities/upkeep.fee`, `kept_for_the_dead` | quest/view (kept, too_poor), hands/town_jobs, quest/sim |
 | Prices by the piece: food, torch, key, gem, powder, dagger, cloth | data/shops.json, via `entities/upkeep.piece_prices` | quest/costs (price), and through it the planner and the sim |
 | A guild's lots | data/shops.json, via `entities/upkeep.guild_lots` | hands/shops |
 | The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `spare_rations`, `rations_to_buy`, `spare_for_each` (one member's); the percent is a need's spare in the tree | hands/town_jobs, quest/sim (`_buy_food`, as the hands buy), quest/costs (`used`: what a party uses up till it holds what it bought, which the planner's bill and amount count) |
 | The magic a heal packs for a percent: the HP a percent is, poison's share taken off, and the heals of average roll that `healing_spells` has the hands cast | `entities/upkeep.hp_at` (the inverse of the view's percent, with the poison's share), `combat/magic.PRAYER_HEALS` | quest/view (heal_magic), hands/shops (`hurt`, with the poison's share), hands/field_jobs (the rest's test of HP, `_RESTED`, which is `hurt`; it refuses anyone poisoned first), quest/sim (whom a healer or a spell heals, with it) |
 | The grocer's bill: what is short and what is used up till it is bought, by the piece | `entities/upkeep.bill`; what is used up is the cost table's (quest/costs) | quest/planner (the price of a way that buys) |
-| How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, hands/shops |
-| How fast the party eats: the turns a ration lasts on Sosaria (10 tenths, one a turn), and off Sosaria only every 4th turn counts | `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` | entities/party (age_chars), entities/upkeep (`rations_eaten`: what an outing's steps eat), hands/levels (step_cost), quest/sim (`_age`, `_eat`) |
+| How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, entities/upkeep (`hp_at`), and through it hands/shops |
+| How fast the party eats: the turns a ration lasts on Sosaria (10 tenths, one a turn), and off Sosaria only every 4th turn counts | `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` | entities/party (age_chars), entities/upkeep (`rations_eaten`: what an outing's steps eat), quest/tree (how long a rest off Sosaria is), hands/levels (step_cost), quest/sim (`_age`, `_eat`) |
 | How fast the party heals at rest: a point of HP every 10th turn of aging | `entities/party.HEAL_EVERY` | entities/party (age_chars), quest/view (`rest_turns`: a rest's length, and so its food, budget and planner cost), quest/sim |
 | What one member lacks of a bar of their own ("this member has the food"): each eats and starves on what they hold | `entities/upkeep.lacking` | quest/view (`gap`, summed by `shortfall`), hands/town_jobs (the grocer buys it for each who is short) |
 | Magic a member regains a turn of aging: two for a Druid, one for the rest | `entities/party.mana_a_tick` | entities/party (age_chars), quest/from_game (`Member.mp_a_turn`), quest/view (`rest_turns`), quest/sim (`_age`), scripts/costs_figures (what cast_heal waits for) |
@@ -59,14 +59,15 @@
 | How long a fresh torch lasts | `constants.TORCH_TURNS` | world/dungeon, screens/dungeon_screen, quest/sim |
 | A stat's most | `constants.STAT_MOST` | world/shrine, autoplay/policy, entities/stat_targets |
 | The most of each stat a race may have | `constants.Race` (max_str, max_dex, max_int, max_wis); by the stat's name: `constants.RACE_CAPS` | world/shrine, entities/stat_targets |
-| Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, quest/sim |
+| Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, hands/ambrosia_jobs, quest/sim, scripts/watch_ap2 |
+| The most points a shrine sells at a time: its offering is one digit | `world/shrine.OFFERING_MOST` | hands/ambrosia_jobs, quest/sim (the game itself takes any one digit) |
 | The stats autoplay buys at shrines | `entities/stat_targets.MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | autoplay/policy, entities/stat_targets |
 | Whether the cure is still to be learnt: nobody has ALCORT's magic, and somebody will once their stats are bought | `entities/stat_targets.cure_to_come` | quest/from_game (`View.done`, "cure_learnt": the tree's need of that name) |
 | The points that bring the cure the soonest: whose, and of which stats | `entities/stat_targets.cure_points` | hands/eyes (Member.cure), and through it hands/ambrosia_jobs (the trip for the cure), quest/sim (`_cures`) |
 | Who buys which stat, how far, how much they are short, and the order the shrines are visited in | `entities/stat_targets.targets`, `stats_short`, `BUYING_ORDER` | quest/from_game, quest/sim, hands/eyes, hands/ambrosia_jobs |
 | How far a yell carries the party past the Great Earth Serpent | `constants.EVOCARE_ROWS` | screens/overworld, screens/town, hands/chart (`yells`), scripts/watch_castle |
 | The Castle's machine: the Cards' order, their panels and letters | `screens/final.CARD_PANELS`, `PANEL_Y`, `CARD_LETTER_TO_NAME` | screens/final, hands/castle_jobs |
-| Which Marks work for the party as it is (all have Force, the living Fire, one living the Snake's) | `hands/eyes.Sight` (its marks) | hands/go, hands/gates (`way_over`), and through them hands/route |
+| Which Marks work for the party as it is (all have Force, the living Fire, one living the Snake's) | `world/tile_effects.all_members_mark_of_force`, `lava_is_safe`; the Snake's: `hands/eyes._working` | hands/eyes (`Sight.marks`), and through it hands/go, hands/gates (`way_over`), hands/route |
 | Sosaria's map id; the size of Sosaria, a town and a castle | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay |
 | Where a new party stands on Sosaria | `constants.START` | entities/party (its default square), examples/monster_heat, tests/test_grounds, scripts/quest_costs (`gates`: what is walked to from the start) |
 | The squares on screen | `constants.VIEWPORT_TILES` | hands/eyes |
@@ -84,7 +85,7 @@
 | The bomb, by dungeon level: what it takes, roll by roll | `world/chests.bomb_hits`, from `c64_bomb` | world/shots (SURFACE_HITS is level 0's), hands/levels (a trap's cost on a route: its mean from each living member, by the first member's chance to fail the dodge), entities/risk (who the bomb of a chest or of a trap on that level may kill: `trap`, `crossing`) |
 | What a step in a dungeon costs a route, in dungeon turns: a trap, gremlins; the squares that cost more than a step | `hands/levels.Levels` (step_cost), `DANGERS` | hands/below (the dungeon route), player/trips (what a trip crosses) |
 | How long the way below ground is, for the planner: the turns of the hands' own route | `player/trips.Trips` (below, from hands/below) | View.below, read by the planner's walk (quest/costs `travel`). quest_costs.json "travel" "level" is the guess where no way is known: the paper game, and a dungeon not yet seen |
-| What a hit point the party may expect to lose counts for on a route, in steps | `entities/risk.STEPS_A_HIT_POINT` | hands/fire (`SHOT_COST`), hands/levels (a trap's cost) |
+| What a hit point the party may expect to lose counts for on a route, in steps | `entities/risk.STEPS_A_HIT_POINT` | hands/fire (`SHOT_COST`), hands/levels (a trap's cost), player/trips |
 | The chance that a trap is not dodged | `entities/risk.undodged`, from `world/chests.ROLLS` | entities/risk (a chest's trap), hands/levels (a dungeon's trap) |
 | What a strange wind costs a route: turns, once for each stretch of wind entered (8) | `hands/below.WIND` | hands/below |
 | The level K leaves a dungeon's top level for: Sosaria | `hands/below.ABOVE` | hands/below (the way out as a goal), hands/go |
@@ -92,9 +93,9 @@
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), quest/fill (the castle, Dawn, Yew, the Time Lord's dungeon), scripts/costs_recordings |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | quest/fill (the "ground" spots every game's book begins with, one a circuit at its first waypoint, and so the planner, which picks one), hands/field_jobs (the hunt walks the one its spot names), examples/monster_heat (its table) |
-| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, the reach cost), entities/risk (the shots' toll), world/grounds, scripts/watch_ap2 |
+| Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, the reach cost), entities/risk (the shots' toll), world/grounds |
 | The game's roll of a byte, 0-255 | `world/chests.ROLLS` | world/chests (its dice), world/shots, hands/fire, entities/upkeep (a chest's gold), entities/risk |
-| A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from) |
+| A monster's step toward the party, the monsters that keep to the sea, the ground the others walk | `world/monster_step.step`, `SEA_KINDS`, `LAND_TERRAIN`, `terrain_ok` | screens/overworld (the game's step), hands/fire (where a shooter will fire from), hands/eyes (MONSTERS: those of the sea) |
 | What a hit takes from each member, roll by roll (8 to 85) | `world/shots.SURFACE_HITS`, from `world/chests.c64_bomb` (the game's bomb) | hands/fire (`SHOT_COST`), entities/risk (who a shot or a bomb may kill) |
 | The most a hit takes on Sosaria: a shot, or a chest's bomb | `world/shots.SURFACE_MOST`, the most of SURFACE_HITS | entities/risk (over it no hit kills: the sums of shots are worked out only where they may) |
 | How well a member dodges a chest's trap | `world/chests.disarm_factor` | the game, hands/eyes (Member.disarm: who opens a chest by hand, `hands/field_jobs.opener_of`), player/view (the trap's toll for that opener) |
@@ -108,7 +109,7 @@
 | The gold a chest brings, expected: opened by the spell (45), all its booty; by hand (41), less the bomb's share | `entities/upkeep.chest_gold_spell`, `chest_gold_hand` | quest/tree (bars chest_gold_spell, what cast_open brings of gold, and chest_gold_hand, what open_by_hand brings) |
 | The walk to a chest in sight, at most half the screen across | scripts/costs_figures.py `_CHEST_WALK`, VIEWPORT_TILES // 2 | quest_costs.json, the guessed steps of open_cast and open_hand |
 | What a square by the whirlpool costs a ship's way: more than any way round it, less than a door | `hands/route._WHIRL` | hands/route |
-| The keys that change the craft, B and X, and what a change costs a way (a step) | `hands/route.CHANGES`, `hands/route.find` | hands/route, hands/go |
+| The keys that change the craft, B and X, and what a change costs a way (a step) | `hands/route.CHANGES`, `hands/route.find` | hands/route, hands/go, hands/sea (`by_pirate`) |
 | Where an empty ship lies, as far as the party knows | `quest/book.Book` (its ships), written by `hands/sea.note` | hands/hands (Go's ships), hands/sea (`has_ship`) |
 | Where Ambrosia's pirates lie as the party arrives | the game's own map, read by `quest/fill` into the Book's spots of the kind "pirate" | quest/book (`pirates`, until the visit has moved them) |
 | Where a pirate a ship may be won from is, as far as the party knows | `quest/book.Book` (its pirates), written by `hands/sea.note_pirates`; forgotten back on Sosaria, with the ships of elsewhere (`hands/sea.note`) | hands/hands (Go's pirates) |
@@ -124,10 +125,10 @@
 | A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | Who uses which piece, and which gift helps most | `entities/gear.best_held`, `gift`, `settled` | hands/gear (best_of, hand_on), quest/from_game (kitted, spares and buys), quest/sim (`_ready`) |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
-| The smiths' kinds of gear ("weapons", "armour"), and by kind its pieces, their order, what the smiths deal in and its class in data/shops.json | `entities/gear.SMITH_KINDS`, `SMITH_GEAR` | quest/view, quest/from_game, hands/shops (deals_in), hands/gear |
-| The order of the Marks in a Character | `entities/character.MARK_SLOTS` | world/dungeon (touch_mark), ui/party_panel (MARKS), hands/eyes (Member.marks), quest/view (MARKS, their names), quest/from_game, quest/sim |
+| The smiths' kinds of gear ("weapons", "armour"), and by kind its pieces, their order, what the smiths deal in and its class in data/shops.json | `entities/gear.SMITH_KINDS`, `SMITH_GEAR` | quest/view, quest/from_game, hands/shops (deals_in), hands/gear, quest/sim |
+| The order of the Marks in a Character | `entities/character.MARK_SLOTS` | world/dungeon (touch_mark), ui/party_panel (MARKS), hands/eyes (Member.marks), quest/fill (the rods), quest/view (MARKS, their names), quest/from_game, quest/sim |
 | The dungeons' maps | `quest/view.DUNGEONS`, from assets.MAP_NAME_TO_ID | quest/view, quest/fill, quest/sim, scripts/quest_costs, scripts/costs_recordings |
-| Ambrosia's shrines, where each card is searched for, by the order a Character holds the cards | `special_commands.CARD_SQUARES`; the order: `entities/character.CARD_SLOTS` | do_search, quest/fill (the shrines), quest/from_game (the cards a party holds) |
+| Ambrosia's shrines, where each card is searched for, by the order a Character holds the cards | `special_commands.CARD_SQUARES`; the order: `entities/character.CARD_SLOTS` | do_search, quest/fill (the shrines), hands/ambrosia_jobs, hands/eyes (Member.cards), quest/from_game (the cards a party holds) |
 | Where the Exotics are dug up | `special_commands.DIGS`; which is whose, by `quest/view.EXOTIC_KINDS`: `quest/book.DIG_SITES` | do_dig, quest/book (the kinds of spot), quest/fill, quest/sim |
 | What the walk to a place costs beyond the squares: the sea, a level below ground, a fight there, the search for the whirlpool | quest_costs.json "travel" | quest/costs (Costs.sea, per_level, fight_hp, whirlpool: the price of a trip, and the food it packs); scripts/costs_figures.TRAVEL reads them from the table and `quest_costs.py` writes them back |
 | How often a hunt leaves a ship | scripts/costs_ships.py (`TURNS`, `BOARDED`: 48 real games) | quest_costs.json, the outcomes' column "ship" (`quest_costs.py --below` puts it in); quest/planner (the need "ship" is counted by it), quest/sim (`_hunt`) |
@@ -136,19 +137,19 @@
 | Where the whirlpool starts | `world/whirlpool.Whirlpool` (x, y) | the game, quest/fill (the whirlpool), and through it scripts/quest_costs (Ambrosia's gate) |
 | The loop the hands sail to find the whirlpool: eight waypoints on the west edge (x = 2) and the south edge (y = 62) | `world/grounds.WHIRLPOOL_LOOP` (not one of the hunting circuits) | hands/sea_jobs (`to_the_whirlpool`, which walks it by field_jobs `leg_of`, as the hunt walks its circuit) |
 | Where the whirlpool leaves the party on Ambrosia | `screens/overworld.AMBROSIA_LANDING` | screens/overworld, quest/sim |
-| The silver snake's tiles; the squares EVOCARE crosses from are beside them | `screens/overworld.SNAKE_NORTH`, `SNAKE_SOUTH` | screens/overworld (the yell), quest/fill (`_serpent`, found on Sosaria's tiles) |
+| The silver snake's tiles; the squares EVOCARE crosses from are beside them | `screens/overworld.SNAKE_NORTH`, `SNAKE_SOUTH` | screens/overworld and screens/town (the yell), hands/chart (`yells`), quest/fill (`_serpent`, found on Sosaria's tiles) |
 | Where each map opens on Sosaria, and whether by sea (ship or moongate only) | data/maps.json (Sosaria's portals: x, y, and start_x, start_y where a map is entered) and the whirlpool's start for Ambrosia. quest_costs.json "gates" is a generated copy, written by scripts/quest_costs.py `gates`, because quest/costs may not read the game's maps (tests/test_quest_wall); tests/test_quest_costs checks it against the maps | the portals: quest/fill (the book's gates), hands/chart (ways_in, leads_to), quest/sim (the Castle of Death's door); the copy: quest/costs (`Costs.gates`, travel), quest/sim (its gates, and what is by sea) |
 | Of the places reached by sea, those a moongate leads to | `quest/sim.BY_GATE` (the clue survey) | quest/sim (passable) |
 | What starving and poison take from a member | `entities/party.STARVING_HURT`, `POISON_HURT` | entities/party (age_chars), quest/sim (`_age`) |
 | The chance SURMANDUM raises the dead (else ashes) | `combat/magic.SURMANDUM_TAKES` | the spell, quest/sim (`_cast`) |
 | The healer's sacraments' numbers; the guild's keys (each name's first letter) | `screens/vendor_dialog.HealerVendorDialog` (NUMBERS), `GuildVendorDialog` (LIST_NAMES) | the shops, hands/shops (SERVICES, SUPPLIES) |
 | The level the cost table counts: the second-lowest living member's | `quest/costs.level_of` | quest/planner, quest/sim, scripts/costs_recordings, scripts/ap2_records |
-| The short way round Sosaria | `constants.sosaria_offset`, `sosaria_steps` | world/grounds (the nearest circuit), quest/costs (travel), quest/sim (`_toward`) |
+| The short way round Sosaria | `constants.sosaria_offset`, `sosaria_steps` | world/grounds (the nearest circuit), quest/costs (travel), quest/sim (`_toward`), hands/sea_jobs (the nearest waypoint), hands/gates (`note`: who was carried off) |
 | A member's status in words: "good", "poisoned", "dead", "ashes" | `entities/upkeep.STATUS_WORDS` | hands/eyes (Member.status), quest/view (`_status`), entities/upkeep (`fee`) |
-| The kinds of spot the book keeps | `quest/book.SPOT_KINDS`, `GROUND`, `TOWN` | quest/tree_check, quest/sim (SPOT_KINDS); quest/fill, quest/planner, player/player (GROUND); quest/planner (TOWN) |
+| The kinds of spot the book keeps | `quest/book.SPOT_KINDS`, `GROUND`, `TOWN` | quest/tree_check, quest/sim, quest/fill (SPOT_KINDS); quest/fill, quest/planner, player/player (GROUND); quest/planner (TOWN) |
 | What the hands can do, and so what is closed to the planner | `hands/jobs.JOBS`, and of a job's needs `NOT_BUILT` | player/orders (`opened`: every way whose routine has no job, or none for what it yields), hands/jobs |
 | No light lasts on a strange wind | `hands/levels.Levels` (windy) | hands/dungeon_jobs (ignite), player/view (dark) |
-| The towns' maps | data/maps.json (map type "city") | hands/chart (`_holds`), quest/sim (who can be spoken to, but in the Castle of Death and Dawn). scripts/costs_recordings TOWNS and tests/test_hands_route TOWNS take the range of map ids from Lord British's castle to Fawn instead (left for round B: the two sets differ by Ambrosia) |
+| The towns' maps | data/maps.json (map type "city") | hands/chart (`_holds`), quest/sim (who can be spoken to, but in the Castle of Death and Dawn). tests/test_hands_route TOWNS (less Ambrosia). scripts/costs_recordings TOWNS takes the range of map ids from Lord British's castle to Fawn instead (left for round B: the two sets differ by Ambrosia) |
 | What a heal brings in the cost table, and the steps of casting it | scripts/costs_figures.py `_cast_heal`, `HEALED`, from the game's spells, `mana_a_tick` and MAX_PARTY_MEMBERS; the healer it assumes (`_HEALER`) is the script's own | quest_costs.json (healed; cast_heal's steps) |
 | The paper game's guesses | the odds the cost script writes: quest_costs.json "paper" (scripts/costs_figures PAPER); the rest of the model (the walk's length, the bad hurt, Dawn's wizard's share, the castle's blow, the raised member's HP and the like): literals in quest/sim.py, named in its docstring | quest/sim |
 | An equal share of the food | `entities/upkeep.equal_share` (whole rations, no more than MOST_FOOD) | hands/town_jobs (the sharing out, and who may be raised), quest/view (share_would_bring), quest/sim (shared_out, _feed_dead) |
@@ -178,11 +179,13 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
 | 2, 8 | `ui/minimap.CELL`, `DUNGEON_CELL` | pixels a square of the mini-map | a chest's trap odds; what a wind counts for on a route |
 | - | `tests/test_autoplay_fawn_pace.PIRATE` | a square where a test's pirate lies | what a pirate's ship counts for on a route |
+| - | `quest/view.CARDS` | the Cards in the order the paper game's dice are thrown for them: another order plays another game from the same seed | the order a Character holds them (`CARD_SLOTS`); the names are the same four |
 | - | `ui/minimap.HERE` | the colour of the party on the mini-map | the planner's length of a way to where it stands |
 | - | `ui/text_log.STEPS` | the commands the log counts as steps | the tree's |
 | - | `tests/test_ui_layout.SIZE` | a window, in pixels | Sosaria's size |
 | 12 | `ui/party_panel.SPREAD_MAX` | the most the party panel's rows are spread by | the row of the Castle's panels |
 | 8, 9,000 | `scripts/watch_ambrosia.KEYS`, `GOLD` | what the trial party holds | what a wind counts for on a route; the paper game's most errands |
+| 9 | `scripts/watch_ambrosia.LEVEL`, `tests/test_discovery_prisoners.MONTOR_WEST` | the trial party's level; a map's id | the points a shrine sells at a time |
 | 8 | `constants.MOON_FACES` | faces of each moon, and moongates | what a wind counts for on a route |
 | 4 | `world/moons.TURNS_PER_PHASE` | turns a moon keeps its phase | members in a party; the turns of eating off Sosaria |
 | 3 | `world/shots.CANNON_RANGE` | squares the party's own shot flies | how far a pirate's or dragon's does |

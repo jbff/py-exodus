@@ -1412,10 +1412,12 @@ class TownScreen(BaseScreen):
             tile = gm.get_tile(tx, ty) if gm else None
             return getattr(tile, "index", -1)
 
+        from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH
+
         oy = y
-        if _index(x, y - 1) == 59:  # snake2, LW tile value 236
+        if _index(x, y - 1) == SNAKE_SOUTH:
             oy -= EVOCARE_ROWS
-        if _index(x, y + 1) == 58:  # snake1, LW tile value 232
+        if _index(x, y + 1) == SNAKE_NORTH:
             oy += EVOCARE_ROWS
         if oy == y:
             self.text_log.add_message("NO EFFECT!")

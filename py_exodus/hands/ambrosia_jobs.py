@@ -12,13 +12,12 @@ from py_exodus.hands.order import Next, Order, Walk, attempt, enter
 from py_exodus.hands.sea_jobs import to_the_whirlpool
 from py_exodus.hands.shops import join_gold
 from py_exodus.special_commands import CARD_SQUARES
-from py_exodus.world.shrine import POINT, shrine_stat
+from py_exodus.world.shrine import OFFERING_MOST, POINT, shrine_stat
 
 AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
 #: Each shrine's square and its stat, by the Card found there: the game's own.
 _SQUARES = dict(zip(CARD_SLOTS, CARD_SQUARES))
 _STATS = {card: shrine_stat(x) for card, (x, _) in _SQUARES.items()}
-_DIGIT = 9  # the most a shrine takes at a time, in hundreds of gold
 
 
 def visit(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -106,7 +105,8 @@ def _give(order: Order, sight: Sight, chart: Chart, card: str) -> Do | Failed | 
     points = min(short[who], _points(sight))
     if not points:
         return None
-    digits = [_DIGIT] * (points // _DIGIT) + [points % _DIGIT] * (points % _DIGIT > 0)
+    whole, rest = divmod(points, OFFERING_MOST)
+    digits = [OFFERING_MOST] * whole + [rest] * (rest > 0)
     answers = ("shrine:member", str(who)), *(("shrine:offer", str(n)) for n in digits)
     offering = Do("e", answers, f"{short[who]} {stat} for {who}")
     return join_gold(order, sight, who, points * POINT) or attempt(order, offering)

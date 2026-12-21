@@ -28,11 +28,13 @@ from py_exodus.world.dungeon import DUNGEON_MONSTERS, in_view
 from py_exodus.world.field_of_view import in_sight
 from py_exodus.world import moons
 from py_exodus.world.map import DungeonTile
+from py_exodus.world.monster_step import SEA_KINDS
+from py_exodus.world.tile_effects import all_members_mark_of_force, lava_is_safe
 
 Place = Literal["surface", "town", "dungeon", "fight", "other"]
 
 #: Those that are monsters by their looks, whatever they are doing.
-MONSTERS = frozenset({*DUNGEON_MONSTERS, "pirate", "serpent", "squid"})
+MONSTERS = frozenset({*DUNGEON_MONSTERS, *SEA_KINDS})
 #: Things a "person" of the game can be drawn as: the Castle of Death's hidden
 #: monsters. To a player they are the floor, the grass and a chest.
 _THINGS = frozenset({"floor", "grass", "chest"})
@@ -62,8 +64,6 @@ class Figure:
 
 @dataclass(frozen=True)
 class Member:
-    profession: str  # as Ztats shows it: "Thief"
-    dexterity: int
     level: int
     hp: int
     max_hp: int
@@ -148,21 +148,13 @@ class Sight:
     #: The log's lines since it had ``look``'s ``heard`` lines; none without one.
     said: tuple[str, ...] = ()
     heard: int = 0  # lines the log has had in all
+    #: The Marks that work for the party as it is (``_working``).
+    marks: frozenset[str] = frozenset()
 
     @property
     def living(self) -> dict[int, Member]:
         """By their number in the party."""
         return {i: m for i, m in enumerate(self.members, 1) if m.alive}
-
-    @property
-    def marks(self) -> frozenset[str]:
-        """Those that work for the party as it is: Force, for its fields, when
-        every member has it, the dead too; Fire, for its lava, when every
-        living one has; the Snake's when one of the living has, who yells."""
-        living = [m.marks for m in self.living.values()]
-        works = {"force": all("force" in m.marks for m in self.members), "fire": all("fire" in m for m in living),
-                 "snake": any("snake" in m for m in living)}  # fmt: skip
-        return frozenset(mark for mark, does in works.items() if living and does)
 
 
 def look(sm: Any, heard: int | None = None) -> Sight:
@@ -200,8 +192,19 @@ def look(sm: Any, heard: int | None = None) -> Sight:
         moons=(0, 0) if party is None else moons.phases(party.moon_phase),
         said=() if heard is None or party is None else tuple(history.since(heard)),
         heard=0 if party is None else history.total,
+        marks=frozenset() if party is None else _working(party),
         **below,
     )
+
+
+def _working(party: Any) -> frozenset[str]:
+    """The Marks that work for the party as it is: Force, for its fields, and
+    Fire, for its lava, by the game's own rules; the Snake's when one of the
+    living has it, who yells. None when nobody lives."""
+    living = [m for m in party.members if not m.is_disabled()]
+    snake = MARK_SLOTS.index("snake")
+    works = {"force": all_members_mark_of_force(party), "fire": lava_is_safe(party), "snake": any(m.marks[snake] for m in living)}
+    return frozenset(mark for mark, does in works.items() if living and does)
 
 
 def _place(screen: Any) -> Place:
@@ -330,8 +333,6 @@ def _pack(stacks: Mapping[Any, int]) -> list[Any]:
 def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member:
     alive = not m.is_disabled()
     return Member(
-        profession=m.profession.value.title(),
-        dexterity=m.dexterity,
         level=m.level,
         hp=m.hp,
         max_hp=m.max_hp,

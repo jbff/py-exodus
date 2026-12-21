@@ -12,9 +12,9 @@ from __future__ import annotations
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import discovery, services
 from py_exodus.constants import SOSARIA, Transport
-from py_exodus.quest.book import DIG_SITES, GROUND, Book
+from py_exodus.quest.book import DIG_SITES, GROUND, SPOT_KINDS, Book
 from py_exodus.quest.view import DUNGEONS, Spot
-from py_exodus.entities.character import CARD_SLOTS
+from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH, can_move_to
 from py_exodus.special_commands import CARD_SQUARES, PRAY_SQUARE
 from py_exodus.world.grounds import circuits
@@ -23,18 +23,10 @@ from py_exodus.world.map import DungeonTile
 from py_exodus.world.whirlpool import Whirlpool
 
 
-#: Mark rods by DungeonTile (the marks slots are Kings, Fire, Snake, Force).
-_RODS = {
-    "kings": DungeonTile.MARK_KINGS,
-    "fire": DungeonTile.MARK_FIRE,
-    "force": DungeonTile.MARK_FORCE,
-    "snake": DungeonTile.MARK_SNAKE,
-}
-_FOUNTAINS = {
-    "heal": DungeonTile.FOUNTAIN_HEAL,
-    "cure": DungeonTile.FOUNTAIN_CURE,
-    "poison": DungeonTile.FOUNTAIN_POISON,
-    "acid": DungeonTile.FOUNTAIN_ACID,
+#: The rods and the fountains by the game's own tile: "rod:kings" is the
+#: Mark of Kings', "fountain:heal" the one that heals.
+_BY_TILE = {DungeonTile[f"MARK_{mark.upper()}"]: f"rod:{mark}" for mark in MARK_SLOTS} | {
+    DungeonTile[kind.upper().replace(":", "_")]: kind for kind in SPOT_KINDS if kind.startswith("fountain:")
 }
 #: The Time Lord is in the Dungeon of Time.
 TIME_LORD_DUNGEON = MAP_NAME_TO_ID["TIME"]
@@ -113,16 +105,14 @@ def everything() -> Book:
     book.add("lord_british", _lord_british(assets))
     book.add("circle", Spot(yew, *PRAY_SQUARE))
 
-    by_tile = {tile: f"rod:{n}" for n, tile in _RODS.items()}
-    by_tile.update({tile: f"fountain:{n}" for n, tile in _FOUNTAINS.items()})
     for mid in DUNGEONS:
         dmap = load_map(mid, assets)
         for z in range(dmap.levels):
             for y in range(dmap.height):
                 for x in range(dmap.width):
                     tile = dmap.get_tile(x, y, z)
-                    if tile in by_tile:
-                        book.add(by_tile[tile], Spot(mid, x, y, z))
+                    if tile in _BY_TILE:
+                        book.add(_BY_TILE[tile], Spot(mid, x, y, z))
                     elif tile is DungeonTile.TIME_LORD and mid == TIME_LORD_DUNGEON:
                         book.add("time_lord", Spot(mid, x, y, z))
 

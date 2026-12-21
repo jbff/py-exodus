@@ -66,7 +66,7 @@ from py_exodus.special_commands import BRIBE, do_dig, do_search
 from py_exodus.world.dungeon import ENTRY_SQUARE
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonMap
-from py_exodus.world.shrine import POINT, offer, shrine_stat
+from py_exodus.world.shrine import OFFERING_MOST, POINT, offer, shrine_stat
 
 CASTLE, AMBROSIA, SNAKE, DAWN, YEW = (MAP_NAME_TO_ID[n] for n in ("EXODUS", "AMBROSIA", "SNAKE", "DAWN", "YEW"))
 LEG = 30  # squares walked between two looks at the party
@@ -1024,7 +1024,7 @@ class Game:
     def _offer(self, card: str, given: list[int]) -> int:
         for m, n in zip(self.party.members, given):
             while n:  # one digit at a time, from the purse of the one who gives
-                part = min(n, 9)
+                part = min(n, OFFERING_MOST)
                 purse = m.gold
                 m.gold = part * POINT
                 offer(self.party, m, self._stat(card), part)

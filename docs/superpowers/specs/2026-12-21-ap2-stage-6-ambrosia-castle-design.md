@@ -310,9 +310,9 @@ Wave 3: **7.** Whole-stage review; measured costs replace the guesses; the READM
 
 - With capture as the planner's way (3.2 B): about 30 fewer in the hands, more in the player, and the north bay unsolved.
 - The sweep in task 1 may merge Sosaria-only twins in `fire.py` and `field_jobs.py`; I can't promise a number before it is done.
-- Or the limit is 3,600 for this stage.
+- Or the limit goes up for this stage.
 
-**(user, 2026-12-21)** 3,600, and the whole-stage review reports what it gave back. The new jobs get two new files; `eyes.py` (340) and `field_jobs.py` (355) are near their 400.
+**(user, 2026-12-21)** The hands' limit is **3,800** lines in all (3,600 until the whole-stage review). It is an alarm, not a wall: near it one looks for fluff, and with none to find it goes up; clear code is never squeezed to save lines. This is the one place it is written. The new jobs get two new files; `eyes.py` (340) and `field_jobs.py` (355) are near their 400.
 
 ## 11. Risks
 
@@ -349,4 +349,4 @@ Wave 3: **7.** Whole-stage review; measured costs replace the guesses; the READM
 
 **Ruled 2026-12-21:** the walk wins the ship on Ambrosia, as a starter; the sail finds the whirlpool, the gem is the fallback; all stats before the Castle, at 4,500 gold a trip, until two whole games show the cost; the stat targets and the buying order as in 3.4; casting only in the Castle for now, a rest between force fields if it proves needed.
 
-Also: the hands' limit is 3,600 for this stage, and the whole-stage review looks for lines to give back; the five closed ship nodes (`capture`, `capture_hurt`, `passage`, `pay_raise_sail`, `pay_recall_sail`) go.
+Also: the hands' limit is as in section 10, and the whole-stage review looks for lines to give back; the five closed ship nodes (`capture`, `capture_hurt`, `passage`, `pay_raise_sail`, `pay_recall_sail`) go.
