@@ -32,7 +32,7 @@ def ignite(order: Order, sight: Sight, chart: Chart) -> Next:
         return Done()
     if sight.place != "dungeon":
         return Failed("not there")
-    if chart.levels.tile(sight.map_id, sight.level, sight.x, sight.y) == DungeonTile.WIND_TRAP:
+    if chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y):
         return Failed("strange wind")
     holder = _holder(sight, "torches")
     return attempt(order, Do("i", (("ignite:member", str(holder)),), "ignite")) if holder else Failed("no torch")

@@ -57,7 +57,7 @@ class Go:
         self.goals = goals
         self.meet = meet
         self.off: Set[Square] = frozenset()  # squares never to step on
-        self.wary: Set[Square] = frozenset()  # squares a step counts ten on
+        self.wary: Set[Square] = frozenset()  # squares a step counts route._WARY on
         self.prey: Set[Square] = frozenset()  # where the monsters it goes up to stand
         self.depth = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
         self._map_id = map_id
@@ -143,7 +143,7 @@ class Go:
     ) -> tuple[Square, ...]:
         """The cheapest way around ``people``, if there is any; else the
         cheapest through them, to wait for them. A square beside a monster
-        or ``wary`` counts ten steps, one in a shot's reach what the shots
+        or ``wary`` counts ``route._WARY`` steps, one in a shot's reach what the shots
         there may take (fire.py). People are no reason for a door more."""
         wary = self.wary | {
             chart.on_map(self._map_id, f.x + dx, f.y + dy)

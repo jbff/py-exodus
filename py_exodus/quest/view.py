@@ -11,13 +11,14 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import SOSARIA, Spell
+from py_exodus.constants import SOSARIA, Spell, Status
 from py_exodus.combat.magic import SANCTU_HEAL
 from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.party import HEAL_EVERY
-from py_exodus.entities.upkeep import CURE, FOOD, POISON, bill, fee, healer_prices, hp_at, kept_for_the_dead, lacking
+from py_exodus.entities.upkeep import CURE, FOOD, POISON, STATUS_WORDS, bill, fee, healer_prices, hp_at
+from py_exodus.entities.upkeep import kept_for_the_dead, lacking
 
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
@@ -198,7 +199,7 @@ def kept(members: tuple[Member, ...]) -> int:
 
 def _status(m: Member) -> str:
     """As the game names it, where it is the healer's business."""
-    return "ashes" if m.ashes else "dead" if not m.alive else "good"
+    return STATUS_WORDS[Status.ASHES if m.ashes else Status.DEAD if not m.alive else Status.GOOD]
 
 
 def too_poor(view: View) -> bool:

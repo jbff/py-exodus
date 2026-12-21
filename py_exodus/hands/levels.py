@@ -35,6 +35,8 @@ Place = tuple[int, int, int, int]  # dungeon, level from 0, x, y
 #: a ladder, each with the ladder it wants.
 STEP_KEYS = {"up": 1, "down": -1}
 LADDER_KEYS = {"k": "up", "d": "down"}
+#: The squares a route prices above a step (``step_cost``): a trap, gremlins.
+DANGERS = (DungeonTile.PIT_TRAP, DungeonTile.GREMLINS)
 _LADDERS = {"": DungeonTile.NOTHING, "up": DungeonTile.LADDER_UP, "down": DungeonTile.LADDER_DOWN}
 
 
@@ -154,6 +156,10 @@ class Levels:
     @staticmethod
     def _on(map_id: int, z: int, x: int, y: int) -> Place:
         return map_id, z, x % DungeonMap.width, y % DungeonMap.height
+
+    def windy(self, map_id: int, z: int, x: int, y: int) -> bool:
+        """A strange wind: no light lasts the turn there."""
+        return self.tile(map_id, z, x, y) == DungeonTile.WIND_TRAP
 
     def may_step(self, map_id: int, z: int, x: int, y: int) -> bool:
         """Only a wall stops a step; a square not known is one."""

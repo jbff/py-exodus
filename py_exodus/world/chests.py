@@ -146,6 +146,14 @@ def trap_kind(a: int, b: int) -> int:
     return (a & b) & 0x03
 
 
+@cache
+def trap_odds() -> dict[int, float]:
+    """The chance that a chest has a trap of each kind: one in ``TRAPPED``
+    is trapped, of kind ``trap_kind``."""
+    kinds = [trap_kind(a, b) for a in range(ROLLS) for b in range(ROLLS)]
+    return {kind: kinds.count(kind) / len(kinds) / TRAPPED for kind in set(kinds)}
+
+
 def _chest_item_drops(member: PartyMember) -> list[str]:
     """LairWare GetChestBooty's item rolls (UltimaMain.c:1702-1726)."""
     if random.randrange(ROLLS) > 63:

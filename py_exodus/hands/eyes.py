@@ -11,10 +11,11 @@ from types import MappingProxyType
 from typing import Any, Literal
 
 from py_exodus.combat.magic import get_castable_spell_types
-from py_exodus.constants import VIEWPORT_TILES, ArmorType, Spell, Status, WeaponType
+from py_exodus.constants import VIEWPORT_TILES, ArmorType, Spell, WeaponType
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import objects_on
+from py_exodus.entities.upkeep import STATUS_WORDS
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.screens.overworld import OverworldScreen
@@ -36,7 +37,6 @@ _THINGS = frozenset({"floor", "grass", "chest"})
 #: What roams the surface and looks as peaceful as it does in a town. The rest
 #: of those out there are all among the Book of Lore's monsters.
 _HARMLESS = frozenset({"whirlpool", "horse", "jester"})
-_STATUS = {Status.GOOD: "good", Status.POISONED: "poisoned", Status.DEAD: "dead", Status.ASHES: "ashes"}
 
 _PLACES: dict[type, Place] = {OverworldScreen: "surface", TownScreen: "town", DungeonScreen: "dungeon"}
 MAPS = tuple(_PLACES.values())  # the places that are maps
@@ -315,7 +315,7 @@ def _member(m: Any) -> Member:
         food=m.food,
         alive=alive,
         ready_to_rise=alive and m.lord_british_refusal() is None,
-        status=_STATUS[m.status],
+        status=STATUS_WORDS[m.status],
         keys=m.keys,
         torches=m.torches,
         gems=m.gems,

@@ -12,7 +12,7 @@ from py_exodus.constants import (
     Transport,
     WeaponType,
 )
-from py_exodus.entities.character import MARK_SLOTS
+from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.entities.party import mana_a_tick
 from py_exodus.entities.gear import (
     SMITH_GEAR,
@@ -30,9 +30,6 @@ from py_exodus.entities.stat_targets import (
     SECOND_STR,
 )
 from py_exodus.quest.view import CARDS, Member, Spot, View, kept, no_trips
-
-# Card slots in a Character, in the game's own order.
-_CARD_SLOTS = ("death", "sol", "moons", "love")  # cards[0..3]
 
 _MELEE = (Profession.FIGHTER, Profession.BARBARIAN, Profession.PALADIN, Profession.RANGER)
 _DEX_SECOND = (Profession.THIEF, Profession.LARK)
@@ -64,7 +61,7 @@ def stats_short(c: Any) -> dict[str, int]:
 
 
 def _can(c: Any, spell: Spell) -> bool:
-    return spell.can_cast(c.profession) and int(c.max_mp) >= spell.cost
+    return spell.castable_with(c.profession, int(c.max_mp))
 
 
 def _member(c: Any) -> Member:
@@ -158,7 +155,7 @@ def view_of(
         torches=int(party.torches),
         keys=int(party.keys),
         gems=int(party.gems),
-        cards=frozenset(n for n in CARDS if any(m.cards[_CARD_SLOTS.index(n)] > 0 for m in members)),
+        cards=frozenset(n for n in CARDS if any(m.cards[CARD_SLOTS.index(n)] > 0 for m in members)),
         ship=moored or party.transport == Transport.SHIP,
         kitted=all(kitted for kitted, _, _ in gear.values()),
         spares=frozenset(smith for smith, (_, spare, _) in gear.items() if spare),

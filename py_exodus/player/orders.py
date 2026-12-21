@@ -5,18 +5,16 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order
+from py_exodus.quest import tree as quest_tree
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import Tree, Way
 
-#: What the hands can't do yet, by ``does``: later stages build each. Ways
-#: that do these are closed to the planner.
-CLOSED = frozenset({
-    "capture", "dig", "ambrosia",  # ships and moongates
-    "set_out", "enter_castle", "dawn_wizard",  # the end of the game
-    "talk", "pub_line", "oracle_line", "pray", "explore",  # finding out
-    "wait", "fight",  # the ways out of a town the party is shut in
-})  # fmt: skip
+#: What the hands can't do yet, by ``does``: every routine the tree names
+#: that has no job among the hands' (hands/jobs.py). Later stages build each.
+#: Ways that do these are closed to the planner.
+CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys()
 # Nothing sets the signal shut_in in a real game yet (player/view.py): its
 # ways are closed.
 #: Ways the hands could carry out, closed until their stage: of the rods,

@@ -53,7 +53,7 @@ class Walk:
     goals: tuple[Square, ...] | tuple[below.Goal, ...]  # in a dungeon each with its level
     meet: bool = False  # wait there for someone
     off: frozenset[Square] = frozenset()  # never stepped on
-    wary: frozenset[Square] = frozenset()  # a step counts ten
+    wary: frozenset[Square] = frozenset()  # a step counts route._WARY
     prey: frozenset[Square] = frozenset()  # monsters it goes up to: their shots are no cost on the way
     trip: str = ""  # only so a walk can be another with the same goals: a new Go, new patience
     depth: int = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top

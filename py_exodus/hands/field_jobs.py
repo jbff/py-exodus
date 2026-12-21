@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from py_exodus.combat.magic import SANCTU_HEAL
 from py_exodus.constants import Spell, Transport
 from py_exodus.entities import risk
-from py_exodus.entities.upkeep import chest_gold_spell
+from py_exodus.entities.upkeep import chest_gold_spell, hp_at
 from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
@@ -17,7 +17,7 @@ from py_exodus.hands.fire import in_reach, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
-from py_exodus.hands.shops import hurt, poisoned
+from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
 
@@ -47,9 +47,14 @@ class Prayer:
     def cost(self) -> int:
         return self.spell.cost
 
+    def castable_by(self, m: Member, magic: int) -> bool:
+        """``m`` may cast it, and ``magic`` pays for it."""
+        return self.letter in m.prayers and magic >= self.cost
+
 
 #: The chest spell: it opens the chest under the caster with no trap, and
-#: fails one time in four, its magic spent and the chest left.
+#: fails as combat/magic's ``_appar_unem_fizzle`` has it, its magic spent
+#: and the chest left.
 CHEST_SPELL = Prayer(Spell.APPAR_UNEM, lambda m, _: 0)
 
 #: By need; of two that would do, the first is cast. The big heal, dear for what
@@ -60,7 +65,7 @@ SPELLS = {
         Prayer(Spell.SANCTU, hurt),
     ),
     "cured": (Prayer(Spell.ALCORT, poisoned),),
-    "alive": (Prayer(Spell.SURMANDUM, lambda m, _: m.status == "dead"),),
+    "alive": (Prayer(Spell.SURMANDUM, LACKS["alive"]),),
     "opened": (CHEST_SPELL,),  # cast on no member: open_cast
 }
 
@@ -82,8 +87,8 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
         order.memory["cast"] = True  # a spell's last key was taken: the magic in hand is going to it
     forget_served(order, trials.values())
     if not lacks:
-        ashes = order.need == "alive" and any(m.status == "ashes" for m in sight.members)
-        return Failed("ashes") if ashes else Done()
+        burnt = order.need == "alive" and any(map(ashes, sight.members))
+        return Failed("ashes") if burnt else Done()
     casts = [(i, s) for i, s in lacks if _caster(sight, s)]
     if not casts:
         return Done() if order.memory.get("cast") else Failed("no magic")
@@ -96,7 +101,7 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def _caster(sight: Sight, spell: Prayer) -> int | None:
     """Who has the most magic of those who can cast it now."""
-    able = {i: m.mp for i, m in sight.living.items() if spell.letter in m.prayers and m.mp >= spell.cost}
+    able = {i: m.mp for i, m in sight.living.items() if spell.castable_by(m, m.mp)}
     return max(able, key=able.__getitem__, default=None)
 
 
@@ -147,13 +152,13 @@ def _rest(order: Order, sight: Sight) -> Next:
 
 def _casters(living: Iterable[Member], need: str) -> list[Member]:
     """Those who can cast a spell for it once they have rested."""
-    return [m for m in living if any(s.letter in m.prayers and m.max_mp >= s.cost for s in SPELLS[need])]
+    return [m for m in living if any(s.castable_by(m, m.max_mp) for s in SPELLS[need])]
 
 
 #: By need: have the living enough of it? The names mean what the planner
 #: means by them.
 _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
-    "hp": lambda living, percent: all(100 * m.hp >= percent * m.max_hp for m in living),
+    "hp": lambda living, percent: all(m.hp >= hp_at(percent, m.max_hp) for m in living),
     "mp_pct": lambda living, percent: all(100 * m.mp >= percent * m.max_mp for m in living),
     "heal_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "hp")),
     "cure_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "cured")),
@@ -184,7 +189,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     never passes in place. Every monster on Sosaria walks straight at the
     party and stops at the first water or mountains, and the game keeps it
     until it dies: a circuit goes by where they stop. On the way a step in a
-    pirate's reach counts ten, and one in a shot's reach what the shots may
+    pirate's reach counts ``route._WARY``, and one in a shot's reach what the shots may
     take (fire.py); no step is onto a gate. Where nothing comes, the hunt
     does not end by itself: the planner's budget for the errand ends it, and
     the planner sets the hunt aside on that circuit: the next is on another."""

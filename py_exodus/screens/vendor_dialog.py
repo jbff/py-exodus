@@ -669,7 +669,7 @@ class GuildVendorDialog(BaseVendorDialog):
 
     #: C64 SHP5 $9400's names (``Keys-50g``, ``Torches-5/30g``), by kind;
     #: each name's first letter is its key.
-    _LIST_NAMES = {"key": "Keys", "torch": "Torches", "powder": "Powders", "gem": "Gems"}
+    LIST_NAMES = {"key": "Keys", "torch": "Torches", "powder": "Powders", "gem": "Gems"}
     _FIELDS = {"gem": "gems", "key": "keys", "powder": "powder", "torch": "torches"}
 
     def init(self) -> None:
@@ -679,13 +679,13 @@ class GuildVendorDialog(BaseVendorDialog):
         return (item.guild_item_type or "").lower()
 
     def _list_row(self, item: VendorItemDef) -> str:
-        name = self._LIST_NAMES.get(self._kind(item), self._kind(item).capitalize())
+        name = self.LIST_NAMES.get(self._kind(item), self._kind(item).capitalize())
         qty = f"{item.quantity}/" if (item.quantity or 1) > 1 else ""
         return f" {name}-{qty}{item.price}g"
 
     def _item_for_key(self, key: str) -> VendorItemDef | None:
         for item in self.vendor.items:
-            name = self._LIST_NAMES.get(self._kind(item))
+            name = self.LIST_NAMES.get(self._kind(item))
             if name and name[0].lower() == key:
                 return item
         return None
@@ -746,7 +746,7 @@ class HealerVendorDialog(BaseVendorDialog):
     a service that does nothing says nothing more."""
 
     #: The sacraments' numbers, by data/shops.json heal type.
-    _NUMBERS = {"CURE": "1", "FULLHEAL": "2", "RESURRECT": "3", "RECALL": "4"}
+    NUMBERS = {"CURE": "1", "FULLHEAL": "2", "RESURRECT": "3", "RECALL": "4"}
     _WHOM = {
         "CURE": "Cure whom?-", "FULLHEAL": "Heal whom?-",
         "RESURRECT": "Resurrect whom?-", "RECALL": "Recall whom?-",
@@ -768,7 +768,7 @@ class HealerVendorDialog(BaseVendorDialog):
 
     def _item_for_number(self, key: str) -> VendorItemDef | None:
         for item in self.vendor.items:
-            if self._NUMBERS.get(self._heal_key(item)) == key:
+            if self.NUMBERS.get(self._heal_key(item)) == key:
                 return item
         return None
 

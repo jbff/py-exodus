@@ -11,8 +11,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from functools import cache
 
+from py_exodus.constants import Status
+
 #: The healer's services, as data/shops.json names them.
 CURE, HEAL, RAISE, RECALL = "CURE", "FULLHEAL", "RESURRECT", "RECALL"
+
+#: A member's status as Autoplay 2.0 words it, the healer's "dead" and "ashes" too.
+STATUS_WORDS = {Status.GOOD: "good", Status.POISONED: "poisoned", Status.DEAD: "dead", Status.ASHES: "ashes"}
 
 #: Food, as piece_prices and the cost table's outcomes name it.
 FOOD = "food"
@@ -76,7 +81,8 @@ def piece_prices() -> dict[str, int]:
 def fee(status: str) -> int:
     """What bringing a member back costs at a healer: a raising for one who is
     "dead", a recall for one in "ashes"; nothing for the living."""
-    return healer_prices()[RAISE] if status == "dead" else healer_prices()[RECALL] if status == "ashes" else 0
+    prices = {STATUS_WORDS[Status.DEAD]: healer_prices()[RAISE], STATUS_WORDS[Status.ASHES]: healer_prices()[RECALL]}
+    return prices.get(status, 0)
 
 
 def kept_for_the_dead(statuses: Iterable[str]) -> int:
@@ -162,8 +168,6 @@ def chest_gold_hand() -> int:
     """The gold a chest opened by hand brings, expected: its booty, less
     what a bomb leaves none of (world/chests.py's trap odds). The dodge is
     not counted."""
-    from py_exodus.world.chests import BOMB, ROLLS, TRAPPED, trap_kind
+    from py_exodus.world.chests import BOMB, trap_odds
 
-    rolls = range(ROLLS)
-    bombs = sum(trap_kind(a, b) == BOMB for a in rolls for b in rolls) / len(rolls) ** 2
-    return round(_booty() * (1 - bombs / TRAPPED))
+    return round(_booty() * (1 - trap_odds()[BOMB]))

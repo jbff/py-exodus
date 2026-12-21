@@ -308,6 +308,10 @@ class Spell(Enum):
         """Check if the profession can cast this spell."""
         return bool(profession.mask & self.castable_mask)
 
+    def castable_with(self, profession: Profession, magic: int) -> bool:
+        """The profession may cast it, and ``magic`` pays for it."""
+        return self.can_cast(profession) and magic >= self.cost
+
     def can_cast_location(self, map_type: MapType) -> bool:
         """Check if spell can be cast in the given map type."""
         return bool(map_type.mask & self.location_mask)

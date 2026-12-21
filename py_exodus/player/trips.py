@@ -36,15 +36,14 @@ from py_exodus.hands.dungeon_jobs import VISITS
 from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.field_jobs import shots_on_the_way
 from py_exodus.hands.fire import under_fire
-from py_exodus.hands.levels import Levels
+from py_exodus.hands.levels import DANGERS, Levels
 from py_exodus.hands.order import Order
 from py_exodus.quest.tree import Tree, Way
 from py_exodus.quest.view import Spot
-from py_exodus.world.dungeon import ENTRY_FACING
+from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
 from py_exodus.world.map import DungeonTile
 
 NO_WAY = math.inf
-_DANGERS = (DungeonTile.PIT_TRAP, DungeonTile.GREMLINS)  # those the risk rule prices (risk.crossing)
 #: By each square that has a way to it: the traps and gremlins on that way.
 Crossed = dict[below.Goal, frozenset[below.Goal]]
 
@@ -106,7 +105,7 @@ class Trips:
         if not met:
             return NO_WAY
         tiles = [(levels.tile(dungeon, z, x, y), z) for x, y, z in frozenset().union(*met)]
-        tiles = [(tile, z) for tile, z in tiles if tile in _DANGERS]
+        tiles = [(tile, z) for tile, z in tiles if tile in DANGERS]
         traps = [z for tile, z in tiles if tile == DungeonTile.PIT_TRAP]
         hps = [m.hp for m in sight.living.values()]
         return risk.crossing(hps, sight.members[0].disarm, traps, len(tiles) - len(traps), len(sight.members))
@@ -122,13 +121,12 @@ class Trips:
 
     def _from_the_door(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed | None:
         """None: the way in is not known."""
-        foot = levels.way_out(dungeon)
-        if not foot or not sight.members:
+        if not levels.way_out(dungeon) or not sight.members:
             return None
         # All a step's cost asks of the party (levels.step_cost).
         walkers = (sum(m.alive for m in sight.members), len(sight.members), sight.members[0].disarm)
         if self._kept.get((dungeon, depth), (None,))[0] != (levels.changes, walkers):
-            start = (*foot[0], 0, ENTRY_FACING.name.lower())
+            start = (*ENTRY_SQUARE, 0, ENTRY_FACING.name.lower())
             crossed = _crossed(levels, dungeon, start, sight.members, depth)
             self._kept[dungeon, depth] = (levels.changes, walkers), crossed
         return self._kept[dungeon, depth][1]
@@ -142,7 +140,7 @@ def _crossed(levels: Levels, dungeon: int, start: below.Place, members: tuple[Me
     for _, at, came in below.spread(levels, dungeon, start, members, depth):
         if at in came:
             x, y, z, _ = at
-            new = at[:3] != came[at][:3] and levels.tile(dungeon, z, x, y) in _DANGERS
+            new = at[:3] != came[at][:3] and levels.tile(dungeon, z, x, y) in DANGERS
             on[at] = on[came[at]] | {at[:3]} if new else on[came[at]]
         first.setdefault(at[:3], on[at])
     return first

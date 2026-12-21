@@ -78,9 +78,9 @@ def trap(hps: Sequence[int], opener: int, disarm: int, level: int = 0) -> int:
     opener, and gas one for everyone. The booty a bomb leaves none of is
     not counted here: it is out of what the chest brings
     (upkeep.chest_gold_hand)."""
-    from py_exodus.world.chests import BOMB, ROLLS, TRAP_ACID, TRAP_GAS, TRAP_POISON, acid
+    from py_exodus.world.chests import BOMB, ROLLS, TRAP_ACID, TRAP_GAS, TRAP_POISON, acid, trap_odds
 
-    sprung = {kind: chance * undodged(disarm) for kind, chance in _traps().items()}
+    sprung = {kind: chance * undodged(disarm) for kind, chance in trap_odds().items()}
     burnt = [_struck(hp, tuple(map(acid, range(ROLLS)))) if i == opener else 0 for i, hp in enumerate(hps)]
     cure = healer_prices()[CURE]
     return ceil(
@@ -110,15 +110,6 @@ def _bombed(hps: Sequence[int], level: int) -> float:
     from py_exodus.world.chests import bomb_hits
 
     return _loss([_struck(hp, bomb_hits(level)) for hp in hps])
-
-
-@cache
-def _traps() -> dict[int, float]:
-    """The chance that a chest has a trap of each kind."""
-    from py_exodus.world.chests import ROLLS, TRAPPED, trap_kind
-
-    kinds = [trap_kind(a, b) for a in range(ROLLS) for b in range(ROLLS)]
-    return {kind: kinds.count(kind) / len(kinds) / TRAPPED for kind in set(kinds)}
 
 
 def _loss(falls: Sequence[float]) -> float:

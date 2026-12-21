@@ -11,8 +11,7 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import opener_of, to_a_chest
 from py_exodus.hands.fire import in_reach, toll
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.view import Spot, View, no_trips
-from py_exodus.world.map import DungeonTile
+from py_exodus.quest.view import SIGNALS, TOLLS, Spot, View, no_trips
 
 
 def view(
@@ -34,15 +33,17 @@ def view(
     surface, below = sight.place == "surface", sight.place == "dungeon"
     route = to_a_chest(sight, chart) if (surface or below) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
-    here = chart.levels.tile(sight.map_id, sight.level, sight.x, sight.y) if below and chart is not None else None
-    said = {"chest": route, "in_reach": reach, "dark": below and not sight.lit and here != DungeonTile.WIND_TRAP}
+    windy = below and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
+    chest, in_reach_, _shut_in, dark = SIGNALS
+    said = {chest: route, in_reach_: reach, dark: below and not sight.lit and not windy}
     tolls, living = {}, sight.living
     if route and living:
         opener = opener_of(sight)
         hps = [m.hp for m in living.values()]
+        walk, trap = TOLLS
         tolls = {
-            "chest_walk": toll(sight, route.squares, chart),
-            "chest_trap": risk.trap(hps, list(living).index(opener), living[opener].disarm, sight.level),
+            walk: toll(sight, route.squares, chart),
+            trap: risk.trap(hps, list(living).index(opener), living[opener].disarm, sight.level),
         }
     signals = frozenset(name for name, up in said.items() if up)
     return view_of(party, Spot(sight.map_id, sight.x, sight.y, sight.level), signals, tolls=tolls, trips=trips)

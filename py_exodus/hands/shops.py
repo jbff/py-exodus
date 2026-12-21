@@ -7,13 +7,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from py_exodus.entities.gear import SMITH_GEAR, SMITH_KINDS
-from py_exodus.entities.upkeep import CURE, HEAL, POISON, RAISE, RECALL, guild_lots, healer_prices
+from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, guild_lots, healer_prices, hp_at
 from py_exodus.hands.answers import Do, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Member, Sight, letter
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Order, Walk, attempt, enter
 from py_exodus.hands.route import find
+from py_exodus.screens.vendor_dialog import GuildVendorDialog, HealerVendorDialog
 
 
 @dataclass(frozen=True)
@@ -25,9 +26,9 @@ class Lot:
     price: int
 
 
-#: By shop and need; the lots are the game's.
+#: By shop and need; the lots and their keys are the game's.
 SUPPLIES = {
-    ("guild", need): Lot(name[0], *guild_lots()[name])
+    ("guild", need): Lot(GuildVendorDialog.LIST_NAMES[name][0].lower(), *guild_lots()[name])
     for need, name in (("torches", "torch"), ("keys", "key"), ("gems", "gem"))
 }
 
@@ -82,25 +83,32 @@ def poisoned(m: Member, _: int = 0) -> bool:
 
 def hurt(m: Member, percent: int) -> float:
     """The share of hit points gone; 0 for one who has enough."""
-    enough = percent - POISON * poisoned(m)
-    return (1 - m.hp / m.max_hp) * (m.alive and 100 * m.hp < enough * m.max_hp)
+    return (1 - m.hp / m.max_hp) * (m.alive and m.hp < hp_at(percent, m.max_hp, poisoned(m)))
+
+
+def dead(m: Member, _: int = 0) -> bool:
+    return m.status == "dead"
+
+
+def ashes(m: Member, _: int = 0) -> bool:
+    return m.status == "ashes"
 
 
 #: By need: how badly a member lacks it, with the order's amount; 0: not at
 #: all. For "hp" the amount is the percentage wanted. The healer, the
 #: spells and the fountains all ask it here.
-LACKS: dict[str, Callable[[Member, int], float]] = {"hp": hurt, "cured": poisoned}
+LACKS: dict[str, Callable[[Member, int], float]] = {"hp": hurt, "cured": poisoned, "alive": dead}
 
 
 #: By shop and need. For "hp" the amount is the percentage wanted. The
-#: prices are the game's.
-_PRICE = healer_prices()
+#: numbers and prices are the game's.
+_PRICE, _NUMBER = healer_prices(), HealerVendorDialog.NUMBERS
 SERVICES = {
-    ("healer", "cured"): (Service("1", _PRICE[CURE], LACKS["cured"]),),
-    ("healer", "hp"): (Service("2", _PRICE[HEAL], LACKS["hp"]),),
+    ("healer", "cured"): (Service(_NUMBER[CURE], _PRICE[CURE], LACKS["cured"]),),
+    ("healer", "hp"): (Service(_NUMBER[HEAL], _PRICE[HEAL], LACKS["hp"]),),
     ("healer", "alive"): (
-        Service("3", _PRICE[RAISE], lambda m, _: m.status == "dead"),
-        Service("4", _PRICE[RECALL], lambda m, _: m.status == "ashes"),
+        Service(_NUMBER[RAISE], _PRICE[RAISE], LACKS["alive"]),
+        Service(_NUMBER[RECALL], _PRICE[RECALL], ashes),
     ),
 }
 
