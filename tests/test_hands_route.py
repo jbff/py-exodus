@@ -208,6 +208,17 @@ def test_a_way_is_by_the_map_as_it_is_known_now(blank):
     assert price(blank, BRITISH, ((6, 5), (7, 5), (8, 5))) == _WARY + 2
 
 
+def test_a_pen_and_a_yell_are_by_the_map_as_it_is_known_now(blank):
+    for x, name in ((10, "grass"), (11, "A"), (12, "floor")):
+        blank._put(BRITISH, x, 5, name)
+    assert blank.pen(BRITISH, (10, 5)) == {(12, 5)}
+    blank._put(BRITISH, 13, 5, "floor")
+    assert blank.pen(BRITISH, (10, 5)) == {(12, 5), (13, 5)}
+    assert blank.yells(SOSARIA) == {}
+    blank._put(SOSARIA, 10, 20, "snake1")
+    assert blank.yells(SOSARIA)
+
+
 def test_the_land_is_read_anew_when_a_square_changes(blank):
     blank._put(BRITISH, 5, 5, "grass")
     land = blank.land(BRITISH)
