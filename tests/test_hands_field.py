@@ -616,6 +616,22 @@ def test_a_pirate_in_sight_is_hunted(play, full):
     assert end == Done() and keys
 
 
+def test_stranded_it_waits_for_a_pirate_and_leaves_in_its_ship(play, full):
+    """Seed 3 (2026-12-21): the whirlpool took the ship from the isle of the
+    Exotic armour, and every hunt failed on the same turn, for ever."""
+    at(play, 19, 44)
+    play.party.dynamic_objects = []
+    come, field = 8, play.screen
+
+    def pirate(n):
+        if play.screen is field and play.party.moves - began >= come and not field.creatures:
+            monsters(play, ("pirate", 19, 42))
+
+    began = play.party.moves
+    end, keys, squares = outing(play, full, before_each=pirate, order=hunt())
+    assert end == Done() and keys[:come] == ["space"] * come and set(squares) <= {(19, 44), (20, 44), (18, 44)}
+
+
 #: The bay north of Yew's mountains: a pirate that comes at the party stops
 #: at (26, 6), and the shore under it is three squares deep.
 BAY_PIRATE, UNDER_THE_BAY = ("pirate", 26, 6), (26, 10)

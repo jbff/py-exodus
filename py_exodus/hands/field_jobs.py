@@ -188,7 +188,11 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     pirate's reach counts ``route._WARY``, and one in a shot's reach what the shots may
     take (fire.py); no step is onto a gate. Where nothing comes, the hunt
     does not end by itself: the planner's budget for the errand ends it, and
-    the planner sets the hunt aside on that circuit: the next is on another."""
+    the planner sets the hunt aside on that circuit: the next is on another.
+
+    With no way to the circuit it waits where it stands for a monster to
+    come. So a party whose ship the whirlpool took from an isle has a way
+    off it: the frigate of a pirate it beats."""
     if order.memory.get("fought"):
         return Done()
     way = enter(order, sight, chart)
@@ -208,12 +212,12 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def _leg(order: Order, here: Square, off: frozenset[Square], shore: frozenset[Square]) -> Walk:
     """The walk to the circuit's waypoint that is next: once the party
-    stands on one, the one after it. Go answers whether it can be walked."""
+    stands on one, the one after it."""
     waypoints = grounds.circuit((order.spot.x, order.spot.y)).waypoints
     leg = order.memory.get("leg", 0) % len(waypoints)  # a hunt saved on a circuit of more waypoints
     order.memory["leg"] = (leg + (here == waypoints[leg])) % len(waypoints)
-    # trip: only so that each leg has a Go of its own (hands.py).
-    return Walk(SOSARIA, (waypoints[order.memory["leg"]],), off=off, wary=shore, trip=f"leg {order.memory['leg']}")
+    trip = f"leg {order.memory['leg']}"  # only so that each leg has a Go of its own (hands.py)
+    return Walk(SOSARIA, (waypoints[order.memory["leg"]],), off=off, wary=shore, trip=trip, waits=True)
 
 
 def _land(order: Order, chart: Chart) -> tuple[frozenset[Square], frozenset[Square]]:

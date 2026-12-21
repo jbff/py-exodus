@@ -140,6 +140,8 @@ class Hands:
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
         self._go.ships = sea.ships(self._book, part.map_id)
         answer = self._go.step(sight, self._chart)
+        if part.waits and answer == Failed("no way"):
+            return Press("space")
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
 
