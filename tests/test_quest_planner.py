@@ -2165,7 +2165,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
         if way.risks and sum(v.tolls.get(r, 0) for r in way.risks) >= way.brings["gold"]:
             continue  # not urgent: its risks are weighed against the gold it brings
         length = p.tree.rest_length(way, v, ask) if way.rests else p.costs.do(way.cost, level)  # a rest's: its own
-        pack = tuple(p.tree.packed(a, min(near, default=0), length) for a in way.pack)
+        pack = tuple(p.tree.packed(a, min(near, default=0), length, v) for a in way.pack)
         pack = tuple(p.tree.rested(a, v, ask, way) for a in pack)  # a rest's food: for what it is asked
         short = [a for a in way.needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):
@@ -2476,24 +2476,22 @@ def test_there_is_nothing_to_say_before_the_first_errand_or_after_the_last(p, fu
 def trip_food(p, way, v, over_the_line):
     """The food each that ``way`` should pack for a party seen as ``v``,
     counted by playing the turns of its estimate in the game (the walk on
-    Sosaria; a raid's own steps in the dungeon, a hunt's on Sosaria); for a
-    raid ``over_the_line``, on top of the starving line."""
+    Sosaria; a raid's own steps in the dungeon, a hunt's on Sosaria);
+    ``over_the_line``, on top of the starving line."""
     p._look(v, fill.everything())
     w = p.tree.ways[way]
     walk, steps = p._travel(p._look_at(w).spot), p.costs.do(w.cost, p._level)
-    return p.tree.starving + eaten(walk, steps) if over_the_line else eaten(walk + steps)
+    return p.tree.starving * over_the_line + (eaten(walk + steps) if way == "hunt" else eaten(walk, steps))
 
 
-@pytest.mark.parametrize("way, v, over_the_line", [
-    ("hunt", view(gold=0), False), ("raid", grown(level=6), True), ("raid_short", grown(level=6), True),
-])
-def test_an_outing_packs_food_for_its_length(p, full, way, v, over_the_line):
+@pytest.mark.parametrize("way, v", [("hunt", view(gold=0)), ("raid", grown(level=6)), ("raid_short", grown(level=6))])
+def test_an_outing_packs_food_for_its_length(p, full, way, v):
     """A hunt or a raid asks each of the living for the food its estimated
     steps eat: with one ration less it is the grocer's turn first, with
-    that much it sets out. A raid's is on top of the starving line."""
+    that much it sets out. All on top of the starving line."""
     fit = everyone(replace(v, gold=1000), armed=True, armoured=True)
-    bar = trip_food(p, way, fit, over_the_line)
-    assert bar > (p.tree.starving if way != "hunt" else 0) + 1
+    bar = trip_food(p, way, fit, True)
+    assert bar > p.tree.starving + 1
     p._look(everyone(fit, food=bar - 1), full)
     ask = next(a for a in p._look_at(p.tree.ways[way]).items if a.need == "food")
     assert (ask.at_least, ask.who) == (bar, "living")
@@ -2504,12 +2502,33 @@ def test_an_outing_packs_food_for_its_length(p, full, way, v, over_the_line):
 
 
 def test_no_last_gold_on_food_past_the_outing(p, full):
-    """A poor party whose food lasts the hunt hunts: its 60 gold stay in its
-    purse, though the grocer would take them."""
+    """A poor party whose food lasts the hunt, and brings it back over the
+    starving line, hunts: its 60 gold stay in its purse, though the grocer
+    would take them. One ration short of that, the grocer comes first, at
+    the door, and sells the hunt's food and no more."""
     v = everyone(view(gold=60, food=(STARVING + 1,) * 4), armed=True, armoured=True)
-    assert trip_food(p, "hunt", v, False) <= 26
-    e = p.now(v, full)
+    bar = trip_food(p, "hunt", v, True)
+    e = p.now(everyone(v, food=bar), full)
     assert (ways(p), e.out) == (["see_lord_british", "hunt"], True)
+    p.errands.clear()
+    e = p.now(everyone(v, food=bar - 1), full)
+    assert (ways(p), e.out) == (["see_lord_british", "hunt", "grocer"], True)
+
+
+def test_a_party_at_a_gate_in_a_shots_reach_goes_back_in_to_cast(p, full):
+    """Seeds 23 and 96: it had just left the town, and every walk out of
+    reach is a turn in it. Going in is none. With no gate, or to rest, it
+    steps out."""
+    v = view(at=Spot(0, 7, 44), signals=frozenset({"in_reach", "at_gate"}), hp=(150, 150, 30, 150), gold=0)
+    v = everyone(v, max_mp=25, mp=20, can_heal=True, armed=True, armoured=True)
+    e = p.now(v, full)
+    assert (ways(p)[-2:], e.emergency) == (["cast_heal", "go_back_in"], "dying")
+    p.errands.clear()
+    p.now(replace(v, signals=frozenset({"in_reach"})), full)
+    assert ways(p)[-2:] == ["cast_heal", "step_out"]
+    p.errands.clear()
+    p.now(everyone(v, mp=0), full)
+    assert ways(p)[-1] == "step_out"
 
 
 def test_a_poor_hungry_party_earns_before_it_starves(p, full):

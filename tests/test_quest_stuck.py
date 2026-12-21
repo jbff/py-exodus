@@ -79,7 +79,8 @@ def run(p: Planner, v: View, book: Book, answer: Answer, errands: int = ERRANDS)
         e = p.now(v, book)
         walk = p.costs.travel(v.at, e.spot) if e.spot else 0
         cost, level = p.tree.ways[e.way].cost, v.members[0].level
-        steps = walk + p.costs.do(cost, level)
+        at_once = p.tree.ways[e.way].counter and costs.at_the_counter(cost, v.at, e.spot)  # the planner prices it so too
+        steps = walk + p.costs.do(costs.HERE if at_once else cost, level)
         eaten = -p.costs.outcome(cost, level)["food"] // 4
         meals = math.ceil(walk / MEAL) + eaten if eaten else math.ceil(steps / MEAL)
         there = replace(v, at=e.spot or v.at)

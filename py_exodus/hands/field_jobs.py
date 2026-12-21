@@ -229,12 +229,19 @@ def _land(order: Order, chart: Chart) -> tuple[frozenset[Square], frozenset[Squa
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     """Out of every shot's reach (fire.py): to the nearest square in sight
-    the party can stand on, where a rest may pass turns."""
-    if not in_reach(sight, (sight.x, sight.y), chart):
+    the party can stand on, where a rest may pass turns. No shot flies but
+    on Sosaria."""
+    if sight.place != "surface" or not in_reach(sight, (sight.x, sight.y), chart):
         return Done()
     craft = Transport(sight.craft)
     out = tuple(at for at in sight.seen if chart.open_to(SOSARIA, *at, craft) and not in_reach(sight, at, chart))
     return Walk(SOSARIA, out) if out else Failed("no way")
+
+
+def go_back_in(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Into the town or castle at whose gate the party stands: the game
+    gives Sosaria no turn for the going in, so no shot flies."""
+    return attempt(order, Do("e", trial="enter"), "shut") if sight.place == "surface" else Done()
 
 
 def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:

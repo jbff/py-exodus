@@ -18,15 +18,17 @@ from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
     CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
-from py_exodus.quest.view import Test, View, heal_magic, rest_turns
+from py_exodus.quest.view import Test, View, heal_magic, measure, rest_turns
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
 LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or not
-#: A pack's bar, of food each, for an outing. "steps": the rations its steps
-#: eat, for one that stays by a town; a party with no way to that food but
-#: the like of the outing goes with what it has. "trip": those and the starving line, to come back over
-#: it, for one into a place, where one turn in four counts. "rest": a rest's
+#: A pack's bar, of food each, for an outing: the rations its steps eat and
+#: the starving line, to come back over it. "steps": for one that stays on
+#: Sosaria by a town; a party under the line already packs what its steps
+#: eat, and one with no way to that food but the like of the outing goes
+#: with what it has. "trip": for one into a place, where one
+#: turn in four counts. "rest": a rest's
 #: own, the rations its turns eat and the starving line, to end over it; with
 #: no way to that food the rest is closed: hunger would end it unfinished.
 STEPS, TRIP, REST = "steps", "trip", "rest"
@@ -162,15 +164,20 @@ class Tree:
     fountain_near: int = 0  # the most steps a fountain is walked to
     share_gain: int = 0  # food uneven: an equal share would bring the hungriest this much
 
-    def packed(self, ask: Ask, walk: int, steps: int) -> Ask:
+    def packed(self, ask: Ask, walk: int, steps: int, view: View) -> Ask:
         """The ask as a way packs it that is ``walk`` steps off and takes
         ``steps``: the food for an outing is what those steps eat
-        (entities/upkeep), and for a trip into a place the starving line too.
+        (entities/upkeep) and the starving line, so that no hunger breaks
+        into it; in a place its steps eat a quarter. A party under the line
+        already has none to come back over: the food of a hunt for the
+        grocer's bill is what the hunt eats.
         A rest's food is sized for what it is asked (``rested``)."""
         if ask.outing not in (STEPS, TRIP):
             return ask
-        bar = self.starving + rations_eaten(walk, steps) if ask.outing == TRIP else rations_eaten(walk + steps)
-        return replace(ask, at_least=bar)
+        if ask.outing == TRIP:
+            return replace(ask, at_least=self.starving + rations_eaten(walk, steps))
+        over = measure(view, self.test_of(replace(ask, at_least=self.starving)))
+        return replace(ask, at_least=self.starving * over + rations_eaten(walk + steps))
 
     def rested(self, ask: Ask, view: View, asked: Ask, way: Way) -> Ask:
         """The ask as ``way`` packs it when it is ``asked`` for. A rest: the food

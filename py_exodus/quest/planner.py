@@ -345,7 +345,7 @@ class Planner:
             learn = [] if known and self._book.knows(*way.knows) else [LEARN]
             needs = [*learn, *filter(self._unmet, way.needs)]
             steps = self._steps(way, spot)
-            pack = [self.tree.packed(a, self._travel(spot), steps - self._travel(spot)) for a in way.pack]
+            pack = [self.tree.packed(a, self._travel(spot), steps - self._travel(spot), self._view) for a in way.pack]
             items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]
             look = _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
         self._looks[way.id] = look

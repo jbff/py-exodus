@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.entities import risk
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import opener_of, to_a_chest
 from py_exodus.hands.fire import in_reach, toll
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.view import SIGNALS, TOLLS, Spot, View, no_trips
+from py_exodus.quest.view import DUNGEONS, SIGNALS, TOLLS, Spot, View, no_trips
 
 
 def view(
@@ -21,7 +22,8 @@ def view(
     The signals: ``chest``, a chest lying on Sosaria in sight with a way to
     it, or seen under the party below ground (field_jobs.to_a_chest);
     ``in_reach``, the party's square within a shot's reach (fire.py), where
-    no turn is passed; and ``dark``, the party below ground with no light,
+    no turn is passed; ``at_gate``, the party on Sosaria where a town or a
+    castle is entered (the Castle of Death is no shelter); and ``dark``, the party below ground with no light,
     on a square where a light would last: on a strange wind the dark is the
     wind's, and ends a step on. A shooter is no emergency: the hunt fights
     it as any monster, and its reach is a cost on every walk. The tolls,
@@ -34,8 +36,10 @@ def view(
     route = to_a_chest(sight, chart) if (surface or below) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
     windy = below and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
-    chest, in_reach_, _shut_in, dark = SIGNALS
-    said = {chest: route, in_reach_: reach, dark: below and not sight.lit and not windy}
+    gate = chart.leads_to(sight.x, sight.y) if surface and chart is not None else None
+    town = gate is not None and gate not in (*DUNGEONS, MAP_NAME_TO_ID["EXODUS"])
+    chest, in_reach_, _shut_in, dark, at_gate = SIGNALS
+    said = {chest: route, in_reach_: reach, dark: below and not sight.lit and not windy, at_gate: town}
     tolls, living = {}, sight.living
     if route and living:
         opener = opener_of(sight)

@@ -23,7 +23,7 @@ from py_exodus.entities.upkeep import equal_share, kept_for_the_dead, lacking
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
 #: What the party can notice happening to it (``View.signals``).
-SIGNALS = ("chest", "in_reach", "shut_in", "dark")
+SIGNALS = ("chest", "in_reach", "shut_in", "dark", "at_gate")
 #: The dangers in sight a way may run into (``View.tolls``): the shots on
 #: the walk to the chest in sight, and the trap of that chest opened by hand.
 TOLLS = ("chest_walk", "chest_trap")
@@ -233,6 +233,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "sold_out": lambda v, n: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.
     "out_of_reach": lambda v, n: int("in_reach" not in v.signals),
+    "at_gate": lambda v, n: int("at_gate" in v.signals),
     "opened": lambda v, n: int("chest" not in v.signals),
     "chest_seen": lambda v, n: int("chest" in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),

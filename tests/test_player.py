@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from py_exodus.autoplay.batch import build_party
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.eyes import look
@@ -769,6 +770,18 @@ def test_in_a_shooters_reach_no_turn_is_passed(assets, seed, at, shooter, hp):
     play(sm, player, 30, limit=6000)
     assert pressed[0][0] in MOVES | {"a"}
     assert ("space", True) not in pressed
+
+
+def test_a_party_at_a_towns_gate_is_seen_there(assets):
+    """The gates of the towns and castles; no dungeon's, nor the Castle of
+    Death's, and nothing of the kind anywhere else."""
+    sm, party = opening(assets, 1)
+    player = Player(assets, everything())
+    for name, is_one in (("YEW", True), ("BRITISH", True), ("PERINIAN", False), ("EXODUS", False)):
+        party.x, party.y = player.chart.ways_in(MAP_NAME_TO_ID[name])[0]
+        assert ("at_gate" in player._view(sm, look(sm)).signals) == is_one, name
+    party.x, party.y = party.x + 1, party.y + 2
+    assert "at_gate" not in player._view(sm, look(sm)).signals
 
 
 def test_watching_keeps_the_window_unless_headless(tmp_path):

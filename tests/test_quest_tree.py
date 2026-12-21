@@ -249,7 +249,7 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     assert packed["torches"] == t.top_torches and TRIP_FOOD in w.pack and TRIP_FOOD in full.pack
     for level in (MARK_LEVEL, 12, TOP_LEVEL):
         walk, inside = 40, c.do("raid_short", level)  # a walk of 40 steps to the dungeon
-        food = t.packed(TRIP_FOOD, walk, inside).at_least
+        food = t.packed(TRIP_FOOD, walk, inside, view()).at_least
         assert food == starving.off.at_least + eaten(walk, inside) and -c.outcome("raid_short", level)["food"] // 4 <= food - t.starving <= 19
     assert {a.need for a in w.pack} == {a.need for a in full.pack}
 
@@ -284,7 +284,7 @@ def test_who_raises_the_dead_has_food_for_them(t):
     for way in t.needs["alive"].ways:
         first, *others = t.ways[way].pack
         assert first.need in ("gold", "raise_mp") and others[0] == Ask("rations"), way
-        assert others[1:] == ([Ask("out_of_reach")] if t.ways[way].does == "cast" else []), way
+        assert others[1:] == ([Ask("in_shelter")] if t.ways[way].does == "cast" else []), way
     assert t.needs["rations"].test == Test("rations", 4 * t.starving)  # what a rest wants for each at the least
 
 
@@ -442,10 +442,16 @@ def test_resting_wants_no_poison_and_some_food(t):
 
 def test_no_spell_is_cast_in_a_shots_reach(t):
     """A cast outside a fight is a turn where the party stands, as a rest
-    is: the party steps out of every shot's reach first (seeds 78 and 96)."""
+    is: the party steps out of every shot's reach first (seeds 78 and 96), or
+    back into the town at whose gate it stands (seeds 23 and 96), which takes
+    no turn on Sosaria. No rest does: in a town it would walk out again."""
     casts = [w for w in t.ways.values() if w.does == "cast"]
     assert {w.id for w in casts} == {"cast_heal", "cast_cure", "cast_raise"}
-    assert all(w.pack[-1] == Ask("out_of_reach") for w in casts)
+    assert all(w.pack[-1] == Ask("in_shelter") for w in casts)
+    assert t.needs["in_shelter"].test == t.needs["out_of_reach"].test
+    assert t.needs["in_shelter"].ways == ("go_back_in", "step_out") and t.needs["out_of_reach"].ways == ("step_out",)
+    assert t.ways["go_back_in"].needs == (Ask("at_gate"),)
+    assert not any(Ask("in_shelter") in w.pack for w in t.ways.values() if w.rests)
 
 
 def test_no_way_is_left_out(t):
@@ -808,20 +814,23 @@ def test_the_rations_an_outing_eats_are_the_games(outside, inside, rations):
 def test_food_for_the_trip_is_a_packs_bar(t, slip):
     """An outing that leaves the towns a while packs it: the hunt and the
     raids. Its bar is what the steps eat, 10 turns a ration on Sosaria and
-    40 anywhere else (Party.age_chars); a raid's, on top of the starving
-    line, to come back over it. The hunt stays by a town: under the line it
+    40 anywhere else (Party.age_chars), on top of the starving line, to come
+    back over it. The hunt stays by a town: a party under the line already
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
     assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt"]
     assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == ["raid", "raid_short"]
-    assert t.packed(STEPS_FOOD, 5, 48) == replace(STEPS_FOOD, at_least=6)
-    assert t.packed(TRIP_FOOD, 41, 400) == replace(TRIP_FOOD, at_least=t.starving + 15)
-    assert t.packed(Ask("food"), 50, 0) == Ask("food")
+    assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
+    hungry = view(food=(150, 150, 150, t.starving - 1))
+    assert t.packed(STEPS_FOOD, 5, 48, hungry) == replace(STEPS_FOOD, at_least=6)
+    assert t.packed(TRIP_FOOD, 41, 400, hungry).at_least == t.starving + 15  # into no dungeon hungry
+    assert t.packed(TRIP_FOOD, 41, 400, view()) == replace(TRIP_FOOD, at_least=t.starving + 15)
+    assert t.packed(Ask("food"), 50, 0, view()) == Ask("food")
     assert not any(a.outing for w in t.ways.values() for a in w.needs)
     with pytest.raises(ValueError, match="hunt"):
         slip(_set("ways", "hunt", "needs", value=[["food", "steps", "living"]]))
     # A hunt with no way to that food goes with what it has; a raid does not.
-    assert STEPS_FOOD.may_lack and t.packed(STEPS_FOOD, 5, 48).may_lack
+    assert STEPS_FOOD.may_lack and t.packed(STEPS_FOOD, 5, 48, view()).may_lack
     assert not TRIP_FOOD.may_lack and not Ask("food").may_lack
     with pytest.raises(ValueError, match="hunt: unknown bar 'stps'"):
         slip(_set("ways", "hunt", "pack", value=[["food", "stps", "living"]]))
