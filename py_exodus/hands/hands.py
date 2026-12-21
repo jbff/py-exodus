@@ -140,6 +140,7 @@ class Hands:
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
         self._go.ships = sea.ships(self._book, part.map_id)
+        self._go.pirates = sea.pirates(self._book, part.map_id)
         self._go.sites = gates.sites(self._book, part.map_id)
         answer = self._go.step(sight, self._chart)
         if part.waits and answer == Failed("no way"):
@@ -154,5 +155,6 @@ class Hands:
             self._map_id = sight.map_id
         self._chart.note(sight, self._key)
         sea.note(sight, self._book)
+        sea.note_pirates(sight, self._book, self._chart)
         gates.note(sight, self._book, self._last)
         self._last = sight

@@ -13,6 +13,7 @@ from py_exodus.hands.fire import SHOT_COST
 
 _WARY = 10  # steps that a square to keep off counts for
 DOOR = 10_000  # and a locked door: more than any way around it
+PIRATE = 1_000_000  # a pirate to be beaten for its ship (sea.by_pirate): more than any way without
 _WHIRL = 1_000  # a square beside a whirlpool, to a ship: more than any way around it, and less than a door
 #: The key that changes the craft, by the craft it is pressed in: B goes aboard
 #: and X leaves the ship. A route has it between the squares, where it is due.
@@ -103,6 +104,7 @@ def find(
 def price(
     chart: Chart, map_id: int, squares: tuple[Step, ...], *, craft: str = "foot", wary: Set[Square] = frozenset(),
     fire: Set[Square] = frozenset(), dear: Set[Square] = frozenset(), ships: Set[Square] = frozenset(),
+    pirates: Set[Square] = frozenset(),
 ) -> float:  # fmt: skip
     """What a way already chosen costs by ``find``'s prices, as things are
     now; no end of it if it is no way any more."""
@@ -110,6 +112,8 @@ def price(
     for to in squares:
         if to in CHANGES.values():
             craft, toll = _OTHER[craft], 1
+        elif to in pirates and craft == Transport.FOOT:
+            toll = PIRATE
         else:
             door = chart.locked(map_id, *to)
             toll = _toll(chart, map_id, to, craft, to == squares[-1], wary, fire, dear, ships, door)
