@@ -126,7 +126,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     said, still, deaths, outings = 0, 0, Deaths(party, player), Outings(party, player)
     visits = Visits(party, player)
     goal = "the win" if args.win else "the Marks and the Exotics" if args.kit else f"level {args.level}"
-    say(f"seed {seed}: to {goal}, at most {args.turns:,} turns".replace("at most inf turns", "however long"))
+    say(f"seed {seed}: to {goal}, " + (f"at most {args.turns:,} turns" if args.turns < math.inf else "however long"))
     while True:
         answer = player.step(sm)
         sm.update(FRAME)

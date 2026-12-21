@@ -224,13 +224,14 @@ def test_one_key_is_kept_for_the_way_out_of_ambrosia():
         assert g.party.keys <= 8 - (end == "done") and g.keys_to_leave_failed == 0
 
 
-def test_a_trip_for_stats_brings_the_cards_of_the_shrines_it_visits():
+def test_a_trip_for_stats_buys_in_order_and_brings_the_cards_of_the_shrines_it_visits():
+    """Wisdom first, where the healer is short of 74: all the gold goes there."""
     g = sim.Game(1, False)
     g.ship, g.party.gold, g.party.keys = True, 4900, 8
     before = sum(m.stats_short for m in g.view().members)
     assert finish(g.outing(errand("ambrosia_stats", "stats", Spot(SOSARIA, 47, 17))), g) == "done"
     v = g.view()
-    assert len(v.cards) == sim.SHRINES_A_TRIP < len(CARDS)
+    assert v.cards == {"death"}
     assert before - sum(m.stats_short for m in v.members) == (4900 - v.gold) // sim.POINT > 0
 
 
