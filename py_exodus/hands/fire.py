@@ -54,10 +54,14 @@ def in_reach(sight: Sight, square: Square, chart: Chart | None = None, but: Coll
     pirate out of sight behind a forest. With a chart, a square out of sight
     is judged by the map, as the party will see it when it stands there.
     A shooter standing on one of ``but`` is left out."""
+    return _shot_at(sight, square, chart, but) or bool(chart) and square in unseen_reach(chart, sight.map_id)
+
+
+def _shot_at(sight: Sight, square: Square, chart: Chart | None, but: Collection[Square]) -> bool:
+    """``in_reach``, of the shooters in sight alone."""
     shooters = (f for f in sight.figures if f.name in SHOOTERS and (f.x, f.y) not in but)
     stood = (_stepped(sight, f, square, chart) for f in shooters)
-    seen = any(at and _hits(sight, at, square, chart) for at in stood)
-    return seen or bool(chart) and square in unseen_reach(chart, sight.map_id)
+    return any(at and _hits(sight, at, square, chart) for at in stood)
 
 
 def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) -> Square | None:
@@ -87,7 +91,7 @@ def under_fire(sight: Sight, chart: Chart | None = None, prey: Collection[Square
     fire on the surface: Sosaria's and Ambrosia's."""
     if sight.place != "surface":
         return frozenset()
-    seen = frozenset(at for at in sight.seen if in_reach(sight, at, chart, prey))
+    seen = frozenset(at for at in sight.seen if _shot_at(sight, at, chart, prey))
     return seen | unseen_reach(chart, sight.map_id) if chart else seen
 
 
