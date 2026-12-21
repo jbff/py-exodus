@@ -556,12 +556,12 @@ def _gold_rates(do: dict, outcome: dict) -> dict:
     return {label: rates[_nearest(rates, b)] for b, label in enumerate(LABELS)}
 
 
-def by_sea() -> dict[str, bool]:
-    """For each map opened from Sosaria, whether the way there is by sea (no
-    walk on foot from where a new party starts: a ship or a moongate).
-    Where each opens is the game's own (quest/costs reads the portals)."""
+def gates() -> dict[str, dict]:
+    """Where each map opens on Sosaria, and whether the way there is by sea
+    (no walk on foot from where a new party starts: a ship or a moongate)."""
     from py_exodus.assets import AssetManager
     from py_exodus.constants import Transport
+    from py_exodus.quest import fill
     from py_exodus.screens.overworld import can_move_to
     from py_exodus.world.loader import load_map
 
@@ -580,17 +580,18 @@ def by_sea() -> dict[str, bool]:
                 dry.add(n)
                 queue.append(n)
 
-    def sea(x: int, y: int) -> bool:
+    def by_sea(x: int, y: int) -> bool:
         around = ((0, 0), (0, -1), (0, 1), (1, 0), (-1, 0))
         return not any(((x + dx) % w, (y + dy) % h) in dry for dx, dy in around)
 
     out = {
-        p.dest_map_id: sea(p.x, p.y)
+        p.dest_map_id: (p.x, p.y, by_sea(p.x, p.y))
         for p in sosaria.portals
         if p.dest_map_id in TOWNS or p.dest_map_id in DUNGEONS
     }
-    out[AMBROSIA] = True  # by the whirlpool, at sea
-    return {str(m): out[m] for m in sorted(out)}
+    whirl = fill.everything().spots("whirlpool")[0]
+    out[AMBROSIA] = (whirl.x, whirl.y, True)
+    return {str(m): {"x": x, "y": y, "sea": sea} for m, (x, y, sea) in sorted(out.items())}
 
 
 def read(trace_dir: Path) -> Iterator[Scan]:
@@ -625,7 +626,7 @@ NOTE = (
     "poisoned and died are outings in 1000 in which someone was newly "
     "poisoned or died, for hunt, raid and mark taken from discovery games "
     "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
-    "a raid or hunt earned in the band. by_sea: for each map opened from Sosaria, no walk "
+    "a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk "
     "there from the start, so a ship or a moongate. travel: the steps added "
     "for a place by sea and for each dungeon level. from: ap2 marks the hunt "
     "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
@@ -660,7 +661,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "note": NOTE,
         "bands": list(LABELS),
         **table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings)),
-        "by_sea": by_sea(),
+        "gates": gates(),
         "travel": TRAVEL,
         "paper": PAPER,
     }

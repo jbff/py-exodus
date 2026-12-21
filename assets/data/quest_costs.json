@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, hunt, explore, explore_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. by_sea: for each map opened from Sosaria, no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and for each dungeon level. from: ap2 marks the hunt at levels 1-4, the steps to its first fight in Autoplay 2.0's own games (HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig and ap2 trials mark the trips below ground as Autoplay 2.0 makes them (the Mark of Kings, the short raid, lighting a torch, a fountain, leaving), measured in band 5-9 in its real games, with the dungeon day's party, or in the day's trials, and a guess from there in the other bands (scripts/costs_below.py); what such a row brings is marked in risk, with how many outings it is from.",
+ "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, hunt, explore, explore_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and for each dungeon level. from: ap2 marks the hunt at levels 1-4, the steps to its first fight in Autoplay 2.0's own games (HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig and ap2 trials mark the trips below ground as Autoplay 2.0 makes them (the Mark of Kings, the short raid, lighting a torch, a fountain, leaving), measured in band 5-9 in its real games, with the dungeon day's party, or in the day's trials, and a guess from there in the other bands (scripts/costs_below.py); what such a row brings is marked in risk, with how many outings it is from.",
  "bands": ["1-4", "5-9", "10-17", "18-25"],
  "do": {
   "ambrosia": {
@@ -368,7 +368,28 @@
   }
  },
  "gold_per_1000_steps": {"1-4": 388, "10-17": 2456, "18-25": 2425, "5-9": 2292},
- "by_sea": {"1": false, "10": true, "11": false, "12": true, "13": true, "14": false, "15": false, "16": false, "17": false, "18": false, "19": true, "2": true, "20": true, "3": false, "4": false, "5": false, "6": false, "7": true, "8": false, "9": false},
+ "gates": {
+  "1": {"sea": false, "x": 45, "y": 18},
+  "2": {"sea": true, "x": 10, "y": 53},
+  "3": {"sea": false, "x": 46, "y": 19},
+  "4": {"sea": false, "x": 34, "y": 16},
+  "5": {"sea": false, "x": 6, "y": 13},
+  "6": {"sea": false, "x": 7, "y": 44},
+  "7": {"sea": true, "x": 18, "y": 31},
+  "8": {"sea": false, "x": 49, "y": 58},
+  "9": {"sea": false, "x": 47, "y": 58},
+  "10": {"sea": true, "x": 56, "y": 31},
+  "11": {"sea": false, "x": 37, "y": 53},
+  "12": {"sea": true, "x": 30, "y": 2},
+  "13": {"sea": true, "x": 47, "y": 17},
+  "14": {"sea": false, "x": 56, "y": 6},
+  "15": {"sea": false, "x": 46, "y": 7},
+  "16": {"sea": false, "x": 9, "y": 28},
+  "17": {"sea": false, "x": 49, "y": 34},
+  "18": {"sea": false, "x": 19, "y": 57},
+  "19": {"sea": true, "x": 58, "y": 44},
+  "20": {"sea": true, "x": 58, "y": 30}
+ },
  "travel": {"level": 20, "sea": 100},
  "paper": {
   "note": "Guesses for the game on paper (py_exodus/quest/sim.py); the planner never reads them. All are in 1000. hurt and died, by band: risky outings in which one member is left with a quarter of the HP or much less, or dies; died is the least, where the outcome above says less. In 60 recorded walkthrough games (2026-12-09) someone fell below a quarter in 0 to 31 outings in 1000, and died in 0 to 2. road: the same for 100 steps of walking (recorded: 0 to 2, and 0 to 0.5). weakened: times as likely with someone dead. follows: each of the others dies with the first. fails: tries that come to nothing (talk: one person not reached; explore: that part of Sosaria not looked over). castle: the last visit, besides its fails, which drive the party back.",

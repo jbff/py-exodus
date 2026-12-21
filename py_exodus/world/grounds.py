@@ -20,7 +20,7 @@ from functools import cache
 from typing import Protocol
 
 from py_exodus.assets import AssetManager
-from py_exodus.constants import SIZE, SOSARIA
+from py_exodus.constants import SOSARIA, sosaria_steps
 from py_exodus.world.shots import SHOT_RANGE
 
 Square = tuple[int, int]
@@ -51,7 +51,7 @@ def circuits() -> tuple[Circuit, ...]:
 
 def circuit(spot: Square) -> Circuit:
     """The circuit that begins nearest to ``spot``."""
-    return min(circuits(), key=lambda c: steps(spot, c.start))
+    return min(circuits(), key=lambda c: sosaria_steps(spot, c.start))
 
 
 class Land(Protocol):
@@ -86,13 +86,3 @@ def shore(land: Land, mass: frozenset[Square]) -> list[Square]:
 def gates(land: Land, mass: frozenset[Square]) -> list[Square]:
     """The squares of ``mass`` a step onto which ends somewhere else."""
     return sorted(at for at in mass if land.takes_away(SOSARIA, *at))
-
-
-def offset(a: Square, b: Square) -> Square:
-    """From ``a`` to ``b`` the short way, on Sosaria, which goes round."""
-    return ((b[0] - a[0] + SIZE // 2) % SIZE - SIZE // 2, (b[1] - a[1] + SIZE // 2) % SIZE - SIZE // 2)
-
-
-def steps(a: Square, b: Square) -> int:
-    """Between two squares of Sosaria, as if nothing were in the way."""
-    return sum(map(abs, offset(a, b)))

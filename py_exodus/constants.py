@@ -31,6 +31,16 @@ START = (44, 20)  # where a new party stands on Sosaria, beside Lord British's c
 SIZE = 64  # squares each way of Sosaria, a town and a castle; Sosaria wraps
 
 
+def sosaria_offset(a: tuple[int, int], b: tuple[int, int]) -> tuple[int, int]:
+    """From ``a`` to ``b`` the short way, on Sosaria, which goes round."""
+    return ((b[0] - a[0] + SIZE // 2) % SIZE - SIZE // 2, (b[1] - a[1] + SIZE // 2) % SIZE - SIZE // 2)
+
+
+def sosaria_steps(a: tuple[int, int], b: tuple[int, int]) -> int:
+    """Between two squares of Sosaria, as if nothing were in the way."""
+    return sum(map(abs, sosaria_offset(a, b)))
+
+
 class Direction(Enum):
     """Direction enumeration with grid offsets and bitmask values."""
 

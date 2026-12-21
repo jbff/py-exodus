@@ -61,8 +61,8 @@
 | A stat's most | `constants.STAT_MOST` | world/shrine, autoplay/policy, quest/from_game |
 | Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, quest/sim |
 | The stats autoplay buys at shrines | `entities/stat_targets.MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | autoplay/policy, quest/from_game |
-| Sosaria's map id and size | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay. hands/chart and hands/route use SIZE as every town's size too: one name for two values, equal in the game's maps (left for round B) |
-| Where a new party stands on Sosaria | `constants.START` | entities/party (its default square), examples/monster_heat, tests/test_grounds, scripts/quest_costs (`by_sea`: what is walked to from the start) |
+| Sosaria's map id; the size of Sosaria, a town and a castle | `constants.SOSARIA`, `SIZE` | hands/chart (and the hands through it), world/grounds, quest/costs, quest/fill, quest/planner, quest/sim, autoplay |
+| Where a new party stands on Sosaria | `constants.START` | entities/party (its default square), examples/monster_heat, tests/test_grounds, scripts/quest_costs (`gates`: what is walked to from the start) |
 | The squares on screen | `constants.VIEWPORT_TILES` | hands/eyes |
 | A dungeon's size and levels | `world/map.DungeonMap` (width, height, levels) | hands/levels, hands/order (Order.depth: every level, when an order names none), hands/dungeon_jobs, autoplay/dungeon_knowledge, quest/sim |
 | What a lit dungeon view shows: how far (`MAX_DEPTH`), which squares, and what each tile is drawn as | `world/dungeon.DungeonCamera`, `in_view`, `drawn_as` | hands/eyes (Sight.seen, underfoot), hands/levels (what is known against what is seen) |
@@ -112,18 +112,18 @@
 | Ambrosia's shrines, where each card is searched for, by the order a Character holds the cards | `special_commands.CARD_SQUARES`; the order: `entities/character.CARD_SLOTS` | do_search, quest/fill (the shrines), quest/from_game (the cards a party holds) |
 | Where the Exotics are dug up | `special_commands.DIGS` | do_dig, quest/fill (the digs) |
 | The square of Yew the prayer is answered on (the Circle of Light) | `special_commands.PRAY_SQUARE` | do_pray, quest/fill (the circle) |
-| Where the whirlpool starts | `world/whirlpool.Whirlpool` (x, y) | the game, quest/fill (the whirlpool), quest/costs (Ambrosia's gate) |
+| Where the whirlpool starts | `world/whirlpool.Whirlpool` (x, y) | the game, quest/fill (the whirlpool), and through it scripts/quest_costs (Ambrosia's gate) |
 | Where the whirlpool leaves the party on Ambrosia | `screens/overworld.AMBROSIA_LANDING` | screens/overworld. Not quest/sim, which lands its party at (32, 32) (left for round B: it changes the paper game) |
 | The silver snake's tiles; the squares EVOCARE crosses from are beside them | `screens/overworld.SNAKE_NORTH`, `SNAKE_SOUTH` | screens/overworld (the yell), quest/fill (`_serpent`, found on Sosaria's tiles) |
-| Where each map opens on Sosaria: its portal, and Ambrosia's where the whirlpool starts; where a map is entered | data/maps.json (Sosaria's portals: x, y, start_x, start_y), read by `quest/costs._opens` | quest/costs (`Costs.gates`), quest/fill (the book's gates), hands/chart (ways_in, leads_to), quest/sim (the gates; the Castle of Death's door, `_castle_door`) |
-| The places reached only by ship or moongate, and of them those by moongate only | quest_costs.json "by_sea", written by scripts/quest_costs `by_sea`; `quest/sim.BY_GATE` | quest/costs (travel: the sea's steps), quest/sim (`_by_sea`: hidden, passable) |
+| Where each map opens on Sosaria, and whether by sea (ship or moongate only) | data/maps.json (Sosaria's portals: x, y, and start_x, start_y where a map is entered) and the whirlpool's start for Ambrosia. quest_costs.json "gates" is a generated copy, written by scripts/quest_costs.py `gates`, because quest/costs may not read the game's maps (tests/test_quest_wall); tests/test_quest_costs checks it against the maps | the portals: quest/fill (the book's gates), hands/chart (ways_in, leads_to), quest/sim (the Castle of Death's door); the copy: quest/costs (`Costs.gates`, travel), quest/sim (its gates, and what is by sea) |
+| Of the places reached by sea, those reached by moongate only | `quest/sim.BY_GATE` (the clue survey) | quest/sim (passable) |
 | What starving and poison take from a member | `entities/party.STARVING_HURT`, `POISON_HURT` | entities/party (age_chars), quest/sim (`_age`) |
 | The chance SURMANDUM raises the dead (else ashes) | `combat/magic.SURMANDUM_TAKES` | the spell, quest/sim (`_cast`) |
 | The healer's sacraments' numbers; the guild's keys (each name's first letter) | `screens/vendor_dialog.HealerVendorDialog` (NUMBERS), `GuildVendorDialog` (LIST_NAMES) | the shops, hands/shops (SERVICES, SUPPLIES) |
 | The level the cost table counts: the second-lowest living member's | `quest/costs.level_of` | quest/planner, quest/sim, scripts/quest_costs, scripts/ap2_records |
-| The short way round Sosaria | `world/grounds.offset`, `steps` | the hands (go, fire, field_jobs), quest/costs (travel), quest/sim (`_toward`) |
+| The short way round Sosaria | `constants.sosaria_offset`, `sosaria_steps` | world/grounds (the nearest circuit), quest/costs (travel), quest/sim (`_toward`) |
 | A member's status in words: "good", "poisoned", "dead", "ashes" | `entities/upkeep.STATUS_WORDS` | hands/eyes (Member.status), quest/view (`_status`), entities/upkeep (`fee`) |
-| The kinds of spot the book keeps | `quest/book.SPOT_KINDS`, `GROUND`, `TOWN` | quest/fill, quest/planner, quest/sim, the tree's ways (spot) |
+| The kinds of spot the book keeps | `quest/book.SPOT_KINDS`, `GROUND`, `TOWN` | quest/tree_check, quest/sim (SPOT_KINDS); quest/fill, quest/planner, player/player (GROUND); quest/planner (TOWN) |
 | What the hands can do, and so what is closed to the planner | `hands/jobs.JOBS` | player/orders (CLOSED: every routine the tree names that has no job) |
 | No light lasts on a strange wind | `hands/levels.Levels` (windy) | hands/dungeon_jobs (ignite), player/view (dark) |
 | The towns' maps | data/maps.json (map type "city") | hands/chart (`_holds`), quest/sim (who can be spoken to, but in the Castle of Death and Dawn). scripts/quest_costs TOWNS and tests/test_hands_route TOWNS take the range of map ids from Lord British's castle to Fawn instead (left for round B: the two sets differ by Ambrosia) |

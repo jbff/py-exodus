@@ -36,7 +36,7 @@ from typing import Any, Callable, Iterator, NamedTuple
 from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import batch, discovery, services
 from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL, SURMANDUM_TAKES
-from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType
+from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType, sosaria_offset
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
 from py_exodus.entities.party import (
@@ -56,7 +56,6 @@ from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
 from py_exodus.special_commands import BRIBE, do_dig, do_search
 from py_exodus.world.dungeon import ENTRY_SQUARE
-from py_exodus.world.grounds import offset
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonMap
 from py_exodus.world.shrine import POINT, offer, shrine_stat
@@ -227,7 +226,7 @@ def hidden(region: Spot, by_sea: bool) -> list[tuple[str, Spot]]:
 def _toward(at: Spot, x: int, y: int, squares: int) -> Spot:
     """As many squares from ``at`` to (x, y), the short way round."""
     place = [at.x, at.y]
-    for i, gap in enumerate(offset((at.x, at.y), (x, y))):
+    for i, gap in enumerate(sosaria_offset((at.x, at.y), (x, y))):
         step = max(-squares, min(squares, gap))
         place[i] = (place[i] + step) % SIZE
         squares -= abs(step)
