@@ -21,8 +21,9 @@ eleven message rows and no strip (T). The user picked S.
 ## The design (960x720 window)
 
 - Right, from the top: the four member cards and the party's supplies. Under
-  them a 142 px column (the mini-map, and under it place, turn, moons, wind,
-  torchlight, stopped time), then the messages at the window's edge (272 px, the
+  them a 142 px column (moons, wind, turn, torchlight and stopped time, and under
+  them the mini-map, headed in its own frame by the place and coordinates; user
+  2026-12-21), then the messages at the window's edge (272 px, the
   C64's sixteen columns, fourteen rows).
 - Under the map: the quest tracker (or the last clues) and autoplay, two boxes of
   one height, each a heading, a space and up to four rows. ON or OFF is in

@@ -68,13 +68,13 @@ SKY = {"trammel": 0, "felucca": 0, "wind": SimpleNamespace(name="NORTHWEST"), "t
 
 def test_the_panes_share_no_pixel_and_stay_in_the_window():
     p = layout.panes(*SIZE)
-    rects = [p.side, p.log, p.minimap, p.place, p.tracker, p.autoplay, p.strip,
+    rects = [p.side, p.log, p.sky, p.minimap, p.place, p.tracker, p.autoplay, p.strip,
              pygame.Rect(0, 0, layout.MAP_PANE, layout.MAP_PANE)]
     window = pygame.Rect((0, 0), SIZE)
     assert all(window.contains(r) for r in rects)
     assert all(not a.colliderect(b) for i, a in enumerate(rects) for b in rects[i + 1:])
     assert (p.tracker.y, p.tracker.height) == (p.autoplay.y, p.autoplay.height)
-    assert p.strip.bottom == p.log.bottom == p.place.bottom and p.log.right == p.side.right
+    assert p.strip.bottom == p.log.bottom == p.minimap.bottom and p.log.right == p.side.right
 
 
 @pytest.mark.parametrize("size", [(960, 600), (320, 200), (1280, 960)])
@@ -111,7 +111,7 @@ def test_the_widest_content_stays_in_its_pane(tracker, autoplay):
         location_text="Castle of Lord British (63,63)", goal="ambrosia_cards_shrines", sky=SKY,
         subgoal=pp._FitSample if autoplay else None, one_goal=True, mode="Walkthrough",
         tracker=tracker)
-    for r in (panes.side, panes.place, panes.tracker, panes.autoplay, panes.strip):
+    for r in (panes.side, panes.sky, panes.place, panes.minimap, panes.tracker, panes.autoplay, panes.strip):
         s.fill((1, 2, 3), r)
     left = pygame.mask.from_threshold(s, (1, 2, 3), (1, 1, 1, 255))
     assert left.count() == SIZE[0] * SIZE[1]
@@ -126,18 +126,17 @@ def test_autoplays_heading_has_room_for_everything_it_says(monkeypatch):
     assert sum(f.size(w)[0] + 5 for w in words) <= layout.panes(*SIZE).autoplay.width - 14
 
 
-def test_lighting_a_torch_moves_no_row_of_the_place_box(monkeypatch):
-    at = []
-    real = pp._Flow.text
-    monkeypatch.setattr(pp._Flow, "text", lambda s, f, t, *a, **k: (at.append((t, s.y)), real(s, f, t, *a, **k))[1])
-    party, rows = _party(), []
-    for torch in (0, 200):
-        party.torch_duration = torch
-        at.clear()
-        pp.PartyPanel().render_panes(pygame.Surface(SIZE), party, layout.panes(*SIZE),
-                                     location_text="Dardin's Pit L1 (1,1)", sky={"trammel": 0, "felucca": 0})
-        rows.append([y for t, y in at if t in ("(1,1)", "Turn", "Moons")])
-    assert rows[0] == rows[1] and len(rows[0]) == 3
+def test_every_places_name_fits_the_maps_heading(monkeypatch):
+    from py_exodus.assets import MAP_ID_TO_LABEL
+
+    font = pp.PartyPanel().fonts(432)[1]
+    room = layout.panes(*SIZE).place.width - 14
+    for label in MAP_ID_TO_LABEL.values():
+        assert font.size(label)[0] <= room, label
+    seen = _texts(monkeypatch)
+    pp.PartyPanel().render_panes(pygame.Surface(SIZE), _party(), layout.panes(*SIZE),
+                                 location_text="Dungeon of the Snake L8 (15,15)", sky=SKY)
+    assert seen[seen.index("Dungeon of the Snake") + 1] == "L8 (15,15)"
 
 
 # --- the notebook's strip --------------------------------------------------

@@ -429,7 +429,8 @@ class PartyPanel:
                              panes.side, y, f_name, f_body, f_small, line_h) + self._px(6, 3)
         self._section(surface, panes.side, y, "PARTY", f_small, lambda fl: self._supplies(
             fl, party, f_body, f_bold, one_row=True), line_h)
-        self._place_box(surface, panes.place, party, f_body, f_bold, location_text, sky)
+        self._sky_box(surface, panes.sky, party, f_body, f_bold, line_h, sky)
+        self._map_heading(surface, panes, f_body, location_text)
         if tracker:
             self._quest(self._headed(surface, panes.tracker, "QUEST", f_small, 3, gap=5), party, f_body, f_small)
         else:
@@ -705,37 +706,44 @@ class PartyPanel:
             if sky.get("time_stopped"):
                 fl.chip(f_body, "Time Stopped", GOLDEN)
 
-    def _place_box(self, s, rect, party, f_body, f_bold, location_text, sky):
-        """Place, turn, moons and wind down a narrow box, then what is running
-        out: the torch, and stopped time. The rows are spread for six and
-        close up only for more, so lighting a torch moves nothing."""
+    def _sky_box(self, s, rect, party, f_body, f_bold, line_h, sky):
+        """Moons, wind and turn, then what is running out: the torch, and
+        stopped time."""
         pygame.draw.rect(s, SECTION, rect, width=1, border_radius=2)
-        name, sep, at = (location_text or "").rpartition(" (")
-        if not sep:
-            name, at = location_text or "", ""
-        rows = [lambda t=line: fl.text(f_body, t, CYAN) for line in _wrap(f_body, name, rect.width - 14)]
-        if at:
-            rows.append(lambda: fl.text(f_body, f"({at}", CYAN))
-        rows.append(lambda: self._kv(fl, f_body, f_bold, "Turn", _fmt(party.moves)))
+        fl = _Flow(s, rect.x + 7, rect.y + 5, rect.width - 14, min(line_h + 2, (rect.height - 10) // 5), 12)
         if sky is not None:
-            def moons():
-                radius = max(3, f_body.get_linesize() // 3)
-                fl.text(f_body, "Moons", INK)
-                fl.moon(sky["trammel"], radius)
-                fl.moon(sky["felucca"], radius)
-
-            rows.append(moons)
+            radius = max(3, f_body.get_linesize() // 3)
+            fl.text(f_body, "Moons", INK)
+            fl.moon(sky["trammel"], radius)
+            fl.moon(sky["felucca"], radius)
+            fl.newline()
             wind = sky_wind_text(sky)
             if wind:
-                rows.append(lambda: fl.text(f_body, wind, INK))
+                fl.text(f_body, wind, INK)
+                fl.newline()
+        self._kv(fl, f_body, f_bold, "Turn", _fmt(party.moves))
         if party.torch_duration > 0:
-            rows.append(lambda: self._kv(fl, f_body, f_bold, "Torchlight", str(party.torch_duration)))
-        if sky is not None and sky.get("time_stopped"):
-            rows.append(lambda: fl.chip(f_body, "Time Stopped", GOLDEN))
-        fl = _Flow(s, rect.x + 7, rect.y + 5, rect.width - 14, (rect.height - 10) // max(6, len(rows)), 12)
-        for row in rows:
-            row()
             fl.newline()
+            self._kv(fl, f_body, f_bold, "Torchlight", str(party.torch_duration))
+        if sky is not None and sky.get("time_stopped"):
+            fl.newline()
+            fl.chip(f_body, "Time Stopped", GOLDEN)
+
+    @staticmethod
+    def _map_heading(s, panes, f_body, location_text):
+        """The mini-map's frame, headed by where the party is: the name, and
+        under it the dungeon level, if any, and the coordinates."""
+        pygame.draw.rect(s, SECTION, panes.place.union(panes.minimap), width=1, border_radius=2)
+        name, sep, at = (location_text or "").partition(" (")
+        at = f"({at}" if sep else ""
+        head, sep, last = name.rpartition(" ")
+        if sep and last[0] == "L" and last[1:].isdigit():
+            name, at = head, f"{last} {at}"
+        r = panes.place
+        fl = _Flow(s, r.x + 7, r.y + 4, r.width - 14, (r.height - 4) // 2, 12)
+        fl.text_clip(f_body, name, CYAN)
+        fl.newline()
+        fl.text(f_body, at, CYAN)
 
     def _clues(self, fl, party, f_body, bottom):
         """The notebook's latest clue lines, word for word with where each
