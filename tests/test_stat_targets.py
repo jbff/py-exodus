@@ -8,7 +8,7 @@ from py_exodus.autoplay.batch import build_party
 from py_exodus.constants import Profession, Race, Spell, Status
 from py_exodus.entities import stat_targets
 from py_exodus.entities.character import Character
-from py_exodus.entities.stat_targets import BUYING_ORDER, cure_to_come, stats_short, targets
+from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points, cure_to_come, stats_short, targets
 from py_exodus.quest import from_game
 from py_exodus.quest.view import Spot
 from py_exodus.world.shrine import SHRINE_STATS
@@ -120,6 +120,42 @@ def test_the_cure_is_to_come_till_somebody_has_its_magic():
 def test_no_cure_is_to_come_where_nobody_will_ever_cast_it(names):
     """The Elf's Wisdom stops at 50, and gives a Paladin half of that."""
     assert not cure_to_come(party(*names))
+
+
+def with_stats(names, *stats):
+    """The party with those of Intelligence and Wisdom."""
+    members = party(*names)
+    for m, (intelligence, wisdom) in zip(members, stats):
+        m.intelligence, m.wisdom = intelligence, wisdom
+    return members
+
+
+@pytest.mark.parametrize("names, stats, points", [
+    (["elf druid", "fuzzy wizard"], [(10, 10), (25, 5)], [{"intelligence": 60}, {}]),
+    (["human ranger", "fuzzy wizard"], [(10, 20), (25, 5)], [{"wisdom": 50, "intelligence": 60}, {}]),
+    (["bobbit cleric", "dwarf fighter", "human cleric"], [(5, 15), (5, 5), (5, 25)], [{}, {}, {"wisdom": 10}]),
+    (["bobbit cleric"], [(5, 35)], [{}]),  # learnt
+    (["elf paladin", "fuzzy wizard"], [(5, 5), (5, 5)], [{}, {}]),  # never to come
+])  # fmt: skip
+def test_the_cure_comes_soonest_by_the_one_with_the_fewest_points(names, stats, points):
+    members = with_stats(names, *stats)
+    assert cure_points(members) == points
+    if any(points):
+        assert cure_to_come(members)
+        for m, bought in zip(members, points):
+            for stat, n in bought.items():
+                setattr(m, stat, getattr(m, stat) + n)
+            m.mp = m.max_mp = m.compute_max_mp()
+        assert not cure_to_come(members)
+
+
+def test_the_dead_buy_no_cure():
+    """The next one of the living does, if any can."""
+    members = with_stats(["human cleric", "bobbit cleric"], (5, 25), (5, 15))
+    members[0].status, members[0].hp = Status.DEAD, 0
+    assert cure_points(members) == [{}, {"wisdom": 20}]
+    members[1].status, members[1].hp = Status.DEAD, 0
+    assert cure_points(members) == [{}, {}] and cure_to_come(members)
 
 
 def test_the_order_of_buying_names_every_stat():

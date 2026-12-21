@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from functools import cache
+from itertools import product
 
 from py_exodus.constants import RACE_CAPS, STAT_MOST, Profession, Race, Spell, WeaponType
 from py_exodus.entities.character import Character
@@ -54,6 +55,30 @@ def cure_to_come(party: Sequence[Character]) -> bool:
         for c, w in zip(party, targets(party))
     )
     return any(Spell.ALCORT.castable_with(c.profession, c.compute_max_mp()) for c in grown)
+
+
+def cure_points(party: Sequence[Character]) -> list[dict[str, int]]:
+    """By member, the points that bring the party its cure the soonest: of
+    those they are to buy, the fewest that give one of the living the magic
+    for ALCORT. All empty but that member's, and that too with the cure
+    learnt, or when nobody living comes to it."""
+    points: list[dict[str, int]] = [{} for _ in party]
+    if cure_to_come(party):
+        ways = {i: _to_the_cure(c.profession, c.intelligence, c.wisdom, short.get("intelligence", 0), short.get("wisdom", 0))
+                for i, (c, short) in enumerate(zip(party, stats_short(party)))}  # fmt: skip
+        first = min((i for i, way in ways.items() if way), key=lambda i: sum(ways[i]), default=None)
+        if first is not None:
+            points[first] = {stat: n for stat, n in zip(("intelligence", "wisdom"), ways[first]) if n}
+    return points
+
+
+@cache
+def _to_the_cure(profession: Profession, intelligence: int, wisdom: int, *short: int) -> tuple[int, ...] | None:
+    """The fewest points of Intelligence and of Wisdom, no more than they are
+    ``short`` of each, that give the magic for ALCORT; None: not even all do."""
+    ways = sorted(product(*(range(n + 1) for n in short)), key=sum)
+    magic = ((way, _with(profession, intelligence + way[0], wisdom + way[1]).compute_max_mp()) for way in ways)
+    return next((way for way, most in magic if Spell.ALCORT.castable_with(profession, most)), None)
 
 
 def _cap(race: Race, stat: str) -> int:

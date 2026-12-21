@@ -14,7 +14,7 @@
 
 - The standing rules of the project hold, newest ruling first: no gate, counter, tracker, emergency or signal that is not in the spec (stop and report NEEDS USER); one value, one home; members are picked by score, never class; monsters are not steered or predicted.
 - The planner decides, the hands carry out. Hands import only `Spot` and `Book` from `quest`; `quest` never imports `py_exodus.world`. `py_exodus/autoplay/` is not edited: it goes on reading the five numbers of `entities/stat_targets.py`, whose names and values stay.
-- Hands at most 3,600 lines in all; `quest/planner.py` (518) and `quest/view.py` (399) do not grow; every other file under 400, `quest/sim.py` excepted.
+- The hands' limit in lines is an alarm, and stands in the spec's section 10; `quest/planner.py` (518) and `quest/view.py` (399) do not grow; every other file under 400, `quest/sim.py` excepted.
 - The game's own code is the authority on every key, question, square and log line. The spec's `file:line` references are where to look, not a substitute for looking.
 - Two counts only: `hands/go.NO_HEADWAY` and `hands/order.TRIES`.
 - Never a pass in a shot's reach, but where Go already allows it (a calm; a gate with no safe square near).

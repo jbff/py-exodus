@@ -12,6 +12,7 @@ MSG_WHO = "Enter shrine!"
 PROMPT_WHO = "WHO ENTERS?-"  # C64 $5992
 PROMPT_OFFER = "OFFERING*100-"  # C64 SHNE $94BF
 POINT = 100  # gold for one point of a stat (UltimaMisc.c:1071-1093)
+OFFERING_MOST = 9  # points at a time: the offering is one digit, in hundreds
 MSG_INCAP = "INCAPACITATED!"
 MSG_BEGONE = "THEN BE OFF!"  # C64 SHNE $94FB
 MSG_CHEAT = "YOU CAN'T CHEAT THE GODS!"

@@ -180,7 +180,7 @@ Not proposed: Intelligence for a half-caster. Nothing the hands or auto-combat c
 
 The standard party: the same 443 points, member by member.
 
-**The order of buying matters, and today AP2 has none.** At 45 points a trip the first trips decide how the rest of the game goes. With "the nearest shrine first" (my first draft) the first three trips would all go to Strength. Your ruling of 2026-11-22 for the old autoplay was the healer's Wisdom early, since every later trip then comes sooner. So the home also holds the order, and the visit goes to the shrines in it while the gold lasts: **Wisdom, Intelligence, Dexterity, Strength (user, 2026-12-21).** Magic first; then Dexterity before Strength, as the old plan had it. That puts the two dear shrines first (Wisdom 2 keys, Intelligence 3 and the north bay); if the north bay kills early parties, the order is one line to change.
+**The order of buying matters, and today AP2 has none.** At 45 points a trip the first trips decide how the rest of the game goes. With "the nearest shrine first" (my first draft) the first three trips would all go to Strength. Your ruling of 2026-11-22 for the old autoplay was the healer's Wisdom early, since every later trip then comes sooner. So the home also holds the order, and the visit goes to the shrines in it while the gold lasts: **Wisdom, Intelligence, Dexterity, Strength (user, 2026-12-21).** Magic first; then Dexterity before Strength, as the old plan had it. That puts the two dear shrines first (Wisdom 2 keys, Intelligence 3 and the north bay); if the north bay kills early parties, the order is one line to change. **(user, 2026-12-21)** The cure as early as possible: on the trip for `cure_learnt` the gold goes first to the member who comes to ALCORT with the fewest points, for the stat that brings it, and that stat's shrine comes first; what is left over is spent in the order above.
 
 ## 4. The tree
 
@@ -310,9 +310,9 @@ Wave 3: **7.** Whole-stage review; measured costs replace the guesses; the READM
 
 - With capture as the planner's way (3.2 B): about 30 fewer in the hands, more in the player, and the north bay unsolved.
 - The sweep in task 1 may merge Sosaria-only twins in `fire.py` and `field_jobs.py`; I can't promise a number before it is done.
-- Or the limit is 3,600 for this stage.
+- Or the limit goes up for this stage.
 
-**(user, 2026-12-21)** 3,600, and the whole-stage review reports what it gave back. The new jobs get two new files; `eyes.py` (340) and `field_jobs.py` (355) are near their 400.
+**(user, 2026-12-21)** The hands' limit is **3,800** lines in all (3,600 until the whole-stage review). It is an alarm, not a wall: near it one looks for fluff, and with none to find it goes up; clear code is never squeezed to save lines. This is the one place it is written. The new jobs get two new files; `eyes.py` (340) and `field_jobs.py` (355) are near their 400.
 
 ## 11. Risks
 
@@ -349,4 +349,4 @@ Wave 3: **7.** Whole-stage review; measured costs replace the guesses; the READM
 
 **Ruled 2026-12-21:** the walk wins the ship on Ambrosia, as a starter; the sail finds the whirlpool, the gem is the fallback; all stats before the Castle, at 4,500 gold a trip, until two whole games show the cost; the stat targets and the buying order as in 3.4; casting only in the Castle for now, a rest between force fields if it proves needed.
 
-Also: the hands' limit is 3,600 for this stage, and the whole-stage review looks for lines to give back; the five closed ship nodes (`capture`, `capture_hurt`, `passage`, `pay_raise_sail`, `pay_recall_sail`) go.
+Also: the hands' limit is as in section 10, and the whole-stage review looks for lines to give back; the five closed ship nodes (`capture`, `capture_hurt`, `passage`, `pay_raise_sail`, `pay_recall_sail`) go.

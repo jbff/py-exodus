@@ -4,9 +4,10 @@ told as won. In the real game."""
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import SOSARIA, START, TOP_LEVEL, Status
+from py_exodus.constants import SOSARIA, START, TOP_LEVEL, Direction, Status
 from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.stat_targets import stats_short
+from py_exodus.hands import sea
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.eyes import look
 from py_exodus.player.player import Player
@@ -14,7 +15,7 @@ from py_exodus.quest.fill import everything
 from py_exodus.screens.final import CARD_PANELS, PANEL_Y
 from tests.test_hands_ambrosia import AMBROSIA, POND, on_ambrosia
 from tests.test_hands_castle import inside, ready  # noqa: F401
-from tests.test_hands_go import assets, full, play  # noqa: F401
+from tests.test_hands_go import assets, full, monsters, play  # noqa: F401
 
 FRAME = 1 / 60
 
@@ -62,6 +63,62 @@ def test_in_trouble_it_goes_to_sosaria_for_help(there, trouble, wanted):
     assert errand.need == wanted and errand.spot.map_id not in (SOSARIA, AMBROSIA)  # a shop of a town
     assert look(play.sm).map_id == SOSARIA and (play.party.x, play.party.y) == START
     assert [c.result for c in player.choices if c.result.startswith("failed")] == []
+
+
+@pytest.fixture
+def stranded(play, assets):  # noqa: F811
+    """The party as the whirlpool leaves it, with no ship and the game's own
+    monsters, and one member poisoned; and its player."""
+    on_ambrosia(play)
+    play.screen._load_world_map()
+    play.screen.random_encounters_enabled = True  # they move only with it; none is ever new here
+    for m in play.party.members:
+        m.character.level, m.character.max_hp = 9, 1000
+        m.hp, m.food, m.gold, m.mp = m.max_hp, 500, 500, 0
+    poison(play.party)
+    return play, Player(assets, everything())
+
+
+def play_on(play, player, looks=1_500):  # noqa: F811
+    """Until the party is on Sosaria. The wind turns, as by the game's own clock."""
+    winds = tuple(Direction)
+    for _ in range(looks):
+        play.party.wind_direction = winds[play.party.moves // 3 % len(winds)]
+        player.step(play.sm)
+        play.sm.update(FRAME)
+        if look(play.sm).map_id == SOSARIA:
+            return True
+    return False
+
+
+def test_with_no_ship_it_wins_one_from_a_pirate_and_comes_home(stranded):
+    """What the hands see of the pirates, and where they are gone up to, are
+    the hands' own wiring: no help from the test."""
+    play, player = stranded  # noqa: F811
+    assert play_on(play, player) and (play.party.x, play.party.y) == START
+    assert [c.result for c in player.choices if c.result.startswith("failed")] == []
+
+
+def test_with_no_way_out_known_it_waits_for_a_pirate(stranded):
+    """None is in the notebook: turns pass, one comes into sight, and is gone up to."""
+    play, player = stranded  # noqa: F811
+    play.party.x, play.party.y = 15, 58  # where the shore is straight: a ship won cornerwise can be stepped onto
+    monsters(play, ("pirate", 23, 61))
+    player.book.note_pirates(AMBROSIA, sea.pirates(player.book, AMBROSIA), ())
+    assert not look(play.sm).figures
+    assert play_on(play, player) and (play.party.x, play.party.y) == START
+
+
+def test_with_none_left_its_turns_still_pass(there):
+    """Nothing comes, and no look is without an end."""
+    play, player = there  # noqa: F811
+    play.party.dynamic_objects.clear()
+    player.book.note_pirates(AMBROSIA, sea.pirates(player.book, AMBROSIA), ())
+    began = play.party.moves
+    for _ in range(400):
+        player.step(play.sm)
+        play.sm.update(FRAME)
+    assert play.party.moves - began > 100
 
 
 def test_a_gate_of_sosaria_is_none_on_ambrosia(there, full):  # noqa: F811

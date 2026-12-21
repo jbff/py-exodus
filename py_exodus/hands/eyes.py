@@ -15,7 +15,7 @@ from py_exodus.constants import VIEWPORT_TILES, ArmorType, Spell, WeaponType
 from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import headwind, objects_on
-from py_exodus.entities.stat_targets import stats_short
+from py_exodus.entities.stat_targets import cure_points, stats_short
 from py_exodus.entities.upkeep import STATUS_WORDS
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
@@ -28,11 +28,13 @@ from py_exodus.world.dungeon import DUNGEON_MONSTERS, in_view
 from py_exodus.world.field_of_view import in_sight
 from py_exodus.world import moons
 from py_exodus.world.map import DungeonTile
+from py_exodus.world.monster_step import SEA_KINDS
+from py_exodus.world.tile_effects import all_members_mark_of_force, lava_is_safe
 
 Place = Literal["surface", "town", "dungeon", "fight", "other"]
 
 #: Those that are monsters by their looks, whatever they are doing.
-MONSTERS = frozenset({*DUNGEON_MONSTERS, "pirate", "serpent", "squid"})
+MONSTERS = frozenset({*DUNGEON_MONSTERS, *SEA_KINDS})
 #: Things a "person" of the game can be drawn as: the Castle of Death's hidden
 #: monsters. To a player they are the floor, the grass and a chest.
 _THINGS = frozenset({"floor", "grass", "chest"})
@@ -62,8 +64,6 @@ class Figure:
 
 @dataclass(frozen=True)
 class Member:
-    profession: str  # as Ztats shows it: "Thief"
-    dexterity: int
     level: int
     hp: int
     max_hp: int
@@ -96,6 +96,9 @@ class Member:
     #: The points they still want of each stat they are short of: from
     #: Ztats and what is worth buying (entities/stat_targets).
     short: Mapping[str, int]
+    #: Of those, the ones that bring the party its cure the soonest: all
+    #: empty but for one member's (stat_targets.cure_points).
+    cure: Mapping[str, int]
 
 
 @dataclass(frozen=True)
@@ -145,21 +148,13 @@ class Sight:
     #: The log's lines since it had ``look``'s ``heard`` lines; none without one.
     said: tuple[str, ...] = ()
     heard: int = 0  # lines the log has had in all
+    #: The Marks that work for the party as it is (``_working``).
+    marks: frozenset[str] = frozenset()
 
     @property
     def living(self) -> dict[int, Member]:
         """By their number in the party."""
         return {i: m for i, m in enumerate(self.members, 1) if m.alive}
-
-    @property
-    def marks(self) -> frozenset[str]:
-        """Those that work for the party as it is: Force, for its fields, when
-        every member has it, the dead too; Fire, for its lava, when every
-        living one has; the Snake's when one of the living has, who yells."""
-        living = [m.marks for m in self.living.values()]
-        works = {"force": all("force" in m.marks for m in self.members), "fire": all("fire" in m for m in living),
-                 "snake": any("snake" in m for m in living)}  # fmt: skip
-        return frozenset(mark for mark, does in works.items() if living and does)
 
 
 def look(sm: Any, heard: int | None = None) -> Sight:
@@ -189,7 +184,7 @@ def look(sm: Any, heard: int | None = None) -> Sight:
         figures=figures,
         seen=MappingProxyType(below.pop("seen", seen)),
         craft="foot" if party is None else party.transport.value,
-        members=() if party is None else tuple(map(_member, party.members, stats_short(party.members))),
+        members=() if party is None else tuple(map(_member, party.members, stats_short(party.members), cure_points(party.members))),
         turn=0 if party is None else party.moves,
         over=party is not None
         and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
@@ -197,8 +192,19 @@ def look(sm: Any, heard: int | None = None) -> Sight:
         moons=(0, 0) if party is None else moons.phases(party.moon_phase),
         said=() if heard is None or party is None else tuple(history.since(heard)),
         heard=0 if party is None else history.total,
+        marks=frozenset() if party is None else _working(party),
         **below,
     )
+
+
+def _working(party: Any) -> frozenset[str]:
+    """The Marks that work for the party as it is: Force, for its fields, and
+    Fire, for its lava, by the game's own rules; the Snake's when one of the
+    living has it, who yells. None when nobody lives."""
+    living = [m for m in party.members if not m.is_disabled()]
+    snake = MARK_SLOTS.index("snake")
+    works = {"force": all_members_mark_of_force(party), "fire": lava_is_safe(party), "snake": any(m.marks[snake] for m in living)}
+    return frozenset(mark for mark, does in works.items() if living and does)
 
 
 def _place(screen: Any) -> Place:
@@ -324,11 +330,9 @@ def _pack(stacks: Mapping[Any, int]) -> list[Any]:
     return [kind for kind, n in stacks.items() for _ in range(n)]
 
 
-def _member(m: Any, short: Mapping[str, int]) -> Member:
+def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member:
     alive = not m.is_disabled()
     return Member(
-        profession=m.profession.value.title(),
-        dexterity=m.dexterity,
         level=m.level,
         hp=m.hp,
         max_hp=m.max_hp,
@@ -354,4 +358,5 @@ def _member(m: Any, short: Mapping[str, int]) -> Member:
         marks=frozenset(name for name, has in zip(MARK_SLOTS, m.marks) if has),
         cards=frozenset(name for name, has in zip(CARD_SLOTS, m.cards) if has),
         short=MappingProxyType(short),
+        cure=MappingProxyType(cure),
     )

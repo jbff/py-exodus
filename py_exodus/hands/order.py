@@ -58,7 +58,7 @@ class Walk:
     prey: frozenset[Square] = frozenset()  # monsters it goes up to: their shots are no cost on the way
     trip: str = ""  # only so a walk can be another with the same goals: a new Go, new patience
     depth: int = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
-    waits: bool = False  # with no way there, it takes its turns where it stands: what it is after comes to it
+    instead: Walk | Do | None = None  # with no way there, this: so what it is after has the turns to come to it
     skips: tuple[str, ...] = ()  # with no way there, the job passes these over: its memory has them as "passed"
 
 
@@ -87,11 +87,9 @@ def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) ->
     if sight.map_id == place:
         order.memory.get("tries", {}).pop("enter", None)
         return None
-    if sight.place == "town":
-        return Walk(sight.map_id, chart.ways_out())
     if sight.place == "dungeon":
         return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
-    if sight.map_id != SOSARIA:  # Ambrosia: out by its own way, onto Sosaria
+    if sight.map_id != SOSARIA:
         return Walk(sight.map_id, chart.ways_out(sight.map_id))
     gates = chart.ways_in(place)
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:

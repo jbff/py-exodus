@@ -7,7 +7,7 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay.batch import build_party
-from py_exodus.constants import Spell, Status, Transport
+from py_exodus.constants import Profession, Race, Spell, Status, Transport
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.entities.stat_targets import stats_short
 from py_exodus.hands.answers import Done, Failed
@@ -295,7 +295,7 @@ def test_on_sosaria_the_job_is_the_way_there(assets, full):
     assert JOBS["ambrosia"](order, sight, full) == to_the_whirlpool(Order("ambrosia", "stats", None), sight, full)
     assert visit(play, full)[0] == Failed("no way")
     indoors = replace(sight, place="town", map_id=MAP_NAME_TO_ID["LCB"])
-    assert JOBS["ambrosia"](order, indoors, full) == Walk(indoors.map_id, full.ways_out())
+    assert JOBS["ambrosia"](order, indoors, full) == Walk(indoors.map_id, full.ways_out(indoors.map_id))
 
 
 def test_the_trip_for_the_cure_is_one_for_stats(play, full):
@@ -304,6 +304,60 @@ def test_the_trip_for_the_cure_is_one_for_stats(play, full):
     assert visit(play, full, "cure_learnt")[0] == Done()
     healer = max(play.party.members, key=lambda m: m.wisdom)
     assert play.party.gold == 0 and Spell.ALCORT.castable_with(healer.profession, healer.max_mp)
+
+
+def healer(play, profession, race, **stats):
+    """The Cleric is somebody else, who comes to the cure by other stats."""
+    m = play.party.members[2].character
+    m.profession, m.race = profession, race
+    for name, n in stats.items():
+        setattr(m, name, n)
+
+
+def test_the_gold_goes_first_to_who_comes_to_the_cure(play, full):
+    """An Elf Druid, 60 points of Intelligence from it, before the Wizard,
+    who is shorter of it; and to the shrine of Intelligence first."""
+    healer(play, Profession.DRUID, Race.ELF, intelligence=10, wisdom=10)
+    purses(play, 4500)
+    put(play, NORTH_SHORE)
+    stood, note = visited(play)
+    end, _ = visit(play, full, "cure_learnt", ship=NORTH_BAY, before=note)
+    assert end == Done() and stood == ["moons"] and stat(play, "intelligence")[2:] == [55, 25]
+    purses(play, 4500)
+    visit(play, full, "cure_learnt", ship=NORTH_BAY)
+    druid = play.party.members[2]
+    assert druid.intelligence == 70 and Spell.ALCORT.castable_with(druid.profession, druid.max_mp)
+    assert play.party.gold == 0 and stat(play, "intelligence")[3] == 25 + 30  # the rest as on any trip
+
+
+def test_the_trip_for_stats_goes_to_the_furthest_short_as_before(play, full):
+    healer(play, Profession.DRUID, Race.ELF, intelligence=10, wisdom=10)
+    purses(play, 4500)
+    put(play, NORTH_SHORE)
+    visit(play, full, "stats", ship=NORTH_BAY)
+    assert stat(play, "intelligence")[2:] == [10, 25 + 45]
+
+
+def test_the_cure_by_two_stats(play, full):
+    """A Human Ranger's: none of the gold is left at the first shrine for
+    anybody else while it buys points of the cure at the second."""
+    healer(play, Profession.RANGER, Race.HUMAN, intelligence=60, wisdom=60)
+    purses(play, 4500)
+    put(play, NORTH_SHORE)
+    stood, note = visited(play)
+    visit(play, full, "cure_learnt", ship=NORTH_BAY, before=note)
+    ranger = play.party.members[2]
+    assert (ranger.wisdom, ranger.intelligence) == (70, 70) and stood == ["death", "moons"]
+    assert play.party.gold == 0 and stat(play, "intelligence")[3] == 25 + 25
+
+
+def test_with_no_way_to_the_cures_shrine_it_buys_as_on_any_trip(play, full):
+    """On foot there is none to Intelligence."""
+    healer(play, Profession.DRUID, Race.ELF, intelligence=10, wisdom=10)
+    purses(play, 1000)
+    stood, note = visited(play)
+    end, _ = visit(play, full, "cure_learnt", before=note)
+    assert end == Done() and stood == ["love"] and play.party.gold == 0
 
 
 def test_what_it_remembers_can_be_saved(play, full):

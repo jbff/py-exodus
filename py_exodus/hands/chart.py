@@ -28,7 +28,7 @@ class Chart:
         self._assets = self._loader.asset_mgr
         #: By map, the tile on each square, row after row; None: not known.
         self._lands: dict[int, list[str | None]] = {}
-        self._exits: dict[int | None, tuple[Square, ...]] = {}
+        self._exits: dict[int, tuple[Square, ...]] = {}
         self.levels = Levels(self._assets)  # the dungeons
 
     @classmethod
@@ -185,13 +185,13 @@ class Chart:
         gates = self._assets.map_defs[SOSARIA].portals
         return next((p.dest_map_id for p in gates if (p.x, p.y) == (x, y)), None)
 
-    def ways_out(self, map_id: int | None = None) -> tuple[Square, ...]:
+    def ways_out(self, map_id: int) -> tuple[Square, ...]:
         """The squares a step onto which leaves a map: those the game's own
         data leads back to Sosaria from (Ambrosia's whirlpool), or else a
         town's edge."""
         return self.exits(map_id) or tuple(at for i in range(SIZE) for at in ((i, 0), (0, i), (i, SIZE), (SIZE, i)))
 
-    def exits(self, map_id: int | None) -> tuple[Square, ...]:
+    def exits(self, map_id: int) -> tuple[Square, ...]:
         """The squares of the map that lead to Sosaria, by its portals. The
         game takes the party off them before it asks what the ground allows."""
         if map_id not in self._exits:  # asked for every square a route looks at

@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping, Sequence, Set
 from itertools import pairwise
 from types import MappingProxyType
 
-from py_exodus.constants import SIZE, SOSARIA, Transport
+from py_exodus.constants import SOSARIA, Transport, sosaria_offset
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.route import Route, Step, find
@@ -45,7 +45,7 @@ def note(sight: Sight, book: Book, was: Sight | None = None) -> None:
     for at in (at for at, name in sight.seen.items() if name == "moongate"):
         book.add_gate(trammel, Spot(SOSARIA, *at))
     if was is not None and (was.place, was.map_id) == ("surface", SOSARIA) and sight.turn - was.turn <= 1:
-        gone = max(min(abs(a - b), SIZE - abs(a - b)) for a, b in ((sight.x, was.x), (sight.y, was.y)))
+        gone = max(map(abs, sosaria_offset((was.x, was.y), (sight.x, sight.y))))
         if gone > 1 and sight.craft != Transport.SHIP:  # but for the yell past the serpent, aboard, nothing else does
             book.add_gate(felucca, Spot(SOSARIA, sight.x, sight.y))
 
