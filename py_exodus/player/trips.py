@@ -25,8 +25,8 @@ left to walk to, is the walk out: it costs what lies on the hands' way
 out from where the party stands, as ``leave`` would. A trip into a dungeon
 whose way in is not known yet costs nothing: nothing is known against it.
 
-Nor is it a way there when the hands know none over Sosaria to the
-dungeon's door: by land, with a ship the party knows of, or by a moongate
+Nor is it a way there when the hands know none over Sosaria to the door
+of the town or dungeon: by land, with a ship the party knows of, or by a moongate
 (hands/gates.way). To a place it would go to by gate, the walk over Sosaria
 is as long as that way takes, the wait for the gate with it (``over``), in
 the place of the distance and the table's charge for the sea. It begins at
@@ -107,6 +107,8 @@ class Trips:
     def _toll(self, sight: Sight, way: Way, spot: Spot | None) -> float:
         if spot is None:
             return 0
+        if spot.map_id not in (SOSARIA, sight.map_id) and self._no_way(sight, self._chart.ways_in(spot.map_id)):
+            return NO_WAY
         return self._shots(sight, spot) + self._below(sight, way, spot)
 
     def _shots(self, sight: Sight, spot: Spot) -> int:

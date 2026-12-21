@@ -128,6 +128,7 @@
 | The dungeons' maps | `quest/view.DUNGEONS`, from assets.MAP_NAME_TO_ID | quest/view, quest/fill, quest/sim, scripts/quest_costs, scripts/costs_recordings |
 | Ambrosia's shrines, where each card is searched for, by the order a Character holds the cards | `special_commands.CARD_SQUARES`; the order: `entities/character.CARD_SLOTS` | do_search, quest/fill (the shrines), quest/from_game (the cards a party holds) |
 | Where the Exotics are dug up | `special_commands.DIGS`; which is whose, by `quest/view.EXOTIC_KINDS`: `quest/book.DIG_SITES` | do_dig, quest/book (the kinds of spot), quest/fill, quest/sim |
+| What the walk to a place costs beyond the squares: the sea, a level below ground, a fight there, the search for the whirlpool | quest_costs.json "travel" | quest/costs (Costs.sea, per_level, fight_hp, whirlpool: the price of a trip, and the food it packs); scripts/costs_figures.TRAVEL reads them from the table and `quest_costs.py` writes them back |
 | How often a hunt leaves a ship | scripts/costs_ships.py (`TURNS`, `BOARDED`: 48 real games) | quest_costs.json, the outcomes' column "ship" (`quest_costs.py --below` puts it in); quest/planner (the need "ship" is counted by it), quest/sim (`_hunt`) |
 | A way closed on purpose, whatever the party has | `quest/tree.NOWHERE` (as a way's near) | player/orders (the ways the hands have no job for) |
 | The square of Yew the prayer is answered on (the Circle of Light) | `special_commands.PRAY_SQUARE` | do_pray, quest/fill (the circle) |

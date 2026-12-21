@@ -449,3 +449,12 @@ def test_on_an_isle_with_a_way_off_the_party_rests_at_home(play, chart, t, ship)
     play.party.x, play.party.y = START
     assert not trips.on_isle(look(play.sm))
     assert {w.id for w in t.ways.values() if Ask("ashore") in w.pack} == {"rest", "rest_heal", "rest_near_death"}
+
+
+def test_a_healer_the_party_knows_no_way_to_is_no_way(play, chart, t):
+    """Devil Guard's is on an isle: no way there on foot, and none to look
+    for from its own counter. The one in a town by land is open."""
+    devil, yew = Spot(MAP_NAME_TO_ID["DEVIL"], 5, 5), Spot(MAP_NAME_TO_ID["YEW"], 5, 5)
+    trips = Trips(chart, t, Book())
+    assert trips.toll(look(play.sm), "pay_cure", devil) == NO_WAY
+    assert trips.toll(look(play.sm), "pay_cure", yew) < NO_WAY

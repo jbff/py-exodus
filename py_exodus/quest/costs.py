@@ -15,7 +15,7 @@ from typing import Any, Iterable
 from py_exodus.assets import AssetManager
 from py_exodus.constants import SOSARIA, sosaria_steps
 from py_exodus.entities.upkeep import FOOD, piece_prices, rations_eaten, spare_rations
-from py_exodus.quest.view import Spot
+from py_exodus.quest.view import AMBROSIA, Spot
 
 #: Keys in the table: a visit to a town, and for a party that is in the town
 #: already, the counter alone.
@@ -50,6 +50,7 @@ class Costs:
     rates: tuple[int, ...]  # gold per 1000 steps, by band
     gates: dict[int, tuple[int, int, bool]]  # map -> (x, y, by sea)
     sea: int  # added to a trip to or from a place by sea
+    whirlpool: int  # added to a trip to Ambrosia: the search for it at sea
     per_level: int  # for each dungeon level, where the way below ground is not known
     fight_hp: tuple[int, ...]  # by dungeon level, from the top: what a fight there takes from the party, in hit points
 
@@ -107,8 +108,8 @@ class Costs:
     def travel(self, a: Spot, b: Spot, below: int | None = None, over: int | None = None) -> int:
         """Steps between two spots: inside one map the walk there; otherwise
         the wrapped distance between their gates, plus the sea surcharge if
-        either place is reached only by ship or moongate, plus the way below
-        ground at each. ``below``: the turns of that way, out of the dungeon
+        either place is reached only by ship or moongate, plus the search for
+        the whirlpool on the way to Ambrosia, plus the way below ground at each. ``below``: the turns of that way, out of the dungeon
         the one is in and into the other's, or between the two in one, as
         whoever walks it knows (View.below). With none, a guess: so many
         steps for each dungeon level. ``over``: the turns over Sosaria by
@@ -120,7 +121,8 @@ class Costs:
             return abs(a.x - b.x) + abs(a.y - b.y) + self.per_level * abs(a.z - b.z) if below is None else below
         by_sea = any(self.gates[s.map_id][2] for s in (a, b) if s.map_id != SOSARIA)
         steps = _wrapped(Spot(SOSARIA, *self.gate(a)), Spot(SOSARIA, *self.gate(b))) + (self.sea if by_sea else 0)
-        return (steps if over is None else over) + (self.per_level * (a.z + b.z) if below is None else below)
+        search = self.whirlpool if b.map_id == AMBROSIA else 0
+        return (steps if over is None else over) + search + (self.per_level * (a.z + b.z) if below is None else below)
 
 
 def _wrapped(a: Spot, b: Spot) -> int:
@@ -137,6 +139,7 @@ def load(path: Path | None = None) -> Costs:
         rates=tuple(data["gold_per_1000_steps"][b] for b in bands),
         gates={int(m): (g["x"], g["y"], g["sea"]) for m, g in data["gates"].items()},
         sea=data["travel"]["sea"],
+        whirlpool=data["travel"]["whirlpool"],
         per_level=data["travel"]["level"],
         fight_hp=tuple(data["travel"]["fight_hp"]),
     )

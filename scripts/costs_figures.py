@@ -2,12 +2,15 @@
 notes. For ``scripts/quest_costs.py``; not run on its own."""
 from __future__ import annotations
 
+import json
+
 import costs_below
 from costs_recordings import BANDS
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import MAX_PARTY_MEMBERS, VIEWPORT_TILES, Profession
 from py_exodus.entities.party import mana_a_tick
+from py_exodus.quest.costs import DEFAULT_PATH
 
 MIN_SAMPLES = 10
 #: By sea a guess: the turns the wind takes on a voyage of some 70 squares,
@@ -17,7 +20,10 @@ MIN_SAMPLES = 10
 #: ``fight_hp``: by dungeon level, what a fight there takes from the party in
 #: hit points: 100 fights on each, a party of level 9 at full health
 #: (scripts/fights_below.py, 2026-12-21). At levels 5 to 20 the same within a half.
-TRAVEL = {"sea": 100, "level": 20, "fight_hp": [13, 27, 49, 50, 101, 150, 145, 157]}
+#: ``whirlpool``: turns of searching the sea for it, which 9 searches in 10
+#: keep within (40 trials from Britain's bay, 2026-12-21). The figures are
+#: written in the table alone: change them there.
+TRAVEL = json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))["travel"]
 
 #: Plain estimates, in steps, for what the recordings do not say. Searching,
 #: capturing and the rest are not outings the walkthrough makes; a spell, a

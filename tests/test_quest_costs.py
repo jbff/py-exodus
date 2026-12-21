@@ -6,7 +6,7 @@ import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.quest import costs, tree
-from py_exodus.quest.view import Spot
+from py_exodus.quest.view import AMBROSIA, Spot
 
 #: The lowest level of each band, read from the table.
 BANDS = (1, *(top + 1 for top in costs.load().uppers[:-1]))
@@ -109,6 +109,13 @@ def test_the_sea_surcharge_applies_to_a_place_that_needs_a_ship_and_not_to_yew(t
     far = _wrapped(devil, (44, 20))
     assert table.travel(here, Spot(7, 5, 5)) == far + table.sea
     assert table.travel(Spot(7, 5, 5), here) == far + table.sea
+
+
+def test_a_trip_to_ambrosia_counts_the_search_for_the_whirlpool_and_the_way_back_does_not(table):
+    here, shrine = Spot(0, 44, 20), Spot(AMBROSIA, 6, 6)
+    assert table.whirlpool > 0
+    assert table.travel(here, shrine) == table.travel(shrine, here) + table.whirlpool
+    assert table.travel(Spot(AMBROSIA, 32, 54), shrine) == 26 + 48  # there already: the walk alone
 
 
 def test_which_places_need_a_ship_is_pinned_by_hand(table):
