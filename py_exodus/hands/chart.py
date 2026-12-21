@@ -142,12 +142,7 @@ class Chart:
     def yells(self, map_id: int) -> dict[Square, Square]:
         """By each square beside the Great Earth Serpent, where a yell there
         carries the party: past it (OverworldScreen._yell)."""
-        beside = {self._assets.tile_defs[SNAKE_NORTH].name: -1, self._assets.tile_defs[SNAKE_SOUTH].name: 1}
-        found = {}
-        for x, y, side in ((i % SIZE, i // SIZE, beside[n]) for i, n in enumerate(self._lands.get(map_id, ())) if n in beside):
-            start = self.on_map(map_id, x, y + side)
-            found[start] = self.on_map(map_id, x, start[1] - side * EVOCARE_ROWS)
-        return found
+        return _yells(self, map_id, self.land(map_id))
 
     def locked(self, map_id: int, x: int, y: int) -> bool:
         ground = self.ground(map_id, x, y)
@@ -237,6 +232,17 @@ def _pen(chart: Chart, map_id: int, stand: Square, land: tuple[str | None, ...])
     """Worked out once for ``land``, the map as it is known."""
     walks = [chart.walks(map_id, {at}) for at in chart.stands(map_id, stand)]
     return frozenset().union(*(walk for walk in walks if stand not in walk))
+
+
+@lru_cache(maxsize=4)
+def _yells(chart: Chart, map_id: int, land: tuple[str | None, ...]) -> dict[Square, Square]:
+    """Worked out once for ``land``, the map as it is known."""
+    beside = {chart._assets.tile_defs[SNAKE_NORTH].name: -1, chart._assets.tile_defs[SNAKE_SOUTH].name: 1}
+    found = {}
+    for x, y, side in ((i % SIZE, i // SIZE, beside[name]) for i, name in enumerate(land) if name in beside):
+        start = chart.on_map(map_id, x, y + side)
+        found[start] = chart.on_map(map_id, x, start[1] - side * EVOCARE_ROWS)
+    return found
 
 
 def _names(game_map: GameMap) -> list[str]:
