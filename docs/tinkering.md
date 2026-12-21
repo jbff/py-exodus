@@ -233,10 +233,11 @@ uv run python examples/ambush.py
 uv run python examples/hello.py
 ```
 
-**Or draw one from scratch.** `examples/christmas.py` needs no game at all, only the tiles and the sounds. The Ranger paints a Christmas scene as he walks, one step for each eighth note of Jingle Bells, and the children open the presents with APPAR UNEM. The picture is a small grid of characters at the top of the script, so it is easy to paint your own.
+**Or draw one from scratch.** `examples/christmas.py` needs no game at all, only the tiles and the sounds. The Ranger paints a Christmas scene as he walks, one step for each eighth note of Jingle Bells, and the children open the presents with APPAR UNEM. The picture is a small grid of characters at the top of the script, so it is easy to paint your own. `--c64` draws it in the Commodore 64's tiles.
 
 ```
 uv run python examples/christmas.py
+uv run python examples/christmas.py --c64
 ```
 
 **Good to know:**

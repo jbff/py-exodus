@@ -93,10 +93,11 @@ def test_hello_world_is_written_in_lava():
     assert int(out.split()[-1]) > 100
 
 
-def test_christmas_comes_to_sosaria():
+@pytest.mark.parametrize("tileset", ["ega", "c64"])
+def test_christmas_comes_to_sosaria(tileset):
     code = (
         "import christmas\n"
-        "show, painted = christmas.Show(), 0\n"
+        f"show, painted = christmas.Show({tileset!r}), 0\n"
         "for wait in show.script():\n"
         "    show.time += wait\n"
         "    show.draw()\n"

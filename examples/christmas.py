@@ -1,6 +1,7 @@
-"""Christmas in Sosaria, in Ultima III's EGA tiles.
+"""Christmas in Sosaria, in Ultima III's tiles.
 
     uv run python examples/christmas.py
+    uv run python examples/christmas.py --c64     # in the Commodore 64's tiles
 
 The Ranger walks the 11x11 board from the bottom up, one step for each eighth
 note of Jingle Bells, and leaves the picture behind him. Then the children
@@ -10,6 +11,7 @@ Space: play it again. M: sound on or off. Esc: quit.
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from array import array
 from pathlib import Path
@@ -73,14 +75,14 @@ def jingle_bells() -> pygame.mixer.Sound:
 # --- the show ------------------------------------------------------------------------
 
 class Show:
-    def __init__(self) -> None:
+    def __init__(self, tileset: str = "ega") -> None:
         pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init()
         tall = pygame.display.Info().current_h
         self.zoom = max(2, int(tall * 0.85) // (N * T))
         self.window = pygame.display.set_mode((N * T * self.zoom,) * 2)
         pygame.display.set_caption("Yuletide in Sosaria")
-        self.art = AssetManager(ROOT / "assets", tileset="ega")
+        self.art = AssetManager(ROOT / "assets", tileset=tileset)
         self.art.load_tiles()
         self.board = pygame.Surface((N * T, N * T))
         self.font = c64_font()
@@ -191,5 +193,7 @@ class Show:
 
 
 if __name__ == "__main__":
-    Show().run()
+    ap = argparse.ArgumentParser(description="Christmas in Sosaria, in Ultima III's tiles.")
+    ap.add_argument("--c64", action="store_true", help="draw it in the Commodore 64's tiles")
+    Show("c64" if ap.parse_args().c64 else "ega").run()
     pygame.quit()
