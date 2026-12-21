@@ -15,6 +15,7 @@ from py_exodus.hands.eyes import look
 from py_exodus.player import trips as trips_module
 from py_exodus.player.trips import NO_WAY, Trips
 from py_exodus.quest import tree
+from py_exodus.quest.book import Book
 from py_exodus.quest.fill import everything
 from py_exodus.quest.view import Spot, no_trips
 from py_exodus.world.chests import bomb_hits
@@ -198,6 +199,21 @@ def test_a_walk_through_a_shooters_reach_is_priced_by_the_risk_rule(assets, char
     assert trips.toll(sight, "hunt", Spot(SOSARIA, 26, 8)) == risk.shots([hp] * 4, 2)
     assert trips.toll(sight, "hunt", Spot(SOSARIA, 26, 13)) == 0
     assert (risk.shots([hp] * 4, 2) > 0) == (hp == 100)
+
+
+def test_a_voyage_through_a_shooters_reach_is_priced_too(assets, chart, t):
+    """Seed 3 at level 6 (2026-12-21): under fire by a town's gate, the
+    healers by land were priced with the shots on the way and Fawn's, over
+    the sea, without: so the party sailed there, hurt, for a healer."""
+    from tests.test_player import _shooter_by
+
+    sm, _ = _shooter_by(assets, 3, (26, 10), ("pirate", 26, 6), 100)
+    sight, fawn, book = look(sm), door(chart, MAP_NAME_TO_ID["FAWN"]), Book()
+    ship = next(at for at in ((x, y) for y in range(9, 4, -1) for x in range(23, 30)) if chart.tile(SOSARIA, *at) == "water")
+    assert Trips(chart, t, book).toll(sight, "hunt", fawn) == 0  # no way
+    book.note_ships(SOSARIA, (), [ship])
+    # Up the shore and aboard, past the pirate.
+    assert Trips(chart, t, book).toll(sight, "hunt", fawn) >= risk.shots([100] * 4, 2) > 0
 
 
 def test_the_squares_under_fire_are_worked_out_once_a_look(assets, chart, t, monkeypatch):

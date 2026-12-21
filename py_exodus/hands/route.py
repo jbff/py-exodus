@@ -28,6 +28,14 @@ class Route:
     squares: tuple[Step, ...]  # from the next square to the last, with the keys of CHANGES between them
     steps: int  # its cost
 
+    def turns(self, start: Square) -> tuple[Square, ...]:
+        """The square the party is on at the end of each turn of it: it
+        changes its craft where it stands."""
+        stood = [start]
+        for step in self.squares:
+            stood.append(stood[-1] if step in CHANGES.values() else step)
+        return tuple(stood[1:])
+
 
 def find(
     chart: Chart,

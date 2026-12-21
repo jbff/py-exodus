@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 
 from py_exodus.entities import risk
-from py_exodus.hands import below
+from py_exodus.hands import below, sea
 from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.dungeon_jobs import VISITS
 from py_exodus.hands.eyes import Member, Sight
@@ -38,6 +38,7 @@ from py_exodus.hands.field_jobs import shots_on_the_way
 from py_exodus.hands.fire import under_fire
 from py_exodus.hands.levels import DANGERS, Levels
 from py_exodus.hands.order import Order
+from py_exodus.quest.book import Book
 from py_exodus.quest.tree import Tree, Way
 from py_exodus.quest.view import Spot
 from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
@@ -49,8 +50,9 @@ Crossed = dict[below.Goal, frozenset[below.Goal]]
 
 
 class Trips:
-    def __init__(self, chart: Chart, tree: Tree) -> None:
+    def __init__(self, chart: Chart, tree: Tree, book: Book | None = None) -> None:
         self._chart, self._tree = chart, tree
+        self._book = book or Book()  # for the ships it knows of
         #: By dungeon and depth, from where the party comes in: what it was
         #: worked out for (the levels as known, and who walks), and what it gave.
         self._kept: dict[tuple[int, int], tuple[tuple, Crossed]] = {}
@@ -81,7 +83,7 @@ class Trips:
         if self._fire is None:
             self._fire = under_fire(sight, self._chart)
         if goals not in self._walks:
-            self._walks[goals] = shots_on_the_way(sight, self._chart, set(goals), self._fire)
+            self._walks[goals] = shots_on_the_way(sight, self._chart, set(goals), self._fire, sea.ships(self._book, SOSARIA))
         return self._walks[goals]
 
     def _below(self, sight: Sight, way: Way, spot: Spot) -> float:

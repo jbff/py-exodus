@@ -138,7 +138,7 @@ class Hands:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
-        self._go.ships = {(s.x, s.y) for s in self._book.ships(part.map_id)}
+        self._go.ships = sea.ships(self._book, part.map_id)
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer

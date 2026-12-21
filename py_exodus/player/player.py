@@ -75,7 +75,7 @@ class Player:
         self.planner = Planner(opened(tree.load()), costs.load())
         self.chart = Chart.full(assets)
         self.hands = Hands(self.chart, book)
-        self.trips = Trips(self.chart, self.planner.tree)
+        self.trips = Trips(self.chart, self.planner.tree, book)
         self.choices: list[Choice] = []
         self._outs: list[_Out] = []  # those the planner still has
         self._now: _Out | None = None
