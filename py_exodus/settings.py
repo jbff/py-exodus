@@ -91,6 +91,11 @@ OPTIONS: tuple[Option, ...] = (
         "on": "a death or a wipe saves the game, as on the C64",
         "off": "a death or a wipe leaves the last save as it was",
     }, "on"),
+    # User 2026-12-20: off for a first game, where its names give the quest away.
+    Option("quest_tracker", "Quest Tracker (F6)", {
+        "on": "the Marks, Cards and Exotics, held or not, under the map",
+        "off": "the last clues you heard instead; Ztats shows only what you hold",
+    }, "on"),
     # User 2026-12-15: a general setting, not an autoplay one.
     Option("trace", "Record Game Trace", {
         "off": "nothing is recorded",
@@ -126,6 +131,7 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "music_on": _ON_OFF,
     "sfx_on": _ON_OFF,
     "death_save": _ON_OFF,
+    "quest_tracker": _ON_OFF,
     "stop_before_exodus": _ON_OFF,
     "trace": _ON_OFF,
     "autoplay_mode": {"walkthrough": "Walkthrough", "discovery": "Discovery"},
@@ -273,7 +279,7 @@ def current_values(asset_mgr: Any, audio: Any) -> dict[str, str]:
     saved = load_saved()
     values["look"] = saved.get("look", OPTION_BY_KEY["look"].default)
     values["death_save"] = saved.get("death_save", "on")
-    for key in ("stop_before_exodus", "trace"):
+    for key in ("stop_before_exodus", "trace", "quest_tracker"):
         values[key] = saved.get(key, OPTION_BY_KEY[key].default)
     return values
 
@@ -285,12 +291,12 @@ def apply_setting(key: str, value: str, asset_mgr: Any, audio: Any) -> None:
     font are used by every screen built from here on (the main menu builds
     a new game's screens). ``look`` itself changes nothing here: the
     Settings screen applies its five options one by one. Nor does
-    ``death_save``: the state machine holds it (``death_save``), which
+    ``death_save`` or ``quest_tracker``: the state machine holds them, which
     main and the Settings screen set."""
     value = _valid(key, value)
     if value is None:
         raise ValueError(f"bad value for setting {key!r}")
-    if key in ("look", "death_save", "stop_before_exodus", "trace"):
+    if key in ("look", "death_save", "stop_before_exodus", "trace", "quest_tracker"):
         return
     if key in ("music_on", "sfx_on"):
         if audio is not None:

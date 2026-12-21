@@ -356,6 +356,8 @@ def test_the_panel_fits_every_window_size(pygame_setup, scale, autoplay, late):
     finally:
         del px
     assert not right and not below
+    if scale == 3:  # the game's window: fixed panes (tests/test_ui_layout.py)
+        return
     # Laid out once per size: the fonts never jump with autoplay's text.
     key = (rect.width, rect.height, len(party.members))
     assert key in party_panel._FIT

@@ -502,6 +502,7 @@ def main(argv: list[str] | None = None) -> None:
     app.state_machine.cli_settings = cli_settings
     app.state_machine.cli_look = args.look
     app.state_machine.death_save = args.death_save == "on"
+    app.state_machine.quest_tracker = args.quest_tracker == "on"
     try:
         app.run()
     except KeyboardInterrupt:

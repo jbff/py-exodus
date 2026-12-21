@@ -195,7 +195,9 @@ class BaseScreen(ABC):
         rect: pygame.Rect,
     ) -> None:
         """Render the sidebar StatsPanel with autoplay, auto-combat, location, and turn count."""
-        from py_exodus.assets import MAP_ID_TO_LABEL
+        from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID
+
+        AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
 
         autoplay_on = bool(getattr(self.manager, "autoplay_enabled", False))
         autocombat_on = (
@@ -241,6 +243,12 @@ class BaseScreen(ABC):
             # (Ambrosia's goal is the Cards, not Sosaria's level-ups).
             goal_map_id=getattr(getattr(src, "game_map", None), "id", None) or map_id,
             manager=self.manager,
+            # The mini-map is Sosaria's: a town, a dungeon or a fight keeps
+            # the party's place there; Ambrosia has none.
+            sosaria_at=(
+                None if AMBROSIA in (map_id, getattr(self.party, "map_id", 0))
+                else (self.party.x, self.party.y)
+            ),
             # Only combat has a member whose turn it is (user 2026-12-09).
             show_active=bool(getattr(self, "shows_active_member", False)),
         )
@@ -268,6 +276,7 @@ class BaseScreen(ABC):
             asset_mgr,
             _equipment_display_names(asset_mgr),
             map_type=MapType(self.spell_map_type) if self.spell_map_type else None,
+            only_held=not getattr(self.manager, "quest_tracker", True),
         )
 
     def _panel_sky(self, src: Any) -> dict | None:

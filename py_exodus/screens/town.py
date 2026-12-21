@@ -31,6 +31,7 @@ from py_exodus.screens.final import (
 )
 from py_exodus.screens.vendor_dialog import start_vendor_dialog
 from py_exodus import special_commands
+from py_exodus.ui.layout import log_rect
 from py_exodus.ui.renderer import WorldRenderer, can_move_to
 from py_exodus.ui.cast_flash import CastFlash
 from py_exodus.ui.invert import invert
@@ -1491,7 +1492,7 @@ class TownScreen(BaseScreen):
             # Bottom HUD Text Log at native resolution
             self.text_log.render(
                 surface,
-                rect=pygame.Rect(0, v_size, v_size, h - v_size),
+                rect=log_rect(w, h, v_size),
                 draw_border=True,
             )
         else:

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
+from py_exodus.ui.layout import log_rect
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.invert import invert
 
@@ -997,7 +998,7 @@ class CombatScreen(BaseScreen):
             # Bottom HUD Text Log at native resolution
             self.text_log.render(
                 surface,
-                rect=pygame.Rect(0, v_size, v_size, h - v_size),
+                rect=log_rect(w, h, v_size),
                 draw_border=True,
             )
         else:

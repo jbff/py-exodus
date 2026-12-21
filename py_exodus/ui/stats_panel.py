@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pygame
 
+from py_exodus.ui import layout
 from py_exodus.constants import ArmorType, WeaponType
 from py_exodus.entities.party import Party
 from py_exodus.ui.text_log import (
@@ -187,10 +188,12 @@ class StatsPanel:
         one_goal: bool = False,
         manager: object | None = None,
         show_active: bool = False,
+        sosaria_at: tuple[int, int] | None = None,
     ) -> None:
         """Render party status sidebar to surface. ``sky`` (wind, moons,
         stopped time) adds the sky row where the screen shows one; ``subgoal`` is
-        autoplay's (autoplay.subgoal.Subgoal), shown while it is on."""
+        autoplay's (autoplay.subgoal.Subgoal), shown while it is on;
+        ``sosaria_at`` is the party's place on the mini-map (None: no map)."""
         w, h = surface.get_width(), surface.get_height()
 
         # Compute sidebar target rect (right portion of screen)
@@ -205,7 +208,11 @@ class StatsPanel:
 
         # Fill background
         surface.fill(EGA_BLACK, target_rect)
-        if draw_border:
+        panes = (
+            layout.panes(target_rect.right, target_rect.bottom)
+            if target_rect.topleft == (layout.MAP_PANE, 0) else None
+        )
+        if draw_border and panes is None:
             pygame.draw.rect(surface, EGA_DARK_GRAY, target_rect, width=1)
 
         # Dynamic font sizing based on target width
@@ -253,6 +260,7 @@ class StatsPanel:
         )
         if is_large and member_inspect_index is None:
             from py_exodus.autoplay.planner import goal_for
+            from py_exodus.ui.minimap import render_minimap
             from py_exodus.ui.party_panel import PartyPanel, shrink_fit
 
             # The goal shows either way: autoplay's, or the one it would
@@ -260,6 +268,20 @@ class StatsPanel:
             # whose autoplay settings the goal follows).
             goal = goal_for(manager, party, goal_map_id).value if party.members else None
             panel = PartyPanel(_equipment_display_names(self.asset_mgr), self.font)
+            if panes is not None:
+                surface.fill(EGA_BLACK, (0, layout.MAP_PANE, layout.MAP_PANE, target_rect.bottom - layout.MAP_PANE))
+                bottom = panel.render_panes(
+                    surface, party, panes, autoplay=autoplay, auto_combat=auto_combat,
+                    step_interval=step_interval, location_text=location_text, goal=goal,
+                    sky=sky, subgoal=subgoal if autoplay else None,
+                    one_goal=bool(one_goal and autoplay), show_active=show_active,
+                    mode=autoplay_mode_name(manager) if autoplay else None,
+                    tracker=getattr(manager, "quest_tracker", True),
+                )
+                if sosaria_at is not None and self.asset_mgr is not None:
+                    render_minimap(surface, panes.minimap, self.asset_mgr, party, sosaria_at)
+                self._render_debug(surface, f_text, panes.autoplay.x + 7, bottom, panes.autoplay, is_large)
+                return
             while True:
                 curr_y = panel.render(
                     surface, party, target_rect, autoplay=autoplay, auto_combat=auto_combat,

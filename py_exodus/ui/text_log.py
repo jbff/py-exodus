@@ -285,6 +285,9 @@ class TextLog:
     #: 2026-12-19: the wide pane is never filled).
     WRAP_PX = 260
     WRAP_FONT_SIZE = 18
+    #: A pane narrower than this is only as wide as the wrapped lines
+    #: (ui/layout.py's 272px): their size is the most it can show.
+    NARROW = 300
     #: The c64 face's columns: the C64 text window's sixteen, which its
     #: words are laid out for.
     C64_COLS = 16
@@ -700,6 +703,9 @@ class TextLog:
         f = font or self._font
         if f is None:
             self.font_size = self._pick_font_size(target_rect.height)
+            if target_rect.height >= 150 and target_rect.width < self.NARROW:
+                # A pane as wide as the wrapped lines: the size they were measured at.
+                self.font_size = min(self.font_size, self.WRAP_FONT_SIZE)
             f = get_hud_font(size=self.font_size)
 
         line_height = max(8, f.get_linesize())
@@ -759,8 +765,10 @@ class TextLog:
     @classmethod
     def c64_scale(cls, width: int) -> int:
         """The c64 face's whole-pixel scale: the largest that fits
-        ``C64_COLS`` characters in ``width`` less the 4px margins."""
-        return max(1, (width - 8) // (cls.C64_SIZE_COLS * 8))
+        ``C64_SIZE_COLS`` characters in ``width`` less the 4px margins, or
+        ``C64_COLS`` in a pane only that wide."""
+        cols = cls.C64_SIZE_COLS if width >= cls.NARROW else cls.C64_COLS
+        return max(1, (width - 8) // (cols * 8))
 
     def _render_c64(
         self,

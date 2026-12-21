@@ -165,9 +165,12 @@ def render_ztats(
     asset_mgr: Any = None,
     names: tuple[dict, dict] = ({}, {}),
     map_type: MapType | None = None,
+    only_held: bool = False,
 ) -> pygame.Rect:
     """Dim the map pane and draw member ``number`` (1-4)'s Ztats window in
-    it. Nothing outside ``pane`` is touched. Returns the window rect."""
+    it. Nothing outside ``pane`` is touched. ``only_held`` (the quest tracker
+    off) leaves out the marks and cards the member lacks. Returns the
+    window rect."""
     pane = pygame.Rect(pane)
     shade = pygame.Surface(pane.size, pygame.SRCALPHA)
     shade.fill(SHADE)
@@ -182,7 +185,7 @@ def render_ztats(
                          border_radius=max(2, round(4 * k)))
         if pane.width >= 400:
             _render_full(surface, win, member, number, asset_mgr, names, _Fonts(k),
-                         spell_books(member, map_type))
+                         spell_books(member, map_type), only_held)
         else:
             _render_small(surface, win, member, number, names)
     finally:
@@ -241,7 +244,7 @@ def _spell_chip(fl: _Flow, font, text: str, state: str) -> None:
     fl.s.blit(img, (x + 6, r.y + (r.height - img.get_height()) // 2))
 
 
-def _render_full(s, win, m, number, asset_mgr, names, f: _Fonts, books) -> None:
+def _render_full(s, win, m, number, asset_mgr, names, f: _Fonts, books, only_held=False) -> None:
     weapon_names, armor_names = names
     line = f.body.get_linesize() + 5
     pad = 16
@@ -312,15 +315,20 @@ def _render_full(s, win, m, number, asset_mgr, names, f: _Fonts, books) -> None:
     y = max(yl, yr)
 
     def quest(fl):
-        fl.text(f.body, "Marks", pp.INK)
-        for label, i in pp.MARKS:
-            fl.chip(f.body, label, pp.MARK_ON if m.marks[i] else None)
-        fl.newline()
-        fl.text(f.body, "Cards", pp.INK)
-        for label, i in pp.CARDS:
-            fl.chip(f.body, label, pp.CARD_ON if m.cards[i] else None)
+        for row, (title, items, held, colour) in enumerate(quest_rows):
+            if row:
+                fl.newline()
+            fl.text(f.body, title, pp.INK)
+            for label, i in items:
+                if held[i] or not only_held:
+                    fl.chip(f.body, label, colour if held[i] else None)
 
-    y = _section(s, left, y, full, head("QUEST"), quest, line + 2)
+    quest_rows = [
+        r for r in (("Marks", pp.MARKS, m.marks, pp.MARK_ON), ("Cards", pp.CARDS, m.cards, pp.CARD_ON))
+        if not only_held or any(r[2])
+    ]
+    if quest_rows:
+        y = _section(s, left, y, full, head("QUEST"), quest, line + 2)
 
     tiny_line = f.tiny.get_linesize() + 7
     foot = f.tiny.render(FOOTER, True, pp.FAINT)

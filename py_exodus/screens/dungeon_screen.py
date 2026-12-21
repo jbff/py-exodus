@@ -22,6 +22,7 @@ from py_exodus.screens.member_prompts import (
     prompt_ready_weapon,
     prompt_wear_armor,
 )
+from py_exodus.ui.layout import log_rect
 from py_exodus.ui.cast_flash import CastFlash
 from py_exodus.ui.invert import invert
 from py_exodus.ui.stats_panel import StatsPanel
@@ -966,7 +967,7 @@ class DungeonScreen(BaseScreen):
         )
         self.text_log.render(
             surface,
-            rect=pygame.Rect(0, v_size, v_size, h - v_size if scale > 1 else max(24, h - 176)),
+            rect=log_rect(w, h, v_size) if scale > 1 else pygame.Rect(0, 176, 176, max(24, h - 176)),
             draw_border=True,
         )
         if self.gem_view_active:

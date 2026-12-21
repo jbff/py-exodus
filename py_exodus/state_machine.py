@@ -50,6 +50,8 @@ class StateMachine:
         # Settings -> Save at a death (user ruling 2026-12-04): whether a
         # death or a wipe runs that autosave. On, as on the C64.
         self.death_save: bool = True
+        # Settings -> Quest Tracker, F6 in the game (user 2026-12-20).
+        self.quest_tracker: bool = True
         # The spell card F4 opens: the one last shown (Tab switches it).
         self.quickref_spell_card: str = "wizard"
         # The settings given on the command line this run (main sets it;
@@ -132,6 +134,15 @@ class StateMachine:
             return popped
         return None
 
+    def toggle_quest_tracker(self) -> None:
+        """F6: the quest tracker on or off, kept like the Settings row."""
+        from py_exodus import settings
+
+        self.quest_tracker = not self.quest_tracker
+        saved = settings.load_saved()
+        saved["quest_tracker"] = "on" if self.quest_tracker else "off"
+        settings.save_settings(saved)
+
     def handle_event(self, event: pygame.event.Event) -> None:
         """Route input event to active screen and process any triggered transitions."""
         cur = self.current_screen
@@ -161,6 +172,11 @@ class StateMachine:
             return
 
         # F5: the notebook (ui/notebook.py), over any game screen.
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F6 and getattr(
+            self.current_screen, "stats_panel", None
+        ) is not None:
+            self.toggle_quest_tracker()
+            return
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F5:
             from py_exodus.ui.notebook import NotebookScreen
 
