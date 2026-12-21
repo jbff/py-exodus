@@ -20,8 +20,9 @@ MIN_SAMPLES = 10
 #: ``fight_hp``: by dungeon level, what a fight there takes from the party in
 #: hit points: 100 fights on each, a party of level 9 at full health
 #: (scripts/fights_below.py, 2026-12-21). At levels 5 to 20 the same within a half.
-#: ``whirlpool``: turns of searching the sea for it, which 9 searches in 10
-#: keep within (40 trials from Britain's bay, 2026-12-21). The figures are
+#: ``whirlpool``: turns of searching the sea for it, the median as every other
+#: figure (40 trials from Britain's bay, 2026-12-21; the longest took 1,229). A
+#: party that runs short of food on a long one eats and goes back. The figures are
 #: written in the table alone: change them there.
 TRAVEL = json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))["travel"]
 
