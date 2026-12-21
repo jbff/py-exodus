@@ -10,7 +10,8 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
 
 * a walk takes up to half as many steps again as the map's distance;
 * on the road the party earns half the experience exploring brings, and eats
-  at its rate; so it does on errands whose food nobody recorded;
+  at its rate, as a key is not always a turn; so it does on errands whose food
+  nobody recorded. A rest's keys are all turns, and it eats what turns eat;
 * Dawn's wizard is paid half to all of the gold the way packs, as far as
   the purse goes;
 * each risky outing leaves the magic, once, at any figure from none to what it
@@ -38,7 +39,7 @@ from py_exodus.autoplay import batch, discovery, services
 from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL, SURMANDUM_TAKES
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType, sosaria_offset
 from py_exodus.entities.character import MARK_SLOTS
-from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
+from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITH_GEAR, smith_prices
 from py_exodus.entities.party import (
     AGE_EVERY_OFF_SOSARIA,
     FOOD_TENTHS_PER_RATION,
@@ -46,14 +47,17 @@ from py_exodus.entities.party import (
     POISON_HURT,
     STARVING_HURT,
     Party,
+    mana_a_tick,
 )
-from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
+from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
+from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
 from py_exodus.quest.from_game import better, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
+from py_exodus.screens.overworld import AMBROSIA_LANDING
 from py_exodus.special_commands import BRIBE, do_dig, do_search
 from py_exodus.world.dungeon import ENTRY_SQUARE
 from py_exodus.world.loader import load_map
@@ -192,7 +196,9 @@ def units(view: View, test: Test, price: int) -> int:
 def shared_out(food: list[int], living: list[int], rations: int = 0) -> list[int]:
     """The food of each after ``rations`` more, all of it handed round until
     the living have equal shares. The dead give what they carry."""
-    each, over = divmod(sum(food) + rations, len(living))
+    held = [*food, rations]
+    each = equal_share(held, len(living))
+    over = sum(held) - each * len(living)
     return [each + (living.index(i) < over) if i in living else 0 for i in range(len(food))]
 
 
@@ -269,13 +275,10 @@ def _sosaria() -> Any:
     return load_map(SOSARIA, AssetManager())
 
 
-@cache
-def _worth() -> dict[Any, int]:
-    """What the shops ask for a weapon or armour, which is what they pay."""
-    assets = AssetManager()
-    assets.load_definitions()
-    items = [i for kind in ("WEAPON", "ARMOR") for v in assets.vendor_classes[kind].vendors for i in v.items]
-    return {WeaponType[i.weapon_type] if i.weapon_type else ArmorType[i.armor_type]: i.price for i in items}
+def _short_of(m: Any, percent: int) -> bool:
+    """A living member under ``percent`` of the HP, the poison's share taken
+    off (entities/upkeep ``hp_at``): the healing the planner asks for."""
+    return not m.is_disabled() and m.hp < hp_at(percent, m.max_hp, m.status == Status.POISONED)
 
 
 def _name(spot: Spot | None) -> str:
@@ -399,7 +402,7 @@ class Game:
         takes STARVING_HURT."""
         ticks = steps if self.at.map_id == SOSARIA else steps / AGE_EVERY_OFF_SOSARIA
         for m in self.party.members:
-            m.mp = min(m.max_mp, m.mp + self._drip((m.name, "mp"), ticks))
+            m.mp = min(m.max_mp, m.mp + self._drip((m.name, "mp"), ticks * mana_a_tick(m.profession)))
             if m.is_disabled():
                 continue
             if m.food <= 0:
@@ -519,16 +522,17 @@ class Game:
             yield steps
         return True
 
-    def _road(self, steps: int) -> Steps:
-        """``steps`` on the way, or at rest: they eat, and heal a little (one
-        HP in ten turns), and something may happen. Off Sosaria the game ages
-        the party only every 4th turn, so they eat and heal four times as
-        slowly; in a town or castle nothing happens to them."""
+    def _road(self, steps: int, resting: bool = False) -> Steps:
+        """``steps`` on the way, or at rest, where each is a turn: they eat,
+        and heal a little (one HP in ten turns), and something may happen.
+        Off Sosaria the game ages the party only every 4th turn, so they eat
+        and heal four times as slowly; in a town or castle nothing happens to
+        them."""
         row, every = self.costs.outcome("explore", self._level()), self.costs.do("explore", self._level())
         slow = 1 if self.at.map_id == SOSARIA else AGE_EVERY_OFF_SOSARIA
         self._age(steps)
         for m in self._living():
-            self._eat(m, -row["food"] / MAX_PARTY_MEMBERS * steps / every / slow)
+            self._eat(m, (steps / FOOD_TENTHS_PER_RATION if resting else -row["food"] / MAX_PARTY_MEMBERS * steps / every) / slow)
             m.hp = min(m.max_hp, m.hp + self._drip((m.name, "hp"), steps / (HEAL_EVERY * slow)))
             m.award_xp(self._drip((m.name, "exp"), row["exp"] * steps / every / 2))
         share = steps / 100
@@ -676,19 +680,34 @@ class Game:
             return self._buy_better(way.spot)
         price = self.costs.price(way.buys)
         n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), price)
-        spare = self.planner.tree.needs[e.need].spare
-        if spare and n:  # as the hands: the spare, and one for each of the living
-            held = sum(m.food for m in self.party.members)
-            n = min(rations_to_buy(with_spare(e.amount, spare), held, len(self._living())), self.party.gold // price)
-        self.party.gold -= n * price
-        if way.buys == "food":
-            self._hand_round(n)
+        if way.buys == FOOD:
+            n = self._buy_food(e, price) if n else 0
         elif e.need in ("armed", "armoured"):
             self._put_on(e.need, n)
         else:
             setattr(self.party, e.need, getattr(self.party, e.need) + n)
-        self.notes.append(f"bought {n} {way.buys if n == 1 or way.buys == 'food' else e.need}")
+        self.party.gold -= n * price
+        self.notes.append(f"bought {n} {way.buys if n == 1 or way.buys == FOOD else e.need}")
         return n > 0
+
+    def _buy_food(self, e: Errand, price: int) -> int:
+        """As the hands: each who is short of the bar buys what they lack and
+        their spare, the hungriest first, and holds it; rations to share with
+        the dead are bought by the one with the most gold, and the need's
+        spare with them. The rations bought."""
+        living, left = self._living(), self.party.gold // price
+        if e.need != FOOD:
+            wanted = with_spare(e.amount, self.planner.tree.needs[e.need].spare)
+            n = min(rations_to_buy(wanted, sum(m.food for m in self.party.members), len(living)), left)
+            max(living, key=lambda m: m.gold).food += n
+            return n
+        bought = 0
+        for m in sorted(living, key=lambda m: m.food):
+            short = lacking(m.food, e.amount)
+            n = min(spare_for_each(short), left - bought) if short else 0
+            m.food += n
+            bought += n
+        return bought
 
     def _buy_better(self, smith: str) -> bool:
         """As the hands: the best piece the gold buys, beyond a raising for
@@ -712,17 +731,17 @@ class Game:
         self.notes.append(f"bought {', '.join(bought) or 'nothing'}")
         return bool(bought)
 
-    def _hand_round(self, rations: int = 0, dead_too: bool = False) -> None:
+    def _hand_round(self, dead_too: bool = False) -> None:
         members = self.party.members
         eaters = [i for i, m in enumerate(members) if dead_too or not m.is_disabled()]
-        for m, food in zip(members, shared_out([m.food for m in members], eaters, rations)):
+        for m, food in zip(members, shared_out([m.food for m in members], eaters)):
             m.food = food
 
     def _feed_dead(self) -> bool:
         """An equal share for everyone, the dead too. Not from the hungry: it
         would leave the living starving, and they raise nobody."""
         members = self.party.members
-        if sum(m.food for m in members) // len(members) < self.planner.tree.starving:
+        if equal_share((m.food for m in members), len(members)) < self.planner.tree.starving:
             return False
         self._hand_round(dead_too=True)
         return True
@@ -760,12 +779,12 @@ class Game:
         """The smith pays full price for what he deals in and nobody has
         readied. The dead cannot trade."""
         yield from self._work("town")
-        deals_in = SMITHS_WEAPONS if e.spot in world().book.spots("weapons") else SMITHS_ARMORS
-        got = 0
+        smith, got = self.planner.tree.ways[e.way].spot, 0
+        deals_in, pays = SMITH_GEAR[smith].sold, smith_prices(smith)
         for m in self._living():
-            stack = m.weapons if deals_in is SMITHS_WEAPONS else m.armors
+            stack = m.weapons if smith == "weapons" else m.armors
             for kind in deals_in & stack.keys():
-                got += stack[kind] * _worth()[kind]
+                got += stack[kind] * pays[kind]
                 stack[kind] = 0
         self.party.gold += got
         return got > 0
@@ -790,7 +809,7 @@ class Game:
             elif e.need == "cured":
                 kind, wants = CURE, m.status == Status.POISONED
             else:
-                kind, wants = HEAL, not m.is_disabled() and 100 * m.hp // m.max_hp < e.amount
+                kind, wants = HEAL, _short_of(m, e.amount)
             price = healer_prices()[kind]
             if not wants or self.party.gold < price:
                 continue
@@ -814,7 +833,7 @@ class Game:
             wants = [
                 m for m in self._by_turns(e, lambda m: m.hp / m.max_hp)
                 if (m.is_dead() if e.need == "alive" else m.status == Status.POISONED if e.need == "cured"
-                    else not m.is_disabled() and 100 * m.hp // m.max_hp < e.amount)
+                    else _short_of(m, e.amount))
             ]  # fmt: skip
             caster = self._caster(spell)
             if not wants or not caster:
@@ -861,7 +880,7 @@ class Game:
                 healer.mp -= Spell.SANCTU.cost
                 m = min(hurt, key=lambda m: m.hp / m.max_hp)
                 m.hp = min(m.max_hp, m.hp + self.rng.randint(*SANCTU_HEAL))
-            yield from self._road(10)
+            yield from self._road(10, resting=True)
         return not shortfall(self.view(), test) or short() < before
 
     def _drink(self, e: Errand) -> Iterator[int]:
@@ -918,7 +937,7 @@ class Game:
         cards = set(self.view().cards)
         spent = 0
         for turn in range(SHRINES_A_TRIP if stats else len(CARDS)):
-            self.at = Spot(AMBROSIA, 32, 32) if not visited else self.at
+            self.at = Spot(AMBROSIA, *AMBROSIA_LANDING) if not visited else self.at
             steps = next(worked, None)
             if steps:
                 yield steps

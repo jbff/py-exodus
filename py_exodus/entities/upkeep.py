@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from functools import cache
 
-from py_exodus.constants import Status
+from py_exodus.constants import MOST_FOOD, Status
 
 #: The healer's services, as data/shops.json names them.
 CURE, HEAL, RAISE, RECALL = "CURE", "FULLHEAL", "RESURRECT", "RECALL"
@@ -114,6 +114,13 @@ def lacking(held: int, each: int) -> int:
     heals on what they hold (the planner sums it, quest/view ``gap``; the
     hands' grocer asks it member by member)."""
     return max(0, each - held)
+
+
+def equal_share(foods: Iterable[int], eaters: int) -> int:
+    """What each of ``eaters`` holds once ``foods``, all the party carries,
+    is shared out evenly among them: whole rations, and no more than a member
+    can carry."""
+    return min(MOST_FOOD, sum(foods) // eaters)
 
 
 def spare_rations(living: int) -> int:

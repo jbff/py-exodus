@@ -16,14 +16,14 @@
 | What bringing a member back costs; the gold kept for the dead | `entities/upkeep.fee`, `kept_for_the_dead` | quest/view (kept, too_poor), hands/town_jobs, quest/sim |
 | Prices by the piece: food, torch, key, gem, powder, dagger, cloth | data/shops.json, via `entities/upkeep.piece_prices` | quest/costs (price), and through it the planner and the sim |
 | A guild's lots | data/shops.json, via `entities/upkeep.guild_lots` | hands/shops |
-| The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `spare_rations`, `rations_to_buy`, `spare_for_each` (one member's); the percent is a need's spare in the tree | hands/town_jobs, quest/sim, quest/costs (`used`: what a party uses up till it holds what it bought, which the planner's bill and amount count) |
-| The magic a heal packs for a percent: the HP a percent is, poison's share taken off, and the heals of average roll | `entities/upkeep.hp_at` (the inverse of the view's percent, with the poison's share), `combat/magic.SANCTU_HEAL` | quest/view (heal_magic), hands/shops (`hurt`, with the poison's share), hands/field_jobs (the rest's test of HP, `_RESTED`, without it: the rest refuses anyone poisoned) |
+| The grocer's spare, and the rations asked for | `entities/upkeep.with_spare`, `spare_rations`, `rations_to_buy`, `spare_for_each` (one member's); the percent is a need's spare in the tree | hands/town_jobs, quest/sim (`_buy_food`, as the hands buy), quest/costs (`used`: what a party uses up till it holds what it bought, which the planner's bill and amount count) |
+| The magic a heal packs for a percent: the HP a percent is, poison's share taken off, and the heals of average roll | `entities/upkeep.hp_at` (the inverse of the view's percent, with the poison's share), `combat/magic.SANCTU_HEAL` | quest/view (heal_magic), hands/shops (`hurt`, with the poison's share), hands/field_jobs (the rest's test of HP, `_RESTED`, without it: the rest refuses anyone poisoned), quest/sim (whom a healer or a spell heals, with it) |
 | The grocer's bill: what is short and what is used up till it is bought, by the piece | `entities/upkeep.bill`; what is used up is the cost table's (quest/costs) | quest/planner (the price of a way that buys) |
 | How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, hands/shops |
 | How fast the party eats: the turns a ration lasts on Sosaria (10 tenths, one a turn), and off Sosaria only every 4th turn counts | `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` | entities/party (age_chars), entities/upkeep (`rations_eaten`: what an outing's steps eat), hands/levels (step_cost), quest/sim (`_age`, `_eat`) |
 | How fast the party heals at rest: a point of HP every 10th turn of aging | `entities/party.HEAL_EVERY` | entities/party (age_chars), quest/view (`rest_turns`: a rest's length, and so its food, budget and planner cost), quest/sim |
 | What one member lacks of a bar of their own ("this member has the food"): each eats and starves on what they hold | `entities/upkeep.lacking` | quest/view (`gap`, summed by `shortfall`), hands/town_jobs (the grocer buys it for each who is short) |
-| Magic a member regains a turn of aging: two for a Druid, one for the rest | `entities/party.mana_a_tick` | entities/party (age_chars), quest/from_game (`Member.mp_a_turn`), quest/view (`rest_turns`), scripts/quest_costs (what cast_heal waits for). Not quest/sim, which gives every member one (left for round B: it changes the paper game) |
+| Magic a member regains a turn of aging: two for a Druid, one for the rest | `entities/party.mana_a_tick` | entities/party (age_chars), quest/from_game (`Member.mp_a_turn`), quest/view (`rest_turns`), quest/sim (`_age`), scripts/quest_costs (what cast_heal waits for) |
 | The food an outing packs: what its steps eat, and for a trip into a place the starving line too | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.json; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
 | The near-death line | quest_tree.json "near_death" | the tree's bars (among them pay_heal_poor's "up_to": the healer of a party that saves for its dead serves only the nearly dead), scripts/watch_ap2 |
@@ -54,7 +54,7 @@
 | Max HP at a level | `entities/character.max_hp_at` | entities/character, autoplay/planner, examples/tier_odds, examples/fight_odds |
 | The levels Lord British gives | `entities/character.Character` (meet_lord_british) | scripts/watch_hands |
 | The most gold a member holds | `constants.MOST_GOLD` | entities/character, entities/party |
-| The most food a member carries | `constants.MOST_FOOD` | screens/vendor_dialog, hands/town_jobs |
+| The most food a member carries | `constants.MOST_FOOD` | screens/vendor_dialog, entities/upkeep (equal_share) |
 | The most a stack of gear or supplies holds | `constants.MOST_ITEMS` | special_commands (add_item), screens/vendor_dialog |
 | The places that are maps (where the hands give commands, and the planner is asked) | `hands/eyes.MAPS` | hands/command, player/player |
 | How long a fresh torch lasts | `constants.TORCH_TURNS` | world/dungeon, screens/dungeon_screen, quest/sim |
@@ -114,7 +114,7 @@
 | Where the Exotics are dug up | `special_commands.DIGS` | do_dig, quest/fill (the digs) |
 | The square of Yew the prayer is answered on (the Circle of Light) | `special_commands.PRAY_SQUARE` | do_pray, quest/fill (the circle) |
 | Where the whirlpool starts | `world/whirlpool.Whirlpool` (x, y) | the game, quest/fill (the whirlpool), and through it scripts/quest_costs (Ambrosia's gate) |
-| Where the whirlpool leaves the party on Ambrosia | `screens/overworld.AMBROSIA_LANDING` | screens/overworld. Not quest/sim, which lands its party at (32, 32) (left for round B: it changes the paper game) |
+| Where the whirlpool leaves the party on Ambrosia | `screens/overworld.AMBROSIA_LANDING` | screens/overworld, quest/sim |
 | The silver snake's tiles; the squares EVOCARE crosses from are beside them | `screens/overworld.SNAKE_NORTH`, `SNAKE_SOUTH` | screens/overworld (the yell), quest/fill (`_serpent`, found on Sosaria's tiles) |
 | Where each map opens on Sosaria, and whether by sea (ship or moongate only) | data/maps.json (Sosaria's portals: x, y, and start_x, start_y where a map is entered) and the whirlpool's start for Ambrosia. quest_costs.json "gates" is a generated copy, written by scripts/quest_costs.py `gates`, because quest/costs may not read the game's maps (tests/test_quest_wall); tests/test_quest_costs checks it against the maps | the portals: quest/fill (the book's gates), hands/chart (ways_in, leads_to), quest/sim (the Castle of Death's door); the copy: quest/costs (`Costs.gates`, travel), quest/sim (its gates, and what is by sea) |
 | Of the places reached by sea, those reached by moongate only | `quest/sim.BY_GATE` (the clue survey) | quest/sim (passable) |
@@ -130,7 +130,7 @@
 | The towns' maps | data/maps.json (map type "city") | hands/chart (`_holds`), quest/sim (who can be spoken to, but in the Castle of Death and Dawn). scripts/quest_costs TOWNS and tests/test_hands_route TOWNS take the range of map ids from Lord British's castle to Fawn instead (left for round B: the two sets differ by Ambrosia) |
 | What a heal brings in the cost table, and the steps of casting it | scripts/quest_costs.py `_cast_heal`, `HEALED`, from the game's spells, `mana_a_tick` and MAX_PARTY_MEMBERS; the healer it assumes (`_HEALER`) is the script's own | quest_costs.json (healed; cast_heal's steps) |
 | The paper game's guesses | the odds the cost script writes: quest_costs.json "paper" (scripts/quest_costs PAPER); the rest of the model (the walk's length, the bad hurt, Dawn's wizard's share, the castle's blow, the raised member's HP and the like): literals in quest/sim.py, named in its docstring | quest/sim |
-| An equal share of the food | none yet (left for round B: the four differ by the cap and the remainder) | hands/town_jobs (_equal_share, with the MOST_FOOD cap), quest/view (share_would_bring), quest/sim (shared_out, _feed_dead) each work it out |
+| An equal share of the food | `entities/upkeep.equal_share` (whole rations, no more than MOST_FOOD) | hands/town_jobs (the sharing out, and who may be raised), quest/view (share_would_bring), quest/sim (shared_out, _feed_dead) |
 
 tests/test_one_place.py reads this table. Each name in backquotes is defined
 in its home only (the first one names the module; the ones after it in the
@@ -201,9 +201,7 @@ that file as its home.
 - **world/shots.py, world/monster_step.py**: the game's shot and the
   monsters' step, as pure facts the game and the hands both read.
 - **quest/sim.py**: the paper game. It reads every game value from its
-  home, but for those the rows above leave for round B (a Druid's magic,
-  Ambrosia's landing, a smith's price for Dawn's pieces, the poison's share
-  in its heals); only its model of chance is its own.
+  home; only its model of chance is its own.
 - **quest_tree.json**: the tree's choices: needs, ways, gates and lines. It
   writes a game value only by its name (`cure`, `bribe`, `top_level`,
   `starving`).

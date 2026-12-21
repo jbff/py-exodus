@@ -8,13 +8,14 @@ from pathlib import Path
 import pytest
 
 from py_exodus.autoplay import discovery
-from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.constants import ArmorType, Profession, Status, WeaponType
 from py_exodus.entities.character import max_hp_at
-from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices, piece_prices
+from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices, piece_prices, rations_eaten, spare_for_each
 from py_exodus.quest import fill, sim, tree
 from py_exodus.constants import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
 from py_exodus.quest.view import CARDS, Spot, share_would_bring
+from py_exodus.screens.overworld import AMBROSIA_LANDING
 from tests.quest_helpers import BRITISH_GATE, KEYS, TORCHES
 
 PIECE = piece_prices()
@@ -160,12 +161,17 @@ def test_the_party_ages_as_in_the_game(sosaria):
     paper, real = sim.Game(0, False), sim.Game(0, False)
     for game in (paper, real):
         game.at = Spot(SOSARIA if sosaria else 14, 1, 1)
-        a, b, *_ = game.party.members
+        a, b, _, druid = game.party.members
         a.status = Status.POISONED
+        druid.profession, druid.wisdom, druid.intelligence, druid.mp = Profession.DRUID, 99, 99, 0
         b.food = b.food_tenths = 0
         game.party.age_count = 4
-    paper._age(200)
-    for _ in range(200):
+    paper._age(20)
+    for _ in range(20):
+        real.party.end_turn(sosaria=sosaria)
+    assert paper.party.members[3].mp == real.party.members[3].mp == (40 if sosaria else 10)  # two a turn that counts
+    paper._age(180)
+    for _ in range(180):
         real.party.end_turn(sosaria=sosaria)
     for p, r in zip(paper.party.members, real.party.members):
         assert p.mp == r.mp
@@ -460,8 +466,8 @@ def test_a_rest_that_helps_nobody_has_failed():
 
 @pytest.mark.parametrize("amount", [50, 150])
 def test_a_grocer_sells_what_the_errand_says(amount):
-    """As far as its amount, which the planner sets; never more, however
-    rich the party."""
+    """As far as its amount, which the planner sets, and a spare ration each
+    (they eat on), as the hands buy; never more, however rich the party."""
     grocer = sim.world().book.spots("grocer")[0]
     g = sim.Game(0, False)
     g.at, g.party.gold = grocer, 2000
@@ -471,7 +477,53 @@ def test_a_grocer_sells_what_the_errand_says(amount):
         m.food, m.food_tenths = 0, 0
     g._eat = lambda *a: None
     finish(g.outing(buying), g)
-    assert [m.food for m in g.party.members] == [amount] * 4 and g.party.gold == 2000 - 4 * amount
+    each = spare_for_each(amount)
+    assert [m.food for m in g.party.members] == [each] * 4 and g.party.gold == 2000 - 4 * each
+
+
+def test_who_is_short_buys_their_own_food_the_hungriest_first():
+    """As the hands: each holds what they buy, and who has enough gives none."""
+    grocer = sim.world().book.spots("grocer")[0]
+    g = sim.Game(0, False)
+    g.at = grocer
+    for m, food in zip(g.party.members, (100, 30, 10, 0)):
+        m.food = food
+    g._eat = lambda *a: None
+    g.party.gold = spare_for_each(50) + spare_for_each(40) + 5
+    assert finish(g.outing(errand("grocer", "food", grocer, amount=50)), g) == "done"
+    assert [m.food for m in g.party.members] == [100, 35, 51, 51] and not g.party.gold
+
+
+def test_a_rest_eats_what_its_turns_eat():
+    """Each key of a rest is a turn: a ration in ten, as the planner packs."""
+    g = sim.Game(0, False)
+    for m in g.party.members:
+        m.food, m.food_tenths = 100, 9
+    for _ in range(20):
+        list(g._road(10, resting=True))
+    assert {m.food for m in g.party.members} == {100 - rations_eaten(200)}
+
+
+def test_the_poisons_share_is_off_the_bar_of_a_heal():
+    """What the planner counts as well enough the healer is not paid for."""
+    healer, fit = sim.world().book.spots("healer")[0], tree.load().fit
+    for poisoned, heals in ((True, False), (False, True)):
+        g = sim.Game(0, False)
+        g.at, g.party.gold, m = healer, 1000, g.party.members[0]
+        m.max_hp, m.hp = 1000, 10 * fit - 50  # five in a hundred short
+        m.status = Status.POISONED if poisoned else Status.GOOD
+        g._age = lambda steps: None
+        finish(g.outing(errand("pay_heal", "hp", healer, amount=fit)), g)
+        assert (m.hp == m.max_hp) == heals
+
+
+def test_the_whirlpool_leaves_the_party_where_the_game_does(monkeypatch):
+    g = sim.Game(0, False)
+    g._fails = lambda what: False
+    monkeypatch.setattr(g, "_next_shrine", lambda visited, stats: None)
+    out = g._ambrosia(errand("ambrosia_cards", "card:love"))
+    next(out)
+    assert g.at == Spot(sim.AMBROSIA, *AMBROSIA_LANDING)
 
 
 def test_a_wipe_ends_the_game():

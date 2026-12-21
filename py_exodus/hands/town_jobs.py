@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from functools import partial
 
-from py_exodus.constants import MOST_FOOD
 from py_exodus.entities.gear import to_buy
-from py_exodus.entities.upkeep import kept_for_the_dead, lacking, rations_to_buy, spare_for_each, with_spare
+from py_exodus.entities.upkeep import equal_share, kept_for_the_dead, lacking, rations_to_buy, spare_for_each, with_spare
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -284,4 +283,4 @@ def _kept(sight: Sight) -> int:
 
 
 def _equal_share(sight: Sight, eaters: int) -> int:
-    return min(MOST_FOOD, sum(m.food for m in sight.members) // eaters)
+    return equal_share((m.food for m in sight.members), eaters)

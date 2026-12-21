@@ -18,7 +18,7 @@ from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.party import HEAL_EVERY
 from py_exodus.entities.upkeep import POISON, STATUS_WORDS, fee, hp_at
-from py_exodus.entities.upkeep import kept_for_the_dead, lacking
+from py_exodus.entities.upkeep import equal_share, kept_for_the_dead, lacking
 
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
@@ -164,7 +164,7 @@ def share_would_bring(view: View) -> int:
     """Rations the hungriest of the living would gain if all the party
     carries, the dead included, were shared out evenly."""
     living = [m.food for m in view.members if m.alive]
-    return sum(m.food for m in view.members) // len(living) - min(living) if living else 0
+    return equal_share((m.food for m in view.members), len(living)) - min(living) if living else 0
 
 
 def worth(view: View, risks: tuple[str, ...], stakes: int, brings: int) -> bool:
