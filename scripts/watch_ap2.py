@@ -147,8 +147,8 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
         said = len(player.choices)
         shown(sm, pressed)
         living = [m for m in party.members if not m.is_disabled()]
-        if party.exodus_defeated:
-            game.end = "reached"
+        if party.exodus_defeated:  # at once: its errand has no line yet
+            game.end, game.kit["win"] = "reached", party.moves
         elif answer == Failed("over") or not living:
             game.end = "dead"
         elif not args.win and (len(game.kit) == len(wanted) if wanted else _grown(living, party, args.level)):
