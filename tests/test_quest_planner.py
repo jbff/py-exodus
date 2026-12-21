@@ -430,11 +430,11 @@ def rough_walkthrough(t, c, full, stats_short):
     raise AssertionError(f"not won in 500 errands: ...{taken[-12:]}")
 
 
-@pytest.mark.parametrize("stats_short, trips, for_cards", ((10, 1, 1), (45, 4, 1)))
+@pytest.mark.parametrize("stats_short, trips, for_cards", ((10, 1, 1), (45, 4, 0)))
 def test_a_rough_walkthrough_is_won_with_raids(t, c, full, stats_short, trips, for_cards):
     """One trip buys 45 points and sees one shrine. The last Cards take a
-    trip of their own; with stats still to buy it comes while the party is
-    too poor to set out for their gold."""
+    trip of their own only when no stats are left to buy: four trips for
+    stats see all four shrines."""
     taken = rough_walkthrough(t, c, full, stats_short)
     assert taken[-1] == "enter_castle"
     assert {"raid", "raid_short"} & set(taken) and {"touch_kings", "dig_weapon", "dig_armour", "set_out"} <= set(taken)
