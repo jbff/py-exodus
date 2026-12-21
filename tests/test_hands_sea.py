@@ -9,7 +9,7 @@ from py_exodus.constants import SOSARIA, START, Direction, Transport
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.hands import go as go_module
 from py_exodus.hands import sea
-from py_exodus.hands.answers import Done, Failed, Press
+from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.fire import under_fire
@@ -315,14 +315,46 @@ def test_with_no_heading_as_close_it_waits_for_the_wind(play, full):  # noqa: F8
     assert end == Done() and keys == ["space"] * 5 + ["right"] * 3
 
 
-def test_a_calm_without_end_ends_the_walk_and_it_can_be_ordered_again(play, full):  # noqa: F811
+def test_the_winds_turns_do_not_count_against_its_patience(play, full):  # noqa: F811
+    """User, 2026-12-21: 4 legs of 80 were given up for bad wind alone."""
     aboard(play, OPEN_SEA)
     play.party.wind_direction = None
-    for _ in range(2):
-        moves = play.party.moves
-        end, keys, _ = walk(play, trip((53, 12), ()), full)
-        assert end == Failed("no headway") and set(keys) == {"space"}
-        assert play.party.moves - moves == len(keys) == NO_HEADWAY
+    held = NO_HEADWAY + 10
+
+    def turns(turn):
+        if turn == held:
+            play.party.wind_direction = Direction.NORTH
+
+    end, keys, _ = walk(play, trip((53, 12), ()), full, turns)
+    assert end == Done() and keys == ["space"] * held + ["right"] * 3
+
+
+@pytest.mark.parametrize("off, key", [((3, 0), "right"), ((0, -1), "up"), ((-2, 0), "left"), ((4, 0), ""), ((2, 2), "")])
+def test_in_a_calm_it_fires_at_a_monster_in_line(play, full, off, key):  # noqa: F811
+    aboard(play, OPEN_SEA)
+    play.party.wind_direction = None
+    monsters(play, ("pirate", OPEN_SEA[0] + off[0], OPEN_SEA[1] + off[1]))
+    answer = trip((53, 12), ()).step(look(play.sm), full)
+    assert answer == (Do("f", (("fire:direction", key),)) if key else Press("space"))
+
+
+def test_the_shot_is_the_games_own(play, full):  # noqa: F811
+    aboard(play, OPEN_SEA)
+    play.party.wind_direction = None
+    monsters(play, ("serpent", OPEN_SEA[0] + 3, OPEN_SEA[1]))
+    shots = []
+    play.screen._fire_cannons = shots.append
+    play.screen._update_creatures = lambda: None
+    with pytest.raises(AssertionError, match="no end after 3 keys"):  # the calm goes on
+        walk(play, trip((53, 12), ()), full, limit=3)
+    assert shots and set(shots) == {Direction.EAST}
+
+
+def test_while_the_wind_blows_it_does_not_fire(play, full):  # noqa: F811
+    aboard(play, OPEN_SEA)
+    play.party.wind_direction = Direction.EAST
+    monsters(play, ("serpent", OPEN_SEA[0], OPEN_SEA[1] - 2))
+    assert isinstance(trip((53, 12), ()).step(look(play.sm), full), Press)
 
 
 def test_against_the_wind_in_a_shots_reach_it_sails_on_another_way(play, full):  # noqa: F811

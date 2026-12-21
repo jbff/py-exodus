@@ -21,7 +21,7 @@ from py_exodus.entities.upkeep import bill
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import LAST_RESORT, PER_ASK, Ask, Emergency, Need, Tree, Way
-from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall, unmet, worth
+from py_exodus.quest.view import Spot, View, at_stake, bar_reached, heads, kept, measure, shortfall, unmet, worth
 
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
@@ -405,7 +405,7 @@ class Planner:
         danger = urgent.off if urgent and ask.need == GOLD else None  # one that needs its gold
         if way.risks or way.stakes:
             gain = unmet(self._view, danger) if danger else (way.brings or {}).get(GOLD, 0)
-            if not worth(self._view, way.risks, way.stakes, gain):
+            if not worth(self._view, way, gain):
                 return None  # it may cost more than the gold it brings, or than the danger left unmet
         spot = keep if keep in look.free else look.spot
         steps = self._steps(way, spot, ask)
@@ -441,7 +441,8 @@ class Planner:
             # In all, with what is spoken for; but to earn it, all may be spent.
             lack = Ask(GOLD, self._view.gold + total - gold)
             plan = self._choose(lack, below, self._view.gold, urgent, limit - cost)
-            staked = plan is None or self.tree.ways[plan.way].stakes  # no way to the rest, or only for its stakes:
+            earner = plan and self.tree.ways[plan.way]  # no way to the rest, or one that risks more than it brings:
+            staked = earner is None or at_stake(self._view, earner) > (earner.brings or {}).get(GOLD, 0)
             if staked and urgent and way.stock:  # what the gold reaches is bought
                 test, rest = self.tree.test_of(ask), total - price
                 bar = bar_reached(self._view, test, 0, test.at_least, (gold - rest) // unit - used)

@@ -31,7 +31,7 @@ def view(
     wind's, and ends a step on. A shooter is no emergency: the hunt fights
     it as any monster, and its reach is a cost on every walk. The tolls,
     for the planner to weigh (entities/risk.py): what the shots on the way
-    to that chest may cost, and its trap, opened by hand by whoever the
+    to that chest and while it is opened may cost, and its trap, opened by hand by whoever the
     hands would have open it, with the bomb of the level the party is on.
     ``trips``: what a way's trip may cost, its walk over Sosaria and its
     way below ground (trips.py). ``book``: the ships the party knows of
@@ -49,8 +49,10 @@ def view(
         opener = opener_of(sight)
         hps = [m.hp for m in living.values()]
         walk, trap = TOLLS
+        here = (sight.x, sight.y)
+        turns = (*route.squares, (here, *route.squares)[-1])  # the walk, and the turn that opens it
         tolls = {
-            walk: toll(sight, route.squares, chart),
+            walk: toll(sight, turns, chart) if surface else 0,
             trap: risk.trap(hps, list(living).index(opener), living[opener].disarm, sight.level),
         }
     signals = frozenset(name for name, up in said.items() if up)

@@ -708,7 +708,7 @@ CHEST_WAYS = {"cast_open", "open_by_hand"}
 
 @pytest.mark.parametrize("hp, food, taken", [
     (300, 150, True),  # the shots can kill nobody: a chest is a chest
-    (100, 150, False),  # two turns in reach may cost more than its gold: it waits
+    (100, 150, False),  # three turns in reach, two of the walk and one to open it, may cost more than its gold: it waits
     (100, 0, True),  # but not when the danger needs its gold: starving, it is walked to
 ])
 def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken):
@@ -727,7 +727,7 @@ def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken):
     player = Player(assets, everything())
     seen = player._view(sm, look(sm))
     assert "chest" in seen.signals and set(seen.tolls) == {"chest_walk", "chest_trap"}
-    assert seen.tolls["chest_walk"] == risk.shots([hp] * 4, 2)
+    assert seen.tolls["chest_walk"] == risk.shots([hp] * 4, 3)
     assert risk.worth(sum(seen.tolls.values()), chest_gold_hand()) == (hp == 300)
     player.step(sm)
     ways = {e.way for e in player.planner.errands}

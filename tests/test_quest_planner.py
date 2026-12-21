@@ -1473,6 +1473,17 @@ def test_a_danger_is_worth_what_it_costs_unmet(p, full, danger, toll, taken):
     assert ("open_by_hand" in ways(p)) == taken, ways(p)
 
 
+@pytest.mark.parametrize("toll, way", [(0, "cast_open"), (400, "grocer")])
+def test_a_few_gold_short_of_the_food_it_leaves_a_chest_that_risks_more_than_it_brings(p, full, toll, way):
+    """Seed 176 at level 6 (2026-12-21): 8 gold short of the grocer's bill,
+    it left a safe square for a chest in a pirate's line, and two died. It
+    buys what its gold reaches."""
+    v = chest_in_sight(tolls={"chest_walk": toll}, can_open=True, mp=20, max_mp=20, food=24)
+    v = replace(v, gold=100)
+    e = p.now(v, full)
+    assert (e.way, e.emergency) == (way, "starving"), ways(p)
+
+
 def test_a_danger_that_does_not_need_its_gold_leaves_a_dear_chest(p, full):
     """Poisoned, with the gold for the cure: the chest across the line waits."""
     v = replace(poisoned(chest_in_sight(tolls={"chest_walk": 400})), gold=healer_prices()[CURE])

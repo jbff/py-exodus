@@ -1612,7 +1612,7 @@ class OverworldScreen(BaseScreen):
         # PlaySoundFile("Shoot", TRUE): the broadside ($FB, $5A02), played
         # async as the ball leaves.
         steps = fx.sound_step(sfx.CANNON, wait=False)
-        for step in range(1, 4):
+        for step in range(1, shots.CANNON_RANGE + 1):
             tx = (cx + direction.dx * step) % self.game_map.width
             ty = (cy + direction.dy * step) % self.game_map.height
             path.append((tx, ty))

@@ -26,7 +26,7 @@ EXOTICS = ("weapon", "armour")  # as special_commands.DIGS has their sites
 #: What the party can notice happening to it (``View.signals``).
 SIGNALS = ("chest", "in_reach", "shut_in", "dark", "at_gate")
 #: The dangers in sight a way may run into (``View.tolls``): the shots on
-#: the walk to the chest in sight, and the trap of that chest opened by hand.
+#: the walk to the chest in sight and in the turn that opens it, and the trap of that chest opened by hand.
 TOLLS = ("chest_walk", "chest_trap")
 
 DUNGEONS = range(MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["TIME"] + 1)  # their maps
@@ -169,11 +169,15 @@ def share_would_bring(view: View) -> int:
     return equal_share((m.food for m in view.members), len(living)) - min(living) if living else 0
 
 
-def worth(view: View, risks: tuple[str, ...], stakes: int, brings: int) -> bool:
-    """Whether the dangers named, at what they may cost the party in all,
-    and the way's own ``stakes`` are worth ``brings`` gold: the risk rule
-    (entities/risk.py)."""
-    return risk.worth(stakes + sum(view.tolls.get(name, 0) for name in risks), brings)
+def at_stake(view: View, way: Any) -> int:
+    """The gold one outing of the way puts at risk: its own ``stakes``, and
+    the dangers it names, at what they may cost the party in all."""
+    return way.stakes + sum(view.tolls.get(name, 0) for name in way.risks)
+
+
+def worth(view: View, way: Any, brings: int) -> bool:
+    """Whether ``brings`` gold is worth that: the risk rule (entities/risk.py)."""
+    return risk.worth(at_stake(view, way), brings)
 
 
 def unmet(view: View, danger: Test) -> int:

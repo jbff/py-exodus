@@ -80,13 +80,13 @@ class Trial:
 def trials(chart: Chart) -> tuple[Trial, ...]:
     fawn, yew = (chart.ways_in(MAP_NAME_TO_ID[name])[0] for name in ("FAWN", "YEW"))
     there, home = (fawn,), (fawn, START)
-    ok, no_way, stuck = Done(), Failed("no way"), Failed("no headway")
+    ok, no_way = Done(), Failed("no way")
     winds = (*Direction, None)
     return (
         *(Trial(i, f"to Fawn and home, setting sail {'in a calm' if w is None else 'with the wind in the ' + w.name.lower()}",
                 home, (ok, ok), wind=w, held=15, landings=2) for i, w in enumerate(winds, 1)),
         Trial(6, "a fight before every key, to Fawn and home", home, (ok, ok), fights=True, landings=2),
-        Trial(7, "a calm longer than its patience, then ordered again", (fawn, fawn), (stuck, ok), wind=None, held=40),
+        Trial(7, "a calm longer than its patience", there, (ok,), wind=None, held=40),
         Trial(8, "the ship it remembers is gone", there, (no_way,), start=(37, 24), ship=None),
         Trial(9, "no ship is known", there, (no_way,), start=(40, 24), known=None),
         Trial(10, "the ship lies out of every step's reach", there, (no_way,), ship=(50, 12), known=(50, 12)),

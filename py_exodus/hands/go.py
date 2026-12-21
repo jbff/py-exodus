@@ -16,6 +16,7 @@ from py_exodus.hands.fire import under_fire, unseen_reach
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price
 from py_exodus.world.map import DungeonMap
+from py_exodus.world.shots import CANNON_RANGE
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
 
@@ -56,7 +57,9 @@ class Go:
     That drifts about, so where it is now says nothing of the squares further
     on; the ship sails round it where it can, unless it is the goal. When the wind is against its next step it
     takes another way as short, or in a shot's reach any other; with none, or
-    in a calm, it waits for the wind, and that counts as no headway.
+    in a calm, it waits for the wind, which always turns: those turns do not
+    count against its headway. In a calm nothing else can be done with the
+    turn, so it fires at a monster its cannon can reach.
 
     ``goals`` may be changed on the way, for one that moves. With ``meet``
     (in a town) it waits at the goal for someone, as long as it may go
@@ -133,9 +136,13 @@ class Go:
                 self._route = found.squares
         if self._route[0] in people and here in fire:  # never a wait in a shot's reach
             return Failed("in the way")
+        if self._windbound(sight, chart, here):  # the wind's turns are not the party's
+            self._since += 1
+            shot = "" if sight.wind else in_line(sight)
+            return Do("f", (("fire:direction", shot),)) if shot else Press("space")
         if not self._headway(sight.turn):
             return Failed("no headway")
-        if self._route[0] in people or self._windbound(sight, chart, here):  # no way around at all, or no wind
+        if self._route[0] in people:  # no way around at all
             return Press("space")
         key = self._key(chart, here)
         if self._locked(chart):
@@ -255,6 +262,13 @@ def in_the_way(sight: Sight) -> Set[Square]:
     horse, an empty ship and a whirlpool."""
     open_to_it = ("horse", "frigate", "whirlpool") if sight.place == "surface" else ()
     return {(f.x, f.y) for f in sight.figures if f.name not in open_to_it}
+
+
+def in_line(sight: Sight) -> str:
+    """The key of the heading in which a cannon's shot would meet the nearest
+    monster; empty if in none."""
+    at = {(f.x - sight.x, f.y - sight.y) for f in sight.figures if f.hostile}
+    return next((KEYS[dx, dy] for n in range(1, CANNON_RANGE + 1) for dx, dy in KEYS if (dx * n, dy * n) in at), "")
 
 
 def moongates(sight: Sight, goals: Set[Square]) -> Set[Square]:

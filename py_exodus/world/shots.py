@@ -18,6 +18,7 @@ SHOOTERS = ("pirate", "dragon")
 # GetXY values 0x08, 0x46, 0x48 stop the shot (screen tiles, tile * 2).
 BLOCKERS = ("mountains", "wall", "blank")
 SHOT_RANGE = 3  # squares a shot flies
+CANNON_RANGE = 3  # and one of the party's own, from its ship
 #: Squares each way of the party: a shooter fires only from the 11x11 screen.
 SHOT_VIEW = VIEWPORT_TILES // 2
 #: Rolls of ``ROLLS`` on which a shooter fires: half its turns.
