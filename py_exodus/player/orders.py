@@ -9,7 +9,7 @@ from py_exodus.hands.jobs import JOBS, NOT_BUILT
 from py_exodus.hands.order import Order
 from py_exodus.quest import tree as quest_tree
 from py_exodus.quest.planner import Errand
-from py_exodus.quest.tree import Tree, Way
+from py_exodus.quest.tree import NOWHERE, Tree, Way
 
 #: What the hands can't do yet, by ``does``: every routine the tree names
 #: that has no job among the hands' (hands/jobs.py). Later stages build each.
@@ -19,10 +19,10 @@ CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys(
 # ways are closed.
 #: Ways the hands could carry out, closed until their stage: of the rods,
 #: stage 4 goes to the rod of Kings only. The stage of the depths (the
-#: Marks of Fire, Force and the Snake) opens these.
+#: Marks of Fire, Force and the Snake) opens these. The ways to capture a
+#: ship, and to a healer by one, are closed in the tree itself, for the
+#: paper game too (its "nowhere").
 LATER = frozenset({"touch_fire", "touch_force", "touch_snake"})
-#: A way's ``near`` that no place is near enough for: the way is closed.
-NOWHERE = -1
 
 
 def order_for(errand: Errand, way: Way, tree: Tree) -> Order:

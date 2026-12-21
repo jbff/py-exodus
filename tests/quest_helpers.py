@@ -13,7 +13,7 @@ from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Tree
 from py_exodus.quest.tree import load as load_tree
-from py_exodus.quest.view import CARDS, Member, Spot, View
+from py_exodus.quest.view import CARDS, EXOTICS, Member, Spot, View
 from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
 from py_exodus.world.loader import load_map
 
@@ -24,6 +24,7 @@ ENTRY = (*ENTRY_SQUARE, 0, ENTRY_FACING.name.lower())
 
 #: The lines of the quest tree that tests ask for by name.
 _TREE = load_tree()
+ARMS = frozenset(EXOTICS)  # both, had
 STARVING, NEAR_DEATH, FIT, FED = _TREE.starving, _TREE.near_death, _TREE.fit, _TREE.fed
 DEPTHS_LEVEL, DEPTHS_TORCHES = _TREE.depths_level, _TREE.depths_torches
 #: What the tree wants of a pack: keys and torches to have, the gold of Ambrosia's trip.
@@ -102,6 +103,14 @@ def everyone(v: View, **kw) -> View:
     return replace(v, members=tuple(replace(m, **kw) if m.alive else m for m in v.members))
 
 
+def capturing(tree: Tree) -> Tree:
+    """The tree with the ways to capture a ship, and to a healer by one,
+    opened, and no other way to a ship: ways with no place of their own."""
+    opened = ("capture", "capture_hurt", "pay_raise_sail", "pay_recall_sail")
+    ways = {**tree.ways, **{w: replace(tree.ways[w], near=None) for w in opened}}
+    return replace(tree, ways=ways, needs={**tree.needs, "ship": replace(tree.needs["ship"], ways=("capture",))})
+
+
 def discovery_book() -> Book:
     """Two towns, one of them not talked through, Lord British and a part of
     Sosaria not looked over yet; and the hunting grounds, as in every game."""
@@ -122,7 +131,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     ``amount`` as counted at the counter, as far as the gold goes. A trip
     for stats buys what the gold allows and visits two shrines, those not
     yet visited first, whose Cards it brings back; a trip for Cards brings
-    all that are missing."""
+    all that are missing. A hunt for a ship finds one."""
     way = tree.ways[e.way]
     v = replace(v, at=e.spot or v.at)
     if way.buys:
@@ -148,7 +157,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         v = replace(v, gold=v.gold - e.reserved)
     if way.does in ("hunt", "raid"):
         earned = costs.outcome(way.cost, min(m.level for m in v.members))["gold"]
-        v = replace(v, gold=v.gold + earned)
+        v = replace(v, gold=v.gold + earned, ship=v.ship or e.need == "ship")
         return replace(v, members=tuple(replace(m, ready_to_rise=m.alive and m.level < TOP_LEVEL, held_back=m.alive and m.level >= MARK_LEVEL and "kings" not in m.marks) for m in v.members))
     if "stats" in way.yields:
         given = sim.points_given([m.stats_short for m in v.members], v.gold // sim.POINT)
@@ -167,10 +176,12 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         return replace(
             v, members=tuple(replace(m, hp=m.max_hp, mp=m.max_mp if mp else m.mp) if m.alive else m for m in v.members)
         )
-    gains = {"cured": {"poisoned": False}, "exotics": {"exotics": True}}
+    gains = {"cured": {"poisoned": False}}
     for need in way.yields:
         if need in gains:
             v = everyone(v, **gains[need])
+        elif need.startswith("exotic:"):
+            v = replace(v, members=tuple(replace(m, exotics=m.exotics | {need[7:]}) for m in v.members))
         elif need.startswith("mark:"):
             v = replace(v, members=tuple(replace(m, marks=m.marks | {need[5:]}) for m in v.members))
         elif need.startswith("card:"):

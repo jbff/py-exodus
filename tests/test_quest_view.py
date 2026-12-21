@@ -210,32 +210,22 @@ def test_cards_are_read_in_the_games_slot_order():
         assert view_of(party, Spot(0, 1, 1)).cards == frozenset({name})
 
 
-def test_exotics_needs_both_weapon_and_armour_readied_or_in_the_pack():
-    def exotics(**kw):
-        c = Character(name="A")
-        party = Party([c])
-        kw.get("setup", lambda c: None)(c)
-        return view_of(party, Spot(0, 1, 1)).members[0].exotics
-
-    assert not exotics(setup=lambda c: setattr(c, "weapon", WeaponType.EXOTIC))
-    assert not exotics(setup=lambda c: c.weapons.__setitem__(WeaponType.EXOTIC, 1))
-    assert not exotics(setup=lambda c: setattr(c, "armor", ArmorType.EXOTIC))
-    assert not exotics(setup=lambda c: c.armors.__setitem__(ArmorType.EXOTIC, 1))
-
-    def both(c):
-        c.weapon, c.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
-
-    def pack(c):
-        c.weapons[WeaponType.EXOTIC] = 1
-        c.armors[ArmorType.EXOTIC] = 1
-
-    def mixed(c):
-        c.weapon = WeaponType.EXOTIC
-        c.armors[ArmorType.EXOTIC] = 1
-
-    assert exotics(setup=both)
-    assert exotics(setup=pack)
-    assert exotics(setup=mixed)
+def test_an_exotic_is_had_readied_or_in_the_pack():
+    """Each by itself, and whoever has died has none dug up for them."""
+    here = Spot(0, 1, 1)
+    for piece, used, pack, exotic in (
+        ("weapon", "weapon", "weapons", WeaponType.EXOTIC), ("armour", "armor", "armors", ArmorType.EXOTIC),
+    ):  # fmt: skip
+        a, b = Character(name="A"), Character(name="B")
+        everyone = Test(f"exotic:{piece}", 1, "everyone")
+        party = Party([a, b])
+        assert view_of(party, here).members[0].exotics == frozenset() and not measure(view_of(party, here), everyone)
+        setattr(a, used, exotic)
+        assert view_of(party, here).members[0].exotics == {piece} and not measure(view_of(party, here), everyone)
+        getattr(b, pack)[exotic] = 1
+        assert view_of(party, here).members[1].exotics == {piece} and measure(view_of(party, here), everyone)
+    with pytest.raises(KeyError):
+        measure(view_of(party, here), Test("exotic:boots", 1, "everyone"))
 
 
 def test_where_the_party_is_by_map():
