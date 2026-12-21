@@ -235,12 +235,12 @@ def _land(order: Order, chart: Chart) -> tuple[frozenset[Square], frozenset[Squa
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     """Out of every shot's reach (fire.py): to the nearest square in sight
     the party can stand on, where a rest may pass turns. No shot flies but
-    on Sosaria."""
+    on the surface."""
     if sight.place != "surface" or not in_reach(sight, (sight.x, sight.y), chart):
         return Done()
     craft = Transport(sight.craft)
-    out = tuple(at for at in sight.seen if chart.open_to(SOSARIA, *at, craft) and not in_reach(sight, at, chart))
-    return Walk(SOSARIA, out) if out else Failed("no way")
+    out = tuple(at for at in sight.seen if chart.open_to(sight.map_id, *at, craft) and not in_reach(sight, at, chart))
+    return Walk(sight.map_id, out) if out else Failed("no way")
 
 
 def go_home(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -263,7 +263,7 @@ def go_back_in(order: Order, sight: Sight, chart: Chart) -> Next:
 def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
     """The attack on prey beside the party, if there is any."""
     here = (sight.x, sight.y)
-    beside = {chart.on_map(SOSARIA, here[0] + dx, here[1] + dy): key for (dx, dy), key in KEYS.items()}
+    beside = {chart.on_map(sight.map_id, here[0] + dx, here[1] + dy): key for (dx, dy), key in KEYS.items()}
     attacked = next((key for at, key in beside.items() if at in prey), None)
     return Do("a", (("attack:direction", attacked),)) if attacked else None
 
@@ -273,7 +273,7 @@ def _beside(sight: Sight, chart: Chart, prey: set[Square]) -> set[Square]:
     craft = Transport(sight.craft)
     return {
         at for x, y in prey for dx, dy in KEYS
-        if chart.open_to(SOSARIA, *(at := chart.on_map(SOSARIA, x + dx, y + dy)), craft)
+        if chart.open_to(sight.map_id, *(at := chart.on_map(sight.map_id, x + dx, y + dy)), craft)
     }  # fmt: skip
 
 
@@ -302,7 +302,7 @@ def _way(
     if not goals:
         return None
     here, fire = (sight.x, sight.y), under_fire(sight, chart, prey) if fire is None else fire
-    look = partial(find, chart, SOSARIA, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire)
+    look = partial(find, chart, sight.map_id, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire)
     by_sea = bool(ships) or ships is not None and sight.craft == Transport.SHIP
     return look() or (look(ships=ships) if by_sea else None)
 
@@ -352,4 +352,4 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
         return opening
     goal = route.squares[-1] if route else tuple(seen)
     order.memory["chest"] = list(goal)  # plain data, so the order can be saved
-    return Walk(SOSARIA, (goal,))
+    return Walk(sight.map_id, (goal,))

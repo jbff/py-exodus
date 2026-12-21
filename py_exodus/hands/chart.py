@@ -140,7 +140,7 @@ class Chart:
         if not self.wraps(map_id) and not (0 < x < SIZE and 0 < y < SIZE):
             return True
         ground = self.ground(map_id, x, y)
-        return ground is not None and ground.throws
+        return (x, y) in self.exits(map_id) or ground is not None and ground.throws
 
     def stands(self, map_id: int, keeper: Square) -> tuple[Square, ...]:
         """Where the party can stand to talk to a keeper there: two squares
@@ -169,9 +169,17 @@ class Chart:
         gates = self._assets.map_defs[SOSARIA].portals
         return next((p.dest_map_id for p in gates if (p.x, p.y) == (x, y)), None)
 
-    def ways_out(self) -> tuple[Square, ...]:
-        """The squares a step onto which leaves a town: its edge."""
-        return tuple(at for i in range(SIZE) for at in ((i, 0), (0, i), (i, SIZE), (SIZE, i)))
+    def ways_out(self, map_id: int | None = None) -> tuple[Square, ...]:
+        """The squares a step onto which leaves a map: those the game's own
+        data leads back to Sosaria from (Ambrosia's whirlpool), or else a
+        town's edge."""
+        return self.exits(map_id) or tuple(at for i in range(SIZE) for at in ((i, 0), (0, i), (i, SIZE), (SIZE, i)))
+
+    def exits(self, map_id: int | None) -> tuple[Square, ...]:
+        """The squares of the map that lead to Sosaria, by its portals. The
+        game takes the party off them before it asks what the ground allows."""
+        land = self._assets.map_defs.get(map_id)
+        return () if land is None else tuple((p.x, p.y) for p in land.portals if p.dest_map_id == SOSARIA)
 
     # --- keeping ---------------------------------------------------------------
 

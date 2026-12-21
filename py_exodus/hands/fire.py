@@ -1,4 +1,5 @@
-"""Shots on Sosaria: the squares a pirate or a dragon can hit.
+"""Shots on the surface: the squares a pirate or a dragon can hit, on
+Sosaria and on Ambrosia.
 
 The game's rule (``OverworldScreen._update_creatures``): at every turn of
 the monsters, a pass included, each one first steps toward the party
@@ -29,7 +30,7 @@ from collections.abc import Collection
 from functools import lru_cache
 
 from py_exodus.entities import risk
-from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
+from py_exodus.hands.chart import SIZE, Chart, Square
 from py_exodus.hands.eyes import Figure, Sight
 from py_exodus.world.field_of_view import SIGHT_BLOCKERS
 from py_exodus.world.monster_step import step, terrain_ok
@@ -56,7 +57,7 @@ def in_reach(sight: Sight, square: Square, chart: Chart | None = None, but: Coll
     shooters = (f for f in sight.figures if f.name in SHOOTERS and (f.x, f.y) not in but)
     stood = (_stepped(sight, f, square, chart) for f in shooters)
     seen = any(at and _hits(sight, at, square, chart) for at in stood)
-    return seen or bool(chart) and square in unseen_reach(chart)
+    return seen or bool(chart) and square in unseen_reach(chart, sight.map_id)
 
 
 def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) -> Square | None:
@@ -69,7 +70,7 @@ def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) 
     taken = {(f.x, f.y) for f in sight.figures}
 
     def may_enter(x: int, y: int) -> bool:
-        tile = sight.seen.get((x, y)) or (chart.tile(SOSARIA, x, y) if chart else None)
+        tile = sight.seen.get((x, y)) or (chart.tile(sight.map_id, x, y) if chart else None)
         return (x, y) not in taken and terrain_ok(shooter.name, tile)
 
     at = (shooter.x, shooter.y)
@@ -82,18 +83,18 @@ def under_fire(sight: Sight, chart: Chart | None = None, prey: Collection[Square
     ``prey`` counts them: but for the shots of those, which follow the walk
     whichever way it goes. Those of a shooter in sight are in sight too;
     those behind a forest count on all the land known, or a way would cost
-    more or less as its squares come into sight and go out of it. Only
-    Sosaria's shooters fire."""
+    more or less as its squares come into sight and go out of it. Shooters
+    fire on the surface: Sosaria's and Ambrosia's."""
     if sight.place != "surface":
         return frozenset()
     seen = frozenset(at for at in sight.seen if in_reach(sight, at, chart, prey))
-    return seen | unseen_reach(chart) if chart else seen
+    return seen | unseen_reach(chart, sight.map_id) if chart else seen
 
 
-def unseen_reach(chart: Chart) -> frozenset[Square]:
-    """Where a pirate the party can't see may hit it, by the map alone: it
-    stays the same, whoever is about."""
-    return _behind_forests(chart.land(SOSARIA))
+def unseen_reach(chart: Chart, map_id: int) -> frozenset[Square]:
+    """Where a pirate the party can't see may hit it on the map ``map_id``,
+    by the map alone: it stays the same, whoever is about."""
+    return _behind_forests(chart.land(map_id))
 
 
 @lru_cache(maxsize=2)
@@ -126,7 +127,7 @@ def _hits(sight: Sight, shooter: Square, target: Square, chart: Chart | None = N
     sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
     for k in range(1, far + 1):
         at = ((shooter[0] + k * sx) % SIZE, (shooter[1] + k * sy) % SIZE)
-        tile = sight.seen.get(at) or (chart.tile(SOSARIA, *at) if chart else None)
+        tile = sight.seen.get(at) or (chart.tile(sight.map_id, *at) if chart else None)
         if tile is None or tile in BLOCKERS:
             return False
     return True

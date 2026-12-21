@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from py_exodus.assets import AssetManager
+from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
@@ -198,12 +198,13 @@ class Tree:
 
     def rest_length(self, way: Way, view: View, asked: Ask) -> float:
         """The turns ``way``, a rest, takes for ``asked``: the game's
-        (quest/view ``rest_turns``), four times as many in a town, where one
-        turn in four counts; no end of them if it never meets it. It is
+        (quest/view ``rest_turns``), four times as many in a town or on Ambrosia,
+        where one turn in four counts; no end of them if it never meets it. It is
         the whole rest's for one that stops at "up_to" as well: what it
         leaves is still to be healed, so it is no cheaper than it is."""
         indoors = Ask(INDOORS) in way.needs
-        return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if indoors else 1)
+        slow = indoors or view.at.map_id == MAP_NAME_TO_ID["AMBROSIA"]
+        return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if slow else 1)
 
     def alike(self, way: Way) -> frozenset[str]:
         """The ways that do what ``way`` does, itself among them, and every

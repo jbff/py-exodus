@@ -129,7 +129,7 @@ class Go:
         def cost(squares: tuple[Step, ...]) -> float:
             return price(chart, self._map_id, squares, **terms) + gates.wait(self.sites, (here, *squares), phase)
 
-        shots = fire - unseen_reach(chart)  # a shooter's in sight: the map's own were priced when the way was chosen
+        shots = fire - unseen_reach(chart, sight.map_id)  # a shooter's in sight: the map's own were priced when the way was chosen
         # The route chosen is kept. A new one only with no route yet, when
         # pushed off it, or blocked: a locked door (is there still no other
         # way, and a key?), someone on the next square, a moongate that has
