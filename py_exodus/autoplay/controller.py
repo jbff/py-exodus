@@ -2307,6 +2307,7 @@ class AutoPlayController:
     _sell_asked = False
     _sell_visit: int | None = None
     _sell_talks = 0
+    _sell_blocked: set[str] = set()  # shops with no open way this visit
 
     _bow_visit: int | None = None
     _bow_talks = 0
@@ -2343,6 +2344,7 @@ class AutoPlayController:
             return None
         if self._sell_visit != obj_serial(screen):
             self._sell_visit, self._sell_talks = obj_serial(screen), 0
+            self._sell_blocked = set()
         if self._sell_talks >= _SELL_TALKS_PER_VISIT:
             return None
         living = [m for m in party.members if not m.is_disabled()]
@@ -2369,6 +2371,8 @@ class AutoPlayController:
         )
         _, _, wep_xy, arm_xy = _SELL_TOWNS[map_id]
         for sale in sorted(sales, key=lambda s: s.kind != "weapon"):  # weapons first
+            if sale.kind in self._sell_blocked:
+                continue
             item = stock[sale.kind][sale.item]
             owner = party.members[sale.member_idx - 1]
             # A sale past 9999 gold is cancelled by the shop (LairWare).
@@ -2390,11 +2394,16 @@ class AutoPlayController:
             if d is not None:
                 return self._emit_key(state_machine, _DIR_TO_KEY[d])
             if map_id == _MAP_DEATH_GULCH:
-                # No open way past its people and locked doors: no sale this
-                # visit (no bribe, key or fight for it, and no walking back
-                # and forth as the way opens and closes).
-                self._sell_talks = _SELL_TALKS_PER_VISIT
+                # No open way past its people and locked doors: no sale at
+                # this shop for the visit (no bribe, key or fight for it, and
+                # no walking back and forth as the way opens and closes). The
+                # other shop is still tried; with none left, the visit's
+                # selling is over.
+                self._sell_blocked.add(sale.kind)
+                continue
             return None
+        if self._sell_blocked:
+            self._sell_talks = _SELL_TALKS_PER_VISIT
         return None
 
     def _death_gulch_way(self, state_machine, gmap, party, px, py, goal_xy, npc_tiles) -> int | None:

@@ -9,6 +9,7 @@ unlocks or passes anyone; with no open way the sale is off for the visit.
 from __future__ import annotations
 
 import os
+import random
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -28,6 +29,15 @@ from py_exodus.world import portal_entry
 
 DG = 10
 WEP_STAND, ARM_STAND = (16, 11), (16, 52)
+
+
+@pytest.fixture
+def pinned_dice():
+    """The merchants' walk is random: pin it, and put the state back."""
+    state = random.getstate()
+    random.seed(5)
+    yield
+    random.setstate(state)
 
 
 @pytest.fixture(scope="module")
@@ -89,7 +99,7 @@ def test_the_stands_are_out_of_the_merchants_reach(assets, monkeypatch):
     assert {(16, 9), (16, 54)} <= merchants
 
 
-def test_leaving_death_gulch_sells_spare_gear_without_a_fight(assets, monkeypatch):
+def test_leaving_death_gulch_sells_spare_gear_without_a_fight(assets, monkeypatch, pinned_dice):
     party = _party()
     f = _fighter(party)
     f.weapons[WeaponType.SWORD] = 2   # weapon shop, (16, 11)
@@ -160,6 +170,42 @@ def test_blocked_row_is_skipped_for_the_visit(assets, monkeypatch):
     assert party.gold == gold
     assert f.weapons[WeaponType.SWORD] == 1 and f.armors[ArmorType.PLATE] == 1
     assert ctrl._sell_talks == controller_mod._SELL_TALKS_PER_VISIT
+
+
+def test_a_blocked_weapon_way_does_not_give_up_the_armour_shop(assets, monkeypatch, pinned_dice):
+    """People shut the courtyard corridor north (weapon shop); the armour
+    way south is open: the armour is sold, the weapon stays, no fight."""
+    party = _party()
+    f = _fighter(party)
+    f.weapons[WeaponType.SWORD] = 1
+    f.armors[ArmorType.PLATE] = 1
+    sm, town = _in_death_gulch(assets, monkeypatch, party, at=(16, 30))
+    gm = town.game_map
+    guard = next(n for n in gm.npcs if n.tile_name == "guard")
+    import copy
+
+    for x in (15, 16, 17):
+        g = copy.copy(guard)
+        g.x, g.y = x, 25
+        gm.npcs.append(g)
+    npc_tiles = {(n.x, n.y) for n in gm.npcs} | _danger(town)
+    assert find_2d_step(gm, (16, 30), WEP_STAND, Transport.FOOT, party=party,
+                        avoid_tiles=npc_tiles, prefer_paths=True) is None
+    assert find_2d_step(gm, (16, 30), ARM_STAND, Transport.FOOT, party=party,
+                        avoid_tiles=npc_tiles, prefer_paths=True) is not None
+    guards = sum(1 for n in gm.npcs if n.tile_name == "guard")
+    ctrl = AutoPlayController(enabled=True)
+    sm.autoplay_enabled = True
+    for _ in range(600):
+        ctrl.step(sm)
+        sm.update(0.05)
+        assert sm.current_screen is town, "left before selling"
+        assert not getattr(town, "in_combat", False)
+        if f.armors[ArmorType.PLATE] == 0:
+            break
+    assert f.armors[ArmorType.PLATE] == 0
+    assert f.weapons[WeaponType.SWORD] == 1
+    assert sum(1 for n in gm.npcs if n.tile_name == "guard") == guards
 
 
 def test_a_locked_door_is_never_opened_to_sell(assets, monkeypatch):
