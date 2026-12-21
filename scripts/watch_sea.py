@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Watch Autoplay 2.0's hands at sea: the sea day.
+
+    uv run python scripts/watch_sea.py --trial 1
+    uv run python scripts/watch_sea.py --headless
+    uv run python scripts/watch_sea.py --voyages 0-19 --headless
+
+A party by Britain's bay with one errand: be on a square of Sosaria. A
+frigate lies in the bay. Each trial is a row of ``TRIALS``: where the
+party and the ships are, what the wind and the sea do, and how it must
+end. The wind and the whirlpool are the game's own, by the seed, but for
+what a row says; no monster comes but those a row puts there.
+
+``--voyages`` plays no trial: it sails from the bay to Fawn and home, a
+seed each, with the game's own monsters, wind and whirlpool, and measures
+it. Nothing is saved. ``--headless`` plays without the window; Esc closes it.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import statistics
+import sys
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# First: it points PY_EXODUS_SAVE_DIR at a new temp folder, before the game
+# is imported. Nothing is saved to the user's own.
+import watch_hands  # noqa: E402, I001
+import pygame  # noqa: E402
+
+from py_exodus.assets import MAP_NAME_TO_ID, AssetManager  # noqa: E402
+from py_exodus.constants import MARK_LEVEL, SOSARIA, START, Direction, Transport  # noqa: E402
+from py_exodus.entities.character import max_hp_at  # noqa: E402
+from py_exodus.hands import go  # noqa: E402
+from py_exodus.hands.answers import Done, Failed, Press  # noqa: E402
+from py_exodus.hands.chart import Chart, Square  # noqa: E402
+from py_exodus.hands.eyes import Sight, look  # noqa: E402
+from py_exodus.hands.hands import Hands  # noqa: E402
+from py_exodus.hands.jobs import JOBS  # noqa: E402
+from py_exodus.hands.order import Next, Order, Walk  # noqa: E402
+from py_exodus.quest.book import Book  # noqa: E402
+from py_exodus.quest.view import Spot  # noqa: E402
+from py_exodus.special_commands import DIGS  # noqa: E402
+
+TO = "to"  # the job of the day: be on the order's spot
+BAY = (45, 17)  # where the frigate lies, a step from the mainland
+FAR = (5, 60)  # the sea in the southwest, away from where the day sails
+
+
+def _to(order: Order, sight: Sight, chart: Chart) -> Next:
+    here = (sight.x, sight.y)
+    return Done() if here == order.spot[1:3] else Walk(SOSARIA, (order.spot[1:3],))
+
+
+@dataclass(frozen=True)
+class Trial:
+    n: int
+    words: str
+    goals: tuple[Square, ...]  # an order each
+    ends: tuple[Done | Failed, ...]
+    start: Square = START
+    aboard: bool = False
+    ship: Square | None = BAY  # where one lies
+    known: Square | None = BAY  # where the book has one
+    wind: Direction | None = Direction.SOUTH  # as it begins; None: a calm
+    held: int = 0  # so many turns the wind stays as it began
+    monsters: tuple[tuple[str, Square], ...] = ()
+    whirlpool: Square = FAR
+    still: bool = False  # the whirlpool stays there
+    fights: bool = False  # one before every key
+    landings: int | None = None  # how often the party leaves a ship; None: not looked at
+
+
+def trials(chart: Chart) -> tuple[Trial, ...]:
+    fawn, yew = (chart.ways_in(MAP_NAME_TO_ID[name])[0] for name in ("FAWN", "YEW"))
+    there, home = (fawn,), (fawn, START)
+    ok, no_way, stuck = Done(), Failed("no way"), Failed("no headway")
+    winds = (*Direction, None)
+    return (
+        *(Trial(i, f"to Fawn and home, setting sail {'in a calm' if w is None else 'with the wind in the ' + w.name.lower()}",
+                home, (ok, ok), wind=w, held=15, landings=2) for i, w in enumerate(winds, 1)),
+        Trial(6, "a fight before every key, to Fawn and home", home, (ok, ok), fights=True, landings=2),
+        Trial(7, "a calm longer than its patience, then ordered again", (fawn, fawn), (stuck, ok), wind=None, held=40),
+        Trial(8, "the ship it remembers is gone", there, (no_way,), start=(37, 24), ship=None),
+        Trial(9, "no ship is known", there, (no_way,), start=(40, 24), known=None),
+        Trial(10, "the ship lies out of every step's reach", there, (no_way,), ship=(50, 12), known=(50, 12)),
+        Trial(11, "a pirate in line with the way", home, (ok, ok), monsters=(("pirate", (50, 8)),)),
+        Trial(12, "the whirlpool on the way out of the bay", there, (ok,), whirlpool=(46, 12), still=True),
+        Trial(13, "aboard off Fawn, with a goal on the mainland", (yew,), (ok,), start=(30, 1), aboard=True, ship=None, known=None, landings=1),
+        Trial(14, "to both isles of the Exotics and home", (*DIGS, START), (ok,) * 3, landings=3),
+        Trial(15, "a goal on land, though a ship lies by", (yew,), (ok,), landings=0),
+    )  # fmt: skip
+
+
+class Game:
+    """One party, and what its voyage was like."""
+
+    def __init__(self, seed: int, assets: AssetManager, shown: watch_hands.Shown, start: Square = START) -> None:
+        self.party, self.sm = watch_hands._new_game(seed, start, (0,) * 4, assets)
+        self.shown, self.map = shown, self.sm.current_screen
+        self.book = Book()
+        self.hands = Hands(Chart.full(assets), self.book)
+        for member in self.party.members:
+            member.character.level, member.character.max_hp = MARK_LEVEL, max_hp_at(MARK_LEVEL)
+            member.hp, member.food = member.max_hp, 2000
+        self.keys: list[str] = []
+        self.squares: list[Square] = []
+        self.fights = 0
+
+    def ship(self, at: Square) -> None:
+        self.party.dynamic_objects.append({"tile": "frigate", "x": at[0], "y": at[1]})
+
+    def run(self, goal: Square, before: Callable[[], None] = lambda: None) -> Done | Failed:
+        """The order, to its end. ``before`` is called when a key is due."""
+        self.hands.give(Order(TO, "", Spot(SOSARIA, *goal)))
+        first, due = len(self.keys), True
+        while len(self.keys) - first < watch_hands.MAX_KEYS:
+            sight = look(self.sm)
+            if due and sight.waiting == "command" and sight.place == "surface":
+                due = False
+                self.squares.append((sight.x, sight.y))
+                before()
+            fighting = look(self.sm).place == "fight"
+            answer = self.hands.step(self.sm)
+            if isinstance(answer, (Done, Failed)):
+                return answer
+            if isinstance(answer, Press) and not fighting:
+                self.keys.append(answer.key)
+                due = True
+            self.sm.update(watch_hands.FRAME)
+            self.fights += look(self.sm).place == "fight" and not fighting
+            self.shown(self.sm, isinstance(answer, Press))
+        return Failed(f"no end in {watch_hands.MAX_KEYS} keys")
+
+
+def play(trial: Trial, seed: int, assets: AssetManager, shown: watch_hands.Shown) -> tuple[Game, list[str]]:
+    """The trial: its game, and what was not as its row says."""
+    game = Game(seed, assets, shown, trial.start)
+    party, world = game.party, game.map
+    world.creatures[:] = [{"name": k, "tile_name": k, "tile": k, "variant": 0, "x": x, "y": y} for k, (x, y) in trial.monsters]
+    world.random_encounters_enabled = bool(trial.monsters)
+    world._spawn_wandering_creature = lambda: None
+    party.wind_direction = trial.wind
+    world.whirlpool.x, world.whirlpool.y = trial.whirlpool
+    if trial.aboard:
+        party.transport = Transport.SHIP
+    if trial.ship:
+        game.ship(trial.ship)
+    if trial.known:
+        game.book.note_ships(SOSARIA, (), {trial.known})
+
+    def before() -> None:
+        for member in party.members:
+            member.character.max_hp = member.hp = 9999  # what is tried is the way, not the party
+        if party.moves < trial.held:
+            party.wind_direction = trial.wind
+        if trial.still:
+            world.whirlpool.x, world.whirlpool.y = trial.whirlpool
+        if trial.fights:
+            world._trigger_combat("serpent")
+            game.fights += 1
+
+    ends = tuple(game.run(goal, before) for goal in trial.goals)
+    wrong = [f"ended {', '.join(map(said, ends))}"] * (ends != trial.ends)
+    landings = game.keys.count("x")
+    if trial.landings not in (None, landings):
+        wrong.append(f"left a ship {landings} times")
+    if trial.still and any(max(abs(x - trial.whirlpool[0]), abs(y - trial.whirlpool[1])) < 2 for x, y in game.squares):
+        wrong.append("sailed beside the whirlpool")
+    return game, wrong
+
+
+def said(end: Done | Failed) -> str:
+    return "done" if end == Done() else f"failed: {end.why}"
+
+
+def voyage(seed: int, goals: Sequence[Square], assets: AssetManager, shown: watch_hands.Shown) -> tuple[str, dict[str, float] | None]:
+    """To Fawn and home with all that is the game's own; the numbers of a
+    voyage that came home."""
+    game = Game(seed, assets, shown)
+    game.ship(BAY)
+    game.book.note_ships(SOSARIA, (), {BAY})
+    ends = [game.run(goal) for goal in goals]
+    row = {"keys": len(game.keys), "waits": game.keys.count("space"), "fights": game.fights,
+           "hp lost": sum(m.max_hp - m.hp for m in game.party.members)}  # fmt: skip
+    line = ", ".join([f"seed {seed:>3}: " + "; ".join(map(said, ends)), *(f"{v} {k}" for k, v in row.items())])
+    return line, row if all(end == Done() for end in ends) else None
+
+
+def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--trial", type=watch_hands._seeds, default=range(1, 16), help="7, or 1-6 (all 15)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--voyages", type=watch_hands._seeds, metavar="SEEDS", help="instead: to Fawn and home, 0-19, measured")
+    ap.add_argument("--headless", action="store_true", help="no window")
+    ap.add_argument("--delay", type=float, default=0.08, help="seconds between keys in the window")
+    return ap.parse_args(given)
+
+
+def main() -> None:
+    args = arguments()
+    if args.headless:
+        os.environ["SDL_VIDEODRIVER"] = "dummy"
+    pygame.init()
+    assets = AssetManager()
+    assets.load_tiles()
+    assets.load_definitions()
+    shown = (lambda sm, pressed: None) if args.headless else watch_hands.window(args.delay)
+    JOBS[TO] = _to
+    find, searches = go.find, []
+    go.find = lambda *a, **how: searches.append(how.get("ships") is not None) or find(*a, **how)
+    rows = trials(Chart.full(assets))
+    if args.voyages is not None:
+        kept = []
+        for seed in args.voyages:
+            searches.clear()
+            line, row = voyage(seed, rows[0].goals, assets, shown)
+            print(f"{line}, {sum(searches)} searches by sea", flush=True)
+            kept += [row] * (row is not None)
+        print(f"{len(kept)} of {len(args.voyages)} came home; medians: "
+              + ", ".join(f"{statistics.median(r[k] for r in kept):.0f} {k}" for k in (kept[0] if kept else ())))  # fmt: skip
+        return
+    bad = []
+    for trial in rows:
+        if trial.n not in args.trial:
+            continue
+        searches.clear()
+        began = time.monotonic()
+        game, wrong = play(trial, args.seed, assets, shown)
+        bad += [trial.n] * bool(wrong)
+        print(f"{trial.n:>2}  {trial.words}\n      {', '.join(map(said, trial.ends))}: "
+              + ("as its row says" if not wrong else "NOT as its row says: " + "; ".join(wrong))
+              + f" ({len(game.keys)} keys, {game.keys.count('space')} waits, {game.fights} fights, "
+              f"{sum(searches)} searches by sea, {time.monotonic() - began:.1f} s)", flush=True)  # fmt: skip
+    print("all as their rows say" if not bad else f"not as their rows say: {bad}")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()
