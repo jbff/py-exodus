@@ -103,11 +103,27 @@ def _caster(sight: Sight, spell: Prayer) -> int | None:
 def rest(order: Order, sight: Sight, chart: Chart) -> Next:
     """Outside: out of a town or a dungeon first, as the game ages the party
     at every turn on Sosaria and only at every 4th anywhere else. Never a
-    turn passed in a shot's reach (``shot_at``)."""
+    turn passed in a shot's reach (``shot_at``). On the land of the hunting
+    circuits, if there is a way there: the whirlpool takes a ship left at an
+    isle, and a long rest there strands the party. With no way it rests
+    where it stands."""
     end = rest_here(order, sight, chart)
+    if isinstance(end, Do) and sight.place == "surface":
+        home = _home(order, sight, chart)
+        return Walk(SOSARIA, home, trip="home", waits=True) if home else end
     if isinstance(end, Do) and sight.place == "dungeon":
         return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
     return Walk(sight.map_id, chart.ways_out()) if isinstance(end, Do) and sight.place == "town" else end
+
+
+def _home(order: Order, sight: Sight, chart: Chart) -> tuple[Square, ...]:
+    """The squares to go to for a rest; none once the party is on that land."""
+    if "home" not in order.memory:
+        mass = grounds.landmass(chart, grounds.circuit((sight.x, sight.y)).waypoints[0])
+        order.memory["home"] = sorted(mass - set(grounds.gates(chart, mass)))
+    if [sight.x, sight.y] in map(list, order.memory["home"]):
+        order.memory["home"] = []
+    return tuple((x, y) for x, y in order.memory["home"])
 
 
 def rest_here(order: Order, sight: Sight, chart: Chart) -> Next:
