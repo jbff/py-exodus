@@ -33,6 +33,8 @@ def play(assets):
     session = PlaySession(assets).start(party=_build_test_party())
     session.screen.creatures.clear()
     session.screen.random_encounters_enabled = False
+    for member in session.party.members:  # a round of the moons is 96 turns, and many are waited
+        member.food, member.hp = 9999, member.max_hp
     return session
 
 
@@ -107,8 +109,8 @@ def arrive(play, p, count, passage, steps=400):
                 at = passage.src
         party.x, party.y = at
         world._finish_turn(None)
-        if (party.x, party.y) == passage.dst:
-            return turn
+        if (party.x, party.y) != at:  # carried: to the right place, or not
+            return turn if (party.x, party.y) == passage.dst else None
         if party.moon_phase != seen:
             seen, changed = party.moon_phase, turn
     return None
@@ -139,18 +141,25 @@ def test_a_known_count_narrows_it(play, full, phase):
     for passage in passages(full, sight):
         for count in range(4):
             known = {q.phase: q for q in passages(full, sight, age=count)}[passage.phase]
-            assert passage.earliest <= known.earliest <= known.latest <= passage.latest
+            if passage.wait == "on":
+                assert known.wait == "on"
+            if known.wait == passage.wait:  # a count known may let it stand on a site it could not before
+                assert passage.earliest <= known.earliest <= known.latest <= passage.latest
 
 
 def test_the_snake_and_the_way_home(play, full):
-    """(8,8) leads to the Snake's gate (57,46) at phase 1; from (57,46) the
-    way home, (36,58), opens at phase 3."""
-    play.party.x, play.party.y = 9, 9
+    """(8,8) leads to the Snake's gate (57,46) at phase 1, from which the way
+    home, (36,58), opens at phase 3: by land, each is walked to only from
+    its own side."""
+    play.party.x, play.party.y = 8, 7
     for phase, wait in ((0, "on"), (2, "beside")):
         play.screen.moon_phase = phase
         found = {(p.src, p.dst): p for p in passages(full, look(play.sm))}
         assert found[(8, 8), (57, 46)].wait == wait
-        assert found[(57, 46), (36, 58)].phase == 3
+        assert found[(8, 8), (57, 46)].phase == 1
+    play.party.x, play.party.y = 58, 46
+    found = {(p.src, p.dst): p for p in passages(full, look(play.sm))}
+    assert found[(57, 46), (36, 58)].phase == 3
 
 
 def test_nothing_below_ground_or_in_towns(play, full):
@@ -161,4 +170,4 @@ def test_nothing_below_ground_or_in_towns(play, full):
 def test_the_table_is_the_callers_to_give(play, full):
     """A discovery party knows no table until the notebook's ``moongates``."""
     play.party.x, play.party.y = START
-    assert passages(full, look(play.sm), sites=()) == ()
+    assert passages(full, look(play.sm), sites={}) == ()
