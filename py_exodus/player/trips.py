@@ -93,6 +93,7 @@ class Trips:
         self._tolls: dict[tuple[str, Spot | None], float] = {}
         self._here: dict[int, Crossed] = {}  # by depth
         self._walks: dict[tuple, Route | None] = {}  # by the squares walked to on Sosaria
+        self._begun: gates.Begun = {}  # and all those ways, as far as they are found
         self._shot: dict[tuple, int] = {}  # what the shots on each may cost
         self._lands: dict[Square, Square] | None = None  # Sosaria's (sea.lands)
         self._fire: frozenset | None = None  # the squares in sight a shot can reach
@@ -140,7 +141,7 @@ class Trips:
         if goals not in self._walks:
             ships, sites = sea.ships(self._book, SOSARIA), gates.sites(self._book, SOSARIA)
             start, fire = self._start(sight), self._under_fire(sight)
-            found = gates.way_over(sight, self._chart, start, set(goals), fire, ships, sites) if start and goals else None
+            found = gates.way_over(sight, self._chart, start, set(goals), fire, ships, sites, self._begun) if start and goals else None
             self._walks[goals] = found
         return self._walks[goals]
 
@@ -238,7 +239,7 @@ class Trips:
     def _look_from(self, sight: Sight) -> None:
         if sight is not self._sight:
             self._sight, self._tolls, self._here, self._fire = sight, {}, {}, None
-            self._walks, self._shot, self._lands = {}, {}, None
+            self._walks, self._begun, self._shot, self._lands = {}, {}, {}, None
 
     def _from_here(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed:
         if depth not in self._here:

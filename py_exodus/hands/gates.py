@@ -23,7 +23,7 @@ from types import MappingProxyType
 from py_exodus.constants import SOSARIA, Transport, sosaria_offset
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.route import Route, Step, find
+from py_exodus.hands.route import Route, Step, Ways
 from py_exodus.hands.sea import lands
 from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
@@ -31,6 +31,8 @@ from py_exodus.world import moons
 
 Sites = Mapping[int, Square]  # by the number of the moon's phase
 Hop = tuple[Square, Square]  # a gate's site, and where it leads
+#: By where they start, the squares never to step on, and the ships (None: none is boarded).
+Begun = dict[tuple[Square, Set[Square], Set[Square] | None], Ways]
 
 
 def note(sight: Sight, book: Book, was: Sight | None = None) -> None:
@@ -102,15 +104,20 @@ def way(
 
 def way_over(
     sight: Sight, chart: Chart, start: Square, goals: Set[Square], fire: frozenset[Square] = frozenset(),
-    ships: Set[Square] = frozenset(), sites: Sites = MappingProxyType({}),
+    ships: Set[Square] = frozenset(), sites: Sites = MappingProxyType({}), begun: Begun | None = None,
 ) -> Route | None:  # fmt: skip
     """The way over Sosaria from ``start`` to one of ``goals``, as the hands
     would go (``way``): by land if there is any way by land, else with one
     of ``ships`` or by a gate of ``sites``. ``fire``: ``under_fire(sight,
-    chart)``, worked out once for all the walks from where the party stands."""
+    chart)``, worked out once for all the walks from where the party stands;
+    ``begun``: the ways looked for on those walks, for the next to go on with."""
+    ships, begun = frozenset(ships), {} if begun is None else begun
 
     def look(start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None) -> Route | None:
-        return find(chart, SOSARIA, start, goals, craft=sight.craft, blocked=off, fire=fire, ships=ships, marks=sight.marks)
+        if (start, off, ships) not in begun:
+            terms = {"craft": sight.craft, "blocked": off, "fire": fire, "ships": ships, "marks": sight.marks}
+            begun[start, off, ships] = Ways(chart, SOSARIA, start, **terms)
+        return begun[start, off, ships].to(goals)
 
     aboard, phase = sight.craft == Transport.SHIP, moons.celestial(*sight.moons)
     return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
