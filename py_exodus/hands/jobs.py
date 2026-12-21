@@ -19,6 +19,8 @@ from py_exodus.hands.town_jobs import bribe, buy, pay_healer, ready, sell, share
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
     """What the job wants done, on a map."""
+    if (order.does, order.need) in NOT_BUILT:
+        return Failed("not built")
     return JOBS[order.does](order, sight, chart)
 
 
@@ -48,8 +50,6 @@ def not_taken(order: Order, part: Do, end: Done | Failed) -> Failed | None:
 
 def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
     """Everyone he will raise is raised. ``order.spot`` is a square beside him."""
-    if order.need == "learn":  # what he says of the Mark of Kings
-        return Failed("not built")
     # By member and level: one who is raised is asked for afresh.
     rising = {f"{i}:{m.level}": str(i) for i, m in enumerate(sight.members, 1) if m.ready_to_rise}
     if not rising:
@@ -101,3 +101,6 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "explore_dungeon": explore_dungeon,
     "leave": leave,
 }
+#: What a job is ordered for and can't do yet: to ask Lord British of the
+#: Mark of Kings. The ways for it are closed to the planner (player/orders).
+NOT_BUILT = frozenset({("see_lord_british", "learn")})

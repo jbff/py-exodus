@@ -250,9 +250,9 @@ def test_where_the_party_is_by_map():
 
 def test_in_a_town_is_neither_sosaria_nor_a_dungeon():
     """A rest in a town is for a party in one: off Sosaria it may be below
-    ground, where there is no such rest."""
-    where = {name: measure(view(at=Spot(MAP_NAME_TO_ID[name], 1, 1)), Test("in_town")) for name in ("MOON", "BRITISH", "PERINIAN", "FIRE")}
-    assert where == {"MOON": 1, "BRITISH": 1, "PERINIAN": 0, "FIRE": 0}
+    ground, where there is no such rest, or on Ambrosia, where the hands take none."""
+    where = {name: measure(view(at=Spot(MAP_NAME_TO_ID[name], 1, 1)), Test("in_town")) for name in ("MOON", "BRITISH", "PERINIAN", "FIRE", "AMBROSIA")}
+    assert where == {"MOON": 1, "BRITISH": 1, "PERINIAN": 0, "FIRE": 0, "AMBROSIA": 0}
     assert not measure(view(at=Spot(0, 42, 20)), Test("in_town"))
     assert tree.load().needs["indoors"].test == Test("in_town")
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from py_exodus.hands.jobs import JOBS
+from py_exodus.hands.jobs import JOBS, NOT_BUILT
 from py_exodus.hands.order import Order
 from py_exodus.quest import tree as quest_tree
 from py_exodus.quest.planner import Errand
@@ -39,5 +39,11 @@ def order_for(errand: Errand, way: Way, tree: Tree) -> Order:
 def opened(tree: Tree) -> Tree:
     """The tree with every way the hands can't do yet closed, and those
     for later: no place is near enough for it."""
-    ways = {i: replace(w, near=NOWHERE) if w.does in CLOSED or i in LATER else w for i, w in tree.ways.items()}
+    ways = {i: replace(w, near=NOWHERE) if _closed(w) else w for i, w in tree.ways.items()}
     return replace(tree, ways=ways)
+
+
+def _closed(way: Way) -> bool:
+    """The hands have no job for it, or none for anything it yields."""
+    asked = {(way.does, need) for need in way.yields}
+    return way.does in CLOSED or way.id in LATER or bool(asked) and asked <= NOT_BUILT

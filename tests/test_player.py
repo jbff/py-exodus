@@ -108,7 +108,7 @@ def test_closed_lost_the_dungeon_ways():
 def test_the_closed_ways_are_never_chosen():
     t = opened(tree.load())
     planner_tree = tree.load()
-    shut = {i for i, w in planner_tree.ways.items() if w.does in CLOSED} | LATER
+    shut = {i for i, w in planner_tree.ways.items() if w.does in CLOSED} | LATER | {"ask_lord_british"}
     assert {i for i, w in t.ways.items() if w.near == -1} == shut
     assert all(w == planner_tree.ways[i] for i, w in t.ways.items() if i not in shut)
 

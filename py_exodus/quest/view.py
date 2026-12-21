@@ -29,6 +29,7 @@ SIGNALS = ("chest", "in_reach", "shut_in", "dark", "at_gate")
 TOLLS = ("chest_walk", "chest_trap")
 
 DUNGEONS = range(MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["TIME"] + 1)  # their maps
+AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
 
 
 class Spot(NamedTuple):
@@ -237,7 +238,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "opened": lambda v, n: int("chest" not in v.signals),
     "chest_seen": lambda v, n: int("chest" in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
-    "in_town": lambda v, n: int(v.at.map_id != SOSARIA and v.at.map_id not in DUNGEONS),  # or a castle
+    "in_town": lambda v, n: int(v.at.map_id not in (SOSARIA, AMBROSIA, *DUNGEONS)),  # or a castle
 }
 
 #: Who of the members a test asks for: how many may fall short.
