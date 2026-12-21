@@ -28,6 +28,7 @@ class Chart:
         self._assets = self._loader.asset_mgr
         #: By map, the tile on each square, row after row; None: not known.
         self._lands: dict[int, list[str | None]] = {}
+        self._asked: dict[int, tuple[str | None, ...]] = {}  # the same as ``land`` gives it, till a square changes
         self._exits: dict[int, tuple[Square, ...]] = {}
         self.levels = Levels(self._assets)  # the dungeons
 
@@ -112,7 +113,9 @@ class Chart:
 
     def land(self, map_id: int) -> tuple[str | None, ...]:
         """Every tile of the map, row by row; empty: nothing of it is known."""
-        return tuple(self._lands.get(map_id, ()))
+        if map_id not in self._asked:
+            self._asked[map_id] = tuple(self._lands.get(map_id, ()))
+        return self._asked[map_id]
 
     def ground(self, map_id: int, x: int, y: int) -> TileDef | None:
         """The same, with the game's rules for it."""
@@ -221,7 +224,10 @@ class Chart:
         return self._loader.load_map(map_id)
 
     def _put(self, map_id: int, x: int, y: int, name: str) -> None:
-        self._lands.setdefault(map_id, [None] * (SIZE * SIZE))[y * SIZE + x] = name
+        land = self._lands.setdefault(map_id, [None] * (SIZE * SIZE))
+        if land[y * SIZE + x] != name:
+            land[y * SIZE + x] = name
+            self._asked.pop(map_id, None)
 
 
 def _names(game_map: GameMap) -> list[str]:

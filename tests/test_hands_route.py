@@ -14,7 +14,7 @@ from py_exodus.hands.chart import BESIDE, SIZE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.fire import SHOT_COST
 from py_exodus.hands.keyboard import press
-from py_exodus.hands.route import _WARY, DOOR, Route, find, price
+from py_exodus.hands.route import _WARY, DOOR, Route, Ways, _toll, find, price
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
 from py_exodus.world.dungeon import FOUNTAIN_TILES, GREMLINS_TAKE, MARK_TILES
@@ -167,14 +167,54 @@ def test_the_same_question_has_the_same_answer(full):
 def test_across_sosaria_hardly_a_square_is_looked_at_twice(full, maps, monkeypatch):
     """That is what keeps it fast. Only walls are, from more than one side."""
     reached = flood(maps[0][SOSARIA], (45, 19))
-    looked, open_to = [], full.open_to
-    monkeypatch.setattr(full, "open_to", lambda *a: looked.append(a) or open_to(*a))
+    looked = []
+    monkeypatch.setattr("py_exodus.hands.route._toll", lambda *a: looked.append(a) or _toll(*a))
     for goal in (max(reached, key=reached.get), (30, 2)):  # the second can't be walked to
         looked.clear()
-        route = find(full, SOSARIA, (45, 19), [goal])
-        assert (route is None) == (goal not in reached)
+        found = find(full, SOSARIA, (45, 19), [goal])
+        assert (found is None) == (goal not in reached)
         assert len(looked) < 2 * len(reached)
     assert (30, 2) not in reached
+
+
+@pytest.mark.parametrize("map_id, start, terms", [
+    (SOSARIA, (45, 19), {}),
+    (SOSARIA, (45, 19), {"ships": frozenset({(41, 21), (43, 40)}), "fire": frozenset((x, 21) for x in range(SIZE))}),
+    (BRITISH, (30, 18), {"keys": 2}),
+    (AMBROSIA, (32, 54), {"wary": frozenset({(32, 50), (33, 50)})}),
+])
+def test_ways_gone_on_with_are_those_looked_for_alone(full, map_id, start, terms):
+    """Whatever was asked of them before, and in whatever order: near and
+    far, over the edge, on a gate, nowhere, one of several, and once more."""
+    draw = random.Random(3)
+    asked = [draw.sample(EVERYWHERE, draw.choice((1, 1, 3))) for _ in range(60)]
+    asked += [full.ways_out(map_id), [start], [(-1, 30)], [], *asked[:5]]
+    ways = Ways(full, map_id, start, **terms)
+    found = [ways.to(goals) for goals in asked]
+    assert found == [find(full, map_id, start, goals, **terms) for goals in asked]
+    assert None in found and len(set(found)) > 5
+
+
+def test_a_way_is_by_the_map_as_it_is_known_now(blank):
+    """What was worked out for the map as it was is no use once a square changes."""
+    for x in range(5, 9):
+        blank._put(BRITISH, x, 5, "grass")
+    assert find(blank, BRITISH, (5, 5), [(8, 5)]).steps == 3
+    blank._put(BRITISH, 7, 5, "locked_door")
+    assert find(blank, BRITISH, (5, 5), [(8, 5)]) is None
+    assert find(blank, BRITISH, (5, 5), [(8, 5)], keys=1).steps == DOOR + 2
+    blank._put(BRITISH, 7, 5, "lava")
+    assert find(blank, BRITISH, (5, 5), [(8, 5)], keys=1).steps == _WARY + 2
+    assert price(blank, BRITISH, ((6, 5), (7, 5), (8, 5))) == _WARY + 2
+
+
+def test_the_land_is_read_anew_when_a_square_changes(blank):
+    blank._put(BRITISH, 5, 5, "grass")
+    land = blank.land(BRITISH)
+    blank._put(BRITISH, 5, 5, "grass")
+    assert blank.land(BRITISH) is land
+    blank._put(BRITISH, 5, 5, "floor")
+    assert blank.land(BRITISH)[5 * SIZE + 5] == "floor" and land[5 * SIZE + 5] == "grass"
 
 
 # --- squares to keep off -------------------------------------------------------
