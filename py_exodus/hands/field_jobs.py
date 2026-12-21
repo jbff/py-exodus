@@ -209,11 +209,11 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     attacked = _attack(sight, chart, prey)
     if attacked:
         return attacked
-    prey = prey or {at for at in map(tuple, order.memory.pop("prey", ())) if at not in sight.seen}
+    prey = prey or {at for at in map(tuple, order.memory.pop("prey_seen", ())) if at not in sight.seen}
     goals = _beside(sight, chart, prey) - off
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):
-        order.memory["prey"] = sorted(map(list, prey))
+        order.memory["prey_seen"] = sorted(map(list, prey))
         return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
     return leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)
 
