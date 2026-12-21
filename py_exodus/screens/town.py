@@ -10,6 +10,7 @@ import pygame
 from py_exodus import c64_text, debug
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
+    EVOCARE_ROWS,
     TILE_SIZE,
     Direction,
     Transport,
@@ -1413,9 +1414,9 @@ class TownScreen(BaseScreen):
 
         oy = y
         if _index(x, y - 1) == 59:  # snake2, LW tile value 236
-            oy -= 3
+            oy -= EVOCARE_ROWS
         if _index(x, y + 1) == 58:  # snake1, LW tile value 232
-            oy += 3
+            oy += EVOCARE_ROWS
         if oy == y:
             self.text_log.add_message("NO EFFECT!")
             return

@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
     STAT_MOST,
     ArmorType,
@@ -51,6 +52,7 @@ def _targets(profession: Profession) -> dict[str, int]:
     return {"strength": SECOND_STR, "dexterity": CASTER_DEX, "intelligence": STAT_MOST}  # Wizard
 
 
+_CASTLE = MAP_NAME_TO_ID["EXODUS"]  # the Castle of Death
 _CAPS = {"strength": "max_str", "dexterity": "max_dex", "intelligence": "max_int", "wisdom": "max_wis"}
 
 
@@ -183,4 +185,5 @@ def view_of(
         trips=trips,
         below=below,
         over=over,
+        done=frozenset(name for name, so in (("win", party.exodus_defeated), ("at_castle", at.map_id == _CASTLE)) if so),
     )

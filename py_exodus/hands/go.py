@@ -3,7 +3,7 @@ can't get there. It only reads the picture and the map in the head.
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Set
+from collections.abc import Collection, Mapping, Set
 from functools import partial
 from typing import Any
 
@@ -24,6 +24,7 @@ NO_HEADWAY = 30  # turns without getting closer, and it has failed
 KEYS = dict(zip(BESIDE, ("up", "left", "right", "down")))
 #: The key that sails in a heading, as ``Sight.wind`` names it.
 _SAILS = {"north": "up", "west": "left", "east": "right", "south": "down"}
+_YELL = "y"
 
 
 class Go:
@@ -68,7 +69,9 @@ class Go:
     takes another way as short, or in a shot's reach any other; with none, or
     in a calm, it waits for the wind, which always turns: those turns do not
     count against its headway. In a calm nothing else can be done with the
-    turn, so it fires at a monster its cannon can reach.
+    turn, so it fires at a monster its cannon can reach. Past the Great Earth
+    Serpent a yell takes the ship, wind or none, while someone living has the
+    Mark of the Snake.
 
     ``goals`` may be changed on the way, for one that moves. With ``meet``
     (in a town) it waits at the goal for someone, as long as it may go
@@ -95,6 +98,7 @@ class Go:
         self.sites: gates.Sites = {}  # the moongates' sites it knows of
         self.depth = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
         self._map_id = map_id
+        self._yells: Mapping[Square, Square] = {}  # where a yell carries the party, if one of the living can
         self._route: tuple[Step, ...] = ()  # the squares still to go, and where to press B and X
         self._fewest: int | None = None  # steps left, the fewest so far
         self._since = 0  # the turn of the last headway
@@ -121,7 +125,9 @@ class Go:
             self._route = self._route[1:]  # it is in the other craft now
         aboard = sight.craft == Transport.SHIP
         fire, dear = under_fire(sight, chart, self.prey), whirlpool(sight, chart, goals) if aboard else frozenset()
-        terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": self.ships}
+        terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": self.ships,
+                 "marks": sight.marks}  # fmt: skip
+        self._yells = chart.yells(self._map_id) if "snake" in sight.marks else {}
         phase = moons.celestial(*sight.moons)
         opened = moongates(sight, goals)
         way = partial(self._way, sight, chart, here, opened, people, terms)
@@ -177,6 +183,9 @@ class Go:
         if self._locked(chart):
             owner = next(i for i, m in enumerate(sight.members, 1) if m.keys)
             return Do("u", (("unlock:member", str(owner)), ("unlock:direction", key)))
+        if key == _YELL:
+            bearer = next(i for i, m in sight.living.items() if "snake" in m.marks)
+            return Do(key, (("yell:member", str(bearer)), ("yell:word", "evocare")))
         return Press(key)
 
     def _descend(self, sight: Sight, levels: Levels) -> Answer:
@@ -273,9 +282,10 @@ class Go:
 
     def _windbound(self, sight: Sight, chart: Chart, here: Square) -> bool:
         """The wind does not let the party sail the next step: in a calm, none."""
-        if sight.craft != Transport.SHIP or self._route[0] in CHANGES.values():
+        key = self._key(chart, here)
+        if sight.craft != Transport.SHIP or key not in KEYS.values():
             return False
-        return sight.wind is None or _SAILS[sight.wind] == self._key(chart, here)
+        return sight.wind is None or _SAILS[sight.wind] == key
 
     def _out(
         self, sight: Sight, chart: Chart, here: Square, fire: Set[Square], people: Set[Square]
@@ -302,12 +312,14 @@ class Go:
 
     def _key(self, chart: Chart, here: Square) -> str:
         """The next key of the route: onto its next square, or B or X where
-        that is due, or the wait on a gate's site; empty if the square isn't
+        that is due, or the yell, or the wait on a gate's site; empty if the square isn't
         beside the party."""
         if gates.taken(self.sites, (here, *self._route[:1])):
             return "space"
         if self._route and self._route[0] in CHANGES.values():
             return self._route[0]
+        if self._route and self._yells.get(here) == self._route[0]:
+            return _YELL
         for (dx, dy), key in KEYS.items():
             if self._route and chart.on_map(self._map_id, here[0] + dx, here[1] + dy) == self._route[0]:
                 return key

@@ -65,6 +65,16 @@ def test_a_word_and_return(play):
     assert not log.is_waiting_for_input
 
 
+def test_v_is_typed_in_a_word_only(play):
+    press(play.sm, "y")
+    press(play.sm, "1")
+    press(play.sm, "v")
+    assert play.screen.text_log.input_buffer == "v"
+    press(play.sm, "escape")
+    with pytest.raises(ValueError):
+        press(play.sm, "v")
+
+
 def test_the_event_has_the_key_and_the_character(play, monkeypatch):
     sent = []
     monkeypatch.setattr(play.sm, "handle_event", sent.append)
