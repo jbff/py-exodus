@@ -143,19 +143,19 @@ def test_down_a_ladder_and_an_outside_goal_walks_out_first(play, sent, deep):
     assert not {SAYS[tile] for tile in FOUNTAIN_TILES & set(SAYS)} & set(spoken(play))
 
 
-def test_headway_reads_the_dungeon_clock(play, sent):
+def test_headway_counts_the_dungeon_turns(play, sent):
     """Something puts the party back before every key: the walk fails after
-    its headway of the dungeon's turns, though no move is counted there. A
+    its headway of turns. A
     fight on the way takes none of them."""
     for fight_at in (None, 10):
         screen = stand(play, (3, 3, 0))
         moves = play.party.moves
 
-        def back(n, screen=screen, fight_at=fight_at):
+        def back(n, screen=screen, fight_at=fight_at, moves=moves):
             if play.screen is not screen:
                 screen.state.rng.roll = 0  # the fight has begun
                 return
-            if screen.state.turns == fight_at:
+            if play.party.moves - moves == fight_at:
                 screen.state.rng.roll = 129
             screen.state.x, screen.state.y = 3, 3
 
@@ -163,7 +163,7 @@ def test_headway_reads_the_dungeon_clock(play, sent):
         order = hands._order
         end, keys = run(play, hands, back)
         assert end == Failed("no headway") and keys == ["up"] * NO_HEADWAY
-        assert screen.state.turns == NO_HEADWAY and play.party.moves == moves
+        assert play.party.moves == moves + NO_HEADWAY
         assert order.memory.get("fought", False) == (fight_at is not None)
         play.sm.pop_screen()
 
@@ -171,9 +171,10 @@ def test_headway_reads_the_dungeon_clock(play, sent):
 def test_a_fight_on_the_way_and_the_walk_goes_on(play, sent, deep):
     screen = stand(play, ENTRY[:3])
     light(play)  # in the dark the chest underfoot would not be seen
+    begun = play.party.moves - 1  # the torch's
 
     def fight(n):
-        screen.state.rng.roll = 129 if play.screen is screen and screen.state.turns == 6 else 0
+        screen.state.rng.roll = 129 if play.screen is screen and play.party.moves - begun == 6 else 0
 
     hands = sent(ROD)
     order = hands._order

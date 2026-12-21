@@ -54,7 +54,7 @@ def test_capitals_wrap_to_the_panel_width():
     log = TextLog(wrap_width=64)
     log.add_message(" ".join(OverworldScreen.ENGULF_LINES[0].split()))
     font = get_hud_font(size=TextLog.WRAP_FONT_SIZE)
-    assert TextLog.WRAP_PX == 260 and len(log.history) > 2
+    assert TextLog.WRAP_PX == 256 and len(log.history) > 2
     assert all(font.size(line)[0] <= TextLog.WRAP_PX for line in log.history)
 
 

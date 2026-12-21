@@ -11,7 +11,7 @@ from py_exodus.constants import (
     VIEWPORT_TILES,
     Transport,
 )
-from py_exodus.world.field_of_view import in_sight
+from py_exodus.world.field_of_view import in_sight, occupied_cells  # noqa: F401  (the old autoplay's notes read it here)
 from py_exodus.world import tile_effects
 from py_exodus.entities.party import objects_on
 

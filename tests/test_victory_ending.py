@@ -231,6 +231,7 @@ def test_each_card_flickers_its_panel_with_ten_hits(pygame_setup, asset_mgr):
     p = _party()
     audio = _Audio()
     sm, town = _castle(asset_mgr, p, audio, x=30, status=0)
+    audio.sfx.clear()  # the castle's own fireball may have struck on entry ($6DE2)
     _insert(town, 30, "l")
     scr = sm.current_screen
     assert isinstance(scr, FinalScreen) and scr.phase == "card" and not scr.victory

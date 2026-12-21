@@ -352,7 +352,7 @@ def _arrow(s: pygame.Surface, c: int, up: bool, x: int) -> None:
     pygame.draw.polygon(s, EGA_WHITE, pts)
 
 
-def _dungeon_piece_surface(piece: int, cell: int) -> pygame.Surface:
+def dungeon_piece_surface(piece: int, cell: int) -> pygame.Surface:
     """One map piece, ``cell`` px square, drawn once per size."""
     hit = _DNG_PIECES.get((piece, cell))
     if hit is not None:
@@ -416,7 +416,7 @@ def render_dungeon_gem_view(
             for mx in range(map_w):
                 piece = dungeon_piece(dmap.get_tile(mx, my, level))
                 surface.blit(
-                    _dungeon_piece_surface(piece, cell),
+                    dungeon_piece_surface(piece, cell),
                     (rect.x + mx * cell, rect.y + my * cell),
                 )
         _draw_frame(surface, rect, scale)

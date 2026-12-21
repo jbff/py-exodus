@@ -120,7 +120,7 @@ class Sight:
     seen: Mapping[tuple[int, int], str]
     craft: str  # "foot", "horse", "ship"
     members: tuple[Member, ...]
-    turn: int  # moves outside dungeons
+    turn: int  # the game's count of moves
     over: bool  # won, or everyone dead
     #: The heading a ship can't sail in, by the panel's wind: "north"; None:
     #: a calm, in which it sails nowhere.
@@ -133,7 +133,6 @@ class Sight:
     #: The level's plan while a gem shows it: every square, as ``seen``,
     #: with ``SOMETHING`` for all that is neither floor, wall, door nor ladder.
     plan: Mapping[tuple[int, int], str] = MappingProxyType({})
-    clock: int = 0  # turns taken in this visit, for a player who counts keys
     #: The two moons on the panel, Trammel and Felucca (0-7), as the game shows
     #: them: standing still off Sosaria. They fix the phase (world/moons).
     moons: tuple[int, int] = (0, 0)
@@ -217,7 +216,7 @@ def _below(screen: Any, question: str | None) -> dict[str, Any]:
     if screen.gem_view_active:
         squares = ((x, y, at.dmap.get_tile(x, y, at.z)) for y in range(at.dmap.height) for x in range(at.dmap.width))
         plan = {(x, y): _name(tile, dungeon_piece(tile) == PIECE_OTHER) for x, y, tile in squares}
-        return {"plan": MappingProxyType(plan), "clock": at.turns, "lit": at.is_torch_on}
+        return {"plan": MappingProxyType(plan), "lit": at.is_torch_on}
     asked = _ASKED.get(question)
     drawn = {} if asked or not at.is_torch_on else in_view(at.dmap, *here, at.z, at.dir)
     underfoot = asked or drawn.pop(here, None)
@@ -225,7 +224,6 @@ def _below(screen: Any, question: str | None) -> dict[str, Any]:
         "seen": {square: _name(tile) for square, tile in drawn.items()},
         "underfoot": underfoot and _name(underfoot),
         "lit": at.is_torch_on,
-        "clock": at.turns,
     }
 
 

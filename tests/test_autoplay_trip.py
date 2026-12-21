@@ -4,6 +4,7 @@ from __future__ import annotations
 from tests.kit_helpers import readied_party
 import ast
 import inspect
+import random
 from pathlib import Path
 
 import pygame
@@ -2049,15 +2050,86 @@ def _montor_east_armour(asset_mgr, monkeypatch, merchants):
     return sm, ts
 
 
-def test_shop_transacts_only_with_a_merchant_across_the_counter(pygame_setup, asset_mgr, monkeypatch):
+def _clear_lane(ts) -> list:
+    """Nobody on the shop floor in front of the counter; those taken off it."""
+    lane = [n for n in ts.game_map.npcs if 34 <= n.x <= 39 and 11 <= n.y <= 13]
+    for n in lane:
+        ts.game_map.npcs.remove(n)
+    return lane
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_shop_transacts_only_with_a_merchant_across_the_counter(
+    pygame_setup, asset_mgr, monkeypatch, seed
+):
     """User report (2026-11-23): Montor East's Ace Armour has two merchants
     who wander along their counter, and autoplay Transacted north across
     the fixed stand to nobody. It walks along the counter to the spot
-    facing a merchant first."""
+    facing a merchant first, and Transacts only when one is there."""
+    random.seed(seed)
     sm, ts = _montor_east_armour(asset_mgr, monkeypatch, [(37, 10), (38, 10)])
+    _clear_lane(ts)
     ctrl = AutoPlayController(enabled=True)
     assert ctrl._shop_spot(ts.game_map, (35, 12), (35, 12)) == (37, 12)
-    assert ctrl.step(sm) == pygame.K_RIGHT
+    for step in range(60):
+        merchants = {(n.x, n.y) for n in ts.game_map.npcs if n.tile_name == "merchant"}
+        x, y = ts.avatar_x, ts.avatar_y
+        key = ctrl.step(sm)
+        assert step > 0 or key == pygame.K_RIGHT
+        if key == pygame.K_t:
+            assert ctrl._talk_dir_key == pygame.K_UP and (x, y - 2) in merchants
+            return
+    pytest.fail("never reached a merchant")
+
+
+def test_shop_walks_around_someone_in_the_way(pygame_setup, asset_mgr, monkeypatch):
+    """A townsperson between the party and the spot facing the merchant:
+    autoplay steps around, and does not Transact across the empty stand."""
+    sm, ts = _montor_east_armour(asset_mgr, monkeypatch, [(37, 10), (38, 10)])
+    _clear_lane(ts)
+    walker = next(n for n in ts.game_map.npcs if n.tile_name != "merchant")
+    walker.x, walker.y = 36, 12
+    assert AutoPlayController(enabled=True).step(sm) == pygame.K_DOWN
+
+
+def test_shop_waits_while_someone_stands_before_the_merchant(pygame_setup, asset_mgr, monkeypatch):
+    """The one spot facing a merchant is taken: autoplay on the stand passes
+    the turn, and does not Transact across the empty counter (user
+    2026-12-21); once the merchant is across, it talks."""
+    sm, ts = _montor_east_armour(asset_mgr, monkeypatch, [(36, 10), (39, 10)])
+    _clear_lane(ts)
+    walker = next(n for n in ts.game_map.npcs if n.tile_name != "merchant")
+    walker.x, walker.y = 36, 12
+    ctrl = AutoPlayController(enabled=True)
+    assert ctrl.step(sm) == pygame.K_SPACE
+    for n, (x, y) in zip([n for n in ts.game_map.npcs if n.tile_name == "merchant" and n.y == 10 and n.x >= 33],
+                         [(35, 10), (39, 10)]):
+        n.x, n.y = x, y
+    assert ctrl.step(sm) == pygame.K_t
+
+
+def test_shop_stops_waiting_for_a_merchant_who_is_gone(pygame_setup, asset_mgr, monkeypatch):
+    """The wait is bounded: then it Transacts, and the errand's own count of
+    failed talks ends the visit (Grey's weapon shop with no keeper)."""
+    sm, ts = _montor_east_armour(asset_mgr, monkeypatch, [(37, 10), (38, 10)])
+    ts.game_map.npcs = [n for n in ts.game_map.npcs if n.tile_name != "merchant"]
+    _clear_lane(ts)
+    ctrl = AutoPlayController(enabled=True)
+    keys = [ctrl._shop_talk(sm, ts.game_map, 35, 12) for _ in range(ctrl._TOWN_WAIT_LIMIT + 2)]
+    assert keys == [pygame.K_SPACE] * ctrl._TOWN_WAIT_LIMIT + [pygame.K_t] * 2
+
+
+def test_discovery_deals_with_a_shopkeeper_over_the_counter_only(pygame_setup, asset_mgr):
+    """Britain's pub can be walked into behind its counter; a talk from
+    there buys nothing."""
+    from py_exodus.screens.town import TownScreen
+
+    ts = TownScreen(party=_make_party(level=3, gold=500), asset_mgr=asset_mgr, map_id=3)
+    gm = ts.game_map
+    keeper = next(n for n in gm.npcs if (n.x, n.y) == (17, 14))
+    spots = AutoPlayController._disc_spots(gm, keeper.x, keeper.y, shop=True)
+    assert spots and all(gm.get_tile(x + d.dx, y + d.dy).rule == "signs" for (x, y), d in spots.items())
+    assert len(AutoPlayController._disc_spots(gm, keeper.x, keeper.y)) > len(spots)
 
 
 def test_shop_transacts_at_once_when_the_merchant_is_across(pygame_setup, asset_mgr, monkeypatch):

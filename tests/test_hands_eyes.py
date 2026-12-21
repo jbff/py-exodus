@@ -542,14 +542,14 @@ def test_picture_in_a_dungeon_dark(play):
     below(play)
     s = look(play.sm)
     assert (s.place, s.map_id, s.level, s.facing, s.x, s.y) == ("dungeon", PERINIAN, 0, "east", 1, 1)
-    assert (s.lit, s.underfoot, dict(s.seen), s.figures, s.clock, dict(s.plan)) == (False, None, {}, (), 0, {})
+    assert (s.lit, s.underfoot, dict(s.seen), s.figures, s.turn, dict(s.plan)) == (False, None, {}, (), 0, {})
 
 
 def test_picture_in_a_dungeon_lit(play):
     below(play)
     light(play)
     s = look(play.sm)
-    assert (s.level, s.facing, s.x, s.y, s.lit, s.underfoot, s.clock) == (0, "east", 1, 1, True, "ladder_up", 1)
+    assert (s.level, s.facing, s.x, s.y, s.lit, s.underfoot, s.turn) == (0, "east", 1, 1, True, "ladder_up", 1)
     # East of the ladder: three squares to a wall, and the square on each
     # side of each. The writings at (2, 1) and (1, 2) look like bare floor.
     wall, floor = "wall", "nothing"
@@ -631,17 +631,16 @@ def test_the_gems_plan(play):
     assert not look(play.sm).plan
 
 
-def test_the_clock_counts_every_command_and_no_other_key(play):
+def test_a_dungeon_turn_is_every_command_and_no_other_key(play):
     below(play)
     press(play.sm, "left")  # north, to the wall
     press(play.sm, "up")  # refused
     press(play.sm, "d")  # no ladder down
-    assert look(play.sm).clock == 3
+    assert look(play.sm).turn == 3
     press(play.sm, "i")
-    assert look(play.sm).clock == 3  # the question is open
+    assert look(play.sm).turn == 3  # the question is open
     press(play.sm, "escape")
-    assert look(play.sm).clock == 4
-    assert look(play.sm).turn == play.party.moves == 0  # the game's own counter stands still
+    assert look(play.sm).turn == 4
 
 
 def lines_of(tile, map_id=PERINIAN, keys=("up",)):

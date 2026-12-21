@@ -63,6 +63,18 @@ class BaseScreen(ABC):
     def update(self, dt: float) -> None:
         """Advance time-dependent animations, timers, and game logic."""
 
+    def awaits_command(self) -> bool:
+        """The game waits for a key here: no question open and nothing playing
+        out. The message window then shows its prompt (under a gem's view or
+        the Ztats window too, which leave the window as it is)."""
+        return not (
+            self.is_finished
+            or self.text_log.is_waiting_for_input
+            or getattr(self, "cannon_fx_playing", False)
+            or getattr(getattr(self, "moongate_fx", None), "playing", False)
+            or getattr(getattr(self, "cast_flash", None), "holding", False)
+        )
+
     def render(self, surface: pygame.Surface) -> None:
         """Draw the screen contents onto the target display surface."""
 
@@ -213,6 +225,8 @@ class BaseScreen(ABC):
     ) -> None:
         """Render the sidebar StatsPanel with autoplay, auto-combat, location, and turn count."""
         from py_exodus.assets import MAP_ID_TO_LABEL
+        from py_exodus.autoplay.controller import AutoPlayController
+        from py_exodus.ui.minimap import Place
 
         autoplay_on = bool(getattr(self.manager, "autoplay_enabled", False))
         autocombat_on = (
@@ -237,6 +251,15 @@ class BaseScreen(ABC):
         map_id = getattr(src, "map_id", getattr(self.party, "map_id", 0))
         label = MAP_ID_TO_LABEL.get(map_id) or f"Map {map_id}"
         state = getattr(src, "state", None)
+        place = None  # where the party is, for the mini-map: a fight's is where it began
+        game_map = getattr(src, "game_map", None)
+        number = AutoPlayController._screen_map_id(src, self.party)
+        if state is not None and hasattr(state, "z"):
+            if state.dmap is not None:
+                place = Place(number, state.dmap, state.x, state.y, state.z)
+        elif game_map is not None:
+            place = Place(number, game_map, getattr(src, "avatar_x", self.party.x),
+                          getattr(src, "avatar_y", self.party.y))
         if state is not None and hasattr(state, "z"):
             location_text = f"{label} L{state.z + 1} ({state.x},{state.y})"
         elif hasattr(src, "avatar_x"):
@@ -258,6 +281,7 @@ class BaseScreen(ABC):
             # (Ambrosia's goal is the Cards, not Sosaria's level-ups).
             goal_map_id=getattr(getattr(src, "game_map", None), "id", None) or map_id,
             manager=self.manager,
+            place=place,
             # Only combat has a member whose turn it is (user 2026-12-09).
             show_active=bool(getattr(self, "shows_active_member", False)),
         )
@@ -285,6 +309,7 @@ class BaseScreen(ABC):
             asset_mgr,
             _equipment_display_names(asset_mgr),
             map_type=MapType(self.spell_map_type) if self.spell_map_type else None,
+            only_held=not getattr(self.manager, "quest_tracker", True),
         )
 
     def _panel_sky(self, src: Any) -> dict | None:

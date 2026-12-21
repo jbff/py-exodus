@@ -961,10 +961,6 @@ class DungeonState:
         # on a standing fixture; the screen runs it once the command's own
         # prompts are done (``take_fixture``).
         self.fixture_due: bool = False
-        #: Turns taken in this visit: every command, a refused one too. A
-        #: reading aid for autoplay's eyes (the party's move counter stands
-        #: still below ground): no rule reads it.
-        self.turns: int = 0
 
     # --- Torch counter (GBC torchtime; user-directed 2026-11-14 deviation) ---
 
@@ -1320,7 +1316,10 @@ class DungeonState:
     def _tick_turn(self, roll_encounter: bool = True) -> DungeonEvent | None:
         """Run the per-move turn tick.
 
-        The move counter does not tick in a dungeon. After the party upkeep this runs
+        The turn is counted, once a command (user ruling 2026-12-21): the
+        C64's dungeon routine opens with its move counter ($8DCD: JSR
+        $CA06). LairWare counts none here, and the C64 counts twice the
+        commands that come by way of $6D38. After the party upkeep this runs
         LairWare's encounter roll (``_encounter_roll``, UltimaDngn.c:196-209)
         and returns its COMBAT event, else None; ``roll_encounter=False``
         skips it on the pass that sprang a pit or gremlins.
@@ -1338,16 +1337,16 @@ class DungeonState:
         LairWare dungeonmech (UltimaDngn.c:183-193) runs AgeChars after
         every dungeon command; with Party[3] = 1 it acts on every 4th call
         (``Party.age_chars(sosaria=False)``: food, starving, poison, healing,
-        mana; ledger D-01). No move is counted and the moons stand still
+        mana; ledger D-01). The moons stand still
         (MoonGateUpdate is Sosaria only). Stopped time does not count down
         here: LW reads gTimeNegate only in FinishAll and in combat, neither
         of which a dungeon step runs. A wipe lands in the catch below and
         routes through the screen's post-move ``check_party_death()``.
         """
-        self.turns += 1
         if self.torchtime > 0:
             self.torchtime -= 1
         if self.party is not None:
+            self.party.moves += 1
             # AgeChars precedes the encounter roll (UltimaDngn.c:188-196).
             try:
                 self.party.age_chars(sosaria=False)

@@ -1,8 +1,11 @@
 """Party Stats Panel and Character Inspection Sidebar for Ultima III HUD."""
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pygame
 
+from py_exodus.ui import layout
 from py_exodus.constants import ArmorType, WeaponType
 from py_exodus.entities.party import Party
 from py_exodus.ui.text_log import (
@@ -16,6 +19,9 @@ from py_exodus.ui.text_log import (
     EGA_YELLOW,
     get_hud_font,
 )
+
+if TYPE_CHECKING:
+    from py_exodus.ui.minimap import Place
 
 
 # Mark and card row pairs in zstats order:
@@ -187,10 +193,12 @@ class StatsPanel:
         one_goal: bool = False,
         manager: object | None = None,
         show_active: bool = False,
+        place: Place | None = None,
     ) -> None:
         """Render party status sidebar to surface. ``sky`` (wind, moons,
         stopped time) adds the sky row where the screen shows one; ``subgoal`` is
-        autoplay's (autoplay.subgoal.Subgoal), shown while it is on."""
+        autoplay's (autoplay.subgoal.Subgoal), shown while it is on;
+        ``place`` is where the party is, for the mini-map (None: no map)."""
         w, h = surface.get_width(), surface.get_height()
 
         # Compute sidebar target rect (right portion of screen)
@@ -205,7 +213,11 @@ class StatsPanel:
 
         # Fill background
         surface.fill(EGA_BLACK, target_rect)
-        if draw_border:
+        panes = (
+            layout.panes(target_rect.right, target_rect.bottom)
+            if target_rect.topleft == (layout.MAP_PANE, 0) else None
+        )
+        if draw_border and panes is None:
             pygame.draw.rect(surface, EGA_DARK_GRAY, target_rect, width=1)
 
         # Dynamic font sizing based on target width
@@ -253,6 +265,7 @@ class StatsPanel:
         )
         if is_large and member_inspect_index is None:
             from py_exodus.autoplay.planner import goal_for
+            from py_exodus.ui.minimap import render_minimap
             from py_exodus.ui.party_panel import PartyPanel, shrink_fit
 
             # The goal shows either way: autoplay's, or the one it would
@@ -263,6 +276,20 @@ class StatsPanel:
             if goal is None and party.members:
                 goal = goal_for(manager, party, goal_map_id).value
             panel = PartyPanel(_equipment_display_names(self.asset_mgr), self.font)
+            if panes is not None:
+                surface.fill(EGA_BLACK, (0, layout.MAP_PANE, layout.MAP_PANE, target_rect.bottom - layout.MAP_PANE))
+                bottom = panel.render_panes(
+                    surface, party, panes, autoplay=autoplay, auto_combat=auto_combat,
+                    step_interval=step_interval, location_text=location_text, goal=goal,
+                    sky=sky, subgoal=subgoal if autoplay else None,
+                    one_goal=bool(one_goal and autoplay), show_active=show_active,
+                    mode=autoplay_mode_name(manager) if autoplay else None,
+                    tracker=getattr(manager, "quest_tracker", True), spare_row=bool(self._cheats()),
+                )
+                if place is not None and self.asset_mgr is not None:
+                    render_minimap(surface, panes.minimap, self.asset_mgr, party, place)
+                self._render_debug(surface, f_text, panes.strip.x + 7, bottom, panes.strip, is_large)
+                return
             while True:
                 curr_y = panel.render(
                     surface, party, target_rect, autoplay=autoplay, auto_combat=auto_combat,
@@ -413,15 +440,20 @@ class StatsPanel:
                 self._render_debug(surface, f_text, x_left, curr_y, target_rect, is_large)
 
     @staticmethod
-    def _render_debug(surface, f_text, x_left, curr_y, target_rect, is_large) -> None:
-        """The DEBUG tag and the active cheat flags, when any are on."""
+    def _cheats() -> list[tuple[int, str]]:
+        """The debug cheats that are on: (number, name)."""
         from py_exodus import debug as _dbg
 
-        active_cheats = [
+        return [
             (idx + 1, label.replace(" ", ""))
             for idx, (label, _, attr) in enumerate(_dbg._MENU_ITEMS)
             if getattr(_dbg.CHEATS, attr, False)
         ]
+
+    @staticmethod
+    def _render_debug(surface, f_text, x_left, curr_y, target_rect, is_large) -> None:
+        """The DEBUG tag and the active cheat flags, when any are on."""
+        active_cheats = StatsPanel._cheats()
         if not active_cheats:
             return
         if curr_y + f_text.get_linesize() > target_rect.bottom:

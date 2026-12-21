@@ -83,7 +83,6 @@
 | What a strange wind costs a route: turns, once for each stretch of wind entered (8) | `hands/below.WIND` | hands/below |
 | The level K leaves a dungeon's top level for: Sosaria | `hands/below.ABOVE` | hands/below (the way out as a goal), hands/go |
 | The dungeon keys that step and those that take a ladder | `hands/levels.STEP_KEYS`, `LADDER_KEYS` | hands/levels (which square a refusal was about), hands/below (the route's steps) |
-| The turns taken in a dungeon visit (the dungeon clock): no rule of the game reads it; the hands' headway below ground does | `world/dungeon.DungeonState` (turns) | hands/eyes (Sight.clock), hands/go (the headway) |
 | Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), quest/fill (the castle, Dawn, Yew, the Time Lord's dungeon), scripts/costs_recordings |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | quest/fill (the "ground" spots every game's book begins with, one a circuit at its first waypoint, and so the planner, which picks one), hands/field_jobs (the hunt walks the one its spot names), examples/monster_heat (its table) |
@@ -167,6 +166,10 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
+| 2, 8 | `ui/minimap.CELL`, `DUNGEON_CELL` | pixels a square of the mini-map | a chest's trap odds; what a wind counts for on a route |
+| - | `ui/minimap.HERE` | the colour of the party on the mini-map | the planner's length of a way to where it stands |
+| - | `ui/text_log.STEPS` | the commands the log counts as steps | the tree's |
+| - | `tests/test_ui_layout.SIZE` | a window, in pixels | Sosaria's size |
 | 8 | `constants.MOON_FACES` | faces of each moon, and moongates | what a wind counts for on a route |
 | 4 | `world/moons.TURNS_PER_PHASE` | turns a moon keeps its phase | members in a party; the turns of eating off Sosaria |
 | 3 | `world/shots.CANNON_RANGE` | squares the party's own shot flies | how far a pirate's or dragon's does |

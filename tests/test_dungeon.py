@@ -1280,7 +1280,7 @@ def test_wind_trap_sets_torchtime_to_0(empty_dmap, test_party):
 
 # --- Dungeon meal cadence: LairWare dungeonmech (UltimaDngn.c:183-189)
 # runs AgeChars after every dungeon command; with Party[3] = 1 it acts every
-# 4th call (ledger D-01, user ruling 2026-11-25). No move is counted.
+# 4th call (ledger D-01, user ruling 2026-11-25).
 
 
 class TestDungeonMealCadence:
@@ -1311,9 +1311,10 @@ class TestDungeonMealCadence:
         state._tick_turn()  # call 41 = tick 11: the next ration
         assert (m.food, m.food_tenths) == (148, 9)
 
-    def test_dungeon_tick_does_not_increment_party_moves(self, state):
+    def test_dungeon_tick_counts_one_turn(self, state):
+        """C64 $8DCD (user ruling 2026-12-21): one turn a command."""
         state._tick_turn()
-        assert state.party.moves == 0
+        assert state.party.moves == 1
 
 
     def test_starvation_crossing_wipes_party_through_dungeon_tick(
@@ -1531,20 +1532,6 @@ def test_drawn_as_is_what_the_view_draws():
     for tile in (DungeonTile.LADDER_UP, DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN, DungeonTile.CHEST):
         assert drawn_as(tile) == drawn_as(tile, underfoot=True) == tile
     assert drawn_as(DungeonTile.MARK_KINGS, underfoot=True) == DungeonTile.NOTHING
-
-
-def test_the_turn_clock_counts_every_command_and_no_rule_reads_it(empty_dmap, test_party):
-    """A reading aid: it goes up with every turn taken, a refused one too,
-    and the same dice give the same game whatever it holds."""
-    def play(start):
-        state = DungeonState(empty_dmap, 2, 2, 0, Direction.NORTH, party=test_party, rng=random.Random(3))
-        state.turns = start
-        events = [state.move_forward(), state.turn_left(), state.klimb_up(), state.move_backward()]
-        return state, [(e.type, e.message, e.x, e.y) for e in events]
-
-    first, events = play(0)
-    assert first.turns == 4
-    assert play(1000)[1] == events
 
 
 def test_a_seeded_game_rolls_the_same_dice_below_ground():

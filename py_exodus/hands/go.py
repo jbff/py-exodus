@@ -79,8 +79,8 @@ class Go:
     In a dungeon a goal is a square and a level (below.Goal), and the way
     out is a goal one level above the top. There the route is of places
     (square, level and facing), a key each; nobody stands in the way, so it
-    never waits; and its headway is read on the dungeon's clock, which a
-    fight does not move. It never lights a torch: it walks as well in the
+    never waits; and a fight takes nothing from its headway: no turn counts
+    in one. It never lights a torch: it walks as well in the
     dark. A goal there that is another than the route led to is a new walk."""
 
     def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
@@ -194,7 +194,7 @@ class Go:
             if not found:
                 return Failed("no way")
             self._route = found.squares
-        if not self._headway(sight.clock):
+        if not self._headway(sight.turn):
             return Failed("no headway")
         return Press(below.key(levels, self._map_id, here, self._route[0], self.depth))
 

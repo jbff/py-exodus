@@ -31,6 +31,7 @@ from py_exodus.screens.final import (
 )
 from py_exodus.screens.vendor_dialog import start_vendor_dialog
 from py_exodus import special_commands
+from py_exodus.ui.layout import log_rect
 from py_exodus.ui.renderer import WorldRenderer, can_move_to
 from py_exodus.ui.cast_flash import CastFlash
 from py_exodus.ui.invert import invert
@@ -334,6 +335,7 @@ class TownScreen(BaseScreen):
         # direction/command answers).
         if self.text_log.handle_scroll_key(event.key):
             return
+        self.text_log.begin_command()
 
         # Movement: Arrow keys and Keypad ONLY (no WASD)
         # LairWare main loop (UltimaMain.c:1057-1059): ``LetterCommand();
@@ -496,6 +498,7 @@ class TownScreen(BaseScreen):
     def _try_move(self, direction: Direction) -> None:
         if self.game_map is None:
             return
+        self.text_log.add_message(direction.name.title())  # C64 $5104-$5180
 
         nx = self.avatar_x + direction.dx
         ny = self.avatar_y + direction.dy
@@ -936,7 +939,8 @@ class TownScreen(BaseScreen):
         # behind its sign. There is no counter widening and no unconditional
         # second-step fallback.
         adj_tile = self.game_map.get_tile(tx, ty)
-        if adj_tile is not None and getattr(adj_tile, "rule", "") == "signs":
+        counter = adj_tile is not None and getattr(adj_tile, "rule", "") == "signs"
+        if counter:
             tx += direction.dx
             ty += direction.dy
 
@@ -960,8 +964,9 @@ class TownScreen(BaseScreen):
             self._interact_lord_british(speaker)
             return
 
-        # Check Vendor
-        vendor = self._find_vendor_at(npc)
+        # A shop sells over its counter only (C64 $66AF-$66D3; Transact,
+        # UltimaMain.c:2310-2324): next to its keeper, talk is all there is.
+        vendor = self._find_vendor_at(npc) if counter else None
         if vendor is not None:
             self._start_vendor_shopping(vendor, buyer=speaker)
             return
@@ -1504,8 +1509,9 @@ class TownScreen(BaseScreen):
             # Bottom HUD Text Log at native resolution
             self.text_log.render(
                 surface,
-                rect=pygame.Rect(0, v_size, v_size, h - v_size),
+                rect=log_rect(w, h, v_size),
                 draw_border=True,
+                ready=self.awaits_command(),
             )
         else:
             if self.world_renderer is not None and self.game_map is not None:

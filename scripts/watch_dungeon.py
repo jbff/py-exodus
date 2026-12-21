@@ -133,6 +133,7 @@ class Game:
         self.hands = Hands(self.chart)
         self.dice, self._chance = Dice(day.seed), random.Random(day.seed)
         self._turn = -1  # the dungeon turn the last throw was decided at
+        self._visit, self._entered = None, 0  # the dungeon being visited, and the turn it was entered
         self.dmap: Any = None  # the game's map of the dungeon last seen
         self.sights: list[Sight] = []  # the picture before each key of ``run``
         self.ends: list[Done | Failed] = []  # of each order ``run`` gave
@@ -237,9 +238,12 @@ class Game:
             return
         state, self.dmap = screen.state, screen.dungeon_map
         state.rng = self.dice
-        if state.turns != self._turn:
-            self._turn = state.turns
-            once = fights == ONCE and state.turns >= SOME_TURNS and not order.memory.get("fought")
+        turn = screen.party.moves
+        if state is not self._visit:  # a new visit
+            self._visit, self._entered = state, turn
+        if turn != self._turn:
+            self._turn = turn
+            once = fights == ONCE and turn - self._entered >= SOME_TURNS and not order.memory.get("fought")
             self.dice.throw = once or (fights == THROWN and not self._chance.randrange(RATE))
         state.random_encounters_enabled = fights in (REAL, THROWN) or self.dice.throw
 

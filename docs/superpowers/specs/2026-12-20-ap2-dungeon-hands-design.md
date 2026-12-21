@@ -130,7 +130,7 @@ One picture before every key, as everywhere. In a dungeon it holds:
 | Figures | None, ever: no monster walks a dungeon in this game | Fact |
 | The party | As today, and each member's Marks, as Ztats shows them | Fact |
 
-**The clock.** `Sight.turn` is the game's move counter, which does not move below
+**The clock** (gone since 2026-12-21: the game counts its dungeon turns, and `Sight.turn` is the one clock). `Sight.turn` is the game's move counter, which does not move below
 ground. Go's headway needs a clock. Proposed: a reading aid in the game, a number
 `DungeonState` adds one to at each turn it takes; no rule reads it (the hands' design,
 section 6, allows such aids). It is the clock of the one headway, not a count of tries.

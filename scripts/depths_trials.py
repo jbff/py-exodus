@@ -134,12 +134,12 @@ def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, di
     slot, had, held = MARK_SLOTS.index(rod.mark), False, sum(m.torches for m in party.members)
     hp, ill, said, fight, last = _hp(party), _ill(party), 0, None, None
     was = ap2_records._party(party)
-    total = turns = 0  # the keys; the dungeon turns of the visits before
+    total = turns = 0  # the keys; the dungeon turns of the visits before, less the party's as this one began
     while total < MOST_KEYS:
         screen = next((s for s in reversed(sm.screen_stack) if isinstance(s, DungeonScreen)), None)
         if screen is not None and screen is not last:
             trip.visits += last is not None
-            last, screen.state.rng, turns = screen, roll, trip.turns
+            last, screen.state.rng, turns = screen, roll, trip.turns - party.moves
         answer = player.step(sm)
         sm.update(watch_hands.FRAME)
         deaths.look(sm)
@@ -168,7 +168,7 @@ def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, di
                 trip.beyond += c.keys
         said = len(player.choices)
         if screen is not None:
-            trip.turns = turns + screen.state.turns
+            trip.turns = turns + party.moves
         if living and all(m.marks[slot] for m in living) and not had:
             had, trip.keys_in = True, trip.keys
         if isinstance(answer, Failed) and answer.why == "over" or not living:

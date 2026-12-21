@@ -54,14 +54,14 @@ def outside(play, chart):
 
 
 def quiet(play, fights=()):
-    """Before each look: the dungeon's dice start a fight at these turns of its clock, and no other."""
+    """Before each look: the dungeon's dice start a fight at these turns of the party's, and no other."""
 
     def before(n):
         screen = play.screen
         if isinstance(screen, DungeonScreen):
             if not isinstance(screen.state.rng, Dice):
                 screen.state.rng = Dice()
-            screen.state.rng.roll = 129 if screen.state.turns in fights else 0
+            screen.state.rng.roll = 129 if play.party.moves in fights else 0
 
     return before
 

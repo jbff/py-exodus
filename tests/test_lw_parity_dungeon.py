@@ -611,8 +611,8 @@ def test_dungeonmech_agechars_every_fourth_command():
             ShowChars(false);
 
     With Party[3] = 1 AgeChars acts on every 4th call (UltimaMisc.c:1405-1410):
-    poison, food, mana and healing tick every 4th dungeon command. No move is
-    counted and the moons stand still (MoonGateUpdate, UltimaMisc.c:1490-1493).
+    poison, food, mana and healing tick every 4th dungeon command. Each counts
+    a turn (C64 $8DCD, user ruling 2026-12-21) and the moons stand still (MoonGateUpdate, UltimaMisc.c:1490-1493).
     """
     sick = Character("Sick", "M", Race.HUMAN, Profession.FIGHTER, hp=300, max_hp=300,
                      status=Status.POISONED)
@@ -622,7 +622,7 @@ def test_dungeonmech_agechars_every_fourth_command():
     for _ in range(8):
         state._tick_turn(roll_encounter=False)
     assert sick.hp == 298
-    assert party.moves == 0 and party.moon_phase == phase
+    assert party.moves == 8 and party.moon_phase == phase
 
 
 # --- D-13: the trap (user ruling 2026-11-25) --------------------------------
