@@ -11,7 +11,7 @@ from py_exodus.quest import fill, sim
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
-from py_exodus.quest.tree import Ask, Tree
+from py_exodus.quest.tree import Ask, Tree, Way
 from py_exodus.quest.tree import load as load_tree
 from py_exodus.quest.view import CARDS, EXOTIC_KINDS, Member, Spot, View
 from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
@@ -78,7 +78,7 @@ def member(**kw) -> Member:
 
 def view(*, levels=None, dead=(), food=None, hp=None, mp=None, max_mp=None, **kw) -> View:
     """Four living, unpoisoned members at level 1 with 150 HP, no MP and 150
-    food; ``levels``, ``food``, ``hp``, ``mp``, ``max_mp`` are per member,
+    food, with nobody who could ever learn a cure; ``levels``, ``food``, ``hp``, ``mp``, ``max_mp`` are per member,
     ``dead`` is member indexes, and other keywords go to View."""
     def pick(seq, i, default):
         return default if seq is None else seq[i]
@@ -95,6 +95,7 @@ def view(*, levels=None, dead=(), food=None, hp=None, mp=None, max_mp=None, **kw
         for i in range(4)
     )
     kw.setdefault("at", Spot(0, 42, 20))
+    kw.setdefault("done", frozenset({"cure_learnt"}))
     return View(members=members, **kw)
 
 
@@ -104,11 +105,11 @@ def everyone(v: View, **kw) -> View:
 
 
 def capturing(tree: Tree) -> Tree:
-    """The tree with the ways to capture a ship, and to a healer by one,
-    opened, and no other way to a ship: ways with no place of their own."""
-    opened = ("capture", "capture_hurt", "pay_raise_sail", "pay_recall_sail")
-    ways = {**tree.ways, **{w: replace(tree.ways[w], near=None) for w in opened}}
-    return replace(tree, ways=ways, needs={**tree.needs, "ship": replace(tree.needs["ship"], ways=("capture",))})
+    """The tree with a made-up way to a ship and no other: a way with no
+    place of its own, which the tree itself has none of that a test can use."""
+    capture = Way("capture", "Capturing a ship", does="capture", cost="dig", pack=(Ask("alive"),), yields=("ship",))
+    ship = replace(tree.needs["ship"], ways=("capture",))
+    return replace(tree, ways={**tree.ways, "capture": capture}, needs={**tree.needs, "ship": ship})
 
 
 def discovery_book() -> Book:
@@ -129,8 +130,8 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     it stands where the errand was, what was paid is gone and what the way
     yields is had. What is sold by the piece is bought up to the errand's
     ``amount`` as counted at the counter, as far as the gold goes. A trip
-    for stats buys what the gold allows and visits two shrines, those not
-    yet visited first, whose Cards it brings back; a trip for Cards brings
+    for stats buys what the gold allows and visits one shrine, one not
+    yet visited first, whose Card it brings back; a trip for Cards brings
     all that are missing. A hunt for a ship finds one."""
     way = tree.ways[e.way]
     v = replace(v, at=e.spot or v.at)
@@ -162,7 +163,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     if "stats" in way.yields:
         given = sim.points_given([m.stats_short for m in v.members], v.gold // sim.POINT)
         members = [replace(m, stats_short=m.stats_short - n) for m, n in zip(v.members, given)]
-        found = [card for card in CARDS if card not in v.cards][: sim.SHRINES_A_TRIP]
+        found = [card for card in CARDS if card not in v.cards][:1]
         return replace(v, members=tuple(members), gold=v.gold - sum(given) * sim.POINT, cards=v.cards | set(found))
     if "alive" in way.yields:
         food = sim.shared_out([m.food for m in v.members], list(range(len(v.members))))  # just before

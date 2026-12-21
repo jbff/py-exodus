@@ -41,7 +41,6 @@
 | Whether the party is in a town or a castle: off Sosaria and Ambrosia, and not below ground | quest/view's measure "in_town" | the tree's need indoors (rest_town, rest_heal_town) |
 | The most steps a fountain is walked to | quest_tree.json "fountain_near" | the tree's ways fountain and cure_fountain (near) |
 | The share gain: the food an equal share must bring the hungriest for the food to be uneven | quest_tree.json "share_gain" | the tree's bars (uneven_food, shared), read by quest/view's measures |
-| The food each a trip to Ambrosia wants | quest_tree.json "ambrosia_food" | the tree's bars (ambrosia_cards, ambrosia_stats) |
 | Food for a full party at the starving line | `quest/tree.load`: the bar "starving_all", starving × MAX_PARTY_MEMBERS | the tree's rations need |
 | Members in a party | `constants.MAX_PARTY_MEMBERS` | entities/party, quest/tree, quest/sim, scripts/costs_figures (HEALED: a fountain heals every member) |
 | A spell's magic, and who may cast it with what magic | `constants.Spell` (cost, castable_with) | quest/tree (bars sanctu, alcort, surmandum, appar_unem, two_heals), quest/from_game (can_heal and the like), quest/sim, scripts/costs_figures (cast_heal); the hands through hands/field_jobs `Prayer` (castable_by: the letters a member's class may cast, which hands/eyes reads from Spell.can_cast) |
@@ -62,6 +61,7 @@
 | The most of each stat a race may have | `constants.Race` (max_str, max_dex, max_int, max_wis); by the stat's name: `constants.RACE_CAPS` | world/shrine, entities/stat_targets |
 | Gold for one point at a shrine | `world/shrine.POINT` | world/shrine, quest/sim |
 | The stats autoplay buys at shrines | `entities/stat_targets.MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | autoplay/policy, entities/stat_targets |
+| Whether the cure is still to be learnt: nobody has ALCORT's magic, and somebody will once their stats are bought | `entities/stat_targets.cure_to_come` | quest/from_game (`View.done`, "cure_learnt": the tree's need of that name) |
 | Who buys which stat, how far, how much they are short, and the order the shrines are visited in | `entities/stat_targets.targets`, `stats_short`, `BUYING_ORDER` | quest/from_game, quest/sim, hands/eyes, hands/ambrosia_jobs |
 | How far a yell carries the party past the Great Earth Serpent | `constants.EVOCARE_ROWS` | screens/overworld, screens/town, hands/chart (`yells`), scripts/watch_castle |
 | The Castle's machine: the Cards' order, their panels and letters | `screens/final.CARD_PANELS`, `PANEL_Y`, `CARD_LETTER_TO_NAME` | screens/final, hands/castle_jobs |
@@ -129,7 +129,7 @@
 | Ambrosia's shrines, where each card is searched for, by the order a Character holds the cards | `special_commands.CARD_SQUARES`; the order: `entities/character.CARD_SLOTS` | do_search, quest/fill (the shrines), quest/from_game (the cards a party holds) |
 | Where the Exotics are dug up | `special_commands.DIGS`; which is whose, by `quest/view.EXOTIC_KINDS`: `quest/book.DIG_SITES` | do_dig, quest/book (the kinds of spot), quest/fill, quest/sim |
 | How often a hunt leaves a ship | scripts/costs_ships.py (`TURNS`, `BOARDED`: 48 real games) | quest_costs.json, the outcomes' column "ship" (`quest_costs.py --below` puts it in); quest/planner (the need "ship" is counted by it), quest/sim (`_hunt`) |
-| A way closed on purpose, whatever the party has | `quest/tree.NOWHERE` ("nowhere" as the tree's near) | quest_tree.json (the captures and the passage to a healer by ship), player/orders |
+| A way closed on purpose, whatever the party has | `quest/tree.NOWHERE` (as a way's near) | player/orders (the ways the hands have no job for) |
 | The square of Yew the prayer is answered on (the Circle of Light) | `special_commands.PRAY_SQUARE` | do_pray, quest/fill (the circle) |
 | Where the whirlpool starts | `world/whirlpool.Whirlpool` (x, y) | the game, quest/fill (the whirlpool), and through it scripts/quest_costs (Ambrosia's gate) |
 | The loop the hands sail to find the whirlpool: eight waypoints on the west edge (x = 2) and the south edge (y = 62) | `world/grounds.WHIRLPOOL_LOOP` (not one of the hunting circuits) | hands/sea_jobs (`to_the_whirlpool`, which walks it by field_jobs `leg_of`, as the hunt walks its circuit) |
@@ -169,7 +169,6 @@ These equal a listed value's number or name by chance. Each means something else
 | 1 | `audio.SONG_SOSARIA`, `hangwatch._REARM_EVERY`, `screens/final.FADE_OUT_TICKS`, `ui/gem_view.PIECE_SECRET_DOOR`, `scripts/watch_hands.CASTLE`, `tests/test_discovery_prisoners.LB_CASTLE`, `tests/test_one_place.YES` | a song; seconds; ticks; a gem view piece; a map's id (twice); a bar that is a yes | the steps a hit point counts for on a route |
 | 8 | `audio.SONG_LORD_BRITISH`, `screens/quickref._SPELL_ROWS`, `title_dissolve.STRIP`, `world/realtime.WIND_CTR_RESET`, `tests/test_hands_go.A_FEW`, `tests/test_sight.MOUNTAINS` | a song; rows; a strip of the title's dissolve; the clock of Sosaria's wind; a few turns; a tile | a strange wind's cost on a route |
 | 2 | `hands/order.TRIES` | tries at what the game may refuse silently | a chest's trap odds |
-| 2 | `quest/sim.SHRINES_A_TRIP` | shrines a trip for stats visits | a chest's trap odds |
 | 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |
 | 60 | `title_dissolve.ROW_HEAD` | cycles each row of the title's dissolve costs before and after its strips | the second stat target's dexterity |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |

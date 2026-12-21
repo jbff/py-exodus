@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import SOSARIA
 from py_exodus.entities import risk
 from py_exodus.hands import sea
 from py_exodus.hands.chart import Chart
@@ -23,7 +24,7 @@ def view(
     over: Callable[[Spot | None], int | None] = View.over, isle: bool = False,
 ) -> View:  # fmt: skip
     """Where the party is comes from the picture; the rest from the party.
-    The signals: ``chest``, a chest lying on Sosaria in sight with a way to
+    The signals: ``chest``, a chest lying out of doors in sight with a way to
     it, or seen under the party below ground (field_jobs.to_a_chest);
     ``in_reach``, the party's square within a shot's reach (fire.py), where
     no turn is passed; ``at_gate``, the party on Sosaria where a town or a
@@ -43,7 +44,7 @@ def view(
     route = to_a_chest(sight, chart) if (surface or dungeon) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
     windy = dungeon and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
-    gate = chart.leads_to(sight.x, sight.y) if surface and chart is not None else None
+    gate = chart.leads_to(sight.x, sight.y) if sight.map_id == SOSARIA and chart is not None else None
     town = gate is not None and gate not in (*DUNGEONS, MAP_NAME_TO_ID["EXODUS"])
     chest, in_reach_, _shut_in, dark, at_gate, on_isle = SIGNALS
     said = {on_isle: isle, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town}

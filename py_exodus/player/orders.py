@@ -13,13 +13,10 @@ from py_exodus.quest.tree import NOWHERE, Tree, Way
 
 #: What the hands can't do yet, by ``does``: every routine the tree names
 #: that has no job among the hands' (hands/jobs.py). Later stages build each.
-#: Ways that do these are closed to the planner. Ambrosia's stay so until the
-#: hands find the whirlpool: their job is only the visit.
-CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys() | {"ambrosia"}
+#: Ways that do these are closed to the planner.
+CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys()
 # Nothing sets the signal shut_in in a real game yet (player/view.py): its
 # ways are closed.
-# The ways to capture a ship, and to a healer by one, are closed in the tree
-# itself, for the paper game too (its "nowhere").
 
 
 def order_for(errand: Errand, way: Way, tree: Tree) -> Order:

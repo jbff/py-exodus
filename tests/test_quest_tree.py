@@ -62,6 +62,7 @@ def test_the_quest_goes_in_this_order(t):
         Ask("exotic:armour"),
         Ask("level", MARK_LEVEL, "all_but_one"),
         Ask("mark:kings"),
+        Ask("cure_learnt"),
         Ask("mark:fire"),
         Ask("mark:force"),
         Ask("mark:snake"),
@@ -73,7 +74,7 @@ def test_the_quest_goes_in_this_order(t):
         Ask("card:death"),
         Ask("at_castle"),
     )
-    assert t.ways["enter_castle"].pack == (Ask("hp"), Ask("mp_pct"))
+    assert t.ways["enter_castle"].pack == ()  # a party in the Castle is never sent out of it for something
 
 
 T = tree.load()
@@ -92,9 +93,9 @@ TOUCH_PACK = (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), 
 AMBROSIA = (
     ("ambrosia", "whirlpool", "shrines", "search"),
     (Ask("mark:kings"), Ask("max_hp"), Ask("ship")),
-    (ALIVE, Ask("keys"), Ask("food", T.ambrosia_food, "living")),
+    (ALIVE, Ask("keys"), Ask("hp", T.fit, "living"), TRIP_FOOD),
 )
-FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", T.ambrosia_food, "living")))
+FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.fit, "living"), TRIP_FOOD))
 
 
 @pytest.mark.parametrize(
@@ -112,7 +113,6 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
         ("ambrosia_stats", FOR_STATS),
         ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
         ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
-        ("capture", ((), (LEVEL_5,), (ALIVE,))),
         ("see_lord_british", ((), (Ask("experience"),), ())),
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
         ("talk", ((), (), ())),
@@ -134,16 +134,17 @@ def test_setting_out_wants_everything(t):
     assert w.knows == ("snake", "invoke", "evocare", "insert", "card_order") and w.yields == ("at_castle",)
     quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("kitted", "risen", "armed", "armoured", "outfitted:weapons", "outfitted:armour", "at_castle") and a != LEVEL_5]
     assert list(w.needs) == quest + [Ask("ship")]
-    assert w.pack == (ALIVE, Ask("food", w.pack[1].at_least, "living")) and w.pack[1].at_least > t.fed
+    food = w.pack[-1]
+    assert w.pack == (ALIVE, Ask("hp"), Ask("mp_pct"), Ask("food", food.at_least, "living")) and food.at_least > t.fed
 
 
 def test_the_cards_come_with_the_stats(t):
     """The trip for Cards alone is for those the stats trips left behind."""
     cards = tuple(f"card:{c}" for c in CARDS)
-    assert t.ways["ambrosia_stats"].yields == ("stats", *cards)
+    assert t.ways["ambrosia_stats"].yields == ("cure_learnt", "stats", *cards)
     assert t.ways["ambrosia_cards"].yields == cards
     assert {t.needs[c].ways for c in cards} == {("ambrosia_cards",)}
-    assert t.needs["stats"].ways == ("ambrosia_stats",)
+    assert t.needs["stats"].ways == t.needs["cure_learnt"].ways == ("ambrosia_stats",)
 
 
 def test_near_death_a_hunt_or_a_sale_has_its_price(t):
@@ -200,7 +201,7 @@ def test_whoever_can_cure_can_heal_for_less():
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
     for w in (
         "raid", "raid_short", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig_weapon", "dig_armour", "ambrosia_cards",
-        "ambrosia_stats", "explore_dungeon", "explore_depths", "explore_sea", "set_out", "capture", "dawn_wizard",
+        "ambrosia_stats", "explore_dungeon", "explore_depths", "explore_sea", "set_out", "dawn_wizard",
     ):
         assert ALIVE in t.ways[w].pack, w
     for w in ("hunt", "pay_raise", "cast_raise", "grocer", "fountain", "rest"):
@@ -265,10 +266,10 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     in the tree, and are the game's own figures."""
     prices = healer_prices()
     paid = {w: next(a.at_least for a in t.ways[w].pack if a.need == "gold")
-            for w in ("pay_cure", "pay_heal", "pay_heal_poor", "pay_raise", "pay_raise_sail", "pay_recall", "pay_recall_sail")}
+            for w in ("pay_cure", "pay_heal", "pay_heal_poor", "pay_raise", "pay_recall")}
     assert paid == {"pay_cure": prices["CURE"], "pay_heal": prices["FULLHEAL"], "pay_heal_poor": prices["FULLHEAL"],
-                    "pay_raise": prices["RESURRECT"], "pay_raise_sail": prices["RESURRECT"],
-                    "pay_recall": prices["RECALL"], "pay_recall_sail": prices["RECALL"]}
+                    "pay_raise": prices["RESURRECT"],
+                    "pay_recall": prices["RECALL"]}
     magic = {n: t.needs[n].test.at_least for n in ("heal_mp", "cure_mp", "raise_mp")}
     assert magic == {"heal_mp": Spell.SANCTU.cost, "cure_mp": Spell.ALCORT.cost, "raise_mp": Spell.SURMANDUM.cost}
     raw = json.loads(AssetManager().resolve_path("data", "quest_tree.json").read_text(encoding="utf-8"))
@@ -526,7 +527,7 @@ def _nothing_to_share(t, v, need):
 
 
 #: What a party with no ship has no way to.
-NO_SHIP = {"exotic:weapon", "exotic:armour", "passage", "at_castle", "win"}
+NO_SHIP = {"exotic:weapon", "exotic:armour", "at_castle", "win"}
 
 PARTIES = {
     "new": dict(gold=600),
@@ -547,9 +548,6 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     on_foot = {n.id for n in t.needs.values() if n.ways and not _reach(t, replace(v, ship=False), book, n.id)}
     assert on_foot >= NO_SHIP and _reach(t, replace(v, ship=False), book, "ship")[0] == "hunt"
     for need in t.needs.values():
-        if need.id == "passage":  # captures are closed
-            assert not _reach(t, v, book, need.id)
-            continue
         if not need.ways:
             # No caster: nothing to be done.
             closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell", "ship_at_hand")
@@ -607,7 +605,7 @@ def test_the_dead_are_raised_with_hunted_gold(t, full):
 def test_ashes_take_a_recall_which_is_dearer(t):
     """A resurrection does nothing for ashes; parties cast it and offered
     the healer its price for good."""
-    assert t.needs["alive"].ways == ("cast_raise", "pay_raise", "pay_recall", "pay_raise_sail", "pay_recall_sail")
+    assert t.needs["alive"].ways == ("cast_raise", "pay_raise", "pay_recall")
     assert Ask("body") in t.ways["cast_raise"].needs and t.ways["pay_raise"].needs == (Ask("body"),)
     assert t.ways["pay_recall"].needs == () and t.ways["pay_recall"].pack[0] == Ask("gold", healer_prices()[RECALL])
     assert healer_prices()[RECALL] > healer_prices()[RAISE]
@@ -824,14 +822,14 @@ def test_the_rations_an_outing_eats_are_the_games(outside, inside, rations):
 
 
 def test_food_for_the_trip_is_a_packs_bar(t, slip):
-    """An outing that leaves the towns a while packs it: the hunt and the
-    raids. Its bar is what the steps eat, 10 turns a ration on Sosaria and
+    """An outing that leaves the towns a while packs it: the hunt, the
+    raids and Ambrosia. Its bar is what the steps eat, 10 turns a ration on Sosaria and
     40 anywhere else (Party.age_chars), on top of the starving line, to come
     back over it. The hunt stays by a town: a party under the line already
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
     assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt"]
-    assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == ["raid", "raid_short"]
+    assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == ["raid", "raid_short", "ambrosia_cards", "ambrosia_stats"]
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
     hungry = view(food=(150, 150, 150, t.starving - 1))
     assert t.packed(STEPS_FOOD, 5, 48, hungry) == replace(STEPS_FOOD, at_least=6)
@@ -893,23 +891,20 @@ def test_an_emergencys_own_ways_are_ways_to_its_need(slip):
         slip(_set("needs", "in_last_castle", "test", value=["in_map:two"]))
 
 
-def test_a_ship_comes_from_a_hunt_and_is_captured_nowhere(t):
+def test_a_ship_comes_from_a_hunt_alone(t):
     """The user, 2026-12-21: no errand of its own for a ship; the party goes
-    on hunting. What hangs on a capture is closed in the file itself."""
-    assert t.needs["ship"].ways == ("hunt", "capture") and t.needs["ship_at_hand"].ways == ()
+    on hunting. On Ambrosia the walk wins one (hands/sea)."""
+    assert t.needs["ship"].ways == ("hunt",) and t.needs["ship_at_hand"].ways == ()
     assert t.needs["ship"].test == t.needs["ship_at_hand"].test
-    closed = {w.id for w in t.ways.values() if w.near == tree.NOWHERE}
-    assert closed == {"capture", "capture_hurt", "pay_raise_sail", "pay_recall_sail"}
+    assert not any(w.near == tree.NOWHERE for w in t.ways.values())
 
 
-def test_with_someone_dead_a_ship_is_for_the_way_to_a_healer_only(t):
-    assert [n.id for n in t.needs.values() if "capture_hurt" in n.ways] == ["passage"]
-    assert {w.id for w in t.ways.values() if Ask("passage") in w.needs + w.pack} == {"pay_raise_sail", "pay_recall_sail"}
-    assert Ask("alive") in t.ways["capture"].pack
-    for way in ("raise", "recall"):  # the same errand, but for the ship
-        there, sail = t.ways[f"pay_{way}"], t.ways[f"pay_{way}_sail"]
-        assert sail.needs == (*there.needs, Ask("passage"))
-        assert (sail.pack, sail.spot, sail.does, sail.cost) == (there.pack, there.spot, there.does, there.cost)
+def test_the_quest_goes_to_ambrosia_for_the_cure_first(t):
+    """The user, 2026-12-21: as early as the tree lets it, which is with the
+    Mark of Kings."""
+    for way in ("enter_castle", "set_out"):
+        needs = [a.need for a in t.ways[way].needs]
+        assert needs.index("cure_learnt") == needs.index("mark:kings") + 1 == needs.index("mark:fire") - 1
 
 
 # --- the starving line and the spare ----------------------------------------------------

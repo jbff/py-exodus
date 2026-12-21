@@ -321,7 +321,7 @@ def test_the_ships_a_hunt_brings_are_autoplay_2s_own_count():
         hunts = home.TURNS / data["do"]["hunt"][label]["steps"]
         assert abs(hunts * data["outcome"]["hunt"][label]["ship"] / 1000 - home.BOARDED) < home.BOARDED / 20
         others = {key for key, rows in data["outcome"].items() if rows[label]["ship"]} - {"hunt"}
-        assert others == {"capture"}
+        assert not others
 
 
 def test_a_touch_is_priced_without_its_way_and_a_visit_with_it():

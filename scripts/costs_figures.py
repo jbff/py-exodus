@@ -26,7 +26,7 @@ TRAVEL = {"sea": 100, "level": 20, "fight_hp": [13, 27, 49, 50, 101, 150, 145, 1
 #: hunt, see ``table``): the View says that there is spare gear, not what it
 #: brings.
 ESTIMATES = {
-    "capture": 80, "cast": 6, "dig": 150, "explore": 200,
+    "cast": 6, "dig": 150, "explore": 200,
     "explore_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
     "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400,
@@ -138,7 +138,7 @@ PAPER = {
     "weakened": 3,
     "follows": 250,
     "fails": {
-        "ambrosia": 100, "capture": 500, "castle": 250, "dawn": 250, "dawn_found": 900, "dig": 100,
+        "ambrosia": 100, "castle": 250, "dawn": 250, "dawn_found": 900, "dig": 100,
         "explore": 400, "mark": 100, "raid": 100, "set_out": 150, "talk": 300,
     },
     "castle": {"hurt": 500, "died": 200, "wiped": 50},
@@ -187,7 +187,7 @@ NOTE = (
     "ship: of 1000 outings, how many leave a ship the party can "
     "walk to and board: a hunt's from the 122 pirates fought in 48 real games of Autoplay 2.0, with ships saying how many "
     "fights that is by band (at levels 1-4 measured, with a guess in it: that a hunt's turns bring as "
-    "many pirates as any others; past them the same rate, a guess); a capture's a guess (scripts/costs_ships.py)."
+    "many pirates as any others; past them the same rate, a guess) (scripts/costs_ships.py)."
 )
 OPENING_NOTE = (
     " from: opening marks a row measured in Autoplay 2.0's own games at "

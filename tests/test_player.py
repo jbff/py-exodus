@@ -1,6 +1,7 @@
 """The player: the planner and the hands play together, in the real game."""
 import importlib.util
 import json
+import math
 import os
 import random
 import subprocess
@@ -13,6 +14,7 @@ import pytest
 from py_exodus.autoplay.batch import build_party
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.eyes import look
 from py_exodus.hands.jobs import JOBS
@@ -94,14 +96,15 @@ def test_every_way_has_a_job_or_is_closed():
 
 def test_closed_lost_the_dungeon_ways():
     """Stage 4b: the planner's side knows the dungeon ways, and no job the
-    hands have is closed. Stage 5: nor is any rod. Ambrosia's is, until the
-    hands find the whirlpool: theirs is only the visit."""
+    hands have is closed. Stage 5: nor is any rod. Stage 6: nor is Ambrosia
+    or the Castle, so nothing the quest itself needs is."""
     t = tree.load()
-    assert CLOSED & set(JOBS) == {"ambrosia"}
+    assert not CLOSED & set(JOBS)
     assert not CLOSED & {"raid", "explore_dungeon", "touch", "drink", "leave", "ignite"}
     open_now = {i for i, w in opened(t).ways.items() if w.near != -1}
     assert {"raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
     assert {i for i, w in t.ways.items() if w.does in ("drink", "touch")} <= open_now
+    assert {"ambrosia_stats", "ambrosia_cards", "set_out", "enter_castle"} <= open_now
 
 
 def test_the_closed_ways_are_never_chosen():
@@ -505,17 +508,32 @@ def test_the_kit_is_had_as_the_tree_asks_for_it(assets, watch):
     session = PlaySession(assets).start(party=build_party())
     party, game = session.party, watch.Game(0)
     player = Player(assets, everything())
-    watch._have(game, player, session.sm)
+    watch._have(game, player, session.sm, watch.KIT)
     assert game.kit == {}
     party.moves = 70
     for m in party.members:
         m.marks[watch.MARKS.index("fire")] = True
-    watch._have(game, player, session.sm)
+    watch._have(game, player, session.sm, watch.KIT)
     party.moves = 90
     party.members[0].marks[watch.MARKS.index("kings")] = True  # not on everyone
-    watch._have(game, player, session.sm)
+    watch._have(game, player, session.sm, watch.KIT)
     assert game.kit == {"mark:fire": 70} and set(game.kit) < set(watch.KIT)
     assert "fire 70" in watch.line(game)
+
+
+def test_a_game_for_the_win_tells_the_cure_the_cards_and_the_trips(assets, watch):
+    """``--win``: the needs of the tree again, and what each trip bought."""
+    assert all(need in tree.load().needs for need in watch.WIN)
+    session = PlaySession(assets).start(party=build_party())
+    party, game, player = session.party, watch.Game(0), Player(assets, everything())
+    healer, before = max(party.members, key=lambda m: m.wisdom), watch._short(party)
+    healer.character.wisdom += 45
+    healer.cards[CARD_SLOTS.index("love")], party.moves = 1, 80
+    watch._have(game, player, session.sm, watch.WIN)
+    assert set(game.kit) == {"cure_learnt", "card:love"} and before - watch._short(party) == 45
+    game.trips.append((80, 45, 4500))
+    assert "cure_learnt 80" in watch.line(game) and "45 for 4,500 gold at 80" in watch.line(game)
+    assert watch.arguments(["--win"]).turns == math.inf and watch.arguments([]).turns == watch.TURNS
 
 
 def test_a_short_game_ends_at_level_2(short_game):

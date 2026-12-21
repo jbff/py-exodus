@@ -105,12 +105,15 @@ def outfit(party: Any, rod: Rod, torches: int) -> None:
 def quest(rod: Rod) -> tree.Tree:
     """The planner's tree as the game has it, but a rod still closed to it is
     open, and asks for no ship, as the party stands at the door, and for no
-    level, as the trial's party has the one it is about."""
+    level, as the trial's party has the one it is about. The trip to Ambrosia
+    for the cure, which the quest has before the depths, is no part of it."""
     t = tree.load()
     way = t.ways[f"touch_{rod.mark}"]
     here = replace(way, needs=tuple(a for a in way.needs if a.need not in ("ship", "level")))
     shut = opened(t)
-    return replace(shut, ways={**shut.ways, way.id: here})
+    end = shut.ways["enter_castle"]
+    end = replace(end, needs=tuple(a for a in end.needs if a.need != "cure_learnt"))
+    return replace(shut, ways={**shut.ways, way.id: here, end.id: end})
 
 
 def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: Callable[[int], Any],
