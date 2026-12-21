@@ -107,6 +107,10 @@ class Chart:
         land = self._lands.get(map_id)
         return land[y * SIZE + x] if land and 0 <= x < SIZE and 0 <= y < SIZE else None
 
+    def land(self, map_id: int) -> tuple[str | None, ...]:
+        """Every tile of the map, row by row; empty: nothing of it is known."""
+        return tuple(self._lands.get(map_id, ()))
+
     def ground(self, map_id: int, x: int, y: int) -> TileDef | None:
         """The same, with the game's rules for it."""
         name = self.tile(map_id, x, y)

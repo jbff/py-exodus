@@ -361,6 +361,16 @@ def test_a_route_a_shot_can_now_reach_is_priced_again(play, full, start, goal, p
     assert end == Done() and "space" not in keys and not returns(squares)
 
 
+@pytest.mark.parametrize("start, goal", [((25, 55), (26, 25)), ((28, 54), (24, 55))])
+def test_a_forest_that_may_hide_a_pirate_costs_the_same_in_sight_and_out(play, full, start, goal):
+    """Seed 2 at level 6 (2026-12-20): the squares behind the forests at the
+    south counted only while they were in sight, so each step made the other
+    way look cheaper, and the party went to and fro till it starved."""
+    play.party.x, play.party.y = start
+    end, keys, squares = walk(play, Go([goal], SOSARIA), full, lambda turn: let_run(play))
+    assert end == Done() and not returns(squares)
+
+
 def test_under_fire_it_keeps_its_route_when_no_other_is_cheaper(play, full):
     """A strip of shore: no way but through the reach."""
     go, chosen, fire = comes_into_sight(play, full, (44, 37), (48, 37), (52, 38))

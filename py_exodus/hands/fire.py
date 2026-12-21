@@ -26,6 +26,7 @@ sends the walk weighs it (entities/risk.py).
 from __future__ import annotations
 
 from collections.abc import Collection
+from functools import lru_cache
 
 from py_exodus.entities import risk
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
@@ -55,7 +56,7 @@ def in_reach(sight: Sight, square: Square, chart: Chart | None = None, but: Coll
     shooters = (f for f in sight.figures if f.name in SHOOTERS and (f.x, f.y) not in but)
     stood = (_stepped(sight, f, square, chart) for f in shooters)
     seen = any(at and _hits(sight, at, square, chart) for at in stood)
-    return seen or bool(chart and _behind_a_forest(square, chart))
+    return seen or bool(chart) and square in _behind_forests(chart.land(SOSARIA))
 
 
 def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) -> Square | None:
@@ -77,24 +78,38 @@ def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) 
 
 
 def under_fire(sight: Sight, chart: Chart | None = None, prey: Collection[Square] = ()) -> frozenset[Square]:
-    """The squares in sight a shot can reach, as a walk up to the monsters
-    on ``prey`` counts them: but for the shots of those, which follow the
-    walk whichever way it goes. Only Sosaria's shooters fire."""
+    """The squares a shot can reach, as a walk up to the monsters on
+    ``prey`` counts them: but for the shots of those, which follow the walk
+    whichever way it goes. Those of a shooter in sight are in sight too;
+    those behind a forest count on all the land known, or a way would cost
+    more or less as its squares come into sight and go out of it. Only
+    Sosaria's shooters fire."""
     if sight.place != "surface":
         return frozenset()
-    return frozenset(at for at in sight.seen if in_reach(sight, at, chart, prey))
+    seen = frozenset(at for at in sight.seen if in_reach(sight, at, chart, prey))
+    return seen | _behind_forests(chart.land(SOSARIA)) if chart else seen
 
 
-def _behind_a_forest(square: Square, chart: Chart) -> bool:
-    """Water two or three squares off on a line, with a forest just before it
-    and nothing before that to hide the forest: from ``square`` the party
-    sees the forest and every square the shot crosses, but not the water."""
-    for sx, sy in ((sx, sy) for sx in (-1, 0, 1) for sy in (-1, 0, 1) if sx or sy):
-        line = [chart.tile(SOSARIA, square[0] + k * sx, square[1] + k * sy) for k in range(1, SHOT_RANGE + 1)]
-        for k in range(2, SHOT_RANGE + 1):  # the water at k, the forest at k - 1
-            if line[k - 1] == "water" and line[k - 2] == "forest" and not SIGHT_BLOCKERS & set(line[: k - 2]):
-                return True
-    return False
+@lru_cache(maxsize=2)
+def _behind_forests(land: tuple[str | None, ...]) -> frozenset[Square]:
+    """The squares with water two or three squares off on a line, with a
+    forest just before it and nothing before that to hide the forest: from
+    there the party sees the forest and every square the shot crosses, but
+    not the water. Worked out once for the land as it is known."""
+
+    def tile(x: int, y: int) -> str | None:
+        return land[y % SIZE * SIZE + x % SIZE]
+
+    found = set()
+    for x, y in ((i % SIZE, i // SIZE) for i, name in enumerate(land) if name == "forest"):
+        for sx, sy in ((sx, sy) for sx in (-1, 0, 1) for sy in (-1, 0, 1) if sx or sy):
+            if tile(x + sx, y + sy) != "water":
+                continue
+            for k in range(1, SHOT_RANGE):  # the party k squares before the forest
+                if any(tile(x - n * sx, y - n * sy) in SIGHT_BLOCKERS for n in range(1, k)):
+                    break
+                found.add(((x - k * sx) % SIZE, (y - k * sy) % SIZE))
+    return frozenset(found)
 
 
 def _hits(sight: Sight, shooter: Square, target: Square, chart: Chart | None = None) -> bool:
