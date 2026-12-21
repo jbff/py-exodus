@@ -16,6 +16,7 @@ from py_exodus.hands.fire import in_reach, under_fire, unseen_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, enter
+from py_exodus.screens.overworld import AMBROSIA_LANDING as LANDING
 from py_exodus.quest.book import Book
 from py_exodus.quest.tree import load
 from py_exodus.quest.tree import Ask
@@ -27,7 +28,6 @@ from tests.test_hands_lord_british import run
 from tests.test_hands_shops import CLERIC, member, ordered  # noqa: F401
 
 AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
-LANDING = (32, 54)
 POND = (32, 57)  # in the pond whose far side is the way out
 WAY_OUT = (32, 58)
 
