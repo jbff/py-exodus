@@ -5,14 +5,15 @@
 > **What it's for:** Autoplay 2.0, a new Full Autoplay written from scratch to be simpler than the old one. It has two halves: one *plans*, with a single tree of quest goals, and the other is the *hands*, which look at the game and press the keys. When it can play a whole game it replaces the old autoplay, and this branch is merged back into `master`. Until then, `F9` here is still the old one.
 >
 > **Where it stands (December 21, 2026):**
-> - **4 of 8 stages done.** The two halves now play the opening of real games together and go below ground: a new party plays itself until all but one of its living members reach level 6, and earns the Mark of Kings on the way. In the last 100 games, all 100 parties got there.
+> - **5 of 8 stages done.** The two halves now play real games from a new party to all four Marks and both Exotics. In the last 100 games, 98 parties got all but one of their living members to level 9; of 16 played on, 14 won every Mark and Exotic.
 > - **What it does:** hunts on circuits that pass where monsters pile up, heals with the Cleric's magic, opens chests by spell or by hand, eats, outfits itself at the smiths, has its dead raised and visits Lord British for each level. Pirates and dragons are monsters like any other; cannon fire is a cost on a route, never a wall. A chest's trap and a walk under fire are weighed by the game's own odds against the gold they are for, or, when a danger needs that gold, against what the danger would cost if left alone.
-> - **Below ground:** it packs food and torches for the trip, finds its way by the ladders, drinks at the fountains that heal and cure, and takes the Mark of Kings. It can raid a dungeon for gold too, but rarely finds that worth more than a hunt.
-> - **Next:** stage 5, ships and moongates: capturing a ship, the other Marks and the dig sites.
+> - **Below ground:** it packs food and torches for the trip, finds its way by the ladders, drinks at the fountains that heal and cure, and takes the Marks. It can raid a dungeon for gold too, but rarely finds that worth more than a hunt.
+> - **At sea and by moongate:** it takes the ships beaten pirates leave, sails with the wind where there is no way by land, and digs up the Exotics. It reads the moons, waits for the gate it wants and rides it. It goes back to the mainland for a long rest, so that the loss of its ship can't strand it.
+> - **Next:** stage 6, Ambrosia and the Castle of Death: the first whole game.
 >
 > **Watch the hands:** `uv run python scripts/watch_hands.py --day --seed 1`
 >
-> **Watch the opening, down to the Mark of Kings:** `uv run python scripts/watch_ap2.py --seed 1 --level 6`
+> **Watch a game, to all the Marks and Exotics:** `uv run python scripts/watch_ap2.py --seed 1 --kit` (`--level 6` stops it sooner)
 
 A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richard Garriott and Origin Systems. It plays the whole game, from forming a party to the fall of Exodus, and adds two helpers: **Auto-Combat**, which fights battles for you, and **Full Autoplay**, a watch mode that plays the entire game on its own.
 
