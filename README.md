@@ -120,7 +120,7 @@ For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choic
 - **`F9`:** Full Autoplay on or off; `[` and `]` change its speed. **`F8`:** autoplay until the next goal, then stop.
 - **`F5`:** the notebook, kept for you in every game: the clues you have heard, by topic, the places you have found, and what you have learned of the dungeons. New entries pop up over the map, except while Walkthrough autoplay is playing.
 - **`F6`:** the quest tracker under the map, on or off (also in Settings). Off, for a first game: your last clues take its place, and Ztats shows only the Marks and Cards you hold.
-- **The mini-map** beside the messages shows the parts of Sosaria you have seen.
+- **The mini-map** beside the messages shows the map you are on, land, town, castle or dungeon level. It fills in as you explore, or all at once when you peer at a gem, and is remembered for your next visit.
 - **`F10`**: cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.
 
 **Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save at a death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Autoplay never saves on its own, so a watched run leaves your save alone; `Q` still saves if you press it, and a party autoplay forms for you is written to the roster.

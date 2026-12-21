@@ -27,12 +27,18 @@ None is final. The user picked D as the one to build and change from there.
 - the "Next goal" line is not shown while autoplay is off (it names the quest);
 - Ztats shows only the marks and cards the member holds, and no Exotic hints.
 
-**Mini-map** (user 2026-12-20: "I don't think it should show you Ambrosia, and
-every dungeon level, or even towns"): Sosaria only, and only tiles the party has
-seen. In towns, dungeons and their fights it still shows Sosaria, the party
-marked where it went in. On Ambrosia it is not drawn.
+**Mini-map** (user 2026-12-21, in place of Sosaria alone): the map the party is
+on: Sosaria, Ambrosia, a town, a castle or a dungeon level; a fight keeps the
+one it began on.
+- It fills in with what the party sees, and whole, for good, when a gem or Vieda
+  shows it (a dungeon: that level). Both are kept in the save's notebook.
+- Only the place is drawn: people and monsters are the gem's alone.
+- In a dungeon a trap, gremlins or a strange wind looks like floor until met,
+  and a secret door like wall. On a level a gem has shown, each is as the gem
+  drew it. Fountains and marks are "something here" until used, then coloured.
+- Discovery autoplay learns nothing from it that it did not know before.
+- Left out for now: looking at the maps of places the party is not in.
 
 ## Open, for the user
 
-- Whether an always-visible map takes too much from Peer gems.
 - What the final arrangement is; README screenshots are retaken at the merge.

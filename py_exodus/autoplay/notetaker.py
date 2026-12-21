@@ -29,6 +29,7 @@ class NoteTaker:
         self._mark = 0
         self._tail = ""
         self._seen_at: tuple | None = None
+        self._mapped_at: tuple | None = None
 
     def watch(self, screen: Any, quiet: bool = False) -> None:
         """Note what ``screen`` shows now; ``quiet``: no pop-ups."""
@@ -54,6 +55,32 @@ class NoteTaker:
 
         for entry in new:
             queue_toast(party, *entry)
+
+    def watch_map(self, screen: Any) -> None:
+        """Remember what ``screen`` shows of a town, a castle or Ambrosia, and
+        any map a gem shows (map_memory.py). In every game, discovery
+        autoplay's too: it keeps the rest of its notebook itself."""
+        from py_exodus.autoplay import map_memory as mm
+        from py_exodus.ui.renderer import occupied_cells
+        from py_exodus.world.field_of_view import compute_fov
+
+        party, gmap = getattr(screen, "party", None), getattr(screen, "game_map", None)
+        if type(screen).__name__ not in ("OverworldScreen", "TownScreen") or gmap is None:
+            return
+        if not hasattr(party, "members"):
+            return
+        nb, mid = discovery.ensure_notebook(party), self._map_id(screen, party)
+        if getattr(screen, "gem_view_active", False):
+            mm.note_mapped(nb, mid)
+        if mid == mm.SOSARIA or mm.is_mapped(nb, mid):
+            return  # Sosaria's sight finds places too: _sosaria, or autoplay's own
+        x, y = getattr(screen, "avatar_x", party.x), getattr(screen, "avatar_y", party.y)
+        at = (id(nb), mid, x, y, gmap.revision)
+        if at == self._mapped_at:
+            return
+        self._mapped_at = at
+        occupied = occupied_cells(gmap, party, getattr(screen, "creatures", ()))
+        mm.note_seen(nb, mid, compute_fov(gmap, x, y, occupied=occupied))
 
     @staticmethod
     def _map_id(screen: Any, party: Any) -> int:

@@ -275,6 +275,20 @@ def known_map(dmap, nb: dict, map_id: int):
     return out
 
 
+def level_known(dmap, nb: dict, map_id: int, z: int):
+    """(x, y, tile, learned by use?) for each cell the party knows of level
+    ``z``, for its map: a seen cell as seen, and every cell of a level a gem
+    has shown as it is ("something here" is all the map says of a fixture)."""
+    s, peer = seen(nb, map_id), level_peered(nb, map_id, z)
+    book = nb.get("dlearned", {}).get(str(map_id), {})
+    for y in range(dmap.height):
+        for x in range(dmap.width):
+            if not peer and not _bit(s, x, y, z):
+                continue
+            t, known = dmap.get_tile(x, y, z), book.get(f"{x},{y},{z}")
+            yield x, y, t if peer else _shown(t, False, known), known == t.name
+
+
 def _tiles_sig(dmap) -> int:
     """Changes when a cell of the real map changes (a chest taken, a pit or
     gremlins sprung): the known copy is rebuilt."""

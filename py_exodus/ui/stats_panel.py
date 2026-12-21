@@ -1,6 +1,8 @@
 """Party Stats Panel and Character Inspection Sidebar for Ultima III HUD."""
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pygame
 
 from py_exodus.ui import layout
@@ -17,6 +19,9 @@ from py_exodus.ui.text_log import (
     EGA_YELLOW,
     get_hud_font,
 )
+
+if TYPE_CHECKING:
+    from py_exodus.ui.minimap import Place
 
 
 # Mark and card row pairs in zstats order:
@@ -188,12 +193,12 @@ class StatsPanel:
         one_goal: bool = False,
         manager: object | None = None,
         show_active: bool = False,
-        sosaria_at: tuple[int, int] | None = None,
+        place: Place | None = None,
     ) -> None:
         """Render party status sidebar to surface. ``sky`` (wind, moons,
         stopped time) adds the sky row where the screen shows one; ``subgoal`` is
         autoplay's (autoplay.subgoal.Subgoal), shown while it is on;
-        ``sosaria_at`` is the party's place on the mini-map (None: no map)."""
+        ``place`` is where the party is, for the mini-map (None: no map)."""
         w, h = surface.get_width(), surface.get_height()
 
         # Compute sidebar target rect (right portion of screen)
@@ -278,8 +283,8 @@ class StatsPanel:
                     mode=autoplay_mode_name(manager) if autoplay else None,
                     tracker=getattr(manager, "quest_tracker", True),
                 )
-                if sosaria_at is not None and self.asset_mgr is not None:
-                    render_minimap(surface, panes.minimap, self.asset_mgr, party, sosaria_at)
+                if place is not None and self.asset_mgr is not None:
+                    render_minimap(surface, panes.minimap, self.asset_mgr, party, place)
                 self._render_debug(surface, f_text, panes.autoplay.x + 7, bottom, panes.autoplay, is_large)
                 return
             while True:

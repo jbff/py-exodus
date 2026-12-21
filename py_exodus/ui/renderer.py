@@ -115,7 +115,7 @@ def can_move_to(
     return True
 
 
-def _occupied_cells(
+def occupied_cells(
     game_map: GameMap, party: Party | None, monsters: Iterable[dict[str, Any]]
 ) -> set[tuple[int, int]]:
     """Cells holding a monster, person or object that the view draws."""
@@ -183,7 +183,7 @@ class WorldRenderer:
                 game_map,
                 center_x,
                 center_y,
-                occupied=_occupied_cells(game_map, party, monsters),
+                occupied=occupied_cells(game_map, party, monsters),
             )
 
         # 1. Render base terrain tiles

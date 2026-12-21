@@ -1,5 +1,6 @@
 """The 960x720 window's panes, the mini-map and the quest tracker's switch
 (docs/superpowers/specs/2026-12-20-ui-layout-design.md)."""
+import json
 from types import SimpleNamespace
 
 import pygame
@@ -7,6 +8,8 @@ import pytest
 
 from py_exodus import settings as cfg
 from py_exodus.autoplay import discovery
+from py_exodus.autoplay import dungeon_knowledge as dk
+from py_exodus.autoplay.notetaker import NoteTaker
 from py_exodus.constants import Profession, Race, Sex
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party, PartyMember
@@ -16,6 +19,8 @@ from py_exodus.ui import layout, minimap
 from py_exodus.ui import party_panel as pp
 from py_exodus.ui import ztats_view as zv
 from py_exodus.ui.text_log import TextLog, get_hud_font
+from py_exodus.world.loader import load_map
+from py_exodus.world.map import DungeonTile
 
 SIZE = (960, 720)
 
@@ -177,23 +182,115 @@ def test_f6_switches_the_tracker_and_keeps_it(assets):
 # --- the mini-map ----------------------------------------------------------
 
 
-def test_the_minimap_shows_only_what_was_seen(assets):
-    nb = discovery.new_notebook()
-    blank = minimap.seen_map(assets, nb)
-    assert pygame.mask.from_threshold(blank, minimap.UNSEEN, (1, 1, 1, 255)).count() == 128 * 128
-    discovery.see(nb, [(46, 19)])
-    lit = minimap.seen_map(assets, nb)
-    assert lit.get_at((92, 38))[:3] != minimap.UNSEEN
-    assert pygame.mask.from_threshold(lit, minimap.UNSEEN, (1, 1, 1, 255)).count() == 128 * 128 - 4
+def _lit(picture):
+    """How many of the map's pixels are known."""
+    w, h = picture.get_size()
+    return w * h - pygame.mask.from_threshold(picture, minimap.UNSEEN, (1, 1, 1, 255)).count()
 
 
-@pytest.mark.parametrize("map_id, drawn", [(0, True), (13, False)])
-def test_ambrosia_has_no_minimap(assets, monkeypatch, map_id, drawn):
+def _town(assets, map_id=4):
+    from py_exodus.screens.town import TownScreen
+
+    return TownScreen(party=_party(), map_id=map_id, asset_mgr=assets)
+
+
+def _dungeon(assets):
+    from py_exodus.screens.dungeon_screen import DungeonScreen
+
+    return DungeonScreen(party=_party(), dungeon_map=load_map(15, assets), asset_mgr=assets, map_id=15)
+
+
+def _drawn_place(monkeypatch, screen):
     calls = []
     monkeypatch.setattr(minimap, "render_minimap", lambda *a: calls.append(a[-1]))
-    from py_exodus.ui import stats_panel
-
-    monkeypatch.setattr(stats_panel, "render_minimap", minimap.render_minimap, raising=False)
-    screen = OverworldScreen(party=_party(), map_id=map_id, asset_mgr=assets)
     screen.render(pygame.Surface(SIZE))
-    assert bool(calls) is drawn
+    return calls[-1]
+
+
+def test_the_minimap_shows_only_what_was_seen(assets):
+    sosaria, nb = load_map(0, assets), discovery.new_notebook()
+    assert _lit(minimap.land_map(assets, nb, 0, sosaria)) == 0
+    discovery.see(nb, [(46, 19)])
+    picture = minimap.land_map(assets, nb, 0, sosaria)
+    assert picture.get_at((92, 38))[:3] != minimap.UNSEEN
+    assert _lit(picture) == 4
+
+
+@pytest.mark.parametrize("make", [_town, lambda a: OverworldScreen(party=_party(), map_id=13, asset_mgr=a)])
+def test_a_town_and_ambrosia_fill_in_as_walked_and_whole_when_peered(assets, make):
+    screen, notes = make(assets), NoteTaker()
+    mid = 4 if hasattr(screen, "avatar_x") else 13
+    notes.watch_map(screen)
+    nb = screen.party.discovery
+    first = _lit(minimap.land_map(assets, nb, mid, screen.game_map))
+    assert 0 < first <= 121 * 4
+    assert _lit(minimap.land_map(assets, nb, 1, load_map(1, assets))) == 0  # no other map
+    if mid == 4:
+        screen.avatar_x = screen.avatar_y = 32
+    else:
+        screen.party.x = screen.party.y = 32
+    notes.watch_map(screen)
+    assert _lit(minimap.land_map(assets, nb, mid, screen.game_map)) > first
+    screen.gem_view_active = True
+    notes.watch_map(screen)
+    screen.gem_view_active = False
+    again = json.loads(json.dumps(nb))  # as a save keeps it
+    assert _lit(minimap.land_map(assets, again, mid, screen.game_map)) == 128 * 128
+
+
+def test_peering_at_sosaria_fills_the_map_and_tells_autoplay_nothing(assets):
+    screen = OverworldScreen(party=_party(), asset_mgr=assets)
+    screen.gem_view_active = True
+    NoteTaker().watch_map(screen)
+    nb = screen.party.discovery
+    assert _lit(minimap.land_map(assets, nb, 0, screen.game_map)) == 128 * 128
+    assert discovery.seen_count(nb) == 0 and nb["places"] == discovery.new_notebook()["places"]
+
+
+def test_a_dungeon_level_fills_in_as_seen_and_whole_when_peered(assets):
+    dmap, nb = load_map(15, assets), discovery.new_notebook()
+    dk.record_sight(nb, 15, 2, [(1, 1), (2, 1)])
+    c = minimap.DUNGEON_CELL
+    assert 0 < _lit(minimap.level_map(nb, 15, dmap, 2)) <= 2 * c * c
+    assert _lit(minimap.level_map(nb, 15, dmap, 3)) == 0
+    nb["peered"].append([15, 2])
+    assert _lit(minimap.level_map(nb, 15, dmap, 2)) == (16 * c) ** 2
+
+
+def test_a_dungeon_map_keeps_its_secrets_until_they_are_found():
+    T = DungeonTile
+    dmap = SimpleNamespace(width=3, height=1, get_tile=lambda x, y, z: (T.PIT_TRAP, T.SECRET_DOOR, T.FOUNTAIN_HEAL)[x])
+    nb = discovery.new_notebook()
+    dk.record_sight(nb, 15, 0, [(0, 0), (1, 0), (2, 0)])
+
+    def known():
+        return [cell[2:] for cell in dk.level_known(dmap, nb, 15, 0)]
+
+    assert known() == [(T.NOTHING, False), (T.WALL, False), (T.FOUNTAIN_UNTYPED, False)]
+    dk.learn_spot(nb, 15, 0, 0, 0, T.PIT_TRAP)
+    dk.learn_spot(nb, 15, 2, 0, 0, T.FOUNTAIN_HEAL)
+    assert known() == [(T.PIT_TRAP, True), (T.WALL, False), (T.FOUNTAIN_HEAL, True)]
+    nb["peered"].append([15, 0])
+    assert known()[1] == (T.SECRET_DOOR, False)
+
+
+def test_the_minimap_is_the_map_the_party_is_on(assets, monkeypatch):
+    town, dungeon = _town(assets), _dungeon(assets)
+    assert _drawn_place(monkeypatch, town)[0::2] == (4, town.avatar_x, None)
+    st = dungeon.state
+    assert _drawn_place(monkeypatch, dungeon) == (15, st.dmap, st.x, st.y, st.z)
+    amb = OverworldScreen(party=_party(), map_id=13, asset_mgr=assets)
+    assert _drawn_place(monkeypatch, amb).map_id == 13
+
+
+def test_a_fight_keeps_the_map_it_began_on(assets, monkeypatch):
+    from py_exodus.screens.combat_screen import CombatScreen
+
+    fight = CombatScreen.__new__(CombatScreen)
+    town = _town(assets)
+    fight.return_screen, fight.party, fight.manager = town, town.party, None
+    fight.stats_panel = town.stats_panel
+    calls = []
+    monkeypatch.setattr(minimap, "render_minimap", lambda *a: calls.append(a[-1]))
+    fight._render_stats_panel(pygame.Surface(SIZE), pygame.Rect(528, 0, 432, 720))
+    assert calls[-1].map_id == 4 and calls[-1].x == town.avatar_x

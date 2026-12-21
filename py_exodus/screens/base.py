@@ -195,9 +195,9 @@ class BaseScreen(ABC):
         rect: pygame.Rect,
     ) -> None:
         """Render the sidebar StatsPanel with autoplay, auto-combat, location, and turn count."""
-        from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID
-
-        AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
+        from py_exodus.assets import MAP_ID_TO_LABEL
+        from py_exodus.autoplay.controller import AutoPlayController
+        from py_exodus.ui.minimap import Place
 
         autoplay_on = bool(getattr(self.manager, "autoplay_enabled", False))
         autocombat_on = (
@@ -222,6 +222,15 @@ class BaseScreen(ABC):
         map_id = getattr(src, "map_id", getattr(self.party, "map_id", 0))
         label = MAP_ID_TO_LABEL.get(map_id) or f"Map {map_id}"
         state = getattr(src, "state", None)
+        place = None  # where the party is, for the mini-map: a fight's is where it began
+        game_map = getattr(src, "game_map", None)
+        number = AutoPlayController._screen_map_id(src, self.party)
+        if state is not None and hasattr(state, "z"):
+            if state.dmap is not None:
+                place = Place(number, state.dmap, state.x, state.y, state.z)
+        elif game_map is not None:
+            place = Place(number, game_map, getattr(src, "avatar_x", self.party.x),
+                          getattr(src, "avatar_y", self.party.y))
         if state is not None and hasattr(state, "z"):
             location_text = f"{label} L{state.z + 1} ({state.x},{state.y})"
         elif hasattr(src, "avatar_x"):
@@ -243,12 +252,7 @@ class BaseScreen(ABC):
             # (Ambrosia's goal is the Cards, not Sosaria's level-ups).
             goal_map_id=getattr(getattr(src, "game_map", None), "id", None) or map_id,
             manager=self.manager,
-            # The mini-map is Sosaria's: a town, a dungeon or a fight keeps
-            # the party's place there; Ambrosia has none.
-            sosaria_at=(
-                None if AMBROSIA in (map_id, getattr(self.party, "map_id", 0))
-                else (self.party.x, self.party.y)
-            ),
+            place=place,
             # Only combat has a member whose turn it is (user 2026-12-09).
             show_active=bool(getattr(self, "shows_active_member", False)),
         )

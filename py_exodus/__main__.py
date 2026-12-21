@@ -288,6 +288,7 @@ class GameApp:
             # 2. Logic Update
             self.autoplay.update(dt, self.state_machine)
             self.state_machine.update(dt)
+            self.notes.watch_map(self.state_machine.current_screen)
             if not (self.autoplay.enabled and self.autoplay.discovery):  # discovery keeps its own
                 self.notes.watch(self.state_machine.current_screen, quiet=self.autoplay.enabled)
             self.audio.update()  # the next queued sound effect
