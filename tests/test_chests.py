@@ -503,9 +503,12 @@ def make_dungeon_screen(party: Party) -> DungeonScreen:
         ]
         for z in range(8)
     ]
-    return DungeonScreen(
+    screen = DungeonScreen(
         party=party, dungeon_map=dmap, start_x=2, start_y=2, start_z=0
     )
+    # A fight rolled by the turn would leave its own chest on the party's tile.
+    screen.state.random_encounters_enabled = False
+    return screen
 
 
 def press_and_answer(screen: DungeonScreen, answers: list[str]) -> None:
