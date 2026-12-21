@@ -27,13 +27,19 @@ def targets(party: Sequence[Character]) -> list[dict[str, int]]:
     have them. Where nobody's Wisdom gives magic point for point, the one
     who can have the most magic for the cure buys it (``_cure``). The dead
     count: they are raised again."""
-    wanted = [_own(c.profession) for c in party]
+    return _targets(tuple((c.profession, c.race) for c in party))
+
+
+@cache
+def _targets(party: tuple[tuple[Profession, Race], ...]) -> list[dict[str, int]]:
+    """Their classes and races say it all."""
+    wanted = [_own(profession) for profession, _ in party]
     if party and not any("wisdom" in w for w in wanted):
-        cures = [_cure(c.profession, c.race) for c in party]
+        cures = [_cure(profession, race) for profession, race in party]
         # Of two as good, the one with fewer stats to buy.
         healer = max(range(len(party)), key=lambda i: (cures[i][0], -len(cures[i][1])))
         wanted[healer] = {**wanted[healer], **cures[healer][1]}
-    return [{stat: min(n, _cap(c.race, stat)) for stat, n in w.items()} for c, w in zip(party, wanted)]
+    return [{stat: min(n, _cap(race, stat)) for stat, n in w.items()} for (_, race), w in zip(party, wanted)]
 
 
 def stats_short(party: Sequence[Character]) -> list[dict[str, int]]:
@@ -51,10 +57,10 @@ def cure_to_come(party: Sequence[Character]) -> bool:
     if any(Spell.ALCORT.castable_with(c.profession, int(c.max_mp)) for c in party):
         return False
     grown = (
-        _with(c.profession, *(max(getattr(c, stat), w.get(stat, 0)) for stat in ("intelligence", "wisdom")))
+        (c.profession, *(max(getattr(c, stat), w.get(stat, 0)) for stat in ("intelligence", "wisdom")))
         for c, w in zip(party, targets(party))
     )
-    return any(Spell.ALCORT.castable_with(c.profession, c.compute_max_mp()) for c in grown)
+    return any(Spell.ALCORT.castable_with(who[0], _magic(*who)) for who in grown)
 
 
 def cure_points(party: Sequence[Character]) -> list[dict[str, int]]:
@@ -77,7 +83,7 @@ def _to_the_cure(profession: Profession, intelligence: int, wisdom: int, *short:
     """The fewest points of Intelligence and of Wisdom, no more than they are
     ``short`` of each, that give the magic for ALCORT; None: not even all do."""
     ways = sorted(product(*(range(n + 1) for n in short)), key=sum)
-    magic = ((way, _with(profession, intelligence + way[0], wisdom + way[1]).compute_max_mp()) for way in ways)
+    magic = ((way, _magic(profession, intelligence + way[0], wisdom + way[1])) for way in ways)
     return next((way for way, most in magic if Spell.ALCORT.castable_with(profession, most)), None)
 
 
@@ -109,13 +115,19 @@ def _cure(profession: Profession, race: Race) -> tuple[int, dict[str, int]]:
 
     def magic(stats: tuple[str, ...], n: int) -> int:
         have = {stat: min(n, _cap(race, stat)) for stat in stats}
-        return _with(profession, have.get("intelligence", 0), have.get("wisdom", 0)).compute_max_mp()
+        return _magic(profession, have.get("intelligence", 0), have.get("wisdom", 0))
 
     ways = (("wisdom",), ("intelligence",), ("wisdom", "intelligence"))
     stats = max(ways, key=lambda way: min(Spell.ALCORT.cost, magic(way, STAT_MOST)))  # of equals, the first
     most = magic(stats, STAT_MOST)
     n = next(n for n in range(STAT_MOST + 1) if magic(stats, n) >= min(Spell.ALCORT.cost, most))
     return most, dict.fromkeys(stats, n)
+
+
+@cache
+def _magic(profession: Profession, intelligence: int, wisdom: int) -> int:
+    """The most magic points somebody of the class has with those stats."""
+    return _with(profession, intelligence, wisdom).compute_max_mp()
 
 
 def _with(profession: Profession, intelligence: int, wisdom: int) -> Character:
