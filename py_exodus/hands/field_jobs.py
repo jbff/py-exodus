@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from functools import partial
+from functools import lru_cache, partial
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import Spell, Transport
@@ -238,11 +238,18 @@ def _land(order: Order, chart: Chart) -> tuple[frozenset[Square], frozenset[Squa
     """The gates of the land the party walks, and its squares in a pirate's
     reach, as the chart had them when the hunt began."""
     if "shore" not in order.memory or "gates" not in order.memory:
-        mass = grounds.landmass(chart, (order.spot.x, order.spot.y))
-        order.memory["shore"], order.memory["gates"] = grounds.shore(chart, mass), grounds.gates(chart, mass)
-    gates = frozenset((x, y) for x, y in order.memory["gates"])
-    shore = frozenset((x, y) for x, y in order.memory["shore"])
-    return gates, shore
+        shore, gates = _shore_and_gates(chart, (order.spot.x, order.spot.y), chart.land(SOSARIA))
+        order.memory["shore"], order.memory["gates"] = list(shore), list(gates)
+    return frozenset(map(tuple, order.memory["gates"])), frozenset(map(tuple, order.memory["shore"]))
+
+
+@lru_cache(maxsize=4)
+def _shore_and_gates(
+    chart: Chart, spot: Square, land: tuple[str | None, ...]
+) -> tuple[tuple[Square, ...], tuple[Square, ...]]:
+    """Of the land around ``spot``: worked out once for ``land``, Sosaria as it is known."""
+    mass = grounds.landmass(chart, spot)
+    return tuple(grounds.shore(chart, mass)), tuple(grounds.gates(chart, mass))
 
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
