@@ -1198,7 +1198,10 @@ class Game:
                 return "interrupted" if waits else "failed"
 
 
-MOST_ERRANDS = 3000  # a game on paper that takes more is neither won nor wiped
+#: The guard against a game on paper that never ends: one that takes more is
+#: neither won nor wiped. A discovery party whose HP outgrows its healer's
+#: magic casts it out and rests it back hundreds of times, and still ends.
+MOST_ERRANDS = 9000
 
 
 def play(seed: int, discovery: bool, max_errands: int = MOST_ERRANDS) -> Log:

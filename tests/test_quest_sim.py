@@ -23,12 +23,6 @@ PIECE = piece_prices()
 SEEDS = range(20)  # scripts/quest_paper.py plays 0-199
 
 
-@pytest.fixture(scope="module")
-def games():
-    """Every game the tests look at, played once."""
-    return {(seed, mode): sim.play(seed, mode) for mode in (False, True) for seed in SEEDS}
-
-
 def finish(outing, game):
     """Carry an outing to its end, whatever happens on the way."""
     while True:
@@ -49,44 +43,63 @@ def errand(way, need, spot=None, **kw):
     return Errand(way, need, spot, kw.pop("steps", 100), out=True, **kw)
 
 
-#: Discovery games on paper that take more than sim.MOST_ERRANDS: a party
-#: whose HP outgrows its healer's magic casts it out and rests it back
-#: hundreds of times (a rest to heal is the game's ten turns an HP), and the
-#: cap is the user's to raise (round 3b, 2026-12-20).
-LONG_ON_PAPER = (1, 2)
+@pytest.mark.parametrize("mode, seed", [(mode, seed) for mode in (False, True) for seed in SEEDS])
+def test_a_whole_game(mode, seed):
+    """Everything asked of a whole game, in one test, so that the parallel
+    suite plays each game once and not once in every worker."""
+    log = sim.play(seed, mode)
+    it_finishes_or_dies_trying(log)
+    no_errand_is_repeated_for_nothing(log)
+    there_is_no_to_and_fro_between_needs(log)
+    no_outing_is_gone_back_to_for_nothing(log)
 
 
-@pytest.mark.parametrize(
-    "mode, seed",
-    [(False, seed) for seed in SEEDS]
-    + [pytest.param(True, seed, marks=pytest.mark.xfail(seed in LONG_ON_PAPER, strict=True, reason="more errands than the cap"))
-       for seed in SEEDS],
-)  # fmt: skip
-def test_the_planner_always_finishes_or_dies_trying(games, mode, seed):
-    log = games[seed, mode]
+def it_finishes_or_dies_trying(log):
     assert all(line.why for line in log.lines) and not (log.won and log.wiped)
-    assert log.won or log.wiped, (seed, log.lines[-3:])
+    assert log.won or log.wiped, log.lines[-3:]
 
 
-def test_no_errand_is_repeated_for_nothing(games):
+def no_errand_is_repeated_for_nothing(log):
     """Never the same way at the same place failing three times running."""
-    for key, log in games.items():
-        for a, b, c in zip(log.lines, log.lines[1:], log.lines[2:]):
-            same = len({(x.way, x.spot) for x in (a, b, c)}) == 1
-            assert not (same and {a.result, b.result, c.result} == {"failed"}), (key, a, b, c)
+    for a, b, c in zip(log.lines, log.lines[1:], log.lines[2:]):
+        same = len({(x.way, x.spot) for x in (a, b, c)}) == 1
+        assert not (same and {a.result, b.result, c.result} == {"failed"}), (a, b, c)
+
+
+def there_is_no_to_and_fro_between_needs(log):
+    """A need earlier in the quest may call the party off another again and
+    again, but each time something comes of it."""
+    stretches = []  # the quest's need, and whether anything was done for it
+    for line in log.lines:
+        need = line.why.split(", for ")[-1]
+        if not stretches or stretches[-1][0] != need:
+            stretches.append([need, False])
+        stretches[-1][1] |= line.result == "done"
+    for a, b, c, d in zip(stretches, stretches[1:], stretches[2:], stretches[3:]):
+        if (a[0], b[0]) == (c[0], d[0]):
+            assert any(s[1] for s in (a, b, c, d)), (a, b)
+    trips = [x.result for x in log.lines if x.way == "see_lord_british" and x.result != "interrupted"]
+    assert len(trips) < 10 or trips.count("done") >= 0.8 * len(trips)
+
+
+def no_outing_is_gone_back_to_for_nothing(log):
+    for line in log.lines:
+        assert line.took or line.way not in ("hunt", "raid", "raid_short", "grocer"), line
 
 
 def test_discovery_has_something_to_do_at_once():
-    assert sim.play(0, True).lines[0].why
+    assert sim.play(0, True, max_errands=1).lines[0].why
 
 
-def test_the_same_seed_plays_the_same_game(games):
-    assert sim.play(7, True).lines == games[7, True].lines
-    assert sim.play(7, False).lines == games[7, False].lines
-    assert games[7, True].lines != games[8, True].lines
+@pytest.mark.parametrize("mode", (False, True))
+def test_the_same_seed_plays_the_same_game(mode):
+    lines = sim.play(2, mode).lines
+    assert sim.play(2, mode).lines == lines
+    assert sim.play(3, mode, max_errands=len(lines)).lines != lines
 
 
-def test_the_planner_never_names_what_it_has_not_learned(monkeypatch):
+@pytest.mark.parametrize("seed", range(5))
+def test_the_planner_never_names_what_it_has_not_learned(monkeypatch, seed):
     """Discovery: every errand's spot was in the planner's own book when it
     was chosen. (One taken up again after an emergency may find its place
     crossed off meanwhile, as the emergency's own talk can do.)"""
@@ -105,9 +118,8 @@ def test_the_planner_never_names_what_it_has_not_learned(monkeypatch):
             return e
 
     monkeypatch.setattr(sim, "Planner", Watched)
-    for seed in range(5):
-        sim.play(seed, True)
-    assert len(seen) > 500
+    sim.play(seed, True)
+    assert len(seen) > 100
 
 
 def test_a_discovery_game_starts_with_what_can_be_seen():
@@ -133,23 +145,6 @@ def test_dawns_shops_are_never_written_down():
         finish(g.outing(errand("dawn_wizard", "learn", dawn)), g)
         shops = [s for kind in fill._SHOPS for s in g.book.spots(kind)]
         assert not [s for s in shops if s.map_id == discovery.DAWN_MAP]
-
-
-def test_there_is_no_to_and_fro_between_needs(games):
-    """A need earlier in the quest may call the party off another again and
-    again, but each time something comes of it."""
-    for (seed, mode), log in games.items():
-        stretches = []  # the quest's need, and whether anything was done for it
-        for line in log.lines:
-            need = line.why.split(", for ")[-1]
-            if not stretches or stretches[-1][0] != need:
-                stretches.append([need, False])
-            stretches[-1][1] |= line.result == "done"
-        for a, b, c, d in zip(stretches, stretches[1:], stretches[2:], stretches[3:]):
-            if (a[0], b[0]) == (c[0], d[0]):
-                assert any(s[1] for s in (a, b, c, d)), (seed, mode, a, b)
-        trips = [x.result for x in log.lines if x.way == "see_lord_british" and x.result != "interrupted"]
-        assert len(trips) < 10 or trips.count("done") >= 0.8 * len(trips), (seed, mode)
 
 
 # --- the game's own rules ---
@@ -692,12 +687,6 @@ def test_what_is_over_is_not_interrupted():
     g._risk = last_fight
     assert g._carry_out(e, g.outing(e)) == "done"
     assert e not in g.planner.errands
-
-
-def test_no_outing_is_gone_back_to_for_nothing(games):
-    for game in games.values():
-        for line in game.lines:
-            assert line.took or line.way not in ("hunt", "raid", "raid_short", "grocer"), line
 
 
 @pytest.mark.parametrize("mode", (False, True))
