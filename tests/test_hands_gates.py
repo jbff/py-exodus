@@ -185,7 +185,7 @@ def test_a_gate_that_moves_on_while_the_party_walks_to_it(play, full):
 
 
 def test_caught_on_the_site_by_a_wrong_moon_it_steps_off(play, full):
-    stand(play, (9, 8), 0)
+    stand(play, (8, 7), 0)
     go = trip(full, SNAKE_DOOR)
 
     def held_up(turn):
@@ -198,7 +198,7 @@ def test_caught_on_the_site_by_a_wrong_moon_it_steps_off(play, full):
 
 def test_a_monster_on_the_gates_square(play, full):
     """It waits for it as for anyone in the way; gone, the way goes on."""
-    stand(play, (10, 8), 20)
+    stand(play, (8, 6), 20)
     monsters(play, ("orc", *MAINLAND))
     go = trip(full, SNAKE_DOOR)
     play.screen._update_creatures = lambda: None
@@ -212,7 +212,7 @@ def test_a_monster_on_the_gates_square(play, full):
 
 
 def test_a_monster_that_stays_on_the_gates_square_ends_the_walk(play, full):
-    stand(play, (10, 8), 5)
+    stand(play, (8, 6), 5)
     monsters(play, ("orc", *MAINLAND))
     play.screen._update_creatures = lambda: None
     end, keys, _ = walk(play, trip(full, SNAKE_DOOR), full)
@@ -243,7 +243,7 @@ def test_by_land_whenever_there_is_a_way(play, full, phase):
 def test_the_cheaper_of_ship_and_gate(play, full, phase):
     """A frigate by Fawn's strait, and the party by the gate: with the gate
     about to open it takes that; just after, the ship."""
-    here = (9, 8)
+    here = (8, 7)
     stand(play, here, phase)
     sight = look(play.sm)
     coast = min((s for s in ships_by_land(full)), key=lambda s: len(find(full, SOSARIA, here, [s], ships=set(ships_by_land(full))).squares))

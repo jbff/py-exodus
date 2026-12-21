@@ -24,6 +24,7 @@ from py_exodus.constants import SOSARIA, Transport
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.route import Route, Step, find
+from py_exodus.hands.sea import lands
 from py_exodus.quest.book import Book
 from py_exodus.world import moons
 
@@ -61,8 +62,8 @@ def _carried(table: Sites, hop: Hop, phase: int, count: int, walk: int) -> int |
 
 
 def way(
-    look: Callable[..., Route | None], start: Square, goals: Set[Square], *, aboard: bool, ships: Set[Square],
-    table: Sites, phase: int,
+    chart: Chart, look: Callable[..., Route | None], start: Square, goals: Set[Square], *, aboard: bool,
+    ships: Set[Square], table: Sites, phase: int,
 ) -> Route | None:  # fmt: skip
     """The way there: by land if there is any; else, and from aboard, the
     cheapest by ship or by gate, a turn of waiting for the gate counted as a
@@ -74,7 +75,7 @@ def way(
     if by_land:
         return by_land
     by_sea = look(start, goals, frozenset(), ships) if ships else None
-    found = [by_sea, *(_by(hop, look, start, goals, table, phase) for hop in _hops(table))]
+    found = [by_sea, *(_by(hop, look, start, goals, table, phase) for hop in _hops(chart, table, start, goals))]
     return min(filter(None, found), key=lambda route: route.steps, default=None)
 
 
@@ -91,7 +92,7 @@ def way_over(
         return find(chart, SOSARIA, start, goals, craft=sight.craft, blocked=off, fire=fire, ships=ships)
 
     aboard, phase = sight.craft == Transport.SHIP, moons.celestial(*sight.moons)
-    return way(look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
+    return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
 
 
 def _by(
@@ -108,9 +109,15 @@ def _by(
     return Route((*to.squares, there, *beyond.squares), to.steps + turn - len(to.squares) + beyond.steps)
 
 
-def _hops(table: Sites) -> list[Hop]:
-    """Every gate there is in a round of the moons."""
-    return sorted({gate for p in range(moons.PHASES) if (gate := moons.gate(table, p))})
+def _hops(chart: Chart, table: Sites, start: Square, goals: Set[Square]) -> list[Hop]:
+    """The gates of a round of the moons from the land ``start`` is on to
+    one with a goal: no way is looked for by the others."""
+    if not table:
+        return []
+    on = lands(chart, SOSARIA)
+    ends = {on[at] for at in goals if at in on}
+    hops = {gate for p in range(moons.PHASES) if (gate := moons.gate(table, p))}
+    return sorted((a, b) for a, b in hops if start in on and on.get(a) == on[start] and on.get(b) in ends)
 
 
 def taken(table: Sites, squares: Sequence[Step]) -> Hop | None:

@@ -223,8 +223,9 @@ class Go:
                 around = None
             return around or through
 
+        goals = frozenset(chart.on_map(self._map_id, *goal) for goal in self.goals)
         return gates.way(
-            look, here, frozenset(self.goals), aboard=sight.craft == Transport.SHIP, ships=self.ships,
+            chart, look, here, goals, aboard=sight.craft == Transport.SHIP, ships=self.ships,
             table=self.sites, phase=moons.celestial(*sight.moons),
         )  # fmt: skip
 
