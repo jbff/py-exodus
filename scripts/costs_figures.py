@@ -10,6 +10,10 @@ from py_exodus.constants import MAX_PARTY_MEMBERS, VIEWPORT_TILES, Profession
 from py_exodus.entities.party import mana_a_tick
 
 MIN_SAMPLES = 10
+#: By sea a guess: the turns the wind takes on a voyage of some 70 squares,
+#: and the healing of its fights. The old autoplay's 100 recorded games, 46,985
+#: squares sailed, had 1.3 fights in 100 squares, which cost the party 40 HP in
+#: all, and shots 22 more.
 TRAVEL = {"sea": 100, "level": 20}
 
 #: Plain estimates, in steps, for what the recordings do not say. Searching,

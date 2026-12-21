@@ -60,7 +60,7 @@ Sizes are my estimates, in lines.
 
 - **The planner is told:** nothing new.
 - **The hands** step onto the frigate, B, sail, X beside the shore, step off.
-- **Wind:** read from the panel. One heading is blocked about a third of the time (12% calm, 22% headwind). If another heading gets the party just as close, it takes that. In a full calm (12%) no heading is open, and it waits for the wind: a pass with a name. A roll comes about every 10 turns, so a wait seldom comes near Go's 30 turns without headway, and gets no exemption: a longer calm fails the walk, and the planner sends the party again.
+- **Wind:** read from the panel. One heading is blocked about a third of the time (12% calm, 22% headwind). If another heading gets the party just as close, it takes that. In a full calm (12%) no heading is open, and it waits for the wind: a pass with a name. A roll comes about every 10 turns. The turns the wind holds the ship do not count against Go's 30 turns without headway (user, 2026-12-21: 4 of 80 real legs were given up for bad wind alone).
 - **The whirlpool:** Go keeps off its square and those round it, unless it was sent there. It is priced as a danger, high enough that Go goes round it whenever there is a way round; touching it lands the party in Ambrosia.
 - **Chests on the shore** seen from the ship: the party lands, opens the chest and boards again **(user: always picked up, short of an emergency)**.
 - **Exists:** the route finder already takes a craft. **New:** the rest.

@@ -17,11 +17,8 @@ from py_exodus.quest.tree import NOWHERE, Tree, Way
 CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys()
 # Nothing sets the signal shut_in in a real game yet (player/view.py): its
 # ways are closed.
-#: Ways the hands could carry out, closed until the round that opens them:
-#: the rod of the Snake is on an isle, and waits for the ship. The ways to
-#: capture a ship, and to a healer by one, are closed in the tree itself, for
-#: the paper game too (its "nowhere").
-LATER = frozenset({"touch_snake"})
+# The ways to capture a ship, and to a healer by one, are closed in the tree
+# itself, for the paper game too (its "nowhere").
 
 
 def order_for(errand: Errand, way: Way, tree: Tree) -> Order:
@@ -36,8 +33,8 @@ def order_for(errand: Errand, way: Way, tree: Tree) -> Order:
 
 
 def opened(tree: Tree) -> Tree:
-    """The tree with every way the hands can't do yet closed, and those
-    for later: no place is near enough for it."""
+    """The tree with every way the hands can't do yet closed: no place is
+    near enough for it."""
     ways = {i: replace(w, near=NOWHERE) if _closed(w) else w for i, w in tree.ways.items()}
     return replace(tree, ways=ways)
 
@@ -45,4 +42,4 @@ def opened(tree: Tree) -> Tree:
 def _closed(way: Way) -> bool:
     """The hands have no job for it, or none for anything it yields."""
     asked = {(way.does, need) for need in way.yields}
-    return way.does in CLOSED or way.id in LATER or bool(asked) and asked <= NOT_BUILT
+    return way.does in CLOSED or bool(asked) and asked <= NOT_BUILT

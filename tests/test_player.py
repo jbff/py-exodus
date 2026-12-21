@@ -19,7 +19,7 @@ from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order
 from py_exodus.hands.town_jobs import ready
 from py_exodus.player import player as player_module
-from py_exodus.player.orders import CLOSED, LATER, opened, order_for
+from py_exodus.player.orders import CLOSED, opened, order_for
 from py_exodus.player.player import MAPS, Player
 from py_exodus.player.view import view
 from py_exodus.quest import tree
@@ -94,21 +94,19 @@ def test_every_way_has_a_job_or_is_closed():
 
 def test_closed_lost_the_dungeon_ways():
     """Stage 4b: the planner's side knows the dungeon ways, and no job the
-    hands have is closed. Of the rods, only the Snake's is closed by its
-    way, till the party sails there."""
+    hands have is closed. Stage 5: nor is any rod."""
     t = tree.load()
     assert not CLOSED & set(JOBS)
     assert not CLOSED & {"raid", "explore_dungeon", "touch", "drink", "leave", "ignite"}
-    assert LATER == {"touch_snake"} < {i for i, w in t.ways.items() if w.does == "touch"}
     open_now = {i for i, w in opened(t).ways.items() if w.near != -1}
-    assert {"touch_kings", "touch_fire", "touch_force", "raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
-    assert {i for i, w in t.ways.items() if w.does == "drink"} <= open_now and not LATER & open_now
+    assert {"raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
+    assert {i for i, w in t.ways.items() if w.does in ("drink", "touch")} <= open_now
 
 
 def test_the_closed_ways_are_never_chosen():
     t = opened(tree.load())
     planner_tree = tree.load()
-    shut = {i for i, w in planner_tree.ways.items() if w.does in CLOSED or w.near == -1} | LATER | {"ask_lord_british"}
+    shut = {i for i, w in planner_tree.ways.items() if w.does in CLOSED or w.near == -1} | {"ask_lord_british"}
     assert {i for i, w in t.ways.items() if w.near == -1} == shut
     assert all(w == planner_tree.ways[i] for i, w in t.ways.items() if i not in shut)
 

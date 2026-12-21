@@ -12,11 +12,15 @@ from py_exodus.hands import sea
 from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.field_jobs import to_a_chest
 from py_exodus.hands.fire import under_fire
 from py_exodus.hands.go import NO_HEADWAY, Go
+from py_exodus.hands.hands import Hands
 from py_exodus.hands.keyboard import press
+from py_exodus.hands.order import Order
 from py_exodus.hands.route import find, price
 from py_exodus.player.player import Player
+from py_exodus.player.view import view
 from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
 from tests.quest_helpers import YEW_GATE, gate
@@ -365,6 +369,26 @@ def test_against_the_wind_in_a_shots_reach_it_sails_on_another_way(play, full): 
     assert OPEN_SEA in under_fire(sight, full)
     answer = trip((53, 12), ()).step(sight, full)
     assert isinstance(answer, Press) and answer.key in ("up", "down", "left")
+
+
+def test_from_aboard_it_lands_for_a_chest_on_the_shore(play, full):  # noqa: F811
+    """What a monster beaten along the coast leaves."""
+    aboard(play, BAY)
+    monsters(play)
+    chest = next((x, y) for x in range(43, 48) for y in range(15, 20) if full.tile(SOSARIA, x, y) == "grass")
+    play.party.dynamic_objects = [{"tile": "chest", "x": chest[0], "y": chest[1]}]
+    route = to_a_chest(look(play.sm), full)
+    assert "x" in route.squares and route.squares[-1] == chest
+    assert "chest" in view(look(play.sm), play.party, full).signals
+    hands = Hands(full, Book())
+    hands.give(Order("open_hand", "opened", None))
+    for _ in range(4000):
+        end = hands.step(play.sm)
+        if isinstance(end, (Done, Failed)):
+            break
+        play.sm.update(1 / 60)
+    assert end == Done() and play.party.transport == Transport.FOOT
+    assert not any(o["tile"] == "chest" for o in play.party.dynamic_objects)
 
 
 # --- the whirlpool ------------------------------------------------------------------------

@@ -50,7 +50,7 @@ def view(
         hps = [m.hp for m in living.values()]
         walk, trap = TOLLS
         here = (sight.x, sight.y)
-        turns = (*route.squares, (here, *route.squares)[-1])  # the walk, and the turn that opens it
+        turns = (*route.turns(here), (here, *route.squares)[-1])  # the walk, and the turn that opens it
         tolls = {
             walk: toll(sight, turns, chart) if surface else 0,
             trap: risk.trap(hps, list(living).index(opener), living[opener].disarm, sight.level),

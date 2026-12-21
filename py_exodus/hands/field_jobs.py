@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
+from functools import partial
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import Spell, Transport
@@ -266,14 +267,14 @@ def _beside(sight: Sight, chart: Chart, prey: set[Square]) -> set[Square]:
 
 
 def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
-    """The cheapest way onto a chest lying on Sosaria in sight. A chest in a
-    town is the town's. Whether its shots are worth the chest is the
+    """The cheapest way onto a chest lying on Sosaria in sight: from aboard,
+    ashore too. A chest in a town is the town's. Whether its shots are worth the chest is the
     planner's to weigh (fire.toll). Below ground the chest in reach is the
     one seen underfoot: G and the chest spell open no other."""
     if sight.place == "dungeon":
         return Route((), 0) if sight.underfoot == "chest" else None
     chests = {at for at, name in sight.seen.items() if name == "chest"} if sight.place == "surface" else set()
-    return _way(sight, chart, chests)
+    return _way(sight, chart, chests, ships=frozenset())
 
 
 def shots_on_the_way(
@@ -288,22 +289,27 @@ def shots_on_the_way(
     of the way is judged, those out of sight by the map."""
     if sight.place != "surface" or not fire:
         return 0
-    route = _way(sight, chart, goals, fire=fire)
-    if route is None and goals and (ships or sight.craft == Transport.SHIP):
-        route = find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, fire=fire, ships=ships)
+    route = _way(sight, chart, goals, fire=fire, ships=ships)
     return toll(sight, route.turns((sight.x, sight.y)), chart) if route else 0
 
 
 def _way(
     sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset(),
     wary: frozenset[Square] = frozenset(), prey: frozenset[Square] = frozenset(), fire: frozenset[Square] | None = None,
+    ships: frozenset[Square] | None = None,
 ) -> Route | None:  # fmt: skip
     """The cheapest way to one of ``goals``, never on ``off``, as Go counts
-    it for a walk up to the monsters on ``prey`` (whose ``fire`` it may be given)."""
+    it for a walk up to the monsters on ``prey`` (whose ``fire`` it may be
+    given). It keeps to the craft the party is in; given ``ships``, those it
+    may board, it goes by sea where that craft has no way."""
     if (sight.x, sight.y) in goals:
         return Route((), 0)
+    if not goals:
+        return None
     here, fire = (sight.x, sight.y), under_fire(sight, chart, prey) if fire is None else fire
-    return find(chart, SOSARIA, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire) if goals else None
+    look = partial(find, chart, SOSARIA, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire)
+    by_sea = bool(ships) or ships is not None and sight.craft == Transport.SHIP
+    return look() or (look(ships=ships) if by_sea else None)
 
 
 _OPEN = "open"  # the trial of the one try at a chest
