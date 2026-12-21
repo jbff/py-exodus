@@ -171,7 +171,10 @@ NOTE = (
     "what such a row brings is marked in risk, with how many outings it is from. "
     "mark is the trips to the rods of the depths, mark_kings the one to the rod of "
     "Kings. Nobody has measured explore_depths, the levels below a dungeon's top: it "
-    "takes mark's figures, a guess in every band."
+    "takes mark's figures, a guess in every band. ship: of 1000 outings, how many leave a ship the party can "
+    "walk to and board: a hunt's from the 122 pirates fought in 48 real games of Autoplay 2.0, with ships saying how many "
+    "fights that is by band (at levels 1-4 measured, with a guess in it: that a hunt's turns bring as "
+    "many pirates as any others; past them the same rate, a guess); a capture's a guess (scripts/costs_ships.py)."
 )
 OPENING_NOTE = (
     " from: opening marks a row measured in Autoplay 2.0's own games at "
