@@ -49,6 +49,15 @@ def circuits() -> tuple[Circuit, ...]:
     )
 
 
+#: Where to look for the whirlpool: down the west edge and along the south
+#: edge of the sea, where it drifts longest (measured with the drift on two
+#: million moves). Not a hunting circuit: nobody picks it by a town.
+WHIRLPOOL_LOOP = Circuit(
+    "whirlpool", (), "the rim of the sea",
+    ((2, 10), (2, 24), (2, 38), (2, 52), (2, 62), (20, 62), (38, 62), (56, 62)),
+)  # fmt: skip
+
+
 def circuit(spot: Square) -> Circuit:
     """The circuit that begins nearest to ``spot``."""
     return min(circuits(), key=lambda c: sosaria_steps(spot, c.start))

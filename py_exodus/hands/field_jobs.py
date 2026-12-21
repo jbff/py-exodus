@@ -208,17 +208,18 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):
         return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
-    return _leg(order, (sight.x, sight.y), off, shore)
+    return leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)
 
 
-def _leg(order: Order, here: Square, off: frozenset[Square], shore: frozenset[Square]) -> Walk:
-    """The walk to the circuit's waypoint that is next: once the party
-    stands on one, the one after it."""
-    waypoints = grounds.circuit((order.spot.x, order.spot.y)).waypoints
+def leg_of(
+    order: Order, here: Square, waypoints: tuple[Square, ...], off: frozenset[Square], shore: frozenset[Square], waits: bool = True
+) -> Walk:
+    """The walk to the waypoint that is next, on a circuit of the hunt or
+    the whirlpool's loop: once the party stands on one, the one after it."""
     leg = order.memory.get("leg", 0) % len(waypoints)  # a hunt saved on a circuit of more waypoints
     order.memory["leg"] = (leg + (here == waypoints[leg])) % len(waypoints)
     trip = f"leg {order.memory['leg']}"  # only so that each leg has a Go of its own (hands.py)
-    return Walk(SOSARIA, (waypoints[order.memory["leg"]],), off=off, wary=shore, trip=trip, waits=True)
+    return Walk(SOSARIA, (waypoints[order.memory["leg"]],), off=off, wary=shore, trip=trip, waits=waits)
 
 
 def _land(order: Order, chart: Chart) -> tuple[frozenset[Square], frozenset[Square]]:
