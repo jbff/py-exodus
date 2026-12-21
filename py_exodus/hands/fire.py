@@ -56,7 +56,7 @@ def in_reach(sight: Sight, square: Square, chart: Chart | None = None, but: Coll
     shooters = (f for f in sight.figures if f.name in SHOOTERS and (f.x, f.y) not in but)
     stood = (_stepped(sight, f, square, chart) for f in shooters)
     seen = any(at and _hits(sight, at, square, chart) for at in stood)
-    return seen or bool(chart) and square in _behind_forests(chart.land(SOSARIA))
+    return seen or bool(chart) and square in unseen_reach(chart)
 
 
 def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) -> Square | None:
@@ -87,7 +87,13 @@ def under_fire(sight: Sight, chart: Chart | None = None, prey: Collection[Square
     if sight.place != "surface":
         return frozenset()
     seen = frozenset(at for at in sight.seen if in_reach(sight, at, chart, prey))
-    return seen | _behind_forests(chart.land(SOSARIA)) if chart else seen
+    return seen | unseen_reach(chart) if chart else seen
+
+
+def unseen_reach(chart: Chart) -> frozenset[Square]:
+    """Where a pirate the party can't see may hit it, by the map alone: it
+    stays the same, whoever is about."""
+    return _behind_forests(chart.land(SOSARIA))
 
 
 @lru_cache(maxsize=2)

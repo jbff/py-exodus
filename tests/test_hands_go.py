@@ -371,6 +371,24 @@ def test_a_forest_that_may_hide_a_pirate_costs_the_same_in_sight_and_out(play, f
     assert end == Done() and not returns(squares)
 
 
+def test_a_monster_at_its_side_does_not_turn_it_from_a_lane_the_map_marks(play, full):
+    """Seed 126 at level 6 (2026-12-21): the lane ahead lies behind forests
+    that may hide a pirate, as the map always said, so the way was priced
+    again at every look, and a wizard beside the party turned it back nine
+    turns running. No shooter was about."""
+    play.party.x, play.party.y = 38, 37
+    go = Go([(49, 34)], SOSARIA)
+    go.step(look(play.sm), full)
+    chosen, (x, y) = go._route, go._route[0]
+    assert not under_fire(look(play.sm), full).isdisjoint(chosen)
+    play.party.x, play.party.y = x, y
+    ahead = chosen[1]
+    for beside in ((ahead[0], ahead[1] - 1), (ahead[0], ahead[1] + 1)):
+        monsters(play, ("wizard", *beside))
+        go.step(look(play.sm), full)
+        assert go._route == chosen[1:]
+
+
 def test_under_fire_it_keeps_its_route_when_no_other_is_cheaper(play, full):
     """A strip of shore: no way but through the reach."""
     go, chosen, fire = comes_into_sight(play, full, (44, 37), (48, 37), (52, 38))

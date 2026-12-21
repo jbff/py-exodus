@@ -12,7 +12,7 @@ from py_exodus.hands import below
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.fire import under_fire
+from py_exodus.hands.fire import under_fire, unseen_reach
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price
 from py_exodus.world.map import DungeonMap
@@ -31,7 +31,8 @@ class Go:
 
     It keeps the one route it chose, and takes a new one only when it is
     pushed off it, when the way is blocked (a locked door, or someone on the
-    next square), or when a shot can now reach it. Under fire it prices the
+    next square), or when a shooter in sight can now reach it; what the map
+    says of unseen ones was known when it chose. Under fire it prices the
     ways again, by the rule it chose the route by, and changes only to one
     cheaper than what is left of its own: so it does not swing between two as
     good as each other. That is a new walk, with its own headway.
@@ -51,8 +52,7 @@ class Go:
     a ship: one of ``ships``, or the one it is aboard, and then it lands where
     the whole way left is cheapest. Its route says where to go aboard and
     where to leave the ship; it takes a new one when the ship it goes to is
-    gone. A voyage is long to look for, so it is priced again only for a
-    shot's reach in sight, and when its next square is one by the whirlpool.
+    gone. A voyage is priced again too when its next square is one by the whirlpool.
     That drifts about, so where it is now says nothing of the squares further
     on; the ship sails round it where it can, unless it is the goal. When the wind is against its next step it
     takes another way as short, or in a shot's reach any other; with none, or
@@ -111,7 +111,7 @@ class Go:
         terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": self.ships}
         way = partial(self._way, sight, chart, here, moongates(sight, goals) | self.off, people, terms)
         cost = partial(price, chart, self._map_id, **terms)
-        shots = fire.intersection(sight.seen) if aboard or "b" in self._route else fire
+        shots = fire - unseen_reach(chart)  # a shooter's in sight: the map's own were priced when the way was chosen
         # The route chosen is kept. A new one only with no route yet, when
         # pushed off it, or blocked: a locked door (is there still no other
         # way, and a key?), someone on the next square, or the ship it goes
