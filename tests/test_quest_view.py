@@ -11,7 +11,7 @@ from py_exodus.entities.party import Party
 from py_exodus.quest import tree
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import Spot, Test, View, measure, rest_turns, shortfall
-from tests.quest_helpers import member, view
+from tests.quest_helpers import FIT, member, view
 
 
 def test_who_a_test_is_about():
@@ -295,7 +295,7 @@ def _rested_in_the_game(ann: Character, bar: Test) -> tuple[int, int, View]:
 @pytest.mark.parametrize(
     "who, hp, mp, bar",
     [
-        ("CLERIC", 30, 0, Test("heal_pct", 70, "living")),
+        ("CLERIC", 30, 0, Test("heal_pct", FIT, "living")),
         ("CLERIC", 1, 0, Test("heal_pct", 100, "living")),
         ("CLERIC", 150, 3, Test("mp_pct", 100, "living")),
         ("DRUID", 150, 3, Test("mp_pct", 100, "living")),  # two a turn (Book of Lore)

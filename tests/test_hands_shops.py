@@ -8,7 +8,8 @@ import pytest
 from py_exodus import special_commands
 from py_exodus.assets import AssetManager
 from py_exodus.constants import ArmorType, Status, WeaponType
-from py_exodus.entities.gear import BEST_WEAPONS
+from py_exodus.entities.gear import BEST_WEAPONS, smith_prices
+from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, piece_prices
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -25,14 +26,17 @@ from py_exodus.screens.town import TownScreen
 from py_exodus.screens.vendor_dialog import FoodVendorDialog, GuildVendorDialog
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import new_game, run
+from tests.quest_helpers import GULCH_GROCER, shop, shops
 
 #: The grocers that can be walked to, each with a stand at the counter.
-GROCERS = [Spot(3, 48, 49), Spot(4, 31, 17), Spot(5, 18, 49), Spot(6, 26, 25), Spot(9, 32, 49)]
+GROCERS = shops("grocer", "LCB", "YEW", "MOON", "GREY", "MONTOR_W")
 YEW = GROCERS[1]
-GUILD = Spot(6, 33, 21)
-WEAPONS = [Spot(3, 39, 19), Spot(6, 29, 43), Spot(8, 26, 11), Spot(9, 50, 35)]
-ARMOUR = [Spot(3, 50, 20), Spot(6, 35, 44), Spot(8, 35, 12), Spot(9, 51, 28)]
-HEALERS = [Spot(1, 46, 26), Spot(4, 48, 10), Spot(5, 50, 50)]
+GUILD = shop("guild", "GREY")
+WEAPONS = shops("weapons", "LCB", "GREY", "MONTOR_E", "MONTOR_W")
+ARMOUR = shops("armour", "LCB", "GREY", "MONTOR_E", "MONTOR_W")
+HEALERS = shops("healer", "BRITISH", "YEW", "MOON")
+FEES, PIECE = healer_prices(), piece_prices()
+SOLD_WEAPONS, SOLD_ARMOUR = smith_prices("weapons"), smith_prices("armour")  # what the smiths pay: what they sell for
 TREE = load()  # its starving line and spare go with the orders
 
 
@@ -201,7 +205,7 @@ def test_first_used_in_the_town_by_a_party_that_knows_little(play, assets):
 
 # --- behind a locked door ------------------------------------------------------
 
-GULCH = Spot(10, 52, 33)  # Death Gulch's grocer
+GULCH = GULCH_GROCER  # Death Gulch's grocer
 
 
 def at_the_gulch(play, *keys):
@@ -497,7 +501,7 @@ def rich(play, *gold):
 
 
 @pytest.mark.parametrize("need, amount, price, said", [
-    ("torches", 10, 60, "tyt"), ("keys", 2, 100, "kyk"), ("gems", 3, 225, "gygyg")
+    ("torches", 10, 10 * PIECE["torch"], "tyt"), ("keys", 2, 2 * PIECE["key"], "kyk"), ("gems", 3, 3 * PIECE["gem"], "gygyg")
 ])
 def test_from_sosaria_to_the_guild(play, full, need, amount, price, said):
     rich(play, 1000, 0, 0, 0)
@@ -667,7 +671,11 @@ def test_from_sosaria_to_all_spares_sold(play, full, shop, spot):
     else:  # the Cleric has the chain, and her cloth is left
         assert armours(play)[CLERIC] == ArmorType.CHAIN
         assert packs(play) == {"DAGGER": 2, "MACE": 1, "SWORD": 1}
-    assert play.party.gold == {"weapons": 5 + 5 + 30 + 200, "armour": 75 * 3}[shop]
+    sold = {
+        "weapons": 2 * SOLD_WEAPONS[WeaponType.DAGGER] + SOLD_WEAPONS[WeaponType.MACE] + SOLD_WEAPONS[WeaponType.SWORD],
+        "armour": 3 * SOLD_ARMOUR[ArmorType.CLOTH],
+    }
+    assert play.party.gold == sold[shop]
 
 
 def test_the_sword_is_readied_and_the_dagger_sold(play, full):
@@ -691,7 +699,7 @@ def test_what_the_smith_does_not_deal_in_is_kept(play, full):
     town(play, WEAPONS[0])
     end, _ = run(play, ordered(full, sell("weapons", WEAPONS[0])))
     assert end == Done() and weapons(play)[CLERIC] == weapons(play)[WIZARD] == WeaponType.EXOTIC
-    assert packs(play) == {"SWORD_P2": 1, "SWORD_P4": 1, "AXE": 1} and play.party.gold == 1000 + 5 + 30
+    assert packs(play) == {"SWORD_P2": 1, "SWORD_P4": 1, "AXE": 1} and play.party.gold == 1000 + SOLD_WEAPONS[WeaponType.DAGGER] + SOLD_WEAPONS[WeaponType.MACE]
 
 
 def test_the_purse_is_too_full_to_sell(play, full):
@@ -835,18 +843,18 @@ def alive(play):
 @pytest.mark.parametrize("spot", HEALERS)
 def test_from_sosaria_to_all_alive(play, full, spot):
     """Everyone dead but one."""
-    rich(play, 0, 900, 900, 900)
+    rich(play, 0, *[FEES[RECALL]] * 3)
     struck(play, Status.DEAD, Status.GOOD, Status.DEAD, Status.ASHES)
     end, keys = run(play, ordered(full, healer("alive", spot)))
-    assert end == Done() and all(alive(play)) and play.party.gold == 2700 - 1900 and keys.count("t") == 3
+    assert end == Done() and all(alive(play)) and play.party.gold == 3 * FEES[RECALL] - (2 * FEES[RAISE] + FEES[RECALL]) and keys.count("t") == 3
 
 
 @pytest.mark.parametrize("spot", HEALERS)
 def test_from_sosaria_to_all_cured(play, full, spot):
-    rich(play, 100, 100, 100, 0)
+    rich(play, *[FEES[CURE]] * 3, 0)
     struck(play, Status.POISONED, Status.GOOD, Status.POISONED, Status.GOOD)
     end, keys = run(play, ordered(full, healer("cured", spot)))
-    assert end == Done() and play.party.gold == 100 and keys.count("t") == 2
+    assert end == Done() and play.party.gold == FEES[CURE] and keys.count("t") == 2
     assert all(m.status == Status.GOOD for m in play.party.members)
 
 
@@ -856,7 +864,7 @@ def test_from_sosaria_to_all_healed(play, full, spot):
     for m, hp in zip(play.party.members, (50, 100, 30, 70)):
         m.hp = hp
     end, keys = run(play, ordered(full, healer("hp", spot, 50)))
-    assert end == Done() and play.party.gold == 500 and keys.count("t") == 2
+    assert end == Done() and play.party.gold == 900 - 2 * FEES[HEAL] and keys.count("t") == 2
     assert [m.hp == m.max_hp for m in play.party.members] == [True, True, True, False]
 
 
@@ -879,7 +887,7 @@ def test_the_poisoned_are_healed_once(play, full, poisoned):
         m.hp = hp
     town(play, HEALERS[1])
     end, keys = run(play, ordered(full, healer("hp", amount=100)))
-    assert end == Done() and keys.count("t") == 4 and play.party.gold == 5000 - 800
+    assert end == Done() and keys.count("t") == 4 and play.party.gold == 5000 - 4 * FEES[HEAL]
 
 
 def test_who_is_not_poisoned_is_healed_to_the_full(play, full):
@@ -936,7 +944,7 @@ def test_no_sharing_at_the_counter_if_it_is_even(play, full):
     assert end == Done() and "h" not in keys
 
 
-@pytest.mark.parametrize("food", [(0,) * 4, (99, 0, 0, 0), (33, 0, 33, 33), (25, 24, 25, 25)])
+@pytest.mark.parametrize("food", [(0,) * 4, (99, 0, 0, 0), (33, 0, 33, 33), (TREE.starving, TREE.starving - 1, TREE.starving, TREE.starving)])
 def test_the_hungry_raise_nobody(play, full, food):
     """A share with the dead would leave the living under 25 each, starving:
     nothing is handed over, and nothing paid."""
@@ -991,7 +999,7 @@ def test_a_cure_that_worked_is_not_counted_though_they_are_poisoned_again(play, 
                     m.character.status = Status.POISONED
 
     end, keys = run(play, ordered(full, healer("cured")), poison)
-    assert end == Done() and not again and keys.count("t") == 8 and play.party.gold == 5000 - 800
+    assert end == Done() and not again and keys.count("t") == 8 and play.party.gold == 5000 - 8 * FEES[CURE]
 
 
 # --- the tables -------------------------------------------------------------------

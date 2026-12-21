@@ -22,6 +22,7 @@ from py_exodus.state_machine import StateMachine
 from py_exodus.world.dungeon import ROD_HURT, SAYS
 from py_exodus.world.map import DungeonTile
 from tests.play_driver import PlaySession
+from tests.quest_helpers import PERINIAN_ROD
 from tests.test_game_loop import _build_test_party
 
 BRITISH, EXODUS, MOON, GREY, DEVIL, DEATH_GULCH, DAWN = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "EXODUS", "MOON", "GREY", "DEVIL", "DEATH", "DAWN"))
@@ -579,11 +580,12 @@ def test_the_view_ends_at_a_door_and_goes_round_the_edge(play):
     below(play)
     light(play)
     state = play.screen.state
-    state.x, state.y, state.dir = 13, 11, Direction.EAST  # two squares west of a rod, at the level's east edge
+    rod = PERINIAN_ROD
+    state.x, state.y, state.dir = rod.x - 2, rod.y, Direction.EAST  # two squares west of a rod, at the level's east edge
     s = look(play.sm)
-    assert s.seen[15, 11] == "mark" and s.seen[0, 11] == "wall"  # round the edge, and no further
-    assert (1, 11) not in s.seen
-    assert {square[0] for square in s.seen} == {13, 14, 15, 0}
+    assert s.seen[rod.x, rod.y] == "mark" and s.seen[0, rod.y] == "wall"  # round the edge, and no further
+    assert (1, rod.y) not in s.seen
+    assert {square[0] for square in s.seen} == {rod.x - 2, rod.x - 1, rod.x, 0}
 
 
 def test_a_fountain_and_a_rod_show_by_their_question_lit_or_not(play):
@@ -624,7 +626,7 @@ def test_the_gems_plan(play):
     for (x, y), name in s.plan.items():
         tile = level[y][x].name.lower()
         assert name == (tile if tile in told else SOMETHING)
-    assert s.plan[5, 6] == "secret_door" and s.plan[15, 11] == SOMETHING  # told from a wall; a rod is not told
+    assert s.plan[5, 6] == "secret_door" and s.plan[PERINIAN_ROD.x, PERINIAN_ROD.y] == SOMETHING  # told from a wall; a rod is not told
     press(play.sm, "return")
     assert not look(play.sm).plan
 

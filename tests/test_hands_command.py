@@ -15,6 +15,7 @@ from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.screens.town import TownScreen
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
+from tests.quest_helpers import BRITISH_GATE
 
 BRITISH, MOON, YEW, GREY = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "MOON", "YEW", "GREY"))
 TALK = (("talk:member", "2"), ("talk:direction", "up"))
@@ -297,7 +298,7 @@ def test_another_map_or_screen(play, assets):
 
 def test_entering_a_castle_is_a_change_of_place(play):
     """The key is pressed once, and the picture tells that it worked."""
-    play.party.x, play.party.y = 45, 18
+    play.party.x, play.party.y = BRITISH_GATE
     assert run(play, Command("e", ())) == (INTERRUPTED, ["e"])
     assert (look(play.sm).place, look(play.sm).map_id) == ("town", BRITISH)
 

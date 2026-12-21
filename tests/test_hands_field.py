@@ -8,6 +8,7 @@ import pytest
 from py_exodus.combat import magic
 from py_exodus.constants import Profession, Spell, Status
 from py_exodus.entities import risk
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import chest_gold_spell
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
@@ -26,6 +27,7 @@ from py_exodus.world.grounds import ashore, circuit, circuits
 from tests.play_driver import PlaySession
 from tests.test_hands_go import monsters
 from tests.test_hands_lord_british import GATE, castle, new_game, run
+from tests.quest_helpers import BRITAIN_GATE, YEW_GATE
 from tests.test_hands_shops import (
     CLERIC, PALADIN, THIEF, WIZARD,
     foods, member, ordered, party, run_loading, struck, town,
@@ -325,7 +327,7 @@ def test_a_rest_outside_leaves_the_town_first(play, full):
     end, keys = run(play, ordered(full, rest("heal_mp", 60)))
     assert end == Done() and look(play.sm).place == "surface" and member(play, CLERIC).mp == 60
     passed = keys.index("space")  # out of the castle, then the turns
-    assert passed > 20 and set(keys[passed:]) == {"space"} and len(keys) - passed < 55 - passed // 4
+    assert passed > 20 and set(keys[passed:]) == {"space"} and len(keys) - passed < 55 - passed // AGE_EVERY_OFF_SOSARIA
 
 
 def test_a_rest_in_a_town_stays_there(play, full):
@@ -334,7 +336,7 @@ def test_a_rest_in_a_town_stays_there(play, full):
     castle(play)
     end, keys = run(play, ordered(full, Order("rest_in", "heal_mp", None, 20)))
     assert end == Done() and look(play.sm).place == "town" and member(play, CLERIC).mp == 20
-    assert set(keys) == {"space"} and 4 * 14 <= len(keys) <= 4 * 15  # a point every 4th turn, 15 outside
+    assert set(keys) == {"space"} and AGE_EVERY_OFF_SOSARIA * 14 <= len(keys) <= AGE_EVERY_OFF_SOSARIA * 15  # a point every 4th turn, 15 outside
 
 
 def test_a_rest_in_a_town_is_not_taken_outside(play, full):
@@ -411,7 +413,7 @@ def test_a_rest_is_over_when_the_planner_says_so(play, full, need):
 # --- hunting -------------------------------------------------------------------
 
 WALKS = 150  # keys a hunt with nothing coming is watched for: it never ends by itself
-BRITAIN, YEW = (46, 19), (34, 16)  # their gates
+BRITAIN, YEW = BRITAIN_GATE, YEW_GATE  # their gates
 
 
 def hunt(gate=GATE):

@@ -3,14 +3,70 @@ game that answers the planner's errands."""
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import cache
 
-from py_exodus.constants import MARK_LEVEL, TOP_LEVEL
+from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
+from py_exodus.constants import MARK_LEVEL, SOSARIA, TOP_LEVEL
 from py_exodus.quest import fill, sim
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Tree
+from py_exodus.quest.tree import load as load_tree
 from py_exodus.quest.view import CARDS, Member, Spot, View
+from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
+from py_exodus.world.loader import load_map
+
+#: Where the party stands on coming into a dungeon (level 1 counted from 0),
+#: as the hands write a square below ground: x, y, level, facing.
+ENTRY = (*ENTRY_SQUARE, 0, ENTRY_FACING.name.lower())
+
+
+#: The lines of the quest tree that tests ask for by name.
+_TREE = load_tree()
+STARVING, NEAR_DEATH, FIT, FED = _TREE.starving, _TREE.near_death, _TREE.fit, _TREE.fed
+DEPTHS_LEVEL, DEPTHS_TORCHES = _TREE.depths_level, _TREE.depths_torches
+#: What the tree wants of a pack: keys and torches to have, the gold of Ambrosia's trip.
+KEYS, TORCHES = _TREE.needs["keys"].test.at_least, _TREE.needs["torches"].test.at_least
+AMBROSIA_GOLD = next(a.at_least for a in _TREE.ways["ambrosia_stats"].pack if a.need == "gold")
+
+
+@cache
+def the_book() -> Book:
+    """The walkthrough's notebook, made once for every test that reads a map
+    fact from it."""
+    return fill.everything()
+
+
+@cache
+def gate(name: str) -> tuple[int, int]:
+    """Where the Sosaria map's portal to the map ``name`` (as
+    assets.MAP_NAME_TO_ID names it) stands."""
+    assets = AssetManager()
+    assets.load_definitions()
+    where = MAP_NAME_TO_ID[name]
+    portal = next(p for p in load_map(SOSARIA, assets).portals if p.dest_map_id == where)
+    return portal.x, portal.y
+
+
+def shops(kind: str, *names: str) -> list[Spot]:
+    """The book's spots of shop ``kind`` in the towns ``names`` (as
+    MAP_NAME_TO_ID names them), in the book's order; all if no town is named."""
+    wanted = {MAP_NAME_TO_ID[n] for n in names}
+    return [s for s in the_book().spots(kind) if not wanted or s.map_id in wanted]
+
+
+def shop(kind: str, name: str) -> Spot:
+    """The one spot of shop ``kind`` in the town ``name``."""
+    (spot,) = shops(kind, name)
+    return spot
+
+
+def first(kind: str, name: str, z: int = 0) -> Spot:
+    """The book's first spot of ``kind`` on level ``z`` of the dungeon
+    ``name``: Perinian's first rod of Kings is ``first("rod:kings", "PERINIAN")``
+    and its healing fountain on level 2 is ``first("fountain:heal", "PERINIAN", 1)``."""
+    return next(s for s in the_book().spots(kind) if s.map_id == MAP_NAME_TO_ID[name] and s.z == z)
 
 
 def member(**kw) -> Member:
@@ -50,11 +106,11 @@ def discovery_book() -> Book:
     """Two towns, one of them not talked through, Lord British and a part of
     Sosaria not looked over yet; and the hunting grounds, as in every game."""
     book = fill.new()
-    book.add("town", Spot(0, 45, 18))
+    book.add("town", Spot(0, *gate("BRITISH")))
     book.add("lord_british", Spot(1, 32, 15))
     book.add("unasked", Spot(1, 32, 15))
-    book.add("town", Spot(0, 46, 19))
-    book.add("untalked", Spot(0, 46, 19))
+    book.add("town", Spot(0, *gate("LCB")))
+    book.add("untalked", Spot(0, *gate("LCB")))
     book.add("unseen", Spot(0, 40, 24))
     return book
 
@@ -158,3 +214,23 @@ def nearest_ground(p, book: Book, spot: Spot) -> Spot:
     """The hunting ground nearest ``spot``: where a hunt for what is done
     there goes."""
     return min(book.spots("ground"), key=lambda ground: p.costs.travel(Spot(0, *p.costs.gate(spot)), ground))
+
+
+#: Map facts shared by many tests, read from the book and the Sosaria map the
+#: first time a test file asks for them (a module's ``__getattr__``), so a
+#: test that does not ask pays nothing.
+_FACTS = {
+    "PERINIAN_ROD": lambda: first("rod:kings", "PERINIAN"),  # a rod of Kings on its level 1
+    "PERINIAN_FOUNTAIN": lambda: first("fountain:heal", "PERINIAN", 1),  # the healing one, on level 2
+    "PERINIAN_DOOR": lambda: Spot(SOSARIA, *gate("PERINIAN")),  # on Sosaria
+    "GULCH_GROCER": lambda: shop("grocer", "DEATH"),  # Death Gulch's, behind a locked door
+    "BRITISH_GATE": lambda: gate("BRITISH"),  # Lord British's castle, on Sosaria
+    "BRITAIN_GATE": lambda: gate("LCB"),
+    "YEW_GATE": lambda: gate("YEW"),
+}
+
+
+def __getattr__(name: str):
+    if name in _FACTS:
+        return _FACTS[name]()
+    raise AttributeError(name)

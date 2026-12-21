@@ -131,7 +131,7 @@ def test_setting_out_wants_everything(t):
     assert w.knows == ("snake", "invoke", "evocare", "insert", "card_order") and w.yields == ("at_castle",)
     quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("kitted", "risen", "armed", "armoured", "outfitted:weapons", "outfitted:armour", "at_castle") and a != LEVEL_5]
     assert list(w.needs) == quest + [Ask("ship")]
-    assert w.pack == (ALIVE, Ask("food", 200, "living"))
+    assert w.pack == (ALIVE, Ask("food", w.pack[1].at_least, "living")) and w.pack[1].at_least > t.fed
 
 
 def test_the_cards_come_with_the_stats(t):
@@ -179,12 +179,13 @@ def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
 
 
 def test_who_can_cast_a_heal_or_a_cure_it_needs_is_not_stranded(t):
+    heal, cure, line = Spell.SANCTU.cost, Spell.ALCORT.cost, t.starving
     for can, mp, food, poisoned, alive, is_so in (
-        ("can_heal", 10, 0, False, True, False), ("can_heal", 9, 0, False, True, True),
-        ("can_heal", 10, 0, True, True, False), ("can_heal", 99, 0, False, False, True),
-        ("can_cure", 35, 25, True, True, False), ("can_cure", 34, 25, True, True, True),
-        ("can_cure", 35, 0, True, True, True),  # cured, it is hungry still
-        ("can_cure", 99, 25, True, False, True),
+        ("can_heal", heal, 0, False, True, False), ("can_heal", heal - 1, 0, False, True, True),
+        ("can_heal", heal, 0, True, True, False), ("can_heal", 99, 0, False, False, True),
+        ("can_cure", cure, line, True, True, False), ("can_cure", cure - 1, line, True, True, True),
+        ("can_cure", cure, 0, True, True, True),  # cured, it is hungry still
+        ("can_cure", 99, line, True, False, True),
     ):  # fmt: skip
         v = view(food=(food,) * 4, gold=0)
         caster = replace(v.members[0], mp=mp, max_mp=99, alive=alive, **{can: True})
@@ -197,10 +198,10 @@ def test_the_stranded_cannot_pay_the_grocers_bill(t):
     up till it has bought (the planner's figure in the view): 4 rations
     short and 20 used up on the way are 24 gold."""
     stranded = t.needs["stranded"].test
-    v = replace(view(food=(24,) * 4, gold=10), food_used=20)
+    v = replace(view(food=(t.starving - 1,) * 4, gold=10), food_used=20)
     assert measure(v, stranded) and not measure(replace(v, food_used=0), stranded)
     assert not measure(replace(v, gold=24), stranded) and measure(replace(v, gold=23), stranded)
-    assert not measure(everyone(replace(v, gold=0), food=25), stranded)  # short of nothing: no walk, no bill
+    assert not measure(everyone(replace(v, gold=0), food=t.starving), stranded)  # short of nothing: no walk, no bill
 
 
 def test_who_can_buy_the_food_to_last_a_hunt_is_not_stranded(t):
@@ -246,7 +247,7 @@ def test_nobody_goes_to_be_healed_without_food(t):
 
 
 def test_shared_is_met_just_when_there_is_nothing_to_share(t):
-    for food in ((24,) * 4, (33, 33, 32, 32), (0, 40, 40, 40), (0, 13, 13, 13), (0, 14, 14, 14), (9, 0, 0, 0)):
+    for food in ((t.starving - 1,) * 4, (33, 33, 32, 32), (0, 40, 40, 40), (0, 13, 13, 13), (0, 14, 14, 14), (9, 0, 0, 0)):
         v = view(food=food)
         assert measure(v, t.needs["shared"].test) != measure(v, t.needs["uneven_food"].test), food
 

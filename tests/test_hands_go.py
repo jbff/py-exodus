@@ -18,6 +18,7 @@ from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
+from tests.quest_helpers import BRITISH_GATE, GULCH_GROCER, YEW_GATE
 
 BRITISH, BRITAIN, YEW, MOON, MONTOR, GULCH = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "LCB", "YEW", "MOON", "MONTOR_E", "DEATH"))
 #: Lord British's castle has a corridor two wide, columns 12 and 13, with no
@@ -91,9 +92,9 @@ def walk(play, go, chart, before_each=lambda turn: None, limit=400):
 
 
 def test_from_castle_britishs_gate_to_yews(play, full):
-    play.party.x, play.party.y = 45, 18
-    end, keys, squares = walk(play, Go([(34, 16)], SOSARIA), full)
-    assert end == Done() and squares[-1] == (34, 16)
+    play.party.x, play.party.y = BRITISH_GATE
+    end, keys, squares = walk(play, Go([YEW_GATE], SOSARIA), full)
+    assert end == Done() and squares[-1] == YEW_GATE
     assert len(keys) == 25 and "space" not in keys
 
 
@@ -165,11 +166,11 @@ def test_into_a_moongate_that_is_the_goal(play, full):
 def test_where_no_way_leads_it_fails_at_once(play, full, assets):
     sight = look(play.sm)
     assert Go([(30, 2)], SOSARIA).step(sight, full) == Failed("no way")
-    assert Go([(34, 16)], SOSARIA).step(sight, Chart.blank(assets)) == Failed("no way")
+    assert Go([YEW_GATE], SOSARIA).step(sight, Chart.blank(assets)) == Failed("no way")
 
 
 def test_taken_to_another_map_on_the_way_it_fails(play, full):
-    go = Go([(34, 16)], SOSARIA)
+    go = Go([YEW_GATE], SOSARIA)
     assert isinstance(go.step(look(play.sm), full), Press)
     town(play, BRITISH, (32, 60))
     assert go.step(look(play.sm), full) == Failed("elsewhere")
@@ -281,7 +282,7 @@ def test_a_monster_by_its_looks_is_given_room(play, full):
 
 def test_a_horse_left_on_the_road_is_not_in_the_way(play, full):
     play.party.dynamic_objects = [{"tile": "horse", "x": 45, "y": 18}]
-    end, keys, _ = walk(play, Go([(45, 18)], SOSARIA), full)
+    end, keys, _ = walk(play, Go([BRITISH_GATE], SOSARIA), full)
     assert end == Done() and keys == ["up"]
 
 
@@ -319,7 +320,7 @@ def let_run(play):
     ((9, 44), (7, 44), (5, 44)),  # in and out of its fire, beside the gate, until it starved
     ((12, 8), (6, 13), (12, 12)),  # to and fro on two squares for 2,500 turns
     ((27, 2), (30, 2), (32, 2)),  # held by the party's own ship, it shoots along the road
-    ((45, 21), (45, 18), (48, 18)),  # it waited outside the castle until it starved
+    ((45, 21), BRITISH_GATE, (48, 18)),  # it waited outside the castle until it starved
 ])
 def test_a_pirate_by_the_road_does_not_stop_the_trip(play, full, start, gate, pirate):
     """A shot's reach is a cost, not a wall: the party takes the cheapest way,
@@ -335,7 +336,7 @@ def test_a_pirate_by_the_road_does_not_stop_the_trip(play, full, start, gate, pi
 def test_a_dragon_that_follows_does_not_turn_it_back(play, full):
     monsters(play, ("dragon", 45, 33))
     play.party.x, play.party.y = 45, 30
-    end, keys, _ = walk(play, Go([(45, 18)], SOSARIA), full, lambda turn: let_run(play))
+    end, keys, _ = walk(play, Go([BRITISH_GATE], SOSARIA), full, lambda turn: let_run(play))
     assert end == Done() and len(keys) == 12 and hurt(play)
 
 
@@ -364,7 +365,7 @@ def test_in_a_shots_reach_it_goes_around_someone_in_the_way(play, full):
     play.party.x, play.party.y = 45, 21
     sight = look(play.sm)
     assert (45, 21) in under_fire(sight, full)
-    answer = Go([(45, 18)], SOSARIA).step(sight, full)
+    answer = Go([BRITISH_GATE], SOSARIA).step(sight, full)
     assert isinstance(answer, Press) and answer.key in KEYS.values()
 
 
@@ -386,7 +387,7 @@ def test_a_moongate_that_opens_underfoot(play, full):
 
 def test_a_step_the_game_refuses_is_not_tried_for_ever(play, full, monkeypatch):
     monkeypatch.setattr("py_exodus.screens.overworld.can_move_to", lambda *a, **k: False)
-    end, keys, _ = walk(play, Go([(45, 18)], SOSARIA), full)
+    end, keys, _ = walk(play, Go([BRITISH_GATE], SOSARIA), full)
     assert end == Failed("no headway") and keys == ["up"] * NO_HEADWAY
 
 
@@ -561,7 +562,7 @@ def test_pushed_off_while_it_waits_it_comes_back(play, full):
 
 #: Death Gulch's way in, its one door that nothing leads around, and a way
 #: in to its grocer. Another door, at (12, 32), only makes the way shorter.
-GATE, DOOR, GROCER = (1, 32), (33, 32), (52, 33)
+GATE, DOOR, GROCER = (1, 32), (33, 32), (GULCH_GROCER.x, GULCH_GROCER.y)
 BEFORE, BEHIND = (32, 32), (34, 32)
 
 
@@ -701,5 +702,5 @@ def test_a_party_that_knows_little_opens_a_door_if_it_knows_what_is_beyond(play,
 
 def test_a_stroll_over_a_map_that_wraps_ends(full):
     walked = full.walks(SOSARIA, {(45, 19)})
-    assert {(45, 18), (34, 16)} <= walked and (30, 2) not in walked
+    assert {BRITISH_GATE, YEW_GATE} <= walked and (30, 2) not in walked
     assert all(0 <= x < SIZE and 0 <= y < SIZE and full.open_to(SOSARIA, x, y, Transport.FOOT) for x, y in walked)

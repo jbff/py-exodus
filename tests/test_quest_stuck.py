@@ -24,7 +24,7 @@ from py_exodus.quest.planner import (
     Planner,
 )
 from py_exodus.quest.view import CARDS, MARKS, Spot, View, measure
-from tests.quest_helpers import discovery_book, everyone, nearest_ground, outcome, view
+from tests.quest_helpers import AMBROSIA_GOLD, DEPTHS_LEVEL, DEPTHS_TORCHES, KEYS, discovery_book, everyone, nearest_ground, outcome, view
 
 ERRANDS = 200
 FIRE = MAP_NAME_TO_ID["FIRE"]
@@ -140,9 +140,9 @@ def veteran(level=12, **kw) -> View:
     return everyone(v, max_hp=1200, armed=True, armoured=True, marks=frozenset(MARKS), exotics=True, stats_short=10)
 
 
-def novice(level=9, **kw) -> View:
+def novice(level=DEPTHS_LEVEL, **kw) -> View:
     """Has the Mark of Kings; wants the Exotics, then the other Marks."""
-    return everyone(view(levels=(level,) * 4, **{"torches": 30, **kw}), armed=True, armoured=True, marks=frozenset({"kings"}))
+    return everyone(view(levels=(level,) * 4, **{"torches": DEPTHS_TORCHES, **kw}), armed=True, armoured=True, marks=frozenset({"kings"}))
 
 
 @pytest.fixture
@@ -339,7 +339,7 @@ def test_keys_do_not_undo_the_trip(p, full, well, food):
     log = run(p, veteran(ship=True, gold=6000, keys=0, food=(food,) * 4), full, well)
     trip = ways(log).index("ambrosia_stats")
     assert "buy_keys" in ways(log)[:trip] and set(ways(log)[:trip]) <= {"buy_keys", "grocer"} and trip <= 3
-    assert log[trip].before.gold >= 4500 and log[trip].before.keys == 8
+    assert log[trip].before.gold >= AMBROSIA_GOLD and log[trip].before.keys == KEYS
     assert ways(log).count("buy_keys") == 1
 
 

@@ -9,11 +9,15 @@ import pytest
 
 from py_exodus.autoplay import discovery
 from py_exodus.constants import ArmorType, Status, WeaponType
-from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices
+from py_exodus.entities.character import max_hp_at
+from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices, piece_prices
 from py_exodus.quest import fill, sim, tree
 from py_exodus.constants import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
 from py_exodus.quest.view import CARDS, Spot, share_would_bring
+from tests.quest_helpers import BRITISH_GATE, KEYS, TORCHES
+
+PIECE = piece_prices()
 
 SEEDS = range(20)  # scripts/quest_paper.py plays 0-199
 
@@ -199,12 +203,12 @@ def test_a_purchase_goes_up_to_the_amount_and_the_gold():
     g = sim.Game(0, False)
     guild = g.book.spots("guild")[0]
     g.party.gold = 1000
-    assert finish(g.outing(errand("buy_torches", "torches", guild, amount=10)), g) == "done"
-    assert g.party.torches == 10 and g.party.gold == 1000 - 60
-    assert g.notes[-1] == "bought 10 torches"
-    g.party.gold = 60
-    assert finish(g.outing(errand("buy_keys", "keys", guild, amount=8)), g) == "done"
-    assert g.party.keys == 1 and g.party.gold == 10
+    assert finish(g.outing(errand("buy_torches", "torches", guild, amount=TORCHES)), g) == "done"
+    assert g.party.torches == TORCHES and g.party.gold == 1000 - TORCHES * PIECE["torch"]
+    assert g.notes[-1] == f"bought {TORCHES} torches"
+    g.party.gold = PIECE["key"] * 3 // 2  # one key and a half
+    assert finish(g.outing(errand("buy_keys", "keys", guild, amount=KEYS)), g) == "done"
+    assert g.party.keys == 1 and g.party.gold == PIECE["key"] // 2
     assert g.notes[-1] == "bought 1 key"
 
 
@@ -444,7 +448,7 @@ def test_a_rest_that_helps_nobody_has_failed():
     g = sim.Game(0, False)
     g._risk = lambda *a: None
     for m in g.party.members:
-        m.level, m.max_hp, m.hp, m.mp, m.food = 20, 2050, 100, 0, 200
+        m.level, m.max_hp, m.hp, m.mp, m.food = 20, max_hp_at(20), 100, 0, 200
         m.wisdom = m.intelligence = 0
     assert finish(g.outing(errand("rest_heal", "hp", amount=tree.load().fit)), g) == "failed"
     for m in g.party.members:
@@ -657,7 +661,7 @@ def test_a_party_near_death_heals_or_finds_the_means_to(mode):
             first.mp, g.party.gold = 0, 0 if stranded else 10
             if stranded:
                 first.status, first.hp = Status.POISONED, 600  # enough for a while
-            g.at = Spot(SOSARIA, 45, 18)
+            g.at = Spot(SOSARIA, *BRITISH_GATE)
             first = g.play(1).lines[0]
             if mode:  # it may go and ask for a healer: it knows none
                 # Poison first: the stranded one is poisoned.
@@ -674,12 +678,12 @@ def test_a_party_near_death_casts_what_it_can_before_it_hunts():
         for seed in range(10):
             g = sim.Game(seed, False)
             for m in g.party.members:
-                m.level, m.max_hp, m.hp, m.food = level, 100 * level + 50, 1, 0
+                m.level, m.max_hp, m.hp, m.food = level, max_hp_at(level), 1, 0
                 m.wisdom = m.intelligence = 50
             for i in (1, 3):
                 g.party.members[i].hp, g.party.members[i].status = 0, Status.DEAD
             g.party.members[2].mp, g.party.gold = 40, 0
-            g.at = Spot(SOSARIA, 45, 18)
+            g.at = Spot(SOSARIA, *BRITISH_GATE)
             assert g.play(1).lines[0].way == "cast_heal"
 
 
@@ -689,12 +693,12 @@ def test_a_party_near_death_sells_before_it_hunts():
     for whose, first in ((0, "sell_weapons_hurt"), (1, "hunt_hurt")):
         g = kitted_game(0)
         for i, m in enumerate(g.party.members):
-            m.level, m.max_hp, m.hp, m.food, m.mp = 25, 2550, 600, 0, 0  # enough for a while
+            m.level, m.max_hp, m.hp, m.food, m.mp = 25, max_hp_at(25), 600, 0, 0  # enough for a while
             m.weapon = WeaponType.EXOTIC
             if i in (1, 3):
                 m.hp, m.status = 0, Status.DEAD
         g.party.members[whose].weapons[WeaponType.DAGGER] = 1
-        g.party.gold, g.at = 0, Spot(SOSARIA, 45, 18)
+        g.party.gold, g.at = 0, Spot(SOSARIA, *BRITISH_GATE)
         assert g.play(1).lines[0].way == first
         assert g.party.members[1].weapons.get(WeaponType.DAGGER, 0) == whose
         if not whose:
@@ -719,11 +723,12 @@ def test_each_smith_arms_the_bare_and_buys_his_own_kind():
         a.weapon, a.armor, g.at, g.party.gold = WeaponType.NONE, ArmorType.NONE, shop, 100
         assert finish(g.outing(errand(buys, need, shop, amount=1)), g) == "done"
         assert (a.weapon, a.armor) == ((WeaponType.DAGGER, ArmorType.NONE) if smith == "weapons" else (WeaponType.NONE, ArmorType.CLOTH))
-        assert g.party.gold == (95 if smith == "weapons" else 25)
+        piece = PIECE["dagger" if smith == "weapons" else "cloth"]  # the cheapest, and what is sold back
+        assert g.party.gold == 100 - piece
         b.weapons[WeaponType.DAGGER] = b.weapons[WeaponType.SWORD_P2] = b.armors[ArmorType.CLOTH] = 1
         g.party.gold = 0
         assert finish(g.outing(errand(f"sell_{smith}", "gold", shop)), g) == "done"
-        assert g.party.gold == (5 if smith == "weapons" else 75)
+        assert g.party.gold == piece
         assert b.weapons[WeaponType.SWORD_P2] == 1  # no smith deals in it
 
 

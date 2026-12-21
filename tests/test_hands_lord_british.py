@@ -25,9 +25,10 @@ from py_exodus.ui.notebook import NotebookScreen
 from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 from tests.test_hands_go import monsters
+from tests.quest_helpers import BRITISH_GATE
 
 BRITISH, BRITAIN = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "LCB"))
-GATE = (45, 18)
+GATE = BRITISH_GATE
 SPOT = Spot(BRITISH, 32, 15)  # south of him
 
 

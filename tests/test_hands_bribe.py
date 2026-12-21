@@ -16,6 +16,8 @@ from tests.test_hands_shops import golds, ordered, run_loading
 
 #: The room's doorway is in the west, and leads nowhere but out.
 DOORWAY, PARTY, INSIDE = (45, 32), (46, 32), (47, 32)
+RICH = 10 * BRIBE  # a purse that pays a good many bribes
+SPLIT = (3 * BRIBE // 10,) * 3 + (BRIBE - 9 * BRIBE // 10,)  # four purses that only together make a bribe
 BRIBE_KEYS = ["o", *"bribe", "return"]
 
 
@@ -32,7 +34,7 @@ def full(assets):
 @pytest.fixture
 def play(assets):
     play = new_game(assets)
-    purses(play, 1000, 0, 0, 0)
+    purses(play, RICH, 0, 0, 0)
     return play
 
 
@@ -71,23 +73,23 @@ def test_bribed_he_leaves_and_the_party_gets_out(play, full):
     shut_in(play, ("guard", DOORWAY, "FOLLOW_AVATAR"), ("lord_british", (32, 14), "FIXED"))
     hands = ordered(full, bribe())
     assert run(play, hands) == (Done(), [*BRIBE_KEYS, "1", "left"])
-    assert left(play) == [(32, 14)] and golds(play) == [900, 0, 0, 0]
+    assert left(play) == [(32, 14)] and golds(play) == [RICH - BRIBE, 0, 0, 0]
     hands.give(Order("see_lord_british", "level", SPOT))
     assert run(play, hands)[0] == Done() and levels(play) == [2, 2, 2, 2]
 
 
 def test_the_first_who_lives_and_has_the_gold_pays(play, full):
     shut_in(play, ("guard", DOORWAY, "FIXED"))
-    purses(play, 500, 99, 100, 300)
+    purses(play, 500, BRIBE - 1, BRIBE, 300)
     first = play.party.members[0]
     first.character.status, first.hp = Status.DEAD, 0
     assert run(play, ordered(full, bribe())) == (Done(), [*BRIBE_KEYS, "3", "left"])
-    assert golds(play) == [500, 99, 0, 300]
+    assert golds(play) == [500, BRIBE - 1, 0, 300]
 
 
 def test_gold_split_four_ways(play, full):
     shut_in(play, ("guard", DOORWAY, "FIXED"))
-    purses(play, 30, 30, 30, 10)
+    purses(play, *SPLIT)
     assert run(play, ordered(full, bribe())) == (Done(), ["j", "1", *BRIBE_KEYS, "1", "left"])
     assert play.party.gold == 0
 
@@ -106,9 +108,9 @@ def test_one_who_hunts_the_party(play, full):
     assert not any(fights) and left(play) == []
 
 
-def test_ninety_nine_gold(play, full):
+def test_one_gold_short_of_a_bribe(play, full):
     shut_in(play, ("guard", DOORWAY, "FIXED"))
-    purses(play, 99, 0, 0, 0)
+    purses(play, BRIBE - 1, 0, 0, 0)
     assert run(play, ordered(full, bribe())) == (Failed("no gold"), [])
 
 
@@ -169,25 +171,25 @@ def test_no_gold_for_a_way_with_more_doors_than_keys(play, full):
     for m, keys in zip(play.party.members, (1, 0, 0, 0)):
         m.keys = keys
     assert run(play, ordered(full, bribe(Spot(BRITISH, 24, 9)))) == (Failed("no way"), [])
-    assert play.party.gold == 1000
+    assert play.party.gold == RICH
 
 
 # --- how often -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("behind, end, spent", [(0, Done(), 100), (1, Done(), 200), (2, Failed("refused"), 200)])
+@pytest.mark.parametrize("behind, end, spent", [(0, Done(), BRIBE), (1, Done(), 2 * BRIBE), (2, Failed("refused"), 2 * BRIBE)])
 def test_another_takes_his_square(play, full, behind, end, spent):
-    """They follow the party, the first in the queue moving first. Never more than 200 gold goes."""
+    """They follow the party, the first in the queue moving first. Never more than two bribes go."""
     shut_in(play, *(("guard", (45 - i, 32), "FOLLOW_AVATAR") for i in reversed(range(1 + behind))))
     assert run(play, ordered(full, bribe()))[0] == end
-    assert play.party.gold == 1000 - spent
+    assert play.party.gold == RICH - spent
 
 
-@pytest.mark.parametrize("gold", [(100, 400, 0, 0), (100, 100, 0, 0), (150, 150, 50, 0)])
+@pytest.mark.parametrize("gold", [(BRIBE, 4 * BRIBE, 0, 0), (BRIBE, BRIBE, 0, 0), (3 * BRIBE // 2, 3 * BRIBE // 2, BRIBE // 2, 0)])
 def test_he_takes_the_gold_and_stays(play, full, monkeypatch, gold):
     """Refused, whether the gold left is enough, none, or would have to be joined."""
     def keeps_it(member, *_, **__):
-        member.gold -= 100
+        member.gold -= BRIBE
         return ""
 
     monkeypatch.setattr(special_commands, "do_bribe", keeps_it)
@@ -205,7 +207,7 @@ def test_the_party_is_pushed_away_from_him(play, full):
     assert hands.step(play.sm) == Press("o")
     play.screen.avatar_x, play.screen.avatar_y = 32, 60
     end, _ = run(play, hands)
-    assert end == Failed("not there") and play.party.gold == 1000
+    assert end == Failed("not there") and play.party.gold == RICH
 
 
 def test_a_fight_in_the_middle(play, full):
@@ -220,4 +222,4 @@ def test_a_fight_in_the_middle(play, full):
 
 def test_a_saved_and_loaded_order_goes_on(play, full):
     shut_in(play, *(("guard", (45 - i, 32), "FOLLOW_AVATAR") for i in reversed(range(3))))
-    assert run_loading(play, full, bribe())[0] == Failed("refused") and play.party.gold == 800
+    assert run_loading(play, full, bribe())[0] == Failed("refused") and play.party.gold == RICH - 2 * BRIBE

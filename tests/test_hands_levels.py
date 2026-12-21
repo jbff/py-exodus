@@ -22,12 +22,13 @@ from py_exodus.world.dungeon import GREMLINS_TAKE, NO_LADDER, NO_STEP, SAYS, dra
 from py_exodus.world.loader import MapLoader
 from py_exodus.world.map import DungeonMap, DungeonTile
 from tests.play_driver import PlaySession
+from tests.quest_helpers import ENTRY, PERINIAN_ROD
 from tests.test_game_loop import _build_test_party
 from tests.test_hands_eyes import DARDIN, PERINIAN, TIME, ahead, below, beside, light
 from tests.test_hands_lord_british import run
 
 ROOT = Path(__file__).resolve().parents[1]
-ROD = (PERINIAN, 0, 15, 11)  # a rod of Kings on Perinian's level 1
+ROD = (PERINIAN_ROD.map_id, PERINIAN_ROD.z, PERINIAN_ROD.x, PERINIAN_ROD.y)  # a rod of Kings on Perinian's level 1
 
 
 @pytest.fixture(scope="module")
@@ -85,9 +86,9 @@ def test_what_the_route_asks(assets):
     assert levels.may_step(PERINIAN, 0, 2, 1) and not levels.may_step(PERINIAN, 0, 0, 0)  # floor; a wall
     assert levels.may_step(PERINIAN, 0, 5, 6) and levels.is_door(PERINIAN, 0, 5, 6)  # a secret door is walked through
     assert levels.is_door(PERINIAN, 0, 12, 1) and not levels.is_door(PERINIAN, 0, 2, 1)
-    assert [levels.ladder(PERINIAN, 0, *at) for at in ((1, 1), (15, 1), (2, 1))] == ["up", "down", ""]
-    assert levels.tile(PERINIAN, 0, 16 + 15, 11 - 16) == levels.tile(*ROD)  # a level goes round
-    assert levels.way_out(PERINIAN) == ((1, 1),)
+    assert [levels.ladder(PERINIAN, 0, *at) for at in (ENTRY[:2], (15, 1), (2, 1))] == ["up", "down", ""]
+    assert levels.tile(PERINIAN, 0, DungeonMap.width + ROD[2], ROD[3] - DungeonMap.height) == levels.tile(*ROD)  # a level goes round
+    assert levels.way_out(PERINIAN) == (ENTRY[:2],)
     both = next(at for at in squares(MapLoader(assets).load_map(PERINIAN)) if levels.tile(PERINIAN, *at) == DungeonTile.LADDER_UP_DOWN)
     assert levels.ladder(PERINIAN, *both) == "updown"
 
@@ -107,7 +108,7 @@ def test_a_step_costs_what_the_square_may_take(assets, play):
     z, x, y = next(at for at in squares(dmap) if dmap.get_tile(at[1], at[2], at[0]) == DungeonTile.GREMLINS)
     # In dungeon turns: below ground the party eats only every 4th.
     fed = GREMLINS_TAKE * FOOD_TENTHS_PER_RATION * AGE_EVERY_OFF_SOSARIA
-    assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + fed // len(members) == 1001
+    assert levels.step_cost(PERINIAN, z, x, y, members) == 1 + fed // len(members)
     play.party.members[3].hp, play.party.members[3].status = 0, Status.DEAD
     fewer = look(play.sm).members
     # The dead eat nothing: fewer are picked alive, and fewer eat on a way round.
@@ -203,7 +204,7 @@ def test_a_blank_head_learns_what_it_sees_as_it_looks(assets, play):
     sight = look(play.sm)
     chart.note(sight)
     levels, dmap = chart.levels, screen.dungeon_map
-    assert levels.tile(PERINIAN, 0, 1, 1) == DungeonTile.LADDER_UP and levels.way_out(PERINIAN) == ((1, 1),)
+    assert levels.tile(PERINIAN, 0, 1, 1) == DungeonTile.LADDER_UP and levels.way_out(PERINIAN) == (ENTRY[:2],)
     for x, y in sight.seen:
         assert levels.tile(PERINIAN, 0, x, y) == drawn_as(dmap.get_tile(x, y, 0))
     assert levels.tile(PERINIAN, 0, 2, 1) == DungeonTile.NOTHING  # a writing looks like floor
@@ -345,7 +346,7 @@ def test_the_hands_note_a_dungeon_whatever_the_job(assets, play):
     assert end == Done() and pressed[0] == "c" and play.party.members[0].hp > play.party.members[0].max_hp - 20
     levels = chart.levels
     assert levels.tile(PERINIAN, 0, 1, 1) == DungeonTile.LADDER_UP and levels.tile(PERINIAN, 0, 5, 1) == DungeonTile.WALL
-    assert levels.way_out(PERINIAN) == ((1, 1),)
+    assert levels.way_out(PERINIAN) == (ENTRY[:2],)
 
 
 # --- the lines, whole ------------------------------------------------------------

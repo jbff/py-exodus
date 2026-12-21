@@ -18,14 +18,15 @@ from py_exodus.ui.text_log import shared_history
 from py_exodus.world.dungeon import FOUNTAIN_TILES, NO_LADDER, NO_STEP, SAYS
 from py_exodus.world.map import DungeonTile
 from tests.play_driver import PlaySession
+from tests.quest_helpers import ENTRY, PERINIAN_DOOR, PERINIAN_FOUNTAIN, PERINIAN_ROD
 from tests.test_game_loop import _build_test_party
 from tests.test_hands_eyes import PERINIAN, light
 from tests.test_hands_eyes import below as underground
 from tests.test_hands_lord_british import run
 from tests.test_hands_shops import YEW as YEW_GROCER
 
-ROD = Spot(PERINIAN, 15, 11, 0)  # a rod of Kings on Perinian's level 1
-FOUNTAIN = Spot(PERINIAN, 1, 1, 1)  # the healing fountain, on level 2
+ROD = PERINIAN_ROD  # a rod of Kings on Perinian's level 1
+FOUNTAIN = PERINIAN_FOUNTAIN  # the healing fountain, on level 2
 DOOR_BELOW = (12, 1, 0)  # a door of level 1, in a passage west to east
 
 
@@ -101,7 +102,7 @@ def test_into_a_dungeon_by_its_door_and_on_in_the_dark(play, sent, deep):
     """Going in is the same for every job: to the door, E; then the walk.
     It lights nothing and passes no turn."""
     door = deep.ways_in(PERINIAN)[0]
-    assert door == (56, 6)
+    assert door == (PERINIAN_DOOR.x, PERINIAN_DOOR.y)
     play.party.x, play.party.y = next(
         (door[0] + dx, door[1] + dy) for dx, dy in KEYS if deep.open_to(SOSARIA, door[0] + dx, door[1] + dy, Transport.FOOT)
     )
@@ -127,7 +128,7 @@ def test_no_turn_is_made_on_a_door(play, sent, deep):
 
 
 def test_down_a_ladder_and_an_outside_goal_walks_out_first(play, sent, deep):
-    stand(play, (1, 1, 0))
+    stand(play, ENTRY[:3])
     end, keys = run(play, sent(FOUNTAIN))
     assert end == Done() and keys.count("d") == 1 and keys[-1] == "escape"  # the fountain's question, closed
     assert (play.screen.state.x, play.screen.state.y, play.screen.state.z) == FOUNTAIN[1:]
@@ -168,7 +169,7 @@ def test_headway_reads_the_dungeon_clock(play, sent):
 
 
 def test_a_fight_on_the_way_and_the_walk_goes_on(play, sent, deep):
-    screen = stand(play, (1, 1, 0))
+    screen = stand(play, ENTRY[:3])
     light(play)  # in the dark the chest underfoot would not be seen
 
     def fight(n):
@@ -200,10 +201,10 @@ def test_invalid_cmd_forgets_a_ladder_and_routes_again(play, sent, deep):
     floor = (PERINIAN, 0, 3, 3)
     deep.levels._tiles[floor] = DungeonTile.LADDER_UP
     stand(play, (4, 3, 0), "west")
-    end, keys = run(play, sent(Spot(SOSARIA, 56, 6)))
+    end, keys = run(play, sent(PERINIAN_DOOR))
     assert end == Done() and look(play.sm).place == "surface"
     assert keys[:2] == ["up", "k"] and keys.count("k") == 2 and spoken(play).count(NO_LADDER) == 1
-    assert deep.levels.tile(*floor) == DungeonTile.NOTHING and deep.levels.way_out(PERINIAN) == ((1, 1),)
+    assert deep.levels.tile(*floor) == DungeonTile.NOTHING and deep.levels.way_out(PERINIAN) == (ENTRY[:2],)
 
 
 def test_through_traps_and_a_wind_when_there_is_no_other_way(play, sent, deep):

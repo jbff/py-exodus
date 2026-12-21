@@ -21,12 +21,13 @@ from py_exodus.world.chests import bomb_hits
 from py_exodus.world.dungeon import NO_STEP
 from py_exodus.world.map import DungeonTile
 from tests.play_driver import PlaySession
+from tests.quest_helpers import PERINIAN_ROD
 from tests.test_hands_below import play  # noqa: F401 (a fixture)
 from tests.test_hands_eyes import DARDIN, PERINIAN, TIME
 from tests.test_hands_eyes import below as underground
 
 MINE = MAP_NAME_TO_ID["MINE"]
-ROD = Spot(PERINIAN, 15, 11, 0)  # a rod of Kings on Perinian's level 1
+ROD = PERINIAN_ROD  # a rod of Kings on Perinian's level 1
 DEEP_ROD = Spot(DARDIN, 3, 3, 7)  # one on the bottom of Dardin's Pit, past twelve traps
 BEHIND_GREMLINS = (12, 4, 1)  # a chest square of the Dungeon of Time's level 2: gremlins on every way out
 SHUT_ROD = Spot(MINE, 3, 5, 2)  # one of the Mines, walled in

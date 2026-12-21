@@ -14,16 +14,6 @@ from py_exodus.world.dungeon import DungeonState
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
 
-KINDS = (
-    "town ground dungeon grocer healer guild weapons armour pub oracle lord_british "
-    "fountain:heal fountain:cure fountain:poison fountain:acid "
-    "rod:kings rod:fire rod:force rod:snake "
-    "shrine:love shrine:sol shrine:moons shrine:death "
-    "dig whirlpool serpent castle time_lord dawn circle "
-    "untalked locked unasked unseen unseen_sea unexplored undelved"
-).split()
-
-
 @pytest.fixture(scope="module")
 def full() -> Book:
     return fill.everything()
@@ -89,9 +79,8 @@ def test_a_crossing_off_survives_a_save():
 
 
 def test_every_kind_is_filled_but_those_for_finding_out(full):
-    assert set(KINDS) == set(SPOT_KINDS)
     assert OPEN_KINDS == ("untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved")
-    for kind in KINDS:
+    for kind in SPOT_KINDS:
         assert bool(full.spots(kind)) == (kind not in OPEN_KINDS), kind
 
 

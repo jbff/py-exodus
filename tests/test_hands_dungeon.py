@@ -21,14 +21,15 @@ from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.world.dungeon import DOORWAY_TILES, FOUNTAIN_TILES, ROD_HURT, SAYS, drawn_as
 from py_exodus.world.map import DungeonMap, DungeonTile
 from tests.play_driver import PlaySession
+from tests.quest_helpers import ENTRY, PERINIAN_DOOR, PERINIAN_FOUNTAIN, PERINIAN_ROD
 from tests.test_hands_below import Dice, play, spoken, stand  # noqa: F401 (play: a fixture)
 from tests.test_hands_eyes import DARDIN, PERINIAN, light
 from tests.test_hands_lord_british import run
 
 FIRE = MAP_NAME_TO_ID["FIRE"]
-DOOR = Spot(SOSARIA, 56, 6)  # Perinian's, on Sosaria
-ROD = Spot(PERINIAN, 15, 11, 0)  # a rod of Kings on level 1
-HEALS = Spot(PERINIAN, 1, 1, 1)  # the healing fountain, on level 2
+DOOR = PERINIAN_DOOR  # Perinian's, on Sosaria
+ROD = PERINIAN_ROD  # a rod of Kings on level 1
+HEALS = PERINIAN_FOUNTAIN  # the healing fountain, on level 2
 CURES = Spot(PERINIAN, 15, 15, 0)  # a curing one, on level 1
 POISONS = (8, 12, 0)  # a poison fountain of level 1
 CHESTS = [[5, 5, 0], [9, 9, 0], [14, 15, 0], [15, 14, 0]]  # level 1's
@@ -86,7 +87,7 @@ def marks(play):
 @pytest.mark.parametrize("dead", [False, True])
 def test_ignite_lights_from_who_holds_most(play, chart, dead):
     """Member 3 holds the only torches; the game lights a dead member's too."""
-    stand(play, (1, 1, 0))
+    stand(play, ENTRY[:3])
     play.party.members[2].torches = 2
     if dead:
         play.party.members[2].hp, play.party.members[2].status = 0, Status.DEAD
@@ -98,7 +99,7 @@ def test_ignite_lights_from_who_holds_most(play, chart, dead):
 
 def test_ignite_on_a_wind_fails(play, chart):
     """A light would not last the turn there: no torch is spent."""
-    screen = stand(play, (1, 1, 0))
+    screen = stand(play, ENTRY[:3])
     play.sm.pop_screen()
     play.sm.push_screen(DungeonScreen(party=play.party, map_id=FIRE, asset_mgr=play.asset_mgr))
     state = play.screen.state
@@ -112,7 +113,7 @@ def test_ignite_on_a_wind_fails(play, chart):
 
 
 def test_ignite_no_torch_fails(play, chart):
-    stand(play, (1, 1, 0))
+    stand(play, ENTRY[:3])
     assert run(play, given(chart, Order("ignite", "", None))) == (Failed("no torch"), [])
     assert not look(play.sm).lit
 
@@ -127,7 +128,7 @@ def unmapped(assets):
 def test_peer_notes_the_plan(play, assets):
     """Member 2 holds the only gem. The plan tells a secret door from a wall."""
     chart = unmapped(assets)
-    stand(play, (1, 1, 0))
+    stand(play, ENTRY[:3])
     play.party.members[1].gems = 1
     assert not chart.levels.plan_known(PERINIAN, 0)
     end, keys = run(play, given(chart, Order("peer", "", None)))
@@ -144,7 +145,7 @@ def test_peer_notes_the_plan(play, assets):
 
 
 def test_peer_no_gem(play, assets):
-    stand(play, (1, 1, 0))
+    stand(play, ENTRY[:3])
     assert run(play, given(unmapped(assets), Order("peer", "", None))) == (Failed("no gem"), [])
 
 
@@ -175,7 +176,7 @@ def test_touch_too_hurt(play, chart):
     assert marks(play) == [["kings"], [], ["kings"], ["kings"]]
     assert play.party.members[1].hp == ROD_HURT
     # From afar too, once only such members are unmarked: no walk to the rod first.
-    stand(play, (1, 1, 0))
+    stand(play, ENTRY[:3])
     assert run(play, given(chart, Order("touch", "mark:kings", ROD))) == (Failed("too hurt"), [])
     play.party.members[1].hp += 1
     # A square that holds no rod, as far as is known: nothing is pressed.
@@ -188,7 +189,7 @@ def test_touch_too_hurt(play, chart):
 def test_drink_only_at_the_orders_fountain(play, chart):
     """Two are hurt: down to the healing fountain of level 2, and both drink
     in one command. Then one is poisoned: to the curing fountain."""
-    stand(play, (1, 1, 0))
+    stand(play, ENTRY[:3])
     play.party.members[1].hp, play.party.members[3].hp = 20, 30
     end, keys = run(play, given(chart, Order("drink", "hp", HEALS, 100)), quiet(play))
     assert end == Done() and at(play) == HEALS
@@ -240,7 +241,7 @@ def test_raid_a_chest_then_a_farther_chest(play, chart):
     between: each is a walk of its own. After the first chest the party
     walks longer than the headway lasts without ever getting nearer than
     that walk got, and it does not fail."""
-    stand(play, (1, 1, 0))
+    stand(play, ENTRY[:3])
     order = Order("raid", "gold", DOOR, depth=1)
     hands, firsts = given(chart, order), []
 
@@ -267,7 +268,7 @@ def test_raid_cut_short_starts_fresh_at_the_door(play, chart):
     assert run(play, hands, quiet(play))[0] == Done() and look(play.sm).place == "surface"
     hands.give(order)
     end, keys = run(play, hands, quiet(play), upto=2)
-    assert keys[0] == "e" and order.memory["stood"] == [[1, 1, 0]] and order.memory["to"] == [5, 5, 0]
+    assert keys[0] == "e" and order.memory["stood"] == [list(ENTRY[:3])] and order.memory["to"] == [5, 5, 0]
     end, keys = run(play, hands, quiet(play))
     assert end == Done() and look(play.sm).place == "surface"
     assert sorted(at for at in order.memory["stood"] if at in CHESTS) == CHESTS
@@ -315,7 +316,7 @@ def test_explore_sees_what_it_can_reach(play, assets):
     end, keys = with_light(play, Hands(chart), order, before)
     assert end == Done() and look(play.sm).place == "surface"
     dmap, levels = seen["map"], chart.levels
-    reached, queue = {(1, 1)}, [(1, 1)]
+    reached, queue = {ENTRY[:2]}, [ENTRY[:2]]
     for x, y in queue:
         for dx, dy in KEYS:
             to = (x + dx) % DungeonMap.width, (y + dy) % DungeonMap.height
@@ -353,7 +354,7 @@ def test_leave_in_the_dark_without_a_torch_never_passes(play, chart):
 def test_a_fight_mid_job_goes_on(play, chart, order):
     """A fight between two keys of a job: the job goes on from where the
     party stands, and ends as it would have."""
-    stand(play, (1, 1, 0) if order.does != "leave" else ROD[1:])
+    stand(play, ENTRY[:3] if order.does != "leave" else ROD[1:])
     play.party.members[1].hp -= 10
     end, keys = run(play, given(chart, order), quiet(play, fights=(4, 9, 21)))
     assert end == Done() and order.memory["fought"]
@@ -423,7 +424,7 @@ def test_a_walk_keeps_to_its_depth_only_when_told(play, chart):
     """A chest of Perinian's level 3: the only way to it dips to level 8,
     and kept to three levels there is none. One of level 2 is the same walk
     either way, and kept to one level there is none to it."""
-    members, start = look(play.sm).members, (1, 1, 0, "east")
+    members, start = look(play.sm).members, ENTRY
     third = next(at for at in VISITS["raid"](chart.levels, PERINIAN, 3) if at[2] == 2)
     deep = below.find(chart.levels, PERINIAN, start, [third], members)
     assert max(at[2] for at in deep.squares) == 7

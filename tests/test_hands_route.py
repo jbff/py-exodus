@@ -5,26 +5,30 @@ import random
 
 import pytest
 
-from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.constants import SOSARIA, Transport
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
 from py_exodus.hands import below
-from py_exodus.hands.chart import SIZE, Chart
+from py_exodus.hands.chart import BESIDE, SIZE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.keyboard import press
-from py_exodus.hands.route import DOOR, Route, find
+from py_exodus.hands.route import _WARY, DOOR, Route, find
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
-from py_exodus.world.dungeon import FOUNTAIN_TILES, MARK_TILES
+from py_exodus.world.dungeon import FOUNTAIN_TILES, GREMLINS_TAKE, MARK_TILES
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonMap, DungeonTile
 from tests.play_driver import PlaySession
+from tests.quest_helpers import ENTRY, first
 from tests.test_game_loop import _build_test_party
 
-BRITISH, EXODUS, BRITAIN, YEW, AMBROSIA, FAWN = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "EXODUS", "LCB", "YEW", "AMBROSIA", "FAWN"))
-TOWNS = range(BRITISH, FAWN + 1)
+BRITISH, EXODUS, BRITAIN, YEW, AMBROSIA = (MAP_NAME_TO_ID[name] for name in ("BRITISH", "EXODUS", "LCB", "YEW", "AMBROSIA"))
+_DEFS = AssetManager()
+_DEFS.load_definitions()
+#: Every town and castle but Ambrosia: the maps' type says which are cities.
+TOWNS = [m for m, land in sorted(_DEFS.map_defs.items()) if land.map_type == "city" and m != AMBROSIA]
 EXPLORED = (SOSARIA, EXODUS, AMBROSIA)
 STROLLED = [m for m in TOWNS if m != EXODUS]
-BESIDE = ((0, -1), (-1, 0), (1, 0), (0, 1))
 EVERYWHERE = [(x, y) for y in range(SIZE) for x in range(SIZE)]
 
 
@@ -186,8 +190,12 @@ def open_ground(game_map, wide=15, high=15):
     raise AssertionError("no open ground")
 
 
-@pytest.mark.parametrize("reach, around", [(1, True), (3, True), (4, False)])
-def test_wary_squares_are_walked_around_when_it_is_under_ten_steps_more(full, maps, reach, around):
+#: The longest line that is still walked round: the way round is 2 * reach + 2 steps more.
+LONGEST_AROUND = (_WARY - 3) // 2
+
+
+@pytest.mark.parametrize("reach, around", [(1, True), (LONGEST_AROUND, True), (LONGEST_AROUND + 1, False)])
+def test_wary_squares_are_walked_around_when_it_is_under_the_wary_steps_more(full, maps, reach, around):
     """A line of them, ``reach`` squares each way: the way around is 2 * reach + 2 steps more."""
     map_id = next(m for m in STROLLED if _has_open_ground(maps[0][m]))
     x, y = open_ground(maps[0][map_id])
@@ -195,7 +203,7 @@ def test_wary_squares_are_walked_around_when_it_is_under_ten_steps_more(full, ma
     start, goal = (x + 6, y + 7), (x + 8, y + 7)
     route = find(full, map_id, start, [goal], wary=line)
     assert (not line & set(route.squares)) is around
-    assert route.steps == (2 + 2 * (reach + 1) if around else 11)
+    assert route.steps == (2 + 2 * (reach + 1) if around else _WARY + 1)
 
 
 def _has_open_ground(game_map):
@@ -224,7 +232,7 @@ def test_lava_is_crossed_only_when_it_saves_ten_steps(full, maps):
                 continue
             around = find(full, map_id, ends[0], [ends[1]], blocked={(x, y)})
             route = find(full, map_id, ends[0], [ends[1]])
-            assert route.steps == min(11, around.steps if around else 11)
+            assert route.steps == min(_WARY + 1, around.steps if around else _WARY + 1)
             return
     raise AssertionError("no such lava")
 
@@ -567,7 +575,9 @@ def test_a_chart_needs_no_assets_given():
 # --- below ground (below.py) -------------------------------------------------------
 
 PERINIAN, DARDIN = MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["DARDIN"]
-ENTRY = (1, 1, 0, "east")  # where E leaves the party, level 1 counted from 0
+ROD = first("rod:kings", "PERINIAN")[1:]  # Perinian's level 1
+FOUNTAIN = first("fountain:heal", "PERINIAN", 1)[1:]  # the healing one, on level 2
+GREMLIN_COST = 1 + GREMLINS_TAKE * FOOD_TENTHS_PER_RATION * AGE_EVERY_OFF_SOSARIA // 4  # four members
 
 
 @pytest.fixture
@@ -603,18 +613,19 @@ def cost(levels, map_id, start, route, members):
 def test_a_step_below_is_one_key_and_one_turn(full, members):
     """Forward, backward, a turn; only a wall is shut; a level goes round."""
     levels = full.levels
+    x, y, z, facing = ENTRY
     assert dict(below.steps(levels, PERINIAN, ENTRY)) == {
-        "up": (2, 1, 0, "east"), "left": (1, 1, 0, "north"), "right": (1, 1, 0, "south"), "k": (1, 1, below.ABOVE, "east"),
+        "up": (x + 1, y, z, facing), "left": (x, y, z, "north"), "right": (x, y, z, "south"), "k": (x, y, below.ABOVE, facing),
     }  # fmt: skip
     assert dict(below.steps(levels, PERINIAN, (15, 1, 0, "south")))["up"] == (15, 2, 0, "south")
-    assert "up" not in dict(below.steps(levels, PERINIAN, (15, 11, 0, "east")))  # a wall
+    assert "up" not in dict(below.steps(levels, PERINIAN, (*ROD, "east")))  # a wall
     assert dict(below.steps(levels, DARDIN, (3, 0, 3, "north")))["up"] == (3, 15, 3, "north")  # round the edge
-    assert dict(below.steps(levels, PERINIAN, (2, 1, 0, "west")))["down"] == (3, 1, 0, "west")  # backward, facing kept
-    assert not list(below.steps(levels, PERINIAN, (1, 1, below.ABOVE, "east")))  # out: Sosaria
-    rod = below.find(levels, PERINIAN, ENTRY, [(15, 11, 0)], members)
-    assert rod.steps == len(rod.squares) == 29 and rod.squares[-1][:3] == (15, 11, 0)  # 24 squares and the turns
+    assert dict(below.steps(levels, PERINIAN, (x + 1, y, z, "west")))["down"] == (x + 2, y, z, "west")  # backward, facing kept
+    assert not list(below.steps(levels, PERINIAN, (x, y, below.ABOVE, facing)))  # out: Sosaria
+    rod = below.find(levels, PERINIAN, ENTRY, [ROD], members)
+    assert rod.steps == len(rod.squares) == 29 and rod.squares[-1][:3] == ROD  # 24 squares and the turns
     assert below.find(levels, PERINIAN, ENTRY, [(0, 0, 0)], members) is None  # inside a wall
-    assert below.find(levels, PERINIAN, ENTRY, [(15, 11, 0)], members) == rod  # the same one every time
+    assert below.find(levels, PERINIAN, ENTRY, [ROD], members) == rod  # the same one every time
 
 
 def test_no_turn_planned_on_a_door(full, members):
@@ -642,7 +653,7 @@ def test_no_turn_planned_on_a_door(full, members):
     first = {}
     for facing in ("east", "west"):
         assert {key for key, _ in below.steps(levels, PERINIAN, (*door, facing))} == {"up", "down"}
-        route = below.find(levels, PERINIAN, (*door, facing), [(15, 11, 0)], members)
+        route = below.find(levels, PERINIAN, (*door, facing), [ROD], members)
         first[facing] = keyed(levels, PERINIAN, (*door, facing), route)[0]
     assert first == {"east": "up", "west": "down"}
 
@@ -650,19 +661,19 @@ def test_no_turn_planned_on_a_door(full, members):
 def test_ladders_join_levels(full, members):
     """D on a ladder down, K on one up, on the same square of the next level."""
     levels = full.levels
-    fountain = (1, 1, 1)  # the healing one, on level 2
+    fountain = FOUNTAIN
     down = below.find(levels, PERINIAN, ENTRY, [fountain], members)
     keys = keyed(levels, PERINIAN, ENTRY, down)
     assert keys.count("d") == 1 and "k" not in keys and down.steps == len(keys)
     at, to = next((at, to) for at, to in zip((ENTRY, *down.squares), down.squares) if at[2] != to[2])
     assert at[:2] == to[:2] and (at[2], to[2]) == (0, 1) and "down" in levels.ladder(PERINIAN, 0, *at[:2])
-    up = below.find(levels, PERINIAN, (*fountain, "east"), [(15, 11, 0)], members)
+    up = below.find(levels, PERINIAN, (*fountain, "east"), [ROD], members)
     assert keyed(levels, PERINIAN, (*fountain, "east"), up).count("k") == 1
     # The way out: K on an up ladder of the top level, to one level above it.
-    assert below.way_out(levels, PERINIAN) == ((1, 1, below.ABOVE),)
+    assert below.way_out(levels, PERINIAN) == ((*ENTRY[:2], below.ABOVE),)
     out = below.find(levels, PERINIAN, (*fountain, "east"), below.way_out(levels, PERINIAN), members)
-    assert keyed(levels, PERINIAN, (*fountain, "east"), out)[-1] == "k" and out.squares[-2][:3] == (1, 1, 0)
-    assert below.find(levels, PERINIAN, ENTRY, below.way_out(levels, PERINIAN), members).squares == ((1, 1, below.ABOVE, "east"),)
+    assert keyed(levels, PERINIAN, (*fountain, "east"), out)[-1] == "k" and out.squares[-2][:3] == ENTRY[:3]
+    assert below.find(levels, PERINIAN, ENTRY, below.way_out(levels, PERINIAN), members).squares == ((*ENTRY[:2], below.ABOVE, ENTRY[3]),)
     # No ladder leads below the last level.
     assert all(z < DungeonMap.levels for route in (down, up, out) for _, _, z, _ in route.squares)
     # In discovery nothing is known: no way, not even out.
@@ -700,14 +711,13 @@ def test_gremlins_round_when_cheaper_through_when_not(full, members):
     start, goal = (10, 1, 3, "east"), (6, 1, 3)
     through = below.find(levels, PERINIAN, start, [goal], members)
     assert crossed(levels, PERINIAN, through, gremlins) == {(10, 2), (10, 3), (10, 4)}
-    assert through.steps == cost(levels, PERINIAN, start, through, members) > 3 * 1000
+    assert through.steps == cost(levels, PERINIAN, start, through, members) > 3 * (GREMLIN_COST - 1)
     # As few as can be: each costs what a thousand turns eat.
-    assert levels.step_cost(PERINIAN, 3, 10, 2, members) == 1001
+    assert levels.step_cost(PERINIAN, 3, 10, 2, members) == GREMLIN_COST
 
 
 def test_a_wind_costs_eight_turns_once_a_stretch(full, members):
     levels, wind = full.levels, DungeonTile.WIND_TRAP
-    assert below.WIND == 8
     # Dardin's level 4: round one wind is ten keys more; through it, eight turns.
     start, goal = (3, 0, 3, "east"), (14, 13, 3)
     through = below.find(levels, DARDIN, start, [goal], members)

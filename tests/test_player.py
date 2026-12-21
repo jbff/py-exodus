@@ -24,16 +24,16 @@ from py_exodus.player.view import view
 from py_exodus.quest import tree
 from py_exodus.quest.fill import everything
 from py_exodus.quest.planner import Errand
-from py_exodus.quest.view import Spot
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.world.map import DungeonMap
 from py_exodus.state_machine import StateMachine
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import new_game
 from tests.test_hands_shops import CLERIC, WEAPONS, carry, party, town
+from tests.quest_helpers import GULCH_GROCER
 
 FRAME = 1 / 60
-GULCH = Spot(10, 52, 33)  # Death Gulch's grocer, behind a locked door
+GULCH = GULCH_GROCER  # Death Gulch's grocer, behind a locked door
 GULCH_DOOR_X = 33
 
 

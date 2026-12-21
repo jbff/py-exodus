@@ -13,9 +13,9 @@ from py_exodus.quest.planner import Planner
 from py_exodus.quest.view import Spot
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import new_game
-from tests.test_hands_shops import CLERIC, alive, foods, golds, party, town
+from tests.test_hands_shops import CLERIC, GROCERS, alive, foods, golds, party, town
 
-STANDS = {3: Spot(3, 48, 49), 4: Spot(4, 31, 17)}  # in Moon, and in Yew, which has a healer
+STANDS = {spot.map_id: spot for spot in GROCERS[:2]}  # in Britain, and in Yew, which has a healer
 
 
 @pytest.fixture(scope="module")

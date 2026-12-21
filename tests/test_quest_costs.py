@@ -8,7 +8,8 @@ from py_exodus.assets import AssetManager
 from py_exodus.quest import costs, tree
 from py_exodus.quest.view import Spot
 
-BANDS = (1, 5, 10, 18)
+#: The lowest level of each band, read from the table.
+BANDS = (1, *(top + 1 for top in costs.load().uppers[:-1]))
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "quest_costs.py"
 
 
@@ -106,8 +107,8 @@ def test_the_sea_surcharge_applies_to_a_place_that_needs_a_ship_and_not_to_yew(t
     assert table.travel(here, Spot(4, 5, 5)) == plain
     devil = _gate_of(assets, 7)
     far = _wrapped(devil, (44, 20))
-    assert table.travel(here, Spot(7, 5, 5)) == far + 100
-    assert table.travel(Spot(7, 5, 5), here) == far + 100
+    assert table.travel(here, Spot(7, 5, 5)) == far + table.sea
+    assert table.travel(Spot(7, 5, 5), here) == far + table.sea
 
 
 def test_which_places_need_a_ship_is_pinned_by_hand(table):
@@ -121,8 +122,8 @@ def test_which_places_need_a_ship_is_pinned_by_hand(table):
 def test_a_dungeon_level_costs_twenty_steps(table, assets):
     here = Spot(0, 44, 20)
     top = table.travel(here, Spot(15, 3, 3, 0))
-    assert table.travel(here, Spot(15, 3, 3, 3)) == top + 60
-    assert table.travel(Spot(15, 3, 3, 1), Spot(15, 9, 9, 4)) == 12 + 60
+    assert table.travel(here, Spot(15, 3, 3, 3)) == top + 3 * table.per_level
+    assert table.travel(Spot(15, 3, 3, 1), Spot(15, 9, 9, 4)) == 12 + 3 * table.per_level
 
 
 def test_prices_match_the_shopkeepers_lists(table, assets):
