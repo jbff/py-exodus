@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
+from functools import cache
 from string import ascii_lowercase
 from types import MappingProxyType
 from typing import Any, Literal
@@ -316,6 +317,7 @@ def _add_gate(seen: dict[tuple[int, int], str], game_map: Any, x: int, y: int, p
                 seen[gate.x, gate.y] = "moongate"
 
 
+@cache
 def letter(kinds: type[Enum], piece: Any) -> str:
     """The piece's, as the game's R and W name it."""
     return ascii_lowercase[list(kinds).index(piece)]
@@ -328,6 +330,17 @@ def _letters(kinds: type[Enum], pieces: Iterable[Any]) -> str:
 
 def _pack(stacks: Mapping[Any, int]) -> list[Any]:
     return [kind for kind, n in stacks.items() for _ in range(n)]
+
+
+@cache
+def _manual(profession: Any) -> dict[str, str]:
+    """What the manual says of the class: what it may use, and its spells."""
+    return {
+        "may_ready": _letters(WeaponType, (w for w in WeaponType if can_ready(profession, w))),
+        "may_wear": _letters(ArmorType, (a for a in ArmorType if can_wear(profession, a))),
+        "books": "".join(book[0] for book in get_castable_spell_types(profession)),
+        "prayers": "".join(s.code.lower() for s in Spell if s.spell_type == "cleric" and s.can_cast(profession)),
+    }
 
 
 def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member:
@@ -350,10 +363,7 @@ def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member
         armour=letter(ArmorType, m.armor),
         weapons=_letters(WeaponType, _pack(m.weapons)),
         armours=_letters(ArmorType, _pack(m.armors)),
-        may_ready=_letters(WeaponType, (w for w in WeaponType if can_ready(m.profession, w))),
-        may_wear=_letters(ArmorType, (a for a in ArmorType if can_wear(m.profession, a))),
-        books="".join(book[0] for book in get_castable_spell_types(m.profession)),
-        prayers="".join(s.code.lower() for s in Spell if s.spell_type == "cleric" and s.can_cast(m.profession)),
+        **_manual(m.profession),
         disarm=disarm_factor(m),
         marks=frozenset(name for name, has in zip(MARK_SLOTS, m.marks) if has),
         cards=frozenset(name for name, has in zip(CARD_SLOTS, m.cards) if has),
