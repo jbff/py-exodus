@@ -54,8 +54,10 @@ class Go:
     a moongate of ``sites`` (gates.py) or a ship, whichever is cheaper, the
     wait for the gate counted. It waits on the gate's site, or beside it
     while a wrong moon may open there; the moons end that wait, so its turns
-    do not count against its headway. In a shot's reach it never waits so: it
-    fails "in reach".
+    do not count against its headway. It waits out of every shot's reach if
+    there is time to go there and back: a step away from the reach, or before
+    it, till the gate is due. Else it waits where it is: the gate is the one
+    way there, and to give up would only bring it back.
 
     The ship is one of ``ships``, or the one it is aboard; then it lands where
     the whole way left is cheapest. Its route says where to go aboard and
@@ -143,11 +145,18 @@ class Go:
             found = way()
             if found and found.steps < cost(self._route):
                 self._route, self._fewest = found.squares, None
+        early = partial(gates.early, self.sites, (here, *self._route), phase)
+        out = self._out(sight, chart, here, fire, people) if here in fire and early() else ()
+        if out and early(len(out)):  # there is time to go there and back
+            self._since += 1
+            self._route = (*out, *self._route)
+            return Press(self._key(chart, here))
+        if here not in fire and self._route[0] in fire and early():
+            self._since += 1
+            return Press("space")
         hop = self._hop(here)
         stand = hop and gates.may_stand(self.sites, hop, phase)
         if hop and (hop[0] == here or not stand):  # on the gate's site; or beside it, and not to step on yet
-            if here in fire:
-                return Failed("in reach")
             self._since += 1  # the moons' turns are not the party's
             return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off))
         if self._windbound(sight, chart, here) and sight.wind:
@@ -267,6 +276,16 @@ class Go:
         if sight.craft != Transport.SHIP or self._route[0] in CHANGES.values():
             return False
         return sight.wind is None or _SAILS[sight.wind] == self._key(chart, here)
+
+    def _out(
+        self, sight: Sight, chart: Chart, here: Square, fire: Set[Square], people: Set[Square]
+    ) -> tuple[Step, ...]:
+        """The way to the nearest square in sight that no shot reaches, to
+        wait there for a gate; empty: there is none."""
+        shut = people | self.off | set(self.sites.values())
+        safe = {at for at in sight.seen if at not in fire | shut and chart.open_to(self._map_id, *at, Transport.FOOT)}
+        found = find(chart, self._map_id, here, safe, craft=sight.craft, blocked=shut, fire=fire) if safe else None
+        return found.squares if found else ()
 
     def _hop(self, here: Square) -> gates.Hop | None:
         """The gate the route takes, if the party is on its site or next to it."""

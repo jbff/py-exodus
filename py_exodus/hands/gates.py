@@ -155,3 +155,15 @@ def wait(table: Sites, squares: Sequence[Step], phase: int) -> int:
         return 0
     walk = squares.index(hop[0])
     return carried(table, hop, phase, walk) - walk - 1
+
+
+def early(table: Sites, squares: Sequence[Step], phase: int, more: int = 0) -> bool:
+    """Whether the gate of such a way is not due yet: a party with ``more``
+    steps to go than it has would catch the same gate if it set out as the
+    next phase of the moons shows. False too for a way with no gate."""
+    hop = taken(table, squares)
+    if hop is None:
+        return False
+    walk = squares.index(hop[0]) + more
+    now, then = (carried(table, hop, p % moons.PHASES, walk) for p in (phase, phase + 1))
+    return None not in (now, then) and then < now

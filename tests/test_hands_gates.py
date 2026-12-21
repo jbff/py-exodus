@@ -10,6 +10,7 @@ from py_exodus.hands import gates
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.fire import in_reach
 from py_exodus.hands.go import NO_HEADWAY, Go
 from py_exodus.hands.route import find
 from py_exodus.hands.sea import lands
@@ -257,12 +258,31 @@ def test_a_monster_that_stays_on_the_gates_square_ends_the_walk(play, full):
     assert end == Failed("no headway")
 
 
-def test_it_never_waits_for_a_gate_in_a_shots_reach(play, full):
-    stand(play, MAINLAND, 20)
-    go = trip(full, SNAKE_DOOR)
-    assert go.step(look(play.sm), full) == Press("space")
+@pytest.mark.parametrize("phase", (20, 8, 14))
+def test_it_waits_for_a_gate_out_of_a_shots_reach(play, full, phase):
+    """Seed 9 (2026-12-21): a poisoned party with no ship stood by the one
+    way off the Snake's isle, in a shooter's reach. The wait failed there,
+    the planner sent it back at once, and so for 90 turns till it was dead."""
+    stand(play, MAINLAND, phase)
     monsters(play, ("dragon", 8, 5))
-    assert go.step(look(play.sm), full) == Failed("in reach")
+    play.screen._update_creatures = lambda: None  # it stays
+    waited = []
+
+    def note(turn):
+        sight = look(play.sm)
+        if sight.map_id == SOSARIA and sight.y < 20:
+            waited.append(in_reach(sight, (sight.x, sight.y), full))
+
+    end, keys, squares = walk(play, trip(full, SNAKE_DOOR), full, note, limit=200)
+    assert end == Done() and SNAKE_SITE in squares
+    assert len(waited) >= 20 and sum(waited) <= 10  # out of it, and back when the gate is due
+
+
+def test_with_nowhere_out_of_reach_it_waits_for_the_gate_all_the_same(play, full, monkeypatch):
+    stand(play, MAINLAND, 20)
+    monsters(play, ("dragon", 8, 5))
+    monkeypatch.setattr(Go, "_out", lambda *a: ())
+    assert trip(full, SNAKE_DOOR).step(look(play.sm), full) == Press("space")
 
 
 def test_with_the_gates_not_known_there_is_no_way(play, full):
