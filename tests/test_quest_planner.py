@@ -2776,3 +2776,20 @@ def test_a_rest_that_could_never_meet_its_ask_is_never_chosen(t, c, full, limit)
     assert rest_turns(p._view, p.tree.test_of(Ask("heal_mp", Spell.SANCTU.cost))) == math.inf
     ask = Ask("heal_mp", Spell.SANCTU.cost)
     assert p._choose(ask, frozenset(), 0, None, limit) is None
+
+
+def test_the_food_bought_by_the_healer_is_what_the_plan_wants(p, full):
+    """Seed 3 (2026-12-21): its food was priced at the grocer nearest the
+    party and bought at the one in the healer's town, further off. The longer
+    walk ate the gold set aside, on paper: the bar was the 28 rations each
+    had already, and the errand was done, and sent again, for ever."""
+    v = view(at=Spot(0, 7, 43), hp=(189, 175, 0, 234), gold=66)
+    dead = v.members[2]
+    foods, golds = (28, 28, 2, 28), (49, 0, 0, 17)
+    members = tuple(
+        replace(m, food=f, gold=g, max_hp=150 if m is dead else 250, alive=m is not dead, level=1 if m is dead else 2)
+        for m, f, g in zip(v.members, foods, golds)
+    )
+    e = p.now(replace(v, members=members), full)
+    assert e.way == "grocer" and e.spot.map_id == next(x for x in p.errands if x.way == "pay_raise").spot.map_id
+    assert e.amount > 28

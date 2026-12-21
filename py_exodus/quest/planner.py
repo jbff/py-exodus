@@ -278,7 +278,7 @@ class Planner:
         if errand.out:
             if way.buys:  # with the gold no other errand has reserved
                 free = self._view.gold - sum(e.reserved for e in self.errands if e is not errand)
-                errand.amount = self._stocked(way, ask, errand.spot, free, plan.gold)
+                errand.amount = self._stocked(way, ask, plan.spot, free, plan.gold)  # the shop its gold was figured for
             return
         lack, first = (plan.needs or plan.shop)[0]
         if not plan.needs and lack.need != GOLD:
