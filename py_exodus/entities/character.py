@@ -26,6 +26,8 @@ _builtin_int = builtins.int
 EXP_CAP = 9899
 #: The Marks, in the order a Character holds them: marks[0..3].
 MARK_SLOTS = ("kings", "fire", "snake", "force")
+#: The cards, in the order a Character holds them: cards[0..3].
+CARD_SLOTS = ("death", "sol", "moons", "love")
 
 
 
@@ -180,7 +182,7 @@ class Character(metaclass=CharacterMeta):
         self.weapons: dict[WeaponType, _builtin_int] = {wt: 0 for wt in WeaponType}
         self.armors: dict[ArmorType, _builtin_int] = {at: 0 for at in ArmorType}
 
-        # Cards (Death, Sol, Moon, Love) & Marks (MARK_SLOTS)
+        # Cards (CARD_SLOTS) & Marks (MARK_SLOTS)
         self.cards = list(cards) if cards is not None else [0, 0, 0, 0]
         self.marks = list(marks) if marks is not None else [0, 0, 0, 0]
 

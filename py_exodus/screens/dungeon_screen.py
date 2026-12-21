@@ -35,6 +35,7 @@ from py_exodus.ui.text_log import (
 )
 from py_exodus.world.dungeon import (
     ENTRY_FACING,
+    ENTRY_SQUARE,
     DungeonCamera,
     DungeonEvent,
     DungeonEventType,
@@ -79,8 +80,8 @@ class DungeonScreen(BaseScreen):
         asset_mgr: AssetManager | None = None,
         audio: AudioManager | None = None,
         return_screen: BaseScreen | None = None,
-        start_x: int = 1,
-        start_y: int = 1,
+        start_x: int = ENTRY_SQUARE[0],
+        start_y: int = ENTRY_SQUARE[1],
         start_z: int = 0,
         # LairWare Enter (UltimaMain.c:1430-1433): level 1, (1, 1), heading
         # 1 (east).

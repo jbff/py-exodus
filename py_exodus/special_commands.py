@@ -64,6 +64,15 @@ WEAPON_ORDER = list(WeaponType)
 ARMOR_ORDER = list(ArmorType)
 
 BRIBE = 100  # gold a bribe costs, paid before the guard test (UltimaMisc.c:2462-2474)
+#: Where the Exotic weapons and the Exotic armour are dug up on Sosaria
+#: (UltimaMisc.c:2417-2430).
+DIGS = ((33, 3), (19, 44))
+#: The square of Yew the prayer is answered on (UltimaMisc.c:2466-2481).
+PRAY_SQUARE = (0x30, 0x30)
+#: Ambrosia's shrines, where each card is searched for, in the order a
+#: Character holds the cards (cards[0..3]: Death, Sol, Moons, Love; GBC
+#: menucmd3.c:1151-1197).
+CARD_SQUARES = ((55, 27), (45, 52), (6, 6), (4, 36))
 
 
 def do_bribe(
@@ -167,10 +176,11 @@ def do_dig(party: Party, member: PartyMember, x: int, y: int, game_map) -> str:
     if not _is_sosaria_surface(game_map):
         cue(sfx.ERROR)  # NotHere, UltimaMisc.c:2431
         return NOT_HERE
-    if (x, y) == (33, 3):
+    weapons, armour = DIGS
+    if (x, y) == weapons:
         _set_one(member.weapons, WeaponType.EXOTIC, getattr(member, "weapon", None))
         return EXOTICS
-    if (x, y) == (19, 44):
+    if (x, y) == armour:
         _set_one(member.armors, ArmorType.EXOTIC, getattr(member, "armor", None))
         return EXOTICS
     cue(sfx.ERROR)  # NotHere, UltimaMisc.c:2442
@@ -186,7 +196,7 @@ def _set_one(stacks: dict, kind, equipped) -> None:
 def do_pray(x: int, y: int, map_id, map_name: str = "") -> str:
     """LairWare Pray (UltimaMisc.c:2466-2481): only in the town entered at
     LocationX[4] (Yew), standing on (0x30, 0x30); else NoEffect."""
-    if _matches_map(map_id, map_name, "YEW") and (x, y) == (48, 48):
+    if _matches_map(map_id, map_name, "YEW") and (x, y) == PRAY_SQUARE:
         return VISION
     return NO_EFFECT
 
@@ -204,9 +214,9 @@ def do_search(member: PartyMember, x: int, y: int, map_id, map_name: str = "") -
     """
     if not _matches_map(map_id, map_name, "AMBROSIA"):
         return NO_EFFECT
-    card_index = {(4, 36): 3, (45, 52): 1, (6, 6): 2, (55, 27): 0}.get((x, y))
-    if card_index is None:
+    if (x, y) not in CARD_SQUARES:
         return NO_EFFECT
+    card_index = CARD_SQUARES.index((x, y))
     player = getattr(member, "character", member)
     if player.cards[card_index] > 0:
         return None  # already carries the card — GBC markcard |= is idempotent

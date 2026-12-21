@@ -120,6 +120,9 @@ ROD_HURT = 50
 GREMLINS_TAKE = 100
 #: The way the party faces as it comes in by a dungeon's door.
 ENTRY_FACING = Direction.EAST
+#: The square of the top level the party comes in on (LairWare Enter,
+#: UltimaMain.c:1430-1433: level 1, (1, 1)).
+ENTRY_SQUARE = (1, 1)
 
 #: The line that tells what the square under the party is, or was: what
 #: looks like floor says so when it is met, and a fountain when it is drunk
@@ -909,8 +912,8 @@ class DungeonState:
     def __init__(
         self,
         dmap: DungeonMap,
-        start_x: int = 1,
-        start_y: int = 1,
+        start_x: int = ENTRY_SQUARE[0],
+        start_y: int = ENTRY_SQUARE[1],
         start_z: int = 0,
         start_dir: Direction = Direction.NORTH,
         party: Party | None = None,

@@ -122,6 +122,11 @@ def get_combat_map_id(
 
 # Original U3 monster table size (LairWare UltimaMisc.c:1148, 32 slots).
 MAX_WANDERERS = 32
+#: The Great Earth Serpent's tiles: its north one (snake1, LW tile value
+#: 232) and its south one (snake2, 236). EVOCARE crosses from beside them.
+SNAKE_NORTH, SNAKE_SOUTH = 58, 59
+#: Where the whirlpool leaves the party on Ambrosia (UltimaMain.c:3043-3093).
+AMBROSIA_LANDING = (32, 54)
 
 
 #: Letters with no branch here that LairWare refuses with a beep off the
@@ -1250,9 +1255,9 @@ class OverworldScreen(BaseScreen):
             return getattr(tile, "index", -1)
 
         oy = y
-        if _index(x, y - 1) == 59:  # snake2, LW tile value 236
+        if _index(x, y - 1) == SNAKE_SOUTH:
             oy -= 3
-        if _index(x, y + 1) == 58:  # snake1, LW tile value 232
+        if _index(x, y + 1) == SNAKE_NORTH:
             oy += 3
         if oy == y:
             self.text_log.add_message("NO EFFECT!")
@@ -1557,7 +1562,7 @@ class OverworldScreen(BaseScreen):
         # and returns the party there (UltimaMain.c:3043-3046, 3093).
         self.party.whirlpool_return = (self.party.x, self.party.y)
         self._sosaria_creatures = list(self.creatures)
-        self.party.x, self.party.y = 32, 54
+        self.party.x, self.party.y = AMBROSIA_LANDING
         self.map_id = 13
         self._load_world_map()
         self._play_overworld_music()
