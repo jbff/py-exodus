@@ -8,7 +8,7 @@ import pytest
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, START, Direction, Transport
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
-from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import step_out
@@ -59,6 +59,20 @@ def test_step_out_on_ambrosia(play, full):
     end = step_out(Order("step_out", "out_of_reach", None), look(play.sm), full)
     assert end.map_id == AMBROSIA and not in_reach(look(play.sm), end.goals[0], full)
     assert all(not in_reach(look(play.sm), g, full) for g in end.goals)
+
+
+def test_a_hunt_with_no_way_out_waits_out_of_reach(play, full):
+    """Where no way out is known, it passes its turns, but never in a shot's
+    reach while there is somewhere else to stand. For a hunt from the square
+    the party stands on, too: the planner's last resort."""
+    on_ambrosia(play, (32, 52))
+    order = Order("hunt", "gold", Spot(AMBROSIA, 32, 52))
+    home = JOBS["hunt"](order, look(play.sm), full)
+    assert home.goals == (WAY_OUT,) and home.instead == Do("space")
+    monsters(play, ("pirate", 32, 55))
+    sight = look(play.sm)
+    out = JOBS["hunt"](order, sight, full).instead
+    assert out.goals and not any(in_reach(sight, at, full) for at in out.goals) and out.instead == Do("space")
 
 
 def test_the_way_out_is_the_games_own_square(full):

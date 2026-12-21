@@ -128,6 +128,8 @@ class Hands:
             if walk.skips and part == Failed("no way"):  # the job may have something else to do
                 order.memory.setdefault("passed", []).extend(walk.skips)
                 return self._do(order, what_next(order, sight, self._chart), sight)
+            if walk.instead and part == Failed("no way"):
+                return self._do(order, walk.instead, sight)
         else:
             self._trip = None  # any has got there
         if isinstance(part, Do):
@@ -146,8 +148,6 @@ class Hands:
         self._go.pirates = sea.pirates(self._book, part.map_id)
         self._go.sites = gates.sites(self._book, part.map_id)
         answer = self._go.step(sight, self._chart)
-        if part.waits and answer == Failed("no way"):
-            return Press("space")
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
 

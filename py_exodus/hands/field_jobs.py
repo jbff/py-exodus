@@ -193,14 +193,18 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
 
     With no way to the circuit it waits where it stands for a monster to
     come. So a party whose ship the whirlpool took from an isle has a way
-    off it: the frigate of a pirate it beats."""
+    off it: the frigate of a pirate it beats. On Ambrosia the way out is by
+    such a frigate too. With no pirate known it waits there for one to come
+    into sight, out of every shot's reach if it can (``_wait``)."""
     if order.memory.get("fought"):
         return Done()
-    way = enter(order, sight, chart)
+    prey = {(f.x, f.y) for f in sight.figures if f.hostile}
+    way = enter(order, sight, chart, SOSARIA)
+    if way and sight.place == "surface":
+        return replace(way, instead=_attack(sight, chart, prey) or _wait(order, sight, chart))
     if way:
         return way
     off, shore = _land(order, chart)
-    prey = {(f.x, f.y) for f in sight.figures if f.hostile}
     attacked = _attack(sight, chart, prey)
     if attacked:
         return attacked
@@ -211,6 +215,13 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     return leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)
 
 
+def _wait(order: Order, sight: Sight, chart: Chart) -> Walk | Do:
+    """A step out of every shot's reach, if there is somewhere to stand, and
+    else a turn passed."""
+    out = step_out(order, sight, chart)
+    return replace(out, trip="out of reach", instead=Do("space")) if isinstance(out, Walk) else Do("space")
+
+
 def leg_of(
     order: Order, here: Square, waypoints: tuple[Square, ...], off: frozenset[Square], shore: frozenset[Square], waits: bool = True
 ) -> Walk:
@@ -219,7 +230,8 @@ def leg_of(
     leg = order.memory.get("leg", 0) % len(waypoints)  # a hunt saved on a circuit of more waypoints
     order.memory["leg"] = (leg + (here == waypoints[leg])) % len(waypoints)
     trip = f"leg {order.memory['leg']}"  # only so that each leg has a Go of its own (hands.py)
-    return Walk(SOSARIA, (waypoints[order.memory["leg"]],), off=off, wary=shore, trip=trip, waits=waits)
+    instead = Do("space") if waits else None
+    return Walk(SOSARIA, (waypoints[order.memory["leg"]],), off=off, wary=shore, trip=trip, instead=instead)
 
 
 def _land(order: Order, chart: Chart) -> tuple[frozenset[Square], frozenset[Square]]:
