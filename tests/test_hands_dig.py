@@ -1,0 +1,189 @@
+"""Digging up the Exotics (py_exodus/hands/sea_jobs.py), in the real game:
+the party is put on the isle, as a ship would bring it there."""
+import json
+
+import pytest
+
+from py_exodus.constants import ArmorType, Status, Transport, WeaponType
+from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.order import Order
+from py_exodus.player.orders import opened, order_for
+from py_exodus.player.player import Player
+from py_exodus.quest import tree
+from py_exodus.quest.book import DIG_SITES
+from py_exodus.quest.fill import everything
+from py_exodus.quest.from_game import view_of
+from py_exodus.quest.planner import Errand
+from py_exodus.quest.view import EXOTICS, Spot, Test, measure
+from tests.play_driver import PlaySession
+from tests.test_hands_lord_british import new_game, run
+from tests.test_hands_shops import ordered
+
+SITES = {piece: Spot(SOSARIA, *DIG_SITES[f"dig:{piece}"]) for piece in EXOTICS}
+KINDS = {"weapon": ("weapon", "weapons", WeaponType.EXOTIC), "armour": ("armor", "armors", ArmorType.EXOTIC)}
+DIG = ["o", *"dig", "return"]
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+@pytest.fixture
+def full(assets):
+    return Chart.full(assets)
+
+
+@pytest.fixture
+def play(assets):
+    return new_game(assets)
+
+
+def put(play, at):
+    play.party.x, play.party.y = at
+    return play
+
+
+def beside(chart, piece):
+    x, y = SITES[piece][1:3]
+    return next((x + dx, y + dy) for dx, dy in BESIDE if chart.open_to(SOSARIA, x + dx, y + dy, Transport.FOOT))
+
+
+def order(piece, spot=None):
+    return Order("dig", f"exotic:{piece}", spot or SITES[piece])
+
+
+def has(play, piece):
+    used, pack, exotic = KINDS[piece]
+    return [getattr(m.character, used) == exotic or getattr(m.character, pack).get(exotic, 0) == 1 for m in play.party.members]
+
+
+def digs(*who):
+    return [key for i in who for key in (*DIG, str(i))]
+
+
+@pytest.mark.parametrize("piece", EXOTICS)
+def test_every_member_digs_once(play, full, piece):
+    put(play, SITES[piece][1:3])
+    assert run(play, ordered(full, order(piece))) == (Done(), digs(1, 2, 3, 4))
+    assert has(play, piece) == [True] * 4
+    other, = set(EXOTICS) - {piece}
+    assert has(play, other) == [False] * 4
+
+
+@pytest.mark.parametrize("piece", EXOTICS)
+def test_who_has_it_does_not_dig(play, full, piece):
+    """In use, or in the pack."""
+    used, pack, exotic = KINDS[piece]
+    first, second = (m.character for m in play.party.members[:2])
+    setattr(first, used, exotic)
+    getattr(second, pack)[exotic] = 1
+    put(play, SITES[piece][1:3])
+    assert run(play, ordered(full, order(piece))) == (Done(), digs(3, 4))
+    assert has(play, piece) == [True] * 4
+
+
+def test_the_dead_do_not_dig(play, full):
+    """The others do, and the job is done."""
+    dead = play.party.members[1]
+    dead.character.status, dead.hp = Status.DEAD, 0
+    put(play, SITES["weapon"][1:3])
+    assert run(play, ordered(full, order("weapon"))) == (Done(), digs(1, 3, 4))
+    assert has(play, "weapon") == [True, False, True, True]
+
+
+def test_nobody_lacks_it(play, full):
+    """Done wherever the party is."""
+    for m in play.party.members:
+        m.character.weapon = WeaponType.EXOTIC
+    assert run(play, ordered(full, order("weapon"))) == (Done(), [])
+
+
+def test_it_walks_to_the_site_first(play, full):
+    end, keys = run(put(play, beside(full, "armour")), ordered(full, order("armour")))
+    assert end == Done() and keys[1:] == digs(1, 2, 3, 4) and has(play, "armour") == [True] * 4
+
+
+def test_nothing_to_dig_up_is_refused(play, full):
+    """Twice the same member, and it gives up: a spot that is no site."""
+    here = Spot(SOSARIA, play.party.x, play.party.y)
+    assert run(play, ordered(full, order("weapon", here))) == (Failed("refused"), digs(1, 1))
+
+
+def test_no_way_there_is_said(play, full):
+    """On the mainland, with no ship."""
+    end, keys = run(play, ordered(full, order("weapon")))
+    assert end == Failed("no way") and not keys
+
+
+def test_a_fight_between_two_digs(play, full):
+    """It digs on from where it was, and nobody digs twice."""
+    put(play, SITES["weapon"][1:3])
+    fights, (x, y) = [], beside(full, "weapon")
+    orc = {"tile_name": "orc", "x": x, "y": y}
+
+    def ambush(n):
+        if look(play.sm).place == "fight":
+            fights.append(n)
+        elif not fights and has(play, "weapon")[1] and not play.screen.creatures:
+            for m in play.party.members:
+                m.hp = m.character.max_hp = 5000
+            play.screen._trigger_combat("orc", orc)
+
+    end, keys = run(play, ordered(full, order("weapon")), ambush)
+    assert fights and end == Done() and has(play, "weapon") == [True] * 4
+    assert sum(a == "o" for a in keys) in (4, 5)  # the fight may break into one command
+
+
+# --- the planner's side ---------------------------------------------------------
+
+
+def test_the_order_names_the_piece_and_its_site():
+    t, book = opened(tree.load()), everything()
+    for piece in EXOTICS:
+        way = t.ways[f"dig_{piece}"]
+        assert way.near is None and way.does == "dig"  # open to the planner
+        given = order_for(Errand(way.id, f"exotic:{piece}", book.spots(way.spot)[0], 4), way, t)
+        assert (given.does, given.need, given.spot) == ("dig", f"exotic:{piece}", SITES[piece])
+
+
+def test_the_planner_and_the_hands_dig_in_a_real_game(assets, monkeypatch):
+    """At each site in turn, with a ship moored (what the party knows of
+    ships is another's): the planner sends the hands, all four dig, and it
+    asks for nothing more there."""
+    from py_exodus.player import view as player_view
+
+    monkeypatch.setattr(player_view, "view_of", lambda *a, **kw: view_of(*a, **{**kw, "moored": True}))
+    play = new_game(assets, exp=0)
+    player = Player(assets, everything())
+    for m in play.party.members:
+        m.character.weapon, m.character.armor = WeaponType.DAGGER, ArmorType.CLOTH
+        m.character.weapons, m.character.armors = {}, {}
+        m.food, m.gold = 150, 0
+    for piece in EXOTICS:
+        put(play, SITES[piece][1:3])
+        for _ in range(6000):
+            if all(has(play, piece)):
+                break
+            player.step(play.sm)
+            play.sm.update(1 / 60)
+        assert has(play, piece) == [True] * 4
+        assert measure(view_of(play.party, SITES[piece]), Test(f"exotic:{piece}", 1, "everyone"))
+    done = [(c.way, c.result) for c in player.choices if c.way.startswith("dig")]
+    assert done[0] == ("dig_weapon", "done")
+    assert json.dumps(player.to_dict())  # plain data, to be saved
+
+
+def test_a_game_saved_before_the_digs_were_two_still_loads(assets):
+    """Its book had both sites under one kind, and its errand for them is
+    gone from the tree: it is dropped, and the party chooses afresh."""
+    saved = Player(assets, everything()).to_dict()
+    spots = saved["book"]["spots"]
+    spots["dig"] = [*spots.pop("dig:weapon"), *spots.pop("dig:armour")]
+    errand = {"way": "dig", "need": "exotics", "spot": spots["dig"][0], "steps": 40, "out": True}
+    saved["planner"]["errands"] = [errand]
+    player = Player.from_dict(json.loads(json.dumps(saved)), assets)
+    assert not player.planner.errands
+    assert [player.book.spots(kind) for kind in DIG_SITES] == [(SITES[piece],) for piece in EXOTICS]
