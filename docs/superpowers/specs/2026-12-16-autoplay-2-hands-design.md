@@ -251,7 +251,7 @@ paper ones (user, 2026-12-16), on seeds the winner has not seen.
   thrown in between keys. It must still end in done or failed.
 - **Rules as tests.** The hands import nothing from the planner or the old
   autoplay. Only the keyboard sends keys. No part reads another's memory.
-- **Size.** Under 3,000 lines in all; no file over 400.
+- **Size.** Under 3,500 lines in all (3,000 until 2026-12-21, raised by the user for ships and moongates); no file over 400.
 
 ## 11. The order of building
 
