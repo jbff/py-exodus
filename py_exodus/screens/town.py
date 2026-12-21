@@ -929,7 +929,8 @@ class TownScreen(BaseScreen):
         # behind its sign. There is no counter widening and no unconditional
         # second-step fallback.
         adj_tile = self.game_map.get_tile(tx, ty)
-        if adj_tile is not None and getattr(adj_tile, "rule", "") == "signs":
+        counter = adj_tile is not None and getattr(adj_tile, "rule", "") == "signs"
+        if counter:
             tx += direction.dx
             ty += direction.dy
 
@@ -953,8 +954,9 @@ class TownScreen(BaseScreen):
             self._interact_lord_british(speaker)
             return
 
-        # Check Vendor
-        vendor = self._find_vendor_at(npc)
+        # A shop sells over its counter only (C64 $66AF-$66D3; Transact,
+        # UltimaMain.c:2310-2324): next to its keeper, talk is all there is.
+        vendor = self._find_vendor_at(npc) if counter else None
         if vendor is not None:
             self._start_vendor_shopping(vendor, buyer=speaker)
             return

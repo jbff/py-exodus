@@ -1677,8 +1677,7 @@ class AutoPlayController:
                 if (px, py) == guild_xy:
                     self._shop_member_idx = buyer_idx
                     self._shop_item_letter = letter
-                    self._talk_dir_key = self._direction_to_npc(gmap, px, py)
-                    return self._emit_key(state_machine, pygame.K_t)
+                    return self._shop_talk(state_machine, gmap, px, py)
                 key = self._town_step_patient(state_machine, gmap, party, px, py, guild_xy, npc_tiles)
                 if key is not None:
                     return key
@@ -1763,8 +1762,7 @@ class AutoPlayController:
                     if (px, py) == food_xy:
                         self._food_packs = max(1, min(500, packs_needed, buyer.gold // food_price))
                         self._shop_member_idx = buyer_idx
-                        self._talk_dir_key = self._direction_to_npc(gmap, px, py)
-                        return self._emit_key(state_machine, pygame.K_t)
+                        return self._shop_talk(state_machine, gmap, px, py)
                     if map_id != _MAP_DEATH_GULCH:
                         # Patient: Fawn's grocery has four wandering thieves
                         # across its only row in (24-27, 48); with no route
@@ -1831,11 +1829,9 @@ class AutoPlayController:
                     self._shop_member_idx = payer_idx
                     self._shop_item_letter = letter
                     self._heal_patient_idx = patient_idx
-                    self._talk_dir_key = self._direction_to_npc(gmap, px, py)
                     if paid_heal:
                         self._paid_heal_talks += 1
-                        return self._emit_key(state_machine, pygame.K_t)  # the paid Heal's talk
-                    return self._emit_key(state_machine, pygame.K_t)
+                    return self._shop_talk(state_machine, gmap, px, py)
                 if paid_heal:
                     # A paid Heal waits out people in the way (bounded by
                     # _TOWN_WAIT_LIMIT): one townsperson in the lane for one
@@ -2324,8 +2320,7 @@ class AutoPlayController:
         if (px, py) == stand_xy:
             self._shop_member_idx = upgrade.member_idx
             self._shop_item_letter = upgrade.item_letter
-            self._talk_dir_key = self._direction_to_npc(gmap, px, py)
-            return self._emit_key(state_machine, pygame.K_t)
+            return self._shop_talk(state_machine, gmap, px, py)
         d = find_2d_step(
             gmap, (px, py), stand_xy, Transport.FOOT, party=party,
             avoid_tiles=npc_tiles, prefer_paths=True,
@@ -2385,8 +2380,7 @@ class AutoPlayController:
                 self._sell_asked = False
                 self._sell_talks += 1
                 self._shop_member_idx = sale.member_idx
-                self._talk_dir_key = self._direction_to_npc(gmap, px, py)
-                return self._emit_key(state_machine, pygame.K_t)
+                return self._shop_talk(state_machine, gmap, px, py)
             d = find_2d_step(
                 gmap, (px, py), spot, Transport.FOOT, party=party,
                 avoid_tiles=npc_tiles, prefer_paths=True,
@@ -5646,6 +5640,29 @@ class AutoPlayController:
                     break
         return best if best is not None else stand
 
+    #: The stand waited at for a merchant, and the turns waited there.
+    _shop_wait: tuple[tuple, int] | None = None
+
+    def _shop_talk(self, sm, gmap, px: int, py: int) -> int | None:
+        """Transact from a shop's stand: over the counter to a merchant, or
+        pass the turn while none is there. A wandering one comes back, or a
+        townsperson on the spot that faces them moves on (user 2026-12-21).
+        After _TOWN_WAIT_LIMIT waits at one stand it Transacts all the same:
+        each errand counts its talks, and gives up on a keeper who is gone."""
+        self._talk_dir_key = self._direction_to_npc(gmap, px, py)
+        d = next(d for d, key in _DIR_TO_KEY.items() if key == self._talk_dir_key)
+        counter = gmap.get_tile(px + d.dx, py + d.dy)
+        across = (px + 2 * d.dx, py + 2 * d.dy)
+        if getattr(counter, "rule", "") == "signs" and any(
+            (n.x, n.y) == across and str(getattr(n, "tile_name", "")).lower() == "merchant" for n in gmap.npcs
+        ):
+            self._shop_wait = None
+            return self._emit_key(sm, pygame.K_t)
+        stand = (obj_serial(gmap), px, py)
+        waits = self._shop_wait[1] + 1 if self._shop_wait and self._shop_wait[0] == stand else 1
+        self._shop_wait = (stand, waits)
+        return self._emit_key(sm, pygame.K_SPACE if waits <= self._TOWN_WAIT_LIMIT else pygame.K_t)
+
     @staticmethod
     def _direction_to_npc(game_map, px: int, py: int) -> int:
         """Return the pygame key pointing toward the shopkeeper within 1-2
@@ -5972,9 +5989,10 @@ class AutoPlayController:
                 del logs[k]
 
     @staticmethod
-    def _disc_spots(gmap, nx: int, ny: int) -> dict[tuple[int, int], Direction]:
+    def _disc_spots(gmap, nx: int, ny: int, shop: bool = False) -> dict[tuple[int, int], Direction]:
         """Tiles a talk reaches (nx, ny) from, with the direction: next to
-        it, or two off across a sign (a shop counter)."""
+        it, or two off across a sign (a shop counter). ``shop``: over the
+        counter only, where a shopkeeper sells."""
         spots: dict[tuple[int, int], Direction] = {}
         for d in (Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST):
             ax, ay = nx - d.dx, ny - d.dy
@@ -5985,14 +6003,15 @@ class AutoPlayController:
                 bx, by = ax - d.dx, ay - d.dy
                 if 0 <= bx < gmap.width and 0 <= by < gmap.height:
                     spots[(bx, by)] = d
-            else:
+            elif not shop:
                 spots[(ax, ay)] = d
         return spots
 
     def _disc_talk_to(self, sm, gmap, party, px, py, npc, speaker_idx, npc_tiles, map_id, bribe=False):
         """Walk to ``npc`` and talk (T, member, direction). None when no
         way is found this step."""
-        spots = self._disc_spots(gmap, npc.x, npc.y)
+        shop = self._disc_vendor_kind(sm.current_screen, map_id, npc) is not None
+        spots = self._disc_spots(gmap, npc.x, npc.y, shop)
         if (px, py) in spots:
             self._shop_member_idx = speaker_idx
             self._talk_dir_key = _DIR_TO_KEY[spots[(px, py)]]
@@ -6008,7 +6027,7 @@ class AutoPlayController:
             # counter) may stand where nothing faces him: go where he
             # started and let him come.
             occupied = {(n.x, n.y) for n in gmap.npcs}
-            home = set(self._disc_spots(gmap, npc.start_x, npc.start_y)) - occupied
+            home = set(self._disc_spots(gmap, npc.start_x, npc.start_y, shop)) - occupied
             if (px, py) in home or not home:
                 return self._emit_key(sm, pygame.K_SPACE)
             key = self._town_step_patient(sm, gmap, party, px, py, home, npc_tiles - {(npc.x, npc.y)})
