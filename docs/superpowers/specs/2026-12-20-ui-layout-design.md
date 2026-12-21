@@ -11,14 +11,26 @@ panel is wider than its sixteen-column text needs.
 Four mockups were drawn (2026-12-20): messages under the party with a mini-map
 beside them (D); the same with place and moons on one line under the map (B);
 tracker stacked on place and moons (A); messages kept at the lower left (C).
-None is final. The user picked D as the one to build and change from there.
+The user picked D as the one to
+build and change from there.
+
+Two ways to even it up were then drawn (2026-12-21): a notebook strip under the
+tracker and autoplay in the same window (S), or the window trimmed to 662 px with
+eleven message rows and no strip (T). The user picked S.
 
 ## The design (960x720 window)
 
-- Right, from the top: the four member cards, the party's supplies, then the
-  messages (272 px, the C64's sixteen columns) with a 140 px column beside them:
-  the mini-map, and under it place, turn, moons, wind, torchlight, stopped time.
-- Under the map: the quest tracker (or the last clues), and autoplay.
+- Right, from the top: the four member cards and the party's supplies. Under
+  them a 142 px column (the mini-map, and under it place, turn, moons, wind,
+  torchlight, stopped time), then the messages at the window's edge (272 px, the
+  C64's sixteen columns, fourteen rows).
+- Under the map: the quest tracker (or the last clues) and autoplay, two boxes of
+  one height, each a heading, a space and up to four rows. ON or OFF is in
+  autoplay's heading.
+- Under those, level with the bottom of the messages, the notebook's strip: the
+  last clue heard and the last find, or the last two finds with the tracker off
+  (the clues are in the box above). With a debug cheat on, its second row is the
+  DEBUG tag.
 - Every pane keeps its place and size whatever it shows.
 - Shorter or smaller surfaces (tests) keep the old layout.
 
@@ -41,4 +53,4 @@ one it began on.
 
 ## Open, for the user
 
-- What the final arrangement is; README screenshots are retaken at the merge.
+- Whether the arrangement is final; README screenshots are retaken at the merge.

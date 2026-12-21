@@ -2,11 +2,11 @@
 2026-12-20-ui-layout-design.md).
 
 In the 960x720 window: the map top left; the member cards and the party's
-supplies on the right, with the messages under them and the mini-map and the
-place (turn, moons, wind) beside those; the quest tracker (or the last clues)
-and autoplay under the map. A pane never moves or changes size with what it
-shows. ``panes`` is None at any other size, which keeps the
-sidebar at full height and the messages under the map.
+supplies on the right; under those the mini-map over the place (turn, moons,
+wind), and the messages at the window's edge. Under the map: the quest tracker
+(or the last clues) and autoplay, one height, over the notebook's strip. A pane
+never moves or changes size with what it shows. ``panes`` is None at any other
+size, which keeps the sidebar at full height and the messages under the map.
 """
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ _LOG_WIDTH = 272
 #: The 64x64 mini-map at 2 pixels a tile, and its frame.
 _MINIMAP = 140
 _TRACKER_WIDTH = 252
+#: A heading and four rows: the tracker's and autoplay's.
+_TRACKER_HEIGHT = 122
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ class Panes:
     place: pygame.Rect
     tracker: pygame.Rect
     autoplay: pygame.Rect
+    strip: pygame.Rect  # the notebook's newest lines
 
 
 def panes(width: int, height: int) -> Panes | None:
@@ -44,19 +47,21 @@ def panes(width: int, height: int) -> Panes | None:
         return None
     left, bottom = MAP_PANE + _PAD, height - _PAD
     right = width - _PAD
-    log = pygame.Rect(left, _LOG_TOP, _LOG_WIDTH, bottom - _LOG_TOP)
-    beside = right - _MINIMAP
-    minimap = pygame.Rect(beside, _LOG_TOP, _MINIMAP, _MINIMAP)
+    log = pygame.Rect(right - _LOG_WIDTH, _LOG_TOP, _LOG_WIDTH, bottom - _LOG_TOP)
+    beside = log.x - _PAD - left
+    minimap = pygame.Rect(left, _LOG_TOP, beside, _MINIMAP)
     under = MAP_PANE + _PAD
-    tracker = pygame.Rect(_PAD, under, _TRACKER_WIDTH, bottom - under)
+    tracker = pygame.Rect(_PAD, under, _TRACKER_WIDTH, _TRACKER_HEIGHT)
     auto_x = tracker.right + _PAD
+    strip_y = tracker.bottom + _PAD
     return Panes(
         side=pygame.Rect(left, _PAD, right - left, _LOG_TOP - 2 * _PAD),
         log=log,
         minimap=minimap,
-        place=pygame.Rect(beside, minimap.bottom + _PAD, _MINIMAP, bottom - minimap.bottom - _PAD),
+        place=pygame.Rect(left, minimap.bottom + _PAD, beside, bottom - minimap.bottom - _PAD),
         tracker=tracker,
-        autoplay=pygame.Rect(auto_x, under, MAP_PANE - _PAD - auto_x, bottom - under),
+        autoplay=pygame.Rect(auto_x, under, MAP_PANE - _PAD - auto_x, _TRACKER_HEIGHT),
+        strip=pygame.Rect(_PAD, strip_y, MAP_PANE - 2 * _PAD, bottom - strip_y),
     )
 
 

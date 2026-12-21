@@ -414,11 +414,12 @@ class PartyPanel:
     def render_panes(self, surface, party, panes, *, autoplay=False, auto_combat=False,
                      step_interval=None, location_text=None, goal=None, sky=None,
                      subgoal=None, one_goal=False, show_active=False, mode=None,
-                     tracker=True) -> int:
+                     tracker=True, spare_row=False) -> int:
         """The same blocks laid out in ``panes`` (ui/layout.py), at the design
         size. With ``tracker`` off the last clues heard take the quest
         tracker's place, and the goal autoplay would take up next, which
-        names the quest, is not shown. Returns the y below autoplay's block."""
+        names the quest, is not shown. ``spare_row`` leaves the strip's second
+        row empty (the DEBUG tag's). Returns the y below the strip's rows."""
         self._k, self._spread = 1.0, 0
         f_name, f_body, f_small, f_bold = self.fonts(432)
         line_h = f_body.get_linesize() + self._px(5, 2)
@@ -428,20 +429,58 @@ class PartyPanel:
                              panes.side, y, f_name, f_body, f_small, line_h) + self._px(6, 3)
         self._section(surface, panes.side, y, "PARTY", f_small, lambda fl: self._supplies(
             fl, party, f_body, f_bold, one_row=True), line_h)
-        self._section(surface, panes.place, panes.place.y, None, f_small, lambda fl: self._place_rows(
-            fl, party, f_body, f_bold, location_text, sky), line_h)
+        self._place_box(surface, panes.place, party, f_body, f_bold, location_text, sky)
         if tracker:
-            self._section(surface, panes.tracker, panes.tracker.y, "QUEST", f_small,
-                          lambda fl: self._quest(fl, party, f_body, f_small),
-                          line_h + self._px(2, 1), gap=5)
+            self._quest(self._headed(surface, panes.tracker, "QUEST", f_small, 3, gap=5), party, f_body, f_small)
         else:
-            self._section(surface, panes.tracker, panes.tracker.y, "LAST CLUES", f_small,
-                          lambda fl: self._clues(fl, party, f_body, panes.tracker.bottom), line_h)
-        return self._section(
-            surface, panes.autoplay, panes.autoplay.y, None, f_small, lambda fl: self._autoplay(
-                fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
-                goal if tracker or autoplay else None, subgoal, one_goal, mode, narrow=True),
-            line_h, gap=8)
+            self._clues(self._headed(surface, panes.tracker, "LAST CLUES", f_small, 4),
+                        party, f_body, panes.tracker.bottom)
+        state = [("OFF", OFF)]
+        if autoplay:
+            state = [(f"ON ({step_interval:.2f}s)" if step_interval is not None else "ON", ON_GREEN)]
+            state += [(f"· {mode}", ON_GREEN)] if mode else []
+            state += [("· 1 goal", GOLDEN)] if one_goal else []
+        self._autoplay_rows(self._headed(surface, panes.autoplay, "AUTOPLAY", f_small, 4, gap=8, state=state),
+                            f_body, f_small, f_bold, autoplay, auto_combat,
+                            goal if tracker or autoplay else None, subgoal)
+        return self._strip(surface, panes.strip, party, f_body, line_h, tracker, 1 if spare_row else 2)
+
+    def _headed(self, s, rect, title, f_small, rows, gap=12, state=()):
+        """A box filling ``rect``: its heading (``state``: coloured words
+        after it), a space, and the flow for ``rows`` rows spread over the
+        rest, so boxes side by side come out even."""
+        pygame.draw.rect(s, SECTION, rect, width=1, border_radius=2)
+        x, w, small_h = rect.x + 7, rect.width - 14, f_small.get_height()
+        head = _Flow(s, x, rect.y + 5, w, small_h, 5)
+        head.text(f_small, title, HEADER)
+        for word, colour in state:
+            head.text_clip(f_small, word, colour)
+        top = rect.y + 5 + small_h + 6
+        return _Flow(s, x, top, w, min(30, (rect.bottom - 5 - top) // rows), gap)
+
+    def _strip(self, s, rect, party, f_body, line_h, tracker, rows):
+        """The notebook's newest: the last clue and the last find, or the last
+        two finds where the clues have the tracker's box. Returns the y below."""
+        from py_exodus.autoplay.discovery import last_finds
+        from py_exodus.ui.notebook import cap, nice
+
+        pygame.draw.rect(s, SECTION, rect, width=1, border_radius=2)
+        nb = getattr(party, "discovery", None) or {}
+        lines = [("Found", cap(text), source) for text, source in last_finds(nb)]
+        if tracker and nb.get("heard"):
+            text, where = nb["heard"][-1]
+            lines.insert(0, ("Heard", f'"{text}"', nice(where) if where else ""))
+        fl = _Flow(s, rect.x + 7, rect.y + 4, rect.width - 14, line_h, 8)
+        if not lines:
+            fl.text(f_body, "What you hear and find is noted here, and in the notebook (F5).", LABEL)
+            fl.newline()
+        for kind, text, source in lines[:rows]:
+            fl.text(f_body, kind, HEADER)
+            fl.text_clip(f_body, text, WHITE)
+            if source and fl.right - fl.x > 40:
+                fl.text_clip(f_body, source, WHO)
+            fl.newline()
+        return fl.y
 
     # -- pieces ---------------------------------------------------------
 
@@ -666,35 +705,37 @@ class PartyPanel:
             if sky.get("time_stopped"):
                 fl.chip(f_body, "Time Stopped", GOLDEN)
 
-    def _place_rows(self, fl, party, f_body, f_bold, location_text, sky):
-        """Place, turn, moons and wind down a narrow column, then what is
-        running out: the torch, and stopped time."""
+    def _place_box(self, s, rect, party, f_body, f_bold, location_text, sky):
+        """Place, turn, moons and wind down a narrow box, then what is running
+        out: the torch, and stopped time. The rows are spread for six and
+        close up only for more, so lighting a torch moves nothing."""
+        pygame.draw.rect(s, SECTION, rect, width=1, border_radius=2)
         name, sep, at = (location_text or "").rpartition(" (")
         if not sep:
             name, at = location_text or "", ""
-        for line in _wrap(f_body, name, fl.right - fl.x0):
-            fl.text(f_body, line, CYAN)
-            fl.newline()
+        rows = [lambda t=line: fl.text(f_body, t, CYAN) for line in _wrap(f_body, name, rect.width - 14)]
         if at:
-            fl.text(f_body, f"({at}", CYAN)
-            fl.newline()
-        self._kv(fl, f_body, f_bold, "Turn", _fmt(party.moves))
+            rows.append(lambda: fl.text(f_body, f"({at}", CYAN))
+        rows.append(lambda: self._kv(fl, f_body, f_bold, "Turn", _fmt(party.moves)))
         if sky is not None:
-            fl.newline()
-            fl.text(f_body, "Moons", INK)
-            radius = max(3, fl.line_h // 3)
-            fl.moon(sky["trammel"], radius)
-            fl.moon(sky["felucca"], radius)
+            def moons():
+                radius = max(3, f_body.get_linesize() // 3)
+                fl.text(f_body, "Moons", INK)
+                fl.moon(sky["trammel"], radius)
+                fl.moon(sky["felucca"], radius)
+
+            rows.append(moons)
             wind = sky_wind_text(sky)
             if wind:
-                fl.newline()
-                fl.text(f_body, wind, INK)
+                rows.append(lambda: fl.text(f_body, wind, INK))
         if party.torch_duration > 0:
-            fl.newline()
-            self._kv(fl, f_body, f_bold, "Torchlight", str(party.torch_duration))
+            rows.append(lambda: self._kv(fl, f_body, f_bold, "Torchlight", str(party.torch_duration)))
         if sky is not None and sky.get("time_stopped"):
+            rows.append(lambda: fl.chip(f_body, "Time Stopped", GOLDEN))
+        fl = _Flow(s, rect.x + 7, rect.y + 5, rect.width - 14, (rect.height - 10) // max(6, len(rows)), 12)
+        for row in rows:
+            row()
             fl.newline()
-            fl.chip(f_body, "Time Stopped", GOLDEN)
 
     def _clues(self, fl, party, f_body, bottom):
         """The notebook's latest clue lines, word for word with where each
@@ -721,14 +762,13 @@ class PartyPanel:
     AUTOPLAY_ROWS = 5
 
     def _autoplay(self, fl, f_body, f_small, f_bold, autoplay, auto_combat, step_interval,
-                  goal, subgoal, one_goal=False, mode=None, narrow=False):
+                  goal, subgoal, one_goal=False, mode=None):
         """Five rows, each one line (cut, never wrapped). Autoplay on: ON/OFF,
         the goal, the subgoal (what this step is for), its detail ("For:
         The Exotics", the tag dimmed) and a planned trip's route as chips
         with the current leg lit; "· 1 goal" after ON in F8's one-goal
         mode, and which autoplay plays (``mode``: Walkthrough or Discovery). Off: ON/OFF, the goal autoplay would take up next, and the
-        keys. ``narrow`` leaves out autocombat while autoplay, which always
-        fights with it, is on."""
+        keys."""
         top = fl.y
         fl.text(f_body, "Autoplay", INK, tight=True)
         if autoplay:
@@ -741,9 +781,8 @@ class PartyPanel:
         else:
             fl.text(f_body, "OFF", OFF)
         on = bool(autoplay or auto_combat)
-        if not (narrow and autoplay):
-            fl.text(f_body, "Autocombat", INK, tight=True)
-            fl.text(f_bold if on else f_body, "ON" if on else "OFF", ON_GREEN if on else OFF)
+        fl.text(f_body, "Autocombat", INK, tight=True)
+        fl.text(f_bold if on else f_body, "ON" if on else "OFF", ON_GREEN if on else OFF)
         fl.newline()
         goal_text = GOAL_LABELS.get(goal, goal) if goal and goal != "done" else None
         if not autoplay:
@@ -757,26 +796,48 @@ class PartyPanel:
             fl.newline()
             fl.key_hint(f_small, f_body, "TAB", "Auto-Combat")
         else:
-            fl.text(f_body, "Goal", LABEL, tight=True)
-            fl.text_clip(f_bold, goal_text or "—", GOLDEN)
-            fl.newline()
-            fl.text(f_body, "Now", LABEL, tight=True)
-            label = getattr(subgoal, "label", None)
-            fl.text_clip(f_bold, label or "—", WHITE if label else FAINT)
-            fl.newline()
-            detail = getattr(subgoal, "detail", None)
-            if detail:
-                tag, sep, value = detail.partition(": ")
-                if sep:
-                    fl.text(f_body, tag, LABEL, tight=True)
-                    fl.text_clip(f_body, value, DIM)
-                else:
-                    fl.text_clip(f_body, detail, DIM)
-            fl.newline()
-            route = tuple(getattr(subgoal, "route", ()) or ())
-            if route:
-                self._route(fl, f_body, f_small, route, getattr(subgoal, "leg", -1))
+            self._goal_rows(fl, f_body, f_small, f_bold, goal_text, subgoal)
         fl.end_at(top + self.AUTOPLAY_ROWS * fl.line_h)
+
+    def _autoplay_rows(self, fl, f_body, f_small, f_bold, autoplay, auto_combat, goal, subgoal):
+        """Autoplay's four rows under its heading, which says ON or OFF: what
+        it is doing, or the keys and the goal it would take up next."""
+        goal_text = GOAL_LABELS.get(goal, goal) if goal and goal != "done" else None
+        if autoplay:
+            self._goal_rows(fl, f_body, f_small, f_bold, goal_text, subgoal)
+            return
+        fl.key_hint(f_small, f_body, "F9", "Full Autoplay")
+        fl.newline()
+        fl.key_hint(f_small, f_body, "F8", "One Goal")
+        fl.newline()
+        fl.key_hint(f_small, f_body, "TAB", "Auto-Combat")
+        fl.text(f_bold if auto_combat else f_body, "ON" if auto_combat else "OFF", ON_GREEN if auto_combat else OFF)
+        if goal_text:
+            fl.newline()
+            fl.text(f_body, "Next goal", LABEL, tight=True)
+            fl.text_clip(f_body, goal_text, GOAL_DIM)
+
+    def _goal_rows(self, fl, f_body, f_small, f_bold, goal_text, subgoal):
+        """Autoplay on: the goal, this step's subgoal, its detail, the route."""
+        fl.text(f_body, "Goal", LABEL, tight=True)
+        fl.text_clip(f_bold, goal_text or "—", GOLDEN)
+        fl.newline()
+        fl.text(f_body, "Now", LABEL, tight=True)
+        label = getattr(subgoal, "label", None)
+        fl.text_clip(f_bold, label or "—", WHITE if label else FAINT)
+        fl.newline()
+        detail = getattr(subgoal, "detail", None)
+        if detail:
+            tag, sep, value = detail.partition(": ")
+            if sep:
+                fl.text(f_body, tag, LABEL, tight=True)
+                fl.text_clip(f_body, value, DIM)
+            else:
+                fl.text_clip(f_body, detail, DIM)
+        fl.newline()
+        route = tuple(getattr(subgoal, "route", ()) or ())
+        if route:
+            self._route(fl, f_body, f_small, route, getattr(subgoal, "leg", -1))
 
     @staticmethod
     def _route(fl, f_body, f_small, route, leg):

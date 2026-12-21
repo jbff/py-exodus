@@ -407,6 +407,21 @@ def seen_count(nb: dict) -> int:
     return sum(bin(b).count("1") for b in seen_bits(nb))
 
 
+#: The pop-ups that are finds; any other title is a clue's topic.
+FIND_TITLES = ("A place found", "Found", "Learned", "Cleared")
+
+
+def note_find(nb: dict, title: str, text: str, source: str = "") -> None:
+    """Keep the last two finds for the strip under the map (user 2026-12-21)."""
+    if title in FIND_TITLES:
+        nb["finds"] = [*nb.get("finds", ()), [text, source]][-2:]
+
+
+def last_finds(nb: dict) -> list[list[str]]:
+    """Up to two finds, [text, where], newest first."""
+    return list(reversed(nb.get("finds", ())))
+
+
 def places_unknown(nb: dict) -> list[int]:
     return [m for m in PLACES if not place_known(nb, m)]
 

@@ -6845,8 +6845,10 @@ class AutoPlayController:
     @staticmethod
     def _disc_toast(party, title: str, text: str, source: str = "") -> None:
         """The notebook's pop-up (ui/notebook.py draws it over the map)."""
+        from py_exodus.autoplay import discovery
         from py_exodus.ui.notebook import queue_toast
 
+        discovery.note_find(discovery.ensure_notebook(party), title, text, source)
         queue_toast(party, title, text, source)
 
     def _disc_known_portals(self, sm, screen, portals):

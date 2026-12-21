@@ -48,6 +48,8 @@ class NoteTaker:
         self._listen(screen, party, nb, new)
         for what, n in party.__dict__.get("lines_bought", ()):
             discovery.line_bought(nb, what, n)
+        for entry in new:
+            discovery.note_find(nb, *entry)
         if quiet:
             party.__dict__.pop("discovery_toasts", None)
             return

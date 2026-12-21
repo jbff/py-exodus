@@ -68,11 +68,13 @@ SKY = {"trammel": 0, "felucca": 0, "wind": SimpleNamespace(name="NORTHWEST"), "t
 
 def test_the_panes_share_no_pixel_and_stay_in_the_window():
     p = layout.panes(*SIZE)
-    rects = [p.side, p.log, p.minimap, p.place, p.tracker, p.autoplay,
+    rects = [p.side, p.log, p.minimap, p.place, p.tracker, p.autoplay, p.strip,
              pygame.Rect(0, 0, layout.MAP_PANE, layout.MAP_PANE)]
     window = pygame.Rect((0, 0), SIZE)
     assert all(window.contains(r) for r in rects)
     assert all(not a.colliderect(b) for i, a in enumerate(rects) for b in rects[i + 1:])
+    assert (p.tracker.y, p.tracker.height) == (p.autoplay.y, p.autoplay.height)
+    assert p.strip.bottom == p.log.bottom == p.place.bottom and p.log.right == p.side.right
 
 
 @pytest.mark.parametrize("size", [(960, 600), (320, 200), (1280, 960)])
@@ -98,7 +100,9 @@ def test_sixteen_columns_fit_the_message_pane():
 def test_the_widest_content_stays_in_its_pane(tracker, autoplay):
     """The largest numbers, longest place, goal, route and clue."""
     party = pp._widest(_party())
-    party.discovery = {"heard": [["A LONG CLUE LINE " * 4, "DEVIL GUARD"]] * 9}
+    party.discovery = {"heard": [["A LONG CLUE LINE " * 4, "DEVIL GUARD"]] * 9,
+                       "finds": [["a very long find " * 9, "Castle of Death"]] * 2}
+    party.torch_duration = 255
     panes = layout.panes(*SIZE)
     s = pygame.Surface(SIZE)
     s.fill((1, 2, 3))
@@ -107,10 +111,76 @@ def test_the_widest_content_stays_in_its_pane(tracker, autoplay):
         location_text="Castle of Lord British (63,63)", goal="ambrosia_cards_shrines", sky=SKY,
         subgoal=pp._FitSample if autoplay else None, one_goal=True, mode="Walkthrough",
         tracker=tracker)
-    for r in (panes.side, panes.place, panes.tracker, panes.autoplay):
+    for r in (panes.side, panes.place, panes.tracker, panes.autoplay, panes.strip):
         s.fill((1, 2, 3), r)
     left = pygame.mask.from_threshold(s, (1, 2, 3), (1, 1, 1, 255))
     assert left.count() == SIZE[0] * SIZE[1]
+
+
+def test_autoplays_heading_has_room_for_everything_it_says(monkeypatch):
+    seen = _texts(monkeypatch)
+    _render(_party(), tracker=True, autoplay=True, step_interval=0.08, mode="Walkthrough", one_goal=True)
+    assert {"AUTOPLAY", "ON (0.08s)", "· Walkthrough", "· 1 goal"} <= set(seen)
+    f = pp.PartyPanel().fonts(432)[2]
+    words = ("AUTOPLAY", "ON (0.08s)", "· Walkthrough", "· 1 goal")
+    assert sum(f.size(w)[0] + 5 for w in words) <= layout.panes(*SIZE).autoplay.width - 14
+
+
+def test_lighting_a_torch_moves_no_row_of_the_place_box(monkeypatch):
+    at = []
+    real = pp._Flow.text
+    monkeypatch.setattr(pp._Flow, "text", lambda s, f, t, *a, **k: (at.append((t, s.y)), real(s, f, t, *a, **k))[1])
+    party, rows = _party(), []
+    for torch in (0, 200):
+        party.torch_duration = torch
+        at.clear()
+        pp.PartyPanel().render_panes(pygame.Surface(SIZE), party, layout.panes(*SIZE),
+                                     location_text="Dardin's Pit L1 (1,1)", sky={"trammel": 0, "felucca": 0})
+        rows.append([y for t, y in at if t in ("(1,1)", "Turn", "Moons")])
+    assert rows[0] == rows[1] and len(rows[0]) == 3
+
+
+# --- the notebook's strip --------------------------------------------------
+
+
+def test_the_strip_shows_the_last_clue_and_find_or_two_finds(monkeypatch):
+    party = _party()
+    nb = party.discovery = discovery.new_notebook()
+    nb["heard"] = [["OLD WORDS", "YEW"], ["NEW WORDS", "MOON"]]
+    for n in (1, 2, 3):
+        discovery.note_find(nb, "Found", f"thing {n}")
+    discovery.note_find(nb, "The Snake", "a clue, not a find")
+    assert discovery.last_finds(nb) == [["thing 3", ""], ["thing 2", ""]]
+    seen = _texts(monkeypatch)
+    _render(party, tracker=True)
+    assert seen[seen.index("Heard"):] == ["Heard", '"NEW WORDS"', "Moon", "Found", "Thing 3"]
+    seen.clear()
+    _render(party, tracker=False)
+    assert seen[seen.index("Found"):] == ["Found", "Thing 3", "Found", "Thing 2"]
+
+
+def test_a_game_by_hand_and_a_walkthrough_keep_their_finds(assets):
+    for quiet in (False, True):
+        screen = OverworldScreen(party=_party(), asset_mgr=assets)
+        NoteTaker().watch(screen, quiet=quiet)
+        assert "lies at" in discovery.last_finds(screen.party.discovery)[0][0]
+
+
+def test_the_debug_tag_takes_the_strips_second_row(assets, monkeypatch):
+    from py_exodus import debug
+    from py_exodus.ui.stats_panel import StatsPanel
+
+    screen, surface = OverworldScreen(party=_party(), asset_mgr=assets), pygame.Surface(SIZE)
+    screen.party.discovery = {**discovery.new_notebook(), "finds": [["one", ""], ["two", ""]]}
+    strip = layout.panes(*SIZE).strip
+    red = lambda: pygame.mask.from_threshold(  # noqa: E731
+        surface.subsurface(strip), (255, 85, 85), (30, 30, 30, 255)).count()
+    screen.render(surface)
+    assert red() == 0
+    monkeypatch.setattr(debug.CHEATS, debug._MENU_ITEMS[0][2], True)
+    assert StatsPanel._cheats()
+    screen.render(surface)
+    assert red() > 0
 
 
 # --- the quest tracker -----------------------------------------------------

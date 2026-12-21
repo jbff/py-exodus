@@ -281,11 +281,11 @@ class StatsPanel:
                     sky=sky, subgoal=subgoal if autoplay else None,
                     one_goal=bool(one_goal and autoplay), show_active=show_active,
                     mode=autoplay_mode_name(manager) if autoplay else None,
-                    tracker=getattr(manager, "quest_tracker", True),
+                    tracker=getattr(manager, "quest_tracker", True), spare_row=bool(self._cheats()),
                 )
                 if place is not None and self.asset_mgr is not None:
                     render_minimap(surface, panes.minimap, self.asset_mgr, party, place)
-                self._render_debug(surface, f_text, panes.autoplay.x + 7, bottom, panes.autoplay, is_large)
+                self._render_debug(surface, f_text, panes.strip.x + 7, bottom, panes.strip, is_large)
                 return
             while True:
                 curr_y = panel.render(
@@ -437,15 +437,20 @@ class StatsPanel:
                 self._render_debug(surface, f_text, x_left, curr_y, target_rect, is_large)
 
     @staticmethod
-    def _render_debug(surface, f_text, x_left, curr_y, target_rect, is_large) -> None:
-        """The DEBUG tag and the active cheat flags, when any are on."""
+    def _cheats() -> list[tuple[int, str]]:
+        """The debug cheats that are on: (number, name)."""
         from py_exodus import debug as _dbg
 
-        active_cheats = [
+        return [
             (idx + 1, label.replace(" ", ""))
             for idx, (label, _, attr) in enumerate(_dbg._MENU_ITEMS)
             if getattr(_dbg.CHEATS, attr, False)
         ]
+
+    @staticmethod
+    def _render_debug(surface, f_text, x_left, curr_y, target_rect, is_large) -> None:
+        """The DEBUG tag and the active cheat flags, when any are on."""
+        active_cheats = StatsPanel._cheats()
         if not active_cheats:
             return
         if curr_y + f_text.get_linesize() > target_rect.bottom:
