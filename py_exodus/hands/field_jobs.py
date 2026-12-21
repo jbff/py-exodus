@@ -276,24 +276,6 @@ def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
     return _way(sight, chart, chests)
 
 
-def shots_on_the_way(
-    sight: Sight, chart: Chart, goals: set[Square], fire: frozenset[Square], ships: frozenset[Square] = frozenset()
-) -> int:
-    """What the shots on the cheapest way over Sosaria to one of ``goals``
-    may cost the living (fire.toll), as the hands would go: by land if
-    there is any way by land, else with one of ``ships``. ``fire``:
-    ``under_fire(sight, chart)``, worked out once for all the walks from
-    where the party stands. 0 with no way, or with no square in sight under
-    fire: no shooter in sight, nor water behind a forest. Else every square
-    of the way is judged, those out of sight by the map."""
-    if sight.place != "surface" or not fire:
-        return 0
-    route = _way(sight, chart, goals, fire=fire)
-    if route is None and goals and (ships or sight.craft == Transport.SHIP):
-        route = find(chart, SOSARIA, (sight.x, sight.y), goals, craft=sight.craft, fire=fire, ships=ships)
-    return toll(sight, route.turns((sight.x, sight.y)), chart) if route else 0
-
-
 def _way(
     sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset(),
     wary: frozenset[Square] = frozenset(), prey: frozenset[Square] = frozenset(), fire: frozenset[Square] | None = None,
