@@ -169,6 +169,10 @@ class Chart:
         gates = self._assets.map_defs[SOSARIA].portals
         return next((p.dest_map_id for p in gates if (p.x, p.y) == (x, y)), None)
 
+    def gate_sites(self) -> dict[int, Square]:
+        """Sosaria's moongate sites, by the number of the moon that opens each."""
+        return {g.phase: (g.x, g.y) for g in self._assets.map_defs[SOSARIA].moongates}
+
     def ways_out(self) -> tuple[Square, ...]:
         """The squares a step onto which leaves a town: its edge."""
         return tuple(at for i in range(SIZE) for at in ((i, 0), (0, i), (i, SIZE), (SIZE, i)))
