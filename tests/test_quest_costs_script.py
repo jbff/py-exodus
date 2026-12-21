@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+from py_exodus.quest import tree
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "quest_costs.py"
 spec = importlib.util.spec_from_file_location("quest_costs_script", SCRIPT)
 script = importlib.util.module_from_spec(spec)
@@ -27,8 +29,8 @@ def run(*lines):
 def test_a_dungeon_visit_is_a_raid_or_a_mark_trip_by_the_goal_at_entry():
     raid = run(s(1, 0), s(2, 15, gold=100), s(40, 15, "GET_MARK_KINGS"), s(60, 0, gold=400))
     assert [(o.key, o.steps, o.gold) for o in raid] == [("raid", 58, 300)]
-    mark = run(s(1, 0), s(2, 15, "GET_MARK_KINGS"), s(60, 0))
-    assert [o.key for o in mark] == ["mark"]
+    for goal, key in (("GET_MARK_KINGS", "mark_kings"), ("GET_REMAINING_MARKS", "mark")):  # near the top; the depths
+        assert [o.key for o in run(s(1, 0), s(2, 15, goal), s(60, 0))] == [key]
 
 
 def test_a_raid_that_set_out_for_the_top_three_levels_is_a_short_one_as_well():
@@ -281,13 +283,12 @@ def test_the_opening_is_a_record_not_applied():
 def test_the_trips_below_ground_are_autoplay_2s_own():
     """scripts/costs_below.py is their one home: the file has its rows,
     each saying where it came from, measured in band 5-9 and a guess
-    elsewhere, in what it takes and in what it brings; the Mark only up to
-    there, the bands above keep the recordings' trips to the deep rods. The
+    elsewhere, in what it takes and in what it brings. The
     estimates the script falls back on are the same figures."""
     home = script.costs_below
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     assert home.below(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
-    assert set(home.BELOW) == {"mark", "raid_short", "light_torch", "fountain", "leave"}
+    assert set(home.BELOW) == {"mark_kings", "raid_short", "light_torch", "fountain", "leave"}
     assert {row["from"] for row in home.BELOW.values()} == {"games", "rig", "trials"}
     for key, row in home.BELOW.items():
         assert script.ESTIMATES[key] == row["steps"]
@@ -300,7 +301,23 @@ def test_the_trips_below_ground_are_autoplay_2s_own():
         if brings:  # what it brings is a guess wherever what it takes is
             assert data["risk"][key][home.MEASURED_IN] == {"n": row["n"], **({"guess": True} if few else {})}
             assert data["risk"][key]["1-4"] == {"n": 0, "guess": True}
-    assert "from" not in data["do"]["mark"]["10-17"] and "guess" not in data["risk"]["mark"]["10-17"]
     assert data["do"]["raid_short"]["18-25"]["guess"] and data["risk"]["raid_short"]["18-25"] == {"n": 0, "guess": True}
     assert "from" not in data["do"]["raid"]["5-9"]  # the deep raid: no party of AP2's has made one
     assert data["outcome"]["fountain"]["5-9"]["healed"] == script.HEALED["fountain"][1]
+
+
+def test_the_rods_of_the_depths_are_not_priced_as_the_rod_of_kings():
+    """The recordings measured the trips to them at levels 10-17 alone;
+    below that they are a guess, and the exploration of the depths, which
+    nobody measured, is one in every band: a trip into the same depths."""
+    data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
+    do, kings = data["do"], data["do"]["mark_kings"]["5-9"]["steps"]
+    assert not do["mark"]["10-17"].get("guess") and do["mark"]["10-17"]["n"] >= script.MIN_SAMPLES
+    for label in script.LABELS:
+        assert do["mark"][label]["steps"] > 5 * kings
+        assert bool(do["mark"][label].get("guess")) == (label != "10-17")
+        assert do["explore_depths"][label] == {"steps": do["mark"][label]["steps"], "n": 0, "guess": True}
+        assert data["risk"]["explore_depths"][label] == {"n": 0, "guess": True}
+    ways = tree.load().ways
+    assert ways["touch_kings"].cost == "mark_kings" and ways["explore_depths"].cost == "explore_depths"
+    assert {ways[f"touch_{rod}"].cost for rod in ("fire", "force", "snake")} == {"mark"}

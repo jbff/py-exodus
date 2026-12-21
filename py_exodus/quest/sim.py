@@ -642,7 +642,7 @@ class Game:
         return True
 
     def _touch(self, e: Errand) -> Iterator[int]:
-        yield from self._work("mark")
+        yield from self._work(self.planner.tree.ways[e.way].cost)
         if self._fails("mark"):
             return False
         for m in self._living():

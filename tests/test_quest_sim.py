@@ -311,7 +311,7 @@ def test_a_bad_hurt_leaves_its_victim_alive():
         assert all(1 <= m.hp <= min(hp, m.max_hp // 4) for m in g.party.members)
     g.paper = {**g.paper, "died": [0] * 4, "follows": 0}
     g.costs = replace(g.costs, outcomes={k: tuple({**b, "died": 0, "poisoned": 0, "hp": -900} for b in v) for k, v in g.costs.outcomes.items()})
-    for key in ("raid", "hunt", "mark"):
+    for key in ("raid", "hunt", "mark", "mark_kings"):
         for m in g.party.members:
             m.food = 200
         list(g._work(key))

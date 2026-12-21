@@ -45,7 +45,7 @@ def test_every_cost_key_in_the_tree_has_a_row_for_every_band(table):
     """A rest has an outcome and no steps: its length is the game's (quest/tree rest_length)."""
     ways = tree.load().ways.values()
     keys, rests = {w.cost for w in ways if not w.rests}, {w.cost for w in ways if w.rests}
-    assert {"sell", "hunt", "raid", "mark", "wait", "leave"} <= keys and rests
+    assert {"sell", "hunt", "raid", "mark", "mark_kings", "explore_depths", "wait", "leave"} <= keys and rests
     for key in keys | rests:
         for level in BANDS:
             if key in rests:
@@ -170,8 +170,8 @@ def test_the_figures_from_discovery_games_are_marked():
         assert data["do"][key]["5-9"]["from"] == "discovery", key
         assert data["do"][key]["5-9"]["n"] >= 10, key
     assert "from" not in data["do"]["raid"]["5-9"]
-    # and the short raid's, from Autoplay 2.0's own (scripts/costs_below.py): a guess outside its band
-    assert set(data["risk"]) == {"hunt", "raid", "mark", "raid_short"}
+    # and from scripts/costs_below.py the short raid's, the rod of Kings', and a guess for the depths
+    assert set(data["risk"]) == {"hunt", "raid", "mark", "mark_kings", "raid_short", "explore_depths"}
     assert data["risk"]["hunt"]["1-4"]["n"] >= 10
 
 

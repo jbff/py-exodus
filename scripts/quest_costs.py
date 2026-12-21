@@ -18,8 +18,9 @@ table there is with the trips below ground as Autoplay 2.0 makes them
 An outing is what one trip costs, the walking there left out (``travel`` has
 that):
 
-* raid, mark: from entering a dungeon to leaving it; a Mark trip is one whose
-  goal at entry names a mark. raid_short is a raid that says, on the way in,
+* raid, mark, mark_kings: from entering a dungeon to leaving it; a Mark trip is
+  one whose goal at entry names a mark, the Mark of Kings (near a dungeon's
+  top) or one of the others (in the depths). raid_short is a raid that says, on the way in,
   that it is for levels 1 to 3: it counts as a raid as well;
 * hunt: one unbroken stretch on Sosaria under the grinding goal in which the
   party fought, cut at 300 steps (a stretch with no fight is a walk);
@@ -84,7 +85,7 @@ TOWNS = range(MAP_NAME_TO_ID["BRITISH"], MAP_NAME_TO_ID["FAWN"] + 1)
 EXPLORE, CLEAR, CANVASS = "EXPLORE", "CLEAR_DUNGEON", "CANVASS_TOWN"  # goals only discovery games have
 CAPPED = ("hunt", "explore")
 #: Experience is credited to the outings in which the fights were fought.
-CREDITED = ("raid", "raid_short", "mark", "hunt", "explore", "explore_dungeon")
+CREDITED = ("raid", "raid_short", "mark", "mark_kings", "hunt", "explore", "explore_dungeon")
 #: What only discovery games show, by their goal.
 DISC_KEYS = ("talk", "explore_dungeon", "dawn", "explore")
 #: Whose poisoned and died come from discovery games.
@@ -105,7 +106,7 @@ ESTIMATES = {
     "capture": 80, "cast": 6, "dig": 150, "explore": 200,
     "explore_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
-    "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400,
+    "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400, "mark": 600,
     "fight": 12,
 }
 #: The rests: their length, and so what they heal, is the game's (quest/tree
@@ -113,6 +114,7 @@ ESTIMATES = {
 #: outcome (what may happen meanwhile), and no steps.
 RESTS = ("rest", "rest_heal", "rest_heal_town", "rest_town")
 ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items()}  # as Autoplay 2.0 makes them
+ESTIMATES |= {key: ESTIMATES[other] for key, other in costs_below.LIKE.items()}
 #: A chest in sight: the walk to it, at most half the screen across, and the
 #: spell or the G.
 _CHEST_WALK = VIEWPORT_TILES // 2
@@ -204,7 +206,8 @@ PAPER = {
     "dies with the first. fails: tries that come to nothing (talk: one person not reached; explore: that part of "
     "Sosaria not looked over). castle: the "
     "last visit, besides its fails, which drive the party back.",
-    "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "raid", "raid_short", "explore_dungeon"],
+    "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "mark_kings", "raid", "raid_short",
+              "explore_dungeon", "explore_depths"],
     "hurt": [10, 10, 30, 30],
     "died": [4, 3, 2, 2],
     "road_hurt": 5,
@@ -296,7 +299,7 @@ def _where(r: dict) -> tuple[str, tuple, str | None] | None:
             return "hunt", ("sosaria", GRIND), None
         return ("explore", ("sosaria", EXPLORE), None) if r["goal"] == EXPLORE else None
     if m in DUNGEONS:
-        key = "mark" if "MARK" in r["goal"] else "raid"
+        key = "raid" if "MARK" not in r["goal"] else "mark_kings" if "KINGS" in r["goal"] else "mark"
         return key, ("map", m), "explore_dungeon" if r["goal"] == CLEAR else None
     if m == DAWN:
         return "dawn", ("map", m), None
@@ -618,7 +621,7 @@ NOTE = (
     "outcome: the median change in gold, food (all four members) and hp per "
     "outing; exp a member's mean points per outing, 100 a level, the levels "
     "of each stretch between two gains shared among the fights in it and "
-    "credited to the outing each was fought in (raid, mark, hunt, explore, "
+    "credited to the outing each was fought in (raid, mark, mark_kings, hunt, explore, "
     "explore_dungeon, and the fight itself; towns and the rest get 0); "
     "healed what one brings to a party that is there to be healed, in "
     "hundredths of a member's HP summed over the members, worked out from the "
@@ -635,7 +638,10 @@ NOTE = (
     "the short raid, lighting a torch, a fountain, leaving), measured in band "
     "5-9 in its real games, with the dungeon day's party, or in the day's "
     "trials, and a guess from there in the other bands (scripts/costs_below.py); "
-    "what such a row brings is marked in risk, with how many outings it is from."
+    "what such a row brings is marked in risk, with how many outings it is from. "
+    "mark is the trips to the rods of the depths, mark_kings the one to the rod of "
+    "Kings. Nobody has measured explore_depths, the levels below a dungeon's top: it "
+    "takes mark's figures, a guess in every band."
 )
 OPENING_NOTE = (
     " from: opening marks a row measured in Autoplay 2.0's own games at "
@@ -680,7 +686,7 @@ def exp_check(games: list[Scan], name: str) -> str:
         for b, points in g.gains:
             gained[b] += points
         for o in g.outings:
-            if o.key in ("raid", "mark", "hunt"):
+            if o.key in ("raid", "mark", "mark_kings", "hunt"):
                 credited[band_of(o.level)] += o.exp or 0.0
     lines = [f"{name}: exp check, games (points a member gained / credited to raids, marks, hunts):"]
     for b, label in enumerate(LABELS):

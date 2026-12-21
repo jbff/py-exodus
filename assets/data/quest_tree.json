@@ -133,7 +133,7 @@
    "yields": ["top_level"]
   },
   "touch_kings": {
-   "label": "Going to the rod of Kings", "does": "touch", "cost": "mark", "spot": "rod:kings", "knows": ["mark_kings"],
+   "label": "Going to the rod of Kings", "does": "touch", "cost": "mark_kings", "spot": "rod:kings", "knows": ["mark_kings"],
    "needs": [["armed"], ["armoured"], ["level", "mark_level", "all_but_one"]],
    "pack": [["alive"], ["torches", "top_torches"], ["hp", "fit", "living"], ["food"]],
    "yields": ["mark:kings"]
@@ -244,7 +244,7 @@
    "yields": ["learn", "gold", "experience"]
   },
   "explore_depths": {
-   "label": "Exploring the depths of a dungeon", "does": "explore_dungeon", "cost": "mark", "spot": "undelved",
+   "label": "Exploring the depths of a dungeon", "does": "explore_dungeon", "cost": "explore_depths", "spot": "undelved",
    "needs": [["level", "depths_level", "living"]],
    "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["learn", "gold", "experience"]

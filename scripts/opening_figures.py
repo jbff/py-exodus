@@ -116,7 +116,7 @@ def outings(games: list) -> dict[str, list[dict]]:
 
 #: The cost keys of the trips below ground: those counted by the visit, and
 #: those by the errand's own keys.
-BY_VISIT = ("mark", "raid_short", "raid", "explore_dungeon")
+BY_VISIT = ("mark_kings", "mark", "raid_short", "raid", "explore_dungeon", "explore_depths")
 BY_ERRAND = ("light_torch", "leave", "fountain")
 
 

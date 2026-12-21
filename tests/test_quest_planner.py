@@ -1720,7 +1720,7 @@ def test_no_second_visit_to_the_town_the_party_is_in(p, t, c, full):
         assert p._steps(t.ways["pay_heal"], healer) == c.travel(at, healer) + c.do(key, 1)
     inside = Spot(PERINIAN, 1, 1)  # a raid from inside a dungeon is a raid
     p.now(view(at=inside), full)
-    assert p._steps(t.ways["touch_kings"], inside) == c.do("mark", 1)
+    assert p._steps(t.ways["touch_kings"], inside) == c.do(t.ways["touch_kings"].cost, 1)
 
 
 def test_lord_british_has_no_counter(p, t, c, full):
