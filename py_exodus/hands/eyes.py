@@ -25,6 +25,7 @@ from py_exodus.ui.text_log import shared_history
 from py_exodus.world.chests import disarm_factor
 from py_exodus.world.dungeon import DUNGEON_MONSTERS, in_view
 from py_exodus.world.field_of_view import in_sight
+from py_exodus.world import moons
 from py_exodus.world.map import DungeonTile
 
 Place = Literal["surface", "town", "dungeon", "fight", "other"]
@@ -133,6 +134,9 @@ class Sight:
     #: with ``SOMETHING`` for all that is neither floor, wall, door nor ladder.
     plan: Mapping[tuple[int, int], str] = MappingProxyType({})
     clock: int = 0  # turns taken in this visit, for a player who counts keys
+    #: The two moons on the panel, Trammel and Felucca (0-7), as the game shows
+    #: them: standing still off Sosaria. They fix the phase (world/moons).
+    moons: tuple[int, int] = (0, 0)
     # Everywhere.
     #: The log's lines since it had ``look``'s ``heard`` lines; none without one.
     said: tuple[str, ...] = ()
@@ -176,6 +180,7 @@ def look(sm: Any, heard: int | None = None) -> Sight:
         over=party is not None
         and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
         wind=refused and refused.name.lower(),
+        moons=(0, 0) if party is None else moons.phases(party.moon_phase),
         said=() if heard is None or party is None else tuple(history.since(heard)),
         heard=0 if party is None else history.total,
         **below,

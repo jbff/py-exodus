@@ -696,9 +696,9 @@ class Party:
         0..23 ``moon_phase`` steps every 4th Sosaria turn (Trammel = phase
         // 3, Felucca = phase % 8), the same rates (ledger W-03). Stopped
         time does not hold the moons (T-13)."""
-        self.moon_turns += 1
-        if self.moon_turns % 4 == 0:
-            self.moon_phase = (self.moon_phase + 1) % 24
+        from py_exodus.world import moons  # here: world imports this module
+
+        self.moon_phase, self.moon_turns = moons.step(self.moon_phase, self.moon_turns)
 
     # --- Party Status Checks ---
     def is_anyone_alive(self) -> bool:

@@ -44,6 +44,7 @@ from py_exodus.ui.text_log import (
 from py_exodus.world.monster_variants import variant_at
 from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.world import doors as door_module
+from py_exodus.world import moons
 from py_exodus.world import portal_entry
 from py_exodus.world import tile_effects
 from py_exodus.world import realtime
@@ -266,9 +267,7 @@ def draw_moon_glyph(
     surface.blit(glyph, (cx - size // 2, cy - size // 2))
 
 
-def moon_phases(moon_phase: int) -> tuple[int, int]:
-    """Trammel and Felucca (0-7) from the party's 0..23 celestial phase."""
-    return (min(7, moon_phase // 3), moon_phase % 8)
+moon_phases = moons.phases  # the rule's home is world/moons.py
 
 
 def sky_info(party: Any, trammel: int | None = None, felucca: int | None = None) -> dict[str, Any]:
@@ -384,11 +383,11 @@ class OverworldScreen(BaseScreen):
 
     @property
     def trammel_phase(self) -> int:
-        return min(7, self.moon_phase // 3)
+        return moons.phases(self.moon_phase)[0]
 
     @property
     def felucca_phase(self) -> int:
-        return self.moon_phase % 8
+        return moons.phases(self.moon_phase)[1]
 
     @property
     def moons(self) -> tuple[int, int]:
@@ -1829,35 +1828,21 @@ class OverworldScreen(BaseScreen):
         if self.game_map is None:
             return
 
-        # Only the slow-moon site is active (GBC moon1 gate; funcs5.c:1134-1152).
-        active_gate = None
-        for gate in self.game_map.moongates:
-            if gate.phase == self.trammel_phase:
-                active_gate = gate
-                break
-
-        if active_gate is None:
+        # Only the slow-moon site is active (GBC moon1 gate; funcs5.c:1134-1152),
+        # and equal moons mean it teleports to itself: nothing happens. The
+        # rule lives in world/moons.py.
+        ways = moons.gate_of(
+            {g.phase: (g.x, g.y) for g in self.game_map.moongates}, self.trammel_phase, self.felucca_phase
+        )
+        if ways is None or ways[0] != (self.party.x, self.party.y):
             return
-
-        if active_gate.x == self.party.x and active_gate.y == self.party.y:
-            # Destination is site[fast moon]; equal moons means the gate
-            # teleports to itself, i.e. nothing happens.
-            dest_gate = None
-            for g in self.game_map.moongates:
-                if g.phase == self.felucca_phase:
-                    dest_gate = g
-                    break
-            if dest_gate is None or dest_gate is active_gate:
-                return
-
-            gate = (self.party.x, self.party.y)
-            self.party.x = dest_gate.x
-            self.party.y = dest_gate.y
-            # The original's moongate ($6DCD -> $778F; LairWare
-            # HandleMoonStep): the map at the gate inverted under
-            # $FD($C0,$20), then the map at the destination inverted under
-            # $FD($C0,$20) again.
-            self.moongate_fx.start(gate, (dest_gate.x, dest_gate.y))
+        gate, dest = ways
+        self.party.x, self.party.y = dest
+        # The original's moongate ($6DCD -> $778F; LairWare
+        # HandleMoonStep): the map at the gate inverted under
+        # $FD($C0,$20), then the map at the destination inverted under
+        # $FD($C0,$20) again.
+        self.moongate_fx.start(gate, dest)
 
     @staticmethod
     def _wanderer_due() -> bool:
