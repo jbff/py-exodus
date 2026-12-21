@@ -43,7 +43,6 @@ class Failed:
       "hungry"        someone has no food left to rest on
       "too little food"  to raise anyone: a share with the dead would starve the living
       "poisoned"      someone is, and would lose by a rest
-      "no ground"     the hunt's town has no land out of every pirate's reach
       "in reach"      a pass, a rest, a wait or a cast would be a turn in a shot's reach
       "not in a town" a rest in a town, with the party outside one
       "nobody living" to do it

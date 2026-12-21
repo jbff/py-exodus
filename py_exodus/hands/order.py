@@ -87,11 +87,9 @@ def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) ->
     if sight.map_id == place:
         order.memory.get("tries", {}).pop("enter", None)
         return None
-    if sight.place == "town":
-        return Walk(sight.map_id, chart.ways_out())
     if sight.place == "dungeon":
         return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
-    if sight.map_id != SOSARIA:  # Ambrosia: out by its own way, onto Sosaria
+    if sight.map_id != SOSARIA:
         return Walk(sight.map_id, chart.ways_out(sight.map_id))
     gates = chart.ways_in(place)
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:

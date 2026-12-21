@@ -79,7 +79,8 @@ def test_the_way_out_is_the_games_own_square(full):
     assert full.ways_out(AMBROSIA) == (WAY_OUT,)
     assert full.ways_in(AMBROSIA) == ()
     assert full.takes_away(AMBROSIA, *WAY_OUT)
-    assert len(full.ways_out()) > 4 and WAY_OUT not in full.ways_out()  # a town's is its edge
+    edge = full.ways_out(MAP_NAME_TO_ID["YEW"])
+    assert len(edge) > 4 and WAY_OUT not in edge  # a town's is its edge
 
 
 def test_the_way_home_from_ambrosia_is_by_the_way_out(play, full):

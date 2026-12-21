@@ -42,16 +42,13 @@ def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
     """The party holds ``order.amount`` in all, the dead included: food to
     share with those about to be raised. The order's spare is bought too, to
     be eaten on the way to the healer."""
-    if sum(m.food for m in sight.members) >= order.amount:
+    held = sum(m.food for m in sight.members)
+    if held >= order.amount:
         return Done()
-    wanted = with_spare(order.amount, order.spare)
-    return _visit_grocer(order, sight, chart, wanted) if _gold(sight) else Failed("no gold")
-
-
-def _visit_grocer(order: Order, sight: Sight, chart: Chart, wanted: int) -> Next:
-    """For what the party lacks of ``wanted`` in all (``rations_to_buy``)."""
-    living = sight.living
-    rations = min(rations_to_buy(wanted, sum(m.food for m in sight.members), len(living)), _gold(sight))
+    if not _gold(sight):
+        return Failed("no gold")
+    living, wanted = sight.living, with_spare(order.amount, order.spare)
+    rations = min(rations_to_buy(wanted, held, len(living)), _gold(sight))
     speaker = max(living, key=lambda i: living[i].gold)
     return visit(order, sight, chart, speaker, rations, (("shop:rations", str(rations)),), f"{rations} food")
 
@@ -262,7 +259,7 @@ def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) 
     in sight; or if there is none, with nobody else there. A way back through
     the party is none."""
     spot = order.spot
-    goals = [(spot.x, spot.y)] if spot.map_id == sight.map_id else chart.ways_out()
+    goals = [(spot.x, spot.y)] if spot.map_id == sight.map_id else chart.ways_out(sight.map_id)
     party, people = {(sight.x, sight.y)}, {(f.x, f.y) for f in sight.figures}
     keys = sum(m.keys for m in sight.members)
     for blocked in (party | people, party):

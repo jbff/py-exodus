@@ -295,7 +295,7 @@ def test_on_sosaria_the_job_is_the_way_there(assets, full):
     assert JOBS["ambrosia"](order, sight, full) == to_the_whirlpool(Order("ambrosia", "stats", None), sight, full)
     assert visit(play, full)[0] == Failed("no way")
     indoors = replace(sight, place="town", map_id=MAP_NAME_TO_ID["LCB"])
-    assert JOBS["ambrosia"](order, indoors, full) == Walk(indoors.map_id, full.ways_out())
+    assert JOBS["ambrosia"](order, indoors, full) == Walk(indoors.map_id, full.ways_out(indoors.map_id))
 
 
 def test_the_trip_for_the_cure_is_one_for_stats(play, full):

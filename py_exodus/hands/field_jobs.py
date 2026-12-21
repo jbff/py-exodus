@@ -107,7 +107,7 @@ def rest(order: Order, sight: Sight, chart: Chart) -> Next:
     end = rest_here(order, sight, chart)
     if isinstance(end, Do) and sight.place == "dungeon":
         return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
-    return Walk(sight.map_id, chart.ways_out()) if isinstance(end, Do) and sight.place == "town" else end
+    return Walk(sight.map_id, chart.ways_out(sight.map_id)) if isinstance(end, Do) and sight.place == "town" else end
 
 
 def rest_here(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -303,18 +303,17 @@ def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
 
 def _way(
     sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset(),
-    wary: frozenset[Square] = frozenset(), prey: frozenset[Square] = frozenset(), fire: frozenset[Square] | None = None,
+    wary: frozenset[Square] = frozenset(), prey: frozenset[Square] = frozenset(),
     ships: frozenset[Square] | None = None,
 ) -> Route | None:  # fmt: skip
     """The cheapest way to one of ``goals``, never on ``off``, as Go counts
-    it for a walk up to the monsters on ``prey`` (whose ``fire`` it may be
-    given). It keeps to the craft the party is in; given ``ships``, those it
+    it for a walk up to the monsters on ``prey``. It keeps to the craft the party is in; given ``ships``, those it
     may board, it goes by sea where that craft has no way."""
     if (sight.x, sight.y) in goals:
         return Route((), 0)
     if not goals:
         return None
-    here, fire = (sight.x, sight.y), under_fire(sight, chart, prey) if fire is None else fire
+    here, fire = (sight.x, sight.y), under_fire(sight, chart, prey)
     look = partial(find, chart, sight.map_id, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire)
     by_sea = bool(ships) or ships is not None and sight.craft == Transport.SHIP
     return look() or (look(ships=ships) if by_sea else None)
