@@ -1,6 +1,7 @@
 """A pirate as a door that opens by a fight (hands/sea.py, hands/go.py), and
 the pirates the notebook holds, in the real game."""
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -51,16 +52,18 @@ def go_on(play, goal, book, limit=400):  # noqa: F811
     """Walk there as the hands do: they note what is in sight at each look.
     The wind turns, as by the game's own clock, which stands still here."""
     chart = Chart.full(play.asset_mgr)  # its own: a door is opened on it
-    way, winds = Go([goal], look(play.sm).map_id), tuple(Direction)
+    way, winds, last = Go([goal], look(play.sm).map_id), tuple(Direction), None
 
     def note(turn):
+        nonlocal last
         play.party.wind_direction = winds[turn // 3 % len(winds)]
         if look(play.sm).waiting != "question":
             let_run(play)
         sight = look(play.sm)
         chart.note(sight)
         sea.note(sight, book)
-        sea.note_pirates(sight, book, chart)
+        sea.note_pirates(sight, book, chart, last)
+        last = sight
         way.ships, way.pirates = sea.ships(book, sight.map_id), sea.pirates(book, sight.map_id)
 
     return walk(play, way, chart, note, limit)
@@ -123,15 +126,54 @@ def test_a_pirate_that_moved_is_one_pirate(ambrosia, full):  # noqa: F811
     assert held(book) == {SOUTH, NORTH, (18, 58)}
 
 
-def test_its_square_empty_from_afar_says_only_that_it_moved(ambrosia, full):  # noqa: F811
+@pytest.mark.parametrize("stands, pirate", [
+    ((15, 58), WEST),
+    (WEST_SHORE, WEST),  # as near as its land gets: it may be stuck behind land
+    ((23, 12), NORTH),  # and here its square is not even in sight
+])  # fmt: skip
+def test_one_out_of_sight_is_still_there(ambrosia, full, stands, pirate):  # noqa: F811
     book = everything()
-    put(ambrosia, (15, 58))
-    assert WEST in look(ambrosia.sm).seen
-    sea.note_pirates(look(ambrosia.sm), book, full)
-    assert WEST in held(book)
-    put(ambrosia, WEST_SHORE)
-    sea.note_pirates(look(ambrosia.sm), book, full)
+    put(ambrosia, stands)
+    before = look(ambrosia.sm)
+    for was in (None, before):
+        sea.note_pirates(before, book, full, was)
+        assert pirate in held(book)
+
+
+def aboard(play, at, *them):  # noqa: F811
+    put(play, at, *them)
+    play.party.transport, play.party.wind_direction = Transport.SHIP, None
+
+
+def test_one_sunk_in_sight_is_struck_out(ambrosia, full, monkeypatch):  # noqa: F811
+    """By the party's own cannon: it is on none of the squares it could have got to."""
+    aboard(ambrosia, (18, 58), ("pirate", 18, 60))
+    book, was = everything(), look(ambrosia.sm)
+    sea.note_pirates(was, book, full)
+    assert held(book) == {SOUTH, NORTH, (18, 60)}
+    monkeypatch.setattr("random.randint", lambda low, high: high)
+    for key in ("f", "down"):
+        press(ambrosia.sm, key)
+    let_run(ambrosia)
+    now = look(ambrosia.sm)
+    assert not [f for f in now.figures if f.name == "pirate"]
+    sea.note_pirates(now, book, full, was)
     assert held(book) == {SOUTH, NORTH}
+
+
+def test_one_that_may_have_moved_out_of_sight_is_not_struck_out(ambrosia, full):  # noqa: F811
+    """It was in sight, but not every square a step from it is; or some turns
+    have gone by since."""
+    book = everything()
+    put(ambrosia, (15, 58), ("pirate", *WEST))
+    was = look(ambrosia.sm)
+    monsters(ambrosia)
+    now = look(ambrosia.sm)
+    sea.note_pirates(replace(now, seen={at: n for at, n in now.seen.items() if at != (18, 57)}), book, full, was)
+    sea.note_pirates(replace(now, turn=was.turn + 2), book, full, was)
+    assert WEST in held(book)
+    sea.note_pirates(now, book, full, was)
+    assert WEST not in held(book)
 
 
 # --- the walk ---------------------------------------------------------------------
@@ -195,19 +237,19 @@ def test_a_pirate_in_sight_is_gone_up_to_where_it_is(ambrosia, full):  # noqa: F
 def test_when_one_is_gone_the_next_is_tried(ambrosia):  # noqa: F811
     """The west's was sunk: from its shore the party goes all the way to the south's."""
     ambrosia.party.members[0].keys = 1
-    put(ambrosia, (15, 58), ("pirate", *SOUTH))
-    end, _, squares = go_on(ambrosia, POND, everything())
+    put(ambrosia, WEST_SHORE, ("pirate", *SOUTH))
+    book = everything()
+    book.note_pirates(AMBROSIA, {WEST}, ())
+    end, _, squares = go_on(ambrosia, POND, book)
     assert end == Done() and squares[-1] == POND
-    assert any(abs(x - WEST[0]) + abs(y - WEST[1]) == 1 for x, y in squares)
 
 
 def test_with_none_left_there_is_no_way(ambrosia):  # noqa: F811
     ambrosia.party.members[0].keys = 1
     put(ambrosia, (15, 58))
     book = everything()
-    end, keys, squares = go_on(ambrosia, POND, book)
-    assert end == Failed("no way") and "space" not in keys
-    assert held(book) == {NORTH}  # behind two doors
+    book.note_pirates(AMBROSIA, {WEST, SOUTH}, ())  # and the north's is behind two doors
+    assert go_on(ambrosia, POND, book)[:2] == (Failed("no way"), [])
 
 
 def test_a_head_wind_is_no_reason_to_go_by_a_pirate(ambrosia, full):  # noqa: F811

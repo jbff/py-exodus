@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable, Set
 from functools import lru_cache
 
 from py_exodus.constants import SOSARIA, Transport
-from py_exodus.hands.chart import BESIDE, SIZE, Chart, Square
+from py_exodus.hands.chart import AROUND, BESIDE, SIZE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.route import CHANGES, DOOR, PIRATE, Route
 from py_exodus.quest.book import Book
@@ -30,25 +30,26 @@ def note(sight: Sight, book: Book) -> None:
             book.leave_all_but(SOSARIA)
 
 
-def note_pirates(sight: Sight, book: Book, chart: Chart) -> None:
+def note_pirates(sight: Sight, book: Book, chart: Chart, was: Sight | None = None) -> None:
     """The pirates in sight, off Sosaria, are known where they are now. One
     not in sight is struck out when something else in sight is in its water:
-    itself, or the ship it left. That its square is empty says only that it
-    has moved. Else it is struck out by a party that stands as near its
-    square as its land gets, and sees none: it would have come."""
+    itself, or the ship it left. Else only when it was in sight at ``was``,
+    the look before, and is on none of the squares it could have got to since:
+    it was sunk. That its square is empty says nothing else: it has moved, and
+    may be stuck behind land, out of sight."""
     if sight.place != "surface" or sight.map_id == SOSARIA:
         return
-    there, frigates, here = _in_sight(sight, "pirate"), _in_sight(sight, "frigate"), (sight.x, sight.y)
-    on = lands(chart, sight.map_id)
+    there, frigates = _in_sight(sight, "pirate"), _in_sight(sight, "frigate")
+    before = was is not None and was.map_id == sight.map_id and sight.turn - was.turn <= 1
+    seen = _in_sight(was, "pirate") if before else set()
 
-    def nearest(at: Square) -> bool:
-        shore = _shore(chart, sight.map_id, at).items()
-        its_land = (far for far, land in shore if here in on and on[here] in map(on.get, land))
-        return _far(here, at) == min(its_land, default=None)
+    def sunk(at: Square) -> bool:
+        near = (chart.on_map(sight.map_id, at[0] + dx, at[1] + dy) for dx, dy in AROUND)
+        return at in seen and all(to in sight.seen for to in near if chart.open_to(sight.map_id, *to, Transport.SHIP))
 
     gone = {
         at for at in pirates(book, sight.map_id) - there
-        if not (there | frigates).isdisjoint(chart.walks(sight.map_id, {at}, Transport.SHIP)) or nearest(at)
+        if not (there | frigates).isdisjoint(chart.walks(sight.map_id, {at}, Transport.SHIP)) or sunk(at)
     }  # fmt: skip
     book.note_pirates(sight.map_id, gone, there)
 

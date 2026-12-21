@@ -158,6 +158,6 @@ class Hands:
             self._map_id = sight.map_id
         self._chart.note(sight, self._key)
         sea.note(sight, self._book)
-        sea.note_pirates(sight, self._book, self._chart)
+        sea.note_pirates(sight, self._book, self._chart, self._last)
         gates.note(sight, self._book, self._last)
         self._last = sight
