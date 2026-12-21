@@ -80,8 +80,8 @@ def seafarer(**kw):
 
 
 def short_of_a_ship():
-    """Wants only the Mark of the Snake next, over the sea."""
-    return everyone(grown(marks=("kings", "fire", "force")), max_hp=1200, hp=1200)
+    """Wants only the stats next, over the sea."""
+    return everyone(grown(marks=MARKS), max_hp=1200, hp=1200, stats_short=10)
 
 
 def poisoned(v):
@@ -135,19 +135,40 @@ def test_it_digs_as_soon_as_it_has_a_ship_and_looks_for_none(p, full, level, mar
     assert (p.now(v, full).way, len(p.errands)) == ("dig_weapon", 1)
 
 
-def test_the_last_marks_ship_is_hunted_for(p, full):
-    """The Snake's island takes a ship: the party hunts, at the price of as
-    many hunts as a ship takes, and goes when it has one, by way of the digs."""
+def test_the_last_mark_takes_no_ship(p, full):
+    """A moongate leads to the Snake's island. Where whoever walks knows no
+    way there, it goes on to the next need."""
     v = grown(marks=("kings", "fire", "force"))
+    p.now(v, full)
+    assert p.errands[0].way == "touch_snake" and "ship" not in {e.need for e in p.errands}
+    p.errands.clear()
+    p.now(replace(v, trips=lambda way, spot: math.inf if way == "touch_snake" else 0), full)
+    assert "touch_snake" not in ways(p)
+
+
+def test_a_way_over_by_gate_is_as_long_as_it_takes(p, full):
+    """In the place of the distance and the charge for the sea."""
+    v, rod = grown(marks=("kings", "fire", "force")), full.spots("rod:snake")[0]
+    p._look(replace(v, over=lambda spot: 77, below=lambda spot: 148), full)
+    assert p._travel(rod) == 77 + 148
+    p._look(replace(v, below=lambda spot: 148), full)
+    assert p._travel(rod) == p.costs.travel(v.at, rod, 148) != 77 + 148
+
+
+def test_ambrosias_ship_is_hunted_for(p, full):
+    """The whirlpool takes a ship: the party hunts, at the price of as
+    many hunts as a ship takes, and goes when it has one, by way of the digs."""
+    v = short_of_a_ship()
     e = p.now(v, full)
-    assert (e.way, e.need, p.errands[0].way) == ("hunt", "ship", "touch_snake")
+    assert (e.way, e.need, p.errands[0].way) == ("hunt", "ship", "ambrosia_stats")
     plan = p._choose(Ask("ship"), frozenset(), 0, None)
     a_thousand = p.costs.outcome("hunt", DEPTHS_LEVEL)["ship"]
     assert plan.cost == math.ceil(1000 / a_thousand) * p._steps(p.tree.ways["hunt"], plan.spot)
     v = replace(v, ship=True)
     p.over("done", v, full, 100)
-    _, taken = play(p, v, full, 3)
-    assert taken == ["dig_weapon", "dig_armour", "touch_snake"]
+    v, taken = play(p, v, full, 2)
+    p.now(v, full)
+    assert taken == ["dig_weapon", "dig_armour"] and p.errands[0].way == "ambrosia_stats"
 
 
 def test_with_all_else_done_it_hunts_on_till_there_is_a_ship_to_dig_with(p, full):
@@ -1218,14 +1239,14 @@ def test_a_way_with_no_place_is_set_aside_where_the_party_stood(t, c, full):
 
 
 def test_a_closed_way_does_not_shut_what_waited_for_it(t, c, full):
-    """No ship to be had here, so no rod of the Snake; but its island did
+    """No ship to be had here, so no Ambrosia; but the whirlpool did
     nothing wrong, and a little farther on both are asked for again."""
     p, v = Planner(capturing(t), c), replace(short_of_a_ship(), gold=5000)
     for step in range(12):
         v = replace(v, at=Spot(0, 20 + 3 * step, 20))
-        assert p.now(v, full).way == "capture" and ways(p)[0] == "touch_snake", step
+        assert p.now(v, full).way == "capture" and ways(p)[0] == "ambrosia_stats", step
         p.over("failed", v, full, 20)
-        assert "touch_snake" not in (p.now(v, full).way, *ways(p))  # not on this square
+        assert "ambrosia_stats" not in (p.now(v, full).way, *ways(p))  # not on this square
         p.errands.clear()
 
 
@@ -1272,7 +1293,7 @@ def test_gates_come_before_the_shopping(t, c, full):
     """The ship before the food for the voyage, though food is short too."""
     p = Planner(capturing(t), c)
     p.now(everyone(short_of_a_ship(), food=90), full)
-    assert ways(p) == ["touch_snake", "capture"]
+    assert ways(p) == ["ambrosia_stats", "capture"]
 
 
 def test_an_errand_keeps_the_place_it_was_given(p, full):

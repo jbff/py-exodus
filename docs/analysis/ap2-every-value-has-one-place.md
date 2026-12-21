@@ -129,7 +129,7 @@
 | Where the whirlpool leaves the party on Ambrosia | `screens/overworld.AMBROSIA_LANDING` | screens/overworld, quest/sim |
 | The silver snake's tiles; the squares EVOCARE crosses from are beside them | `screens/overworld.SNAKE_NORTH`, `SNAKE_SOUTH` | screens/overworld (the yell), quest/fill (`_serpent`, found on Sosaria's tiles) |
 | Where each map opens on Sosaria, and whether by sea (ship or moongate only) | data/maps.json (Sosaria's portals: x, y, and start_x, start_y where a map is entered) and the whirlpool's start for Ambrosia. quest_costs.json "gates" is a generated copy, written by scripts/quest_costs.py `gates`, because quest/costs may not read the game's maps (tests/test_quest_wall); tests/test_quest_costs checks it against the maps | the portals: quest/fill (the book's gates), hands/chart (ways_in, leads_to), quest/sim (the Castle of Death's door); the copy: quest/costs (`Costs.gates`, travel), quest/sim (its gates, and what is by sea) |
-| Of the places reached by sea, those reached by moongate only | `quest/sim.BY_GATE` (the clue survey) | quest/sim (passable) |
+| Of the places reached by sea, those a moongate leads to | `quest/sim.BY_GATE` (the clue survey) | quest/sim (passable) |
 | What starving and poison take from a member | `entities/party.STARVING_HURT`, `POISON_HURT` | entities/party (age_chars), quest/sim (`_age`) |
 | The chance SURMANDUM raises the dead (else ashes) | `combat/magic.SURMANDUM_TAKES` | the spell, quest/sim (`_cast`) |
 | The healer's sacraments' numbers; the guild's keys (each name's first letter) | `screens/vendor_dialog.HealerVendorDialog` (NUMBERS), `GuildVendorDialog` (LIST_NAMES) | the shops, hands/shops (SERVICES, SUPPLIES) |

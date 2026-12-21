@@ -156,7 +156,7 @@
   },
   "touch_snake": {
    "label": "Going to the rod of the Snake", "does": "touch", "cost": "mark", "spot": "rod:snake", "knows": ["marks_dungeons"],
-   "needs": [["mark:kings"], ["level", "depths_level", "living"], ["ship"]],
+   "needs": [["mark:kings"], ["level", "depths_level", "living"]],
    "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["food"]],
    "yields": ["mark:snake"]
   },

@@ -94,14 +94,14 @@ def test_every_way_has_a_job_or_is_closed():
 
 def test_closed_lost_the_dungeon_ways():
     """Stage 4b: the planner's side knows the dungeon ways, and no job the
-    hands have is closed. Of the rods, only the Snake's is closed by its
-    way, till the party sails there."""
+    hands have is closed. Every rod is open, the Snake's too: a moongate
+    leads to its island."""
     t = tree.load()
     assert not CLOSED & set(JOBS)
     assert not CLOSED & {"raid", "explore_dungeon", "touch", "drink", "leave", "ignite"}
-    assert LATER == {"touch_snake"} < {i for i, w in t.ways.items() if w.does == "touch"}
+    assert not LATER
     open_now = {i for i, w in opened(t).ways.items() if w.near != -1}
-    assert {"touch_kings", "touch_fire", "touch_force", "raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
+    assert {"touch_kings", "touch_fire", "touch_force", "touch_snake", "raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
     assert {i for i, w in t.ways.items() if w.does == "drink"} <= open_now and not LATER & open_now
 
 

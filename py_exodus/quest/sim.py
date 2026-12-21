@@ -71,9 +71,9 @@ CASTLE, AMBROSIA, SNAKE, DAWN, YEW = (MAP_NAME_TO_ID[n] for n in ("EXODUS", "AMB
 LEG = 30  # squares walked between two looks at the party
 PARTS = 4  # an outing is looked at as often
 SHRINES_A_TRIP = 2  # for stats; a trip for Cards visits all it can
-#: Of the places reached by sea (the cost table's by_sea), those reached by
-#: moongate only (the clue survey, section 4); the rest take a ship.
-BY_GATE = (MAP_NAME_TO_ID["DEVIL"], MAP_NAME_TO_ID["TIME"])
+#: Of the places reached by sea (the cost table's by_sea), those a moongate
+#: leads to (the clue survey, section 4); the rest take a ship.
+BY_GATE = (MAP_NAME_TO_ID["DEVIL"], MAP_NAME_TO_ID["TIME"], SNAKE)
 #: Keys to a shrine's doors beyond the one for the way out; all four take 4.
 DOORS = {"love": 0, "sol": 0, "death": 2, "moons": 3}
 ALL_DOORS = 4
