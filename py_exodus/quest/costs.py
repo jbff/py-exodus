@@ -115,13 +115,14 @@ class Costs:
         steps for each dungeon level. ``over``: the turns over Sosaria by
         moongate, for a party that would take one (View.over), in the place of
         the distance and the surcharge."""
+        to_ambrosia = a.map_id != AMBROSIA and self.gate(b) == self.gates[AMBROSIA][:2]  # its way in is the whirlpool's square
+        search = self.whirlpool if to_ambrosia else 0
         if a.map_id == b.map_id:
             if a.map_id == SOSARIA:
-                return _wrapped(a, b) if over is None else over
+                return (_wrapped(a, b) if over is None else over) + search
             return abs(a.x - b.x) + abs(a.y - b.y) + self.per_level * abs(a.z - b.z) if below is None else below
         by_sea = any(self.gates[s.map_id][2] for s in (a, b) if s.map_id != SOSARIA)
         steps = _wrapped(Spot(SOSARIA, *self.gate(a)), Spot(SOSARIA, *self.gate(b))) + (self.sea if by_sea else 0)
-        search = self.whirlpool if b.map_id == AMBROSIA else 0
         return (steps if over is None else over) + search + (self.per_level * (a.z + b.z) if below is None else below)
 
 

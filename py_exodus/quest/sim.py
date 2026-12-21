@@ -518,7 +518,10 @@ class Game:
             while (self.at.x, self.at.y) != (x, y):
                 before = self.at
                 self.at = _toward(self.at, x, y, LEG)
-                yield from self._road(round(self.costs.travel(before, self.at) * self.rng.uniform(1, 1.5)))
+                steps = round(self.costs.travel(before, self.at) * self.rng.uniform(1, 1.5))
+                while steps > 0:  # the search for the whirlpool is many legs long
+                    yield from self._road(min(steps, 2 * LEG))
+                    steps -= 2 * LEG
         if self.at != goal:
             inside = self.at.map_id == goal.map_id
             here = self.at if inside else Spot(goal.map_id, goal.x, goal.y)

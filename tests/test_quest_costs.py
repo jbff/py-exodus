@@ -1,12 +1,14 @@
 import importlib.util
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from py_exodus.assets import AssetManager
-from py_exodus.quest import costs, tree
+from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.view import AMBROSIA, Spot
+from tests import quest_helpers
 
 #: The lowest level of each band, read from the table.
 BANDS = (1, *(top + 1 for top in costs.load().uppers[:-1]))
@@ -116,6 +118,22 @@ def test_a_trip_to_ambrosia_counts_the_search_for_the_whirlpool_and_the_way_back
     assert table.whirlpool > 0
     assert table.travel(here, shrine) == table.travel(shrine, here) + table.whirlpool
     assert table.travel(Spot(AMBROSIA, 32, 54), shrine) == 26 + 48  # there already: the walk alone
+    whirl = Spot(0, *table.gate(shrine))  # where the tree's ways to Ambrosia go
+    assert table.travel(here, whirl) == _wrapped((44, 20), (whirl.x, whirl.y)) + table.whirlpool
+    assert table.travel(shrine, whirl) < table.whirlpool  # and from Ambrosia there is nothing to look for
+
+
+def test_the_trees_own_trip_to_ambrosia_packs_food_for_the_search(table):
+    """From the spot the ways themselves name, as the planner prices them."""
+    ways = [w for w in tree.load().ways.values() if w.does == "ambrosia"]
+    assert ways and all(w.spot == "whirlpool" for w in ways)
+    spot, at = fill.everything().spots("whirlpool")[0], Spot(0, 44, 20)
+    without, party = replace(table, whirlpool=0), quest_helpers.view(at=at)
+    assert table.travel(at, spot) - without.travel(at, spot) == table.whirlpool
+    for way in ways:
+        food = next(a for a in way.pack if a.need == "food")
+        packs = [tree.load().packed(food, c.travel(at, spot), c.do(way.cost, 9), party).at_least for c in (without, table)]
+        assert packs[1] - packs[0] == table.whirlpool // 10  # a tenth of a ration a turn on Sosaria
 
 
 def test_which_places_need_a_ship_is_pinned_by_hand(table):
