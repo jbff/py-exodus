@@ -173,6 +173,7 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
 | 2, 8 | `ui/minimap.CELL`, `DUNGEON_CELL` | pixels a square of the mini-map | a chest's trap odds; what a wind counts for on a route |
+| - | `tests/test_autoplay_fawn_pace.PIRATE` | a square where a test's pirate lies | what a pirate's ship counts for on a route |
 | - | `ui/minimap.HERE` | the colour of the party on the mini-map | the planner's length of a way to where it stands |
 | - | `ui/text_log.STEPS` | the commands the log counts as steps | the tree's |
 | - | `tests/test_ui_layout.SIZE` | a window, in pixels | Sosaria's size |
