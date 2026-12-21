@@ -117,6 +117,12 @@ locked door, into and out of towns.
   Dangerous squares cost more; they are not walls.
 - It keeps to its route while the route is open, and looks for another when it
   is not. So it can't swing between two routes as good as each other.
+- A shot that can now reach the route is a reason to look again (user,
+  2026-12-20): a route chosen before the pirate came into sight was priced
+  without it. *Go* prices the ways again by the rule it chose the route by
+  (a shot's reach is a cost, never a wall) and changes only to one cheaper
+  than what is left of its own. The new route is a new walk: its count of
+  headway starts again (section 4).
 - People move, so they are no wall to the route chosen. With someone on the
   next square it takes any way around them at once, however long, and waits
   a turn only when there is none (fix round 1, 2026-12-19). Its headway ends
@@ -168,7 +174,7 @@ number of turns, it has failed. Stepping aside or fighting is fine as long as it
 gets on afterwards; walking to and fro is not. Waiting for something named, such as
 a moongate, has its own limit instead. This one rule takes the place of the old
 stalls, shuns, holds and cool-downs. If the route itself changes (the ship is
-gone), the count starts again, and the errand's own budget of steps is behind it.
+gone, or a cheaper way under fire), the count starts again, and the errand's own budget of steps is behind it.
 
 ## 5. Small things that are not jobs
 

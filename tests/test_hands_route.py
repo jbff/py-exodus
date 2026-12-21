@@ -1,6 +1,7 @@
 """The map in the head (py_exodus/hands/chart.py) and the way over it
 (route.py), held against the game's own maps and its rule for a step."""
 import json
+import math
 import random
 
 import pytest
@@ -11,8 +12,9 @@ from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATI
 from py_exodus.hands import below
 from py_exodus.hands.chart import BESIDE, SIZE, Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.fire import SHOT_COST
 from py_exodus.hands.keyboard import press
-from py_exodus.hands.route import _WARY, DOOR, Route, find
+from py_exodus.hands.route import _WARY, DOOR, Route, find, price
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
 from py_exodus.world.dungeon import FOUNTAIN_TILES, GREMLINS_TAKE, MARK_TILES
@@ -204,6 +206,19 @@ def test_wary_squares_are_walked_around_when_it_is_under_the_wary_steps_more(ful
     route = find(full, map_id, start, [goal], wary=line)
     assert (not line & set(route.squares)) is around
     assert route.steps == (2 + 2 * (reach + 1) if around else _WARY + 1)
+
+
+def test_a_way_chosen_is_priced_as_it_was_found(full):
+    """With squares to keep off and under fire on it, and a locked door."""
+    route = find(full, SOSARIA, (45, 19), [(45, 30)])
+    wary, fire = {route.squares[1]}, set(route.squares[2:5])
+    assert price(full, SOSARIA, route.squares) == route.steps
+    assert price(full, SOSARIA, route.squares, wary=wary, fire=fire) == route.steps + _WARY - 1 + 3 * SHOT_COST
+    found = find(full, SOSARIA, (45, 19), [(45, 30)], wary=wary, fire=fire)
+    assert price(full, SOSARIA, found.squares, wary=wary, fire=fire) == found.steps
+    door = find(full, BRITISH, (30, 18), [(24, 9)], keys=2)
+    assert price(full, BRITISH, door.squares) == door.steps > 2 * DOOR
+    assert price(full, SOSARIA, ((42, 41), (42, 40))) == math.inf  # over water
 
 
 def _has_open_ground(game_map):

@@ -325,12 +325,64 @@ def let_run(play):
 def test_a_pirate_by_the_road_does_not_stop_the_trip(play, full, start, gate, pirate):
     """A shot's reach is a cost, not a wall: the party takes the cheapest way,
     through the reach where that is it, and gets there without a turn passed
-    (user redesign 2026-12-18). The route is kept as the pirate moves."""
+    (user redesign 2026-12-18), however the pirate moves."""
     monsters(play, ("pirate", *pirate))
     play.party.dynamic_objects = [{"tile": "frigate", "x": 31, "y": 2}]
     play.party.x, play.party.y = start
     end, taken, _ = walk(play, Go([gate], SOSARIA), full, lambda turn: let_run(play))
     assert end == Done() and taken and "space" not in taken
+
+
+def comes_into_sight(play, chart, start, goal, pirate):
+    """A trip that has chosen its route with nobody in sight, and then a
+    pirate: the trip, its route till then, and what the pirate can hit."""
+    play.party.x, play.party.y = start
+    go = Go([goal], SOSARIA)
+    go.step(look(play.sm), chart)
+    chosen = go._route
+    monsters(play, ("pirate", *pirate))
+    return go, chosen, under_fire(look(play.sm), chart)
+
+
+@pytest.mark.parametrize("start, goal, pirate", [
+    ((41, 38), (48, 40), (42, 41)),
+    ((13, 19), (19, 19), (14, 16)),
+    ((44, 20), (44, 14), (48, 19)),
+])
+def test_a_route_a_shot_can_now_reach_is_priced_again(play, full, start, goal, pirate):
+    """Chosen with no pirate in sight; the way round costs less than the shots."""
+    go, chosen, fire = comes_into_sight(play, full, start, goal, pirate)
+    assert fire & set(chosen)
+    go._fewest, go._since = 1, -NO_HEADWAY  # as after a long walk that had all but arrived
+    assert isinstance(go.step(look(play.sm), full), Press)
+    assert not fire & set(go._route) and len(go._route) > len(chosen)
+    assert go._fewest == len(go._route)  # a new walk, with its own headway
+    end, keys, squares = walk(play, go, full, lambda turn: let_run(play))
+    assert end == Done() and "space" not in keys and not returns(squares)
+
+
+def test_under_fire_it_keeps_its_route_when_no_other_is_cheaper(play, full):
+    """A strip of shore: no way but through the reach."""
+    go, chosen, fire = comes_into_sight(play, full, (44, 37), (48, 37), (52, 38))
+    go._since = here = look(play.sm).turn - NO_HEADWAY + 1
+    assert fire & set(chosen) and isinstance(go.step(look(play.sm), full), Press)
+    assert go._route == chosen and go._since == here  # and no new headway
+
+
+def test_under_fire_it_does_not_change_to_a_route_just_as_good(play, full, monkeypatch):
+    """Every way in reach alike: the other way round the same square costs the same."""
+    play.party.x, play.party.y = 45, 22
+    go = Go([(46, 23)], SOSARIA)
+    go.step(look(play.sm), full)
+    chosen, other = go._route, ((45, 23), (46, 23))
+    if chosen == other:
+        other = ((46, 22), (46, 23))
+    sight = look(play.sm)
+    monkeypatch.setattr("py_exodus.hands.go.under_fire", lambda *a: frozenset(sight.seen))
+    for route in (chosen, other):
+        go._route = route
+        go.step(sight, full)
+        assert go._route == route
 
 
 def test_a_dragon_that_follows_does_not_turn_it_back(play, full):

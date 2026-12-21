@@ -12,7 +12,7 @@ from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.fire import under_fire
 from py_exodus.hands.levels import Levels
-from py_exodus.hands.route import DOOR, find
+from py_exodus.hands.route import DOOR, Route, find, price
 from py_exodus.world.map import DungeonMap
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
@@ -26,13 +26,18 @@ class Go:
     map, while ``waiting`` is "command"; it does not check either.
 
     It keeps the one route it chose, and takes a new one only when it is
-    pushed off it or the way is blocked: a locked door, or someone on the
-    next square. It takes any way around the people in sight, however long,
-    and a way through them only when there is none: then it walks up to
-    them, as they may move, and waits a turn with someone on the next
-    square. Its headway is the one end to
-    waiting. In a shot's reach it never waits: with no way around it fails
-    "in the way". A moongate is a wall: it would throw the party far away.
+    pushed off it, when the way is blocked (a locked door, or someone on the
+    next square), or when a shot can now reach it. Under fire it prices the
+    ways again, by the rule it chose the route by, and changes only to one
+    cheaper than what is left of its own: so it does not swing between two as
+    good as each other. That is a new walk, with its own headway.
+
+    It takes any way around the people in sight, however long, and a way
+    through them only when there is none: then it walks up to them, as they
+    may move, and waits a turn with someone on the next square. Its headway
+    is the one end to waiting. In a shot's reach it never waits: with no way
+    around it fails "in the way". A moongate is a wall: it would throw the
+    party far away.
 
     It unlocks a door only when no way without one is known, and the party
     has a key for each on its way. People in the way are no reason to spend
@@ -87,12 +92,20 @@ class Go:
         fire = under_fire(sight, chart, self.prey)
         # The route chosen is kept. A new one only with no route yet, when
         # pushed off it, or blocked: a locked door (is there still no other
-        # way, and a key?) or someone on the next square.
+        # way, and a key?) or someone on the next square; or, with a shot's
+        # reach on it, for one that is cheaper now.
         off_or_locked = not self._key(chart, here) or chart.locked(self._map_id, *self._route[0])
         if off_or_locked or self._route[0] in people:
-            self._route = self._way(sight, chart, here, gates, people, fire)
-            if not self._route:
+            found = self._way(sight, chart, here, gates, people, fire)
+            if not found:
                 return Failed("no way")
+            self._route = found.squares
+        elif not fire.isdisjoint(self._route):
+            found = self._way(sight, chart, here, gates, people, fire)
+            wary = self._wary(sight, chart)
+            left = price(chart, self._map_id, self._route, craft=sight.craft, wary=wary, fire=fire)
+            if found and found.steps < left:
+                self._route, self._fewest = found.squares, None
         if self._route[0] in people and here in fire:  # never a wait in a shot's reach
             return Failed("in the way")
         if not self._headway(sight.turn):
@@ -140,16 +153,12 @@ class Go:
     def _way(
         self, sight: Sight, chart: Chart, here: Square, blocked: Set[Square], people: Set[Square],
         fire: Set[Square],
-    ) -> tuple[Square, ...]:
+    ) -> Route | None:
         """The cheapest way around ``people``, if there is any; else the
         cheapest through them, to wait for them. A square beside a monster
         or ``wary`` counts ``route._WARY`` steps, one in a shot's reach what the shots
         there may take (fire.py). People are no reason for a door more."""
-        wary = self.wary | {
-            chart.on_map(self._map_id, f.x + dx, f.y + dy)
-            for f in sight.figures if f.hostile
-            for dx, dy in AROUND
-        }
+        wary = self._wary(sight, chart)
         keys = sum(m.keys for m in sight.members)
         look_for = partial(
             find, chart, self._map_id, here, self.goals, craft=sight.craft, wary=wary, fire=fire, keys=keys
@@ -158,8 +167,15 @@ class Go:
         around = look_for(blocked=blocked | people | self.off)
         if around and through and around.steps // DOOR > through.steps // DOOR:
             around = None
-        route = around or through
-        return route.squares if route else ()
+        return around or through
+
+    def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
+        """``wary``, and every square beside a monster."""
+        return self.wary | {
+            chart.on_map(self._map_id, f.x + dx, f.y + dy)
+            for f in sight.figures if f.hostile
+            for dx, dy in AROUND
+        }
 
     def _headway(self, turn: int) -> bool:
         """Whether the party got closer, along its route, not too long ago."""
