@@ -2,7 +2,7 @@
 
 Towns, dungeons, the castle and Dawn's gate come from the portals of the
 Sosaria map; the hunting circuits from ``world.grounds``; shops from ``autoplay.services`` (read from the town maps);
-rods and fountains from a scan of dungeons 14 to 20; the Time Lord from
+Ambrosia's pirates from its own map; rods and fountains from a scan of dungeons 14 to 20; the Time Lord from
 dungeon 20; the shrines, the digs, the prayer's square and the whirlpool are
 places the game's code names, and the silver snake's crossing is found on
 Sosaria's tiles.
@@ -128,6 +128,10 @@ def everything() -> Book:
 
     for card, (x, y) in zip(CARD_SLOTS, CARD_SQUARES):
         book.add(f"shrine:{card}", Spot(MAP_NAME_TO_ID["AMBROSIA"], x, y))
+    ambrosia = MAP_NAME_TO_ID["AMBROSIA"]
+    for monster in load_map(ambrosia, assets).npcs:
+        if monster.tile_name == "pirate":
+            book.add("pirate", Spot(ambrosia, monster.x, monster.y))
     for kind, square in DIG_SITES.items():
         book.add(kind, Spot(SOSARIA, *square))
     for x, y in _serpent(sosaria):

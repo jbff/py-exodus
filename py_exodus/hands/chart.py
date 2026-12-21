@@ -87,8 +87,8 @@ class Chart:
                 known.add(keeper)
         return {(x, y) for x, y in known if 0 <= x < SIZE and 0 <= y < SIZE}
 
-    def walks(self, map_id: int, start: set[Square]) -> set[Square]:
-        """Every square that can be walked to from ``start``."""
+    def walks(self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT) -> set[Square]:
+        """Every square that can be walked, or sailed, to from ``start``."""
         walked = {self.on_map(map_id, *at) for at in start}
         queue = list(walked)
         for x, y in queue:
@@ -96,7 +96,7 @@ class Chart:
                 continue
             for dx, dy in BESIDE:
                 to = self.on_map(map_id, x + dx, y + dy)
-                if to not in walked and self.open_to(map_id, *to, Transport.FOOT):
+                if to not in walked and self.open_to(map_id, *to, craft):
                     walked.add(to)
                     queue.append(to)
         return walked

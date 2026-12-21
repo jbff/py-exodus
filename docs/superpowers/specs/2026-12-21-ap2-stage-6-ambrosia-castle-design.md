@@ -85,11 +85,11 @@ The targets in `entities/stat_targets.py`, capped by race, for the standard part
 
 ### 3.2 Who wins the ship on Ambrosia: the walk (your ruling, as a starter)
 
-**A. A pirate that stays put is a door that opens by a fight.** Go already unlocks a door only when no way without one is known, and takes a ship only when there is no way by land. One rule more of the same kind: with no way by any ship it knows, it walks up to a pirate the notebook has on that map, fights it on foot and boards what it leaves. The planner is told the price of that way, as of every way.
+**A. A pirate is a door that opens by a fight.** (Corrected when it was built: Ambrosia's pirates walk at the party like every monster, but never leave their own water, and none ever comes new.) Go already unlocks a door only when no way without one is known, and takes a ship only when there is no way by land. One rule more of the same kind: with no way by any ship it knows, it walks up to a pirate the notebook has on that map, fights it on foot and boards what it leaves. The planner is told the price of that way, as of every way.
 
 - For: the errand still says only "be at the shrine" or "be at the healer in Yew". Leaving Ambrosia needs nothing of its own. The north bay's ship is won only by a trip that goes there. A party taken to Ambrosia by accident comes home by the same rule. It needs no map knowledge in the tree, so discovery can use it.
 - Against: Go starts a fight. It is the largest thing Go has been given yet.
-- Only where the notebook says pirates stay, which is Ambrosia. On Sosaria your ruling stands: no ship is looked for, the hunt brings one.
+- Only on a map for which the notebook holds pirates, which is Ambrosia. On Sosaria your ruling stands: no ship is looked for, the hunt brings one.
 
 **B. Capture as a way of the planner's,** as the tree's closed `capture` foresaw, set off by a new emergency "no way home".
 
@@ -317,7 +317,7 @@ Wave 3: **7.** Whole-stage review; measured costs replace the guesses; the READM
 ## 11. Risks
 
 1. **A whole game is long.** Level 25 and 44,300 gold of stats are most of it. Nobody has seen AP2 past level 9. Two seeds first, before any batch is planned.
-2. **Go is given a fight.** The guard is the same as for ships: only when there is no other way, only where the notebook has a pirate that stays.
+2. **Go is given a fight.** The guard is the same as for ships: only when there is no other way, only where the notebook holds a pirate.
 3. **The north bay** is the dearest place on Ambrosia: two doors, two dragons at the shore, the pirate's fire. If trips there kill, the answer is a number in the tree, not a rule.
 4. **The Castle is unmeasured.** Section 6 is arithmetic.
 5. **The cost table's Ambrosia figures are the old autoplay's** (621 to 763 steps a trip). They stand until round 6 measures AP2's.

@@ -17,7 +17,9 @@ has told what is heard there. The planner goes back to what is not crossed
 off, and pays again.
 
 The ships the party has seen lying empty are kept by map. A ship may be back
-where one was struck out, so they are no kind of spot.
+where one was struck out, so they are no kind of spot. Nor is where a pirate
+is now: the spots of the kind ``pirate`` are where each lies as the party
+arrives, the same at every visit.
 """
 from __future__ import annotations
 
@@ -45,14 +47,15 @@ DIG_SITES = {f"dig:{piece}": square for piece, square in zip(EXOTIC_KINDS, DIGS)
 #: a site's gate stands open, and of Felucca at which another leads to it.
 MOONGATES = tuple(f"moongate:{n}" for n in range(MOON_FACES))
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
-#: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint.
+#: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint,
+#: ``pirate`` one of a map where none comes but those that are always there.
 SPOT_KINDS = (
     TOWN, GROUND, "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
     "shrine:love", "shrine:sol", "shrine:moons", "shrine:death",
-    *DIG_SITES, "serpent", "whirlpool", *MOONGATES,
+    *DIG_SITES, "serpent", "whirlpool", "pirate", *MOONGATES,
     "untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved",
 )  # fmt: skip
 #: Those where there is still something to find out, each crossed off when
@@ -75,6 +78,7 @@ class Book:
         self._spots: dict[str, list[Spot]] = {}
         self._crossed: dict[str, list[Spot]] = {}
         self._ships: dict[int, list[Spot]] = {}  # by map
+        self._pirates: dict[int, list[Spot]] = {}  # by map, those left on this visit; none for a map not seen on it
 
     def knows(self, *facts: str) -> bool:
         return all(f in self.facts for f in facts)
@@ -130,9 +134,26 @@ class Book:
         and one held on another of them is gone. It is not counted among the
         ``changes``: at each of those the planner takes up again what failed,
         and the party's own ship comes and goes as it is left and boarded."""
-        kept = [s for s in self._ships.get(map_id, ()) if (s.x, s.y) not in seen or (s.x, s.y) in frigates]
-        new = {Spot(map_id, *at) for at in frigates}.difference(kept)
-        self._ships[map_id] = [*kept, *sorted(new)]
+        self._ships[map_id] = _seen_now(map_id, self.ships(map_id), seen, frigates)
+
+    def pirates(self, map_id: int) -> tuple[Spot, ...]:
+        """Where the pirates of that map are, as far as the party knows."""
+        berths = (s for s in self.spots("pirate") if s.map_id == map_id)
+        return tuple(self._pirates.get(map_id, berths))
+
+    def note_pirates(
+        self, map_id: int, gone: Collection[tuple[int, int]], pirates: Collection[tuple[int, int]]
+    ) -> None:
+        """Those in sight are held where they are, and none on the squares
+        ``gone``. As the ships, they are not counted among the ``changes``."""
+        self._pirates[map_id] = _seen_now(map_id, self.pirates(map_id), gone, pirates)
+
+    def leave_all_but(self, map_id: int) -> None:
+        """The party is on that map: any other is as new at its next visit,
+        with its pirates back on their squares and no ship."""
+        for page in (self._ships, self._pirates):
+            for other in [m for m in page if m != map_id]:
+                del page[other]
 
     def to_dict(self) -> dict:
         return {
@@ -141,6 +162,7 @@ class Book:
             "spots": {k: [list(s) for s in v] for k, v in sorted(self._spots.items()) if v},
             "crossed": {k: [list(s) for s in v] for k, v in sorted(self._crossed.items()) if v},
             "ships": [list(s) for _, ships in sorted(self._ships.items()) for s in ships],
+            "pirates": {str(m): [list(s) for s in pirates] for m, pirates in sorted(self._pirates.items())},
         }
 
     @classmethod
@@ -152,8 +174,17 @@ class Book:
         book._crossed = {k: [Spot(*s) for s in v] for k, v in d.get("crossed", {}).items()}
         for ship in d.get("ships", ()):
             book._ships.setdefault(ship[0], []).append(Spot(*ship))
+        book._pirates = {int(m): [Spot(*s) for s in pirates] for m, pirates in d.get("pirates", {}).items()}
         book.changes = d.get("changes", 0)
         for page in (book._spots, book._crossed):  # a book from when both sites were one kind, "dig"
             for spot in page.pop("dig", ()):
                 page.setdefault(next(k for k, at in DIG_SITES.items() if at == (spot.x, spot.y)), []).append(spot)
         return book
+
+
+def _seen_now(
+    map_id: int, held: Collection[Spot], seen: Collection[tuple[int, int]], there: Collection[tuple[int, int]]
+) -> list[Spot]:
+    """Those held, but for one whose square is ``seen`` to be without it, and those ``there``."""
+    kept = [s for s in held if (s.x, s.y) not in seen or (s.x, s.y) in there]
+    return [*kept, *sorted({Spot(map_id, *at) for at in there}.difference(kept))]

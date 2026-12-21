@@ -107,6 +107,9 @@
 | What a square by the whirlpool costs a ship's way: more than any way round it, less than a door | `hands/route._WHIRL` | hands/route |
 | The keys that change the craft, B and X, and what a change costs a way (a step) | `hands/route.CHANGES`, `hands/route.find` | hands/route, hands/go |
 | Where an empty ship lies, as far as the party knows | `quest/book.Book` (its ships), written by `hands/sea.note` | hands/hands (Go's ships), hands/sea (`has_ship`) |
+| Where Ambrosia's pirates lie as the party arrives | the game's own map, read by `quest/fill` into the Book's spots of the kind "pirate" | quest/book (`pirates`, until the visit has moved them) |
+| Where a pirate a ship may be won from is, as far as the party knows | `quest/book.Book` (its pirates), written by `hands/sea.note_pirates`; forgotten back on Sosaria, with the ships of elsewhere (`hands/sea.note`) | hands/hands (Go's pirates) |
+| What a way by a pirate's ship costs beyond its steps: more than any way without | `hands/route.PIRATE` | hands/route (`price`), hands/sea (`by_pirate`) |
 | Whether the party has a ship: aboard, or one it can walk to and step onto | `hands/sea.has_ship` | player/view (View.ship), and the hands |
 | The heading a ship can't sail in | `entities/party.headwind` | screens/overworld (the game's step), hands/eyes (Sight.wind) |
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST`, at `entities/risk.STEPS_A_HIT_POINT` | hands/route (and so hands/go, the hunt and the fight) |

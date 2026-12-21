@@ -1,25 +1,112 @@
-"""The party's ships: which it knows of, and whether it has one to go to."""
+"""The party's ships: which it knows of, whether it has one to go to, and how
+it wins one from a pirate where nothing else gets it over the water.
+
+That is a door which opens by a fight, and only on a map for which the
+notebook holds pirates: Ambrosia. There no ship waits and none comes along,
+and none of its monsters is ever new. Sosaria's pirates are not kept: there
+the hunt brings a ship. A pirate walks at the party as every monster does,
+but never leaves its water: so it is gone up to where it is while it is
+seen, and where it last was while it is not.
+"""
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Set
 from functools import lru_cache
 
 from py_exodus.constants import SOSARIA, Transport
 from py_exodus.hands.chart import BESIDE, SIZE, Chart, Square
 from py_exodus.hands.eyes import Sight
+from py_exodus.hands.route import CHANGES, DOOR, PIRATE, Route
 from py_exodus.quest.book import Book
 
 
 def note(sight: Sight, book: Book) -> None:
     """The empty frigates in sight are known from now on, and one that is
-    not where it was is known no more."""
+    not where it was is known no more. Back on Sosaria, the ships and the
+    pirates of elsewhere are forgotten, as the game does."""
     if sight.place == "surface":
-        book.note_ships(sight.map_id, sight.seen.keys(), {(f.x, f.y) for f in sight.figures if f.name == "frigate"})
+        book.note_ships(sight.map_id, sight.seen.keys(), _in_sight(sight, "frigate"))
+        if sight.map_id == SOSARIA:
+            book.leave_all_but(SOSARIA)
+
+
+def note_pirates(sight: Sight, book: Book, chart: Chart) -> None:
+    """The pirates in sight, off Sosaria, are known where they are now. One
+    not in sight is struck out when something else in sight is in its water:
+    itself, or the ship it left. That its square is empty says only that it
+    has moved. Else it is struck out by a party that stands as near its
+    square as its land gets, and sees none: it would have come."""
+    if sight.place != "surface" or sight.map_id == SOSARIA:
+        return
+    there, frigates, here = _in_sight(sight, "pirate"), _in_sight(sight, "frigate"), (sight.x, sight.y)
+    on = lands(chart, sight.map_id)
+
+    def nearest(at: Square) -> bool:
+        shore = _shore(chart, sight.map_id, at).items()
+        its_land = (far for far, land in shore if here in on and on[here] in map(on.get, land))
+        return _far(here, at) == min(its_land, default=None)
+
+    gone = {
+        at for at in pirates(book, sight.map_id) - there
+        if not (there | frigates).isdisjoint(chart.walks(sight.map_id, {at}, Transport.SHIP)) or nearest(at)
+    }  # fmt: skip
+    book.note_pirates(sight.map_id, gone, there)
+
+
+def _in_sight(sight: Sight, name: str) -> set[Square]:
+    return {(f.x, f.y) for f in sight.figures if f.name == name}
 
 
 def ships(book: Book, map_id: int) -> frozenset[Square]:
     """The squares of the map where the party knows of an empty one."""
     return frozenset((s.x, s.y) for s in book.ships(map_id))
+
+
+def pirates(book: Book, map_id: int) -> frozenset[Square]:
+    """The squares of the map where the party knows of a pirate."""
+    return frozenset((s.x, s.y) for s in book.pirates(map_id))
+
+
+def by_pirate(
+    chart: Chart, map_id: int, look: Callable[..., Route | None], start: Square, goals: Set[Square], *,
+    ships: Set[Square], pirates: Set[Square], keys: int,
+) -> Route | None:  # fmt: skip
+    """The cheapest way there with a pirate's ship: to the shore, on foot at
+    its end; the pirate's own square, where its frigate will lie; aboard, and
+    on. ``look`` is gates.way's, with the craft it sets out in."""
+    found = []
+    for pirate in pirates:
+        beyond = look(pirate, goals, frozenset(), ships, craft=Transport.SHIP)
+        to = _to_shore(chart, map_id, look, start, pirate, ships) if beyond else None
+        if to and to.steps // DOOR + beyond.steps // DOOR <= keys:
+            squares = (*to.squares, pirate, CHANGES[Transport.FOOT], *beyond.squares)
+            found.append(Route(squares, to.steps + PIRATE + 1 + beyond.steps))
+    return min(found, key=lambda route: route.steps, default=None)
+
+
+def _to_shore(
+    chart: Chart, map_id: int, look: Callable[..., Route | None], start: Square, pirate: Square, ships: Set[Square]
+) -> Route | None:
+    """The way to the shore of the pirate's water, as near to it as the party
+    can get. A party there already, with the pirate not beside it, goes to
+    the next nearest: it never passes a turn, and the pirate comes on."""
+    shore = _shore(chart, map_id, pirate)
+    ways = (look(start, shore[far] - ({start} if far > 1 else set()), frozenset(), ships) for far in sorted(shore))
+    return next(filter(None, ways), None)
+
+
+def _shore(chart: Chart, map_id: int, pirate: Square) -> dict[int, set[Square]]:
+    """The land around the pirate's water, by how far it is from the pirate."""
+    shore: dict[int, set[Square]] = {}
+    for x, y in chart.walks(map_id, {pirate}, Transport.SHIP):
+        for at in (chart.on_map(map_id, x + dx, y + dy) for dx, dy in BESIDE):
+            if chart.open_to(map_id, *at, Transport.FOOT):
+                shore.setdefault(_far(at, pirate), set()).add(at)
+    return shore
+
+
+def _far(one: Square, other: Square) -> int:
+    return abs(one[0] - other[0]) + abs(one[1] - other[1])
 
 
 def has_ship(sight: Sight, chart: Chart, book: Book) -> bool:
