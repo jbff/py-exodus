@@ -23,7 +23,7 @@ from py_exodus.player.player import Player
 from py_exodus.player.view import view
 from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
-from py_exodus.world.grounds import landmass
+from py_exodus.world.grounds import circuit, landmass
 from tests.quest_helpers import YEW_GATE, gate
 from tests.test_hands_go import assets, full, let_run, monsters, play, town, walk  # noqa: F401
 
@@ -392,27 +392,23 @@ def test_from_aboard_it_lands_for_a_chest_on_the_shore(play, full):  # noqa: F81
     assert not any(o["tile"] == "chest" for o in play.party.dynamic_objects)
 
 
-def test_a_rest_on_an_isle_is_taken_on_the_mainland(play, full):  # noqa: F811
+def test_home_from_an_isle(play, full):  # noqa: F811
     """Seeds 3 and 98 (2026-12-21), the two losses of 100 games: after the
-    dig the party rested some 500 turns on the isle, the whirlpool took its
-    ship, and it starved there."""
+    dig the party rested some 460 turns on the isle, its ship was gone, and
+    it starved there. The planner sends it home first (go_home)."""
     play.party.x, play.party.y = 33, 3
     monsters(play)
     play.screen.whirlpool.x, play.screen.whirlpool.y = FAR
     play.party.dynamic_objects = [{"tile": "frigate", "x": 34, "y": 3}]
-    for m in play.party.members:
-        m.hp = m.max_hp - 5
     mainland, book = landmass(full, START), Book()
-    hands, stood = Hands(full, book), []
-    hands.give(Order("rest", "hp", None, 100))
+    hands = Hands(full, book)
+    hands.give(Order("go_home", "ashore", Spot(SOSARIA, *circuit((33, 3)).start)))
     for _ in range(20000):
         end = hands.step(play.sm)
-        if end == Press("space") and look(play.sm).wind is not None:
-            stood.append((play.party.x, play.party.y))
         if isinstance(end, (Done, Failed)):
             break
         play.sm.update(1 / 60)
-    assert end == Done() and stood[-1] in mainland and (33, 3) not in stood
+    assert end == Done() and (play.party.x, play.party.y) in mainland
 
 
 def test_with_no_ship_it_rests_on_the_isle(play, full):  # noqa: F811

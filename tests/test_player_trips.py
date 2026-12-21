@@ -8,7 +8,7 @@ from functools import partial
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import SOSARIA
+from py_exodus.constants import SOSARIA, START
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
 from py_exodus.hands import below, gates
@@ -24,6 +24,7 @@ from py_exodus.quest import costs, tree
 from py_exodus.quest.book import Book
 from py_exodus.quest.fill import everything
 from py_exodus.quest.planner import Planner
+from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, no_trips
 from py_exodus.world.chests import bomb_hits
 from py_exodus.world.dungeon import NO_STEP, fight_odds
@@ -432,3 +433,19 @@ def test_the_mark_of_kings_is_fetched_near_the_top(play, chart, t, at):
 def test_the_odds_of_a_fight_are_the_games(play):
     """C64 $8DF4: (2+L)/256 a turn on an empty square."""
     assert [fight_odds(z) for z in range(8)] == [(2 + z) / 256 for z in range(8)]
+
+
+@pytest.mark.parametrize("ship", (True, False))
+def test_on_an_isle_with_a_way_off_the_party_rests_at_home(play, chart, t, ship):  # noqa: F811
+    """It sails to the mainland for a rest, near death too: seed 98's rest
+    until nobody was near death took 461 turns, and its ship was gone after.
+    With no way off it is no isle to leave, and it rests there."""
+    book = everything()
+    if ship:
+        book.note_ships(SOSARIA, (), {(34, 3)})
+    play.party.x, play.party.y = 33, 3
+    trips = Trips(chart, t, book)
+    assert trips.on_isle(look(play.sm)) == ship
+    play.party.x, play.party.y = START
+    assert not trips.on_isle(look(play.sm))
+    assert {w.id for w in t.ways.values() if Ask("ashore") in w.pack} == {"rest", "rest_heal", "rest_near_death"}

@@ -436,9 +436,9 @@ def test_whoever_plays_may_say_the_goal(pygame_setup, asset_mgr, monkeypatch, gi
     from py_exodus.state_machine import StateMachine
     from py_exodus.ui.party_panel import PartyPanel
 
-    goals, render = [], PartyPanel.render
+    goals, render = [], PartyPanel.render_panes
     monkeypatch.setattr(planner, "goal_for", lambda *_: Goal.BUY_FOOD)
-    monkeypatch.setattr(PartyPanel, "render", lambda *a, **k: (goals.append(k["goal"]), render(*a, **k))[1])
+    monkeypatch.setattr(PartyPanel, "render_panes", lambda *a, **k: (goals.append(k["goal"]), render(*a, **k))[1])
     sm = StateMachine(asset_mgr=asset_mgr, audio=None)
     sm.set_screen(Ow(party=readied_party(), asset_mgr=asset_mgr))
     sm.autoplay_enabled = True

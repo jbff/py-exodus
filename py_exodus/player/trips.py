@@ -58,7 +58,7 @@ from py_exodus.hands.levels import DANGERS, Levels
 from py_exodus.hands.order import Order
 from py_exodus.hands.route import Route
 from py_exodus.quest import costs
-from py_exodus.quest.book import Book
+from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.tree import Tree, Way
 from py_exodus.quest.view import Spot
 from py_exodus.world import moons
@@ -152,6 +152,15 @@ class Trips:
         where the walk begins, or where to."""
         start = self._start(sight)
         return bool(start and goals) and not self._by_land(start, goals) and self._walk(sight, goals) is None
+
+    def on_isle(self, sight: Sight) -> bool:
+        """No way by land to the hunting grounds, from where the party stands
+        or the gate of the place it is in, but one by ship or moongate."""
+        self._look_from(sight)
+        start, goals = self._start(sight), tuple((s.x, s.y) for s in self._book.spots(GROUND))
+        if not (start and goals) or self._by_land(start, goals):
+            return False
+        return self._walk(sight, goals) is not None
 
     def over(self, sight: Sight, spot: Spot | None) -> int | None:
         """The turns of the walk over Sosaria to ``spot`` or its way in, if

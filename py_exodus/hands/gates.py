@@ -20,12 +20,12 @@ from collections.abc import Callable, Mapping, Sequence, Set
 from itertools import pairwise
 from types import MappingProxyType
 
-from py_exodus.constants import SOSARIA, Transport
+from py_exodus.constants import SIZE, SOSARIA, Transport
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.route import Route, Step, find
 from py_exodus.hands.sea import lands
-from py_exodus.quest.book import MOONGATES, Book
+from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
 from py_exodus.world import moons
 
@@ -33,20 +33,26 @@ Sites = Mapping[int, Square]  # by the number of the moon's phase
 Hop = tuple[Square, Square]  # a gate's site, and where it leads
 
 
-def note(sight: Sight, book: Book) -> None:
+def note(sight: Sight, book: Book, was: Sight | None = None) -> None:
     """A gate that stands open in sight is known from now on, with its
-    number: Trammel's. That the site another gate leads to has Felucca's
-    is the rule of the moons, which the party knows from the start (user,
-    2026-12-21); so of any two sites it knows, it knows the way between."""
-    if sight.place == "surface" and sight.map_id == SOSARIA:
-        for at in (at for at, name in sight.seen.items() if name == "moongate"):
-            book.add(MOONGATES[sight.moons[0]], Spot(SOSARIA, *at))
+    number: Trammel's. And a party carried off by a gate since ``was``, the
+    look before, stands on the site of the number Felucca shows. That the
+    moons link the sites so, the party knows from the start (user,
+    2026-12-21): of any two sites it knows, it knows the way between."""
+    if sight.place != "surface" or sight.map_id != SOSARIA:
+        return
+    trammel, felucca = sight.moons
+    for at in (at for at, name in sight.seen.items() if name == "moongate"):
+        book.add_gate(trammel, Spot(SOSARIA, *at))
+    if was is not None and (was.place, was.map_id) == ("surface", SOSARIA) and sight.turn - was.turn <= 1:
+        gone = max(min(abs(a - b), SIZE - abs(a - b)) for a, b in ((sight.x, was.x), (sight.y, was.y)))
+        if gone > 1:  # nothing else takes a party further than a step
+            book.add_gate(felucca, Spot(SOSARIA, sight.x, sight.y))
 
 
 def sites(book: Book, map_id: int) -> Sites:
     """The sites the party knows of: Sosaria's, by number."""
-    known = {n: book.spots(kind) for n, kind in enumerate(MOONGATES)} if map_id == SOSARIA else {}
-    return {n: (spots[0].x, spots[0].y) for n, spots in known.items() if spots}
+    return {n: (spot.x, spot.y) for n, spot in book.gates().items()} if map_id == SOSARIA else {}
 
 
 def may_stand(table: Sites, hop: Hop, phase: int) -> bool:

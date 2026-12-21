@@ -433,12 +433,13 @@ def test_poison_and_death_set_off_their_emergencies(t):
 
 def test_resting_wants_no_poison_and_some_food(t):
     """Poison and hunger take HP faster than rest gives it. Outside, no turn
-    is passed in a shot's reach: the party steps out of it first."""
+    is passed in a shot's reach: the party steps out of it first; and none
+    on an isle, where the loss of its ship would strand it (seeds 3 and 98)."""
     assert t.ways["rest"].needs == ()
     food = (Ask("food", t.starving, "living"), Ask("food", None, "living", REST))  # the line, and what it eats
-    assert t.ways["rest"].pack == (Ask("cured"), Ask("out_of_reach"), *food)
-    assert t.ways["rest_heal"].pack == t.ways["rest"].pack
-    assert t.needs["out_of_reach"].ways == ("step_out",)
+    assert t.ways["rest"].pack == (Ask("cured"), Ask("ashore"), Ask("out_of_reach"), *food)
+    assert t.ways["rest_heal"].pack == t.ways["rest_near_death"].pack == t.ways["rest"].pack
+    assert t.needs["out_of_reach"].ways == ("step_out",) and t.needs["ashore"].ways == ("go_home",)
 
 
 def test_no_spell_is_cast_in_a_shots_reach(t):

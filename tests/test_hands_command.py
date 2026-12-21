@@ -54,10 +54,12 @@ def beside_someone(play):
 
 
 def beside_a_shop(play, kind):
-    """In Grey, with one shop there: just north of the party."""
+    """In Grey, with one shop there: across the counter north of the party."""
     screen = town(play, GREY)
     shop = next(n for n in screen.game_map.npcs if n.vendor and n.vendor.vendor_type == kind)
-    shop.x, shop.y, shop.movement = 30, 39, "FIXED"
+    shop.x, shop.y, shop.movement = 30, 38, "FIXED"
+    counter = next(t for t in screen.game_map.tiles if t is not None and t.rule == "signs")
+    screen.game_map.set_tile(30, 39, counter)
     screen.game_map.npcs = [shop]
     buyer = play.party.members[1]
     buyer.gold, buyer.food, buyer.torches = 500, 10, 0

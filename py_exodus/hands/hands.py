@@ -35,6 +35,7 @@ class Hands:
         self._map_id: int | None = None  # None: no look yet
         self._heard: int | None = None  # the log's lines before the last key
         self._key = ""  # that key
+        self._last: Sight | None = None  # the last look at a map
 
     def give(self, order: Order) -> None:
         """Do this now, instead of any order before it. ValueError for an
@@ -51,7 +52,7 @@ class Hands:
         plays before the next one; but not between two orders."""
         if self._order:
             self._finish(Failed("stopped"))
-        self._map_id, self._heard, self._key = None, None, ""  # so the next look is an arrival
+        self._map_id, self._heard, self._key, self._last = None, None, "", None  # so the next look is an arrival
 
     def _finish(self, end: Done | Failed) -> None:
         """The order is over, and the game's switches as they were found. The
@@ -153,4 +154,5 @@ class Hands:
             self._map_id = sight.map_id
         self._chart.note(sight, self._key)
         sea.note(sight, self._book)
-        gates.note(sight, self._book)
+        gates.note(sight, self._book, self._last)
+        self._last = sight

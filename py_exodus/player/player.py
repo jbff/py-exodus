@@ -178,7 +178,7 @@ class Player:
     def _view(self, sm: Any, sight: Sight) -> View:
         sea.note(sight, self.book)  # a ship in sight counts at once
         trips, below = partial(self.trips.toll, sight), partial(self.trips.below, sight)
-        return view(sight, _party(sm), self.chart, trips, below, self.book, partial(self.trips.over, sight))
+        return view(sight, _party(sm), self.chart, trips, below, self.book, partial(self.trips.over, sight), self.trips.on_isle(sight))
 
     # --- saving ---
     def to_dict(self) -> dict:

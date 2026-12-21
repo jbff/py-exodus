@@ -324,6 +324,10 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `costs_recordings.py` | Not run on its own: reads the outings out of recorded games, for `quest_costs.py` | |
 | `watch_ap2.py` | Watches Autoplay 2.0 play the opening of a real game: the planner chooses each errand and the hands carry it out, until the party reaches level 5 or dies. The panel's Goal says why, the terminal has a line an errand. `--level 2` makes it short; `--seeds 0-99 --headless --workers 8` plays many and prints the totals | |
 | `ap2_records.py` | Not run on its own: `watch_ap2.py`'s records of a game: each death as it stood, what each outing brought, and each visit to a dungeon | |
+| `watch_sea.py` | The sea day: the trials of the hands aboard a ship. `--voyages 0-19` sails real seas instead, `--gates 0-23` goes to the Dungeon of the Snake and home by moongate from each phase of the moons; `--headless` for no window | |
+| `depths_trials.py` | Not run on its own: the trips to the rods, for `watch_dungeon.py --rods` | |
+| `fights_below.py` | Measures what a fight below ground takes from the party, by its level and the dungeon's, for the cost table | |
+| `costs_ships.py` | Not run on its own: how often a hunt leaves the party a ship; `quest_costs.py` puts it in the cost table | |
 | `opening_figures.py` | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4; with `--level 6` also the rows of the trips below ground | |
 | `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games; `--apply` prints it with the opening's measured rows in, a record the planner does not use yet; `--below` prints it with the trips below ground as Autoplay 2.0 makes them, which needs no recording | Traces of whole games |
 | `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |

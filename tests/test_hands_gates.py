@@ -160,6 +160,22 @@ def test_a_site_not_known_is_somewhere_else(play):
         assert gates.may_stand(two, hop, phase) == gates.may_stand(every, hop, phase)
 
 
+def test_the_landing_of_a_gate_is_known_from_then_on(play):
+    """User, 2026-12-21: a party carried off learns the square it lands on,
+    and that its number is Felucca's. A walk teaches nothing."""
+    every, book, party = sites(play), Book(), play.party
+    party.x, party.y = every[0]
+    party.moon_phase = 1
+    was = look(play.sm)
+    party.x, party.y = every[1]
+    gates.note(look(play.sm), book, was)
+    assert look(play.sm).moons == (0, 1) and gates.sites(book, SOSARIA) == {1: every[1]}
+    fresh, was = Book(), look(play.sm)
+    party.x += 1
+    gates.note(look(play.sm), fresh, was)
+    assert not gates.sites(fresh, SOSARIA)
+
+
 # --- Go by gate --------------------------------------------------------------------
 
 

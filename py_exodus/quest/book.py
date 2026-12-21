@@ -111,6 +111,14 @@ class Book:
             held.remove(spot)
         self.changes += 1
 
+    def add_gate(self, number: int, spot: Spot) -> bool:
+        """The site of the moongate of that number."""
+        return self.add(MOONGATES[number], spot)
+
+    def gates(self) -> dict[int, Spot]:
+        """The sites of the moongates it knows, by number."""
+        return {n: spots[0] for n, kind in enumerate(MOONGATES) if (spots := self.spots(kind))}
+
     def ships(self, map_id: int) -> tuple[Spot, ...]:
         """Where the party last saw an empty frigate on that map."""
         return tuple(self._ships.get(map_id, ()))

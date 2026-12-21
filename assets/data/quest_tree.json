@@ -66,6 +66,7 @@
   "no_heal": {"label": "no magic in hand for a heal", "sort": "earned", "test": ["no_heal"], "ways": []},
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", "near_death", "living"], "ways": []},
   "out_of_reach": {"label": "a party out of every shot's reach, where a rest may pass turns", "sort": "packed", "test": ["out_of_reach"], "ways": ["step_out"]},
+  "ashore": {"label": "a party on the mainland, where the loss of its ship cannot strand it", "sort": "packed", "test": ["ashore"], "ways": ["go_home"]},
   "in_shelter": {"label": "a party out of every shot's reach, or back in the town at whose gate it stands", "sort": "packed", "test": ["out_of_reach"], "ways": ["go_back_in", "step_out"]},
   "at_gate": {"label": "a party at the gate of a town or a castle", "sort": "earned", "test": ["at_gate"], "ways": []},
   "indoors": {"label": "a party in a town or a castle, where the game ages it every 4th turn", "sort": "earned", "test": ["in_town"], "ways": []},
@@ -278,7 +279,7 @@
   },
   "rest": {
    "label": "Resting outside", "does": "rest", "cost": "rest",
-   "pack": [["cured"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
+   "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["heal_mp", "cure_mp", "raise_mp", "healers_mp", "mp_pct"]
   },
   "rest_town": {
@@ -294,13 +295,13 @@
   },
   "rest_heal": {
    "label": "Resting outside until healed", "does": "rest", "cost": "rest_heal",
-   "pack": [["cured"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
+   "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["hp"]
   },
   "rest_near_death": {
    "label": "Resting outside until nobody is near death", "does": "rest", "cost": "rest_heal",
    "needs": [["near_death"]],
-   "pack": [["cured"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]], "up_to": "near_death",
+   "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]], "up_to": "near_death",
    "yields": ["hp"]
   },
   "rest_heal_town": {
@@ -405,6 +406,10 @@
   "step_out": {
    "label": "Stepping out of reach", "short": "Leaving cannon range", "does": "step_out", "cost": "step",
    "yields": ["out_of_reach", "in_shelter"]
+  },
+  "go_home": {
+   "label": "Going back to the mainland", "short": "Leaving the isle", "does": "go_home", "cost": "step", "spot": "ground",
+   "yields": ["ashore"]
   },
   "go_back_in": {
    "label": "Going back into town, out of reach", "short": "Leaving cannon range", "does": "go_back_in", "cost": "step",

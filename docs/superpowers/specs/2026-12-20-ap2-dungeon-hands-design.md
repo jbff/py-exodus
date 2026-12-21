@@ -208,7 +208,7 @@ is what a place and a step are.
 
 1. **Headway,** Go's, unchanged: the fewest steps left along the route so far; no new
    fewest within `hands/go.NO_HEADWAY` turns and it fails "no headway". Steps are keys
-   here, turns in place among them. The turns are the dungeon clock's. A fight takes no
+   here, turns in place among them. The turns are the game's own count. A fight takes no
    dungeon turn, so it costs no headway. Nothing in a dungeon stands in the way, so the
    walk never waits.
 2. **The order's tries,** unchanged: `hands/order.TRIES` at a command the game may
@@ -416,7 +416,7 @@ As built (stage 4b, Task 6):
   The need `indoors` (the town rests) is now "in a town or a castle" (the measure
   `in_town`): off Sosaria used to be enough, which a dungeon is too.
 - **Closed for later.** `touch_fire`, `touch_force` and `touch_snake` stay closed by
-  way (`player/orders.LATER`), as `touch` itself is open for the rod of Kings.
+  way (`player/orders.LATER`; opened and gone since stage 5), as `touch` itself is open for the rod of Kings.
 - **A fountain is for a party that holds a torch** (the controller, 2026-12-20). The
   two fountain ways ask for the way-less need `torch` and pack nothing; they used to
   pack one torch, which sent a starving party and a poisoned one to a far guild for it
@@ -647,7 +647,7 @@ out of this task. None of it was changed. Each is as read on 2026-12-19; those m
 
 **In AP2's hands**
 
-9. **The clock stands still below ground.** `Sight.turn` is the party's move counter,
+9. **The clock stands still below ground** (mended 2026-12-21: the game counts them)**.** `Sight.turn` is the party's move counter,
    which the game does not move in a dungeon. Go's headway, as written, could never
    fail there, and every choice written down below ground would carry the same turn
    (section 4 proposes the mending).
