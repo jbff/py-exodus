@@ -65,8 +65,8 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
-from py_exodus.constants import EXP_A_LEVEL, MAX_PARTY_MEMBERS, SOSARIA, START, VIEWPORT_TILES, Profession, Spell
+from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
+from py_exodus.constants import EXP_A_LEVEL, MAX_PARTY_MEMBERS, SOSARIA, START, VIEWPORT_TILES, Profession
 from py_exodus.entities.party import mana_a_tick
 from py_exodus.quest.costs import band, level_of
 from py_exodus.quest.view import DUNGEONS
@@ -129,9 +129,9 @@ def _cast_heal(magic: int, hp: int) -> tuple[int, int]:
     member's HP, and its steps: the spells, and the turns that bring the
     magic back (Party.age_chars)."""
     left, casts, healed = magic, 0, 0.0
-    for spell, heals in ((Spell.SANCTU_MANI, SANCTU_MANI_HEAL), (Spell.SANCTU, SANCTU_HEAL)):
+    for spell in healing_spells(hp):  # as badly hurt as can be
         while left >= spell.cost:
-            left, casts, healed = left - spell.cost, casts + 1, healed + sum(heals) / 2
+            left, casts, healed = left - spell.cost, casts + 1, healed + sum(PRAYER_HEALS[spell]) / 2
     return round(100 * healed / hp), casts * ESTIMATES["cast"] + (magic - left) // mana_a_tick(Profession.CLERIC)
 
 

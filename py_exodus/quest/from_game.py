@@ -1,6 +1,7 @@
 """The one place the quest planner reads a real Party."""
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
@@ -17,8 +18,10 @@ from py_exodus.entities.party import mana_a_tick
 from py_exodus.entities.gear import (
     SMITH_GEAR,
     SMITH_KINDS,
+    Holder,
     can_ready,
     can_wear,
+    settled,
     smith_prices,
     to_buy,
 )
@@ -85,6 +88,7 @@ def _member(c: Any) -> Member:
         armed=c.weapon != WeaponType.NONE,
         armoured=c.armor != ArmorType.NONE,
         can_heal=_can(c, Spell.SANCTU),
+        can_heal_well=_can(c, Spell.SANCTU_MANI),
         can_cure=_can(c, Spell.ALCORT),
         can_raise=_can(c, Spell.SURMANDUM),
         can_open=_can(c, Spell.APPAR_UNEM),
@@ -100,40 +104,49 @@ def _member(c: Any) -> Member:
 _HELD = dict(zip(SMITH_KINDS, ((can_ready, "weapon", "weapons"), (can_wear, "armor", "armors"))))
 
 
+def ranked(smith: str) -> tuple[Any, ...]:
+    """The smith's kind of gear, the best first, and nothing last."""
+    best = SMITH_GEAR[smith].best
+    return (*best, type(best[0]).NONE)
+
+
+def holders(living: list[Any], smith: str) -> dict[int, Holder]:
+    """What each of the living has of it, by their place among them."""
+    may_use, used, pack = _HELD[smith]
+    return {
+        i: Holder(
+            frozenset(p for p in SMITH_GEAR[smith].best if may_use(c.profession, p)),
+            getattr(c, used),
+            tuple(p for p, n in getattr(c, pack).items() for _ in range(n)),
+        )
+        for i, c in enumerate(living)
+    }
+
+
+def equip(living: list[Any], smith: str, after: dict[int, Holder]) -> None:
+    """Each has what ``after`` says: the paper game's readying."""
+    _, used, pack = _HELD[smith]
+    for i, h in after.items():
+        setattr(living[i], used, h.used)
+        setattr(living[i], pack, dict(Counter(h.pack)))
+
+
 def _gear(living: list[Any], smith: str, gold: int) -> tuple[bool, bool, bool]:
     """Whether each uses the best there is for them, whether the smith would
     buy something that is left once they do, and whether ``gold`` buys one
-    of them a better piece from him. Each takes the best they carry, and
-    then a piece goes to whoever it helps most."""
-    ranking, deals_in, (may_use, used, pack) = SMITH_GEAR[smith].best, SMITH_GEAR[smith].sold, _HELD[smith]
-    bare = type(ranking[0]).NONE
-    rank = [*ranking, bare].index
-    best, loose = [], []  # each one's piece, and all the others
-    for c in living:
-        carried = [bare, getattr(c, used), *(kind for kind, n in getattr(c, pack).items() for _ in range(n))]
-        best.append(min((piece for piece in carried if may_use(c.profession, piece)), key=rank))
-        carried.remove(best[-1])
-        loose += carried
-    kitted = all(getattr(c, used) == piece for c, piece in zip(living, best))
-    while True:
-        helps = {
-            (i, piece): rank(best[i]) - rank(piece)
-            for i, c in enumerate(living) for piece in loose if rank(piece) < rank(best[i]) and may_use(c.profession, piece)
-        }  # fmt: skip
-        if not helps:
-            return kitted, any(piece in deals_in for piece in loose), better(living, smith, best, gold) is not None
-        i, piece = max(helps, key=helps.__getitem__)
-        loose.remove(piece)
-        loose.append(best[i])
-        best[i], kitted = piece, False
+    of them a better piece from him (entities/gear ``settled``)."""
+    before = holders(living, smith)
+    after = settled(ranked(smith), before)
+    spare = any(piece in SMITH_GEAR[smith].sold for h in after.values() for piece in h.pack)
+    kitted = all(h.used == before[i].used for i, h in after.items())
+    return kitted, spare, better(living, smith, [h.used for h in after.values()], gold) is not None
 
 
 def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[int, Any] | None:
     """What ``gold`` buys from the smith, for whom of the living (an index)
     and which piece: the best that betters what one has (``best``), for the
     one with the worst. None: it buys nobody anything better."""
-    ranking, may_use = SMITH_GEAR[smith].best, _HELD[smith][0]
-    rank, prices = [*ranking, type(ranking[0]).NONE].index, smith_prices(smith)
+    may_use, rank, prices = _HELD[smith][0], ranked(smith).index, smith_prices(smith)
     members = {i: ({p for p in prices if may_use(c.profession, p)}, own) for i, (c, own) in enumerate(zip(living, best))}
     return to_buy(rank, prices, members, gold)
 

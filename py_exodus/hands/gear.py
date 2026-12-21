@@ -1,10 +1,11 @@
-"""Which piece of gear is best, and who hands which piece to whom. ``shop``
+"""Which piece of gear is best, and who hands which piece to whom, as
+entities/gear.py has it, by the letters the hands press. ``shop``
 names the kind of gear: "weapons" or "armour"."""
 from __future__ import annotations
 
 from functools import cache
 
-from py_exodus.entities.gear import SMITH_GEAR, smith_prices
+from py_exodus.entities.gear import SMITH_GEAR, Holder, best_held, gift, smith_prices
 from py_exodus.hands.eyes import Member, Sight, letter
 from py_exodus.hands.shops import SMITHS
 
@@ -18,30 +19,16 @@ def prices(shop: str) -> dict[str, int]:
     return {letter(SMITH_GEAR[shop].pieces, piece): price for piece, price in smith_prices(shop).items()}
 
 
-def best(shop: str, pieces: str, allowed: str) -> str:
-    """The best of the pieces that is allowed; "a" if there is none."""
-    return next((piece for piece in BEST[shop] if piece in pieces and piece in allowed), "a")
+def _holder(shop: str, m: Member) -> Holder:
+    smith = SMITHS[shop]
+    return Holder(smith.allowed(m), smith.used(m), tuple(smith.pack(m)))
 
 
 def best_of(shop: str, m: Member) -> str:
-    """The best they carry and may use, in use or in the pack."""
-    smith = SMITHS[shop]
-    return best(shop, smith.used(m) + smith.pack(m), smith.allowed(m))
+    """The best they carry and may use, in use or in the pack; "a": nothing."""
+    return best_held(BEST[shop] + "a", _holder(shop, m))
 
 
 def hand_on(sight: Sight, shop: str) -> tuple[int, int, str] | None:
-    """The gift that helps most: giver, taker and the piece, out of the
-    giver's pack. None: nobody is helped. Every gift gives the taker a better
-    best and leaves the giver theirs, so none ever comes back."""
-    smith, rank = SMITHS[shop], (BEST[shop] + "a").index
-    own = {i: best_of(shop, m) for i, m in sight.living.items()}
-    gifts = {}
-    for giver, m in sight.living.items():
-        pack = smith.pack(m)
-        if smith.used(m) != own[giver]:
-            pack = pack.replace(own[giver], "", 1)  # they will use it themselves
-        for piece in pack:
-            for taker, other in sight.living.items():
-                if piece in smith.allowed(other) and rank(piece) < rank(own[taker]):
-                    gifts[giver, taker, piece] = rank(own[taker]) - rank(piece)
-    return max(gifts, key=gifts.__getitem__, default=None)
+    """The gift that helps most (entities/gear ``gift``), or None."""
+    return gift(BEST[shop] + "a", {i: _holder(shop, m) for i, m in sight.living.items()})

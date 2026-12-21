@@ -411,7 +411,8 @@ As built (stage 4b, Task 6):
   planner leaves that spot out. It is read from the levels in the head. A dungeon
   never seen costs nothing: nothing is known against it.
 - **Rest below ground.** `rest` walks out first, as out of a town; the wait for the
-  chest spell's magic (`hands/field_jobs.CHEST_WAIT`) is taken where the party stands.
+  chest spell's magic is a way of its own, `rest_by_chest` (does `rest_here`), taken
+  where the party stands.
   The need `indoors` (the town rests) is now "in a town or a castle" (the measure
   `in_town`): off Sosaria used to be enough, which a dungeon is too.
 - **Closed for later.** `touch_fire`, `touch_force` and `touch_snake` stay closed by

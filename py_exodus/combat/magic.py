@@ -80,6 +80,16 @@ class SpellResult:
 #: $571F; user rulings 2026-12-05).
 SANCTU_HEAL = (11, 30)
 SANCTU_MANI_HEAL = (21, 100)
+PRAYER_HEALS = {Spell.SANCTU: SANCTU_HEAL, Spell.SANCTU_MANI: SANCTU_MANI_HEAL}
+
+
+def healing_spells(gone: int) -> tuple[Spell, ...]:
+    """The prayers for a member ``gone`` hit points short of their most: the
+    first that someone can cast is cast. The big one, dear for what it
+    gives, is for those who lack more than the small one can give."""
+    return (Spell.SANCTU_MANI, Spell.SANCTU) if gone > SANCTU_HEAL[1] else (Spell.SANCTU,)
+
+
 #: The chance SURMANDUM raises the dead; else they crumble to ashes (a
 #: user-directed GBC-rules deviation, 2026-11-14).
 SURMANDUM_TAKES = 0.75

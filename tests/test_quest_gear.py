@@ -7,7 +7,7 @@ import pytest
 
 from py_exodus.constants import ArmorType, Profession, Status, WeaponType
 from py_exodus.entities.character import Character
-from py_exodus.entities.gear import SMITHS_ARMORS, SMITHS_WEAPONS, can_ready, can_wear
+from py_exodus.entities.gear import SMITH_KINDS, SMITHS_ARMORS, SMITHS_WEAPONS, Holder, can_ready, can_wear, gift, settled
 from py_exodus.entities.party import Party
 from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices
 from py_exodus.hands.answers import Done
@@ -15,7 +15,7 @@ from py_exodus.hands.eyes import _letters, _member
 from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SMITHS
 from py_exodus.hands.town_jobs import ready
-from py_exodus.quest.from_game import view_of
+from py_exodus.quest.from_game import equip, holders, ranked, view_of
 from py_exodus.quest.view import Spot, Test, measure
 
 W, A = WeaponType, ArmorType
@@ -158,3 +158,29 @@ def test_a_raising_is_kept_back_while_someone_is_dead(status, price):
 def test_the_need_is_met_when_the_gold_buys_nothing_better():
     v = view_of(rich(party((FIGHTER, W.DAGGER, A.CLOTH)), 30), AT)
     assert not measure(v, Test("outfitted:weapons")) and measure(v, Test("outfitted:armour"))
+
+
+# --- one rule for the planner, the hands and the paper game: entities/gear -----------
+
+
+def test_a_gift_that_helps_is_made_and_the_giver_keeps_their_best():
+    ranked = "cba"  # c the best, a nothing
+    held = {1: Holder("abc", "b", ("b", "c")), 2: Holder("ab", "a", ()), 3: Holder("abc", "a", ())}
+    assert gift(ranked, held) == (1, 2, "b")  # as much for 3; the first in the party has it
+    after = settled(ranked, held)
+    assert [h.used for h in after.values()] == ["c", "b", "b"] and not any(h.pack for h in after.values())
+    assert gift(ranked, after) is None
+
+
+def test_the_paper_party_readies_and_hands_on_as_the_hands_do():
+    """What its "ready" leaves is what the hands would leave: nothing to do."""
+    r = random.Random(2)
+    for _ in range(500):
+        p = _random_party(r)
+        living = [m for m in p.members if not m.is_disabled()]
+        for smith in SMITH_KINDS:
+            equip(living, smith, settled(ranked(smith), holders(living, smith)))
+        assert view_of(p, AT).kitted
+        members = tuple(map(_member, p.members))
+        sight = SimpleNamespace(members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})
+        assert ready(Order("ready", "kitted", AT), sight, None) == Done()

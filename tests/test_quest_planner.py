@@ -1299,7 +1299,7 @@ def test_for_the_spell_the_party_rests_first(p, full):
     """A pass with a named end: the spell's magic."""
     v = chest_in_sight(can_open=True, mp=0, max_mp=20)
     e = p.now(v, full)
-    assert (e.way, e.need, e.emergency, ways(p)) == ("rest", "open_mp", "chest", ["cast_open", "rest"])
+    assert (e.way, e.need, e.emergency, ways(p)) == ("rest_by_chest", "open_mp", "chest", ["cast_open", "rest_by_chest"])
     assert e.amount == Spell.APPAR_UNEM.cost
 
 
@@ -1308,7 +1308,7 @@ def test_never_a_rest_for_it_in_a_shots_reach(p, full):
     reach first."""
     v = replace(chest_in_sight(can_open=True, mp=0, max_mp=20), signals=frozenset({"chest", "in_reach"}))
     p.now(v, full)
-    assert ways(p) == ["cast_open", "rest", "step_out"]
+    assert ways(p) == ["cast_open", "rest_by_chest", "step_out"]
 
 
 @pytest.mark.parametrize("hp, opened", [(150, True), (86, True), (80, True), (60, False), (40, False)])
@@ -1429,7 +1429,7 @@ def test_a_chest_spell_that_failed_is_cast_again(p, full):
     v = everyone(v, mp=0)
     p.over("done", v, full, 1)
     p.now(v, full)
-    assert ways(p) == ["cast_open", "rest"]
+    assert ways(p) == ["cast_open", "rest_by_chest"]
 
 
 def test_emergencies_do_not_take_turns(p, full):

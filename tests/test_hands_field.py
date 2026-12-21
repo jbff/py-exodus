@@ -304,6 +304,16 @@ def test_the_dead_need_no_food_for_a_rest(play, full):
     assert run(play, ordered(full, rest("heal_mp", 10)))[0] == Done()
 
 
+@pytest.mark.parametrize("hp", (96, 100))
+def test_the_poisoned_are_not_rested_with_the_healers_grace(play, full, hp):
+    """A healer may leave them the poison's share; a rest for their health
+    never ends well while they are poisoned."""
+    fed(play)
+    struck(play, Status.GOOD, Status.GOOD, Status.POISONED)
+    hps(play, 150, 100, hp, 120)
+    assert run(play, ordered(full, rest("hp", 100))) == (Failed("poisoned"), [])
+
+
 def test_no_rest_for_the_poisoned(play, full):
     fed(play)
     magic_of(play, CLERIC, 0)
@@ -345,7 +355,7 @@ def test_a_rest_in_a_town_is_not_taken_outside(play, full):
     assert run(play, ordered(full, Order("rest_in", "heal_mp", None, 20))) == (Failed("not in a town"), [])
 
 
-@pytest.mark.parametrize("job, end", [("rest", Failed("in reach")), ("rest_in", Failed("not in a town"))])
+@pytest.mark.parametrize("job, end", [("rest", Failed("in reach")), ("rest_here", Failed("in reach")), ("rest_in", Failed("not in a town"))])
 def test_no_rest_passes_a_turn_in_a_shots_reach(play, full, job, end):
     """On a shore a pirate's shots reach: no turn passed."""
     fed(play)
@@ -417,7 +427,7 @@ BRITAIN, YEW = BRITAIN_GATE, YEW_GATE  # their gates
 
 
 def hunt(gate=GATE):
-    return Order("hunt", "gold", Spot(0, *gate))
+    return Order("hunt", "gold", Spot(0, *gate), prey=chest_gold_spell())
 
 
 def at(play, x, y):

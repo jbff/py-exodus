@@ -12,7 +12,7 @@ from typing import Any, Callable, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Spell, Status
-from py_exodus.combat.magic import SANCTU_HEAL
+from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
@@ -59,6 +59,7 @@ class Member:
     armed: bool = False  # holds a weapon
     armoured: bool = False
     can_heal: bool = False
+    can_heal_well: bool = False  # SANCTU MANI too
     can_cure: bool = False
     can_raise: bool = False
     can_open: bool = False  # can cast the chest spell, APPAR UNEM, once rested
@@ -351,16 +352,32 @@ def rest_turns(view: View, test: Test) -> float:
     return turns if turns <= longest else math.inf
 
 
+def _healed(lacks: list[tuple[int, int]], magic: int, well: bool) -> bool:
+    """Whether ``magic`` pays for the heals of members who lack so many hit
+    points of the bar, and of their most: each the spell the hands would cast
+    (combat/magic ``healing_spells``; ``well``: the healer knows the big one),
+    at its average roll."""
+    known = [spell for spell in PRAYER_HEALS if well or spell is Spell.SANCTU]
+    for short, gone in lacks:
+        while short > 0:
+            spell = next((s for s in healing_spells(gone) if s in known and s.cost <= magic), None)
+            if not spell:
+                return False
+            heals = sum(PRAYER_HEALS[spell]) // 2
+            magic, short, gone = magic - spell.cost, short - heals, gone - heals
+    return True
+
+
 def heal_magic(view: View, test: Test) -> int:
     """The magic a cast that heals packs for ``test``, a percent of the living's
     HP: while a healer holds one SANCTU, what it holds (it casts what it can);
     else the heals' that bring them there (average rolls), up to the best's cap."""
     living = [m for m in view.members if m.alive]
-    hp = sum(max(0, hp_at(test.at_least, m.max_hp, m.poisoned) - m.hp) for m in living)
-    heals = max(1, math.ceil(2 * hp / sum(SANCTU_HEAL)))
-    healers = [m for m in living if m.can_heal]
-    top, now = max((m.max_mp for m in healers), default=0), max((m.mp for m in healers), default=0)
-    bar = min(heals * Spell.SANCTU.cost, top)
+    healers = sorted((m for m in living if m.can_heal), key=lambda m: m.max_mp)
+    top, now = healers[-1].max_mp if healers else 0, max((m.mp for m in healers), default=0)
+    lacks = [(hp_at(test.at_least, m.max_hp, m.poisoned) - m.hp, m.max_hp - m.hp) for m in living]
+    some = range(Spell.SANCTU.cost, top, Spell.SANCTU.cost)
+    bar = next((magic for magic in some if _healed(lacks, magic, healers[-1].can_heal_well)), top)
     return max(Spell.SANCTU.cost, min(bar, now) if now >= Spell.SANCTU.cost else bar)
 
 

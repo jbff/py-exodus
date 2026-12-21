@@ -811,7 +811,7 @@ def test_a_chest_in_sight_is_opened_with_the_spell(assets, mp):
         if not party.dynamic_objects:
             break
     assert not party.dynamic_objects and "b" in keys and "g" not in keys
-    assert set(ways(player)) <= {"rest", "cast_open"} and ("rest" in ways(player)) == (mp == 0)
+    assert set(ways(player)) <= {"rest_by_chest", "cast_open"} and ("rest_by_chest" in ways(player)) == (mp == 0)
 
 
 def test_a_hurt_party_heals_by_spell_before_it_hunts(assets):

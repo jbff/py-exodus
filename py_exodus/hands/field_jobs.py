@@ -5,10 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
-from py_exodus.combat.magic import SANCTU_HEAL
+from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import Spell, Transport
 from py_exodus.entities import risk
-from py_exodus.entities.upkeep import chest_gold_spell, hp_at
 from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
@@ -20,14 +19,6 @@ from py_exodus.hands.route import Route, find
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
-
-
-#: What a walk up to prey is worth, in gold: a fight leaves a chest.
-PREY_WORTH = chest_gold_spell
-#: The one rest taken below ground: for the chest spell's magic, where the
-#: chest lies. No fight starts on a chest's square, and the chest is gone
-#: for whoever leaves.
-CHEST_WAIT = "open_mp"
 
 
 @dataclass(frozen=True)
@@ -57,13 +48,16 @@ class Prayer:
 #: and the chest left.
 CHEST_SPELL = Prayer(Spell.APPAR_UNEM, lambda m, _: 0)
 
-#: By need; of two that would do, the first is cast. The big heal, dear for what
-#: it gives, is for those who lack more than the small one can give.
+
+def _heals(spell: Spell) -> Prayer:
+    """The prayer, for the hurt it is one of the ``healing_spells`` for."""
+    return Prayer(spell, lambda m, percent: hurt(m, percent) * (spell in healing_spells(m.max_hp - m.hp)))
+
+
+#: By need; of two that would do, the first is cast (combat/magic
+#: ``healing_spells``: the dear one, where it is one of them).
 SPELLS = {
-    "hp": (
-        Prayer(Spell.SANCTU_MANI, lambda m, percent: hurt(m, percent) * (m.max_hp - m.hp > SANCTU_HEAL[1])),
-        Prayer(Spell.SANCTU, hurt),
-    ),
+    "hp": tuple(map(_heals, sorted(PRAYER_HEALS, key=lambda spell: -spell.cost))),
     "cured": (Prayer(Spell.ALCORT, poisoned),),
     "alive": (Prayer(Spell.SURMANDUM, LACKS["alive"]),),
     "opened": (CHEST_SPELL,),  # cast on no member: open_cast
@@ -107,16 +101,18 @@ def _caster(sight: Sight, spell: Prayer) -> int | None:
 
 def rest(order: Order, sight: Sight, chart: Chart) -> Next:
     """Outside: out of a town or a dungeon first, as the game ages the party
-    at every turn on Sosaria and only at every 4th anywhere else; but for
-    ``CHEST_WAIT``, taken where the party stands below ground. Never a turn
-    passed in a shot's reach (``shot_at``)."""
-    shot = shot_at(sight, chart)
-    if shot:
-        return shot
-    end = _rest(order, sight)
-    if isinstance(end, Do) and sight.place == "dungeon" and order.need != CHEST_WAIT:
+    at every turn on Sosaria and only at every 4th anywhere else. Never a
+    turn passed in a shot's reach (``shot_at``)."""
+    end = rest_here(order, sight, chart)
+    if isinstance(end, Do) and sight.place == "dungeon":
         return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
     return Walk(sight.map_id, chart.ways_out()) if isinstance(end, Do) and sight.place == "town" else end
+
+
+def rest_here(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Where the party stands, below ground too: beside a chest, where no
+    fight starts, and which is gone for whoever leaves."""
+    return shot_at(sight, chart) or _rest(order, sight)
 
 
 def shot_at(sight: Sight, chart: Chart) -> Failed | None:
@@ -139,14 +135,14 @@ def _rest(order: Order, sight: Sight) -> Next:
     if not rested:
         return Failed("not built")
     living = sight.living.values()
+    if any(map(poisoned, living)):
+        return Failed("poisoned")
     if rested(living, order.amount):
         return Done()
     if not rested([replace(m, hp=m.max_hp, mp=m.max_mp) for m in living], order.amount):
         return Failed("no magic")  # not even after the longest rest
     if not all(m.food for m in living):
         return Failed("hungry")
-    if any(poisoned(m) for m in living):
-        return Failed("poisoned")
     return Do("space")
 
 
@@ -158,12 +154,12 @@ def _casters(living: Iterable[Member], need: str) -> list[Member]:
 #: By need: have the living enough of it? The names mean what the planner
 #: means by them.
 _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
-    "hp": lambda living, percent: all(m.hp >= hp_at(percent, m.max_hp) for m in living),
+    "hp": lambda living, percent: not any(hurt(m, percent) for m in living),
     "mp_pct": lambda living, percent: all(100 * m.mp >= percent * m.max_mp for m in living),
     "heal_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "hp")),
     "cure_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "cured")),
     "raise_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "alive")),
-    CHEST_WAIT: lambda living, mp: any(m.mp >= mp for m in _casters(living, "opened")),
+    "open_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "opened")),
     # A small pool need only be full.
     "healers_mp": lambda living, mp: all(m.mp >= min(mp, m.max_mp) for m in _casters(living, "hp")),
 }
@@ -180,7 +176,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     water. Else Go walks it beside the nearest prey, all of them its goals in
     one walk, so it keeps the way it chose while they move. The shots on the
     way are weighed as any risk (entities/risk.py): what they may cost
-    (fire.toll) against the gold of the chest a fight leaves (``PREY_WORTH``). Prey not worth
+    (fire.toll) against the gold the order says it is worth (``order.prey``). Prey not worth
     its shots, or with no way to it, is passed by: the hunt walks on, and
     something else will come along (the user, 2026-12-19).
 
@@ -205,7 +201,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
         return attacked
     goals = _beside(sight, chart, prey) - off
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
-    if route and risk.worth(toll(sight, route.squares, chart), PREY_WORTH()):
+    if route and risk.worth(toll(sight, route.squares, chart), order.prey):
         return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
     return _leg(order, (sight.x, sight.y), off, shore)
 

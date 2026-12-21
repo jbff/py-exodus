@@ -89,6 +89,8 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
     if type(way.stakes) is not int or way.stakes < 0:
         raise ValueError(f"{way.id}: 'stakes' is a whole number of gold")
+    if type(way.prey) is not int or (way.prey > 0) != (way.does == "hunt"):
+        raise ValueError(f"{way.id}: 'prey' is a whole number of gold, for a hunt")
     if way.up_to is not None and type(way.up_to) is not int:
         raise ValueError(f"{way.id}: 'up_to' is a whole number")
     for need, amount in (way.brings or {}).items():

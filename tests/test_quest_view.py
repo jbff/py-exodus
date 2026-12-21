@@ -5,12 +5,12 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch
-from py_exodus.constants import ArmorType, Status, Transport, WeaponType
+from py_exodus.constants import ArmorType, Spell, Status, Transport, WeaponType
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.quest import tree
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.view import Spot, Test, View, measure, rest_turns, shortfall
+from py_exodus.quest.view import Member, Spot, Test, View, heal_magic, measure, rest_turns, shortfall
 from tests.quest_helpers import FIT, member, view
 
 
@@ -319,3 +319,17 @@ def test_a_rest_that_could_never_do_it_never_ends():
     planner never chooses it (the hands refuse it at once, "no magic")."""
     assert rest_turns(view(), Test("heal_mp", 10, "any")) == math.inf
     assert rest_turns(view(), Test("heal_pct", 100, "living")) == 0  # already healed
+
+
+def test_a_heals_magic_is_that_of_the_spells_the_hands_would_cast():
+    """combat/magic ``healing_spells``: the big heal for who lacks more than
+    the small one can give, while there is the magic for it."""
+    def needed(hp, max_hp=1000, well=True, at_least=100):
+        healer = Member(level=5, hp=max_hp, max_hp=max_hp, mp=0, max_mp=99, food=9, can_heal=True, can_heal_well=well)
+        return heal_magic(View(members=(healer, Member(level=5, hp=hp, max_hp=max_hp, mp=0, max_mp=0, food=9))), Test("heal_pct", at_least, "living"))
+
+    small, big = Spell.SANCTU.cost, Spell.SANCTU_MANI.cost
+    assert needed(1000) == needed(990) == small and needed(970) == 2 * small
+    assert needed(920) == 4 * small  # not enough yet for a big one
+    assert needed(900) == big + 2 * small  # 60 and twice 20; five small ones would do, but nobody casts five
+    assert needed(900, well=False) == 5 * small  # a Ranger knows only the small one

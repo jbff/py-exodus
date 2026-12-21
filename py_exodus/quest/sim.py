@@ -36,10 +36,10 @@ from typing import Any, Callable, Iterator, NamedTuple
 
 from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import batch, discovery, services
-from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL, SURMANDUM_TAKES
+from py_exodus.combat.magic import PRAYER_HEALS, SURMANDUM_TAKES, healing_spells
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType, sosaria_offset
 from py_exodus.entities.character import MARK_SLOTS
-from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITH_GEAR, smith_prices
+from py_exodus.entities.gear import SMITH_GEAR, SMITH_KINDS, settled, smith_prices
 from py_exodus.entities.party import (
     AGE_EVERY_OFF_SOSARIA,
     FOOD_TENTHS_PER_RATION,
@@ -53,7 +53,7 @@ from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_sha
 from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
-from py_exodus.quest.from_game import better, stats_short, view_of
+from py_exodus.quest.from_game import better, equip, holders, ranked, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
@@ -765,14 +765,11 @@ class Game:
                     m.armor = ArmorType.CLOTH
 
     def _ready(self, e: Errand) -> Iterator[int]:
-        """Each uses the best they carry. Nobody has anything here that would
-        help another more."""
+        """Each uses the best they carry, and hands on what helps another."""
         yield from self._work("step", 1)
-        for m in self._living():
-            for kind in BEST_WEAPONS[::-1]:
-                m.ready_weapon(kind)
-            for kind in BEST_ARMORS[::-1]:
-                m.wear_armor(kind)
+        living = self._living()
+        for smith in SMITH_KINDS:
+            equip(living, smith, settled(ranked(smith), holders(living, smith)))
         return self.view().kitted
 
     def _sell(self, e: Errand) -> Iterator[int]:
@@ -828,27 +825,29 @@ class Game:
         """Cast on, by turns, until the need is met or the magic is out. The
         dead get their share of the food before they are raised."""
         cast = 0
-        spell = {"alive": Spell.SURMANDUM, "cured": Spell.ALCORT}.get(e.need, Spell.SANCTU)
         while True:
             wants = [
                 m for m in self._by_turns(e, lambda m: m.hp / m.max_hp)
                 if (m.is_dead() if e.need == "alive" else m.status == Status.POISONED if e.need == "cured"
                     else _short_of(m, e.amount))
             ]  # fmt: skip
-            caster = self._caster(spell)
-            if not wants or not caster:
+            if not wants:
                 return cast > 0
             m = wants[0]
+            spells = {"alive": (Spell.SURMANDUM,), "cured": (Spell.ALCORT,)}.get(e.need) or healing_spells(m.max_hp - m.hp)
+            spell = next((s for s in spells if self._caster(s)), None)
+            if not spell:
+                return cast > 0
+            caster = self._caster(spell)
             if e.need == "alive" and not self._feed_dead():
                 return cast > 0
-            strong = spell is Spell.SANCTU and caster.mp >= Spell.SANCTU_MANI.cost and Spell.SANCTU_MANI.can_cast(caster.profession)
-            caster.mp -= (Spell.SANCTU_MANI if strong else spell).cost
+            caster.mp -= spell.cost
             if e.need == "alive":
                 m.status = Status.ASHES if self._chance(1000 * (1 - SURMANDUM_TAKES)) else Status.GOOD
             elif e.need == "cured":
                 m.status = Status.GOOD
             else:
-                m.hp = min(m.max_hp, m.hp + (self.rng.randint(*SANCTU_MANI_HEAL) if strong else self.rng.randint(*SANCTU_HEAL)))
+                m.hp = min(m.max_hp, m.hp + self.rng.randint(*PRAYER_HEALS[spell]))
             cast += 1
             self._age(1)  # one turn, whatever the keys
             yield self.costs.do("cast", self._level())
@@ -859,10 +858,13 @@ class Game:
             self.at = Spot(SOSARIA, *self.costs.gate(self.at))
         return (yield from self._rest_in(e))
 
+    def _rest_here(self, e: Errand) -> Iterator[int]:
+        return (yield from self._rest_in(e))
+
     def _rest_in(self, e: Errand) -> Iterator[int]:
         """Until the need is met, or three times as long as it was thought to
-        take; not in less, if it is for magic. A healer who rests to heal
-        spends the magic as it comes back."""
+        take; not in less, if it is for magic. Nobody casts in it: the hands
+        only pass."""
         test = self.planner.tree.test_of(Ask(e.need, e.amount, "any" if e.need in ("heal_mp", "cure_mp", "raise_mp") else "living"))
         least = e.steps  # the rest's own length (quest/tree rest_length)
 
@@ -874,12 +876,6 @@ class Game:
         for rested in range(0, 3 * least, 10):
             if not shortfall(self.view(), test) and (e.need == "hp" or rested >= least):
                 break
-            healer = self._caster(Spell.SANCTU) if e.need == "hp" else None
-            hurt = [m for m in self._living() if m.hp < m.max_hp]
-            if healer and hurt:
-                healer.mp -= Spell.SANCTU.cost
-                m = min(hurt, key=lambda m: m.hp / m.max_hp)
-                m.hp = min(m.max_hp, m.hp + self.rng.randint(*SANCTU_HEAL))
             yield from self._road(10, resting=True)
         return not shortfall(self.view(), test) or short() < before
 

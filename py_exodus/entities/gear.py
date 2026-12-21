@@ -5,9 +5,9 @@ armors.xml, 2026-12-09). Hands and skin are open to every class.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from functools import cache
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypeVar
 
 from py_exodus.constants import ArmorType, Profession, WeaponType
 
@@ -167,6 +167,64 @@ def smith_prices(kind: str) -> dict[WeaponType | ArmorType, int]:
         for shop in assets.vendor_classes[gear.vendor].vendors if shop.id != "DAWN"
     ]  # fmt: skip
     return {piece: price for piece, price in shops[0].items() if all(s.get(piece) == price for s in shops)}
+
+
+class Holder(NamedTuple):
+    """What one member may use of a kind of gear, uses and has in the pack."""
+
+    allowed: Collection[Any]
+    used: Any
+    pack: tuple[Any, ...]
+
+
+Who = TypeVar("Who")
+
+
+def best_held(ranked: Sequence[Any], h: Holder) -> Any:
+    """The best they carry and may use. ``ranked``: the pieces, the best
+    first, and last what one who has none uses."""
+    return next((p for p in ranked[:-1] if p in h.allowed and (p == h.used or p in h.pack)), ranked[-1])
+
+
+def best_used(ranked: Sequence[Any], h: Holder) -> Holder:
+    """They use the best they carry; what they used goes in the pack."""
+    best, pack = best_held(ranked, h), list(h.pack)
+    if best == h.used:
+        return h
+    if best in pack:  # not bare hands
+        pack.remove(best)
+    return Holder(h.allowed, best, (*pack, *([] if h.used == ranked[-1] else [h.used])))
+
+
+def gift(ranked: Sequence[Any], holders: Mapping[Who, Holder]) -> tuple[Who, Who, Any] | None:
+    """The gift that helps most: giver, taker and the piece, out of the
+    giver's pack. None: nobody is helped. Every gift gives the taker a better
+    best and leaves the giver theirs, so none ever comes back."""
+    rank = ranked.index
+    own = {who: best_held(ranked, h) for who, h in holders.items()}
+    gifts = {}
+    for giver, h in holders.items():
+        pack = list(h.pack)
+        if h.used != own[giver] and own[giver] in pack:
+            pack.remove(own[giver])  # they will use it themselves
+        for piece in pack:
+            for taker, other in holders.items():
+                if piece in other.allowed and rank(piece) < rank(own[taker]):
+                    gifts[giver, taker, piece] = rank(own[taker]) - rank(piece)
+    return max(gifts, key=gifts.__getitem__, default=None)
+
+
+def settled(ranked: Sequence[Any], holders: Mapping[Who, Holder]) -> dict[Who, Holder]:
+    """What each has once everyone uses their best and every gift that helps
+    is made, the one that helps most first."""
+    after = {who: best_used(ranked, h) for who, h in holders.items()}
+    while given := gift(ranked, after):
+        giver, taker, piece = given
+        pack = list(after[giver].pack)
+        pack.remove(piece)
+        after[giver] = after[giver]._replace(pack=tuple(pack))
+        after[taker] = best_used(ranked, after[taker]._replace(pack=(*after[taker].pack, piece)))
+    return after
 
 
 def to_buy(

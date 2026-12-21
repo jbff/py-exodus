@@ -11,7 +11,7 @@ from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.dungeon_jobs import VISITS
-from py_exodus.hands.field_jobs import CHEST_SPELL, CHEST_WAIT
+from py_exodus.hands.field_jobs import CHEST_SPELL
 from py_exodus.hands.go import KEYS, NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.levels import Levels
@@ -438,19 +438,19 @@ def test_a_walk_keeps_to_its_depth_only_when_told(play, chart):
     assert second in reached and third not in reached and max(z for _, _, z in reached) == 2
 
 
-@pytest.mark.parametrize("need", ["hp", CHEST_WAIT])
-def test_rest_below_ground_walks_out_first(play, chart, need):
+@pytest.mark.parametrize("does, need", [("rest", "hp"), ("rest_here", "open_mp")])
+def test_a_rest_below_ground_walks_out_first_unless_it_is_ordered_here(play, chart, does, need):
     """The game ages the party at every 4th turn below ground: a rest is
-    taken outside. But the wait for the chest spell's magic, with the chest
-    underfoot, is taken where the party stands."""
+    taken outside. The planner orders one where the party stands, beside a
+    chest (the tree's rest_by_chest), and no need's name decides it."""
     stand(play, ROD[1:])
     for member in play.party.members:
         member.mp = 0
     play.party.members[1].hp = play.party.members[1].max_hp - 10
     amount = 100 if need == "hp" else CHEST_SPELL.cost
-    end, keys = run(play, given(chart, Order("rest", need, None, amount)), quiet(play))
+    end, keys = run(play, given(chart, Order(does, need, None, amount)), quiet(play))
     assert end == Done() and "space" in keys
-    if need == CHEST_WAIT:
+    if does == "rest_here":
         assert set(keys) <= {"space", "escape"} and at(play) == ROD  # escape: past what the log said
         assert any(m.mp >= CHEST_SPELL.cost for m in play.party.members)
     else:

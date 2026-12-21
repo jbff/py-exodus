@@ -82,6 +82,7 @@ class Way:
     yields: tuple[str, ...] = ()  # need ids
     near: int | None = None  # steps; farther than this, the way is closed
     depth: int | None = None  # the levels of a dungeon its visit walks, from the top; none: all of them
+    prey: int = 0  # gold: what a hunt's walk up to its prey is worth, for the shots on the way
     buys: str | None = None  # priced by the piece: its name in the cost table
     # What it sells is worth having whatever the bar. A party at the counter
     # with gold to spare buys on, up to this, keeping the gold for the dead
@@ -259,7 +260,7 @@ _READ = {
 }
 
 
-_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "depth", "up_to", "stakes")  # the fields with bars
+_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "depth", "up_to", "stakes", "prey")  # the fields with bars
 #: Bars the tree names once.
 LINES = (
     "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "top_levels",
@@ -291,7 +292,7 @@ def game_bars() -> dict[str, int]:
 def _bars(v: Any, lines: dict[str, int]) -> Any:
     """A test, or a list of asks, with each bar written with a line's name
     made that number; or what a way brings, by need."""
-    if isinstance(v, str):  # a need's piece, a way's near, depth or stakes
+    if isinstance(v, str):  # a need's piece, a way's near, depth, stakes or prey
         return lines.get(v, v)
     if isinstance(v, dict):
         return {need: lines.get(x, x) for need, x in v.items()}

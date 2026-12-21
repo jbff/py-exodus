@@ -920,7 +920,7 @@ def test_a_chest_in_sight_is_opened_by_the_spell_else_by_hand(t):
     seen = Ask("chest_seen")
     assert t.ways["cast_open"].needs == (seen, Ask("can_open")) and t.ways["cast_open"].pack == (Ask("open_mp"),)
     assert t.needs["open_mp"].test == Test("open_mp", Spell.APPAR_UNEM.cost, "any")
-    assert t.needs["open_mp"].ways == ("rest", "rest_town")
+    assert t.needs["open_mp"].ways == ("rest_by_chest",)
     assert Ask("out_of_reach") in t.ways["rest"].pack
     assert t.ways["open_by_hand"].needs == (seen, Ask("no_chest_spell"))
     assert t.ways["open_by_hand"].pack == ()

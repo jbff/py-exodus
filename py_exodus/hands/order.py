@@ -22,7 +22,7 @@ class Order:
     """What the planner wants done. ``memory`` is the job's own: what it must
     remember and can't see, as plain data, so it can be saved at any time.
     The hands note there that it has ``fought``, and the cast job that it
-    has ``cast``. ``starving``, ``spare`` and ``depth`` are the quest tree's,
+    has ``cast``. ``starving``, ``spare``, ``depth`` and ``prey`` are the quest tree's,
     for the jobs that need them."""
 
     does: str
@@ -34,6 +34,7 @@ class Order:
     starving: int = 0  # food each: under it the living starve
     spare: int = 0  # percent bought beyond the amount, to be eaten on the way
     depth: int = DungeonMap.levels  # the levels of a dungeon a raid or an exploration walks, from the top
+    prey: int = 0  # gold: the shots a hunt walks up to its prey through may cost no more
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "spot": self.spot and list(self.spot)}
