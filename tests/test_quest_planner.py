@@ -635,11 +635,11 @@ def test_a_chest_in_sight_is_gold_before_a_hunt(t, c, level):
     (
         (40, True, ("cast_cure", "cast_heal"), "rest"),  # for the magic of a heal: ten turns, where a rest to heal is thousands
         (0, True, ("cast_cure", "cast_heal"), "hunt_hurt"),
-        (40, False, ("cast_cure",), "hunt"),  # no class of the game; its food ends no rest to heal
+        (40, False, ("cast_cure",), "hunt_hurt"),  # no class of the game; its food ends no rest to heal
     ),
 )
 def test_the_cure_in_hand_goes_before_a_hunt(t, c, level, food, heals, first, then):
-    """With food it can rest once cured, and was never stranded."""
+    """With food for a rest it rests once cured."""
     v, book = near_death(level, food, gold=0, poisoned=True, mp=40, cures=True), no_fountains()
     v = replace(v, members=(replace(v.members[0], can_heal=heals), *v.members[1:]))
     p = Planner(t, c)
@@ -668,9 +668,9 @@ def test_who_can_cast_neither_hunts_nor_sells_near_death(t, c, walkthrough, cure
 
 
 @pytest.mark.parametrize("level", (1, *GATES))
-@pytest.mark.parametrize("food, gold", ((STARVING - 1, 0), (0, 0), (0, 40)))
+@pytest.mark.parametrize("food, gold", ((STARVING - 1, 0), (0, 0)))
 @pytest.mark.parametrize("poisoned", (True, False))
-def test_the_stranded_sell_what_they_can_before_they_hunt(t, c, level, food, gold, poisoned):
+def test_the_broke_sell_what_they_can_before_they_hunt(t, c, level, food, gold, poisoned):
     """No magic, not the gold for a rest, and gear to sell. The gear gone, or
     none to begin with, there is the hunt."""
     v, book = near_death(level, food, gold, poisoned, spares=SPARE), no_fountains()
@@ -681,6 +681,32 @@ def test_the_stranded_sell_what_they_can_before_they_hunt(t, c, level, food, gol
     sold = replace(v, spares=frozenset())
     p.over("done", sold, book, 100)
     assert p.now(sold, book).way == Planner(t, c).now(sold, book).way == "hunt_hurt"
+
+
+def test_what_is_staked_must_be_worth_the_danger(t, c):
+    """A hunt near death stakes the game: for a party that starves whole,
+    not for one member who does, nor to raise the dead. It is weighed by the
+    risk rule (entities/risk), as a chest's trap is."""
+    hunt, gold = t.ways["hunt_hurt"], Ask("gold", 100)
+    assert (hunt.stakes, t.ways["sell_weapons_hurt"].stakes) == (risk.lost_game(), PRICE[HEAL])
+    danger = {e.id: e for e in t.emergencies}
+    v = near_death(5, 0, 0, dead=())
+    one = replace(v, members=(v.members[0], *(replace(m, food=60) for m in v.members[1:])))
+    even = everyone(v, food=60)
+    for party, urgent, is_open in (
+        (v, "starving", True), (one, "starving", False), (even, "starving", False),
+        (near_death(5, 0, 0), "death", False), (v, None, False),
+    ):  # fmt: skip
+        p = Planner(t, c)
+        p._look(party, no_fountains())
+        plan = p._plan(hunt, gold, frozenset(), 0, danger.get(urgent))
+        assert (plan is not None) == is_open, (urgent, is_open)
+
+
+def test_near_death_and_starving_it_buys_what_its_gold_reaches(t, c):
+    """Food for its last 40 gold before gear is sold or the game staked."""
+    e = Planner(t, c).now(near_death(5, 0, 40, spares=SPARE), no_fountains())
+    assert (e.way, e.emergency) == ("grocer", "starving") and 0 < e.amount < t.starving
 
 
 def test_a_sale_that_fails_near_death_leaves_the_hunt(t, c):
@@ -701,7 +727,8 @@ def test_not_near_death_gear_is_sold_as_before(t, c, full):
         p.now(v, full)
         plan = p._plan(t.ways["sell_weapons"], Ask("gold", 50), frozenset(), 0, None)
         assert (plan is not None and not plan.needs) == is_open, (hp, spares)
-        assert p._plan(t.ways["sell_weapons_hurt"], Ask("gold", 50), frozenset(), 0, None) is None
+        starving = next(x for x in t.emergencies if x.id == "starving")
+        assert p._plan(t.ways["sell_weapons_hurt"], Ask("gold", 50), frozenset(), 0, starving) is None  # nobody starves
         if is_open:
             assert plan.cost == 50 * p._steps(t.ways["sell_weapons"], plan.spot)
 
@@ -710,7 +737,7 @@ def test_not_near_death_gear_is_sold_as_before(t, c, full):
 @pytest.mark.parametrize("cures", (True, False))
 @pytest.mark.parametrize("level", (MARK_LEVEL, TOP_LEVEL))
 def test_a_cast_that_fails_leaves_something_to_do(t, c, walkthrough, cures, level):
-    """It fails with the magic still there, so the party is not stranded;
+    """It fails with the magic still there, so no gate opens for that;
     and whatever else it tries fails as well, until it hunts."""
     v = near_death(level, food=0, gold=0, poisoned=cures, mp=40, cures=cures)
     book, p, done = no_fountains() if walkthrough else discovery_book(), Planner(t, c), []
@@ -901,15 +928,10 @@ def test_a_party_near_death_always_has_something_to_do(t, c, walkthrough, poison
                 e = p.now(v, book)
                 # Poison first; then food, if it can be had.
                 served = ("poisoned",) if poisoned else ("dying", *(("starving",) if food < t.starving else ()))
-                if e.way == "hunt":  # the food for no rest, and no gold for it: the last resort
-                    assert not poisoned and food >= t.starving and gold < PRICE[HEAL], (level, food, gold)
-                    continue
                 assert e.emergency in served and e.out, (level, food, gold)
                 assert e.way != "hunt", (level, food, gold)
-                short = sum(max(0, STARVING - m.food) for m in v.members if m.alive)
-                lacks = (short + grocers_extra(p, v, book)) * bool(short) + PRICE[CURE] * poisoned
-                if e.way == "hunt_hurt":
-                    assert lacks > gold, (level, food, gold)
+                if e.way == "hunt_hurt":  # it stakes the game: only with the gold for nothing better
+                    assert gold < (PRICE[CURE] if poisoned else PRICE[HEAL]), (level, food, gold)
 
 
 def test_it_hunts_near_death_for_no_more_than_it_takes_to_rest(t, c):
@@ -2138,6 +2160,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         near = [n for n in near if way.near is None or n <= way.near]
         if name in path or (way.near is not None and not near) or (spots and not near):
             continue
+        if way.stakes:
+            continue  # not urgent: there is no danger that would cost more than it stakes
         if way.risks and sum(v.tolls.get(r, 0) for r in way.risks) >= way.brings["gold"]:
             continue  # not urgent: its risks are weighed against the gold it brings
         length = p.tree.rest_length(way, v, ask) if way.rests else p.costs.do(way.cost, level)  # a rest's: its own
@@ -2502,7 +2526,7 @@ def test_a_poor_hungry_party_earns_before_it_starves(p, full):
     out = everyone(hungry, food=trip_food(p, "hunt", hungry, False) - 1)
     p.over("failed", out, full, 150)  # nothing came
     e = p.now(out, full)  # the nearest ground set aside, the next too far for its food: it hunts all the same
-    assert (ways(p), p.tree.ways[e.way].does, e.out, e.emergency) == (["grocer", "hunt_hurt"], "hunt", True, "starving")
+    assert (ways(p), p.tree.ways[e.way].does, e.out, e.emergency) == (["grocer", "hunt"], "hunt", True, "starving")
 
 
 @pytest.mark.parametrize("gold, food, way", [

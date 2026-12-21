@@ -43,7 +43,7 @@ def worth(toll: int, brings: int) -> bool:
 def sure(fees: int, wiped: bool) -> int:
     """What deaths that are sure cost, by the same prices: ``fees`` to bring
     the dead back, and the game if nobody is left (``wiped``)."""
-    return fees + wiped * _lost()
+    return fees + wiped * lost_game()
 
 
 def undodged(disarm: int) -> float:
@@ -115,10 +115,10 @@ def _bombed(hps: Sequence[int], level: int) -> float:
 def _loss(falls: Sequence[float]) -> float:
     """Gold for one blow that kills each of the living with these chances,
     each by its own roll: a raising for each, and the game if all die."""
-    return sum(falls) * fee("dead") + prod(falls) * _lost()
+    return sum(falls) * fee("dead") + prod(falls) * lost_game()
 
 
-def _lost() -> int:
+def lost_game() -> int:
     """A lost game, in gold."""
     return LOST_IN_RAISINGS * fee("dead")
 

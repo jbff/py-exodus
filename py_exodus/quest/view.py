@@ -17,7 +17,7 @@ from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.party import HEAL_EVERY
-from py_exodus.entities.upkeep import CURE, FOOD, POISON, STATUS_WORDS, bill, fee, healer_prices, hp_at
+from py_exodus.entities.upkeep import POISON, STATUS_WORDS, fee, hp_at
 from py_exodus.entities.upkeep import kept_for_the_dead, lacking
 
 MARKS = MARK_SLOTS  # their names
@@ -98,14 +98,6 @@ class View:
     #: is asked for, not held: only whoever walks knows the way.
     trips: Callable[[str, Spot | None], float] = field(default=no_trips, compare=False)
     done: frozenset[str] = frozenset()
-    #: Rations a visit to the nearest grocer uses up till the party holds what
-    #: it buys there: part of the grocer's bill. The planner's figure, set as
-    #: it looks (quest/costs ``used``).
-    food_used: int = 0
-    #: Food each to last the hunt that earns gold when nothing else does: the
-    #: planner's figure too (the pack of the last resort that may be lacking);
-    #: 0 for a party that may not hunt, near death.
-    hunt_food: int = 0
 
     @property
     def living(self) -> int:
@@ -175,10 +167,11 @@ def share_would_bring(view: View) -> int:
     return sum(m.food for m in view.members) // len(living) - min(living) if living else 0
 
 
-def worth(view: View, risks: tuple[str, ...], stake: int) -> bool:
+def worth(view: View, risks: tuple[str, ...], stakes: int, brings: int) -> bool:
     """Whether the dangers named, at what they may cost the party in all,
-    are worth ``stake`` gold: the risk rule (entities/risk.py)."""
-    return risk.worth(sum(view.tolls.get(name, 0) for name in risks), stake)
+    and the way's own ``stakes`` are worth ``brings`` gold: the risk rule
+    (entities/risk.py)."""
+    return risk.worth(stakes + sum(view.tolls.get(name, 0) for name in risks), brings)
 
 
 def unmet(view: View, danger: Test) -> int:
@@ -207,38 +200,16 @@ def too_poor(view: View) -> bool:
     return bool(fees) and view.gold < min(fees)
 
 
-def stranded(view: View, food: int) -> bool:
-    """The party can neither rest nor pay for what a rest wants (``food``
-    each, and nobody poisoned), and has no magic in hand for a heal. A cure
-    it can cast costs it nothing. The food costs the grocer's bill
-    (entities/upkeep ``bill``). A party short of the food to last a hunt
-    whose gold reaches that much is not stranded either: it buys what its
-    gold reaches, and hunts for the rest. Food to share out first is the
-    tree's gate, ``shared``."""
-    living = [m for m in view.members if m.alive]
-    if any(m.can_heal and m.mp >= Spell.SANCTU.cost for m in living) or _rest_bill(view, food) <= view.gold:
-        return False
-    hunt = sum(max(0, view.hunt_food - m.food) for m in living)
-    return not hunt or bill(FOOD, hunt, view.food_used) > view.gold
-
-
-def _rest_bill(view: View, food: int) -> int:
-    """Gold for what a rest wants and the party lacks: ``food`` each, and a
-    cure it cannot cast."""
-    living = [m for m in view.members if m.alive]
-    pays = any(m.poisoned for m in living) and not any(m.can_cure and m.mp >= Spell.ALCORT.cost for m in living)
-    short = sum(max(0, food - m.food) for m in living)
-    return (bill(FOOD, short, view.food_used) if short else 0) + healer_prices()[CURE] * pays
-
-
 def no_chest_spell(view: View, food: int) -> bool:
-    """Nobody living can cast the chest spell now, nor after a rest the
-    party can afford (``food`` each, and nobody poisoned): nobody ever can,
-    or the casters are out of magic and the rest is out of reach (the user,
+    """Nobody living can cast the chest spell now, nor rest for its magic as
+    the party stands: nobody ever can, or the casters are out of magic and
+    someone is poisoned or under the starving line, ``food`` (the user,
     2026-12-19: starving, the best at it opens the chest by hand)."""
-    casters = [m for m in view.members if m.alive and m.can_open]
-    spent = not any(m.mp >= Spell.APPAR_UNEM.cost for m in casters)
-    return spent and (not casters or _rest_bill(view, food) > view.gold)
+    living = [m for m in view.members if m.alive]
+    casters = [m for m in living if m.can_open]
+    if any(m.mp >= Spell.APPAR_UNEM.cost for m in casters):
+        return False
+    return not casters or any(m.poisoned or m.food < food for m in living)
 
 
 # Party measures: (view, at_least) -> units.
@@ -253,9 +224,9 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     # share would bring the hungriest that much.
     "uneven_food": lambda v, n: share_would_bring(v),
     "shared": lambda v, n: n * (share_would_bring(v) < n),
-    "stranded": lambda v, n: n * stranded(v, n),  # the bar is the food a rest wants
-    "no_chest_spell": lambda v, n: n * no_chest_spell(v, n),  # the bar is the food a rest wants
+    "no_chest_spell": lambda v, n: n * no_chest_spell(v, n),  # the bar is the starving line
     "too_poor": lambda v, n: int(too_poor(v)),
+    "no_heal": lambda v, n: int(not any(m.alive and _able(m, m.can_heal) >= Spell.SANCTU.cost for m in v.members)),
     "near_death": lambda v, n: n * any(m.alive and _pct(m.hp, m.max_hp) < n for m in v.members),
     "kitted": lambda v, n: int(v.kitted),
     "sold_out": lambda v, n: int(not v.spares),

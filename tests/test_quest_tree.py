@@ -9,13 +9,14 @@ import pytest
 from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
 from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Profession, Spell
+from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
 from py_exodus.quest import costs, fill, sim, tree
 from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import REST, Ask
 from py_exodus.entities.upkeep import (
-    CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
+    CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
 )
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
@@ -144,84 +145,53 @@ def test_the_cards_come_with_the_stats(t):
     assert t.needs["stats"].ways == ("ambrosia_stats",)
 
 
-def test_near_death_the_hunt_is_closed_but_to_the_stranded(t):
-    """25% is where "dying" begins. Stranded is who can neither rest nor pay
-    for what a rest wants: the figures here are the tree's and the table's."""
+def test_near_death_a_hunt_or_a_sale_has_its_price(t):
+    """25% is where "dying" begins. Past it a hunt stakes the game and a sale
+    a healing, and neither is open with the magic for a heal in hand."""
     dying = next(e for e in t.emergencies if e.id == "dying")
     assert t.ways["hunt"].needs == (Ask("not_dying"),) and t.needs["not_dying"].test == dying.off
-    assert t.ways["hunt_hurt"].needs == (Ask("stranded"), Ask("shared"), Ask("sold_out"))
-    # Selling is closed and open just as the hunt is, but for who has gear.
+    hurt = (Ask("no_heal"), Ask("shared"))
+    assert t.ways["hunt_hurt"].needs == (*hurt, Ask("sold_out"))
     for smith in ("weapons", "armour"):
         spare = Ask(f"spare_{smith}")
         assert t.ways[f"sell_{smith}"].needs == (*t.ways["hunt"].needs, Ask("kitted"), spare)
-        assert t.ways[f"sell_{smith}_hurt"].needs == (Ask("stranded"), Ask("shared"), Ask("kitted"), spare)
+        assert t.ways[f"sell_{smith}_hurt"].needs == (*hurt, Ask("kitted"), spare)
         assert t.ways[f"sell_{smith}"].spot == t.ways[f"sell_{smith}_hurt"].spot == smith
         assert not t.needs[spare.need].ways
-    assert not any(t.needs[n].ways for n in ("not_dying", "stranded", "sold_out"))
-    rest = {a.need: a.at_least for a in t.ways["rest_heal"].pack if a.outing is None}
-    cure = next(a.at_least for a in t.ways["pay_cure"].pack if a.need == "gold")
-    stranded = t.needs["stranded"].test
-    # What a rest wants at the least: the starving line each, and a cure at
-    # the healer's price. (Its own food it goes without if nothing leads to it.)
-    assert rest["food"] == stranded.at_least == t.starving and cure == healer_prices()[CURE]
-    fed, short = t.starving, t.starving - 1  # four rations short, at 4 gold
-    for food, gold, poisoned, is_so in (
-        (fed, 0, False, False), (short, 3, False, True), (short, 4, False, False),
-        (fed, cure - 1, True, True), (fed, cure, True, False),
-        (short, cure + 3, True, True), (short, cure + 4, True, False),
-    ):  # fmt: skip
-        v = view(food=(food,) * 4, gold=gold)
-        v = replace(v, members=(replace(v.members[0], poisoned=poisoned), *v.members[1:]))
-        assert measure(v, stranded) == is_so, (food, gold, poisoned)
-    uneven = view(food=(0, 60, 60, 60), gold=0)
-    assert measure(uneven, stranded) and not measure(uneven, t.needs["shared"].test)  # it shares first
+    assert not any(t.needs[n].ways for n in ("not_dying", "near_death", "no_heal", "sold_out"))
+    assert {i: w.stakes for i, w in t.ways.items() if w.stakes} == {
+        "hunt_hurt": risk.lost_game(), "sell_weapons_hurt": healer_prices()[HEAL], "sell_armour_hurt": healer_prices()[HEAL],
+    }  # fmt: skip
+    uneven = view(food=(0, 60, 60, 60))
+    assert not measure(uneven, t.needs["shared"].test)  # it shares first
     assert t.needs["shared"].test.at_least == t.needs["uneven_food"].test.at_least == t.share_gain
-    assert (Spell.SANCTU.cost, Spell.ALCORT.cost) == tuple(t.needs[n].test.at_least for n in ("heal_mp", "cure_mp"))
 
 
-def test_who_can_cast_a_heal_or_a_cure_it_needs_is_not_stranded(t):
-    heal, cure, line = Spell.SANCTU.cost, Spell.ALCORT.cost, t.starving
-    for can, mp, food, poisoned, alive, is_so in (
-        ("can_heal", heal, 0, False, True, False), ("can_heal", heal - 1, 0, False, True, True),
-        ("can_heal", heal, 0, True, True, False), ("can_heal", 99, 0, False, False, True),
-        ("can_cure", cure, line, True, True, False), ("can_cure", cure - 1, line, True, True, True),
-        ("can_cure", cure, 0, True, True, True),  # cured, it is hungry still
-        ("can_cure", 99, line, True, False, True),
+def test_no_heal_in_hand_is_nobody_living_with_its_magic(t):
+    heal = Spell.SANCTU.cost
+    for can, mp, alive, is_so in ((True, heal, True, False), (True, heal - 1, True, True), (True, 99, False, True), (False, 99, True, True)):
+        v = view()
+        v = replace(v, members=(replace(v.members[0], mp=mp, max_mp=99, alive=alive, can_heal=can), *v.members[1:]))
+        assert measure(v, t.needs["no_heal"].test) == is_so, (can, mp, alive)
+
+
+def test_a_chest_is_the_spells_while_someone_can_cast_it_or_rest_for_it(t):
+    """By hand with no caster living, or with the casters spent and someone
+    poisoned or starving: a rest passes its turns in that."""
+    test, cost, line = t.needs["no_chest_spell"].test, Spell.APPAR_UNEM.cost, t.starving
+    assert test.at_least == line
+    for can, mp, alive, food, poisoned, is_so in (
+        (False, 99, True, line, False, True), (True, cost, True, 0, True, False), (True, cost - 1, True, line, False, False),
+        (True, cost - 1, True, line - 1, False, True), (True, cost - 1, True, line, True, True), (True, cost, False, line, False, True),
     ):  # fmt: skip
-        v = view(food=(food,) * 4, gold=0)
-        caster = replace(v.members[0], mp=mp, max_mp=99, alive=alive, **{can: True})
-        v = replace(v, members=(caster, replace(v.members[1], poisoned=poisoned), *v.members[2:]))
-        assert measure(v, t.needs["stranded"].test) == is_so, (can, mp, food, poisoned, alive)
-
-
-def test_the_stranded_cannot_pay_the_grocers_bill(t):
-    """What a rest wants costs the grocer's bill, with what the party uses
-    up till it has bought (the planner's figure in the view): 4 rations
-    short and 20 used up on the way are 24 gold."""
-    stranded = t.needs["stranded"].test
-    v = replace(view(food=(t.starving - 1,) * 4, gold=10), food_used=20)
-    assert measure(v, stranded) and not measure(replace(v, food_used=0), stranded)
-    assert not measure(replace(v, gold=24), stranded) and measure(replace(v, gold=23), stranded)
-    assert not measure(everyone(replace(v, gold=0), food=t.starving), stranded)  # short of nothing: no walk, no bill
-
-
-def test_who_can_buy_the_food_to_last_a_hunt_is_not_stranded(t):
-    """Seed 9: under the starving line with 99 gold, which do not pay for
-    the starving line each (84 short and 20 used up: 104). They do pay for
-    the 6 each a hunt eats, and the hunt earns the rest: the party is not
-    stranded, and buys what its gold reaches. Stranded is who cannot even
-    buy that; and who may not hunt (the planner then gives no figure), or
-    has the hunt's food and still cannot pay for a rest."""
-    stranded = t.needs["stranded"].test
-    v = replace(view(food=(4,) * 4, gold=99), food_used=20, hunt_food=6)
-    assert not measure(v, stranded)
-    assert measure(replace(v, gold=27), stranded) and not measure(replace(v, gold=28), stranded)  # 8 short, 20 used up
-    assert measure(replace(v, hunt_food=0), stranded)
-    assert measure(everyone(replace(v, gold=90), food=6), stranded)  # 76 short of a rest's food, 20 used up
+        v = view(food=(food,) * 4)
+        first = replace(v.members[0], mp=mp, max_mp=99, alive=alive, can_open=can)
+        v = replace(v, members=(first, replace(v.members[1], poisoned=poisoned), *v.members[2:]))
+        assert measure(v, test) == is_so, (can, mp, alive, food, poisoned)
 
 
 def test_whoever_can_cure_can_heal_for_less():
-    """So a party with the magic for a cure is never stranded."""
+    """So a party with the magic for a cure has a heal in hand."""
     assert Spell.SANCTU.cost < Spell.ALCORT.cost
     assert all(Spell.SANCTU.can_cast(p) for p in Profession if Spell.ALCORT.can_cast(p))
 
@@ -564,7 +534,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "near_death", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -739,6 +709,9 @@ def _set(*keys, value):
         (_set("ways", "pay_heal", "buys", value="food"), "pay_heal.*buys"),
         (_set("ways", "pay_heal", "stock", value=5), "pay_heal.*stock"),
         (_set("ways", "rest_heal", "each", value=True), "rest_heal.*each"),
+        (_set("ways", "hunt_hurt", "stakes", value="lost_gam"), "hunt_hurt.*stakes"),
+        (_set("ways", "hunt_hurt", "stakes", value=-1), "hunt_hurt.*stakes"),
+        (_set("ways", "pay_heal_poor", "up_to", value="near_deth"), "pay_heal_poor.*up_to"),
         (_set("ways", "pay_heal", "each", value=2), "pay_heal.*each"),
         (_set("ways", "grocer", "stock", value="150"), "grocer.*stock"),
         (_set("ways", "grocer", "reserve", value="500"), "grocer.*reserve"),

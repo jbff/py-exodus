@@ -332,11 +332,6 @@ class Planner:
         self._view, self._book = view, book
         self._level = level_of(m.level for m in view.members if m.alive)
         self._looks, self._reach, self._memo = {}, {}, {}
-        shop, hunt = self.tree.grocer, self.tree.ways[LAST_RESORT]  # the two figures a measure asks the bill with
-        used = self._used(shop, self._nearest(shop, self._known(shop))) if shop else 0
-        steps = self._steps(hunt, self._nearest(hunt, self._known(hunt)))  # only who may hunt at all buys food for it
-        food = 0 if any(map(self._unmet, hunt.needs)) else self.tree.food_for(hunt, steps)
-        self._view = replace(view, food_used=used, hunt_food=food)
 
     def _look_at(self, way: Way) -> _Look | None:
         """None if it is closed by any path: set aside, or too far."""
@@ -408,8 +403,10 @@ class Planner:
         if look is None or way.id in path or (ask.need == LEARN.need and LEARN in look.needs):
             return None
         danger = urgent.off if urgent and ask.need == GOLD else None  # one that needs its gold
-        if way.risks and not worth(self._view, way.risks, unmet(self._view, danger) if danger else way.brings[GOLD]):
-            return None  # its risks may cost more than the gold it brings, or than the danger left unmet
+        if way.risks or way.stakes:
+            gain = unmet(self._view, danger) if danger else (way.brings or {}).get(GOLD, 0)
+            if not worth(self._view, way.risks, way.stakes, gain):
+                return None  # it may cost more than the gold it brings, or than the danger left unmet
         spot = keep if keep in look.free else look.spot
         steps = self._steps(way, spot, ask)
         if way.buys:  # by the piece: as many as the party is short of, and those it uses up till then
@@ -444,12 +441,14 @@ class Planner:
             # In all, with what is spoken for; but to earn it, all may be spent.
             lack = Ask(GOLD, self._view.gold + total - gold)
             plan = self._choose(lack, below, self._view.gold, urgent, limit - cost)
-            if plan is None and urgent and way.stock:  # no way to the rest: what the gold reaches is bought
+            staked = plan is None or self.tree.ways[plan.way].stakes  # no way to the rest, or only for its stakes:
+            if staked and urgent and way.stock:  # what the gold reaches is bought
                 test, rest = self.tree.test_of(ask), total - price
                 bar = bar_reached(self._view, test, 0, test.at_least, (gold - rest) // unit - used)
                 short = shortfall(self._view, replace(test, at_least=bar))
-                total = rest + bill(way.buys, short, used)
-                return _Plan(way.id, spot, cost, total, total + gates, needs, shop) if short else None
+                if short:
+                    total = rest + bill(way.buys, short, used)
+                    return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
             if plan is None:
                 return None
             cost += plan.cost
@@ -485,8 +484,8 @@ class Planner:
     def _nearest(self, way: Way, spots: Iterable[Spot | None]) -> Spot | None:
         return min(spots, key=lambda s: self._travel(s) + self._risk(way, s), default=None)
 
-    def _risk(self, way: Way, spot: Spot | None) -> float:  # of the trip there (View.trips), as steps; no end: no way
-        return self.costs.gold_steps(self._view.trips(way.id, spot), self._level)
+    def _risk(self, way: Way, spot: Spot | None) -> float:  # of the trip there (View.trips) and the way's own stakes, as
+        return self.costs.gold_steps(self._view.trips(way.id, spot) + way.stakes, self._level)  # steps; no end: no way
 
     def _at_a_post(self, way: Way) -> Spot | None:
         """A place of this way's own kind by the gate where a waiting errand

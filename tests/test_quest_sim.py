@@ -653,25 +653,25 @@ def test_a_party_near_death_heals_or_finds_the_means_to(mode):
     """Near Moon's healer. One who is hungry, poisoned and broke, the healer
     of the party dead, went to sell gear it did not have until it died."""
     for seed in range(10):
-        for stranded in (False, True):
+        for broke in (False, True):
             g = kitted_game(seed, mode)
             for m in g.party.members:
-                m.level, m.max_hp, m.hp, m.food = 25, 2550, 1, 0 if stranded else 40
-            for i in (1, 2, 3) if stranded else (1, 3):
+                m.level, m.max_hp, m.hp, m.food = 25, 2550, 1, 0 if broke else 40
+            for i in (1, 2, 3) if broke else (1, 3):
                 g.party.members[i].hp, g.party.members[i].status, g.party.members[i].food = 0, Status.DEAD, 0
-            first = g.party.members[0 if stranded else 2]
-            first.mp, g.party.gold = 0, 0 if stranded else 10
-            if stranded:
+            first = g.party.members[0 if broke else 2]
+            first.mp, g.party.gold = 0, 0 if broke else 10
+            if broke:
                 first.status, first.hp = Status.POISONED, 600  # enough for a while
             g.at = Spot(SOSARIA, *BRITISH_GATE)
             first = g.play(1).lines[0]
             if mode:  # it may go and ask for a healer: it knows none
-                # Poison first: the stranded one is poisoned.
+                # Poison first: the broke one is poisoned.
                 assert first.way in ("talk", "rest_heal", "rest")
-                assert ("stop the poison" if stranded else "keep someone alive") in first.why
+                assert ("stop the poison" if broke else "keep someone alive") in first.why
             else:
-                # Not stranded: a rest for the healer's magic, far shorter than one to heal.
-                assert first.way == ("hunt_hurt" if stranded else "rest")
+                # With food: a rest for the healer's magic, far shorter than one to heal.
+                assert first.way == ("hunt_hurt" if broke else "rest")
 
 
 def test_a_party_near_death_casts_what_it_can_before_it_hunts():

@@ -13,9 +13,10 @@ from typing import Any
 
 from py_exodus.assets import AssetManager
 from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
+from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
-    CURE, FOOD, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
+    CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
 from py_exodus.quest.view import Test, View, heal_magic, rest_turns
 from py_exodus.special_commands import BRIBE
@@ -92,6 +93,10 @@ class Way:
     #: saves up for its dead serves only the nearly dead, and a party short
     #: of the food for a whole rest rests till nobody is near death.
     up_to: int | None = None
+    #: What one outing puts at risk, in gold, whatever its trip may cost: a
+    #: last resort's. It is part of its price, and the danger it is taken for
+    #: must cost more if left unmet (entities/risk ``worth``).
+    stakes: int = 0
     #: What one outing brings of a counted need it yields, where the game says
     #: it, in the place of the cost table's median (a chest's gold).
     brings: dict[str, int] | None = None
@@ -191,16 +196,6 @@ class Tree:
         indoors = Ask(INDOORS) in way.needs
         return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if indoors else 1)
 
-    def food_for(self, way: Way, steps: int) -> int:
-        """The food each that ``way`` packs for an outing by a town
-        ("steps") of ``steps`` in all on Sosaria; 0 if it packs none such."""
-        return max((self.packed(a, steps, 0).at_least for a in way.pack if a.outing == STEPS), default=0)
-
-    @property
-    def grocer(self) -> Way | None:
-        """The way that sells food."""
-        return next((w for w in self.ways.values() if w.buys == FOOD), None)
-
     def alike(self, way: Way) -> frozenset[str]:
         """The ways that do what ``way`` does, itself among them, and every
         way that may go without what it packs: none of them leads to what
@@ -264,7 +259,7 @@ _READ = {
 }
 
 
-_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "depth", "up_to")  # the fields with bars
+_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "depth", "up_to", "stakes")  # the fields with bars
 #: Bars the tree names once.
 LINES = (
     "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "top_levels",
@@ -275,8 +270,8 @@ LINES = (
 def game_bars() -> dict[str, int]:
     """Bars the game has already, by the names the tree writes them with:
     the healer's prices, the magic of the healing and chest spells, a bribe,
-    the levels Lord British stops at, the experience a level takes and a
-    chest's gold, by the spell and by hand."""
+    the levels Lord British stops at, the experience a level takes, a
+    chest's gold, by the spell and by hand, and what a lost game counts for."""
     prices = healer_prices()
     spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM, "appar_unem": Spell.APPAR_UNEM}
     return {
@@ -289,13 +284,14 @@ def game_bars() -> dict[str, int]:
         "exp_a_level": EXP_A_LEVEL,
         "chest_gold_spell": chest_gold_spell(),
         "chest_gold_hand": chest_gold_hand(),
+        "lost_game": risk.lost_game(),
     }
 
 
 def _bars(v: Any, lines: dict[str, int]) -> Any:
     """A test, or a list of asks, with each bar written with a line's name
     made that number; or what a way brings, by need."""
-    if isinstance(v, str):  # a need's piece, a way's near or depth
+    if isinstance(v, str):  # a need's piece, a way's near, depth or stakes
         return lines.get(v, v)
     if isinstance(v, dict):
         return {need: lines.get(x, x) for need, x in v.items()}
