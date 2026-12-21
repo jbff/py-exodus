@@ -51,6 +51,7 @@ class Costs:
     gates: dict[int, tuple[int, int, bool]]  # map -> (x, y, by sea)
     sea: int  # added to a trip to or from a place by sea
     per_level: int  # for each dungeon level, where the way below ground is not known
+    fight_hp: tuple[int, ...]  # by dungeon level, from the top: what a fight there takes from the party, in hit points
 
     def _band(self, level: int) -> int:
         return band(self.uppers, level)
@@ -134,4 +135,5 @@ def load(path: Path | None = None) -> Costs:
         gates={int(m): (g["x"], g["y"], g["sea"]) for m, g in data["gates"].items()},
         sea=data["travel"]["sea"],
         per_level=data["travel"]["level"],
+        fight_hp=tuple(data["travel"]["fight_hp"]),
     )

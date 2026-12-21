@@ -118,6 +118,19 @@ _UNTYPED_ROD_BY_X = ("force", "fire", "snake", "kings")
 ROD_HURT = 50
 #: The food gremlins take from one member (C64 $90DF: the hundreds byte).
 GREMLINS_TAKE = 100
+
+
+def _fight_comes(roll: int, z: int) -> bool:
+    """Whether a turn on an empty square of dungeon level ``z`` (0..7) brings
+    a fight, by the byte rolled: C64 rand(130+L) >= 128, a byte modulo."""
+    return roll % (0x82 + z) >= 128
+
+
+def fight_odds(z: int) -> float:
+    """The chance of that: (2+L)/256."""
+    return sum(_fight_comes(roll, z) for roll in range(256)) / 256
+
+
 #: The way the party faces as it comes in by a dungeon's door.
 ENTRY_FACING = Direction.EAST
 #: The square of the top level the party comes in on (LairWare Enter,
@@ -1422,7 +1435,7 @@ class DungeonState:
             return None
         if self.current_tile != DungeonTile.NOTHING:
             return None
-        if self.rng.randint(0, 255) % (0x82 + self.z) < 128:
+        if not _fight_comes(self.rng.randint(0, 255), self.z):
             return None
         value = min(self.rng.randint(0, 255) % (self.z + 2), 6)  # C64 rand(L+2), a byte modulo
         tile_name = DUNGEON_MONSTERS[value]

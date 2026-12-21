@@ -14,7 +14,10 @@ MIN_SAMPLES = 10
 #: and the healing of its fights. The old autoplay's 100 recorded games, 46,985
 #: squares sailed, had 1.3 fights in 100 squares, which cost the party 40 HP in
 #: all, and shots 22 more.
-TRAVEL = {"sea": 100, "level": 20}
+#: ``fight_hp``: by dungeon level, what a fight there takes from the party in
+#: hit points: 100 fights on each, a party of level 9 at full health
+#: (scripts/fights_below.py, 2026-12-21). At levels 5 to 20 the same within a half.
+TRAVEL = {"sea": 100, "level": 20, "fight_hp": [13, 27, 49, 50, 101, 150, 145, 157]}
 
 #: Plain estimates, in steps, for what the recordings do not say. Searching,
 #: capturing and the rest are not outings the walkthrough makes; a spell, a
@@ -167,7 +170,8 @@ NOTE = (
     "there from the start, so a ship or a moongate. travel: the steps added "
     "for a place by sea and, where the way below ground is not known (on paper, or in "
     "a dungeon not yet seen), for each dungeon level; where it is, the planner counts "
-    "the hands' own way in place of that. from: ap2 marks the hunt "
+    "the hands' own way in place of that, and its fights: fight_hp, by dungeon level, is "
+    "the hit points one takes from the party (scripts/fights_below.py). from: ap2 marks the hunt "
     "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
     "(HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig, ap2 rods and ap2 trials "
     "mark the trips below ground as Autoplay 2.0 makes them (the Marks, "

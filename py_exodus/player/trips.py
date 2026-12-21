@@ -27,7 +27,11 @@ whose way in is not known yet costs nothing: nothing is known against it.
 
 The length is what that same way counts for on the hands' route, one way:
 a turn a key, and what a strange wind adds; not what its traps and
-gremlins add, which have their toll. It is the planner's walk below
+gremlins add, which have their toll. The fights it may expect come to it:
+the game's odds of one for each turn on an empty square of that level, times
+the hit points such a fight takes (the cost table's), at the steps a hit
+point counts for on every route. So a rod near the top beats one in the
+depths as many keys away. It is the planner's walk below
 ground, in the place of a guess by the level. A raid's is not asked for:
 the cost table has the whole visit.
 """
@@ -46,17 +50,21 @@ from py_exodus.hands.field_jobs import shots_on_the_way
 from py_exodus.hands.fire import under_fire
 from py_exodus.hands.levels import DANGERS, Levels
 from py_exodus.hands.order import Order
+from py_exodus.quest import costs
 from py_exodus.quest.book import Book
 from py_exodus.quest.tree import Tree, Way
 from py_exodus.quest.view import Spot
-from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
+from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, fight_odds
 from py_exodus.world.map import DungeonTile
 
 NO_WAY = math.inf
+#: By level, from the top: the hit points a turn on an empty square takes in fights, on the average.
+_FIGHTS = tuple(fight_odds(z) * hp for z, hp in enumerate(costs.load().fight_hp))
 
 
 class Passage(NamedTuple):
     turns: int  # each a key, and what the route counts for the winds on it
+    hurt: float  # the hit points its fights take from the party, on the average
     dangers: frozenset[below.Goal]  # the squares of traps and gremlins on it
 
 
@@ -127,7 +135,13 @@ class Trips:
         return risk.crossing(hps, sight.members[0].disarm, traps, len(tiles) - len(traps), len(sight.members))
 
     def below(self, sight: Sight, spot: Spot | None) -> int | None:
-        """The turns of the way to ``spot`` that are spent below ground: out
+        """What ``way_below`` counts for, in steps: its turns and its fights."""
+        way = self.way_below(sight, spot)
+        return None if way is None else round(way[0] + way[1] * risk.STEPS_A_HIT_POINT)
+
+    def way_below(self, sight: Sight, spot: Spot | None) -> tuple[int, float] | None:
+        """The turns of the way to ``spot`` that are spent below ground, and
+        the hit points its fights take, on the average: out
         of the dungeon the party is in, and into the spot's; or from the one
         to the other in one dungeon. None: neither is in a dungeon, or no
         such way is known."""
@@ -136,17 +150,17 @@ class Trips:
         self._look_from(sight)
         levels, inside = self._chart.levels, sight.place == "dungeon"
         into = levels.holds(spot.map_id)
-        goal, turns = (spot.x, spot.y, spot.z), []
+        goal, ways = (spot.x, spot.y, spot.z), []
         if inside:
             here = spot.map_id == sight.map_id
             found = self._from_here(sight, levels, sight.map_id, Order.depth)
             goals = (goal,) if here else below.way_out(levels, sight.map_id)
-            turns.append(min((found[at].turns for at in goals if at in found), default=None))
+            ways.append(min((found[at] for at in goals if at in found), key=lambda p: p.turns + p.hurt, default=None))
             into = into and not here
         if into:
             found = self._from_the_door(sight, levels.anew(), spot.map_id, Order.depth) or {}
-            turns.append(found[goal].turns if goal in found else None)
-        return None if not turns or None in turns else sum(turns)
+            ways.append(found.get(goal))
+        return None if not ways or None in ways else (sum(p.turns for p in ways), sum(p.hurt for p in ways))
 
     def _look_from(self, sight: Sight) -> None:
         if sight is not self._sight:
@@ -176,17 +190,19 @@ class Trips:
 
 def _crossed(levels: Levels, dungeon: int, start: below.Place, members: tuple[Member, ...], depth: int) -> Crossed:
     """For each square with a way from ``start`` within the top ``depth``
-    levels, what the cheapest way to it takes: its turns, and the squares of
-    traps and gremlins on it."""
-    on: dict[below.Place, Passage] = {start: Passage(0, frozenset())}
+    levels, what the cheapest way to it takes: its turns, its fights, and the
+    squares of traps and gremlins on it."""
+    on: dict[below.Place, Passage] = {start: Passage(0, 0, frozenset())}
     counted = {start: 0}  # with what a danger counts for on the route
     first: Crossed = {}
     for cost, at, came in below.spread(levels, dungeon, start, members, depth):
         if at in came:
             x, y, z, _ = at
             new = at[:3] != came[at][:3] and levels.tile(dungeon, z, x, y) in DANGERS
-            turns, dangers = on[came[at]]
-            on[at] = Passage(turns + 1, dangers | {at[:3]}) if new else Passage(turns + cost - counted[came[at]], dangers)
+            turns, hurt, dangers = on[came[at]]
+            # The fights a turn there brings; none on a square with something on it.
+            hurt += _FIGHTS[z] * (levels.tile(dungeon, z, x, y) == DungeonTile.NOTHING)
+            on[at] = Passage(turns + (1 if new else cost - counted[came[at]]), hurt, dangers | {at[:3]} if new else dangers)
             counted[at] = cost
         first.setdefault(at[:3], on[at])
     return first

@@ -24,10 +24,10 @@ from py_exodus.quest.fill import everything
 from py_exodus.quest.planner import Planner
 from py_exodus.quest.view import Spot, no_trips
 from py_exodus.world.chests import bomb_hits
-from py_exodus.world.dungeon import NO_STEP
+from py_exodus.world.dungeon import NO_STEP, fight_odds
 from py_exodus.world.map import DungeonTile
 from tests.play_driver import PlaySession
-from tests.quest_helpers import PERINIAN_ROD
+from tests.quest_helpers import BRITAIN_GATE, PERINIAN_ROD, YEW_GATE
 from tests.test_hands_below import play  # noqa: F401 (a fixture)
 from tests.test_hands_eyes import DARDIN, PERINIAN, TIME
 from tests.test_hands_eyes import below as underground
@@ -267,10 +267,15 @@ def deep(chart, t, sight, spot, party):
 
 
 def turns(chart, dungeon, way, sight):
-    """What a route counts for, its traps and gremlins as bare floor."""
+    """What a route counts for, its traps and gremlins as bare floor, and
+    with the fights the game's odds bring on its empty squares."""
     stood = {at[:3] for at in way.squares}
     bad = [at for at in stood if chart.levels.tile(dungeon, at[2], *at[:2]) in DANGERS]
-    return way.steps - sum(chart.levels.step_cost(dungeon, z, x, y, sight.members) - 1 for x, y, z in bad)
+    fights, hp = 0.0, costs.load().fight_hp
+    for x, y, z, *_ in way.squares:
+        if chart.levels.tile(dungeon, z, x, y) == DungeonTile.NOTHING:
+            fights += (2 + z) / 256 * hp[z]
+    return fights + way.steps - sum(chart.levels.step_cost(dungeon, z, x, y, sight.members) - 1 for x, y, z in bad)
 
 
 @pytest.mark.parametrize("rod", ["rod:fire", "rod:force", "rod:snake", "rod:kings", "fountain:heal"])
@@ -284,7 +289,7 @@ def test_the_way_below_is_the_hands_own_in_the_place_of_the_flat_charge(play, ch
         way = below.find(chart.levels, spot.map_id, (1, 1, 0, "east"), [tuple(spot[1:])], sight.members)
         p, walk = deep(chart, t, sight, spot, play.party)
         if way:
-            assert walk == p.costs.travel(p._view.at, Spot(spot.map_id, 1, 1)) + turns(chart, spot.map_id, way, sight)
+            assert walk == p.costs.travel(p._view.at, Spot(spot.map_id, 1, 1)) + round(turns(chart, spot.map_id, way, sight))
         else:  # walled in: a guess by the level, and the trip is no way there
             assert walk == p.costs.travel(p._view.at, spot) and Trips(chart, t).toll(sight, "touch_kings", spot) == NO_WAY
 
@@ -306,11 +311,11 @@ def test_from_below_the_way_out_is_counted(play, chart, t):
     out = keys(DARDIN, here, below.way_out(levels, DARDIN))
     assert out > 100
     assert trips.below(sight, DEEP_ROD) == 0
-    assert trips.below(sight, Spot(DARDIN, 13, 13, 2)) == keys(DARDIN, here, [(13, 13, 2)])
-    assert trips.below(sight, Spot(SOSARIA, 44, 20)) == trips.below(sight, everything().spots("grocer")[0]) == out
-    assert trips.below(sight, ROD) == out + keys(PERINIAN, (1, 1, 0, "east"), [tuple(ROD[1:])])
+    assert trips.below(sight, Spot(DARDIN, 13, 13, 2)) == round(keys(DARDIN, here, [(13, 13, 2)]))
+    assert trips.below(sight, Spot(SOSARIA, 44, 20)) == trips.below(sight, everything().spots("grocer")[0]) == round(out)
+    assert trips.below(sight, ROD) == round(out + keys(PERINIAN, (1, 1, 0, "east"), [tuple(ROD[1:])]))
     _, walk = deep(chart, t, sight, door(chart, DARDIN), play.party)
-    assert walk == out
+    assert walk == round(out)
 
 
 def test_no_way_below_is_known_where_there_is_none(play, assets, chart, t):
@@ -320,11 +325,12 @@ def test_no_way_below_is_known_where_there_is_none(play, assets, chart, t):
     assert Trips(Chart.blank(assets), t).below(sight, DEEP_ROD) is None  # discovery: the guess by the level
 
 
-@pytest.mark.parametrize("way, dungeon", [("touch_fire", "MINE"), ("touch_force", "DOOM")])
+@pytest.mark.parametrize("way, dungeon", [("touch_fire", "PERINIAN"), ("touch_force", "DOOM")])
 def test_the_rods_of_the_depths_are_sought_by_the_short_ways(play, chart, t, way, dungeon):
-    """A level-9 party by Britain: Fire in the Mines (45 keys, where the
-    Dungeon of Fire, much nearer, takes 182, and Perinian 55 with a wind
-    that puts the light out), Force in Doom."""
+    """A level-9 party by Britain: Fire in Perinian, 55 keys and nine of its
+    turns on level 8, where the Mines' 45 have 39 there, among the worst
+    fights (30 trips of 30 had the Mark in Perinian, 26 in the Mines), and
+    the Dungeon of Fire, much nearer, takes 182. Force in Doom."""
     for member in play.party.members:
         member.character.level, member.character.max_hp = t.depths_level, max_hp_at(t.depths_level)
         member.hp = member.max_hp
@@ -341,3 +347,20 @@ def test_a_visit_is_not_charged_its_way_twice(play, chart, t):
     at = door(chart, DARDIN)
     p, walk = deep(chart, t, sight, at, play.party)
     assert p._steps(t.ways["raid_short"], at) == p.costs.travel(p._view.at, at) + p.costs.do("raid_short", 1) == walk + 174
+
+
+@pytest.mark.parametrize("at", [(46, 28), (10, 39), YEW_GATE, BRITAIN_GATE])
+def test_the_mark_of_kings_is_fetched_near_the_top(play, chart, t, at):
+    """User, 2026-12-21: a walkthrough goes to Perinian's first level because
+    it is the cheapest, with no limit on the depth. From the west the Mines'
+    shaft to level 8 is fewer keys, but the fights down there are not."""
+    play.party.x, play.party.y = at
+    sight = look(play.sm)
+    p, _ = deep(chart, t, sight, ROD, play.party)
+    chosen = p._nearest(t.ways["touch_kings"], everything().spots("rod:kings"))
+    assert (chosen.map_id, chosen.z) == (PERINIAN, 0)
+
+
+def test_the_odds_of_a_fight_are_the_games(play):
+    """C64 $8DF4: (2+L)/256 a turn on an empty square."""
+    assert [fight_odds(z) for z in range(8)] == [(2 + z) / 256 for z in range(8)]

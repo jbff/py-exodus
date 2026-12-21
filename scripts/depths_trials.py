@@ -129,8 +129,8 @@ def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, di
     outfit(party, rod, t.top_torches if rod.mark == "kings" else t.depths_torches)
     trip, deaths, roll = Trip(seed, rod), ap2_records.Deaths(party, player), dice(seed)
     way = t.ways[f"touch_{rod.mark}"]
-    ways_in = (player.trips.below(look(sm), spot) for spot in book.spots(way.spot))
-    walk = min(turns for turns in ways_in if turns is not None)
+    ways_in = (player.trips.way_below(look(sm), spot) for spot in book.spots(way.spot))
+    walk = min(found[0] for found in ways_in if found is not None)
     slot, had, held = MARK_SLOTS.index(rod.mark), False, sum(m.torches for m in party.members)
     hp, ill, said, fight, last = _hp(party), _ill(party), 0, None, None
     was = ap2_records._party(party)
@@ -197,7 +197,7 @@ def drinks(day: Any, real: str) -> list[int]:
         g = day.game(spot.map_id)
         for m in g.members:
             m.hp, m.torches, m.mp = m.max_hp // 3, 1, m.max_mp
-        walk = Trips(g.chart, tree.load()).below(g.sight(), spot)
+        walk = Trips(g.chart, tree.load()).way_below(g.sight(), spot)[0]
         _, keys = g.run(Order("drink", "hp", spot, 100), real, planner=True)
         beyond.append(len(keys) - walk)
     return beyond
