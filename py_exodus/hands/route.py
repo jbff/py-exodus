@@ -141,8 +141,8 @@ def _ground(chart: Chart, map_id: int, to: Square, craft: Transport, goal: bool)
     if chart.takes_away(map_id, *to):
         if not goal:
             return None
-        if not (0 <= to[0] < SIZE and 0 <= to[1] < SIZE):
-            return 1  # out of the town
+        if not (0 <= to[0] < SIZE and 0 <= to[1] < SIZE) or to in chart.exits(map_id):
+            return 1  # out of the town, or by the way the game's data names
     if not chart.open_to(map_id, *to, craft):
         return None
     return _WARY if chart.ground(map_id, *to).burns else 1
