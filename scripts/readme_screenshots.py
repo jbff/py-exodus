@@ -13,10 +13,12 @@
   rod) and the shrine pictures side by side, 2x: ours, and the C64
   original's tile scenes (``--vignettes c64``) in the C64 tile set.
 - sosaria.png and dungeon.png: frames from a headless Full Autoplay run of
-  the batch party (autoplay/batch.py). sosaria_c64.png and dungeon_c64.png
+  the batch party (autoplay/batch.py) in Discovery mode, which fills the
+  mini-map and the notebook as it goes. sosaria_c64.png and dungeon_c64.png
   are the same moments in the C64 original's look (its tiles, message font
   and wireframe dungeon). At the Sosaria moment, ztats.png, peer.png,
-  card_commands.png, card_wizard.png and roster.png are taken over the
+  card_commands.png, card_wizard.png, roster.png, notebook_quest.png and
+  notebook_log.png are taken over the
   same game. Each is the first frame at or after ``--sosaria-frame`` /
   ``--dungeon-frame`` on that screen; a seed replays the same game, so the
   moments are the same on every run of the same code. The panel is drawn
@@ -110,6 +112,7 @@ def _play(am, seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
     dungeon with each."""
     from py_exodus.autoplay import batch
     from py_exodus.autoplay.controller import AutoPlayController
+    from py_exodus.autoplay.notetaker import NoteTaker
     from py_exodus.screens.overworld import OverworldScreen
     from py_exodus.state_machine import StateMachine
 
@@ -119,6 +122,8 @@ def _play(am, seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
     sm = StateMachine(asset_mgr=am, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
     ctrl = AutoPlayController(enabled=True, step_interval=0.08)
+    ctrl.discovery = True
+    notes = NoteTaker()
     sm.autoplay_enabled = True
     got: dict[str, pygame.Surface] = {}
     frame = 0
@@ -127,6 +132,7 @@ def _play(am, seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
         sm.update(batch.FRAME_DT)
         frame += 1
         screen = sm.current_screen
+        notes.watch_map(screen)  # as the game's own loop does
         shot = _moment(screen, sm)
         if shot in wants and shot not in got and frame >= wants[shot]:
             sm.autoplay_enabled = False  # the panel as a player sees it
@@ -160,9 +166,11 @@ def _shot(render) -> pygame.Surface:
 
 
 def _over_the_map(screen, sm, am) -> dict[str, pygame.Surface]:
-    """Ztats, Peer, the F3/F4 cards and the roster, with this party."""
+    """Ztats, Peer, the F3/F4 cards, the notebook and the roster, with this
+    party."""
     from py_exodus.screens.quickref import QuickRefScreen
     from py_exodus.screens.roster_screen import RosterScreen
+    from py_exodus.ui.notebook import NotebookScreen
 
     out: dict[str, pygame.Surface] = {}
     wizard = next(
@@ -179,6 +187,11 @@ def _over_the_map(screen, sm, am) -> dict[str, pygame.Surface]:
     for card in ("commands", "wizard"):
         ref = QuickRefScreen(card=card, return_screen=screen, manager=sm)
         out[f"card_{card}"] = _shot(ref.render)
+
+    for page, name in ((0, "quest"), (3, "log")):
+        book = NotebookScreen(screen.party, return_screen=screen)
+        book.page = page
+        out[f"notebook_{name}"] = _shot(book.render)
 
     roster = list(screen.party.members) + _extra_adventurers()
     rs = RosterScreen(party=screen.party, roster=roster, asset_mgr=am, manager=None)
@@ -282,8 +295,8 @@ def _book(am, chapter: int | None) -> pygame.Surface:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int, default=25)
-    ap.add_argument("--sosaria-frame", type=int, default=184_500)
-    ap.add_argument("--dungeon-frame", type=int, default=100_500)
+    ap.add_argument("--sosaria-frame", type=int, default=292_484)
+    ap.add_argument("--dungeon-frame", type=int, default=172_862)
     ap.add_argument("--only", help="comma-separated shot names to write (default: all)")
     args = ap.parse_args()
 
@@ -310,6 +323,7 @@ def main() -> None:
     played_names = {
         "sosaria", "sosaria_c64", "dungeon", "dungeon_c64",
         "ztats", "peer", "card_commands", "card_wizard", "roster",
+        "notebook_quest", "notebook_log",
     }
     if only is None or only & played_names:
         played = _play(

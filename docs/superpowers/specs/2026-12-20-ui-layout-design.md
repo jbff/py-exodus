@@ -1,6 +1,6 @@
 # UI layout: messages under the party, mini-map, quest tracker toggle
 
-**Branch:** `ui-layout`, a trial: merged to master only once the user settles on a layout.
+**Status:** merged to master 2026-12-21 for the next release; tweaks go on there. (Tried first on the branch `ui-layout`, now retired.)
 
 **Why:** a first-time player should be able to play without the screen naming
 the quest (Marks, Cards, Exotics) before they have heard of it; and the message
