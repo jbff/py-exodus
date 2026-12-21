@@ -270,7 +270,7 @@ class Planner:
         way = self.tree.ways[plan.way]
         errand.spot = self._at_a_post(way) or plan.spot
         self._aside.pop((way.id, errand.spot, False), None)  # taken up again there: no longer set aside
-        test = self.tree.test_of(ask) if ask.need in self.tree.needs else None
+        test = self.tree.test_of(ask, way) if ask.need in self.tree.needs else None
         errand.amount = test.at_least if test else 0
         errand.steps = self._steps(way, errand.spot, ask)
         errand.out = not plan.needs and not plan.shop
@@ -418,7 +418,7 @@ class Planner:
         else:
             price = sum(a.at_least for a in look.gold)
         brings, outings = self._outings(way, ask)
-        visits, fees = (1, heads(self._view, self.tree.test_of(ask))) if way.each else (outings, 1)
+        visits, fees = (1, heads(self._view, self.tree.test_of(ask, way))) if way.each else (outings, 1)
         # In an emergency the gold in hand is free, and only the fees it pays
         # count, one at least. Each way of a chain counts the same gold as free,
         # which only touches the comparison of costs.
@@ -428,7 +428,7 @@ class Planner:
             return None
         below = path | {way.id}
         plans = []
-        items = [i for i in (self.tree.rested(a, self._view, ask) for a in look.items) if self._unmet(i)]
+        items = [i for i in (self.tree.rested(a, self._view, ask, way) for a in look.items) if self._unmet(i)]
         for lack in look.needs + items:
             plan = self._choose(lack, below, gold, urgent, limit - cost)
             if plan is None and (not lack.may_lack or self._choose(lack, self.tree.alike(way), gold, urgent)):

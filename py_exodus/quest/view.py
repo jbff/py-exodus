@@ -39,8 +39,7 @@ class Spot(NamedTuple):
 
 
 def no_trips(way: str, spot: Spot | None) -> float:
-    """Nothing is known of any trip: none costs anything."""
-    return 0
+    return 0  # nothing is known of any trip: none costs anything
 
 
 @dataclass(frozen=True)
@@ -257,6 +256,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "stranded": lambda v, n: n * stranded(v, n),  # the bar is the food a rest wants
     "no_chest_spell": lambda v, n: n * no_chest_spell(v, n),  # the bar is the food a rest wants
     "too_poor": lambda v, n: int(too_poor(v)),
+    "near_death": lambda v, n: n * any(m.alive and _pct(m.hp, m.max_hp) < n for m in v.members),
     "kitted": lambda v, n: int(v.kitted),
     "sold_out": lambda v, n: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.

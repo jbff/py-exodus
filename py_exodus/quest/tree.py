@@ -26,7 +26,8 @@ LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or 
 #: eat, for one that stays by a town; a party with no way to that food but
 #: the like of the outing goes with what it has. "trip": those and the starving line, to come back over
 #: it, for one into a place, where one turn in four counts. "rest": a rest's
-#: own, the rations its turns eat and the starving line, to end over it.
+#: own, the rations its turns eat and the starving line, to end over it; with
+#: no way to that food the rest is closed: hunger would end it unfinished.
 STEPS, TRIP, REST = "steps", "trip", "rest"
 #: A pack's bar of magic for a cast that heals: that of the heals it is asked for.
 HEALS = "heals"
@@ -47,8 +48,8 @@ class Ask:
     @property
     def may_lack(self) -> bool:
         """The way sets out without it if nothing but its like leads to it:
-        an outing by a town, or a rest, eats what there is."""
-        return self.outing in (STEPS, REST)
+        an outing by a town eats what there is."""
+        return self.outing == STEPS
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,10 @@ class Way:
     # to earn the rest, buys what its gold reaches.
     stock: int | None = None
     each: bool = False  # one outing does, at its price for every member short
+    #: It meets an ask no further than this bar: the healer of a party that
+    #: saves up for its dead serves only the nearly dead, and a party short
+    #: of the food for a whole rest rests till nobody is near death.
+    up_to: int | None = None
     #: What one outing brings of a counted need it yields, where the game says
     #: it, in the place of the cost table's median (a chest's gold).
     brings: dict[str, int] | None = None
@@ -161,18 +166,18 @@ class Tree:
         bar = self.starving + rations_eaten(walk, steps) if ask.outing == TRIP else rations_eaten(walk + steps)
         return replace(ask, at_least=bar)
 
-    def rested(self, ask: Ask, view: View, asked: Ask) -> Ask:
-        """The ask as a way packs it that is ``asked`` for. A rest: the food
+    def rested(self, ask: Ask, view: View, asked: Ask, way: Way) -> Ask:
+        """The ask as ``way`` packs it when it is ``asked`` for. A rest: the food
         of the turns it takes the party to meet that (quest/view
         ``rest_turns``), and the starving line, to end over it. A cast that
         heals: the magic of the heals (quest/view ``heal_magic``)."""
         if ask.outing == HEALS:
-            return replace(ask, at_least=heal_magic(view, self.test_of(asked)))
+            return replace(ask, at_least=heal_magic(view, self.test_of(asked, way)))
         if ask.outing != REST:
             return ask
         # The raw turns on Sosaria, on purpose: rest_length's x4 indoors is
         # only the clock, and the food eaten is the same.
-        turns = rest_turns(view, self.test_of(asked))
+        turns = rest_turns(view, self.test_of(asked, way))
         if turns == math.inf:  # a rest that never meets it is closed by its length
             return ask
         return replace(ask, at_least=self.starving + rations_eaten(int(turns)))
@@ -180,7 +185,9 @@ class Tree:
     def rest_length(self, way: Way, view: View, asked: Ask) -> float:
         """The turns ``way``, a rest, takes for ``asked``: the game's
         (quest/view ``rest_turns``), four times as many in a town, where one
-        turn in four counts; no end of them if it never meets it."""
+        turn in four counts; no end of them if it never meets it. It is
+        the whole rest's for one that stops at "up_to" as well: what it
+        leaves is still to be healed, so it is no cheaper than it is."""
         indoors = Ask(INDOORS) in way.needs
         return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if indoors else 1)
 
@@ -197,19 +204,19 @@ class Tree:
     def alike(self, way: Way) -> frozenset[str]:
         """The ways that do what ``way`` does, itself among them, and every
         way that may go without what it packs: none of them leads to what
-        ``way`` may lack (to hunt for the food to hunt with, or to rest for it)."""
+        ``way`` may lack (to hunt for the food to hunt with)."""
         return frozenset(w.id for w in self.ways.values() if w.does == way.does or any(a.may_lack for a in w.pack))
 
-    def test_of(self, ask: Ask) -> Test | None:
-        """The need's own test, with what the ask says in its place."""
+    def test_of(self, ask: Ask, way: Way | None = None) -> Test | None:
+        """The need's own test, with what the ask says in its place; and no
+        further than ``way`` meets it (``Way.up_to``)."""
         test = self.needs[ask.need].test
         if test is None:
             return None
-        return Test(
-            test.measure,
-            test.at_least if ask.at_least is None else ask.at_least,
-            ask.who or test.who,
-        )
+        bar = test.at_least if ask.at_least is None else ask.at_least
+        if way and way.up_to is not None:
+            bar = min(bar, way.up_to)
+        return Test(test.measure, bar, ask.who or test.who)
 
 
 def load(path: Path | None = None) -> Tree:
@@ -257,7 +264,7 @@ _READ = {
 }
 
 
-_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "depth")  # the fields with bars
+_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "depth", "up_to")  # the fields with bars
 #: Bars the tree names once.
 LINES = (
     "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "top_levels",

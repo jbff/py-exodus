@@ -26,7 +26,7 @@
 | Magic a member regains a turn of aging: two for a Druid, one for the rest | `entities/party.mana_a_tick` | entities/party (age_chars), quest/from_game (`Member.mp_a_turn`), quest/view (`rest_turns`), scripts/quest_costs (what cast_heal waits for). Not quest/sim, which gives every member one (left for round B: it changes the paper game) |
 | The food an outing packs: what its steps eat, and for a trip into a place the starving line too | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.json; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
-| The near-death line | quest_tree.json "near_death" | the tree's bars, scripts/watch_ap2 |
+| The near-death line | quest_tree.json "near_death" | the tree's bars (among them pay_heal_poor's "up_to": the healer of a party that saves for its dead serves only the nearly dead), scripts/watch_ap2 |
 | The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_in_castle) |
 | The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fills of starving and starving_in_castle) |
 | The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, explore_depths) |

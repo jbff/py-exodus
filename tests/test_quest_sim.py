@@ -394,7 +394,9 @@ def test_one_raised_with_no_food_lives_to_be_healed():
     planner was asked: one at 0 HP, whatever the turn. Now nobody is raised
     without a share of the food. The rest packs the food it eats (round 3 of
     Task 8's fixes): the ashes' share first, then what the gold left buys
-    at the nearest grocer, and the walk there comes before the healing."""
+    at the nearest grocer, and the walk there comes before the healing. The
+    gold does not reach the food of a whole rest: it rests till nobody is
+    near death."""
     healer = next(s for s in sim.world().book.spots("healer") if s.map_id == 4)
     lived = 0
     for seed in range(20):
@@ -412,7 +414,7 @@ def test_one_raised_with_no_food_lives_to_be_healed():
         while then.way in ("share_food", "grocer"):
             g._carry_out(then, g.outing(then))
             then = g.planner.now(g.view(), g.book)
-        assert then.way == "rest_heal" and then.spot is None and "keep someone alive" in g.planner.why()
+        assert then.way == "rest_near_death" and then.spot is None and "keep someone alive" in g.planner.why()
         g._carry_out(then, g.outing(then))
         lived += len(g._living()) == 2 and g.party.members[1].hp > 0
     assert lived == 20

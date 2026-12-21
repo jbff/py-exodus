@@ -1,5 +1,6 @@
 """The quest tree file: what it holds, and what the loader refuses."""
 import json
+import math
 from dataclasses import replace
 from pathlib import Path
 
@@ -320,9 +321,21 @@ def test_who_raises_the_dead_has_food_for_them(t):
 def test_the_healer_raises_and_cures_before_he_heals(t):
     heal, poor = t.ways["pay_heal"], t.ways["pay_heal_poor"]
     assert heal.needs == (ALIVE, Ask("shared"), Ask("cured"))
-    # The same, but for a party that cannot pay for a raising.
-    assert poor.needs == (Ask("too_poor"), *heal.needs[1:])
-    assert replace(poor, id=heal.id, label=heal.label, needs=heal.needs) == heal
+    # The same, but for a party that cannot pay for a raising: it saves for
+    # that, and pays only for those near death (the user, 2026-12-20).
+    assert poor.needs == (Ask("too_poor"), Ask("near_death"), *heal.needs[1:]) and poor.up_to == t.near_death
+    assert replace(poor, id=heal.id, label=heal.label, needs=heal.needs, up_to=None) == heal
+    assert t.test_of(Ask("hp", t.fit), poor) == t.test_of(Ask("hp", t.near_death))
+    assert t.test_of(Ask("hp", 10), poor) == t.test_of(Ask("hp", 10)) and t.test_of(Ask("hp"), heal) == t.needs["hp"].test
+
+
+def test_near_death_is_a_living_member_under_the_line(t):
+    """The dead have no HP, and are not near death."""
+    test = t.needs["near_death"].test
+    line = 150 * t.near_death / 100
+    for hp, dead, is_so in ((150, (), False), (math.ceil(line), (), False), (math.ceil(line) - 1, (), True), (150, (1,), False)):
+        v = view(hp=(150, 0 if dead else 150, 150, hp), dead=dead)
+        assert measure(v, test) == is_so != measure(replace(v, members=v.members[3:]), t.needs["not_dying"].test), (hp, dead)
 
 
 def test_too_poor_is_who_can_raise_none_of_the_dead(t):
@@ -551,7 +564,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "too_poor", "stranded", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -906,7 +919,7 @@ def test_the_starving_line_is_written_once(slip):
     assert t.starving == 30 and by_id["starving"].off == Test("food", 30, "living")
     assert Ask("food", 30, "living") in t.ways["rest"].pack and Ask("food", 30, "living") in t.ways["rest_heal"].pack
     for way in ("rest", "rest_heal"):  # and a rest of no turns packs the line
-        assert t.rested(t.ways[way].pack[-1], view(), Ask("hp", 100, "living")) == Ask("food", 30, "living", REST)
+        assert t.rested(t.ways[way].pack[-1], view(), Ask("hp", 100, "living"), t.ways[way]) == Ask("food", 30, "living", REST)
     assert by_id["starving"].fill == Test("food", T.fed, "living")  # only the line moves
 
 
