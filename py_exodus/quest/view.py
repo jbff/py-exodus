@@ -22,6 +22,7 @@ from py_exodus.entities.upkeep import equal_share, kept_for_the_dead, lacking
 
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
+EXOTICS = ("weapon", "armour")  # as special_commands.DIGS has their sites
 #: What the party can notice happening to it (``View.signals``).
 SIGNALS = ("chest", "in_reach", "shut_in", "dark", "at_gate")
 #: The dangers in sight a way may run into (``View.tolls``): the shots on
@@ -66,7 +67,7 @@ class Member:
     can_open: bool = False  # can cast the chest spell, APPAR UNEM, once rested
     mp_a_turn: int = 1  # magic regained a turn of rest (entities/party mana_a_tick)
     marks: frozenset[str] = frozenset()
-    exotics: bool = False
+    exotics: frozenset[str] = frozenset()
     stats_short: int = 0
 
 
@@ -142,7 +143,6 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "alive": lambda m, n: int(m.alive),
     "body": lambda m, n: int(not m.alive and not m.ashes),
     "cured": lambda m, n: int(not m.poisoned),
-    "exotics": lambda m, n: int(m.exotics),
     "armed": lambda m, n: int(m.armed),
     "armoured": lambda m, n: int(m.armoured),
     "purse": lambda m, n: m.gold if m.alive else 0,
@@ -252,10 +252,11 @@ def _prefixed(name: str) -> tuple[str, str] | None:
 
 def _member_value(m: Member, name: str, at_least: int) -> int:
     pre = _prefixed(name)
-    if pre and pre[0] == "mark":
-        if pre[1] not in MARKS:
+    if pre and pre[0] in ("mark", "exotic"):
+        known, has = (MARKS, m.marks) if pre[0] == "mark" else (EXOTICS, m.exotics)
+        if pre[1] not in known:
             raise KeyError(name)
-        return int(pre[1] in m.marks)
+        return int(pre[1] in has)
     return _MEMBER[name](m, at_least)
 
 
@@ -285,7 +286,7 @@ def _party_value(view: View, name: str, at_least: int) -> int | None:
 
 
 def _is_member_measure(name: str) -> bool:
-    return name in _MEMBER or name.startswith("mark:")
+    return name in _MEMBER or name.startswith(("mark:", "exotic:"))
 
 
 def gap(member: Any, test: Test) -> int:

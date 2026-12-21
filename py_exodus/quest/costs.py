@@ -62,7 +62,7 @@ class Costs:
     def outcome(self, key: str, level: int) -> dict[str, int]:
         """What it does to the party, as a median: ``gold``, ``food`` (all
         members) and ``hp`` (all members) changed, ``exp`` a member gains, and of 1000 outings how
-        many left someone newly ``poisoned`` or ``died``; ``healed`` is what
+        many left someone newly ``poisoned`` or ``died``, or a ``ship`` to board; ``healed`` is what
         it brings a party that is there to be healed, in hundredths of a
         member's HP summed over the members. ``fight`` and
         ``explore_dungeon`` carry their own ``exp``: do not add it to that of

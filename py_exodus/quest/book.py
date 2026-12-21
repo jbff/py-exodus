@@ -24,6 +24,8 @@ from __future__ import annotations
 from collections.abc import Collection
 
 from py_exodus.quest.view import Spot
+from py_exodus.quest.view import EXOTICS, Spot
+from py_exodus.special_commands import DIGS
 
 #: Every fact there is to learn (``autoplay.discovery.FACT_NOTES``, which this
 #: package's walled files may not import; a test keeps the two the same).
@@ -37,6 +39,8 @@ FACTS = (
 GROUND = "ground"
 #: The kind of a town's gate on Sosaria.
 TOWN = "town"
+#: Where each Exotic is dug up, by the kind of spot: a square of Sosaria.
+DIG_SITES = {f"dig:{piece}": square for piece, square in zip(EXOTICS, DIGS)}
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint.
 SPOT_KINDS = (
@@ -45,7 +49,7 @@ SPOT_KINDS = (
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
     "shrine:love", "shrine:sol", "shrine:moons", "shrine:death",
-    "dig", "serpent", "whirlpool",
+    *DIG_SITES, "serpent", "whirlpool",
     "untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved",
 )  # fmt: skip
 #: Those where there is still something to find out, each crossed off when
@@ -138,4 +142,7 @@ class Book:
         for ship in d.get("ships", ()):
             book._ships.setdefault(ship[0], []).append(Spot(*ship))
         book.changes = d.get("changes", 0)
+        for page in (book._spots, book._crossed):  # a book from when both sites were one kind, "dig"
+            for spot in page.pop("dig", ()):
+                page.setdefault(next(k for k, at in DIG_SITES.items() if at == (spot.x, spot.y)), []).append(spot)
         return book

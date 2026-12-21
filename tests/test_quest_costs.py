@@ -54,7 +54,7 @@ def test_every_cost_key_in_the_tree_has_a_row_for_every_band(table):
             else:
                 assert table.do(key, level) > 0, (key, level)
             out = table.outcome(key, level)
-            assert set(out) == {"gold", "food", "hp", "exp", "poisoned", "died", "healed"}, (key, level)
+            assert set(out) == {"gold", "food", "hp", "exp", "poisoned", "died", "healed", "ship"}, (key, level)
 
 
 def test_the_bands_are_1_4_5_9_10_17_18_25(table):

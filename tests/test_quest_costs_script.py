@@ -306,6 +306,23 @@ def test_the_trips_below_ground_are_autoplay_2s_own():
     assert data["outcome"]["fountain"]["5-9"]["healed"] == script.HEALED["fountain"][1]
 
 
+def test_the_ships_a_hunt_brings_are_autoplay_2s_own_count():
+    """scripts/costs_ships.py is their one home: the file has its column,
+    measured in band 1-4 and a guess past it. In the turns of the count the
+    hunts bring as many as the count found."""
+    home = script.costs_ships
+    data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
+    assert home.ships(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
+    assert data["ships"] == {
+        "1-4": {"n": 118}, "5-9": {"n": 4, "guess": True}, "10-17": {"n": 0, "guess": True}, "18-25": {"n": 0, "guess": True},
+    }  # fmt: skip
+    for label in script.LABELS:
+        hunts = home.TURNS / data["do"]["hunt"][label]["steps"]
+        assert abs(hunts * data["outcome"]["hunt"][label]["ship"] / 1000 - home.BOARDED) < home.BOARDED / 20
+        others = {key for key, rows in data["outcome"].items() if rows[label]["ship"]} - {"hunt"}
+        assert others == {"capture"}
+
+
 def test_the_rods_of_the_depths_are_not_priced_as_the_rod_of_kings():
     """The recordings measured the trips to them at levels 10-17 alone;
     below that they are a guess, and the exploration of the depths, which

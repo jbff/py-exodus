@@ -19,15 +19,15 @@ from py_exodus.entities.upkeep import (
 )
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
-from py_exodus.quest.book import FACTS, Book
+from py_exodus.quest.book import DIG_SITES, FACTS, Book
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_TIMES, BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, rest_turns, shortfall, unmet
 from py_exodus.world.grounds import circuits
 from tests.quest_helpers import (
-    AMBROSIA_GOLD, BRITAIN_GATE, BRITISH_GATE, DEPTHS_LEVEL, DEPTHS_TORCHES, FED, KEYS, STARVING, TORCHES, YEW_GATE,
-    discovery_book, eaten, everyone, nearest_ground, outcome, play, view,
+    AMBROSIA_GOLD, ARMS, BRITAIN_GATE, BRITISH_GATE, DEPTHS_LEVEL, DEPTHS_TORCHES, FED, KEYS, STARVING, TORCHES, YEW_GATE,
+    capturing, discovery_book, eaten, everyone, nearest_ground, outcome, play, view,
 )
 
 #: PERINIAN has rods of Kings on its first level; FIRE a rod of Fire, and a
@@ -76,7 +76,12 @@ def grown(level=DEPTHS_LEVEL, marks=("kings",), **kw):
 def seafarer(**kw):
     """Wants only Ambrosia next: the stats."""
     v = grown(level=12, marks=MARKS, ship=True, **kw)
-    return everyone(v, max_hp=1200, hp=1200, exotics=True, stats_short=10)
+    return everyone(v, max_hp=1200, hp=1200, exotics=ARMS, stats_short=10)
+
+
+def short_of_a_ship():
+    """Wants only the Mark of the Snake next, over the sea."""
+    return everyone(grown(marks=("kings", "fire", "force")), max_hp=1200, hp=1200)
 
 
 def poisoned(v):
@@ -100,11 +105,76 @@ def test_a_bare_party_buys_gear_then_hunts(p, full):
 
 
 def test_the_tree_picks_the_need_not_the_cost(p, full):
-    """A dig a few steps away, with a ship, is no reason to dig at level 1."""
+    """A dig a few steps away, with a ship, is no reason to dig before the
+    party is armed."""
     v = view(gold=600, ship=True, at=Spot(0, 33, 4))
     v, taken = play(p, v, full, 8)
-    assert "dig" not in taken
-    assert taken == ["buy_weapons", "buy_armour"] + ["hunt", "see_lord_british"] * 3
+    assert taken == ["buy_weapons", "buy_armour", "dig_weapon", "dig_armour"] + ["hunt", "see_lord_british"] * 2
+
+
+@pytest.mark.parametrize("level, marks", ((1, ()), (MARK_LEVEL, ()), (DEPTHS_LEVEL, ("kings",))))
+def test_it_digs_as_soon_as_it_has_a_ship_and_looks_for_none(p, full, level, marks):
+    """The user, 2026-12-21. With a ship both digs come before the levels
+    and every Mark; with none it goes on as if there were none to do. A ship
+    a hunt brings is noticed when the hunt is over."""
+    v = grown(level, marks=marks)
+    _, taken = play(p, replace(v, ship=True), full, 2)
+    assert taken == ["dig_weapon", "dig_armour"]
+    p.errands.clear()
+    _, had = play(p, everyone(v, exotics=ARMS), full, 4)  # as with nothing to dig for
+    p.errands.clear()
+    _, without = play(p, v, full, 4)
+    assert without == had and "ship" not in {e.need for e in p.errands}
+    p.errands.clear()
+    while (e := p.now(v, full)).way != "hunt":
+        v = outcome(e, v, p.tree, p.costs)
+        p.over("done", v, full, 100)
+    v = replace(v, ship=True)
+    assert p.now(v, full) is e  # what is out is finished
+    p.over("done", v, full, 100)
+    assert (p.now(v, full).way, len(p.errands)) == ("dig_weapon", 1)
+
+
+def test_the_last_marks_ship_is_hunted_for(p, full):
+    """The Snake's island takes a ship: the party hunts, at the price of as
+    many hunts as a ship takes, and goes when it has one, by way of the digs."""
+    v = grown(marks=("kings", "fire", "force"))
+    e = p.now(v, full)
+    assert (e.way, e.need, p.errands[0].way) == ("hunt", "ship", "touch_snake")
+    plan = p._choose(Ask("ship"), frozenset(), 0, None)
+    a_thousand = p.costs.outcome("hunt", DEPTHS_LEVEL)["ship"]
+    assert plan.cost == math.ceil(1000 / a_thousand) * p._steps(p.tree.ways["hunt"], plan.spot)
+    v = replace(v, ship=True)
+    p.over("done", v, full, 100)
+    _, taken = play(p, v, full, 3)
+    assert taken == ["dig_weapon", "dig_armour", "touch_snake"]
+
+
+def test_with_all_else_done_it_hunts_on_till_there_is_a_ship_to_dig_with(p, full):
+    v = replace(grown(TOP_LEVEL, marks=MARKS, hp=(150,) * 4), cards=frozenset(CARDS))
+    assert play(p, v, full, 5, after=lambda v: everyone(v, ready_to_rise=False))[1] == ["hunt"] * 5
+    p.errands.clear()
+    assert p.now(replace(v, ship=True), full).way == "dig_weapon"
+
+
+def test_a_ship_without_the_clues_is_a_reason_to_ask(p, full):
+    """Discovery: no dig until the party has heard where and how."""
+    book = Book.from_dict(full.to_dict())
+    book.facts -= {"dig"}
+    book.add("untalked", full.spots("town")[1])
+    p.now(grown(ship=True), book)
+    assert (p.errands[0].way, p.errands[1].need) == ("dig_weapon", "learn")
+    p.errands.clear()
+    p.now(grown(), book)
+    assert p.errands[0].way == "touch_fire"  # and with no ship it does not even ask
+
+
+def test_a_dig_site_not_passed_by_leaves_the_other_open(p, full):
+    """A dig that failed is set aside; the party goes to the other isle."""
+    v = grown(ship=True)
+    assert p.now(v, full).way == "dig_weapon"
+    p.over("failed", v, full, 10)
+    assert p.now(v, full).way == "dig_armour"
 
 
 def test_a_near_fountain_beats_the_healer(p, t, c):
@@ -123,7 +193,7 @@ def test_a_near_fountain_beats_the_healer(p, t, c):
         return e
 
     hurt = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, gold=1000, at=Spot(FIRE, 13, 5, 1))
-    hurt = replace(everyone(hurt, exotics=True), cards=frozenset(CARDS))
+    hurt = replace(everyone(hurt, exotics=ARMS), cards=frozenset(CARDS))
     near, far = Spot(FIRE, 8, 10, 1), Spot(FIRE, 1, 1, 4)
     assert (choice(near).way, choice(near).spot) == ("fountain", near)  # 10 steps
     assert choice().way in ("rest", "pay_heal")  # none known
@@ -163,7 +233,7 @@ def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
 
 def test_a_death_closes_dungeon_and_sea(p, t, full):
     closed = {w.id for w in t.ways.values() if Ask("alive") in w.pack}
-    assert {"raid", "dig", "touch_kings", "ambrosia_cards", "ambrosia_stats"} <= closed
+    assert {"raid", "dig_weapon", "dig_armour", "touch_kings", "ambrosia_cards", "ambrosia_stats"} <= closed
     v = replace(grown(dead=(0,), ship=True), at=Spot(0, 56, 7))
     _, taken = play(p, v, full, 50, after=lambda v: replace(v, gold=0))
     assert len(taken) == 50 and set(taken) == {"hunt"}
@@ -207,7 +277,7 @@ def test_three_things_are_bought_one_after_another(t, c, full):
     p = Planner(t, c)
     v = grown(marks=("kings", "force", "snake"), torches=0, keys=0, food=(87, 87, 87, 88), gold=DEPTHS_TORCHES * PIECE["torch"] + 51 + KEYS * PIECE["key"])
     # In the guild's town: what it eats on the way to a grocer depends on where it stands.
-    v = replace(everyone(v, exotics=True), cards=frozenset(CARDS), at=full.spots("guild")[0])
+    v = replace(everyone(v, exotics=ARMS), cards=frozenset(CARDS), at=full.spots("guild")[0])
     extra = grocers_extra(p, v, full)  # the food it uses up till it has bought is paid for too
     v = replace(v, gold=v.gold + extra)
     short = play(Planner(t, c), replace(v, gold=v.gold - 1), full, 1)[1]
@@ -291,7 +361,7 @@ def test_a_way_to_gold_must_bring_more_than_it_spends(t, c, full, earned, way):
 def test_experience_is_counted_in_outings_too(t, c, full):
     """A level's worth is 100. At level 12 that is 3 raids (48 each) or 8
     hunts (13 each)."""
-    v = everyone(grown(level=12, marks=MARKS), exotics=True, max_hp=1200, hp=1200)
+    v = everyone(grown(level=12, marks=MARKS), exotics=ARMS, max_hp=1200, hp=1200)
     v = replace(v, cards=frozenset(CARDS))
     p = Planner(t, costing(c, raid=2000, hunt=100))
     assert p.now(v, full).way == "hunt" and p.errands[-1].need == "experience"
@@ -343,7 +413,7 @@ def test_a_rough_walkthrough_is_won_with_raids(t, c, full, stats_short, trips, f
     Card left to make a trip for."""
     taken = rough_walkthrough(t, c, full, stats_short)
     assert taken[-1] == "enter_castle"
-    assert {"raid", "raid_short"} & set(taken) and {"touch_kings", "dig", "set_out"} <= set(taken)
+    assert {"raid", "raid_short"} & set(taken) and {"touch_kings", "dig_weapon", "dig_armour", "set_out"} <= set(taken)
     assert (taken.count("ambrosia_stats"), taken.count("ambrosia_cards")) == (trips, for_cards)
 
 
@@ -416,8 +486,9 @@ def searching(level=10):
     """A discovery party on the way to the Exotics, hunting for the gold to
     buy a line with. Its notebook has no dig site."""
     book = fill.everything()
-    for s in book.spots("dig"):
-        book.cross_off("dig", s)
+    for kind in DIG_SITES:
+        for s in book.spots(kind):
+            book.cross_off(kind, s)
     return replace(grown(level, ship=True), at=Spot(0, *BRITAIN_GATE)), book
 
 
@@ -427,7 +498,7 @@ def test_a_need_earlier_in_the_quest_is_seen_when_an_errand_ends(t, c):
     v, book = searching()
     p = Planner(t, c)
     e = p.now(v, book)
-    assert p.errands[0].need == "exotics" and len(p.errands) > 1 and e.out
+    assert p.errands[0].need == "exotic:weapon" and len(p.errands) > 1 and e.out
     assert p.now(ready(v), book) is e  # what is out is finished
     p.over("done", ready(v), book, 50)
     e = p.now(ready(v), book)
@@ -575,7 +646,7 @@ def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
         book.cross_off("pub", s)
     p = Planner(t, c)
     v = replace(v, at=Spot(0, *BRITISH_GATE), ship=True)
-    v = everyone(v, exotics=True, max_hp=2500, hp=2500)
+    v = everyone(v, exotics=ARMS, max_hp=2500, hp=2500)
     assert p.now(v, book) and ways(p)[1] in ("raid", "raid_short") and "hunt" not in ways(p)
 
 
@@ -962,7 +1033,7 @@ def hurt_by_a_fountain(hurt=4):
     """On the way to the Mark of Fire, four steps from a fountain; ``hurt``
     of them at 90 HP. One hurt: a healer's visit is one fee (each head pays)."""
     v = grown(marks=("kings", "force", "snake"), hp=(90,) * hurt + (150,) * (4 - hurt), at=Spot(FIRE, 13, 9, 1))
-    return replace(everyone(v, exotics=True), cards=frozenset(CARDS))
+    return replace(everyone(v, exotics=ARMS), cards=frozenset(CARDS))
 
 
 def test_a_failed_way_is_set_aside_until_something_changes(t, c):
@@ -1011,23 +1082,22 @@ def test_a_long_errand_is_set_aside_two_thousand_steps(p, full):
 )
 def test_a_place_far_off_is_set_aside_the_longer(p, full, at, walk, rest):
     """Ten times the errand's estimate, the walk there included. A dig itself
-    takes 4 steps. One isle is known."""
-    isle, other = Spot(0, 19, 44), Spot(0, 33, 3)
-    full.cross_off("dig", other)
-    v = grown(ship=True, at=at)
+    takes 4 steps. The weapons are had."""
+    isle = Spot(0, 19, 44)
+    v = everyone(grown(ship=True, at=at), exotics=frozenset({"weapon"}))
     e = p.now(v, full)
-    assert (e.way, e.spot, p.costs.travel(at, isle)) == ("dig", isle, walk)
+    assert (e.way, e.spot, p.costs.travel(at, isle)) == ("dig_armour", isle, walk)
     p.over("failed", v, full, 0)
     p.tick(rest - 1)
-    assert p.now(v, full).way != "dig"
+    assert p.now(v, full).way != "dig_armour"
     p.errands.clear()
     p.tick(1)
-    assert p.now(v, full).way == "dig"
+    assert p.now(v, full).way == "dig_armour"
 
 
-def test_an_errand_that_failed_again_is_set_aside_again(p, full):
+def test_an_errand_that_failed_again_is_set_aside_again(t, c, full):
     """It had set out elsewhere, and failed where it once failed before."""
-    here = everyone(grown(level=DEPTHS_LEVEL), max_hp=1200, hp=1200)
+    p, here = Planner(capturing(t), c), short_of_a_ship()
     there = replace(here, at=Spot(0, 30, 20))
     assert p.now(here, full).way == "capture"
     p.over("failed", here, full, 10)
@@ -1133,9 +1203,9 @@ def test_nothing_is_over_before_it_is_begun(p, full):
     assert p.to_dict()["clock"] == 0
 
 
-def test_a_way_with_no_place_is_set_aside_where_the_party_stood(p, t, full):
+def test_a_way_with_no_place_is_set_aside_where_the_party_stood(t, c, full):
     """Ships are captured anywhere."""
-    v = everyone(grown(level=DEPTHS_LEVEL), max_hp=1200, hp=1200)
+    p, v = Planner(capturing(t), c), short_of_a_ship()
     assert p.now(v, full).way == "capture"
     p.over("failed", v, full, 10)
     assert p.now(v, full).way != "capture"
@@ -1143,15 +1213,15 @@ def test_a_way_with_no_place_is_set_aside_where_the_party_stood(p, t, full):
     assert p.now(replace(v, at=Spot(0, 30, 20)), full).way == "capture"
 
 
-def test_a_closed_way_does_not_shut_what_waited_for_it(p, full):
-    """No ship to be had here, so no dig; but the isles did nothing wrong,
-    and a little farther on both are asked for again."""
-    v = grown(gold=5000, at=Spot(0, 20, 20))
+def test_a_closed_way_does_not_shut_what_waited_for_it(t, c, full):
+    """No ship to be had here, so no rod of the Snake; but its island did
+    nothing wrong, and a little farther on both are asked for again."""
+    p, v = Planner(capturing(t), c), replace(short_of_a_ship(), gold=5000)
     for step in range(12):
         v = replace(v, at=Spot(0, 20 + 3 * step, 20))
-        assert p.now(v, full).way == "capture" and ways(p)[0] == "dig", step
+        assert p.now(v, full).way == "capture" and ways(p)[0] == "touch_snake", step
         p.over("failed", v, full, 20)
-        assert "dig" not in (p.now(v, full).way, *ways(p))  # not on this square
+        assert "touch_snake" not in (p.now(v, full).way, *ways(p))  # not on this square
         p.errands.clear()
 
 
@@ -1194,11 +1264,11 @@ def test_a_waiting_way_that_closed_is_not_offered_again_on_the_spot(t, c, full, 
     assert ways(p) == ["touch_fire", "rest_heal", first]
 
 
-def test_gates_come_before_the_shopping(p, full):
+def test_gates_come_before_the_shopping(t, c, full):
     """The ship before the food for the voyage, though food is short too."""
-    v = replace(grown(level=5), members=everyone(grown(level=5), food=90).members)
-    p.now(v, full)
-    assert ways(p) == ["dig", "capture"]
+    p = Planner(capturing(t), c)
+    p.now(everyone(short_of_a_ship(), food=90), full)
+    assert ways(p) == ["touch_snake", "capture"]
 
 
 def test_an_errand_keeps_the_place_it_was_given(p, full):
@@ -2336,10 +2406,12 @@ def test_a_failure_takes_a_step_at_least(p, full):
 
 @pytest.mark.parametrize("at", (Spot(0, 33, 3), Spot(AMBROSIA, 32, 32)))
 @pytest.mark.parametrize("ashes", (True, False))
-def test_a_party_cut_off_with_someone_dead_gets_to_a_healer(p, full, at, ashes):
+def test_a_party_cut_off_with_someone_dead_gets_to_a_healer(t, c, full, at, ashes):
     """No ship and no gold, on an isle or in Ambrosia: it earns the gold on
     the spot and captures a ship, and only the ship for the healer. It hunted
-    by the same town for ever, where it could not get to."""
+    by the same town for ever, where it could not get to. (With captures
+    opened: until stage 6 they are closed.)"""
+    p = Planner(capturing(t), c)
     v = everyone(view(levels=(DEPTHS_LEVEL,) * 4, dead=(0,), at=at), armed=True, armoured=True, marks=frozenset(("kings",)))
     v = replace(v, members=(replace(v.members[0], ashes=ashes), *v.members[1:]))
     done = []
@@ -2366,7 +2438,7 @@ THRONE = Spot(2, 32, 62)
 def at_the_end(p, full, **kw):
     """Inside the last castle, on the errand to end it all."""
     v = grown(level=25, marks=MARKS, ship=True, at=THRONE, torches=5, gold=3000)
-    v = everyone(v, exotics=True, hp=2550, max_hp=2550)
+    v = everyone(v, exotics=ARMS, hp=2550, max_hp=2550)
     v = replace(v, cards=frozenset(CARDS), done=frozenset(("at_castle",)))
     e = p.now(v, full)
     assert (e.way, e.out) == ("enter_castle", True)

@@ -14,7 +14,8 @@ from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices, piece_prices
 from py_exodus.quest import fill, sim, tree
 from py_exodus.constants import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
-from py_exodus.quest.view import CARDS, Spot, share_would_bring
+from py_exodus.quest.book import DIG_SITES
+from py_exodus.quest.view import CARDS, EXOTICS, Spot, share_would_bring
 from py_exodus.screens.overworld import AMBROSIA_LANDING
 from tests.quest_helpers import BRITISH_GATE, KEYS, TORCHES
 
@@ -235,7 +236,35 @@ def test_a_trip_for_stats_brings_the_cards_of_the_shrines_it_visits():
 
 def test_an_outing_by_sea_fails_without_a_ship():
     g = sim.Game(0, False)
-    assert finish(g.outing(errand("dig", "exotics", Spot(SOSARIA, 33, 3))), g) == "failed"
+    assert finish(g.outing(errand("dig_weapon", "exotic:weapon", Spot(SOSARIA, 33, 3))), g) == "failed"
+
+
+def test_each_isle_has_its_own_exotic(monkeypatch):
+    """All the living dig there; the ship is still theirs."""
+    monkeypatch.setattr(sim.Game, "_fails", lambda self, what: False)
+    g, had = sim.Game(0, False), set()
+    g.ship = True
+    for piece in EXOTICS:
+        isle, = g.book.spots(f"dig:{piece}")
+        assert finish(g.outing(errand(f"dig_{piece}", f"exotic:{piece}", isle)), g) == "done"
+        had.add(piece)
+        assert {m.exotics for m in g.view().members} == {frozenset(had)}
+    assert g.view().ship
+
+
+def test_a_ship_comes_from_a_hunt_as_often_as_the_table_says():
+    """And from nothing else: the paper game captures none."""
+    ground = sim.world().book.spots("ground")[0]
+    hunts, came = 3000, 0
+    g = sim.Game(0, False)
+    for _ in range(hunts):
+        for m in g.party.members:
+            m.hp, m.food, m.status, m.exp = m.max_hp, 200, Status.GOOD, 0
+        g.at, g.ship = ground, False
+        finish(g.outing(errand("hunt", "ship", ground)), g)
+        came += g.ship
+    assert abs(came - hunts * g.costs.outcome("hunt", 1)["ship"] / 1000) < 20  # 45, and three times its spread
+    assert not hasattr(sim.Game, "_capture")
 
 
 def test_nobody_is_raised_from_ashes_for_the_price_of_the_dead():
@@ -560,9 +589,9 @@ def test_there_is_an_end_to_finding_out():
     g, full = sim.Game(3, True), fill.everything()
     explored(g, "explore", "unseen")
     book = explored(g, "explore_sea", "unseen_sea")
-    assert not book.spots("dig")  # two isles seen, and nothing known of digging
+    assert not any(map(book.spots, DIG_SITES))  # two isles seen, and nothing known of digging
     g._learn(("dig_isles",))
-    for kind in ("town", "dungeon", "dig", "whirlpool", "castle", "serpent"):
+    for kind in ("town", "dungeon", *DIG_SITES, "whirlpool", "castle", "serpent"):
         assert set(book.spots(kind)) == set(full.spots(kind)), kind
     explored(g, "explore_dungeon", "unexplored")
     explored(g, "explore_depths", "undelved")
@@ -804,7 +833,7 @@ def test_nobody_out_of_reach_is_listened_to():
 def test_the_places_to_be_found_are_the_walkthroughs():
     full = fill.everything()
     places = {(kind, spot) for kind, spot in sim.world().places}
-    for kind in ("town", "dungeon", "dig", "whirlpool", "castle", "dawn", "serpent"):
+    for kind in ("town", "dungeon", *DIG_SITES, "whirlpool", "castle", "dawn", "serpent"):
         assert {s for k, s in places if k == kind} == set(full.spots(kind)), kind
 
 

@@ -12,6 +12,9 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
 * on the road the party earns half the experience exploring brings, and eats
   at its rate, as a key is not always a turn; so it does on errands whose food
   nobody recorded. A rest's keys are all turns, and it eats what turns eat;
+* a ship comes from a hunt, as often as the cost table has it, and is never
+  lost again (in 48 real games the whirlpool took 10 frigates of 122);
+* an isle where one digs is known at sight for the Exotic it holds;
 * Dawn's wizard is paid half to all of the gold the way packs, as far as
   the purse goes;
 * each risky outing leaves the magic, once, at any figure from none to what it
@@ -52,7 +55,7 @@ from py_exodus.entities.party import (
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
 from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
 from py_exodus.quest import costs, fill, tree
-from py_exodus.quest.book import SPOT_KINDS, Book
+from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, Book
 from py_exodus.quest.from_game import better, equip, holders, ranked, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
@@ -165,7 +168,7 @@ def world() -> World:
         for mid in DUNGEONS
         for z, text in enumerate(load_map(mid, assets).level_texts)
     }
-    found = ("town", "dungeon", "dig", "whirlpool", "castle", "serpent", "dawn")
+    found = ("town", "dungeon", *DIG_SITES, "whirlpool", "castle", "serpent", "dawn")
     places = tuple((kind, s) for kind in found for s in book.spots(kind))
     gates = {(x, y): mid for mid, (x, y, _sea) in costs.load().gates.items()}
     return World(book, people, lines, writing, places, gates, frozenset(behind))
@@ -214,11 +217,9 @@ def points_given(short: list[int], points: int) -> list[int]:
 def hidden(region: Spot, by_sea: bool) -> list[tuple[str, Spot]]:
     """What there is to find in that part of Sosaria, on foot or by ship (the
     two reached by moongate are seen from a ship)."""
-    isles = (*world().book.spots("dig"), *world().book.spots("serpent"))
-
     def sea(spot: Spot) -> bool:
         mid = world().maps.get((spot.x, spot.y))
-        return spot in isles or mid in _by_sea()
+        return spot in _isles() or mid in _by_sea()
 
     # The whirlpool is at sea and seen from the shore.
     return [
@@ -271,6 +272,12 @@ def _by_sea() -> frozenset[int]:
 
 
 @cache
+def _isles() -> tuple[Spot, ...]:
+    """The squares of Sosaria reached by ship only: the digs and the serpent."""
+    return tuple(spot for kind in (*DIG_SITES, "serpent") for spot in world().book.spots(kind))
+
+
+@cache
 def _sosaria() -> Any:
     return load_map(SOSARIA, AssetManager())
 
@@ -287,7 +294,7 @@ def _name(spot: Spot | None) -> str:
     mid = world().maps.get((spot.x, spot.y), SOSARIA) if spot.map_id == SOSARIA else spot.map_id
     if mid == AMBROSIA:
         return "the whirlpool"
-    if mid == SOSARIA and spot in world().book.spots("dig"):
+    if mid == SOSARIA and (spot.x, spot.y) in DIG_SITES.values():
         return f"the isle at {spot.x},{spot.y}"
     if mid == SOSARIA:
         return f"about {spot.x},{spot.y}"
@@ -298,7 +305,7 @@ def _name(spot: Spot | None) -> str:
 def _thing(kind: str, spot: Spot) -> str:
     """A find, in words."""
     head, _, tail = kind.partition(":")
-    if kind in ("town", "dungeon", "castle", "dawn", "whirlpool", "dig"):
+    if kind in ("town", "dungeon", "castle", "dawn", "whirlpool", *DIG_SITES):
         return _name(spot)
     if kind in ("lord_british", "unasked"):
         return "Lord British"
@@ -345,7 +352,7 @@ class Game:
         self._last = False  # the errand's last stretch: what is left takes no time
         self._through: set[int] = set()  # towns whose locked doors it has been through
         self._drips: dict[tuple, float] = defaultdict(float)
-        self._isles: list[Spot] = []  # seen, with no clue yet what they are for
+        self._isles: list[tuple[str, Spot]] = []  # digs seen, with no clue yet what they are for
         if discovering:
             castle, britain = world().book.spots("town")[:2]
             for spot in (castle, britain):
@@ -486,8 +493,7 @@ class Game:
     def _passable(self, spot: Spot) -> bool:
         """Whether the party has what it takes to get there at all."""
         mid = world().maps.get((spot.x, spot.y)) if spot.map_id == SOSARIA else spot.map_id
-        isles = (*world().book.spots("dig"), *world().book.spots("serpent"))
-        return self.ship or not (mid in _by_sea() - set(BY_GATE) or spot in isles)
+        return self.ship or not (mid in _by_sea() - set(BY_GATE) or spot in _isles())
 
     def _walk(self, goal: Spot) -> Iterator[int]:
         """Go to ``goal``, by the gates; it returns whether it got there."""
@@ -554,13 +560,13 @@ class Game:
                     self._found("dawn", world().book.spots("dawn")[0])
                 if fact == "dig_isles":
                     for isle in self._isles:
-                        self._found("dig", isle)
+                        self._found(*isle)
 
     def _found(self, kind: str, spot: Spot) -> None:
-        if kind == "dig" and not self.book.knows("dig_isles"):
+        if kind in DIG_SITES and not self.book.knows("dig_isles"):
             # An isle like any other, until a clue says what it is for.
-            if spot not in self._isles:
-                self._isles.append(spot)
+            if (kind, spot) not in self._isles:
+                self._isles.append((kind, spot))
             return
         if self.book.add(kind, spot):
             self._news += 1
@@ -626,7 +632,13 @@ class Game:
         return self._chance(self.paper["fails"][what])
 
     def _hunt(self, e: Errand) -> Iterator[int]:
+        """The fight may be with a pirate, whose frigate is left (the cost
+        table's ``ship``): there is no other way to a ship here."""
+        pirate = self._chance(self.costs.outcome("hunt", self._level())["ship"])
         yield from self._work("hunt")
+        if pirate and not self.ship:
+            self.ship = True
+            self.notes.append("a pirate left a ship")
         return True
 
     def _raid(self, e: Errand) -> Iterator[int]:
@@ -903,11 +915,6 @@ class Game:
         self.at = Spot(SOSARIA, *self.costs.gate(self.at))
         return True
 
-    def _capture(self, e: Errand) -> Iterator[int]:
-        yield from self._work("capture")
-        self.ship = not self._fails("capture")
-        return self.ship
-
     def _dig(self, e: Errand) -> Iterator[int]:
         yield from self._work("dig")
         if self._fails("dig"):
@@ -915,8 +922,6 @@ class Game:
         gmap = _sosaria()
         for m in self._living():
             do_dig(self.party, m, self.at.x, self.at.y, gmap)
-        if all(not m.is_disabled() for m in self.party.members):
-            self.book.cross_off("dig", self.at)
         return True
 
     # --- Ambrosia ---

@@ -58,9 +58,10 @@ def test_the_quest_goes_in_this_order(t):
         Ask("armoured"),
         Ask("outfitted:weapons"),
         Ask("outfitted:armour"),
+        Ask("exotic:weapon"),
+        Ask("exotic:armour"),
         Ask("level", MARK_LEVEL, "all_but_one"),
         Ask("mark:kings"),
-        Ask("exotics"),
         Ask("mark:fire"),
         Ask("mark:force"),
         Ask("mark:snake"),
@@ -106,7 +107,8 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
         ("touch_snake", BY_SEA),
-        ("dig", (("exotics", "dig", "dig_isles"), (Ask("mark:kings"), Ask("ship")), (ALIVE, Ask("food")))),
+        ("dig_weapon", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
+        ("dig_armour", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", FOR_STATS),
         ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
@@ -120,7 +122,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
         ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
-        ("explore_depths", ((), DEEP[1][1:], DEEP[2])),
+        ("explore_depths", ((), *DEEP[1:])),
     ],
 )
 def test_the_gates(t, way, gates):
@@ -198,7 +200,7 @@ def test_whoever_can_cure_can_heal_for_less():
 
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
     for w in (
-        "raid", "raid_short", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig", "ambrosia_cards",
+        "raid", "raid_short", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig_weapon", "dig_armour", "ambrosia_cards",
         "ambrosia_stats", "explore_dungeon", "explore_depths", "explore_sea", "set_out", "capture", "dawn_wizard",
     ):
         assert ALIVE in t.ways[w].pack, w
@@ -328,7 +330,7 @@ def test_the_fountains_must_be_near_and_want_a_light(t):
         gates = (t.fountain_near, (Ask("dungeon_open"), *fed, Ask("torch")), ())
         assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == gates
     assert t.needs["torch"].ways == ()  # no way to one: the way is closed without
-    assert [w.id for w in t.ways.values() if w.near is not None] == ["fountain", "cure_fountain"]
+    assert [w.id for w in t.ways.values() if w.near not in (None, tree.NOWHERE)] == ["fountain", "cure_fountain"]
 
 
 def test_a_cast_asks_the_spells_real_cost(t):
@@ -358,7 +360,7 @@ def test_a_price_by_the_piece_names_the_thing_bought(t):
 
 def test_what_is_met_in_pieces_is_counted_as_the_cost_table_does(t):
     assert {n.id: (n.counted, n.piece) for n in t.needs.values() if n.counted} == {
-        "gold": ("gold", 1), "experience": ("exp", 100), "hp": ("healed", 1),
+        "gold": ("gold", 1), "experience": ("exp", 100), "hp": ("healed", 1), "ship": ("ship", 1000),
     }  # fmt: skip
     outcomes = costs.load().outcomes
     for need in t.needs.values():
@@ -523,6 +525,9 @@ def _nothing_to_share(t, v, need):
     return need.id == "shared" and measure(v, need.test)
 
 
+#: What a party with no ship has no way to.
+NO_SHIP = {"exotic:weapon", "exotic:armour", "passage", "at_castle", "win"}
+
 PARTIES = {
     "new": dict(gold=600),
     "one dead, no money": dict(dead=(0,), gold=0),
@@ -534,13 +539,20 @@ PARTIES = {
 @pytest.mark.parametrize("walkthrough", (True, False))
 @pytest.mark.parametrize("party", PARTIES)
 def test_every_need_can_be_reached(t, full, party, walkthrough):
-    """None of these parties has a caster."""
-    v = view(**PARTIES[party])
+    """None of these parties has a caster. Each has a ship; without one the
+    digs are closed, and with them the end, until a hunt brings one: what is
+    left to do is the planner's last resort, which is a hunt."""
+    v = view(**PARTIES[party], ship=True)
     book = full if walkthrough else discovery_book()
+    on_foot = {n.id for n in t.needs.values() if n.ways and not _reach(t, replace(v, ship=False), book, n.id)}
+    assert on_foot >= NO_SHIP and _reach(t, replace(v, ship=False), book, "ship")[0] == "hunt"
     for need in t.needs.values():
+        if need.id == "passage":  # captures are closed
+            assert not _reach(t, v, book, need.id)
+            continue
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell", "ship_at_hand")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -571,7 +583,7 @@ def test_the_poisoned_and_the_starving_do_not_just_rest(t, full, v, walkthrough)
     assert chain and chain[-1] == ("hunt_hurt" if walkthrough else "talk") and len(chain) > 1
     v = everyone(v, hp=60)  # nothing but what keeps it alive is looked for nearer to death
     for need in t.needs.values():
-        if need.ways:
+        if need.ways and need.id not in NO_SHIP:
             assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
 
 
@@ -707,7 +719,7 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=[["tarches", 10]]), "raid.*tarches"),
         (_set("ways", "raid", "yields", value=["glod"]), "raid.*glod"),
         (_set("ways", "raid", "spot", value="dungoen"), "raid.*dungoen"),
-        (_set("ways", "dig", "knows", value=["digg"]), "dig.*digg"),
+        (_set("ways", "dig_weapon", "knows", value=["digg"]), "dig_weapon.*digg"),
         (_set("ways", "raid", "needs", value=[["level", 5, "evryone"]]), "raid.*evryone"),
         (_set("ways", "raid", "needs", value=[["learn", 5]]), "raid.*learn"),
         (_set("ways", "raid", "pakc", value=[]), "raid.*pakc"),
@@ -879,6 +891,15 @@ def test_an_emergencys_own_ways_are_ways_to_its_need(slip):
         slip(_set("emergencies", i, "needs", value=[["nowhere"]]))
     with pytest.raises(ValueError, match="in_last_castle.*in_map"):
         slip(_set("needs", "in_last_castle", "test", value=["in_map:two"]))
+
+
+def test_a_ship_comes_from_a_hunt_and_is_captured_nowhere(t):
+    """The user, 2026-12-21: no errand of its own for a ship; the party goes
+    on hunting. What hangs on a capture is closed in the file itself."""
+    assert t.needs["ship"].ways == ("hunt", "capture") and t.needs["ship_at_hand"].ways == ()
+    assert t.needs["ship"].test == t.needs["ship_at_hand"].test
+    closed = {w.id for w in t.ways.values() if w.near == tree.NOWHERE}
+    assert closed == {"capture", "capture_hurt", "pay_raise_sail", "pay_recall_sail"}
 
 
 def test_with_someone_dead_a_ship_is_for_the_way_to_a_healer_only(t):

@@ -24,7 +24,7 @@ from py_exodus.quest.planner import (
     Planner,
 )
 from py_exodus.quest.view import CARDS, MARKS, Spot, View, measure
-from tests.quest_helpers import AMBROSIA_GOLD, DEPTHS_LEVEL, DEPTHS_TORCHES, KEYS, discovery_book, everyone, nearest_ground, outcome, view
+from tests.quest_helpers import AMBROSIA_GOLD, ARMS, DEPTHS_LEVEL, DEPTHS_TORCHES, KEYS, discovery_book, everyone, nearest_ground, outcome, view
 
 ERRANDS = 200
 FIRE = MAP_NAME_TO_ID["FIRE"]
@@ -138,7 +138,7 @@ def ways(log: list[Turn]) -> list[str]:
 def veteran(level=12, **kw) -> View:
     """Has the Marks and the Exotics; wants the stats next."""
     v = view(levels=(level,) * 4, hp=(1200,) * 4, **{"torches": 30, "keys": 8, **kw})
-    return everyone(v, max_hp=1200, armed=True, armoured=True, marks=frozenset(MARKS), exotics=True, stats_short=10)
+    return everyone(v, max_hp=1200, armed=True, armoured=True, marks=frozenset(MARKS), exotics=ARMS, stats_short=10)
 
 
 def novice(level=DEPTHS_LEVEL, **kw) -> View:
@@ -232,21 +232,20 @@ def test_the_dungeon_door_is_tried_again(p, full, well, dungeons):
 @pytest.mark.parametrize("gold, food", ((0, 60), (0, 150), (300, 60)))
 def test_no_frigate_comes(p, full, well, gold, food):
     """On a spit by Death Gulch, with every Mark and Card: 8,600 steps up and
-    down for a ship, until the party starved. Here it hunts and eats, and is
-    still there to sail when one comes."""
+    down for a ship, until the party starved. Here it hunts and eats, for
+    nothing but a ship, and is still there to sail when one comes."""
     v = replace(veteran(TOP_LEVEL, gold=gold, food=(food,) * 4, at=Spot(0, 51, 57)), cards=frozenset(CARDS))
     v = everyone(v, stats_short=0)
 
     def answer(e, v):
-        return ("failed", v) if e.way == "capture" else well(e, v)
+        result, after = well(e, v)
+        return result, replace(after, ship=False)
 
     log = run(p, v, full, answer)
-    assert set(ways(log)) == {"capture", "hunt", "grocer"}
-    assert ways(log).count("capture") < ERRANDS / 4
-    assert not [n for n in range(1, ERRANDS) if ways(log)[n - 1] == ways(log)[n] == "capture"]
+    assert set(ways(log)) <= {"hunt", "grocer", "share_food"} and ways(log).count("hunt") > ERRANDS / 2
     assert min(m.food for turn in log for m in turn.after.members) > 0
-    v = log[-1].after
-    for _ in range(30):  # now there is one to be had, once the trip is back
+    v = replace(log[-1].after, ship=True)
+    for _ in range(30):  # one has come
         e = p.now(v, full)
         if e.way == "set_out":
             break
@@ -259,7 +258,7 @@ def test_no_frigate_is_no_reason_to_leave_the_rest(p, full):
     """With the Marks still to be had, it goes for those."""
 
     def answer(e, v):
-        return ("failed", v) if e.way == "capture" else ("done", outcome(e, v, p.tree, p.costs))
+        return "done", replace(outcome(e, v, p.tree, p.costs), ship=False)
 
     log = run(p, novice(food=(60,) * 4, at=Spot(0, 51, 57)), full, answer)
     assert {"touch_fire", "touch_force"} <= set(ways(log)) and "touch_snake" not in ways(log)  # over the sea
@@ -272,7 +271,7 @@ def test_healer_and_dig_site(p, full, well, hp):
     """One poisoned survivor with 438 gold took turns, on every step, between
     the healer's ship and the dig site. A curing fountain is nearer, in a
     dungeon 13 steps off, but that is no place for one alone."""
-    v = novice(ship=True, dead=(1, 2, 3), hp=(hp,) * 4, food=(150, 0, 0, 0), gold=438, at=full.spots("dig")[1])
+    v = novice(ship=True, dead=(1, 2, 3), hp=(hp,) * 4, food=(150, 0, 0, 0), gold=438, at=full.spots("dig:armour")[0])
     v = replace(v, members=(replace(v.members[0], poisoned=True), *v.members[1:]))
     healers = {p.costs.gate(s) for s in full.spots("healer")}
     first = p.now(v, full)
@@ -299,7 +298,7 @@ def test_healer_and_dig_site(p, full, well, hp):
     for turn in log:
         assert turn.way not in ("fountain", "cure_fountain") or all(m.alive for m in turn.before.members)
     assert all(m.alive for m in log[-1].after.members)
-    assert log[-1].after.members[0].exotics  # and back to the dig in the end
+    assert log[-1].after.members[0].exotics == ARMS  # and back to the dig in the end
 
 
 def test_dawn_without_gold(p, full, well):
@@ -357,7 +356,7 @@ def test_keys_are_in_the_price_of_the_trip(p, full, well):
 def test_no_light(p, full, well, gold):
     """The last torch burns out on the way to the Mark of Fire, and nobody
     can make light. Parties went in and out of the door for good."""
-    v = replace(everyone(novice(), exotics=True), gold=gold)
+    v = replace(everyone(novice(), exotics=ARMS), gold=gold)
     mark = p.now(v, full)
     assert (mark.way, mark.out) == ("touch_fire", True)
     dark = replace(v, torches=0, at=Spot(mark.spot.map_id, 1, 1, 3), signals=frozenset({"dark"}))
@@ -391,7 +390,7 @@ def test_no_light_and_no_guild_known(p, full, well, learning):
     for kind in ("town", "lord_british", "grocer", "healer", "rod:fire"):
         book.add(kind, full.spots(kind)[0])
     book.add("unseen", discovery_book().spots("unseen")[0])
-    v = replace(everyone(novice(), exotics=True, stats_short=0), gold=300)
+    v = replace(everyone(novice(), exotics=ARMS, stats_short=0), gold=300)
     mark = p.now(v, book)
     assert (mark.way, mark.out) == ("touch_fire", True)
     dark = replace(v, torches=0, at=Spot(mark.spot.map_id, 1, 1, 3), signals=frozenset({"dark"}))
@@ -420,7 +419,7 @@ def test_no_light_and_no_guild_known(p, full, well, learning):
 def test_no_light_and_something_worse(p, full, well, trouble):
     """That comes first, and takes the party out of the dungeon; but then it
     does not go back in without torches either."""
-    v = replace(everyone(novice(), exotics=True), gold=600)
+    v = replace(everyone(novice(), exotics=ARMS), gold=600)
     mark = p.now(v, full)
     dark = replace(v, torches=0, at=Spot(mark.spot.map_id, 9, 9, 3), signals=frozenset({"dark"}))
     for kind in ("fountain:heal", "fountain:cure"):

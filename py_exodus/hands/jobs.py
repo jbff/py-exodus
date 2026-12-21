@@ -1,7 +1,7 @@
 """The jobs. Each looks at the picture, reads its own list from the end, and
 says what is next. It never says whether that is a good idea. Those done in
-towns are in town_jobs.py, those below ground in dungeon_jobs.py, the others
-in field_jobs.py.
+towns are in town_jobs.py, those below ground in dungeon_jobs.py, those a ship
+is for in sea_jobs.py, the others in field_jobs.py.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import cast, go_back_in, hunt, open_cast, open_hand, rest, rest_here, rest_in, step_out
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
+from py_exodus.hands.sea_jobs import dig
 from py_exodus.hands.town_jobs import bribe, buy, pay_healer, ready, sell, share_food
 
 
@@ -100,6 +101,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "raid": raid,
     "explore_dungeon": explore_dungeon,
     "leave": leave,
+    "dig": dig,
 }
 #: What a job is ordered for and can't do yet: to ask Lord British of the
 #: Mark of Kings. The ways for it are closed to the planner (player/orders).

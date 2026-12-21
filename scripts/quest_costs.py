@@ -13,7 +13,8 @@ from the game's own data; the shop prices are not written here at all
 (entities/upkeep.py reads them). The same recordings give the
 same file, byte for byte. ``--below`` reads no recording: it prints the
 table there is with the trips below ground as Autoplay 2.0 makes them
-(``scripts/costs_below.py``), which the recordings do not show.
+(``scripts/costs_below.py``) and the ships its hunts bring
+(``scripts/costs_ships.py``), which the recordings do not show.
 
 An outing is what one trip costs, the walking there left out (``travel`` has
 that):
@@ -67,6 +68,7 @@ from py_exodus.quest.view import DUNGEONS
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import costs_below  # noqa: E402
 import costs_recordings  # noqa: E402,F401
+import costs_ships  # noqa: E402
 from costs_figures import (  # noqa: E402
     ESTIMATES, HEALED, HUNT_FIRST_FIGHT, KEYS, MIN_SAMPLES, NOTE, OPENING, OPENING_NOTE, OUTCOME_FIELDS, PAPER,
     PAPER_OPENING, RESTS, TRAVEL,
@@ -256,6 +258,11 @@ def gates() -> dict[str, dict]:
     return {str(m): {"x": x, "y": y, "sea": sea} for m, (x, y, sea) in sorted(out.items())}
 
 
+def _own(data: dict) -> dict:
+    """The table with what was counted in Autoplay 2.0's own games in."""
+    return costs_ships.ships(costs_below.below(data, MIN_SAMPLES), MIN_SAMPLES)
+
+
 def _dump(obj, depth: int = 0) -> str:
     """JSON, one line to a row: the rows are the bottom two levels."""
     if not isinstance(obj, dict) or all(not isinstance(v, dict) for v in obj.values()) and depth >= 1:
@@ -279,7 +286,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "paper": PAPER,
     }
     data["do"]["hunt"][LABELS[0]] = {**HUNT_FIRST_FIGHT, "from": "ap2"}  # after the gold rates
-    return costs_below.below(data, MIN_SAMPLES), "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
+    return _own(data), "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
 
 
 def exp_check(games: list[Scan], name: str) -> str:
@@ -309,7 +316,7 @@ def main(argv: list[str]) -> None:
     if args[:1] == ["--below"]:  # the table there is, with BELOW's rows in: no recording is read
         data = json.loads(Path(args[1]).read_text(encoding="utf-8"))
         data["note"] = NOTE
-        sys.stdout.write(_dump(costs_below.below(data, MIN_SAMPLES)) + "\n")
+        sys.stdout.write(_dump(_own(data)) + "\n")
         return
     if args[:1] == ["--apply"]:  # the record: OPENING over the table there is
         data = json.loads(Path(args[1]).read_text(encoding="utf-8"))

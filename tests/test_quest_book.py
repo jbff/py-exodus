@@ -9,7 +9,7 @@ from py_exodus.quest import fill
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS, Book
 from py_exodus.quest.view import Spot
 from py_exodus.world.whirlpool import Whirlpool
-from py_exodus.special_commands import do_search
+from py_exodus.special_commands import DIGS, do_search
 from py_exodus.world.dungeon import DungeonState
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
@@ -180,7 +180,17 @@ def test_a_card_shrine_is_where_that_card_is_searched_for(full, assets, card, sl
 
 
 def test_digs_are_where_the_game_digs_up_exotics(full):
-    assert set(full.spots("dig")) == {Spot(0, 33, 3), Spot(0, 19, 44)}
+    assert full.spots("dig:weapon") == (Spot(0, 33, 3),) and full.spots("dig:armour") == (Spot(0, 19, 44),)
+
+
+def test_a_book_with_both_digs_under_one_kind_still_opens():
+    """As they were saved before 2026-12-21, held or crossed off."""
+    weapon, armour = (Spot(0, *square) for square in DIGS)
+    book = Book.from_dict({"spots": {"dig": [[*weapon], [*armour]]}})
+    assert (book.spots("dig:weapon"), book.spots("dig:armour"), book.spots("dig")) == ((weapon,), (armour,), ())
+    book = Book.from_dict({"spots": {"dig": [[*armour]]}, "crossed": {"dig": [[*weapon]]}})
+    assert book.spots("dig:armour") == (armour,) and not book.add("dig:weapon", weapon)
+    assert Book.from_dict(book.to_dict()).to_dict() == book.to_dict()
 
 
 def test_the_serpent_is_crossed_beside_its_two_snake_tiles(full, assets):

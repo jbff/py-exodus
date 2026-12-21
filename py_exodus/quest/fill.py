@@ -12,11 +12,11 @@ from __future__ import annotations
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import discovery, services
 from py_exodus.constants import SOSARIA, Transport
-from py_exodus.quest.book import GROUND, Book
+from py_exodus.quest.book import DIG_SITES, GROUND, Book
 from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH, can_move_to
-from py_exodus.special_commands import CARD_SQUARES, DIGS, PRAY_SQUARE
+from py_exodus.special_commands import CARD_SQUARES, PRAY_SQUARE
 from py_exodus.world.grounds import circuits
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
@@ -125,8 +125,8 @@ def everything() -> Book:
 
     for card, (x, y) in zip(CARD_SLOTS, CARD_SQUARES):
         book.add(f"shrine:{card}", Spot(MAP_NAME_TO_ID["AMBROSIA"], x, y))
-    for x, y in DIGS:
-        book.add("dig", Spot(SOSARIA, x, y))
+    for kind, square in DIG_SITES.items():
+        book.add(kind, Spot(SOSARIA, *square))
     for x, y in _serpent(sosaria):
         book.add("serpent", Spot(SOSARIA, x, y))
     book.add("whirlpool", Spot(SOSARIA, *Whirlpool().pos))
