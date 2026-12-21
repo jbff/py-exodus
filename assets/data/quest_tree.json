@@ -10,7 +10,7 @@
  "top_torches": 4,
  "top_levels": 3,
  "ambrosia_food": 150,
- "fountain_near": 60,
+ "fountain_near": 84,
  "share_gain": 10,
  "needs": {
   "win": {"label": "the fall of Exodus", "sort": "earned", "test": ["done:win"], "ways": ["enter_castle"]},

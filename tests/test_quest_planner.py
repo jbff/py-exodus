@@ -124,10 +124,11 @@ def test_a_near_fountain_beats_the_healer(p, t, c):
 
     hurt = grown(marks=("kings", "force", "snake"), hp=(90,) * 4, gold=1000, at=Spot(FIRE, 13, 5, 1))
     hurt = replace(everyone(hurt, exotics=True), cards=frozenset(CARDS))
-    near, far = Spot(FIRE, 8, 10, 1), Spot(FIRE, 1, 1, 4)
+    near, far = Spot(FIRE, 8, 10, 1), Spot(FIRE, 1, 1, 5)
     assert (choice(near).way, choice(near).spot) == ("fountain", near)  # 10 steps
     assert choice().way in ("rest", "pay_heal")  # none known
-    assert choice(far).way in ("rest", "pay_heal")  # 76 steps, where 60 is near
+    assert c.travel(hurt.at, far) > t.fountain_near  # 96 steps
+    assert choice(far).way in ("rest", "pay_heal")
     assert choice(far, near).spot == near
 
 
@@ -972,8 +973,11 @@ def test_a_failed_way_is_set_aside_until_something_changes(t, c):
     aside = ASIDE_TIMES * (4 + c.do("fountain", v.members[0].level))
 
     def after(view=v, steps=0, learned=None):
-        """The choice after the fountain has failed and then this."""
+        """The choice after the fountain has failed and then this: the only one near."""
         book = fill.everything()
+        for spot in book.spots("fountain:heal"):
+            if spot != Spot(FIRE, 13, 5, 1):
+                book.cross_off("fountain:heal", spot)
         p = Planner(t, c)
         assert p.now(v, book).way == "fountain"
         p.over("failed", v, book, 10)

@@ -1,5 +1,5 @@
 {
- "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, mark_kings, hunt, explore, explore_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and for each dungeon level. from: ap2 marks the hunt at levels 1-4, the steps to its first fight in Autoplay 2.0's own games (HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig and ap2 trials mark the trips below ground as Autoplay 2.0 makes them (the Mark of Kings, the short raid, lighting a torch, a fountain, leaving), measured in band 5-9 in its real games, with the dungeon day's party, or in the day's trials, and a guess from there in the other bands (scripts/costs_below.py); what such a row brings is marked in risk, with how many outings it is from. mark is the trips to the rods of the depths, mark_kings the one to the rod of Kings. Nobody has measured explore_depths, the levels below a dungeon's top: it takes mark's figures, a guess in every band.",
+ "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, mark_kings, hunt, explore, explore_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: the steps added for a place by sea and, where the way below ground is not known (on paper, or in a dungeon not yet seen), for each dungeon level; where it is, the planner counts the hands' own way in place of that. from: ap2 marks the hunt at levels 1-4, the steps to its first fight in Autoplay 2.0's own games (HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig, ap2 rods and ap2 trials mark the trips below ground as Autoplay 2.0 makes them (the Marks, the short raid, lighting a torch, a fountain, leaving), measured in band 5-9 in its real games, with the dungeon day's party, or in the day's trials, and a guess from there in the other bands (scripts/costs_below.py); what such a row brings is marked in risk, with how many outings it is from. mark is the trips to the rods of the depths, mark_kings the one to the rod of Kings: the steps they take beyond the way in, which is counted apart, as a fountain's are. A raid's and an exploration's are the whole visit's. Nobody has measured explore_depths, the levels below a dungeon's top: it has the old autoplay's whole trips to the rods of the depths, a guess in every band.",
  "bands": ["1-4", "5-9", "10-17", "18-25"],
  "do": {
   "ambrosia": {
@@ -57,10 +57,10 @@
    "18-25": {"n": 12817, "steps": 23}
   },
   "fountain": {
-   "1-4": {"from": "ap2 games", "guess": true, "n": 0, "steps": 60},
-   "5-9": {"from": "ap2 games", "n": 134, "steps": 60},
-   "10-17": {"from": "ap2 games", "guess": true, "n": 0, "steps": 60},
-   "18-25": {"from": "ap2 games", "guess": true, "n": 0, "steps": 60}
+   "1-4": {"from": "ap2 games", "guess": true, "n": 0, "steps": 36},
+   "5-9": {"from": "ap2 games", "n": 134, "steps": 36},
+   "10-17": {"from": "ap2 games", "guess": true, "n": 0, "steps": 36},
+   "18-25": {"from": "ap2 games", "guess": true, "n": 0, "steps": 36}
   },
   "here": {
    "1-4": {"guess": true, "n": 0, "steps": 10},
@@ -87,10 +87,10 @@
    "18-25": {"from": "ap2 games", "guess": true, "n": 0, "steps": 2}
   },
   "mark": {
-   "1-4": {"guess": true, "n": 0, "steps": 658},
-   "5-9": {"guess": true, "n": 0, "steps": 658},
-   "10-17": {"n": 163, "steps": 658},
-   "18-25": {"guess": true, "n": 0, "steps": 658}
+   "1-4": {"from": "ap2 rods", "guess": true, "n": 0, "steps": 11},
+   "5-9": {"from": "ap2 rods", "n": 90, "steps": 11},
+   "10-17": {"from": "ap2 rods", "guess": true, "n": 0, "steps": 11},
+   "18-25": {"from": "ap2 rods", "guess": true, "n": 0, "steps": 11}
   },
   "open_cast": {
    "1-4": {"guess": true, "n": 0, "steps": 11},
@@ -159,10 +159,10 @@
    "18-25": {"guess": true, "n": 0, "steps": 1}
   },
   "mark_kings": {
-   "1-4": {"from": "ap2 games", "guess": true, "n": 0, "steps": 69},
-   "5-9": {"from": "ap2 games", "n": 46, "steps": 69},
-   "10-17": {"from": "ap2 games", "guess": true, "n": 0, "steps": 69},
-   "18-25": {"from": "ap2 games", "guess": true, "n": 0, "steps": 69}
+   "1-4": {"from": "ap2 rods", "guess": true, "n": 0, "steps": 11},
+   "5-9": {"from": "ap2 rods", "n": 30, "steps": 11},
+   "10-17": {"from": "ap2 rods", "guess": true, "n": 0, "steps": 11},
+   "18-25": {"from": "ap2 rods", "guess": true, "n": 0, "steps": 11}
   },
   "explore_depths": {
    "1-4": {"guess": true, "n": 0, "steps": 658},
@@ -257,10 +257,10 @@
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "mark": {
-   "1-4": {"died": 2, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 880},
-   "5-9": {"died": 2, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 880},
-   "10-17": {"died": 2, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 880},
-   "18-25": {"died": 0, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 870}
+   "1-4": {"died": 11, "exp": 31, "food": -32, "gold": 196, "healed": 0, "hp": -465, "poisoned": 611},
+   "5-9": {"died": 11, "exp": 31, "food": -32, "gold": 196, "healed": 0, "hp": -465, "poisoned": 611},
+   "10-17": {"died": 11, "exp": 31, "food": -32, "gold": 196, "healed": 0, "hp": -465, "poisoned": 611},
+   "18-25": {"died": 11, "exp": 31, "food": -32, "gold": 196, "healed": 0, "hp": -465, "poisoned": 611}
   },
   "open_cast": {
    "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0},
@@ -353,16 +353,16 @@
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0}
   },
   "mark_kings": {
-   "1-4": {"died": 0, "exp": 2, "food": -8, "gold": 0, "healed": 0, "hp": -193, "poisoned": 0},
-   "5-9": {"died": 0, "exp": 2, "food": -8, "gold": 0, "healed": 0, "hp": -193, "poisoned": 0},
-   "10-17": {"died": 0, "exp": 2, "food": -8, "gold": 0, "healed": 0, "hp": -193, "poisoned": 0},
-   "18-25": {"died": 0, "exp": 2, "food": -8, "gold": 0, "healed": 0, "hp": -193, "poisoned": 0}
+   "1-4": {"died": 0, "exp": 0, "food": -8, "gold": 0, "healed": 0, "hp": -197, "poisoned": 0},
+   "5-9": {"died": 0, "exp": 0, "food": -8, "gold": 0, "healed": 0, "hp": -197, "poisoned": 0},
+   "10-17": {"died": 0, "exp": 0, "food": -8, "gold": 0, "healed": 0, "hp": -197, "poisoned": 0},
+   "18-25": {"died": 0, "exp": 0, "food": -8, "gold": 0, "healed": 0, "hp": -197, "poisoned": 0}
   },
   "explore_depths": {
    "1-4": {"died": 2, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 880},
    "5-9": {"died": 2, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 880},
    "10-17": {"died": 2, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 880},
-   "18-25": {"died": 0, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 870}
+   "18-25": {"died": 2, "exp": 49, "food": -60, "gold": 335, "healed": 0, "hp": -731, "poisoned": 880}
   }
  },
  "risk": {
@@ -380,9 +380,9 @@
   },
   "mark": {
    "1-4": {"guess": true, "n": 0},
-   "5-9": {"guess": true, "n": 0},
-   "10-17": {"n": 976},
-   "18-25": {"n": 185}
+   "5-9": {"n": 90},
+   "10-17": {"guess": true, "n": 0},
+   "18-25": {"guess": true, "n": 0}
   },
   "raid_short": {
    "1-4": {"guess": true, "n": 0},
@@ -392,7 +392,7 @@
   },
   "mark_kings": {
    "1-4": {"guess": true, "n": 0},
-   "5-9": {"n": 46},
+   "5-9": {"n": 30},
    "10-17": {"guess": true, "n": 0},
    "18-25": {"guess": true, "n": 0}
   },

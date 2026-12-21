@@ -99,6 +99,10 @@ class View:
     #: No end of gold: it knows no way there. It
     #: is asked for, not held: only whoever walks knows the way.
     trips: Callable[[str, Spot | None], float] = field(default=no_trips, compare=False)
+    #: The turns of the way to ``spot`` that are spent below ground, out of
+    #: the dungeon the party is in and into the spot's; None: there are none,
+    #: or no such way is known. Asked for as ``trips`` is.
+    below: Callable[[Spot | None], int | None] = field(default=lambda spot: None, compare=False)
     done: frozenset[str] = frozenset()
 
     @property

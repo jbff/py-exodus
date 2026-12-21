@@ -3,19 +3,24 @@ the risk rule over the hands' own way, from the levels in the head. Every
 picture is the real game's."""
 import math
 from dataclasses import replace
+from functools import partial
 
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA
 from py_exodus.entities import risk
+from py_exodus.entities.character import max_hp_at
 from py_exodus.hands import below
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.levels import DANGERS
 from py_exodus.player import trips as trips_module
 from py_exodus.player.trips import NO_WAY, Trips
-from py_exodus.quest import tree
+from py_exodus.player.view import view
+from py_exodus.quest import costs, tree
 from py_exodus.quest.fill import everything
+from py_exodus.quest.planner import Planner
 from py_exodus.quest.view import Spot, no_trips
 from py_exodus.world.chests import bomb_hits
 from py_exodus.world.dungeon import NO_STEP
@@ -231,3 +236,92 @@ def test_the_squares_under_fire_are_worked_out_once_a_look(assets, chart, t, mon
     for spot in spots:
         trips.toll(again, "hunt", spot)
     assert counted == {"under_fire": 2, "shots_on_the_way": 6}
+
+
+# --- how long the way below ground is (View.below) ---------------------------------
+
+
+def deep(chart, t, sight, spot, party):
+    """The planner's walk to ``spot``, and what it is made of."""
+    trips = Trips(chart, t)
+    v = view(sight, party, chart, partial(trips.toll, sight), partial(trips.below, sight))
+    p = Planner(t, costs.load())
+    p._look(v, everything())
+    return p, p._travel(spot)
+
+
+def turns(chart, dungeon, way, sight):
+    """What a route counts for, its traps and gremlins as bare floor."""
+    stood = {at[:3] for at in way.squares}
+    bad = [at for at in stood if chart.levels.tile(dungeon, at[2], *at[:2]) in DANGERS]
+    return way.steps - sum(chart.levels.step_cost(dungeon, z, x, y, sight.members) - 1 for x, y, z in bad)
+
+
+@pytest.mark.parametrize("rod", ["rod:fire", "rod:force", "rod:snake", "rod:kings", "fountain:heal"])
+def test_the_way_below_is_the_hands_own_in_the_place_of_the_flat_charge(play, chart, t, rod):
+    """The planner's walk to a spot in a dungeon: over Sosaria to its door,
+    and what the hands' route counts from the ladder, less what its traps
+    and gremlins count for, which have their toll; no steps by the level on
+    top of it."""
+    sight = look(play.sm)
+    for spot in everything().spots(rod):
+        way = below.find(chart.levels, spot.map_id, (1, 1, 0, "east"), [tuple(spot[1:])], sight.members)
+        p, walk = deep(chart, t, sight, spot, play.party)
+        if way:
+            assert walk == p.costs.travel(p._view.at, Spot(spot.map_id, 1, 1)) + turns(chart, spot.map_id, way, sight)
+        else:  # walled in: a guess by the level, and the trip is no way there
+            assert walk == p.costs.travel(p._view.at, spot) and Trips(chart, t).toll(sight, "touch_kings", spot) == NO_WAY
+
+
+def test_from_below_the_way_out_is_counted(play, chart, t):
+    """From where the party stands in a dungeon: to a spot of the same one
+    straight there; to anywhere else, out by the nearest way and, if that is
+    a dungeon too, in."""
+    state = underground(play, DARDIN).state
+    state.x, state.y, state.z = DEEP_ROD.x, DEEP_ROD.y, DEEP_ROD.z
+    play.party.dungeon_level = state.z
+    sight = look(play.sm)
+    here = (*DEEP_ROD[1:], sight.facing)
+    trips, levels = Trips(chart, t), chart.levels
+
+    def keys(dungeon, start, goals):
+        return turns(chart, dungeon, below.find(levels, dungeon, start, goals, sight.members), sight)
+
+    out = keys(DARDIN, here, below.way_out(levels, DARDIN))
+    assert out > 100
+    assert trips.below(sight, DEEP_ROD) == 0
+    assert trips.below(sight, Spot(DARDIN, 13, 13, 2)) == keys(DARDIN, here, [(13, 13, 2)])
+    assert trips.below(sight, Spot(SOSARIA, 44, 20)) == trips.below(sight, everything().spots("grocer")[0]) == out
+    assert trips.below(sight, ROD) == out + keys(PERINIAN, (1, 1, 0, "east"), [tuple(ROD[1:])])
+    _, walk = deep(chart, t, sight, door(chart, DARDIN), play.party)
+    assert walk == out
+
+
+def test_no_way_below_is_known_where_there_is_none(play, assets, chart, t):
+    sight = look(play.sm)
+    assert Trips(chart, t).below(sight, None) is None
+    assert Trips(chart, t).below(sight, Spot(SOSARIA, 44, 20)) is None  # none of it is below ground
+    assert Trips(Chart.blank(assets), t).below(sight, DEEP_ROD) is None  # discovery: the guess by the level
+
+
+@pytest.mark.parametrize("way, dungeon", [("touch_fire", "MINE"), ("touch_force", "DOOM")])
+def test_the_rods_of_the_depths_are_sought_by_the_short_ways(play, chart, t, way, dungeon):
+    """A level-9 party by Britain: Fire in the Mines (45 keys, where the
+    Dungeon of Fire, much nearer, takes 182, and Perinian 55 with a wind
+    that puts the light out), Force in Doom."""
+    for member in play.party.members:
+        member.character.level, member.character.max_hp = t.depths_level, max_hp_at(t.depths_level)
+        member.hp = member.max_hp
+    play.party.x, play.party.y = 44, 20
+    sight = look(play.sm)
+    p, _ = deep(chart, t, sight, None, play.party)
+    assert p._look_at(t.ways[way]).spot.map_id == MAP_NAME_TO_ID[dungeon]
+
+
+def test_a_visit_is_not_charged_its_way_twice(play, chart, t):
+    """A raid's figure in the cost table is the whole visit's: the walk the
+    planner counts for it is the one to the door."""
+    sight = look(play.sm)
+    at = door(chart, DARDIN)
+    p, walk = deep(chart, t, sight, at, play.party)
+    assert p._steps(t.ways["raid_short"], at) == p.costs.travel(p._view.at, at) + p.costs.do("raid_short", 1) == walk + 174

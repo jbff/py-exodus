@@ -19,11 +19,12 @@ from py_exodus.world.dungeon import ROD_HURT
 from py_exodus.world.map import DungeonTile
 from tests.play_driver import PlaySession
 from tests.test_hands_below import Dice, stand
-from tests.test_hands_dungeon import DOOR, FIRE, GUST, ROD
+from tests.test_hands_dungeon import DOOR, FIRE, GUST
 from tests.test_hands_eyes import PERINIAN, light
 from tests.test_hands_lord_british import new_game
 from tests.test_player import gives, play, ways
 
+NEAREST_ROD = (PERINIAN, 11, 15, 0)  # from the ladder: the level's other, ROD, is a key farther
 BY_THE_ROD = (15, 10, 0)  # a step north of it
 
 
@@ -153,7 +154,7 @@ def test_a_party_held_back_takes_the_mark_of_kings(game, assets):
         keys += play(game.sm, player, 1, no_fights(game))
         assert len(keys) < 200, keys[-12:]
     sight = look(game.sm)
-    assert (sight.map_id, sight.x, sight.y, sight.level) == ROD
+    assert (sight.map_id, sight.x, sight.y, sight.level) == NEAREST_ROD
     assert [sorted(m.marks) for m in sight.members] == [["kings"]] * 4
     # The rod took its hurt from each (a turn or two of healing since).
     assert all(was - ROD_HURT <= m.hp <= was - ROD_HURT + 2 for m, was in zip(game.party.members, hp))

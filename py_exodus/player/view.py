@@ -16,7 +16,8 @@ from py_exodus.quest.view import DUNGEONS, SIGNALS, TOLLS, Spot, View, no_trips
 
 
 def view(
-    sight: Sight, party: Any, chart: Chart | None = None, trips: Callable[[str, Spot | None], float] = no_trips
+    sight: Sight, party: Any, chart: Chart | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
+    below: Callable[[Spot | None], int | None] = View.below,
 ) -> View:  # fmt: skip
     """Where the party is comes from the picture; the rest from the party.
     The signals: ``chest``, a chest lying on Sosaria in sight with a way to
@@ -31,15 +32,15 @@ def view(
     to that chest may cost, and its trap, opened by hand by whoever the
     hands would have open it, with the bomb of the level the party is on.
     ``trips``: what a way's trip may cost, its walk over Sosaria and its
-    way below ground (trips.py)."""
-    surface, below = sight.place == "surface", sight.place == "dungeon"
-    route = to_a_chest(sight, chart) if (surface or below) and chart is not None else None
+    way below ground, and ``below``: the turns of that way (trips.py)."""
+    surface, dungeon = sight.place == "surface", sight.place == "dungeon"
+    route = to_a_chest(sight, chart) if (surface or dungeon) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
-    windy = below and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
+    windy = dungeon and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     gate = chart.leads_to(sight.x, sight.y) if surface and chart is not None else None
     town = gate is not None and gate not in (*DUNGEONS, MAP_NAME_TO_ID["EXODUS"])
     chest, in_reach_, _shut_in, dark, at_gate = SIGNALS
-    said = {chest: route, in_reach_: reach, dark: below and not sight.lit and not windy, at_gate: town}
+    said = {chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town}
     tolls, living = {}, sight.living
     if route and living:
         opener = opener_of(sight)
@@ -50,4 +51,5 @@ def view(
             trap: risk.trap(hps, list(living).index(opener), living[opener].disarm, sight.level),
         }
     signals = frozenset(name for name, up in said.items() if up)
-    return view_of(party, Spot(sight.map_id, sight.x, sight.y, sight.level), signals, tolls=tolls, trips=trips)
+    at = Spot(sight.map_id, sight.x, sight.y, sight.level)
+    return view_of(party, at, signals, tolls=tolls, trips=trips, below=below)

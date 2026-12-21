@@ -1,6 +1,7 @@
-"""What a trip may cost the party: for the planner (``View.trips``), from
-the map and the levels in the head and the hands' own way over them. The
-planner weighs it; the hands walk as they did.
+"""What a trip may cost the party (``View.trips``), and how long its way
+below ground is (``View.below``): for the planner, from the map and the
+levels in the head and the hands' own way over them. The planner weighs
+it; the hands walk as they did.
 
 Every trip that starts on Sosaria first walks there, or to its way in: the
 shots on the hands' way, for the living as they are (fire.toll, by the
@@ -23,11 +24,18 @@ it is no way there. A visit the party is in the middle of, with nothing
 left to walk to, is the walk out: it costs what lies on the hands' way
 out from where the party stands, as ``leave`` would. A trip into a dungeon
 whose way in is not known yet costs nothing: nothing is known against it.
+
+The length is what that same way counts for on the hands' route, one way:
+a turn a key, and what a strange wind adds; not what its traps and
+gremlins add, which have their toll. It is the planner's walk below
+ground, in the place of a guess by the level. A raid's is not asked for:
+the cost table has the whole visit.
 """
 
 from __future__ import annotations
 
 import math
+from typing import NamedTuple
 
 from py_exodus.entities import risk
 from py_exodus.hands import below
@@ -44,8 +52,15 @@ from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
 from py_exodus.world.map import DungeonTile
 
 NO_WAY = math.inf
-#: By each square that has a way to it: the traps and gremlins on that way.
-Crossed = dict[below.Goal, frozenset[below.Goal]]
+
+
+class Passage(NamedTuple):
+    turns: int  # each a key, and what the route counts for the winds on it
+    dangers: frozenset[below.Goal]  # the squares of traps and gremlins on it
+
+
+#: By each square that has a way to it, the cheapest.
+Crossed = dict[below.Goal, Passage]
 
 
 class Trips:
@@ -64,8 +79,7 @@ class Trips:
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
         """What ``way``'s trip to ``spot`` may cost the party in ``sight``."""
-        if sight is not self._sight:
-            self._sight, self._tolls, self._here, self._walks, self._fire = sight, {}, {}, {}, None
+        self._look_from(sight)
         if (way, spot) not in self._tolls:
             self._tolls[way, spot] = self._toll(sight, self._tree.ways[way], spot)
         return self._tolls[way, spot]
@@ -98,7 +112,7 @@ class Trips:
         if crossed is None:
             return 0
         goals = VISITS[way.does](levels, dungeon, depth) if door else [(spot.x, spot.y, spot.z)]
-        met = [crossed[at] for at in goals if at in crossed]
+        met = [crossed[at].dangers for at in goals if at in crossed]
         if not met and door and inside:  # nothing left of the visit but the walk out, as the hands walk it
             out = below.find(levels, dungeon, self._place(sight), below.way_out(levels, dungeon), sight.members)
             met = [frozenset(at[:3] for at in out.squares)] if out else []
@@ -109,6 +123,32 @@ class Trips:
         traps = [z for tile, z in tiles if tile == DungeonTile.PIT_TRAP]
         hps = [m.hp for m in sight.living.values()]
         return risk.crossing(hps, sight.members[0].disarm, traps, len(tiles) - len(traps), len(sight.members))
+
+    def below(self, sight: Sight, spot: Spot | None) -> int | None:
+        """The turns of the way to ``spot`` that are spent below ground: out
+        of the dungeon the party is in, and into the spot's; or from the one
+        to the other in one dungeon. None: neither is in a dungeon, or no
+        such way is known."""
+        if spot is None:
+            return None
+        self._look_from(sight)
+        levels, inside = self._chart.levels, sight.place == "dungeon"
+        into = levels.holds(spot.map_id)
+        goal, turns = (spot.x, spot.y, spot.z), []
+        if inside:
+            here = spot.map_id == sight.map_id
+            found = self._from_here(sight, levels, sight.map_id, Order.depth)
+            goals = (goal,) if here else below.way_out(levels, sight.map_id)
+            turns.append(min((found[at].turns for at in goals if at in found), default=None))
+            into = into and not here
+        if into:
+            found = self._from_the_door(sight, levels.anew(), spot.map_id, Order.depth) or {}
+            turns.append(found[goal].turns if goal in found else None)
+        return None if not turns or None in turns else sum(turns)
+
+    def _look_from(self, sight: Sight) -> None:
+        if sight is not self._sight:
+            self._sight, self._tolls, self._here, self._walks, self._fire = sight, {}, {}, {}, None
 
     def _from_here(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed:
         if depth not in self._here:
@@ -134,13 +174,17 @@ class Trips:
 
 def _crossed(levels: Levels, dungeon: int, start: below.Place, members: tuple[Member, ...], depth: int) -> Crossed:
     """For each square with a way from ``start`` within the top ``depth``
-    levels, the squares of traps and gremlins on the cheapest way to it."""
-    on: dict[below.Place, frozenset[below.Goal]] = {start: frozenset()}
+    levels, what the cheapest way to it takes: its turns, and the squares of
+    traps and gremlins on it."""
+    on: dict[below.Place, Passage] = {start: Passage(0, frozenset())}
+    counted = {start: 0}  # with what a danger counts for on the route
     first: Crossed = {}
-    for _, at, came in below.spread(levels, dungeon, start, members, depth):
+    for cost, at, came in below.spread(levels, dungeon, start, members, depth):
         if at in came:
             x, y, z, _ = at
             new = at[:3] != came[at][:3] and levels.tile(dungeon, z, x, y) in DANGERS
-            on[at] = on[came[at]] | {at[:3]} if new else on[came[at]]
+            turns, dangers = on[came[at]]
+            on[at] = Passage(turns + 1, dangers | {at[:3]}) if new else Passage(turns + cost - counted[came[at]], dangers)
+            counted[at] = cost
         first.setdefault(at[:3], on[at])
     return first

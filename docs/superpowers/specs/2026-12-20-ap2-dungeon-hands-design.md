@@ -439,6 +439,12 @@ As built (stage 4b, Task 7, after Task 6's review):
   planner counts (a guess of 12), leaving 27 (a guess of 4). The deep raid and the
   exploration keep the old autoplay's figures: no party of AP2's has made either, and
   they are to be measured when one does.
+- **The way below ground is part of the planner's walk** (stage 5, 2026-12-21): the
+  turns of the hands' own route (`player/trips.py`, `View.below`), in the place of 20
+  steps a level, which is left for where no way is known. So a rod's row and a
+  fountain's in the table are what is done beyond the way in: 11 steps for a rod, 36
+  for a fountain. A raid's row stays the whole visit's. `fountain_near` went from 60 to
+  84 with it, as the healing fountain of Perinian is 24 steps longer by the true way.
 - **A trip from outside begins as the game begins it,** facing east
   (`world/dungeon.ENTRY_FACING`).
 
