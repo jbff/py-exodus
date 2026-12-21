@@ -23,7 +23,7 @@ FIGHT = '{"t":"combat_start","step":10}'
 
 
 def run(*lines):
-    return list(script.outings(lines))
+    return list(script.costs_recordings.outings(lines))
 
 
 def test_a_dungeon_visit_is_a_raid_or_a_mark_trip_by_the_goal_at_entry():
@@ -92,7 +92,7 @@ def test_a_fight_gets_its_own_share():
 
 
 def test_the_levels_a_band_gained_are_counted_for_the_check():
-    scan = script.scan([s(1, 0), s(2, 0, lv=(6, 6, 6, 6)), s(3, 0, lv=(6, 6, 6, 8))])
+    scan = script.costs_recordings.scan([s(1, 0), s(2, 0, lv=(6, 6, 6, 6)), s(3, 0, lv=(6, 6, 6, 8))])
     assert scan.gains == [(1, 100.0), (1, 50.0)]  # (band of the level before, points a member)
 
 
@@ -127,9 +127,9 @@ def test_a_wipe_after_a_hunt_passed_its_cap_belongs_to_that_hunt():
 
 def test_a_scan_says_whether_the_game_was_a_wipe():
     inside = [s(1, 0), s(2, 15), FIGHT]
-    assert script.scan(inside + [end("WIPED@40", "DDDD")]).wiped
-    assert not script.scan(inside + [end("WON@40", "GGGG")]).wiped
-    assert not script.scan(inside).wiped
+    assert script.costs_recordings.scan(inside + [end("WIPED@40", "DDDD")]).wiped
+    assert not script.costs_recordings.scan(inside + [end("WON@40", "GGGG")]).wiped
+    assert not script.costs_recordings.scan(inside).wiped
 
 
 def test_a_game_that_ends_in_a_win_or_at_a_cap_is_not_a_wipe():
