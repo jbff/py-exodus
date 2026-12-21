@@ -4,12 +4,15 @@
     uv run python scripts/watch_ap2.py --seed 1
     uv run python scripts/watch_ap2.py --seed 1 --level 2 --delay 0.02
     uv run python scripts/watch_ap2.py --seeds 0-99 --headless --workers 4
+    uv run python scripts/watch_ap2.py --seed 1 --kit
 
 A new standard party starts beside Lord British's castle. The planner chooses
 each errand and the hands carry it out: it readies its gear, hunts, eats,
 heals and goes to Lord British for its levels. The game ends when all but one
 of the living are at the level (the one past which Lord British wants the
-Mark of Kings), when the party is dead, or after 40,000 turns. The panel's
+Mark of Kings), when the party is dead, or after 40,000 turns. With ``--kit``
+it ends when the party has all four Marks and both Exotics instead, as the
+tree asks for them, and the turn each was had is printed. The panel's
 Goal is the planner's sentence; the terminal has a line an errand (the turn it
 began, why, where, how it ended, and the levels and gold after it), and at
 the end the party's state.
@@ -57,9 +60,11 @@ if _DRIVER is None:
 else:
     os.environ["SDL_VIDEODRIVER"] = _DRIVER
 from py_exodus.hands.answers import Failed, Press  # noqa: E402
+from py_exodus.hands.eyes import look  # noqa: E402
 from py_exodus.player.player import Choice, Player  # noqa: E402
 from py_exodus.quest.fill import everything  # noqa: E402
-from py_exodus.quest.view import WHO_SLACK  # noqa: E402
+from py_exodus.quest.tree import Ask  # noqa: E402
+from py_exodus.quest.view import EXOTIC_KINDS, MARKS, WHO_SLACK, measure  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
 
@@ -71,6 +76,8 @@ TURNS = 40_000  # a game's most
 #: "neither", stuck. A watcher's guard; it has never happened.
 STILL = 60 * 60 * 10
 ENDS = ("reached", "dead", "neither")
+#: The needs of the tree a game with ``--kit`` is played for.
+KIT = (*(f"mark:{m}" for m in MARKS), *(f"exotic:{k}" for k in EXOTIC_KINDS))
 
 Shown = Callable[[Any, bool], None]
 
@@ -91,6 +98,7 @@ class Game:
     visits: list[dict] = field(default_factory=list)  # each visit to a dungeon (Visits)
     state: str = ""  # the party at the end, as the terminal shows it
     secs: float = 0.0
+    kit: dict[str, int] = field(default_factory=dict)  # each of KIT, and the turn the party had it
 
 
 def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown,
@@ -117,12 +125,13 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
         for c in player.choices[said:]:
             outings.ended(c)
             say(errand_line(c, party))
+            _have(game, player, sm)
         said = len(player.choices)
         shown(sm, pressed)
         living = [m for m in party.members if not m.is_disabled()]
         if answer == Failed("over") or not living:
             game.end = "dead"
-        elif sum(m.level >= args.level for m in living) >= len(party.members) - WHO_SLACK["all_but_one"]:
+        elif len(game.kit) == len(KIT) if args.kit else _grown(living, party, args.level):
             game.end = "reached"
         elif party.moves >= args.turns:
             game.end, game.why = "neither", f"{args.turns:,} turns"
@@ -142,6 +151,18 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     return game
 
 
+def _grown(living: list, party: Any, level: int) -> bool:
+    return sum(m.level >= level for m in living) >= len(party.members) - WHO_SLACK["all_but_one"]
+
+
+def _have(game: Game, player: Player, sm: Any) -> None:
+    """Write down what the party has of KIT since the last errand."""
+    tree, view = player.planner.tree, player._view(sm, look(sm))
+    for need in KIT:
+        if need not in game.kit and measure(view, tree.test_of(Ask(need))):
+            game.kit[need] = sm.current_screen.party.moves
+
+
 def place(c: Choice) -> str:
     if c.spot is None:
         return "where it stood"
@@ -158,7 +179,11 @@ def line(game: Game) -> str:
     end = f"{game.end} ({game.why})" if game.why else game.end
     died = f", died of {', '.join(game.deaths)}" if game.deaths else ""
     return (f"seed {game.seed:>3}: {end}, turn {game.turns:,}, levels {game.levels}, gold {game.gold}"
-            f"{died}, {len(game.choices)} errands, {game.keys:,} keys, {game.secs:.0f} s")
+            f"{died}{_kit(game)}, {len(game.choices)} errands, {game.keys:,} keys, {game.secs:.0f} s")
+
+
+def _kit(game: Game) -> str:
+    return "".join(f", {need.split(':')[1]} {turn:,}" for need, turn in game.kit.items())
 
 
 def failure(c: Choice) -> str:
@@ -172,6 +197,9 @@ def totals(games: list[Game]) -> str:
         turns = [g.turns for g in games if g.end == end]
         if turns:
             out.append(f"{end}: median {statistics.median(turns):,.0f} turns")
+    for need in KIT:
+        if had := [g.kit[need] for g in games if need in g.kit]:
+            out.append(f"{need}: {len(had)} games, median turn {statistics.median(had):,.0f}")
     deaths = Counter(d for g in games for d in g.deaths)
     out.append(f"deaths: {sum(deaths.values())}" + "".join(f"\n  {n:>4} {d}" for d, n in deaths.most_common()))
     choices = [c for g in games for c in g.choices]
@@ -194,6 +222,7 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", "--seeds", dest="seeds", type=watch_hands._seeds, default=range(1), help="7, or 0-99")
     ap.add_argument("--level", type=int, default=MARK_LEVEL, help=f"the level all but one must reach ({MARK_LEVEL})")
+    ap.add_argument("--kit", action="store_true", help="play till all four Marks and both Exotics are had instead")
     ap.add_argument("--turns", type=int, default=TURNS, help=f"the most turns a game has ({TURNS:,})")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--workers", type=int, default=1, help="games at once, headless (1)")

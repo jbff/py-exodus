@@ -499,6 +499,24 @@ def short_game(assets, watch):
     return watch.opening(7, args, assets, lambda sm, pressed: None, said.append), said
 
 
+def test_the_kit_is_had_as_the_tree_asks_for_it(assets, watch):
+    """``--kit``: each Mark on everyone and each Exotic held, with the turn."""
+    session = PlaySession(assets).start(party=build_party())
+    party, game = session.party, watch.Game(0)
+    player = Player(assets, everything())
+    watch._have(game, player, session.sm)
+    assert game.kit == {}
+    party.moves = 70
+    for m in party.members:
+        m.marks[watch.MARKS.index("fire")] = True
+    watch._have(game, player, session.sm)
+    party.moves = 90
+    party.members[0].marks[watch.MARKS.index("kings")] = True  # not on everyone
+    watch._have(game, player, session.sm)
+    assert game.kit == {"mark:fire": 70} and set(game.kit) < set(watch.KIT)
+    assert "fire 70" in watch.line(game)
+
+
 def test_a_short_game_ends_at_level_2(short_game):
     game, said = short_game
     living = [level for level in game.levels.split("/") if level != "dead"]
