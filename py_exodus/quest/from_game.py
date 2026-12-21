@@ -32,7 +32,7 @@ from py_exodus.entities.stat_targets import (
     SECOND_DEX,
     SECOND_STR,
 )
-from py_exodus.quest.view import CARDS, EXOTICS, Member, Spot, View, kept, no_trips
+from py_exodus.quest.view import CARDS, EXOTIC_KINDS, Member, Spot, View, kept, no_trips
 
 _MELEE = (Profession.FIGHTER, Profession.BARBARIAN, Profession.PALADIN, Profession.RANGER)
 _DEX_SECOND = (Profession.THIEF, Profession.LARK)
@@ -95,7 +95,7 @@ def _member(c: Any) -> Member:
         can_open=_can(c, Spell.APPAR_UNEM),
         mp_a_turn=mana_a_tick(c.profession),
         marks=frozenset(n for n, v in zip(MARK_SLOTS, c.marks) if v),
-        exotics=frozenset(name for name, has in zip(EXOTICS, exotics) if has),
+        exotics=frozenset(name for name, has in zip(EXOTIC_KINDS, exotics) if has),
         stats_short=sum(stats_short(c).values()),
     )
 

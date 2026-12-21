@@ -105,7 +105,7 @@
 | The walk to a chest in sight, at most half the screen across | scripts/costs_figures.py `_CHEST_WALK`, VIEWPORT_TILES // 2 | quest_costs.json, the guessed steps of open_cast and open_hand |
 | What a square by the whirlpool costs a ship's way: more than any way round it, less than a door | `hands/route._WHIRL` | hands/route |
 | The keys that change the craft, B and X, and what a change costs a way (a step) | `hands/route.CHANGES`, `hands/route.find` | hands/route, hands/go |
-| Where an empty ship lies, as far as the party knows | `quest/book.Book.ships`, written by `hands/sea.note` | hands/hands (Go's ships), hands/sea (`has_ship`) |
+| Where an empty ship lies, as far as the party knows | `quest/book.Book` (its ships), written by `hands/sea.note` | hands/hands (Go's ships), hands/sea (`has_ship`) |
 | Whether the party has a ship: aboard, or one it can walk to and step onto | `hands/sea.has_ship` | player/view (View.ship), and the hands |
 | The heading a ship can't sail in | `entities/party.headwind` | screens/overworld (the game's step), hands/eyes (Sight.wind) |
 | What a square in a shot's reach costs a walk | `hands/fire.SHOT_COST`, at `entities/risk.STEPS_A_HIT_POINT` | hands/route (and so hands/go, the hunt and the fight) |
@@ -121,9 +121,9 @@
 | The order of the Marks in a Character | `entities/character.MARK_SLOTS` | world/dungeon (touch_mark), ui/party_panel (MARKS), hands/eyes (Member.marks), quest/view (MARKS, their names), quest/from_game, quest/sim |
 | The dungeons' maps | `quest/view.DUNGEONS`, from assets.MAP_NAME_TO_ID | quest/view, quest/fill, quest/sim, scripts/quest_costs, scripts/costs_recordings |
 | Ambrosia's shrines, where each card is searched for, by the order a Character holds the cards | `special_commands.CARD_SQUARES`; the order: `entities/character.CARD_SLOTS` | do_search, quest/fill (the shrines), quest/from_game (the cards a party holds) |
-| Where the Exotics are dug up | `special_commands.DIGS`; which is whose, by `quest/view.EXOTICS`: `quest/book.DIG_SITES` | do_dig, quest/book (the kinds of spot), quest/fill, quest/sim |
+| Where the Exotics are dug up | `special_commands.DIGS`; which is whose, by `quest/view.EXOTIC_KINDS`: `quest/book.DIG_SITES` | do_dig, quest/book (the kinds of spot), quest/fill, quest/sim |
 | How often a hunt leaves a ship | scripts/costs_ships.py (`TURNS`, `BOARDED`: 48 real games) | quest_costs.json, the outcomes' column "ship" (`quest_costs.py --below` puts it in); quest/planner (the need "ship" is counted by it), quest/sim (`_hunt`) |
-| A way closed on purpose, whatever the party has | `quest/tree.NOWHERE` ("nowhere" in the tree's `near`) | quest_tree.json (the captures and the passage to a healer by ship), player/orders |
+| A way closed on purpose, whatever the party has | `quest/tree.NOWHERE` ("nowhere" as the tree's near) | quest_tree.json (the captures and the passage to a healer by ship), player/orders |
 | The square of Yew the prayer is answered on (the Circle of Light) | `special_commands.PRAY_SQUARE` | do_pray, quest/fill (the circle) |
 | Where the whirlpool starts | `world/whirlpool.Whirlpool` (x, y) | the game, quest/fill (the whirlpool), and through it scripts/quest_costs (Ambrosia's gate) |
 | Where the whirlpool leaves the party on Ambrosia | `screens/overworld.AMBROSIA_LANDING` | screens/overworld, quest/sim |
@@ -168,6 +168,8 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
+| 4 | `world/moons.TURNS_PER_PHASE` | turns a moon keeps its phase | members in a party; the turns of eating off Sosaria |
+| 3 | `world/shots.CANNON_RANGE` | squares the party's own shot flies | how far a pirate's or dragon's does |
 | 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |
 | 16 | `autoplay/dungeon_knowledge.SIZE` | a dungeon's width (DungeonMap's) | Sosaria's size |
 | 0 | `audio.SONG_SILENCE`, `ui/gem_view.PIECE_DOOR` | a song's number; a piece of the gem view | Sosaria's map id |

@@ -22,7 +22,7 @@ from py_exodus.entities.upkeep import equal_share, kept_for_the_dead, lacking
 
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
-EXOTICS = ("weapon", "armour")  # as special_commands.DIGS has their sites
+EXOTIC_KINDS = ("weapon", "armour")  # as special_commands.DIGS has their sites
 #: What the party can notice happening to it (``View.signals``).
 SIGNALS = ("chest", "in_reach", "shut_in", "dark", "at_gate")
 #: The dangers in sight a way may run into (``View.tolls``): the shots on
@@ -261,7 +261,7 @@ def _prefixed(name: str) -> tuple[str, str] | None:
 def _member_value(m: Member, name: str, at_least: int) -> int:
     pre = _prefixed(name)
     if pre and pre[0] in ("mark", "exotic"):
-        known, has = (MARKS, m.marks) if pre[0] == "mark" else (EXOTICS, m.exotics)
+        known, has = (MARKS, m.marks) if pre[0] == "mark" else (EXOTIC_KINDS, m.exotics)
         if pre[1] not in known:
             raise KeyError(name)
         return int(pre[1] in has)

@@ -23,8 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
-from py_exodus.quest.view import Spot
-from py_exodus.quest.view import EXOTICS, Spot
+from py_exodus.quest.view import EXOTIC_KINDS, Spot
 from py_exodus.special_commands import DIGS
 
 #: Every fact there is to learn (``autoplay.discovery.FACT_NOTES``, which this
@@ -40,7 +39,7 @@ GROUND = "ground"
 #: The kind of a town's gate on Sosaria.
 TOWN = "town"
 #: Where each Exotic is dug up, by the kind of spot: a square of Sosaria.
-DIG_SITES = {f"dig:{piece}": square for piece, square in zip(EXOTICS, DIGS)}
+DIG_SITES = {f"dig:{piece}": square for piece, square in zip(EXOTIC_KINDS, DIGS)}
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint.
 SPOT_KINDS = (

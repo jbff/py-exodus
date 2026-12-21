@@ -15,7 +15,7 @@ from py_exodus.quest import fill, sim, tree
 from py_exodus.constants import SOSARIA
 from py_exodus.quest.planner import LAST_RESORT, Errand, Planner
 from py_exodus.quest.book import DIG_SITES
-from py_exodus.quest.view import CARDS, EXOTICS, Spot, share_would_bring
+from py_exodus.quest.view import CARDS, EXOTIC_KINDS, Spot, share_would_bring
 from py_exodus.screens.overworld import AMBROSIA_LANDING
 from tests.quest_helpers import BRITISH_GATE, KEYS, TORCHES
 
@@ -244,7 +244,7 @@ def test_each_isle_has_its_own_exotic(monkeypatch):
     monkeypatch.setattr(sim.Game, "_fails", lambda self, what: False)
     g, had = sim.Game(0, False), set()
     g.ship = True
-    for piece in EXOTICS:
+    for piece in EXOTIC_KINDS:
         isle, = g.book.spots(f"dig:{piece}")
         assert finish(g.outing(errand(f"dig_{piece}", f"exotic:{piece}", isle)), g) == "done"
         had.add(piece)

@@ -287,7 +287,8 @@ def test_the_trips_below_ground_are_autoplay_2s_own():
     estimates the script falls back on are the same figures."""
     home = script.costs_below
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
-    assert home.below(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
+    applied = script.costs_ships.ships(home.below(json.loads(json.dumps(data)), script.MIN_SAMPLES), script.MIN_SAMPLES)
+    assert applied == data  # applied once is applied
     assert set(home.BELOW) == {"mark_kings", "mark", "raid_short", "light_torch", "fountain", "leave"}
     assert {row["from"] for row in home.BELOW.values()} == {"games", "rig", "rods", "trials"}
     for key, row in home.BELOW.items():

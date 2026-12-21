@@ -14,7 +14,7 @@ from tests.play_driver import PlaySession
 from tests.test_game_loop import _build_test_party
 
 PHASES = range(24)
-START = (30, 30)  # open ground for a party that waits
+OPEN_GROUND = (30, 30)  # open ground for a party that waits
 
 
 @pytest.fixture(scope="module")
@@ -102,9 +102,9 @@ def arrive(play, p, count, passage, steps=400):
     seen, changed = p, None  # the phase last shown, and the turn it came on
     for turn in range(1, steps):
         if passage.wait == "on":
-            at = passage.src if turn >= max(passage.walk, 1) else START
+            at = passage.src if turn >= max(passage.walk, 1) else OPEN_GROUND
         else:
-            at = START if turn <= passage.walk else passage.beside
+            at = OPEN_GROUND if turn <= passage.walk else passage.beside
             if turn > passage.walk and seen == passage.phase and changed is not None and turn - changed <= 3:
                 at = passage.src
         party.x, party.y = at
@@ -120,7 +120,7 @@ def arrive(play, p, count, passage, steps=400):
 def test_every_passage_comes_when_it_says(play, full, phase):
     world, party = play.screen, play.party
     world.moon_phase = phase
-    party.x, party.y = START
+    party.x, party.y = OPEN_GROUND
     sight = look(play.sm)
     table = sites(play)
     found = passages(full, sight)
@@ -136,7 +136,7 @@ def test_every_passage_comes_when_it_says(play, full, phase):
 @pytest.mark.parametrize("phase", PHASES)
 def test_a_known_count_narrows_it(play, full, phase):
     play.screen.moon_phase = phase
-    play.party.x, play.party.y = START
+    play.party.x, play.party.y = OPEN_GROUND
     sight = look(play.sm)
     for passage in passages(full, sight):
         for count in range(4):
@@ -169,5 +169,5 @@ def test_nothing_below_ground_or_in_towns(play, full):
 
 def test_the_table_is_the_callers_to_give(play, full):
     """A discovery party knows no table until the notebook's ``moongates``."""
-    play.party.x, play.party.y = START
+    play.party.x, play.party.y = OPEN_GROUND
     assert passages(full, look(play.sm), sites={}) == ()

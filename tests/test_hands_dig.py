@@ -16,12 +16,12 @@ from py_exodus.quest.book import DIG_SITES
 from py_exodus.quest.fill import everything
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import Errand
-from py_exodus.quest.view import EXOTICS, Spot, Test, measure
+from py_exodus.quest.view import EXOTIC_KINDS, Spot, Test, measure
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import new_game, run
 from tests.test_hands_shops import ordered
 
-SITES = {piece: Spot(SOSARIA, *DIG_SITES[f"dig:{piece}"]) for piece in EXOTICS}
+SITES = {piece: Spot(SOSARIA, *DIG_SITES[f"dig:{piece}"]) for piece in EXOTIC_KINDS}
 KINDS = {"weapon": ("weapon", "weapons", WeaponType.EXOTIC), "armour": ("armor", "armors", ArmorType.EXOTIC)}
 DIG = ["o", *"dig", "return"]
 
@@ -64,16 +64,16 @@ def digs(*who):
     return [key for i in who for key in (*DIG, str(i))]
 
 
-@pytest.mark.parametrize("piece", EXOTICS)
+@pytest.mark.parametrize("piece", EXOTIC_KINDS)
 def test_every_member_digs_once(play, full, piece):
     put(play, SITES[piece][1:3])
     assert run(play, ordered(full, order(piece))) == (Done(), digs(1, 2, 3, 4))
     assert has(play, piece) == [True] * 4
-    other, = set(EXOTICS) - {piece}
+    other, = set(EXOTIC_KINDS) - {piece}
     assert has(play, other) == [False] * 4
 
 
-@pytest.mark.parametrize("piece", EXOTICS)
+@pytest.mark.parametrize("piece", EXOTIC_KINDS)
 def test_who_has_it_does_not_dig(play, full, piece):
     """In use, or in the pack."""
     used, pack, exotic = KINDS[piece]
@@ -142,7 +142,7 @@ def test_a_fight_between_two_digs(play, full):
 
 def test_the_order_names_the_piece_and_its_site():
     t, book = opened(tree.load()), everything()
-    for piece in EXOTICS:
+    for piece in EXOTIC_KINDS:
         way = t.ways[f"dig_{piece}"]
         assert way.near is None and way.does == "dig"  # open to the planner
         given = order_for(Errand(way.id, f"exotic:{piece}", book.spots(way.spot)[0], 4), way, t)
@@ -162,7 +162,7 @@ def test_the_planner_and_the_hands_dig_in_a_real_game(assets, monkeypatch):
         m.character.weapon, m.character.armor = WeaponType.DAGGER, ArmorType.CLOTH
         m.character.weapons, m.character.armors = {}, {}
         m.food, m.gold = 150, 0
-    for piece in EXOTICS:
+    for piece in EXOTIC_KINDS:
         put(play, SITES[piece][1:3])
         for _ in range(6000):
             if all(has(play, piece)):
@@ -186,4 +186,4 @@ def test_a_game_saved_before_the_digs_were_two_still_loads(assets):
     saved["planner"]["errands"] = [errand]
     player = Player.from_dict(json.loads(json.dumps(saved)), assets)
     assert not player.planner.errands
-    assert [player.book.spots(kind) for kind in DIG_SITES] == [(SITES[piece],) for piece in EXOTICS]
+    assert [player.book.spots(kind) for kind in DIG_SITES] == [(SITES[piece],) for piece in EXOTIC_KINDS]

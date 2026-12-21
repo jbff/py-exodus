@@ -13,7 +13,7 @@ from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Tree
 from py_exodus.quest.tree import load as load_tree
-from py_exodus.quest.view import CARDS, EXOTICS, Member, Spot, View
+from py_exodus.quest.view import CARDS, EXOTIC_KINDS, Member, Spot, View
 from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
 from py_exodus.world.loader import load_map
 
@@ -24,7 +24,7 @@ ENTRY = (*ENTRY_SQUARE, 0, ENTRY_FACING.name.lower())
 
 #: The lines of the quest tree that tests ask for by name.
 _TREE = load_tree()
-ARMS = frozenset(EXOTICS)  # both, had
+ARMS = frozenset(EXOTIC_KINDS)  # both, had
 STARVING, NEAR_DEATH, FIT, FED = _TREE.starving, _TREE.near_death, _TREE.fit, _TREE.fed
 DEPTHS_LEVEL, DEPTHS_TORCHES = _TREE.depths_level, _TREE.depths_torches
 #: What the tree wants of a pack: keys and torches to have, the gold of Ambrosia's trip.
