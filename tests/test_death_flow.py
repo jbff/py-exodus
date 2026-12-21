@@ -383,8 +383,7 @@ def test_dungeon_food_zero_never_starves_without_a_crossing(sm, asset_mgr):
     """LairWare EatFood (UltimaMisc.c:1470-1487): food 0 with the fraction
     left does not starve. One dungeon move runs AgeChars (UltimaDngn.c:188;
     the first call acts) and takes a tenth of a ration with some left: no
-    underflow, no starvation blow. The
-    move counter does not tick per dungeon move."""
+    underflow, no starvation blow."""
 
     def member(name: str) -> Character:
         char = Character(name, "M", Race.HUMAN, Profession.FIGHTER, hp=6, max_hp=100)

@@ -1280,7 +1280,7 @@ def test_wind_trap_sets_torchtime_to_0(empty_dmap, test_party):
 
 # --- Dungeon meal cadence: LairWare dungeonmech (UltimaDngn.c:183-189)
 # runs AgeChars after every dungeon command; with Party[3] = 1 it acts every
-# 4th call (ledger D-01, user ruling 2026-11-25). No move is counted.
+# 4th call (ledger D-01, user ruling 2026-11-25).
 
 
 class TestDungeonMealCadence:
@@ -1311,9 +1311,10 @@ class TestDungeonMealCadence:
         state._tick_turn()  # call 41 = tick 11: the next ration
         assert (m.food, m.food_tenths) == (148, 9)
 
-    def test_dungeon_tick_does_not_increment_party_moves(self, state):
+    def test_dungeon_tick_counts_one_turn(self, state):
+        """C64 $8DCD (user ruling 2026-12-21): one turn a command."""
         state._tick_turn()
-        assert state.party.moves == 0
+        assert state.party.moves == 1
 
 
     def test_starvation_crossing_wipes_party_through_dungeon_tick(

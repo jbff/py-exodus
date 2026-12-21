@@ -534,9 +534,8 @@ def test_dungeon_get_opens_chest_on_party_tile(monkeypatch):
     assert member.gold == 150 + 57
     assert party.gold == member.gold + 150  # per-member total: the opener's purse plus the untouched Cleric
     assert any("GOLD+57" in msg for msg in screen.text_log.history)
-    # G consumes two turns (the G press itself and the member selection),
-    # but the move counter does not tick in dungeons.
-    assert party.moves == moves_before
+    # G and its answer are one command, so one turn (C64 $8DCD).
+    assert party.moves == moves_before + 1
 
 
 def test_dungeon_get_chest_not_here_consumes_turn(monkeypatch):
@@ -550,8 +549,8 @@ def test_dungeon_get_chest_not_here_consumes_turn(monkeypatch):
 
     assert not screen.text_log.is_waiting_for_input
     assert any("NOT HERE!" in msg for msg in screen.text_log.history)
-    # Turn consumed (press + selection) without a moves increment.
-    assert party.moves == moves_before
+    # One command, one turn, counted.
+    assert party.moves == moves_before + 1
 
 
 def test_dungeon_get_checks_only_party_tile(monkeypatch):

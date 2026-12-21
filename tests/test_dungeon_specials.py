@@ -146,14 +146,13 @@ def test_gremlins_at_a_dead_slot_take_nothing(open_dmap, test_party):
 # --- Creature pool: level defaults 0, excluded from dungeon instances ---
 
 
-def test_dungeon_tick_drains_food_and_never_ticks_moves(open_dmap, test_party):
+def test_dungeon_tick_drains_food_and_counts_turns(open_dmap, test_party):
     """Pending item 23 (USER-DIRECTED GBC-RULES DEVIATION, 2026-11-14): the
     dungeon tick runs the per-member meal pipeline at the underground
     cadence (GBC funcs5.c:1274; LW UltimaMisc.c:1428-1467 corroborates) —
     45 calls are 12 ticks of a tenth: from 9 tenths a ration opens once
     (tick 10), exactly 10 ticks a ration (C64, user ruling 2026-12-05) —
-    while the move counter stays
-    put."""
+    and every call counts a turn (C64 $8DCD)."""
     state = DungeonState(
         open_dmap,
         start_x=5,
@@ -171,7 +170,7 @@ def test_dungeon_tick_drains_food_and_never_ticks_moves(open_dmap, test_party):
         state._tick_turn()
     assert m.food_tenths == 7
     assert m.food == 89
-    assert test_party.moves == moves_before
+    assert test_party.moves == moves_before + 45
 
 
 def test_dungeon_tick_regens_mana_and_ticks_meals(open_dmap, test_party):
@@ -407,8 +406,8 @@ def test_blocked_move_still_ticks(open_dmap, test_party):
     ev = state.move_forward()
 
     assert ev.type == DungeonEventType.BLOCKED
-    # The turn tick runs on the blocked move but the move counter stays.
-    assert test_party.moves == moves_before
+    # The blocked move is a turn, and counted.
+    assert test_party.moves == moves_before + 1
     # The turn tick ran on the blocked move: AgeChars' first call acts
     # (gTime[0] starts at 0) and the meal pool moved by 40.
     assert test_party.members[0].food_tenths == 8
