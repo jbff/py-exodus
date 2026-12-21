@@ -175,7 +175,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     Its prey is every hostile monster in sight, a pirate or a dragon as any
     other (the user, 2026-12-19). It attacks any beside it, even one in the
     water. Else Go walks it beside the nearest prey, all of them its goals in
-    one walk, so it keeps the way it chose while they move. The shots on the
+    one walk, so it keeps the way it chose while they move; to prey a step
+    hid, where ``memory`` saw it, till that is seen empty. The shots on the
     way are weighed as any risk (entities/risk.py): what they may cost
     (fire.toll) against the gold the order says it is worth (``order.prey``). Prey not worth
     its shots, or with no way to it, is passed by: the hunt walks on, and
@@ -208,9 +209,11 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     attacked = _attack(sight, chart, prey)
     if attacked:
         return attacked
+    prey = prey or {at for at in map(tuple, order.memory.pop("prey_seen", ())) if at not in sight.seen}
     goals = _beside(sight, chart, prey) - off
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):
+        order.memory["prey_seen"] = sorted(map(list, prey))
         return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
     return leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)
 

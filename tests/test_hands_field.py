@@ -864,3 +864,34 @@ def test_a_chest_in_a_shooters_reach_is_walked_to_when_ordered(play, full):
     chests(play, (26, 8))
     end, keys, _ = outing(play, full, BAY_PIRATE, order=Order("open_hand", "opened", None))
     assert end == Done() and keys[:3] == ["up", "up", "g"] and not lying(play)
+
+
+#: Seed 43: by the inlet, a giant five squares off across the water; the
+#: way round it begins with a step west, from which it is out of sight.
+INLET, BY_THE_INLET, GIANT = (46, 28), (38, 37), ("giant", 43, 41)
+
+
+def test_prey_seen_is_kept_after_when_a_step_hides_it(play, full):
+    """Seed 43 paced (38, 37) to (37, 37) and back for thousands of turns:
+    one step west hid the giant, and the hunt went back to its circuit. It
+    keeps going to where it saw its prey."""
+    order = hunt(INLET)
+    at(play, *BY_THE_INLET)
+    monsters(play, GIANT)
+    walk = hunting(order, look(play.sm), full)
+    assert isinstance(walk, Walk) and walk.trip == "prey"
+    at(play, 37, 37)
+    sight = look(play.sm)
+    assert not any(f.hostile for f in sight.figures)
+    again = hunting(order, sight, full)
+    assert isinstance(again, Walk) and (again.trip, again.goals) == ("prey", walk.goals)
+
+
+def test_where_prey_was_seen_is_forgotten_once_seen_empty(play, full):
+    order = hunt(INLET)
+    at(play, *BY_THE_INLET)
+    monsters(play, GIANT)
+    hunting(order, look(play.sm), full)
+    monsters(play)  # it went: the square is in sight, and nobody on it
+    walk = hunting(order, look(play.sm), full)
+    assert isinstance(walk, Walk) and walk.trip.startswith("leg")
