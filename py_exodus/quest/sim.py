@@ -11,7 +11,8 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
 * a walk takes up to half as many steps again as the map's distance;
 * on the road the party earns half the experience exploring brings, and eats
   at its rate; so it does on errands whose food nobody recorded;
-* Dawn's wizard is paid 500 to 1,000 gold, as far as the purse goes;
+* Dawn's wizard is paid half to all of the gold the way packs, as far as
+  the purse goes;
 * each risky outing leaves the magic, once, at any figure from none to what it
   was;
 * a bad hurt leaves a member between 2 and 25 in 100 of the HP, and alive;
@@ -34,11 +35,18 @@ from typing import Any, Callable, Iterator, NamedTuple
 
 from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import batch, discovery, services
-from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
+from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL, SURMANDUM_TAKES
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import BEST_ARMORS, BEST_WEAPONS, SMITHS_ARMORS, SMITHS_WEAPONS, smith_prices
-from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, HEAL_EVERY, Party
+from py_exodus.entities.party import (
+    AGE_EVERY_OFF_SOSARIA,
+    FOOD_TENTHS_PER_RATION,
+    HEAL_EVERY,
+    POISON_HURT,
+    STARVING_HURT,
+    Party,
+)
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, rations_to_buy, with_spare
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import SPOT_KINDS, Book
@@ -47,16 +55,18 @@ from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
 from py_exodus.special_commands import BRIBE, do_dig, do_search
+from py_exodus.world.dungeon import ENTRY_SQUARE
+from py_exodus.world.grounds import offset
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonMap
 from py_exodus.world.shrine import POINT, offer, shrine_stat
 
-CASTLE, AMBROSIA, SNAKE = (MAP_NAME_TO_ID[n] for n in ("EXODUS", "AMBROSIA", "SNAKE"))
+CASTLE, AMBROSIA, SNAKE, DAWN, YEW = (MAP_NAME_TO_ID[n] for n in ("EXODUS", "AMBROSIA", "SNAKE", "DAWN", "YEW"))
 LEG = 30  # squares walked between two looks at the party
 PARTS = 4  # an outing is looked at as often
 SHRINES_A_TRIP = 2  # for stats; a trip for Cards visits all it can
-#: Reached by ship only, and by moongate only (the clue survey, section 4).
-BY_SHIP = (CASTLE, MAP_NAME_TO_ID["DEATH"], MAP_NAME_TO_ID["FAWN"], AMBROSIA, SNAKE)
+#: Of the places reached by sea (the cost table's by_sea), those reached by
+#: moongate only (the clue survey, section 4); the rest take a ship.
 BY_GATE = (MAP_NAME_TO_ID["DEVIL"], MAP_NAME_TO_ID["TIME"])
 #: Keys to a shrine's doors beyond the one for the way out; all four take 4.
 DOORS = {"love": 0, "sol": 0, "death": 2, "moons": 3}
@@ -127,7 +137,7 @@ def world() -> World:
     people, behind = {}, set()
     for portal in load_map(SOSARIA, assets).portals:
         mid = portal.dest_map_id
-        if mid not in discovery.TOWNS or mid == discovery.DAWN_MAP:
+        if assets.map_defs[mid].map_type != "city" or mid in (CASTLE, DAWN):
             continue
         gmap = load_map(mid, assets)
         npcs, gmap.npcs = gmap.npcs, []
@@ -203,7 +213,7 @@ def hidden(region: Spot, by_sea: bool) -> list[tuple[str, Spot]]:
 
     def sea(spot: Spot) -> bool:
         mid = world().maps.get((spot.x, spot.y))
-        return spot in isles or mid in BY_SHIP + BY_GATE
+        return spot in isles or mid in _by_sea()
 
     # The whirlpool is at sea and seen from the shore.
     return [
@@ -217,8 +227,7 @@ def hidden(region: Spot, by_sea: bool) -> list[tuple[str, Spot]]:
 def _toward(at: Spot, x: int, y: int, squares: int) -> Spot:
     """As many squares from ``at`` to (x, y), the short way round."""
     place = [at.x, at.y]
-    for i, goal in enumerate((x, y)):
-        gap = (goal - place[i] + SIZE // 2) % SIZE - SIZE // 2
+    for i, gap in enumerate(offset((at.x, at.y), (x, y))):
         step = max(-squares, min(squares, gap))
         place[i] = (place[i] + step) % SIZE
         squares -= abs(step)
@@ -241,6 +250,19 @@ def _in_dungeons() -> list[tuple[str, Spot]]:
     book = world().book
     kinds = [k for k in SPOT_KINDS if k.startswith(("rod:", "fountain:")) or k == "time_lord"]
     return [(kind, spot) for kind in kinds for spot in book.spots(kind)]
+
+
+@cache
+def _castle_door() -> tuple[int, int]:
+    """Where the party stands as it comes into the Castle of Death."""
+    door = next(p for p in _sosaria().portals if p.dest_map_id == CASTLE)
+    return door.start_x, door.start_y
+
+
+@cache
+def _by_sea() -> frozenset[int]:
+    """The places reached by ship or moongate only."""
+    return frozenset(mid for mid, (_x, _y, sea) in costs.load().gates.items() if sea)
 
 
 @cache
@@ -348,8 +370,7 @@ class Game:
         return [m for m in self.party.members if not m.is_disabled()]
 
     def _level(self) -> int:
-        levels = sorted(m.level for m in self._living()) or [1]
-        return levels[min(1, len(levels) - 1)]
+        return costs.level_of(m.level for m in self._living())
 
     def _band(self) -> int:
         return self.costs._band(self._level())
@@ -370,13 +391,13 @@ class Game:
     def _eat(self, m: Any, rations: float) -> None:
         if m.food > 0:
             m.food = max(0, m.food - self._drip((m.name, "food"), rations))
-            m.food_tenths = 9  # what is left of the last ration
+            m.food_tenths = FOOD_TENTHS_PER_RATION - 1  # what is left of the last ration
 
     def _age(self, steps: int) -> None:
         """Turns go by, as ``Party.age_chars`` has it: one in four counts
         anywhere but on Sosaria. Food is left to the cost table: a step is a
         key, and not every key is a turn. With none left, every tenth turn
-        takes 5 HP."""
+        takes STARVING_HURT."""
         ticks = steps if self.at.map_id == SOSARIA else steps / AGE_EVERY_OFF_SOSARIA
         for m in self.party.members:
             m.mp = min(m.max_mp, m.mp + self._drip((m.name, "mp"), ticks))
@@ -385,10 +406,10 @@ class Game:
             if m.food <= 0:
                 m.food_tenths -= self._drip((m.name, "starve"), ticks)
                 while m.food_tenths < 0:
-                    m.food_tenths += 10
-                    if m.apply_damage(5, True) and m.is_disabled():
-                        m.food_tenths = 9  # it stands still for the dead
-            poison = self._drip((m.name, "poison"), ticks) if m.status == Status.POISONED else 0
+                    m.food_tenths += FOOD_TENTHS_PER_RATION
+                    if m.apply_damage(STARVING_HURT, True) and m.is_disabled():
+                        m.food_tenths = FOOD_TENTHS_PER_RATION - 1  # it stands still for the dead
+            poison = self._drip((m.name, "poison"), POISON_HURT * ticks) if m.status == Status.POISONED else 0
             if poison:  # a blow of nothing would kill a member at 0 HP
                 m.apply_damage(poison, True)
         if self.at.map_id in DUNGEONS:
@@ -464,7 +485,7 @@ class Game:
         """Whether the party has what it takes to get there at all."""
         mid = world().maps.get((spot.x, spot.y)) if spot.map_id == SOSARIA else spot.map_id
         isles = (*world().book.spots("dig"), *world().book.spots("serpent"))
-        return self.ship or not (mid in BY_SHIP or spot in isles)
+        return self.ship or not (mid in _by_sea() - set(BY_GATE) or spot in isles)
 
     def _walk(self, goal: Spot) -> Iterator[int]:
         """Go to ``goal``, by the gates; it returns whether it got there."""
@@ -551,9 +572,9 @@ class Game:
         """Inside a town the shops one can walk to are seen, and the others
         once the party has been through its doors. Dawn's are not written
         down: it is only there at dawn."""
-        if mid == discovery.DAWN_MAP:
+        if mid == DAWN:
             return
-        if mid == discovery.YEW_MAP and not self.book.knows("evocare"):
+        if mid == YEW and not self.book.knows("evocare"):
             self._found("circle", world().book.spots("circle")[0])
         for kind in fill._SHOPS:
             for spot in world().book.spots(kind):
@@ -589,9 +610,14 @@ class Game:
         """Through the gate the party stands at."""
         if self.at.map_id == SOSARIA:
             mid = world().maps[self.at.x, self.at.y]
-            self.at = Spot(mid, 1, 1, min(RAIDED[self._band()], deepest) if mid in DUNGEONS else 0)
+            # A town is entered at a dungeon's entry too: the paper game's stand-in.
+            self.at = Spot(mid, *ENTRY_SQUARE, min(RAIDED[self._band()], deepest) if mid in DUNGEONS else 0)
             self._enter(mid)
         return self.at.map_id
+
+    def _packs(self, e: Errand, need: str) -> int:
+        """What the errand's way packs of ``need``."""
+        return next(a.at_least for a in self.planner.tree.ways[e.way].pack if a.need == need)
 
     def _fails(self, what: str) -> bool:
         return self._chance(self.paper["fails"][what])
@@ -777,7 +803,7 @@ class Game:
         return served > 0
 
     def _caster(self, spell: Spell) -> Any:
-        able = [m for m in self._living() if spell.can_cast(m.profession) and m.mp >= spell.cost]
+        able = [m for m in self._living() if spell.castable_with(m.profession, m.mp)]
         return max(able, key=lambda m: m.mp, default=None)
 
     def _cast(self, e: Errand) -> Iterator[int]:
@@ -800,7 +826,7 @@ class Game:
             strong = spell is Spell.SANCTU and caster.mp >= Spell.SANCTU_MANI.cost and Spell.SANCTU_MANI.can_cast(caster.profession)
             caster.mp -= (Spell.SANCTU_MANI if strong else spell).cost
             if e.need == "alive":
-                m.status = Status.ASHES if self._chance(250) else Status.GOOD
+                m.status = Status.ASHES if self._chance(1000 * (1 - SURMANDUM_TAKES)) else Status.GOOD
             elif e.need == "cured":
                 m.status = Status.GOOD
             else:
@@ -975,7 +1001,7 @@ class Game:
         return self.passed
 
     def _enter_castle(self, e: Errand) -> Iterator[int]:
-        self.at = Spot(CASTLE, 32, 62)
+        self.at = Spot(CASTLE, *_castle_door())
         end = self.paper["castle"]
         for steps in self._work("castle"):
             self._risk(end["hurt"] / PARTS, end["died"] / PARTS, 0)
@@ -1002,7 +1028,7 @@ class Game:
         yield from self._work("talk")
         behind = self.planner.tree.ways[e.way].spot == "locked"
         if behind:
-            self.party.keys -= min(2, self.party.keys)
+            self.party.keys -= min(self._packs(e, "keys"), self.party.keys)
             self.party.gold -= min(BRIBE, self.party.gold)
             self._through.add(mid)
             self._enter(mid)
@@ -1074,7 +1100,7 @@ class Game:
         top = self.planner.tree.top_levels  # those of ``unexplored``; the rest are ``undelved``
         levels, n = (range(top), 1) if way.spot == "unexplored" else (range(top, LEVELS), 2)
         left = [z for z in levels if (mid, z) not in self._levels]
-        self.at = Spot(mid, 1, 1, left[0])
+        self.at = Spot(mid, *ENTRY_SQUARE, left[0])
         yield from self._work(way.cost)
         for z in left[:n]:
             self._levels.add((mid, z))
@@ -1099,7 +1125,7 @@ class Game:
                 self._learn(facts_in(line))
                 self._untold.remove(line)
         if WIZARD in self._untold:
-            self.party.gold -= min(self.party.gold, round(1000 * self.rng.uniform(0.5, 1)))
+            self.party.gold -= min(self.party.gold, round(self._packs(e, "gold") * self.rng.uniform(0.5, 1)))
             if not self._fails("dawn"):
                 self._learn(facts_in(WIZARD))
                 self._untold.remove(WIZARD)

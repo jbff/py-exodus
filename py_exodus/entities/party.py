@@ -28,6 +28,10 @@ FOOD_TENTHS_PER_RATION = 10
 AGE_EVERY_OFF_SOSARIA = 4
 #: A member heals a point of HP on every 10th tick of aging (``heal_count``).
 HEAL_EVERY = 10
+#: What starving takes from a member each time the tenths run out (C64 $7481).
+STARVING_HURT = 5
+#: What poison takes from a member each tick of aging (C64 $73E6).
+POISON_HURT = 1
 
 
 def mana_a_tick(profession: Profession) -> int:
@@ -673,10 +677,10 @@ class Party:
                 m.food_tenths = FOOD_TENTHS_PER_RATION - 1
                 self.messages.append("STARVING!")  # C64 $748B
                 cue(sfx.HIT)  # C64 SFX $F7
-                m.apply_damage(5, False)
+                m.apply_damage(STARVING_HURT, False)
             if m.status == Status.POISONED:
                 self.messages.append("POISON!")  # C64 $73E6
-                m.apply_damage(1, False)
+                m.apply_damage(POISON_HURT, False)
             if self.heal_count == 0 and not m.is_disabled():
                 m.hp = min(m.max_hp, m.hp + 1)
 

@@ -30,10 +30,12 @@ FACTS = (
 )
 #: The kind of spot that is a hunting circuit.
 GROUND = "ground"
+#: The kind of a town's gate on Sosaria.
+TOWN = "town"
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint.
 SPOT_KINDS = (
-    "town", GROUND, "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
+    TOWN, GROUND, "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",

@@ -51,9 +51,10 @@ import watch_ap2  # noqa: E402, I001  (it points the saves at a temp folder)
 from py_exodus.quest import costs as cost_table, tree  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
 
-#: The keys the opening measures, and the levels it measures them at.
+#: The keys the opening measures, and the levels it measures them at: the
+#: cost table's first band.
 KEYS = ("hunt", "town", "rest", "rest_town", "rest_heal", "rest_heal_town", "cast", "cast_heal", "sell")
-TOP = 4
+TOP = cost_table.load().uppers[0]
 
 
 def _median(values: list[float]) -> int:

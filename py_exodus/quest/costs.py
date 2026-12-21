@@ -1,8 +1,9 @@
 """What things cost, in steps, for the planner.
 
 All of it is data (``assets/data/quest_costs.json``, measured from recorded
-games by ``scripts/quest_costs.py``). This file only reads it. A ``level`` is
-the second-lowest living member's; the bands are 1-4, 5-9, 10-17 and 18-25.
+games by ``scripts/quest_costs.py``), but where each map opens on Sosaria,
+which is the game's own (its portals, and the whirlpool for Ambrosia). A
+``level`` is ``level_of`` the living; the bands are the table's "bands".
 """
 from __future__ import annotations
 
@@ -10,18 +11,38 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
-from py_exodus.assets import AssetManager
-from py_exodus.constants import SIZE, SOSARIA
+from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
+from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import FOOD, piece_prices, rations_eaten, spare_rations
 from py_exodus.quest.view import Spot
+from py_exodus.world.grounds import steps as _steps_round
+from py_exodus.world.whirlpool import Whirlpool
 
 #: Keys in the table: a visit to a town, and for a party that is in the town
 #: already, the counter alone.
 VISIT, HERE = "town", "here"
 
 DEFAULT_PATH = AssetManager().resolve_path("data", "quest_costs.json")
+
+
+def at_the_counter(key: str, at: Spot, spot: Spot | None) -> bool:
+    """A visit to a town (``VISIT``) by a party in the town already: it costs
+    what the counter alone does (``HERE``)."""
+    return key == VISIT and spot is not None and spot.map_id == at.map_id
+
+
+def band(uppers: tuple[int, ...], level: int) -> int:
+    """The band ``level`` is in, by each band's highest level; past them, the last."""
+    return next((i for i, top in enumerate(uppers) if level <= top), len(uppers) - 1)
+
+
+def level_of(living: Iterable[int]) -> int:
+    """The level the table counts for a party with members at ``living``
+    levels: the second-lowest living member's (the one's, alone; 1, none)."""
+    levels = sorted(living) or [1]
+    return levels[min(1, len(levels) - 1)]
 
 
 @dataclass(frozen=True)
@@ -35,7 +56,7 @@ class Costs:
     per_level: int  # added for each dungeon level
 
     def _band(self, level: int) -> int:
-        return next((i for i, top in enumerate(self.uppers) if level <= top), len(self.uppers) - 1)
+        return band(self.uppers, level)
 
     def do(self, key: str, level: int) -> int:
         """Steps one outing of ``key`` takes a party at ``level``."""
@@ -68,7 +89,7 @@ class Costs:
         (entities/upkeep). A party in the shop's town already makes no visit
         to a town: it uses what the counter alone does, and its walk is the
         town's, where one turn in four counts."""
-        there = key == VISIT and spot is not None and spot.map_id == at.map_id
+        there = at_the_counter(key, at, spot)
         used = -self.outcome(HERE if there else key, level).get(item, 0)
         if item != FOOD:
             return used
@@ -97,18 +118,27 @@ class Costs:
 
 
 def _wrapped(a: Spot, b: Spot) -> int:
-    return sum(min(abs(i - j), SIZE - abs(i - j)) for i, j in ((a.x, b.x), (a.y, b.y)))
+    return _steps_round((a.x, a.y), (b.x, b.y))
+
+
+def _opens() -> dict[int, tuple[int, int]]:
+    """Where each map opens on Sosaria: its portal, and for Ambrosia where
+    the whirlpool starts."""
+    assets = AssetManager()
+    assets.load_definitions()
+    opens = {p.dest_map_id: (p.x, p.y) for p in assets.map_defs[SOSARIA].portals}
+    return {**opens, MAP_NAME_TO_ID["AMBROSIA"]: Whirlpool().pos}
 
 
 def load(path: Path | None = None) -> Costs:
     data: dict[str, Any] = json.loads((path or DEFAULT_PATH).read_text(encoding="utf-8"))
-    bands = data["bands"]
+    bands, opens = data["bands"], _opens()
     return Costs(
         uppers=tuple(int(b.split("-")[1]) for b in bands),
         do_={k: tuple(rows[b]["steps"] for b in bands) for k, rows in data["do"].items()},
         outcomes={k: tuple(rows[b] for b in bands) for k, rows in data["outcome"].items()},
         rates=tuple(data["gold_per_1000_steps"][b] for b in bands),
-        gates={int(m): (g["x"], g["y"], g["sea"]) for m, g in data["gates"].items()},
+        gates={m: (*opens[m], data["by_sea"][str(m)]) for m in sorted(map(int, data["by_sea"]))},
         sea=data["travel"]["sea"],
         per_level=data["travel"]["level"],
     )

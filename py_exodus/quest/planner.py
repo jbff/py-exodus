@@ -18,8 +18,8 @@ from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import bill
-from py_exodus.quest.book import GROUND, Book
-from py_exodus.quest.costs import HERE, VISIT, Costs
+from py_exodus.quest.book import GROUND, TOWN, Book
+from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import LAST_RESORT, PER_ASK, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import Spot, View, bar_reached, heads, kept, measure, shortfall, unmet, worth
 
@@ -214,7 +214,7 @@ class Planner:
                 return
         way = self.tree.ways[LAST_RESORT]
         gate = Spot(SOSARIA, *self.costs.gate(self._view.at))  # on the spot, but never inside a town
-        here = gate if gate in self._book.spots(VISIT) else self._view.at
+        here = gate if gate in self._book.spots(TOWN) else self._view.at
         spot = self._nearest(way, (s for s in self._known(way) if not self._is_aside(way, s))) or here
         self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
 
@@ -330,8 +330,7 @@ class Planner:
     def _look(self, view: View, book: Book) -> None:
         """Start a choice, with nothing remembered from the last."""
         self._view, self._book = view, book
-        levels = sorted(m.level for m in view.members if m.alive) or [1]
-        self._level = levels[min(1, len(levels) - 1)]  # as the cost table counts it
+        self._level = level_of(m.level for m in view.members if m.alive)
         self._looks, self._reach, self._memo = {}, {}, {}
         shop, hunt = self.tree.grocer, self.tree.ways[LAST_RESORT]  # the two figures a measure asks the bill with
         used = self._used(shop, self._nearest(shop, self._known(shop))) if shop else 0
@@ -505,7 +504,7 @@ class Planner:
     def _steps(self, way: Way, spot: Spot | None, ask: Ask | None = None) -> float:
         if way.rests:  # its own length, for what it is asked (no ask yet: none)
             return self.tree.rest_length(way, self._view, ask) if ask else 0
-        there = way.cost == VISIT and way.counter and spot and spot.map_id == self._view.at.map_id
+        there = way.counter and at_the_counter(way.cost, self._view.at, spot)
         return self._travel(spot) + self.costs.do(HERE if there else way.cost, self._level)
 
     def _is_aside(self, way: Way, spot: Spot | None) -> bool:

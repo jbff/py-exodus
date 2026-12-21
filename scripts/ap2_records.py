@@ -7,6 +7,7 @@ from typing import Any
 
 from py_exodus.hands.eyes import _where
 from py_exodus.player.player import Choice
+from py_exodus.quest.costs import level_of
 from py_exodus.quest.view import Spot
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
@@ -196,13 +197,12 @@ class Visits:
 
 def _party(party: Any) -> dict:
     members = party.members
-    living = sorted(m.level for m in members if not m.is_disabled()) or [1]
     return {
         "turn": party.moves, "gold": party.gold, "food": sum(m.food for m in members),
         "hp": [0 if m.is_disabled() else m.hp for m in members], "max": [m.max_hp for m in members],
         "exp": [m.exp for m in members], "alive": [not m.is_disabled() for m in members],
         "poisoned": [m.status.name == "POISONED" for m in members],
-        "level": living[min(1, len(living) - 1)],  # as the cost table counts it
+        "level": level_of(m.level for m in members if not m.is_disabled()),
     }
 
 

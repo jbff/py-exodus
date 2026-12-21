@@ -64,7 +64,10 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import EXP_A_LEVEL, SOSARIA, START, VIEWPORT_TILES
+from py_exodus.combat.magic import SANCTU_HEAL, SANCTU_MANI_HEAL
+from py_exodus.constants import EXP_A_LEVEL, MAX_PARTY_MEMBERS, SOSARIA, START, VIEWPORT_TILES, Profession, Spell
+from py_exodus.entities.party import mana_a_tick
+from py_exodus.quest.costs import band, level_of
 from py_exodus.quest.view import DUNGEONS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -86,7 +89,9 @@ CREDITED = ("raid", "raid_short", "mark", "hunt", "explore", "explore_dungeon")
 DISC_KEYS = ("talk", "explore_dungeon", "dawn", "explore")
 #: Whose poisoned and died come from discovery games.
 RISKY = ("hunt", "raid", "mark")
-#: What a short raid says it is doing, and any raid.
+#: What a short raid says it is doing, and any raid: the old autoplay's
+#: words in its recordings, its own depth (the tree's top_levels was set to
+#: it, but a change to the tree does not change what was recorded).
 RAID_PLAN, SHORT = re.compile(r"Levels: 1 to \d+"), "Levels: 1 to 3"
 TRAVEL = {"sea": 100, "level": 20}
 
@@ -101,7 +106,7 @@ ESTIMATES = {
     "explore_dungeon": 300, "set_out": 400,
     "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
     "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400,
-    "fight": 12, "cast_heal": (32, 32, 72, 120),
+    "fight": 12,
 }
 #: The rests: their length, and so what they heal, is the game's (quest/tree
 #: rest_length, from quest/view rest_turns), never the table's. They keep an
@@ -112,14 +117,33 @@ ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items()}  # as
 #: spell or the G.
 _CHEST_WALK = VIEWPORT_TILES // 2
 ESTIMATES |= {"open_cast": ESTIMATES["cast"] + _CHEST_WALK, "open_hand": ESTIMATES["step"] + _CHEST_WALK}
+#: The healer the table assumes, by band: their magic, and a member's HP.
+_HEALER = ((25, 300), (25, 750), (60, 1400), (99, 2200))
+
+
+def _cast_heal(magic: int, hp: int) -> tuple[int, int]:
+    """Casting until the magic is out: SANCTU MANI while it can be cast, then
+    SANCTU, each healing its average. What it heals, in hundredths of a
+    member's HP, and its steps: the spells, and the turns that bring the
+    magic back (Party.age_chars)."""
+    left, casts, healed = magic, 0, 0.0
+    for spell, heals in ((Spell.SANCTU_MANI, SANCTU_MANI_HEAL), (Spell.SANCTU, SANCTU_HEAL)):
+        while left >= spell.cost:
+            left, casts, healed = left - spell.cost, casts + 1, healed + sum(heals) / 2
+    return round(100 * healed / hp), casts * ESTIMATES["cast"] + (magic - left) // mana_a_tick(Profession.CLERIC)
+
+
+_CAST_HEAL = [_cast_heal(magic, hp) for magic, hp in _HEALER]
+ESTIMATES["cast_heal"] = tuple(steps for _healed, steps in _CAST_HEAL)
 #: What one outing heals, in hundredths of a member's HP, added up over the
-#: members, by band: worked out from the game's rules, not measured. The
-#: healer's magic is taken as 25, 25, 60 and 99, HP as 300, 750, 1400, 2200.
-#: cast_heal: SANCTU (10 magic, 11-30 HP) or SANCTU MANI (50, 21-100) until the
-#: magic is out; its steps are the spells and the turns, one a point, that
-#: bring the magic back. A healer's 200 gold heals one member, a fountain all
-#: four. A rest heals all it is asked for (RESTS).
-HEALED = {"cast_heal": (14, 5, 6, 6), "town": (100,) * 4, "fountain": (400,) * 4}
+#: members, by band: worked out from the game's rules, not measured.
+#: cast_heal: as ``_cast_heal``. A healer's heal makes one member whole, a
+#: fountain every member. A rest heals all it is asked for (RESTS).
+HEALED = {
+    "cast_heal": tuple(healed for healed, _steps in _CAST_HEAL),
+    "town": (100,) * len(BANDS),
+    "fountain": (100 * MAX_PARTY_MEMBERS,) * len(BANDS),
+}
 #: The hunt's outing at levels 1-4, its one home, in the table the planner
 #: reads and in the record (``--apply``) alike: the steps
 #: from a hunt's start to its first fight, the walk there taken off, the
@@ -223,8 +247,8 @@ class Scan:
 
 
 def _level(r: dict) -> int:
-    living = sorted(lv for lv, st in zip(r["lv"], r["st"]) if st in "GP")
-    return living[min(1, len(living) - 1)] if living else min(r["lv"])
+    living = [lv for lv, st in zip(r["lv"], r["st"]) if st in "GP"]
+    return level_of(living) if living else min(r["lv"])
 
 
 def _newly(start: dict, r: dict, bad: str) -> bool:
@@ -421,7 +445,7 @@ def _row(os: list[Outing]) -> dict:
 
 
 def band_of(level: int) -> int:
-    return next((i for i, (lo, hi) in enumerate(BANDS) if level <= hi), len(BANDS) - 1)
+    return band(tuple(hi for _lo, hi in BANDS), level)
 
 
 def _measure(all_outings: Iterable[Outing]) -> dict[tuple[str, int], dict]:
@@ -532,12 +556,12 @@ def _gold_rates(do: dict, outcome: dict) -> dict:
     return {label: rates[_nearest(rates, b)] for b, label in enumerate(LABELS)}
 
 
-def gates() -> dict[str, dict]:
-    """Where each map opens on Sosaria, and whether the way there is by sea
-    (no walk on foot from where a new party starts: a ship or a moongate)."""
+def by_sea() -> dict[str, bool]:
+    """For each map opened from Sosaria, whether the way there is by sea (no
+    walk on foot from where a new party starts: a ship or a moongate).
+    Where each opens is the game's own (quest/costs reads the portals)."""
     from py_exodus.assets import AssetManager
     from py_exodus.constants import Transport
-    from py_exodus.quest import fill
     from py_exodus.screens.overworld import can_move_to
     from py_exodus.world.loader import load_map
 
@@ -556,18 +580,17 @@ def gates() -> dict[str, dict]:
                 dry.add(n)
                 queue.append(n)
 
-    def by_sea(x: int, y: int) -> bool:
+    def sea(x: int, y: int) -> bool:
         around = ((0, 0), (0, -1), (0, 1), (1, 0), (-1, 0))
         return not any(((x + dx) % w, (y + dy) % h) in dry for dx, dy in around)
 
     out = {
-        p.dest_map_id: (p.x, p.y, by_sea(p.x, p.y))
+        p.dest_map_id: sea(p.x, p.y)
         for p in sosaria.portals
         if p.dest_map_id in TOWNS or p.dest_map_id in DUNGEONS
     }
-    whirl = fill.everything().spots("whirlpool")[0]
-    out[AMBROSIA] = (whirl.x, whirl.y, True)
-    return {str(m): {"x": x, "y": y, "sea": sea} for m, (x, y, sea) in sorted(out.items())}
+    out[AMBROSIA] = True  # by the whirlpool, at sea
+    return {str(m): out[m] for m in sorted(out)}
 
 
 def read(trace_dir: Path) -> Iterator[Scan]:
@@ -602,7 +625,7 @@ NOTE = (
     "poisoned and died are outings in 1000 in which someone was newly "
     "poisoned or died, for hunt, raid and mark taken from discovery games "
     "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
-    "a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk "
+    "a raid or hunt earned in the band. by_sea: for each map opened from Sosaria, no walk "
     "there from the start, so a ship or a moongate. travel: the steps added "
     "for a place by sea and for each dungeon level. from: ap2 marks the hunt "
     "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
@@ -637,7 +660,7 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "note": NOTE,
         "bands": list(LABELS),
         **table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings)),
-        "gates": gates(),
+        "by_sea": by_sea(),
         "travel": TRAVEL,
         "paper": PAPER,
     }

@@ -80,6 +80,9 @@ class SpellResult:
 #: $571F; user rulings 2026-12-05).
 SANCTU_HEAL = (11, 30)
 SANCTU_MANI_HEAL = (21, 100)
+#: The chance SURMANDUM raises the dead; else they crumble to ashes (a
+#: user-directed GBC-rules deviation, 2026-11-14).
+SURMANDUM_TAKES = 0.75
 
 
 # Spell name and synonym lookup table
@@ -581,7 +584,7 @@ def _apply_spell_effect(
         # LairWare UltimaSpellCombat.c:353 changes only 'D' -> 'G': the HP
         # stays as it was (0 after a death), as at the healer (user ruling
         # Q19; the port used to set 1).
-        if random.random() < 0.75:
+        if random.random() < SURMANDUM_TAKES:
             target_char.status = Status.GOOD
             return SpellResult(
                 success=True,
