@@ -261,7 +261,7 @@ def test_no_frigate_is_no_reason_to_leave_the_rest(p, full):
         return "done", replace(outcome(e, v, p.tree, p.costs), ship=False)
 
     log = run(p, novice(food=(60,) * 4, at=Spot(0, 51, 57)), full, answer)
-    assert {"touch_fire", "touch_force"} <= set(ways(log)) and "touch_snake" not in ways(log)  # over the sea
+    assert {"touch_fire", "touch_force", "touch_snake"} <= set(ways(log))
     assert log[-1].after.members[0].level == TOP_LEVEL
     assert min(m.food for turn in log for m in turn.after.members) > 0
 

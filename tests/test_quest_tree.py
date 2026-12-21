@@ -89,7 +89,6 @@ DEEP = (
 )
 #: The walk to the rod of Kings: torches for the top of a dungeon, and fit for its fights.
 TOUCH_PACK = (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), Ask("food"))
-BY_SEA = (DEEP[0], (*DEEP[1], Ask("ship")), DEEP[2])  # the only dungeon out of reach on foot
 AMBROSIA = (
     ("ambrosia", "whirlpool", "shrines", "search"),
     (Ask("mark:kings"), Ask("max_hp"), Ask("ship")),
@@ -106,7 +105,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("food", 
         ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), TOUCH_PACK)),
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
-        ("touch_snake", BY_SEA),
+        ("touch_snake", DEEP),  # its island by moongate, or by a ship the party has
         ("dig_weapon", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("dig_armour", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("ambrosia_cards", AMBROSIA),

@@ -25,7 +25,14 @@ left to walk to, is the walk out: it costs what lies on the hands' way
 out from where the party stands, as ``leave`` would. A trip into a dungeon
 whose way in is not known yet costs nothing: nothing is known against it.
 
-The length is what that same way counts for on the hands' route, one way:
+Nor is it a way there when the hands know none over Sosaria to the
+dungeon's door: by land, with a ship the party knows of, or by a moongate
+(hands/gates.way). To a place it would go to by gate, the walk over Sosaria
+is as long as that way takes, the wait for the gate with it (``over``), in
+the place of the distance and the table's charge for the sea. It begins at
+the gate of the town or dungeon the party is in: the moons stand still there.
+
+The length below ground is what that same way counts for on the hands' route, one way:
 a turn a key, and what a strange wind adds; not what its traps and
 gremlins add, which have their toll. The fights it may expect come to it:
 the game's odds of one for each turn on an empty square of that level, times
@@ -42,18 +49,19 @@ import math
 from typing import NamedTuple
 
 from py_exodus.entities import risk
-from py_exodus.hands import below, sea
-from py_exodus.hands.chart import SOSARIA, Chart
+from py_exodus.hands import below, gates, sea
+from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.dungeon_jobs import VISITS
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.field_jobs import shots_on_the_way
-from py_exodus.hands.fire import under_fire
+from py_exodus.hands.fire import toll, under_fire
 from py_exodus.hands.levels import DANGERS, Levels
 from py_exodus.hands.order import Order
+from py_exodus.hands.route import Route
 from py_exodus.quest import costs
 from py_exodus.quest.book import Book
 from py_exodus.quest.tree import Tree, Way
 from py_exodus.quest.view import Spot
+from py_exodus.world import moons
 from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, fight_odds
 from py_exodus.world.map import DungeonTile
 
@@ -84,7 +92,9 @@ class Trips:
         self._sight: Sight | None = None
         self._tolls: dict[tuple[str, Spot | None], float] = {}
         self._here: dict[int, Crossed] = {}  # by depth
-        self._walks: dict[tuple, int] = {}  # by the squares walked to on Sosaria
+        self._walks: dict[tuple, Route | None] = {}  # by the squares walked to on Sosaria
+        self._shot: dict[tuple, int] = {}  # what the shots on each may cost
+        self._lands: dict[Square, Square] | None = None  # Sosaria's (sea.lands)
         self._fire: frozenset | None = None  # the squares in sight a shot can reach
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
@@ -101,12 +111,62 @@ class Trips:
 
     def _shots(self, sight: Sight, spot: Spot) -> int:
         """The walk over Sosaria to the spot, or to its way in."""
-        goals = ((spot.x, spot.y),) if spot.map_id == SOSARIA else self._chart.ways_in(spot.map_id)
+        if sight.place != "surface" or sight.map_id != SOSARIA:
+            return 0
+        goals = self._goals(spot)
+        if goals not in self._shot:
+            walk = self._walk(sight, goals) if self._under_fire(sight) else None
+            self._shot[goals] = toll(sight, walk.turns(self._start(sight)), self._chart) if walk else 0
+        return self._shot[goals]
+
+    def _under_fire(self, sight: Sight) -> frozenset[Square]:
         if self._fire is None:
             self._fire = under_fire(sight, self._chart)
+        return self._fire
+
+    def _goals(self, spot: Spot) -> tuple[Square, ...]:
+        """The spot's square of Sosaria, or its way in."""
+        return ((spot.x, spot.y),) if spot.map_id == SOSARIA else self._chart.ways_in(spot.map_id)
+
+    def _start(self, sight: Sight) -> Square | None:
+        """Where a walk over Sosaria begins; None: not known."""
+        at = (sight.x, sight.y) if sight.map_id == SOSARIA else next(iter(self._chart.ways_in(sight.map_id)), None)
+        return at if at and self._chart.tile(SOSARIA, *at) else None
+
+    def _walk(self, sight: Sight, goals: tuple[Square, ...]) -> Route | None:
+        """The hands' way over Sosaria."""
         if goals not in self._walks:
-            self._walks[goals] = shots_on_the_way(sight, self._chart, set(goals), self._fire, sea.ships(self._book, SOSARIA))
+            ships, sites = sea.ships(self._book, SOSARIA), gates.sites(self._book, SOSARIA)
+            start, fire = self._start(sight), self._under_fire(sight)
+            found = gates.way_over(sight, self._chart, start, set(goals), fire, ships, sites) if start and goals else None
+            self._walks[goals] = found
         return self._walks[goals]
+
+    def _by_land(self, start: Square, goals: tuple[Square, ...]) -> bool:
+        if self._lands is None:
+            self._lands = sea.lands(self._chart, SOSARIA)
+        return start in self._lands and self._lands[start] in map(self._lands.get, goals)
+
+    def _no_way(self, sight: Sight, goals: tuple[Square, ...]) -> bool:
+        """The hands would find none over Sosaria. False: nothing is known of
+        where the walk begins, or where to."""
+        start = self._start(sight)
+        return bool(start and goals) and not self._by_land(start, goals) and self._walk(sight, goals) is None
+
+    def over(self, sight: Sight, spot: Spot | None) -> int | None:
+        """The turns of the walk over Sosaria to ``spot`` or its way in, if
+        the hands would take a moongate there; None: they would not."""
+        self._look_from(sight)
+        if spot is None or spot.map_id == sight.map_id != SOSARIA:
+            return None
+        start, goals = self._start(sight), self._goals(spot)
+        if not (start and goals) or self._by_land(start, goals):
+            return None
+        walk, sites = self._walk(sight, goals), gates.sites(self._book, SOSARIA)
+        way = (start, *walk.squares) if walk else ()
+        if not gates.taken(sites, way):
+            return None
+        return len(walk.squares) + gates.wait(sites, way, moons.celestial(*sight.moons))
 
     def _below(self, sight: Sight, way: Way, spot: Spot) -> float:
         levels = self._chart.levels
@@ -115,6 +175,8 @@ class Trips:
         if dungeon is None or not levels.holds(dungeon):
             return 0
         inside = sight.place == "dungeon" and sight.map_id == dungeon
+        if not inside and self._no_way(sight, self._chart.ways_in(dungeon)):
+            return NO_WAY
         levels = levels if inside else levels.anew()
         depth = way.depth or Order.depth if door else Order.depth  # a visit keeps to its levels
         crossed = self._from_here if inside else self._from_the_door
@@ -164,7 +226,8 @@ class Trips:
 
     def _look_from(self, sight: Sight) -> None:
         if sight is not self._sight:
-            self._sight, self._tolls, self._here, self._walks, self._fire = sight, {}, {}, {}, None
+            self._sight, self._tolls, self._here, self._fire = sight, {}, {}, None
+            self._walks, self._shot, self._lands = {}, {}, None
 
     def _from_here(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed:
         if depth not in self._here:

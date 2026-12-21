@@ -8,13 +8,14 @@ from functools import partial
 from typing import Any
 
 from py_exodus.constants import Transport
-from py_exodus.hands import below
+from py_exodus.hands import below, gates
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.fire import under_fire, unseen_reach
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price
+from py_exodus.world import moons
 from py_exodus.world.map import DungeonMap
 from py_exodus.world.shots import CANNON_RANGE
 
@@ -50,7 +51,13 @@ class Go:
     one.
 
     It goes by land if any way by land is known. Only with none does it take
-    a ship: one of ``ships``, or the one it is aboard, and then it lands where
+    a moongate of ``sites`` (gates.py) or a ship, whichever is cheaper, the
+    wait for the gate counted. It waits on the gate's site, or beside it
+    while a wrong moon may open there; the moons end that wait, so its turns
+    do not count against its headway. In a shot's reach it never waits so: it
+    fails "in reach".
+
+    The ship is one of ``ships``, or the one it is aboard; then it lands where
     the whole way left is cheapest. Its route says where to go aboard and
     where to leave the ship; it takes a new one when the ship it goes to is
     gone. A voyage is priced again too when its next square is one by the whirlpool.
@@ -83,6 +90,7 @@ class Go:
         self.wary: Set[Square] = frozenset()  # squares a step counts route._WARY on
         self.prey: Set[Square] = frozenset()  # where the monsters it goes up to stand
         self.ships: Set[Square] = frozenset()  # where an empty ship lies, as far as is known
+        self.sites: gates.Sites = {}  # the moongates' sites it knows of
         self.depth = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
         self._map_id = map_id
         self._route: tuple[Step, ...] = ()  # the squares still to go, and where to press B and X
@@ -112,16 +120,21 @@ class Go:
         aboard = sight.craft == Transport.SHIP
         fire, dear = under_fire(sight, chart, self.prey), whirlpool(sight, chart, goals) if aboard else frozenset()
         terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": self.ships}
-        way = partial(self._way, sight, chart, here, moongates(sight, goals) | self.off, people, terms)
-        cost = partial(price, chart, self._map_id, **terms)
+        phase = moons.celestial(*sight.moons)
+        opened = moongates(sight, goals)
+        way = partial(self._way, sight, chart, here, opened, people, terms)
+
+        def cost(squares: tuple[Step, ...]) -> float:
+            return price(chart, self._map_id, squares, **terms) + gates.wait(self.sites, (here, *squares), phase)
+
         shots = fire - unseen_reach(chart)  # a shooter's in sight: the map's own were priced when the way was chosen
         # The route chosen is kept. A new one only with no route yet, when
         # pushed off it, or blocked: a locked door (is there still no other
-        # way, and a key?), someone on the next square, or the ship it goes
-        # to gone; or, with a shot's reach on it or the whirlpool at the next
-        # square, for one that is cheaper now.
+        # way, and a key?), someone on the next square, a moongate that has
+        # opened there, or the ship it goes to gone; or, with a shot's reach
+        # on it or the whirlpool at the next square, for one that is cheaper now.
         off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(here)
-        if off or self._route[0] in people:
+        if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
             if not found:
                 return Failed("no way")
@@ -130,6 +143,13 @@ class Go:
             found = way()
             if found and found.steps < cost(self._route):
                 self._route, self._fewest = found.squares, None
+        hop = self._hop(here)
+        stand = hop and gates.may_stand(self.sites, hop, phase)
+        if hop and (hop[0] == here or not stand):  # on the gate's site; or beside it, and not to step on yet
+            if here in fire:
+                return Failed("in reach")
+            self._since += 1  # the moons' turns are not the party's
+            return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
             if found and (found.steps <= cost(self._route) or here in fire):
@@ -187,25 +207,27 @@ class Go:
         terms: dict[str, Any], shut: Set[Square] = frozenset(),
     ) -> Route | None:  # fmt: skip
         """The cheapest way by land, if there is any; else, and from aboard,
-        the cheapest by land and sea. Either goes around ``people`` if it
+        the cheapest by ship or gate (gates.way). Any goes around ``people`` if it
         can; else through them, to wait for them. A square beside a monster
         or ``wary`` counts ``route._WARY`` steps, one in a shot's reach what the shots
-        there may take (fire.py). People are no reason for a door more.
+        there may take (fire.py). People are no reason for a door more. No
+        way is over a ``blocked`` square, unless it is to it, nor over ``off``.
         ``shut``: not by those squares."""
-        look_for = partial(
-            find, chart, self._map_id, here, self.goals, **terms, keys=sum(m.keys for m in sight.members)
-        )
-        blocked = blocked | shut
-        aboard = sight.craft == Transport.SHIP
-        by_land, by_sea = [] if aboard else [None], [self.ships] if aboard or self.ships else []
-        for ships in by_land + by_sea:
-            through = look_for(blocked=blocked, ships=ships)
-            around = look_for(blocked=blocked | people, ships=ships) if through and people else through
+        look_for = partial(find, chart, self._map_id, **terms, keys=sum(m.keys for m in sight.members))
+
+        def look(start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None) -> Route | None:
+            walls = blocked - goals | self.off | shut | off
+            through = look_for(start, goals, blocked=walls, ships=ships)
+            around = look_for(start, goals, blocked=walls | people, ships=ships) if through and people else through
             if around and around.steps // DOOR > through.steps // DOOR:
                 around = None
-            if through:
-                return around or through
-        return None
+            return around or through
+
+        goals = frozenset(chart.on_map(self._map_id, *goal) for goal in self.goals)
+        return gates.way(
+            chart, look, here, goals, aboard=sight.craft == Transport.SHIP, ships=self.ships,
+            table=self.sites, phase=moons.celestial(*sight.moons),
+        )  # fmt: skip
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
         """``wary``, and every square beside a monster."""
@@ -246,9 +268,25 @@ class Go:
             return False
         return sight.wind is None or _SAILS[sight.wind] == self._key(chart, here)
 
+    def _hop(self, here: Square) -> gates.Hop | None:
+        """The gate the route takes, if the party is on its site or next to it."""
+        return gates.taken(self.sites, (here, *self._route[:2]))
+
+    def _aside(self, chart: Chart, here: Square, shut: Set[Square]) -> str:
+        """The key off the gate's site; or with nowhere to step, the wait."""
+        for (dx, dy), key in KEYS.items():
+            to = chart.on_map(self._map_id, here[0] + dx, here[1] + dy)
+            if to not in shut and chart.open_to(self._map_id, *to, Transport.FOOT):
+                self._route = (to, here, *self._route)
+                return key
+        return "space"
+
     def _key(self, chart: Chart, here: Square) -> str:
         """The next key of the route: onto its next square, or B or X where
-        that is due; empty if the square isn't beside the party."""
+        that is due, or the wait on a gate's site; empty if the square isn't
+        beside the party."""
+        if gates.taken(self.sites, (here, *self._route[:1])):
+            return "space"
         if self._route and self._route[0] in CHANGES.values():
             return self._route[0]
         for (dx, dy), key in KEYS.items():

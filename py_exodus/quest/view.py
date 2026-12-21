@@ -94,16 +94,17 @@ class View:
     #: What each danger in sight (``TOLLS``) may cost the party, in gold, by
     #: the game's odds as it stands now (entities/risk.py); none: nothing.
     tolls: dict[str, int] = field(default_factory=dict)
-    #: What a way's trip to ``spot`` may cost the party, in gold, by the
-    #: same rule: the shots on the walk over Sosaria, and below ground the
-    #: traps and gremlins on the way there, as far as the party knows it.
-    #: No end of gold: it knows no way there. It
-    #: is asked for, not held: only whoever walks knows the way.
+    #: What a way's trip to ``spot`` may cost the party, in gold, by the same
+    #: rule: the shots on the walk over Sosaria, and below ground the traps and
+    #: gremlins on the way there, as far as the party knows it; no end of gold:
+    #: it knows none. Asked for, not held: only whoever walks knows the way.
     trips: Callable[[str, Spot | None], float] = field(default=no_trips, compare=False)
     #: The turns of the way to ``spot`` that are spent below ground, out of
     #: the dungeon the party is in and into the spot's; None: there are none,
-    #: or no such way is known. Asked for as ``trips`` is.
+    #: or no such way is known. And ``over``: those of the walk over Sosaria
+    #: by moongate, its wait too; None: by no gate. Asked for as ``trips`` is.
     below: Callable[[Spot | None], int | None] = field(default=lambda spot: None, compare=False)
+    over: Callable[[Spot | None], int | None] = field(default=lambda spot: None, compare=False)
     done: frozenset[str] = frozenset()
 
     @property

@@ -1,19 +1,29 @@
-"""The moons' rule (world/moons.py) and the moongate passages (hands/gates.py),
+"""The moons' rule (world/moons.py) and the ways by moongate (hands/gates.py),
 checked against the real OverworldScreen over all 24 phases."""
 import random
+from itertools import pairwise
 
 import pytest
 
 from py_exodus.constants import SOSARIA
+from py_exodus.hands import gates
+from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.gates import passages
+from py_exodus.hands.go import NO_HEADWAY, Go
+from py_exodus.hands.route import find
+from py_exodus.hands.sea import lands
+from py_exodus.quest.book import Book
+from py_exodus.quest.fill import everything
 from py_exodus.screens.overworld import moon_phases
 from py_exodus.world import moons
 from tests.play_driver import PlaySession
+from tests.quest_helpers import gate
 from tests.test_game_loop import _build_test_party
+from tests.test_hands_go import monsters, walk
 
 PHASES = range(24)
+SITES = gates.sites(everything(), SOSARIA)
 OPEN_GROUND = (30, 30)  # open ground for a party that waits
 
 
@@ -33,6 +43,7 @@ def play(assets):
     session = PlaySession(assets).start(party=_build_test_party())
     session.screen.creatures.clear()
     session.screen.random_encounters_enabled = False
+    session.sm.autoplay_enabled = True  # as the hands have it: a key ends a gate's flash
     for member in session.party.members:  # a round of the moons is 96 turns, and many are waited
         member.food, member.hp = 9999, member.max_hp
     return session
@@ -89,85 +100,197 @@ def test_the_open_gate_and_where_it_leads(play, phase):
             assert where == at
 
 
-# --- passages ------------------------------------------------------------------
+# --- standing on a site ----------------------------------------------------------
+
+SNAKE_SITE, SNAKE_DOOR, MAINLAND, SOUTH = (57, 46), gate("SNAKE"), (8, 8), (36, 58)
+HOPS = [(p, moons.phases(p)) for p in PHASES if moons.phases(p)[0] != moons.phases(p)[1]]
+#: Neither the first nor the last its site opens to in a round: not to be told apart in time.
+IN_THE_MIDDLE = [p for p, (slow, _) in HOPS if {p - 1, p + 1} <= {q for q, (other, _) in HOPS if other == slow}]
 
 
-def arrive(play, p, count, passage, steps=400):
-    """Play a passage out in the real game: the turn on which the party is
-    carried to its end, or None. It stands on the site from the turn it gets
-    there, or waits beside it and steps on in the turns after it sees the
-    phase come."""
-    world, party = play.screen, play.party
-    world.moon_phase, party.moon_turns = p, count
-    seen, changed = p, None  # the phase last shown, and the turn it came on
-    for turn in range(1, steps):
-        if passage.wait == "on":
-            at = passage.src if turn >= max(passage.walk, 1) else OPEN_GROUND
-        else:
-            at = OPEN_GROUND if turn <= passage.walk else passage.beside
-            if turn > passage.walk and seen == passage.phase and changed is not None and turn - changed <= 3:
-                at = passage.src
-        party.x, party.y = at
-        world._finish_turn(None)
-        if (party.x, party.y) != at:  # carried: to the right place, or not
-            return turn if (party.x, party.y) == passage.dst else None
-        if party.moon_phase != seen:
-            seen, changed = party.moon_phase, turn
-    return None
+@pytest.mark.parametrize("opens", [p for p, _ in HOPS])
+def test_a_party_that_stands_there_by_the_rule_is_carried_where_it_goes(play, opens):
+    """Whatever the phase, the count within it and the walk: played out in
+    the real game by ``may_stand`` alone, no later than ``carried`` says."""
+    world, party, table = play.screen, play.party, sites(play)
+    hop = moons.gate(table, opens)
+    if opens in IN_THE_MIDDLE:
+        assert {gates.carried(table, hop, p, 5) for p in PHASES} == {None}
+        return
+    for phase, walk in ((p, w) for p in PHASES for w in (0, 1, 7)):
+        said, turns = gates.carried(table, hop, phase, walk), []
+        for count in range(4):
+            world.moon_phase, party.moon_turns = phase, count
+            for turn in range(1, said + 1):
+                on = turn >= walk and gates.may_stand(table, hop, party.moon_phase)
+                party.x, party.y = hop[0] if on else OPEN_GROUND
+                was = (party.x, party.y)
+                world._finish_turn(None)
+                if (party.x, party.y) != was:
+                    break
+            assert (party.x, party.y) == hop[1], (phase, count, walk)
+            turns.append(turn)
+        assert max(turns) == said <= max(walk, 1) + moons.CYCLE
+
+
+def test_a_gate_is_known_once_it_is_seen_open(play):
+    """User, 2026-12-21: discovery starts with none, and learns a gate's
+    square and its number from an open one in sight, past mountains too."""
+    book, party = Book(), play.party
+    assert gates.sites(book, SOSARIA) == {}
+    for number, (x, y) in sites(play).items():
+        party.x, party.y = x + 2, y
+        party.moon_phase = (3 * number + 3) % 24  # another's
+        gates.note(look(play.sm), book)
+        assert number not in gates.sites(book, SOSARIA) or number == 0
+        party.moon_phase = 3 * number
+        gates.note(look(play.sm), book)
+        assert gates.sites(book, SOSARIA)[number] == (x, y)
+    assert gates.sites(book, SOSARIA) == sites(play) == gates.sites(everything(), SOSARIA)
+    assert gates.sites(book, 13) == {} and gates.sites(Book.from_dict(book.to_dict()), SOSARIA) == sites(play)
+
+
+def test_a_site_not_known_is_somewhere_else(play):
+    """With two gates known, the way between them is; and the party keeps
+    off the site while a moon it knows no site for would carry it off."""
+    every = sites(play)
+    two, hop = {n: every[n] for n in (0, 1)}, (every[0], every[1])
+    assert gates.taken(two, hop) == hop
+    for phase in PHASES:
+        assert gates.may_stand(two, hop, phase) == gates.may_stand(every, hop, phase)
+
+
+# --- Go by gate --------------------------------------------------------------------
+
+
+def trip(full, goal, ships=()):
+    way = Go([goal], SOSARIA)
+    way.sites, way.ships = SITES, set(ships)
+    return way
+
+
+def stand(play, at, phase, count=0):
+    play.party.x, play.party.y = at
+    play.screen.moon_phase, play.party.moon_turns = phase, count
 
 
 @pytest.mark.parametrize("phase", PHASES)
-def test_every_passage_comes_when_it_says(play, full, phase):
-    world, party = play.screen, play.party
-    world.moon_phase = phase
-    party.x, party.y = OPEN_GROUND
-    sight = look(play.sm)
-    table = sites(play)
-    found = passages(full, sight)
-    assert found
-    for passage in found:
-        assert passage.dst == table[moons.phases(passage.phase)[1]]
-        assert passage.src == table[moons.phases(passage.phase)[0]]
-        for count in range(4):
-            got = arrive(play, phase, count, passage)
-            assert got is not None and passage.earliest <= got <= passage.latest, (passage, count, got)
+def test_to_the_snake_and_home_from_every_phase(play, full, phase):
+    """No ship. To the dungeon's door by the gate of (8, 8), and home by that
+    of (57, 46): each time carried once, to the right place, and no later
+    than the way was priced."""
+    for start, goal in (((12, 10), SNAKE_DOOR), (SNAKE_DOOR, (40, 57))):
+        stand(play, start, phase, count=phase % 4)
+        go = trip(full, goal)
+        priced = gates.way_over(look(play.sm), full, start, {goal}, sites=go.sites)
+        end, keys, squares = walk(play, go, full)
+        hops = [(a, b) for a, b in pairwise(squares) if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 1]
+        assert end == Done() and hops == [gates.taken(go.sites, (start, *priced.squares))]
+        most = len(priced.squares) + gates.wait(go.sites, (start, *priced.squares), phase)
+        assert most - 4 < len(keys) <= most
+
+
+def test_a_gate_that_moves_on_while_the_party_walks_to_it(play, full):
+    """Held up by fights, it comes when the site leads elsewhere: it waits
+    beside it, and goes with the right moon the next time."""
+    stand(play, (12, 8), 0)
+    go, late = trip(full, SNAKE_DOOR), []
+
+    def held_up(turn):
+        if turn == 2:
+            play.screen.moon_phase = 2  # it leads to (15, 27) now
+            late.append(turn)
+
+    end, keys, squares = walk(play, go, full, held_up)
+    assert late and end == Done() and SNAKE_SITE in squares and (15, 27) not in squares
+    assert keys.count("space") > NO_HEADWAY
+
+
+def test_caught_on_the_site_by_a_wrong_moon_it_steps_off(play, full):
+    stand(play, (8, 7), 0)
+    go = trip(full, SNAKE_DOOR)
+
+    def held_up(turn):
+        if (play.party.x, play.party.y) == MAINLAND and turn < 3:
+            play.screen.moon_phase = 1  # and 2 may be next
+
+    end, _, squares = walk(play, go, full, held_up)
+    assert end == Done() and (15, 27) not in squares and squares[squares.index(MAINLAND) + 1] != MAINLAND
+
+
+def test_a_monster_on_the_gates_square(play, full):
+    """It waits for it as for anyone in the way; gone, the way goes on."""
+    stand(play, (8, 6), 20)
+    monsters(play, ("orc", *MAINLAND))
+    go = trip(full, SNAKE_DOOR)
+    play.screen._update_creatures = lambda: None
+
+    def dies(turn):
+        if turn == 6:
+            play.screen.creatures.clear()
+
+    end, _, squares = walk(play, go, full, dies)
+    assert end == Done() and MAINLAND not in squares[:7] and SNAKE_SITE in squares
+
+
+def test_a_monster_that_stays_on_the_gates_square_ends_the_walk(play, full):
+    stand(play, (8, 6), 5)
+    monsters(play, ("orc", *MAINLAND))
+    play.screen._update_creatures = lambda: None
+    end, keys, _ = walk(play, trip(full, SNAKE_DOOR), full)
+    assert end == Failed("no headway")
+
+
+def test_it_never_waits_for_a_gate_in_a_shots_reach(play, full):
+    stand(play, MAINLAND, 20)
+    go = trip(full, SNAKE_DOOR)
+    assert go.step(look(play.sm), full) == Press("space")
+    monsters(play, ("dragon", 8, 5))
+    assert go.step(look(play.sm), full) == Failed("in reach")
+
+
+def test_with_the_gates_not_known_there_is_no_way(play, full):
+    stand(play, (12, 10), 0)
+    assert Go([SNAKE_DOOR], SOSARIA).step(look(play.sm), full) == Failed("no way")
 
 
 @pytest.mark.parametrize("phase", PHASES)
-def test_a_known_count_narrows_it(play, full, phase):
-    play.screen.moon_phase = phase
-    play.party.x, play.party.y = OPEN_GROUND
+def test_by_land_whenever_there_is_a_way(play, full, phase):
+    stand(play, (12, 10), phase)
+    here, goal = (12, 10), (36, 56)
+    assert gates.way_over(look(play.sm), full, here, {goal}, sites=SITES) == find(full, SOSARIA, here, [goal])
+
+
+@pytest.mark.parametrize("phase", (0, 2))
+def test_the_cheaper_of_ship_and_gate(play, full, phase):
+    """A frigate by Fawn's strait, and the party by the gate: with the gate
+    about to open it takes that; just after, the ship."""
+    here = (8, 7)
+    stand(play, here, phase)
     sight = look(play.sm)
-    for passage in passages(full, sight):
-        for count in range(4):
-            known = {q.phase: q for q in passages(full, sight, age=count)}[passage.phase]
-            if passage.wait == "on":
-                assert known.wait == "on"
-            if known.wait == passage.wait:  # a count known may let it stand on a site it could not before
-                assert passage.earliest <= known.earliest <= known.latest <= passage.latest
+    coast = min((s for s in ships_by_land(full)), key=lambda s: len(find(full, SOSARIA, here, [s], ships=set(ships_by_land(full))).squares))
+    by_sea = gates.way_over(sight, full, here, {SNAKE_DOOR}, ships={coast})
+    by_gate = gates.way_over(sight, full, here, {SNAKE_DOOR}, sites=SITES)
+    either = gates.way_over(sight, full, here, {SNAKE_DOOR}, ships={coast}, sites=SITES)
+    assert either == min(by_sea, by_gate, key=lambda way: way.steps)
+    assert (either == by_gate) == (phase == 0)
 
 
-def test_the_snake_and_the_way_home(play, full):
-    """(8,8) leads to the Snake's gate (57,46) at phase 1, from which the way
-    home, (36,58), opens at phase 3: by land, each is walked to only from
-    its own side."""
-    play.party.x, play.party.y = 8, 7
-    for phase, wait in ((0, "on"), (2, "beside")):
-        play.screen.moon_phase = phase
-        found = {(p.src, p.dst): p for p in passages(full, look(play.sm))}
-        assert found[(8, 8), (57, 46)].wait == wait
-        assert found[(8, 8), (57, 46)].phase == 1
-    play.party.x, play.party.y = 58, 46
-    found = {(p.src, p.dst): p for p in passages(full, look(play.sm))}
-    assert found[(57, 46), (36, 58)].phase == 3
+def ships_by_land(full):
+    """Some water a step from the mainland."""
+    on = lands(full, SOSARIA)
+    return [
+        (x, y) for x in range(0, 24) for y in range(0, 24)
+        if full.tile(SOSARIA, x, y) == "water" and on.get(((x + 1) % 64, y)) == on[MAINLAND]
+    ]
 
 
-def test_nothing_below_ground_or_in_towns(play, full):
-    play.sm.push_screen(type(play.screen)(party=play.party, map_id=13, asset_mgr=play.asset_mgr, start_x=32, start_y=57))
-    assert passages(full, look(play.sm)) == ()
+def test_a_gate_that_opens_on_a_way_by_land_is_walked_round(play, full):
+    """It was shut when the way was chosen."""
+    stand(play, (56, 46), 0)
+    go = trip(full, (58, 46))
 
-
-def test_the_table_is_the_callers_to_give(play, full):
-    """A discovery party knows no table until the notebook's ``moongates``."""
-    play.party.x, play.party.y = OPEN_GROUND
-    assert passages(full, look(play.sm), sites={}) == ()
+    assert go.step(look(play.sm), full) == Press("right")
+    play.screen.moon_phase = 4
+    end, _, squares = walk(play, go, full)
+    assert end == Done() and SNAKE_SITE not in squares

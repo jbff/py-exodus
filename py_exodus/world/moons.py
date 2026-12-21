@@ -14,6 +14,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TypeVar
 
+from py_exodus.constants import MOON_FACES
+
 PHASES = 24  # one round of both moons
 TURNS_PER_PHASE = 4  # Sosaria turns
 CYCLE = PHASES * TURNS_PER_PHASE  # turns in a round: 96
@@ -23,7 +25,7 @@ Site = TypeVar("Site")
 
 def phases(celestial: int) -> tuple[int, int]:
     """Trammel and Felucca (0-7) from the celestial phase."""
-    return (min(7, celestial // 3), celestial % 8)
+    return (min(MOON_FACES - 1, celestial // (PHASES // MOON_FACES)), celestial % MOON_FACES)
 
 
 def celestial(trammel: int, felucca: int) -> int | None:

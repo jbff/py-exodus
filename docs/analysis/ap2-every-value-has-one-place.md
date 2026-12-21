@@ -128,7 +128,7 @@
 | Where the whirlpool leaves the party on Ambrosia | `screens/overworld.AMBROSIA_LANDING` | screens/overworld, quest/sim |
 | The silver snake's tiles; the squares EVOCARE crosses from are beside them | `screens/overworld.SNAKE_NORTH`, `SNAKE_SOUTH` | screens/overworld (the yell), quest/fill (`_serpent`, found on Sosaria's tiles) |
 | Where each map opens on Sosaria, and whether by sea (ship or moongate only) | data/maps.json (Sosaria's portals: x, y, and start_x, start_y where a map is entered) and the whirlpool's start for Ambrosia. quest_costs.json "gates" is a generated copy, written by scripts/quest_costs.py `gates`, because quest/costs may not read the game's maps (tests/test_quest_wall); tests/test_quest_costs checks it against the maps | the portals: quest/fill (the book's gates), hands/chart (ways_in, leads_to), quest/sim (the Castle of Death's door); the copy: quest/costs (`Costs.gates`, travel), quest/sim (its gates, and what is by sea) |
-| Of the places reached by sea, those reached by moongate only | `quest/sim.BY_GATE` (the clue survey) | quest/sim (passable) |
+| Of the places reached by sea, those a moongate leads to | `quest/sim.BY_GATE` (the clue survey) | quest/sim (passable) |
 | What starving and poison take from a member | `entities/party.STARVING_HURT`, `POISON_HURT` | entities/party (age_chars), quest/sim (`_age`) |
 | The chance SURMANDUM raises the dead (else ashes) | `combat/magic.SURMANDUM_TAKES` | the spell, quest/sim (`_cast`) |
 | The healer's sacraments' numbers; the guild's keys (each name's first letter) | `screens/vendor_dialog.HealerVendorDialog` (NUMBERS), `GuildVendorDialog` (LIST_NAMES) | the shops, hands/shops (SERVICES, SUPPLIES) |
@@ -167,6 +167,7 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
+| 8 | `constants.MOON_FACES` | faces of each moon, and moongates | what a wind counts for on a route |
 | 4 | `world/moons.TURNS_PER_PHASE` | turns a moon keeps its phase | members in a party; the turns of eating off Sosaria |
 | 3 | `world/shots.CANNON_RANGE` | squares the party's own shot flies | how far a pirate's or dragon's does |
 | 10 | `hands/route._WARY` | steps a square to keep off counts for | a poisoned member's slack |

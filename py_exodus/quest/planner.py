@@ -464,7 +464,7 @@ class Planner:
         return bar_reached(self._view, test, bar, top, (gold - kept(self._view.members)) // unit - used)
 
     def _used(self, way: Way, spot: Spot | None) -> int:  # of what it sells, till the party holds what it bought
-        return self.costs.used(way.cost, way.buys, self._level, (v := self._view).living, v.at, spot, v.below(spot))
+        return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._view.at, spot, self._travel(spot))
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A
@@ -499,7 +499,7 @@ class Planner:
         return min(near, key=lambda s: (gates.index(self.costs.gate(s)), self._travel(s)), default=None)
 
     def _travel(self, spot: Spot | None) -> int:
-        return self.costs.travel(self._view.at, spot, self._view.below(spot)) if spot else 0
+        return self.costs.travel((v := self._view).at, spot, v.below(spot), v.over(spot)) if spot else 0
 
     def _steps(self, way: Way, spot: Spot | None, ask: Ask | None = None) -> float:
         if way.rests:  # its own length, for what it is asked (no ask yet: none)

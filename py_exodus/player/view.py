@@ -20,6 +20,7 @@ from py_exodus.quest.view import DUNGEONS, SIGNALS, TOLLS, Spot, View, no_trips
 def view(
     sight: Sight, party: Any, chart: Chart | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
     below: Callable[[Spot | None], int | None] = View.below, book: Book | None = None,
+    over: Callable[[Spot | None], int | None] = View.over,
 ) -> View:  # fmt: skip
     """Where the party is comes from the picture; the rest from the party.
     The signals: ``chest``, a chest lying on Sosaria in sight with a way to
@@ -34,7 +35,8 @@ def view(
     to that chest and while it is opened may cost, and its trap, opened by hand by whoever the
     hands would have open it, with the bomb of the level the party is on.
     ``trips``: what a way's trip may cost, its walk over Sosaria and its
-    way below ground, and ``below``: the turns of that way (trips.py).
+    way below ground, ``below``: the turns of that way, and ``over``: those
+    of a walk over Sosaria by moongate (trips.py).
     ``book``: the ships the party knows of (hands/sea.py)."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
     route = to_a_chest(sight, chart) if (surface or dungeon) and chart is not None else None
@@ -58,4 +60,4 @@ def view(
     signals = frozenset(name for name, up in said.items() if up)
     at = Spot(sight.map_id, sight.x, sight.y, sight.level)
     ship = chart is not None and book is not None and sea.has_ship(sight, chart, book)
-    return view_of(party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below)
+    return view_of(party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over)

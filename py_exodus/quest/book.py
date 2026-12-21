@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
+from py_exodus.constants import MOON_FACES
 from py_exodus.quest.view import EXOTIC_KINDS, Spot
 from py_exodus.special_commands import DIGS
 
@@ -40,6 +41,9 @@ GROUND = "ground"
 TOWN = "town"
 #: Where each Exotic is dug up, by the kind of spot: a square of Sosaria.
 DIG_SITES = {f"dig:{piece}": square for piece, square in zip(EXOTIC_KINDS, DIGS)}
+#: The kinds of the moongates' sites, by number: the face of Trammel at which
+#: a site's gate stands open, and of Felucca at which another leads to it.
+MOONGATES = tuple(f"moongate:{n}" for n in range(MOON_FACES))
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint.
 SPOT_KINDS = (
@@ -48,7 +52,7 @@ SPOT_KINDS = (
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
     "shrine:love", "shrine:sol", "shrine:moons", "shrine:death",
-    *DIG_SITES, "serpent", "whirlpool",
+    *DIG_SITES, "serpent", "whirlpool", *MOONGATES,
     "untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved",
 )  # fmt: skip
 #: Those where there is still something to find out, each crossed off when

@@ -1,139 +1,151 @@
-"""The moongates a player can use: which passage, from where to where, and
-how many turns from now, from what the panel shows and the sites on the chart.
-Pure: it remembers nothing and presses nothing.
+"""The moongates: a way over the land that takes one, and when the party may
+stand on its site. Pure: it remembers nothing and presses nothing.
 
-What the moons say. The two moons on the panel fix the phase 0..23 exactly
-(``world.moons.celestial``; all 24 pairs differ). What they do not show is
-the count within the phase: the phase goes up every fourth Sosaria turn, so
-the next change is 1 to 4 turns away and the count is 0 to 3. A player who
-has seen the phase change knows it: that turn, and the three after, are 0 to
-3. ``age`` is that, the turns since the change; without it every count is
-possible, and the answer is the range over all four.
+What the moons say. The two moons on the panel fix the phase (world/moons).
+They do not show how many turns of it have gone, so after the next turn it
+is this phase or the one that follows. The party stands on a site only while
+neither of the two would carry it anywhere but where it is going
+(``may_stand``), and beside it else. So a gate is waited for on its site,
+and a party that finds the site's gate open on a wrong moon waits beside it
+until that has passed. A gate that is neither the first nor the last of its
+site's in a round of the moons can't be told from its neighbours in time,
+and is no way (``carried``).
 
-The sites. The game's eight sites are data (``MapDef.moongates``). A party
-that has not learnt the notebook's ``moongates`` fact knows no table: the
-caller then gives ``sites={}`` and gets no passage, and gives the table
-itself once the fact is learnt. Nothing here reads the notebook.
+The way takes one gate, on foot or on a horse, by land to it and by land
+from where it leads. It is a route with that square after the site's.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Literal
+from collections.abc import Callable, Mapping, Sequence, Set
+from itertools import pairwise
+from types import MappingProxyType
 
-from py_exodus.constants import SOSARIA
-from py_exodus.hands import route
-from py_exodus.hands.chart import BESIDE, Chart, Square
+from py_exodus.constants import SOSARIA, Transport
+from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
+from py_exodus.hands.route import Route, Step, find
+from py_exodus.hands.sea import lands
+from py_exodus.quest.book import MOONGATES, Book
+from py_exodus.quest.view import Spot
 from py_exodus.world import moons
 
-#: A passage is taken when the party is on the site at the end of a turn in
-#: the phase that opens it; stepping on takes a turn like any step.
-_SEARCH = moons.CYCLE + 8  # turns to look ahead: more than one round
+Sites = Mapping[int, Square]  # by the number of the moon's phase
+Hop = tuple[Square, Square]  # a gate's site, and where it leads
 
 
-@dataclass(frozen=True)
-class Passage:
-    src: Square  # the site it is taken from
-    dst: Square  # where it leads
-    phase: int  # the celestial phase (0-23) in which it is open
-    #: "on": stand on ``src`` and the first moon that moves the party is this
-    #: one, whatever the count. "beside": that is not so, so wait on
-    #: ``beside`` and step onto ``src`` in the turns after the phase comes.
-    wait: Literal["on", "beside"]
-    beside: Square | None  # a square from which one step reaches ``src``
-    walk: int  # turns to stand on ``src`` ("on") or on ``beside`` ("beside")
-    #: The turn, counted from now, on which the party is carried: the
-    #: earliest and the latest over the counts the moons leave possible.
-    earliest: int
-    latest: int
+def note(sight: Sight, book: Book) -> None:
+    """A gate that stands open in sight is known from now on, with its
+    number: Trammel's. That the site another gate leads to has Felucca's
+    is the rule of the moons, which the party knows from the start (user,
+    2026-12-21); so of any two sites it knows, it knows the way between."""
+    if sight.place == "surface" and sight.map_id == SOSARIA:
+        for at in (at for at, name in sight.seen.items() if name == "moongate"):
+            book.add(MOONGATES[sight.moons[0]], Spot(SOSARIA, *at))
 
 
-def passages(
-    chart: Chart,
-    sight: Sight,
-    *,
-    sites: Mapping[int, Square] | None = None,
-    age: int | None = None,
-) -> tuple[Passage, ...]:
-    """Every passage that can be taken from here, soonest first. Only on
-    Sosaria's surface on foot (the moons stand still elsewhere and a ship
-    does not stand on a site); none where a site can't be walked to. ``sites``
-    are the gates by number, the game's own when None; ``age`` is the turns
-    since the phase last changed, when the player has seen it (0 to 3)."""
-    if sight.place != "surface" or sight.map_id != SOSARIA or sight.craft not in ("foot", "horse"):
-        return ()
-    if sites is None:
-        sites = {g.phase: (g.x, g.y) for g in chart._assets.map_defs[SOSARIA].moongates}
-    now = moons.celestial(*sight.moons)
-    if now is None or not sites:
-        return ()
-    counts = range(moons.TURNS_PER_PHASE) if age is None else (age % moons.TURNS_PER_PHASE,)
-    found = []
-    for phase in range(moons.PHASES):
-        ways = moons.gate(sites, phase)
-        if ways is None:
-            continue
-        src, dst = ways
-        way = _walks(chart, sight, src, sites)
-        if way is None:
-            continue
-        walk, beside, walk_beside = way
-        on = [_on(now, c, phase, moons.phases(phase)[0], walk) for c in counts]
-        if all(t is not None for t in on):
-            found.append(Passage(src, dst, phase, "on", beside, walk, min(on), max(on)))
-        elif beside is not None:
-            by = [_beside(now, c, phase, walk_beside, age is not None) for c in counts]
-            found.append(Passage(src, dst, phase, "beside", beside, walk_beside, min(by), max(by)))
-    return tuple(sorted(found, key=lambda p: (p.latest, p.earliest, p.phase)))
+def sites(book: Book, map_id: int) -> Sites:
+    """The sites the party knows of: Sosaria's, by number."""
+    known = {n: book.spots(kind) for n, kind in enumerate(MOONGATES)} if map_id == SOSARIA else {}
+    return {n: (spots[0].x, spots[0].y) for n, spots in known.items() if spots}
 
 
-def _walks(chart: Chart, sight: Sight, src: Square, sites: Mapping[int, Square]) -> tuple[int, Square | None, int] | None:
-    """Turns to stand on ``src``, a square beside it, and turns to stand there;
-    None: no way. The other sites are not walked over: a gate would carry the
-    party off."""
-    start = (sight.x, sight.y)
-    others = {at for at in sites.values() if at != src}
-    way = route.find(chart, sight.map_id, start, {src}, craft=sight.craft, blocked=others)
-    if way is None:
-        return None
-    squares = way.squares
-    if len(squares) >= 2:
-        return len(squares), squares[-2], len(squares) - 1
-    if len(squares) == 1:
-        return 1, start, 0
-    for dx, dy in BESIDE:  # on it already: one step off
-        at = chart.on_map(sight.map_id, src[0] + dx, src[1] + dy)
-        if at not in others and chart.open_to(sight.map_id, *at, route.Transport(sight.craft)):
-            return 0, at, 1
-    return 0, None, 0
+def may_stand(table: Sites, hop: Hop, phase: int) -> bool:
+    """Whether a party that is on the site when the next turn ends goes
+    nowhere but where it wants to, by the ``phase`` the moons show. A site
+    not known is somewhere else."""
+    for trammel, felucca in (moons.phases(p % moons.PHASES) for p in (phase, phase + 1)):
+        if table.get(trammel) == hop[0] and trammel != felucca and table.get(felucca) != hop[1]:
+            return False
+    return True
 
 
-def _moves(site: int, phase: int) -> bool:
-    """The gate of this phase, if the party is on site ``site``, carries it."""
-    trammel, felucca = moons.phases(phase)
-    return trammel == site and felucca != site
+def carried(table: Sites, hop: Hop, phase: int, walk: int) -> int | None:
+    """The turn, counted from now, on which the gate carries a party that has
+    ``walk`` turns to its site: the latest, over the counts the moons don't
+    show. None: it never may stand there when the gate opens."""
+    turns = [_carried(table, hop, phase, count, walk) for count in range(moons.TURNS_PER_PHASE)]
+    return None if None in turns else max(turns)
 
 
-def _on(now: int, count: int, phase: int, site: int, walk: int) -> int | None:
-    """On the site from turn ``walk`` on: the turn it is carried, if by this
-    passage's gate; None when another moon moves it first."""
-    for turn in range(max(walk, 1), max(walk, 1) + _SEARCH):
-        here = moons.phase_after(now, count, turn)
-        if _moves(site, here):
-            return turn if here == phase else None
+def _carried(table: Sites, hop: Hop, phase: int, count: int, walk: int) -> int | None:
+    first = max(walk, 1)
+    for turn in range(first, first + moons.CYCLE):
+        shown, then = (moons.phase_after(phase, count, t) for t in (turn - 1, turn))
+        if may_stand(table, hop, shown) and moons.gate(table, then) == hop:
+            return turn
     return None
 
 
-def _beside(now: int, count: int, phase: int, walk: int, counted: bool) -> int:
-    """Watching from beside: the party steps on in the turn after it sees the
-    phase come, so the phase holds for the turn of the step. With the count
-    known (``counted``) a phase that is now here counts too."""
-    ahead = (phase - now) % moons.PHASES
-    first = moons.TURNS_PER_PHASE - count % moons.TURNS_PER_PHASE  # turn of the next change
-    change = first + moons.TURNS_PER_PHASE * (ahead - 1) if ahead else (-count if counted else first + moons.CYCLE - moons.TURNS_PER_PHASE)
-    while True:
-        step = max(walk + 1, change + 1)
-        if step <= change + moons.TURNS_PER_PHASE - 1:
-            return step
-        change += moons.CYCLE
+def way(
+    chart: Chart, look: Callable[..., Route | None], start: Square, goals: Set[Square], *, aboard: bool,
+    ships: Set[Square], table: Sites, phase: int,
+) -> Route | None:  # fmt: skip
+    """The way there: by land if there is any; else, and from aboard, the
+    cheapest by ship or by gate, a turn of waiting for the gate counted as a
+    step. ``look(start, goals, off, ships)`` finds the cheapest without a
+    gate, never on ``off``; with no ``ships`` (None), in the craft it is in."""
+    if aboard:
+        return look(start, goals, frozenset(), ships)
+    by_land = look(start, goals, frozenset(), None)
+    if by_land:
+        return by_land
+    by_sea = look(start, goals, frozenset(), ships) if ships else None
+    found = [by_sea, *(_by(hop, look, start, goals, table, phase) for hop in _hops(chart, table, start, goals))]
+    return min(filter(None, found), key=lambda route: route.steps, default=None)
+
+
+def way_over(
+    sight: Sight, chart: Chart, start: Square, goals: Set[Square], fire: frozenset[Square] = frozenset(),
+    ships: Set[Square] = frozenset(), sites: Sites = MappingProxyType({}),
+) -> Route | None:  # fmt: skip
+    """The way over Sosaria from ``start`` to one of ``goals``, as the hands
+    would go (``way``): by land if there is any way by land, else with one
+    of ``ships`` or by a gate of ``sites``. ``fire``: ``under_fire(sight,
+    chart)``, worked out once for all the walks from where the party stands."""
+
+    def look(start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None) -> Route | None:
+        return find(chart, SOSARIA, start, goals, craft=sight.craft, blocked=off, fire=fire, ships=ships)
+
+    aboard, phase = sight.craft == Transport.SHIP, moons.celestial(*sight.moons)
+    return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
+
+
+def _by(
+    hop: Hop, look: Callable[..., Route | None], start: Square, goals: Set[Square], table: Sites, phase: int
+) -> Route | None:
+    """The cheapest way by that gate. No other site is walked over on the way
+    to it: a gate might open there."""
+    site, there = hop
+    beyond = look(there, goals, frozenset(), None)
+    to = look(start, {site}, frozenset(table.values()) - {site}, None) if beyond else None
+    turn = carried(table, hop, phase, len(to.squares)) if to else None
+    if turn is None:
+        return None
+    return Route((*to.squares, there, *beyond.squares), to.steps + turn - len(to.squares) + beyond.steps)
+
+
+def _hops(chart: Chart, table: Sites, start: Square, goals: Set[Square]) -> list[Hop]:
+    """The gates of a round of the moons from the land ``start`` is on to
+    one with a goal: no way is looked for by the others."""
+    if not table:
+        return []
+    on = lands(chart, SOSARIA)
+    ends = {on[at] for at in goals if at in on}
+    hops = {gate for p in range(moons.PHASES) if (gate := moons.gate(table, p))}
+    return sorted((a, b) for a, b in hops if start in on and on.get(a) == on[start] and on.get(b) in ends)
+
+
+def taken(table: Sites, squares: Sequence[Step]) -> Hop | None:
+    """The gate a way takes, with the square it starts from; None: it takes
+    none. No two sites are a step apart."""
+    known = set(table.values())
+    return next(((a, b) for a, b in pairwise(squares) if a in known and b in known), None)
+
+
+def wait(table: Sites, squares: Sequence[Step], phase: int) -> int:
+    """The turns such a way takes beyond one for each square: those it waits."""
+    hop = taken(table, squares)
+    if hop is None:
+        return 0
+    walk = squares.index(hop[0])
+    return carried(table, hop, phase, walk) - walk - 1

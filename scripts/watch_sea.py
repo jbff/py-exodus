@@ -4,6 +4,7 @@
     uv run python scripts/watch_sea.py --trial 1
     uv run python scripts/watch_sea.py --headless
     uv run python scripts/watch_sea.py --voyages 0-19 --headless
+    uv run python scripts/watch_sea.py --gates 0-23 --headless
 
 A party by Britain's bay with one errand: be on a square of Sosaria. A
 frigate lies in the bay. Each trial is a row of ``TRIALS``: where the
@@ -13,7 +14,9 @@ what a row says; no monster comes but those a row puts there.
 
 ``--voyages`` plays no trial: it sails from the bay to Fawn and home, a
 seed each, with the game's own monsters, wind and whirlpool, and measures
-it. Nothing is saved. ``--headless`` plays without the window; Esc closes it.
+it. ``--gates`` does the same with no ship, to the door of the Dungeon of
+the Snake and home by moongate, a phase of the moons each (and the seed).
+Nothing is saved. ``--headless`` plays without the window; Esc closes it.
 """
 from __future__ import annotations
 
@@ -45,6 +48,7 @@ from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.jobs import JOBS  # noqa: E402
 from py_exodus.hands.order import Next, Order, Walk  # noqa: E402
 from py_exodus.quest.book import Book  # noqa: E402
+from py_exodus.quest.fill import everything  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.special_commands import DIGS  # noqa: E402
 
@@ -193,11 +197,31 @@ def voyage(seed: int, goals: Sequence[Square], assets: AssetManager, shown: watc
     return line, row if all(end == Done() for end in ends) else None
 
 
+def by_gate(phase: int, assets: AssetManager, shown: watch_hands.Shown) -> tuple[str, dict[str, float] | None]:
+    """To the Dungeon of the Snake and home with no ship, the moons at
+    ``phase`` as it sets out, with the game's own monsters."""
+    game = Game(phase, assets, shown)
+    game.book = everything()
+    game.hands = Hands(Chart.full(assets), game.book)
+    game.party.moon_phase = phase
+    snake, legs, ends = game.hands._chart.ways_in(MAP_NAME_TO_ID["SNAKE"])[0], [], []
+    for goal in (snake, START):
+        first, then = len(game.keys), game.party.moon_phase
+        ends.append(game.run(goal))
+        keys = game.keys[first:]
+        legs.append((then, len(keys), keys.count("space")))
+    row = {"keys there": legs[0][1], "waits there": legs[0][2], "keys home": legs[1][1], "waits home": legs[1][2],
+           "fights": game.fights, "hp lost": sum(m.max_hp - m.hp for m in game.party.members)}  # fmt: skip
+    line = ", ".join([f"phase {phase:>2}: " + "; ".join(map(said, ends)), *(f"{v} {k}" for k, v in row.items())])
+    return line, row if all(end == Done() for end in ends) else None
+
+
 def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--trial", type=watch_hands._seeds, default=range(1, 16), help="7, or 1-6 (all 15)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--voyages", type=watch_hands._seeds, metavar="SEEDS", help="instead: to Fawn and home, 0-19, measured")
+    ap.add_argument("--gates", type=watch_hands._seeds, metavar="PHASES", help="instead: to the Snake and home by moongate, 0-23")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--delay", type=float, default=0.08, help="seconds between keys in the window")
     return ap.parse_args(given)
@@ -216,14 +240,15 @@ def main() -> None:
     find, searches = go.find, []
     go.find = lambda *a, **how: searches.append(how.get("ships") is not None) or find(*a, **how)
     rows = trials(Chart.full(assets))
-    if args.voyages is not None:
+    many = args.voyages if args.gates is None else args.gates
+    if many is not None:
         kept = []
-        for seed in args.voyages:
+        for seed in many:
             searches.clear()
-            line, row = voyage(seed, rows[0].goals, assets, shown)
+            line, row = voyage(seed, rows[0].goals, assets, shown) if args.gates is None else by_gate(seed, assets, shown)
             print(f"{line}, {sum(searches)} searches by sea", flush=True)
             kept += [row] * (row is not None)
-        print(f"{len(kept)} of {len(args.voyages)} came home; medians: "
+        print(f"{len(kept)} of {len(many)} came home; medians: "
               + ", ".join(f"{statistics.median(r[k] for r in kept):.0f} {k}" for k in (kept[0] if kept else ())))  # fmt: skip
         return
     bad = []

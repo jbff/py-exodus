@@ -33,23 +33,27 @@ def has_ship(sight: Sight, chart: Chart, book: Book) -> bool:
     known = ships(book, map_id)
     if not known:
         return False
-    lands = _lands(chart, map_id, chart.land(map_id))
+    on = lands(chart, map_id)
 
     def ashore(squares: Iterable[Square]) -> set[Square]:
         """The lands those squares are part of, or a step from."""
         around = {chart.on_map(map_id, x + dx, y + dy) for x, y in squares for dx, dy in ((0, 0), *BESIDE)}
-        return {lands[at] for at in around if at in lands}
+        return {on[at] for at in around if at in on}
 
     return not known.isdisjoint(start) or not ashore(start).isdisjoint(ashore(known))
 
 
+def lands(chart: Chart, map_id: int) -> dict[Square, Square]:
+    """Each square that can be walked on, as far as is known, and one square
+    that stands for all that can be walked to from it."""
+    return _lands(chart, map_id, chart.land(map_id))
+
+
 @lru_cache(maxsize=4)
 def _lands(chart: Chart, map_id: int, land: tuple[str | None, ...]) -> dict[Square, Square]:
-    """Each square that can be walked on, and one square that stands for all
-    that can be walked to from it. Worked out once for ``land``, the map as
-    it is known."""
-    lands: dict[Square, Square] = {}
+    """Worked out once for ``land``, the map as it is known."""
+    on: dict[Square, Square] = {}
     for at in ((i % SIZE, i // SIZE) for i, name in enumerate(land) if name):
-        if at not in lands and chart.open_to(map_id, *at, Transport.FOOT):
-            lands |= dict.fromkeys(chart.walks(map_id, {at}), at)
-    return lands
+        if at not in on and chart.open_to(map_id, *at, Transport.FOOT):
+            on |= dict.fromkeys(chart.walks(map_id, {at}), at)
+    return on

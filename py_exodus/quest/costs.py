@@ -81,19 +81,20 @@ class Costs:
         return piece_prices()[item]
 
     def used(
-        self, key: str, item: str, level: int, living: int, at: Spot, spot: Spot | None, below: int | None = None
+        self, key: str, item: str, level: int, living: int, at: Spot, spot: Spot | None, walk: int | None = None
     ) -> int:  # fmt: skip
         """How many of ``item`` a party at ``at`` uses up that goes to buy it
         at ``spot`` on an outing of ``key``: those the outing uses (its
         outcome), and of food what the walk eats and the grocer's one each
         (entities/upkeep). A party in the shop's town already makes no visit
         to a town: it uses what the counter alone does, and its walk is the
-        town's, where one turn in four counts. ``below``: as ``travel`` has it."""
+        town's, where one turn in four counts. ``walk``: its steps, as whoever asks knows them; with none, ``travel``'s."""
         there = at_the_counter(key, at, spot)
         used = -self.outcome(HERE if there else key, level).get(item, 0)
         if item != FOOD:
             return used
-        walk = self.travel(at, spot, below) if spot else 0
+        if walk is None:
+            walk = self.travel(at, spot) if spot else 0
         return used + living * rations_eaten(*((0, walk) if there else (walk,))) + spare_rations(living)
 
     def gate(self, spot: Spot) -> tuple[int, int]:
@@ -103,21 +104,23 @@ class Costs:
         x, y, _sea = self.gates[spot.map_id]
         return (x, y)
 
-    def travel(self, a: Spot, b: Spot, below: int | None = None) -> int:
+    def travel(self, a: Spot, b: Spot, below: int | None = None, over: int | None = None) -> int:
         """Steps between two spots: inside one map the walk there; otherwise
         the wrapped distance between their gates, plus the sea surcharge if
         either place is reached only by ship or moongate, plus the way below
         ground at each. ``below``: the turns of that way, out of the dungeon
         the one is in and into the other's, or between the two in one, as
         whoever walks it knows (View.below). With none, a guess: so many
-        steps for each dungeon level."""
+        steps for each dungeon level. ``over``: the turns over Sosaria by
+        moongate, for a party that would take one (View.over), in the place of
+        the distance and the surcharge."""
         if a.map_id == b.map_id:
             if a.map_id == SOSARIA:
-                return _wrapped(a, b)
+                return _wrapped(a, b) if over is None else over
             return abs(a.x - b.x) + abs(a.y - b.y) + self.per_level * abs(a.z - b.z) if below is None else below
         by_sea = any(self.gates[s.map_id][2] for s in (a, b) if s.map_id != SOSARIA)
-        steps = _wrapped(Spot(SOSARIA, *self.gate(a)), Spot(SOSARIA, *self.gate(b)))
-        return steps + (self.sea if by_sea else 0) + (self.per_level * (a.z + b.z) if below is None else below)
+        steps = _wrapped(Spot(SOSARIA, *self.gate(a)), Spot(SOSARIA, *self.gate(b))) + (self.sea if by_sea else 0)
+        return (steps if over is None else over) + (self.per_level * (a.z + b.z) if below is None else below)
 
 
 def _wrapped(a: Spot, b: Spot) -> int:

@@ -155,12 +155,13 @@ def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[i
 def view_of(
     party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False,
     tolls: dict[str, int] | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
-    below: Callable[[Spot | None], int | None] = View.below,
+    below: Callable[[Spot | None], int | None] = View.below, over: Callable[[Spot | None], int | None] = View.over,
 ) -> View:  # fmt: skip
     """``moored``: the party has left a ship where it can go back to it.
     ``tolls``: what the dangers in sight may cost (View.tolls). ``trips``:
     what a trip below ground may (View.trips). ``below``: the turns of the way
-    there below ground (View.below)."""
+    there below ground (View.below). ``over``: those of a walk over Sosaria
+    by moongate (View.over)."""
     members = tuple(party.members)
     seen = tuple(_member(m) for m in members)
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
@@ -181,4 +182,5 @@ def view_of(
         tolls=tolls or {},
         trips=trips,
         below=below,
+        over=over,
     )

@@ -11,9 +11,11 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
-from py_exodus.hands import below
+from py_exodus.hands import below, gates
 from py_exodus.hands.chart import Chart
+from py_exodus.hands.answers import Done
 from py_exodus.hands.eyes import look
+from py_exodus.hands.go import Go
 from py_exodus.hands.levels import DANGERS
 from py_exodus.player import trips as trips_module
 from py_exodus.player.trips import NO_WAY, Trips
@@ -98,8 +100,11 @@ def test_a_visit_with_no_chest_it_can_walk_to_is_no_way(play, chart, t):
     levels, whatever the dungeon is called."""
     sight = look(play.sm)
     shallow = replace(t, ways={**t.ways, "raid_short": replace(t.ways["raid_short"], depth=1)})
-    assert Trips(chart, shallow).toll(sight, "raid_short", door(chart, TIME)) == NO_WAY == math.inf
     assert Trips(chart, shallow).toll(sight, "raid_short", door(chart, PERINIAN)) == 0
+    assert Trips(chart, t).toll(sight, "raid_short", door(chart, TIME)) == NO_WAY == math.inf  # on an isle
+    play.party.x, play.party.y = 58, 31  # there, by moongate
+    sight = look(play.sm)
+    assert Trips(chart, shallow).toll(sight, "raid_short", door(chart, TIME)) == NO_WAY
     assert Trips(chart, t).toll(sight, "raid_short", door(chart, TIME)) < NO_WAY
 
 
@@ -112,7 +117,7 @@ def test_a_visit_with_nothing_left_is_priced_as_the_walk_out(play, chart, t):
     state = underground(play, TIME).state
     inside = look(play.sm)
     assert inside.place == "dungeon" and Trips(chart, shallow).toll(inside, "raid_short", door(chart, TIME)) == 0
-    assert Trips(chart, shallow).toll(inside, "raid_short", door(chart, PERINIAN)) == 0  # another's: from its door
+    assert Trips(chart, shallow).toll(inside, "raid_short", door(chart, PERINIAN)) == NO_WAY  # none off the isle
     state.x, state.y, state.z = BEHIND_GREMLINS
     play.party.dungeon_level = state.z
     behind, hps, disarm = hurt(play, 100)
@@ -227,19 +232,19 @@ def test_the_squares_under_fire_are_worked_out_once_a_look(assets, chart, t, mon
     and anew for a new look. Each walk is found once a look too."""
     from tests.test_player import _shooter_by
 
-    counted = {"under_fire": 0, "shots_on_the_way": 0}
+    counted = {"under_fire": 0, "way_over": 0}
 
-    def counting(name):
-        real = getattr(trips_module, name)
+    def counting(where, name):
+        real = getattr(where, name)
 
         def count(*args, **kwargs):
             counted[name] += 1
             return real(*args, **kwargs)
 
-        monkeypatch.setattr(trips_module, name, count)
+        monkeypatch.setattr(where, name, count)
 
-    counting("under_fire")
-    counting("shots_on_the_way")
+    counting(trips_module, "under_fire")
+    counting(gates, "way_over")
     sm, _ = _shooter_by(assets, 3, (26, 10), ("pirate", 26, 6), 100)
     trips = Trips(chart, t)
     spots = [Spot(SOSARIA, 26, 8), Spot(SOSARIA, 26, 13), Spot(SOSARIA, 24, 10), Spot(SOSARIA, 26, 8)]
@@ -247,11 +252,74 @@ def test_the_squares_under_fire_are_worked_out_once_a_look(assets, chart, t, mon
     for spot in spots:
         trips.toll(sight, "hunt", spot)
     trips.toll(sight, "fountain", spots[0])  # another way to the same square: the same walk
-    assert counted == {"under_fire": 1, "shots_on_the_way": 3}
+    assert counted == {"under_fire": 1, "way_over": 3}
     again = look(sm)
     for spot in spots:
         trips.toll(again, "hunt", spot)
-    assert counted == {"under_fire": 2, "shots_on_the_way": 6}
+    assert counted == {"under_fire": 2, "way_over": 6}
+
+
+# --- by moongate (View.over) -----------------------------------------------------
+
+
+SNAKE_ROD = Spot(MAP_NAME_TO_ID["SNAKE"], 15, 15, 7)
+BY_THE_GATE = (12, 10)  # eight squares from the site that leads to the Snake's island
+
+
+def by_the_gate(play, phase):
+    play.party.x, play.party.y = BY_THE_GATE
+    play.party.moon_phase, play.party.moon_turns = phase, phase % 4
+    play.sm.autoplay_enabled = True  # as the hands have it: a key ends a gate's flash
+    return look(play.sm)
+
+
+@pytest.mark.parametrize("phase", range(24))
+def test_the_walk_by_gate_is_as_long_as_the_hands_take(play, chart, t, phase):
+    """To the Dungeon of the Snake, and home from inside it, where the moons
+    stand still: the planner's walk is the keys the hands press, but for the
+    up to 3 turns the moons don't show."""
+    from tests.test_hands_go import walk
+
+    book = everything()
+    trips, snake = Trips(chart, t, book), door(chart, SNAKE_ROD.map_id)
+    said = trips.over(by_the_gate(play, phase), SNAKE_ROD)
+    assert said == trips.over(look(play.sm), snake)
+    go = Go([(snake.x, snake.y)], SOSARIA)
+    go.sites = gates.sites(book, SOSARIA)
+    end, keys, _ = walk(play, go, chart)
+    assert end == Done() and said - 4 < len(keys) <= said
+    home = Spot(SOSARIA, 40, 57)
+    outside = trips.over(look(play.sm), home)
+    underground(play, SNAKE_ROD.map_id)
+    assert trips.over(look(play.sm), home) == outside
+    play.sm.pop_screen()
+    go = Go([(home.x, home.y)], SOSARIA)
+    go.sites = gates.sites(book, SOSARIA)
+    end, keys, _ = walk(play, go, chart)
+    assert end == Done() and outside - 4 < len(keys) <= outside
+
+
+def test_no_gate_where_there_is_a_way_by_land_or_none_is_known(play, chart, t):
+    sight, book = by_the_gate(play, 0), everything()
+    trips = Trips(chart, t, book)
+    assert trips.over(sight, ROD) is None and trips.over(sight, None) is None
+    assert trips.toll(sight, "touch_snake", SNAKE_ROD) < NO_WAY
+    unlearnt = Trips(chart, t, Book())
+    assert unlearnt.over(sight, SNAKE_ROD) is None
+    assert unlearnt.toll(sight, "touch_snake", SNAKE_ROD) == NO_WAY  # nor a ship
+    assert unlearnt.toll(sight, "touch_kings", ROD) < NO_WAY
+
+
+def test_with_a_ship_it_is_no_way_by_gate_if_the_ship_is_cheaper(play, chart, t):
+    """Just missed, the gate is a round of the moons away."""
+    book, bay = everything(), (45, 17)
+    book.note_ships(SOSARIA, (), {bay})
+    for start, phase, by_gate in (((44, 20), 0, False), (BY_THE_GATE, 0, True)):
+        by_the_gate(play, phase)
+        play.party.x, play.party.y = start
+        trips = Trips(chart, t, book)
+        assert (trips.over(look(play.sm), SNAKE_ROD) is not None) == by_gate
+        assert trips.toll(look(play.sm), "touch_snake", SNAKE_ROD) < NO_WAY
 
 
 # --- how long the way below ground is (View.below) ---------------------------------

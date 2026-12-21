@@ -473,3 +473,11 @@ def test_the_sea_day(day, assets, full, monkeypatch, n):  # noqa: F811
     monkeypatch.setitem(day.JOBS, day.TO, day._to)
     trial = next(t for t in day.trials(full) if t.n == n)
     assert day.play(trial, 0, assets, lambda sm, pressed: None)[1] == []
+
+
+@pytest.mark.parametrize("phase", (0, 11))
+def test_to_the_snake_and_home_by_moongate(day, assets, monkeypatch, phase):  # noqa: F811
+    """The hands themselves, with no ship and the game's own monsters."""
+    monkeypatch.setitem(day.JOBS, day.TO, day._to)
+    line, came_home = day.by_gate(phase, assets, lambda sm, pressed: None)
+    assert came_home, line

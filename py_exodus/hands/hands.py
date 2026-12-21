@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
-from py_exodus.hands import sea
+from py_exodus.hands import gates, sea
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
@@ -139,6 +139,7 @@ class Hands:
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
         self._go.ships = sea.ships(self._book, part.map_id)
+        self._go.sites = gates.sites(self._book, part.map_id)
         answer = self._go.step(sight, self._chart)
         if part.waits and answer == Failed("no way"):
             return Press("space")
@@ -152,3 +153,4 @@ class Hands:
             self._map_id = sight.map_id
         self._chart.note(sight, self._key)
         sea.note(sight, self._book)
+        gates.note(sight, self._book)

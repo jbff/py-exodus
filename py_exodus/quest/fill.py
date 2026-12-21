@@ -12,7 +12,7 @@ from __future__ import annotations
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import discovery, services
 from py_exodus.constants import SOSARIA, Transport
-from py_exodus.quest.book import DIG_SITES, GROUND, Book
+from py_exodus.quest.book import DIG_SITES, GROUND, MOONGATES, Book
 from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH, can_move_to
@@ -102,6 +102,9 @@ def everything() -> Book:
         book.add("dungeon", gates[mid])
     book.add("castle", gates[MAP_NAME_TO_ID["EXODUS"]])
     book.add("dawn", gates[dawn])
+
+    for site in sosaria.moongates:
+        book.add(MOONGATES[site.phase], Spot(SOSARIA, site.x, site.y))
 
     for kind, table in _SHOPS.items():
         for mid, (x, y) in sorted(table.items()):
