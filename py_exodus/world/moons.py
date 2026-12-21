@@ -54,7 +54,11 @@ def gate(sites: Mapping[int, Site], celestial: int) -> tuple[Site, Site] | None:
     """The gate that stands at this phase and where it leads, from the sites
     by number; None when the moons are alike (it leads to itself) or when the
     table has no such site."""
-    trammel, felucca = phases(celestial)
+    return gate_of(sites, *phases(celestial))
+
+
+def gate_of(sites: Mapping[int, Site], trammel: int, felucca: int) -> tuple[Site, Site] | None:
+    """The same, from the two moons as they stand."""
     if trammel == felucca or trammel not in sites or felucca not in sites:
         return None
     return sites[trammel], sites[felucca]

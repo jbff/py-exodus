@@ -1831,7 +1831,9 @@ class OverworldScreen(BaseScreen):
         # Only the slow-moon site is active (GBC moon1 gate; funcs5.c:1134-1152),
         # and equal moons mean it teleports to itself: nothing happens. The
         # rule lives in world/moons.py.
-        ways = moons.gate({g.phase: (g.x, g.y) for g in self.game_map.moongates}, self.moon_phase)
+        ways = moons.gate_of(
+            {g.phase: (g.x, g.y) for g in self.game_map.moongates}, self.trammel_phase, self.felucca_phase
+        )
         if ways is None or ways[0] != (self.party.x, self.party.y):
             return
         gate, dest = ways
