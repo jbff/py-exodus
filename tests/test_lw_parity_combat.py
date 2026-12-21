@@ -462,7 +462,7 @@ def test_combatvalidmove_land_and_sea(asset_mgr, monkeypatch):
     monster stays (UltimaSpellCombat.c:1397-1404, `goto nextPlrTarget`)."""
     import random as _random
 
-    monkeypatch.setattr(_random, "randrange", lambda *a: 0)  # no serpent magic
+    monkeypatch.setattr(_random, "randint", lambda a, b: 1)  # no serpent magic: it casts on a multiple of 4
     water = asset_mgr.tile_defs_by_name["water"]
     for creature, expect in (("orc", (5, 5)), ("serpent", (5, 6))):
         arena = _board(asset_mgr, creature=creature)

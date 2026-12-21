@@ -345,8 +345,9 @@ def test_keys_do_not_undo_the_trip(p, full, well, food):
 
 def test_keys_are_in_the_price_of_the_trip(p, full, well):
     """4,600 would do without the keys. What is wanted in all comes first, and
-    nothing is earned again once the keys are bought."""
-    log = run(p, veteran(ship=True, gold=4600, keys=0), full, well)
+    nothing is earned again once the keys are bought. It has food to spare:
+    what it eats on the way to the keys is not the question here."""
+    log = run(p, veteran(ship=True, gold=4600, keys=0, food=(250,) * 4), full, well)
     keys, trip = ways(log).index("buy_keys"), ways(log).index("ambrosia_stats")
     assert log[keys].before.gold >= 4900
     assert set(ways(log)[keys + 1 : trip]) <= {"grocer"}
