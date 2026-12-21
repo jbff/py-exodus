@@ -34,7 +34,7 @@ def pygame_setup():
 
 def turn_meter(party: Party):
     """LairWare dungeonmech (UltimaDngn.c:183-189) runs AgeChars once per
-    dungeon command and party.moves does not tick while exploring, so the
+    dungeon command, so the
     AgeChars calls are the turn meter: it reads 99 less one per turn."""
     left = [99]
     real = party.age_chars
@@ -150,9 +150,8 @@ def test_dungeon_m_modify_order(pygame_setup):
     scr.text_log.submit_input("2")
     assert party.members[0].name == "Mage"
     assert party.members[1].name == "Hero"
-    # LairWare M ends in dungeonmech (the turn tick runs), but the dungeon
-    # never counts moves.
-    assert party.moves == moves_before
+    # LairWare M ends in dungeonmech: one turn.
+    assert party.moves == moves_before + 1
 
 
 def test_dungeon_v_music_toggle(pygame_setup):
@@ -205,7 +204,7 @@ def test_dungeon_q_is_an_unhandled_pass_key(pygame_setup, monkeypatch, tmp_path)
     assert "NOT A DNG CMD!" in scr.text_log.history[-2:]
     # An unhandled key ends the turn — a turn is consumed.
     assert ticks() == 98
-    assert party.moves == moves_before
+    assert party.moves == moves_before + 1
     assert calls == []  # no save call from a dungeon
     assert not (tmp_path / "saves" / "party.json").exists()
 
@@ -240,16 +239,15 @@ def test_dungeon_down_arrow_backstep_wraps(pygame_setup):
     assert scr.state.dir == Direction.EAST
 
 
-def test_dungeon_left_right_change_facing_without_turn_tick(pygame_setup):
+def test_dungeon_left_right_change_facing_and_take_a_turn(pygame_setup):
     scr = make_screen()
     scr.state.dir = Direction.NORTH
     moves_before = scr.party.moves
 
     press(scr, pygame.K_LEFT)
     assert scr.state.dir == Direction.WEST
-    # LEFT/RIGHT only rotate the camera: facing changes never consume a
-    # turn.
-    assert scr.party.moves == moves_before
+    # A turn to the side is a command like any other (C64 $8C73, $8C9F: JMP $8DCD).
+    assert scr.party.moves == moves_before + 1
 
 
 # --- (c) torch is a boolean toggle, not a rounds/dim model --------------
@@ -359,8 +357,7 @@ def test_dungeon_unhandled_keys_pass_and_consume_turn(pygame_setup):
 # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): ladders consume a turn
 # (GBC ult3.c:1388-1429; LW free-action ladders disagree, no LW+NES
 # agreement — GBC retained). A climb runs the same turn tick a normal
-# move runs, so it is metered by the AgeChars call count (the
-# party.moves move counter does not tick while exploring a dungeon).
+# move runs, so it is metered by the AgeChars call count.
 def test_dungeon_ladders_consume_turns(pygame_setup):
     party = make_party()
     scr = make_screen(party)

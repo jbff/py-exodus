@@ -175,6 +175,7 @@ Where the versions disagree, these are py-exodus's choices and what they are bas
 | Wandering monsters, dungeon encounters and monster spells roll as the C64 does, a random byte reduced to the roll's range: 6 in 256 a turn on Sosaria, 2 to 9 in 256 a step in a dungeon, and a spell 1 time in 4 | C64 |
 | The Time Lord and the misty writing are seen once | C64 (LairWare repeats them) |
 | The wind's roll can bring the same wind (or calm) again | C64 (LairWare always changes it) |
+| Turns count in dungeons too, one a command | C64 (LairWare stops the count there; the C64 counts some commands twice, a bug not kept) |
 | The wind and the whirlpool keep the C64's time: called once a command and about 8 times a second while waiting (the wind rolls every 9th call, the whirlpool moves every 4th; no wind in fights); an idle party passes after about 4.7 s, 17 s in a dungeon | C64 (LairWare's wind rolls about a third as often) |
 | What the map view hides behind forest, mountains and walls | The original's sight, where the C64 and LairWare agree (gdx-exodus used its own) |
 | The game ends when Exodus falls, with an added victory page | The 8-bit originals (LairWare lets you play on) |
