@@ -4,6 +4,7 @@ stays put is on it, so no people, monsters, dropped chests or moongates.
 from __future__ import annotations
 
 from collections.abc import Set
+from functools import lru_cache
 from typing import Any
 
 from py_exodus.assets import AssetManager, TileDef
@@ -175,8 +176,7 @@ class Chart:
     def pen(self, map_id: int, stand: Square) -> frozenset[Square]:
         """Where the keeper across the counter from ``stand`` can walk. Ground
         that also leads to the stand is not a pen, but street behind a sign."""
-        walks = [self.walks(map_id, {at}) for at in self.stands(map_id, stand)]
-        return frozenset().union(*(walk for walk in walks if stand not in walk))
+        return _pen(self, map_id, stand, self.land(map_id))
 
     def ways_in(self, map_id: int) -> tuple[Square, ...]:
         """The squares of Sosaria where the place is entered, if known."""
@@ -224,10 +224,19 @@ class Chart:
         return self._loader.load_map(map_id)
 
     def _put(self, map_id: int, x: int, y: int, name: str) -> None:
-        land = self._lands.setdefault(map_id, [None] * (SIZE * SIZE))
+        if map_id not in self._lands:
+            self._lands[map_id] = [None] * (SIZE * SIZE)
+        land = self._lands[map_id]
         if land[y * SIZE + x] != name:
             land[y * SIZE + x] = name
             self._asked.pop(map_id, None)
+
+
+@lru_cache(maxsize=8)
+def _pen(chart: Chart, map_id: int, stand: Square, land: tuple[str | None, ...]) -> frozenset[Square]:
+    """Worked out once for ``land``, the map as it is known."""
+    walks = [chart.walks(map_id, {at}) for at in chart.stands(map_id, stand)]
+    return frozenset().union(*(walk for walk in walks if stand not in walk))
 
 
 def _names(game_map: GameMap) -> list[str]:
