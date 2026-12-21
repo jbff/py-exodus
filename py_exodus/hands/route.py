@@ -5,7 +5,9 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Set
 from dataclasses import dataclass
+from functools import cache, lru_cache
 from heapq import heappop, heappush
+from typing import Any, NamedTuple
 
 from py_exodus.constants import Transport
 from py_exodus.hands.chart import BESIDE, SIZE, Chart, Square
@@ -38,22 +40,10 @@ class Route:
         return tuple(stood[1:])
 
 
-def find(
-    chart: Chart,
-    map_id: int,
-    start: Square,
-    goals: Iterable[Square],
-    *,
-    craft: str = "foot",
-    blocked: Set[Square] = frozenset(),
-    wary: Set[Square] = frozenset(),
-    fire: Set[Square] = frozenset(),
-    dear: Set[Square] = frozenset(),
-    ships: Set[Square] | None = None,
-    keys: int = 0,
-    marks: Set[str] = frozenset(),
-) -> Route | None:
-    """The cheapest way from ``start`` to the nearest of ``goals``, or None.
+class Ways:
+    """Every way from ``start`` on the same terms, the nearest squares first:
+    looked for only as far as the goals asked for so far lie, and gone on
+    with from there for one that lies further.
 
     A square not known is a wall, and so is a ``blocked`` one. Lava counts as
     ``wary``, and a force field is a wall, but for the ``marks`` (Sight.marks). A square in ``fire`` costs a step and the shots
@@ -70,41 +60,66 @@ def find(
     Serpent: from the square beside it the next is the one a yell carries it
     to. Without, it keeps to the craft it is in.
     """
-    start = (*chart.on_map(map_id, *start), Transport(craft))
-    ends = {chart.on_map(map_id, *goal) for goal in goals}
-    came: dict[_Node, _Node] = {}
-    best = {start: 0}
-    queue = [(0, start)]
-    yells = chart.yells(map_id) if ships is not None and "snake" in marks else {}
-    while queue:
-        steps, at = heappop(queue)
-        x, y, craft = at
-        if (x, y) in ends:
-            # No other way has fewer doors.
-            return Route(_back(came, at), steps) if steps // DOOR <= keys else None
-        if steps > best[at]:
-            continue
-        if ships is not None and (craft == Transport.SHIP or (x, y) in ships):
-            to = (x, y, _OTHER[craft])
-            if to not in best or steps + 1 < best[to]:
-                best[to], came[to] = steps + 1, at
-                heappush(queue, (steps + 1, to))
-        nexts = [(chart.on_map(map_id, x + dx, y + dy), dx) for dx, dy in BESIDE]
-        if craft == Transport.SHIP and (x, y) in yells:
-            nexts.append((yells[x, y], 0))
-        for square, dx in nexts:
-            to = (*square, craft)
-            if square in blocked or (to in best and best[to] <= steps + 1):
+
+    def __init__(
+        self, chart: Chart, map_id: int, start: Square, *, craft: str = "foot", blocked: Set[Square] = frozenset(),
+        wary: Set[Square] = frozenset(), fire: Set[Square] = frozenset(), dear: Set[Square] = frozenset(),
+        ships: Set[Square] | None = None, keys: int = 0, marks: Set[str] = frozenset(),
+    ) -> None:  # fmt: skip
+        self._chart, self._map_id, self._keys = chart, map_id, keys
+        self._blocked, self._changes, self._terms = blocked, ships is not None, (wary, fire, dear, ships or frozenset())
+        crafts = Transport if self._changes else (Transport(craft),)
+        self._grounds = {c: _ground(chart, map_id, c, marks) for c in crafts}
+        self._yells = chart.yells(map_id) if self._changes and "snake" in marks else {}
+        self._start = (*chart.on_map(map_id, *start), Transport(craft))
+        self._came: dict[_Node, _Node] = {}
+        self._best = {self._start: 0}
+        self._queue = [(0, self._start)]
+        self._reached: dict[Square, tuple[int, _Node]] = {}  # the squares done with, and the cheapest way there
+
+    def to(self, goals: Iterable[Square]) -> Route | None:
+        """The cheapest way to the nearest of ``goals``, or None."""
+        ends = {self._chart.on_map(self._map_id, *goal) for goal in goals}
+        found = min((self._reached[at] for at in ends if at in self._reached), default=None) or self._go_on(ends)
+        # No other way has fewer doors.
+        return Route(_back(self._came, found[1]), found[0]) if found and found[0] // DOOR <= self._keys else None
+
+    def _go_on(self, ends: Set[Square]) -> tuple[int, _Node] | None:
+        """Further out, to the first of ``ends``; None: there is no way to any."""
+        best, came, queue, ships, keys = self._best, self._came, self._queue, self._terms[-1], self._keys
+        goes_round = self._chart.wraps(self._map_id)
+        beside = {craft: _beside(goes_round, craft) for craft in self._grounds}
+        while queue:
+            steps, at = heappop(queue)
+            if steps > best[at]:
                 continue
-            door = bool(keys and dx and chart.locked(map_id, *square))
-            toll = _toll(chart, map_id, square, craft, square in ends, wary, fire, dear, ships or (), door, marks)
-            if toll is None:
-                continue
-            total = steps + toll
-            if to not in best or total < best[to]:
-                best[to], came[to] = total, at
-                heappush(queue, (total, to))
-    return None
+            x, y, craft = at
+            square, ground = (x, y), self._grounds[craft]
+            self._reached.setdefault(square, (steps, at))
+            nexts = beside[craft][square] if square not in ground.away or square in ships or at == self._start else ()
+            if craft == Transport.SHIP and square in self._yells:
+                nexts = (*nexts, (self._yells[square], (*self._yells[square], craft), 0))
+            for next_, to, dx in nexts:
+                if next_ in self._blocked or (to in best and best[to] <= steps + 1):
+                    continue
+                toll = _toll(ground, next_, craft, *self._terms, bool(keys and dx and next_ in ground.doors))
+                if toll is not None and (to not in best or steps + toll < best[to]):
+                    best[to], came[to] = steps + toll, at
+                    heappush(queue, (steps + toll, to))
+            if self._changes and (craft == Transport.SHIP or square in ships):
+                to = (x, y, _OTHER[craft])
+                if to not in best or steps + 1 < best[to]:
+                    best[to], came[to] = steps + 1, at
+                    heappush(queue, (steps + 1, to))
+            if square in ends:
+                return steps, at
+        return None
+
+
+def find(chart: Chart, map_id: int, start: Square, goals: Iterable[Square], **terms: Any) -> Route | None:
+    """The cheapest way from ``start`` to the nearest of ``goals``, or None,
+    on the ``terms`` of ``Ways``."""
+    return Ways(chart, map_id, start, **terms).to(goals)
 
 
 def price(
@@ -121,8 +136,9 @@ def price(
         elif to in pirates and craft == Transport.FOOT:
             toll = PIRATE
         else:
-            door = chart.locked(map_id, *to)
-            toll = _toll(chart, map_id, to, craft, to == squares[-1], wary, fire, dear, ships, door, marks)
+            ground = _ground(chart, map_id, craft, marks)
+            only_a_goal = to in ground.away and to not in ships and to != squares[-1]
+            toll = None if only_a_goal else _toll(ground, to, craft, wary, fire, dear, ships, to in ground.doors)
         if toll is None:
             return math.inf
         total += toll
@@ -130,8 +146,8 @@ def price(
 
 
 def _toll(
-    chart: Chart, map_id: int, to: Square, craft: Transport, goal: bool, wary: Set[Square], fire: Set[Square],
-    dear: Set[Square], ships: Set[Square], door: bool, marks: Set[str],
+    ground: _Ground, to: Square, craft: Transport, wary: Set[Square], fire: Set[Square], dear: Set[Square],
+    ships: Set[Square], door: bool,
 ) -> int | None:  # fmt: skip
     """What a step onto the square counts for, with what may be shot at it
     or stand beside it; None: no way. Where a ship lies one steps aboard it
@@ -139,23 +155,55 @@ def _toll(
     if to in ships:
         toll = 1 if craft == Transport.FOOT else None
     else:
-        toll = DOOR if door else _ground(chart, map_id, to, craft, goal, marks)
+        toll = DOOR if door else ground.steps.get(to)
     if toll is None:
         return None
     whirl = _WHIRL if craft == Transport.SHIP and to in dear else 0
     return (max(toll, _WARY) if to in wary else toll) + (SHOT_COST if to in fire else 0) + whirl
 
 
-def _ground(chart: Chart, map_id: int, to: Square, craft: Transport, goal: bool, marks: Set[str]) -> int | None:
-    """The same, of the ground alone."""
-    if chart.takes_away(map_id, *to):
-        if not goal:
-            return None
-        if not (0 <= to[0] < SIZE and 0 <= to[1] < SIZE) or to in chart.exits(map_id):
-            return 1  # out of the town, or by the way the game's data names
-    if not chart.open_to(map_id, *to, craft, marks):
-        return None
-    return _WARY if chart.ground(map_id, *to).burns and "fire" not in marks else 1
+class _Ground(NamedTuple):
+    steps: dict[Square, int]  # what a step onto each square counts for, of the ground alone; none: no way
+    away: set[Square]  # those that take the party elsewhere
+    doors: set[Square]  # the locked ones
+
+
+def _ground(chart: Chart, map_id: int, craft: Transport, marks: Set[str]) -> _Ground:
+    return _ground_of(chart, map_id, craft, frozenset(marks), chart.land(map_id))
+
+
+@lru_cache(maxsize=8)
+def _ground_of(
+    chart: Chart, map_id: int, craft: Transport, marks: frozenset[str], land: tuple[str | None, ...]
+) -> _Ground:
+    """Worked out once for ``land``, the map as it is known. A map that does
+    not go round has the squares just past its edge too."""
+    squares = [((i % SIZE, i // SIZE), name) for i, name in enumerate(land) if name]
+    kinds = {name: at for at, name in squares}  # one of each: the ground is alike wherever a tile is
+    tolls = {
+        name: _WARY if chart.ground(map_id, *at).burns and "fire" not in marks else 1
+        for name, at in kinds.items() if chart.open_to(map_id, *at, craft, marks)
+    }  # fmt: skip
+    locked = {name for name, at in kinds.items() if chart.locked(map_id, *at)}
+    steps = {at: tolls[name] for at, name in squares if name in tolls}
+    away = {at for at in _beside(chart.wraps(map_id), craft) if chart.takes_away(map_id, *at)}
+    # Out of the town, or by the way the game's data names.
+    out = (at for at in away if not (0 <= at[0] < SIZE and 0 <= at[1] < SIZE) or at in chart.exits(map_id))
+    return _Ground(steps | dict.fromkeys(out, 1), away, {at for at, name in squares if name in locked})
+
+
+@cache
+def _beside(goes_round: bool, craft: Transport) -> dict[Square, tuple[tuple[Square, _Node, int], ...]]:
+    """By each square of a map, the four that a step leads to, each as the
+    party is there in ``craft`` too, and how far east that is. A map that
+    does not go round has those just past its edge too."""
+    span = range(SIZE) if goes_round else range(-1, SIZE + 1)
+
+    def step(x: int, y: int, dx: int) -> tuple[Square, _Node, int]:
+        x, y = (x % SIZE, y % SIZE) if goes_round else (x, y)
+        return (x, y), (x, y, craft), dx
+
+    return {(x, y): tuple(step(x + dx, y + dy, dx) for dx, dy in BESIDE) for x in span for y in span}
 
 
 def _back(came: dict[_Node, _Node], at: _Node) -> tuple[Step, ...]:

@@ -14,7 +14,7 @@ from py_exodus.entities.character import max_hp_at
 from py_exodus.hands import below, gates
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.answers import Done
-from py_exodus.hands.eyes import look
+from py_exodus.hands.eyes import Figure, look
 from py_exodus.hands.go import Go
 from py_exodus.hands.levels import DANGERS
 from py_exodus.player import trips as trips_module
@@ -230,7 +230,9 @@ def test_a_voyage_through_a_shooters_reach_is_priced_too(assets, chart, t):
 def test_the_squares_under_fire_are_worked_out_once_a_look(assets, chart, t, monkeypatch):
     """The squares in sight under fire are the same for every walk from where
     the party stands: worked out once a look, however many spots are priced,
-    and anew for a new look. Each walk is found once a look too."""
+    and anew for a new look. Each walk is found once for as long as all it is
+    found by is the same, and anew once the party, the moons, the shots or
+    what it knows of ships are others."""
     from tests.test_player import _shooter_by
 
     counted = {"under_fire": 0, "way_over": 0}
@@ -257,7 +259,17 @@ def test_the_squares_under_fire_are_worked_out_once_a_look(assets, chart, t, mon
     again = look(sm)
     for spot in spots:
         trips.toll(again, "hunt", spot)
-    assert counted == {"under_fire": 2, "way_over": 6}
+    assert counted == {"under_fire": 2, "way_over": 3}
+    trammel, felucca = again.moons
+    others = [replace(again, x=25), replace(again, moons=(trammel, felucca + 1)), replace(again, marks=frozenset({"snake"})),
+              replace(again, figures=(*again.figures, Figure("pirate", 24, 6)))]  # fmt: skip
+    for n, other in enumerate(others, 1):
+        trips.toll(other, "hunt", spots[0])
+        assert counted["way_over"] == 3 + n
+    trips._book.note_ships(SOSARIA, (), {(28, 8)})
+    trips.toll(others[-1], "hunt", spots[0])  # what the shots cost is for one look
+    trips.toll(replace(others[-1]), "hunt", spots[0])
+    assert counted["way_over"] == 3 + len(others) + 1
 
 
 # --- by moongate (View.over) -----------------------------------------------------

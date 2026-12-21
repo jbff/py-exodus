@@ -7,6 +7,7 @@ pictures are written down, by ``note``; no job writes here.
 from __future__ import annotations
 
 from copy import copy
+from itertools import product
 from typing import Any
 
 from py_exodus.assets import AssetManager
@@ -50,6 +51,8 @@ class Levels:
         self._visit: dict[Place, DungeonTile] = {}
         self._plans: set[tuple[int, int]] = set()  # dungeon and level: its plan is known
         self.changes = 0  # how often what a visit begins with has been known better
+        #: By dungeon, ``way_out``'s squares, and how often the levels had changed then.
+        self._ways_out: dict[int, tuple[int, tuple[Square, ...]]] = {}
         #: What a writing or the Time Lord said, by its square: the log from
         #: its first line to the next key.
         self.words: dict[Place, tuple[str, ...]] = {}
@@ -195,11 +198,13 @@ class Levels:
         return 1
 
     def way_out(self, map_id: int) -> tuple[Square, ...]:
-        """The squares of the top level from which K leaves for Sosaria."""
-        return tuple(
-            (x, y) for y in range(DungeonMap.height) for x in range(DungeonMap.width)
-            if "up" in self.ladder(map_id, 0, x, y)
-        )  # fmt: skip
+        """The squares of the top level from which K leaves for Sosaria. A
+        visit changes no ladder: they stay till the levels are better known."""
+        if self._ways_out.get(map_id, (None,))[0] != self.changes:
+            squares = product(range(DungeonMap.height), range(DungeonMap.width))
+            found = tuple((x, y) for y, x in squares if "up" in self.ladder(map_id, 0, x, y))
+            self._ways_out[map_id] = self.changes, found
+        return self._ways_out[map_id][1]
 
     def plan_known(self, map_id: int, z: int) -> bool:
         """The level's layout is known whole: from the maps, or from a gem."""
@@ -210,8 +215,12 @@ def _says(lines: tuple[str, ...], text: str) -> bool:
     """Whether the log's ``lines`` begin with ``text``, whole line by whole
     line: a long one is broken over several, where the game breaks it or
     where the log does."""
-    want = text.split()
-    return any(" ".join(lines[:n]).split() == want for n in range(1, len(lines) + 1))
+    want, words = text.split(), []
+    for line in lines:
+        words += line.split()
+        if len(words) >= len(want):
+            return words == want
+    return False
 
 
 def _tile(name: str) -> DungeonTile:

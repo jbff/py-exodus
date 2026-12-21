@@ -4,6 +4,7 @@ stays put is on it, so no people, monsters, dropped chests or moongates.
 from __future__ import annotations
 
 from collections.abc import Set
+from functools import lru_cache
 from typing import Any
 
 from py_exodus.assets import AssetManager, TileDef
@@ -28,6 +29,7 @@ class Chart:
         self._assets = self._loader.asset_mgr
         #: By map, the tile on each square, row after row; None: not known.
         self._lands: dict[int, list[str | None]] = {}
+        self._asked: dict[int, tuple[str | None, ...]] = {}  # the same as ``land`` gives it, till a square changes
         self._exits: dict[int, tuple[Square, ...]] = {}
         self.levels = Levels(self._assets)  # the dungeons
 
@@ -112,7 +114,9 @@ class Chart:
 
     def land(self, map_id: int) -> tuple[str | None, ...]:
         """Every tile of the map, row by row; empty: nothing of it is known."""
-        return tuple(self._lands.get(map_id, ()))
+        if map_id not in self._asked:
+            self._asked[map_id] = tuple(self._lands.get(map_id, ()))
+        return self._asked[map_id]
 
     def ground(self, map_id: int, x: int, y: int) -> TileDef | None:
         """The same, with the game's rules for it."""
@@ -138,12 +142,7 @@ class Chart:
     def yells(self, map_id: int) -> dict[Square, Square]:
         """By each square beside the Great Earth Serpent, where a yell there
         carries the party: past it (OverworldScreen._yell)."""
-        beside = {self._assets.tile_defs[SNAKE_NORTH].name: -1, self._assets.tile_defs[SNAKE_SOUTH].name: 1}
-        found = {}
-        for x, y, side in ((i % SIZE, i // SIZE, beside[n]) for i, n in enumerate(self._lands.get(map_id, ())) if n in beside):
-            start = self.on_map(map_id, x, y + side)
-            found[start] = self.on_map(map_id, x, start[1] - side * EVOCARE_ROWS)
-        return found
+        return _yells(self, map_id, self.land(map_id))
 
     def locked(self, map_id: int, x: int, y: int) -> bool:
         ground = self.ground(map_id, x, y)
@@ -172,8 +171,7 @@ class Chart:
     def pen(self, map_id: int, stand: Square) -> frozenset[Square]:
         """Where the keeper across the counter from ``stand`` can walk. Ground
         that also leads to the stand is not a pen, but street behind a sign."""
-        walks = [self.walks(map_id, {at}) for at in self.stands(map_id, stand)]
-        return frozenset().union(*(walk for walk in walks if stand not in walk))
+        return _pen(self, map_id, stand, self.land(map_id))
 
     def ways_in(self, map_id: int) -> tuple[Square, ...]:
         """The squares of Sosaria where the place is entered, if known."""
@@ -221,7 +219,30 @@ class Chart:
         return self._loader.load_map(map_id)
 
     def _put(self, map_id: int, x: int, y: int, name: str) -> None:
-        self._lands.setdefault(map_id, [None] * (SIZE * SIZE))[y * SIZE + x] = name
+        if map_id not in self._lands:
+            self._lands[map_id] = [None] * (SIZE * SIZE)
+        land = self._lands[map_id]
+        if land[y * SIZE + x] != name:
+            land[y * SIZE + x] = name
+            self._asked.pop(map_id, None)
+
+
+@lru_cache(maxsize=8)
+def _pen(chart: Chart, map_id: int, stand: Square, land: tuple[str | None, ...]) -> frozenset[Square]:
+    """Worked out once for ``land``, the map as it is known."""
+    walks = [chart.walks(map_id, {at}) for at in chart.stands(map_id, stand)]
+    return frozenset().union(*(walk for walk in walks if stand not in walk))
+
+
+@lru_cache(maxsize=4)
+def _yells(chart: Chart, map_id: int, land: tuple[str | None, ...]) -> dict[Square, Square]:
+    """Worked out once for ``land``, the map as it is known."""
+    beside = {chart._assets.tile_defs[SNAKE_NORTH].name: -1, chart._assets.tile_defs[SNAKE_SOUTH].name: 1}
+    found = {}
+    for x, y, side in ((i % SIZE, i // SIZE, beside[name]) for i, name in enumerate(land) if name in beside):
+        start = chart.on_map(map_id, x, y + side)
+        found[start] = chart.on_map(map_id, x, start[1] - side * EVOCARE_ROWS)
+    return found
 
 
 def _names(game_map: GameMap) -> list[str]:

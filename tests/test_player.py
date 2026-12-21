@@ -343,11 +343,24 @@ class Barred:
     def give(self, order):
         self.given.append(order)
 
-    def step(self, sm):
+    def look(self, sm):
+        return look(sm)
+
+    def step(self, sm, sight):
         return Failed(self.why)
 
     def stop(self, sm):
         pass
+
+
+def test_the_player_and_the_hands_share_one_look_a_step(assets, monkeypatch):
+    looks = []
+    monkeypatch.setattr("py_exodus.hands.hands.look", lambda *a: looks.append(a) or look(*a))
+    sm, _ = opening(assets, 0)
+    player = Player(assets, everything())
+    for n in range(1, 4):
+        assert isinstance(player.step(sm), Press)
+        assert len(looks) == n
 
 
 @pytest.mark.parametrize("why", ["in the way", "no headway", "shut"])

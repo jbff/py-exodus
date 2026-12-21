@@ -83,14 +83,14 @@ class Player:
     def step(self, sm: Any) -> Answer:
         """One look and at most one key. ``Done`` once the quest is won,
         ``Failed("over")`` once the game is."""
-        sight = look(sm)
+        sight = self.hands.look(sm)
         on_a_map = sight.place in MAPS and not sight.over
         if on_a_map:
             self._ask(sm, sight)
         over = Done() if sight.over and _party(sm).exodus_defeated else Failed("over")
         if self._now is None:
             return over if sight.over else Done() if on_a_map else Wait()
-        answer = self.hands.step(sm)
+        answer = self.hands.step(sm, sight)
         if answer == Failed("over"):  # the hands can't tell a win from a dead party
             answer = over
         if isinstance(answer, Press):

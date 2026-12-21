@@ -87,12 +87,16 @@ class Trips:
         #: By dungeon and depth, from where the party comes in: what it was
         #: worked out for (the levels as known, and who walks), and what it gave.
         self._kept: dict[tuple[int, int], tuple[tuple, Crossed]] = {}
+        #: What the walks over Sosaria were found by, each by the squares
+        #: walked to, and all those ways, as far as they are found.
+        self._found_by: tuple = ()
+        self._walks: dict[tuple, Route | None] = {}
+        self._begun: gates.Begun = {}
         # Good for one look: the tolls asked for, and the ways from where
         # the party stands in a dungeon.
         self._sight: Sight | None = None
         self._tolls: dict[tuple[str, Spot | None], float] = {}
         self._here: dict[int, Crossed] = {}  # by depth
-        self._walks: dict[tuple, Route | None] = {}  # by the squares walked to on Sosaria
         self._shot: dict[tuple, int] = {}  # what the shots on each may cost
         self._lands: dict[Square, Square] | None = None  # Sosaria's (sea.lands)
         self._fire: frozenset | None = None  # the squares in sight a shot can reach
@@ -136,11 +140,15 @@ class Trips:
         return at if at and self._chart.tile(SOSARIA, *at) else None
 
     def _walk(self, sight: Sight, goals: tuple[Square, ...]) -> Route | None:
-        """The hands' way over Sosaria."""
+        """The hands' way over Sosaria. It is looked for once while all it is
+        found by is the same: for the whole of a visit to a town or a dungeon."""
+        ships, sites = sea.ships(self._book, SOSARIA), gates.sites(self._book, SOSARIA)
+        start, fire = self._start(sight), self._under_fire(sight)
+        found_by = start, sight.craft, sight.marks, sight.moons, fire, ships, sites, self._chart.land(SOSARIA)
+        if found_by != self._found_by:
+            self._found_by, self._walks, self._begun = found_by, {}, {}
         if goals not in self._walks:
-            ships, sites = sea.ships(self._book, SOSARIA), gates.sites(self._book, SOSARIA)
-            start, fire = self._start(sight), self._under_fire(sight)
-            found = gates.way_over(sight, self._chart, start, set(goals), fire, ships, sites) if start and goals else None
+            found = gates.way_over(sight, self._chart, start, set(goals), fire, ships, sites, self._begun) if start and goals else None
             self._walks[goals] = found
         return self._walks[goals]
 
@@ -238,7 +246,7 @@ class Trips:
     def _look_from(self, sight: Sight) -> None:
         if sight is not self._sight:
             self._sight, self._tolls, self._here, self._fire = sight, {}, {}, None
-            self._walks, self._shot, self._lands = {}, {}, None
+            self._shot, self._lands = {}, None
 
     def _from_here(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed:
         if depth not in self._here:

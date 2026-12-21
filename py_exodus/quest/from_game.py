@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
+from functools import cache
 from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID
@@ -73,12 +74,18 @@ def ranked(smith: str) -> tuple[Any, ...]:
     return (*best, type(best[0]).NONE)
 
 
+@cache
+def _allowed(profession: Any, smith: str) -> frozenset[Any]:
+    """What the class may use of it."""
+    return frozenset(p for p in SMITH_GEAR[smith].best if _HELD[smith][0](profession, p))
+
+
 def holders(living: list[Any], smith: str) -> dict[int, Holder]:
     """What each of the living has of it, by their place among them."""
-    may_use, used, pack = _HELD[smith]
+    _, used, pack = _HELD[smith]
     return {
         i: Holder(
-            frozenset(p for p in SMITH_GEAR[smith].best if may_use(c.profession, p)),
+            _allowed(c.profession, smith),
             getattr(c, used),
             tuple(p for p, n in getattr(c, pack).items() for _ in range(n)),
         )
@@ -109,8 +116,8 @@ def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[i
     """What ``gold`` buys from the smith, for whom of the living (an index)
     and which piece: the best that betters what one has (``best``), for the
     one with the worst. None: it buys nobody anything better."""
-    may_use, rank, prices = _HELD[smith][0], ranked(smith).index, smith_prices(smith)
-    members = {i: ({p for p in prices if may_use(c.profession, p)}, own) for i, (c, own) in enumerate(zip(living, best))}
+    rank, prices = ranked(smith).index, smith_prices(smith)
+    members = {i: (_allowed(c.profession, smith), own) for i, (c, own) in enumerate(zip(living, best))}
     return to_buy(rank, prices, members, gold)
 
 
