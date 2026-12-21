@@ -63,13 +63,18 @@ class Hands:
             setattr(owner, switch, was)
         self._found.clear()
 
-    def step(self, sm: Any) -> Answer:
-        """One look and at most one key. Once the order has ended, its end."""
+    def look(self, sm: Any) -> Sight:
+        """The picture as it is now, with what the log said since the last key."""
+        return look(sm, self._heard)
+
+    def step(self, sm: Any, sight: Sight | None = None) -> Answer:
+        """One look and at most one key. Once the order has ended, its end.
+        ``sight``: ``look``'s picture, if the caller had it already in this step."""
         if self._order is None:
             return self._end
         # No turn passes by the clock; it doesn't start the old autoplay.
         self._turn_on(sm, "autoplay_enabled")
-        sight = look(sm, self._heard)
+        sight = sight or self.look(sm)
         if sight.place == "fight":
             self._turn_on(sm.current_screen, "auto_combat")
         answer = self._next(self._order, sight)
