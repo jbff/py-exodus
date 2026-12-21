@@ -24,7 +24,7 @@ eleven message rows and no strip (T). The user picked S.
   them a 142 px column (moons, wind, turn, torchlight and stopped time, and under
   them the mini-map, headed in its own frame by the place and coordinates; user
   2026-12-21), then the messages at the window's edge (272 px, the
-  C64's sixteen columns, fourteen rows).
+  C64's sixteen columns, thirteen rows and the prompt).
 - Under the map: the quest tracker (or the last clues) and autoplay, two boxes of
   one height, each a heading, a space and up to four rows. ON or OFF is in
   autoplay's heading.
@@ -39,6 +39,14 @@ eleven message rows and no strip (T). The user picked S.
 - the last clues heard take its place, from the notebook, word for word;
 - the "Next goal" line is not shown while autoplay is off (it names the quest);
 - Ztats shows only the marks and cards the member holds, and no Exotic hints.
+
+**Command prompt** (user 2026-12-21): the messages' last row is the prompt's: a
+solid yellow triangle in the margin (the C64's own, glyph $1D, $5085) and a solid
+cursor that never blinks. It is empty while a blow or an effect plays out and in
+a fight the computer plays; no line moves as it comes and goes. Each command
+given keeps a dim triangle. Steps on the surface and in towns are printed, as on
+the C64 ($5104-$5180), and a step, turn or pass repeated is counted on its line
+("North x2"), so walking does not push the rest away.
 
 **Mini-map** (user 2026-12-21, in place of Sosaria alone): the map the party is
 on: Sosaria, Ambrosia, a town, a castle or a dungeon level; a fight keeps the

@@ -606,6 +606,7 @@ class OverworldScreen(BaseScreen):
         # direction/command answers).
         if self.text_log.handle_scroll_key(event.key):
             return
+        self.text_log.begin_command()
 
         # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
         # Every cheat starts off and is never saved (user 2026-12-09: no
@@ -743,6 +744,7 @@ class OverworldScreen(BaseScreen):
     def _pass_turn(self) -> None:
         """Pass the turn in place: it consumes the turn and applies the rule
         effect of the party's tile exactly like a move."""
+        self.text_log.begin_command()  # the idle wait's own pass too
         self.text_log.add_message("Pass")
         # No standing tile effect (LairWare ValidDir burns only on entry,
         # UltimaMain.c:3194-3207).
@@ -1290,6 +1292,7 @@ class OverworldScreen(BaseScreen):
     def _move_avatar(self, direction: Direction) -> None:
         if self.game_map is None:
             return
+        self.text_log.add_message(direction.name.title())  # C64 $5104-$5180
 
         # LairWare ships sail straight off in any direction the wind allows
         # (UltimaMain.c North()/ValidTrans): no turn-to-face press, no heading.
@@ -2791,6 +2794,7 @@ class OverworldScreen(BaseScreen):
                 surface,
                 rect=log_rect(w, h, v_size),
                 draw_border=True,
+                ready=self.awaits_command(),
             )
         else:
             if self.world_renderer is not None and self.game_map is not None:

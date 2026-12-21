@@ -18,7 +18,7 @@ from py_exodus.state_machine import StateMachine
 from py_exodus.ui import layout, minimap
 from py_exodus.ui import party_panel as pp
 from py_exodus.ui import ztats_view as zv
-from py_exodus.ui.text_log import TextLog, get_hud_font
+from py_exodus.ui.text_log import Command, TextLog, get_hud_font
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
 
@@ -137,6 +137,80 @@ def test_every_places_name_fits_the_maps_heading(monkeypatch):
     pp.PartyPanel().render_panes(pygame.Surface(SIZE), _party(), layout.panes(*SIZE),
                                  location_text="Dungeon of the Snake L8 (15,15)", sky=SKY)
     assert seen[seen.index("Dungeon of the Snake") + 1] == "L8 (15,15)"
+
+
+# --- the command prompt ----------------------------------------------------
+
+
+def _press(screen, *keys):
+    for k in keys:
+        screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=k, unicode="", mod=0))
+
+
+def _yellow(surface, rect):
+    return pygame.mask.from_threshold(surface.subsurface(rect), (255, 255, 85), (2, 2, 2, 255)).count()
+
+
+def _overworld(assets, face=None):
+    screen = OverworldScreen(party=_party(), asset_mgr=assets)
+    screen.random_encounters_enabled = False
+    screen.creatures.clear()
+    screen.text_log.face = face
+    return screen
+
+
+@pytest.mark.parametrize("make", [_overworld, lambda a: _town(a)])
+def test_steps_are_shown_and_counted(assets, make):
+    screen = make(assets)
+    log, before = screen.text_log, len(screen.text_log.history)
+    _press(screen, pygame.K_SPACE, pygame.K_SPACE, pygame.K_SPACE)
+    assert list(log.history[before:]) == ["Pass x3"]
+    _press(screen, pygame.K_RIGHT, pygame.K_LEFT)
+    assert [c.word for c in log.history[before:] if isinstance(c, Command)] == ["Pass", "East", "West"]
+
+
+def test_a_counted_step_is_no_new_line_and_an_answer_ends_the_count():
+    log = TextLog(wrap_width=64)
+    for _ in range(3):
+        log.begin_command()
+        log.add_message("North")
+    assert list(log.history) == log.lines == ["North x3"] and log.history.total == 1
+    log.add_message("STARVING!")
+    log.begin_command()
+    log.add_message("North")
+    log.add_message("North")  # not a command: said by the game
+    assert list(log.history) == ["North x3", "STARVING!", "North", "North"]
+    assert [isinstance(x, Command) for x in log.history] == [True, False, True, False]
+
+
+@pytest.mark.parametrize("face", [None, "c64"])
+def test_the_prompt_waits_in_the_last_row_and_moves_no_line(assets, monkeypatch, face):
+    screen, s = _overworld(assets, face), pygame.Surface(SIZE)
+    log, rect = screen.text_log, layout.panes(*SIZE).log
+    for n in range(40):
+        log.add_message(f"LINE {n}")
+    screen.render(s)
+    assert _yellow(s, rect) > 40  # the triangle and the solid cursor
+    shown = log.visible_line_texts(log._history_rows())
+    monkeypatch.setattr(type(screen), "awaits_command", lambda self: False)
+    screen.render(s)
+    assert _yellow(s, rect) == 0
+    assert log.visible_line_texts(log._history_rows()) == shown and shown[-1] == "LINE 39"
+
+
+def test_a_commands_question_has_the_triangle_and_the_next_has_not(assets):
+    screen, s = _overworld(assets), pygame.Surface(SIZE)
+    log = layout.panes(*SIZE).log
+    margin = pygame.Rect(log.x + 1, log.y, TextLog.GUTTER - 2, log.height)
+    _press(screen, pygame.K_c)
+    screen.render(s)
+    assert screen.text_log.is_waiting_for_input and _yellow(s, margin) > 0
+    screen.text_log.handle_char("1")
+    if not screen.text_log.is_waiting_for_input:
+        screen.text_log.prompt("AND THEN-")
+    screen.render(s)
+    assert _yellow(s, margin) == 0
+    assert any(isinstance(x, Command) for x in screen.text_log.history)
 
 
 # --- the notebook's strip --------------------------------------------------

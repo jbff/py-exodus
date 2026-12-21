@@ -1241,7 +1241,7 @@ def test_finishall_flip_is_one_counter_for_surface_and_town(pygame_setup, asset_
 
 
 def _passes(screen) -> int:
-    return sum(1 for m in screen.text_log.history if m == "Pass")
+    return sum(m.times for m in screen.text_log.history if getattr(m, "word", "") == "Pass")
 
 
 def test_main_loop_passes_after_36_idle_ticks(overworld):

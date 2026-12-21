@@ -230,6 +230,13 @@ class CombatScreen(BaseScreen):
         if self.audio is not None and not self.covered:  # the Book keeps it
             self.audio.stop_music()
 
+    def awaits_command(self) -> bool:
+        """A member's command is waited for: not while a blow plays out, and
+        not in a fight the computer plays."""
+        return super().awaits_command() and not (
+            self._opening() or self.auto_combat or self._anim_stage is not None or self.arena.is_finished
+        )
+
     def _opening(self) -> bool:
         """The opening sound is still playing and is waited for: no member
         is marked and no command is taken (update ends the wait)."""
@@ -367,6 +374,7 @@ class CombatScreen(BaseScreen):
             self._ztats_pass_pending = True
             return
 
+        self.text_log.begin_command()
         # Standard combat keys
         active_member = self.active_party_member
         if active_member is None:
@@ -883,6 +891,8 @@ class CombatScreen(BaseScreen):
                     # auto-combat keeps LairWare's order.
                     prefer_low_xp_free_spell=realtime.autoplay_on(self),
                 )
+                if action.type == ActionType.MOVE:  # the one that prints itself first
+                    self.text_log.begin_command()
                 try:
                     self._execute_action(action)
                 except PartyDeathException:
@@ -1000,6 +1010,7 @@ class CombatScreen(BaseScreen):
                 surface,
                 rect=log_rect(w, h, v_size),
                 draw_border=True,
+                ready=self.awaits_command(),
             )
         else:
             surface.blit(temp_v, (0, 0))

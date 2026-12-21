@@ -278,6 +278,7 @@ class DungeonScreen(BaseScreen):
         # direction/command answers).
         if self.text_log.handle_scroll_key(event.key):
             return
+        self.text_log.begin_command()
 
         # Movement and navigation keys: Arrow keys and Keypad ONLY (no WASD)
         # LEFT/RIGHT turn in place and take the turn (LairWare Left/Right,
@@ -969,6 +970,7 @@ class DungeonScreen(BaseScreen):
             surface,
             rect=log_rect(w, h, v_size) if scale > 1 else pygame.Rect(0, 176, 176, max(24, h - 176)),
             draw_border=True,
+            ready=self.awaits_command(),
         )
         if self.gem_view_active:
             self._render_peer(surface, v_size)

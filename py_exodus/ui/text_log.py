@@ -115,6 +115,26 @@ def get_hud_font(size: int = 16, font_name: str | None = None) -> pygame.font.Fo
 HISTORY_CAP = 2000
 
 
+class Command(str):
+    """A log line that is a command given at the prompt: drawn with the
+    prompt's triangle, dimmed, in the margin. A step (``STEPS``) given again
+    straight after is counted on its line, "North x2" (user 2026-12-21)."""
+
+    word: str
+    times: int
+
+    def __new__(cls, word: str, times: int = 1) -> Command:
+        self = super().__new__(cls, word if times == 1 else f"{word} x{times}")
+        self.word, self.times = word, times
+        return self
+
+
+#: The commands counted when repeated: steps, turns and passes.
+STEPS = frozenset({
+    "north", "south", "east", "west", "advance", "retreat", "turn left", "turn right", "pass",
+})
+
+
 class LogHistory(list):
     """The game's message history, shared by every screen's TextLog so
     scrolling back shows towns, dungeons and fights in order. Keeps the last
@@ -195,6 +215,10 @@ class TextLog:
         self.font_size: int = 13
         # Rows the waiting prompt takes (the c64 face wraps a long one).
         self.prompt_rows: int = 1
+        # A command key was read: the next line is the command's own.
+        self._command: bool = False
+        # The last row is the prompt's alone (the game screens; ``render``).
+        self._prompt_row: bool = False
         # Whether the answered prompt is added to the log (``prompt``).
         self._echo: bool = True
         #: Called when a prompt is answered or cancelled and none follows.
@@ -280,10 +304,12 @@ class TextLog:
         )
 
     #: The log's text width in pixels at 3x and the size it is measured at
-    #: (the size render picks): the left half of the 528px pane (less its
-    #: 4px margins), the width of the C64's sixteen columns (user
+    #: (the size render picks): the width of the C64's sixteen columns (user
     #: 2026-12-19: the wide pane is never filled).
-    WRAP_PX = 260
+    WRAP_PX = 256
+    #: The margin at the left, which holds the prompt's triangle as the C64's
+    #: frame did ($5085: glyph $1D at column 24, the text from column 25).
+    GUTTER = 14
     WRAP_FONT_SIZE = 18
     #: A pane narrower than this is only as wide as the wrapped lines
     #: (ui/layout.py's 272px): their size is the most it can show.
@@ -345,6 +371,15 @@ class TextLog:
 
     def _append_line(self, line: str) -> None:
         """Internal helper to append line to history and visible scrolling lines."""
+        if self._command and line:
+            self._command = False
+            last = self.history[-1] if self.history else None
+            if isinstance(last, Command) and last.word == line and line.lower() in STEPS:
+                self.history[-1] = line = Command(line, last.times + 1)
+                if self.lines:
+                    self.lines[-1] = line
+                return
+            line = Command(line)
         self.history.add(line)
         self.lines.append(line)
         if len(self.lines) > self.max_lines:
@@ -355,6 +390,11 @@ class TextLog:
             # Never past the oldest line kept (the history is trimmed).
             self.scroll_offset = min(self.scroll_offset + 1, max(0, len(self.history) - 1))
 
+    def begin_command(self) -> None:
+        """A command key was read at the prompt: the first line that follows
+        is the command (the C64 printed it beside the prompt's triangle)."""
+        self._command = True
+
     # --- Scroll-back (module docstring rules) ---
 
     def _snap_to_bottom(self) -> None:
@@ -364,7 +404,7 @@ class TextLog:
     def _history_rows(self) -> int:
         """History rows the viewport shows: the prompt's rows (one, or more
         when the c64 face wraps a long prompt) are not history."""
-        if not self.is_waiting_for_input:
+        if not self.is_waiting_for_input and not self._prompt_row:
             return max(1, self.visible_rows)
         return max(1, self.visible_rows - self.prompt_rows)
 
@@ -671,10 +711,18 @@ class TextLog:
         text_color: tuple[int, int, int] = EGA_WHITE,
         prompt_color: tuple[int, int, int] = EGA_YELLOW,
         bg_color: tuple[int, int, int] | None = EGA_BLACK,
-        cursor_visible: bool = True,
         draw_border: bool = True,
+        ready: bool | None = None,
     ) -> None:
-        """Render scrolling message lines and active prompt to pygame surface."""
+        """Render scrolling message lines and active prompt to pygame surface.
+
+        ``ready`` (the game screens): whether a command is waited for. The
+        last row is then the prompt's alone: the triangle and the cursor
+        while one is, empty while the game is busy, so no line moves as it
+        comes and goes. None: no command prompt here."""
+        self._prompt_row = ready is not None
+        if ready:
+            self._command = False  # what the last command had to say is said
         w, h = surface.get_width(), surface.get_height()
         if rect is None:
             if w <= 320:
@@ -697,7 +745,7 @@ class TextLog:
             pygame.draw.rect(surface, EGA_DARK_GRAY, target_rect, width=1)
 
         if self.c64 and font is None and self._font is None:
-            self._render_c64(surface, target_rect, text_color, prompt_color, cursor_visible)
+            self._render_c64(surface, target_rect, text_color, prompt_color, bool(ready))
             return
 
         f = font or self._font
@@ -716,19 +764,16 @@ class TextLog:
         # shows the newest lines; offset N ends N lines above the newest;
         # while waiting the prompt keeps the last row pinned).
         # The prompt wraps like the log's lines (a long typed answer ran on
-        # over the party panel); wrapped with its cursor always there, so
-        # it never changes rows as the cursor blinks.
-        prompt: list[str] = []
+        # over the party panel), its cursor, a solid block, with it.
+        margin = self._margin(target_rect.width)
+        cursor_w = max(3, f.size("0")[0])
+        prompt: list[str] = [""] if self._prompt_row else []
         if self.is_waiting_for_input:
-            limit = target_rect.width - 8
-            if target_rect.width >= 500:
-                limit = min(limit, self.WRAP_PX)
+            limit = min(target_rect.width - margin - 2, self.WRAP_PX) if margin > 4 else target_rect.width - 8
             prompt = self._wrap_words(
-                f"{self.current_prompt} {self.input_buffer}_",
-                lambda t: f.size(t)[0] <= limit,
+                f"{self.current_prompt} {self.input_buffer}",
+                lambda t: f.size(t)[0] + cursor_w <= limit,
             )
-            if not cursor_visible:
-                prompt[-1] = prompt[-1][:-1]
             prompt = prompt[-max(1, max_renderable - 1):]  # a history row stays
         self.prompt_rows = max(1, len(prompt))
         rows_hist = max(1, max_renderable - len(prompt))
@@ -742,11 +787,18 @@ class TextLog:
         # Nothing is drawn outside the panel (one word wider than a row).
         old_clip = surface.get_clip()
         surface.set_clip(target_rect.clip(old_clip))
-        draw_x = target_rect.x + 4
+        draw_x = target_rect.x + margin
         draw_y = target_rect.y + 2
         for idx, (text, col) in enumerate(lines_to_draw):
             line_surf = f.render(text, True, col)
             surface.blit(line_surf, (draw_x, draw_y + idx * line_height))
+        if self.is_waiting_for_input or ready:
+            last = lines_to_draw[-1][0]
+            cap = f.get_ascent() * 3 // 4
+            top = draw_y + (len(lines_to_draw) - 1) * line_height + f.get_ascent() - cap
+            surface.fill(prompt_color, (draw_x + f.size(last)[0], top, cursor_w, cap + 1))
+        self._draw_marks(surface, target_rect, lines_to_draw, len(prompt), line_height,
+                         f.get_ascent() * 5 // 8, prompt_color, bool(ready))
 
         if self.scroll_offset > 0:
             # Barlow has no triangle glyph: one is drawn beside the count.
@@ -763,6 +815,41 @@ class TextLog:
         surface.set_clip(old_clip)
 
     @classmethod
+    def _margin(cls, width: int) -> int:
+        """The text's left margin: room for the triangle where the pane is
+        a game screen's, else the plain four pixels."""
+        return cls.GUTTER if width >= cls.WRAP_PX else 4
+
+    def _draw_marks(
+        self,
+        surface: pygame.Surface,
+        rect: pygame.Rect,
+        lines: list[tuple[str, tuple[int, int, int]]],
+        prompt_rows: int,
+        line_height: int,
+        centre: int,
+        colour: tuple[int, int, int],
+        ready: bool,
+    ) -> None:
+        """The prompt's solid triangle (the C64's glyph $1D) in the margin:
+        bright where a command is waited for or being completed, dim beside
+        each command given. ``centre``: its middle below a row's top."""
+        if self._margin(rect.width) < self.GUTTER:
+            return
+        half = 5
+        first = len(lines) - prompt_rows
+        live = ready or (self.is_waiting_for_input and self._command)
+        for idx, (text, _) in enumerate(lines):
+            if idx < first and isinstance(text, Command):
+                shade = tuple(c * 9 // 20 for c in colour)
+            elif idx == first and live:
+                shade = colour
+            else:
+                continue
+            x, y = rect.x + 4, rect.y + 2 + idx * line_height + centre
+            pygame.draw.polygon(surface, shade, [(x, y - half), (x + half + 1, y), (x, y + half)])
+
+    @classmethod
     def c64_scale(cls, width: int) -> int:
         """The c64 face's whole-pixel scale: the largest that fits
         ``C64_SIZE_COLS`` characters in ``width`` less the 4px margins, or
@@ -776,7 +863,7 @@ class TextLog:
         target_rect: pygame.Rect,
         text_color: tuple[int, int, int],
         prompt_color: tuple[int, int, int],
-        cursor_visible: bool,
+        ready: bool,
     ) -> None:
         """The log in the C64 original's 8x8 font (module docstring)."""
         from py_exodus.ui.pixel_font import c64_font
@@ -785,22 +872,20 @@ class TextLog:
         scale = self.c64_scale(target_rect.width)
         line_height = 9 * scale  # 8 rows and one blank font pixel
         self.visible_rows = max(1, (target_rect.height - 4) // line_height)
-        prompt: list[str] = []
+        prompt: list[str] = ["\u2588" if ready else ""] if self._prompt_row else []
         if self.is_waiting_for_input:
-            # The C64's block cursor; wrapped with it always there, so the
-            # prompt never changes rows as it blinks.
+            # The C64's block cursor.
             prompt = self._wrap_c64(f"{self.current_prompt} {self.input_buffer}\u2588")
-            if not cursor_visible:
-                prompt[-1] = prompt[-1][:-1]
             # The prompt keeps at least one history row above it.
             prompt = prompt[-max(1, self.visible_rows - 1):]
         self.prompt_rows = max(1, len(prompt))
         rows_hist = self._history_rows()
         lines = [(line, text_color) for line in self.visible_line_texts(rows_hist)]
         lines += [(line, prompt_color) for line in prompt]
-        x, y = target_rect.x + 4, target_rect.y + 2
+        x, y = target_rect.x + self._margin(target_rect.width), target_rect.y + 2
         for idx, (text, col) in enumerate(lines):
             surface.blit(face.render(text, col, scale), (x, y + idx * line_height))
+        self._draw_marks(surface, target_rect, lines, len(prompt), line_height, 4 * scale, prompt_color, ready)
         indicator = self.scroll_indicator_text()
         if indicator:
             ind = face.render(indicator, EGA_YELLOW, scale)

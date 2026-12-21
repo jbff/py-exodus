@@ -46,6 +46,18 @@ class BaseScreen(ABC):
     def update(self, dt: float) -> None:
         """Advance time-dependent animations, timers, and game logic."""
 
+    def awaits_command(self) -> bool:
+        """The game waits for a key here: no question open and nothing playing
+        out. The message window then shows its prompt (under a gem's view or
+        the Ztats window too, which leave the window as it is)."""
+        return not (
+            self.is_finished
+            or self.text_log.is_waiting_for_input
+            or getattr(self, "cannon_fx_playing", False)
+            or getattr(getattr(self, "moongate_fx", None), "playing", False)
+            or getattr(getattr(self, "cast_flash", None), "holding", False)
+        )
+
     def render(self, surface: pygame.Surface) -> None:
         """Draw the screen contents onto the target display surface."""
 
