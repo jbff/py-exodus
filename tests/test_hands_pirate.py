@@ -7,9 +7,10 @@ import pytest
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Direction, Status, Transport
 from py_exodus.hands import sea
-from py_exodus.hands.answers import Do, Done, Failed
+from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import BESIDE, Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.fire import under_fire
 from py_exodus.hands.go import Go
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import DOOR, PIRATE, price
@@ -207,6 +208,23 @@ def test_with_none_left_there_is_no_way(ambrosia):  # noqa: F811
     end, keys, squares = go_on(ambrosia, POND, book)
     assert end == Failed("no way") and "space" not in keys
     assert held(book) == {NORTH}  # behind two doors
+
+
+def test_a_head_wind_is_no_reason_to_go_by_a_pirate(ambrosia, full):  # noqa: F811
+    """Aboard before the water door, with the way out a few squares on, the
+    wind against it and the pirate beyond the door in reach: it waits for the
+    wind. To land, walk to the pirate's shore and win its ship is no way round."""
+    pirate, ship = (38, 61), (41, 61)
+    put(ambrosia, ship, ("pirate", *pirate))
+    ambrosia.party.transport, ambrosia.party.wind_direction = Transport.SHIP, Direction.WEST
+    ambrosia.party.members[0].keys = 1
+    way = Go([POND], AMBROSIA)
+    way.pirates = {pirate}
+    sight = look(ambrosia.sm)
+    assert ship in under_fire(sight, full)
+    assert way.step(sight, full) == Press("space") and len(way._route) < 20
+    ambrosia.party.wind_direction = Direction.EAST
+    assert way.step(look(ambrosia.sm), full) == Press("left")
 
 
 def test_the_doors_to_the_pirate_and_beyond_are_counted_together(ambrosia, full):  # noqa: F811

@@ -66,8 +66,8 @@ class Go:
     gone. A voyage is priced again too when its next square is one by the whirlpool.
     That drifts about, so where it is now says nothing of the squares further
     on; the ship sails round it where it can, unless it is the goal. When the wind is against its next step it
-    takes another way as short, or in a shot's reach any other; with none, or
-    in a calm, it waits for the wind, which always turns: those turns do not
+    takes another way as short, or in a shot's reach any other but by a
+    pirate; with none, or in a calm, it waits for the wind, which always turns: those turns do not
     count against its headway. In a calm nothing else can be done with the
     turn, so it fires at a monster its cannon can reach. Past the Great Earth
     Serpent a yell takes the ship, wind or none, while someone living has the
@@ -242,7 +242,7 @@ class Go:
         or ``wary`` counts ``route._WARY`` steps, one in a shot's reach what the shots
         there may take (fire.py). People are no reason for a door more. No
         way is over a ``blocked`` square, unless it is to it, nor over ``off``.
-        ``shut``: not by those squares."""
+        ``shut``: round a head wind, not by those squares, nor by a pirate."""
         keys = sum(m.keys for m in sight.members)
         look_for = partial(find, chart, self._map_id, keys=keys)
 
@@ -257,12 +257,13 @@ class Go:
             return around or through
 
         goals = frozenset(chart.on_map(self._map_id, *goal) for goal in self.goals)
-        return gates.way(
+        found = gates.way(
             chart, look, here, goals, aboard=sight.craft == Transport.SHIP, ships=self.ships,
             table=self.sites, phase=moons.celestial(*sight.moons),
-        ) or sea.by_pirate(
-            chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys
         )  # fmt: skip
+        if found or shut:  # a way round a head wind is never by a pirate: the wind turns long before
+            return found
+        return sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
         """``wary``, and every square beside a monster."""
