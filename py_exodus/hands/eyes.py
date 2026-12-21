@@ -12,9 +12,10 @@ from typing import Any, Literal
 
 from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import VIEWPORT_TILES, ArmorType, Spell, WeaponType
-from py_exodus.entities.character import MARK_SLOTS
+from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import headwind, objects_on
+from py_exodus.entities.stat_targets import stats_short
 from py_exodus.entities.upkeep import STATUS_WORDS
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
@@ -91,6 +92,10 @@ class Member:
     #: class, from Ztats and the manual (world/chests.disarm_factor).
     disarm: int
     marks: frozenset[str]  # as Ztats shows them: "kings"
+    cards: frozenset[str]  # and "love"
+    #: The points they still want of each stat they are short of: from
+    #: Ztats and what is worth buying (entities/stat_targets).
+    short: Mapping[str, int]
 
 
 @dataclass(frozen=True)
@@ -174,7 +179,7 @@ def look(sm: Any, heard: int | None = None) -> Sight:
         figures=figures,
         seen=MappingProxyType(below.pop("seen", seen)),
         craft="foot" if party is None else party.transport.value,
-        members=() if party is None else tuple(_member(m) for m in party.members),
+        members=() if party is None else tuple(map(_member, party.members, stats_short(party.members))),
         turn=0 if party is None else party.moves,
         over=party is not None
         and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
@@ -309,7 +314,7 @@ def _pack(stacks: Mapping[Any, int]) -> list[Any]:
     return [kind for kind, n in stacks.items() for _ in range(n)]
 
 
-def _member(m: Any) -> Member:
+def _member(m: Any, short: Mapping[str, int]) -> Member:
     alive = not m.is_disabled()
     return Member(
         profession=m.profession.value.title(),
@@ -337,4 +342,6 @@ def _member(m: Any) -> Member:
         prayers="".join(s.code.lower() for s in Spell if s.spell_type == "cleric" and s.can_cast(m.profession)),
         disarm=disarm_factor(m),
         marks=frozenset(name for name, has in zip(MARK_SLOTS, m.marks) if has),
+        cards=frozenset(name for name, has in zip(CARD_SLOTS, m.cards) if has),
+        short=MappingProxyType(short),
     )

@@ -1,12 +1,14 @@
 """The jobs. Each looks at the picture, reads its own list from the end, and
 says what is next. It never says whether that is a good idea. Those done in
 towns are in town_jobs.py, those below ground in dungeon_jobs.py, those a ship
-is for in sea_jobs.py, the others in field_jobs.py.
+is for in sea_jobs.py, the visit to Ambrosia in ambrosia_jobs.py, the others
+in field_jobs.py.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
 
+from py_exodus.hands.ambrosia_jobs import visit
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.dungeon_jobs import drink, explore_dungeon, ignite, leave, peer, raid, touch
@@ -103,6 +105,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "explore_dungeon": explore_dungeon,
     "leave": leave,
     "dig": dig,
+    "ambrosia": visit,
 }
 #: What a job is ordered for and can't do yet: to ask Lord British of the
 #: Mark of Kings. The ways for it are closed to the planner (player/orders).
