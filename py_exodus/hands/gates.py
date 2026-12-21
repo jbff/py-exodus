@@ -114,11 +114,14 @@ def way_over(
     ships, begun = frozenset(ships), {} if begun is None else begun
 
     def look(start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None) -> Route | None:
+        if ships is None and start in on and on[start] not in map(on.get, goals):
+            return None  # known without walking all over that land
         if (start, off, ships) not in begun:
             terms = {"craft": sight.craft, "blocked": off, "fire": fire, "ships": ships, "marks": sight.marks}
             begun[start, off, ships] = Ways(chart, SOSARIA, start, **terms)
         return begun[start, off, ships].to(goals)
 
+    on = lands(chart, SOSARIA)
     aboard, phase = sight.craft == Transport.SHIP, moons.celestial(*sight.moons)
     return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
 

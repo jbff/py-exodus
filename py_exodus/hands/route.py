@@ -88,7 +88,8 @@ class Ways:
     def _go_on(self, ends: Set[Square]) -> tuple[int, _Node] | None:
         """Further out, to the first of ``ends``; None: there is no way to any."""
         best, came, queue, ships = self._best, self._came, self._queue, self._terms[-1]
-        beside = _beside(self._chart.wraps(self._map_id))
+        goes_round = self._chart.wraps(self._map_id)
+        beside = {craft: _beside(goes_round, craft) for craft in self._grounds}
         while queue:
             steps, at = heappop(queue)
             if steps > best[at]:
@@ -96,11 +97,10 @@ class Ways:
             x, y, craft = at
             square, ground = (x, y), self._grounds[craft]
             self._reached.setdefault(square, (steps, at))
-            nexts = beside[square] if square not in ground.away or square in ships or at == self._start else ()
+            nexts = beside[craft][square] if square not in ground.away or square in ships or at == self._start else ()
             if craft == Transport.SHIP and square in self._yells:
-                nexts = (*nexts, (self._yells[square], 0))
-            for next_, dx in nexts:
-                to = (*next_, craft)
+                nexts = (*nexts, (self._yells[square], (*self._yells[square], craft), 0))
+            for next_, to, dx in nexts:
                 if next_ in self._blocked or (to in best and best[to] <= steps + 1):
                     continue
                 toll = _toll(ground, next_, craft, *self._terms, bool(dx) and next_ in self._doors)
@@ -179,7 +179,7 @@ def _ground_of(
     """Worked out once for ``land``, the map as it is known. A map that does
     not go round has the squares just past its edge too."""
     steps, away = {}, set()
-    for at in _beside(chart.wraps(map_id)):
+    for at in _beside(chart.wraps(map_id), craft):
         if chart.takes_away(map_id, *at):
             away.add(at)
             if not (0 <= at[0] < SIZE and 0 <= at[1] < SIZE) or at in chart.exits(map_id):
@@ -202,15 +202,16 @@ def _doors_of(chart: Chart, map_id: int, land: tuple[str | None, ...]) -> frozen
 
 
 @cache
-def _beside(goes_round: bool) -> dict[Square, tuple[tuple[Square, int], ...]]:
-    """By each square of a map, the four that a step leads to, and how far
-    east that is. A map that does not go round has those just past its edge too."""
+def _beside(goes_round: bool, craft: Transport) -> dict[Square, tuple[tuple[Square, _Node, int], ...]]:
+    """By each square of a map, the four that a step leads to, each as the
+    party is there in ``craft`` too, and how far east that is. A map that does not go round has those just past its edge too."""
     span = range(SIZE) if goes_round else range(-1, SIZE + 1)
 
-    def on_map(x: int, y: int) -> Square:
-        return (x % SIZE, y % SIZE) if goes_round else (x, y)
+    def step(x: int, y: int, dx: int) -> tuple[Square, _Node, int]:
+        x, y = (x % SIZE, y % SIZE) if goes_round else (x, y)
+        return (x, y), (x, y, craft), dx
 
-    return {(x, y): tuple((on_map(x + dx, y + dy), dx) for dx, dy in BESIDE) for x in span for y in span}
+    return {(x, y): tuple(step(x + dx, y + dy, dx) for dx, dy in BESIDE) for x in span for y in span}
 
 
 def _back(came: dict[_Node, _Node], at: _Node) -> tuple[Step, ...]:
