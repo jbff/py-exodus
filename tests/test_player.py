@@ -1,7 +1,6 @@
 """The player: the planner and the hands play together, in the real game."""
 import importlib.util
 import json
-import math
 import os
 import random
 import subprocess
@@ -576,7 +575,7 @@ def test_a_game_for_the_win_tells_the_cure_the_cards_and_the_trips(assets, watch
     assert set(game.kit) == {"cure_learnt", "card:love"} and before - watch._short(party) == 45
     game.trips.append((80, 45, 4500))
     assert "cure_learnt 80" in watch.line(game) and "45 for 4,500 gold at 80" in watch.line(game)
-    assert watch.arguments(["--win"]).turns == math.inf and watch.arguments([]).turns == watch.TURNS
+    assert watch.arguments(["--win"]).turns == watch.WIN_TURNS and watch.arguments([]).turns == watch.TURNS
 
 
 def test_a_short_game_ends_at_level_2(short_game):
