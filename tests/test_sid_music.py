@@ -758,17 +758,51 @@ def test_stop_music_keeps_a_warble_s_hold(mixer):
     assert not mixer.music.paused and am._music_paused_until is None
 
 
+def test_nothing_opens_the_sound_system_without_a_sound_to_play(tmp_path):
+    """Importing sounddevice opens the real sound system: not with the
+    package, and under the dummy driver not for a sound either."""
+    import os
+    import subprocess
+    import sys
+
+    (tmp_path / "sounddevice.py").write_text("print('OPENED')\n")
+    code = (
+        "import sys, py_exodus.__main__\n"
+        "from py_exodus.audio import AudioManager\n"
+        "am = AudioManager(enabled=True)\n"
+        "am._ensure_mixer = lambda: False\n"
+        "am.stop_music(); am.play_sfx('step'); am.play_song(1)\n"
+        "print('sounddevice' in sys.modules)\n"
+    )
+    env = dict(os.environ, SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="dummy",
+               PYGAME_HIDE_SUPPORT_PROMPT="1",
+               PYTHONPATH=os.pathsep.join([str(tmp_path), os.getcwd()]))
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.split() == ["False"]
+
+
+def test_the_sounddevice_fallback_is_loaded_for_a_sound(monkeypatch):
+    import sys
+
+    monkeypatch.setenv("SDL_AUDIODRIVER", "pipewire")
+    monkeypatch.setattr(sfx, "_fallback", None)
+    sd, sf = SimpleNamespace(), SimpleNamespace()
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    monkeypatch.setitem(sys.modules, "soundfile", sf)
+    assert sfx._sounddevice() == (sd, sf)
+
+
 def test_the_sounddevice_fallback_knows_when_a_song_ends(monkeypatch):
     """No mixer, only sounddevice: a song once lasts its file's length, so
     Lord British's song and the View's jukebox do not skip a song a frame."""
     clock = [100.0]
     played = []
     monkeypatch.setattr(sfx.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(sfx, "_HAVE_SOUNDDEVICE", True)
-    monkeypatch.setattr(sfx, "sd", SimpleNamespace(
-        stop=lambda: None, play=lambda data, fs, loop=False: played.append(loop)), raising=False)
-    monkeypatch.setattr(sfx, "sf", SimpleNamespace(
-        read=lambda path: (__import__("numpy").zeros(44_100 * 16), 44_100)), raising=False)
+    monkeypatch.setattr(sfx, "_fallback", (
+        SimpleNamespace(stop=lambda: None, play=lambda data, fs, loop=False: played.append(loop)),
+        SimpleNamespace(read=lambda path: (__import__("numpy").zeros(44_100 * 16), 44_100)),
+    ))
     am = AudioManager(enabled=False)
     am._ensure_mixer = lambda: False
     am._enabled = True

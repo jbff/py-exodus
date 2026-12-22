@@ -22,7 +22,8 @@ COMMANDS = re.findall(r"^uv run python (.+)$", GUIDE, re.M)
 
 
 def run(*args: object, **extra: str) -> str:
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(EXAMPLES), **extra}
+    path = os.pathsep.join([str(EXAMPLES), str(ROOT)])  # this tree's package, not an installed one
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": path, **extra}
     done = subprocess.run(
         [sys.executable, *map(str, args)], cwd=ROOT, env=env, capture_output=True, text=True
     )

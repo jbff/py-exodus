@@ -11,12 +11,26 @@ from typing import Any
 
 import pygame
 
-try:
-    import sounddevice as sd
-    import soundfile as sf
-    _HAVE_SOUNDDEVICE = True
-except Exception:
-    _HAVE_SOUNDDEVICE = False
+#: The fallback for a machine without a mixer: (sounddevice, soundfile) once
+#: loaded, False when they can't be, None: not asked for yet.
+_fallback: Any = None
+
+
+def _sounddevice() -> Any:
+    """(sounddevice, soundfile), or None. Loaded when a sound first needs
+    them, not with this module: importing sounddevice opens the machine's
+    sound system, which crashed test workers that play nothing (2026-12-22).
+    Under SDL's dummy driver nothing is to be heard: never loaded."""
+    global _fallback
+    if _fallback is None and os.environ.get("SDL_AUDIODRIVER") != "dummy":
+        try:
+            import sounddevice
+            import soundfile
+
+            _fallback = (sounddevice, soundfile)
+        except Exception:
+            _fallback = False
+    return _fallback or None
 
 
 # --- SDL_mixer calls that must not hold the GIL ------------------------------
@@ -457,7 +471,8 @@ class AudioManager:
             except (NotImplementedError, AttributeError, pygame.error, Exception):
                 pass
 
-        if _HAVE_SOUNDDEVICE:
+        if (fallback := _sounddevice()) is not None:
+            sd, sf = fallback
             try:
                 data, fs = sf.read(str(file_path))
                 sd.stop()
@@ -661,9 +676,9 @@ class AudioManager:
                 self.current_track = None
             except (NotImplementedError, AttributeError, pygame.error, Exception):
                 pass
-        if _HAVE_SOUNDDEVICE:
+        if _fallback:  # what was never loaded plays nothing
             try:
-                sd.stop()
+                _fallback[0].stop()
                 self.current_track = None
             except Exception:
                 pass
@@ -736,7 +751,8 @@ class AudioManager:
             if snd is not None:
                 return self._request_sfx(name, snd, vol)
 
-        if _HAVE_SOUNDDEVICE and not self._fallback_song_plays():
+        if not self._fallback_song_plays() and (fallback := _sounddevice()) is not None:
+            sd, sf = fallback
             try:
                 data, fs = sf.read(str(file_path))
                 sd.play(data * vol, fs)
@@ -764,8 +780,9 @@ class AudioManager:
             return False
         if not self._ensure_mixer():
             # No mixer: through sounddevice, as play_sfx's files go.
-            if not _HAVE_SOUNDDEVICE or self._fallback_song_plays():
+            if self._fallback_song_plays() or (fallback := _sounddevice()) is None:
                 return False
+            sd, sf = fallback
             try:
                 import io
 
