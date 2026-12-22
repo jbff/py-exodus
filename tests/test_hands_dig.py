@@ -187,3 +187,68 @@ def test_a_game_saved_before_the_digs_were_two_still_loads(assets):
     player = Player.from_dict(json.loads(json.dumps(saved)), assets)
     assert not player.planner.errands
     assert [player.book.spots(kind) for kind in DIG_SITES] == [(SITES[piece],) for piece in EXOTIC_KINDS]
+
+
+# --- digging on an isle: where the Exotics are is found by digging ---------------
+
+
+def isle(at):
+    """The order the planner gives for a square of an isle seen whole."""
+    return Order("dig_isle", "learn", Spot(SOSARIA, *at), shop="isle")
+
+
+@pytest.mark.parametrize("piece", EXOTIC_KINDS)
+def test_one_member_digs_on_an_isle(play, full, piece):
+    put(play, SITES[piece][1:3])
+    assert run(play, ordered(full, isle(SITES[piece][1:3]))) == (Done(), digs(1))
+    assert has(play, piece) == [True, False, False, False]
+
+
+@pytest.mark.parametrize("piece", EXOTIC_KINDS)
+def test_exotics_makes_it_the_site_of_the_piece_found(play, full, piece):
+    at = SITES[piece][1:3]
+    order = isle(at)
+    run(put(play, beside(full, piece)), ordered(full, order))
+    assert order.memory["found"] == [[f"dig:{piece}", SOSARIA, *at, 0]] and order.memory["no_more"]
+
+
+def test_who_digs_is_one_who_lacks_both(play, full):
+    """So what is found is told by what that member holds after."""
+    first = play.party.members[0].character
+    first.weapon = WeaponType.EXOTIC
+    order = isle(SITES["armour"][1:3])
+    assert run(put(play, SITES["armour"][1:3]), ordered(full, order)) == (Done(), digs(2))
+    assert order.memory["found"] == [["dig:armour", SOSARIA, *SITES["armour"][1:3], 0]]
+
+
+def test_not_here_crosses_the_isle_off(play, full):
+    from py_exodus.player.pen import Pen
+
+    here = (play.party.x, play.party.y)
+    order, book = isle(here), everything()
+    book.add("isle", order.spot)
+    assert run(play, ordered(full, order)) == (Done(), digs(1))
+    assert order.memory["no_more"] and "found" not in order.memory
+    Pen(book, full, tree.load()).write(look(play.sm), order)
+    assert order.spot in book.crossed("isle") and order.spot not in book.spots("isle")
+
+
+def test_no_dig_before_the_clue():
+    """The tree's ``knows``: no isle is dug before "dig on isles" is heard,
+    though the Book has one. Heard, it is how the party finds out."""
+    from py_exodus.quest import costs
+    from py_exodus.quest.book import Book
+    from py_exodus.quest.planner import Planner
+    from tests.quest_helpers import everyone, view
+
+    party = everyone(view(levels=(9,) * 4, ship=True), armed=True, armoured=True, marks=frozenset({"kings"}))
+    book = Book()
+    book.add("isle", Spot(SOSARIA, *SITES["weapon"][1:3]))
+    planner = Planner(opened(tree.load()), costs.load())
+    planner.now(party, book)
+    assert "dig_isle" not in [e.way for e in planner.errands]
+    for fact in tree.load().ways["dig_isle"].knows:
+        book.learn(fact)
+    planner.errands.clear()
+    planner.now(party, book)
+    assert [e.way for e in planner.errands][-2:] == ["dig_weapon", "dig_isle"]

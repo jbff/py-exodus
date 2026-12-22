@@ -227,7 +227,9 @@ def _gold_rates(do: dict, outcome: dict) -> dict:
 
 def gates() -> dict[str, dict]:
     """Where each map opens on Sosaria, and whether the way there is by sea
-    (no walk on foot from where a new party starts: a ship or a moongate)."""
+    (no walk on foot from where a new party starts: a ship or a moongate).
+    Ambrosia opens where the Book has the whirlpool: the first waypoint of
+    the loop it is looked for on (quest/fill.py)."""
     from py_exodus.assets import AssetManager
     from py_exodus.constants import Transport
     from py_exodus.quest import fill

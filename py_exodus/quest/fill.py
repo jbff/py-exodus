@@ -3,8 +3,9 @@
 Towns, dungeons, the castle and Dawn's gate come from the portals of the
 Sosaria map; the hunting circuits from ``world.grounds``; shops from ``autoplay.services`` (read from the town maps);
 Ambrosia's pirates from its own map; rods and fountains from a scan of dungeons 14 to 20; the Time Lord from
-dungeon 20; the shrines, the digs, the prayer's square and the whirlpool are
-places the game's code names, and the silver snake's crossing is found on
+dungeon 20; the shrines, the digs and the prayer's square are places the
+game's code names; the whirlpool is the first waypoint of the loop it is
+looked for on, in both books, and the silver snake's crossing is found on
 Sosaria's tiles.
 """
 from __future__ import annotations
@@ -18,10 +19,9 @@ from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH, can_move_to
 from py_exodus.special_commands import CARD_SQUARES, PRAY_SQUARE
-from py_exodus.world.grounds import circuits
+from py_exodus.world.grounds import WHIRLPOOL_LOOP, circuits
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
-from py_exodus.world.whirlpool import Whirlpool
 
 
 #: The rods and the fountains by the game's own tile: "rod:kings" is the
@@ -67,9 +67,9 @@ def _serpent(sosaria) -> list[tuple[int, int]]:
 
 def new() -> Book:
     """The book a game begins with when nothing is known: the hunting
-    circuits, each at its first waypoint, and every part of Sosaria (the
-    tree's ``region`` squares across) as not looked over yet, on foot and by
-    ship, at its middle. Where monsters pile up is no secret of the game's,
+    circuits, each at its first waypoint, the whirlpool's loop, and every
+    part of Sosaria (the tree's ``region`` squares across) as not looked
+    over yet, on foot and by ship, at its middle. Where monsters pile up is no secret of the game's,
     and the cloth map shows how big the land is, not what is where."""
     book = _hunting()
     region = tree.load().region
@@ -81,9 +81,13 @@ def new() -> Book:
 
 
 def _hunting() -> Book:
+    """The hunting circuits, and the whirlpool at the first waypoint of the
+    loop it is looked for on (world/grounds.py): the whirlpool itself is
+    known only in sight (ruling 1)."""
     book = Book()
     for ground in circuits():
         book.add(GROUND, Spot(SOSARIA, *ground.start))
+    book.add("whirlpool", Spot(SOSARIA, *WHIRLPOOL_LOOP.start))
     return book
 
 
@@ -139,5 +143,4 @@ def everything() -> Book:
         book.add(kind, Spot(SOSARIA, *square))
     for x, y in _serpent(sosaria):
         book.add("serpent", Spot(SOSARIA, x, y))
-    book.add("whirlpool", Spot(SOSARIA, *Whirlpool().pos))
     return book

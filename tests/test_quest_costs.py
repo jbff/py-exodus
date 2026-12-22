@@ -123,6 +123,20 @@ def test_a_trip_to_ambrosia_counts_the_search_for_the_whirlpool_and_the_way_back
     assert table.travel(shrine, whirl) < table.whirlpool  # and from Ambrosia there is nothing to look for
 
 
+def test_the_search_is_still_added_to_the_way_to_ambrosia(table):
+    """Ambrosia opens on Sosaria where the Book's whirlpool is, the loop's
+    first waypoint: so the search is added to a trip priced to it, in a
+    discovery game as in a walkthrough."""
+    from py_exodus.world.grounds import WHIRLPOOL_LOOP
+
+    assert table.whirlpool == 170
+    assert table.gate(Spot(AMBROSIA, 6, 6)) == WHIRLPOOL_LOOP.start
+    here = Spot(0, 44, 20)
+    for book in (fill.new(), fill.everything()):
+        whirl = book.spots("whirlpool")[0]
+        assert table.travel(here, whirl) == _wrapped((44, 20), WHIRLPOOL_LOOP.start) + 170
+
+
 def test_the_trees_own_trip_to_ambrosia_packs_food_for_the_search(table):
     """From the spot the ways themselves name, as the planner prices them."""
     ways = [w for w in tree.load().ways.values() if w.does == "ambrosia"]
