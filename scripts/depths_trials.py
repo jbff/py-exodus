@@ -46,6 +46,7 @@ ARMOURS = (ArmorType.CHAIN, ArmorType.LEATHER, ArmorType.CLOTH)
 QUEST = ("kings", "fire", "force", "snake")  # the marks, as the tree's quest seeks them
 FOOD, GOLD = 150, 75  # each
 MOST_KEYS = 6000
+ISLE_FOOD = 2000  # each, in the Dungeon of Time's trial
 #: The kinds of spot that are below ground (quest/fill.py).
 BELOW = frozenset((*BY_TILE.values(), "time_lord"))
 #: The healing fountains real games drink at: Perinian's on level 2, Dardin's
@@ -211,8 +212,8 @@ def time_lord(seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: C
     """The Dungeon of Time's depths explored by Autoplay 2.0 from nothing
     known below ground, by a party of the depths' level with the Mark of
     Kings, the gems its pack asks for and the depths' torches, standing at
-    the door: its quest is only to learn, and the Book lacks the Cards'
-    order. Till the Book has it and the party is out, or it is dead."""
+    the door, with the food of many visits: its quest is only to learn, and the
+    Book lacks the Cards' order. Till the Book has it and the party is out, or it is dead."""
     t = replace(opened(tree.load()), root="learn")
     page = unknown_below(everything()).to_dict()
     page["facts"] = [f for f in page["facts"] if f != "card_order"]
@@ -226,8 +227,8 @@ def time_lord(seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: C
     beside = next((x + dx, y + dy) for dx, dy in KEYS if player.chart.open_to(SOSARIA, x + dx, y + dy, Transport.FOOT))
     party, sm = watch_hands._new_game(seed, beside, (0,) * 4, assets)
     outfit(party, Rod("kings", "TIME", t.depths_level), t.depths_torches)
-    for m in party.members:
-        m.marks[MARK_SLOTS.index("kings")] = 1
+    for m in party.members:  # food for every visit: the isle's way back from a town takes two gates (task 6)
+        m.marks[MARK_SLOTS.index("kings")], m.food = 1, ISLE_FOOD
     party.members[0].gems = player.trips.unmapped(look(sm), Spot(SOSARIA, x, y), t.ways["explore_depths"].depth)
     roll, last, keys, fights, fight = dice(seed), None, 0, 0, None
     while keys < 4 * MOST_KEYS:
