@@ -385,9 +385,11 @@ def test_emergencies_in_the_specs_order(t):
     """Poison first, as it takes 1 HP a turn and hunger 5 every 10; then food
     before wounds: starving before dying (the user, 2026-12-18). A shooter is
     no emergency: the hunt's prey, and its reach a cost (the user,
-    2026-12-19). A chest in sight is opened last (round 4)."""
+    2026-12-19). A chest in sight is opened last (round 4). A torch in hand
+    is lit before any but a way out: it is one turn, and a party that left for
+    food or a cure walked the whole way in the dark (the user, 2026-12-22)."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
+        "shut_in", "unlit", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
         "dying", "dying_in_castle", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
@@ -397,7 +399,8 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["dying_in_castle"].fill == by_id["dying"].fill
     assert by_id["starving"].off == Test("food", t.starving, "living")
     assert by_id["starving"].fill == Test("food", t.fed, "living") and t.fed > t.starving
-    assert by_id["no_light"].ways == ("light_torch", "leave") and by_id["no_light"].fill is None
+    assert by_id["unlit"].ways == ("light_torch",) and by_id["no_light"].ways == ("leave",)
+    assert by_id["unlit"].signal == by_id["no_light"].signal == "dark"
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
     assert "shooter" not in by_id  # cannon fire is a cost, never an emergency (user, 2026-12-19)
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
@@ -418,7 +421,8 @@ def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
     for e in t.emergencies:
         # In the last castle the party may have to carry on. A gate in sight
         # is let pass by a party not fit or not fed for it: it closes by itself.
-        if e.ways and not e.need and e.id != "gate":
+        # With no torch left it is "no_light" that sees to the dark.
+        if e.ways and not e.need and e.id not in ("gate", "unlit"):
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
 
 
@@ -740,7 +744,7 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 5, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("emergencies", 6, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
         (_set("emergencies", 2, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
@@ -749,13 +753,13 @@ def _set(*keys, value):
         (_set("needs", "food", "test", value=None), "food.*test"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
-        (_set("emergencies", 5, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 5, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 5, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 6, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 6, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 6, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
         (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
-        (_set("emergencies", 5, "need", value=None), "dying"),
+        (_set("emergencies", 6, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
     ],
 )
@@ -1014,14 +1018,13 @@ def test_touch_pack_heals_above_the_rod(t):
     pack = {a.need: a for a in t.ways["touch_kings"].pack}
     assert pack["hp"] == Ask("hp", t.fit, "living") and pack["hp"] in t.ways["raid_short"].pack
     assert max_hp_at(1) * t.fit // 100 > ROD_HURT
-    assert pack["torches"].at_least == t.top_torches  # the rod is at the top: not the ten of a raid to the bottom
+    assert pack["torches"].at_least == t.top_torches  # the rod is at the top: not a raid's to the bottom
 
 
 def test_in_the_dark_a_torch_or_the_way_out(t):
-    """Lighting is the first way; it wants a torch, which nothing on the spot
+    """Lighting comes first; it wants a torch, which nothing on the spot
     gets: without one the only way is out."""
-    dark = next(e for e in t.emergencies if e.id == "no_light")
-    assert dark.ways == ("light_torch", "leave")
+    assert [e.ways for e in t.emergencies if e.signal == "dark"] == [("light_torch",), ("leave",)]
     light = t.ways["light_torch"]
     assert (light.does, light.cost, light.needs, light.pack) == ("ignite", "light_torch", (Ask("torch"),), ())
     assert t.needs["torch"].test == Test("torches", 1) and t.needs["torch"].ways == ()
