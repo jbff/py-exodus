@@ -259,11 +259,9 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     assert {a.need for a in w.pack} == {a.need for a in full.pack}
 
 
-def test_food_and_torches_have_a_stock(t):
-    """More than ends starving, and more than a raid must have, for a party
-    that is there with gold to spare."""
-    assert {w.id for w in t.ways.values() if w.stock} == {"buy_torches", "grocer"}
-    assert t.ways["grocer"].stock > t.fed and t.ways["buy_torches"].stock > t.needs["torches"].test.at_least
+def test_only_the_grocer_has_a_stock(t):
+    """More than ends starving, for a party that is there with gold to spare."""
+    assert [w.id for w in t.ways.values() if w.stock] == ["grocer"] and t.ways["grocer"].stock > t.fed
 
 
 def test_the_bars_the_game_has_are_read_from_it(t):

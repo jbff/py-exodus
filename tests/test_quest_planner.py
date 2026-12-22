@@ -370,7 +370,7 @@ def test_torches_are_not_bought_to_earn_one_hunts_worth(p, full):
     assert ways(p) == ["ambrosia_stats", "hunt"]
 
 
-@pytest.mark.parametrize("earned, way", ((61, "buy_torches"), (60, "hunt")))
+@pytest.mark.parametrize("earned, way", ((121, "buy_torches"), (120, "hunt")))
 def test_a_way_to_gold_must_bring_more_than_it_spends(t, c, full, earned, way):
     """Or a party could go round for ever, buying torches with what the
     torches had earned."""
@@ -408,18 +408,6 @@ def test_an_errand_says_how_much_is_wanted(p, full):
     v = outcome(e, everyone(v, food=137), p.tree, p.costs)  # the walk there was hungry work
     assert {m.food for m in v.members} == {150} and v.gold == 5948
     assert saved(p).errands[-1].amount == 150
-
-
-@pytest.mark.parametrize("gold, torches", ((60, 10), (6000, 30)))
-def test_a_raid_waits_for_ten_torches_and_buys_more_with_gold_to_spare(t, c, full, gold, torches):
-    """A raid burns five as a rule, but one in seven burns twelve or more: with ten
-    it was often in the dark. A poor party goes with ten rather than hunt."""
-    v = everyone(view(levels=(TOP_LEVEL,) * 4, torches=0, gold=gold), food=150, armed=True, armoured=True)
-    p = Planner(replace(t, needs={**t.needs, "gold": replace(t.needs["gold"], ways=("raid",))}), c)
-    p._look(v, full)
-    way, ask = t.ways["buy_torches"], Ask("torches")
-    plan = p._plan(way, ask, frozenset(), gold, None)
-    assert p._stocked(way, ask, plan.spot, gold, plan.gold) == torches
 
 
 def rough_walkthrough(t, c, full, stats_short):
@@ -676,7 +664,8 @@ def test_a_dying_party_with_the_fee_pays_the_healer(t, c):
 
 def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     """At level 25 it hunted for 30,000 steps, as it never held enough to
-    pack for a full raid: 400 food and ten torches."""
+    pack for a full raid: 400 food and the torches. It may hunt for the price
+    of the torches, and then it goes."""
     v = everyone(view(levels=(TOP_LEVEL,) * 4, torches=0, gold=70), food=50, armed=True, armoured=True, marks=frozenset(MARKS), stats_short=10)
     book = fill.everything()
     for s in book.spots("pub"):
@@ -684,7 +673,14 @@ def test_a_poor_party_raids_rather_than_hunts_for_ever(t, c, full):
     p = Planner(t, c)
     v = replace(v, at=Spot(0, *BRITISH_GATE), ship=True)
     v = everyone(v, exotics=ARMS, max_hp=2500, hp=2500)
-    assert p.now(v, book) and ways(p)[1] in ("raid", "raid_short") and "hunt" not in ways(p)
+    done = []
+    while not done or done[-1] not in ("raid", "raid_short"):
+        e = p.now(v, book)
+        assert ways(p)[1] in ("raid", "raid_short") and len(done) < 8, done
+        v = outcome(e, v, t, c)
+        p.over("done", v, book, 100)
+        done.append(e.way)
+    assert done.count("hunt") <= 2, done
 
 
 def grocers_extra(p, v, book):

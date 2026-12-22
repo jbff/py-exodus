@@ -444,7 +444,7 @@ class Planner:
             plan = self._choose(lack, below, self._view.gold, urgent, limit - cost)
             earner = plan and self.tree.ways[plan.way]  # no way to the rest, or one that risks more than it brings:
             staked = earner is None or at_stake(self._view, earner) > (earner.brings or {}).get(GOLD, 0)
-            if staked and way.stock and urgent and urgent.need == ask.need:  # some is better than none
+            if staked and urgent and way.stock:  # what the gold reaches is bought
                 test, rest = self.tree.test_of(ask), total - price
                 bar = bar_reached(self._view, test, 0, test.at_least, (gold - rest) // unit - used)
                 short = shortfall(self._view, replace(test, at_least=bar))
