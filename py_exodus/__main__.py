@@ -53,6 +53,7 @@ class GameApp:
         discovery: bool = False,
         music_on: bool = True,
         sfx_on: bool = True,
+        ap2: bool = False,
         **kwargs: Any,
     ) -> None:
         self.scale = scale
@@ -130,7 +131,13 @@ class GameApp:
         self._seed = seed
         self._trace_dir = trace_dir
         self.tracer: Any = None
-        self.autoplay = AutoPlayController(enabled=autoplay)
+        # --ap2: Autoplay 2.0 behind the same controls (walkthrough only).
+        if ap2:
+            from py_exodus.ap2_controller import Ap2Controller
+
+            self.autoplay = Ap2Controller(enabled=autoplay)
+        else:
+            self.autoplay = AutoPlayController(enabled=autoplay)
         self.set_trace(trace)
         self.autoplay.stop_before_exodus = stop_before_exodus
         self.autoplay.discovery = discovery
@@ -419,6 +426,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "everyone, buys the clues and acts only on what it has been told. The "
         "Autoplay screen: Autoplay Mode.",
     )
+    parser.add_argument(
+        "--ap2",
+        action="store_true",
+        help="Autoplay 2.0 instead of the old autoplay, behind the same keys "
+        "(F9, [ and ], the Autoplay screen). Walkthrough only for now.",
+    )
     args = parser.parse_args(argv)
     from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
 
@@ -486,6 +499,9 @@ def main(argv: list[str] | None = None) -> None:
     # given here wins for this run, else the saved setting, else the default.
     from py_exodus.settings import resolve_args
 
+    if args.ap2 and args.autoplay_mode == "discovery":
+        print("--ap2 plays walkthrough only for now: leave out --autoplay-mode discovery.")
+        sys.exit(2)
     cli_settings = resolve_args(args)
     app = GameApp(
         autoplay=args.autoplay,
@@ -499,6 +515,7 @@ def main(argv: list[str] | None = None) -> None:
         stop_before_exodus=args.stop_before_exodus == "on",
         discovery=args.autoplay_mode == "discovery",
         music_on=args.music_on == "on", sfx_on=args.sfx_on == "on",
+        ap2=args.ap2,
     )
     app.state_machine.cli_settings = cli_settings
     app.state_machine.cli_look = args.look

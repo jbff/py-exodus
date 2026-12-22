@@ -1,0 +1,191 @@
+"""Autoplay 2.0 behind the game's own autoplay controls (``--ap2``).
+
+The game window drives the old autoplay through its controller (F9, the
+speed keys [ and ], the panel's goal, the Autoplay screen's Watch actions).
+This stands in for it with the player of Autoplay 2.0, walkthrough only:
+the full Book, so a game picked up anywhere (a loaded save, autoplay turned
+on mid-game) loses nothing but the hands' small memory. Each time it is
+turned on it starts a fresh player.
+
+It presses at most one key a frame, as scripts/watch_ap2.py does, and no
+faster than the step interval the speed keys set. The title and roster
+screens are not the player's: there the old autoplay's menu steps start or
+form the party, as they do for the old autoplay. That is why this file is
+not in py_exodus/player: the player imports nothing of the old autoplay.
+
+What the old autoplay has and this does not: one-goal mode (F8 says so and
+does nothing), discovery (refused: walkthrough only), the step-by-step
+trace and the notebook's watch while it plays (the game loop still keeps
+the notebook).
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+from py_exodus.hands.answers import Failed, Press
+
+#: Screens the player doesn't play: the old autoplay's menu steps do.
+MENUS = ("StartScreen", "RosterScreen")
+#: Castle of Death's gate on Sosaria (the old autoplay's own square).
+EXODUS_GATE = (10, 53)
+
+
+class Ap2Controller:
+    """The old controller's face (enabled, toggle, F9, F8, [ ], update) on
+    Autoplay 2.0's player."""
+
+    MIN_INTERVAL = 0.01
+    MAX_INTERVAL = 0.50
+
+    def __init__(self, enabled: bool = False, step_interval: float = 0.08, tracer: Any = None) -> None:
+        self.enabled = enabled
+        self.tracer = tracer  # kept for the Settings screen; steps aren't traced
+        self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
+        self.stop_before_exodus = False
+        self.one_goal_mode = False
+        self.one_goal: str | None = None
+        self.notes: Any = None
+        self.subgoal: Any = None
+        self._timer = 0.0
+        self._player: Any = None
+        self._party: Any = None  # the party the player was made for
+        self._stopped_before_exodus = False
+        self._menus: Any = None  # the old autoplay, for the title and roster
+
+    # Discovery is not in Autoplay 2.0's game window yet: always off.
+    @property
+    def discovery(self) -> bool:
+        return False
+
+    @discovery.setter
+    def discovery(self, value: bool) -> None:
+        pass
+
+    # --- the keys -------------------------------------------------------
+    def toggle(self) -> bool:
+        self.enabled = not self.enabled
+        self._timer = 0.0
+        return self.enabled
+
+    def full_autoplay_key(self) -> bool:
+        """F9: on or off."""
+        return self.toggle()
+
+    def one_goal_key(self, state_machine: Any) -> bool:
+        """F8: not in Autoplay 2.0. Says so; changes nothing."""
+        log = getattr(state_machine.current_screen, "text_log", None)
+        if log is not None:
+            log.add_message("Autoplay 2.0 has no one-goal mode (F9: Full Autoplay).")
+        return self.enabled
+
+    def adjust_speed(self, faster: bool) -> float:
+        """[ and ]: the step interval, as the old autoplay's."""
+        if faster:
+            self.step_interval = max(self.MIN_INTERVAL, round(self.step_interval * 0.7, 3))
+        else:
+            self.step_interval = min(self.MAX_INTERVAL, round(self.step_interval / 0.7, 3))
+        return self.step_interval
+
+    # --- each frame -----------------------------------------------------
+    def update(self, dt: float, state_machine: Any) -> bool:
+        """One frame: at most one step, once the step interval has passed.
+        True when a key was pressed."""
+        sm = state_machine
+        if not self.enabled and self._player is not None:
+            self._player.hands.stop(sm)  # the switches the hands turned on go back
+            self._player = None
+        sm.autoplay_enabled = self.enabled
+        sm.autoplay_step_interval = self.step_interval
+        sm.autoplay_one_goal = False
+        if not self.enabled:
+            sm.autoplay_goal = None
+            return False
+        screen = sm.current_screen
+        if getattr(screen, "victory_exit_pending", False):
+            self._timer = 0.0
+            return False
+        if hasattr(screen, "auto_combat_interval"):  # the speed keys reach the fights
+            screen.auto_combat_interval = self.step_interval
+        self._timer = min(self._timer + dt, self.step_interval)
+        if self._timer < self.step_interval:
+            return False
+        if type(screen).__name__ in MENUS:
+            return self._menu_step(sm)
+        if self._at_the_gate(sm):
+            return False
+        answer = self.step(sm)
+        if isinstance(answer, Press):
+            self._timer = 0.0
+        return isinstance(answer, Press)
+
+    def step(self, sm: Any) -> Any:
+        """One step of the player (a fresh one for a new party), and the
+        panel's goal from it."""
+        party = getattr(sm.current_screen, "party", None)
+        if self._player is None or (party is not None and party is not self._party):
+            self._new_player(sm, party)
+        answer = self._player.step(sm)
+        sm.autoplay_goal = self._player.why()
+        self.subgoal = SimpleNamespace(rows=self._player.said())
+        sm.autoplay_subgoal = self.subgoal
+        party = getattr(sm.current_screen, "party", party)
+        over = party is not None and (
+            party.exodus_defeated or (party.members and party.is_party_dead())
+        )
+        if answer == Failed("over") or over:
+            self._off(sm)
+        return answer
+
+    def _new_player(self, sm: Any, party: Any) -> None:
+        from py_exodus.player.player import Player
+        from py_exodus.quest.fill import everything
+
+        if self._player is not None:
+            self._player.hands.stop(sm)
+        if party is not self._party:
+            self._stopped_before_exodus = False  # a new game stops at the gate again
+        self._player = Player(sm.asset_mgr, everything())
+        self._party = party
+
+    def _menu_step(self, sm: Any) -> bool:
+        """The title or the roster: the old autoplay's menu steps."""
+        from py_exodus.autoplay.controller import AutoPlayController
+
+        if self._menus is None:
+            self._menus = AutoPlayController(enabled=True)
+        self._menus.enabled = True
+        key = self._menus.step(sm)
+        if not self._menus.enabled:  # a game over on the title, a dead party
+            self._off(sm)
+        sm.autoplay_subgoal = self.subgoal
+        self._timer = 0.0
+        return key is not None
+
+    def _at_the_gate(self, sm: Any) -> bool:
+        """Stop Before Castle of Death: at its gate, once a game, autoplay
+        goes off so the player goes in."""
+        if not self.stop_before_exodus or self._stopped_before_exodus:
+            return False
+        screen = sm.current_screen
+        party = getattr(screen, "party", None)
+        if (
+            type(screen).__name__ != "OverworldScreen"
+            or getattr(screen, "map_id", 0) != 0
+            or party is None
+            or (party.x, party.y) != EXODUS_GATE
+        ):
+            return False
+        self._stopped_before_exodus = True
+        self._off(sm)
+        log = getattr(screen, "text_log", None)
+        if log is not None:
+            log.add_message("Autoplay stops at the Castle of Death.")
+            log.add_message("Enter when ready (F9 resumes).")
+        return True
+
+    def _off(self, sm: Any) -> None:
+        self.enabled = False
+        self._timer = 0.0
+        sm.autoplay_enabled = False
