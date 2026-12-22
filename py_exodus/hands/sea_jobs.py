@@ -83,7 +83,8 @@ def to_the_whirlpool(order: Order, sight: Sight, chart: Chart) -> Next:
     so its headway is its own); else along the sea's rim loop
     (world/grounds.py), from the waypoint nearest to where it was lost.
     With no way known to the next waypoint (on water not seen), it looks
-    round at sea towards it (look_round.py)."""
+    round at sea towards it (look_round.py), and with no way known to that
+    either, at the frontier at sea it has a way to."""
     if sight.map_id == MAP_NAME_TO_ID["AMBROSIA"]:
         return Done()
     seen = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"}
@@ -94,4 +95,5 @@ def to_the_whirlpool(order: Order, sight: Sight, chart: Chart) -> Next:
     order.memory.setdefault("leg", min(range(len(loop)), key=lambda i: sosaria_steps(here, loop[i])))
     leg = leg_of(order, here, loop, frozenset(), frozenset(), waits=False)
     edge = look_round.frontier(chart, SOSARIA, Transport.SHIP, sight.seen)
-    return replace(leg, instead=look_round.walk(sight, chart, edge, towards=leg.goals[0]))
+    nearest = look_round.walk(sight, chart, edge)  # what is known of the sea may not reach that far yet
+    return replace(leg, instead=look_round.walk(sight, chart, edge, towards=leg.goals[0], instead=nearest))

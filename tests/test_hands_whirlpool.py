@@ -107,6 +107,8 @@ def test_the_loop_over_water_not_seen_looks_round_towards_the_waypoint(bay, asse
     assert isinstance(seek, Walk) and seek.trip.startswith("look ") and seek.goals[0] in edge
     nearest = min(grounds.sosaria_steps(at, (2, 62)) for at in edge)
     assert grounds.sosaria_steps(seek.goals[0], (2, 62)) == nearest
+    # and with no way known to that either, the frontier at sea it has a way to
+    assert seek.instead == look_round.walk(sight, chart, edge) and seek.instead.trip.startswith("look ")
 
 
 def test_on_a_full_chart_the_search_is_as_it_was(bay, full):  # noqa: F811
