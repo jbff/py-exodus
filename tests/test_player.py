@@ -15,6 +15,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, ArmorType, Status, WeaponType
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.hands.answers import Done, Failed, Press
+from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order
@@ -24,8 +25,10 @@ from py_exodus.player.orders import CLOSED, opened, order_for
 from py_exodus.player.player import MAPS, Player
 from py_exodus.player.view import view
 from py_exodus.quest import tree
+from py_exodus.quest.book import Book
+from py_exodus.quest.clues import FACTS
 from py_exodus.quest.fill import everything
-from py_exodus.quest.view import DUNGEONS
+from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.quest.planner import Errand
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.world.map import DungeonMap
@@ -596,6 +599,39 @@ def test_a_game_for_the_win_tells_the_cure_the_cards_and_the_trips(assets, watch
     game.trips.append((80, 45, 4500))
     assert "cure_learnt 80" in watch.line(game) and "45 for 4,500 gold at 80" in watch.line(game)
     assert watch.arguments(["--win"]).turns == watch.WIN_TURNS and watch.arguments([]).turns == watch.TURNS
+
+
+def test_a_discovery_game_for_the_win_prints_its_book_by_page(assets, watch):
+    """Each fact with its line, place and turn, and each place with its turn."""
+    book, chart, yew, grey = Book(), Chart.full(assets), MAP_NAME_TO_ID["YEW"], MAP_NAME_TO_ID["GREY"]
+    book.learn("pray", "<PRAY> FOR THE INVOCATION", Spot(yew, 3, 4), 900)
+    book.learn("bribe", "<BRIBE> GUARDS", Spot(grey, 1, 2), 70)
+    book.add("town", Spot(SOSARIA, *chart.ways_in(yew)[0]), 12)
+    book.add("untalked", Spot(SOSARIA, *chart.ways_in(yew)[0]), 12)
+    book.add("dungeon", Spot(SOSARIA, *chart.ways_in(MAP_NAME_TO_ID["FIRE"])[0]), 45)
+    book.add_gate(3, Spot(SOSARIA, 9, 9), 60)
+    book.add("rod:fire", Spot(MAP_NAME_TO_ID["FIRE"], 5, 6, 7), 800)
+    lines = watch.pages(book, chart)
+    assert lines[0] == f"  the Book: 2 of {len(FACTS)} facts"
+    heard = [line for line in lines if "heard" in line and "never" not in line]  # as they were heard
+    assert ["<BRIBE> GUARDS" in heard[0], "<PRAY> FOR THE INVOCATION" in heard[1]] == [True, True]
+    assert "Yew (3,4)" in heard[1] and "turn 900" in heard[1]
+    assert next(line for line in lines if "never heard" in line).count(",") == len(FACTS) - 3
+    text = "\n".join(lines)
+    for said in ("town Yew", "turn 12", "dungeon Dungeon of Fire", "turn 45", "moongate:3", "turn 60", "rod:fire", "level 8"):
+        assert said in text, said
+    assert "untalked: 1 left" in text
+
+
+def test_the_book_is_printed_for_discovery_and_the_win_only(assets, watch):
+    def printed(*flags):
+        said = []
+        args = watch.arguments(["--turns", "5", "--headless", *flags])
+        game = watch.opening(1, args, assets, lambda sm, pressed: None, said.append)
+        assert all(line in said for line in game.book)
+        return bool(game.book)
+
+    assert printed("--discovery", "--win") and not printed("--win") and not printed("--discovery")
 
 
 def test_a_short_game_ends_at_level_2(short_game):
