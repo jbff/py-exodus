@@ -220,16 +220,17 @@ def _judge(memory: dict, sight: Sight, chart: Chart, people: dict[int, Figure]) 
     the door, by the Chart, and not to the party. With a monster there it
     stays shut: let out it would attack, and a fight sets every guard on the
     party. Else someone there must have something to say: a mute prisoner
-    stays in, and a guards' room or a shopkeeper's back door is left. With
-    nobody seen, nothing is known against the door. Where each was seen is
-    kept, as they go out of sight again."""
+    stays in, and a shopkeeper's back door is left. A guard says nothing of
+    his door: guards walk about where others are. With nobody seen, nothing
+    is known against the door. Where each was seen is kept, as they go out
+    of sight again."""
     street = chart.walks(sight.map_id, {(sight.x, sight.y)})
     locked = {tuple(at) for at in memory.get("locked", ())} | _doors(chart, sight.map_id, street)
     memory["locked"] = sorted(map(list, locked))
     notes = {(name, x, y): what for name, x, y, what in memory.get("behind", ())}
     index = {f: i for i, f in people.items()}
     for f in sight.figures:
-        if (f.x, f.y) in street:
+        if f.name == GUARD or (f.x, f.y) in street:
             continue
         what = "monster" if f.hostile else "mute"
         if f.speaks and f in index and not memory.get("tries", {}).get(_name(index[f])):

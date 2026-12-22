@@ -154,6 +154,15 @@ def test_the_castles_cells_stay_shut(assets, fights, seed):
     assert not fights and all(m.hp > 0 for m in play.party.members)
 
 
+def test_a_guard_behind_a_door_says_nothing_of_it(assets, fights):
+    """One walks about in the jester's hall, and may be the first seen there."""
+    play, order = castle_visit(assets, seed=0)
+    guard = next(n for n in play.screen.game_map.npcs if n.tile_name == "guard" and (n.x, n.y) == (43, 47))
+    guard.x, guard.y, guard.movement = 46, 31, "FIXED"
+    talked(play, order)
+    assert "dawn_where" in heard(play) and not fights
+
+
 def in_the_cell(assets, line, movement, *monsters):
     """The castle visited with a cleric in the monsters' cell, and those of
     the ``monsters`` left there. Who was talked to, him, and is the door open?"""
