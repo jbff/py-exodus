@@ -938,6 +938,18 @@ def test_a_shooter_that_cannot_walk_up_is_no_prey_of_an_errand(play, full):
     assert chase(Walk(0, ((38, 50),)), sight, full) is None
 
 
+def test_a_shooter_whose_step_leaves_it_in_place_is_no_prey_of_an_errand(play, full):
+    """Seed 30, by Grey: pirates on the water, one with the party in reach,
+    and water round to the party, but land or another pirate in the way of
+    the one step the game gives each toward the party. It never follows, so the party does not
+    turn on it, to swing in and out of its reach (the walk prices it)."""
+    at(play, 9, 44)
+    monsters(play, ("pirate", 7, 40), ("pirate", 6, 41), ("pirate", 6, 42))
+    sight = look(play.sm)
+    assert in_reach(sight, (9, 44), full) and not chasers(sight, full)
+    assert chase(Walk(0, ((6, 13),)), sight, full) is None
+
+
 def test_a_shooter_out_of_reach_is_no_prey_of_an_errand(play, full):
     at(play, *ON_THE_ERRAND)
     monsters(play, ("dragon", 33, 28))
