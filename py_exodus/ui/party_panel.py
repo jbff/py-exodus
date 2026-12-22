@@ -806,12 +806,8 @@ class PartyPanel:
             fl.key_hint(f_small, f_body, "F8", "One Goal")
             fl.newline()
             fl.key_hint(f_small, f_body, "TAB", "Auto-Combat")
-        elif getattr(subgoal, "rows", None):  # its own rows, four at most: (label, text[, "alarm"])
-            for i, (label, text, *style) in enumerate(subgoal.rows[: self.AUTOPLAY_ROWS - 1]):
-                colour = HP_RED if style == ["alarm"] else GOLDEN if i == 0 else WHITE
-                fl.text(f_body, label, LABEL, tight=True)
-                fl.text_clip(f_bold, text or "—", colour if text else FAINT)
-                fl.newline()
+        elif getattr(subgoal, "rows", None):
+            self._own_rows(fl, f_body, f_bold, subgoal.rows, self.AUTOPLAY_ROWS - 1)
         else:
             self._goal_rows(fl, f_body, f_small, f_bold, goal_text, subgoal)
         fl.end_at(top + self.AUTOPLAY_ROWS * fl.line_h)
@@ -820,6 +816,9 @@ class PartyPanel:
         """Autoplay's four rows under its heading, which says ON or OFF: what
         it is doing, or the keys and the goal it would take up next."""
         goal_text = GOAL_LABELS.get(goal, goal) if goal and goal != "done" else None
+        if autoplay and getattr(subgoal, "rows", None):
+            self._own_rows(fl, f_body, f_bold, subgoal.rows, 4)
+            return
         if autoplay:
             self._goal_rows(fl, f_body, f_small, f_bold, goal_text, subgoal)
             return
@@ -833,6 +832,15 @@ class PartyPanel:
             fl.newline()
             fl.text(f_body, "Next goal", LABEL, tight=True)
             fl.text_clip(f_body, goal_text, GOAL_DIM)
+
+    @staticmethod
+    def _own_rows(fl, f_body, f_bold, rows, most):
+        """A subgoal's own rows, ``most`` at most: (label, text[, "alarm"])."""
+        for i, (label, text, *style) in enumerate(rows[:most]):
+            colour = HP_RED if style == ["alarm"] else GOLDEN if i == 0 else WHITE
+            fl.text(f_body, label, LABEL, tight=True)
+            fl.text_clip(f_bold, text or "—", colour if text else FAINT)
+            fl.newline()
 
     def _goal_rows(self, fl, f_body, f_small, f_bold, goal_text, subgoal):
         """Autoplay on: the goal, this step's subgoal, its detail, the route."""
