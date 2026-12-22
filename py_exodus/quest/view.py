@@ -30,6 +30,9 @@ TOLLS = ("chest_walk", "chest_trap")
 
 DUNGEONS = range(MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["TIME"] + 1)  # their maps
 AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
+#: The places a party can't just walk out of: the Castle of Death, and Dawn,
+#: where after the fight the guards hunt it, and only the errand there stops time.
+HOLDS = (MAP_NAME_TO_ID["EXODUS"], MAP_NAME_TO_ID["DAWN"])
 
 
 class Spot(NamedTuple):
@@ -255,6 +258,8 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "gate_seen": lambda v, n: int("gate" in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
     "in_town": lambda v, n: int(v.at.map_id not in (SOSARIA, AMBROSIA, *DUNGEONS)),  # or a castle
+    "held_in": lambda v, n: int(v.at.map_id in HOLDS),
+    "free_to_go": lambda v, n: int(v.at.map_id not in HOLDS),
 }
 
 #: Who of the members a test asks for: how many may fall short.
@@ -292,10 +297,6 @@ def _party_value(view: View, name: str, at_least: int) -> int | None:
             return int(tail not in view.buys)
         if head == "done":
             return int(tail in view.done)
-        if head in ("in_map", "off_map"):  # inside that map, by its name, or not
-            if tail not in MAP_NAME_TO_ID:
-                raise KeyError(name)
-            return int((view.at.map_id == MAP_NAME_TO_ID[tail]) == (head == "in_map"))
     if name in _PARTY:
         return _PARTY[name](view, at_least)
     return None

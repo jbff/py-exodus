@@ -386,14 +386,14 @@ def test_emergencies_in_the_specs_order(t):
     no emergency: the hunt's prey, and its reach a cost (the user,
     2026-12-19). A chest in sight is opened last (round 4)."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
-        "dying", "dying_in_castle", "no_light", "death", "chest", "gate",
+        "shut_in", "poisoned", "poisoned_held_in", "starving", "starving_held_in",
+        "dying", "dying_held_in", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", t.near_death, "living") == t.needs["not_dying"].test
-    assert by_id["dying_in_castle"].off == by_id["dying"].off  # near death: one line
+    assert by_id["dying_held_in"].off == by_id["dying"].off  # near death: one line
     assert by_id["dying"].fill == Test("heal_pct", t.fit, "living")  # healed: one line
-    assert by_id["dying_in_castle"].fill == by_id["dying"].fill
+    assert by_id["dying_held_in"].fill == by_id["dying"].fill
     assert by_id["starving"].off == Test("food", t.starving, "living")
     assert by_id["starving"].fill == Test("food", t.fed, "living") and t.fed > t.starving
     assert by_id["no_light"].ways == ("light_torch", "leave") and by_id["no_light"].fill is None
@@ -415,7 +415,7 @@ def test_emergencies_stop_well_above_where_they_start(t):
 
 def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
     for e in t.emergencies:
-        # In the last castle the party may have to carry on. A gate in sight
+        # Where it is held in the party may have to carry on. A gate in sight
         # is let pass by a party not fit or not fed for it: it closes by itself.
         if e.ways and not e.need and e.id != "gate":
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
@@ -554,7 +554,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "out_of_last_castle", "no_chest_spell", "ship_at_hand")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "no_chest_spell", "ship_at_hand")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -865,35 +865,36 @@ def test_each_smith_is_sold_his_own_kind(t):
         assert measure(v, t.needs["sold_out"].test) == (not spares)
 
 
-# --- the last castle ---------------------------------------------------------------------
+# --- where the party is held in ---------------------------------------------------------------------
 
 
-def test_in_the_last_castle_nothing_calls_the_party_out(t):
-    """It is the one place with emergencies of its own, which are met where
-    the party stands; the others are gated shut there."""
-    inside, outside = view(at=Spot(2, 32, 62)), view(at=Spot(0, 10, 53))
-    inn = {e.id for e in t.emergencies if e.needs == (Ask("in_last_castle"),)}
-    out = {e.id for e in t.emergencies if e.needs == (Ask("out_of_last_castle"),)}
+@pytest.mark.parametrize("hold", (Spot(2, 32, 62), Spot(11, 1, 32)))
+def test_in_the_last_castle_and_in_dawn_nothing_calls_the_party_out(t, hold):
+    """They have emergencies of their own, which are met where the party
+    stands; the others are gated shut there."""
+    inside, outside = view(at=hold), view(at=Spot(0, 10, 53))
+    inn = {e.id for e in t.emergencies if e.needs == (Ask("held_in"),)}
+    out = {e.id for e in t.emergencies if e.needs == (Ask("free_to_go"),)}
     assert (inn, out) == (
-        {"dying_in_castle", "poisoned_in_castle", "starving_in_castle"}, {"dying", "poisoned", "starving", "death"}
+        {"dying_held_in", "poisoned_held_in", "starving_held_in"}, {"dying", "poisoned", "starving", "death"}
     )  # fmt: skip
-    for at, yes, no in ((inside, "in_last_castle", "out_of_last_castle"), (outside, "out_of_last_castle", "in_last_castle")):
+    for at, yes, no in ((inside, "held_in", "free_to_go"), (outside, "free_to_go", "held_in")):
         assert measure(at, t.needs[yes].test) and not measure(at, t.needs[no].test)
     by_id = {e.id: e for e in t.emergencies}
     for e in inn:
-        there, other = by_id[e], by_id[e.removesuffix("_in_castle")]
+        there, other = by_id[e], by_id[e.removesuffix("_held_in")]
         assert (there.need, there.off, there.fill) == (other.need, other.off, other.fill)
         assert there.ways and all(t.ways[w].spot is None for w in there.ways)
 
 
 def test_an_emergencys_own_ways_are_ways_to_its_need(slip):
-    i = next(i for i, e in enumerate(tree.load().emergencies) if e.id == "dying_in_castle")
-    with pytest.raises(ValueError, match="dying_in_castle.*cast_cure"):
+    i = next(i for i, e in enumerate(tree.load().emergencies) if e.id == "dying_held_in")
+    with pytest.raises(ValueError, match="dying_held_in.*cast_cure"):
         slip(_set("emergencies", i, "ways", value=["cast_cure"]))
-    with pytest.raises(ValueError, match="dying_in_castle.*nowhere"):
+    with pytest.raises(ValueError, match="dying_held_in.*nowhere"):
         slip(_set("emergencies", i, "needs", value=[["nowhere"]]))
-    with pytest.raises(ValueError, match="in_last_castle.*in_map"):
-        slip(_set("needs", "in_last_castle", "test", value=["in_map:two"]))
+    with pytest.raises(ValueError, match="held_in.*held_out"):
+        slip(_set("needs", "held_in", "test", value=["held_out"]))
 
 
 def test_a_ship_comes_from_a_hunt_alone(t):

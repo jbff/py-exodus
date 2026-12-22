@@ -178,7 +178,7 @@ def test_a_new_party_readies_its_gear_then_buys_better_weapons(assets, seed):
      [("Goal", "Higher level"), ("Problem", "Someone dead", "alarm"), ("Need", "Gold"), ("Now", "Hunting near town")]),
     ("hunt", ["experience", "level"], [("Goal", "Higher level"), ("Need", "Experience"), ("Now", "Hunting near town")]),
     # Poison shows once.
-    ("pay_cure", ["cured", "poisoned_in_castle", "poisoned", "win"],
+    ("pay_cure", ["cured", "poisoned_held_in", "poisoned", "win"],
      [("Goal", "Fall of Exodus"), ("Problem", "Poisoned", "alarm"), ("Need", "Cure"), ("Now", "Paying a healer")]),
 ])
 def test_the_panel_has_goal_problem_need_and_now(assets, way, reasons, said):
@@ -216,6 +216,18 @@ def test_saved_and_loaded_the_same_keys_follow(assets, seed, at):
     loaded = Player.from_dict(saved, assets)
     assert json.loads(json.dumps(loaded.to_dict())) == saved
     assert first + play(sm, loaded, 600) == whole
+
+
+def test_an_order_left_in_another_place_is_given_afresh(assets):
+    """Its memory is of the map where the party last was with it."""
+    sm, _ = opening(assets, 0)
+    player = Player(assets, everything())
+    play(sm, player, 3)
+    left = player._now
+    left.map_id, player._now = MAP_NAME_TO_ID["MOON"], None  # another errand was on till now
+    play(sm, player, 1)
+    assert player.choices[0].result == "dropped: another place"
+    assert player._now.errand is left.errand and player._now.order is not left.order
 
 
 def test_a_discovery_game_saved_and_loaded_is_the_same(assets):

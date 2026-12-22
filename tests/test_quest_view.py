@@ -239,14 +239,11 @@ def test_an_exotic_is_had_readied_or_in_the_pack():
         measure(view_of(party, here), Test("exotic:boots", 1, "everyone"))
 
 
-def test_where_the_party_is_by_map():
-    """A map by its name, as assets.MAP_NAME_TO_ID has it."""
-    v = view(at=Spot(MAP_NAME_TO_ID["MOON"], 1, 1))
-    assert measure(v, Test("in_map:MOON")) and not measure(v, Test("off_map:MOON"))
-    assert measure(v, Test("off_map:GREY")) and not measure(v, Test("in_map:GREY"))
-    for bad in ("in_map:five", "in_map:5", "in_map:", "in_map"):
-        with pytest.raises(KeyError):
-            measure(v, Test(bad))
+def test_what_holds_the_party_in():
+    """The Castle of Death and Dawn, and nowhere else."""
+    for name, map_id in MAP_NAME_TO_ID.items():
+        v, held = view(at=Spot(map_id, 1, 1)), name in ("EXODUS", "DAWN")
+        assert (measure(v, Test("held_in")), measure(v, Test("free_to_go"))) == (held, not held), name
 
 
 def test_in_a_town_is_neither_sosaria_nor_a_dungeon():
