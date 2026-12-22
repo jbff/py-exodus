@@ -144,12 +144,12 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch
     said, deaths = 0, Deaths(party, player)
     while True:
         sight = look(sm)
-        order = player.hands._order
         game.whirlpool |= any(f.name == "whirlpool" for f in sight.figures)
         answer = player.step(sm)
         sm.update(FRAME)
         deaths.look(sm)
         sm.autoplay_goal = player.why()
+        order = player.hands._order  # the one that pressed it: an emergency may have taken over at this look
         if answer == Press("space") and order is not None:
             trip = player.hands._trip
             game.passed.append(f"turn {sight.turn:,}: {order.does} for {order.need} {order.shop}".rstrip()
