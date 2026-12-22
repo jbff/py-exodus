@@ -42,6 +42,8 @@ MOONGATES = tuple(f"moongate:{n}" for n in range(MOON_FACES))
 #: The parts of Sosaria not looked over yet, on foot and by ship: each a
 #: spot at its middle, as big as the tree's ``region`` says.
 UNSEEN, UNSEEN_SEA = "unseen", "unseen_sea"
+#: A moongate's site whose gates lead to a number whose site is not known.
+UNSTEPPED = "unstepped"
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint,
 #: ``pirate`` one of a map where none comes but those that are always there,
@@ -53,7 +55,7 @@ SPOT_KINDS = (
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
     "shrine:love", "shrine:sol", "shrine:moons", "shrine:death", "shrine",
     *DIG_SITES, "serpent", "whirlpool", "pirate", *MOONGATES,
-    "untalked", "locked", "unasked", UNSEEN, UNSEEN_SEA, "unexplored", "undelved", "isle", "unstepped",
+    "untalked", "locked", "unasked", UNSEEN, UNSEEN_SEA, "unexplored", "undelved", "isle", UNSTEPPED,
 )  # fmt: skip
 #: Those where there is still something to find out, each crossed off when
 #: there is not; the walkthrough has none. ``untalked`` is a town the party
