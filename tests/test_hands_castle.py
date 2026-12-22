@@ -12,6 +12,7 @@ from py_exodus.hands.castle_jobs import insert_cards, machine, plan_known
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.go import Go
+from py_exodus.hands.look_round import about
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, Walk
 from py_exodus.hands.route import find, price
@@ -24,7 +25,7 @@ from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot, Test, measure
 from py_exodus.screens.town import TownScreen
 from tests.quest_helpers import gate
-from tests.test_hands_go import assets, full, monsters, play, walk  # noqa: F401
+from tests.test_hands_go import assets, full, monsters, play, town, walk  # noqa: F401
 from tests.test_hands_lord_british import run
 from tests.test_hands_shops import ordered
 
@@ -360,3 +361,17 @@ def test_the_castle_is_looked_over_until_its_plan_is_known(ready, assets, calm):
     end, _ = run(ready, hands)
     assert end == Done() and plan_known(blank, ALL)
     assert JOBS["explore_castle"](order, look(ready.sm), Chart.full(assets)) == Done()
+
+
+def test_looking_round_never_steps_on_anyone(ready, assets):  # noqa: F811
+    """Off Sosaria, whoever stands in the way is passed over, never fought
+    nor waited for (user, 2026-12-22): a cleric who stays at the field's gap
+    leaves what is behind it unlooked at, not the party stuck."""
+    town(ready, CASTLE, INSIDE, [(INSIDE[0], INSIDE[1] - 2)])
+    blank = Chart.blank(assets)
+    blank.enter(CASTLE)
+    sight = look(ready.sm)
+    blank.note(sight)
+    standing = {(f.x, f.y) for f in sight.figures}
+    walk = about(sight, blank)
+    assert standing and walk.off == standing and not standing & set(walk.goals)
