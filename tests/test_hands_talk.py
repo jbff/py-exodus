@@ -4,12 +4,14 @@ the Circle of Light, asking Lord British; and the signal shut_in
 (player/view.py)."""
 import random
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Transport
 from py_exodus.entities.upkeep import line_prices
+from py_exodus.hands import talk_jobs
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
@@ -21,14 +23,14 @@ from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
 from py_exodus.screens.town import TownScreen
 from py_exodus.screens.vendor_dialog import BaseVendorDialog
-from py_exodus.special_commands import PRAY_SQUARE, VISION
+from py_exodus.special_commands import BRIBE, PRAY_SQUARE, VISION
 from py_exodus.ui.text_log import shared_history
 from tests.play_driver import PlaySession
 from tests.test_hands_bribe import shut_in
 from tests.test_hands_lord_british import SPOT, new_game, run, speakers
 from tests.quest_helpers import shop
 
-BRITAIN, YEW, MONTOR_W = (MAP_NAME_TO_ID[name] for name in ("LCB", "YEW", "MONTOR_W"))
+BRITAIN, YEW, MONTOR_W, GULCH = (MAP_NAME_TO_ID[name] for name in ("LCB", "YEW", "MONTOR_W", "DEATH"))
 PUB, ORACLE = shop("pub", "LCB"), shop("oracle", "BRITISH")
 
 
@@ -134,25 +136,111 @@ def test_nobody_is_attacked_in_a_town(britain):
     assert all(not n.turned for n in play.screen.game_map.npcs)
 
 
-def test_behind_doors_a_key_is_spent_only_with_no_other_way(assets, britain):
-    """The streets' visit spent none of the keys it had; the one behind the
-    doors opens a door only where nothing else leads."""
+def test_the_streets_visit_spends_no_key(britain):
     play, *_ = britain
     assert sum(m.keys for m in play.party.members) == 2
-    play = new_game(assets, seed=3)
-    party(play, gold=1000, keys=2)
-    order = Order("talk", "learn", into(play, MONTOR_W), shop="locked")
-    game_map = play.screen.game_map
-    doors = {(x, y) for y in range(game_map.height) for x in range(game_map.width)
-             if game_map.get_tile(x, y).rule == "locked_door"}  # fmt: skip
+
+
+def locked_visit(assets, town, seed=0, keys=8):
+    """Behind the town's locked doors, from its square on Sosaria."""
+    play = new_game(assets, seed=seed)
+    party(play, gold=1000, keys=keys, level=12)
+    for m in play.party.members:
+        m.character.max_hp = m.hp = 1200
+    gate = next(p for p in assets.map_defs[SOSARIA].portals if p.dest_map_id == town)
+    play.party.x, play.party.y = gate.x, gate.y
+    order = Order("talk", "learn", Spot(SOSARIA, gate.x, gate.y), shop="locked")
     end, talks, pressed = talked(play, order)
-    opened = {at for at in doors if game_map.get_tile(*at).rule != "locked_door"}
-    street = streets(assets, MONTOR_W)
-    assert end in (Done(), Failed("no way")) and opened
-    assert pressed.count("u") == len(opened) == 2 - sum(m.keys for m in play.party.members)
-    assert all({(x - 1, y), (x + 1, y)} - street for x, y in opened)
+    assert "a" not in pressed and all(m.hp > 0 for m in play.party.members)
+    return play, order, end, [n.start_x for n in talks if n and n.movement == "FOLLOW_AVATAR"], pressed
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_prisoners_are_let_out_one_a_visit(assets, seed):
+    """Montor West's two: heard, the party is out of the town at once, and
+    goes in again with the same order. No key goes on the empty cells first:
+    with two it is done, outside."""
+    play, order, end, prisoners, pressed = locked_visit(assets, MONTOR_W, seed, keys=2)
+    assert end == Done() and order.memory["no_more"] and play.screen.map_id == SOSARIA
+    assert len(prisoners) == len(set(prisoners)) == 2 and pressed.count("u") == 2
     heard = " ".join(shared_history(play.party).since(0))
-    assert {"search", "shrines"} <= {f for _, facts in clues.read(heard) for f in facts}  # the two behind the doors
+    assert {"search", "shrines"} <= {f for _, facts in clues.read(heard) for f in facts}
+
+
+def test_with_no_key_left_for_the_other_it_fails(assets):
+    """So the town's locked doors are not crossed off."""
+    _, order, end, prisoners, _ = locked_visit(assets, MONTOR_W, keys=1)
+    assert end == Failed("no way") and "no_more" not in order.memory and len(prisoners) == 1
+
+
+def test_each_guard_in_the_way_is_bribed_and_the_lava_is_not_walked_to_see_more(assets):
+    """Death Gulch: a ring of guards behind a locked door, and beyond it a
+    lake of lava the length of the town. Two bribes that worked do not make
+    the third a refusal."""
+    play, order, end, _, _ = locked_visit(assets, GULCH)
+    assert end == Done() and order.memory["no_more"]
+    assert 1000 - sum(m.gold for m in play.party.members) > 2 * BRIBE
+    assert all(m.hp > 600 for m in play.party.members)
+
+
+def people_changed(monkeypatch, change):
+    """The people of a town are changed so at every entry, as the town is new each time."""
+    made = TownScreen.__init__
+
+    def init(screen, *args, **kwargs):
+        made(screen, *args, **kwargs)
+        change(screen.game_map)
+
+    monkeypatch.setattr(TownScreen, "__init__", init)
+
+
+def test_a_cell_with_a_second_prisoner_is_not_crossed_off(assets, monkeypatch):
+    """No town has one. The first, let out again, stands in its only door and
+    is a wall there."""
+    def two(game_map):
+        him = next(n for n in game_map.npcs if (n.start_x, n.start_y) == (26, 12))
+        game_map.npcs = [him, replace(him, x=25, start_x=25)]
+
+    people_changed(monkeypatch, two)
+    _, order, end, prisoners, _ = locked_visit(assets, MONTOR_W)
+    assert end == Failed("no headway") and "no_more" not in order.memory and len(prisoners) == 1
+
+
+@pytest.mark.parametrize("seed", (2, 11))
+def test_one_let_out_does_not_shut_the_hall_he_stood_in(assets, seed):
+    """Death Gulch: a thief who walks about at its door is let out (by these
+    dice) and heard. The party goes in again for all that is behind it."""
+    talks, talk = [], TownScreen._talk_to_direction
+
+    def spy(screen, direction, speaker=None):
+        him = screen._find_npc_at(screen.avatar_x + direction.dx, screen.avatar_y + direction.dy)
+        talks.append(him and (him.start_x, him.start_y))
+        talk(screen, direction, speaker)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(TownScreen, "_talk_to_direction", spy)
+        _, order, end, _, pressed = locked_visit(assets, GULCH, seed)
+    assert end == Done() and order.memory["no_more"] and pressed.count("u") == 2
+    assert (35, 32) in talks and {(57, 9), (58, 9), (57, 57), (58, 57)} & set(talks)
+
+
+def test_a_talk_is_counted_before_the_party_leaves(assets):
+    """Those let out as well, who move before the command's last key."""
+    _, order, _, prisoners, pressed = locked_visit(assets, MONTOR_W)
+    counted = sum(n for trial, n in order.memory["tries"].items() if trial.startswith("talk "))
+    assert len(prisoners) == 2 and counted == pressed.count("t")
+
+
+def test_with_the_mark_of_fire_the_burning_ground_is_walked_to_see_more(assets):
+    """It is plain ground then (hands/route)."""
+    play = new_game(assets)
+    into(play, GULCH)
+    chart, sight = Chart.full(assets), look(play.sm)
+    lava = next((x, y) for y in range(64) for x in range(64) if chart.ground(GULCH, x, y).burns)
+    memory = {"seen": []}
+    assert talk_jobs._unseen(memory, sight, chart, {lava}, False) == set()
+    marked = replace(sight, marks=frozenset({"fire"}))
+    assert talk_jobs._unseen(memory, marked, chart, {lava}, False) == {lava}
 
 
 def test_the_circle_is_the_middle_of_the_four(assets):

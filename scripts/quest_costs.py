@@ -13,7 +13,8 @@ from the game's own data; the shop prices are not written here at all
 (entities/upkeep.py reads them). The same recordings give the
 same file, byte for byte. ``--below`` reads no recording: it prints the
 table there is with the trips below ground as Autoplay 2.0 makes them
-(``scripts/costs_below.py``) and the ships its hunts bring
+(``scripts/costs_below.py``), its long visits to towns
+(``scripts/costs_towns.py``) and the ships its hunts bring
 (``scripts/costs_ships.py``), which the recordings do not show.
 
 An outing is what one trip costs, the walking there left out (``travel`` has
@@ -70,6 +71,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import costs_below  # noqa: E402
 import costs_recordings  # noqa: E402,F401
 import costs_ships  # noqa: E402
+import costs_towns  # noqa: E402
 from costs_figures import (  # noqa: E402
     ESTIMATES, HEALED, HUNT_FIRST_FIGHT, KEYS, MIN_SAMPLES, NOTE, OPENING, OPENING_NOTE, OUTCOME_FIELDS, PAPER,
     PAPER_OPENING, RESTS, TRAVEL,
@@ -80,8 +82,9 @@ from costs_recordings import AMBROSIA, BANDS, LABELS, TOWNS, Outing, Scan, band_
 DISC_KEYS = ("talk", "explore_dungeon", "dawn", "explore")
 #: The moongates' rows, from the moons' rule alone: ``gate``, the turns a
 #: gate stands open, three phases; ``explore_gate``, half a round of the
-#: moons, the wait for a gate to a number not known yet and the step through.
-MOONS = {"gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2}
+#: moons, the wait for a gate to a number not known yet and the step through;
+#: ``dawn_gate``, a whole round, the longest wait for Dawn to appear.
+MOONS = {"gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2, "dawn_gate": CYCLE}
 #: Whose poisoned and died come from discovery games.
 RISKY = ("hunt", "raid", "mark")
 
@@ -268,7 +271,8 @@ def gates() -> dict[str, dict]:
 def _own(data: dict) -> dict:
     """The table with what was counted in Autoplay 2.0's own games in, and
     the moongates' rows."""
-    return costs_ships.ships(_moons(costs_below.below(data, MIN_SAMPLES)), MIN_SAMPLES)
+    own = costs_towns.towns(costs_below.below(data, MIN_SAMPLES), MIN_SAMPLES)
+    return costs_ships.ships(_moons(own), MIN_SAMPLES)
 
 
 def _moons(data: dict) -> dict:

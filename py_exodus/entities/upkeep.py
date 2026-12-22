@@ -108,6 +108,13 @@ def with_spare(amount: int, spare: int) -> int:
     return amount * (100 + spare) // 100
 
 
+def time_stops(powders: Iterable[int], casters: Iterable[bool]) -> int:
+    """How often a party can count on stopping time: once by each powder of
+    its members, and once by the spell, however many have the magic for it
+    and however much: it may go in a fight first."""
+    return sum(powders) + any(casters)
+
+
 def bill(item: str, short: int, used: int) -> int:
     """Gold for ``short`` of ``item``, bought by the piece by a party that
     uses up ``used`` of it before it holds what it bought: those are paid

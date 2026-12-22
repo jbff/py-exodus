@@ -244,9 +244,9 @@ def test_the_file_holds_what_the_script_has_by_hand():
     be checked: the healing, the estimates and the game on paper's."""
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     assert data["paper"] == script.PAPER and data["note"] == script.NOTE
-    keys = {*script.KEYS, *script.MOONS}
+    keys = {*script.KEYS, *script.MOONS, *script.costs_towns.LONG_VISITS}
     assert set(data["outcome"]) == keys and set(data["do"]) == keys - set(script.RESTS)
-    assert {k: {row["steps"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}}
+    assert {k: {row["steps"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}, "dawn_gate": {96}}
     for key, bands in data["outcome"].items():
         healed = script.HEALED.get(key, (0,) * 4)
         assert [bands[label]["healed"] for label in script.LABELS] == list(healed), key
@@ -307,6 +307,19 @@ def test_the_trips_below_ground_are_autoplay_2s_own():
     assert data["do"]["raid_short"]["18-25"]["guess"] and data["risk"]["raid_short"]["18-25"] == {"n": 0, "guess": True}
     assert "from" not in data["do"]["raid"]["5-9"]  # the deep raid: no party of AP2's has made one
     assert data["outcome"]["fountain"]["5-9"]["healed"] == script.HEALED["fountain"][1]
+
+
+def test_the_long_visits_are_autoplay_2s_own():
+    """scripts/costs_towns.py is their one home. A band that was not
+    measured has the nearest one's figures, and is a guess."""
+    home = script.costs_towns
+    data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
+    assert home.towns(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
+    assert set(home.LONG_VISITS) == {"talk_locked", "dawn"}
+    for key, rows in home.LONG_VISITS.items():
+        for label, row in rows.items():
+            assert data["do"][key][label] == {"steps": row["steps"], "n": row["n"], "from": "ap2 visits"}
+        assert data["do"][key]["1-4"]["guess"] and "1-4" not in rows
 
 
 def test_the_ships_a_hunt_brings_are_autoplay_2s_own_count():

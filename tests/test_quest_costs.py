@@ -205,12 +205,14 @@ def test_poisoned_and_died_are_outings_in_a_thousand_and_small_risks_show():
 
 def test_the_figures_from_discovery_games_are_marked():
     data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
-    for key in ("talk", "explore_dungeon", "dawn", "explore"):
+    for key in ("talk", "explore_dungeon", "explore"):
         assert data["do"][key]["5-9"]["from"] == "discovery", key
         assert data["do"][key]["5-9"]["n"] >= 10, key
     assert "from" not in data["do"]["raid"]["5-9"]
-    # and from scripts/costs_below.py the short raid's, the rod of Kings', and a guess for the depths
-    assert set(data["risk"]) == {"hunt", "raid", "mark", "mark_kings", "raid_short", "explore_depths"}
+    # and from scripts/costs_below.py the short raid's, the rod of Kings', and a guess for the depths;
+    # from scripts/costs_towns.py the long visits'
+    below, visits = {"mark_kings", "raid_short", "explore_depths"}, {"talk_locked", "dawn"}
+    assert set(data["risk"]) == {"hunt", "raid", "mark"} | below | visits
     assert data["risk"]["hunt"]["1-4"]["n"] >= 10
 
 

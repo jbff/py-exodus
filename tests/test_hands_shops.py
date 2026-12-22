@@ -1010,7 +1010,7 @@ def test_the_tables_say_what_the_shops_do(assets):
     def items(kind):
         return [i for v in assets.vendor_classes[kind].vendors for i in v.items if not v.id.startswith("DAWN")]
 
-    named = {"torch": "torches", "key": "keys", "gem": "gems"}
+    named = {"torch": "torches", "key": "keys", "gem": "gems", "powder": "time_stops"}
     sold = {("guild", named[i.guild_item_type]): (i.guild_item_type[0], i.quantity, i.price)
             for i in items("GUILDITEM") if i.guild_item_type in named}
     assert sold == {row: (lot.letter, lot.size, lot.price) for row, lot in SUPPLIES.items()}

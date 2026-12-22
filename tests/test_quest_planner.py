@@ -2282,7 +2282,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         if way.risks and sum(v.tolls.get(r, 0) for r in way.risks) >= way.brings["gold"]:
             continue  # not urgent: its risks are weighed against the gold it brings
         length = p.tree.rest_length(way, v, ask) if way.rests else p.costs.do(way.cost, level)  # a rest's: its own
-        pack = tuple(p.tree.packed(a, min(near, default=0), length, v) for a in way.pack)
+        wait = p.costs.do(way.waits, level) if way.waits else 0  # for its gate, on Sosaria
+        pack = tuple(p.tree.packed(a, min(near, default=0) + wait, length, v) for a in way.pack)
         pack = tuple(p.tree.rested(a, v, ask, way) for a in pack)  # a rest's food: for what it is asked
         short = [a for a in way.needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):
