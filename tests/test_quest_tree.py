@@ -113,7 +113,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("dig_armour", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", FOR_STATS),
-        ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("time_stops", 3), Ask("gold", 2 * BRIBE)))),
+        ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("time_stops", 3), Ask("gold", 2 * BRIBE), TRIP_FOOD))),
         ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
         ("see_lord_british", ((), (Ask("experience"),), ())),
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
@@ -833,7 +833,7 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
     assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt"]
-    trips = ["raid", "raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked"]
+    trips = ["raid", "raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked", "dawn_wizard"]
     assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == trips
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
     hungry = view(food=(150, 150, 150, t.starving - 1))

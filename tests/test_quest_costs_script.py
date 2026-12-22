@@ -246,7 +246,7 @@ def test_the_file_holds_what_the_script_has_by_hand():
     assert data["paper"] == script.PAPER and data["note"] == script.NOTE
     keys = {*script.KEYS, *script.MOONS, *script.costs_towns.LONG_VISITS}
     assert set(data["outcome"]) == keys and set(data["do"]) == keys - set(script.RESTS)
-    assert {k: {row["steps"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}}
+    assert {k: {row["steps"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}, "dawn_gate": {96}}
     for key, bands in data["outcome"].items():
         healed = script.HEALED.get(key, (0,) * 4)
         assert [bands[label]["healed"] for label in script.LABELS] == list(healed), key

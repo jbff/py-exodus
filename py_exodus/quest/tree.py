@@ -88,6 +88,7 @@ class Way:
     yields: tuple[str, ...] = ()  # need ids
     near: int | None = None  # steps; farther than this, the way is closed
     depth: int | None = None  # the levels of a dungeon its visit walks, from the top; none: all of them
+    waits: str | None = None  # key in the cost table: the longest wait at its gate, on Sosaria, to pack food for
     prey: int = 0  # gold: what a hunt's walk up to its prey is worth, for the shots on the way
     buys: str | None = None  # priced by the piece: its name in the cost table
     # What it sells is worth having whatever the bar. A party at the counter

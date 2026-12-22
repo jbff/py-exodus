@@ -82,8 +82,9 @@ from costs_recordings import AMBROSIA, BANDS, LABELS, TOWNS, Outing, Scan, band_
 DISC_KEYS = ("talk", "explore_dungeon", "dawn", "explore")
 #: The moongates' rows, from the moons' rule alone: ``gate``, the turns a
 #: gate stands open, three phases; ``explore_gate``, half a round of the
-#: moons, the wait for a gate to a number not known yet and the step through.
-MOONS = {"gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2}
+#: moons, the wait for a gate to a number not known yet and the step through;
+#: ``dawn_gate``, a whole round, the longest wait for Dawn to appear.
+MOONS = {"gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2, "dawn_gate": CYCLE}
 #: Whose poisoned and died come from discovery games.
 RISKY = ("hunt", "raid", "mark")
 

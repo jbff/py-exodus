@@ -14,7 +14,7 @@ party goes in again for the next prisoner: the five towns that have such
 doors to try, seeds 0-3 each. In the middle 519 keys (Devil Guard), 1,060
 (Death Gulch), 1,080 (Montor West), 1,460 (Yew) and 1,660 (the castle). The
 steps are the 90th percentile, not the median: the food for the trip is
-packed by them, and by the median's the party would starve in the castle.
+packed by them, and by the median's the party would drop under the starving line in the castle.
 
 ``dawn``: the wait for the town to appear, the wizard and the way out, seeds
 0-9 at other moons; the median. What either does to the party is the median.

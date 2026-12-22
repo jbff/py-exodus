@@ -290,14 +290,13 @@ def _judge(memory: dict, sight: Sight, chart: Chart, people: dict[int, Figure]) 
 def _let_out(memory: dict) -> int | None:
     """The prisoner to leave the town for: the one talked to last, who has
     been heard and does not stand still (they are seen on another square
-    than at first); or one given up, as somebody let out stands in the way
-    to them, and would follow the party too."""
-    last, held, given_up = memory.get("last"), memory.get("held", {}), memory.get("passed", ())
+    than at first)."""
+    last, held = memory.get("last"), memory.get("held", {})
     if str(last) in held and memory.get("tries", {}).get(_name(last)):
         _, _, _, first, since, _ = memory["people"][last]
         if since > first:
             return last
-    return next((int(i) for i in held if _name(int(i)) in given_up), None)
+    return None
 
 
 def _leave(memory: dict, loose: int, sight: Sight, chart: Chart, plain: set[Square], judged: _Judged) -> None:

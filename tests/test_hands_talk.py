@@ -194,17 +194,16 @@ def people_changed(monkeypatch, change):
     monkeypatch.setattr(TownScreen, "__init__", init)
 
 
-def test_a_cell_with_a_second_prisoner_is_tried_once_more_and_given_up(assets, monkeypatch):
-    """The first, let out again, stands in its only door and is a wall there:
-    the second is left, and the party goes on without them following it."""
+def test_a_cell_with_a_second_prisoner_is_not_crossed_off(assets, monkeypatch):
+    """No town has one. The first, let out again, stands in its only door and
+    is a wall there."""
     def two(game_map):
         him = next(n for n in game_map.npcs if (n.start_x, n.start_y) == (26, 12))
         game_map.npcs = [him, replace(him, x=25, start_x=25)]
 
     people_changed(monkeypatch, two)
     _, order, end, prisoners, _ = locked_visit(assets, MONTOR_W)
-    assert end == Done() and order.memory["no_more"] and len(prisoners) == 1
-    assert len(order.memory["passed"]) == 1 and order.memory["heard"] == [[28, 12]]
+    assert end == Failed("no headway") and "no_more" not in order.memory and len(prisoners) == 1
 
 
 @pytest.mark.parametrize("seed", (2, 11))
