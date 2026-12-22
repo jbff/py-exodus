@@ -10,12 +10,13 @@ from py_exodus.constants import Profession, Spell, Status
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import chest_gold_spell
+from py_exodus.hands import jobs
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.field_jobs import SPELLS
+from py_exodus.hands.field_jobs import SPELLS, chase
 from py_exodus.hands.field_jobs import hunt as hunting
-from py_exodus.hands.fire import in_reach, toll, under_fire
+from py_exodus.hands.fire import chasers, in_reach, toll, under_fire
 from py_exodus.hands.order import Order, Walk
 from py_exodus.quest.costs import load as load_costs
 from py_exodus.quest.fill import everything
@@ -895,3 +896,55 @@ def test_where_prey_was_seen_is_forgotten_once_seen_empty(play, full):
     monsters(play)  # it went: the square is in sight, and nobody on it
     walk = hunting(order, look(play.sm), full)
     assert isinstance(walk, Walk) and walk.trip.startswith("leg")
+
+
+#: Seed 10 (2026-12-21): walking south down (38, y) on an errand, a dragon
+#: two squares behind and an orc between, the dragon firing most turns; the
+#: party never turned, and died.
+ON_THE_ERRAND, SOUTH = (38, 34), Walk(0, ((38, 50),))
+
+
+def errand(monkeypatch, walk=SOUTH):
+    """An order whose job is a walk: the planner's errand, as the hands get it."""
+    monkeypatch.setitem(jobs.JOBS, "errand", lambda order, sight, chart: walk)
+    return Order("errand", "test", None)
+
+
+@pytest.mark.parametrize("them", [[("dragon", 38, 32)], [("dragon", 38, 32), ("orc", 38, 33)]])
+def test_a_shooter_that_follows_the_party_is_turned_on(play, full, monkeypatch, them):
+    """A shooter that can walk up to the party and has it in reach follows
+    it wherever it goes, firing: it is prey on any walk (the user,
+    2026-12-21). The party turns on it, round the orc's side as any walk
+    goes, and the dragon is fought within a few keys."""
+    at(play, *ON_THE_ERRAND)
+    monsters(play, *them)
+    sight = look(play.sm)
+    assert chasers(sight, full) == {(38, 32)}
+    walk = chase(SOUTH, sight, full)
+    assert isinstance(walk, Walk) and walk.prey == {(38, 32)}
+    run(play, ordered(full, errand(monkeypatch)), upto=6)
+    assert not any(c["name"] == "dragon" for c in play.screen.creatures)
+
+
+def test_a_shooter_that_cannot_walk_up_is_no_prey_of_an_errand(play, full):
+    """A pirate on the water three squares off has the party in reach, but
+    can come no closer: the walk goes on, its reach a cost (fire.py)."""
+    at(play, 39, 40)
+    monsters(play, ("pirate", 42, 40))
+    sight = look(play.sm)
+    assert in_reach(sight, (39, 40), full) and not chasers(sight, full)
+    assert chase(Walk(0, ((38, 50),)), sight, full) is None
+
+
+def test_a_shooter_out_of_reach_is_no_prey_of_an_errand(play, full):
+    at(play, *ON_THE_ERRAND)
+    monsters(play, ("dragon", 33, 28))
+    sight = look(play.sm)
+    assert not chasers(sight, full) and chase(SOUTH, sight, full) is None
+
+
+def test_a_walk_up_to_prey_is_left_as_it_is(play, full):
+    at(play, *ON_THE_ERRAND)
+    monsters(play, ("dragon", 38, 32))
+    hunting_walk = Walk(0, ((40, 40),), prey=frozenset({(40, 41)}))
+    assert chase(hunting_walk, look(play.sm), full) is None
