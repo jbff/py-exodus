@@ -84,8 +84,7 @@ def _to_the_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
         return joining
     blocking = sorted(at for at in sides if taken[at] == WIZARD)
     if beside := next(filter(None, (_direction(sight, at) for at in blocking)), None):
-        if "asked" not in memory:
-            memory["asked"] = True
+        if not memory.get("tries", {}).get("blocking"):
             return _talk(sight, beside, "blocking")
         return attempt(order, Do("a", (("attack:direction", beside),), "attack"))
     goals = set().union(*(_open_beside(sight, chart, at) for at in blocking)) - taken.keys()

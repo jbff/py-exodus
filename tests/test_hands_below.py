@@ -37,6 +37,11 @@ def assets():
 
 @pytest.fixture
 def play(assets):
+    return begun(assets)
+
+
+def begun(assets):
+    """A game on Sosaria where nothing roams or attacks."""
     random.seed(1)
     session = PlaySession(assets).start(party=_build_test_party())
     session.screen.creatures.clear()

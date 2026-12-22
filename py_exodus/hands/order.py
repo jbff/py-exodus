@@ -43,9 +43,11 @@ class Order:
     region: int = 0  # squares across each part of Sosaria that is looked over as one
     taster: int = 0  # percent of their most HP: over it, the fittest tastes a fountain of no known kind
     #: What the Book holds that the jobs read: by Card, each shrine of
-    #: Ambrosia it knows which; the Cards in the order the Time Lord told.
+    #: Ambrosia it knows which; the Cards in the order the Time Lord told; and
+    #: the word to yell past the Great Earth Serpent, empty till it is heard.
     shrines: dict[str, list[int]] = field(default_factory=dict)
     cards: list[str] = field(default_factory=list)
+    word: str = ""
     sites: list[list[int]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:

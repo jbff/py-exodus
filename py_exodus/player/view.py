@@ -15,6 +15,7 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import opener_of, to_a_chest
 from py_exodus.hands.fire import in_reach, toll
 from py_exodus.hands.route import find
+from py_exodus.player.orders import word
 from py_exodus.quest.book import TOWN, Book
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import SIGNALS, TOLLS, Spot, View, no_trips
@@ -58,7 +59,7 @@ def view(
     town = book is not None and Spot(sight.map_id, sight.x, sight.y) in book.spots(TOWN)
     chest, in_reach_, shut_in, dark, at_gate, on_isle, moongate = SIGNALS
     news = chart is not None and book is not None and gates.in_sight(
-        sight, chart, gates.sites(book, SOSARIA), sea.ships(book, SOSARIA)
+        sight, chart, gates.sites(book, SOSARIA), sea.ships(book, SOSARIA), word(book)
     )
     said = {on_isle: isle, moongate: news, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town,
             shut_in: chart is not None and _shut_in(sight, chart)}  # fmt: skip

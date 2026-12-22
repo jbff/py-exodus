@@ -35,7 +35,7 @@ from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Order
 from py_exodus.quest import clues, fill
-from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, TOWN, UNSEEN, UNSEEN_SEA, UNSTEPPED, Book
+from py_exodus.quest.book import SPOT_KINDS, TOWN, UNSEEN, UNSEEN_SEA, UNSTEPPED, Book
 from py_exodus.quest.tree import Tree
 from py_exodus.quest.view import AMBROSIA, Spot
 from py_exodus.world.map import DungeonTile
@@ -50,6 +50,7 @@ _BESIDE_LB = ((0, 1), (0, -1), (1, 0), (-1, 0))
 #: Pubs and oracles all sell the same lines.
 _SAME_LINES = ("pub", "oracle")
 _SHRINES = tuple(k for k in SPOT_KINDS if k.startswith("shrine:"))
+_DIGS = tuple(k for k in SPOT_KINDS if k.startswith("dig:"))
 #: Dawn from the castle, as the jester's line says it: read from the line.
 _DAWN_LINE = next(frag for frag, facts in clues.CLUES if "dawn_where" in facts)
 _WEST, _SOUTH = map(int, re.search(r"WEST-(\d+), SOUTH-(\d+)", _DAWN_LINE).groups())
@@ -173,7 +174,7 @@ class Pen:
         """Once "dig on isles" is heard, and while a dig site is still to
         find: each square of a land seen whole that holds no place."""
         book = self._book
-        if not book.knows("dig_isles") or all(book.spots(k) or book.crossed(k) for k in DIG_SITES):
+        if not book.knows("dig_isles") or all(book.spots(k) or book.crossed(k) for k in _DIGS):
             return
         groups: dict[Square, list[Square]] = {}
         for at, one in sea.lands(self._chart, SOSARIA).items():

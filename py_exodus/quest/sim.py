@@ -16,7 +16,8 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
   lost again (in 48 real games the whirlpool took 10 frigates of 122);
 * an isle where one digs is known at sight for the Exotic it holds;
 * the powders packed for Dawn's guards are used up at every visit, and no
-  guard is bribed;
+  guard is bribed; the wizard in the way there is always got to and heard,
+  whatever comes of the fight and of the one behind him;
 * each risky outing leaves the magic, once, at any figure from none to what it
   was;
 * a bad hurt leaves a member between 2 and 25 in 100 of the HP, and alive;
@@ -183,7 +184,7 @@ def told() -> set[str]:
 
 
 #: What the hands hear in Dawn: the wizard in the way, and the one behind him.
-DAWN_LINES = BLOCKING, WIZARD = ("<DIG> CAREFULLY", "<DIG> ON ISLES")
+DAWN_LINES = BLOCKING, WIZARD = ("<DIG> CAREFULLY", Book.ISLES_SAID)
 TIME_LORD = "WAY IS LOVE, SOL, MOONS & DEATH"
 
 
@@ -1165,8 +1166,9 @@ class Game:
 
     def _dawn_wizard(self, e: Errand) -> Iterator[int]:
         """The wizard in the way is heard, then fought, and the powders go
-        against the guards after it. Once the one behind him has told his
-        line there is nothing more to come for."""
+        against the guards after it: hearing him never fails here, only what
+        comes after. Once the one behind him has told his line there is
+        nothing more to come for."""
         self._go_in()
         yield from self._work("dawn")
         self._learn(facts_in(BLOCKING))

@@ -59,21 +59,22 @@ class Ways:
     With ``ships``, the squares where a ship lies, the party may change its
     craft on the way: go aboard on one of them, and leave the ship on any
     water. A ship sails round the others, and the squares near a whirlpool
-    are ``dear`` to it. With the Mark of the Snake it passes the Great Earth
-    Serpent: from the square beside it the next is the one a yell carries it
-    to. Without, it keeps to the craft it is in.
+    are ``dear`` to it. It passes the Great Earth Serpent where the party may
+    yell (``yells``, with the ``word`` it has heard): from the square beside it
+    the next is the one a yell carries it to. Without ``ships`` it keeps to
+    the craft it is in.
     """
 
     def __init__(
         self, chart: Chart, map_id: int, start: Square, *, craft: str = "foot", blocked: Set[Square] = frozenset(),
         wary: Set[Square] = frozenset(), fire: Set[Square] = frozenset(), dear: Set[Square] = frozenset(),
-        ships: Set[Square] | None = None, keys: int = 0, marks: Set[str] = frozenset(),
+        ships: Set[Square] | None = None, keys: int = 0, marks: Set[str] = frozenset(), word: str = "",
     ) -> None:  # fmt: skip
         self._chart, self._map_id, self._keys = chart, map_id, keys
         self._blocked, self._changes, self._terms = blocked, ships is not None, (wary, fire, dear, ships or frozenset())
         crafts = Transport if self._changes else (Transport(craft),)
         self._grounds = {c: _ground(chart, map_id, c, marks) for c in crafts}
-        self._yells = chart.yells(map_id) if self._changes and "snake" in marks else {}
+        self._yells = yells(chart, map_id, marks, word) if self._changes else {}
         self._start = (*chart.on_map(map_id, *start), Transport(craft))
         self._came: dict[_Node, _Node] = {}
         self._best = {self._start: 0}
@@ -117,6 +118,12 @@ class Ways:
             if square in ends:
                 return steps, at
         return None
+
+
+def yells(chart: Chart, map_id: int, marks: Set[str], word: str) -> dict[Square, Square]:
+    """By each square where this party may yell, where that carries it: only
+    with the Mark of the Snake (Sight.marks) and the ``word``, once heard."""
+    return chart.yells(map_id) if word and "snake" in marks else {}
 
 
 def find(chart: Chart, map_id: int, start: Square, goals: Iterable[Square], **terms: Any) -> Route | None:

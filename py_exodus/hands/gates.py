@@ -202,13 +202,16 @@ def beside(chart: Chart, site: Square) -> frozenset[Square]:
     return frozenset(at for at in around if chart.open_to(SOSARIA, *at, Transport.FOOT))
 
 
-def in_sight(sight: Sight, chart: Chart, table: Sites, ships: Set[Square] = frozenset()) -> frozenset[tuple[int, int]]:
+def in_sight(
+    sight: Sight, chart: Chart, table: Sites, ships: Set[Square] = frozenset(), word: str = ""
+) -> frozenset[tuple[int, int]]:
     """``news`` of the gate that stands open in sight, while it stands open,
-    for a party that goes there by land or with one of ``ships``."""
+    for a party that goes there by land or with one of ``ships`` (and the
+    ``word`` it may have heard)."""
     site, here = opened(sight), (sight.x, sight.y)
     if site is None:
         return frozenset()
-    way = _HERE if site == here else way_over(sight, chart, here, beside(chart, site), ships=ships)
+    way = _HERE if site == here else way_over(sight, chart, here, beside(chart, site), ships=ships, word=word)
     if way is None:
         return frozenset()
     trammel, _ = sight.moons
@@ -295,19 +298,22 @@ def way(
 def way_over(
     sight: Sight, chart: Chart, start: Square, goals: Set[Square], fire: frozenset[Square] = frozenset(),
     ships: Set[Square] = frozenset(), sites: Sites = MappingProxyType({}), begun: Begun | None = None,
+    word: str = "",
 ) -> Route | None:  # fmt: skip
     """The way over Sosaria from ``start`` to one of ``goals``, as the hands
     would go (``way``): by land if there is any way by land, else with one
     of ``ships`` or by the gates of ``sites``. ``fire``: ``under_fire(sight,
     chart)``, worked out once for all the walks from where the party stands;
-    ``begun``: the ways looked for on those walks, for the next to go on with."""
+    ``begun``: the ways looked for on those walks, for the next to go on with.
+    ``word``: what is yelled past the serpent, once heard (route.yells)."""
     ships, begun = frozenset(ships), {} if begun is None else begun
 
     def look(start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None) -> Route | None:
         if ships is None and start in on and on[start] not in map(on.get, goals):
             return None  # known without walking all over that land
         if (start, off, ships) not in begun:
-            terms = {"craft": sight.craft, "blocked": off, "fire": fire, "ships": ships, "marks": sight.marks}
+            terms = {"craft": sight.craft, "blocked": off, "fire": fire, "ships": ships, "marks": sight.marks,
+                     "word": word}  # fmt: skip
             begun[start, off, ships] = Ways(chart, SOSARIA, start, **terms)
         return begun[start, off, ships].to(goals)
 

@@ -17,7 +17,9 @@ from py_exodus.hands.go import KEYS, NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
+from py_exodus.player.trips import NO_WAY, Trips
 from py_exodus.quest import clues
+from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.world.dungeon import DOORWAY_TILES, FOUNTAIN_TILES, ROD_HURT, SAYS, drawn_as
@@ -29,7 +31,7 @@ from tests.test_hands_below import Dice, play, spoken, stand  # noqa: F401 (play
 from tests.test_hands_eyes import DARDIN, PERINIAN, TIME, beside, light
 from tests.test_hands_lord_british import run
 
-FIRE = MAP_NAME_TO_ID["FIRE"]
+FIRE, SNAKE = MAP_NAME_TO_ID["FIRE"], MAP_NAME_TO_ID["SNAKE"]
 DOOR = PERINIAN_DOOR  # Perinian's, on Sosaria
 ROD = PERINIAN_ROD  # a rod of Kings on level 1
 HEALS = PERINIAN_FOUNTAIN  # the healing fountain, on level 2
@@ -278,17 +280,21 @@ def test_raid_cut_short_starts_fresh_at_the_door(play, chart):
 
 
 def with_light(play, hands, order, before, limit=3000):
-    """As the planner will have it: in the dark, a torch first; then the order again."""
+    """As the planner will have it: in the dark, but on a strange wind, a torch
+    first; then the order again."""
     hands.give(order)
     now, keys = order, []
     for n in range(50 * limit):
         before(n)
-        s = look(play.sm)
-        if now is order and s.place == "dungeon" and not s.lit and s.waiting == "command":
+        s = hands.look(play.sm)
+        if s.place == "dungeon":
+            hands.note(s)  # as the player does, before the planner is asked
+        windy = s.place == "dungeon" and hands._chart.levels.windy(s.map_id, s.level, s.x, s.y)
+        if now is order and s.place == "dungeon" and not (s.lit or windy) and s.waiting == "command":
             play.party.members[0].torches += 1
             now = Order("ignite", "", None)
             hands.give(now)
-        answer = hands.step(play.sm)
+        answer = hands.step(play.sm, s)
         if isinstance(answer, (Done, Failed)):
             if now is order:
                 return answer, keys
@@ -606,6 +612,60 @@ def test_a_dungeon_with_nothing_left_to_see_has_no_more(play, assets, chart):
     order = explore(blank)
     run(play, given(blank, order), quiet(play), upto=30)
     assert "no_more" not in order.memory
+
+
+def explored(play, chart, dungeon, depth, gems):
+    """One whole visit to ``dungeon`` from its door, by the job itself, and its
+    order at the end: lit as the planner has it, with ``gems`` in one purse,
+    and the party kept in health and out of fights."""
+    order, calm = explore(chart, depth, dungeon), quiet(play)
+    x, y = order.spot.x, order.spot.y
+    play.party.x, play.party.y = next(
+        (x + dx, y + dy) for dx, dy in KEYS if chart.open_to(SOSARIA, x + dx, y + dy, Transport.FOOT)
+    )
+    for i, member in enumerate(play.party.members):
+        member.gems = 0 if i else gems
+
+    def before(n):
+        calm(n)
+        for member in play.party.members:
+            member.max_hp = member.hp = 2000
+            member.food, member.status = 500, Status.GOOD
+
+    end, _ = with_light(play, Hands(chart), order, before, limit=12000)
+    assert end == Done() and look(play.sm).place == "surface"
+    return order
+
+
+@pytest.mark.parametrize("dungeon", [TIME, SNAKE])
+def test_a_visit_without_gems_leaves_the_dungeon_to_another(play, assets, dungeon):
+    """Behind the walls it saw there may be secret doors, which only a gem
+    tells: the dungeon still has more, and is a way to learn. A visit with
+    a gem for each level then finds more, and every plan."""
+    chart = unmapped(assets)
+    assert "no_more" not in explored(play, chart, dungeon, 8, 0).memory
+    trips, sight, door = Trips(chart, load()), look(play.sm), Spot(SOSARIA, *chart.ways_in(dungeon)[0])
+    assert trips.unmapped(sight, door, None) == 8 and trips.toll(sight, "explore_depths", door) < NO_WAY
+    before = len(list(chart.levels.found()))
+    explored(play, chart, dungeon, 8, 8)
+    assert len(list(chart.levels.found())) > before
+    assert Trips(chart, load()).unmapped(look(play.sm), door, None) == 0
+
+
+def test_a_level_seen_without_a_gem_is_gone_to_again_with_one(assets):
+    """All that a walk shows of levels 1 and 2 is known, and the plan of
+    neither: the visit goes where a gem would show it. Once both plans are
+    known, there is nothing left; and a level below its depth is no matter."""
+    goals = VISITS["explore_dungeon"]
+    dmap = MapLoader(assets).load_map(PERINIAN)
+    tiles = [[PERINIAN, z, x, y, dmap.get_tile(x, y, z).name] for z in range(2) for y in range(16) for x in range(16)]
+    said = [[PERINIAN, z, x, y, [""]] for _, z, x, y, name in tiles if name == "TIME_LORD"]
+    known = {"tiles": tiles, "plans": [], "words": said}
+    levels = Levels.from_dict(known, assets)
+    left = set(goals(levels, PERINIAN, 2))
+    assert ENTRY[:3] in left and {z for _, _, z in left} == {0, 1}
+    planned = Levels.from_dict({**known, "plans": [[PERINIAN, 0], [PERINIAN, 1]]}, assets)
+    assert not set(goals(planned, PERINIAN, 2))
 
 
 def test_the_time_lord_is_heard_by_standing_before_him(play, assets):

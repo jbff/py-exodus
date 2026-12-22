@@ -1,9 +1,9 @@
 """Knowledge closes on the quest tree (the clue survey's 10.10): a party that
 knows nothing can come to know all the quest asks for, by the ways to learn
-that the tree opens to it, in some order. Nothing here is played: the tree,
-the Book, the pen and the map in the head are the real ones, and only the
-walking is on paper. What a way teaches is what its job comes to: whoever it
-talks to, by the game's own maps, says their own line."""
+that the tree opens to it, in some order. The tree, the Book, the pen and the
+map in the head are the real ones. Only the dungeons are played, by the job
+itself; elsewhere the walking is on paper, and what a way teaches is what its
+job comes to: whoever it talks to, by the game's own maps, says their own line."""
 import ast
 from collections import defaultdict
 from functools import cache, cached_property
@@ -13,10 +13,11 @@ from pathlib import Path
 import pytest
 
 import py_exodus.hands
+import py_exodus.player
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.constants import MARK_LEVEL, SIZE, SOSARIA, Transport
 from py_exodus.entities.party import Party
-from py_exodus.hands import below, gates, talk_jobs
+from py_exodus.hands import gates, talk_jobs
 from py_exodus.hands.chart import AROUND, BESIDE, Chart
 from py_exodus.hands.eyes import MONSTERS, Figure, Sight
 from py_exodus.hands.order import Order
@@ -30,18 +31,19 @@ from py_exodus.quest.tree import Ask, Way
 from py_exodus.quest.view import AMBROSIA, Spot
 from py_exodus.screens.town import _LB_REFUSALS
 from py_exodus.special_commands import VISION
-from py_exodus.world.dungeon import TIME_LORD_VISION
 from py_exodus.world.field_of_view import compute_fov
 from py_exodus.world.grounds import WHIRLPOOL_LOOP
 from py_exodus.world.loader import load_map
-from py_exodus.world.map import DungeonTile
-from tests.quest_helpers import ENTRY
+from tests.test_hands_below import begun
+from tests.test_hands_dungeon import explored, unmapped
 from tests.test_hands_go import assets  # noqa: F401 (a fixture)
 
 
 BEGINS = (Party().x, Party().y)
 #: The tables of the game that would tell the hands what only looking may.
-TABLES = {"CARD_SQUARES", "CARD_PANELS", "PRAY_SQUARE", "DIGS"}
+#: ``DIG_SITES`` is the Book's name for the squares of ``DIGS``; and a star
+#: would bring in any of them unnamed.
+TABLES = {"CARD_SQUARES", "CARD_PANELS", "PRAY_SQUARE", "DIGS", "DIG_SITES", "*"}
 
 
 @cache
@@ -61,6 +63,7 @@ class Learner:
         self.told: dict[str, set[int]] = defaultdict(set)  # each fact, and the maps it was told on
         self.met: set[str] = set()  # the needs it can meet
         self.landed = {BEGINS}  # a square of each land of Sosaria it has been on
+        self.visits: dict[tuple[int, int], tuple] = {}  # by dungeon and depth, what the job came to
 
     def learn_all(self) -> None:
         """From the first look on: the party begins beside two towns."""
@@ -214,21 +217,24 @@ class Learner:
         self.look(spot.map_id, said=(VISION,))
 
     def _explore_dungeon(self, way: Way, spot: Spot) -> None:
-        """Every square with a way from the door, within the visit's levels:
-        what is written there is read, and a rod or a fountain tried."""
-        dungeon, order = self.full.leads_to(spot.x, spot.y), Order(way.does, LEARN.need, spot, shop=way.spot, memory={"no_more": True})
-        texts, depth = load_map(dungeon, self.assets).level_texts, way.depth or Order.depth
-        for x, y, z in {at[:3] for _, at, _ in below.spread(self.full.levels, dungeon, ENTRY, (), depth)}:
-            tile = self.full.levels.tile(dungeon, z, x, y)
-            self.chart.levels._learn((dungeon, z, x, y), tile)
-            said = {DungeonTile.MISTY_WRITINGS: texts[z], DungeonTile.TIME_LORD: TIME_LORD_VISION}.get(tile)
-            if said:
-                self.look(dungeon, place="other", said=(said,))
-        self.look(SOSARIA, order, place="other")
+        """The job itself, played once in the real dungeon by a party new to
+        it, with the gem for each level that the way packs: what it found and
+        heard there, and whether it says there is no more."""
+        dungeon, depth = self.full.leads_to(spot.x, spot.y), way.depth or Order.depth
+        if (dungeon, depth) not in self.visits:
+            chart = unmapped(self.assets)
+            self.visits[dungeon, depth] = chart.levels, explored(begun(self.assets), chart, dungeon, depth, depth).memory
+        levels, memory = self.visits[dungeon, depth]
+        for place, tile in levels.found():
+            self.chart.levels._learn(place, tile)
+        for said in levels.words.values():
+            self.look(dungeon, place="other", said=said)
+        self.look(SOSARIA, Order(way.does, LEARN.need, spot, shop=way.spot, memory=memory), place="other")
 
     def _dawn_wizard(self, way: Way, spot: Spot) -> None:
         """One of those who wall the wizard in says his line before he is
-        beaten, whichever teaches less; then the one behind (hands/dawn_jobs.py)."""
+        beaten, whichever teaches less; then the one behind (hands/dawn_jobs.py).
+        Both are taken to be got to: neither talk fails here."""
         dawn = self.full.leads_to(spot.x, spot.y)
         people = load_map(dawn, self.assets).npcs
         behind = next(n for n in people if n.conversation == self.book.ISLES_SAID)
@@ -286,11 +292,17 @@ def _names(source: str) -> set[str]:
     return imported | {n.attr for n in nodes if isinstance(n, ast.Attribute)}
 
 
-@pytest.mark.parametrize("path", sorted(Path(py_exodus.hands.__file__).parent.glob("*.py")), ids=lambda p: p.name)
-def test_the_hands_read_no_table_discovery_may_not(path):
+_MODULES = [p for package in (py_exodus.hands, py_exodus.player) for p in sorted(Path(package.__file__).parent.glob("*.py"))]
+
+
+@pytest.mark.parametrize("path", _MODULES, ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_the_hands_and_the_player_read_no_table_discovery_may_not(path):
     assert not _names(path.read_text(encoding="utf-8")) & TABLES
 
 
-@pytest.mark.parametrize("line", ["from py_exodus.special_commands import DIGS", "special_commands.CARD_SQUARES[0]"])
+@pytest.mark.parametrize("line", [
+    "from py_exodus.special_commands import DIGS", "special_commands.CARD_SQUARES[0]",
+    "from py_exodus.special_commands import *", "from py_exodus.quest.book import DIG_SITES as sites",
+])  # fmt: skip
 def test_the_check_sees_a_table_however_it_is_read(line):
     assert _names(line) & TABLES

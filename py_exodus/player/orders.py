@@ -3,6 +3,7 @@ are closed to the planner for now."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -23,18 +24,26 @@ CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys(
 # wait and fight have none, so they are closed.
 
 
-#: The Time Lord's line, as the clue table has it.
+#: The Time Lord's line, as the clue table has it; and the word to yell, from
+#: the line heard in the Circle of Light.
 _CARD_ORDER = next(frag for frag, facts in clues.CLUES if "card_order" in facts)
+_WORD = re.search(r"'(\w+)'", next(frag for frag, facts in clues.CLUES if "evocare" in facts))[1].lower()
+
+
+def word(book: Book) -> str:
+    """What the party yells past the Great Earth Serpent; empty: it has not heard it."""
+    return _WORD if book.knows("evocare") else ""
 
 
 def from_the_book(book: Book) -> dict[str, Any]:
-    """What the jobs read of the Book, for an order (``Order.shrines`` and
-    ``cards``): each shrine of Ambrosia known which, by its Card; the Cards
-    in the order the Time Lord's line names them, once it is heard."""
+    """What the jobs read of the Book, for an order (``Order.shrines``,
+    ``cards`` and ``word``): each shrine of Ambrosia known which, by its Card;
+    the Cards in the order the Time Lord's line names them, once it is heard;
+    and the word to yell."""
     line = book.heard.get("card_order", (_CARD_ORDER,))[0].upper() if book.knows("card_order") else ""
     told = sorted((c for c in CARD_SLOTS if c.upper() in line), key=lambda c: line.index(c.upper()))
     shrines = {card: [s.x, s.y] for card in CARD_SLOTS for s in book.spots(f"shrine:{card}")[:1]}
-    return {"shrines": shrines, "cards": told}
+    return {"shrines": shrines, "cards": told, "word": word(book)}
 
 
 def order_for(errand: Errand, way: Way, tree: Tree, book: Book | None = None) -> Order:
