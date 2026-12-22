@@ -33,7 +33,8 @@ Goal is the planner's sentence; the terminal has a line an errand (the turn it
 began, why, where, how it ended, and the levels and gold after it), and at
 the end the party's state.
 
-``--headless`` prints a line a game, then the totals. A seed plays the same
+``--headless`` prints a line a game, then the totals, with the torches and
+the dark turns of the visits to dungeons, by the errand they were made on. A seed plays the same
 game in the window and without it. Nothing is saved. Esc closes the window;
 after the last game any key does.
 """
@@ -91,7 +92,7 @@ from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
 from py_exodus.world.shrine import POINT  # noqa: E402
 
-from ap2_records import Deaths, Outings, Visits  # noqa: E402
+from ap2_records import Deaths, Outings, Visits, light  # noqa: E402
 
 FRAME = 1 / 60
 TURNS = 40_000  # a game's most, but for one played to the win
@@ -312,6 +313,7 @@ def totals(games: list[Game]) -> str:
     out.append(f"failed: {sum(failed.values()):,} ({_share(sum(failed.values()), len(choices))}); "
                f"dropped by the planner: {dropped:,} ({_share(dropped, len(choices))})")
     out += [f"  {_share(n, len(choices)):>6} {why} ({n:,})" for why, n in failed.most_common()]
+    out += ["light on the visits to dungeons:", *(f"  {way}" for way in light([v for g in games for v in g.visits]))]
     out.append(f"{sum(g.keys for g in games):,} keys in {sum(g.secs for g in games):.0f} s")
     return "\n".join(out)
 

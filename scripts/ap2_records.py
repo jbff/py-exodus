@@ -169,19 +169,36 @@ class Visits:
     table counts a raid and a Mark trip (scripts/quest_costs.py): the way
     of the errand the party went in on (its own, not one waiting under
     it), the keys pressed inside, and what the visit did to the party. One
-    the game ends in is kept too."""
+    the game ends in is kept too. And its light: the torches it went in with
+    and those left; its turns, and the dark ones (the game's IT'S DARK!),
+    those with no torch left by themselves; and the turn of the visit by
+    which the last torch was lit or lost (None: some were left)."""
 
     def __init__(self, party: Any, player: Any) -> None:
         self.party, self.player, self.done = party, player, []
         self._in: tuple[dict, int, dict] | None = None  # the visit, the keys as it began, the party then
+        self._turn = 0  # the party's, at the last look inside
 
     def look(self, sm: Any, keys: int) -> None:
         inside = next((s for s in sm.screen_stack if isinstance(s, DungeonScreen)), None)
         if inside is not None and self._in is None:
             errands = self.player.planner.errands
-            self._in = {"map": inside.map_id, "way": errands[-1].way if errands else None}, keys, _party(self.party)
+            light = {"torches": self.party.torches, "dark": 0, "dark_none": 0, "none_at": None}
+            self._in = {"map": inside.map_id, "way": errands[-1].way if errands else None, **light}, keys, _party(self.party)
+            self._turn = self.party.moves
+        if inside is not None:
+            self._light(inside.state.is_torch_on)
         elif inside is None and self._in is not None:
             self.over(keys)
+
+    def _light(self, lit: bool) -> None:
+        visit, _, began = self._in
+        turns, self._turn = self.party.moves - self._turn, self.party.moves
+        none = not self.party.torches
+        if none and visit["none_at"] is None:
+            visit["none_at"] = self.party.moves - began["turn"]
+        visit["dark"] += turns * (not lit)
+        visit["dark_none"] += turns * (not lit and none)
 
     def over(self, keys: int) -> None:
         if self._in is None:
@@ -190,7 +207,8 @@ class Visits:
         e, self._in = _party(self.party), None
         alive = s["alive"]
         self.done.append({
-            **visit, "level": s["level"], "keys": keys - began, "gold": e["gold"] - s["gold"],
+            **visit, "torches_left": self.party.torches, "turns": e["turn"] - s["turn"],
+            "level": s["level"], "keys": keys - began, "gold": e["gold"] - s["gold"],
             "food": e["food"] - s["food"], "hp": sum(e["hp"]) - sum(s["hp"]),
             "exp": sum(b - a for a, b, live in zip(s["exp"], e["exp"], alive) if live) / max(1, sum(alive)),
             "poisoned": int(any(b and not a for a, b in zip(s["poisoned"], e["poisoned"]))),
@@ -219,3 +237,18 @@ def _in_reach(c: dict, party: Any) -> bool:
     overworld's ``_lw_monster_shoot``)."""
     dx, dy = abs(party.x - c["x"]), abs(party.y - c["y"])
     return max(dx, dy) <= SHOT_RANGE and (dx == 0 or dy == 0 or dx == dy)
+
+
+def light(visits: list[dict]) -> list[str]:
+    """By the way they were made on, how far the torches of ``visits`` went."""
+    out = []
+    for way in sorted({str(v["way"]) for v in visits}):
+        of = [v for v in visits if str(v["way"]) == way]
+        burnt = [v["torches"] - v["torches_left"] for v in of]
+        turns, dark, none = (sum(v[k] for v in of) for k in ("turns", "dark", "dark_none"))
+        n = len(of)
+        out.append(
+            f"{way}: {n} visits, {sum(v['dark_none'] > 0 for v in of)} out of torches; "
+            f"torches in {sum(v['torches'] for v in of) / n:.1f}, burnt {sum(burnt) / n:.1f} (most {max(burnt)}); "
+            f"turns {turns / n:.0f}, dark {dark / n:.1f} ({100 * dark / max(1, turns):.0f}%), {none / n:.1f} of them with no torch")
+    return out
