@@ -5,6 +5,8 @@
     uv run python scripts/watch_sea.py --headless
     uv run python scripts/watch_sea.py --voyages 0-19 --headless
     uv run python scripts/watch_sea.py --gates 0-23 --headless
+    python scripts/watch_sea.py --whirlpool 0-9 --blank --headless
+    python scripts/watch_sea.py --digs 0-9 --blank --headless --workers 2
 
 A party by Britain's bay with one errand: be on a square of Sosaria. A
 frigate lies in the bay. Each trial is a row of ``TRIALS``: where the
@@ -16,6 +18,14 @@ what a row says; no monster comes but those a row puts there.
 seed each, with the game's own monsters, wind and whirlpool, and measures
 it. ``--gates`` does the same with no ship, to the door of the Dungeon of
 the Snake and home by moongate, a phase of the moons each (and the seed).
+``--whirlpool`` sails from the bay until the whirlpool has taken the ship
+(hands/sea_jobs.to_the_whirlpool), a seed each. ``--digs`` plays the whole
+player, from where a new game starts, a frigate in the bay and the three
+clues of the digs heard, until everyone has both Exotics (or ``DIG_TURNS``),
+a seed each. ``--blank`` starts each from an empty map: the whirlpool's
+search from a map that holds only what one voyage to Fawn and home showed,
+and the digs in discovery (a Book of the clues and the hunting grounds), so
+the isles are looked for and dug.
 Nothing is saved. ``--headless`` plays without the window; Esc closes it.
 """
 from __future__ import annotations
@@ -37,8 +47,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import watch_hands  # noqa: E402, I001
 import pygame  # noqa: E402
 
+import functools  # noqa: E402
+import multiprocessing  # noqa: E402
+
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager  # noqa: E402
-from py_exodus.constants import MARK_LEVEL, SOSARIA, START, Direction, Transport  # noqa: E402
+from py_exodus.constants import MARK_LEVEL, SOSARIA, START, ArmorType, Direction, Transport, WeaponType  # noqa: E402
 from py_exodus.entities.character import max_hp_at  # noqa: E402
 from py_exodus.hands import go  # noqa: E402
 from py_exodus.hands.answers import Done, Failed, Press  # noqa: E402
@@ -47,6 +60,9 @@ from py_exodus.hands.eyes import Sight, look  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
 from py_exodus.hands.jobs import JOBS  # noqa: E402
 from py_exodus.hands.order import Next, Order, Walk  # noqa: E402
+from py_exodus.hands.sea_jobs import to_the_whirlpool  # noqa: E402
+from py_exodus.player.player import Player  # noqa: E402
+from py_exodus.quest import tree  # noqa: E402
 from py_exodus.quest.book import Book  # noqa: E402
 from py_exodus.quest.fill import everything  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
@@ -55,6 +71,10 @@ from py_exodus.special_commands import DIGS  # noqa: E402
 TO = "to"  # the job of the day: be on the order's spot
 BAY = (45, 17)  # where the frigate lies, a step from the mainland
 FAR = (5, 60)  # the sea in the southwest, away from where the day sails
+WHIRL = "to_the_whirlpool"  # the job, by the name the tree will give it
+DIG_TURNS = 30_000  # the most a game of --digs plays
+#: The Exotics, as a member has them: in use, and the pack.
+EXOTICS = (("weapon", "weapons", WeaponType.EXOTIC), ("armor", "armors", ArmorType.EXOTIC))
 
 
 def _to(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -116,16 +136,20 @@ class Game:
         self.keys: list[str] = []
         self.squares: list[Square] = []
         self.fights = 0
+        self.noted: Chart | None = None  # a map besides the hands' that learns every look on Sosaria
 
     def ship(self, at: Square) -> None:
         self.party.dynamic_objects.append({"tile": "frigate", "x": at[0], "y": at[1]})
 
-    def run(self, goal: Square, before: Callable[[], None] = lambda: None) -> Done | Failed:
-        """The order, to its end. ``before`` is called when a key is due."""
-        self.hands.give(Order(TO, "", Spot(SOSARIA, *goal)))
+    def run(self, goal: Square | None, before: Callable[[], None] = lambda: None, order: Order | None = None) -> Done | Failed:
+        """The order (with none, to be on ``goal``), to its end. ``before``
+        is called when a key is due."""
+        self.hands.give(order or Order(TO, "", Spot(SOSARIA, *goal)))
         first, due = len(self.keys), True
         while len(self.keys) - first < watch_hands.MAX_KEYS:
             sight = look(self.sm)
+            if self.noted is not None and sight.place == "surface":
+                self.noted.note(sight)
             if due and sight.waiting == "command" and sight.place == "surface":
                 due = False
                 self.squares.append((sight.x, sight.y))
@@ -216,12 +240,79 @@ def by_gate(phase: int, assets: AssetManager, shown: watch_hands.Shown) -> tuple
     return line, row if all(end == Done() for end in ends) else None
 
 
+def whirlpool(seed: int, blank: bool, assets: AssetManager, shown: watch_hands.Shown) -> tuple[str, bool]:
+    """From the bay, with the game's own whirlpool and monsters, until it
+    has taken the ship. ``blank``: from a map that holds what one voyage to
+    Fawn and home showed, made first."""
+    game = Game(seed, assets, shown)
+    game.ship(BAY)
+    game.book.note_ships(SOSARIA, (), {BAY})
+    voyage = ""
+    if blank:
+        game.noted = Chart.blank(assets)
+        ends = [game.run(goal) for goal in trials(Chart.full(assets))[0].goals]
+        game.hands, game.noted = Hands(game.noted, game.book), None
+        voyage = f"after a voyage ({'; '.join(map(said, ends))}, {len(game.keys)} keys), "
+    first = len(game.keys)
+    end = game.run(None, order=Order(WHIRL, "afloat", None))
+    keys = game.keys[first:]
+    there = str(game.sm.current_screen.map_id) == str(MAP_NAME_TO_ID["AMBROSIA"])
+    return (f"seed {seed:>3}: {voyage}{said(end)}{', on Ambrosia' if there else ''}, {len(keys)} keys,"
+            f" {keys.count('space')} waits, {game.fights} fights"), end == Done() and there
+
+
+def _held(party) -> bool:
+    """Every living member has both Exotics, in use or in the pack."""
+    living = [m.character for m in party.members if not m.is_disabled()]
+    return bool(living) and all(getattr(c, used) == kind or getattr(c, pack).get(kind, 0) for c in living for used, pack, kind in EXOTICS)
+
+
+def digs(seed: int, blank: bool, assets: AssetManager, shown: watch_hands.Shown) -> tuple[str, bool]:
+    """The whole player, from where a new game starts, at the Mark of Kings'
+    level, a frigate in the bay and the dig clues heard, until everyone has
+    both Exotics. ``blank``: discovery."""
+    from watch_ap2 import FRAME
+    from watch_explore import party_at
+
+    sm, party = party_at(seed, MARK_LEVEL, assets, ship=True)
+    player = Player.new(assets, discovery=blank)
+    for fact in tree.load().ways["dig_isle"].knows:
+        player.book.learn(fact)
+    began, end = time.monotonic(), f"{DIG_TURNS:,} turns"
+    while party.moves < DIG_TURNS:
+        answer = player.step(sm)
+        sm.update(FRAME)
+        shown(sm, isinstance(answer, Press))
+        if _held(party):
+            end = "both dug"
+            break
+        if answer == Failed("over") or not any(not m.is_disabled() for m in party.members):
+            end = "dead"
+            break
+    kinds = ("dig_weapon", "dig_armour", "dig_isle", "explore_sea", "explore")
+    done = {k: [c.result for c in player.choices if c.way == k] for k in kinds}
+    tally = "; ".join(f"{k} {len(r)} ({sum(x == 'done' for x in r)} done)" for k, r in done.items() if r)
+    sites = ", ".join(f"{k} {s.x},{s.y}" for k in ("dig:weapon", "dig:armour") for s in player.book.spots(k))
+    return (f"seed {seed:>3}: {end}, turn {party.moves:,}, {time.monotonic() - began:.0f} s; {tally};"
+            f" sites in the Book: {sites or 'none'}"), end == "both dug"
+
+
+def _headless_digs(seed: int, blank: bool) -> tuple[str, bool]:
+    from watch_ap2 import load_assets
+
+    return digs(seed, blank, load_assets(), lambda sm, pressed: None)
+
+
 def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--trial", type=watch_hands._seeds, default=range(1, 16), help="7, or 1-6 (all 15)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--voyages", type=watch_hands._seeds, metavar="SEEDS", help="instead: to Fawn and home, 0-19, measured")
     ap.add_argument("--gates", type=watch_hands._seeds, metavar="PHASES", help="instead: to the Snake and home by moongate, 0-23")
+    ap.add_argument("--whirlpool", type=watch_hands._seeds, metavar="SEEDS", help="instead: from the bay into the whirlpool")
+    ap.add_argument("--digs", type=watch_hands._seeds, metavar="SEEDS", help="instead: the whole player, until both Exotics are dug")
+    ap.add_argument("--blank", action="store_true", help="--whirlpool and --digs: from an empty map")
+    ap.add_argument("--workers", type=int, default=1, help="--digs: games at once, headless (1)")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--delay", type=float, default=0.08, help="seconds between keys in the window")
     return ap.parse_args(given)
@@ -237,6 +328,24 @@ def main() -> None:
     assets.load_definitions()
     shown = (lambda sm, pressed: None) if args.headless else watch_hands.window(args.delay)
     JOBS[TO] = _to
+    JOBS[WHIRL] = to_the_whirlpool
+    if args.digs is not None:
+        if args.headless and args.workers > 1:
+            with multiprocessing.Pool(args.workers) as pool:
+                games = list(pool.imap(functools.partial(_headless_digs, blank=args.blank), args.digs))
+        else:
+            games = [digs(seed, args.blank, assets, shown) for seed in args.digs]
+        for line, _ok in games:
+            print(line, flush=True)
+        print(f"{sum(ok for _line, ok in games)} of {len(games)}: both Exotics dug")
+        return
+    if args.whirlpool is not None:
+        games = []
+        for seed in args.whirlpool:
+            games.append(whirlpool(seed, args.blank, assets, shown))
+            print(games[-1][0], flush=True)
+        print(f"{sum(ok for _line, ok in games)} of {len(games)} reached Ambrosia")
+        return
     find, searches = go.find, []
     go.find = lambda *a, **how: searches.append(how.get("ships") is not None) or find(*a, **how)
     rows = trials(Chart.full(assets))

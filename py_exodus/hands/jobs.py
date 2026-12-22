@@ -19,7 +19,7 @@ from py_exodus.hands.field_jobs import cast, go_back_in, go_home, hunt, open_cas
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.look_round import explore
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
-from py_exodus.hands.sea_jobs import dig
+from py_exodus.hands.sea_jobs import dig, dig_isle
 from py_exodus.hands.town_jobs import bribe, buy, pay_healer, ready, sell, share_food
 
 
@@ -108,6 +108,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "explore_dungeon": explore_dungeon,
     "leave": leave,
     "dig": dig,
+    "dig_isle": dig_isle,
     "set_out": set_out,
     "enter_castle": insert_cards,
     "ambrosia": visit,

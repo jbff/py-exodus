@@ -88,3 +88,28 @@ def test_every_waypoint_and_leg_is_open_sea(full):  # noqa: F811
     for a, b in zip(LOOP, LOOP[1:] + LOOP[:1]):
         assert full.open_to(SOSARIA, *a, Transport.SHIP)
         assert find(full, SOSARIA, a, {b}, craft=Transport.SHIP)
+
+
+def test_the_loop_over_water_not_seen_looks_round_towards_the_waypoint(bay, assets, full):  # noqa: F811
+    """Only the sea round the party is known: the leg's waypoint is not. With
+    no way to it, the walk is to the frontier at sea nearest it."""
+    from py_exodus.hands import look_round
+    from tests.test_hands_look_round import box, patch
+
+    aboard(bay, (10, 62))
+    bay.screen.whirlpool.x, bay.screen.whirlpool.y = 47, 17
+    chart = patch(assets, full, box(6, 14, 56, 63))
+    sight = look(bay.sm)
+    walk = to_the_whirlpool(order(), sight, chart)
+    assert walk.goals == ((2, 62),) and chart.tile(SOSARIA, 2, 62) is None
+    edge = look_round.frontier(chart, SOSARIA, Transport.SHIP, sight.seen)
+    seek = walk.instead
+    assert isinstance(seek, Walk) and seek.trip.startswith("look ") and seek.goals[0] in edge
+    nearest = min(grounds.sosaria_steps(at, (2, 62)) for at in edge)
+    assert grounds.sosaria_steps(seek.goals[0], (2, 62)) == nearest
+
+
+def test_on_a_full_chart_the_search_is_as_it_was(bay, full):  # noqa: F811
+    aboard(bay, (10, 62))
+    bay.screen.whirlpool.x, bay.screen.whirlpool.y = 47, 17
+    assert to_the_whirlpool(order(), look(bay.sm), full) == Walk(SOSARIA, ((2, 62),), trip="leg 4")

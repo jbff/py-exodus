@@ -8,7 +8,7 @@ from py_exodus.autoplay import discovery, services
 from py_exodus.quest import fill, tree
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS, Book
 from py_exodus.quest.view import Spot
-from py_exodus.world.whirlpool import Whirlpool
+from py_exodus.world.grounds import WHIRLPOOL_LOOP
 from py_exodus.special_commands import DIGS, do_search
 from py_exodus.world.dungeon import DungeonState
 from py_exodus.world.loader import load_map
@@ -86,11 +86,11 @@ def test_every_kind_is_filled_but_those_for_finding_out(full):
         assert bool(full.spots(kind)) == (kind not in (*OPEN_KINDS, "shrine")), kind
 
 
-def test_a_new_book_has_the_circuits_and_the_regions():
+def test_a_new_book_has_the_circuits_the_regions_and_the_whirlpools_loop():
     book, size = fill.new(), tree.load().region
     middles = [Spot(0, x, y) for x in range(size // 2, 64, size) for y in range(size // 2, 64, size)]
     assert len(middles) == 16 and book.spots("unseen") == book.spots("unseen_sea") == tuple(middles)
-    assert {k for k in SPOT_KINDS if book.spots(k)} == {"ground", "unseen", "unseen_sea"} and not book.facts
+    assert {k for k in SPOT_KINDS if book.spots(k)} == {"ground", "unseen", "unseen_sea", "whirlpool"} and not book.facts
 
 
 def test_the_walkthrough_has_no_region(full):
@@ -234,10 +234,15 @@ def test_the_time_lord_stands_in_the_dungeon_of_time(full, assets):
     assert load_map(s.map_id, assets).get_tile(s.x, s.y, s.z) is DungeonTile.TIME_LORD
 
 
-def test_dawn_is_met_at_its_gate_and_the_whirlpool_where_it_starts(full, assets):
+def test_dawn_is_met_at_its_gate(full, assets):
     gates = {p.dest_map_id: (p.x, p.y) for p in load_map(0, assets).portals}
     assert full.spots("dawn") == (Spot(0, *gates[discovery.DAWN_MAP]),)
-    assert full.spots("whirlpool") == (Spot(0, *Whirlpool().pos),)
+
+
+def test_the_whirlpools_spot_is_the_loops_first_waypoint(full):
+    """In both books: the loop along the sea's rim is known (ruling 1), the
+    whirlpool itself only in sight."""
+    assert full.spots("whirlpool") == fill.new().spots("whirlpool") == (Spot(0, *WHIRLPOOL_LOOP.start),)
 
 
 def test_a_book_from_another_version_still_opens():

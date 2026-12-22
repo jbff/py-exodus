@@ -115,7 +115,7 @@ class Costs:
         steps for each dungeon level. ``over``: the turns over Sosaria by
         moongate, for a party that would take one (View.over), in the place of
         the distance and the surcharge."""
-        to_ambrosia = a.map_id != AMBROSIA and self.gate(b) == self.gates[AMBROSIA][:2]  # its way in is the whirlpool's square
+        to_ambrosia = a.map_id != AMBROSIA and self.gate(b) == self.gates[AMBROSIA][:2]  # its way in: the Book's whirlpool, the loop's first waypoint
         search = self.whirlpool if to_ambrosia else 0
         if a.map_id == b.map_id:
             if a.map_id == SOSARIA:

@@ -1046,7 +1046,7 @@ def test_the_new_ways_are_closed_until_their_jobs_are_built():
     ways = opened(tree.load()).ways
     for way in ("step_through", "explore_gate", "dig_isle", "explore_castle"):
         assert (ways[way].near == tree.NOWHERE) == (ways[way].does not in JOBS), way
-        assert ways[way].does not in JOBS, way  # none is built in this task
+    assert "dig_isle" in JOBS  # built in stage 7, task 8
 
 
 def test_learning_has_the_gates_and_the_isles_last(t):
