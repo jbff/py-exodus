@@ -21,7 +21,7 @@ from py_exodus.entities.upkeep import (
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
 from py_exodus.world.dungeon import ROD_HURT
-from tests.quest_helpers import discovery_book, eaten, everyone, view
+from tests.quest_helpers import discovery_book, eaten, everyone, paper_game, view
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -995,7 +995,7 @@ def test_top_levels_has_one_home(t, slip):
     for tree_ in (t, other):
         assert tree_.ways["raid_short"].depth == tree_.ways["explore_dungeon"].depth == tree_.top_levels
     assert other.top_levels == 2
-    game = sim.Game(0, False)
+    game = paper_game(0, False)
     game.planner.tree = other
     dungeon = game.book.spots("dungeon")[0]
     for _ in range(other.top_levels):

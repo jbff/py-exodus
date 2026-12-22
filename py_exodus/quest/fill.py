@@ -1,24 +1,29 @@
 """The walkthrough's notebook: everything, read from the game's own data.
 
 Towns, dungeons, the castle and Dawn's gate come from the portals of the
-Sosaria map; the hunting circuits from ``world.grounds``; shops from ``autoplay.services`` (read from the town maps);
-Ambrosia's pirates from its own map; rods and fountains from a scan of dungeons 14 to 20; the Time Lord from
-dungeon 20; the shrines, the digs and the prayer's square are places the
+Sosaria map; the hunting circuits from ``world.grounds``; shops from the
+town maps, by the hands' own reading of them (``Chart.shops``); Ambrosia's
+pirates from its own map; rods and fountains from a scan of dungeons 14 to
+20; the Time Lord from dungeon 20; the shrines, the digs and the prayer's square are places the
 game's code names; the whirlpool is the first waypoint of the loop it is
 looked for on, in both books, and the silver snake's crossing is found on
 Sosaria's tiles.
 """
 from __future__ import annotations
 
+from functools import cache
+
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
-from py_exodus.autoplay import services
 from py_exodus.constants import SIZE, SOSARIA, Transport
+from py_exodus.hands import shops
+from py_exodus.hands.chart import Chart
 from py_exodus.quest import clues, tree
 from py_exodus.quest.book import DIG_SITES, GROUND, SPOT_KINDS, UNSEEN, UNSEEN_SEA, Book
 from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH, can_move_to
 from py_exodus.special_commands import CARD_SQUARES, PRAY_SQUARE
+from py_exodus.world.chests import floor_tile
 from py_exodus.world.grounds import WHIRLPOOL_LOOP, circuits
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
@@ -31,16 +36,28 @@ BY_TILE = {DungeonTile[f"MARK_{mark.upper()}"]: f"rod:{mark}" for mark in MARK_S
 }
 #: The Time Lord is in the Dungeon of Time.
 TIME_LORD_DUNGEON = MAP_NAME_TO_ID["TIME"]
-#: The shops' kinds and where the services say to stand for each.
-_SHOPS = {
-    "grocer": services.GROCERS,
-    "healer": services.HEALERS,
-    "guild": services.GUILDS,
-    "weapons": services.WEAPON_SHOPS,
-    "armour": services.ARMOUR_SHOPS,
-    "pub": services.PUBS,
-    "oracle": services.ORACLES,
-}
+#: The kinds of spot that are shops.
+SHOPS = tuple(shops.KINDS.values())
+
+
+@cache
+def towns() -> tuple[Chart, Chart]:
+    """Every town whole, as the hands' map in the head has it: with its
+    doors locked, and with every one of them open."""
+    assets = AssetManager()
+    assets.load_definitions()
+    shut = Chart.full(assets)
+    door, floor = assets.get_tile_by_name("locked_door").index, floor_tile().index
+    lands = {m: [floor if n == door else n for n in land] for m, land in shut.to_dict().items()}
+    return shut, Chart.from_dict(lands, assets)
+
+
+def _stands(town: int) -> dict[str, Spot]:
+    """By kind, where to stand for the town's shop: by an open way before
+    one through a locked door."""
+    shut, opened = towns()
+    stands = opened.shops(town) | shut.shops(town)
+    return {kind: Spot(town, *stands[vendor]) for vendor, kind in shops.KINDS.items() if vendor in stands}
 
 
 def _lord_british(assets: AssetManager) -> Spot:
@@ -104,9 +121,9 @@ def everything() -> Book:
 
     # Dawn's gate is not a town, nor are its shops places to go shopping:
     # the town is only there at dawn.
-    for mid in sorted(services.GATES):
-        if mid not in (MAP_NAME_TO_ID["EXODUS"], dawn):
-            book.add("town", gates[mid])
+    cities = sorted(m for m in gates if assets.map_defs[m].map_type == "city" and m not in (MAP_NAME_TO_ID["EXODUS"], dawn))
+    for mid in cities:
+        book.add("town", gates[mid])
     for mid in DUNGEONS:
         book.add("dungeon", gates[mid])
     book.add("castle", gates[MAP_NAME_TO_ID["EXODUS"]])
@@ -115,10 +132,9 @@ def everything() -> Book:
     for site in sosaria.moongates:
         book.add_gate(site.phase, Spot(SOSARIA, site.x, site.y))
 
-    for kind, table in _SHOPS.items():
-        for mid, (x, y) in sorted(table.items()):
-            if mid != dawn:
-                book.add(kind, Spot(mid, x, y))
+    for mid in cities:
+        for kind, spot in _stands(mid).items():
+            book.add(kind, spot)
     book.add("lord_british", _lord_british(assets))
     book.add("circle", Spot(yew, *PRAY_SQUARE))
 

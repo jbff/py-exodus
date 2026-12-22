@@ -18,6 +18,7 @@ import argparse
 import statistics
 from collections import Counter
 
+from py_exodus.autoplay.batch import build_party
 from py_exodus.quest import sim
 
 
@@ -66,11 +67,11 @@ def main() -> None:
     parser.add_argument("--discovery", action="store_true")
     args = parser.parse_args()
     if args.seed is not None:
-        log = sim.play(args.seed, args.discovery)
+        log = sim.play(args.seed, args.discovery, build_party())
         print(*map(told, log.lines), ending(log), sep="\n")
     else:
         first, last = map(int, args.seeds.split("-"))
-        print(totals([sim.play(seed, args.discovery) for seed in range(first, last + 1)]))
+        print(totals([sim.play(seed, args.discovery, build_party()) for seed in range(first, last + 1)]))
 
 
 if __name__ == "__main__":

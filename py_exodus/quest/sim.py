@@ -38,7 +38,6 @@ from functools import cache
 from typing import Any, Callable, Iterator, NamedTuple
 
 from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
-from py_exodus.autoplay import batch, services
 from py_exodus.combat.magic import PRAYER_HEALS, SURMANDUM_TAKES, healing_spells
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType, sosaria_offset
 from py_exodus.entities.character import MARK_SLOTS
@@ -55,6 +54,7 @@ from py_exodus.entities.party import (
 from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
 from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
+from py_exodus.hands.chart import BESIDE
 from py_exodus.quest import clues, costs, fill, tree
 from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, Book
 from py_exodus.quest.from_game import better, equip, holders, ranked, stats_short, view_of
@@ -139,21 +139,19 @@ def world() -> World:
     assets = AssetManager()
     assets.load_definitions()
     book = fill.everything()
-    shops = [s for kind in fill._SHOPS for s in book.spots(kind)]
+    shops = [s for kind in fill.SHOPS for s in book.spots(kind)]
     people, behind = {}, set()
     for portal in load_map(SOSARIA, assets).portals:
         mid = portal.dest_map_id
         if assets.map_defs[mid].map_type != "city" or mid in (CASTLE, DAWN):
             continue
-        gmap = load_map(mid, assets)
-        npcs, gmap.npcs = gmap.npcs, []
-        free, all_ = (services._walks(gmap, (portal.start_x, portal.start_y), doors) for doors in (False, True))
+        free, all_ = (chart.walks(mid, {(portal.start_x, portal.start_y)}) for chart in fill.towns())
         behind |= {s for s in shops if s.map_id == mid and (s.x, s.y) not in free}
         said = []
-        for n in npcs:
-            beside = {(n.x + dx, n.y + dy) for dx, dy in services._STEPS}
-            if n.tile_name != "lord_british" and beside & all_.keys():
-                said.append(Person(facts_in(n.conversation or ""), not beside & free.keys()))
+        for n in load_map(mid, assets).npcs:
+            beside = {(n.x + dx, n.y + dy) for dx, dy in BESIDE}
+            if n.tile_name != "lord_british" and beside & all_:
+                said.append(Person(facts_in(n.conversation or ""), not beside & free))
         people[mid] = tuple(said)
     lines = {
         kind: tuple(
@@ -334,14 +332,14 @@ class Trip:
 
 
 class Game:
-    """One game. ``outing`` carries out one errand, a stretch at a time."""
+    """One game of a new ``party``. ``outing`` carries out one errand, a stretch at a time."""
 
-    def __init__(self, seed: int, discovering: bool) -> None:
+    def __init__(self, seed: int, discovering: bool, party: Party) -> None:
         self.rng = random.Random(2 * seed + discovering)
         self.costs = costs.load()
         self.paper = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))["paper"]
         self.planner = Planner(tree.load(), self.costs)
-        self.party: Party = batch.build_party()
+        self.party = party
         self.at = Spot(SOSARIA, self.party.x, self.party.y)
         self.clock = 0
         self.ship = self.passed = self.won = False
@@ -595,7 +593,7 @@ class Game:
             return
         if mid == YEW and not self.book.knows("evocare"):
             self._found("circle", world().book.spots("circle")[0])
-        for kind in fill._SHOPS:
+        for kind in fill.SHOPS:
             for spot in world().book.spots(kind):
                 if spot in world().behind and mid not in self._through:
                     continue
@@ -1242,6 +1240,6 @@ class Game:
 MOST_ERRANDS = 9000
 
 
-def play(seed: int, discovery: bool, max_errands: int = MOST_ERRANDS) -> Log:
-    """One game to its end: won, wiped, or neither after ``max_errands``."""
-    return Game(seed, discovery).play(max_errands)
+def play(seed: int, discovery: bool, party: Party, max_errands: int = MOST_ERRANDS) -> Log:
+    """One game of a new ``party`` to its end: won, wiped, or neither after ``max_errands``."""
+    return Game(seed, discovery, party).play(max_errands)
