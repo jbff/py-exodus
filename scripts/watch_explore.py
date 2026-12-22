@@ -7,18 +7,19 @@ task 3: looking round).
     python scripts/watch_explore.py --seed 3 --level 7
 
 A new party of the seed, every member at ``--level`` (5) with the HP of it
-and food for a long while, plays discovery (``Player.new(assets, discovery=True)``): an empty notebook
-but for the hunting grounds, and an empty map. ``--ship`` puts a frigate in
-the bay beside the start. It plays until no region of Sosaria still to look
-over on foot has a way there (with ``--ship``: nor one by ship any water
-to look from, as a ship lost is won again), or ``--turns`` (20,000).
+and food for a long while, plays discovery (``Player.new(assets,
+discovery=True)``): an empty notebook but for the hunting grounds, and an
+empty map. ``--ship`` puts a frigate in the bay beside the start. It plays
+until no region of Sosaria still to look over on foot has a way there
+(with ``--ship``: nor one by ship, with a ship in hand, as a ship lost is
+won again), or ``--turns`` (20,000).
 
-For each seed it prints the towns and dungeons in the Book against those on
-the land the party began on, as the full map has them; with ``--ship``,
-against those of every land, and whether the whirlpool was in sight; what
-killed whoever died; every turn passed (``space``), with the order that
-passed it and the walk it was on, if any; the turns, and the seconds a
-thousand turns took.
+For each seed it prints the towns and dungeons in the Book against those
+on the land the party began on, as the full map has them (with
+``--ship``: on every land whose shore a ship from the bay reaches), and
+whether the whirlpool was in sight; what killed whoever died; every turn
+passed (``space``), with the order that passed it, the walk it was on and
+what it waited for; the turns, and the seconds a thousand turns took.
 Nothing is saved. ``--headless`` plays without the window.
 """
 from __future__ import annotations
@@ -45,7 +46,7 @@ from ap2_records import Deaths  # noqa: E402
 import pygame  # noqa: E402
 
 from py_exodus.assets import AssetManager  # noqa: E402
-from py_exodus.constants import SIZE, SOSARIA  # noqa: E402
+from py_exodus.constants import SIZE, SOSARIA, Transport  # noqa: E402
 from py_exodus.entities.character import max_hp_at  # noqa: E402
 from py_exodus.hands import sea  # noqa: E402
 from py_exodus.hands.answers import Failed, Press  # noqa: E402
@@ -96,27 +97,32 @@ def party_at(seed: int, level: int, assets: AssetManager, ship: bool = False) ->
     return sm, party
 
 
-def places(assets: AssetManager, start: tuple[int, int], every_land: bool) -> dict[tuple[int, int], str]:
+def places(assets: AssetManager, start: tuple[int, int], by_ship: bool) -> dict[tuple[int, int], str]:
     """By square, the Book's kind of each town, castle and dungeon on the
-    land the party begins on (or on every land), as the full map has them."""
+    land the party begins on (``by_ship``: or on a land whose shore a ship
+    from the bay reaches), as the full map has them."""
     full = Chart.full(assets)
     lands = sea.lands(full, SOSARIA)
-    home = lands[start]
+    reached = {lands[start]}
+    if by_ship:
+        water = full.walks(SOSARIA, {BAY}, Transport.SHIP)
+        reached |= {lands.get(full.on_map(SOSARIA, x + dx, y + dy)) for x, y in water for dx, dy in BESIDE}
     found = {}
     for (x, y), name in (((i % SIZE, i // SIZE), n) for i, n in enumerate(full.land(SOSARIA))):
-        if name in PLACES:
-            near = {lands.get(full.on_map(SOSARIA, x + dx, y + dy)) for dx, dy in ((0, 0), *BESIDE)}
-            if every_land or home in near:
-                found[x, y] = PLACES[name]
+        near = {lands.get(full.on_map(SOSARIA, x + dx, y + dy)) for dx, dy in ((0, 0), *BESIDE)}
+        if name in PLACES and near & reached - {None}:
+            found[x, y] = PLACES[name]
     return found
 
 
 def explored(player: Player, sight: Any, ship: bool) -> bool:
     """No region still to look over on foot has a way there; with ``ship``,
-    nor one by ship has any water to look from: a ship the whirlpool sank is
+    nor one by ship, while the party has a ship: one the whirlpool sank is
     won again from a pirate (the tree's need "ship")."""
-    on_foot = all(player.trips.toll(sight, _WAYS[UNSEEN], s) == NO_WAY for s in player.book.spots(UNSEEN))
-    return on_foot and not (ship and any(player.trips._goals(s, UNSEEN_SEA) for s in player.book.spots(UNSEEN_SEA)))
+    kinds = (UNSEEN, UNSEEN_SEA) if ship else (UNSEEN,)
+    if ship and not sea.has_ship(sight, player.chart, player.book):
+        return False
+    return all(player.trips.toll(sight, _WAYS[k], s) == NO_WAY for k in kinds for s in player.book.spots(k))
 
 
 def waited_for(player: Player, sight: Any, order: Any) -> str:
@@ -172,7 +178,7 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch
 
 
 def lines(game: Game, ship: bool) -> list[str]:
-    where = "every land" if ship else "the land it began on"
+    where = "the lands a ship reaches" if ship else "the land it began on"
     out = [f"seed {game.seed:>3}: {game.end}, turn {game.turns:,}, {1000 * game.secs / max(game.turns, 1):.1f} s a 1,000 turns;"
            f" of {where}: {len(game.found)} of {len(game.found) + len(game.missed)} places in the Book"
            + (f", whirlpool {'seen' if game.whirlpool else 'not seen'}" if ship else "")
