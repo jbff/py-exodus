@@ -207,6 +207,50 @@ def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, di
     return trip
 
 
+def time_lord(seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: Callable[[int], Any]) -> str:
+    """The Dungeon of Time's depths explored by Autoplay 2.0 from nothing
+    known below ground, by a party of the depths' level with the Mark of
+    Kings, the gems its pack asks for and the depths' torches, standing at
+    the door: its quest is only to learn, and the Book lacks the Cards'
+    order. Till the Book has it and the party is out, or it is dead."""
+    t = replace(opened(tree.load()), root="learn")
+    page = unknown_below(everything()).to_dict()
+    page["facts"] = [f for f in page["facts"] if f != "card_order"]
+    book = Book.from_dict(page)
+    player = Player(assets, book)
+    player.chart.levels = Levels(assets)
+    player.planner, player.trips = Planner(t, costs.load()), Trips(player.chart, t, book)
+    dungeon = MAP_NAME_TO_ID["TIME"]
+    x, y = player.chart.ways_in(dungeon)[0]
+    book.add("undelved", Spot(SOSARIA, x, y))
+    beside = next((x + dx, y + dy) for dx, dy in KEYS if player.chart.open_to(SOSARIA, x + dx, y + dy, Transport.FOOT))
+    party, sm = watch_hands._new_game(seed, beside, (0,) * 4, assets)
+    outfit(party, Rod("kings", "TIME", t.depths_level), t.depths_torches)
+    for m in party.members:
+        m.marks[MARK_SLOTS.index("kings")] = 1
+    party.members[0].gems = player.trips.unmapped(look(sm), Spot(SOSARIA, x, y), t.ways["explore_depths"].depth)
+    roll, last, keys, fights, fight = dice(seed), None, 0, 0, None
+    while keys < 4 * MOST_KEYS:
+        screen = next((s for s in reversed(sm.screen_stack) if isinstance(s, DungeonScreen)), None)
+        if screen is not None and screen is not last:
+            last, screen.state.rng = screen, roll
+        answer = player.step(sm)
+        sm.update(watch_hands.FRAME)
+        shown(sm, isinstance(answer, Press))
+        keys += isinstance(answer, Press)
+        arena = next((s for s in sm.screen_stack if isinstance(s, CombatScreen)), None)
+        fights += arena is not None and arena is not fight
+        fight = arena
+        living = sum(not m.is_disabled() for m in party.members)
+        if not living or isinstance(answer, Failed) and answer.why == "over":
+            break
+        if book.knows("card_order") and screen is None and not arena:
+            break
+    ways = sorted({c.way for c in player.choices})
+    return (f"seed {seed:>2}: card_order in the Book: {book.knows('card_order')}, time_lord: {list(book.spots('time_lord'))}, "
+            f"{keys} keys, {fights} fights, {living} living, gems left {party.gems}, ways: {', '.join(ways)}")  # fmt: skip
+
+
 def drinks(day: Any, real: str) -> list[int]:
     """The keys of a visit to a fountain beyond the walk there as the planner
     counts it (the cost table's ``fountain``): a hurt party of level 5 at

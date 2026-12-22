@@ -49,9 +49,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import watch_hands  # noqa: E402, I001
 import pygame  # noqa: E402
 
-from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager  # noqa: E402
+from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager  # noqa: E402
 from py_exodus.constants import MARK_LEVEL, SOSARIA, Transport  # noqa: E402
-from py_exodus.entities.character import MARK_SLOTS, max_hp_at  # noqa: E402
+from py_exodus.entities.character import max_hp_at  # noqa: E402
 from py_exodus.hands.answers import Do, Done, Failed, Press  # noqa: E402
 from py_exodus.hands.chart import Chart  # noqa: E402
 from py_exodus.hands.eyes import Sight, look  # noqa: E402
@@ -62,11 +62,7 @@ from py_exodus.hands.jobs import JOBS  # noqa: E402
 from py_exodus.hands.levels import Levels  # noqa: E402
 from py_exodus.hands.order import Next, Order, Walk, enter  # noqa: E402
 from py_exodus.world.dungeon import ROD_HURT  # noqa: E402
-from py_exodus.player.orders import order_for  # noqa: E402
-from py_exodus.player.pen import Pen  # noqa: E402
-from py_exodus.player.trips import Trips  # noqa: E402
-from py_exodus.quest import fill, tree  # noqa: E402
-from py_exodus.quest.planner import Errand  # noqa: E402
+from py_exodus.quest import tree  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.screens.dungeon_screen import DungeonScreen  # noqa: E402
 from py_exodus.ui.text_log import shared_history  # noqa: E402
@@ -74,7 +70,6 @@ from py_exodus.ui.text_log import shared_history  # noqa: E402
 import depths_trials  # noqa: E402
 from dungeon_trials import ENDED, NONE, ONCE, PERINIAN, REAL, THROWN, TOO_HURT, TRIALS, WITH_FIGHTS, Trial, said  # noqa: E402
 
-TIME = MAP_NAME_TO_ID["TIME"]
 #: A roll that starts a fight on any level (DungeonState._encounter_roll).
 FIGHT = 129
 #: Fights thrown in (dungeon_trials.ONCE, THROWN): one some turns into the
@@ -354,34 +349,6 @@ def rods(args: argparse.Namespace, assets: AssetManager, shown: watch_hands.Show
     print(f"All: {depths_trials.summary(every)}")
 
 
-def time_lord(seeds: Sequence[int], assets: AssetManager, shown: watch_hands.Shown) -> None:
-    """The Dungeon of Time explored with nothing known below ground, as
-    discovery's party of level 9 with the Mark of Kings would: the gems its
-    pack asks for, the depths' torches, the dungeon's own fights. A line a
-    seed: whether the Time Lord was heard and the Book has the Cards' order."""
-    t, heard = tree.load(), 0
-    for seed in seeds:
-        g = Day(seed, assets, shown).game(TIME, mapped=False)
-        depths_trials.outfit(g.party, depths_trials.Rod("kings", "TIME", t.depths_level), t.depths_torches)
-        for member in g.members:
-            member.marks[MARK_SLOTS.index("kings")] = 1
-        g.members[0].gems = Trips(g.chart, t).unmapped(g.sight(), g.door, t.ways["explore_depths"].depth)
-        order = order_for(Errand("explore_depths", "learn", g.door, 0), t.ways["explore_depths"], t)
-        end, keys = g.run(order, REAL, planner=True)
-        book = fill.new()
-        pen = Pen(book, g.chart, t)
-        for sight in g.sights:
-            pen.write(sight)
-        lord = [place for place in g.chart.levels.words if place[0] == TIME]
-        heard += bool(lord) and book.knows("card_order")
-        living = sum(not m.is_disabled() for m in g.members)
-        print(f"seed {seed:>2}: {said(end)}, {len(keys)} keys, {g.fights} fights, {living} living, "
-              f"Time Lord heard: {bool(lord)}, card_order in the Book: {book.knows('card_order')}, "
-              f"time_lord spot: {list(book.spots('time_lord'))}, gems left {sum(g.held('gems'))}, no_more: {order.memory.get('no_more')}",
-              flush=True)  # fmt: skip
-    print(f"heard, and in the Book: {heard} of {len(seeds)}")
-
-
 def line(r: Result) -> str:
     how = "as its row says" if not r.wrong else "NOT as its row says: " + "; ".join(r.wrong)
     return f"{r.n:>2}  {r.does or '-':15} {r.start}\n      {r.got}: {how} ({r.keys} keys, {r.secs:.1f} s)"
@@ -419,7 +386,9 @@ def main() -> None:
         print(raids(args.raids, assets, shown))
         return
     if args.time:
-        time_lord(args.time, assets, shown)
+        heard = [depths_trials.time_lord(seed, assets, shown, Dice) for seed in args.time]
+        print("\n".join(heard))
+        print(f"card_order in the Book: {sum('in the Book: True' in h for h in heard)} of {len(heard)}")
         return
     if args.drinks:
         beyond = [n for seed in args.drinks for n in depths_trials.drinks(Day(seed, assets, shown), REAL)]
