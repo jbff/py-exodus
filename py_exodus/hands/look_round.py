@@ -20,11 +20,12 @@ from py_exodus.hands.chart import AROUND, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Next, Order, Walk, enter
 from py_exodus.hands.route import find
-from py_exodus.quest.book import UNSEEN, UNSEEN_SEA
 from py_exodus.quest.view import Spot
 
-#: The craft a region of each of the Book's two kinds is looked over in.
-CRAFTS = {UNSEEN: Transport.FOOT, UNSEEN_SEA: Transport.SHIP}
+#: The craft a region of each of the Book's two kinds (quest/book UNSEEN and
+#: UNSEEN_SEA, by name: the hands import nothing of the quest but Spot and
+#: Book, as shops.KINDS) is looked over in.
+CRAFTS = {"unseen": Transport.FOOT, "unseen_sea": Transport.SHIP}
 
 
 def frontier(chart: Chart, map_id: int, craft: Transport, seen: Collection[Square] = ()) -> frozenset[Square]:

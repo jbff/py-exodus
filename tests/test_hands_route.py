@@ -599,6 +599,9 @@ def test_a_castles_gate_is_land(blank, play, maps):
 
 
 def test_a_dropped_chest_is_not_land(blank, assets, play):
+    """Where the land under it is known, a chest leaves it as it is. On a
+    square never seen it is known as a chest till it is opened (stage 7: a
+    chest in a forest kept the square beside it frontier for ever)."""
     full = Chart.full(assets)
     play.party.dynamic_objects = [{"tile": "chest", "x": 46, "y": 20}]
     sight = look(play.sm)
@@ -606,7 +609,7 @@ def test_a_dropped_chest_is_not_land(blank, assets, play):
     ground = full.tile(SOSARIA, 46, 20)
     for chart in (blank, full):
         chart.note(sight)
-    assert blank.tile(SOSARIA, 46, 20) is None and full.tile(SOSARIA, 46, 20) == ground != "chest"
+    assert blank.tile(SOSARIA, 46, 20) == "chest" and full.tile(SOSARIA, 46, 20) == ground != "chest"
 
 
 def test_people_and_monsters_leave_no_mark(blank, full, play):

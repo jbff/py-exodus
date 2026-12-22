@@ -12,7 +12,7 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order, Walk
 from py_exodus.hands.route import find
-from py_exodus.quest.book import UNSEEN
+from py_exodus.quest.book import UNSEEN, UNSEEN_SEA
 from py_exodus.quest.view import Spot
 from py_exodus.world.field_of_view import compute_fov
 from py_exodus.world.loader import load_map
@@ -34,6 +34,10 @@ def patch(assets, full, squares):
 
 def explore(spot=HOME, kind=UNSEEN):
     return Order("explore", "learn", spot, shop=kind, region=16)
+
+
+def test_the_crafts_are_for_the_books_two_kinds_of_region():
+    assert look_round.CRAFTS == {UNSEEN: Transport.FOOT, UNSEEN_SEA: Transport.SHIP}
 
 
 def test_every_square_around_the_party_is_in_sight(assets):
