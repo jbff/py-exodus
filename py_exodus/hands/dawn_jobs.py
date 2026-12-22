@@ -58,9 +58,10 @@ def _go_in(order: Order, sight: Sight, chart: Chart) -> Next:
 
 
 def _to_the_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
-    """He is looked for, one of those who wall him in is beaten, and he is
-    talked to from that one's square. The party's gold is in one purse
-    before the fight, as joining it takes a turn."""
+    """He is looked for, one of those who wall him in is heard and then
+    beaten, and he is talked to from that one's square. The party's gold is
+    in one purse before the fight, as joining it takes a turn, and so does
+    the talk; that one is asked once, whatever comes of it."""
     memory, here = order.memory, (sight.x, sight.y)
     if memory.get("passed"):
         return Failed("no way")
@@ -75,8 +76,7 @@ def _to_the_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
     taken = {(f.x, f.y): f.name for f in sight.figures}
     sides = _open_beside(sight, chart, behind)
     if here in sides:
-        asked = ("talk:member", str(min(sight.living))), ("talk:direction", _direction(sight, behind))
-        return attempt(order, Do("t", asked, "wizard"))
+        return attempt(order, _talk(sight, _direction(sight, behind), "wizard"))
     if free := sides - taken.keys():
         return Walk(sight.map_id, tuple(sorted(free)), trip="wizard", skips=("wizard",))
     richest = max(sight.living, key=lambda i: sight.living[i].gold)
@@ -84,9 +84,16 @@ def _to_the_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
         return joining
     blocking = sorted(at for at in sides if taken[at] == WIZARD)
     if beside := next(filter(None, (_direction(sight, at) for at in blocking)), None):
+        if "asked" not in memory:
+            memory["asked"] = True
+            return _talk(sight, beside, "blocking")
         return attempt(order, Do("a", (("attack:direction", beside),), "attack"))
     goals = set().union(*(_open_beside(sight, chart, at) for at in blocking)) - taken.keys()
     return Walk(sight.map_id, tuple(sorted(goals)), trip="blocking", skips=("blocking",))
+
+
+def _talk(sight: Sight, direction: str, trial: str) -> Do:
+    return Do("t", (("talk:member", str(min(sight.living))), ("talk:direction", direction)), trial)
 
 
 def _go_out(sight: Sight, chart: Chart) -> Walk:

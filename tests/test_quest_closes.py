@@ -22,7 +22,7 @@ from py_exodus.hands.eyes import MONSTERS, Figure, Sight
 from py_exodus.hands.order import Order
 from py_exodus.hands.town_jobs import GUARD
 from py_exodus.player.pen import Pen
-from py_exodus.quest import clues, fill, tree
+from py_exodus.quest import clues, fill, sim, tree
 from py_exodus.quest.book import DIG_SITES, SPOT_KINDS
 from py_exodus.quest.clues import FACTS
 from py_exodus.quest.planner import LEARN
@@ -227,26 +227,20 @@ class Learner:
         self.look(SOSARIA, order, place="other")
 
     def _dawn_wizard(self, way: Way, spot: Spot) -> None:
-        """The job talks to one wizard, and is Done with his line (hands/dawn_jobs.py)."""
-        self.look(self.full.leads_to(spot.x, spot.y), said=(self.book.ISLES_SAID,))
+        """One of those who wall the wizard in says his line before he is
+        beaten, whichever teaches less; then the one behind (hands/dawn_jobs.py)."""
+        dawn = self.full.leads_to(spot.x, spot.y)
+        people = load_map(dawn, self.assets).npcs
+        behind = next(n for n in people if n.conversation == self.book.ISLES_SAID)
+        blocking = [n.conversation for n in people if (n.x - behind.x, n.y - behind.y) in BESIDE]
+        for line in (min(blocking, key=lambda said: len(sim.facts_in(said))), behind.conversation):
+            self.look(dawn, said=(line,))
         self.look(SOSARIA, Order(way.does, LEARN.need, spot, shop=way.spot, memory={"no_more": True}), place="other")
 
     def _dig_isle(self, way: Way, spot: Spot) -> None:
         found = [[kind, *spot] for kind, square in DIG_SITES.items() if square == (spot.x, spot.y)]
         order = Order(way.does, LEARN.need, spot, shop=way.spot, memory={"no_more": True, "found": found})
         self.look(SOSARIA, order, place="surface")
-
-
-class HearsAllOfDawn(Learner):
-    """And talks to the two wizards at Dawn who wall the third one in."""
-
-    def _dawn_wizard(self, way: Way, spot: Spot) -> None:
-        dawn = self.full.leads_to(spot.x, spot.y)
-        behind, = (n for n in load_map(dawn, self.assets).npcs if n.conversation == self.book.ISLES_SAID)
-        for n in load_map(dawn, self.assets).npcs:
-            if (n.x - behind.x, n.y - behind.y) in BESIDE:
-                self.look(dawn, said=(n.conversation,))
-        super()._dawn_wizard(way, spot)
 
 
 @pytest.fixture(scope="module")
@@ -256,35 +250,18 @@ def learnt(assets):  # noqa: F811
     return party
 
 
-@pytest.fixture(scope="module")
-def heard_all_of_dawn(assets):  # noqa: F811
-    party = HearsAllOfDawn(assets)
-    party.learn_all()
-    return party
-
-
-def closes(party: Learner) -> None:
-    asked = {fact for way in party.tree.ways.values() for fact in way.knows}
-    assert sorted({*FACTS, *asked} - set(party.book.facts)) == []
-    kinds = {way.spot for way in party.tree.ways.values() if way.spot}
-    assert sorted(k for k in kinds if not (party.book.spots(k) or party.book.crossed(k))) == []
-    assert "win" in party.met
-
-
-@pytest.mark.xfail(strict=True, reason="nobody the hands talk to says <DIG>: only Dawn's two other wizards do")
 def test_knowledge_closes_on_the_tree(learnt):
     """Every fact, every kind of place a way goes to, and the quest itself."""
-    closes(learnt)
+    asked = {fact for way in learnt.tree.ways.values() for fact in way.knows}
+    assert sorted({*FACTS, *asked} - set(learnt.book.facts)) == []
+    kinds = {way.spot for way in learnt.tree.ways.values() if way.spot}
+    assert sorted(k for k in kinds if not (learnt.book.spots(k) or learnt.book.crossed(k))) == []
+    assert "win" in learnt.met
 
 
-def test_the_command_to_dig_is_all_that_is_never_told(learnt, heard_all_of_dawn):
-    """The one hole in it, and what would close it. "<DIG> UP EXOTICS" and
-    "<DIG> CAREFULLY!" are said by the two who wall Dawn's wizard in and by
-    nobody else; the job talks to him alone, and is not sent there again."""
-    assert [f for f in FACTS if f not in learnt.book.facts] == ["dig"]
-    assert not {"exotic:weapon", "exotic:armour", "win"} & learnt.met
-    closes(heard_all_of_dawn)
-    assert heard_all_of_dawn.told["dig"] == {MAP_NAME_TO_ID["DAWN"]}
+def test_how_to_dig_is_told_at_dawn_only(learnt):
+    """By the two who wall its wizard in: the job hears the one it is about to fight."""
+    assert learnt.told["dig"] == learnt.told["dig_isles"] == {MAP_NAME_TO_ID["DAWN"]}
 
 
 def test_the_search_is_told_twice(learnt):
@@ -292,11 +269,11 @@ def test_the_search_is_told_twice(learnt):
     assert learnt.told["search"] == {MAP_NAME_TO_ID["MONTOR_W"], MAP_NAME_TO_ID["SNAKE"]}
 
 
-def test_a_place_is_asked_for_only_once_its_way_in_is_seen(heard_all_of_dawn):
+def test_a_place_is_asked_for_only_once_its_way_in_is_seen(learnt):
     """``Chart.ways_in`` and ``leads_to`` read Sosaria's portals, so they may
     be asked only of what the party knows: a new Chart knows no way in, and
     of each spot in the Book inside a place, the way in is on the Chart."""
-    party = heard_all_of_dawn
+    party = learnt
     inside = {spot.map_id for kind in SPOT_KINDS for spot in party.book.spots(kind)} - {SOSARIA, AMBROSIA}
     assert len(inside) > 10 and all(map(party.chart.ways_in, inside))
     assert not any(map(Chart.blank(party.assets).ways_in, inside))

@@ -15,8 +15,8 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
 * a ship comes from a hunt, as often as the cost table has it, and is never
   lost again (in 48 real games the whirlpool took 10 frigates of 122);
 * an isle where one digs is known at sight for the Exotic it holds;
-* the powders packed for Dawn's guards are used up at every visit that is for
-  its wizard, and no guard is bribed;
+* the powders packed for Dawn's guards are used up at every visit, and no
+  guard is bribed;
 * each risky outing leaves the magic, once, at any figure from none to what it
   was;
 * a bad hurt leaves a member between 2 and 25 in 100 of the HP, and alive;
@@ -182,8 +182,8 @@ def told() -> set[str]:
     return {f for facts in said for f in facts}
 
 
-DAWN_LINES = ("<DIG> UP EXOTICS", "<DIG> CAREFULLY", "<DIG> ON ISLES", "AMBROSIA AWAITS", "DAWN, THE CITY OF MYTHS")
-WIZARD = "<DIG> ON ISLES"  # Dawn's
+#: What the hands hear in Dawn: the wizard in the way, and the one behind him.
+DAWN_LINES = BLOCKING, WIZARD = ("<DIG> CAREFULLY", "<DIG> ON ISLES")
 TIME_LORD = "WAY IS LOVE, SOL, MOONS & DEATH"
 
 
@@ -350,7 +350,6 @@ class Game:
         self._news = 0  # facts and spots new to the party
         self._heard: dict[str, int] = {"pub": 0, "oracle": 0}  # lines bought
         self._unheard = {mid: list(people) for mid, people in world().people.items()}
-        self._untold = list(DAWN_LINES)  # in Dawn
         self._levels: set[tuple[int, int]] = set()  # dungeon levels explored
         self._trips: list[Trip] = []
         self._last = False  # the errand's last stretch: what is left takes no time
@@ -1165,21 +1164,15 @@ class Game:
         return True
 
     def _dawn_wizard(self, e: Errand) -> Iterator[int]:
-        """Dawn's free talk, and the wizard in the corner, who takes a fight
-        and the powders against the guards after it, until he has told his line.
-        With every line heard there is nothing more to come for."""
+        """The wizard in the way is heard, then fought, and the powders go
+        against the guards after it. Once the one behind him has told his
+        line there is nothing more to come for."""
         self._go_in()
         yield from self._work("dawn")
-        for line in [x for x in self._untold if x != WIZARD]:
-            if not self._fails("talk"):
-                self._learn(facts_in(line))
-                self._untold.remove(line)
-        if WIZARD in self._untold:
-            self.party.powder -= min(self.party.powder, self._packs(e, "time_stops"))
-            if not self._fails("dawn"):
-                self._learn(facts_in(WIZARD))
-                self._untold.remove(WIZARD)
-        if not self._untold:
+        self._learn(facts_in(BLOCKING))
+        self.party.powder -= min(self.party.powder, self._packs(e, "time_stops"))
+        if not self._fails("dawn"):
+            self._learn(facts_in(WIZARD))
             self.book.cross_off("dawn", e.spot)
         return True
 

@@ -71,7 +71,7 @@ def sent(assets, name, way, kind, level, food=500, phase=0, casters=True, discov
     [
         ("BRITISH", "talk_locked", "locked", {"dawn_where"}),
         ("MONTOR_W", "talk_locked", "locked", {"search", "shrines"}),
-        ("DAWN", "dawn_wizard", "dawn", {"dig_isles"}),
+        ("DAWN", "dawn_wizard", "dawn", {"dig", "dig_isles"}),
     ],
 )
 def test_a_long_visit_is_one_errand_and_its_place_is_crossed_off(assets, name, way, kind, clues):

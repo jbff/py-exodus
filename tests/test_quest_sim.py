@@ -862,19 +862,32 @@ def test_the_places_to_be_found_are_the_walkthroughs():
         assert {s for k, s in places if k == kind} == set(full.spots(kind)), kind
 
 
+def test_dawn_tells_only_what_the_hands_hear_there():
+    """The wizard who blocks the way and the one behind him; the others'
+    lines, and what they would teach, the party has to come by elsewhere."""
+    for seed in range(10):
+        g = paper_game(seed, True)
+        g.book.add("dawn", dawn := sim.world().book.spots("dawn")[0])
+        before = set(g.book.facts)
+        while dawn in g.book.spots("dawn"):
+            finish(g.outing(errand("dawn_wizard", "learn", dawn)), g)
+            g.at = dawn
+        assert set(g.book.facts) - before == {"dig", "dig_isles"}
+
+
 def test_dawn_is_crossed_off_once_it_has_told_all():
-    """The guards cost the powders until the wizard has told his line, and none after; the
-    party comes back while there is someone left to hear."""
+    """Each visit costs the powders, and the party comes back until the
+    walled-in wizard has told his line."""
     for seed in range(10):
         g = paper_game(seed, True)
         dawn = sim.world().book.spots("dawn")[0]
         g.book.add("dawn", dawn)
         while dawn in g.book.spots("dawn"):
-            told, g.party.powder = g.book.knows("dig_isles"), 5
+            g.party.powder = 5
             finish(g.outing(errand("dawn_wizard", "learn", dawn)), g)
-            assert g.party.powder == (5 if told else 2)
+            assert g.party.powder == 2
             g.at = dawn
-        assert g.book.knows("dig_isles", "exotics", "dig", "ambrosia")
+        assert g.book.knows("dig_isles", "dig")
         assert not g.book.add("dawn", dawn)
 
 
