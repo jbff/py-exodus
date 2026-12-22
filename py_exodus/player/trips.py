@@ -25,6 +25,10 @@ left to walk to, is the walk out: it costs what lies on the hands' way
 out from where the party stands, as ``leave`` would. A trip into a dungeon
 whose way in is not known yet costs nothing: nothing is known against it.
 
+A trip to look a region of Sosaria over (the Book's ``unseen`` and
+``unseen_sea``) goes to its frontier (hands/look_round.py), on foot or by
+ship: no way there when it has none, or the hands know no way to any.
+
 Nor is it a way there when the hands know none over Sosaria to the door
 of the town or dungeon: by land, with a ship the party knows of, or by a moongate
 (hands/gates.way). To a place it would go to by gate, the walk over Sosaria
@@ -50,7 +54,7 @@ from typing import NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.entities import risk
-from py_exodus.hands import below, gates, sea
+from py_exodus.hands import below, gates, look_round, sea
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.dungeon_jobs import VISITS
 from py_exodus.hands.eyes import Member, Sight
@@ -102,6 +106,9 @@ class Trips:
         self._shot: dict[tuple, int] = {}  # what the shots on each may cost
         self._lands: dict[Square, Square] | None = None  # Sosaria's (sea.lands)
         self._fire: frozenset | None = None  # the squares in sight a shot can reach
+        #: The frontier of Sosaria (look_round.py), by craft, and of each
+        #: region by craft and spot: for the chart's changes it was worked out at.
+        self._frontiers: tuple[int, dict] = (-1, {})
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
         """What ``way``'s trip to ``spot`` may cost the party in ``sight``."""
@@ -113,15 +120,17 @@ class Trips:
     def _toll(self, sight: Sight, way: Way, spot: Spot | None) -> float:
         if spot is None:
             return 0
+        if way.spot in look_round.CRAFTS:  # a region: its frontier is where the walk goes
+            goals = self._goals(spot, way.spot)
+            return NO_WAY if not goals or self._no_way(sight, goals) else self._shots(sight, goals)
         if spot.map_id not in (SOSARIA, sight.map_id) and self._no_way(sight, self._chart.ways_in(spot.map_id)):
             return NO_WAY
-        return self._shots(sight, spot) + self._below(sight, way, spot)
+        return self._shots(sight, self._goals(spot)) + self._below(sight, way, spot)
 
-    def _shots(self, sight: Sight, spot: Spot) -> int:
-        """The walk over Sosaria to the spot, or to its way in."""
+    def _shots(self, sight: Sight, goals: tuple[Square, ...]) -> int:
+        """The walk over Sosaria to the nearest of ``goals``."""
         if sight.place != "surface" or sight.map_id != SOSARIA:
             return 0
-        goals = self._goals(spot)
         if goals not in self._shot:
             walk = self._walk(sight, goals) if self._under_fire(sight) else None
             self._shot[goals] = toll(sight, walk.turns(self._start(sight)), self._chart) if walk else 0
@@ -132,9 +141,24 @@ class Trips:
             self._fire = under_fire(sight, self._chart)
         return self._fire
 
-    def _goals(self, spot: Spot) -> tuple[Square, ...]:
-        """The spot's square of Sosaria, or its way in."""
-        return ((spot.x, spot.y),) if spot.map_id == SOSARIA else self._chart.ways_in(spot.map_id)
+    def _goals(self, spot: Spot, kind: str = "") -> tuple[Square, ...]:
+        """The spot's square of Sosaria, or its way in. For a region of the
+        ``kind`` (with none, the first of the Book's two that holds the spot),
+        its frontier in that kind's craft: worked out once for the chart as it is."""
+        if spot.map_id != SOSARIA:
+            return self._chart.ways_in(spot.map_id)
+        kind = kind or next((k for k in look_round.CRAFTS if spot in self._book.spots(k)), "")
+        if not kind:
+            return ((spot.x, spot.y),)
+        if self._frontiers[0] != self._chart.changes:
+            self._frontiers = self._chart.changes, {}
+        kept, craft = self._frontiers[1], look_round.CRAFTS[kind]
+        if craft not in kept:
+            kept[craft] = look_round.frontier(self._chart, SOSARIA, craft)
+        if (craft, spot) not in kept:
+            within = look_round.region(spot, self._tree.region)
+            kept[craft, spot] = tuple(sorted(look_round.of(kept[craft], self._chart, SOSARIA, within)))
+        return kept[craft, spot]
 
     def _start(self, sight: Sight) -> Square | None:
         """Where a walk over Sosaria begins; None: not known."""

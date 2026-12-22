@@ -6,12 +6,12 @@ import random
 import pytest
 
 from py_exodus.combat import magic
-from py_exodus.constants import Profession, Spell, Status
+from py_exodus.constants import SOSARIA, Profession, Spell, Status, Transport, sosaria_steps
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import chest_gold_spell
-from py_exodus.hands import jobs
-from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands import jobs, look_round
+from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS, chase
@@ -23,10 +23,13 @@ from py_exodus.quest.fill import everything
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import load
+from py_exodus.player.player import Player
 from py_exodus.quest.view import Spot, Test, measure
 from py_exodus.world.grounds import ashore, circuit, circuits
 from tests.play_driver import PlaySession
 from tests.test_hands_go import monsters
+from tests.test_player import opening
+from tests.test_player import play as played
 from tests.test_hands_lord_british import GATE, castle, new_game, run
 from tests.quest_helpers import BRITAIN_GATE, YEW_GATE
 from tests.test_hands_shops import (
@@ -950,3 +953,48 @@ def test_a_walk_up_to_prey_is_left_as_it_is(play, full):
     monsters(play, ("dragon", 38, 32))
     hunting_walk = Walk(0, ((40, 40),), prey=frozenset({(40, 41)}))
     assert chase(hunting_walk, look(play.sm), full) is None
+
+
+# --- the hunt on a map that grows (stage 7) -----------------------------------
+
+
+def test_a_hunt_with_no_way_to_its_circuit_walks_towards_it(assets, play):
+    """Discovery: the waypoint is not on the chart, so there is no way to
+    it; the hunt walks to the frontier square nearest it, and passes no turn."""
+    chart = Chart.blank(assets)
+    for _ in range(3):
+        chart.note(look(play.sm))
+    sight = look(play.sm)
+    part = hunting(hunt(circuits()[-1].start), sight, chart)  # the circuit in the west
+    waypoint = part.goals[0]
+    assert chart.tile(SOSARIA, *waypoint) is None
+    assert isinstance(part.instead, Walk) and part.instead.trip.startswith("look ")
+    edge = look_round.frontier(chart, SOSARIA, Transport.FOOT, sight.seen)
+    assert sosaria_steps(part.instead.goals[0], waypoint) == min(sosaria_steps(at, waypoint) for at in edge)
+    assert part.instead.instead == Do("space")  # and with no way to that, the wait for prey
+
+
+def test_on_a_full_chart_the_hunt_waits_as_it_did(play, full):
+    """On the isle of seed 3's stranded party a full chart has no frontier:
+    with no way to the circuit the hunt waits for prey to come."""
+    at(play, 19, 44)
+    play.party.dynamic_objects = []
+    part = hunting(hunt(), look(play.sm), full)
+    assert isinstance(part, Walk) and part.instead == Do("space")
+
+
+def test_a_new_party_in_discovery_passes_no_turn_hunting(assets):
+    sm, _ = opening(assets, 0)
+    keys = played(sm, Player.new(assets, discovery=True), 100)
+    assert len(keys) == 100 and "space" not in keys  # the hunt's first walk had no way, and it passed
+
+
+def test_set_down_on_land_never_seen_it_has_a_goal_after_one_look(assets, play):
+    """A gate's far site (the one to the Snake's isle), a blank chart, one
+    look: the hunt walks towards its circuit, and the region can be explored."""
+    at(play, 57, 46)
+    chart, sight = Chart.blank(assets), look(play.sm)
+    chart.note(sight)
+    assert isinstance(hunting(hunt(), sight, chart).instead, Walk)
+    order = Order("explore", "learn", Spot(SOSARIA, 56, 40), shop="unseen", region=16)
+    assert isinstance(look_round.explore(order, sight, chart), Walk)

@@ -1,0 +1,108 @@
+"""Looking round (the stage 7 design, section 7). A square the party can
+stand on, beside one not on the Chart, is a frontier square. The party
+walks to the nearest; standing there it sees every square around it, so the
+frontier always shrinks. The Chart is the record: what is kept here is only
+a table of the Chart as it is, by ``Chart.land``.
+
+A part of Sosaria (a region of the Book, its middle the spot) is looked
+over until no square of it is unknown, or no frontier square beside one
+of its unknown squares has a way: then it fails "no way".
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Collection, Set
+from functools import lru_cache
+
+from py_exodus.constants import SIZE, SOSARIA, Transport, sosaria_steps
+from py_exodus.hands import sea
+from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.chart import AROUND, Chart, Square
+from py_exodus.hands.eyes import Sight
+from py_exodus.hands.order import Next, Order, Walk, enter
+from py_exodus.hands.route import find
+from py_exodus.quest.book import UNSEEN, UNSEEN_SEA
+from py_exodus.quest.view import Spot
+
+#: The craft a region of each of the Book's two kinds is looked over in.
+CRAFTS = {UNSEEN: Transport.FOOT, UNSEEN_SEA: Transport.SHIP}
+
+
+def frontier(chart: Chart, map_id: int, craft: Transport, seen: Collection[Square] = ()) -> frozenset[Square]:
+    """Every known square open to ``craft``, but one that takes the party
+    elsewhere, with a square beside it neither on the Chart nor in ``seen``
+    (``Sight.seen``: a chest or an open moongate hides a square from the
+    Chart, not from the eyes)."""
+    edge = _edge(chart, map_id, Transport(craft), chart.land(map_id))
+    return frozenset(at for at, unknown in edge.items() if not unknown.issubset(seen))
+
+
+@lru_cache(maxsize=4)
+def _edge(chart: Chart, map_id: int, craft: Transport, land: tuple[str | None, ...]) -> dict[Square, frozenset[Square]]:
+    """Each frontier square, with the squares beside it not known: worked
+    out once for ``land``, the map as it is known."""
+    edge = {}
+    for i, name in enumerate(land):
+        at = (i % SIZE, i // SIZE)
+        unknown = name and frozenset(n for n in _around(chart, map_id, at) if land[n[1] * SIZE + n[0]] is None)
+        if unknown and chart.open_to(map_id, *at, craft) and not chart.takes_away(map_id, *at):
+            edge[at] = unknown
+    return edge
+
+
+def _around(chart: Chart, map_id: int, at: Square) -> list[Square]:
+    """The squares around ``at`` that are on the map."""
+    near = (chart.on_map(map_id, at[0] + dx, at[1] + dy) for dx, dy in AROUND)
+    return [(x, y) for x, y in near if 0 <= x < SIZE and 0 <= y < SIZE]
+
+
+def region(spot: Spot, size: int) -> Callable[[Square], bool]:
+    """Whether a square is in the part of Sosaria whose middle is ``spot``."""
+    x0, y0 = spot.x // size * size, spot.y // size * size
+    return lambda at: x0 <= at[0] < x0 + size and y0 <= at[1] < y0 + size
+
+
+def seen_whole(chart: Chart, spot: Spot, size: int) -> bool:
+    """No square of that part of Sosaria is unknown."""
+    land, x0, y0 = chart.land(SOSARIA), spot.x // size * size, spot.y // size * size
+    return bool(land) and all(land[y * SIZE + x] is not None for y in range(y0, y0 + size) for x in range(x0, x0 + size))
+
+
+def of(squares: Set[Square], chart: Chart, map_id: int, within: Callable[[Square], bool]) -> frozenset[Square]:
+    """Those of a frontier beside an unknown square ``within``: so a
+    region's frontier may stand a step outside it."""
+    return frozenset(
+        at for at in squares if any(within(n) and chart.tile(map_id, *n) is None for n in _around(chart, map_id, at))
+    )
+
+
+def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | None = None, **terms: object) -> Walk | None:
+    """The walk to one of the frontier ``squares``: the nearest by the way
+    in the party's craft; with no such way to any, all of them, for Go to
+    find one by ship or gate. With ``towards``: the one nearest that square,
+    of those on the land the party stands on if any is. Its trip is named
+    after its goal, so each has a Go of its own. ``terms``: Walk's own
+    (``off``, ``wary``, ``instead``). None: no square."""
+    if not squares:
+        return None
+    here = (sight.x, sight.y)
+    if towards is None:
+        found = find(chart, sight.map_id, here, squares, craft=sight.craft, marks=sight.marks)
+        goals = ((here, *found.squares)[-1],) if found else tuple(sorted(squares))
+    else:
+        on = sea.lands(chart, sight.map_id)
+        mine = [at for at in squares if here in on and on.get(at) == on[here]]
+        goals = (min(mine or squares, key=lambda at: (sosaria_steps(at, towards), at)),)
+    trip = f"look {goals[0][0]},{goals[0][1]}" if len(goals) == 1 else "look"
+    return Walk(sight.map_id, goals, trip=trip, **terms)  # type: ignore[arg-type]
+
+
+def explore(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Looks over the region ``order.spot`` is the middle of, ``order.region``
+    squares across, in the craft of its kind (``order.shop``): out to
+    Sosaria first. Done once no square of it is unknown."""
+    if way := enter(order, sight, chart, SOSARIA):
+        return way
+    if seen_whole(chart, order.spot, order.region):
+        return Done()
+    edge = frontier(chart, SOSARIA, CRAFTS[order.shop], sight.seen)
+    return walk(sight, chart, of(edge, chart, SOSARIA, region(order.spot, order.region))) or Failed("no way")
