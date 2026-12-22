@@ -1594,18 +1594,51 @@ def test_a_dry_party_at_level_six_goes_to_the_fountain_then_back(p, full):
 
 
 def test_an_interrupted_errand_is_not_weighed_again(p, full):
-    """The emergency leaves it with no gold, torches or food for the trip;
-    it goes on all the same, with the steps it had spent."""
+    """The emergency, met where it set in, leaves it with no gold, torches or
+    food for the trip; it goes on all the same, with the steps it had spent."""
     v = grown(level=6, marks=(), gold=300)
     mark = p.now(v, full)
     p.tick(40)
     sick = poisoned(v)
     e = p.now(sick, full)
     assert (e.emergency, ways(p)) == ("poisoned", ["touch_kings", e.way])
-    v = replace(outcome(e, sick, p.tree, p.costs), gold=0, torches=0)
+    v = replace(outcome(e, sick, p.tree, p.costs), gold=0, torches=0, at=v.at)
     v = everyone(v, food=30, hp=60)
     p.over("done", v, full, 100)
     assert p.now(v, full) is mark and mark.spent == 40
+
+
+@pytest.mark.parametrize("way, kind, crossed", [
+    ("talk_locked", "locked", False), ("dawn_wizard", "dawn", True),
+])  # fmt: skip
+def test_an_errand_interrupted_in_the_open_is_packed_again_from_another_map(p, full, way, kind, crossed):
+    """One rule for every map, Sosaria too: from the healer's in a town it is
+    at its door again. Round 1's finding: a visit behind locked doors, called
+    off between two of them, went on with the keys it had left. And one whose
+    spot is crossed off by then, as Dawn's is when the wizard is heard, is over."""
+    book, v = discovery_book(), grown(level=6, marks=(), gold=3000, keys=1, powders=0)
+    spot = book.spots("town")[0]
+    book.add(kind, spot)
+    book.add("healer", full.spots("healer")[0])
+    book.add("guild", full.spots("guild")[0])
+    assert p.now(v, book).need == "learn" and len(p.errands) > 1
+    parent = p.errands[-2]
+    visit = p.errands[-1] = Errand(way, "learn", spot, 1653, spent=40, out=True)
+    assert p.now(v, book) is visit
+    e = p.now(poisoned(v), book)
+    assert (visit.inside, e.way, e.emergency) == (0, "pay_cure", "poisoned") and e.spot.map_id != 0
+    if crossed:
+        book.cross_off(kind, spot)
+    healed = replace(v, at=e.spot)
+    p.over("done", healed, book, 100)
+    e = p.now(healed, book)
+    assert p.errands[0].way == parent.way
+    if crossed:
+        assert way not in ways(p)
+    else:
+        again = p.errands[1]
+        assert (again.way, again.spot, again.spent, again.out) == (way, spot, 40, False) and again is not visit
+        assert e.way == "buy_keys"
 
 
 def test_an_errand_interrupted_in_the_open_is_not_packed_again(p, full):
@@ -1736,7 +1769,7 @@ def test_a_game_saved_in_an_emergency_goes_on_serving_it(p, full):
     assert (e.way, e.emergency) == ("grocer", "starving")
     fed = everyone(hungry, food=100)
     q.over("done", fed, full, 100)
-    assert q.now(fed, full) == mark
+    assert q.now(fed, full) == replace(mark, inside=None)  # where it was interrupted
 
 
 def test_what_is_set_aside_is_saved(p, full):

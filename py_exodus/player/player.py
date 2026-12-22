@@ -5,8 +5,9 @@ Its rules, and there are no others:
 
 - The planner is asked when an order has ended, and at every look on a map
   while one is running: only an emergency changes the answer.
-- An errand taken up again gets its order back, memory and all, if the party
-  is on the map where it last was.
+- An errand taken up again gets its order back, memory and all. One that is
+  packed again first, as the party has changed maps, is another errand to the
+  planner, and gets an order of its own.
 - A failure about where the party stands (answers.STANDING) is told as such:
   the place it went to is not to blame.
 - After ``Done`` the need is looked at again by the planner's own test. If it
@@ -55,7 +56,7 @@ class Choice:
     need: str
     spot: Spot | None
     why: str  # the planner's sentence
-    result: str  # "done", "dropped" (by the planner), "dropped: another place", or "failed: " and why
+    result: str  # "done", "dropped" (by the planner), or "failed: " and why
     keys: int
     view: dict  # the party as the planner saw it then
 
@@ -69,7 +70,6 @@ class _Out:
     turn: int
     why: str
     view: dict  # as it was given
-    map_id: int  # where the party last was while it was being done
     keys: int = 0
 
 
@@ -135,11 +135,8 @@ class Player:
 
     # --- the errands and their orders ---
     def _ask(self, sm: Any, sight: Sight) -> None:
-        now = self._now
-        if now:  # its last key brought the party here, whatever is on from now
-            now.map_id = sight.map_id
         errand = self.planner.now(self._view(sm, sight), self.book)
-        if now and errand is now.errand:
+        if self._now and errand is self._now.errand:
             return
         for out in [o for o in self._outs if not any(o.errand is e for e in self.planner.errands)]:
             self._drop(out, "dropped")
@@ -148,14 +145,11 @@ class Player:
             self.hands.stop(sm)
             return
         out = next((o for o in self._outs if o.errand is errand), None)
-        if out and out.map_id != sight.map_id:  # its memory is of another place
-            self._drop(out, "dropped: another place")
-            out = None
         if out is None:
             way = self.planner.tree.ways[errand.way]
             numbers = _numbers(self._view(sm, sight))
             order = order_for(errand, way, self.planner.tree, self.book)
-            out = _Out(errand, order, sight.turn, self.planner.why(), numbers, sight.map_id)
+            out = _Out(errand, order, sight.turn, self.planner.why(), numbers)
             self._outs.append(out)
         self._give(out)
 
@@ -222,7 +216,8 @@ class Player:
     @classmethod
     def from_dict(cls, data: dict, assets: AssetManager) -> Player:
         """An order the planner no longer has is dropped with its errand. A
-        game saved before the chart was kept knows everything of the map."""
+        game saved before the chart was kept knows everything of the map.
+        Older games kept the map an order was last on (``map_id``)."""
         book = Book.from_dict(data["book"])
         for ground in fill.new().spots(GROUND):  # a book saved before there were hunting grounds
             book.add(GROUND, ground)
@@ -235,7 +230,7 @@ class Player:
         errands = player.planner.errands
         player.choices = [Choice(**{**c, "spot": c["spot"] and Spot(*c["spot"])}) for c in data["choices"]]
         outs = [
-            _Out(**{**d, "errand": errands[d["errand"]], "order": Order.from_dict(d["order"])})
+            _Out(**{**{k: v for k, v in d.items() if k != "map_id"}, "errand": errands[d["errand"]], "order": Order.from_dict(d["order"])})
             if d["errand"] < len(errands) else None
             for d in data["outs"]
         ]  # fmt: skip

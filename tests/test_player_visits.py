@@ -34,11 +34,11 @@ def play_on(game, player, errand):
             break
 
 
-def sent(assets, name, way, kind, level, food=500, phase=0, casters=True):
+def sent(assets, name, way, kind, level, food=500, phase=0, casters=True, discovery=True, gold=0):
     """The errand, sent out from the place's own square on Sosaria with
     nothing added for the walk there, and played as far as ``play_on`` goes.
     ``food`` each; None: what its pack asks for. Without ``casters`` there is
-    nobody to heal or to stop time by magic."""
+    nobody to heal or to stop time by magic. ``gold``: over what it packs."""
     game, spot = new_game(assets, seed=0), Spot(SOSARIA, *gate(name))
     for m in game.party.members:
         m.character.level, m.character.max_hp, m.hp, m.food = level, 1200, 1200, food or 0
@@ -51,7 +51,8 @@ def sent(assets, name, way, kind, level, food=500, phase=0, casters=True):
         first.gold, first.powder = 2 * BRIBE, 3
     else:
         first.gold, first.keys = 6 * BRIBE, 8
-    player = Player.new(assets, discovery=True)
+    first.gold += gold
+    player = Player.new(assets, discovery=discovery)
     player.book.add("town" if way == "talk_locked" else "dawn", spot, 0)
     player.book.add(kind, spot, 0)
     errand = Errand(way, "learn", spot, COSTS.do(player.planner.tree.ways[way].cost, level), out=True)
@@ -92,33 +93,33 @@ def test_dawns_pack_has_food_for_the_longest_wait_at_its_gate(assets):
     assert all(m.food >= player.planner.tree.starving for m in game.party.members)
 
 
-def well_out_of_dawn(game, player, errand, spot, ways=()):
-    """The wizard heard and everyone out alive, with no errand between but
-    those of ``ways``, seen to in Dawn. What ails the party is seen to
-    outside; once that is over the errand is done where the party stands,
-    with no second visit."""
+def through_dawn(assets, **kw):
+    """The visit to Dawn by a party that knows the towns, played to the end
+    of the errand with whatever comes between, and nothing given to it. The
+    game, the player, and what was done before it was out."""
+    game, player, errand, spot = sent(assets, "DAWN", "dawn_wizard", "dawn", 12, discovery=False, **kw)
     assert "dig_isles" in heard(game) and game.screen.map_id == SOSARIA
-    assert player.planner.errands[0] is errand and errand.inside is None
-    assert {(c.way, c.result) for c in player.choices} == {(way, "done") for way in ways}
-    for m in game.party.members:
-        m.hp, m.food, m.status = 1200, 500, Status.GOOD
-    while any(e is errand for e in player.planner.errands):
-        assert getattr(game.screen, "map_id", None) != DAWN
+    assert player.planner.errands[0] is errand  # called away before it could say it is done
+    before, maps = [(c.way, c.result) for c in player.choices], []
+    while "dawn_wizard" in [e.way for e in player.planner.errands] and any(m.hp > 0 for m in game.party.members):
         player.step(game.sm)
         game.sm.update(1 / 60)
-    assert [c.result for c in player.choices if c.way == "dawn_wizard"] == ["done"]
-    assert spot not in player.book.spots("dawn")
+        now = getattr(game.screen, "map_id", None)
+        if now is not None and maps[-1:] != [now]:
+            maps.append(now)
+    assert DAWN not in maps and spot not in player.book.spots("dawn")
+    return game, player, before
 
 
 @pytest.mark.parametrize("food", (49, 47))
 def test_hunger_in_dawn_calls_nobody_out(assets, food):
     """At the longest wait they come under the starving line in Dawn: with 49
     on the way out, with 47 before the fight. Only the errand that is on stops
-    time for the guards, so it is carried through; the food is seen to outside."""
-    game, player, errand, spot = sent(assets, "DAWN", "dawn_wizard", "dawn", 12, food=food, phase=1)
-    assert all(0 < m.food < player.planner.tree.starving and m.hp > 0 for m in game.party.members)
-    assert player.planner.errands[1].emergency == "starving"
-    well_out_of_dawn(game, player, errand, spot)
+    time for the guards, so it is carried through. The food is seen to outside,
+    at a grocer's, and the errand that is over is not taken up again."""
+    game, player, before = through_dawn(assets, food=food, phase=1)
+    assert not before and "grocer" in [c.way for c in player.choices]
+    assert all(m.food >= player.planner.tree.starving and m.hp > 0 for m in game.party.members)
 
 
 ILL = {"near death": dict(hp=60), "poisoned": dict(status=Status.POISONED), "dead": dict(hp=0, status=Status.DEAD)}
@@ -127,23 +128,27 @@ ILL = {"near death": dict(hp=60), "poisoned": dict(status=Status.POISONED), "dea
 @pytest.fixture
 def ill(request, monkeypatch):
     """The second in line, as the fight with the wizard leaves them."""
-    ended = TownScreen.end_combat
+    ended, left = TownScreen.end_combat, []
 
     def end(screen, *args, **kw):
         ended(screen, *args, **kw)
-        for name, value in ILL[request.param].items():
-            setattr(screen.party.members[1], name, value)
+        if not left:
+            left.append(request.param)
+            for name, value in ILL[request.param].items():
+                setattr(screen.party.members[1], name, value)
 
     monkeypatch.setattr(TownScreen, "end_combat", end)
     return request.param
 
 
 @pytest.mark.parametrize("ill, casters, ways", [
-    ("near death", True, ("cast_heal",)), ("near death", False, ()), ("poisoned", True, ()), ("dead", True, ()),
+    ("near death", True, {"cast_heal"}), ("near death", False, set()), ("poisoned", True, set()), ("dead", True, set()),
 ], indirect=["ill"])  # fmt: skip
 def test_whoever_the_fight_in_dawn_hurt_is_seen_to_there(assets, ill, casters, ways):
-    """By magic, if there is any, and never at a healer's: the guards are
-    after the party, and only the errand that is on stops time for them."""
-    game, player, errand, spot = sent(assets, "DAWN", "dawn_wizard", "dawn", 12, casters=casters)
-    assert [m.hp > 0 for m in game.party.members] == [True, ill != "dead", True, True]
-    well_out_of_dawn(game, player, errand, spot, ways)
+    """By magic, if there is any, and at a healer's only when the party is
+    out: the guards are after it, and only the errand that is on stops time."""
+    game, player, before = through_dawn(assets, casters=casters, gold=1000)
+    assert {way for way, _ in before} == ways
+    sick = game.party.members[1]
+    assert all(m.hp > 0 for m in game.party.members) and sick.status == Status.GOOD
+    assert 100 * sick.hp >= player.planner.tree.near_death * sick.max_hp

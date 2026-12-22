@@ -130,17 +130,11 @@ def below(games: list) -> dict[str, dict]:
             key = ways[v["way"]].cost if v["way"] else None  # the errand's own way, not one waiting under it
             if key in BY_VISIT:
                 by[key, v["level"]].append({**v, "steps": v["keys"]})
-        walked: dict[tuple, dict] = {}  # an errand given again inside the dungeon: its walk to the door
         for o in g.outings:
             if ways[o["way"]].cost not in BY_ERRAND:
                 continue
-            same = o["way"], o["spot"]
-            first = walked.pop(same, o)
-            keys = o["keys"] + (first["keys"] if first is not o else 0)
-            if o["result"] == "dropped: another place":
-                walked[same] = {**first, "keys": keys}
-            elif keys:
-                by[ways[o["way"]].cost, o["level"]].append({**o, "steps": max(1, keys - first["walk"])})
+            if o["keys"]:
+                by[ways[o["way"]].cost, o["level"]].append({**o, "steps": max(1, o["keys"] - o["walk"])})
     rows: dict[str, dict] = defaultdict(dict)
     for (key, level), os_ in sorted(by.items()):
         band = bands[costs._band(level)]

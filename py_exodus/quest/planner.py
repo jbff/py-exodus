@@ -46,7 +46,7 @@ class Errand:
     reserved: int = 0  # gold no other errand may count on
     emergency: str | None = None  # the one it is done for
     out: bool = False  # it has passed its door
-    inside: int | None = None  # the map it was interrupted in, if not Sosaria
+    inside: int | None = None  # the map it was interrupted in
 
     @property
     def budget(self) -> int:
@@ -120,8 +120,8 @@ class Planner:
             elif errand.spent > errand.budget:
                 self._fail()
             elif errand.inside not in (None, self._view.at.map_id):
-                # Interrupted in a place the party has left since: it waits at its door, and is packed again.
-                errand.out, errand.inside = False, None
+                # Interrupted on a map the party has left since: another errand, which waits at its door to be packed.
+                self.errands[-1] = replace(errand, out=False, inside=None)
             elif errand.out:
                 errand.inside = None
                 return errand
@@ -190,7 +190,7 @@ class Planner:
             plan = self._relief(emergency) if self._set_off(emergency) else None
             if plan:
                 left = self.errands[-1] if self.errands else None
-                if left and left.inside is None and self._view.at.map_id != SOSARIA:
+                if left and left.inside is None:
                     left.inside = self._view.at.map_id
                 self._served.append((emergency, len(self.errands)))
                 self._send(self._ask_of(emergency), plan)
