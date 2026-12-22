@@ -55,8 +55,8 @@ def dawn(**memory):
     return Order("dawn_wizard", "learn", SPOT, shop="dawn", memory=memory)
 
 
-def given(play, order):
-    hands = Hands(Chart.full(play.asset_mgr))
+def given(play, order, chart=None):
+    hands = Hands(chart or Chart.full(play.asset_mgr))
     hands.give(order)
     return hands
 
@@ -69,7 +69,7 @@ def inside(play, at=CORNER):
 
 def pack(play):
     """What the way packs for the guards."""
-    play.party.members[0].powder, play.party.members[1].gold = 2, 2 * BRIBE
+    play.party.members[0].powder, play.party.members[1].gold = 3, 2 * BRIBE
 
 
 def beside_a_guard(play, *steps):
@@ -139,11 +139,12 @@ def test_the_jester_is_heard_from_beside_the_lava(assets):
 @pytest.mark.parametrize("seed", range(3))
 def test_a_door_with_monsters_seen_behind_it_stays_shut(assets, fights, seed):
     """The castle's cell of monsters, seen through its door: they would
-    attack, and then every guard would. No key is spent on it, the visit
-    ends as any other does, and the party walks out."""
+    attack, and then every guard would. No key is spent on it, and the party
+    walks out. Nothing of the castle is known; the visit ends as any other
+    does, though a thief who was heard stands in his cell's door for good."""
     play, order = castle_visit(assets, seed)
     screen = play.screen
-    hands = given(play, order)
+    hands = given(play, order, Chart.blank(assets))
     end, _ = run(play, hands, limit=4000)
     assert end == Done() and order.memory["no_more"] and "dawn_where" in heard(play)
     assert screen.game_map.get_tile(*CELL_DOOR).rule == "locked_door"
@@ -353,7 +354,7 @@ def test_a_spell_counts_for_one_stop_and_a_powder_is_packed(play):
     assert shortfall(packed(play), two) == 0 and look(play.sm).time_stops == 2
     play.party.members[0].mp = play.party.members[1].mp = Spell.ALTAIR.cost - 1
     assert shortfall(packed(play), two) == 1 and look(play.sm).time_stops == 1
-    assert Ask("time_stops", 2) in way.pack and Ask("gold", 2 * BRIBE) in way.pack
+    assert Ask("time_stops", 3) in way.pack and Ask("gold", 2 * BRIBE) in way.pack
 
 
 def test_powders_are_bought_at_a_guild(play):

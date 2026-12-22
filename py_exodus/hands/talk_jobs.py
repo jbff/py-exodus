@@ -79,7 +79,8 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
             return _bribing(order, sight, chart, goals, shut) or walk
         unseen = to_see(memory, sight, chart, street, near, through)
         if unseen is not None:
-            return _bribing(order, sight, chart, (unseen,), shut) or Walk(sight.map_id, (unseen,), off=shut, trip=f"see {unseen}")
+            walk = Walk(sight.map_id, (unseen,), off=shut, trip=_look(unseen), skips=(_look(unseen),))
+            return _bribing(order, sight, chart, (unseen,), shut) or walk
     behind = _behind(chart, sight.map_id, street) - shut
     if doors and behind:
         return _bribing(order, sight, chart, behind, shut) or Walk(sight.map_id, tuple(sorted(behind)), off=shut, trip="doors")
@@ -105,11 +106,17 @@ def to_see(
     fro does not turn the party to and fro. None: there is none."""
     ends = frontier(chart, sight.map_id, Transport.FOOT, sight.seen, doors=doors) & street
     unseen = street - {tuple(at) for at in memory["seen"]} | ends
-    unseen = {at for at in unseen if not chart.takes_away(sight.map_id, *at)}
+    passed = memory.get("passed", ())
+    unseen = {at for at in unseen if not chart.takes_away(sight.map_id, *at) and _look(at) not in passed}
     kept = tuple(memory.get("square") or ())
     square = kept if kept in unseen and near({kept: {kept}}) else near({at: {at} for at in unseen})
     memory["square"] = square and list(square)
     return square
+
+
+def _look(square: Square) -> str:
+    """The name of the walk to see what is there."""
+    return f"see {square}"
 
 
 def nearest(

@@ -865,7 +865,7 @@ def test_dawn_is_crossed_off_once_it_has_told_all():
         while dawn in g.book.spots("dawn"):
             told, g.party.powder = g.book.knows("dig_isles"), 5
             finish(g.outing(errand("dawn_wizard", "learn", dawn)), g)
-            assert g.party.powder == (5 if told else 3)
+            assert g.party.powder == (5 if told else 2)
             g.at = dawn
         assert g.book.knows("dig_isles", "exotics", "dig", "ambrosia")
         assert not g.book.add("dawn", dawn)

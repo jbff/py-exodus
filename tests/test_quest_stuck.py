@@ -303,7 +303,7 @@ def test_healer_and_dig_site(p, full, well, hp):
 
 
 def test_dawn_without_gold(p, full, well):
-    """Dawn's guards are held off by stopping time, twice, and by two bribes;
+    """Dawn's guards are held off by stopping time, three times, and by two bribes;
     parties that came without were killed. Here every way to find out more teaches nothing."""
     book = Book()
     book.learn("mark_kings")
@@ -321,10 +321,10 @@ def test_dawn_without_gold(p, full, well):
 
     log = run(p, v, book, answer)
     for turn in log:
-        assert turn.way != "dawn_wizard" or turn.before.gold >= 2 * BRIBE and turn.before.powders >= 2
+        assert turn.way != "dawn_wizard" or turn.before.gold >= 2 * BRIBE and turn.before.powders >= 3
     assert {"talk", "pub_line", "explore"} <= set(ways(log))
     # It is those: with them in hand, and the rest tried, it goes.
-    q, rich = Planner(p.tree, p.costs), replace(v, gold=2 * BRIBE, powders=2)
+    q, rich = Planner(p.tree, p.costs), replace(v, gold=2 * BRIBE, powders=3)
     for _ in range(8):
         e = q.now(rich, book)
         if e.way == "dawn_wizard":
