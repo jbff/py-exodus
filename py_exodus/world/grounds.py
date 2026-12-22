@@ -51,10 +51,13 @@ def circuits() -> tuple[Circuit, ...]:
 
 #: Where to look for the whirlpool: down the west edge and along the south
 #: edge of the sea, where it drifts longest (measured with the drift on two
-#: million moves). Not a hunting circuit: nobody picks it by a town.
+#: million moves), with a look into the west bay, where the rim's sight never
+#: reaches and it hides a seventh of the time (400 searches in the game: the
+#: 90th percentile 930 turns without it, 544 with). Not a hunting circuit:
+#: nobody picks it by a town.
 WHIRLPOOL_LOOP = Circuit(
     "whirlpool", (), "the rim of the sea",
-    ((2, 10), (2, 24), (2, 38), (2, 52), (2, 62), (20, 62), (38, 62), (56, 62)),
+    ((2, 10), (2, 24), (2, 38), (20, 46), (2, 52), (2, 62), (20, 62), (38, 62), (56, 62)),
 )  # fmt: skip
 
 

@@ -95,7 +95,7 @@ def test_with_no_ship_it_fails(bay, full):  # noqa: F811
 
 def test_the_loop_is_no_hunting_circuit():
     assert grounds.WHIRLPOOL_LOOP not in grounds.circuits()
-    assert len(LOOP) == 8 and all(x == 2 or y == 62 for x, y in LOOP)
+    assert len(LOOP) == 9 and all(x == 2 or y == 62 for x, y in LOOP if (x, y) != (20, 46))  # but the look into the bay
 
 
 def test_every_waypoint_and_leg_is_open_sea(full):  # noqa: F811
@@ -128,4 +128,4 @@ def test_the_loop_over_water_not_seen_looks_round_towards_the_waypoint(bay, asse
 def test_on_a_full_chart_the_search_is_as_it_was(bay, full):  # noqa: F811
     aboard(bay, (10, 62))
     bay.screen.whirlpool.x, bay.screen.whirlpool.y = 47, 17
-    assert to_the_whirlpool(order(), look(bay.sm), full) == Walk(SOSARIA, ((2, 62),), trip="leg 4")
+    assert to_the_whirlpool(order(), look(bay.sm), full) == Walk(SOSARIA, ((2, 62),), trip="leg 5")
