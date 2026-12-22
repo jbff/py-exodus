@@ -33,8 +33,8 @@ SPOT = Spot(SOSARIA, *gate("DAWN"))
 WIZARD, FLANKS, CORNER = (57, 57), {(57, 56), (56, 57)}, (56, 56)
 #: The straight way out, three squares of it ahead of the party and clear.
 ROAD = (20, 32)
-#: The door of the castle's cell of a balron, a daemon, a pincher and a thief.
-CELL_DOOR = (46, 44)
+#: The doors of the castle's cells: the monsters', and three with a thief in each.
+CELLS = (46, 44), (46, 40), (40, 40), (40, 44)
 
 
 @pytest.fixture(scope="module")
@@ -137,17 +137,16 @@ def test_the_jester_is_heard_from_beside_the_lava(assets):
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_a_door_with_monsters_seen_behind_it_stays_shut(assets, fights, seed):
-    """The castle's cell of monsters, seen through its door: they would
-    attack, and then every guard would. No key is spent on it, and the party
-    walks out. Nothing of the castle is known; the visit ends as any other
-    does, though a thief who was heard stands in his cell's door for good."""
+def test_the_castles_cells_stay_shut(assets, fights, seed):
+    """Monsters are seen in one, who would attack, and then every guard
+    would; in the others is a thief with nothing to say. The jester is
+    heard, no key is spent on a cell, and the party walks out. Nothing of the castle is known; the visit ends as any other does."""
     play, order = castle_visit(assets, seed)
     screen = play.screen
     hands = given(play, order, Chart.blank(assets))
     end, _ = run(play, hands, limit=4000)
     assert end == Done() and order.memory["no_more"] and "dawn_where" in heard(play)
-    assert screen.game_map.get_tile(*CELL_DOOR).rule == "locked_door"
+    assert [screen.game_map.get_tile(*door).rule for door in CELLS] == ["locked_door"] * 4
     hands.give(Order("go_home", "", order.spot))
     while play.screen is screen:
         hands.step(play.sm)
@@ -155,17 +154,38 @@ def test_a_door_with_monsters_seen_behind_it_stays_shut(assets, fights, seed):
     assert not fights and all(m.hp > 0 for m in play.party.members)
 
 
-def test_a_door_with_only_townsfolk_behind_it_is_opened(assets, fights):
-    """The same cell, with a cleric in it."""
+def in_the_cell(assets, line, movement, *monsters):
+    """The castle visited with a cleric in the monsters' cell, and those of
+    the ``monsters`` left there. Who was talked to, him, and is the door open?"""
     play, order = castle_visit(assets, seed=0)
-    game_map, (x, y) = play.screen.game_map, CELL_DOOR
-    cell = [n for n in game_map.npcs if x < n.x <= x + 2 and abs(n.y - y) <= 1]
-    him = cell[0]
-    him.tile_name, him.movement, him.x, him.y = "cleric", "FIXED", x + 2, y
-    game_map.npcs = [n for n in game_map.npcs if n not in cell[1:]]
+    game_map, (door, y) = play.screen.game_map, CELLS[0]
+    cell = [n for n in game_map.npcs if door < n.x <= door + 2 and abs(n.y - y) <= 1]
+    him = next(n for n in cell if n.tile_name == "thief")
+    him.tile_name, him.movement, him.x, him.y, him.conversation = "cleric", movement, door + 2, y, line
+    game_map.npcs = [n for n in game_map.npcs if n not in cell or n is him or n.tile_name in monsters]
     _, talks, _ = talked(play, order)
-    assert len(cell) == 4 and him in talks and not fights
-    assert game_map.get_tile(x, y).rule != "locked_door"
+    return talks, him, game_map.get_tile(door, y).rule != "locked_door"
+
+
+def test_a_door_is_opened_for_someone_with_something_to_say(assets, fights):
+    talks, him, opened = in_the_cell(assets, "HELLO!", "FIXED")
+    assert him in talks and opened and not fights
+
+
+def test_a_mute_person_stays_behind_his_door(assets, fights):
+    talks, him, opened = in_the_cell(assets, None, "FIXED")
+    assert him not in talks and not opened and not fights
+
+
+def test_with_a_monster_beside_him_the_door_stays_shut(assets, fights):
+    talks, him, opened = in_the_cell(assets, "HELLO!", "FIXED", "balron")
+    assert him not in talks and not opened and not fights
+
+
+def test_one_let_out_is_heard_and_the_town_left(assets, fights):
+    """He would follow the party about."""
+    talks, him, opened = in_the_cell(assets, "HELLO!", "FOLLOW_AVATAR")
+    assert opened and talks[-1] is him and not fights
 
 
 # --- the gate ------------------------------------------------------------------

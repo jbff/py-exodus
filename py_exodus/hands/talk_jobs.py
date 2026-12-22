@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple
 
 from py_exodus.constants import Transport
 from py_exodus.entities.upkeep import line_prices
@@ -32,9 +32,6 @@ from py_exodus.special_commands import VISION
 
 #: The kinds of a talk's spot: those in the streets, and those behind locked doors.
 STREETS, LOCKED = "untalked", "locked"
-#: Turns a person is seen on one square before the job takes it that they
-#: never move: a wanderer stands so long one time in 2 ** STILL.
-STILL = 8
 #: How many stand round the Circle of Light, the middle of whom is its square.
 _CIRCLE = 4
 
@@ -43,52 +40,83 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     """Everyone in the town whose way in is ``order.spot`` is talked to
     once, but the guards, the keepers and Lord British: the nearest in
     sight first; with none, the party walks to the nearest street square
-    not yet in sight; with none left, the town has ``no_more``. Of a spot
-    of the kind "locked", behind the town's locked doors too: a door is
-    opened only when nothing else leads on, never one with a monster seen
-    behind it (``_shut``), and a guard in the way is bribed. Nobody is attacked. A town of the streets with a locked door
-    that leads where the party has not seen is ``found`` "locked"."""
+    not yet in sight; with none left, the town has ``no_more``. Nobody is
+    attacked. A town of the streets with a locked door that leads where the
+    party has not seen is ``found`` "locked".
+
+    Of a spot of the kind "locked", behind the town's locked doors too: a
+    door is opened only when the party has looked through every one it can
+    walk up to, and only if it is worth it (``_judge``), first one with
+    someone to hear behind it. A guard in the way is bribed. Whoever comes out through
+    his door would follow the party about: once he is heard, it leaves the
+    town at once (``_leave``). The town is new when it goes in again, for
+    the next door worth a key; the doors it opened stay shut then."""
+    memory = order.memory
+    if "out" in memory:
+        if sight.map_id != SOSARIA:
+            return enter(order, sight, chart, SOSARIA)  # type: ignore[return-value]
+        if memory["out"] == "done":
+            memory["no_more"] = True
+            return Done()
+        if not _keys(sight):
+            return Failed("no way")
+        del memory["out"]
     town = chart.leads_to(order.spot.x, order.spot.y)
     if way := enter(order, sight, chart, town):
         return way
-    memory, here = order.memory, (sight.x, sight.y)
+    here = (sight.x, sight.y)
     people = _follow(memory, sight)
     note_seen(memory, sight)
     _hear_the_circle(order, sight)
     tries, passed = memory.get("tries", {}), set(memory.get("passed", ()))
+    doors = order.shop == LOCKED
+    if doors:  # those of the way in: a door it opens later makes no street of what is behind it
+        plain = set(map(tuple, memory.setdefault("streets", sorted(map(list, streets(chart, sight.map_id, here))))))
+    judged = _judge(memory, sight, chart, people)
+    if doors and "inside" in memory and _moved(memory, memory["inside"]):
+        _leave(memory, sight, chart, plain, judged)
+        return enter(order, sight, chart, SOSARIA)  # type: ignore[return-value]
     waiting = {i: f for i, f in people.items() if not tries.get(_name(i)) and _name(i) not in passed}
     for i, f in waiting.items():
         if direction := KEYS.get((f.x - sight.x, f.y - sight.y)):
             memory["to"] = [f.x, f.y]
+            if doors and (f.x, f.y) not in plain:
+                memory["inside"] = i
             speaker = str(min(sight.living))
             return attempt(order, Do("t", (("talk:member", speaker), ("talk:direction", direction)), _name(i)))
-    doors, shut = order.shop == LOCKED, _shut(memory, sight, chart)
     if doors:  # those in the streets were heard on the streets' visit
-        # Those of the way in: a door it opens later makes no street of what is behind it.
-        plain = set(map(tuple, memory.setdefault("streets", sorted(map(list, streets(chart, sight.map_id, here))))))
         waiting = {i: f for i, f in waiting.items() if not plain.intersection(_beside(f))}
+    shut = judged.shut
     for through in (False, True)[: doors + 1]:  # a door only when nothing else leads on
         street = streets(chart, sight.map_id, here, through, shut)
         # In the streets a guard in the way is a wall; behind the doors he is bribed.
         guards = frozenset() if doors else {(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS}
-        near = partial(nearest, sight, chart, keys=sum(m.keys for m in sight.members) if through else 0, blocked=guards | shut)
+        if through and looks:
+            return _bribing(order, sight, chart, looks, shut) or Walk(sight.map_id, tuple(sorted(looks)), off=shut, trip="doors")
+        near = partial(nearest, sight, chart, keys=_keys(sight) if through else 0, blocked=guards | shut)
         person = near({i: set(_beside(f)) & street for i, f in waiting.items()})
         if person is not None:
             goals = tuple(sorted(set(_beside(waiting[person])) & street))
             walk = Walk(sight.map_id, goals, off=shut, trip=_name(person), skips=(_name(person),))
             return _bribing(order, sight, chart, goals, shut) or walk
+        if through and (calls := judged.calls & street):
+            return _bribing(order, sight, chart, calls, shut) or Walk(sight.map_id, tuple(sorted(calls)), off=shut, trip="doors")
         unseen = to_see(memory, sight, chart, street, near, through)
         if unseen is not None:
-            walk = Walk(sight.map_id, (unseen,), off=shut, trip=_look(unseen), skips=(_look(unseen),))
+            walk = Walk(sight.map_id, (unseen,), off=shut, trip=f"see {unseen}")
             return _bribing(order, sight, chart, (unseen,), shut) or walk
-    behind = _behind(chart, sight.map_id, street) - shut
-    if doors and behind:
-        return _bribing(order, sight, chart, behind, shut) or Walk(sight.map_id, tuple(sorted(behind)), off=shut, trip="doors")
+        if not through:
+            behind = _behind(chart, sight.map_id, street) - shut
+            looks = {(x + dx, y) for x, y in behind for dx in (-1, 1)} & street  # from there one sees through
     unheard = any(not tries.get(_name(i)) for i in range(len(memory["people"])))
     if not doors and (behind or unheard):
         _found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
     memory["no_more"] = True
     return Done()
+
+
+def _keys(sight: Sight) -> int:
+    return sum(m.keys for m in sight.members)
 
 
 def note_seen(memory: dict, sight: Sight) -> None:
@@ -104,19 +132,17 @@ def to_see(
     room does that was seen through its door (``doors``: at a locked door
     too). It is kept while there is a way to it, so a guard who steps to and
     fro does not turn the party to and fro. None: there is none."""
-    ends = frontier(chart, sight.map_id, Transport.FOOT, sight.seen, doors=doors) & street
-    unseen = street - {tuple(at) for at in memory["seen"]} | ends
-    passed = memory.get("passed", ())
-    unseen = {at for at in unseen if not chart.takes_away(sight.map_id, *at) and _look(at) not in passed}
+    unseen = _unseen(memory, sight, chart, street, doors)
     kept = tuple(memory.get("square") or ())
     square = kept if kept in unseen and near({kept: {kept}}) else near({at: {at} for at in unseen})
     memory["square"] = square and list(square)
     return square
 
 
-def _look(square: Square) -> str:
-    """The name of the walk to see what is there."""
-    return f"see {square}"
+def _unseen(memory: dict, sight: Sight, chart: Chart, street: set[Square], doors: bool) -> set[Square]:
+    ends = frontier(chart, sight.map_id, Transport.FOOT, sight.seen, doors=doors) & street
+    unseen = street - {tuple(at) for at in memory["seen"]} | ends
+    return {at for at in unseen if not chart.takes_away(sight.map_id, *at)}
 
 
 def nearest(
@@ -146,10 +172,10 @@ def _follow(memory: dict, sight: Sight) -> dict[int, Figure]:
     wandered there since (a wanderer steps at random, so it gets about as
     far as the root of the turns), the nearest first. Anyone else is new.
     Only one seen to move wanders out of sight: one never seen to move is
-    where they were, unless that square is in sight and they are not on it,
-    and has not moved if seen on one square for ``STILL`` turns. The memory
-    notes where each was seen first and last, since when they stand there,
-    when they were seen last, and what was in sight at the last look."""
+    where they were, unless that square is in sight and they are not on it:
+    a prisoner stands at his door till it is opened. The memory notes where
+    each was seen first and last, since when they stand there, when they
+    were seen last, and what was in sight at the last look."""
     people = memory.setdefault("people", [])
     folk = [f for f in sight.figures if _townsfolk(f)]
     watched = {tuple(at) for at in memory.get("view", ())}
@@ -157,7 +183,7 @@ def _follow(memory: dict, sight: Sight) -> dict[int, Figure]:
 
     def near(f: Figure, tile: str, x: int, y: int, first: int, since: int, last: int) -> int | None:
         steps = max(abs(f.x - x), abs(f.y - y))
-        moves = (f.x, f.y) in watched and (since > first or last - since < STILL and (x, y) in sight.seen)
+        moves = (f.x, f.y) in watched and (since > first or (x, y) in sight.seen)
         return steps if tile == f.name and (not steps or moves and steps**2 <= sight.turn - last) else None
 
     pairs = sorted(
@@ -181,16 +207,63 @@ def _beside(f: Figure) -> list[Square]:
     return [(f.x + dx, f.y + dy) for dx, dy in BESIDE]
 
 
-def _shut(memory: dict, sight: Sight, chart: Chart) -> frozenset[Square]:
-    """The locked doors that stay shut: a monster was seen where it can walk
-    to the door, by the Chart, and not to the party. Let out it would attack,
-    and a fight sets every guard on the party. Where each was seen is kept,
-    as it goes out of sight again."""
+class _Judged(NamedTuple):
+    """The locked doors of a town with someone seen behind them, and those
+    opened before the party last left it."""
+
+    shut: frozenset[Square]  # not worth a key
+    calls: frozenset[Square]  # someone behind it has something to say
+
+
+def _judge(memory: dict, sight: Sight, chart: Chart, people: dict[int, Figure]) -> _Judged:
+    """Which doors are worth a key, by who was seen where they can walk to
+    the door, by the Chart, and not to the party. With a monster there it
+    stays shut: let out it would attack, and a fight sets every guard on the
+    party. Else someone there must have something to say: a mute prisoner
+    stays in, and a guards' room or a shopkeeper's back door is left. With
+    nobody seen, nothing is known against the door. Where each was seen is
+    kept, as they go out of sight again."""
     street = chart.walks(sight.map_id, {(sight.x, sight.y)})
-    lurking = {tuple(at) for at in memory.get("lurking", ())}
-    lurking |= {(f.x, f.y) for f in sight.figures if f.hostile} - street
-    memory["lurking"] = sorted(map(list, lurking))
-    return frozenset(_doors(chart, sight.map_id, chart.walks(sight.map_id, lurking)))
+    locked = {tuple(at) for at in memory.get("locked", ())} | _doors(chart, sight.map_id, street)
+    memory["locked"] = sorted(map(list, locked))
+    notes = {(name, x, y): what for name, x, y, what in memory.get("behind", ())}
+    index = {f: i for i, f in people.items()}
+    for f in sight.figures:
+        if (f.x, f.y) in street:
+            continue
+        what = "monster" if f.hostile else "mute"
+        if f.speaks and f in index and not memory.get("tries", {}).get(_name(index[f])):
+            what = "speaks"
+        notes[f.name, f.x, f.y] = what
+    memory["behind"] = [[*who, what] for who, what in sorted(notes.items())]
+    seen: dict[Square, set[str]] = {}
+    for (_, x, y), what in notes.items():
+        if (x, y) not in street:
+            for door in _doors(chart, sight.map_id, chart.walks(sight.map_id, {(x, y)})):
+                seen.setdefault(door, set()).add(what)
+    shut = {at for at, who in seen.items() if "monster" in who or who == {"mute"}}
+    shut |= {tuple(at) for at in memory.get("opened", ())}
+    return _Judged(frozenset(shut), frozenset(at for at, who in seen.items() if "speaks" in who) - shut)
+
+
+def _moved(memory: dict, person: int) -> bool:
+    """They were seen on another square than the one they stand on."""
+    _, _, _, first, since, _ = memory["people"][person]
+    return since > first
+
+
+def _leave(memory: dict, sight: Sight, chart: Chart, plain: set[Square], judged: _Judged) -> None:
+    """The party is to go ``out``: then it is "done", or goes in "again" for
+    someone behind a door it has not opened yet, or with a key for what it
+    has not seen."""
+    opened = [at for at in memory["locked"] if at in memory.get("opened", ()) or not chart.locked(sight.map_id, *at)]
+    shut = judged.shut | set(map(tuple, opened))
+    start = min(plain, key=lambda at: (abs(at[0] - sight.x) + abs(at[1] - sight.y), at))
+    street = streets(chart, sight.map_id, start, True, shut)
+    left = judged.calls & street - shut or _keys(sight) and _unseen(memory, sight, chart, street, True) - plain
+    memory["out"], memory["opened"] = "again" if left else "done", opened
+    memory["tries"].pop("bribe", None)  # its guards are new as well
+    del memory["inside"]
 
 
 def streets(
@@ -198,12 +271,12 @@ def streets(
 ) -> set[Square]:
     """Where the party can walk from ``here``; with ``doors``, through the
     locked doors as well, each as if opened, but those that stay ``shut``."""
-    street = chart.walks(map_id, {here})
+    street = chart.walks(map_id, {here}, off=shut)
     while doors:
         opened = _doors(chart, map_id, street) - street - set(shut)
         if not opened:
             break
-        street |= chart.walks(map_id, opened | street)
+        street |= chart.walks(map_id, opened | street, off=shut)
     return street
 
 

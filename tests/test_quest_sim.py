@@ -586,6 +586,12 @@ def test_every_fact_is_told_somewhere():
     assert sim.told() == set(discovery.FACT_NOTES)
 
 
+def test_every_fact_a_way_asks_for_can_be_heard():
+    """No cell of a mute prisoner or a monster has to be opened for one."""
+    asked = {f for way in tree.load().ways.values() for f in way.knows}
+    assert "search" in asked and asked <= sim.told()
+
+
 def explored(g, way, kind):
     """Every place of that kind done until none is left; the book."""
     g.ship = True

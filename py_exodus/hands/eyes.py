@@ -61,6 +61,7 @@ class Figure:
     hostile: bool = False  # a monster by its looks, or a person seen to turn on the party
     shop: bool = False
     lord_british: bool = False
+    speaks: bool = False  # a person with something to say: asked only of one behind a locked door
 
 
 @dataclass(frozen=True)
@@ -318,6 +319,7 @@ def _person(p: Any) -> Figure:
         hostile=p.turned or p.tile_name in MONSTERS,
         shop=p.vendor is not None,
         lord_british=p.tile_name == "lord_british",
+        speaks=bool(p.conversation),
     )
 
 

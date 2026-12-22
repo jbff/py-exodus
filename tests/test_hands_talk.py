@@ -134,25 +134,39 @@ def test_nobody_is_attacked_in_a_town(britain):
     assert all(not n.turned for n in play.screen.game_map.npcs)
 
 
-def test_behind_doors_a_key_is_spent_only_with_no_other_way(assets, britain):
-    """The streets' visit spent none of the keys it had; the one behind the
-    doors opens a door only where nothing else leads."""
+def test_the_streets_visit_spends_no_key(britain):
     play, *_ = britain
     assert sum(m.keys for m in play.party.members) == 2
-    play = new_game(assets, seed=3)
-    party(play, gold=1000, keys=2)
-    order = Order("talk", "learn", into(play, MONTOR_W), shop="locked")
-    game_map = play.screen.game_map
-    doors = {(x, y) for y in range(game_map.height) for x in range(game_map.width)
-             if game_map.get_tile(x, y).rule == "locked_door"}  # fmt: skip
+
+
+def prisoners_visit(assets, seed, keys):
+    """Montor West's locked doors, with ``keys``, from its square on Sosaria."""
+    play = new_game(assets, seed=seed)
+    party(play, gold=1000, keys=keys)
+    gate = next(p for p in assets.map_defs[SOSARIA].portals if p.dest_map_id == MONTOR_W)
+    play.party.x, play.party.y = gate.x, gate.y
+    order = Order("talk", "learn", Spot(SOSARIA, gate.x, gate.y), shop="locked")
     end, talks, pressed = talked(play, order)
-    opened = {at for at in doors if game_map.get_tile(*at).rule != "locked_door"}
-    street = streets(assets, MONTOR_W)
-    assert end in (Done(), Failed("no way")) and opened
-    assert pressed.count("u") == len(opened) == 2 - sum(m.keys for m in play.party.members)
-    assert all({(x - 1, y), (x + 1, y)} - street for x, y in opened)
+    assert play.screen.map_id == SOSARIA and "a" not in pressed
+    return play, order, end, [n.start_x for n in talks if n.movement == "FOLLOW_AVATAR"], pressed
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_prisoners_with_something_to_say_are_let_out_one_a_visit(assets, seed):
+    """Heard, the party is out of the town at once, and goes in again for the
+    other with the same order; no key goes on an empty cell. Then it is done,
+    outside."""
+    play, order, end, prisoners, pressed = prisoners_visit(assets, seed, keys=2)
+    assert end == Done() and order.memory["no_more"]
+    assert len(prisoners) == len(set(prisoners)) == 2 and pressed.count("u") == 2
     heard = " ".join(shared_history(play.party).since(0))
-    assert {"search", "shrines"} <= {f for _, facts in clues.read(heard) for f in facts}  # the two behind the doors
+    assert {"search", "shrines"} <= {f for _, facts in clues.read(heard) for f in facts}
+
+
+def test_with_no_key_left_for_the_other_it_fails(assets):
+    """So the town's locked doors are not crossed off."""
+    _, order, end, prisoners, _ = prisoners_visit(assets, seed=0, keys=1)
+    assert end == Failed("no way") and "no_more" not in order.memory and len(prisoners) == 1
 
 
 def test_the_circle_is_the_middle_of_the_four(assets):

@@ -4,7 +4,7 @@ only on a square never seen without it.
 """
 from __future__ import annotations
 
-from collections.abc import Set
+from collections.abc import Collection, Set
 from functools import lru_cache
 from typing import Any
 
@@ -97,11 +97,16 @@ class Chart:
                 known.add(keeper)
         return {(x, y) for x, y in known if 0 <= x < SIZE and 0 <= y < SIZE}
 
-    def walks(self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT) -> set[Square]:
-        """Every square that can be walked, or sailed, to from ``start``."""
-        return set(self._steps(map_id, start, craft))
+    def walks(
+        self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT, off: Collection[Square] = ()
+    ) -> set[Square]:
+        """Every square that can be walked, or sailed, to from ``start``
+        without a step onto those ``off``."""
+        return set(self._steps(map_id, start, craft, off))
 
-    def _steps(self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT) -> dict[Square, int]:
+    def _steps(
+        self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT, off: Collection[Square] = ()
+    ) -> dict[Square, int]:
         """The same, each with the fewest steps to it."""
         steps = {self.on_map(map_id, *at): 0 for at in start}
         queue = list(steps)
@@ -110,7 +115,7 @@ class Chart:
                 continue
             for dx, dy in BESIDE:
                 to = self.on_map(map_id, x + dx, y + dy)
-                if to not in steps and self.open_to(map_id, *to, craft):
+                if to not in steps and to not in off and self.open_to(map_id, *to, craft):
                     steps[to] = steps[x, y] + 1
                     queue.append(to)
         return steps

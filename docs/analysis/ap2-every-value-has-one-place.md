@@ -179,7 +179,6 @@ These equal a listed value's number or name by chance. Each means something else
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
-| 8 | `hands/talk_jobs.STILL` | turns a person is seen on one square before the talk job takes it that they never move | a strange wind's cost on a route |
 | 4 | `hands/talk_jobs._CIRCLE` | those who stand round the Circle of Light | members in a party; turns off Sosaria to one of eating |
 | 2, 8 | `ui/minimap.CELL`, `DUNGEON_CELL` | pixels a square of the mini-map | a chest's trap odds; what a wind counts for on a route |
 | - | `tests/test_autoplay_fawn_pace.PIRATE` | a square where a test's pirate lies | what a pirate's ship counts for on a route |
