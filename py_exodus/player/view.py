@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID
@@ -13,6 +14,7 @@ from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import opener_of, to_a_chest
 from py_exodus.hands.fire import in_reach, toll
+from py_exodus.hands.route import find
 from py_exodus.quest.book import Book
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.view import DUNGEONS, SIGNALS, TOLLS, Spot, View, no_trips
@@ -42,15 +44,18 @@ def view(
     of a walk over Sosaria by moongate (trips.py).
     ``book``: the ships the party knows of (hands/sea.py). ``known``: what
     the party has done that only the map in the head tells (trips.known).
-    The signal ``gate`` is not raised yet."""
+    ``shut_in``: the party in a town, on a square from which the Chart knows
+    no way out with the keys it has (people are no walls: they move, and
+    the walk waits for them). The signal ``gate`` is not raised yet."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
     route = to_a_chest(sight, chart) if (surface or dungeon) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
     windy = dungeon and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     gate = chart.leads_to(sight.x, sight.y) if sight.map_id == SOSARIA and chart is not None else None
     town = gate is not None and gate not in (*DUNGEONS, MAP_NAME_TO_ID["EXODUS"])
-    chest, in_reach_, _shut_in, dark, at_gate, on_isle, _gate = SIGNALS
-    said = {on_isle: isle, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town}
+    chest, in_reach_, shut_in, dark, at_gate, on_isle, _gate = SIGNALS
+    said = {on_isle: isle, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town,
+            shut_in: chart is not None and _shut_in(sight, chart)}  # fmt: skip
     tolls, living = {}, sight.living
     if route and living:
         opener = opener_of(sight)
@@ -66,3 +71,18 @@ def view(
     at = Spot(sight.map_id, sight.x, sight.y, sight.level)
     ship = chart is not None and book is not None and sea.has_ship(sight, chart, book)
     return view_of(party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over, known=known)
+
+
+def _shut_in(sight: Sight, chart: Chart) -> bool:
+    """In a town (not the Castle of Death, where the party is never let out
+    by a door), with no way out that the keys open."""
+    if sight.place != "town" or sight.map_id == MAP_NAME_TO_ID["EXODUS"]:
+        return False
+    keys = sum(m.keys for m in sight.members)
+    return not _way_out(chart, sight.map_id, (sight.x, sight.y), sight.craft, keys, chart.changes)
+
+
+@lru_cache(maxsize=64)
+def _way_out(chart: Chart, map_id: int, here: tuple[int, int], craft: str, keys: int, _changes: int) -> bool:
+    """Worked out once for the chart as it is (``_changes``, its count)."""
+    return find(chart, map_id, here, chart.ways_out(map_id), craft=craft, keys=keys) is not None

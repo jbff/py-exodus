@@ -15,8 +15,8 @@ from py_exodus.quest.tree import NOWHERE, Tree, Way
 #: that has no job among the hands' (hands/jobs.py). Later stages build each.
 #: Ways that do these are closed to the planner.
 CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys()
-# Nothing sets the signal shut_in in a real game yet (player/view.py): its
-# ways are closed.
+# The signal shut_in is set in player/view.py. Of its ways, bribe has a job;
+# wait and fight have none, so they are closed.
 
 
 def order_for(errand: Errand, way: Way, tree: Tree) -> Order:

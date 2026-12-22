@@ -58,6 +58,18 @@ def guild_lots() -> dict[str, tuple[int, int]]:
 
 
 @cache
+def line_prices(kind: str) -> tuple[int, ...]:
+    """What each line of a pub ("TAVERNINFO") or an oracle ("ORACLEINFO")
+    costs, the cheapest first: the same at every one of them."""
+    from py_exodus.assets import AssetManager
+
+    assets = AssetManager()
+    assets.load_definitions()
+    return tuple(sorted({i.price for shop in assets.vendor_classes[kind].vendors for i in shop.items
+                         if i.item_type == kind and i.price}))  # fmt: skip
+
+
+@cache
 def piece_prices() -> dict[str, int]:
     """Gold for one of what is bought by the piece: food, torch, key, gem,
     powder, and the cheapest weapon and armour (dagger, cloth)."""

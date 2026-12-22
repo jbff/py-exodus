@@ -2,8 +2,8 @@
 says what is next. It never says whether that is a good idea. Those done in
 towns are in town_jobs.py, those below ground in dungeon_jobs.py, those a ship
 is for in sea_jobs.py, looking round in look_round.py, the visit to Ambrosia
-in ambrosia_jobs.py, the Castle of Death's in castle_jobs.py, the others in
-field_jobs.py.
+in ambrosia_jobs.py, the Castle of Death's in castle_jobs.py, finding out
+in a town in talk_jobs.py, the others in field_jobs.py.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from py_exodus.hands.go import KEYS
 from py_exodus.hands.look_round import explore
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
 from py_exodus.hands.sea_jobs import dig
+from py_exodus.hands.talk_jobs import oracle_line, pray, pub_line, talk
 from py_exodus.hands.town_jobs import bribe, buy, pay_healer, ready, sell, share_food
 
 
@@ -55,9 +56,13 @@ def not_taken(order: Order, part: Do, end: Done | Failed) -> Failed | None:
 
 
 def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Everyone he will raise is raised. ``order.spot`` is a square beside him."""
-    # By member and level: one who is raised is asked for afresh.
-    rising = {f"{i}:{m.level}": str(i) for i, m in enumerate(sight.members, 1) if m.ready_to_rise}
+    """Everyone he will raise is raised. ``order.spot`` is a square beside him.
+    To learn (``order.need``): the first he holds back asks him, once."""
+    if order.need == "learn":
+        asking = next((str(i) for i, m in enumerate(sight.members, 1) if m.held_back), None)
+        rising = {"ask": asking} if asking and not order.memory.get("tries", {}).get("ask") else {}
+    else:  # by member and level: one who is raised is asked for afresh
+        rising = {f"{i}:{m.level}": str(i) for i, m in enumerate(sight.members, 1) if m.ready_to_rise}
     if not rising:
         return Done()
     tries = order.memory.get("tries", {})
@@ -112,7 +117,11 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "enter_castle": insert_cards,
     "ambrosia": visit,
     "explore": explore,
+    "talk": talk,
+    "pub_line": pub_line,
+    "oracle_line": oracle_line,
+    "pray": pray,
 }
-#: What a job is ordered for and can't do yet: to ask Lord British of the
-#: Mark of Kings. The ways for it are closed to the planner (player/orders).
-NOT_BUILT = frozenset({("see_lord_british", "learn")})
+#: What a job is ordered for and can't do yet, as (does, need): none now. The
+#: ways for such are closed to the planner (player/orders).
+NOT_BUILT: frozenset[tuple[str, str]] = frozenset()

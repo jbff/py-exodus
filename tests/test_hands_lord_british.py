@@ -201,13 +201,14 @@ def test_level_five_without_the_mark_of_kings(play, full):
 
 
 @pytest.mark.parametrize("exp", [0, 100])
-def test_sent_to_learn_about_the_mark_it_says_it_cannot(play, full, exp):
-    """Not that it is done: nobody has asked him."""
+def test_sent_to_learn_about_the_mark_with_nobody_held_back_it_asks_nothing(play, full, exp):
+    """Only one he holds back for the Mark of Kings would hear of it
+    (tests/test_hands_talk.py)."""
     for m in play.party.members:
         m.character.exp = exp
     hands = Hands(full)
     hands.give(Order("see_lord_british", "learn", SPOT))
-    assert run(play, hands) == (Failed("not built"), [])
+    assert run(play, hands) == (Done(), [])
 
 
 def test_an_order_nobody_knows_is_not_taken(play, full):

@@ -100,6 +100,8 @@ class Member:
     #: Of those, the ones that bring the party its cure the soonest: all
     #: empty but for one member's (stat_targets.cure_points).
     cure: Mapping[str, int]
+    #: Lord British would raise them but for the Mark of Kings: he says so.
+    held_back: bool = False
 
 
 @dataclass(frozen=True)
@@ -355,6 +357,7 @@ def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member
         food=m.food,
         alive=alive,
         ready_to_rise=alive and m.lord_british_refusal() is None,
+        held_back=alive and m.lord_british_refusal() == "mark",
         status=STATUS_WORDS[m.status],
         keys=m.keys,
         torches=m.torches,

@@ -1,0 +1,254 @@
+"""Learning in a town (py_exodus/hands/talk_jobs.py), in the real game:
+talking to its people, buying the lines of a pub or an oracle, praying in
+the Circle of Light, asking Lord British; and the signal shut_in
+(player/view.py)."""
+import random
+from collections import Counter
+
+import pytest
+
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import Transport
+from py_exodus.entities.upkeep import line_prices
+from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
+from py_exodus.hands.eyes import look
+from py_exodus.hands.hands import Hands
+from py_exodus.hands.order import Order
+from py_exodus.player.view import view
+from py_exodus.quest import clues
+from py_exodus.quest.book import Book
+from py_exodus.quest.view import Spot
+from py_exodus.screens.town import TownScreen
+from py_exodus.screens.vendor_dialog import BaseVendorDialog
+from py_exodus.special_commands import PRAY_SQUARE, VISION
+from py_exodus.ui.text_log import shared_history
+from tests.play_driver import PlaySession
+from tests.test_hands_bribe import shut_in
+from tests.test_hands_lord_british import SPOT, new_game, run, speakers
+from tests.quest_helpers import shop
+
+BRITAIN, YEW, MONTOR_W = (MAP_NAME_TO_ID[name] for name in ("LCB", "YEW", "MONTOR_W"))
+PUB, ORACLE = shop("pub", "LCB"), shop("oracle", "BRITISH")
+
+
+@pytest.fixture(scope="module")
+def assets():
+    return PlaySession().asset_mgr
+
+
+def into(play, map_id):
+    """In the town, on the square its way in from Sosaria leads to; and
+    that way in, the town's spot in the Book."""
+    gate = next(p for p in play.asset_mgr.map_defs[SOSARIA].portals if p.dest_map_id == map_id)
+    play.sm.push_screen(TownScreen(
+        party=play.party, map_id=map_id, asset_mgr=play.asset_mgr, start_x=gate.start_x, start_y=gate.start_y))
+    return Spot(SOSARIA, gate.x, gate.y)
+
+
+def party(play, gold=0, keys=0, level=6):
+    for m in play.party.members:
+        m.character.level, m.gold, m.keys = level, 0, 0
+    play.party.members[0].gold, play.party.members[0].keys = gold, keys
+
+
+def talked(play, order, chart=None, keys=0, limit=4000):
+    """The job run to its end in a town as new; with everyone the game let
+    a member talk to, as they were spoken to, and the keys pressed."""
+    talks = []
+    original = TownScreen._talk_to_direction
+
+    def spy(screen, direction, speaker=None):
+        x, y = screen.avatar_x + direction.dx, screen.avatar_y + direction.dy
+        if (ground := screen.game_map.get_tile(x, y)) is not None and ground.rule == "signs":
+            x, y = x + direction.dx, y + direction.dy
+        talks.append(screen._find_npc_at(x, y))
+        original(screen, direction, speaker)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(TownScreen, "_talk_to_direction", spy)
+        hands = Hands(chart or Chart.blank(play.asset_mgr))
+        hands.give(order)
+        end, pressed = run(play, hands, limit=limit)
+    return end, talks, pressed
+
+
+def streets(assets, map_id):
+    """Where the party walks without a key from the town's way in."""
+    gate = next(p for p in assets.map_defs[SOSARIA].portals if p.dest_map_id == map_id)
+    return Chart.full(assets).walks(map_id, {(gate.start_x, gate.start_y)})
+
+
+def townsfolk(npcs, street):
+    """Those who stand beside a street, but guards, keepers and Lord British."""
+    return {
+        id(n) for n in npcs
+        if n.tile_name not in ("guard", "lord_british") and n.vendor is None
+        and any((n.start_x + dx, n.start_y + dy) in street for dx, dy in BESIDE)
+    }  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def britain(assets):
+    """Britain talked through once, from its way in, by a party with keys
+    it may not use (the order is for those in the streets)."""
+    play = new_game(assets, seed=3)
+    party(play, keys=2)
+    order = Order("talk", "learn", into(play, BRITAIN), shop="untalked")
+    end, talks, pressed = talked(play, order)
+    return play, order, end, talks, pressed
+
+
+# --- talking -------------------------------------------------------------------
+
+
+def test_everyone_but_guards_and_keepers_is_talked_to_once(assets, britain):
+    """Everyone who stands still, once. Of those who move, some may be
+    talked to twice and some missed: the picture tells a person only by
+    tile and square (Open for the user, 1: (a))."""
+    play, _, end, talks, _ = britain
+    assert end == Done()
+    counts = Counter(id(n) for n in talks if n is not None)
+    assert [n for n in talks if counts[id(n)] > 1 and n.movement == "FIXED"] == []
+    npcs = play.screen.game_map.npcs
+    people = townsfolk(npcs, streets(assets, BRITAIN))
+    still = {id(n) for n in npcs if n.movement == "FIXED"} & people
+    assert still <= set(counts) <= people
+
+
+def test_a_guard_is_never_talked_to(britain):
+    _, _, _, talks, _ = britain
+    assert [n.tile_name for n in talks if n is None or n.tile_name == "guard" or n.vendor] == []
+
+
+def test_with_nobody_left_the_town_has_no_more(britain):
+    """And behind its locked doors there are more, for another visit with keys."""
+    _, order, end, _, _ = britain
+    assert end == Done() and order.memory["no_more"]
+    assert ["locked", SOSARIA, order.spot.x, order.spot.y, 0] in order.memory["found"]
+
+
+def test_nobody_is_attacked_in_a_town(britain):
+    play, _, _, _, pressed = britain
+    assert "a" not in pressed and play.screen.map_id == BRITAIN
+    assert all(not n.turned for n in play.screen.game_map.npcs)
+
+
+def test_behind_doors_a_key_is_spent_only_with_no_other_way(assets, britain):
+    """The streets' visit spent none of the keys it had; the one behind the
+    doors opens a door only where nothing else leads."""
+    play, *_ = britain
+    assert sum(m.keys for m in play.party.members) == 2
+    play = new_game(assets, seed=3)
+    party(play, gold=1000, keys=2)
+    order = Order("talk", "learn", into(play, MONTOR_W), shop="locked")
+    game_map = play.screen.game_map
+    doors = {(x, y) for y in range(game_map.height) for x in range(game_map.width)
+             if game_map.get_tile(x, y).rule == "locked_door"}  # fmt: skip
+    end, talks, pressed = talked(play, order)
+    opened = {at for at in doors if game_map.get_tile(*at).rule != "locked_door"}
+    street = streets(assets, MONTOR_W)
+    assert end in (Done(), Failed("no way")) and opened
+    assert pressed.count("u") == len(opened) == 2 - sum(m.keys for m in play.party.members)
+    assert all({(x - 1, y), (x + 1, y)} - street for x, y in opened)
+    heard = " ".join(shared_history(play.party).since(0))
+    assert {"search", "shrines"} <= {f for _, facts in clues.read(heard) for f in facts}  # the two behind the doors
+
+
+def test_the_circle_is_the_middle_of_the_four(assets):
+    play = new_game(assets, seed=4)
+    party(play)
+    order = Order("talk", "learn", into(play, YEW), shop="untalked")
+    end, talks, _ = talked(play, order)
+    assert end == Done()
+    four = [n for n in talks if Book.CIRCLE_SAID in (n.conversation or "")]
+    assert len(four) == 4 and ["circle", YEW, *PRAY_SQUARE, 0] in order.memory["found"]
+
+
+# --- lines -----------------------------------------------------------------------
+
+
+def bought(play, order, gold):
+    """The job run with the party's ``gold``: the lines bought, by kind and
+    their number, in order."""
+    party(play, gold=gold, keys=1)
+    lines = []
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(BaseVendorDialog, "_note_line", lambda dialog, kind, n: lines.append((kind, n)))
+        hands = Hands(Chart.full(play.asset_mgr))
+        hands.give(order)
+        end, _ = run(play, hands, limit=3000)
+    return end, lines
+
+
+def gold(play):
+    return sum(m.gold for m in play.party.members)
+
+
+def test_nine_pub_lines_cost_what_the_game_asks(assets):
+    play = new_game(assets)
+    into(play, BRITAIN)
+    order = Order("pub_line", "learn", PUB, shop="pub")
+    end, lines = bought(play, order, 1000)
+    assert end == Done() and order.memory["no_more"]
+    assert len(lines) == 9 and 1000 - gold(play) == sum(line_prices("TAVERNINFO")) == 450
+
+
+def test_no_line_is_bought_twice(assets):
+    """Not at a pub, and not at an oracle whose last lines the gold does not reach."""
+    play = new_game(assets)
+    into(play, BRITAIN)
+    end, lines = bought(play, Order("pub_line", "learn", PUB, shop="pub"), 1000)
+    assert end == Done() and len(lines) == len(set(lines)) == 9
+    play = new_game(assets)
+    into(play, MAP_NAME_TO_ID["BRITISH"])
+    order = Order("oracle_line", "learn", ORACLE, shop="oracle")
+    end, lines = bought(play, order, 1500)
+    assert end == Failed("no gold") and lines == [("oracle", n) for n in range(1, 6)] and gold(play) == 0
+    assert "no_more" not in order.memory
+
+
+def test_the_prayer_on_the_circle_gives_the_word(assets):
+    play = new_game(assets)
+    party(play)
+    into(play, YEW)
+    end, pressed = run(play, ordered(play, Order("pray", "learn", Spot(YEW, *PRAY_SQUARE), shop="circle")))
+    assert end == Done() and pressed[-6:] == ["o", *"pray", "return"]
+    assert ("YELL 'EVOCARE'", ("evocare",)) in clues.read(VISION)
+    assert VISION in shared_history(play.party).since(0)
+
+
+def ordered(play, order):
+    hands = Hands(Chart.full(play.asset_mgr))
+    hands.give(order)
+    return hands
+
+
+def test_lord_british_is_asked_once_and_the_mark_is_learned(assets):
+    """The one he holds back for the Mark of Kings asks; the others he would
+    tell nothing new."""
+    play = new_game(assets, exp=0)
+    held = play.party.members[1].character
+    held.level, held.exp = 5, 2000
+    end, pressed = run(play, ordered(play, Order("see_lord_british", "learn", SPOT)))
+    assert end == Done() and speakers(pressed) == ["2"]
+    said = " ".join(shared_history(play.party).since(0))
+    assert "mark_kings" in {f for _, facts in clues.read(said) for f in facts}
+
+
+# --- shut in ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("keys", [0, 1])
+def test_shut_in_is_raised_behind_a_door_with_no_key(assets, keys):
+    play = new_game(assets)
+    shut_in(play, opened=False)
+    play.party.members[0].keys = keys
+    chart = Chart.full(assets)
+    signals = view(look(play.sm), play.party, chart).signals
+    assert ("shut_in" in signals) == (keys == 0)
+
+
+def test_out_of_doors_nobody_is_shut_in(assets):
+    play = new_game(assets)
+    assert "shut_in" not in view(look(play.sm), play.party, Chart.full(assets)).signals

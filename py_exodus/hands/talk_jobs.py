@@ -1,0 +1,256 @@
+"""The jobs that find out in a town (the stage 7 design, sections 3 and 9):
+talking to its people, buying the lines of a pub or an oracle, praying in
+the Circle of Light. They write nothing in the Book: what is said is the
+pen's to read, and what a job finds out by doing it leaves in its order's
+memory (``found``, ``no_more``).
+
+A town is as new at every visit, and the picture names a person only by
+tile and square. So the talk job remembers, in its order, everyone it has
+seen there and where each was last, and the squares it has had in sight; a
+person seen again is the one of that tile who could have walked there since
+(Open for the user, 1: (a)).
+"""
+from __future__ import annotations
+
+from collections.abc import Collection
+from functools import partial
+
+from py_exodus.entities.upkeep import line_prices
+from py_exodus.hands.answers import Do, Done, Failed
+from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square
+from py_exodus.hands.eyes import Figure, Sight
+from py_exodus.hands.go import KEYS
+from py_exodus.hands.order import Next, Order, Walk, attempt, enter
+from py_exodus.hands.route import find
+from py_exodus.hands.shops import visit
+from py_exodus.hands.town_jobs import GUARD, in_our_way, pay_off, spendable
+from py_exodus.quest.book import Book
+from py_exodus.special_commands import VISION
+
+#: The kinds of a talk's spot: those in the streets, and those behind locked doors.
+STREETS, LOCKED = "untalked", "locked"
+#: Turns a person is seen on one square before the job takes it that they
+#: never move: a wanderer stands so long one time in 2 ** STILL.
+STILL = 8
+#: How many stand round the Circle of Light, the middle of whom is its square.
+_CIRCLE = 4
+
+
+def talk(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Everyone in the town whose way in is ``order.spot`` is talked to
+    once, but the guards, the keepers and Lord British: the nearest in
+    sight first; with none, the party walks to the nearest street square
+    not yet in sight; with none left, the town has ``no_more``. Of a spot
+    of the kind "locked", behind the town's locked doors too: a door is
+    opened only when nothing else leads on, and a guard in the way is
+    bribed. Nobody is attacked. A town of the streets with a locked door
+    that leads where the party has not seen is ``found`` "locked"."""
+    town = chart.leads_to(order.spot.x, order.spot.y)
+    if way := enter(order, sight, chart, town):
+        return way
+    memory, here = order.memory, (sight.x, sight.y)
+    people = _follow(memory, sight)
+    seen = {tuple(at) for at in memory.get("seen", ())} | set(sight.seen)
+    memory["seen"] = sorted(map(list, seen))
+    _hear_the_circle(order, sight)
+    tries, passed = memory.get("tries", {}), set(memory.get("passed", ()))
+    waiting = {i: f for i, f in people.items() if not tries.get(_name(i)) and _name(i) not in passed}
+    for i, f in waiting.items():
+        if direction := KEYS.get((f.x - sight.x, f.y - sight.y)):
+            memory["to"] = [f.x, f.y]
+            speaker = str(min(sight.living))
+            return attempt(order, Do("t", (("talk:member", speaker), ("talk:direction", direction)), _name(i)))
+    doors = order.shop == LOCKED
+    if doors:  # those in the streets were heard on the streets' visit
+        plain = _streets(chart, sight.map_id, here, False)
+        waiting = {i: f for i, f in waiting.items() if not plain.intersection(_beside(f))}
+    for through in (False, True)[: doors + 1]:  # a door only when nothing else leads on
+        street = _streets(chart, sight.map_id, here, through)
+        # In the streets a guard in the way is a wall; behind the doors he is bribed.
+        guards = frozenset() if doors else {(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS}
+        near = partial(_nearest, sight, chart, keys=sum(m.keys for m in sight.members) if through else 0, blocked=guards)
+        person = near({i: set(_beside(f)) & street for i, f in waiting.items()})
+        if person is not None:
+            goals = tuple(sorted(set(_beside(waiting[person])) & street))
+            walk = Walk(sight.map_id, goals, trip=_name(person), skips=(_name(person),))
+            return _bribing(order, sight, chart, goals) or walk
+        unseen = {at for at in street - seen if not chart.takes_away(sight.map_id, *at)}
+        # The square it walks to is kept while there is a way to it, so a
+        # guard who steps to and fro does not turn it to and fro.
+        kept = tuple(memory.get("square") or ())
+        unseen = kept if kept in unseen and near({kept: {kept}}) else near({at: {at} for at in unseen})
+        memory["square"] = unseen and list(unseen)
+        if unseen is not None:
+            return _bribing(order, sight, chart, (unseen,)) or Walk(sight.map_id, (unseen,), trip=f"see {unseen}")
+    behind = _behind(chart, sight.map_id, street)
+    if doors and behind:
+        return _bribing(order, sight, chart, behind) or Walk(sight.map_id, tuple(sorted(behind)), trip="doors")
+    unheard = any(not tries.get(_name(i)) for i in range(len(memory["people"])))
+    if not doors and (behind or unheard):
+        _found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
+    memory["no_more"] = True
+    return Done()
+
+
+def _nearest(sight: Sight, chart: Chart, goals: dict, keys: int, blocked: Collection[Square]) -> object | None:
+    """Of the ``goals``, each a set of squares by its name, the one with
+    the nearest square the party has a way to; None: no way to any."""
+    names = {at: name for name, squares in goals.items() for at in squares}
+    found = names and find(chart, sight.map_id, (sight.x, sight.y), names, craft=sight.craft, keys=keys, blocked=blocked)
+    return names[((sight.x, sight.y), *found.squares)[-1]] if found else None
+
+
+def _name(i: int) -> str:
+    """The trial of talking to the ``i``-th person the order has seen."""
+    return f"talk {i}"
+
+
+def _townsfolk(f: Figure) -> bool:
+    return not (f.name == GUARD or f.shop or f.lord_british or f.hostile)
+
+
+def _follow(memory: dict, sight: Sight) -> dict[int, Figure]:
+    """Those in sight now, each by their place among all the order has
+    seen. One standing where one of that tile was seen is them. One who
+    stands on a square that was in sight at the last look walked there:
+    they are whoever of that tile was last seen near enough to have
+    wandered there since (a wanderer steps at random, so it gets about as
+    far as the root of the turns), the nearest first. Anyone else is new.
+    Only one seen to move wanders out of sight: one never seen to move is
+    where they were, unless that square is in sight and they are not on it,
+    and has not moved if seen on one square for ``STILL`` turns. The memory
+    notes where each was seen first and last, since when they stand there,
+    when they were seen last, and what was in sight at the last look."""
+    people = memory.setdefault("people", [])
+    folk = [f for f in sight.figures if _townsfolk(f)]
+    watched = {tuple(at) for at in memory.get("view", ())}
+    memory["view"] = sorted(map(list, sight.seen))
+
+    def near(f: Figure, tile: str, x: int, y: int, first: int, since: int, last: int) -> int | None:
+        steps = max(abs(f.x - x), abs(f.y - y))
+        moves = (f.x, f.y) in watched and (since > first or last - since < STILL and (x, y) in sight.seen)
+        return steps if tile == f.name and (not steps or moves and steps**2 <= sight.turn - last) else None
+
+    pairs = sorted(
+        (steps, i, j) for j, f in enumerate(folk) for i, p in enumerate(people) if (steps := near(f, *p)) is not None
+    )
+    found: dict[int, Figure] = {}
+    for _, i, j in pairs:
+        if i not in found and folk[j] not in found.values():
+            found[i] = folk[j]
+    for f in folk:
+        if f not in found.values():
+            found[len(people)] = f
+            people.append([f.name, f.x, f.y, sight.turn, sight.turn, sight.turn])
+    for i, f in found.items():
+        _, x, y, first, since, _ = people[i]
+        people[i] = [f.name, f.x, f.y, first, since if (x, y) == (f.x, f.y) else sight.turn, sight.turn]
+    return found
+
+
+def _beside(f: Figure) -> list[Square]:
+    return [(f.x + dx, f.y + dy) for dx, dy in BESIDE]
+
+
+def _streets(chart: Chart, map_id: int, here: Square, doors: bool) -> set[Square]:
+    """Where the party can walk from ``here``; with ``doors``, through the
+    locked doors as well, each as if opened."""
+    street = chart.walks(map_id, {here})
+    while doors:
+        shut = {at for at in _doors(chart, map_id, street)} - street
+        if not shut:
+            break
+        street |= chart.walks(map_id, shut | street)
+    return street
+
+
+def _doors(chart: Chart, map_id: int, street: Collection[Square]) -> set[Square]:
+    """The locked doors beside the ``street``."""
+    return {
+        (x + dx, y + dy) for x, y in street for dx, dy in BESIDE if chart.locked(map_id, x + dx, y + dy)
+    }  # fmt: skip
+
+
+def _behind(chart: Chart, map_id: int, street: set[Square]) -> set[Square]:
+    """The locked doors by the ``street`` with a square not on the Chart on
+    the side a door opens to (east or west): there is more behind them."""
+    doors = _doors(chart, map_id, street) | {at for at in street if chart.locked(map_id, *at)}
+    return {(x, y) for x, y in doors if chart.tile(map_id, x - 1, y) is None or chart.tile(map_id, x + 1, y) is None}
+
+
+def _bribing(order: Order, sight: Sight, chart: Chart, goals: set[Square]) -> Do | Failed | None:
+    """Behind locked doors: the bribe for a guard beside the party who
+    stands in the one way on to ``goals``. None: no guard is in the way."""
+    if order.shop != LOCKED:
+        return None
+    guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS]
+    if not guards:
+        return None
+    here, keys = (sight.x, sight.y), sum(m.keys for m in sight.members)
+    people = {(f.x, f.y) for f in sight.figures}
+    if find(chart, sight.map_id, here, goals, craft=sight.craft, blocked=people, keys=keys):
+        return None
+    guard = in_our_way(guards, list(goals), sight, chart)
+    return guard and pay_off(order, sight, KEYS[guard[0] - sight.x, guard[1] - sight.y])
+
+
+def _hear_the_circle(order: Order, sight: Sight) -> None:
+    """The one talked to last says the circle's line: their square is one
+    of the four round it. With the fourth, the middle is ``found``."""
+    memory, said = order.memory, " ".join(" ".join(sight.said).split()).upper()
+    if "to" not in memory or Book.CIRCLE_SAID not in said:
+        return
+    four = memory.setdefault("circle", [])
+    if memory["to"] not in four:
+        four.append(memory["to"])
+    if len(four) == _CIRCLE:
+        middle = [sum(at[k] for at in four) // _CIRCLE for k in (0, 1)]
+        _found(memory, ["circle", sight.map_id, *middle, 0])
+
+
+def _found(memory: dict, note: list) -> None:
+    found = memory.setdefault("found", [])
+    if note not in found:
+        found.append(note)
+
+
+def pub_line(order: Order, sight: Sight, chart: Chart) -> Next:
+    """A pub's lines, the cheapest first: one at a time, for the price the
+    game asks for it, while the gold lasts."""
+    return _lines(order, sight, chart, "TAVERNINFO", "shop:pay", 1)
+
+
+def oracle_line(order: Order, sight: Sight, chart: Chart) -> Next:
+    """The same of an oracle's, offered in hundreds."""
+    return _lines(order, sight, chart, "ORACLEINFO", "shop:offer", 100)
+
+
+def _lines(order: Order, sight: Sight, chart: Chart, kind: str, question: str, unit: int) -> Next:
+    """Each of the game's lines of the kind is bought once on this order.
+    When none is left there is ``no_more`` to be had anywhere (pubs and
+    oracles all sell the same lines). With too little gold for the next:
+    "no gold"."""
+    tries = order.memory.get("tries", {})
+    left = [price for price in line_prices(kind) if not tries.get(f"line {price}")]
+    if not left:
+        order.memory["no_more"] = True
+        return Done()
+    price = left[0]
+    if spendable(sight) < price:
+        return Failed("no gold")
+    living = sight.living
+    speaker = max(living, key=lambda i: living[i].gold)
+    return visit(order, sight, chart, speaker, price, ((question, str(price // unit)),), f"line {price}")
+
+
+def pray(order: Order, sight: Sight, chart: Chart) -> Next:
+    """On ``order.spot``, the game's word for praying, until the vision is
+    seen. The game asks nobody to pray: the party does."""
+    if any(VISION in line for line in sight.said):
+        return Done()
+    if way := enter(order, sight, chart):
+        return way
+    spot = (order.spot.x, order.spot.y)
+    if (sight.x, sight.y) != spot:
+        return Walk(sight.map_id, (spot,), trip="pray")
+    return attempt(order, Do("o", (("other:word", "pray"),), "pray"))
