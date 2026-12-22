@@ -64,14 +64,17 @@ def _shot_at(sight: Sight, square: Square, chart: Chart | None, but: Collection[
     return any(at and _hits(sight, at, square, chart) for at in stood)
 
 
-def _stepped(sight: Sight, shooter: Figure, party: Square, chart: Chart | None) -> Square | None:
+def _stepped(
+    sight: Sight, shooter: Figure, party: Square, chart: Chart | None, taken: Collection[Square] | None = None
+) -> Square | None:
     """Where ``shooter`` stands when it may fire at the party on ``party``:
     after its step toward it, onto ground it may enter that nobody holds.
     None: its step meets the party, and it fights instead. It errs toward
     caution twice: the game skips the monsters' turn every other turn while
     the party is mounted or at sea, and it refuses moon tiles, ships and
-    chests too, which are not known here."""
-    taken = {(f.x, f.y) for f in sight.figures}
+    chests too, which are not known here. ``taken``: the squares it may
+    not step on (all the figures' by default)."""
+    taken = {(f.x, f.y) for f in sight.figures} if taken is None else taken
 
     def may_enter(x: int, y: int) -> bool:
         tile = sight.seen.get((x, y)) or (chart.tile(sight.map_id, x, y) if chart else None)
@@ -96,18 +99,38 @@ def under_fire(sight: Sight, chart: Chart | None = None, prey: Collection[Square
 
 
 def chasers(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:
-    """Where the shooters in sight stand that have the party in reach and can
-    walk up to it over the ground in sight. Each steps toward it at every
-    turn, so it follows the party wherever it goes, and fires: it is prey on
-    any walk (the user, 2026-12-21)."""
+    """Where the shooters in sight stand that have the party in reach, whose
+    step toward it moves them, and that can walk up to it over the ground in
+    sight. Each steps toward it at every turn, so it follows the party
+    wherever it goes, and fires: it is prey on any walk (the user,
+    2026-12-21). One whose step leaves it where it stands, land or another
+    monster in its way, follows nobody: its reach is a cost (seed 30)."""
     here = (sight.x, sight.y)
     if sight.place != "surface":
         return frozenset()
     shooters = (f for f in sight.figures if f.name in SHOOTERS and f.hostile)
+    moving = _moving(sight, here, chart)
     return frozenset(
         (f.x, f.y) for f in shooters
-        if (at := _stepped(sight, f, here, chart)) and _hits(sight, at, here, chart) and _walks_up(sight, f, here)
+        if (f.x, f.y) in moving and (at := _stepped(sight, f, here, chart)) and _hits(sight, at, here, chart)
+        and _walks_up(sight, f, here)
     )  # fmt: skip
+
+
+def _moving(sight: Sight, party: Square, chart: Chart | None) -> set[Square]:
+    """Where the monsters stand whose step toward the party moves them, now
+    or once those in their way have moved: one held only by monsters that
+    can never move is held for good."""
+    moving: set[Square] = set()
+    while True:
+        held = {(f.x, f.y) for f in sight.figures} - moving
+        new = {
+            (f.x, f.y) for f in sight.figures
+            if f.hostile and (f.x, f.y) in held and _stepped(sight, f, party, chart, held - {(f.x, f.y)}) != (f.x, f.y)
+        }  # fmt: skip
+        if not new:
+            return moving
+        moving |= new
 
 
 def _walks_up(sight: Sight, shooter: Figure, party: Square) -> bool:
