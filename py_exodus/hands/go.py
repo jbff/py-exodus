@@ -54,9 +54,9 @@ class Go:
     It goes by land if any way by land is known. Only with none does it take
     the moongates of ``sites`` (gates.py) or a ship, whichever is cheaper, the
     waits for the gates counted. Of a site known only by its number it learns
-    the square as it lands there, and takes the way anew from it. It waits on the gate's site, or beside it
-    while a wrong moon may open there; the moons end that wait, so its turns
-    do not count against its headway. It waits out of every shot's reach if
+    the square as it lands there, and takes the way anew from it. It waits on
+    the gate's site, or beside it while a wrong moon may open there; the moons
+    end that wait, so its turns do not count against its headway. It waits out of every shot's reach if
     there is time to go there and back: a step away from the reach, or before
     it, till the gate is due. Else it waits where it is: the gate is the one
     way there, and to give up would only bring it back.

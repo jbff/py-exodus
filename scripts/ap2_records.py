@@ -122,7 +122,8 @@ class Outings:
         if self._now is None:
             self._now = out, now
             sums = dict.fromkeys(("poisoned", "died", "turns", "gold", "food", "hp", "healed", "exp"), 0)
-            walk = self.player.planner._travel(out.errand.spot)  # as the planner has just counted it
+            planner, e = self.player.planner, out.errand
+            walk = planner._travel(e.spot, planner.tree.ways[e.way].spot)  # as the planner has just counted it
             self._kept.setdefault(
                 id(out), (out, {**sums, "level": now["level"], "least": 101, "set_out": _least(now), "walk": walk})
             )

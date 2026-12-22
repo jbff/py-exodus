@@ -409,7 +409,8 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     and steps onto it only when the next turn carries it to no site it knows
     (gates.may_try): on it or beside it, it passes turns till the gate it
     wants opens. In a shot's reach it passes none, if it can step out of it
-    and be back in time. Done once it knows more of where the site's gates
+    and be back in time; and on its way it waits before a square in such a
+    reach, till it must go on to be there in time. Done once it knows more of where the site's gates
     lead than when it set out, whoever stepped through. It fails "shut" when
     the gate in sight will lead nowhere new any more, or "no way"."""
     if way := enter(order, sight, chart, SOSARIA):
@@ -421,18 +422,22 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     number, at = site
     if not known.keys().isdisjoint(set(gates.web()[number]).difference(knew)):
         return Done()
-    phase, far = moons.celestial(*sight.moons), sosaria_steps(here, at)
+    phase, stands = moons.celestial(*sight.moons), gates.beside(chart, at)
+    way = None if here == at else gates.way_over(sight, chart, here, stands, under_fire(sight, chart), sites=known)
+    far = gates.length(known, here, way, phase) + 1 if way else sosaria_steps(here, at)  # none by land or gate: a ship's
     if order.spot is None and gates.opened(sight) != at:
         return Failed("shut")
-    news = gates.news(known, number, phase, far, far + moons.CYCLE if order.spot else gates.OPEN)
+    news = gates.news(known, number, phase, far, None if order.spot else gates.OPEN)
     if not news:
         return Failed("no way" if order.spot else "shut")
     on = far <= 1 and gates.may_try(known, number, phase)
-    stands = {at} if on else gates.beside(chart, at)
+    stands = {at} if on else stands
     if min(turn for turn, _ in news) > max(far, 1):  # not due yet, if it goes on
         reach = partial(in_reach, sight, chart=chart)
-        if reach(here) or at in sight.seen and all(map(reach, stands)):
+        if reach(here) if here in stands else at in sight.seen and all(map(reach, stands)):
             return _wait(order, sight, chart)
+        if here not in stands and way and not reach(here) and reach((*way.squares, at)[0]):
+            return Do("space")
     return Do("space") if here in stands else Walk(SOSARIA, tuple(sorted(stands)), trip="on" if on else "beside")
 
 

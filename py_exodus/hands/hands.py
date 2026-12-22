@@ -103,7 +103,7 @@ class Hands:
             self._command, self._doing = None, None
             order.memory["fought"] = True
         else:
-            self._notice(sight)
+            self.note(sight)
             order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
         if self._command:
             answer = self._carry_on(order, self._command, sight)
@@ -160,6 +160,11 @@ class Hands:
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
+
+    def note(self, sight: Sight) -> None:
+        """What a look on a map shows is known from then on: once for each look."""
+        if sight is not self._last:
+            self._notice(sight)
 
     def _notice(self, sight: Sight) -> None:
         """On a map: what is new there."""

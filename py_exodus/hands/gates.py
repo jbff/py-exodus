@@ -157,11 +157,13 @@ def may_try(table: Sites, site: int, phase: int) -> bool:
     return _safe(site, _NUMBERS.difference(table), phase)
 
 
-def news(table: Sites, site: int, phase: int, walk: int, last: int) -> frozenset[tuple[int, int]]:
+def news(table: Sites, site: int, phase: int, walk: int, last: int | None = None) -> frozenset[tuple[int, int]]:
     """When a gate of the site numbered ``site`` may carry a party that has
     ``walk`` turns to it to a number whose site is not known: the turn,
     counted from now, and the phase then, for each count the moons don't
-    show. None is later than ``last`` turns; empty: no gate will."""
+    show. None is later than ``last`` turns (none given: than a whole round of
+    the moons after the walk); empty: no gate will."""
+    last = walk + moons.CYCLE if last is None else last
     unknown = _NUMBERS.difference(table, {site})
     turns = {(_turn(site, unknown, _clock(phase, count), walk), count) for count in _COUNTS}
     return frozenset((t, moons.phase_after(phase, count, t)) for t, count in turns if t is not None and t <= last)
@@ -354,6 +356,11 @@ def wait(table: Sites, squares: Sequence[Step], phase: int) -> int:
             turns += _turn(site, frozenset({to}), _clock(phase, count) + turns, walk)
         waits.append(turns - sum(walk + 1 for walk, _ in hops))
     return max(waits)
+
+
+def length(table: Sites, start: Square, route: Route, phase: int) -> int:
+    """The turns of a way over Sosaria from ``start``, its waits for gates too."""
+    return len(route.squares) + wait(table, (start, *route.squares), phase)
 
 
 def early(table: Sites, squares: Sequence[Step], phase: int, more: int = 0) -> bool:

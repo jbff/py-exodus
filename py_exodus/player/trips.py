@@ -59,7 +59,6 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
-from py_exodus.constants import sosaria_steps
 from py_exodus.entities import risk
 from py_exodus.entities.upkeep import rations_eaten
 from py_exodus.hands import below, castle_jobs, gates, look_round, sea
@@ -113,6 +112,7 @@ class Trips:
         self._shot: dict[tuple, int] = {}  # what the shots on each may cost
         self._lands: dict[Square, Square] | None = None  # Sosaria's (sea.lands)
         self._fire: frozenset | None = None  # the squares in sight a shot can reach
+        self._fed: bool | None = None  # food for a step through a moongate
         #: The frontier of Sosaria (look_round.py), by craft, and of each
         #: region by craft and spot: for the chart's changes it was worked out at.
         self._frontiers: tuple[int, dict] = (-1, {})
@@ -152,14 +152,13 @@ class Trips:
             self._fire = under_fire(sight, self._chart)
         return self._fire
 
-    def _goals(self, spot: Spot, kind: str = "") -> tuple[Square, ...]:
-        """The spot's square of Sosaria, or its way in. For a region of the
-        ``kind`` (with none, the first of the Book's two that holds the spot),
-        its frontier in that kind's craft: worked out once for the chart as it is."""
+    def _goals(self, spot: Spot, kind: str | None = None) -> tuple[Square, ...]:
+        """The spot's square of Sosaria, or its way in. For a region (one of
+        the Book's two ``kind``s), its frontier in that kind's craft: worked
+        out once for the chart as it is."""
         if spot.map_id != SOSARIA:
             return self._chart.ways_in(spot.map_id)
-        kind = kind or next((k for k in look_round.CRAFTS if spot in self._book.spots(k)), "")
-        if not kind:
+        if kind not in look_round.CRAFTS:
             return ((spot.x, spot.y),)
         if self._frontiers[0] != self._chart.changes:
             self._frontiers = self._chart.changes, {}
@@ -216,19 +215,23 @@ class Trips:
         """What the party has done that only the map in the head tells, for
         the view's ``done``: ``castle_plan``, the machine and a way to each
         of its panels that is left (hands/castle_jobs.plan_known), worked
-        out once for the chart as it is; and ``fed_for_gate``, food for a
-        step through a moongate and the way home after it (``_gate_turns``):
-        every living member holds what its turns eat over the tree's starving
-        line. That is worked out at each asking and kept nowhere."""
+        out once for the chart as it is."""
         asked = self._chart.changes, sight.marks, sum(m.keys for m in sight.members)
         if self._plan[0] != asked:
             self._plan = asked, castle_jobs.plan_known(self._chart, sight.marks, asked[2])
-        turns = self._gate_turns(sight)
-        fed = turns is not None and all(
-            m.food >= self._tree.starving + rations_eaten(turns) for m in sight.living.values()
-        )
-        done = {"castle_plan": self._plan[1], "fed_for_gate": fed}
-        return frozenset(name for name, so in done.items() if so)
+        return frozenset(("castle_plan",)) if self._plan[1] else frozenset()
+
+    def fed_for_gate(self, sight: Sight) -> bool:
+        """Food for a step through a moongate and the way home after it
+        (``_gate_turns``): every living member holds what its turns eat over
+        the tree's starving line. Worked out when asked for, once a look."""
+        self._look_from(sight)
+        if self._fed is None:
+            turns = self._gate_turns(sight)
+            self._fed = turns is not None and all(
+                m.food >= self._tree.starving + rations_eaten(turns) for m in sight.living.values()
+            )
+        return self._fed
 
     def _gate_turns(self, sight: Sight) -> int | None:
         """The turns till the party is home again if it steps through the
@@ -244,7 +247,7 @@ class Trips:
         else:
             number = {at: n for n, at in sites.items()}
             spots = [(s.x, s.y) for s in self._book.spots(UNSTEPPED)]
-            walks = [(at, self._turns_to(sight, at)) for at in spots]
+            walks = [(at, self._length(sight, (at,))) for at in spots]
             legs = [(number[at], self._news(sight, at, walk)) for at, walk in walks if walk is not None]
         grocers = {at for s in self._book.spots("grocer") for at in self._chart.ways_in(s.map_id)} if legs else set()
         homes = gates.home(self._chart, sites, grocers)
@@ -258,35 +261,27 @@ class Trips:
         """``gates.news`` of a site the Book has, for a party ``walk`` turns away."""
         sites = gates.sites(self._book, SOSARIA)
         number = next(n for n, at in sites.items() if at == site)
-        return gates.news(sites, number, moons.celestial(*sight.moons), walk, walk + moons.CYCLE)
+        return gates.news(sites, number, moons.celestial(*sight.moons), walk)
 
-    def _turns_to(self, sight: Sight, at: Square) -> int | None:
-        """The turns of the walk over Sosaria to a square: by land the
-        distance, as the planner counts it. None: no way is known."""
-        start = self._start(sight)
-        if start is None:
-            return None
-        return sosaria_steps(start, at) if self._by_land(start, (at,)) else self._length(sight, start, (at,))
-
-    def _length(self, sight: Sight, start: Square, goals: tuple[Square, ...]) -> int | None:
-        """The turns of the hands' way over Sosaria (``_walk``), its waits for gates too."""
+    def _length(self, sight: Sight, goals: tuple[Square, ...]) -> int | None:
+        """The turns of the hands' way over Sosaria (``_walk``), its waits
+        for gates too. None: no way is known."""
         walk, sites = self._walk(sight, goals), gates.sites(self._book, SOSARIA)
-        if walk is None:
-            return None
-        return len(walk.squares) + gates.wait(sites, (start, *walk.squares), moons.celestial(*sight.moons))
+        return gates.length(sites, self._start(sight), walk, moons.celestial(*sight.moons)) if walk else None
 
-    def over(self, sight: Sight, spot: Spot | None) -> int | None:
-        """The turns of the walk over Sosaria to ``spot`` or its way in, if
-        the hands would take a moongate there; None: they would not."""
+    def over(self, sight: Sight, spot: Spot | None, kind: str | None = None) -> int | None:
+        """The turns of the walk over Sosaria to ``spot`` (one of that
+        ``kind``) or its way in, if the hands would take a moongate there;
+        None: they would not."""
         self._look_from(sight)
         if spot is None or spot.map_id == sight.map_id != SOSARIA:
             return None
-        start, goals = self._start(sight), self._goals(spot)
+        start, goals = self._start(sight), self._goals(spot, kind)
         if not (start and goals) or self._by_land(start, goals):
             return None
         walk, sites = self._walk(sight, goals), gates.sites(self._book, SOSARIA)
         way = (start, *walk.squares) if walk else ()
-        return self._length(sight, start, goals) if gates.taken(sites, way) else None
+        return self._length(sight, goals) if gates.taken(sites, way) else None
 
     def _below(self, sight: Sight, way: Way, spot: Spot) -> float:
         levels = self._chart.levels
@@ -357,7 +352,7 @@ class Trips:
     def _look_from(self, sight: Sight) -> None:
         if sight is not self._sight:
             self._sight, self._tolls, self._here, self._fire = sight, {}, {}, None
-            self._shot, self._lands = {}, None
+            self._shot, self._lands, self._fed = {}, None, None
 
     def _from_here(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed:
         if depth not in self._here:

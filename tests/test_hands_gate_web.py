@@ -2,7 +2,7 @@
 lies (hands/gates.py): the way home over the numbers, the gate in sight, ways
 by several gates, and the step through to somewhere new
 (field_jobs.step_through), in the real game."""
-from functools import cache
+from functools import cache, partial
 
 import pytest
 
@@ -18,10 +18,11 @@ from py_exodus.hands.order import Order
 from py_exodus.player.player import Player
 from py_exodus.player.trips import NO_WAY, Trips
 from py_exodus.player.view import view
-from py_exodus.quest import tree
-from py_exodus.quest.book import UNSTEPPED, Book
+from py_exodus.quest import costs, tree
+from py_exodus.quest.book import UNSEEN, UNSTEPPED, Book
 from py_exodus.quest.fill import everything
-from py_exodus.quest.view import Spot
+from py_exodus.quest.planner import Planner
+from py_exodus.quest.view import Spot, measure
 from py_exodus.world import moons
 from tests.quest_helpers import FIT, STARVING
 from tests.test_hands_gates import PHASES, SITES, assets, full, play, stand  # noqa: F401 (fixtures)
@@ -218,6 +219,41 @@ def test_with_no_grocer_known_home_is_the_site_it_steps_from(play, full):  # noq
     assert turns["grocer",] == 1 + gates.turns_home(5, frozenset(HOME), 5) != turns[()]
 
 
+def test_a_new_party_steps_through_the_gate_it_sees_first(play, full):  # noqa: F811
+    """Discovery, its first look, with nothing in the Book: the gate is known
+    by the time the planner is asked."""
+    stand(play, near(full, 0), 1)
+    player = Player.new(play.asset_mgr, discovery=True)
+    player.step(play.sm)
+    assert player.planner.errands[-1].way == STEP
+
+
+def test_a_site_in_the_middle_of_an_unseen_region_is_itself(play, full):  # noqa: F811
+    """Site 0 is the middle square of a region too: from a pocket, the walk to the site
+    is to the site, and that to the region to its frontier."""
+    book, spot = knowing(0, 1), Spot(SOSARIA, *SITES[0])
+    book.add(UNSTEPPED, spot)
+    book.add(UNSEEN, spot)
+    chart = Chart.blank(play.asset_mgr)
+    stand(play, near(full, 1), 0)
+    chart.enter(SOSARIA)
+    for start in (near(full, 0), near(full, 1)):  # it has seen both ends
+        stand(play, start, 0)
+        chart.note(look(play.sm), "")
+    chart.note_sites(gates.sites(book, SOSARIA).values())
+    sight, trips = look(play.sm), Trips(chart, T, book)
+    to_site, to_region = trips.over(sight, spot, UNSTEPPED), trips.over(sight, spot, UNSEEN)
+    assert to_site == gates.length(gates.sites(book, SOSARIA), near(full, 1), trips._walk(sight, (SITES[0],)), 0)
+    assert to_region is not None and to_region != to_site
+    p = Planner(T, costs.load())
+    p._look(player_view(play, trips, sight, chart, book), book)
+    assert p._travel(spot, UNSTEPPED) == to_site and p._travel(spot, UNSEEN) == to_region
+
+
+def player_view(play, trips, sight, chart, book):  # noqa: F811
+    return view(sight, play.party, chart, book=book, over=partial(trips.over, sight))
+
+
 # --- the step through ----------------------------------------------------------------------
 
 
@@ -294,6 +330,62 @@ def test_it_waits_for_the_gate_out_of_a_shots_reach(play, full):  # noqa: F811
     assert len(turns) >= 30 and sum(turns.values()) <= 10
 
 
+@pytest.mark.parametrize("dragon, start, phase", [((10, 9), (12, 10), 12), ((10, 10), (14, 12), 8), ((8, 5), (12, 10), 14)])
+def test_on_its_way_it_does_not_walk_in_and_out_of_a_shots_reach(play, full, monkeypatch, dragon, start, phase):  # noqa: F811
+    """A dragon that stays has squares of the way in its reach, and the gate
+    is not due for long: the party waits outside, and goes in to go through."""
+    stand(play, start, phase)
+    monsters(play, ("dragon", *dragon))
+    play.screen._update_creatures = lambda: None  # it stays, and so follows nobody
+    monkeypatch.setattr("py_exodus.hands.hands.chase", lambda walk, sight, chart: None)
+    turns = {}
+
+    def note(sight):
+        turns[sight.turn] = abs(sight.x - 8) < 12 and sight.y < 20 and in_reach(sight, (sight.x, sight.y), full)
+
+    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[0]), shop=UNSTEPPED)
+    assert carry_out(play, order, full, knowing(0), each=note)[0] == Done()
+    reach = [turns[t] for t in sorted(turns)]
+    entered = sum(now and not was for was, now in zip([False, *reach], reach))
+    print(dragon, start, phase, "turns", len(reach), "in reach", sum(reach), "entered", entered)
+    assert entered <= 2 and sum(reach) <= 12
+
+
+# --- food for the way there and home ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("phase", PHASES[::3])
+@pytest.mark.parametrize("start, number", [((51, 31), 3), ((12, 10), 0)])
+def test_the_food_is_for_the_walk_as_the_hands_walk_it(play, full, start, number, phase):  # noqa: F811
+    """Behind the mountains the walk to the site is far longer than the
+    distance, and the gate it is in time for another: what is reckoned is no
+    less than the turn it is carried, and the way home from there."""
+    book = knowing(number)
+    book.add(UNSTEPPED, Spot(SOSARIA, *SITES[number]))
+    stand(play, start, phase)
+    said, began, shown = Trips(full, T, book)._gate_turns(look(play.sm)), play.party.moves, []
+    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[number]), shop=UNSTEPPED)
+    end, squares = carry_out(play, order, full, book, each=lambda sight: shown.append(moons.celestial(*sight.moons)))
+    landed = next(n for n, at in SITES.items() if at == squares[-1])
+    home = gates.turns_home(landed, frozenset({number}), shown[-1])
+    print(start, phase, "said", said, "took", play.party.moves - began, "+", home)
+    assert end == Done() and said >= play.party.moves - began + home
+
+
+def test_the_ways_to_the_unstepped_sites_are_worked_out_only_when_asked(play, full, monkeypatch):  # noqa: F811
+    book = knowing(0, 3)
+    for n in HOME:
+        book.add(UNSTEPPED, Spot(SOSARIA, *SITES[n]))
+    stand(play, START, 0)
+    player, asked = Player(play.asset_mgr, book, full), []
+    reckon = Trips._gate_turns
+    monkeypatch.setattr(Trips, "_gate_turns", lambda self, sight: asked.append(sight) or reckon(self, sight))
+    seen = player._view(play.sm, look(play.sm))
+    assert not asked
+    assert measure(seen, T.needs["fed_for_gate"].test) and measure(seen, T.needs["fed_for_gate"].test)
+    assert len(asked) == 1
+
+
 # --- ways by several gates -----------------------------------------------------------------
 
 
@@ -305,7 +397,7 @@ def go_there(play, full, book, goal, chart=None):  # noqa: F811
     hands, go = Hands(chart, book), Go([goal], SOSARIA)
     for _ in range(400):
         sight = look(play.sm)
-        hands._notice(sight)
+        hands.note(sight)
         go.sites = gates.sites(book, SOSARIA)
         squares.append((sight.x, sight.y))
         answer = go.step(sight, chart)
@@ -364,7 +456,7 @@ def test_the_ground_of_a_site_seen_only_with_its_gate_open(play, full):  # noqa:
     stand(play, near(full, 0), 1)
     chart, book = Chart.blank(play.asset_mgr), Book()
     hands = Hands(chart, book)
-    hands._notice(look(play.sm))
+    hands.note(look(play.sm))
     assert gates.sites(book, SOSARIA) == {0: SITES[0]}
     assert chart.tile(SOSARIA, *SITES[0]) == full.tile(SOSARIA, *SITES[0])
 

@@ -124,16 +124,17 @@ def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[i
 def view_of(
     party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False,
     tolls: dict[str, int] | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
-    below: Callable[[Spot | None], int | None] = View.below, over: Callable[[Spot | None], int | None] = View.over,
-    known: frozenset[str] = frozenset(),
+    below: Callable[[Spot | None], int | None] = View.below, over: Callable[[Spot | None, str | None], int | None] = View.over,
+    known: frozenset[str] = frozenset(), fed_for_gate: Callable[[], bool] = View.fed_for_gate,
 ) -> View:  # fmt: skip
     """``known``: what the party has done that only whoever looks can tell
-    (the Castle's plan, food for the way home through the gates), for ``done``.
+    (the Castle's plan), for ``done``.
     ``moored``: the party has left a ship where it can go back to it.
     ``tolls``: what the dangers in sight may cost (View.tolls). ``trips``:
     what a trip below ground may (View.trips). ``below``: the turns of the way
     there below ground (View.below). ``over``: those of a walk over Sosaria
-    by moongate (View.over)."""
+    by moongate (View.over). ``fed_for_gate``: whether it has the food for a
+    step through one (View.fed_for_gate)."""
     members = tuple(party.members)
     seen = tuple(map(_member, members, stats_short(members)))
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
@@ -156,5 +157,6 @@ def view_of(
         trips=trips,
         below=below,
         over=over,
+        fed_for_gate=fed_for_gate,
         done=frozenset(name for name, so in done.items() if so) | known,
     )
