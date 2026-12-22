@@ -151,6 +151,19 @@ def test_a_dead_party_turns_it_off(app):
     assert not a.autoplay.enabled
 
 
+def test_the_panel_follows_the_mode_and_f6_switches_it_for_the_run(app):
+    a = app()
+    _on_sosaria(a)
+    sm = a.state_machine
+    sm.quest_tracker = False  # the player's own choice
+    _key(a, pygame.K_F9, frames=5)
+    assert a.autoplay.enabled and sm.tracker_shown  # Walkthrough: the quest tracker
+    _key(a, pygame.K_F6, frames=120)  # the hands press keys meanwhile, and errands end
+    assert a.autoplay.enabled and not sm.tracker_shown
+    _key(a, pygame.K_F9, frames=5)
+    assert not a.autoplay.enabled and not sm.tracker_shown and not sm.quest_tracker
+
+
 def test_discovery_stays_off():
     c = Ap2Controller()
     c.discovery = True
