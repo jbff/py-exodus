@@ -16,7 +16,7 @@ so nobody is healed but in the fights. ``--blank`` knows nothing of the
 Castle (the Chart knows Sosaria, so the way there is found): a third
 order, between the two, looks it over until its plan is known, and the
 Cards go in by the order the Time Lord's line tells. An order that fails
-there is given again, up to three times, as the planner would.
+there is given again, as the planner would (``AGAIN``).
 
 A line a seed: how it ended, the turns in the Castle, the hit points lost
 to fights and to the ball, the magic left, who died of what, and with
@@ -50,7 +50,7 @@ from py_exodus.hands.answers import Done, Failed, Press  # noqa: E402
 from py_exodus.hands.chart import Chart  # noqa: E402
 from py_exodus.hands.eyes import look  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
-from py_exodus.hands.order import Order  # noqa: E402
+from py_exodus.hands.order import TRIES, Order  # noqa: E402
 from py_exodus.hands.chart import SOSARIA  # noqa: E402
 from py_exodus.player.orders import from_the_book  # noqa: E402
 from py_exodus.quest.fill import everything  # noqa: E402
@@ -58,8 +58,9 @@ from py_exodus.quest.tree import load  # noqa: E402
 from py_exodus.screens.town import TownScreen  # noqa: E402
 
 STATS = ("bought", "start")
-#: With --blank, how often an order that failed is given (the planner would give it again).
-AGAIN = 3
+#: With --blank, how often an order that failed is given (the planner would
+#: give it again): as often as the hands try what the game may refuse.
+AGAIN = TRIES
 
 
 @dataclass
