@@ -6,12 +6,12 @@ task 3: looking round).
     python scripts/watch_explore.py --seeds 0-9 --ship --headless --workers 2
     python scripts/watch_explore.py --seed 3 --level 7
 
-A new party of the seed, every member at ``--level`` (5) with the HP of it,
-plays discovery (``Player.new(assets, discovery=True)``): an empty notebook
+A new party of the seed, every member at ``--level`` (5) with the HP of it
+and food for a long while, plays discovery (``Player.new(assets, discovery=True)``): an empty notebook
 but for the hunting grounds, and an empty map. ``--ship`` puts a frigate in
 the bay beside the start. It plays until no region of Sosaria still to look
-over on foot (with ``--ship``: nor by ship) has a way there, or ``--turns``
-(20,000).
+over on foot has a way there (with ``--ship``: nor one by ship any water
+to look from, as a ship lost is won again), or ``--turns`` (20,000).
 
 For each seed it prints the towns and dungeons in the Book against those on
 the land the party began on, as the full map has them; with ``--ship``,
@@ -59,6 +59,7 @@ from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
 
 TURNS = 20_000
+FOOD = 2000  # each, as the sea day has it (watch_sea): the trial is of looking round, not of the grocer
 #: The places' tiles on Sosaria, and the Book's kinds for them.
 PLACES = {"towne": TOWN, "castle": TOWN, "dungeon": "dungeon"}
 #: The tree's way for each kind of region.
@@ -81,12 +82,12 @@ class Game:
 
 def party_at(seed: int, level: int, assets: AssetManager, ship: bool = False) -> tuple[Any, Any]:
     """A new party of the seed beside Lord British's castle, every member at
-    ``level`` with its HP full; ``ship``: a frigate in the bay."""
+    ``level`` with its HP full and ``FOOD``; ``ship``: a frigate in the bay."""
     random.seed(seed)
     party = build_party(world_seed=seed)
     for member in party.members:
         member.character.level, member.character.max_hp = level, max_hp_at(level)
-        member.hp = member.max_hp
+        member.hp, member.food = member.max_hp, FOOD
     sm = StateMachine(asset_mgr=assets, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
     if ship:  # after the map is loaded: it takes the objects of the map it loads
@@ -110,9 +111,11 @@ def places(assets: AssetManager, start: tuple[int, int], every_land: bool) -> di
 
 
 def explored(player: Player, sight: Any, ship: bool) -> bool:
-    """No region still to look over has a way there."""
-    kinds = (UNSEEN, UNSEEN_SEA) if ship else (UNSEEN,)
-    return all(player.trips.toll(sight, _WAYS[k], s) == NO_WAY for k in kinds for s in player.book.spots(k))
+    """No region still to look over on foot has a way there; with ``ship``,
+    nor one by ship has any water to look from: a ship the whirlpool sank is
+    won again from a pirate (the tree's need "ship")."""
+    on_foot = all(player.trips.toll(sight, _WAYS[UNSEEN], s) == NO_WAY for s in player.book.spots(UNSEEN))
+    return on_foot and not (ship and any(player.trips._goals(s, UNSEEN_SEA) for s in player.book.spots(UNSEEN_SEA)))
 
 
 def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch_hands.Shown, say=lambda *a: None) -> Game:
