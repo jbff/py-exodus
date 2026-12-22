@@ -6,15 +6,16 @@ from functools import cache, partial
 
 import pytest
 
-from py_exodus.constants import SOSARIA, START
+from py_exodus.constants import SOSARIA, START, Transport
 from py_exodus.entities.upkeep import rations_eaten
 from py_exodus.hands import gates
-from py_exodus.hands.answers import Done, Failed, Press
+from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.field_jobs import step_through
 from py_exodus.hands.fire import in_reach
 from py_exodus.hands.hands import Hands
-from py_exodus.hands.order import Order
+from py_exodus.hands.order import Order, Walk
 from py_exodus.player.player import Player
 from py_exodus.player.trips import NO_WAY, Trips
 from py_exodus.player.view import view
@@ -349,6 +350,33 @@ def test_on_its_way_it_does_not_walk_in_and_out_of_a_shots_reach(play, full, mon
     entered = sum(now and not was for was, now in zip([False, *reach], reach))
     print(dragon, start, phase, "turns", len(reach), "in reach", sum(reach), "entered", entered)
     assert entered <= 2 and sum(reach) <= 12
+
+
+@pytest.mark.parametrize("a, b", [(a, b) for a in NUMBERS for b in NUMBERS if a != b])
+def test_on_a_site_it_goes_on_and_passes_no_turn_there(play, full, a, b):  # noqa: F811
+    """Just carried to one site, sent to another it knows, a dragon in sight:
+    the way may lead over sites not known. To wait for that is Go's part, that
+    knows which gates may open there; a turn just passed might carry it off."""
+    for phase in PHASES:
+        for dx, dy in ((4, 0), (-4, 0), (0, 4), (0, -4)):
+            stand(play, SITES[a], phase)
+            monsters(play, ("dragon", (SITES[a][0] + dx) % 64, (SITES[a][1] + dy) % 64))
+            order = Order("step_through", "learn", Spot(SOSARIA, *SITES[b]), shop=UNSTEPPED)
+            order.sites = [[n, *SITES[n]] for n in (a, b)]
+            assert isinstance(step_through(order, look(play.sm), full), Walk)
+
+
+@pytest.mark.parametrize("phase", PHASES)
+def test_aboard_with_a_shooter_in_sight_the_way_may_begin_with_leaving_the_ship(play, full, phase):  # noqa: F811
+    stand(play, (0, 3), phase)
+    play.party.transport = Transport.SHIP
+    monsters(play, ("dragon", 60, 3))
+    sight = look(play.sm)
+    way = gates.way_over(sight, full, (0, 3), gates.beside(full, SITES[0]), sites={0: SITES[0]})
+    assert way.squares[0] == "x"
+    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[0]), shop=UNSTEPPED)
+    order.sites = [[0, *SITES[0]]]
+    assert isinstance(step_through(order, sight, full), (Walk, Do))
 
 
 # --- food for the way there and home ---------------------------------------------------------

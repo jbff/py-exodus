@@ -435,10 +435,14 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     stands = {at} if on else stands
     if min(turn for turn, _ in news) > max(far, 1):  # not due yet, if it goes on
         reach = partial(in_reach, sight, chart=chart)
-        if reach(here) if here in stands else at in sight.seen and all(map(reach, stands)):
-            return _wait(order, sight, chart)
-        if here not in stands and way and not reach(here) and reach((*way.squares, at)[0]):
-            return Do("space")
+        if here in stands:
+            if reach(here):
+                return _wait(order, sight, chart)
+        elif here not in known.values():  # no turn is passed on a site: any gate might open there
+            if at in sight.seen and all(map(reach, stands)):
+                return _wait(order, sight, chart)
+            if way and not reach(here) and reach((*way.turns(here), at)[0]):
+                return Do("space")
     return Do("space") if here in stands else Walk(SOSARIA, tuple(sorted(stands)), trip="on" if on else "beside")
 
 
