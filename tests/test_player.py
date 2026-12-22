@@ -218,16 +218,21 @@ def test_saved_and_loaded_the_same_keys_follow(assets, seed, at):
     assert first + play(sm, loaded, 600) == whole
 
 
-def test_an_order_left_in_another_place_is_given_afresh(assets):
-    """Its memory is of the map where the party last was with it."""
+def test_an_errand_packed_again_never_gets_its_old_order_back(assets):
+    """Not even with the party on the map where the order was given: its
+    memory is of before the packing. And a game saved by an older version,
+    which kept that map, still loads."""
     sm, _ = opening(assets, 0)
     player = Player(assets, everything())
     play(sm, player, 3)
     left = player._now
-    left.map_id, player._now = MAP_NAME_TO_ID["MOON"], None  # another errand was on till now
+    old = player.to_dict()
+    old["outs"][0]["map_id"] = SOSARIA
+    assert Player.from_dict(json.loads(json.dumps(old)), assets)._now.order == left.order
+    left.errand.inside = MAP_NAME_TO_ID["MOON"]  # interrupted there, and relieved here
     play(sm, player, 1)
-    assert player.choices[0].result == "dropped: another place"
-    assert player._now.errand is left.errand and player._now.order is not left.order
+    assert player.choices[0].result == "dropped" and player._now.errand.way == left.errand.way
+    assert player._now.errand is not left.errand and player._now.order is not left.order
 
 
 def test_a_discovery_game_saved_and_loaded_is_the_same(assets):

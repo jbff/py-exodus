@@ -1200,8 +1200,8 @@ class Game:
             why, began, gold, alive, notes = self.planner.why(), self.clock, view.gold, len(self._living()), len(self.notes)
             level = self._level()
             trip = next((t for t in self._trips if t.errand is e), None)
-            if trip is None or (trip.stood.map_id != SOSARIA and self.at.map_id != trip.stood.map_id):
-                self._trips = [*(t for t in self._trips if t is not trip), trip := Trip(e, self.outing(e))]
+            if trip is None:
+                self._trips.append(trip := Trip(e, self.outing(e)))
             elif trip.there and trip.stood != self.at:
                 trip.outing = _then(self._walk(trip.stood), trip.outing)
             result = self._carry_out(e, trip.outing)
