@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
-from py_exodus.hands import gates, pursuit, sea
+from py_exodus.hands import gates, sea
 from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
@@ -37,7 +37,6 @@ class Hands:
         self._heard: int | None = None  # the log's lines before the last key
         self._key = ""  # that key
         self._last: Sight | None = None  # the last look at a map
-        self._guards: dict[int, pursuit.Him] = {}  # of the town the party is in, those it knows of
 
     def give(self, order: Order) -> None:
         """Do this now, instead of any order before it. ValueError for an
@@ -107,7 +106,6 @@ class Hands:
             self.note(sight)
             order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
             order.no_talk = sorted(self._book.heard_in(sight.map_id) | self._book.foes(sight.map_id))
-            order.guards = [[who, *him] for who, him in sorted(self._guards.items())]
         if self._command:
             answer = self._carry_on(order, self._command, sight)
             if not isinstance(answer, (Done, Failed)):
@@ -179,5 +177,4 @@ class Hands:
         sea.note_pirates(sight, self._book, self._chart, self._last)
         gates.note(sight, self._book, self._last)
         self._chart.note_sites(gates.sites(self._book, SOSARIA).values())
-        self._guards = pursuit.known(self._guards, self._last, sight, self._chart)
         self._last = sight
