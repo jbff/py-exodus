@@ -103,10 +103,14 @@ class View:
     #: or no such way is known. And ``over``: those of the walk over Sosaria
     #: by moongate, its wait too; None: by no gate. Asked for as ``trips`` is.
     below: Callable[[Spot | None], int | None] = field(default=lambda spot: None, compare=False)
-    over: Callable[[Spot | None], int | None] = field(default=lambda spot: None, compare=False)
+    #: ``over`` is told the kind of spot it is, as two kinds may share a square.
+    over: Callable[[Spot | None, str | None], int | None] = field(default=lambda spot, kind: None, compare=False)
     #: The levels of the dungeon behind the door ``spot``, of its top
     #: ``depth`` (None: all), whose plan is not known. Asked for as ``trips`` is.
     unmapped: Callable[[Spot | None, int | None], int] = field(default=lambda spot, depth: 0, compare=False)
+    #: Whether the living hold the food for a step through a moongate and the
+    #: way home after it. Asked for as ``trips`` is.
+    fed_for_gate: Callable[[], bool] = field(default=lambda: False, compare=False)
     done: frozenset[str] = frozenset()
 
     @property
@@ -239,6 +243,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "shared": lambda v, n: n * (share_would_bring(v) < n),
     "no_chest_spell": lambda v, n: n * no_chest_spell(v, n),  # the bar is the starving line
     "too_poor": lambda v, n: int(too_poor(v)),
+    "fed_for_gate": lambda v, n: int(v.fed_for_gate()),
     "no_heal": lambda v, n: int(not any(m.alive and _able(m, m.can_heal) >= Spell.SANCTU.cost for m in v.members)),
     "near_death": lambda v, n: n * any(m.alive and _pct(m.hp, m.max_hp) < n for m in v.members),
     "kitted": lambda v, n: int(v.kitted),

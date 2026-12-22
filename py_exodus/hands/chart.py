@@ -4,7 +4,7 @@ only on a square never seen without it.
 """
 from __future__ import annotations
 
-from collections.abc import Set
+from collections.abc import Iterable, Set
 from functools import lru_cache
 from typing import Any
 
@@ -67,6 +67,14 @@ class Chart:
             if name == "moongate" and sight.place == "surface" or name == "chest" and self.tile(sight.map_id, x, y):
                 continue
             self._put(sight.map_id, x, y, name)
+
+    def note_sites(self, sites: Iterable[Square]) -> None:
+        """The ground of the moongates' sites the party knows of, on Sosaria,
+        which it may never see but with the gate on it: it is grass on each,
+        as the game lays it at every turn (OverworldScreen._clear_gate_sites)."""
+        for x, y in sites:
+            if self.tile(SOSARIA, x, y) is None:
+                self._put(SOSARIA, x, y, "grass")
 
     def enter(self, map_id: int) -> None:
         """The party arrives. Where people leave it alone, it knows all it can

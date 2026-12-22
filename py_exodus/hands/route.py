@@ -22,21 +22,24 @@ _WHIRL = 1_000  # a square beside a whirlpool, to a ship: more than any way arou
 CHANGES = {Transport.FOOT: "b", Transport.SHIP: "x"}
 _OTHER = {Transport.FOOT: Transport.SHIP, Transport.SHIP: Transport.FOOT}
 
-Step = Square | str  # the next square, or the key that changes the craft
+#: The next square, or the key that changes the craft, or a moongate's
+#: landing whose square is not known (gates.unseen).
+Step = Square | str
 _Node = tuple[int, int, Transport]  # a square, and the craft the party is there in
 
 
 @dataclass(frozen=True)
 class Route:
-    squares: tuple[Step, ...]  # from the next square to the last, with the keys of CHANGES between them
+    squares: tuple[Step, ...]  # from the next square to the last, with what is no square between them
     steps: int  # its cost
 
     def turns(self, start: Square) -> tuple[Square, ...]:
         """The square the party is on at the end of each turn of it: it
-        changes its craft where it stands."""
+        changes its craft where it stands, and of a landing not known
+        nothing can be said."""
         stood = [start]
         for step in self.squares:
-            stood.append(stood[-1] if step in CHANGES.values() else step)
+            stood.append(stood[-1] if isinstance(step, str) else step)
         return tuple(stood[1:])
 
 
@@ -133,6 +136,8 @@ def price(
     for to in squares:
         if to in CHANGES.values():
             craft, toll = _OTHER[craft], 1
+        elif isinstance(to, str):
+            toll = 1
         elif to in pirates and craft == Transport.FOOT:
             toll = PIRATE
         else:

@@ -9,7 +9,7 @@ from typing import Any
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA
 from py_exodus.entities import risk
-from py_exodus.hands import sea
+from py_exodus.hands import gates, sea
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import opener_of, to_a_chest
@@ -23,8 +23,8 @@ from py_exodus.quest.view import DUNGEONS, SIGNALS, TOLLS, Spot, View, no_trips
 def view(
     sight: Sight, party: Any, chart: Chart | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
     below: Callable[[Spot | None], int | None] = View.below, book: Book | None = None,
-    over: Callable[[Spot | None], int | None] = View.over, isle: bool = False,
-    known: frozenset[str] = frozenset(),
+    over: Callable[[Spot | None, str | None], int | None] = View.over, isle: bool = False,
+    known: frozenset[str] = frozenset(), fed_for_gate: Callable[[], bool] = View.fed_for_gate,
 ) -> View:  # fmt: skip
     """Where the party is comes from the picture; the rest from the party.
     The signals: ``chest``, a chest lying out of doors in sight with a way to
@@ -41,20 +41,26 @@ def view(
     hands would have open it, with the bomb of the level the party is on.
     ``trips``: what a way's trip may cost, its walk over Sosaria and its
     way below ground, ``below``: the turns of that way, and ``over``: those
-    of a walk over Sosaria by moongate (trips.py).
+    of a walk over Sosaria by moongate (trips.py). ``fed_for_gate``: whether
+    the living hold the food for a step through one and the way home.
     ``book``: the ships the party knows of (hands/sea.py). ``known``: what
     the party has done that only the map in the head tells (trips.known).
     ``shut_in``: the party in a town, on a square from which the Chart knows
     no way out with the keys it has (people are no walls: they move, and
-    the walk waits for them). The signal ``gate`` is not raised yet."""
+    the walk waits for them). ``gate``: a moongate open in sight that may
+    carry the party, if it goes there now, to a number whose site the
+    ``book`` has not (gates.in_sight); read at every look, and remembered nowhere."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
     route = to_a_chest(sight, chart) if (surface or dungeon) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
     windy = dungeon and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     gate = chart.leads_to(sight.x, sight.y) if sight.map_id == SOSARIA and chart is not None else None
     town = gate is not None and gate not in (*DUNGEONS, MAP_NAME_TO_ID["EXODUS"])
-    chest, in_reach_, shut_in, dark, at_gate, on_isle, _gate = SIGNALS
-    said = {on_isle: isle, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town,
+    chest, in_reach_, shut_in, dark, at_gate, on_isle, moongate = SIGNALS
+    news = chart is not None and book is not None and gates.in_sight(
+        sight, chart, gates.sites(book, SOSARIA), sea.ships(book, SOSARIA)
+    )
+    said = {on_isle: isle, moongate: news, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town,
             shut_in: chart is not None and _shut_in(sight, chart)}  # fmt: skip
     tolls, living = {}, sight.living
     if route and living:
@@ -70,7 +76,10 @@ def view(
     signals = frozenset(name for name, up in said.items() if up)
     at = Spot(sight.map_id, sight.x, sight.y, sight.level)
     ship = chart is not None and book is not None and sea.has_ship(sight, chart, book)
-    return view_of(party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over, known=known)
+    return view_of(
+        party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over, known=known,
+        fed_for_gate=fed_for_gate,
+    )  # fmt: skip
 
 
 def _shut_in(sight: Sight, chart: Chart) -> bool:

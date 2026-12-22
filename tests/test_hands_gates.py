@@ -194,15 +194,16 @@ def stand(play, at, phase, count=0):
 @pytest.mark.parametrize("phase", PHASES)
 def test_to_the_snake_and_home_from_every_phase(play, full, phase):
     """No ship. To the dungeon's door by the gate of (8, 8), and home by that
-    of (57, 46): each time carried once, to the right place, and no later
-    than the way was priced."""
+    of (57, 46), or by several where that is sooner: each time carried where
+    the way said, and no later than it was priced."""
     for start, goal in (((12, 10), SNAKE_DOOR), (SNAKE_DOOR, (40, 57))):
         stand(play, start, phase, count=phase % 4)
         go = trip(full, goal)
         priced = gates.way_over(look(play.sm), full, start, {goal}, sites=go.sites)
         end, keys, squares = walk(play, go, full)
-        hops = [(a, b) for a, b in pairwise(squares) if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 1]
-        assert end == Done() and hops == [gates.taken(go.sites, (start, *priced.squares))]
+        landings = [b for a, b in pairwise(squares) if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 1]
+        said = [b for a, b in pairwise(priced.squares) if {a, b} <= set(SITES.values())]
+        assert end == Done() and landings == said and (len(said) == 1 or phase in (21, 22))
         most = len(priced.squares) + gates.wait(go.sites, (start, *priced.squares), phase)
         assert most - 4 < len(keys) <= most
 

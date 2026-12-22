@@ -338,14 +338,14 @@ class Planner:
         if way.id in self._looks:
             return self._looks[way.id]
         look, known, near = None, self._known(way), math.inf if way.near is None else way.near
-        free = [s for s in known if not self._is_aside(way, s) and self._travel(s) <= near]
+        free = [s for s in known if not self._is_aside(way, s) and self._travel(s, way.spot) <= near]
         free = [s for s in free if self._risk(way, s) < math.inf]  # those it knows a way to
         if not self._is_aside(way, None) and (free or (not known and way.near is None)):
             spot = self._nearest(way, free)
             learn = [] if known and self._book.knows(*way.knows) else [LEARN]
             needs = [*learn, *filter(self._unmet, way.needs)]
             steps = self._steps(way, spot)
-            walk = self._travel(spot)
+            walk = self._travel(spot, way.spot)
             pack = [self.tree.packed(a, walk, steps - walk, self._view, spot, way.depth) for a in way.pack]
             items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]
             look = _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
@@ -465,7 +465,7 @@ class Planner:
         return bar_reached(self._view, test, bar, top, (gold - kept(self._view.members)) // unit - used)
 
     def _used(self, way: Way, spot: Spot | None) -> int:  # of what it sells, till the party holds what it bought
-        return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._view.at, spot, self._travel(spot))
+        return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._view.at, spot, self._travel(spot, way.spot))
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A
@@ -484,7 +484,7 @@ class Planner:
         return (None,) if way.spot is None else self._book.spots(way.spot)
 
     def _nearest(self, way: Way, spots: Iterable[Spot | None]) -> Spot | None:
-        return min(spots, key=lambda s: self._travel(s) + self._risk(way, s), default=None)
+        return min(spots, key=lambda s: self._travel(s, way.spot) + self._risk(way, s), default=None)
 
     def _risk(self, way: Way, spot: Spot | None) -> float:  # of the trip there (View.trips) and the way's own stakes, as
         return self.costs.gold_steps(self._view.trips(way.id, spot) + way.stakes, self._level)  # steps; no end: no way
@@ -497,16 +497,16 @@ class Planner:
         if way.spot == GROUND and gates:  # no hunting ground is at a gate: the one nearest it
             return min(free, key=lambda s: self.costs.travel(Spot(SOSARIA, *gates[0]), s), default=None)
         near = [s for s in free if self.costs.gate(s) in gates]
-        return min(near, key=lambda s: (gates.index(self.costs.gate(s)), self._travel(s)), default=None)
+        return min(near, key=lambda s: (gates.index(self.costs.gate(s)), self._travel(s, way.spot)), default=None)
 
-    def _travel(self, spot: Spot | None) -> int:
-        return self.costs.travel((v := self._view).at, spot, v.below(spot), v.over(spot)) if spot else 0
+    def _travel(self, spot: Spot | None, kind: str | None = None) -> int:
+        return self.costs.travel((v := self._view).at, spot, v.below(spot), v.over(spot, kind)) if spot else 0
 
     def _steps(self, way: Way, spot: Spot | None, ask: Ask | None = None) -> float:
         if way.rests:  # its own length, for what it is asked (no ask yet: none)
             return self.tree.rest_length(way, self._view, ask) if ask else 0
         there = way.counter and at_the_counter(way.cost, self._view.at, spot)
-        return self._travel(spot) + self.costs.do(HERE if there else way.cost, self._level)
+        return self._travel(spot, way.spot) + self.costs.do(HERE if there else way.cost, self._level)
 
     def _is_aside(self, way: Way, spot: Spot | None) -> bool:
         """At ``spot`` or, with none, while the party stands where it does."""

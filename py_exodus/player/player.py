@@ -99,6 +99,7 @@ class Player:
         sight = self.hands.look(sm)
         on_a_map = sight.place in MAPS and not sight.over
         if on_a_map:
+            self.hands.note(sight)  # first: the planner is asked by what this look shows
             self._ask(sm, sight)
         over = Done() if sight.over and _party(sm).exodus_defeated else Failed("over")
         if self._now is None:
@@ -196,7 +197,8 @@ class Player:
         sea.note(sight, self.book)  # a ship in sight counts at once
         trips, below = partial(self.trips.toll, sight), partial(self.trips.below, sight)
         over, isle, known = partial(self.trips.over, sight), self.trips.on_isle(sight), self.trips.known(sight)
-        seen = view(sight, _party(sm), self.chart, trips, below, self.book, over, isle, known)
+        fed = partial(self.trips.fed_for_gate, sight)
+        seen = view(sight, _party(sm), self.chart, trips, below, self.book, over, isle, known, fed)
         return replace(seen, unmapped=partial(self.trips.unmapped, sight))
 
     # --- saving ---

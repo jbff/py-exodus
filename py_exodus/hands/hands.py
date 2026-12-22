@@ -5,7 +5,7 @@ from typing import Any
 
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
 from py_exodus.hands import gates, sea
-from py_exodus.hands.chart import Chart
+from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
 from py_exodus.hands.field_jobs import chase
@@ -103,7 +103,8 @@ class Hands:
             self._command, self._doing = None, None
             order.memory["fought"] = True
         else:
-            self._notice(sight)
+            self.note(sight)
+            order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
         if self._command:
             answer = self._carry_on(order, self._command, sight)
             if not isinstance(answer, (Done, Failed)):
@@ -160,6 +161,11 @@ class Hands:
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer
 
+    def note(self, sight: Sight) -> None:
+        """What a look on a map shows is known from then on: once for each look."""
+        if sight is not self._last:
+            self._notice(sight)
+
     def _notice(self, sight: Sight) -> None:
         """On a map: what is new there."""
         if sight.map_id != self._map_id:
@@ -169,4 +175,5 @@ class Hands:
         sea.note(sight, self._book)
         sea.note_pirates(sight, self._book, self._chart, self._last)
         gates.note(sight, self._book, self._last)
+        self._chart.note_sites(gates.sites(self._book, SOSARIA).values())
         self._last = sight

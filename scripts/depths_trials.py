@@ -213,11 +213,15 @@ def time_lord(seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: C
     known below ground, by a party of the depths' level with the Mark of
     Kings, the gems its pack asks for and the depths' torches, standing at
     the door, with the food of many visits: its quest is only to learn, and the
-    Book lacks the Cards' order. Till the Book has it and the party is out, or it is dead."""
+    Book lacks the Cards' order. It has the word heard in the circle, so the
+    circle is crossed off, as the pen does on hearing it. Till the Book has
+    that order and the party is out, or it is dead."""
     t = replace(opened(tree.load()), root="learn")
     page = unknown_below(everything()).to_dict()
     page["facts"] = [f for f in page["facts"] if f != "card_order"]
     book = Book.from_dict(page)
+    for spot in book.spots("circle"):
+        book.cross_off("circle", spot)
     player = Player(assets, book)
     player.chart.levels = Levels(assets)
     player.planner, player.trips = Planner(t, costs.load()), Trips(player.chart, t, book)

@@ -52,13 +52,15 @@ class Go:
     one.
 
     It goes by land if any way by land is known. Only with none does it take
-    a moongate of ``sites`` (gates.py) or a ship, whichever is cheaper, the
-    wait for the gate counted. It waits on the gate's site, or beside it
-    while a wrong moon may open there; the moons end that wait, so its turns
-    do not count against its headway. It waits out of every shot's reach if
-    there is time to go there and back: a step away from the reach, or before
-    it, till the gate is due. Else it waits where it is: the gate is the one
-    way there, and to give up would only bring it back.
+    the moongates of ``sites`` (gates.py) or a ship, whichever is cheaper, the
+    waits for the gates counted. Of a site known only by its number it learns
+    the square as it lands there, and takes the way anew from it. It waits on
+    the gate's site, or beside it while a wrong moon may open there; the moons
+    end that wait, so its turns do not count against its headway. It waits
+    out of every shot's reach if there is time to go there and back: a step
+    away from the reach, or before it, till the gate is due. Else it waits
+    where it is: the gate is the one way there, and to give up would only
+    bring it back.
 
     The ship is one of ``ships``, or the one it is aboard; then it lands where
     the whole way left is cheapest. Its route says where to go aboard and
@@ -118,6 +120,8 @@ class Go:
         goals = {chart.on_map(self._map_id, *goal) for goal in self.goals}
         if self._route and self._route[-1] not in goals:
             self._route = ()
+        if not {gates.unseen(n) for n in self.sites}.isdisjoint(self._route):  # its square is known by now
+            self._route, self._fewest = (), None
         if self._taken_away(sight, chart, here):
             return Done()
         if sight.map_id != self._map_id:
@@ -294,7 +298,7 @@ class Go:
 
     def _locked(self, chart: Chart) -> bool:
         """A locked door is next."""
-        return self._route[0] not in CHANGES.values() and chart.locked(self._map_id, *self._route[0])
+        return not isinstance(self._route[0], str) and chart.locked(self._map_id, *self._route[0])
 
     def _ship_gone(self, here: Square) -> bool:
         """No ship lies any more, nor a pirate, where the route goes aboard one."""

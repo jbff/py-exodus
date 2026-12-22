@@ -150,7 +150,7 @@ def test_the_last_mark_takes_no_ship(p, full):
 def test_a_way_over_by_gate_is_as_long_as_it_takes(p, full):
     """In the place of the distance and the charge for the sea."""
     v, rod = grown(marks=("kings", "fire", "force")), full.spots("rod:snake")[0]
-    p._look(replace(v, over=lambda spot: 77, below=lambda spot: 148), full)
+    p._look(replace(v, over=lambda spot, kind: 77, below=lambda spot: 148), full)
     assert p._travel(rod) == 77 + 148
     p._look(replace(v, below=lambda spot: 148), full)
     assert p._travel(rod) == p.costs.travel(v.at, rod, 148) != 77 + 148

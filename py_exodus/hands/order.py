@@ -27,7 +27,8 @@ class Order:
     the jobs that need them. Two notes a job may leave there for the pen
     (player/pen.py), which writes the Book: ``no_more``, the place it is for
     has no more to tell; ``found``, what it found out by doing, each as
-    [kind, map, x, y, level]."""
+    [kind, map, x, y, level]. ``sites`` the hands keep as the Book has them
+    at each look: the moongates' sites known by now, each [number, x, y]."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -45,6 +46,7 @@ class Order:
     #: Ambrosia it knows which; the Cards in the order the Time Lord told.
     shrines: dict[str, list[int]] = field(default_factory=dict)
     cards: list[str] = field(default_factory=list)
+    sites: list[list[int]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "spot": self.spot and list(self.spot)}

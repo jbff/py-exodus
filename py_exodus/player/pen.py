@@ -30,15 +30,14 @@ from __future__ import annotations
 import re
 
 from py_exodus.constants import SIZE, SOSARIA, Transport
-from py_exodus.hands import look_round, sea, shops
+from py_exodus.hands import gates, look_round, sea, shops
 from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Order
 from py_exodus.quest import clues, fill
-from py_exodus.quest.book import DIG_SITES, MOONGATES, SPOT_KINDS, TOWN, UNSEEN, UNSEEN_SEA, Book
+from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, TOWN, UNSEEN, UNSEEN_SEA, UNSTEPPED, Book
 from py_exodus.quest.tree import Tree
 from py_exodus.quest.view import AMBROSIA, Spot
-from py_exodus.world import moons
 from py_exodus.world.map import DungeonTile
 
 #: The places' tiles on Sosaria, by the kind of spot each is.
@@ -51,12 +50,6 @@ _BESIDE_LB = ((0, 1), (0, -1), (1, 0), (-1, 0))
 #: Pubs and oracles all sell the same lines.
 _SAME_LINES = ("pub", "oracle")
 _SHRINES = tuple(k for k in SPOT_KINDS if k.startswith("shrine:"))
-#: Where each moongate's site leads, by the moons' rule: the numbers Felucca
-#: shows while Trammel shows the site's, but its own.
-_LEADS = {
-    site: frozenset(f for t, f in map(moons.phases, range(moons.PHASES)) if t == site and f != site)
-    for site in range(len(MOONGATES))
-}
 #: Dawn from the castle, as the jester's line says it: read from the line.
 _DAWN_LINE = next(frag for frag, facts in clues.CLUES if "dawn_where" in facts)
 _WEST, _SOUTH = map(int, re.search(r"WEST-(\d+), SOUTH-(\d+)", _DAWN_LINE).groups())
@@ -171,10 +164,10 @@ class Pen:
         """A site with a gate to a number whose site is not known."""
         known = self._book.gates()
         for site, spot in known.items():
-            if not _LEADS[site] <= known.keys():
-                self._book.add("unstepped", spot, turn)
-            elif spot in self._book.spots("unstepped"):
-                self._book.cross_off("unstepped", spot)
+            if not known.keys() >= set(gates.web()[site]):
+                self._book.add(UNSTEPPED, spot, turn)
+            elif spot in self._book.spots(UNSTEPPED):
+                self._book.cross_off(UNSTEPPED, spot)
 
     def _isles(self, turn: int) -> None:
         """Once "dig on isles" is heard, and while a dig site is still to

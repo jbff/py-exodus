@@ -48,7 +48,7 @@
   "no_chest_spell": {"label": "nobody living who can cast the chest spell, now or after a rest it can afford", "sort": "earned", "test": ["no_chest_spell", "starving"], "ways": []},
   "chest_seen": {"label": "a chest in sight", "sort": "earned", "test": ["chest_seen"], "ways": []},
   "gate_seen": {"label": "a moongate in sight that leads somewhere new", "sort": "earned", "test": ["gate_seen"], "ways": []},
-  "fed_for_gate": {"label": "food for the way home through the moongates", "sort": "earned", "test": ["done:fed_for_gate"], "ways": []},
+  "fed_for_gate": {"label": "food for the way home through the moongates", "sort": "earned", "test": ["fed_for_gate"], "ways": []},
   "castle_plan": {"label": "the plan of the Castle of Death", "short": "Castle's plan", "sort": "earned", "test": ["done:castle_plan"], "ways": ["explore_castle"]},
   "opened": {"label": "the chest in sight opened", "short": "Chest", "sort": "earned", "test": ["opened"], "ways": ["cast_open", "open_by_hand"]},
   "alive": {"label": "to raise the dead", "short": "Raising", "sort": "packed", "test": ["alive", 1, "everyone"], "ways": ["cast_raise", "pay_raise", "pay_recall"]},
