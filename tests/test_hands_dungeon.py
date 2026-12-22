@@ -500,6 +500,12 @@ def test_a_member_peers_first_on_a_level_not_mapped(play, assets):
     end, keys = run(play, given(chart, explore(chart)), quiet(play), upto=6)
     assert keys[:3] == ["p", "3", "return"] and keys.count("p") == 1
     assert chart.levels.plan_known(PERINIAN, 0) and play.party.members[2].gems == 1
+    # Each level is peered at in its turn: the tries are the level's own.
+    order = explore(chart, depth=3)
+    order.memory["tries"] = {f"peer {PERINIAN},0": 1, f"peer {PERINIAN},1": 1, "peer": 2}
+    stand(play, (ENTRY[0], ENTRY[1], 2))
+    end, keys = run(play, given(chart, order), quiet(play), upto=3)
+    assert keys == ["p", "3", "return"] and chart.levels.plan_known(PERINIAN, 2)
 
 
 def test_no_gem_is_peered_on_a_level_whose_plan_is_known(play, chart):

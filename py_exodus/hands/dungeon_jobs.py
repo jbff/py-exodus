@@ -48,8 +48,8 @@ def peer(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("not there")
     if chart.levels.plan_known(sight.map_id, sight.level):
         return Done()
-    holder = _holder(sight, "gems")
-    return attempt(order, Do("p", (("peer:member", str(holder)),), "peer")) if holder else Failed("no gem")
+    holder, level = _holder(sight, "gems"), f"peer {sight.map_id},{sight.level}"
+    return attempt(order, Do("p", (("peer:member", str(holder)),), level)) if holder else Failed("no gem")
 
 
 def _holder(sight: Sight, things: str) -> int | None:
