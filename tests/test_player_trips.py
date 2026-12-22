@@ -11,7 +11,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, START
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
-from py_exodus.hands import below, gates
+from py_exodus.hands import below, gates, look_round
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.answers import Done
 from py_exodus.hands.eyes import Figure, look
@@ -20,8 +20,8 @@ from py_exodus.hands.levels import DANGERS
 from py_exodus.player import trips as trips_module
 from py_exodus.player.trips import NO_WAY, Trips
 from py_exodus.player.view import view
-from py_exodus.quest import costs, tree
-from py_exodus.quest.book import Book
+from py_exodus.quest import costs, fill, tree
+from py_exodus.quest.book import UNSEEN, Book
 from py_exodus.quest.fill import everything
 from py_exodus.quest.planner import Planner
 from py_exodus.quest.tree import Ask
@@ -470,3 +470,71 @@ def test_a_healer_the_party_knows_no_way_to_is_no_way(play, chart, t):
     trips = Trips(chart, t, Book())
     assert trips.toll(look(play.sm), "pay_cure", devil) == NO_WAY
     assert trips.toll(look(play.sm), "pay_cure", yew) < NO_WAY
+
+
+# --- a region of Sosaria to look over (stage 7) -----------------------------------
+
+
+@pytest.fixture
+def t_blank(assets):
+    """The trips of a discovery game: a blank chart and a new Book."""
+    return Trips(Chart.blank(assets), tree.load(), fill.new())
+
+
+def patched(trips, squares):
+    """Those squares of Sosaria put on the trips' chart, as the full one has them."""
+    full = Chart.full(trips._chart._assets)
+    for x, y in squares:
+        trips._chart._put(SOSARIA, x, y, full.tile(SOSARIA, x, y))
+
+
+def box(x0, x1, y0, y1):
+    return [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+
+
+def test_a_region_with_no_frontier_the_party_can_walk_to_is_no_way(play, t_blank):
+    sight = look(play.sm)
+    t_blank._chart.note(sight)
+    assert t_blank.toll(sight, "explore", Spot(SOSARIA, 8, 56)) == NO_WAY  # the far corner's: nothing of it known
+
+
+def test_the_region_the_party_stands_in_costs_nothing_at_peace(play, t_blank):
+    sight = look(play.sm)
+    t_blank._chart.note(sight)
+    home = Spot(SOSARIA, sight.x // 16 * 16 + 8, sight.y // 16 * 16 + 8)
+    assert home in t_blank._book.spots(UNSEEN) and t_blank.toll(sight, "explore", home) == 0
+
+
+def test_a_region_whose_frontier_is_all_at_sea_is_open_only_by_ship(play, t_blank):
+    """North-east of the castle, all that is known of the region is water."""
+    sight, north_east = look(play.sm), Spot(SOSARIA, 56, 8)
+    patched(t_blank, box(40, 50, 0, 24))
+    assert t_blank.toll(sight, "explore", north_east) == NO_WAY
+    assert t_blank.toll(sight, "explore_sea", north_east) == NO_WAY  # no ship known
+    t_blank._book.note_ships(SOSARIA, (), [(45, 17)])
+    assert t_blank.toll(look(play.sm), "explore_sea", north_east) == 0
+
+
+def test_a_region_seen_from_afar_opens_when_land_leads_there(play, t_blank):
+    """Seen across the unknown, its land is no way there; once the squares
+    between are known, it is (the answer that goes stale, the design, 8.3)."""
+    sight, east = look(play.sm), Spot(SOSARIA, 56, 24)
+    patched(t_blank, box(40, 46, 15, 24) + box(52, 58, 20, 26))
+    assert t_blank.toll(sight, "explore", east) == NO_WAY
+    patched(t_blank, box(47, 51, 20, 24))
+    assert t_blank.toll(look(play.sm), "explore", east) == 0
+
+
+def test_the_frontiers_are_worked_out_once_for_the_chart_as_it_is(play, t_blank, monkeypatch):
+    counted = []
+    real = look_round.frontier
+    monkeypatch.setattr(look_round, "frontier", lambda *a, **k: counted.append(a) or real(*a, **k))
+    sight = look(play.sm)
+    t_blank._chart.note(sight)
+    home = Spot(SOSARIA, sight.x // 16 * 16 + 8, sight.y // 16 * 16 + 8)
+    t_blank.toll(sight, "explore", home)
+    t_blank.toll(look(play.sm), "explore", home)
+    assert len(counted) == 1
+    patched(t_blank, [(sight.x + 6, sight.y)])
+    t_blank.toll(look(play.sm), "explore", home)
+    assert len(counted) == 2

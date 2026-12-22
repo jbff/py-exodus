@@ -70,6 +70,10 @@ OPEN_KINDS = SPOT_KINDS[SPOT_KINDS.index("untalked"):]
 
 
 class Book:
+    #: The kinds of the parts of Sosaria not looked over yet, here too for the
+    #: hands, which import nothing of the quest but Spot and Book.
+    UNSEEN, UNSEEN_SEA = UNSEEN, UNSEEN_SEA
+
     def __init__(self) -> None:
         self.facts: set[str] = set()
         self.changes = 0

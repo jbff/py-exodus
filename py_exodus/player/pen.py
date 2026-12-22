@@ -30,7 +30,7 @@ from __future__ import annotations
 import re
 
 from py_exodus.constants import SIZE, SOSARIA, Transport
-from py_exodus.hands import sea, shops
+from py_exodus.hands import look_round, sea, shops
 from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Order
@@ -163,11 +163,7 @@ class Pen:
         """The part of Sosaria the spot is the middle of is crossed off only
         when every square of it is known (the user may rule otherwise: Open
         for the user, 3)."""
-        land, size = self._chart.land(SOSARIA), self._tree.region
-        if not land:
-            return False
-        x0, y0 = spot.x // size * size, spot.y // size * size
-        return all(land[y * SIZE + x] is not None for y in range(y0, y0 + size) for x in range(x0, x0 + size))
+        return look_round.seen_whole(self._chart, spot, self._tree.region)
 
     def _sites(self, turn: int) -> None:
         """A site with a gate to a number whose site is not known."""

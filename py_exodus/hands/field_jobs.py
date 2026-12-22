@@ -10,7 +10,7 @@ from functools import lru_cache, partial
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import Spell, Transport
 from py_exodus.entities import risk
-from py_exodus.hands import below
+from py_exodus.hands import below, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -193,8 +193,10 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     does not end by itself: the planner's budget for the errand ends it, and
     the planner sets the hunt aside on that circuit: the next is on another.
 
-    With no way to the circuit it waits where it stands for a monster to
-    come. So a party whose ship the whirlpool took from an isle has a way
+    With no way to the circuit it walks towards it, to the frontier square
+    nearest the next waypoint (look_round.py): so a new party sees its home
+    ground by hunting on it. With no frontier square either it waits where
+    it stands for a monster to come. So a party whose ship the whirlpool took from an isle has a way
     off it: the frigate of a pirate it beats. On Ambrosia the way out is by
     such a frigate too. With no pirate known it waits there for one to come
     into sight, out of every shot's reach if it can (``_wait``)."""
@@ -216,7 +218,10 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):
         order.memory["prey_seen"] = sorted(map(list, prey))
         return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
-    return leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)
+    leg = leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)
+    edge = look_round.frontier(chart, SOSARIA, Transport.FOOT, sight.seen)
+    seek = look_round.walk(sight, chart, edge, towards=leg.goals[0], off=off, wary=shore, instead=leg.instead)
+    return replace(leg, instead=seek or leg.instead)
 
 
 def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:

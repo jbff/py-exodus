@@ -1,5 +1,6 @@
 """The map in the head: the land the party knows, square by square. Only what
-stays put is on it, so no people, monsters, dropped chests or moongates.
+stays put is on it, so no people, monsters or moongates, and a dropped chest
+only on a square never seen without it.
 """
 from __future__ import annotations
 
@@ -61,7 +62,9 @@ class Chart:
             return self.levels.note(sight, key)
         for (x, y), name in sight.seen.items():
             # What these stand on can't be seen. A town's gates never move.
-            if name == "chest" or (name == "moongate" and sight.place == "surface"):
+            # A chest on a square never seen is known as one till it is
+            # opened: a step onto it is open to the party.
+            if name == "moongate" and sight.place == "surface" or name == "chest" and self.tile(sight.map_id, x, y):
                 continue
             self._put(sight.map_id, x, y, name)
 
