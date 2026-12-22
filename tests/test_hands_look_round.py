@@ -1,6 +1,7 @@
 """Looking round (py_exodus/hands/look_round.py): the frontier of the map in
 the head, the walk to it, and the job ``explore``, in the real game."""
 import importlib.util
+from dataclasses import replace
 from pathlib import Path
 
 from py_exodus.constants import SOSARIA, Transport
@@ -154,3 +155,22 @@ def test_looking_round_never_goes_back_and_forth(assets):
     assert unknown == sorted(unknown, reverse=True)
     assert not any(a == b == c for a, b, c in zip(squares, squares[1:], squares[2:]))
     assert not any(a == c and b == d and a != b for a, b, c, d in zip(squares, squares[1:], squares[2:], squares[3:]))
+
+
+def test_a_chest_on_a_square_never_seen_is_known_as_one(assets, play, full):
+    """Seed 4 (stage 7 trial): a chest in a forest, on a square never seen
+    without it, hid that square from the Chart; a step away the forest hid
+    the chest, so its neighbour was frontier again, and the party stepped
+    back and forth by it for a thousand turns. The chest is on the Chart
+    till it is opened, and the chest emergency's way leads onto it."""
+    sight = look(play.sm)
+    chest = (sight.x, sight.y + 1)
+    with_chest = replace(sight, seen={**sight.seen, chest: "chest"})
+    chart = Chart.blank(assets)
+    chart.note(with_chest)
+    assert chart.tile(SOSARIA, *chest) == "chest" and chart.open_to(SOSARIA, *chest, Transport.FOOT)
+    known = full.tile(SOSARIA, *chest)
+    full.note(with_chest)
+    assert full.tile(SOSARIA, *chest) == known  # one known already is left as it is
+    chart.note(sight)  # opened: what lies under it is seen
+    assert chart.tile(SOSARIA, *chest) == known
