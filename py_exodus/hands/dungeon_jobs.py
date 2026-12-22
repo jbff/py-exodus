@@ -19,12 +19,20 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
 from py_exodus.hands.shops import LACKS
-from py_exodus.world.dungeon import FOUNTAIN_TILES, LADDERS_DOWN, LADDERS_UP, MARK_TILES, ROD_HURT
+from py_exodus.world.dungeon import (
+    FOUNTAIN_TILES,
+    LADDERS_DOWN,
+    LADDERS_UP,
+    MARK_TILES,
+    ROD_HURT,
+)
 from py_exodus.world.map import DungeonMap, DungeonTile
 
 #: What an exploration stands on, to learn what it is: a fountain of no
 #: known kind, a rod of no known Mark.
 _TO_TRY = frozenset({DungeonTile.FOUNTAIN_UNTYPED, DungeonTile.MARK})
+#: Where nothing is seen from: a wall, and a strange wind, on which no light lasts.
+_NO_LOOKOUT = frozenset({DungeonTile.WALL, DungeonTile.WIND_TRAP})
 
 
 def ignite(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -202,12 +210,12 @@ def _chests(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
 def _to_see(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
     """The squares an exploration walks to, to learn: a fountain or a rod of no
     known kind; the Time Lord, not yet heard; a square that can be stood on
-    beside one not known; and where the party comes onto a level whose plan is
+    with a light, beside one not known; and where the party comes onto a level whose plan is
     not known, by the way in or at the foot of a ladder down: a gem shows
     there what no walk does, as a secret door looks like a wall."""
     for (x, y, z), tile in _known(levels, map_id, depth):
         unheard = tile == DungeonTile.TIME_LORD and (map_id, z, x, y) not in levels.words
-        if tile in _TO_TRY or unheard or (tile != DungeonTile.WALL and _unseen_beside(levels, map_id, x, y, z)):
+        if tile in _TO_TRY or unheard or (tile not in _NO_LOOKOUT and _unseen_beside(levels, map_id, x, y, z)):
             yield x, y, z
         if z == 0 and tile in LADDERS_UP and not levels.plan_known(map_id, 0):
             yield x, y, 0

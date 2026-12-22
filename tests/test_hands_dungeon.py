@@ -652,6 +652,17 @@ def test_a_visit_without_gems_leaves_the_dungeon_to_another(play, assets, dungeo
     assert Trips(chart, load()).unmapped(look(play.sm), door, None) == 0
 
 
+@pytest.mark.parametrize("name, whole", [("PERINIAN", False), ("MINE", False), ("FIRE", False), ("DOOM", True), ("SNAKE", True)])
+def test_one_visit_with_gems_leaves_nothing_to_come_back_for(play, assets, name, whole):
+    """No light lasts on a strange wind, so nothing is seen from one, and what
+    is unknown beside it is no reason to go there again. ``whole``: all that
+    is left unknown is such squares; else there is also what no way leads to."""
+    chart, dungeon = unmapped(assets), MAP_NAME_TO_ID[name]
+    order = explored(play, chart, dungeon, 8, 8)
+    assert order.memory.get("no_more", False) == whole
+    assert Trips(chart, load()).toll(look(play.sm), "explore_depths", order.spot) == NO_WAY
+
+
 def test_a_level_seen_without_a_gem_is_gone_to_again_with_one(assets):
     """All that a walk shows of levels 1 and 2 is known, and the plan of
     neither: the visit goes where a gem would show it. Once both plans are
