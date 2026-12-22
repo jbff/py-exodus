@@ -381,8 +381,9 @@ route or Go.
   reserved gold goes), pray, asking Lord British (`jobs.py:115`). The signal `shut_in`
   and the way out of a prisoner's cell.
 - `dawn_wizard`: stand on Dawn's square, wait for the double new moon (a named goal),
-  enter; talk; then the old autoplay's way with the wizard: hold a dead end, bribe
-  each guard as it steps up. Talking to the castle's jester means a key and lava.
+  enter; beat one of the two wizards who block, talk to the one behind; then out,
+  with time stopped (ALTAIR, else a powder) when a guard comes near, and a bribe
+  only as the last means (user, 2026-12-22). Talking to the castle's jester means a key and lava.
 - Below ground: the taster, the one touch, the gem on a level not mapped.
 - `step_through`, for the gate in sight and `explore_gate`; ways by several gates,
   and through sites known only by their number.

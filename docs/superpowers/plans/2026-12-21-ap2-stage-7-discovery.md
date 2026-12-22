@@ -597,20 +597,38 @@ Expected, 10 of 10 in each: on foot, every town and dungeon of the land the part
 
 ### Task 7: Dawn
 
-**Worktree:** `ap2-s7-t7`. **Workers:** `$WORKERS`. After 4.
+*Rewritten 2026-12-22 on the user's ruling: "use a powder, or if we have enough MP and an appropriate caster by the time we get to this stage, cast the analogous spell"; and, the same day, a fight is started in Dawn only with the wizard who blocks the way.*
 
-**Files:** Create `py_exodus/hands/dawn_jobs.py`, `tests/test_hands_dawn.py`. Modify `hands/talk_jobs.py` (the jester), `hands/jobs.py`.
+**Worktree:** `ap2-s7-t7`. **Workers:** `$WORKERS`. After 4; it may run beside 6.
 
-**Interfaces, consumed:** `talk_jobs.talk` and its bribe (Task 4); the spot `dawn`, which the pen works out from the jester's line (Task 2).
+**Files:** Create `py_exodus/hands/dawn_jobs.py`, `tests/test_hands_dawn.py`. Modify `hands/talk_jobs.py` (the jester), `hands/jobs.py`, `hands/eyes.py` (each member's powders), `quest/view.py`, `quest/from_game.py`, `quest/tree.py`, `quest/sim.py`, `assets/data/quest_tree.json`.
+
+**Read in the game's code first** (`screens/town.py`: `_start_exodus_combat`, `_move_people`, `_negate_time`; `special_commands.do_bribe`; `constants.Spell.ALTAIR`):
+- The wizard who says "<DIG> ON ISLES" stands at (57,57), walled in by the wizards at (57,56) and (56,57). Nobody can talk to him until one of the two is beaten; the beaten one leaves a chest, which can be stood on.
+- Any fight in a town sets every guard on the party for the rest of the visit. Dawn has eight, by its one gate in the west, some 80 steps off. One who gets to the party's eight neighbours attacks: a fight with eight guards. He can be bribed (100 gold, one purse) only from the four straight ones.
+- A powder (Negate Time, `n`, and whose) stops everyone for 10 turns; 90 gold at a guild. ALTAIR, the Wizard's (60 MP), does so for 20, and can be cast in a town.
+- Measured on the real town screen, 26 starts, guard fights counted (`dawnvary.py` in the ledger's folder): walking out 3 fights; bribing whoever is beside 0 or 1; holding a pocket 0 or 1; one powder when a guard is 2 squares off, none in all 26.
+
+**Interfaces, consumed:** `talk_jobs.talk` (Task 4); `town_jobs.pay_off` and `join_gold`; the spot `dawn`, which the pen works out from the jester's line (Task 2); Go.
 
 **Interfaces, produced:**
 - The castle's jester: `talk` for `locked` reaches a person who stands on lava behind a door: the door with a key, the lava as Go prices it (`route._WARY`), the talk from the square beside. No rule of its own.
-- `dawn_jobs.dawn_wizard(order, sight, chart) -> Next`, in `JOBS`: onto `order.spot`; there `Do("space")` while the moons are not both new, its named goal the double new moon (`world/portal_entry.py:108-120`); then the game's enter; inside, to the wizard; `Do("t", ...)`; then out. A guard who steps up is bribed (`town_jobs.bribe`'s part) from the gold the way packed; the party holds a square with one open side while it does (the old autoplay's way, read for the lesson, not copied: `autoplay/discovery.py:204-205`). It never attacks. `Done()` outside with the line heard.
+- A measure `time_stops`: the party's powders, and one more if someone living can cast ALTAIR with the MP they have. Never more than one for the spell: the magic may go in the wizard's fight, so a powder is always there. The spell's cost and who may cast it are read from the game's own spell table.
+- The need `time_stops` (packed), met by the new way `buy_powders` (as `buy_gems`, `"buys": "powder"`). `dawn_wizard` packs `["time_stops", 2]` and gold for two bribes (from the game's `BRIBE`, not a number written again) in the place of 1,000 gold; its other lines stay.
+- `dawn_jobs.dawn_wizard(order, sight, chart) -> Next`, in `JOBS`:
+  1. Onto `order.spot`; there `Do("space")` while the moons are not both new, its named goal the double new moon (`world/portal_entry.py`); then the game's enter.
+  2. Inside, to a square beside one of the two who block. The gold for the bribes is joined in one purse before the fight, as joining takes a turn. Then the attack on him, the one fight the job starts.
+  3. Onto his square, `Do("t", ...)` to the wizard behind him.
+  4. Out by the gate. With a guard who hunts the party within 2 squares and time not stopped: ALTAIR if someone can cast it, else a powder. Stopped, the party walks round the guards. With neither left, a guard straight beside the party is bribed.
+  5. `Done()` outside with the line heard. A visit entered with the line known, or broken off, only goes out.
+- How long time stands still is read from the picture if the window shows it (`ui/party_panel.py`, `time_stopped`); a stop is never spent while one runs. If it can't be read, stop and report: do not count turns.
 
-- [ ] Failing tests: `test_the_jester_is_heard_from_beside_the_lava`, `test_it_waits_on_dawns_square_for_the_double_new_moon_and_for_nothing_else`, `test_it_enters_on_the_double_new_moon`, `test_each_guard_that_steps_up_is_bribed`, `test_the_wizard_is_heard_and_the_party_leaves`, `test_nobody_is_attacked_in_dawn`.
+- [ ] Failing tests: `test_the_jester_is_heard_from_beside_the_lava`, `test_it_waits_on_dawns_square_for_the_double_new_moon_and_for_nothing_else`, `test_it_enters_on_the_double_new_moon`, `test_the_gold_is_in_one_purse_before_the_fight`, `test_only_the_wizard_who_blocks_is_attacked`, `test_the_wizard_behind_is_heard_from_the_beaten_ones_square`, `test_a_guard_two_squares_off_time_is_stopped`, `test_the_spell_goes_before_a_powder`, `test_no_second_stop_while_time_stands_still`, `test_with_no_stop_left_a_guard_straight_beside_is_bribed`, `test_a_spell_counts_for_one_stop_and_a_powder_is_packed`, `test_powders_are_bought_at_a_guild`, `test_the_party_leaves_with_the_line_heard`.
 - [ ] Build; `tests/test_hands_talk.py`, `test_hands_bribe.py` pass unchanged.
-- [ ] Trial (row 7), by a script in the scratch directory, seeds 0-9, level 12, 1,000 gold, 2 keys: the jester heard, Dawn entered on the double new moon, "on isles" heard, the party out alive. If parties die at the jester or in Dawn, the report says how many and of what; that is one of the spec's named risks, and the user decides.
+- [ ] Trial (row 7), by a script in the scratch directory, fights played for real, seeds 0-9, level 12: once with 2 powders, 200 gold and 2 keys, once with 1 powder and a Wizard who can cast ALTAIR. The jester heard, Dawn entered on the double new moon, "on isles" heard, the party out alive; the guard fights, stops and bribes of each. If parties die at the jester, at the wizard or in Dawn, the report says how many and of what; the user decides.
 - [ ] Commit.
+
+---
 
 ### Task 8: Isles and the whirlpool
 
