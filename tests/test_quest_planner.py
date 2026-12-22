@@ -2772,3 +2772,16 @@ def test_the_food_bought_by_the_healer_is_what_the_plan_wants(p, full):
     e = p.now(replace(v, members=members), full)
     assert e.way == "grocer" and e.spot.map_id == next(x for x in p.errands if x.way == "pay_raise").spot.map_id
     assert e.amount > 28
+
+
+@pytest.mark.parametrize("level", (12, 25))
+def test_a_healer_short_of_the_cure_rests_for_it_poisoned(t, c, level):
+    """The cure's magic is rested for with the poison on: a rest for magic
+    needs nobody cured first (only a rest to heal does), so it is not
+    priced as the healer's visit and a rest after it (seeds 0 and 1,
+    2026-12-21: the healer was paid with a Cleric of 99 MP at 5)."""
+    v = view(levels=(level,) * 4, dead=(), gold=3000, at=Spot(0, 40, 30))
+    v = everyone(v, max_hp=max_hp_at(level), hp=max_hp_at(level), food=400, armed=True, armoured=True, max_mp=99)
+    v = replace(v, members=(replace(v.members[0], mp=5, can_heal=True, can_cure=True), *v.members[1:]))
+    e = Planner(t, c).now(poisoned(v), no_fountains())
+    assert (e.way, e.need) == ("rest", "cure_mp")
